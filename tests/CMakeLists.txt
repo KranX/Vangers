@@ -164,7 +164,7 @@ TARGET_INCLUDE_DIRECTORIES(actint_mouse_prompt_test PRIVATE
 	${PROJECT_SOURCE_DIR}/lib/xgraph
 )
 
-TARGET_LINK_LIBRARIES(actint_mouse_prompt_test PRIVATE vangers_settings SDL3::SDL3)
+TARGET_LINK_LIBRARIES(actint_mouse_prompt_test PRIVATE vangers_settings SDL3::SDL3 xgraph_text)
 
 ADD_TEST(NAME actint_mouse_prompt COMMAND actint_mouse_prompt_test)
 
@@ -307,3 +307,10 @@ TARGET_INCLUDE_DIRECTORIES(gamepad_inventory_context_test PRIVATE
 
 ADD_TEST(NAME gamepad_inventory_context COMMAND gamepad_inventory_context_test)
 SET_TESTS_PROPERTIES(gamepad_inventory_context PROPERTIES TIMEOUT 15)
+
+ADD_EXECUTABLE(actint_ttf_test actint_ttf_test.cpp)
+TARGET_LINK_LIBRARIES(actint_ttf_test PRIVATE vangers_ttf)
+TARGET_COMPILE_DEFINITIONS(actint_ttf_test PRIVATE
+	TEST_FONT="${PROJECT_SOURCE_DIR}/data/resource/actint/fonts/VangersText-Regular.ttf"
+)
+ADD_TEST(NAME actint_ttf COMMAND actint_ttf_test)
