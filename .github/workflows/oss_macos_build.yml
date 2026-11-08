@@ -148,6 +148,7 @@ jobs:
           cp Vangers.app/Contents/MacOS/start "$APP/Contents/MacOS/start"
           cp build/src/vangers "$APP/Contents/MacOS/Vangers"
           cp build/surmap/surmap artifacts/bin/
+          cp -a build/src/locales "$APP/Contents/Resources/"
 
           chmod +x "$APP/Contents/MacOS/start" "$APP/Contents/MacOS/Vangers" artifacts/bin/surmap
 
