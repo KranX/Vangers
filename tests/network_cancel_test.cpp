@@ -111,6 +111,7 @@ bool run_player_list_cancellation_test() {
 	events.write(&body, sizeof(body));
 	const auto response_size = events.tell();
 	events.set(0);
+	events.set_event_bounds(static_cast<unsigned int>(response_size));
 	if (!check(
 			process_total_players_response(
 				TOTAL_LIST_OF_PLAYERS_DATA, events, players, 7, my_player
@@ -123,13 +124,36 @@ bool run_player_list_cancellation_test() {
 	if (!check(
 			players.size() == 1 && parsed != nullptr && parsed->client_ID == 7 &&
 				my_player == parsed && parsed->status == 1 && parsed->world == 2 &&
-				parsed->x == 10 && parsed->y == 20 && parsed->name != nullptr &&
-				std::strcmp(parsed->name, "tester") == 0 &&
+				parsed->x == 10 && parsed->y == 20 && parsed->name == "tester" &&
 				std::memcmp(&parsed->body, &body, sizeof(body)) == 0,
 			"parsed player list does not match the response"
 		))
 		return false;
 	if (!check(events.tell() == response_size, "parser did not consume exactly the response"))
+		return false;
+
+	// UTF-8 mode preserves non-CP866 player names verbatim.
+	events.reset();
+	events < char(1) < char(8) < char(1) < char(2) < short(11) < short(21) <
+		"\xE3\x83\x86\xE3\x82\xB9\xE3\x82\xBF\xE3\x83\xBC" < char(0);
+	events.write(&body, sizeof(body));
+	const auto utf8_response_size = events.tell();
+	events.set(0);
+	events.set_event_bounds(static_cast<unsigned int>(utf8_response_size));
+	if (!check(
+			process_total_players_response(
+				TOTAL_LIST_OF_PLAYERS_DATA, events, players, 8, my_player, true
+			),
+			"UTF-8 player-list response was not parsed"
+		))
+		return false;
+	parsed = players.first();
+	if (!check(
+			players.size() == 1 && parsed != nullptr && parsed->client_ID == 8 &&
+				my_player == parsed &&
+				parsed->name == "\xE3\x83\x86\xE3\x82\xB9\xE3\x82\xBF\xE3\x83\xBC",
+			"UTF-8 player name was not preserved"
+		))
 		return false;
 
 	return true;
