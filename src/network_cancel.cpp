@@ -23,6 +23,12 @@ PlayerData::PlayerData(int client_id) {
 	}
 }
 
+void PlayerData::register_chat_name(std::string value) {
+	static std::uint64_t last_identity = 0;
+	name = std::move(value);
+	chat_identity = name.empty() ? 0 : ++last_identity;
+}
+
 InputEventBuffer::InputEventBuffer(unsigned int size): XBuffer(size) {
 	reset();
 }
@@ -122,7 +128,7 @@ void PlayersList::parsing_total_body_query(
 		p->world = row.world;
 		p->x = row.x;
 		p->y = row.y;
-		p->name = std::move(row.name);
+		p->register_chat_name(std::move(row.name));
 		p->body = row.body;
 		if (p->client_ID == global_station_id)
 			my_player = p;
