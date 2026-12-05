@@ -34,6 +34,13 @@ See [font provenance](../data/resource/actint/fonts/README.md).
   calibrations of the same algorithm, never per-language/per-letter rules.
   Grain amplitude is 2.1 height units for Menu and 0.945 for Display: 30% below
   the initial grain version, with the same pattern, bevel and broad variation.
+- Menu uses optical stroke compensation (up to ¾ of a logical pixel per
+  side inside the existing glyph box) and a raised face with a shorter bevel.
+  Thin strokes, including those from the fallback face, then catch enough
+  terrain lighting to stand out against the textured background when not
+  selected. No extra shadow, overlay, layout adjustment, or language-specific
+  font branch is needed. Display keeps its previous quarter-pixel compensation
+  and relief profile.
 - No original letter height profile is read, copied, interpolated or filled in
   the TTF path. The generic terrain renderer still provides lighting and shadows;
   this does not replace them with a flat colour-noise/shadow overlay.
