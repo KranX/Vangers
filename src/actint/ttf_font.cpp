@@ -156,18 +156,24 @@ struct TtfFont::Face {
 		FontStyle style;
 		std::vector<Glyph> glyphs;
 		int width, height;
-		// Runs are immutable. Retain only the last native-size ACS raster; it
-		// stores palette indices, not RGB, so fades still resolve at presentation.
-		mutable xgr::text::Raster surface_cache{};
+		// Runs are immutable. Retain the last native-size raster for all roles;
+		// pixels store palette indices, not RGB, so fades still resolve at presentation.
+		mutable std::shared_ptr<const xgr::text::Raster> surface_cache;
 
 		xgr::text::Raster rasterize(int output_width, int output_height) const override {
-			const bool material = style.range && style.embossed;
-			if (material && surface_cache.width == output_width &&
-				surface_cache.height == output_height)
+			return *rasterize_cached(output_width, output_height);
+		}
+
+		std::shared_ptr<const xgr::text::Raster>
+		rasterize_cached(int output_width, int output_height) const override {
+			if (surface_cache && surface_cache->width == output_width &&
+				surface_cache->height == output_height)
 				return surface_cache;
-			xgr::text::Raster raster{output_width,
+			const bool material = style.range && style.embossed;
+			auto result = std::make_shared<xgr::text::Raster>(xgr::text::Raster{output_width,
 				output_height,
-				std::vector<xgr::text::Pixel>(size_t(output_width) * output_height)};
+				std::vector<xgr::text::Pixel>(size_t(output_width) * output_height)});
+			auto &raster = *result;
 			const double sx = double(output_width) / width, sy = double(output_height) / height;
 			// Restrict edge contrast to small native glyphs; fade it smoothly
 			// between 40 and 64 pixel cells rather than sharpening large text.
@@ -325,17 +331,28 @@ struct TtfFont::Face {
 					}
 				}
 			}
-			if (material)
-				surface_cache = raster;
-			return raster;
+			surface_cache = result;
+			return result;
 		}
 	};
+
+	static std::shared_ptr<Face> open_shared(const std::string &path, FontFamily family) {
+		if (!path.empty())
+			return std::make_shared<Face>(path, family);
+		static std::weak_ptr<Face> shared[3];
+		const auto index = static_cast<std::size_t>(family);
+		if (auto existing = shared[index].lock())
+			return existing;
+		auto created = std::make_shared<Face>("", family);
+		shared[index] = created;
+		return created;
+	}
 };
 
 TtfFont::TtfFont(): TtfFont("") {}
-TtfFont::TtfFont(FontFamily family): face_(std::make_shared<Face>("", family)) {}
+TtfFont::TtfFont(FontFamily family): face_(Face::open_shared("", family)) {}
 TtfFont::TtfFont(const std::string &path, FontFamily family)
-	: face_(std::make_shared<Face>(path, family)) {}
+	: face_(Face::open_shared(path, family)) {}
 TtfFont::~TtfFont() = default;
 
 bool TtfFont::has_glyph(char32_t cp) const {
