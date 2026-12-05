@@ -81,6 +81,8 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "palette.h"
 #include "sound/hsound.h"
 
+#include <algorithm>
+#include <cmath>
 #if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
 #	include <locale.h>
 #endif
@@ -290,6 +292,29 @@ int speed_correction_enabled = 1;
 Uint64 prev_frame_time = 0;
 
 iGameMap *curGMap;
+
+static bool camera_zoom_dirty = false;
+
+static void record_camera_zoom_setting(void) {
+	if (!curGMap || curGMap->xsize <= 0)
+		return;
+	auto &manager = vangers::settings::settings_manager();
+	if (!manager.is_loaded())
+		manager.load();
+	manager.get_mutable().gameplay.camera_zoom_level = std::clamp(
+		static_cast<float>(camera_zmin) / static_cast<float>(curGMap->xsize),
+		static_cast<float>(MIN_ZOOM) / 256.0f,
+		static_cast<float>(MAX_ZOOM) / 256.0f
+	);
+	camera_zoom_dirty = true;
+}
+
+static void flush_camera_zoom_setting(void) {
+	if (!camera_zoom_dirty)
+		return;
+	camera_zoom_dirty = false;
+	vangers::settings::save_settings();
+}
 
 const char *mapFName = "wrlds.dat";
 
@@ -1210,6 +1235,7 @@ int PaletteTransformRTO::Quant(void) {
 }
 
 void LoadingRTO3::Init(int id) {
+	flush_camera_zoom_setting();
 	ShowImageRTO *p = (ShowImageRTO *)xtGetRuntimeObject(RTO_SHOW_IMAGE_ID);
 	p->SetNumFiles(1);
 
@@ -1274,6 +1300,7 @@ void xtDoneApplication(void) {
 }
 
 void restore(void) {
+	flush_camera_zoom_setting();
 	KDWIN::destroy_server();
 	main_socket.close();
 	XSocketFinit();
@@ -1661,17 +1688,21 @@ void KeyCenter(SDL_Event *key) {
 		if (!Pause) {
 			if ((camera_zmin -= 8) < curGMap->xsize * MIN_ZOOM >> 8)
 				camera_zmin = curGMap->xsize * MIN_ZOOM >> 8;
+			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_OUT)) {
 		if (!Pause) {
 			if ((camera_zmin += 8) > curGMap->xsize * MAX_ZOOM >> 8)
 				camera_zmin = curGMap->xsize * MAX_ZOOM >> 8;
+			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_STANDART)) {
-		if (!Pause)
+		if (!Pause) {
 			camera_zmin = curGMap->xsize;
+			record_camera_zoom_setting();
+		}
 	}
 	if (iKeyPressed(iKEY_SCREENSHOT)) {
 		shotFlush();
@@ -1793,7 +1824,18 @@ void iGameMap::reset(void) {
 	prmFlag = 0;
 	SlopeAngle = 0; // -Pi/4;
 	DepthShow = 0;
-	camera_zmin = TurnSecX = xsize / XGR_Obj.get_screen_scale_x();
+	auto &settings_mgr = vangers::settings::settings_manager();
+	if (!settings_mgr.is_loaded())
+		settings_mgr.load();
+	const float saved_zoom = settings_mgr.get().gameplay.camera_zoom_level;
+	if (saved_zoom > 0.0f) {
+		const int min_z = (xsize * MIN_ZOOM) >> 8;
+		const int max_z = (xsize * MAX_ZOOM) >> 8;
+		const int restored = static_cast<int>(std::lround(saved_zoom * xsize));
+		camera_zmin = TurnSecX = std::clamp(restored, min_z, max_z);
+	} else {
+		camera_zmin = TurnSecX = xsize / XGR_Obj.get_screen_scale_x();
+	}
 	TurnSecY = ysize;
 	TurnSideX = TurnSecX >> 1;
 	TurnSideY = TurnSecY >> 1;

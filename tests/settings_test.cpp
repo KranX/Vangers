@@ -156,6 +156,7 @@ bool test_defaults_and_round_trip() {
 	changed.video.resolution = ResolutionMode::Desktop;
 	changed.video.fps = 20;
 	changed.audio.sound_volume = 17;
+	changed.gameplay.camera_zoom_level = 1.25f;
 	changed.network.player_name = "Tester";
 	changed.input.keyboard.bindings["fire_all"] = {"space"};
 	changed.input.controller.enabled = false;
@@ -175,6 +176,9 @@ bool test_defaults_and_round_trip() {
 		   ) &&
 		   check(loaded.video.fps == 20, "saved 20 FPS was replaced by the new default") &&
 		   check(loaded.audio.sound_volume == 17, "sound volume was not restored") &&
+		   check(
+			   loaded.gameplay.camera_zoom_level == 1.25f, "camera zoom level was not restored"
+		   ) &&
 		   check(loaded.network.player_name == "Tester", "player name was not restored") &&
 		   check(
 			   loaded.input.keyboard.bindings.at("fire_all") == BindingList{"space"},
@@ -321,6 +325,8 @@ bool test_comments_unknown_keys_and_normalization() {
 		"[audio]\n"
 		"sound_volume = 999\n"
 		"music_volume = -4\n\n"
+		"[gameplay]\n"
+		"camera_zoom_level = 9.0\n\n"
 		"[network]\n"
 		"port = \"invalid\"\n\n"
 		"[input.controller]\n"
@@ -333,6 +339,7 @@ bool test_comments_unknown_keys_and_normalization() {
 	if (!check(settings.video.fps == 60, "invalid FPS did not use the 60 FPS default") ||
 		!check(settings.audio.sound_volume == 26, "sound volume was not clamped") ||
 		!check(settings.audio.music_volume == 0, "music volume was not clamped") ||
+		!check(settings.gameplay.camera_zoom_level == 1.5f, "camera zoom level was not clamped") ||
 		!check(settings.network.port == 2197, "wrong port type did not use default") ||
 		!check(
 			settings.input.controller.cursor_speed == 1.0f, "cursor speed did not use default"
