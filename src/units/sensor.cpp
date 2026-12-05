@@ -991,25 +991,36 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
 			ProcessFlag = 0;
-			if (NetworkON && Mode != NetMode) {
-				if (UpdateFlag) {
-					if (NetMode == EngineModeList::OPEN)
-						OpenDoor(0);
-					else
-						CloseDoor(0);
+			if (NetworkON) {
+				if (Mode == NetMode) {
 					UpdateFlag = 0;
-					return;
 				} else {
-					NetMode = Mode;
-					NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
-					NETWORK_OUT_STREAM < (char)(NetMode);
-					NETWORK_OUT_STREAM.end_body();
+					if (UpdateFlag) {
+						if (NetMode == EngineModeList::WAIT && TouchFlag &&
+							!(LockFlag & DOOR_OPEN_LOCK)) {
+							UpdateFlag = 0;
+						} else {
+							Time = 0;
+							if (NetMode == EngineModeList::OPEN)
+								OpenDoor(0);
+							else
+								CloseDoor(0);
+							UpdateFlag = 0;
+							TouchFlag = 0;
+							return;
+						}
+					}
+					if (!UpdateFlag) {
+						NetMode = Mode;
+						NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
+						NETWORK_OUT_STREAM < (char)(NetMode);
+						NETWORK_OUT_STREAM.end_body();
+					};
 				};
 			};
 
 			if (Time) {
 				Time--;
-				TouchFlag = 0;
 			} else {
 				if (TouchFlag) {
 					if (Mode != EngineModeList::OPEN && !(LockFlag & DOOR_OPEN_LOCK)) {
@@ -1026,7 +1037,6 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 						ProcessFlag = 1;
 						SoundEvent();
 					};
-					TouchFlag = 0;
 				} else {
 					if (Mode != EngineModeList::WAIT && !(LockFlag & DOOR_CLOSE_LOCK)) {
 						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
@@ -1042,13 +1052,17 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 				};
 			};
 		};
+		TouchFlag = 0;
 	} else {
 		if (Mode != EngineModeList::WAIT)
 			MLLink->goKeyPhase(DeactivePhase);
+		if (!HideFlag && !UpdateFlag)
+			NetMode = EngineModeList::WAIT;
 		Mode = EngineModeList::WAIT;
 		Time = 0;
 		ProcessFlag = 0;
 		NumTouchObject = 0;
+		TouchFlag = 0;
 		HideFlag = 1;
 	};
 };
@@ -1205,17 +1219,22 @@ void TiristorEngine::Quant(void) {
 	if (!MLLink->frozen) {
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
-			if (NetworkON && Mode != NetMode) {
-				if (UpdateFlag) {
-					if (NetMode == EngineModeList::OPEN)
-						OpenDoor();
+			if (NetworkON) {
+				if (Mode == NetMode) {
 					UpdateFlag = 0;
-					return;
 				} else {
-					NetMode = Mode;
-					NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
-					NETWORK_OUT_STREAM < (char)(NetMode);
-					NETWORK_OUT_STREAM.end_body();
+					if (UpdateFlag) {
+						if (NetMode == EngineModeList::OPEN)
+							OpenDoor();
+						UpdateFlag = 0;
+						TouchFlag = 0;
+						return;
+					} else {
+						NetMode = Mode;
+						NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
+						NETWORK_OUT_STREAM < (char)(NetMode);
+						NETWORK_OUT_STREAM.end_body();
+					};
 				};
 			};
 
@@ -1227,15 +1246,16 @@ void TiristorEngine::Quant(void) {
 					SoundEvent();
 					ProcessFlag = 1;
 				};
-				TouchFlag = 0;
 			};
 		};
+		TouchFlag = 0;
 	} else {
 		if (Mode != EngineModeList::WAIT)
 			MLLink->goKeyPhase(DeactivePhase);
 		Mode = EngineModeList::WAIT;
 		ProcessFlag = 0;
 		NumTouchObject = 0;
+		TouchFlag = 0;
 	};
 };
 
@@ -3325,15 +3345,19 @@ SensorDataType *GetNearSensor(int y, int type) {
 };
 
 void NetworkSetLocation(int id) {
+	const int index = (id & 0xffff) - 1;
+	if (index < 0 || index >= NumLocation || !LocationData[index]) {
+		NETWORK_IN_STREAM.ignore_event();
+		return;
+	}
 	if (!NetworkLoadEnable)
-		LocationData[(id & 0xffff) - 1]->NetID = id;
-	LocationData[(id & 0xffff) - 1]->NetEvent();
+		LocationData[index]->NetID = id;
+	LocationData[index]->NetEvent();
 };
 
 void LocationEngine::NetEvent(void) {
 	uchar ch;
 	NETWORK_IN_STREAM > ch;
 	NetMode = ch;
-	if (NetMode != Mode)
-		UpdateFlag = 1;
+	UpdateFlag = (NetMode != Mode) ? 1 : 0;
 };

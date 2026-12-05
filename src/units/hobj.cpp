@@ -3834,7 +3834,7 @@ void GameObjectDispatcher::NetEvent(void) {
 				ActD.NetEvent(type, id);
 				break;
 			case NID_SENSOR:
-				if (type == UPDATE_OBJECT)
+				if (type == UPDATE_OBJECT || type == CREATE_OBJECT)
 					NetworkSetLocation(id);
 				break;
 			case NID_STUFF:
