@@ -732,7 +732,76 @@ void aciML_Data::add_event(aciML_Event *p) {
 	event_list->connect((iListElement *)p);
 }
 
+static aciML_Event *find_dataset_key_event(aciML_DataSet *ds, int key) {
+	if (!ds || !ds->ml_data)
+		return NULL;
+
+	aciML_Data *data = (aciML_Data *)ds->ml_data->last;
+	while (data) {
+		aciML_Event *ev = (aciML_Event *)data->event_list->last;
+		while (ev) {
+			if (ev->startupType == AML_KEY && ev->check_key(key))
+				return ev;
+			ev = (aciML_Event *)ev->prev;
+		}
+		data = (aciML_Data *)data->prev;
+	}
+	return NULL;
+}
+
+static bool event_has_command(aciML_Event *ev, int code, int data0) {
+	aciML_EventCommand *cm = (aciML_EventCommand *)ev->commands->last;
+	while (cm) {
+		if (cm->code == code && cm->data0 == data0)
+			return true;
+		cm = (aciML_EventCommand *)cm->prev;
+	}
+	return false;
+}
+
+static void repair_bzone_speech_unlocks(aciML_DataSet *ds) {
+	constexpr int kBZoneDataSetId = 6;
+	constexpr int kBZoneN1 = 0;
+	constexpr int kBZoneN2 = 1;
+	constexpr int kBZoneR2 = 16;
+
+	if (!ds || ds->ID != kBZoneDataSetId)
+		return;
+
+	aciML_Event *beg_ev = find_dataset_key_event(ds, AML_BEG_SPEECH_EV);
+	aciML_Event *end_ev = find_dataset_key_event(ds, AML_END_SPEECH_EV);
+	if (!beg_ev || !end_ev)
+		return;
+
+	int unlock_time = -1;
+	aciML_EventCommand *cm = (aciML_EventCommand *)beg_ev->commands->last;
+	while (cm) {
+		if (cm->code == AML_UNLOCK && cm->data0 == kBZoneN1) {
+			unlock_time = cm->start_timer;
+			break;
+		}
+		cm = (aciML_EventCommand *)cm->prev;
+	}
+	if (unlock_time < 0)
+		return;
+
+	const int missing_unlocks[] = {kBZoneN2, kBZoneR2};
+	for (int ml_id : missing_unlocks) {
+		if (!event_has_command(end_ev, AML_LOCK, ml_id) ||
+			event_has_command(beg_ev, AML_UNLOCK, ml_id)) {
+			continue;
+		}
+		aciML_EventCommand *unlock_cmd = new aciML_EventCommand;
+		unlock_cmd->code = AML_UNLOCK;
+		unlock_cmd->data0 = ml_id;
+		unlock_cmd->data1 = 0;
+		unlock_cmd->start_timer = unlock_time;
+		beg_ev->add_command(unlock_cmd);
+	}
+}
+
 void aciML_Dispatcher::add_data_set(aciML_DataSet *p) {
+	repair_bzone_speech_unlocks(p);
 	ml_data_sets->connect((iListElement *)p);
 }
 
@@ -1061,11 +1130,11 @@ int aciML_Event::check_seq(void) {
 					return 0;
 				break;
 			case AML_GO_INFINITE:
-				if (!isActiveIML(cm->data0))
+				if (!isLockedIML(cm->data0) && !isActiveIML(cm->data0))
 					return 0;
 				break;
 			case AML_PUT_IN_QUEUE:
-				if (!isActiveIML(cm->data1))
+				if (!isLockedIML(cm->data0) && !isLockedIML(cm->data1) && !isActiveIML(cm->data1))
 					return 0;
 				break;
 			case AML_PUT_IN_CH_QUEUE:
