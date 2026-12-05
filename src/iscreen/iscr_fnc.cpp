@@ -3000,35 +3000,31 @@ void iInitStrings(void) {
 	iSTR_CleanUp = vangers::localization::text("iscreen.iSTR_CleanUp");
 	iSTR_SpaceInUse = vangers::localization::text("iscreen.iSTR_SpaceInUse");
 	iSTR_MBytes = vangers::localization::text("iscreen.iSTR_MBytes");
-	iSTR_MP_Kills = vangers::localization::legacy_text("iscreen.iSTR_MP_Kills");
-	iSTR_MP_Deaths = vangers::localization::legacy_text("iscreen.iSTR_MP_Deaths");
-	iSTR_MP_DeathTimeMin = vangers::localization::legacy_text("iscreen.iSTR_MP_DeathTimeMin");
-	iSTR_MP_DeathTimeMax = vangers::localization::legacy_text("iscreen.iSTR_MP_DeathTimeMax");
-	iSTR_MP_Kills_rate = vangers::localization::legacy_text("iscreen.iSTR_MP_Kills_rate");
-	iSTR_MP_Deaths_rate = vangers::localization::legacy_text("iscreen.iSTR_MP_Deaths_rate");
-	iSTR_MP_Ware01_Delivery = vangers::localization::legacy_text("iscreen.iSTR_MP_Ware01_Delivery");
-	iSTR_MP_Ware02_Delivery = vangers::localization::legacy_text("iscreen.iSTR_MP_Ware02_Delivery");
-	iSTR_MP_Min_delivery_time =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_Min_delivery_time");
-	iSTR_MP_Max_delivery_time =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_Max_delivery_time");
-	iSTR_MP_StolenWares = vangers::localization::legacy_text("iscreen.iSTR_MP_StolenWares");
-	iSTR_MP_Wares_lost = vangers::localization::legacy_text("iscreen.iSTR_MP_Wares_lost");
-	iSTR_MP_Total_time = vangers::localization::legacy_text("iscreen.iSTR_MP_Total_time");
+	iSTR_MP_Kills = vangers::localization::text("iscreen.iSTR_MP_Kills");
+	iSTR_MP_Deaths = vangers::localization::text("iscreen.iSTR_MP_Deaths");
+	iSTR_MP_DeathTimeMin = vangers::localization::text("iscreen.iSTR_MP_DeathTimeMin");
+	iSTR_MP_DeathTimeMax = vangers::localization::text("iscreen.iSTR_MP_DeathTimeMax");
+	iSTR_MP_Kills_rate = vangers::localization::text("iscreen.iSTR_MP_Kills_rate");
+	iSTR_MP_Deaths_rate = vangers::localization::text("iscreen.iSTR_MP_Deaths_rate");
+	iSTR_MP_Ware01_Delivery = vangers::localization::text("iscreen.iSTR_MP_Ware01_Delivery");
+	iSTR_MP_Ware02_Delivery = vangers::localization::text("iscreen.iSTR_MP_Ware02_Delivery");
+	iSTR_MP_Min_delivery_time = vangers::localization::text("iscreen.iSTR_MP_Min_delivery_time");
+	iSTR_MP_Max_delivery_time = vangers::localization::text("iscreen.iSTR_MP_Max_delivery_time");
+	iSTR_MP_StolenWares = vangers::localization::text("iscreen.iSTR_MP_StolenWares");
+	iSTR_MP_Wares_lost = vangers::localization::text("iscreen.iSTR_MP_Wares_lost");
+	iSTR_MP_Total_time = vangers::localization::text("iscreen.iSTR_MP_Total_time");
 	iSTR_MP_Min_checkpoint_time =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_Min_checkpoint_time");
+		vangers::localization::text("iscreen.iSTR_MP_Min_checkpoint_time");
 	iSTR_MP_Max_checkpoint_time =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_Max_checkpoint_time");
-	iSTR_MP_1st_part_delivery =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_1st_part_delivery");
-	iSTR_MP_2nd_part_delivery =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_2nd_part_delivery");
-	iSTR_MP_Mechos_frame = vangers::localization::legacy_text("iscreen.iSTR_MP_Mechos_frame");
+		vangers::localization::text("iscreen.iSTR_MP_Max_checkpoint_time");
+	iSTR_MP_1st_part_delivery = vangers::localization::text("iscreen.iSTR_MP_1st_part_delivery");
+	iSTR_MP_2nd_part_delivery = vangers::localization::text("iscreen.iSTR_MP_2nd_part_delivery");
+	iSTR_MP_Mechos_frame = vangers::localization::text("iscreen.iSTR_MP_Mechos_frame");
 	iSTR_MP_Mechos_assembled_in =
-		vangers::localization::legacy_text("iscreen.iSTR_MP_Mechos_assembled_in");
+		vangers::localization::text("iscreen.iSTR_MP_Mechos_assembled_in");
 	iSTR_NONE = vangers::localization::text("iscreen.iSTR_NONE");
 	iSTR_EMPTY_SLOT = vangers::localization::text("iscreen.iSTR_EMPTY_SLOT");
-	iSTR_Checkpoints_Number = vangers::localization::legacy_text("iscreen.iSTR_Checkpoints_Number");
+	iSTR_Checkpoints_Number = vangers::localization::text("iscreen.iSTR_Checkpoints_Number");
 	iSTR_DefaultPassword = vangers::localization::legacy_text("iscreen.iSTR_DefaultPassword");
 }
 

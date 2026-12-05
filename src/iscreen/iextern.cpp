@@ -1970,25 +1970,25 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_VAN_WAR) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
 		/*
 				XBuf.init();
 				if(p -> body.VanVarStat.MinLiveTime)
 					XBuf <= p -> body.VanVarStat.MinLiveTime;
 				else
 					XBuf < "-";
-				iResults[2] -> set_data("",iSTR_MP_DeathTimeMin,XBuf.address());
+				iResults[2] -> set_data("",iSTR_MP_DeathTimeMin,XBuf.address(), true);
 
 				XBuf.init();
 				if(p -> body.VanVarStat.MaxLiveTime)
 					XBuf <= p -> body.VanVarStat.MaxLiveTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_DeathTimeMax,XBuf.address());
+				iResults[3] -> set_data("",iSTR_MP_DeathTimeMax,XBuf.address(), true);
 		*/
 		num = p->body.VanVarStat.KillFreq;
 		num0 = num / 3600;
@@ -2000,7 +2000,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_Kills_rate, XBuf.address());
+		iResults[2]->set_data("", iSTR_MP_Kills_rate, XBuf.address(), true);
 
 		num = p->body.VanVarStat.DeathFreq;
 		num0 = num / 3600;
@@ -2012,7 +2012,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Deaths_rate, XBuf.address());
+		iResults[3]->set_data("", iSTR_MP_Deaths_rate, XBuf.address(), true);
 
 		for (i = 0; i < 4; i++)
 			iResults[i]->redraw();
@@ -2025,19 +2025,19 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MECHOSOMA) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount1;
-		iResults[2]->set_data("", iSTR_MP_Ware01_Delivery, XBuf.address());
+		iResults[2]->set_data("", iSTR_MP_Ware01_Delivery, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount2;
-		iResults[3]->set_data("", iSTR_MP_Ware02_Delivery, XBuf.address());
+		iResults[3]->set_data("", iSTR_MP_Ware02_Delivery, XBuf.address(), true);
 
 		/*
 				XBuf.init();
@@ -2045,7 +2045,7 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.MechosomaStat.MinTransitTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Min_delivery_time,XBuf.address());
+				iResults[4] -> set_data("",iSTR_MP_Min_delivery_time,XBuf.address(), true);
 		*/
 
 		num = p->body.MechosomaStat.MaxTransitTime;
@@ -2058,15 +2058,15 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Max_delivery_time, XBuf.address());
+		iResults[4]->set_data("", iSTR_MP_Max_delivery_time, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.SneakCount;
-		iResults[5]->set_data("", iSTR_MP_StolenWares, XBuf.address());
+		iResults[5]->set_data("", iSTR_MP_StolenWares, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.LostCount;
-		iResults[6]->set_data("", iSTR_MP_Wares_lost, XBuf.address());
+		iResults[6]->set_data("", iSTR_MP_Wares_lost, XBuf.address(), true);
 
 		for (i = 0; i < 7; i++)
 			iResults[i]->redraw();
@@ -2079,15 +2079,15 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_PASSEMBLOSS) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.PassemblossStat.CheckpointLighting;
-		iResults[2]->set_data("", iSTR_Checkpoints_Number, XBuf.address());
+		iResults[2]->set_data("", iSTR_Checkpoints_Number, XBuf.address(), true);
 
 		num = p->body.PassemblossStat.TotalTime;
 		num0 = num / 3600;
@@ -2099,7 +2099,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Total_time, XBuf.address());
+		iResults[3]->set_data("", iSTR_MP_Total_time, XBuf.address(), true);
 
 		/*
 				XBuf.init();
@@ -2107,14 +2107,14 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.PassemblossStat.MinTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_Min_checkpoint_time,XBuf.address());
+				iResults[3] -> set_data("",iSTR_MP_Min_checkpoint_time,XBuf.address(), true);
 
 				XBuf.init();
 				if(p -> body.PassemblossStat.MaxTime)
 					XBuf <= p -> body.PassemblossStat.MaxTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Max_checkpoint_time,XBuf.address());
+				iResults[4] -> set_data("",iSTR_MP_Max_checkpoint_time,XBuf.address(), true);
 		*/
 
 		for (i = 0; i < 4; i++)
@@ -2128,11 +2128,11 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_HUNTAGE) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
 
 		for (i = 0; i < 2; i++)
 			iResults[i]->redraw();
@@ -2145,39 +2145,39 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MUSTODONT) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime1)
 			XBuf <= p->body.MustodontStat.PartTime1;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_1st_part_delivery, XBuf.address());
+		iResults[2]->set_data("", iSTR_MP_1st_part_delivery, XBuf.address(), true);
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime2)
 			XBuf <= p->body.MustodontStat.PartTime2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_2nd_part_delivery, XBuf.address());
+		iResults[3]->set_data("", iSTR_MP_2nd_part_delivery, XBuf.address(), true);
 
 		XBuf.init();
 		if (p->body.MustodontStat.BodyTime)
 			XBuf <= p->body.MustodontStat.BodyTime;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Mechos_frame, XBuf.address());
+		iResults[4]->set_data("", iSTR_MP_Mechos_frame, XBuf.address(), true);
 
 		XBuf.init();
 		if (p->body.MustodontStat.MakeTime)
 			XBuf <= p->body.MustodontStat.MakeTime;
 		else
 			XBuf < "-";
-		iResults[5]->set_data("", iSTR_MP_Mechos_assembled_in, XBuf.address());
+		iResults[5]->set_data("", iSTR_MP_Mechos_assembled_in, XBuf.address(), true);
 
 		for (i = 0; i < 6; i++)
 			iResults[i]->redraw();
