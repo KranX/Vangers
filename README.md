@@ -74,6 +74,9 @@ Steam Input without introducing a second device manager.
 The plans distinguish implemented features, intentional deferrals and runtime
 checks still requiring recorded results:
 
+- [Game logic scripting](game-logic-scripting-plan.md): staged migration of
+  gameplay rules, AI, economy, quests and UI flow to an embedded Lua runtime,
+  keeping physics, rendering and platform code in C++.
 - [Multiplayer refactor](multiplayer-network-refactor-plan.md): matching client
   and Rust-server revisions, completed item/snapshot/latency work and backlog.
 - [NetID and ownership architecture](multiplayer-netid-architecture-notes.md):
