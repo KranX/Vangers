@@ -1054,23 +1054,24 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `ScriptHost`: доверенный корень скриптов, запрет `..`/абсолютных путей,
   учёт загруженных файлов, `ReloadAll` с очисткой подписок/таймеров,
   `Tick` (таймеры + `world.tick`).
-- [x] `vangers.data`: read-only прокси-таблицы предметов, мехов, миров и цен
-  из legacy `.prm`; поиск по имени; защита от записи.
+- [x] `vangers.data`: read-only прокси-таблицы предметов, мехов, миров, городов
+  (trade/demand/bunch) и цен из legacy `.prm`; поиск по имени; защита от
+  записи.
 - [x] Первые parity-правила в `scripts/rules/` (stowage, durability, trade)
   с C++/Lua shadow-сравнением на синтетических фикстурах и на реальном
   наборе данных через `script_data_probe` (67 предметов, 24 меха, 10 миров,
-  shadow OK).
+  8 городов, shadow OK).
 - [x] Headless-сценарий уровня правил: цена, `total`, `can_buy`, отказ при
   недостатке баланса.
 - [x] `GameplayHooks` + `LuaGameplayHooks`: entity/world-события с
   `handle`, `tick` и подписками Lua.
 - [x] `HeadlessWorld`: сущности, `vangers.sim`, проверяемые команды
-  (move/damage/add_item/enter_town/buy/sell), детерминированный save/load
-  состояния мира и складов.
+  (move/damage/add_item/enter_town/buy/sell/set_stage), детерминированный
+  save/load состояния мира и складов.
 - [x] Headless-цикл `tick -> hooks -> Lua -> commands -> validation -> state`
   на `scripts/headless/scenario.lua`; движение NPC и покупка предмета.
 - [x] `script_headless_probe` — тот же цикл на реальном наборе `.prm`
-  (67 предметов, 24 меха, 10 миров, headless OK).
+  (67 предметов, 24 меха, 10 миров, 8 городов, headless OK).
 - [x] `vangers.save` + `ScriptEngine::SaveState/LoadState/ClearState`:
   версионированный бинарный формат для nil/bool/int/number/string/table,
   защита от циклов и лимиты; headless-сценарий сохраняет флаг покупки.
@@ -1083,9 +1084,17 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   то есть live-игра и headless работают через одни формулы.
 - [x] `HeadlessWorld` строит `vangers::core::Shop` по `price.prm`/`item.prm`;
   сценарий проходит «эскейв → магазин → покупка» через `enter_town` + `buy`,
-  есть `sell` и `stock`; save/load v2 сохраняет town и остатки магазина.
-- [x] Тест `core_shop` и обновлённый `script_headless`: проверяются точные
-  коэффициенты, атомарность, склад, продажа после restore и replay.
+  есть `sell` и `stock`; save/load v3 сохраняет town, стадию банча и остатки
+  магазина.
+- [x] Trade-сеть из `escaves.prm`/`spots.prm`: `GameData` загружает
+  `Ptrade`-списки, связывает `Pgood`-спрос, а `HeadlessWorld` раздаёт
+  глобальные trade-коэффициенты и demand-цены магазинам; `bunches.prm` даёт
+  bios/число циклов, стадия меняется командой `vangers.sim.set_stage`.
+- [x] Lua-доступ к городам: `vangers.data.towns`, `town()`, `town_count()`,
+  `trades`, `demands`, `cycle_names`.
+- [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
+  проверяются точные коэффициенты, атомарность, склад, trade/demand,
+  стадии банча, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`;
   проходят на MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и
@@ -1096,8 +1105,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Загрузить trade-списки `escaves.prm`/`spots.prm` и стадии банчей в
-  `vangers::core::Shop`; вынести цены мехов и инвентарь.
+- [ ] Вынести цены мехов, инвентарь/стеки и правила торговли мехами в
+  `vangers::core`.
 - [ ] Заменить модельные сущности `HeadlessWorld` реальным состоянием `uvs*`
   за тем же `GameplayHooks`; подключить core к запущенной игре.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»

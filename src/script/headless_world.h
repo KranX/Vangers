@@ -37,6 +37,7 @@ enum class HeadlessCommandType {
 	Buy,
 	Sell,
 	EnterTown,
+	SetBunchStage,
 };
 
 struct HeadlessCommand {

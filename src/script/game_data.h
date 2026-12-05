@@ -54,6 +54,30 @@ struct PriceDefinition {
 	int sell = 0;
 };
 
+enum class TownKind {
+	Escave,
+	Spot,
+};
+
+struct TradeDefinition {
+	std::string item;
+	std::string target_town;
+};
+
+struct TownDefinition {
+	std::string name;
+	std::string world;
+	TownKind kind = TownKind::Spot;
+	int x = 0;
+	int y = 0;
+	std::string treasure;
+	std::string bios;
+	int cycle_count = 0;
+	std::vector<std::string> cycle_names;
+	std::vector<TradeDefinition> trades;
+	std::vector<std::string> demands;
+};
+
 // Read-only loader for the legacy .prm gameplay data. The game keeps using
 // its existing structures; this class is the bridge that exposes the same
 // data to Lua without giving scripts mutable access.
@@ -80,24 +104,34 @@ class GameData {
 	Prices() const noexcept {
 		return prices_;
 	}
+	const std::vector<TownDefinition> &Towns() const noexcept {
+		return towns_;
+	}
 
 	const ItemDefinition *FindItem(std::string_view key) const;
 	const MechDefinition *FindMech(std::string_view key) const;
 	const WorldDefinition *FindWorld(std::string_view key) const;
+	const TownDefinition *FindTown(std::string_view name) const;
 	const PriceDefinition *FindPrice(std::string_view town, std::string_view item) const;
 
   private:
 	bool LoadItems(const std::string &path, std::string *error);
 	bool LoadMechs(const std::string &path, std::string *error);
 	bool LoadWorlds(const std::string &path, std::string *error);
+	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
+	bool LoadBunches(const std::string &path, std::string *error);
+	bool LinkTownTrades(std::string *error);
 	bool LoadPrices(const std::string &path, std::string *error);
+	TownDefinition *FindTownMutable(std::string_view name);
 
 	std::vector<ItemDefinition> items_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
+	std::vector<TownDefinition> towns_;
 	std::unordered_map<std::string, std::size_t> item_names_;
 	std::unordered_map<std::string, std::size_t> mech_names_;
 	std::unordered_map<std::string, std::size_t> world_names_;
+	std::unordered_map<std::string, std::size_t> town_names_;
 	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
 	bool loaded_ = false;
 };

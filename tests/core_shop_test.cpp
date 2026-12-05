@@ -95,5 +95,26 @@ int main() {
 	Check(!shop.Buy("MISSING", 1, &credits, &inventory, &error), "unknown item buy");
 	Check(error.find("unknown") != std::string::npos, "unknown item error", error);
 
+	Shop traded("TradeTown");
+	Check(traded.AddItem("TEST_AMMO", ShopPrice{5, 2}, 10, -1, &error), "traded item", error);
+	Check(
+		traded.SetTradePriceWord("TEST_AMMO", MakePriceWord(0, 0), &error),
+		"trade price word",
+		error
+	);
+	Check(traded.SellingPrice("TEST_AMMO") == 1, "trade coef stage 0");
+	traded.SetCycleStage(1);
+	Check(traded.SellingPrice("TEST_AMMO") == 2, "trade coef stage 1");
+	traded.SetCycleStage(2);
+	Check(traded.SellingPrice("TEST_AMMO") == 3, "trade coef stage 2");
+	Check(traded.SetDemanded("TEST_AMMO", true, &error), "set demand", error);
+	Check(traded.SellingPrice("TEST_AMMO") == 4, "demanded price");
+	Check(traded.SetDemanded("TEST_AMMO", false, &error), "clear demand", error);
+	Check(traded.SellingPrice("TEST_AMMO") == 3, "price after demand cleared");
+
+	error.clear();
+	Check(!traded.SetTradePriceWord("TEST_AMMO", -2, &error), "invalid trade price word");
+	Check(error.find("price word") != std::string::npos, "invalid trade price word error", error);
+
 	return failures == 0 ? 0 : 1;
 }

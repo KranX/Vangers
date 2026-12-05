@@ -59,7 +59,8 @@ Available functions:
 - `vangers.sim.enter_town(index, generation, town)`;
 - `vangers.sim.buy(index, generation, town, item_name, count)`;
 - `vangers.sim.sell(index, generation, item_name, count)`;
-- `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown.
+- `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown;
+- `vangers.sim.set_stage(town, stage)` — bunch stage `0..2` for trade pricing.
 
 Snapshots contain `index`, `generation`, `name`, `kind`, `town`, `x`, `y`,
 `armor`, `credits` and an `inventory` table. Commands are validated and applied
@@ -77,8 +78,8 @@ first, as the scenario does.
 - makes the `buyer` entity enter `TestTown` and buy two `TEST_GUN` items once.
 
 The purchase goes through the extracted core shop: real `price.prm` prices,
-finite stock from `item.prm`, and the same validated transaction path used by
-the live game's pricing rules.
+finite stock from `item.prm`, trade/demand lists from `escaves.prm`/`spots.prm`
+and a bunch stage supplied through `set_stage`.
 
 The test uses synthetic `.prm` fixtures. `script_data_probe` separately runs
 the rule shadow checks against a real game data directory.
@@ -94,27 +95,29 @@ Two independent pieces are saved:
 `HeadlessWorld::Save()` writes a deterministic text format:
 
 ```text
-VANGERS_HEADLESS 2
+VANGERS_HEADLESS 3
 <entity count>
 <index> <generation> "<name>" "<kind>" "<town>" <x> <y> <armor> <credits> <inventory count>
 "<item>" <count> ...
 <shop count>
-"<town>" <item count>
+"<town>" <cycle stage> <item count>
 "<item>" <stock> ...
 ```
 
 `Load()` restores exact entity handles through `HandleRegistry::Restore()`,
-so script/event references remain valid after loading, and restores shop stock
-on top of the current `price.prm`/`item.prm` data. Version 1 saves are still
-accepted and treat entities as not being in a town. See [`state.md`](state.md)
-for the Lua state format and supported values.
+so script/event references remain valid after loading, and restores shop stage
+and stock on top of the current `price.prm`/`item.prm`/trade data. Versions 1
+and 2 are still accepted; entities in a v1 save are treated as not being in a
+town and missing stages default to zero. See [`state.md`](state.md) for the Lua
+state format and supported values.
 
 Limitations:
 
 - Lua local upvalues, timers and subscriptions are not saved; persistent values
   must go through `vangers.save`;
 - the entity/world model is still smaller than the real game;
-- town trade lists, mech trade and world generation are not in the core yet;
+- headless price words are deterministic stand-ins for the live runtime words;
+- mech trade and world generation are not in the core yet;
 - no networking, renderer, terrain or physics.
 
 ## Tests
@@ -129,6 +132,8 @@ The test covers:
 - Lua command submission and C++ validation;
 - rejection of a purchase outside a town;
 - purchase with sufficient/insufficient credits and shop stock updates;
+- trade/demand flags parsed from `escaves.prm`/`spots.prm`;
+- bunch stage changes through `vangers.sim.set_stage`;
 - selling after restore through the same core shop;
 - deterministic save/load round-trip;
 - byte-identical replay of the world and script state from a fresh session.
@@ -151,6 +156,6 @@ Do not commit machine-specific game paths or game data files.
 
 ## Next step
 
-Expand `vangers_core` beyond trade: load town trade lists and bunch stages,
-move mech/inventory rules, then replace the harness entities with real `uvs*`
-state behind the same `GameplayHooks` interface.
+Expand `vangers_core` beyond trade: move mech/inventory rules, then replace the
+harness entities with real `uvs*` state behind the same `GameplayHooks`
+interface.

@@ -1,8 +1,9 @@
 # Extracted game core (`vangers_core`)
 
-Status: first renderer-free domain extracted from the monolithic game. The
-trade rules and shop transactions are shared by the real game and the headless
-harness; the entity/world model is still the small scripting harness.
+Status: first renderer-free domain extracted and now fed by the real trade
+network. The trade rules and shop transactions are shared by the real game and
+the headless harness; the entity/world model is still the small scripting
+harness.
 
 ## Goal
 
@@ -48,6 +49,8 @@ sale truncation.
 ```cpp
 vangers::core::Shop shop("Podish");
 shop.AddItem("MACHOTINE_GUN_LIGHT", {363, 363}, 3, price_word);
+shop.SetTradePriceWord("NYMBOS", trade_price_word);
+shop.SetDemanded("PHLEGMA", true);
 shop.SetCycleStage(stage);
 
 int credits = 1000;
@@ -64,9 +67,12 @@ Rules:
   objects.
 - `Buy()` validates count, item, credits and stock before changing anything;
   a failed transaction is atomic.
-- `Sell()` uses the legacy coefficient path: an item without a price word uses
-  the default coefficient `2`, which is the old behaviour for items outside a
-  town's trade list.
+- `Sell()` follows the legacy pricing branches:
+  - a demanded item (`Pgood`) pays double base price;
+  - a traded item uses its global `ItemCoef` price word and the current bunch
+    stage;
+  - otherwise the default coefficient `2` is used, which is the old behaviour
+    for items outside every town's trade list.
 - `stock == -1` means unlimited; a finite stock is decremented/incremented by
   successful transactions.
 - Item names are the stable key. Legacy numeric item classes are not unique.
@@ -75,28 +81,40 @@ Current limitations:
 
 - buy prices come directly from `price.prm` (the legacy UI path also uses the
   direct shop price);
-- town trade lists from `escaves.prm`/`spots.prm` are not loaded yet, so every
-  priced item is sold at the default coefficient;
+- the headless harness uses deterministic FNV-based price words instead of the
+  live `RND(3)`/`RND(2)` words; the live game still generates its own at
+  runtime;
+- demanded pricing assumes the legacy `param1` low coefficient is zero (the
+  normal generated case), so it doubles the base sell price;
 - stock is seeded from `item.prm` `count` (negative/zero counts become one
-  unit), not from the full world generation algorithm (`generate_item`, bunch
-  stages, tabutasks, treasures);
+  unit), not from the full world generation algorithm (`generate_item`,
+  tabutasks, treasures);
 - mech trade is not extracted yet.
 
 ## Harness integration
 
-`HeadlessWorld` builds one `vangers::core::Shop` per town from `price.prm`.
-The Lua command face is `vangers.sim` (aliased as `vangers.core`):
+`HeadlessWorld` builds one `vangers::core::Shop` per town from `price.prm` and
+the trade network loaded from `escaves.prm`/`spots.prm`. The Lua command face
+is `vangers.sim` (aliased as `vangers.core`):
 
 ```lua
 vangers.sim.enter_town(index, generation, "Podish")
 vangers.sim.buy(index, generation, "Podish", "MACHOTINE_GUN_LIGHT", 1)
 vangers.sim.sell(index, generation, "MACHOTINE_GUN_LIGHT", 1)
 local stock = vangers.sim.stock("Podish", "MACHOTINE_GUN_LIGHT")
+vangers.sim.set_stage("Podish", 2) -- bunch stage 0..2
 ```
 
 `enter_town` is required before `buy`/`sell`: the core rejects a purchase for
 an entity that is not inside the requested town. The entity snapshot now
 includes `town`.
+
+Trade lists are linked exactly like the legacy `Ptrade`/`Pgood` pass:
+
+- every town's `Ptrade` entries become `trades`;
+- the target town receives the item in `demands`;
+- the first escave/spot that trades an item supplies its global coefficient;
+- target-town shops double the base price for demanded goods.
 
 The scenario `scripts/headless/scenario.lua` follows the real flow:
 
@@ -104,23 +122,30 @@ The scenario `scripts/headless/scenario.lua` follows the real flow:
 buyer tick -> enter_town -> buy -> validated core shop transaction
 ```
 
-`script_headless_test` checks the escave gate, stock decrement, save/load of
-shop stock, and selling after restore. `script_headless_probe` runs the same
-flow against a real `.prm` directory.
+`script_headless_test` checks the escave gate, stock decrement, trade/demand
+flags, bunch stage changes, save/load of shop state, and selling after restore.
+`script_headless_probe` runs the same flow against a real `.prm` directory.
+
+## Save state
+
+Headless `VANGERS_HEADLESS 3` stores each shop's cycle stage next to its stock.
+Versions 1 and 2 are still accepted; missing stages default to zero. See
+[`headless.md`](headless.md).
 
 ## Build and test
 
 ```sh
-cmake --build build --target core_shop_test script_headless_test
-ctest --test-dir build -R '^(core_shop|script_headless)$' --output-on-failure
+cmake --build build --target core_shop_test script_game_data_test script_headless_test
+ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --output-on-failure
 ```
 
 `vangers_core` is built even when `VANGERS_SCRIPTING=OFF`.
 
 ## Next steps
 
-1. Load `escaves.prm`/`spots.prm` trade lists and bunch stages into `Shop`.
-2. Move mech pricing and inventory/stack rules into the core.
-3. Replace `HeadlessWorld` entities with real `uvs*` state behind
+1. Move mech pricing and inventory/stack rules into the core.
+2. Replace `HeadlessWorld` entities with real `uvs*` state behind
    `GameplayHooks`.
-4. Add replay hashes for core shop/state changes.
+3. Add replay hashes for core shop/state changes.
+4. Wire the runtime `RND` price words from the live game into the core instead
+   of the headless deterministic stand-in.

@@ -1,0 +1,9 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic spot fixture for the scripting tests.
+	format: <name> <world> <x> <y> <treasure>
+		<item> <target town> ...
+		none
+*/
+OtherTown TestWorld 1 1 none
+none

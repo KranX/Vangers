@@ -62,6 +62,27 @@ bool Shop::SetStock(std::string_view item, int stock, std::string *error) {
 	return true;
 }
 
+bool Shop::SetTradePriceWord(std::string_view item, int price_word, std::string *error) {
+	if (price_word < -1) {
+		return Fail(error, "trade price word is invalid");
+	}
+	ShopItem *shop_item = FindItemMutable(item);
+	if (shop_item == nullptr) {
+		return Fail(error, "unknown shop item: " + std::string(item));
+	}
+	shop_item->trade_price_word = price_word;
+	return true;
+}
+
+bool Shop::SetDemanded(std::string_view item, bool demanded, std::string *error) {
+	ShopItem *shop_item = FindItemMutable(item);
+	if (shop_item == nullptr) {
+		return Fail(error, "unknown shop item: " + std::string(item));
+	}
+	shop_item->demanded = demanded;
+	return true;
+}
+
 const ShopItem *Shop::FindItem(std::string_view item) const {
 	const auto found = items_.find(std::string(item));
 	return found == items_.end() ? nullptr : &found->second;
@@ -88,6 +109,16 @@ int Shop::SellingPrice(std::string_view item) const {
 	const ShopItem *shop_item = FindItem(item);
 	if (shop_item == nullptr) {
 		return 0;
+	}
+
+	if (shop_item->demanded) {
+		// Legacy Pgood branch: a town that demands a good pays double base.
+		return shop_item->price.sell * 2;
+	}
+	if (shop_item->trade_price_word >= 0) {
+		return SellPrice(
+			shop_item->price.sell, TradeCoef(shop_item->trade_price_word, cycle_stage_)
+		);
 	}
 
 	const int coef = shop_item->price_word < 0 ? kDefaultTradeCoef
@@ -158,7 +189,7 @@ bool Shop::Sell(
 	const int unit_price = SellingPrice(item);
 	const long long total = static_cast<long long>(unit_price) * static_cast<long long>(count);
 	const long long max_credits = std::numeric_limits<int>::max();
-	if (total > max_credits - *credits) {
+	if (*credits < 0 || total > max_credits - *credits) {
 		return Fail(error, "credit overflow");
 	}
 

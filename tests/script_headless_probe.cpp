@@ -16,7 +16,8 @@ namespace {
 void PrintUsage() {
 	std::cerr << "Usage: script_headless_probe --data-dir <directory> [--scripts <directory>] "
 				 "[--ticks <count>]\n";
-	std::cerr << "  The directory must contain item.prm, car.prm, worlds.prm and price.prm.\n";
+	std::cerr << "  The directory must contain item.prm, car.prm, worlds.prm and price.prm;\n";
+	std::cerr << "  escaves.prm, spots.prm and bunches.prm are used when present.\n";
 }
 
 bool SetHeadlessConfig(

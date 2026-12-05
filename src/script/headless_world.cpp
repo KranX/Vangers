@@ -1,5 +1,6 @@
 #include "headless_world.h"
 
+#include "core/trade_rules.h"
 #include "script_engine.h"
 
 #include <algorithm>
@@ -14,6 +15,27 @@ extern "C" {
 
 namespace vangers::script {
 namespace {
+
+std::uint32_t Fnv1a(std::string_view text, std::uint32_t hash) {
+	for (char character : text) {
+		hash ^= static_cast<unsigned char>(character);
+		hash *= 16777619u;
+	}
+	return hash;
+}
+
+// Headless-only stand-in for the legacy RND(3)/RND(2) shop price word. The
+// live game keeps generating words at runtime; this makes headless replays
+// deterministic while still exercising the real coefficient table.
+int StableTradePriceWord(std::string_view town, std::string_view item) {
+	std::uint32_t hash = 2166136261u;
+	hash = Fnv1a(town, hash);
+	hash = Fnv1a("/", hash);
+	hash = Fnv1a(item, hash);
+	const int high = static_cast<int>(hash % 3);
+	const int low = static_cast<int>((hash >> 8) & 1u);
+	return core::MakePriceWord(high, low);
+}
 
 bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, EntityHandle *handle) {
 	const lua_Integer index = luaL_checkinteger(L, index_argument);
@@ -206,6 +228,21 @@ int LuaSimEnterTown(lua_State *L) {
 	return 1;
 }
 
+int LuaSimSetStage(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::SetBunchStage;
+	command.town = luaL_checkstring(L, 1);
+	command.amount = static_cast<int>(luaL_checkinteger(L, 2));
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 int LuaSimStock(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
@@ -233,8 +270,17 @@ HeadlessWorld::HeadlessWorld(GameData &data): data_(data) {
 
 bool HeadlessWorld::BuildShops(std::string *error) {
 	shops_.clear();
+
+	auto ensure_shop = [this](const std::string &name) -> core::Shop & {
+		auto found = shops_.find(name);
+		if (found == shops_.end()) {
+			found = shops_.emplace(name, core::Shop(name)).first;
+		}
+		return found->second;
+	};
+
 	for (const auto &town : data_.Prices()) {
-		core::Shop shop(town.first);
+		core::Shop &shop = ensure_shop(town.first);
 		for (const auto &entry : town.second) {
 			int stock = 1;
 			if (const ItemDefinition *item = data_.FindItem(entry.first)) {
@@ -258,7 +304,43 @@ bool HeadlessWorld::BuildShops(std::string *error) {
 				return false;
 			}
 		}
-		shops_.emplace(town.first, std::move(shop));
+	}
+
+	// Towns without a price list still need a shop entry so scripts can enter
+	// them and receive a precise "unknown item" error.
+	for (const TownDefinition &town : data_.Towns()) {
+		ensure_shop(town.name);
+	}
+
+	// Legacy uvsItem::GetCoef() walks escaves and then spots, returning the
+	// first town that trades the item. Reproduce that order for every shop.
+	for (const TownDefinition &town : data_.Towns()) {
+		for (const TradeDefinition &trade : town.trades) {
+			const int price_word = StableTradePriceWord(town.name, trade.item);
+			for (auto &shop_entry : shops_) {
+				const core::ShopItem *item = shop_entry.second.FindItem(trade.item);
+				if (item == nullptr || item->trade_price_word >= 0) {
+					continue;
+				}
+				if (!shop_entry.second.SetTradePriceWord(trade.item, price_word, error)) {
+					return false;
+				}
+			}
+		}
+	}
+
+	// Pgood: a town pays double base for goods that another town delivers here.
+	for (const TownDefinition &town : data_.Towns()) {
+		const auto shop = shops_.find(town.name);
+		if (shop == shops_.end()) {
+			continue;
+		}
+		for (const std::string &item : town.demands) {
+			if (shop->second.FindItem(item) != nullptr &&
+				!shop->second.SetDemanded(item, true, error)) {
+				return false;
+			}
+		}
 	}
 	return true;
 }
@@ -340,6 +422,24 @@ bool HeadlessWorld::Submit(const HeadlessCommand &command, std::string *error) {
 bool HeadlessWorld::Apply(std::string *error) {
 	const std::vector<HeadlessCommand> commands = commands_.Take();
 	for (const HeadlessCommand &command : commands) {
+		if (command.type == HeadlessCommandType::SetBunchStage) {
+			if (command.amount < 0 || command.amount > 2) {
+				if (error != nullptr) {
+					*error = "bunch stage must be 0..2";
+				}
+				return false;
+			}
+			core::Shop *shop = FindShop(command.town);
+			if (shop == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown town: " + command.town;
+				}
+				return false;
+			}
+			shop->SetCycleStage(command.amount);
+			continue;
+		}
+
 		HeadlessEntity *entity = Mutable(command.entity);
 		if (entity == nullptr) {
 			if (error != nullptr) {
@@ -435,6 +535,8 @@ bool HeadlessWorld::Apply(std::string *error) {
 			}
 			break;
 		}
+		case HeadlessCommandType::SetBunchStage:
+			break;
 		}
 	}
 	return true;
@@ -471,7 +573,7 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 	}
 
 	std::ostringstream output;
-	output << "VANGERS_HEADLESS 2\n";
+	output << "VANGERS_HEADLESS 3\n";
 	output << entities.size() << '\n';
 	for (const HeadlessEntity *entity : entities) {
 		output << entity->handle.index << ' ' << entity->handle.generation << ' '
@@ -487,7 +589,8 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 
 	output << shops_.size() << '\n';
 	for (const auto &shop : shops_) {
-		output << std::quoted(shop.first) << ' ' << shop.second.Items().size() << '\n';
+		output << std::quoted(shop.first) << ' ' << shop.second.CycleStage() << ' '
+			   << shop.second.Items().size() << '\n';
 		for (const auto &item : shop.second.Items()) {
 			output << std::quoted(item.first) << ' ' << item.second.stock << ' ';
 		}
@@ -503,7 +606,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 	std::string signature;
 	int version = 0;
 	if (!(input >> signature >> version) || signature != "VANGERS_HEADLESS" ||
-		(version != 1 && version != 2)) {
+		(version != 1 && version != 2 && version != 3)) {
 		if (error != nullptr) {
 			*error = "bad headless save header";
 		}
@@ -594,10 +697,20 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 		}
 		for (std::size_t i = 0; i < shop_count; ++i) {
 			std::string town;
+			int stage = 0;
 			std::size_t item_count = 0;
-			if (!(input >> std::quoted(town) >> item_count)) {
+			const bool parsed =
+				version >= 3 ? static_cast<bool>(input >> std::quoted(town) >> stage >> item_count)
+							 : static_cast<bool>(input >> std::quoted(town) >> item_count);
+			if (!parsed) {
 				if (error != nullptr) {
 					*error = "truncated headless shop";
+				}
+				return false;
+			}
+			if (stage < 0 || stage > 2) {
+				if (error != nullptr) {
+					*error = "bad headless shop stage";
 				}
 				return false;
 			}
@@ -608,6 +721,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 				}
 				return false;
 			}
+			shop->second.SetCycleStage(stage);
 			for (std::size_t j = 0; j < item_count; ++j) {
 				std::string item;
 				int stock = 0;
@@ -677,6 +791,10 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimEnterTown, 1);
 	lua_setfield(L, -2, "enter_town");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimSetStage, 1);
+	lua_setfield(L, -2, "set_stage");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimStock, 1);

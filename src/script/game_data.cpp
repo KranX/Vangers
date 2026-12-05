@@ -46,6 +46,11 @@ bool ReadFile(const std::string &path, std::string *data, std::string *error) {
 	return true;
 }
 
+bool FileExists(const std::string &path) {
+	std::ifstream input(path, std::ios::binary);
+	return static_cast<bool>(input);
+}
+
 bool Tokenize(const std::string &text, std::vector<std::string> *tokens, std::string *error) {
 	tokens->clear();
 	std::string current;
@@ -257,6 +262,42 @@ void PushPriceTable(lua_State *L, const PriceDefinition &price) {
 	SetIntField(L, "sell", price.sell);
 }
 
+void PushTownTable(lua_State *L, const TownDefinition &town) {
+	lua_newtable(L);
+	SetStringField(L, "name", town.name);
+	SetStringField(L, "world", town.world);
+	SetIntField(L, "kind", static_cast<int>(town.kind));
+	SetStringField(L, "kind_name", town.kind == TownKind::Escave ? "escave" : "spot");
+	SetIntField(L, "x", town.x);
+	SetIntField(L, "y", town.y);
+	SetStringField(L, "treasure", town.treasure);
+	SetStringField(L, "bios", town.bios);
+	SetIntField(L, "cycle_count", town.cycle_count);
+
+	lua_newtable(L);
+	for (std::size_t i = 0; i < town.cycle_names.size(); ++i) {
+		lua_pushlstring(L, town.cycle_names[i].data(), town.cycle_names[i].size());
+		lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
+	}
+	lua_setfield(L, -2, "cycle_names");
+
+	lua_newtable(L);
+	for (std::size_t i = 0; i < town.trades.size(); ++i) {
+		lua_newtable(L);
+		SetStringField(L, "item", town.trades[i].item);
+		SetStringField(L, "target_town", town.trades[i].target_town);
+		lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
+	}
+	lua_setfield(L, -2, "trades");
+
+	lua_newtable(L);
+	for (std::size_t i = 0; i < town.demands.size(); ++i) {
+		lua_pushlstring(L, town.demands[i].data(), town.demands[i].size());
+		lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
+	}
+	lua_setfield(L, -2, "demands");
+}
+
 GameData *DataFromUpvalue(lua_State *L) {
 	return static_cast<GameData *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
@@ -350,6 +391,21 @@ int LuaDataPrice(lua_State *L) {
 	return 1;
 }
 
+int LuaDataTown(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const char *key = luaL_checkstring(L, 1);
+	const TownDefinition *town = data->FindTown(key);
+	if (town == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushTownTable(L, *town);
+	return 1;
+}
+
 int LuaDataItemCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
@@ -377,6 +433,15 @@ int LuaDataWorldCount(lua_State *L) {
 	return 1;
 }
 
+int LuaDataTownCount(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(data->Towns().size()));
+	return 1;
+}
+
 } // namespace
 
 bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
@@ -389,6 +454,21 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		return false;
 	}
 	if (!LoadWorlds(JoinPath(directory, "worlds.prm"), error)) {
+		return false;
+	}
+	const std::string escaves_path = JoinPath(directory, "escaves.prm");
+	if (FileExists(escaves_path) && !LoadTownFile(escaves_path, TownKind::Escave, error)) {
+		return false;
+	}
+	const std::string spots_path = JoinPath(directory, "spots.prm");
+	if (FileExists(spots_path) && !LoadTownFile(spots_path, TownKind::Spot, error)) {
+		return false;
+	}
+	if (!LinkTownTrades(error)) {
+		return false;
+	}
+	const std::string bunches_path = JoinPath(directory, "bunches.prm");
+	if (FileExists(bunches_path) && !LoadBunches(bunches_path, error)) {
 		return false;
 	}
 	if (!LoadPrices(JoinPath(directory, "price.prm"), error)) {
@@ -556,6 +636,211 @@ bool GameData::LoadWorlds(const std::string &path, std::string *error) {
 	return true;
 }
 
+bool GameData::LoadTownFile(const std::string &path, TownKind kind, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+
+	std::size_t position = 1;
+	while (position < tokens.size()) {
+		if (position + 5 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated town record in " + path;
+			}
+			return false;
+		}
+
+		TownDefinition town;
+		town.name = tokens[position++];
+		town.world = tokens[position++];
+		if (!ParseInt(tokens[position++], &town.x, path, error) ||
+			!ParseInt(tokens[position++], &town.y, path, error)) {
+			return false;
+		}
+		town.treasure = tokens[position++];
+		town.kind = kind;
+
+		if (FindWorld(town.world) == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown world in " + path + ": " + town.world;
+			}
+			return false;
+		}
+		if (town.treasure != "none" && FindItem(town.treasure) == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown treasure in " + path + ": " + town.treasure;
+			}
+			return false;
+		}
+
+		bool terminated = false;
+		while (position < tokens.size()) {
+			if (tokens[position] == "none") {
+				++position;
+				terminated = true;
+				break;
+			}
+			if (position + 2 > tokens.size()) {
+				if (error != nullptr) {
+					*error = "truncated trade record in " + path + ": " + town.name;
+				}
+				return false;
+			}
+
+			TradeDefinition trade;
+			trade.item = tokens[position++];
+			trade.target_town = tokens[position++];
+			if (FindItem(trade.item) == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown trade item in " + path + ": " + trade.item;
+				}
+				return false;
+			}
+			town.trades.push_back(std::move(trade));
+		}
+		if (!terminated) {
+			if (error != nullptr) {
+				*error = "missing trade terminator in " + path + ": " + town.name;
+			}
+			return false;
+		}
+
+		if (town_names_.find(town.name) != town_names_.end()) {
+			if (error != nullptr) {
+				*error = "duplicate town in " + path + ": " + town.name;
+			}
+			return false;
+		}
+		towns_.push_back(std::move(town));
+		town_names_[towns_.back().name] = towns_.size() - 1;
+	}
+	return true;
+}
+
+bool GameData::LoadBunches(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+
+	std::size_t position = 1;
+	while (position < tokens.size()) {
+		if (position + 3 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated bunch record in " + path;
+			}
+			return false;
+		}
+
+		const std::string town_name = tokens[position++];
+		const std::string bios = tokens[position++];
+		int cycle_count = 0;
+		if (!ParseInt(tokens[position++], &cycle_count, path, error) || cycle_count <= 0) {
+			return false;
+		}
+
+		TownDefinition *town = FindTownMutable(town_name);
+		if (town == nullptr || town->kind != TownKind::Escave) {
+			if (error != nullptr) {
+				*error = "bunch for unknown escave in " + path + ": " + town_name;
+			}
+			return false;
+		}
+		if (!town->bios.empty()) {
+			if (error != nullptr) {
+				*error = "duplicate bunch in " + path + ": " + town_name;
+			}
+			return false;
+		}
+
+		town->bios = bios;
+		town->cycle_count = cycle_count;
+		town->cycle_names.clear();
+		for (int i = 0; i < cycle_count; ++i) {
+			if (position + 5 > tokens.size()) {
+				if (error != nullptr) {
+					*error = "truncated bunch cycle in " + path + ": " + town_name;
+				}
+				return false;
+			}
+			town->cycle_names.push_back(tokens[position++]);
+
+			int ignored = 0;
+			if (!ParseInt(tokens[position++], &ignored, path, error) ||
+				!ParseInt(tokens[position++], &ignored, path, error) ||
+				!ParseInt(tokens[position++], &ignored, path, error)) {
+				return false;
+			}
+			++position; // palette file
+
+			if (position >= tokens.size()) {
+				if (error != nullptr) {
+					*error = "missing bunch game in " + path + ": " + town_name;
+				}
+				return false;
+			}
+			const std::string &game = tokens[position++];
+			if (game == "none") {
+				continue;
+			}
+			if (game == "RACE") {
+				if (position + 7 > tokens.size()) {
+					if (error != nullptr) {
+						*error = "truncated RACE game in " + path + ": " + town_name;
+					}
+					return false;
+				}
+				position += 7;
+				continue;
+			}
+			if (game == "HARVEST") {
+				if (position + 4 > tokens.size()) {
+					if (error != nullptr) {
+						*error = "truncated HARVEST game in " + path + ": " + town_name;
+					}
+					return false;
+				}
+				position += 4;
+				continue;
+			}
+			if (error != nullptr) {
+				*error = "unknown bunch game in " + path + ": " + game;
+			}
+			return false;
+		}
+	}
+	return true;
+}
+
+bool GameData::LinkTownTrades(std::string *error) {
+	for (TownDefinition &town : towns_) {
+		town.demands.clear();
+	}
+	for (const TownDefinition &town : towns_) {
+		for (const TradeDefinition &trade : town.trades) {
+			TownDefinition *target = FindTownMutable(trade.target_town);
+			if (target == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown trade target: " + trade.target_town + " from " + town.name;
+				}
+				return false;
+			}
+			bool found = false;
+			for (const std::string &demand : target->demands) {
+				if (demand == trade.item) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				target->demands.push_back(trade.item);
+			}
+		}
+	}
+	return true;
+}
+
 bool GameData::LoadPrices(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -654,6 +939,22 @@ const WorldDefinition *GameData::FindWorld(std::string_view key) const {
 	return &worlds_[found->second];
 }
 
+const TownDefinition *GameData::FindTown(std::string_view name) const {
+	const auto found = town_names_.find(std::string(name));
+	if (found == town_names_.end()) {
+		return nullptr;
+	}
+	return &towns_[found->second];
+}
+
+TownDefinition *GameData::FindTownMutable(std::string_view name) {
+	const auto found = town_names_.find(std::string(name));
+	if (found == town_names_.end()) {
+		return nullptr;
+	}
+	return &towns_[found->second];
+}
+
 const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_view item) const {
 	const auto town_found = prices_.find(std::string(town));
 	if (town_found == prices_.end()) {
@@ -670,9 +971,11 @@ void GameData::Clear() {
 	items_.clear();
 	mechs_.clear();
 	worlds_.clear();
+	towns_.clear();
 	item_names_.clear();
 	mech_names_.clear();
 	world_names_.clear();
+	town_names_.clear();
 	prices_.clear();
 	loaded_ = false;
 }
@@ -753,6 +1056,25 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, data_index, "worlds");
 
 	lua_newtable(L);
+	const int towns_index = lua_gettop(L);
+	for (std::size_t i = 0; i < towns_.size(); ++i) {
+		const TownDefinition &town = towns_[i];
+		PushTownTable(L, town);
+		const int town_index = lua_gettop(L);
+		WrapReadOnly(L, town_index);
+
+		lua_pushvalue(L, town_index);
+		lua_setfield(L, towns_index, town.name.c_str());
+
+		lua_pushinteger(L, static_cast<lua_Integer>(i + 1));
+		lua_pushvalue(L, town_index);
+		lua_settable(L, towns_index);
+		lua_pop(L, 1);
+	}
+	WrapReadOnly(L, towns_index);
+	lua_setfield(L, data_index, "towns");
+
+	lua_newtable(L);
 	const int prices_index = lua_gettop(L);
 	for (const auto &town_entry : prices_) {
 		lua_newtable(L);
@@ -786,6 +1108,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, data_index, "price");
 
 	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataTown, 1);
+	lua_setfield(L, data_index, "town");
+
+	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataItemCount, 1);
 	lua_setfield(L, data_index, "item_count");
 
@@ -796,6 +1122,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataWorldCount, 1);
 	lua_setfield(L, data_index, "world_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataTownCount, 1);
+	lua_setfield(L, data_index, "town_count");
 
 	WrapReadOnly(L, data_index);
 	lua_setfield(L, vangers_index, "data");

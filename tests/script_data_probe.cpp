@@ -11,7 +11,8 @@ namespace {
 
 void PrintUsage() {
 	std::cerr << "Usage: script_data_probe --data-dir <directory> [--scripts <directory>]\n";
-	std::cerr << "  <directory> must contain item.prm, car.prm, worlds.prm and price.prm.\n";
+	std::cerr << "  <directory> must contain item.prm, car.prm, worlds.prm and price.prm;\n";
+	std::cerr << "  escaves.prm, spots.prm and bunches.prm are loaded when present.\n";
 }
 
 bool NearlyEqual(double left, double right) {
@@ -54,7 +55,7 @@ int main(int argc, char **argv) {
 	}
 
 	std::cout << "items: " << data.Items().size() << ", mechs: " << data.Mechs().size()
-			  << ", worlds: " << data.Worlds().size() << '\n';
+			  << ", worlds: " << data.Worlds().size() << ", towns: " << data.Towns().size() << '\n';
 
 	ScriptEngine engine;
 	if (!engine.Initialize(&error)) {

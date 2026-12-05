@@ -34,6 +34,7 @@ int main() {
 	Check(data.Items().size() == 2, "item count");
 	Check(data.Mechs().size() == 3, "mech count");
 	Check(data.Worlds().size() == 2, "world count");
+	Check(data.Towns().size() == 2, "town count");
 
 	const ItemDefinition *gun = data.FindItem("TEST_GUN");
 	Check(gun != nullptr, "find item by name");
@@ -63,6 +64,40 @@ int main() {
 	Check(price != nullptr && price->buy == 100 && price->sell == 50, "price lookup");
 	Check(data.FindPrice("Missing", "TEST_GUN") == nullptr, "missing town price is null");
 
+	const TownDefinition *test_town = data.FindTown("TestTown");
+	Check(test_town != nullptr, "find escave");
+	Check(test_town != nullptr && test_town->kind == TownKind::Escave, "escave kind");
+	Check(
+		test_town != nullptr && test_town->world == "TestWorld" && test_town->x == 0 &&
+			test_town->y == 0,
+		"escave position"
+	);
+	Check(
+		test_town != nullptr && test_town->bios == "Eleepods" && test_town->cycle_count == 1,
+		"escave bunch"
+	);
+	Check(
+		test_town != nullptr && test_town->cycle_names.size() == 1 &&
+			test_town->cycle_names[0] == "Test Cycle",
+		"escave cycle name"
+	);
+	Check(
+		test_town != nullptr && test_town->trades.size() == 1 &&
+			test_town->trades[0].item == "TEST_AMMO" &&
+			test_town->trades[0].target_town == "OtherTown",
+		"escave trade list"
+	);
+	Check(test_town != nullptr && test_town->demands.empty(), "escave has no demands");
+
+	const TownDefinition *other_town = data.FindTown("OtherTown");
+	Check(other_town != nullptr && other_town->kind == TownKind::Spot, "spot kind");
+	Check(
+		other_town != nullptr && other_town->demands.size() == 1 &&
+			other_town->demands[0] == "TEST_AMMO",
+		"spot demand list"
+	);
+	Check(data.FindTown("Missing") == nullptr, "missing town is null");
+
 	ScriptEngine engine;
 	Check(engine.Initialize(&error), "initialize engine", error);
 	Check(data.RegisterLua(engine, &error), "register game data", error);
@@ -72,11 +107,20 @@ int main() {
 			"assert(vangers.data.item_count() == 2, 'item_count'); "
 			"assert(vangers.data.mech_count() == 3, 'mech_count'); "
 			"assert(vangers.data.world_count() == 2, 'world_count'); "
+			"assert(vangers.data.town_count() == 2, 'town_count'); "
 			"assert(vangers.data.items.TEST_GUN.size == 2, 'items.TEST_GUN.size'); "
 			"assert(vangers.data.items.TEST_GUN.param2 == 50, 'items.TEST_GUN.param2'); "
 			"assert(vangers.data.mechs.TestMech.max_armor == 100, 'mechs.TestMech.max_armor'); "
 			"assert(vangers.data.mechs.TestMech.box[1] == 2, 'mechs.TestMech.box[1]'); "
 			"assert(vangers.data.worlds.TestWorld.x_size == 8, 'worlds.TestWorld.x_size'); "
+			"assert(vangers.data.towns.TestTown.bios == 'Eleepods', 'town bios'); "
+			"assert(vangers.data.towns.TestTown.cycle_count == 1, 'town cycles'); "
+			"assert(vangers.data.towns.TestTown.cycle_names[1] == 'Test Cycle', 'cycle name'); "
+			"assert(vangers.data.towns.TestTown.trades[1].item == 'TEST_AMMO', 'trade item'); "
+			"assert(vangers.data.towns.TestTown.trades[1].target_town == 'OtherTown', "
+			"'trade target'); "
+			"assert(vangers.data.towns.OtherTown.demands[1] == 'TEST_AMMO', 'demand item'); "
+			"assert(vangers.data.town('OtherTown').kind_name == 'spot', 'town kind'); "
 			"assert(vangers.data.prices.TestTown.TEST_GUN.buy == 100, "
 			"'prices.TestTown.TEST_GUN.buy'); "
 			"assert(vangers.data.price('TestTown', 'TEST_GUN').sell == 50, 'price()'); "

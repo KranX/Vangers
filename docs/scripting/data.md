@@ -13,7 +13,14 @@ data directory:
 | `item.prm` | item names and classes, steeler types, size/count, params |
 | `car.prm` | mech names/types, prices, slot boxes, movement/combat stats |
 | `worlds.prm` | world names and size powers |
+| `escaves.prm` | escave names, worlds, positions, traded goods and target towns |
+| `spots.prm` | spot names, worlds, positions, traded goods and target towns |
+| `bunches.prm` | escave bios, cycle counts and cycle names |
 | `price.prm` | per-town item buy/sell prices |
+
+`escaves.prm`, `spots.prm` and `bunches.prm` are optional for tools that only
+need items/mechs/prices; when present, trade lists are linked into per-town
+demands (`Pgood`).
 
 The loader is deliberately independent from the game's global tables, so it can
 be used by headless tests and tools without starting the renderer or the full
@@ -43,16 +50,19 @@ data.RegisterLua(engine, &error);
 vangers.data.item_count()
 vangers.data.mech_count()
 vangers.data.world_count()
+vangers.data.town_count()
 
 -- Lookup by stable name (recommended)
 local gun = vangers.data.item("MACHOTINE_GUN_LIGHT")
 local mech = vangers.data.mech("OxidizeMonk")
 local world = vangers.data.world("Fostral")
+local town = vangers.data.town("Podish")
 
 -- Read-only tables, keyed by name
 vangers.data.items.MACHOTINE_GUN_LIGHT.size
 vangers.data.mechs.OxidizeMonk.max_armor
 vangers.data.worlds.Fostral.x_size
+vangers.data.towns.Podish.bios
 vangers.data.prices.Podish.MACHOTINE_GUN_LIGHT.buy
 
 -- Price helpers
@@ -82,6 +92,17 @@ names.
 ### World fields
 
 `name`, `x_power`, `y_power`, `x_size`, `y_size` (`x_size = 1 << x_power`).
+
+### Town fields
+
+`name`, `world`, `kind` (`0` escave, `1` spot), `kind_name` (`"escave"` or
+`"spot"`), `x`, `y`, `treasure`, `bios`, `cycle_count`, `cycle_names`
+(1-based array), `trades` (1-based array of `{item, target_town}`) and
+`demands` (1-based array of item names).
+
+`trades` is the town's `Ptrade` list: goods it sells into another town.
+`demands` is the linked `Pgood` list: goods another town delivers here. These
+are the lists the legacy shop used for trade coefficients and demand pricing.
 
 ### Read-only semantics
 
@@ -135,8 +156,9 @@ Relevant tests:
 - real gameplay formulas beyond the parity rules;
 - migration/schema hooks for `vangers.save`; Lua upvalues, timers and
   subscriptions are still not serialized;
-- town trade lists and mech trade in `vangers_core` (see
-  [`core.md`](core.md));
+- runtime-generated shop price words for prices outside the headless harness
+  (see [`core.md`](core.md));
+- mech trade in `vangers_core`;
 - UI and dialog data.
 
 The `GameplayHooks`/command seam is implemented in the headless harness; see

@@ -14,8 +14,10 @@ struct ShopPrice {
 
 struct ShopItem {
 	ShopPrice price;
-	int stock = 0;		 // -1 means unlimited
-	int price_word = -1; // -1 means the default trade coefficient
+	int stock = 0;			   // -1 means unlimited
+	int price_word = -1;	   // local shop price word, -1 means default
+	int trade_price_word = -1; // global trade price word, -1 means no trade
+	bool demanded = false;
 };
 
 // Renderer-free shop model extracted from the legacy uvsShop/uvsEscave
@@ -37,6 +39,8 @@ class Shop {
 		std::string *error = nullptr
 	);
 	bool SetStock(std::string_view item, int stock, std::string *error = nullptr);
+	bool SetTradePriceWord(std::string_view item, int price_word, std::string *error = nullptr);
+	bool SetDemanded(std::string_view item, bool demanded, std::string *error = nullptr);
 
 	const std::map<std::string, ShopItem> &Items() const noexcept {
 		return items_;

@@ -1,0 +1,10 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic bunch fixture for the scripting tests.
+	format: <escave> <bios> <cycle count>
+		<cycle name> <cirt max> <time> <price Q> <palette>
+		none | RACE ... | HARVEST ...
+*/
+TestTown Eleepods 1
+"Test Cycle" 8 10 100 resource/pal/test.pal
+none

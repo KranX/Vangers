@@ -27,6 +27,7 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 
 int main() {
 	using namespace vangers::script;
+	namespace core = vangers::core;
 
 	GameData data;
 	std::string error;
@@ -53,6 +54,31 @@ int main() {
 		error
 	);
 	Check(value == 3.0, "initial lua shop stock", std::to_string(value));
+
+	const core::Shop *test_shop = world.FindShop("TestTown");
+	Check(test_shop != nullptr, "test town shop");
+	const core::ShopItem *trade_ammo =
+		test_shop != nullptr ? test_shop->FindItem("TEST_AMMO") : nullptr;
+	Check(
+		trade_ammo != nullptr && trade_ammo->trade_price_word >= 0,
+		"trade price word from escaves.prm"
+	);
+	const core::Shop *other_shop = world.FindShop("OtherTown");
+	const core::ShopItem *demand_ammo =
+		other_shop != nullptr ? other_shop->FindItem("TEST_AMMO") : nullptr;
+	Check(demand_ammo != nullptr && demand_ammo->demanded, "demand from spots.prm");
+
+	Check(
+		engine.LoadString("vangers.sim.set_stage('TestTown', 2)", "set bunch stage", &error),
+		"lua set stage",
+		error
+	);
+	Check(world.Apply(&error), "apply bunch stage", error);
+	Check(
+		test_shop != nullptr && test_shop->CycleStage() == 2,
+		"bunch stage applied",
+		std::to_string(test_shop != nullptr ? test_shop->CycleStage() : -1)
+	);
 
 	ScriptHost host(engine, TEST_SCRIPTS_DIR);
 	Check(host.Load("headless/scenario.lua", &error), "load scenario", error);
@@ -112,6 +138,14 @@ int main() {
 	Check(data.RegisterLua(replay_engine, &error), "register replay data", error);
 	HeadlessWorld replay_world(data);
 	Check(replay_world.RegisterLua(replay_engine, &error), "register replay simulation", error);
+	Check(
+		replay_engine.LoadString(
+			"vangers.sim.set_stage('TestTown', 2)", "replay bunch stage", &error
+		),
+		"replay set stage",
+		error
+	);
+	Check(replay_world.Apply(&error), "replay apply stage", error);
 	ScriptHost replay_host(replay_engine, TEST_SCRIPTS_DIR);
 	Check(replay_host.Load("headless/scenario.lua", &error), "load replay scenario", error);
 	const EntityHandle replay_buyer = replay_world.Spawn("Buyer", "buyer", 0, 0, 10, 250);
@@ -145,6 +179,15 @@ int main() {
 										? restored.FindShop("TestTown")->FindItem("TEST_GUN")
 										: nullptr;
 	Check(restored_shop_gun != nullptr && restored_shop_gun->stock == 1, "restored shop stock");
+	const core::Shop *restored_test_shop = restored.FindShop("TestTown");
+	Check(
+		restored_test_shop != nullptr && restored_test_shop->CycleStage() == 2,
+		"restored bunch stage"
+	);
+	const core::Shop *restored_other_shop = restored.FindShop("OtherTown");
+	const core::ShopItem *restored_demand_ammo =
+		restored_other_shop != nullptr ? restored_other_shop->FindItem("TEST_AMMO") : nullptr;
+	Check(restored_demand_ammo != nullptr && restored_demand_ammo->demanded, "restored demand");
 
 	ScriptEngine restored_engine;
 	Check(restored_engine.Initialize(&error), "initialize restored engine", error);
