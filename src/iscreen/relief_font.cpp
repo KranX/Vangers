@@ -37,6 +37,29 @@ void free_relief_fonts() {
 
 namespace {
 constexpr double relief_grain_amplitude = 2.1;
+
+// Optical weight, not a new outline or advance. A separable max filter
+// widens the mask within the same padded cell; keep the original raster for
+// the first pass so traversal order cannot stretch strokes on one side.
+void strengthen_strokes(xgr::text::Raster &mask, int radius) {
+	const int w = mask.width, h = mask.height;
+	std::vector<uint8_t> horizontal(size_t(w) * h);
+	for (int y = 0; y < h; ++y)
+		for (int x = 0; x < w; ++x) {
+			const auto row = size_t(y) * w;
+			uint8_t alpha = 0;
+			for (int xx = std::max(0, x - radius); xx <= std::min(w - 1, x + radius); ++xx)
+				alpha = std::max(alpha, mask.pixels[row + xx].alpha);
+			horizontal[row + x] = alpha;
+		}
+	for (int y = 0; y < h; ++y)
+		for (int x = 0; x < w; ++x) {
+			uint8_t alpha = 0;
+			for (int yy = std::max(0, y - radius); yy <= std::min(h - 1, y + radius); ++yy)
+				alpha = std::max(alpha, horizontal[size_t(yy) * w + x]);
+			mask.pixels[size_t(y) * w + x].alpha = alpha;
+		}
+}
 } // namespace
 
 const std::vector<uint8_t> &ReliefGlyph::heights(int width, int height) const {
@@ -64,24 +87,16 @@ std::vector<uint8_t> ReliefGlyph::generate_heights(int width, int height) const 
 	constexpr int ss = 4;
 	const int w = width * ss, h = height * ss;
 	auto mask = outline->rasterize(w, h);
-	if (!decorative) {
-		// Quarter-pixel optical compensation, confined to the glyph's ink box.
-		const auto input = mask.pixels;
-		for (int y = 0; y < h; ++y)
-			for (int x = 0; x < w; ++x) {
-				auto alpha = input[size_t(y) * w + x].alpha;
-				for (int yy = std::max(0, y - 1); yy <= std::min(h - 1, y + 1); ++yy)
-					for (int xx = std::max(0, x - 1); xx <= std::min(w - 1, x + 1); ++xx)
-						alpha = std::max(alpha, input[size_t(yy) * w + xx].alpha);
-				mask.pixels[size_t(y) * w + x].alpha = alpha;
-			}
-	}
+	strengthen_strokes(mask, decorative ? 3 : 1); // 3/4 px for Menu, 1/4 px for Display.
 	const auto d = text::inside_distance(w, h, [&](int x, int y) {
 		return mask.pixels[size_t(y) * w + x].alpha;
 	});
-	const double floor = decorative ? 0.0 : 12.0;
-	const double peak = decorative ? 24.0 : 27.0;
-	const double bevel = (decorative ? 2.6 : 1.2) * height / 52.0;
+	// On a busy terrain, a broad bevel alone leaves thin strokes nearly flat.
+	// Give Menu strokes a raised face and a shorter flank; keep some slope for
+	// lighting and grain. This applies to any glyph from either font in the chain.
+	const double floor = decorative ? 15.0 : 12.0;
+	const double peak = decorative ? 36.0 : 27.0;
+	const double bevel = (decorative ? 1.5 : 1.2) * height / 52.0;
 	for (int y = 0; y < height; ++y)
 		for (int x = 0; x < width; ++x) {
 			double sum = 0;
