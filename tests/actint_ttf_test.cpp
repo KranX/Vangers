@@ -480,5 +480,56 @@ int main() {
 		rejected = true;
 	}
 	check(rejected, "Invalid UTF-8 must not be interpreted as legacy bytes");
+
+	// Layer version tracking, direct cropped render_into, and per-pixel fast path.
+	{
+		SDL_Color pal[256]{};
+		for (int i = 0; i < 256; ++i)
+			pal[i] = {uint8_t(i), uint8_t(255 - i), 128, 255};
+		auto solid = std::make_shared<Solid>();
+		Layer layer(100, 80);
+		const auto v0 = layer.version();
+		layer.erase({0, 0, 10, 10}); // Empty layer: no version bump.
+		check(layer.version() == v0, "No-op erase on empty layer bumped version");
+		layer.paint({10, 10, 40, 20}, solid);
+		const auto v1 = layer.version();
+		check(v1 != v0, "Paint did not bump layer version");
+		layer.erase({70, 50, 10, 10}); // Outside draw bounds: no version bump.
+		check(layer.version() == v1, "Disjoint erase bumped layer version");
+		layer.erase({15, 15, 5, 5}); // Overlaps visible pixels: bumps version.
+		const auto v2 = layer.version();
+		check(v2 != v1, "Overlapping erase did not bump layer version");
+		layer.erase({15, 15, 5, 5}); // Already erased: no version bump.
+		check(layer.version() == v2, "Repeated erase of cleared pixels bumped layer version");
+
+		// Cropped render_into must match explicit copy+render bit-for-bit.
+		Layer cropped(30, 25);
+		cropped.copy(layer, {0, 0, 30, 25}, 0, 0);
+		const auto expected = cropped.render(60, 50, pal);
+		std::vector<uint32_t> direct;
+		layer.render_into(direct, 60, 50, 30, 25, pal);
+		check(direct == expected, "Cropped render_into diverged from copy+render");
+
+		// Per-pixel fast path caches empty buffer and invalidates on prepare/paint.
+		xgr::text::enabled = true;
+		int dummy_buf = 0;
+		xgr::text::forget(&dummy_buf);
+		xgr::text::erase_pixel(&dummy_buf, 3, 4);
+		check(xgr::text::hot_empty_buffer == &dummy_buf, "Empty buffer was not cached as hot");
+		auto *prepared = xgr::text::prepare(&dummy_buf, 32, 32, false);
+		check(
+			prepared && xgr::text::hot_empty_buffer != &dummy_buf,
+			"prepare() did not invalidate hot_empty_buffer"
+		);
+		prepared->paint({2, 2, 10, 10}, solid);
+		const auto before_px = prepared->version();
+		xgr::text::erase_pixel(&dummy_buf, 5, 5);
+		check(
+			prepared->version() != before_px, "erase_pixel() missed painted pixel after prepare()"
+		);
+		xgr::text::forget(&dummy_buf);
+		xgr::text::enabled = false;
+	}
+
 	std::cout << "Native text layer and TTF metrics passed\n";
 }

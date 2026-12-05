@@ -26,6 +26,9 @@ class Image {
   public:
 	virtual ~Image() = default;
 	virtual Raster rasterize(int width, int height) const = 0;
+	virtual std::shared_ptr<const Raster> rasterize_cached(int width, int height) const {
+		return std::make_shared<Raster>(rasterize(width, height));
+	}
 };
 
 // A native-resolution companion to a logical, indexed surface. Bitmap writes
@@ -56,6 +59,19 @@ class Layer {
 		const uint8_t *occlusion = nullptr,
 		int pitch = 0
 	) const;
+	void render_into(
+		std::vector<uint32_t> &output,
+		int width,
+		int height,
+		int source_width,
+		int source_height,
+		const SDL_Color *palette,
+		const uint8_t *occlusion = nullptr,
+		int pitch = 0
+	) const;
+	uint64_t version() const {
+		return version_;
+	}
 	int width() const {
 		return width_;
 	}
@@ -70,6 +86,7 @@ class Layer {
 		std::vector<uint8_t> visible;
 	};
 	int width_, height_;
+	uint64_t version_ = 0;
 	std::vector<Draw> draws_;
 	void prune();
 };
@@ -77,10 +94,15 @@ class Layer {
 // Only explicitly registered surfaces participate. The bitmap path keeps this
 // disabled, and unrelated render buffers never acquire text state implicitly.
 extern bool enabled;
+// Fast inline guard for per-pixel callers (3D particles/effects): non-null only
+// for a buffer verified to have no text draws, cleared whenever a caller obtains
+// a Layer* for that buffer.
+extern const void *hot_empty_buffer;
 Layer *find(const void *buffer);
 Layer *prepare(const void *buffer, int width, int height, bool clear = true);
 void forget(const void *buffer);
 void erase(const void *buffer, SDL_Rect bounds, const uint8_t *mask = nullptr, int pitch = 0);
+void erase_pixel(const void *buffer, int x, int y);
 void clear(const void *buffer);
 
 } // namespace xgr::text

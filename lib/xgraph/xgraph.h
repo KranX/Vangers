@@ -14,6 +14,7 @@
 #include "text_layer.h"
 #include "xglobal.h"
 
+#include <array>
 #include <string>
 
 // Some defines for 64K modes...
@@ -214,8 +215,19 @@ struct XGR_Screen {
 	XGR_Screen(void);
 
   private:
+	struct TextLayerCache {
+		bool valid = false;
+		const void *layer_ptr = nullptr;
+		uint64_t layer_version = 0;
+		int width = 0, height = 0;
+		int sx = 0, sy = 0;
+		std::array<SDL_Color, 256> palette{};
+		std::vector<uint8_t> occlusion;
+		std::vector<uint32_t> pixels;
+	};
 	void present_native_text();
 	SDL_Texture *textTextures[2]{};
+	TextLayerCache textCache[2];
 	void create_surfaces(int width, int height);
 	void destroy_surfaces();
 	bool is_scaled_renderer;
@@ -683,8 +695,8 @@ inline uint8_t *XGR_GetVideoLine(int y) {
 }
 
 inline void XGR_SetPixelFast(int x, int y, int col) {
-	if (xgr::text::enabled)
-		xgr::text::erase(XGR_Obj.ScreenBuf, {x, y, 1, 1});
+	if (xgr::text::enabled && xgr::text::hot_empty_buffer != XGR_Obj.ScreenBuf)
+		xgr::text::erase_pixel(XGR_Obj.ScreenBuf, x, y);
 	XGR_Obj.ScreenBuf[XGR_Obj.yOffsTable[y] + x] = col;
 }
 inline void XGR_SetPixel16Fast(int x, int y, int col) {

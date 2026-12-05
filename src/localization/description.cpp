@@ -146,7 +146,7 @@ Description::Description(std::string_view text, DescriptionStyle presentation)
 		throw std::invalid_argument("Descriptions cannot add pages to the fixed panel");
 	if (text.empty())
 		return;
-	actint::TtfFont font;
+	static const actint::TtfFont font;
 	actint::FontStyle style;
 	const bool compact = presentation == DescriptionStyle::CompactCentered;
 	style.cell_width = compact ? 9 : 10;
@@ -173,7 +173,8 @@ Description::Description(std::string_view text, DescriptionStyle presentation)
 		if (run.width > width - 2 * margin)
 			throw std::runtime_error("Description word exceeds its fixed panel");
 		if (run.image) {
-			const auto raster = run.image->rasterize(run.ink_bounds.w, run.ink_bounds.h);
+			const auto raster_ptr = run.image->rasterize_cached(run.ink_bounds.w, run.ink_bounds.h);
+			const auto &raster = *raster_ptr;
 			const int left = (width - run.width) / 2 + run.ink_bounds.x;
 			const int top = y + run.ink_bounds.y;
 			for (int row = 0; row < raster.height; ++row)

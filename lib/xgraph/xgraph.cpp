@@ -328,6 +328,12 @@ void XGR_Screen::destroy_surfaces() {
 		SDL_DestroyTexture(texture);
 		texture = nullptr;
 	}
+	for (auto &cache : textCache) {
+		cache.valid = false;
+		cache.layer_ptr = nullptr;
+		cache.occlusion.clear();
+		cache.pixels.clear();
+	}
 	SDL_DestroyTexture(sdlTexture);
 	SDL_DestroyTexture(HDBackgroundTexture);
 
@@ -386,8 +392,8 @@ void XGR_Screen::setpixel(int x, int y, int col) {
 		return;
 	}
 	ScreenBuf[yOffsTable[y] + x] = col;
-	if (xgr::text::enabled)
-		xgr::text::erase(ScreenBuf, {x, y, 1, 1});
+	if (xgr::text::enabled && xgr::text::hot_empty_buffer != ScreenBuf)
+		xgr::text::erase_pixel(ScreenBuf, x, y);
 }
 
 void XGR_Screen::setpixel16(int x, int y, int col) {
@@ -463,10 +469,16 @@ void XGR_Screen::putspr(int x, int y, int sx, int sy, void *p, int mode) {
 
 	scrBuf = ScreenBuf + yOffsTable[_y] + _x;
 	memBuf = ptr + dy * sx + dx;
-	if (auto *layer = xgr::text::prepare(ScreenBuf, ScreenX, ScreenY, false)) {
-		layer->erase({_x, _y, _sx, _sy}, mode & XGR_BLACK_FON ? nullptr : memBuf, sx);
-		if (auto *source = xgr::text::find(p))
-			layer->copy(*source, {dx, dy, _sx, _sy}, _x, _y);
+	if (xgr::text::enabled) {
+		const auto *mask = mode & XGR_BLACK_FON ? nullptr : memBuf;
+		if (auto *source = xgr::text::find(p); source && !source->empty()) {
+			if (auto *layer = xgr::text::prepare(ScreenBuf, ScreenX, ScreenY, false)) {
+				layer->erase({_x, _y, _sx, _sy}, mask, sx);
+				layer->copy(*source, {dx, dy, _sx, _sy}, _x, _y);
+			}
+		} else {
+			xgr::text::erase(ScreenBuf, {_x, _y, _sx, _sy}, mask, sx);
+		}
 	}
 
 	// Draw video and cursor
@@ -980,28 +992,38 @@ void XGR_Screen::present_native_text() {
 	const void *buffers[]{get_default_render_buffer(), get_2d_render_buffer()};
 	for (int index = 0; index < 2; ++index) {
 		auto *layer = xgr::text::find(buffers[index]);
-		if (!layer || layer->empty())
+		auto &cache = textCache[index];
+		if (!layer || layer->empty()) {
+			cache.valid = false;
 			continue;
-		xgr::text::Layer cropped(sx, sy);
-		cropped.copy(*layer, {0, 0, sx, sy}, 0, 0);
-		std::vector<uint8_t> occlusion;
-		if (index == 0) {
-			occlusion.resize(size_t(sx) * sy);
-			for (int y = 0; y < sy; ++y)
-				for (int x = 0; x < sx; ++x) {
-					const auto offset = size_t(y) * ScreenX + x;
-					occlusion[size_t(y) * sx + x] = get_2d_render_buffer()[offset] ||
-													(get_2d_rgba_render_buffer()[offset] >> 24);
-				}
 		}
-		const auto pixels = cropped.render(
-			width, height, XGR_Palette, occlusion.empty() ? nullptr : occlusion.data(), sx
-		);
+		bool occlusion_changed = false;
+		if (index == 0) {
+			const size_t required = size_t(sx) * sy;
+			if (cache.occlusion.size() != required) {
+				cache.occlusion.resize(required);
+				occlusion_changed = true;
+			}
+			const auto *buf2d = get_2d_render_buffer();
+			const auto *rgba2d = get_2d_rgba_render_buffer();
+			for (int y = 0; y < sy; ++y) {
+				const size_t src_row = size_t(y) * ScreenX;
+				const size_t dst_row = size_t(y) * sx;
+				for (int x = 0; x < sx; ++x) {
+					const uint8_t occ = (buf2d[src_row + x] || (rgba2d[src_row + x] >> 24)) ? 1 : 0;
+					if (cache.occlusion[dst_row + x] != occ) {
+						cache.occlusion[dst_row + x] = occ;
+						occlusion_changed = true;
+					}
+				}
+			}
+		}
 		auto &texture = textTextures[index];
 		float old_width = 0, old_height = 0;
 		if (texture)
 			SDL_GetTextureSize(texture, &old_width, &old_height);
-		if (old_width != width || old_height != height) {
+		bool recreated = false;
+		if (!texture || old_width != width || old_height != height) {
 			SDL_DestroyTexture(texture);
 			texture = SDL_CreateTexture(
 				sdlRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height
@@ -1009,9 +1031,38 @@ void XGR_Screen::present_native_text() {
 			if (!texture || !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
 				!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST))
 				ErrH.Abort(SDL_GetError());
+			recreated = true;
 		}
-		if (!SDL_UpdateTexture(texture, nullptr, pixels.data(), width * sizeof(uint32_t)) ||
-			!SDL_RenderTexture(sdlRenderer, texture, nullptr, &destination))
+		const bool palette_changed =
+			!cache.valid ||
+			std::memcmp(cache.palette.data(), XGR_Palette, sizeof(cache.palette)) != 0;
+		const bool needs_upload = recreated || !cache.valid || cache.layer_ptr != layer ||
+								  cache.layer_version != layer->version() || cache.width != width ||
+								  cache.height != height || cache.sx != sx || cache.sy != sy ||
+								  palette_changed || occlusion_changed;
+		if (needs_upload) {
+			layer->render_into(
+				cache.pixels,
+				width,
+				height,
+				sx,
+				sy,
+				XGR_Palette,
+				index == 0 ? cache.occlusion.data() : nullptr,
+				sx
+			);
+			if (!SDL_UpdateTexture(texture, nullptr, cache.pixels.data(), width * sizeof(uint32_t)))
+				ErrH.Abort(SDL_GetError());
+			cache.valid = true;
+			cache.layer_ptr = layer;
+			cache.layer_version = layer->version();
+			cache.width = width;
+			cache.height = height;
+			cache.sx = sx;
+			cache.sy = sy;
+			std::memcpy(cache.palette.data(), XGR_Palette, sizeof(cache.palette));
+		}
+		if (!SDL_RenderTexture(sdlRenderer, texture, nullptr, &destination))
 			ErrH.Abort(SDL_GetError());
 	}
 }
@@ -1021,8 +1072,13 @@ void XGR_Screen::flip() {
 		set_2d_render_buffer();
 		// Cursor/prompt save-restore must not fragment retained text on each move.
 		std::optional<xgr::text::Layer> text_background;
-		if (auto *layer = xgr::text::prepare(ScreenBuf, ScreenX, ScreenY, false))
-			text_background = *layer;
+		bool text_2d_was_empty = true;
+		if (auto *layer = xgr::text::prepare(ScreenBuf, ScreenX, ScreenY, false)) {
+			if (!layer->empty()) {
+				text_background = *layer;
+				text_2d_was_empty = false;
+			}
+		}
 		// Refresh before capturing the background: text changes can resize the prompt.
 		if (XGR_MouseObj.flags & XGM_PROMPT_ACTIVE)
 			XGR_MouseObj.InitPrompt();
@@ -1107,6 +1163,8 @@ void XGR_Screen::flip() {
 		}
 		if (text_background)
 			*xgr::text::find(ScreenBuf) = std::move(*text_background);
+		else if (text_2d_was_empty)
+			xgr::text::clear(ScreenBuf);
 		set_default_render_buffer();
 	}
 }
