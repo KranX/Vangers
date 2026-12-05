@@ -127,6 +127,32 @@ int main() {
 				a.border_alpha != b.border_alpha)
 				return 1;
 		}
+		// Zero-allocation shared cache hit via rasterize_cached().
+		allocations = 0;
+		count_allocations = true;
+		const auto cached_a = run.image->rasterize_cached(first.width, first.height);
+		const auto cached_b = run.image->rasterize_cached(first.width, first.height);
+		count_allocations = false;
+		if (allocations != 0 || !cached_a || cached_a.get() != cached_b.get()) {
+			std::cerr << "ACS rasterize_cached allocated on warm hit: " << allocations << '\n';
+			return 1;
+		}
+	}
+	// Non-embossed TTF runs also retain their last native-size raster with zero
+	// allocations on warm hits (used every frame by xgr::text::Layer).
+	vangers::actint::TtfFont text_font;
+	vangers::actint::FontStyle flat_style;
+	const auto flat_run = text_font.layout("Подиш / Podish / ポディシュ", flat_style);
+	const auto flat_first =
+		flat_run.image->rasterize_cached(flat_run.ink_bounds.w * 2, flat_run.ink_bounds.h * 2);
+	allocations = 0;
+	count_allocations = true;
+	const auto flat_second =
+		flat_run.image->rasterize_cached(flat_first->width, flat_first->height);
+	count_allocations = false;
+	if (allocations != 0 || !flat_second || flat_first.get() != flat_second.get()) {
+		std::cerr << "Flat TTF rasterize_cached allocated on warm hit: " << allocations << '\n';
+		return 1;
 	}
 	return 0;
 }
