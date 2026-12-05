@@ -25,6 +25,13 @@ FOREACH(locale en ru)
   MESSAGE(FATAL_ERROR "Installed ${locale}: ${result}: ${stdout}\n${stderr}")
  ENDIF()
 ENDFOREACH()
+# Empty VANGERS_LOCALES must fall back to normal discovery, not look in CWD directly.
+EXECUTE_PROCESS(COMMAND "${CMAKE_COMMAND}" -E env "VANGERS_LOCALES="
+ "${stage}/bin/${exe}" --installed en "${stage}/en-expected.txt"
+ WORKING_DIRECTORY "${stage}/old-data" RESULT_VARIABLE result OUTPUT_VARIABLE stdout ERROR_VARIABLE stderr)
+IF(NOT result STREQUAL "0")
+ MESSAGE(FATAL_ERROR "Empty VANGERS_LOCALES broke installed discovery: ${result}: ${stdout}\n${stderr}")
+ENDIF()
 # A local package wins over the installed copy; a broken explicit root is not hidden.
 FILE(COPY "${LOCALES}" DESTINATION "${stage}/old-data")
 FILE(READ "${stage}/old-data/locales/en/strings.toml" strings)

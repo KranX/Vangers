@@ -119,7 +119,7 @@ std::string requested;
 std::unique_ptr<Catalog> active;
 
 std::filesystem::path locale_root() {
-	if (const auto *root = std::getenv("VANGERS_LOCALES"))
+	if (const auto *root = std::getenv("VANGERS_LOCALES"); root && *root)
 		return std::filesystem::u8path(root);
 	// A local package wins; do not hide malformed data with the installed copy.
 	if (!std::filesystem::exists("locales"))

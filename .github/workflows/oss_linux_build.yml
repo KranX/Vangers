@@ -227,7 +227,7 @@ jobs:
           cp -a build/src/locales artifacts/bin/
           cp build/surmap/surmap artifacts/bin/
 
-          for exe in artifacts/bin/*; do
+          for exe in artifacts/bin/vangers artifacts/bin/surmap; do
             ldd "$exe" | awk '/=>/ { if ($3 ~ /^\//) print $3; next } $1 ~ /^\// { print $1 }'
           done | sort -u | while read -r lib; do
             [ -f "$lib" ] || continue
@@ -239,7 +239,7 @@ jobs:
             cp -L "$lib" artifacts/lib/
           done
 
-          chmod +x artifacts/bin/*
+          chmod +x artifacts/bin/vangers artifacts/bin/surmap
 
       - name: Install Flatpak runtime
         run: |
