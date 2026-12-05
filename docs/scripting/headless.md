@@ -1,7 +1,8 @@
 # Headless scripting harness
 
-Status: first working Lua -> hooks -> validated commands -> C++ state loop.
-It is a harness, not the full Vangers game core.
+Status: working Lua -> hooks -> validated commands -> C++ state loop. The trade
+and shop part now runs on the extracted `vangers_core`; the entity/world model
+is still a harness, not the full Vangers game core.
 
 ## Why
 
@@ -15,7 +16,7 @@ game tick
   -> Lua listeners (vangers.events)
   -> vangers.sim commands
   -> CommandBuffer
-  -> validation + state changes in C++
+  -> validation + state changes in C++ (vangers_core for trade)
 ```
 
 ## Components
@@ -25,8 +26,12 @@ game tick
 | `GameplayHooks` | core-side interface for entity/world events |
 | `LuaGameplayHooks` | translates hooks into `entity.tick` / `world.tick` events |
 | `HeadlessWorld` | small deterministic entities, commands, save/load |
+| `vangers::core::Shop` | extracted shop prices, stock, buy/sell validation |
 | `CommandBuffer<T>` | queued commands applied after the hook phase |
-| `vangers.sim` | Lua read API and command submission |
+| `vangers.sim` | Lua read API and command submission (`vangers.core` alias) |
+
+See [`core.md`](core.md) for the extracted trade rules shared with the live
+game.
 
 ## Lua API (`vangers.sim`)
 
@@ -51,18 +56,29 @@ Available functions:
 - `vangers.sim.move(index, generation, x, y)`;
 - `vangers.sim.damage(index, generation, amount)`;
 - `vangers.sim.add_item(index, generation, item_name, count)`;
-- `vangers.sim.buy(index, generation, town, item_name, count)`.
+- `vangers.sim.enter_town(index, generation, town)`;
+- `vangers.sim.buy(index, generation, town, item_name, count)`;
+- `vangers.sim.sell(index, generation, item_name, count)`;
+- `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown.
 
-Snapshots contain `index`, `generation`, `name`, `kind`, `x`, `y`, `armor`,
-`credits` and an `inventory` table. Commands are validated and applied after
-all entity hooks; a failed command does not partially mutate the entity.
+Snapshots contain `index`, `generation`, `name`, `kind`, `town`, `x`, `y`,
+`armor`, `credits` and an `inventory` table. Commands are validated and applied
+after all entity hooks; a failed transaction does not partially mutate the
+entity or the shop.
+
+`buy` requires the entity to be inside the requested town. Use `enter_town`
+first, as the scenario does.
 
 ## Scenario
 
 `scripts/headless/scenario.lua` is used by `script_headless_test`:
 
 - moves every entity of kind `npc` one cell to the right per tick;
-- makes the `buyer` entity buy two `TEST_GUN` items once.
+- makes the `buyer` entity enter `TestTown` and buy two `TEST_GUN` items once.
+
+The purchase goes through the extracted core shop: real `price.prm` prices,
+finite stock from `item.prm`, and the same validated transaction path used by
+the live game's pricing rules.
 
 The test uses synthetic `.prm` fixtures. `script_data_probe` separately runs
 the rule shadow checks against a real game data directory.
@@ -71,40 +87,49 @@ the rule shadow checks against a real game data directory.
 
 Two independent pieces are saved:
 
-- `HeadlessWorld::Save()` — entities, handles, inventory and credits;
+- `HeadlessWorld::Save()` — entities, handles, town, inventory, credits and
+  shop stock;
 - `ScriptEngine::SaveState()` — values registered through `vangers.save`.
 
 `HeadlessWorld::Save()` writes a deterministic text format:
 
 ```text
-VANGERS_HEADLESS 1
+VANGERS_HEADLESS 2
 <entity count>
-<index> <generation> "<name>" "<kind>" <x> <y> <armor> <credits> <inventory count>
+<index> <generation> "<name>" "<kind>" "<town>" <x> <y> <armor> <credits> <inventory count>
 "<item>" <count> ...
+<shop count>
+"<town>" <item count>
+"<item>" <stock> ...
 ```
 
 `Load()` restores exact entity handles through `HandleRegistry::Restore()`,
-so script/event references remain valid after loading. See
-[`state.md`](state.md) for the Lua state format and supported values.
+so script/event references remain valid after loading, and restores shop stock
+on top of the current `price.prm`/`item.prm` data. Version 1 saves are still
+accepted and treat entities as not being in a town. See [`state.md`](state.md)
+for the Lua state format and supported values.
 
 Limitations:
 
 - Lua local upvalues, timers and subscriptions are not saved; persistent values
   must go through `vangers.save`;
-- `HeadlessWorld` is not the real world model;
+- the entity/world model is still smaller than the real game;
+- town trade lists, mech trade and world generation are not in the core yet;
 - no networking, renderer, terrain or physics.
 
 ## Tests
 
 ```sh
-ctest --test-dir build -R '^script_headless$' --output-on-failure
+ctest --test-dir build -R '^(core_shop|script_headless)$' --output-on-failure
 ```
 
 The test covers:
 
 - entity spawn and Lua event dispatch;
 - Lua command submission and C++ validation;
-- purchase with sufficient/insufficient credits;
+- rejection of a purchase outside a town;
+- purchase with sufficient/insufficient credits and shop stock updates;
+- selling after restore through the same core shop;
 - deterministic save/load round-trip;
 - byte-identical replay of the world and script state from a fresh session.
 
@@ -126,6 +151,6 @@ Do not commit machine-specific game paths or game data files.
 
 ## Next step
 
-Replace `HeadlessWorld` with the real `vangers_core` behind the same
-`GameplayHooks` interface. That is the point where the headless harness becomes
-the actual game simulation.
+Expand `vangers_core` beyond trade: load town trade lists and bunch stages,
+move mech/inventory rules, then replace the harness entities with real `uvs*`
+state behind the same `GameplayHooks` interface.

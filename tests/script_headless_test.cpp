@@ -40,6 +40,20 @@ int main() {
 	HeadlessWorld world(data);
 	Check(world.RegisterLua(engine, &error), "register simulation", error);
 
+	double value = 0;
+	Check(
+		engine.EvaluateNumber("vangers.core == vangers.sim and 1 or 0", &value, &error),
+		"core alias",
+		error
+	);
+	Check(value == 1.0, "vangers.core aliases vangers.sim");
+	Check(
+		engine.EvaluateNumber("vangers.sim.stock('TestTown', 'TEST_GUN')", &value, &error),
+		"lua shop stock",
+		error
+	);
+	Check(value == 3.0, "initial lua shop stock", std::to_string(value));
+
 	ScriptHost host(engine, TEST_SCRIPTS_DIR);
 	Check(host.Load("headless/scenario.lua", &error), "load scenario", error);
 
@@ -47,6 +61,19 @@ int main() {
 	const EntityHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0);
 	Check(world.Alive(buyer), "buyer spawned");
 	Check(world.Alive(npc), "npc spawned");
+
+	// A purchase outside a town must be rejected without changing the entity.
+	HeadlessCommand outside;
+	outside.type = HeadlessCommandType::Buy;
+	outside.entity = buyer;
+	outside.town = "TestTown";
+	outside.item = "TEST_GUN";
+	outside.count = 1;
+	Check(world.Submit(outside, &error), "submit outside buy", error);
+	error.clear();
+	Check(!world.Apply(&error), "buy outside town is rejected");
+	Check(error.find("town") != std::string::npos, "outside buy error", error);
+	Check(world.Get(buyer) != nullptr && world.Get(buyer)->credits == 250, "outside buy is atomic");
 
 	LuaGameplayHooks hooks(engine);
 	Check(world.Tick(hooks, 1, &error), "tick 1", error);
@@ -60,6 +87,11 @@ int main() {
 		std::to_string(buyer_state != nullptr ? buyer_state->credits : -1)
 	);
 	Check(buyer_state != nullptr && buyer_state->inventory.at("TEST_GUN") == 2, "buyer inventory");
+
+	const auto *shop_gun = world.FindShop("TestTown") != nullptr
+							   ? world.FindShop("TestTown")->FindItem("TEST_GUN")
+							   : nullptr;
+	Check(shop_gun != nullptr && shop_gun->stock == 1, "shop stock after purchase");
 
 	const HeadlessEntity *npc_state = world.Get(npc);
 	Check(
@@ -109,6 +141,11 @@ int main() {
 	const HeadlessEntity *restored_npc = restored.Get(npc);
 	Check(restored_npc != nullptr && restored_npc->x == 2, "restored npc state");
 
+	const auto *restored_shop_gun = restored.FindShop("TestTown") != nullptr
+										? restored.FindShop("TestTown")->FindItem("TEST_GUN")
+										: nullptr;
+	Check(restored_shop_gun != nullptr && restored_shop_gun->stock == 1, "restored shop stock");
+
 	ScriptEngine restored_engine;
 	Check(restored_engine.Initialize(&error), "initialize restored engine", error);
 	Check(restored_engine.LoadState(script_state, &error), "load script state", error);
@@ -130,6 +167,28 @@ int main() {
 		restored_npc_after != nullptr && restored_npc_after->x == 3,
 		"restored script keeps moving the npc"
 	);
+
+	// Selling uses the extracted core shop and the restored town/stock state.
+	HeadlessCommand sell;
+	sell.type = HeadlessCommandType::Sell;
+	sell.entity = buyer;
+	sell.item = "TEST_GUN";
+	sell.count = 1;
+	Check(restored.Submit(sell, &error), "submit sell", error);
+	Check(restored.Apply(&error), "sell in restored town", error);
+	const HeadlessEntity *sold_buyer = restored.Get(buyer);
+	Check(
+		sold_buyer != nullptr && sold_buyer->credits == 100,
+		"credits after sell",
+		std::to_string(sold_buyer != nullptr ? sold_buyer->credits : -1)
+	);
+	Check(
+		sold_buyer != nullptr && sold_buyer->inventory.at("TEST_GUN") == 1, "inventory after sell"
+	);
+	const auto *sold_shop_gun = restored.FindShop("TestTown") != nullptr
+									? restored.FindShop("TestTown")->FindItem("TEST_GUN")
+									: nullptr;
+	Check(sold_shop_gun != nullptr && sold_shop_gun->stock == 2, "stock after sell");
 	restored_engine.Shutdown();
 
 	// A command that fails validation must not partially change the entity.

@@ -4,6 +4,8 @@ include_directories(
 	"${PROJECT_SOURCE_DIR}/lib/xsound"
 )
 
+ADD_SUBDIRECTORY("core")
+
 IF(VANGERS_SCRIPTING)
 	ADD_SUBDIRECTORY("script")
 ENDIF()
@@ -120,6 +122,7 @@ ENDIF()
 
 function(CONFIGURE_VANGERS_TARGET target_name)
 	TARGET_LINK_LIBRARIES(${target_name} PRIVATE
+		vangers_core
 		vangers_settings
 		SDL3::SDL3
 		SDL3_net::SDL3_net

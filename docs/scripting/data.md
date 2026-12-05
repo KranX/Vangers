@@ -135,6 +135,8 @@ Relevant tests:
 - real gameplay formulas beyond the parity rules;
 - migration/schema hooks for `vangers.save`; Lua upvalues, timers and
   subscriptions are still not serialized;
+- town trade lists and mech trade in `vangers_core` (see
+  [`core.md`](core.md));
 - UI and dialog data.
 
 The `GameplayHooks`/command seam is implemented in the headless harness; see

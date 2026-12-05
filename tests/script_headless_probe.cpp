@@ -92,6 +92,10 @@ int main(int argc, char **argv) {
 			if (item.second.buy <= 0) {
 				continue;
 			}
+			const ItemDefinition *definition = data.FindItem(item.first);
+			if (definition == nullptr || definition->count < 2) {
+				continue;
+			}
 			if (shop_town.empty() || town.first < shop_town ||
 				(town.first == shop_town && item.first < shop_item)) {
 				shop_town = town.first;
@@ -101,7 +105,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (shop_buy <= 0) {
-		std::cerr << "no priced item found\n";
+		std::cerr << "no priced item with stock for two purchases found\n";
 		return 1;
 	}
 
@@ -148,6 +152,11 @@ int main(int argc, char **argv) {
 	std::cout << "shop: " << shop_town << '/' << shop_item << " buy=" << shop_buy << '\n';
 	std::cout << "buyer credits=" << (buyer_state != nullptr ? buyer_state->credits : -1)
 			  << " inventory=" << buyer_inventory << '\n';
+	const vangers::core::Shop *shop = world.FindShop(shop_town);
+	const vangers::core::ShopItem *shop_item_state =
+		shop != nullptr ? shop->FindItem(shop_item) : nullptr;
+	std::cout << "shop stock=" << (shop_item_state != nullptr ? shop_item_state->stock : -1)
+			  << '\n';
 	std::cout << "npc x=" << (npc_state != nullptr ? npc_state->x : -1) << '\n';
 
 	std::string save;

@@ -40,6 +40,7 @@
 #include "../3d/3d_math.h"
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
+#include "../core/trade_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
 #include "diagen.h"
@@ -284,8 +285,6 @@ static unsigned int ChainMap[MAIN_WORLD_MAX * MAIN_WORLD_MAX] = {0xFFFFFFFF,
 	0xFFFFFFFF,
 	0xFFFFFFF1,
 	0xFFFFFFFF};
-
-static int uvsPriceList[2][3] = {{1, 2, 3}, {1, 3, 2}};
 
 uvsContimer ConTimer; // глобальное время
 
@@ -1373,7 +1372,7 @@ uvsEscave::uvsEscave(PrmFile *pfile, char *atom) {
 	lastTabuTaskGood = 0;
 
 	for (int i = 0; i < MAX_ITEM_TYPE; i++)
-		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::MakePriceWord(RND(3), RND(2));
 
 	pos_x = atoi(pfile->getAtom());
 	pos_y = atoi(pfile->getAtom());
@@ -1478,7 +1477,8 @@ uvsSpot::uvsSpot(PrmFile *pfile, char *atom) {
 		Pshop->ItemHere[0] = 1;
 
 		for (int i = 0; i < MAX_ITEM_TYPE; i++)
-			Pshop->Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+			Pshop->Price[MAX_ITEM_TYPE * 2 + i] =
+				vangers::core::MakePriceWord(RND(3), RND(2));
 	} else
 		Pshop = NULL;
 
@@ -1570,7 +1570,7 @@ int uvsEscave::ItemCoef(int type) {
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
 			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
-			return uvsPriceList[price & 0x0000FFFF][((Pbunch->currentStage + (price >> 16)) % 3)];
+			return vangers::core::TradeCoef(price, Pbunch->currentStage);
 		}
 		pt = pt->next;
 	} //  end while
@@ -1583,8 +1583,7 @@ int uvsSpot::ItemCoef(int type) {
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
 			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
-			return uvsPriceList[price & 0x0000FFFF]
-							   [((Pworld->escT[0]->Pbunch->currentStage + (price >> 16)) % 3)];
+			return vangers::core::TradeCoef(price, Pworld->escT[0]->Pbunch->currentStage);
 		}
 		pt = pt->next;
 	} //  end while
@@ -3106,8 +3105,8 @@ void uvsVanger::prepare_list_for_ActInt(
 						if (coef < 0)
 							ErrH.Abort("uvsItem :: dont have town");
 
-						((uvsActInt *)pn)->sell_price *= coef;
-						((uvsActInt *)pn)->sell_price /= 2;
+						((uvsActInt *)pn)->sell_price =
+							vangers::core::SellPrice(((uvsActInt *)pn)->sell_price, coef);
 					} //  end  if
 
 					if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::KERNOBOO ||
@@ -5735,7 +5734,7 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 				break;
 			}
 		} else {
-			n = 4 + RND(5) + 4;
+			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
 				n = DG_POPONKA_MAX - 1;
@@ -5880,7 +5879,7 @@ void uvsSpot::add_goods_to_shop(void) {
 				break;
 			}
 		} else {
-			n = 4 + RND(5) + 4;
+			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
 				n = DG_POPONKA_MAX - 1;
@@ -9471,7 +9470,7 @@ uvsShop::uvsShop(XStream &pfile) {
 	} else {
 		int i;
 		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+			Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::MakePriceWord(RND(3), RND(2));
 
 		for (i = 0; i < 64; i++)
 			pfile > Price[MAX_ITEM_TYPE * 2 + i];
@@ -9628,7 +9627,7 @@ int uvsItem::GetCoef(void) {
 	}
 
 	//	return -1;
-	return 2;
+	return vangers::core::kDefaultTradeCoef;
 };
 
 void uvsWorld::generate_item(int n) {

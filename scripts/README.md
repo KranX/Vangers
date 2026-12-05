@@ -38,11 +38,13 @@ scripts/
 - `rules/items.lua` — item stowage parity rule.
 - `rules/mechs.lua` — mech durability parity rule.
 - `rules/trade.lua` — town price lookup and purchase affordability.
-- `headless/scenario.lua` — movement and purchase scenario for the headless
-  harness.
+- `headless/scenario.lua` — movement, enter-town and purchase scenario for the
+  headless harness.
 
-See [`docs/scripting/data.md`](../docs/scripting/data.md) for the
-`vangers.data` API and the manual probe,
+See [`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
+`vangers_core` trade/shop domain,
+[`docs/scripting/data.md`](../docs/scripting/data.md) for the `vangers.data`
+API and the manual probe,
 [`docs/scripting/headless.md`](../docs/scripting/headless.md) for the headless
 loop, and [`docs/scripting/state.md`](../docs/scripting/state.md) for
 `vangers.save`.

@@ -17,6 +17,9 @@ vangers.events.on("entity.tick", function(ev)
 	if entity.kind == "npc" then
 		vangers.sim.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
 	elseif entity.kind == "buyer" and not bought then
+		-- Escave -> shop -> purchase: the core validates that the entity is
+		-- inside the town before it accepts the buy command.
+		vangers.sim.enter_town(ev.entity.index, ev.entity.generation, config.town)
 		if
 			vangers.sim.buy(
 				ev.entity.index,

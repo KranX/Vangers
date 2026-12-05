@@ -1065,7 +1065,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `GameplayHooks` + `LuaGameplayHooks`: entity/world-события с
   `handle`, `tick` и подписками Lua.
 - [x] `HeadlessWorld`: сущности, `vangers.sim`, проверяемые команды
-  (move/damage/add_item/buy), детерминированный save/load состояния мира.
+  (move/damage/add_item/enter_town/buy/sell), детерминированный save/load
+  состояния мира и складов.
 - [x] Headless-цикл `tick -> hooks -> Lua -> commands -> validation -> state`
   на `scripts/headless/scenario.lua`; движение NPC и покупка предмета.
 - [x] `script_headless_probe` — тот же цикл на реальном наборе `.prm`
@@ -1075,22 +1076,35 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   защита от циклов и лимиты; headless-сценарий сохраняет флаг покупки.
 - [x] Детерминированный replay headless-сессии: свежий прогон даёт
   побайтово равные world save и script state.
+- [x] Первый домен вынесен в `vangers_core`: `src/core/trade_rules.*`
+  (таблица коэффициентов, price word, stock, sell price) и `src/core/shop.*`
+  (цены, склад, атомарные buy/sell). `uvsEscave::ItemCoef`,
+  `uvsSpot::ItemCoef`, `uvsShop` и `add_goods_to_shop` используют этот код,
+  то есть live-игра и headless работают через одни формулы.
+- [x] `HeadlessWorld` строит `vangers::core::Shop` по `price.prm`/`item.prm`;
+  сценарий проходит «эскейв → магазин → покупка» через `enter_town` + `buy`,
+  есть `sell` и `stock`; save/load v2 сохраняет town и остатки магазина.
+- [x] Тест `core_shop` и обновлённый `script_headless`: проверяются точные
+  коэффициенты, атомарность, склад, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
-  `script_game_data`, `script_rule_shadow`, `script_headless`; проходят на
-  MSYS2 и MSVC. Полная сборка `vangers` с Lua проверена на MSYS2 и MSVC.
+  `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`;
+  проходят на MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и
+  MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
-  `docs/scripting/state.md`, `scripts/README.md`.
+  `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Выделить `vangers_core`/`vangers_headless` из реального игрового
-  монолита и подключить к нему `GameplayHooks`.
+- [ ] Загрузить trade-списки `escaves.prm`/`spots.prm` и стадии банчей в
+  `vangers_core::Shop`; вынести цены мехов и инвентарь.
+- [ ] Заменить модельные сущности `HeadlessWorld` реальным состоянием `uvs*`
+  за тем же `GameplayHooks`; подключить core к запущенной игре.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
-- [ ] Перенос реальных формул экономики/боя после стабилизации API.
+- [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 
 ---

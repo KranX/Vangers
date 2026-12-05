@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_HEADLESS_WORLD_H
 
 #include "command_buffer.h"
+#include "core/shop.h"
 #include "entity_handle.h"
 #include "game_data.h"
 #include "gameplay_hooks.h"
@@ -21,6 +22,7 @@ struct HeadlessEntity {
 	EntityHandle handle;
 	std::string name;
 	std::string kind;
+	std::string town;
 	int x = 0;
 	int y = 0;
 	int armor = 0;
@@ -33,6 +35,8 @@ enum class HeadlessCommandType {
 	Damage,
 	AddItem,
 	Buy,
+	Sell,
+	EnterTown,
 };
 
 struct HeadlessCommand {
@@ -46,9 +50,10 @@ struct HeadlessCommand {
 	int count = 0;
 };
 
-// Small deterministic simulation used by the headless scripting tests. It is
-// intentionally not the full Vangers game core; it exercises the same
-// Lua -> validated command -> C++ state seam with real gameplay data.
+// Small deterministic simulation used by the headless scripting tests. Its
+// shop/economy domain comes from the extracted renderer-free vangers_core
+// trade rules; the entity model itself is still intentionally smaller than the
+// full Vangers game core.
 class HeadlessWorld {
   public:
 	explicit HeadlessWorld(GameData &data);
@@ -61,6 +66,10 @@ class HeadlessWorld {
 		return order_;
 	}
 
+	const core::Shop *FindShop(std::string_view town) const;
+	core::Shop *FindShop(std::string_view town);
+	bool EnterTown(EntityHandle handle, const std::string &town, std::string *error = nullptr);
+
 	bool Submit(const HeadlessCommand &command, std::string *error = nullptr);
 	bool Apply(std::string *error = nullptr);
 	bool Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *error = nullptr);
@@ -71,10 +80,14 @@ class HeadlessWorld {
 	bool RegisterLua(ScriptEngine &engine, std::string *error = nullptr);
 
   private:
+	bool BuildShops(std::string *error);
+	HeadlessEntity *Mutable(EntityHandle handle);
+
 	GameData &data_;
 	HandleRegistry registry_;
 	std::unordered_map<std::uint32_t, HeadlessEntity> entities_;
 	std::vector<EntityHandle> order_;
+	std::map<std::string, core::Shop> shops_;
 	CommandBuffer<HeadlessCommand> commands_;
 };
 

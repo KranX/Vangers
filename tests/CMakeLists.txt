@@ -167,6 +167,20 @@ TARGET_LINK_LIBRARIES(rle_test PRIVATE SDL3::SDL3)
 
 ADD_TEST(NAME rle_roundtrip COMMAND rle_test)
 
+ADD_EXECUTABLE(core_shop_test
+	core_shop_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(core_shop_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_LINK_LIBRARIES(core_shop_test PRIVATE
+	vangers_core
+)
+
+ADD_TEST(NAME core_shop COMMAND core_shop_test)
+
 IF(VANGERS_SCRIPTING)
 	ADD_EXECUTABLE(script_engine_test
 		script_engine_test.cpp
