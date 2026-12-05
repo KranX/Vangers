@@ -139,6 +139,8 @@ for example through their official Prefab-enabled Android archives, and an
 SDL3-native Clunk build. With `ANDROID` enabled this repository builds the
 static `vangers` library and exports the standard SDL3 `SDL_main()` entry point
 for the host activity's native entry point. The host build must also provide a
-toml11 4.4.x CMake package. Save-game files keep their existing binary format.
+toml11 4.4.x CMake package and bundle `data/locales` alongside the packaged
+runtime (the desktop `vangers_locale_files` copy target is disabled on Android).
+Save-game files keep their existing binary format.
 User preferences migrate once from `options.dat` and `controls.dat` to
 `settings.toml`; the legacy files are left unchanged.
