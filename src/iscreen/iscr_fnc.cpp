@@ -547,11 +547,26 @@ void iInit(void) {
 }
 
 void set_mouse(void) {
-	XGR_MouseInit(XGR_MAXX / 2, XGR_MAXY / 2, MouseSizeX, MouseSizeY, MouseSize, MouseFrames);
+	const bool was_init = (XGR_MouseObj.flags & XGM_INIT) != 0;
+	const bool was_visible = (XGR_MouseObj.flags & XGM_VISIBLE) != 0;
+	int x = XGR_MAXX / 2;
+	int y = XGR_MAXY / 2;
+	if (was_init) {
+		x = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+		y = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
+	}
+
+	XGR_MouseInit(x, y, MouseSizeX, MouseSizeY, MouseSize, MouseFrames);
 
 	XGR_MouseSetSpot(MouseSizeX / 2, 0);
+	XGR_MouseSetPos(x, y);
 	XGR_MouseSetSeq(0, 0, XGM_NONE, 0);
+	if (was_init && !was_visible) {
+		XGR_MouseHide();
+	}
 
+	iMouseX = XGR_MouseObj.PosX;
+	iMouseY = XGR_MouseObj.PosY;
 	iMouseLPressFlag = 0;
 	iMouseRPressFlag = 0;
 }
