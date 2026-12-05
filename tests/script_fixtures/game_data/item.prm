@@ -1,0 +1,8 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic item fixture for the scripting tests.
+*/
+2
+
+TEST_GUN	2	10	11	2	3	0	50
+TEST_AMMO	4	12	13	1	5	0	10

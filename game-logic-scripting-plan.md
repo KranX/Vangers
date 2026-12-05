@@ -1054,19 +1054,29 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `ScriptHost`: доверенный корень скриптов, запрет `..`/абсолютных путей,
   учёт загруженных файлов, `ReloadAll` с очисткой подписок/таймеров,
   `Tick` (таймеры + `world.tick`).
-- [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`;
-  проходят на MSYS2 и MSVC. Полная сборка `vangers` с Lua проверена на MSYS2
-  и MSVC.
+- [x] `vangers.data`: read-only прокси-таблицы предметов, мехов, миров и цен
+  из legacy `.prm`; поиск по имени; защита от записи.
+- [x] Первые parity-правила в `scripts/rules/` (stowage, durability, trade)
+  с C++/Lua shadow-сравнением на синтетических фикстурах и на реальном
+  наборе данных через `script_data_probe` (67 предметов, 24 меха, 10 миров,
+  shadow OK).
+- [x] Headless-сценарий уровня правил: цена, `total`, `can_buy`, отказ при
+  недостатке баланса.
+- [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
+  `script_game_data`, `script_rule_shadow`; проходят на MSYS2 и MSVC.
+  Полная сборка `vangers` с Lua проверена на MSYS2 и MSVC.
+- [x] Документация: `docs/scripting/data.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Выделить `vangers_core`/`vangers_headless` и replay-харнесс.
-- [ ] `vangers.data` — read-only доступ к предметам/мехам/мирам.
-- [ ] Первое правило в Lua (цена/урон) + shadow-сравнение с C++.
+- [ ] Выделить `vangers_core`/`vangers_headless` и полноценный replay-харнесс.
 - [ ] `GameplayHooks` и реальные игровые команды вместо тестового
   `CommandBuffer`.
-- [ ] Headless-сценарии «эскейв → магазин → покупка», сохранение/загрузка.
+- [ ] Headless-сценарий «эскейв → магазин → покупка» на игровом ядре,
+  а не только на уровне правил.
+- [ ] Сохранение/загрузка скриптового состояния.
+- [ ] Перенос реальных формул экономики/боя после стабилизации API.
 
 ---
 

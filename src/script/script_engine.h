@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 
+struct lua_State;
+
 namespace vangers::script {
 
 // Resource limits for one script engine/VM. The defaults are deliberately
@@ -81,6 +83,10 @@ class ScriptEngine {
 
 	ScriptStats Stats() const noexcept;
 	const ScriptLimits &Limits() const noexcept;
+
+	// Host-binding escape hatch. Returns null before Initialize()/after
+	// Shutdown(). Gameplay scripts must use the vangers.* modules, not this.
+	lua_State *LuaState() noexcept;
 
   private:
 	struct Impl;

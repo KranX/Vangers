@@ -1,0 +1,806 @@
+#include "game_data.h"
+
+#include "script_engine.h"
+
+#include <cctype>
+#include <charconv>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <utility>
+
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+}
+
+namespace vangers::script {
+namespace {
+
+const char *const PRM_SIGNATURE = "uniVang-ParametersFile_Ver_1";
+
+bool ReadFile(const std::string &path, std::string *data, std::string *error) {
+	std::ifstream input(path, std::ios::binary);
+	if (!input) {
+		if (error != nullptr) {
+			*error = "cannot open data file: " + path;
+		}
+		return false;
+	}
+
+	std::ostringstream buffer;
+	buffer << input.rdbuf();
+	if (input.bad()) {
+		if (error != nullptr) {
+			*error = "cannot read data file: " + path;
+		}
+		return false;
+	}
+	*data = buffer.str();
+
+	if (data->size() >= 3 && static_cast<unsigned char>((*data)[0]) == 0xEF &&
+		static_cast<unsigned char>((*data)[1]) == 0xBB &&
+		static_cast<unsigned char>((*data)[2]) == 0xBF) {
+		data->erase(0, 3);
+	}
+	return true;
+}
+
+bool Tokenize(const std::string &text, std::vector<std::string> *tokens, std::string *error) {
+	tokens->clear();
+	std::string current;
+	bool block_comment = false;
+	bool line_comment = false;
+	bool quoted = false;
+
+	auto flush = [&]() {
+		if (!current.empty()) {
+			tokens->push_back(current);
+			current.clear();
+		}
+	};
+
+	for (std::size_t i = 0; i < text.size(); ++i) {
+		const char character = text[i];
+
+		if (block_comment) {
+			if (character == '*' && i + 1 < text.size() && text[i + 1] == '/') {
+				block_comment = false;
+				++i;
+			}
+			continue;
+		}
+		if (line_comment) {
+			if (character == '\n') {
+				line_comment = false;
+			}
+			continue;
+		}
+		if (quoted) {
+			if (character == '"') {
+				quoted = false;
+				flush();
+			} else {
+				current.push_back(character);
+			}
+			continue;
+		}
+
+		if (character == '/' && i + 1 < text.size() && text[i + 1] == '*') {
+			flush();
+			block_comment = true;
+			++i;
+			continue;
+		}
+		if (character == '/' && i + 1 < text.size() && text[i + 1] == '/') {
+			flush();
+			line_comment = true;
+			++i;
+			continue;
+		}
+		if (character == '"') {
+			flush();
+			quoted = true;
+			continue;
+		}
+		if (std::isspace(static_cast<unsigned char>(character)) || character == ',') {
+			flush();
+			continue;
+		}
+		current.push_back(character);
+	}
+
+	if (block_comment || quoted) {
+		if (error != nullptr) {
+			*error = "unterminated comment or quoted string in data file";
+		}
+		return false;
+	}
+	flush();
+	return true;
+}
+
+bool ParseInt(std::string_view token, int *value, const std::string &path, std::string *error) {
+	int parsed = 0;
+	const char *begin = token.data();
+	const char *end = begin + token.size();
+	const auto result = std::from_chars(begin, end, parsed);
+	if (result.ec != std::errc() || result.ptr != end) {
+		if (error != nullptr) {
+			*error = "invalid integer in " + path + ": '" + std::string(token) + "'";
+		}
+		return false;
+	}
+	*value = parsed;
+	return true;
+}
+
+bool ReadTokens(const std::string &path, std::vector<std::string> *tokens, std::string *error) {
+	std::string text;
+	if (!ReadFile(path, &text, error)) {
+		return false;
+	}
+	if (!Tokenize(text, tokens, error)) {
+		return false;
+	}
+	if (tokens->empty() || (*tokens)[0] != PRM_SIGNATURE) {
+		if (error != nullptr) {
+			*error = "bad PRM signature in " + path;
+		}
+		return false;
+	}
+	return true;
+}
+
+std::string JoinPath(const std::string &directory, const char *file) {
+	if (directory.empty()) {
+		return file;
+	}
+	const char last = directory.back();
+	if (last == '/' || last == '\\') {
+		return directory + file;
+	}
+	return directory + "/" + file;
+}
+
+bool ParseNumericKey(std::string_view key, int *value) {
+	int parsed = 0;
+	const char *begin = key.data();
+	const char *end = begin + key.size();
+	const auto result = std::from_chars(begin, end, parsed);
+	if (result.ec != std::errc() || result.ptr != end) {
+		return false;
+	}
+	*value = parsed;
+	return true;
+}
+
+void SetIntField(lua_State *L, const char *name, int value) {
+	lua_pushinteger(L, value);
+	lua_setfield(L, -2, name);
+}
+
+void SetStringField(lua_State *L, const char *name, const std::string &value) {
+	lua_pushlstring(L, value.data(), value.size());
+	lua_setfield(L, -2, name);
+}
+
+int ReadOnlyError(lua_State *L) {
+	return luaL_error(L, "vangers.data is read-only");
+}
+
+// Replaces the table at `table_index` with a read-only proxy. The original
+// table is kept as the proxy's __index target, so reads work but writes and
+// new keys always fail.
+void WrapReadOnly(lua_State *L, int table_index) {
+	lua_newtable(L); // proxy
+	lua_newtable(L); // metatable
+	lua_pushvalue(L, table_index);
+	lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, ReadOnlyError);
+	lua_setfield(L, -2, "__newindex");
+	lua_setmetatable(L, -2);
+	lua_remove(L, table_index);
+}
+
+void PushItemTable(lua_State *L, const ItemDefinition &item) {
+	lua_newtable(L);
+	SetStringField(L, "name", item.name);
+	SetIntField(L, "type", item.type);
+	SetIntField(L, "steeler_full", item.steeler_full);
+	SetIntField(L, "steeler_empty", item.steeler_empty);
+	SetIntField(L, "size", item.size);
+	SetIntField(L, "count", item.count);
+	SetIntField(L, "param1", item.param1);
+	SetIntField(L, "param2", item.param2);
+}
+
+void PushMechTable(lua_State *L, const MechDefinition &mech) {
+	lua_newtable(L);
+	SetStringField(L, "name", mech.name);
+	SetIntField(L, "type", mech.type);
+	SetIntField(L, "price", mech.price);
+	SetIntField(L, "sell_price", mech.sell_price);
+	lua_newtable(L);
+	for (int i = 0; i < 4; ++i) {
+		lua_pushinteger(L, mech.box[i]);
+		lua_seti(L, -2, i + 1);
+	}
+	lua_setfield(L, -2, "box");
+	SetIntField(L, "max_speed", mech.max_speed);
+	SetIntField(L, "max_armor", mech.max_armor);
+	SetIntField(L, "max_energy", mech.max_energy);
+	SetIntField(L, "delta_energy", mech.delta_energy);
+	SetIntField(L, "drop_energy", mech.drop_energy);
+	SetIntField(L, "drop_time", mech.drop_time);
+	SetIntField(L, "max_fire", mech.max_fire);
+	SetIntField(L, "max_water", mech.max_water);
+	SetIntField(L, "max_oxigen", mech.max_oxigen);
+	SetIntField(L, "max_fly", mech.max_fly);
+	SetIntField(L, "max_damage", mech.max_damage);
+	SetIntField(L, "max_teleport", mech.max_teleport);
+	SetIntField(L, "category", mech.category);
+}
+
+void PushWorldTable(lua_State *L, const WorldDefinition &world) {
+	lua_newtable(L);
+	SetStringField(L, "name", world.name);
+	SetIntField(L, "x_power", world.x_power);
+	SetIntField(L, "y_power", world.y_power);
+	SetIntField(L, "x_size", 1 << world.x_power);
+	SetIntField(L, "y_size", 1 << world.y_power);
+}
+
+void PushPriceTable(lua_State *L, const PriceDefinition &price) {
+	lua_newtable(L);
+	SetIntField(L, "buy", price.buy);
+	SetIntField(L, "sell", price.sell);
+}
+
+GameData *DataFromUpvalue(lua_State *L) {
+	return static_cast<GameData *>(lua_touserdata(L, lua_upvalueindex(1)));
+}
+
+const ItemDefinition *FindItemByLuaValue(lua_State *L, GameData *data) {
+	if (lua_type(L, 1) == LUA_TNUMBER) {
+		const int type = static_cast<int>(lua_tointeger(L, 1));
+		for (const ItemDefinition &item : data->Items()) {
+			if (item.type == type) {
+				return &item;
+			}
+		}
+		return nullptr;
+	}
+
+	const char *key = luaL_checkstring(L, 1);
+	return data->FindItem(key);
+}
+
+const MechDefinition *FindMechByLuaValue(lua_State *L, GameData *data) {
+	if (lua_type(L, 1) == LUA_TNUMBER) {
+		const int type = static_cast<int>(lua_tointeger(L, 1));
+		for (const MechDefinition &mech : data->Mechs()) {
+			if (mech.type == type) {
+				return &mech;
+			}
+		}
+		return nullptr;
+	}
+
+	const char *key = luaL_checkstring(L, 1);
+	return data->FindMech(key);
+}
+
+int LuaDataItem(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const ItemDefinition *item = FindItemByLuaValue(L, data);
+	if (item == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushItemTable(L, *item);
+	return 1;
+}
+
+int LuaDataMech(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const MechDefinition *mech = FindMechByLuaValue(L, data);
+	if (mech == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushMechTable(L, *mech);
+	return 1;
+}
+
+int LuaDataWorld(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const char *key = luaL_checkstring(L, 1);
+	const WorldDefinition *world = data->FindWorld(key);
+	if (world == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushWorldTable(L, *world);
+	return 1;
+}
+
+int LuaDataPrice(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const char *town = luaL_checkstring(L, 1);
+	const char *item = luaL_checkstring(L, 2);
+	const PriceDefinition *price = data->FindPrice(town, item);
+	if (price == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushPriceTable(L, *price);
+	return 1;
+}
+
+int LuaDataItemCount(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(data->Items().size()));
+	return 1;
+}
+
+int LuaDataMechCount(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(data->Mechs().size()));
+	return 1;
+}
+
+int LuaDataWorldCount(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(data->Worlds().size()));
+	return 1;
+}
+
+} // namespace
+
+bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
+	Clear();
+
+	if (!LoadItems(JoinPath(directory, "item.prm"), error)) {
+		return false;
+	}
+	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
+		return false;
+	}
+	if (!LoadWorlds(JoinPath(directory, "worlds.prm"), error)) {
+		return false;
+	}
+	if (!LoadPrices(JoinPath(directory, "price.prm"), error)) {
+		return false;
+	}
+
+	loaded_ = true;
+	return true;
+}
+
+bool GameData::LoadItems(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+	if (tokens.size() < 2) {
+		if (error != nullptr) {
+			*error = "missing item count in " + path;
+		}
+		return false;
+	}
+
+	int count = 0;
+	if (!ParseInt(tokens[1], &count, path, error) || count < 0) {
+		return false;
+	}
+
+	std::size_t position = 2;
+	for (int i = 0; i < count; ++i) {
+		if (position + 8 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated item record in " + path;
+			}
+			return false;
+		}
+
+		ItemDefinition item;
+		item.name = tokens[position++];
+		int *fields[] = {
+			&item.type,
+			&item.steeler_full,
+			&item.steeler_empty,
+			&item.size,
+			&item.count,
+			&item.param1,
+			&item.param2,
+		};
+		for (int *field : fields) {
+			if (!ParseInt(tokens[position++], field, path, error)) {
+				return false;
+			}
+		}
+
+		items_.push_back(item);
+		item_names_[item.name] = items_.size() - 1;
+	}
+	return true;
+}
+
+bool GameData::LoadMechs(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+	if (tokens.size() < 4) {
+		if (error != nullptr) {
+			*error = "missing mech counts in " + path;
+		}
+		return false;
+	}
+
+	int main_count = 0;
+	int ruffa_count = 0;
+	int constructor_count = 0;
+	if (!ParseInt(tokens[1], &main_count, path, error) ||
+		!ParseInt(tokens[2], &ruffa_count, path, error) ||
+		!ParseInt(tokens[3], &constructor_count, path, error)) {
+		return false;
+	}
+	const int total = main_count + ruffa_count + constructor_count;
+	if (total < 0) {
+		if (error != nullptr) {
+			*error = "invalid mech count in " + path;
+		}
+		return false;
+	}
+
+	std::size_t position = 4;
+	for (int i = 0; i < total; ++i) {
+		if (position + 20 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated mech record in " + path;
+			}
+			return false;
+		}
+
+		MechDefinition mech;
+		mech.name = tokens[position++];
+		int *fields[] = {
+			&mech.type,
+			&mech.price,
+			&mech.sell_price,
+			&mech.box[0],
+			&mech.box[1],
+			&mech.box[2],
+			&mech.box[3],
+			&mech.max_speed,
+			&mech.max_armor,
+			&mech.max_energy,
+			&mech.delta_energy,
+			&mech.drop_energy,
+			&mech.drop_time,
+			&mech.max_fire,
+			&mech.max_water,
+			&mech.max_oxigen,
+			&mech.max_fly,
+			&mech.max_damage,
+			&mech.max_teleport,
+		};
+		for (int *field : fields) {
+			if (!ParseInt(tokens[position++], field, path, error)) {
+				return false;
+			}
+		}
+
+		if (i < main_count) {
+			mech.category = 0;
+		} else if (i < main_count + ruffa_count) {
+			mech.category = 1;
+		} else {
+			mech.category = 2;
+		}
+
+		mechs_.push_back(mech);
+		mech_names_[mech.name] = mechs_.size() - 1;
+	}
+	return true;
+}
+
+bool GameData::LoadWorlds(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+
+	std::size_t position = 1;
+	while (position < tokens.size()) {
+		if (position + 3 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated world record in " + path;
+			}
+			return false;
+		}
+
+		WorldDefinition world;
+		world.name = tokens[position++];
+		if (!ParseInt(tokens[position++], &world.x_power, path, error) ||
+			!ParseInt(tokens[position++], &world.y_power, path, error)) {
+			return false;
+		}
+
+		worlds_.push_back(world);
+		world_names_[world.name] = worlds_.size() - 1;
+	}
+	return true;
+}
+
+bool GameData::LoadPrices(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+
+	std::string town;
+	std::size_t position = 1;
+	while (position < tokens.size()) {
+		const std::string &token = tokens[position];
+		if (item_names_.find(token) != item_names_.end()) {
+			if (town.empty()) {
+				if (error != nullptr) {
+					*error = "item price before town name in " + path + ": " + token;
+				}
+				return false;
+			}
+			if (position + 2 >= tokens.size()) {
+				if (error != nullptr) {
+					*error = "truncated price record in " + path + ": " + token;
+				}
+				return false;
+			}
+
+			PriceDefinition price;
+			if (!ParseInt(tokens[position + 1], &price.buy, path, error) ||
+				!ParseInt(tokens[position + 2], &price.sell, path, error)) {
+				return false;
+			}
+			prices_[town][token] = price;
+			position += 3;
+			continue;
+		}
+
+		// A town name is a non-item token. If the next two tokens are numbers
+		// it is more likely an unknown item name: report it instead of silently
+		// turning the numbers into towns.
+		if (position + 2 < tokens.size()) {
+			int ignored = 0;
+			if (ParseNumericKey(tokens[position + 1], &ignored) &&
+				ParseNumericKey(tokens[position + 2], &ignored)) {
+				if (error != nullptr) {
+					*error = "unknown item in " + path + ": " + token;
+				}
+				return false;
+			}
+		}
+
+		town = token;
+		++position;
+	}
+	return true;
+}
+
+const ItemDefinition *GameData::FindItem(std::string_view key) const {
+	int type = 0;
+	if (ParseNumericKey(key, &type)) {
+		for (const ItemDefinition &item : items_) {
+			if (item.type == type) {
+				return &item;
+			}
+		}
+		return nullptr;
+	}
+
+	const auto found = item_names_.find(std::string(key));
+	if (found == item_names_.end()) {
+		return nullptr;
+	}
+	return &items_[found->second];
+}
+
+const MechDefinition *GameData::FindMech(std::string_view key) const {
+	int type = 0;
+	if (ParseNumericKey(key, &type)) {
+		for (const MechDefinition &mech : mechs_) {
+			if (mech.type == type) {
+				return &mech;
+			}
+		}
+		return nullptr;
+	}
+
+	const auto found = mech_names_.find(std::string(key));
+	if (found == mech_names_.end()) {
+		return nullptr;
+	}
+	return &mechs_[found->second];
+}
+
+const WorldDefinition *GameData::FindWorld(std::string_view key) const {
+	const auto found = world_names_.find(std::string(key));
+	if (found == world_names_.end()) {
+		return nullptr;
+	}
+	return &worlds_[found->second];
+}
+
+const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_view item) const {
+	const auto town_found = prices_.find(std::string(town));
+	if (town_found == prices_.end()) {
+		return nullptr;
+	}
+	const auto item_found = town_found->second.find(std::string(item));
+	if (item_found == town_found->second.end()) {
+		return nullptr;
+	}
+	return &item_found->second;
+}
+
+void GameData::Clear() {
+	items_.clear();
+	mechs_.clear();
+	worlds_.clear();
+	item_names_.clear();
+	mech_names_.clear();
+	world_names_.clear();
+	prices_.clear();
+	loaded_ = false;
+}
+
+bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
+	lua_State *L = engine.LuaState();
+	if (L == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (!loaded_) {
+		if (error != nullptr) {
+			*error = "game data is not loaded";
+		}
+		return false;
+	}
+
+	lua_getglobal(L, "vangers");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		if (error != nullptr) {
+			*error = "vangers host table is missing";
+		}
+		return false;
+	}
+	const int vangers_index = lua_gettop(L);
+
+	lua_newtable(L);
+	const int data_index = lua_gettop(L);
+
+	lua_newtable(L);
+	const int items_index = lua_gettop(L);
+	for (const ItemDefinition &item : items_) {
+		PushItemTable(L, item);
+		const int item_index = lua_gettop(L);
+		WrapReadOnly(L, item_index);
+
+		lua_pushvalue(L, item_index);
+		lua_setfield(L, items_index, item.name.c_str());
+		lua_pop(L, 1);
+	}
+	WrapReadOnly(L, items_index);
+	lua_setfield(L, data_index, "items");
+
+	lua_newtable(L);
+	const int mechs_index = lua_gettop(L);
+	for (const MechDefinition &mech : mechs_) {
+		PushMechTable(L, mech);
+		const int mech_index = lua_gettop(L);
+		WrapReadOnly(L, mech_index);
+
+		lua_pushvalue(L, mech_index);
+		lua_setfield(L, mechs_index, mech.name.c_str());
+		lua_pop(L, 1);
+	}
+	WrapReadOnly(L, mechs_index);
+	lua_setfield(L, data_index, "mechs");
+
+	lua_newtable(L);
+	const int worlds_index = lua_gettop(L);
+	for (std::size_t i = 0; i < worlds_.size(); ++i) {
+		const WorldDefinition &world = worlds_[i];
+		PushWorldTable(L, world);
+		const int world_index = lua_gettop(L);
+		WrapReadOnly(L, world_index);
+
+		lua_pushvalue(L, world_index);
+		lua_setfield(L, worlds_index, world.name.c_str());
+
+		lua_pushinteger(L, static_cast<lua_Integer>(i + 1));
+		lua_pushvalue(L, world_index);
+		lua_settable(L, worlds_index);
+		lua_pop(L, 1);
+	}
+	WrapReadOnly(L, worlds_index);
+	lua_setfield(L, data_index, "worlds");
+
+	lua_newtable(L);
+	const int prices_index = lua_gettop(L);
+	for (const auto &town_entry : prices_) {
+		lua_newtable(L);
+		const int town_index = lua_gettop(L);
+		for (const auto &item_entry : town_entry.second) {
+			PushPriceTable(L, item_entry.second);
+			const int price_index = lua_gettop(L);
+			WrapReadOnly(L, price_index);
+			lua_setfield(L, town_index, item_entry.first.c_str());
+		}
+		WrapReadOnly(L, town_index);
+		lua_setfield(L, prices_index, town_entry.first.c_str());
+	}
+	WrapReadOnly(L, prices_index);
+	lua_setfield(L, data_index, "prices");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataItem, 1);
+	lua_setfield(L, data_index, "item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataMech, 1);
+	lua_setfield(L, data_index, "mech");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataWorld, 1);
+	lua_setfield(L, data_index, "world");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataPrice, 1);
+	lua_setfield(L, data_index, "price");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataItemCount, 1);
+	lua_setfield(L, data_index, "item_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataMechCount, 1);
+	lua_setfield(L, data_index, "mech_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataWorldCount, 1);
+	lua_setfield(L, data_index, "world_count");
+
+	WrapReadOnly(L, data_index);
+	lua_setfield(L, vangers_index, "data");
+	lua_pop(L, 1); // vangers
+	return true;
+}
+
+} // namespace vangers::script

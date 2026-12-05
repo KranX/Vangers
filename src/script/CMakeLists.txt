@@ -1,5 +1,6 @@
 ADD_LIBRARY(vangers_script STATIC
 	entity_handle.cpp
+	game_data.cpp
 	script_engine.cpp
 	script_host.cpp
 )

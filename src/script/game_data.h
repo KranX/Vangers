@@ -1,0 +1,107 @@
+#ifndef VANGERS_SCRIPT_GAME_DATA_H
+#define VANGERS_SCRIPT_GAME_DATA_H
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace vangers::script {
+
+class ScriptEngine;
+
+struct ItemDefinition {
+	std::string name;
+	int type = 0;
+	int steeler_full = 0;
+	int steeler_empty = 0;
+	int size = 0;
+	int count = 0;
+	int param1 = 0;
+	int param2 = 0;
+};
+
+struct MechDefinition {
+	std::string name;
+	int type = 0;
+	int price = 0;
+	int sell_price = 0;
+	int box[4] = {};
+	int max_speed = 0;
+	int max_armor = 0;
+	int max_energy = 0;
+	int delta_energy = 0;
+	int drop_energy = 0;
+	int drop_time = 0;
+	int max_fire = 0;
+	int max_water = 0;
+	int max_oxigen = 0;
+	int max_fly = 0;
+	int max_damage = 0;
+	int max_teleport = 0;
+	int category = 0; // 0 = main, 1 = ruffa, 2 = constructor
+};
+
+struct WorldDefinition {
+	std::string name;
+	int x_power = 0;
+	int y_power = 0;
+};
+
+struct PriceDefinition {
+	int buy = 0;
+	int sell = 0;
+};
+
+// Read-only loader for the legacy .prm gameplay data. The game keeps using
+// its existing structures; this class is the bridge that exposes the same
+// data to Lua without giving scripts mutable access.
+class GameData {
+  public:
+	bool LoadDirectory(const std::string &directory, std::string *error = nullptr);
+	bool RegisterLua(ScriptEngine &engine, std::string *error = nullptr);
+	void Clear();
+
+	bool IsLoaded() const noexcept {
+		return loaded_;
+	}
+
+	const std::vector<ItemDefinition> &Items() const noexcept {
+		return items_;
+	}
+	const std::vector<MechDefinition> &Mechs() const noexcept {
+		return mechs_;
+	}
+	const std::vector<WorldDefinition> &Worlds() const noexcept {
+		return worlds_;
+	}
+	const std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> &
+	Prices() const noexcept {
+		return prices_;
+	}
+
+	const ItemDefinition *FindItem(std::string_view key) const;
+	const MechDefinition *FindMech(std::string_view key) const;
+	const WorldDefinition *FindWorld(std::string_view key) const;
+	const PriceDefinition *FindPrice(std::string_view town, std::string_view item) const;
+
+  private:
+	bool LoadItems(const std::string &path, std::string *error);
+	bool LoadMechs(const std::string &path, std::string *error);
+	bool LoadWorlds(const std::string &path, std::string *error);
+	bool LoadPrices(const std::string &path, std::string *error);
+
+	std::vector<ItemDefinition> items_;
+	std::vector<MechDefinition> mechs_;
+	std::vector<WorldDefinition> worlds_;
+	std::unordered_map<std::string, std::size_t> item_names_;
+	std::unordered_map<std::string, std::size_t> mech_names_;
+	std::unordered_map<std::string, std::size_t> world_names_;
+	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
+	bool loaded_ = false;
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_GAME_DATA_H

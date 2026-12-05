@@ -1,0 +1,42 @@
+# Gameplay scripts
+
+Lua modules loaded by the Vangers Script Host. The engine exposes the
+`vangers` table; gameplay code must use its modules rather than Lua's `io`,
+`os`, `package` or `debug` libraries.
+
+## Layout
+
+```text
+scripts/
+  rules/        gameplay formulas and parity rules
+  core/         host initialization and shared helpers (planned)
+  data/         generated/curated data modules (planned)
+  universe/     world, escave, vanger state machines (planned)
+  ai/           AI decisions (planned)
+  ui/           screen flow (planned)
+  dialogs/      dialog generation (planned)
+  mods/         user mods (planned)
+```
+
+## Current conventions
+
+- A script executes in a sandboxed VM and may extend the `vangers` namespace
+  (for example `vangers.rules.items`).
+- Item and mech data is read-only via `vangers.data`; key items and mechs by
+  name, not by `type` (legacy types are classes, not unique IDs).
+- Use `vangers.rng` for randomness. `math.random` and wall-clock functions are
+  disabled.
+- Use `vangers.events` and `vangers.timer` for scheduling; timers are driven by
+  the game tick.
+- Keep rules free of direct C++ pointers/handles until the command API lands.
+- Each migrated rule must have a C++ shadow/reference test before its old C++
+  fallback can be removed.
+
+## Current files
+
+- `rules/items.lua` — item stowage parity rule.
+- `rules/mechs.lua` — mech durability parity rule.
+- `rules/trade.lua` — town price lookup and purchase affordability.
+
+See [`docs/scripting/data.md`](../docs/scripting/data.md) for the
+`vangers.data` API and the manual probe.

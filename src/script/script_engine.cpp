@@ -855,6 +855,10 @@ const ScriptLimits &ScriptEngine::Limits() const noexcept {
 	return impl_->limits;
 }
 
+lua_State *ScriptEngine::LuaState() noexcept {
+	return impl_->L;
+}
+
 bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	lua_State *L = impl_->L;
 	const int function_index = lua_gettop(L) - nargs;
