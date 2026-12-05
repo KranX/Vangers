@@ -7,6 +7,7 @@
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -44,6 +45,12 @@ struct EngineState {
 
 EngineState *StateFromLua(lua_State *L) {
 	return *static_cast<EngineState **>(lua_getextraspace(L));
+}
+
+const char *const SAVE_REGISTRY_KEY = "vangers.save.state";
+
+void PushSaveTable(lua_State *L) {
+	luaL_getsubtable(L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
 }
 
 void *ScriptAllocator(void *ud, void *ptr, std::size_t osize, std::size_t nsize) {
@@ -435,6 +442,36 @@ int RngStream(lua_State *L) {
 	return 1;
 }
 
+int LuaSaveSet(lua_State *L) {
+	std::size_t length = 0;
+	const char *key = luaL_checklstring(L, 1, &length);
+	luaL_checkany(L, 2);
+
+	PushSaveTable(L);
+	lua_pushlstring(L, key, length);
+	lua_pushvalue(L, 2);
+	lua_settable(L, -3);
+	lua_pop(L, 1);
+	return 0;
+}
+
+int LuaSaveGet(lua_State *L) {
+	std::size_t length = 0;
+	const char *key = luaL_checklstring(L, 1, &length);
+
+	PushSaveTable(L);
+	lua_pushlstring(L, key, length);
+	lua_gettable(L, -2);
+	lua_remove(L, -2);
+	return 1;
+}
+
+int LuaSaveClear(lua_State *L) {
+	lua_newtable(L);
+	lua_setfield(L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
+	return 0;
+}
+
 bool ReadTextFile(const std::string &path, std::string *data, std::string *error) {
 	std::ifstream input(path, std::ios::binary);
 	if (!input) {
@@ -470,6 +507,355 @@ void SetErrorFromStack(lua_State *L, std::string *error) {
 		*error = message != nullptr ? message : "unknown Lua error";
 	}
 	lua_pop(L, 1);
+}
+
+constexpr std::size_t MAX_STATE_STRING = 16u * 1024u * 1024u;
+constexpr std::size_t MAX_STATE_TABLE_ENTRIES = 100000u;
+constexpr int MAX_STATE_DEPTH = 32;
+
+void AppendByte(std::string &data, std::uint8_t value) {
+	data.push_back(static_cast<char>(value));
+}
+
+void AppendU32(std::string &data, std::uint32_t value) {
+	for (int i = 0; i < 4; ++i) {
+		AppendByte(data, static_cast<std::uint8_t>((value >> (8 * i)) & 0xFFu));
+	}
+}
+
+void AppendU64(std::string &data, std::uint64_t value) {
+	for (int i = 0; i < 8; ++i) {
+		AppendByte(data, static_cast<std::uint8_t>((value >> (8 * i)) & 0xFFu));
+	}
+}
+
+void AppendDouble(std::string &data, double value) {
+	std::uint64_t bits = 0;
+	std::memcpy(&bits, &value, sizeof(bits));
+	AppendU64(data, bits);
+}
+
+bool SerializeKey(lua_State *L, int index, std::string *data, std::string *error) {
+	const int type = lua_type(L, index);
+	if (type == LUA_TSTRING) {
+		std::size_t length = 0;
+		const char *value = lua_tolstring(L, index, &length);
+		if (length > MAX_STATE_STRING) {
+			if (error != nullptr) {
+				*error = "script state string is too large";
+			}
+			return false;
+		}
+		AppendByte(*data, 'S');
+		AppendU32(*data, static_cast<std::uint32_t>(length));
+		data->append(value, length);
+		return true;
+	}
+	if (type == LUA_TNUMBER && lua_isinteger(L, index)) {
+		AppendByte(*data, 'I');
+		AppendU64(*data, static_cast<std::uint64_t>(lua_tointeger(L, index)));
+		return true;
+	}
+
+	if (error != nullptr) {
+		*error = "script state tables may only use string or integer keys";
+	}
+	return false;
+}
+
+bool SerializeValue(
+	lua_State *L,
+	int index,
+	std::string *data,
+	int depth,
+	std::unordered_set<const void *> *stack,
+	std::string *error
+) {
+	if (depth > MAX_STATE_DEPTH) {
+		if (error != nullptr) {
+			*error = "script state is nested too deeply";
+		}
+		return false;
+	}
+
+	index = lua_absindex(L, index);
+	switch (lua_type(L, index)) {
+	case LUA_TNIL:
+		AppendByte(*data, 'N');
+		return true;
+	case LUA_TBOOLEAN:
+		AppendByte(*data, 'B');
+		AppendByte(*data, static_cast<std::uint8_t>(lua_toboolean(L, index) ? 1 : 0));
+		return true;
+	case LUA_TNUMBER:
+		if (lua_isinteger(L, index)) {
+			AppendByte(*data, 'I');
+			AppendU64(*data, static_cast<std::uint64_t>(lua_tointeger(L, index)));
+		} else {
+			AppendByte(*data, 'D');
+			AppendDouble(*data, static_cast<double>(lua_tonumber(L, index)));
+		}
+		return true;
+	case LUA_TSTRING: {
+		std::size_t length = 0;
+		const char *value = lua_tolstring(L, index, &length);
+		if (length > MAX_STATE_STRING) {
+			if (error != nullptr) {
+				*error = "script state string is too large";
+			}
+			return false;
+		}
+		AppendByte(*data, 'S');
+		AppendU32(*data, static_cast<std::uint32_t>(length));
+		data->append(value, length);
+		return true;
+	}
+	case LUA_TTABLE: {
+		const void *pointer = lua_topointer(L, index);
+		if (pointer == nullptr || stack->find(pointer) != stack->end()) {
+			if (error != nullptr) {
+				*error = "script state contains a table cycle";
+			}
+			return false;
+		}
+		stack->insert(pointer);
+
+		std::vector<std::pair<std::string, std::string>> entries;
+		lua_pushnil(L);
+		while (lua_next(L, index) != 0) {
+			if (entries.size() >= MAX_STATE_TABLE_ENTRIES) {
+				if (error != nullptr) {
+					*error = "script state table has too many entries";
+				}
+				lua_pop(L, 2);
+				stack->erase(pointer);
+				return false;
+			}
+
+			std::string key_data;
+			std::string value_data;
+			if (!SerializeKey(L, -2, &key_data, error) ||
+				!SerializeValue(L, -1, &value_data, depth + 1, stack, error)) {
+				lua_pop(L, 2);
+				stack->erase(pointer);
+				return false;
+			}
+			entries.emplace_back(std::move(key_data), std::move(value_data));
+			lua_pop(L, 1);
+		}
+
+		// Store table entries in key order so equal Lua tables produce equal
+		// bytes across runs and platforms.
+		std::sort(entries.begin(), entries.end(), [](const auto &left, const auto &right) {
+			return left.first < right.first;
+		});
+		AppendByte(*data, 'T');
+		for (const auto &entry : entries) {
+			data->append(entry.first);
+			data->append(entry.second);
+		}
+		AppendByte(*data, 'E');
+		stack->erase(pointer);
+		return true;
+	}
+	default:
+		if (error != nullptr) {
+			*error = "script state supports only nil, booleans, numbers, strings and tables";
+		}
+		return false;
+	}
+}
+
+struct StateReader {
+	const char *data = nullptr;
+	std::size_t size = 0;
+	std::size_t offset = 0;
+
+	bool ReadByte(std::uint8_t *value) {
+		if (offset >= size) {
+			return false;
+		}
+		*value = static_cast<std::uint8_t>(data[offset++]);
+		return true;
+	}
+
+	bool ReadU32(std::uint32_t *value) {
+		std::uint32_t result = 0;
+		for (int i = 0; i < 4; ++i) {
+			std::uint8_t byte = 0;
+			if (!ReadByte(&byte)) {
+				return false;
+			}
+			result |= static_cast<std::uint32_t>(byte) << (8 * i);
+		}
+		*value = result;
+		return true;
+	}
+
+	bool ReadU64(std::uint64_t *value) {
+		std::uint64_t result = 0;
+		for (int i = 0; i < 8; ++i) {
+			std::uint8_t byte = 0;
+			if (!ReadByte(&byte)) {
+				return false;
+			}
+			result |= static_cast<std::uint64_t>(byte) << (8 * i);
+		}
+		*value = result;
+		return true;
+	}
+
+	bool ReadDouble(double *value) {
+		std::uint64_t bits = 0;
+		if (!ReadU64(&bits)) {
+			return false;
+		}
+		std::memcpy(value, &bits, sizeof(bits));
+		return true;
+	}
+
+	bool ReadString(std::string *value) {
+		std::uint32_t length = 0;
+		if (!ReadU32(&length) || length > MAX_STATE_STRING || length > size - offset) {
+			return false;
+		}
+		value->assign(data + offset, length);
+		offset += length;
+		return true;
+	}
+};
+
+bool DeserializeKey(lua_State *L, std::uint8_t tag, StateReader &reader, std::string *error) {
+	if (tag == 'S') {
+		std::string value;
+		if (!reader.ReadString(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state key";
+			}
+			return false;
+		}
+		lua_pushlstring(L, value.data(), value.size());
+		return true;
+	}
+	if (tag == 'I') {
+		std::uint64_t value = 0;
+		if (!reader.ReadU64(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state key";
+			}
+			return false;
+		}
+		lua_pushinteger(L, static_cast<lua_Integer>(value));
+		return true;
+	}
+
+	if (error != nullptr) {
+		*error = "invalid script state key type";
+	}
+	return false;
+}
+
+bool DeserializeValue(lua_State *L, StateReader &reader, int depth, std::string *error) {
+	if (depth > MAX_STATE_DEPTH) {
+		if (error != nullptr) {
+			*error = "script state is nested too deeply";
+		}
+		return false;
+	}
+
+	std::uint8_t tag = 0;
+	if (!reader.ReadByte(&tag)) {
+		if (error != nullptr) {
+			*error = "truncated script state";
+		}
+		return false;
+	}
+
+	switch (tag) {
+	case 'N':
+		lua_pushnil(L);
+		return true;
+	case 'B': {
+		std::uint8_t value = 0;
+		if (!reader.ReadByte(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state boolean";
+			}
+			return false;
+		}
+		lua_pushboolean(L, value != 0);
+		return true;
+	}
+	case 'I': {
+		std::uint64_t value = 0;
+		if (!reader.ReadU64(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state integer";
+			}
+			return false;
+		}
+		lua_pushinteger(L, static_cast<lua_Integer>(value));
+		return true;
+	}
+	case 'D': {
+		double value = 0;
+		if (!reader.ReadDouble(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state number";
+			}
+			return false;
+		}
+		lua_pushnumber(L, value);
+		return true;
+	}
+	case 'S': {
+		std::string value;
+		if (!reader.ReadString(&value)) {
+			if (error != nullptr) {
+				*error = "truncated script state string";
+			}
+			return false;
+		}
+		lua_pushlstring(L, value.data(), value.size());
+		return true;
+	}
+	case 'T': {
+		lua_newtable(L);
+		const int table_index = lua_gettop(L);
+		std::size_t entries = 0;
+		while (true) {
+			std::uint8_t entry_tag = 0;
+			if (!reader.ReadByte(&entry_tag)) {
+				if (error != nullptr) {
+					*error = "truncated script state table";
+				}
+				lua_settop(L, table_index - 1);
+				return false;
+			}
+			if (entry_tag == 'E') {
+				return true;
+			}
+			if (++entries > MAX_STATE_TABLE_ENTRIES) {
+				if (error != nullptr) {
+					*error = "script state table has too many entries";
+				}
+				lua_settop(L, table_index - 1);
+				return false;
+			}
+			if (!DeserializeKey(L, entry_tag, reader, error) ||
+				!DeserializeValue(L, reader, depth + 1, error)) {
+				lua_settop(L, table_index - 1);
+				return false;
+			}
+			lua_settable(L, table_index);
+		}
+	}
+	default:
+		if (error != nullptr) {
+			*error = "invalid script state value type";
+		}
+		return false;
+	}
 }
 
 } // namespace
@@ -580,6 +966,15 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_pushcfunction(impl_->L, RngStream);
 	lua_setfield(impl_->L, -2, "stream");
 	lua_setfield(impl_->L, -2, "rng");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, LuaSaveSet);
+	lua_setfield(impl_->L, -2, "set");
+	lua_pushcfunction(impl_->L, LuaSaveGet);
+	lua_setfield(impl_->L, -2, "get");
+	lua_pushcfunction(impl_->L, LuaSaveClear);
+	lua_setfield(impl_->L, -2, "clear");
+	lua_setfield(impl_->L, -2, "save");
 
 	lua_setglobal(impl_->L, "vangers");
 
@@ -832,6 +1227,109 @@ void ScriptEngine::ClearTimers() {
 
 void ScriptEngine::ResetRandomStreams() {
 	impl_->rng_streams.clear();
+}
+
+bool ScriptEngine::SaveState(std::string *data, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "script state output is null";
+		}
+		return false;
+	}
+
+	lua_State *L = impl_->L;
+	const int top = lua_gettop(L);
+	PushSaveTable(L);
+	const int table_index = lua_gettop(L);
+
+	std::string buffer;
+	buffer.append("VSS1", 4);
+	AppendU32(buffer, 1);
+
+	std::unordered_set<const void *> stack;
+	if (!SerializeValue(L, table_index, &buffer, 0, &stack, error)) {
+		lua_settop(L, top);
+		return false;
+	}
+
+	lua_settop(L, top);
+	*data = std::move(buffer);
+	return true;
+}
+
+bool ScriptEngine::LoadState(std::string_view data, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data.size() < 8) {
+		if (error != nullptr) {
+			*error = "script state is truncated";
+		}
+		return false;
+	}
+
+	StateReader reader{data.data(), data.size()};
+	char magic[4] = {};
+	for (int i = 0; i < 4; ++i) {
+		std::uint8_t byte = 0;
+		if (!reader.ReadByte(&byte)) {
+			if (error != nullptr) {
+				*error = "script state is truncated";
+			}
+			return false;
+		}
+		magic[i] = static_cast<char>(byte);
+	}
+	if (std::memcmp(magic, "VSS1", 4) != 0) {
+		if (error != nullptr) {
+			*error = "bad script state signature";
+		}
+		return false;
+	}
+
+	std::uint32_t version = 0;
+	if (!reader.ReadU32(&version) || version != 1) {
+		if (error != nullptr) {
+			*error = "unsupported script state version";
+		}
+		return false;
+	}
+
+	lua_State *L = impl_->L;
+	const int top = lua_gettop(L);
+	if (!DeserializeValue(L, reader, 0, error)) {
+		lua_settop(L, top);
+		return false;
+	}
+	if (!lua_istable(L, -1)) {
+		if (error != nullptr) {
+			*error = "script state root must be a table";
+		}
+		lua_settop(L, top);
+		return false;
+	}
+
+	lua_pushvalue(L, -1);
+	lua_setfield(L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
+	lua_settop(L, top);
+	return true;
+}
+
+void ScriptEngine::ClearState() {
+	if (!impl_->initialized) {
+		return;
+	}
+	lua_newtable(impl_->L);
+	lua_setfield(impl_->L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
 }
 
 bool ScriptEngine::EvaluateNumber(std::string_view expression, double *result, std::string *error) {

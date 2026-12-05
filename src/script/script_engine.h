@@ -88,6 +88,12 @@ class ScriptEngine {
 	// deterministically from its name; use on a new game/session.
 	void ResetRandomStreams();
 
+	// Serializes the data registered through `vangers.save` (primitives and
+	// nested tables only). Functions, userdata and threads are rejected.
+	bool SaveState(std::string *data, std::string *error = nullptr);
+	bool LoadState(std::string_view data, std::string *error = nullptr);
+	void ClearState();
+
 	// Evaluates an expression in the current global environment and returns a
 	// number. Intended for diagnostics and tests, not for gameplay code.
 	bool EvaluateNumber(std::string_view expression, double *result, std::string *error = nullptr);

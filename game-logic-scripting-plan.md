@@ -1070,11 +1070,16 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   на `scripts/headless/scenario.lua`; движение NPC и покупка предмета.
 - [x] `script_headless_probe` — тот же цикл на реальном наборе `.prm`
   (67 предметов, 24 меха, 10 миров, headless OK).
+- [x] `vangers.save` + `ScriptEngine::SaveState/LoadState/ClearState`:
+  версионированный бинарный формат для nil/bool/int/number/string/table,
+  защита от циклов и лимиты; headless-сценарий сохраняет флаг покупки.
+- [x] Детерминированный replay headless-сессии: свежий прогон даёт
+  побайтово равные world save и script state.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`; проходят на
   MSYS2 и MSVC. Полная сборка `vangers` с Lua проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
-  `scripts/README.md`.
+  `docs/scripting/state.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
@@ -1083,8 +1088,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   монолита и подключить к нему `GameplayHooks`.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
-- [ ] Сохранение/загрузка скриптового состояния (Lua upvalues, timers,
-  subscriptions) в дополнение к состоянию мира.
+- [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
+  timers и subscriptions.
 - [ ] Перенос реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

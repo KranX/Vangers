@@ -42,6 +42,7 @@ scripts/
   harness.
 
 See [`docs/scripting/data.md`](../docs/scripting/data.md) for the
-`vangers.data` API and the manual probe, and
+`vangers.data` API and the manual probe,
 [`docs/scripting/headless.md`](../docs/scripting/headless.md) for the headless
-loop.
+loop, and [`docs/scripting/state.md`](../docs/scripting/state.md) for
+`vangers.save`.

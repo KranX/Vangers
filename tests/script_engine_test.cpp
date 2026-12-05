@@ -391,6 +391,71 @@ int main() {
 	);
 	Check(NearlyEqual(value, 2.0), "fixture reloaded", std::to_string(value));
 
+	Check(
+		engine.LoadString(
+			"vangers.save.set('counter', 7); "
+			"vangers.save.set('name', 'Vangers'); "
+			"vangers.save.set('ratio', 1.5); "
+			"vangers.save.set('table', {1, 2, flag = true, nested = {x = 3}})",
+			"save state",
+			&error
+		),
+		"populate save state",
+		error
+	);
+
+	std::string saved_state;
+	Check(engine.SaveState(&saved_state, &error), "save script state", error);
+	Check(!saved_state.empty(), "script state is not empty");
+
+	ScriptEngine restored;
+	Check(restored.Initialize(&error), "initialize restored engine", error);
+	Check(restored.LoadState(saved_state, &error), "load script state", error);
+	Check(
+		restored.LoadString(
+			"assert(vangers.save.get('counter') == 7); "
+			"assert(vangers.save.get('name') == 'Vangers'); "
+			"assert(vangers.save.get('ratio') == 1.5); "
+			"local t = vangers.save.get('table'); "
+			"assert(t[1] == 1 and t[2] == 2 and t.flag == true and t.nested.x == 3); "
+			"assert(vangers.save.get('missing') == nil)",
+			"restored save state",
+			&error
+		),
+		"restored save state is visible",
+		error
+	);
+
+	std::string resaved_state;
+	Check(restored.SaveState(&resaved_state, &error), "resave script state", error);
+	Check(resaved_state == saved_state, "script state is byte-deterministic");
+
+	error.clear();
+	Check(!restored.LoadState("not a save", &error), "malformed save state fails");
+	Check(!error.empty(), "malformed save state reports an error", error);
+
+	Check(
+		engine.LoadString("vangers.save.set('bad', function() end)", "bad save state", &error),
+		"store unsupported save value",
+		error
+	);
+	error.clear();
+	Check(!engine.SaveState(&saved_state, &error), "functions cannot be saved");
+	Check(error.find("supports only") != std::string::npos, "unsupported save error", error);
+	Check(
+		engine.LoadString("vangers.save.clear()", "clear save state", &error),
+		"clear save state",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("vangers.save.get('counter') == nil and 1 or 0", &value, &error),
+		"save state cleared",
+		error
+	);
+	Check(NearlyEqual(value, 1.0), "save state clear value", std::to_string(value));
+
+	restored.Shutdown();
+
 	Check(engine.Stats().calls > 0, "calls are counted");
 	Check(engine.Stats().errors >= 4, "errors are counted", std::to_string(engine.Stats().errors));
 	Check(engine.Stats().memory_used > 0, "memory is tracked");

@@ -6,7 +6,7 @@ local config = vangers.headless or {
 	item = "TEST_GUN",
 	count = 2,
 }
-local bought = false
+local bought = vangers.save.get("bought") or false
 
 vangers.events.on("entity.tick", function(ev)
 	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
@@ -27,6 +27,7 @@ vangers.events.on("entity.tick", function(ev)
 			)
 		then
 			bought = true
+			vangers.save.set("bought", true)
 		end
 	end
 end)

@@ -46,7 +46,8 @@ build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
 event bus, timers and tests live in [`src/script/`](src/script/). Run the
 scripting tests with `ctest -R script_`. See the
 [gameplay data API](docs/scripting/data.md), the
-[headless scripting harness](docs/scripting/headless.md) and the
+[headless scripting harness](docs/scripting/headless.md), the
+[script state save format](docs/scripting/state.md) and the
 [migration plan](game-logic-scripting-plan.md).
 
 ## User settings

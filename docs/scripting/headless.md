@@ -69,6 +69,11 @@ the rule shadow checks against a real game data directory.
 
 ## Save/load
 
+Two independent pieces are saved:
+
+- `HeadlessWorld::Save()` — entities, handles, inventory and credits;
+- `ScriptEngine::SaveState()` — values registered through `vangers.save`.
+
 `HeadlessWorld::Save()` writes a deterministic text format:
 
 ```text
@@ -79,11 +84,13 @@ VANGERS_HEADLESS 1
 ```
 
 `Load()` restores exact entity handles through `HandleRegistry::Restore()`,
-so script/event references remain valid after loading.
+so script/event references remain valid after loading. See
+[`state.md`](state.md) for the Lua state format and supported values.
 
 Limitations:
 
-- script-local state (Lua upvalues, timers, subscriptions) is not saved yet;
+- Lua local upvalues, timers and subscriptions are not saved; persistent values
+  must go through `vangers.save`;
 - `HeadlessWorld` is not the real world model;
 - no networking, renderer, terrain or physics.
 
@@ -98,7 +105,8 @@ The test covers:
 - entity spawn and Lua event dispatch;
 - Lua command submission and C++ validation;
 - purchase with sufficient/insufficient credits;
-- deterministic save/load round-trip.
+- deterministic save/load round-trip;
+- byte-identical replay of the world and script state from a fresh session.
 
 ## Real-data probe
 

@@ -133,7 +133,8 @@ Relevant tests:
 
 - full `vangers_core`/headless integration with the real game world;
 - real gameplay formulas beyond the parity rules;
-- script-local save state (Lua upvalues, timers, subscriptions);
+- migration/schema hooks for `vangers.save`; Lua upvalues, timers and
+  subscriptions are still not serialized;
 - UI and dialog data.
 
 The `GameplayHooks`/command seam is implemented in the headless harness; see
