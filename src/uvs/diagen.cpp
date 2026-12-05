@@ -576,12 +576,12 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 			const auto english = logical.parent_path() / "en" / logical.filename();
 			if (!std::filesystem::exists(source) && directory != english.parent_path() &&
 				std::filesystem::exists(english)) {
-				std::cerr << "Localization: missing Diagen source " << source.string() << "; using "
-						  << english.string() << '\n';
+				std::cerr << "Localization: missing Diagen source " << source.u8string()
+						  << "; using " << english.u8string() << '\n';
 				source = english;
 			}
 		}
-		XStream ff(source.string().c_str(), XS_IN);
+		XStream ff(source, XS_IN);
 		buf = new char[(len = ff.size()) + 1];
 		ff.read(buf, len);
 		ff.close();
