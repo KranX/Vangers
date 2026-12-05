@@ -183,6 +183,30 @@ int main() {
 
 	Check(
 		engine.LoadString(
+			"vangers.events.on('script.entity', function(ev) "
+			"  script_entity_index = ev.entity.index; "
+			"  script_entity_generation = ev.entity.generation "
+			"end)",
+			"entity event subscription",
+			&error
+		),
+		"subscribe to entity event",
+		error
+	);
+	Check(engine.Emit("script.entity", 1, EntityHandle{7, 3}, &error), "emit entity event", error);
+	Check(
+		engine.EvaluateNumber("script_entity_index", &value, &error), "entity event index", error
+	);
+	Check(NearlyEqual(value, 7.0), "entity event index value", std::to_string(value));
+	Check(
+		engine.EvaluateNumber("script_entity_generation", &value, &error),
+		"entity event generation",
+		error
+	);
+	Check(NearlyEqual(value, 3.0), "entity event generation value", std::to_string(value));
+
+	Check(
+		engine.LoadString(
 			"script_timer_after = 0; "
 			"script_timer_every = 0; "
 			"vangers.timer.after(2, function() script_timer_after = script_timer_after + 1 end); "

@@ -1,5 +1,7 @@
 #include "entity_handle.h"
 
+#include <algorithm>
+
 namespace vangers::script {
 
 EntityHandle HandleRegistry::Create() {
@@ -25,6 +27,30 @@ bool HandleRegistry::Alive(EntityHandle handle) const noexcept {
 	}
 	const Slot &slot = slots_[handle.index];
 	return slot.alive && slot.generation == handle.generation;
+}
+
+bool HandleRegistry::Restore(EntityHandle handle) {
+	if (!handle.IsValid()) {
+		return false;
+	}
+	if (handle.index >= slots_.size()) {
+		slots_.resize(handle.index + 1);
+	}
+
+	Slot &slot = slots_[handle.index];
+	if (slot.alive) {
+		return false;
+	}
+
+	const auto free_position = std::find(free_indices_.begin(), free_indices_.end(), handle.index);
+	if (free_position != free_indices_.end()) {
+		free_indices_.erase(free_position);
+	}
+
+	slot.generation = handle.generation;
+	slot.alive = true;
+	++alive_count_;
+	return true;
 }
 
 bool HandleRegistry::Destroy(EntityHandle handle) {

@@ -32,6 +32,7 @@ struct EntityHandle {
 class HandleRegistry {
   public:
 	EntityHandle Create();
+	bool Restore(EntityHandle handle);
 	bool Alive(EntityHandle handle) const noexcept;
 	bool Destroy(EntityHandle handle);
 	std::size_t AliveCount() const noexcept;

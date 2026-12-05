@@ -45,7 +45,8 @@ Gameplay logic is moving to an embedded Lua runtime. Lua 5.4.8 is vendored in
 build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
 event bus, timers and tests live in [`src/script/`](src/script/). Run the
 scripting tests with `ctest -R script_`. See the
-[gameplay data API](docs/scripting/data.md) and the
+[gameplay data API](docs/scripting/data.md), the
+[headless scripting harness](docs/scripting/headless.md) and the
 [migration plan](game-logic-scripting-plan.md).
 
 ## User settings

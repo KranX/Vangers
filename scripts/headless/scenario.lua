@@ -1,0 +1,32 @@
+-- Headless scenario used by script_headless_test and script_headless_probe.
+-- It exercises the Lua -> command -> C++ validation seam. The optional
+-- vangers.headless table lets a tool choose a real town/item pair.
+local config = vangers.headless or {
+	town = "TestTown",
+	item = "TEST_GUN",
+	count = 2,
+}
+local bought = false
+
+vangers.events.on("entity.tick", function(ev)
+	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	if not entity then
+		return
+	end
+
+	if entity.kind == "npc" then
+		vangers.sim.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
+	elseif entity.kind == "buyer" and not bought then
+		if
+			vangers.sim.buy(
+				ev.entity.index,
+				ev.entity.generation,
+				config.town,
+				config.item,
+				config.count
+			)
+		then
+			bought = true
+		end
+	end
+end)

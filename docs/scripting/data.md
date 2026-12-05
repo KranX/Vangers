@@ -131,8 +131,10 @@ Relevant tests:
 
 ## Not implemented yet
 
-- Full `vangers_core`/headless game simulation;
-- real gameplay commands and `GameplayHooks`;
-- save/load of script state;
-- migration of world/economy formulas beyond the parity rules;
+- full `vangers_core`/headless integration with the real game world;
+- real gameplay formulas beyond the parity rules;
+- script-local save state (Lua upvalues, timers, subscriptions);
 - UI and dialog data.
+
+The `GameplayHooks`/command seam is implemented in the headless harness; see
+[`headless.md`](headless.md).

@@ -1062,21 +1062,31 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   shadow OK).
 - [x] Headless-сценарий уровня правил: цена, `total`, `can_buy`, отказ при
   недостатке баланса.
+- [x] `GameplayHooks` + `LuaGameplayHooks`: entity/world-события с
+  `handle`, `tick` и подписками Lua.
+- [x] `HeadlessWorld`: сущности, `vangers.sim`, проверяемые команды
+  (move/damage/add_item/buy), детерминированный save/load состояния мира.
+- [x] Headless-цикл `tick -> hooks -> Lua -> commands -> validation -> state`
+  на `scripts/headless/scenario.lua`; движение NPC и покупка предмета.
+- [x] `script_headless_probe` — тот же цикл на реальном наборе `.prm`
+  (67 предметов, 24 меха, 10 миров, headless OK).
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
-  `script_game_data`, `script_rule_shadow`; проходят на MSYS2 и MSVC.
-  Полная сборка `vangers` с Lua проверена на MSYS2 и MSVC.
-- [x] Документация: `docs/scripting/data.md`, `scripts/README.md`.
+  `script_game_data`, `script_rule_shadow`, `script_headless`; проходят на
+  MSYS2 и MSVC. Полная сборка `vangers` с Lua проверена на MSYS2 и MSVC.
+- [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
+  `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Выделить `vangers_core`/`vangers_headless` и полноценный replay-харнесс.
-- [ ] `GameplayHooks` и реальные игровые команды вместо тестового
-  `CommandBuffer`.
-- [ ] Headless-сценарий «эскейв → магазин → покупка» на игровом ядре,
-  а не только на уровне правил.
-- [ ] Сохранение/загрузка скриптового состояния.
+- [ ] Выделить `vangers_core`/`vangers_headless` из реального игрового
+  монолита и подключить к нему `GameplayHooks`.
+- [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
+  на реальном игровом ядре.
+- [ ] Сохранение/загрузка скриптового состояния (Lua upvalues, timers,
+  subscriptions) в дополнение к состоянию мира.
 - [ ] Перенос реальных формул экономики/боя после стабилизации API.
+- [ ] UI и диалоги.
 
 ---
 

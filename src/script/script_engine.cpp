@@ -669,6 +669,24 @@ bool ScriptEngine::Call(std::string_view function_name, std::string *error) {
 }
 
 bool ScriptEngine::Emit(std::string_view event_name, std::uint64_t tick, std::string *error) {
+	return EmitImpl(event_name, tick, nullptr, error);
+}
+
+bool ScriptEngine::Emit(
+	std::string_view event_name,
+	std::uint64_t tick,
+	EntityHandle entity,
+	std::string *error
+) {
+	return EmitImpl(event_name, tick, &entity, error);
+}
+
+bool ScriptEngine::EmitImpl(
+	std::string_view event_name,
+	std::uint64_t tick,
+	const EntityHandle *entity,
+	std::string *error
+) {
 	if (!impl_->initialized) {
 		if (error != nullptr) {
 			*error = "script engine is not initialized";
@@ -688,6 +706,16 @@ bool ScriptEngine::Emit(std::string_view event_name, std::uint64_t tick, std::st
 	lua_setfield(L, -2, "kind");
 	lua_pushinteger(L, static_cast<lua_Integer>(tick));
 	lua_setfield(L, -2, "tick");
+
+	if (entity != nullptr) {
+		lua_newtable(L);
+		lua_pushinteger(L, static_cast<lua_Integer>(entity->index));
+		lua_setfield(L, -2, "index");
+		lua_pushinteger(L, static_cast<lua_Integer>(entity->generation));
+		lua_setfield(L, -2, "generation");
+		lua_setfield(L, -2, "entity");
+	}
+
 	const int event_index = lua_gettop(L);
 
 	bool all_ok = true;

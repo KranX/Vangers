@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 
+#include "entity_handle.h"
+
 struct lua_State;
 
 namespace vangers::script {
@@ -63,6 +65,15 @@ class ScriptEngine {
 	// `vangers.events.on`. The event table contains `kind` and `tick`.
 	bool Emit(std::string_view event_name, std::uint64_t tick, std::string *error = nullptr);
 
+	// Dispatches an entity-scoped event. The event table also contains an
+	// `entity` table with `index` and `generation`.
+	bool Emit(
+		std::string_view event_name,
+		std::uint64_t tick,
+		EntityHandle entity,
+		std::string *error = nullptr
+	);
+
 	// Removes all Lua event subscriptions. Call this before reloading a module
 	// that registers callbacks, or when tearing down a game session.
 	void ClearEventSubscriptions();
@@ -93,6 +104,12 @@ class ScriptEngine {
 	std::unique_ptr<Impl> impl_;
 
 	bool ProtectedCall(int nargs, int nresults, std::string *error);
+	bool EmitImpl(
+		std::string_view event_name,
+		std::uint64_t tick,
+		const EntityHandle *entity,
+		std::string *error
+	);
 };
 
 } // namespace vangers::script

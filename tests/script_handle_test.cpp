@@ -59,5 +59,13 @@ int main() {
 	Check(registry.AliveCount() == 0, "clear removes all handles");
 	Check(!registry.Alive(after_clear), "clear invalidates handles");
 
+	Check(registry.Restore(after_clear), "restore handle");
+	Check(registry.Alive(after_clear), "restored handle is alive");
+	Check(registry.AliveCount() == 1, "restore updates the count");
+	Check(!registry.Restore(after_clear), "restore rejects a live handle");
+	Check(registry.Restore(EntityHandle{5, 99}), "restore creates a slot");
+	Check(registry.Alive(EntityHandle{5, 99}), "restored slot is alive");
+	Check(registry.AliveCount() == 2, "restored slot count");
+
 	return failures == 0 ? 0 : 1;
 }

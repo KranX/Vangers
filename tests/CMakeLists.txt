@@ -270,6 +270,37 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_rule_shadow COMMAND script_rule_shadow_test)
 
+	ADD_EXECUTABLE(script_headless_test
+		script_headless_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_headless_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_headless_test PRIVATE
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_headless_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_headless COMMAND script_headless_test)
+
+	ADD_EXECUTABLE(script_headless_probe
+		script_headless_probe.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_headless_probe PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_headless_probe PRIVATE
+		vangers_script
+	)
+
 	ADD_EXECUTABLE(script_data_probe
 		script_data_probe.cpp
 	)

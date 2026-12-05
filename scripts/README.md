@@ -15,6 +15,7 @@ scripts/
   ai/           AI decisions (planned)
   ui/           screen flow (planned)
   dialogs/      dialog generation (planned)
+  headless/     headless simulation scenarios
   mods/         user mods (planned)
 ```
 
@@ -37,6 +38,10 @@ scripts/
 - `rules/items.lua` — item stowage parity rule.
 - `rules/mechs.lua` — mech durability parity rule.
 - `rules/trade.lua` — town price lookup and purchase affordability.
+- `headless/scenario.lua` — movement and purchase scenario for the headless
+  harness.
 
 See [`docs/scripting/data.md`](../docs/scripting/data.md) for the
-`vangers.data` API and the manual probe.
+`vangers.data` API and the manual probe, and
+[`docs/scripting/headless.md`](../docs/scripting/headless.md) for the headless
+loop.
