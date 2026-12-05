@@ -21,6 +21,30 @@ struct Outline: xgr::text::Image {
 		return {width, height, std::vector<xgr::text::Pixel>(size_t(width) * height, {0, 255})};
 	}
 };
+
+struct ThinOutline: xgr::text::Image {
+	xgr::text::Raster rasterize(int width, int height) const override {
+		xgr::text::Raster mask{
+			width, height, std::vector<xgr::text::Pixel>(size_t(width) * height)};
+		for (int y = 2 * height / 14; y < 12 * height / 14; ++y)
+			for (int x = 0; x < width; ++x)
+				if (x * 15 / width == 4 || x * 15 / width == 10)
+					mask.pixels[size_t(y) * width + x].alpha = 255;
+		return mask;
+	}
+};
+
+bool menu_strokes_keep_relief() {
+	vangers::iscreen::ReliefGlyph glyph;
+	glyph.outline = std::make_shared<ThinOutline>();
+	glyph.decorative = true;
+	const auto &heights = glyph.heights(15, 14);
+	const auto level = [&](int x, int y) { return heights[y * 15 + x] - HFONT_NULL_LEVEL; };
+	// Give a one-pixel stroke both a raised face and two visible shoulders,
+	// without filling the gap between strokes or the empty outer rows.
+	return level(4, 7) >= 24 && level(3, 7) >= 8 && level(5, 7) >= 8 && level(7, 7) == 0 &&
+		   level(4, 0) == 0;
+}
 } // namespace
 
 void *operator new(std::size_t size) {
@@ -38,6 +62,10 @@ void operator delete(void *p, std::size_t) noexcept {
 }
 
 int main() {
+	if (!menu_strokes_keep_relief()) {
+		std::cerr << "Thin menu strokes lost contrast or filled their counter\n";
+		return 1;
+	}
 	const auto solid = vangers::text::inside_distance(5, 5, [](int, int) { return 255; });
 	if (solid != std::vector<float>{
 					 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 2, 3, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1})
