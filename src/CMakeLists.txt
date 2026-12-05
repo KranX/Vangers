@@ -4,6 +4,10 @@ include_directories(
 	"${PROJECT_SOURCE_DIR}/lib/xsound"
 )
 
+IF(VANGERS_SCRIPTING)
+	ADD_SUBDIRECTORY("script")
+ENDIF()
+
 ADD_LIBRARY(vangers_settings STATIC
 	settings/gamepad_mapping.cpp
 	settings/input_binding.cpp
@@ -129,6 +133,10 @@ function(CONFIGURE_VANGERS_TARGET target_name)
 		${WIN_LIB}
 		${STEAM_LIBS}
 	)
+
+	IF(VANGERS_SCRIPTING)
+		TARGET_LINK_LIBRARIES(${target_name} PRIVATE vangers_script)
+	ENDIF()
 
 	if (NOT ANDROID)
 		TARGET_LINK_LIBRARIES(${target_name} PRIVATE

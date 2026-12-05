@@ -1,0 +1,13 @@
+ADD_LIBRARY(vangers_script STATIC
+	entity_handle.cpp
+	script_engine.cpp
+	script_host.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(vangers_script PUBLIC
+	"${PROJECT_SOURCE_DIR}/src"
+)
+
+TARGET_LINK_LIBRARIES(vangers_script PUBLIC
+	vangers_lua
+)

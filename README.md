@@ -38,6 +38,15 @@ http://www.gog.com/game/vangers
 
 You can see the [wiki pages](https://github.com/KranX/Vangers/wiki) to learn how to build this project.
 
+## Gameplay scripting
+
+Gameplay logic is moving to an embedded Lua runtime. Lua 5.4.8 is vendored in
+[`lib/lua/`](lib/lua/) and enabled by default with `-DVANGERS_SCRIPTING=ON`;
+build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
+event bus, timers and tests live in [`src/script/`](src/script/). Run the
+scripting tests with `ctest -R script_`. The migration plan is
+[`game-logic-scripting-plan.md`](game-logic-scripting-plan.md).
+
 ## User settings
 
 Vangers stores user preferences and input bindings in the UTF-8

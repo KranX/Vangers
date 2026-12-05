@@ -1029,6 +1029,47 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 ---
 
+## 13. Статус реализации
+
+Обновлено: 2026-12-06.
+
+Сделано в рамках первого инкремента Phase 0/1:
+
+- [x] ADR `docs/adr/0001-scripting-runtime.md`; выбран Lua 5.4.8.
+- [x] Lua 5.4.8 вендорен в `lib/lua` с лицензией; standalone interpreter/compiler
+  не собираются.
+- [x] CMake-опция `VANGERS_SCRIPTING` (по умолчанию ON), target `vangers_lua`.
+- [x] `src/script` / target `vangers_script`; `vangers` линкуется с runtime,
+  чтобы следующие шаги не меняли сборочную схему.
+- [x] `ScriptEngine`: sandbox (base/table/string/math/utf8/coroutine), лимит
+  памяти, instruction budget, `xpcall` + traceback, hot reload файла,
+  статистика, блокировка `math.random`/`io`/`os`/`package`/`debug`.
+- [x] `vangers.events` (подписка/очистка/эмиссия с `kind` и `tick`).
+- [x] `vangers.timer` (`after`/`every`/`cancel`) с детерминированным тиком
+  и защитой от catch-up бурь.
+- [x] `vangers.rng` с именованными потоками, seed/state и детерминированной
+  генерацией; `ResetRandomStreams()` для новой сессии.
+- [x] `EntityHandle` + `HandleRegistry` с generation-проверкой.
+- [x] `CommandBuffer<T>` для команд, применяемых после фазы.
+- [x] `ScriptHost`: доверенный корень скриптов, запрет `..`/абсолютных путей,
+  учёт загруженных файлов, `ReloadAll` с очисткой подписок/таймеров,
+  `Tick` (таймеры + `world.tick`).
+- [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`;
+  проходят на MSYS2 и MSVC. Полная сборка `vangers` с Lua проверена на MSYS2
+  и MSVC.
+- [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
+
+Следующие шаги (не сделано):
+
+- [ ] Выделить `vangers_core`/`vangers_headless` и replay-харнесс.
+- [ ] `vangers.data` — read-only доступ к предметам/мехам/мирам.
+- [ ] Первое правило в Lua (цена/урон) + shadow-сравнение с C++.
+- [ ] `GameplayHooks` и реальные игровые команды вместо тестового
+  `CommandBuffer`.
+- [ ] Headless-сценарии «эскейв → магазин → покупка», сохранение/загрузка.
+
+---
+
 ## Приложение A. Границы «логика vs система»
 
 | Вопрос | Логика (Lua) | Система (C++) |

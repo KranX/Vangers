@@ -1,0 +1,94 @@
+#ifndef VANGERS_SCRIPT_ENGINE_H
+#define VANGERS_SCRIPT_ENGINE_H
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace vangers::script {
+
+// Resource limits for one script engine/VM. The defaults are deliberately
+// conservative: gameplay scripts should be cheap, and a runaway mod must not
+// take down the game.
+struct ScriptLimits {
+	std::size_t memory_bytes = 64u * 1024u * 1024u;
+	std::uint64_t instruction_budget = 10'000'000;
+	int instruction_check_interval = 1'000;
+};
+
+struct ScriptStats {
+	std::size_t memory_used = 0;
+	std::size_t memory_peak = 0;
+	std::uint64_t instructions = 0;
+	std::uint64_t calls = 0;
+	std::uint64_t errors = 0;
+};
+
+// Owns an isolated Lua state. The engine opens only the safe standard
+// libraries (base, table, string, math, utf8, coroutine); io, os, package,
+// debug and the file-loading base functions are not exposed.
+class ScriptEngine {
+  public:
+	explicit ScriptEngine(ScriptLimits limits = {});
+	~ScriptEngine();
+
+	ScriptEngine(const ScriptEngine &) = delete;
+	ScriptEngine &operator=(const ScriptEngine &) = delete;
+
+	bool Initialize(std::string *error = nullptr);
+	void Shutdown();
+	bool IsInitialized() const noexcept;
+
+	// Loads and executes a chunk. The chunk is expected to define functions or
+	// tables; return values are discarded. `chunk_name` is used in errors.
+	bool
+	LoadString(std::string_view chunk, std::string_view chunk_name, std::string *error = nullptr);
+
+	// Reads a script through the host file API, then calls LoadString.
+	bool LoadFile(const std::string &path, std::string *error = nullptr);
+
+	// Re-executes a previously loaded file in the same VM. The file is read
+	// again, so this is suitable for development hot reload.
+	bool ReloadFile(const std::string &path, std::string *error = nullptr);
+
+	// Calls a global function with no arguments. Used by the event scheduler
+	// until the full host API lands.
+	bool Call(std::string_view function_name, std::string *error = nullptr);
+
+	// Dispatches a named event to Lua subscribers registered through
+	// `vangers.events.on`. The event table contains `kind` and `tick`.
+	bool Emit(std::string_view event_name, std::uint64_t tick, std::string *error = nullptr);
+
+	// Removes all Lua event subscriptions. Call this before reloading a module
+	// that registers callbacks, or when tearing down a game session.
+	void ClearEventSubscriptions();
+
+	// Advances deterministic script timers to `tick`. Timers are driven by the
+	// game tick, never by wall-clock time. Repeating timers are rescheduled from
+	// the current tick to avoid catch-up bursts after a pause.
+	bool UpdateTimers(std::uint64_t tick, std::string *error = nullptr);
+	void ClearTimers();
+
+	// Clears named RNG streams. The next access reseeds each stream
+	// deterministically from its name; use on a new game/session.
+	void ResetRandomStreams();
+
+	// Evaluates an expression in the current global environment and returns a
+	// number. Intended for diagnostics and tests, not for gameplay code.
+	bool EvaluateNumber(std::string_view expression, double *result, std::string *error = nullptr);
+
+	ScriptStats Stats() const noexcept;
+	const ScriptLimits &Limits() const noexcept;
+
+  private:
+	struct Impl;
+	std::unique_ptr<Impl> impl_;
+
+	bool ProtectedCall(int nargs, int nresults, std::string *error);
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_ENGINE_H

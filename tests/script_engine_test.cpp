@@ -1,0 +1,379 @@
+#include "script/script_engine.h"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool NearlyEqual(double left, double right) {
+	return std::fabs(left - right) < 1e-9;
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+
+	ScriptLimits limits;
+	limits.memory_bytes = 16u * 1024u * 1024u;
+	limits.instruction_budget = 500'000;
+	limits.instruction_check_interval = 1'000;
+
+	ScriptEngine engine(limits);
+	std::string error;
+
+	Check(engine.Initialize(&error), "initialize", error);
+	Check(engine.IsInitialized(), "is initialized");
+
+	Check(
+		engine.LoadString(
+			"assert(vangers ~= nil); "
+			"assert(vangers.api_version == 1); "
+			"assert(type(vangers.version) == 'string'); "
+			"assert(type(vangers.log) == 'function')",
+			"host api",
+			&error
+		),
+		"host api is installed",
+		error
+	);
+
+	Check(
+		engine.LoadString(
+			"assert(os == nil); "
+			"assert(io == nil); "
+			"assert(package == nil); "
+			"assert(debug == nil); "
+			"assert(dofile == nil); "
+			"assert(loadfile == nil); "
+			"assert(load == nil); "
+			"assert(collectgarbage == nil); "
+			"assert(math.random == nil); "
+			"assert(math.randomseed == nil)",
+			"sandbox",
+			&error
+		),
+		"sandbox hides unsafe globals",
+		error
+	);
+
+	Check(
+		engine.LoadString("function script_smoke_add(a, b) return a + b end", "function", &error),
+		"define function",
+		error
+	);
+
+	double value = 0;
+	Check(engine.EvaluateNumber("script_smoke_add(19, 23)", &value, &error), "evaluate add", error);
+	Check(NearlyEqual(value, 42.0), "add result", std::to_string(value));
+
+	Check(engine.EvaluateNumber("2 + 3 * 4", &value, &error), "evaluate expression", error);
+	Check(NearlyEqual(value, 14.0), "expression result", std::to_string(value));
+
+	Check(
+		engine.LoadString(
+			"function script_smoke_call() script_smoke_called = true end", "call", &error
+		),
+		"define void function",
+		error
+	);
+	Check(engine.Call("script_smoke_call", &error), "call void function", error);
+	Check(
+		engine.EvaluateNumber("script_smoke_called and 1 or 0", &value, &error),
+		"call side effect",
+		error
+	);
+	Check(NearlyEqual(value, 1.0), "call side effect value", std::to_string(value));
+
+	error.clear();
+	Check(!engine.Call("script_smoke_missing", &error), "missing function fails");
+	Check(!error.empty(), "missing function reports an error");
+
+	error.clear();
+	Check(!engine.LoadString("function broken( end", "syntax error", &error), "syntax error fails");
+	Check(!error.empty(), "syntax error reports a message", error);
+
+	error.clear();
+	Check(
+		!engine.LoadString("error('script boom')", "runtime error", &error), "runtime error fails"
+	);
+	Check(error.find("script boom") != std::string::npos, "runtime error is reported", error);
+
+	error.clear();
+	Check(
+		!engine.LoadString("while true do end", "instruction budget", &error),
+		"instruction budget stops an infinite loop"
+	);
+	Check(
+		error.find("instruction budget") != std::string::npos,
+		"instruction budget error is reported",
+		error
+	);
+
+	// A failed chunk must not poison the VM.
+	Check(
+		engine.LoadString("function script_smoke_recovered() return 7 end", "recovery", &error),
+		"engine recovers after errors",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("script_smoke_recovered()", &value, &error),
+		"evaluate recovered",
+		error
+	);
+	Check(NearlyEqual(value, 7.0), "recovered result", std::to_string(value));
+
+	Check(
+		engine.LoadString(
+			"script_event_hits = 0; "
+			"vangers.events.on('script.smoke', function(ev) "
+			"  script_event_hits = script_event_hits + ev.tick "
+			"end)",
+			"event subscription",
+			&error
+		),
+		"subscribe to event",
+		error
+	);
+	Check(engine.Emit("script.smoke", 5, &error), "emit event", error);
+	Check(engine.Emit("script.smoke", 7, &error), "emit event again", error);
+	Check(engine.EvaluateNumber("script_event_hits", &value, &error), "event payload", error);
+	Check(NearlyEqual(value, 12.0), "event payload value", std::to_string(value));
+
+	Check(engine.Emit("script.unregistered", 1, &error), "unregistered event is a no-op", error);
+
+	Check(
+		engine.LoadString("vangers.events.clear('script.smoke')", "event clear", &error),
+		"clear event subscription",
+		error
+	);
+	Check(engine.Emit("script.smoke", 100, &error), "emit after clear", error);
+	Check(
+		engine.EvaluateNumber("script_event_hits", &value, &error), "cleared event payload", error
+	);
+	Check(NearlyEqual(value, 12.0), "cleared event is ignored", std::to_string(value));
+
+	Check(
+		engine.LoadString(
+			"vangers.events.on('script.error', function(ev) error('event boom') end)",
+			"event error",
+			&error
+		),
+		"subscribe failing event",
+		error
+	);
+	error.clear();
+	Check(!engine.Emit("script.error", 1, &error), "failing event reports an error");
+	Check(error.find("event boom") != std::string::npos, "event error is reported", error);
+
+	Check(
+		engine.LoadString(
+			"script_timer_after = 0; "
+			"script_timer_every = 0; "
+			"vangers.timer.after(2, function() script_timer_after = script_timer_after + 1 end); "
+			"script_timer_id = vangers.timer.every(3, function() "
+			"  script_timer_every = script_timer_every + 1 "
+			"end)",
+			"timers",
+			&error
+		),
+		"schedule timers",
+		error
+	);
+
+	Check(engine.UpdateTimers(0, &error), "update timers 0", error);
+	Check(engine.UpdateTimers(1, &error), "update timers 1", error);
+	Check(
+		engine.EvaluateNumber("script_timer_after", &value, &error), "timer not fired early", error
+	);
+	Check(NearlyEqual(value, 0.0), "timer waits for its tick", std::to_string(value));
+
+	Check(engine.UpdateTimers(2, &error), "update timers 2", error);
+	Check(
+		engine.EvaluateNumber("script_timer_after", &value, &error), "one-shot timer fired", error
+	);
+	Check(NearlyEqual(value, 1.0), "one-shot timer value", std::to_string(value));
+	Check(
+		engine.EvaluateNumber("script_timer_every", &value, &error),
+		"repeating timer not early",
+		error
+	);
+	Check(NearlyEqual(value, 0.0), "repeating timer waits", std::to_string(value));
+
+	Check(engine.UpdateTimers(3, &error), "update timers 3", error);
+	Check(
+		engine.EvaluateNumber("script_timer_every", &value, &error), "repeating timer fired", error
+	);
+	Check(NearlyEqual(value, 1.0), "repeating timer value", std::to_string(value));
+
+	Check(engine.UpdateTimers(6, &error), "update timers 6", error);
+	Check(
+		engine.EvaluateNumber("script_timer_every", &value, &error), "repeating timer again", error
+	);
+	Check(NearlyEqual(value, 2.0), "repeating timer second value", std::to_string(value));
+
+	Check(
+		engine.LoadString("vangers.timer.cancel(script_timer_id)", "timer cancel", &error),
+		"cancel repeating timer",
+		error
+	);
+	Check(engine.UpdateTimers(9, &error), "update timers 9", error);
+	Check(
+		engine.EvaluateNumber("script_timer_every", &value, &error),
+		"cancelled timer ignored",
+		error
+	);
+	Check(NearlyEqual(value, 2.0), "cancelled timer value", std::to_string(value));
+	Check(
+		engine.EvaluateNumber("script_timer_after", &value, &error),
+		"one-shot timer stays done",
+		error
+	);
+	Check(NearlyEqual(value, 1.0), "one-shot timer remains one", std::to_string(value));
+
+	Check(
+		engine.LoadString(
+			"vangers.timer.after(1, function() error('timer boom') end)", "timer error", &error
+		),
+		"schedule failing timer",
+		error
+	);
+	error.clear();
+	Check(!engine.UpdateTimers(10, &error), "failing timer reports an error");
+	Check(error.find("timer boom") != std::string::npos, "timer error is reported", error);
+
+	engine.ClearTimers();
+	Check(engine.UpdateTimers(100, &error), "cleared timers are ignored", error);
+
+	Check(
+		engine.LoadString(
+			"vangers.rng.seed('script', 42); "
+			"script_rng_a = vangers.rng.int('script', 1000000); "
+			"script_rng_b = vangers.rng.int('script', 1000000)",
+			"rng",
+			&error
+		),
+		"draw rng values",
+		error
+	);
+	double rng_a = 0;
+	double rng_b = 0;
+	Check(engine.EvaluateNumber("script_rng_a", &rng_a, &error), "rng a", error);
+	Check(engine.EvaluateNumber("script_rng_b", &rng_b, &error), "rng b", error);
+	Check(rng_a >= 0 && rng_a < 1000000, "rng a in range", std::to_string(rng_a));
+	Check(rng_b >= 0 && rng_b < 1000000, "rng b in range", std::to_string(rng_b));
+
+	Check(
+		engine.LoadString(
+			"vangers.rng.seed('script', 42); "
+			"script_rng_a2 = vangers.rng.int('script', 1000000); "
+			"script_rng_b2 = vangers.rng.int('script', 1000000)",
+			"rng repeat",
+			&error
+		),
+		"repeat rng sequence",
+		error
+	);
+	double rng_a2 = 0;
+	double rng_b2 = 0;
+	Check(engine.EvaluateNumber("script_rng_a2", &rng_a2, &error), "rng a2", error);
+	Check(engine.EvaluateNumber("script_rng_b2", &rng_b2, &error), "rng b2", error);
+	Check(NearlyEqual(rng_a, rng_a2), "rng repeat a", std::to_string(rng_a2));
+	Check(NearlyEqual(rng_b, rng_b2), "rng repeat b", std::to_string(rng_b2));
+
+	Check(
+		engine.EvaluateNumber("vangers.rng.float('script_float')", &value, &error),
+		"rng float",
+		error
+	);
+	Check(value >= 0.0 && value < 1.0, "rng float range", std::to_string(value));
+
+	Check(
+		engine.EvaluateNumber("vangers.rng.get_state('script')", &value, &error),
+		"rng get state",
+		error
+	);
+	Check(value > 0.0, "rng state is nonzero", std::to_string(value));
+
+	Check(
+		engine.LoadString(
+			"local stream = vangers.rng.stream('script_stream'); "
+			"stream:seed(42); "
+			"script_stream_a = stream:int(1000); "
+			"script_stream_b = stream:int(1000); "
+			"vangers.rng.seed('script_stream', 42); "
+			"script_stream_flat_a = vangers.rng.int('script_stream', 1000); "
+			"script_stream_flat_b = vangers.rng.int('script_stream', 1000)",
+			"rng stream object",
+			&error
+		),
+		"rng stream API",
+		error
+	);
+	double stream_a = 0;
+	double stream_b = 0;
+	double flat_a = 0;
+	double flat_b = 0;
+	Check(engine.EvaluateNumber("script_stream_a", &stream_a, &error), "stream a", error);
+	Check(engine.EvaluateNumber("script_stream_b", &stream_b, &error), "stream b", error);
+	Check(engine.EvaluateNumber("script_stream_flat_a", &flat_a, &error), "flat a", error);
+	Check(engine.EvaluateNumber("script_stream_flat_b", &flat_b, &error), "flat b", error);
+	Check(NearlyEqual(stream_a, flat_a), "stream and flat RNG agree (a)", std::to_string(flat_a));
+	Check(NearlyEqual(stream_b, flat_b), "stream and flat RNG agree (b)", std::to_string(flat_b));
+
+	error.clear();
+	Check(
+		!engine.LoadString("vangers.rng.int('script', 0)", "rng invalid", &error),
+		"rng rejects a non-positive limit"
+	);
+	Check(error.find("limit") != std::string::npos, "rng limit error is reported", error);
+
+	engine.ResetRandomStreams();
+	Check(
+		engine.EvaluateNumber("vangers.rng.int('script', 10)", &value, &error),
+		"rng works after reset",
+		error
+	);
+
+	const std::string fixture = std::string(TEST_SCRIPT_DIR) + "/reload.lua";
+	Check(engine.LoadFile(fixture, &error), "load fixture", error);
+	Check(
+		engine.EvaluateNumber("script_fixture_reload_count()", &value, &error),
+		"fixture count",
+		error
+	);
+	Check(NearlyEqual(value, 1.0), "fixture first load", std::to_string(value));
+
+	Check(engine.ReloadFile(fixture, &error), "reload fixture", error);
+	Check(
+		engine.EvaluateNumber("script_fixture_reload_count()", &value, &error),
+		"fixture count after reload",
+		error
+	);
+	Check(NearlyEqual(value, 2.0), "fixture reloaded", std::to_string(value));
+
+	Check(engine.Stats().calls > 0, "calls are counted");
+	Check(engine.Stats().errors >= 4, "errors are counted", std::to_string(engine.Stats().errors));
+	Check(engine.Stats().memory_used > 0, "memory is tracked");
+	Check(engine.Stats().memory_peak >= engine.Stats().memory_used, "memory peak is tracked");
+
+	engine.Shutdown();
+	Check(!engine.IsInitialized(), "shutdown clears the state");
+
+	return failures == 0 ? 0 : 1;
+}

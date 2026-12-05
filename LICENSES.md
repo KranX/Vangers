@@ -7,6 +7,12 @@ Different parts of this repository are distributed under different licenses.
 The Vangers source code is distributed under the GNU General Public License
 version 3. See [`LICENSE`](LICENSE).
 
+## Lua runtime
+
+[`lib/lua/`](lib/lua/) contains Lua 5.4.8, Copyright (c) 1994-2025 Lua.org,
+PUC-Rio. It is distributed under the MIT license. See
+[`lib/lua/LICENSE`](lib/lua/LICENSE) for the complete legal text.
+
 ## Fostral world data
 
 Except where otherwise noted, every file under

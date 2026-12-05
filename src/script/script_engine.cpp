@@ -1,0 +1,890 @@
+#include "script_engine.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+#include <lualib.h>
+}
+
+namespace vangers::script {
+namespace {
+
+struct EngineState {
+	lua_State *L = nullptr;
+	ScriptLimits limits;
+	ScriptStats stats;
+	bool initialized = false;
+	bool executing = false;
+	std::uint64_t current_instructions = 0;
+	std::uint64_t tick = 0;
+	std::unordered_map<std::string, std::vector<int>> subscriptions;
+
+	struct Timer {
+		std::uint64_t next_tick = 0;
+		std::uint64_t interval = 0;
+		int reference = LUA_NOREF;
+		bool repeating = false;
+	};
+
+	std::unordered_map<int, Timer> timers;
+	int next_timer_id = 1;
+
+	std::unordered_map<std::string, std::uint32_t> rng_streams;
+};
+
+EngineState *StateFromLua(lua_State *L) {
+	return *static_cast<EngineState **>(lua_getextraspace(L));
+}
+
+void *ScriptAllocator(void *ud, void *ptr, std::size_t osize, std::size_t nsize) {
+	auto *state = static_cast<EngineState *>(ud);
+	if (state == nullptr) {
+		return nullptr;
+	}
+
+	if (nsize == 0) {
+		const std::size_t released = std::min(osize, state->stats.memory_used);
+		state->stats.memory_used -= released;
+		std::free(ptr);
+		return nullptr;
+	}
+
+	std::size_t base = state->stats.memory_used;
+	if (ptr != nullptr) {
+		base = (state->stats.memory_used >= osize) ? state->stats.memory_used - osize : 0;
+	}
+
+	if (nsize > state->limits.memory_bytes || base > state->limits.memory_bytes - nsize) {
+		return nullptr;
+	}
+
+	void *next = std::realloc(ptr, nsize);
+	if (next == nullptr) {
+		return nullptr;
+	}
+
+	state->stats.memory_used = base + nsize;
+	state->stats.memory_peak = std::max(state->stats.memory_peak, state->stats.memory_used);
+	return next;
+}
+
+int Traceback(lua_State *L) {
+	const char *message = lua_tostring(L, 1);
+	if (message == nullptr) {
+		if (luaL_callmeta(L, 1, "__tostring") && lua_type(L, -1) == LUA_TSTRING) {
+			message = lua_tostring(L, -1);
+		} else {
+			message = lua_pushfstring(L, "(error object is a %s value)", luaL_typename(L, 1));
+		}
+	}
+	luaL_traceback(L, L, message, 1);
+	return 1;
+}
+
+void InstructionHook(lua_State *L, lua_Debug *debug) {
+	(void)debug;
+	EngineState *state = StateFromLua(L);
+	if (state == nullptr || !state->executing || state->limits.instruction_budget == 0) {
+		return;
+	}
+
+	const std::uint64_t interval =
+		static_cast<std::uint64_t>(std::max(1, state->limits.instruction_check_interval));
+	state->current_instructions += interval;
+	state->stats.instructions += interval;
+
+	if (state->current_instructions > state->limits.instruction_budget) {
+		luaL_error(L, "script instruction budget exceeded");
+	}
+}
+
+int HostLog(lua_State *L) {
+	const int count = lua_gettop(L);
+	std::string message;
+	for (int i = 1; i <= count; ++i) {
+		if (i > 1) {
+			message.push_back('\t');
+		}
+		std::size_t length = 0;
+		const char *value = luaL_tolstring(L, i, &length);
+		if (value != nullptr) {
+			message.append(value, length);
+		}
+		lua_pop(L, 1);
+	}
+	std::fprintf(stderr, "[lua] %s\n", message.c_str());
+	return 0;
+}
+
+int EventOn(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+
+	lua_pushvalue(L, 2);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	state->subscriptions[std::string(name, length)].push_back(reference);
+	return 0;
+}
+
+int EventClear(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	if (lua_gettop(L) == 0) {
+		for (auto &entry : state->subscriptions) {
+			for (int reference : entry.second) {
+				luaL_unref(L, LUA_REGISTRYINDEX, reference);
+			}
+		}
+		state->subscriptions.clear();
+		return 0;
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const auto found = state->subscriptions.find(std::string(name, length));
+	if (found != state->subscriptions.end()) {
+		for (int reference : found->second) {
+			luaL_unref(L, LUA_REGISTRYINDEX, reference);
+		}
+		state->subscriptions.erase(found);
+	}
+	return 0;
+}
+
+int AddTimer(lua_State *L, bool repeating) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	lua_Integer delay = luaL_checkinteger(L, 1);
+	if (delay < 0) {
+		return luaL_error(L, "timer delay must not be negative");
+	}
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+
+	lua_pushvalue(L, 2);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+
+	int id = state->next_timer_id++;
+	if (id < 1) {
+		state->next_timer_id = 1;
+		id = state->next_timer_id++;
+	}
+
+	EngineState::Timer timer;
+	timer.next_tick = state->tick + static_cast<std::uint64_t>(delay);
+	timer.interval = static_cast<std::uint64_t>(delay);
+	timer.reference = reference;
+	timer.repeating = repeating;
+	state->timers.emplace(id, timer);
+
+	lua_pushinteger(L, id);
+	return 1;
+}
+
+int TimerAfter(lua_State *L) {
+	return AddTimer(L, false);
+}
+
+int TimerEvery(lua_State *L) {
+	return AddTimer(L, true);
+}
+
+int TimerCancel(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	const int id = static_cast<int>(luaL_checkinteger(L, 1));
+	const auto found = state->timers.find(id);
+	if (found != state->timers.end()) {
+		luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
+		state->timers.erase(found);
+	}
+	return 0;
+}
+
+std::uint32_t NextRandom(std::uint32_t &state) {
+	state ^= state << 13;
+	state ^= state >> 17;
+	state ^= state << 5;
+	if (state == 0) {
+		state = 0x9E3779B9u;
+	}
+	return state;
+}
+
+std::uint32_t RandomSeedForName(std::string_view name) {
+	std::uint32_t hash = 2166136261u;
+	for (char character : name) {
+		hash ^= static_cast<unsigned char>(character);
+		hash *= 16777619u;
+	}
+	return hash != 0 ? hash : 0x9E3779B9u;
+}
+
+std::uint32_t &RandomStream(EngineState *state, const char *name, std::size_t length) {
+	const std::string key(name, length);
+	auto found = state->rng_streams.find(key);
+	if (found == state->rng_streams.end()) {
+		found = state->rng_streams.emplace(key, RandomSeedForName(key)).first;
+	}
+	return found->second;
+}
+
+int RngInt(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const lua_Integer limit = luaL_checkinteger(L, 2);
+	if (limit <= 0) {
+		return luaL_error(L, "rng.int limit must be positive");
+	}
+
+	std::uint32_t &stream = RandomStream(state, name, length);
+	const std::uint32_t value = NextRandom(stream);
+	lua_pushinteger(L, static_cast<lua_Integer>(value) % limit);
+	return 1;
+}
+
+int RngFloat(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	std::uint32_t &stream = RandomStream(state, name, length);
+	const std::uint32_t value = NextRandom(stream);
+	lua_pushnumber(L, static_cast<lua_Number>(value) / 4294967296.0);
+	return 1;
+}
+
+int RngSeed(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const lua_Integer seed = luaL_checkinteger(L, 2);
+	std::uint32_t &stream = RandomStream(state, name, length);
+	stream = static_cast<std::uint32_t>(seed);
+	if (stream == 0) {
+		stream = 0x9E3779B9u;
+	}
+	return 0;
+}
+
+int RngGetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	std::uint32_t &stream = RandomStream(state, name, length);
+	lua_pushinteger(L, static_cast<lua_Integer>(stream));
+	return 1;
+}
+
+int RngSetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const lua_Integer value = luaL_checkinteger(L, 2);
+	std::uint32_t &stream = RandomStream(state, name, length);
+	stream = static_cast<std::uint32_t>(value);
+	if (stream == 0) {
+		stream = 0x9E3779B9u;
+	}
+	return 0;
+}
+
+std::uint32_t &StreamFromUpvalue(lua_State *L, EngineState *state) {
+	std::size_t length = 0;
+	const char *name = lua_tolstring(L, lua_upvalueindex(1), &length);
+	if (name == nullptr) {
+		luaL_error(L, "rng stream name is unavailable");
+	}
+	return RandomStream(state, name, length);
+}
+
+int RngStreamInt(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	const lua_Integer limit = luaL_checkinteger(L, 2);
+	if (limit <= 0) {
+		return luaL_error(L, "rng.int limit must be positive");
+	}
+	std::uint32_t &stream = StreamFromUpvalue(L, state);
+	const std::uint32_t value = NextRandom(stream);
+	lua_pushinteger(L, static_cast<lua_Integer>(value) % limit);
+	return 1;
+}
+
+int RngStreamFloat(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::uint32_t &stream = StreamFromUpvalue(L, state);
+	const std::uint32_t value = NextRandom(stream);
+	lua_pushnumber(L, static_cast<lua_Number>(value) / 4294967296.0);
+	return 1;
+}
+
+int RngStreamSeed(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	const lua_Integer seed = luaL_checkinteger(L, 2);
+	std::uint32_t &stream = StreamFromUpvalue(L, state);
+	stream = static_cast<std::uint32_t>(seed);
+	if (stream == 0) {
+		stream = 0x9E3779B9u;
+	}
+	return 0;
+}
+
+int RngStreamGetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::uint32_t &stream = StreamFromUpvalue(L, state);
+	lua_pushinteger(L, static_cast<lua_Integer>(stream));
+	return 1;
+}
+
+int RngStreamSetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	const lua_Integer value = luaL_checkinteger(L, 2);
+	std::uint32_t &stream = StreamFromUpvalue(L, state);
+	stream = static_cast<std::uint32_t>(value);
+	if (stream == 0) {
+		stream = 0x9E3779B9u;
+	}
+	return 0;
+}
+
+int RngStream(lua_State *L) {
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+
+	lua_newtable(L);
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngStreamInt, 1);
+	lua_setfield(L, -2, "int");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngStreamFloat, 1);
+	lua_setfield(L, -2, "float");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngStreamSeed, 1);
+	lua_setfield(L, -2, "seed");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngStreamGetState, 1);
+	lua_setfield(L, -2, "get_state");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngStreamSetState, 1);
+	lua_setfield(L, -2, "set_state");
+
+	return 1;
+}
+
+bool ReadTextFile(const std::string &path, std::string *data, std::string *error) {
+	std::ifstream input(path, std::ios::binary);
+	if (!input) {
+		if (error != nullptr) {
+			*error = "cannot open script file: " + path;
+		}
+		return false;
+	}
+
+	std::ostringstream buffer;
+	buffer << input.rdbuf();
+	if (input.bad()) {
+		if (error != nullptr) {
+			*error = "cannot read script file: " + path;
+		}
+		return false;
+	}
+
+	*data = buffer.str();
+
+	// Scripts are authored as UTF-8; tolerate a BOM from Windows editors.
+	if (data->size() >= 3 && static_cast<unsigned char>((*data)[0]) == 0xEF &&
+		static_cast<unsigned char>((*data)[1]) == 0xBB &&
+		static_cast<unsigned char>((*data)[2]) == 0xBF) {
+		data->erase(0, 3);
+	}
+	return true;
+}
+
+void SetErrorFromStack(lua_State *L, std::string *error) {
+	const char *message = lua_tostring(L, -1);
+	if (error != nullptr) {
+		*error = message != nullptr ? message : "unknown Lua error";
+	}
+	lua_pop(L, 1);
+}
+
+} // namespace
+
+struct ScriptEngine::Impl: EngineState {
+	Impl() = default;
+};
+
+ScriptEngine::ScriptEngine(ScriptLimits limits): impl_(std::make_unique<Impl>()) {
+	impl_->limits = limits;
+	impl_->limits.instruction_check_interval =
+		std::max(1, impl_->limits.instruction_check_interval);
+}
+
+ScriptEngine::~ScriptEngine() {
+	Shutdown();
+}
+
+bool ScriptEngine::Initialize(std::string *error) {
+	if (impl_->initialized) {
+		return true;
+	}
+
+	impl_->L = lua_newstate(&ScriptAllocator, impl_.get());
+	if (impl_->L == nullptr) {
+		if (error != nullptr) {
+			*error = "cannot create Lua state";
+		}
+		return false;
+	}
+
+	*static_cast<EngineState **>(lua_getextraspace(impl_->L)) = impl_.get();
+
+	static const luaL_Reg safe_libraries[] = {
+		{"_G", luaopen_base},
+		{LUA_TABLIBNAME, luaopen_table},
+		{LUA_STRLIBNAME, luaopen_string},
+		{LUA_MATHLIBNAME, luaopen_math},
+		{LUA_UTF8LIBNAME, luaopen_utf8},
+		{LUA_COLIBNAME, luaopen_coroutine},
+		{nullptr, nullptr},
+	};
+
+	for (const luaL_Reg *library = safe_libraries; library->name != nullptr; ++library) {
+		luaL_requiref(impl_->L, library->name, library->func, 1);
+		lua_pop(impl_->L, 1);
+	}
+
+	// File/process access is a host responsibility. Keep the VM sandboxed even
+	// if a future Lua version adds another helper to the base library.
+	static const char *const blocked_globals[] = {
+		"dofile",
+		"loadfile",
+		"load",
+		"collectgarbage",
+		"print",
+		"warn",
+	};
+	for (const char *name : blocked_globals) {
+		lua_pushnil(impl_->L);
+		lua_setglobal(impl_->L, name);
+	}
+
+	lua_getglobal(impl_->L, "math");
+	if (lua_istable(impl_->L, -1)) {
+		lua_pushnil(impl_->L);
+		lua_setfield(impl_->L, -2, "random");
+		lua_pushnil(impl_->L);
+		lua_setfield(impl_->L, -2, "randomseed");
+	}
+	lua_pop(impl_->L, 1);
+
+	lua_newtable(impl_->L);
+	lua_pushinteger(impl_->L, 1);
+	lua_setfield(impl_->L, -2, "api_version");
+	lua_pushstring(impl_->L, "0.1.0");
+	lua_setfield(impl_->L, -2, "version");
+	lua_pushcfunction(impl_->L, HostLog);
+	lua_setfield(impl_->L, -2, "log");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, EventOn);
+	lua_setfield(impl_->L, -2, "on");
+	lua_pushcfunction(impl_->L, EventClear);
+	lua_setfield(impl_->L, -2, "clear");
+	lua_setfield(impl_->L, -2, "events");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, TimerAfter);
+	lua_setfield(impl_->L, -2, "after");
+	lua_pushcfunction(impl_->L, TimerEvery);
+	lua_setfield(impl_->L, -2, "every");
+	lua_pushcfunction(impl_->L, TimerCancel);
+	lua_setfield(impl_->L, -2, "cancel");
+	lua_setfield(impl_->L, -2, "timer");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, RngInt);
+	lua_setfield(impl_->L, -2, "int");
+	lua_pushcfunction(impl_->L, RngFloat);
+	lua_setfield(impl_->L, -2, "float");
+	lua_pushcfunction(impl_->L, RngSeed);
+	lua_setfield(impl_->L, -2, "seed");
+	lua_pushcfunction(impl_->L, RngGetState);
+	lua_setfield(impl_->L, -2, "get_state");
+	lua_pushcfunction(impl_->L, RngSetState);
+	lua_setfield(impl_->L, -2, "set_state");
+	lua_pushcfunction(impl_->L, RngStream);
+	lua_setfield(impl_->L, -2, "stream");
+	lua_setfield(impl_->L, -2, "rng");
+
+	lua_setglobal(impl_->L, "vangers");
+
+	impl_->initialized = true;
+	return true;
+}
+
+void ScriptEngine::Shutdown() {
+	if (impl_->L != nullptr) {
+		ClearTimers();
+		ClearEventSubscriptions();
+		lua_close(impl_->L);
+		impl_->L = nullptr;
+	}
+	impl_->initialized = false;
+	impl_->executing = false;
+	impl_->current_instructions = 0;
+	impl_->tick = 0;
+	impl_->rng_streams.clear();
+	impl_->stats.memory_used = 0;
+}
+
+bool ScriptEngine::IsInitialized() const noexcept {
+	return impl_->initialized;
+}
+
+bool ScriptEngine::LoadString(
+	std::string_view chunk,
+	std::string_view chunk_name,
+	std::string *error
+) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	const std::string name = chunk_name.empty() ? "=(script)" : std::string(chunk_name);
+	const char *data = chunk.empty() ? "" : chunk.data();
+	const int status = luaL_loadbufferx(impl_->L, data, chunk.size(), name.c_str(), "t");
+	if (status != LUA_OK) {
+		SetErrorFromStack(impl_->L, error);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	return ProtectedCall(0, 0, error);
+}
+
+bool ScriptEngine::LoadFile(const std::string &path, std::string *error) {
+	std::string data;
+	if (!ReadTextFile(path, &data, error)) {
+		impl_->stats.errors++;
+		return false;
+	}
+
+	return LoadString(data, "@" + path, error);
+}
+
+bool ScriptEngine::ReloadFile(const std::string &path, std::string *error) {
+	return LoadFile(path, error);
+}
+
+bool ScriptEngine::Call(std::string_view function_name, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	const std::string name(function_name);
+	lua_getglobal(impl_->L, name.c_str());
+	if (!lua_isfunction(impl_->L, -1)) {
+		if (error != nullptr) {
+			*error = "Lua global is not a function: " + name;
+		}
+		lua_pop(impl_->L, 1);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	return ProtectedCall(0, 0, error);
+}
+
+bool ScriptEngine::Emit(std::string_view event_name, std::uint64_t tick, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	const auto found = impl_->subscriptions.find(std::string(event_name));
+	if (found == impl_->subscriptions.end() || found->second.empty()) {
+		return true;
+	}
+
+	lua_State *L = impl_->L;
+	lua_newtable(L);
+	lua_pushlstring(L, event_name.data(), event_name.size());
+	lua_setfield(L, -2, "kind");
+	lua_pushinteger(L, static_cast<lua_Integer>(tick));
+	lua_setfield(L, -2, "tick");
+	const int event_index = lua_gettop(L);
+
+	bool all_ok = true;
+	std::string first_error;
+	for (int reference : found->second) {
+		lua_rawgeti(L, LUA_REGISTRYINDEX, reference);
+		if (!lua_isfunction(L, -1)) {
+			lua_pop(L, 1);
+			continue;
+		}
+
+		lua_pushvalue(L, event_index);
+		std::string callback_error;
+		if (!ProtectedCall(1, 0, &callback_error)) {
+			all_ok = false;
+			if (first_error.empty()) {
+				first_error = callback_error;
+			}
+		}
+	}
+
+	lua_pop(L, 1);
+	if (!all_ok && error != nullptr) {
+		*error = first_error;
+	}
+	return all_ok;
+}
+
+void ScriptEngine::ClearEventSubscriptions() {
+	if (impl_->L != nullptr) {
+		for (auto &entry : impl_->subscriptions) {
+			for (int reference : entry.second) {
+				luaL_unref(impl_->L, LUA_REGISTRYINDEX, reference);
+			}
+		}
+	}
+	impl_->subscriptions.clear();
+}
+
+bool ScriptEngine::UpdateTimers(std::uint64_t tick, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	impl_->tick = tick;
+
+	std::vector<std::pair<std::uint64_t, int>> due;
+	due.reserve(impl_->timers.size());
+	for (const auto &entry : impl_->timers) {
+		if (entry.second.next_tick <= tick) {
+			due.emplace_back(entry.second.next_tick, entry.first);
+		}
+	}
+	std::sort(due.begin(), due.end());
+
+	bool all_ok = true;
+	std::string first_error;
+	for (const auto &item : due) {
+		auto found = impl_->timers.find(item.second);
+		if (found == impl_->timers.end()) {
+			continue;
+		}
+
+		lua_State *L = impl_->L;
+		lua_rawgeti(L, LUA_REGISTRYINDEX, found->second.reference);
+		if (!lua_isfunction(L, -1)) {
+			lua_pop(L, 1);
+			luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
+			impl_->timers.erase(found);
+			continue;
+		}
+
+		std::string timer_error;
+		if (!ProtectedCall(0, 0, &timer_error)) {
+			all_ok = false;
+			if (first_error.empty()) {
+				first_error = timer_error;
+			}
+		}
+
+		// The callback may have cancelled or cleared timers.
+		found = impl_->timers.find(item.second);
+		if (found == impl_->timers.end()) {
+			continue;
+		}
+
+		if (found->second.repeating) {
+			const std::uint64_t interval = std::max<std::uint64_t>(1, found->second.interval);
+			found->second.next_tick = tick + interval;
+		} else {
+			luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
+			impl_->timers.erase(found);
+		}
+	}
+
+	if (!all_ok && error != nullptr) {
+		*error = first_error;
+	}
+	return all_ok;
+}
+
+void ScriptEngine::ClearTimers() {
+	if (impl_->L != nullptr) {
+		for (auto &entry : impl_->timers) {
+			luaL_unref(impl_->L, LUA_REGISTRYINDEX, entry.second.reference);
+		}
+	}
+	impl_->timers.clear();
+}
+
+void ScriptEngine::ResetRandomStreams() {
+	impl_->rng_streams.clear();
+}
+
+bool ScriptEngine::EvaluateNumber(std::string_view expression, double *result, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+	if (result == nullptr) {
+		if (error != nullptr) {
+			*error = "result pointer is null";
+		}
+		return false;
+	}
+
+	const std::string chunk = "return " + std::string(expression);
+	const int status = luaL_loadbufferx(impl_->L, chunk.data(), chunk.size(), "=(eval)", "t");
+	if (status != LUA_OK) {
+		SetErrorFromStack(impl_->L, error);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	if (!ProtectedCall(0, 1, error)) {
+		return false;
+	}
+
+	if (!lua_isnumber(impl_->L, -1)) {
+		if (error != nullptr) {
+			*error = "expression did not return a number";
+		}
+		lua_pop(impl_->L, 1);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	*result = lua_tonumber(impl_->L, -1);
+	lua_pop(impl_->L, 1);
+	return true;
+}
+
+ScriptStats ScriptEngine::Stats() const noexcept {
+	return impl_->stats;
+}
+
+const ScriptLimits &ScriptEngine::Limits() const noexcept {
+	return impl_->limits;
+}
+
+bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
+	lua_State *L = impl_->L;
+	const int function_index = lua_gettop(L) - nargs;
+	lua_pushcfunction(L, Traceback);
+	lua_insert(L, function_index);
+
+	impl_->current_instructions = 0;
+	impl_->executing = true;
+	lua_sethook(
+		L, InstructionHook, LUA_MASKCOUNT, std::max(1, impl_->limits.instruction_check_interval)
+	);
+
+	const int status = lua_pcall(L, nargs, nresults, function_index);
+
+	lua_sethook(L, nullptr, 0, 0);
+	impl_->executing = false;
+	impl_->stats.calls++;
+
+	if (status != LUA_OK) {
+		const char *message = lua_tostring(L, -1);
+		if (error != nullptr) {
+			*error = message != nullptr ? message : "unknown Lua error";
+		}
+		impl_->stats.errors++;
+		lua_settop(L, function_index - 1);
+		return false;
+	}
+
+	lua_remove(L, function_index);
+	return true;
+}
+
+} // namespace vangers::script

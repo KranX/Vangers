@@ -166,3 +166,70 @@ TARGET_INCLUDE_DIRECTORIES(rle_test PRIVATE
 TARGET_LINK_LIBRARIES(rle_test PRIVATE SDL3::SDL3)
 
 ADD_TEST(NAME rle_roundtrip COMMAND rle_test)
+
+IF(VANGERS_SCRIPTING)
+	ADD_EXECUTABLE(script_engine_test
+		script_engine_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_engine_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_engine_test PRIVATE
+		TEST_SCRIPT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_engine_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_engine COMMAND script_engine_test)
+	SET_TESTS_PROPERTIES(script_engine PROPERTIES TIMEOUT 30)
+
+	ADD_EXECUTABLE(script_handle_test
+		script_handle_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_handle_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_handle_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_handle COMMAND script_handle_test)
+
+	ADD_EXECUTABLE(script_host_test
+		script_host_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_host_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_host_test PRIVATE
+		TEST_SCRIPT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_host_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_host COMMAND script_host_test)
+
+	ADD_EXECUTABLE(script_command_test
+		script_command_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_command_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_command_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_command COMMAND script_command_test)
+ENDIF()
