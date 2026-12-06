@@ -10,6 +10,7 @@
 
 #include "../backg.h"
 #include "../common.h"
+#include "../core/sensor_rules.h"
 #include "../sqexp.h"
 
 #include "../sound/hsound.h"
@@ -2439,9 +2440,13 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2478,9 +2483,13 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2517,9 +2526,13 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2780,9 +2793,13 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < 2 * TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, 2 * TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS * 2 - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, 2 * TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2819,9 +2836,13 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2858,9 +2879,13 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(
+								d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE
+							),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);

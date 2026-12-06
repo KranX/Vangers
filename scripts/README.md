@@ -50,7 +50,8 @@ scripts/
 - `rules/energy.lua` - oxygen add/use, energy damage spill and regen rules.
 - `rules/weapons.lua` - bullet scaling, energy-first spill and collision damage.
 - `rules/armor.lua` - alarm threshold, low-armor check and repair rules.
-- `rules/devices.lua` - CheckInDevice preconditions and install decisions.
+- `rules/devices.lua` - CheckInDevice preconditions, install decisions and
+  trap trigger/impulse rules.
 - `core/diagnostics.lua` - instruction profiler, counters, metrics, trace and
   console helpers on top of `vangers.diagnostics`.
 - `core/save_schema.lua` - registered save schema versions and one-step

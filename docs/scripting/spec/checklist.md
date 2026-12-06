@@ -161,7 +161,7 @@ Rules:
 | PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
-| PLR-08 | Sensor/trap activation rules | `[ ]` | `sensor.cpp` | `scripts/rules/devices.lua` | planned | 5 |
+| PLR-08 | Sensor/trap activation rules | `[~]` | `sensor.cpp` | `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **73 done**, **28 partial**, **82
+At the snapshot date the checklist has **73 done**, **29 partial**, **81
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,12 +332,13 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, reward/rating rules, item effect timers, versioned save
-  schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
-  manifests, live snapshots/item commands/trade/stage with live shop stock,
-  live and headless mech trade, energy/oxygen commands, off-screen NPC universe
-  travel/town orders, live replay state hashes, live script/RNG save-load,
-  automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
+  install rules, reward/rating rules, item effect timers, trap impulse rules,
+  versioned save schemas/migrations, Lua diagnostics/profiler, deterministic
+  module loader and manifests, live snapshots/item commands/trade/stage with
+  live shop stock, live and headless mech trade, energy/oxygen commands,
+  off-screen NPC universe travel/town orders, live replay state hashes, live
+  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
+  harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

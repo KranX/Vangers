@@ -38,3 +38,16 @@ function vangers.rules.devices.check_install(state)
 	end
 	return "out"
 end
+
+-- Trap/explosion area: only positive distances strictly inside the radius.
+function vangers.rules.devices.trap_triggers(distance, radius)
+	return distance > 0 and distance < radius
+end
+
+-- Impulse falls off as base * (radius - distance) / distance.
+function vangers.rules.devices.trap_impulse(distance, radius, base_impulse)
+	if not vangers.rules.devices.trap_triggers(distance, radius) then
+		return 0
+	end
+	return base_impulse * (radius - distance) // distance
+end

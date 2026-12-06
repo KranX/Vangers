@@ -1171,6 +1171,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger и falloff
+  impulse; `script_sensor_shadow`; geometry/activation остаётся C++.
 - [x] live shop stock: `stock` count per item entry + `live_item_stock` shadow;
   per-item restock command остаётся.
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
