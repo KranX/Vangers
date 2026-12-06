@@ -470,7 +470,9 @@ branch, not the desired end state.
 **Current:**
 
 - diagen integer comparisons (`==`, `>=`, `>`, `<=`, `<`) shared by
-  `core::ParseCompareOp`/`CompareInts` and `scripts/dialogs/condition.lua`.
+  `core::ParseCompareOp`/`CompareInts` and `scripts/dialogs/condition.lua`;
+- diagen `SUCCESS`/`FIASCO` luck checks shared by
+  `core::DialogSuccessValue`/`DialogFiascoValue` and the same Lua module.
 
 **Missing:** phrase generation/selection and access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization

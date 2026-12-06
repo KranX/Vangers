@@ -47,4 +47,12 @@ bool CompareInts(CompareOp op, int a, int b) {
 	return false;
 }
 
+bool DialogSuccessValue(int roll100, int luck) {
+	return roll100 < luck;
+}
+
+bool DialogFiascoValue(int roll60, int luck) {
+	return roll60 >= luck;
+}
+
 } // namespace vangers::core

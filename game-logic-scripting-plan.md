@@ -1284,6 +1284,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.
+- [x] `core::DialogSuccessValue`/`DialogFiascoValue` + `dialogs/condition.lua`:
+  luck-проверки `realRND(100) < luck` и `realRND(60) >= luck`;
+  `script_dialog_shadow`; остальные diagen-запросы остаются C++.
 - [x] `core::DecideVangerEvent` + `universe/vanger.lua`: таблица реакций
   `uvsVanger::Event` (thief/go/arrival/fatality, gamer-ветки, статусы и
   таймеры); `script_vanger_shadow`; damage/trade/pursuit-реакции остаются.

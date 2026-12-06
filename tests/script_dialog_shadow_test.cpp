@@ -49,7 +49,11 @@ int main() {
 		engine.LoadString(
 			"function dialog_compare(op, a, b) "
 			"dialog_result = vangers.dialogs.condition.compare(op, a, b) "
-			"and 1 or 0 end",
+			"and 1 or 0 end "
+			"function dialog_success(roll, luck) "
+			"return vangers.dialogs.condition.success(roll, luck) and 1 or 0 end "
+			"function dialog_fiasco(roll, luck) "
+			"return vangers.dialogs.condition.fiasco(roll, luck) and 1 or 0 end",
 			"dialog wrapper",
 			&error
 		),
@@ -91,6 +95,32 @@ int main() {
 					"dialog compare shadow " + call
 				);
 			}
+		}
+	}
+
+	for (int roll = 0; roll <= 100; ++roll) {
+		for (int luck : {-1, 0, 1, 17, 50, 60, 99, 100, 101}) {
+			const bool expected = core::DialogSuccessValue(roll, luck);
+			const std::string call = "dialog_success(" + std::to_string(roll) + ", " +
+				std::to_string(luck) + ")";
+			double actual = 0;
+			if (!Eval(engine, call, &actual, &error)) {
+				continue;
+			}
+			Check((actual != 0.0) == expected, "dialog success shadow " + call);
+		}
+	}
+
+	for (int roll = 0; roll <= 60; ++roll) {
+		for (int luck : {-1, 0, 1, 17, 50, 60, 99, 100, 101}) {
+			const bool expected = core::DialogFiascoValue(roll, luck);
+			const std::string call = "dialog_fiasco(" + std::to_string(roll) + ", " +
+				std::to_string(luck) + ")";
+			double actual = 0;
+			if (!Eval(engine, call, &actual, &error)) {
+				continue;
+			}
+			Check((actual != 0.0) == expected, "dialog fiasco shadow " + call);
 		}
 	}
 

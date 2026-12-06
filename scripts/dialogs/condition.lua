@@ -32,3 +32,17 @@ function condition.compare(op, a, b)
 	end
 	return a < b
 end
+
+-- Q::SUCCESS luck check: realRND(100) in [0, 100) is below the luck value.
+function condition.success(roll, luck)
+	assert(math.type(roll) == "integer", "roll must be an integer")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	return roll < luck
+end
+
+-- Q::FIASCO luck check: realRND(60) in [0, 60) is at or above the luck value.
+function condition.fiasco(roll, luck)
+	assert(math.type(roll) == "integer", "roll must be an integer")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	return roll >= luck
+end

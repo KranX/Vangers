@@ -1666,12 +1666,20 @@ int dgCell::analyzeACCESS(char *p) {
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
 		rvalue = atoi(arg2);
-		return Comparision(opr, (int)realRND(100) < uvsgetDGdata(DG_EXTERNS::LUCK), rvalue);
+		return Comparision(
+			opr,
+			vangers::core::DialogSuccessValue((int)realRND(100), uvsgetDGdata(DG_EXTERNS::LUCK)),
+			rvalue
+		);
 	case Q::FIASCO:
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
 		rvalue = atoi(arg2);
-		return Comparision(opr, (int)realRND(60) >= uvsgetDGdata(DG_EXTERNS::LUCK), rvalue);
+		return Comparision(
+			opr,
+			vangers::core::DialogFiascoValue((int)realRND(60), uvsgetDGdata(DG_EXTERNS::LUCK)),
+			rvalue
+		);
 	case Q::SPUMMY_DEATH:
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
