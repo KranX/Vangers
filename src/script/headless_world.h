@@ -2,14 +2,12 @@
 #define VANGERS_SCRIPT_HEADLESS_WORLD_H
 
 #include "command_buffer.h"
-#include "core/inventory.h"
-#include "core/shop.h"
+#include "core/universe.h"
 #include "entity_handle.h"
 #include "game_data.h"
 #include "gameplay_hooks.h"
 
 #include <cstdint>
-#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -19,17 +17,7 @@ namespace vangers::script {
 
 class ScriptEngine;
 
-struct HeadlessEntity {
-	EntityHandle handle;
-	std::string name;
-	std::string kind;
-	std::string town;
-	int x = 0;
-	int y = 0;
-	int armor = 0;
-	int credits = 0;
-	core::Inventory inventory;
-};
+using HeadlessEntity = core::ActorState;
 
 enum class HeadlessCommandType {
 	Move,
@@ -38,6 +26,7 @@ enum class HeadlessCommandType {
 	Buy,
 	Sell,
 	EnterTown,
+	Travel,
 	SetBunchStage,
 };
 
@@ -48,6 +37,7 @@ struct HeadlessCommand {
 	int y = 0;
 	int amount = 0;
 	std::string town;
+	std::string world;
 	std::string item;
 	int count = 0;
 };
@@ -60,17 +50,28 @@ class HeadlessWorld {
   public:
 	explicit HeadlessWorld(GameData &data);
 
-	EntityHandle Spawn(std::string name, std::string kind, int x, int y, int armor, int credits);
+	EntityHandle Spawn(
+		std::string name,
+		std::string kind,
+		int x,
+		int y,
+		int armor,
+		int credits,
+		std::string world = {}
+	);
 
 	bool Alive(EntityHandle handle) const;
 	const HeadlessEntity *Get(EntityHandle handle) const;
 	const std::vector<EntityHandle> &Handles() const noexcept {
 		return order_;
 	}
+	const core::Universe &UniverseState() const noexcept {
+		return universe_;
+	}
 
 	const core::Shop *FindShop(std::string_view town) const;
-	core::Shop *FindShop(std::string_view town);
 	bool EnterTown(EntityHandle handle, const std::string &town, std::string *error = nullptr);
+	bool Travel(EntityHandle handle, const std::string &world, std::string *error = nullptr);
 
 	bool Submit(const HeadlessCommand &command, std::string *error = nullptr);
 	bool Apply(std::string *error = nullptr);
@@ -82,14 +83,13 @@ class HeadlessWorld {
 	bool RegisterLua(ScriptEngine &engine, std::string *error = nullptr);
 
   private:
-	bool BuildShops(std::string *error);
+	bool BuildUniverse(std::string *error);
 	HeadlessEntity *Mutable(EntityHandle handle);
 
 	GameData &data_;
 	HandleRegistry registry_;
-	std::unordered_map<std::uint32_t, HeadlessEntity> entities_;
+	core::Universe universe_;
 	std::vector<EntityHandle> order_;
-	std::map<std::string, core::Shop> shops_;
 	CommandBuffer<HeadlessCommand> commands_;
 };
 

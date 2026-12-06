@@ -1,0 +1,110 @@
+#ifndef VANGERS_CORE_UNIVERSE_H
+#define VANGERS_CORE_UNIVERSE_H
+
+#include "inventory.h"
+#include "shop.h"
+#include "world_types.h"
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vangers::core {
+
+struct UniverseWorld {
+	std::string name;
+	int x_power = 0;
+	int y_power = 0;
+};
+
+struct UniverseTown {
+	std::string name;
+	std::string world;
+	TownKind kind = TownKind::Spot;
+	int x = 0;
+	int y = 0;
+};
+
+struct UniversePassage {
+	std::string from_world;
+	std::string to_world;
+	int x = 0;
+	int y = 0;
+};
+
+// Renderer-free actor state. The live uvsVanger keeps the same core fields
+// alongside pointers, units and network state; this struct is the migration
+// seam for gameplay logic that only needs the data below.
+struct ActorState {
+	std::uint32_t id = 0;
+	std::string name;
+	std::string kind;
+	std::string world;
+	std::string town;
+	int x = 0;
+	int y = 0;
+	int armor = 0;
+	int credits = 0;
+	Inventory inventory;
+};
+
+// Static world graph plus actor/shop state. It mirrors the parts of the uvs
+// universe that gameplay scripts need: worlds, escaves/spots, passages and
+// per-town shops. It deliberately owns no renderer, physics or network state.
+class Universe {
+  public:
+	void Clear();
+
+	bool AddWorld(UniverseWorld world, std::string *error = nullptr);
+	bool AddTown(UniverseTown town, std::string *error = nullptr);
+	bool AddPassage(UniversePassage passage, std::string *error = nullptr);
+	bool AddActor(ActorState actor, std::string *error = nullptr);
+	bool RemoveActor(std::uint32_t id);
+
+	const std::vector<UniverseWorld> &Worlds() const noexcept {
+		return worlds_;
+	}
+	const std::vector<UniverseTown> &Towns() const noexcept {
+		return towns_;
+	}
+	const std::vector<UniversePassage> &Passages() const noexcept {
+		return passages_;
+	}
+	const std::vector<std::uint32_t> &ActorOrder() const noexcept {
+		return actor_order_;
+	}
+	const std::map<std::string, Shop> &Shops() const noexcept {
+		return shops_;
+	}
+	std::map<std::string, Shop> &Shops() noexcept {
+		return shops_;
+	}
+
+	const UniverseWorld *FindWorld(std::string_view name) const;
+	const UniverseTown *FindTown(std::string_view name) const;
+	const UniversePassage *FindPassage(std::string_view from, std::string_view to) const;
+	const Shop *FindShop(std::string_view town) const;
+	Shop *FindShop(std::string_view town);
+	const ActorState *FindActor(std::uint32_t id) const;
+	ActorState *FindActor(std::uint32_t id);
+
+	bool EnterTown(std::uint32_t actor_id, std::string_view town, std::string *error = nullptr);
+	bool
+	Travel(std::uint32_t actor_id, std::string_view target_world, std::string *error = nullptr);
+
+  private:
+	std::vector<UniverseWorld> worlds_;
+	std::vector<UniverseTown> towns_;
+	std::vector<UniversePassage> passages_;
+	std::map<std::string, std::size_t> world_names_;
+	std::map<std::string, std::size_t> town_names_;
+	std::map<std::string, Shop> shops_;
+	std::map<std::uint32_t, ActorState> actors_;
+	std::vector<std::uint32_t> actor_order_;
+};
+
+} // namespace vangers::core
+
+#endif // VANGERS_CORE_UNIVERSE_H

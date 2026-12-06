@@ -35,6 +35,7 @@ int main() {
 	Check(data.Mechs().size() == 3, "mech count");
 	Check(data.Worlds().size() == 2, "world count");
 	Check(data.Towns().size() == 2, "town count");
+	Check(data.Passages().size() == 2, "passage count");
 
 	const ItemDefinition *gun = data.FindItem("TEST_GUN");
 	Check(gun != nullptr, "find item by name");
@@ -98,6 +99,15 @@ int main() {
 	);
 	Check(data.FindTown("Missing") == nullptr, "missing town is null");
 
+	const PassageDefinition *passage = data.FindPassage("TestWorld", "Second");
+	Check(passage != nullptr, "find passage");
+	Check(
+		passage != nullptr && passage->name == "T2S" && passage->x == 0 && passage->y == 0,
+		"passage fields"
+	);
+	Check(data.FindPassage("Second", "TestWorld") != nullptr, "reverse passage");
+	Check(data.FindPassage("Missing", "Second") == nullptr, "missing passage is null");
+
 	ScriptEngine engine;
 	Check(engine.Initialize(&error), "initialize engine", error);
 	Check(data.RegisterLua(engine, &error), "register game data", error);
@@ -108,6 +118,7 @@ int main() {
 			"assert(vangers.data.mech_count() == 3, 'mech_count'); "
 			"assert(vangers.data.world_count() == 2, 'world_count'); "
 			"assert(vangers.data.town_count() == 2, 'town_count'); "
+			"assert(vangers.data.passage_count() == 2, 'passage_count'); "
 			"assert(vangers.data.items.TEST_GUN.size == 2, 'items.TEST_GUN.size'); "
 			"assert(vangers.data.items.TEST_GUN.param2 == 50, 'items.TEST_GUN.param2'); "
 			"assert(vangers.data.mechs.TestMech.max_armor == 100, 'mechs.TestMech.max_armor'); "
@@ -121,6 +132,8 @@ int main() {
 			"'trade target'); "
 			"assert(vangers.data.towns.OtherTown.demands[1] == 'TEST_AMMO', 'demand item'); "
 			"assert(vangers.data.town('OtherTown').kind_name == 'spot', 'town kind'); "
+			"assert(vangers.data.passages.T2S.to_world == 'Second', 'passage table'); "
+			"assert(vangers.data.passage('Second', 'TestWorld').name == 'S2T', 'passage()'); "
 			"assert(vangers.data.prices.TestTown.TEST_GUN.buy == 100, "
 			"'prices.TestTown.TEST_GUN.buy'); "
 			"assert(vangers.data.price('TestTown', 'TEST_GUN').sell == 50, 'price()'); "

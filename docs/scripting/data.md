@@ -16,11 +16,12 @@ data directory:
 | `escaves.prm` | escave names, worlds, positions, traded goods and target towns |
 | `spots.prm` | spot names, worlds, positions, traded goods and target towns |
 | `bunches.prm` | escave bios, cycle counts and cycle names |
+| `passages.prm` | directed world links and entry positions |
 | `price.prm` | per-town item buy/sell prices |
 
-`escaves.prm`, `spots.prm` and `bunches.prm` are optional for tools that only
-need items/mechs/prices; when present, trade lists are linked into per-town
-demands (`Pgood`).
+`escaves.prm`, `spots.prm`, `bunches.prm` and `passages.prm` are optional for
+tools that only need items/mechs/prices; when present, trade lists are linked
+into per-town demands (`Pgood`) and world travel follows the passage graph.
 
 The loader is deliberately independent from the game's global tables, so it can
 be used by headless tests and tools without starting the renderer or the full
@@ -51,18 +52,21 @@ vangers.data.item_count()
 vangers.data.mech_count()
 vangers.data.world_count()
 vangers.data.town_count()
+vangers.data.passage_count()
 
 -- Lookup by stable name (recommended)
 local gun = vangers.data.item("MACHOTINE_GUN_LIGHT")
 local mech = vangers.data.mech("OxidizeMonk")
 local world = vangers.data.world("Fostral")
 local town = vangers.data.town("Podish")
+local passage = vangers.data.passage("Fostral", "Glorx")
 
 -- Read-only tables, keyed by name
 vangers.data.items.MACHOTINE_GUN_LIGHT.size
 vangers.data.mechs.OxidizeMonk.max_armor
 vangers.data.worlds.Fostral.x_size
 vangers.data.towns.Podish.bios
+vangers.data.passages.F2G.to_world
 vangers.data.prices.Podish.MACHOTINE_GUN_LIGHT.buy
 
 -- Price helpers
@@ -103,6 +107,11 @@ names.
 `trades` is the town's `Ptrade` list: goods it sells into another town.
 `demands` is the linked `Pgood` list: goods another town delivers here. These
 are the lists the legacy shop used for trade coefficients and demand pricing.
+
+### Passage fields
+
+`name`, `from_world`, `to_world`, `x`, `y`. Passages are directed; use
+`vangers.data.passage(from_world, to_world)` for a direct lookup.
 
 ### Read-only semantics
 

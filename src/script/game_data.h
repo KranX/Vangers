@@ -1,6 +1,8 @@
 #ifndef VANGERS_SCRIPT_GAME_DATA_H
 #define VANGERS_SCRIPT_GAME_DATA_H
 
+#include "core/world_types.h"
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -8,6 +10,8 @@
 #include <vector>
 
 namespace vangers::script {
+
+using TownKind = core::TownKind;
 
 class ScriptEngine;
 
@@ -54,11 +58,6 @@ struct PriceDefinition {
 	int sell = 0;
 };
 
-enum class TownKind {
-	Escave,
-	Spot,
-};
-
 struct TradeDefinition {
 	std::string item;
 	std::string target_town;
@@ -76,6 +75,14 @@ struct TownDefinition {
 	std::vector<std::string> cycle_names;
 	std::vector<TradeDefinition> trades;
 	std::vector<std::string> demands;
+};
+
+struct PassageDefinition {
+	std::string name;
+	std::string from_world;
+	std::string to_world;
+	int x = 0;
+	int y = 0;
 };
 
 // Read-only loader for the legacy .prm gameplay data. The game keeps using
@@ -107,11 +114,15 @@ class GameData {
 	const std::vector<TownDefinition> &Towns() const noexcept {
 		return towns_;
 	}
+	const std::vector<PassageDefinition> &Passages() const noexcept {
+		return passages_;
+	}
 
 	const ItemDefinition *FindItem(std::string_view key) const;
 	const MechDefinition *FindMech(std::string_view key) const;
 	const WorldDefinition *FindWorld(std::string_view key) const;
 	const TownDefinition *FindTown(std::string_view name) const;
+	const PassageDefinition *FindPassage(std::string_view from, std::string_view to) const;
 	const PriceDefinition *FindPrice(std::string_view town, std::string_view item) const;
 
   private:
@@ -121,6 +132,7 @@ class GameData {
 	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
 	bool LoadBunches(const std::string &path, std::string *error);
 	bool LinkTownTrades(std::string *error);
+	bool LoadPassages(const std::string &path, std::string *error);
 	bool LoadPrices(const std::string &path, std::string *error);
 	TownDefinition *FindTownMutable(std::string_view name);
 
@@ -128,6 +140,7 @@ class GameData {
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;
+	std::vector<PassageDefinition> passages_;
 	std::unordered_map<std::string, std::size_t> item_names_;
 	std::unordered_map<std::string, std::size_t> mech_names_;
 	std::unordered_map<std::string, std::size_t> world_names_;

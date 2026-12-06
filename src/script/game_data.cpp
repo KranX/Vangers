@@ -298,6 +298,15 @@ void PushTownTable(lua_State *L, const TownDefinition &town) {
 	lua_setfield(L, -2, "demands");
 }
 
+void PushPassageTable(lua_State *L, const PassageDefinition &passage) {
+	lua_newtable(L);
+	SetStringField(L, "name", passage.name);
+	SetStringField(L, "from_world", passage.from_world);
+	SetStringField(L, "to_world", passage.to_world);
+	SetIntField(L, "x", passage.x);
+	SetIntField(L, "y", passage.y);
+}
+
 GameData *DataFromUpvalue(lua_State *L) {
 	return static_cast<GameData *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
@@ -406,6 +415,22 @@ int LuaDataTown(lua_State *L) {
 	return 1;
 }
 
+int LuaDataPassage(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const char *from = luaL_checkstring(L, 1);
+	const char *to = luaL_checkstring(L, 2);
+	const PassageDefinition *passage = data->FindPassage(from, to);
+	if (passage == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushPassageTable(L, *passage);
+	return 1;
+}
+
 int LuaDataItemCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
@@ -442,6 +467,15 @@ int LuaDataTownCount(lua_State *L) {
 	return 1;
 }
 
+int LuaDataPassageCount(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(data->Passages().size()));
+	return 1;
+}
+
 } // namespace
 
 bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
@@ -469,6 +503,10 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 	}
 	const std::string bunches_path = JoinPath(directory, "bunches.prm");
 	if (FileExists(bunches_path) && !LoadBunches(bunches_path, error)) {
+		return false;
+	}
+	const std::string passages_path = JoinPath(directory, "passages.prm");
+	if (FileExists(passages_path) && !LoadPassages(passages_path, error)) {
 		return false;
 	}
 	if (!LoadPrices(JoinPath(directory, "price.prm"), error)) {
@@ -841,6 +879,41 @@ bool GameData::LinkTownTrades(std::string *error) {
 	return true;
 }
 
+bool GameData::LoadPassages(const std::string &path, std::string *error) {
+	std::vector<std::string> tokens;
+	if (!ReadTokens(path, &tokens, error)) {
+		return false;
+	}
+
+	std::size_t position = 1;
+	while (position < tokens.size()) {
+		if (position + 5 > tokens.size()) {
+			if (error != nullptr) {
+				*error = "truncated passage record in " + path;
+			}
+			return false;
+		}
+
+		PassageDefinition passage;
+		passage.name = tokens[position++];
+		passage.from_world = tokens[position++];
+		passage.to_world = tokens[position++];
+		if (!ParseInt(tokens[position++], &passage.x, path, error) ||
+			!ParseInt(tokens[position++], &passage.y, path, error)) {
+			return false;
+		}
+
+		if (FindWorld(passage.from_world) == nullptr || FindWorld(passage.to_world) == nullptr) {
+			if (error != nullptr) {
+				*error = "passage references an unknown world in " + path + ": " + passage.name;
+			}
+			return false;
+		}
+		passages_.push_back(std::move(passage));
+	}
+	return true;
+}
+
 bool GameData::LoadPrices(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -955,6 +1028,15 @@ TownDefinition *GameData::FindTownMutable(std::string_view name) {
 	return &towns_[found->second];
 }
 
+const PassageDefinition *GameData::FindPassage(std::string_view from, std::string_view to) const {
+	for (const PassageDefinition &passage : passages_) {
+		if (passage.from_world == from && passage.to_world == to) {
+			return &passage;
+		}
+	}
+	return nullptr;
+}
+
 const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_view item) const {
 	const auto town_found = prices_.find(std::string(town));
 	if (town_found == prices_.end()) {
@@ -972,6 +1054,7 @@ void GameData::Clear() {
 	mechs_.clear();
 	worlds_.clear();
 	towns_.clear();
+	passages_.clear();
 	item_names_.clear();
 	mech_names_.clear();
 	world_names_.clear();
@@ -1075,6 +1158,25 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, data_index, "towns");
 
 	lua_newtable(L);
+	const int passages_index = lua_gettop(L);
+	for (std::size_t i = 0; i < passages_.size(); ++i) {
+		const PassageDefinition &passage = passages_[i];
+		PushPassageTable(L, passage);
+		const int passage_index = lua_gettop(L);
+		WrapReadOnly(L, passage_index);
+
+		lua_pushvalue(L, passage_index);
+		lua_setfield(L, passages_index, passage.name.c_str());
+
+		lua_pushinteger(L, static_cast<lua_Integer>(i + 1));
+		lua_pushvalue(L, passage_index);
+		lua_settable(L, passages_index);
+		lua_pop(L, 1);
+	}
+	WrapReadOnly(L, passages_index);
+	lua_setfield(L, data_index, "passages");
+
+	lua_newtable(L);
 	const int prices_index = lua_gettop(L);
 	for (const auto &town_entry : prices_) {
 		lua_newtable(L);
@@ -1112,6 +1214,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, data_index, "town");
 
 	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataPassage, 1);
+	lua_setfield(L, data_index, "passage");
+
+	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataItemCount, 1);
 	lua_setfield(L, data_index, "item_count");
 
@@ -1126,6 +1232,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataTownCount, 1);
 	lua_setfield(L, data_index, "town_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataPassageCount, 1);
+	lua_setfield(L, data_index, "passage_count");
 
 	WrapReadOnly(L, data_index);
 	lua_setfield(L, vangers_index, "data");

@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
 
 	std::string shop_town;
 	std::string shop_item;
+	std::string shop_world;
 	int shop_buy = 0;
 	for (const auto &town : data.Prices()) {
 		for (const auto &item : town.second) {
@@ -102,6 +103,11 @@ int main(int argc, char **argv) {
 				shop_town = town.first;
 				shop_item = item.first;
 				shop_buy = item.second.buy;
+				const TownDefinition *town_definition = data.FindTown(shop_town);
+				shop_world =
+					town_definition != nullptr
+						? town_definition->world
+						: (data.Worlds().empty() ? std::string() : data.Worlds().front().name);
 			}
 		}
 	}
@@ -133,8 +139,8 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	const EntityHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, shop_buy * 2);
-	const EntityHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0);
+	const EntityHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, shop_buy * 2, shop_world);
+	const EntityHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0, shop_world);
 
 	LuaGameplayHooks hooks(engine);
 	for (int tick = 1; tick <= ticks; ++tick) {
@@ -148,7 +154,8 @@ int main(int argc, char **argv) {
 	const HeadlessEntity *npc_state = world.Get(npc);
 	const int buyer_inventory =
 		buyer_state != nullptr ? buyer_state->inventory.Count(shop_item) : -1;
-	std::cout << "shop: " << shop_town << '/' << shop_item << " buy=" << shop_buy << '\n';
+	std::cout << "shop: " << shop_world << '/' << shop_town << '/' << shop_item
+			  << " buy=" << shop_buy << '\n';
 	std::cout << "buyer credits=" << (buyer_state != nullptr ? buyer_state->credits : -1)
 			  << " inventory=" << buyer_inventory << '\n';
 	const vangers::core::Shop *shop = world.FindShop(shop_town);

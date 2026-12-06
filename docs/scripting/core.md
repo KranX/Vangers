@@ -1,9 +1,9 @@
 # Extracted game core (`vangers_core`)
 
-Status: renderer-free trade, mech pricing and inventory domains are extracted and
-fed by real `.prm` data. The shop transactions are shared by the real game and
-the headless harness; the entity/world model is still the small scripting
-harness.
+Status: renderer-free trade, mech pricing, inventory and universe/actor state are
+extracted and fed by real `.prm` data. The shop transactions and world graph are
+shared by the real game and the headless harness; the live `uvs*` pointer bridge
+is the next step.
 
 ## Goal
 
@@ -18,8 +18,9 @@ Current layering:
 src/core/          renderer-free rules and state
   trade_rules.*    price/stage/stock formulas from uvs/univang.cpp
   mech_trade.*     mech cycle/dominance pricing from uvs/univang.cpp
-  inventory.*      named item stacks shared by shop and headless entities
+  inventory.*      named item stacks shared by shop and actors
   shop.*           per-town prices, finite stock, buy/sell transactions
+  universe.*       worlds, escaves/spots, passages, actors and shops
 src/script/        Lua VM, host API, headless harness
 src/uvs/           legacy game structures and save format
 ```
@@ -118,23 +119,42 @@ Current limitations:
 - mech shop transactions are not exposed through `HeadlessWorld` yet; the
   shared pricing formula is extracted from the live game.
 
+## Universe state
+
+`src/core/universe.*` owns the renderer-free part of the uvs universe:
+
+- `UniverseWorld` — name and size powers from `worlds.prm`;
+- `UniverseTown` — escave/spot name, world, position and kind;
+- `UniversePassage` — directed world links from `passages.prm`;
+- `ActorState` — id, name, kind, world, town, position, armor, credits and
+  `Inventory`;
+- one `Shop` per town, built from `price.prm` and the trade network.
+
+`Travel()` follows a real passage and clears the actor's town; `EnterTown()`
+validates that the town is in the actor's world. This is the same graph the
+legacy `uvsWorld`/`uvsPassage` data describes, without `uvs*` pointers, units or
+renderer state.
+
 ## Harness integration
 
-`HeadlessWorld` builds one `vangers::core::Shop` per town from `price.prm` and
-the trade network loaded from `escaves.prm`/`spots.prm`. The Lua command face
-is `vangers.sim` (aliased as `vangers.core`):
+`HeadlessWorld` is now a thin scripting adapter around `core::Universe`: it maps
+`EntityHandle` generations to `ActorState` ids, queues commands and calls the
+core world/shop operations. The Lua command face is `vangers.sim` (aliased as
+`vangers.core`):
 
 ```lua
 vangers.sim.enter_town(index, generation, "Podish")
 vangers.sim.buy(index, generation, "Podish", "MACHOTINE_GUN_LIGHT", 1)
 vangers.sim.sell(index, generation, "MACHOTINE_GUN_LIGHT", 1)
+vangers.sim.travel(index, generation, "Glorx")
 local stock = vangers.sim.stock("Podish", "MACHOTINE_GUN_LIGHT")
 vangers.sim.set_stage("Podish", 2) -- bunch stage 0..2
 ```
 
 `enter_town` is required before `buy`/`sell`: the core rejects a purchase for
-an entity that is not inside the requested town. The entity snapshot now
-includes `town`.
+an entity that is not inside the requested town. `travel` follows a passage
+from `passages.prm` and clears the town. The entity snapshot now includes
+`world` and `town`.
 
 Trade lists are linked exactly like the legacy `Ptrade`/`Pgood` pass:
 
@@ -155,9 +175,10 @@ flags, bunch stage changes, save/load of shop state, and selling after restore.
 
 ## Save state
 
-Headless `VANGERS_HEADLESS 3` stores each shop's cycle stage next to its stock.
-Versions 1 and 2 are still accepted; missing stages default to zero. See
-[`headless.md`](headless.md).
+Headless `VANGERS_HEADLESS 4` stores each actor's world and town plus each
+shop's cycle stage and stock. Versions 1-3 are still accepted; missing worlds
+are inferred from the town or the first loaded world, and missing stages default
+to zero. See [`headless.md`](headless.md).
 
 ## Build and test
 
@@ -170,8 +191,8 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Replace `HeadlessWorld` entities with real `uvs*` state behind
-   `GameplayHooks`.
+1. Connect `core::Universe`/`ActorState` to live `uvsWorld`/`uvsVanger` objects
+   through a `GameplayHooks` bridge.
 2. Add replay hashes for core shop/state changes.
 3. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.

@@ -3,6 +3,7 @@ ADD_LIBRARY(vangers_core STATIC
 	mech_trade.cpp
 	shop.cpp
 	trade_rules.cpp
+	universe.cpp
 )
 
 TARGET_INCLUDE_DIRECTORIES(vangers_core PUBLIC

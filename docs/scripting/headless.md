@@ -26,6 +26,7 @@ game tick
 | `GameplayHooks` | core-side interface for entity/world events |
 | `LuaGameplayHooks` | translates hooks into `entity.tick` / `world.tick` events |
 | `HeadlessWorld` | small deterministic entities, commands, save/load |
+| `vangers::core::Universe` | worlds, towns, passages, actors and shops |
 | `vangers::core::Shop` | extracted shop prices, stock, buy/sell validation |
 | `vangers::core::Inventory` | named item stacks shared by entities and shop |
 | `CommandBuffer<T>` | queued commands applied after the hook phase |
@@ -58,18 +59,20 @@ Available functions:
 - `vangers.sim.damage(index, generation, amount)`;
 - `vangers.sim.add_item(index, generation, item_name, count)`;
 - `vangers.sim.enter_town(index, generation, town)`;
+- `vangers.sim.travel(index, generation, world)`;
 - `vangers.sim.buy(index, generation, town, item_name, count)`;
 - `vangers.sim.sell(index, generation, item_name, count)`;
 - `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown;
 - `vangers.sim.set_stage(town, stage)` — bunch stage `0..2` for trade pricing.
 
-Snapshots contain `index`, `generation`, `name`, `kind`, `town`, `x`, `y`,
-`armor`, `credits` and an `inventory` table. Commands are validated and applied
-after all entity hooks; a failed transaction does not partially mutate the
-entity or the shop.
+Snapshots contain `index`, `generation`, `name`, `kind`, `world`, `town`, `x`,
+`y`, `armor`, `credits` and an `inventory` table. Commands are validated and
+applied after all entity hooks; a failed transaction does not partially mutate
+the entity or the shop.
 
 `buy` requires the entity to be inside the requested town. Use `enter_town`
-first, as the scenario does.
+first, as the scenario does. `travel` follows a directed passage between worlds
+and clears the current town.
 
 ## Scenario
 
@@ -96,9 +99,9 @@ Two independent pieces are saved:
 `HeadlessWorld::Save()` writes a deterministic text format:
 
 ```text
-VANGERS_HEADLESS 3
+VANGERS_HEADLESS 4
 <entity count>
-<index> <generation> "<name>" "<kind>" "<town>" <x> <y> <armor> <credits> <inventory count>
+<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> <inventory count>
 "<item>" <count> ...
 <shop count>
 "<town>" <cycle stage> <item count>
@@ -106,17 +109,18 @@ VANGERS_HEADLESS 3
 ```
 
 `Load()` restores exact entity handles through `HandleRegistry::Restore()`,
-so script/event references remain valid after loading, and restores shop stage
-and stock on top of the current `price.prm`/`item.prm`/trade data. Versions 1
-and 2 are still accepted; entities in a v1 save are treated as not being in a
-town and missing stages default to zero. See [`state.md`](state.md) for the Lua
-state format and supported values.
+so script/event references remain valid after loading, and restores actor
+world/town and shop stage/stock on top of the current
+`price.prm`/`item.prm`/trade data. Versions 1-3 are still accepted; missing
+worlds are inferred from the town or the first loaded world, and entities in a
+v1 save are treated as not being in a town. See [`state.md`](state.md) for the
+Lua state format and supported values.
 
 Limitations:
 
 - Lua local upvalues, timers and subscriptions are not saved; persistent values
   must go through `vangers.save`;
-- the entity/world model is still smaller than the real game;
+- actors are `core::ActorState`, not live `uvsVanger` pointers yet;
 - headless price words are deterministic stand-ins for the live runtime words;
 - mech trade and world generation are not in the core yet;
 - no networking, renderer, terrain or physics.
@@ -135,6 +139,7 @@ The test covers:
 - purchase with sufficient/insufficient credits and shop stock updates;
 - trade/demand flags parsed from `escaves.prm`/`spots.prm`;
 - bunch stage changes through `vangers.sim.set_stage`;
+- world travel through `passages.prm` and the town/world gate;
 - selling after restore through the same core shop;
 - deterministic save/load round-trip;
 - byte-identical replay of the world and script state from a fresh session.

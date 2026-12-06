@@ -55,7 +55,8 @@ int main(int argc, char **argv) {
 	}
 
 	std::cout << "items: " << data.Items().size() << ", mechs: " << data.Mechs().size()
-			  << ", worlds: " << data.Worlds().size() << ", towns: " << data.Towns().size() << '\n';
+			  << ", worlds: " << data.Worlds().size() << ", towns: " << data.Towns().size()
+			  << ", passages: " << data.Passages().size() << '\n';
 
 	ScriptEngine engine;
 	if (!engine.Initialize(&error)) {

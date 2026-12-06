@@ -49,16 +49,18 @@ bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, EntityHa
 	return world.Alive(*handle);
 }
 
-void PushEntityTable(lua_State *L, const HeadlessEntity &entity) {
+void PushEntityTable(lua_State *L, const HeadlessEntity &entity, EntityHandle handle) {
 	lua_newtable(L);
-	lua_pushinteger(L, static_cast<lua_Integer>(entity.handle.index));
+	lua_pushinteger(L, static_cast<lua_Integer>(handle.index));
 	lua_setfield(L, -2, "index");
-	lua_pushinteger(L, static_cast<lua_Integer>(entity.handle.generation));
+	lua_pushinteger(L, static_cast<lua_Integer>(handle.generation));
 	lua_setfield(L, -2, "generation");
 	lua_pushlstring(L, entity.name.data(), entity.name.size());
 	lua_setfield(L, -2, "name");
 	lua_pushlstring(L, entity.kind.data(), entity.kind.size());
 	lua_setfield(L, -2, "kind");
+	lua_pushlstring(L, entity.world.data(), entity.world.size());
+	lua_setfield(L, -2, "world");
 	lua_pushlstring(L, entity.town.data(), entity.town.size());
 	lua_setfield(L, -2, "town");
 	lua_pushinteger(L, entity.x);
@@ -92,7 +94,7 @@ int LuaSimGet(lua_State *L) {
 		lua_pushnil(L);
 		return 1;
 	}
-	PushEntityTable(L, *world->Get(handle));
+	PushEntityTable(L, *world->Get(handle), handle);
 	return 1;
 }
 
@@ -109,7 +111,7 @@ int LuaSimEntities(lua_State *L) {
 		if (entity == nullptr) {
 			continue;
 		}
-		PushEntityTable(L, *entity);
+		PushEntityTable(L, *entity, handle);
 		lua_seti(L, -2, position++);
 	}
 	return 1;
@@ -228,6 +230,24 @@ int LuaSimEnterTown(lua_State *L) {
 	return 1;
 }
 
+int LuaSimTravel(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::Travel;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.world = luaL_checkstring(L, 3);
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 int LuaSimSetStage(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
@@ -261,26 +281,73 @@ int LuaSimStock(lua_State *L) {
 
 HeadlessWorld::HeadlessWorld(GameData &data): data_(data) {
 	std::string error;
-	if (!BuildShops(&error)) {
-		// GameData has already validated the files; an invalid price entry is a
-		// programming/data error and leaves the shop registry empty.
-		shops_.clear();
+	if (!BuildUniverse(&error)) {
+		// GameData has already validated the files; an invalid entry is a
+		// programming/data error and leaves the universe empty.
+		universe_.Clear();
 	}
 }
 
-bool HeadlessWorld::BuildShops(std::string *error) {
-	shops_.clear();
+bool HeadlessWorld::BuildUniverse(std::string *error) {
+	universe_.Clear();
 
-	auto ensure_shop = [this](const std::string &name) -> core::Shop & {
-		auto found = shops_.find(name);
-		if (found == shops_.end()) {
-			found = shops_.emplace(name, core::Shop(name)).first;
+	for (const WorldDefinition &world : data_.Worlds()) {
+		if (!universe_.AddWorld(
+				core::UniverseWorld{world.name, world.x_power, world.y_power}, error
+			)) {
+			return false;
 		}
-		return found->second;
-	};
+	}
+
+	for (const PassageDefinition &passage : data_.Passages()) {
+		if (!universe_.AddPassage(
+				core::UniversePassage{
+					passage.from_world,
+					passage.to_world,
+					passage.x,
+					passage.y,
+				},
+				error
+			)) {
+			return false;
+		}
+	}
+
+	for (const TownDefinition &town : data_.Towns()) {
+		if (!universe_.AddTown(
+				core::UniverseTown{town.name, town.world, town.kind, town.x, town.y}, error
+			)) {
+			return false;
+		}
+	}
+
+	// Price files may mention towns omitted from escaves/spots. Keep a shop
+	// entry for them so scripts get a precise item error instead of a crash.
+	if (!data_.Worlds().empty()) {
+		for (const auto &town : data_.Prices()) {
+			if (universe_.FindTown(town.first) != nullptr) {
+				continue;
+			}
+			if (!universe_.AddTown(
+					core::UniverseTown{
+						town.first,
+						data_.Worlds().front().name,
+						core::TownKind::Spot,
+						0,
+						0,
+					},
+					error
+				)) {
+				return false;
+			}
+		}
+	}
 
 	for (const auto &town : data_.Prices()) {
-		core::Shop &shop = ensure_shop(town.first);
+		core::Shop *shop = universe_.FindShop(town.first);
+		if (shop == nullptr) {
+			continue;
+		}
 		for (const auto &entry : town.second) {
 			int stock = 1;
 			if (const ItemDefinition *item = data_.FindItem(entry.first)) {
@@ -291,7 +358,7 @@ bool HeadlessWorld::BuildShops(std::string *error) {
 			}
 
 			std::string item_error;
-			if (!shop.AddItem(
+			if (!shop->AddItem(
 					entry.first,
 					core::ShopPrice{entry.second.buy, entry.second.sell},
 					stock,
@@ -306,18 +373,12 @@ bool HeadlessWorld::BuildShops(std::string *error) {
 		}
 	}
 
-	// Towns without a price list still need a shop entry so scripts can enter
-	// them and receive a precise "unknown item" error.
-	for (const TownDefinition &town : data_.Towns()) {
-		ensure_shop(town.name);
-	}
-
 	// Legacy uvsItem::GetCoef() walks escaves and then spots, returning the
 	// first town that trades the item. Reproduce that order for every shop.
 	for (const TownDefinition &town : data_.Towns()) {
 		for (const TradeDefinition &trade : town.trades) {
 			const int price_word = StableTradePriceWord(town.name, trade.item);
-			for (auto &shop_entry : shops_) {
+			for (auto &shop_entry : universe_.Shops()) {
 				const core::ShopItem *item = shop_entry.second.FindItem(trade.item);
 				if (item == nullptr || item->trade_price_word >= 0) {
 					continue;
@@ -331,13 +392,12 @@ bool HeadlessWorld::BuildShops(std::string *error) {
 
 	// Pgood: a town pays double base for goods that another town delivers here.
 	for (const TownDefinition &town : data_.Towns()) {
-		const auto shop = shops_.find(town.name);
-		if (shop == shops_.end()) {
+		core::Shop *shop = universe_.FindShop(town.name);
+		if (shop == nullptr) {
 			continue;
 		}
 		for (const std::string &item : town.demands) {
-			if (shop->second.FindItem(item) != nullptr &&
-				!shop->second.SetDemanded(item, true, error)) {
+			if (shop->FindItem(item) != nullptr && !shop->SetDemanded(item, true, error)) {
 				return false;
 			}
 		}
@@ -346,71 +406,78 @@ bool HeadlessWorld::BuildShops(std::string *error) {
 }
 
 const core::Shop *HeadlessWorld::FindShop(std::string_view town) const {
-	const auto found = shops_.find(std::string(town));
-	return found == shops_.end() ? nullptr : &found->second;
-}
-
-core::Shop *HeadlessWorld::FindShop(std::string_view town) {
-	const auto found = shops_.find(std::string(town));
-	return found == shops_.end() ? nullptr : &found->second;
+	return universe_.FindShop(town);
 }
 
 HeadlessEntity *HeadlessWorld::Mutable(EntityHandle handle) {
-	const auto found = entities_.find(handle.index);
-	if (found == entities_.end() || found->second.handle != handle || !registry_.Alive(handle)) {
+	if (!registry_.Alive(handle)) {
 		return nullptr;
 	}
-	return &found->second;
+	return universe_.FindActor(handle.index);
 }
 
 bool HeadlessWorld::EnterTown(EntityHandle handle, const std::string &town, std::string *error) {
-	HeadlessEntity *entity = Mutable(handle);
-	if (entity == nullptr) {
+	if (!registry_.Alive(handle)) {
 		if (error != nullptr) {
 			*error = "headless command targets a stale entity";
 		}
 		return false;
 	}
-	if (FindShop(town) == nullptr) {
+	return universe_.EnterTown(handle.index, town, error);
+}
+
+bool HeadlessWorld::Travel(EntityHandle handle, const std::string &world, std::string *error) {
+	if (!registry_.Alive(handle)) {
 		if (error != nullptr) {
-			*error = "unknown town: " + town;
+			*error = "headless command targets a stale entity";
 		}
 		return false;
 	}
-	entity->town = town;
-	return true;
+	return universe_.Travel(handle.index, world, error);
 }
 
-EntityHandle
-HeadlessWorld::Spawn(std::string name, std::string kind, int x, int y, int armor, int credits) {
+EntityHandle HeadlessWorld::Spawn(
+	std::string name,
+	std::string kind,
+	int x,
+	int y,
+	int armor,
+	int credits,
+	std::string world
+) {
 	const EntityHandle handle = registry_.Create();
-	HeadlessEntity entity;
-	entity.handle = handle;
+
+	core::ActorState entity;
+	entity.id = handle.index;
 	entity.name = std::move(name);
 	entity.kind = std::move(kind);
+	entity.world = std::move(world);
+	if (entity.world.empty() && !data_.Worlds().empty()) {
+		entity.world = data_.Worlds().front().name;
+	}
 	entity.x = x;
 	entity.y = y;
 	entity.armor = armor;
 	entity.credits = credits;
 
-	entities_[handle.index] = std::move(entity);
+	std::string error;
+	if (!universe_.AddActor(std::move(entity), &error)) {
+		registry_.Destroy(handle);
+		return EntityHandle{};
+	}
 	order_.push_back(handle);
 	return handle;
 }
 
 bool HeadlessWorld::Alive(EntityHandle handle) const {
-	return registry_.Alive(handle) && entities_.find(handle.index) != entities_.end();
+	return registry_.Alive(handle) && universe_.FindActor(handle.index) != nullptr;
 }
 
 const HeadlessEntity *HeadlessWorld::Get(EntityHandle handle) const {
 	if (!Alive(handle)) {
 		return nullptr;
 	}
-	const auto found = entities_.find(handle.index);
-	if (found == entities_.end() || found->second.handle != handle) {
-		return nullptr;
-	}
-	return &found->second;
+	return universe_.FindActor(handle.index);
 }
 
 bool HeadlessWorld::Submit(const HeadlessCommand &command, std::string *error) {
@@ -429,7 +496,7 @@ bool HeadlessWorld::Apply(std::string *error) {
 				}
 				return false;
 			}
-			core::Shop *shop = FindShop(command.town);
+			core::Shop *shop = universe_.FindShop(command.town);
 			if (shop == nullptr) {
 				if (error != nullptr) {
 					*error = "unknown town: " + command.town;
@@ -473,16 +540,22 @@ bool HeadlessWorld::Apply(std::string *error) {
 				return false;
 			}
 			break;
-		case HeadlessCommandType::EnterTown: {
-			if (FindShop(command.town) == nullptr) {
+		case HeadlessCommandType::EnterTown:
+			if (!universe_.EnterTown(command.entity.index, command.town, error)) {
+				return false;
+			}
+			break;
+		case HeadlessCommandType::Travel:
+			if (command.world.empty()) {
 				if (error != nullptr) {
-					*error = "unknown town: " + command.town;
+					*error = "invalid travel command";
 				}
 				return false;
 			}
-			entity->town = command.town;
+			if (!universe_.Travel(command.entity.index, command.world, error)) {
+				return false;
+			}
 			break;
-		}
 		case HeadlessCommandType::Buy: {
 			if (command.item.empty() || command.count <= 0) {
 				if (error != nullptr) {
@@ -496,7 +569,7 @@ bool HeadlessWorld::Apply(std::string *error) {
 				}
 				return false;
 			}
-			core::Shop *shop = FindShop(command.town);
+			core::Shop *shop = universe_.FindShop(command.town);
 			if (shop == nullptr) {
 				if (error != nullptr) {
 					*error = "unknown town: " + command.town;
@@ -523,7 +596,7 @@ bool HeadlessWorld::Apply(std::string *error) {
 				}
 				return false;
 			}
-			core::Shop *shop = FindShop(entity->town);
+			core::Shop *shop = universe_.FindShop(entity->town);
 			if (shop == nullptr) {
 				if (error != nullptr) {
 					*error = "unknown town: " + entity->town;
@@ -567,19 +640,20 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 		return false;
 	}
 
-	std::vector<const HeadlessEntity *> entities;
+	std::vector<EntityHandle> entities;
 	for (EntityHandle handle : order_) {
-		if (const HeadlessEntity *entity = Get(handle)) {
-			entities.push_back(entity);
+		if (Get(handle) != nullptr) {
+			entities.push_back(handle);
 		}
 	}
 
 	std::ostringstream output;
-	output << "VANGERS_HEADLESS 3\n";
+	output << "VANGERS_HEADLESS 4\n";
 	output << entities.size() << '\n';
-	for (const HeadlessEntity *entity : entities) {
-		output << entity->handle.index << ' ' << entity->handle.generation << ' '
-			   << std::quoted(entity->name) << ' ' << std::quoted(entity->kind) << ' '
+	for (EntityHandle handle : entities) {
+		const HeadlessEntity *entity = Get(handle);
+		output << handle.index << ' ' << handle.generation << ' ' << std::quoted(entity->name)
+			   << ' ' << std::quoted(entity->kind) << ' ' << std::quoted(entity->world) << ' '
 			   << std::quoted(entity->town) << ' ' << entity->x << ' ' << entity->y << ' '
 			   << entity->armor << ' ' << entity->credits << ' ' << entity->inventory.Items().size()
 			   << '\n';
@@ -589,8 +663,8 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 		output << '\n';
 	}
 
-	output << shops_.size() << '\n';
-	for (const auto &shop : shops_) {
+	output << universe_.Shops().size() << '\n';
+	for (const auto &shop : universe_.Shops()) {
 		output << std::quoted(shop.first) << ' ' << shop.second.CycleStage() << ' '
 			   << shop.second.Items().size() << '\n';
 		for (const auto &item : shop.second.Items()) {
@@ -608,7 +682,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 	std::string signature;
 	int version = 0;
 	if (!(input >> signature >> version) || signature != "VANGERS_HEADLESS" ||
-		(version != 1 && version != 2 && version != 3)) {
+		(version != 1 && version != 2 && version != 3 && version != 4)) {
 		if (error != nullptr) {
 			*error = "bad headless save header";
 		}
@@ -624,13 +698,14 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 	}
 
 	registry_.Clear();
-	entities_.clear();
 	order_.clear();
 	commands_.Clear();
-	shops_.clear();
-	if (!BuildShops(error)) {
+	if (!BuildUniverse(error)) {
 		return false;
 	}
+
+	const std::string fallback_world =
+		data_.Worlds().empty() ? std::string() : data_.Worlds().front().name;
 
 	for (std::size_t i = 0; i < count; ++i) {
 		std::uint32_t index = 0;
@@ -638,7 +713,13 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 		HeadlessEntity entity;
 		std::size_t inventory_count = 0;
 		bool parsed = false;
-		if (version >= 2) {
+		if (version >= 4) {
+			parsed = static_cast<bool>(
+				input >> index >> generation >> std::quoted(entity.name) >>
+				std::quoted(entity.kind) >> std::quoted(entity.world) >> std::quoted(entity.town) >>
+				entity.x >> entity.y >> entity.armor >> entity.credits >> inventory_count
+			);
+		} else if (version >= 2) {
 			parsed = static_cast<bool>(
 				input >> index >> generation >> std::quoted(entity.name) >>
 				std::quoted(entity.kind) >> std::quoted(entity.town) >> entity.x >> entity.y >>
@@ -657,16 +738,18 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 			}
 			return false;
 		}
-		if (!entity.town.empty() && FindShop(entity.town) == nullptr) {
-			if (error != nullptr) {
-				*error = "unknown town in headless save: " + entity.town;
-			}
-			return false;
-		}
 
-		entity.handle.index = index;
-		entity.handle.generation = generation;
-		if (!registry_.Restore(entity.handle)) {
+		if (version < 4) {
+			const core::UniverseTown *town =
+				entity.town.empty() ? nullptr : universe_.FindTown(entity.town);
+			entity.world = town != nullptr ? town->world : fallback_world;
+		}
+		entity.id = index;
+
+		EntityHandle handle;
+		handle.index = index;
+		handle.generation = generation;
+		if (!registry_.Restore(handle)) {
 			if (error != nullptr) {
 				*error = "duplicate headless entity handle";
 			}
@@ -687,8 +770,10 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 			}
 		}
 
-		entities_[index] = std::move(entity);
-		order_.push_back(entities_[index].handle);
+		if (!universe_.AddActor(std::move(entity), error)) {
+			return false;
+		}
+		order_.push_back(handle);
 	}
 
 	if (version >= 2) {
@@ -718,14 +803,14 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 				}
 				return false;
 			}
-			const auto shop = shops_.find(town);
-			if (shop == shops_.end()) {
+			core::Shop *shop = universe_.FindShop(town);
+			if (shop == nullptr) {
 				if (error != nullptr) {
 					*error = "unknown shop in headless save: " + town;
 				}
 				return false;
 			}
-			shop->second.SetCycleStage(stage);
+			shop->SetCycleStage(stage);
 			for (std::size_t j = 0; j < item_count; ++j) {
 				std::string item;
 				int stock = 0;
@@ -735,7 +820,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 					}
 					return false;
 				}
-				if (!shop->second.SetStock(item, stock, error)) {
+				if (!shop->SetStock(item, stock, error)) {
 					return false;
 				}
 			}
@@ -795,6 +880,10 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimEnterTown, 1);
 	lua_setfield(L, -2, "enter_town");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimTravel, 1);
+	lua_setfield(L, -2, "travel");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimSetStage, 1);

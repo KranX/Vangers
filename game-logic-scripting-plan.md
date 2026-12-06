@@ -1055,12 +1055,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   учёт загруженных файлов, `ReloadAll` с очисткой подписок/таймеров,
   `Tick` (таймеры + `world.tick`).
 - [x] `vangers.data`: read-only прокси-таблицы предметов, мехов, миров, городов
-  (trade/demand/bunch) и цен из legacy `.prm`; поиск по имени; защита от
-  записи.
+  (trade/demand/bunch), пассажей и цен из legacy `.prm`; поиск по имени;
+  защита от записи.
 - [x] Первые parity-правила в `scripts/rules/` (stowage, durability, trade)
   с C++/Lua shadow-сравнением на синтетических фикстурах и на реальном
   наборе данных через `script_data_probe` (67 предметов, 24 меха, 10 миров,
-  8 городов, shadow OK).
+  8 городов, 16 пассажей, shadow OK).
 - [x] Headless-сценарий уровня правил: цена, `total`, `can_buy`, отказ при
   недостатке баланса.
 - [x] `GameplayHooks` + `LuaGameplayHooks`: entity/world-события с
@@ -1071,7 +1071,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] Headless-цикл `tick -> hooks -> Lua -> commands -> validation -> state`
   на `scripts/headless/scenario.lua`; движение NPC и покупка предмета.
 - [x] `script_headless_probe` — тот же цикл на реальном наборе `.prm`
-  (67 предметов, 24 меха, 10 миров, 8 городов, headless OK).
+  (67 предметов, 24 меха, 10 миров, 8 городов, 16 пассажей, headless OK).
 - [x] `vangers.save` + `ScriptEngine::SaveState/LoadState/ClearState`:
   версионированный бинарный формат для nil/bool/int/number/string/table,
   защита от циклов и лимиты; headless-сценарий сохраняет флаг покупки.
@@ -1098,7 +1098,18 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `src/core/inventory.*`: именованные стеки, `Shop::Buy/Sell` и
   `HeadlessWorld` работают через один `core::Inventory`; save/load и Lua
   snapshots используют его же.
+- [x] `src/core/universe.*`: миры, эскейвы/споты, направленные пассажи,
+  `ActorState` и магазины; `Travel()` идёт по реальному графу
+  `passages.prm`, `EnterTown()` проверяет мир.
+- [x] `GameData` загружает `passages.prm`; `vangers.data` получил
+  `passages`, `passage()`, `passage_count()`.
+- [x] `HeadlessWorld` стал тонким адаптером: handle → `ActorState` в
+  `core::Universe`, команды `travel`/`enter_town`/`buy`/`sell`/`set_stage`.
+  Save/load v4 хранит world/town актора, стадии и остатки магазинов; v1-3
+  читаются.
 - [x] Тест `core_shop` расширен проверками mech-формулы и inventory.
+- [x] Тесты `script_game_data`/`script_headless` проверяют пассажи, travel,
+  world/town gate, save/load v4 и replay.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1112,8 +1123,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Заменить модельные сущности `HeadlessWorld` реальным состоянием `uvs*`
-  за тем же `GameplayHooks`; подключить core к запущенной игре.
+- [ ] Подключить `core::Universe`/`ActorState` к живым `uvsWorld`/`uvsVanger`
+  через `GameplayHooks`-мост; запускать Lua на реальном игровом тике.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,

@@ -49,6 +49,13 @@ int main() {
 	);
 	Check(value == 1.0, "vangers.core aliases vangers.sim");
 	Check(
+		engine.LoadString(
+			"assert(type(vangers.sim.travel) == 'function', 'travel api')", "travel api", &error
+		),
+		"travel api exists",
+		error
+	);
+	Check(
 		engine.EvaluateNumber("vangers.sim.stock('TestTown', 'TEST_GUN')", &value, &error),
 		"lua shop stock",
 		error
@@ -174,6 +181,11 @@ int main() {
 			restored_buyer->inventory.Count("TEST_GUN") == 2,
 		"restored buyer state"
 	);
+	Check(
+		restored_buyer != nullptr && restored_buyer->world == "TestWorld" &&
+			restored_buyer->town == "TestTown",
+		"restored buyer location"
+	);
 	const HeadlessEntity *restored_npc = restored.Get(npc);
 	Check(restored_npc != nullptr && restored_npc->x == 2, "restored npc state");
 
@@ -235,6 +247,40 @@ int main() {
 									? restored.FindShop("TestTown")->FindItem("TEST_GUN")
 									: nullptr;
 	Check(sold_shop_gun != nullptr && sold_shop_gun->stock == 2, "stock after sell");
+
+	// Real world graph: travel follows passages and clears the current town.
+	HeadlessCommand travel;
+	travel.type = HeadlessCommandType::Travel;
+	travel.entity = buyer;
+	travel.world = "Second";
+	Check(restored.Submit(travel, &error), "submit travel", error);
+	Check(restored.Apply(&error), "travel to second world", error);
+	const HeadlessEntity *traveler = restored.Get(buyer);
+	Check(
+		traveler != nullptr && traveler->world == "Second" && traveler->town.empty(),
+		"travel updates world/town"
+	);
+
+	HeadlessCommand outside_after_travel;
+	outside_after_travel.type = HeadlessCommandType::Buy;
+	outside_after_travel.entity = buyer;
+	outside_after_travel.town = "TestTown";
+	outside_after_travel.item = "TEST_GUN";
+	outside_after_travel.count = 1;
+	Check(restored.Submit(outside_after_travel, &error), "submit post-travel buy", error);
+	error.clear();
+	Check(!restored.Apply(&error), "post-travel buy is rejected");
+	Check(error.find("town") != std::string::npos, "post-travel buy error", error);
+
+	travel.world = "TestWorld";
+	Check(restored.Submit(travel, &error), "submit return travel", error);
+	Check(restored.Apply(&error), "return travel", error);
+	Check(restored.EnterTown(buyer, "TestTown", &error), "enter town after travel", error);
+	Check(
+		restored.Get(buyer) != nullptr && restored.Get(buyer)->world == "TestWorld" &&
+			restored.Get(buyer)->town == "TestTown",
+		"returned location"
+	);
 	restored_engine.Shutdown();
 
 	// A command that fails validation must not partially change the entity.
