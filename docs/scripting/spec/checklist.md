@@ -153,13 +153,13 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| PLR-01 | Player identity, credits, armor and inventory snapshots | `[x]` | `live_bridge` | `vangers.game.get`/`player` | `script_live_session` | 4 |
+| PLR-01 | Player identity, credits, armor, unit state and inventory snapshots | `[x]` | `live_bridge` | `vangers.game.get`/`player` | `script_live_session` | 4 |
 | PLR-02 | Item add/remove commands | `[x]` | `live_commands` | `vangers.game.command` | live tests | 4 |
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
 | PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
-| PLR-07 | Energy/oxygen/fuel state and commands | `[ ]` | `VangerUnit` | `vangers.player`/items | planned | 5 |
+| PLR-07 | Energy/oxygen/fuel state and commands | `[~]` | `VangerUnit` | live unit state snapshots; commands planned | `script_live_session` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[ ]` | `sensor.cpp` | `scripts/rules/devices.lua` | planned | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
@@ -322,7 +322,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **53 done**, **21 partial**, **108
+At the snapshot date the checklist has **53 done**, **22 partial**, **107
 planned** and **11 out-of-scope** rows (193 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -333,7 +333,7 @@ change.
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay, rules/data, universe transitions,
   economy/quests, player/combat snapshots, live bridge, live unit movement and
-  travel orders, platform CI;
+  travel orders, live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;

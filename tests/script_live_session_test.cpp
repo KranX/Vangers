@@ -84,6 +84,13 @@ int main() {
 	alpha.y = 20;
 	alpha.armor = 100;
 	alpha.max_armor = 120;
+	alpha.has_unit = true;
+	alpha.energy = 300;
+	alpha.max_energy = 400;
+	alpha.oxygen = 50;
+	alpha.max_oxygen = 100;
+	alpha.volume = 7;
+	alpha.max_volume = 10;
 	alpha.mech_type = 3;
 	alpha.credits = 500;
 	Check(alpha.inventory.Add("TEST_GUN", 2, &error), "alpha inventory", error);
@@ -116,6 +123,13 @@ int main() {
 	Check(NumberIs(engine, "vangers.game.get(1).inventory.TEST_GUN", 2), "live inventory snapshot");
 	Check(NumberIs(engine, "vangers.game.get(1).armor", 100), "live armor snapshot");
 	Check(NumberIs(engine, "vangers.game.get(1).max_armor", 120), "live max armor snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).has_unit and 1 or 0", 1), "live unit snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).energy", 300), "live energy snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).max_energy", 400), "live max energy snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).oxygen", 50), "live oxygen snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).max_oxygen", 100), "live max oxygen snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).volume", 7), "live volume snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).max_volume", 10), "live max volume snapshot");
 	Check(NumberIs(engine, "vangers.game.get(1).mech_type", 3), "live mech type snapshot");
 	Check(NumberIs(engine, "vangers.game.get(1).items[1].param1", 7), "item param1");
 	Check(NumberIs(engine, "vangers.game.get(1).items[2].param2", 10), "item param2");

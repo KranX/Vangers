@@ -394,7 +394,7 @@ branch, not the desired end state.
 
 **Current:**
 
-- armor snapshot from the active unit;
+- armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;
 - no weapon/device/energy commands.
@@ -403,7 +403,7 @@ branch, not the desired end state.
 
 - equip/unequip and slot validation commands;
 - fire/use/reload commands;
-- energy, oxygen, fuel and device state;
+- energy/oxygen/fuel mutation commands and device state;
 - sensor trigger rules;
 - combat replay and golden scenarios.
 
@@ -602,7 +602,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage/movement slices |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage/movement/unit-state slices |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

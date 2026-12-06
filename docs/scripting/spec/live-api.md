@@ -129,8 +129,9 @@ monotonic `uint32` id from a process-local counter:
 local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 -- {
 --   id, name, kind, world, town, x, y,
---   armor, max_armor, mech_type, credits,
---   inventory, items
+--   armor, max_armor, has_unit,
+--   energy, max_energy, oxygen, max_oxygen, volume, max_volume,
+--   mech_type, credits, inventory, items
 -- }
 ```
 
@@ -145,6 +146,13 @@ local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 | `y` | integer | `uvsVanger::pos_y` |
 | `armor` | integer | current armor from the active unit |
 | `max_armor` | integer | maximum armor from the active unit |
+| `has_unit` | boolean | whether a live `VangerUnit` exists for this actor |
+| `energy` | integer | current energy from the active unit |
+| `max_energy` | integer | maximum energy from the active unit |
+| `oxygen` | integer | current oxygen resource from the active unit |
+| `max_oxygen` | integer | maximum oxygen resource from the active unit |
+| `volume` | integer | current cargo volume from the active unit |
+| `max_volume` | integer | maximum cargo volume from the active unit |
 | `mech_type` | integer | current mech type, `-1` if unknown |
 | `credits` | integer | player credits assembled from the ActInt packed counters; `0` for non-player actors |
 | `inventory` | table | item name -> instance count |
@@ -152,10 +160,18 @@ local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 
 Details:
 
-- `armor` and `max_armor` come from the `ActionDispatcher`/`VangerUnit` that
-  owns the vanger. Actors without an active unit report `0`.
-- If the unit reports `max_armor == 0` and a mech type is known,
-  `max_armor` falls back to `uvsMechosTable[mech_type]->MaxArmor`.
+- `armor`, energy, oxygen and volume fields come from the
+  `ActionDispatcher`/`VangerUnit` that owns the vanger. The bridge scans
+  `ActD` once per tick and looks up each actor, rather than scanning it once
+  per actor.
+- `has_unit` is `false` when the actor has no active unit (for example while
+  parked in a town). Current armor/energy/oxygen/volume are `0` in that case;
+  maxima may still come from the mech table fallback below.
+- Values are raw legacy integers; armor and energy use the game's fixed-point
+  scale, not display units.
+- If the unit reports `max_armor == 0`, `max_energy == 0` or `max_oxygen == 0`
+  and a mech type is known, those maxima fall back to
+  `uvsMechosTable[mech_type]->MaxArmor`, `MaxEnergy` and `MaxOxigen`.
 - `mech_type` normally comes from `Pmechos`. While the shop screen is open, the
   player's mech comes from `GGamerMechos` with constructor-type decoding, and
   `lastMechos` is the fallback.
@@ -713,7 +729,6 @@ each live tick with the current id-to-`uvsVanger*` map.
 
 - universe-level orders for sleeping/off-screen NPCs without a live unit;
 - mech purchase/sale through `GMechos`/`GGamerMechos`;
-- live mech energy/oxygen/fuel snapshots;
 - live save/load of script state;
 - live equipment changes, weapon selection or non-movement unit orders;
 - shop stock exposure or per-item restock;

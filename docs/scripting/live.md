@@ -39,7 +39,8 @@ GameQuantRTO::Quant
   -> collect uvsVanger objects from ETail + Gamer
   -> map pointer -> stable uint32 actor id
   -> core::ActorState snapshots
-       (world, town, position, armor, credits, items, inventory counts)
+       (world, town, position, armor/energy/oxygen/volume, credits, items,
+        inventory counts)
   -> LiveScriptSession::SetActors / Tick
   -> GameplayHooks entity.tick / world.tick
   -> Lua listeners queue vangers.game.command calls
@@ -88,9 +89,10 @@ end
 ```
 
 Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
-`town`, `x`, `y`, `armor`, `max_armor`, `mech_type`, `credits`, `inventory`
-(item name -> count), and `items` (array of `{ name, param1, param2 }` for live
-instances).
+`town`, `x`, `y`, `armor`, `max_armor`, `has_unit`, `energy`, `max_energy`,
+`oxygen`, `max_oxygen`, `volume`, `max_volume`, `mech_type`, `credits`,
+`inventory` (item name -> count), and `items` (array of
+`{ name, param1, param2 }` for live instances).
 
 When `VANGERS_LIVE_DATA_ROOT` is set, the usual read-only `vangers.data`
 items/mechs/worlds/prices/towns/passages API is available in the same VM.
@@ -101,11 +103,15 @@ open, `items` mirrors the prepared shop `ActInt` list with final `price`,
 and `items` is empty.
 
 `name` comes from the mech type and `credits` is populated for the player.
-`armor`/`max_armor` are read from the matching `VangerUnit` when the actor has a
-live unit. While the shop screen is open, inventory and `mech_type` come from
-the prepared `GGamer`/`GGamerMechos` ActInt lists; otherwise they come from
-`Pitem`/`Pmechos`. Inventory counts are named item instances; `items` preserves
-the per-instance `param1`/`param2` that the counts intentionally drop.
+`has_unit`, armor, energy, oxygen and cargo volume are read from the matching
+`VangerUnit`; the bridge scans `ActD` once per tick. Values are raw legacy
+integers and armor/energy use the game's fixed-point scale. Actors without a
+live unit report `has_unit = false` and zero current values; maxima may still
+come from the mech definition. While the shop screen is
+open, inventory and `mech_type` come from the prepared `GGamer`/`GGamerMechos`
+ActInt lists; otherwise they come from `Pitem`/`Pmechos`. Inventory counts are
+named item instances; `items` preserves the per-instance `param1`/`param2` that
+the counts intentionally drop.
 
 Command queue rules:
 
@@ -180,8 +186,8 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
   mutate those prepared lists directly, so scripts and manual item dragging
   should not be mixed in the same shop session;
 - mech purchase/sale commands are not exposed yet;
-- armor comes from `ActionDispatcher`, so actors without an active unit report
-  `0`;
+- unit state comes from `ActionDispatcher`, so actors without an active unit
+  report `has_unit = false` and zero current armor/energy/oxygen/volume;
 - no persistence of live script state;
 - actor/inventory iteration runs on the game thread and is not performance
   tuned yet;
@@ -192,9 +198,9 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 ## Next steps
 
 1. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
-2. Add live mech energy/oxygen/fuel snapshots and unit-state queries.
-3. Add replay/differential checks for live shadow rules and order RNG order.
-4. Add universe-level orders for sleeping/off-screen NPCs.
+2. Add replay/differential checks for live shadow rules and order RNG order.
+3. Add universe-level orders for sleeping/off-screen NPCs.
+4. Add live energy/oxygen/fuel command and device-state queries.
 
 The complete live contract is in
 [`spec/live-api.md`](spec/live-api.md).

@@ -80,11 +80,25 @@ void CollectActIntInventory(uvsActInt *head, vangers::core::ActorState *actor) {
 	}
 }
 
-void CollectArmor(const uvsVanger *vanger, vangers::core::ActorState *actor) {
-	uvsLiveGetArmor(vanger, &actor->armor, &actor->max_armor);
+void ApplyUnitState(const uvsLiveUnitState *state, vangers::core::ActorState *actor) {
+	if (state == nullptr) {
+		return;
+	}
+	actor->has_unit = state->has_unit;
+	actor->armor = state->armor;
+	actor->max_armor = state->max_armor;
+	actor->energy = state->energy;
+	actor->max_energy = state->max_energy;
+	actor->oxygen = state->oxygen;
+	actor->max_oxygen = state->max_oxygen;
+	actor->volume = state->volume;
+	actor->max_volume = state->max_volume;
 }
 
-vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
+vangers::core::ActorState MakeActor(
+	const uvsVanger *vanger,
+	const std::unordered_map<const uvsVanger *, uvsLiveUnitState> &unit_states
+) {
 	vangers::core::ActorState actor;
 	actor.id = ActorId(vanger);
 	actor.name = "vanger";
@@ -114,10 +128,20 @@ vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
 	actor.x = vanger->pos_x;
 	actor.y = vanger->pos_y;
 	actor.credits = vanger == Gamer ? aciGetCurCredits() : 0;
-	CollectArmor(vanger, &actor);
-	if (actor.max_armor == 0 && mech_type >= 0 && mech_type < MAX_MECHOS_TYPE &&
-		uvsMechosTable != nullptr && uvsMechosTable[mech_type] != nullptr) {
-		actor.max_armor = uvsMechosTable[mech_type]->MaxArmor;
+	const auto unit_state = unit_states.find(vanger);
+	ApplyUnitState(unit_state != unit_states.end() ? &unit_state->second : nullptr, &actor);
+	if (mech_type >= 0 && mech_type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
+		uvsMechosTable[mech_type] != nullptr) {
+		const uvsMechosType *mech = uvsMechosTable[mech_type];
+		if (actor.max_armor == 0) {
+			actor.max_armor = mech->MaxArmor;
+		}
+		if (actor.max_energy == 0) {
+			actor.max_energy = mech->MaxEnergy;
+		}
+		if (actor.max_oxygen == 0) {
+			actor.max_oxygen = mech->MaxOxigen;
+		}
 	}
 	if (shop_mode) {
 		CollectActIntInventory(GGamer, &actor);
@@ -133,6 +157,9 @@ std::vector<vangers::core::ActorState> CollectActors() {
 	seen_actors.clear();
 	actors_by_id.clear();
 
+	std::unordered_map<const uvsVanger *, uvsLiveUnitState> unit_states;
+	uvsLiveCollectUnitStates(&unit_states);
+
 	for (uvsElement *element = ETail; element != nullptr; element = element->enext) {
 		if (element->type != UVS_OBJECT::VANGER) {
 			continue;
@@ -141,12 +168,12 @@ std::vector<vangers::core::ActorState> CollectActors() {
 		if (seen_actors.find(vanger) != seen_actors.end()) {
 			continue;
 		}
-		vangers::core::ActorState actor = MakeActor(vanger);
+		vangers::core::ActorState actor = MakeActor(vanger, unit_states);
 		actors_by_id[actor.id] = vanger;
 		actors.push_back(std::move(actor));
 	}
 	if (Gamer != nullptr && seen_actors.find(Gamer) == seen_actors.end()) {
-		vangers::core::ActorState actor = MakeActor(Gamer);
+		vangers::core::ActorState actor = MakeActor(Gamer, unit_states);
 		actors_by_id[actor.id] = Gamer;
 		actors.push_back(std::move(actor));
 	}

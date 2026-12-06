@@ -2,16 +2,33 @@
 #define VANGERS_UVS_LIVE_BRIDGE_H
 
 #include <cstdint>
+#include <unordered_map>
 
 struct uvsVanger;
 
+// Unit state copied from the live ActionDispatcher once per live tick. The
+// values are raw legacy integers; armor and energy use the fixed-point scale of
+// VangerUnit. Actors without an active unit have has_unit == false and zero
+// state.
+struct uvsLiveUnitState {
+	bool has_unit = false;
+	int armor = 0;
+	int max_armor = 0;
+	int energy = 0;
+	int max_energy = 0;
+	int oxygen = 0;
+	int max_oxygen = 0;
+	int volume = 0;
+	int max_volume = 0;
+};
+
 // Optional scripting bridge for the live game. It is enabled with the
 // VANGERS_LIVE_SCRIPTING environment variable, mirrors the real uvsVanger list
-// into vangers.game snapshots and applies validated item commands.
+// into vangers.game snapshots and applies validated commands.
 void uvsLiveScriptingTick(std::uint64_t tick);
 
-// Reads current/max armor from the active ActionDispatcher unit that owns the
-// uvsVanger. Returns zero when the actor has no live unit.
-void uvsLiveGetArmor(const uvsVanger *vanger, int *armor, int *max_armor);
+// Scans ActD once and fills the state for every live VangerUnit, keyed by its
+// uvsVanger. The map is cleared first.
+void uvsLiveCollectUnitStates(std::unordered_map<const uvsVanger *, uvsLiveUnitState> *states);
 
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

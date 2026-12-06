@@ -4841,31 +4841,32 @@ void IncomingChatMessage(void) {
 };
 
 #ifdef VANGERS_SCRIPTING
-void uvsLiveGetArmor(const uvsVanger *vanger, int *armor, int *max_armor) {
-	if (armor != nullptr) {
-		*armor = 0;
-	}
-	if (max_armor != nullptr) {
-		*max_armor = 0;
-	}
-	if (vanger == nullptr) {
+void uvsLiveCollectUnitStates(std::unordered_map<const uvsVanger *, uvsLiveUnitState> *states) {
+	if (states == nullptr) {
 		return;
 	}
+	states->clear();
 
 	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
 		if (object->ID != ID_VANGER) {
 			continue;
 		}
 		VangerUnit *unit = static_cast<VangerUnit *>(object);
-		if (unit->uvsPoint == vanger) {
-			if (armor != nullptr) {
-				*armor = unit->Armor;
-			}
-			if (max_armor != nullptr) {
-				*max_armor = unit->MaxArmor;
-			}
-			return;
+		if (unit->uvsPoint == nullptr || (unit->Status & SOBJ_DISCONNECT)) {
+			continue;
 		}
+
+		uvsLiveUnitState state;
+		state.has_unit = true;
+		state.armor = unit->Armor;
+		state.max_armor = unit->MaxArmor;
+		state.energy = unit->Energy;
+		state.max_energy = unit->MaxEnergy;
+		state.oxygen = unit->OxigenResource;
+		state.max_oxygen = unit->MaxOxigenResource;
+		state.volume = unit->Volume;
+		state.max_volume = unit->MaxVolume;
+		(*states)[unit->uvsPoint] = state;
 	}
 }
 #endif

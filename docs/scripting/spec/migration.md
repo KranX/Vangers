@@ -33,7 +33,7 @@ target:
 | Live bunch stage | done | `set_stage` when shop closed |
 | Live movement/travel | partial | `move`/`enter_town`/`travel` through unit AI; no off-screen NPC orders |
 | Live mech trade | not started | no `GMechos`/`GGamerMechos` commands |
-| Live mech energy/state | not started | only armor/max armor |
+| Live mech energy/state | partial | unit `has_unit`, energy, oxygen and volume snapshots; no commands |
 | Live script persistence | not started | `vangers.save` is in-memory only |
 | AI, combat rules, quests, dialogs, UI | not started | target domains |
 | Mods/manifests | not started | no runtime mod loader |

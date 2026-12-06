@@ -211,7 +211,7 @@ end
 | [`host-api.md`](host-api.md) | `vangers.log`, `events`, `timer`, `rng`, `save`, versioning |
 | [`data-api.md`](data-api.md) | complete `vangers.data` schema and read-only semantics |
 | [`sim-api.md`](sim-api.md) | `vangers.sim` snapshots, commands, headless save format |
-| [`live-api.md`](live-api.md) | `vangers.game` snapshots, shop state, movement orders, command queue, live limitations |
+| [`live-api.md`](live-api.md) | `vangers.game` snapshots, unit state, shop state, movement orders, command queue, live limitations |
 | [`checklist.md`](checklist.md) | canonical feature-level done/partial/planned/out checklist |
 | [`scope.md`](scope.md) | target domains, module map, current-vs-target coverage and out-of-scope boundaries |
 | [`migration.md`](migration.md) | phases, prerequisites, shadow testing, save/RNG/replay rules, acceptance criteria |
@@ -269,7 +269,7 @@ See [`sim-api.md`](sim-api.md) for the complete command reference.
 - arbitrary Lua upvalue, timer or subscription serialization.
 
 The live bridge additionally does not expose universe-level orders for
-sleeping/off-screen actors, mech purchase/sale, mech energy state or save/load
-yet. Movement, town entry and travel are available for actors that currently
-have a live `VangerUnit`. The headless harness does not expose renderer,
-physics or the full world generation.
+sleeping/off-screen actors, mech purchase/sale, energy/oxygen mutation commands
+or save/load yet. Movement, town entry, travel and read-only unit state are
+available for actors that currently have a live `VangerUnit`. The headless
+harness does not expose renderer, physics or the full world generation.

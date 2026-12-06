@@ -57,6 +57,13 @@ struct ActorState {
 	int y = 0;
 	int armor = 0;
 	int max_armor = 0;
+	bool has_unit = false;
+	int energy = 0;
+	int max_energy = 0;
+	int oxygen = 0;
+	int max_oxygen = 0;
+	int volume = 0;
+	int max_volume = 0;
 	int mech_type = -1;
 	int credits = 0;
 	Inventory inventory;
