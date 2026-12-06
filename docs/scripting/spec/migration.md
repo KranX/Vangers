@@ -1,0 +1,288 @@
+# Migration phases, testing and acceptance
+
+Status: target migration tracking, not a description of the current API. The
+as-built contract is in the other spec files; the domain coverage is in
+[`scope.md`](scope.md). This document turns the phase and quality plan into an
+updatable checklist.
+
+Snapshot date: 2026-12-06.
+
+## 1. Current implementation snapshot
+
+This is what exists on the branch at the snapshot date, independent of the
+target:
+
+| Area | State | Notes |
+| --- | --- | --- |
+| Lua 5.4.8 runtime | done | vendored, sandboxed, limits, traceback, stats |
+| Events/timers/RNG | done | tick-based; named streams; no wall clock |
+| `vangers.save` | done | `VSS1` v1, deterministic binary state |
+| Handles and command buffer | done | generation-checked handles; host-specific queues |
+| `ScriptHost` | done | trusted root, explicit file loads, reload clears callbacks/timers |
+| Module loader | not started | no `require`, package path or manifest |
+| Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
+| Headless harness | done | actors, shops, movement, town/travel, save/load, replay |
+| Full game-core headless | not started | current harness is not the real game core |
+| Core trade/shop | done | prices, stock, demand, mech formula, inventory |
+| Live snapshots | done | actors, items, armor, shop list |
+| Live item commands | done | add/remove with box validation |
+| Live item trade | done | buy/sell on prepared ActInt lists |
+| Live bunch stage | done | `set_stage` when shop closed |
+| Live movement/travel | not started | no unit/order command path |
+| Live mech trade | not started | no `GMechos`/`GGamerMechos` commands |
+| Live mech energy/state | not started | only armor/max armor |
+| Live script persistence | not started | `vangers.save` is in-memory only |
+| AI, combat rules, quests, dialogs, UI | not started | target domains |
+| Mods/manifests | not started | no runtime mod loader |
+| Profiler/console | not started | C++ `ScriptStats` only |
+| Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
+
+Current tests cover the runtime, host, data, shadow rules, headless world,
+core shop, live session, live inventory and live trade. They do not cover the
+target AI/combat/quest/dialog/UI domains or performance budgets.
+
+## 2. Phase plan and status
+
+The phase definitions and estimates come from
+[`game-logic-scripting-plan.md`](../../../game-logic-scripting-plan.md),
+section 8. Status is relative to this branch, not to the estimate.
+
+| Phase | Target deliverables | Exit criterion | Current status |
+| --- | --- | --- | --- |
+| **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
+| **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload and non-Windows smoke are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
+| **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
+| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/quest scenarios pass; save/load; shadow | partial: basic shops, item trade, demand and stage; no assortment generation, theft, quests, rewards or mech trade |
+| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | not started: snapshots and harness movement only |
+| **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
+| **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
+
+### 2.1 What "partial" means for Phase 2
+
+The current API is not yet the target `Host API v1`:
+
+- no `pre_tick`/`tick`/`post_tick` scheduler;
+- no generic `vangers.commands` module;
+- no general `vangers.world`/`entity`/`player` query surface;
+- no module loader, per-mod environment or manifest;
+- no Lua profiler/console;
+- no replay script hash or RNG state in save;
+- no live save/load.
+
+Those are API work, not gameplay content.
+
+### 2.2 What "partial" means for Phase 3-4
+
+The existing slices are foundations, not completion:
+
+- trade formulas are shared through C++ `vangers_core` and exposed in headless
+  and live flows;
+- only a few Lua parity rules exist (`items`, `mechs`, `trade`);
+- damage, armor mitigation, energy, devices and item effects are still C++;
+- shop assortment, theft, tabutasks, cult games, rewards and rating are not in
+  Lua;
+- quests and their UI do not exist.
+
+## 3. Domain order
+
+The planned order and current state:
+
+| Order | Domain | Current state | Notes |
+| ---: | --- | --- | --- |
+| 1 | Rules and data: prices, damage, armor, energy, compatibility, item/mech params | partial | prices/trade have foundations; combat/energy/device rules do not |
+| 2 | Economy and quests: shops, assortment, tabutasks, cult games, rewards, rating | partial | basic shop/trade only; no quests |
+| 3 | AI and active actors: vangers, dolly, fly farmer, bunch, guards, world/escave/spot state machines | partial | snapshots and headless transitions only; no decision/query commands |
+| 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots and item commands only; no combat/device rules |
+| 5 | UI and dialogs: screens, menus, shop, inventory, dialogs; replace old DSL | not started | no UI action API |
+| 6 | Session flow: RTO transitions, load, main menu decisions | not started | C++ loop stays |
+| 7 | Network (optional): server-side validation with shared Lua modules | not started | protocol 6 unchanged |
+
+## 4. Prerequisites before domain work
+
+The following must land before the target domain modules can be written
+cleanly. Without them, domains will either depend on host-specific APIs or
+recreate them:
+
+1. **Module loader.** A deterministic loader/manifest and dependency model;
+   the current explicit `ScriptHost` load order is not enough for the planned
+   `scripts/rules`, `scripts/ai`, `scripts/ui` layout.
+2. **Phase scheduler.** `pre_tick`, `tick`, `post_tick` with per-phase command
+   application and a C++-only `frame`.
+3. **General world/entity query surface.** Positions, distances, nearest
+   queries, stable handles and component access, with C++ navigation
+   primitives.
+4. **General command surface.** `vangers.commands` for movement, combat,
+   devices, trade, UI and session transitions, with per-command validation and
+   results.
+5. **Content pipeline.** TOML/Lua definitions, conversion tooling and a
+   validator against the existing `.prm`/`.inc` tables.
+6. **Persistence schema.** Registered save keys, version/migration hooks, RNG
+   and timer state where needed, and replay metadata (API version, script
+   hash, seed).
+7. **Diagnostics and mod isolation.** Profiler/console, per-mod environment,
+   error disable policy and API compatibility checks.
+8. **Migration controls.** `--scripting=off|shadow|on` and
+   `--script-domain=items,ai,ui` flags from the plan; the current build only has
+   `VANGERS_SCRIPTING` and the live env gate.
+
+The current spec documents the subset that exists; it must not be used as a
+reason to skip these prerequisites.
+
+## 5. Shadow mode and fallback
+
+Every migrated domain follows the same process:
+
+1. Capture characterization/golden values from the current C++ behavior.
+2. Extract a pure C++ decision function with no side effects.
+3. Implement the same decision in Lua.
+4. Run both in shadow mode and compare results/state.
+5. Log differences with seed, tick, handle/id and input context.
+6. After zero differences over the replay set, enable Lua by default.
+7. Remove the C++ fallback only after stabilization and release acceptance.
+
+For stateful domains (AI, quests), use replay: record inputs, seed and ticks;
+run C++ and Lua; compare hashes of key fields at checkpoints. Keep the fallback
+until the domain is accepted. A Lua error must not crash the game; the host
+disables the module or falls back according to policy.
+
+## 6. RNG, replay and determinism
+
+The target rules:
+
+- no `math.random`, `os.time` or `os.clock` in scripts;
+- use named `vangers.rng` streams: `world`, `ai`, `combat`, `economy`, `fx`,
+  `ui`, `net`;
+- map Lua streams to existing C++ `RND()` call order during migration when
+  behavior must stay identical;
+- do not expose the global `RNDVAL` directly;
+- state that affects the world must enter save/replay;
+- iterate entities by sorted handles, never by Lua hash order;
+- prefer integer arithmetic; document floating-point tolerances;
+- use the same Lua version/build flags without JIT for deterministic runs;
+- replay metadata includes API version, script hash and seed.
+
+UI/dialog streams may be separate if they cannot affect world state. Any
+accepted behavior change must update golden tests explicitly.
+
+## 7. Save compatibility
+
+- C++ owns the save container, file IO and schema/version mechanics.
+- Lua registers state and migration hooks; it does not write raw save files.
+- Old saves must load; new saves must round-trip.
+- The present `VSS1` (script values) and `VANGERS_HEADLESS 4` (harness world)
+  are current formats, not the final full-game save schema.
+- Live script persistence is not implemented; adding it requires a
+  game-save integration decision.
+- Save state should include only what is needed for gameplay, not caches,
+  per-tick snapshots or live actor ids.
+
+## 8. Testing matrix
+
+| Level | Target | Current coverage |
+| --- | --- | --- |
+| Unit C++ | bindings, handles, commands, save, sandbox limits | runtime/host/live/core tests exist |
+| Unit Lua | pure rules, AI decisions, data parsers | small parity rules only |
+| Golden/characterization | prices, damage, assortment, phrases, UI states | trade/data shadow and probe; no combat/dialog/UI |
+| Replay/differential | C++ vs Lua over recorded inputs/seeds | headless byte-identical replay; no C++/Lua domain differential |
+| Integration | new game, escave, shop, combat, death, save/load | headless harness and live smoke; not full game |
+| UI | screen scenarios, focus/hotkeys, reference screenshots | none |
+| Performance | p50/p99, memory, GC pauses, binary/assets | no p99 budget harness |
+| Platform smoke | Windows/Linux/macOS/Android/Emscripten | Windows builds verified here |
+| Fuzz | random handles/commands/data; no crash/UB | none |
+
+The required budgets from the plan are: p99 logical script tick **<= 3 ms**
+at 20/60 Hz, and **<= 1 ms** per frame for frame-driven UI/animation hooks at
+60 FPS on reference hardware.
+
+## 9. CI and platform targets
+
+The plan requires:
+
+- Lua and headless builds on Linux, macOS and Windows;
+- `ctest` plus Lua tests;
+- short replay scenarios without rendering;
+- performance thresholds (non-blocking early, then p99);
+- `clang-format` for C++ and `stylua`/`selene` for Lua if adopted;
+- Emscripten and Android smoke jobs (at least build and `--script-self-test`).
+
+Current status: Windows MSYS2 and MSVC builds/tests are verified in this
+workspace; the remaining platform matrix is target work.
+
+## 10. Legacy DSL removal
+
+Policy:
+
+1. freeze: no new features in `iscreen`/`actint` DSLs;
+2. convert data and screens one at a time;
+3. keep a legacy flag for old saves/screens during transition;
+4. after acceptance, delete `iscript`, `ascript`, `script_compiler`, `.scb`
+   and the old numeric callback tables;
+5. keep only C++ widget/rendering code needed by the replacement.
+
+Conversion tooling from the plan:
+
+- `tools/legacy_script_import` converts `data/iscreen/scripts/*.inc` to Lua
+  screens + TOML layout and `data/actint/*.inc` to Lua data/behavior, with a
+  report of manual work;
+- a validator compares ids/names/sizes/strings against `uvsItemTable`,
+  `uvsMechosTable` and `WorldTable`;
+- converted originals stay under `legacy/` until acceptance, then are removed.
+
+The old DSL is a data source and migration reference, not a second target
+runtime.
+
+## 11. Acceptance criteria
+
+From the migration plan:
+
+- at least **80% of "decision" code** (rules, AI, economy, quests, UI flows)
+  is in Lua, measured by the domain/decision registry, not line count;
+- no new gameplay code in C++ after Phase 3 except bindings and system
+  functions;
+- no new or modified `*.scr`/`*.inc` gameplay files; old DSL files are
+  decommissioned;
+- 20 Hz and 60 Hz modes work; p99 logical tick **<= 3 ms**; frame-driven UI
+  hooks **<= 1 ms** at 60 FPS on reference hardware;
+- deterministic replay: same seed/input gives the same state hash on one
+  platform; cross-platform differences are documented;
+- old saves load; new saves round-trip;
+- protocol 6 and the Rust server remain compatible; no network regressions;
+- green CI on Windows/Linux/macOS; smoke builds for Emscripten and Android;
+- a mod can add an item, quest or screen without rebuilding the game.
+
+## 12. Open decisions
+
+These are not settled by the current implementation or by this document:
+
+| Decision | Current position | Status |
+| --- | --- | --- |
+| Lua vs QuickJS-ng | Lua 5.4.8 chosen and vendored | resolved for now; Phase 0 benchmark gate not recorded in this workspace |
+| server-side scripts | proposal: after client stabilization, not first | open |
+| UI layout | proposal: TOML for static layout + Lua for behavior; decide on first screen | open |
+| save compatibility horizon | proposal: load all versions while `uvsVersion` is supported; test migrations | open |
+| mod signing | proposal: sandbox + manifest first, signatures later | open |
+| reference hardware for p99 | Steam Deck / mid laptop / wasm browser still to be fixed | open |
+| `iscreen` widgets | proposal: keep as the C++ rendering layer, not a scripting language | open |
+
+## 13. Risks and update checklist
+
+Key risks from the plan: scope creep, Lua/GC performance, RNG-order changes,
+save breakage, server desync, old-DSL coupling, mod crashes, platform limits,
+API leakage and permanent C++/Lua mixing. Mitigations are domain flags, shadow
+tests, budgets, versioned API/save, replay and fallback removal only after
+acceptance.
+
+When a slice lands, update:
+
+- [ ] status in [`scope.md`](scope.md);
+- [ ] phase/domain status in this document and the master plan;
+- [ ] as-built API docs (`runtime`, `host`, `data`, `sim`, `live`);
+- [ ] tests and replay coverage;
+- [ ] `vangers.api_version` if an existing script can break;
+- [ ] save/migration version if persisted state changes;
+- [ ] fallback/shadow status and accepted behavior changes;
+- [ ] performance numbers if the slice touches a budget.
+
+A domain is complete only when its behavior, commands, events, persistence,
+tests, documentation and fallback policy are all addressed.

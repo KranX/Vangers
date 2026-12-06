@@ -51,4 +51,7 @@ API and the manual probe,
 loop, [`docs/scripting/live.md`](../docs/scripting/live.md) for the live
 bridge, and [`docs/scripting/state.md`](../docs/scripting/state.md) for
 `vangers.save`. The complete language and API contract is in
-[`docs/scripting/spec/README.md`](../docs/scripting/spec/README.md).
+[`docs/scripting/spec/README.md`](../docs/scripting/spec/README.md); target
+domains and phases are in
+[`scope.md`](../docs/scripting/spec/scope.md) and
+[`migration.md`](../docs/scripting/spec/migration.md).

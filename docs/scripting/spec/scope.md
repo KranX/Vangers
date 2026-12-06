@@ -1,0 +1,608 @@
+# Target scripting scope and migration coverage
+
+Status: target scope and gap analysis, not a description of the current API.
+This document answers a different question from the rest of
+`docs/scripting/spec/`:
+
+- the other documents describe **what is implemented now**;
+- this document describes **what the migration plan intends to move to Lua**
+  and what is still missing.
+
+The source of the target scope is
+[`game-logic-scripting-plan.md`](../../../game-logic-scripting-plan.md),
+especially sections 1.3-1.5, 4, 6 and 7. This document does not replace that
+plan; it turns its domain list into a coverage matrix that can be updated as
+slices land.
+
+Snapshot date: 2026-12-06. Update the status tables when a domain changes
+state.
+
+## 0. Relationship to the current API specification
+
+| Document set | Meaning |
+| --- | --- |
+| [`runtime.md`](runtime.md), [`host-api.md`](host-api.md), [`data-api.md`](data-api.md), [`sim-api.md`](sim-api.md), [`live-api.md`](live-api.md) | as-built contract for the current implementation |
+| this document | target domain scope, module map and coverage gaps |
+| [`migration.md`](migration.md) | phases, shadow/testing rules, acceptance criteria and legacy removal |
+
+The current API spec is intentionally narrower than the target. In particular,
+the current runtime has no general `vangers.world`, `vangers.entity`,
+`vangers.ai`, `vangers.quests`, `vangers.ui`, `vangers.audio`, `vangers.fx` or
+`vangers.net` modules, and it has no module loader. Those are target work, not
+hidden current features.
+
+Implemented coverage is split across the as-built documents:
+
+| Current document | Implemented target area |
+| --- | --- |
+| [`data-api.md`](data-api.md) | read-only items/mechs/worlds/towns/passages/prices |
+| [`sim-api.md`](sim-api.md) | deterministic headless actors, movement, town/travel, shops |
+| [`live-api.md`](live-api.md) | live snapshots, items, item trade, bunch stage |
+| [`host-api.md`](host-api.md) | events, timers, RNG, save, log |
+| [`runtime.md`](runtime.md) | VM, sandbox, loading, limits, C++ embedding |
+
+Everything outside those rows is target scope, even if a similar C++ system
+already exists; the permanent C++ side is listed in section 8.
+
+## 1. Status vocabulary
+
+| Status | Meaning |
+| --- | --- |
+| `implemented` | public Lua behavior exists, is documented and has tests |
+| `partial` | a foundation or one vertical slice exists, but the target domain is not complete |
+| `planned` | named in the target plan, but not implemented |
+| `out of scope` | remains C++ by design |
+
+A domain is not considered complete merely because data is readable or a
+single command exists. Completion requires the domain's rules, commands,
+events, persistence, tests and fallback policy.
+
+## 2. Target principles
+
+The target architecture follows the migration plan:
+
+1. **C++ owns authoritative state; Lua owns decisions.** Scripts receive
+   handles/snapshots and submit commands; C++ validates and applies.
+2. **Snapshot -> command.** Each phase gets a consistent view; commands are
+   applied after the phase.
+3. **No pointers or direct memory in Lua.** Use handles, ids and values.
+4. **Single-threaded execution on the game thread.** Background work is
+   marshalled through events.
+5. **Scripts request effects, they do not draw or play directly.**
+   `fx.spawn`, `audio.play` and `ui.open` are intents.
+6. **Data separate from behavior.** Static parameters live in TOML/Lua data;
+   behavior lives in Lua modules keyed by type/id.
+7. **Everything is versioned.** API version, module version, save version and
+   replay script hash.
+
+The migration is behavior-based, not a line-by-line translation of C++. A
+domain keeps its C++ fallback until Lua behavior passes shadow/replay and
+acceptance tests.
+
+The current implementation follows principles 1-4 inside its small surface.
+Principle 5 is only trivially respected: scripts cannot draw or play audio, but
+there is no intent API yet. Principles 6-7 are partially present: `.prm` is
+read-only, but there is no TOML/Lua content pipeline, no module manifest and no
+replay script hash.
+
+## 3. Target execution model versus current runtime
+
+The plan defines four phases:
+
+| Phase | Target responsibility | Current equivalent | Status |
+| --- | --- | --- | --- |
+| `pre_tick` | input events, network packets, timers | `UpdateTimers` only | partial |
+| `tick` | AI, economy, quests, rules; build commands | `entity.tick` + `world.tick` + host-specific command queue | partial |
+| `post_tick` | UI events, audio, effects, dialogs | none | planned |
+| `frame` | C++ render/interpolation/audio only | current C++ loop | out of scope |
+
+Today the live/headless order is timers, entity events, world event, then
+commands. The target phase names, phase-specific command application and
+post-tick side-effect intents are not implemented. The current
+`entity.tick`/`world.tick` API must not be presented as the final phase model.
+
+The target script context also exposes logical time (`ctx.tick`, `ctx.dt_ticks`)
+and a compatibility helper equivalent to `time.legacy(ticks)` for old
+`GAME_TIME_COEFF` timers. Current scripts only receive event/timer ticks; there
+is no context object or legacy-time conversion.
+
+## 4. Target module namespace
+
+The names below are the plan's Host API v1 sketch. They are **proposed**, not
+implemented, and may change before stabilization. Current equivalents are
+listed only to show the gap.
+
+| Proposed module | Purpose | Current equivalent | Status |
+| --- | --- | --- | --- |
+| `vangers.api` | version, config, utilities | `vangers.api_version`, `vangers.version` | partial |
+| `vangers.world` | worlds, escaves, spots, passages, spatial queries | `vangers.data` + live/headless snapshots | partial |
+| `vangers.entity` | handles, components, lifecycle | `EntityHandle`, `get`, `actors`, live ids | partial |
+| `vangers.player` | local player, inventory, mech, input intents | player fields in `vangers.game` | partial |
+| `vangers.items` | item types, params, transfer, use | `vangers.data` + live item commands | partial |
+| `vangers.shop` | assortment, prices, buy/sell | `vangers.game.shop`, `vangers.sim.buy/sell` | partial |
+| `vangers.quests` | tabutasks, cult games, rewards | none | planned |
+| `vangers.ai` | perception, goals, navigation requests | none | planned |
+| `vangers.events` | event bus | implemented | implemented |
+| `vangers.commands` | generic validated command queue | `vangers.game.command`, `vangers.sim` | partial |
+| `vangers.rng` | named deterministic streams | implemented | implemented |
+| `vangers.timer` | tick timers | implemented | implemented |
+| `vangers.save` | registered persistent state | implemented (`VSS1`) | implemented |
+| `vangers.ui` | screens, actions, UI flow; C++ widgets/render | none | planned |
+| `vangers.audio` | music/sound/speech intents | none | planned |
+| `vangers.fx` | explosion/particle/deformation intents | none | planned |
+| `vangers.net` | high-level network actions | none; `NetworkON` only gates mutations | planned |
+| `vangers.settings` | settings screens/actions | none | planned |
+| `vangers.log` | logging and metrics | `vangers.log` (logging only) | partial |
+| `vangers.data` | read-only content parameters | implemented for `.prm` | implemented |
+
+### 4.1 Module loading gap
+
+The plan examples use `require("vangers.world")` and per-domain module files.
+The current runtime deliberately has no `require`, no package path and no
+module cache. Before the target module layout can be used, the project must
+choose and implement one of:
+
+- a host-controlled preload table plus a `require`-compatible loader;
+- a deterministic manifest that loads modules in a fixed order;
+- per-module environments with explicit dependency declarations.
+
+Until then, scripts extend the global `vangers` table and the host loads each
+file explicitly. This is a real prerequisite, not a documentation detail.
+
+### 4.2 Capability gaps behind the module names
+
+Even where a current API has a similar name, the target module implies more:
+
+- `vangers.world` needs queries, distances, positions and navigation requests,
+  not just read-only `.prm` tables.
+- `vangers.entity` needs lifecycle, component access and stable queries, not
+  just snapshots.
+- `vangers.commands` needs a general typed command surface, not only
+  item/trade/stage commands.
+- `vangers.player` needs input intents and mech/device state, not just credits
+  and armor.
+- `vangers.ui` needs screen flow and action validation; C++ keeps widgets and
+  drawing.
+
+### 4.3 Target C++ components
+
+The plan's target `src/script/` layout is:
+
+```text
+engine.cpp/.h        Lua state, loading, sandbox, errors
+host.cpp/.h          tick phases, scheduler, event bus
+handles.cpp/.h       EntityHandle, generation, validation
+snapshot.cpp/.h      read-only snapshots/queries
+commands.cpp/.h      command queue and application
+bindings_world.cpp   vangers.world
+bindings_entity.cpp  vangers.entity
+bindings_items.cpp   vangers.items
+bindings_shop.cpp    vangers.shop
+bindings_quests.cpp  vangers.quests
+bindings_ai.cpp      vangers.ai
+bindings_ui.cpp      vangers.ui
+bindings_audio.cpp   vangers.audio
+bindings_fx.cpp      vangers.fx
+bindings_net.cpp     vangers.net
+save_registry.cpp/.h persistent script state
+diagnostics.cpp/.h   profiler, trace, console
+mod_loader.cpp/.h    manifests, mods, API versions
+```
+
+The current implementation has only the engine/host/game-data/headless/live
+parts and a few bindings. The target layout is a roadmap; filenames may change.
+The plan prefers a thin manual C API layer over a large binding framework for
+the first version.
+
+### 4.4 Target script layout
+
+```text
+scripts/
+  core/       init.lua, events.lua, logging.lua
+  data/       items.lua, mechos.lua, worlds.lua
+  rules/      damage.lua, armor.lua, energy.lua, devices.lua, economy.lua
+  universe/   world.lua, escave.lua, spot.lua, passage.lua, bunch.lua,
+              vanger.lua, dolly.lua, quests.lua
+  ai/         driver.lua, hunter.lua, ranger.lua, thief.lua, caravan.lua
+  ui/         main_menu.lua, escave.lua, shop.lua, inventory.lua,
+              settings.lua, results.lua
+  dialogs/    diagen.lua
+  mods/       <mod_name>/mod.toml, *.lua
+  tests/      *.lua
+```
+
+This layout assumes a module loader/`core/init.lua` bootstrap that does not
+exist yet. Today the live entry point is `scripts/live/init.lua`, the rules are
+in `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
+`data/iscreen/` and `data/actint/` remain legacy sources until conversion.
+
+## 5. Foundation coverage
+
+| Area | Target | Current | Gap | Phase |
+| --- | --- | --- | --- | --- |
+| Lua runtime | Lua 5.4.8, sandbox, limits | implemented | none for current API | 0/1 |
+| File loading | trusted root, deterministic load order | `ScriptHost` loads explicit files | no module loader/manifest | 1/2 |
+| Tick phases | `pre_tick`/`tick`/`post_tick` | timers + entity/world events | phase scheduler and post-tick intents | 2 |
+| Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
+| Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
+| Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
+| Commands | generic validated command queue | host-specific item/trade/stage commands | `vangers.commands` and domain commands | 2-5 |
+| Persistence | schema/version hooks, RNG state, timers | `VSS1` values + headless world save | schema hooks, RNG/timer serialization, live save | 2/4 |
+| RNG/replay | all domains deterministic, replay hashes | named streams; headless byte-identical replay | live replay, script hash, domain golden sets | 2-5 |
+| Diagnostics | profiler, trace, console, metrics | C++ `ScriptStats` only | Lua profiler/console/metrics API | 2 |
+| Mods | manifests, per-mod isolation, disable on error | none | mod loader and API compatibility checks | 6/7 |
+| Platform/CI | Windows/Linux/macOS/Android/Emscripten | Windows MSYS2/MSVC verified in this workspace | Linux/macOS/Android/Emscripten smoke | 1/7 |
+| Legacy DSL | frozen and removed after conversion | frozen; still present | conversion and deletion | 6 |
+
+## 6. Gameplay domain coverage
+
+The order follows the plan's domain sequence. Status reflects the current
+branch, not the desired end state.
+
+### 6.1 Items, mechs, weapons and devices
+
+**C++ today:**
+
+- `src/units/items.cpp` — item behavior, weapons, pickup/drop, effects;
+- `src/units/mechos.cpp` — units, `VangerUnit::ItemQuant`,
+  `CheckInDevice`/`CheckOutDevice`, slot matrices, armor/energy;
+- `data/actint/items.inc`, `mech_prm.inc`, `item_prm.inc`;
+- `uvsItemType`, `uvsMechosType`.
+
+**Target Lua:**
+
+- `scripts/rules/items.lua`, `weapons.lua`, `devices.lua`, `armor.lua`,
+  `energy.lua`;
+- `scripts/data/items.lua`, `mechos.lua`;
+- formulas for damage, energy, compatibility, effects and use conditions.
+
+**Current:**
+
+- read-only item/mech data and stowage/durability parity rules;
+- mech pricing extracted to C++ `core/mech_trade` but not exposed as a Lua
+  rule;
+- live item add/remove with box capacity;
+- armor/max armor snapshots.
+
+**Missing:**
+
+- damage, armor mitigation, energy and device compatibility rules in Lua;
+- weapon modes, reload, item effects, loot/rewards/rating;
+- full item lifecycle and use/equip commands;
+- live mech purchase/sale and energy state;
+- property/golden tests for the full combat model.
+
+**Status:** `partial`. **Phase:** 3 and 5.
+
+### 6.2 Economy, shops and quests
+
+**C++ today:**
+
+- `src/uvs/univang.cpp` — shop generation, resources, coefficients,
+  `uvsBunch` games, results, tabutasks;
+- `src/actint/actint.cpp`, `ascr_fnc.cpp` — shop/inventory event flow;
+- `data/actint/*.inc`.
+
+**Target Lua:**
+
+- `scripts/rules/economy.lua` — prices, coefficients, discounts, inflation;
+- `scripts/universe/shop.lua`, `quests.lua`, `bunch.lua`, `escave.lua`;
+- `scripts/ui/shop.lua`, `quests.lua`.
+
+**Current:**
+
+- renderer-free `core::Shop` with prices, finite stock, demand and trade
+  coefficients;
+- headless buy/sell and bunch stage;
+- live item buy/sell and `set_stage` on prepared ActInt lists;
+- mech pricing formula extracted to C++;
+- town trade/demand data in `vangers.data`.
+
+**Missing:**
+
+- assortment generation, theft, tabutasks, cult games, rewards, rating;
+- quest state machines and quest UI;
+- mech trade commands (live and headless);
+- live stock exposure and per-item restock;
+- full shop panel/UI flow;
+- shadow tests over real world-generation scenarios.
+
+**Status:** `partial`. **Phase:** 4.
+
+### 6.3 Universe, escaves, spots, passages and bunches
+
+**C++ today:**
+
+- `uvsWorld`, `uvsEscave`, `uvsSpot`, `uvsPassage`, `uvsBunch` in
+  `src/uvs/univang.cpp`;
+- world generation/update, resource and crypt updates, bunch cycles and
+  transitions;
+- transition decisions in `src/road.cpp`.
+
+**Target Lua:**
+
+- `scripts/universe/world.lua`, `escave.lua`, `spot.lua`, `passage.lua`,
+  `bunch.lua`;
+- state machines and decisions for discovery, availability, transitions,
+  resource state, bunch stages and world events;
+- C++ keeps structures, save/load, ID generation, network transport and
+  rendering.
+
+**Current:**
+
+- read-only world/town/passage data and town trade/demand data;
+- headless `core::Universe` with actor world/town, `enter_town` and `travel`;
+- live snapshots of world/town and bunch-stage command.
+
+**Missing:**
+
+- full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage`/`uvsBunch` state
+  machines;
+- world generation/update and resource/crypt decisions;
+- live movement, enter-town and travel commands;
+- world/bunch save/load and replay coverage beyond the harness.
+
+**Status:** `partial`. **Phase:** 4-5.
+
+### 6.4 AI and NPC behavior
+
+**C++ today:**
+
+- `uvsVanger::Quant/Event`, `uvsDolly::Quant`, `uvsFlyFarmer::Quant`,
+  `uvsBunch`, `ActionDispatcher`, `VangerUnit::SensorQuant`;
+- `AutomaticTouchSensor`, `TouchSensor` and sensor code;
+- `src/units/sensor.cpp`, `src/units/mechos.cpp`.
+
+**Target Lua:**
+
+- `scripts/ai/*.lua` — target choice, route/mode decisions, damage/trade/flee/
+  attack reactions;
+- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` — actor state
+  machines.
+
+**Current:**
+
+- live/headless actor snapshots and tick events;
+- a direct headless `move` command for harness tests.
+
+**Missing:**
+
+- perception queries, target selection, route requests, mode changes;
+- NPC state machines, reactions, trade/escape/attack decisions;
+- navigation command interface (C++ keeps A*, raycast and passability);
+- 1000-NPC replay and p99 budgets.
+
+**Status:** `planned`. **Phase:** 5.
+
+### 6.5 Player, combat, devices and sensors
+
+**C++ today:**
+
+- `VangerUnit::Action`, `ItemQuant`, `CheckInDevice`, `CheckOutDevice`,
+  `ActionDispatcher::Quant`, `SlotIn/SlotOut`, `Prompt*`;
+- `src/units/items.cpp`, `src/units/sensor.cpp`.
+
+**Target Lua:**
+
+- device install/remove rules, weapon modes, reload, energy, damage, effects;
+- sensor/trap activation conditions;
+- "can/cannot", "what effect", "what sound/particle to request" decisions.
+
+**Current:**
+
+- armor snapshot from the active unit;
+- live item add/remove;
+- headless damage and item commands;
+- no weapon/device/energy commands.
+
+**Missing:**
+
+- equip/unequip and slot validation commands;
+- fire/use/reload commands;
+- energy, oxygen, fuel and device state;
+- sensor trigger rules;
+- combat replay and golden scenarios.
+
+**Status:** `partial` (read-only snapshots only). **Phase:** 5.
+
+### 6.6 Dialogs
+
+**C++ today:**
+
+- `src/uvs/diagen.cpp`, `data/diagen*.text`, `diagen.h`;
+- mood, phrase selection, item/quest reactions.
+
+**Target Lua:**
+
+- `scripts/dialogs/diagen.lua` — phrase generation/selection, conditions and
+  effects;
+- texts remain data, preferably UTF-8.
+
+**Current:** none.
+
+**Missing:** dialog logic, text-data bridge, dialog events/UI, snapshot tests
+for seed/state, localization checks.
+
+**Status:** `planned`. **Phase:** 6.
+
+### 6.7 UI, menus and inventory
+
+**C++ today:**
+
+- `src/iscreen/*` — widgets, rendering, input, fonts;
+- `src/actint/*` — specialized panels, shop, inventory, event flow;
+- `data/iscreen` and `data/actint` scripts/layouts.
+
+**Target Lua:**
+
+- `scripts/ui/*.lua` — screen flow, state, action validation, transitions;
+- `scripts/ui/layout/*.toml` — static layout if TOML is chosen;
+- `vangers.ui` actions; C++ keeps widgets, rendering, focus, scrolling,
+  animation, video and localization rendering.
+
+**Current:**
+
+- live shop snapshot only;
+- no screen flow, widget API, input intents or UI commands.
+
+**Missing:**
+
+- main menu, settings, escave, shop, inventory, parameters, dialogs, results
+  screens;
+- UI action validation and transitions;
+- TOML layout pipeline;
+- screenshot/golden UI tests;
+- removal of the old screen DSL.
+
+**Status:** `planned`. **Phase:** 6.
+
+### 6.8 Session flow and RTO
+
+**C++ today:**
+
+- `src/road.cpp` — `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
+  `EscaveRTO`, loading/image/AVI RTOs, `GameQuantReturnValue`,
+  `rtoSetNextID`.
+
+**Target Lua:**
+
+- decisions about the next screen/load/transition, completion conditions,
+  step order and main menu;
+- C++ keeps the runtime loop, timers, rendering, resource loading, video and
+  audio.
+
+**Current:** none beyond the existing C++ RTO flow and the live tick hook.
+
+**Missing:** session decision API, screen/load transition commands, tests for
+new game -> escave -> exit -> death -> menu and save/load.
+
+**Status:** `planned`. **Phase:** 6-7, session track.
+
+### 6.9 Effects and audio intents
+
+**C++ today:** `src/units/effect.cpp`, audio subsystem and renderer.
+
+**Target Lua:** `vangers.fx` and `vangers.audio` request intents; C++ creates
+particles, explosions, sounds and speech.
+
+**Current:** none.
+
+**Missing:** intent API, validation/rate limits and tests that scripts cannot
+play/draw directly.
+
+**Status:** `planned`. **Phase:** 5-6.
+
+### 6.10 Network (optional)
+
+**C++ today:** `src/network.cpp`, protocol 6, client/server split, Rust server.
+
+**Target:** `vangers.net` for high-level actions only (not sockets); shared
+Lua rules may eventually validate server-side through `mlua`.
+
+**Current:** live mutations are rejected when `NetworkON` is set; there is no
+script network API.
+
+**Missing:** high-level action API, server-side rule validation, desync tests.
+
+**Status:** `planned`, optional after the main migration. Protocol 6 is not
+changed by this project.
+
+**Phase:** optional network track after the main migration.
+
+### 6.11 Content definitions and mods
+
+**Current:**
+
+- read-only `.prm` loading in `GameData`;
+- no TOML/Lua content pipeline;
+- no mod manifests, per-mod isolation or runtime mod loading.
+
+**Target:**
+
+- static definitions in `data/scripts/*.toml` or Lua tables where computation
+  is needed for items, mechs, worlds, quests and screens;
+- behavior keyed by type/id in `scripts/items`, `scripts/mechos`,
+  `scripts/data`, `scripts/ai`, `scripts/quests`, `scripts/ui`;
+- a mod can add an item, quest or screen without rebuilding the game;
+- API/version checks and safe disable on mod errors.
+
+**Missing:** all of the above.
+
+**Status:** `partial` for read-only data, `planned` for content/mod pipeline.
+**Phase:** 4-7.
+
+### 6.12 Gameplay event handling
+
+**C++ today:**
+
+- `actint::EventQuant`, numeric callbacks in `ascr_fnc.cpp` and `iscr_fnc.cpp`;
+- UI/shop/inventory switch handlers and implicit event codes;
+- event ordering spread across game/UI update loops.
+
+**Target Lua:**
+
+- named gameplay events with typed payloads, subscribed through
+  `vangers.events`;
+- named UI actions instead of numeric `fncCode`/`eventCode`;
+- one documented dispatch order per tick phase, with command results available
+  to the next phase.
+
+**Current:**
+
+- only `entity.tick` and `world.tick`;
+- live command results from the previous apply phase;
+- no shop/dialog/UI/damage/quest events.
+
+**Missing:** event catalog, payload schemas, ordering guarantees, routing from
+C++ UI/game code, and tests that old numeric callbacks are replaced by named
+Lua handlers.
+
+**Status:** `planned`. **Phase:** 5-6.
+
+## 7. Legacy DSL migration map
+
+| Legacy piece | Current role | Target | Status |
+| --- | --- | --- | --- |
+| `iscreen` VM (`iscript`, `script`, `script_compiler`) | `.scr` -> `.scb` screens, events, commands | Lua screen flow + TOML layout; delete VM/compiler | planned |
+| `iscreen` host API (`iscr_fnc`, `iextern`) | settings, network, audio, slots, screens | `vangers.settings`, `vangers.net`, `vangers.audio`, `vangers.ui` | planned |
+| `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | planned |
+| `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | planned |
+| `diagen` | dialog generation | Lua logic; texts remain data | planned |
+| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | planned |
+| `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | planned |
+
+Policy: freeze the old DSL, convert data and screens one at a time, keep a
+legacy flag for old saves/screens, and delete the interpreter/compiler only
+after the replacement is accepted.
+
+## 8. Out of scope
+
+These remain in C++ permanently or until a separate project changes them:
+
+- renderer, UI widgets, drawing, fonts, video, animation, camera;
+- porting the game to another engine/browser or changing the renderer model;
+- input, focus, scrolling, window/platform integration;
+- physics, collision, terrain, pathfinding primitives, projectile flight;
+- high-frequency sensor geometry and collision checks;
+- audio/video playback and speech; Lua may only request intents;
+- resource loading, file IO and save-file format;
+- object pools, lifecycle, serialization and network transport/protocol 6;
+- direct access to C++ pointers, containers or memory;
+- new features in `iscreen`/`actint` DSLs; they are frozen.
+
+`vangers.fx` and `vangers.audio` are intent APIs, not replacements for the
+renderer or audio engine. `vangers.net` is a high-level action API, not a
+socket API.
+
+## 9. Coverage summary
+
+| Status | Areas |
+| --- | --- |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage slices |
+| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
+| `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
+| `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
+
+The current API specification is complete for the `implemented` row. It is not
+a complete specification of the target migration; this document and
+[`migration.md`](migration.md) are the missing target view.

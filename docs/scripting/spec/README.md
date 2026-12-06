@@ -5,6 +5,17 @@ headless harness and live game bridge. The whole scripting layer is still
 pre-1.0 and experimental; this document is the normative reference for the
 current code, not a promise that every detail will survive the migration.
 
+The directory contains two layers:
+
+- **as-built** documents (`runtime.md`, `host-api.md`, `data-api.md`,
+  `sim-api.md`, `live-api.md`, `authoring.md`) describe what exists now;
+- **target** documents (`scope.md`, `migration.md`) describe the domains,
+  modules, phases and acceptance criteria that have not been implemented yet.
+
+The target documents are not a contract for current scripts. They exist so a
+reader can see the difference between the current API and the full migration
+scope.
+
 Normative words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY**
 are used as described in RFC 2119.
 
@@ -21,6 +32,7 @@ This specification covers:
 - the live game API (`vangers.game`) and its validated command queue;
 - the C++ embedding interfaces that connect those pieces;
 - persistence formats owned by the scripting layer;
+- the target migration scope, domain coverage, phases and acceptance criteria;
 - authoring, testing and compatibility rules.
 
 It does **not** cover the legacy `iscreen` and `actint` script dialects. They
@@ -195,6 +207,8 @@ end
 | [`data-api.md`](data-api.md) | complete `vangers.data` schema and read-only semantics |
 | [`sim-api.md`](sim-api.md) | `vangers.sim` snapshots, commands, headless save format |
 | [`live-api.md`](live-api.md) | `vangers.game` snapshots, shop state, command queue, live limitations |
+| [`scope.md`](scope.md) | target domains, module map, current-vs-target coverage and out-of-scope boundaries |
+| [`migration.md`](migration.md) | phases, prerequisites, shadow testing, save/RNG/replay rules, acceptance criteria |
 | [`authoring.md`](authoring.md) | style, determinism, persistence patterns, tests, migration checklist |
 
 Related background documents:

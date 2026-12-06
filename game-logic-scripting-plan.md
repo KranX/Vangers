@@ -1033,6 +1033,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Обновлено: 2026-12-06.
 
+Матрица целевого покрытия доменов: [`docs/scripting/spec/scope.md`](docs/scripting/spec/scope.md).
+Фазы, shadow-тесты и критерии приёмки: [`docs/scripting/spec/migration.md`](docs/scripting/spec/migration.md).
+
 Сделано в рамках первого инкремента Phase 0/1:
 
 - [x] ADR `docs/adr/0001-scripting-runtime.md`; выбран Lua 5.4.8.
