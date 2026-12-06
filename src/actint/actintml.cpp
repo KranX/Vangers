@@ -1134,7 +1134,7 @@ int aciML_Event::check_seq(void) {
 					return 0;
 				break;
 			case AML_PUT_IN_QUEUE:
-				if (!isLockedIML(cm->data0) && !isLockedIML(cm->data1) && !isActiveIML(cm->data1))
+				if (!isActiveIML(cm->data1))
 					return 0;
 				break;
 			case AML_PUT_IN_CH_QUEUE:
