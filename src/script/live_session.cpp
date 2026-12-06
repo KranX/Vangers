@@ -158,6 +158,67 @@ int LuaGameCommandSell(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::Sell);
 }
 
+int LuaGameCommandMove(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = LiveCommandType::Move;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	const lua_Integer x = luaL_checkinteger(L, 2);
+	const lua_Integer y = luaL_checkinteger(L, 3);
+	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000) {
+		return PushCommandResult(L, false, "live move coordinates are out of range");
+	}
+	command.x = static_cast<int>(x);
+	command.y = static_cast<int>(y);
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = type;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+
+	std::size_t length = 0;
+	const char *target = luaL_checklstring(L, 2, &length);
+	command.target.assign(target, length);
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandEnterTown(lua_State *L) {
+	return LuaGameCommandDestination(L, LiveCommandType::EnterTown);
+}
+
+int LuaGameCommandTravel(lua_State *L) {
+	return LuaGameCommandDestination(L, LiveCommandType::Travel);
+}
+
 int LuaGameCommandSetStage(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -192,6 +253,12 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "sell";
 	case LiveCommandType::SetStage:
 		return "set_stage";
+	case LiveCommandType::Move:
+		return "move";
+	case LiveCommandType::EnterTown:
+		return "enter_town";
+	case LiveCommandType::Travel:
+		return "travel";
 	}
 	return "unknown";
 }
@@ -214,6 +281,14 @@ int LuaGameCommandResults(lua_State *L) {
 		lua_setfield(L, -2, "item");
 		lua_pushinteger(L, result.command.count);
 		lua_setfield(L, -2, "count");
+		lua_pushinteger(L, result.command.x);
+		lua_setfield(L, -2, "x");
+		lua_pushinteger(L, result.command.y);
+		lua_setfield(L, -2, "y");
+		lua_pushlstring(
+			L, result.command.target.data(), result.command.target.size()
+		);
+		lua_setfield(L, -2, "target");
 		lua_pushboolean(L, result.applied ? 1 : 0);
 		lua_setfield(L, -2, "applied");
 		lua_pushlstring(L, result.error.data(), result.error.size());
@@ -380,14 +455,34 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		}
 		return false;
 	}
-	if (command.type == LiveCommandType::SetStage) {
+	switch (command.type) {
+	case LiveCommandType::SetStage:
 		if (command.count < 0 || command.count > 15) {
 			if (error != nullptr) {
 				*error = "bunch stage must be 0..15";
 			}
 			return false;
 		}
-	} else {
+		break;
+	case LiveCommandType::Move:
+		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
+			command.y > 1000000) {
+			if (error != nullptr) {
+				*error = "live move coordinates are out of range";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::EnterTown:
+	case LiveCommandType::Travel:
+		if (command.target.empty() || command.target.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live destination name";
+			}
+			return false;
+		}
+		break;
+	default:
 		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
 			if (error != nullptr) {
 				*error = "invalid live item name";
@@ -400,6 +495,7 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			}
 			return false;
 		}
+		break;
 	}
 	commands_.push_back(command);
 	return true;
@@ -476,6 +572,18 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandSetStage, 1);
 	lua_setfield(L, -2, "set_stage");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandMove, 1);
+	lua_setfield(L, -2, "move");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandEnterTown, 1);
+	lua_setfield(L, -2, "enter_town");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandTravel, 1);
+	lua_setfield(L, -2, "travel");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandResults, 1);

@@ -197,6 +197,9 @@ end
 - Live actor ids are process-local and not stable across sessions.
 - Live `buy`/`sell` require the player and an open shop screen; `set_stage`
   requires the shop to be closed.
+- Live `move`/`enter_town`/`travel` need an actor with a live `VangerUnit`;
+  they order the unit and do not teleport it. `travel` reports accepted, not
+  arrived; watch the snapshot.
 - `HeadlessWorld::Tick` does not advance timers; use `ScriptHost` or call
   `ScriptEngine::UpdateTimers` yourself.
 
@@ -208,7 +211,7 @@ end
 | [`host-api.md`](host-api.md) | `vangers.log`, `events`, `timer`, `rng`, `save`, versioning |
 | [`data-api.md`](data-api.md) | complete `vangers.data` schema and read-only semantics |
 | [`sim-api.md`](sim-api.md) | `vangers.sim` snapshots, commands, headless save format |
-| [`live-api.md`](live-api.md) | `vangers.game` snapshots, shop state, command queue, live limitations |
+| [`live-api.md`](live-api.md) | `vangers.game` snapshots, shop state, movement orders, command queue, live limitations |
 | [`checklist.md`](checklist.md) | canonical feature-level done/partial/planned/out checklist |
 | [`scope.md`](scope.md) | target domains, module map, current-vs-target coverage and out-of-scope boundaries |
 | [`migration.md`](migration.md) | phases, prerequisites, shadow testing, save/RNG/replay rules, acceptance criteria |
@@ -265,6 +268,8 @@ See [`sim-api.md`](sim-api.md) for the complete command reference.
 - renderer, terrain, physics, audio, input and network state;
 - arbitrary Lua upvalue, timer or subscription serialization.
 
-The live bridge additionally does not expose movement, town entry, travel,
-mech purchase/sale or save/load yet. The headless harness does not expose
-renderer, physics or the full world generation.
+The live bridge additionally does not expose universe-level orders for
+sleeping/off-screen actors, mech purchase/sale, mech energy state or save/load
+yet. Movement, town entry and travel are available for actors that currently
+have a live `VangerUnit`. The headless harness does not expose renderer,
+physics or the full world generation.

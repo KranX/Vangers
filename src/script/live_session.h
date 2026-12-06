@@ -22,6 +22,9 @@ enum class LiveCommandType {
 	Buy,
 	Sell,
 	SetStage,
+	Move,
+	EnterTown,
+	Travel,
 };
 
 struct LiveCommand {
@@ -29,6 +32,9 @@ struct LiveCommand {
 	std::uint32_t actor_id = 0;
 	std::string item;
 	int count = 0;
+	int x = 0;
+	int y = 0;
+	std::string target;
 };
 
 struct LiveCommandResult {

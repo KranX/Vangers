@@ -1,3 +1,6 @@
+// Keep _ROAD_ and the uvsTarget layout identical to univang.cpp/mechos.cpp.
+#include "../global.h"
+
 #include "live_commands.h"
 
 #include "live_inventory.h"
@@ -5,6 +8,7 @@
 
 #include <iostream>
 
+#include "units/uvsapi.h"
 #include "univang.h"
 
 #include "../actint/credits.h"

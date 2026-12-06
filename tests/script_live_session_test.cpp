@@ -269,6 +269,64 @@ int main() {
 	}
 	Check(sink.commands.size() == 6, "sink saw trade commands");
 
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.move(1, 100, 200)\n"
+			"assert(ok, err)\n"
+			"local ok2, err2 = vangers.game.command.enter_town(1, 'TestTown')\n"
+			"assert(ok2, err2)\n"
+			"local ok3, err3 = vangers.game.command.travel(1, 'Second')\n"
+			"assert(ok3, err3)\n"
+			"local ok4, err4 = vangers.game.command.move(1, 1000001, 0)\n"
+			"assert(not ok4 and #err4 > 0)\n"
+			"local ok5, err5 = vangers.game.command.enter_town(1, '')\n"
+			"assert(not ok5 and #err5 > 0)\n"
+			"local ok6, err6 = vangers.game.command.travel(1, string.rep('W', 65))\n"
+			"assert(not ok6 and #err6 > 0)",
+			"queue movement commands"
+		),
+		"queue movement commands"
+	);
+	Check(session.Tick(15, &error), "tick 15", error);
+	Check(session.CommandResults().size() == 3, "three movement command results");
+	if (session.CommandResults().size() == 3) {
+		const auto &move = session.CommandResults()[0];
+		Check(move.applied, "move command applied", move.error);
+		Check(move.command.type == LiveCommandType::Move, "move command type");
+		Check(move.command.x == 100, "move command x");
+		Check(move.command.y == 200, "move command y");
+
+		const auto &enter = session.CommandResults()[1];
+		Check(enter.applied, "enter town command applied", enter.error);
+		Check(enter.command.type == LiveCommandType::EnterTown, "enter town command type");
+		Check(enter.command.target == "TestTown", "enter town command target");
+
+		const auto &travel = session.CommandResults()[2];
+		Check(travel.applied, "travel command applied", travel.error);
+		Check(travel.command.type == LiveCommandType::Travel, "travel command type");
+		Check(travel.command.target == "Second", "travel command target");
+	}
+	Check(sink.commands.size() == 9, "sink saw movement commands");
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].x", 100),
+		"lua move result x"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].y", 200),
+		"lua move result y"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[2].target == 'TestTown' and 1 or 0", 1),
+		"lua enter town result target"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[3].type == 'travel' and 1 or 0", 1),
+		"lua travel result type"
+	);
+	Check(session.Tick(16, &error), "tick 16", error);
+	Check(session.CommandResults().empty(), "movement results clear");
+
 	error.clear();
 	actors.push_back(alpha);
 	Check(!session.SetActors(actors, &error), "duplicate actor ids fail");

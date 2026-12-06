@@ -1,9 +1,10 @@
 # Live game bridge
 
-Status: live snapshots, validated item commands, shop trade commands and bunch
-stage changes. The bridge mirrors the real `uvsVanger` list into
-`core::ActorState`, emits the normal `GameplayHooks` events, then applies a
-bounded command queue to the live `uvs` state at the end of the script tick.
+Status: live snapshots, validated item commands, shop trade commands, bunch
+stage changes and movement/travel orders. The bridge mirrors the real
+`uvsVanger` list into `core::ActorState`, emits the normal `GameplayHooks`
+events, then applies a bounded command queue to the live `uvs` state at the end
+of the script tick.
 
 ## Enabling
 
@@ -43,7 +44,8 @@ GameQuantRTO::Quant
   -> GameplayHooks entity.tick / world.tick
   -> Lua listeners queue vangers.game.command calls
   -> LiveScriptSession applies the queue through LiveCommandSink
-  -> uvs item add/remove, shop buy/sell or bunch stage change
+  -> uvs item add/remove, shop buy/sell, bunch stage change or unit order
+  -> LiveOrderController::Advance continues multi-world travel after the tick
 ```
 
 No `uvs*` pointer is exposed to Lua. The bridge keeps the pointer/id map only on
@@ -70,6 +72,12 @@ local sold, sell_err = vangers.game.command.sell(player.id, "RUBBOX", 1)
 
 -- Valid while the shop screen is closed; changes the current bunch period.
 local staged, stage_err = vangers.game.command.set_stage(player.id, 2)
+
+-- Movement orders use the live VangerUnit and the normal AI/sensor layer.
+-- They do not write pos_x/pos_y. The player must be flying, not in a town.
+local moved, move_err = vangers.game.command.move(player.id, 1024, 1024)
+local entered, enter_err = vangers.game.command.enter_town(player.id, "Podish")
+local travelled, travel_err = vangers.game.command.travel(player.id, "Necross")
 
 -- Results of the commands applied on the previous tick.
 for _, result in ipairs(vangers.game.command.results()) do
@@ -110,11 +118,25 @@ Command queue rules:
 - `set_stage(actor_id, stage)` accepts `0..15` at queue time and is applied only
   when the actor is in a town, the shop screen is closed and the stage is below
   the town's bunch cycle count;
+- `move(actor_id, x, y)` accepts coordinates in `-1,000,000..1,000,000` and
+  orders the live unit to a world point through `UNIT_ORDER_VECTOR`;
+- `enter_town(actor_id, town)` orders the live unit to the town entry sensor;
+  a town in another world starts the same multi-world route as `travel`;
+- `travel(actor_id, world)` orders the next passage and keeps advancing the
+  route after each world change until the target world is reached;
+- movement commands require a live `VangerUnit`; actors parked in a town or
+  simulated off-screen are rejected, and all movement is disabled in network
+  games;
+- for the player, movement commands temporarily enable the pilot flag
+  (`SOBJ_AUTOMAT`) so the unit AI can drive, then restore the previous flag
+  when the order completes; manual driving or the pilot device cancels the
+  pending script order and returns control to the player;
 - the queue holds at most 64 commands per tick;
 - an unknown actor, empty item name, oversized name or bad count is rejected
   immediately (`false, error`);
 - `vangers.game.command.results()` returns the previous tick's applied/rejected
-  commands (`type`, `actor_id`, `item`, `count`, `applied`, `error`);
+  commands (`type`, `actor_id`, `item`, `count`, `x`, `y`, `target`, `applied`,
+  `error`);
 - live state checks run when the command is applied: unknown item, missing mech,
   full inventory, missing stock/owned items, insufficient credits or a stale
   shop state reject the whole command atomically;
@@ -148,8 +170,11 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Limitations
 
-- live commands cover item add/remove, item buy/sell and bunch stage; `move`,
-  `enter_town` and `travel` are not applied to live `uvs` state yet;
+- live commands cover item add/remove, item buy/sell, bunch stage and
+  movement/travel; movement only works for actors that currently have a live
+  `VangerUnit`, not for actors parked in a town or simulated off-screen;
+- a travel command reports `applied` when the first passage leg is accepted;
+  the route continues on later ticks and is not a synchronous arrival;
 - trade commands require the shop screen to be open, because that is where the
   legacy code computes final prices and prepares the `ActInt` lists; they
   mutate those prepared lists directly, so scripts and manual item dragging
@@ -166,9 +191,10 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Next steps
 
-1. Add live `move`, `enter_town` and `travel` on top of the unit/order layer.
-2. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
-3. Add replay/differential checks for live shadow rules.
+1. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
+2. Add live mech energy/oxygen/fuel snapshots and unit-state queries.
+3. Add replay/differential checks for live shadow rules and order RNG order.
+4. Add universe-level orders for sleeping/off-screen NPCs.
 
 The complete live contract is in
 [`spec/live-api.md`](spec/live-api.md).

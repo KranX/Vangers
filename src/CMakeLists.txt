@@ -103,6 +103,7 @@ IF(VANGERS_SCRIPTING)
 		uvs/live_bridge.cpp
 		uvs/live_commands.cpp
 		uvs/live_inventory.cpp
+		uvs/live_orders.cpp
 		uvs/live_trade.cpp
 	)
 ENDIF()

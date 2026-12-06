@@ -1,3 +1,6 @@
+// Keep _ROAD_ and the uvsTarget layout identical to univang.cpp/mechos.cpp.
+#include "../global.h"
+
 #include "live_bridge.h"
 
 #include "../actint/credits.h"
@@ -12,6 +15,8 @@
 #include <vector>
 
 #include "live_commands.h"
+#include "live_orders.h"
+#include "units/uvsapi.h"
 #include "univang.h"
 
 extern uvsVanger *Gamer;
@@ -221,17 +226,35 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::SellToShop(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::SetStage:
 			return vangers::uvs::SetTownStage(vanger, command.count, error);
+		case vangers::script::LiveCommandType::Move:
+			return orders_.Move(vanger, command.actor_id, command.x, command.y, error);
+		case vangers::script::LiveCommandType::EnterTown:
+			return orders_.EnterTown(vanger, command.actor_id, command.target, error);
+		case vangers::script::LiveCommandType::Travel:
+			return orders_.Travel(vanger, command.actor_id, command.target, error);
 		}
 		if (error != nullptr) {
 			*error = "unknown live command";
 		}
 		return false;
 	}
+
+	void Advance(const std::unordered_map<std::uint32_t, uvsVanger *> &actors) {
+		orders_.Advance(actors);
+	}
+
+	void Reset() {
+		orders_.Clear();
+	}
+
+  private:
+	vangers::uvs::LiveOrderController orders_;
 };
 
 UvsLiveCommandSink command_sink;
 
 bool StartSession() {
+	command_sink.Reset();
 	const char *root = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
 	const char *data_root = std::getenv("VANGERS_LIVE_DATA_ROOT");
 	session = std::make_unique<vangers::script::LiveScriptSession>(
@@ -264,9 +287,11 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		session.reset();
+		command_sink.Reset();
 		disabled = true;
 		return;
 	}
+	command_sink.Advance(actors_by_id);
 
 	for (const auto &result : session->CommandResults()) {
 		if (!result.applied && command_error_count < 20) {

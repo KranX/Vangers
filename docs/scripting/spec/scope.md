@@ -39,7 +39,7 @@ Implemented coverage is split across the as-built documents:
 | --- | --- |
 | [`data-api.md`](data-api.md) | read-only items/mechs/worlds/towns/passages/prices |
 | [`sim-api.md`](sim-api.md) | deterministic headless actors, movement, town/travel, shops |
-| [`live-api.md`](live-api.md) | live snapshots, items, item trade, bunch stage |
+| [`live-api.md`](live-api.md) | live snapshots, items, item trade, bunch stage, movement orders |
 | [`host-api.md`](host-api.md) | events, timers, RNG, save, log |
 | [`runtime.md`](runtime.md) | VM, sandbox, loading, limits, C++ embedding |
 
@@ -334,14 +334,16 @@ branch, not the desired end state.
 
 - read-only world/town/passage data and town trade/demand data;
 - headless `core::Universe` with actor world/town, `enter_town` and `travel`;
-- live snapshots of world/town and bunch-stage command.
+- live snapshots of world/town and bunch-stage command;
+- live `move`, `enter_town` and multi-world `travel` through the unit/order
+  layer, for actors with a live `VangerUnit`.
 
 **Missing:**
 
 - full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage`/`uvsBunch` state
   machines;
 - world generation/update and resource/crypt decisions;
-- live movement, enter-town and travel commands;
+- universe-level orders for sleeping/off-screen NPCs without a live unit;
 - world/bunch save/load and replay coverage beyond the harness.
 
 **Status:** `partial`. **Phase:** 4-5.
@@ -393,7 +395,7 @@ branch, not the desired end state.
 **Current:**
 
 - armor snapshot from the active unit;
-- live item add/remove;
+- live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;
 - no weapon/device/energy commands.
 
@@ -405,7 +407,7 @@ branch, not the desired end state.
 - sensor trigger rules;
 - combat replay and golden scenarios.
 
-**Status:** `partial` (read-only snapshots only). **Phase:** 5.
+**Status:** `partial` (snapshots and movement orders only). **Phase:** 5.
 
 ### 6.6 Dialogs
 
@@ -600,7 +602,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage slices |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage/movement slices |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

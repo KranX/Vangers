@@ -31,7 +31,7 @@ target:
 | Live item commands | done | add/remove with box validation |
 | Live item trade | done | buy/sell on prepared ActInt lists |
 | Live bunch stage | done | `set_stage` when shop closed |
-| Live movement/travel | not started | no unit/order command path |
+| Live movement/travel | partial | `move`/`enter_town`/`travel` through unit AI; no off-screen NPC orders |
 | Live mech trade | not started | no `GMechos`/`GGamerMechos` commands |
 | Live mech energy/state | not started | only armor/max armor |
 | Live script persistence | not started | `vangers.save` is in-memory only |
@@ -41,7 +41,8 @@ target:
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
 
 Current tests cover the runtime, host, data, shadow rules, headless world,
-core shop, live session, live inventory and live trade. They do not cover the
+core shop, live session (including movement command queueing), live inventory
+and live trade. They do not cover the
 target AI/combat/quest/dialog/UI domains or performance budgets.
 
 ## 2. Phase plan and status
@@ -57,7 +58,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/quest scenarios pass; save/load; shadow | partial: basic shops, item trade, demand and stage; no assortment generation, theft, quests, rewards or mech trade |
-| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | not started: snapshots and harness movement only |
+| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: snapshots, harness movement and live unit movement orders; AI/combat rules still C++ |
 | **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
 | **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
 

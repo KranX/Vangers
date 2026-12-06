@@ -104,14 +104,14 @@ Rules:
 | UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel` | `script_headless` | 3 |
 | UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 4`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
-| UNI-05 | Live movement, enter-town and travel | `[ ]` | `uvsVanger`/units | live movement commands | planned | 5 |
+| UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | live stage tests | 4/5 |
 | UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
-| UNI-12 | Live movement/order layer for NPCs and player | `[ ]` | `ActionDispatcher`/units | command/order API | planned | 5 |
+| UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units | `src/uvs/live_orders.*` | `script_live_session` | 5 |
 
 ## E. Economy, shops and quests
 
@@ -146,7 +146,7 @@ Rules:
 | AI-06 | Dolly state machine | `[ ]` | `uvsDolly` | `scripts/universe/dolly.lua` | planned | 5 |
 | AI-07 | Fly farmer state machine | `[ ]` | `uvsFlyFarmer` | `scripts/universe/fly_farmer.lua` | planned | 5 |
 | AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |
-| AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[ ]` | movement/terrain | `vangers.world`/commands | planned | 5 |
+| AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
 | AI-10 | 1000-NPC replay and AI p99 budget | `[ ]` | none | replay harness | planned | 5/7 |
 
 ## G. Player, combat, devices and sensors
@@ -162,7 +162,7 @@ Rules:
 | PLR-07 | Energy/oxygen/fuel state and commands | `[ ]` | `VangerUnit` | `vangers.player`/items | planned | 5 |
 | PLR-08 | Sensor/trap activation rules | `[ ]` | `sensor.cpp` | `scripts/rules/devices.lua` | planned | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
-| PLR-10 | Live movement/order commands | `[ ]` | `ActionDispatcher` | `vangers.commands` | planned | 5 |
+| PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |
 | PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
 
@@ -274,7 +274,7 @@ Rules:
 | TEST-01 | C++ unit tests for engine, host, handles, commands, save | `[x]` | `tests/script_engine_test` etc. | same | CTest | 1/2 |
 | TEST-02 | Data loader and shadow-rule tests | `[x]` | `tests/script_game_data_test`, `script_rule_shadow_test` | same | CTest | 2/3 |
 | TEST-03 | Headless integration, save/load and replay | `[x]` | `tests/script_headless_test` | same | CTest | 3 |
-| TEST-04 | Live session, inventory and trade tests | `[x]` | `tests/script_live_session_test`, `uvs_live_*` | same | CTest | 4 |
+| TEST-04 | Live session, inventory, trade and movement tests | `[x]` | `tests/script_live_session_test`, `uvs_live_*` | same | CTest | 4 |
 | TEST-05 | Unit tests for every Lua rule/domain | `[~]` | few parity rules | Lua test suite | partial | 3-6 |
 | TEST-06 | C++/Lua differential tests for every domain | `[ ]` | none | shadow/replay harness | planned | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
@@ -322,7 +322,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **53 done**, **17 partial**, **112
+At the snapshot date the checklist has **53 done**, **21 partial**, **108
 planned** and **11 out-of-scope** rows (193 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,7 +332,8 @@ change.
   commands/trade/stage, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay, rules/data, universe transitions,
-  economy/quests, player/combat snapshots, live bridge, platform CI;
+  economy/quests, player/combat snapshots, live bridge, live unit movement and
+  travel orders, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;

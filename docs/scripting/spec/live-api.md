@@ -5,7 +5,8 @@ running `uvsVanger` world and a bounded command queue that applies validated
 mutations to the real game state after the script phase.
 
 The bridge is experimental. It is designed for observation, item/trade
-automation and bunch-stage control; it is not yet a full gameplay replacement.
+automation, bunch-stage control and movement orders; it is not yet a full
+gameplay replacement.
 
 ## 1. Enabling and lifecycle
 
@@ -86,6 +87,7 @@ collect snapshots from ETail + Gamer
   -> entity.tick for each actor id in ascending order
   -> world.tick
   -> apply queued commands through the live sink
+  -> advance pending multi-world travel routes
   -> publish command results
 ```
 
@@ -96,6 +98,8 @@ Consequences:
 - `vangers.game.tick()` returns the current tick during events;
 - `vangers.game.command.results()` during a tick returns the results of the
   previous tick's command application;
+- a travel command is applied once, but its route may continue for several
+  ticks after the apply phase;
 - actor iteration is ascending id order (`std::map<uint32_t, ActorState>`),
   not `ETail` order.
 
@@ -214,6 +218,9 @@ local ok, err = vangers.game.command.remove_item(actor_id, item, count)
 local ok, err = vangers.game.command.buy(actor_id, item, count)
 local ok, err = vangers.game.command.sell(actor_id, item, count)
 local ok, err = vangers.game.command.set_stage(actor_id, stage)
+local ok, err = vangers.game.command.move(actor_id, x, y)
+local ok, err = vangers.game.command.enter_town(actor_id, town)
+local ok, err = vangers.game.command.travel(actor_id, world)
 ```
 
 All return either:
@@ -235,11 +242,13 @@ checks happen immediately:
 | item name | non-empty, at most 64 bytes |
 | item count | integer in `1 .. 100` |
 | stage | integer in `0 .. 15` |
+| move x/y | integer in `-1,000,000 .. 1,000,000` |
+| destination | non-empty town/world name, at most 64 bytes |
 | queue size | fewer than 64 pending commands |
 
-Queue-time validation does not know whether the item exists, whether the actor
-has a mech, whether stock/credits are sufficient, or whether the shop is open.
-Those checks run at apply time.
+Queue-time validation does not know whether the item, town or world exists,
+whether the actor has a mech/unit, whether stock/credits are sufficient, or
+whether the shop is open. Those checks run at apply time.
 
 ### 5.3 Apply order
 
@@ -259,6 +268,9 @@ tick's results:
 		actor_id = 1,
 		item = "RUBBOX",
 		count = 1,
+		x = 0,
+		y = 0,
+		target = "",
 		applied = true,
 		error = "",
 	},
@@ -270,11 +282,14 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell` or `set_stage` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `set_stage`, `move`, `enter_town` or `travel` |
 | `actor_id` | integer | target actor id |
-| `item` | string | item name; empty for `set_stage` |
+| `item` | string | item name; empty for non-item commands |
 | `count` | integer | item count; stage value for `set_stage` |
-| `applied` | boolean | whether the sink applied it |
+| `x` | integer | move target x; `0` for non-move commands |
+| `y` | integer | move target y; `0` for non-move commands |
+| `target` | string | town/world name for `enter_town`/`travel`; empty otherwise |
+| `applied` | boolean | whether the sink accepted the command |
 | `error` | string | empty on success, diagnostic text on failure |
 
 The result array is replaced at the start of every apply phase. It is empty
@@ -398,7 +413,116 @@ escave bunch of the player's current world, `uvsCurrentCycle` is updated too.
 `set_stage` is rejected while the shop is open because the prepared shop lists
 were built with the old stage and would be stale.
 
-## 7. Networking
+### 6.6 `move`
+
+```lua
+vangers.game.command.move(actor_id, x, y)
+```
+
+Queue checks: actor exists and both coordinates are in
+`-1,000,000 .. 1,000,000`.
+
+Apply checks:
+
+- mutations are allowed (not a network game);
+- the actor still exists in the current snapshot;
+- the player's shop screen is closed;
+- the actor has a live `VangerUnit` in the current world (`ExternalMode` normal);
+- the unit is not disconnecting.
+
+On success, the command cancels any pending `travel`/cross-world `enter_town`
+route for the actor and replaces its AI find resolves with a
+`UNIT_ORDER_VECTOR` target. The unit navigates there; `pos_x`/`pos_y` are not
+written by the script layer. For the player, the pilot flag is enabled for the
+duration of the order and restored when the vector resolve completes.
+
+### 6.7 `enter_town`
+
+```lua
+vangers.game.command.enter_town(actor_id, town)
+```
+
+Queue checks: actor exists and the town name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor still exists;
+- the player's shop screen is closed;
+- the town name is known;
+- if the town is already the actor's docked town, the command succeeds as a
+  no-op;
+- if the town is in the actor's current world, the actor must have a live unit;
+- if the town is in another world, the actor must have a live unit and a live
+  passage route. The command starts a travel request and enters the town after
+  arrival.
+
+Same-world entry adds a `UNIT_ORDER_ENTER` target for the town's live entry
+center. The normal game sensor transition performs the actual docking. A
+cross-world request is advanced once per live tick. For the player, the pilot
+flag is enabled until the actor is docked in the town, then the previous flag
+is restored.
+
+### 6.8 `travel`
+
+```lua
+vangers.game.command.travel(actor_id, world)
+```
+
+Queue checks: actor exists and the world name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor still exists;
+- the player's shop screen is closed;
+- the world name is known;
+- the actor is not currently docked in a town;
+- the actor has a live `VangerUnit`;
+- a live passage route exists from the current world.
+
+On success, the command adds a `UNIT_ORDER_PASSAGE` target for the next leg of
+the route. If the target world is the current world, the command succeeds as a
+no-op. If the route crosses several worlds, `LiveOrderController::Advance()`
+issues the next passage after each world change. `applied` means the first leg
+was accepted, not that the actor has arrived; observe `world` in the snapshot
+to detect arrival. For the player, the pilot flag stays enabled until the
+target world is reached, then the previous flag is restored.
+
+## 7. Movement and travel orders
+
+`move`, `enter_town` and `travel` use the same AI find resolves and sensors as
+the normal compass/town/passage interactions. The script layer never teleports
+an actor or assigns a position.
+
+| Command | Resolve | Arrival |
+| --- | --- | --- |
+| `move` | `UNIT_ORDER_VECTOR` | AI reaches the point; no game transition |
+| `enter_town` | `UNIT_ORDER_ENTER` | escave/spot sensor performs the docking transition |
+| `travel` | `UNIT_ORDER_PASSAGE` | passage sensor performs the jump; the next leg is issued after the world change |
+
+Consequences:
+
+- only actors with a live `VangerUnit` can receive orders; an actor parked in a
+  town or simulated off-screen is rejected with an error result;
+- for the player, an order temporarily sets the pilot flag (`SOBJ_AUTOMAT`) so
+  `VangerUnit::TargetAnalysis` processes the AI resolve; the previous flag is
+  restored when the order completes, is replaced or is cancelled. Manual
+  driving or the pilot device clears the flag, which cancels the pending script
+  order and returns control to the player;
+- `move` and same-world `enter_town` cancel a pending travel route; a new
+  `travel` replaces the previous one;
+- travel and cross-world `enter_town` keep a small route record keyed by live
+  actor id; it is transient and is not persisted;
+- while a script order is active for the player, the bridge installs a private
+  compass vector target. This prevents `GamerOrderInit()` from resuming a stale
+  compass target when the script resolve list becomes empty;
+- the route record is dropped when the actor disappears, the session is
+  restarted, a network game starts, or a new movement command replaces it;
+- automated travel uses the legacy passage graph (`GetPassage`), including
+  special worlds whose output is a main world.
+
+## 8. Networking
 
 Every mutation command is rejected when the game reports `NetworkON`. This
 prevents local-state desync in a network game. Read-only snapshots, events,
@@ -408,7 +532,7 @@ The check is at apply time. A command can be queued while the game is local and
 then rejected if a network session starts before the apply phase; the result
 reports the network rejection.
 
-## 8. Persistence and data
+## 9. Persistence and data
 
 - Live script state is **not** persisted. `vangers.save` works inside the VM,
   but the bridge does not call `SaveState()`/`LoadState()` and the game save
@@ -417,21 +541,27 @@ reports the network rejection.
   `VANGERS_LIVE_DATA_ROOT`. It is the same read-only `.prm` bridge described in
   [`data-api.md`](data-api.md).
 - `vangers.sim` is never registered in a live session.
-- Actor ids, shop lists and command results are transient.
+- Actor ids, shop lists, command results and movement/travel route records are
+  transient.
 
-## 9. Limits and performance
+## 10. Limits and performance
 
 - 64 pending commands per tick.
 - Item names up to 64 bytes.
 - Counts `1..100` per item command.
 - Stage `0..15` at queue time.
+- Move coordinates in `-1,000,000 .. 1,000,000`.
+- Travel route records are advanced once per live tick; a route that crosses
+  several worlds therefore takes several ticks plus the normal passage time.
+- Movement commands require a live `VangerUnit`; off-screen NPCs are not moved
+  through the universe simulation yet.
 - Actor/inventory iteration runs on the game thread and is not optimized for
   thousands of actors.
 - There is no batching API; each command is one queue entry.
 - The bridge logs at most 20 rejected commands per process.
 - Snapshot tables are rebuilt every tick; do not retain them as live state.
 
-## 10. Example
+## 11. Example
 
 ```lua
 vangers.events.on("world.tick", function(ev)
@@ -467,10 +597,13 @@ vangers.events.on("entity.tick", function(ev)
 			vangers.log("buy queue failed", err)
 		end
 	end
+
+	-- Movement uses the unit/order layer; it does not teleport the actor.
+	-- local moved, move_err = vangers.game.command.move(actor.id, 1024, 1024)
 end)
 ```
 
-## 11. C++ integration
+## 12. C++ integration
 
 The live bridge is assembled by `src/uvs/live_bridge.cpp`; the reusable interface
 is:
@@ -484,6 +617,9 @@ enum class LiveCommandType {
     Buy,
     Sell,
     SetStage,
+    Move,
+    EnterTown,
+    Travel,
 };
 
 struct LiveCommand {
@@ -491,6 +627,9 @@ struct LiveCommand {
     std::uint32_t actor_id = 0;
     std::string item;
     int count = 0;
+    int x = 0;
+    int y = 0;
+    std::string target;
 };
 
 struct LiveCommandResult {
@@ -555,6 +694,9 @@ Rules:
 - Snapshots are set before `Tick`; commands are submitted during `Tick` and
   applied through the registered sink at the end of `Tick`.
 - The sink MUST outlive the session or be cleared before destruction.
+- Live translation units that include `univang.h` MUST include `global.h`
+  first (directly or through another header), so `_ROAD_` is defined and the
+  `uvsTarget`/`uvsVanger` layout matches `univang.cpp` and `mechos.cpp`.
 - `SetActors` rejects duplicate ids and replaces the previous snapshot.
 - `Tick` returns `false` on event/timer failure; the host decides whether to
   disable the session (the game bridge does).
@@ -562,13 +704,18 @@ Rules:
   `Tick()` failure.
 - The session does not save or load script state.
 
-## 12. Not implemented
+The uvs bridge implements movement commands with
+`vangers::uvs::LiveOrderController` in `src/uvs/live_orders.*`. The controller
+owns transient per-actor travel requests and `Advance()` must be called after
+each live tick with the current id-to-`uvsVanger*` map.
 
-- live `move`, `enter_town` and `travel`;
+## 13. Not implemented
+
+- universe-level orders for sleeping/off-screen NPCs without a live unit;
 - mech purchase/sale through `GMechos`/`GGamerMechos`;
 - live mech energy/oxygen/fuel snapshots;
 - live save/load of script state;
-- live equipment changes, weapon selection or unit orders;
+- live equipment changes, weapon selection or non-movement unit orders;
 - shop stock exposure or per-item restock;
 - transaction support across multiple commands;
 - safe mixing of script trades and manual shop dragging;

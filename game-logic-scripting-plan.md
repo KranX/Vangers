@@ -1152,11 +1152,18 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
+- [x] Live-команды `move`/`enter_town`/`travel`: заказы идут через
+  `VangerUnit` AI resolves (`UNIT_ORDER_VECTOR`/`ENTER`/`PASSAGE`), а не через
+  запись позиции; многошаговый travel продолжается
+  `LiveOrderController::Advance` после смены мира. Команды требуют живой unit,
+  недоступны в сети и при открытом магазине.
+- [x] Исправлен layout `_ROAD_` в live-файлах: `global.h` включается до
+  `univang.h`, чтобы `uvsTarget`/`uvsVanger` совпадали с `univang.cpp`.
 
 Следующие шаги (не сделано):
 
-- [ ] Live-команды `move`/`enter_town`/`travel` через слой юнитов и ордеров;
-  покупка/продажа мехов через подготовленные `GMechos`/`GGamerMechos`.
+- [ ] Покупка/продажа мехов через подготовленные `GMechos`/`GGamerMechos`;
+  заказы для спящих/off-screen NPC без живого unit.
 - [ ] Дополнить live-snapshot энергией мехоса и оптимизировать обход `ActD`
   для armor.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
