@@ -269,9 +269,14 @@ Call-order mapping:
 | --- | --- | --- | --- |
 | Shop price word | `RND(3)`, `RND(2)` | `shop.price` | `local rnd = vangers.rng.legacy("shop.price"); local word = vangers.rules.trade.price_word(rnd:int(3), rnd:int(2))` |
 | Shop stock | `RND(5)` | `shop.stock` | `vangers.rules.trade.stock_quantity(rnd:int(5))` |
+| Starting mech offset | `RND(MAX_MECHOS_CONSTRACTOR)` | `start.mech` | `vangers.rules.legacy.start_mech_offset(rnd, count)` |
+| Passenger wait reset | `RND(5)`, then `RND(3)` only when still waiting | `town.passengers` | `vangers.rules.legacy.passenger_reset(rnd, wait)` |
+| Fly-farmer corn | `RND(5) + 1` | `loot.corn` | `vangers.rules.legacy.fly_farmer_param(rnd)` |
+| Crypt item offset | `RND(icount)` | `loot.crypt` | `vangers.rules.legacy.crypt_item_index(rnd, count)` |
 
 The table grows as domains migrate. The exact C++ sequence is covered by
-`core_rng` and the Lua/C++ call-order mapping by `script_engine`.
+`core_rng`; the Lua/C++ call-order mapping by `script_engine` and the domain
+adapters by `script_legacy_rules`.
 
 ### Bound stream object
 

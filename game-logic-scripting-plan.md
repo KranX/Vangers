@@ -1171,6 +1171,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] Legacy RND-адаптеры: `rules/legacy.lua` повторяет call order для стартовых
+  мехов, сброса пассажиров, кукурузы fly farmer и криптовых предметов;
+  `script_legacy_rules` сверяет значения и состояние потоков с
+  `core::LegacyRandom`.
 - [x] Shop revision и безопасное смешивание: `vangers.game.shop().revision`
   меняется при ручном/скриптовом изменении подготовленных списков, а
   `buy/sell/buy_mech/sell_mech` перепроверяют актуальные списки в момент apply;
@@ -1212,8 +1216,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   хранит свободную позицию, поэтому произвольный `move` есть только в
   headless `vangers.sim.order_move`; live-мост использует
   `universe_enter_town`/`universe_travel`.
-- [ ] Сопоставление legacy `RND()` call order для остальных доменов
-  (ассортимент, пассажиры, loot, стартовые мехи) и differential-тесты по ним.
+- [ ] Реальная миграция ассортимента/пассажиров/loot/стартовых мехов на
+  Lua-правила поверх готовых legacy call-order адаптеров.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions; автоматический RNG-снимок в headless save/replay.

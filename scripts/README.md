@@ -40,6 +40,8 @@ scripts/
 - `rules/mechs.lua` — mech durability parity rule.
 - `rules/trade.lua` — town price lookup, purchase affordability, live
   shop-snapshot shadow helpers and legacy price-word/stock call-order helpers.
+- `rules/legacy.lua` — RND call-order adapters for starting mechs, passengers,
+  fly-farmer corn and crypt items.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

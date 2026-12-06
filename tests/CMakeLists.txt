@@ -361,6 +361,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_rule_shadow COMMAND script_rule_shadow_test)
 
+	ADD_EXECUTABLE(script_legacy_rules_test
+		script_legacy_rules_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_legacy_rules_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_legacy_rules_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_legacy_rules_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_legacy_rules COMMAND script_legacy_rules_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)

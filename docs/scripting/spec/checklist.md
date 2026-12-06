@@ -241,7 +241,7 @@ Rules:
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
 | RPL-02 | C++/Lua differential replay per domain | `[~]` | shared RNG core, live shadow/replay rules | shadow/replay harness | `core_rng`, `script_live_shadow`, `script_live_replay` | 3-5 |
 | RPL-03 | Live replay and state hash | `[x]` | `LiveScriptSession::StateHash` | `vangers.game.state_hash` | `script_live_replay` | 5/7 |
-| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | `core::LegacyRandom` + Lua legacy streams; shop price/stock mapped | remaining domain call orders | `core_rng`, `script_engine`, `script_replay` | 3-5 |
+| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | `core::LegacyRandom` + Lua legacy streams; shop/start/passenger/farmer/crypt adapters | remaining domain call orders and full migration | `core_rng`, `script_engine`, `script_legacy_rules`, `script_replay` | 3-5 |
 
 ## N. Mods and content pipeline
 

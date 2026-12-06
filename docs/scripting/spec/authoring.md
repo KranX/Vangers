@@ -377,7 +377,7 @@ ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow)$'
+ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules)$'
 
 # Headless world, RNG/order replay and scale
 ctest --test-dir build -R '^(script_headless|script_replay|core_rng|core_universe|core_universe_scale)$'
