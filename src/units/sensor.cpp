@@ -3463,8 +3463,12 @@ void NetCheckRemoveLocationOwner(int client_id) {
 		if (LocationData[i]->Type == EngineTypeList::DOOR) {
 			DoorEngine *d = (DoorEngine *)(LocationData[i]);
 			if (d->RemoteOpenOwner == client_id) {
-				d->RemoteOpen = 0;
-				d->RemoteOpenOwner = 0;
+				if (d->NetMode == EngineModeList::OPEN && d->NetCreator > 0) {
+					d->RemoteOpenOwner = d->NetCreator;
+				} else {
+					d->RemoteOpen = 0;
+					d->RemoteOpenOwner = 0;
+				}
 			}
 		}
 	}
