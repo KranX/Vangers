@@ -119,7 +119,6 @@ struct LocationEngine {
 
 	int HideFlag;
 	int UpdateFlag;
-	int PendingLocalClose;
 
 	Vector R_curr;
 	int radius;
