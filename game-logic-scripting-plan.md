@@ -1177,6 +1177,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   policy остаётся.
 - [x] live hot reload: `vangers.game.reload()` defers `ScriptHost::ReloadAll`
   to the next tick; `script_live_reload` проверяет повторный запуск.
+- [x] tick phases: `pre_tick`, `entity.tick`, `world.tick`, `post_tick` in live,
+  headless and `ScriptHost`; commands apply after `post_tick`, `frame` remains
+  C++; `script_phases` checks order and command timing.
 - [x] `core/commands.lua` + `vangers.commands`: generic validated batch queue
   over host command tables, strict integer/range checks and ordered results;
   `script_commands` covers fake and live backends.

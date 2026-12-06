@@ -40,7 +40,7 @@ Rules:
 | RT-03 | Memory limit, instruction budget, traceback and stats | `[x]` | `src/script/script_engine.*` | same | `script_engine` | 1/2 |
 | RT-04 | Text chunk loading, trusted script root, path traversal rejection | `[x]` | `src/script/script_host.*` | same plus module loader | `script_host` | 1 |
 | RT-05 | Deterministic module loader, manifests and dependency order | `[x]` | `ScriptHost` | `vangers.require` + text manifests | `script_module` | 2 |
-| RT-06 | `pre_tick` / `tick` / `post_tick` / C++-only `frame` scheduler | `[~]` | timers + `entity.tick`/`world.tick` | phase scheduler + context | planned | 2 |
+| RT-06 | `pre_tick` / `tick` / `post_tick` / C++-only `frame` scheduler | `[x]` | timers + `entity.tick`/`world.tick` | `pre_tick`/`entity.tick`/`world.tick`/`post_tick`; `frame` stays C++ | `script_phases`, live/headless tests | 2 |
 | RT-07 | Event bus with subscriptions, ordering and error isolation | `[x]` | `src/script/script_engine.cpp` | `vangers.events` | `script_engine` | 2 |
 | RT-08 | Generic typing event catalog and payload schemas | `[ ]` | ad-hoc callbacks/switches | named gameplay/UI events | planned | 5/6 |
 | RT-09 | Tick timers with catch-up protection | `[x]` | `src/script/script_engine.cpp` | `vangers.timer` | `script_engine` | 2 |
@@ -323,12 +323,14 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **78 done**, **26 partial**, **79
+At the snapshot date the checklist has **79 done**, **25 partial**, **79
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
-- **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
+- **done:** runtime/sandbox/events/timers/RNG/save, explicit
+  `pre_tick`/`entity.tick`/`world.tick`/`post_tick` phases, shared deterministic
+  RNG
   core, handles/commands, generic validated `vangers.commands` queue, read-only
   `.prm` data, headless harness, byte-identical replay, core trade/shop, mech
   trade pricing, trade coefficient/sell price in Lua, live-style price words,

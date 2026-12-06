@@ -320,14 +320,17 @@ The standard scheduler is:
 
 ```text
 UpdateTimers(tick)
+  -> pre_tick
   -> entity.tick for each actor
   -> world.tick
+  -> post_tick
   -> apply commands
 ```
 
 The live bridge publishes fresh snapshots before this sequence. Its actors are
 iterated in ascending actor-id order. The headless harness iterates in spawn
-order and does not call `UpdateTimers` itself.
+order and drives timers through the same `GameplayHooks` seam. `frame` remains
+a C++-only render/interpolation phase and is not emitted to Lua.
 
 ### 6.2 Event payload
 

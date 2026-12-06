@@ -367,10 +367,12 @@ bool ScriptHost::ReloadAll(std::string *error) {
 }
 
 bool ScriptHost::Tick(std::uint64_t tick, std::string *error) {
-	if (!engine_.UpdateTimers(tick, error)) {
+	if (!engine_.UpdateTimers(tick, error) ||
+		!engine_.Emit("pre_tick", tick, error) ||
+		!engine_.Emit("world.tick", tick, error)) {
 		return false;
 	}
-	return engine_.Emit("world.tick", tick, error);
+	return engine_.Emit("post_tick", tick, error);
 }
 
 bool ScriptHost::Emit(std::string_view event, std::uint64_t tick, std::string *error) {

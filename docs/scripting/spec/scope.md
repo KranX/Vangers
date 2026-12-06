@@ -94,15 +94,14 @@ The plan defines four phases:
 
 | Phase | Target responsibility | Current equivalent | Status |
 | --- | --- | --- | --- |
-| `pre_tick` | input events, network packets, timers | `UpdateTimers` only | partial |
+| `pre_tick` | input events, network packets, timers | `UpdateTimers` + `pre_tick` | implemented |
 | `tick` | AI, economy, quests, rules; build commands | `entity.tick` + `world.tick` + host-specific command queue | partial |
-| `post_tick` | UI events, audio, effects, dialogs | none | planned |
+| `post_tick` | UI events, audio, effects, dialogs | `post_tick` | partial |
 | `frame` | C++ render/interpolation/audio only | current C++ loop | out of scope |
 
-Today the live/headless order is timers, entity events, world event, then
-commands. The target phase names, phase-specific command application and
-post-tick side-effect intents are not implemented. The current
-`entity.tick`/`world.tick` API must not be presented as the final phase model.
+The live/headless order is timers, `pre_tick`, entity events, `world.tick`,
+`post_tick`, then commands. Phase-specific command application and post-tick
+side-effect intents remain target work; the phases themselves are exposed.
 
 The target script context also exposes logical time (`ctx.tick`, `ctx.dt_ticks`)
 and a compatibility helper equivalent to `time.legacy(ticks)` for old

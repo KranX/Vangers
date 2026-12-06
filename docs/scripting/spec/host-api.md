@@ -248,8 +248,14 @@ Standard events:
 
 | Event | Entity payload | When |
 | --- | --- | --- |
+| `pre_tick` | no | before any entity events for the tick |
 | `entity.tick` | yes | once per actor, before `world.tick` |
 | `world.tick` | no | once per tick, after all entity events |
+| `post_tick` | no | after `world.tick`, before queued commands apply |
+
+Commands queued from `pre_tick`, `entity.tick`, `world.tick` or `post_tick` are
+all applied after `post_tick`. `pre_tick` should prepare state; `post_tick`
+should observe the final snapshot before command mutation.
 
 Custom events may be emitted by the host through `ScriptEngine::Emit` or
 `ScriptHost::Emit`. Their names and payload shape are host-defined; the payload

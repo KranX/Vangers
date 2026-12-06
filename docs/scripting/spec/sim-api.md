@@ -341,9 +341,12 @@ passage graph when the order is submitted.
 `HeadlessWorld::Tick(hooks, tick, error)` does:
 
 ```text
+hooks.OnTickStart(tick)       -- timers
+hooks.OnGameEvent("pre_tick", tick)
 for each live handle in spawn order:
     hooks.OnEntityTick(handle, tick)
 hooks.OnGameEvent("world.tick", tick)
+hooks.OnGameEvent("post_tick", tick)
 Apply()
 AdvanceOrders()
 ```
@@ -369,12 +372,13 @@ Consequences:
   headless harness has no live unit model;
 - if an event callback fails, `Tick` returns before `Apply`, so the queue
   remains pending for a later successful tick;
-- the headless harness does not call `UpdateTimers`; a tool that wants timers
-  must drive them separately. Until it does, timer scheduling uses the last
-  `UpdateTimers` tick (initially `0`), and scheduled timers never become due.
+- timers advance before `pre_tick` through the same `GameplayHooks` seam;
+- commands submitted from `pre_tick`, `entity.tick`, `world.tick` or
+  `post_tick` are all applied after `post_tick` in the same tick.
 
-Lua callbacks usually submit commands from `entity.tick`. Commands submitted
-from `world.tick` are also applied at the end of the same tick.
+Lua callbacks usually submit commands from `entity.tick` or `world.tick`.
+`pre_tick` is useful for preparing state; `post_tick` observes the final
+snapshot before mutation.
 
 ## 6. Shop model
 

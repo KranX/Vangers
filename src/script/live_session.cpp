@@ -735,7 +735,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
-	if (!hooks_->OnTickStart(tick, error)) {
+	if (!hooks_->OnTickStart(tick, error) || !hooks_->OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
 	for (const auto &actor : actors_) {
@@ -746,7 +746,8 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 			return false;
 		}
 	}
-	if (!hooks_->OnGameEvent("world.tick", tick, error)) {
+	if (!hooks_->OnGameEvent("world.tick", tick, error) ||
+		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
 	}
 	return ApplyCommands();

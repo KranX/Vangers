@@ -683,6 +683,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_headless COMMAND script_headless_test)
 
+	ADD_EXECUTABLE(script_phases_test
+		script_phases_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_phases_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_phases_test PRIVATE
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_phases_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_phases COMMAND script_phases_test)
+
 	ADD_EXECUTABLE(script_replay_test
 		script_replay_test.cpp
 	)

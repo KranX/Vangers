@@ -887,7 +887,7 @@ bool HeadlessWorld::Apply(std::string *error) {
 }
 
 bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *error) {
-	if (!hooks.OnTickStart(tick, error)) {
+	if (!hooks.OnTickStart(tick, error) || !hooks.OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
 	for (EntityHandle handle : order_) {
@@ -898,7 +898,8 @@ bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *
 			return false;
 		}
 	}
-	if (!hooks.OnGameEvent("world.tick", tick, error)) {
+	if (!hooks.OnGameEvent("world.tick", tick, error) ||
+		!hooks.OnGameEvent("post_tick", tick, error)) {
 		return false;
 	}
 	if (!Apply(error)) {

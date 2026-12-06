@@ -93,8 +93,10 @@ collect snapshots from ETail + Gamer
   -> collect the shop snapshot
   -> LiveScriptSession::SetActors / SetShop
   -> UpdateTimers(tick)
+  -> pre_tick
   -> entity.tick for each actor id in ascending order
   -> world.tick
+  -> post_tick
   -> apply queued commands through the live sink
   -> advance pending multi-world travel routes
   -> publish command results
@@ -103,6 +105,8 @@ collect snapshots from ETail + Gamer
 Consequences:
 
 - every callback sees the same snapshot for the tick;
+- commands from `pre_tick`, entity events, `world.tick` and `post_tick` are all
+  applied only after `post_tick`;
 - commands cannot mutate state halfway through event dispatch;
 - `vangers.game.tick()` returns the current tick during events;
 - `vangers.game.command.results()` during a tick returns the results of the
