@@ -8,6 +8,7 @@
 #include "lang.h"
 
 #include "../common.h"
+#include "../core/dialog_rules.h"
 #include "diagen.h"
 
 #include "../actint/credits.h"
@@ -668,36 +669,11 @@ inline void cutLink(char *&p) {
 int Comparision(char *opr, int a, int b) {
 	char mss[] = "Wrong operation";
 
-	switch (*opr) {
-	case '=':
-		switch (*(opr + 1)) {
-		case '=':
-			return a == b;
-		default:
-			ErrH.Abort(mss);
-		}
-	case '>':
-		switch (*(opr + 1)) {
-		case '=':
-			return a >= b;
-		case '\0':
-			return a > b;
-		default:
-			ErrH.Abort(mss);
-		}
-	case '<':
-		switch (*(opr + 1)) {
-		case '=':
-			return a <= b;
-		case '\0':
-			return a < b;
-		default:
-			ErrH.Abort(mss);
-		}
-	default:
+	vangers::core::CompareOp op;
+	if (!vangers::core::ParseCompareOp(opr, &op)) {
 		ErrH.Abort(mss);
 	}
-	return 0;
+	return vangers::core::CompareInts(op, a, b) ? 1 : 0;
 }
 
 void diagenPrepare(void) {

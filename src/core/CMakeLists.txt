@@ -3,6 +3,7 @@ ADD_LIBRARY(vangers_core STATIC
 	bunch_rules.cpp
 	combat_rules.cpp
 	device_rules.cpp
+	dialog_rules.cpp
 	inventory.cpp
 	item_rules.cpp
 	mech_trade.cpp

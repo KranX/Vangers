@@ -212,7 +212,7 @@ scripts/
   ai/         driver.lua, hunter.lua, ranger.lua, thief.lua, caravan.lua
   ui/         main_menu.lua, escave.lua, shop.lua, inventory.lua,
               settings.lua, results.lua
-  dialogs/    diagen.lua
+  dialogs/    diagen.lua, condition.lua
   mods/       <mod_name>/mod.toml, *.lua
   tests/      *.lua
 ```
@@ -464,12 +464,16 @@ branch, not the desired end state.
   effects;
 - texts remain data, preferably UTF-8.
 
-**Current:** none.
+**Current:**
 
-**Missing:** dialog logic, text-data bridge, dialog events/UI, snapshot tests
-for seed/state, localization checks.
+- diagen integer comparisons (`==`, `>=`, `>`, `<=`, `<`) shared by
+  `core::ParseCompareOp`/`CompareInts` and `scripts/dialogs/condition.lua`.
 
-**Status:** `planned`. **Phase:** 6.
+**Missing:** phrase generation/selection and access/effect evaluation,
+text-data bridge, dialog events/UI, snapshot tests for seed/state, localization
+checks.
+
+**Status:** `partial`. **Phase:** 6.
 
 ### 6.7 UI, menus and inventory
 
