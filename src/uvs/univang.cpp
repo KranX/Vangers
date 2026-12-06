@@ -48,6 +48,7 @@
 #include "../core/reward_rules.h"
 #include "../core/theft_rules.h"
 #include "../core/trade_rules.h"
+#include "../core/world_item_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
 #include "diagen.h"
@@ -9642,37 +9643,32 @@ void uvsWorld::generate_item(int n) {
 	if (!escTmax)
 		return;
 
-	if (uvsItemTable[n]->type != UVS_ITEM_STATUS::TREASURE) {
-		int count = uvsItemTable[n]->count;
+	const int count = vangers::core::ResolveWorldItemCount(
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::TREASURE,
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::AMMO,
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::WEAPON,
+		uvsItemTable[n]->count
+	);
+	if (count <= 0)
+		return;
 
-		//		if ( n == UVS_ITEM_TYPE::FUNCTION83 && NetworkON) count = 2;
-
-		if (count <= 0)
-			return;
-		//		if (count == 0) count = 2;
-		if (uvsItemTable[n]->type == UVS_ITEM_STATUS::AMMO)
-			count = 20;
-		if (uvsItemTable[n]->type == UVS_ITEM_STATUS::WEAPON)
-			count = 1;
-
-		for (i = 0; i < count; i++) {
-			if (i >= (count / 2)) {
-				int _i_ = RND(escTmax);
-				escT[_i_]->Pshop->ItemHere[n] = 1;
-				(pi = new uvsItem(n))->link(escT[_i_]->Pshop->Pitem);
-			} else {
-				int _i_ = RND(sptTmax);
-				sptT[_i_]->Pshop->ItemHere[n] = 1;
-				(pi = new uvsItem(n))->link(sptT[_i_]->Pshop->Pitem);
-			}
-#ifdef _ROAD_
-			/*if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::DEVICE ) pi -> param1 =
-			UVS_DEVICE_POWER; if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::AMMO ) pi ->
-			param2 = uvsItemTable[pi -> type] -> count; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR
-			) pi -> param2 = UVS_TERMINATOR_POWER; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR2 )
-			pi -> param2 = UVS_TERMINATOR_POWER;*/
-#endif
+	for (i = 0; i < count; i++) {
+		if (vangers::core::WorldItemAtEscave(i, count)) {
+			int _i_ = RND(escTmax);
+			escT[_i_]->Pshop->ItemHere[n] = 1;
+			(pi = new uvsItem(n))->link(escT[_i_]->Pshop->Pitem);
+		} else {
+			int _i_ = RND(sptTmax);
+			sptT[_i_]->Pshop->ItemHere[n] = 1;
+			(pi = new uvsItem(n))->link(sptT[_i_]->Pshop->Pitem);
 		}
+#ifdef _ROAD_
+		/*if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::DEVICE ) pi -> param1 =
+		UVS_DEVICE_POWER; if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::AMMO ) pi ->
+		param2 = uvsItemTable[pi -> type] -> count; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR
+		) pi -> param2 = UVS_TERMINATOR_POWER; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR2 )
+		pi -> param2 = UVS_TERMINATOR_POWER;*/
+#endif
 	}
 }
 

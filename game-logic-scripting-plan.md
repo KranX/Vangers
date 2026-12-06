@@ -1200,7 +1200,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] shop assortment stock rules: `core::PoponkaQuantity`/`NextPoponkaIndex`
   replace the duplicated escave/spot loops; `scripts/universe/shop.lua` mirrors
   stock quantity, poponka quantity and index advance; `script_shop_shadow`
-  covers the grid. Full assortment generation remains.
+  covers the grid. `core::ResolveWorldItemCount`/`WorldItemAtEscave` and
+  `scripts/universe/world_items.lua` cover `generate_item` stacks/placement;
+  full live tabutask/passenger offers remain.
 - [x] live shop stock/stage: item/mech `stock`, mech `slot` and `stage` in the
   snapshot, `live_item_stock`/`live_coef` shadows; `restock_item` and
   `restock_mech` clone prepared entries with a 1000 cap and preserve

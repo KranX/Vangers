@@ -16,6 +16,7 @@ ADD_LIBRARY(vangers_core STATIC
 	theft_rules.cpp
 	trade_rules.cpp
 	universe.cpp
+	world_item_rules.cpp
 )
 
 TARGET_INCLUDE_DIRECTORIES(vangers_core PUBLIC
