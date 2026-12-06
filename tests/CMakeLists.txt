@@ -436,6 +436,25 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_headless_save COMMAND script_headless_save_test)
 
+	ADD_EXECUTABLE(script_ai_headless_test
+		script_ai_headless_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_ai_headless_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_ai_headless_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_ai_headless_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_ai_headless COMMAND script_ai_headless_test)
+
 	ADD_EXECUTABLE(script_headless_probe
 		script_headless_probe.cpp
 	)

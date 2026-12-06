@@ -154,7 +154,7 @@ Limitations:
 ## Tests
 
 ```sh
-ctest --test-dir build -R '^(core_shop|script_headless)$' --output-on-failure
+ctest --test-dir build -R '^(core_shop|script_headless|script_headless_save|script_ai_headless)$' --output-on-failure
 ```
 
 The test covers:
@@ -168,7 +168,9 @@ The test covers:
 - bunch stage changes through `vangers.sim.set_stage`;
 - world travel through `passages.prm` and the town/world gate;
 - multi-leg universe orders for off-screen NPCs, advanced once per tick;
+- a Lua destination policy/AI driver that issues those universe orders;
 - RNG stream state, draw order and RNG-driven order replay (`script_replay`);
+- `VHLS1` world+script+RNG bundles (`script_headless_save`);
 - selling after restore through the same core shop;
 - deterministic save/load round-trip;
 - byte-identical replay of the world and script state from a fresh session.

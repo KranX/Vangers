@@ -1171,6 +1171,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] Headless Lua AI: `scripts/ai/universe.lua` выбирает destination policy,
+  `scripts/headless/ai.lua` ведёт cooldown'ы в `vangers.save` и отправляет
+  `order_enter_town`/`order_travel`; `script_ai_headless` проверяет движение,
+  byte-identical replay и продолжение после `VHLS1` restore.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
@@ -1215,10 +1219,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] AI-решения и waypoint-заказы для спящих NPC. Legacy off-screen модель не
-  хранит свободную позицию, поэтому произвольный `move` есть только в
-  headless `vangers.sim.order_move`; live-мост использует
-  `universe_enter_town`/`universe_travel`.
+- [ ] AI-решения и waypoint-заказы для спящих NPC в live-мосте; headless
+  policy/driver уже есть. Legacy off-screen модель не хранит свободную позицию,
+  поэтому произвольный `move` есть только в headless `vangers.sim.order_move`;
+  live использует `universe_enter_town`/`universe_travel`.
 - [ ] Реальная миграция ассортимента/пассажиров/loot/стартовых мехов на
   Lua-правила поверх готовых legacy call-order адаптеров.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.

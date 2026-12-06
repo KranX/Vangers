@@ -372,15 +372,18 @@ branch, not the desired end state.
 
 - live/headless actor snapshots and tick events;
 - a direct headless `move` command for harness tests;
-- a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders.
+- a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders;
+- a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
+  `scripts/headless/ai.lua`) that issues enter-town/travel orders.
 
 **Missing:**
 
-- perception queries, target selection, route requests, mode changes;
+- perception queries, target selection, live route requests, mode changes;
 - NPC state machines, reactions, trade/escape/attack decisions;
 - navigation command interface (C++ keeps A*, raycast and passability).
 
-**Status:** `planned`. **Phase:** 5.
+**Status:** `partial` for the headless decision layer, `planned` for live AI.
+**Phase:** 5.
 
 ### 6.5 Player, combat, devices and sensors
 

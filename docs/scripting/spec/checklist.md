@@ -141,7 +141,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[ ]` | `sensor.cpp`, units | `vangers.ai`/world queries | planned | 5 |
-| AI-03 | Goal, route and mode decisions | `[ ]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` | planned | 5 |
+| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[ ]` | `uvsVanger::Event` | `scripts/ai/*.lua` | planned | 5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
 | AI-06 | Dolly state machine | `[ ]` | `uvsDolly` | `scripts/universe/dolly.lua` | planned | 5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **61 done**, **26 partial**, **96
+At the snapshot date the checklist has **61 done**, **27 partial**, **95
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -338,7 +338,7 @@ change.
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,
   economy/quests, player/combat snapshots, live bridge, live unit movement and
-  travel orders, live mech state snapshots, platform CI;
+  travel orders, headless AI decisions, live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;

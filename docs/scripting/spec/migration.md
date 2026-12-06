@@ -43,11 +43,11 @@ target:
 
 Current tests cover the runtime, host, data, shadow rules, legacy RNG call-order
 adapters, headless world, core shop, core universe/orders, shared RNG/order
-replay, a 1000-NPC AI replay with p50/p99 budgets, headless save bundles with
-automatic RNG state, live session (including movement, resource and universe
-order queueing), live inventory, live trade, live trade-rule shadow and live
-state hash replay. They do not cover the target combat/quest/dialog/UI domains
-or memory/GC budgets.
+replay, a 1000-NPC AI replay with p50/p99 budgets, a Lua headless AI
+destination/order driver, headless save bundles with automatic RNG state, live
+session (including movement, resource and universe order queueing), live
+inventory, live trade, live trade-rule shadow and live state hash replay. They
+do not cover the target combat/quest/dialog/UI domains or memory/GC budgets.
 
 ## 2. Phase plan and status
 
@@ -62,7 +62,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, demand and stage; no assortment generation, theft, quests or rewards |
-| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 harness and movement orders pass; actual AI/combat rules still C++ |
+| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
 | **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
 | **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
 

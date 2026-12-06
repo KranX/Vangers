@@ -379,8 +379,8 @@ ctest --test-dir build -R '^(script_engine|script_host|script_command|script_han
 # Data and shadow rules
 ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules)$'
 
-# Headless world, RNG/order replay and scale
-ctest --test-dir build -R '^(script_headless|script_headless_save|script_replay|core_rng|core_universe|core_universe_scale)$'
+# Headless world, RNG/order replay, AI and scale
+ctest --test-dir build -R '^(script_headless|script_headless_save|script_ai_headless|script_replay|core_rng|core_universe|core_universe_scale)$'
 
 # Live session, replay and live trade helpers
 ctest --test-dir build -R '^(script_live_session|script_live_replay|uvs_live_inventory|uvs_live_resources|uvs_live_trade)$'
