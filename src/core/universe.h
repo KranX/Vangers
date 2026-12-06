@@ -34,6 +34,16 @@ struct UniversePassage {
 	int y = 0;
 };
 
+// One live inventory entry. The renderer-free core normally only needs item
+// counts, but the legacy uvs inventory keeps per-instance params (durability,
+// ammunition and similar); live snapshots expose them without changing the
+// deterministic counts used by shop and save state.
+struct ItemInstance {
+	std::string name;
+	int param1 = 0;
+	int param2 = 0;
+};
+
 // Renderer-free actor state. The live uvsVanger keeps the same core fields
 // alongside pointers, units and network state; this struct is the migration
 // seam for gameplay logic that only needs the data below.
@@ -46,8 +56,11 @@ struct ActorState {
 	int x = 0;
 	int y = 0;
 	int armor = 0;
+	int max_armor = 0;
+	int mech_type = -1;
 	int credits = 0;
 	Inventory inventory;
+	std::vector<ItemInstance> items;
 };
 
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs

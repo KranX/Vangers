@@ -48,7 +48,7 @@ scripting tests with `ctest -R script_`. See the
 [gameplay data API](docs/scripting/data.md), the
 [extracted game core](docs/scripting/core.md),
 [the headless scripting harness](docs/scripting/headless.md),
-[the live read-only bridge](docs/scripting/live.md), the
+[the live scripting bridge](docs/scripting/live.md), the
 [script state save format](docs/scripting/state.md) and the
 [migration plan](game-logic-scripting-plan.md).
 

@@ -24,6 +24,7 @@
 #include "../particle/particle.h"
 #include "../particle/partmap.h"
 
+#include "../uvs/live_bridge.h"
 #include "../uvs/univang.h"
 
 #include "../dast/poly3d.h"
@@ -4838,3 +4839,33 @@ void IncomingChatMessage(void) {
 	if (!iChatON)
 		aiMessageQueue.Send(AI_MESSAGE_INCOMING_MESSAGE, 0, 0xff, 0);
 };
+
+#ifdef VANGERS_SCRIPTING
+void uvsLiveGetArmor(const uvsVanger *vanger, int *armor, int *max_armor) {
+	if (armor != nullptr) {
+		*armor = 0;
+	}
+	if (max_armor != nullptr) {
+		*max_armor = 0;
+	}
+	if (vanger == nullptr) {
+		return;
+	}
+
+	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
+		if (object->ID != ID_VANGER) {
+			continue;
+		}
+		VangerUnit *unit = static_cast<VangerUnit *>(object);
+		if (unit->uvsPoint == vanger) {
+			if (armor != nullptr) {
+				*armor = unit->Armor;
+			}
+			if (max_armor != nullptr) {
+				*max_armor = unit->MaxArmor;
+			}
+			return;
+		}
+	}
+}
+#endif

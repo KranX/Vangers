@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "live_commands.h"
 #include "univang.h"
 
 extern uvsVanger *Gamer;
@@ -20,8 +21,10 @@ namespace {
 
 std::unique_ptr<vangers::script::LiveScriptSession> session;
 std::unordered_map<const uvsVanger *, std::uint32_t> actor_ids;
+std::unordered_map<std::uint32_t, uvsVanger *> actors_by_id;
 std::unordered_set<const uvsVanger *> seen_actors;
 std::uint32_t next_actor_id = 1;
+int command_error_count = 0;
 bool disabled = false;
 
 bool LiveScriptingEnabled() {
@@ -39,7 +42,7 @@ std::uint32_t ActorId(const uvsVanger *vanger) {
 	return id;
 }
 
-void CollectInventory(const uvsVanger *vanger, vangers::core::Inventory *inventory) {
+void CollectInventory(const uvsVanger *vanger, vangers::core::ActorState *actor) {
 	if (uvsItemTable == nullptr) {
 		return;
 	}
@@ -49,8 +52,14 @@ void CollectInventory(const uvsVanger *vanger, vangers::core::Inventory *invento
 			uvsItemTable[item->type]->name == nullptr) {
 			continue;
 		}
-		inventory->Add(uvsItemTable[item->type]->name, 1);
+		const std::string name = uvsItemTable[item->type]->name;
+		actor->inventory.Add(name, 1);
+		actor->items.push_back(vangers::core::ItemInstance{name, item->param1, item->param2});
 	}
+}
+
+void CollectArmor(const uvsVanger *vanger, vangers::core::ActorState *actor) {
+	uvsLiveGetArmor(vanger, &actor->armor, &actor->max_armor);
 }
 
 vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
@@ -74,9 +83,12 @@ vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
 	}
 	actor.x = vanger->pos_x;
 	actor.y = vanger->pos_y;
-	actor.armor = 0;
 	actor.credits = vanger == Gamer ? aciGetCurCredits() : 0;
-	CollectInventory(vanger, &actor.inventory);
+	if (vanger->Pmechos != nullptr) {
+		actor.mech_type = vanger->Pmechos->type;
+	}
+	CollectArmor(vanger, &actor);
+	CollectInventory(vanger, &actor);
 	seen_actors.insert(vanger);
 	return actor;
 }
@@ -84,19 +96,24 @@ vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
 std::vector<vangers::core::ActorState> CollectActors() {
 	std::vector<vangers::core::ActorState> actors;
 	seen_actors.clear();
+	actors_by_id.clear();
 
 	for (uvsElement *element = ETail; element != nullptr; element = element->enext) {
 		if (element->type != UVS_OBJECT::VANGER) {
 			continue;
 		}
-		const uvsVanger *vanger = static_cast<const uvsVanger *>(element);
+		uvsVanger *vanger = static_cast<uvsVanger *>(element);
 		if (seen_actors.find(vanger) != seen_actors.end()) {
 			continue;
 		}
-		actors.push_back(MakeActor(vanger));
+		vangers::core::ActorState actor = MakeActor(vanger);
+		actors_by_id[actor.id] = vanger;
+		actors.push_back(std::move(actor));
 	}
 	if (Gamer != nullptr && seen_actors.find(Gamer) == seen_actors.end()) {
-		actors.push_back(MakeActor(Gamer));
+		vangers::core::ActorState actor = MakeActor(Gamer);
+		actors_by_id[actor.id] = Gamer;
+		actors.push_back(std::move(actor));
 	}
 
 	for (auto it = actor_ids.begin(); it != actor_ids.end();) {
@@ -109,10 +126,45 @@ std::vector<vangers::core::ActorState> CollectActors() {
 	return actors;
 }
 
+class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
+  public:
+	bool Apply(const vangers::script::LiveCommand &command, std::string *error) override {
+		const auto found = actors_by_id.find(command.actor_id);
+		if (found == actors_by_id.end()) {
+			if (error != nullptr) {
+				*error = "live actor is gone";
+			}
+			return false;
+		}
+		uvsVanger *vanger = found->second;
+		if (seen_actors.find(vanger) == seen_actors.end()) {
+			if (error != nullptr) {
+				*error = "live actor is gone";
+			}
+			return false;
+		}
+
+		switch (command.type) {
+		case vangers::script::LiveCommandType::AddItem:
+			return vangers::uvs::AddItems(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::RemoveItem:
+			return vangers::uvs::RemoveItems(vanger, command.item, command.count, error);
+		}
+		if (error != nullptr) {
+			*error = "unknown live command";
+		}
+		return false;
+	}
+};
+
+UvsLiveCommandSink command_sink;
+
 bool StartSession() {
 	const char *root = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
+	const char *data_root = std::getenv("VANGERS_LIVE_DATA_ROOT");
 	session = std::make_unique<vangers::script::LiveScriptSession>(
-		root != nullptr && root[0] != '\0' ? root : "scripts"
+		root != nullptr && root[0] != '\0' ? root : "scripts",
+		data_root != nullptr && data_root[0] != '\0' ? data_root : ""
 	);
 	std::string error;
 	if (!session->Initialize(&error)) {
@@ -121,6 +173,7 @@ bool StartSession() {
 		disabled = true;
 		return false;
 	}
+	session->SetCommandSink(&command_sink);
 	return true;
 }
 
@@ -139,5 +192,13 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		session.reset();
 		disabled = true;
+		return;
+	}
+
+	for (const auto &result : session->CommandResults()) {
+		if (!result.applied && command_error_count < 20) {
+			std::cerr << "live command rejected: " << result.error << '\n';
+			++command_error_count;
+		}
 	}
 }

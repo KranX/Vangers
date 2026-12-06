@@ -35,6 +35,10 @@ void PushActorTable(lua_State *L, const core::ActorState &actor) {
 	lua_setfield(L, -2, "y");
 	lua_pushinteger(L, actor.armor);
 	lua_setfield(L, -2, "armor");
+	lua_pushinteger(L, actor.max_armor);
+	lua_setfield(L, -2, "max_armor");
+	lua_pushinteger(L, actor.mech_type);
+	lua_setfield(L, -2, "mech_type");
 	lua_pushinteger(L, actor.credits);
 	lua_setfield(L, -2, "credits");
 
@@ -44,6 +48,20 @@ void PushActorTable(lua_State *L, const core::ActorState &actor) {
 		lua_setfield(L, -2, entry.first.c_str());
 	}
 	lua_setfield(L, -2, "inventory");
+
+	lua_newtable(L);
+	lua_Integer item_index = 1;
+	for (const core::ItemInstance &item : actor.items) {
+		lua_newtable(L);
+		lua_pushlstring(L, item.name.data(), item.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, item.param1);
+		lua_setfield(L, -2, "param1");
+		lua_pushinteger(L, item.param2);
+		lua_setfield(L, -2, "param2");
+		lua_seti(L, -2, item_index++);
+	}
+	lua_setfield(L, -2, "items");
 }
 
 int LuaGameGet(lua_State *L) {
@@ -89,10 +107,53 @@ int LuaGameTick(lua_State *L) {
 	return 1;
 }
 
+int PushCommandResult(lua_State *L, bool ok, const std::string &error) {
+	lua_pushboolean(L, ok ? 1 : 0);
+	if (ok) {
+		return 1;
+	}
+	lua_pushlstring(L, error.data(), error.size());
+	return 2;
+}
+
+int QueueItemCommand(lua_State *L, LiveCommandType type) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = type;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+
+	std::size_t length = 0;
+	const char *item = luaL_checklstring(L, 2, &length);
+	command.item.assign(item, length);
+	command.count = static_cast<int>(luaL_checkinteger(L, 3));
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandAddItem(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::AddItem);
+}
+
+int LuaGameCommandRemoveItem(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::RemoveItem);
+}
+
 } // namespace
 
-LiveScriptSession::LiveScriptSession(std::string scripts_root)
-	: scripts_root_(std::move(scripts_root)) {}
+LiveScriptSession::LiveScriptSession(std::string scripts_root, std::string data_root)
+	: scripts_root_(std::move(scripts_root)), data_root_(std::move(data_root)) {}
 
 LiveScriptSession::~LiveScriptSession() {
 	Shutdown();
@@ -108,6 +169,13 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	if (!RegisterLua(error)) {
 		engine_.Shutdown();
 		return false;
+	}
+	if (!data_root_.empty()) {
+		if (!data_.LoadDirectory(data_root_, error) || !data_.RegisterLua(engine_, error)) {
+			data_.Clear();
+			engine_.Shutdown();
+			return false;
+		}
 	}
 
 	ScriptHost host(engine_, scripts_root_);
@@ -129,6 +197,10 @@ void LiveScriptSession::Shutdown() {
 		engine_.Shutdown();
 	}
 	actors_.clear();
+	commands_.clear();
+	command_results_.clear();
+	data_.Clear();
+	command_sink_ = nullptr;
 	initialized_ = false;
 	tick_ = 0;
 }
@@ -161,6 +233,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
+	command_results_.clear();
 	if (!engine_.UpdateTimers(tick, error)) {
 		return false;
 	}
@@ -172,7 +245,64 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 			return false;
 		}
 	}
-	return hooks_->OnGameEvent("world.tick", tick, error);
+	if (!hooks_->OnGameEvent("world.tick", tick, error)) {
+		return false;
+	}
+	return ApplyCommands();
+}
+
+bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::string *error) {
+	static constexpr std::size_t kMaxPendingCommands = 64;
+	static constexpr int kMaxItemCount = 100;
+	static constexpr std::size_t kMaxItemNameLength = 64;
+
+	if (!initialized_) {
+		if (error != nullptr) {
+			*error = "live script session is not initialized";
+		}
+		return false;
+	}
+	if (commands_.size() >= kMaxPendingCommands) {
+		if (error != nullptr) {
+			*error = "live command queue is full";
+		}
+		return false;
+	}
+	if (actors_.find(command.actor_id) == actors_.end()) {
+		if (error != nullptr) {
+			*error = "unknown live actor id";
+		}
+		return false;
+	}
+	if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
+		if (error != nullptr) {
+			*error = "invalid live item name";
+		}
+		return false;
+	}
+	if (command.count <= 0 || command.count > kMaxItemCount) {
+		if (error != nullptr) {
+			*error = "live item count must be 1..100";
+		}
+		return false;
+	}
+	commands_.push_back(command);
+	return true;
+}
+
+bool LiveScriptSession::ApplyCommands() {
+	for (const LiveCommand &command : commands_) {
+		LiveCommandResult result;
+		result.command = command;
+		if (command_sink_ == nullptr) {
+			result.error = "no live command sink is registered";
+		} else {
+			result.applied = command_sink_->Apply(command, &result.error);
+		}
+		command_results_.push_back(std::move(result));
+	}
+	commands_.clear();
+	return true;
 }
 
 bool LiveScriptSession::RegisterLua(std::string *error) {
@@ -205,6 +335,16 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameTick, 1);
 	lua_setfield(L, -2, "tick");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandAddItem, 1);
+	lua_setfield(L, -2, "add_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandRemoveItem, 1);
+	lua_setfield(L, -2, "remove_item");
+	lua_setfield(L, -2, "command");
 
 	lua_setfield(L, -2, "game");
 	lua_pop(L, 1); // vangers

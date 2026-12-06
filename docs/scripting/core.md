@@ -65,7 +65,8 @@ before that clamp.
 `Shop::Sell()` now operate on `Inventory`; `HeadlessWorld` entities use the same
 type, so save/load, Lua snapshots and shop transactions share one
 implementation. Per-instance `param1`/`param2` stacks remain in the legacy
-`uvsItem` list and are not modeled by this seam yet.
+`uvsItem` list; live snapshots mirror them through `ActorState::items` without
+changing the deterministic count model.
 
 ## Shop model
 
@@ -114,8 +115,9 @@ Current limitations:
 - stock is seeded from `item.prm` `count` (negative/zero counts become one
   unit), not from the full world generation algorithm (`generate_item`,
   tabutasks, treasures);
-- inventory is name/count only; per-instance item params are still legacy
-  `uvsItem` data;
+- inventory is name/count only; live snapshots expose per-instance item params
+  through `ActorState::items`, but the deterministic save format still stores
+  counts;
 - mech shop transactions are not exposed through `HeadlessWorld` yet; the
   shared pricing formula is extracted from the live game.
 
@@ -126,8 +128,8 @@ Current limitations:
 - `UniverseWorld` — name and size powers from `worlds.prm`;
 - `UniverseTown` — escave/spot name, world, position and kind;
 - `UniversePassage` — directed world links from `passages.prm`;
-- `ActorState` — id, name, kind, world, town, position, armor, credits and
-  `Inventory`;
+- `ActorState` - id, name, kind, world, town, position, armor/max_armor,
+  mech_type, credits, `Inventory` and live item instances;
 - one `Shop` per town, built from `price.prm` and the trade network.
 
 `Travel()` follows a real passage and clears the actor's town; `EnterTown()`
@@ -191,10 +193,10 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Add validated live commands and apply them to `uvsVanger`/`uvsShop` at the
-   safe point in `GameQuantRTO::Quant` (the read-only bridge is in
-   [`live.md`](live.md)).
+1. Add live `buy`/`sell` through real `uvsShop` prices/stock and the remaining
+   live `move`/`travel`/`set_stage` commands with the same validate-then-apply
+   contract (the live bridge is in [`live.md`](live.md)).
 2. Add replay hashes for core shop/state changes.
 3. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.
-4. Add per-instance inventory stacks and mech shop commands.
+4. Add headless per-instance inventory stacks and mech shop commands.

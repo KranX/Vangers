@@ -99,7 +99,11 @@ SET(vangers_SRCS
         actint/layout.h)
 
 IF(VANGERS_SCRIPTING)
-	LIST(APPEND vangers_SRCS uvs/live_bridge.cpp)
+	LIST(APPEND vangers_SRCS
+		uvs/live_bridge.cpp
+		uvs/live_commands.cpp
+		uvs/live_inventory.cpp
+	)
 ENDIF()
 
 if (ANDROID)

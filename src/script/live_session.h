@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_LIVE_SESSION_H
 
 #include "core/universe.h"
+#include "game_data.h"
 #include "script_engine.h"
 
 #include <cstdint>
@@ -14,13 +15,42 @@ namespace vangers::script {
 
 class LuaGameplayHooks;
 
-// Read-only bridge from a running game's uvsVanger list into the scripting
-// layer. It owns the Lua VM, publishes vangers.game snapshots and emits the
-// normal entity/world tick events. Commands are intentionally not applied
-// until the live command validators are in place.
+enum class LiveCommandType {
+	AddItem,
+	RemoveItem,
+};
+
+struct LiveCommand {
+	LiveCommandType type = LiveCommandType::AddItem;
+	std::uint32_t actor_id = 0;
+	std::string item;
+	int count = 0;
+};
+
+struct LiveCommandResult {
+	LiveCommand command;
+	bool applied = false;
+	std::string error;
+};
+
+// Applies validated live commands to the running game. The script layer owns
+// parsing and queue limits; the sink owns real uvs state checks and mutation.
+// Both run on the game thread at the end of a script tick.
+class LiveCommandSink {
+  public:
+	virtual ~LiveCommandSink() = default;
+
+	virtual bool Apply(const LiveCommand &command, std::string *error) = 0;
+};
+
+// Bridge from a running game's uvsVanger list into the scripting layer. It
+// owns the Lua VM, publishes vangers.game snapshots and emits the normal
+// entity/world tick events. Scripts may queue a bounded set of commands through
+// vangers.game.command; commands are applied after the events through the
+// registered sink.
 class LiveScriptSession {
   public:
-	explicit LiveScriptSession(std::string scripts_root = "scripts");
+	explicit LiveScriptSession(std::string scripts_root = "scripts", std::string data_root = {});
 	~LiveScriptSession();
 
 	LiveScriptSession(const LiveScriptSession &) = delete;
@@ -33,8 +63,16 @@ class LiveScriptSession {
 	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
 
+	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
+	void SetCommandSink(LiveCommandSink *sink) noexcept {
+		command_sink_ = sink;
+	}
+
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;
+	}
+	const std::vector<LiveCommandResult> &CommandResults() const noexcept {
+		return command_results_;
 	}
 	std::uint64_t CurrentTick() const noexcept {
 		return tick_;
@@ -42,14 +80,23 @@ class LiveScriptSession {
 	ScriptEngine &Engine() noexcept {
 		return engine_;
 	}
+	GameData &Data() noexcept {
+		return data_;
+	}
 
   private:
 	bool RegisterLua(std::string *error);
+	bool ApplyCommands();
 
 	ScriptEngine engine_;
+	GameData data_;
 	std::map<std::uint32_t, core::ActorState> actors_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
+	std::vector<LiveCommand> commands_;
+	std::vector<LiveCommandResult> command_results_;
+	LiveCommandSink *command_sink_ = nullptr;
 	std::string scripts_root_;
+	std::string data_root_;
 	std::uint64_t tick_ = 0;
 	bool initialized_ = false;
 };

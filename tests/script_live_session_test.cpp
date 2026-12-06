@@ -36,13 +36,41 @@ bool NumberIs(
 	return value == expected;
 }
 
+class RecordingSink: public vangers::script::LiveCommandSink {
+  public:
+	bool Apply(const vangers::script::LiveCommand &command, std::string *error) override {
+		commands.push_back(command);
+		if (reject) {
+			if (error != nullptr) {
+				*error = "rejected by test sink";
+			}
+			return false;
+		}
+		return true;
+	}
+
+	std::vector<vangers::script::LiveCommand> commands;
+	bool reject = false;
+};
+
+bool Load(
+	vangers::script::ScriptEngine &engine,
+	const std::string &chunk,
+	const std::string &name
+) {
+	std::string error;
+	const bool loaded = engine.LoadString(chunk, name, &error);
+	Check(loaded, name, error);
+	return loaded;
+}
+
 } // namespace
 
 int main() {
 	using namespace vangers::script;
 	namespace core = vangers::core;
 
-	LiveScriptSession session(TEST_SCRIPTS_DIR);
+	LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	std::string error;
 	Check(session.Initialize(&error), "initialize live session", error);
 
@@ -55,8 +83,12 @@ int main() {
 	alpha.x = 10;
 	alpha.y = 20;
 	alpha.armor = 100;
+	alpha.max_armor = 120;
+	alpha.mech_type = 3;
 	alpha.credits = 500;
 	Check(alpha.inventory.Add("TEST_GUN", 2, &error), "alpha inventory", error);
+	alpha.items.push_back(core::ItemInstance{"TEST_GUN", 7, 9});
+	alpha.items.push_back(core::ItemInstance{"TEST_GUN", 8, 10});
 
 	core::ActorState beta;
 	beta.id = 2;
@@ -77,16 +109,81 @@ int main() {
 	Check(NumberIs(engine, "vangers.save.get('live_actors')", 2), "live actor count");
 	Check(NumberIs(engine, "vangers.save.get('live_tick')", 10), "live tick");
 	Check(NumberIs(engine, "vangers.save.get('game_tick')", 10), "game tick");
+	Check(NumberIs(engine, "vangers.data.item_count()", 2), "live data items");
+	Check(NumberIs(engine, "vangers.data.items.TEST_GUN.param2", 50), "live data item params");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 1), "alpha tick count");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta tick count");
 	Check(NumberIs(engine, "vangers.game.get(1).inventory.TEST_GUN", 2), "live inventory snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).armor", 100), "live armor snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).max_armor", 120), "live max armor snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).mech_type", 3), "live mech type snapshot");
+	Check(NumberIs(engine, "vangers.game.get(1).items[1].param1", 7), "item param1");
+	Check(NumberIs(engine, "vangers.game.get(1).items[2].param2", 10), "item param2");
+	Check(
+		NumberIs(engine, "vangers.game.get(1).items[1].name == 'TEST_GUN' and 1 or 0", 1),
+		"item name"
+	);
 	Check(NumberIs(engine, "vangers.game.get(1).world == 'TestWorld' and 1 or 0", 1), "world");
 	Check(NumberIs(engine, "vangers.game.get(1).town == 'TestTown' and 1 or 0", 1), "town");
+
+	RecordingSink sink;
+	session.SetCommandSink(&sink);
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 2)\n"
+			"assert(ok, err)",
+			"queue add item"
+		),
+		"queue add item"
+	);
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.remove_item(1, 'TEST_GUN', 1)\n"
+			"assert(ok, err)",
+			"queue remove item"
+		),
+		"queue remove item"
+	);
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.add_item(99, 'TEST_GUN', 1)\n"
+			"assert(not ok and #err > 0)",
+			"reject unknown actor"
+		),
+		"reject unknown actor"
+	);
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 0)\n"
+			"assert(not ok and #err > 0)",
+			"reject zero count"
+		),
+		"reject zero count"
+	);
 
 	actors.clear();
 	actors.push_back(alpha);
 	Check(session.SetActors(actors, &error), "remove beta", error);
 	Check(session.Tick(11, &error), "tick 11", error);
+	Check(session.CommandResults().size() == 2, "two command results");
+	if (session.CommandResults().size() == 2) {
+		const auto &add = session.CommandResults()[0];
+		Check(add.applied, "add command applied", add.error);
+		Check(add.command.type == LiveCommandType::AddItem, "add command type");
+		Check(add.command.actor_id == 1, "add command actor");
+		Check(add.command.item == "TEST_GUN", "add command item");
+		Check(add.command.count == 2, "add command count");
+
+		const auto &remove = session.CommandResults()[1];
+		Check(remove.applied, "remove command applied", remove.error);
+		Check(remove.command.type == LiveCommandType::RemoveItem, "remove command type");
+		Check(remove.command.count == 1, "remove command count");
+	}
+	Check(sink.commands.size() == 2, "sink saw both commands");
 	Check(NumberIs(engine, "vangers.save.get('live_actors')", 1), "actor count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 2), "alpha tick count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta stopped ticking");
@@ -95,6 +192,27 @@ int main() {
 		"removed actor is nil",
 		error
 	);
+
+	sink.reject = true;
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 1)\n"
+			"assert(ok, err)",
+			"queue rejected command"
+		),
+		"queue rejected command"
+	);
+	Check(session.Tick(12, &error), "tick 12", error);
+	Check(session.CommandResults().size() == 1, "one rejected command result");
+	if (session.CommandResults().size() == 1) {
+		Check(!session.CommandResults()[0].applied, "sink rejection is reported");
+		Check(!session.CommandResults()[0].error.empty(), "sink rejection has an error");
+	}
+	Check(NumberIs(engine, "vangers.game.tick()", 12), "session survives rejected command");
+
+	Check(session.Tick(13, &error), "tick 13", error);
+	Check(session.CommandResults().empty(), "command results clear each tick");
 
 	error.clear();
 	actors.push_back(alpha);
@@ -105,6 +223,27 @@ int main() {
 	error.clear();
 	Check(!uninitialized.Tick(1, &error), "uninitialized session tick fails");
 	Check(!error.empty(), "uninitialized tick error", error);
+
+	LiveCommand uninitialized_command;
+	uninitialized_command.actor_id = 1;
+	uninitialized_command.item = "TEST_GUN";
+	uninitialized_command.count = 1;
+	error.clear();
+	Check(
+		!uninitialized.SubmitLiveCommand(uninitialized_command, &error),
+		"uninitialized command fails"
+	);
+	Check(!error.empty(), "uninitialized command error", error);
+
+	LiveCommand bounded_command;
+	bounded_command.actor_id = 1;
+	bounded_command.item = "TEST_GUN";
+	bounded_command.count = 1;
+	for (int i = 0; i < 64; ++i) {
+		Check(session.SubmitLiveCommand(bounded_command, &error), "queue command within limit");
+	}
+	Check(!session.SubmitLiveCommand(bounded_command, &error), "command queue limit");
+	Check(!error.empty(), "command queue limit error", error);
 
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");

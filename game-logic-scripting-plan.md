@@ -1109,11 +1109,22 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   читаются.
 - [x] Первый live-мост: `uvsLiveScriptingTick` в игровом тике собирает
   реальные `uvsVanger` из `ETail`/`Gamer`, стабильно маппит указатели в id,
-  публикует read-only `vangers.game` snapshots и шлёт `entity.tick`/
-  `world.tick`. Включается `VANGERS_LIVE_SCRIPTING=1`; команды пока не
-  применяются.
+  публикует `vangers.game` snapshots (armor/max_armor, inventory, item
+  instances) и шлёт `entity.tick`/`world.tick`. Включается
+  `VANGERS_LIVE_SCRIPTING=1`.
+- [x] Live-команды `add_item`/`remove_item`: Lua складывает их в ограниченную
+  очередь (64 команды, count 1..100), `LiveCommandSink` применяет их после
+  событий тика к реальному `uvsVanger`; добавление сначала проверяет box
+  мехоса и применяется атомарно, удаление — наличие нужного числа
+  инстансов. Ошибки не останавливают сессию, а пишутся в
+  `CommandResults` и лог (не более 20 сообщений).
+- [x] Live-сессия умеет регистрировать `vangers.data` из явного
+  `VANGERS_LIVE_DATA_ROOT`; без него snapshots/команды работают, а data-API
+  отсутствует.
 - [x] `LiveScriptSession` + `script_live_session` проверяют snapshot API,
-  entity/world-события, удаление акторов и duplicate ids без запуска игры.
+  entity/world-события, удаление акторов, duplicate ids, очередь и
+  применение/отклонение команд без запуска игры. `uvs_live_inventory`
+  проверяет legacy box-правило вместимости.
 - [x] Тест `core_shop` расширен проверками mech-формулы и inventory.
 - [x] Тесты `script_game_data`/`script_headless` проверяют пассажи, travel,
   world/town gate, save/load v4 и replay.
@@ -1122,18 +1133,19 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   стадии банча, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`,
-  `script_live_session`; проходят на MSYS2 и MSVC. Полная сборка `vangers`
-  проверена на MSYS2 и MSVC.
+  `script_live_session`, `uvs_live_inventory`; проходят на MSYS2 и MSVC.
+  Полная сборка `vangers` проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Валидировать live-команды и применять их к `uvsVanger`/`uvsShop` в
-  безопасной точке игрового тика.
-- [ ] Дополнить live-snapshot текущей armor/mech-информацией и
-  per-instance `param1`/`param2`.
+- [ ] Live-команды `buy`/`sell` через реальные `uvsShop` prices/stock и
+  live-команды `move`/`enter_town`/`travel`/`set_stage` с тем же контрактом
+  validate-then-apply.
+- [ ] Дополнить live-snapshot энергией мехоса и оптимизировать обход `ActD`
+  для armor.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,

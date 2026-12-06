@@ -65,6 +65,17 @@ TARGET_LINK_LIBRARIES(renderer_aspect_test PRIVATE SDL3::SDL3)
 ADD_TEST(NAME renderer_aspect COMMAND renderer_aspect_test)
 SET_TESTS_PROPERTIES(renderer_aspect PROPERTIES TIMEOUT 15)
 
+ADD_EXECUTABLE(uvs_live_inventory_test
+	uvs_live_inventory_test.cpp
+	../src/uvs/live_inventory.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(uvs_live_inventory_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME uvs_live_inventory COMMAND uvs_live_inventory_test)
+
 ADD_EXECUTABLE(network_control_flags_test
 	network_control_flags_test.cpp
 )
@@ -325,6 +336,7 @@ IF(VANGERS_SCRIPTING)
 
 	TARGET_COMPILE_DEFINITIONS(script_live_session_test PRIVATE
 		TEST_SCRIPTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
 	)
 
 	TARGET_LINK_LIBRARIES(script_live_session_test PRIVATE
