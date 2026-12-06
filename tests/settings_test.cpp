@@ -651,6 +651,27 @@ bool test_filesystem_errors_are_nonfatal_and_retryable() {
 		   );
 }
 
+bool test_non_finite_camera_zoom_resets_to_default() {
+	for (const char *literal : {"inf", "-inf", "nan"}) {
+		TemporaryDirectory directory;
+		const SettingsPaths paths = paths_for(directory.path());
+		write_file(
+			paths.settings_file,
+			std::string("format_version = 1\n\n[gameplay]\ncamera_zoom_level = ") + literal + "\n"
+		);
+
+		SettingsManager manager(paths);
+		const SettingsLoadResult result = manager.load();
+		if (!check(result.source == SettingsLoadSource::Toml, "TOML source was not used") ||
+			!check(
+				manager.get().gameplay.camera_zoom_level == 0.0f,
+				"non-finite camera zoom level did not reset to default"
+			))
+			return false;
+	}
+	return true;
+}
+
 } // namespace
 
 int main() {
@@ -658,6 +679,7 @@ int main() {
 				   test_new_gamepad_defaults_extend_existing_settings() &&
 				   test_restore_all_resets_bindings_without_controller_preferences() &&
 				   test_comments_unknown_keys_and_normalization() &&
+				   test_non_finite_camera_zoom_resets_to_default() &&
 				   test_future_version_is_read_only() && test_malformed_file_recovery() &&
 				   test_invalid_utf8_file_recovery() && test_old_version_is_upgraded() &&
 				   test_legacy_migration_is_one_time_and_read_only() &&

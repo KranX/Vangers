@@ -312,8 +312,8 @@ static void record_camera_zoom_setting(void) {
 static void flush_camera_zoom_setting(void) {
 	if (!camera_zoom_dirty)
 		return;
-	camera_zoom_dirty = false;
-	vangers::settings::save_settings();
+	if (vangers::settings::save_settings())
+		camera_zoom_dirty = false;
 }
 
 const char *mapFName = "wrlds.dat";
