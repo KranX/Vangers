@@ -134,6 +134,231 @@ function vangers.rules.devices.tiristor_tick(
 	return result
 end
 
+-- Advances the door latch. go_finish is MLLink->isGoFinish(); network
+-- synchronization stays in the caller. reset means a frozen latch was forced
+-- back to wait without a close animation sound.
+function vangers.rules.devices.door_tick(
+	frozen,
+	go_finish,
+	mode,
+	lock_flags,
+	time,
+	process_flag,
+	touch_count
+)
+	local result = {
+		mode = mode,
+		time = time,
+		process = process_flag,
+		num_touch_objects = touch_count,
+		hide = false,
+		activate = false,
+		deactivate = false,
+		reset = false,
+		sound = false,
+		clear_touch = false,
+	}
+	if frozen then
+		result.reset = mode ~= vangers.rules.devices.door_mode.wait
+		result.mode = vangers.rules.devices.door_mode.wait
+		result.time = 0
+		result.process = false
+		result.num_touch_objects = 0
+		result.hide = true
+		return result
+	end
+	if not go_finish then
+		return result
+	end
+	result.process = false
+	if time > 0 then
+		result.time = time - 1
+		result.clear_touch = true
+		return result
+	end
+	if touch_count ~= 0 then
+		if vangers.rules.devices.door_can_open(mode, lock_flags) then
+			result.mode = vangers.rules.devices.door_mode.open
+			result.activate = true
+			result.process = true
+			result.sound = true
+		end
+		result.clear_touch = true
+		return result
+	end
+	if vangers.rules.devices.door_can_close(mode, lock_flags) then
+		result.mode = vangers.rules.devices.door_mode.wait
+		result.deactivate = true
+		result.process = true
+		result.sound = true
+	end
+	return result
+end
+
+-- Impulse escave/spot latch. door_processing is DoorLink->ProcessFlag ~= 0.
+function vangers.rules.devices.impulse_escave_tick(
+	frozen,
+	use_flag,
+	action_flag,
+	door_processing,
+	door_mode
+)
+	local result = {
+		use_flag = use_flag,
+		action_flag = action_flag,
+		release = false,
+		lock = false,
+		close_door = false,
+		disable_impulse = false,
+		enable_action = false,
+		disable_action = false,
+	}
+	if frozen then
+		if use_flag ~= 0 then
+			result.release = true
+			result.use_flag = 0
+			result.disable_impulse = true
+			result.action_flag = false
+		end
+		return result
+	end
+	if use_flag == 0 then
+		if door_mode ~= vangers.rules.devices.door_mode.wait then
+			result.lock = true
+			result.use_flag = 1
+		end
+	elseif use_flag == 1 then
+		if
+			door_mode == vangers.rules.devices.door_mode.wait
+			and not door_processing
+		then
+			result.release = true
+			result.use_flag = 0
+			result.disable_impulse = true
+		elseif
+			action_flag
+			and not door_processing
+			and door_mode == vangers.rules.devices.door_mode.open
+		then
+			result.close_door = true
+		end
+		result.action_flag = false
+	elseif use_flag == 2 then
+		if
+			door_mode == vangers.rules.devices.door_mode.wait
+			and not door_processing
+		then
+			result.release = true
+			result.use_flag = 0
+			result.disable_impulse = true
+		end
+		result.action_flag = false
+	end
+	return result
+end
+
+function vangers.rules.devices.impulse_spot_tick(
+	frozen,
+	use_flag,
+	door_processing,
+	door_mode
+)
+	local result = {
+		use_flag = use_flag,
+		release = false,
+		lock = false,
+		close_door = false,
+		disable_impulse = false,
+		enable_action = false,
+		disable_action = false,
+	}
+	if frozen then
+		if use_flag ~= 0 then
+			result.release = true
+			result.use_flag = 0
+			result.disable_impulse = true
+			result.enable_action = true
+		end
+		return result
+	end
+	if use_flag == 0 then
+		if door_mode ~= vangers.rules.devices.door_mode.wait then
+			result.lock = true
+			result.use_flag = 1
+			result.disable_action = true
+		end
+	elseif use_flag == 1 then
+		if
+			door_mode == vangers.rules.devices.door_mode.wait
+			and not door_processing
+		then
+			result.release = true
+			result.use_flag = 0
+			result.enable_action = true
+		end
+	elseif use_flag == 2 then
+		if
+			door_mode == vangers.rules.devices.door_mode.wait
+			and not door_processing
+		then
+			result.release = true
+			result.use_flag = 0
+			result.disable_impulse = true
+			result.enable_action = true
+		end
+	end
+	return result
+end
+
+-- Advances the sign-play sequencer. Delays are already converted to ticks.
+function vangers.rules.devices.sign_play_tick(
+	frozen,
+	go_finish,
+	mode,
+	time,
+	replay_count,
+	num_replay,
+	active_ticks,
+	deactive_ticks
+)
+	local result = {
+		mode = mode,
+		time = time,
+		replay_count = replay_count,
+		activate = false,
+		deactivate = false,
+		reset = false,
+		sound = false,
+	}
+	if frozen then
+		result.reset = mode ~= vangers.rules.devices.door_mode.wait
+		result.mode = vangers.rules.devices.door_mode.wait
+		result.time = 0
+		return result
+	end
+	if mode ~= vangers.rules.devices.door_mode.open or not go_finish then
+		return result
+	end
+	if replay_count >= num_replay then
+		result.mode = vangers.rules.devices.door_mode.wait
+		return result
+	end
+	if time > 0 then
+		result.time = time - 1
+		return result
+	end
+	if replay_count & 1 == 1 then
+		result.activate = true
+		result.time = active_ticks
+	else
+		result.deactivate = true
+		result.time = deactive_ticks
+	end
+	result.replay_count = replay_count + 1
+	result.sound = true
+	return result
+end
+
 -- Advances the cyclic sensor mode machine by one finished-animation tick.
 -- Geometry/frozen checks stay in the caller.
 function vangers.rules.devices.cyclic_tick(

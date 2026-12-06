@@ -91,6 +91,82 @@ TiristorTransition TickTiristor(
 	int touch_count
 );
 
+struct DoorTransition {
+	int mode = kDoorModeWait;
+	int time = 0;
+	bool process_flag = false;
+	int num_touch_objects = 0;
+	bool hide = false;
+	bool activate = false;
+	bool deactivate = false;
+	bool reset = false;
+	bool sound = false;
+	bool clear_touch = false;
+};
+
+// Advances the door latch. `go_finish` is MLLink->isGoFinish(); network
+// synchronization stays in the caller. `reset` means a frozen latch was
+// forced back to wait without a close animation sound.
+DoorTransition TickDoor(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int lock_flags,
+	int time,
+	bool process_flag,
+	int touch_count
+);
+
+struct ImpulseTransition {
+	int use_flag = 0;
+	bool action_flag = false;
+	bool release = false;
+	bool lock = false;
+	bool close_door = false;
+	bool disable_impulse = false;
+	bool enable_action = false;
+	bool disable_action = false;
+};
+
+// Impulse escave/spot latch. `door_processing` is DoorLink->ProcessFlag != 0.
+ImpulseTransition TickImpulseEscave(
+	bool frozen,
+	int use_flag,
+	bool action_flag,
+	bool door_processing,
+	int door_mode
+);
+
+ImpulseTransition TickImpulseSpot(
+	bool frozen,
+	int use_flag,
+	bool door_processing,
+	int door_mode
+);
+
+struct SignPlayTransition {
+	int mode = kDoorModeWait;
+	int time = 0;
+	int replay_count = 0;
+	bool activate = false;
+	bool deactivate = false;
+	bool reset = false;
+	bool sound = false;
+};
+
+// Advances the sign-play sequencer. Delays are already converted to ticks by
+// the caller.
+SignPlayTransition TickSignPlay(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int time,
+	int replay_count,
+	int num_replay,
+	int active_ticks,
+	int deactive_ticks
+);
+
 // Legacy trap/explosion area: only positive distances strictly inside the
 // radius are affected.
 bool TrapTriggers(int distance, int radius);

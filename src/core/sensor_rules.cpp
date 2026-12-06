@@ -124,6 +124,196 @@ TiristorTransition TickTiristor(
 	return result;
 }
 
+DoorTransition TickDoor(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int lock_flags,
+	int time,
+	bool process_flag,
+	int touch_count
+) {
+	DoorTransition result;
+	result.mode = mode;
+	result.time = time;
+	result.process_flag = process_flag;
+	result.num_touch_objects = touch_count;
+	if (frozen) {
+		result.reset = mode != kDoorModeWait;
+		result.mode = kDoorModeWait;
+		result.time = 0;
+		result.process_flag = false;
+		result.num_touch_objects = 0;
+		result.hide = true;
+		return result;
+	}
+	if (!go_finish) {
+		return result;
+	}
+	result.process_flag = false;
+	if (time > 0) {
+		result.time = time - 1;
+		result.clear_touch = true;
+		return result;
+	}
+	if (touch_count != 0) {
+		if (DoorCanOpen(mode, lock_flags)) {
+			result.mode = kDoorModeOpen;
+			result.activate = true;
+			result.process_flag = true;
+			result.sound = true;
+		}
+		result.clear_touch = true;
+		return result;
+	}
+	if (DoorCanClose(mode, lock_flags)) {
+		result.mode = kDoorModeWait;
+		result.deactivate = true;
+		result.process_flag = true;
+		result.sound = true;
+	}
+	return result;
+}
+
+ImpulseTransition TickImpulseEscave(
+	bool frozen,
+	int use_flag,
+	bool action_flag,
+	bool door_processing,
+	int door_mode
+) {
+	ImpulseTransition result;
+	result.use_flag = use_flag;
+	result.action_flag = action_flag;
+	if (frozen) {
+		if (use_flag != 0) {
+			result.release = true;
+			result.use_flag = 0;
+			result.disable_impulse = true;
+			result.action_flag = false;
+		}
+		return result;
+	}
+	switch (use_flag) {
+	case 0:
+		if (door_mode != kDoorModeWait) {
+			result.lock = true;
+			result.use_flag = 1;
+		}
+		break;
+	case 1:
+		if (door_mode == kDoorModeWait && !door_processing) {
+			result.release = true;
+			result.use_flag = 0;
+			result.disable_impulse = true;
+		} else if (action_flag && !door_processing && door_mode == kDoorModeOpen) {
+			result.close_door = true;
+		}
+		result.action_flag = false;
+		break;
+	case 2:
+		if (door_mode == kDoorModeWait && !door_processing) {
+			result.release = true;
+			result.use_flag = 0;
+			result.disable_impulse = true;
+		}
+		result.action_flag = false;
+		break;
+	default:
+		break;
+	}
+	return result;
+}
+
+ImpulseTransition TickImpulseSpot(
+	bool frozen,
+	int use_flag,
+	bool door_processing,
+	int door_mode
+) {
+	ImpulseTransition result;
+	result.use_flag = use_flag;
+	if (frozen) {
+		if (use_flag != 0) {
+			result.release = true;
+			result.use_flag = 0;
+			result.disable_impulse = true;
+			result.enable_action = true;
+		}
+		return result;
+	}
+	switch (use_flag) {
+	case 0:
+		if (door_mode != kDoorModeWait) {
+			result.lock = true;
+			result.use_flag = 1;
+			result.disable_action = true;
+		}
+		break;
+	case 1:
+		if (door_mode == kDoorModeWait && !door_processing) {
+			result.release = true;
+			result.use_flag = 0;
+			result.enable_action = true;
+		}
+		break;
+	case 2:
+		if (door_mode == kDoorModeWait && !door_processing) {
+			result.release = true;
+			result.use_flag = 0;
+			result.disable_impulse = true;
+			result.enable_action = true;
+		}
+		break;
+	default:
+		break;
+	}
+	return result;
+}
+
+SignPlayTransition TickSignPlay(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int time,
+	int replay_count,
+	int num_replay,
+	int active_ticks,
+	int deactive_ticks
+) {
+	SignPlayTransition result;
+	result.mode = mode;
+	result.time = time;
+	result.replay_count = replay_count;
+	if (frozen) {
+		result.reset = mode != kDoorModeWait;
+		result.mode = kDoorModeWait;
+		result.time = 0;
+		return result;
+	}
+	if (mode != kDoorModeOpen || !go_finish) {
+		return result;
+	}
+	if (replay_count >= num_replay) {
+		result.mode = kDoorModeWait;
+		return result;
+	}
+	if (time > 0) {
+		result.time = time - 1;
+		return result;
+	}
+	if (replay_count & 1) {
+		result.activate = true;
+		result.time = active_ticks;
+	} else {
+		result.deactivate = true;
+		result.time = deactive_ticks;
+	}
+	++result.replay_count;
+	result.sound = true;
+	return result;
+}
+
 bool TrapTriggers(int distance, int radius) {
 	return distance > 0 && distance < radius;
 }

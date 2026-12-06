@@ -426,8 +426,8 @@ branch, not the desired end state.
 
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - trap trigger and falloff impulse rules in Lua (`rules/devices.lua`);
-- door open/close, cyclic delay/mode, elevator/escave center and tiristor latch
-  rules in `core/sensor_rules` and `rules/devices.lua`;
+- door, tiristor, impulse and sign-play latches, cyclic delay/mode and
+  elevator/escave center rules in `core/sensor_rules` and `rules/devices.lua`;
 - live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;
 - no weapon/device/energy commands.
@@ -437,7 +437,6 @@ branch, not the desired end state.
 - equip/unequip and slot validation commands;
 - fire/use/reload commands;
 - energy/oxygen/fuel mutation commands and device state;
-- full sensor state machines (trap, door and cyclic helpers exist);
 - combat replay and golden scenarios.
 
 **Status:** `partial` (snapshots, movement and sensor helpers). **Phase:** 5.
@@ -635,7 +634,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/cyclic sensor and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
+| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating, theft, world item and shop offer helpers), player/combat snapshots including sensor/door helpers, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |

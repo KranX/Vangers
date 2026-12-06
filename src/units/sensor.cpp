@@ -989,74 +989,67 @@ void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 
 void DoorEngine::Quant(void) // Animation frame for threall connection point and all doors/elevators
 {
-	char *ThreallText;
 	if (!MLLink)
 		return;
-	if (!MLLink->frozen) {
-		HideFlag = 0;
-		NumTouchObject = TouchFlag;
-		if (MLLink->isGoFinish()) {
-			ProcessFlag = 0;
-			if (NetworkON && Mode != NetMode) {
-				if (UpdateFlag) {
-					if (NetMode == EngineModeList::OPEN)
-						OpenDoor(0);
-					else
-						CloseDoor(0);
-					UpdateFlag = 0;
-					return;
-				} else {
-					NetMode = Mode;
-					NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
-					NETWORK_OUT_STREAM < (char)(NetMode);
-					NETWORK_OUT_STREAM.end_body();
-				};
-			};
-
-			if (Time) {
-				Time--;
-				TouchFlag = 0;
+	HideFlag = 0;
+	NumTouchObject = TouchFlag;
+	if (!MLLink->frozen && MLLink->isGoFinish()) {
+		if (NetworkON && Mode != NetMode) {
+			if (UpdateFlag) {
+				if (NetMode == EngineModeList::OPEN)
+					OpenDoor(0);
+				else
+					CloseDoor(0);
+				UpdateFlag = 0;
+				return;
 			} else {
-				if (TouchFlag) {
-					if (vangers::core::DoorCanOpen(Mode, LockFlag)) {
-						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
-							//							aciSendEvent2actint(ACI_SHOW_TEXT,NULL);
-							dgInThreall();
-							ThreallText = dgGetThreallPhrase();
-							if (ThreallText)
-								aciPrepareText(ThreallText);
-							ThreallMessageProcess = 1;
-						};
-						Mode = EngineModeList::OPEN;
-						MLLink->goKeyPhase(ActivePhase);
-						ProcessFlag = 1;
-						SoundEvent();
-					};
-					TouchFlag = 0;
-				} else {
-					if (vangers::core::DoorCanClose(Mode, LockFlag)) {
-						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
-							aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
-							dgOutThreall();
-							ThreallMessageProcess = 0;
-						};
-						Mode = EngineModeList::WAIT;
-						MLLink->goKeyPhase(DeactivePhase);
-						ProcessFlag = 1;
-						SoundEvent();
-					};
-				};
+				NetMode = Mode;
+				NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
+				NETWORK_OUT_STREAM < (char)(NetMode);
+				NETWORK_OUT_STREAM.end_body();
 			};
 		};
-	} else {
-		if (Mode != EngineModeList::WAIT)
-			MLLink->goKeyPhase(DeactivePhase);
-		Mode = EngineModeList::WAIT;
-		Time = 0;
-		ProcessFlag = 0;
-		NumTouchObject = 0;
-		HideFlag = 1;
 	};
+
+	const vangers::core::DoorTransition transition = vangers::core::TickDoor(
+		MLLink->frozen != 0,
+		MLLink->isGoFinish() != 0,
+		Mode,
+		LockFlag,
+		Time,
+		ProcessFlag != 0,
+		TouchFlag
+	);
+	const bool threall = CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM");
+	if (transition.activate) {
+		if (threall) {
+			//							aciSendEvent2actint(ACI_SHOW_TEXT,NULL);
+			dgInThreall();
+			char *ThreallText = dgGetThreallPhrase();
+			if (ThreallText)
+				aciPrepareText(ThreallText);
+			ThreallMessageProcess = 1;
+		};
+		MLLink->goKeyPhase(ActivePhase);
+	} else if (transition.deactivate) {
+		if (threall) {
+			aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
+			dgOutThreall();
+			ThreallMessageProcess = 0;
+		};
+		MLLink->goKeyPhase(DeactivePhase);
+	} else if (transition.reset) {
+		MLLink->goKeyPhase(DeactivePhase);
+	};
+	Mode = transition.mode;
+	Time = transition.time;
+	ProcessFlag = transition.process_flag ? 1 : 0;
+	NumTouchObject = transition.num_touch_objects;
+	HideFlag = transition.hide ? 1 : 0;
+	if (transition.clear_touch)
+		TouchFlag = 0;
+	if (transition.sound)
+		SoundEvent();
 };
 
 static inline int door_explicit_delay_ticks(int legacy_delay) {
@@ -1536,61 +1529,25 @@ void ImpulseEscave::Open(Parser &in) {
 };
 
 void ImpulseEscave::Quant(void) {
-	if (MLLink && !MLLink->frozen) {
-		switch (UseFlag) {
-		case 0:
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-			};
-			break;
-		case 1:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-			} else {
-				if (ActionFlag && !(DoorLink->ProcessFlag) &&
-					DoorLink->Mode == EngineModeList::OPEN)
-					DoorLink->CloseDoor(0);
-			};
-			ActionFlag = 0;
-			break;
-		case 2:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-			};
-			ActionFlag = 0;
-			break;
-		};
-
-		/*		if(UseFlag){
-					if(DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)){
-						Owner->PutCenter(this);
-						UseFlag = 0;
-						ImpulseLink->Enable = 0;
-					}else{
-						if(ActionFlag && !(DoorLink->ProcessFlag) && DoorLink->Mode ==
-		   EngineModeList::OPEN) DoorLink->CloseDoor(0);
-					};
-					ActionFlag = 0;
-				}else{
-					if(DoorLink->Mode != EngineModeList::WAIT){
-						Owner->LockedCenter(this);
-						UseFlag = 1;
-					 };
-				};*/
-
-	} else {
-		if (UseFlag) {
-			Owner->PutCenter(this);
-			UseFlag = 0;
-			ImpulseLink->Enable = 0;
-			ActionFlag = 0;
-		};
-	};
+	const bool frozen = !MLLink || MLLink->frozen;
+	const vangers::core::ImpulseTransition transition =
+		vangers::core::TickImpulseEscave(
+			frozen,
+			UseFlag,
+			ActionFlag != 0,
+			DoorLink->ProcessFlag != 0,
+			DoorLink->Mode
+		);
+	if (transition.release)
+		Owner->PutCenter(this);
+	if (transition.lock)
+		Owner->LockedCenter(this);
+	if (transition.close_door)
+		DoorLink->CloseDoor(0);
+	if (transition.disable_impulse)
+		ImpulseLink->Enable = 0;
+	UseFlag = transition.use_flag;
+	ActionFlag = transition.action_flag ? 1 : 0;
 };
 
 void ImpulseEscave::Active(void) {
@@ -1607,39 +1564,25 @@ void ImpulseSpot::Open(Parser &in) {
 };
 
 void ImpulseSpot::Quant(void) {
-	if (MLLink && !MLLink->frozen) {
-		switch (UseFlag) {
-		case 0:
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-				ActionLink->Enable = 0;
-			};
-			break;
-		case 1:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ActionLink->Enable = 1;
-			};
-			break;
-		case 2:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-				ActionLink->Enable = 1;
-			};
-			break;
-		};
-	} else {
-		if (UseFlag) {
-			Owner->PutCenter(this);
-			UseFlag = 0;
-			ImpulseLink->Enable = 0;
-			ActionLink->Enable = 1;
-		};
-	};
+	const bool frozen = !MLLink || MLLink->frozen;
+	const vangers::core::ImpulseTransition transition =
+		vangers::core::TickImpulseSpot(
+			frozen,
+			UseFlag,
+			DoorLink->ProcessFlag != 0,
+			DoorLink->Mode
+		);
+	if (transition.release)
+		Owner->PutCenter(this);
+	if (transition.lock)
+		Owner->LockedCenter(this);
+	if (transition.disable_impulse)
+		ImpulseLink->Enable = 0;
+	if (transition.enable_action)
+		ActionLink->Enable = 1;
+	if (transition.disable_action)
+		ActionLink->Enable = 0;
+	UseFlag = transition.use_flag;
 };
 
 void ImpulseSpot::Active(void) {
@@ -3212,33 +3155,26 @@ void SignPlayEngine::Open(Parser &in) {
 void SignPlayEngine::Quant(void) {
 	if (!MLLink)
 		return;
-	if (!MLLink->frozen) {
-		if (Mode == EngineModeList::OPEN && MLLink->isGoFinish()) {
-			if (ReplayCount >= NumReplay)
-				Mode = EngineModeList::WAIT;
-			else {
-				if (Time > 0)
-					Time--;
-				else {
-					if (ReplayCount & 1) {
-						MLLink->goKeyPhase(ActivePhase);
-						Time = sign_play_delay_ticks(ActiveTime);
-						SoundEvent();
-					} else {
-						MLLink->goKeyPhase(DeactivePhase);
-						Time = sign_play_delay_ticks(DeactiveTime);
-						SoundEvent();
-					};
-					ReplayCount++;
-				};
-			};
-		};
-	} else {
-		if (Mode != EngineModeList::WAIT)
-			MLLink->goKeyPhase(DeactivePhase);
-		Mode = EngineModeList::WAIT;
-		Time = 0;
-	};
+	const vangers::core::SignPlayTransition transition =
+		vangers::core::TickSignPlay(
+			MLLink->frozen != 0,
+			MLLink->isGoFinish() != 0,
+			Mode,
+			Time,
+			ReplayCount,
+			NumReplay,
+			sign_play_delay_ticks(ActiveTime),
+			sign_play_delay_ticks(DeactiveTime)
+		);
+	if (transition.activate)
+		MLLink->goKeyPhase(ActivePhase);
+	else if (transition.deactivate || transition.reset)
+		MLLink->goKeyPhase(DeactivePhase);
+	Mode = transition.mode;
+	Time = transition.time;
+	ReplayCount = transition.replay_count;
+	if (transition.sound)
+		SoundEvent();
 };
 
 void SignPlayEngine::Close(void) {

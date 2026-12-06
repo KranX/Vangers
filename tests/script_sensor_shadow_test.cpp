@@ -98,7 +98,47 @@ int main() {
 			"devices_activate = r.activate and 1 or 0 "
 			"devices_deactivate = r.deactivate and 1 or 0 "
 			"devices_sound = r.sound and 1 or 0 "
-			"devices_clear_touch = r.clear_touch and 1 or 0 end",
+			"devices_clear_touch = r.clear_touch and 1 or 0 end; "
+			"function devices_door_tick(frozen, go_finish, mode, lock, time, process, touch) "
+			"local r = vangers.rules.devices.door_tick(frozen, go_finish, mode, lock, "
+			"time, process ~= 0, touch) devices_mode = r.mode devices_time = r.time "
+			"devices_process = r.process and 1 or 0 "
+			"devices_touch = r.num_touch_objects "
+			"devices_hide = r.hide and 1 or 0 "
+			"devices_activate = r.activate and 1 or 0 "
+			"devices_deactivate = r.deactivate and 1 or 0 "
+			"devices_reset = r.reset and 1 or 0 "
+			"devices_sound = r.sound and 1 or 0 "
+			"devices_clear_touch = r.clear_touch and 1 or 0 end; "
+			"function devices_impulse_escave_tick(frozen, use, action, processing, mode) "
+			"local r = vangers.rules.devices.impulse_escave_tick(frozen, use, action, "
+			"processing, mode) devices_use = r.use_flag "
+			"devices_action_flag = r.action_flag and 1 or 0 "
+			"devices_release = r.release and 1 or 0 "
+			"devices_lock = r.lock and 1 or 0 "
+			"devices_close = r.close_door and 1 or 0 "
+			"devices_disable_impulse = r.disable_impulse and 1 or 0 "
+			"devices_enable_action = r.enable_action and 1 or 0 "
+			"devices_disable_action = r.disable_action and 1 or 0 end; "
+			"function devices_impulse_spot_tick(frozen, use, processing, mode) "
+			"local r = vangers.rules.devices.impulse_spot_tick(frozen, use, processing, "
+			"mode) devices_use = r.use_flag "
+			"devices_release = r.release and 1 or 0 "
+			"devices_lock = r.lock and 1 or 0 "
+			"devices_close = r.close_door and 1 or 0 "
+			"devices_disable_impulse = r.disable_impulse and 1 or 0 "
+			"devices_enable_action = r.enable_action and 1 or 0 "
+			"devices_disable_action = r.disable_action and 1 or 0 end; "
+			"function devices_sign_play_tick(frozen, go_finish, mode, time, replay, "
+			"num_replay, active, deactive) "
+			"local r = vangers.rules.devices.sign_play_tick(frozen, go_finish, mode, "
+			"time, replay, num_replay, active, deactive) "
+			"devices_mode = r.mode devices_time = r.time "
+			"devices_replay = r.replay_count "
+			"devices_activate = r.activate and 1 or 0 "
+			"devices_deactivate = r.deactivate and 1 or 0 "
+			"devices_reset = r.reset and 1 or 0 "
+			"devices_sound = r.sound and 1 or 0 end",
 			"sensor wrappers",
 			&error
 		),
@@ -357,6 +397,242 @@ int main() {
 								(actual_clear != 0.0) == expected.clear_touch,
 							"tiristor tick " + call
 						);
+					}
+				}
+			}
+		}
+	}
+
+	for (bool frozen : elevator_flags) {
+		for (bool go_finish : elevator_flags) {
+			for (int mode = 0; mode <= 8; ++mode) {
+				for (int lock = 0; lock <= 4; ++lock) {
+					for (int time = 0; time <= 2; ++time) {
+						for (int process = 0; process <= 1; ++process) {
+							for (int touch = -1; touch <= 1; ++touch) {
+								const core::DoorTransition expected = core::TickDoor(
+									frozen,
+									go_finish,
+									mode,
+									lock,
+									time,
+									process != 0,
+									touch
+								);
+								const std::string call = "devices_door_tick(" +
+									std::string(frozen ? "true" : "false") + ", " +
+									(go_finish ? "true" : "false") + ", " +
+									std::to_string(mode) + ", " + std::to_string(lock) + ", " +
+									std::to_string(time) + ", " +
+									std::to_string(process) + ", " + std::to_string(touch) +
+									")";
+								if (!Call(engine, call, &error)) {
+									continue;
+								}
+								double actual_mode = 0;
+								double actual_time = 0;
+								double actual_process = 0;
+								double actual_touch = 0;
+								double actual_hide = 0;
+								double actual_activate = 0;
+								double actual_deactivate = 0;
+								double actual_reset = 0;
+								double actual_sound = 0;
+								double actual_clear = 0;
+								if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
+									!Eval(engine, "devices_time", &actual_time, &error) ||
+									!Eval(engine, "devices_process", &actual_process, &error) ||
+									!Eval(engine, "devices_touch", &actual_touch, &error) ||
+									!Eval(engine, "devices_hide", &actual_hide, &error) ||
+									!Eval(engine, "devices_activate", &actual_activate, &error) ||
+									!Eval(
+										engine, "devices_deactivate", &actual_deactivate, &error
+									) ||
+									!Eval(engine, "devices_reset", &actual_reset, &error) ||
+									!Eval(engine, "devices_sound", &actual_sound, &error) ||
+									!Eval(engine, "devices_clear_touch", &actual_clear, &error)) {
+									continue;
+								}
+								Check(
+									actual_mode == expected.mode &&
+										actual_time == expected.time &&
+										(actual_process != 0.0) == expected.process_flag &&
+										actual_touch == expected.num_touch_objects &&
+										(actual_hide != 0.0) == expected.hide &&
+										(actual_activate != 0.0) == expected.activate &&
+										(actual_deactivate != 0.0) == expected.deactivate &&
+										(actual_reset != 0.0) == expected.reset &&
+										(actual_sound != 0.0) == expected.sound &&
+										(actual_clear != 0.0) == expected.clear_touch,
+									"door tick " + call
+								);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (bool frozen : elevator_flags) {
+		for (int use = 0; use <= 2; ++use) {
+			for (bool action : elevator_flags) {
+				for (bool processing : elevator_flags) {
+					for (int mode = 0; mode <= 8; ++mode) {
+						const core::ImpulseTransition expected =
+							core::TickImpulseEscave(frozen, use, action, processing, mode);
+						const std::string call = "devices_impulse_escave_tick(" +
+							std::string(frozen ? "true" : "false") + ", " +
+							std::to_string(use) + ", " +
+							(action ? "true" : "false") + ", " +
+							(processing ? "true" : "false") + ", " +
+							std::to_string(mode) + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						double actual_use = 0;
+						double actual_action = 0;
+						double actual_release = 0;
+						double actual_lock = 0;
+						double actual_close = 0;
+						double actual_disable = 0;
+						double actual_enable_action = 0;
+						double actual_disable_action = 0;
+						if (!Eval(engine, "devices_use", &actual_use, &error) ||
+							!Eval(engine, "devices_action_flag", &actual_action, &error) ||
+							!Eval(engine, "devices_release", &actual_release, &error) ||
+							!Eval(engine, "devices_lock", &actual_lock, &error) ||
+							!Eval(engine, "devices_close", &actual_close, &error) ||
+							!Eval(engine, "devices_disable_impulse", &actual_disable, &error) ||
+							!Eval(engine, "devices_enable_action", &actual_enable_action, &error) ||
+							!Eval(
+								engine, "devices_disable_action", &actual_disable_action, &error
+							)) {
+							continue;
+						}
+						Check(
+							actual_use == expected.use_flag &&
+								(actual_action != 0.0) == expected.action_flag &&
+								(actual_release != 0.0) == expected.release &&
+								(actual_lock != 0.0) == expected.lock &&
+								(actual_close != 0.0) == expected.close_door &&
+								(actual_disable != 0.0) == expected.disable_impulse &&
+								(actual_enable_action != 0.0) == expected.enable_action &&
+								(actual_disable_action != 0.0) == expected.disable_action,
+							"impulse escave tick " + call
+						);
+					}
+				}
+			}
+		}
+	}
+
+	for (bool frozen : elevator_flags) {
+		for (int use = 0; use <= 2; ++use) {
+			for (bool processing : elevator_flags) {
+				for (int mode = 0; mode <= 8; ++mode) {
+					const core::ImpulseTransition expected =
+						core::TickImpulseSpot(frozen, use, processing, mode);
+					const std::string call = "devices_impulse_spot_tick(" +
+						std::string(frozen ? "true" : "false") + ", " +
+						std::to_string(use) + ", " + (processing ? "true" : "false") + ", " +
+						std::to_string(mode) + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual_use = 0;
+					double actual_release = 0;
+					double actual_lock = 0;
+					double actual_close = 0;
+					double actual_disable = 0;
+					double actual_enable_action = 0;
+					double actual_disable_action = 0;
+					if (!Eval(engine, "devices_use", &actual_use, &error) ||
+						!Eval(engine, "devices_release", &actual_release, &error) ||
+						!Eval(engine, "devices_lock", &actual_lock, &error) ||
+						!Eval(engine, "devices_close", &actual_close, &error) ||
+						!Eval(engine, "devices_disable_impulse", &actual_disable, &error) ||
+						!Eval(engine, "devices_enable_action", &actual_enable_action, &error) ||
+						!Eval(engine, "devices_disable_action", &actual_disable_action, &error)) {
+						continue;
+					}
+					Check(
+						actual_use == expected.use_flag &&
+							(actual_release != 0.0) == expected.release &&
+							(actual_lock != 0.0) == expected.lock &&
+							(actual_close != 0.0) == expected.close_door &&
+							(actual_disable != 0.0) == expected.disable_impulse &&
+							(actual_enable_action != 0.0) == expected.enable_action &&
+							(actual_disable_action != 0.0) == expected.disable_action,
+						"impulse spot tick " + call
+					);
+				}
+			}
+		}
+	}
+
+	const int sign_modes[] = {core::kDoorModeWait, core::kDoorModeOpen};
+	for (bool frozen : elevator_flags) {
+		for (bool go_finish : elevator_flags) {
+			for (int mode : sign_modes) {
+				for (int time = 0; time <= 2; ++time) {
+					for (int replay = 0; replay <= 2; ++replay) {
+						for (int num_replay = 0; num_replay <= 2; ++num_replay) {
+							for (int active = 0; active <= 2; ++active) {
+								for (int deactive = 0; deactive <= 2; ++deactive) {
+									const core::SignPlayTransition expected =
+										core::TickSignPlay(
+											frozen,
+											go_finish,
+											mode,
+											time,
+											replay,
+											num_replay,
+											active,
+											deactive
+										);
+									const std::string call = "devices_sign_play_tick(" +
+										std::string(frozen ? "true" : "false") + ", " +
+										(go_finish ? "true" : "false") + ", " +
+										std::to_string(mode) + ", " + std::to_string(time) +
+										", " + std::to_string(replay) + ", " +
+										std::to_string(num_replay) + ", " +
+										std::to_string(active) + ", " +
+										std::to_string(deactive) + ")";
+									if (!Call(engine, call, &error)) {
+										continue;
+									}
+									double actual_mode = 0;
+									double actual_time = 0;
+									double actual_replay = 0;
+									double actual_activate = 0;
+									double actual_deactivate = 0;
+									double actual_reset = 0;
+									double actual_sound = 0;
+									if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
+										!Eval(engine, "devices_time", &actual_time, &error) ||
+										!Eval(engine, "devices_replay", &actual_replay, &error) ||
+										!Eval(engine, "devices_activate", &actual_activate, &error) ||
+										!Eval(
+											engine, "devices_deactivate", &actual_deactivate, &error
+										) ||
+										!Eval(engine, "devices_reset", &actual_reset, &error) ||
+										!Eval(engine, "devices_sound", &actual_sound, &error)) {
+										continue;
+									}
+									Check(
+										actual_mode == expected.mode &&
+											actual_time == expected.time &&
+											actual_replay == expected.replay_count &&
+											(actual_activate != 0.0) == expected.activate &&
+											(actual_deactivate != 0.0) == expected.deactivate &&
+											(actual_reset != 0.0) == expected.reset &&
+											(actual_sound != 0.0) == expected.sound,
+										"sign play tick " + call
+									);
+								}
+							}
+						}
 					}
 				}
 			}
