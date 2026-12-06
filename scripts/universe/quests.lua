@@ -178,6 +178,15 @@ function quests.delivery_complete(mode, real_counts, required_counts)
 	return mode == quests.delivery_mode.all
 end
 
+-- Selling a tabutask item erases the task and clamps luck at zero.
+function quests.tabu_sale_luck(luck)
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	if luck < 0 then
+		return 0
+	end
+	return luck
+end
+
 function quests.tabu_luck(luck, task_luck, good)
 	assert(math.type(luck) == "integer", "luck must be an integer")
 	assert(math.type(task_luck) == "integer", "task luck must be an integer")

@@ -215,6 +215,10 @@ bool TabuDeliveryComplete(
 	return mode == TabuDeliveryMode::All;
 }
 
+int TabuTaskSaleLuck(int luck) {
+	return luck < 0 ? 0 : luck;
+}
+
 bool ShotFlagsMatch(int need_flags, int kron_flags) {
 	constexpr int kWeaponGroup = 0x0000000F;
 	constexpr int kMechGroup = 0x000000F0;

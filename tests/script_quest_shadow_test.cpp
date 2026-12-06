@@ -666,6 +666,17 @@ int main() {
 		}
 	}
 
+	for (int luck = -10; luck <= 110; ++luck) {
+		Check(
+			NumberIs(
+				engine,
+				"vangers.universe.quests.tabu_sale_luck(" + Integer(luck) + ")",
+				core::TabuTaskSaleLuck(luck)
+			),
+			"tabutask sale luck shadow " + Integer(luck)
+		);
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

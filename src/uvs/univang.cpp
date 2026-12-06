@@ -12186,8 +12186,7 @@ void uvsActIntSell(uvsActInt *pa) {
 		//		GamerResult.luck -= TabuTable[pa -> param2 & 0x0000FFFF] -> luck;
 		TabuTable[pa->param2 & 0x0000FFFF]->Erase(pa->param1, pa->param2);
 
-		if (GamerResult.luck < 0)
-			GamerResult.luck = 0;
+		GamerResult.luck = vangers::core::TabuTaskSaleLuck(GamerResult.luck);
 		break;
 	case TABUTASK_GOOD:
 		//		GamerResult.luck += TabuTable[pa -> param2 & 0x0000FFFF] -> luck;

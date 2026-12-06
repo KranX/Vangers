@@ -121,6 +121,9 @@ bool TabuDeliveryComplete(
 	int count
 );
 
+// Selling a tabutask item erases the task and clamps luck at zero.
+int TabuTaskSaleLuck(int luck);
+
 // SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 
