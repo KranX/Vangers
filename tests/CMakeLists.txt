@@ -129,6 +129,10 @@ TARGET_LINK_LIBRARIES(settings_test PRIVATE
 	Threads::Threads
 )
 
+IF(NOT MSVC)
+	TARGET_COMPILE_OPTIONS(settings_test PRIVATE -fno-finite-math-only)
+ENDIF()
+
 ADD_TEST(NAME settings COMMAND settings_test)
 
 ADD_EXECUTABLE(text_encoding_test
