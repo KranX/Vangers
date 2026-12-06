@@ -177,7 +177,8 @@ class LiveScriptSession {
 	std::string data_root_;
 	std::uint64_t tick_ = 0;
 	bool initialized_ = false;
-	bool reload_requested_ = false;};
+	bool reload_requested_ = false;
+};
 
 } // namespace vangers::script
 

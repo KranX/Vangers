@@ -397,7 +397,8 @@ int main() {
 			"queue universe commands"
 		),
 		"queue universe commands"
-	);	Check(session.Tick(18, &error), "tick 18", error);
+	);
+	Check(session.Tick(18, &error), "tick 18", error);
 	Check(session.CommandResults().size() == 2, "two universe command results");
 	if (session.CommandResults().size() == 2) {
 		Check(

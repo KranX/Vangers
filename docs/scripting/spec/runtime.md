@@ -427,6 +427,11 @@ The queue rules and individual command semantics are host-specific:
 - headless: [`sim-api.md`](sim-api.md);
 - live: [`live-api.md`](live-api.md).
 
+`scripts/core/commands.lua` provides a host-neutral batch wrapper
+(`vangers.commands`) with the same cheap range checks and a uniform ordered
+result list. It forwards to a host command table and does not replace the host's
+queue-time or apply-time validation.
+
 ## 7. Errors and failure propagation
 
 ### 7.1 Compile and load errors
@@ -691,6 +696,7 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
 - No per-script memory or instruction quota; limits are per VM/per call.
 - No asynchronous or background execution.
 - No built-in UI, dialog, quest, sensor or network event stream.
-- No serialization of timers, subscriptions, RNG state or arbitrary globals.
+- No serialization of timers, subscriptions or arbitrary globals. RNG streams
+  are saved separately through `VRS1`/`VLS1`/`VHLS1`.
 - No debugger, profiler or source mapping beyond Lua chunk names and host
   tracebacks.

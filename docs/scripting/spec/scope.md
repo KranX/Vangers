@@ -126,7 +126,7 @@ listed only to show the gap.
 | `vangers.quests` | tabutasks, cult games, rewards | none | planned |
 | `vangers.ai` | perception, goals, navigation requests | none | planned |
 | `vangers.events` | event bus | implemented | implemented |
-| `vangers.commands` | generic validated command queue | `vangers.game.command`, `vangers.sim` | partial |
+| `vangers.commands` | generic validated command queue | `core/commands.lua` over `vangers.game.command`/`vangers.sim` adapters | implemented for existing types |
 | `vangers.rng` | named deterministic streams | implemented | implemented |
 | `vangers.timer` | tick timers | implemented | implemented |
 | `vangers.save` | registered persistent state | implemented (`VSS1`) | implemented |
@@ -164,8 +164,8 @@ Even where a current API has a similar name, the target module implies more:
   not just read-only `.prm` tables.
 - `vangers.entity` needs lifecycle, component access and stable queries, not
   just snapshots.
-- `vangers.commands` needs a general typed command surface, not only
-  item/trade/stage commands.
+- `vangers.commands` covers the existing item/trade/stage/resource/movement
+  types; new domains (devices, combat, UI, session) still add their own types.
 - `vangers.player` needs input intents and mech/device state, not just credits
   and armor.
 - `vangers.ui` needs screen flow and action validation; C++ keeps widgets and
@@ -233,7 +233,7 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
 | Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
-| Commands | generic validated command queue | host-specific item/trade/stage/resource commands | `vangers.commands` and domain commands | 2-5 |
+| Commands | generic validated command queue | `vangers.commands` batch/validation/results over item/trade/stage/resource/movement host commands | domain command types | 2-5 |
 | Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + headless `VHLS1` bundle + live `VLS1` save-table/RNG blob | timer serialization and automatic migration application | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
 | Diagnostics | profiler, trace, console, metrics | `ScriptStats` + `vangers.diagnostics` stats/eval and Lua profile/counter/metric helpers | external telemetry and remote console | 2 |
@@ -621,7 +621,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices with live shop stock/stage, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices with live shop stock/stage, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

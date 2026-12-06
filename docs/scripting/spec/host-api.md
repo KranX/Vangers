@@ -125,6 +125,79 @@ Entries load in file order after their dependencies; blank lines and `#`
 comments are ignored. `api=N` declares the minimum host API version. Unknown or
 duplicate names, newer API requirements and cycles fail before execution.
 
+## `vangers.commands`
+
+`scripts/core/commands.lua` adds a generic validated batch queue on top of any
+host command table. It does not apply commands itself: `flush()` forwards the
+batch in order to the backend, and the host still performs the authoritative
+state checks when its command phase runs.
+
+```lua
+vangers.require("core/commands")
+
+local queue = vangers.commands.new(vangers.game.command)
+assert(queue:add_item(actor_id, "RUBBOX", 1))
+assert(queue:move(actor_id, 1024, 1024))
+
+local results = queue:flush() -- one { type, applied, error, ... } per command
+for _, result in ipairs(results) do
+	if not result.applied then
+		vangers.log("rejected", result.type, result.error)
+	end
+end
+```
+
+### Queue API
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.commands.new(backend[, options])` | queue | `backend` is a command table or `nil`; `options.limit` defaults to 64 |
+| `queue:push(type, ...)` | `true` or `false, error` | validate and append a command |
+| `queue:add_item(...)` etc. | `true` or `false, error` | generated methods for every supported type |
+| `queue:size()` / `#queue` | integer | pending command count |
+| `queue:flush()` | array or `nil, error` | submit all pending commands in order |
+| `queue:results()` | array | results of the last successful `flush()` |
+| `queue:clear_results()` | `true` | drop the last result set |
+| `queue:clear()` | `true` | drop pending commands |
+| `queue:set_backend(backend)` | `true` | replace or clear the backend |
+| `vangers.commands.validate(type, ...)` | table or `nil, error` | run the cheap checks without queueing |
+| `vangers.commands.names()` | array | sorted supported type names |
+
+Supported types and arguments:
+
+| Type | Arguments |
+| --- | --- |
+| `add_item`, `remove_item`, `buy`, `sell` | `actor_id, item, count` |
+| `buy_mech`, `sell_mech` | `actor_id, mech` |
+| `set_stage` | `actor_id, stage` |
+| `set_energy`, `set_oxygen` | `actor_id, value` |
+| `move` | `actor_id, x, y` |
+| `enter_town`, `travel`, `universe_enter_town`, `universe_travel` | `actor_id, target` |
+
+### Validation and results
+
+- `actor_id` must be a positive integer; `x`/`y` are integers in
+  `-1000000..1000000`.
+- Item, mech and destination names are 1..64 bytes and must not contain NUL.
+- Item counts are integers in `1..100`; stage is `0..15`; energy/oxygen values
+  are integers in `0..1000000`.
+- Integer arguments are strict: Lua floats such as `1.0` are rejected.
+- A full queue rejects the next command; limits apply per queue object.
+- `flush()` preserves order and clears the pending list. Each result contains
+  the validated fields plus `type`, `applied` and `error`.
+- A backend function that returns `false, message`, `nil`, a table
+  `{ applied = bool, error = text }`, or raises an error is converted into a
+  result; a backend error does not stop following commands.
+- With no backend, `flush()` returns `nil, error` and keeps the pending commands.
+- The backend must expose functions with the canonical type names. Live scripts
+  can pass `vangers.game.command` directly. Headless or custom hosts can pass an
+  adapter table and translate arguments to `vangers.sim` functions.
+
+This queue performs only cheap shape/range checks. The live bridge additionally
+checks actor existence and game state at submission, then the command sink checks
+slots, stock, network mode and other runtime rules at application. Those
+rejections appear in `vangers.game.command.results()`, not in the flush result.
+
 ## `vangers.events`
 
 ### Functions

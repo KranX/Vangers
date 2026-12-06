@@ -20,7 +20,7 @@ target:
 | Lua 5.4.8 runtime | done | vendored, sandboxed, limits, traceback, stats |
 | Events/timers/RNG | done | tick-based; named streams; no wall clock |
 | `vangers.save` | done | `VSS1` v1, deterministic binary state |
-| Handles and command buffer | done | generation-checked handles; host-specific queues |
+| Handles and command buffer | done | generation-checked handles; generic validated `vangers.commands` over host queues |
 | `ScriptHost` | done | trusted root, deterministic `vangers.require` and manifests, reload clears callbacks/timers |
 | Module loader | done | `vangers.require`, cache, cycle detection and text manifests; no per-mod environment |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
@@ -45,8 +45,9 @@ Current tests cover the runtime, host, data, module loader/manifests, shadow
 rules, legacy RNG call-order adapters, mech trade pricing, energy/oxygen,
 combat damage, armor and device install rules, trap impulse rules, bunch stage
 advance, headless neighbor queries, reward/rating and item effect timer rules,
-versioned save schemas/migrations, live hot reload, Lua diagnostics/profiler,
-headless world, core shop, core universe/orders, shared RNG/order replay, a
+versioned save schemas/migrations, live hot reload, generic command
+queue/validation/results, Lua diagnostics/profiler, headless world, core shop,
+core universe/orders, shared RNG/order replay, a
 1000-NPC AI replay with p50/p99 budgets, a Lua headless AI destination/order
 driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
@@ -63,7 +64,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, host-specific commands and docs exist; phase model, general snapshots/commands and mod isolation are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands and docs exist; phase model, general snapshots and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, demand and stage; no assortment generation, theft, quests or rewards |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -75,7 +76,6 @@ section 8. Status is relative to this branch, not to the estimate.
 The current API is not yet the target `Host API v1`:
 
 - no `pre_tick`/`tick`/`post_tick` scheduler;
-- no generic `vangers.commands` module;
 - no general `vangers.world`/`entity`/`player` query surface;
 - no per-mod environment, versioned manifest or API compatibility checks;
 - no replay script hash or RNG state in save;

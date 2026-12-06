@@ -378,7 +378,7 @@ ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload)$'
+ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands)$'
 
 # Headless world, RNG/order replay, AI and scale
 ctest --test-dir build -R '^(script_headless|script_headless_save|script_ai_headless|script_replay|core_rng|core_universe|core_universe_scale)$'

@@ -48,7 +48,7 @@ Rules:
 | RT-11 | Registered save state with deterministic `VSS1` | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
 | RT-12 | Save schema/version hooks and migrations | `[x]` | none | `vangers.save` schema/`migration` | `script_save_schema` | 2/4 |
 | RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
-| RT-14 | Generic validated command buffer and command results | `[~]` | host-specific buffers | `vangers.commands` | `script_command`, live tests | 2 |
+| RT-14 | Generic validated command buffer and command results | `[x]` | host-specific buffers | `vangers.commands` | `script_command`, `script_commands`, live tests | 2 |
 | RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[x]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_live_reload` | 1/2 |
@@ -323,25 +323,26 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **74 done**, **29 partial**, **80
+At the snapshot date the checklist has **75 done**, **28 partial**, **80
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
-  core, handles/commands, read-only `.prm` data, headless harness, byte-identical
-  replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
-  Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, reward/rating rules, item effect timers, trap impulse rules,
-  versioned save schemas/migrations, Lua diagnostics/profiler, deterministic
-  module loader and manifests with API checks, live hot reload, live
-  snapshots/item commands/trade/stage with live shop stock/stage, bunch stage
-  advance, headless same-world neighbor queries, live and headless mech trade,
-  energy/oxygen commands, off-screen NPC universe travel/town orders, live
-  replay state hashes, live script/RNG save-load, automatic headless RNG
-  bundles, 1000-NPC replay/p99 harness, basic tests;
-- **partial:** Host API v1, module loading, tick phases, general snapshots and
-  commands, persistence schema, replay/differential coverage, legacy domain
+  core, handles/commands, generic validated `vangers.commands` queue, read-only
+  `.prm` data, headless harness, byte-identical replay, core trade/shop, mech
+  trade pricing, trade coefficient/sell price in Lua, live-style price words,
+  energy/oxygen, combat damage, armor and device install rules, reward/rating
+  rules, item effect timers, trap impulse rules, versioned save
+  schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
+  manifests with API checks, live hot reload, live snapshots/item
+  commands/trade/stage with live shop stock/stage, bunch stage advance, headless
+  same-world neighbor queries, live and headless mech trade, energy/oxygen
+  commands, off-screen NPC universe travel/town orders, live replay state
+  hashes, live script/RNG save-load, automatic headless RNG bundles, 1000-NPC
+  replay/p99 harness, basic tests;
+- **partial:** Host API v1, module loading, tick phases, general snapshots,
+  persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,
   economy/quests, player/combat snapshots, live bridge, live unit movement and
   travel orders, headless AI decisions, live mech state snapshots, platform CI;
