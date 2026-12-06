@@ -144,8 +144,8 @@ int main() {
 	shop.open = true;
 	shop.town = "TestTown";
 	shop.items.push_back(LiveShopItem{"TEST_GUN", 100, 40, 7, 9});
-	shop.mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1000, 400, 0, 1, 2, false});
-	shop.owned_mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1, 1, 0, 1, 2, true});
+	shop.mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1000, 400, 0, 1, 2, false, 0, 2});
+	shop.owned_mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1, 1, 0, 1, 2, true, 0, 1});
 	session.SetShop(shop);
 	Check(NumberIs(engine, "vangers.game.shop().open and 1 or 0", 1), "shop open");
 	Check(NumberIs(engine, "vangers.game.shop().town == 'TestTown' and 1 or 0", 1), "shop town");
@@ -158,8 +158,12 @@ int main() {
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].price", 1000), "shop mech price");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].sell_price", 400), "shop mech sell price");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].variant", 0), "shop mech variant");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].slot", 0), "shop mech slot");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].stock", 2), "shop mech stock");
 	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
 		  "owned mech current");
+	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].stock", 1),
+		  "owned mech stock");
 
 	RecordingSink sink;
 	session.SetCommandSink(&sink);
@@ -365,15 +369,19 @@ int main() {
 			"assert(ok, err)\n"
 			"local ok2, err2 = vangers.game.command.sell_mech(1, 'TEST_MECH')\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.buy_mech(1, '')\n"
-			"assert(not ok3 and #err3 > 0)",
+			"local ok3, err3 = vangers.game.command.restock_mech(1, 'TEST_MECH', 2)\n"
+			"assert(ok3, err3)\n"
+			"local ok4, err4 = vangers.game.command.buy_mech(1, '')\n"
+			"assert(not ok4 and #err4 > 0)\n"
+			"local ok5, err5 = vangers.game.command.restock_mech(1, '', 1)\n"
+			"assert(not ok5 and #err5 > 0)",
 			"queue mech commands"
 		),
 		"queue mech commands"
 	);
 	Check(session.Tick(17, &error), "tick 17", error);
-	Check(session.CommandResults().size() == 2, "two mech command results");
-	if (session.CommandResults().size() == 2) {
+	Check(session.CommandResults().size() == 3, "three mech command results");
+	if (session.CommandResults().size() == 3) {
 		const auto &buy_mech = session.CommandResults()[0];
 		Check(buy_mech.applied, "buy mech command applied", buy_mech.error);
 		Check(buy_mech.command.type == LiveCommandType::BuyMech, "buy mech command type");
@@ -383,8 +391,17 @@ int main() {
 		Check(sell_mech.applied, "sell mech command applied", sell_mech.error);
 		Check(sell_mech.command.type == LiveCommandType::SellMech, "sell mech command type");
 		Check(sell_mech.command.mech == "TEST_MECH", "sell mech command name");
+
+		const auto &restock_mech = session.CommandResults()[2];
+		Check(restock_mech.applied, "restock mech command applied", restock_mech.error);
+		Check(
+			restock_mech.command.type == LiveCommandType::RestockMech,
+			"restock mech command type"
+		);
+		Check(restock_mech.command.mech == "TEST_MECH", "restock mech command name");
+		Check(restock_mech.command.count == 2, "restock mech command count");
 	}
-	Check(sink.commands.size() == 12, "sink saw mech commands");
+	Check(sink.commands.size() == 13, "sink saw mech commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].type == 'buy_mech' and 1 or 0", 1),
 		"lua buy_mech result type"
@@ -392,6 +409,10 @@ int main() {
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[2].mech == 'TEST_MECH' and 1 or 0", 1),
 		"lua sell_mech result name"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[3].type == 'restock_mech' and 1 or 0", 1),
+		"lua restock_mech result type"
 	);
 
 	Check(
@@ -424,7 +445,7 @@ int main() {
 			session.CommandResults()[1].command.target == "Second", "universe travel target"
 		);
 	}
-	Check(sink.commands.size() == 14, "sink saw universe commands");
+	Check(sink.commands.size() == 15, "sink saw universe commands");
 	Check(
 		NumberIs(
 			engine,
@@ -463,7 +484,7 @@ int main() {
 		);
 		Check(session.CommandResults()[1].command.count == 60, "set oxygen command value");
 	}
-	Check(sink.commands.size() == 16, "sink saw resource commands");
+	Check(sink.commands.size() == 17, "sink saw resource commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].type == 'set_energy' and 1 or 0", 1),
 		"lua set_energy result type"

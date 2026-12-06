@@ -502,6 +502,40 @@ bool RestockShopItem(
 	return RestockItems(GItem, type, count, &ignored, error);
 }
 
+bool RestockShopMech(
+	uvsVanger *vanger,
+	std::string_view mech,
+	int count,
+	std::string *error
+) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can restock the shop";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+
+	uvsActInt *entry = FindPreparedMech(GMechos, mech);
+	if (entry == nullptr) {
+		if (error != nullptr) {
+			*error = "the shop does not offer this mech";
+		}
+		return false;
+	}
+
+	RestockResult ignored;
+	return RestockMechs(GMechos, entry->type, count, &ignored, error);
+}
+
 bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;

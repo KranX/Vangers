@@ -243,6 +243,7 @@ vangers::script::LiveShop CollectShop() {
 
 	auto collect_mechs = [&shop](uvsActInt *head, bool owned) {
 		bool first = true;
+		int slot = 0;
 		for (uvsActInt *entry = head; entry != nullptr;
 			entry = static_cast<uvsActInt *>(entry->next)) {
 			const char *name = vangers::uvs::PreparedMechName(entry->type);
@@ -258,6 +259,7 @@ vangers::script::LiveShop CollectShop() {
 			mech.param1 = entry->param1;
 			mech.param2 = entry->param2;
 			mech.current = owned && first;
+			mech.slot = slot++;
 			first = false;
 			if (owned) {
 				shop.owned_mechs.push_back(std::move(mech));
@@ -268,6 +270,19 @@ vangers::script::LiveShop CollectShop() {
 	};
 	collect_mechs(GMechos, false);
 	collect_mechs(GGamerMechos, true);
+
+	auto fill_stock = [](std::vector<vangers::script::LiveShopMech> &mechs) {
+		std::unordered_map<std::string, int> counts;
+		for (const vangers::script::LiveShopMech &mech : mechs) {
+			++counts[mech.name];
+		}
+		for (vangers::script::LiveShopMech &mech : mechs) {
+			const auto found = counts.find(mech.name);
+			mech.stock = found != counts.end() ? found->second : 1;
+		}
+	};
+	fill_stock(shop.mechs);
+	fill_stock(shop.owned_mechs);
 	return shop;
 }
 
@@ -300,6 +315,8 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::SellToShop(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::RestockItem:
 			return vangers::uvs::RestockShopItem(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::RestockMech:
+			return vangers::uvs::RestockShopMech(vanger, command.mech, command.count, error);
 		case vangers::script::LiveCommandType::BuyMech:
 			return vangers::uvs::BuyMechFromShop(vanger, command.mech, error);
 		case vangers::script::LiveCommandType::SellMech:

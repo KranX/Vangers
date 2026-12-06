@@ -104,6 +104,22 @@ local function check_actor_mech(actor_id, mech)
 	return { actor_id = actor, mech = name }
 end
 
+local function check_actor_mech_count(actor_id, mech, count)
+	local actor, err = check_actor(actor_id)
+	if actor == nil then
+		return nil, err
+	end
+	local name, name_err = check_name(mech, "mech")
+	if name == nil then
+		return nil, name_err
+	end
+	local amount, amount_err = check_item_count(count)
+	if amount == nil then
+		return nil, amount_err
+	end
+	return { actor_id = actor, mech = name, count = amount }
+end
+
 local function check_actor_stage(actor_id, stage)
 	local actor, err = check_actor(actor_id)
 	if actor == nil then
@@ -171,6 +187,8 @@ end
 for _, name in ipairs({ "buy_mech", "sell_mech" }) do
 	specs[name] = { arity = 2, check = check_actor_mech }
 end
+
+specs.restock_mech = { arity = 3, check = check_actor_mech_count }
 
 specs.set_stage = { arity = 2, check = check_actor_stage }
 specs.set_energy = { arity = 2, check = check_actor_resource }

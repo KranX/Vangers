@@ -169,6 +169,7 @@ Supported types and arguments:
 | --- | --- |
 | `add_item`, `remove_item`, `buy`, `sell`, `restock_item` | `actor_id, item, count` |
 | `buy_mech`, `sell_mech` | `actor_id, mech` |
+| `restock_mech` | `actor_id, mech, count` |
 | `set_stage` | `actor_id, stage` |
 | `set_energy`, `set_oxygen` | `actor_id, value` |
 | `move` | `actor_id, x, y` |

@@ -1184,10 +1184,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_perception`; live perception остаётся C++.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
   unavailable-skip; `script_bunch_shadow`; полный state machine остаётся.
-- [x] live shop stock/stage: `stock` count and `stage` in the snapshot,
-  `live_item_stock`/`live_coef` shadows; `restock_item` clones prepared stock
-  with a 1000 cap and preserves price/params; `uvs_live_trade` and
-  `script_live_session` cover it.
+- [x] live shop stock/stage: item/mech `stock`, mech `slot` and `stage` in the
+  snapshot, `live_item_stock`/`live_coef` shadows; `restock_item` and
+  `restock_mech` clone prepared entries with a 1000 cap and preserve
+  price/params; `uvs_live_trade` and `script_live_session` cover them.
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
   `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and
   missing/newer/downgrade errors.

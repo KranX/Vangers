@@ -319,6 +319,70 @@ bool RestockItems(
 	return true;
 }
 
+bool RestockMechs(
+	uvsActInt *&shop_mechs,
+	int mech_type,
+	int count,
+	RestockResult *result,
+	std::string *error
+) {
+	constexpr int kMaxShopStock = 1000;
+	if (count <= 0) {
+		if (error != nullptr) {
+			*error = "mech count must be positive";
+		}
+		return false;
+	}
+	if (mech_type < 0) {
+		if (error != nullptr) {
+			*error = "unknown mech type";
+		}
+		return false;
+	}
+
+	uvsActInt *source = nullptr;
+	int stock = 0;
+	for (uvsActInt *entry = shop_mechs; entry != nullptr;
+		 entry = static_cast<uvsActInt *>(entry->next)) {
+		if (entry->type == mech_type) {
+			if (source == nullptr) {
+				source = entry;
+			}
+			++stock;
+		}
+	}
+	if (source == nullptr) {
+		if (error != nullptr) {
+			*error = "the shop does not offer this mech";
+		}
+		return false;
+	}
+	if (count > kMaxShopStock - stock) {
+		if (error != nullptr) {
+			*error = "shop stock limit is 1000";
+		}
+		return false;
+	}
+
+	for (int i = 0; i < count; ++i) {
+		uvsActInt *copy = new uvsActInt;
+		copy->pos_x = source->pos_x;
+		copy->pos_y = source->pos_y;
+		copy->type = source->type;
+		copy->price = source->price;
+		copy->sell_price = source->sell_price;
+		copy->param1 = source->param1;
+		copy->param2 = source->param2;
+		LinkActInt(shop_mechs, copy);
+	}
+
+	if (result != nullptr) {
+		result->stock_before = stock;
+		result->stock_after = stock + count;
+	}
+	return true;
+}
+
 bool BuyMech(
 	uvsActInt *&shop_mechs,
 	uvsActInt *&player_mechs,

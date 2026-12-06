@@ -104,6 +104,7 @@ int main() {
 	using vangers::uvs::BuyItems;
 	using vangers::uvs::BuyMech;
 	using vangers::uvs::RestockItems;
+	using vangers::uvs::RestockMechs;
 	using vangers::uvs::RestockResult;
 	using vangers::uvs::SellItems;
 	using vangers::uvs::SellMech;
@@ -274,6 +275,35 @@ int main() {
 	error.clear();
 	Check(!RestockItems(shop, 0, 998, &restock, &error), "restock respects stock cap");
 	Check(Count(shop) == 3, "failed restock keeps stock");
+
+	// Mech restock clones a prepared entry and keeps its price/params.
+	Clear(shop_mechs);
+	Clear(player_mechs);
+	Append(shop_mechs, 1, 2000, 500, 7, 8);
+	error.clear();
+	Check(RestockMechs(shop_mechs, 1, 2, &restock, &error), "restock mech");
+	Check(restock.stock_before == 1, "restock mech initial stock");
+	Check(restock.stock_after == 3, "restock mech final stock");
+	Check(Count(shop_mechs) == 3, "restock mech adds entries");
+	int restocked_mechs = 0;
+	for (uvsActInt *entry = shop_mechs; entry != nullptr;
+		 entry = static_cast<uvsActInt *>(entry->next)) {
+		if (entry->type == 1 && entry->price == 2000 && entry->sell_price == 500 &&
+			entry->param1 == 7 && entry->param2 == 8) {
+			++restocked_mechs;
+		}
+	}
+	Check(restocked_mechs == 3, "restock mech preserves price and params");
+
+	error.clear();
+	Check(!RestockMechs(shop_mechs, 99, 1, &restock, &error), "restock rejects unknown mech");
+	error.clear();
+	Check(!RestockMechs(shop_mechs, 0, 1, &restock, &error), "restock requires offered mech");
+	error.clear();
+	Check(!RestockMechs(shop_mechs, 1, 0, &restock, &error), "restock rejects zero mech count");
+	error.clear();
+	Check(!RestockMechs(shop_mechs, 1, 998, &restock, &error), "restock mech stock cap");
+	Check(Count(shop_mechs) == 3, "failed mech restock keeps stock");
 
 	Clear(shop);
 	Clear(player);

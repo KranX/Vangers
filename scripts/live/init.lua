@@ -29,6 +29,7 @@ end)
 -- vangers.game.command.buy(1, "RUBBOX", 1)   -- shop screen must be open
 -- vangers.game.command.sell(1, "RUBBOX", 1)  -- shop screen must be open
 -- vangers.game.command.restock_item(1, "RUBBOX", 2) -- add prepared shop stock
+-- vangers.game.command.restock_mech(1, "Sandoll", 1) -- add prepared mech stock
 -- vangers.game.command.buy_mech(1, "Sandoll")  -- shop screen must be open
 -- vangers.game.command.sell_mech(1, "Sandoll") -- sells the current mech
 -- vangers.game.command.set_stage(1, 2)       -- shop screen must be closed

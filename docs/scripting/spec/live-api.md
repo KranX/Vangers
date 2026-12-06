@@ -219,12 +219,14 @@ local shop = vangers.game.shop()
 --   },
 --   mechs = {
 --     { name = "Sandoll", type = 19, price = 82251, sell_price = 9139,
---       variant = 0, param1 = 0, param2 = 0, current = false },
+--       variant = 0, param1 = 0, param2 = 0, current = false,
+--       slot = 0, stock = 2 },
 --     ...
 --   },
 --   owned_mechs = {
 --     { name = "OxidizeMonk", type = 0, price = 1, sell_price = 1,
---       variant = 0, param1 = 0, param2 = 0, current = true },
+--       variant = 0, param1 = 0, param2 = 0, current = true,
+--       slot = 0, stock = 1 },
 --   },
 -- }
 ```
@@ -251,8 +253,9 @@ When open:
   computed by the legacy shop (`prepare_list_for_ActInt`), not base `price.prm`
   or `car.prm` values;
 - `param1` and `param2` are the prepared instance/mech parameters;
-- `stock` on an item entry is the number of prepared instances with that name;
-  the list stays per-instance, so the value repeats on each matching entry;
+- `stock` on an item or mech entry is the number of prepared entries with that
+  name; the list stays per-instance, so the value repeats on each matching entry;
+- `slot` is the 0-based position in `items`, `mechs` or `owned_mechs`;
 - the list itself remains the transaction source; stock is a read-only count.
 - `revision` is a stable 32-bit hash of the stage, item and mech lists. It
   changes whenever a script trade or a manual drag changes the prepared lists,
@@ -263,8 +266,8 @@ When open:
   and the name is the base `car.prm` name;
 
 The shop list is the transaction source for `buy`, `sell`, `restock_item`,
-`buy_mech` and `sell_mech`. Every command revalidates the current prepared lists
-at apply time
+`buy_mech`, `sell_mech` and `restock_mech`. Every command revalidates the
+current prepared lists at apply time
 and never uses prices captured in the snapshot, so mixing script trades with
 manual dragging cannot duplicate or lose an instance. The exact instance moved
 may differ from what the script last saw; re-read the snapshot or compare
@@ -282,6 +285,7 @@ local ok, err = vangers.game.command.sell(actor_id, item, count)
 local ok, err = vangers.game.command.restock_item(actor_id, item, count)
 local ok, err = vangers.game.command.buy_mech(actor_id, mech)
 local ok, err = vangers.game.command.sell_mech(actor_id, mech)
+local ok, err = vangers.game.command.restock_mech(actor_id, mech, count)
 local ok, err = vangers.game.command.set_stage(actor_id, stage)
 local ok, err = vangers.game.command.set_energy(actor_id, value)
 local ok, err = vangers.game.command.set_oxygen(actor_id, value)
@@ -353,11 +357,11 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `restock_item`, `buy_mech`, `sell_mech`, `set_stage`, `set_energy`, `set_oxygen`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `restock_item`, `buy_mech`, `sell_mech`, `restock_mech`, `set_stage`, `set_energy`, `set_oxygen`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
 | `actor_id` | integer | target actor id |
 | `item` | string | item name; empty for non-item commands |
 | `mech` | string | mech name; empty for non-mech commands |
-| `count` | integer | item count (including `restock_item`); stage value for `set_stage`; resource value for `set_energy`/`set_oxygen` |
+| `count` | integer | item count (including `restock_item`/`restock_mech`); stage value for `set_stage`; resource value for `set_energy`/`set_oxygen` |
 | `x` | integer | move target x; `0` for non-move commands |
 | `y` | integer | move target y; `0` for non-move commands |
 | `target` | string | town/world name for `enter_town`/`travel`; empty otherwise |
@@ -486,7 +490,27 @@ keeps the existing entry's type, final price, sell price and `param1`/`param2`,
 so later `buy` commands see the same prices as the original stock. The next
 shop snapshot reflects the new `stock` count and revision.
 
-### 6.6 `buy_mech`
+### 6.6 `restock_mech`
+
+```lua
+vangers.game.command.restock_mech(actor_id, mech, count)
+```
+
+Queue checks: actor exists, mech name `1..64` bytes, count `1..100`.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor is the player (`Gamer`);
+- the shop screen is open;
+- a prepared `GMechos` entry has the requested decoded base name;
+- total matching mech stock after the command is at most 1000.
+
+On success, `count` new prepared entries are appended to `GMechos` with the same
+prepared ActInt type, price, sell price and parameters as the source entry. The
+next shop snapshot exposes the updated `slot`/`stock` fields and revision.
+
+### 6.7 `buy_mech`
 
 ```lua
 vangers.game.command.buy_mech(actor_id, mech)
@@ -512,7 +536,7 @@ Credits are debited through the ActInt credit helpers. The actual `Pmechos`
 swap happens when the shop closes, through the normal `get_list_from_ActInt`
 path.
 
-### 6.7 `sell_mech`
+### 6.8 `sell_mech`
 
 ```lua
 vangers.game.command.sell_mech(actor_id, mech)
@@ -537,7 +561,7 @@ installed as the new current mech. The raffa keeps the sold entry's `param1` and
 `param2`. This keeps the prepared list valid for the shop-close path; there is
 no "player without a mech" state.
 
-### 6.8 `set_stage`
+### 6.9 `set_stage`
 
 ```lua
 vangers.game.command.set_stage(actor_id, stage)
@@ -559,7 +583,7 @@ escave bunch of the player's current world, `uvsCurrentCycle` is updated too.
 `set_stage` is rejected while the shop is open because the prepared shop lists
 were built with the old stage and would be stale.
 
-### 6.9 `move`
+### 6.10 `move`
 
 ```lua
 vangers.game.command.move(actor_id, x, y)
@@ -582,7 +606,7 @@ route for the actor and replaces its AI find resolves with a
 written by the script layer. For the player, the pilot flag is enabled for the
 duration of the order and restored when the vector resolve completes.
 
-### 6.10 `enter_town`
+### 6.11 `enter_town`
 
 ```lua
 vangers.game.command.enter_town(actor_id, town)
@@ -609,7 +633,7 @@ cross-world request is advanced once per live tick. For the player, the pilot
 flag is enabled until the actor is docked in the town, then the previous flag
 is restored.
 
-### 6.11 `travel`
+### 6.12 `travel`
 
 ```lua
 vangers.game.command.travel(actor_id, world)
@@ -635,7 +659,7 @@ was accepted, not that the actor has arrived; observe `world` in the snapshot
 to detect arrival. For the player, the pilot flag stays enabled until the
 target world is reached, then the previous flag is restored.
 
-### 6.12 `universe_enter_town`
+### 6.13 `universe_enter_town`
 
 ```lua
 vangers.game.command.universe_enter_town(actor_id, town)
@@ -660,7 +684,7 @@ final order targets the specific escave or spot. If the town is already
 current, the command succeeds as a no-op. No position or world pointer is
 written directly by the script layer.
 
-### 6.13 `universe_travel`
+### 6.14 `universe_travel`
 
 ```lua
 vangers.game.command.universe_travel(actor_id, world)
@@ -686,7 +710,7 @@ docks at the target world's first escave. The script does not write `Pworld`,
 These universe commands are for NPCs. The player must use the unit-level
 `enter_town`/`travel` commands so normal control and sensors stay authoritative.
 
-### 6.14 `set_energy` / `set_oxygen`
+### 6.15 `set_energy` / `set_oxygen`
 
 ```lua
 vangers.game.command.set_energy(actor_id, value)
@@ -779,8 +803,8 @@ reports the network rejection.
 - 64 pending commands per tick.
 - Item names up to 64 bytes.
 - Mech names up to 64 bytes.
-- Counts `1..100` per item command; `restock_item` also keeps total matching
-  shop stock at or below 1000.
+- Counts `1..100` per item command and for `restock_mech`; restock commands
+  keep total matching shop stock at or below 1000.
 - Stage `0..15` at queue time.
 - Resource values `0..1,000,000` at queue time; the sink clamps to the unit
   maximum.
@@ -970,7 +994,7 @@ write legacy `uvsVanger::orderT` routes for sleeping NPCs.
 
 - off-screen `move` orders and full NPC route/AI decisions;
 - live equipment changes, weapon selection or non-movement unit orders;
-- mech restock and live mech assortment copy;
+- live mech assortment generation (restock only clones existing entries);
 - transaction support across multiple commands;
 - safe mixing of script trades and manual shop dragging;
 - actor ids persisted across sessions;

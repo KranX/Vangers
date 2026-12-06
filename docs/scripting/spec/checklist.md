@@ -126,7 +126,7 @@ Rules:
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
 | ECO-07 | Shop assortment generation | `[ ]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` | planned | 4 |
 | ECO-08 | Theft/shop misuse rules | `[ ]` | `univang.cpp`/actint | `scripts/rules/economy.lua` | planned | 4 |
-| ECO-09 | Mech shop slot, assortment and price display | `[~]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list; `scripts/universe/shop.lua` planned | `script_live_session` | 4 |
+| ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | ECO-12 | Tabutasks and cult game rewards | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **76 done**, **27 partial**, **80
+At the snapshot date the checklist has **77 done**, **26 partial**, **80
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -336,8 +336,9 @@ change.
   rules, item effect timers, trap impulse rules, versioned save
   schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
   manifests with API checks, live hot reload, live snapshots/item
-  commands/trade/stage with live shop stock/stage and item restock, bunch stage
-  advance, headless same-world neighbor queries, live and headless mech trade,
+  commands/trade/stage with live shop stock/stage and item/mech restock, mech
+  slot/stock display, bunch stage advance, headless same-world neighbor
+  queries, live and headless mech trade,
   energy/oxygen commands, off-screen NPC universe travel/town orders, live replay state
   hashes, live script/RNG save-load, automatic headless RNG bundles, 1000-NPC
   replay/p99 harness, basic tests;

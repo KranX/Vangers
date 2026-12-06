@@ -24,6 +24,7 @@ enum class LiveCommandType {
 	Buy,
 	Sell,
 	RestockItem,
+	RestockMech,
 	BuyMech,
 	SellMech,
 	SetStage,
@@ -73,6 +74,10 @@ struct LiveShopMech {
 	int param1 = 0;
 	int param2 = 0;
 	bool current = false;
+	// 0-based position in the shop or owned list. Duplicate names are separate
+	// prepared entries; stock counts how many entries share the name.
+	int slot = 0;
+	int stock = 1;
 };
 
 struct LiveShop {

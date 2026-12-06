@@ -229,6 +229,32 @@ int LuaGameCommandRestockItem(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::RestockItem);
 }
 
+int LuaGameCommandRestockMech(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = LiveCommandType::RestockMech;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+
+	std::size_t length = 0;
+	const char *mech = luaL_checklstring(L, 2, &length);
+	command.mech.assign(mech, length);
+	command.count = static_cast<int>(luaL_checkinteger(L, 3));
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
 int LuaGameCommandBuyMech(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -416,6 +442,8 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "sell";
 	case LiveCommandType::RestockItem:
 		return "restock_item";
+	case LiveCommandType::RestockMech:
+		return "restock_mech";
 	case LiveCommandType::BuyMech:
 		return "buy_mech";
 	case LiveCommandType::SellMech:
@@ -498,6 +526,10 @@ void PushMechList(lua_State *L, const std::vector<LiveShopMech> &mechs) {
 		lua_setfield(L, -2, "param2");
 		lua_pushboolean(L, mech.current ? 1 : 0);
 		lua_setfield(L, -2, "current");
+		lua_pushinteger(L, mech.slot);
+		lua_setfield(L, -2, "slot");
+		lua_pushinteger(L, mech.stock);
+		lua_setfield(L, -2, "stock");
 		lua_seti(L, -2, position++);
 	}
 }
@@ -916,6 +948,20 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			return false;
 		}
 		break;
+	case LiveCommandType::RestockMech:
+		if (command.mech.empty() || command.mech.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live mech name";
+			}
+			return false;
+		}
+		if (command.count <= 0 || command.count > kMaxItemCount) {
+			if (error != nullptr) {
+				*error = "live mech count must be 1..100";
+			}
+			return false;
+		}
+		break;
 	default:
 		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
 			if (error != nullptr) {
@@ -1014,6 +1060,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandRestockItem, 1);
 	lua_setfield(L, -2, "restock_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandRestockMech, 1);
+	lua_setfield(L, -2, "restock_mech");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandBuyMech, 1);

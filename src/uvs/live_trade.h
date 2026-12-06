@@ -55,6 +55,17 @@ bool RestockItems(
 	std::string *error
 );
 
+// Adds `count` copies of a prepared mech entry. Like item restock, the source
+// entry supplies the final price and parameters; the operation is atomic and
+// bounded by the same total stock cap.
+bool RestockMechs(
+	uvsActInt *&shop_mechs,
+	int mech_type,
+	int count,
+	RestockResult *result,
+	std::string *error
+);
+
 // Live mech trade keeps the legacy single-current-mech invariant: the player
 // list contains exactly one entry while the shop screen is open. Buying trades
 // the current mech back to the shop without a credit refund and installs the
