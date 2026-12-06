@@ -15,7 +15,9 @@ plan; it turns its domain list into a coverage matrix that can be updated as
 slices land.
 
 Snapshot date: 2026-12-06. Update the status tables when a domain changes
-state.
+state. The canonical feature-level status is
+[`checklist.md`](checklist.md); this document explains the domain boundaries
+behind it.
 
 ## 0. Relationship to the current API specification
 

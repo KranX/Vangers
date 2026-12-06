@@ -51,6 +51,7 @@ scripting tests with `ctest -R "^(script_|uvs_|core_shop)"`. See the
 [the live scripting bridge](docs/scripting/live.md), the
 [script state save format](docs/scripting/state.md),
 [the full Lua scripting specification](docs/scripting/spec/README.md), the
+[global migration checklist](docs/scripting/spec/checklist.md), the
 [target scripting scope](docs/scripting/spec/scope.md), the
 [migration phases](docs/scripting/spec/migration.md) and the
 [migration plan](game-logic-scripting-plan.md).

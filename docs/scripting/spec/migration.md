@@ -7,6 +7,9 @@ updatable checklist.
 
 Snapshot date: 2026-12-06.
 
+The canonical feature-level status is [`checklist.md`](checklist.md). This
+document tracks phases, prerequisites, testing and acceptance.
+
 ## 1. Current implementation snapshot
 
 This is what exists on the branch at the snapshot date, independent of the
@@ -275,6 +278,7 @@ acceptance.
 
 When a slice lands, update:
 
+- [ ] row status in [`checklist.md`](checklist.md);
 - [ ] status in [`scope.md`](scope.md);
 - [ ] phase/domain status in this document and the master plan;
 - [ ] as-built API docs (`runtime`, `host`, `data`, `sim`, `live`);

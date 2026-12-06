@@ -1,0 +1,343 @@
+# Global scripting migration checklist
+
+Status: canonical feature-level checklist for the Lua migration. This is the
+single place to answer "what is implemented, what is partial, what is planned
+and what remains in C++".
+
+Snapshot date: 2026-12-06. The domain summary is in [`scope.md`](scope.md);
+phase rules and acceptance criteria are in [`migration.md`](migration.md).
+
+## How to read and update this checklist
+
+| Mark | Status | Meaning |
+| --- | --- | --- |
+| `[x]` | done | public Lua behavior exists, is documented, and has tests; no further work is required for this row |
+| `[~]` | partial | a foundation or one slice exists, but the target feature is not complete |
+| `[ ]` | planned | named in the target plan, not implemented |
+| `[-]` | out | remains C++ by design or is outside this project |
+
+Rules:
+
+- A row is not `done` because data is readable or because a single slice works.
+  It needs the documented behavior, validation/errors, persistence where
+  relevant, tests and documentation.
+- IDs are stable. Append new rows; do not renumber existing IDs.
+- Update this file first when a feature changes state, then update
+  [`scope.md`](scope.md), [`migration.md`](migration.md) and the phase status in
+  [`game-logic-scripting-plan.md`](../../../game-logic-scripting-plan.md).
+- `Current C++` is the owner while the feature is not fully migrated. A planned
+  row may still have C++ code that remains as the fallback.
+- `Target Lua/API` is the intended home, not necessarily an implemented or
+  stable API. Target module names are sketches from the plan.
+- `Tests` lists current coverage; `planned` means no accepted coverage yet.
+
+## A. Runtime, VM and host
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| RT-01 | Lua 5.4.8 vendored and built with `VANGERS_SCRIPTING` | `[x]` | `lib/lua/`, `CMakeLists.txt` | same | build targets | 1 |
+| RT-02 | Sandboxed VM: safe standard libraries, no `io`/`os`/`package`/`debug`, no file/process/clock access | `[x]` | `src/script/script_engine.*` | same | `script_engine` | 1 |
+| RT-03 | Memory limit, instruction budget, traceback and stats | `[x]` | `src/script/script_engine.*` | same | `script_engine` | 1/2 |
+| RT-04 | Text chunk loading, trusted script root, path traversal rejection | `[x]` | `src/script/script_host.*` | same plus module loader | `script_host` | 1 |
+| RT-05 | Deterministic module loader, manifests and dependency order | `[ ]` | none | `require`-style loader or `scripts/core/init.lua` | planned | 2 |
+| RT-06 | `pre_tick` / `tick` / `post_tick` / C++-only `frame` scheduler | `[~]` | timers + `entity.tick`/`world.tick` | phase scheduler + context | planned | 2 |
+| RT-07 | Event bus with subscriptions, ordering and error isolation | `[x]` | `src/script/script_engine.cpp` | `vangers.events` | `script_engine` | 2 |
+| RT-08 | Generic typing event catalog and payload schemas | `[ ]` | ad-hoc callbacks/switches | named gameplay/UI events | planned | 5/6 |
+| RT-09 | Tick timers with catch-up protection | `[x]` | `src/script/script_engine.cpp` | `vangers.timer` | `script_engine` | 2 |
+| RT-10 | Named deterministic RNG streams, seed/state | `[x]` | `src/script/script_engine.cpp` | `vangers.rng` | `script_engine` | 2 |
+| RT-11 | Registered save state with deterministic `VSS1` | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
+| RT-12 | Save schema/version hooks and migrations | `[ ]` | none | `vangers.save` schema/`migration` | planned | 2/4 |
+| RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
+| RT-14 | Generic validated command buffer and command results | `[~]` | host-specific buffers | `vangers.commands` | `script_command`, live tests | 2 |
+| RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
+| RT-16 | Lua profiler, console, trace and metrics API | `[ ]` | `ScriptStats` only | `vangers.log`/diagnostics | planned | 2 |
+| RT-17 | Host-controlled hot reload for live scripts | `[~]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_host` only | 1/2 |
+| RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | versioned modules/manifests | `script_engine` | 2 |
+| RT-19 | Per-module isolation and safe disable on error | `[ ]` | none | per-mod environments/policy | planned | 2/6 |
+| RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
+| RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[ ]` | build flag + live env only | host feature flags | planned | 2 |
+| RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only | `vangers_headless` | planned | 1/7 |
+
+## B. Data and content
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| DATA-01 | Load `item.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.items/item()` | `script_game_data` | 1/3 |
+| DATA-02 | Load `car.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.mechs/mech()` | `script_game_data` | 1/3 |
+| DATA-03 | Load `worlds.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.worlds/world()` | `script_game_data` | 1/3 |
+| DATA-04 | Load `escaves.prm` and `spots.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.towns/town()` | `script_game_data` | 1/3 |
+| DATA-05 | Load `bunches.prm` | `[x]` | `src/script/game_data.cpp` | town cycles/bios | `script_game_data` | 1/3 |
+| DATA-06 | Load `passages.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.passages/passage()` | `script_game_data` | 1/3 |
+| DATA-07 | Load `price.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.prices/price()` | `script_game_data` | 1/3 |
+| DATA-08 | Read-only proxies, name keys and copy semantics documented | `[x]` | `src/script/game_data.cpp` | `vangers.data` | `script_game_data` | 2 |
+| DATA-09 | Key gameplay/persistence by item and mech names, not legacy type | `[x]` | data bridge/docs | rules/commands | shadow tests | 2/3 |
+| DATA-10 | TOML/Lua content definitions for items, mechs, worlds, quests, screens | `[ ]` | `.prm`/`.inc` only | `data/scripts/*.toml`, `scripts/data/*` | planned | 4/6 |
+| DATA-11 | One-time legacy converter and content validator | `[ ]` | none | `tools/legacy_script_import` | planned | 6 |
+| DATA-12 | Moddable content loading and validation | `[ ]` | none | mod data + manifest | planned | 6/7 |
+| DATA-13 | Text/localization content bridge for dialogs and UI | `[ ]` | `data/diagen*.text`, UI strings | `vangers.data.text`/data | planned | 6 |
+
+## C. Items, mechs, weapons and rules
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| ITEM-01 | Item definitions and per-instance params exposed read-only | `[x]` | `GameData`, `uvsItemType` | `vangers.data.items`/`item` | `script_game_data` | 2/3 |
+| ITEM-02 | Mech definitions and stats exposed read-only | `[x]` | `GameData`, `uvsMechosType` | `vangers.data.mechs`/`mech` | `script_game_data` | 2/3 |
+| ITEM-03 | Item stowage rule | `[x]` | `scripts/rules/items.lua` + shadow | same | `script_rule_shadow` | 3 |
+| ITEM-04 | Mech durability rule | `[x]` | `scripts/rules/mechs.lua` + shadow | same | `script_rule_shadow` | 3 |
+| ITEM-05 | Trade price/total/affordability rules | `[x]` | `scripts/rules/trade.lua` + core | `vangers.rules.trade` | `script_rule_shadow` | 3 |
+| ITEM-06 | Damage formula in Lua | `[ ]` | `VangerUnit` combat code | `scripts/rules/weapons.lua` | planned | 3/5 |
+| ITEM-07 | Armor mitigation/durability rules | `[ ]` | `VangerUnit` armor code | `scripts/rules/armor.lua` | planned | 3/5 |
+| ITEM-08 | Energy/oxygen/fuel rules | `[ ]` | `VangerUnit` state code | `scripts/rules/energy.lua` | planned | 3/5 |
+| ITEM-09 | Device compatibility and slot rules | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | planned | 3/5 |
+| ITEM-10 | Item use/effect rules | `[ ]` | `src/units/items.cpp` | `scripts/rules/items.lua` | planned | 3/5 |
+| ITEM-11 | Loot, rewards and rating rules | `[ ]` | `univang.cpp`/results | `scripts/rules/economy.lua` | planned | 3/4 |
+| ITEM-12 | Mech pricing formula exposed as a Lua rule | `[ ]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `core_shop` | 3/4 |
+| ITEM-13 | Live mech purchase/sale | `[ ]` | `uvsShop`/`GMechos` | shop commands | planned | 4/5 |
+| ITEM-14 | Headless mech purchase/sale | `[ ]` | none | `vangers.sim` shop commands | planned | 4 |
+| ITEM-15 | Full equip/unequip/use lifecycle commands | `[ ]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands | planned | 5 |
+
+## D. Universe and state machines
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| UNI-01 | Read-only worlds/towns/passages data | `[x]` | `GameData` | `vangers.data` | `script_game_data` | 2/3 |
+| UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel` | `script_headless` | 3 |
+| UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 4`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
+| UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
+| UNI-05 | Live movement, enter-town and travel | `[ ]` | `uvsVanger`/units | live movement commands | planned | 5 |
+| UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
+| UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | live stage tests | 4/5 |
+| UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
+| UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
+| UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
+| UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
+| UNI-12 | Live movement/order layer for NPCs and player | `[ ]` | `ActionDispatcher`/units | command/order API | planned | 5 |
+
+## E. Economy, shops and quests
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| ECO-01 | Base prices from `price.prm` | `[x]` | `core::Shop`, `GameData` | `vangers.data.price` | `core_shop` | 3 |
+| ECO-02 | Finite stock, demand and trade coefficients | `[x]` | `core::Shop`, `core::trade_rules` | `vangers.shop`/data | `core_shop` | 3 |
+| ECO-03 | Headless item buy/sell with atomic validation | `[x]` | `HeadlessWorld`, `core::Shop` | `vangers.sim.buy/sell` | `script_headless` | 3 |
+| ECO-04 | Live item buy/sell on prepared ActInt lists | `[x]` | `uvs/live_commands`, `live_trade` | `vangers.game.command.buy/sell` | `uvs_live_trade` | 4 |
+| ECO-05 | Live shop snapshot with final prices/params | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
+| ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
+| ECO-07 | Shop assortment generation | `[ ]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` | planned | 4 |
+| ECO-08 | Theft/shop misuse rules | `[ ]` | `univang.cpp`/actint | `scripts/rules/economy.lua` | planned | 4 |
+| ECO-09 | Mech shop slot, assortment and price display | `[ ]` | `uvsShop`, `uvsActIntSellMechos` | `scripts/universe/shop.lua` | planned | 4 |
+| ECO-10 | Live stock exposure and restock | `[ ]` | prepared ActInt lists | `vangers.game.shop`/commands | planned | 4 |
+| ECO-11 | Quests, rewards and rating | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
+| ECO-12 | Tabutasks and cult game rewards | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
+| ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
+| ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
+| ECO-15 | Economy formulas as Lua rules | `[~]` | `core::trade_rules` | `scripts/rules/economy.lua` | `core_shop`, shadow | 3/4 |
+| ECO-16 | Use live RND price words in the shared economy | `[ ]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | planned | 3/4 |
+
+## F. AI and NPC behavior
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
+| AI-02 | Perception and nearest/target queries | `[ ]` | `sensor.cpp`, units | `vangers.ai`/world queries | planned | 5 |
+| AI-03 | Goal, route and mode decisions | `[ ]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` | planned | 5 |
+| AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[ ]` | `uvsVanger::Event` | `scripts/ai/*.lua` | planned | 5 |
+| AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
+| AI-06 | Dolly state machine | `[ ]` | `uvsDolly` | `scripts/universe/dolly.lua` | planned | 5 |
+| AI-07 | Fly farmer state machine | `[ ]` | `uvsFlyFarmer` | `scripts/universe/fly_farmer.lua` | planned | 5 |
+| AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |
+| AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[ ]` | movement/terrain | `vangers.world`/commands | planned | 5 |
+| AI-10 | 1000-NPC replay and AI p99 budget | `[ ]` | none | replay harness | planned | 5/7 |
+
+## G. Player, combat, devices and sensors
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| PLR-01 | Player identity, credits, armor and inventory snapshots | `[x]` | `live_bridge` | `vangers.game.get`/`player` | `script_live_session` | 4 |
+| PLR-02 | Item add/remove commands | `[x]` | `live_commands` | `vangers.game.command` | live tests | 4 |
+| PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
+| PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
+| PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
+| PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
+| PLR-07 | Energy/oxygen/fuel state and commands | `[ ]` | `VangerUnit` | `vangers.player`/items | planned | 5 |
+| PLR-08 | Sensor/trap activation rules | `[ ]` | `sensor.cpp` | `scripts/rules/devices.lua` | planned | 5 |
+| PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
+| PLR-10 | Live movement/order commands | `[ ]` | `ActionDispatcher` | `vangers.commands` | planned | 5 |
+| PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |
+| PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
+
+## H. Dialogs
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| DLG-01 | Dialog logic and phrase selection | `[ ]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` | planned | 6 |
+| DLG-02 | Mood/condition/effect rules | `[ ]` | `diagen.cpp`, quests | dialogs + quests | planned | 6 |
+| DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
+| DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
+| DLG-05 | Snapshot tests for seed/state and localization | `[ ]` | none | Lua/UI tests | planned | 6 |
+
+## I. UI, menus and inventory
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| UI-01 | Live shop data snapshot | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
+| UI-02 | Screen flow and state machine | `[ ]` | `iscreen`/`actint` | `scripts/ui/*.lua` | planned | 6 |
+| UI-03 | TOML static layout pipeline | `[ ]` | `iscreen` layouts | `scripts/ui/layout/*.toml` | planned | 6 |
+| UI-04 | Main menu flow | `[ ]` | `road.cpp`/iscreen | `scripts/ui/main_menu.lua` | planned | 6 |
+| UI-05 | Settings screen | `[ ]` | `iscreen`/`iextern` | `scripts/ui/settings.lua` | planned | 6 |
+| UI-06 | Escave screen | `[ ]` | `iscreen`/actint | `scripts/ui/escave.lua` | planned | 6 |
+| UI-07 | Shop screen | `[ ]` | `actint`/iscreen | `scripts/ui/shop.lua` | planned | 6 |
+| UI-08 | Inventory screen | `[ ]` | `actint`/iscreen | `scripts/ui/inventory.lua` | planned | 6 |
+| UI-09 | Parameters screen | `[ ]` | `actint`/iscreen | `scripts/ui/parameters.lua` | planned | 6 |
+| UI-10 | Dialog screen | `[ ]` | `iscreen`/`diagen` | `scripts/ui/dialogs.lua` | planned | 6 |
+| UI-11 | Results screen | `[ ]` | `iscreen`/`actint` | `scripts/ui/results.lua` | planned | 6 |
+| UI-12 | UI action validation/commands | `[ ]` | numeric callbacks | `vangers.ui`/commands | planned | 6 |
+| UI-13 | UI tests and reference screenshots | `[ ]` | none | UI test harness | planned | 6 |
+| UI-14 | Remove old screen DSL and compiler | `[ ]` | `iscreen` VM/compiler | Legacy removal | planned | 6/7 |
+
+## J. Session flow and RTO
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| SES-01 | Live scripting tick hook | `[x]` | `road.cpp`/`live_bridge` | `world.tick`/live events | live smoke | 4 |
+| SES-02 | Session decision API for screens/load/transitions | `[ ]` | `road.cpp` RTOs | session module TBD | planned | 6/7 |
+| SES-03 | New game -> escave -> exit -> death -> menu refresh | `[ ]` | C++ RTO flow | session decisions | planned | 6/7 |
+| SES-04 | Load/continue/main-menu decisions in Lua | `[ ]` | `road.cpp` | session module TBD | planned | 6/7 |
+| SES-05 | Full-game save/load integration | `[~]` | headless only; live none | game save schema | headless tests | 4/7 |
+| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations | `script_headless` | 4/7 |
+
+## K. Effects and audio
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| FX-01 | Effect request intent API | `[ ]` | `effect.cpp`, renderer | `vangers.fx` | planned | 5/6 |
+| FX-02 | Effect validation/rate limits | `[ ]` | none | `vangers.fx` | planned | 5/6 |
+| AUD-01 | Audio/music/speech request intents | `[ ]` | audio subsystem | `vangers.audio` | planned | 5/6 |
+| AUD-02 | Audio validation/rate limits | `[ ]` | none | `vangers.audio` | planned | 5/6 |
+| FX-03 | Scripts cannot draw/play directly | `[x]` | sandbox has no renderer/audio API | intent-only policy | docs/review | 1/6 |
+
+## L. Network
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| NET-01 | Reject live mutations when `NetworkON` is set | `[x]` | `uvs/live_commands.cpp` | command policy | live tests | 4 |
+| NET-02 | High-level network actions (not sockets) | `[ ]` | `network.cpp` | `vangers.net` | planned | optional |
+| NET-03 | Server-side rule validation with shared Lua | `[ ]` | Rust server/C++ | shared Lua modules via `mlua` | planned | optional |
+| NET-04 | Desync/network regression tests | `[ ]` | existing network tests | replay/net scenarios | partial existing | 7 |
+| NET-05 | Preserve protocol 6 and Rust server compatibility | `[-]` | `network.cpp` | no change | network tests | out |
+
+## M. Persistence, replay and determinism
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| SAVE-01 | `vangers.save` values and `VSS1` format | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
+| SAVE-02 | Headless world save `VANGERS_HEADLESS 4` | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
+| SAVE-03 | Schema/version hooks and migration callbacks | `[ ]` | none | `vangers.save` schema | planned | 2/4 |
+| SAVE-04 | Automatic RNG stream state in save/replay | `[ ]` | manual Lua states | save/replay integration | planned | 2/4 |
+| SAVE-05 | Timer/subscription persistence | `[ ]` | none | save schema | planned | 2 |
+| SAVE-06 | Live script state persistence | `[ ]` | none | game save integration | planned | 4/7 |
+| SAVE-07 | Replay metadata: API version, script hash, seed | `[ ]` | none | replay harness | planned | 2/7 |
+| RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless` | 3 |
+| RPL-02 | C++/Lua differential replay per domain | `[ ]` | none | shadow/replay harness | planned | 3-5 |
+| RPL-03 | Live replay and state hash | `[ ]` | none | live replay | planned | 5/7 |
+| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[ ]` | `RNDVAL`, `NetRnd` | `vangers.rng` mapping | planned | 3-5 |
+
+## N. Mods and content pipeline
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| MOD-01 | `vangers.api_version` and version string | `[x]` | `script_engine.cpp` | `vangers.api`/version | `script_engine` | 2 |
+| MOD-02 | Mod manifest (`mod.toml`) and loader | `[ ]` | none | `mods/<name>/` | planned | 6/7 |
+| MOD-03 | Per-mod isolated environment and safe disable | `[ ]` | none | module loader/policy | planned | 2/6 |
+| MOD-04 | Mod API compatibility/deprecation checks | `[ ]` | none | manifest/API policy | planned | 2/7 |
+| MOD-05 | Mod adds item, quest or screen without rebuild | `[ ]` | none | content pipeline + UI | planned | 6/7 |
+| MOD-06 | Mod signing/trust policy | `[ ]` | none | manifest policy | planned/open | 7 |
+
+## O. Legacy DSL migration
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| LEG-01 | Freeze new features in `iscreen`/`actint` DSLs | `[x]` | policy/docs | none | review | 1 |
+| LEG-02 | Legacy converter `legacy_script_import` | `[ ]` | none | `tools/legacy_script_import` | planned | 6 |
+| LEG-03 | `iscreen` screens as Lua + TOML | `[ ]` | `iscript`/`script` | `scripts/ui` | planned | 6 |
+| LEG-04 | `actint` DSL data/logic conversion | `[ ]` | `ascript`/`ascr_fnc` | Lua data/behavior | planned | 6 |
+| LEG-05 | `actint` runtime event flow in Lua | `[ ]` | `actint.cpp` | `vangers.ui`/events | planned | 6 |
+| LEG-06 | `diagen` logic in Lua | `[ ]` | `diagen.cpp` | `scripts/dialogs` | planned | 6 |
+| LEG-07 | Remove `iscript`, `ascript`, `script_compiler`, `.scb` | `[ ]` | legacy targets | none | planned | 6/7 |
+| LEG-08 | Remove numeric `fncCode`/`eventCode` callbacks | `[ ]` | `ascr_fnc`/`iscr_fnc` | named Lua events | planned | 6 |
+| LEG-09 | Keep legacy flag only for old saves/screens during transition | `[ ]` | none | host policy | planned | 6/7 |
+
+## P. Testing, CI and performance
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| TEST-01 | C++ unit tests for engine, host, handles, commands, save | `[x]` | `tests/script_engine_test` etc. | same | CTest | 1/2 |
+| TEST-02 | Data loader and shadow-rule tests | `[x]` | `tests/script_game_data_test`, `script_rule_shadow_test` | same | CTest | 2/3 |
+| TEST-03 | Headless integration, save/load and replay | `[x]` | `tests/script_headless_test` | same | CTest | 3 |
+| TEST-04 | Live session, inventory and trade tests | `[x]` | `tests/script_live_session_test`, `uvs_live_*` | same | CTest | 4 |
+| TEST-05 | Unit tests for every Lua rule/domain | `[~]` | few parity rules | Lua test suite | partial | 3-6 |
+| TEST-06 | C++/Lua differential tests for every domain | `[ ]` | none | shadow/replay harness | planned | 3-5 |
+| TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
+| TEST-08 | p50/p99/memory/GC benchmark suite | `[ ]` | none | benchmark harness | planned | 7 |
+| TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
+| TEST-10 | Fuzz tests for handles/commands/data | `[ ]` | none | fuzz harness | planned | 7 |
+| TEST-11 | CI runs Lua/headless/replay suites | `[~]` | Windows CTest | full CI | partial | 1/7 |
+| TEST-12 | Modding guide and API docs | `[~]` | current docs | target docs/modding guide | docs present | 7 |
+
+## Q. Out of scope
+
+These rows are intentionally not migration targets. They are listed so the
+checklist is exhaustive about the boundary.
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| OUT-01 | Renderer, UI widgets, fonts, video, animation, camera | `[-]` | renderer/UI | none | n/a | out |
+| OUT-02 | Input, focus, scrolling and platform/window integration | `[-]` | input/platform | none | n/a | out |
+| OUT-03 | Physics, collision, terrain, pathfinding primitives and projectile flight | `[-]` | physics/terrain | none; Lua requests decisions | n/a | out |
+| OUT-04 | Audio/video playback and speech execution | `[-]` | audio/video | intent only (`vangers.audio`) | n/a | out |
+| OUT-05 | Resource loading, file IO and save-file container | `[-]` | resource/IO/save | schema only | n/a | out |
+| OUT-06 | Object pools, lifecycle, serialization and network transport | `[-]` | core/network | none | n/a | out |
+| OUT-07 | Protocol 6 and Rust server wire compatibility | `[-]` | `network.cpp`/Rust server | no protocol change | network tests | out |
+| OUT-08 | Direct C++ pointers, containers or memory access from Lua | `[-]` | all bindings | none | review | out |
+| OUT-09 | New features or extensions in legacy `iscreen`/`actint` DSLs | `[-]` | legacy DSL | none; frozen | review | out |
+| OUT-10 | Porting the game to another engine or browser runtime | `[-]` | platform | none | n/a | out |
+
+## R. Acceptance and release gates
+
+These are not features; they are the gates that make the checklist meaningful.
+They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
+
+| ID | Gate | Status | Evidence | Phase |
+| --- | --- | --- | --- | --- |
+| GATE-01 | At least 80% of decision code in Lua by domain registry | `[ ]` | registry/metrics | 7 |
+| GATE-02 | No new gameplay C++ after Phase 3 except bindings/system | `[ ]` | review/metrics | 3/7 |
+| GATE-03 | No new/modified `.scr`/`.inc` gameplay files | `[ ]` | review | 6/7 |
+| GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[ ]` | benchmark | 7 |
+| GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[ ]` | benchmark | 6/7 |
+| GATE-06 | Deterministic replay with documented cross-platform differences | `[ ]` | replay suite | 7 |
+| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 4/7 |
+| GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
+| GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
+| GATE-10 | Mod can add item/quest/screen without rebuild | `[ ]` | mod example | 7 |
+
+## Current summary
+
+At the snapshot date the checklist has **53 done**, **17 partial**, **112
+planned** and **11 out-of-scope** rows (193 total, including out-of-scope rows
+and acceptance gates). The counts are a quick overview; update them when rows
+change.
+
+- **done:** runtime/sandbox/events/timers/RNG/save, handles/commands, read-only
+  `.prm` data, headless harness, core trade/shop, live snapshots/item
+  commands/trade/stage, basic tests;
+- **partial:** Host API v1, module loading, tick phases, general snapshots and
+  commands, persistence schema, replay, rules/data, universe transitions,
+  economy/quests, player/combat snapshots, live bridge, platform CI;
+- **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
+  session decisions, effects/audio intents, network actions, mods, legacy DSL
+  removal;
+- **out:** renderer, physics, terrain, input, audio/video playback, resource
+  IO, object lifecycle, network transport/protocol 6.
+
+Use the row statuses, not this paragraph, as the authoritative state. When a
+row changes, update its tests and the linked domain summary.

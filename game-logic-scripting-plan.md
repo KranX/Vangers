@@ -1034,6 +1034,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 Обновлено: 2026-12-06.
 
 Матрица целевого покрытия доменов: [`docs/scripting/spec/scope.md`](docs/scripting/spec/scope.md).
+Глобальный чек-лист: [`docs/scripting/spec/checklist.md`](docs/scripting/spec/checklist.md).
 Фазы, shadow-тесты и критерии приёмки: [`docs/scripting/spec/migration.md`](docs/scripting/spec/migration.md).
 
 Сделано в рамках первого инкремента Phase 0/1:
