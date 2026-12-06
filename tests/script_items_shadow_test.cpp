@@ -70,7 +70,11 @@ int main() {
 			"function items_halve(original) items_value = "
 			"vangers.rules.items.halve_scale(original) end; "
 			"function items_weapon(slot_size, candidates) items_weapon_index = "
-			"vangers.rules.items.select_weapon(slot_size, candidates) or 0 end",
+			"vangers.rules.items.select_weapon(slot_size, candidates) or 0 end; "
+			"function items_weapon_rate(power, wait_time) items_value = "
+			"vangers.rules.items.weapon_rate(power, wait_time) end; "
+			"function items_all_empty(empty_slots, occupied_slots) items_value = "
+			"vangers.rules.items.all_guns_empty(empty_slots, occupied_slots) and 1 or 0 end",
 			"item wrappers",
 			&error
 		),
@@ -151,6 +155,46 @@ int main() {
 				actual == expected_index,
 				"select weapon " + call,
 				std::to_string(actual) + " != " + std::to_string(expected_index)
+			);
+		}
+	}
+
+	for (int power : {0, 1, 7, 100, 65535}) {
+		for (int wait_time : {0, 1, 2, 3, 7, 100}) {
+			const int expected = core::WeaponRate(power, wait_time);
+			const std::string call = "items_weapon_rate(" + std::to_string(power) + ", " +
+				std::to_string(wait_time) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "items_value", &actual, &error)) {
+				continue;
+			}
+			Check(
+				actual == static_cast<double>(expected),
+				"weapon rate " + call,
+				std::to_string(actual) + " != " + std::to_string(expected)
+			);
+		}
+	}
+
+	for (int empty_slots = 0; empty_slots <= 5; ++empty_slots) {
+		for (int occupied_slots = 0; occupied_slots <= 5; ++occupied_slots) {
+			const bool expected = core::AllGunsEmpty(empty_slots, occupied_slots);
+			const std::string call = "items_all_empty(" + std::to_string(empty_slots) + ", " +
+				std::to_string(occupied_slots) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "items_value", &actual, &error)) {
+				continue;
+			}
+			Check(
+				(actual != 0.0) == expected,
+				"all guns empty " + call,
+				std::to_string(actual) + " != " + (expected ? "1" : "0")
 			);
 		}
 	}

@@ -40,4 +40,15 @@ int SelectWeapon(int slot_size, const WeaponCandidate *candidates, int count) {
 	return selected;
 }
 
+int WeaponRate(int power, int wait_time) {
+	if (wait_time == 0) {
+		return power;
+	}
+	return power / wait_time;
+}
+
+bool AllGunsEmpty(int empty_slots, int occupied_slots) {
+	return empty_slots == occupied_slots;
+}
+
 } // namespace vangers::core

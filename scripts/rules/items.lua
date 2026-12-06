@@ -64,3 +64,21 @@ end
 function vangers.rules.items.halve_scale(original_scale_size)
 	return original_scale_size // 2
 end
+
+-- Per-tick weapon contribution: power divided by wait time, or the plain
+-- power when there is no wait time.
+function vangers.rules.items.weapon_rate(power, wait_time)
+	assert(math.type(power) == "integer", "power must be an integer")
+	assert(math.type(wait_time) == "integer", "wait_time must be an integer")
+	if wait_time == 0 then
+		return power
+	end
+	return power // wait_time
+end
+
+-- Legacy LowAmmo latch: every occupied gun slot is empty.
+function vangers.rules.items.all_guns_empty(empty_slots, occupied_slots)
+	assert(math.type(empty_slots) == "integer", "empty_slots must be an integer")
+	assert(math.type(occupied_slots) == "integer", "occupied_slots must be an integer")
+	return empty_slots == occupied_slots
+end

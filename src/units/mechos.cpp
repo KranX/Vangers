@@ -12858,7 +12858,7 @@ void VangerUnit::CheckAmmo(void) {
 		};
 	};
 
-	if (s1 == s2)
+	if (vangers::core::AllGunsEmpty(s1, s2))
 		LowAmmo = 1;
 };
 
@@ -12906,10 +12906,7 @@ void VangerUnit::WeaponGenerator(void) {
 			}
 			if (pp) {
 				GunSlotData[ItemMatrix->nSlot[i]].OpenGun(pp);
-				if (pp->pData->WaitTime)
-					WeaponDelta += pp->pData->Power / pp->pData->WaitTime;
-				else
-					WeaponDelta += pp->pData->Power;
+				WeaponDelta += vangers::core::WeaponRate(pp->pData->Power, pp->pData->WaitTime);
 				d = (int)round(pp->pData->LifeTime * XTCORE_FRAME_NORMAL * pp->pData->Speed);
 				if (d < AttackRadius)
 					AttackRadius = d;
@@ -13122,10 +13119,7 @@ int VangerUnit::GetAllert(VangerUnit *p) {
 	for (i = 0; i < p->ItemMatrix->NumSlot; i++) {
 		gs = &(p->GunSlotData[p->ItemMatrix->nSlot[i]]);
 		if (gs->pData) {
-			if (gs->pData->WaitTime)
-				s += gs->pData->Power / gs->pData->WaitTime;
-			else
-				s += gs->pData->Power;
+			s += vangers::core::WeaponRate(gs->pData->Power, gs->pData->WaitTime);
 		};
 	};
 
@@ -13151,10 +13145,7 @@ void VangerUnit::GetWeaponDelta(void) {
 	for (i = 0; i < ItemMatrix->NumSlot; i++) {
 		gs = &(GunSlotData[ItemMatrix->nSlot[i]]);
 		if (gs->pData) {
-			if (gs->pData->WaitTime)
-				s += gs->pData->Power / gs->pData->WaitTime;
-			else
-				s += gs->pData->Power;
+			s += vangers::core::WeaponRate(gs->pData->Power, gs->pData->WaitTime);
 		};
 	};
 	WeaponDelta = s;

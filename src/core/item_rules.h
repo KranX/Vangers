@@ -20,6 +20,13 @@ struct WeaponCandidate {
 // same power. Returns the selected index or -1.
 int SelectWeapon(int slot_size, const WeaponCandidate *candidates, int count);
 
+// Per-tick weapon contribution: power / wait_time, or plain power when the
+// wait time is zero.
+int WeaponRate(int power, int wait_time);
+
+// Legacy LowAmmo latch: true when every occupied gun slot is empty.
+bool AllGunsEmpty(int empty_slots, int occupied_slots);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_ITEM_RULES_H

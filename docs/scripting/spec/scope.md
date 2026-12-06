@@ -438,12 +438,14 @@ branch, not the desired end state.
 **Current:**
 
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
+- weapon aggregate rate and the all-slots-empty low-ammo latch shared by
+  `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
 - trap trigger and falloff impulse rules in Lua (`rules/devices.lua`);
 - door, tiristor, impulse and sign-play latches, cyclic delay/mode and
   elevator/escave center rules in `core/sensor_rules` and `rules/devices.lua`;
 - live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;
-- no weapon/device/energy commands.
+- no weapon/device fire or equip commands.
 
 **Missing:**
 
