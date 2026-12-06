@@ -546,14 +546,33 @@ void iInit(void) {
 	iScreenLog = 1;
 }
 
-void set_mouse(void) {
-	XGR_MouseInit(XGR_MAXX / 2, XGR_MAXY / 2, MouseSizeX, MouseSizeY, MouseSize, MouseFrames);
+static void set_mouse_impl(bool preserve_state) {
+	const bool was_init = preserve_state && (XGR_MouseObj.flags & XGM_INIT) != 0;
+	const bool was_visible = (XGR_MouseObj.flags & XGM_VISIBLE) != 0;
+	int x = XGR_MAXX / 2;
+	int y = XGR_MAXY / 2;
+	if (was_init) {
+		x = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+		y = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
+	}
+
+	XGR_MouseInit(x, y, MouseSizeX, MouseSizeY, MouseSize, MouseFrames);
 
 	XGR_MouseSetSpot(MouseSizeX / 2, 0);
+	XGR_MouseSetPos(x, y);
 	XGR_MouseSetSeq(0, 0, XGM_NONE, 0);
+	if (was_init && !was_visible) {
+		XGR_MouseHide();
+	}
 
+	iMouseX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
 	iMouseLPressFlag = 0;
 	iMouseRPressFlag = 0;
+}
+
+void set_mouse(void) {
+	set_mouse_impl(false);
 }
 
 // TEST stalkerg
@@ -1332,7 +1351,7 @@ void i_change_res(void) {
 		if(XGR_ReInit(640,480,emode)) ErrH.Abort("Error video initialization");
 	}*/
 	XGR_Flip();
-	set_mouse();
+	set_mouse_impl(true);
 }
 
 void iSecondInit(void) {
