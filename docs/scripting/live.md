@@ -98,7 +98,7 @@ counters through `vangers.save`; it does not change the game.
 `script_live_session` exercises the session and Lua API without the game:
 
 ```sh
-ctest --test-dir build -R '^script_live_session$' --output-on-failure
+ctest --test-dir build -R '^(script_live_session|uvs_live_inventory)$' --output-on-failure
 ```
 
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
