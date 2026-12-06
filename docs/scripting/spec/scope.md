@@ -311,6 +311,9 @@ branch, not the desired end state.
 - tabutask kill/shot/race matchers, delivery completion, sale luck, counters,
   harvest/race finish placement and cult-game reward helpers shared by
   `core/quest_rules` and `scripts/universe/quests.lua`;
+- cirt container sale scoring (good/bad nibbles, current-cycle doubling,
+  abort-status suppression) shared by `core::ScoreCirtContainer` and
+  `scripts/universe/bunch.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - live shop snapshots expose per-item/mech stock counts and mech slots;

@@ -1,4 +1,5 @@
 #include "core/bunch_rules.h"
+#include "core/universe.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
@@ -51,6 +52,18 @@ std::string LuaFlags(const std::vector<bool> &unavailable) {
 	return text;
 }
 
+std::string LuaInts(const std::vector<int> &values) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (i > 0) {
+			text += ",";
+		}
+		text += std::to_string(values[i]);
+	}
+	text += "}";
+	return text;
+}
+
 } // namespace
 
 int main() {
@@ -79,7 +92,12 @@ int main() {
 			"bunch_goods = r.change_goods and 1 or 0 "
 			"bunch_begin = r.begin_game and 1 or 0 end; "
 			"function bunch_decay(q, current, counter, time) bunch_value = "
-			"vangers.universe.bunch.cirt_decay(q, current, 0, counter, time) end",
+			"vangers.universe.bunch.cirt_decay(q, current, 0, counter, time) end; "
+			"function bunch_score(p1, p2, stages, current, count, abort) "
+			"local s = vangers.universe.bunch.score_cirt(p1, p2, stages, current, "
+			"count, abort) bunch_good = s.good bunch_bad = s.bad "
+			"bunch_cool = s.cool_index bunch_strength = s.strength "
+			"bunch_accepted = s.accepted and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -319,6 +337,76 @@ int main() {
 						"bunch cirt decay " + call,
 						std::to_string(actual) + " != " + std::to_string(expected)
 					);
+				}
+			}
+		}
+	}
+
+	const std::vector<std::vector<int>> stage_sets = {
+		{},
+		{0},
+		{0, 1},
+		{1, 2, 0},
+		{3, 1},
+		{2},
+	};
+	const auto pack = [](int a, int b, int c, int d) {
+		return (a << 3) | (b << 6) | (c << 9) | (d << 12);
+	};
+	const std::vector<int> param1_values = {
+		0,
+		pack(1, 2, 3, 4),
+		pack(7, 7, 7, 7),
+		pack(2, 5, 1, 7),
+		0x7FFFFFFF,
+		-1,
+	};
+	for (const std::vector<int> &stages : stage_sets) {
+		for (int current : {0, 1, 2, 3}) {
+			for (int count : {3, 4, 5}) {
+				for (int param2 = 0; param2 < 16; ++param2) {
+					for (int param1 : param1_values) {
+						for (bool abort : {false, true}) {
+							const core::CirtContainerScore expected =
+								core::ScoreCirtContainer(
+									param1,
+									param2,
+									stages.data(),
+									static_cast<int>(stages.size()),
+									current,
+									count,
+									abort
+								);
+							const std::string call = "bunch_score(" +
+								std::to_string(param1) + ", " + std::to_string(param2) +
+								", " + LuaInts(stages) + ", " + std::to_string(current) +
+								", " + std::to_string(count) + ", " +
+								(abort ? "true" : "false") + ")";
+							if (!Call(engine, call, &error)) {
+								continue;
+							}
+							double actual_good = 0;
+							double actual_bad = 0;
+							double actual_cool = 0;
+							double actual_strength = 0;
+							double actual_accepted = 0;
+							if (!Eval(engine, "bunch_good", &actual_good, &error) ||
+								!Eval(engine, "bunch_bad", &actual_bad, &error) ||
+								!Eval(engine, "bunch_cool", &actual_cool, &error) ||
+								!Eval(engine, "bunch_strength", &actual_strength, &error) ||
+								!Eval(engine, "bunch_accepted", &actual_accepted, &error)) {
+								continue;
+							}
+							Check(
+								actual_good == expected.good &&
+									actual_bad == expected.bad &&
+									actual_cool == expected.cool_index &&
+									actual_strength == expected.strength &&
+									(actual_accepted != 0.0) == expected.accepted,
+								"cirt score shadow " + call
+							);
+						}
+					}
 				}
 			}
 		}

@@ -112,3 +112,77 @@ function vangers.universe.bunch.cirt_decay(cirt_q, current_stage, stage, counter
 	end
 	return cirt_q
 end
+
+-- Scores one cirt container for sale. Stage dolly indices are zero-based;
+-- indices 1..dolly_index_count-1 can count as bad (index 0 never does).
+function vangers.universe.bunch.score_cirt(
+	param1,
+	param2,
+	stage_dolly_indices,
+	current_dolly_index,
+	dolly_index_count,
+	abort_on_good
+)
+	assert(math.type(param1) == "integer", "param1 must be an integer")
+	assert(math.type(param2) == "integer", "param2 must be an integer")
+	assert(type(stage_dolly_indices) == "table", "stage_dolly_indices must be a table")
+	assert(math.type(current_dolly_index) == "integer", "current index must be an integer")
+	assert(math.type(dolly_index_count) == "integer", "dolly index count must be an integer")
+	assert(type(abort_on_good) == "boolean", "abort_on_good must be a boolean")
+
+	local score = {
+		good = 0,
+		bad = 0,
+		cool_index = 0,
+		strength = 0,
+		accepted = false,
+	}
+	if param2 == 0 then
+		return score
+	end
+
+	local best_good = 0
+	local best_bad = 0
+	local cool_index = 0
+	local remaining = param2
+	for i = 1, #stage_dolly_indices do
+		local index = stage_dolly_indices[i]
+		if ((1 << index) & remaining) ~= 0 then
+			local nibble = (param1 >> (index * 3)) & 7
+			if best_good < nibble then
+				best_good = nibble
+				cool_index = index
+			end
+			remaining = remaining ~ (1 << index)
+		end
+	end
+
+	if remaining ~= 0 then
+		for i = 1, dolly_index_count - 1 do
+			if ((1 << i) & remaining) ~= 0 then
+				local nibble = (param1 >> (i * 3)) & 7
+				if best_bad < nibble then
+					best_bad = nibble
+				end
+			end
+		end
+	end
+
+	if abort_on_good and best_good >= best_bad and best_good > 0 then
+		return score
+	end
+	if best_good >= best_bad and best_good > 0 then
+		score.cool_index = cool_index
+		score.strength = (param1 >> (cool_index * 3)) & 7
+		if cool_index == current_dolly_index then
+			score.good = 2 * score.strength
+		else
+			score.good = score.strength
+		end
+		score.accepted = true
+		return score
+	end
+
+	score.bad = best_bad
+	return score
+end

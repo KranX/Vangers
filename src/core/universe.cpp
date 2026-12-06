@@ -180,6 +180,67 @@ int DollyCirtStrength(
 	return band << (dolly_index * 3);
 }
 
+CirtContainerScore ScoreCirtContainer(
+	int param1,
+	int param2,
+	const int *stage_dolly_indices,
+	int stage_count,
+	int current_dolly_index,
+	int dolly_index_count,
+	bool abort_on_good
+) {
+	CirtContainerScore score;
+	if (param2 == 0) {
+		return score;
+	}
+
+	int best_good = 0;
+	int best_bad = 0;
+	int cool_index = 0;
+	int remaining = param2;
+
+	if (stage_dolly_indices != nullptr) {
+		for (int i = 0; i < stage_count; ++i) {
+			const int index = stage_dolly_indices[i];
+			if ((1 << index) & remaining) {
+				const int nibble = (param1 >> (index * 3)) & 7;
+				if (best_good < nibble) {
+					best_good = nibble;
+					cool_index = index;
+				}
+				remaining ^= (1 << index);
+			}
+		}
+	}
+
+	if (remaining) {
+		for (int i = 1; i < dolly_index_count; ++i) {
+			if ((1 << i) & remaining) {
+				const int nibble = (param1 >> (i * 3)) & 7;
+				if (best_bad < nibble) {
+					best_bad = nibble;
+				}
+			}
+		}
+	}
+
+	if (abort_on_good && best_good >= best_bad && best_good > 0) {
+		return score;
+	}
+
+	if (best_good >= best_bad && best_good > 0) {
+		score.cool_index = cool_index;
+		score.strength = (param1 >> (cool_index * 3)) & 7;
+		score.good =
+			cool_index == current_dolly_index ? 2 * score.strength : score.strength;
+		score.accepted = true;
+		return score;
+	}
+
+	score.bad = best_bad;
+	return score;
+}
+
 FlyFarmerStep AdvanceFlyFarmer(
 	int x,
 	int y,

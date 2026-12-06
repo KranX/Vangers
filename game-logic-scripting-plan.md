@@ -1296,6 +1296,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::BunchCirtDecay` + `universe/bunch.lua`: halving cirt-очереди
   неактивных стадий по `counter % time`; `script_bunch_shadow`; остальные
   bunch callbacks остаются C++.
+- [x] `core::ScoreCirtContainer` + `universe/bunch.lua`: good/bad nibbles,
+  выбор cool_index, удвоение на текущей стадии и dgAbortStatus;
+  `script_bunch_shadow`; обновление cirtQ/GamerCirt остаётся C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.

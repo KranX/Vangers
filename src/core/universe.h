@@ -180,6 +180,27 @@ int DollyCirtStrength(
 	int dolly_index
 );
 
+// One cirt container sold in an escave. Stage dolly indices are zero-based and
+// `dolly_index_count` is the legacy DollyIndex (indices 1..count-1 can count as
+// bad). `abort_on_good` maps dgAbortStatus.
+struct CirtContainerScore {
+	int good = 0;
+	int bad = 0;
+	int cool_index = 0;
+	int strength = 0;
+	bool accepted = false;
+};
+
+CirtContainerScore ScoreCirtContainer(
+	int param1,
+	int param2,
+	const int *stage_dolly_indices,
+	int stage_count,
+	int current_dolly_index,
+	int dolly_index_count,
+	bool abort_on_good
+);
+
 constexpr int kFlyFarmerFirstTime = 200;
 constexpr int kFlyFarmerLive = 5400;
 constexpr int kFlyCornDelta = 512;

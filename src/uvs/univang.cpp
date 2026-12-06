@@ -25,6 +25,8 @@
 #include "../common.h"
 #include "../network.h"
 
+#include <vector>
+
 #include "core/bunch_rules.h"
 #include "core/shop_rules.h"
 #include "core/universe.h"
@@ -7153,14 +7155,10 @@ void uvsVanger::gatherCirt(int x, int y, int &p1, int &p2) {
 int uvsVanger::sellCirt(void) {
 	int i = 0;
 	int have_full = 0;
-	int tmp_good = 0;
-	int tmp_bad = 0;
 
 	int tmp_total_good = 0;
 	int tmp_total_bad = 0;
 
-	int last_param2;
-	int cool_index = 0;
 	uvsActInt *pa = GGamer;
 
 	uvsItem *pi;
@@ -7170,63 +7168,43 @@ int uvsVanger::sellCirt(void) {
 	GamerResult.cirt_bad = -1;
 	GamerResult.cirt_good = -1;
 
-	while (pi) {
-		tmp_good = 0;
-		tmp_bad = 0;
-		last_param2 = pi->param2;
+	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(pb->cycleN));
+	for (int stage = 0; stage < pb->cycleN; ++stage) {
+		stage_dolly_indices[static_cast<std::size_t>(stage)] =
+			pb->cycleTable[stage].Pdolly->gIndex;
+	}
+	const int current_dolly_index = pb->cycleTable[pb->currentStage].Pdolly->gIndex;
 
+	while (pi) {
 		if (pi->param2) {
 			have_full = 1;
 
-			for (i = 0; i < pb->cycleN; i++) {
-				// if( ((1 << (pb -> cycleTable[i].Pdolly -> gIndex)) & pi -> param2) && ((pi ->
-				// param1 >> (pb -> cycleTable[i].Pdolly -> gIndex*2)) & 3)) {
-				if (((1 << (pb->cycleTable[i].Pdolly->gIndex)) & last_param2)) {
-					if (tmp_good < ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7)) {
-						tmp_good = ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7);
-						cool_index = pb->cycleTable[i].Pdolly->gIndex;
-					}
-					last_param2 ^= (1 << (pb->cycleTable[i].Pdolly->gIndex));
-				}
-			} //  end for j
+			const vangers::core::CirtContainerScore score =
+				vangers::core::ScoreCirtContainer(
+					pi->param1,
+					pi->param2,
+					stage_dolly_indices.data(),
+					pb->cycleN,
+					current_dolly_index,
+					DollyIndex,
+					dgAbortStatus != 0
+				);
 
-			if (last_param2)
-				for (i = 1; i < DollyIndex; i++) {
-					if ((1 << i) & last_param2) {
-						if (tmp_bad < ((pi->param1 >> (i * 3)) & 7))
-							tmp_bad = ((pi->param1 >> (i * 3)) & 7);
-					}
-				}
-
-			if (dgAbortStatus && tmp_good >= tmp_bad && tmp_good > 0) {
-				tmp_good = 0;
-				tmp_bad = 0;
-			}
-
-			if (tmp_good >= tmp_bad && tmp_good > 0) {
-				tmp_good = 0;
-
-				//			if(cool_index == -1) ErrH.Abort("uvsVanger::sellCirt - good cirt not
-				// found but it have");
-
-				if (cool_index == pb->cycleTable[pb->currentStage].Pdolly->gIndex) {
-					tmp_good += 2 * ((pi->param1 >> (cool_index * 3)) & 7);
-				} else {
-					tmp_good += ((pi->param1 >> (cool_index * 3)) & 7);
-				}
-
+			if (score.accepted) {
 				for (i = 0; i < pb->cycleN; i++)
-					if (cool_index == pb->cycleTable[i].Pdolly->gIndex)
+					if (score.cool_index == pb->cycleTable[i].Pdolly->gIndex)
 						break;
 
-				pb->cycleTable[i].cirtQ += (((pi->param1 >> (cool_index * 3)) & 7));
+				if (i < pb->cycleN) {
+					pb->cycleTable[i].cirtQ += score.strength;
 
-				if (pb->cycleTable[i].cirtQ >= pb->cycleTable[i].cirtMAX) {
-					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_CYCLE, i + 1);
+					if (pb->cycleTable[i].cirtQ >= pb->cycleTable[i].cirtMAX) {
+						uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_CYCLE, i + 1);
+					}
+
+					pb->cycleTable[i].GamerCirt += score.strength;
 				}
-
-				pb->cycleTable[i].GamerCirt += (((pi->param1 >> (cool_index * 3)) & 7));
-				tmp_total_good += tmp_good;
+				tmp_total_good += score.good;
 
 				uvs_aciChangeOneItem(
 					uvsItemTable[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeFull,
@@ -7248,10 +7226,10 @@ int uvsVanger::sellCirt(void) {
 				pi->param1 = 0;
 				pi->param2 = 0;
 			} else {
-				tmp_total_bad += tmp_bad;
+				tmp_total_bad += score.bad;
 
-				if (tmp_bad > 0)
-					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, tmp_bad);
+				if (score.bad > 0)
+					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, score.bad);
 			}
 		}
 
