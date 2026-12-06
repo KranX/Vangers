@@ -79,6 +79,35 @@ HarvestFinishUpdate ApplyHarvestFinish(
 	bool is_ogorod
 );
 
+// End-of-race placement update. `has_goods` is the accepted delivery branch;
+// `bzone_no_goods` is the legacy B-Zone flag-only branch. Town checks are
+// passed as booleans so core stays renderer/data-free.
+struct RaceFinishUpdate {
+	int result = 0;
+	int total = 0;
+	int first = 0;
+	int luck = 0;
+	int all = 0;
+	bool accepted = false;
+	bool counted_total = false;
+	int last_game_type = 0;
+	bool clear_get_eleech = false;
+	int luck_message = 0;
+};
+
+RaceFinishUpdate ApplyRaceFinish(
+	bool has_goods,
+	bool bzone_no_goods,
+	bool is_podish,
+	bool is_bzone,
+	bool get_eleech,
+	int result,
+	int total,
+	int first,
+	int luck,
+	int all
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_QUEST_RULES_H

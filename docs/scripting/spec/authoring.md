@@ -369,7 +369,7 @@ to the Lua path. The current examples are:
 - `scripts/universe/world_items.lua` — world item stack count and escave/spot
   placement;
 - `scripts/universe/quests.lua` — tabutask kill masks/luck/counters and
-  cult-game harvest/race rewards including the finish placement update.
+  cult-game harvest/race rewards including finish placement updates.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.

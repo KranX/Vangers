@@ -5504,7 +5504,38 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			(uvsItemTable[pg -> GoodsTypeEnd] -> sell_price*((uvsSpot*)(pg -> townEnd)) -> Pshop ->
 			Price[pg -> GoodsTypeEnd])/100;*/
 #endif
-			pg->result++;
+			const bool is_podish = !strcmp(nn, "Podish");
+			const bool is_bzone = !strcmp(nn, "B-Zone");
+			const vangers::core::RaceFinishUpdate finish =
+				vangers::core::ApplyRaceFinish(
+					true,
+					false,
+					is_podish,
+					is_bzone,
+					GamerResult.get_eleech != 0,
+					pg->result,
+					pg->total,
+					pg->first,
+					GamerResult.luck,
+					pg->all
+				);
+			pg->result = finish.result;
+			pg->total = finish.total;
+			pg->first = finish.first;
+			pg->all = finish.all;
+			GamerResult.luck = finish.luck;
+			if (finish.last_game_type != 0) {
+				GamerResult.last_game_type = finish.last_game_type;
+			}
+			if (finish.clear_get_eleech) {
+				GamerResult.get_eleech = 0;
+			}
+			if (finish.counted_total) {
+				GamerResult.game_total = finish.total;
+			}
+			if (finish.luck_message != 0) {
+				ShowLuckMessage(finish.luck_message);
+			}
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\t in " < nn < " with result " <= pg->result < " <- GAMER FINISH   from " <=
@@ -5514,41 +5545,29 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 				UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeEnd
 			);
 
-			if (pg->result == 1) {
-				const int gained = pg->total - pg->first;
-				GamerResult.luck =
-					vangers::core::ApplyLuckWin(GamerResult.luck, pg->total, pg->first);
-				if ((pg->total > 0) && (gained > 0))
-					ShowLuckMessage(gained);
-
-				pg->first++;
-			}
-
-			if (pg->result <= V_RACE_VANGER) {
-#ifdef _ROAD_
-				// aciCurCredits += BONUS[pg -> result-1];
-#endif
-				if (!strcmp(nn, "Podish") && GamerResult.get_eleech) {
-					GamerResult.last_game_type = UVS_GAME_ID::ELEECH;
-					// GamerResult.game_elr_result += GAME_RAITING[ pg -> result-1];
-					GamerResult.get_eleech = 0;
-				} else if (!strcmp(nn, "B-Zone"))
-					GamerResult.last_game_type = UVS_GAME_ID::WEEZYK;
-				// GamerResult.game_zyk_result += GAME_RAITING[ pg -> result-1];
-
-				GamerResult.game_total = ++pg->total;
-			} //  end if
-
-			pg->all++;
-
-			if (pg->total <= pg->result && pg->result > 1) {
-				GamerResult.luck = vangers::core::ApplyLuckPenalty(GamerResult.luck, 5);
-				ShowLuckMessage(-5);
-			}
 			return (pg->result);
 		} else if (!strcmp(nn, "B-Zone") && pg->flag) {
-			GamerResult.last_game_type = UVS_GAME_ID::WEEZYK;
-			GamerResult.game_total = ++pg->total;
+			const vangers::core::RaceFinishUpdate finish =
+				vangers::core::ApplyRaceFinish(
+					false,
+					true,
+					false,
+					true,
+					false,
+					pg->result,
+					pg->total,
+					pg->first,
+					GamerResult.luck,
+					pg->all
+				);
+			pg->total = finish.total;
+			pg->first = finish.first;
+			pg->all = finish.all;
+			GamerResult.luck = finish.luck;
+			GamerResult.last_game_type = finish.last_game_type;
+			if (finish.counted_total) {
+				GamerResult.game_total = finish.total;
+			}
 			return (pg->result);
 		} //  end if (pi)
 	} //  end if (pi)

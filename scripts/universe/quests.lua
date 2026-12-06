@@ -151,6 +151,81 @@ local function apply_luck_penalty(luck, amount)
 	return luck
 end
 
+-- End-of-race placement update. Mirrors core::ApplyRaceFinish; the caller
+-- handles item deletion and the credit refund.
+function quests.race_finish(
+	has_goods,
+	bzone_no_goods,
+	is_podish,
+	is_bzone,
+	get_eleech,
+	race_result,
+	total,
+	first,
+	luck,
+	all
+)
+	assert(type(has_goods) == "boolean", "has_goods must be a boolean")
+	assert(type(bzone_no_goods) == "boolean", "bzone_no_goods must be a boolean")
+	assert(type(is_podish) == "boolean", "is_podish must be a boolean")
+	assert(type(is_bzone) == "boolean", "is_bzone must be a boolean")
+	assert(type(get_eleech) == "boolean", "get_eleech must be a boolean")
+	assert(math.type(race_result) == "integer", "race result must be an integer")
+	assert(math.type(total) == "integer", "total must be an integer")
+	assert(math.type(first) == "integer", "first must be an integer")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(all) == "integer", "all must be an integer")
+
+	local update = {
+		result = race_result,
+		total = total,
+		first = first,
+		luck = luck,
+		all = all,
+		accepted = false,
+		counted_total = false,
+		last_game_type = 0,
+		clear_get_eleech = false,
+		luck_message = 0,
+	}
+	if not has_goods then
+		if bzone_no_goods then
+			update.total = total + 1
+			update.counted_total = true
+			update.last_game_type = 4
+			update.accepted = true
+		end
+		return update
+	end
+
+	update.result = race_result + 1
+	if update.result == 1 then
+		local gained = total - first
+		update.luck = apply_luck_win(luck, total, first)
+		if total > 0 and gained > 0 then
+			update.luck_message = gained
+		end
+		update.first = first + 1
+	end
+	if update.result <= 6 then
+		if is_podish and get_eleech then
+			update.last_game_type = 1
+			update.clear_get_eleech = true
+		elseif is_bzone then
+			update.last_game_type = 4
+		end
+		update.total = total + 1
+		update.counted_total = true
+	end
+	update.all = all + 1
+	if update.total <= update.result and update.result > 1 then
+		update.luck = apply_luck_penalty(update.luck, 5)
+		update.luck_message = -5
+	end
+	update.accepted = true
+	return update
+end
+
 -- End-of-harvest placement update. Mirrors core::ApplyHarvestFinish.
 function quests.harvest_finish(place, total, first, luck, all, is_lampasso, is_ogorod)
 	assert(math.type(place) == "integer", "place must be an integer")

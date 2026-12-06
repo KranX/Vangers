@@ -351,6 +351,149 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function quest_race_finish(has_goods, bzone, podish, is_bzone, eleech, "
+			"result, total, first, luck, all) local r = "
+			"vangers.universe.quests.race_finish(has_goods, bzone, podish, is_bzone, "
+			"eleech, result, total, first, luck, all) race_result = r.result "
+			"race_total = r.total race_first = r.first race_luck = r.luck "
+			"race_all = r.all race_accepted = r.accepted and 1 or 0 "
+			"race_counted = r.counted_total and 1 or 0 "
+			"race_game_type = r.last_game_type "
+			"race_clear_eleech = r.clear_get_eleech and 1 or 0 "
+			"race_message = r.luck_message end",
+			"race finish wrapper",
+			&error
+		),
+		"define race finish wrapper",
+		error
+	);
+	for (bool has_goods : {false, true}) {
+		for (bool bzone_no_goods : {false, true}) {
+			for (bool is_podish : {false, true}) {
+				for (bool is_bzone : {false, true}) {
+					for (bool get_eleech_goods : {false, true}) {
+						for (int race_result : {0, 1, 5, 6, 7}) {
+							for (int total : {0, 1, 5}) {
+								for (int first : {0, 1}) {
+									for (int luck : {0, 100}) {
+										const core::RaceFinishUpdate expected =
+											core::ApplyRaceFinish(
+												has_goods,
+												bzone_no_goods,
+												is_podish,
+												is_bzone,
+												get_eleech_goods,
+												race_result,
+												total,
+												first,
+												luck,
+												0
+											);
+										const std::string call = "quest_race_finish(" +
+											Boolean(has_goods) + ", " +
+											Boolean(bzone_no_goods) + ", " +
+											Boolean(is_podish) + ", " +
+											Boolean(is_bzone) + ", " +
+											Boolean(get_eleech_goods) + ", " +
+											Integer(race_result) + ", " + Integer(total) +
+											", " + Integer(first) + ", " + Integer(luck) +
+											", 0)";
+										if (!engine.LoadString(call, "race finish", &error)) {
+											Check(false, "call " + call, error);
+											continue;
+										}
+										double actual_result = 0;
+										double actual_total = 0;
+										double actual_first = 0;
+										double actual_luck = 0;
+										double actual_all = 0;
+										double actual_accepted = 0;
+										double actual_counted = 0;
+										double actual_game_type = 0;
+										double actual_clear = 0;
+										double actual_message = 0;
+										std::string eval_error;
+										if (!engine.EvaluateNumber(
+												"race_result",
+												&actual_result,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_total",
+												&actual_total,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_first",
+												&actual_first,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_luck",
+												&actual_luck,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_all",
+												&actual_all,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_accepted",
+												&actual_accepted,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_counted",
+												&actual_counted,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_game_type",
+												&actual_game_type,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_clear_eleech",
+												&actual_clear,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"race_message",
+												&actual_message,
+												&eval_error
+											)) {
+											Check(false, "evaluate " + call, eval_error);
+											continue;
+										}
+										Check(
+											actual_result == expected.result &&
+												actual_total == expected.total &&
+												actual_first == expected.first &&
+												actual_luck == expected.luck &&
+												actual_all == expected.all &&
+												(actual_accepted != 0.0) == expected.accepted &&
+												(actual_counted != 0.0) ==
+													expected.counted_total &&
+												actual_game_type ==
+													expected.last_game_type &&
+												(actual_clear != 0.0) ==
+													expected.clear_get_eleech &&
+												actual_message == expected.luck_message,
+											"race finish shadow " + call
+										);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

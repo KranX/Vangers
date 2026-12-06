@@ -137,4 +137,61 @@ HarvestFinishUpdate ApplyHarvestFinish(
 	return result;
 }
 
+RaceFinishUpdate ApplyRaceFinish(
+	bool has_goods,
+	bool bzone_no_goods,
+	bool is_podish,
+	bool is_bzone,
+	bool get_eleech,
+	int result,
+	int total,
+	int first,
+	int luck,
+	int all
+) {
+	RaceFinishUpdate update;
+	update.result = result;
+	update.total = total;
+	update.first = first;
+	update.luck = luck;
+	update.all = all;
+
+	if (!has_goods) {
+		if (bzone_no_goods) {
+			update.total = total + 1;
+			update.counted_total = true;
+			update.last_game_type = GameRewardWeezyk;
+			update.accepted = true;
+		}
+		return update;
+	}
+
+	++update.result;
+	if (update.result == 1) {
+		const int gained = total - first;
+		update.luck = ApplyLuckWin(luck, total, first);
+		if (total > 0 && gained > 0) {
+			update.luck_message = gained;
+		}
+		++update.first;
+	}
+	if (update.result <= kVraceVanger) {
+		if (is_podish && get_eleech) {
+			update.last_game_type = GameRewardEleech;
+			update.clear_get_eleech = true;
+		} else if (is_bzone) {
+			update.last_game_type = GameRewardWeezyk;
+		}
+		++update.total;
+		update.counted_total = true;
+	}
+	++update.all;
+	if (update.total <= update.result && update.result > 1) {
+		update.luck = ApplyLuckPenalty(update.luck, 5);
+		update.luck_message = -5;
+	}
+	update.accepted = true;
+	return update;
+}
+
 } // namespace vangers::core
