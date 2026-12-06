@@ -415,7 +415,10 @@ branch, not the desired end state.
   gamer branches, status and timer choices);
 - bunch-slave escave/spot sleeping decisions shared by
   `core::DecideBunchSlaveEscave`/`DecideBunchSlaveSpot` and
-  `scripts/universe/vanger.lua`, with caller-side RND short-circuits.
+  `scripts/universe/vanger.lua`, with caller-side RND short-circuits;
+- caravan/ranger/thief escave/spot sleeping decisions shared by
+  `core::DecideCaravanEscave`/`DecideCaravanSpot` and the same Lua module,
+  including thief-event rolls and thief-shape skips.
 
 **Missing:**
 

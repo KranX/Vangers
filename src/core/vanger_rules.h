@@ -97,6 +97,42 @@ enum class BunchSlaveSpotAction {
 
 BunchSlaveSpotAction DecideBunchSlaveSpot(bool game_soon, bool wait_roll_zero, bool game_now);
 
+// Caravan/ranger/thief sleeping decisions. Thieves skip the two thief-event
+// rolls; callers only evaluate each RND when the preceding branch is not taken.
+enum class CaravanEscaveAction {
+	None,
+	Wait,
+	AddToGame,
+	Thief,
+	ThiefShop,
+	GoFromEscave,
+	GoNewEscave,
+};
+
+CaravanEscaveAction DecideCaravanEscave(
+	bool thief_shape,
+	bool game_soon,
+	bool game_now,
+	bool thief_roll_zero,
+	bool shop_roll_zero,
+	bool go_out_roll_zero
+);
+
+enum class CaravanSpotAction {
+	None,
+	Wait,
+	AddToGame,
+	ThiefFromSpot,
+	GoFromSpot,
+};
+
+CaravanSpotAction DecideCaravanSpot(
+	bool thief_shape,
+	bool game_soon,
+	bool game_now,
+	bool thief_roll_zero
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

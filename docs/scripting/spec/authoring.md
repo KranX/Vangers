@@ -380,8 +380,8 @@ to the Lua path. The current examples are:
   recipient rules and post-move grow/remove/speed decisions;
 - `scripts/universe/world.lua` — ChainMap route-hop decoding and cirt chase
   decisions;
-- `scripts/universe/vanger.lua` — vanger event action/status/timer table and
-  bunch-slave escave/spot sleep decisions.
+- `scripts/universe/vanger.lua` — vanger event action/status/timer table,
+  bunch-slave and caravan/ranger/thief escave/spot sleep decisions.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.

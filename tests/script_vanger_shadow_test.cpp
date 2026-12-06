@@ -133,6 +133,44 @@ const char *SpotActionName(vangers::core::BunchSlaveSpotAction action) {
 	return "?";
 }
 
+const char *CaravanEscaveName(vangers::core::CaravanEscaveAction action) {
+	using vangers::core::CaravanEscaveAction;
+	switch (action) {
+	case CaravanEscaveAction::None:
+		return "none";
+	case CaravanEscaveAction::Wait:
+		return "wait";
+	case CaravanEscaveAction::AddToGame:
+		return "add_to_game";
+	case CaravanEscaveAction::Thief:
+		return "thief";
+	case CaravanEscaveAction::ThiefShop:
+		return "thief_shop";
+	case CaravanEscaveAction::GoFromEscave:
+		return "go_from_escave";
+	case CaravanEscaveAction::GoNewEscave:
+		return "go_new_escave";
+	}
+	return "?";
+}
+
+const char *CaravanSpotName(vangers::core::CaravanSpotAction action) {
+	using vangers::core::CaravanSpotAction;
+	switch (action) {
+	case CaravanSpotAction::None:
+		return "none";
+	case CaravanSpotAction::Wait:
+		return "wait";
+	case CaravanSpotAction::AddToGame:
+		return "add_to_game";
+	case CaravanSpotAction::ThiefFromSpot:
+		return "thief_from_spot";
+	case CaravanSpotAction::GoFromSpot:
+		return "go_from_spot";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -160,7 +198,13 @@ int main() {
 			"killer, soon, soon_roll, now, out_roll) end "
 			"function vanger_spot(soon, wait_roll, now) "
 			"vanger_sleep_mode = vangers.universe.vanger.bunch_slave_spot("
-			"soon, wait_roll, now) end",
+			"soon, wait_roll, now) end "
+			"function vanger_caravan_escave(thief, soon, now, thief_roll, shop_roll, "
+			"out_roll) vanger_sleep_mode = vangers.universe.vanger.caravan_escave("
+			"thief, soon, now, thief_roll, shop_roll, out_roll) end "
+			"function vanger_caravan_spot(thief, soon, now, thief_roll) "
+			"vanger_sleep_mode = vangers.universe.vanger.caravan_spot("
+			"thief, soon, now, thief_roll) end",
 			"vanger wrapper",
 			&error
 		),
@@ -252,6 +296,72 @@ int main() {
 			continue;
 		}
 		Check(actual == 1.0, "bunch slave spot shadow " + call);
+	}
+
+	for (int mask = 0; mask < 64; ++mask) {
+		const bool thief = (mask & 1) != 0;
+		const bool soon = (mask & 2) != 0;
+		const bool now = (mask & 4) != 0;
+		const bool thief_roll = (mask & 8) != 0;
+		const bool shop_roll = (mask & 16) != 0;
+		const bool out_roll = (mask & 32) != 0;
+		const core::CaravanEscaveAction expected = core::DecideCaravanEscave(
+			thief,
+			soon,
+			now,
+			thief_roll,
+			shop_roll,
+			out_roll
+		);
+		const std::string call = "vanger_caravan_escave(" +
+			std::string(thief ? "true" : "false") + ", " +
+			(soon ? "true" : "false") + ", " + (now ? "true" : "false") + ", " +
+			(thief_roll ? "true" : "false") + ", " +
+			(shop_roll ? "true" : "false") + ", " +
+			(out_roll ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger caravan escave", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(
+				engine,
+				"(vanger_sleep_mode == '" + std::string(CaravanEscaveName(expected)) +
+					"' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			continue;
+		}
+		Check(actual == 1.0, "caravan escave shadow " + call);
+	}
+
+	for (int mask = 0; mask < 16; ++mask) {
+		const bool thief = (mask & 1) != 0;
+		const bool soon = (mask & 2) != 0;
+		const bool now = (mask & 4) != 0;
+		const bool thief_roll = (mask & 8) != 0;
+		const core::CaravanSpotAction expected =
+			core::DecideCaravanSpot(thief, soon, now, thief_roll);
+		const std::string call = "vanger_caravan_spot(" +
+			std::string(thief ? "true" : "false") + ", " +
+			(soon ? "true" : "false") + ", " + (now ? "true" : "false") + ", " +
+			(thief_roll ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger caravan spot", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(
+				engine,
+				"(vanger_sleep_mode == '" + std::string(CaravanSpotName(expected)) +
+					"' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			continue;
+		}
+		Check(actual == 1.0, "caravan spot shadow " + call);
 	}
 
 	engine.Shutdown();

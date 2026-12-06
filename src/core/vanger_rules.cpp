@@ -97,4 +97,48 @@ BunchSlaveSpotAction DecideBunchSlaveSpot(bool game_soon, bool wait_roll_zero, b
 	return BunchSlaveSpotAction::GoFromSpot;
 }
 
+CaravanEscaveAction DecideCaravanEscave(
+	bool thief_shape,
+	bool game_soon,
+	bool game_now,
+	bool thief_roll_zero,
+	bool shop_roll_zero,
+	bool go_out_roll_zero
+) {
+	if (game_soon) {
+		return CaravanEscaveAction::Wait;
+	}
+	if (game_now) {
+		return CaravanEscaveAction::AddToGame;
+	}
+	if (!thief_shape && thief_roll_zero) {
+		return CaravanEscaveAction::Thief;
+	}
+	if (!thief_shape && shop_roll_zero) {
+		return CaravanEscaveAction::ThiefShop;
+	}
+	if (go_out_roll_zero) {
+		return CaravanEscaveAction::GoFromEscave;
+	}
+	return CaravanEscaveAction::GoNewEscave;
+}
+
+CaravanSpotAction DecideCaravanSpot(
+	bool thief_shape,
+	bool game_soon,
+	bool game_now,
+	bool thief_roll_zero
+) {
+	if (game_soon) {
+		return CaravanSpotAction::Wait;
+	}
+	if (game_now) {
+		return CaravanSpotAction::AddToGame;
+	}
+	if (!thief_shape && thief_roll_zero) {
+		return CaravanSpotAction::ThiefFromSpot;
+	}
+	return CaravanSpotAction::GoFromSpot;
+}
+
 } // namespace vangers::core

@@ -143,7 +143,7 @@ Rules:
 | AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua` | `script_vanger_shadow` | 2/5 |
-| AI-05 | Vanger state machine | `[~]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave escave/spot sleep decisions via `core::DecideBunchSlaveEscave`/`DecideBunchSlaveSpot` | `script_vanger_shadow` | 2/5 |
+| AI-05 | Vanger state machine | `[~]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave and caravan/ranger/thief escave/spot sleep decisions via `core` helpers | `script_vanger_shadow` | 3/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
 | AI-07 | Fly farmer state machine | `[x]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/`DecideFlyFarmerQuant`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 5/5 |
 | AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |

@@ -6216,21 +6216,50 @@ void uvsVanger::Quant(void) {
 
 		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
 			if (isBunchReady() && (Pescave->may_go_away(Pmechos, shape))) {
-				//					if(Pescave -> may_go_away(Pmechos, shape)){
-				if (Pescave->game_soon()) {
+				const bool thief_shape = shape == UVS_VANGER_SHAPE::THIEF;
+				const bool game_soon = Pescave->game_soon();
+				const bool game_now = game_soon ? false : Pescave->game_now(pg);
+				const bool can_thief = !game_soon && !game_now && !thief_shape;
+				const bool thief_roll_zero = can_thief ? (RND(48) == 0) : false;
+				const bool shop_roll_zero =
+					(can_thief && !thief_roll_zero) ? (RND(5) == 0) : false;
+				const bool go_out_roll_zero =
+					(!game_soon && !game_now && !thief_roll_zero && !shop_roll_zero)
+						? (RND(2) == 0)
+						: false;
+				const vangers::core::CaravanEscaveAction action =
+					vangers::core::DecideCaravanEscave(
+						thief_shape,
+						game_soon,
+						game_now,
+						thief_roll_zero,
+						shop_roll_zero,
+						go_out_roll_zero
+					);
+				if (action == vangers::core::CaravanEscaveAction::Wait) {
 					status = UVS_VANGER_STATUS::ESCAVE_WAITING;
 					break;
-				} else if (Pescave->game_now(pg))
+				}
+				switch (action) {
+				case vangers::core::CaravanEscaveAction::AddToGame:
 					add_to_game(pg);
-				else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(48)) {
-					//						else if (shape !=  UVS_VANGER_SHAPE::THIEF && !RND(2)){
+					break;
+				case vangers::core::CaravanEscaveAction::Thief:
 					Event(UVS_EVENT::THIEF);
-				} else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(5))
+					break;
+				case vangers::core::CaravanEscaveAction::ThiefShop:
 					Event(UVS_EVENT::THIEF_FROM_SHOP);
-				else if (!RND(2))
+					break;
+				case vangers::core::CaravanEscaveAction::GoFromEscave:
 					Event(UVS_EVENT::GO_FROM_ESCAVE);
-				else
+					break;
+				case vangers::core::CaravanEscaveAction::GoNewEscave:
 					Event(UVS_EVENT::GO_NEW_ESCAVE);
+					break;
+				case vangers::core::CaravanEscaveAction::Wait:
+				case vangers::core::CaravanEscaveAction::None:
+					break;
+				}
 				if (status != UVS_VANGER_STATUS::ESCAVE_SLEEPING)
 					owner->randVRes();
 #ifdef _ROAD_
@@ -6241,17 +6270,29 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::SPOT_SLEEPING:
 			if (isBunchReady() && (!Pspot->locked)) {
-				//					if(!Pspot -> locked){
-				if (Pspot->game_soon()) {
+				const bool thief_shape = shape == UVS_VANGER_SHAPE::THIEF;
+				const bool game_soon = Pspot->game_soon();
+				const bool game_now = game_soon ? false : Pspot->game_now(pg);
+				const bool thief_roll_zero =
+					(!game_soon && !game_now && !thief_shape) ? (RND(48) == 0) : false;
+				const vangers::core::CaravanSpotAction action =
+					vangers::core::DecideCaravanSpot(
+						thief_shape,
+						game_soon,
+						game_now,
+						thief_roll_zero
+					);
+				if (action == vangers::core::CaravanSpotAction::Wait) {
 					status = UVS_VANGER_STATUS::SPOT_WAITING;
 					break;
-				} else if (Pspot->game_now(pg))
+				}
+				if (action == vangers::core::CaravanSpotAction::AddToGame) {
 					add_to_game(pg);
-				else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(48)) {
-					//						else if (shape !=  UVS_VANGER_SHAPE::THIEF && !RND(2)){
+				} else if (action == vangers::core::CaravanSpotAction::ThiefFromSpot) {
 					thief_from_spot(Pspot);
-				} else
+				} else if (action == vangers::core::CaravanSpotAction::GoFromSpot) {
 					Event(UVS_EVENT::GO_FROM_SPOT);
+				}
 
 				if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 					owner->randVRes();

@@ -174,3 +174,67 @@ function vanger.bunch_slave_spot(game_soon, wait_roll_zero, game_now)
 	end
 	return action.go_from_spot
 end
+
+vanger.caravan_escave_action = {
+	none = "none",
+	wait = "wait",
+	add_to_game = "add_to_game",
+	thief = "thief",
+	thief_shop = "thief_shop",
+	go_from_escave = "go_from_escave",
+	go_new_escave = "go_new_escave",
+}
+
+-- Caravan/ranger/thief escave sleep logic. Thieves skip the thief-event rolls.
+function vanger.caravan_escave(
+	thief_shape,
+	game_soon,
+	game_now,
+	thief_roll_zero,
+	shop_roll_zero,
+	go_out_roll_zero
+)
+	assert(type(thief_shape) == "boolean", "thief_shape must be a boolean")
+	assert(type(game_soon) == "boolean", "game_soon must be a boolean")
+	assert(type(game_now) == "boolean", "game_now must be a boolean")
+	assert(type(thief_roll_zero) == "boolean", "thief_roll_zero must be a boolean")
+	assert(type(shop_roll_zero) == "boolean", "shop_roll_zero must be a boolean")
+	assert(type(go_out_roll_zero) == "boolean", "go_out_roll_zero must be a boolean")
+	local action = vanger.caravan_escave_action
+	if game_soon then
+		return action.wait
+	elseif game_now then
+		return action.add_to_game
+	elseif not thief_shape and thief_roll_zero then
+		return action.thief
+	elseif not thief_shape and shop_roll_zero then
+		return action.thief_shop
+	elseif go_out_roll_zero then
+		return action.go_from_escave
+	end
+	return action.go_new_escave
+end
+
+vanger.caravan_spot_action = {
+	none = "none",
+	wait = "wait",
+	add_to_game = "add_to_game",
+	thief_from_spot = "thief_from_spot",
+	go_from_spot = "go_from_spot",
+}
+
+function vanger.caravan_spot(thief_shape, game_soon, game_now, thief_roll_zero)
+	assert(type(thief_shape) == "boolean", "thief_shape must be a boolean")
+	assert(type(game_soon) == "boolean", "game_soon must be a boolean")
+	assert(type(game_now) == "boolean", "game_now must be a boolean")
+	assert(type(thief_roll_zero) == "boolean", "thief_roll_zero must be a boolean")
+	local action = vanger.caravan_spot_action
+	if game_soon then
+		return action.wait
+	elseif game_now then
+		return action.add_to_game
+	elseif not thief_shape and thief_roll_zero then
+		return action.thief_from_spot
+	end
+	return action.go_from_spot
+end

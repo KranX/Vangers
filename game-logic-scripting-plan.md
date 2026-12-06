@@ -1306,6 +1306,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `universe/vanger.lua`: решения спящих bunch-slave в escave/spot с
   caller-side RND short-circuit; `script_vanger_shadow`; остальные shape
   state machines остаются C++.
+- [x] `core::DecideCaravanEscave`/`DecideCaravanSpot` + `universe/vanger.lua`:
+  решения caravan/ranger/thief, thief-event броски и пропуск их для thief;
+  `script_vanger_shadow`; gamer/tabutask/killer state machines остаются C++.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
