@@ -91,7 +91,7 @@ Rules:
 | ITEM-09 | Device compatibility and slot rules | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | planned | 3/5 |
 | ITEM-10 | Item use/effect rules | `[ ]` | `src/units/items.cpp` | `scripts/rules/items.lua` | planned | 3/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[ ]` | `univang.cpp`/results | `scripts/rules/economy.lua` | planned | 3/4 |
-| ITEM-12 | Mech pricing formula exposed as a Lua rule | `[ ]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `core_shop` | 3/4 |
+| ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
 | ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
 | ITEM-15 | Full equip/unequip/use lifecycle commands | `[ ]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands | planned | 5 |
@@ -132,7 +132,7 @@ Rules:
 | ECO-12 | Tabutasks and cult game rewards | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
-| ECO-15 | Economy formulas as Lua rules | `[~]` | `core::trade_rules` | `scripts/rules/economy.lua` | `core_shop`, shadow | 3/4 |
+| ECO-15 | Economy formulas as Lua rules | `[~]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/economy.lua` | `core_shop`, `script_economy_shadow` | 3/4 |
 | ECO-16 | Use live RND price words in the shared economy | `[ ]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | planned | 3/4 |
 
 ## F. AI and NPC behavior
@@ -323,17 +323,18 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **61 done**, **27 partial**, **95
+At the snapshot date the checklist has **62 done**, **27 partial**, **94
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
-  replay, core trade/shop, live snapshots/item commands/trade/stage, live and
-  headless mech trade, energy/oxygen commands, off-screen NPC universe
-  travel/town orders, live replay state hashes, live script/RNG save-load,
-  automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
+  replay, core trade/shop, mech trade pricing in Lua, live snapshots/item
+  commands/trade/stage, live and headless mech trade, energy/oxygen commands,
+  off-screen NPC universe travel/town orders, live replay state hashes, live
+  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
+  harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

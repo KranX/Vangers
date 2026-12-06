@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `rules/economy.lua`: mech trade price bracket + dominance adjustment
+  повторяет `core::AdjustMechTradePrice`, включая `integer_dt` и truncation;
+  `script_economy_shadow` проверяет сетку base/cirt/dominance.
 - [x] Headless Lua AI: `scripts/ai/universe.lua` выбирает destination policy,
   `scripts/headless/ai.lua` ведёт cooldown'ы в `vangers.save` и отправляет
   `order_enter_town`/`order_travel`; `script_ai_headless` проверяет движение,
