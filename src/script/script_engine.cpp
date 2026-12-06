@@ -1116,7 +1116,7 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_pop(impl_->L, 1);
 
 	lua_newtable(impl_->L);
-	lua_pushinteger(impl_->L, 1);
+	lua_pushinteger(impl_->L, ScriptEngine::kApiVersion);
 	lua_setfield(impl_->L, -2, "api_version");
 	lua_pushstring(impl_->L, "0.1.0");
 	lua_setfield(impl_->L, -2, "version");

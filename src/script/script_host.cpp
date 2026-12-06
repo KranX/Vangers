@@ -214,6 +214,7 @@ bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error
 		std::string name;
 		std::string path;
 		std::vector<std::string> dependencies;
+		int api_version = 0;
 	};
 
 	std::vector<ManifestEntry> entries;
@@ -252,7 +253,30 @@ bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error
 		}
 		std::string dependency;
 		while (parser >> dependency) {
+			if (dependency.compare(0, 4, "api=") == 0) {
+				try {
+					entry.api_version = std::stoi(dependency.substr(4));
+				} catch (...) {
+					entry.api_version = -1;
+				}
+				if (entry.api_version < 0) {
+					if (error != nullptr) {
+						*error = "manifest line " + std::to_string(line_number) +
+								 ": invalid API version";
+					}
+					return false;
+				}
+				continue;
+			}
 			entry.dependencies.push_back(dependency);
+		}
+		if (entry.api_version > ScriptEngine::kApiVersion) {
+			if (error != nullptr) {
+				*error = "manifest module " + entry.name + " requires API " +
+						 std::to_string(entry.api_version) + ", host has " +
+						 std::to_string(ScriptEngine::kApiVersion);
+			}
+			return false;
 		}
 		entries.push_back(std::move(entry));
 	}

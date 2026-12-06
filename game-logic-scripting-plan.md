@@ -1173,6 +1173,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   180 тиков, p50/p99 и два независимых replay.
 - [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger и falloff
   impulse; `script_sensor_shadow`; geometry/activation остаётся C++.
+- [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecation
+  policy остаётся.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
   unavailable-skip; `script_bunch_shadow`; полный state machine остаётся.
 - [x] live shop stock/stage: `stock` count and `stage` in the snapshot,

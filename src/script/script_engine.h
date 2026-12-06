@@ -37,6 +37,8 @@ struct ScriptStats {
 // debug and the file-loading base functions are not exposed.
 class ScriptEngine {
   public:
+	static constexpr int kApiVersion = 1;
+
 	explicit ScriptEngine(ScriptLimits limits = {});
 	~ScriptEngine();
 

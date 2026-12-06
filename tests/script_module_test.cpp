@@ -178,6 +178,14 @@ int main() {
 		error
 	);
 
+	Check(host.LoadManifest("manifest_api.txt", &error), "compatible API manifest", error);
+	Check(!host.LoadManifest("manifest_api_bad.txt", &error), "newer API manifest fails");
+	Check(
+		error.find("requires API 2") != std::string::npos,
+		"newer API manifest message",
+		error
+	);
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

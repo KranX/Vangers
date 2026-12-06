@@ -244,14 +244,16 @@ the record is only for reload bookkeeping.
 manifest:
 
 ```text
-# name path [dependency...]
-rules.trade rules/trade.lua rules.legacy
+# name path [api=N] [dependency...]
+rules.trade rules/trade.lua api=1 rules.legacy
 rules.legacy rules/legacy.lua
 ```
 
 Entries load in file order after their declared dependencies. Blank lines and
 `#` comments are ignored. Unknown or duplicate dependencies and cycles are
-reported before any module executes.
+reported before any module executes. `api=N` declares the minimum host API
+version; a module requiring a newer API than `ScriptEngine::kApiVersion` fails
+before loading.
 
 The live bridge still loads exactly one entry point: `live/init.lua` under
 `VANGERS_LIVE_SCRIPT_ROOT` (default `scripts`). If that file fails to load, the

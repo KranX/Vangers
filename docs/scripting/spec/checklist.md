@@ -52,7 +52,7 @@ Rules:
 | RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[~]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_host` only | 1/2 |
-| RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | versioned modules/manifests | `script_engine` | 2 |
+| RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` | `script_engine`, `script_module` | 2 |
 | RT-19 | Per-module isolation and safe disable on error | `[ ]` | none | per-mod environments/policy | planned | 2/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
 | RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[ ]` | build flag + live env only | host feature flags | planned | 2 |
@@ -334,11 +334,11 @@ change.
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
   install rules, reward/rating rules, item effect timers, trap impulse rules,
   versioned save schemas/migrations, Lua diagnostics/profiler, deterministic
-  module loader and manifests, live snapshots/item commands/trade/stage with
-  live shop stock/stage, bunch stage advance, live and headless mech trade,
-  energy/oxygen commands, off-screen NPC universe travel/town orders, live
-  replay state hashes, live script/RNG save-load, automatic headless RNG
-  bundles, 1000-NPC replay/p99 harness, basic tests;
+  module loader and manifests with API checks, live snapshots/item
+  commands/trade/stage with live shop stock/stage, bunch stage advance, live
+  and headless mech trade, energy/oxygen commands, off-screen NPC universe
+  travel/town orders, live replay state hashes, live script/RNG save-load,
+  automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

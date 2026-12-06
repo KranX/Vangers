@@ -118,11 +118,12 @@ Installed lazily by `ScriptHost::Load()` or explicitly by
 `ScriptHost::LoadManifest(relative_path, error)` loads a text manifest:
 
 ```text
-name path [dependency...]
+name path [api=N] [dependency...]
 ```
 
 Entries load in file order after their dependencies; blank lines and `#`
-comments are ignored. Unknown/duplicate names and cycles fail before execution.
+comments are ignored. `api=N` declares the minimum host API version. Unknown or
+duplicate names, newer API requirements and cycles fail before execution.
 
 ## `vangers.events`
 
