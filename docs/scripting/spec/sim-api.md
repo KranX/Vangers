@@ -1,0 +1,430 @@
+# Headless simulation API: `vangers.sim`
+
+`vangers.sim` is the Lua face of `HeadlessWorld`, the deterministic harness
+used by tests and developer tools. It is registered by
+`HeadlessWorld::RegisterLua()` and is also available as `vangers.core` (the
+same Lua table). It is **not** registered in the live game bridge.
+
+The headless harness is intentionally smaller than the real game. It has
+actors, inventories, credits, world/town transitions, passages and shops, but
+no renderer, physics, terrain, audio, input, networking, units or full world
+generation.
+
+## 1. Availability
+
+```cpp
+vangers::script::GameData data;
+data.LoadDirectory(data_directory);
+
+vangers::script::ScriptEngine engine;
+engine.Initialize();
+
+vangers::script::HeadlessWorld world(data);
+world.RegisterLua(engine);
+
+vangers::script::ScriptHost host(engine, scripts_root);
+host.Load("headless/scenario.lua");
+```
+
+After registration:
+
+- `vangers.sim` exists and is the command/read API;
+- `vangers.core` refers to the same table;
+- `vangers.data` may also exist if the host registered `GameData`;
+- `vangers.game` is absent.
+
+A live session never has `vangers.sim`. Feature-detect before use.
+
+## 2. Handles
+
+Headless actors are addressed by a generation-checked handle:
+
+```lua
+local entity = vangers.sim.get(index, generation)
+```
+
+- `index` and `generation` are non-negative integers.
+- `index = 0` is valid; the invalid sentinel is `0xFFFFFFFF`.
+- `generation` starts at `1` and increments when a slot is destroyed.
+- A stale handle returns `nil` from `get` and `false` from command functions.
+- Handles survive `HeadlessWorld::Save()` / `Load()`; the save stores both
+  fields and restores them exactly.
+- Handles are not global actor ids in the live sense. Do not mix headless
+  handles with live actor ids.
+
+## 3. Snapshots
+
+### 3.1 `vangers.sim.get(index, generation)`
+
+Returns a fresh plain table or `nil`:
+
+```lua
+{
+	index = 0,
+	generation = 1,
+	name = "buyer",
+	kind = "buyer",
+	world = "TestWorld",
+	town = "TestTown",
+	x = 3,
+	y = 4,
+	armor = 100,
+	credits = 500,
+	inventory = {
+		TEST_GUN = 2,
+		RUBBOX = 1,
+	},
+}
+```
+
+Fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `index` | integer | handle index |
+| `generation` | integer | handle generation |
+| `name` | string | actor name chosen by the host |
+| `kind` | string | host-defined kind, e.g. `npc`, `buyer` |
+| `world` | string | current world; may be empty if no worlds loaded |
+| `town` | string | current town; empty outside a town |
+| `x` | integer | X coordinate |
+| `y` | integer | Y coordinate |
+| `armor` | integer | current armor |
+| `credits` | integer | current credits |
+| `inventory` | table | item name -> instance count |
+
+The snapshot does not include `max_armor`, `mech_type`, item instances,
+per-instance parameters or shop data. It is a copy; mutating it has no effect.
+
+### 3.2 `vangers.sim.entities()`
+
+Returns a 1-based array of snapshots in spawn order, skipping destroyed
+entities. This is the stable iteration order for the headless harness.
+
+```lua
+for i, entity in ipairs(vangers.sim.entities()) do
+	vangers.log(i, entity.name, entity.x, entity.y)
+end
+```
+
+The order is deterministic and is preserved by save/load. Do not sort by
+`index` unless you explicitly want index order; spawn order is the contract.
+
+## 4. Commands
+
+All command functions are **submissions**. They enqueue an operation that is
+validated and applied after the event phase. A `true` return means "queued",
+not "applied". A `false` return means the handle was already stale and nothing
+was queued.
+
+| Function | Arguments | Queue result |
+| --- | --- | --- |
+| `vangers.sim.move(index, generation, x, y)` | integers | queued |
+| `vangers.sim.damage(index, generation, amount)` | integer | queued |
+| `vangers.sim.add_item(index, generation, item, count)` | string, integer | queued |
+| `vangers.sim.enter_town(index, generation, town)` | string | queued |
+| `vangers.sim.travel(index, generation, world)` | string | queued |
+| `vangers.sim.buy(index, generation, town, item, count)` | strings, integer | queued |
+| `vangers.sim.sell(index, generation, item, count)` | string, integer | queued |
+| `vangers.sim.set_stage(town, stage)` | string, integer `0..2` | queued |
+| `vangers.sim.stock(town, item)` | strings | read-only integer |
+
+There is no per-command result table in the headless API. The host sees an
+error when applying the queue; scripts inspect the next snapshot or the host's
+error report.
+
+### 4.1 `move`
+
+Sets `x` and `y` directly. There is no collision, pathfinding, terrain or
+bounds validation. Coordinates are Lua integers converted to C++ `int`.
+
+### 4.2 `damage`
+
+Requires `amount >= 0`. Reduces armor by `amount`, clamped at zero. There is no
+death, destruction, damage type or attacker attribution.
+
+### 4.3 `add_item`
+
+Requires a non-empty item name and `count > 0`. It adds `count` instances to
+the named inventory count. The item does **not** have to exist in
+`vangers.data`; the headless harness does not validate item names or mech box
+capacity. This is deliberate: the harness tests script flow, not the live
+inventory rules.
+
+### 4.4 `enter_town`
+
+Requires an existing town. If the actor already has a non-empty world, the town
+MUST belong to that world. On success the actor's world becomes the town's
+world and `town` becomes the town name. Position is unchanged.
+
+### 4.5 `travel`
+
+Requires an existing target world. If the actor is already in that world, the
+command succeeds without changing position or town. Otherwise there MUST be a
+directed passage from the current world to the target world. On success:
+
+- `world` becomes the target;
+- `town` is cleared;
+- `x`/`y` become the passage entry coordinates.
+
+There is no multi-hop routing and no fuel/time cost.
+
+### 4.6 `buy`
+
+```lua
+vangers.sim.buy(index, generation, town, item, count)
+```
+
+Rules:
+
+- `item` MUST be non-empty and `count > 0`.
+- The actor's current `town` MUST equal the requested `town`.
+- The town MUST have a shop.
+- The shop MUST contain the item.
+- `count` must be available in finite stock (or stock is unlimited).
+- The actor must have enough credits.
+- The transaction is validated before mutation; on success credits are
+  debited, stock is decremented and the inventory count is increased.
+
+The price is the shop's base `price.prm` buy price in the headless harness.
+
+### 4.7 `sell`
+
+```lua
+vangers.sim.sell(index, generation, item, count)
+```
+
+Rules:
+
+- `item` MUST be non-empty and `count > 0`.
+- The actor MUST be inside a town with a shop.
+- The actor must own at least `count` instances.
+- The sale price follows the extracted legacy rules: demanded goods double the
+  base sell price; traded goods use the global trade coefficient and current
+  bunch stage; otherwise the default coefficient is used.
+- On success inventory decreases, credits increase and finite stock increases.
+- Credit overflow is rejected.
+
+### 4.8 `set_stage`
+
+```lua
+vangers.sim.set_stage(town, stage)
+```
+
+- `stage` MUST be `0..2`; the headless harness rejects anything else when
+  applying.
+- The town must exist and have a shop.
+- The stage changes the shop's sell-price coefficient for subsequent sales.
+- The stage is town-global, not per actor.
+- `Shop::SetCycleStage` stores `stage % 3`, so the value is normalized after
+  validation.
+
+### 4.9 `stock`
+
+```lua
+local stock = vangers.sim.stock(town, item)
+```
+
+Returns the current finite stock, or `-1` if the town/item pair is unknown.
+`-1` is also the shop's sentinel for unlimited stock, so the two cases cannot
+be distinguished through this function. Inspect `vangers.data.price` and the
+host setup if the distinction matters.
+
+## 5. Queue and tick semantics
+
+`HeadlessWorld::Tick(hooks, tick, error)` does:
+
+```text
+for each live handle in spawn order:
+    hooks.OnEntityTick(handle, tick)
+hooks.OnGameEvent("world.tick", tick)
+Apply()
+```
+
+And `Apply()`:
+
+1. takes and clears the whole command buffer;
+2. applies commands in submission order;
+3. stops at the first failure and reports its error;
+4. drops all later commands in that buffer.
+
+Consequences:
+
+- earlier commands in a failing queue remain applied;
+- later commands are lost, not retried;
+- the queue is not a transaction;
+- if an event callback fails, `Tick` returns before `Apply`, so the queue
+  remains pending for a later successful tick;
+- the headless harness does not call `UpdateTimers`; a tool that wants timers
+  must drive them separately. Until it does, timer scheduling uses the last
+  `UpdateTimers` tick (initially `0`), and scheduled timers never become due.
+
+Lua callbacks usually submit commands from `entity.tick`. Commands submitted
+from `world.tick` are also applied at the end of the same tick.
+
+## 6. Shop model
+
+The headless shop is built by `HeadlessWorld::BuildUniverse()` from the loaded
+`vangers.data`:
+
+- one shop per town that appears in `price.prm`;
+- `price.prm` gives base buy/sell prices;
+- finite stock is seeded from `item.prm` `count`, with `max(1, count)`;
+- trade lists link `Ptrade` and `Pgood`, exactly like the legacy pass;
+- the first escave/spot that trades an item supplies the global coefficient;
+- target-town shops mark demanded goods and pay double base sell price;
+- the headless price word is a deterministic FNV-1a stand-in, not the live
+  `RND(3)`/`RND(2)` word.
+
+The headless shop never uses the renderer, the `uvs` lists or the live command
+queue.
+
+## 7. Save format
+
+### 7.1 World save
+
+`HeadlessWorld::Save()` writes deterministic text:
+
+```text
+VANGERS_HEADLESS 4
+<entity count>
+<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> <inventory count>
+"<item>" <count> ...
+<shop count>
+"<town>" <cycle stage> <item count>
+"<item>" <stock> ...
+```
+
+Details:
+
+- strings are quoted and escaped with C++ `std::quoted` rules;
+- each entity inventory line is followed by one line of `"item" count` pairs;
+- each shop line is followed by one line of `"item" stock` pairs;
+- inventory counts are sorted by item name (map order);
+- shops are sorted by town name (map order);
+- entities are written in spawn order;
+- the format is line-oriented and deterministic for equal state.
+
+The save does **not** store:
+
+- `max_armor` or `mech_type` (not part of the headless snapshot);
+- per-instance item parameters;
+- scripts, timers, subscriptions or RNG state;
+- `vangers.save` data;
+- transient command buffers.
+
+A complete headless save therefore normally consists of two independent
+strings: the world save and `ScriptEngine::SaveState()`.
+
+### 7.2 Versions
+
+`Load()` accepts versions 1-4:
+
+| Version | Differences |
+| --- | --- |
+| 1 | no town or world fields; actors are treated as outside a town |
+| 2 | stores town; shop list added; world inferred |
+| 3 | stores shop cycle stage; world still inferred |
+| 4 | stores world and town explicitly |
+
+For versions below 4, a missing world is inferred from the town if it exists,
+otherwise from the first loaded world. For version 1, town is empty.
+
+`Load()` rebuilds the universe from the current `GameData`, restores handles
+exactly, restores actor world/town/position/armor/credits/inventory, and applies
+saved shop stage/stock on top of the freshly built shops. Shop items that are
+missing from the current data cause a load error. The load is not a
+transaction: a malformed save can leave the world partially reconstructed, so
+callers SHOULD treat a load failure as fatal for that world instance.
+
+### 7.3 Script state
+
+`ScriptEngine::SaveState()` writes `VSS1` version 1. See
+[`host-api.md`](host-api.md#vangerssave) for the value constraints and format.
+The headless test saves both strings and verifies byte-identical replay.
+
+## 8. Determinism and replay
+
+A headless replay is deterministic when all of the following are equal:
+
+- the same `GameData` files and load order;
+- the same script files and load order;
+- the same tick sequence;
+- the same entity spawn order and handles;
+- the same command sequence;
+- the same `vangers.save` state and RNG seeds;
+- the same C++ build/runtime semantics.
+
+The harness avoids wall-clock time, external input, networking and live RNG.
+Headless trade price words are deterministic FNV stand-ins. The test suite
+checks save/load round-trips and byte-identical replay from a fresh session.
+
+Lua `pairs` order is still unspecified. Scripts that iterate tables for
+gameplay decisions can break replay determinism; use arrays or sorted keys.
+
+## 9. C++ interface
+
+```cpp
+class HeadlessWorld {
+  public:
+    explicit HeadlessWorld(GameData &data);
+
+    EntityHandle Spawn(
+        std::string name,
+        std::string kind,
+        int x,
+        int y,
+        int armor,
+        int credits,
+        std::string world = {}
+    );
+
+    bool Alive(EntityHandle handle) const;
+    const HeadlessEntity *Get(EntityHandle handle) const;
+    const std::vector<EntityHandle> &Handles() const noexcept;
+    const core::Universe &UniverseState() const noexcept;
+
+    const core::Shop *FindShop(std::string_view town) const;
+    bool EnterTown(EntityHandle handle, const std::string &town,
+                   std::string *error = nullptr);
+    bool Travel(EntityHandle handle, const std::string &world,
+                std::string *error = nullptr);
+
+    bool Submit(const HeadlessCommand &command, std::string *error = nullptr);
+    bool Apply(std::string *error = nullptr);
+    bool Tick(GameplayHooks &hooks, std::uint64_t tick,
+              std::string *error = nullptr);
+
+    bool Save(std::string *data, std::string *error = nullptr) const;
+    bool Load(std::string_view data, std::string *error = nullptr);
+
+    bool RegisterLua(ScriptEngine &engine, std::string *error = nullptr);
+};
+```
+
+Notes:
+
+- `Spawn` uses the first loaded world if `world` is empty and worlds exist.
+- `Spawn` returns an invalid handle if `Universe::AddActor` fails.
+- `HeadlessEntity` is `core::ActorState`.
+- `UniverseState()` exposes the renderer-free universe for C++ tests; it is
+  not a Lua binding.
+- `Tick` does not call `UpdateTimers`.
+- `Submit` always accepts the command; validation happens in `Apply`.
+
+## 10. Limitations
+
+- no renderer, terrain, physics, audio, input or networking;
+- no units, sensors, AI, dialogs or UI;
+- no full world generation or treasures;
+- no mech purchase/sale, mech energy or per-instance item params;
+- no collision or movement rules; `move` is a direct coordinate write;
+- no item-name validation or mech box capacity in `add_item`;
+- no multi-hop travel and no travel cost;
+- no timers inside `HeadlessWorld::Tick`;
+- no per-command result table in Lua;
+- shop stocks are seeded from `item.prm` `count`, not the full live generation;
+- headless price words are deterministic stand-ins, not live random words.
+
+For the live equivalents and their additional constraints, see
+[`live-api.md`](live-api.md).

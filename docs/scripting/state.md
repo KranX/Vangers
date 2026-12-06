@@ -92,3 +92,6 @@ round-trip.
 
 The next step is a schema/version hook for registered script keys and migration
 callbacks.
+
+The complete persistence contract is in
+[`spec/host-api.md`](spec/host-api.md#vangerssave).

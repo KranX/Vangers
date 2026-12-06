@@ -1,0 +1,440 @@
+# Host API: `vangers.log`, `events`, `timer`, `rng`, `save`
+
+This document specifies the modules that every initialized `ScriptEngine`
+provides. They are installed before any script chunk runs.
+
+## The `vangers` global
+
+`ScriptEngine::Initialize()` creates a global table named `vangers` with:
+
+| Field | Type | Value |
+| --- | --- | --- |
+| `vangers.api_version` | integer | `1` |
+| `vangers.version` | string | `"0.1.0"` |
+| `vangers.log` | function | host logger |
+| `vangers.events` | table | event subscriptions |
+| `vangers.timer` | table | tick timers |
+| `vangers.rng` | table | deterministic random streams |
+| `vangers.save` | table | persistent script state |
+
+Data and world modules are added later by their hosts:
+
+- `vangers.data` by `GameData::RegisterLua()`;
+- `vangers.sim` and `vangers.core` by `HeadlessWorld::RegisterLua()`;
+- `vangers.game` by `LiveScriptSession::RegisterLua()`.
+
+### String arguments and coercion
+
+APIs that take names use Lua's string checks. Lua numbers are coerced to
+strings, so `vangers.events.on(5, fn)` behaves like `on("5", fn)`. Scripts MUST
+pass actual strings; boolean, table, function and nil arguments raise an error.
+Do not rely on numeric coercion for names or save keys.
+
+Scripts MAY extend the table:
+
+```lua
+vangers.rules = vangers.rules or {}
+vangers.rules.trade = vangers.rules.trade or {}
+
+function vangers.rules.trade.can_afford(balance, total)
+	return balance >= total
+end
+```
+
+Scripts MUST NOT replace host-provided fields such as `vangers.events` or
+`vangers.save`. Host modules are installed before gameplay chunks; a script
+that overwrites them can break later scripts and the live bridge.
+
+## `vangers.log`
+
+```lua
+vangers.log(value1, value2, ...)
+```
+
+- Accepts any number of arguments.
+- Converts each argument with Lua `tostring` semantics, including `__tostring`.
+- Joins arguments with one tab character.
+- Appends a newline.
+- Writes the line to the host's standard error stream, prefixed with `[lua] `.
+- Returns no values.
+- Errors raised by a `__tostring` metamethod propagate to the caller.
+
+`print` is not available in the sandbox. Use `vangers.log` for diagnostics. The
+logger is synchronous and intended for development, not high-frequency spam.
+
+## `vangers.events`
+
+### Functions
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.events.on(name, callback)` | nothing | subscribe a function |
+| `vangers.events.clear([name])` | nothing | remove one event or all events |
+
+### Rules
+
+- `name` MUST be a string; `callback` MUST be a function. Non-coercible values
+  raise a Lua error. Use real strings rather than relying on number coercion.
+- Subscriptions are stored per event name and invoked in registration order.
+- The same callback may be registered more than once; it will run once per
+  registration.
+- There is no unsubscribe-by-handle. Use `clear(name)` to remove every
+  subscriber of that event, or `clear()` to remove all subscriptions.
+- An event with no subscribers succeeds without doing anything.
+- Subscription state is not saved and does not survive a VM restart.
+- `ScriptHost::ReloadAll()` and `ScriptEngine::ClearEventSubscriptions()` remove
+  all subscriptions; reloaded modules must register again.
+
+### Event payload
+
+```lua
+vangers.events.on("world.tick", function(ev)
+	-- ev.kind == "world.tick"
+	-- ev.tick == integer game tick
+end)
+
+vangers.events.on("entity.tick", function(ev)
+	-- ev.kind == "entity.tick"
+	-- ev.tick == integer game tick
+	-- ev.entity.index, ev.entity.generation
+end)
+```
+
+The payload is one table per emission, shared by all subscribers of that
+emission. Treat it as read-only.
+
+Standard events:
+
+| Event | Entity payload | When |
+| --- | --- | --- |
+| `entity.tick` | yes | once per actor, before `world.tick` |
+| `world.tick` | no | once per tick, after all entity events |
+
+Custom events may be emitted by the host through `ScriptEngine::Emit` or
+`ScriptHost::Emit`. Their names and payload shape are host-defined; the payload
+always contains `kind` and `tick`.
+
+There is no event queue: callbacks run synchronously on the game thread. A slow
+callback delays the tick. A callback error does not stop later subscribers, but
+the host learns that the emission failed; see
+[`runtime.md`](runtime.md#7-errors-and-failure-propagation).
+
+### Live actor handles
+
+Live `entity.tick` payloads always carry `generation = 1`. The `index` is the
+stable live actor id accepted by `vangers.game.get()` and the command functions:
+
+```lua
+vangers.events.on("entity.tick", function(ev)
+	local actor = vangers.game.get(ev.entity.index)
+	if actor and actor.kind == "player" then
+		vangers.log("player at", actor.x, actor.y)
+	end
+end)
+```
+
+Do not persist live ids across sessions; they are process-local.
+
+### Headless entity handles
+
+Headless `entity.tick` payloads carry the real `EntityHandle` pair:
+
+```lua
+vangers.events.on("entity.tick", function(ev)
+	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	if not entity then
+		return -- stale or destroyed
+	end
+end)
+```
+
+## `vangers.timer`
+
+### Functions
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.timer.after(delay, callback)` | integer id | run once after `delay` ticks |
+| `vangers.timer.every(delay, callback)` | integer id | run every `delay` ticks |
+| `vangers.timer.cancel(id)` | nothing | cancel a timer by id |
+
+### Rules
+
+- `delay` MUST be a non-negative integer. Negative values raise a Lua error;
+  fractional values without an exact integer representation raise an error
+  instead of being silently truncated. Pass integers.
+- `callback` MUST be a function.
+- `after` fires once and is removed.
+- `every` fires, then reschedules from the current tick with an interval of at
+  least one tick. A zero interval fires on every timer update after the first.
+- A timer scheduled during tick `T` with delay `D` is due at `T + D`.
+- Due timers are sorted by `(next_tick, id)` and each due timer runs once per
+  update. A timer that is far behind does not run multiple times to catch up.
+- Callbacks receive no arguments.
+- A callback may call `cancel` for itself or another timer; cancellation takes
+  effect immediately.
+- `cancel` on an unknown id is a no-op.
+- If multiple timers are due and one fails, the remaining due timers still run;
+  the first error is reported to the host.
+- Timers are not saved. Re-register them when a session restarts or a module
+  reloads.
+- Timer ids are VM-local and must not be persisted as stable identifiers.
+
+Example:
+
+```lua
+local poll = vangers.timer.every(10, function()
+	local shop = vangers.game.shop()
+	if shop.open then
+		vangers.log("shop", shop.town, #shop.items)
+	end
+end)
+
+-- Later:
+vangers.timer.cancel(poll)
+```
+
+Timers advance only when the host drives the timer scheduler. In the live
+bridge and `ScriptHost::Tick` this happens automatically before events. A tool
+that calls `HeadlessWorld::Tick` directly MUST also call
+`ScriptEngine::UpdateTimers` if scripts use timers.
+
+## `vangers.rng`
+
+`vangers.rng` provides deterministic, independent, named random streams. The
+implementation is a 32-bit xorshift generator, not a cryptographic generator.
+
+### Flat functions
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.rng.int(name, limit)` | integer in `0 .. limit-1` | next value from a stream |
+| `vangers.rng.float(name)` | number in `[0, 1)` | next value divided by `2^32` |
+| `vangers.rng.seed(name, seed)` | nothing | set the 32-bit stream state |
+| `vangers.rng.get_state(name)` | integer `0 .. 2^32-1` | read the stream state |
+| `vangers.rng.set_state(name, value)` | nothing | write the stream state |
+| `vangers.rng.stream(name)` | table | bound stream object |
+
+Rules:
+
+- `name` MUST be a string. Streams with different names are independent.
+- `limit` MUST be a positive integer. Zero or negative raises a Lua error.
+- A stream is created on first use and seeded from an FNV-1a hash of its name.
+  This makes the initial sequence deterministic without an explicit seed.
+- `seed` and `set_state` accept a 32-bit value. Zero is normalized to
+  `0x9E3779B9` so the generator never enters the all-zero state.
+- `get_state` and `set_state` expose the raw 32-bit state as a Lua integer.
+  This is useful for save/restore experiments but is not part of `vangers.save`.
+- `int` uses modulo reduction against the 32-bit value, so the distribution has
+  a small modulo bias. Do not use it for cryptography or statistical work.
+- `float` maps the 32-bit value to a double in `[0, 1)`.
+- `ResetRandomStreams()` clears all streams; the next access reseeds each
+  stream from its name.
+
+### Bound stream object
+
+```lua
+local stream = vangers.rng.stream("shop")
+stream:seed(12345)
+local a = stream:int(100)
+local b = stream:float()
+local state = stream:get_state()
+stream:set_state(state)
+```
+
+The object methods are closures that capture the stream name. They MUST be
+called with colon syntax (`stream:int(100)`), because the method expects the
+stream object as the first argument and the value as the second. Calling
+`vangers.rng.stream(name)` more than once returns separate Lua tables bound to
+the same underlying named stream, so they share state.
+
+| Method | Equivalent flat call |
+| --- | --- |
+| `stream:int(limit)` | `vangers.rng.int(name, limit)` |
+| `stream:float()` | `vangers.rng.float(name)` |
+| `stream:seed(seed)` | `vangers.rng.seed(name, seed)` |
+| `stream:get_state()` | `vangers.rng.get_state(name)` |
+| `stream:set_state(value)` | `vangers.rng.set_state(name, value)` |
+
+### Determinism rules
+
+- Use named streams for separate systems (`shop`, `ai`, `worldgen`, `loot`).
+  Do not share one stream across unrelated systems if replay order can change.
+- Seed explicitly when a replay or save must reproduce a sequence.
+- RNG state is not serialized automatically. If a session must resume an exact
+  sequence, save the needed stream states through `vangers.save`:
+
+```lua
+local state = vangers.rng.get_state("shop")
+vangers.save.set("rng.shop", state)
+-- Restore:
+local restored = vangers.save.get("rng.shop")
+if restored then
+	vangers.rng.set_state("shop", restored)
+end
+```
+
+- `math.random` and `math.randomseed` are removed. Any script that calls them
+  will fail with an attempt to call a nil value.
+
+## `vangers.save`
+
+`vangers.save` is a per-VM key/value registry for small persistent gameplay
+flags. It is the only Lua state that survives a save/load round-trip by default.
+
+### Functions
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.save.set(key, value)` | nothing | store a value by string key |
+| `vangers.save.get(key)` | value or `nil` | read a value |
+| `vangers.save.clear()` | nothing | remove all saved values |
+
+### Rules
+
+- `key` MUST be a string. `value` may be any Lua value at `set` time, but only
+  serializable values can later be written by `SaveState()`. Numeric keys are
+  coerced to strings by Lua's string check; use explicit strings.
+- `set(key, nil)` removes the key.
+- Values are stored by reference. Mutating a table after `set` changes what a
+  later `SaveState()` serializes.
+- `get` on a missing key returns `nil`.
+- `clear` replaces the registry with a new empty table; it does not affect any
+  other VM state.
+
+### Supported serialized values
+
+| Lua value | Serialized |
+| --- | --- |
+| `nil` | yes, as a value; setting a key to nil removes it |
+| boolean | yes |
+| integer | yes, signed 64-bit |
+| non-integer number | yes, IEEE-754 double, bit-exact |
+| string | yes, up to 16 MiB |
+| table | yes, with string or integer keys |
+
+Constraints:
+
+- table keys MUST be strings or integer-subtype numbers; other key types are
+  rejected;
+- floating-point numeric keys, including `1.0`, are rejected even when their
+  value is integral;
+- nesting depth is limited to 32 levels;
+- each table is limited to 100,000 entries;
+- strings are limited to 16 MiB;
+- cycles are rejected;
+- functions, userdata, threads and other non-data values are rejected;
+- a table referenced from two places is serialized twice; table identity is
+  not preserved;
+- table entries are sorted by serialized key bytes, so equal data produces
+  identical bytes across runs and platforms.
+
+Validation happens during `SaveState()`, not during `set()`. A script can store
+a function and only discover the problem when the host saves. Do not store
+functions, userdata or live game objects.
+
+### C++ API
+
+```cpp
+std::string state;
+std::string error;
+if (!engine.SaveState(&state, &error)) {
+    // state is unchanged / no valid output
+}
+
+if (!engine.LoadState(state, &error)) {
+    // previous registry is kept
+}
+```
+
+- `SaveState` serializes the whole registry and returns a binary string.
+- `LoadState` validates the magic, version and root table before replacing the
+  registry. On failure the previous registry is kept.
+- `ClearState` installs a new empty registry.
+- The registry is independent of `HeadlessWorld::Save()`; a complete headless
+  save normally contains both strings.
+
+### Format
+
+```text
+"VSS1"                 4-byte magic
+uint32 version          little-endian, currently 1
+<serialized value>      root must be a table
+```
+
+Serialized values use one-byte tags:
+
+| Tag | Meaning |
+| --- | --- |
+| `N` | nil |
+| `B` | boolean, one byte |
+| `I` | 64-bit signed integer, little-endian |
+| `D` | IEEE-754 double, bit pattern little-endian |
+| `S` | string: uint32 byte length plus bytes |
+| `T` | table: repeated key/value entries, terminated by `E` |
+
+Table keys use the `S` or `I` encoding only. Entries are sorted by their
+encoded key bytes before writing; the format is deterministic for equal data.
+
+### Recommended schema pattern
+
+The format has no automatic migration. Store a schema number and migrate
+explicitly:
+
+```lua
+local schema = vangers.save.get("schema") or 1
+if schema < 2 then
+	local old = vangers.save.get("quest") or {}
+	vangers.save.set("quest", {
+		step = old.step or 1,
+		visited = old.visited or {},
+	})
+	vangers.save.set("schema", 2)
+end
+```
+
+Keep saved data small: flags, counters, quest steps, short lists. Do not store
+copies of `vangers.data`, large caches, per-frame snapshots or references to
+live actors.
+
+### Load order
+
+The host SHOULD load state after VM initialization and before running gameplay
+chunks, so scripts can read restored values during initialization:
+
+```cpp
+engine.Initialize();
+engine.LoadState(saved_script_state);
+data.RegisterLua(engine);
+world.RegisterLua(engine);
+host.Load("live/init.lua");
+```
+
+Loading state after scripts have already registered callbacks is allowed, but
+scripts will not see the values until they next read them.
+
+## Versioning and feature detection
+
+```lua
+if vangers.api_version < 1 then
+	error("Vangers scripting API is too old")
+end
+
+local has_data = vangers.data ~= nil
+local has_game = vangers.game ~= nil
+local has_sim = vangers.sim ~= nil
+```
+
+- `vangers.api_version` is the contract version.
+- `vangers.version` is informational; do not parse it for feature decisions.
+- Optional modules are absent rather than stubbed. For example, `vangers.data`
+  is not registered in a live session without a non-empty
+  `VANGERS_LIVE_DATA_ROOT`, and `vangers.sim` is not registered in a live
+  session.
+- New optional fields may appear without a version bump. Read them with
+  `field ~= nil` checks.
+
+## Threading
+
+None of these modules is thread-safe. Functions run on the game thread inside
+a protected call. Do not call them from worker threads or signal handlers.

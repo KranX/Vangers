@@ -49,7 +49,8 @@ scripting tests with `ctest -R "^(script_|uvs_|core_shop)"`. See the
 [extracted game core](docs/scripting/core.md),
 [the headless scripting harness](docs/scripting/headless.md),
 [the live scripting bridge](docs/scripting/live.md), the
-[script state save format](docs/scripting/state.md) and the
+[script state save format](docs/scripting/state.md),
+[the full Lua scripting specification](docs/scripting/spec/README.md) and the
 [migration plan](game-logic-scripting-plan.md).
 
 ## User settings

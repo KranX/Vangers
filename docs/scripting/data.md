@@ -115,9 +115,18 @@ are the lists the legacy shop used for trade coefficients and demand pricing.
 
 ### Read-only semantics
 
-All `vangers.data` tables are proxies: reads resolve to an internal table,
-while writes and new keys raise a Lua error. This protects the C++ data while
-scripts are still allowed to build their own derived state.
+The top-level `vangers.data` table, its collections and the named records
+inside collections are read-only proxies: normal writes and new keys raise a
+Lua error. The lookup functions (`item`, `mech`, `world`, `town`, `passage`,
+`price`) return fresh plain tables, so changing those copies does not affect
+C++ data or later lookups. Nested arrays such as `mech.box`, `town.cycle_names`,
+`town.trades` and `town.demands` are also plain tables copied at registration.
+
+The proxy collections are not enumerable with `pairs` or `#`; use the count
+functions and 1-based numeric indexes for `worlds`, `towns` and `passages`.
+`items` and `mechs` have no numeric index, so scripts must use known names.
+Treat every returned table as immutable. See the
+[full scripting specification](spec/README.md) for the exact proxy behavior.
 
 ## Rules and shadow tests
 

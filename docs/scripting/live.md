@@ -127,7 +127,7 @@ similar stacks carry their batch size in `param2`.
 
 ## Script
 
-The sample [`scripts/live/init.lua`](../scripts/live/init.lua) records counters
+The sample [`scripts/live/init.lua`](../../scripts/live/init.lua) records counters
 through `vangers.save` and keeps command examples commented out; it does not
 change the game by default.
 
@@ -169,3 +169,6 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 1. Add live `move`, `enter_town` and `travel` on top of the unit/order layer.
 2. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
 3. Add replay/differential checks for live shadow rules.
+
+The complete live contract is in
+[`spec/live-api.md`](spec/live-api.md).

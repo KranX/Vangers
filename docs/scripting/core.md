@@ -2,8 +2,8 @@
 
 Status: renderer-free trade, mech pricing, inventory and universe/actor state are
 extracted and fed by real `.prm` data. The shop transactions and world graph are
-shared by the real game and the headless harness; the live `uvs*` pointer bridge
-is the next step.
+shared by the real game and the headless harness; the live bridge covers
+snapshots plus item, trade and bunch-stage commands, with movement still to do.
 
 ## Goal
 

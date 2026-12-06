@@ -165,3 +165,6 @@ Do not commit machine-specific game paths or game data files.
 Expand `vangers_core` beyond trade: move mech/inventory rules, then replace the
 harness entities with real `uvs*` state behind the same `GameplayHooks`
 interface.
+
+The complete harness contract is in
+[`spec/sim-api.md`](spec/sim-api.md).
