@@ -1,0 +1,169 @@
+#include "core/combat_rules.h"
+#include "script/script_engine.h"
+#include "script/script_host.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool Eval(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double *value,
+	std::string *error
+) {
+	if (!engine.EvaluateNumber(expression, value, error)) {
+		Check(false, "evaluate " + expression, *error);
+		return false;
+	}
+	return true;
+}
+
+bool Call(vangers::script::ScriptEngine &engine, const std::string &call, std::string *error) {
+	return engine.LoadString(call, "weapons shadow", error);
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+	namespace core = vangers::core;
+
+	ScriptEngine engine;
+	std::string error;
+	Check(engine.Initialize(&error), "initialize engine", error);
+	ScriptHost host(engine, TEST_SCRIPTS_DIR);
+	Check(host.Load("rules/weapons.lua", &error), "load weapon rules", error);
+	Check(
+		engine.LoadString(
+			"function weapons_scaled(p, o, s) weapons_power = "
+			"vangers.rules.weapons.scale_damage(p, o, s) end; "
+			"function weapons_bullet(a, e, p, o, s, c) weapons_armor, weapons_energy = "
+			"vangers.rules.weapons.bullet(a, e, p, o, s, c) end; "
+			"function weapons_collision(a, d) weapons_armor = "
+			"vangers.rules.weapons.collision(a, d) end",
+			"weapons wrappers",
+			&error
+		),
+		"define weapon wrappers",
+		error
+	);
+
+	const int powers[] = {0, 1, 5, 100, 100000};
+	const int originals[] = {0, 7, 100, 65536};
+	const int scales[] = {0, 3, 100, 65536};
+
+	for (int power : powers) {
+		for (int original : originals) {
+			for (int scale : scales) {
+				const int expected = core::ScaleBulletPower(power, original, scale);
+				const std::string call = "weapons_scaled(" + std::to_string(power) + ", " +
+										 std::to_string(original) + ", " +
+										 std::to_string(scale) + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "weapons_power", &actual, &error)) {
+					continue;
+				}
+				Check(
+					actual == static_cast<double>(expected),
+					"scale damage " + call,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
+			}
+		}
+	}
+
+	const int armors[] = {0, 1, 50, 1000, 100000};
+	const int energies[] = {0, 1, 50, 1000};
+	const int damages[] = {0, 1, 5, 100, 100000};
+	for (int armor : armors) {
+		for (int energy : energies) {
+			for (int damage : damages) {
+				for (int original : originals) {
+					for (int scale : scales) {
+						for (int clamp = 0; clamp < 2; ++clamp) {
+							const bool clamp_armor = clamp != 0;
+							const core::DamageResult expected = core::ApplyBulletDamage(
+								armor,
+								energy,
+								damage,
+								original,
+								scale,
+								clamp_armor
+							);
+							const std::string call =
+								"weapons_bullet(" + std::to_string(armor) + ", " +
+								std::to_string(energy) + ", " + std::to_string(damage) + ", " +
+								std::to_string(original) + ", " + std::to_string(scale) + ", " +
+								(clamp_armor ? "true" : "false") + ")";
+							if (!Call(engine, call, &error)) {
+								continue;
+							}
+							double actual_armor = 0;
+							double actual_energy = 0;
+							if (!Eval(engine, "weapons_armor", &actual_armor, &error) ||
+								!Eval(engine, "weapons_energy", &actual_energy, &error)) {
+								continue;
+							}
+							const std::string name = "bullet " + call;
+							Check(
+								actual_armor == static_cast<double>(expected.armor),
+								name + " armor",
+								std::to_string(actual_armor) + " != " +
+									std::to_string(expected.armor)
+							);
+							Check(
+								actual_energy == static_cast<double>(expected.energy),
+								name + " energy",
+								std::to_string(actual_energy) + " != " +
+									std::to_string(expected.energy)
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (int armor : armors) {
+		for (int damage : damages) {
+			const int expected = core::ApplyCollisionDamage(armor, damage);
+			const std::string call =
+				"weapons_collision(" + std::to_string(armor) + ", " + std::to_string(damage) +
+				")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "weapons_armor", &actual, &error)) {
+				continue;
+			}
+			Check(
+				actual == static_cast<double>(expected),
+				"collision " + call,
+				std::to_string(actual) + " != " + std::to_string(expected)
+			);
+		}
+	}
+
+	engine.Shutdown();
+	return failures == 0 ? 0 : 1;
+}

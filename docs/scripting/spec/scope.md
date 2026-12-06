@@ -261,16 +261,15 @@ branch, not the desired end state.
 **Current:**
 
 - read-only item/mech data and stowage/durability parity rules;
-- mech pricing extracted to C++ `core/mech_trade` but not exposed as a Lua
-  rule;
+- mech pricing, energy/oxygen and combat damage in Lua rules with core
+  helpers and shadow tests;
 - live item add/remove with box capacity;
 - live item/mech trade through the prepared ActInt lists;
 - armor/energy/oxygen/volume snapshots.
 
 **Missing:**
 
-- damage, armor mitigation, energy and device compatibility rules in Lua;
-- weapon modes, reload, item effects, loot/rewards/rating;
+- device compatibility, weapon modes, reload, item effects, loot/rewards/rating;
 - full item lifecycle and use/equip commands;
 - live energy/oxygen/fuel and device-state queries;
 - property/golden tests for the full combat model.
@@ -609,7 +608,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing and energy/oxygen rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, energy/oxygen and combat damage rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

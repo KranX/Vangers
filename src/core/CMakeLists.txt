@@ -1,4 +1,5 @@
 ADD_LIBRARY(vangers_core STATIC
+	combat_rules.cpp
 	inventory.cpp
 	mech_trade.cpp
 	rng.cpp

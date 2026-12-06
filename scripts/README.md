@@ -43,7 +43,8 @@ scripts/
 - `rules/legacy.lua` — RND call-order adapters for starting mechs, passengers,
   fly-farmer corn and crypt items.
 - `rules/economy.lua` — mech trade bracket and dominance pricing parity rule.
-- `rules/energy.lua` — oxygen add/use, energy damage spill and regen rules.
+- `rules/energy.lua` - oxygen add/use, energy damage spill and regen rules.
+- `rules/weapons.lua` - bullet scaling, energy-first spill and collision damage.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

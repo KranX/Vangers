@@ -50,6 +50,7 @@
 #include "magnum.h"
 
 #include "../actint/credits.h"
+#include "../core/combat_rules.h"
 
 #include <cstdint>
 
@@ -965,14 +966,16 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 		return;
 	int pa = Armor;
 	int s;
-	if (original_scale_size - scale_size)
-		pow = round((double)(pow) * 2. * original_scale_size / (original_scale_size - scale_size));
-
-	Energy -= pow;
-	if (Energy < 0) {
-		Armor += Energy;
-		Energy = 0;
-	};
+	const vangers::core::DamageResult damage = vangers::core::ApplyBulletDamage(
+		Armor,
+		Energy,
+		pow,
+		original_scale_size,
+		scale_size,
+		(Status & SOBJ_ACTIVE) != 0
+	);
+	Armor = damage.armor;
+	Energy = damage.energy;
 
 	if (pa > 0 && Armor <= 0 && p && NetworkON && p->ID == ID_VANGER) {
 		switch (my_server_data.GameType) {
@@ -993,8 +996,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 	};
 
 	if (Status & SOBJ_ACTIVE) {
-		if (Armor < 0)
-			Armor = 0;
+		// Armor was already clamped by ApplyBulletDamage for active units.
 	} else {
 		if (p && p->ID == ID_VANGER && (p->Status & SOBJ_ACTIVE)) {
 			s = 0;
@@ -1074,8 +1076,7 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 	};
 
 	pa = Armor;
-	if ((Armor -= l_16) < 0)
-		Armor = 0;
+	Armor = vangers::core::ApplyCollisionDamage(Armor, l_16);
 
 	if (pa > 0 && Armor <= 0 && p) {
 		// NetDestroyID = GET_STATION(p->NetID);

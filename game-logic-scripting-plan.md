@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `rules/weapons.lua`: масштабирование урона, energy-first spill и collision
+  damage повторяют `VangerUnit::BulletCollision`/`DestroyCollision`;
+  `script_combat_shadow` сравнивает сетку armor/energy/power/scale.
 - [x] `rules/energy.lua`: oxygen add/use с `GAME_TIME_COEFF`, energy→armor spill
   и regen; `script_energy_shadow` проверяет сетку resource/quant/damage/frame.
 - [x] `rules/economy.lua`: mech trade price bracket + dominance adjustment
