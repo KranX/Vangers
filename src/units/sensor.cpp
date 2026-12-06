@@ -1225,20 +1225,35 @@ void TiristorEngine::Quant(void) {
 				};
 			};
 
-			ProcessFlag = 0;
-			if (vangers::core::TiristorCanOpen(Mode, LockFlag, TouchFlag)) {
-				Mode = EngineModeList::OPEN;
+			const vangers::core::TiristorTransition transition =
+				vangers::core::TickTiristor(
+					false,
+					true,
+					Mode,
+					LockFlag,
+					TouchFlag
+				);
+			Mode = transition.mode;
+			ProcessFlag = transition.process_flag ? 1 : 0;
+			if (transition.activate)
 				MLLink->goKeyPhase(ActivePhase);
+			if (transition.sound)
 				SoundEvent();
-				ProcessFlag = 1;
-			};
 			TouchFlag = 0;
 		};
 	} else {
-		if (Mode != EngineModeList::WAIT)
+		const vangers::core::TiristorTransition transition =
+			vangers::core::TickTiristor(
+				true,
+				false,
+				Mode,
+				LockFlag,
+				TouchFlag
+			);
+		if (transition.deactivate)
 			MLLink->goKeyPhase(DeactivePhase);
-		Mode = EngineModeList::WAIT;
-		ProcessFlag = 0;
+		Mode = transition.mode;
+		ProcessFlag = transition.process_flag ? 1 : 0;
 		NumTouchObject = 0;
 	};
 };

@@ -96,6 +96,44 @@ function vangers.rules.devices.tiristor_can_open(mode, lock_flags, touch_count)
 		and vangers.rules.devices.door_can_open(mode, lock_flags)
 end
 
+-- Advances the tiristor latch. go_finish is MLLink->isGoFinish(); network
+-- synchronization stays in the caller.
+function vangers.rules.devices.tiristor_tick(
+	frozen,
+	go_finish,
+	mode,
+	lock_flags,
+	touch_count
+)
+	local result = {
+		mode = mode,
+		process = false,
+		activate = false,
+		deactivate = false,
+		sound = false,
+		clear_touch = false,
+	}
+	if frozen then
+		result.deactivate = mode ~= vangers.rules.devices.door_mode.wait
+		result.mode = vangers.rules.devices.door_mode.wait
+		result.clear_touch = true
+		return result
+	end
+	if not go_finish then
+		return result
+	end
+	result.clear_touch = true
+	if
+		vangers.rules.devices.tiristor_can_open(mode, lock_flags, touch_count)
+	then
+		result.mode = vangers.rules.devices.door_mode.open
+		result.process = true
+		result.activate = true
+		result.sound = true
+	end
+	return result
+end
+
 -- Advances the cyclic sensor mode machine by one finished-animation tick.
 -- Geometry/frozen checks stay in the caller.
 function vangers.rules.devices.cyclic_tick(

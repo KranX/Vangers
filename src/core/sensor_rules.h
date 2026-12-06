@@ -72,6 +72,25 @@ bool DoorCanClose(int mode, int lock_flags);
 // Tiristor opens on a touch under the same open-lock condition as a door.
 bool TiristorCanOpen(int mode, int lock_flags, int touch_count);
 
+struct TiristorTransition {
+	int mode = kDoorModeWait;
+	bool process_flag = false;
+	bool activate = false;
+	bool deactivate = false;
+	bool sound = false;
+	bool clear_touch = false;
+};
+
+// Advances the tiristor latch. `go_finish` is MLLink->isGoFinish(); network
+// synchronization stays in the caller.
+TiristorTransition TickTiristor(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int lock_flags,
+	int touch_count
+);
+
 // Legacy trap/explosion area: only positive distances strictly inside the
 // radius are affected.
 bool TrapTriggers(int distance, int radius);

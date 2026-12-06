@@ -96,6 +96,34 @@ bool TiristorCanOpen(int mode, int lock_flags, int touch_count) {
 	return touch_count != 0 && DoorCanOpen(mode, lock_flags);
 }
 
+TiristorTransition TickTiristor(
+	bool frozen,
+	bool go_finish,
+	int mode,
+	int lock_flags,
+	int touch_count
+) {
+	TiristorTransition result;
+	result.mode = mode;
+	if (frozen) {
+		result.deactivate = mode != kDoorModeWait;
+		result.mode = kDoorModeWait;
+		result.clear_touch = true;
+		return result;
+	}
+	if (!go_finish) {
+		return result;
+	}
+	result.clear_touch = true;
+	if (TiristorCanOpen(mode, lock_flags, touch_count)) {
+		result.mode = kDoorModeOpen;
+		result.process_flag = true;
+		result.activate = true;
+		result.sound = true;
+	}
+	return result;
+}
+
 bool TrapTriggers(int distance, int radius) {
 	return distance > 0 && distance < radius;
 }

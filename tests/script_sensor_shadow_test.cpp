@@ -90,7 +90,15 @@ int main() {
 			"function devices_escave(use, processing, mode, last_open) "
 			"local r = vangers.rules.devices.tick_escave(use, processing, mode, "
 			"last_open) devices_action = r == 'release' and 1 or "
-			"(r == 'lock' and 2 or (r == 'close_door' and 3 or 0)) end",
+			"(r == 'lock' and 2 or (r == 'close_door' and 3 or 0)) end; "
+			"function devices_tiristor_tick(frozen, go_finish, mode, lock, touch) "
+			"local r = vangers.rules.devices.tiristor_tick(frozen, go_finish, mode, "
+			"lock, touch) devices_mode = r.mode "
+			"devices_process = r.process and 1 or 0 "
+			"devices_activate = r.activate and 1 or 0 "
+			"devices_deactivate = r.deactivate and 1 or 0 "
+			"devices_sound = r.sound and 1 or 0 "
+			"devices_clear_touch = r.clear_touch and 1 or 0 end",
 			"sensor wrappers",
 			&error
 		),
@@ -306,6 +314,50 @@ int main() {
 								  )),
 						"escave action " + call
 					);
+				}
+			}
+		}
+	}
+
+	for (bool frozen : elevator_flags) {
+		for (bool go_finish : elevator_flags) {
+			for (int mode = 0; mode <= 8; ++mode) {
+				for (int lock = 0; lock <= 4; ++lock) {
+					for (int touch = -1; touch <= 2; ++touch) {
+						const core::TiristorTransition expected =
+							core::TickTiristor(frozen, go_finish, mode, lock, touch);
+						const std::string call = "devices_tiristor_tick(" +
+							std::string(frozen ? "true" : "false") + ", " +
+							(go_finish ? "true" : "false") + ", " +
+							std::to_string(mode) + ", " + std::to_string(lock) + ", " +
+							std::to_string(touch) + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						double actual_mode = 0;
+						double actual_process = 0;
+						double actual_activate = 0;
+						double actual_deactivate = 0;
+						double actual_sound = 0;
+						double actual_clear = 0;
+						if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
+							!Eval(engine, "devices_process", &actual_process, &error) ||
+							!Eval(engine, "devices_activate", &actual_activate, &error) ||
+							!Eval(engine, "devices_deactivate", &actual_deactivate, &error) ||
+							!Eval(engine, "devices_sound", &actual_sound, &error) ||
+							!Eval(engine, "devices_clear_touch", &actual_clear, &error)) {
+							continue;
+						}
+						Check(
+							actual_mode == expected.mode &&
+								(actual_process != 0.0) == expected.process_flag &&
+								(actual_activate != 0.0) == expected.activate &&
+								(actual_deactivate != 0.0) == expected.deactivate &&
+								(actual_sound != 0.0) == expected.sound &&
+								(actual_clear != 0.0) == expected.clear_touch,
+							"tiristor tick " + call
+						);
+					}
 				}
 			}
 		}
