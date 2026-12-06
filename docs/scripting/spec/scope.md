@@ -407,7 +407,10 @@ branch, not the desired end state.
   `CornStackAmount`/`FlyFarmerCanReceiveCorn` and
   `scripts/universe/fly_farmer.lua`;
 - ChainMap route-hop decoding and cirt chase decisions shared by
-  `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`.
+  `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`;
+- the vanger event decision table shared by `core::DecideVangerEvent` and
+  `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
+  gamer branches, status and timer choices).
 
 **Missing:**
 

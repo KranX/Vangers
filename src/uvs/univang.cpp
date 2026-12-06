@@ -50,6 +50,7 @@
 #include "../core/reward_rules.h"
 #include "../core/theft_rules.h"
 #include "../core/trade_rules.h"
+#include "../core/vanger_rules.h"
 #include "../core/world_item_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
@@ -6401,64 +6402,86 @@ void uvsVanger::Quant(void) {
 
 // znfo event (for bots?)
 void uvsVanger::Event(UvsEventType ev) {
-	switch (ev) {
-	case UVS_EVENT::THIEF:
+	const vangers::core::VangerEventDecision decision = vangers::core::DecideVangerEvent(
+		static_cast<vangers::core::VangerEvent>(ev),
+		shape == UVS_VANGER_SHAPE::GAMER
+	);
+
+	switch (decision.action) {
+	case vangers::core::VangerEventAction::ThiefEscave:
 		thief_from_escave(Pescave);
 		break;
-	case UVS_EVENT::THIEF_FROM_SHOP:
+	case vangers::core::VangerEventAction::ThiefShop:
 		thief_from_shop(Pescave->Pshop);
 		break;
-	case UVS_EVENT::GO_FROM_ESCAVE:
+	case vangers::core::VangerEventAction::GoFromEscave:
 		go_from_escave();
 		break;
-	case UVS_EVENT::GO_FROM_SPOT:
+	case vangers::core::VangerEventAction::GoFromSpot:
 		go_from_spot();
 		break;
-	case UVS_EVENT::GO_CIRT:
+	case vangers::core::VangerEventAction::GoCirt:
 		goCirt();
 		break;
-	case UVS_EVENT::GO_NEW_ESCAVE:
-		if (shape == UVS_VANGER_SHAPE::GAMER)
-			status = UVS_VANGER_STATUS::GO_NEW_ESCAVE;
-		else
-			goNewEscave();
+	case vangers::core::VangerEventAction::GoNewEscave:
+		goNewEscave();
 		break;
-	case UVS_EVENT::SPOT_ARRIVAL:
+	case vangers::core::VangerEventAction::SpotArrival:
 		spotArrival();
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			status = UVS_VANGER_STATUS::SPOT_SLEEPING;
-		} else {
-			status = UVS_VANGER_STATUS::SHOPPING;
-			locTimer = LOC_TIME;
-		}
 		break;
-	case UVS_EVENT::ESCAVE_ARRIVAL:
+	case vangers::core::VangerEventAction::EscaveArrival:
 		homeArrival();
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			status = UVS_VANGER_STATUS::ESCAVE_SLEEPING;
-		} else {
-			status = UVS_VANGER_STATUS::SHOPPING;
-			locTimer = LOC_TIME;
-		}
 		break;
-	case UVS_EVENT::PASSAGE_ARRIVAL:
-		status = UVS_VANGER_STATUS::PASSAGE_GAP;
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			shiftOrders();
-		}
-		locTimer = shape == UVS_VANGER_SHAPE::GAMER ? 1 : V_PGAP_TIME;
-		break;
-	case UVS_EVENT::AIM_ARRIVAL:
+	case vangers::core::VangerEventAction::AimArrival:
 		aimHandle();
 		break;
-	case UVS_EVENT::FATALITY:
+	case vangers::core::VangerEventAction::Destroy:
 		destroy();
 		break;
-	case UVS_EVENT::GO_NEW_WORLD:
-		status = UVS_VANGER_STATUS::GO_NEW_WORLD;
-
+	case vangers::core::VangerEventAction::None:
 		break;
-	};
+	}
+
+	switch (decision.status) {
+	case vangers::core::VangerEventStatus::GoNewEscave:
+		status = UVS_VANGER_STATUS::GO_NEW_ESCAVE;
+		break;
+	case vangers::core::VangerEventStatus::SpotSleeping:
+		status = UVS_VANGER_STATUS::SPOT_SLEEPING;
+		break;
+	case vangers::core::VangerEventStatus::Shopping:
+		status = UVS_VANGER_STATUS::SHOPPING;
+		break;
+	case vangers::core::VangerEventStatus::EscaveSleeping:
+		status = UVS_VANGER_STATUS::ESCAVE_SLEEPING;
+		break;
+	case vangers::core::VangerEventStatus::PassageGap:
+		status = UVS_VANGER_STATUS::PASSAGE_GAP;
+		break;
+	case vangers::core::VangerEventStatus::GoNewWorld:
+		status = UVS_VANGER_STATUS::GO_NEW_WORLD;
+		break;
+	case vangers::core::VangerEventStatus::Unchanged:
+		break;
+	}
+
+	if (decision.shift_orders) {
+		shiftOrders();
+	}
+
+	switch (decision.timer) {
+	case vangers::core::VangerEventTimer::Loc:
+		locTimer = LOC_TIME;
+		break;
+	case vangers::core::VangerEventTimer::One:
+		locTimer = 1;
+		break;
+	case vangers::core::VangerEventTimer::PassageGap:
+		locTimer = V_PGAP_TIME;
+		break;
+	case vangers::core::VangerEventTimer::Unchanged:
+		break;
+	}
 }
 
 void uvsVanger::go_from_escave(void) {

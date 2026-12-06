@@ -18,6 +18,7 @@ ADD_LIBRARY(vangers_core STATIC
 	theft_rules.cpp
 	trade_rules.cpp
 	universe.cpp
+	vanger_rules.cpp
 	world_item_rules.cpp
 )
 

@@ -142,7 +142,7 @@ Rules:
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules | `script_ai_headless` | 5 |
-| AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[ ]` | `uvsVanger::Event` | `scripts/ai/*.lua` | planned | 5 |
+| AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua` | `script_vanger_shadow` | 2/5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
 | AI-06 | Dolly state machine | `[~]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength` + `scripts/universe/dolly.lua` motion/tail/cirt | `script_dolly_shadow` | 4/5 |
 | AI-07 | Fly farmer state machine | `[~]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 4/5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **88 done**, **28 partial**, **67
+At the snapshot date the checklist has **88 done**, **29 partial**, **66
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

@@ -1284,6 +1284,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.
+- [x] `core::DecideVangerEvent` + `universe/vanger.lua`: таблица реакций
+  `uvsVanger::Event` (thief/go/arrival/fatality, gamer-ветки, статусы и
+  таймеры); `script_vanger_shadow`; damage/trade/pursuit-реакции остаются.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
