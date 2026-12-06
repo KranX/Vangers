@@ -50,6 +50,7 @@
 #include "magnum.h"
 
 #include "../actint/credits.h"
+#include "../core/armor_rules.h"
 #include "../core/combat_rules.h"
 
 #include <cstdint>
@@ -8599,8 +8600,7 @@ void VangerUnit::CheckOutDevice(StuffObject *p) {
 
 void VangerUnit::RestoreGluekArmor(void) {
 	// Armor is 16.16 fixed-point. Widen before adding so the cap cannot overflow.
-	const std::int64_t healed = static_cast<std::int64_t>(Armor) + (10 << 16);
-	Armor = healed > MaxArmor ? MaxArmor : static_cast<int>(healed);
+	Armor = vangers::core::RepairGluekArmor(Armor, MaxArmor);
 }
 
 void VangerUnit::ItemQuant(void) {
@@ -13212,7 +13212,7 @@ void VangerUnit::InitAI(void) {
 
 	BeebonationFlag = 0;
 
-	ArmorAlarm = 2 * MaxArmor / 3;
+	ArmorAlarm = vangers::core::ArmorAlarmThreshold(MaxArmor);
 
 	if ((Status & SOBJ_AUTOMAT) && !NetworkON)
 		WeaponGenerator();
