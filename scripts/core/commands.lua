@@ -158,7 +158,13 @@ end
 
 local specs = {}
 
-for _, name in ipairs({ "add_item", "remove_item", "buy", "sell" }) do
+for _, name in ipairs({
+	"add_item",
+	"remove_item",
+	"buy",
+	"sell",
+	"restock_item",
+}) do
 	specs[name] = { arity = 3, check = check_actor_item_count }
 end
 

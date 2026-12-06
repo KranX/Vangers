@@ -47,6 +47,15 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 bool BuyFromShop(uvsVanger *vanger, std::string_view item, int count, std::string *error);
 bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string *error);
 
+// Adds stock copies of an item that is already in the prepared shop list. The
+// list remains the source of truth for prices, params and stock snapshots.
+bool RestockShopItem(
+	uvsVanger *vanger,
+	std::string_view item,
+	int count,
+	std::string *error
+);
+
 // Changes the current bunch stage of the actor's town. The shop screen must be
 // closed so its prepared price lists do not become stale.
 bool SetTownStage(uvsVanger *vanger, int stage, std::string *error);

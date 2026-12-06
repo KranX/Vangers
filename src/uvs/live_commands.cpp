@@ -468,6 +468,40 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 	return true;
 }
 
+bool RestockShopItem(
+	uvsVanger *vanger,
+	std::string_view item,
+	int count,
+	std::string *error
+) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can restock the shop";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+
+	const int type = FindItemType(item);
+	if (!ValidItemType(type)) {
+		if (error != nullptr) {
+			*error = "unknown item: " + std::string(item);
+		}
+		return false;
+	}
+
+	RestockResult ignored;
+	return RestockItems(GItem, type, count, &ignored, error);
+}
+
 bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;

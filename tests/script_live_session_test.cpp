@@ -270,28 +270,35 @@ int main() {
 			"assert(ok, err)\n"
 			"local ok2, err2 = vangers.game.command.sell(1, 'TEST_GUN', 1)\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.set_stage(1, 2)\n"
+			"local ok3, err3 = vangers.game.command.restock_item(1, 'TEST_GUN', 1)\n"
 			"assert(ok3, err3)\n"
-			"local ok4, err4 = vangers.game.command.set_stage(1, -1)\n"
-			"assert(not ok4 and #err4 > 0)",
+			"local ok4, err4 = vangers.game.command.set_stage(1, 2)\n"
+			"assert(ok4, err4)\n"
+			"local ok5, err5 = vangers.game.command.set_stage(1, -1)\n"
+			"assert(not ok5 and #err5 > 0)",
 			"queue trade commands"
 		),
 		"queue trade commands"
 	);
 	Check(session.Tick(14, &error), "tick 14", error);
-	Check(session.CommandResults().size() == 3, "three trade command results");
-	if (session.CommandResults().size() == 3) {
+	Check(session.CommandResults().size() == 4, "four trade command results");
+	if (session.CommandResults().size() == 4) {
 		Check(session.CommandResults()[0].command.type == LiveCommandType::Buy, "buy command type");
 		Check(
 			session.CommandResults()[1].command.type == LiveCommandType::Sell, "sell command type"
 		);
 		Check(
-			session.CommandResults()[2].command.type == LiveCommandType::SetStage,
+			session.CommandResults()[2].command.type == LiveCommandType::RestockItem,
+			"restock command type"
+		);
+		Check(session.CommandResults()[2].command.count == 1, "restock command count");
+		Check(
+			session.CommandResults()[3].command.type == LiveCommandType::SetStage,
 			"set stage command type"
 		);
-		Check(session.CommandResults()[2].command.count == 2, "set stage command value");
+		Check(session.CommandResults()[3].command.count == 2, "set stage command value");
 	}
-	Check(sink.commands.size() == 6, "sink saw trade commands");
+	Check(sink.commands.size() == 7, "sink saw trade commands");
 
 	Check(
 		Load(
@@ -331,7 +338,7 @@ int main() {
 		Check(travel.command.type == LiveCommandType::Travel, "travel command type");
 		Check(travel.command.target == "Second", "travel command target");
 	}
-	Check(sink.commands.size() == 9, "sink saw movement commands");
+	Check(sink.commands.size() == 10, "sink saw movement commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].x", 100),
 		"lua move result x"
@@ -377,7 +384,7 @@ int main() {
 		Check(sell_mech.command.type == LiveCommandType::SellMech, "sell mech command type");
 		Check(sell_mech.command.mech == "TEST_MECH", "sell mech command name");
 	}
-	Check(sink.commands.size() == 11, "sink saw mech commands");
+	Check(sink.commands.size() == 12, "sink saw mech commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].type == 'buy_mech' and 1 or 0", 1),
 		"lua buy_mech result type"
@@ -417,7 +424,7 @@ int main() {
 			session.CommandResults()[1].command.target == "Second", "universe travel target"
 		);
 	}
-	Check(sink.commands.size() == 13, "sink saw universe commands");
+	Check(sink.commands.size() == 14, "sink saw universe commands");
 	Check(
 		NumberIs(
 			engine,
@@ -456,7 +463,7 @@ int main() {
 		);
 		Check(session.CommandResults()[1].command.count == 60, "set oxygen command value");
 	}
-	Check(sink.commands.size() == 15, "sink saw resource commands");
+	Check(sink.commands.size() == 16, "sink saw resource commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].type == 'set_energy' and 1 or 0", 1),
 		"lua set_energy result type"

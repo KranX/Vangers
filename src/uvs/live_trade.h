@@ -12,6 +12,11 @@ struct TradeResult {
 	int new_credits = 0;
 };
 
+struct RestockResult {
+	int stock_before = 0;
+	int stock_after = 0;
+};
+
 // Applies a buy/sell transaction to prepared shop and player ActInt lists.
 // The lists already contain the final prices computed by the legacy
 // prepare_list_for_ActInt path; this helper only validates stock, credits and
@@ -35,6 +40,18 @@ bool SellItems(
 	int count,
 	int credits,
 	TradeResult *result,
+	std::string *error
+);
+
+// Adds `count` copies of an item already present in the prepared shop list.
+// The existing entry supplies the final price, sell price and parameters; the
+// operation is all-or-nothing and bounded by a total stock cap. It never
+// creates an item that the legacy assortment did not already offer.
+bool RestockItems(
+	uvsActInt *&shop_items,
+	int item_type,
+	int count,
+	RestockResult *result,
 	std::string *error
 );
 

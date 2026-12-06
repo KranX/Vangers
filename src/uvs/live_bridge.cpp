@@ -298,6 +298,8 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::BuyFromShop(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::Sell:
 			return vangers::uvs::SellToShop(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::RestockItem:
+			return vangers::uvs::RestockShopItem(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::BuyMech:
 			return vangers::uvs::BuyMechFromShop(vanger, command.mech, error);
 		case vangers::script::LiveCommandType::SellMech:

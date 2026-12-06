@@ -23,6 +23,7 @@ enum class LiveCommandType {
 	RemoveItem,
 	Buy,
 	Sell,
+	RestockItem,
 	BuyMech,
 	SellMech,
 	SetStage,

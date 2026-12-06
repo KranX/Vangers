@@ -103,6 +103,8 @@ int ActInt_to_Item(int type) {
 int main() {
 	using vangers::uvs::BuyItems;
 	using vangers::uvs::BuyMech;
+	using vangers::uvs::RestockItems;
+	using vangers::uvs::RestockResult;
 	using vangers::uvs::SellItems;
 	using vangers::uvs::SellMech;
 	using vangers::uvs::TradeResult;
@@ -242,6 +244,36 @@ int main() {
 	error.clear();
 	Check(!SellItems(shop, player, 0, 1, 100, &result, &error), "sell rejects negative price");
 	Check(Count(player) == 1, "negative price keeps player item");
+
+	// Restock clones an existing assortment entry with its final price/params.
+	Clear(shop);
+	Clear(player);
+	Append(shop, 100, 120, 45, 7, 9);
+	RestockResult restock;
+	error.clear();
+	Check(RestockItems(shop, 0, 2, &restock, &error), "restock item");
+	Check(restock.stock_before == 1, "restock initial stock");
+	Check(restock.stock_after == 3, "restock final stock");
+	Check(Count(shop) == 3, "restock adds entries");
+	int restocked = 0;
+	for (uvsActInt *entry = shop; entry != nullptr;
+		 entry = static_cast<uvsActInt *>(entry->next)) {
+		if (entry->type == 100 && entry->price == 120 && entry->sell_price == 45 &&
+			entry->param1 == 7 && entry->param2 == 9) {
+			++restocked;
+		}
+	}
+	Check(restocked == 3, "restock preserves price and params");
+
+	error.clear();
+	Check(!RestockItems(shop, 99, 1, &restock, &error), "restock rejects unknown item");
+	error.clear();
+	Check(!RestockItems(shop, 1, 1, &restock, &error), "restock requires offered item");
+	error.clear();
+	Check(!RestockItems(shop, 0, 0, &restock, &error), "restock rejects zero count");
+	error.clear();
+	Check(!RestockItems(shop, 0, 998, &restock, &error), "restock respects stock cap");
+	Check(Count(shop) == 3, "failed restock keeps stock");
 
 	Clear(shop);
 	Clear(player);

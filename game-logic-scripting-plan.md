@@ -1185,7 +1185,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
   unavailable-skip; `script_bunch_shadow`; полный state machine остаётся.
 - [x] live shop stock/stage: `stock` count and `stage` in the snapshot,
-  `live_item_stock`/`live_coef` shadows; per-item restock command остаётся.
+  `live_item_stock`/`live_coef` shadows; `restock_item` clones prepared stock
+  with a 1000 cap and preserves price/params; `uvs_live_trade` and
+  `script_live_session` cover it.
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
   `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and
   missing/newer/downgrade errors.
