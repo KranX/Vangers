@@ -546,8 +546,8 @@ void iInit(void) {
 	iScreenLog = 1;
 }
 
-void set_mouse(void) {
-	const bool was_init = (XGR_MouseObj.flags & XGM_INIT) != 0;
+static void set_mouse_impl(bool preserve_state) {
+	const bool was_init = preserve_state && (XGR_MouseObj.flags & XGM_INIT) != 0;
 	const bool was_visible = (XGR_MouseObj.flags & XGM_VISIBLE) != 0;
 	int x = XGR_MAXX / 2;
 	int y = XGR_MAXY / 2;
@@ -569,6 +569,10 @@ void set_mouse(void) {
 	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
 	iMouseLPressFlag = 0;
 	iMouseRPressFlag = 0;
+}
+
+void set_mouse(void) {
+	set_mouse_impl(false);
 }
 
 // TEST stalkerg
@@ -1347,7 +1351,7 @@ void i_change_res(void) {
 		if(XGR_ReInit(640,480,emode)) ErrH.Abort("Error video initialization");
 	}*/
 	XGR_Flip();
-	set_mouse();
+	set_mouse_impl(true);
 }
 
 void iSecondInit(void) {
