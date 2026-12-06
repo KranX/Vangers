@@ -1,0 +1,137 @@
+#include "core/bullet_rules.h"
+#include "script/script_engine.h"
+#include "script/script_host.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool Eval(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double *value,
+	std::string *error
+) {
+	if (!engine.EvaluateNumber(expression, value, error)) {
+		Check(false, "evaluate " + expression, *error);
+		return false;
+	}
+	return true;
+}
+
+int PlanBits(const vangers::core::BulletImpactPlan &plan) {
+	return (plan.water_deform ? 1 : 0) |
+		(plan.water_particles ? 2 : 0) |
+		(plan.dust_particles ? 4 : 0) |
+		(plan.touch_particles ? 8 : 0) |
+		(plan.timed_dust_particles ? 16 : 0) |
+		(plan.crater ? 32 : 0) |
+		(plan.fireball_destroy ? 64 : 0) |
+		(plan.fireball_linger ? 128 : 0) |
+		(plan.fireball ? 256 : 0) |
+		(plan.explosion ? 512 : 0);
+}
+
+std::string Bool(bool value) {
+	return value ? "true" : "false";
+}
+
+std::string LuaContext(const vangers::core::BulletImpactContext &context) {
+	return "{map_destruction_mode=" + Bool(context.map_destruction_mode) +
+		",terrain_present=" + Bool(context.terrain_present) +
+		",water=" + Bool(context.water) +
+		",tnt_enabled=" + Bool(context.tnt_enabled) +
+		",crater_available=" + Bool(context.crater_available) +
+		",rnd_zero=" + Bool(context.rnd_zero) +
+		",world_glorx=" + Bool(context.world_glorx) + "}";
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+	namespace core = vangers::core;
+
+	ScriptEngine engine;
+	std::string error;
+	Check(engine.Initialize(&error), "initialize engine", error);
+	ScriptHost host(engine, TEST_SCRIPTS_DIR);
+	Check(host.Load("rules/bullets.lua", &error), "load bullet rules", error);
+	Check(
+		engine.LoadString(
+			"function bullet_impact(event, show, context) "
+			"local p = vangers.rules.bullets.impact(event, show, context); "
+			"bullet_bits = (p.water_deform and 1 or 0) + "
+			"(p.water_particles and 2 or 0) + "
+			"(p.dust_particles and 4 or 0) + "
+			"(p.touch_particles and 8 or 0) + "
+			"(p.timed_dust_particles and 16 or 0) + "
+			"(p.crater and 32 or 0) + "
+			"(p.fireball_destroy and 64 or 0) + "
+			"(p.fireball_linger and 128 or 0) + "
+			"(p.fireball and 256 or 0) + "
+			"(p.explosion and 512 or 0) "
+			"end",
+			"bullet wrapper",
+			&error
+		),
+		"define bullet wrapper",
+		error
+	);
+
+	for (int event = 0; event <= 4; ++event) {
+		for (int show = 0; show <= 6; ++show) {
+			for (int mask = 0; mask < 128; ++mask) {
+				core::BulletImpactContext context;
+				context.map_destruction_mode = (mask & 1) != 0;
+				context.terrain_present = (mask & 2) != 0;
+				context.water = (mask & 4) != 0;
+				context.tnt_enabled = (mask & 8) != 0;
+				context.crater_available = (mask & 16) != 0;
+				context.rnd_zero = (mask & 32) != 0;
+				context.world_glorx = (mask & 64) != 0;
+
+				const core::BulletImpactPlan expected = core::PlanBulletImpact(
+					static_cast<core::BulletEvent>(event),
+					static_cast<core::BulletShowType>(show),
+					context
+				);
+				const std::string call = "bullet_impact(" + std::to_string(event) + ", " +
+					std::to_string(show) + ", " + LuaContext(context) + ")";
+				if (!engine.LoadString(call, "bullet decision", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "bullet_bits", &actual, &error)) {
+					continue;
+				}
+				const int expected_bits = PlanBits(expected);
+				Check(
+					static_cast<int>(actual) == expected_bits,
+					"bullet impact shadow " + call,
+					std::to_string(static_cast<int>(actual)) + " != " +
+						std::to_string(expected_bits)
+				);
+			}
+		}
+	}
+
+	engine.Shutdown();
+	return failures == 0 ? 0 : 1;
+}

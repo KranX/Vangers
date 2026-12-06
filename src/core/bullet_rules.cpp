@@ -1,0 +1,88 @@
+#include "bullet_rules.h"
+
+namespace vangers::core {
+
+namespace {
+
+BulletImpactPlan WaterOrDust(const BulletImpactContext &context, bool timed) {
+	BulletImpactPlan plan;
+	if (context.water) {
+		// Legacy RND(2) is evaluated in every world, then the GLORX check is
+		// applied; callers pass those two facts separately.
+		plan.water_deform = context.rnd_zero || !context.world_glorx;
+		plan.water_particles = true;
+	} else {
+		plan.dust_particles = !timed;
+		plan.timed_dust_particles = timed;
+	}
+	return plan;
+}
+
+} // namespace
+
+BulletImpactPlan PlanBulletImpact(
+	BulletEvent event,
+	BulletShowType show,
+	const BulletImpactContext &context
+) {
+	BulletImpactPlan plan;
+	switch (event) {
+	case BulletEvent::MapDestroy:
+		if (context.tnt_enabled) {
+			return plan;
+		}
+		switch (show) {
+		case BulletShowType::Particle:
+			if (!context.terrain_present) {
+				return plan;
+			}
+			plan = WaterOrDust(context, false);
+			plan.crater = context.crater_available;
+			return plan;
+		case BulletShowType::FireBall:
+			plan.fireball_destroy = true;
+			return plan;
+		case BulletShowType::Laser:
+			plan.crater = context.crater_available;
+			return plan;
+		default:
+			return plan;
+		}
+	case BulletEvent::LifeTimeDestroy:
+		if (context.map_destruction_mode) {
+			if (show == BulletShowType::Particle && context.terrain_present) {
+				plan = WaterOrDust(context, true);
+			}
+			plan.crater = context.crater_available;
+			return plan;
+		}
+		if (show == BulletShowType::FireBall) {
+			plan.fireball_linger = true;
+		}
+		return plan;
+	case BulletEvent::Touch:
+		switch (show) {
+		case BulletShowType::Particle:
+			plan.touch_particles = true;
+			break;
+		case BulletShowType::FireBall:
+			plan.fireball = true;
+			break;
+		case BulletShowType::Laser:
+			plan.explosion = true;
+			break;
+		case BulletShowType::Crater:
+			plan.crater = context.crater_available;
+			break;
+		default:
+			break;
+		}
+		return plan;
+	case BulletEvent::HideLifeTimeDestroy:
+	case BulletEvent::HideMapDestroy:
+		return plan;
+	}
+	return plan;
+}
+
+} // namespace vangers::core

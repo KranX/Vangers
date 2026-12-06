@@ -1290,6 +1290,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua`: агрегат
   power/wait_time и latch пустых gun-слотов; `script_items_shadow`;
   fire/use/reload-команды остаются.
+- [x] `core::PlanBulletImpact` + `rules/bullets.lua`: план эффектов попадания
+  (вода/deform, dust/timed particles, crater, fireball, laser explosion,
+  TNT/GLORX-ветки); `script_bullet_shadow`; audio и создание эффектов C++.
 - [x] `core::DecideVangerEvent` + `universe/vanger.lua`: таблица реакций
   `uvsVanger::Event` (thief/go/arrival/fatality, gamer-ветки, статусы и
   таймеры); `script_vanger_shadow`; damage/trade/pursuit-реакции остаются.

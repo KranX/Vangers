@@ -542,12 +542,15 @@ new game -> escave -> exit -> death -> menu and save/load.
 **Target Lua:** `vangers.fx` and `vangers.audio` request intents; C++ creates
 particles, explosions, sounds and speech.
 
-**Current:** none.
+**Current:** bullet impact effect plans shared by `core::PlanBulletImpact` and
+`scripts/rules/bullets.lua`: water deform/splash, dust particles, timed
+particles, crater, fireball and laser explosion requests, including the
+TNT-hit and GLORX RNG branches. Execution and audio remain in C++.
 
-**Missing:** intent API, validation/rate limits and tests that scripts cannot
-play/draw directly.
+**Missing:** a general intent API for scripts, audio request plans,
+validation/rate limits and tests that scripts cannot play/draw directly.
 
-**Status:** `planned`. **Phase:** 5-6.
+**Status:** `partial`. **Phase:** 5-6.
 
 ### 6.10 Network (optional)
 

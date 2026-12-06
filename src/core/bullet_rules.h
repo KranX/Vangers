@@ -1,0 +1,59 @@
+#ifndef VANGERS_CORE_BULLET_RULES_H
+#define VANGERS_CORE_BULLET_RULES_H
+
+namespace vangers::core {
+
+// Mirrors BULLET_EVENT_ID handled by BulletObject::Event.
+enum class BulletEvent {
+	MapDestroy = 0,
+	LifeTimeDestroy,
+	Touch,
+	HideLifeTimeDestroy,
+	HideMapDestroy,
+};
+
+// Mirrors BULLET_SHOW_TYPE_ID.
+enum class BulletShowType {
+	Particle = 0,
+	FireBall,
+	Deform,
+	Dust,
+	Crater,
+	JumpBall,
+	Laser,
+};
+
+struct BulletImpactContext {
+	bool map_destruction_mode = false;
+	bool terrain_present = false;
+	bool water = false;
+	bool tnt_enabled = false;
+	bool crater_available = false;
+	bool rnd_zero = false;
+	bool world_glorx = false;
+};
+
+// Effect requests produced by one bullet impact. The engine still owns the
+// particle/crater/audio objects; this plan only decides which requests happen.
+struct BulletImpactPlan {
+	bool water_deform = false;
+	bool water_particles = false;
+	bool dust_particles = false;
+	bool touch_particles = false;
+	bool timed_dust_particles = false;
+	bool crater = false;
+	bool fireball_destroy = false;
+	bool fireball_linger = false;
+	bool fireball = false;
+	bool explosion = false;
+};
+
+BulletImpactPlan PlanBulletImpact(
+	BulletEvent event,
+	BulletShowType show,
+	const BulletImpactContext &context
+);
+
+} // namespace vangers::core
+
+#endif // VANGERS_CORE_BULLET_RULES_H

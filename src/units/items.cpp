@@ -41,6 +41,7 @@
 #include "../sound/hsound.h"
 #include "magnum.h"
 
+#include "../core/bullet_rules.h"
 #include "../core/item_rules.h"
 
 #include <cstdio>
@@ -1723,6 +1724,80 @@ void BulletObject::Event(int type) {
 
 	int TntEnable;
 
+	auto waterContext = [&](bool map_mode, bool tnt, bool crater_available) {
+		vangers::core::BulletImpactContext context;
+		context.map_destruction_mode = map_mode;
+		context.tnt_enabled = tnt;
+		context.crater_available = crater_available;
+		context.world_glorx = CurrentWorld == WORLD_GLORX;
+		tp = vMap->lineT[R_curr.y];
+		if (tp) {
+			tp += R_curr.x + H_SIZE;
+			context.terrain_present = true;
+			context.water = GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
+				FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z;
+			if (context.water) {
+				context.rnd_zero = RND(2) == 0;
+			}
+		}
+		return context;
+	};
+
+	auto applyImpact = [&](const vangers::core::BulletImpactPlan &plan) {
+		if (plan.water_deform) {
+			EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
+		}
+		if (plan.water_particles) {
+			wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
+			if (wp) {
+				wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
+				EffD.ConnectObject(wp);
+			}
+		}
+		if (plan.dust_particles || plan.timed_dust_particles) {
+			for (i = 0; i < 6; i++) {
+				vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
+				vCheck += R_curr;
+				vCheck.x = XCYCL(vCheck.x);
+				vCheck.y = YCYCL(vCheck.y);
+				if (plan.timed_dust_particles) {
+					EffD.CreateParticleTime(ExtShowType, R_curr, vCheck, ShowType, 15);
+				} else {
+					EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
+				}
+			}
+		}
+		if (plan.touch_particles) {
+			R_prev = R_curr - vDelta * XTCORE_FRAME_NORMAL;
+			R_prev.x = XCYCL(R_prev.x);
+			R_prev.y = YCYCL(R_prev.y);
+			for (i = 0; i < 6; i++) {
+				vCheck = Vector(25 - RND(50), 25 - RND(50), 25 - RND(50));
+				vCheck += R_prev;
+				vCheck.x = XCYCL(vCheck.x);
+				vCheck.y = YCYCL(vCheck.y);
+				EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
+			}
+		}
+		if (plan.crater) {
+			MapD.CreateCrater(R_curr, CraterType);
+		}
+		if (plan.fireball_destroy) {
+			CreateDestroyEffect(
+				R_curr, CraterType, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
+			);
+		}
+		if (plan.fireball_linger) {
+			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02, NULL, 1 << 8, 0);
+		}
+		if (plan.fireball) {
+			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02);
+		}
+		if (plan.explosion) {
+			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION05);
+		}
+	};
+
 	Status |= SOBJ_DISCONNECT;
 
 	switch (type) {
@@ -1757,113 +1832,45 @@ void BulletObject::Event(int type) {
 		};
 
 		if (!TntEnable) {
-			switch (ShowID) {
-			case BULLET_SHOW_TYPE_ID::PARTICLE:
-				tp = vMap->lineT[R_curr.y];
-				if (tp) {
-					tp += R_curr.x + H_SIZE;
-					if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
-						FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z) {
-						if (!RND(2) || CurrentWorld != WORLD_GLORX)
-							EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
-						wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
-						if (wp) {
-							wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
-							EffD.ConnectObject(wp);
-						};
-					} else {
-						for (i = 0; i < 6; i++) {
-							vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
-							vCheck += R_curr;
-							vCheck.x = XCYCL(vCheck.x);
-							vCheck.y = YCYCL(vCheck.y);
-							EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
-							//									EffD.CreateParticleTime(ExtShowType,R_curr,vCheck,ShowType,10);
-						};
-					};
-					if (CraterType >= 0)
-						MapD.CreateCrater(R_curr, CraterType);
-				};
-				break;
-			case BULLET_SHOW_TYPE_ID::FIREBALL:
-				CreateDestroyEffect(
-					R_curr, CraterType, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
-				);
-				break;
-			case BULLET_SHOW_TYPE_ID::LASER:
-				if (CraterType >= 0)
-					MapD.CreateCrater(R_curr, CraterType);
-				break;
-			};
-		};
-		break;
-	case BULLET_EVENT_ID::LIFE_TIME_DESTROY:
-		if (BulletMode & BULLET_CONTROL_MODE::MAP_DESTRUCTION) {
+			vangers::core::BulletImpactContext context;
+			context.crater_available = CraterType >= 0;
+			context.world_glorx = CurrentWorld == WORLD_GLORX;
 			if (ShowID == BULLET_SHOW_TYPE_ID::PARTICLE) {
-				tp = vMap->lineT[R_curr.y];
-				if (tp) {
-					tp += R_curr.x + H_SIZE;
-					if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
-						FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z) {
-						if (!RND(2) || CurrentWorld != WORLD_GLORX)
-							EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
-						wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
-						if (wp) {
-							wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
-							EffD.ConnectObject(wp);
-						};
-					} else {
-						for (i = 0; i < 6; i++) {
-							vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
-							vCheck += R_curr;
-							vCheck.x = XCYCL(vCheck.x);
-							vCheck.y = YCYCL(vCheck.y);
-							//							EffD.CreateParticle(ExtShowType,R_curr,vCheck,ShowType);
-							EffD.CreateParticleTime(ExtShowType, R_curr, vCheck, ShowType, 15);
-						};
-					};
-				};
-			};
-			if (CraterType >= 0)
-				MapD.CreateCrater(R_curr, CraterType);
-		} else {
-			if (ShowID == BULLET_SHOW_TYPE_ID::FIREBALL)
-				EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02, NULL, 1 << 8, 0);
+				context = waterContext(false, false, CraterType >= 0);
+			}
+			applyImpact(vangers::core::PlanBulletImpact(
+				vangers::core::BulletEvent::MapDestroy,
+				static_cast<vangers::core::BulletShowType>(ShowID),
+				context
+			));
 		};
 		break;
-	case BULLET_EVENT_ID::TOUCH:
-		switch (ShowID) {
-		case BULLET_SHOW_TYPE_ID::PARTICLE:
-			R_prev = R_curr - vDelta * XTCORE_FRAME_NORMAL;
-			R_prev.x = XCYCL(R_prev.x);
-			R_prev.y = YCYCL(R_prev.y);
-			for (i = 0; i < 6; i++) {
-				vCheck = Vector(25 - RND(50), 25 - RND(50), 25 - RND(50));
-				vCheck += R_prev;
-				vCheck.x = XCYCL(vCheck.x);
-				vCheck.y = YCYCL(vCheck.y);
-				EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
-			};
-			break;
-		case BULLET_SHOW_TYPE_ID::FIREBALL:
-			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02);
-			break;
-		case BULLET_SHOW_TYPE_ID::LASER:
-			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION05);
-			break;
-		case BULLET_SHOW_TYPE_ID::CRATER:
-			//					EffD.CreateDeform(R_curr + Vector(16 - RND(32),16 -
-			// RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			// EffD.CreateDeform(R_curr + Vector(16 - RND(32),16 -
-			// RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS); EffD.CreateDeform(R_curr + Vector(16 -
-			// RND(32),16 - RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			// EffD.CreateDeform(R_curr +
-			// Vector(16 - RND(32),16 - RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			if (CraterType >= 0)
-				MapD.CreateCrater(R_curr, CraterType);
-			break;
-		};
+	case BULLET_EVENT_ID::LIFE_TIME_DESTROY: {
+		vangers::core::BulletImpactContext context;
+		context.map_destruction_mode =
+			(BulletMode & BULLET_CONTROL_MODE::MAP_DESTRUCTION) != 0;
+		context.crater_available = CraterType >= 0;
+		context.world_glorx = CurrentWorld == WORLD_GLORX;
+		if (context.map_destruction_mode && ShowID == BULLET_SHOW_TYPE_ID::PARTICLE) {
+			context = waterContext(true, false, CraterType >= 0);
+		}
+		applyImpact(vangers::core::PlanBulletImpact(
+			vangers::core::BulletEvent::LifeTimeDestroy,
+			static_cast<vangers::core::BulletShowType>(ShowID),
+			context
+		));
 		break;
+	}
+	case BULLET_EVENT_ID::TOUCH: {
+		vangers::core::BulletImpactContext context;
+		context.crater_available = CraterType >= 0;
+		applyImpact(vangers::core::PlanBulletImpact(
+			vangers::core::BulletEvent::Touch,
+			static_cast<vangers::core::BulletShowType>(ShowID),
+			context
+		));
+		break;
+	}
 	};
 };
 
