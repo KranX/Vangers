@@ -686,7 +686,8 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
 
 - No per-module environment, versioned manifest or per-module reload; the
   loader itself is deterministic and cycle-checked.
-- No live hot reload or per-module reload.
+- No per-module reload; live reload re-executes all loaded scripts at the next
+  tick.
 - No per-script memory or instruction quota; limits are per VM/per call.
 - No asynchronous or background execution.
 - No built-in UI, dialog, quest, sensor or network event stream.

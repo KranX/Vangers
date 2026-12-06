@@ -1175,6 +1175,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   impulse; `script_sensor_shadow`; geometry/activation остаётся C++.
 - [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecation
   policy остаётся.
+- [x] live hot reload: `vangers.game.reload()` defers `ScriptHost::ReloadAll`
+  to the next tick; `script_live_reload` проверяет повторный запуск.
 - [x] headless `vangers.sim.neighbors`: same-world radius query, distance order;
   `script_perception`; live perception остаётся C++.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с

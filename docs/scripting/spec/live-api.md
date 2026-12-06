@@ -39,9 +39,18 @@ The bridge loads exactly:
 <VANGERS_LIVE_SCRIPT_ROOT>/live/init.lua
 ```
 
-There is no automatic directory scan, module system or hot reload. If the entry
-file is missing or fails to load, the bridge logs the error once and disables
+There is no automatic directory scan. `vangers.require` and manifests are
+available for modules.
+
+If the entry file is missing or fails to load, the bridge logs the error once and disables
 itself; gameplay continues unchanged.
+
+`vangers.game.reload()` returns `true` and sets a reload request. At the start
+of the next tick the session clears event subscriptions/timers and re-executes
+every loaded live file. This boundary avoids re-entering the VM while a script
+chunk is running. C++ hosts may call `LiveScriptSession::Reload()` directly
+only when no Lua chunk is executing. Reloaded modules keep their names/cache
+from the module loader; new `require` calls resolve against the same root.
 
 `vangers.game` is registered before `live/init.lua` executes, but the first actor
 and shop snapshots are not published until the first live tick. Initialization
@@ -939,7 +948,7 @@ write legacy `uvsVanger::orderT` routes for sleeping NPCs.
 - transaction support across multiple commands;
 - safe mixing of script trades and manual shop dragging;
 - actor ids persisted across sessions;
-- hot reload.
+- per-module reload.
 
 The next planned live steps are tracked in
 [`../live.md`](../live.md#next-steps).

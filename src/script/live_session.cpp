@@ -144,6 +144,16 @@ int LuaGameTick(lua_State *L) {
 	return 1;
 }
 
+int LuaGameReload(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	session->RequestReload();
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 std::string HashToHex(std::uint64_t value) {
 	static const char digits[] = "0123456789abcdef";
 	std::string text(16, '0');
@@ -621,18 +631,21 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		}
 	}
 
-	ScriptHost host(engine_, scripts_root_);
-	if (!host.Load("live/init.lua", error)) {
+	host_ = std::make_unique<ScriptHost>(engine_, scripts_root_);
+	if (!host_->Load("live/init.lua", error)) {
+		host_.reset();
 		engine_.Shutdown();
 		return false;
 	}
-
 	hooks_ = std::make_unique<LuaGameplayHooks>(engine_);
 	initialized_ = true;
 	return true;
 }
 
 void LiveScriptSession::Shutdown() {
+	if (host_) {
+		host_.reset();
+	}
 	if (hooks_ != nullptr) {
 		hooks_.reset();
 	}
@@ -676,6 +689,13 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		return false;
 	}
 
+	if (reload_requested_) {
+		reload_requested_ = false;
+		if (!Reload(error)) {
+			return false;
+		}
+	}
+
 	tick_ = tick;
 	if (!engine_.UpdateTimers(tick, error)) {
 		return false;
@@ -692,6 +712,16 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		return false;
 	}
 	return ApplyCommands();
+}
+
+bool LiveScriptSession::Reload(std::string *error) {
+	if (!initialized_ || !host_) {
+		if (error != nullptr) {
+			*error = "live script session is not initialized";
+		}
+		return false;
+	}
+	return host_->ReloadAll(error);
 }
 
 void LiveScriptSession::SetShop(LiveShop shop) {
@@ -945,6 +975,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameTick, 1);
 	lua_setfield(L, -2, "tick");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameReload, 1);
+	lua_setfield(L, -2, "reload");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameStateHash, 1);

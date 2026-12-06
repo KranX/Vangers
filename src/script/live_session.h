@@ -16,6 +16,7 @@
 namespace vangers::script {
 
 class LuaGameplayHooks;
+class ScriptHost;
 
 enum class LiveCommandType {
 	AddItem,
@@ -117,6 +118,14 @@ class LiveScriptSession {
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
 	void SetShop(LiveShop shop);
 
+	// Hot reload: Re-executes loaded live scripts and clears callbacks/timers.
+	// RequestReload defers this to the next Tick boundary; Reload runs now and
+	// must only be called when no Lua chunk is executing.
+	bool Reload(std::string *error = nullptr);
+	void RequestReload() noexcept {
+		reload_requested_ = true;
+	}
+
 	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
 	void SetCommandSink(LiveCommandSink *sink) noexcept {
 		command_sink_ = sink;
@@ -160,6 +169,7 @@ class LiveScriptSession {
 	std::map<std::uint32_t, core::ActorState> actors_;
 	LiveShop shop_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
+	std::unique_ptr<ScriptHost> host_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
 	LiveCommandSink *command_sink_ = nullptr;
@@ -167,7 +177,7 @@ class LiveScriptSession {
 	std::string data_root_;
 	std::uint64_t tick_ = 0;
 	bool initialized_ = false;
-};
+	bool reload_requested_ = false;};
 
 } // namespace vangers::script
 
