@@ -3,6 +3,7 @@ ADD_LIBRARY(vangers_script STATIC
 	game_data.cpp
 	gameplay_hooks.cpp
 	headless_world.cpp
+	live_session.cpp
 	script_engine.cpp
 	script_host.cpp
 )

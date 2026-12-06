@@ -315,6 +315,24 @@ IF(VANGERS_SCRIPTING)
 		vangers_script
 	)
 
+	ADD_EXECUTABLE(script_live_session_test
+		script_live_session_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_live_session_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_live_session_test PRIVATE
+		TEST_SCRIPTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_live_session_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_live_session COMMAND script_live_session_test)
+
 	ADD_EXECUTABLE(script_data_probe
 		script_data_probe.cpp
 	)

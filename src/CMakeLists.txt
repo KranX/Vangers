@@ -7,6 +7,7 @@ include_directories(
 ADD_SUBDIRECTORY("core")
 
 IF(VANGERS_SCRIPTING)
+	ADD_DEFINITIONS(-DVANGERS_SCRIPTING)
 	ADD_SUBDIRECTORY("script")
 ENDIF()
 
@@ -96,6 +97,10 @@ SET(vangers_SRCS
 	zmod_client.cpp
 	${WINDOWS_RES}
         actint/layout.h)
+
+IF(VANGERS_SCRIPTING)
+	LIST(APPEND vangers_SRCS uvs/live_bridge.cpp)
+ENDIF()
 
 if (ANDROID)
 	ADD_LIBRARY(vangers STATIC ${vangers_SRCS}

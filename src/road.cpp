@@ -56,6 +56,9 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "uvs/diagen.h"
 #include "uvs/screen.h"
 #include "uvs/univang.h"
+#ifdef VANGERS_SCRIPTING
+#	include "uvs/live_bridge.h"
+#endif
 
 #include "dast/poly3d.h"
 
@@ -1095,6 +1098,9 @@ int GameQuantRTO::Quant(void) {
 			Pause++;
 
 		gameQuant();
+#ifdef VANGERS_SCRIPTING
+		uvsLiveScriptingTick(static_cast<std::uint64_t>(frame));
+#endif
 		//		DBGCHECK
 		frame++;
 		if (++fps_frame == RTO_GAME_QUANT_TIMER) {

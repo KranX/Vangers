@@ -191,8 +191,9 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Connect `core::Universe`/`ActorState` to live `uvsWorld`/`uvsVanger` objects
-   through a `GameplayHooks` bridge.
+1. Add validated live commands and apply them to `uvsVanger`/`uvsShop` at the
+   safe point in `GameQuantRTO::Quant` (the read-only bridge is in
+   [`live.md`](live.md)).
 2. Add replay hashes for core shop/state changes.
 3. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.

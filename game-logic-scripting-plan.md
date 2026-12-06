@@ -1107,6 +1107,13 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `core::Universe`, команды `travel`/`enter_town`/`buy`/`sell`/`set_stage`.
   Save/load v4 хранит world/town актора, стадии и остатки магазинов; v1-3
   читаются.
+- [x] Первый live-мост: `uvsLiveScriptingTick` в игровом тике собирает
+  реальные `uvsVanger` из `ETail`/`Gamer`, стабильно маппит указатели в id,
+  публикует read-only `vangers.game` snapshots и шлёт `entity.tick`/
+  `world.tick`. Включается `VANGERS_LIVE_SCRIPTING=1`; команды пока не
+  применяются.
+- [x] `LiveScriptSession` + `script_live_session` проверяют snapshot API,
+  entity/world-события, удаление акторов и duplicate ids без запуска игры.
 - [x] Тест `core_shop` расширен проверками mech-формулы и inventory.
 - [x] Тесты `script_game_data`/`script_headless` проверяют пассажи, travel,
   world/town gate, save/load v4 и replay.
@@ -1114,23 +1121,24 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
-  `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`;
-  проходят на MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и
-  MSVC.
+  `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`,
+  `script_live_session`; проходят на MSYS2 и MSVC. Полная сборка `vangers`
+  проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Подключить `core::Universe`/`ActorState` к живым `uvsWorld`/`uvsVanger`
-  через `GameplayHooks`-мост; запускать Lua на реальном игровом тике.
+- [ ] Валидировать live-команды и применять их к `uvsVanger`/`uvsShop` в
+  безопасной точке игрового тика.
+- [ ] Дополнить live-snapshot текущей armor/mech-информацией и
+  per-instance `param1`/`param2`.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
-- [ ] Per-instance inventory stacks (`param1`/`param2`) и команды покупки
-  мехов в headless.
+- [ ] Команды покупки мехов в headless.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

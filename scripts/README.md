@@ -40,11 +40,14 @@ scripts/
 - `rules/trade.lua` — town price lookup and purchase affordability.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
+- `live/init.lua` — read-only live-game snapshot listener for
+  `VANGERS_LIVE_SCRIPTING=1`.
 
 See [`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
 `vangers_core` trade/shop domain,
 [`docs/scripting/data.md`](../docs/scripting/data.md) for the `vangers.data`
 API and the manual probe,
 [`docs/scripting/headless.md`](../docs/scripting/headless.md) for the headless
-loop, and [`docs/scripting/state.md`](../docs/scripting/state.md) for
+loop, [`docs/scripting/live.md`](../docs/scripting/live.md) for the read-only
+live bridge, and [`docs/scripting/state.md`](../docs/scripting/state.md) for
 `vangers.save`.
