@@ -96,6 +96,51 @@ int main() {
 		"stock quantity shadow"
 	);
 
+	for (int high = -1; high <= 3; ++high) {
+		for (int low = -1; low <= 2; ++low) {
+			const int word = vangers::core::MakePriceWord(high, low);
+			for (int stage = -4; stage <= 5; ++stage) {
+				const int expected = vangers::core::TradeCoef(word, stage);
+				const std::string expression = "vangers.rules.trade.coef(" +
+											   std::to_string(word) + ", " +
+											   std::to_string(stage) + ")";
+				double actual = 0;
+				Check(
+					engine.EvaluateNumber(expression, &actual, &error),
+					"lua trade coef",
+					error
+				);
+				Check(
+					NearlyEqual(actual, expected),
+					"trade coef shadow: " + expression,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
+			}
+		}
+	}
+
+	const int sell_bases[] = {-100, -1, 0, 1, 50, 1000};
+	const int sell_coefs[] = {-1, 0, 1, 2, 3};
+	for (int base : sell_bases) {
+		for (int coef : sell_coefs) {
+			const int expected = vangers::core::SellPrice(base, coef);
+			const std::string expression = "vangers.rules.trade.sell_price_coef(" +
+										   std::to_string(base) + ", " +
+										   std::to_string(coef) + ")";
+			double actual = 0;
+			Check(
+				engine.EvaluateNumber(expression, &actual, &error),
+				"lua sell price",
+				error
+			);
+			Check(
+				NearlyEqual(actual, expected),
+				"sell price shadow: " + expression,
+				std::to_string(actual) + " != " + std::to_string(expected)
+			);
+		}
+	}
+
 	// First migrated rule: item stowage. C++ and Lua must agree for every
 	// item in the data set.
 	for (const ItemDefinition &item : data.Items()) {

@@ -74,3 +74,39 @@ end
 function vangers.rules.trade.stock_quantity(random_offset)
 	return 4 + random_offset + 4
 end
+
+-- Exact copy of core::kTradePriceTable: the low price-word part selects the
+-- orientation row, the high part rotates it by the current bunch stage.
+local PRICE_TABLE = {
+	{ 1, 2, 3 },
+	{ 1, 3, 2 },
+}
+
+local function normalize_stage(stage)
+	local result = stage % 3
+	if result < 0 then
+		result = result + 3
+	end
+	return result
+end
+
+-- Mirrors core::TradeCoef, including the corrupt-save clamp to row 0.
+function vangers.rules.trade.coef(price_word, stage)
+	local raw_row = price_word & 0xFFFF
+	local row = raw_row == 1 and 1 or 0
+	local offset = (price_word >> 16) & 0xFFFF
+	return PRICE_TABLE[row + 1][normalize_stage(stage + offset) + 1]
+end
+
+-- C++ integer division truncates toward zero.
+local function trunc_half(value)
+	if value >= 0 then
+		return math.floor(value / 2)
+	end
+	return math.ceil(value / 2)
+end
+
+-- Legacy sell price: sell_price *= coef; sell_price /= 2.
+function vangers.rules.trade.sell_price_coef(base_sell_price, coef)
+	return trunc_half(base_sell_price * coef)
+end

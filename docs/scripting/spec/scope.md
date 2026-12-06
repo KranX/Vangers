@@ -297,7 +297,8 @@ branch, not the desired end state.
   coefficients;
 - headless buy/sell, mech buy/sell and bunch stage;
 - live item/mech buy/sell and `set_stage` on prepared ActInt lists;
-- mech pricing and price-word generation use shared core rules;
+- mech pricing, trade coefficient/sell price and price-word generation use
+  shared core rules;
 - town trade/demand data in `vangers.data`.
 
 **Missing:**
@@ -608,7 +609,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
