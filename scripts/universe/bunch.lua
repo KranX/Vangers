@@ -99,3 +99,16 @@ function vangers.universe.bunch.next_stage(current_stage, cycle_count, unavailab
 	end
 	return stage
 end
+
+-- Non-current stages halve their cirt queue when the tick counter is a
+-- multiple of the stage time. Non-positive times are never due.
+function vangers.universe.bunch.cirt_decay(cirt_q, current_stage, stage, counter, cycle_time)
+	assert(math.type(cirt_q) == "integer", "cirt_q must be an integer")
+	assert(type(current_stage) == "boolean", "current_stage must be a boolean")
+	assert(math.type(counter) == "integer", "counter must be an integer")
+	assert(math.type(cycle_time) == "integer", "cycle_time must be an integer")
+	if not current_stage and cycle_time > 0 and counter % cycle_time == 0 then
+		return cirt_q >> 1
+	end
+	return cirt_q
+end

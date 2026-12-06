@@ -25,6 +25,11 @@ BunchCycleTransition TickBunchCycle(
 	bool network
 );
 
+// Legacy uvsBunch::QuantCirt: non-current stages halve their cirt queue when
+// the tick counter is a multiple of the stage time. A non-positive time is
+// treated as never due instead of the legacy modulo-by-zero.
+int BunchCirtDecay(int cirt_q, bool current_stage, int counter, int cycle_time);
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

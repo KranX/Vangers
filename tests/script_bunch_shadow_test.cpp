@@ -77,7 +77,9 @@ int main() {
 			"bunch_end = r.end_game and 1 or 0 bunch_next_stage = r.next_stage "
 			"bunch_stage = r.current_stage bunch_unable = r.became_unable and 1 or 0 "
 			"bunch_goods = r.change_goods and 1 or 0 "
-			"bunch_begin = r.begin_game and 1 or 0 end",
+			"bunch_begin = r.begin_game and 1 or 0 end; "
+			"function bunch_decay(q, current, counter, time) bunch_value = "
+			"vangers.universe.bunch.cirt_decay(q, current, 0, counter, time) end",
 			"bunch wrappers",
 			&error
 		),
@@ -294,6 +296,31 @@ int main() {
 					(actual_complete != 0.0) == cycle.cycle_complete,
 				"bunch unable tick " + call
 			);
+		}
+	}
+
+	for (int q : {0, 1, 7, 100, 1024}) {
+		for (int counter : {0, 1, 2, 5, 10, 19}) {
+			for (int time : {0, 1, 2, 3, 5, 10, 20}) {
+				for (bool current : {false, true}) {
+					const int expected = core::BunchCirtDecay(q, current, counter, time);
+					const std::string call = "bunch_decay(" + std::to_string(q) + ", " +
+						(current ? "true" : "false") + ", " + std::to_string(counter) +
+						", " + std::to_string(time) + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual = 0;
+					if (!Eval(engine, "bunch_value", &actual, &error)) {
+						continue;
+					}
+					Check(
+						actual == static_cast<double>(expected),
+						"bunch cirt decay " + call,
+						std::to_string(actual) + " != " + std::to_string(expected)
+					);
+				}
+			}
 		}
 	}
 

@@ -10,8 +10,7 @@ BunchCycleTransition TickBunchCycle(
 	bool dolly_unavailable,
 	bool has_game,
 	bool network
-) {
-	BunchCycleTransition result;
+) {	BunchCycleTransition result;
 	result.resource = resource;
 	result.cirt_q = cirt_q;
 	if (unable) {
@@ -33,6 +32,13 @@ BunchCycleTransition TickBunchCycle(
 	}
 	result.cirt_q = cv;
 	return result;
+}
+
+int BunchCirtDecay(int cirt_q, bool current_stage, int counter, int cycle_time) {
+	if (!current_stage && cycle_time > 0 && counter % cycle_time == 0) {
+		return cirt_q >> 1;
+	}
+	return cirt_q;
 }
 
 } // namespace vangers::core

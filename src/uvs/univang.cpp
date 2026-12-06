@@ -3796,11 +3796,13 @@ void uvsShop::updateResource(void) {
 }
 
 void uvsBunch::QuantCirt(int counter) {
-	int i;
-	for (i = 0; i < cycleN; i++) {
-		if (i != currentStage && (counter % cycleTable[i].time == 0)) {
-			cycleTable[i].cirtQ >>= 1;
-		}
+	for (int i = 0; i < cycleN; i++) {
+		cycleTable[i].cirtQ = vangers::core::BunchCirtDecay(
+			cycleTable[i].cirtQ,
+			i == currentStage,
+			counter,
+			cycleTable[i].time
+		);
 	}
 }
 
