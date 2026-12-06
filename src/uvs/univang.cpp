@@ -54,26 +54,54 @@
 #include "univang.h"
 
 static_assert(
-	vangers::core::KronSpetle == UVS_KRON_FLAG::SPETLE &&
-		vangers::core::KronFly == UVS_KRON_FLAG::FLY &&
-		vangers::core::KronRitual == UVS_KRON_FLAG::RITUAL &&
-		vangers::core::KronRaffa == UVS_KRON_FLAG::RAFFA &&
-		vangers::core::KronElipod == UVS_KRON_FLAG::ELIPOD &&
-		vangers::core::KronBeebo == UVS_KRON_FLAG::BEEBO &&
-		vangers::core::KronZeex == UVS_KRON_FLAG::ZEEX &&
-		vangers::core::KronAlien == UVS_KRON_FLAG::ALIEN &&
-		vangers::core::KronElerec == UVS_KRON_FLAG::ELEREC &&
-		vangers::core::KronPip == UVS_KRON_FLAG::PIP &&
-		vangers::core::KronKern == UVS_KRON_FLAG::KERN &&
-		vangers::core::KronZeexL == UVS_KRON_FLAG::ZEEXL,
+	static_cast<int>(vangers::core::KronSpetle) ==
+			static_cast<int>(UVS_KRON_FLAG::SPETLE) &&
+		static_cast<int>(vangers::core::KronFly) ==
+			static_cast<int>(UVS_KRON_FLAG::FLY) &&
+		static_cast<int>(vangers::core::KronRitual) ==
+			static_cast<int>(UVS_KRON_FLAG::RITUAL) &&
+		static_cast<int>(vangers::core::KronRaffa) ==
+			static_cast<int>(UVS_KRON_FLAG::RAFFA) &&
+		static_cast<int>(vangers::core::KronElipod) ==
+			static_cast<int>(UVS_KRON_FLAG::ELIPOD) &&
+		static_cast<int>(vangers::core::KronBeebo) ==
+			static_cast<int>(UVS_KRON_FLAG::BEEBO) &&
+		static_cast<int>(vangers::core::KronZeex) ==
+			static_cast<int>(UVS_KRON_FLAG::ZEEX) &&
+		static_cast<int>(vangers::core::KronAlien) ==
+			static_cast<int>(UVS_KRON_FLAG::ALIEN) &&
+		static_cast<int>(vangers::core::KronElerec) ==
+			static_cast<int>(UVS_KRON_FLAG::ELEREC) &&
+		static_cast<int>(vangers::core::KronPip) ==
+			static_cast<int>(UVS_KRON_FLAG::PIP) &&
+		static_cast<int>(vangers::core::KronKern) ==
+			static_cast<int>(UVS_KRON_FLAG::KERN) &&
+		static_cast<int>(vangers::core::KronZeexL) ==
+			static_cast<int>(UVS_KRON_FLAG::ZEEXL),
 	"core KronFlag values must match UVS_KRON_FLAG"
 );
 
 static_assert(
-	vangers::core::TreasureInShop == uvsTreasureInShop &&
-		vangers::core::TreasureInGamer == uvsTreasureInGamer,
+	static_cast<int>(vangers::core::TreasureInShop) ==
+			static_cast<int>(uvsTreasureInShop) &&
+		static_cast<int>(vangers::core::TreasureInGamer) ==
+			static_cast<int>(uvsTreasureInGamer),
 	"core TreasureState values must match uvsTreasure*"
 );
+
+static_assert(
+	static_cast<int>(vangers::core::VangerShapeBunchSlave) ==
+			static_cast<int>(UVS_VANGER_SHAPE::BUNCH_SLAVE) &&
+		static_cast<int>(vangers::core::VangerShapeRanger) ==
+			static_cast<int>(UVS_VANGER_SHAPE::RANGER) &&
+		static_cast<int>(vangers::core::VangerShapeThief) ==
+			static_cast<int>(UVS_VANGER_SHAPE::THIEF) &&
+		static_cast<int>(vangers::core::VangerShapeCaravan) ==
+			static_cast<int>(UVS_VANGER_SHAPE::CARAVAN),
+	"core VangerShape values must match UVS_VANGER_SHAPE"
+);
+
+static_assert(vangers::core::kRangerMax == V_RANGER_MAX, "ranger threshold must match");
 
 const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
 const int TABUTASK_GOOD = ACI_TABUTASK_SUCCESSFUL;
@@ -7793,22 +7821,12 @@ void uvsVanger::spotArrival() {
 }
 
 void uvsVanger::changeRating(int val) {
-	rating += val;
-
-	if (uvsMechosTable[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA) {
-		rating = 0;
-		shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-		return;
-	}
-
-	if (shape == UVS_VANGER_SHAPE::THIEF || shape == UVS_VANGER_SHAPE::CARAVAN)
-		return;
-
-	if (rating >= V_RANGER_MAX) {
-		rating -= V_RANGER_MAX;
-		shape = UVS_VANGER_SHAPE::RANGER;
-		//		Pmechos -> color = 3;
-	}
+	const bool is_raffa =
+		uvsMechosTable[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA;
+	const vangers::core::RatingResult result =
+		vangers::core::AdvanceRating(rating, val, is_raffa, shape);
+	rating = result.rating;
+	shape = result.shape;
 }
 
 void uvsVanger::update(int x, int y) {

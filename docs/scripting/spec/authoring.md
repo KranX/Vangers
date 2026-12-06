@@ -360,7 +360,7 @@ to the Lua path. The current examples are:
 - `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
   call-order helpers;
 - `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,
-  treasure theft/delivery and passenger-sale revenge;
+  rating promotion, treasure theft/delivery and passenger-sale revenge;
 - `scripts/universe/shop.lua` — stock quantity and poponka index advancement;
 - `scripts/universe/quests.lua` — tabutask kill masks/luck/counters and
   cult-game harvest/race rewards.

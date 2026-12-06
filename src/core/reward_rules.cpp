@@ -20,6 +20,21 @@ int ApplyLuckPenalty(int luck, int amount) {
 	return luck;
 }
 
+RatingResult AdvanceRating(int rating, int delta, bool is_raffa, int shape) {
+	rating += delta;
+	if (is_raffa) {
+		return RatingResult{0, VangerShapeBunchSlave};
+	}
+	if (shape == VangerShapeThief || shape == VangerShapeCaravan) {
+		return RatingResult{rating, shape};
+	}
+	if (rating >= kRangerMax) {
+		rating -= kRangerMax;
+		shape = VangerShapeRanger;
+	}
+	return RatingResult{rating, shape};
+}
+
 int NextGoodsBonus(int total, int bonus) {
 	if (total >= bonus * 20) {
 		return bonus + 1;

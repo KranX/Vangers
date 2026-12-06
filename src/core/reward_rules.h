@@ -3,12 +3,31 @@
 
 namespace vangers::core {
 
+// Ranger promotion threshold and the legacy shape values touched by rating.
+constexpr int kRangerMax = 15;
+enum VangerShape : int {
+	VangerShapeBunchSlave = 2,
+	VangerShapeRanger = 4,
+	VangerShapeThief = 5,
+	VangerShapeCaravan = 7,
+};
+
+struct RatingResult {
+	int rating = 0;
+	int shape = 0;
+};
+
 // Winner luck: when there is at least one previous racer, add the number of
 // beaten racers (total - first) and cap at 100.
 int ApplyLuckWin(int luck, int total, int first);
 
 // Luck penalties are clamped at zero.
 int ApplyLuckPenalty(int luck, int amount);
+
+// Adds rating points. Raffa mechs reset rating and become bunch slaves;
+// thieves and caravans keep their shape; otherwise rating at or above the
+// ranger threshold promotes the vanger and keeps the remainder.
+RatingResult AdvanceRating(int rating, int delta, bool is_raffa, int shape);
 
 // Every 20 delivered goods raise the dialogue bonus level by one.
 int NextGoodsBonus(int total, int bonus);

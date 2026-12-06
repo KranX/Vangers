@@ -73,6 +73,37 @@ function vangers.rules.economy.luck_loss(luck, amount)
 	return luck
 end
 
+vangers.rules.economy.ranger_max = 15
+vangers.rules.economy.shape = {
+	bunch_slave = 2,
+	ranger = 4,
+	thief = 5,
+	caravan = 7,
+}
+
+-- Adds rating points. Raffa mechs reset rating and become bunch slaves;
+-- thieves and caravans keep their shape; otherwise rating at or above the
+-- ranger threshold promotes the vanger and keeps the remainder.
+function vangers.rules.economy.advance_rating(rating, delta, is_raffa, shape)
+	assert(math.type(rating) == "integer", "rating must be an integer")
+	assert(math.type(delta) == "integer", "delta must be an integer")
+	assert(type(is_raffa) == "boolean", "is_raffa must be a boolean")
+	assert(math.type(shape) == "integer", "shape must be an integer")
+
+	rating = rating + delta
+	if is_raffa then
+		return 0, vangers.rules.economy.shape.bunch_slave
+	end
+	if shape == vangers.rules.economy.shape.thief or shape == vangers.rules.economy.shape.caravan then
+		return rating, shape
+	end
+	if rating >= vangers.rules.economy.ranger_max then
+		return rating - vangers.rules.economy.ranger_max,
+			vangers.rules.economy.shape.ranger
+	end
+	return rating, shape
+end
+
 -- Every 20 delivered goods raise the bonus level by one per delivery event.
 function vangers.rules.economy.goods_bonus(total, bonus)
 	if total >= bonus * 20 then

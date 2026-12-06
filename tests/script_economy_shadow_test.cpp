@@ -1,4 +1,5 @@
 #include "core/mech_trade.h"
+#include "core/reward_rules.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
@@ -135,6 +136,73 @@ int main() {
 	Check(Evaluate(engine, "economy_result.sell", &sell, &error), "zero cycle sell eval", error);
 	Check(buy == static_cast<double>(no_cycle.buy), "zero cycle buy");
 	Check(sell == static_cast<double>(no_cycle.sell), "zero cycle sell");
+
+	double number = 0;
+	Check(
+		Evaluate(engine, "vangers.rules.economy.ranger_max", &number, &error) &&
+			number == static_cast<double>(core::kRangerMax),
+		"ranger threshold constant"
+	);
+	Check(
+		Evaluate(
+			engine,
+			"vangers.rules.economy.shape.bunch_slave",
+			&number,
+			&error
+		) &&
+			number == static_cast<double>(core::VangerShapeBunchSlave),
+		"bunch slave shape constant"
+	);
+
+	const int shapes[] = {-1, 0, 1, 2, 4, 5, 7, 8};
+	for (int rating = -20; rating <= 40; rating += 5) {
+		for (int delta = -5; delta <= 20; delta += 5) {
+			for (int raffa = 0; raffa < 2; ++raffa) {
+				for (int shape : shapes) {
+					const core::RatingResult expected = core::AdvanceRating(
+						rating,
+						delta,
+						raffa != 0,
+						shape
+					);
+					const std::string call =
+						"vangers.rules.economy.advance_rating(" +
+						std::to_string(rating) + ", " + std::to_string(delta) + ", " +
+						(raffa != 0 ? "true" : "false") + ", " +
+						std::to_string(shape) + ")";
+					double actual_rating = 0;
+					double actual_shape = 0;
+					if (!Evaluate(
+							engine,
+							"select(1, " + call + ")",
+							&actual_rating,
+							&error
+						) ||
+						!Evaluate(
+							engine,
+							"select(2, " + call + ")",
+							&actual_shape,
+							&error
+						)) {
+						continue;
+					}
+					const std::string case_name = "rating " + call;
+					Check(
+						actual_rating == static_cast<double>(expected.rating),
+						case_name + " value",
+						std::to_string(actual_rating) + " != " +
+							std::to_string(expected.rating)
+					);
+					Check(
+						actual_shape == static_cast<double>(expected.shape),
+						case_name + " shape",
+						std::to_string(actual_shape) + " != " +
+							std::to_string(expected.shape)
+					);
+				}
+			}
+		}
+	}
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
