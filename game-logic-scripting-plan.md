@@ -1212,6 +1212,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   half-scale; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods
   bonus и harvest place; `script_reward_shadow` сверяет сетку значений.
+- [x] `core::quest_rules` + `universe/quests.lua`: tabutask kill-mask,
+  luck/counter advance, harvest goods/reward and race credits refund;
+  `script_quest_shadow` сверяет сетку значений.
 - [x] `vangers.require` + text manifests: cached module loading, depth-first
   dependencies, cycle detection, trusted-root checks; `script_module`.
 - [x] `core/diagnostics.lua` + `vangers.diagnostics`: stats/eval binding,

@@ -44,12 +44,29 @@
 #include "../3d/parser.h"
 #include "../core/bunch_rules.h"
 #include "../core/mech_trade.h"
+#include "../core/quest_rules.h"
 #include "../core/reward_rules.h"
 #include "../core/trade_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
 #include "diagen.h"
 #include "univang.h"
+
+static_assert(
+	vangers::core::KronSpetle == UVS_KRON_FLAG::SPETLE &&
+		vangers::core::KronFly == UVS_KRON_FLAG::FLY &&
+		vangers::core::KronRitual == UVS_KRON_FLAG::RITUAL &&
+		vangers::core::KronRaffa == UVS_KRON_FLAG::RAFFA &&
+		vangers::core::KronElipod == UVS_KRON_FLAG::ELIPOD &&
+		vangers::core::KronBeebo == UVS_KRON_FLAG::BEEBO &&
+		vangers::core::KronZeex == UVS_KRON_FLAG::ZEEX &&
+		vangers::core::KronAlien == UVS_KRON_FLAG::ALIEN &&
+		vangers::core::KronElerec == UVS_KRON_FLAG::ELEREC &&
+		vangers::core::KronPip == UVS_KRON_FLAG::PIP &&
+		vangers::core::KronKern == UVS_KRON_FLAG::KERN &&
+		vangers::core::KronZeexL == UVS_KRON_FLAG::ZEEXL,
+	"core KronFlag values must match UVS_KRON_FLAG"
+);
 
 const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
 const int TABUTASK_GOOD = ACI_TABUTASK_SUCCESSFUL;
@@ -5384,10 +5401,10 @@ int uvsVanger::harvest_result(uvsCultGame *pg, const char *name) {
 		count = ItemCount(Pitem, GoodsType, 1);
 
 		if (GoodsType == UVS_ITEM_TYPE::PIPETKA) {
-			count += 5 * ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA);
+			count = vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA));
 			GamerResult.last_game_type = UVS_GAME_ID::PIPETKA;
 		} else if (GoodsType == UVS_ITEM_TYPE::KERNOBOO) {
-			count += 5 * ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL);
+			count = vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL));
 			GamerResult.last_game_type = UVS_GAME_ID::KERNOBOO;
 		}
 
@@ -5446,14 +5463,18 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			if (pg->typeTownEnd == UVS_TOWN::ESCAVE)
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
-					(count - 1) *
+					vangers::core::RaceCreditsRefund(
+						count,
 						((uvsEscave *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+					)
 				);
 			else
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
-					(count - 1) *
+					vangers::core::RaceCreditsRefund(
+						count,
 						((uvsSpot *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+					)
 				);
 
 			uvsActInt *pa = GGamer;
@@ -5582,7 +5603,7 @@ int uvsBunch::bring_harvest_GOODS(char *Pname, listElem *&pe) {
 			stand < ConTimer.GetTime();
 			stand < "\t in " < nn < " finished with " <= count < " corns  <- any vanger \n";
 #endif
-			return (V_RACE_SCORE * (count));
+			return vangers::core::HarvestReward(count);
 		}
 	}
 	return 0;
@@ -5616,7 +5637,7 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 
 		if (pg->GoodsEndCount && pi) {
 			pg->GoodsEndCount--;
-			return (V_RACE_SCORE * (pg->GoodsEndCount + 1));
+			return vangers::core::HarvestReward(pg->GoodsEndCount + 1);
 		}
 #ifdef STAND_REPORT
 		else if (pi)
@@ -9763,22 +9784,13 @@ int uvsChangeGoodsParam(int type, int &param1, int &param2, int world) {
 
 int uvsChangeTabuTask(int &param1, int &param2, int type, int status) {
 	if (param2 == type) {
-		if (status == UVS_TABUTASK_STATUS::BAD) {
-			//			ShowTaskMessage(-TabuTable[ param2 & 0x0000FFFF] -> luck);
-
-			GamerResult.luck -= TabuTable[param2 & 0x0000FFFF]->luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-		} else {
-			//			ShowTaskMessage(TabuTable[ param2 & 0x0000FFFF] -> luck);
-
-			GamerResult.luck += TabuTable[param2 & 0x0000FFFF]->luck;
-			if (GamerResult.luck > 100)
-				GamerResult.luck = 100;
-		}
-
-		param2 |= (status << 16);
-		return param2;
+		const bool good = status != UVS_TABUTASK_STATUS::BAD;
+		GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
+			GamerResult.luck,
+			TabuTable[param2 & 0x0000FFFF]->luck,
+			good
+		);
+		return vangers::core::MarkTabuTask(param2, status);
 	}
 	return 0;
 }
@@ -11605,41 +11617,28 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 					switch (TabuTable[i]->work_on_target) {
 					case UVS_TABUTASK_WORK::KILL:
 						int NEEDFlag = *TabuTable[i]->item;
-						int Mask = 0;
+						const int Mask = vangers::core::BuildKillMask(
+							pv->status == UVS_VANGER_STATUS::RACE,
+							pv->status == UVS_VANGER_STATUS::RACE_HUNTER,
+							pv->Pmechos->color,
+							CurrentWorld,
+							uvsCurrentCycle
+						);
 
-						if (pv->status == UVS_VANGER_STATUS::RACE)
-							Mask |= UVS_KRON_FLAG::ELEREC;
-						else if (pv->status == UVS_VANGER_STATUS::RACE_HUNTER)
-							Mask |= UVS_KRON_FLAG::ZEEXL;
-						else if (CurrentWorld == 1 && uvsCurrentCycle == 1)
-							Mask |= UVS_KRON_FLAG::PIP;
-						else if (CurrentWorld == 1 && uvsCurrentCycle == 2)
-							Mask |= UVS_KRON_FLAG::KERN;
+						if (vangers::core::KillFlagsMatch(NEEDFlag, Mask)) {
+							bool completed = false;
+							*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+								*TabuTable[i]->real_count,
+								*TabuTable[i]->item_count,
+								1,
+								&completed
+							);
 
-						switch (pv->Pmechos->color) {
-						case 0:
-							Mask |= UVS_KRON_FLAG::ELIPOD;
-							break;
-						case 1:
-							Mask |= UVS_KRON_FLAG::BEEBO;
-							break;
-						case 2:
-							Mask |= UVS_KRON_FLAG::ZEEX;
-							break;
-						} //  end switch
-
-						int KronFlag = Mask & NEEDFlag;
-
-						if (((NEEDFlag & 0x000000F0) == 0 || (KronFlag & 0x000000F0)) &&
-							((NEEDFlag & 0x00000F00) == 0 || (KronFlag & 0x00000F00))) {
-							(*TabuTable[i]->real_count)++;
-
-							if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+							if (completed) {
 								uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 								uvsChangeTownTabuTask(i);
 								TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-								*TabuTable[i]->real_count = 0;
-							} //  end if
+							}
 						};
 						break;
 					} //  ens switch
@@ -11648,13 +11647,18 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 			case UVS_TARGET::RAFFA:
 				if (uvsMechosTable[pv->Pmechos->type]->type == UVS_CAR_TYPE::RAFFA &&
 					how == uvsVANGER_KILLED) {
-					(*TabuTable[i]->real_count)++;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						1,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					} //  end if
 
 				} //  end if
@@ -11706,26 +11710,36 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				switch (KronType) {
 				case UVS_KRON_EVENT::BEEB:
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_BEEB) {
-						(*TabuTable[i]->real_count) += KronCount;
+						bool completed = false;
+						*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+							*TabuTable[i]->real_count,
+							*TabuTable[i]->item_count,
+							KronCount,
+							&completed
+						);
 
-						if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+						if (completed) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 							uvsChangeTownTabuTask(i);
 							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							*TabuTable[i]->real_count = 0;
 						}
 					}
 					break;
 				case UVS_KRON_EVENT::GOLD_BEEB:
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_BEEB ||
 						TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_GOLD_BEEB) {
-						(*TabuTable[i]->real_count) += KronCount;
+						bool completed = false;
+						*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+							*TabuTable[i]->real_count,
+							*TabuTable[i]->item_count,
+							KronCount,
+							&completed
+						);
 
-						if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+						if (completed) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 							uvsChangeTownTabuTask(i);
 							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							*TabuTable[i]->real_count = 0;
 						}
 					}
 					break;
@@ -11733,73 +11747,103 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				break;
 			case UVS_TARGET::GRIB:
 				if (KronType == UVS_KRON_EVENT::GRIB) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::HIVE:
 				if (KronType == UVS_KRON_EVENT::HIVE) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::CRYPT:
 				if (KronType == UVS_KRON_EVENT::CRYPT) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::WHIRLPOOL:
 				if (KronType == UVS_KRON_EVENT::WHIRLPOOL) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::SWAMP:
 				if (KronType == UVS_KRON_EVENT::SWAMP) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::SHEILD:
 				if (KronType == UVS_KRON_EVENT::RECHARGE_SHEILD) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count,
+						*TabuTable[i]->item_count,
+						KronCount,
+						&completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
@@ -12053,17 +12097,12 @@ void uvsChangeTabuTask(int type, int status) {
 			int _type_ = ActInt_to_Item(pa->type);
 
 			if (_type_ == UVS_ITEM_TYPE::TABUTASK && (pa->param2 == type)) {
-				pa->param2 |= (status << 16);
-
-				if (status == UVS_TABUTASK_STATUS::BAD) {
-					GamerResult.luck -= TabuTable[pa->param2 & 0x0000FFFF]->luck;
-					if (GamerResult.luck < 0)
-						GamerResult.luck = 0;
-				} else {
-					GamerResult.luck += TabuTable[pa->param2 & 0x0000FFFF]->luck;
-					if (GamerResult.luck > 100)
-						GamerResult.luck = 100;
-				}
+				pa->param2 = vangers::core::MarkTabuTask(pa->param2, status);
+				GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
+					GamerResult.luck,
+					TabuTable[pa->param2 & 0x0000FFFF]->luck,
+					status != UVS_TABUTASK_STATUS::BAD
+				);
 
 				if (status == UVS_TABUTASK_STATUS::GOOD) {
 					SOUND_SUCCESS();

@@ -53,8 +53,8 @@ driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka
-shadow rules, live trade-rule shadow and live state hash replay. They do not
-cover the target
+shadow rules, tabutask/cult-game shadow rules, live trade-rule shadow and live
+state hash replay. They do not cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.
 
 ## 2. Phase plan and status
@@ -69,7 +69,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands and docs exist; phase model, general snapshots and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
-| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand and stage; no assortment generation, theft, quests or rewards |
+| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock/poponka and tabutask/cult-game reward helpers; no full assortment generation, theft, quest state machines or UI |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
 | **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
 | **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
@@ -78,11 +78,11 @@ section 8. Status is relative to this branch, not to the estimate.
 
 The current API is not yet the target `Host API v1`:
 
-- no `pre_tick`/`tick`/`post_tick` scheduler;
 - no general `vangers.world`/`entity`/`player` query surface;
 - no per-mod environment, versioned manifest or API compatibility checks;
-- no replay script hash or RNG state in save;
-- no live save/load.
+- no `--scripting=off|shadow|on` or domain flags;
+- no per-module isolation and safe disable policy;
+- no full live/headless save parity for every domain.
 
 Those are API work, not gameplay content.
 
@@ -92,10 +92,13 @@ The existing slices are foundations, not completion:
 
 - trade formulas are shared through C++ `vangers_core` and exposed in headless
   and live flows;
-- only a few Lua parity rules exist (`items`, `mechs`, `trade`);
-- damage, armor mitigation, energy, devices and item effects are still C++;
-- shop assortment, theft, tabutasks, cult games, rewards and rating are not in
-  Lua;
+- shadow parity rules exist for items, mechs, trade, combat, armor, energy,
+  devices, rewards, sensors, economy, shop stock and quest formulas; the legacy
+  C++ implementations remain authoritative;
+- damage, armor mitigation, energy, devices and item effects are not switched
+  to Lua decisions yet;
+- full shop assortment generation, theft, quest state machines, rewards and
+  rating flows are not in Lua;
 - quests and their UI do not exist.
 
 ## 3. Domain order
@@ -104,10 +107,10 @@ The planned order and current state:
 
 | Order | Domain | Current state | Notes |
 | ---: | --- | --- | --- |
-| 1 | Rules and data: prices, damage, armor, energy, compatibility, item/mech params | partial | prices/trade have foundations; combat/energy/device rules do not |
-| 2 | Economy and quests: shops, assortment, tabutasks, cult games, rewards, rating | partial | basic shop/trade only; no quests |
+| 1 | Rules and data: prices, damage, armor, energy, compatibility, item/mech params | partial | prices/trade and shadow rules exist; Lua decisions are not enabled |
+| 2 | Economy and quests: shops, assortment, tabutasks, cult games, rewards, rating | partial | basic shop/trade, stock/poponka and tabutask/cult-game helpers; no full quest flow |
 | 3 | AI and active actors: vangers, dolly, fly farmer, bunch, guards, world/escave/spot state machines | partial | snapshots and headless transitions only; no decision/query commands |
-| 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots and item commands only; no combat/device rules |
+| 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots, item/resource/move commands and shadow rules; no weapon/device live commands |
 | 5 | UI and dialogs: screens, menus, shop, inventory, dialogs; replace old DSL | not started | no UI action API |
 | 6 | Session flow: RTO transitions, load, main menu decisions | not started | C++ loop stays |
 | 7 | Network (optional): server-side validation with shared Lua modules | not started | protocol 6 unchanged |
@@ -121,8 +124,9 @@ recreate them:
 1. **Module loader.** `vangers.require` and text manifests now provide
    deterministic dependency order; per-module environments and versioned
    manifests remain.
-2. **Phase scheduler.** `pre_tick`, `tick`, `post_tick` with per-phase command
-   application and a C++-only `frame`.
+2. **Phase scheduler.** `pre_tick`, `entity.tick`, `world.tick`, `post_tick` with
+   per-phase command application and a C++-only `frame`; post-tick side-effect
+   intents remain.
 3. **General world/entity query surface.** Positions, distances, nearest
    queries, stable handles and component access, with C++ navigation
    primitives.

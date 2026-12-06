@@ -5,6 +5,7 @@ ADD_LIBRARY(vangers_core STATIC
 	inventory.cpp
 	item_rules.cpp
 	mech_trade.cpp
+	quest_rules.cpp
 	rng.cpp
 	reward_rules.cpp
 	sensor_rules.cpp

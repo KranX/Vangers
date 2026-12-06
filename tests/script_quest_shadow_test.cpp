@@ -1,0 +1,267 @@
+#include "core/quest_rules.h"
+#include "script/script_engine.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool NumberIs(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double expected
+) {
+	std::string error;
+	double value = 0;
+	if (!engine.EvaluateNumber(expression, &value, &error)) {
+		Check(false, "evaluate " + expression, error);
+		return false;
+	}
+	return value == expected;
+}
+
+bool EvaluateBool(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	bool *value
+) {
+	std::string error;
+	double number = 0;
+	if (!engine.EvaluateNumber(expression, &number, &error)) {
+		Check(false, "evaluate " + expression, error);
+		return false;
+	}
+	*value = number != 0;
+	return true;
+}
+
+std::string Integer(int value) {
+	return std::to_string(value);
+}
+
+std::string Boolean(bool value) {
+	return value ? "true" : "false";
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+	namespace core = vangers::core;
+
+	ScriptEngine engine;
+	std::string error;
+	Check(engine.Initialize(&error), "initialize engine", error);
+	Check(
+		engine.LoadFile(std::string(TEST_SCRIPTS_DIR) + "/universe/quests.lua", &error),
+		"load quest rules",
+		error
+	);
+
+	Check(
+		NumberIs(
+			engine,
+			"vangers.universe.quests.kron.elerec",
+			core::KronElerec
+		) &&
+			NumberIs(engine, "vangers.universe.quests.kron.kern", core::KronKern) &&
+			NumberIs(engine, "vangers.universe.quests.kron.zeexl", core::KronZeexL),
+		"kron flag constants"
+	);
+	Check(
+		NumberIs(engine, "vangers.universe.quests.tabu_status.good", 2) &&
+			NumberIs(engine, "vangers.universe.quests.tabu_status.bad", 4) &&
+			NumberIs(engine, "vangers.universe.quests.tabu_status.ok", 16),
+		"tabu status constants"
+	);
+
+	const bool booleans[] = {false, true};
+	const int colors[] = {-1, 0, 1, 2, 3};
+	const int worlds[] = {0, 1, 2};
+	const int cycles[] = {0, 1, 2, 3};
+	for (bool race : booleans) {
+		for (bool race_hunter : booleans) {
+			for (int color : colors) {
+				for (int world : worlds) {
+					for (int cycle : cycles) {
+						const std::string expression =
+							"vangers.universe.quests.kill_flag_mask(" + Boolean(race) +
+							", " + Boolean(race_hunter) + ", " + Integer(color) + ", " +
+							Integer(world) + ", " + Integer(cycle) + ")";
+						Check(
+							NumberIs(
+								engine,
+								expression,
+								core::BuildKillMask(race, race_hunter, color, world, cycle)
+							),
+							"kill mask shadow " + expression
+						);
+					}
+				}
+			}
+		}
+	}
+
+	const int need_flags[] = {
+		0,
+		0x0000000F,
+		0x00000010,
+		0x00000020,
+		0x00000040,
+		0x00000080,
+		0x000000F0,
+		0x00000100,
+		0x00000200,
+		0x00000400,
+		0x00000800,
+		0x00000F00,
+		0x00000FF0,
+		0x00000010 | 0x00000100,
+		0x00000010 | 0x00000400,
+		0x000000F0 | 0x00000F00,
+	};
+	const int masks[] = {
+		0,
+		core::KronElipod,
+		core::KronBeebo,
+		core::KronZeex,
+		core::KronElerec | core::KronElipod,
+		core::KronZeexL | core::KronZeex,
+		core::KronPip | core::KronBeebo,
+		core::KronKern | core::KronZeex,
+		core::KronElerec | core::KronPip | core::KronKern | core::KronZeexL |
+			core::KronElipod | core::KronBeebo | core::KronZeex,
+	};
+	for (int need : need_flags) {
+		for (int mask : masks) {
+			const std::string expression =
+				"vangers.universe.quests.kill_flags_match(" + Integer(need) + ", " +
+				Integer(mask) + ") and 1 or 0";
+			Check(
+				NumberIs(
+					engine,
+					expression,
+					core::KillFlagsMatch(need, mask) ? 1 : 0
+				),
+				"kill flags shadow " + Integer(need) + "/" + Integer(mask)
+			);
+		}
+	}
+
+	for (int real = -2; real <= 5; ++real) {
+		for (int item = 0; item <= 6; ++item) {
+			for (int delta = -2; delta <= 4; ++delta) {
+				bool completed = false;
+				const int expected = core::AdvanceTabuTask(real, item, delta, &completed);
+				const std::string call =
+					"vangers.universe.quests.advance(" + Integer(real) + ", " +
+					Integer(item) + ", " + Integer(delta) + ")";
+				const std::string detail =
+					Integer(real) + "/" + Integer(item) + "/" + Integer(delta);
+				Check(
+					NumberIs(engine, "select(1, " + call + ")", expected),
+					"advance count shadow " + detail
+				);
+				Check(
+					NumberIs(
+						engine,
+						"(select(2, " + call + ") and 1 or 0)",
+						completed ? 1 : 0
+					),
+					"advance completion shadow " + detail
+				);
+			}
+		}
+	}
+
+	for (int luck = -10; luck <= 110; luck += 5) {
+		for (int task_luck = -5; task_luck <= 30; task_luck += 5) {
+			for (bool good : booleans) {
+				const std::string expression =
+					"vangers.universe.quests.tabu_luck(" + Integer(luck) + ", " +
+					Integer(task_luck) + ", " + Boolean(good) + ")";
+				Check(
+					NumberIs(
+						engine,
+						expression,
+						core::AdjustTabuTaskLuck(luck, task_luck, good)
+					),
+					"tabu luck shadow " + expression
+				);
+			}
+		}
+	}
+
+	const int param2_values[] = {0, 1, 5, 0x1234};
+	const int statuses[] = {1, 2, 4, 8, 16};
+	for (int param2 : param2_values) {
+		for (int status : statuses) {
+			Check(
+				NumberIs(
+					engine,
+					"vangers.universe.quests.mark(" + Integer(param2) + ", " +
+						Integer(status) + ")",
+					core::MarkTabuTask(param2, status)
+				),
+				"mark shadow " + Integer(param2) + "/" + Integer(status)
+			);
+		}
+	}
+
+	for (int base = -2; base <= 5; ++base) {
+		for (int special = -1; special <= 4; ++special) {
+			Check(
+				NumberIs(
+					engine,
+					"vangers.universe.quests.harvest_goods(" + Integer(base) + ", " +
+						Integer(special) + ")",
+					core::HarvestGoodsCount(base, special)
+				),
+				"harvest goods shadow " + Integer(base) + "/" + Integer(special)
+			);
+		}
+	}
+
+	for (int count = -2; count <= 10; ++count) {
+		Check(
+			NumberIs(
+				engine,
+				"vangers.universe.quests.harvest_reward(" + Integer(count) + ")",
+				core::HarvestReward(count)
+			),
+			"harvest reward shadow " + Integer(count)
+		);
+	}
+
+	const int prices[] = {-5, 0, 1, 17, 100, 200};
+	for (int count = -2; count <= 10; ++count) {
+		for (int price : prices) {
+			Check(
+				NumberIs(
+					engine,
+					"vangers.universe.quests.race_credits(" + Integer(count) + ", " +
+						Integer(price) + ")",
+					core::RaceCreditsRefund(count, price)
+				),
+				"race credits shadow " + Integer(count) + "/" + Integer(price)
+			);
+		}
+	}
+
+	engine.Shutdown();
+	return failures == 0 ? 0 : 1;
+}
