@@ -1,6 +1,8 @@
 #ifndef VANGERS_CORE_QUEST_RULES_H
 #define VANGERS_CORE_QUEST_RULES_H
 
+#include "reward_rules.h"
+
 namespace vangers::core {
 
 // UVS_KRON_FLAG values used by tabutask KILL matching. The 0x000000F0 group
@@ -54,6 +56,28 @@ int HarvestReward(int count);
 
 // Race delivery refund for redundant goods: (count - 1) * sell_price.
 int RaceCreditsRefund(int count, int sell_price);
+
+// End-of-harvest placement update. `place` is the result of HarvestPlace;
+// `is_lampasso`/`is_ogorod` map the end town to the late-game type override.
+struct HarvestFinishUpdate {
+	int total = 0;
+	int first = 0;
+	int luck = 0;
+	int all = 0;
+	bool counted_total = false;
+	int last_game_type = 0;
+	int luck_message = 0;
+};
+
+HarvestFinishUpdate ApplyHarvestFinish(
+	int place,
+	int total,
+	int first,
+	int luck,
+	int all,
+	bool is_lampasso,
+	bool is_ogorod
+);
 
 } // namespace vangers::core
 

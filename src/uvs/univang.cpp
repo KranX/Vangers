@@ -4231,37 +4231,33 @@ void uvsBunch::end_harvest(void) {
 
 		uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeBeg);
 
-		if (pg->result == 1) {
-			const int gained = pg->total - pg->first;
-			GamerResult.luck =
-				vangers::core::ApplyLuckWin(GamerResult.luck, pg->total, pg->first);
-			if ((pg->total > 0) && (gained > 0))
-				ShowLuckMessage(gained);
-
-			pg->first++;
+		const bool end_is_spot = pg->typeTownEnd == UVS_TOWN::SPOT;
+		const char *end_name = end_is_spot ? ((uvsSpot *)(pg->townEnd))->name : "";
+		const bool is_lampasso = end_is_spot && !strcmp(end_name, "Lampasso");
+		const bool is_ogorod = end_is_spot && !strcmp(end_name, "Ogorod");
+		const vangers::core::HarvestFinishUpdate finish =
+			vangers::core::ApplyHarvestFinish(
+				pg->result,
+				pg->total,
+				pg->first,
+				GamerResult.luck,
+				pg->all,
+				is_lampasso,
+				is_ogorod
+			);
+		pg->total = finish.total;
+		pg->first = finish.first;
+		pg->all = finish.all;
+		GamerResult.luck = finish.luck;
+		if (finish.counted_total) {
+			GamerResult.game_total = finish.total;
 		}
-
-		if (pg->result <= V_RACE_VANGER) {
-#ifdef _ROAD_
-			// aciCurCredits += BONUS[pg -> result-1];
-#endif
-
-			GamerResult.game_total = ++pg->total;
-
-			if (GamerResult.game_total > 1) {
-				if (!strcmp(((uvsSpot *)(pg->townEnd))->name, "Lampasso"))
-					GamerResult.last_game_type = UVS_GAME_ID::KERNOBOO;
-				// GamerResult.game_ker_result += GAME_RAITING[ pg -> result-1];
-				else if (!strcmp(((uvsSpot *)(pg->townEnd))->name, "Ogorod"))
-					GamerResult.last_game_type = UVS_GAME_ID::PIPETKA;
-				// GamerResult.game_pip_result += GAME_RAITING[ pg -> result-1];
-			}
+		if (finish.last_game_type != 0) {
+			GamerResult.last_game_type = finish.last_game_type;
 		}
-		if (pg->total <= pg->result && pg->result > 1) {
-			GamerResult.luck = vangers::core::ApplyLuckPenalty(GamerResult.luck, 5);
-			ShowLuckMessage(-5);
+		if (finish.luck_message != 0) {
+			ShowLuckMessage(finish.luck_message);
 		}
-		pg->all++;
 	}
 
 #ifdef _ROAD_

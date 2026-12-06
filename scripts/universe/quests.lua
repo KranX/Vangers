@@ -127,3 +127,71 @@ function quests.race_credits(count, sell_price)
 	assert(math.type(sell_price) == "integer", "sell price must be an integer")
 	return (count - 1) * sell_price
 end
+
+local function apply_luck_win(luck, total, first)
+	if total <= 0 then
+		return luck
+	end
+	local gained = total - first
+	if gained <= 0 then
+		return luck
+	end
+	luck = luck + gained
+	if luck > 100 then
+		luck = 100
+	end
+	return luck
+end
+
+local function apply_luck_penalty(luck, amount)
+	luck = luck - amount
+	if luck < 0 then
+		luck = 0
+	end
+	return luck
+end
+
+-- End-of-harvest placement update. Mirrors core::ApplyHarvestFinish.
+function quests.harvest_finish(place, total, first, luck, all, is_lampasso, is_ogorod)
+	assert(math.type(place) == "integer", "place must be an integer")
+	assert(math.type(total) == "integer", "total must be an integer")
+	assert(math.type(first) == "integer", "first must be an integer")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(all) == "integer", "all must be an integer")
+	assert(type(is_lampasso) == "boolean", "is_lampasso must be a boolean")
+	assert(type(is_ogorod) == "boolean", "is_ogorod must be a boolean")
+
+	local result = {
+		total = total,
+		first = first,
+		luck = luck,
+		all = all + 1,
+		counted_total = false,
+		last_game_type = 0,
+		luck_message = 0,
+	}
+	if place == 1 then
+		local gained = total - first
+		result.luck = apply_luck_win(luck, total, first)
+		if total > 0 and gained > 0 then
+			result.luck_message = gained
+		end
+		result.first = first + 1
+	end
+	if place <= 6 then
+		result.total = total + 1
+		result.counted_total = true
+		if result.total > 1 then
+			if is_lampasso then
+				result.last_game_type = 3
+			elseif is_ogorod then
+				result.last_game_type = 2
+			end
+		end
+	end
+	if result.total <= place and place > 1 then
+		result.luck = apply_luck_penalty(result.luck, 5)
+		result.luck_message = -5
+	end
+	return result
+end

@@ -262,6 +262,95 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function quest_harvest_finish(place, total, first, luck, all, lampasso, "
+			"ogorod) local r = vangers.universe.quests.harvest_finish(place, total, "
+			"first, luck, all, lampasso, ogorod) harvest_total = r.total "
+			"harvest_first = r.first harvest_luck = r.luck harvest_all = r.all "
+			"harvest_counted = r.counted_total and 1 or 0 "
+			"harvest_game_type = r.last_game_type "
+			"harvest_luck_message = r.luck_message end",
+			"harvest finish wrapper",
+			&error
+		),
+		"define harvest finish wrapper",
+		error
+	);
+	for (int place = -1; place <= 8; ++place) {
+		for (int total = 0; total <= 8; ++total) {
+			for (int first = 0; first <= 1; ++first) {
+				for (int luck : {0, 40, 100}) {
+					for (int all : {0, 1}) {
+						for (bool is_lampasso : {false, true}) {
+							for (bool is_ogorod : {false, true}) {
+								const core::HarvestFinishUpdate expected =
+									core::ApplyHarvestFinish(
+										place,
+										total,
+										first,
+										luck,
+										all,
+										is_lampasso,
+										is_ogorod
+									);
+								const std::string call = "quest_harvest_finish(" +
+									Integer(place) + ", " + Integer(total) + ", " +
+									Integer(first) + ", " + Integer(luck) + ", " +
+									Integer(all) + ", " + Boolean(is_lampasso) + ", " +
+									Boolean(is_ogorod) + ")";
+								if (!engine.LoadString(call, "harvest finish", &error)) {
+									Check(false, "call " + call, error);
+									continue;
+								}
+								double actual_total = 0;
+								double actual_first = 0;
+								double actual_luck = 0;
+								double actual_all = 0;
+								double actual_counted = 0;
+								double actual_game_type = 0;
+								double actual_message = 0;
+								std::string eval_error;
+								if (!engine.EvaluateNumber("harvest_total", &actual_total, &eval_error) ||
+									!engine.EvaluateNumber("harvest_first", &actual_first, &eval_error) ||
+									!engine.EvaluateNumber("harvest_luck", &actual_luck, &eval_error) ||
+									!engine.EvaluateNumber("harvest_all", &actual_all, &eval_error) ||
+									!engine.EvaluateNumber(
+										"harvest_counted",
+										&actual_counted,
+										&eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_game_type",
+										&actual_game_type,
+										&eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_luck_message",
+										&actual_message,
+										&eval_error
+									)) {
+									Check(false, "evaluate " + call, eval_error);
+									continue;
+								}
+								Check(
+									actual_total == expected.total &&
+										actual_first == expected.first &&
+										actual_luck == expected.luck &&
+										actual_all == expected.all &&
+										(actual_counted != 0.0) == expected.counted_total &&
+										actual_game_type == expected.last_game_type &&
+										actual_message == expected.luck_message,
+									"harvest finish shadow " + call
+								);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

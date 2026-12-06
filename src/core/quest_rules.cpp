@@ -94,4 +94,47 @@ int RaceCreditsRefund(int count, int sell_price) {
 	return (count - 1) * sell_price;
 }
 
+HarvestFinishUpdate ApplyHarvestFinish(
+	int place,
+	int total,
+	int first,
+	int luck,
+	int all,
+	bool is_lampasso,
+	bool is_ogorod
+) {
+	HarvestFinishUpdate result;
+	result.total = total;
+	result.first = first;
+	result.luck = luck;
+	result.all = all + 1;
+
+	if (place == 1) {
+		const int gained = total - first;
+		result.luck = ApplyLuckWin(luck, total, first);
+		if (total > 0 && gained > 0) {
+			result.luck_message = gained;
+		}
+		++result.first;
+	}
+
+	if (place <= kVraceVanger) {
+		++result.total;
+		result.counted_total = true;
+		if (result.total > 1) {
+			if (is_lampasso) {
+				result.last_game_type = GameRewardKernoboo;
+			} else if (is_ogorod) {
+				result.last_game_type = GameRewardPipetka;
+			}
+		}
+	}
+
+	if (result.total <= place && place > 1) {
+		result.luck = ApplyLuckPenalty(result.luck, 5);
+		result.luck_message = -5;
+	}
+	return result;
+}
+
 } // namespace vangers::core
