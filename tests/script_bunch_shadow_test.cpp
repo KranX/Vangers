@@ -80,6 +80,9 @@ int main() {
 			"function bunch_next(current, count, flags) "
 			"bunch_stage = vangers.universe.bunch.next_stage(current, count, flags) "
 			"or -1 end; "
+			"function bunch_previous(cycle, count, flags) "
+			"bunch_prev_stage = vangers.universe.bunch.previous_stage(cycle, count, "
+			"flags) or -1 end; "
 			"function bunch_tick(unable, resource, q, max, dolly, has_game, network, "
 			"current, count, flags, games) "
 			"local r = vangers.universe.bunch.tick(unable, resource, q, max, dolly, "
@@ -142,6 +145,31 @@ int main() {
 				Check(
 					actual == static_cast<double>(expected),
 					"next stage " + call,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
+			}
+		}
+
+		for (int cycle = -1; cycle <= cycle_count + 1; ++cycle) {
+			for (const std::vector<bool> &flags : patterns) {
+				const int expected = core::PreviousAvailableStage(
+					cycle, cycle_count, [&flags](int stage) {
+						return flags[static_cast<std::size_t>(stage)];
+					}
+				);
+				const std::string call = "bunch_previous(" + std::to_string(cycle) +
+										 ", " + std::to_string(cycle_count) + ", " +
+										 LuaFlags(flags) + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "bunch_prev_stage", &actual, &error)) {
+					continue;
+				}
+				Check(
+					actual == static_cast<double>(expected),
+					"previous stage " + call,
 					std::to_string(actual) + " != " + std::to_string(expected)
 				);
 			}

@@ -7382,22 +7382,13 @@ int isCycleExist(int cycle, char ew) {
 int getPreviousCycle(int cycle) {
 	uvsBunch *pb = Gamer->Pworld->escT[0]->Pbunch;
 
-	int i = cycle - 1;
-	int _i = 0;
-
-	if (i < 0)
-		i = pb->cycleN - 1;
-
-	while (pb->cycleTable[i].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		if (--i < 0)
-			i = pb->cycleN - 1;
-
-		_i++;
-		if (_i > pb->cycleN) {
-			return -1;
+	return vangers::core::PreviousAvailableStage(
+		cycle,
+		pb->cycleN,
+		[pb](int stage) {
+			return pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
 		}
-	} //  end while
-	return i;
+	);
 }
 
 // znfo larva aka dolly

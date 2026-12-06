@@ -62,6 +62,33 @@ int NextAvailableStage(int current_stage, int cycle_count, IsUnavailable is_unav
 	return next;
 }
 
+// Legacy getPreviousCycle: start at cycle-1 (wrapping once), then walk
+// backwards through unavailable stages and report -1 after one extra probe.
+template <typename IsUnavailable>
+int PreviousAvailableStage(int cycle, int cycle_count, IsUnavailable is_unavailable) {
+	if (cycle_count <= 0) {
+		return -1;
+	}
+
+	int stage = cycle - 1;
+	stage %= cycle_count;
+	if (stage < 0) {
+		stage += cycle_count;
+	}
+
+	int steps = 0;
+	while (is_unavailable(stage)) {
+		if (--stage < 0) {
+			stage = cycle_count - 1;
+		}
+		++steps;
+		if (steps > cycle_count) {
+			return -1;
+		}
+	}
+	return stage;
+}
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_BUNCH_RULES_H

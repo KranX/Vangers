@@ -100,6 +100,32 @@ function vangers.universe.bunch.next_stage(current_stage, cycle_count, unavailab
 	return stage
 end
 
+-- Previous available zero-based stage before `cycle`, wrapping once and
+-- returning nil after one extra probe.
+function vangers.universe.bunch.previous_stage(cycle, cycle_count, unavailable)
+	if cycle_count <= 0 then
+		return nil
+	end
+
+	local stage = (cycle - 1) % cycle_count
+	if stage < 0 then
+		stage = stage + cycle_count
+	end
+
+	local steps = 0
+	while unavailable[stage + 1] do
+		stage = stage - 1
+		if stage < 0 then
+			stage = cycle_count - 1
+		end
+		steps = steps + 1
+		if steps > cycle_count then
+			return nil
+		end
+	end
+	return stage
+end
+
 -- Non-current stages halve their cirt queue when the tick counter is a
 -- multiple of the stage time. Non-positive times are never due.
 function vangers.universe.bunch.cirt_decay(cirt_q, current_stage, stage, counter, cycle_time)
