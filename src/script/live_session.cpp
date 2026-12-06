@@ -135,6 +135,43 @@ int LuaGameActors(lua_State *L) {
 	return 1;
 }
 
+int LuaGameNeighbors(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const auto source = session->Actors().find(static_cast<std::uint32_t>(id));
+	if (source == session->Actors().end()) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const lua_Integer radius = luaL_checkinteger(L, 2);
+	if (radius < 0 || radius > 0x7fffffffLL) {
+		return luaL_error(L, "neighbor radius must be 0..2^31-1");
+	}
+
+	const std::vector<core::ActorNeighbor> neighbors =
+		core::FindNeighbors(session->Actors(), static_cast<std::uint32_t>(id), static_cast<int>(radius));
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const core::ActorNeighbor &neighbor : neighbors) {
+		const auto actor = session->Actors().find(neighbor.id);
+		if (actor == session->Actors().end()) {
+			continue;
+		}
+		PushActorTable(L, actor->second);
+		lua_pushinteger(L, neighbor.distance);
+		lua_setfield(L, -2, "distance");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
 int LuaGameTick(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -1195,6 +1232,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameActors, 1);
 	lua_setfield(L, -2, "actors");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameNeighbors, 1);
+	lua_setfield(L, -2, "neighbors");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameTick, 1);

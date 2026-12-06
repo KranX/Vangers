@@ -1196,8 +1196,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core/commands.lua` + `vangers.commands`: generic validated batch queue
   over host command tables, strict integer/range checks and ordered results;
   `script_commands` covers fake and live backends.
-- [x] headless `vangers.sim.neighbors`: same-world radius query, distance order;
-  `script_perception`; live perception остаётся C++.
+- [x] live/headless `neighbors`: same-world radius query, distance order;
+  `script_perception`, `script_live_session`, `core_universe`; target selection
+  остаётся C++.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
   unavailable-skip and the resource/cirt cycle tick with update/end/begin flags;
   `script_bunch_shadow`; game result callbacks остаются C++.

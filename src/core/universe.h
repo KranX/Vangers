@@ -89,6 +89,20 @@ struct ActorState {
 	std::vector<ItemInstance> items;
 };
 
+struct ActorNeighbor {
+	std::uint32_t id = 0;
+	int distance = 0;
+};
+
+// Same-world Euclidean radius query over an id-sorted actor map. The source is
+// excluded; results are ordered by distance then id. Unknown sources and
+// negative radii return an empty list.
+std::vector<ActorNeighbor> FindNeighbors(
+	const std::map<std::uint32_t, ActorState> &actors,
+	std::uint32_t source_id,
+	int radius
+);
+
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs
 // universe that gameplay scripts need: worlds, escaves/spots, passages and
 // per-town shops. It deliberately owns no renderer, physics or network state.

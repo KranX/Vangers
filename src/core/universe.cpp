@@ -3,6 +3,7 @@
 #include "state_hash.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <queue>
 #include <utility>
@@ -18,6 +19,49 @@ bool Fail(std::string *error, std::string message) {
 }
 
 } // namespace
+
+std::vector<ActorNeighbor> FindNeighbors(
+	const std::map<std::uint32_t, ActorState> &actors,
+	std::uint32_t source_id,
+	int radius
+) {
+	std::vector<ActorNeighbor> result;
+	const auto source = actors.find(source_id);
+	if (source == actors.end() || radius < 0) {
+		return result;
+	}
+
+	const long long radius_squared = static_cast<long long>(radius) * radius;
+	for (const auto &entry : actors) {
+		if (entry.first == source_id || entry.second.world != source->second.world) {
+			continue;
+		}
+		const long long dx = static_cast<long long>(entry.second.x) - source->second.x;
+		const long long dy = static_cast<long long>(entry.second.y) - source->second.y;
+		const long long distance_squared = dx * dx + dy * dy;
+		if (distance_squared > radius_squared) {
+			continue;
+		}
+		result.push_back(
+			ActorNeighbor{
+				entry.first,
+				static_cast<int>(std::sqrt(static_cast<double>(distance_squared))),
+			}
+		);
+	}
+
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const ActorNeighbor &left, const ActorNeighbor &right) {
+			if (left.distance != right.distance) {
+				return left.distance < right.distance;
+			}
+			return left.id < right.id;
+		}
+	);
+	return result;
+}
 
 void Universe::Clear() {
 	worlds_.clear();

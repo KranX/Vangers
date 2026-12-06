@@ -396,14 +396,14 @@ branch, not the desired end state.
 - live/headless actor snapshots and tick events;
 - a direct headless `move` command for harness tests;
 - a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders;
-- a headless same-world neighbor query (`vangers.sim.neighbors`) with
-  deterministic distance order;
+- headless and live same-world neighbor queries (`vangers.sim.neighbors`,
+  `vangers.game.neighbors`) with deterministic distance order;
 - a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
   `scripts/headless/ai.lua`) that issues enter-town/travel orders.
 
 **Missing:**
 
-- perception queries, target selection, live route requests, mode changes;
+- target selection by kind, live route requests, mode changes;
 - NPC state machines, reactions, trade/escape/attack decisions;
 - navigation command interface (C++ keeps A*, raycast and passability).
 

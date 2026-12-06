@@ -682,6 +682,89 @@ int main() {
 	controlled.SetAllowedDomains(std::vector<std::string>{});
 	controlled.Shutdown();
 
+	LiveScriptSession neighbors_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	Check(neighbors_session.Initialize(&error), "initialize neighbors session", error);
+	core::ActorState n1;
+	n1.id = 10;
+	n1.name = "N1";
+	n1.kind = "vanger";
+	n1.world = "TestWorld";
+	n1.x = 100;
+	n1.y = 100;
+	core::ActorState n2 = n1;
+	n2.id = 11;
+	n2.name = "N2";
+	n2.x = 103;
+	n2.y = 104;
+	core::ActorState n3 = n1;
+	n3.id = 12;
+	n3.name = "N3";
+	n3.x = 106;
+	n3.y = 108;
+	core::ActorState other_world = n1;
+	other_world.id = 13;
+	other_world.name = "OtherWorld";
+	other_world.world = "Second";
+	core::ActorState far = n1;
+	far.id = 14;
+	far.name = "Far";
+	far.x = 200;
+	far.y = 200;
+	core::ActorState same_point = n1;
+	same_point.id = 15;
+	same_point.name = "SamePoint";
+	Check(
+		neighbors_session.SetActors(
+			{n1, n2, n3, other_world, far, same_point},
+			&error
+		),
+		"set neighbor actors",
+		error
+	);
+	Check(neighbors_session.Tick(1, &error), "neighbors tick", error);
+	ScriptEngine &neighbor_engine = neighbors_session.Engine();
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 9)", 2),
+		"neighbor radius excludes boundary"
+	);
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 10)", 3),
+		"neighbor radius includes boundary"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[1].id", 15),
+		"neighbor distance ordering"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[1].distance", 0),
+		"neighbor distance field"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[2].id", 11),
+		"neighbor second id"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[3].id", 12),
+		"neighbor boundary id"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.neighbors(999, 10) == nil and 1 or 0", 1),
+		"neighbor unknown source"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"(pcall(vangers.game.neighbors, 10, -1) and 1 or 0)",
+			0
+		),
+		"neighbor negative radius"
+	);
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 0)", 1),
+		"neighbor zero radius includes same point"
+	);
+	neighbors_session.Shutdown();
+
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
 	return failures == 0 ? 0 : 1;

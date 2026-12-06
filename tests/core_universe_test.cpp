@@ -145,5 +145,33 @@ int main() {
 	Check(universe.AdvanceOrders(&error), "advance after removal", error);
 	Check(universe.Orders().empty(), "removed actor order dropped");
 
+	// Same-world radius queries order by distance then id.
+	std::map<std::uint32_t, core::ActorState> neighbor_actors;
+	auto add_actor = [&neighbor_actors](std::uint32_t id, const char *world, int x, int y) {
+		core::ActorState actor;
+		actor.id = id;
+		actor.world = world;
+		actor.x = x;
+		actor.y = y;
+		neighbor_actors[id] = actor;
+	};
+	add_actor(1, "Alpha", 100, 100);
+	add_actor(2, "Alpha", 103, 104);
+	add_actor(3, "Alpha", 106, 108);
+	add_actor(4, "Alpha", 100, 100);
+	add_actor(5, "Beta", 100, 100);
+	add_actor(6, "Alpha", 200, 200);
+
+	const std::vector<core::ActorNeighbor> neighbors =
+		core::FindNeighbors(neighbor_actors, 1, 10);
+	Check(neighbors.size() == 3, "neighbor count");
+	if (neighbors.size() == 3) {
+		Check(neighbors[0].id == 4 && neighbors[0].distance == 0, "nearest same point");
+		Check(neighbors[1].id == 2 && neighbors[1].distance == 5, "second neighbor");
+		Check(neighbors[2].id == 3 && neighbors[2].distance == 10, "radius boundary");
+	}
+	Check(core::FindNeighbors(neighbor_actors, 999, 100).empty(), "unknown neighbor source");
+	Check(core::FindNeighbors(neighbor_actors, 1, -1).empty(), "negative neighbor radius");
+
 	return failures == 0 ? 0 : 1;
 }

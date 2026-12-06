@@ -49,7 +49,7 @@ Rules:
 | RT-12 | Save schema/version hooks and migrations | `[x]` | none | `vangers.save` schema/`migration` | `script_save_schema` | 2/4 |
 | RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
 | RT-14 | Generic validated command buffer and command results | `[x]` | host-specific buffers | `vangers.commands` | `script_command`, `script_commands`, live tests | 2 |
-| RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
+| RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player`; live radius query | live/headless tests | 2 |
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[x]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_live_reload` | 1/2 |
 | RT-18 | API version, module versions and deprecation policy | `[x]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` + `vangers.deprecated` | `script_engine`, `script_module`, `script_diagnostics` | 2 |
@@ -140,7 +140,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
-| AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.ai`/world queries | `script_perception` | 5 |
+| AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[ ]` | `uvsVanger::Event` | `scripts/ai/*.lua` | planned | 5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |

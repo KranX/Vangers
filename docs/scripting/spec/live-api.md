@@ -176,6 +176,11 @@ monotonic `uint32` id from a process-local counter:
 
 `vangers.game.get(id)` returns a fresh table or `nil`.
 `vangers.game.actors()` returns a 1-based array in ascending id order.
+`vangers.game.neighbors(id, radius)` returns a 1-based array of actor tables in
+the same world at Euclidean distance `<= radius`, ordered by distance then id.
+The source actor is excluded, and each row carries an extra `distance` field
+(`floor(sqrt(dx*dx + dy*dy))`). Unknown sources return `nil`; a negative radius
+is an error. This mirrors `vangers.sim.neighbors` in the headless harness.
 `vangers.game.tick()` returns the current tick.
 `vangers.game.state_hash()` returns a 16-character lowercase hex FNV-1a hash of
 the tick, actor snapshots, shop snapshot, last command results and the script
