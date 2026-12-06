@@ -73,6 +73,26 @@ function vangers.rules.economy.luck_loss(luck, amount)
 	return luck
 end
 
+-- Tabutask BAD/GOOD status adjusts luck by the task's luck value, clamped to
+-- [0, 100].
+function vangers.rules.economy.tabutask_luck(luck, tabu_luck, bad)
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(tabu_luck) == "integer", "tabu_luck must be an integer")
+	assert(type(bad) == "boolean", "bad must be a boolean")
+	if bad then
+		luck = luck - tabu_luck
+		if luck < 0 then
+			luck = 0
+		end
+	else
+		luck = luck + tabu_luck
+		if luck > 100 then
+			luck = 100
+		end
+	end
+	return luck
+end
+
 vangers.rules.economy.ranger_max = 15
 vangers.rules.economy.shape = {
 	bunch_slave = 2,

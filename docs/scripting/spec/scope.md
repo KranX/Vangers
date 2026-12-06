@@ -316,7 +316,7 @@ branch, not the desired end state.
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
   bonus, harvest place, game placement rating/prizes, ranger promotion, home
-  arrival outcomes), and
+  arrival outcomes, tabutask luck changes), and
   price-word generation use shared core rules;
 - town trade/demand data in `vangers.data`.
 

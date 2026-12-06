@@ -24,6 +24,10 @@ int ApplyLuckWin(int luck, int total, int first);
 // Luck penalties are clamped at zero.
 int ApplyLuckPenalty(int luck, int amount);
 
+// Tabutask BAD/GOOD status adjusts luck by the task's luck value, clamped to
+// [0, 100].
+int ApplyTabutaskLuck(int luck, int tabu_luck, bool bad);
+
 // Adds rating points. Raffa mechs reset rating and become bunch slaves;
 // thieves and caravans keep their shape; otherwise rating at or above the
 // ranger threshold promotes the vanger and keeps the remainder.

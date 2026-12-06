@@ -3748,15 +3748,11 @@ void uvsWorld::ChangeTabuTaskInList(int type, int status) {
 
 	while (pi) {
 		if (((uvsItem *)pi)->type == UVS_ITEM_TYPE::TABUTASK && (((uvsItem *)pi)->param2 == type)) {
-			if (status == UVS_TABUTASK_STATUS::BAD) {
-				GamerResult.luck -= TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-			} else {
-				GamerResult.luck += TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-			}
+			GamerResult.luck = vangers::core::ApplyTabutaskLuck(
+				GamerResult.luck,
+				TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck,
+				status == UVS_TABUTASK_STATUS::BAD
+			);
 			((uvsItem *)pi)->param2 |= (status << 16);
 		}
 		pi = pi->next;

@@ -20,6 +20,21 @@ int ApplyLuckPenalty(int luck, int amount) {
 	return luck;
 }
 
+int ApplyTabutaskLuck(int luck, int tabu_luck, bool bad) {
+	if (bad) {
+		luck -= tabu_luck;
+		if (luck < 0) {
+			luck = 0;
+		}
+	} else {
+		luck += tabu_luck;
+		if (luck > 100) {
+			luck = 100;
+		}
+	}
+	return luck;
+}
+
 RatingResult AdvanceRating(int rating, int delta, bool is_raffa, int shape) {
 	rating += delta;
 	if (is_raffa) {

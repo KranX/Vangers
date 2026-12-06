@@ -68,6 +68,8 @@ int main() {
 			"vangers.rules.economy.luck_win(l, t, f) end; "
 			"function reward_luck_loss(l, a) reward_value = "
 			"vangers.rules.economy.luck_loss(l, a) end; "
+			"function reward_tabu(l, t, bad) reward_value = "
+			"vangers.rules.economy.tabutask_luck(l, t, bad) end; "
 			"function reward_goods(total, bonus) reward_value = "
 			"vangers.rules.economy.goods_bonus(total, bonus) end; "
 			"function reward_goods_ready(total, bonus) reward_value = "
@@ -122,6 +124,27 @@ int main() {
 				"luck loss " + call,
 				std::to_string(actual) + " != " + std::to_string(expected)
 			);
+		}
+
+		for (int tabu_luck : {0, 1, 5, 10, 200}) {
+			for (bool bad : {false, true}) {
+				const int expected = core::ApplyTabutaskLuck(luck, tabu_luck, bad);
+				const std::string call = "reward_tabu(" + std::to_string(luck) + ", " +
+										 std::to_string(tabu_luck) + ", " +
+										 (bad ? "true" : "false") + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "reward_value", &actual, &error)) {
+					continue;
+				}
+				Check(
+					actual == static_cast<double>(expected),
+					"tabutask luck " + call,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
+			}
 		}
 	}
 

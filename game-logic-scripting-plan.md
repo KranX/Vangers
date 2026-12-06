@@ -1290,6 +1290,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::AdvancePassengerWait` + `universe/world.lua`: инкремент и
   RND(5)/RND(3)/>3 сбросы пассажирского таймера городов;
   `script_world_shadow`; world generation/crypt updates остаются C++.
+- [x] `core::ApplyTabutaskLuck` + `rules/economy.lua`: luck-изменение при
+  BAD/GOOD статусе табутаска с клампом 0..100; `script_reward_shadow`;
+  остальной quest/reward flow остаётся C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.
