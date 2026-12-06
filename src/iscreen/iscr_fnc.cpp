@@ -565,8 +565,8 @@ void set_mouse(void) {
 		XGR_MouseHide();
 	}
 
-	iMouseX = XGR_MouseObj.PosX;
-	iMouseY = XGR_MouseObj.PosY;
+	iMouseX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
 	iMouseLPressFlag = 0;
 	iMouseRPressFlag = 0;
 }
