@@ -397,8 +397,7 @@ int main() {
 			"queue universe commands"
 		),
 		"queue universe commands"
-	);
-	Check(session.Tick(18, &error), "tick 18", error);
+	);	Check(session.Tick(18, &error), "tick 18", error);
 	Check(session.CommandResults().size() == 2, "two universe command results");
 	if (session.CommandResults().size() == 2) {
 		Check(
@@ -498,6 +497,30 @@ int main() {
 	}
 	Check(!session.SubmitLiveCommand(bounded_command, &error), "command queue limit");
 	Check(!error.empty(), "command queue limit error", error);
+
+	// The live script registry survives a game save/load through a fresh VM.
+	Check(
+		NumberIs(engine, "vangers.save.get('live_actors')", 1), "pre-save live actor count"
+	);
+	std::string script_state;
+	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
+	Check(!script_state.empty(), "live script state is not empty");
+
+	LiveScriptSession restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	Check(restored.Initialize(&error), "initialize restored live session", error);
+	Check(restored.LoadScriptState(script_state, &error), "load live script state", error);
+	Check(
+		NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20),
+		"restored live tick"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.save.get('live_actors')", 1),
+		"restored live actor count"
+	);
+	error.clear();
+	Check(!restored.LoadScriptState("not a live state", &error), "bad live state fails");
+	Check(!error.empty(), "bad live state error", error);
+	restored.Shutdown();
 
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");

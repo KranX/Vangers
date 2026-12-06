@@ -194,6 +194,16 @@ Two sessions fed the same snapshots and scripts produce the same hash sequence;
 commands. `core_universe_scale` replays 1000 NPCs for 180 ticks with per-tick
 state hashes and reports p50/p99 tick cost.
 
+## Persistence
+
+Game saves append an optional `VLS1` v1 blob after the normal save sections. It
+contains the serialized `vangers.save` registry. Old saves without the blob load
+normally. On load the bridge drops the current VM, pointer/id maps and pending
+orders; the next live tick rebuilds a fresh session, reloads `live/init.lua` and
+applies the saved registry. Timers, event closures, RNG states, pending commands
+and routes are not persisted; scripts that need exact RNG continuation must save
+the stream states through `vangers.save`.
+
 ## Script
 
 The sample [`scripts/live/init.lua`](../../scripts/live/init.lua) records counters
@@ -245,7 +255,8 @@ stock, credits, capacity, per-instance params and mech trade.
 - `state_hash` covers the live scripting bridge, not physics, terrain, AI units
   or network state, so it is a regression/differential hash rather than a full
   game replay;
-- no persistence of live script state;
+- `vangers.save` persists through game saves, but pending commands, routes,
+  timers and RNG streams do not;
 - actor/inventory iteration runs on the game thread and is not performance
   tuned yet;
 - the live bridge is gated by an environment variable, not exposed in settings;

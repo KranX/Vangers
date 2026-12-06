@@ -413,6 +413,8 @@ For headless changes, verify:
 - live sessions fed the same snapshots and scripts produce the same
   `vangers.game.state_hash()` sequence, script state and world state
   (`script_live_replay`);
+- the live `vangers.save` registry round-trips through a fresh VM
+  (`script_live_session`), and old game saves without a `VLS1` blob still load;
 - 1000-NPC AI/order replay is hash-identical across fresh runs and stays inside
   the p99/total budgets (`core_universe_scale`).
 

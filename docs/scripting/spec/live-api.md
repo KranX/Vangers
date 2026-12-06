@@ -711,15 +711,21 @@ reports the network rejection.
 
 ## 9. Persistence and data
 
-- Live script state is **not** persisted. `vangers.save` works inside the VM,
-  but the bridge does not call `SaveState()`/`LoadState()` and the game save
-  format does not contain Lua state.
+- The game save appends an optional `VLS1` version-1 blob at the end of the save
+  stream. It contains the serialized `vangers.save` table (`VSS1`). Old saves
+  without the blob load normally.
+- On load, the bridge drops the current VM, pointer/id maps and pending orders;
+  the next live tick creates a fresh session, reloads `live/init.lua`, then
+  applies the saved registry. This avoids stale timers and Lua closures.
+- Pending commands, command results, actor ids, shop lists and movement/travel
+  route records are transient and are not persisted.
+- Named RNG stream states are not part of the blob. Scripts that must resume an
+  exact random sequence save the needed states through `vangers.save`, as
+  documented in [`host-api.md`](host-api.md).
 - `vangers.data` is registered only with a non-empty
   `VANGERS_LIVE_DATA_ROOT`. It is the same read-only `.prm` bridge described in
   [`data-api.md`](data-api.md).
 - `vangers.sim` is never registered in a live session.
-- Actor ids, shop lists, command results and movement/travel route records are
-  transient.
 
 ## 10. Limits and performance
 

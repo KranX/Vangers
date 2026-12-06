@@ -27,6 +27,9 @@
 
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
+#ifdef VANGERS_SCRIPTING
+#	include "../uvs/live_bridge.h"
+#endif
 
 #include "a_consts.h"
 
@@ -5581,6 +5584,9 @@ void acsSaveData(void) {
 
 		GeneralSystemSave(fh);
 		dgD->save(fh);
+#ifdef VANGERS_SCRIPTING
+		uvsLiveScriptingSave(fh);
+#endif
 		CurrentWorld = -1;
 		fh.close();
 
@@ -5703,6 +5709,9 @@ void acsLoadData(void) {
 		}
 		GeneralSystemLoad(fh);
 		dgD->load(fh);
+#ifdef VANGERS_SCRIPTING
+		uvsLiveScriptingLoad(fh);
+#endif
 		fh.close();
 
 #ifdef _ACI_PACK_SAVES_

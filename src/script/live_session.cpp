@@ -685,6 +685,28 @@ std::uint64_t LiveScriptSession::StateHash() {
 	return hash.Value();
 }
 
+bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
+	if (!initialized_) {
+		if (error != nullptr) {
+			*error = "live script session is not initialized";
+		}
+		return false;
+	}
+	return engine_.SaveState(data, error);
+}
+
+bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *error) {
+	if (!initialized_) {
+		if (error != nullptr) {
+			*error = "live script session is not initialized";
+		}
+		return false;
+	}
+	commands_.clear();
+	command_results_.clear();
+	return engine_.LoadState(data, error);
+}
+
 bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::string *error) {
 	static constexpr std::size_t kMaxPendingCommands = 64;
 	static constexpr int kMaxItemCount = 100;

@@ -236,7 +236,7 @@ Rules:
 | SAVE-03 | Schema/version hooks and migration callbacks | `[ ]` | none | `vangers.save` schema | planned | 2/4 |
 | SAVE-04 | Automatic RNG stream state in save/replay | `[ ]` | manual Lua states | save/replay integration | planned | 2/4 |
 | SAVE-05 | Timer/subscription persistence | `[ ]` | none | save schema | planned | 2 |
-| SAVE-06 | Live script state persistence | `[ ]` | none | game save integration | planned | 4/7 |
+| SAVE-06 | Live script state persistence | `[x]` | `VLS1` save-table blob in `ascr_fnc.cpp` | `vangers.save` round-trip | `script_live_session` | 4/7 |
 | SAVE-07 | Replay metadata: API version, script hash, seed | `[ ]` | none | replay harness | planned | 2/7 |
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
 | RPL-02 | C++/Lua differential replay per domain | `[~]` | shared RNG core, live shadow/replay rules | shadow/replay harness | `core_rng`, `script_live_shadow`, `script_live_replay` | 3-5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **59 done**, **26 partial**, **98
+At the snapshot date the checklist has **60 done**, **26 partial**, **97
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,8 +332,8 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, live snapshots/item commands/trade/stage, live and
   headless mech trade, energy/oxygen commands, off-screen NPC universe
-  travel/town orders, live replay state hashes, 1000-NPC replay/p99 harness,
-  basic tests;
+  travel/town orders, live replay state hashes, live script save/load,
+  1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy RND
   call-order mapping, rules/data, universe transitions, economy/quests,

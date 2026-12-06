@@ -7,8 +7,10 @@
 #include "../script/live_session.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -32,6 +34,8 @@ std::unordered_set<const uvsVanger *> seen_actors;
 std::uint32_t next_actor_id = 1;
 int command_error_count = 0;
 bool disabled = false;
+std::string pending_script_state;
+bool has_pending_script_state = false;
 
 bool LiveScriptingEnabled() {
 	const char *value = std::getenv("VANGERS_LIVE_SCRIPTING");
@@ -336,6 +340,13 @@ bool StartSession() {
 		return false;
 	}
 	session->SetCommandSink(&command_sink);
+	if (has_pending_script_state) {
+		if (!session->LoadScriptState(pending_script_state, &error)) {
+			std::cerr << "live scripting state load failed: " << error << '\n';
+		}
+		pending_script_state.clear();
+		has_pending_script_state = false;
+	}
 	return true;
 }
 
@@ -366,4 +377,71 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 			++command_error_count;
 		}
 	}
+}
+
+void uvsLiveScriptingSave(XStream &stream) {
+	if (session == nullptr || !session->IsInitialized()) {
+		return;
+	}
+
+	std::string state;
+	std::string error;
+	if (!session->SaveScriptState(&state, &error)) {
+		std::cerr << "live scripting state save failed: " << error << '\n';
+		return;
+	}
+	if (state.size() > 0x7fffffffU) {
+		std::cerr << "live scripting state is too large\n";
+		return;
+	}
+
+	stream.write("VLS1", 4);
+	stream < int(1);
+	stream < int(static_cast<int>(state.size()));
+	if (!state.empty()) {
+		stream.write(state.data(), static_cast<unsigned long>(state.size()));
+	}
+}
+
+void uvsLiveScriptingLoad(XStream &stream) {
+	pending_script_state.clear();
+	has_pending_script_state = false;
+	if (stream.eof()) {
+		return;
+	}
+
+	char magic[4] = {};
+	if (stream.read(magic, 4) != 4 || std::memcmp(magic, "VLS1", 4) != 0) {
+		return;
+	}
+
+	int version = 0;
+	int size = 0;
+	stream.read(version);
+	stream.read(size);
+	if (version != 1 || size < 0 || size > 8 * 1024 * 1024) {
+		return;
+	}
+
+	std::string state(static_cast<std::size_t>(size), '\0');
+	if (size > 0 &&
+		stream.read(&state[0], static_cast<unsigned long>(size)) !=
+			static_cast<unsigned long>(size)) {
+		return;
+	}
+
+	pending_script_state = std::move(state);
+	has_pending_script_state = true;
+
+	// A game load recreates all legacy objects. Drop the current VM and its
+	// pointer/id maps so the next tick rebuilds them and applies the loaded
+	// save table to a fresh session.
+	command_sink.Reset();
+	session.reset();
+	actor_ids.clear();
+	actors_by_id.clear();
+	seen_actors.clear();
+	next_actor_id = 1;
+	command_error_count = 0;
+	disabled = false;
 }

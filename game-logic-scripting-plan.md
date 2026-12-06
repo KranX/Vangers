@@ -1195,6 +1195,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   только для живого подключённого `VangerUnit`, clamp по максимуму и
   network-guard; `uvs_live_resources` проверяет clamp, `script_live_session` —
   очередь/результаты, `script_live_replay` — детерминизм.
+- [x] Live-персистентность `vangers.save`: в конец `savegame/saveNN.dat`
+  добавляется optional `VLS1` v1 blob; старые сейвы без него читаются как
+  раньше, при загрузке VM пересоздаётся и registry восстанавливается.
+  Timers/closures/RNG-состояния и pending-заказы не сохраняются; VM round-trip
+  проверяется в `script_live_session`.
 
 Следующие шаги (не сделано):
 
@@ -1206,7 +1211,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   (ассортимент, пассажиры, loot, стартовые мехи) и differential-тесты по ним.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
-  timers и subscriptions.
+  timers и subscriptions; RNG-состояния в live-сейве.
+- [ ] Безопасное смешивание script-торговли и ручного перетаскивания в
+  магазине (revision/guard для подготовленных ActInt-списков).
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

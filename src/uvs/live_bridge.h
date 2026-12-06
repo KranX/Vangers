@@ -5,6 +5,7 @@
 #include <unordered_map>
 
 struct uvsVanger;
+struct XStream;
 
 // Unit state copied from the live ActionDispatcher once per live tick. The
 // values are raw legacy integers; armor and energy use the fixed-point scale of
@@ -26,6 +27,12 @@ struct uvsLiveUnitState {
 // VANGERS_LIVE_SCRIPTING environment variable, mirrors the real uvsVanger list
 // into vangers.game snapshots and applies validated commands.
 void uvsLiveScriptingTick(std::uint64_t tick);
+
+// Appends/reads the optional live script registry blob at the end of a save
+// stream. Old saves without the blob load normally; a load defers the state
+// until the next script session is created.
+void uvsLiveScriptingSave(XStream &stream);
+void uvsLiveScriptingLoad(XStream &stream);
 
 // Scans ActD once and fills the state for every live VangerUnit, keyed by its
 // uvsVanger. The map is cleared first.

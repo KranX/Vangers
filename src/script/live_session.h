@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -132,6 +133,11 @@ class LiveScriptSession {
 	// command results and the script engine's saved data/RNG streams. Replay
 	// harnesses compare it tick by tick; it is not a gameplay input.
 	std::uint64_t StateHash();
+
+	// Saves/restores the script registry (`vangers.save`) for a game save slot.
+	// Pending live commands and their results are discarded on load.
+	bool SaveScriptState(std::string *data, std::string *error = nullptr);
+	bool LoadScriptState(std::string_view data, std::string *error = nullptr);
 	ScriptEngine &Engine() noexcept {
 		return engine_;
 	}
