@@ -499,6 +499,14 @@ ml_data {
 			start_time	2
 		}
 		ml_ev_comm {
+			code	$AML_UNLOCK $AML6_N2 0
+			start_time	2
+		}
+		ml_ev_comm {
+			code	$AML_UNLOCK $AML6_R2 0
+			start_time	2
+		}
+		ml_ev_comm {
 			code	$AML_GO_INFINITE $AML6_N1 0
 			start_time	3
 		}
