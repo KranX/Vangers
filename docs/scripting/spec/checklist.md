@@ -124,7 +124,7 @@ Rules:
 | ECO-04 | Live item buy/sell on prepared ActInt lists | `[x]` | `uvs/live_commands`, `live_trade` | `vangers.game.command.buy/sell` | `uvs_live_trade` | 4 |
 | ECO-05 | Live shop snapshot with final prices/params | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
-| ECO-07 | Shop assortment generation | `[~]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` stock plan/stock/poponka/tabutask/passenger rules; `scripts/universe/world_items.lua` count/placement | `script_shop_shadow`, `script_world_item_shadow` | 4 |
+| ECO-07 | Shop assortment generation | `[x]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` stock plan/stock/poponka/tabutask/passenger rules and live `assort_item`; `scripts/universe/world_items.lua` count/placement | `script_shop_shadow`, `script_world_item_shadow`, `uvs_live_trade` | 4 |
 | ECO-08 | Theft/shop misuse rules | `[~]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua` | `script_theft_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **85 done**, **28 partial**, **70
+At the snapshot date the checklist has **86 done**, **27 partial**, **70
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

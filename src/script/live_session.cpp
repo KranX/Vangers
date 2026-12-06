@@ -229,6 +229,10 @@ int LuaGameCommandRestockItem(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::RestockItem);
 }
 
+int LuaGameCommandAssortItem(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::AssortItem);
+}
+
 int LuaGameCommandRestockMech(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -444,6 +448,8 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "restock_item";
 	case LiveCommandType::RestockMech:
 		return "restock_mech";
+	case LiveCommandType::AssortItem:
+		return "assort_item";
 	case LiveCommandType::BuyMech:
 		return "buy_mech";
 	case LiveCommandType::SellMech:
@@ -652,6 +658,7 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 	case LiveCommandType::Sell:
 	case LiveCommandType::RestockItem:
 	case LiveCommandType::RestockMech:
+	case LiveCommandType::AssortItem:
 	case LiveCommandType::BuyMech:
 	case LiveCommandType::SellMech:
 	case LiveCommandType::SetStage:
@@ -1225,6 +1232,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandRestockItem, 1);
 	lua_setfield(L, -2, "restock_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandAssortItem, 1);
+	lua_setfield(L, -2, "assort_item");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandRestockMech, 1);

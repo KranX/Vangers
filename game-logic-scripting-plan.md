@@ -1209,10 +1209,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `core::MayOfferTabuTask`/`FindTabuTask`/`MayOfferPassenger` and
   `scripts/universe/shop.lua` cover tabutask/passenger offer decisions;
   `core::BuildShopStockPlan` and `shop.build_stock_plan` expand resolved
-  quantities into typed/param entries; live `uvsItem` creation remains.
+  quantities into typed/param entries; `live assort_item` creates new prepared
+  item entries and `core::ComputeShopItemPrice`/`shop.item_price` share the
+  per-status price/dominance formula with the legacy prepare pass.
 - [x] live shop stock/stage: item/mech `stock`, mech `slot` and `stage` in the
-  snapshot, `live_item_stock`/`live_coef` shadows; `restock_item` and
-  `restock_mech` clone prepared entries with a 1000 cap and preserve
+  snapshot, `live_item_stock`/`live_coef` shadows; `restock_item`, `assort_item`
+  and `restock_mech` create/clone prepared entries with a 1000 cap and preserve
   price/params; `uvs_live_trade` and `script_live_session` cover them.
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
   `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and

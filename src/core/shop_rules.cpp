@@ -20,6 +20,79 @@ int NextPoponkaIndex(int index, int skip, int poponka_max) {
 	return index;
 }
 
+ShopItemPrice ComputeShopItemPrice(const ShopItemPriceInput &input) {
+	ShopItemPrice result;
+	result.buy = input.base_buy;
+	result.sell = input.base_sell;
+
+	const int mq = input.mq > 0 ? input.mq : 1;
+	switch (input.status) {
+	case ShopItemWeapon:
+	case ShopItemDevice:
+		if (input.terminator) {
+			result.buy *= input.param2;
+			result.sell *= input.param2;
+		}
+		result.buy = static_cast<int>(
+			(result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq
+		);
+		result.sell = static_cast<int>(
+			(result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq
+		);
+		break;
+	case ShopItemAmmo:
+		result.buy *= input.param2;
+		result.sell *= input.param2;
+		result.buy = static_cast<int>(
+			(result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq
+		);
+		result.sell = static_cast<int>(
+			(result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq
+		);
+		break;
+	case ShopItemGoods:
+		result.buy = result.buy * (100 + input.goods_coefficient - 5) / 100;
+		result.sell = result.sell * (100 + input.goods_coefficient - 5) / 100;
+		break;
+	default:
+		break;
+	}
+
+	if (input.network) {
+		return result;
+	}
+
+	double t = (input.dominance + input.add_dominance) / 100.0;
+	if (t > 1.0) {
+		t = 1.0;
+	} else if (t < -1.0) {
+		t = -1.0;
+	}
+	if (t > 0.0) {
+		const int dt = (result.buy - result.sell) / 2;
+		result.buy = static_cast<int>(result.buy - t * dt);
+		result.sell = static_cast<int>(result.sell + t * dt);
+	} else {
+		result.buy = static_cast<int>(result.buy * (1.0 - t));
+		result.sell = static_cast<int>(result.sell * (1.0 + t));
+	}
+
+	if (result.sell == 0) {
+		result.sell = 1;
+	}
+	if (result.buy == 0) {
+		result.buy = 1;
+	}
+	if (result.sell > result.buy) {
+		result.sell = result.buy;
+	}
+	if (input.dead_world) {
+		result.buy = 0;
+		result.sell = 0;
+	}
+	return result;
+}
+
 bool MayOfferTabuTask(
 	int world,
 	int nymbos_total,

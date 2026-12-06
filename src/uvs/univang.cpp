@@ -2720,92 +2720,47 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		// ConTimer.day) || item_on) ){
 		if (!item_on) {
 			pn = new uvsActInt;
-			((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
-			((uvsActInt *)pn)->price = Price[(((uvsItem *)pe)->type)];
-
-			((uvsActInt *)pn)->param1 = ((uvsItem *)pe)->param1;
-			((uvsActInt *)pn)->param2 = ((uvsItem *)pe)->param2;
-
-			((uvsActInt *)pn)->sell_price = Price[(((uvsItem *)pe)->type) + MAX_ITEM_TYPE];
-
-			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
+			uvsActInt *entry = (uvsActInt *)pn;
+			uvsItem *item = (uvsItem *)pe;
+			const uvsItemType *item_type = uvsItemTable[item->type];
+			entry->type = item->ActIntType();
+			entry->param1 = item->param1;
+			entry->param2 = item->param2;
+			switch (item_type->type) {
 			case UVS_ITEM_STATUS::DEVICE:
 			case UVS_ITEM_STATUS::WEAPON:
 				if (!dead_world) {
-					((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-					((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
+					entry->param1 = item_type->param1;
+					entry->param2 = item_type->param2;
 				}
-
-				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
-					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2) {
-					((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-					((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-				}
-
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
 				break;
 			case UVS_ITEM_STATUS::AMMO:
-				((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-				((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
-
-				((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-				((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
+				entry->param1 = item_type->param1;
+				entry->param2 = item_type->param2;
 				break;
-			case UVS_ITEM_STATUS::ARTIFACT:
-				break;
-			case UVS_ITEM_STATUS::GOODS:
-				((uvsActInt *)pn)->price = ((uvsActInt *)pn)->price * (100 + _coef_ - 5) / 100;
-				((uvsActInt *)pn)->sell_price =
-					((uvsActInt *)pn)->sell_price * (100 + _coef_ - 5) / 100;
-				break;
-			case UVS_ITEM_STATUS::THING:
-			case UVS_ITEM_STATUS::TREASURE:
-			case UVS_ITEM_STATUS::MECHOS_PART:
+			default:
 				break;
 			};
 
-			if (!NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
-
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
-
-				if (((uvsActInt *)pn)->sell_price == 0)
-					((uvsActInt *)pn)->sell_price = 1;
-				if (((uvsActInt *)pn)->price == 0)
-					((uvsActInt *)pn)->price = 1;
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-				if (dead_world)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
-			} //  end if
+			vangers::core::ShopItemPriceInput price_input;
+			price_input.base_buy = Price[item->type];
+			price_input.base_sell = Price[item->type + MAX_ITEM_TYPE];
+			price_input.status = item_type->type;
+			price_input.param2 = entry->param2;
+			price_input.terminator =
+				item->type == UVS_ITEM_TYPE::TERMINATOR ||
+				item->type == UVS_ITEM_TYPE::TERMINATOR2;
+			price_input.dead_world = dead_world != 0;
+			price_input.network = NetworkON != 0;
+			price_input.cq = cq;
+			price_input.mq = mq;
+			price_input.goods_coefficient = _coef_;
+			price_input.dominance = GamerResult.dominance;
+			price_input.add_dominance = GamerResult.add_dominance;
+			const vangers::core::ShopItemPrice item_price =
+				vangers::core::ComputeShopItemPrice(price_input);
+			entry->price = item_price.buy;
+			entry->sell_price = item_price.sell;
 
 			if (uvsItemTable[(((uvsItem *)pe)->type)]->type != UVS_ITEM_STATUS::WEAPON ||
 				!li[((uvsItem *)pe)->type] || dead_world) {

@@ -103,6 +103,7 @@ int ActInt_to_Item(int type) {
 int main() {
 	using vangers::uvs::BuyItems;
 	using vangers::uvs::BuyMech;
+	using vangers::uvs::CreateShopItems;
 	using vangers::uvs::RestockItems;
 	using vangers::uvs::RestockMechs;
 	using vangers::uvs::RestockResult;
@@ -275,6 +276,53 @@ int main() {
 	error.clear();
 	Check(!RestockItems(shop, 0, 998, &restock, &error), "restock respects stock cap");
 	Check(Count(shop) == 3, "failed restock keeps stock");
+
+	// Assortment creation starts a new prepared entry for an unlisted type.
+	Clear(shop);
+	Clear(player);
+	error.clear();
+	Check(
+		CreateShopItems(shop, 0, 100, 2, 150, 60, 7, 9, &restock, &error),
+		"create assortment item"
+	);
+	Check(restock.stock_before == 0, "assortment initial stock");
+	Check(restock.stock_after == 2, "assortment final stock");
+	Check(Count(shop) == 2, "assortment adds entries");
+	int assorted = 0;
+	for (uvsActInt *entry = shop; entry != nullptr;
+		 entry = static_cast<uvsActInt *>(entry->next)) {
+		if (entry->type == 100 && entry->price == 150 && entry->sell_price == 60 &&
+			entry->param1 == 7 && entry->param2 == 9) {
+			++assorted;
+		}
+	}
+	Check(assorted == 2, "assortment preserves price and params");
+	error.clear();
+	Check(
+		!CreateShopItems(shop, 0, -1, 1, 150, 60, 7, 9, &restock, &error),
+		"assortment rejects bad ActInt type"
+	);
+	error.clear();
+	Check(
+		!CreateShopItems(shop, 0, 100, 1, -1, 0, 7, 9, &restock, &error),
+		"assortment rejects negative price"
+	);
+	error.clear();
+	Check(
+		!CreateShopItems(shop, 0, 100, 1, 10, 20, 7, 9, &restock, &error),
+		"assortment rejects sell above buy"
+	);
+	error.clear();
+	Check(
+		!CreateShopItems(shop, 0, 100, 0, 150, 60, 7, 9, &restock, &error),
+		"assortment rejects zero count"
+	);
+	error.clear();
+	Check(
+		!CreateShopItems(shop, 0, 100, 999, 150, 60, 7, 9, &restock, &error),
+		"assortment respects stock cap"
+	);
+	Check(Count(shop) == 2, "failed assortment keeps stock");
 
 	// Mech restock clones a prepared entry and keeps its price/params.
 	Clear(shop_mechs);

@@ -66,6 +66,43 @@ enum PassengerWorldItem : int {
 
 int PassengerItemForWorld(int world);
 
+// UVS_ITEM_STATUS values used by the shop price formula. The numeric values
+// match the legacy tables.
+enum ShopItemStatus : int {
+	ShopItemArtifact = 1,
+	ShopItemWeapon = 2,
+	ShopItemDevice = 3,
+	ShopItemAmmo = 4,
+	ShopItemGoods = 5,
+	ShopItemThing = 6,
+	ShopItemTreasure = 7,
+	ShopItemMechosPart = 8,
+};
+
+struct ShopItemPriceInput {
+	int base_buy = 0;
+	int base_sell = 0;
+	int status = 0;
+	int param2 = 1;
+	bool terminator = false;
+	bool dead_world = false;
+	bool network = false;
+	int cq = 1;
+	int mq = 1;
+	int goods_coefficient = 0;
+	int dominance = 0;
+	int add_dominance = 0;
+};
+
+struct ShopItemPrice {
+	int buy = 0;
+	int sell = 0;
+};
+
+// Item price after the per-status coefficient and the single-player dominance
+// adjustment. `param2` must already be the effective prepared parameter.
+ShopItemPrice ComputeShopItemPrice(const ShopItemPriceInput &input);
+
 // Resolved trade-list stock before the live shop creates uvsItem objects.
 struct ShopStockRequest {
 	int type = 0;

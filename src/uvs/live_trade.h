@@ -55,6 +55,22 @@ bool RestockItems(
 	std::string *error
 );
 
+// Creates `count` new prepared entries for an item type that the prepared
+// shop list does not offer yet. The caller supplies the ActInt type, final
+// prices, parameters and item-table type used for the stock cap.
+bool CreateShopItems(
+	uvsActInt *&shop_items,
+	int item_type,
+	int actint_type,
+	int count,
+	int price,
+	int sell_price,
+	int param1,
+	int param2,
+	RestockResult *result,
+	std::string *error
+);
+
 // Adds `count` copies of a prepared mech entry. Like item restock, the source
 // entry supplies the final price and parameters; the operation is atomic and
 // bounded by the same total stock cap.

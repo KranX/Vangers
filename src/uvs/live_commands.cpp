@@ -10,6 +10,7 @@
 #include "../3d/3dobject.h"
 #include "../actint/credits.h"
 #include "../actint/item_api.h"
+#include "../core/shop_rules.h"
 #include "../network.h"
 
 #include "units/uvsapi.h"
@@ -233,16 +234,24 @@ bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::strin
 	return true;
 }
 
+static uvsShop *ActiveShop() noexcept {
+	if (Gamer == nullptr) {
+		return nullptr;
+	}
+	if (Gamer->Pescave != nullptr) {
+		return Gamer->Pescave->Pshop;
+	}
+	if (Gamer->Pspot != nullptr) {
+		return Gamer->Pspot->Pshop;
+	}
+	return nullptr;
+}
+
 bool ShopSessionActive() noexcept {
 	if (Gamer == nullptr || Gamer->Pitem != nullptr || GGamerMechos == nullptr) {
 		return false;
 	}
-	const uvsShop *shop = nullptr;
-	if (Gamer->Pescave != nullptr) {
-		shop = Gamer->Pescave->Pshop;
-	} else if (Gamer->Pspot != nullptr) {
-		shop = Gamer->Pspot->Pshop;
-	}
+	const uvsShop *shop = ActiveShop();
 	return shop != nullptr && shop->locked != 0;
 }
 
@@ -500,6 +509,105 @@ bool RestockShopItem(
 
 	RestockResult ignored;
 	return RestockItems(GItem, type, count, &ignored, error);
+}
+
+bool AssortShopItem(
+	uvsVanger *vanger,
+	std::string_view item,
+	int count,
+	std::string *error
+) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can edit the shop assortment";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+
+	const int type = FindItemType(item);
+	if (!ValidItemType(type)) {
+		if (error != nullptr) {
+			*error = "unknown item: " + std::string(item);
+		}
+		return false;
+	}
+	uvsShop *shop = ActiveShop();
+	if (shop == nullptr || shop->Price == nullptr) {
+		if (error != nullptr) {
+			*error = "the live shop has no price table";
+		}
+		return false;
+	}
+	const int base_buy = shop->Price[type];
+	const int base_sell = shop->Price[type + MAX_ITEM_TYPE];
+	if (base_buy <= 0 || base_sell <= 0) {
+		if (error != nullptr) {
+			*error = "the shop has no price for this item";
+		}
+		return false;
+	}
+
+	const uvsItemType *item_type = uvsItemTable[type];
+	const bool dead_world =
+		Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+	int cq = 1;
+	int mq = 1;
+	if (WorldTable[CurrentWorld]->escTmax) {
+		uvsBunch *bunch = WorldTable[CurrentWorld]->escT[0]->Pbunch;
+		cq = bunch->cycleTable[bunch->currentStage].cirtQ;
+		mq = bunch->cycleTable[bunch->currentStage].cirtMAX;
+	}
+
+	const int param1 = item_type->param1;
+	const int param2 = item_type->param2;
+	uvsItem instance(type);
+	instance.param1 = param1;
+	instance.param2 = param2;
+
+	// The legacy prepare pass rolls the goods coefficient once per shop visit.
+	// A scripted entry only needs it for GOODS items.
+	const int goods_coefficient =
+		item_type->type == UVS_ITEM_STATUS::GOODS ? RND(11) : 0;
+
+	vangers::core::ShopItemPriceInput price_input;
+	price_input.base_buy = base_buy;
+	price_input.base_sell = base_sell;
+	price_input.status = item_type->type;
+	price_input.param2 = param2;
+	price_input.terminator =
+		type == UVS_ITEM_TYPE::TERMINATOR || type == UVS_ITEM_TYPE::TERMINATOR2;
+	price_input.dead_world = dead_world;
+	price_input.network = false;
+	price_input.cq = cq;
+	price_input.mq = mq;
+	price_input.goods_coefficient = goods_coefficient;
+	price_input.dominance = GamerResult.dominance;
+	price_input.add_dominance = GamerResult.add_dominance;
+	const vangers::core::ShopItemPrice price =
+		vangers::core::ComputeShopItemPrice(price_input);
+
+	RestockResult ignored;
+	return CreateShopItems(
+		GItem,
+		type,
+		instance.ActIntType(),
+		count,
+		price.buy,
+		price.sell,
+		param1,
+		param2,
+		&ignored,
+		error
+	);
 }
 
 bool RestockShopMech(

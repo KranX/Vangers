@@ -180,6 +180,7 @@ for _, name in ipairs({
 	"buy",
 	"sell",
 	"restock_item",
+	"assort_item",
 }) do
 	specs[name] = { arity = 3, check = check_actor_item_count }
 end

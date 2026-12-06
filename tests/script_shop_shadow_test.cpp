@@ -89,6 +89,93 @@ int main() {
 		error
 	);
 
+	Check(
+		engine.LoadString(
+			"function shop_price(base_buy, base_sell, status, param2, terminator, "
+			"dead_world, network, cq, mq, coefficient, dominance, add_dominance) "
+			"local p = vangers.universe.shop.item_price({"
+			"base_buy=base_buy, base_sell=base_sell, status=status, param2=param2, "
+			"terminator=terminator, dead_world=dead_world, network=network, cq=cq, "
+			"mq=mq, goods_coefficient=coefficient, dominance=dominance, "
+			"add_dominance=add_dominance}) shop_buy = p.buy shop_sell = p.sell end",
+			"shop price wrapper",
+			&error
+		),
+		"define shop price wrapper",
+		error
+	);
+
+	for (int base_buy : {10, 100}) {
+		for (int base_sell : {5, 50}) {
+			for (int status = 0; status <= 8; ++status) {
+				for (int param2 : {1, 2}) {
+					for (bool terminator : {false, true}) {
+						for (bool dead_world : {false, true}) {
+							for (bool network : {false, true}) {
+								for (int coefficient : {0, 10}) {
+									for (int dominance : {-150, 50}) {
+										core::ShopItemPriceInput input;
+										input.base_buy = base_buy;
+										input.base_sell = base_sell;
+										input.status = status;
+										input.param2 = param2;
+										input.terminator = terminator;
+										input.dead_world = dead_world;
+										input.network = network;
+										input.cq = 2;
+										input.mq = 2;
+										input.goods_coefficient = coefficient;
+										input.dominance = dominance;
+										input.add_dominance = 0;
+										const core::ShopItemPrice expected =
+											core::ComputeShopItemPrice(input);
+										const std::string call = "shop_price(" +
+											Integer(base_buy) + ", " + Integer(base_sell) +
+											", " + Integer(status) + ", " +
+											Integer(param2) + ", " + Boolean(terminator) +
+											", " + Boolean(dead_world) + ", " +
+											Boolean(network) + ", 2, 2, " +
+											Integer(coefficient) + ", " +
+											Integer(dominance) + ", 0)";
+										if (!engine.LoadString(call, "shop price", &error)) {
+											Check(false, "call " + call, error);
+											continue;
+										}
+										double actual_buy = 0;
+										double actual_sell = 0;
+										std::string eval_error;
+										if (!engine.EvaluateNumber(
+												"shop_buy",
+												&actual_buy,
+												&eval_error
+											) ||
+											!engine.EvaluateNumber(
+												"shop_sell",
+												&actual_sell,
+												&eval_error
+											)) {
+											Check(false, "evaluate " + call, eval_error);
+											continue;
+										}
+										Check(
+											actual_buy == expected.buy &&
+												actual_sell == expected.sell,
+											"shop item price " + call,
+											std::to_string(actual_buy) + "/" +
+												std::to_string(actual_sell) + " != " +
+												std::to_string(expected.buy) + "/" +
+												std::to_string(expected.sell)
+										);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	for (int random_offset = -1; random_offset <= 10; ++random_offset) {
 		Check(
 			NumberIs(

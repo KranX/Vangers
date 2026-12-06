@@ -140,6 +140,98 @@ function shop.may_passenger(all_items, tabu_task_good, passenger_wait)
 	return all_items or tabu_task_good > 0
 end
 
+shop.item_status = {
+	artifact = 1,
+	weapon = 2,
+	device = 3,
+	ammo = 4,
+	goods = 5,
+	thing = 6,
+	treasure = 7,
+	mechos_part = 8,
+}
+
+local function trunc_div(value, divisor)
+	if value >= 0 then
+		return math.floor(value / divisor)
+	end
+	return math.ceil(value / divisor)
+end
+
+-- Item price after the per-status coefficient and the single-player dominance
+-- adjustment. `param2` must already be the effective prepared parameter.
+function shop.item_price(input)
+	assert(type(input) == "table", "price input must be a table")
+	local buy = assert(input.base_buy, "base_buy is required")
+	local sell = assert(input.base_sell, "base_sell is required")
+	local status = assert(input.status, "status is required")
+	local param2 = assert(input.param2, "param2 is required")
+	local terminator = input.terminator == true
+	local dead_world = input.dead_world == true
+	local network = input.network == true
+	local cq = input.cq or 1
+	local mq = input.mq or 1
+	local coefficient = input.goods_coefficient or 0
+	local dominance = input.dominance or 0
+	local add_dominance = input.add_dominance or 0
+
+	if mq <= 0 then
+		mq = 1
+	end
+
+	if status == shop.item_status.weapon or status == shop.item_status.device then
+		if terminator then
+			buy = buy * param2
+			sell = sell * param2
+		end
+		buy = math.floor((buy * 1.5 * cq + buy * (mq - cq)) / mq)
+		sell = math.floor((sell * cq + sell * 0.5 * (mq - cq)) / mq)
+	elseif status == shop.item_status.ammo then
+		buy = buy * param2
+		sell = sell * param2
+		buy = math.floor((buy * 1.5 * cq + buy * (mq - cq)) / mq)
+		sell = math.floor((sell * cq + sell * 0.5 * (mq - cq)) / mq)
+	elseif status == shop.item_status.goods then
+		local factor = 100 + coefficient - 5
+		buy = buy * factor // 100
+		sell = sell * factor // 100
+	end
+
+	if network then
+		return { buy = buy, sell = sell }
+	end
+
+	local t = (dominance + add_dominance) / 100.0
+	if t > 1.0 then
+		t = 1.0
+	elseif t < -1.0 then
+		t = -1.0
+	end
+	if t > 0.0 then
+		local dt = trunc_div(buy - sell, 2)
+		buy = math.floor(buy - t * dt)
+		sell = math.floor(sell + t * dt)
+	else
+		buy = math.floor(buy * (1.0 - t))
+		sell = math.floor(sell * (1.0 + t))
+	end
+
+	if sell == 0 then
+		sell = 1
+	end
+	if buy == 0 then
+		buy = 1
+	end
+	if sell > buy then
+		sell = buy
+	end
+	if dead_world then
+		buy = 0
+		sell = 0
+	end
+	return { buy = buy, sell = sell }
+end
+
 shop.passenger_item = {
 	none = -1,
 	eleepod = 0,
