@@ -4695,16 +4695,25 @@ void uvsFlyFarmer::Quant(void) {
 	if ((Pworld->gIndex == CurrentWorld) && uvsKronActive)
 		return;
 
-	pos_x = (pos_x + x_speed) & (Pworld->x_size - 1);
-	pos_y = (pos_y + y_speed) & (Pworld->y_size - 1);
+	const vangers::core::FlyFarmerStep step = vangers::core::AdvanceFlyFarmer(
+		pos_x,
+		pos_y,
+		x_speed,
+		y_speed,
+		Pworld->x_size,
+		Pworld->y_size,
+		timer,
+		corn != 0
+	);
+	pos_x = step.x;
+	pos_y = step.y;
+	timer = step.timer;
 
-	if (++timer > FLY_FARMER_FIRST_TIME) {
-		if (corn && !RND(144)) {
-			GrowCorn();
-		}
+	if (step.corn_check && !RND(144)) {
+		GrowCorn();
 	}
 
-	if (timer > FLY_FARMER_LIVE || !RND(10)) {
+	if (!step.remove_check || !RND(10)) {
 		Pworld->remove_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
 	}
 
@@ -4763,32 +4772,38 @@ void uvsFlyFarmer::GrowCorn(void) {
 	uvsElement *pv = ETail;
 
 	pi = new uvsItem(corn_type);
-	pi->param2 = RND(5) + 1;
+	pi->param2 = vangers::core::CornStackAmount(0, RND(5));
 	pi->pos_x = pos_x;
 	pi->pos_y = pos_y;
 	corn--;
 
 	while (pv) {
-		if (pv->type == UVS_OBJECT::VANGER && ((uvsVanger *)pv)->Pworld == Pworld &&
-			UVS_VANGER_SHAPE::GAMER != ((uvsVanger *)pv)->shape &&
-			UVS_VANGER_SHAPE::GAMER_SLAVE != ((uvsVanger *)pv)->shape &&
-			((uvsVanger *)pv)->status == UVS_VANGER_STATUS::MOVEMENT &&
-			(UVS_VANGER_SHAPE::BUNCH_SLAVE != ((uvsVanger *)pv)->shape ||
-				((uvsVanger *)pv)->Pmechos->color == 1)) {
-			if (abs(((uvsVanger *)pv)->pos_y - pos_y) < FLY_CORN_DELTA &&
-				abs(((uvsVanger *)pv)->pos_x - pos_x) < FLY_CORN_DELTA) {
-				_pi = GetItem(((uvsVanger *)pv)->Pitem, corn_type, 0);
-				if (_pi) {
-					_pi->param2 += RND(5) + 1;
-
-					if (_pi->param2 > 10)
-						_pi->param2 = 10;
-					delete pi;
-				} else if (!((uvsVanger *)pv)->addItem(pi, 1))
-					ErrH.Abort("uvsFlyFarmer::GrowCorn : don't add CORN");
-				((uvsVanger *)pv)->set_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
-				return;
-			}
+		if (pv->type != UVS_OBJECT::VANGER) {
+			pv = pv->enext;
+			continue;
+		}
+		uvsVanger *vanger = (uvsVanger *)pv;
+		const bool nearby =
+			abs(vanger->pos_y - pos_y) < vangers::core::kFlyCornDelta &&
+			abs(vanger->pos_x - pos_x) < vangers::core::kFlyCornDelta;
+		if (vangers::core::FlyFarmerCanReceiveCorn(
+				true,
+				vanger->Pworld == Pworld,
+				vanger->shape == UVS_VANGER_SHAPE::GAMER,
+				vanger->shape == UVS_VANGER_SHAPE::GAMER_SLAVE,
+				vanger->status == UVS_VANGER_STATUS::MOVEMENT,
+				vanger->shape == UVS_VANGER_SHAPE::BUNCH_SLAVE,
+				vanger->Pmechos != NULL && vanger->Pmechos->color == 1,
+				nearby
+			)) {
+			_pi = GetItem(vanger->Pitem, corn_type, 0);
+			if (_pi) {
+				_pi->param2 = vangers::core::CornStackAmount(_pi->param2, RND(5));
+				delete pi;
+			} else if (!vanger->addItem(pi, 1))
+				ErrH.Abort("uvsFlyFarmer::GrowCorn : don't add CORN");
+			vanger->set_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
+			return;
 		}
 		pv = pv->enext;
 	}

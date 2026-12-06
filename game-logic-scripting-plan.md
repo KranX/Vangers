@@ -1275,6 +1275,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::AdvanceDolly`/`DollyCirtStrength` + `universe/dolly.lua`: движение
   и хвост dolly, сила крита по ближайшей точке; `script_dolly_shadow`; скорость,
   active/catch states и network synchronization остаются C++.
+- [x] `core::AdvanceFlyFarmer`/`CornStackAmount`/`FlyFarmerCanReceiveCorn` +
+  `universe/fly_farmer.lua`: lifetime checks, corn stack cap и выбор получателя;
+  `script_fly_farmer_shadow`; speed rotation и world callbacks остаются C++.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.

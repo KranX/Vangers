@@ -160,6 +160,48 @@ int DollyCirtStrength(
 	int dolly_index
 );
 
+constexpr int kFlyFarmerFirstTime = 200;
+constexpr int kFlyFarmerLive = 5400;
+constexpr int kFlyCornDelta = 512;
+
+struct FlyFarmerStep {
+	int x = 0;
+	int y = 0;
+	int timer = 0;
+	bool corn_check = false;
+	bool remove_check = false;
+};
+
+// Moves a fly farmer and advances its lifetime. `corn_check` means the caller
+// should roll RND(144) before calling GrowCorn; `remove_check` means the caller
+// should roll RND(10) and remove on zero, otherwise removal is unconditional.
+FlyFarmerStep AdvanceFlyFarmer(
+	int x,
+	int y,
+	int x_speed,
+	int y_speed,
+	int world_width,
+	int world_height,
+	int timer,
+	bool corn
+);
+
+// Adds roll+1 and caps a carried corn stack at 10.
+int CornStackAmount(int current, int roll);
+
+// Nearby vangers accept corn: not the player or a player slave, moving, and
+// bunch slaves only for the beebo color.
+bool FlyFarmerCanReceiveCorn(
+	bool is_vanger,
+	bool same_world,
+	bool is_player,
+	bool is_player_slave,
+	bool is_moving,
+	bool is_bunch_slave,
+	bool bunch_color_is_beebo,
+	bool nearby
+);
+
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs
 // universe that gameplay scripts need: worlds, escaves/spots, passages and
 // per-town shops. It deliberately owns no renderer, physics or network state.

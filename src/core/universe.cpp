@@ -160,6 +160,56 @@ int DollyCirtStrength(
 	return band << (dolly_index * 3);
 }
 
+FlyFarmerStep AdvanceFlyFarmer(
+	int x,
+	int y,
+	int x_speed,
+	int y_speed,
+	int world_width,
+	int world_height,
+	int timer,
+	bool corn
+) {
+	FlyFarmerStep step;
+	step.x = x;
+	step.y = y;
+	if (world_width > 0 && world_height > 0) {
+		step.x = (x + x_speed) & (world_width - 1);
+		step.y = (y + y_speed) & (world_height - 1);
+	}
+	step.timer = timer + 1;
+	step.corn_check = step.timer > kFlyFarmerFirstTime && corn;
+	step.remove_check = step.timer <= kFlyFarmerLive;
+	return step;
+}
+
+int CornStackAmount(int current, int roll) {
+	int amount = current + roll + 1;
+	if (amount > 10) {
+		amount = 10;
+	}
+	return amount;
+}
+
+bool FlyFarmerCanReceiveCorn(
+	bool is_vanger,
+	bool same_world,
+	bool is_player,
+	bool is_player_slave,
+	bool is_moving,
+	bool is_bunch_slave,
+	bool bunch_color_is_beebo,
+	bool nearby
+) {
+	if (!is_vanger || !same_world || is_player || is_player_slave || !is_moving) {
+		return false;
+	}
+	if (is_bunch_slave && !bunch_color_is_beebo) {
+		return false;
+	}
+	return nearby;
+}
+
 void Universe::Clear() {
 	worlds_.clear();
 	towns_.clear();
