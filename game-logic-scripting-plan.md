@@ -1157,6 +1157,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   шагом по одному passage за тик; live-команды `universe_enter_town`/
   `universe_travel` для NPC без `VangerUnit` используют legacy
   `uvsVanger::orderT`/`buildWay`. Позиции и world-указатели скрипт не пишет.
+- [x] Общий RNG и replay: xorshift/FNV вынесен в `core::rng`, `vangers.rng`
+  использует его же; `core_rng` проверяет фиксированные векторы,
+  `script_engine` — соответствие Lua/C++ и порядок потоков, `script_replay` —
+  сохранение RNG-состояний в `vangers.save`, восстановление и replay
+  RNG-зависимых заказов. `script_live_shadow` сверяет live-снимок магазина с
+  Lua trade-правилами.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1180,8 +1186,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 Следующие шаги (не сделано):
 
 - [ ] Off-screen `move`/waypoint-заказы и полноценные AI-решения для NPC.
-- [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
-  на реальном игровом ядре; differential-проверки shadow-правил и порядка RNG.
+- [ ] Полноценный live replay/state hash, 1000-NPC harness и differential по
+  остальным доменам; сопоставление legacy `RND()` call order с именованными
+  потоками.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.

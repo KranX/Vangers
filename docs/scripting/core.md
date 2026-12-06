@@ -188,11 +188,20 @@ are still accepted; missing worlds are inferred from the town or the first
 loaded world, and missing stages default to zero. See
 [`headless.md`](headless.md).
 
+## Deterministic RNG
+
+`core::NextRandom` and `core::RandomSeedForName` in `src/core/rng.*` are the
+single xorshift/FNV implementation used by `vangers.rng` and renderer-free
+callers. Named streams remain independent; `vangers.save` can persist each
+stream state for replay. `core_rng` guards fixed vectors, and `script_replay`
+checks that a saved RNG state and RNG-driven order commands continue
+byte-identically after restore.
+
 ## Build and test
 
 ```sh
-cmake --build build --target core_shop_test core_universe_test script_game_data_test script_headless_test
-ctest --test-dir build -R '^(core_shop|core_universe|script_game_data|script_headless)$' --output-on-failure
+cmake --build build --target core_shop_test core_universe_test core_rng_test script_engine_test script_game_data_test script_headless_test script_replay_test
+ctest --test-dir build -R '^(core_shop|core_universe|core_rng|script_engine|script_game_data|script_headless|script_replay)$' --output-on-failure
 ```
 
 `vangers_core` is built even when `VANGERS_SCRIPTING=OFF`.

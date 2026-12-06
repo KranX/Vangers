@@ -203,6 +203,8 @@ that calls `HeadlessWorld::Tick` directly MUST also call
 
 `vangers.rng` provides deterministic, independent, named random streams. The
 implementation is a 32-bit xorshift generator, not a cryptographic generator.
+It is shared with renderer-free callers through `core::NextRandom`/
+`core::RandomSeedForName` in `src/core/rng.*`.
 
 ### Flat functions
 

@@ -25,6 +25,7 @@ target:
 | Module loader | not started | no `require`, package path or manifest |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
+| Shared RNG and replay | partial | `core::rng` shared by Lua/C++; RNG state replay; legacy `RND()` call order not mapped |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
 | Live snapshots | done | actors, items, armor/unit state, shop item/mech lists |
@@ -41,9 +42,10 @@ target:
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
 
 Current tests cover the runtime, host, data, shadow rules, headless world,
-core shop, core universe/orders, live session (including movement and universe
-order queueing), live inventory and live trade. They do not cover the target
-AI/combat/quest/dialog/UI domains or performance budgets.
+core shop, core universe/orders, shared RNG/order replay, live session
+(including movement and universe order queueing), live inventory, live trade
+and live trade-rule shadow. They do not cover the target AI/combat/quest/dialog/
+UI domains or performance budgets.
 
 ## 2. Phase plan and status
 

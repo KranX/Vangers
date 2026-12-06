@@ -358,21 +358,23 @@ to the Lua path. The current examples are:
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.
+`script_live_shadow` feeds the prepared live shop/ActorState snapshot through
+the Lua trade rules and compares them with the C++ reference values.
 
 ### 10.2 Focused test commands
 
 ```sh
 # Full scripting/game-core set
-ctest --test-dir build -R '^(script_|uvs_|core_shop)' --output-on-failure
+ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 
 # Engine/runtime
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(script_game_data|script_rule_shadow)$'
+ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow)$'
 
-# Headless world
-ctest --test-dir build -R '^script_headless$'
+# Headless world and RNG/order replay
+ctest --test-dir build -R '^(script_headless|script_replay|core_rng|core_universe)$'
 
 # Live session and live trade helpers
 ctest --test-dir build -R '^(script_live_session|uvs_live_inventory|uvs_live_trade)$'
@@ -397,7 +399,11 @@ For headless changes, verify:
 - world save and `vangers.save` state round-trip;
 - a restored session continues identically;
 - byte-identical replay of world and script state (the existing
-  `script_headless` test covers this).
+  `script_headless` test covers this);
+- named RNG streams, saved stream states and RNG-driven order commands replay
+  identically (`script_replay`);
+- the Lua RNG sequence matches the shared `core::rng` implementation
+  (`script_engine`, `core_rng`).
 
 ### 10.5 Live smoke test
 
@@ -419,6 +425,9 @@ commands.
 | Area | Status |
 | --- | --- |
 | Lua runtime, sandbox, events, timers, RNG, save | implemented |
+| Shared deterministic RNG core (`core::rng`) | implemented |
+| Byte-identical headless replay | implemented |
+| Live trade rule shadow over snapshots | implemented |
 | `.prm` data bridge | implemented |
 | Headless actors, movement, inventory, town travel | implemented |
 | Headless shop and trade | implemented |

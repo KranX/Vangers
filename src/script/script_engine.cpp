@@ -1,5 +1,7 @@
 #include "script_engine.h"
 
+#include "core/rng.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -232,30 +234,14 @@ int TimerCancel(lua_State *L) {
 	return 0;
 }
 
-std::uint32_t NextRandom(std::uint32_t &state) {
-	state ^= state << 13;
-	state ^= state >> 17;
-	state ^= state << 5;
-	if (state == 0) {
-		state = 0x9E3779B9u;
-	}
-	return state;
-}
-
-std::uint32_t RandomSeedForName(std::string_view name) {
-	std::uint32_t hash = 2166136261u;
-	for (char character : name) {
-		hash ^= static_cast<unsigned char>(character);
-		hash *= 16777619u;
-	}
-	return hash != 0 ? hash : 0x9E3779B9u;
-}
-
 std::uint32_t &RandomStream(EngineState *state, const char *name, std::size_t length) {
 	const std::string key(name, length);
 	auto found = state->rng_streams.find(key);
 	if (found == state->rng_streams.end()) {
-		found = state->rng_streams.emplace(key, RandomSeedForName(key)).first;
+		const auto inserted = state->rng_streams.emplace(
+			key, vangers::core::RandomSeedForName(key)
+		);
+		found = inserted.first;
 	}
 	return found->second;
 }
@@ -274,7 +260,7 @@ int RngInt(lua_State *L) {
 	}
 
 	std::uint32_t &stream = RandomStream(state, name, length);
-	const std::uint32_t value = NextRandom(stream);
+	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushinteger(L, static_cast<lua_Integer>(value) % limit);
 	return 1;
 }
@@ -288,7 +274,7 @@ int RngFloat(lua_State *L) {
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
 	std::uint32_t &stream = RandomStream(state, name, length);
-	const std::uint32_t value = NextRandom(stream);
+	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushnumber(L, static_cast<lua_Number>(value) / 4294967296.0);
 	return 1;
 }
@@ -359,7 +345,7 @@ int RngStreamInt(lua_State *L) {
 		return luaL_error(L, "rng.int limit must be positive");
 	}
 	std::uint32_t &stream = StreamFromUpvalue(L, state);
-	const std::uint32_t value = NextRandom(stream);
+	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushinteger(L, static_cast<lua_Integer>(value) % limit);
 	return 1;
 }
@@ -370,7 +356,7 @@ int RngStreamFloat(lua_State *L) {
 		return luaL_error(L, "script state is unavailable");
 	}
 	std::uint32_t &stream = StreamFromUpvalue(L, state);
-	const std::uint32_t value = NextRandom(stream);
+	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushnumber(L, static_cast<lua_Number>(value) / 4294967296.0);
 	return 1;
 }

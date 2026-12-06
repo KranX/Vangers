@@ -1,5 +1,7 @@
 #include "script/script_engine.h"
 
+#include "core/rng.h"
+
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -319,6 +321,20 @@ int main() {
 	Check(engine.EvaluateNumber("script_rng_b2", &rng_b2, &error), "rng b2", error);
 	Check(NearlyEqual(rng_a, rng_a2), "rng repeat a", std::to_string(rng_a2));
 	Check(NearlyEqual(rng_b, rng_b2), "rng repeat b", std::to_string(rng_b2));
+
+	std::uint32_t rng_state = 42;
+	const std::uint32_t expected_a = vangers::core::NextRandom(rng_state) % 1000000u;
+	const std::uint32_t expected_b = vangers::core::NextRandom(rng_state) % 1000000u;
+	Check(
+		NearlyEqual(rng_a, expected_a),
+		"core rng mapping a",
+		std::to_string(rng_a) + " != " + std::to_string(expected_a)
+	);
+	Check(
+		NearlyEqual(rng_b, expected_b),
+		"core rng mapping b",
+		std::to_string(rng_b) + " != " + std::to_string(expected_b)
+	);
 
 	Check(
 		engine.EvaluateNumber("vangers.rng.float('script_float')", &value, &error),

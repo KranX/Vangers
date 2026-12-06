@@ -37,9 +37,11 @@ scripts/
 
 - `rules/items.lua` — item stowage parity rule.
 - `rules/mechs.lua` — mech durability parity rule.
-- `rules/trade.lua` — town price lookup and purchase affordability.
+- `rules/trade.lua` — town price lookup, purchase affordability and live
+  shop-snapshot shadow helpers.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
+- `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.
 - `live/init.lua` — live-game snapshot listener and item/mech/trade/movement
   command examples for `VANGERS_LIVE_SCRIPTING=1`.
 

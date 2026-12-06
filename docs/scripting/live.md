@@ -184,15 +184,17 @@ change the game by default.
 `script_live_session` exercises the session and Lua API without the game:
 
 ```sh
-ctest --test-dir build -R '^(script_live_session|uvs_live_inventory|uvs_live_trade)$' \
+ctest --test-dir build -R '^(script_live_session|script_live_shadow|uvs_live_inventory|uvs_live_trade)$' \
   --output-on-failure
 ```
 
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
-use. `uvs_live_inventory` covers the legacy mech box capacity rule used to
-validate live item adds before any state is changed. `uvs_live_trade` covers
-atomic buy/sell list moves, stock, credits, capacity and per-instance params.
+use. `script_live_shadow` feeds live actor/shop snapshots through the Lua trade
+rules and compares them with C++ values. `uvs_live_inventory` covers the legacy
+mech box capacity rule used to validate live item adds before any state is
+changed. `uvs_live_trade` covers atomic buy/sell list moves, stock, credits,
+capacity, per-instance params and mech trade.
 
 ## Limitations
 
