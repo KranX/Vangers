@@ -1408,6 +1408,121 @@ std::vector<std::pair<std::string, std::uint32_t>> ScriptEngine::RandomStreams()
 	return streams;
 }
 
+namespace {
+constexpr std::uint32_t MAX_RNG_STREAMS = 4096;
+constexpr std::size_t MAX_RNG_NAME = 256;
+} // namespace
+
+bool ScriptEngine::SaveRandomStreams(std::string *data, std::string *error) const {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "rng state output is null";
+		}
+		return false;
+	}
+
+	std::vector<std::pair<std::string, std::uint32_t>> modern;
+	std::vector<std::pair<std::string, std::uint32_t>> legacy;
+	modern.reserve(impl_->rng_streams.size());
+	legacy.reserve(impl_->legacy_rng_streams.size());
+	for (const auto &entry : impl_->rng_streams) {
+		modern.push_back(entry);
+	}
+	for (const auto &entry : impl_->legacy_rng_streams) {
+		legacy.push_back(entry);
+	}
+	auto by_name = [](const auto &left, const auto &right) {
+		return left.first < right.first;
+	};
+	std::sort(modern.begin(), modern.end(), by_name);
+	std::sort(legacy.begin(), legacy.end(), by_name);
+
+	data->append("VRS1", 4);
+	AppendU32(*data, 1);
+	AppendU32(*data, static_cast<std::uint32_t>(modern.size()));
+	for (const auto &entry : modern) {
+		AppendU32(*data, static_cast<std::uint32_t>(entry.first.size()));
+		data->append(entry.first);
+		AppendU32(*data, entry.second);
+	}
+	AppendU32(*data, static_cast<std::uint32_t>(legacy.size()));
+	for (const auto &entry : legacy) {
+		AppendU32(*data, static_cast<std::uint32_t>(entry.first.size()));
+		data->append(entry.first);
+		AppendU32(*data, entry.second);
+	}
+	return true;
+}
+
+bool ScriptEngine::LoadRandomStreams(std::string_view data, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data.size() < 12) {
+		if (error != nullptr) {
+			*error = "rng state is truncated";
+		}
+		return false;
+	}
+	if (std::memcmp(data.data(), "VRS1", 4) != 0) {
+		if (error != nullptr) {
+			*error = "rng state has an unknown magic";
+		}
+		return false;
+	}
+
+	StateReader reader{data.data(), data.size()};
+	reader.offset = 4;
+	std::uint32_t version = 0;
+	if (!reader.ReadU32(&version) || version != 1) {
+		if (error != nullptr) {
+			*error = "rng state has an unsupported version";
+		}
+		return false;
+	}
+
+	std::unordered_map<std::string, std::uint32_t> modern;
+	std::unordered_map<std::string, std::uint32_t> legacy;
+	auto read_streams = [&](std::unordered_map<std::string, std::uint32_t> *target) {
+		std::uint32_t count = 0;
+		if (!reader.ReadU32(&count) || count > MAX_RNG_STREAMS) {
+			return false;
+		}
+		for (std::uint32_t i = 0; i < count; ++i) {
+			std::string name;
+			std::uint32_t state = 0;
+			if (!reader.ReadString(&name) || name.size() > MAX_RNG_NAME ||
+				!reader.ReadU32(&state)) {
+				return false;
+			}
+			if (!target->emplace(std::move(name), state).second) {
+				return false;
+			}
+		}
+		return true;
+	};
+
+	if (!read_streams(&modern) || !read_streams(&legacy) || reader.offset != data.size()) {
+		if (error != nullptr) {
+			*error = "rng state is malformed";
+		}
+		return false;
+	}
+
+	impl_->rng_streams = std::move(modern);
+	impl_->legacy_rng_streams = std::move(legacy);
+	return true;
+}
+
 bool ScriptEngine::SaveState(std::string *data, std::string *error) {
 	if (!impl_->initialized) {
 		if (error != nullptr) {

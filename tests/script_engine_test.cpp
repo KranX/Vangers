@@ -499,6 +499,82 @@ int main() {
 	);
 	Check(error.find("state") != std::string::npos, "legacy state error is reported", error);
 
+	std::string rng_stream_state;
+	Check(engine.SaveRandomStreams(&rng_stream_state, &error), "save rng streams", error);
+	Check(!rng_stream_state.empty(), "rng stream state is not empty");
+	double modern_before = 0;
+	double legacy_before = 0;
+	Check(
+		engine.EvaluateNumber("vangers.rng.get_state('script')", &modern_before, &error),
+		"modern state before rng save",
+		error
+	);
+	Check(
+		engine.EvaluateNumber(
+			"vangers.rng.legacy_get_state('shop.price')", &legacy_before, &error
+		),
+		"legacy state before rng save",
+		error
+	);
+
+	ScriptEngine rng_restored;
+	Check(rng_restored.Initialize(&error), "initialize rng-restored engine", error);
+	Check(rng_restored.LoadRandomStreams(rng_stream_state, &error), "load rng streams", error);
+	double modern_after = 0;
+	double legacy_after = 0;
+	Check(
+		rng_restored.EvaluateNumber(
+			"vangers.rng.get_state('script')", &modern_after, &error
+		),
+		"modern state after rng load",
+		error
+	);
+	Check(
+		rng_restored.EvaluateNumber(
+			"vangers.rng.legacy_get_state('shop.price')", &legacy_after, &error
+		),
+		"legacy state after rng load",
+		error
+	);
+	Check(NearlyEqual(modern_before, modern_after), "modern rng state round-trips");
+	Check(NearlyEqual(legacy_before, legacy_after), "legacy rng state round-trips");
+
+	double next_before = 0;
+	double next_after = 0;
+	Check(
+		engine.EvaluateNumber("vangers.rng.int('script', 1000000)", &next_before, &error),
+		"modern next before",
+		error
+	);
+	Check(
+		rng_restored.EvaluateNumber("vangers.rng.int('script', 1000000)", &next_after, &error),
+		"modern next after",
+		error
+	);
+	Check(NearlyEqual(next_before, next_after), "modern rng sequence continues");
+	Check(
+		engine.EvaluateNumber(
+			"vangers.rng.legacy_int('shop.price', 1000000)", &next_before, &error
+		),
+		"legacy next before",
+		error
+	);
+	Check(
+		rng_restored.EvaluateNumber(
+			"vangers.rng.legacy_int('shop.price', 1000000)", &next_after, &error
+		),
+		"legacy next after",
+		error
+	);
+	Check(NearlyEqual(next_before, next_after), "legacy rng sequence continues");
+
+	error.clear();
+	Check(
+		!rng_restored.LoadRandomStreams("not rng state", &error), "malformed rng state fails"
+	);
+	Check(!error.empty(), "malformed rng state error", error);
+	rng_restored.Shutdown();
+
 	Check(
 		engine.EvaluateNumber("vangers.rng.float('script_float')", &value, &error),
 		"rng float",

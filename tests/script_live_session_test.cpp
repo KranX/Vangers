@@ -502,6 +502,15 @@ int main() {
 	Check(
 		NumberIs(engine, "vangers.save.get('live_actors')", 1), "pre-save live actor count"
 	);
+	Check(
+		Load(
+			engine,
+			"vangers.rng.seed('live_persist', 123); "
+			"vangers.rng.legacy_set_state('live_persist.legacy', 456)",
+			"live persistence rng"
+		),
+		"seed live persistence rng"
+	);
 	std::string script_state;
 	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
 	Check(!script_state.empty(), "live script state is not empty");
@@ -516,6 +525,35 @@ int main() {
 	Check(
 		NumberIs(restored.Engine(), "vangers.save.get('live_actors')", 1),
 		"restored live actor count"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.rng.get_state('live_persist')", 123),
+		"restored modern rng state"
+	);
+	Check(
+		NumberIs(
+			restored.Engine(), "vangers.rng.legacy_get_state('live_persist.legacy')", 456
+		),
+		"restored legacy rng state"
+	);
+	double original_next = 0;
+	double restored_next = 0;
+	Check(
+		engine.EvaluateNumber("vangers.rng.int('live_persist', 1000000)", &original_next, &error),
+		"original next rng",
+		error
+	);
+	Check(
+		restored.Engine().EvaluateNumber(
+			"vangers.rng.int('live_persist', 1000000)", &restored_next, &error
+		),
+		"restored next rng",
+		error
+	);
+	Check(
+		original_next == restored_next,
+		"restored rng continues the sequence",
+		std::to_string(original_next) + " != " + std::to_string(restored_next)
 	);
 	error.clear();
 	Check(!restored.LoadScriptState("not a live state", &error), "bad live state fails");

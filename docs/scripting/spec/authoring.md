@@ -233,7 +233,9 @@ local function roll(limit)
 end
 ```
 
-If the game must resume an exact RNG sequence, save the state explicitly:
+The live bridge persists modern and legacy RNG streams automatically inside the
+`VLS1` save blob. For headless saves, custom containers or direct `SaveState()`
+use, save the state explicitly:
 
 ```lua
 vangers.save.set("rng.loot", vangers.rng.get_state("loot"))
@@ -413,7 +415,7 @@ For headless changes, verify:
 - live sessions fed the same snapshots and scripts produce the same
   `vangers.game.state_hash()` sequence, script state and world state
   (`script_live_replay`);
-- the live `vangers.save` registry round-trips through a fresh VM
+- the live `vangers.save` registry and RNG streams round-trip through a fresh VM
   (`script_live_session`), and old game saves without a `VLS1` blob still load;
 - 1000-NPC AI/order replay is hash-identical across fresh runs and stays inside
   the p99/total budgets (`core_universe_scale`).

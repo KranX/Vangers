@@ -303,8 +303,10 @@ the same underlying named stream, so they share state.
 - Use named streams for separate systems (`shop`, `ai`, `worldgen`, `loot`).
   Do not share one stream across unrelated systems if replay order can change.
 - Seed explicitly when a replay or save must reproduce a sequence.
-- RNG state is not serialized automatically. If a session must resume an exact
-  sequence, save the needed stream states through `vangers.save`:
+- RNG streams are not part of the `VSS1` value container. The live game save
+  includes them automatically in a separate `VRS1` container inside the `VLS1`
+  blob. For headless saves, custom save containers or direct `SaveState()` use,
+  save the needed stream states through `vangers.save`:
 
 ```lua
 local state = vangers.rng.get_state("shop")

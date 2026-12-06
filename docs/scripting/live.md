@@ -197,12 +197,12 @@ state hashes and reports p50/p99 tick cost.
 ## Persistence
 
 Game saves append an optional `VLS1` v1 blob after the normal save sections. It
-contains the serialized `vangers.save` registry. Old saves without the blob load
-normally. On load the bridge drops the current VM, pointer/id maps and pending
-orders; the next live tick rebuilds a fresh session, reloads `live/init.lua` and
-applies the saved registry. Timers, event closures, RNG states, pending commands
-and routes are not persisted; scripts that need exact RNG continuation must save
-the stream states through `vangers.save`.
+contains the serialized `vangers.save` registry and the modern/legacy RNG stream
+states (`VRS1`). Old saves without the blob load normally. On load the bridge
+drops the current VM, pointer/id maps and pending orders; the next live tick
+rebuilds a fresh session, reloads `live/init.lua` and applies the saved registry
+and RNG states. Timers, event closures, pending commands and routes are not
+persisted and are recreated by the loaded modules.
 
 ## Script
 
@@ -255,8 +255,8 @@ stock, credits, capacity, per-instance params and mech trade.
 - `state_hash` covers the live scripting bridge, not physics, terrain, AI units
   or network state, so it is a regression/differential hash rather than a full
   game replay;
-- `vangers.save` persists through game saves, but pending commands, routes,
-  timers and RNG streams do not;
+- `vangers.save` and RNG stream states persist through game saves; pending
+  commands, routes and timer next-fire times do not;
 - actor/inventory iteration runs on the game thread and is not performance
   tuned yet;
 - the live bridge is gated by an environment variable, not exposed in settings;

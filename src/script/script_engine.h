@@ -94,6 +94,11 @@ class ScriptEngine {
 	// hash script randomness without changing save-state compatibility.
 	std::vector<std::pair<std::string, std::uint32_t>> RandomStreams() const;
 
+	// Serializes/restores modern and legacy RNG stream states in a separate
+	// VRS1 container. Kept out of VSS1 so older script saves stay compatible.
+	bool SaveRandomStreams(std::string *data, std::string *error = nullptr) const;
+	bool LoadRandomStreams(std::string_view data, std::string *error = nullptr);
+
 	// Serializes the data registered through `vangers.save` (primitives and
 	// nested tables only). Functions, userdata and threads are rejected.
 	bool SaveState(std::string *data, std::string *error = nullptr);

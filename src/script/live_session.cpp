@@ -14,6 +14,28 @@ extern "C" {
 namespace vangers::script {
 namespace {
 
+void AppendU32(std::string &data, std::uint32_t value) {
+	for (int i = 0; i < 4; ++i) {
+		data.push_back(static_cast<char>((value >> (8 * i)) & 0xFFu));
+	}
+}
+
+bool ReadU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
+	if (*offset > data.size() || data.size() - *offset < 4) {
+		return false;
+	}
+	std::uint32_t result = 0;
+	for (int i = 0; i < 4; ++i) {
+		result |= static_cast<std::uint32_t>(
+					  static_cast<unsigned char>(data[*offset + i])
+				  )
+				  << (8 * i);
+	}
+	*offset += 4;
+	*value = result;
+	return true;
+}
+
 LiveScriptSession *SessionFromUpvalue(lua_State *L) {
 	return static_cast<LiveScriptSession *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
@@ -692,7 +714,25 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 		}
 		return false;
 	}
-	return engine_.SaveState(data, error);
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "live script state output is null";
+		}
+		return false;
+	}
+
+	std::string values;
+	std::string streams;
+	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error)) {
+		return false;
+	}
+
+	data->clear();
+	AppendU32(*data, static_cast<std::uint32_t>(values.size()));
+	data->append(values);
+	AppendU32(*data, static_cast<std::uint32_t>(streams.size()));
+	data->append(streams);
+	return true;
 }
 
 bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *error) {
@@ -702,9 +742,41 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 		return false;
 	}
+
+	std::size_t offset = 0;
+	std::uint32_t values_size = 0;
+	std::uint32_t streams_size = 0;
+	if (!ReadU32(data, &offset, &values_size) ||
+		values_size > data.size() - offset) {
+		if (error != nullptr) {
+			*error = "live script state is truncated";
+		}
+		return false;
+	}
+	const std::string_view values = data.substr(offset, values_size);
+	offset += values_size;
+	if (!ReadU32(data, &offset, &streams_size) ||
+		streams_size > data.size() - offset) {
+		if (error != nullptr) {
+			*error = "live script state is truncated";
+		}
+		return false;
+	}
+	const std::string_view streams = data.substr(offset, streams_size);
+	offset += streams_size;
+	if (offset != data.size()) {
+		if (error != nullptr) {
+			*error = "live script state has trailing data";
+		}
+		return false;
+	}
+
 	commands_.clear();
 	command_results_.clear();
-	return engine_.LoadState(data, error);
+	if (!engine_.LoadRandomStreams(streams, error)) {
+		return false;
+	}
+	return engine_.LoadState(values, error);
 }
 
 bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::string *error) {
