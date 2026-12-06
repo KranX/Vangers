@@ -103,6 +103,25 @@ std::vector<ActorNeighbor> FindNeighbors(
 	int radius
 );
 
+// NPC role preparation: killer spawn needs the bunch kill flag, fewer than two
+// active killers and a sleeping actor.
+bool KillerEligible(bool bunch_kill_flag, int killer_count, bool sleeping);
+
+enum class CaravanCargo {
+	None,
+	Artifact,
+	MechosPart,
+};
+
+// Caravan cargo preference: only caravan mechs in a live bunch take cargo, and
+// artifacts win over mech parts.
+CaravanCargo ChooseCaravanCargo(
+	bool caravan_mech,
+	bool bunch_unable,
+	bool has_artifact,
+	bool has_part
+);
+
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs
 // universe that gameplay scripts need: worlds, escaves/spots, passages and
 // per-town shops. It deliberately owns no renderer, physics or network state.

@@ -34,3 +34,29 @@ function vangers.ai.universe.choose(actor, worlds, towns, rnd)
 
 	return { action = "idle" }
 end
+
+-- NPC role preparation mirrors core::KillerEligible.
+function vangers.ai.universe.killer_eligible(bunch_kill_flag, killer_count, sleeping)
+	assert(type(bunch_kill_flag) == "boolean", "bunch_kill_flag must be a boolean")
+	assert(math.type(killer_count) == "integer", "killer_count must be an integer")
+	assert(type(sleeping) == "boolean", "sleeping must be a boolean")
+	return bunch_kill_flag and killer_count < 2 and sleeping
+end
+
+-- Caravan cargo preference mirrors core::ChooseCaravanCargo.
+function vangers.ai.universe.caravan_cargo(caravan_mech, bunch_unable, has_artifact, has_part)
+	assert(type(caravan_mech) == "boolean", "caravan_mech must be a boolean")
+	assert(type(bunch_unable) == "boolean", "bunch_unable must be a boolean")
+	assert(type(has_artifact) == "boolean", "has_artifact must be a boolean")
+	assert(type(has_part) == "boolean", "has_part must be a boolean")
+	if not caravan_mech or bunch_unable then
+		return "none"
+	end
+	if has_artifact then
+		return "artifact"
+	end
+	if has_part then
+		return "mech_part"
+	end
+	return "none"
+end

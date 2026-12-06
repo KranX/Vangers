@@ -141,7 +141,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
-| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` | `script_ai_headless` | 5 |
+| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[ ]` | `uvsVanger::Event` | `scripts/ai/*.lua` | planned | 5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
 | AI-06 | Dolly state machine | `[ ]` | `uvsDolly` | `scripts/universe/dolly.lua` | planned | 5 |

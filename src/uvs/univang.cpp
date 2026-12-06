@@ -27,6 +27,7 @@
 
 #include "core/bunch_rules.h"
 #include "core/shop_rules.h"
+#include "core/universe.h"
 // #include "..\win32f.h"
 
 #include "../actint/credits.h"
@@ -6756,23 +6757,25 @@ void uvsVanger::goHome(void) {
 }
 
 int uvsVanger::prepare_killer(void) {
-	if (!(Pescave->Pbunch->status & ((int)(UVS_BUNCH_STATUS::KILL_GAMER))))
+	const bool bunch_kill_flag =
+		(Pescave->Pbunch->status & ((int)(UVS_BUNCH_STATUS::KILL_GAMER))) != 0;
+	if (!vangers::core::KillerEligible(
+			bunch_kill_flag,
+			uvsKillerNow(),
+			status == UVS_VANGER_STATUS::ESCAVE_SLEEPING
+		)) {
 		return 0;
+	}
 
-	if (uvsKillerNow() >= 2)
-		return 0;
+	Pescave->Pshop->sellMechos(Pmechos, (int)(UVS_MECHOS_USED::KILLER));
+	Pmechos->color = Pescave->Pbunch->biosNindex;
 
-	if (status == UVS_VANGER_STATUS::ESCAVE_SLEEPING) {
-		Pescave->Pshop->sellMechos(Pmechos, (int)(UVS_MECHOS_USED::KILLER));
-		Pmechos->color = Pescave->Pbunch->biosNindex;
-
-		if (Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) {
-			shape = UVS_VANGER_SHAPE::KILLER;
-			Pescave->Pbunch->status ^= (int)(UVS_BUNCH_STATUS::KILL_GAMER);
-			addInventory();
-			go_to_GAMER();
-			return 1;
-		}
+	if (Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) {
+		shape = UVS_VANGER_SHAPE::KILLER;
+		Pescave->Pbunch->status ^= (int)(UVS_BUNCH_STATUS::KILL_GAMER);
+		addInventory();
+		go_to_GAMER();
+		return 1;
 	}
 	return 0;
 }
@@ -6787,18 +6790,41 @@ void uvsVanger::prepare_caravan(void) {
 		ps = Pspot->Pshop;
 	}
 
-	if ((Pmechos->status & UVS_MECHOS_USED::CARAVAN) &&
-		(Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE)) {
-		if ((pi = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::ARTIFACT)) != NULL) {
-			((uvsItem *)pi)->delink(ps->Pitem);
-			addItem(pi, 1);
-			shape = UVS_VANGER_SHAPE::CARAVAN;
-		} else if ((pi = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::MECHOS_PART)) != NULL) {
-			((uvsItem *)pi)->delink(ps->Pitem);
-			addItem(pi, 1);
-			shape = UVS_VANGER_SHAPE::CARAVAN;
+	const bool caravan_mech = (Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0;
+	const bool bunch_unable =
+		Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+
+	uvsItem *artifact = NULL;
+	uvsItem *part = NULL;
+	if (caravan_mech && !bunch_unable) {
+		artifact = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::ARTIFACT);
+		if (!artifact) {
+			part = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::MECHOS_PART);
 		}
 	}
+
+	switch (vangers::core::ChooseCaravanCargo(
+		caravan_mech,
+		bunch_unable,
+		artifact != NULL,
+		part != NULL
+	)) {
+	case vangers::core::CaravanCargo::Artifact:
+		pi = artifact;
+		((uvsItem *)pi)->delink(ps->Pitem);
+		addItem(pi, 1);
+		shape = UVS_VANGER_SHAPE::CARAVAN;
+		break;
+	case vangers::core::CaravanCargo::MechosPart:
+		pi = part;
+		((uvsItem *)pi)->delink(ps->Pitem);
+		addItem(pi, 1);
+		shape = UVS_VANGER_SHAPE::CARAVAN;
+		break;
+	case vangers::core::CaravanCargo::None:
+		break;
+	}
+
 	addInventory();
 }
 

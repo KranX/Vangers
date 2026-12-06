@@ -81,6 +81,7 @@ std::vector<Spawned> SpawnNpcs(vangers::script::HeadlessWorld &world) {
 
 int main() {
 	using namespace vangers::script;
+	namespace core = vangers::core;
 
 	GameData data;
 	std::string error;
@@ -165,6 +166,70 @@ int main() {
 		error
 	);
 	Check(action == 1.0, "pure AI policy chooses an order");
+
+	for (bool bunch_kill_flag : {false, true}) {
+		for (int killer_count = 0; killer_count <= 3; ++killer_count) {
+			for (bool sleeping : {false, true}) {
+				const bool expected =
+					core::KillerEligible(bunch_kill_flag, killer_count, sleeping);
+				double actual = 0;
+				Check(
+					engine_a.EvaluateNumber(
+						std::string("(vangers.ai.universe.killer_eligible(") +
+							(bunch_kill_flag ? "true" : "false") + ", " +
+							std::to_string(killer_count) + ", " +
+							(sleeping ? "true" : "false") + ") and 1 or 0)",
+						&actual,
+						&error
+					),
+					"killer eligibility evaluate",
+					error
+				);
+				Check(
+					(actual != 0.0) == expected,
+					"killer eligibility shadow"
+				);
+			}
+		}
+	}
+
+	for (bool caravan_mech : {false, true}) {
+		for (bool bunch_unable : {false, true}) {
+			for (bool has_artifact : {false, true}) {
+				for (bool has_part : {false, true}) {
+					const core::CaravanCargo expected =
+						core::ChooseCaravanCargo(
+							caravan_mech,
+							bunch_unable,
+							has_artifact,
+							has_part
+						);
+					const char *expected_name = "none";
+					if (expected == core::CaravanCargo::Artifact) {
+						expected_name = "artifact";
+					} else if (expected == core::CaravanCargo::MechosPart) {
+						expected_name = "mech_part";
+					}
+					double actual = 0;
+					Check(
+						engine_a.EvaluateNumber(
+							std::string("(vangers.ai.universe.caravan_cargo(") +
+								(caravan_mech ? "true" : "false") + ", " +
+								(bunch_unable ? "true" : "false") + ", " +
+								(has_artifact ? "true" : "false") + ", " +
+								(has_part ? "true" : "false") + ") == '" +
+								expected_name + "' and 1 or 0)",
+							&actual,
+							&error
+						),
+						"caravan cargo evaluate",
+						error
+					);
+					Check(actual == 1.0, "caravan cargo shadow");
+				}
+			}
+		}
+	}
 
 	delete hooks_a;
 	delete host_a;

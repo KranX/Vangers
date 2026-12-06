@@ -399,7 +399,8 @@ branch, not the desired end state.
 - headless and live same-world neighbor queries (`vangers.sim.neighbors`,
   `vangers.game.neighbors`) with deterministic distance order;
 - a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
-  `scripts/headless/ai.lua`) that issues enter-town/travel orders.
+  `scripts/headless/ai.lua`) that issues enter-town/travel orders, plus killer
+  eligibility and caravan cargo rules.
 
 **Missing:**
 

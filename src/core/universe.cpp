@@ -63,6 +63,28 @@ std::vector<ActorNeighbor> FindNeighbors(
 	return result;
 }
 
+bool KillerEligible(bool bunch_kill_flag, int killer_count, bool sleeping) {
+	return bunch_kill_flag && killer_count < 2 && sleeping;
+}
+
+CaravanCargo ChooseCaravanCargo(
+	bool caravan_mech,
+	bool bunch_unable,
+	bool has_artifact,
+	bool has_part
+) {
+	if (!caravan_mech || bunch_unable) {
+		return CaravanCargo::None;
+	}
+	if (has_artifact) {
+		return CaravanCargo::Artifact;
+	}
+	if (has_part) {
+		return CaravanCargo::MechosPart;
+	}
+	return CaravanCargo::None;
+}
+
 void Universe::Clear() {
 	worlds_.clear();
 	towns_.clear();

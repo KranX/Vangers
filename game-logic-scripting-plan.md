@@ -1269,8 +1269,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_economy_shadow` проверяет сетку base/cirt/dominance.
 - [x] Headless Lua AI: `scripts/ai/universe.lua` выбирает destination policy,
   `scripts/headless/ai.lua` ведёт cooldown'ы в `vangers.save` и отправляет
-  `order_enter_town`/`order_travel`; `script_ai_headless` проверяет движение,
-  byte-identical replay и продолжение после `VHLS1` restore.
+  `order_enter_town`/`order_travel`; killer eligibility и caravan cargo rules
+  вынесены в `core::KillerEligible`/`ChooseCaravanCargo`; `script_ai_headless`
+  проверяет движение, byte-identical replay и продолжение после `VHLS1` restore.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
