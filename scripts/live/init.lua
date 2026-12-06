@@ -1,6 +1,7 @@
--- Read-only live game bridge, enabled with VANGERS_LIVE_SCRIPTING=1.
--- Snapshots come from the running uvsVanger list. Validated item commands are
--- applied after the tick events; see docs/scripting/live.md for the contract.
+-- Read-only live game bridge, enabled with --scripting=on (or the legacy
+-- VANGERS_LIVE_SCRIPTING=1 switch). Snapshots come from the running uvsVanger
+-- list. Validated item commands are applied after the tick events; see
+-- docs/scripting/live.md for the contract.
 vangers.events.on("world.tick", function(ev)
 	local actors = vangers.game.actors()
 	vangers.save.set("live_actor_count", #actors)

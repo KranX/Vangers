@@ -10,17 +10,50 @@ gameplay replacement.
 
 ## 1. Enabling and lifecycle
 
-### 1.1 Environment
+### 1.1 Modes and environment
+
+Scripting is off by default. Enable it with a command-line flag:
 
 ```sh
-VANGERS_LIVE_SCRIPTING=1 ./vangers
+./vangers --scripting=on
+./vangers --scripting=shadow
+./vangers --scripting=off
 ```
 
-The bridge is enabled when `VANGERS_LIVE_SCRIPTING` exists and is not an empty
-string. Any non-empty value enables it, including `"0"`; use `1` by convention.
-Without a non-empty value there is no live session and no `vangers.game` table.
+| Mode | Scripts run | Commands applied |
+| --- | --- | --- |
+| `off` | no | no; no `vangers.game` table |
+| `shadow` | yes, snapshots/events/timers work | no; commands are validated, reported as rejected with a shadow-mode error and never reach the sink |
+| `on` | yes | yes |
 
-Optional variables:
+The equivalent environment variables are:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow` or `on` | `off` |
+| `VANGERS_SCRIPTING_DOMAINS` | comma-separated command domains | all |
+| `VANGERS_LIVE_SCRIPTING` | legacy switch; any non-empty value means `on` when `VANGERS_SCRIPTING_MODE` is not set | unset |
+
+Command-line flags override the environment. Without a non-empty mode or legacy
+switch there is no live session and no `vangers.game` table.
+
+#### Command domains
+
+`--script-domain` (or `VANGERS_SCRIPTING_DOMAINS`) gates command categories so
+a rollout can enable one domain at a time. An empty list enables every domain.
+
+| Domain | Commands |
+| --- | --- |
+| `items` | `add_item`, `remove_item` |
+| `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `restock_mech`, `set_stage` |
+| `movement` | `move`, `enter_town`, `travel` |
+| `universe` | `universe_enter_town`, `universe_travel` |
+| `resources` | `set_energy`, `set_oxygen` |
+
+A command outside the enabled domains fails at submission with
+`script domain is disabled: <name>`; it does not enter the queue.
+
+Optional root variables:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |

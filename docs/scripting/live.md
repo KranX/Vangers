@@ -9,20 +9,27 @@ of the script tick.
 ## Enabling
 
 ```sh
-VANGERS_LIVE_SCRIPTING=1 ./vangers
+./vangers --scripting=on
 ```
+
+Modes: `--scripting=off` (default), `--scripting=shadow` (scripts run, commands
+are validated but not applied) and `--scripting=on`. The legacy
+`VANGERS_LIVE_SCRIPTING=1` switch still means `on`.
 
 Optional script root (defaults to `scripts` in the current working directory):
 
 ```sh
-VANGERS_LIVE_SCRIPT_ROOT=/path/to/scripts VANGERS_LIVE_SCRIPTING=1 ./vangers
+VANGERS_LIVE_SCRIPT_ROOT=/path/to/scripts ./vangers --scripting=shadow
 ```
 
 Optional gameplay data root for `vangers.data` (`.prm` files):
 
 ```sh
-VANGERS_LIVE_DATA_ROOT=/path/to/game/data VANGERS_LIVE_SCRIPTING=1 ./vangers
+VANGERS_LIVE_DATA_ROOT=/path/to/game/data ./vangers --scripting=on
 ```
+
+`--script-domain=items,trade` (or `VANGERS_SCRIPTING_DOMAINS`) gates command
+categories; see `spec/live-api.md` for the domain table.
 
 If the data root is omitted, `vangers.data` is not registered and script
 listeners still receive snapshots. The data bridge is read-only and keyed by

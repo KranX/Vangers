@@ -1,0 +1,173 @@
+#include "core/scripting_config.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+void SetEnvironment(const char *name, const char *value) {
+#ifdef _WIN32
+	_putenv_s(name, value == nullptr ? "" : value);
+#else
+	if (value == nullptr) {
+		unsetenv(name);
+	} else {
+		setenv(name, value, 1);
+	}
+#endif
+}
+
+} // namespace
+
+int main() {
+	namespace core = vangers::core;
+
+	core::ScriptingMode mode = core::ScriptingMode::Off;
+	Check(
+		core::ParseScriptingMode("off", &mode) && mode == core::ScriptingMode::Off,
+		"parse off"
+	);
+	Check(
+		core::ParseScriptingMode("shadow", &mode) && mode == core::ScriptingMode::Shadow,
+		"parse shadow"
+	);
+	Check(
+		core::ParseScriptingMode("on", &mode) && mode == core::ScriptingMode::On,
+		"parse on"
+	);
+	Check(!core::ParseScriptingMode("loud", &mode), "reject unknown mode");
+	Check(!core::ParseScriptingMode("", &mode), "reject empty mode");
+	Check(
+		std::string(core::ScriptingModeName(core::ScriptingMode::Shadow)) == "shadow",
+		"mode name"
+	);
+
+	std::vector<std::string> domains;
+	std::string error;
+	Check(
+		core::ParseScriptingDomains(" items, trade ,items", &domains, &error),
+		"parse domains",
+		error
+	);
+	Check(
+		domains.size() == 2 && domains[0] == "items" && domains[1] == "trade",
+		"domains trimmed and deduplicated"
+	);
+	Check(!core::ParseScriptingDomains("items,,trade", &domains, &error), "reject empty domain");
+	Check(!error.empty(), "empty domain error");
+	Check(!core::ParseScriptingDomains("items,$bad", &domains, &error), "reject bad domain");
+	Check(!error.empty(), "bad domain error");
+
+	Check(core::DomainEnabled({}, "trade"), "empty domain list enables all");
+	Check(core::DomainEnabled({"items", "trade"}, "trade"), "listed domain enabled");
+	Check(!core::DomainEnabled({"items"}, "trade"), "missing domain disabled");
+
+	core::ScriptingConfig config;
+	Check(
+		core::ApplyScriptingArgument("--scripting=shadow", &config, &error),
+		"apply scripting arg",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::Shadow, "scripting arg sets mode");
+	Check(
+		core::ApplyScriptingArgument("--script-domain=items, movement", &config, &error),
+		"apply domain arg",
+		error
+	);
+	Check(
+		config.domains.size() == 2 && config.domains[0] == "items" &&
+			config.domains[1] == "movement",
+		"domain arg sets domains"
+	);
+	Check(
+		core::ApplyScriptingArgument("--unrelated=1", &config, &error),
+		"ignore unrelated arg"
+	);
+	Check(!core::ApplyScriptingArgument("--scripting=loud", &config, &error), "reject bad arg");
+	Check(!error.empty(), "bad arg error");
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", nullptr);
+	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", nullptr);
+	SetEnvironment("VANGERS_LIVE_SCRIPTING", nullptr);
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", "shadow");
+	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", "trade, items");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"load environment config",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::Shadow, "environment mode");
+	Check(
+		config.domains.size() == 2 && config.domains[0] == "trade" &&
+			config.domains[1] == "items",
+		"environment domains"
+	);
+
+	char arg0[] = "vangers";
+	char arg1[] = "--scripting=on";
+	char arg2[] = "--script-domain=resources";
+	char *argv[] = {arg0, arg1, arg2};
+	Check(
+		core::LoadScriptingConfig(3, argv, &config, &error),
+		"load cli config",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::On, "cli overrides environment mode");
+	Check(
+		config.domains.size() == 1 && config.domains[0] == "resources",
+		"cli overrides environment domains"
+	);
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", "off");
+	SetEnvironment("VANGERS_LIVE_SCRIPTING", "1");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"load legacy switch with explicit mode",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::Off, "explicit environment mode wins");
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", nullptr);
+	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", nullptr);
+	SetEnvironment("VANGERS_LIVE_SCRIPTING", "1");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"load legacy switch",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::On, "legacy switch enables scripting");
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", "loud");
+	Check(!core::LoadScriptingConfig(0, nullptr, &config, &error), "reject bad environment mode");
+	Check(!error.empty(), "bad environment mode error");
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", "on");
+	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", "items,,trade");
+	Check(
+		!core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"reject bad environment domains"
+	);
+	Check(!error.empty(), "bad environment domains error");
+
+	SetEnvironment("VANGERS_SCRIPTING_MODE", nullptr);
+	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", nullptr);
+	SetEnvironment("VANGERS_LIVE_SCRIPTING", nullptr);
+	return failures == 0 ? 0 : 1;
+}

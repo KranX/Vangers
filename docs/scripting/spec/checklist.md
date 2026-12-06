@@ -55,7 +55,7 @@ Rules:
 | RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` | `script_engine`, `script_module` | 2 |
 | RT-19 | Per-module isolation and safe disable on error | `[ ]` | none | per-mod environments/policy | planned | 2/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
-| RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[ ]` | build flag + live env only | host feature flags | planned | 2 |
+| RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[x]` | build flag + live env only | `core::ScriptingConfig` + live bridge modes/domain gates | `core_scripting_config`, `script_live_session` | 2 |
 | RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only | `vangers_headless` | planned | 1/7 |
 
 ## B. Data and content
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **81 done**, **29 partial**, **73
+At the snapshot date the checklist has **82 done**, **29 partial**, **72
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -338,9 +338,10 @@ change.
   energy/oxygen, combat damage, armor and device install rules, reward/rating
   rules, item effect timers, trap impulse rules, versioned save
   schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
-  manifests with API checks, live hot reload, live snapshots/item
-  commands/trade/stage with live shop stock/stage and item/mech restock, mech
-  slot/stock display, bunch stage advance, headless same-world neighbor
+  manifests with API checks, live hot reload, live snapshots/item/trade/stage
+  commands with live shop stock/stage and item/mech restock,
+  `--scripting=off|shadow|on` and command-domain gates, mech slot/stock display,
+  bunch stage advance, headless same-world neighbor
   queries, live and headless mech trade, energy/oxygen commands, off-screen NPC
   universe travel/town orders, live replay state hashes, live script/RNG
   save-load, automatic headless RNG bundles, named timer/subscription `VTS1`

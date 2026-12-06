@@ -4,6 +4,7 @@
 #include "live_bridge.h"
 
 #include "../actint/credits.h"
+#include "../core/scripting_config.h"
 #include "../script/live_session.h"
 
 #include <cstdlib>
@@ -23,6 +24,8 @@
 
 extern uvsVanger *Gamer;
 extern uvsElement *ETail;
+extern int __internal_argc;
+extern char **__internal_argv;
 int ActInt_to_Item(int type);
 
 namespace {
@@ -37,9 +40,28 @@ bool disabled = false;
 std::string pending_script_state;
 bool has_pending_script_state = false;
 
+const vangers::core::ScriptingConfig &ScriptingConfig() {
+	static vangers::core::ScriptingConfig config;
+	static bool loaded = false;
+	if (!loaded) {
+		loaded = true;
+		std::string error;
+		if (!vangers::core::LoadScriptingConfig(
+				__internal_argc,
+				__internal_argv,
+				&config,
+				&error
+			)) {
+			std::cerr << "scripting config error: " << error << '\n';
+			config.mode = vangers::core::ScriptingMode::Off;
+			config.domains.clear();
+		}
+	}
+	return config;
+}
+
 bool LiveScriptingEnabled() {
-	const char *value = std::getenv("VANGERS_LIVE_SCRIPTING");
-	return value != nullptr && value[0] != '\0';
+	return ScriptingConfig().mode != vangers::core::ScriptingMode::Off;
 }
 
 std::uint32_t ActorId(const uvsVanger *vanger) {
@@ -374,6 +396,13 @@ bool StartSession() {
 		return false;
 	}
 	session->SetCommandSink(&command_sink);
+	session->SetAllowedDomains(ScriptingConfig().domains);
+	session->SetCommandApplicationEnabled(
+		ScriptingConfig().mode == vangers::core::ScriptingMode::On
+	);
+	if (ScriptingConfig().mode == vangers::core::ScriptingMode::Shadow) {
+		std::cerr << "live scripting runs in shadow mode; commands are not applied\n";
+	}
 	if (has_pending_script_state) {
 		if (!session->LoadScriptState(pending_script_state, &error)) {
 			std::cerr << "live scripting state load failed: " << error << '\n';

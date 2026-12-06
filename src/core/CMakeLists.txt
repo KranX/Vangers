@@ -8,6 +8,7 @@ ADD_LIBRARY(vangers_core STATIC
 	quest_rules.cpp
 	rng.cpp
 	reward_rules.cpp
+	scripting_config.cpp
 	sensor_rules.cpp
 	shop.cpp
 	shop_rules.cpp

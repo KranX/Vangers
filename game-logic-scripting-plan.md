@@ -662,7 +662,9 @@ ui = false
 legacy_dsl = true        # временно, до миграции UI
 ```
 
-CLI: `--scripting=off|shadow|on`, `--script-domain=items,ai,ui`.
+CLI: `--scripting=off|shadow|on`, `--script-domain=items,trade` (реализовано:
+`core::ScriptingConfig`, live bridge; домены `items`, `trade`, `movement`,
+`universe`, `resources`).
 
 ### 6.2. Порядок доменов
 
@@ -1115,7 +1117,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   реальные `uvsVanger` из `ETail`/`Gamer`, стабильно маппит указатели в id,
   публикует `vangers.game` snapshots (armor/max_armor, inventory, item
   instances) и шлёт `entity.tick`/`world.tick`. Включается
-  `VANGERS_LIVE_SCRIPTING=1`.
+  `--scripting=on` (или legacy `VANGERS_LIVE_SCRIPTING=1`); `shadow` и
+  `--script-domain` ограничивают применение команд.
 - [x] Live-команды `add_item`/`remove_item`: Lua складывает их в ограниченную
   очередь (64 команды, count 1..100), `LiveCommandSink` применяет их после
   событий тика к реальному `uvsVanger`; добавление сначала проверяет box
@@ -1183,6 +1186,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] typed event catalog: `core/events.lua` schemas for `command.result`/
   `command.rejected` and `trade.*`/`mech.*`/`shop.*_restocked`; live emits them
   after the command phase; `script_events` covers payloads and rejection.
+- [x] migration controls: `core::ScriptingConfig` parses
+  `--scripting=off|shadow|on` and `--script-domain=...` plus environment
+  defaults; live bridge applies shadow mode and command-domain gates;
+  `core_scripting_config` and `script_live_session` cover parsing and gating.
 - [x] `core/commands.lua` + `vangers.commands`: generic validated batch queue
   over host command tables, strict integer/range checks and ordered results;
   `script_commands` covers fake and live backends.

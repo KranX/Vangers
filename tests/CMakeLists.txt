@@ -929,4 +929,18 @@ IF(VANGERS_SCRIPTING)
 	TARGET_LINK_LIBRARIES(script_data_probe PRIVATE
 		vangers_script
 	)
+
+	ADD_EXECUTABLE(core_scripting_config_test
+		core_scripting_config_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(core_scripting_config_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(core_scripting_config_test PRIVATE
+		vangers_core
+	)
+
+	ADD_TEST(NAME core_scripting_config COMMAND core_scripting_config_test)
 ENDIF()

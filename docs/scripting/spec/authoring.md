@@ -385,7 +385,7 @@ ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow|script_theft_shadow)$'
+ctest --test-dir build -R '^(core_scripting_config|script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow|script_theft_shadow)$'
 
 # Headless world, RNG/order replay, AI and scale
 ctest --test-dir build -R '^(script_headless|script_headless_save|script_ai_headless|script_replay|core_rng|core_universe|core_universe_scale)$'
@@ -435,15 +435,14 @@ For headless changes, verify:
 Run the game with a data root and a harmless `live/init.lua`:
 
 ```sh
-VANGERS_LIVE_SCRIPTING=1 \
 VANGERS_LIVE_DATA_ROOT=<game-data-dir> \
 VANGERS_LIVE_SCRIPT_ROOT=scripts \
-./vangers
+./vangers --scripting=shadow
 ```
 
-The sample script only records counters through `vangers.save`; it does not
-mutate the game by default. Check stderr for initialization errors or rejected
-commands.
+Shadow mode is the safe default for smoke tests: scripts and snapshots run, but
+their commands are rejected instead of mutating the game. Use
+`--scripting=on` only for a script already covered by tests.
 
 ## 11. Migration status
 
@@ -486,6 +485,7 @@ Before merging a scripting change:
 - [ ] Gameplay decisions do not depend on `pairs` order.
 - [ ] A shadow/reference or integration test covers the new rule.
 - [ ] The headless save/load path still round-trips.
-- [ ] Live changes were smoke-tested with `VANGERS_LIVE_SCRIPTING=1`.
+- [ ] Live changes were smoke-tested with `--scripting=shadow` or
+  `--scripting=on` plus the relevant `--script-domain` flags.
 - [ ] Documentation under `docs/scripting/` and this spec are updated.
 - [ ] No machine-specific game paths or game data files are committed.

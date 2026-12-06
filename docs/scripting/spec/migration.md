@@ -67,7 +67,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands and docs exist; phase model, general snapshots and mod isolation are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls and docs exist; general snapshots and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock/poponka, tabutask/cult-game, rating and theft helpers; no full assortment generation, steal/delivery UI, quest state machines or UI |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -80,7 +80,6 @@ The current API is not yet the target `Host API v1`:
 
 - no general `vangers.world`/`entity`/`player` query surface;
 - no per-mod environment, versioned manifest or API compatibility checks;
-- no `--scripting=off|shadow|on` or domain flags;
 - no per-module isolation and safe disable policy;
 - no full live/headless save parity for every domain.
 
@@ -141,8 +140,10 @@ recreate them:
 7. **Diagnostics and mod isolation.** Profiler/console, per-mod environment,
    error disable policy and API compatibility checks.
 8. **Migration controls.** `--scripting=off|shadow|on` and
-   `--script-domain=items,ai,ui` flags from the plan; the current build only has
-   `VANGERS_SCRIPTING` and the live env gate.
+   `--script-domain=items,trade` are implemented in `core::ScriptingConfig` and
+   applied by the live bridge. Supported domains are `items`, `trade`,
+   `movement`, `universe` and `resources`; an empty list enables all. Shadow
+   mode records validated commands without applying them.
 
 The current spec documents the subset that exists; it must not be used as a
 reason to skip these prerequisites.
@@ -163,6 +164,10 @@ For stateful domains (AI, quests), use replay: record inputs, seed and ticks;
 run C++ and Lua; compare hashes of key fields at checkpoints. Keep the fallback
 until the domain is accepted. A Lua error must not crash the game; the host
 disables the module or falls back according to policy.
+
+The host now exposes the migration controls: `--scripting=shadow` runs scripts
+without applying their commands, and `--script-domain=items,trade` limits which
+command categories a script batch may submit during a stepwise rollout.
 
 ## 6. RNG, replay and determinism
 

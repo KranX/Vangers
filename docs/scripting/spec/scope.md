@@ -229,6 +229,7 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Lua runtime | Lua 5.4.8, sandbox, limits | implemented | none for current API | 0/1 |
 | File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.require` cache/cycles and text manifests | per-module environments and versioned manifests | 1/2 |
 | Tick phases | `pre_tick`/`tick`/`post_tick` | `pre_tick` + entity/world events + `post_tick`; live typed command/trade events | post-tick side-effect intents and UI/quest event domains | 2 |
+| Migration controls | off/shadow/on and domain gates | `core::ScriptingConfig` parses CLI/env; the live bridge applies shadow mode and command-domain gates | config file and per-module gating | 2 |
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
 | Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
@@ -630,7 +631,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, live item/mech trade/stage/restock/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
+| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating and theft helpers), player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |

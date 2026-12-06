@@ -624,6 +624,57 @@ int main() {
 	Check(!error.empty(), "bad live state error", error);
 	restored.Shutdown();
 
+	// Shadow mode records and validates commands but never sends them to the
+	// sink. Domain filtering rejects other categories at submission time.
+	LiveScriptSession controlled(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	Check(controlled.Initialize(&error), "initialize controlled live session", error);
+	Check(controlled.SetActors({alpha}, &error), "controlled live actors", error);
+	RecordingSink control_sink;
+	controlled.SetCommandSink(&control_sink);
+
+	LiveCommand shadow_command;
+	shadow_command.type = LiveCommandType::AddItem;
+	shadow_command.actor_id = 1;
+	shadow_command.item = "TEST_GUN";
+	shadow_command.count = 1;
+	controlled.SetCommandApplicationEnabled(false);
+	error.clear();
+	Check(controlled.SubmitLiveCommand(shadow_command, &error), "queue shadow command", error);
+	Check(controlled.Tick(1, &error), "controlled shadow tick", error);
+	Check(controlled.CommandResults().size() == 1, "one shadow command result");
+	if (controlled.CommandResults().size() == 1) {
+		Check(!controlled.CommandResults()[0].applied, "shadow command not applied");
+		Check(
+			controlled.CommandResults()[0].error.find("shadow") != std::string::npos,
+			"shadow command error"
+		);
+	}
+	Check(control_sink.commands.empty(), "shadow sink untouched");
+	controlled.SetCommandApplicationEnabled(true);
+
+	controlled.SetAllowedDomains({"items"});
+	Check(controlled.SubmitLiveCommand(shadow_command, &error), "items domain allows add", error);
+	LiveCommand domain_buy;
+	domain_buy.type = LiveCommandType::Buy;
+	domain_buy.actor_id = 1;
+	domain_buy.item = "TEST_GUN";
+	domain_buy.count = 1;
+	error.clear();
+	Check(!controlled.SubmitLiveCommand(domain_buy, &error), "domain rejects trade");
+	Check(
+		error.find("trade") != std::string::npos,
+		"domain rejection names the disabled domain",
+		error
+	);
+	Check(controlled.Tick(2, &error), "controlled domain tick", error);
+	Check(controlled.CommandResults().size() == 1, "one domain command result");
+	if (controlled.CommandResults().size() == 1) {
+		Check(controlled.CommandResults()[0].applied, "domain command applied");
+	}
+	Check(control_sink.commands.size() == 1, "domain sink saw one command");
+	controlled.SetAllowedDomains(std::vector<std::string>{});
+	controlled.Shutdown();
+
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
 	return failures == 0 ? 0 : 1;

@@ -643,6 +643,46 @@ std::uint32_t ShopRevision(const LiveShop &shop) {
 
 } // namespace
 
+const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
+	switch (type) {
+	case LiveCommandType::AddItem:
+	case LiveCommandType::RemoveItem:
+		return "items";
+	case LiveCommandType::Buy:
+	case LiveCommandType::Sell:
+	case LiveCommandType::RestockItem:
+	case LiveCommandType::RestockMech:
+	case LiveCommandType::BuyMech:
+	case LiveCommandType::SellMech:
+	case LiveCommandType::SetStage:
+		return "trade";
+	case LiveCommandType::Move:
+	case LiveCommandType::EnterTown:
+	case LiveCommandType::Travel:
+		return "movement";
+	case LiveCommandType::UniverseEnterTown:
+	case LiveCommandType::UniverseTravel:
+		return "universe";
+	case LiveCommandType::SetEnergy:
+	case LiveCommandType::SetOxygen:
+		return "resources";
+	}
+	return "unknown";
+}
+
+bool LiveScriptSession::CommandDomainAllowed(LiveCommandType type) const {
+	if (allowed_domains_.empty()) {
+		return true;
+	}
+	const char *domain = CommandDomain(type);
+	for (const std::string &allowed : allowed_domains_) {
+		if (allowed == domain) {
+			return true;
+		}
+	}
+	return false;
+}
+
 LiveScriptSession::LiveScriptSession(std::string scripts_root, std::string data_root)
 	: scripts_root_(std::move(scripts_root)), data_root_(std::move(data_root)) {}
 
@@ -696,6 +736,8 @@ void LiveScriptSession::Shutdown() {
 	shop_ = {};
 	data_.Clear();
 	command_sink_ = nullptr;
+	allowed_domains_.clear();
+	command_application_enabled_ = true;
 	initialized_ = false;
 	tick_ = 0;
 }
@@ -949,6 +991,12 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		}
 		return false;
 	}
+	if (!CommandDomainAllowed(command.type)) {
+		if (error != nullptr) {
+			*error = "script domain is disabled: " + std::string(CommandDomain(command.type));
+		}
+		return false;
+	}
 	if (actors_.find(command.actor_id) == actors_.end()) {
 		if (error != nullptr) {
 			*error = "unknown live actor id";
@@ -1040,7 +1088,9 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 	for (const LiveCommand &command : commands_) {
 		LiveCommandResult result;
 		result.command = command;
-		if (command_sink_ == nullptr) {
+		if (!command_application_enabled_) {
+			result.error = "live commands are disabled in shadow mode";
+		} else if (command_sink_ == nullptr) {
 			result.error = "no live command sink is registered";
 		} else {
 			result.applied = command_sink_->Apply(command, &result.error);

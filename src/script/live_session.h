@@ -137,6 +137,25 @@ class LiveScriptSession {
 		command_sink_ = sink;
 	}
 
+	// Shadow mode keeps validating and recording commands but never sends them
+	// to the sink. The results are reported as rejected with a shadow-mode
+	// error.
+	void SetCommandApplicationEnabled(bool enabled) noexcept {
+		command_application_enabled_ = enabled;
+	}
+	bool CommandApplicationEnabled() const noexcept {
+		return command_application_enabled_;
+	}
+
+	// Empty means every command domain is enabled. Supported domains:
+	// items, trade, movement, universe, resources.
+	void SetAllowedDomains(std::vector<std::string> domains) {
+		allowed_domains_ = std::move(domains);
+	}
+	const std::vector<std::string> &AllowedDomains() const noexcept {
+		return allowed_domains_;
+	}
+
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;
 	}
@@ -169,6 +188,8 @@ class LiveScriptSession {
   private:
 	bool RegisterLua(std::string *error);
 	bool ApplyCommands(std::string *error = nullptr);
+	static const char *CommandDomain(LiveCommandType type);
+	bool CommandDomainAllowed(LiveCommandType type) const;
 
 	ScriptEngine engine_;
 	GameData data_;
@@ -179,6 +200,8 @@ class LiveScriptSession {
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
 	LiveCommandSink *command_sink_ = nullptr;
+	std::vector<std::string> allowed_domains_;
+	bool command_application_enabled_ = true;
 	std::string scripts_root_;
 	std::string data_root_;
 	std::uint64_t tick_ = 0;
