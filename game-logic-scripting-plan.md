@@ -1230,6 +1230,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_theft_shadow` сверяет сетку значений.
 - [x] `vangers.require` + text manifests: cached module loading, depth-first
   dependencies, cycle detection, trusted-root checks; `script_module`.
+- [x] `ScriptHost` failure cache and `DisableModule`/`EnableModule`:
+  failed modules are reported from cache, unloaded modules can be disabled
+  safely, loaded modules cannot; per-module environments remain; `script_module`.
 - [x] `core/diagnostics.lua` + `vangers.diagnostics`: stats/eval binding,
   profile/report/counter/metric/trace helpers; `script_diagnostics`.
 - [x] `rules/trade.lua`: `coef`/`sell_price_coef` повторяют `core::TradeCoef`

@@ -67,7 +67,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls and docs exist; general snapshots and mod isolation are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable and docs exist; general snapshots and per-module isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock/poponka, world item count/placement, tabutask/cult-game, rating and theft helpers; no full assortment generation, steal/delivery UI, quest state machines or UI |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -137,8 +137,10 @@ recreate them:
 6. **Persistence schema.** Registered save keys, version/migration hooks, RNG
    and timer state where needed, and replay metadata (API version, script
    hash, seed).
-7. **Diagnostics and mod isolation.** Profiler/console, per-mod environment,
-   error disable policy and API compatibility checks.
+7. **Diagnostics and mod isolation.** Profiler/console and diagnostics exist;
+   `ScriptHost` caches failed modules and supports `DisableModule`/`EnableModule`.
+   Per-module environments, runtime callback removal and API compatibility
+   checks remain.
 8. **Migration controls.** `--scripting=off|shadow|on` and
    `--script-domain=items,trade` are implemented in `core::ScriptingConfig` and
    applied by the live bridge. Supported domains are `items`, `trade`,

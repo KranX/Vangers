@@ -134,15 +134,26 @@ bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
 		return false;
 	}
 
-	std::string name = Trim(std::string(raw_name));
+	const std::string name = NormalizeModuleName(raw_name);
 	if (name.empty()) {
 		if (error != nullptr) {
 			*error = "module name is empty";
 		}
 		return false;
 	}
-	if (name.size() > 4 && name.compare(name.size() - 4, 4, ".lua") == 0) {
-		name.resize(name.size() - 4);
+
+	if (disabled_modules_.find(name) != disabled_modules_.end()) {
+		if (error != nullptr) {
+			*error = "module is disabled: " + name;
+		}
+		return false;
+	}
+	const auto failed = failed_modules_.find(name);
+	if (failed != failed_modules_.end()) {
+		if (error != nullptr) {
+			*error = failed->second;
+		}
+		return false;
 	}
 
 	if (std::find(loaded_modules_.begin(), loaded_modules_.end(), name) != loaded_modules_.end()) {
@@ -179,16 +190,59 @@ bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
 	loading_modules_.pop_back();
 
 	if (!loaded) {
+		std::string message = "module " + name + ": " + load_error;
+		failed_modules_[name] = message;
 		if (error != nullptr) {
-			*error = "module " + name + ": " + load_error;
+			*error = message;
 		}
 		return false;
 	}
 
+	failed_modules_.erase(name);
 	loaded_modules_.push_back(name);
 	if (std::find(loaded_.begin(), loaded_.end(), resolved) == loaded_.end()) {
 		loaded_.push_back(resolved);
 	}
+	return true;
+}
+
+std::string ScriptHost::NormalizeModuleName(std::string_view raw_name) {
+	std::string name = Trim(std::string(raw_name));
+	if (name.size() > 4 && name.compare(name.size() - 4, 4, ".lua") == 0) {
+		name.resize(name.size() - 4);
+	}
+	return name;
+}
+
+bool ScriptHost::DisableModule(std::string_view raw_name, std::string *error) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+	if (std::find(loaded_modules_.begin(), loaded_modules_.end(), name) != loaded_modules_.end()) {
+		if (error != nullptr) {
+			*error = "module is already loaded and cannot be disabled: " + name;
+		}
+		return false;
+	}
+	failed_modules_.erase(name);
+	disabled_modules_[name] = true;
+	return true;
+}
+
+bool ScriptHost::EnableModule(std::string_view raw_name, std::string *error) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+	disabled_modules_.erase(name);
+	failed_modules_.erase(name);
 	return true;
 }
 

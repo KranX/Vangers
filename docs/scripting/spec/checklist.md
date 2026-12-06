@@ -53,7 +53,7 @@ Rules:
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[x]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_live_reload` | 1/2 |
 | RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` | `script_engine`, `script_module` | 2 |
-| RT-19 | Per-module isolation and safe disable on error | `[ ]` | none | per-mod environments/policy | planned | 2/6 |
+| RT-19 | Per-module isolation and safe disable on error | `[~]` | none | `ScriptHost` failed-module cache plus disable/enable; per-module environments remain | `script_module` | 2/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
 | RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[x]` | build flag + live env only | `core::ScriptingConfig` + live bridge modes/domain gates | `core_scripting_config`, `script_live_session` | 2 |
 | RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only | `vangers_headless` | planned | 1/7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **82 done**, **29 partial**, **72
+At the snapshot date the checklist has **82 done**, **30 partial**, **71
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -347,7 +347,8 @@ change.
   save-load, automatic headless RNG bundles, named timer/subscription `VTS1`
   persistence, replay metadata (`VRM1` API version/source hash/tick),
   1000-NPC replay/p99 harness, basic tests;
-- **partial:** Host API v1, module loading, general snapshots, persistence
+- **partial:** Host API v1, module loading (failure cache/safe disable; no
+  per-module environments), general snapshots, persistence
   schema, replay/differential coverage, legacy domain rules (call-order adapters
   exist), rules/data, universe transitions, shop assortment generation
   (stock/poponka and world item count/placement rules extracted), economy/quests

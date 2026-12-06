@@ -30,8 +30,19 @@ class ScriptHost {
 
 	// Loads one module by name. Dotted names map to rooted .lua paths unless a
 	// manifest registered an explicit path. Already loaded modules are cached;
-	// cycles are reported instead of recursing.
+	// cycles are reported instead of recursing. A module that failed to load is
+	// reported from cache until EnableModule retries it.
 	bool RequireModule(std::string_view name, std::string *error = nullptr);
+
+	// Safe module control. DisableModule rejects future loads but refuses to
+	// disable a module that is already loaded, because its callbacks and timers
+	// cannot be removed safely. EnableModule clears a failure/disabled mark and
+	// allows the next require to retry.
+	bool DisableModule(std::string_view name, std::string *error = nullptr);
+	bool EnableModule(std::string_view name, std::string *error = nullptr);
+	const std::unordered_map<std::string, std::string> &FailedModules() const noexcept {
+		return failed_modules_;
+	}
 
 	// Deterministic text manifest:
 	//   name path [dependency...]
@@ -44,6 +55,7 @@ class ScriptHost {
 	const std::vector<std::string> &LoadedModules() const noexcept;
 
   private:
+	static std::string NormalizeModuleName(std::string_view raw_name);
 	bool Resolve(std::string_view relative_path, std::string *resolved, std::string *error) const;
 	bool ResolveModulePath(
 		std::string_view name,
@@ -57,6 +69,8 @@ class ScriptHost {
 	std::vector<std::string> loaded_modules_;
 	std::vector<std::string> loading_modules_;
 	std::unordered_map<std::string, std::string> module_paths_;
+	std::unordered_map<std::string, std::string> failed_modules_;
+	std::unordered_map<std::string, bool> disabled_modules_;
 	bool require_installed_ = false;
 };
 

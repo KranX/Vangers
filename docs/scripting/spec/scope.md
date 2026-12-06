@@ -237,7 +237,7 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + `VRS1` RNG + `VTS1` named runtime state in headless `VHLS1` and live `VLS1` | automatic migration application | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; `VRM1` API/source-hash/tick metadata; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
 | Diagnostics | profiler, trace, console, metrics | `ScriptStats` + `vangers.diagnostics` stats/eval and Lua profile/counter/metric helpers | external telemetry and remote console | 2 |
-| Mods | manifests, per-mod isolation, disable on error | none | mod loader and API compatibility checks | 6/7 |
+| Mods | manifests, per-mod isolation, disable on error | `ScriptHost` caches failed modules and supports disable/enable; loaded modules cannot be disabled safely | per-module environments, runtime callback removal, mod loader and API compatibility checks | 6/7 |
 | Platform/CI | Windows/Linux/macOS/Android/Emscripten | Windows MSYS2/MSVC verified in this workspace | Linux/macOS/Android/Emscripten smoke | 1/7 |
 | Legacy DSL | frozen and removed after conversion | frozen; still present | conversion and deletion | 6 |
 

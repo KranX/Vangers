@@ -186,6 +186,42 @@ int main() {
 		error
 	);
 
+	error.clear();
+	Check(!host.RequireModule("broken", &error), "broken module fails");
+	Check(!error.empty(), "broken module error", error);
+	const std::string first_broken_error = error;
+	error.clear();
+	Check(!host.RequireModule("broken", &error), "broken module stays failed");
+	Check(error == first_broken_error, "broken module error is cached");
+	Check(
+		host.FailedModules().count("broken") == 1,
+		"failed module registry"
+	);
+	Check(host.EnableModule("broken", &error), "enable broken module", error);
+	Check(host.FailedModules().count("broken") == 0, "failure mark cleared");
+	Check(!host.RequireModule("broken", &error), "broken module retry fails");
+	Check(host.FailedModules().count("broken") == 1, "retry failure is cached");
+
+	Check(
+		!host.DisableModule("root", &error),
+		"cannot disable an already loaded module"
+	);
+	Check(
+		error.find("already loaded") != std::string::npos,
+		"loaded module disable message",
+		error
+	);
+	Check(host.DisableModule("disable_me", &error), "disable unloaded module", error);
+	error.clear();
+	Check(!host.RequireModule("disable_me", &error), "disabled module is rejected");
+	Check(
+		error.find("disabled") != std::string::npos,
+		"disabled module message",
+		error
+	);
+	Check(host.EnableModule("disable_me", &error), "enable module", error);
+	Check(host.RequireModule("disable_me", &error), "module loads after enable", error);
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }
