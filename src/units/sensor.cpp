@@ -778,10 +778,12 @@ void LocationEngine::Open(Parser &in) {
 	SoundID = in.get_int();
 
 	NetMode = Mode = EngineModeList::WAIT;
+	NetCreator = 0;
 	Enable = 1;
 
 	HideFlag = 1;
 	UpdateFlag = 0;
+	PendingLocalClose = 0;
 	if (NetworkON)
 		NetID = CREATE_NET_ID(NID_SENSOR);
 	else
@@ -961,6 +963,7 @@ void DoorEngine::Open(Parser &in) {
 	TouchFlag = 0;
 	LocalTouchFlag = 0;
 	RemoteOpen = 0;
+	RemoteOpenOwner = 0;
 	Type = EngineTypeList::DOOR;
 	Mode = EngineModeList::WAIT;
 	Time = 0;
@@ -975,6 +978,28 @@ void DoorEngine::Open(Parser &in) {
 void DoorEngine::Close(void) {
 	delete[] SensorLink;
 };
+
+static bool is_remote_player_in_current_world(int client_id) {
+	if (client_id <= 0)
+		return false;
+	GeneralObject *obj = ActD.Tail;
+	while (obj) {
+		if (obj->ID == ID_VANGER && !(obj->Status & (SOBJ_DISCONNECT | SOBJ_ACTIVE)) &&
+			GET_STATION(obj->NetID) == client_id) {
+			return true;
+		}
+		obj = obj->NextTypeList;
+	}
+	return false;
+}
+
+static void finish_threall_dialogue_if_active(MobileLocation *ml) {
+	if (ThreallMessageProcess && ml && CurrentWorld == WORLD_THREALL && !strcmp(ml->name, "MMMM")) {
+		aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
+		dgOutThreall();
+		ThreallMessageProcess = 0;
+	}
+}
 
 void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 	if (!Enable || !MLLink)
@@ -994,29 +1019,41 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 	if (!MLLink->frozen) {
 		if (HideFlag) {
 			HideFlag = 0;
-			if (NetworkON && NetMode != Mode)
-				UpdateFlag = 1;
+			if (NetworkON) {
+				if (PendingLocalClose) {
+					PendingLocalClose = 0;
+				} else if (NetMode != Mode) {
+					UpdateFlag = 1;
+				}
+			}
 		}
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
 			ProcessFlag = 0;
 			if (NetworkON) {
-				if (LocalTouchFlag && Mode == EngineModeList::OPEN)
+				if (LocalTouchFlag && Mode == EngineModeList::OPEN) {
 					RemoteOpen = 0;
+					RemoteOpenOwner = 0;
+				}
 
 				if (Mode == NetMode) {
 					UpdateFlag = 0;
+					if (RemoteOpen && Mode == EngineModeList::OPEN && NetCreator > 0) {
+						RemoteOpenOwner = NetCreator;
+					}
 				} else {
 					if (UpdateFlag) {
 						if (NetMode == EngineModeList::WAIT && LocalTouchFlag &&
 							!(LockFlag & DOOR_OPEN_LOCK)) {
 							UpdateFlag = 0;
 							RemoteOpen = 0;
+							RemoteOpenOwner = 0;
 						} else {
 							Time = 0;
 							if (NetMode == EngineModeList::OPEN) {
 								OpenDoor(0);
 								RemoteOpen = 1;
+								RemoteOpenOwner = NetCreator;
 							} else {
 								CloseDoor(0);
 							}
@@ -1028,6 +1065,7 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 					}
 					if (!UpdateFlag && !RemoteOpen) {
 						NetMode = Mode;
+						NetCreator = 0;
 						NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
 						NETWORK_OUT_STREAM < (char)(NetMode);
 						NETWORK_OUT_STREAM.end_body();
@@ -1050,36 +1088,43 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 						};
 						Mode = EngineModeList::OPEN;
 						RemoteOpen = (NetworkON && !LocalTouchFlag) ? 1 : 0;
+						RemoteOpenOwner =
+							(RemoteOpen && NetMode == EngineModeList::OPEN) ? NetCreator : 0;
 						MLLink->goKeyPhase(ActivePhase);
 						ProcessFlag = 1;
 						SoundEvent();
 					};
 				} else {
 					const bool hold_remote_open =
-						NetworkON && RemoteOpen && NetMode == EngineModeList::OPEN;
+						NetworkON && RemoteOpen && NetMode == EngineModeList::OPEN &&
+						is_remote_player_in_current_world(RemoteOpenOwner);
 					if (Mode != EngineModeList::WAIT && !(LockFlag & DOOR_CLOSE_LOCK) &&
 						!hold_remote_open) {
-						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
-							aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
-							dgOutThreall();
-							ThreallMessageProcess = 0;
-						};
+						finish_threall_dialogue_if_active(MLLink);
 						Mode = EngineModeList::WAIT;
 						RemoteOpen = 0;
+						RemoteOpenOwner = 0;
 						MLLink->goKeyPhase(DeactivePhase);
 						ProcessFlag = 1;
 						SoundEvent();
 					};
 				};
 			};
+			TouchFlag = 0;
 		};
-		TouchFlag = 0;
 		LocalTouchFlag = 0;
 	} else {
-		if (Mode != EngineModeList::WAIT)
+		if (!HideFlag && NetworkON && !UpdateFlag && !RemoteOpen && Mode == EngineModeList::WAIT &&
+			NetMode == EngineModeList::OPEN) {
+			PendingLocalClose = 1;
+		}
+		if (Mode != EngineModeList::WAIT) {
+			finish_threall_dialogue_if_active(MLLink);
 			MLLink->goKeyPhase(DeactivePhase);
+		}
 		Mode = EngineModeList::WAIT;
 		RemoteOpen = 0;
+		RemoteOpenOwner = 0;
 		Time = 0;
 		ProcessFlag = 0;
 		NumTouchObject = 0;
@@ -1105,6 +1150,7 @@ void DoorEngine::OpenDoor(void) {
 	}
 	Mode = EngineModeList::OPEN;
 	RemoteOpen = 0;
+	RemoteOpenOwner = 0;
 	ProcessFlag = 1;
 	if (!MLLink->frozen) {
 		MLLink->goKeyPhase(ActivePhase);
@@ -1122,12 +1168,14 @@ void DoorEngine::OpenDoor(void) {
 void DoorEngine::CloseDoor(void) {
 	if (!Enable || !MLLink || Time)
 		return;
+	finish_threall_dialogue_if_active(MLLink);
 	Time = DeactiveTime;
 	if (Time <= 0) {
 		Time = GAME_TIME_COEFF;
 	}
 	Mode = EngineModeList::WAIT;
 	RemoteOpen = 0;
+	RemoteOpenOwner = 0;
 	ProcessFlag = 1;
 	if (!MLLink->frozen) {
 		MLLink->goKeyPhase(DeactivePhase);
@@ -1148,6 +1196,7 @@ void DoorEngine::OpenDoor(int t) {
 	Time = door_explicit_delay_ticks(t);
 	Mode = EngineModeList::OPEN;
 	RemoteOpen = 0;
+	RemoteOpenOwner = 0;
 	ProcessFlag = 1;
 	if (!MLLink->frozen) {
 		MLLink->goKeyPhase(ActivePhase);
@@ -1165,9 +1214,11 @@ void DoorEngine::OpenDoor(int t) {
 void DoorEngine::CloseDoor(int t) {
 	if (!Enable || !MLLink || Time)
 		return;
+	finish_threall_dialogue_if_active(MLLink);
 	Time = door_explicit_delay_ticks(t);
 	Mode = EngineModeList::WAIT;
 	RemoteOpen = 0;
+	RemoteOpenOwner = 0;
 	ProcessFlag = 1;
 	if (!MLLink->frozen) {
 		MLLink->goKeyPhase(DeactivePhase);
@@ -1245,8 +1296,13 @@ void TiristorEngine::Quant(void) {
 	if (!MLLink->frozen) {
 		if (HideFlag) {
 			HideFlag = 0;
-			if (NetworkON && NetMode != Mode)
-				UpdateFlag = 1;
+			if (NetworkON) {
+				if (PendingLocalClose) {
+					PendingLocalClose = 0;
+				} else if (NetMode != Mode) {
+					UpdateFlag = 1;
+				}
+			}
 		}
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
@@ -1264,6 +1320,7 @@ void TiristorEngine::Quant(void) {
 						return;
 					} else {
 						NetMode = Mode;
+						NetCreator = 0;
 						NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
 						NETWORK_OUT_STREAM < (char)(NetMode);
 						NETWORK_OUT_STREAM.end_body();
@@ -1280,9 +1337,13 @@ void TiristorEngine::Quant(void) {
 					ProcessFlag = 1;
 				};
 			};
+			TouchFlag = 0;
 		};
-		TouchFlag = 0;
 	} else {
+		if (!HideFlag && NetworkON && !UpdateFlag && Mode == EngineModeList::WAIT &&
+			NetMode == EngineModeList::OPEN) {
+			PendingLocalClose = 1;
+		}
 		if (Mode != EngineModeList::WAIT)
 			MLLink->goKeyPhase(DeactivePhase);
 		Mode = EngineModeList::WAIT;
@@ -3393,5 +3454,7 @@ void LocationEngine::NetEvent(void) {
 	uchar ch;
 	NETWORK_IN_STREAM > ch;
 	NetMode = ch;
+	NetCreator = NETWORK_IN_STREAM.current_creator();
+	PendingLocalClose = 0;
 	UpdateFlag = (NetMode != Mode) ? 1 : 0;
 };

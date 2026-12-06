@@ -109,6 +109,7 @@ struct LocationEngine {
 	int NetID;
 	int Type, Mode;
 	int NetMode;
+	int NetCreator;
 	MobileLocation *MLLink;
 	int ActivePhase, DeactivePhase;
 	int Enable;
@@ -118,6 +119,7 @@ struct LocationEngine {
 
 	int HideFlag;
 	int UpdateFlag;
+	int PendingLocalClose;
 
 	Vector R_curr;
 	int radius;
@@ -154,6 +156,7 @@ struct DoorEngine: LocationEngine {
 	SensorDataType **SensorLink;
 	int TouchFlag, LocalTouchFlag, ProcessFlag;
 	int RemoteOpen;
+	int RemoteOpenOwner;
 	int Time, LockFlag;
 	int Level;
 	int NumTouchObject;
