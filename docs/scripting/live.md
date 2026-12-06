@@ -173,6 +173,22 @@ Command queue rules:
 `count` always counts inventory instances, not rounds or goods units; ammo and
 similar stacks carry their batch size in `param2`.
 
+## State hash and replay
+
+`vangers.game.state_hash()` returns a stable 16-character hex hash of the live
+snapshot: tick, actors in ascending id order, shop lists, the last command
+results, `vangers.save` data and named RNG stream states (including legacy
+streams, prefixed with `legacy:`). It is intended for replay and differential
+harnesses, not gameplay decisions.
+
+Because commands are applied after event dispatch, the hash taken after
+`LiveScriptSession::Tick` covers the snapshot the scripts saw plus the command
+results. The mutated game state becomes visible in the next `SetActors` call.
+Two sessions fed the same snapshots and scripts produce the same hash sequence;
+`script_live_replay` checks this over 40 ticks with RNG-driven item and movement
+commands. `core_universe_scale` replays 1000 NPCs for 180 ticks with per-tick
+state hashes and reports p50/p99 tick cost.
+
 ## Script
 
 The sample [`scripts/live/init.lua`](../../scripts/live/init.lua) records counters
@@ -184,14 +200,16 @@ change the game by default.
 `script_live_session` exercises the session and Lua API without the game:
 
 ```sh
-ctest --test-dir build -R '^(script_live_session|script_live_shadow|uvs_live_inventory|uvs_live_trade)$' \
+ctest --test-dir build -R '^(script_live_session|script_live_shadow|script_live_replay|uvs_live_inventory|uvs_live_trade)$' \
   --output-on-failure
 ```
 
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
 use. `script_live_shadow` feeds live actor/shop snapshots through the Lua trade
-rules and compares them with C++ values. `uvs_live_inventory` covers the legacy
+rules and compares them with C++ values. `script_live_replay` runs the same
+live session twice and compares per-tick state hashes, script state, RNG state
+and the resulting world snapshots. `uvs_live_inventory` covers the legacy
 mech box capacity rule used to validate live item adds before any state is
 changed. `uvs_live_trade` covers atomic buy/sell list moves, stock, credits,
 capacity, per-instance params and mech trade.
@@ -216,6 +234,9 @@ capacity, per-instance params and mech trade.
   still happens through the normal shop-close path (`get_list_from_ActInt`);
 - unit state comes from `ActionDispatcher`, so actors without an active unit
   report `has_unit = false` and zero current armor/energy/oxygen/volume;
+- `state_hash` covers the live scripting bridge, not physics, terrain, AI units
+  or network state, so it is a regression/differential hash rather than a full
+  game replay;
 - no persistence of live script state;
 - actor/inventory iteration runs on the game thread and is not performance
   tuned yet;

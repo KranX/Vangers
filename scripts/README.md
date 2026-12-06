@@ -25,8 +25,9 @@ scripts/
   (for example `vangers.rules.items`).
 - Item and mech data is read-only via `vangers.data`; key items and mechs by
   name, not by `type` (legacy types are classes, not unique IDs).
-- Use `vangers.rng` for randomness. `math.random` and wall-clock functions are
-  disabled.
+- Use `vangers.rng` for randomness. Modern rules use named streams; a ported
+  legacy domain uses `vangers.rng.legacy` with the original `RND()` call order
+  and seed. `math.random` and wall-clock functions are disabled.
 - Use `vangers.events` and `vangers.timer` for scheduling; timers are driven by
   the game tick.
 - Keep rules free of direct C++ pointers/handles until the command API lands.
@@ -37,8 +38,8 @@ scripts/
 
 - `rules/items.lua` — item stowage parity rule.
 - `rules/mechs.lua` — mech durability parity rule.
-- `rules/trade.lua` — town price lookup, purchase affordability and live
-  shop-snapshot shadow helpers.
+- `rules/trade.lua` — town price lookup, purchase affordability, live
+  shop-snapshot shadow helpers and legacy price-word/stock call-order helpers.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

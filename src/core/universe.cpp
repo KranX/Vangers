@@ -1,5 +1,7 @@
 #include "universe.h"
 
+#include "state_hash.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <queue>
@@ -386,6 +388,60 @@ bool Universe::AdvanceOrders(std::string *error) {
 		}
 	}
 	return true;
+}
+
+std::uint64_t Universe::StateHash() const noexcept {
+	StateHasher hash;
+	hash.AddUInt32(static_cast<std::uint32_t>(worlds_.size()));
+	for (const UniverseWorld &world : worlds_) {
+		hash.AddString(world.name);
+		hash.AddInt(world.x_power);
+		hash.AddInt(world.y_power);
+	}
+
+	hash.AddUInt32(static_cast<std::uint32_t>(towns_.size()));
+	for (const UniverseTown &town : towns_) {
+		hash.AddString(town.name);
+		hash.AddString(town.world);
+		hash.AddInt(static_cast<int>(town.kind));
+		hash.AddInt(town.x);
+		hash.AddInt(town.y);
+	}
+
+	hash.AddUInt32(static_cast<std::uint32_t>(passages_.size()));
+	for (const UniversePassage &passage : passages_) {
+		hash.AddString(passage.from_world);
+		hash.AddString(passage.to_world);
+		hash.AddInt(passage.x);
+		hash.AddInt(passage.y);
+	}
+
+	hash.AddUInt32(static_cast<std::uint32_t>(shops_.size()));
+	for (const auto &entry : shops_) {
+		HashShop(hash, entry.second);
+	}
+
+	hash.AddUInt32(static_cast<std::uint32_t>(actor_order_.size()));
+	for (std::uint32_t id : actor_order_) {
+		const auto found = actors_.find(id);
+		if (found != actors_.end()) {
+			HashActor(hash, found->second);
+		}
+	}
+
+	hash.AddUInt32(static_cast<std::uint32_t>(orders_.size()));
+	for (const UniverseOrder &order : orders_) {
+		hash.AddInt(static_cast<int>(order.type));
+		hash.AddUInt32(order.actor_id);
+		hash.AddInt(order.x);
+		hash.AddInt(order.y);
+		hash.AddString(order.target);
+		hash.AddUInt32(static_cast<std::uint32_t>(order.route.size()));
+		for (const std::string &step : order.route) {
+			hash.AddString(step);
+		}
+	}
+	return hash.Value();
 }
 
 } // namespace vangers::core

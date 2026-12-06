@@ -25,7 +25,7 @@ target:
 | Module loader | not started | no `require`, package path or manifest |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
-| Shared RNG and replay | partial | `core::rng` shared by Lua/C++; RNG state replay; legacy `RND()` call order not mapped |
+| Shared RNG and replay | partial | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; shop price/stock call order mapped; other domains still C++ order |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
 | Live snapshots | done | actors, items, armor/unit state, shop item/mech lists |
@@ -42,10 +42,11 @@ target:
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
 
 Current tests cover the runtime, host, data, shadow rules, headless world,
-core shop, core universe/orders, shared RNG/order replay, live session
-(including movement and universe order queueing), live inventory, live trade
-and live trade-rule shadow. They do not cover the target AI/combat/quest/dialog/
-UI domains or performance budgets.
+core shop, core universe/orders, shared RNG/order replay, a 1000-NPC AI replay
+with p50/p99 budgets, live session (including movement and universe order
+queueing), live inventory, live trade, live trade-rule shadow and live state
+hash replay. They do not cover the target combat/quest/dialog/UI domains or
+memory/GC budgets.
 
 ## 2. Phase plan and status
 
@@ -60,7 +61,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, demand and stage; no assortment generation, theft, quests or rewards |
-| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: snapshots, harness movement and live unit movement orders; AI/combat rules still C++ |
+| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 harness and movement orders pass; actual AI/combat rules still C++ |
 | **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
 | **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
 
@@ -168,6 +169,14 @@ The target rules:
 - use the same Lua version/build flags without JIT for deterministic runs;
 - replay metadata includes API version, script hash and seed.
 
+Implemented mapping: `vangers.rng.legacy_*` and `vangers.rng.legacy(name)`
+reproduce the original 31-bit `RND()` update and zero/limit behavior. A ported
+domain sets the captured `RNDVAL` with `legacy_set_state` and consumes its named
+stream in the original call order. Shop price (`RND(3)`, `RND(2)`) and stock
+(`RND(5)`) are mapped and covered by `core_rng` and `script_engine`; the live
+bridge exposes `vangers.game.state_hash()` and `script_live_replay` compares
+per-tick hashes, script state, RNG state and world snapshots.
+
 UI/dialog streams may be separate if they cannot affect world state. Any
 accepted behavior change must update golden tests explicitly.
 
@@ -190,10 +199,10 @@ accepted behavior change must update golden tests explicitly.
 | Unit C++ | bindings, handles, commands, save, sandbox limits | runtime/host/live/core tests exist |
 | Unit Lua | pure rules, AI decisions, data parsers | small parity rules only |
 | Golden/characterization | prices, damage, assortment, phrases, UI states | trade/data shadow and probe; no combat/dialog/UI |
-| Replay/differential | C++ vs Lua over recorded inputs/seeds | headless byte-identical replay; no C++/Lua domain differential |
+| Replay/differential | C++ vs Lua over recorded inputs/seeds | headless byte-identical replay; live state-hash replay; legacy shop RNG call order; no C++/Lua differential for combat/quests |
 | Integration | new game, escave, shop, combat, death, save/load | headless harness and live smoke; not full game |
 | UI | screen scenarios, focus/hotkeys, reference screenshots | none |
-| Performance | p50/p99, memory, GC pauses, binary/assets | no p99 budget harness |
+| Performance | p50/p99, memory, GC pauses, binary/assets | 1000-NPC tick p50/p99 harness; no memory/GC or full-scene budget harness |
 | Platform smoke | Windows/Linux/macOS/Android/Emscripten | Windows builds verified here |
 | Fuzz | random handles/commands/data; no crash/UB | none |
 

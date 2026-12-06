@@ -230,7 +230,7 @@ in `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
 | Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
 | Commands | generic validated command queue | host-specific item/trade/stage commands | `vangers.commands` and domain commands | 2-5 |
 | Persistence | schema/version hooks, RNG state, timers | `VSS1` values + headless world save | schema hooks, RNG/timer serialization, live save | 2/4 |
-| RNG/replay | all domains deterministic, replay hashes | named streams; headless byte-identical replay | live replay, script hash, domain golden sets | 2-5 |
+| RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
 | Diagnostics | profiler, trace, console, metrics | C++ `ScriptStats` only | Lua profiler/console/metrics API | 2 |
 | Mods | manifests, per-mod isolation, disable on error | none | mod loader and API compatibility checks | 6/7 |
 | Platform/CI | Windows/Linux/macOS/Android/Emscripten | Windows MSYS2/MSVC verified in this workspace | Linux/macOS/Android/Emscripten smoke | 1/7 |
@@ -371,14 +371,14 @@ branch, not the desired end state.
 **Current:**
 
 - live/headless actor snapshots and tick events;
-- a direct headless `move` command for harness tests.
+- a direct headless `move` command for harness tests;
+- a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders.
 
 **Missing:**
 
 - perception queries, target selection, route requests, mode changes;
 - NPC state machines, reactions, trade/escape/attack decisions;
-- navigation command interface (C++ keeps A*, raycast and passability);
-- 1000-NPC replay and p99 budgets.
+- navigation command interface (C++ keeps A*, raycast and passability).
 
 **Status:** `planned`. **Phase:** 5.
 
@@ -606,8 +606,8 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/mech trade/stage/movement/unit-state slices |
-| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/mech trade/stage/movement/unit-state slices, live state-hash replay, 1000-NPC replay/p99 harness |
+| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 

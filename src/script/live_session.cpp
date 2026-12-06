@@ -1,5 +1,6 @@
 #include "live_session.h"
 
+#include "core/state_hash.h"
 #include "gameplay_hooks.h"
 #include "script_host.h"
 
@@ -118,6 +119,26 @@ int LuaGameTick(lua_State *L) {
 		return luaL_error(L, "vangers.game is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(session->CurrentTick()));
+	return 1;
+}
+
+std::string HashToHex(std::uint64_t value) {
+	static const char digits[] = "0123456789abcdef";
+	std::string text(16, '0');
+	for (int i = 0; i < 16; ++i) {
+		text[15 - i] = digits[value & 0xfu];
+		value >>= 4;
+	}
+	return text;
+}
+
+int LuaGameStateHash(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	const std::string text = HashToHex(session->StateHash());
+	lua_pushlstring(L, text.data(), text.size());
 	return 1;
 }
 
@@ -442,6 +463,50 @@ int LuaGameShop(lua_State *L) {
 	return 1;
 }
 
+void HashCommandResult(core::StateHasher &hash, const LiveCommandResult &result) {
+	hash.AddInt(static_cast<int>(result.command.type));
+	hash.AddUInt32(result.command.actor_id);
+	hash.AddString(result.command.item);
+	hash.AddString(result.command.mech);
+	hash.AddInt(result.command.count);
+	hash.AddInt(result.command.x);
+	hash.AddInt(result.command.y);
+	hash.AddString(result.command.target);
+	hash.AddBool(result.applied);
+	hash.AddString(result.error);
+}
+
+void HashMechList(core::StateHasher &hash, const std::vector<LiveShopMech> &mechs) {
+	hash.AddUInt32(static_cast<std::uint32_t>(mechs.size()));
+	for (const LiveShopMech &mech : mechs) {
+		hash.AddString(mech.name);
+		hash.AddInt(mech.type);
+		hash.AddInt(mech.price);
+		hash.AddInt(mech.sell_price);
+		hash.AddInt(mech.variant);
+		hash.AddInt(mech.param1);
+		hash.AddInt(mech.param2);
+		hash.AddBool(mech.current);
+	}
+}
+
+void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
+	hash.AddBool(shop.open);
+	hash.AddString(shop.town);
+
+	hash.AddUInt32(static_cast<std::uint32_t>(shop.items.size()));
+	for (const LiveShopItem &item : shop.items) {
+		hash.AddString(item.name);
+		hash.AddInt(item.price);
+		hash.AddInt(item.sell_price);
+		hash.AddInt(item.param1);
+		hash.AddInt(item.param2);
+	}
+
+	HashMechList(hash, shop.mechs);
+	HashMechList(hash, shop.owned_mechs);
+}
+
 } // namespace
 
 LiveScriptSession::LiveScriptSession(std::string scripts_root, std::string data_root)
@@ -541,6 +606,45 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		return false;
 	}
 	return ApplyCommands();
+}
+
+std::uint64_t LiveScriptSession::StateHash() {
+	if (!initialized_) {
+		return 0;
+	}
+
+	core::StateHasher hash;
+	hash.AddUInt64(tick_);
+
+	hash.AddUInt32(static_cast<std::uint32_t>(actors_.size()));
+	for (const auto &entry : actors_) {
+		core::HashActor(hash, entry.second);
+	}
+
+	HashLiveShop(hash, shop_);
+
+	hash.AddUInt32(static_cast<std::uint32_t>(command_results_.size()));
+	for (const LiveCommandResult &result : command_results_) {
+		HashCommandResult(hash, result);
+	}
+
+	std::string state;
+	std::string error;
+	if (engine_.SaveState(&state, &error)) {
+		hash.AddBool(true);
+		hash.AddString(state);
+	} else {
+		hash.AddBool(false);
+		hash.AddString(error);
+	}
+
+	const auto streams = engine_.RandomStreams();
+	hash.AddUInt32(static_cast<std::uint32_t>(streams.size()));
+	for (const auto &stream : streams) {
+		hash.AddString(stream.first);
+		hash.AddUInt32(stream.second);
+	}
+	return hash.Value();
 }
 
 bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::string *error) {
@@ -669,6 +773,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameTick, 1);
 	lua_setfield(L, -2, "tick");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameStateHash, 1);
+	lua_setfield(L, -2, "state_hash");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameShop, 1);

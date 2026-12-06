@@ -192,24 +192,44 @@ loaded world, and missing stages default to zero. See
 
 `core::NextRandom` and `core::RandomSeedForName` in `src/core/rng.*` are the
 single xorshift/FNV implementation used by `vangers.rng` and renderer-free
-callers. Named streams remain independent; `vangers.save` can persist each
-stream state for replay. `core_rng` guards fixed vectors, and `script_replay`
+callers. `core::LegacyNextRandom`/`core::LegacyRandom` reproduce the original
+31-bit `RND()` state update, including the `RND(0)` behavior and the absorbing
+zero state, so migrated domains can keep the legacy call order. Named modern
+and legacy streams remain independent; `vangers.save` can persist each modern
+stream state for replay. `core_rng` guards fixed vectors, `script_engine`
+checks that Lua and C++ produce the same legacy sequence, and `script_replay`
 checks that a saved RNG state and RNG-driven order commands continue
 byte-identically after restore.
+
+## State hashes and scale
+
+`src/core/state_hash.*` provides a stable FNV-1a 64-bit hasher and helpers for
+actors, inventories and shops. `Universe::StateHash()` covers worlds, towns,
+passages, shops, actors and pending orders; `LiveScriptSession::StateHash()`
+covers the live snapshot, command results, script save data and RNG streams.
+Both are diagnostics for replay tests only.
+
+`core_universe_scale` replays 1000 NPCs for 180 ticks with RNG-driven AI orders
+through a 10-world passage graph. It compares every per-tick hash and the final
+state between two fresh runs, checks that a different seed changes the stream,
+and enforces p99/total tick budgets. On the current CI machine the 1000-NPC run
+is well under 5 ms p99; the test threshold is deliberately generous to catch
+algorithmic regressions rather than shared-runner noise.
 
 ## Build and test
 
 ```sh
-cmake --build build --target core_shop_test core_universe_test core_rng_test script_engine_test script_game_data_test script_headless_test script_replay_test
-ctest --test-dir build -R '^(core_shop|core_universe|core_rng|script_engine|script_game_data|script_headless|script_replay)$' --output-on-failure
+cmake --build build --target core_shop_test core_universe_test core_universe_scale_test core_rng_test script_engine_test script_game_data_test script_headless_test script_replay_test
+ctest --test-dir build -R '^(core_shop|core_universe|core_universe_scale|core_rng|script_engine|script_game_data|script_headless|script_replay)$' --output-on-failure
 ```
 
 `vangers_core` is built even when `VANGERS_SCRIPTING=OFF`.
 
 ## Next steps
 
-1. Add replay hashes for core shop/state changes.
+1. Add replay hashes for shop/price mutations initiated through the live bridge.
 2. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.
 3. Add headless per-instance inventory stacks and constructor mech variants.
-4. Add universe-level orders for sleeping/off-screen NPCs.
+4. Extend the legacy call-order map beyond shop price/stock and add differential
+   coverage for each migrated domain.

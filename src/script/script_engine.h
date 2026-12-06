@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "entity_handle.h"
 
@@ -87,6 +89,10 @@ class ScriptEngine {
 	// Clears named RNG streams. The next access reseeds each stream
 	// deterministically from its name; use on a new game/session.
 	void ResetRandomStreams();
+
+	// Sorted snapshot of named RNG stream states. Replay diagnostics use it to
+	// hash script randomness without changing save-state compatibility.
+	std::vector<std::pair<std::string, std::uint32_t>> RandomStreams() const;
 
 	// Serializes the data registered through `vangers.save` (primitives and
 	// nested tables only). Functions, userdata and threads are rejected.

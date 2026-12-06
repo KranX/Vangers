@@ -1,6 +1,7 @@
 #include "script/script_engine.h"
 
 #include "core/rng.h"
+#include "core/trade_rules.h"
 
 #include <cmath>
 #include <iostream>
@@ -335,6 +336,113 @@ int main() {
 		"core rng mapping b",
 		std::to_string(rng_b) + " != " + std::to_string(expected_b)
 	);
+
+	// Legacy RND call-order mapping: the original shop price word consumes
+	// RND(3) then RND(2). Both the flat and stream APIs must reproduce the
+	// legacy sequence from the same seed.
+	Check(
+		engine.LoadString(
+			"vangers.rng.legacy_set_state('shop.price', 42); "
+			"script_legacy_high = vangers.rng.legacy_int('shop.price', 3); "
+			"script_legacy_low = vangers.rng.legacy_int('shop.price', 2); "
+			"script_legacy_word = script_legacy_high * 65536 + script_legacy_low; "
+			"local stream = vangers.rng.legacy('shop.stream'); "
+			"stream:set_state(42); "
+			"script_legacy_stream_high = stream:int(3); "
+			"script_legacy_stream_low = stream:int(2); "
+			"vangers.rng.legacy_set_state('shop.zero', 0); "
+			"script_legacy_zero_state = vangers.rng.legacy_get_state('shop.zero'); "
+			"script_legacy_zero_draw = vangers.rng.legacy_int('shop.zero', 7)",
+			"legacy rng",
+			&error
+		),
+		"legacy rng API",
+		error
+	);
+
+	double legacy_high = 0;
+	double legacy_low = 0;
+	double legacy_word = 0;
+	double legacy_stream_high = 0;
+	double legacy_stream_low = 0;
+	double legacy_zero_state = 1;
+	double legacy_zero_draw = 1;
+	Check(
+		engine.EvaluateNumber("script_legacy_high", &legacy_high, &error),
+		"legacy high",
+		error
+	);
+	Check(engine.EvaluateNumber("script_legacy_low", &legacy_low, &error), "legacy low", error);
+	Check(engine.EvaluateNumber("script_legacy_word", &legacy_word, &error), "legacy word", error);
+	Check(
+		engine.EvaluateNumber("script_legacy_stream_high", &legacy_stream_high, &error),
+		"legacy stream high",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("script_legacy_stream_low", &legacy_stream_low, &error),
+		"legacy stream low",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("script_legacy_zero_state", &legacy_zero_state, &error),
+		"legacy zero state",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("script_legacy_zero_draw", &legacy_zero_draw, &error),
+		"legacy zero draw",
+		error
+	);
+
+	std::uint32_t legacy_state = 42;
+	const std::uint32_t expected_high = vangers::core::LegacyRandom(legacy_state, 3);
+	const std::uint32_t expected_low = vangers::core::LegacyRandom(legacy_state, 2);
+	Check(NearlyEqual(legacy_high, expected_high), "legacy rng mapping high");
+	Check(NearlyEqual(legacy_low, expected_low), "legacy rng mapping low");
+	Check(
+		NearlyEqual(legacy_word, vangers::core::MakePriceWord(expected_high, expected_low)),
+		"legacy shop price word"
+	);
+	Check(NearlyEqual(legacy_stream_high, expected_high), "legacy stream mapping high");
+	Check(NearlyEqual(legacy_stream_low, expected_low), "legacy stream mapping low");
+	Check(NearlyEqual(legacy_zero_state, 0.0), "legacy set_state preserves zero");
+	Check(NearlyEqual(legacy_zero_draw, 0.0), "legacy zero state stays zero");
+
+	Check(
+		engine.LoadString(
+			"script_legacy_final = vangers.rng.legacy_get_state('shop.price')",
+			"legacy final state",
+			&error
+		),
+		"read legacy final state",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("script_legacy_final", &value, &error),
+		"legacy final state value",
+		error
+	);
+	Check(
+		NearlyEqual(value, static_cast<double>(legacy_state)),
+		"legacy state after call order",
+		std::to_string(value)
+	);
+
+	error.clear();
+	Check(
+		!engine.LoadString("vangers.rng.legacy_int('shop.price', -1)", "legacy limit", &error),
+		"legacy rng rejects a negative limit"
+	);
+	Check(error.find("limit") != std::string::npos, "legacy limit error is reported", error);
+	error.clear();
+	Check(
+		!engine.LoadString(
+			"vangers.rng.legacy_set_state('shop.price', -1)", "legacy state", &error
+		),
+		"legacy rng rejects a negative state"
+	);
+	Check(error.find("state") != std::string::npos, "legacy state error is reported", error);
 
 	Check(
 		engine.EvaluateNumber("vangers.rng.float('script_float')", &value, &error),

@@ -62,3 +62,15 @@ function vangers.rules.trade.live_mech_net(shop)
 	end
 	return shop.mechs[1].price - owned.sell_price
 end
+
+-- Legacy price-word layout: the original shop calls RND(3) then RND(2) and
+-- stores (high << 16) + low. Lua ports consume the same order through
+-- vangers.rng.legacy so replay/differential tests keep the sequence.
+function vangers.rules.trade.price_word(high, low)
+	return high * 65536 + low
+end
+
+-- Legacy stock roll: 4 + RND(5) + 4. The caller passes the RND(5) result.
+function vangers.rules.trade.stock_quantity(random_offset)
+	return 4 + random_offset + 4
+end

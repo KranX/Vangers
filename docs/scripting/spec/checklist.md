@@ -148,7 +148,7 @@ Rules:
 | AI-07 | Fly farmer state machine | `[ ]` | `uvsFlyFarmer` | `scripts/universe/fly_farmer.lua` | planned | 5 |
 | AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |
 | AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
-| AI-10 | 1000-NPC replay and AI p99 budget | `[ ]` | none | replay harness | planned | 5/7 |
+| AI-10 | 1000-NPC replay and AI p99 budget | `[x]` | `core::Universe` orders + shared RNG | replay harness | `core_universe_scale` | 5/7 |
 
 ## G. Player, combat, devices and sensors
 
@@ -239,9 +239,9 @@ Rules:
 | SAVE-06 | Live script state persistence | `[ ]` | none | game save integration | planned | 4/7 |
 | SAVE-07 | Replay metadata: API version, script hash, seed | `[ ]` | none | replay harness | planned | 2/7 |
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
-| RPL-02 | C++/Lua differential replay per domain | `[~]` | shared RNG core, live shadow rules | shadow/replay harness | `core_rng`, `script_live_shadow` | 3-5 |
-| RPL-03 | Live replay and state hash | `[ ]` | none | live replay | planned | 5/7 |
-| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | shared `core::rng`; legacy call order still C++ | `vangers.rng` mapping | `core_rng`, `script_engine`, `script_replay` | 3-5 |
+| RPL-02 | C++/Lua differential replay per domain | `[~]` | shared RNG core, live shadow/replay rules | shadow/replay harness | `core_rng`, `script_live_shadow`, `script_live_replay` | 3-5 |
+| RPL-03 | Live replay and state hash | `[x]` | `LiveScriptSession::StateHash` | `vangers.game.state_hash` | `script_live_replay` | 5/7 |
+| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | `core::LegacyRandom` + Lua legacy streams; shop price/stock mapped | remaining domain call orders | `core_rng`, `script_engine`, `script_replay` | 3-5 |
 
 ## N. Mods and content pipeline
 
@@ -275,11 +275,11 @@ Rules:
 | TEST-01 | C++ unit tests for engine, host, handles, commands, save | `[x]` | `tests/script_engine_test` etc. | same | CTest | 1/2 |
 | TEST-02 | Data loader and shadow-rule tests | `[x]` | `tests/script_game_data_test`, `script_rule_shadow_test`, `script_live_shadow_test` | same | CTest | 2/3 |
 | TEST-03 | Headless integration, save/load and replay | `[x]` | `tests/script_headless_test`, `script_replay_test` | same | CTest | 3 |
-| TEST-04 | Live session, inventory, trade and movement tests | `[x]` | `tests/script_live_session_test`, `uvs_live_*` | same | CTest | 4 |
+| TEST-04 | Live session, inventory, trade, movement and replay tests | `[x]` | `tests/script_live_session_test`, `script_live_replay_test`, `uvs_live_*` | same | CTest | 4 |
 | TEST-05 | Unit tests for every Lua rule/domain | `[~]` | few parity rules | Lua test suite | partial | 3-6 |
-| TEST-06 | C++/Lua differential tests for every domain | `[~]` | shared RNG/replay and live trade shadow tests | shadow/replay harness | `core_rng`, `script_replay`, `script_live_shadow` | 3-5 |
+| TEST-06 | C++/Lua differential tests for every domain | `[~]` | shared RNG/replay, live shadow and live replay tests | shadow/replay harness | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
-| TEST-08 | p50/p99/memory/GC benchmark suite | `[ ]` | none | benchmark harness | planned | 7 |
+| TEST-08 | p50/p99/memory/GC benchmark suite | `[~]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale` | 7 |
 | TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
 | TEST-10 | Fuzz tests for handles/commands/data | `[ ]` | none | fuzz harness | planned | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[~]` | Windows CTest | full CI | partial | 1/7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **56 done**, **26 partial**, **101
+At the snapshot date the checklist has **58 done**, **27 partial**, **98
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -331,11 +331,13 @@ change.
 - **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, live snapshots/item commands/trade/stage, live and
-  headless mech trade, off-screen NPC universe travel/town orders, basic tests;
+  headless mech trade, off-screen NPC universe travel/town orders, live replay
+  state hashes, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
-  commands, persistence schema, replay/differential coverage, rules/data,
-  universe transitions, economy/quests, player/combat snapshots, live bridge,
-  live unit movement and travel orders, live mech state snapshots, platform CI;
+  commands, persistence schema, replay/differential coverage, legacy RND
+  call-order mapping, rules/data, universe transitions, economy/quests,
+  player/combat snapshots, live bridge, live unit movement and travel orders,
+  live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;

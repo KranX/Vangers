@@ -2,6 +2,8 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
+#include "core/trade_rules.h"
+
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -45,6 +47,31 @@ int main() {
 	Check(host.Load("rules/items.lua", &error), "load item rules", error);
 	Check(host.Load("rules/mechs.lua", &error), "load mech rules", error);
 	Check(host.Load("rules/trade.lua", &error), "load trade rules", error);
+
+	// Legacy shop call-order helpers must match the extracted C++ formulas.
+	double helper_value = 0;
+	Check(
+		engine.EvaluateNumber(
+			"vangers.rules.trade.price_word(2, 1)", &helper_value, &error
+		),
+		"lua price word",
+		error
+	);
+	Check(
+		NearlyEqual(helper_value, vangers::core::MakePriceWord(2, 1)),
+		"price word shadow"
+	);
+	Check(
+		engine.EvaluateNumber(
+			"vangers.rules.trade.stock_quantity(3)", &helper_value, &error
+		),
+		"lua stock quantity",
+		error
+	);
+	Check(
+		NearlyEqual(helper_value, vangers::core::StockQuantity(3)),
+		"stock quantity shadow"
+	);
 
 	// First migrated rule: item stowage. C++ and Lua must agree for every
 	// item in the data set.

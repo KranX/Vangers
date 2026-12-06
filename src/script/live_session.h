@@ -125,6 +125,11 @@ class LiveScriptSession {
 	std::uint64_t CurrentTick() const noexcept {
 		return tick_;
 	}
+
+	// Deterministic hash of the published live state: tick, actors, shop,
+	// command results and the script engine's saved data/RNG streams. Replay
+	// harnesses compare it tick by tick; it is not a gameplay input.
+	std::uint64_t StateHash();
 	ScriptEngine &Engine() noexcept {
 		return engine_;
 	}

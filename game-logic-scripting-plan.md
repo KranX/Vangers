@@ -1163,13 +1163,22 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   сохранение RNG-состояний в `vangers.save`, восстановление и replay
   RNG-зависимых заказов. `script_live_shadow` сверяет live-снимок магазина с
   Lua trade-правилами.
+- [x] Legacy `RND()` и state hash: `core::LegacyRandom` повторяет 31-битный
+  xorshift, `vangers.rng.legacy_*`/`legacy(name)` дают те же значения и
+  сохраняют нулевое состояние; порядок `RND(3)`/`RND(2)` для price word и
+  `RND(5)` для stock проверяется `core_rng` и `script_engine`.
+  `vangers.game.state_hash()` и `LiveScriptSession::StateHash()` покрывают
+  tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
+  `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
+  180 тиков, p50/p99 и два независимых replay.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`,
-  `script_live_session`, `uvs_live_inventory`, `uvs_live_trade`; проходят на
-  MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и MSVC.
+  `core_universe_scale`, `script_live_session`, `script_live_replay`,
+  `uvs_live_inventory`, `uvs_live_trade`; проходят на MSYS2 и MSVC. Полная
+  сборка `vangers` проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
@@ -1186,9 +1195,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 Следующие шаги (не сделано):
 
 - [ ] Off-screen `move`/waypoint-заказы и полноценные AI-решения для NPC.
-- [ ] Полноценный live replay/state hash, 1000-NPC harness и differential по
-  остальным доменам; сопоставление legacy `RND()` call order с именованными
-  потоками.
+- [ ] Сопоставление legacy `RND()` call order для остальных доменов
+  (ассортимент, пассажиры, loot, стартовые мехи) и differential-тесты по ним.
+- [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.

@@ -162,6 +162,10 @@ class Universe {
 		return orders_;
 	}
 
+	// Deterministic hash of the full universe state, including pending orders.
+	// Used by replay/scale harnesses; it is not part of gameplay.
+	std::uint64_t StateHash() const noexcept;
+
   private:
 	bool FindRoute(
 		std::string_view from,

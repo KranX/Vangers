@@ -354,12 +354,16 @@ to the Lua path. The current examples are:
 
 - `scripts/rules/items.lua` — item stowage;
 - `scripts/rules/mechs.lua` — mech durability;
-- `scripts/rules/trade.lua` — price lookup and affordability.
+- `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
+  call-order helpers.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.
 `script_live_shadow` feeds the prepared live shop/ActorState snapshot through
 the Lua trade rules and compares them with the C++ reference values.
+`script_live_replay` runs a live session twice with RNG-driven commands and
+compares per-tick `vangers.game.state_hash()` values, script state and world
+snapshots.
 
 ### 10.2 Focused test commands
 
@@ -373,11 +377,11 @@ ctest --test-dir build -R '^(script_engine|script_host|script_command|script_han
 # Data and shadow rules
 ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow)$'
 
-# Headless world and RNG/order replay
-ctest --test-dir build -R '^(script_headless|script_replay|core_rng|core_universe)$'
+# Headless world, RNG/order replay and scale
+ctest --test-dir build -R '^(script_headless|script_replay|core_rng|core_universe|core_universe_scale)$'
 
-# Live session and live trade helpers
-ctest --test-dir build -R '^(script_live_session|uvs_live_inventory|uvs_live_trade)$'
+# Live session, replay and live trade helpers
+ctest --test-dir build -R '^(script_live_session|script_live_replay|uvs_live_inventory|uvs_live_trade)$'
 ```
 
 ### 10.3 Real-data probe
@@ -403,7 +407,14 @@ For headless changes, verify:
 - named RNG streams, saved stream states and RNG-driven order commands replay
   identically (`script_replay`);
 - the Lua RNG sequence matches the shared `core::rng` implementation
-  (`script_engine`, `core_rng`).
+  (`script_engine`, `core_rng`);
+- legacy `RND()` call orders use `vangers.rng.legacy` streams and match
+  `core::LegacyRandom` from the same state (`script_engine`, `core_rng`);
+- live sessions fed the same snapshots and scripts produce the same
+  `vangers.game.state_hash()` sequence, script state and world state
+  (`script_live_replay`);
+- 1000-NPC AI/order replay is hash-identical across fresh runs and stays inside
+  the p99/total budgets (`core_universe_scale`).
 
 ### 10.5 Live smoke test
 

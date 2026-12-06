@@ -43,6 +43,7 @@ struct EngineState {
 	int next_timer_id = 1;
 
 	std::unordered_map<std::string, std::uint32_t> rng_streams;
+	std::unordered_map<std::string, std::uint32_t> legacy_rng_streams;
 };
 
 EngineState *StateFromLua(lua_State *L) {
@@ -423,6 +424,168 @@ int RngStream(lua_State *L) {
 
 	lua_pushlstring(L, name, length);
 	lua_pushcclosure(L, RngStreamSetState, 1);
+	lua_setfield(L, -2, "set_state");
+
+	return 1;
+}
+
+std::uint32_t &LegacyRandomStream(EngineState *state, const char *name, std::size_t length) {
+	const std::string key(name, length);
+	auto found = state->legacy_rng_streams.find(key);
+	if (found == state->legacy_rng_streams.end()) {
+		const auto inserted = state->legacy_rng_streams.emplace(
+			key, vangers::core::LegacySeedForName(key)
+		);
+		found = inserted.first;
+	}
+	return found->second;
+}
+
+std::uint32_t &LegacyStreamFromUpvalue(lua_State *L, EngineState *state) {
+	std::size_t length = 0;
+	const char *name = lua_tolstring(L, lua_upvalueindex(1), &length);
+	if (name == nullptr) {
+		luaL_error(L, "legacy rng stream name is unavailable");
+	}
+	return LegacyRandomStream(state, name, length);
+}
+
+int RngLegacyInt(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const lua_Integer raw_limit = luaL_checkinteger(L, 2);
+	if (raw_limit < 0 || raw_limit > 0xffffffffLL) {
+		return luaL_error(L, "legacy rng limit must be 0..2^32-1");
+	}
+	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	lua_pushinteger(
+		L,
+		static_cast<lua_Integer>(
+			vangers::core::LegacyRandom(stream, static_cast<std::uint32_t>(raw_limit))
+		)
+	);
+	return 1;
+}
+
+int RngLegacyFloat(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	const std::uint32_t value = vangers::core::LegacyNextRandom(stream);
+	lua_pushnumber(L, static_cast<lua_Number>(value) / 2147483648.0);
+	return 1;
+}
+
+int RngLegacyGetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	lua_pushinteger(L, static_cast<lua_Integer>(stream));
+	return 1;
+}
+
+int RngLegacySetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	const lua_Integer value = luaL_checkinteger(L, 2);
+	if (value < 0 || value > 0xffffffffLL) {
+		return luaL_error(L, "legacy rng state must be 0..2^32-1");
+	}
+	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	stream = static_cast<std::uint32_t>(value);
+	return 0;
+}
+
+int RngLegacyStreamInt(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	const lua_Integer raw_limit = luaL_checkinteger(L, 2);
+	if (raw_limit < 0 || raw_limit > 0xffffffffLL) {
+		return luaL_error(L, "legacy rng limit must be 0..2^32-1");
+	}
+	std::uint32_t &stream = LegacyStreamFromUpvalue(L, state);
+	lua_pushinteger(
+		L,
+		static_cast<lua_Integer>(
+			vangers::core::LegacyRandom(stream, static_cast<std::uint32_t>(raw_limit))
+		)
+	);
+	return 1;
+}
+
+int RngLegacyStreamFloat(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::uint32_t &stream = LegacyStreamFromUpvalue(L, state);
+	const std::uint32_t value = vangers::core::LegacyNextRandom(stream);
+	lua_pushnumber(L, static_cast<lua_Number>(value) / 2147483648.0);
+	return 1;
+}
+
+int RngLegacyStreamGetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	std::uint32_t &stream = LegacyStreamFromUpvalue(L, state);
+	lua_pushinteger(L, static_cast<lua_Integer>(stream));
+	return 1;
+}
+
+int RngLegacyStreamSetState(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	const lua_Integer value = luaL_checkinteger(L, 2);
+	if (value < 0 || value > 0xffffffffLL) {
+		return luaL_error(L, "legacy rng state must be 0..2^32-1");
+	}
+	std::uint32_t &stream = LegacyStreamFromUpvalue(L, state);
+	stream = static_cast<std::uint32_t>(value);
+	return 0;
+}
+
+int RngLegacyStream(lua_State *L) {
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+
+	lua_newtable(L);
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngLegacyStreamInt, 1);
+	lua_setfield(L, -2, "int");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngLegacyStreamFloat, 1);
+	lua_setfield(L, -2, "float");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngLegacyStreamGetState, 1);
+	lua_setfield(L, -2, "get_state");
+
+	lua_pushlstring(L, name, length);
+	lua_pushcclosure(L, RngLegacyStreamSetState, 1);
 	lua_setfield(L, -2, "set_state");
 
 	return 1;
@@ -951,6 +1114,16 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_setfield(impl_->L, -2, "set_state");
 	lua_pushcfunction(impl_->L, RngStream);
 	lua_setfield(impl_->L, -2, "stream");
+	lua_pushcfunction(impl_->L, RngLegacyInt);
+	lua_setfield(impl_->L, -2, "legacy_int");
+	lua_pushcfunction(impl_->L, RngLegacyFloat);
+	lua_setfield(impl_->L, -2, "legacy_float");
+	lua_pushcfunction(impl_->L, RngLegacyGetState);
+	lua_setfield(impl_->L, -2, "legacy_get_state");
+	lua_pushcfunction(impl_->L, RngLegacySetState);
+	lua_setfield(impl_->L, -2, "legacy_set_state");
+	lua_pushcfunction(impl_->L, RngLegacyStream);
+	lua_setfield(impl_->L, -2, "legacy");
 	lua_setfield(impl_->L, -2, "rng");
 
 	lua_newtable(impl_->L);
@@ -980,6 +1153,7 @@ void ScriptEngine::Shutdown() {
 	impl_->current_instructions = 0;
 	impl_->tick = 0;
 	impl_->rng_streams.clear();
+	impl_->legacy_rng_streams.clear();
 	impl_->stats.memory_used = 0;
 }
 
@@ -1213,6 +1387,25 @@ void ScriptEngine::ClearTimers() {
 
 void ScriptEngine::ResetRandomStreams() {
 	impl_->rng_streams.clear();
+	impl_->legacy_rng_streams.clear();
+}
+
+std::vector<std::pair<std::string, std::uint32_t>> ScriptEngine::RandomStreams() const {
+	std::vector<std::pair<std::string, std::uint32_t>> streams;
+	if (!impl_->initialized) {
+		return streams;
+	}
+	streams.reserve(impl_->rng_streams.size() + impl_->legacy_rng_streams.size());
+	for (const auto &entry : impl_->rng_streams) {
+		streams.emplace_back(entry.first, entry.second);
+	}
+	for (const auto &entry : impl_->legacy_rng_streams) {
+		streams.emplace_back("legacy:" + entry.first, entry.second);
+	}
+	std::sort(streams.begin(), streams.end(), [](const auto &left, const auto &right) {
+		return left.first < right.first;
+	});
+	return streams;
 }
 
 bool ScriptEngine::SaveState(std::string *data, std::string *error) {

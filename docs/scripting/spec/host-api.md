@@ -233,6 +233,46 @@ Rules:
 - `ResetRandomStreams()` clears all streams; the next access reseeds each
   stream from its name.
 
+### Legacy `RND()` compatibility
+
+Legacy gameplay code calls the original 31-bit `RND()` generator directly. When
+a domain is ported to Lua, it must consume the same number of values in the same
+order, otherwise a seeded replay diverges. The legacy API mirrors the original
+algorithm exactly:
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.rng.legacy_int(name, limit)` | integer in `0 .. limit-1`, or `0` when `limit == 0` | advance and reduce a legacy stream |
+| `vangers.rng.legacy_float(name)` | number in `[0, 1)` | legacy state divided by `2^31` |
+| `vangers.rng.legacy_get_state(name)` | integer `0 .. 2^32-1` | read the raw legacy state |
+| `vangers.rng.legacy_set_state(name, value)` | nothing | write the raw legacy state |
+| `vangers.rng.legacy(name)` | table | bound legacy stream object |
+
+Rules:
+
+- The legacy algorithm advances the state even for `RND(0)`, then returns zero.
+  `legacy_int(name, 0)` preserves that behavior.
+- Zero is a valid absorbing legacy state. `legacy_set_state(name, 0)` is not
+  normalized, unlike the modern `set_state`.
+- Seed a ported domain with the original `RNDVAL` through
+  `legacy_set_state`. Do not mix modern and legacy draws on the same name; they
+  use separate stream maps.
+- A legacy stream is created on first use and seeded from a 31-bit FNV-1a hash
+  of its name. Name streams per domain (`shop.price`, `shop.stock`, `ai.start`)
+  so call-order changes stay local.
+- The bound object exposes `int(limit)`, `float()`, `get_state()` and
+  `set_state(value)`. Its methods use colon syntax.
+
+Call-order mapping:
+
+| Domain | Legacy order | Named stream | Lua |
+| --- | --- | --- | --- |
+| Shop price word | `RND(3)`, `RND(2)` | `shop.price` | `local rnd = vangers.rng.legacy("shop.price"); local word = vangers.rules.trade.price_word(rnd:int(3), rnd:int(2))` |
+| Shop stock | `RND(5)` | `shop.stock` | `vangers.rules.trade.stock_quantity(rnd:int(5))` |
+
+The table grows as domains migrate. The exact C++ sequence is covered by
+`core_rng` and the Lua/C++ call-order mapping by `script_engine`.
+
 ### Bound stream object
 
 ```lua

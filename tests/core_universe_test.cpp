@@ -131,6 +131,14 @@ int main() {
 	Check(!universe.OrderTravel(99, "Beta", &error), "travel with unknown actor");
 	Check(error.find("actor") != std::string::npos, "unknown actor error", error);
 
+	// State hash is stable for identical state and includes pending orders.
+	const std::uint64_t before_hash = universe.StateHash();
+	Check(before_hash == universe.StateHash(), "state hash is stable");
+	Check(universe.OrderMove(7, 9, 9, &error), "queue hash order", error);
+	Check(universe.StateHash() != before_hash, "pending order changes state hash");
+	Check(universe.AdvanceOrders(&error), "advance hash order", error);
+	Check(universe.StateHash() != before_hash, "actor change alters state hash");
+
 	// Removing an actor drops its pending order instead of blocking the queue.
 	Check(universe.OrderMove(7, 1, 2, &error), "queue removable order", error);
 	Check(universe.RemoveActor(7), "remove actor");

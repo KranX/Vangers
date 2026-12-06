@@ -233,6 +233,21 @@ TARGET_LINK_LIBRARIES(core_rng_test PRIVATE
 
 ADD_TEST(NAME core_rng COMMAND core_rng_test)
 
+ADD_EXECUTABLE(core_universe_scale_test
+	core_universe_scale_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(core_universe_scale_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_LINK_LIBRARIES(core_universe_scale_test PRIVATE
+	vangers_core
+)
+
+ADD_TEST(NAME core_universe_scale COMMAND core_universe_scale_test)
+SET_TESTS_PROPERTIES(core_universe_scale PROPERTIES TIMEOUT 60)
+
 IF(VANGERS_SCRIPTING)
 	ADD_EXECUTABLE(script_engine_test
 		script_engine_test.cpp
@@ -423,6 +438,25 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_live_shadow COMMAND script_live_shadow_test)
+
+	ADD_EXECUTABLE(script_live_replay_test
+		script_live_replay_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_live_replay_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_live_replay_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_live_replay_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_live_replay COMMAND script_live_replay_test)
 
 	ADD_EXECUTABLE(script_data_probe
 		script_data_probe.cpp
