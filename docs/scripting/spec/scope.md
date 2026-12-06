@@ -304,7 +304,7 @@ branch, not the desired end state.
 - headless buy/sell, mech buy/sell and bunch stage;
 - live item/mech buy/sell, item/mech restock and `set_stage` on prepared ActInt
   lists;
-- stock quantity, poponka index, world item count/placement and
+- stock plan, stock quantity, poponka index, world item count/placement and
   tabutask/passenger offer rules shared by `core/shop_rules`,
   `core/world_item_rules`, `scripts/universe/shop.lua` and
   `scripts/universe/world_items.lua`;
@@ -320,10 +320,10 @@ branch, not the desired end state.
 
 **Missing:**
 
-- full assortment generation (item/list creation and live state mutation
-  remain), steal/delivery UI flow (theft formulas are extracted), quest state
-  machines, quest UI, full reward/rating flow (tabutask kill/luck, cult-game
-  reward and rating-promotion formulas are extracted);
+- full assortment generation (live object creation remains), steal/delivery
+  UI flow (theft formulas are extracted), quest state machines, quest UI, full
+  reward/rating flow (tabutask kill/luck, cult-game reward and rating-promotion
+  formulas are extracted);
 - live mech assortment generation (restock only clones existing entries);
 - safe mixing of script trade and manual dragging;
 - full shop panel/UI flow;

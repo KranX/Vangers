@@ -43,6 +43,37 @@ std::string Boolean(bool value) {
 	return value ? "true" : "false";
 }
 
+long long PlanHash(const std::vector<vangers::core::ShopStockEntry> &plan) {
+	constexpr long long kMod = 1000000007;
+	long long hash = static_cast<long long>(plan.size());
+	for (const vangers::core::ShopStockEntry &entry : plan) {
+		hash = (hash * 131 + entry.type) % kMod;
+		hash = (hash * 131 + entry.param1) % kMod;
+		hash = (hash * 131 + entry.param2) % kMod;
+	}
+	return hash;
+}
+
+std::string PlanHashExpression(const std::string &requests) {
+	return "(function() local requests = " + requests +
+		" local plan = vangers.universe.shop.build_stock_plan(requests, %WORLD%, "
+		"%MAX%, %ID%) local h = #plan for i = 1, #plan do h = (h * 131 + "
+		"plan[i].type) % 1000000007 h = (h * 131 + plan[i].param1) % 1000000007 "
+		"h = (h * 131 + plan[i].param2) % 1000000007 end return h end)()";
+}
+
+std::string ReplaceToken(
+	std::string text,
+	const std::string &token,
+	const std::string &value
+) {
+	const std::size_t position = text.find(token);
+	if (position != std::string::npos) {
+		text.replace(position, token.size(), value);
+	}
+	return text;
+}
+
 } // namespace
 
 int main() {
@@ -205,6 +236,77 @@ int main() {
 			"passenger world item shadow " + Integer(world)
 		);
 	}
+
+	const int plan_types[] = {0, 1, 2};
+	const int plan_counts[] = {-1, 0, 1, 2, 4};
+	const int plan_worlds[] = {0, 1, 2};
+	const int plan_maxima[] = {-1, 0, 4, 8};
+	const int plan_ids[] = {-1, 0, 2};
+	for (int type : plan_types) {
+		for (int count : plan_counts) {
+			for (bool poponka : flags) {
+				for (int world : plan_worlds) {
+					for (int maximum : plan_maxima) {
+						for (int id : plan_ids) {
+							const std::vector<core::ShopStockRequest> requests = {
+								core::ShopStockRequest{type, count, poponka},
+							};
+							const auto expected = core::BuildShopStockPlan(
+								requests,
+								world,
+								maximum,
+								id
+							);
+							std::string expression = PlanHashExpression(
+								std::string("{{type=") + Integer(type) + ",count=" +
+								Integer(count) + ",poponka=" + Boolean(poponka) + "}}"
+							);
+							expression = ReplaceToken(
+								expression,
+								"%WORLD%",
+								Integer(world)
+							);
+							expression = ReplaceToken(
+								expression,
+								"%MAX%",
+								Integer(maximum)
+							);
+							expression = ReplaceToken(expression, "%ID%", Integer(id));
+							Check(
+								NumberIs(
+									engine,
+									expression,
+									static_cast<double>(PlanHash(expected))
+								),
+								"shop stock plan shadow " + Integer(type) + "/" +
+									Integer(count) + "/" + Boolean(poponka) + "/" +
+									Integer(world) + "/" + Integer(maximum) + "/" +
+									Integer(id)
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	const std::vector<core::ShopStockRequest> mixed_requests = {
+		core::ShopStockRequest{10, 2, false},
+		core::ShopStockRequest{20, 3, true},
+		core::ShopStockRequest{30, 1, false},
+	};
+	const auto mixed_expected = core::BuildShopStockPlan(mixed_requests, 2, 6, 3);
+	std::string mixed_expression = PlanHashExpression(
+		"{{type=10,count=2,poponka=false},{type=20,count=3,poponka=true},"
+		"{type=30,count=1,poponka=false}}"
+	);
+	mixed_expression = ReplaceToken(mixed_expression, "%WORLD%", "2");
+	mixed_expression = ReplaceToken(mixed_expression, "%MAX%", "6");
+	mixed_expression = ReplaceToken(mixed_expression, "%ID%", "3");
+	Check(
+		NumberIs(engine, mixed_expression, static_cast<double>(PlanHash(mixed_expected))),
+		"mixed shop stock plan shadow"
+	);
 
 	const int maxima[] = {0, 1, 2, 4, 10};
 	for (int maximum : maxima) {

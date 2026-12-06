@@ -5720,9 +5720,9 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 		GamerResult.toxick_buy *= (int)(GamerResult.toxick_buy < 0);
 	}
 
-	while (pt) {
-		int k = 0;
+	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
+	while (pt) {
 		if (NetworkON) {
 			n = uvsQuantity;
 
@@ -5746,26 +5746,30 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 		} else {
 			n = vangers::core::StockQuantity(RND(5));
 
-			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
+			if (pt->type == UVS_ITEM_TYPE::POPONKA)
 				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
 
-		for (i = 0; i < n; i++) {
-			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
-			pi->param1 = Pworld->gIndex << 16;
-
-			if (pt->type == UVS_ITEM_TYPE::POPONKA)
-				pi->param2 = k;
-
-			k = vangers::core::NextPoponkaIndex(k, uvsPoponkaID, DG_POPONKA_MAX);
-
-			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
-							pi -> param2 = RND(DG_POPONKA_MAX);
-							while(pi -> param2 == uvsPoponkaID)
-								pi -> param2 = RND(DG_POPONKA_MAX);
-						}*/
-		}
+		stock_requests.push_back(vangers::core::ShopStockRequest{
+			pt->type,
+			n,
+			pt->type == UVS_ITEM_TYPE::POPONKA
+		});
 		pt = (uvsTradeItem *)(pt->next);
+	}
+
+	const std::vector<vangers::core::ShopStockEntry> stock_plan =
+		vangers::core::BuildShopStockPlan(
+			stock_requests,
+			Pworld->gIndex,
+			DG_POPONKA_MAX,
+			uvsPoponkaID
+		);
+	for (const vangers::core::ShopStockEntry &entry : stock_plan) {
+		(pi = new uvsItem(entry.type))->link(Pshop->Pitem);
+		pi->param1 = entry.param1;
+		if (entry.param2 >= 0)
+			pi->param2 = entry.param2;
 	}
 #ifdef ALL_ITEM_IN_SHOP
 	if (1) {
@@ -5861,9 +5865,9 @@ void uvsSpot::add_goods_to_shop(void) {
 		GamerResult.poponka_buy *= (int)(GamerResult.poponka_buy < 0);
 	}
 
-	while (pt) {
-		int k = 0;
+	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
+	while (pt) {
 		if (NetworkON) {
 			n = uvsQuantity;
 			if (n > 32)
@@ -5880,27 +5884,31 @@ void uvsSpot::add_goods_to_shop(void) {
 		} else {
 			n = vangers::core::StockQuantity(RND(5));
 
-			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
+			if (pt->type == UVS_ITEM_TYPE::POPONKA)
 				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
 
-		for (i = 0; i < n; i++) {
-			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
-			pi->param1 = Pworld->gIndex << 16;
-
-			if (pt->type == UVS_ITEM_TYPE::POPONKA)
-				pi->param2 = k;
-
-			k = vangers::core::NextPoponkaIndex(k, uvsPoponkaID, DG_POPONKA_MAX);
-
-			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
-							pi -> param2 = RND(DG_POPONKA_MAX);
-							while(pi -> param2 == uvsPoponkaID)
-								pi -> param2 = RND(DG_POPONKA_MAX);
-						}*/
-		}
+		stock_requests.push_back(vangers::core::ShopStockRequest{
+			pt->type,
+			n,
+			pt->type == UVS_ITEM_TYPE::POPONKA
+		});
 		pt = (uvsTradeItem *)(pt->next);
 	} //  end while
+
+	const std::vector<vangers::core::ShopStockEntry> stock_plan =
+		vangers::core::BuildShopStockPlan(
+			stock_requests,
+			Pworld->gIndex,
+			DG_POPONKA_MAX,
+			uvsPoponkaID
+		);
+	for (const vangers::core::ShopStockEntry &entry : stock_plan) {
+		(pi = new uvsItem(entry.type))->link(Pshop->Pitem);
+		pi->param1 = entry.param1;
+		if (entry.param2 >= 0)
+			pi->param2 = entry.param2;
+	}
 
 #ifdef ALL_ITEM_IN_SHOP
 	const bool all_items = true;

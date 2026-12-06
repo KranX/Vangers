@@ -1,6 +1,8 @@
 #ifndef VANGERS_CORE_SHOP_RULES_H
 #define VANGERS_CORE_SHOP_RULES_H
 
+#include <vector>
+
 namespace vangers::core {
 
 // Poponka is a special bottle set: all bottles except the one reserved by the
@@ -63,6 +65,31 @@ enum PassengerWorldItem : int {
 };
 
 int PassengerItemForWorld(int world);
+
+// Resolved trade-list stock before the live shop creates uvsItem objects.
+struct ShopStockRequest {
+	int type = 0;
+	int count = 0;
+	bool poponka = false;
+};
+
+// One generated shop item. `param2` is -1 when the item table default must be
+// preserved; poponka bottles carry their sequential bottle id instead.
+struct ShopStockEntry {
+	int type = 0;
+	int param1 = 0;
+	int param2 = -1;
+};
+
+// Expands per-trade-item quantities into item entries. `param1` receives the
+// world index in the high word; poponka entries get sequential param2 values,
+// skipping the reserved bottle id.
+std::vector<ShopStockEntry> BuildShopStockPlan(
+	const std::vector<ShopStockRequest> &requests,
+	int world_index,
+	int poponka_max,
+	int poponka_id
+);
 
 } // namespace vangers::core
 

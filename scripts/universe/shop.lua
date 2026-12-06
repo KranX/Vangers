@@ -36,6 +36,40 @@ function shop.next_poponka_index(index, skip, poponka_max)
 	return index
 end
 
+-- Expands per-trade-item quantities into item entries. param1 receives the
+-- world index in the high word; poponka entries get sequential param2 values,
+-- skipping the reserved bottle id. Requests are `{type=..., count=...,
+-- poponka=...}`; non-poponka entries use param2 = -1 to preserve the item
+-- table default.
+function shop.build_stock_plan(requests, world_index, poponka_max, poponka_id)
+	assert(type(requests) == "table", "requests must be a table")
+	assert(math.type(world_index) == "integer", "world index must be an integer")
+	assert(math.type(poponka_max) == "integer", "poponka max must be an integer")
+	assert(math.type(poponka_id) == "integer", "poponka id must be an integer")
+
+	local plan = {}
+	for _, request in ipairs(requests) do
+		assert(math.type(request.type) == "integer", "request type must be an integer")
+		assert(math.type(request.count) == "integer", "request count must be an integer")
+		assert(
+			request.poponka == nil or type(request.poponka) == "boolean",
+			"request poponka must be a boolean"
+		)
+		local bottle = 0
+		for _ = 1, request.count do
+			plan[#plan + 1] = {
+				type = request.type,
+				param1 = world_index * 65536,
+				param2 = request.poponka and bottle or -1,
+			}
+			if request.poponka then
+				bottle = shop.next_poponka_index(bottle, poponka_id, poponka_max)
+			end
+		end
+	end
+	return plan
+end
+
 -- Tabutask offers need a non-network game and more than one "may tabu" point.
 -- Points are the world-specific delivery totals; all_items is the debug build.
 function shop.may_tabu(

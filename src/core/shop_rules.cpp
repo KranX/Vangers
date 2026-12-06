@@ -71,4 +71,27 @@ int PassengerItemForWorld(int world) {
 	}
 }
 
+std::vector<ShopStockEntry> BuildShopStockPlan(
+	const std::vector<ShopStockRequest> &requests,
+	int world_index,
+	int poponka_max,
+	int poponka_id
+) {
+	std::vector<ShopStockEntry> plan;
+	for (const ShopStockRequest &request : requests) {
+		int bottle = 0;
+		for (int i = 0; i < request.count; ++i) {
+			ShopStockEntry entry;
+			entry.type = request.type;
+			entry.param1 = world_index << 16;
+			if (request.poponka) {
+				entry.param2 = bottle;
+				bottle = NextPoponkaIndex(bottle, poponka_id, poponka_max);
+			}
+			plan.push_back(entry);
+		}
+	}
+	return plan;
+}
+
 } // namespace vangers::core
