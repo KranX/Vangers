@@ -4626,11 +4626,14 @@ void uvsDolly::setSpeed(void) {
 }
 
 void uvsDolly::Quant(void) {
-	if (status == UVS_DOLLY_STATUS::UNABLE || status == UVS_DOLLY_STATUS::CATCH)
+	const vangers::core::DollyQuantMode quant_mode =
+		vangers::core::DecideDollyQuant(status);
+	if (quant_mode == vangers::core::DollyQuantMode::Idle) {
 		return;
-
-	if (status)
+	}
+	if (quant_mode == vangers::core::DollyQuantMode::Abort) {
 		ErrH.Abort("uvsDolly::DAST IN MEMORY...");
+	}
 
 	if ((Pworld->gIndex == CurrentWorld) && uvsKronActive) {
 		ActiveQuant();

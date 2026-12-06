@@ -402,7 +402,9 @@ branch, not the desired end state.
   `scripts/headless/ai.lua`) that issues enter-town/travel orders, plus killer
   eligibility and caravan cargo rules;
 - dolly movement/tail/cirt rules shared by `core::AdvanceDolly`/
-  `DollyCirtStrength` and `scripts/universe/dolly.lua`;
+  `DollyCirtStrength` and `scripts/universe/dolly.lua`, plus quant status
+  guards and active target wander/approach/catch decisions
+  (`core::DecideDollyQuant`/`DecideDollyTarget`);
 - fly farmer lifetime/corn rules shared by `core::AdvanceFlyFarmer`/
   `CornStackAmount`/`FlyFarmerCanReceiveCorn` and
   `scripts/universe/fly_farmer.lua`;

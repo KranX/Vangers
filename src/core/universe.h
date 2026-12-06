@@ -149,6 +149,26 @@ DollyStep AdvanceDolly(
 	int tail_counter
 );
 
+// Dolly quant guard: status 0 runs, CATCH/UNABLE (1/2) idle, any other value
+// is the legacy "DAST IN MEMORY" abort.
+enum class DollyQuantMode {
+	Idle,
+	Abort,
+	Move,
+};
+
+DollyQuantMode DecideDollyQuant(int status);
+
+// Active-dolly target choice. The caller picks the nearest empty conlarver and
+// passes its distance and radius; distances at or above 80 mean wander.
+enum class DollyTargetMode {
+	Wander,
+	Approach,
+	Catch,
+};
+
+DollyTargetMode DecideDollyTarget(bool target_found, int distance, int target_radius);
+
 // Cirt capture strength 0..7 from the closest tail point, packed at
 // `dolly_index * 3`. Arrays contain `count` x/y pairs.
 int DollyCirtStrength(

@@ -374,8 +374,8 @@ to the Lua path. The current examples are:
 - `scripts/universe/quests.lua` — tabutask kill/shot/race matchers, delivery
   completion, sale luck, counters and cult-game harvest/race rewards including
   finish placement updates;
-- `scripts/universe/dolly.lua` — dolly motion/tail marks and cirt capture
-  strength;
+- `scripts/universe/dolly.lua` — dolly motion/tail marks, cirt capture
+  strength, quant status guard and active target choice;
 - `scripts/universe/fly_farmer.lua` — fly farmer lifetime, corn stack and
   recipient rules;
 - `scripts/universe/world.lua` — ChainMap route-hop decoding and cirt chase

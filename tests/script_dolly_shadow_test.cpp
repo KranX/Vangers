@@ -67,7 +67,11 @@ int main() {
 			"dolly_marked = r.tail_marked and 1 or 0 end; "
 			"function dolly_cirt(tx, ty, x, y, index) "
 			"dolly_value = vangers.universe.dolly.cirt_strength(tx, ty, x, y, "
-			"index) end",
+			"index) end; "
+			"function dolly_quant(status) "
+			"dolly_mode = vangers.universe.dolly.decide_quant(status) end; "
+			"function dolly_target(found, distance, radius) "
+			"dolly_mode = vangers.universe.dolly.decide_target(found, distance, radius) end",
 			"dolly wrappers",
 			&error
 		),
@@ -172,6 +176,62 @@ int main() {
 						std::to_string(actual) + " != " + std::to_string(expected)
 					);
 				}
+			}
+		}
+	}
+
+	for (int status = -2; status <= 5; ++status) {
+		const core::DollyQuantMode expected = core::DecideDollyQuant(status);
+		const char *expected_name = "abort";
+		if (expected == core::DollyQuantMode::Move) {
+			expected_name = "move";
+		} else if (expected == core::DollyQuantMode::Idle) {
+			expected_name = "idle";
+		}
+		const std::string call = "dolly_quant(" + std::to_string(status) + ")";
+		if (!engine.LoadString(call, "dolly quant", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(
+				engine,
+				"(dolly_mode == '" + std::string(expected_name) + "' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			continue;
+		}
+		Check(actual == 1.0, "dolly quant shadow " + call);
+	}
+
+	for (bool found : {false, true}) {
+		for (int distance : {-1, 0, 1, 79, 80, 81, 159, 160, 400}) {
+			for (int radius : {0, 1, 40, 80}) {
+				const core::DollyTargetMode expected =
+					core::DecideDollyTarget(found, distance, radius);
+				const char *expected_name = "wander";
+				if (expected == core::DollyTargetMode::Approach) {
+					expected_name = "approach";
+				} else if (expected == core::DollyTargetMode::Catch) {
+					expected_name = "catch";
+				}
+				const std::string call = "dolly_target(" + std::string(found ? "true" : "false") +
+					", " + std::to_string(distance) + ", " + std::to_string(radius) + ")";
+				if (!engine.LoadString(call, "dolly target", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(
+						engine,
+						"(dolly_mode == '" + std::string(expected_name) + "' and 1 or 0)",
+						&actual,
+						&error
+					)) {
+					continue;
+				}
+				Check(actual == 1.0, "dolly target shadow " + call);
 			}
 		}
 	}

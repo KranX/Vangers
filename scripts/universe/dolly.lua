@@ -100,3 +100,40 @@ function dolly.cirt_strength(tail_x, tail_y, x, y, dolly_index)
 	end
 	return band << (dolly_index * 3)
 end
+
+dolly.quant_mode = {
+	idle = "idle",
+	abort = "abort",
+	move = "move",
+}
+
+-- Quant guard: status 0 moves, CATCH/UNABLE (1/2) idle, other values abort.
+function dolly.decide_quant(status)
+	assert(math.type(status) == "integer", "status must be an integer")
+	if status == 0 then
+		return dolly.quant_mode.move
+	elseif status == 1 or status == 2 then
+		return dolly.quant_mode.idle
+	end
+	return dolly.quant_mode.abort
+end
+
+dolly.target_mode = {
+	wander = "wander",
+	approach = "approach",
+	catch = "catch",
+}
+
+-- Active-dolly target choice for the nearest empty conlarver.
+function dolly.decide_target(target_found, distance, target_radius)
+	assert(type(target_found) == "boolean", "target_found must be a boolean")
+	assert(math.type(distance) == "integer", "distance must be an integer")
+	assert(math.type(target_radius) == "integer", "target_radius must be an integer")
+	if not target_found or distance >= 80 then
+		return dolly.target_mode.wander
+	end
+	if distance < target_radius * 2 then
+		return dolly.target_mode.catch
+	end
+	return dolly.target_mode.approach
+end

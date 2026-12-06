@@ -1273,8 +1273,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   вынесены в `core::KillerEligible`/`ChooseCaravanCargo`; `script_ai_headless`
   проверяет движение, byte-identical replay и продолжение после `VHLS1` restore.
 - [x] `core::AdvanceDolly`/`DollyCirtStrength` + `universe/dolly.lua`: движение
-  и хвост dolly, сила крита по ближайшей точке; `script_dolly_shadow`; скорость,
-  active/catch states и network synchronization остаются C++.
+  и хвост dolly, сила крита по ближайшей точке; `script_dolly_shadow`.
+- [x] `core::DecideDollyQuant`/`DecideDollyTarget` + `universe/dolly.lua`:
+  guard статусов CATCH/UNABLE/abort и выбор wander/approach/catch для
+  ближайшего conlarver; `script_dolly_shadow`; обход объектов и network
+  synchronization остаются C++.
 - [x] `core::AdvanceFlyFarmer`/`CornStackAmount`/`FlyFarmerCanReceiveCorn` +
   `universe/fly_farmer.lua`: lifetime checks, corn stack cap и выбор получателя;
   `script_fly_farmer_shadow`; speed rotation и world callbacks остаются C++.

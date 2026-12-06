@@ -118,6 +118,26 @@ DollyStep AdvanceDolly(
 	return step;
 }
 
+DollyQuantMode DecideDollyQuant(int status) {
+	if (status == 0) {
+		return DollyQuantMode::Move;
+	}
+	if (status == 1 || status == 2) {
+		return DollyQuantMode::Idle;
+	}
+	return DollyQuantMode::Abort;
+}
+
+DollyTargetMode DecideDollyTarget(bool target_found, int distance, int target_radius) {
+	if (!target_found || distance >= 80) {
+		return DollyTargetMode::Wander;
+	}
+	if (distance < target_radius * 2) {
+		return DollyTargetMode::Catch;
+	}
+	return DollyTargetMode::Approach;
+}
+
 int DollyCirtStrength(
 	const int *tail_x,
 	const int *tail_y,

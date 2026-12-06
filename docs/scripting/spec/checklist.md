@@ -144,7 +144,7 @@ Rules:
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua` | `script_vanger_shadow` | 2/5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
-| AI-06 | Dolly state machine | `[~]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength` + `scripts/universe/dolly.lua` motion/tail/cirt | `script_dolly_shadow` | 4/5 |
+| AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
 | AI-07 | Fly farmer state machine | `[~]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 4/5 |
 | AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |
 | AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **88 done**, **31 partial**, **64
+At the snapshot date the checklist has **89 done**, **30 partial**, **64
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

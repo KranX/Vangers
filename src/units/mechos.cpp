@@ -24,6 +24,7 @@
 
 #include "../actint/item_api.h"
 #include "../core/item_rules.h"
+#include "../core/universe.h"
 #include "../network.h"
 #include "../xgamepad.h"
 #include "uvsapi.h"
@@ -10883,10 +10884,12 @@ void uvsDolly::ActiveQuant(void) {
 		p = (BaseObject *)(p->NextTypeList);
 	};
 
-	if (n && dm < 80) {
+	const vangers::core::DollyTargetMode target_mode =
+		vangers::core::DecideDollyTarget(n != NULL, dm, n ? n->radius : 0);
+	if (target_mode != vangers::core::DollyTargetMode::Wander) {
 		vCheck = Vector(getDistX(n->R_curr.x, pos_x), getDistY(n->R_curr.y, pos_y), 0);
 		vCheck = 2 * vCheck * V_SPEED_DOLLY / dm;
-		if (dm < n->radius * 2) {
+		if (target_mode == vangers::core::DollyTargetMode::Catch) {
 			n->ActIntBuffer.data0 = uvsCatchDolly(this);
 			n->ActIntBuffer.type = ACI_CONLARVER;
 			n->set_body_color(COLORS_IDS::YELLOW_CHARGED);
