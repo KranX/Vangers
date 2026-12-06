@@ -52,6 +52,7 @@
 #include "../actint/credits.h"
 #include "../core/armor_rules.h"
 #include "../core/combat_rules.h"
+#include "../core/device_rules.h"
 
 #include <cstdint>
 
@@ -8450,44 +8451,64 @@ void uvsUnitType::CheckOutDevice(StuffObject *p) {};
 
 char VangerUnit::CheckInDevice(StuffObject *p) {
 	StuffObject *n;
-	int id;
-	aiUnitResolve *l;
+	aiUnitResolve *resolved = nullptr;
 
-	if (p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR && ActD.ThreallDestroy)
-		return CHECK_DEVICE_OUT;
+	vangers::core::DeviceInstallState state;
+	state.is_protractor = p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR;
+	state.threall_destroy = ActD.ThreallDestroy;
+	state.is_seed_device = p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO ||
+						   p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA;
+	state.armor = Armor;
+	state.energy = Energy;
+	state.drop_energy = DropEnergy;
+	state.active = (Status & SOBJ_ACTIVE) != 0;
+	state.utility_device = p->ActIntBuffer.type == ACI_DEGRADATOR ||
+						   p->ActIntBuffer.type == ACI_AMPUTATOR ||
+						   p->ActIntBuffer.type == ACI_MECHOSCOPE;
 
 	if (p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO || p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA) {
-		id = p->uvsDeviceType;
 		n = DeviceData;
 		while (n) {
-			if (n->uvsDeviceType == id && n->ActIntBuffer.data1 < MAX_SEED_QUANT) {
-				//				n->ActIntBuffer.data1++;
-				return CHECK_DEVICE_ADD;
+			if (n->uvsDeviceType == p->uvsDeviceType && n->ActIntBuffer.data1 < MAX_SEED_QUANT) {
+				state.seed_stack_available = true;
+				break;
 			};
 			n = n->NextDeviceList;
 		};
 	};
 
-	if (Armor <= 0 || Energy <= DropEnergy)
-		return CHECK_DEVICE_OUT;
-	if (!(Status & SOBJ_ACTIVE)) {
-		l = aiResolveFind.FindResolve(UNIT_ORDER_STUFF, UnitOrderType(p));
-		if (l) {
-			ResolveFindDestroy(l);
-			return CHECK_DEVICE_IN;
-		} else {
-			if (p->ActIntBuffer.type == ACI_DEGRADATOR || p->ActIntBuffer.type == ACI_AMPUTATOR ||
-				p->ActIntBuffer.type == ACI_MECHOSCOPE)
-				return CHECK_DEVICE_IN;
-			return CHECK_DEVICE_OUT;
-		};
+	if (!state.active) {
+		resolved = aiResolveFind.FindResolve(UNIT_ORDER_STUFF, UnitOrderType(p));
+		state.ai_stuff_resolved = resolved != nullptr;
 	};
 
-	if (aciCheckItemPickUp(&(p->ActIntBuffer))) {
-		uvsDomChangeFromItem(p->uvsDeviceType, 1, 1);
-		return CHECK_DEVICE_IN;
+	const vangers::core::DeviceCheck preconditions =
+		vangers::core::CheckDevicePreconditions(state);
+	if (preconditions == vangers::core::DeviceCheck::Add) {
+		return CHECK_DEVICE_ADD;
 	};
-	return CHECK_DEVICE_OUT;
+	if (preconditions == vangers::core::DeviceCheck::Out) {
+		return CHECK_DEVICE_OUT;
+	};
+
+	if (state.active) {
+		state.pickup_allowed = aciCheckItemPickUp(&(p->ActIntBuffer)) != 0;
+	};
+
+	const vangers::core::DeviceCheck result = vangers::core::CheckDeviceInstall(state);
+	if (result == vangers::core::DeviceCheck::Add) {
+		return CHECK_DEVICE_ADD;
+	};
+	if (result == vangers::core::DeviceCheck::Out) {
+		return CHECK_DEVICE_OUT;
+	};
+
+	if (state.active) {
+		uvsDomChangeFromItem(p->uvsDeviceType, 1, 1);
+	} else if (resolved) {
+		ResolveFindDestroy(resolved);
+	};
+	return CHECK_DEVICE_IN;
 };
 
 int uvsCheckItemOnLive(int type);

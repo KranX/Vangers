@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `rules/devices.lua`: preconditions (protractor/threall, seed stack,
+  armor/energy) и install-решение (AI resolve, utility types, pickup) повторяют
+  `VangerUnit::CheckInDevice`; `script_devices_shadow` сравнивает все флаги.
 - [x] `rules/armor.lua`: alarm threshold `2*MaxArmor/3`, строгий low-armor
   check, шаг ремонта и Gluek `10<<16` повторяют `VangerUnit`;
   `script_armor_shadow` сравнивает сетку armor/max/step.

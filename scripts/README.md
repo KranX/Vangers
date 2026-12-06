@@ -46,6 +46,7 @@ scripts/
 - `rules/energy.lua` - oxygen add/use, energy damage spill and regen rules.
 - `rules/weapons.lua` - bullet scaling, energy-first spill and collision damage.
 - `rules/armor.lua` - alarm threshold, low-armor check and repair rules.
+- `rules/devices.lua` - CheckInDevice preconditions and install decisions.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

@@ -88,7 +88,7 @@ Rules:
 | ITEM-06 | Damage formula in Lua | `[x]` | `VangerUnit` combat code | `scripts/rules/weapons.lua` | `script_combat_shadow` | 3/5 |
 | ITEM-07 | Armor mitigation/durability rules | `[x]` | `VangerUnit` armor code | `scripts/rules/armor.lua` | `script_armor_shadow` | 3/5 |
 | ITEM-08 | Energy/oxygen/fuel rules | `[x]` | `VangerUnit` state code | `scripts/rules/energy.lua` | `script_energy_shadow` | 3/5 |
-| ITEM-09 | Device compatibility and slot rules | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | planned | 3/5 |
+| ITEM-09 | Device compatibility and slot rules | `[x]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | `script_devices_shadow` | 3/5 |
 | ITEM-10 | Item use/effect rules | `[ ]` | `src/units/items.cpp` | `scripts/rules/items.lua` | planned | 3/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[ ]` | `univang.cpp`/results | `scripts/rules/economy.lua` | planned | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **65 done**, **27 partial**, **91
+At the snapshot date the checklist has **66 done**, **27 partial**, **90
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -331,10 +331,11 @@ change.
 - **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing in Lua, energy/oxygen, combat
-  damage and armor rules, live snapshots/item commands/trade/stage, live and
-  headless mech trade, energy/oxygen commands, off-screen NPC universe
-  travel/town orders, live replay state hashes, live script/RNG save-load,
-  automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
+  damage, armor and device install rules, live snapshots/item
+  commands/trade/stage, live and headless mech trade, energy/oxygen commands,
+  off-screen NPC universe travel/town orders, live replay state hashes, live
+  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
+  harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

@@ -261,8 +261,8 @@ branch, not the desired end state.
 **Current:**
 
 - read-only item/mech data and stowage/durability parity rules;
-- mech pricing, energy/oxygen, combat damage and armor repair in Lua rules with
-  core helpers and shadow tests;
+- mech pricing, energy/oxygen, combat damage, armor repair and device install in
+  Lua rules with core helpers and shadow tests;
 - live item add/remove with box capacity;
 - live item/mech trade through the prepared ActInt lists;
 - armor/energy/oxygen/volume snapshots.
@@ -608,7 +608,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, energy/oxygen, combat damage and armor repair rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
