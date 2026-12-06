@@ -397,6 +397,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_economy_shadow COMMAND script_economy_shadow_test)
 
+	ADD_EXECUTABLE(script_energy_shadow_test
+		script_energy_shadow_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_energy_shadow_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_energy_shadow_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_energy_shadow_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_energy_shadow COMMAND script_energy_shadow_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)
