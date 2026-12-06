@@ -225,8 +225,10 @@ stock, credits, capacity, per-instance params and mech trade.
 - live commands cover item add/remove, item/mech trade, bunch stage and
   movement/travel; unit movement works only for actors that currently have a
   live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;
-- universe NPC orders support travel and town entry only; there is no off-screen
-  `move`, waypoint or AI decision layer yet;
+- universe NPC orders support travel and town entry only; legacy off-screen
+  actors have no waypoint/position state to drive a free `move`, so arbitrary
+  off-screen movement exists only in the headless `vangers.sim.order_move`
+  harness, not in the live game bridge;
 - a travel command reports `applied` when the first passage leg is accepted;
   the route continues on later ticks and is not a synchronous arrival;
 - trade commands require the shop screen to be open, because that is where the

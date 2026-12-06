@@ -1198,7 +1198,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Off-screen `move`/waypoint-заказы и полноценные AI-решения для NPC.
+- [ ] AI-решения и waypoint-заказы для спящих NPC. Legacy off-screen модель не
+  хранит свободную позицию, поэтому произвольный `move` есть только в
+  headless `vangers.sim.order_move`; live-мост использует
+  `universe_enter_town`/`universe_travel`.
 - [ ] Сопоставление legacy `RND()` call order для остальных доменов
   (ассортимент, пассажиры, loot, стартовые мехи) и differential-тесты по ним.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
