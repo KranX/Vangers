@@ -36,6 +36,27 @@ bool Evaluate(
 	return true;
 }
 
+bool NumberIs(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double expected
+) {
+	std::string error;
+	double value = 0;
+	if (!Evaluate(engine, expression, &value, &error)) {
+		return false;
+	}
+	return value == expected;
+}
+
+std::string Integer(int value) {
+	return std::to_string(value);
+}
+
+std::string Boolean(bool value) {
+	return value ? "true" : "false";
+}
+
 } // namespace
 
 int main() {
@@ -202,6 +223,74 @@ int main() {
 				}
 			}
 		}
+	}
+
+	// Home arrival rewards and ranger outcomes.
+	const bool bools[] = {false, true};
+	for (int shape : shapes) {
+		for (bool has_goods : bools) {
+			Check(
+				NumberIs(
+					engine,
+					"vangers.rules.economy.home_arrival_bonus(" + Integer(shape) +
+						", " + Boolean(has_goods) + ")",
+					core::HomeArrivalBonus(shape, has_goods)
+				),
+				"home arrival bonus shadow " + Integer(shape) + "/" +
+					Boolean(has_goods)
+			);
+			for (bool roll_true : bools) {
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.home_arrival_updates_list(" +
+							Integer(shape) + ", " + Boolean(roll_true) + ") and 1 or 0",
+						core::HomeArrivalUpdatesList(shape, roll_true) ? 1 : 0
+					),
+					"home arrival list shadow " + Integer(shape) + "/" +
+						Boolean(roll_true)
+				);
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.home_arrival_sells(" +
+							Integer(shape) + ", " + Boolean(roll_true) + ") and 1 or 0",
+						core::HomeArrivalSellsItem(shape, roll_true) ? 1 : 0
+					),
+					"home arrival sell shadow " + Integer(shape) + "/" +
+						Boolean(roll_true)
+				);
+			}
+		}
+	}
+
+	for (bool first_zero : bools) {
+		for (bool second_zero : bools) {
+			Check(
+				NumberIs(
+					engine,
+					"vangers.rules.economy.ranger_home_outcome(" +
+						Boolean(first_zero) + ", " + Boolean(second_zero) + ")",
+					static_cast<int>(core::RangerHomeOutcomeForRolls(
+						first_zero,
+						second_zero
+					))
+				),
+				"ranger home outcome shadow " + Boolean(first_zero) + "/" +
+					Boolean(second_zero)
+			);
+		}
+	}
+
+	for (int dominance = -10; dominance <= 120; dominance += 5) {
+		Check(
+			NumberIs(
+				engine,
+				"vangers.rules.economy.visit_dominance(" + Integer(dominance) + ")",
+				core::VisitDominance(dominance)
+			),
+			"visit dominance shadow " + Integer(dominance)
+		);
 	}
 
 	engine.Shutdown();

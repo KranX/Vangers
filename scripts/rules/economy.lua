@@ -104,6 +104,68 @@ function vangers.rules.economy.advance_rating(rating, delta, is_raffa, shape)
 	return rating, shape
 end
 
+-- Home arrival rating bonus by shape and cargo state.
+function vangers.rules.economy.home_arrival_bonus(shape, has_goods)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	assert(type(has_goods) == "boolean", "has_goods must be a boolean")
+	if shape == vangers.rules.economy.shape.bunch_slave then
+		return has_goods and 10 or 2
+	end
+	if
+		shape == vangers.rules.economy.shape.caravan
+		or shape == vangers.rules.economy.shape.ranger
+		or shape == vangers.rules.economy.shape.thief
+	then
+		return has_goods and 5 or 0
+	end
+	return 0
+end
+
+function vangers.rules.economy.home_arrival_updates_list(shape, roll_true)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	assert(type(roll_true) == "boolean", "roll_true must be a boolean")
+	if shape == vangers.rules.economy.shape.bunch_slave then
+		return roll_true
+	end
+	return shape == vangers.rules.economy.shape.ranger
+end
+
+function vangers.rules.economy.home_arrival_sells(shape, roll_true)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	assert(type(roll_true) == "boolean", "roll_true must be a boolean")
+	return (shape == vangers.rules.economy.shape.caravan
+		or shape == vangers.rules.economy.shape.thief) and roll_true
+end
+
+vangers.rules.economy.ranger_home = {
+	none = 0,
+	bunch_slave = 1,
+	fatality = 2,
+}
+
+-- The caller rolls the second value only when the first roll is non-zero.
+function vangers.rules.economy.ranger_home_outcome(first_zero, second_zero)
+	assert(type(first_zero) == "boolean", "first_zero must be a boolean")
+	assert(type(second_zero) == "boolean", "second_zero must be a boolean")
+	if first_zero then
+		return vangers.rules.economy.ranger_home.bunch_slave
+	end
+	if second_zero then
+		return vangers.rules.economy.ranger_home.fatality
+	end
+	return vangers.rules.economy.ranger_home.none
+end
+
+-- First visit to a town adds 2 dominance, capped at 100.
+function vangers.rules.economy.visit_dominance(dominance)
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	dominance = dominance + 2
+	if dominance > 100 then
+		dominance = 100
+	end
+	return dominance
+end
+
 -- Every 20 delivered goods raise the bonus level by one per delivery event.
 function vangers.rules.economy.goods_bonus(total, bonus)
 	if total >= bonus * 20 then

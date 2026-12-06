@@ -314,8 +314,8 @@ branch, not the desired end state.
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
-  bonus, harvest place, ranger promotion), and price-word generation use shared
-  core rules;
+  bonus, harvest place, ranger promotion, home arrival outcomes), and
+  price-word generation use shared core rules;
 - town trade/demand data in `vangers.data`.
 
 **Missing:**

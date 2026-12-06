@@ -7600,12 +7600,11 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
-
-		if (!emptyContainer(Pescave))
-			changeRating(V_CIRTDELIVERY_SCORE);
-		else
-			changeRating(V_LOCTRIP_SCORE);
-		if (RND(2))
+		changeRating(vangers::core::HomeArrivalBonus(
+			shape,
+			!emptyContainer(Pescave)
+		));
+		if (vangers::core::HomeArrivalUpdatesList(shape, RND(2) != 0))
 			Pescave->Pshop->updateList(Pitem);
 		FreeList(Pitem);
 		break;
@@ -7618,11 +7617,12 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
+		changeRating(vangers::core::HomeArrivalBonus(
+			shape,
+			!emptyContainer(Pescave)
+		));
 
-		if (!emptyContainer(Pescave))
-			changeRating(V_LONGTRIP_SCORE);
-
-		if (!RND(3)) {
+		if (vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 			sell_move_Item(Pescave->Pshop, 0);
 		}
 		break;
@@ -7635,20 +7635,31 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
-
-		if (!emptyContainer(Pescave))
-			changeRating(V_LONGTRIP_SCORE);
+		changeRating(vangers::core::HomeArrivalBonus(
+			shape,
+			!emptyContainer(Pescave)
+		));
 		Pescave->Pshop->updateList(Pitem);
 		FreeList(Pitem);
 
-		if (!RND(2)) {
-			// становиться рабом
-			shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-			owner = Pworld->escT[0]->Pbunch;
-			if (Pmechos)
-				Pmechos->color = Pworld->escT[0]->Pbunch->biosNindex;
-		} else if (!RND(2))
-			Event(UVS_EVENT::FATALITY);
+		{
+			const bool first_zero = RND(2) == 0;
+			const bool second_zero = first_zero ? false : RND(2) == 0;
+			switch (vangers::core::RangerHomeOutcomeForRolls(first_zero, second_zero)) {
+			case vangers::core::RangerHomeOutcome::BunchSlave:
+				// становиться рабом
+				shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
+				owner = Pworld->escT[0]->Pbunch;
+				if (Pmechos)
+					Pmechos->color = Pworld->escT[0]->Pbunch->biosNindex;
+				break;
+			case vangers::core::RangerHomeOutcome::Fatality:
+				Event(UVS_EVENT::FATALITY);
+				break;
+			case vangers::core::RangerHomeOutcome::None:
+				break;
+			}
+		}
 		break;
 	case UVS_VANGER_SHAPE::THIEF:
 		if (!Pescave->arrest(this)) {
@@ -7660,11 +7671,12 @@ void uvsVanger::homeArrival() {
 #endif
 			// changeRating( Pescave -> bring_GOODS(Pitem) );
 			changeRating(tmp);
+			changeRating(vangers::core::HomeArrivalBonus(
+				shape,
+				!emptyContainer(Pescave)
+			));
 
-			if (!emptyContainer(Pescave))
-				changeRating(V_LONGTRIP_SCORE);
-
-			if (!RND(3)) {
+			if (vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 				sell_treasure_Item(Pescave->Pshop);
 			}
 		}
@@ -7675,10 +7687,9 @@ void uvsVanger::homeArrival() {
 		locTimer = LOC_TIME;
 
 		if (!Pescave->GamerVisit) {
-			GamerResult.dominance += 2;
+			GamerResult.dominance =
+				vangers::core::VisitDominance(GamerResult.dominance);
 			ShowDominanceMessage(2);
-			if (GamerResult.dominance > 100)
-				GamerResult.dominance = 100;
 		}
 		Pescave->GamerVisit++;
 #endif

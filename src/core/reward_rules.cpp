@@ -35,6 +35,55 @@ RatingResult AdvanceRating(int rating, int delta, bool is_raffa, int shape) {
 	return RatingResult{rating, shape};
 }
 
+int HomeArrivalBonus(int shape, bool has_goods) {
+	switch (shape) {
+	case VangerShapeBunchSlave:
+		return has_goods ? 10 : 2;
+	case VangerShapeCaravan:
+	case VangerShapeRanger:
+	case VangerShapeThief:
+		return has_goods ? 5 : 0;
+	default:
+		return 0;
+	}
+}
+
+bool HomeArrivalUpdatesList(int shape, bool roll_true) {
+	switch (shape) {
+	case VangerShapeBunchSlave:
+		return roll_true;
+	case VangerShapeRanger:
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool HomeArrivalSellsItem(int shape, bool roll_true) {
+	if (shape == VangerShapeCaravan || shape == VangerShapeThief) {
+		return roll_true;
+	}
+	return false;
+}
+
+RangerHomeOutcome RangerHomeOutcomeForRolls(bool first_zero, bool second_zero) {
+	if (first_zero) {
+		return RangerHomeOutcome::BunchSlave;
+	}
+	if (second_zero) {
+		return RangerHomeOutcome::Fatality;
+	}
+	return RangerHomeOutcome::None;
+}
+
+int VisitDominance(int dominance) {
+	dominance += 2;
+	if (dominance > 100) {
+		dominance = 100;
+	}
+	return dominance;
+}
+
 int NextGoodsBonus(int total, int bonus) {
 	if (total >= bonus * 20) {
 		return bonus + 1;

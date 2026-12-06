@@ -362,7 +362,8 @@ to the Lua path. The current examples are:
 - `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
   call-order helpers;
 - `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,
-  rating promotion, treasure theft/delivery and passenger-sale revenge;
+  rating promotion, home arrival outcomes, treasure theft/delivery and
+  passenger-sale revenge;
 - `scripts/universe/shop.lua` — stock plan expansion, stock quantity, poponka
   index, tabutask and passenger offer decisions;
 - `scripts/universe/world_items.lua` — world item stack count and escave/spot

@@ -29,6 +29,29 @@ int ApplyLuckPenalty(int luck, int amount);
 // ranger threshold promotes the vanger and keeps the remainder.
 RatingResult AdvanceRating(int rating, int delta, bool is_raffa, int shape);
 
+// Home arrival rating bonus by shape and cargo state.
+int HomeArrivalBonus(int shape, bool has_goods);
+
+// Whether the home shop list is refreshed. Bunch slaves use their roll; rangers
+// and tabutasks always refresh.
+bool HomeArrivalUpdatesList(int shape, bool roll_true);
+
+// Whether a caravan/thief sells one item into the home shop (RND(3) == 0).
+bool HomeArrivalSellsItem(int shape, bool roll_true);
+
+enum class RangerHomeOutcome {
+	None,
+	BunchSlave,
+	Fatality,
+};
+
+// Ranger home outcome. The caller rolls the second value only when the first
+// roll is non-zero, matching the legacy else-if.
+RangerHomeOutcome RangerHomeOutcomeForRolls(bool first_zero, bool second_zero);
+
+// First visit to a town adds 2 dominance, capped at 100.
+int VisitDominance(int dominance);
+
 // Every 20 delivered goods raise the dialogue bonus level by one.
 int NextGoodsBonus(int total, int bonus);
 bool GoodsBonusReady(int total, int bonus);
