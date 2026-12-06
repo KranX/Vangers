@@ -1272,6 +1272,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `order_enter_town`/`order_travel`; killer eligibility и caravan cargo rules
   вынесены в `core::KillerEligible`/`ChooseCaravanCargo`; `script_ai_headless`
   проверяет движение, byte-identical replay и продолжение после `VHLS1` restore.
+- [x] `core::AdvanceDolly`/`DollyCirtStrength` + `universe/dolly.lua`: движение
+  и хвост dolly, сила крита по ближайшей точке; `script_dolly_shadow`; скорость,
+  active/catch states и network synchronization остаются C++.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.

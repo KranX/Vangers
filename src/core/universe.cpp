@@ -85,6 +85,81 @@ CaravanCargo ChooseCaravanCargo(
 	return CaravanCargo::None;
 }
 
+DollyStep AdvanceDolly(
+	int x,
+	int y,
+	int x_speed,
+	int y_speed,
+	int world_width,
+	int world_height,
+	int tail_index,
+	int tail_counter
+) {
+	DollyStep step;
+	step.x = x;
+	step.y = y;
+	if (world_width > 0 && world_height > 0) {
+		step.x = (x + x_speed) & (world_width - 1);
+		step.y = (y + y_speed) & (world_height - 1);
+	}
+	step.tail_slot = tail_index;
+	step.tail_index = tail_index;
+	step.tail_counter = tail_counter;
+	if (tail_counter == 0) {
+		step.tail_marked = true;
+		step.tail_index = (tail_index + 1) % kDollyTailLen;
+		step.tail_counter = 1;
+	} else {
+		++step.tail_counter;
+		if (step.tail_counter == kDollyTailPeriod) {
+			step.tail_counter = 0;
+		}
+	}
+	return step;
+}
+
+int DollyCirtStrength(
+	const int *tail_x,
+	const int *tail_y,
+	int count,
+	int x,
+	int y,
+	int dolly_index
+) {
+	int range = kDollyCirtRange;
+	if (tail_x != nullptr && tail_y != nullptr) {
+		for (int i = 0; i < count; ++i) {
+			const long long dx = static_cast<long long>(tail_x[i]) - x;
+			const long long dy = static_cast<long long>(tail_y[i]) - y;
+			const int length =
+				static_cast<int>(std::sqrt(static_cast<double>(dx * dx + dy * dy)));
+			if (length < range) {
+				range = length;
+			}
+		}
+	}
+
+	int band = 0;
+	if (range < kDollyCirtRadius) {
+		if (range >= kDollyCirtRadius / 2) {
+			band = 1;
+		} else if (range >= kDollyCirtRadius / 4) {
+			band = 2;
+		} else if (range >= kDollyCirtRadius / 6) {
+			band = 3;
+		} else if (range >= kDollyCirtRadius / 8) {
+			band = 4;
+		} else if (range >= kDollyCirtRadius / 16) {
+			band = 5;
+		} else if (range >= kDollyCirtRadius / 40) {
+			band = 6;
+		} else {
+			band = 7;
+		}
+	}
+	return band << (dolly_index * 3);
+}
+
 void Universe::Clear() {
 	worlds_.clear();
 	towns_.clear();

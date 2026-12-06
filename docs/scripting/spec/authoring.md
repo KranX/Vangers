@@ -371,7 +371,9 @@ to the Lua path. The current examples are:
   placement;
 - `scripts/universe/quests.lua` — tabutask kill/shot/race matchers, delivery
   completion, luck, counters and cult-game harvest/race rewards including
-  finish placement updates.
+  finish placement updates;
+- `scripts/universe/dolly.lua` — dolly motion/tail marks and cirt capture
+  strength.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.
@@ -394,7 +396,7 @@ ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(core_scripting_config|script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow|script_theft_shadow|script_world_item_shadow)$'
+ctest --test-dir build -R '^(core_scripting_config|script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_dolly_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow|script_theft_shadow|script_world_item_shadow)$'
 
 # Headless world, RNG/order replay, AI and scale
 ctest --test-dir build -R '^(script_headless|script_headless_save|script_ai_headless|script_replay|core_rng|core_universe|core_universe_scale)$'

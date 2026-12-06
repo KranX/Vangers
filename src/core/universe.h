@@ -122,6 +122,44 @@ CaravanCargo ChooseCaravanCargo(
 	bool has_part
 );
 
+constexpr int kDollyTailLen = 10;
+constexpr int kDollyTailPeriod = 20;
+constexpr int kDollyCirtRange = 32000;
+constexpr int kDollyCirtRadius = 4096;
+
+struct DollyStep {
+	int x = 0;
+	int y = 0;
+	int tail_slot = 0;
+	int tail_index = 0;
+	int tail_counter = 0;
+	bool tail_marked = false;
+};
+
+// Moves a dolly by `speed` with the legacy power-of-two world wrap and advances
+// its tail marker state. The caller still rolls RND(128) for a speed change.
+DollyStep AdvanceDolly(
+	int x,
+	int y,
+	int x_speed,
+	int y_speed,
+	int world_width,
+	int world_height,
+	int tail_index,
+	int tail_counter
+);
+
+// Cirt capture strength 0..7 from the closest tail point, packed at
+// `dolly_index * 3`. Arrays contain `count` x/y pairs.
+int DollyCirtStrength(
+	const int *tail_x,
+	const int *tail_y,
+	int count,
+	int x,
+	int y,
+	int dolly_index
+);
+
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs
 // universe that gameplay scripts need: worlds, escaves/spots, passages and
 // per-town shops. It deliberately owns no renderer, physics or network state.

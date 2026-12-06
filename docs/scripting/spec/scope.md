@@ -400,7 +400,9 @@ branch, not the desired end state.
   `vangers.game.neighbors`) with deterministic distance order;
 - a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
   `scripts/headless/ai.lua`) that issues enter-town/travel orders, plus killer
-  eligibility and caravan cargo rules.
+  eligibility and caravan cargo rules;
+- dolly movement/tail/cirt rules shared by `core::AdvanceDolly`/
+  `DollyCirtStrength` and `scripts/universe/dolly.lua`.
 
 **Missing:**
 

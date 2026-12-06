@@ -4634,16 +4634,24 @@ void uvsDolly::Quant(void) {
 	if ((Pworld->gIndex == CurrentWorld) && uvsKronActive) {
 		ActiveQuant();
 	} else {
-		pos_x = (pos_x + x_speed) & (Pworld->x_size - 1);
-		pos_y = (pos_y + y_speed) & (Pworld->y_size - 1);
-
-		if (!tail_counter) {
-			tail_x[tail_cInd] = pos_x;
-			tail_y[tail_cInd] = pos_y;
-			tail_cInd = (tail_cInd + 1) % DOLLY_TAIL_LEN;
-			tail_counter++;
-		} else if (++tail_counter == DOLLY_TAIL_PERIOD)
-			tail_counter = 0;
+		const vangers::core::DollyStep step = vangers::core::AdvanceDolly(
+			pos_x,
+			pos_y,
+			x_speed,
+			y_speed,
+			Pworld->x_size,
+			Pworld->y_size,
+			tail_cInd,
+			tail_counter
+		);
+		pos_x = step.x;
+		pos_y = step.y;
+		if (step.tail_marked) {
+			tail_x[step.tail_slot] = pos_x;
+			tail_y[step.tail_slot] = pos_y;
+		}
+		tail_cInd = step.tail_index;
+		tail_counter = step.tail_counter;
 
 		if (!RND(128))
 			setSpeed();
@@ -7384,46 +7392,17 @@ void uvsVanger::_checkDolly_(void) {
 }
 
 int uvsDolly::getCirt(int x, int y) {
-	int i;
-	int Range = 32000;
-	int RangeL;
-	int tmp;
-
 	if (status)
 		return 0;
 
-#ifdef STAND_REPORT
-	stand < "dolly  index" <= gIndex < "\n";
-	stand < "dolly  bois" <= biosNindex < "\n\n";
-#endif
-	for (i = 0; i < DOLLY_TAIL_LEN; i++) {
-		RangeL = int(
-			sqrt(double((tail_x[i] - x) * (tail_x[i] - x) + (tail_y[i] - y) * (tail_y[i] - y)))
-		);
-
-		if (RangeL < Range) {
-			Range = RangeL;
-		}
-	}
-
-	if (Range >= V_CIRT_R) //  4096
-		tmp = 0;
-	else if (Range >= V_CIRT_R / 2) // 2048
-		tmp = 1;
-	else if (Range >= V_CIRT_R / 4) //  1024
-		tmp = 2;
-	else if (Range >= V_CIRT_R / 6) // 700
-		tmp = 3;
-	else if (Range >= V_CIRT_R / 8) //  512
-		tmp = 4;
-	else if (Range >= V_CIRT_R / 16) // 256
-		tmp = 5;
-	else if (Range >= V_CIRT_R / 40) // 100
-		tmp = 6;
-	else
-		tmp = 7;
-
-	return (tmp << (gIndex * 3));
+	return vangers::core::DollyCirtStrength(
+		tail_x,
+		tail_y,
+		DOLLY_TAIL_LEN,
+		x,
+		y,
+		gIndex
+	);
 }
 
 int uvsVanger::emptyContainer(uvsEscave *pe) {
