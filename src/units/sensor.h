@@ -152,7 +152,8 @@ const int DOOR_CLOSE_LOCK = 2;
 struct DoorEngine: LocationEngine {
 	int NumSensor;
 	SensorDataType **SensorLink;
-	int TouchFlag, ProcessFlag;
+	int TouchFlag, LocalTouchFlag, ProcessFlag;
+	int RemoteOpen;
 	int Time, LockFlag;
 	int Level;
 	int NumTouchObject;
