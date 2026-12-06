@@ -41,6 +41,7 @@
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
 #include "../core/mech_trade.h"
+#include "../core/reward_rules.h"
 #include "../core/trade_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
@@ -4200,29 +4201,20 @@ void uvsBunch::end_harvest(void) {
 			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO)) {
 		uvsEndHarvest = 1;
 		count = 1;
-		pg->result--;
-
-		for (i = 0; i < pg->result; i++)
-			if (pg->score[i] >= GamerResult.game_result)
-				count++;
-
-		for (i = pg->result; i < pg->total; i++)
-			if (pg->score[i] > GamerResult.game_result)
-				count++;
-
-		pg->result = count;
+		pg->result = vangers::core::HarvestPlace(
+			pg->score, pg->total, pg->result - 1, GamerResult.game_result
+		);
 		count = GamerResult.game_result;
 		GamerResult.game_result = pg->result;
 
 		uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeBeg);
 
 		if (pg->result == 1) {
-			if ((pg->total > 0) && (pg->total - pg->first > 0)) {
-				GamerResult.luck += pg->total - pg->first;
-				ShowLuckMessage(pg->total - pg->first);
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-			}
+			const int gained = pg->total - pg->first;
+			GamerResult.luck =
+				vangers::core::ApplyLuckWin(GamerResult.luck, pg->total, pg->first);
+			if ((pg->total > 0) && (gained > 0))
+				ShowLuckMessage(gained);
 
 			pg->first++;
 		}
@@ -4244,10 +4236,8 @@ void uvsBunch::end_harvest(void) {
 			}
 		}
 		if (pg->total <= pg->result && pg->result > 1) {
-			GamerResult.luck -= 5;
+			GamerResult.luck = vangers::core::ApplyLuckPenalty(GamerResult.luck, 5);
 			ShowLuckMessage(-5);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
 		}
 		pg->all++;
 	}
@@ -5509,12 +5499,11 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			);
 
 			if (pg->result == 1) {
-				if ((pg->total > 0) && (pg->total - pg->first > 0)) {
-					GamerResult.luck += pg->total - pg->first;
-					ShowLuckMessage(pg->total - pg->first);
-					if (GamerResult.luck > 100)
-						GamerResult.luck = 100;
-				}
+				const int gained = pg->total - pg->first;
+				GamerResult.luck =
+					vangers::core::ApplyLuckWin(GamerResult.luck, pg->total, pg->first);
+				if ((pg->total > 0) && (gained > 0))
+					ShowLuckMessage(gained);
 
 				pg->first++;
 			}
@@ -5537,10 +5526,8 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			pg->all++;
 
 			if (pg->total <= pg->result && pg->result > 1) {
-				GamerResult.luck -= 5;
+				GamerResult.luck = vangers::core::ApplyLuckPenalty(GamerResult.luck, 5);
 				ShowLuckMessage(-5);
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
 			}
 			return (pg->result);
 		} else if (!strcmp(nn, "B-Zone") && pg->flag) {
@@ -8444,8 +8431,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::NYMBOS) {
 				GamerResult.nymbos_total += count;
-				if (GamerResult.nymbos_total >= GamerResult.nymbos_bonus * 20)
-					GamerResult.nymbos_bonus++;
+				GamerResult.nymbos_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.nymbos_total, GamerResult.nymbos_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8472,8 +8460,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::PHLEGMA) {
 				GamerResult.phlegma_total += count;
-				if (GamerResult.phlegma_total >= GamerResult.phlegma_bonus * 20)
-					GamerResult.phlegma_bonus++;
+				GamerResult.phlegma_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.phlegma_total, GamerResult.phlegma_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8499,8 +8488,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::HEROIN) {
 				GamerResult.heroin_total += count;
-				if (GamerResult.heroin_total >= GamerResult.heroin_bonus * 20)
-					GamerResult.heroin_bonus++;
+				GamerResult.heroin_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.heroin_total, GamerResult.heroin_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8526,8 +8516,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::SHRUB) {
 				GamerResult.shrub_total += count;
-				if (GamerResult.shrub_total >= GamerResult.shrub_bonus * 20)
-					GamerResult.shrub_bonus++;
+				GamerResult.shrub_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.shrub_total, GamerResult.shrub_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8553,8 +8544,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::POPONKA) {
 				GamerResult.poponka_total += count;
-				if (GamerResult.poponka_total >= GamerResult.poponka_bonus * 20)
-					GamerResult.poponka_bonus++;
+				GamerResult.poponka_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.poponka_total, GamerResult.poponka_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8580,8 +8572,9 @@ void uvsVanger::get_shop(int how) {
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::TOXICK) {
 				GamerResult.toxick_total += count;
-				if (GamerResult.toxick_total >= GamerResult.toxick_bonus * 20)
-					GamerResult.toxick_bonus++;
+				GamerResult.toxick_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.toxick_total, GamerResult.toxick_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -10724,22 +10717,34 @@ int uvsgetDGdata(int code) {
 		return (GamerResult.toxick_total);
 		break;
 	case DG_EXTERNS::NYMBOS_BONUS:
-		return (GamerResult.nymbos_total >= GamerResult.nymbos_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.nymbos_total, GamerResult.nymbos_bonus
+		);
 		break;
 	case DG_EXTERNS::PHLEGMA_BONUS:
-		return (GamerResult.phlegma_total >= GamerResult.phlegma_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.phlegma_total, GamerResult.phlegma_bonus
+		);
 		break;
 	case DG_EXTERNS::HEROIN_BONUS:
-		return (GamerResult.heroin_total >= GamerResult.heroin_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.heroin_total, GamerResult.heroin_bonus
+		);
 		break;
 	case DG_EXTERNS::SHRUB_BONUS:
-		return (GamerResult.shrub_total >= GamerResult.shrub_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.shrub_total, GamerResult.shrub_bonus
+		);
 		break;
 	case DG_EXTERNS::POPONKA_BONUS:
-		return (GamerResult.poponka_total >= GamerResult.poponka_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.poponka_total, GamerResult.poponka_bonus
+		);
 		break;
 	case DG_EXTERNS::TOXICK_BONUS:
-		return (GamerResult.toxick_total >= GamerResult.toxick_bonus * 20);
+		return vangers::core::GoodsBonusReady(
+			GamerResult.toxick_total, GamerResult.toxick_bonus
+		);
 		break;
 	case DG_EXTERNS::CYCLE:
 		return (uvsCurrentCycle);

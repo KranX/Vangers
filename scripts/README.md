@@ -45,7 +45,8 @@ scripts/
   shop-snapshot shadow helpers and legacy price-word/stock call-order helpers.
 - `rules/legacy.lua` — RND call-order adapters for starting mechs, passengers,
   fly-farmer corn and crypt items.
-- `rules/economy.lua` — mech trade bracket and dominance pricing parity rule.
+- `rules/economy.lua` - mech trade bracket, luck win/penalty, goods bonus and
+  harvest placement parity rules.
 - `rules/energy.lua` - oxygen add/use, energy damage spill and regen rules.
 - `rules/weapons.lua` - bullet scaling, energy-first spill and collision damage.
 - `rules/armor.lua` - alarm threshold, low-armor check and repair rules.

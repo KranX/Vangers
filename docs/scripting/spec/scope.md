@@ -266,15 +266,15 @@ branch, not the desired end state.
 **Current:**
 
 - read-only item/mech data and stowage/durability parity rules;
-- mech pricing, energy/oxygen, combat damage, armor repair and device install in
-  Lua rules with core helpers and shadow tests;
+- mech pricing, energy/oxygen, combat damage, armor repair, device install and
+  reward/rating rules in Lua with core helpers and shadow tests;
 - live item add/remove with box capacity;
 - live item/mech trade through the prepared ActInt lists;
 - armor/energy/oxygen/volume snapshots.
 
 **Missing:**
 
-- device compatibility, weapon modes, reload, item effects, loot/rewards/rating;
+- weapon modes, reload, item effects, remaining loot tables;
 - full item lifecycle and use/equip commands;
 - live energy/oxygen/fuel and device-state queries;
 - property/golden tests for the full combat model.
@@ -302,8 +302,8 @@ branch, not the desired end state.
   coefficients;
 - headless buy/sell, mech buy/sell and bunch stage;
 - live item/mech buy/sell and `set_stage` on prepared ActInt lists;
-- mech pricing, trade coefficient/sell price and price-word generation use
-  shared core rules;
+- mech pricing, trade coefficient/sell price, reward/rating and price-word
+  generation use shared core rules;
 - town trade/demand data in `vangers.data`.
 
 **Missing:**
@@ -614,7 +614,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

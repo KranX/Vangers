@@ -90,7 +90,7 @@ Rules:
 | ITEM-08 | Energy/oxygen/fuel rules | `[x]` | `VangerUnit` state code | `scripts/rules/energy.lua` | `script_energy_shadow` | 3/5 |
 | ITEM-09 | Device compatibility and slot rules | `[x]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | `script_devices_shadow` | 3/5 |
 | ITEM-10 | Item use/effect rules | `[ ]` | `src/units/items.cpp` | `scripts/rules/items.lua` | planned | 3/5 |
-| ITEM-11 | Loot, rewards and rating rules | `[ ]` | `univang.cpp`/results | `scripts/rules/economy.lua` | planned | 3/4 |
+| ITEM-11 | Loot, rewards and rating rules | `[x]` | `univang.cpp`/results | `scripts/rules/economy.lua` | `script_reward_shadow` | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
 | ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **70 done**, **26 partial**, **87
+At the snapshot date the checklist has **71 done**, **26 partial**, **86
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,11 +332,11 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, Lua diagnostics/profiler, deterministic module loader and
-  manifests, live snapshots/item commands/trade/stage, live and headless mech
-  trade, energy/oxygen commands, off-screen NPC universe travel/town orders,
-  live replay state hashes, live script/RNG save-load, automatic headless RNG
-  bundles, 1000-NPC replay/p99 harness, basic tests;
+  install rules, reward/rating rules, Lua diagnostics/profiler, deterministic
+  module loader and manifests, live snapshots/item commands/trade/stage, live
+  and headless mech trade, energy/oxygen commands, off-screen NPC universe
+  travel/town orders, live replay state hashes, live script/RNG save-load,
+  automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,
