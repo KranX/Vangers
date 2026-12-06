@@ -33,6 +33,31 @@ CyclicTransition TickCyclic(
 	double time_coefficient
 );
 
+enum class ElevatorAction {
+	None,
+	Release,
+	Lock,
+	CloseDoor,
+};
+
+// Elevator center logic. `door_has_touch` is DoorLink->NumTouchObject != 0,
+// `door_processing` is DoorLink->ProcessFlag != 0.
+ElevatorAction TickElevator(
+	bool use_flag,
+	bool action_flag,
+	bool door_has_touch,
+	bool door_processing,
+	int door_mode
+);
+
+// Escave center logic. `last_open` is the Active() latch cleared each tick.
+ElevatorAction TickEscave(
+	bool use_flag,
+	bool door_processing,
+	int door_mode,
+	bool last_open
+);
+
 // Legacy cyclic sensor delay in game ticks: round((delay + 1) * coefficient),
 // at least one tick.
 int CyclicDelayTicks(int legacy_delay, double time_coefficient);

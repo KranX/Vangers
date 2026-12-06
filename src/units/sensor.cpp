@@ -1422,24 +1422,23 @@ void ElevatorEngine::Close(void) {
 
 void ElevatorEngine::Quant(void) {
 	if (MLLink && !MLLink->frozen) {
-		if (UseFlag) {
-			if (!(DoorLink->NumTouchObject)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-			} else {
-				//				if(!(DoorLink->ProcessFlag) && DoorLink->Mode ==
-				// EngineModeList::OPEN)
-				if (ActionFlag && !(DoorLink->ProcessFlag) &&
-					DoorLink->Mode == EngineModeList::OPEN)
-					DoorLink->CloseDoor(0);
-			};
-			ActionFlag = 0;
-		} else {
-			if (DoorLink->NumTouchObject) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-			};
-		};
+		const vangers::core::ElevatorAction action = vangers::core::TickElevator(
+			UseFlag != 0,
+			ActionFlag != 0,
+			DoorLink->NumTouchObject != 0,
+			DoorLink->ProcessFlag != 0,
+			DoorLink->Mode
+		);
+		if (action == vangers::core::ElevatorAction::Release) {
+			Owner->PutCenter(this);
+			UseFlag = 0;
+		} else if (action == vangers::core::ElevatorAction::CloseDoor) {
+			DoorLink->CloseDoor(0);
+		} else if (action == vangers::core::ElevatorAction::Lock) {
+			Owner->LockedCenter(this);
+			UseFlag = 1;
+		}
+		ActionFlag = 0;
 	} else {
 		if (UseFlag) {
 			Owner->PutCenter(this);
@@ -1475,19 +1474,21 @@ void EscaveEngine::Open(Parser &in) {
 
 void EscaveEngine::Quant(void) {
 	if (MLLink && !MLLink->frozen) {
-		if (UseFlag) {
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag) && !LastOpen) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ActionLink->Enable = 1;
-			};
-		} else {
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-				ActionLink->Enable = 0;
-			};
-		};
+		const vangers::core::ElevatorAction action = vangers::core::TickEscave(
+			UseFlag != 0,
+			DoorLink->ProcessFlag != 0,
+			DoorLink->Mode,
+			LastOpen != 0
+		);
+		if (action == vangers::core::ElevatorAction::Release) {
+			Owner->PutCenter(this);
+			UseFlag = 0;
+			ActionLink->Enable = 1;
+		} else if (action == vangers::core::ElevatorAction::Lock) {
+			Owner->LockedCenter(this);
+			UseFlag = 1;
+			ActionLink->Enable = 0;
+		}
 	} else {
 		if (UseFlag) {
 			Owner->PutCenter(this);

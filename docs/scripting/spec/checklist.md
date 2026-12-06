@@ -161,7 +161,7 @@ Rules:
 | PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
-| PLR-08 | Sensor/trap activation rules | `[~]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state transition rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
+| PLR-08 | Sensor/trap activation rules | `[~]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state and elevator-escave rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |

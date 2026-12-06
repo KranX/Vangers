@@ -135,3 +135,67 @@ function vangers.rules.devices.cyclic_tick(
 	end
 	return result
 end
+
+vangers.rules.devices.elevator_action = {
+	none = "none",
+	release = "release",
+	lock = "lock",
+	close_door = "close_door",
+}
+
+-- Elevator center logic. door_has_touch is DoorLink->NumTouchObject != 0,
+-- door_processing is DoorLink->ProcessFlag != 0.
+function vangers.rules.devices.tick_elevator(
+	use_flag,
+	action_flag,
+	door_has_touch,
+	door_processing,
+	door_mode
+)
+	assert(type(use_flag) == "boolean", "use_flag must be a boolean")
+	assert(type(action_flag) == "boolean", "action_flag must be a boolean")
+	assert(type(door_has_touch) == "boolean", "door_has_touch must be a boolean")
+	assert(type(door_processing) == "boolean", "door_processing must be a boolean")
+	assert(math.type(door_mode) == "integer", "door_mode must be an integer")
+
+	if use_flag then
+		if not door_has_touch then
+			return vangers.rules.devices.elevator_action.release
+		end
+		if
+			action_flag
+			and not door_processing
+			and door_mode == vangers.rules.devices.door_mode.open
+		then
+			return vangers.rules.devices.elevator_action.close_door
+		end
+		return vangers.rules.devices.elevator_action.none
+	end
+	if door_has_touch then
+		return vangers.rules.devices.elevator_action.lock
+	end
+	return vangers.rules.devices.elevator_action.none
+end
+
+-- Escave center logic. last_open is the Active() latch cleared each tick.
+function vangers.rules.devices.tick_escave(use_flag, door_processing, door_mode, last_open)
+	assert(type(use_flag) == "boolean", "use_flag must be a boolean")
+	assert(type(door_processing) == "boolean", "door_processing must be a boolean")
+	assert(math.type(door_mode) == "integer", "door_mode must be an integer")
+	assert(type(last_open) == "boolean", "last_open must be a boolean")
+
+	if use_flag then
+		if
+			door_mode == vangers.rules.devices.door_mode.wait
+			and not door_processing
+			and not last_open
+		then
+			return vangers.rules.devices.elevator_action.release
+		end
+		return vangers.rules.devices.elevator_action.none
+	end
+	if door_mode ~= vangers.rules.devices.door_mode.wait then
+		return vangers.rules.devices.elevator_action.lock
+	end
+	return vangers.rules.devices.elevator_action.none
+end

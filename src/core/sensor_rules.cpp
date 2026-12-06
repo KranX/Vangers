@@ -50,6 +50,40 @@ CyclicTransition TickCyclic(
 	return result;
 }
 
+ElevatorAction TickElevator(
+	bool use_flag,
+	bool action_flag,
+	bool door_has_touch,
+	bool door_processing,
+	int door_mode
+) {
+	if (use_flag) {
+		if (!door_has_touch) {
+			return ElevatorAction::Release;
+		}
+		if (action_flag && !door_processing && door_mode == kDoorModeOpen) {
+			return ElevatorAction::CloseDoor;
+		}
+		return ElevatorAction::None;
+	}
+	return door_has_touch ? ElevatorAction::Lock : ElevatorAction::None;
+}
+
+ElevatorAction TickEscave(
+	bool use_flag,
+	bool door_processing,
+	int door_mode,
+	bool last_open
+) {
+	if (use_flag) {
+		if (door_mode == kDoorModeWait && !door_processing && !last_open) {
+			return ElevatorAction::Release;
+		}
+		return ElevatorAction::None;
+	}
+	return door_mode != kDoorModeWait ? ElevatorAction::Lock : ElevatorAction::None;
+}
+
 bool DoorCanOpen(int mode, int lock_flags) {
 	return mode != kDoorModeOpen && (lock_flags & kDoorOpenLock) == 0;
 }

@@ -426,7 +426,7 @@ branch, not the desired end state.
 
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - trap trigger and falloff impulse rules in Lua (`rules/devices.lua`);
-- door open/close, cyclic delay and cyclic mode transition rules in
+- door open/close, cyclic delay/mode and elevator/escave center rules in
   `core/sensor_rules` and `rules/devices.lua`;
 - live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;

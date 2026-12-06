@@ -38,6 +38,20 @@ bool Call(vangers::script::ScriptEngine &engine, const std::string &call, std::s
 	return engine.LoadString(call, "sensor shadow", error);
 }
 
+int ActionCode(vangers::core::ElevatorAction action) {
+	switch (action) {
+	case vangers::core::ElevatorAction::Release:
+		return 1;
+	case vangers::core::ElevatorAction::Lock:
+		return 2;
+	case vangers::core::ElevatorAction::CloseDoor:
+		return 3;
+	case vangers::core::ElevatorAction::None:
+		break;
+	}
+	return 0;
+}
+
 } // namespace
 
 int main() {
@@ -68,7 +82,15 @@ int main() {
 			"coefficient) devices_mode = r.mode devices_time = r.time "
 			"devices_activate = r.activate and 1 or 0 "
 			"devices_deactivate = r.deactivate and 1 or 0 "
-			"devices_sound = r.sound and 1 or 0 end",
+			"devices_sound = r.sound and 1 or 0 end; "
+			"function devices_elevator(use, action, touch, processing, mode) "
+			"local r = vangers.rules.devices.tick_elevator(use, action, touch, "
+			"processing, mode) devices_action = r == 'release' and 1 or "
+			"(r == 'lock' and 2 or (r == 'close_door' and 3 or 0)) end; "
+			"function devices_escave(use, processing, mode, last_open) "
+			"local r = vangers.rules.devices.tick_escave(use, processing, mode, "
+			"last_open) devices_action = r == 'release' and 1 or "
+			"(r == 'lock' and 2 or (r == 'close_door' and 3 or 0)) end",
 			"sensor wrappers",
 			&error
 		),
@@ -215,6 +237,75 @@ int main() {
 							"cyclic tick " + call
 						);
 					}
+				}
+			}
+		}
+	}
+
+	const bool elevator_flags[] = {false, true};
+	for (bool use_flag : elevator_flags) {
+		for (bool action_flag : elevator_flags) {
+			for (bool door_touch : elevator_flags) {
+				for (bool door_processing : elevator_flags) {
+					for (int mode = 0; mode <= 8; ++mode) {
+						const std::string call = "devices_elevator(" +
+							std::string(use_flag ? "true" : "false") + ", " +
+							(action_flag ? "true" : "false") + ", " +
+							(door_touch ? "true" : "false") + ", " +
+							(door_processing ? "true" : "false") + ", " +
+							std::to_string(mode) + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						double actual = 0;
+						if (!Eval(engine, "devices_action", &actual, &error)) {
+							continue;
+						}
+						Check(
+							actual == static_cast<double>(ActionCode(
+										  core::TickElevator(
+											  use_flag,
+											  action_flag,
+											  door_touch,
+											  door_processing,
+											  mode
+										  )
+									  )),
+							"elevator action " + call
+						);
+					}
+				}
+			}
+		}
+	}
+
+	for (bool use_flag : elevator_flags) {
+		for (bool door_processing : elevator_flags) {
+			for (bool last_open : elevator_flags) {
+				for (int mode = 0; mode <= 8; ++mode) {
+					const std::string call = "devices_escave(" +
+						std::string(use_flag ? "true" : "false") + ", " +
+						(door_processing ? "true" : "false") + ", " +
+						std::to_string(mode) + ", " +
+						(last_open ? "true" : "false") + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual = 0;
+					if (!Eval(engine, "devices_action", &actual, &error)) {
+						continue;
+					}
+					Check(
+						actual == static_cast<double>(ActionCode(
+									  core::TickEscave(
+										  use_flag,
+										  door_processing,
+										  mode,
+										  last_open
+									  )
+								  )),
+						"escave action " + call
+					);
 				}
 			}
 		}
