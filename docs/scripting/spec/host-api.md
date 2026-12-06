@@ -266,6 +266,46 @@ callback delays the tick. A callback error does not stop later subscribers, but
 the host learns that the emission failed; see
 [`runtime.md`](runtime.md#7-errors-and-failure-propagation).
 
+### Typed gameplay events
+
+`scripts/core/events.lua` installs `vangers.events.catalog`, a declarative
+payload schema for host events:
+
+```lua
+vangers.require("core/events")
+local ok, err = vangers.events.validate("trade.bought", {
+	type = "buy",
+	actor_id = 1,
+	item = "RUBBOX",
+	count = 2,
+	applied = true,
+	error = "",
+})
+```
+
+`validate(name, payload)` returns `true` or `nil, error`. `is_known(name)` and
+`describe(name)` expose the catalog. Required fields must be present with the
+declared type; extra fields are allowed. The catalog is a consumer contract,
+not an emitter filter.
+
+Current host events:
+
+| Event | Payload |
+| --- | --- |
+| `command.result` | `type`, `actor_id`, `item`, `mech`, `count`, `x`, `y`, `target`, `applied`, `error` |
+| `command.rejected` | same fields as `command.result` for a rejected command |
+| `trade.bought` / `trade.sold` | `type`, `actor_id`, `item`, `count`, `applied`, `error` |
+| `mech.bought` / `mech.sold` | `type`, `actor_id`, `mech`, `applied`, `error` |
+| `shop.item_restocked` | `type`, `actor_id`, `item`, `count`, `applied`, `error` |
+| `shop.mech_restocked` | `type`, `actor_id`, `mech`, `count`, `applied`, `error` |
+
+The live bridge emits `command.result` for every applied command, then exactly
+one domain event for accepted `buy`/`sell`/`buy_mech`/`sell_mech`/restock
+commands; rejected commands emit `command.rejected` instead. Events are
+emitted after the command phase in submission order, so a subscriber may queue
+commands for the next tick but cannot retroactively change the applied batch.
+`kind` and `tick` are always host-set; the typed fields are additional keys.
+
 ### Live actor handles
 
 Live `entity.tick` payloads always carry `generation = 1`. The `index` is the

@@ -1418,6 +1418,43 @@ bool ScriptEngine::Emit(
 	return EmitImpl(event_name, tick, &entity, error);
 }
 
+bool ScriptEngine::Emit(
+	std::string_view event_name,
+	std::uint64_t tick,
+	const std::vector<EventField> &fields,
+	std::string *error
+) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	lua_State *L = impl_->L;
+	lua_newtable(L);
+	for (const EventField &field : fields) {
+		switch (field.type) {
+		case EventFieldType::String:
+			lua_pushlstring(L, field.string_value.data(), field.string_value.size());
+			break;
+		case EventFieldType::Integer:
+			lua_pushinteger(L, static_cast<lua_Integer>(field.integer_value));
+			break;
+		case EventFieldType::Boolean:
+			lua_pushboolean(L, field.boolean_value ? 1 : 0);
+			break;
+		}
+		lua_setfield(L, -2, field.name.c_str());
+	}
+	lua_pushlstring(L, event_name.data(), event_name.size());
+	lua_setfield(L, -2, "kind");
+	lua_pushinteger(L, static_cast<lua_Integer>(tick));
+	lua_setfield(L, -2, "tick");
+	return DispatchEvent(event_name, error);
+}
+
 bool ScriptEngine::EmitImpl(
 	std::string_view event_name,
 	std::uint64_t tick,
@@ -1430,11 +1467,6 @@ bool ScriptEngine::EmitImpl(
 		}
 		impl_->stats.errors++;
 		return false;
-	}
-
-	const auto found = impl_->subscriptions.find(std::string(event_name));
-	if (found == impl_->subscriptions.end() || found->second.empty()) {
-		return true;
 	}
 
 	lua_State *L = impl_->L;
@@ -1453,6 +1485,17 @@ bool ScriptEngine::EmitImpl(
 		lua_setfield(L, -2, "entity");
 	}
 
+	return DispatchEvent(event_name, error);
+}
+
+bool ScriptEngine::DispatchEvent(std::string_view event_name, std::string *error) {
+	const auto found = impl_->subscriptions.find(std::string(event_name));
+	if (found == impl_->subscriptions.end() || found->second.empty()) {
+		lua_pop(impl_->L, 1);
+		return true;
+	}
+
+	lua_State *L = impl_->L;
 	const int event_index = lua_gettop(L);
 
 	bool all_ok = true;

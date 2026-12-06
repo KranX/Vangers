@@ -310,6 +310,25 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_replay_metadata COMMAND script_replay_metadata_test)
 
+	ADD_EXECUTABLE(script_events_test
+		script_events_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_events_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_events_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_events_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_events COMMAND script_events_test)
+
 	ADD_EXECUTABLE(script_handle_test
 		script_handle_test.cpp
 	)

@@ -168,7 +168,7 @@ class LiveScriptSession {
 
   private:
 	bool RegisterLua(std::string *error);
-	bool ApplyCommands();
+	bool ApplyCommands(std::string *error = nullptr);
 
 	ScriptEngine engine_;
 	GameData data_;

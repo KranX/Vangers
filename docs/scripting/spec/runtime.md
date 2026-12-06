@@ -368,12 +368,19 @@ For headless events:
 
 | Event | Scope | Emitted by |
 | --- | --- | --- |
+| `pre_tick` | one per tick, before entity events | `LuaGameplayHooks::OnGameEvent` |
 | `entity.tick` | one per actor per tick | `LuaGameplayHooks::OnEntityTick` |
 | `world.tick` | one per tick, after all entity ticks | `LuaGameplayHooks::OnGameEvent` |
+| `post_tick` | one per tick, before commands apply | `LuaGameplayHooks::OnGameEvent` |
+| `command.result` / `command.rejected` | one per live command | `LiveScriptSession::ApplyCommands` |
+| `trade.bought`/`sold`, `mech.bought`/`sold`, `shop.*_restocked` | live command phase | `LiveScriptSession::ApplyCommands` |
 | custom | host-defined | `ScriptEngine::Emit` / `ScriptHost::Emit` |
 
-There are no built-in `shop.open`, `quest.*`, `dialog.*` or UI events yet.
-Scripts that need shop state poll `vangers.game.shop()` during a tick.
+Payload schemas for typed gameplay events are declared in
+`scripts/core/events.lua`; see
+[`host-api.md`](host-api.md#typed-gameplay-events). Shop/quest/dialog/UI
+lifecycle events are not emitted yet; scripts poll the live snapshot for those
+states.
 
 ### 6.4 Subscription semantics
 

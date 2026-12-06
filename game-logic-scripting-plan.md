@@ -1180,6 +1180,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] tick phases: `pre_tick`, `entity.tick`, `world.tick`, `post_tick` in live,
   headless and `ScriptHost`; commands apply after `post_tick`, `frame` remains
   C++; `script_phases` checks order and command timing.
+- [x] typed event catalog: `core/events.lua` schemas for `command.result`/
+  `command.rejected` and `trade.*`/`mech.*`/`shop.*_restocked`; live emits them
+  after the command phase; `script_events` covers payloads and rejection.
 - [x] `core/commands.lua` + `vangers.commands`: generic validated batch queue
   over host command tables, strict integer/range checks and ordered results;
   `script_commands` covers fake and live backends.

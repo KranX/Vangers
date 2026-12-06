@@ -750,7 +750,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
 	}
-	return ApplyCommands();
+	return ApplyCommands(error);
 }
 
 bool LiveScriptSession::Reload(std::string *error) {
@@ -1035,7 +1035,7 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 	return true;
 }
 
-bool LiveScriptSession::ApplyCommands() {
+bool LiveScriptSession::ApplyCommands(std::string *error) {
 	command_results_.clear();
 	for (const LiveCommand &command : commands_) {
 		LiveCommandResult result;
@@ -1048,6 +1048,67 @@ bool LiveScriptSession::ApplyCommands() {
 		command_results_.push_back(std::move(result));
 	}
 	commands_.clear();
+
+	std::string first_error;
+	auto emit = [&](std::string_view name, const std::vector<EventField> &fields) {
+		std::string event_error;
+		if (!engine_.Emit(name, tick_, fields, &event_error) && first_error.empty()) {
+			first_error = event_error;
+		}
+	};
+
+	for (const LiveCommandResult &result : command_results_) {
+		std::vector<EventField> fields;
+		fields.push_back({"type", EventFieldType::String, CommandTypeName(result.command.type)});
+		fields.push_back({"actor_id", EventFieldType::Integer, {}, result.command.actor_id});
+		fields.push_back({"item", EventFieldType::String, result.command.item});
+		fields.push_back({"mech", EventFieldType::String, result.command.mech});
+		fields.push_back({"count", EventFieldType::Integer, {}, result.command.count});
+		fields.push_back({"x", EventFieldType::Integer, {}, result.command.x});
+		fields.push_back({"y", EventFieldType::Integer, {}, result.command.y});
+		fields.push_back({"target", EventFieldType::String, result.command.target});
+		fields.push_back({"applied", EventFieldType::Boolean, {}, 0, result.applied});
+		fields.push_back({"error", EventFieldType::String, result.error});
+		emit("command.result", fields);
+		if (!result.applied) {
+			emit("command.rejected", fields);
+			continue;
+		}
+
+		const char *domain = nullptr;
+		switch (result.command.type) {
+		case LiveCommandType::Buy:
+			domain = "trade.bought";
+			break;
+		case LiveCommandType::Sell:
+			domain = "trade.sold";
+			break;
+		case LiveCommandType::BuyMech:
+			domain = "mech.bought";
+			break;
+		case LiveCommandType::SellMech:
+			domain = "mech.sold";
+			break;
+		case LiveCommandType::RestockItem:
+			domain = "shop.item_restocked";
+			break;
+		case LiveCommandType::RestockMech:
+			domain = "shop.mech_restocked";
+			break;
+		default:
+			break;
+		}
+		if (domain != nullptr) {
+			emit(domain, fields);
+		}
+	}
+
+	if (!first_error.empty()) {
+		if (error != nullptr) {
+			*error = first_error;
+		}
+		return false;
+	}
 	return true;
 }
 

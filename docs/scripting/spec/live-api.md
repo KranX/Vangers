@@ -119,6 +119,15 @@ Consequences:
 `entity.tick` payloads in the live bridge always have `generation = 1` and
 `entity.index` equal to the live actor id. Use `vangers.game.get(id)`.
 
+After the command phase, the live bridge emits `command.result` for each
+command and a typed domain event for accepted commands: `trade.bought`,
+`trade.sold`, `mech.bought`, `mech.sold`, `shop.item_restocked` or
+`shop.mech_restocked`; rejected commands emit `command.rejected`. These carry
+the validated command fields plus `applied` and `error`. Payload schemas live
+in `scripts/core/events.lua` (`vangers.events.validate`). Events are emitted in
+submission order after all commands have applied; callbacks may queue commands,
+which run on the next tick.
+
 ## 3. Actor snapshots
 
 ### 3.1 Collection

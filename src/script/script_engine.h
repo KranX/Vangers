@@ -24,6 +24,20 @@ struct ScriptLimits {
 	int instruction_check_interval = 1'000;
 };
 
+enum class EventFieldType {
+	String,
+	Integer,
+	Boolean,
+};
+
+struct EventField {
+	std::string name;
+	EventFieldType type = EventFieldType::String;
+	std::string string_value;
+	std::int64_t integer_value = 0;
+	bool boolean_value = false;
+};
+
 struct ScriptStats {
 	std::size_t memory_used = 0;
 	std::size_t memory_peak = 0;
@@ -78,6 +92,12 @@ class ScriptEngine {
 	// Dispatches a named event to Lua subscribers registered through
 	// `vangers.events.on`. The event table contains `kind` and `tick`.
 	bool Emit(std::string_view event_name, std::uint64_t tick, std::string *error = nullptr);
+	bool Emit(
+		std::string_view event_name,
+		std::uint64_t tick,
+		const std::vector<EventField> &fields,
+		std::string *error = nullptr
+	);
 
 	// Dispatches an entity-scoped event. The event table also contains an
 	// `entity` table with `index` and `generation`.
@@ -151,6 +171,7 @@ class ScriptEngine {
 	std::unique_ptr<Impl> impl_;
 
 	bool ProtectedCall(int nargs, int nresults, std::string *error);
+	bool DispatchEvent(std::string_view event_name, std::string *error);
 	bool EmitImpl(
 		std::string_view event_name,
 		std::uint64_t tick,

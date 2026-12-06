@@ -42,7 +42,7 @@ Rules:
 | RT-05 | Deterministic module loader, manifests and dependency order | `[x]` | `ScriptHost` | `vangers.require` + text manifests | `script_module` | 2 |
 | RT-06 | `pre_tick` / `tick` / `post_tick` / C++-only `frame` scheduler | `[x]` | timers + `entity.tick`/`world.tick` | `pre_tick`/`entity.tick`/`world.tick`/`post_tick`; `frame` stays C++ | `script_phases`, live/headless tests | 2 |
 | RT-07 | Event bus with subscriptions, ordering and error isolation | `[x]` | `src/script/script_engine.cpp` | `vangers.events` | `script_engine` | 2 |
-| RT-08 | Generic typing event catalog and payload schemas | `[ ]` | ad-hoc callbacks/switches | named gameplay/UI events | planned | 5/6 |
+| RT-08 | Generic typing event catalog and payload schemas | `[x]` | ad-hoc callbacks/switches | `core/events.lua` + `command.result`/`trade.*` payloads | `script_events` | 5/6 |
 | RT-09 | Tick timers with catch-up protection | `[x]` | `src/script/script_engine.cpp` | `vangers.timer` | `script_engine` | 2 |
 | RT-10 | Named deterministic RNG streams, seed/state | `[x]` | `src/core/rng.*`, `script_engine.cpp` | `vangers.rng` | `script_engine`, `core_rng` | 2 |
 | RT-11 | Registered save state with deterministic `VSS1` | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
@@ -323,14 +323,15 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **80 done**, **25 partial**, **78
+At the snapshot date the checklist has **81 done**, **25 partial**, **77
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, explicit
-  `pre_tick`/`entity.tick`/`world.tick`/`post_tick` phases, shared deterministic
-  RNG
+  `pre_tick`/`entity.tick`/`world.tick`/`post_tick` phases, typed
+  `command.result`/`trade.*`/`mech.*` events with payload validation, shared
+  deterministic RNG
   core, handles/commands, generic validated `vangers.commands` queue, read-only
   `.prm` data, headless harness, byte-identical replay, core trade/shop, mech
   trade pricing, trade coefficient/sell price in Lua, live-style price words,
