@@ -41,6 +41,8 @@
 #include "../sound/hsound.h"
 #include "magnum.h"
 
+#include "../core/item_rules.h"
+
 #include <cstdio>
 
 extern int RAM16;
@@ -1244,8 +1246,8 @@ void GunDevice::DeviceIn(void) {
 
 void GunDevice::Quant(void) {
 	if (Time > 0) {
-		Time--;
-		if (Time == 0 &&
+		const bool expired = vangers::core::TickItemTimer(Time);
+		if (expired &&
 			(ActIntBuffer.type == ACI_AMPUTATOR || ActIntBuffer.type == ACI_DEGRADATOR ||
 				ActIntBuffer.type == ACI_MECHOSCOPE)) {
 			ActIntBuffer.data1 = 0;
@@ -1272,8 +1274,7 @@ void GunDevice::DeviceQuant(void) {
 		case ACI_AMPUTATOR:
 			//				Owner->disable_control = 1;
 			Owner->traction = 0;
-			Time--;
-			if (Time <= 0) {
+			if (vangers::core::TickItemTimer(Time)) {
 				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
 				Owner->disable_control = 0;
 				ActIntBuffer.data1 = 0;
@@ -1285,9 +1286,8 @@ void GunDevice::DeviceQuant(void) {
 			};
 			break;
 		case ACI_DEGRADATOR:
-			Owner->scale_size = Owner->original_scale_size / 2;
-			Time--;
-			if (Time <= 0) {
+			Owner->scale_size = vangers::core::HalveScale(Owner->original_scale_size);
+			if (vangers::core::TickItemTimer(Time)) {
 				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
 				Owner->scale_size = Owner->original_scale_size;
 				ActIntBuffer.data1 = 0;

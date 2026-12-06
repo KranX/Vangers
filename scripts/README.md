@@ -39,7 +39,7 @@ scripts/
 
 ## Current files
 
-- `rules/items.lua` — item stowage parity rule.
+- `rules/items.lua` — item stowage, effect timer and hypnotise scale rules.
 - `rules/mechs.lua` — mech durability parity rule.
 - `rules/trade.lua` — town price lookup, purchase affordability, live
   shop-snapshot shadow helpers and legacy price-word/stock call-order helpers.
