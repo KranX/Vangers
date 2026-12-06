@@ -15778,6 +15778,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 extern aciPromptData aiMessageBuffer;
 void NetCheckRemovePlayer(PlayerData *p) {
 	VangerUnit *v;
+	NetCheckRemoveLocationOwner(p->client_ID);
 	if (p->uvsPoint) {
 		v = (VangerUnit *)(ActD.Tail);
 		while (v) {
