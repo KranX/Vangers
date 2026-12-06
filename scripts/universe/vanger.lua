@@ -114,3 +114,63 @@ function vanger.event_decision(event, is_gamer)
 	end
 	return decision(vanger.action.none, unchanged, no_timer)
 end
+
+vanger.bunch_slave_escave_action = {
+	none = "none",
+	go_to_gamer = "go_to_gamer",
+	wait = "wait",
+	add_to_game = "add_to_game",
+	go_from_escave = "go_from_escave",
+	go_cirt = "go_cirt",
+}
+
+-- Bunch-slave escave sleep logic. The caller keeps the isBunchReady/may_go
+-- guard and only rolls RND(2) for the corresponding flags.
+function vanger.bunch_slave_escave(
+	killer_ready,
+	game_soon,
+	game_soon_roll_nonzero,
+	game_now,
+	go_out_roll_zero
+)
+	assert(type(killer_ready) == "boolean", "killer_ready must be a boolean")
+	assert(type(game_soon) == "boolean", "game_soon must be a boolean")
+	assert(
+		type(game_soon_roll_nonzero) == "boolean",
+		"game_soon_roll_nonzero must be a boolean"
+	)
+	assert(type(game_now) == "boolean", "game_now must be a boolean")
+	assert(type(go_out_roll_zero) == "boolean", "go_out_roll_zero must be a boolean")
+	local action = vanger.bunch_slave_escave_action
+	if killer_ready then
+		return action.go_to_gamer
+	elseif game_soon and game_soon_roll_nonzero then
+		return action.wait
+	elseif game_now then
+		return action.add_to_game
+	elseif go_out_roll_zero then
+		return action.go_from_escave
+	end
+	return action.go_cirt
+end
+
+vanger.bunch_slave_spot_action = {
+	none = "none",
+	wait = "wait",
+	add_to_game = "add_to_game",
+	go_from_spot = "go_from_spot",
+}
+
+-- Bunch-slave spot sleep logic. RND(3) is only rolled when game_soon is set.
+function vanger.bunch_slave_spot(game_soon, wait_roll_zero, game_now)
+	assert(type(game_soon) == "boolean", "game_soon must be a boolean")
+	assert(type(wait_roll_zero) == "boolean", "wait_roll_zero must be a boolean")
+	assert(type(game_now) == "boolean", "game_now must be a boolean")
+	local action = vanger.bunch_slave_spot_action
+	if game_soon and wait_roll_zero then
+		return action.wait
+	elseif game_now then
+		return action.add_to_game
+	end
+	return action.go_from_spot
+end

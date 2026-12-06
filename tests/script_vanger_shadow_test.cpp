@@ -99,6 +99,40 @@ const char *TimerName(vangers::core::VangerEventTimer timer) {
 	return "?";
 }
 
+const char *EscaveActionName(vangers::core::BunchSlaveEscaveAction action) {
+	using vangers::core::BunchSlaveEscaveAction;
+	switch (action) {
+	case BunchSlaveEscaveAction::None:
+		return "none";
+	case BunchSlaveEscaveAction::GoToGamer:
+		return "go_to_gamer";
+	case BunchSlaveEscaveAction::Wait:
+		return "wait";
+	case BunchSlaveEscaveAction::AddToGame:
+		return "add_to_game";
+	case BunchSlaveEscaveAction::GoFromEscave:
+		return "go_from_escave";
+	case BunchSlaveEscaveAction::GoCirt:
+		return "go_cirt";
+	}
+	return "?";
+}
+
+const char *SpotActionName(vangers::core::BunchSlaveSpotAction action) {
+	using vangers::core::BunchSlaveSpotAction;
+	switch (action) {
+	case BunchSlaveSpotAction::None:
+		return "none";
+	case BunchSlaveSpotAction::Wait:
+		return "wait";
+	case BunchSlaveSpotAction::AddToGame:
+		return "add_to_game";
+	case BunchSlaveSpotAction::GoFromSpot:
+		return "go_from_spot";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -120,7 +154,13 @@ int main() {
 			"function vanger_matches(action, status, timer, shift) "
 			"return (vanger_action == action and vanger_status == status and "
 			"vanger_timer == timer and vanger_shift == (shift and 1 or 0)) and 1 or 0 "
-			"end",
+			"end "
+			"function vanger_escave(killer, soon, soon_roll, now, out_roll) "
+			"vanger_sleep_mode = vangers.universe.vanger.bunch_slave_escave("
+			"killer, soon, soon_roll, now, out_roll) end "
+			"function vanger_spot(soon, wait_roll, now) "
+			"vanger_sleep_mode = vangers.universe.vanger.bunch_slave_spot("
+			"soon, wait_roll, now) end",
 			"vanger wrapper",
 			&error
 		),
@@ -156,6 +196,62 @@ int main() {
 					" timer=" + TimerName(expected.timer)
 			);
 		}
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		const bool killer = (mask & 1) != 0;
+		const bool soon = (mask & 2) != 0;
+		const bool soon_roll = (mask & 4) != 0;
+		const bool now = (mask & 8) != 0;
+		const bool out_roll = (mask & 16) != 0;
+		const core::BunchSlaveEscaveAction expected =
+			core::DecideBunchSlaveEscave(killer, soon, soon_roll, now, out_roll);
+		const std::string call = "vanger_escave(" +
+			std::string(killer ? "true" : "false") + ", " +
+			(soon ? "true" : "false") + ", " + (soon_roll ? "true" : "false") +
+			", " + (now ? "true" : "false") + ", " +
+			(out_roll ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger escave", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(
+				engine,
+				"(vanger_sleep_mode == '" + std::string(EscaveActionName(expected)) +
+					"' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			continue;
+		}
+		Check(actual == 1.0, "bunch slave escave shadow " + call);
+	}
+
+	for (int mask = 0; mask < 8; ++mask) {
+		const bool soon = (mask & 1) != 0;
+		const bool wait_roll = (mask & 2) != 0;
+		const bool now = (mask & 4) != 0;
+		const core::BunchSlaveSpotAction expected =
+			core::DecideBunchSlaveSpot(soon, wait_roll, now);
+		const std::string call = "vanger_spot(" +
+			std::string(soon ? "true" : "false") + ", " +
+			(wait_roll ? "true" : "false") + ", " + (now ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger spot", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(
+				engine,
+				"(vanger_sleep_mode == '" + std::string(SpotActionName(expected)) +
+					"' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			continue;
+		}
+		Check(actual == 1.0, "bunch slave spot shadow " + call);
 	}
 
 	engine.Shutdown();

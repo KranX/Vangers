@@ -412,7 +412,10 @@ branch, not the desired end state.
   `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`;
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
-  gamer branches, status and timer choices).
+  gamer branches, status and timer choices);
+- bunch-slave escave/spot sleeping decisions shared by
+  `core::DecideBunchSlaveEscave`/`DecideBunchSlaveSpot` and
+  `scripts/universe/vanger.lua`, with caller-side RND short-circuits.
 
 **Missing:**
 

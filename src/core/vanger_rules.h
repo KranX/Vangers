@@ -69,6 +69,34 @@ struct VangerEventDecision {
 // GO_NEW_ESCAVE, SPOT_ARRIVAL, ESCAVE_ARRIVAL and PASSAGE_ARRIVAL.
 VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer);
 
+// Bunch-slave sleeping decisions. The caller keeps the isBunchReady/may_go
+// guard and evaluates each RND only when the corresponding flag is set.
+enum class BunchSlaveEscaveAction {
+	None,
+	GoToGamer,
+	Wait,
+	AddToGame,
+	GoFromEscave,
+	GoCirt,
+};
+
+BunchSlaveEscaveAction DecideBunchSlaveEscave(
+	bool killer_ready,
+	bool game_soon,
+	bool game_soon_roll_nonzero,
+	bool game_now,
+	bool go_out_roll_zero
+);
+
+enum class BunchSlaveSpotAction {
+	None,
+	Wait,
+	AddToGame,
+	GoFromSpot,
+};
+
+BunchSlaveSpotAction DecideBunchSlaveSpot(bool game_soon, bool wait_roll_zero, bool game_now);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

@@ -6074,17 +6074,41 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
 			if (isBunchReady() && (Pescave->may_go_away(Pmechos, shape))) {
-				if (prepare_killer()) {
-					go_to_GAMER();
-				} else if (Pescave->game_soon() && RND(2)) {
+				const bool killer_ready = prepare_killer();
+				const bool game_soon = killer_ready ? false : Pescave->game_soon();
+				const bool game_soon_roll_nonzero = game_soon ? (RND(2) != 0) : false;
+				const bool wait = game_soon && game_soon_roll_nonzero;
+				const bool game_now = (!killer_ready && !wait) ? Pescave->game_now(pg) : false;
+				const bool go_out_roll_zero =
+					(!killer_ready && !wait && !game_now) ? (RND(2) == 0) : false;
+				const vangers::core::BunchSlaveEscaveAction action =
+					vangers::core::DecideBunchSlaveEscave(
+						killer_ready,
+						game_soon,
+						game_soon_roll_nonzero,
+						game_now,
+						go_out_roll_zero
+					);
+				if (action == vangers::core::BunchSlaveEscaveAction::Wait) {
 					status = UVS_VANGER_STATUS::ESCAVE_WAITING;
 					break;
-				} else if (Pescave->game_now(pg)) {
+				}
+				switch (action) {
+				case vangers::core::BunchSlaveEscaveAction::GoToGamer:
+					go_to_GAMER();
+					break;
+				case vangers::core::BunchSlaveEscaveAction::AddToGame:
 					add_to_game(pg);
-				} else if (!RND(2)) {
+					break;
+				case vangers::core::BunchSlaveEscaveAction::GoFromEscave:
 					Event(UVS_EVENT::GO_FROM_ESCAVE);
-				} else {
+					break;
+				case vangers::core::BunchSlaveEscaveAction::GoCirt:
 					Event(UVS_EVENT::GO_CIRT);
+					break;
+				case vangers::core::BunchSlaveEscaveAction::Wait:
+				case vangers::core::BunchSlaveEscaveAction::None:
+					break;
 				}
 
 				if (status != UVS_VANGER_STATUS::ESCAVE_SLEEPING)
@@ -6097,13 +6121,21 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::SPOT_SLEEPING:
 			if (isBunchReady() && (!Pspot->locked)) {
-				if (Pspot->game_soon() && !RND(3)) {
+				const bool game_soon = Pspot->game_soon();
+				const bool wait_roll_zero = game_soon ? (RND(3) == 0) : false;
+				const bool wait = game_soon && wait_roll_zero;
+				const bool game_now = (!wait) ? Pspot->game_now(pg) : false;
+				const vangers::core::BunchSlaveSpotAction action =
+					vangers::core::DecideBunchSlaveSpot(game_soon, wait_roll_zero, game_now);
+				if (action == vangers::core::BunchSlaveSpotAction::Wait) {
 					status = UVS_VANGER_STATUS::SPOT_WAITING;
 					break;
-				} else if (Pspot->game_now(pg))
+				}
+				if (action == vangers::core::BunchSlaveSpotAction::AddToGame) {
 					add_to_game(pg);
-				else
+				} else if (action == vangers::core::BunchSlaveSpotAction::GoFromSpot) {
 					Event(UVS_EVENT::GO_FROM_SPOT);
+				}
 				if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 					owner->randVRes();
 #ifdef _ROAD_

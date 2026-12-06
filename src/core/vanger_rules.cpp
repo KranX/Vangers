@@ -65,4 +65,36 @@ VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer) {
 	}
 }
 
+BunchSlaveEscaveAction DecideBunchSlaveEscave(
+	bool killer_ready,
+	bool game_soon,
+	bool game_soon_roll_nonzero,
+	bool game_now,
+	bool go_out_roll_zero
+) {
+	if (killer_ready) {
+		return BunchSlaveEscaveAction::GoToGamer;
+	}
+	if (game_soon && game_soon_roll_nonzero) {
+		return BunchSlaveEscaveAction::Wait;
+	}
+	if (game_now) {
+		return BunchSlaveEscaveAction::AddToGame;
+	}
+	if (go_out_roll_zero) {
+		return BunchSlaveEscaveAction::GoFromEscave;
+	}
+	return BunchSlaveEscaveAction::GoCirt;
+}
+
+BunchSlaveSpotAction DecideBunchSlaveSpot(bool game_soon, bool wait_roll_zero, bool game_now) {
+	if (game_soon && wait_roll_zero) {
+		return BunchSlaveSpotAction::Wait;
+	}
+	if (game_now) {
+		return BunchSlaveSpotAction::AddToGame;
+	}
+	return BunchSlaveSpotAction::GoFromSpot;
+}
+
 } // namespace vangers::core
