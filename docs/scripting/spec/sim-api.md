@@ -409,12 +409,16 @@ The save does **not** store:
 
 - `max_armor` or `mech_type` (not part of the headless snapshot);
 - per-instance item parameters;
-- scripts, timers, subscriptions or RNG state;
+- scripts, timers, subscriptions or RNG state (the world save alone is not a
+  complete replay snapshot);
 - `vangers.save` data;
 - transient command buffers or pending universe orders.
 
-A complete headless save therefore normally consists of two independent
-strings: the world save and `ScriptEngine::SaveState()`.
+A complete replayable headless snapshot is produced by `SaveHeadlessState()`,
+which bundles the world save, `ScriptEngine::SaveState()` and
+`ScriptEngine::SaveRandomStreams()` into a `VHLS1` v1 container. The three
+sections are length-prefixed, so the bundle is deterministic and can be
+compared byte for byte.
 
 ### 7.2 Versions
 
@@ -444,7 +448,15 @@ callers SHOULD treat a load failure as fatal for that world instance.
 
 `ScriptEngine::SaveState()` writes `VSS1` version 1. See
 [`host-api.md`](host-api.md#vangerssave) for the value constraints and format.
-The headless test saves both strings and verifies byte-identical replay.
+
+### 7.4 RNG state and bundle
+
+`ScriptEngine::SaveRandomStreams()` writes `VRS1` version 1 with sorted modern
+and legacy stream names and 32-bit states. `SaveHeadlessState()` combines
+`VANGERS_HEADLESS`, `VSS1` and `VRS1` into `VHLS1` v1 and
+`LoadHeadlessState()` restores all three. `script_headless_save` verifies the
+bundle is byte-identical across fresh runs and that a restored session continues
+the same RNG/order sequence.
 
 ## 8. Determinism and replay
 

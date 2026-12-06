@@ -43,10 +43,11 @@ target:
 
 Current tests cover the runtime, host, data, shadow rules, legacy RNG call-order
 adapters, headless world, core shop, core universe/orders, shared RNG/order
-replay, a 1000-NPC AI replay with p50/p99 budgets, live session (including
-movement, resource and universe order queueing), live inventory, live trade,
-live trade-rule shadow and live state hash replay. They do not cover the target
-combat/quest/dialog/UI domains or memory/GC budgets.
+replay, a 1000-NPC AI replay with p50/p99 budgets, headless save bundles with
+automatic RNG state, live session (including movement, resource and universe
+order queueing), live inventory, live trade, live trade-rule shadow and live
+state hash replay. They do not cover the target combat/quest/dialog/UI domains
+or memory/GC budgets.
 
 ## 2. Phase plan and status
 
@@ -185,8 +186,9 @@ accepted behavior change must update golden tests explicitly.
 - C++ owns the save container, file IO and schema/version mechanics.
 - Lua registers state and migration hooks; it does not write raw save files.
 - Old saves must load; new saves must round-trip.
-- The present `VSS1` (script values) and `VANGERS_HEADLESS 5` (harness world)
-  are current formats, not the final full-game save schema.
+- The present `VSS1` (script values), `VRS1` (RNG streams), `VHLS1` (headless
+  world+script+RNG bundle) and `VANGERS_HEADLESS 5` (harness world) are current
+  formats, not the final full-game save schema.
 - Live script persistence appends an optional `VLS1` v1 blob after the normal
   save sections. It carries `VSS1` values and a `VRS1` RNG stream snapshot. Old
   saves without it load normally; the next live tick rebuilds the VM and

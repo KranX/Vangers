@@ -45,6 +45,8 @@ scripts/
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.
+- `headless/auto_rng.lua` — replay scenario that relies on the `VHLS1` bundle to
+  restore RNG streams without manual bookkeeping.
 - `live/init.lua` — live-game snapshot listener and item/mech/trade/movement
   command examples for `VANGERS_LIVE_SCRIPTING=1`.
 

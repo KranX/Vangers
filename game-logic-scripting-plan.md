@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
+  `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
+  проверяет byte-identical bundle и продолжение RNG/заказов после restore.
 - [x] Legacy RND-адаптеры: `rules/legacy.lua` повторяет call order для стартовых
   мехов, сброса пассажиров, кукурузы fly farmer и криптовых предметов;
   `script_legacy_rules` сверяет значения и состояние потоков с
@@ -1220,7 +1223,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   Lua-правила поверх готовых legacy call-order адаптеров.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
-  timers и subscriptions; автоматический RNG-снимок в headless save/replay.
+  timers и subscriptions.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

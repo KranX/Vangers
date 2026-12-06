@@ -103,11 +103,17 @@ the rule shadow checks against a real game data directory.
 
 ## Save/load
 
-Two independent pieces are saved:
+Three layers are available:
 
 - `HeadlessWorld::Save()` — entities, handles, town, inventory, credits, mech,
   shop item stock and mech assortment/stock;
-- `ScriptEngine::SaveState()` — values registered through `vangers.save`.
+- `ScriptEngine::SaveState()` — values registered through `vangers.save`;
+- `ScriptEngine::SaveRandomStreams()` — modern and legacy named RNG states.
+
+`SaveHeadlessState()` bundles all three into a deterministic `VHLS1` v1
+container with length-prefixed `VANGERS_HEADLESS`, `VSS1` and `VRS1` sections;
+`LoadHeadlessState()` restores the world, registry and RNG streams together.
+This is the recommended helper for headless save/replay harnesses.
 
 `HeadlessWorld::Save()` writes a deterministic text format:
 
@@ -135,6 +141,8 @@ Limitations:
 
 - Lua local upvalues, timers and subscriptions are not saved; persistent values
   must go through `vangers.save`;
+- the world save alone does not include script or RNG state; use
+  `SaveHeadlessState()` when a complete replayable snapshot is needed;
 - actors are `core::ActorState`, not live `uvsVanger` pointers yet;
 - headless price words are deterministic stand-ins for the live runtime words;
 - mech assortment is the full `car.prm` list in every shop, not the live
