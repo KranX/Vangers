@@ -239,6 +239,9 @@ void LiveOrderController::RestoreAutopilot(Request &request) {
 		VangerUnit *unit = FindLiveUnit(request.vanger);
 		if (unit != nullptr && (unit->Status & SOBJ_ACTIVE)) {
 			unit->aiResolveFind.ClearResolve();
+			if (CompasObj.CurrentTarget == &live_compass_target) {
+				CompasObj.CurrentTarget = nullptr;
+			}
 			if (!request.autopilot_before) {
 				unit->Status &= ~SOBJ_AUTOMAT;
 			}
@@ -490,8 +493,9 @@ void LiveOrderController::Advance(const std::unordered_map<std::uint32_t, uvsVan
 		}
 
 		VangerUnit *unit = FindLiveUnit(vanger);
-		if (unit != nullptr && (unit->Status & SOBJ_ACTIVE) && !(unit->Status & SOBJ_AUTOMAT)) {
-			// The player cancelled autopilot with manual input or the pilot device.
+		if (unit != nullptr && (unit->Status & SOBJ_ACTIVE) &&
+			(!(unit->Status & SOBJ_AUTOMAT) || CompasObj.CurrentTarget != &live_compass_target)) {
+			// The player cancelled autopilot or chose a different compass target.
 			RestoreAutopilot(request);
 			it = requests_.erase(it);
 			continue;
