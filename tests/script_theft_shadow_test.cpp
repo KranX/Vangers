@@ -1,0 +1,198 @@
+#include "core/theft_rules.h"
+#include "script/script_engine.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool NumberIs(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double expected
+) {
+	std::string error;
+	double value = 0;
+	if (!engine.EvaluateNumber(expression, &value, &error)) {
+		Check(false, "evaluate " + expression, error);
+		return false;
+	}
+	return value == expected;
+}
+
+std::string Integer(int value) {
+	return std::to_string(value);
+}
+
+std::string Boolean(bool value) {
+	return value ? "true" : "false";
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+	namespace core = vangers::core;
+
+	ScriptEngine engine;
+	std::string error;
+	Check(engine.Initialize(&error), "initialize engine", error);
+	Check(
+		engine.LoadFile(std::string(TEST_SCRIPTS_DIR) + "/rules/economy.lua", &error),
+		"load economy rules",
+		error
+	);
+
+	Check(
+		NumberIs(
+			engine,
+			"vangers.rules.economy.treasure.in_shop",
+			core::TreasureInShop
+		) &&
+			NumberIs(
+				engine,
+				"vangers.rules.economy.treasure.in_gamer",
+				core::TreasureInGamer
+			) &&
+			NumberIs(engine, "vangers.rules.economy.treasure.none", core::TreasureNone),
+		"treasure constants"
+	);
+
+	for (int luck = -10; luck <= 100; luck += 10) {
+		for (int add_luck = -10; add_luck <= 50; add_luck += 10) {
+			for (int roll = 0; roll <= 120; roll += 10) {
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.luck_roll(" + Integer(luck) + ", " +
+							Integer(add_luck) + ", " + Integer(roll) + ") and 1 or 0",
+						core::LuckRollSucceeds(luck, add_luck, roll) ? 1 : 0
+					),
+					"luck roll shadow " + Integer(luck) + "/" + Integer(add_luck) +
+						"/" + Integer(roll)
+				);
+			}
+		}
+	}
+
+	const bool booleans[] = {false, true};
+	for (int count = -1; count <= 3; ++count) {
+		for (int status = -1; status <= 2; ++status) {
+			for (bool is_ogorod : booleans) {
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.rubbox_eligible(" + Integer(count) +
+							", " + Integer(status) + ", " + Boolean(is_ogorod) +
+							") and 1 or 0",
+						core::RubboxEligible(count, status, is_ogorod) ? 1 : 0
+					),
+					"rubbox shadow " + Integer(count) + "/" + Integer(status) + "/" +
+						Boolean(is_ogorod)
+				);
+			}
+		}
+	}
+
+	for (int state = -2; state <= 5; ++state) {
+		Check(
+			NumberIs(
+				engine,
+				"vangers.rules.economy.treasure_stolen(" + Integer(state) +
+					") and 1 or 0",
+				core::TreasureWasStolen(state) ? 1 : 0
+			),
+			"treasure stolen shadow " + Integer(state)
+		);
+		Check(
+			NumberIs(
+				engine,
+				"vangers.rules.economy.treasure_delivery_rewarded(" + Integer(state) +
+					") and 1 or 0",
+				core::TreasureDeliveryRewarded(state) ? 1 : 0
+			),
+			"treasure delivery shadow " + Integer(state)
+		);
+	}
+
+	for (bool present : booleans) {
+		for (bool is_nobool : booleans) {
+			for (bool is_pipka : booleans) {
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.spot_treasure_deliverable(" +
+							Boolean(present) + ", " + Boolean(is_nobool) + ", " +
+							Boolean(is_pipka) + ") and 1 or 0",
+						core::SpotTreasureDeliverable(present, is_nobool, is_pipka)
+							? 1
+							: 0
+					),
+					"spot deliverable shadow " + Boolean(present) + "/" +
+						Boolean(is_nobool) + "/" + Boolean(is_pipka)
+				);
+			}
+		}
+	}
+
+	for (int dominance = -10; dominance <= 120; dominance += 5) {
+		Check(
+			NumberIs(
+				engine,
+				"vangers.rules.economy.theft_dominance(" + Integer(dominance) + ")",
+				core::TheftDominancePenalty(dominance)
+			),
+			"theft dominance shadow " + Integer(dominance)
+		);
+		Check(
+			NumberIs(
+				engine,
+				"vangers.rules.economy.delivery_dominance(" + Integer(dominance) + ")",
+				core::DeliveryDominanceBonus(dominance)
+			),
+			"delivery dominance shadow " + Integer(dominance)
+		);
+	}
+
+	for (bool destination_is_current : booleans) {
+		for (bool roll_zero : booleans) {
+			for (bool source_is_current : booleans) {
+				Check(
+					NumberIs(
+						engine,
+						"vangers.rules.economy.passenger_sale_revenge(" +
+							Boolean(destination_is_current) + ", " +
+							Boolean(roll_zero) + ", " + Boolean(source_is_current) +
+							") and 1 or 0",
+						core::PassengerSaleRevenge(
+							destination_is_current,
+							roll_zero,
+							source_is_current
+						)
+							? 1
+							: 0
+					),
+					"passenger revenge shadow " + Boolean(destination_is_current) +
+						"/" + Boolean(roll_zero) + "/" + Boolean(source_is_current)
+				);
+			}
+		}
+	}
+
+	engine.Shutdown();
+	return failures == 0 ? 0 : 1;
+}

@@ -12,6 +12,7 @@ ADD_LIBRARY(vangers_core STATIC
 	shop.cpp
 	shop_rules.cpp
 	state_hash.cpp
+	theft_rules.cpp
 	trade_rules.cpp
 	universe.cpp
 )

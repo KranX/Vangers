@@ -46,6 +46,7 @@
 #include "../core/mech_trade.h"
 #include "../core/quest_rules.h"
 #include "../core/reward_rules.h"
+#include "../core/theft_rules.h"
 #include "../core/trade_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
@@ -66,6 +67,12 @@ static_assert(
 		vangers::core::KronKern == UVS_KRON_FLAG::KERN &&
 		vangers::core::KronZeexL == UVS_KRON_FLAG::ZEEXL,
 	"core KronFlag values must match UVS_KRON_FLAG"
+);
+
+static_assert(
+	vangers::core::TreasureInShop == uvsTreasureInShop &&
+		vangers::core::TreasureInGamer == uvsTreasureInGamer,
+	"core TreasureState values must match uvsTreasure*"
 );
 
 const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
@@ -2460,27 +2467,25 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 	} else {
 		if (Pescave) {
 			if (((uvsItem *)Pescave->Pitem) &&
-				(((uvsItem *)Pescave->Pitem)->param1 == uvsTreasureInShop)) {
+				vangers::core::TreasureWasStolen(((uvsItem *)Pescave->Pitem)->param1)) {
 				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
 				ShowDominanceMessage(-15);
-				GamerResult.dominance -= 15;
-				if (GamerResult.dominance < 0)
-					GamerResult.dominance = 0;
+				GamerResult.dominance =
+					vangers::core::TheftDominancePenalty(GamerResult.dominance);
 
-				((uvsItem *)Pescave->Pitem)->param1 = uvsTreasureInGamer;
+				((uvsItem *)Pescave->Pitem)->param1 = vangers::core::TreasureInGamer;
 			}
 		} else {
 			if (((uvsItem *)Pspot->Pitem) &&
-				(((uvsItem *)Pspot->Pitem)->param1 == uvsTreasureInShop)) {
+				vangers::core::TreasureWasStolen(((uvsItem *)Pspot->Pitem)->param1)) {
 				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
 				ShowDominanceMessage(-15);
-				GamerResult.dominance -= 15;
-				if (GamerResult.dominance < 0)
-					GamerResult.dominance = 0;
+				GamerResult.dominance =
+					vangers::core::TheftDominancePenalty(GamerResult.dominance);
 
-				((uvsItem *)Pspot->Pitem)->param1 = uvsTreasureInGamer;
+				((uvsItem *)Pspot->Pitem)->param1 = vangers::core::TreasureInGamer;
 			}
 		}
 	}
@@ -2811,7 +2816,12 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		ErrH.Abort("uvsShop::prepare_list_for_ActInt - unresolved treasure");
 
 	pb = NULL;
-	if (pe && !((uvsItem *)pe)->param1 && (GamerResult.luck + GamerResult.add_luck > RND(100))) {
+	if (pe && !((uvsItem *)pe)->param1 &&
+		vangers::core::LuckRollSucceeds(
+			GamerResult.luck,
+			GamerResult.add_luck,
+			RND(100)
+		)) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
 		((uvsActInt *)pn)->param1 = 0;
@@ -2827,9 +2837,17 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 
 	//	if (GamerResult.rubbox_count < 2 && !where && (!strcmp(Gamer ->Pspot -> name, "Ogorod")) &&
 	//(GamerResult.luck + GamerResult.add_luck > RND(30)) ){
-	if (((GamerResult.rubbox_count < 1) || (GamerResult.rubbox_count < 2 && dgD->bStatus >= 1)) &&
-		!where && (!strcmp(Gamer->Pspot->name, "Ogorod")) &&
-		(GamerResult.luck + GamerResult.add_luck > RND(30))) {
+	if (!where &&
+		vangers::core::RubboxEligible(
+			GamerResult.rubbox_count,
+			dgD->bStatus,
+			!strcmp(Gamer->Pspot->name, "Ogorod")
+		) &&
+		vangers::core::LuckRollSucceeds(
+			GamerResult.luck,
+			GamerResult.add_luck,
+			RND(30)
+		)) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = ACI_RUBOX;
 		((uvsActInt *)pn)->param1 = uvsItemTable[UVS_ITEM_TYPE::RUBBOX]->param1;
@@ -8229,23 +8247,24 @@ void uvsVanger::prepare_shop(int how) {
 		uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pescave->Pitem)->type, 0);
 
 		if (pi && (Pescave->Pbunch->status != UVS_BUNCH_STATUS::UNABLE)) {
-			if (((uvsItem *)Pescave->Pitem)->param1 != uvsTreasureInGamer) {
+			if (vangers::core::TreasureDeliveryRewarded(
+					((uvsItem *)Pescave->Pitem)->param1
+				)) {
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
 					Pescave->Pshop->Price[((uvsItem *)Pescave->Pitem)->type + MAX_ITEM_TYPE]
 				);
 
 				ShowDominanceMessage(5);
-				GamerResult.dominance += 5;
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				GamerResult.dominance =
+					vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
 			}
 
 			uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
 			pi->delink(Pitem);
 			delete pi;
 
-			((uvsItem *)Pescave->Pitem)->param1 = 0;
+			((uvsItem *)Pescave->Pitem)->param1 = vangers::core::TreasureNone;
 		}
 //			GamerResult.beeb = aciCurCredits;
 #endif
@@ -8265,25 +8284,30 @@ void uvsVanger::prepare_shop(int how) {
 
 			uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pspot->Pitem)->type, 0);
 
-			if ((Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) && pi &&
-				(pi->type != UVS_ITEM_TYPE::NOBOOL) && (pi->type != UVS_ITEM_TYPE::PIPKA)) {
-				if (((uvsItem *)Pspot->Pitem)->param1 != uvsTreasureInGamer) {
+			if ((Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) &&
+				vangers::core::SpotTreasureDeliverable(
+					pi != nullptr,
+					pi != nullptr && pi->type == UVS_ITEM_TYPE::NOBOOL,
+					pi != nullptr && pi->type == UVS_ITEM_TYPE::PIPKA
+				)) {
+				if (vangers::core::TreasureDeliveryRewarded(
+						((uvsItem *)Pspot->Pitem)->param1
+					)) {
 					aciUpdateCurCredits(
 						aciGetCurCredits() +
 						Pspot->Pshop->Price[((uvsItem *)Pspot->Pitem)->type + MAX_ITEM_TYPE]
 					);
 
 					ShowDominanceMessage(5);
-					GamerResult.dominance += 5;
-					if (GamerResult.dominance > 100)
-						GamerResult.dominance = 100;
+					GamerResult.dominance =
+						vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
 				}
 
 				uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
 				pi->delink(Pitem);
 				delete pi;
 
-				((uvsItem *)Pspot->Pitem)->param1 = 0;
+				((uvsItem *)Pspot->Pitem)->param1 = vangers::core::TreasureNone;
 			}
 		}
 		prepare_list_for_ActInt(GGamer, GGamerMechos, Pspot->Pshop, 0);
@@ -12185,12 +12209,23 @@ void uvsActIntSell(uvsActInt *pa) {
 		NameFrom = uvsGetNameByID(pa->param2 & 0x0000FFFF, ID);
 		NameTo = uvsGetNameByID(pa->param2 >> 16, ID);
 
-		if (strcmp(NameTo, aci_curLocationName) && !RND(2) &&
-			strcmp(NameFrom, aci_curLocationName)) {
-			if (ps) {
-				ps->Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
-			} else if (pe) {
-				pe->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+		const bool destination_is_current =
+			NameTo != nullptr && !strcmp(NameTo, aci_curLocationName);
+		const bool source_is_current =
+			NameFrom != nullptr && !strcmp(NameFrom, aci_curLocationName);
+
+		if (!destination_is_current) {
+			const bool roll_zero = RND(2) == 0;
+			if (vangers::core::PassengerSaleRevenge(
+					destination_is_current,
+					roll_zero,
+					source_is_current
+				)) {
+				if (ps) {
+					ps->Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+				} else if (pe) {
+					pe->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+				}
 			}
 		} //  end if
 

@@ -112,3 +112,78 @@ function vangers.rules.economy.harvest_place(scores, player_index, player_score)
 	end
 	return count
 end
+
+-- Treasure marker values from the item param1 field.
+vangers.rules.economy.treasure = {
+	none = 0,
+	in_shop = 2,
+	in_gamer = 3,
+}
+
+-- Legacy luck roll: `luck + add_luck > roll`.
+function vangers.rules.economy.luck_roll(luck, add_luck, roll)
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(add_luck) == "integer", "added luck must be an integer")
+	assert(math.type(roll) == "integer", "roll must be an integer")
+	return luck + add_luck > roll
+end
+
+-- The Ogorod rubbox offer requires a low rubbox count, spot shops only, and
+-- optionally an advanced diagen status for the second box.
+function vangers.rules.economy.rubbox_eligible(rubbox_count, diagen_status, is_ogorod)
+	assert(math.type(rubbox_count) == "integer", "rubbox count must be an integer")
+	assert(math.type(diagen_status) == "integer", "diagen status must be an integer")
+	assert(type(is_ogorod) == "boolean", "is_ogorod must be a boolean")
+	if not is_ogorod then
+		return false
+	end
+	return rubbox_count < 1 or (rubbox_count < 2 and diagen_status >= 1)
+end
+
+function vangers.rules.economy.treasure_stolen(item_state)
+	assert(math.type(item_state) == "integer", "item state must be an integer")
+	return item_state == vangers.rules.economy.treasure.in_shop
+end
+
+function vangers.rules.economy.treasure_delivery_rewarded(item_state)
+	assert(math.type(item_state) == "integer", "item state must be an integer")
+	return item_state ~= vangers.rules.economy.treasure.in_gamer
+end
+
+function vangers.rules.economy.spot_treasure_deliverable(item_present, is_nobool, is_pipka)
+	assert(type(item_present) == "boolean", "item_present must be a boolean")
+	assert(type(is_nobool) == "boolean", "is_nobool must be a boolean")
+	assert(type(is_pipka) == "boolean", "is_pipka must be a boolean")
+	return item_present and not is_nobool and not is_pipka
+end
+
+function vangers.rules.economy.theft_dominance(dominance)
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	dominance = dominance - 15
+	if dominance < 0 then
+		dominance = 0
+	end
+	return dominance
+end
+
+function vangers.rules.economy.delivery_dominance(dominance)
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	dominance = dominance + 5
+	if dominance > 100 then
+		dominance = 100
+	end
+	return dominance
+end
+
+-- The caller must only roll RND(2) after the destination check, matching the
+-- legacy short-circuit.
+function vangers.rules.economy.passenger_sale_revenge(
+	destination_is_current,
+	roll_zero,
+	source_is_current
+)
+	assert(type(destination_is_current) == "boolean", "destination must be a boolean")
+	assert(type(roll_zero) == "boolean", "roll_zero must be a boolean")
+	assert(type(source_is_current) == "boolean", "source must be a boolean")
+	return not destination_is_current and roll_zero and not source_is_current
+end

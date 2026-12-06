@@ -359,14 +359,16 @@ to the Lua path. The current examples are:
 - `scripts/rules/mechs.lua` — mech durability;
 - `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
   call-order helpers;
+- `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,
+  treasure theft/delivery and passenger-sale revenge;
 - `scripts/universe/shop.lua` — stock quantity and poponka index advancement;
 - `scripts/universe/quests.lua` — tabutask kill masks/luck/counters and
   cult-game harvest/race rewards.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.
-`script_shop_shadow` and `script_quest_shadow` compare the economy/quest helper
-grids with their C++ references.
+`script_shop_shadow`, `script_quest_shadow` and `script_theft_shadow` compare
+the economy/quest helper grids with their C++ references.
 `script_live_shadow` feeds the prepared live shop/ActorState snapshot through
 the Lua trade rules and compares them with the C++ reference values.
 `script_live_replay` runs a live session twice with RNG-driven commands and
@@ -383,7 +385,7 @@ ctest --test-dir build -R '^(script_|uvs_|core_)' --output-on-failure
 ctest --test-dir build -R '^(script_engine|script_host|script_command|script_handle)$'
 
 # Data and shadow rules
-ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow)$'
+ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_shadow|script_legacy_rules|script_economy_shadow|script_energy_shadow|script_combat_shadow|script_armor_shadow|script_devices_shadow|script_diagnostics|script_module|script_reward_shadow|script_items_shadow|script_save_schema|script_sensor_shadow|script_bunch_shadow|script_perception|script_live_reload|script_commands|script_runtime_state|script_phases|script_replay_metadata|script_events|script_shop_shadow|script_quest_shadow|script_theft_shadow)$'
 
 # Headless world, RNG/order replay, AI and scale
 ctest --test-dir build -R '^(script_headless|script_headless_save|script_ai_headless|script_replay|core_rng|core_universe|core_universe_scale)$'

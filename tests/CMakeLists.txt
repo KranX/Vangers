@@ -346,6 +346,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_quest_shadow COMMAND script_quest_shadow_test)
 
+	ADD_EXECUTABLE(script_theft_shadow_test
+		script_theft_shadow_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_theft_shadow_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_theft_shadow_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_theft_shadow_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_theft_shadow COMMAND script_theft_shadow_test)
+
 	ADD_EXECUTABLE(script_events_test
 		script_events_test.cpp
 	)

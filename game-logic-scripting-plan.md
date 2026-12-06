@@ -1215,6 +1215,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::quest_rules` + `universe/quests.lua`: tabutask kill-mask,
   luck/counter advance, harvest goods/reward and race credits refund;
   `script_quest_shadow` сверяет сетку значений.
+- [x] `core::theft_rules` + `rules/economy.lua`: luck roll, rubbox eligibility,
+  treasure theft/delivery, dominance clamps и passenger-sale revenge;
+  `script_theft_shadow` сверяет сетку значений.
 - [x] `vangers.require` + text manifests: cached module loading, depth-first
   dependencies, cycle detection, trusted-root checks; `script_module`.
 - [x] `core/diagnostics.lua` + `vangers.diagnostics`: stats/eval binding,

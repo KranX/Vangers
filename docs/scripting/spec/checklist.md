@@ -125,7 +125,7 @@ Rules:
 | ECO-05 | Live shop snapshot with final prices/params | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
 | ECO-07 | Shop assortment generation | `[~]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` stock/poponka rules | `script_shop_shadow` | 4 |
-| ECO-08 | Theft/shop misuse rules | `[ ]` | `univang.cpp`/actint | `scripts/rules/economy.lua` | planned | 4 |
+| ECO-08 | Theft/shop misuse rules | `[~]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua` | `script_theft_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **81 done**, **27 partial**, **75
+At the snapshot date the checklist has **81 done**, **28 partial**, **74
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -350,9 +350,9 @@ change.
   schema, replay/differential coverage, legacy domain rules (call-order adapters
   exist), rules/data, universe transitions, shop assortment generation
   (stock/poponka rules extracted), economy/quests (tabutask and cult-game
-  reward helpers extracted), player/combat snapshots, live bridge, live unit
-  movement and travel orders, headless AI decisions, live mech state snapshots,
-  platform CI;
+  reward helpers extracted), treasure/theft and passenger-sale rules
+  extracted, player/combat snapshots, live bridge, live unit movement and
+  travel orders, headless AI decisions, live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;
