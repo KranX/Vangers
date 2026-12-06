@@ -595,6 +595,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_bunch_shadow COMMAND script_bunch_shadow_test)
 
+	ADD_EXECUTABLE(script_perception_test
+		script_perception_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_perception_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_perception_test PRIVATE
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_perception_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_perception COMMAND script_perception_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)

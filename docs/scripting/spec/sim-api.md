@@ -99,7 +99,6 @@ The snapshot does not include `max_armor`, `mech_type`, item instances,
 per-instance parameters or shop data. It is a copy; mutating it has no effect.
 
 ### 3.2 `vangers.sim.entities()`
-
 Returns a 1-based array of snapshots in spawn order, skipping destroyed
 entities. This is the stable iteration order for the headless harness.
 
@@ -111,6 +110,25 @@ end
 
 The order is deterministic and is preserved by save/load. Do not sort by
 `index` unless you explicitly want index order; spawn order is the contract.
+
+### 3.3 `vangers.sim.neighbors(index, generation, radius)`
+
+Returns a 1-based array of same-world entities within `radius`, excluding the
+source. Each entry is the normal entity snapshot plus `distance` (integer
+Euclidean distance). Entries are sorted by distance, then by index and
+generation. An invalid source handle returns `nil`; a negative radius raises an
+error. Dead entities are skipped.
+
+```lua
+local a = vangers.sim.entities()[1]
+local near = vangers.sim.neighbors(a.index, a.generation, 10)
+for _, entity in ipairs(near or {}) do
+	vangers.log(entity.name, entity.distance)
+end
+```
+
+The query is headless-only; live perception still uses the C++ sensor/unit
+layer.
 
 ## 4. Commands
 

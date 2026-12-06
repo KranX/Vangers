@@ -5,6 +5,7 @@
 #include "script_engine.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 #include <utility>
@@ -106,6 +107,39 @@ int LuaSimEntities(lua_State *L) {
 			continue;
 		}
 		PushEntityTable(L, *entity, handle);
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaSimNeighbors(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	EntityHandle source;
+	if (!ReadHandle(L, *world, 1, &source)) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const lua_Integer radius = luaL_checkinteger(L, 3);
+	if (radius < 0 || radius > 0x7fffffffLL) {
+		return luaL_error(L, "neighbor radius must be 0..2^31-1");
+	}
+
+	const std::vector<HeadlessNeighbor> neighbors =
+		world->Neighbors(source, static_cast<int>(radius));
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const HeadlessNeighbor &neighbor : neighbors) {
+		const HeadlessEntity *entity = world->Get(neighbor.handle);
+		if (entity == nullptr) {
+			continue;
+		}
+		PushEntityTable(L, *entity, neighbor.handle);
+		lua_pushinteger(L, neighbor.distance);
+		lua_setfield(L, -2, "distance");
 		lua_seti(L, -2, position++);
 	}
 	return 1;
@@ -538,6 +572,52 @@ HeadlessEntity *HeadlessWorld::Mutable(EntityHandle handle) {
 		return nullptr;
 	}
 	return universe_.FindActor(handle.index);
+}
+
+std::vector<HeadlessNeighbor> HeadlessWorld::Neighbors(EntityHandle source, int radius) const {
+	std::vector<HeadlessNeighbor> result;
+	const HeadlessEntity *origin = Get(source);
+	if (origin == nullptr || radius < 0) {
+		return result;
+	}
+
+	const long long radius_squared = static_cast<long long>(radius) * radius;
+	for (EntityHandle handle : order_) {
+		if (handle == source) {
+			continue;
+		}
+		const HeadlessEntity *entity = Get(handle);
+		if (entity == nullptr || entity->world != origin->world) {
+			continue;
+		}
+		const long long dx = static_cast<long long>(entity->x) - origin->x;
+		const long long dy = static_cast<long long>(entity->y) - origin->y;
+		const long long distance_squared = dx * dx + dy * dy;
+		if (distance_squared > radius_squared) {
+			continue;
+		}
+		result.push_back(
+			HeadlessNeighbor{
+				handle,
+				static_cast<int>(std::sqrt(static_cast<double>(distance_squared))),
+			}
+		);
+	}
+
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const HeadlessNeighbor &left, const HeadlessNeighbor &right) {
+			if (left.distance != right.distance) {
+				return left.distance < right.distance;
+			}
+			if (left.handle.index != right.handle.index) {
+				return left.handle.index < right.handle.index;
+			}
+			return left.handle.generation < right.handle.generation;
+		}
+	);
+	return result;
 }
 
 bool HeadlessWorld::EnterTown(EntityHandle handle, const std::string &town, std::string *error) {
@@ -1101,6 +1181,10 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimEntities, 1);
 	lua_setfield(L, -2, "entities");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimNeighbors, 1);
+	lua_setfield(L, -2, "neighbors");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimMove, 1);

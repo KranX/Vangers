@@ -382,6 +382,8 @@ branch, not the desired end state.
 - live/headless actor snapshots and tick events;
 - a direct headless `move` command for harness tests;
 - a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders;
+- a headless same-world neighbor query (`vangers.sim.neighbors`) with
+  deterministic distance order;
 - a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
   `scripts/headless/ai.lua`) that issues enter-town/travel orders.
 
@@ -619,7 +621,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices with live shop stock, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices with live shop stock/stage, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

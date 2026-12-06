@@ -48,6 +48,11 @@ struct HeadlessCommand {
 	int count = 0;
 };
 
+struct HeadlessNeighbor {
+	EntityHandle handle;
+	int distance = 0;
+};
+
 // Small deterministic simulation used by the headless scripting tests. Its
 // shop/economy domain comes from the extracted renderer-free vangers_core
 // trade rules; the entity model itself is still intentionally smaller than the
@@ -68,6 +73,7 @@ class HeadlessWorld {
 
 	bool Alive(EntityHandle handle) const;
 	const HeadlessEntity *Get(EntityHandle handle) const;
+	std::vector<HeadlessNeighbor> Neighbors(EntityHandle source, int radius) const;
 	const std::vector<EntityHandle> &Handles() const noexcept {
 		return order_;
 	}
