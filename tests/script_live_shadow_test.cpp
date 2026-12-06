@@ -72,6 +72,7 @@ int main() {
 	shop.open = true;
 	shop.town = "TestTown";
 	shop.items.push_back(LiveShopItem{"TEST_GUN", 100, 40, 7, 9});
+	shop.items[0].stock = 3;
 	shop.mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1000, 400, 0, 1, 2, false});
 	shop.owned_mechs.push_back(LiveShopMech{"TEST_MECH_OLD", 5, 1, 250, 0, 1, 2, true});
 	session.SetShop(shop);
@@ -80,6 +81,7 @@ int main() {
 	// The live snapshot is the oracle for the Lua shadow rules.
 	const LiveShop &live = session.Shop();
 	Check(live.open && live.items.size() == 1 && live.mechs.size() == 1, "live shop shape");
+	Check(live.items.size() == 1 && live.items[0].stock == 3, "live shop stock");
 	if (!live.open || live.items.size() != 1 || live.mechs.size() != 1 ||
 		live.owned_mechs.empty()) {
 		session.Shutdown();
@@ -96,6 +98,15 @@ int main() {
 		error
 	);
 	Check(oracle.BuyPrice("TEST_GUN") == item_price, "oracle item price");
+
+	Check(
+		NumberIs(
+			session.Engine(),
+			"vangers.rules.trade.live_item_stock(vangers.game.shop(), 'TEST_GUN')",
+			3
+		),
+		"live stock shadow"
+	);
 
 	const int expected_total = oracle.BuyPrice("TEST_GUN") * 2;
 	Check(

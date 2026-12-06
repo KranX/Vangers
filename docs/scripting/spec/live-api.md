@@ -203,7 +203,8 @@ local shop = vangers.game.shop()
 --   town = "Podish",
 --   revision = 3141592653,
 --   items = {
---     { name = "RUBBOX", price = 120, sell_price = 45, param1 = 0, param2 = 1 },
+--     { name = "RUBBOX", price = 120, sell_price = 45, param1 = 0, param2 = 1,
+--       stock = 3 },
 --     ...
 --   },
 --   mechs = {
@@ -239,13 +240,15 @@ When open:
   computed by the legacy shop (`prepare_list_for_ActInt`), not base `price.prm`
   or `car.prm` values;
 - `param1` and `param2` are the prepared instance/mech parameters;
+- `stock` on an item entry is the number of prepared instances with that name;
+  the list stays per-instance, so the value repeats on each matching entry;
+- the list itself remains the transaction source; stock is a read-only count.
 - `revision` is a stable 32-bit hash of the item and mech lists. It changes
   whenever a script trade or a manual drag changes the prepared lists, so a
   cached snapshot can be checked against it;
 - `type` is the raw prepared ActInt mech type. Constructor variants are packed
   as `first_constr + (base << 2) + variant`; `variant` exposes the low two bits
   and the name is the base `car.prm` name;
-- stock is **not** exposed; the list itself is the available stock.
 
 The shop list is the transaction source for `buy`, `sell`, `buy_mech` and
 `sell_mech`. Every command revalidates the current prepared lists at apply time
@@ -929,7 +932,7 @@ write legacy `uvsVanger::orderT` routes for sleeping NPCs.
 - off-screen `move` orders and full NPC route/AI decisions;
 - live save/load of script state;
 - live equipment changes, weapon selection or non-movement unit orders;
-- shop stock exposure or per-item restock;
+- per-item/mech restock command;
 - transaction support across multiple commands;
 - safe mixing of script trades and manual shop dragging;
 - actor ids persisted across sessions;

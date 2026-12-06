@@ -57,6 +57,9 @@ struct LiveShopItem {
 	int sell_price = 0;
 	int param1 = 0;
 	int param2 = 0;
+	// Number of prepared instances with this name. The list itself stays
+	// per-instance so per-entry prices/params remain visible.
+	int stock = 1;
 };
 
 struct LiveShopMech {

@@ -37,6 +37,18 @@ end
 -- Live shadow helpers: the same affordability check over the prepared shop
 -- snapshot returned by vangers.game.shop(). They are intentionally small so
 -- the live differential test can compare them with C++ prepared-list values.
+function vangers.rules.trade.live_item_stock(shop, name)
+	if not shop or not shop.items then
+		return 0
+	end
+	for _, item in ipairs(shop.items) do
+		if item.name == name then
+			return item.stock or 1
+		end
+	end
+	return 0
+end
+
 function vangers.rules.trade.live_item_total(shop, count)
 	if not shop or not shop.items or not shop.items[1] then
 		return nil

@@ -208,6 +208,7 @@ vangers::script::LiveShop CollectShop() {
 	if (uvsItemTable == nullptr) {
 		return shop;
 	}
+	std::unordered_map<std::string, int> item_counts;
 	for (uvsActInt *entry = GItem; entry != nullptr;
 		entry = static_cast<uvsActInt *>(entry->next)) {
 		const int type = ActInt_to_Item(entry->type);
@@ -224,6 +225,11 @@ vangers::script::LiveShop CollectShop() {
 				entry->param2,
 			}
 		);
+		++item_counts[uvsItemTable[type]->name];
+	}
+	for (vangers::script::LiveShopItem &item : shop.items) {
+		const auto found = item_counts.find(item.name);
+		item.stock = found != item_counts.end() ? found->second : 1;
 	}
 
 	auto collect_mechs = [&shop](uvsActInt *head, bool owned) {

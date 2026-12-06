@@ -515,6 +515,8 @@ int LuaGameShop(lua_State *L) {
 		lua_setfield(L, -2, "param1");
 		lua_pushinteger(L, item.param2);
 		lua_setfield(L, -2, "param2");
+		lua_pushinteger(L, item.stock);
+		lua_setfield(L, -2, "stock");
 		lua_seti(L, -2, position++);
 	}
 	lua_setfield(L, -2, "items");
@@ -563,6 +565,7 @@ void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
 		hash.AddInt(item.sell_price);
 		hash.AddInt(item.param1);
 		hash.AddInt(item.param2);
+		hash.AddInt(item.stock);
 	}
 
 	HashMechList(hash, shop.mechs);
@@ -578,6 +581,7 @@ std::uint32_t ShopRevision(const LiveShop &shop) {
 		hash.AddInt(item.sell_price);
 		hash.AddInt(item.param1);
 		hash.AddInt(item.param2);
+		hash.AddInt(item.stock);
 	}
 	HashMechList(hash, shop.mechs);
 	HashMechList(hash, shop.owned_mechs);
