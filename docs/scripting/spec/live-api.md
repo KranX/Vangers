@@ -201,6 +201,7 @@ local shop = vangers.game.shop()
 -- {
 --   open = true,
 --   town = "Podish",
+--   revision = 3141592653,
 --   items = {
 --     { name = "RUBBOX", price = 120, sell_price = 45, param1 = 0, param2 = 1 },
 --     ...
@@ -238,15 +239,20 @@ When open:
   computed by the legacy shop (`prepare_list_for_ActInt`), not base `price.prm`
   or `car.prm` values;
 - `param1` and `param2` are the prepared instance/mech parameters;
+- `revision` is a stable 32-bit hash of the item and mech lists. It changes
+  whenever a script trade or a manual drag changes the prepared lists, so a
+  cached snapshot can be checked against it;
 - `type` is the raw prepared ActInt mech type. Constructor variants are packed
   as `first_constr + (base << 2) + variant`; `variant` exposes the low two bits
   and the name is the base `car.prm` name;
 - stock is **not** exposed; the list itself is the available stock.
 
 The shop list is the transaction source for `buy`, `sell`, `buy_mech` and
-`sell_mech`. Do not mix script trades with manual item/mech dragging in the same
-shop session: both mutate the same prepared lists, and the script snapshot does
-not track manual changes.
+`sell_mech`. Every command revalidates the current prepared lists at apply time
+and never uses prices captured in the snapshot, so mixing script trades with
+manual dragging cannot duplicate or lose an instance. The exact instance moved
+may differ from what the script last saw; re-read the snapshot or compare
+`revision` before queueing, and treat a rejected command as authoritative.
 
 ## 5. Command API
 

@@ -150,6 +150,41 @@ int main() {
 	);
 	Check(buy == 100, "live data buy price value", std::to_string(buy));
 
+	// The shop revision changes when prepared lists change, so scripts can
+	// detect a stale snapshot after a manual or script trade.
+	double revision_before = 0;
+	double revision_same = 0;
+	double revision_after = 0;
+	Check(
+		session.Engine().EvaluateNumber(
+			"vangers.game.shop().revision", &revision_before, &error
+		),
+		"shop revision",
+		error
+	);
+	Check(revision_before != 0.0, "shop revision is nonzero");
+	LiveShop unchanged = session.Shop();
+	session.SetShop(unchanged);
+	Check(
+		session.Engine().EvaluateNumber(
+			"vangers.game.shop().revision", &revision_same, &error
+		),
+		"shop revision same",
+		error
+	);
+	Check(revision_same == revision_before, "shop revision is stable");
+	LiveShop changed = session.Shop();
+	changed.items[0].price += 1;
+	session.SetShop(changed);
+	Check(
+		session.Engine().EvaluateNumber(
+			"vangers.game.shop().revision", &revision_after, &error
+		),
+		"shop revision changed",
+		error
+	);
+	Check(revision_after != revision_before, "shop revision detects changes");
+
 	session.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

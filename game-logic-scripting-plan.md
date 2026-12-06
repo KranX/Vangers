@@ -1171,6 +1171,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] Shop revision и безопасное смешивание: `vangers.game.shop().revision`
+  меняется при ручном/скриптовом изменении подготовленных списков, а
+  `buy/sell/buy_mech/sell_mech` перепроверяют актуальные списки в момент apply;
+  `script_live_shadow` проверяет стабильность/изменение revision.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1213,8 +1217,6 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions; автоматический RNG-снимок в headless save/replay.
-- [ ] Безопасное смешивание script-торговли и ручного перетаскивания в
-  магазине (revision/guard для подготовленных ActInt-списков).
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

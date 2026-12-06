@@ -498,6 +498,8 @@ int LuaGameShop(lua_State *L) {
 	lua_setfield(L, -2, "open");
 	lua_pushlstring(L, shop.town.data(), shop.town.size());
 	lua_setfield(L, -2, "town");
+	lua_pushinteger(L, static_cast<lua_Integer>(shop.revision));
+	lua_setfield(L, -2, "revision");
 
 	lua_newtable(L);
 	lua_Integer position = 1;
@@ -565,6 +567,22 @@ void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
 
 	HashMechList(hash, shop.mechs);
 	HashMechList(hash, shop.owned_mechs);
+}
+
+std::uint32_t ShopRevision(const LiveShop &shop) {
+	core::StateHasher hash;
+	hash.AddUInt32(static_cast<std::uint32_t>(shop.items.size()));
+	for (const LiveShopItem &item : shop.items) {
+		hash.AddString(item.name);
+		hash.AddInt(item.price);
+		hash.AddInt(item.sell_price);
+		hash.AddInt(item.param1);
+		hash.AddInt(item.param2);
+	}
+	HashMechList(hash, shop.mechs);
+	HashMechList(hash, shop.owned_mechs);
+	const std::uint64_t value = hash.Value();
+	return static_cast<std::uint32_t>(value ^ (value >> 32));
 }
 
 } // namespace
@@ -666,6 +684,11 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		return false;
 	}
 	return ApplyCommands();
+}
+
+void LiveScriptSession::SetShop(LiveShop shop) {
+	shop.revision = ShopRevision(shop);
+	shop_ = std::move(shop);
 }
 
 std::uint64_t LiveScriptSession::StateHash() {

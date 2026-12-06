@@ -76,6 +76,10 @@ struct LiveShop {
 	std::vector<LiveShopItem> items;
 	std::vector<LiveShopMech> mechs;
 	std::vector<LiveShopMech> owned_mechs;
+	// Stable hash of the item/mech lists. It changes when a manual drag or a
+	// script trade alters the prepared shop lists, so scripts can detect that a
+	// cached snapshot is stale.
+	std::uint32_t revision = 0;
 };
 
 // Applies validated live commands to the running game. The script layer owns
@@ -107,9 +111,7 @@ class LiveScriptSession {
 
 	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
-	void SetShop(LiveShop shop) {
-		shop_ = std::move(shop);
-	}
+	void SetShop(LiveShop shop);
 
 	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
 	void SetCommandSink(LiveCommandSink *sink) noexcept {

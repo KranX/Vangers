@@ -222,7 +222,8 @@ ctest --test-dir build -R '^(script_live_session|script_live_shadow|script_live_
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
 use. `script_live_shadow` feeds live actor/shop snapshots through the Lua trade
-rules and compares them with C++ values. `script_live_replay` runs the same
+rules and compares them with C++ values, including the shop revision's
+stability and change detection. `script_live_replay` runs the same
 live session twice and compares per-tick state hashes, script state, RNG state
 and the resulting world snapshots. `uvs_live_inventory` covers the legacy
 mech box capacity rule used to validate live item adds before any state is
@@ -243,8 +244,10 @@ stock, credits, capacity, per-instance params and mech trade.
   the route continues on later ticks and is not a synchronous arrival;
 - trade commands require the shop screen to be open, because that is where the
   legacy code computes final prices and prepares the `ActInt` lists; they
-  mutate those prepared lists directly, so scripts and manual item dragging
-  should not be mixed in the same shop session;
+  revalidate the current lists atomically at apply time, so manual dragging
+  cannot duplicate or lose an instance, but the exact instance moved may differ
+  from the script snapshot. Use `shop().revision` or re-read the snapshot before
+  queueing;
 - `buy_mech` trades the current mech back to the shop without a credit refund,
   matching the legacy `aciBuyItem` flow; `sell_mech` only sells the current
   mech and installs the first raffa type as a free replacement;
