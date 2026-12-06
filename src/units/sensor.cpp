@@ -369,6 +369,7 @@ void StaticClose(void) {
 			delete LocationData[i];
 		};
 		delete[] LocationData;
+		LocationData = NULL;
 		NumLocation = 0;
 	};
 
@@ -3450,6 +3451,24 @@ SensorDataType *GetNearSensor(int y, int type) {
 	};
 	return p;
 };
+
+void NetCheckRemoveLocationOwner(int client_id) {
+	if (client_id <= 0 || !LocationData)
+		return;
+	for (int i = 0; i < NumLocation; i++) {
+		if (!LocationData[i])
+			continue;
+		if (LocationData[i]->NetCreator == client_id)
+			LocationData[i]->NetCreator = 0;
+		if (LocationData[i]->Type == EngineTypeList::DOOR) {
+			DoorEngine *d = (DoorEngine *)(LocationData[i]);
+			if (d->RemoteOpenOwner == client_id) {
+				d->RemoteOpen = 0;
+				d->RemoteOpenOwner = 0;
+			}
+		}
+	}
+}
 
 void NetworkSetLocation(int id) {
 	const int index = (id & 0xffff) - 1;

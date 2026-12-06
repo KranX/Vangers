@@ -541,4 +541,6 @@ extern int TimeSecretType[2][MAX_TIME_SECRET];
 
 extern int ThreallMessageProcess;
 
+void NetCheckRemoveLocationOwner(int client_id);
+
 #endif
