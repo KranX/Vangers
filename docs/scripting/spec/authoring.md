@@ -369,9 +369,9 @@ to the Lua path. The current examples are:
   index, item price formula, tabutask and passenger offer decisions;
 - `scripts/universe/world_items.lua` — world item stack count and escave/spot
   placement;
-- `scripts/universe/quests.lua` — tabutask kill/shot/race matchers, luck,
-  counters and cult-game harvest/race rewards including finish placement
-  updates.
+- `scripts/universe/quests.lua` — tabutask kill/shot/race matchers, delivery
+  completion, luck, counters and cult-game harvest/race rewards including
+  finish placement updates.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.

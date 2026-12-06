@@ -194,6 +194,27 @@ RaceFinishUpdate ApplyRaceFinish(
 	return update;
 }
 
+bool TabuDeliveryComplete(
+	TabuDeliveryMode mode,
+	const int *real_counts,
+	const int *required_counts,
+	int count
+) {
+	if (real_counts == nullptr || required_counts == nullptr || count <= 0) {
+		return mode == TabuDeliveryMode::All;
+	}
+	for (int i = 0; i < count; ++i) {
+		if (mode == TabuDeliveryMode::Any) {
+			if (real_counts[i] >= required_counts[i]) {
+				return true;
+			}
+		} else if (real_counts[i] < required_counts[i]) {
+			return false;
+		}
+	}
+	return mode == TabuDeliveryMode::All;
+}
+
 bool ShotFlagsMatch(int need_flags, int kron_flags) {
 	constexpr int kWeaponGroup = 0x0000000F;
 	constexpr int kMechGroup = 0x000000F0;

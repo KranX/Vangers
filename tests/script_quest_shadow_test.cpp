@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -55,6 +56,18 @@ std::string Integer(int value) {
 
 std::string Boolean(bool value) {
 	return value ? "true" : "false";
+}
+
+std::string LuaCounts(const std::vector<int> &values) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (i > 0) {
+			text += ",";
+		}
+		text += std::to_string(values[i]);
+	}
+	text += "}";
+	return text;
 }
 
 } // namespace
@@ -589,6 +602,66 @@ int main() {
 						}
 					}
 				}
+			}
+		}
+	}
+
+	Check(
+		engine.LoadString(
+			"function quest_delivery(mode, real, required) "
+			"quest_delivery_ok = "
+			"vangers.universe.quests.delivery_complete(mode, real, required) "
+			"and 1 or 0 end",
+			"delivery wrapper",
+			&error
+		),
+		"define delivery wrapper",
+		error
+	);
+	for (int count = 0; count <= 3; ++count) {
+		int combinations = 1;
+		for (int i = 0; i < count; ++i) {
+			combinations *= 3;
+		}
+		for (int code = 0; code < combinations; ++code) {
+			std::vector<int> real(count);
+			std::vector<int> required(count);
+			int value = code;
+			for (int i = 0; i < count; ++i) {
+				required[i] = value % 3;
+				value /= 3;
+			}
+			value = code;
+			for (int i = 0; i < count; ++i) {
+				real[i] = value % 3;
+				value /= 3;
+			}
+			for (bool any : {false, true}) {
+				const core::TabuDeliveryMode mode =
+					any ? core::TabuDeliveryMode::Any : core::TabuDeliveryMode::All;
+				const bool expected = core::TabuDeliveryComplete(
+					mode,
+					real.data(),
+					required.data(),
+					count
+				);
+				const std::string call = "quest_delivery(" +
+					std::string(any ? "'any'" : "'all'") + ", " + LuaCounts(real) +
+					", " + LuaCounts(required) + ")";
+				if (!engine.LoadString(call, "delivery", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				std::string eval_error;
+				if (!engine.EvaluateNumber("quest_delivery_ok", &actual, &eval_error)) {
+					Check(false, "evaluate " + call, eval_error);
+					continue;
+				}
+				Check(
+					(actual != 0.0) == expected,
+					"delivery completion shadow " + call
+				);
 			}
 		}
 	}

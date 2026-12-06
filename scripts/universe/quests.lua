@@ -145,6 +145,39 @@ function quests.advance(real_count, item_count, delta)
 	return next_count, false
 end
 
+-- DELIVER/DELIVER_ONE need every required count; DELIVER_OR needs any one.
+quests.delivery_mode = {
+	all = "all",
+	any = "any",
+}
+
+function quests.delivery_complete(mode, real_counts, required_counts)
+	assert(
+		mode == quests.delivery_mode.all or mode == quests.delivery_mode.any,
+		"delivery mode must be all or any"
+	)
+	assert(type(real_counts) == "table", "real counts must be a table")
+	assert(type(required_counts) == "table", "required counts must be a table")
+	if #real_counts ~= #required_counts then
+		error("delivery count arrays must have the same length", 2)
+	end
+	if #real_counts == 0 then
+		return mode == quests.delivery_mode.all
+	end
+	for i = 1, #real_counts do
+		assert(math.type(real_counts[i]) == "integer", "real count must be an integer")
+		assert(math.type(required_counts[i]) == "integer", "required count must be an integer")
+		if mode == quests.delivery_mode.any then
+			if real_counts[i] >= required_counts[i] then
+				return true
+			end
+		elseif real_counts[i] < required_counts[i] then
+			return false
+		end
+	end
+	return mode == quests.delivery_mode.all
+end
+
 function quests.tabu_luck(luck, task_luck, good)
 	assert(math.type(luck) == "integer", "luck must be an integer")
 	assert(math.type(task_luck) == "integer", "task luck must be an integer")

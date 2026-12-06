@@ -108,8 +108,20 @@ RaceFinishUpdate ApplyRaceFinish(
 	int all
 );
 
-// SHOT tabutask matching. The low nibble is the weapon/ammo group and must
-// match exactly; zero mech/origin groups in the requirement accept any value.
+// DELIVER/DELIVER_ONE need every required count; DELIVER_OR needs any one.
+enum class TabuDeliveryMode {
+	All,
+	Any,
+};
+
+bool TabuDeliveryComplete(
+	TabuDeliveryMode mode,
+	const int *real_counts,
+	const int *required_counts,
+	int count
+);
+
+// SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 
 // RACE END_RACE tabutask matching before the mech/raffa parameter check.

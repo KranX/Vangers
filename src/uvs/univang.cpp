@@ -11987,19 +11987,17 @@ void uvsCheckItemOnTabuTask(listElem *&pe, int ID, int IDcount, int what) {
 					if (!what)
 						break;
 
-					if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::DELIVER_OR) {
-						komplit = 1;
-
-						for (j = 0; j < TabuTable[i]->item_number; j++)
-							if (TabuTable[i]->real_count[j] < TabuTable[i]->item_count[j])
-								komplit = 0;
-					} else {
-						komplit = 0;
-
-						for (j = 0; j < TabuTable[i]->item_number; j++)
-							if (TabuTable[i]->real_count[j] >= TabuTable[i]->item_count[j])
-								komplit = 1;
-					}
+					komplit = vangers::core::TabuDeliveryComplete(
+								  TabuTable[i]->work_on_target ==
+										  UVS_TABUTASK_WORK::DELIVER_OR
+									  ? vangers::core::TabuDeliveryMode::Any
+									  : vangers::core::TabuDeliveryMode::All,
+								  TabuTable[i]->real_count,
+								  TabuTable[i]->item_count,
+								  TabuTable[i]->item_number
+							  )
+						? 1
+						: 0;
 
 					if (komplit) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
@@ -12053,19 +12051,17 @@ void uvsCheckItemOnTabuTask(listElem *&pe, int ID, int IDcount, int what) {
 						if (!what)
 							break;
 
-						if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::DELIVER_OR) {
-							komplit = 1;
-
-							for (j = 0; j < TabuTable[i]->item_number; j++)
-								if (TabuTable[i]->real_count[j] < TabuTable[i]->item_count[j])
-									komplit = 0;
-						} else {
-							komplit = 0;
-
-							for (j = 0; j < TabuTable[i]->item_number; j++)
-								if (TabuTable[i]->real_count[j] >= TabuTable[i]->item_count[j])
-									komplit = 1;
-						}
+						komplit = vangers::core::TabuDeliveryComplete(
+									  TabuTable[i]->work_on_target ==
+											  UVS_TABUTASK_WORK::DELIVER_OR
+										  ? vangers::core::TabuDeliveryMode::Any
+										  : vangers::core::TabuDeliveryMode::All,
+									  TabuTable[i]->real_count,
+									  TabuTable[i]->item_count,
+									  TabuTable[i]->item_number
+								  )
+							? 1
+							: 0;
 
 						if (komplit) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);

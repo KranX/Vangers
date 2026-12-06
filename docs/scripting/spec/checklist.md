@@ -129,7 +129,7 @@ Rules:
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes) + `scripts/rules/economy.lua` | `script_reward_shadow`, `script_economy_shadow` | 4 |
-| ECO-12 | Tabutasks and cult game rewards | `[~]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, counters, harvest/race finish) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
+| ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
 | ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
 | ECO-15 | Economy formulas as Lua rules | `[x]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/{trade,economy}.lua` | `core_shop`, `script_rule_shadow`, `script_economy_shadow` | 3/4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **86 done**, **27 partial**, **70
+At the snapshot date the checklist has **87 done**, **26 partial**, **70
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

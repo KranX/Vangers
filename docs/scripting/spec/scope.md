@@ -308,9 +308,9 @@ branch, not the desired end state.
   price formula and tabutask/passenger offer rules shared by
   `core/shop_rules`, `core/world_item_rules`, `scripts/universe/shop.lua` and
   `scripts/universe/world_items.lua`;
-- tabutask kill/shot/race matchers, luck/counter, harvest/race finish placement
-  and cult-game reward helpers shared by `core/quest_rules` and
-  `scripts/universe/quests.lua`;
+- tabutask kill/shot/race matchers, delivery completion, luck/counter,
+  harvest/race finish placement and cult-game reward helpers shared by
+  `core/quest_rules` and `scripts/universe/quests.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - live shop snapshots expose per-item/mech stock counts and mech slots;

@@ -1234,9 +1234,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   rating/prize rewards и home arrival bonuses/outcomes; `script_reward_shadow`
   и `script_economy_shadow` сверяют сетку значений.
 - [x] `core::quest_rules` + `universe/quests.lua`: tabutask kill-mask,
-  shot/race matchers, luck/counter advance, harvest goods/reward,
-  harvest/race finish placement updates and race credits refund;
-  `script_quest_shadow` сверяет сетку значений.
+  shot/race matchers, delivery completion (all/any), luck/counter advance,
+  harvest goods/reward, harvest/race finish placement updates и race credits
+  refund; `script_quest_shadow` сверяет сетку значений.
 - [x] `core::theft_rules` + `rules/economy.lua`: luck roll, rubbox eligibility,
   treasure theft/delivery, dominance clamps и passenger-sale revenge;
   `script_theft_shadow` сверяет сетку значений.
