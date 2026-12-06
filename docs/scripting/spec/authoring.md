@@ -428,6 +428,7 @@ commands.
 | Live mech buy/sell | implemented (shop screen required; live trade-in/raffa semantics) |
 | Live bunch stage | implemented (shop closed) |
 | Live movement, enter town, travel | implemented for live `VangerUnit` actors |
+| Live off-screen NPC universe travel/enter town | implemented for sleeping/docked NPCs |
 | Live save/load of script state | not implemented |
 | UI, dialogs, quests, sensor/AI event streams | not implemented |
 

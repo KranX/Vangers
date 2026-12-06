@@ -85,6 +85,10 @@ local moved, move_err = vangers.game.command.move(player.id, 1024, 1024)
 local entered, enter_err = vangers.game.command.enter_town(player.id, "Podish")
 local travelled, travel_err = vangers.game.command.travel(player.id, "Necross")
 
+-- Off-screen NPC fallback: legacy universe orders, no live VangerUnit needed.
+local npc_entered = vangers.game.command.universe_enter_town(npc_id, "Podish")
+local npc_travelled = vangers.game.command.universe_travel(npc_id, "Necross")
+
 -- Results of the commands applied on the previous tick.
 for _, result in ipairs(vangers.game.command.results()) do
 	if not result.applied then
@@ -143,9 +147,12 @@ Command queue rules:
   a town in another world starts the same multi-world route as `travel`;
 - `travel(actor_id, world)` orders the next passage and keeps advancing the
   route after each world change until the target world is reached;
+- `universe_enter_town(actor_id, town)` and `universe_travel(actor_id, world)`
+  are the off-screen NPC fallback: they require no live unit, a sleeping/docked
+  actor and a non-player actor, then start a legacy `uvsVanger::orderT` route;
 - movement commands require a live `VangerUnit`; actors parked in a town or
-  simulated off-screen are rejected, and all movement is disabled in network
-  games;
+  simulated off-screen use the universe commands instead, and all movement is
+  disabled in network games;
 - for the player, movement commands temporarily enable the pilot flag
   (`SOBJ_AUTOMAT`) so the unit AI can drive, then restore the previous flag
   when the order completes; manual driving or the pilot device cancels the
@@ -189,9 +196,11 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Limitations
 
-- live commands cover item add/remove, item buy/sell, mech buy/sell, bunch stage
-  and movement/travel; movement only works for actors that currently have a live
-  `VangerUnit`, not for actors parked in a town or simulated off-screen;
+- live commands cover item add/remove, item/mech trade, bunch stage and
+  movement/travel; unit movement works only for actors that currently have a
+  live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;
+- universe NPC orders support travel and town entry only; there is no off-screen
+  `move`, waypoint or AI decision layer yet;
 - a travel command reports `applied` when the first passage leg is accepted;
   the route continues on later ticks and is not a synchronous arrival;
 - trade commands require the shop screen to be open, because that is where the
@@ -215,7 +224,7 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 ## Next steps
 
 1. Add replay/differential checks for live shadow rules and order RNG order.
-2. Add universe-level orders for sleeping/off-screen NPCs.
+2. Add off-screen NPC `move`/waypoint orders and AI route decisions.
 3. Add live energy/oxygen/fuel command and device-state queries.
 4. Expose shop stock/restock and safe mixed script/manual trade.
 

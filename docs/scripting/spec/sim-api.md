@@ -130,6 +130,9 @@ was queued.
 | `vangers.sim.sell(index, generation, item, count)` | string, integer | queued |
 | `vangers.sim.buy_mech(index, generation, town, mech)` | strings | queued |
 | `vangers.sim.sell_mech(index, generation, mech)` | string | queued |
+| `vangers.sim.order_move(index, generation, x, y)` | integers | queued as universe order |
+| `vangers.sim.order_enter_town(index, generation, town)` | string | queued as universe order |
+| `vangers.sim.order_travel(index, generation, world)` | string | queued as universe order |
 | `vangers.sim.set_stage(town, stage)` | string, integer `0..2` | queued |
 | `vangers.sim.stock(town, item)` | strings | read-only integer |
 | `vangers.sim.mech_stock(town, mech)` | strings | read-only integer |
@@ -281,6 +284,40 @@ local stock = vangers.sim.mech_stock(town, mech)
 Returns the current finite mech stock, or `-1` for unlimited/unknown. The same
 `-1` ambiguity as `stock` applies.
 
+### 4.13 `order_move`
+
+```lua
+vangers.sim.order_move(index, generation, x, y)
+```
+
+Queues a universe-level move order. On the next tick the actor's `x`/`y` are
+set directly; there is no collision, pathfinding or timing. The order queue is
+processed after `Apply`, so a command submitted from a tick callback applies in
+the same tick.
+
+### 4.14 `order_enter_town`
+
+```lua
+vangers.sim.order_enter_town(index, generation, town)
+```
+
+Queues a multi-world route to the town. Each tick advances one directed
+passage; on the final advance the actor's `town` is set. Unlike `enter_town`,
+this does not require the actor to be in the target world yet and is intended
+for sleeping/off-screen NPCs. A town that is already current is a no-op.
+
+### 4.15 `order_travel`
+
+```lua
+vangers.sim.order_travel(index, generation, world)
+```
+
+Queues a multi-world route to the world. Each tick advances one directed
+passage and sets `x`/`y` to the passage coordinates. On the final leg `world`
+becomes the target and `town` is cleared. A world that is already current is a
+no-op. The route is computed with a breadth-first search over the directed
+passage graph when the order is submitted.
+
 ## 5. Queue and tick semantics
 
 `HeadlessWorld::Tick(hooks, tick, error)` does:
@@ -290,6 +327,7 @@ for each live handle in spawn order:
     hooks.OnEntityTick(handle, tick)
 hooks.OnGameEvent("world.tick", tick)
 Apply()
+AdvanceOrders()
 ```
 
 And `Apply()`:
@@ -299,11 +337,18 @@ And `Apply()`:
 3. stops at the first failure and reports its error;
 4. drops all later commands in that buffer.
 
+`AdvanceOrders()` applies one step for every pending universe order after the
+command buffer. Completed and stale orders are removed.
+
 Consequences:
 
 - earlier commands in a failing queue remain applied;
 - later commands are lost, not retried;
 - the queue is not a transaction;
+- a universe order submitted during a tick is advanced once at the end of the
+  same tick; a multi-leg route therefore takes one tick per world leg;
+- `order_*` does not validate that the actor is sleeping or off-screen; the
+  headless harness has no live unit model;
 - if an event callback fails, `Tick` returns before `Apply`, so the queue
   remains pending for a later successful tick;
 - the headless harness does not call `UpdateTimers`; a tool that wants timers
@@ -366,7 +411,7 @@ The save does **not** store:
 - per-instance item parameters;
 - scripts, timers, subscriptions or RNG state;
 - `vangers.save` data;
-- transient command buffers.
+- transient command buffers or pending universe orders.
 
 A complete headless save therefore normally consists of two independent
 strings: the world save and `ScriptEngine::SaveState()`.
@@ -478,7 +523,8 @@ Notes:
 - no mech energy or per-instance item params;
 - no collision or movement rules; `move` is a direct coordinate write;
 - no item-name validation or mech box capacity in `add_item`;
-- no multi-hop travel and no travel cost;
+- synchronous `travel` is single-hop; `order_travel`/`order_enter_town` do
+  multi-hop routing but have no travel cost;
 - no timers inside `HeadlessWorld::Tick`;
 - no per-command result table in Lua;
 - shop stocks are seeded from `item.prm` `count`, not the full live generation;

@@ -283,6 +283,14 @@ int LuaGameCommandTravel(lua_State *L) {
 	return LuaGameCommandDestination(L, LiveCommandType::Travel);
 }
 
+int LuaGameCommandUniverseEnterTown(lua_State *L) {
+	return LuaGameCommandDestination(L, LiveCommandType::UniverseEnterTown);
+}
+
+int LuaGameCommandUniverseTravel(lua_State *L) {
+	return LuaGameCommandDestination(L, LiveCommandType::UniverseTravel);
+}
+
 int LuaGameCommandSetStage(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -327,6 +335,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "enter_town";
 	case LiveCommandType::Travel:
 		return "travel";
+	case LiveCommandType::UniverseEnterTown:
+		return "universe_enter_town";
+	case LiveCommandType::UniverseTravel:
+		return "universe_travel";
 	}
 	return "unknown";
 }
@@ -574,6 +586,8 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		break;
 	case LiveCommandType::EnterTown:
 	case LiveCommandType::Travel:
+	case LiveCommandType::UniverseEnterTown:
+	case LiveCommandType::UniverseTravel:
 		if (command.target.empty() || command.target.size() > kMaxItemNameLength) {
 			if (error != nullptr) {
 				*error = "invalid live destination name";
@@ -700,6 +714,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandTravel, 1);
 	lua_setfield(L, -2, "travel");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandUniverseEnterTown, 1);
+	lua_setfield(L, -2, "universe_enter_town");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandUniverseTravel, 1);
+	lua_setfield(L, -2, "universe_travel");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandResults, 1);

@@ -34,3 +34,5 @@ end)
 -- vangers.game.command.move(1, 1024, 1024)   -- drive to a world position
 -- vangers.game.command.enter_town(1, "Podish") -- enter a town in this world
 -- vangers.game.command.travel(1, "Necross")  -- fly through passages to a world
+-- vangers.game.command.universe_enter_town(2, "Podish") -- sleeping NPC only
+-- vangers.game.command.universe_travel(2, "Necross")    -- sleeping NPC only

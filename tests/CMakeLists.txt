@@ -205,6 +205,20 @@ TARGET_LINK_LIBRARIES(core_shop_test PRIVATE
 
 ADD_TEST(NAME core_shop COMMAND core_shop_test)
 
+ADD_EXECUTABLE(core_universe_test
+	core_universe_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(core_universe_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_LINK_LIBRARIES(core_universe_test PRIVATE
+	vangers_core
+)
+
+ADD_TEST(NAME core_universe COMMAND core_universe_test)
+
 IF(VANGERS_SCRIPTING)
 	ADD_EXECUTABLE(script_engine_test
 		script_engine_test.cpp

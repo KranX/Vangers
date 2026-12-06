@@ -1152,6 +1152,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   текущий мехос в snapshot и `VANGERS_HEADLESS 5` с mech-полями и складом
   мехосов; `core_shop` и `script_headless` проверяют покупку, продажу,
   ошибки, restore и replay.
+- [x] Universe-заказы для спящих/off-screen NPC: `core::Universe` получил
+  очередь `order_move`/`order_enter_town`/`order_travel` с BFS-маршрутом и
+  шагом по одному passage за тик; live-команды `universe_enter_town`/
+  `universe_travel` для NPC без `VangerUnit` используют legacy
+  `uvsVanger::orderT`/`buildWay`. Позиции и world-указатели скрипт не пишет.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1174,7 +1179,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Заказы для спящих/off-screen NPC без живого unit.
+- [ ] Off-screen `move`/waypoint-заказы и полноценные AI-решения для NPC.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре; differential-проверки shadow-правил и порядка RNG.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,

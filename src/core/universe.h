@@ -34,6 +34,24 @@ struct UniversePassage {
 	int y = 0;
 };
 
+// A queued off-screen order. Move applies immediately on the next advance;
+// EnterTown/Travel consume one passage leg per AdvanceOrders call. `route`
+// holds the remaining worlds after the actor's current world.
+enum class UniverseOrderType {
+	Move,
+	EnterTown,
+	Travel,
+};
+
+struct UniverseOrder {
+	UniverseOrderType type = UniverseOrderType::Move;
+	std::uint32_t actor_id = 0;
+	int x = 0;
+	int y = 0;
+	std::string target;
+	std::vector<std::string> route;
+};
+
 // One live inventory entry. The renderer-free core normally only needs item
 // counts, but the legacy uvs inventory keeps per-instance params (durability,
 // ammunition and similar); live snapshots expose them without changing the
@@ -115,7 +133,42 @@ class Universe {
 	bool
 	Travel(std::uint32_t actor_id, std::string_view target_world, std::string *error = nullptr);
 
+	// Queues an off-screen order. Move applies on the next AdvanceOrders call;
+	// EnterTown and Travel move one passage leg per advance. A target that is
+	// already current is accepted as a no-op and does not queue an order.
+	bool OrderMove(
+		std::uint32_t actor_id,
+		int x,
+		int y,
+		std::string *error = nullptr
+	);
+	bool OrderEnterTown(
+		std::uint32_t actor_id,
+		std::string_view town,
+		std::string *error = nullptr
+	);
+	bool OrderTravel(
+		std::uint32_t actor_id,
+		std::string_view target_world,
+		std::string *error = nullptr
+	);
+
+	// Applies one step for every pending order. Completed and stale orders are
+	// removed. Returns false on a missing route/passage; the failing order is
+	// kept for diagnostics.
+	bool AdvanceOrders(std::string *error = nullptr);
+
+	const std::vector<UniverseOrder> &Orders() const noexcept {
+		return orders_;
+	}
+
   private:
+	bool FindRoute(
+		std::string_view from,
+		std::string_view to,
+		std::vector<std::string> *route
+	) const;
+
 	std::vector<UniverseWorld> worlds_;
 	std::vector<UniverseTown> towns_;
 	std::vector<UniversePassage> passages_;
@@ -124,6 +177,7 @@ class Universe {
 	std::map<std::string, Shop> shops_;
 	std::map<std::uint32_t, ActorState> actors_;
 	std::vector<std::uint32_t> actor_order_;
+	std::vector<UniverseOrder> orders_;
 };
 
 } // namespace vangers::core

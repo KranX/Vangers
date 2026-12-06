@@ -27,6 +27,8 @@ enum class LiveCommandType {
 	Move,
 	EnterTown,
 	Travel,
+	UniverseEnterTown,
+	UniverseTravel,
 };
 
 struct LiveCommand {

@@ -334,17 +334,20 @@ branch, not the desired end state.
 **Current:**
 
 - read-only world/town/passage data and town trade/demand data;
-- headless `core::Universe` with actor world/town, `enter_town` and `travel`;
+- headless `core::Universe` with actor world/town, synchronous `enter_town`/
+  `travel` and asynchronous `order_move`/`order_enter_town`/`order_travel`;
 - live snapshots of world/town and bunch-stage command;
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
-  layer, for actors with a live `VangerUnit`.
+  layer, for actors with a live `VangerUnit`;
+- live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
+  a unit, using the legacy `uvsVanger::orderT` universe route.
 
 **Missing:**
 
 - full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage`/`uvsBunch` state
   machines;
 - world generation/update and resource/crypt decisions;
-- universe-level orders for sleeping/off-screen NPCs without a live unit;
+- off-screen NPC `move`/waypoint orders and AI route decisions;
 - world/bunch save/load and replay coverage beyond the harness.
 
 **Status:** `partial`. **Phase:** 4-5.

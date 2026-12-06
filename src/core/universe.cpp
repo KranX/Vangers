@@ -1,6 +1,8 @@
 #include "universe.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <queue>
 #include <utility>
 
 namespace vangers::core {
@@ -24,6 +26,7 @@ void Universe::Clear() {
 	shops_.clear();
 	actors_.clear();
 	actor_order_.clear();
+	orders_.clear();
 }
 
 bool Universe::AddWorld(UniverseWorld world, std::string *error) {
@@ -182,6 +185,206 @@ bool Universe::Travel(std::uint32_t actor_id, std::string_view target_world, std
 	actor->town.clear();
 	actor->x = passage->x;
 	actor->y = passage->y;
+	return true;
+}
+
+bool Universe::FindRoute(
+	std::string_view from,
+	std::string_view to,
+	std::vector<std::string> *route
+) const {
+	route->clear();
+	if (from == to) {
+		return true;
+	}
+	if (FindWorld(from) == nullptr || FindWorld(to) == nullptr) {
+		return false;
+	}
+
+	std::map<std::string, std::string> parent;
+	std::queue<std::string> pending;
+	parent.emplace(std::string(from), std::string());
+	pending.push(std::string(from));
+
+	while (!pending.empty()) {
+		const std::string current = std::move(pending.front());
+		pending.pop();
+		if (current == to) {
+			break;
+		}
+		for (const UniversePassage &passage : passages_) {
+			if (passage.from_world != current) {
+				continue;
+			}
+			if (parent.find(passage.to_world) != parent.end()) {
+				continue;
+			}
+			parent.emplace(passage.to_world, current);
+			pending.push(passage.to_world);
+		}
+	}
+
+	if (parent.find(std::string(to)) == parent.end()) {
+		return false;
+	}
+
+	std::string step = std::string(to);
+	while (step != from) {
+		route->push_back(step);
+		step = parent[step];
+	}
+	std::reverse(route->begin(), route->end());
+	return true;
+}
+
+bool Universe::OrderMove(std::uint32_t actor_id, int x, int y, std::string *error) {
+	ActorState *actor = FindActor(actor_id);
+	if (actor == nullptr) {
+		return Fail(error, "unknown actor");
+	}
+
+	UniverseOrder order;
+	order.type = UniverseOrderType::Move;
+	order.actor_id = actor_id;
+	order.x = x;
+	order.y = y;
+	orders_.push_back(std::move(order));
+	return true;
+}
+
+bool Universe::OrderEnterTown(
+	std::uint32_t actor_id,
+	std::string_view town,
+	std::string *error
+) {
+	ActorState *actor = FindActor(actor_id);
+	if (actor == nullptr) {
+		return Fail(error, "unknown actor");
+	}
+	const UniverseTown *target = FindTown(town);
+	if (target == nullptr) {
+		return Fail(error, "unknown town: " + std::string(town));
+	}
+	if (actor->world.empty()) {
+		return Fail(error, "actor has no world");
+	}
+	if (actor->town == target->name) {
+		return true;
+	}
+
+	std::vector<std::string> route;
+	if (!FindRoute(actor->world, target->world, &route)) {
+		return Fail(error, "no passage route to town: " + std::string(town));
+	}
+
+	UniverseOrder order;
+	order.type = UniverseOrderType::EnterTown;
+	order.actor_id = actor_id;
+	order.target = target->name;
+	order.route = std::move(route);
+	orders_.push_back(std::move(order));
+	return true;
+}
+
+bool Universe::OrderTravel(
+	std::uint32_t actor_id,
+	std::string_view target_world,
+	std::string *error
+) {
+	ActorState *actor = FindActor(actor_id);
+	if (actor == nullptr) {
+		return Fail(error, "unknown actor");
+	}
+	const UniverseWorld *target = FindWorld(target_world);
+	if (target == nullptr) {
+		return Fail(error, "unknown world: " + std::string(target_world));
+	}
+	if (actor->world.empty()) {
+		return Fail(error, "actor has no world");
+	}
+	if (actor->world == target->name) {
+		return true;
+	}
+
+	std::vector<std::string> route;
+	if (!FindRoute(actor->world, target->name, &route)) {
+		return Fail(error, "no passage route to world: " + target->name);
+	}
+
+	UniverseOrder order;
+	order.type = UniverseOrderType::Travel;
+	order.actor_id = actor_id;
+	order.target = target->name;
+	order.route = std::move(route);
+	orders_.push_back(std::move(order));
+	return true;
+}
+
+bool Universe::AdvanceOrders(std::string *error) {
+	for (auto it = orders_.begin(); it != orders_.end();) {
+		UniverseOrder &order = *it;
+		ActorState *actor = FindActor(order.actor_id);
+		if (actor == nullptr) {
+			it = orders_.erase(it);
+			continue;
+		}
+
+		if (order.type == UniverseOrderType::Move) {
+			actor->x = order.x;
+			actor->y = order.y;
+			it = orders_.erase(it);
+			continue;
+		}
+
+		if (order.type == UniverseOrderType::EnterTown) {
+			const UniverseTown *town = FindTown(order.target);
+			if (town == nullptr) {
+				return Fail(error, "order references an unknown town: " + order.target);
+			}
+			if (order.route.empty()) {
+				if (actor->world != town->world) {
+					return Fail(error, "order town is in another world: " + order.target);
+				}
+				actor->town = town->name;
+				it = orders_.erase(it);
+				continue;
+			}
+		}
+
+		if (order.route.empty()) {
+			return Fail(error, "order has no route to: " + order.target);
+		}
+
+		const std::string next_world = order.route.front();
+		const UniversePassage *passage = FindPassage(actor->world, next_world);
+		if (passage == nullptr) {
+			return Fail(
+				error,
+				"order has no passage from " + actor->world + " to " + next_world
+			);
+		}
+		actor->world = next_world;
+		actor->town.clear();
+		actor->x = passage->x;
+		actor->y = passage->y;
+		order.route.erase(order.route.begin());
+
+		if (order.route.empty()) {
+			if (order.type == UniverseOrderType::EnterTown) {
+				const UniverseTown *town = FindTown(order.target);
+				if (town == nullptr) {
+					return Fail(error, "order references an unknown town: " + order.target);
+				}
+				if (actor->world != town->world) {
+					return Fail(error, "order town is in another world: " + order.target);
+				}
+				actor->town = town->name;
+			}
+			it = orders_.erase(it);
+		} else {
+			++it;
+		}
+	}
 	return true;
 }
 

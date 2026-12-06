@@ -16,7 +16,9 @@
 #include "units/mechos.h"
 #include "univang.h"
 
+#include <queue>
 #include <string>
+#include <unordered_set>
 #include <utility>
 
 extern uvsVanger *Gamer;
@@ -32,6 +34,9 @@ namespace {
 struct TownTarget {
 	uvsWorld *world = nullptr;
 	UnitOrderType enter;
+	uvsTarget *target = nullptr;
+	int event = UVS_EVENT::GO_ESCAVE;
+	int target_type = UVS_TARGET::ESCAVE;
 };
 
 // The player's GamerOrderInit() falls back to the first compass entry whenever
@@ -131,6 +136,9 @@ bool FindTown(std::string_view name, TownTarget *target) {
 		if (escave != nullptr) {
 			target->world = escave->Pworld;
 			target->enter = escave->unitPtr;
+			target->target = static_cast<uvsTarget *>(escave);
+			target->event = UVS_EVENT::GO_ESCAVE;
+			target->target_type = UVS_TARGET::ESCAVE;
 			return target->world != nullptr;
 		}
 	}
@@ -139,6 +147,9 @@ bool FindTown(std::string_view name, TownTarget *target) {
 		if (spot != nullptr) {
 			target->world = spot->Pworld;
 			target->enter = spot->unitPtr;
+			target->target = static_cast<uvsTarget *>(spot);
+			target->event = UVS_EVENT::GO_SPOT;
+			target->target_type = UVS_TARGET::SPOT;
 			return target->world != nullptr;
 		}
 	}
@@ -164,6 +175,114 @@ bool InTown(const uvsVanger *vanger, std::string_view town) {
 		return true;
 	}
 	return false;
+}
+
+bool UniverseOrderAllowed(const uvsVanger *vanger, std::string *error) {
+	if (vanger == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor is unavailable";
+		}
+		return false;
+	}
+	if (vanger == Gamer) {
+		if (error != nullptr) {
+			*error = "universe orders are for off-screen NPCs";
+		}
+		return false;
+	}
+	if (FindLiveUnit(vanger) != nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has a unit; use move/enter_town/travel";
+		}
+		return false;
+	}
+	if (vanger->Pworld == nullptr || vanger->Pmechos == nullptr || vanger->orderT == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no world, mech or order list";
+		}
+		return false;
+	}
+	if (!Docked(vanger)) {
+		if (error != nullptr) {
+			*error = "live actor is not sleeping or docked";
+		}
+		return false;
+	}
+	return true;
+}
+
+bool HasUniverseRoute(uvsWorld *from, uvsWorld *to) {
+	if (from == nullptr || to == nullptr) {
+		return false;
+	}
+	if (from == to) {
+		return true;
+	}
+	if (to->gIndex >= MAIN_WORLD_MAX) {
+		if (to->pssTmax <= 0 || to->pssT == nullptr || to->pssT[0] == nullptr ||
+			to->pssT[0]->Poutput == nullptr) {
+			return false;
+		}
+		to = to->pssT[0]->Poutput;
+		if (from == to) {
+			return true;
+		}
+	}
+
+	std::queue<uvsWorld *> pending;
+	std::unordered_set<int> visited;
+	pending.push(from);
+	visited.insert(from->gIndex);
+	while (!pending.empty()) {
+		uvsWorld *world = pending.front();
+		pending.pop();
+		for (int i = 0; i < world->pssTmax; ++i) {
+			uvsPassage *passage = world->pssT[i];
+			if (passage == nullptr || passage->Poutput == nullptr) {
+				continue;
+			}
+			uvsWorld *next = passage->Poutput;
+			if (next == to) {
+				return true;
+			}
+			if (visited.insert(next->gIndex).second) {
+				pending.push(next);
+			}
+		}
+	}
+	return false;
+}
+
+int StartUniverseRoute(uvsVanger *vanger, uvsWorld *target, std::string *error) {
+	if (!HasUniverseRoute(vanger->Pworld, target)) {
+		if (error != nullptr) {
+			*error = "no passage route to world: " + std::string(target->name);
+		}
+		return -1;
+	}
+	const int offset = vanger->buildWay(vanger->Pworld, target);
+	if (offset < 0 || offset >= ORDER_V_MAX) {
+		if (error != nullptr) {
+			*error = "live route is too long";
+		}
+		return -1;
+	}
+	return offset;
+}
+
+void SetUniverseOrder(
+	uvsVanger *vanger,
+	int offset,
+	int event,
+	int target_type,
+	uvsTarget *target
+) {
+	uvsOrder *order = vanger->orderT + offset;
+	order->type = UVS_ORDER::MOVING;
+	order->event = event;
+	order->target = target_type;
+	order->Ptarget = target;
+	vanger->status = UVS_VANGER_STATUS::MOVEMENT;
 }
 
 void PrepareCompass(VangerUnit *unit, int x, int y) {
@@ -385,6 +504,72 @@ bool LiveOrderController::Travel(
 	}
 	PrepareCompass(unit, vanger->pos_x, vanger->pos_y);
 	return StartRoute(vanger, unit, actor_id, target->gIndex, {}, error);
+}
+
+bool LiveOrderController::UniverseEnterTown(
+	uvsVanger *vanger,
+	std::string_view town,
+	std::string *error
+) {
+	if (!MovementAllowed(vanger, error) || !UniverseOrderAllowed(vanger, error)) {
+		return false;
+	}
+	TownTarget target;
+	if (!FindTown(town, &target)) {
+		if (error != nullptr) {
+			*error = "unknown town: " + std::string(town);
+		}
+		return false;
+	}
+	if (InTown(vanger, town)) {
+		return true;
+	}
+
+	int offset = 0;
+	if (vanger->Pworld != target.world) {
+		offset = StartUniverseRoute(vanger, target.world, error);
+		if (offset < 0) {
+			return false;
+		}
+	}
+	SetUniverseOrder(vanger, offset, target.event, target.target_type, target.target);
+	return true;
+}
+
+bool LiveOrderController::UniverseTravel(
+	uvsVanger *vanger,
+	std::string_view world,
+	std::string *error
+) {
+	if (!MovementAllowed(vanger, error) || !UniverseOrderAllowed(vanger, error)) {
+		return false;
+	}
+	uvsWorld *target = FindWorld(world);
+	if (target == nullptr) {
+		if (error != nullptr) {
+			*error = "unknown world: " + std::string(world);
+		}
+		return false;
+	}
+	if (target == vanger->Pworld) {
+		return true;
+	}
+	if (target->escTmax <= 0 || target->escT == nullptr || target->escT[0] == nullptr) {
+		if (error != nullptr) {
+			*error = "target world has no escave: " + std::string(world);
+		}
+		return false;
+	}
+
+	const int offset = StartUniverseRoute(vanger, target, error);
+	if (offset < 0) {
+		return false;
+	}
+	SetUniverseOrder(
+		vanger, offset, UVS_EVENT::GO_ESCAVE, UVS_TARGET::ESCAVE,
+		static_cast<uvsTarget *>(target->escT[0])
+	);
+	return true;
 }
 
 bool LiveOrderController::StartRoute(

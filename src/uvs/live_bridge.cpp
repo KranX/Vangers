@@ -291,6 +291,10 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return orders_.EnterTown(vanger, command.actor_id, command.target, error);
 		case vangers::script::LiveCommandType::Travel:
 			return orders_.Travel(vanger, command.actor_id, command.target, error);
+		case vangers::script::LiveCommandType::UniverseEnterTown:
+			return orders_.UniverseEnterTown(vanger, command.target, error);
+		case vangers::script::LiveCommandType::UniverseTravel:
+			return orders_.UniverseTravel(vanger, command.target, error);
 		}
 		if (error != nullptr) {
 			*error = "unknown live command";

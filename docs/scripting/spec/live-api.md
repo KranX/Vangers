@@ -257,6 +257,8 @@ local ok, err = vangers.game.command.set_stage(actor_id, stage)
 local ok, err = vangers.game.command.move(actor_id, x, y)
 local ok, err = vangers.game.command.enter_town(actor_id, town)
 local ok, err = vangers.game.command.travel(actor_id, world)
+local ok, err = vangers.game.command.universe_enter_town(actor_id, town)
+local ok, err = vangers.game.command.universe_travel(actor_id, world)
 ```
 
 All return either:
@@ -320,7 +322,7 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `buy_mech`, `sell_mech`, `set_stage`, `move`, `enter_town` or `travel` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `buy_mech`, `sell_mech`, `set_stage`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
 | `actor_id` | integer | target actor id |
 | `item` | string | item name; empty for non-item commands |
 | `mech` | string | mech name; empty for non-mech commands |
@@ -579,6 +581,57 @@ was accepted, not that the actor has arrived; observe `world` in the snapshot
 to detect arrival. For the player, the pilot flag stays enabled until the
 target world is reached, then the previous flag is restored.
 
+### 6.11 `universe_enter_town`
+
+```lua
+vangers.game.command.universe_enter_town(actor_id, town)
+```
+
+Queue checks: actor exists and the town name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor is not the player;
+- the actor has no live `VangerUnit`;
+- the actor has a world, mech and order list;
+- the actor is sleeping or docked in a town;
+- the town is known;
+- a directed passage route exists from the actor's current world.
+
+On success, the legacy `uvsVanger` order list receives the same movement orders
+that `goNewEscave`/`go_from_spot` use. The route is driven by the normal
+universe movement code (`uvsVanger::Quant`/`emuQuant`) one world at a time; the
+final order targets the specific escave or spot. If the town is already
+current, the command succeeds as a no-op. No position or world pointer is
+written directly by the script layer.
+
+### 6.12 `universe_travel`
+
+```lua
+vangers.game.command.universe_travel(actor_id, world)
+```
+
+Queue checks: actor exists and the world name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor is not the player;
+- the actor has no live `VangerUnit`;
+- the actor has a world, mech and order list;
+- the actor is sleeping or docked in a town;
+- the target world is known and has a live escave;
+- a directed passage route exists.
+
+On success, the actor's legacy order list receives passage orders and a final
+`GO_ESCAVE` order. The normal universe movement code advances the route and
+docks at the target world's first escave. The script does not write `Pworld`,
+`pos_x`/`pos_y` or `status`. A world that is already current is a no-op.
+
+These universe commands are for NPCs. The player must use the unit-level
+`enter_town`/`travel` commands so normal control and sensors stay authoritative.
+
 ## 7. Movement and travel orders
 
 `move`, `enter_town` and `travel` use the same AI find resolves and sensors as
@@ -590,11 +643,15 @@ an actor or assigns a position.
 | `move` | `UNIT_ORDER_VECTOR` | AI reaches the point; no game transition |
 | `enter_town` | `UNIT_ORDER_ENTER` | escave/spot sensor performs the docking transition |
 | `travel` | `UNIT_ORDER_PASSAGE` | passage sensor performs the jump; the next leg is issued after the world change |
+| `universe_enter_town` | `uvsVanger::orderT` | normal universe movement/docking code |
+| `universe_travel` | `uvsVanger::orderT` | normal universe movement/passage code |
 
 Consequences:
 
-- only actors with a live `VangerUnit` can receive orders; an actor parked in a
-  town or simulated off-screen is rejected with an error result;
+- only actors with a live `VangerUnit` can receive `move`/`enter_town`/`travel`;
+  an actor parked in a town or simulated off-screen is rejected with an error
+  result. `universe_enter_town`/`universe_travel` are the NPC fallback and
+  require the opposite state: no live unit, sleeping/docked, not the player;
 - for the player, an order temporarily sets the pilot flag (`SOBJ_AUTOMAT`) so
   `VangerUnit::TargetAnalysis` processes the AI resolve; the previous flag is
   restored when the order completes, is replaced or is cancelled. Manual
@@ -609,6 +666,8 @@ Consequences:
   compass target when the script resolve list becomes empty;
 - the route record is dropped when the actor disappears, the session is
   restarted, a network game starts, or a new movement command replaces it;
+- universe NPC orders are not tracked by `LiveOrderController`; they live in
+  the legacy `uvsVanger::orderT` list and are advanced by the game itself;
 - automated travel uses the legacy passage graph (`GetPassage`), including
   special worlds whose output is a main world.
 
@@ -644,8 +703,10 @@ reports the network rejection.
 - Move coordinates in `-1,000,000 .. 1,000,000`.
 - Travel route records are advanced once per live tick; a route that crosses
   several worlds therefore takes several ticks plus the normal passage time.
-- Movement commands require a live `VangerUnit`; off-screen NPCs are not moved
-  through the universe simulation yet.
+- Movement commands require a live `VangerUnit`; off-screen NPCs use
+  `universe_enter_town`/`universe_travel`, which start legacy universe routes
+  and are advanced by the normal game loop.
+- Universe NPC orders do not support `move`, arbitrary waypoints or AI decisions.
 - Actor/inventory iteration runs on the game thread and is not optimized for
   thousands of actors.
 - There is no batching API; each command is one queue entry.
@@ -713,6 +774,8 @@ enum class LiveCommandType {
     Move,
     EnterTown,
     Travel,
+    UniverseEnterTown,
+    UniverseTravel,
 };
 
 struct LiveCommand {
@@ -814,11 +877,13 @@ Rules:
 The uvs bridge implements movement commands with
 `vangers::uvs::LiveOrderController` in `src/uvs/live_orders.*`. The controller
 owns transient per-actor travel requests and `Advance()` must be called after
-each live tick with the current id-to-`uvsVanger*` map.
+each live tick with the current id-to-`uvsVanger*` map. Its
+`UniverseEnterTown()`/`UniverseTravel()` methods bypass the unit layer and
+write legacy `uvsVanger::orderT` routes for sleeping NPCs.
 
 ## 13. Not implemented
 
-- universe-level orders for sleeping/off-screen NPCs without a live unit;
+- off-screen `move` orders and full NPC route/AI decisions;
 - live save/load of script state;
 - live equipment changes, weapon selection or non-movement unit orders;
 - shop stock exposure or per-item restock;

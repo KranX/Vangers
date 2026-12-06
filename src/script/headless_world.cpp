@@ -301,6 +301,61 @@ int LuaSimTravel(lua_State *L) {
 	return 1;
 }
 
+int LuaSimOrderMove(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::OrderMove;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.x = static_cast<int>(luaL_checkinteger(L, 3));
+	command.y = static_cast<int>(luaL_checkinteger(L, 4));
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSimOrderEnterTown(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::OrderEnterTown;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.town = luaL_checkstring(L, 3);
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSimOrderTravel(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::OrderTravel;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.world = luaL_checkstring(L, 3);
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 int LuaSimSetStage(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
@@ -597,6 +652,21 @@ bool HeadlessWorld::Apply(std::string *error) {
 			entity->x = command.x;
 			entity->y = command.y;
 			break;
+		case HeadlessCommandType::OrderMove:
+			if (!universe_.OrderMove(command.entity.index, command.x, command.y, error)) {
+				return false;
+			}
+			break;
+		case HeadlessCommandType::OrderEnterTown:
+			if (!universe_.OrderEnterTown(command.entity.index, command.town, error)) {
+				return false;
+			}
+			break;
+		case HeadlessCommandType::OrderTravel:
+			if (!universe_.OrderTravel(command.entity.index, command.world, error)) {
+				return false;
+			}
+			break;
 		case HeadlessCommandType::Damage:
 			if (command.amount < 0) {
 				if (error != nullptr) {
@@ -756,7 +826,10 @@ bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *
 	if (!hooks.OnGameEvent("world.tick", tick, error)) {
 		return false;
 	}
-	return Apply(error);
+	if (!Apply(error)) {
+		return false;
+	}
+	return universe_.AdvanceOrders(error);
 }
 
 bool HeadlessWorld::Save(std::string *data, std::string *error) const {
@@ -1076,6 +1149,18 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimTravel, 1);
 	lua_setfield(L, -2, "travel");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimOrderMove, 1);
+	lua_setfield(L, -2, "order_move");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimOrderEnterTown, 1);
+	lua_setfield(L, -2, "order_enter_town");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimOrderTravel, 1);
+	lua_setfield(L, -2, "order_travel");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimSetStage, 1);

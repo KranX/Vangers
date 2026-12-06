@@ -101,17 +101,18 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | UNI-01 | Read-only worlds/towns/passages data | `[x]` | `GameData` | `vangers.data` | `script_game_data` | 2/3 |
-| UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel` | `script_headless` | 3 |
+| UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel/order_*` | `script_headless`, `core_universe` | 3 |
 | UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 5`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
-| UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
+| UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | live stage tests | 4/5 |
 | UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
-| UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units | `src/uvs/live_orders.*` | `script_live_session` | 5 |
+| UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
+| UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*` | `core_universe`, `script_headless`, `script_live_session` | 4/5 |
 
 ## E. Economy, shops and quests
 
@@ -322,14 +323,15 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **55 done**, **23 partial**, **104
-planned** and **11 out-of-scope** rows (193 total, including out-of-scope rows
+At the snapshot date the checklist has **56 done**, **23 partial**, **104
+planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, handles/commands, read-only
   `.prm` data, headless harness, core trade/shop, live snapshots/item
-  commands/trade/stage, live and headless mech trade, basic tests;
+  commands/trade/stage, live and headless mech trade, off-screen NPC universe
+  travel/town orders, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay, rules/data, universe transitions,
   economy/quests, player/combat snapshots, live bridge, live unit movement and

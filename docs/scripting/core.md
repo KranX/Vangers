@@ -133,9 +133,11 @@ Current limitations:
 - one `Shop` per town, built from `price.prm` and the trade network.
 
 `Travel()` follows a real passage and clears the actor's town; `EnterTown()`
-validates that the town is in the actor's world. This is the same graph the
-legacy `uvsWorld`/`uvsPassage` data describes, without `uvs*` pointers, units or
-renderer state.
+validates that the town is in the actor's world. `OrderMove()`,
+`OrderEnterTown()` and `OrderTravel()` queue off-screen orders with a
+breadth-first route; `AdvanceOrders()` moves one passage leg per call. This is
+the same graph the legacy `uvsWorld`/`uvsPassage` data describes, without
+`uvs*` pointers, units or renderer state.
 
 ## Harness integration
 
@@ -149,6 +151,9 @@ vangers.sim.enter_town(index, generation, "Podish")
 vangers.sim.buy(index, generation, "Podish", "MACHOTINE_GUN_LIGHT", 1)
 vangers.sim.sell(index, generation, "MACHOTINE_GUN_LIGHT", 1)
 vangers.sim.travel(index, generation, "Glorx")
+vangers.sim.order_travel(index, generation, "Glorx") -- one passage leg per tick
+vangers.sim.buy_mech(index, generation, "Podish", "Sandoll")
+vangers.sim.sell_mech(index, generation, "Sandoll")
 local stock = vangers.sim.stock("Podish", "MACHOTINE_GUN_LIGHT")
 vangers.sim.set_stage("Podish", 2) -- bunch stage 0..2
 ```
@@ -186,8 +191,8 @@ loaded world, and missing stages default to zero. See
 ## Build and test
 
 ```sh
-cmake --build build --target core_shop_test script_game_data_test script_headless_test
-ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --output-on-failure
+cmake --build build --target core_shop_test core_universe_test script_game_data_test script_headless_test
+ctest --test-dir build -R '^(core_shop|core_universe|script_game_data|script_headless)$' --output-on-failure
 ```
 
 `vangers_core` is built even when `VANGERS_SCRIPTING=OFF`.

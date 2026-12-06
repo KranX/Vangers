@@ -387,6 +387,46 @@ int main() {
 		"lua sell_mech result name"
 	);
 
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.universe_enter_town(1, 'TestTown')\n"
+			"assert(ok, err)\n"
+			"local ok2, err2 = vangers.game.command.universe_travel(1, 'Second')\n"
+			"assert(ok2, err2)",
+			"queue universe commands"
+		),
+		"queue universe commands"
+	);
+	Check(session.Tick(18, &error), "tick 18", error);
+	Check(session.CommandResults().size() == 2, "two universe command results");
+	if (session.CommandResults().size() == 2) {
+		Check(
+			session.CommandResults()[0].command.type == LiveCommandType::UniverseEnterTown,
+			"universe enter town type"
+		);
+		Check(
+			session.CommandResults()[0].command.target == "TestTown",
+			"universe enter town target"
+		);
+		Check(
+			session.CommandResults()[1].command.type == LiveCommandType::UniverseTravel,
+			"universe travel type"
+		);
+		Check(
+			session.CommandResults()[1].command.target == "Second", "universe travel target"
+		);
+	}
+	Check(sink.commands.size() == 13, "sink saw universe commands");
+	Check(
+		NumberIs(
+			engine,
+			"vangers.game.command.results()[1].type == 'universe_enter_town' and 1 or 0",
+			1
+		),
+		"lua universe result type"
+	);
+
 	error.clear();
 	actors.push_back(alpha);
 	Check(!session.SetActors(actors, &error), "duplicate actor ids fail");

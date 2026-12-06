@@ -62,17 +62,30 @@ Available functions:
 - `vangers.sim.travel(index, generation, world)`;
 - `vangers.sim.buy(index, generation, town, item_name, count)`;
 - `vangers.sim.sell(index, generation, item_name, count)`;
+- `vangers.sim.buy_mech(index, generation, town, mech_name)`;
+- `vangers.sim.sell_mech(index, generation, mech_name)`;
+- `vangers.sim.order_move(index, generation, x, y)`;
+- `vangers.sim.order_enter_town(index, generation, town)`;
+- `vangers.sim.order_travel(index, generation, world)`;
 - `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown;
+- `vangers.sim.mech_stock(town, mech_name)` — mech stock or `-1` if unknown;
 - `vangers.sim.set_stage(town, stage)` — bunch stage `0..2` for trade pricing.
 
 Snapshots contain `index`, `generation`, `name`, `kind`, `world`, `town`, `x`,
-`y`, `armor`, `credits` and an `inventory` table. Commands are validated and
-applied after all entity hooks; a failed transaction does not partially mutate
-the entity or the shop.
+`y`, `armor`, `credits`, `mech` and an `inventory` table. Commands are validated
+and applied after all entity hooks; a failed transaction does not partially
+mutate the entity or the shop.
 
 `buy` requires the entity to be inside the requested town. Use `enter_town`
 first, as the scenario does. `travel` follows a directed passage between worlds
 and clears the current town.
+
+`order_move`, `order_enter_town` and `order_travel` queue universe-level orders
+instead of applying immediately. `HeadlessWorld::Tick` applies the command
+buffer and then advances every pending order by one step: a move sets `x`/`y`,
+while travel and town entry consume one directed passage leg per tick. This is
+the headless equivalent of the live NPC universe-order fallback; the harness
+does not model live units or physics.
 
 ## Scenario
 
@@ -146,6 +159,7 @@ The test covers:
 - trade/demand flags parsed from `escaves.prm`/`spots.prm`;
 - bunch stage changes through `vangers.sim.set_stage`;
 - world travel through `passages.prm` and the town/world gate;
+- multi-leg universe orders for off-screen NPCs, advanced once per tick;
 - selling after restore through the same core shop;
 - deterministic save/load round-trip;
 - byte-identical replay of the world and script state from a fresh session.

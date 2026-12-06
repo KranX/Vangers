@@ -44,6 +44,20 @@ class LiveOrderController {
 		std::string *error
 	);
 
+	// Starts a legacy universe-level route for an off-screen NPC without a
+	// live VangerUnit. The normal uvsVanger movement/arrival code drives the
+	// route; scripts do not write positions or world pointers.
+	bool UniverseEnterTown(
+		uvsVanger *vanger,
+		std::string_view town,
+		std::string *error
+	);
+	bool UniverseTravel(
+		uvsVanger *vanger,
+		std::string_view world,
+		std::string *error
+	);
+
 	// Continues pending routes. Must run on the game thread after the live
 	// command apply phase, using the current stable actor id map.
 	void Advance(const std::unordered_map<std::uint32_t, uvsVanger *> &actors);

@@ -346,6 +346,63 @@ int main() {
 		error
 	);
 	Check(value == 4500.0, "lua credits after mech sell", std::to_string(value));
+
+	// Off-screen/universe orders advance one passage leg per tick.
+	const EntityHandle courier = restored.Spawn("Courier", "courier", 0, 0, 10, 0);
+	Check(restored.Alive(courier), "courier spawned");
+	Check(restored.EnterTown(courier, "TestTown", &error), "courier enters town", error);
+	const std::string courier_id = std::to_string(courier.index);
+	const std::string courier_generation = std::to_string(courier.generation);
+	Check(
+		restored_engine.LoadString(
+			"assert(vangers.sim.order_travel(" + courier_id + ", " + courier_generation +
+				", 'Second'))",
+			"lua order travel",
+			&error
+		),
+		"lua order travel",
+		error
+	);
+	Check(restored.Tick(restored_hooks, 4, &error), "tick 4 order travel", error);
+	const HeadlessEntity *courier_travelled = restored.Get(courier);
+	Check(
+		courier_travelled != nullptr && courier_travelled->world == "Second" &&
+			courier_travelled->town.empty(),
+		"universe travel order advances"
+	);
+	Check(
+		restored_engine.LoadString(
+			"assert(vangers.sim.order_enter_town(" + courier_id + ", " + courier_generation +
+				", 'TestTown'))",
+			"lua order enter town",
+			&error
+		),
+		"lua order enter town",
+		error
+	);
+	Check(restored.Tick(restored_hooks, 5, &error), "tick 5 order enter town", error);
+	const HeadlessEntity *courier_entered = restored.Get(courier);
+	Check(
+		courier_entered != nullptr && courier_entered->world == "TestWorld" &&
+			courier_entered->town == "TestTown",
+		"universe enter town order completes"
+	);
+	Check(
+		restored_engine.LoadString(
+			"assert(vangers.sim.order_move(" + courier_id + ", " + courier_generation +
+				", 77, 88))",
+			"lua order move",
+			&error
+		),
+		"lua order move",
+		error
+	);
+	Check(restored.Tick(restored_hooks, 6, &error), "tick 6 order move", error);
+	const HeadlessEntity *courier_moved = restored.Get(courier);
+	Check(
+		courier_moved != nullptr && courier_moved->x == 77 && courier_moved->y == 88,
+		"universe move order applies"
+	);
 	const HeadlessEntity *sold_pilot = restored.Get(pilot);
 	Check(
 		sold_pilot != nullptr && sold_pilot->mech.empty() && sold_pilot->credits == 4500,
