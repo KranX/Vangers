@@ -310,6 +310,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_replay_metadata COMMAND script_replay_metadata_test)
 
+	ADD_EXECUTABLE(script_shop_shadow_test
+		script_shop_shadow_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_shop_shadow_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_shop_shadow_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_shop_shadow_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_shop_shadow COMMAND script_shop_shadow_test)
+
 	ADD_EXECUTABLE(script_events_test
 		script_events_test.cpp
 	)

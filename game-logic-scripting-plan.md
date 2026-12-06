@@ -1190,6 +1190,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_perception`; live perception остаётся C++.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
   unavailable-skip; `script_bunch_shadow`; полный state machine остаётся.
+- [x] shop assortment stock rules: `core::PoponkaQuantity`/`NextPoponkaIndex`
+  replace the duplicated escave/spot loops; `scripts/universe/shop.lua` mirrors
+  stock quantity, poponka quantity and index advance; `script_shop_shadow`
+  covers the grid. Full assortment generation remains.
 - [x] live shop stock/stage: item/mech `stock`, mech `slot` and `stage` in the
   snapshot, `live_item_stock`/`live_coef` shadows; `restock_item` and
   `restock_mech` clone prepared entries with a 1000 cap and preserve

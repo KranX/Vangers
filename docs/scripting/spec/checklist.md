@@ -124,7 +124,7 @@ Rules:
 | ECO-04 | Live item buy/sell on prepared ActInt lists | `[x]` | `uvs/live_commands`, `live_trade` | `vangers.game.command.buy/sell` | `uvs_live_trade` | 4 |
 | ECO-05 | Live shop snapshot with final prices/params | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
-| ECO-07 | Shop assortment generation | `[ ]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` | planned | 4 |
+| ECO-07 | Shop assortment generation | `[~]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` stock/poponka rules | `script_shop_shadow` | 4 |
 | ECO-08 | Theft/shop misuse rules | `[ ]` | `univang.cpp`/actint | `scripts/rules/economy.lua` | planned | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **81 done**, **25 partial**, **77
+At the snapshot date the checklist has **81 done**, **26 partial**, **76
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -346,11 +346,12 @@ change.
   save-load, automatic headless RNG bundles, named timer/subscription `VTS1`
   persistence, replay metadata (`VRM1` API version/source hash/tick),
   1000-NPC replay/p99 harness, basic tests;
-- **partial:** Host API v1, module loading, tick phases, general snapshots,
-  persistence schema, replay/differential coverage, legacy domain
-  rules (call-order adapters exist), rules/data, universe transitions,
-  economy/quests, player/combat snapshots, live bridge, live unit movement and
-  travel orders, headless AI decisions, live mech state snapshots, platform CI;
+- **partial:** Host API v1, module loading, general snapshots, persistence
+  schema, replay/differential coverage, legacy domain rules (call-order adapters
+  exist), rules/data, universe transitions, shop assortment generation
+  (stock/poponka rules extracted), economy/quests, player/combat snapshots, live
+  bridge, live unit movement and travel orders, headless AI decisions, live mech
+  state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;

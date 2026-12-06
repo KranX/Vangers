@@ -303,6 +303,8 @@ branch, not the desired end state.
 - headless buy/sell, mech buy/sell and bunch stage;
 - live item/mech buy/sell, item/mech restock and `set_stage` on prepared ActInt
   lists;
+- stock quantity and poponka index rules shared by `core` and
+  `scripts/universe/shop.lua`;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating and price-word
   generation use shared core rules;
@@ -310,7 +312,7 @@ branch, not the desired end state.
 
 **Missing:**
 
-- assortment generation, theft, tabutasks, cult games, rewards, rating;
+- full assortment generation, theft, tabutasks, cult games, rewards, rating;
 - quest state machines and quest UI;
 - live mech assortment generation (restock only clones existing entries);
 - safe mixing of script trade and manual dragging;

@@ -24,6 +24,8 @@
 
 #include "../common.h"
 #include "../network.h"
+
+#include "core/shop_rules.h"
 // #include "..\win32f.h"
 
 #include "../actint/credits.h"
@@ -5677,20 +5679,17 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
-				n = DG_POPONKA_MAX - 1;
+				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
 
-		for (i = 0; i < n; i++, k++) {
-			if (k == uvsPoponkaID)
-				k++;
-			if (k == DG_POPONKA_MAX)
-				k = 0;
-
+		for (i = 0; i < n; i++) {
 			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
 			pi->param1 = Pworld->gIndex << 16;
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA)
 				pi->param2 = k;
+
+			k = vangers::core::NextPoponkaIndex(k, uvsPoponkaID, DG_POPONKA_MAX);
 
 			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
 							pi -> param2 = RND(DG_POPONKA_MAX);
@@ -5822,20 +5821,17 @@ void uvsSpot::add_goods_to_shop(void) {
 			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
-				n = DG_POPONKA_MAX - 1;
+				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
 
-		for (i = 0; i < n; i++, k++) {
-			if (k == uvsPoponkaID)
-				k++;
-			if (k == DG_POPONKA_MAX)
-				k = 0;
-
+		for (i = 0; i < n; i++) {
 			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
 			pi->param1 = Pworld->gIndex << 16;
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA)
 				pi->param2 = k;
+
+			k = vangers::core::NextPoponkaIndex(k, uvsPoponkaID, DG_POPONKA_MAX);
 
 			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
 							pi -> param2 = RND(DG_POPONKA_MAX);

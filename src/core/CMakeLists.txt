@@ -9,6 +9,7 @@ ADD_LIBRARY(vangers_core STATIC
 	reward_rules.cpp
 	sensor_rules.cpp
 	shop.cpp
+	shop_rules.cpp
 	state_hash.cpp
 	trade_rules.cpp
 	universe.cpp
