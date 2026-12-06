@@ -51,7 +51,9 @@ int main() {
 			"world_hop_value = vangers.universe.world.route_hop(linkage, index) end; "
 			"function world_cirt(harvest, dolly_world, caught, killers, roll) "
 			"world_cirt_value = vangers.universe.world.cirt_chase(harvest, "
-			"dolly_world, caught, killers, roll) end",
+			"dolly_world, caught, killers, roll) end "
+			"function world_wait(wait, roll5, roll3) world_wait_value = "
+			"vangers.universe.world.passenger_wait(wait, roll5, roll3) end",
 			"world wrappers",
 			&error
 		),
@@ -123,6 +125,37 @@ int main() {
 						Check(actual == 1.0, "cirt chase shadow " + call);
 					}
 				}
+			}
+		}
+	}
+
+	for (int wait = -2; wait <= 8; ++wait) {
+		for (bool roll5 : {false, true}) {
+			for (bool roll3 : {false, true}) {
+				const int expected = core::AdvancePassengerWait(
+					wait,
+					[&](int sides) {
+						if (sides == 5) {
+							return roll5 ? 0 : 1;
+						}
+						return roll3 ? 0 : 1;
+					}
+				);
+				const std::string call = "world_wait(" + std::to_string(wait) + ", " +
+					(roll5 ? "true" : "false") + ", " + (roll3 ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "world wait", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "world_wait_value", &actual, &error)) {
+					continue;
+				}
+				Check(
+					actual == static_cast<double>(expected),
+					"passenger wait shadow " + call,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
 			}
 		}
 	}

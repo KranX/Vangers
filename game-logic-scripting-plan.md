@@ -1287,6 +1287,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::WorldRouteHop`/`DecideCirtChase` + `universe/world.lua`: 4-bit
   ChainMap hop decode и cirt chase/capture/retreat decisions;
   `script_world_shadow`; полный world availability/UI flow остаётся.
+- [x] `core::AdvancePassengerWait` + `universe/world.lua`: инкремент и
+  RND(5)/RND(3)/>3 сбросы пассажирского таймера городов;
+  `script_world_shadow`; world generation/crypt updates остаются C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.

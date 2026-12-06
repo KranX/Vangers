@@ -363,7 +363,9 @@ branch, not the desired end state.
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
   layer, for actors with a live `VangerUnit`;
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
-  a unit, using the legacy `uvsVanger::orderT` universe route.
+  a unit, using the legacy `uvsVanger::orderT` universe route;
+- town passenger-wait resource updates shared by
+  `core::AdvancePassengerWait` and `scripts/universe/world.lua`.
 
 **Missing:**
 

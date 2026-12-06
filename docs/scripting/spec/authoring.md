@@ -378,8 +378,8 @@ to the Lua path. The current examples are:
   strength, quant status guard and active target choice;
 - `scripts/universe/fly_farmer.lua` — fly farmer lifetime, corn stack,
   recipient rules and post-move grow/remove/speed decisions;
-- `scripts/universe/world.lua` — ChainMap route-hop decoding and cirt chase
-  decisions;
+- `scripts/universe/world.lua` — ChainMap route-hop decoding, cirt chase
+  decisions and town passenger-wait updates;
 - `scripts/universe/vanger.lua` — vanger event action/status/timer table,
   bunch-slave and caravan/ranger/thief escave/spot sleep decisions.
 

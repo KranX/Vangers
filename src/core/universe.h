@@ -221,6 +221,26 @@ FlyFarmerQuantDecision DecideFlyFarmerQuant(
 	bool speed_roll_zero
 );
 
+// Town passenger wait: increment while non-zero, then apply the RND(5) and
+// RND(3) resets and the final >3 reset. The callback is only invoked when the
+// legacy short-circuit reaches the corresponding RND.
+template <typename Roll>
+int AdvancePassengerWait(int wait, Roll roll) {
+	if (wait) {
+		++wait;
+	}
+	if (wait > 1 && roll(5) == 0) {
+		wait = 0;
+	}
+	if (wait > 2 && roll(3) == 0) {
+		wait = 0;
+	}
+	if (wait > 3) {
+		wait = 0;
+	}
+	return wait;
+}
+
 // Adds roll+1 and caps a carried corn stack at 10.
 int CornStackAmount(int current, int roll);
 

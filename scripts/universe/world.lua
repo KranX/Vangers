@@ -40,3 +40,24 @@ function world.cirt_chase(harvest_mech, dolly_world, caught, killer_count, roll_
 	end
 	return world.cirt_outcome.retreat
 end
+
+-- Town passenger wait ticks once per resource update. roll5_zero/roll3_zero
+-- are only meaningful when the legacy short-circuit reaches RND(5)/RND(3).
+function world.passenger_wait(wait, roll5_zero, roll3_zero)
+	assert(math.type(wait) == "integer", "wait must be an integer")
+	assert(type(roll5_zero) == "boolean", "roll5_zero must be a boolean")
+	assert(type(roll3_zero) == "boolean", "roll3_zero must be a boolean")
+	if wait ~= 0 then
+		wait = wait + 1
+	end
+	if wait > 1 and roll5_zero then
+		wait = 0
+	end
+	if wait > 2 and roll3_zero then
+		wait = 0
+	end
+	if wait > 3 then
+		wait = 0
+	end
+	return wait
+end

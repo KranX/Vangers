@@ -3716,33 +3716,19 @@ void uvsWorld::updateResource(void) {
 	for (i = 0; i < escTmax; i++) {
 		escT[i]->Pshop->updateResource();
 
-		if (escT[i]->PassagerWait)
-			escT[i]->PassagerWait++;
-
-		if (escT[i]->PassagerWait > 1 && !RND(5))
-			escT[i]->PassagerWait = 0;
-
-		if (escT[i]->PassagerWait > 2 && !RND(3))
-			escT[i]->PassagerWait = 0;
-
-		if (escT[i]->PassagerWait > 3)
-			escT[i]->PassagerWait = 0;
+		escT[i]->PassagerWait = vangers::core::AdvancePassengerWait(
+			escT[i]->PassagerWait,
+			[](int n) { return RND(n); }
+		);
 	}
 
 	for (i = 0; i < sptTmax; i++) {
 		sptT[i]->Pshop->updateResource();
 
-		if (sptT[i]->PassagerWait)
-			sptT[i]->PassagerWait++;
-
-		if (sptT[i]->PassagerWait > 1 && !RND(5))
-			sptT[i]->PassagerWait = 0;
-
-		if (sptT[i]->PassagerWait > 2 && !RND(3))
-			sptT[i]->PassagerWait = 0;
-
-		if (sptT[i]->PassagerWait > 3)
-			sptT[i]->PassagerWait = 0;
+		sptT[i]->PassagerWait = vangers::core::AdvancePassengerWait(
+			sptT[i]->PassagerWait,
+			[](int n) { return RND(n); }
+		);
 	}
 }
 
