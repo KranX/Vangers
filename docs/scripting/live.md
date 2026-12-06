@@ -173,8 +173,10 @@ Command queue rules:
   `LiveScriptSession::CommandResults()` and the bridge logs it (at most 20
   times per run).
 
-`count` always counts inventory instances, not rounds or goods units; ammo and
-similar stacks carry their batch size in `param2`.
+For item commands `count` always counts inventory instances, not rounds or
+goods units; ammo and similar stacks carry their batch size in `param2`.
+`set_stage` reuses `count` for the stage and `set_energy`/`set_oxygen` for the
+absolute resource value.
 
 ## State hash and replay
 

@@ -429,6 +429,61 @@ int main() {
 		std::to_string(value)
 	);
 
+	// Independent domain streams must not perturb each other even when their
+	// draws are interleaved. This is the invariant the call-order mapping relies
+	// on when several legacy systems run in the same tick.
+	Check(
+		engine.LoadString(
+			"vangers.rng.legacy_set_state('interleave.price', 42); "
+			"vangers.rng.legacy_set_state('interleave.stock', 7); "
+			"interleave_price_high = vangers.rng.legacy_int('interleave.price', 3); "
+			"interleave_stock = vangers.rng.legacy_int('interleave.stock', 5); "
+			"interleave_price_low = vangers.rng.legacy_int('interleave.price', 2); "
+			"interleave_stock_two = vangers.rng.legacy_int('interleave.stock', 3)",
+			"legacy interleave",
+			&error
+		),
+		"legacy interleaved streams",
+		error
+	);
+	double interleave_price_high = 0;
+	double interleave_price_low = 0;
+	double interleave_stock = 0;
+	double interleave_stock_two = 0;
+	Check(
+		engine.EvaluateNumber("interleave_price_high", &interleave_price_high, &error),
+		"interleave price high",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("interleave_price_low", &interleave_price_low, &error),
+		"interleave price low",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("interleave_stock", &interleave_stock, &error),
+		"interleave stock",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("interleave_stock_two", &interleave_stock_two, &error),
+		"interleave stock two",
+		error
+	);
+
+	std::uint32_t price_state = 42;
+	std::uint32_t stock_state = 7;
+	const std::uint32_t expected_price_high = vangers::core::LegacyRandom(price_state, 3);
+	const std::uint32_t expected_price_low = vangers::core::LegacyRandom(price_state, 2);
+	const std::uint32_t expected_stock = vangers::core::LegacyRandom(stock_state, 5);
+	const std::uint32_t expected_stock_two = vangers::core::LegacyRandom(stock_state, 3);
+	Check(
+		NearlyEqual(interleave_price_high, expected_price_high), "interleave price high match"
+	);
+	Check(NearlyEqual(interleave_price_low, expected_price_low), "interleave price low match");
+	Check(NearlyEqual(interleave_stock, expected_stock), "interleave stock match");
+	Check(NearlyEqual(interleave_stock_two, expected_stock_two), "interleave stock two match");
+
 	error.clear();
 	Check(
 		!engine.LoadString("vangers.rng.legacy_int('shop.price', -1)", "legacy limit", &error),
