@@ -136,6 +136,44 @@ int HostLog(lua_State *L) {
 	return 0;
 }
 
+int HostDiagnostics(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+
+	lua_newtable(L);
+	lua_pushinteger(L, static_cast<lua_Integer>(state->stats.memory_used));
+	lua_setfield(L, -2, "memory_used");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->stats.memory_peak));
+	lua_setfield(L, -2, "memory_peak");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->stats.instructions));
+	lua_setfield(L, -2, "instructions");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->stats.calls));
+	lua_setfield(L, -2, "calls");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->stats.errors));
+	lua_setfield(L, -2, "errors");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->limits.memory_bytes));
+	lua_setfield(L, -2, "memory_limit");
+	lua_pushinteger(L, static_cast<lua_Integer>(state->limits.instruction_budget));
+	lua_setfield(L, -2, "instruction_budget");
+	return 1;
+}
+
+// Development console: evaluates one chunk in the existing sandbox and returns
+// its first result. The regular instruction hook still applies.
+int HostDiagnosticsEval(lua_State *L) {
+	std::size_t length = 0;
+	const char *chunk = luaL_checklstring(L, 1, &length);
+	if (luaL_loadbuffer(L, chunk, length, "=console") != LUA_OK) {
+		return lua_error(L);
+	}
+	if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
+		return lua_error(L);
+	}
+	return 1;
+}
+
 int EventOn(lua_State *L) {
 	auto *state = StateFromLua(L);
 	if (state == nullptr) {
@@ -1084,6 +1122,13 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_setfield(impl_->L, -2, "version");
 	lua_pushcfunction(impl_->L, HostLog);
 	lua_setfield(impl_->L, -2, "log");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, HostDiagnostics);
+	lua_setfield(impl_->L, -2, "stats");
+	lua_pushcfunction(impl_->L, HostDiagnosticsEval);
+	lua_setfield(impl_->L, -2, "eval");
+	lua_setfield(impl_->L, -2, "diagnostics");
 
 	lua_newtable(impl_->L);
 	lua_pushcfunction(impl_->L, EventOn);

@@ -1,4 +1,4 @@
-# Host API: `vangers.log`, `events`, `timer`, `rng`, `save`
+# Host API: `vangers.log`, `diagnostics`, `events`, `timer`, `rng`, `save`
 
 This document specifies the modules that every initialized `ScriptEngine`
 provides. They are installed before any script chunk runs.
@@ -12,6 +12,7 @@ provides. They are installed before any script chunk runs.
 | `vangers.api_version` | integer | `1` |
 | `vangers.version` | string | `"0.1.0"` |
 | `vangers.log` | function | host logger |
+| `vangers.diagnostics` | table | VM stats, profiler and console helpers |
 | `vangers.events` | table | event subscriptions |
 | `vangers.timer` | table | tick timers |
 | `vangers.rng` | table | deterministic random streams |
@@ -61,6 +62,38 @@ vangers.log(value1, value2, ...)
 
 `print` is not available in the sandbox. Use `vangers.log` for diagnostics. The
 logger is synchronous and intended for development, not high-frequency spam.
+
+## `vangers.diagnostics`
+
+### Host functions
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.diagnostics.stats()` | table | current VM statistics and limits |
+| `vangers.diagnostics.eval(chunk)` | value | compile and run one chunk, return its first result |
+
+`stats()` fields: `memory_used`, `memory_peak`, `instructions`, `calls`,
+`errors`, `memory_limit`, `instruction_budget`.
+
+`eval(chunk)` runs in the same sandbox and under the same instruction hook as
+normal scripts. Compilation and runtime errors propagate to the caller. It is a
+developer-console primitive, not a gameplay API.
+
+### Lua helpers (`scripts/core/diagnostics.lua`)
+
+| Function | Description |
+| --- | --- |
+| `profile(name, fn, ...)` | run `fn`, record call/instruction deltas, rethrow errors |
+| `report()` | deterministically name-sorted profile rows |
+| `counter(name[, amount])` | increment a named counter |
+| `metric(name, value)` | set a named gauge |
+| `trace(...)` | write a `[trace]` line through `vangers.log` |
+| `console(chunk)` | alias for `eval` with a string check |
+| `snapshot()` | `{ stats, counters, metrics }` |
+| `reset()` | clear profiles, counters and metrics |
+
+Profiles, counters and metrics are development diagnostics. They are not saved
+and do not affect replay hashes.
 
 ## `vangers.events`
 

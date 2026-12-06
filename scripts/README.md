@@ -9,7 +9,7 @@ Lua modules loaded by the Vangers Script Host. The engine exposes the
 ```text
 scripts/
   rules/        gameplay formulas and parity rules
-  core/         host initialization and shared helpers (planned)
+  core/         shared helpers: diagnostics/profiler
   data/         generated/curated data modules (planned)
   universe/     world, escave, vanger state machines (planned)
   ai/           AI decisions (planned)
@@ -47,6 +47,8 @@ scripts/
 - `rules/weapons.lua` - bullet scaling, energy-first spill and collision damage.
 - `rules/armor.lua` - alarm threshold, low-armor check and repair rules.
 - `rules/devices.lua` - CheckInDevice preconditions and install decisions.
+- `core/diagnostics.lua` - instruction profiler, counters, metrics, trace and
+  console helpers on top of `vangers.diagnostics`.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

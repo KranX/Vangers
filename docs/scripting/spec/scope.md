@@ -231,7 +231,7 @@ in `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
 | Commands | generic validated command queue | host-specific item/trade/stage/resource commands | `vangers.commands` and domain commands | 2-5 |
 | Persistence | schema/version hooks, RNG state, timers | `VSS1` values + headless `VHLS1` bundle + live `VLS1` save-table/RNG blob | schema hooks, timer serialization | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
-| Diagnostics | profiler, trace, console, metrics | C++ `ScriptStats` only | Lua profiler/console/metrics API | 2 |
+| Diagnostics | profiler, trace, console, metrics | `ScriptStats` + `vangers.diagnostics` stats/eval and Lua profile/counter/metric helpers | external telemetry and remote console | 2 |
 | Mods | manifests, per-mod isolation, disable on error | none | mod loader and API compatibility checks | 6/7 |
 | Platform/CI | Windows/Linux/macOS/Android/Emscripten | Windows MSYS2/MSVC verified in this workspace | Linux/macOS/Android/Emscripten smoke | 1/7 |
 | Legacy DSL | frozen and removed after conversion | frozen; still present | conversion and deletion | 6 |
@@ -609,7 +609,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

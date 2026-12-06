@@ -50,7 +50,7 @@ Rules:
 | RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
 | RT-14 | Generic validated command buffer and command results | `[~]` | host-specific buffers | `vangers.commands` | `script_command`, live tests | 2 |
 | RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
-| RT-16 | Lua profiler, console, trace and metrics API | `[ ]` | `ScriptStats` only | `vangers.log`/diagnostics | planned | 2 |
+| RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[~]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_host` only | 1/2 |
 | RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | versioned modules/manifests | `script_engine` | 2 |
 | RT-19 | Per-module isolation and safe disable on error | `[ ]` | none | per-mod environments/policy | planned | 2/6 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **68 done**, **26 partial**, **89
+At the snapshot date the checklist has **69 done**, **26 partial**, **88
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,10 +332,11 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, live snapshots/item commands/trade/stage, live and headless
-  mech trade, energy/oxygen commands, off-screen NPC universe travel/town
-  orders, live replay state hashes, live script/RNG save-load, automatic
-  headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
+  install rules, Lua diagnostics/profiler, live snapshots/item
+  commands/trade/stage, live and headless mech trade, energy/oxygen commands,
+  off-screen NPC universe travel/town orders, live replay state hashes, live
+  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
+  harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

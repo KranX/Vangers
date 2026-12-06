@@ -182,7 +182,8 @@ struct ScriptStats {
 };
 ```
 
-Statistics are diagnostic. They are not part of the Lua API and are not saved.
+Statistics are diagnostic. They are exposed through
+`vangers.diagnostics.stats()` (see `host-api.md`) but are not saved.
 
 ## 5. Loading scripts
 

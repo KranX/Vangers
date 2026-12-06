@@ -469,6 +469,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_devices_shadow COMMAND script_devices_shadow_test)
 
+	ADD_EXECUTABLE(script_diagnostics_test
+		script_diagnostics_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_diagnostics_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_diagnostics_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_diagnostics_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_diagnostics COMMAND script_diagnostics_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)
