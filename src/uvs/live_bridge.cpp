@@ -285,6 +285,10 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::SellMechToShop(vanger, command.mech, error);
 		case vangers::script::LiveCommandType::SetStage:
 			return vangers::uvs::SetTownStage(vanger, command.count, error);
+		case vangers::script::LiveCommandType::SetEnergy:
+			return vangers::uvs::SetUnitEnergy(vanger, command.count, error);
+		case vangers::script::LiveCommandType::SetOxygen:
+			return vangers::uvs::SetUnitOxygen(vanger, command.count, error);
 		case vangers::script::LiveCommandType::Move:
 			return orders_.Move(vanger, command.actor_id, command.x, command.y, error);
 		case vangers::script::LiveCommandType::EnterTown:

@@ -381,7 +381,7 @@ ctest --test-dir build -R '^(script_game_data|script_rule_shadow|script_live_sha
 ctest --test-dir build -R '^(script_headless|script_replay|core_rng|core_universe|core_universe_scale)$'
 
 # Live session, replay and live trade helpers
-ctest --test-dir build -R '^(script_live_session|script_live_replay|uvs_live_inventory|uvs_live_trade)$'
+ctest --test-dir build -R '^(script_live_session|script_live_replay|uvs_live_inventory|uvs_live_resources|uvs_live_trade)$'
 ```
 
 ### 10.3 Real-data probe

@@ -427,6 +427,47 @@ int main() {
 		"lua universe result type"
 	);
 
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.set_energy(1, 250)\n"
+			"assert(ok, err)\n"
+			"local ok2, err2 = vangers.game.command.set_oxygen(1, 60)\n"
+			"assert(ok2, err2)\n"
+			"local ok3, err3 = vangers.game.command.set_energy(1, -1)\n"
+			"assert(not ok3 and #err3 > 0)\n"
+			"local ok4, err4 = vangers.game.command.set_oxygen(1, 1000001)\n"
+			"assert(not ok4 and #err4 > 0)",
+			"queue resource commands"
+		),
+		"queue resource commands"
+	);
+	Check(session.Tick(19, &error), "tick 19", error);
+	Check(session.CommandResults().size() == 2, "two resource command results");
+	if (session.CommandResults().size() == 2) {
+		Check(
+			session.CommandResults()[0].command.type == LiveCommandType::SetEnergy,
+			"set energy command type"
+		);
+		Check(session.CommandResults()[0].command.count == 250, "set energy command value");
+		Check(
+			session.CommandResults()[1].command.type == LiveCommandType::SetOxygen,
+			"set oxygen command type"
+		);
+		Check(session.CommandResults()[1].command.count == 60, "set oxygen command value");
+	}
+	Check(sink.commands.size() == 15, "sink saw resource commands");
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].type == 'set_energy' and 1 or 0", 1),
+		"lua set_energy result type"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[2].type == 'set_oxygen' and 1 or 0", 1),
+		"lua set_oxygen result type"
+	);
+	Check(session.Tick(20, &error), "tick 20", error);
+	Check(session.CommandResults().empty(), "resource results clear");
+
 	error.clear();
 	actors.push_back(alpha);
 	Check(!session.SetActors(actors, &error), "duplicate actor ids fail");

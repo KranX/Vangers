@@ -76,6 +76,16 @@ TARGET_INCLUDE_DIRECTORIES(uvs_live_inventory_test PRIVATE
 
 ADD_TEST(NAME uvs_live_inventory COMMAND uvs_live_inventory_test)
 
+ADD_EXECUTABLE(uvs_live_resources_test
+	uvs_live_resources_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(uvs_live_resources_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME uvs_live_resources COMMAND uvs_live_resources_test)
+
 ADD_EXECUTABLE(uvs_live_trade_test
 	uvs_live_trade_test.cpp
 	../src/uvs/live_trade.cpp

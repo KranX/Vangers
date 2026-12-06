@@ -51,6 +51,24 @@ bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string
 // closed so its prepared price lists do not become stale.
 bool SetTownStage(uvsVanger *vanger, int stage, std::string *error);
 
+// Clamps a script-provided resource value into [0, max]. A negative maximum is
+// treated as zero.
+inline int ClampResource(int value, int max) noexcept {
+	if (max < 0) {
+		max = 0;
+	}
+	if (value < 0) {
+		return 0;
+	}
+	return value > max ? max : value;
+}
+
+// Sets the live unit's energy/oxygen resource. Requires an active, connected
+// unit and is disabled in network games. The value is clamped to the unit
+// maximum, so scripts can poll and set a safe absolute value.
+bool SetUnitEnergy(uvsVanger *vanger, int value, std::string *error);
+bool SetUnitOxygen(uvsVanger *vanger, int value, std::string *error);
+
 } // namespace vangers::uvs
 
 #endif // VANGERS_UVS_LIVE_COMMANDS_H

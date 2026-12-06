@@ -141,6 +141,9 @@ Command queue rules:
 - `set_stage(actor_id, stage)` accepts `0..15` at queue time and is applied only
   when the actor is in a town, the shop screen is closed and the stage is below
   the town's bunch cycle count;
+- `set_energy(actor_id, value)` and `set_oxygen(actor_id, value)` accept
+  `0..1,000,000` at queue time and require a live, connected `VangerUnit`; the
+  sink clamps the value to the unit maximum and is disabled in network games;
 - `move(actor_id, x, y)` accepts coordinates in `-1,000,000..1,000,000` and
   orders the live unit to a world point through `UNIT_ORDER_VECTOR`;
 - `enter_town(actor_id, town)` orders the live unit to the town entry sensor;
@@ -200,7 +203,7 @@ change the game by default.
 `script_live_session` exercises the session and Lua API without the game:
 
 ```sh
-ctest --test-dir build -R '^(script_live_session|script_live_shadow|script_live_replay|uvs_live_inventory|uvs_live_trade)$' \
+ctest --test-dir build -R '^(script_live_session|script_live_shadow|script_live_replay|uvs_live_inventory|uvs_live_resources|uvs_live_trade)$' \
   --output-on-failure
 ```
 
@@ -211,8 +214,9 @@ rules and compares them with C++ values. `script_live_replay` runs the same
 live session twice and compares per-tick state hashes, script state, RNG state
 and the resulting world snapshots. `uvs_live_inventory` covers the legacy
 mech box capacity rule used to validate live item adds before any state is
-changed. `uvs_live_trade` covers atomic buy/sell list moves, stock, credits,
-capacity, per-instance params and mech trade.
+changed. `uvs_live_resources` covers energy/oxygen clamping before the legacy
+unit fields are touched. `uvs_live_trade` covers atomic buy/sell list moves,
+stock, credits, capacity, per-instance params and mech trade.
 
 ## Limitations
 

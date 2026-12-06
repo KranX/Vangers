@@ -24,6 +24,8 @@ enum class LiveCommandType {
 	BuyMech,
 	SellMech,
 	SetStage,
+	SetEnergy,
+	SetOxygen,
 	Move,
 	EnterTown,
 	Travel,

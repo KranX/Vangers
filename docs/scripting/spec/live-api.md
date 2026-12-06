@@ -125,7 +125,9 @@ monotonic `uint32` id from a process-local counter:
 `vangers.game.state_hash()` returns a 16-character lowercase hex FNV-1a hash of
 the tick, actor snapshots, shop snapshot, last command results and the script
 engine's saved data and RNG stream states. It is a replay diagnostic, not
-gameplay input, and is stable for identical states on every platform.
+gameplay input, and is stable for identical states on every platform. It walks
+all actors and serializes `vangers.save`, so call it at checkpoints rather than
+from every `entity.tick`.
 
 ### 3.2 Fields
 
@@ -258,6 +260,8 @@ local ok, err = vangers.game.command.sell(actor_id, item, count)
 local ok, err = vangers.game.command.buy_mech(actor_id, mech)
 local ok, err = vangers.game.command.sell_mech(actor_id, mech)
 local ok, err = vangers.game.command.set_stage(actor_id, stage)
+local ok, err = vangers.game.command.set_energy(actor_id, value)
+local ok, err = vangers.game.command.set_oxygen(actor_id, value)
 local ok, err = vangers.game.command.move(actor_id, x, y)
 local ok, err = vangers.game.command.enter_town(actor_id, town)
 local ok, err = vangers.game.command.travel(actor_id, world)
@@ -326,11 +330,11 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `buy_mech`, `sell_mech`, `set_stage`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `buy_mech`, `sell_mech`, `set_stage`, `set_energy`, `set_oxygen`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
 | `actor_id` | integer | target actor id |
 | `item` | string | item name; empty for non-item commands |
 | `mech` | string | mech name; empty for non-mech commands |
-| `count` | integer | item count; stage value for `set_stage` |
+| `count` | integer | item count; stage value for `set_stage`; resource value for `set_energy`/`set_oxygen` |
 | `x` | integer | move target x; `0` for non-move commands |
 | `y` | integer | move target y; `0` for non-move commands |
 | `target` | string | town/world name for `enter_town`/`travel`; empty otherwise |
@@ -636,6 +640,26 @@ docks at the target world's first escave. The script does not write `Pworld`,
 These universe commands are for NPCs. The player must use the unit-level
 `enter_town`/`travel` commands so normal control and sensors stay authoritative.
 
+### 6.13 `set_energy` / `set_oxygen`
+
+```lua
+vangers.game.command.set_energy(actor_id, value)
+vangers.game.command.set_oxygen(actor_id, value)
+```
+
+Queue checks: actor exists and `value` is `0..1,000,000`.
+
+Apply checks:
+
+- mutations are allowed (not a network game);
+- the actor currently has a live, connected `VangerUnit`.
+
+On success, `VangerUnit::Energy` or `VangerUnit::OxigenResource` is set to
+`value`, clamped to the unit maximum. Sending a value above the maximum is not
+an error; the unit receives its maximum. The next live snapshot and the normal
+`ItemQuant` HUD update publish the clamped value. Actors parked in a town or
+simulated off-screen have no live unit and are rejected.
+
 ## 7. Movement and travel orders
 
 `move`, `enter_town` and `travel` use the same AI find resolves and sensors as
@@ -704,6 +728,8 @@ reports the network rejection.
 - Mech names up to 64 bytes.
 - Counts `1..100` per item command.
 - Stage `0..15` at queue time.
+- Resource values `0..1,000,000` at queue time; the sink clamps to the unit
+  maximum.
 - Move coordinates in `-1,000,000 .. 1,000,000`.
 - Travel route records are advanced once per live tick; a route that crosses
   several worlds therefore takes several ticks plus the normal passage time.

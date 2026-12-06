@@ -1177,8 +1177,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`,
   `core_universe_scale`, `script_live_session`, `script_live_replay`,
-  `uvs_live_inventory`, `uvs_live_trade`; проходят на MSYS2 и MSVC. Полная
-  сборка `vangers` проверена на MSYS2 и MSVC.
+  `uvs_live_inventory`, `uvs_live_resources`, `uvs_live_trade`; проходят на
+  MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
@@ -1191,6 +1191,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `univang.h`, чтобы `uvsTarget`/`uvsVanger` совпадали с `univang.cpp`.
 - [x] Live-snapshot состояния юнита: `has_unit`, armor/energy/oxygen/volume и
   максимумы; `ActD` сканируется один раз за тик, а не для каждого актора.
+- [x] Live-команды `set_energy`/`set_oxygen`: абсолютные значения `0..1e6`,
+  только для живого подключённого `VangerUnit`, clamp по максимуму и
+  network-guard; `uvs_live_resources` проверяет clamp, `script_live_session` —
+  очередь/результаты, `script_live_replay` — детерминизм.
 
 Следующие шаги (не сделано):
 

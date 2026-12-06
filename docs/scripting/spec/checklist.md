@@ -160,7 +160,7 @@ Rules:
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
 | PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
-| PLR-07 | Energy/oxygen/fuel state and commands | `[~]` | `VangerUnit` | live unit state snapshots; commands planned | `script_live_session` | 5 |
+| PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[ ]` | `sensor.cpp` | `scripts/rules/devices.lua` | planned | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **58 done**, **27 partial**, **98
+At the snapshot date the checklist has **59 done**, **26 partial**, **98
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -331,8 +331,9 @@ change.
 - **done:** runtime/sandbox/events/timers/RNG/save, shared deterministic RNG
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, live snapshots/item commands/trade/stage, live and
-  headless mech trade, off-screen NPC universe travel/town orders, live replay
-  state hashes, 1000-NPC replay/p99 harness, basic tests;
+  headless mech trade, energy/oxygen commands, off-screen NPC universe
+  travel/town orders, live replay state hashes, 1000-NPC replay/p99 harness,
+  basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy RND
   call-order mapping, rules/data, universe transitions, economy/quests,

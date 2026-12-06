@@ -6,12 +6,19 @@
 #include "live_inventory.h"
 #include "live_trade.h"
 
-#include <iostream>
+#include "../3d/3d_math.h"
+#include "../3d/3dobject.h"
+#include "../actint/credits.h"
+#include "../actint/item_api.h"
+#include "../network.h"
 
 #include "units/uvsapi.h"
+#include "units/compas.h"
+#include "units/hobj.h"
+#include "units/mechos.h"
 #include "univang.h"
 
-#include "../actint/credits.h"
+#include <iostream>
 
 extern uvsVanger *Gamer;
 extern int lastMechos;
@@ -72,6 +79,22 @@ int CountItems(const uvsVanger *vanger, int type) noexcept {
 		}
 	}
 	return count;
+}
+
+VangerUnit *FindLiveUnit(const uvsVanger *vanger) noexcept {
+	if (vanger == nullptr) {
+		return nullptr;
+	}
+	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
+		if (object->ID != ID_VANGER) {
+			continue;
+		}
+		VangerUnit *unit = static_cast<VangerUnit *>(object);
+		if (unit->uvsPoint == vanger && !(unit->Status & SOBJ_DISCONNECT)) {
+			return unit;
+		}
+	}
+	return nullptr;
 }
 
 } // namespace
@@ -494,6 +517,36 @@ bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
 		Gamer->Pworld->escT[0]->Pbunch == bunch) {
 		uvsCurrentCycle = stage;
 	}
+	return true;
+}
+
+bool SetUnitEnergy(uvsVanger *vanger, int value, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	unit->Energy = ClampResource(value, unit->MaxEnergy);
+	return true;
+}
+
+bool SetUnitOxygen(uvsVanger *vanger, int value, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	unit->OxigenResource = ClampResource(value, unit->MaxOxigenResource);
 	return true;
 }
 

@@ -334,6 +334,40 @@ int LuaGameCommandSetStage(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
+int LuaGameCommandResource(lua_State *L, LiveCommandType type) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = type;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	const lua_Integer value = luaL_checkinteger(L, 2);
+	if (value < 0 || value > 1000000) {
+		return PushCommandResult(L, false, "live resource value must be 0..1000000");
+	}
+	command.count = static_cast<int>(value);
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandSetEnergy(lua_State *L) {
+	return LuaGameCommandResource(L, LiveCommandType::SetEnergy);
+}
+
+int LuaGameCommandSetOxygen(lua_State *L) {
+	return LuaGameCommandResource(L, LiveCommandType::SetOxygen);
+}
+
 const char *CommandTypeName(LiveCommandType type) {
 	switch (type) {
 	case LiveCommandType::AddItem:
@@ -350,6 +384,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "sell_mech";
 	case LiveCommandType::SetStage:
 		return "set_stage";
+	case LiveCommandType::SetEnergy:
+		return "set_energy";
+	case LiveCommandType::SetOxygen:
+		return "set_oxygen";
 	case LiveCommandType::Move:
 		return "move";
 	case LiveCommandType::EnterTown:
@@ -679,6 +717,15 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			return false;
 		}
 		break;
+	case LiveCommandType::SetEnergy:
+	case LiveCommandType::SetOxygen:
+		if (command.count < 0 || command.count > 1000000) {
+			if (error != nullptr) {
+				*error = "live resource value must be 0..1000000";
+			}
+			return false;
+		}
+		break;
 	case LiveCommandType::Move:
 		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
 			command.y > 1000000) {
@@ -810,6 +857,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandSetStage, 1);
 	lua_setfield(L, -2, "set_stage");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSetEnergy, 1);
+	lua_setfield(L, -2, "set_energy");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSetOxygen, 1);
+	lua_setfield(L, -2, "set_oxygen");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandMove, 1);

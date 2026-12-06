@@ -43,10 +43,10 @@ target:
 
 Current tests cover the runtime, host, data, shadow rules, headless world,
 core shop, core universe/orders, shared RNG/order replay, a 1000-NPC AI replay
-with p50/p99 budgets, live session (including movement and universe order
-queueing), live inventory, live trade, live trade-rule shadow and live state
-hash replay. They do not cover the target combat/quest/dialog/UI domains or
-memory/GC budgets.
+with p50/p99 budgets, live session (including movement, resource and universe
+order queueing), live inventory, live trade, live trade-rule shadow and live
+state hash replay. They do not cover the target combat/quest/dialog/UI domains
+or memory/GC budgets.
 
 ## 2. Phase plan and status
 

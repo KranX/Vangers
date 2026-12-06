@@ -31,6 +31,8 @@ end)
 -- vangers.game.command.buy_mech(1, "Sandoll")  -- shop screen must be open
 -- vangers.game.command.sell_mech(1, "Sandoll") -- sells the current mech
 -- vangers.game.command.set_stage(1, 2)       -- shop screen must be closed
+-- vangers.game.command.set_energy(1, 250000) -- live player unit only
+-- vangers.game.command.set_oxygen(1, 50000)  -- live player unit only
 -- vangers.game.command.move(1, 1024, 1024)   -- drive to a world position
 -- vangers.game.command.enter_town(1, "Podish") -- enter a town in this world
 -- vangers.game.command.travel(1, "Necross")  -- fly through passages to a world

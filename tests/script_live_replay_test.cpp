@@ -2,6 +2,7 @@
 #include "script/live_session.h"
 #include "script/script_engine.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <map>
@@ -62,6 +63,14 @@ class WorldSink: public vangers::script::LiveCommandSink {
 			actor.x = command.x;
 			actor.y = command.y;
 			return true;
+		case vangers::script::LiveCommandType::SetEnergy:
+			++energy_sets;
+			actor.energy = std::max(0, std::min(command.count, actor.max_energy));
+			return true;
+		case vangers::script::LiveCommandType::SetOxygen:
+			++oxygen_sets;
+			actor.oxygen = std::max(0, std::min(command.count, actor.max_oxygen));
+			return true;
 		default:
 			if (error != nullptr) {
 				*error = "unsupported replay command";
@@ -73,6 +82,8 @@ class WorldSink: public vangers::script::LiveCommandSink {
 	int adds = 0;
 	int removes = 0;
 	int moves = 0;
+	int energy_sets = 0;
+	int oxygen_sets = 0;
 
   private:
 	std::map<std::uint32_t, vangers::core::ActorState> &actors_;
@@ -86,6 +97,8 @@ struct LiveRun {
 	int adds = 0;
 	int removes = 0;
 	int moves = 0;
+	int energy_sets = 0;
+	int oxygen_sets = 0;
 };
 
 bool EvaluateUInt32(
@@ -143,6 +156,10 @@ bool RunLive(LiveRun *out) {
 	npc.x = 1;
 	npc.y = 2;
 	npc.armor = 80;
+	npc.energy = 10;
+	npc.max_energy = 100;
+	npc.oxygen = 5;
+	npc.max_oxygen = 50;
 	world.emplace(npc.id, npc);
 
 	LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
@@ -178,6 +195,12 @@ vangers.events.on("world.tick", function(ev)
 	if ev.tick % 5 == 0 then
 		local ok, err = vangers.game.command.move(2, ev.tick * 11, ev.tick * 13)
 		assert(ok, err)
+	end
+	if ev.tick % 4 == 0 then
+		local ok, err = vangers.game.command.set_energy(2, 100 + ev.tick)
+		assert(ok, err)
+		local ok2, err2 = vangers.game.command.set_oxygen(2, ev.tick)
+		assert(ok2, err2)
 	end
 	vangers.save.set("replay_hash_in_event", vangers.game.state_hash())
 end)
@@ -242,6 +265,8 @@ end)
 	out->adds = sink.adds;
 	out->removes = sink.removes;
 	out->moves = sink.moves;
+	out->energy_sets = sink.energy_sets;
+	out->oxygen_sets = sink.oxygen_sets;
 
 	session.Shutdown();
 	return true;
@@ -262,10 +287,16 @@ int main() {
 	Check(first.rng_state == second.rng_state, "live replay RNG state is identical");
 	Check(first.world_hash == second.world_hash, "live replay world state is identical");
 	Check(
-		first.adds == second.adds && first.removes == second.removes && first.moves == second.moves,
+		first.adds == second.adds && first.removes == second.removes &&
+			first.moves == second.moves && first.energy_sets == second.energy_sets &&
+			first.oxygen_sets == second.oxygen_sets,
 		"live replay command counts are identical"
 	);
-	Check(first.adds > 0 && first.removes > 0 && first.moves > 0, "live replay exercised commands");
+	Check(
+		first.adds > 0 && first.removes > 0 && first.moves > 0 &&
+			first.energy_sets > 0 && first.oxygen_sets > 0,
+		"live replay exercised commands"
+	);
 
 	if (!first.hashes.empty()) {
 		Check(first.hashes.front() != first.hashes.back(), "live replay changed state");
