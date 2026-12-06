@@ -194,4 +194,45 @@ RaceFinishUpdate ApplyRaceFinish(
 	return update;
 }
 
+bool ShotFlagsMatch(int need_flags, int kron_flags) {
+	constexpr int kWeaponGroup = 0x0000000F;
+	constexpr int kMechGroup = 0x000000F0;
+	constexpr int kOriginGroup = 0x00000F00;
+	const int matched = kron_flags & need_flags;
+	if ((matched & kWeaponGroup) != (need_flags & kWeaponGroup)) {
+		return false;
+	}
+	if ((need_flags & kMechGroup) != 0 && (matched & kMechGroup) == 0) {
+		return false;
+	}
+	if ((need_flags & kOriginGroup) != 0 && (matched & kOriginGroup) == 0) {
+		return false;
+	}
+	return true;
+}
+
+bool RaceTaskMatches(
+	int kron_count,
+	int item_count,
+	int my_result,
+	int real_count,
+	int my_item,
+	int item
+) {
+	return kron_count >= item_count && (my_result == real_count || real_count == -1) &&
+		   my_item == item;
+}
+
+bool RaceTaskMechAllowed(
+	bool raffa_required,
+	int task_param,
+	int gamer_mech_type,
+	bool gamer_is_raffa
+) {
+	if (raffa_required) {
+		return gamer_mech_type >= 0 && gamer_is_raffa;
+	}
+	return task_param == -1 || (gamer_mech_type >= 0 && gamer_mech_type == task_param);
+}
+
 } // namespace vangers::core

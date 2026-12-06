@@ -108,6 +108,29 @@ RaceFinishUpdate ApplyRaceFinish(
 	int all
 );
 
+// SHOT tabutask matching. The low nibble is the weapon/ammo group and must
+// match exactly; zero mech/origin groups in the requirement accept any value.
+bool ShotFlagsMatch(int need_flags, int kron_flags);
+
+// RACE END_RACE tabutask matching before the mech/raffa parameter check.
+bool RaceTaskMatches(
+	int kron_count,
+	int item_count,
+	int my_result,
+	int real_count,
+	int my_item,
+	int item
+);
+
+// RACE END_RACE parameter check. Non-raffa tasks accept param -1 or the exact
+// mech type; raffa tasks require the gamer's mech to be a raffa.
+bool RaceTaskMechAllowed(
+	bool raffa_required,
+	int task_param,
+	int gamer_mech_type,
+	bool gamer_is_raffa
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_QUEST_RULES_H

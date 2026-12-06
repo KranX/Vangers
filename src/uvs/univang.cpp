@@ -11901,11 +11901,8 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				if (KronType == UVS_KRON_EVENT::SHOT) {
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::SHOT_ANY) {
 						int NEEDFlag = *TabuTable[i]->item;
-						int KronFlag = KronCount & NEEDFlag;
 
-						if (((KronFlag & 0x0000000F) == (NEEDFlag & 0x0000000F)) &&
-							((NEEDFlag & 0x000000F0) == 0 || (KronFlag & 0x000000F0)) &&
-							((NEEDFlag & 0x00000F00) == 0 || (KronFlag & 0x00000F00))) {
+						if (vangers::core::ShotFlagsMatch(NEEDFlag, KronCount)) {
 							(*TabuTable[i]->real_count)++;
 #ifdef TABU_REPORT
 							tabu < " count " <= (*TabuTable[i]->real_count) < " need " <=
@@ -11922,20 +11919,26 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				} //  end if
 				break;
 			case UVS_TARGET::RACE:
-				if ((KronType == UVS_KRON_EVENT::END_RACE) &&
-					(KronCount >= *TabuTable[i]->item_count) &&
-					((MYresult == (*TabuTable[i]->real_count)) ||
-						((*TabuTable[i]->real_count) == -1)) &&
-					(MYitem == *TabuTable[i]->item)) {
-					if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::END_RACE_RAFFA) {
-						if ((TabuTable[i]->param == -1) ||
-							(gamer_mechos_type >= 0 && gamer_mechos_type == TabuTable[i]->param)) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
-					} else if (gamer_mechos_type >= 0 &&
-							   uvsMechosTable[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA) {
+				if (KronType == UVS_KRON_EVENT::END_RACE &&
+					vangers::core::RaceTaskMatches(
+						KronCount,
+						*TabuTable[i]->item_count,
+						MYresult,
+						*TabuTable[i]->real_count,
+						MYitem,
+						*TabuTable[i]->item
+					)) {
+					const bool raffa_required =
+						TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::END_RACE_RAFFA;
+					const bool gamer_is_raffa =
+						gamer_mechos_type >= 0 && uvsMechosTable[gamer_mechos_type] != NULL &&
+						uvsMechosTable[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA;
+					if (vangers::core::RaceTaskMechAllowed(
+							raffa_required,
+							TabuTable[i]->param,
+							gamer_mechos_type,
+							gamer_is_raffa
+						)) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;

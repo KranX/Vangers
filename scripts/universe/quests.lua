@@ -74,6 +74,64 @@ function quests.kill_flags_match(need_flags, kill_mask)
 	return true
 end
 
+-- SHOT tabutask matching. The low nibble is the weapon/ammo group and must
+-- match exactly; zero mech/origin groups in the requirement accept any value.
+function quests.shot_flags_match(need_flags, kron_flags)
+	assert(math.type(need_flags) == "integer", "need flags must be an integer")
+	assert(math.type(kron_flags) == "integer", "kron flags must be an integer")
+	local matched = kron_flags & need_flags
+	local weapon = 0x0000000F
+	local mech = 0x000000F0
+	local origin = 0x00000F00
+	if matched & weapon ~= need_flags & weapon then
+		return false
+	end
+	if need_flags & mech ~= 0 and matched & mech == 0 then
+		return false
+	end
+	if need_flags & origin ~= 0 and matched & origin == 0 then
+		return false
+	end
+	return true
+end
+
+-- RACE END_RACE matching before the mech/raffa parameter check.
+function quests.race_task_matches(
+	kron_count,
+	item_count,
+	my_result,
+	real_count,
+	my_item,
+	item
+)
+	assert(math.type(kron_count) == "integer", "kron count must be an integer")
+	assert(math.type(item_count) == "integer", "item count must be an integer")
+	assert(math.type(my_result) == "integer", "my result must be an integer")
+	assert(math.type(real_count) == "integer", "real count must be an integer")
+	assert(math.type(my_item) == "integer", "my item must be an integer")
+	assert(math.type(item) == "integer", "item must be an integer")
+	return kron_count >= item_count
+		and (my_result == real_count or real_count == -1)
+		and my_item == item
+end
+
+function quests.race_task_mech_allowed(
+	raffa_required,
+	task_param,
+	gamer_mech_type,
+	gamer_is_raffa
+)
+	assert(type(raffa_required) == "boolean", "raffa_required must be a boolean")
+	assert(math.type(task_param) == "integer", "task param must be an integer")
+	assert(math.type(gamer_mech_type) == "integer", "gamer mech type must be an integer")
+	assert(type(gamer_is_raffa) == "boolean", "gamer_is_raffa must be a boolean")
+	if raffa_required then
+		return gamer_mech_type >= 0 and gamer_is_raffa
+	end
+	return task_param == -1
+		or (gamer_mech_type >= 0 and gamer_mech_type == task_param)
+end
+
 -- Adds `delta` to a tabutask counter. Returns the new value and whether the
 -- task completed; a completed counter resets to zero.
 function quests.advance(real_count, item_count, delta)

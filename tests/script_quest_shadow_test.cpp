@@ -262,6 +262,105 @@ int main() {
 		}
 	}
 
+	const int shot_flags[] = {
+		0x000,
+		0x001,
+		0x002,
+		0x003,
+		0x010,
+		0x020,
+		0x0F0,
+		0x100,
+		0x200,
+		0xF00,
+		0x111,
+		0xABC,
+	};
+	for (int need : shot_flags) {
+		for (int kron : shot_flags) {
+			Check(
+				NumberIs(
+					engine,
+					"(vangers.universe.quests.shot_flags_match(" + Integer(need) + ", " +
+						Integer(kron) + ") and 1 or 0)",
+					core::ShotFlagsMatch(need, kron) ? 1 : 0
+				),
+				"shot flags shadow " + Integer(need) + "/" + Integer(kron)
+			);
+		}
+	}
+
+	const int kron_counts[] = {-1, 0, 1, 2, 5};
+	const int item_counts[] = {0, 1, 2};
+	const int results[] = {-1, 0, 1, 2};
+	const int real_counts[] = {-1, 0, 1, 2};
+	const int item_types[] = {0, 1, 2};
+	for (int kron_count : kron_counts) {
+		for (int item_count : item_counts) {
+			for (int my_result : results) {
+				for (int real_count : real_counts) {
+					for (int my_item : item_types) {
+						for (int item : item_types) {
+							Check(
+								NumberIs(
+									engine,
+									"(vangers.universe.quests.race_task_matches(" +
+										Integer(kron_count) + ", " + Integer(item_count) +
+										", " + Integer(my_result) + ", " +
+										Integer(real_count) + ", " + Integer(my_item) +
+										", " + Integer(item) + ") and 1 or 0)",
+									core::RaceTaskMatches(
+										kron_count,
+										item_count,
+										my_result,
+										real_count,
+										my_item,
+										item
+									)
+										? 1
+										: 0
+								),
+								"race task match shadow " + Integer(kron_count) + "/" +
+									Integer(item_count) + "/" + Integer(my_result) + "/" +
+									Integer(real_count) + "/" + Integer(my_item) + "/" +
+									Integer(item)
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (bool raffa_required : {false, true}) {
+		for (int task_param : {-1, 0, 1}) {
+			for (int gamer_mech_type : {-1, 0, 1}) {
+				for (bool gamer_is_raffa : {false, true}) {
+					Check(
+						NumberIs(
+							engine,
+							"(vangers.universe.quests.race_task_mech_allowed(" +
+								Boolean(raffa_required) + ", " + Integer(task_param) +
+								", " + Integer(gamer_mech_type) + ", " +
+								Boolean(gamer_is_raffa) + ") and 1 or 0)",
+							core::RaceTaskMechAllowed(
+								raffa_required,
+								task_param,
+								gamer_mech_type,
+								gamer_is_raffa
+							)
+								? 1
+								: 0
+						),
+						"race task mech shadow " + Boolean(raffa_required) + "/" +
+							Integer(task_param) + "/" + Integer(gamer_mech_type) + "/" +
+							Boolean(gamer_is_raffa)
+					);
+				}
+			}
+		}
+	}
+
 	Check(
 		engine.LoadString(
 			"function quest_harvest_finish(place, total, first, luck, all, lampasso, "
