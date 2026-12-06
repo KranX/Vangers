@@ -541,6 +541,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_items_shadow COMMAND script_items_shadow_test)
 
+	ADD_EXECUTABLE(script_save_schema_test
+		script_save_schema_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_save_schema_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_save_schema_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_save_schema_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_save_schema COMMAND script_save_schema_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)

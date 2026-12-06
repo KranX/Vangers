@@ -46,7 +46,7 @@ Rules:
 | RT-09 | Tick timers with catch-up protection | `[x]` | `src/script/script_engine.cpp` | `vangers.timer` | `script_engine` | 2 |
 | RT-10 | Named deterministic RNG streams, seed/state | `[x]` | `src/core/rng.*`, `script_engine.cpp` | `vangers.rng` | `script_engine`, `core_rng` | 2 |
 | RT-11 | Registered save state with deterministic `VSS1` | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
-| RT-12 | Save schema/version hooks and migrations | `[ ]` | none | `vangers.save` schema/`migration` | planned | 2/4 |
+| RT-12 | Save schema/version hooks and migrations | `[x]` | none | `vangers.save` schema/`migration` | `script_save_schema` | 2/4 |
 | RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
 | RT-14 | Generic validated command buffer and command results | `[~]` | host-specific buffers | `vangers.commands` | `script_command`, live tests | 2 |
 | RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
@@ -233,7 +233,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | SAVE-01 | `vangers.save` values and `VSS1` format | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
 | SAVE-02 | Headless world save `VANGERS_HEADLESS 5` | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
-| SAVE-03 | Schema/version hooks and migration callbacks | `[ ]` | none | `vangers.save` schema | planned | 2/4 |
+| SAVE-03 | Schema/version hooks and migration callbacks | `[x]` | none | `vangers.save` schema | `script_save_schema` | 2/4 |
 | SAVE-04 | Automatic RNG stream state in save/replay | `[x]` | `VRS1` engine container; `VHLS1` headless bundle; live `VLS1` | headless/live save integration | `script_engine`, `script_headless_save`, `script_live_session` | 2/4 |
 | SAVE-05 | Timer/subscription persistence | `[ ]` | none | save schema | planned | 2 |
 | SAVE-06 | Live script state persistence | `[x]` | `VLS1` save-table blob in `ascr_fnc.cpp` | `vangers.save` round-trip | `script_live_session` | 4/7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **71 done**, **27 partial**, **85
+At the snapshot date the checklist has **73 done**, **27 partial**, **83
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,11 +332,11 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, reward/rating rules, item effect timers, Lua
-  diagnostics/profiler, deterministic module loader and manifests, live
-  snapshots/item commands/trade/stage, live and headless mech trade,
-  energy/oxygen commands, off-screen NPC universe travel/town orders, live
-  replay state hashes, live script/RNG save-load, automatic headless RNG
+  install rules, reward/rating rules, item effect timers, versioned save
+  schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
+  manifests, live snapshots/item commands/trade/stage, live and headless mech
+  trade, energy/oxygen commands, off-screen NPC universe travel/town orders,
+  live replay state hashes, live script/RNG save-load, automatic headless RNG
   bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain

@@ -56,6 +56,28 @@ ScriptHost::ScriptHost(ScriptEngine &engine, std::string scripts_root)
 	}
 }
 
+ScriptHost::~ScriptHost() {
+	if (!require_installed_) {
+		return;
+	}
+	lua_State *L = engine_.LuaState();
+	if (L == nullptr) {
+		return;
+	}
+
+	lua_getglobal(L, "vangers");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		return;
+	}
+	lua_getfield(L, -1, "require");
+	if (lua_iscfunction(L, -1) && lua_touserdata(L, lua_upvalueindex(1)) == this) {
+		lua_pushnil(L);
+		lua_setfield(L, -3, "require");
+	}
+	lua_pop(L, 2);
+}
+
 bool ScriptHost::Load(std::string_view relative_path, std::string *error) {
 	if (!require_installed_ && !InstallRequire(error)) {
 		return false;

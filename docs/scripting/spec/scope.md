@@ -234,7 +234,7 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
 | Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
 | Commands | generic validated command queue | host-specific item/trade/stage/resource commands | `vangers.commands` and domain commands | 2-5 |
-| Persistence | schema/version hooks, RNG state, timers | `VSS1` values + headless `VHLS1` bundle + live `VLS1` save-table/RNG blob | schema hooks, timer serialization | 2/4 |
+| Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + headless `VHLS1` bundle + live `VLS1` save-table/RNG blob | timer serialization and automatic migration application | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
 | Diagnostics | profiler, trace, console, metrics | `ScriptStats` + `vangers.diagnostics` stats/eval and Lua profile/counter/metric helpers | external telemetry and remote console | 2 |
 | Mods | manifests, per-mod isolation, disable on error | none | mod loader and API compatibility checks | 6/7 |
@@ -615,7 +615,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer and reward/rating rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

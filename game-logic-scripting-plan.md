@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `core/save_schema.lua`: schema version registration, one-step migrations,
+  `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and
+  missing/newer/downgrade errors.
 - [x] `core::item_rules` + `rules/items.lua`: device effect timer и hypnotise
   half-scale; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods

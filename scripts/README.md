@@ -53,6 +53,8 @@ scripts/
 - `rules/devices.lua` - CheckInDevice preconditions and install decisions.
 - `core/diagnostics.lua` - instruction profiler, counters, metrics, trace and
   console helpers on top of `vangers.diagnostics`.
+- `core/save_schema.lua` - registered save schema versions and one-step
+  migrations over `vangers.save`.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

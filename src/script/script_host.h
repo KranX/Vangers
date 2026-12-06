@@ -16,6 +16,7 @@ namespace vangers::script {
 class ScriptHost {
   public:
 	ScriptHost(ScriptEngine &engine, std::string scripts_root);
+	~ScriptHost();
 
 	bool Load(std::string_view relative_path, std::string *error = nullptr);
 	bool ReloadAll(std::string *error = nullptr);

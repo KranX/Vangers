@@ -487,22 +487,35 @@ Serialized values use one-byte tags:
 Table keys use the `S` or `I` encoding only. Entries are sorted by their
 encoded key bytes before writing; the format is deterministic for equal data.
 
-### Recommended schema pattern
+### Versioned records and migrations
 
-The format has no automatic migration. Store a schema number and migrate
-explicitly:
+`scripts/core/save_schema.lua` adds helpers on top of the registry:
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `vangers.save.schema(name, version)` | current version | register/raise a schema version; downgrade fails |
+| `vangers.save.migrate(name, from_version, fn)` | next version | register a one-step migration |
+| `vangers.save.set_versioned(key, version, value)` | version | store `{ version, data }` |
+| `vangers.save.version(key)` | version or `nil` | stored version (raw values count as 1) |
+| `vangers.save.get_versioned(key, target, fallback)` | data, version | apply migrations up to `target` |
+
+Recommended pattern:
 
 ```lua
-local schema = vangers.save.get("schema") or 1
-if schema < 2 then
-	local old = vangers.save.get("quest") or {}
-	vangers.save.set("quest", {
-		step = old.step or 1,
-		visited = old.visited or {},
-	})
-	vangers.save.set("schema", 2)
-end
+vangers.save.schema("quest", 2)
+vangers.save.migrate("quest", 1, function(old)
+	return { step = old.step or 1, visited = old.visited or {} }
+end)
+
+local quest = vangers.save.get_versioned("quest", 2, { step = 1 })
+-- After changing quest data, persist it again:
+vangers.save.set_versioned("quest", 2, quest)
 ```
+
+Migrations run on read, are one version per callback, and missing steps or a
+save newer than the target raise errors. The host does not apply migrations
+automatically; game initialization decides when to read versioned keys. Values
+are ordinary nested tables, so `VSS1` needs no format change.
 
 Keep saved data small: flags, counters, quest steps, short lists. Do not store
 copies of `vangers.data`, large caches, per-frame snapshots or references to

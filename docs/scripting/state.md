@@ -87,11 +87,11 @@ round-trip.
 - Lua local variables/upvalues are not saved; use `vangers.save` for values
   that must survive;
 - timers and event subscriptions are not saved yet;
-- loading a save from a newer script version is not migrated automatically;
+- migrations are not applied automatically on load; scripts call
+  `vangers.save.get_versioned` from their initialization;
 - the registry is data-only; no closures or object references.
 
-The next step is a schema/version hook for registered script keys and migration
-callbacks.
-
-The complete persistence contract is in
+`scripts/core/save_schema.lua` provides registered schema versions, one-step
+migration callbacks and `get_versioned`/`set_versioned` helpers. The complete
+persistence contract is in
 [`spec/host-api.md`](spec/host-api.md#vangerssave).
