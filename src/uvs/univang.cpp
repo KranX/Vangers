@@ -4713,16 +4713,28 @@ void uvsFlyFarmer::Quant(void) {
 	pos_y = step.y;
 	timer = step.timer;
 
-	if (step.corn_check && !RND(144)) {
+	const bool grow_roll_zero = step.corn_check ? (RND(144) == 0) : false;
+	const bool remove_roll_zero = step.remove_check ? (RND(10) == 0) : false;
+	const bool speed_roll_zero = RND(256) == 0;
+	const vangers::core::FlyFarmerQuantDecision decision =
+		vangers::core::DecideFlyFarmerQuant(
+			step,
+			grow_roll_zero,
+			remove_roll_zero,
+			speed_roll_zero
+		);
+
+	if (decision.grow_corn) {
 		GrowCorn();
 	}
 
-	if (!step.remove_check || !RND(10)) {
+	if (decision.remove_target) {
 		Pworld->remove_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
 	}
 
-	if (!RND(256))
+	if (decision.change_speed) {
 		setSpeed();
+	}
 }
 
 void uvsWorld::remove_target(uvsTarget *Pt, int _type) {

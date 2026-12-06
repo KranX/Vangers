@@ -206,6 +206,21 @@ FlyFarmerStep AdvanceFlyFarmer(
 	bool corn
 );
 
+struct FlyFarmerQuantDecision {
+	bool grow_corn = false;
+	bool remove_target = false;
+	bool change_speed = false;
+};
+
+// Post-move actions. Callers only roll RND(144) when `corn_check` is set and
+// RND(10) when `remove_check` is set, matching the legacy short-circuit.
+FlyFarmerQuantDecision DecideFlyFarmerQuant(
+	const FlyFarmerStep &step,
+	bool grow_roll_zero,
+	bool remove_roll_zero,
+	bool speed_roll_zero
+);
+
 // Adds roll+1 and caps a carried corn stack at 10.
 int CornStackAmount(int current, int roll);
 

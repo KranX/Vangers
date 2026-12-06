@@ -87,3 +87,25 @@ function fly_farmer.can_receive_corn(
 	end
 	return nearby
 end
+
+-- Post-move actions. `grow_roll_zero` is only meaningful when corn_check is
+-- set and `remove_roll_zero` only when remove_check is set, matching the
+-- legacy short-circuit RND calls.
+function fly_farmer.decide_quant(
+	corn_check,
+	remove_check,
+	grow_roll_zero,
+	remove_roll_zero,
+	speed_roll_zero
+)
+	assert(type(corn_check) == "boolean", "corn_check must be a boolean")
+	assert(type(remove_check) == "boolean", "remove_check must be a boolean")
+	assert(type(grow_roll_zero) == "boolean", "grow_roll_zero must be a boolean")
+	assert(type(remove_roll_zero) == "boolean", "remove_roll_zero must be a boolean")
+	assert(type(speed_roll_zero) == "boolean", "speed_roll_zero must be a boolean")
+	return {
+		grow_corn = corn_check and grow_roll_zero,
+		remove_target = not remove_check or remove_roll_zero,
+		change_speed = speed_roll_zero,
+	}
+end

@@ -1281,6 +1281,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::AdvanceFlyFarmer`/`CornStackAmount`/`FlyFarmerCanReceiveCorn` +
   `universe/fly_farmer.lua`: lifetime checks, corn stack cap и выбор получателя;
   `script_fly_farmer_shadow`; speed rotation и world callbacks остаются C++.
+- [x] `core::DecideFlyFarmerQuant` + `universe/fly_farmer.lua`:
+  grow/remove/speed-change решения с сохранением short-circuit RND;
+  `script_fly_farmer_shadow`; сэмплинг скорости и `remove_target` остаются C++.
 - [x] `core::WorldRouteHop`/`DecideCirtChase` + `universe/world.lua`: 4-bit
   ChainMap hop decode и cirt chase/capture/retreat decisions;
   `script_world_shadow`; полный world availability/UI flow остаётся.

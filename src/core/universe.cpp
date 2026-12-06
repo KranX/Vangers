@@ -203,6 +203,19 @@ FlyFarmerStep AdvanceFlyFarmer(
 	return step;
 }
 
+FlyFarmerQuantDecision DecideFlyFarmerQuant(
+	const FlyFarmerStep &step,
+	bool grow_roll_zero,
+	bool remove_roll_zero,
+	bool speed_roll_zero
+) {
+	FlyFarmerQuantDecision decision;
+	decision.grow_corn = step.corn_check && grow_roll_zero;
+	decision.remove_target = !step.remove_check || (step.remove_check && remove_roll_zero);
+	decision.change_speed = speed_roll_zero;
+	return decision;
+}
+
 int CornStackAmount(int current, int roll) {
 	int amount = current + roll + 1;
 	if (amount > 10) {

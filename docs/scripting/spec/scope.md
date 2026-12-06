@@ -406,8 +406,8 @@ branch, not the desired end state.
   guards and active target wander/approach/catch decisions
   (`core::DecideDollyQuant`/`DecideDollyTarget`);
 - fly farmer lifetime/corn rules shared by `core::AdvanceFlyFarmer`/
-  `CornStackAmount`/`FlyFarmerCanReceiveCorn` and
-  `scripts/universe/fly_farmer.lua`;
+  `CornStackAmount`/`FlyFarmerCanReceiveCorn`/`DecideFlyFarmerQuant` and
+  `scripts/universe/fly_farmer.lua` (grow/remove/speed-change decisions);
 - ChainMap route-hop decoding and cirt chase decisions shared by
   `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`;
 - the vanger event decision table shared by `core::DecideVangerEvent` and

@@ -145,7 +145,7 @@ Rules:
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua` | `script_vanger_shadow` | 2/5 |
 | AI-05 | Vanger state machine | `[ ]` | `uvsVanger` | `scripts/universe/vanger.lua` | planned | 5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
-| AI-07 | Fly farmer state machine | `[~]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 4/5 |
+| AI-07 | Fly farmer state machine | `[x]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/`DecideFlyFarmerQuant`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 5/5 |
 | AI-08 | Bunch/guard AI behavior | `[ ]` | `uvsBunch`, guards | `scripts/ai/*.lua` | planned | 5 |
 | AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
 | AI-10 | 1000-NPC replay and AI p99 budget | `[x]` | `core::Universe` orders + shared RNG | replay harness | `core_universe_scale` | 5/7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **89 done**, **30 partial**, **64
+At the snapshot date the checklist has **90 done**, **29 partial**, **64
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

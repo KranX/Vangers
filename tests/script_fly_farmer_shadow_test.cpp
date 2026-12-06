@@ -57,7 +57,12 @@ int main() {
 			"end; "
 			"function fly_receive(a, b, c, d, e, f, g, h) "
 			"fly_receive_value = vangers.universe.fly_farmer.can_receive_corn("
-			"a, b, c, d, e, f, g, h) and 1 or 0 end",
+			"a, b, c, d, e, f, g, h) and 1 or 0 end; "
+			"function fly_quant(corn_check, remove_check, grow_roll, remove_roll, "
+			"speed_roll) local d = vangers.universe.fly_farmer.decide_quant("
+			"corn_check, remove_check, grow_roll, remove_roll, speed_roll) "
+			"fly_quant_bits = (d.grow_corn and 1 or 0) + "
+			"(d.remove_target and 2 or 0) + (d.change_speed and 4 or 0) end",
 			"fly farmer wrappers",
 			&error
 		),
@@ -182,6 +187,43 @@ int main() {
 		Check(
 			(actual != 0.0) == expected,
 			"fly farmer receive shadow " + call
+		);
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		core::FlyFarmerStep step;
+		step.corn_check = (mask & 1) != 0;
+		step.remove_check = (mask & 2) != 0;
+		const bool grow_roll_zero = (mask & 4) != 0;
+		const bool remove_roll_zero = (mask & 8) != 0;
+		const bool speed_roll_zero = (mask & 16) != 0;
+		const core::FlyFarmerQuantDecision expected = core::DecideFlyFarmerQuant(
+			step,
+			grow_roll_zero,
+			remove_roll_zero,
+			speed_roll_zero
+		);
+		const std::string call = "fly_quant(" +
+			std::string(step.corn_check ? "true" : "false") + ", " +
+			(step.remove_check ? "true" : "false") + ", " +
+			(grow_roll_zero ? "true" : "false") + ", " +
+			(remove_roll_zero ? "true" : "false") + ", " +
+			(speed_roll_zero ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "fly quant", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "fly_quant_bits", &actual, &error)) {
+			continue;
+		}
+		const int expected_bits = (expected.grow_corn ? 1 : 0) |
+			(expected.remove_target ? 2 : 0) | (expected.change_speed ? 4 : 0);
+		Check(
+			static_cast<int>(actual) == expected_bits,
+			"fly farmer quant shadow " + call,
+			std::to_string(static_cast<int>(actual)) + " != " +
+				std::to_string(expected_bits)
 		);
 	}
 
