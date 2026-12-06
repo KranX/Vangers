@@ -89,9 +89,14 @@ developer-console primitive, not a gameplay API.
 | `counter(name[, amount])` | increment a named counter |
 | `metric(name, value)` | set a named gauge |
 | `trace(...)` | write a `[trace]` line through `vangers.log` |
+| `deprecated(name[, replacement])` | warn once about a deprecated API, with a replacement hint |
 | `console(chunk)` | alias for `eval` with a string check |
 | `snapshot()` | `{ stats, counters, metrics }` |
-| `reset()` | clear profiles, counters and metrics |
+| `reset()` | clear profiles, counters, metrics and deprecation warnings |
+
+`deprecated` also installs `vangers.deprecated` as a convenience alias. It logs
+once per name and returns `false` for repeated calls. Deprecation records are
+development diagnostics and are cleared by `reset()`.
 
 Profiles, counters and metrics are development diagnostics. They are not saved
 and do not affect replay hashes.
@@ -734,6 +739,11 @@ local has_sim = vangers.sim ~= nil
 
 - `vangers.api_version` is the contract version.
 - `vangers.version` is informational; do not parse it for feature decisions.
+- Additive API changes keep the version; removals or incompatible behavior
+  changes bump it.
+- Deprecated APIs log once through `vangers.deprecated(name, replacement)` and
+  stay available for at least one release cycle after the replacement is
+  documented. New code must use the replacement.
 - Optional modules are absent rather than stubbed. For example, `vangers.data`
   is not registered in a live session without a non-empty
   `VANGERS_LIVE_DATA_ROOT`, and `vangers.sim` is not registered in a live

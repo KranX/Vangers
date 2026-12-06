@@ -52,7 +52,7 @@ Rules:
 | RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.world`/`entity`/`player` | live/headless tests | 2 |
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[x]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_live_reload` | 1/2 |
-| RT-18 | API version, module versions and deprecation policy | `[~]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` | `script_engine`, `script_module` | 2 |
+| RT-18 | API version, module versions and deprecation policy | `[x]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` + `vangers.deprecated` | `script_engine`, `script_module`, `script_diagnostics` | 2 |
 | RT-19 | Per-module isolation and safe disable on error | `[~]` | none | `ScriptHost` failed-module cache plus disable/enable; per-module environments remain | `script_module` | 2/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
 | RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[x]` | build flag + live env only | `core::ScriptingConfig` + live bridge modes/domain gates | `core_scripting_config`, `script_live_session` | 2 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **82 done**, **30 partial**, **71
+At the snapshot date the checklist has **83 done**, **30 partial**, **70
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

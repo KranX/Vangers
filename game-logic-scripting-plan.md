@@ -1177,8 +1177,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger/falloff,
   door open/close locks, cyclic delay/mode transition и elevator/escave center
   actions; `script_sensor_shadow`; geometry/full state machines остаются C++.
-- [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecation
-  policy остаётся.
+- [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecated
+  API warnings and replacement hints via `core/diagnostics` +
+  `vangers.deprecated`; `script_diagnostics` covers one-shot warnings.
 - [x] live hot reload: `vangers.game.reload()` defers `ScriptHost::ReloadAll`
   to the next tick; `script_live_reload` проверяет повторный запуск.
 - [x] tick phases: `pre_tick`, `entity.tick`, `world.tick`, `post_tick` in live,

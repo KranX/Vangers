@@ -199,6 +199,23 @@ int main() {
 		error
 	);
 
+	Check(
+		Run(
+			engine,
+			"assert(vangers.deprecated('old_shop', 'vangers.game.shop')) "
+			"assert(not vangers.deprecated('old_shop', 'vangers.game.shop')) "
+			"assert(vangers.diagnostics.deprecations.old_shop == 'vangers.game.shop') "
+			"assert(vangers.deprecated('old_fx')) "
+			"assert(vangers.diagnostics.deprecations.old_fx == true) "
+			"vangers.diagnostics.reset() "
+			"assert(next(vangers.diagnostics.deprecations) == nil)",
+			"deprecation policy",
+			&error
+		),
+		"deprecation policy",
+		error
+	);
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

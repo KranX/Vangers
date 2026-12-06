@@ -6,6 +6,7 @@ local diagnostics = vangers.diagnostics
 diagnostics.profiles = diagnostics.profiles or {}
 diagnostics.counters = diagnostics.counters or {}
 diagnostics.metrics = diagnostics.metrics or {}
+diagnostics.deprecations = diagnostics.deprecations or {}
 
 -- Run `fn(...)` and record the instruction delta. Errors are counted and
 -- rethrown unchanged.
@@ -78,6 +79,28 @@ function diagnostics.trace(...)
 	vangers.log("[trace]", ...)
 end
 
+-- Marks a deprecated API once, logs the replacement hint and returns true.
+-- Repeated calls return false without logging again.
+function diagnostics.deprecated(name, replacement)
+	assert(type(name) == "string", "deprecated name must be a string")
+	assert(
+		replacement == nil or type(replacement) == "string",
+		"replacement must be a string or nil"
+	)
+	if diagnostics.deprecations[name] ~= nil then
+		return false
+	end
+	diagnostics.deprecations[name] = replacement or true
+	if replacement then
+		vangers.log("[deprecated]", name, "use", replacement)
+	else
+		vangers.log("[deprecated]", name)
+	end
+	return true
+end
+
+vangers.deprecated = diagnostics.deprecated
+
 -- Console helper: evaluates one chunk in the sandbox and returns its first
 -- result. Intended for the developer console and tests, not gameplay code.
 function diagnostics.console(chunk)
@@ -98,4 +121,5 @@ function diagnostics.reset()
 	diagnostics.profiles = {}
 	diagnostics.counters = {}
 	diagnostics.metrics = {}
+	diagnostics.deprecations = {}
 end
