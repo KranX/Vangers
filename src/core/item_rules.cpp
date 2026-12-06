@@ -13,4 +13,31 @@ int HalveScale(int original_scale_size) {
 	return original_scale_size / 2;
 }
 
+int SelectWeapon(int slot_size, const WeaponCandidate *candidates, int count) {
+	if (candidates == nullptr || count <= 0) {
+		return -1;
+	}
+	int selected = -1;
+	int best_size = 0;
+	int best_power = 0;
+	for (int i = 0; i < count; ++i) {
+		const WeaponCandidate &candidate = candidates[i];
+		if (candidate.size_id < best_size || candidate.power < best_power) {
+			continue;
+		}
+		if (candidate.size_id > 0) {
+			if (candidate.size_id <= slot_size) {
+				selected = i;
+				best_size = candidate.size_id;
+				best_power = candidate.power;
+			}
+		} else if (slot_size == 0) {
+			selected = i;
+			best_size = 0;
+			best_power = candidate.power;
+		}
+	}
+	return selected;
+}
+
 } // namespace vangers::core

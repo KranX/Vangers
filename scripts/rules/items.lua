@@ -20,6 +20,46 @@ function vangers.rules.items.tick_timer(time)
 	return time, time <= 0
 end
 
+-- Legacy gun-slot selection: consider candidates in order, prefer the smallest
+-- fitting size id and let later equal-power candidates win. Returns the 1-based
+-- candidate index or nil.
+function vangers.rules.items.select_weapon(slot_size, candidates)
+	assert(math.type(slot_size) == "integer", "slot size must be an integer")
+	assert(type(candidates) == "table", "candidates must be a table")
+	if #candidates == 0 then
+		return nil
+	end
+
+	local selected = nil
+	local best_size = 0
+	local best_power = 0
+	for index, candidate in ipairs(candidates) do
+		assert(type(candidate) == "table", "candidate must be a table")
+		assert(
+			math.type(candidate.size_id) == "integer",
+			"candidate size_id must be an integer"
+		)
+		assert(
+			math.type(candidate.power) == "integer",
+			"candidate power must be an integer"
+		)
+		if candidate.size_id >= best_size and candidate.power >= best_power then
+			if candidate.size_id > 0 then
+				if candidate.size_id <= slot_size then
+					selected = index
+					best_size = candidate.size_id
+					best_power = candidate.power
+				end
+			elseif slot_size == 0 then
+				selected = index
+				best_size = 0
+				best_power = candidate.power
+			end
+		end
+	end
+	return selected
+end
+
 -- Degradator hypnotise effect: half scale, integer division.
 function vangers.rules.items.halve_scale(original_scale_size)
 	return original_scale_size // 2

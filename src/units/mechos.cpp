@@ -23,6 +23,7 @@
 #include "../iscreen/iscreen_options.h"
 
 #include "../actint/item_api.h"
+#include "../core/item_rules.h"
 #include "../network.h"
 #include "../xgamepad.h"
 #include "uvsapi.h"
@@ -55,6 +56,7 @@
 #include "../core/device_rules.h"
 
 #include <cstdint>
+#include <vector>
 
 #define INSECTOIDS
 
@@ -12864,7 +12866,7 @@ void VangerUnit::WeaponGenerator(void) {
 	int i;
 	StuffObject *p;
 	GunDevice *pp;
-	int ms, s, mp, d;
+	int s, d;
 	GunSlot *gs;
 
 	WeaponDelta = 0;
@@ -12879,30 +12881,29 @@ void VangerUnit::WeaponGenerator(void) {
 	for (i = 0; i < ItemMatrix->NumSlot; i++) {
 		if (!GunSlotData[ItemMatrix->nSlot[i]].pData) {
 			s = ItemMatrix->SlotSize[i];
-			ms = 0;
-			mp = 0;
 			pp = NULL;
+			std::vector<vangers::core::WeaponCandidate> candidates;
+			std::vector<GunDevice *> devices;
 			p = DeviceData;
 			while (p) {
 				if (p->StuffType == DEVICE_ID_GUN && p->ActIntBuffer.slot == -1 &&
-					p->ActIntBuffer.data1 > 0 && p->SizeID >= ms &&
-					((GunDevice *)(p))->pData->Power >= mp) {
-					if (p->SizeID > 0) {
-						if (p->SizeID <= s) {
-							ms = p->SizeID;
-							pp = (GunDevice *)(p);
-							mp = pp->pData->Power;
-						};
-					} else {
-						if (p->SizeID == 0 && s == 0) {
-							ms = p->SizeID;
-							pp = (GunDevice *)(p);
-							mp = pp->pData->Power;
-						};
-					};
+					p->ActIntBuffer.data1 > 0) {
+					candidates.push_back(vangers::core::WeaponCandidate{
+						p->SizeID,
+						((GunDevice *)(p))->pData->Power
+					});
+					devices.push_back((GunDevice *)(p));
 				};
 				p = p->NextDeviceList;
 			};
+			const int selected = vangers::core::SelectWeapon(
+				s,
+				candidates.data(),
+				static_cast<int>(candidates.size())
+			);
+			if (selected >= 0) {
+				pp = devices[selected];
+			}
 			if (pp) {
 				GunSlotData[ItemMatrix->nSlot[i]].OpenGun(pp);
 				if (pp->pData->WaitTime)

@@ -267,8 +267,8 @@ branch, not the desired end state.
 
 - read-only item/mech data and stowage/durability parity rules;
 - mech pricing, energy/oxygen, combat damage, armor repair, device install,
-  item effect timers and reward/rating rules in Lua with core helpers and
-  shadow tests;
+  item effect timers, weapon slot selection and reward/rating rules in Lua with
+  core helpers and shadow tests;
 - live item add/remove with box capacity;
 - live item/mech trade through the prepared ActInt lists;
 - armor/energy/oxygen/volume snapshots.

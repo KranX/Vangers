@@ -89,7 +89,7 @@ Rules:
 | ITEM-07 | Armor mitigation/durability rules | `[x]` | `VangerUnit` armor code | `scripts/rules/armor.lua` | `script_armor_shadow` | 3/5 |
 | ITEM-08 | Energy/oxygen/fuel rules | `[x]` | `VangerUnit` state code | `scripts/rules/energy.lua` | `script_energy_shadow` | 3/5 |
 | ITEM-09 | Device compatibility and slot rules | `[x]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | `script_devices_shadow` | 3/5 |
-| ITEM-10 | Item use/effect rules | `[~]` | `src/units/items.cpp` | `scripts/rules/items.lua` | `script_items_shadow` | 3/5 |
+| ITEM-10 | Item use/effect rules | `[~]` | `src/units/items.cpp` | `scripts/rules/items.lua` timer/scale/weapon selection | `script_items_shadow` | 4/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[x]` | `univang.cpp`/results | `scripts/rules/economy.lua` | `script_reward_shadow` | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |

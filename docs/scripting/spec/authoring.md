@@ -355,7 +355,8 @@ When migrating a C++ rule to Lua, add a C++ reference implementation and a
 Lua shadow function, then compare them over fixtures before switching gameplay
 to the Lua path. The current examples are:
 
-- `scripts/rules/items.lua` — item stowage;
+- `scripts/rules/items.lua` — item stowage, effect timers, hypnotise scale and
+  weapon slot selection;
 - `scripts/rules/mechs.lua` — mech durability;
 - `scripts/rules/devices.lua` — device install, trap, door, impulse and
   sign-play sensor rules;

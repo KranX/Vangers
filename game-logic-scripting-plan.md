@@ -1227,8 +1227,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] replay metadata: `VRM1` carries the API version, deterministic source hash
   and tick in live/headless saves; `script_replay_metadata` covers hash changes,
   reload stability and format errors.
-- [x] `core::item_rules` + `rules/items.lua`: device effect timer и hypnotise
-  half-scale; `script_items_shadow`.
+- [x] `core::item_rules` + `rules/items.lua`: device effect timer, hypnotise
+  half-scale и weapon slot selection; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods
   bonus, harvest place, rating advance/ranger promotion, cult-game placement
   rating/prize rewards и home arrival bonuses/outcomes; `script_reward_shadow`

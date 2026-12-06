@@ -38,6 +38,19 @@ bool Call(vangers::script::ScriptEngine &engine, const std::string &call, std::s
 	return engine.LoadString(call, "items shadow", error);
 }
 
+std::string LuaCandidates(const std::vector<vangers::core::WeaponCandidate> &candidates) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < candidates.size(); ++i) {
+		if (i > 0) {
+			text += ",";
+		}
+		text += "{size_id=" + std::to_string(candidates[i].size_id) +
+			",power=" + std::to_string(candidates[i].power) + "}";
+	}
+	text += "}";
+	return text;
+}
+
 } // namespace
 
 int main() {
@@ -55,7 +68,9 @@ int main() {
 			"vangers.rules.items.tick_timer(t); items_time = time; "
 			"items_expired = expired and 1 or 0 end; "
 			"function items_halve(original) items_value = "
-			"vangers.rules.items.halve_scale(original) end",
+			"vangers.rules.items.halve_scale(original) end; "
+			"function items_weapon(slot_size, candidates) items_weapon_index = "
+			"vangers.rules.items.select_weapon(slot_size, candidates) or 0 end",
 			"item wrappers",
 			&error
 		),
@@ -104,6 +119,40 @@ int main() {
 			"halve scale " + call,
 			std::to_string(actual) + " != " + std::to_string(expected)
 		);
+	}
+
+	const std::vector<std::vector<core::WeaponCandidate>> weapon_sets = {
+		{},
+		{{0, 1}},
+		{{0, 1}, {0, 2}},
+		{{1, 5}},
+		{{1, 5}, {2, 10}},
+		{{2, 10}, {1, 1}},
+		{{1, 5}, {1, 5}},
+		{{1, 5}, {1, 3}},
+		{{0, 7}, {1, 2}, {2, 20}, {3, 1}},
+		{{3, 50}, {2, 10}, {1, 1}, {0, 9}},
+	};
+	for (int slot_size = 0; slot_size <= 4; ++slot_size) {
+		for (const std::vector<core::WeaponCandidate> &candidates : weapon_sets) {
+			const int expected =
+				core::SelectWeapon(slot_size, candidates.data(), static_cast<int>(candidates.size()));
+			const std::string call = "items_weapon(" + std::to_string(slot_size) + ", " +
+				LuaCandidates(candidates) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "items_weapon_index", &actual, &error)) {
+				continue;
+			}
+			const double expected_index = expected < 0 ? 0.0 : static_cast<double>(expected + 1);
+			Check(
+				actual == expected_index,
+				"select weapon " + call,
+				std::to_string(actual) + " != " + std::to_string(expected_index)
+			);
+		}
 	}
 
 	engine.Shutdown();
