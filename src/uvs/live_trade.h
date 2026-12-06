@@ -1,0 +1,43 @@
+#ifndef VANGERS_UVS_LIVE_TRADE_H
+#define VANGERS_UVS_LIVE_TRADE_H
+
+#include <string>
+
+struct uvsActInt;
+
+namespace vangers::uvs {
+
+struct TradeResult {
+	int total_price = 0;
+	int new_credits = 0;
+};
+
+// Applies a buy/sell transaction to prepared shop and player ActInt lists.
+// The lists already contain the final prices computed by the legacy
+// prepare_list_for_ActInt path; this helper only validates stock, credits and
+// mech capacity before moving instances between the lists. Both lists are
+// updated only after the whole transaction has been validated.
+bool BuyItems(
+	uvsActInt *&shop_items,
+	uvsActInt *&player_items,
+	int mech_type,
+	int item_type,
+	int count,
+	int credits,
+	TradeResult *result,
+	std::string *error
+);
+
+bool SellItems(
+	uvsActInt *&shop_items,
+	uvsActInt *&player_items,
+	int item_type,
+	int count,
+	int credits,
+	TradeResult *result,
+	std::string *error
+);
+
+} // namespace vangers::uvs
+
+#endif // VANGERS_UVS_LIVE_TRADE_H

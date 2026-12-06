@@ -16,6 +16,7 @@
 
 extern uvsVanger *Gamer;
 extern uvsElement *ETail;
+int ActInt_to_Item(int type);
 
 namespace {
 
@@ -58,6 +59,22 @@ void CollectInventory(const uvsVanger *vanger, vangers::core::ActorState *actor)
 	}
 }
 
+void CollectActIntInventory(uvsActInt *head, vangers::core::ActorState *actor) {
+	if (uvsItemTable == nullptr) {
+		return;
+	}
+	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
+		const int type = ActInt_to_Item(entry->type);
+		if (type < 0 || type >= MAX_ITEM_TYPE || uvsItemTable[type] == nullptr ||
+			uvsItemTable[type]->name == nullptr) {
+			continue;
+		}
+		const std::string name = uvsItemTable[type]->name;
+		actor->inventory.Add(name, 1);
+		actor->items.push_back(vangers::core::ItemInstance{name, entry->param1, entry->param2});
+	}
+}
+
 void CollectArmor(const uvsVanger *vanger, vangers::core::ActorState *actor) {
 	uvsLiveGetArmor(vanger, &actor->armor, &actor->max_armor);
 }
@@ -66,12 +83,20 @@ vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
 	vangers::core::ActorState actor;
 	actor.id = ActorId(vanger);
 	actor.name = "vanger";
-	if (vanger->Pmechos != nullptr && vanger->Pmechos->type >= 0 &&
-		vanger->Pmechos->type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
-		uvsMechosTable[vanger->Pmechos->type] != nullptr &&
-		uvsMechosTable[vanger->Pmechos->type]->name != nullptr) {
-		actor.name = uvsMechosTable[vanger->Pmechos->type]->name;
+
+	const bool shop_mode = vanger == Gamer && vangers::uvs::ShopSessionActive();
+	int mech_type = -1;
+	if (shop_mode) {
+		mech_type = vangers::uvs::PlayerMechType();
+	} else if (vanger->Pmechos != nullptr) {
+		mech_type = vanger->Pmechos->type;
 	}
+	if (mech_type >= 0 && mech_type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
+		uvsMechosTable[mech_type] != nullptr && uvsMechosTable[mech_type]->name != nullptr) {
+		actor.name = uvsMechosTable[mech_type]->name;
+	}
+	actor.mech_type = mech_type;
+
 	actor.kind = vanger == Gamer ? "player" : "vanger";
 	if (vanger->Pworld != nullptr && vanger->Pworld->name != nullptr) {
 		actor.world = vanger->Pworld->name;
@@ -84,11 +109,16 @@ vangers::core::ActorState MakeActor(const uvsVanger *vanger) {
 	actor.x = vanger->pos_x;
 	actor.y = vanger->pos_y;
 	actor.credits = vanger == Gamer ? aciGetCurCredits() : 0;
-	if (vanger->Pmechos != nullptr) {
-		actor.mech_type = vanger->Pmechos->type;
-	}
 	CollectArmor(vanger, &actor);
-	CollectInventory(vanger, &actor);
+	if (actor.max_armor == 0 && mech_type >= 0 && mech_type < MAX_MECHOS_TYPE &&
+		uvsMechosTable != nullptr && uvsMechosTable[mech_type] != nullptr) {
+		actor.max_armor = uvsMechosTable[mech_type]->MaxArmor;
+	}
+	if (shop_mode) {
+		CollectActIntInventory(GGamer, &actor);
+	} else {
+		CollectInventory(vanger, &actor);
+	}
 	seen_actors.insert(vanger);
 	return actor;
 }
@@ -126,6 +156,42 @@ std::vector<vangers::core::ActorState> CollectActors() {
 	return actors;
 }
 
+vangers::script::LiveShop CollectShop() {
+	vangers::script::LiveShop shop;
+	if (Gamer == nullptr || !vangers::uvs::ShopSessionActive()) {
+		return shop;
+	}
+
+	shop.open = true;
+	if (Gamer->Pescave != nullptr && Gamer->Pescave->name != nullptr) {
+		shop.town = Gamer->Pescave->name;
+	} else if (Gamer->Pspot != nullptr && Gamer->Pspot->name != nullptr) {
+		shop.town = Gamer->Pspot->name;
+	}
+
+	if (uvsItemTable == nullptr) {
+		return shop;
+	}
+	for (uvsActInt *entry = GItem; entry != nullptr;
+		entry = static_cast<uvsActInt *>(entry->next)) {
+		const int type = ActInt_to_Item(entry->type);
+		if (type < 0 || type >= MAX_ITEM_TYPE || uvsItemTable[type] == nullptr ||
+			uvsItemTable[type]->name == nullptr) {
+			continue;
+		}
+		shop.items.push_back(
+			vangers::script::LiveShopItem{
+				uvsItemTable[type]->name,
+				entry->price,
+				entry->sell_price,
+				entry->param1,
+				entry->param2,
+			}
+		);
+	}
+	return shop;
+}
+
 class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
   public:
 	bool Apply(const vangers::script::LiveCommand &command, std::string *error) override {
@@ -149,6 +215,12 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::AddItems(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::RemoveItem:
 			return vangers::uvs::RemoveItems(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::Buy:
+			return vangers::uvs::BuyFromShop(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::Sell:
+			return vangers::uvs::SellToShop(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::SetStage:
+			return vangers::uvs::SetTownStage(vanger, command.count, error);
 		}
 		if (error != nullptr) {
 			*error = "unknown live command";
@@ -188,6 +260,7 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 	}
 
 	std::string error;
+	session->SetShop(CollectShop());
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		session.reset();

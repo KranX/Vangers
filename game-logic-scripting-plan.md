@@ -1118,6 +1118,16 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   мехоса и применяется атомарно, удаление — наличие нужного числа
   инстансов. Ошибки не останавливают сессию, а пишутся в
   `CommandResults` и лог (не более 20 сообщений).
+- [x] Live-торговля: `buy`/`sell` работают по уже подготовленным
+  `GItem`/`GGamer` спискам (финальные цены/сток из legacy
+  `prepare_list_for_ActInt`), проверяют кредиты, вместимость и наличие до
+  перемещения инстансов; `set_stage` меняет `uvsBunch::currentStage` только
+  при закрытом магазине. В shop-режиме snapshot читает `GGamer`/
+  `GGamerMechos`, а не пустой `Pitem`/`Pmechos`; `vangers.game.shop()`
+  отдаёт открытый магазин и его цены, а `vangers.game.command.results()` —
+  результаты команд предыдущего тика.
+- [x] `uvs_live_trade` проверяет атомарные buy/sell, сток, кредиты,
+  вместимость мехоса и сохранение per-instance параметров без запуска игры.
 - [x] Live-сессия умеет регистрировать `vangers.data` из явного
   `VANGERS_LIVE_DATA_ROOT`; без него snapshots/команды работают, а data-API
   отсутствует.
@@ -1133,17 +1143,16 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   стадии банча, продажа после restore и replay.
 - [x] Тесты: `script_engine`, `script_handle`, `script_host`, `script_command`,
   `script_game_data`, `script_rule_shadow`, `script_headless`, `core_shop`,
-  `script_live_session`, `uvs_live_inventory`; проходят на MSYS2 и MSVC.
-  Полная сборка `vangers` проверена на MSYS2 и MSVC.
+  `script_live_session`, `uvs_live_inventory`, `uvs_live_trade`; проходят на
+  MSYS2 и MSVC. Полная сборка `vangers` проверена на MSYS2 и MSVC.
 - [x] Документация: `docs/scripting/data.md`, `docs/scripting/headless.md`,
   `docs/scripting/state.md`, `docs/scripting/core.md`, `scripts/README.md`.
 - [x] CI уже запускает `ctest`, поэтому новые тесты попадают в проверку.
 
 Следующие шаги (не сделано):
 
-- [ ] Live-команды `buy`/`sell` через реальные `uvsShop` prices/stock и
-  live-команды `move`/`enter_town`/`travel`/`set_stage` с тем же контрактом
-  validate-then-apply.
+- [ ] Live-команды `move`/`enter_town`/`travel` через слой юнитов и ордеров;
+  покупка/продажа мехов через подготовленные `GMechos`/`GGamerMechos`.
 - [ ] Дополнить live-snapshot энергией мехоса и оптимизировать обход `ActD`
   для armor.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»

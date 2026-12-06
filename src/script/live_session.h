@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace vangers::script {
@@ -18,6 +19,9 @@ class LuaGameplayHooks;
 enum class LiveCommandType {
 	AddItem,
 	RemoveItem,
+	Buy,
+	Sell,
+	SetStage,
 };
 
 struct LiveCommand {
@@ -31,6 +35,20 @@ struct LiveCommandResult {
 	LiveCommand command;
 	bool applied = false;
 	std::string error;
+};
+
+struct LiveShopItem {
+	std::string name;
+	int price = 0;
+	int sell_price = 0;
+	int param1 = 0;
+	int param2 = 0;
+};
+
+struct LiveShop {
+	bool open = false;
+	std::string town;
+	std::vector<LiveShopItem> items;
 };
 
 // Applies validated live commands to the running game. The script layer owns
@@ -62,6 +80,9 @@ class LiveScriptSession {
 
 	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
+	void SetShop(LiveShop shop) {
+		shop_ = std::move(shop);
+	}
 
 	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
 	void SetCommandSink(LiveCommandSink *sink) noexcept {
@@ -70,6 +91,9 @@ class LiveScriptSession {
 
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;
+	}
+	const LiveShop &Shop() const noexcept {
+		return shop_;
 	}
 	const std::vector<LiveCommandResult> &CommandResults() const noexcept {
 		return command_results_;
@@ -91,6 +115,7 @@ class LiveScriptSession {
 	ScriptEngine engine_;
 	GameData data_;
 	std::map<std::uint32_t, core::ActorState> actors_;
+	LiveShop shop_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;

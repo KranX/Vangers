@@ -1,0 +1,241 @@
+#include "live_trade.h"
+
+#include "live_inventory.h"
+
+#include <iostream>
+
+#include "univang.h"
+
+#include <vector>
+
+// Legacy actint type -> item type mapping. Defined in univang.cpp for the
+// game; tests provide the same small mapping.
+int ActInt_to_Item(int type);
+
+namespace vangers::uvs {
+namespace {
+
+void LinkActInt(uvsActInt *&head, uvsActInt *entry) {
+	entry->next = nullptr;
+	if (head == nullptr) {
+		head = entry;
+		entry->prev = entry;
+		return;
+	}
+	uvsActInt *tail = static_cast<uvsActInt *>(head->prev);
+	tail->next = entry;
+	entry->prev = tail;
+	head->prev = entry;
+}
+
+void UnlinkActInt(uvsActInt *&head, uvsActInt *entry) {
+	if (head == nullptr || entry == nullptr) {
+		return;
+	}
+	uvsActInt *tail = static_cast<uvsActInt *>(head->prev);
+	if (head == entry) {
+		head = static_cast<uvsActInt *>(entry->next);
+		if (head != nullptr) {
+			head->prev = tail;
+		}
+	} else {
+		if (entry->prev != nullptr) {
+			entry->prev->next = entry->next;
+		}
+		if (entry->next != nullptr) {
+			entry->next->prev = entry->prev;
+		} else {
+			head->prev = entry->prev;
+		}
+	}
+	entry->next = nullptr;
+	entry->prev = nullptr;
+}
+
+bool ValidItemType(int item_type) noexcept {
+	return item_type >= 0 && item_type < MAX_ITEM_TYPE && uvsItemTable != nullptr &&
+		   uvsItemTable[item_type] != nullptr;
+}
+
+void CollectMatching(uvsActInt *head, int item_type, int count, std::vector<uvsActInt *> *matches) {
+	matches->clear();
+	for (uvsActInt *entry = head; entry != nullptr && static_cast<int>(matches->size()) < count;
+		entry = static_cast<uvsActInt *>(entry->next)) {
+		if (ActInt_to_Item(entry->type) == item_type) {
+			matches->push_back(entry);
+		}
+	}
+}
+
+void CollectUsedSlots(uvsActInt *head, int used[4]) {
+	used[0] = used[1] = used[2] = used[3] = 0;
+	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
+		const int item_type = ActInt_to_Item(entry->type);
+		if (!ValidItemType(item_type)) {
+			continue;
+		}
+		const int size = uvsItemTable[item_type]->size;
+		if (size >= 0 && size < 4) {
+			++used[size];
+		}
+	}
+}
+
+bool BuyFits(int mech_type, uvsActInt *player_items, int item_size, int count) {
+	if (mech_type < 0 || mech_type >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
+		uvsMechosTable[mech_type] == nullptr) {
+		return false;
+	}
+	int used[4];
+	CollectUsedSlots(player_items, used);
+	return FitsItemBox(uvsMechosTable[mech_type]->box, used, item_size, count);
+}
+
+} // namespace
+
+bool BuyItems(
+	uvsActInt *&shop_items,
+	uvsActInt *&player_items,
+	int mech_type,
+	int item_type,
+	int count,
+	int credits,
+	TradeResult *result,
+	std::string *error
+) {
+	if (count <= 0) {
+		if (error != nullptr) {
+			*error = "item count must be positive";
+		}
+		return false;
+	}
+	if (!ValidItemType(item_type)) {
+		if (error != nullptr) {
+			*error = "unknown item type";
+		}
+		return false;
+	}
+
+	std::vector<uvsActInt *> matches;
+	CollectMatching(shop_items, item_type, count, &matches);
+	if (static_cast<int>(matches.size()) < count) {
+		if (error != nullptr) {
+			*error = "shop does not have enough items";
+		}
+		return false;
+	}
+
+	if (!BuyFits(mech_type, player_items, uvsItemTable[item_type]->size, count)) {
+		if (error != nullptr) {
+			*error = "the live mech has no room for these items";
+		}
+		return false;
+	}
+
+	int total = 0;
+	long long total_wide = 0;
+	for (uvsActInt *entry : matches) {
+		if (entry->price <= 0) {
+			if (error != nullptr) {
+				*error = "shop item has no valid price";
+			}
+			return false;
+		}
+		total_wide += entry->price;
+	}
+	if (total_wide > 2000000000LL) {
+		if (error != nullptr) {
+			*error = "shop price total is too large";
+		}
+		return false;
+	}
+	total = static_cast<int>(total_wide);
+	if (credits < total) {
+		if (error != nullptr) {
+			*error = "not enough credits";
+		}
+		return false;
+	}
+
+	for (uvsActInt *entry : matches) {
+		UnlinkActInt(shop_items, entry);
+		LinkActInt(player_items, entry);
+	}
+
+	if (result != nullptr) {
+		result->total_price = total;
+		result->new_credits = credits - total;
+	}
+	return true;
+}
+
+bool SellItems(
+	uvsActInt *&shop_items,
+	uvsActInt *&player_items,
+	int item_type,
+	int count,
+	int credits,
+	TradeResult *result,
+	std::string *error
+) {
+	if (count <= 0) {
+		if (error != nullptr) {
+			*error = "item count must be positive";
+		}
+		return false;
+	}
+	if (!ValidItemType(item_type)) {
+		if (error != nullptr) {
+			*error = "unknown item type";
+		}
+		return false;
+	}
+
+	std::vector<uvsActInt *> matches;
+	CollectMatching(player_items, item_type, count, &matches);
+	if (static_cast<int>(matches.size()) < count) {
+		if (error != nullptr) {
+			*error = "the player does not own enough items";
+		}
+		return false;
+	}
+
+	int total = 0;
+	long long total_wide = 0;
+	for (uvsActInt *entry : matches) {
+		if (entry->sell_price < 0) {
+			if (error != nullptr) {
+				*error = "shop item has an invalid sell price";
+			}
+			return false;
+		}
+		total_wide += entry->sell_price;
+	}
+	if (total_wide > 2000000000LL) {
+		if (error != nullptr) {
+			*error = "sell price total is too large";
+		}
+		return false;
+	}
+	total = static_cast<int>(total_wide);
+	const long long new_credits = static_cast<long long>(credits) + total;
+	if (new_credits < 0 || new_credits > 2000000000LL) {
+		if (error != nullptr) {
+			*error = "credit total is out of range";
+		}
+		return false;
+	}
+
+	for (uvsActInt *entry : matches) {
+		UnlinkActInt(player_items, entry);
+		LinkActInt(shop_items, entry);
+	}
+
+	if (result != nullptr) {
+		result->total_price = total;
+		result->new_credits = static_cast<int>(new_credits);
+	}
+	return true;
+}
+
+} // namespace vangers::uvs

@@ -1,13 +1,31 @@
 #include "live_commands.h"
 
 #include "live_inventory.h"
+#include "live_trade.h"
 
 #include <iostream>
 
 #include "univang.h"
 
+#include "../actint/credits.h"
+
+extern uvsVanger *Gamer;
+extern int lastMechos;
+extern int MAX_MECHOS_CONSTRACTOR;
+extern int NetworkON;
+
 namespace vangers::uvs {
 namespace {
+
+bool LiveMutationsAllowed(std::string *error) {
+	if (NetworkON) {
+		if (error != nullptr) {
+			*error = "live scripting commands are disabled in network games";
+		}
+		return false;
+	}
+	return true;
+}
 
 bool ValidItemType(int type) noexcept {
 	return type >= 0 && type < MAX_ITEM_TYPE && uvsItemTable != nullptr &&
@@ -66,9 +84,18 @@ int FindItemType(std::string_view name) noexcept {
 }
 
 bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
 	if (vanger == nullptr) {
 		if (error != nullptr) {
 			*error = "live actor is unavailable";
+		}
+		return false;
+	}
+	if (vanger == Gamer && ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "close the live shop before editing items";
 		}
 		return false;
 	}
@@ -126,9 +153,18 @@ bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *
 }
 
 bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
 	if (vanger == nullptr) {
 		if (error != nullptr) {
 			*error = "live actor is unavailable";
+		}
+		return false;
+	}
+	if (vanger == Gamer && ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "close the live shop before editing items";
 		}
 		return false;
 	}
@@ -164,6 +200,159 @@ bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::strin
 			--remaining;
 		}
 		element = next;
+	}
+	return true;
+}
+
+bool ShopSessionActive() noexcept {
+	if (Gamer == nullptr || Gamer->Pitem != nullptr || GGamerMechos == nullptr) {
+		return false;
+	}
+	const uvsShop *shop = nullptr;
+	if (Gamer->Pescave != nullptr) {
+		shop = Gamer->Pescave->Pshop;
+	} else if (Gamer->Pspot != nullptr) {
+		shop = Gamer->Pspot->Pshop;
+	}
+	return shop != nullptr && shop->locked != 0;
+}
+
+int PlayerMechType() noexcept {
+	int type = GGamerMechos != nullptr ? GGamerMechos->type : lastMechos;
+	if (type < 0) {
+		return -1;
+	}
+	const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	if (first_constr >= 0 && type >= first_constr) {
+		const int packed = type - first_constr;
+		type = first_constr + (packed >> 2);
+	}
+	if (type < 0 || type >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
+		uvsMechosTable[type] == nullptr) {
+		return -1;
+	}
+	return type;
+}
+
+bool BuyFromShop(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can trade";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+	const int type = FindItemType(item);
+	if (!ValidItemType(type)) {
+		if (error != nullptr) {
+			*error = "unknown item: " + std::string(item);
+		}
+		return false;
+	}
+	const int mech_type = PlayerMechType();
+	if (mech_type < 0) {
+		if (error != nullptr) {
+			*error = "the player has no valid mech";
+		}
+		return false;
+	}
+
+	TradeResult result;
+	if (!BuyItems(GItem, GGamer, mech_type, type, count, aciGetCurCredits(), &result, error)) {
+		return false;
+	}
+	aciUpdateCurCredits(result.new_credits);
+	return true;
+}
+
+bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can trade";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+	const int type = FindItemType(item);
+	if (!ValidItemType(type)) {
+		if (error != nullptr) {
+			*error = "unknown item: " + std::string(item);
+		}
+		return false;
+	}
+
+	TradeResult result;
+	if (!SellItems(GItem, GGamer, type, count, aciGetCurCredits(), &result, error)) {
+		return false;
+	}
+	aciUpdateCurCredits(result.new_credits);
+	return true;
+}
+
+bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor is unavailable";
+		}
+		return false;
+	}
+	if (ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "close the live shop before changing the bunch stage";
+		}
+		return false;
+	}
+
+	uvsBunch *bunch = nullptr;
+	if (vanger->Pescave != nullptr) {
+		bunch = vanger->Pescave->Pbunch;
+	} else if (vanger->Pspot != nullptr && vanger->Pspot->Pworld != nullptr &&
+			   vanger->Pspot->Pworld->escTmax > 0 && vanger->Pspot->Pworld->escT != nullptr &&
+			   vanger->Pspot->Pworld->escT[0] != nullptr) {
+		bunch = vanger->Pspot->Pworld->escT[0]->Pbunch;
+	}
+	if (bunch == nullptr) {
+		if (error != nullptr) {
+			*error = "actor is not in a town";
+		}
+		return false;
+	}
+	if (bunch->cycleN <= 0) {
+		if (error != nullptr) {
+			*error = "town has no bunch stages";
+		}
+		return false;
+	}
+	if (stage < 0 || stage >= bunch->cycleN) {
+		if (error != nullptr) {
+			*error = "bunch stage is out of range";
+		}
+		return false;
+	}
+	bunch->currentStage = stage;
+	if (Gamer != nullptr && Gamer->Pworld != nullptr && Gamer->Pworld->escTmax > 0 &&
+		Gamer->Pworld->escT != nullptr && Gamer->Pworld->escT[0] != nullptr &&
+		Gamer->Pworld->escT[0]->Pbunch == bunch) {
+		uvsCurrentCycle = stage;
 	}
 	return true;
 }

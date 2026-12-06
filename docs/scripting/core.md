@@ -193,9 +193,9 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Add live `buy`/`sell` through real `uvsShop` prices/stock and the remaining
-   live `move`/`travel`/`set_stage` commands with the same validate-then-apply
-   contract (the live bridge is in [`live.md`](live.md)).
+1. Add live `move`/`enter_town`/`travel` through the unit/order layer and mech
+   buy/sell through the prepared `GMechos`/`GGamerMechos` lists (the live bridge
+   is in [`live.md`](live.md)).
 2. Add replay hashes for core shop/state changes.
 3. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.

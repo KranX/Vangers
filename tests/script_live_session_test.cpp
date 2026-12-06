@@ -126,6 +126,17 @@ int main() {
 	Check(NumberIs(engine, "vangers.game.get(1).world == 'TestWorld' and 1 or 0", 1), "world");
 	Check(NumberIs(engine, "vangers.game.get(1).town == 'TestTown' and 1 or 0", 1), "town");
 
+	LiveShop shop;
+	shop.open = true;
+	shop.town = "TestTown";
+	shop.items.push_back(LiveShopItem{"TEST_GUN", 100, 40, 7, 9});
+	session.SetShop(shop);
+	Check(NumberIs(engine, "vangers.game.shop().open and 1 or 0", 1), "shop open");
+	Check(NumberIs(engine, "vangers.game.shop().town == 'TestTown' and 1 or 0", 1), "shop town");
+	Check(NumberIs(engine, "#vangers.game.shop().items", 1), "shop item count");
+	Check(NumberIs(engine, "vangers.game.shop().items[1].price", 100), "shop item price");
+	Check(NumberIs(engine, "vangers.game.shop().items[1].param2", 9), "shop item params");
+
 	RecordingSink sink;
 	session.SetCommandSink(&sink);
 	Check(
@@ -184,6 +195,15 @@ int main() {
 		Check(remove.command.count == 1, "remove command count");
 	}
 	Check(sink.commands.size() == 2, "sink saw both commands");
+	Check(NumberIs(engine, "#vangers.game.command.results()", 2), "lua command results count");
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].applied and 1 or 0", 1),
+		"lua command result applied"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].type == 'add_item' and 1 or 0", 1),
+		"lua command result type"
+	);
 	Check(NumberIs(engine, "vangers.save.get('live_actors')", 1), "actor count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 2), "alpha tick count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta stopped ticking");
@@ -209,10 +229,45 @@ int main() {
 		Check(!session.CommandResults()[0].applied, "sink rejection is reported");
 		Check(!session.CommandResults()[0].error.empty(), "sink rejection has an error");
 	}
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].applied and 1 or 0", 0),
+		"lua rejection is reported"
+	);
 	Check(NumberIs(engine, "vangers.game.tick()", 12), "session survives rejected command");
 
 	Check(session.Tick(13, &error), "tick 13", error);
 	Check(session.CommandResults().empty(), "command results clear each tick");
+
+	sink.reject = false;
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.buy(1, 'TEST_GUN', 1)\n"
+			"assert(ok, err)\n"
+			"local ok2, err2 = vangers.game.command.sell(1, 'TEST_GUN', 1)\n"
+			"assert(ok2, err2)\n"
+			"local ok3, err3 = vangers.game.command.set_stage(1, 2)\n"
+			"assert(ok3, err3)\n"
+			"local ok4, err4 = vangers.game.command.set_stage(1, -1)\n"
+			"assert(not ok4 and #err4 > 0)",
+			"queue trade commands"
+		),
+		"queue trade commands"
+	);
+	Check(session.Tick(14, &error), "tick 14", error);
+	Check(session.CommandResults().size() == 3, "three trade command results");
+	if (session.CommandResults().size() == 3) {
+		Check(session.CommandResults()[0].command.type == LiveCommandType::Buy, "buy command type");
+		Check(
+			session.CommandResults()[1].command.type == LiveCommandType::Sell, "sell command type"
+		);
+		Check(
+			session.CommandResults()[2].command.type == LiveCommandType::SetStage,
+			"set stage command type"
+		);
+		Check(session.CommandResults()[2].command.count == 2, "set stage command value");
+	}
+	Check(sink.commands.size() == 6, "sink saw trade commands");
 
 	error.clear();
 	actors.push_back(alpha);

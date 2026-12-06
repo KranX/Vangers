@@ -44,7 +44,7 @@ Gameplay logic is moving to an embedded Lua runtime. Lua 5.4.8 is vendored in
 [`lib/lua/`](lib/lua/) and enabled by default with `-DVANGERS_SCRIPTING=ON`;
 build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
 event bus, timers and tests live in [`src/script/`](src/script/). Run the
-scripting tests with `ctest -R script_`. See the
+scripting tests with `ctest -R "^(script_|uvs_|core_shop)"`. See the
 [gameplay data API](docs/scripting/data.md), the
 [extracted game core](docs/scripting/core.md),
 [the headless scripting harness](docs/scripting/headless.md),

@@ -150,6 +150,112 @@ int LuaGameCommandRemoveItem(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::RemoveItem);
 }
 
+int LuaGameCommandBuy(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::Buy);
+}
+
+int LuaGameCommandSell(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::Sell);
+}
+
+int LuaGameCommandSetStage(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = LiveCommandType::SetStage;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	command.count = static_cast<int>(luaL_checkinteger(L, 2));
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+const char *CommandTypeName(LiveCommandType type) {
+	switch (type) {
+	case LiveCommandType::AddItem:
+		return "add_item";
+	case LiveCommandType::RemoveItem:
+		return "remove_item";
+	case LiveCommandType::Buy:
+		return "buy";
+	case LiveCommandType::Sell:
+		return "sell";
+	case LiveCommandType::SetStage:
+		return "set_stage";
+	}
+	return "unknown";
+}
+
+int LuaGameCommandResults(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const LiveCommandResult &result : session->CommandResults()) {
+		lua_newtable(L);
+		lua_pushstring(L, CommandTypeName(result.command.type));
+		lua_setfield(L, -2, "type");
+		lua_pushinteger(L, result.command.actor_id);
+		lua_setfield(L, -2, "actor_id");
+		lua_pushlstring(L, result.command.item.data(), result.command.item.size());
+		lua_setfield(L, -2, "item");
+		lua_pushinteger(L, result.command.count);
+		lua_setfield(L, -2, "count");
+		lua_pushboolean(L, result.applied ? 1 : 0);
+		lua_setfield(L, -2, "applied");
+		lua_pushlstring(L, result.error.data(), result.error.size());
+		lua_setfield(L, -2, "error");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaGameShop(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	const LiveShop &shop = session->Shop();
+	lua_newtable(L);
+	lua_pushboolean(L, shop.open ? 1 : 0);
+	lua_setfield(L, -2, "open");
+	lua_pushlstring(L, shop.town.data(), shop.town.size());
+	lua_setfield(L, -2, "town");
+
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const LiveShopItem &item : shop.items) {
+		lua_newtable(L);
+		lua_pushlstring(L, item.name.data(), item.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, item.price);
+		lua_setfield(L, -2, "price");
+		lua_pushinteger(L, item.sell_price);
+		lua_setfield(L, -2, "sell_price");
+		lua_pushinteger(L, item.param1);
+		lua_setfield(L, -2, "param1");
+		lua_pushinteger(L, item.param2);
+		lua_setfield(L, -2, "param2");
+		lua_seti(L, -2, position++);
+	}
+	lua_setfield(L, -2, "items");
+	return 1;
+}
+
 } // namespace
 
 LiveScriptSession::LiveScriptSession(std::string scripts_root, std::string data_root)
@@ -199,6 +305,7 @@ void LiveScriptSession::Shutdown() {
 	actors_.clear();
 	commands_.clear();
 	command_results_.clear();
+	shop_ = {};
 	data_.Clear();
 	command_sink_ = nullptr;
 	initialized_ = false;
@@ -233,7 +340,6 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
-	command_results_.clear();
 	if (!engine_.UpdateTimers(tick, error)) {
 		return false;
 	}
@@ -274,23 +380,33 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		}
 		return false;
 	}
-	if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
-		if (error != nullptr) {
-			*error = "invalid live item name";
+	if (command.type == LiveCommandType::SetStage) {
+		if (command.count < 0 || command.count > 15) {
+			if (error != nullptr) {
+				*error = "bunch stage must be 0..15";
+			}
+			return false;
 		}
-		return false;
-	}
-	if (command.count <= 0 || command.count > kMaxItemCount) {
-		if (error != nullptr) {
-			*error = "live item count must be 1..100";
+	} else {
+		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live item name";
+			}
+			return false;
 		}
-		return false;
+		if (command.count <= 0 || command.count > kMaxItemCount) {
+			if (error != nullptr) {
+				*error = "live item count must be 1..100";
+			}
+			return false;
+		}
 	}
 	commands_.push_back(command);
 	return true;
 }
 
 bool LiveScriptSession::ApplyCommands() {
+	command_results_.clear();
 	for (const LiveCommand &command : commands_) {
 		LiveCommandResult result;
 		result.command = command;
@@ -336,6 +452,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushcclosure(L, LuaGameTick, 1);
 	lua_setfield(L, -2, "tick");
 
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameShop, 1);
+	lua_setfield(L, -2, "shop");
+
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandAddItem, 1);
@@ -344,6 +464,22 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandRemoveItem, 1);
 	lua_setfield(L, -2, "remove_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandBuy, 1);
+	lua_setfield(L, -2, "buy");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSell, 1);
+	lua_setfield(L, -2, "sell");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSetStage, 1);
+	lua_setfield(L, -2, "set_stage");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandResults, 1);
+	lua_setfield(L, -2, "results");
 	lua_setfield(L, -2, "command");
 
 	lua_setfield(L, -2, "game");

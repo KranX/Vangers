@@ -76,6 +76,19 @@ TARGET_INCLUDE_DIRECTORIES(uvs_live_inventory_test PRIVATE
 
 ADD_TEST(NAME uvs_live_inventory COMMAND uvs_live_inventory_test)
 
+ADD_EXECUTABLE(uvs_live_trade_test
+	uvs_live_trade_test.cpp
+	../src/uvs/live_trade.cpp
+	../src/uvs/live_inventory.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(uvs_live_trade_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+	${PROJECT_SOURCE_DIR}/lib/xtool
+)
+
+ADD_TEST(NAME uvs_live_trade COMMAND uvs_live_trade_test)
+
 ADD_EXECUTABLE(network_control_flags_test
 	network_control_flags_test.cpp
 )

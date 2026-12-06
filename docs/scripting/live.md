@@ -1,9 +1,9 @@
 # Live game bridge
 
-Status: live snapshots and validated item commands. The bridge mirrors the real
-`uvsVanger` list into `core::ActorState`, emits the normal `GameplayHooks`
-events, then applies a bounded command queue to the live `uvs` state at the end
-of the script tick.
+Status: live snapshots, validated item commands, shop trade commands and bunch
+stage changes. The bridge mirrors the real `uvsVanger` list into
+`core::ActorState`, emits the normal `GameplayHooks` events, then applies a
+bounded command queue to the live `uvs` state at the end of the script tick.
 
 ## Enabling
 
@@ -43,7 +43,7 @@ GameQuantRTO::Quant
   -> GameplayHooks entity.tick / world.tick
   -> Lua listeners queue vangers.game.command calls
   -> LiveScriptSession applies the queue through LiveCommandSink
-  -> uvs item add/remove on the real uvsVanger
+  -> uvs item add/remove, shop buy/sell or bunch stage change
 ```
 
 No `uvs*` pointer is exposed to Lua. The bridge keeps the pointer/id map only on
@@ -57,9 +57,26 @@ snapshot and cannot mutate state in the middle of its own event dispatch.
 local player = vangers.game.get(1)
 local actors = vangers.game.actors()
 local tick = vangers.game.tick()
+local shop = vangers.game.shop()
+-- shop.open, shop.town, shop.items = { { name, price, sell_price, param1, param2 }, ... }
 
 local ok, err = vangers.game.command.add_item(player.id, "RUBBOX", 1)
 local removed, remove_err = vangers.game.command.remove_item(player.id, "RUBBOX", 1)
+
+-- Valid while the shop screen is open; the legacy shop has already computed
+-- final buy/sell prices and stock in its ActInt lists.
+local bought, buy_err = vangers.game.command.buy(player.id, "RUBBOX", 1)
+local sold, sell_err = vangers.game.command.sell(player.id, "RUBBOX", 1)
+
+-- Valid while the shop screen is closed; changes the current bunch period.
+local staged, stage_err = vangers.game.command.set_stage(player.id, 2)
+
+-- Results of the commands applied on the previous tick.
+for _, result in ipairs(vangers.game.command.results()) do
+	if not result.applied then
+		print(result.type, result.actor_id, result.error)
+	end
+end
 ```
 
 Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
@@ -70,57 +87,85 @@ instances).
 When `VANGERS_LIVE_DATA_ROOT` is set, the usual read-only `vangers.data`
 items/mechs/worlds/prices/towns/passages API is available in the same VM.
 
+`vangers.game.shop()` returns `{ open, town, items }`. While the shop screen is
+open, `items` mirrors the prepared shop `ActInt` list with final `price`,
+`sell_price`, `param1` and `param2` per instance. When closed, `open` is false
+and `items` is empty.
+
 `name` comes from the mech type and `credits` is populated for the player.
 `armor`/`max_armor` are read from the matching `VangerUnit` when the actor has a
-live unit. Inventory counts are named item instances; `items` preserves the
-per-instance `param1`/`param2` that the counts intentionally drop.
+live unit. While the shop screen is open, inventory and `mech_type` come from
+the prepared `GGamer`/`GGamerMechos` ActInt lists; otherwise they come from
+`Pitem`/`Pmechos`. Inventory counts are named item instances; `items` preserves
+the per-instance `param1`/`param2` that the counts intentionally drop.
 
 Command queue rules:
 
 - `add_item(actor_id, item_name, count)` and
-  `remove_item(actor_id, item_name, count)` accept `count` in `1..100`;
+  `remove_item(actor_id, item_name, count)` accept `count` in `1..100`; for the
+  player they are rejected while the shop screen is open, because the live
+  inventory then lives in the prepared ActInt list;
+- `buy`/`sell` accept the same item/count shape and operate only on the
+  already-prepared shop lists, so the player must be on the live shop screen;
+- `set_stage(actor_id, stage)` accepts `0..15` at queue time and is applied only
+  when the actor is in a town, the shop screen is closed and the stage is below
+  the town's bunch cycle count;
 - the queue holds at most 64 commands per tick;
 - an unknown actor, empty item name, oversized name or bad count is rejected
   immediately (`false, error`);
+- `vangers.game.command.results()` returns the previous tick's applied/rejected
+  commands (`type`, `actor_id`, `item`, `count`, `applied`, `error`);
 - live state checks run when the command is applied: unknown item, missing mech,
-  full inventory or missing owned items reject the whole command atomically;
+  full inventory, missing stock/owned items, insufficient credits or a stale
+  shop state reject the whole command atomically;
 - a rejected command never stops the session; the result is recorded in
   `LiveScriptSession::CommandResults()` and the bridge logs it (at most 20
   times per run).
 
+`count` always counts inventory instances, not rounds or goods units; ammo and
+similar stacks carry their batch size in `param2`.
+
 ## Script
 
-The sample [`scripts/live/init.lua`](../scripts/live/init.lua) only records
-counters through `vangers.save`; it does not change the game.
+The sample [`scripts/live/init.lua`](../scripts/live/init.lua) records counters
+through `vangers.save` and keeps command examples commented out; it does not
+change the game by default.
 
 ## Tests
 
 `script_live_session` exercises the session and Lua API without the game:
 
 ```sh
-ctest --test-dir build -R '^(script_live_session|uvs_live_inventory)$' --output-on-failure
+ctest --test-dir build -R '^(script_live_session|uvs_live_inventory|uvs_live_trade)$' \
+  --output-on-failure
 ```
 
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
 use. `uvs_live_inventory` covers the legacy mech box capacity rule used to
-validate live item adds before any state is changed.
+validate live item adds before any state is changed. `uvs_live_trade` covers
+atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Limitations
 
-- live commands are currently item-level `add_item`/`remove_item`; `move`,
-  `buy`, `sell`, `travel` and `set_stage` are not applied to live `uvs` state
-  yet;
+- live commands cover item add/remove, item buy/sell and bunch stage; `move`,
+  `enter_town` and `travel` are not applied to live `uvs` state yet;
+- trade commands require the shop screen to be open, because that is where the
+  legacy code computes final prices and prepares the `ActInt` lists; they
+  mutate those prepared lists directly, so scripts and manual item dragging
+  should not be mixed in the same shop session;
+- mech purchase/sale commands are not exposed yet;
 - armor comes from `ActionDispatcher`, so actors without an active unit report
   `0`;
 - no persistence of live script state;
 - actor/inventory iteration runs on the game thread and is not performance
   tuned yet;
-- the live bridge is gated by an environment variable, not exposed in settings.
+- the live bridge is gated by an environment variable, not exposed in settings;
+- mutation commands are rejected when the game reports a network session, to
+  avoid local-state desync.
 
 ## Next steps
 
-1. Apply live `buy`/`sell` through the real `uvsShop` price and stock state.
-2. Add live `move`, `enter_town`, `travel` and `set_stage` commands with the
-   same validate-then-apply contract.
+1. Add live `move`, `enter_town` and `travel` on top of the unit/order layer.
+2. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
 3. Add replay/differential checks for live shadow rules.

@@ -19,6 +19,9 @@ vangers.events.on("entity.tick", function(ev)
 	end
 end)
 
--- Example command (kept disabled by default):
+-- Example commands (kept disabled by default):
 -- vangers.game.command.add_item(1, "RUBBOX", 1)
 -- vangers.game.command.remove_item(1, "RUBBOX", 1)
+-- vangers.game.command.buy(1, "RUBBOX", 1)   -- shop screen must be open
+-- vangers.game.command.sell(1, "RUBBOX", 1)  -- shop screen must be open
+-- vangers.game.command.set_stage(1, 2)       -- shop screen must be closed
