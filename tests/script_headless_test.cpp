@@ -112,7 +112,9 @@ int main() {
 		"buyer credits",
 		std::to_string(buyer_state != nullptr ? buyer_state->credits : -1)
 	);
-	Check(buyer_state != nullptr && buyer_state->inventory.at("TEST_GUN") == 2, "buyer inventory");
+	Check(
+		buyer_state != nullptr && buyer_state->inventory.Count("TEST_GUN") == 2, "buyer inventory"
+	);
 
 	const auto *shop_gun = world.FindShop("TestTown") != nullptr
 							   ? world.FindShop("TestTown")->FindItem("TEST_GUN")
@@ -169,7 +171,7 @@ int main() {
 	Check(restored_buyer != nullptr, "restored buyer exists");
 	Check(
 		restored_buyer != nullptr && restored_buyer->credits == 50 &&
-			restored_buyer->inventory.at("TEST_GUN") == 2,
+			restored_buyer->inventory.Count("TEST_GUN") == 2,
 		"restored buyer state"
 	);
 	const HeadlessEntity *restored_npc = restored.Get(npc);
@@ -202,7 +204,7 @@ int main() {
 	const HeadlessEntity *restored_buyer_after = restored.Get(buyer);
 	Check(
 		restored_buyer_after != nullptr && restored_buyer_after->credits == 50 &&
-			restored_buyer_after->inventory.at("TEST_GUN") == 2,
+			restored_buyer_after->inventory.Count("TEST_GUN") == 2,
 		"restored script state prevents a second purchase"
 	);
 	const HeadlessEntity *restored_npc_after = restored.Get(npc);
@@ -226,7 +228,8 @@ int main() {
 		std::to_string(sold_buyer != nullptr ? sold_buyer->credits : -1)
 	);
 	Check(
-		sold_buyer != nullptr && sold_buyer->inventory.at("TEST_GUN") == 1, "inventory after sell"
+		sold_buyer != nullptr && sold_buyer->inventory.Count("TEST_GUN") == 1,
+		"inventory after sell"
 	);
 	const auto *sold_shop_gun = restored.FindShop("TestTown") != nullptr
 									? restored.FindShop("TestTown")->FindItem("TEST_GUN")
@@ -248,7 +251,7 @@ int main() {
 	const HeadlessEntity *after_reject = world.Get(buyer);
 	Check(after_reject != nullptr && after_reject->credits == 50, "credits unchanged after reject");
 	Check(
-		after_reject != nullptr && after_reject->inventory.at("TEST_GUN") == 2,
+		after_reject != nullptr && after_reject->inventory.Count("TEST_GUN") == 2,
 		"inventory unchanged after reject"
 	);
 

@@ -40,6 +40,7 @@
 #include "../3d/3d_math.h"
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
+#include "../core/mech_trade.h"
 #include "../core/trade_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
@@ -2539,31 +2540,17 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 				}
 
 				if (((uvsActInt *)pn)->price != 1 && !NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-
-					double t =
-						((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-					if (t > 1.0)
-						t = 1.0;
-					if (t < -1.0)
-						t = -1.0;
-
-					if (t > 0.0) {
-						double dt =
-							(((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2.0;
-						((uvsActInt *)pn)->price -= t * dt;
-						((uvsActInt *)pn)->sell_price += t * dt;
-					} else {
-						((uvsActInt *)pn)->price *= (1.0 - t);
-						((uvsActInt *)pn)->sell_price *= (1.0 + t);
-					}
+					vangers::core::MechTradePrice adjusted =
+						vangers::core::AdjustMechTradePrice(
+							((uvsActInt *)pn)->price,
+							((uvsActInt *)pn)->sell_price,
+							cq,
+							mq,
+							GamerResult.dominance + GamerResult.add_dominance,
+							true
+						);
+					((uvsActInt *)pn)->price = adjusted.buy;
+					((uvsActInt *)pn)->sell_price = adjusted.sell;
 
 					if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
 						((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
@@ -2611,27 +2598,17 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 #endif
 
 		if (!NetworkON) {
-			((uvsActInt *)pn)->price =
-				(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) / mq;
-			((uvsActInt *)pn)->sell_price = (((uvsActInt *)pn)->sell_price * cq +
-												((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-											mq;
-
-			double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-			if (t > 1.0)
-				t = 1.0;
-			if (t < -1.0)
-				t = -1.0;
-
-			if (t > 0.0) {
-				double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-				((uvsActInt *)pn)->price -= t * dt;
-				((uvsActInt *)pn)->sell_price += t * dt;
-			} else {
-				((uvsActInt *)pn)->price *= (1.0 - t);
-				((uvsActInt *)pn)->sell_price *= (1.0 + t);
-			}
+			vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				cq,
+				mq,
+				GamerResult.dominance + GamerResult.add_dominance,
+				true,
+				true
+			);
+			((uvsActInt *)pn)->price = adjusted.buy;
+			((uvsActInt *)pn)->sell_price = adjusted.sell;
 		} //  end if
 
 		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
@@ -2921,31 +2898,17 @@ void uvsVanger::prepare_list_for_ActInt(
 		}
 
 		if (!NetworkON) {
-			if (WorldTable[CurrentWorld]->escTmax) {
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
-			}
-
-			double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-			if (t > 1.0)
-				t = 1.0;
-			if (t < -1.0)
-				t = -1.0;
-
-			if (t > 0.0) {
-				double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-				((uvsActInt *)pn)->price -= t * dt;
-				((uvsActInt *)pn)->sell_price += t * dt;
-			} else {
-				((uvsActInt *)pn)->price *= (1.0 - t);
-				((uvsActInt *)pn)->sell_price *= (1.0 + t);
-			}
+			vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				cq,
+				mq,
+				GamerResult.dominance + GamerResult.add_dominance,
+				WorldTable[CurrentWorld]->escTmax != 0,
+				true
+			);
+			((uvsActInt *)pn)->price = adjusted.buy;
+			((uvsActInt *)pn)->sell_price = adjusted.sell;
 		} //  end if
 
 		if (ChangeArmor != -1) {
@@ -12215,27 +12178,16 @@ void uvsActIntSellMechos(uvsActInt *pn) {
 	if (((uvsActInt *)pn)->type >= first_constr && ((uvsActInt *)pn)->price == 1) {
 		((uvsActInt *)pn)->price = uvsMechosTable[(((uvsActInt *)pn)->type)]->price;
 
-		((uvsActInt *)pn)->price =
-			(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) / mq;
-		((uvsActInt *)pn)->sell_price =
-			(((uvsActInt *)pn)->sell_price * cq + ((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-			mq;
-
-		double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-		if (t > 1.0)
-			t = 1.0;
-		if (t < -1.0)
-			t = -1.0;
-
-		if (t > 0.0) {
-			double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2.0;
-			((uvsActInt *)pn)->price -= t * dt;
-			((uvsActInt *)pn)->sell_price += t * dt;
-		} else {
-			((uvsActInt *)pn)->price *= (1.0 - t);
-			((uvsActInt *)pn)->sell_price *= (1.0 + t);
-		}
+		vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+			((uvsActInt *)pn)->price,
+			((uvsActInt *)pn)->sell_price,
+			cq,
+			mq,
+			GamerResult.dominance + GamerResult.add_dominance,
+			true
+		);
+		((uvsActInt *)pn)->price = adjusted.buy;
+		((uvsActInt *)pn)->sell_price = adjusted.sell;
 
 		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
 			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;

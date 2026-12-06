@@ -1,6 +1,8 @@
 #ifndef VANGERS_CORE_SHOP_H
 #define VANGERS_CORE_SHOP_H
 
+#include "inventory.h"
+
 #include <map>
 #include <string>
 #include <string_view>
@@ -59,13 +61,13 @@ class Shop {
 	Buy(std::string_view item,
 		int count,
 		int *credits,
-		std::map<std::string, int> *inventory,
+		Inventory *inventory,
 		std::string *error = nullptr);
 	bool Sell(
 		std::string_view item,
 		int count,
 		int *credits,
-		std::map<std::string, int> *inventory,
+		Inventory *inventory,
 		std::string *error = nullptr
 	);
 

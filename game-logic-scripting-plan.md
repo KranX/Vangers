@@ -1092,6 +1092,13 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   bios/число циклов, стадия меняется командой `vangers.sim.set_stage`.
 - [x] Lua-доступ к городам: `vangers.data.towns`, `town()`, `town_count()`,
   `trades`, `demands`, `cycle_names`.
+- [x] Цены мехов вынесены в `src/core/mech_trade.*`: цикл банча, dominance,
+  сохранены legacy integer-half-step и точка clamp после armor. Формула
+  используется в `uvsShop`, `uvsVanger` и `uvsActIntSellMechos`.
+- [x] `src/core/inventory.*`: именованные стеки, `Shop::Buy/Sell` и
+  `HeadlessWorld` работают через один `core::Inventory`; save/load и Lua
+  snapshots используют его же.
+- [x] Тест `core_shop` расширен проверками mech-формулы и inventory.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1105,14 +1112,14 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Вынести цены мехов, инвентарь/стеки и правила торговли мехами в
-  `vangers::core`.
 - [ ] Заменить модельные сущности `HeadlessWorld` реальным состоянием `uvs*`
   за тем же `GameplayHooks`; подключить core к запущенной игре.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
   на реальном игровом ядре.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
+- [ ] Per-instance inventory stacks (`param1`/`param2`) и команды покупки
+  мехов в headless.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

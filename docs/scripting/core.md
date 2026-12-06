@@ -1,7 +1,7 @@
 # Extracted game core (`vangers_core`)
 
-Status: first renderer-free domain extracted and now fed by the real trade
-network. The trade rules and shop transactions are shared by the real game and
+Status: renderer-free trade, mech pricing and inventory domains are extracted and
+fed by real `.prm` data. The shop transactions are shared by the real game and
 the headless harness; the entity/world model is still the small scripting
 harness.
 
@@ -17,6 +17,8 @@ Current layering:
 ```text
 src/core/          renderer-free rules and state
   trade_rules.*    price/stage/stock formulas from uvs/univang.cpp
+  mech_trade.*     mech cycle/dominance pricing from uvs/univang.cpp
+  inventory.*      named item stacks shared by shop and headless entities
   shop.*           per-town prices, finite stock, buy/sell transactions
 src/script/        Lua VM, host API, headless harness
 src/uvs/           legacy game structures and save format
@@ -41,6 +43,28 @@ The live game now calls these functions from `uvsEscave::ItemCoef`,
 `uvsSpot::ItemCoef`, `uvsShop` construction/load and `add_goods_to_shop`.
 `core_shop_test` checks the exact coefficient table, stock range and integer
 sale truncation.
+
+## Mech pricing and inventory
+
+`src/core/mech_trade.*` extracts the mech price bracket used by
+`uvsShop::prepare_list_for_ActInt`, `uvsVanger::prepare_list_for_ActInt`,
+`uvsActIntSellMechos` and the random raffa shop slot:
+
+```text
+buy  = (buy * 1.5 * cirtQ + buy * (cirtMax - cirtQ)) / cirtMax
+sell = (sell * cirtQ + sell * 0.5 * (cirtMax - cirtQ)) / cirtMax
+then clamp dominance to [-1, 1] and apply the legacy dominance adjustment
+```
+
+The core helper preserves the two legacy integer-half-step call sites and keeps
+the sell<=buy/armor clamp at the caller because `uvsVanger` applies armor
+before that clamp.
+
+`src/core/inventory.*` is the named-count inventory seam. `Shop::Buy()` and
+`Shop::Sell()` now operate on `Inventory`; `HeadlessWorld` entities use the same
+type, so save/load, Lua snapshots and shop transactions share one
+implementation. Per-instance `param1`/`param2` stacks remain in the legacy
+`uvsItem` list and are not modeled by this seam yet.
 
 ## Shop model
 
@@ -89,7 +113,10 @@ Current limitations:
 - stock is seeded from `item.prm` `count` (negative/zero counts become one
   unit), not from the full world generation algorithm (`generate_item`,
   tabutasks, treasures);
-- mech trade is not extracted yet.
+- inventory is name/count only; per-instance item params are still legacy
+  `uvsItem` data;
+- mech shop transactions are not exposed through `HeadlessWorld` yet; the
+  shared pricing formula is extracted from the live game.
 
 ## Harness integration
 
@@ -143,9 +170,9 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Move mech pricing and inventory/stack rules into the core.
-2. Replace `HeadlessWorld` entities with real `uvs*` state behind
+1. Replace `HeadlessWorld` entities with real `uvs*` state behind
    `GameplayHooks`.
-3. Add replay hashes for core shop/state changes.
-4. Wire the runtime `RND` price words from the live game into the core instead
+2. Add replay hashes for core shop/state changes.
+3. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.
+4. Add per-instance inventory stacks and mech shop commands.

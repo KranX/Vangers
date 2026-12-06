@@ -1,4 +1,6 @@
 ADD_LIBRARY(vangers_core STATIC
+	inventory.cpp
+	mech_trade.cpp
 	shop.cpp
 	trade_rules.cpp
 )

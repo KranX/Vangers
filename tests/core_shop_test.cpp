@@ -1,3 +1,5 @@
+#include "core/inventory.h"
+#include "core/mech_trade.h"
 #include "core/shop.h"
 #include "core/trade_rules.h"
 
@@ -57,12 +59,12 @@ int main() {
 	shop.SetCycleStage(1);
 	Check(shop.SellingPrice("TEST_GUN") == 50, "sell price stage 1");
 
-	std::map<std::string, int> inventory;
+	Inventory inventory;
 	int credits = 250;
 	error.clear();
 	Check(shop.Buy("TEST_GUN", 2, &credits, &inventory, &error), "buy two", error);
 	Check(credits == 50, "credits after buy", std::to_string(credits));
-	Check(inventory["TEST_GUN"] == 2, "inventory after buy");
+	Check(inventory.Count("TEST_GUN") == 2, "inventory after buy");
 	const ShopItem *gun = shop.FindItem("TEST_GUN");
 	Check(gun != nullptr && gun->stock == 1, "stock after buy");
 
@@ -71,12 +73,12 @@ int main() {
 	Check(!shop.Buy("TEST_GUN", 2, &rich, &inventory, &error), "stock limit");
 	Check(error.find("stock") != std::string::npos, "stock error", error);
 	Check(rich == 1000, "credits unchanged after stock error");
-	Check(inventory["TEST_GUN"] == 2, "inventory unchanged after stock error");
+	Check(inventory.Count("TEST_GUN") == 2, "inventory unchanged after stock error");
 
 	error.clear();
 	Check(shop.Sell("TEST_GUN", 1, &credits, &inventory, &error), "sell one", error);
 	Check(credits == 100, "credits after sell", std::to_string(credits));
-	Check(inventory["TEST_GUN"] == 1, "inventory after sell");
+	Check(inventory.Count("TEST_GUN") == 1, "inventory after sell");
 	Check(gun != nullptr && gun->stock == 2, "stock after sell");
 
 	error.clear();
@@ -86,10 +88,10 @@ int main() {
 	Shop unlimited("Unlimited");
 	Check(unlimited.AddItem("ORE", ShopPrice{10, 5}, -1, -1, &error), "unlimited item", error);
 	credits = 20;
-	inventory.clear();
+	inventory.Clear();
 	Check(unlimited.Buy("ORE", 2, &credits, &inventory, &error), "unlimited buy", error);
 	Check(unlimited.FindItem("ORE")->stock == -1, "unlimited stock stays");
-	Check(inventory["ORE"] == 2, "unlimited inventory");
+	Check(inventory.Count("ORE") == 2, "unlimited inventory");
 
 	error.clear();
 	Check(!shop.Buy("MISSING", 1, &credits, &inventory, &error), "unknown item buy");
@@ -115,6 +117,44 @@ int main() {
 	error.clear();
 	Check(!traded.SetTradePriceWord("TEST_AMMO", -2, &error), "invalid trade price word");
 	Check(error.find("price word") != std::string::npos, "invalid trade price word error", error);
+
+	MechTradePrice mech = AdjustMechTradePrice(100, 50, 8, 10, 0, true);
+	Check(mech.buy == 140, "mech cycle buy", std::to_string(mech.buy));
+	Check(mech.sell == 45, "mech cycle sell", std::to_string(mech.sell));
+
+	mech = AdjustMechTradePrice(100, 50, 8, 10, 100, true);
+	Check(mech.buy == 92, "mech positive dominance buy", std::to_string(mech.buy));
+	Check(mech.sell == 92, "mech positive dominance sell", std::to_string(mech.sell));
+
+	mech = AdjustMechTradePrice(100, 50, 8, 10, -100, true);
+	Check(mech.buy == 280, "mech negative dominance buy", std::to_string(mech.buy));
+	Check(mech.sell == 0, "mech negative dominance sell", std::to_string(mech.sell));
+
+	mech = AdjustMechTradePrice(101, 50, 1, 1, 100, false);
+	Check(mech.buy == 75 && mech.sell == 75, "mech double half step");
+	mech = AdjustMechTradePrice(101, 50, 1, 1, 100, false, true);
+	Check(mech.buy == 76 && mech.sell == 75, "mech integer half step");
+
+	mech = AdjustMechTradePrice(100, 50, 8, 10, 0, false);
+	Check(mech.buy == 100 && mech.sell == 50, "mech without cycle");
+
+	mech = AdjustMechTradePrice(100, 50, 8, 0, 0, true);
+	Check(mech.buy == 100 && mech.sell == 50, "mech zero cycle max");
+
+	inventory.Clear();
+	Check(inventory.Empty(), "inventory starts empty");
+	Check(inventory.Add("TEST_GUN", 2, &error), "inventory add", error);
+	Check(inventory.Count("TEST_GUN") == 2, "inventory count");
+	Check(inventory.Add("TEST_GUN", 1, &error), "inventory stack", error);
+	Check(inventory.Count("TEST_GUN") == 3, "inventory stacked count");
+	Check(inventory.Remove("TEST_GUN", 3, &error), "inventory remove", error);
+	Check(inventory.Empty(), "inventory empty after remove");
+	error.clear();
+	Check(!inventory.Remove("TEST_GUN", 1, &error), "inventory remove missing");
+	Check(error.find("enough") != std::string::npos, "inventory remove error", error);
+	error.clear();
+	Check(!inventory.Add("", 1, &error), "inventory empty name");
+	Check(!inventory.Add("TEST_GUN", 0, &error), "inventory zero count");
 
 	return failures == 0 ? 0 : 1;
 }

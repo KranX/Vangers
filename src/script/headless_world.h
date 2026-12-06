@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_HEADLESS_WORLD_H
 
 #include "command_buffer.h"
+#include "core/inventory.h"
 #include "core/shop.h"
 #include "entity_handle.h"
 #include "game_data.h"
@@ -27,7 +28,7 @@ struct HeadlessEntity {
 	int y = 0;
 	int armor = 0;
 	int credits = 0;
-	std::map<std::string, int> inventory;
+	core::Inventory inventory;
 };
 
 enum class HeadlessCommandType {

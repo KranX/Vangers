@@ -130,7 +130,7 @@ bool Shop::Buy(
 	std::string_view item,
 	int count,
 	int *credits,
-	std::map<std::string, int> *inventory,
+	Inventory *inventory,
 	std::string *error
 ) {
 	if (count <= 0) {
@@ -158,7 +158,7 @@ bool Shop::Buy(
 	if (shop_item->stock >= 0) {
 		shop_item->stock -= count;
 	}
-	(*inventory)[std::string(item)] += count;
+	inventory->Add(item, count, error);
 	return true;
 }
 
@@ -166,7 +166,7 @@ bool Shop::Sell(
 	std::string_view item,
 	int count,
 	int *credits,
-	std::map<std::string, int> *inventory,
+	Inventory *inventory,
 	std::string *error
 ) {
 	if (count <= 0) {
@@ -181,8 +181,7 @@ bool Shop::Sell(
 		return Fail(error, "unknown shop item: " + std::string(item));
 	}
 
-	const auto held = inventory->find(std::string(item));
-	if (held == inventory->end() || held->second < count) {
+	if (inventory->Count(item) < count) {
 		return Fail(error, "not enough items to sell");
 	}
 
@@ -193,10 +192,7 @@ bool Shop::Sell(
 		return Fail(error, "credit overflow");
 	}
 
-	held->second -= count;
-	if (held->second == 0) {
-		inventory->erase(held);
-	}
+	inventory->Remove(item, count, error);
 	if (shop_item->stock >= 0) {
 		shop_item->stock += count;
 	}

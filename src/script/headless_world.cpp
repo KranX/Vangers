@@ -71,7 +71,7 @@ void PushEntityTable(lua_State *L, const HeadlessEntity &entity) {
 	lua_setfield(L, -2, "credits");
 
 	lua_newtable(L);
-	for (const auto &entry : entity.inventory) {
+	for (const auto &entry : entity.inventory.Items()) {
 		lua_pushinteger(L, entry.second);
 		lua_setfield(L, -2, entry.first.c_str());
 	}
@@ -469,7 +469,9 @@ bool HeadlessWorld::Apply(std::string *error) {
 				}
 				return false;
 			}
-			entity->inventory[command.item] += command.count;
+			if (!entity->inventory.Add(command.item, command.count, error)) {
+				return false;
+			}
 			break;
 		case HeadlessCommandType::EnterTown: {
 			if (FindShop(command.town) == nullptr) {
@@ -579,9 +581,9 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 		output << entity->handle.index << ' ' << entity->handle.generation << ' '
 			   << std::quoted(entity->name) << ' ' << std::quoted(entity->kind) << ' '
 			   << std::quoted(entity->town) << ' ' << entity->x << ' ' << entity->y << ' '
-			   << entity->armor << ' ' << entity->credits << ' ' << entity->inventory.size()
+			   << entity->armor << ' ' << entity->credits << ' ' << entity->inventory.Items().size()
 			   << '\n';
-		for (const auto &entry : entity->inventory) {
+		for (const auto &entry : entity->inventory.Items()) {
 			output << std::quoted(entry.first) << ' ' << entry.second << ' ';
 		}
 		output << '\n';
@@ -680,7 +682,9 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 				}
 				return false;
 			}
-			entity.inventory[item] = quantity;
+			if (!entity.inventory.Add(item, quantity, error)) {
+				return false;
+			}
 		}
 
 		entities_[index] = std::move(entity);

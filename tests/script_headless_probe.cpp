@@ -146,10 +146,8 @@ int main(int argc, char **argv) {
 
 	const HeadlessEntity *buyer_state = world.Get(buyer);
 	const HeadlessEntity *npc_state = world.Get(npc);
-	const int buyer_inventory = buyer_state != nullptr && buyer_state->inventory.find(shop_item) !=
-															  buyer_state->inventory.end()
-									? buyer_state->inventory.at(shop_item)
-									: -1;
+	const int buyer_inventory =
+		buyer_state != nullptr ? buyer_state->inventory.Count(shop_item) : -1;
 	std::cout << "shop: " << shop_town << '/' << shop_item << " buy=" << shop_buy << '\n';
 	std::cout << "buyer credits=" << (buyer_state != nullptr ? buyer_state->credits : -1)
 			  << " inventory=" << buyer_inventory << '\n';

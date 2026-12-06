@@ -27,6 +27,7 @@ game tick
 | `LuaGameplayHooks` | translates hooks into `entity.tick` / `world.tick` events |
 | `HeadlessWorld` | small deterministic entities, commands, save/load |
 | `vangers::core::Shop` | extracted shop prices, stock, buy/sell validation |
+| `vangers::core::Inventory` | named item stacks shared by entities and shop |
 | `CommandBuffer<T>` | queued commands applied after the hook phase |
 | `vangers.sim` | Lua read API and command submission (`vangers.core` alias) |
 
