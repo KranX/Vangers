@@ -2,6 +2,73 @@
 vangers.universe = vangers.universe or {}
 vangers.universe.bunch = vangers.universe.bunch or {}
 
+-- One bunch tick. `unavailable` and `games` are 1-based arrays; stage numbers
+-- stay zero-based like the C++ tables. Stage selection and world callbacks
+-- remain in the caller.
+function vangers.universe.bunch.tick(
+	unable,
+	resource,
+	cirt_q,
+	cirt_max,
+	dolly_unavailable,
+	has_game,
+	network,
+	current_stage,
+	cycle_count,
+	unavailable,
+	games
+)
+	local result = {
+		resource = resource,
+		reroll = false,
+		cirt_q = cirt_q,
+		cycle_complete = false,
+		update_resource = false,
+		end_game = false,
+		next_stage = -1,
+		current_stage = current_stage,
+		became_unable = false,
+		change_goods = false,
+		begin_game = false,
+	}
+	if unable then
+		return result
+	end
+
+	result.resource = resource - 1
+	result.reroll = result.resource < 0
+
+	local cv = cirt_q
+	if dolly_unavailable then
+		cv = cirt_max + 1
+	end
+	if cv >= cirt_max then
+		result.cycle_complete = true
+		result.update_resource = true
+		result.end_game = has_game and not network
+		cv = cv - cirt_max
+
+		local next = vangers.universe.bunch.next_stage(
+			current_stage,
+			cycle_count,
+			unavailable
+		)
+		if next == nil then
+			result.became_unable = true
+			result.current_stage = 0
+		else
+			result.next_stage = next
+			result.current_stage = next
+			result.change_goods = true
+			result.begin_game = games ~= nil
+				and games[next + 1] == true
+				and not network
+		end
+	end
+	result.cirt_q = cv
+	return result
+end
+
 -- Returns the next available zero-based stage after `current_stage`, or nil
 -- when every stage is unavailable. `unavailable` is a 1-based Lua array.
 function vangers.universe.bunch.next_stage(current_stage, cycle_count, unavailable)

@@ -357,7 +357,8 @@ branch, not the desired end state.
   `travel` and asynchronous `order_move`/`order_enter_town`/`order_travel`;
 - live snapshots of world/town, bunch stage and shop stock, and a bunch-stage
   command;
-- next-available bunch stage selection in `scripts/universe/bunch.lua`;
+- next-available bunch stage selection and resource/cirt cycle transitions in
+  `scripts/universe/bunch.lua`, shared with `core::TickBunchCycle`;
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
   layer, for actors with a live `VangerUnit`;
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
@@ -365,8 +366,8 @@ branch, not the desired end state.
 
 **Missing:**
 
-- full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage`/`uvsBunch` state
-  machines;
+- full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage` state machines and
+  bunch game/result flows;
 - world generation/update and resource/crypt decisions;
 - off-screen NPC `move`/waypoint orders and AI route decisions;
 - world/bunch save/load and replay coverage beyond the harness.

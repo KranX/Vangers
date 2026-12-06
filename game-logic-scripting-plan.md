@@ -1199,7 +1199,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] headless `vangers.sim.neighbors`: same-world radius query, distance order;
   `script_perception`; live perception остаётся C++.
 - [x] `core::bunch_rules` + `universe/bunch.lua`: next available stage с
-  unavailable-skip; `script_bunch_shadow`; полный state machine остаётся.
+  unavailable-skip and the resource/cirt cycle tick with update/end/begin flags;
+  `script_bunch_shadow`; game result callbacks остаются C++.
 - [x] shop assortment stock rules: `core::PoponkaQuantity`/`NextPoponkaIndex`
   replace the duplicated escave/spot loops; `scripts/universe/shop.lua` mirrors
   stock quantity, poponka quantity and index advance; `script_shop_shadow`

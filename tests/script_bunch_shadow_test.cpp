@@ -66,7 +66,18 @@ int main() {
 		engine.LoadString(
 			"function bunch_next(current, count, flags) "
 			"bunch_stage = vangers.universe.bunch.next_stage(current, count, flags) "
-			"or -1 end",
+			"or -1 end; "
+			"function bunch_tick(unable, resource, q, max, dolly, has_game, network, "
+			"current, count, flags, games) "
+			"local r = vangers.universe.bunch.tick(unable, resource, q, max, dolly, "
+			"has_game, network, current, count, flags, games) "
+			"bunch_resource = r.resource bunch_reroll = r.reroll and 1 or 0 "
+			"bunch_q = r.cirt_q bunch_complete = r.cycle_complete and 1 or 0 "
+			"bunch_update = r.update_resource and 1 or 0 "
+			"bunch_end = r.end_game and 1 or 0 bunch_next_stage = r.next_stage "
+			"bunch_stage = r.current_stage bunch_unable = r.became_unable and 1 or 0 "
+			"bunch_goods = r.change_goods and 1 or 0 "
+			"bunch_begin = r.begin_game and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -114,6 +125,175 @@ int main() {
 					std::to_string(actual) + " != " + std::to_string(expected)
 				);
 			}
+		}
+	}
+
+	for (int cycle_count = 0; cycle_count <= 3; ++cycle_count) {
+		std::vector<std::vector<bool>> patterns;
+		patterns.push_back(std::vector<bool>(cycle_count, false));
+		patterns.push_back(std::vector<bool>(cycle_count, true));
+		for (int blocked = 0; blocked < cycle_count; ++blocked) {
+			std::vector<bool> flags(cycle_count, false);
+			flags[blocked] = true;
+			patterns.push_back(flags);
+		}
+
+		std::vector<std::vector<bool>> game_patterns;
+		game_patterns.push_back(std::vector<bool>(cycle_count, false));
+		game_patterns.push_back(std::vector<bool>(cycle_count, true));
+
+		for (int current = -1; current <= cycle_count + 1; ++current) {
+			for (const std::vector<bool> &flags : patterns) {
+				for (const std::vector<bool> &games : game_patterns) {
+					for (bool dolly : {false, true}) {
+						for (bool has_game : {false, true}) {
+							for (bool network : {false, true}) {
+								for (int cirt_max : {1, 2}) {
+									for (int cirt_q : {0, cirt_max}) {
+										for (int resource : {-1, 0}) {
+											const core::BunchCycleTransition cycle =
+												core::TickBunchCycle(
+													false,
+													resource,
+													cirt_q,
+													cirt_max,
+													dolly,
+													has_game,
+													network
+												);
+											int expected_stage = current;
+											int expected_next = -1;
+											bool expected_became_unable = false;
+											bool expected_change_goods = false;
+											bool expected_begin_game = false;
+											if (cycle.cycle_complete) {
+												const int next = core::NextAvailableStage(
+													current, cycle_count, [&flags](int stage) {
+														return flags[static_cast<std::size_t>(
+															stage
+														)];
+													}
+												);
+												if (next < 0) {
+													expected_became_unable = true;
+													expected_stage = 0;
+												} else {
+													expected_next = next;
+													expected_stage = next;
+													expected_change_goods = true;
+													expected_begin_game =
+														games[static_cast<std::size_t>(next)] &&
+														!network;
+												}
+											}
+											const std::string call = "bunch_tick(false, " +
+												std::to_string(resource) + ", " +
+												std::to_string(cirt_q) + ", " +
+												std::to_string(cirt_max) + ", " +
+												(dolly ? "true" : "false") + ", " +
+												(has_game ? "true" : "false") + ", " +
+												(network ? "true" : "false") + ", " +
+												std::to_string(current) + ", " +
+												std::to_string(cycle_count) + ", " +
+												LuaFlags(flags) + ", " + LuaFlags(games) + ")";
+											if (!Call(engine, call, &error)) {
+												continue;
+											}
+											double actual_resource = 0;
+											double actual_reroll = 0;
+											double actual_q = 0;
+											double actual_complete = 0;
+											double actual_update = 0;
+											double actual_end = 0;
+											double actual_next_stage = 0;
+											double actual_stage = 0;
+											double actual_unable = 0;
+											double actual_goods = 0;
+											double actual_begin = 0;
+											if (!Eval(
+													engine,
+													"bunch_resource",
+													&actual_resource,
+													&error
+												) ||
+												!Eval(engine, "bunch_reroll", &actual_reroll, &error) ||
+												!Eval(engine, "bunch_q", &actual_q, &error) ||
+												!Eval(
+													engine,
+													"bunch_complete",
+													&actual_complete,
+													&error
+												) ||
+												!Eval(engine, "bunch_update", &actual_update, &error) ||
+												!Eval(engine, "bunch_end", &actual_end, &error) ||
+												!Eval(
+													engine,
+													"bunch_next_stage",
+													&actual_next_stage,
+													&error
+												) ||
+												!Eval(engine, "bunch_stage", &actual_stage, &error) ||
+												!Eval(engine, "bunch_unable", &actual_unable, &error) ||
+												!Eval(engine, "bunch_goods", &actual_goods, &error) ||
+												!Eval(engine, "bunch_begin", &actual_begin, &error)) {
+												continue;
+											}
+											Check(
+												actual_resource == cycle.resource &&
+													(actual_reroll != 0.0) ==
+														cycle.reroll_resource &&
+													actual_q == cycle.cirt_q &&
+													(actual_complete != 0.0) ==
+														cycle.cycle_complete &&
+													(actual_update != 0.0) ==
+														cycle.update_resource &&
+													(actual_end != 0.0) == cycle.end_game &&
+													actual_next_stage == expected_next &&
+													actual_stage == expected_stage &&
+													(actual_unable != 0.0) ==
+														expected_became_unable &&
+													(actual_goods != 0.0) ==
+														expected_change_goods &&
+													(actual_begin != 0.0) == expected_begin_game,
+												"bunch tick " + call
+											);
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (int resource : {-1, 0}) {
+		for (int cirt_q : {0, 2}) {
+			const core::BunchCycleTransition cycle =
+				core::TickBunchCycle(true, resource, cirt_q, 2, false, true, false);
+			const std::string call = "bunch_tick(true, " + std::to_string(resource) + ", " +
+				std::to_string(cirt_q) + ", 2, false, true, false, 1, 1, {}, {})";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual_resource = 0;
+			double actual_reroll = 0;
+			double actual_q = 0;
+			double actual_complete = 0;
+			if (!Eval(engine, "bunch_resource", &actual_resource, &error) ||
+				!Eval(engine, "bunch_reroll", &actual_reroll, &error) ||
+				!Eval(engine, "bunch_q", &actual_q, &error) ||
+				!Eval(engine, "bunch_complete", &actual_complete, &error)) {
+				continue;
+			}
+			Check(
+				actual_resource == cycle.resource &&
+					(actual_reroll != 0.0) == cycle.reroll_resource &&
+					actual_q == cycle.cirt_q &&
+					(actual_complete != 0.0) == cycle.cycle_complete,
+				"bunch unable tick " + call
+			);
 		}
 	}
 

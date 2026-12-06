@@ -3,6 +3,28 @@
 
 namespace vangers::core {
 
+// One tick of the bunch resource/cirt timers. `dolly_unavailable` forces the
+// cirt counter to complete immediately, matching the legacy `cv = mv + 1`
+// shortcut. Stage selection and world callbacks stay in the caller.
+struct BunchCycleTransition {
+	int resource = 0;
+	bool reroll_resource = false;
+	int cirt_q = 0;
+	bool cycle_complete = false;
+	bool update_resource = false;
+	bool end_game = false;
+};
+
+BunchCycleTransition TickBunchCycle(
+	bool unable,
+	int resource,
+	int cirt_q,
+	int cirt_max,
+	bool dolly_unavailable,
+	bool has_game,
+	bool network
+);
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

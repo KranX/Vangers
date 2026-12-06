@@ -106,7 +106,7 @@ Rules:
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
-| UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | `script_bunch_shadow`, live stage tests | 4/5 |
+| UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage | `script_bunch_shadow`, live stage tests | 4/5 |
 | UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **84 done**, **29 partial**, **70
+At the snapshot date the checklist has **85 done**, **28 partial**, **70
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

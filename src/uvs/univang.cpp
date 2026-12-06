@@ -25,6 +25,7 @@
 #include "../common.h"
 #include "../network.h"
 
+#include "core/bunch_rules.h"
 #include "core/shop_rules.h"
 // #include "..\win32f.h"
 
@@ -4506,69 +4507,74 @@ int uvsVanger::add_to_game(uvsCultGame *pg) {
 }
 
 void uvsBunch::Quant(void) {
-	if (status == UVS_BUNCH_STATUS::UNABLE)
-		return;
-
-	if (--vngResource < 0)
-		randVRes();
-	;
-	int &cv = cycleTable[currentStage].cirtQ;
-	int mv = cycleTable[currentStage].cirtMAX;
-
-	if (cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-		cv = mv + 1;
-
-	if (cv >= mv) {
-		uvsWorld *pw = Pescave->Pworld;
-		pw->updateResource();
-		cv -= mv;
-
-		if (cycleTable[currentStage].Pgame && !NetworkON)
-			end_game();
-
-		const int next = vangers::core::NextAvailableStage(
-			currentStage, cycleN, [this](int stage) {
-				return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
-			}
+	const vangers::core::BunchCycleTransition transition =
+		vangers::core::TickBunchCycle(
+			status == UVS_BUNCH_STATUS::UNABLE,
+			vngResource,
+			cycleTable[currentStage].cirtQ,
+			cycleTable[currentStage].cirtMAX,
+			cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE,
+			cycleTable[currentStage].Pgame != NULL,
+			NetworkON != 0
 		);
-		if (next < 0) {
-			status = UVS_BUNCH_STATUS::UNABLE;
-			currentStage = 0;
-			// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
-			if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 1;
-			}
+	if (transition.reroll_resource) {
+		randVRes();
+	} else {
+		vngResource = transition.resource;
+	}
+	cycleTable[currentStage].cirtQ = transition.cirt_q;
+	if (!transition.cycle_complete) {
+		return;
+	}
 
-#ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
-			stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
-#endif
-			return;
+	uvsWorld *pw = Pescave->Pworld;
+	pw->updateResource();
+	if (transition.end_game) {
+		end_game();
+	}
+
+	const int next = vangers::core::NextAvailableStage(
+		currentStage, cycleN, [this](int stage) {
+			return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
 		}
-		currentStage = next;
-
-		uvsChangeGoodsInList(Pescave->Pworld->gIndex);
-
+	);
+	if (next < 0) {
+		status = UVS_BUNCH_STATUS::UNABLE;
+		currentStage = 0;
+		// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
 		if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-			uvsCurrentCycle = currentStage;
-			SOUND_CYCLE();
+			uvsCurrentCycle = 0;
+			uvsCurrentWorldUnable = 1;
 		}
+
 #ifdef STAND_REPORT
-		stand < ConTimer.GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
-			cycleTable[currentStage].name < "\n\n";
+		stand < ConTimer.GetTime();
+		stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
+#endif
+		return;
+	}
+	currentStage = next;
+
+	uvsChangeGoodsInList(Pescave->Pworld->gIndex);
+
+	if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
+		uvsCurrentCycle = currentStage;
+		SOUND_CYCLE();
+	}
+#ifdef STAND_REPORT
+	stand < ConTimer.GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
+		cycleTable[currentStage].name < "\n\n";
 #endif
 
 #ifdef _ROAD_
-		if (pw->gIndex == CurrentWorld) {
-			BunchEvent(BUNCH_CHANGE_CYCLE);
-		}
+	if (pw->gIndex == CurrentWorld) {
+		BunchEvent(BUNCH_CHANGE_CYCLE);
+	}
 #endif
 
-		if (cycleTable[currentStage].Pgame && !NetworkON)
-			begin_game();
-	}
-}
+	if (cycleTable[currentStage].Pgame && !NetworkON)
+		begin_game();
+};
 
 int uvsBunch::nextCycle(void) {
 	if (status == UVS_BUNCH_STATUS::UNABLE)

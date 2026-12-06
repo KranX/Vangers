@@ -1,5 +1,6 @@
 ADD_LIBRARY(vangers_core STATIC
 	armor_rules.cpp
+	bunch_rules.cpp
 	combat_rules.cpp
 	device_rules.cpp
 	inventory.cpp
