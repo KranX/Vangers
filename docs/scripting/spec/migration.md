@@ -35,7 +35,7 @@ target:
 | Live movement/travel | partial | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; no off-screen move/AI |
 | Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
-| Live script persistence | done | `VLS1` save-table + `VRS1` RNG blob appended to `savegame/saveNN.dat`; fresh VM restores both; timers remain script-managed |
+| Live script persistence | done | `VLS1` save-table + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; fresh VM restores all three |
 | AI, combat rules, quests, dialogs, UI | not started | target domains |
 | Mods/manifests | not started | no runtime mod loader |
 | Profiler/console | not started | C++ `ScriptStats` only |
@@ -51,8 +51,8 @@ core universe/orders, shared RNG/order replay, a
 1000-NPC AI replay with p50/p99 budgets, a Lua headless AI destination/order
 driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
-live trade/item and mech restock, live trade-rule shadow and live state hash
-replay. They do not cover the target
+live trade/item and mech restock, named runtime timer persistence, live
+trade-rule shadow and live state hash replay. They do not cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.
 
 ## 2. Phase plan and status
@@ -190,13 +190,14 @@ accepted behavior change must update golden tests explicitly.
 - C++ owns the save container, file IO and schema/version mechanics.
 - Lua registers state and migration hooks; it does not write raw save files.
 - Old saves must load; new saves must round-trip.
-- The present `VSS1` (script values), `VRS1` (RNG streams), `VHLS1` (headless
-  world+script+RNG bundle) and `VANGERS_HEADLESS 5` (harness world) are current
-  formats, not the final full-game save schema.
+- The present `VSS1` (script values), `VRS1` (RNG streams), `VTS1` (named
+  timers/subscriptions), `VHLS1` (headless world+script+RNG+runtime bundle) and
+  `VANGERS_HEADLESS 5` (harness world) are current formats, not the final
+  full-game save schema.
 - Live script persistence appends an optional `VLS1` v1 blob after the normal
-  save sections. It carries `VSS1` values and a `VRS1` RNG stream snapshot. Old
-  saves without it load normally; the next live tick rebuilds the VM and
-  restores both.
+  save sections. It carries `VSS1` values, a `VRS1` RNG stream snapshot and a
+  `VTS1` named runtime state. Old saves without the runtime section load
+  normally; the next live tick rebuilds the VM and restores them.
 - Save state should include only what is needed for gameplay, not caches,
   per-tick snapshots or live actor ids.
 

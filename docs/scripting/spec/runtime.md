@@ -49,7 +49,8 @@ that must span ticks.
   that owns the engine.
 - `Initialize()` creates the state and installs the safe environment. It is
   idempotent and returns `true` if already initialized.
-- `Shutdown()` clears timers and subscriptions, closes the Lua state and drops
+- `Shutdown()` clears timers, subscriptions and pending runtime records, closes
+  the Lua state and drops
   all VM-owned data. The engine can be initialized again as a fresh VM.
 - Scripts cannot outlive the engine; handles, tables and closures become
   invalid when the state is closed.
@@ -664,9 +665,10 @@ The scripting layer persists only what is explicitly registered:
 | `vangers.save` values | yes, via `SaveState()` / `LoadState()` |
 | Lua globals and locals | no |
 | Closures and upvalues | no |
-| Event subscriptions | no |
-| Timers | no |
-| RNG stream state | no |
+| Named event subscriptions | metadata only, via `VTS1`; callbacks must re-register |
+| Named timers | yes, schedule via `VTS1`; callbacks must re-register |
+| Anonymous subscriptions and timers | no |
+| RNG stream state | yes, via `VRS1` in live/headless bundles |
 | `vangers.data` | no, reloaded from `.prm` |
 | headless actors/shops | yes, via `HeadlessWorld::Save()` |
 | live `uvs` world | no live integration yet |
@@ -696,7 +698,8 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
 - No per-script memory or instruction quota; limits are per VM/per call.
 - No asynchronous or background execution.
 - No built-in UI, dialog, quest, sensor or network event stream.
-- No serialization of timers, subscriptions or arbitrary globals. RNG streams
-  are saved separately through `VRS1`/`VLS1`/`VHLS1`.
+- Only named timers and named subscriptions persist, through `VTS1`; callbacks
+  are re-created by script initialization. Arbitrary globals are not saved.
+  RNG streams are saved separately through `VRS1`/`VLS1`/`VHLS1`.
 - No debugger, profiler or source mapping beyond Lua chunk names and host
   tracebacks.

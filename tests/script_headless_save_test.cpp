@@ -48,6 +48,7 @@ bool MakeSession(
 	Check(world.RegisterLua(engine, error), "register simulation", *error);
 	host = new vangers::script::ScriptHost(engine, TEST_SCRIPTS_DIR);
 	Check(host->Load("headless/auto_rng.lua", error), "load auto rng script", *error);
+	Check(host->Load("headless/runtime_timer.lua", error), "load runtime timer script", *error);
 	hooks = new vangers::script::LuaGameplayHooks(engine);
 	return failures == 0;
 }
@@ -96,6 +97,7 @@ int main() {
 	Check(world_c.RegisterLua(engine_c, &error), "register restored simulation", error);
 	ScriptHost host_c(engine_c, TEST_SCRIPTS_DIR);
 	Check(host_c.Load("headless/auto_rng.lua", &error), "load restored script", error);
+	Check(host_c.Load("headless/runtime_timer.lua", &error), "load restored timer script", error);
 	LuaGameplayHooks hooks_c(engine_c);
 
 	RunTicks(world_b, *hooks_b, 6, 10, &error);
@@ -120,6 +122,13 @@ int main() {
 		error
 	);
 	Check(ticks == 10.0, "restored script ran ten ticks", std::to_string(ticks));
+	double runtime_timer = 0;
+	Check(
+		engine_c.EvaluateNumber("vangers.save.get('runtime.timer')", &runtime_timer, &error),
+		"restored runtime timer count",
+		error
+	);
+	Check(runtime_timer == 1.0, "restored named timer fired once", std::to_string(runtime_timer));
 
 	// The restored bundle must not silently accept truncated or foreign data.
 	error.clear();

@@ -782,17 +782,19 @@ reports the network rejection.
 ## 9. Persistence and data
 
 - The game save appends an optional `VLS1` version-1 blob at the end of the save
-  stream. It contains the serialized `vangers.save` table (`VSS1`) and modern
-  and legacy RNG stream states (`VRS1`). Old saves without the blob load
-  normally.
+  stream. It contains the serialized `vangers.save` table (`VSS1`), modern and
+  legacy RNG stream states (`VRS1`) and named runtime schedules/subscriptions
+  (`VTS1`). Old saves without the optional runtime section load normally.
 - On load, the bridge drops the current VM, pointer/id maps and pending orders;
   the next live tick creates a fresh session, reloads `live/init.lua`, then
-  applies the saved registry and RNG states. This avoids stale timers and Lua
-  closures.
+  applies the saved registry, RNG and named runtime states. This avoids stale
+  Lua closures while restoring named timer schedules.
 - Pending commands, command results, actor ids, shop lists and movement/travel
   route records are transient and are not persisted.
 - Event subscriptions and timers are recreated by `live/init.lua` and other
-  loaded modules; timer next-fire times are not persisted.
+  loaded modules. Named timers (`vangers.timer.after`/`every` with a name) keep
+  their remaining delay/interval across load; named subscriptions keep their
+  event/id metadata. Anonymous callbacks are not persisted.
 - `vangers.data` is registered only with a non-empty
   `VANGERS_LIVE_DATA_ROOT`. It is the same read-only `.prm` bridge described in
   [`data-api.md`](data-api.md).

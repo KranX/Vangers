@@ -887,6 +887,9 @@ bool HeadlessWorld::Apply(std::string *error) {
 }
 
 bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *error) {
+	if (!hooks.OnTickStart(tick, error)) {
+		return false;
+	}
 	for (EntityHandle handle : order_) {
 		if (!Alive(handle)) {
 			continue;

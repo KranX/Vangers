@@ -72,8 +72,10 @@ bool SaveHeadlessState(
 	std::string world_state;
 	std::string script_state;
 	std::string rng_state;
+	std::string runtime_state;
 	if (!world.Save(&world_state, error) || !engine.SaveState(&script_state, error) ||
-		!engine.SaveRandomStreams(&rng_state, error)) {
+		!engine.SaveRandomStreams(&rng_state, error) ||
+		!engine.SaveRuntimeState(&runtime_state, error)) {
 		return false;
 	}
 
@@ -83,6 +85,7 @@ bool SaveHeadlessState(
 	AppendSection(*data, world_state);
 	AppendSection(*data, script_state);
 	AppendSection(*data, rng_state);
+	AppendSection(*data, runtime_state);
 	return true;
 }
 
@@ -115,6 +118,10 @@ bool LoadHeadlessState(
 		!ReadSection(data, &offset, &rng_state, error)) {
 		return false;
 	}
+	std::string_view runtime_state;
+	if (offset < data.size() && !ReadSection(data, &offset, &runtime_state, error)) {
+		return false;
+	}
 	if (offset != data.size()) {
 		if (error != nullptr) {
 			*error = "headless state has trailing data";
@@ -124,6 +131,9 @@ bool LoadHeadlessState(
 
 	if (!world.Load(world_state, error) || !engine.LoadState(script_state, error) ||
 		!engine.LoadRandomStreams(rng_state, error)) {
+		return false;
+	}
+	if (!runtime_state.empty() && !engine.LoadRuntimeState(runtime_state, error)) {
 		return false;
 	}
 	return true;

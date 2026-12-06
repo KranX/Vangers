@@ -1191,6 +1191,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
   `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and
   missing/newer/downgrade errors.
+- [x] named runtime persistence: `vangers.timer.*`/`vangers.events.on` accept
+  stable names, `VTS1` restores timer schedules and subscription metadata in
+  live `VLS1` and headless `VHLS1`; `script_runtime_state`,
+  `script_live_session` and `script_headless_save` cover it.
 - [x] `core::item_rules` + `rules/items.lua`: device effect timer и hypnotise
   half-scale; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods

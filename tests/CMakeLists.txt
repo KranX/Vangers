@@ -278,6 +278,20 @@ IF(VANGERS_SCRIPTING)
 	ADD_TEST(NAME script_engine COMMAND script_engine_test)
 	SET_TESTS_PROPERTIES(script_engine PROPERTIES TIMEOUT 30)
 
+	ADD_EXECUTABLE(script_runtime_state_test
+		script_runtime_state_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_runtime_state_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_runtime_state_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_runtime_state COMMAND script_runtime_state_test)
+
 	ADD_EXECUTABLE(script_handle_test
 		script_handle_test.cpp
 	)

@@ -434,10 +434,10 @@ The save does **not** store:
 - transient command buffers or pending universe orders.
 
 A complete replayable headless snapshot is produced by `SaveHeadlessState()`,
-which bundles the world save, `ScriptEngine::SaveState()` and
-`ScriptEngine::SaveRandomStreams()` into a `VHLS1` v1 container. The three
-sections are length-prefixed, so the bundle is deterministic and can be
-compared byte for byte.
+which bundles the world save, `ScriptEngine::SaveState()`,
+`ScriptEngine::SaveRandomStreams()` and `ScriptEngine::SaveRuntimeState()` into
+a `VHLS1` v1 container. The sections are length-prefixed, so the bundle is
+deterministic and can be compared byte for byte.
 
 ### 7.2 Versions
 
@@ -471,11 +471,13 @@ callers SHOULD treat a load failure as fatal for that world instance.
 ### 7.4 RNG state and bundle
 
 `ScriptEngine::SaveRandomStreams()` writes `VRS1` version 1 with sorted modern
-and legacy stream names and 32-bit states. `SaveHeadlessState()` combines
-`VANGERS_HEADLESS`, `VSS1` and `VRS1` into `VHLS1` v1 and
-`LoadHeadlessState()` restores all three. `script_headless_save` verifies the
-bundle is byte-identical across fresh runs and that a restored session continues
-the same RNG/order sequence.
+and legacy stream names and 32-bit states. `ScriptEngine::SaveRuntimeState()`
+writes `VTS1` with the engine tick baseline and named timer/subscription
+records. `SaveHeadlessState()` combines `VANGERS_HEADLESS`, `VSS1`, `VRS1` and
+`VTS1` into `VHLS1` v1 and `LoadHeadlessState()` restores them. The runtime
+section is optional for backward compatibility; old three-section bundles load
+normally. `script_headless_save` verifies byte-identical bundles, continued RNG
+order and a restored named timer.
 
 ## 8. Determinism and replay
 

@@ -105,6 +105,14 @@ class ScriptEngine {
 	bool SaveRandomStreams(std::string *data, std::string *error = nullptr) const;
 	bool LoadRandomStreams(std::string_view data, std::string *error = nullptr);
 
+	// Serializes named timer schedules and named event subscriptions in a VTS1
+	// container. Timers store their remaining tick distance, so the state is
+	// independent of the absolute tick of the save. On load, a script must have
+	// re-registered the same names; unmatched records are ignored because
+	// callbacks cannot be serialized.
+	bool SaveRuntimeState(std::string *data, std::string *error = nullptr) const;
+	bool LoadRuntimeState(std::string_view data, std::string *error = nullptr);
+
 	// Serializes the data registered through `vangers.save` (primitives and
 	// nested tables only). Functions, userdata and threads are rejected.
 	bool SaveState(std::string *data, std::string *error = nullptr);

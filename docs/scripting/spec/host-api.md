@@ -205,7 +205,7 @@ rejections appear in `vangers.game.command.results()`, not in the flush result.
 
 | Function | Returns | Description |
 | --- | --- | --- |
-| `vangers.events.on(name, callback)` | nothing | subscribe a function |
+| `vangers.events.on(name, callback[, id])` | nothing | subscribe a function with an optional stable id |
 | `vangers.events.clear([name])` | nothing | remove one event or all events |
 
 ### Rules
@@ -218,7 +218,11 @@ rejections appear in `vangers.game.command.results()`, not in the flush result.
 - There is no unsubscribe-by-handle. Use `clear(name)` to remove every
   subscriber of that event, or `clear()` to remove all subscriptions.
 - An event with no subscribers succeeds without doing anything.
-- Subscription state is not saved and does not survive a VM restart.
+- An optional `id` is a stable 1..64 byte name without NUL. Ids are unique
+  per VM and are persisted as metadata by `VTS1`; the callback itself is never
+  serialized. A script must re-register the same id during initialization to
+  keep the subscription.
+- Anonymous subscriptions are not saved.
 - `ScriptHost::ReloadAll()` and `ScriptEngine::ClearEventSubscriptions()` remove
   all subscriptions; reloaded modules must register again.
 
@@ -291,8 +295,8 @@ end)
 
 | Function | Returns | Description |
 | --- | --- | --- |
-| `vangers.timer.after(delay, callback)` | integer id | run once after `delay` ticks |
-| `vangers.timer.every(delay, callback)` | integer id | run every `delay` ticks |
+| `vangers.timer.after(delay, callback[, name])` | integer id | run once after `delay` ticks |
+| `vangers.timer.every(delay, callback[, name])` | integer id | run every `delay` ticks |
 | `vangers.timer.cancel(id)` | nothing | cancel a timer by id |
 
 ### Rules
@@ -313,9 +317,13 @@ end)
 - `cancel` on an unknown id is a no-op.
 - If multiple timers are due and one fails, the remaining due timers still run;
   the first error is reported to the host.
-- Timers are not saved. Re-register them when a session restarts or a module
-  reloads.
-- Timer ids are VM-local and must not be persisted as stable identifiers.
+- An optional `name` is a stable 1..64 byte identifier without NUL, unique per
+  VM. Named timers are saved in the `VTS1` runtime container with their
+  remaining delay and interval. On load, a timer registered with the same name
+  adopts the saved schedule, including when registration happens after the
+  state load. Anonymous timers are not saved.
+- Timer ids are VM-local and must not be persisted as stable identifiers; use
+  names for persistence.
 
 Example:
 
@@ -331,10 +339,9 @@ end)
 vangers.timer.cancel(poll)
 ```
 
-Timers advance only when the host drives the timer scheduler. In the live
-bridge and `ScriptHost::Tick` this happens automatically before events. A tool
-that calls `HeadlessWorld::Tick` directly MUST also call
-`ScriptEngine::UpdateTimers` if scripts use timers.
+Timers advance only when the host drives the timer scheduler. The live bridge,
+`HeadlessWorld::Tick` and `ScriptHost::Tick` do this automatically before
+events through `GameplayHooks::OnTickStart`/`ScriptEngine::UpdateTimers`.
 
 ## `vangers.rng`
 
@@ -561,6 +568,38 @@ Serialized values use one-byte tags:
 
 Table keys use the `S` or `I` encoding only. Entries are sorted by their
 encoded key bytes before writing; the format is deterministic for equal data.
+
+### Runtime state `VTS1`
+
+`ScriptEngine::SaveRuntimeState` writes named timers and named subscriptions in
+a separate deterministic container:
+
+```text
+"VTS1"                 4-byte magic
+uint32 version         currently 1
+uint64 base_tick       engine tick at save time
+uint32 timer_count
+  uint32 name_len, bytes
+  uint8  repeating
+  uint64 interval
+  uint64 remaining     ticks from base_tick to next fire
+uint32 subscription_count
+  uint32 event_len, bytes
+  uint32 name_len, bytes
+```
+
+- `base_tick` restores the engine's tick baseline, so a save taken at tick `T`
+  does not fire a timer early after loading.
+- Named timers are sorted by name. On load, a matching registered timer adopts
+  `base_tick + remaining`, `interval` and `repeating`. If the script has not
+  registered the timer yet, the record is kept pending and applied when a timer
+  with that name is created.
+- Subscription records are metadata only: callback functions cannot be
+  serialized. Scripts must re-register the same event/id pair; unmatched records
+  are ignored.
+- Unnamed timers and subscriptions are not written.
+- The live `VLS1` blob and the headless `VHLS1` bundle append this container as
+  an optional section. Old saves without `VTS1` load normally.
 
 ### Versioned records and migrations
 

@@ -18,6 +18,12 @@ class GameplayHooks {
   public:
 	virtual ~GameplayHooks() = default;
 
+	// Hosts without timers can keep the default no-op.
+	virtual bool OnTickStart(std::uint64_t tick, std::string *error) {
+		(void)tick;
+		(void)error;
+		return true;
+	}
 	virtual bool OnEntityTick(EntityHandle entity, std::uint64_t tick, std::string *error) = 0;
 	virtual bool OnGameEvent(std::string_view event, std::uint64_t tick, std::string *error) = 0;
 };
@@ -26,6 +32,8 @@ class LuaGameplayHooks: public GameplayHooks {
   public:
 	explicit LuaGameplayHooks(ScriptEngine &engine);
 
+	// Advances script timers before entity/world events for the tick.
+	bool OnTickStart(std::uint64_t tick, std::string *error) override;
 	bool OnEntityTick(EntityHandle entity, std::uint64_t tick, std::string *error) override;
 	bool OnGameEvent(std::string_view event, std::uint64_t tick, std::string *error) override;
 

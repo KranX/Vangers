@@ -235,7 +235,7 @@ Rules:
 | SAVE-02 | Headless world save `VANGERS_HEADLESS 5` | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | SAVE-03 | Schema/version hooks and migration callbacks | `[x]` | none | `vangers.save` schema | `script_save_schema` | 2/4 |
 | SAVE-04 | Automatic RNG stream state in save/replay | `[x]` | `VRS1` engine container; `VHLS1` headless bundle; live `VLS1` | headless/live save integration | `script_engine`, `script_headless_save`, `script_live_session` | 2/4 |
-| SAVE-05 | Timer/subscription persistence | `[ ]` | none | save schema | planned | 2 |
+| SAVE-05 | Timer/subscription persistence | `[x]` | named timers/subscriptions | `VTS1` runtime state | `script_runtime_state`, `script_live_session`, `script_headless_save` | 2 |
 | SAVE-06 | Live script state persistence | `[x]` | `VLS1` save-table blob in `ascr_fnc.cpp` | `vangers.save` round-trip | `script_live_session` | 4/7 |
 | SAVE-07 | Replay metadata: API version, script hash, seed | `[ ]` | none | replay harness | planned | 2/7 |
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **77 done**, **26 partial**, **80
+At the snapshot date the checklist has **78 done**, **26 partial**, **79
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -338,10 +338,10 @@ change.
   manifests with API checks, live hot reload, live snapshots/item
   commands/trade/stage with live shop stock/stage and item/mech restock, mech
   slot/stock display, bunch stage advance, headless same-world neighbor
-  queries, live and headless mech trade,
-  energy/oxygen commands, off-screen NPC universe travel/town orders, live replay state
-  hashes, live script/RNG save-load, automatic headless RNG bundles, 1000-NPC
-  replay/p99 harness, basic tests;
+  queries, live and headless mech trade, energy/oxygen commands, off-screen NPC
+  universe travel/town orders, live replay state hashes, live script/RNG
+  save-load, automatic headless RNG bundles, named timer/subscription `VTS1`
+  persistence, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots,
   persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

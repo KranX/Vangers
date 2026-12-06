@@ -30,16 +30,30 @@ struct EngineState {
 	bool executing = false;
 	std::uint64_t current_instructions = 0;
 	std::uint64_t tick = 0;
-	std::unordered_map<std::string, std::vector<int>> subscriptions;
+
+	struct Subscription {
+		int reference = LUA_NOREF;
+		std::string name;
+	};
+
+	std::unordered_map<std::string, std::vector<Subscription>> subscriptions;
 
 	struct Timer {
 		std::uint64_t next_tick = 0;
 		std::uint64_t interval = 0;
 		int reference = LUA_NOREF;
 		bool repeating = false;
+		std::string name;
+	};
+
+	struct PendingTimer {
+		std::uint64_t next_tick = 0;
+		std::uint64_t interval = 0;
+		bool repeating = false;
 	};
 
 	std::unordered_map<int, Timer> timers;
+	std::unordered_map<std::string, PendingTimer> pending_timers;
 	int next_timer_id = 1;
 
 	std::unordered_map<std::string, std::uint32_t> rng_streams;
@@ -184,9 +198,38 @@ int EventOn(lua_State *L) {
 	const char *name = luaL_checklstring(L, 1, &length);
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 
+	const char *raw_subscription_name = nullptr;
+	std::size_t subscription_name_length = 0;
+	if (lua_gettop(L) >= 3 && !lua_isnil(L, 3)) {
+		raw_subscription_name = luaL_checklstring(L, 3, &subscription_name_length);
+		if (subscription_name_length == 0 || subscription_name_length > 64 ||
+			std::memchr(raw_subscription_name, '\0', subscription_name_length) != nullptr) {
+			return luaL_error(L, "subscription name must be 1..64 bytes without NUL");
+		}
+		for (const auto &entry : state->subscriptions) {
+			for (const EngineState::Subscription &subscription : entry.second) {
+				if (subscription.name.size() == subscription_name_length &&
+					std::memcmp(
+						subscription.name.data(),
+						raw_subscription_name,
+						subscription_name_length
+					) == 0) {
+					return luaL_error(L, "subscription name already exists");
+				}
+			}
+		}
+	}
+
 	lua_pushvalue(L, 2);
 	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
-	state->subscriptions[std::string(name, length)].push_back(reference);
+
+	std::string subscription_name;
+	if (raw_subscription_name != nullptr) {
+		subscription_name.assign(raw_subscription_name, subscription_name_length);
+	}
+	state->subscriptions[std::string(name, length)].push_back(
+		EngineState::Subscription{reference, std::move(subscription_name)}
+	);
 	return 0;
 }
 
@@ -198,8 +241,8 @@ int EventClear(lua_State *L) {
 
 	if (lua_gettop(L) == 0) {
 		for (auto &entry : state->subscriptions) {
-			for (int reference : entry.second) {
-				luaL_unref(L, LUA_REGISTRYINDEX, reference);
+			for (EngineState::Subscription &subscription : entry.second) {
+				luaL_unref(L, LUA_REGISTRYINDEX, subscription.reference);
 			}
 		}
 		state->subscriptions.clear();
@@ -210,8 +253,8 @@ int EventClear(lua_State *L) {
 	const char *name = luaL_checklstring(L, 1, &length);
 	const auto found = state->subscriptions.find(std::string(name, length));
 	if (found != state->subscriptions.end()) {
-		for (int reference : found->second) {
-			luaL_unref(L, LUA_REGISTRYINDEX, reference);
+		for (EngineState::Subscription &subscription : found->second) {
+			luaL_unref(L, LUA_REGISTRYINDEX, subscription.reference);
 		}
 		state->subscriptions.erase(found);
 	}
@@ -230,6 +273,26 @@ int AddTimer(lua_State *L, bool repeating) {
 	}
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 
+	const char *raw_timer_name = nullptr;
+	std::size_t timer_name_length = 0;
+	if (lua_gettop(L) >= 3 && !lua_isnil(L, 3)) {
+		raw_timer_name = luaL_checklstring(L, 3, &timer_name_length);
+		if (timer_name_length == 0 || timer_name_length > 64 ||
+			std::memchr(raw_timer_name, '\0', timer_name_length) != nullptr) {
+			return luaL_error(L, "timer name must be 1..64 bytes without NUL");
+		}
+		for (const auto &entry : state->timers) {
+			if (entry.second.name.size() == timer_name_length &&
+				std::memcmp(
+					entry.second.name.data(),
+					raw_timer_name,
+					timer_name_length
+				) == 0) {
+				return luaL_error(L, "timer name already exists");
+			}
+		}
+	}
+
 	lua_pushvalue(L, 2);
 	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
 
@@ -244,6 +307,18 @@ int AddTimer(lua_State *L, bool repeating) {
 	timer.interval = static_cast<std::uint64_t>(delay);
 	timer.reference = reference;
 	timer.repeating = repeating;
+	if (raw_timer_name != nullptr) {
+		timer.name.assign(raw_timer_name, timer_name_length);
+	}
+	if (!timer.name.empty()) {
+		const auto pending = state->pending_timers.find(timer.name);
+		if (pending != state->pending_timers.end()) {
+			timer.next_tick = pending->second.next_tick;
+			timer.interval = pending->second.interval;
+			timer.repeating = pending->second.repeating;
+			state->pending_timers.erase(pending);
+		}
+	}
 	state->timers.emplace(id, timer);
 
 	lua_pushinteger(L, id);
@@ -1066,6 +1141,7 @@ bool ScriptEngine::Initialize(std::string *error) {
 		return true;
 	}
 
+	impl_->pending_timers.clear();
 	impl_->L = lua_newstate(&ScriptAllocator, impl_.get());
 	if (impl_->L == nullptr) {
 		if (error != nullptr) {
@@ -1197,6 +1273,7 @@ void ScriptEngine::Shutdown() {
 	impl_->executing = false;
 	impl_->current_instructions = 0;
 	impl_->tick = 0;
+	impl_->pending_timers.clear();
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
 	impl_->stats.memory_used = 0;
@@ -1350,8 +1427,8 @@ bool ScriptEngine::EmitImpl(
 
 	bool all_ok = true;
 	std::string first_error;
-	for (int reference : found->second) {
-		lua_rawgeti(L, LUA_REGISTRYINDEX, reference);
+	for (const EngineState::Subscription &subscription : found->second) {
+		lua_rawgeti(L, LUA_REGISTRYINDEX, subscription.reference);
 		if (!lua_isfunction(L, -1)) {
 			lua_pop(L, 1);
 			continue;
@@ -1377,8 +1454,8 @@ bool ScriptEngine::EmitImpl(
 void ScriptEngine::ClearEventSubscriptions() {
 	if (impl_->L != nullptr) {
 		for (auto &entry : impl_->subscriptions) {
-			for (int reference : entry.second) {
-				luaL_unref(impl_->L, LUA_REGISTRYINDEX, reference);
+			for (EngineState::Subscription &subscription : entry.second) {
+				luaL_unref(impl_->L, LUA_REGISTRYINDEX, subscription.reference);
 			}
 		}
 	}
@@ -1595,6 +1672,194 @@ bool ScriptEngine::LoadRandomStreams(std::string_view data, std::string *error) 
 
 	impl_->rng_streams = std::move(modern);
 	impl_->legacy_rng_streams = std::move(legacy);
+	return true;
+}
+
+bool ScriptEngine::SaveRuntimeState(std::string *data, std::string *error) const {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "runtime state output is null";
+		}
+		return false;
+	}
+
+	std::vector<const EngineState::Timer *> timers;
+	timers.reserve(impl_->timers.size());
+	for (const auto &entry : impl_->timers) {
+		if (!entry.second.name.empty()) {
+			timers.push_back(&entry.second);
+		}
+	}
+	std::sort(
+		timers.begin(),
+		timers.end(),
+		[](const EngineState::Timer *left, const EngineState::Timer *right) {
+			return left->name < right->name;
+		}
+	);
+
+	struct NamedSubscription {
+		std::string event;
+		std::string name;
+	};
+	std::vector<NamedSubscription> subscriptions;
+	for (const auto &entry : impl_->subscriptions) {
+		for (const EngineState::Subscription &subscription : entry.second) {
+			if (!subscription.name.empty()) {
+				subscriptions.push_back({entry.first, subscription.name});
+			}
+		}
+	}
+	std::sort(
+		subscriptions.begin(),
+		subscriptions.end(),
+		[](const NamedSubscription &left, const NamedSubscription &right) {
+			return left.name == right.name ? left.event < right.event
+										   : left.name < right.name;
+		}
+	);
+
+	data->clear();
+	data->append("VTS1", 4);
+	AppendU32(*data, 1);
+	AppendU64(*data, impl_->tick);
+	AppendU32(*data, static_cast<std::uint32_t>(timers.size()));
+	for (const EngineState::Timer *timer : timers) {
+		AppendU32(*data, static_cast<std::uint32_t>(timer->name.size()));
+		data->append(timer->name);
+		AppendByte(*data, timer->repeating ? 1 : 0);
+		AppendU64(*data, timer->interval);
+		const std::uint64_t remaining =
+			timer->next_tick > impl_->tick ? timer->next_tick - impl_->tick : 0;
+		AppendU64(*data, remaining);
+	}
+	AppendU32(*data, static_cast<std::uint32_t>(subscriptions.size()));
+	for (const NamedSubscription &subscription : subscriptions) {
+		AppendU32(*data, static_cast<std::uint32_t>(subscription.event.size()));
+		data->append(subscription.event);
+		AppendU32(*data, static_cast<std::uint32_t>(subscription.name.size()));
+		data->append(subscription.name);
+	}
+	return true;
+}
+
+bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
+	constexpr std::uint32_t kMaxRuntimeRecords = 100000;
+
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data.size() < 20) {
+		if (error != nullptr) {
+			*error = "runtime state is truncated";
+		}
+		return false;
+	}
+	if (std::memcmp(data.data(), "VTS1", 4) != 0) {
+		if (error != nullptr) {
+			*error = "runtime state has an unknown magic";
+		}
+		return false;
+	}
+
+	StateReader reader{data.data(), data.size()};
+	reader.offset = 4;
+	std::uint32_t version = 0;
+	std::uint64_t base_tick = 0;
+	if (!reader.ReadU32(&version) || version != 1 || !reader.ReadU64(&base_tick)) {
+		if (error != nullptr) {
+			*error = "runtime state has an unsupported version";
+		}
+		return false;
+	}
+	impl_->tick = base_tick;
+
+	std::uint32_t timer_count = 0;
+	if (!reader.ReadU32(&timer_count) || timer_count > kMaxRuntimeRecords) {
+		if (error != nullptr) {
+			*error = "runtime state is malformed";
+		}
+		return false;
+	}
+	std::unordered_set<std::string> timer_names;
+	for (std::uint32_t i = 0; i < timer_count; ++i) {
+		std::string name;
+		std::uint8_t repeating = 0;
+		std::uint64_t interval = 0;
+		std::uint64_t remaining = 0;
+		if (!reader.ReadString(&name) || name.empty() || name.size() > 64 ||
+			!reader.ReadByte(&repeating) || repeating > 1 ||
+			!reader.ReadU64(&interval) || !reader.ReadU64(&remaining) ||
+			!timer_names.insert(name).second) {
+			if (error != nullptr) {
+				*error = "runtime state is malformed";
+			}
+			return false;
+		}
+		if (remaining > UINT64_MAX - impl_->tick) {
+			if (error != nullptr) {
+				*error = "runtime timer state is out of range";
+			}
+			return false;
+		}
+		bool matched = false;
+		for (auto &entry : impl_->timers) {
+			if (entry.second.name == name) {
+				entry.second.next_tick = impl_->tick + remaining;
+				entry.second.interval = interval;
+				entry.second.repeating = repeating != 0;
+				matched = true;
+				break;
+			}
+		}
+		if (!matched) {
+			impl_->pending_timers[name] = EngineState::PendingTimer{
+				impl_->tick + remaining,
+				interval,
+				repeating != 0,
+			};
+		}
+	}
+
+	std::uint32_t subscription_count = 0;
+	if (!reader.ReadU32(&subscription_count) ||
+		subscription_count > kMaxRuntimeRecords) {
+		if (error != nullptr) {
+			*error = "runtime state is malformed";
+		}
+		return false;
+	}
+	std::unordered_set<std::string> subscription_names;
+	for (std::uint32_t i = 0; i < subscription_count; ++i) {
+		std::string event;
+		std::string name;
+		if (!reader.ReadString(&event) || event.empty() ||
+			!reader.ReadString(&name) || name.empty() || name.size() > 64 ||
+			!subscription_names.insert(name).second) {
+			if (error != nullptr) {
+				*error = "runtime state is malformed";
+			}
+			return false;
+		}
+		// Callback functions cannot be serialized. A matching named
+		// subscription registered during script initialization is kept as-is;
+		// missing records are intentionally ignored.
+	}
+	if (reader.offset != data.size()) {
+		if (error != nullptr) {
+			*error = "runtime state has trailing data";
+		}
+		return false;
+	}
 	return true;
 }
 

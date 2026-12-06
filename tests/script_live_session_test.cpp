@@ -540,12 +540,34 @@ int main() {
 		),
 		"seed live persistence rng"
 	);
+	Check(
+		Load(
+			engine,
+			"persisted_timer_ticks = 0\n"
+			"vangers.timer.after(5, function()\n"
+			"  persisted_timer_ticks = persisted_timer_ticks + 1\n"
+			"end, 'persist_live')",
+			"live persistence timer"
+		),
+		"register live persistence timer"
+	);
 	std::string script_state;
 	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
 	Check(!script_state.empty(), "live script state is not empty");
 
 	LiveScriptSession restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(restored.Initialize(&error), "initialize restored live session", error);
+	Check(
+		Load(
+			restored.Engine(),
+			"persisted_timer_ticks = 0\n"
+			"vangers.timer.after(100, function()\n"
+			"  persisted_timer_ticks = persisted_timer_ticks + 1\n"
+			"end, 'persist_live')",
+			"restored live persistence timer"
+		),
+		"re-register restored live timer"
+	);
 	Check(restored.LoadScriptState(script_state, &error), "load live script state", error);
 	Check(
 		NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20),
@@ -584,6 +606,18 @@ int main() {
 		"restored rng continues the sequence",
 		std::to_string(original_next) + " != " + std::to_string(restored_next)
 	);
+
+	Check(restored.Tick(24, &error), "restored tick 24", error);
+	Check(
+		NumberIs(restored.Engine(), "persisted_timer_ticks", 0),
+		"restored live timer waits"
+	);
+	Check(restored.Tick(25, &error), "restored tick 25", error);
+	Check(
+		NumberIs(restored.Engine(), "persisted_timer_ticks", 1),
+		"restored live timer fires on schedule"
+	);
+
 	error.clear();
 	Check(!restored.LoadScriptState("not a live state", &error), "bad live state fails");
 	Check(!error.empty(), "bad live state error", error);

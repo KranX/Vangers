@@ -735,7 +735,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
-	if (!engine_.UpdateTimers(tick, error)) {
+	if (!hooks_->OnTickStart(tick, error)) {
 		return false;
 	}
 	for (const auto &actor : actors_) {
@@ -822,7 +822,9 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 
 	std::string values;
 	std::string streams;
-	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error)) {
+	std::string runtime;
+	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error) ||
+		!engine_.SaveRuntimeState(&runtime, error)) {
 		return false;
 	}
 
@@ -831,6 +833,8 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	data->append(values);
 	AppendU32(*data, static_cast<std::uint32_t>(streams.size()));
 	data->append(streams);
+	AppendU32(*data, static_cast<std::uint32_t>(runtime.size()));
+	data->append(runtime);
 	return true;
 }
 
@@ -863,6 +867,20 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 	}
 	const std::string_view streams = data.substr(offset, streams_size);
 	offset += streams_size;
+
+	std::string_view runtime;
+	if (offset < data.size()) {
+		std::uint32_t runtime_size = 0;
+		if (!ReadU32(data, &offset, &runtime_size) ||
+			runtime_size > data.size() - offset) {
+			if (error != nullptr) {
+				*error = "live script state is truncated";
+			}
+			return false;
+		}
+		runtime = data.substr(offset, runtime_size);
+		offset += runtime_size;
+	}
 	if (offset != data.size()) {
 		if (error != nullptr) {
 			*error = "live script state has trailing data";
@@ -875,7 +893,13 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 	if (!engine_.LoadRandomStreams(streams, error)) {
 		return false;
 	}
-	return engine_.LoadState(values, error);
+	if (!engine_.LoadState(values, error)) {
+		return false;
+	}
+	if (!runtime.empty() && !engine_.LoadRuntimeState(runtime, error)) {
+		return false;
+	}
+	return true;
 }
 
 bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::string *error) {
