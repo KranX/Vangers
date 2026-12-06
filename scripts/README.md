@@ -57,6 +57,7 @@ scripts/
   console helpers on top of `vangers.diagnostics`.
 - `core/save_schema.lua` - registered save schema versions and one-step
   migrations over `vangers.save`.
+- `universe/bunch.lua` - next available bunch stage selection.
 - `headless/scenario.lua` — movement, enter-town and purchase scenario for the
   headless harness.
 - `headless/replay.lua` — RNG draw order and RNG-driven order replay scenario.

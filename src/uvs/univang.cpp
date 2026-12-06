@@ -40,6 +40,7 @@
 #include "../3d/3d_math.h"
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
+#include "../core/bunch_rules.h"
 #include "../core/mech_trade.h"
 #include "../core/reward_rules.h"
 #include "../core/trade_rules.h"
@@ -4452,7 +4453,6 @@ void uvsBunch::Quant(void) {
 		cv = mv + 1;
 
 	if (cv >= mv) {
-		int _i = 0;
 		uvsWorld *pw = Pescave->Pworld;
 		pw->updateResource();
 		cv -= mv;
@@ -4460,30 +4460,27 @@ void uvsBunch::Quant(void) {
 		if (cycleTable[currentStage].Pgame && !NetworkON)
 			end_game();
 
-		if (++currentStage == cycleN)
+		const int next = vangers::core::NextAvailableStage(
+			currentStage, cycleN, [this](int stage) {
+				return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+			}
+		);
+		if (next < 0) {
+			status = UVS_BUNCH_STATUS::UNABLE;
 			currentStage = 0;
-
-		while (cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-			if (++currentStage == cycleN)
-				currentStage = 0;
-
-			_i++;
-			if (_i > cycleN) {
-				status = UVS_BUNCH_STATUS::UNABLE;
-				currentStage = 0;
-				// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
-				if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-					uvsCurrentCycle = 0;
-					uvsCurrentWorldUnable = 1;
-				}
+			// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
+			if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
+				uvsCurrentCycle = 0;
+				uvsCurrentWorldUnable = 1;
+			}
 
 #ifdef STAND_REPORT
-				stand < ConTimer.GetTime();
-				stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
+			stand < ConTimer.GetTime();
+			stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
 #endif
-				return;
-			}
+			return;
 		}
+		currentStage = next;
 
 		uvsChangeGoodsInList(Pescave->Pworld->gIndex);
 
@@ -4508,31 +4505,24 @@ void uvsBunch::Quant(void) {
 }
 
 int uvsBunch::nextCycle(void) {
-	int i = currentStage + 1;
-	int _i = 0;
-
 	if (status == UVS_BUNCH_STATUS::UNABLE)
 		return -1;
 
-	if (i == cycleN)
-		i = 0;
-
-	while (cycleTable[i].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		if (++i == cycleN)
-			i = 0;
-
-		_i++;
-		if (_i > cycleN) {
-			status = UVS_BUNCH_STATUS::UNABLE;
-			currentStage = 0;
-			if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 1;
-			}
-			return -1;
+	const int next = vangers::core::NextAvailableStage(
+		currentStage, cycleN, [this](int stage) {
+			return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
 		}
-	} //  end while
-	return i;
+	);
+	if (next < 0) {
+		status = UVS_BUNCH_STATUS::UNABLE;
+		currentStage = 0;
+		if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
+			uvsCurrentCycle = 0;
+			uvsCurrentWorldUnable = 1;
+		}
+		return -1;
+	}
+	return next;
 }
 
 uvsDolly::uvsDolly(uvsWorld *pw, int biosInd) {

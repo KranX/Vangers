@@ -106,7 +106,7 @@ Rules:
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
-| UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | live stage tests | 4/5 |
+| UNI-07 | Full Lua bunch state machine and cycle logic | `[~]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` | `script_bunch_shadow`, live stage tests | 4/5 |
 | UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
@@ -335,10 +335,10 @@ change.
   install rules, reward/rating rules, item effect timers, trap impulse rules,
   versioned save schemas/migrations, Lua diagnostics/profiler, deterministic
   module loader and manifests, live snapshots/item commands/trade/stage with
-  live shop stock/stage, live and headless mech trade, energy/oxygen commands,
-  off-screen NPC universe travel/town orders, live replay state hashes, live
-  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
-  harness, basic tests;
+  live shop stock/stage, bunch stage advance, live and headless mech trade,
+  energy/oxygen commands, off-screen NPC universe travel/town orders, live
+  replay state hashes, live script/RNG save-load, automatic headless RNG
+  bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,
