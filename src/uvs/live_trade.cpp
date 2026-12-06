@@ -81,6 +81,23 @@ void CollectUsedSlots(uvsActInt *head, int used[4]) {
 	}
 }
 
+uvsActInt *FindMech(uvsActInt *head, int mech_type) {
+	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
+		if (entry->type == mech_type) {
+			return entry;
+		}
+	}
+	return nullptr;
+}
+
+int CountMechs(uvsActInt *head) {
+	int count = 0;
+	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
+		++count;
+	}
+	return count;
+}
+
 bool BuyFits(int mech_type, uvsActInt *player_items, int item_size, int count) {
 	if (mech_type < 0 || mech_type >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
 		uvsMechosTable[mech_type] == nullptr) {
@@ -233,6 +250,125 @@ bool SellItems(
 
 	if (result != nullptr) {
 		result->total_price = total;
+		result->new_credits = static_cast<int>(new_credits);
+	}
+	return true;
+}
+
+bool BuyMech(
+	uvsActInt *&shop_mechs,
+	uvsActInt *&player_mechs,
+	int mech_type,
+	int credits,
+	TradeResult *result,
+	std::string *error
+) {
+	if (mech_type < 0) {
+		if (error != nullptr) {
+			*error = "unknown mech type";
+		}
+		return false;
+	}
+	if (CountMechs(player_mechs) > 1) {
+		if (error != nullptr) {
+			*error = "the live player owns more than one mech";
+		}
+		return false;
+	}
+
+	uvsActInt *purchased = FindMech(shop_mechs, mech_type);
+	if (purchased == nullptr) {
+		if (error != nullptr) {
+			*error = "the shop does not offer this mech";
+		}
+		return false;
+	}
+	if (purchased->price <= 0) {
+		if (error != nullptr) {
+			*error = "shop mech has no valid price";
+		}
+		return false;
+	}
+	if (credits < purchased->price) {
+		if (error != nullptr) {
+			*error = "not enough credits";
+		}
+		return false;
+	}
+
+	UnlinkActInt(shop_mechs, purchased);
+	if (player_mechs != nullptr) {
+		uvsActInt *traded_in = player_mechs;
+		UnlinkActInt(player_mechs, traded_in);
+		LinkActInt(shop_mechs, traded_in);
+	}
+	LinkActInt(player_mechs, purchased);
+	player_mechs = purchased;
+
+	if (result != nullptr) {
+		result->total_price = purchased->price;
+		result->new_credits = credits - purchased->price;
+	}
+	return true;
+}
+
+bool SellMech(
+	uvsActInt *&shop_mechs,
+	uvsActInt *&player_mechs,
+	int mech_type,
+	int replacement_type,
+	int credits,
+	TradeResult *result,
+	std::string *error
+) {
+	if (mech_type < 0 || replacement_type < 0) {
+		if (error != nullptr) {
+			*error = "unknown mech type";
+		}
+		return false;
+	}
+	if (CountMechs(player_mechs) != 1 || player_mechs == nullptr) {
+		if (error != nullptr) {
+			*error = "the live player does not have exactly one mech";
+		}
+		return false;
+	}
+	if (player_mechs->type != mech_type) {
+		if (error != nullptr) {
+			*error = "the live player does not own this mech";
+		}
+		return false;
+	}
+	if (player_mechs->sell_price < 0) {
+		if (error != nullptr) {
+			*error = "shop mech has an invalid sell price";
+		}
+		return false;
+	}
+
+	const long long new_credits =
+		static_cast<long long>(credits) + static_cast<long long>(player_mechs->sell_price);
+	if (new_credits < 0 || new_credits > 2000000000LL) {
+		if (error != nullptr) {
+			*error = "credit total is out of range";
+		}
+		return false;
+	}
+
+	uvsActInt *sold = player_mechs;
+	UnlinkActInt(player_mechs, sold);
+	LinkActInt(shop_mechs, sold);
+
+	uvsActInt *replacement = new uvsActInt;
+	replacement->type = replacement_type;
+	replacement->price = 1;
+	replacement->sell_price = 1;
+	replacement->param1 = sold->param1;
+	replacement->param2 = sold->param2;
+	LinkActInt(player_mechs, replacement);
+
+	if (result != nullptr) {
+		result->total_price = sold->sell_price;
 		result->new_credits = static_cast<int>(new_credits);
 	}
 	return true;

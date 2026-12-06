@@ -221,6 +221,34 @@ vangers::script::LiveShop CollectShop() {
 			}
 		);
 	}
+
+	auto collect_mechs = [&shop](uvsActInt *head, bool owned) {
+		bool first = true;
+		for (uvsActInt *entry = head; entry != nullptr;
+			entry = static_cast<uvsActInt *>(entry->next)) {
+			const char *name = vangers::uvs::PreparedMechName(entry->type);
+			if (name == nullptr) {
+				continue;
+			}
+			vangers::script::LiveShopMech mech;
+			mech.name = name;
+			mech.type = entry->type;
+			mech.price = entry->price;
+			mech.sell_price = entry->sell_price;
+			mech.variant = vangers::uvs::PreparedMechVariant(entry->type);
+			mech.param1 = entry->param1;
+			mech.param2 = entry->param2;
+			mech.current = owned && first;
+			first = false;
+			if (owned) {
+				shop.owned_mechs.push_back(std::move(mech));
+			} else {
+				shop.mechs.push_back(std::move(mech));
+			}
+		}
+	};
+	collect_mechs(GMechos, false);
+	collect_mechs(GGamerMechos, true);
 	return shop;
 }
 
@@ -251,6 +279,10 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::BuyFromShop(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::Sell:
 			return vangers::uvs::SellToShop(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::BuyMech:
+			return vangers::uvs::BuyMechFromShop(vanger, command.mech, error);
+		case vangers::script::LiveCommandType::SellMech:
+			return vangers::uvs::SellMechToShop(vanger, command.mech, error);
 		case vangers::script::LiveCommandType::SetStage:
 			return vangers::uvs::SetTownStage(vanger, command.count, error);
 		case vangers::script::LiveCommandType::Move:

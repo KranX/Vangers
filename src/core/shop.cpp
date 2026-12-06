@@ -50,6 +50,37 @@ bool Shop::AddItem(
 	return true;
 }
 
+bool Shop::AddMech(
+	std::string mech,
+	ShopPrice price,
+	int stock,
+	int variant,
+	std::string *error
+) {
+	if (mech.empty()) {
+		return Fail(error, "shop mech name is empty");
+	}
+	if (price.buy < 0 || price.sell < 0) {
+		return Fail(error, "shop mech price is negative");
+	}
+	if (stock < -1) {
+		return Fail(error, "shop mech stock is invalid");
+	}
+	if (variant < 0 || variant > 3) {
+		return Fail(error, "shop mech variant is invalid");
+	}
+	if (mechs_.find(mech) != mechs_.end()) {
+		return Fail(error, "duplicate shop mech: " + mech);
+	}
+
+	ShopMech shop_mech;
+	shop_mech.price = price;
+	shop_mech.stock = stock;
+	shop_mech.variant = variant;
+	mechs_.emplace(std::move(mech), shop_mech);
+	return true;
+}
+
 bool Shop::SetStock(std::string_view item, int stock, std::string *error) {
 	if (stock < -1) {
 		return Fail(error, "shop stock is invalid");
@@ -59,6 +90,18 @@ bool Shop::SetStock(std::string_view item, int stock, std::string *error) {
 		return Fail(error, "unknown shop item: " + std::string(item));
 	}
 	shop_item->stock = stock;
+	return true;
+}
+
+bool Shop::SetMechStock(std::string_view mech, int stock, std::string *error) {
+	if (stock < -1) {
+		return Fail(error, "shop mech stock is invalid");
+	}
+	ShopMech *shop_mech = FindMechMutable(mech);
+	if (shop_mech == nullptr) {
+		return Fail(error, "unknown shop mech: " + std::string(mech));
+	}
+	shop_mech->stock = stock;
 	return true;
 }
 
@@ -88,9 +131,19 @@ const ShopItem *Shop::FindItem(std::string_view item) const {
 	return found == items_.end() ? nullptr : &found->second;
 }
 
+const ShopMech *Shop::FindMech(std::string_view mech) const {
+	const auto found = mechs_.find(std::string(mech));
+	return found == mechs_.end() ? nullptr : &found->second;
+}
+
 ShopItem *Shop::FindItemMutable(std::string_view item) {
 	const auto found = items_.find(std::string(item));
 	return found == items_.end() ? nullptr : &found->second;
+}
+
+ShopMech *Shop::FindMechMutable(std::string_view mech) {
+	const auto found = mechs_.find(std::string(mech));
+	return found == mechs_.end() ? nullptr : &found->second;
 }
 
 void Shop::SetCycleStage(int stage) {
@@ -197,6 +250,73 @@ bool Shop::Sell(
 		shop_item->stock += count;
 	}
 	*credits += static_cast<int>(total);
+	return true;
+}
+
+bool Shop::BuyMech(
+	std::string_view mech,
+	int *credits,
+	std::string *current_mech,
+	std::string *error
+) {
+	if (credits == nullptr || current_mech == nullptr) {
+		return Fail(error, "mech transaction has no target");
+	}
+
+	ShopMech *shop_mech = FindMechMutable(mech);
+	if (shop_mech == nullptr) {
+		return Fail(error, "unknown shop mech: " + std::string(mech));
+	}
+	if (shop_mech->price.buy <= 0) {
+		return Fail(error, "shop mech has no valid price");
+	}
+	if (static_cast<long long>(*credits) < static_cast<long long>(shop_mech->price.buy)) {
+		return Fail(error, "insufficient credits");
+	}
+	if (shop_mech->stock == 0) {
+		return Fail(error, "mech is out of stock");
+	}
+
+	*credits -= shop_mech->price.buy;
+	if (shop_mech->stock > 0) {
+		--shop_mech->stock;
+	}
+	*current_mech = std::string(mech);
+	return true;
+}
+
+bool Shop::SellMech(
+	std::string_view mech,
+	int *credits,
+	std::string *current_mech,
+	std::string *error
+) {
+	if (credits == nullptr || current_mech == nullptr) {
+		return Fail(error, "mech transaction has no target");
+	}
+	if (current_mech->empty() || *current_mech != mech) {
+		return Fail(error, "the actor does not own this mech");
+	}
+
+	ShopMech *shop_mech = FindMechMutable(mech);
+	if (shop_mech == nullptr) {
+		return Fail(error, "shop does not buy this mech: " + std::string(mech));
+	}
+	if (shop_mech->price.sell < 0) {
+		return Fail(error, "shop mech has an invalid sell price");
+	}
+
+	const long long new_credits =
+		static_cast<long long>(*credits) + static_cast<long long>(shop_mech->price.sell);
+	if (new_credits < 0 || new_credits > std::numeric_limits<int>::max()) {
+		return Fail(error, "credit total is out of range");
+	}
+
+	if (shop_mech->stock >= 0) {
+		++shop_mech->stock;
+	}
+	*credits = static_cast<int>(new_credits);
+	current_mech->clear();
 	return true;
 }
 

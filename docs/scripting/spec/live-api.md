@@ -4,7 +4,7 @@
 running `uvsVanger` world and a bounded command queue that applies validated
 mutations to the real game state after the script phase.
 
-The bridge is experimental. It is designed for observation, item/trade
+The bridge is experimental. It is designed for observation, item and mech trade
 automation, bunch-stage control and movement orders; it is not yet a full
 gameplay replacement.
 
@@ -199,6 +199,15 @@ local shop = vangers.game.shop()
 --     { name = "RUBBOX", price = 120, sell_price = 45, param1 = 0, param2 = 1 },
 --     ...
 --   },
+--   mechs = {
+--     { name = "Sandoll", type = 19, price = 82251, sell_price = 9139,
+--       variant = 0, param1 = 0, param2 = 0, current = false },
+--     ...
+--   },
+--   owned_mechs = {
+--     { name = "OxidizeMonk", type = 0, price = 1, sell_price = 1,
+--       variant = 0, param1 = 0, param2 = 0, current = true },
+--   },
 -- }
 ```
 
@@ -209,20 +218,29 @@ The shop is considered open when all of the following hold:
 - `GGamerMechos` is non-null;
 - the current escave/spot has a `Pshop` with `locked != 0`.
 
-When closed, `open` is `false`, `town` is empty and `items` is an empty array.
+When closed, `open` is `false`, `town` is empty and `items`, `mechs` and
+`owned_mechs` are empty arrays.
 
 When open:
 
 - `town` is the current escave or spot name;
 - `items` mirrors the prepared `GItem` ActInt list;
-- `price` and `sell_price` are the final per-instance values already computed
-  by the legacy shop (`prepare_list_for_ActInt`), not base `price.prm` values;
-- `param1` and `param2` are the prepared instance parameters;
+- `mechs` mirrors the prepared shop `GMechos` list;
+- `owned_mechs` mirrors the prepared player `GGamerMechos` list; the head entry
+  is the current mech and has `current = true`;
+- `price` and `sell_price` are the final per-instance/per-mech values already
+  computed by the legacy shop (`prepare_list_for_ActInt`), not base `price.prm`
+  or `car.prm` values;
+- `param1` and `param2` are the prepared instance/mech parameters;
+- `type` is the raw prepared ActInt mech type. Constructor variants are packed
+  as `first_constr + (base << 2) + variant`; `variant` exposes the low two bits
+  and the name is the base `car.prm` name;
 - stock is **not** exposed; the list itself is the available stock.
 
-The shop list is the transaction source for `buy` and `sell`. Do not mix script
-trades with manual item dragging in the same shop session: both mutate the same
-prepared lists, and the script snapshot does not track manual changes.
+The shop list is the transaction source for `buy`, `sell`, `buy_mech` and
+`sell_mech`. Do not mix script trades with manual item/mech dragging in the same
+shop session: both mutate the same prepared lists, and the script snapshot does
+not track manual changes.
 
 ## 5. Command API
 
@@ -233,6 +251,8 @@ local ok, err = vangers.game.command.add_item(actor_id, item, count)
 local ok, err = vangers.game.command.remove_item(actor_id, item, count)
 local ok, err = vangers.game.command.buy(actor_id, item, count)
 local ok, err = vangers.game.command.sell(actor_id, item, count)
+local ok, err = vangers.game.command.buy_mech(actor_id, mech)
+local ok, err = vangers.game.command.sell_mech(actor_id, mech)
 local ok, err = vangers.game.command.set_stage(actor_id, stage)
 local ok, err = vangers.game.command.move(actor_id, x, y)
 local ok, err = vangers.game.command.enter_town(actor_id, town)
@@ -257,14 +277,15 @@ checks happen immediately:
 | actor id | integer in `0 .. 2^32-1`, and present in the current snapshot |
 | item name | non-empty, at most 64 bytes |
 | item count | integer in `1 .. 100` |
+| mech name | non-empty, at most 64 bytes |
 | stage | integer in `0 .. 15` |
 | move x/y | integer in `-1,000,000 .. 1,000,000` |
 | destination | non-empty town/world name, at most 64 bytes |
 | queue size | fewer than 64 pending commands |
 
-Queue-time validation does not know whether the item, town or world exists,
-whether the actor has a mech/unit, whether stock/credits are sufficient, or
-whether the shop is open. Those checks run at apply time.
+Queue-time validation does not know whether the item, mech, town or world
+exists, whether the actor has a mech/unit, whether stock/credits are sufficient,
+or whether the shop is open. Those checks run at apply time.
 
 ### 5.3 Apply order
 
@@ -283,6 +304,7 @@ tick's results:
 		type = "buy",
 		actor_id = 1,
 		item = "RUBBOX",
+		mech = "",
 		count = 1,
 		x = 0,
 		y = 0,
@@ -298,9 +320,10 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `set_stage`, `move`, `enter_town` or `travel` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `buy_mech`, `sell_mech`, `set_stage`, `move`, `enter_town` or `travel` |
 | `actor_id` | integer | target actor id |
 | `item` | string | item name; empty for non-item commands |
+| `mech` | string | mech name; empty for non-mech commands |
 | `count` | integer | item count; stage value for `set_stage` |
 | `x` | integer | move target x; `0` for non-move commands |
 | `y` | integer | move target y; `0` for non-move commands |
@@ -407,7 +430,58 @@ On success, matching entries move from `GGamer` to `GItem`, and credits are
 increased through the ActInt credit helpers. There is no capacity check for a
 sale; the shop list accepts the returned instances.
 
-### 6.5 `set_stage`
+### 6.5 `buy_mech`
+
+```lua
+vangers.game.command.buy_mech(actor_id, mech)
+```
+
+Queue checks: actor exists and the mech name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor is the player (`Gamer`);
+- the shop screen is open;
+- the prepared `GMechos` list contains an entry whose decoded base name matches
+  `mech`;
+- the player's prepared `GGamerMechos` list contains at most one entry;
+- the shop entry has `price > 0`;
+- the player has enough credits.
+
+On success, the shop entry moves from `GMechos` to `GGamerMechos` and becomes the
+current mech. If a current mech already exists, it is moved back to `GMechos`
+without a credit refund, matching the legacy `aciBuyItem` trade-in flow.
+Credits are debited through the ActInt credit helpers. The actual `Pmechos`
+swap happens when the shop closes, through the normal `get_list_from_ActInt`
+path.
+
+### 6.6 `sell_mech`
+
+```lua
+vangers.game.command.sell_mech(actor_id, mech)
+```
+
+Queue checks: actor exists and the mech name is `1..64` bytes.
+
+Apply checks:
+
+- mutations are allowed;
+- the actor is the player;
+- the shop screen is open;
+- the player's prepared `GGamerMechos` list contains exactly one entry and its
+  decoded base name matches `mech`;
+- the entry has `sell_price >= 0`;
+- the resulting credits are in `0 .. 2,000,000,000`;
+- a valid free raffa type exists for the replacement mech.
+
+On success, the current mech moves from `GGamerMechos` to `GMechos`, the player
+is credited `sell_price`, and a free raffa entry (`price = sell_price = 1`) is
+installed as the new current mech. The raffa keeps the sold entry's `param1` and
+`param2`. This keeps the prepared list valid for the shop-close path; there is
+no "player without a mech" state.
+
+### 6.7 `set_stage`
 
 ```lua
 vangers.game.command.set_stage(actor_id, stage)
@@ -429,7 +503,7 @@ escave bunch of the player's current world, `uvsCurrentCycle` is updated too.
 `set_stage` is rejected while the shop is open because the prepared shop lists
 were built with the old stage and would be stale.
 
-### 6.6 `move`
+### 6.8 `move`
 
 ```lua
 vangers.game.command.move(actor_id, x, y)
@@ -452,7 +526,7 @@ route for the actor and replaces its AI find resolves with a
 written by the script layer. For the player, the pilot flag is enabled for the
 duration of the order and restored when the vector resolve completes.
 
-### 6.7 `enter_town`
+### 6.9 `enter_town`
 
 ```lua
 vangers.game.command.enter_town(actor_id, town)
@@ -479,7 +553,7 @@ cross-world request is advanced once per live tick. For the player, the pilot
 flag is enabled until the actor is docked in the town, then the previous flag
 is restored.
 
-### 6.8 `travel`
+### 6.10 `travel`
 
 ```lua
 vangers.game.command.travel(actor_id, world)
@@ -564,6 +638,7 @@ reports the network rejection.
 
 - 64 pending commands per tick.
 - Item names up to 64 bytes.
+- Mech names up to 64 bytes.
 - Counts `1..100` per item command.
 - Stage `0..15` at queue time.
 - Move coordinates in `-1,000,000 .. 1,000,000`.
@@ -632,6 +707,8 @@ enum class LiveCommandType {
     RemoveItem,
     Buy,
     Sell,
+    BuyMech,
+    SellMech,
     SetStage,
     Move,
     EnterTown,
@@ -642,6 +719,7 @@ struct LiveCommand {
     LiveCommandType type = LiveCommandType::AddItem;
     std::uint32_t actor_id = 0;
     std::string item;
+    std::string mech;
     int count = 0;
     int x = 0;
     int y = 0;
@@ -662,10 +740,23 @@ struct LiveShopItem {
     int param2 = 0;
 };
 
+struct LiveShopMech {
+    std::string name;
+    int type = -1;
+    int price = 0;
+    int sell_price = 0;
+    int variant = 0;
+    int param1 = 0;
+    int param2 = 0;
+    bool current = false;
+};
+
 struct LiveShop {
     bool open = false;
     std::string town;
     std::vector<LiveShopItem> items;
+    std::vector<LiveShopMech> mechs;
+    std::vector<LiveShopMech> owned_mechs;
 };
 
 class LiveCommandSink {
@@ -728,7 +819,6 @@ each live tick with the current id-to-`uvsVanger*` map.
 ## 13. Not implemented
 
 - universe-level orders for sleeping/off-screen NPCs without a live unit;
-- mech purchase/sale through `GMechos`/`GGamerMechos`;
 - live save/load of script state;
 - live equipment changes, weapon selection or non-movement unit orders;
 - shop stock exposure or per-item restock;

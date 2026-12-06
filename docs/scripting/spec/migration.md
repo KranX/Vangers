@@ -27,12 +27,12 @@ target:
 | Headless harness | done | actors, shops, movement, town/travel, save/load, replay |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
-| Live snapshots | done | actors, items, armor, shop list |
+| Live snapshots | done | actors, items, armor/unit state, shop item/mech lists |
 | Live item commands | done | add/remove with box validation |
 | Live item trade | done | buy/sell on prepared ActInt lists |
 | Live bunch stage | done | `set_stage` when shop closed |
 | Live movement/travel | partial | `move`/`enter_town`/`travel` through unit AI; no off-screen NPC orders |
-| Live mech trade | not started | no `GMechos`/`GGamerMechos` commands |
+| Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | partial | unit `has_unit`, energy, oxygen and volume snapshots; no commands |
 | Live script persistence | not started | `vangers.save` is in-memory only |
 | AI, combat rules, quests, dialogs, UI | not started | target domains |
@@ -57,7 +57,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload and non-Windows smoke are missing |
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
-| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/quest scenarios pass; save/load; shadow | partial: basic shops, item trade, demand and stage; no assortment generation, theft, quests, rewards or mech trade |
+| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, demand and stage; no assortment generation, theft, quests or rewards |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: snapshots, harness movement and live unit movement orders; AI/combat rules still C++ |
 | **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
 | **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
@@ -174,7 +174,7 @@ accepted behavior change must update golden tests explicitly.
 - C++ owns the save container, file IO and schema/version mechanics.
 - Lua registers state and migration hooks; it does not write raw save files.
 - Old saves must load; new saves must round-trip.
-- The present `VSS1` (script values) and `VANGERS_HEADLESS 4` (harness world)
+- The present `VSS1` (script values) and `VANGERS_HEADLESS 5` (harness world)
   are current formats, not the final full-game save schema.
 - Live script persistence is not implemented; adding it requires a
   game-save integration decision.

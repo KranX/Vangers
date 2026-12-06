@@ -92,29 +92,31 @@ the rule shadow checks against a real game data directory.
 
 Two independent pieces are saved:
 
-- `HeadlessWorld::Save()` — entities, handles, town, inventory, credits and
-  shop stock;
+- `HeadlessWorld::Save()` — entities, handles, town, inventory, credits, mech,
+  shop item stock and mech assortment/stock;
 - `ScriptEngine::SaveState()` — values registered through `vangers.save`.
 
 `HeadlessWorld::Save()` writes a deterministic text format:
 
 ```text
-VANGERS_HEADLESS 4
+VANGERS_HEADLESS 5
 <entity count>
-<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> <inventory count>
+<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> "<mech>" <inventory count>
 "<item>" <count> ...
 <shop count>
-"<town>" <cycle stage> <item count>
+"<town>" <cycle stage> <item count> <mech count>
 "<item>" <stock> ...
+"<mech>" <stock> <variant> <buy> <sell> ...
 ```
 
 `Load()` restores exact entity handles through `HandleRegistry::Restore()`,
 so script/event references remain valid after loading, and restores actor
-world/town and shop stage/stock on top of the current
-`price.prm`/`item.prm`/trade data. Versions 1-3 are still accepted; missing
-worlds are inferred from the town or the first loaded world, and entities in a
-v1 save are treated as not being in a town. See [`state.md`](state.md) for the
-Lua state format and supported values.
+world/town/mech and shop stage/item stock/mech stock on top of the current
+`price.prm`/`item.prm`/`car.prm`/trade data. Versions 1-4 are still accepted;
+missing worlds are inferred from the town or the first loaded world, entities in
+a v1 save are treated as not being in a town, and older saves leave the actor
+mech empty. See [`state.md`](state.md) for the Lua state format and supported
+values.
 
 Limitations:
 
@@ -122,7 +124,10 @@ Limitations:
   must go through `vangers.save`;
 - actors are `core::ActorState`, not live `uvsVanger` pointers yet;
 - headless price words are deterministic stand-ins for the live runtime words;
-- mech trade and world generation are not in the core yet;
+- mech assortment is the full `car.prm` list in every shop, not the live
+  world-generation pool;
+- the headless mech model has one current mech and no trade-in list;
+- world generation is not in the core yet;
 - no networking, renderer, terrain or physics.
 
 ## Tests
@@ -137,6 +142,7 @@ The test covers:
 - Lua command submission and C++ validation;
 - rejection of a purchase outside a town;
 - purchase with sufficient/insufficient credits and shop stock updates;
+- headless mech buy/sell, current-mech state and save/load;
 - trade/demand flags parsed from `escaves.prm`/`spots.prm`;
 - bunch stage changes through `vangers.sim.set_stage`;
 - world travel through `passages.prm` and the town/world gate;

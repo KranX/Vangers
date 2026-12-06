@@ -97,6 +97,77 @@ int main() {
 	Check(!shop.Buy("MISSING", 1, &credits, &inventory, &error), "unknown item buy");
 	Check(error.find("unknown") != std::string::npos, "unknown item error", error);
 
+	// Mech trade uses the same validate-then-mutate rules. The actor has one
+	// current mech; buying replaces it and selling clears it.
+	Shop mech_shop("MechTown");
+	Check(
+		mech_shop.AddMech("TEST_MECH", ShopPrice{1000, 400}, 2, 0, &error),
+		"add shop mech",
+		error
+	);
+	Check(
+		!mech_shop.AddMech("TEST_MECH", ShopPrice{1, 1}, 1, 0, &error),
+		"duplicate shop mech"
+	);
+	std::string current_mech;
+	credits = 1500;
+	error.clear();
+	Check(mech_shop.BuyMech("TEST_MECH", &credits, &current_mech, &error), "buy mech", error);
+	Check(credits == 500, "credits after mech buy", std::to_string(credits));
+	Check(current_mech == "TEST_MECH", "current mech after buy");
+	Check(mech_shop.FindMech("TEST_MECH")->stock == 1, "mech stock after buy");
+
+	error.clear();
+	Check(
+		!mech_shop.BuyMech("TEST_MECH", &credits, &current_mech, &error),
+		"mech buy needs credits"
+	);
+	Check(credits == 500, "failed mech buy keeps credits");
+	Check(current_mech == "TEST_MECH", "failed mech buy keeps current mech");
+	Check(mech_shop.FindMech("TEST_MECH")->stock == 1, "failed mech buy keeps stock");
+
+	error.clear();
+	Check(mech_shop.SellMech("TEST_MECH", &credits, &current_mech, &error), "sell mech", error);
+	Check(credits == 900, "credits after mech sell", std::to_string(credits));
+	Check(current_mech.empty(), "current mech cleared after sell");
+	Check(mech_shop.FindMech("TEST_MECH")->stock == 2, "mech stock after sell");
+
+	error.clear();
+	Check(
+		!mech_shop.SellMech("TEST_MECH", &credits, &current_mech, &error),
+		"sell mech needs ownership"
+	);
+	Check(error.find("own") != std::string::npos, "mech ownership error", error);
+	Check(credits == 900, "failed mech sell keeps credits");
+	error.clear();
+	current_mech = "OTHER_MECH";
+	Check(
+		!mech_shop.SellMech("TEST_MECH", &credits, &current_mech, &error),
+		"sell wrong mech"
+	);
+	Check(current_mech == "OTHER_MECH", "failed wrong-mech sell keeps mech");
+	error.clear();
+	Check(!mech_shop.BuyMech("MISSING", &credits, &current_mech, &error), "unknown mech buy");
+	Check(error.find("unknown") != std::string::npos, "unknown mech error", error);
+	Check(!mech_shop.AddMech("", ShopPrice{1, 1}, 1, 0, &error), "empty mech name");
+	Check(!mech_shop.AddMech("BAD", ShopPrice{1, 1}, 1, 4, &error), "bad mech variant");
+	Check(!mech_shop.SetMechStock("TEST_MECH", -2, &error), "bad mech stock");
+	Check(!mech_shop.SetMechStock("MISSING", 1, &error), "unknown mech stock");
+
+	Shop limited_mech("LimitedMech");
+	Check(
+		limited_mech.AddMech("ONLY", ShopPrice{10, 5}, 0, 1, &error), "zero stock mech", error
+	);
+	current_mech.clear();
+	credits = 100;
+	error.clear();
+	Check(
+		!limited_mech.BuyMech("ONLY", &credits, &current_mech, &error),
+		"mech out of stock"
+	);
+	Check(credits == 100, "out of stock keeps credits");
+	Check(current_mech.empty(), "out of stock keeps current mech");
+
 	Shop traded("TradeTown");
 	Check(traded.AddItem("TEST_AMMO", ShopPrice{5, 2}, 10, -1, &error), "traded item", error);
 	Check(

@@ -121,7 +121,7 @@ listed only to show the gap.
 | `vangers.entity` | handles, components, lifecycle | `EntityHandle`, `get`, `actors`, live ids | partial |
 | `vangers.player` | local player, inventory, mech, input intents | player fields in `vangers.game` | partial |
 | `vangers.items` | item types, params, transfer, use | `vangers.data` + live item commands | partial |
-| `vangers.shop` | assortment, prices, buy/sell | `vangers.game.shop`, `vangers.sim.buy/sell` | partial |
+| `vangers.shop` | assortment, prices, buy/sell | `vangers.game.shop`, `vangers.sim.buy/sell/buy_mech/sell_mech` | partial |
 | `vangers.quests` | tabutasks, cult games, rewards | none | planned |
 | `vangers.ai` | perception, goals, navigation requests | none | planned |
 | `vangers.events` | event bus | implemented | implemented |
@@ -264,14 +264,15 @@ branch, not the desired end state.
 - mech pricing extracted to C++ `core/mech_trade` but not exposed as a Lua
   rule;
 - live item add/remove with box capacity;
-- armor/max armor snapshots.
+- live item/mech trade through the prepared ActInt lists;
+- armor/energy/oxygen/volume snapshots.
 
 **Missing:**
 
 - damage, armor mitigation, energy and device compatibility rules in Lua;
 - weapon modes, reload, item effects, loot/rewards/rating;
 - full item lifecycle and use/equip commands;
-- live mech purchase/sale and energy state;
+- live energy/oxygen/fuel and device-state queries;
 - property/golden tests for the full combat model.
 
 **Status:** `partial`. **Phase:** 3 and 5.
@@ -295,8 +296,8 @@ branch, not the desired end state.
 
 - renderer-free `core::Shop` with prices, finite stock, demand and trade
   coefficients;
-- headless buy/sell and bunch stage;
-- live item buy/sell and `set_stage` on prepared ActInt lists;
+- headless buy/sell, mech buy/sell and bunch stage;
+- live item/mech buy/sell and `set_stage` on prepared ActInt lists;
 - mech pricing formula extracted to C++;
 - town trade/demand data in `vangers.data`.
 
@@ -304,8 +305,8 @@ branch, not the desired end state.
 
 - assortment generation, theft, tabutasks, cult games, rewards, rating;
 - quest state machines and quest UI;
-- mech trade commands (live and headless);
-- live stock exposure and per-item restock;
+- live mech assortment copy and stock exposure;
+- safe mixing of script trade and manual dragging;
 - full shop panel/UI flow;
 - shadow tests over real world-generation scenarios.
 
@@ -602,7 +603,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/trade/stage/movement/unit-state slices |
+| `implemented` | Lua runtime/sandbox, events, timers, RNG, `vangers.save`, handles/command buffer, read-only `.prm` data, headless harness, live item/mech trade/stage/movement/unit-state slices |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

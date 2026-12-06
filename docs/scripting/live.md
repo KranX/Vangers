@@ -1,7 +1,7 @@
 # Live game bridge
 
-Status: live snapshots, validated item commands, shop trade commands, bunch
-stage changes and movement/travel orders. The bridge mirrors the real
+Status: live snapshots, validated item commands, shop item/mech trade commands,
+bunch stage changes and movement/travel orders. The bridge mirrors the real
 `uvsVanger` list into `core::ActorState`, emits the normal `GameplayHooks`
 events, then applies a bounded command queue to the live `uvs` state at the end
 of the script tick.
@@ -45,7 +45,7 @@ GameQuantRTO::Quant
   -> GameplayHooks entity.tick / world.tick
   -> Lua listeners queue vangers.game.command calls
   -> LiveScriptSession applies the queue through LiveCommandSink
-  -> uvs item add/remove, shop buy/sell, bunch stage change or unit order
+  -> uvs item add/remove, shop item/mech trade, bunch stage change or unit order
   -> LiveOrderController::Advance continues multi-world travel after the tick
 ```
 
@@ -61,7 +61,10 @@ local player = vangers.game.get(1)
 local actors = vangers.game.actors()
 local tick = vangers.game.tick()
 local shop = vangers.game.shop()
--- shop.open, shop.town, shop.items = { { name, price, sell_price, param1, param2 }, ... }
+-- shop.open, shop.town
+-- shop.items = { { name, price, sell_price, param1, param2 }, ... }
+-- shop.mechs = { { name, type, price, sell_price, variant, current=false }, ... }
+-- shop.owned_mechs = { { name, type, price, sell_price, variant, current }, ... }
 
 local ok, err = vangers.game.command.add_item(player.id, "RUBBOX", 1)
 local removed, remove_err = vangers.game.command.remove_item(player.id, "RUBBOX", 1)
@@ -70,6 +73,8 @@ local removed, remove_err = vangers.game.command.remove_item(player.id, "RUBBOX"
 -- final buy/sell prices and stock in its ActInt lists.
 local bought, buy_err = vangers.game.command.buy(player.id, "RUBBOX", 1)
 local sold, sell_err = vangers.game.command.sell(player.id, "RUBBOX", 1)
+local mech_bought, mech_buy_err = vangers.game.command.buy_mech(player.id, "Sandoll")
+local mech_sold, mech_sell_err = vangers.game.command.sell_mech(player.id, "Sandoll")
 
 -- Valid while the shop screen is closed; changes the current bunch period.
 local staged, stage_err = vangers.game.command.set_stage(player.id, 2)
@@ -97,10 +102,11 @@ Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
 When `VANGERS_LIVE_DATA_ROOT` is set, the usual read-only `vangers.data`
 items/mechs/worlds/prices/towns/passages API is available in the same VM.
 
-`vangers.game.shop()` returns `{ open, town, items }`. While the shop screen is
-open, `items` mirrors the prepared shop `ActInt` list with final `price`,
-`sell_price`, `param1` and `param2` per instance. When closed, `open` is false
-and `items` is empty.
+`vangers.game.shop()` returns `{ open, town, items, mechs, owned_mechs }`.
+While the shop screen is open, `items` mirrors the prepared shop `ActInt` list
+with final `price`, `sell_price`, `param1` and `param2` per instance, `mechs`
+lists the prepared shop mechs, and `owned_mechs` lists the player's current mech
+entry. When closed, `open` is false and all three lists are empty.
 
 `name` comes from the mech type and `credits` is populated for the player.
 `has_unit`, armor, energy, oxygen and cargo volume are read from the matching
@@ -121,6 +127,13 @@ Command queue rules:
   inventory then lives in the prepared ActInt list;
 - `buy`/`sell` accept the same item/count shape and operate only on the
   already-prepared shop lists, so the player must be on the live shop screen;
+- `buy_mech(actor_id, mech_name)` buys a prepared shop mech, trades the current
+  mech back to the shop and installs the purchase as the current mech;
+- `sell_mech(actor_id, mech_name)` sells the current mech for its prepared
+  `sell_price` and installs a free raffa replacement so the player remains in a
+  valid mech;
+- mech commands use the same prepared-list rule as item trade: the shop screen
+  must be open and the player is the only valid actor;
 - `set_stage(actor_id, stage)` accepts `0..15` at queue time and is applied only
   when the actor is in a town, the shop screen is closed and the stage is below
   the town's bunch cycle count;
@@ -141,8 +154,8 @@ Command queue rules:
 - an unknown actor, empty item name, oversized name or bad count is rejected
   immediately (`false, error`);
 - `vangers.game.command.results()` returns the previous tick's applied/rejected
-  commands (`type`, `actor_id`, `item`, `count`, `x`, `y`, `target`, `applied`,
-  `error`);
+  commands (`type`, `actor_id`, `item`, `mech`, `count`, `x`, `y`, `target`,
+  `applied`, `error`);
 - live state checks run when the command is applied: unknown item, missing mech,
   full inventory, missing stock/owned items, insufficient credits or a stale
   shop state reject the whole command atomically;
@@ -176,8 +189,8 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Limitations
 
-- live commands cover item add/remove, item buy/sell, bunch stage and
-  movement/travel; movement only works for actors that currently have a live
+- live commands cover item add/remove, item buy/sell, mech buy/sell, bunch stage
+  and movement/travel; movement only works for actors that currently have a live
   `VangerUnit`, not for actors parked in a town or simulated off-screen;
 - a travel command reports `applied` when the first passage leg is accepted;
   the route continues on later ticks and is not a synchronous arrival;
@@ -185,7 +198,11 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
   legacy code computes final prices and prepares the `ActInt` lists; they
   mutate those prepared lists directly, so scripts and manual item dragging
   should not be mixed in the same shop session;
-- mech purchase/sale commands are not exposed yet;
+- `buy_mech` trades the current mech back to the shop without a credit refund,
+  matching the legacy `aciBuyItem` flow; `sell_mech` only sells the current
+  mech and installs the first raffa type as a free replacement;
+- mech purchase/sale changes the prepared lists, but the actual `Pmechos` swap
+  still happens through the normal shop-close path (`get_list_from_ActInt`);
 - unit state comes from `ActionDispatcher`, so actors without an active unit
   report `has_unit = false` and zero current armor/energy/oxygen/volume;
 - no persistence of live script state;
@@ -197,10 +214,10 @@ atomic buy/sell list moves, stock, credits, capacity and per-instance params.
 
 ## Next steps
 
-1. Add mech buy/sell through the prepared `GMechos`/`GGamerMechos` lists.
-2. Add replay/differential checks for live shadow rules and order RNG order.
-3. Add universe-level orders for sleeping/off-screen NPCs.
-4. Add live energy/oxygen/fuel command and device-state queries.
+1. Add replay/differential checks for live shadow rules and order RNG order.
+2. Add universe-level orders for sleeping/off-screen NPCs.
+3. Add live energy/oxygen/fuel command and device-state queries.
+4. Expose shop stock/restock and safe mixed script/manual trade.
 
 The complete live contract is in
 [`spec/live-api.md`](spec/live-api.md).

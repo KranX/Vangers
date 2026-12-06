@@ -172,6 +172,56 @@ int LuaGameCommandSell(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::Sell);
 }
 
+int LuaGameCommandBuyMech(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = LiveCommandType::BuyMech;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+
+	std::size_t length = 0;
+	const char *mech = luaL_checklstring(L, 2, &length);
+	command.mech.assign(mech, length);
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandSellMech(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	LiveCommand command;
+	command.type = LiveCommandType::SellMech;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+
+	std::size_t length = 0;
+	const char *mech = luaL_checklstring(L, 2, &length);
+	command.mech.assign(mech, length);
+
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
 int LuaGameCommandMove(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -265,6 +315,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "buy";
 	case LiveCommandType::Sell:
 		return "sell";
+	case LiveCommandType::BuyMech:
+		return "buy_mech";
+	case LiveCommandType::SellMech:
+		return "sell_mech";
 	case LiveCommandType::SetStage:
 		return "set_stage";
 	case LiveCommandType::Move:
@@ -293,6 +347,8 @@ int LuaGameCommandResults(lua_State *L) {
 		lua_setfield(L, -2, "actor_id");
 		lua_pushlstring(L, result.command.item.data(), result.command.item.size());
 		lua_setfield(L, -2, "item");
+		lua_pushlstring(L, result.command.mech.data(), result.command.mech.size());
+		lua_setfield(L, -2, "mech");
 		lua_pushinteger(L, result.command.count);
 		lua_setfield(L, -2, "count");
 		lua_pushinteger(L, result.command.x);
@@ -310,6 +366,31 @@ int LuaGameCommandResults(lua_State *L) {
 		lua_seti(L, -2, position++);
 	}
 	return 1;
+}
+
+void PushMechList(lua_State *L, const std::vector<LiveShopMech> &mechs) {
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const LiveShopMech &mech : mechs) {
+		lua_newtable(L);
+		lua_pushlstring(L, mech.name.data(), mech.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, mech.type);
+		lua_setfield(L, -2, "type");
+		lua_pushinteger(L, mech.price);
+		lua_setfield(L, -2, "price");
+		lua_pushinteger(L, mech.sell_price);
+		lua_setfield(L, -2, "sell_price");
+		lua_pushinteger(L, mech.variant);
+		lua_setfield(L, -2, "variant");
+		lua_pushinteger(L, mech.param1);
+		lua_setfield(L, -2, "param1");
+		lua_pushinteger(L, mech.param2);
+		lua_setfield(L, -2, "param2");
+		lua_pushboolean(L, mech.current ? 1 : 0);
+		lua_setfield(L, -2, "current");
+		lua_seti(L, -2, position++);
+	}
 }
 
 int LuaGameShop(lua_State *L) {
@@ -342,6 +423,10 @@ int LuaGameShop(lua_State *L) {
 		lua_seti(L, -2, position++);
 	}
 	lua_setfield(L, -2, "items");
+	PushMechList(L, shop.mechs);
+	lua_setfield(L, -2, "mechs");
+	PushMechList(L, shop.owned_mechs);
+	lua_setfield(L, -2, "owned_mechs");
 	return 1;
 }
 
@@ -496,6 +581,15 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			return false;
 		}
 		break;
+	case LiveCommandType::BuyMech:
+	case LiveCommandType::SellMech:
+		if (command.mech.empty() || command.mech.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live mech name";
+			}
+			return false;
+		}
+		break;
 	default:
 		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
 			if (error != nullptr) {
@@ -582,6 +676,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandSell, 1);
 	lua_setfield(L, -2, "sell");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandBuyMech, 1);
+	lua_setfield(L, -2, "buy_mech");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSellMech, 1);
+	lua_setfield(L, -2, "sell_mech");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandSetStage, 1);

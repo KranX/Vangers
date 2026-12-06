@@ -92,8 +92,8 @@ Rules:
 | ITEM-10 | Item use/effect rules | `[ ]` | `src/units/items.cpp` | `scripts/rules/items.lua` | planned | 3/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[ ]` | `univang.cpp`/results | `scripts/rules/economy.lua` | planned | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[ ]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `core_shop` | 3/4 |
-| ITEM-13 | Live mech purchase/sale | `[ ]` | `uvsShop`/`GMechos` | shop commands | planned | 4/5 |
-| ITEM-14 | Headless mech purchase/sale | `[ ]` | none | `vangers.sim` shop commands | planned | 4 |
+| ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
+| ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
 | ITEM-15 | Full equip/unequip/use lifecycle commands | `[ ]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands | planned | 5 |
 
 ## D. Universe and state machines
@@ -102,7 +102,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | UNI-01 | Read-only worlds/towns/passages data | `[x]` | `GameData` | `vangers.data` | `script_game_data` | 2/3 |
 | UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel` | `script_headless` | 3 |
-| UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 4`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
+| UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 5`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
@@ -125,7 +125,7 @@ Rules:
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
 | ECO-07 | Shop assortment generation | `[ ]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` | planned | 4 |
 | ECO-08 | Theft/shop misuse rules | `[ ]` | `univang.cpp`/actint | `scripts/rules/economy.lua` | planned | 4 |
-| ECO-09 | Mech shop slot, assortment and price display | `[ ]` | `uvsShop`, `uvsActIntSellMechos` | `scripts/universe/shop.lua` | planned | 4 |
+| ECO-09 | Mech shop slot, assortment and price display | `[~]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list; `scripts/universe/shop.lua` planned | `script_live_session` | 4 |
 | ECO-10 | Live stock exposure and restock | `[ ]` | prepared ActInt lists | `vangers.game.shop`/commands | planned | 4 |
 | ECO-11 | Quests, rewards and rating | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
 | ECO-12 | Tabutasks and cult game rewards | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
@@ -231,7 +231,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | SAVE-01 | `vangers.save` values and `VSS1` format | `[x]` | `src/script/script_engine.cpp` | `vangers.save` | `script_engine` | 2 |
-| SAVE-02 | Headless world save `VANGERS_HEADLESS 4` | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
+| SAVE-02 | Headless world save `VANGERS_HEADLESS 5` | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | SAVE-03 | Schema/version hooks and migration callbacks | `[ ]` | none | `vangers.save` schema | planned | 2/4 |
 | SAVE-04 | Automatic RNG stream state in save/replay | `[ ]` | manual Lua states | save/replay integration | planned | 2/4 |
 | SAVE-05 | Timer/subscription persistence | `[ ]` | none | save schema | planned | 2 |
@@ -322,14 +322,14 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **53 done**, **22 partial**, **107
+At the snapshot date the checklist has **55 done**, **23 partial**, **104
 planned** and **11 out-of-scope** rows (193 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, handles/commands, read-only
   `.prm` data, headless harness, core trade/shop, live snapshots/item
-  commands/trade/stage, basic tests;
+  commands/trade/stage, live and headless mech trade, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay, rules/data, universe transitions,
   economy/quests, player/combat snapshots, live bridge, live unit movement and

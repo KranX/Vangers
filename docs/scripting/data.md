@@ -176,7 +176,8 @@ Relevant tests:
   subscriptions are still not serialized;
 - runtime-generated shop price words for prices outside the headless harness
   (see [`core.md`](core.md));
-- mech trade in `vangers_core`;
+- live mech assortment/world-generation parity (the core uses an explicit
+  assortment);
 - UI and dialog data.
 
 The `GameplayHooks`/command seam is implemented in the headless harness; see

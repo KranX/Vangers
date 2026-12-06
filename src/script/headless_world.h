@@ -25,6 +25,8 @@ enum class HeadlessCommandType {
 	AddItem,
 	Buy,
 	Sell,
+	BuyMech,
+	SellMech,
 	EnterTown,
 	Travel,
 	SetBunchStage,
@@ -39,6 +41,7 @@ struct HeadlessCommand {
 	std::string town;
 	std::string world;
 	std::string item;
+	std::string mech;
 	int count = 0;
 };
 

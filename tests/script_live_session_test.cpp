@@ -144,12 +144,22 @@ int main() {
 	shop.open = true;
 	shop.town = "TestTown";
 	shop.items.push_back(LiveShopItem{"TEST_GUN", 100, 40, 7, 9});
+	shop.mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1000, 400, 0, 1, 2, false});
+	shop.owned_mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1, 1, 0, 1, 2, true});
 	session.SetShop(shop);
 	Check(NumberIs(engine, "vangers.game.shop().open and 1 or 0", 1), "shop open");
 	Check(NumberIs(engine, "vangers.game.shop().town == 'TestTown' and 1 or 0", 1), "shop town");
 	Check(NumberIs(engine, "#vangers.game.shop().items", 1), "shop item count");
 	Check(NumberIs(engine, "vangers.game.shop().items[1].price", 100), "shop item price");
 	Check(NumberIs(engine, "vangers.game.shop().items[1].param2", 9), "shop item params");
+	Check(NumberIs(engine, "#vangers.game.shop().mechs", 1), "shop mech count");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].name == 'TEST_MECH' and 1 or 0", 1),
+		  "shop mech name");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].price", 1000), "shop mech price");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].sell_price", 400), "shop mech sell price");
+	Check(NumberIs(engine, "vangers.game.shop().mechs[1].variant", 0), "shop mech variant");
+	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
+		  "owned mech current");
 
 	RecordingSink sink;
 	session.SetCommandSink(&sink);
@@ -340,6 +350,42 @@ int main() {
 	);
 	Check(session.Tick(16, &error), "tick 16", error);
 	Check(session.CommandResults().empty(), "movement results clear");
+
+	Check(
+		Load(
+			engine,
+			"local ok, err = vangers.game.command.buy_mech(1, 'TEST_MECH')\n"
+			"assert(ok, err)\n"
+			"local ok2, err2 = vangers.game.command.sell_mech(1, 'TEST_MECH')\n"
+			"assert(ok2, err2)\n"
+			"local ok3, err3 = vangers.game.command.buy_mech(1, '')\n"
+			"assert(not ok3 and #err3 > 0)",
+			"queue mech commands"
+		),
+		"queue mech commands"
+	);
+	Check(session.Tick(17, &error), "tick 17", error);
+	Check(session.CommandResults().size() == 2, "two mech command results");
+	if (session.CommandResults().size() == 2) {
+		const auto &buy_mech = session.CommandResults()[0];
+		Check(buy_mech.applied, "buy mech command applied", buy_mech.error);
+		Check(buy_mech.command.type == LiveCommandType::BuyMech, "buy mech command type");
+		Check(buy_mech.command.mech == "TEST_MECH", "buy mech command name");
+
+		const auto &sell_mech = session.CommandResults()[1];
+		Check(sell_mech.applied, "sell mech command applied", sell_mech.error);
+		Check(sell_mech.command.type == LiveCommandType::SellMech, "sell mech command type");
+		Check(sell_mech.command.mech == "TEST_MECH", "sell mech command name");
+	}
+	Check(sink.commands.size() == 11, "sink saw mech commands");
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[1].type == 'buy_mech' and 1 or 0", 1),
+		"lua buy_mech result type"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[2].mech == 'TEST_MECH' and 1 or 0", 1),
+		"lua sell_mech result name"
+	);
 
 	error.clear();
 	actors.push_back(alpha);

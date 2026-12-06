@@ -102,7 +102,9 @@ int ActInt_to_Item(int type) {
 
 int main() {
 	using vangers::uvs::BuyItems;
+	using vangers::uvs::BuyMech;
 	using vangers::uvs::SellItems;
+	using vangers::uvs::SellMech;
 	using vangers::uvs::TradeResult;
 
 	g_items[0] = MakeItem("TEST_GUN", 0, 100);
@@ -174,6 +176,57 @@ int main() {
 	Check(Count(shop) == 1, "shop receives one item");
 	Check(Find(shop, 11) != nullptr || Find(shop, 13) != nullptr, "sold item moved to shop");
 
+	// Live mech trade keeps one current mech and trades the old one back.
+	uvsActInt *shop_mechs = nullptr;
+	uvsActInt *player_mechs = nullptr;
+	Append(shop_mechs, 0, 1000, 300, 5, 6);
+	error.clear();
+	Check(BuyMech(shop_mechs, player_mechs, 0, 5000, &result, &error), "buy mech");
+	Check(result.total_price == 1000, "mech buy total");
+	Check(result.new_credits == 4000, "mech buy credits");
+	Check(Count(shop_mechs) == 0, "mech leaves shop");
+	Check(Count(player_mechs) == 1 && player_mechs->type == 0, "mech becomes current");
+
+	error.clear();
+	Check(
+		!BuyMech(shop_mechs, player_mechs, 99, 5000, &result, &error),
+		"buy unknown mech"
+	);
+	Check(Count(player_mechs) == 1 && player_mechs->type == 0, "unknown mech keeps current");
+	error.clear();
+	Check(!BuyMech(shop_mechs, player_mechs, 0, 5000, &result, &error), "buy missing mech");
+	Check(Count(player_mechs) == 1, "missing mech keeps current");
+
+	// A second purchase trades the current mech back and installs the new one.
+	Append(shop_mechs, 1, 2000, 500, 7, 8);
+	error.clear();
+	Check(BuyMech(shop_mechs, player_mechs, 1, 5000, &result, &error), "trade mech");
+	Check(result.new_credits == 3000, "trade mech credits");
+	Check(Count(player_mechs) == 1 && player_mechs->type == 1, "traded-in mech replaced");
+	Check(Count(shop_mechs) == 1 && shop_mechs->type == 0, "old mech returned to shop");
+
+	// Selling pays the current mech's sell price and installs a free raffa.
+	error.clear();
+	Check(SellMech(shop_mechs, player_mechs, 1, 2, 3000, &result, &error), "sell mech");
+	Check(result.total_price == 500, "mech sell total");
+	Check(result.new_credits == 3500, "mech sell credits");
+	Check(Count(player_mechs) == 1 && player_mechs->type == 2, "raffa replacement installed");
+	Check(player_mechs->price == 1 && player_mechs->sell_price == 1, "raffa is free");
+	Check(Count(shop_mechs) == 2, "sold mech returned to shop");
+
+	error.clear();
+	Check(
+		!SellMech(shop_mechs, player_mechs, 1, 2, 3500, &result, &error),
+		"sell current mech only"
+	);
+	Check(Count(player_mechs) == 1 && player_mechs->type == 2, "failed sell keeps raffa");
+	error.clear();
+	Check(
+		!SellMech(shop_mechs, player_mechs, 2, -1, 3500, &result, &error),
+		"sell needs replacement"
+	);
+	Check(Count(player_mechs) == 1 && player_mechs->type == 2, "missing replacement keeps raffa");
+
 	error.clear();
 	Check(!SellItems(shop, player, 0, 2, 140, &result, &error), "sell needs enough items");
 	Check(Count(player) == 1, "failed sell keeps player inventory");
@@ -192,6 +245,8 @@ int main() {
 
 	Clear(shop);
 	Clear(player);
+	Clear(shop_mechs);
+	Clear(player_mechs);
 	for (int i = 0; i < MAX_ITEM_TYPE; ++i) {
 		delete g_items[i];
 		g_items[i] = nullptr;

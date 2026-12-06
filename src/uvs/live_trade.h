@@ -38,6 +38,31 @@ bool SellItems(
 	std::string *error
 );
 
+// Live mech trade keeps the legacy single-current-mech invariant: the player
+// list contains exactly one entry while the shop screen is open. Buying trades
+// the current mech back to the shop without a credit refund and installs the
+// purchased entry as the current mech. Selling sells the current mech and
+// installs a free raffa replacement so closing the shop still produces a valid
+// `Pmechos`.
+bool BuyMech(
+	uvsActInt *&shop_mechs,
+	uvsActInt *&player_mechs,
+	int mech_type,
+	int credits,
+	TradeResult *result,
+	std::string *error
+);
+
+bool SellMech(
+	uvsActInt *&shop_mechs,
+	uvsActInt *&player_mechs,
+	int mech_type,
+	int replacement_type,
+	int credits,
+	TradeResult *result,
+	std::string *error
+);
+
 } // namespace vangers::uvs
 
 #endif // VANGERS_UVS_LIVE_TRADE_H

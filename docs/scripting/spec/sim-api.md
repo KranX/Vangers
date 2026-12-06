@@ -70,6 +70,7 @@ Returns a fresh plain table or `nil`:
 	y = 4,
 	armor = 100,
 	credits = 500,
+	mech = "TestMech",
 	inventory = {
 		TEST_GUN = 2,
 		RUBBOX = 1,
@@ -91,6 +92,7 @@ Fields:
 | `y` | integer | Y coordinate |
 | `armor` | integer | current armor |
 | `credits` | integer | current credits |
+| `mech` | string | current mech name; empty when the actor has no mech |
 | `inventory` | table | item name -> instance count |
 
 The snapshot does not include `max_armor`, `mech_type`, item instances,
@@ -126,8 +128,11 @@ was queued.
 | `vangers.sim.travel(index, generation, world)` | string | queued |
 | `vangers.sim.buy(index, generation, town, item, count)` | strings, integer | queued |
 | `vangers.sim.sell(index, generation, item, count)` | string, integer | queued |
+| `vangers.sim.buy_mech(index, generation, town, mech)` | strings | queued |
+| `vangers.sim.sell_mech(index, generation, mech)` | string | queued |
 | `vangers.sim.set_stage(town, stage)` | string, integer `0..2` | queued |
 | `vangers.sim.stock(town, item)` | strings | read-only integer |
+| `vangers.sim.mech_stock(town, mech)` | strings | read-only integer |
 
 There is no per-command result table in the headless API. The host sees an
 error when applying the queue; scripts inspect the next snapshot or the host's
@@ -205,7 +210,44 @@ Rules:
 - On success inventory decreases, credits increase and finite stock increases.
 - Credit overflow is rejected.
 
-### 4.8 `set_stage`
+### 4.8 `buy_mech`
+
+```lua
+vangers.sim.buy_mech(index, generation, town, mech)
+```
+
+Rules:
+
+- `mech` MUST be non-empty.
+- The actor's current `town` MUST equal the requested `town`.
+- The town MUST have a shop.
+- The shop MUST contain the mech, and its buy price MUST be positive.
+- The actor must have enough credits.
+- On success credits are debited, the shop mech stock is decremented (when
+  finite) and the actor's `mech` becomes the purchased name.
+
+The headless model keeps one current mech and does not reopen the previously
+owned mech for sale; this differs from the live trade-in list.
+
+### 4.9 `sell_mech`
+
+```lua
+vangers.sim.sell_mech(index, generation, mech)
+```
+
+Rules:
+
+- `mech` MUST be non-empty.
+- The actor MUST be inside a town with a shop.
+- The actor's current `mech` MUST equal `mech`.
+- The shop MUST know the mech, and its sell price MUST be non-negative.
+- On success credits increase, finite shop stock increases and the actor's
+  `mech` becomes empty.
+
+There is no free raffa replacement in the headless model; an actor may have no
+mech after a sale.
+
+### 4.10 `set_stage`
 
 ```lua
 vangers.sim.set_stage(town, stage)
@@ -219,7 +261,7 @@ vangers.sim.set_stage(town, stage)
 - `Shop::SetCycleStage` stores `stage % 3`, so the value is normalized after
   validation.
 
-### 4.9 `stock`
+### 4.11 `stock`
 
 ```lua
 local stock = vangers.sim.stock(town, item)
@@ -229,6 +271,15 @@ Returns the current finite stock, or `-1` if the town/item pair is unknown.
 `-1` is also the shop's sentinel for unlimited stock, so the two cases cannot
 be distinguished through this function. Inspect `vangers.data.price` and the
 host setup if the distinction matters.
+
+### 4.12 `mech_stock`
+
+```lua
+local stock = vangers.sim.mech_stock(town, mech)
+```
+
+Returns the current finite mech stock, or `-1` for unlimited/unknown. The same
+`-1` ambiguity as `stock` applies.
 
 ## 5. Queue and tick semantics
 
@@ -270,6 +321,8 @@ The headless shop is built by `HeadlessWorld::BuildUniverse()` from the loaded
 - one shop per town that appears in `price.prm`;
 - `price.prm` gives base buy/sell prices;
 - finite stock is seeded from `item.prm` `count`, with `max(1, count)`;
+- every shop gets the full `car.prm` mech list with unlimited stock and base
+  buy/sell prices, so mech trade is deterministic; `SetMechStock` narrows it;
 - trade lists link `Ptrade` and `Pgood`, exactly like the legacy pass;
 - the first escave/spot that trades an item supplies the global coefficient;
 - target-town shops mark demanded goods and pay double base sell price;
@@ -286,21 +339,23 @@ queue.
 `HeadlessWorld::Save()` writes deterministic text:
 
 ```text
-VANGERS_HEADLESS 4
+VANGERS_HEADLESS 5
 <entity count>
-<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> <inventory count>
+<index> <generation> "<name>" "<kind>" "<world>" "<town>" <x> <y> <armor> <credits> "<mech>" <inventory count>
 "<item>" <count> ...
 <shop count>
-"<town>" <cycle stage> <item count>
+"<town>" <cycle stage> <item count> <mech count>
 "<item>" <stock> ...
+"<mech>" <stock> <variant> <buy> <sell> ...
 ```
 
 Details:
 
 - strings are quoted and escaped with C++ `std::quoted` rules;
 - each entity inventory line is followed by one line of `"item" count` pairs;
-- each shop line is followed by one line of `"item" stock` pairs;
-- inventory counts are sorted by item name (map order);
+- each shop line is followed by one line of `"item" stock` pairs and one line of
+  `"mech" stock variant buy sell` tuples;
+- inventory counts and mech entries are sorted by name (map order);
 - shops are sorted by town name (map order);
 - entities are written in spawn order;
 - the format is line-oriented and deterministic for equal state.
@@ -318,7 +373,7 @@ strings: the world save and `ScriptEngine::SaveState()`.
 
 ### 7.2 Versions
 
-`Load()` accepts versions 1-4:
+`Load()` accepts versions 1-5:
 
 | Version | Differences |
 | --- | --- |
@@ -326,9 +381,12 @@ strings: the world save and `ScriptEngine::SaveState()`.
 | 2 | stores town; shop list added; world inferred |
 | 3 | stores shop cycle stage; world still inferred |
 | 4 | stores world and town explicitly |
+| 5 | stores actor mech and per-shop mech assortment/stock |
 
 For versions below 4, a missing world is inferred from the town if it exists,
-otherwise from the first loaded world. For version 1, town is empty.
+otherwise from the first loaded world. For version 1, town is empty. For
+versions below 5, the actor mech is empty and shops keep their freshly seeded
+mech assortment with unlimited stock.
 
 `Load()` rebuilds the universe from the current `GameData`, restores handles
 exactly, restores actor world/town/position/armor/credits/inventory, and applies
@@ -417,7 +475,7 @@ Notes:
 - no renderer, terrain, physics, audio, input or networking;
 - no units, sensors, AI, dialogs or UI;
 - no full world generation or treasures;
-- no mech purchase/sale, mech energy or per-instance item params;
+- no mech energy or per-instance item params;
 - no collision or movement rules; `move` is a direct coordinate write;
 - no item-name validation or mech box capacity in `add_item`;
 - no multi-hop travel and no travel cost;

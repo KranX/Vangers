@@ -5,6 +5,7 @@
 #include <string_view>
 
 struct uvsVanger;
+struct uvsActInt;
 
 namespace vangers::uvs {
 
@@ -26,6 +27,20 @@ bool ShopSessionActive() noexcept;
 
 // Current player mech type while the shop lists are prepared, or -1.
 int PlayerMechType() noexcept;
+
+// Decodes a prepared ActInt mech type (constructor variants are packed as
+// first_constr + (base << 2) + variant) and returns the base car.prm type.
+// Returns -1 for an unknown or out-of-range entry.
+int PreparedMechType(int actint_type) noexcept;
+int PreparedMechVariant(int actint_type) noexcept;
+const char *PreparedMechName(int actint_type) noexcept;
+uvsActInt *FindPreparedMech(uvsActInt *head, std::string_view name) noexcept;
+
+// Buys/sells one mech at the currently prepared shop. Buying trades the
+// current mech back to the shop list without a refund. Selling credits the
+// prepared sell price and installs a free raffa replacement.
+bool BuyMechFromShop(uvsVanger *vanger, std::string_view mech, std::string *error);
+bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error);
 
 // Buys/sells item instances at the currently prepared shop. These are only
 // valid for the player and only while ShopSessionActive() is true.

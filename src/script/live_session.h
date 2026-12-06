@@ -21,6 +21,8 @@ enum class LiveCommandType {
 	RemoveItem,
 	Buy,
 	Sell,
+	BuyMech,
+	SellMech,
 	SetStage,
 	Move,
 	EnterTown,
@@ -31,6 +33,7 @@ struct LiveCommand {
 	LiveCommandType type = LiveCommandType::AddItem;
 	std::uint32_t actor_id = 0;
 	std::string item;
+	std::string mech;
 	int count = 0;
 	int x = 0;
 	int y = 0;
@@ -51,10 +54,23 @@ struct LiveShopItem {
 	int param2 = 0;
 };
 
+struct LiveShopMech {
+	std::string name;
+	int type = -1;
+	int price = 0;
+	int sell_price = 0;
+	int variant = 0;
+	int param1 = 0;
+	int param2 = 0;
+	bool current = false;
+};
+
 struct LiveShop {
 	bool open = false;
 	std::string town;
 	std::vector<LiveShopItem> items;
+	std::vector<LiveShopMech> mechs;
+	std::vector<LiveShopMech> owned_mechs;
 };
 
 // Applies validated live commands to the running game. The script layer owns

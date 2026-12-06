@@ -71,6 +71,8 @@ void PushEntityTable(lua_State *L, const HeadlessEntity &entity, EntityHandle ha
 	lua_setfield(L, -2, "armor");
 	lua_pushinteger(L, entity.credits);
 	lua_setfield(L, -2, "credits");
+	lua_pushlstring(L, entity.mech.data(), entity.mech.size());
+	lua_setfield(L, -2, "mech");
 
 	lua_newtable(L);
 	for (const auto &entry : entity.inventory.Items()) {
@@ -209,6 +211,57 @@ int LuaSimSell(lua_State *L) {
 	command.count = static_cast<int>(luaL_checkinteger(L, 4));
 	world->Submit(command);
 	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSimBuyMech(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::BuyMech;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.town = luaL_checkstring(L, 3);
+	command.mech = luaL_checkstring(L, 4);
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSimSellMech(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	HeadlessCommand command;
+	command.type = HeadlessCommandType::SellMech;
+	if (!ReadHandle(L, *world, 1, &command.entity)) {
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+	command.mech = luaL_checkstring(L, 3);
+	world->Submit(command);
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSimMechStock(lua_State *L) {
+	HeadlessWorld *world = WorldFromUpvalue(L);
+	if (world == nullptr) {
+		return luaL_error(L, "vangers.sim is unavailable");
+	}
+
+	const std::string town = luaL_checkstring(L, 1);
+	const std::string mech = luaL_checkstring(L, 2);
+	const core::Shop *shop = world->FindShop(town);
+	const core::ShopMech *shop_mech = shop != nullptr ? shop->FindMech(mech) : nullptr;
+	lua_pushinteger(L, shop_mech != nullptr ? shop_mech->stock : -1);
 	return 1;
 }
 
@@ -367,6 +420,30 @@ bool HeadlessWorld::BuildUniverse(std::string *error) {
 				)) {
 				if (error != nullptr) {
 					*error = town.first + ": " + item_error;
+				}
+				return false;
+			}
+		}
+	}
+
+	// Headless shops have no world-generation mech pool. Seed every shop with
+	// the full car.prm assortment and unlimited stock so mech trade is
+	// deterministic and testable; explicit SetMechStock calls can narrow it.
+	for (auto &shop_entry : universe_.Shops()) {
+		for (const MechDefinition &mech : data_.Mechs()) {
+			if (mech.price <= 0 && mech.sell_price <= 0) {
+				continue;
+			}
+			std::string mech_error;
+			if (!shop_entry.second.AddMech(
+					mech.name,
+					core::ShopPrice{mech.price, mech.sell_price},
+					-1,
+					0,
+					&mech_error
+				)) {
+				if (error != nullptr) {
+					*error = shop_entry.first + ": " + mech_error;
 				}
 				return false;
 			}
@@ -610,6 +687,56 @@ bool HeadlessWorld::Apply(std::string *error) {
 			}
 			break;
 		}
+		case HeadlessCommandType::BuyMech: {
+			if (command.mech.empty()) {
+				if (error != nullptr) {
+					*error = "invalid buy_mech command";
+				}
+				return false;
+			}
+			if (entity->town.empty() || entity->town != command.town) {
+				if (error != nullptr) {
+					*error = "entity is not in the requested town";
+				}
+				return false;
+			}
+			core::Shop *shop = universe_.FindShop(command.town);
+			if (shop == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown town: " + command.town;
+				}
+				return false;
+			}
+			if (!shop->BuyMech(command.mech, &entity->credits, &entity->mech, error)) {
+				return false;
+			}
+			break;
+		}
+		case HeadlessCommandType::SellMech: {
+			if (command.mech.empty()) {
+				if (error != nullptr) {
+					*error = "invalid sell_mech command";
+				}
+				return false;
+			}
+			if (entity->town.empty()) {
+				if (error != nullptr) {
+					*error = "entity is not in a town";
+				}
+				return false;
+			}
+			core::Shop *shop = universe_.FindShop(entity->town);
+			if (shop == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown town: " + entity->town;
+				}
+				return false;
+			}
+			if (!shop->SellMech(command.mech, &entity->credits, &entity->mech, error)) {
+				return false;
+			}
+			break;
+		}
 		case HeadlessCommandType::SetBunchStage:
 			break;
 		}
@@ -648,15 +775,15 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 	}
 
 	std::ostringstream output;
-	output << "VANGERS_HEADLESS 4\n";
+	output << "VANGERS_HEADLESS 5\n";
 	output << entities.size() << '\n';
 	for (EntityHandle handle : entities) {
 		const HeadlessEntity *entity = Get(handle);
 		output << handle.index << ' ' << handle.generation << ' ' << std::quoted(entity->name)
 			   << ' ' << std::quoted(entity->kind) << ' ' << std::quoted(entity->world) << ' '
 			   << std::quoted(entity->town) << ' ' << entity->x << ' ' << entity->y << ' '
-			   << entity->armor << ' ' << entity->credits << ' ' << entity->inventory.Items().size()
-			   << '\n';
+			   << entity->armor << ' ' << entity->credits << ' ' << std::quoted(entity->mech)
+			   << ' ' << entity->inventory.Items().size() << '\n';
 		for (const auto &entry : entity->inventory.Items()) {
 			output << std::quoted(entry.first) << ' ' << entry.second << ' ';
 		}
@@ -666,9 +793,15 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 	output << universe_.Shops().size() << '\n';
 	for (const auto &shop : universe_.Shops()) {
 		output << std::quoted(shop.first) << ' ' << shop.second.CycleStage() << ' '
-			   << shop.second.Items().size() << '\n';
+			   << shop.second.Items().size() << ' ' << shop.second.Mechs().size() << '\n';
 		for (const auto &item : shop.second.Items()) {
 			output << std::quoted(item.first) << ' ' << item.second.stock << ' ';
+		}
+		output << '\n';
+		for (const auto &mech : shop.second.Mechs()) {
+			output << std::quoted(mech.first) << ' ' << mech.second.stock << ' '
+				   << mech.second.variant << ' ' << mech.second.price.buy << ' '
+				   << mech.second.price.sell << ' ';
 		}
 		output << '\n';
 	}
@@ -682,7 +815,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 	std::string signature;
 	int version = 0;
 	if (!(input >> signature >> version) || signature != "VANGERS_HEADLESS" ||
-		(version != 1 && version != 2 && version != 3 && version != 4)) {
+		(version != 1 && version != 2 && version != 3 && version != 4 && version != 5)) {
 		if (error != nullptr) {
 			*error = "bad headless save header";
 		}
@@ -713,7 +846,14 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 		HeadlessEntity entity;
 		std::size_t inventory_count = 0;
 		bool parsed = false;
-		if (version >= 4) {
+		if (version >= 5) {
+			parsed = static_cast<bool>(
+				input >> index >> generation >> std::quoted(entity.name) >>
+				std::quoted(entity.kind) >> std::quoted(entity.world) >> std::quoted(entity.town) >>
+				entity.x >> entity.y >> entity.armor >> entity.credits >> std::quoted(entity.mech) >>
+				inventory_count
+			);
+		} else if (version >= 4) {
 			parsed = static_cast<bool>(
 				input >> index >> generation >> std::quoted(entity.name) >>
 				std::quoted(entity.kind) >> std::quoted(entity.world) >> std::quoted(entity.town) >>
@@ -788,9 +928,17 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 			std::string town;
 			int stage = 0;
 			std::size_t item_count = 0;
-			const bool parsed =
-				version >= 3 ? static_cast<bool>(input >> std::quoted(town) >> stage >> item_count)
-							 : static_cast<bool>(input >> std::quoted(town) >> item_count);
+			std::size_t mech_count = 0;
+			bool parsed = false;
+			if (version >= 5) {
+				parsed = static_cast<bool>(
+					input >> std::quoted(town) >> stage >> item_count >> mech_count
+				);
+			} else if (version >= 3) {
+				parsed = static_cast<bool>(input >> std::quoted(town) >> stage >> item_count);
+			} else {
+				parsed = static_cast<bool>(input >> std::quoted(town) >> item_count);
+			}
 			if (!parsed) {
 				if (error != nullptr) {
 					*error = "truncated headless shop";
@@ -822,6 +970,38 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 				}
 				if (!shop->SetStock(item, stock, error)) {
 					return false;
+				}
+			}
+			for (std::size_t j = 0; j < mech_count; ++j) {
+				std::string mech;
+				int stock = 0;
+				int variant = 0;
+				int buy = 0;
+				int sell = 0;
+				if (!(input >> std::quoted(mech) >> stock >> variant >> buy >> sell)) {
+					if (error != nullptr) {
+						*error = "truncated headless shop mech";
+					}
+					return false;
+				}
+				const core::ShopMech *existing = shop->FindMech(mech);
+				if (existing == nullptr) {
+					if (!shop->AddMech(
+							mech, core::ShopPrice{buy, sell}, stock, variant, error
+						)) {
+						return false;
+					}
+				} else {
+					if (existing->price.buy != buy || existing->price.sell != sell ||
+						existing->variant != variant) {
+						if (error != nullptr) {
+							*error = "headless shop mech price mismatch: " + mech;
+						}
+						return false;
+					}
+					if (!shop->SetMechStock(mech, stock, error)) {
+						return false;
+					}
 				}
 			}
 		}
@@ -876,6 +1056,18 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimSell, 1);
 	lua_setfield(L, -2, "sell");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimBuyMech, 1);
+	lua_setfield(L, -2, "buy_mech");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimSellMech, 1);
+	lua_setfield(L, -2, "sell_mech");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaSimMechStock, 1);
+	lua_setfield(L, -2, "mech_stock");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimEnterTown, 1);

@@ -1130,8 +1130,14 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `GGamerMechos`, а не пустой `Pitem`/`Pmechos`; `vangers.game.shop()`
   отдаёт открытый магазин и его цены, а `vangers.game.command.results()` —
   результаты команд предыдущего тика.
+- [x] Live-торговля мехами: `buy_mech`/`sell_mech` работают по подготовленным
+  `GMechos`/`GGamerMechos`, декодируют constructor-варианты, сохраняют
+  trade-in текущего мехоса при покупке и ставят бесплатную raffa-замену при
+  продаже. Snapshot магазина отдаёт `mechs`/`owned_mechs` с именем, типом,
+  вариантом, ценой, параметрами и флагом текущего мехоса.
 - [x] `uvs_live_trade` проверяет атомарные buy/sell, сток, кредиты,
-  вместимость мехоса и сохранение per-instance параметров без запуска игры.
+  вместимость мехоса и сохранение per-instance параметров без запуска игры;
+  mech-тесты покрывают trade-in, raffa-замену и ошибочные сценарии.
 - [x] Live-сессия умеет регистрировать `vangers.data` из явного
   `VANGERS_LIVE_DATA_ROOT`; без него snapshots/команды работают, а data-API
   отсутствует.
@@ -1141,7 +1147,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   проверяет legacy box-правило вместимости.
 - [x] Тест `core_shop` расширен проверками mech-формулы и inventory.
 - [x] Тесты `script_game_data`/`script_headless` проверяют пассажи, travel,
-  world/town gate, save/load v4 и replay.
+  world/town gate, save/load v5 и replay; v1-v4 читаются по-прежнему.
+- [x] Headless-мехосы: `vangers.sim.buy_mech`/`sell_mech`, `mech_stock`,
+  текущий мехос в snapshot и `VANGERS_HEADLESS 5` с mech-полями и складом
+  мехосов; `core_shop` и `script_headless` проверяют покупку, продажу,
+  ошибки, restore и replay.
 - [x] Тест `core_shop` и обновлённые `script_game_data`/`script_headless`:
   проверяются точные коэффициенты, атомарность, склад, trade/demand,
   стадии банча, продажа после restore и replay.
@@ -1164,13 +1174,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] Покупка/продажа мехов через подготовленные `GMechos`/`GGamerMechos`;
-  заказы для спящих/off-screen NPC без живого unit.
+- [ ] Заказы для спящих/off-screen NPC без живого unit.
 - [ ] Полноценный replay-харнесс и сценарий «эскейв → магазин → покупка»
-  на реальном игровом ядре.
+  на реальном игровом ядре; differential-проверки shadow-правил и порядка RNG.
 - [ ] Схема/версии и миграции для `vangers.save`; сохранение Lua upvalues,
   timers и subscriptions.
-- [ ] Команды покупки мехов в headless.
 - [ ] Перенос остальных реальных формул экономики/боя после стабилизации API.
 - [ ] UI и диалоги.
 

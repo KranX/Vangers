@@ -15,6 +15,8 @@
 
 extern uvsVanger *Gamer;
 extern int lastMechos;
+extern int MAX_MECHOS_MAIN;
+extern int MAX_MECHOS_RAFFA;
 extern int MAX_MECHOS_CONSTRACTOR;
 extern int NetworkON;
 
@@ -238,6 +240,60 @@ int PlayerMechType() noexcept {
 	return type;
 }
 
+int PreparedMechType(int actint_type) noexcept {
+	if (actint_type < 0) {
+		return -1;
+	}
+	if (MAX_MECHOS_CONSTRACTOR > 0) {
+		const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		if (first_constr >= 0 && actint_type >= first_constr) {
+			const int packed = actint_type - first_constr;
+			const int base = first_constr + (packed >> 2);
+			if (base < 0 || base >= MAX_MECHOS_TYPE) {
+				return -1;
+			}
+			return base;
+		}
+	}
+	if (actint_type >= MAX_MECHOS_TYPE) {
+		return -1;
+	}
+	return actint_type;
+}
+
+int PreparedMechVariant(int actint_type) noexcept {
+	if (actint_type < 0 || MAX_MECHOS_CONSTRACTOR <= 0) {
+		return 0;
+	}
+	const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	if (first_constr >= 0 && actint_type >= first_constr) {
+		return (actint_type - first_constr) & 3;
+	}
+	return 0;
+}
+
+const char *PreparedMechName(int actint_type) noexcept {
+	const int type = PreparedMechType(actint_type);
+	if (type < 0 || uvsMechosTable == nullptr || uvsMechosTable[type] == nullptr) {
+		return nullptr;
+	}
+	return uvsMechosTable[type]->name;
+}
+
+uvsActInt *FindPreparedMech(uvsActInt *head, std::string_view name) noexcept {
+	if (name.empty()) {
+		return nullptr;
+	}
+	for (uvsActInt *entry = head; entry != nullptr;
+		 entry = static_cast<uvsActInt *>(entry->next)) {
+		const char *entry_name = PreparedMechName(entry->type);
+		if (entry_name != nullptr && name == entry_name) {
+			return entry;
+		}
+	}
+	return nullptr;
+}
+
 bool BuyFromShop(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;
@@ -303,6 +359,86 @@ bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string
 
 	TradeResult result;
 	if (!SellItems(GItem, GGamer, type, count, aciGetCurCredits(), &result, error)) {
+		return false;
+	}
+	aciUpdateCurCredits(result.new_credits);
+	return true;
+}
+
+bool BuyMechFromShop(uvsVanger *vanger, std::string_view mech, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can trade";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+	uvsActInt *entry = FindPreparedMech(GMechos, mech);
+	if (entry == nullptr) {
+		if (error != nullptr) {
+			*error = "the shop does not offer this mech: " + std::string(mech);
+		}
+		return false;
+	}
+
+	TradeResult result;
+	if (!BuyMech(GMechos, GGamerMechos, entry->type, aciGetCurCredits(), &result, error)) {
+		return false;
+	}
+	aciUpdateCurCredits(result.new_credits);
+	return true;
+}
+
+bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr || vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the player can trade";
+		}
+		return false;
+	}
+	if (!ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "the live shop screen is not open";
+		}
+		return false;
+	}
+	uvsActInt *current = FindPreparedMech(GGamerMechos, mech);
+	if (current == nullptr) {
+		if (error != nullptr) {
+			*error = "the live player does not own this mech: " + std::string(mech);
+		}
+		return false;
+	}
+	if (MAX_MECHOS_RAFFA <= 0 || MAX_MECHOS_MAIN <= 0 ||
+		MAX_MECHOS_MAIN >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
+		uvsMechosTable[MAX_MECHOS_MAIN] == nullptr) {
+		if (error != nullptr) {
+			*error = "no free raffa mech is available";
+		}
+		return false;
+	}
+
+	TradeResult result;
+	if (!SellMech(
+			GMechos,
+			GGamerMechos,
+			current->type,
+			MAX_MECHOS_MAIN,
+			aciGetCurCredits(),
+			&result,
+			error
+		)) {
 		return false;
 	}
 	aciUpdateCurCredits(result.new_credits);

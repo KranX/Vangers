@@ -177,10 +177,11 @@ flags, bunch stage changes, save/load of shop state, and selling after restore.
 
 ## Save state
 
-Headless `VANGERS_HEADLESS 4` stores each actor's world and town plus each
-shop's cycle stage and stock. Versions 1-3 are still accepted; missing worlds
-are inferred from the town or the first loaded world, and missing stages default
-to zero. See [`headless.md`](headless.md).
+Headless `VANGERS_HEADLESS 5` stores each actor's world, town and current mech
+plus each shop's cycle stage, item stock and mech assortment/stock. Versions 1-4
+are still accepted; missing worlds are inferred from the town or the first
+loaded world, and missing stages default to zero. See
+[`headless.md`](headless.md).
 
 ## Build and test
 
@@ -193,10 +194,8 @@ ctest --test-dir build -R '^(core_shop|script_game_data|script_headless)$' --out
 
 ## Next steps
 
-1. Add live `move`/`enter_town`/`travel` through the unit/order layer and mech
-   buy/sell through the prepared `GMechos`/`GGamerMechos` lists (the live bridge
-   is in [`live.md`](live.md)).
-2. Add replay hashes for core shop/state changes.
-3. Wire the runtime `RND` price words from the live game into the core instead
+1. Add replay hashes for core shop/state changes.
+2. Wire the runtime `RND` price words from the live game into the core instead
    of the headless deterministic stand-in.
-4. Add headless per-instance inventory stacks and mech shop commands.
+3. Add headless per-instance inventory stacks and constructor mech variants.
+4. Add universe-level orders for sleeping/off-screen NPCs.

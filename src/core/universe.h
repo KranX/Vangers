@@ -64,6 +64,7 @@ struct ActorState {
 	int max_oxygen = 0;
 	int volume = 0;
 	int max_volume = 0;
+	std::string mech;
 	int mech_type = -1;
 	int credits = 0;
 	Inventory inventory;

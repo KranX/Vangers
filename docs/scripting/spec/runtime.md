@@ -651,7 +651,7 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
   compatibility decisions.
 - The script state format is `VSS1` version 1. A future incompatible format
   MUST use a new version and either migrate or reject old data explicitly.
-- The headless world format is `VANGERS_HEADLESS 4`; versions 1-3 remain
+- The headless world format is `VANGERS_HEADLESS 5`; versions 1-4 remain
   readable.
 - Lua source compatibility follows Lua 5.4. Bytecode compatibility is not
   promised because bytecode is not loaded.
