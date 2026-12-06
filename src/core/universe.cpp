@@ -210,6 +210,32 @@ bool FlyFarmerCanReceiveCorn(
 	return nearby;
 }
 
+int WorldRouteHop(unsigned int linkage, int hop_index) {
+	if (hop_index < 0 || hop_index >= 8) {
+		return 0;
+	}
+	return static_cast<int>((linkage >> (4 * hop_index)) & 0x0000000F);
+}
+
+CirtChaseOutcome DecideCirtChase(
+	bool harvest_mech,
+	int dolly_world,
+	bool dolly_caught,
+	int killer_count,
+	bool roll_zero
+) {
+	if (!harvest_mech || dolly_world > 3) {
+		return CirtChaseOutcome::Blocked;
+	}
+	if (!dolly_caught) {
+		return CirtChaseOutcome::Chase;
+	}
+	if (roll_zero && killer_count < 2) {
+		return CirtChaseOutcome::Capture;
+	}
+	return CirtChaseOutcome::Retreat;
+}
+
 void Universe::Clear() {
 	worlds_.clear();
 	towns_.clear();

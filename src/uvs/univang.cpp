@@ -6682,7 +6682,7 @@ int uvsVanger::buildWay(uvsWorld *fromW, uvsWorld *toW) {
 		return 0;
 
 	for (; i < 8; i++) {
-		mI = (linkage & (0x0000000F << 4 * i)) >> 4 * i;
+		mI = vangers::core::WorldRouteHop(linkage, i);
 		nextW = getWorld(mI);
 
 		if (!nextW)
@@ -6721,20 +6721,30 @@ void uvsVanger::goCirt(void) {
 	uvsItem *pi;
 	uvsDolly *pdl = owner->cycleTable[owner->currentStage].Pdolly;
 
-	if (!(Pmechos->status & UVS_MECHOS_USED::HARVEST))
+	const bool caught = pdl->status == UVS_DOLLY_STATUS::CATCH;
+	const bool roll_zero = caught ? !RND(10) : false;
+	const vangers::core::CirtChaseOutcome outcome = vangers::core::DecideCirtChase(
+		(Pmechos->status & UVS_MECHOS_USED::HARVEST) != 0,
+		pdl->Pworld->gIndex,
+		caught,
+		uvsKillerNow(),
+		roll_zero
+	);
+	if (outcome == vangers::core::CirtChaseOutcome::Blocked) {
 		return;
-
-	if (pdl->Pworld->gIndex > 3)
-		return;
+	}
 
 	addInventory();
 
-	if (pdl->status == UVS_DOLLY_STATUS::CATCH) {
-		if (!RND(10) && uvsKillerNow() < 2)
-			go_to_GAMER();
-		else
-			return;
-	} else {
+	if (outcome == vangers::core::CirtChaseOutcome::Capture) {
+		go_to_GAMER();
+		return;
+	}
+	if (outcome == vangers::core::CirtChaseOutcome::Retreat) {
+		return;
+	}
+
+	{
 		pi = new uvsItem(UVS_ITEM_TYPE::CIRTAINER);
 		if (!addItem(pi, 0)) {
 			delete pi;

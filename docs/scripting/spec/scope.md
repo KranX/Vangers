@@ -405,7 +405,9 @@ branch, not the desired end state.
   `DollyCirtStrength` and `scripts/universe/dolly.lua`;
 - fly farmer lifetime/corn rules shared by `core::AdvanceFlyFarmer`/
   `CornStackAmount`/`FlyFarmerCanReceiveCorn` and
-  `scripts/universe/fly_farmer.lua`.
+  `scripts/universe/fly_farmer.lua`;
+- ChainMap route-hop decoding and cirt chase decisions shared by
+  `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`.
 
 **Missing:**
 

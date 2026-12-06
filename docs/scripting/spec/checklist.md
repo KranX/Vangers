@@ -109,7 +109,7 @@ Rules:
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage | `script_bunch_shadow`, live stage tests | 4/5 |
 | UNI-08 | World generation, resources and crypt updates | `[ ]` | `univang.cpp` | `scripts/universe/world.lua` | planned | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
-| UNI-10 | World discovery/availability/transition decisions | `[ ]` | `uvsWorld`/`road.cpp` | `vangers.world`/universe | planned | 4/6 |
+| UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop and cirt chase in `scripts/universe/world.lua` | `script_world_shadow` | 4/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
 | UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*` | `core_universe`, `script_headless`, `script_live_session` | 4/5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **88 done**, **26 partial**, **69
+At the snapshot date the checklist has **88 done**, **27 partial**, **68
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

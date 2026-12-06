@@ -1,0 +1,42 @@
+-- World route and cirt chase decisions.
+vangers.universe = vangers.universe or {}
+local world = vangers.universe.world or {}
+vangers.universe.world = world
+
+-- One 4-bit world hop from the legacy ChainMap linkage word. Hop indexes
+-- outside 0..7 return 0.
+function world.route_hop(linkage, hop_index)
+	assert(math.type(linkage) == "integer", "linkage must be an integer")
+	assert(math.type(hop_index) == "integer", "hop_index must be an integer")
+	if hop_index < 0 or hop_index >= 8 then
+		return 0
+	end
+	return (linkage >> (4 * hop_index)) & 0x0000000F
+end
+
+world.cirt_outcome = {
+	blocked = "blocked",
+	chase = "chase",
+	capture = "capture",
+	retreat = "retreat",
+}
+
+-- `roll_zero` must only be evaluated by the caller in the caught branch,
+-- matching the legacy RND(10) short-circuit.
+function world.cirt_chase(harvest_mech, dolly_world, caught, killer_count, roll_zero)
+	assert(type(harvest_mech) == "boolean", "harvest_mech must be a boolean")
+	assert(math.type(dolly_world) == "integer", "dolly_world must be an integer")
+	assert(type(caught) == "boolean", "caught must be a boolean")
+	assert(math.type(killer_count) == "integer", "killer_count must be an integer")
+	assert(type(roll_zero) == "boolean", "roll_zero must be a boolean")
+	if not harvest_mech or dolly_world > 3 then
+		return world.cirt_outcome.blocked
+	end
+	if not caught then
+		return world.cirt_outcome.chase
+	end
+	if roll_zero and killer_count < 2 then
+		return world.cirt_outcome.capture
+	end
+	return world.cirt_outcome.retreat
+end

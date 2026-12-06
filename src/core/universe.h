@@ -202,6 +202,27 @@ bool FlyFarmerCanReceiveCorn(
 	bool nearby
 );
 
+// One 4-bit world hop from the legacy ChainMap linkage word. Hop indexes
+// outside 0..7 return 0.
+int WorldRouteHop(unsigned int linkage, int hop_index);
+
+enum class CirtChaseOutcome {
+	Blocked,
+	Chase,
+	Capture,
+	Retreat,
+};
+
+// Cirt chase decision. Callers only evaluate the RND(10) roll in the caught
+// branch, matching the legacy short-circuit.
+CirtChaseOutcome DecideCirtChase(
+	bool harvest_mech,
+	int dolly_world,
+	bool dolly_caught,
+	int killer_count,
+	bool roll_zero
+);
+
 // Static world graph plus actor/shop state. It mirrors the parts of the uvs
 // universe that gameplay scripts need: worlds, escaves/spots, passages and
 // per-town shops. It deliberately owns no renderer, physics or network state.

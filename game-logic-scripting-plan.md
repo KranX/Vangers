@@ -1278,6 +1278,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::AdvanceFlyFarmer`/`CornStackAmount`/`FlyFarmerCanReceiveCorn` +
   `universe/fly_farmer.lua`: lifetime checks, corn stack cap и выбор получателя;
   `script_fly_farmer_shadow`; speed rotation и world callbacks остаются C++.
+- [x] `core::WorldRouteHop`/`DecideCirtChase` + `universe/world.lua`: 4-bit
+  ChainMap hop decode и cirt chase/capture/retreat decisions;
+  `script_world_shadow`; полный world availability/UI flow остаётся.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
