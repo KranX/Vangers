@@ -62,7 +62,13 @@ int main() {
 			"function devices_close(mode, lock) devices_flag = "
 			"vangers.rules.devices.door_can_close(mode, lock) and 1 or 0 end; "
 			"function devices_tiristor(mode, lock, touch) devices_flag = "
-			"vangers.rules.devices.tiristor_can_open(mode, lock, touch) and 1 or 0 end",
+			"vangers.rules.devices.tiristor_can_open(mode, lock, touch) and 1 or 0 end; "
+			"function devices_cyclic_tick(mode, time, deactive, active, coefficient) "
+			"local r = vangers.rules.devices.cyclic_tick(mode, time, deactive, active, "
+			"coefficient) devices_mode = r.mode devices_time = r.time "
+			"devices_activate = r.activate and 1 or 0 "
+			"devices_deactivate = r.deactivate and 1 or 0 "
+			"devices_sound = r.sound and 1 or 0 end",
 			"sensor wrappers",
 			&error
 		),
@@ -170,6 +176,46 @@ int main() {
 					(actual != 0.0) == core::TiristorCanOpen(mode, lock, touch),
 					"tiristor open " + tiristor_call
 				);
+			}
+		}
+	}
+
+	for (int mode = 0; mode <= 4; ++mode) {
+		for (int time = 0; time <= 5; ++time) {
+			for (int deactive : {0, 1, 3}) {
+				for (int active : {0, 2, 4}) {
+					for (double coefficient : {0.5, 1.0, 1.5}) {
+						const core::CyclicTransition expected =
+							core::TickCyclic(mode, time, deactive, active, coefficient);
+						const std::string call =
+							"devices_cyclic_tick(" + std::to_string(mode) + ", " +
+							std::to_string(time) + ", " + std::to_string(deactive) +
+							", " + std::to_string(active) + ", " +
+							std::to_string(coefficient) + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						double actual_mode = 0;
+						double actual_time = 0;
+						double actual_activate = 0;
+						double actual_deactivate = 0;
+						double actual_sound = 0;
+						if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
+							!Eval(engine, "devices_time", &actual_time, &error) ||
+							!Eval(engine, "devices_activate", &actual_activate, &error) ||
+							!Eval(engine, "devices_deactivate", &actual_deactivate, &error) ||
+							!Eval(engine, "devices_sound", &actual_sound, &error)) {
+							continue;
+						}
+						Check(
+							actual_mode == expected.mode && actual_time == expected.time &&
+								(actual_activate != 0.0) == expected.activate &&
+								(actual_deactivate != 0.0) == expected.deactivate &&
+								(actual_sound != 0.0) == expected.sound,
+							"cyclic tick " + call
+						);
+					}
+				}
 			}
 		}
 	}

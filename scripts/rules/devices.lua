@@ -60,6 +60,12 @@ vangers.rules.devices.door_lock = {
 	open = 1,
 	close = 2,
 }
+vangers.rules.devices.cyclic_mode = {
+	accept_process = 0,
+	accept_delay = 1,
+	accept_process_end = 2,
+	send_process = 3,
+}
 
 local function round(number)
 	if number >= 0 then
@@ -88,4 +94,44 @@ end
 function vangers.rules.devices.tiristor_can_open(mode, lock_flags, touch_count)
 	return touch_count ~= 0
 		and vangers.rules.devices.door_can_open(mode, lock_flags)
+end
+
+-- Advances the cyclic sensor mode machine by one finished-animation tick.
+-- Geometry/frozen checks stay in the caller.
+function vangers.rules.devices.cyclic_tick(
+	mode,
+	time,
+	deactive_time,
+	active_time,
+	time_coefficient
+)
+	local result = {
+		mode = mode,
+		time = time,
+		activate = false,
+		deactivate = false,
+		sound = false,
+	}
+	if mode == vangers.rules.devices.cyclic_mode.accept_process then
+		result.time = time + 1
+		if result.time >= vangers.rules.devices.cyclic_delay(deactive_time, time_coefficient) then
+			result.mode = vangers.rules.devices.cyclic_mode.accept_delay
+			result.time = 0
+			result.activate = true
+			result.sound = true
+		end
+	elseif mode == vangers.rules.devices.cyclic_mode.accept_delay then
+		result.mode = vangers.rules.devices.cyclic_mode.accept_process_end
+	elseif mode == vangers.rules.devices.cyclic_mode.accept_process_end then
+		result.time = time + 1
+		if result.time >= vangers.rules.devices.cyclic_delay(active_time, time_coefficient) then
+			result.mode = vangers.rules.devices.cyclic_mode.send_process
+			result.time = 0
+			result.deactivate = true
+			result.sound = true
+		end
+	elseif mode == vangers.rules.devices.cyclic_mode.send_process then
+		result.mode = vangers.rules.devices.cyclic_mode.accept_process
+	end
+	return result
 end

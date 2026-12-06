@@ -1175,7 +1175,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
 - [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger/falloff,
-  door open/close locks и cyclic delay; `script_sensor_shadow`;
+  door open/close locks, cyclic delay и mode transition; `script_sensor_shadow`;
   geometry/full state machines остаются C++.
 - [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecation
   policy остаётся.

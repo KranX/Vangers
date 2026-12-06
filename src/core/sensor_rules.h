@@ -9,6 +9,30 @@ constexpr int kDoorModeOpen = 7;
 constexpr int kDoorOpenLock = 1;
 constexpr int kDoorCloseLock = 2;
 
+// CyclicEngine modes.
+constexpr int kCyclicAcceptProcess = 0;
+constexpr int kCyclicAcceptDelay = 1;
+constexpr int kCyclicAcceptProcessEnd = 2;
+constexpr int kCyclicSendProcess = 3;
+
+struct CyclicTransition {
+	int mode = kCyclicSendProcess;
+	int time = 0;
+	bool activate = false;
+	bool deactivate = false;
+	bool sound = false;
+};
+
+// Advances the cyclic sensor mode machine by one finished-animation tick.
+// Geometry/frozen checks stay in the caller.
+CyclicTransition TickCyclic(
+	int mode,
+	int time,
+	int deactive_time,
+	int active_time,
+	double time_coefficient
+);
+
 // Legacy cyclic sensor delay in game ticks: round((delay + 1) * coefficient),
 // at least one tick.
 int CyclicDelayTicks(int legacy_delay, double time_coefficient);

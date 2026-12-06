@@ -50,6 +50,13 @@ static_assert(
 		vangers::core::kDoorCloseLock == DOOR_CLOSE_LOCK,
 	"core door lock bits must match sensor constants"
 );
+static_assert(
+	vangers::core::kCyclicAcceptProcess == EngineModeList::ACCEPT_PROCESS &&
+		vangers::core::kCyclicAcceptDelay == EngineModeList::ACCEPT_DELAY &&
+		vangers::core::kCyclicAcceptProcessEnd == EngineModeList::ACCEPT_PROCESS_END &&
+		vangers::core::kCyclicSendProcess == EngineModeList::SEND_PROCESS,
+	"core cyclic modes must match EngineModeList"
+);
 
 // #define SAVE_TNT_DATA
 
@@ -879,10 +886,6 @@ void CyclicEngine::Open(Parser &in) {
 	MLLink->goKeyPhase(DeactivePhase);
 };
 
-static inline int cyclic_delay_ticks(int legacy_delay) {
-	return vangers::core::CyclicDelayTicks(legacy_delay, GAME_TIME_COEFF);
-}
-
 void CyclicEngine::Quant(void) {
 	int i;
 	if (!MLLink)
@@ -898,30 +901,22 @@ void CyclicEngine::Quant(void) {
 					ViewX
 				)) > (TurnSideX + MLLink->table[MLLink->cFrame].sx))
 				return;
-			switch (Mode) {
-			case EngineModeList::ACCEPT_PROCESS:
-				if (++Time >= cyclic_delay_ticks(DeactiveTime)) {
-					MLLink->goKeyPhase(ActivePhase);
-					SoundEvent();
-					Time = 0;
-					Mode = EngineModeList::ACCEPT_DELAY;
-				};
-				break;
-			case EngineModeList::ACCEPT_DELAY:
-				Mode = EngineModeList::ACCEPT_PROCESS_END;
-				break;
-			case EngineModeList::ACCEPT_PROCESS_END:
-				if (++Time >= cyclic_delay_ticks(ActiveTime)) {
-					MLLink->goKeyPhase(DeactivePhase);
-					SoundEvent();
-					Time = 0;
-					Mode = EngineModeList::SEND_PROCESS;
-				};
-				break;
-			case EngineModeList::SEND_PROCESS:
-				Mode = EngineModeList::ACCEPT_PROCESS;
-				break;
-			};
+			const vangers::core::CyclicTransition transition =
+				vangers::core::TickCyclic(
+					Mode,
+					Time,
+					DeactiveTime,
+					ActiveTime,
+					GAME_TIME_COEFF
+				);
+			Mode = transition.mode;
+			Time = transition.time;
+			if (transition.activate)
+				MLLink->goKeyPhase(ActivePhase);
+			if (transition.deactivate)
+				MLLink->goKeyPhase(DeactivePhase);
+			if (transition.sound)
+				SoundEvent();
 		};
 
 		if (ActionLink) {
