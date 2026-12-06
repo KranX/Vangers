@@ -42,7 +42,8 @@ scripts/
 - `rules/items.lua` — item stowage, effect timer and hypnotise scale rules.
 - `rules/mechs.lua` — mech durability parity rule.
 - `rules/trade.lua` — town price lookup, purchase affordability, live
-  shop-snapshot shadow helpers and legacy price-word/stock call-order helpers.
+  shop-snapshot shadow helpers (stock/stage/coefficient) and legacy
+  price-word/stock call-order helpers.
 - `rules/legacy.lua` — RND call-order adapters for starting mechs, passengers,
   fly-farmer corn and crypt items.
 - `rules/economy.lua` - mech trade bracket, luck win/penalty, goods bonus and

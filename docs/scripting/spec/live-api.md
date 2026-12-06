@@ -201,6 +201,7 @@ local shop = vangers.game.shop()
 -- {
 --   open = true,
 --   town = "Podish",
+--   stage = 2,
 --   revision = 3141592653,
 --   items = {
 --     { name = "RUBBOX", price = 120, sell_price = 45, param1 = 0, param2 = 1,
@@ -232,6 +233,7 @@ When closed, `open` is `false`, `town` is empty and `items`, `mechs` and
 When open:
 
 - `town` is the current escave or spot name;
+- `stage` is the current bunch cycle stage for that town (0 when unavailable);
 - `items` mirrors the prepared `GItem` ActInt list;
 - `mechs` mirrors the prepared shop `GMechos` list;
 - `owned_mechs` mirrors the prepared player `GGamerMechos` list; the head entry
@@ -243,8 +245,9 @@ When open:
 - `stock` on an item entry is the number of prepared instances with that name;
   the list stays per-instance, so the value repeats on each matching entry;
 - the list itself remains the transaction source; stock is a read-only count.
-- `revision` is a stable 32-bit hash of the item and mech lists. It changes
-  whenever a script trade or a manual drag changes the prepared lists, so a
+- `revision` is a stable 32-bit hash of the stage, item and mech lists. It
+  changes whenever a script trade or a manual drag changes the prepared lists,
+  so a
   cached snapshot can be checked against it;
 - `type` is the raw prepared ActInt mech type. Constructor variants are packed
   as `first_constr + (base << 2) + variant`; `variant` exposes the low two bits

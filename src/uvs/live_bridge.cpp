@@ -201,8 +201,17 @@ vangers::script::LiveShop CollectShop() {
 	shop.open = true;
 	if (Gamer->Pescave != nullptr && Gamer->Pescave->name != nullptr) {
 		shop.town = Gamer->Pescave->name;
+		if (Gamer->Pescave->Pbunch != nullptr) {
+			shop.stage = Gamer->Pescave->Pbunch->currentStage;
+		}
 	} else if (Gamer->Pspot != nullptr && Gamer->Pspot->name != nullptr) {
 		shop.town = Gamer->Pspot->name;
+		if (Gamer->Pspot->Pworld != nullptr && Gamer->Pspot->Pworld->escTmax > 0 &&
+			Gamer->Pspot->Pworld->escT != nullptr &&
+			Gamer->Pspot->Pworld->escT[0] != nullptr &&
+			Gamer->Pspot->Pworld->escT[0]->Pbunch != nullptr) {
+			shop.stage = Gamer->Pspot->Pworld->escT[0]->Pbunch->currentStage;
+		}
 	}
 
 	if (uvsItemTable == nullptr) {

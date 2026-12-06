@@ -49,6 +49,18 @@ function vangers.rules.trade.live_item_stock(shop, name)
 	return 0
 end
 
+function vangers.rules.trade.live_stage(shop)
+	if not shop then
+		return 0
+	end
+	return shop.stage or 0
+end
+
+-- Price-word coefficient for the current live bunch stage.
+function vangers.rules.trade.live_coef(shop, price_word)
+	return vangers.rules.trade.coef(price_word, vangers.rules.trade.live_stage(shop))
+end
+
 function vangers.rules.trade.live_item_total(shop, count)
 	if not shop or not shop.items or not shop.items[1] then
 		return nil

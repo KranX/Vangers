@@ -498,6 +498,8 @@ int LuaGameShop(lua_State *L) {
 	lua_setfield(L, -2, "open");
 	lua_pushlstring(L, shop.town.data(), shop.town.size());
 	lua_setfield(L, -2, "town");
+	lua_pushinteger(L, shop.stage);
+	lua_setfield(L, -2, "stage");
 	lua_pushinteger(L, static_cast<lua_Integer>(shop.revision));
 	lua_setfield(L, -2, "revision");
 
@@ -557,6 +559,7 @@ void HashMechList(core::StateHasher &hash, const std::vector<LiveShopMech> &mech
 void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
 	hash.AddBool(shop.open);
 	hash.AddString(shop.town);
+	hash.AddInt(shop.stage);
 
 	hash.AddUInt32(static_cast<std::uint32_t>(shop.items.size()));
 	for (const LiveShopItem &item : shop.items) {
@@ -574,6 +577,7 @@ void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
 
 std::uint32_t ShopRevision(const LiveShop &shop) {
 	core::StateHasher hash;
+	hash.AddInt(shop.stage);
 	hash.AddUInt32(static_cast<std::uint32_t>(shop.items.size()));
 	for (const LiveShopItem &item : shop.items) {
 		hash.AddString(item.name);

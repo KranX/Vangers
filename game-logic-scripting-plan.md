@@ -1173,8 +1173,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   180 тиков, p50/p99 и два независимых replay.
 - [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger и falloff
   impulse; `script_sensor_shadow`; geometry/activation остаётся C++.
-- [x] live shop stock: `stock` count per item entry + `live_item_stock` shadow;
-  per-item restock command остаётся.
+- [x] live shop stock/stage: `stock` count and `stage` in the snapshot,
+  `live_item_stock`/`live_coef` shadows; per-item restock command остаётся.
 - [x] `core/save_schema.lua`: schema version registration, one-step migrations,
   `set_versioned`/`get_versioned`; `script_save_schema` covers round-trip and
   missing/newer/downgrade errors.

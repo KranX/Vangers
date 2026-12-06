@@ -335,7 +335,7 @@ change.
   install rules, reward/rating rules, item effect timers, trap impulse rules,
   versioned save schemas/migrations, Lua diagnostics/profiler, deterministic
   module loader and manifests, live snapshots/item commands/trade/stage with
-  live shop stock, live and headless mech trade, energy/oxygen commands,
+  live shop stock/stage, live and headless mech trade, energy/oxygen commands,
   off-screen NPC universe travel/town orders, live replay state hashes, live
   script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
   harness, basic tests;

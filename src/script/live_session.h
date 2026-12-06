@@ -76,6 +76,7 @@ struct LiveShopMech {
 struct LiveShop {
 	bool open = false;
 	std::string town;
+	int stage = 0;
 	std::vector<LiveShopItem> items;
 	std::vector<LiveShopMech> mechs;
 	std::vector<LiveShopMech> owned_mechs;

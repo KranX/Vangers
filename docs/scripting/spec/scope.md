@@ -343,7 +343,8 @@ branch, not the desired end state.
 - read-only world/town/passage data and town trade/demand data;
 - headless `core::Universe` with actor world/town, synchronous `enter_town`/
   `travel` and asynchronous `order_move`/`order_enter_town`/`order_travel`;
-- live snapshots of world/town and bunch-stage command;
+- live snapshots of world/town, bunch stage and shop stock, and a bunch-stage
+  command;
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
   layer, for actors with a live `VangerUnit`;
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
