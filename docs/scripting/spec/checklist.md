@@ -335,10 +335,10 @@ change.
   travel/town orders, live replay state hashes, live script/RNG save-load,
   automatic headless RNG bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
-  commands, persistence schema, replay/differential coverage, legacy RND
-  call-order mapping, rules/data, universe transitions, economy/quests,
-  player/combat snapshots, live bridge, live unit movement and travel orders,
-  live mech state snapshots, platform CI;
+  commands, persistence schema, replay/differential coverage, legacy domain
+  rules (call-order adapters exist), rules/data, universe transitions,
+  economy/quests, player/combat snapshots, live bridge, live unit movement and
+  travel orders, live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
   session decisions, effects/audio intents, network actions, mods, legacy DSL
   removal;
