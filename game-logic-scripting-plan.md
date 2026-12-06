@@ -1171,6 +1171,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
+- [x] `core::RollPriceWord`: live `RND(3)`/`RND(2)` order для price word;
+  headless использует named legacy stream `shop.price/<town>/<item>`;
+  `core_shop` и `script_rule_shadow` сверяют порядок вызовов.
 - [x] `rules/devices.lua`: preconditions (protractor/threall, seed stack,
   armor/energy) и install-решение (AI resolve, utility types, pickup) повторяют
   `VangerUnit::CheckInDevice`; `script_devices_shadow` сравнивает все флаги.

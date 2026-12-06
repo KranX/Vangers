@@ -2,6 +2,7 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
+#include "core/rng.h"
 #include "core/trade_rules.h"
 
 #include <algorithm>
@@ -60,6 +61,28 @@ int main() {
 	Check(
 		NearlyEqual(helper_value, vangers::core::MakePriceWord(2, 1)),
 		"price word shadow"
+	);
+
+	std::uint32_t price_state = vangers::core::LegacySeedForName("shop.price.shadow");
+	const int expected_price_word = vangers::core::RollPriceWord(price_state);
+	Check(
+		engine.LoadString(
+			"local rnd = vangers.rng.legacy('shop.price.shadow'); "
+			"shadow_price_word = vangers.rules.trade.price_word(rnd:int(3), rnd:int(2))",
+			"price word stream",
+			&error
+		),
+		"lua price word stream",
+		error
+	);
+	Check(
+		engine.EvaluateNumber("shadow_price_word", &helper_value, &error),
+		"lua price word stream value",
+		error
+	);
+	Check(
+		NearlyEqual(helper_value, expected_price_word),
+		"price word stream shadow"
 	);
 	Check(
 		engine.EvaluateNumber(

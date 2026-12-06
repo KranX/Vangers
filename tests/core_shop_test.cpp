@@ -1,5 +1,6 @@
 #include "core/inventory.h"
 #include "core/mech_trade.h"
+#include "core/rng.h"
 #include "core/shop.h"
 #include "core/trade_rules.h"
 
@@ -31,6 +32,16 @@ int main() {
 	// Exact values from the legacy uvsPriceList and ItemCoef implementations.
 	Check(MakePriceWord(0, 0) == 0, "price word 0");
 	Check(MakePriceWord(2, 1) == (2 << 16) + 1, "price word high/low");
+
+	std::uint32_t roll_state = 123456789u;
+	std::uint32_t reference_state = roll_state;
+	const int roll_high = static_cast<int>(LegacyRandom(reference_state, 3));
+	const int roll_low = static_cast<int>(LegacyRandom(reference_state, 2));
+	Check(
+		RollPriceWord(roll_state) == MakePriceWord(roll_high, roll_low),
+		"roll price word"
+	);
+	Check(roll_state == reference_state, "roll price word advances twice");
 
 	Check(TradeCoef(MakePriceWord(0, 0), 0) == 1, "coef row0 stage0");
 	Check(TradeCoef(MakePriceWord(0, 0), 1) == 2, "coef row0 stage1");

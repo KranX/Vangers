@@ -1373,7 +1373,7 @@ uvsEscave::uvsEscave(PrmFile *pfile, char *atom) {
 	lastTabuTaskGood = 0;
 
 	for (int i = 0; i < MAX_ITEM_TYPE; i++)
-		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::MakePriceWord(RND(3), RND(2));
+		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(RNDVAL);
 
 	pos_x = atoi(pfile->getAtom());
 	pos_y = atoi(pfile->getAtom());
@@ -1479,7 +1479,7 @@ uvsSpot::uvsSpot(PrmFile *pfile, char *atom) {
 
 		for (int i = 0; i < MAX_ITEM_TYPE; i++)
 			Pshop->Price[MAX_ITEM_TYPE * 2 + i] =
-				vangers::core::MakePriceWord(RND(3), RND(2));
+				vangers::core::RollPriceWord(RNDVAL);
 	} else
 		Pshop = NULL;
 
@@ -9433,7 +9433,7 @@ uvsShop::uvsShop(XStream &pfile) {
 	} else {
 		int i;
 		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::MakePriceWord(RND(3), RND(2));
+			Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(RNDVAL);
 
 		for (i = 0; i < 64; i++)
 			pfile > Price[MAX_ITEM_TYPE * 2 + i];

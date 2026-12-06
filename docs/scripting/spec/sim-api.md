@@ -371,8 +371,9 @@ The headless shop is built by `HeadlessWorld::BuildUniverse()` from the loaded
 - trade lists link `Ptrade` and `Pgood`, exactly like the legacy pass;
 - the first escave/spot that trades an item supplies the global coefficient;
 - target-town shops mark demanded goods and pay double base sell price;
-- the headless price word is a deterministic FNV-1a stand-in, not the live
-  `RND(3)`/`RND(2)` word.
+- the headless price word draws `RND(3)`/`RND(2)` from a legacy stream named
+  `shop.price/<town>/<item>`, so it uses the same generator and draw order as
+  the live shop while staying deterministic.
 
 The headless shop never uses the renderer, the `uvs` lists or the live command
 queue.
@@ -471,8 +472,9 @@ A headless replay is deterministic when all of the following are equal:
 - the same C++ build/runtime semantics.
 
 The harness avoids wall-clock time, external input, networking and live RNG.
-Headless trade price words are deterministic FNV stand-ins. The test suite
-checks save/load round-trips and byte-identical replay from a fresh session.
+Headless trade price words use the shared legacy RNG streams
+(`shop.price/<town>/<item>`). The test suite checks save/load round-trips and
+byte-identical replay from a fresh session.
 
 Lua `pairs` order is still unspecified. Scripts that iterate tables for
 gameplay decisions can break replay determinism; use arrays or sorted keys.
@@ -540,7 +542,8 @@ Notes:
 - no timers inside `HeadlessWorld::Tick`;
 - no per-command result table in Lua;
 - shop stocks are seeded from `item.prm` `count`, not the full live generation;
-- headless price words are deterministic stand-ins, not live random words.
+- headless price words use named legacy streams, not the live global `RNDVAL`
+  sequence.
 
 For the live equivalents and their additional constraints, see
 [`live-api.md`](live-api.md).

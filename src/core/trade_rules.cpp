@@ -1,5 +1,7 @@
 #include "trade_rules.h"
 
+#include "rng.h"
+
 namespace vangers::core {
 namespace {
 
@@ -15,6 +17,12 @@ int NormalizeStage(int stage) {
 
 int MakePriceWord(int high, int low) {
 	return (high << 16) + low;
+}
+
+int RollPriceWord(std::uint32_t &legacy_state) {
+	const int high = static_cast<int>(LegacyRandom(legacy_state, 3));
+	const int low = static_cast<int>(LegacyRandom(legacy_state, 2));
+	return MakePriceWord(high, low);
 }
 
 int TradeCoef(int price_word, int stage) {

@@ -1,5 +1,6 @@
 #include "headless_world.h"
 
+#include "core/rng.h"
 #include "core/trade_rules.h"
 #include "script_engine.h"
 
@@ -16,25 +17,16 @@ extern "C" {
 namespace vangers::script {
 namespace {
 
-std::uint32_t Fnv1a(std::string_view text, std::uint32_t hash) {
-	for (char character : text) {
-		hash ^= static_cast<unsigned char>(character);
-		hash *= 16777619u;
-	}
-	return hash;
-}
-
-// Headless-only stand-in for the legacy RND(3)/RND(2) shop price word. The
-// live game keeps generating words at runtime; this makes headless replays
-// deterministic while still exercising the real coefficient table.
+// Headless price words use the legacy RND algorithm from a stream named after
+// the town/item pair. This keeps replays deterministic without a world RNDVAL
+// while still exercising the same 3/2 draw order as the live shop.
 int StableTradePriceWord(std::string_view town, std::string_view item) {
-	std::uint32_t hash = 2166136261u;
-	hash = Fnv1a(town, hash);
-	hash = Fnv1a("/", hash);
-	hash = Fnv1a(item, hash);
-	const int high = static_cast<int>(hash % 3);
-	const int low = static_cast<int>((hash >> 8) & 1u);
-	return core::MakePriceWord(high, low);
+	std::string stream_name = "shop.price/";
+	stream_name.append(town);
+	stream_name.push_back('/');
+	stream_name.append(item);
+	std::uint32_t state = core::LegacySeedForName(stream_name);
+	return core::RollPriceWord(state);
 }
 
 bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, EntityHandle *handle) {

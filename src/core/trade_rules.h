@@ -1,6 +1,8 @@
 #ifndef VANGERS_CORE_TRADE_RULES_H
 #define VANGERS_CORE_TRADE_RULES_H
 
+#include <cstdint>
+
 namespace vangers::core {
 
 // The legacy shop stores a "price word" per item:
@@ -19,6 +21,11 @@ inline constexpr int kTradePriceTable[2][3] = {
 inline constexpr int kDefaultTradeCoef = 2;
 
 int MakePriceWord(int high, int low);
+
+// Legacy shop price word: draw RND(3), then RND(2) from the same legacy stream
+// and pack them with MakePriceWord. The state changes exactly as two RND calls.
+int RollPriceWord(std::uint32_t &legacy_state);
+
 int TradeCoef(int price_word, int stage);
 int StockQuantity(int random_offset);
 int SellPrice(int base_sell_price, int coef);
