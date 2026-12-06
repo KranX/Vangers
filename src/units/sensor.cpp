@@ -1017,8 +1017,12 @@ void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 	if (!Enable || !MLLink)
 		return;
 	if (!MLLink->frozen) {
+		const bool is_remote_vanger =
+			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
+		if (is_remote_vanger && !is_remote_player_in_current_world(GET_STATION(obj->NetID)))
+			return;
 		TouchFlag++;
-		if (!NetworkON || !obj || obj->ID != ID_VANGER || (obj->Status & SOBJ_ACTIVE))
+		if (!is_remote_vanger)
 			LocalTouchFlag++;
 	}
 };
@@ -1118,8 +1122,8 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 				};
 			};
 			TouchFlag = 0;
+			LocalTouchFlag = 0;
 		};
-		LocalTouchFlag = 0;
 	} else {
 		if (!HideFlag && NetworkON && !UpdateFlag && !RemoteOpen && Mode == EngineModeList::WAIT &&
 			NetMode == EngineModeList::OPEN) {
@@ -1297,8 +1301,13 @@ void TiristorEngine::Close(void) {
 void TiristorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 	if (!Enable || !MLLink)
 		return;
-	if (!MLLink->frozen)
+	if (!MLLink->frozen) {
+		const bool is_remote_vanger =
+			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
+		if (is_remote_vanger && !is_remote_player_in_current_world(GET_STATION(obj->NetID)))
+			return;
 		TouchFlag++;
+	}
 };
 
 void TiristorEngine::Quant(void) {
