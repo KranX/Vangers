@@ -3,6 +3,26 @@
 
 namespace vangers::core {
 
+// EngineModeList values used by door/tiristor helpers.
+constexpr int kDoorModeWait = 6;
+constexpr int kDoorModeOpen = 7;
+constexpr int kDoorOpenLock = 1;
+constexpr int kDoorCloseLock = 2;
+
+// Legacy cyclic sensor delay in game ticks: round((delay + 1) * coefficient),
+// at least one tick.
+int CyclicDelayTicks(int legacy_delay, double time_coefficient);
+
+// Door opens when the current phase is not open and the open-lock bit is clear.
+bool DoorCanOpen(int mode, int lock_flags);
+
+// Door closes when the current phase is not waiting and the close-lock bit is
+// clear.
+bool DoorCanClose(int mode, int lock_flags);
+
+// Tiristor opens on a touch under the same open-lock condition as a door.
+bool TiristorCanOpen(int mode, int lock_flags, int touch_count);
+
 // Legacy trap/explosion area: only positive distances strictly inside the
 // radius are affected.
 bool TrapTriggers(int distance, int radius);

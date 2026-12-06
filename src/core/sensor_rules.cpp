@@ -1,6 +1,25 @@
 #include "sensor_rules.h"
 
+#include <cmath>
+
 namespace vangers::core {
+
+int CyclicDelayTicks(int legacy_delay, double time_coefficient) {
+	const int ticks = static_cast<int>(std::round((legacy_delay + 1) * time_coefficient));
+	return ticks > 0 ? ticks : 1;
+}
+
+bool DoorCanOpen(int mode, int lock_flags) {
+	return mode != kDoorModeOpen && (lock_flags & kDoorOpenLock) == 0;
+}
+
+bool DoorCanClose(int mode, int lock_flags) {
+	return mode != kDoorModeWait && (lock_flags & kDoorCloseLock) == 0;
+}
+
+bool TiristorCanOpen(int mode, int lock_flags, int touch_count) {
+	return touch_count != 0 && DoorCanOpen(mode, lock_flags);
+}
 
 bool TrapTriggers(int distance, int radius) {
 	return distance > 0 && distance < radius;

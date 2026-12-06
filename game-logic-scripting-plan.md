@@ -1174,8 +1174,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tick, акторов, магазин, результаты команд, `vangers.save` и RNG-потоки;
   `script_live_replay` сверяет 40 тиков, а `core_universe_scale` — 1000 NPC,
   180 тиков, p50/p99 и два независимых replay.
-- [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger и falloff
-  impulse; `script_sensor_shadow`; geometry/activation остаётся C++.
+- [x] `core::sensor_rules` + `rules/devices.lua`: trap trigger/falloff,
+  door open/close locks и cyclic delay; `script_sensor_shadow`;
+  geometry/full state machines остаются C++.
 - [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecation
   policy остаётся.
 - [x] live hot reload: `vangers.game.reload()` defers `ScriptHost::ReloadAll`

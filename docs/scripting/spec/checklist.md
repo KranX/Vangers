@@ -161,7 +161,7 @@ Rules:
 | PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[ ]` | `VangerUnit`/`items.cpp` | `vangers.commands` | planned | 5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
-| PLR-08 | Sensor/trap activation rules | `[~]` | `sensor.cpp` | `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
+| PLR-08 | Sensor/trap activation rules | `[~]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[ ]` | `effect.cpp`, audio | `vangers.fx`/`audio` | planned | 5/6 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |
@@ -353,7 +353,7 @@ change.
   exist), rules/data, universe transitions, shop assortment generation
   (stock plan, stock/poponka, world item and tabutask/passenger offer rules
   extracted), economy/quests (tabutask, cult-game, rating and theft helpers
-  extracted), treasure/theft and passenger-sale rules extracted,
+  extracted), treasure/theft, passenger-sale and sensor/door helpers extracted,
   player/combat snapshots, live bridge, live unit movement and travel orders,
   headless AI decisions, live mech state snapshots, platform CI;
 - **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,

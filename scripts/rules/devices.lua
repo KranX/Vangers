@@ -43,11 +43,49 @@ end
 function vangers.rules.devices.trap_triggers(distance, radius)
 	return distance > 0 and distance < radius
 end
-
 -- Impulse falls off as base * (radius - distance) / distance.
 function vangers.rules.devices.trap_impulse(distance, radius, base_impulse)
 	if not vangers.rules.devices.trap_triggers(distance, radius) then
 		return 0
 	end
 	return base_impulse * (radius - distance) // distance
+end
+
+-- EngineModeList values and door lock bits used by the helpers below.
+vangers.rules.devices.door_mode = {
+	wait = 6,
+	open = 7,
+}
+vangers.rules.devices.door_lock = {
+	open = 1,
+	close = 2,
+}
+
+local function round(number)
+	if number >= 0 then
+		return math.floor(number + 0.5)
+	end
+	return math.ceil(number - 0.5)
+end
+
+-- Legacy cyclic sensor delay in game ticks, at least one tick.
+function vangers.rules.devices.cyclic_delay(legacy_delay, time_coefficient)
+	assert(math.type(legacy_delay) == "integer", "legacy delay must be an integer")
+	local ticks = round((legacy_delay + 1) * time_coefficient)
+	return ticks > 0 and ticks or 1
+end
+
+function vangers.rules.devices.door_can_open(mode, lock_flags)
+	return mode ~= vangers.rules.devices.door_mode.open
+		and lock_flags & vangers.rules.devices.door_lock.open == 0
+end
+
+function vangers.rules.devices.door_can_close(mode, lock_flags)
+	return mode ~= vangers.rules.devices.door_mode.wait
+		and lock_flags & vangers.rules.devices.door_lock.close == 0
+end
+
+function vangers.rules.devices.tiristor_can_open(mode, lock_flags, touch_count)
+	return touch_count ~= 0
+		and vangers.rules.devices.door_can_open(mode, lock_flags)
 end

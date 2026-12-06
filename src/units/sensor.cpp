@@ -40,6 +40,17 @@
 #include "sensor.h"
 #include "track.h"
 
+static_assert(
+	vangers::core::kDoorModeWait == EngineModeList::WAIT &&
+		vangers::core::kDoorModeOpen == EngineModeList::OPEN,
+	"core door modes must match EngineModeList"
+);
+static_assert(
+	vangers::core::kDoorOpenLock == DOOR_OPEN_LOCK &&
+		vangers::core::kDoorCloseLock == DOOR_CLOSE_LOCK,
+	"core door lock bits must match sensor constants"
+);
+
 // #define SAVE_TNT_DATA
 
 const int TNT_WAIT_TIME = 2;
@@ -869,8 +880,7 @@ void CyclicEngine::Open(Parser &in) {
 };
 
 static inline int cyclic_delay_ticks(int legacy_delay) {
-	int ticks = (int)round((legacy_delay + 1) * GAME_TIME_COEFF);
-	return ticks > 0 ? ticks : 1;
+	return vangers::core::CyclicDelayTicks(legacy_delay, GAME_TIME_COEFF);
 }
 
 void CyclicEngine::Quant(void) {
@@ -1013,7 +1023,7 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 				TouchFlag = 0;
 			} else {
 				if (TouchFlag) {
-					if (Mode != EngineModeList::OPEN && !(LockFlag & DOOR_OPEN_LOCK)) {
+					if (vangers::core::DoorCanOpen(Mode, LockFlag)) {
 						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
 							//							aciSendEvent2actint(ACI_SHOW_TEXT,NULL);
 							dgInThreall();
@@ -1029,7 +1039,7 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 					};
 					TouchFlag = 0;
 				} else {
-					if (Mode != EngineModeList::WAIT && !(LockFlag & DOOR_CLOSE_LOCK)) {
+					if (vangers::core::DoorCanClose(Mode, LockFlag)) {
 						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
 							aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
 							dgOutThreall();
@@ -1221,15 +1231,13 @@ void TiristorEngine::Quant(void) {
 			};
 
 			ProcessFlag = 0;
-			if (TouchFlag) {
-				if (Mode != EngineModeList::OPEN && !(LockFlag & DOOR_OPEN_LOCK)) {
-					Mode = EngineModeList::OPEN;
-					MLLink->goKeyPhase(ActivePhase);
-					SoundEvent();
-					ProcessFlag = 1;
-				};
-				TouchFlag = 0;
+			if (vangers::core::TiristorCanOpen(Mode, LockFlag, TouchFlag)) {
+				Mode = EngineModeList::OPEN;
+				MLLink->goKeyPhase(ActivePhase);
+				SoundEvent();
+				ProcessFlag = 1;
 			};
+			TouchFlag = 0;
 		};
 	} else {
 		if (Mode != EngineModeList::WAIT)

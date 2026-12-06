@@ -357,6 +357,8 @@ to the Lua path. The current examples are:
 
 - `scripts/rules/items.lua` — item stowage;
 - `scripts/rules/mechs.lua` — mech durability;
+- `scripts/rules/devices.lua` — device install, trap, door and cyclic sensor
+  rules;
 - `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
   call-order helpers;
 - `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,

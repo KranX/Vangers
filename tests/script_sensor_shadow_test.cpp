@@ -54,7 +54,15 @@ int main() {
 			"function devices_trap(distance, radius) devices_flag = "
 			"vangers.rules.devices.trap_triggers(distance, radius) and 1 or 0 end; "
 			"function devices_impulse(distance, radius, base) devices_value = "
-			"vangers.rules.devices.trap_impulse(distance, radius, base) end",
+			"vangers.rules.devices.trap_impulse(distance, radius, base) end; "
+			"function devices_cyclic(delay, coefficient) devices_value = "
+			"vangers.rules.devices.cyclic_delay(delay, coefficient) end; "
+			"function devices_open(mode, lock) devices_flag = "
+			"vangers.rules.devices.door_can_open(mode, lock) and 1 or 0 end; "
+			"function devices_close(mode, lock) devices_flag = "
+			"vangers.rules.devices.door_can_close(mode, lock) and 1 or 0 end; "
+			"function devices_tiristor(mode, lock, touch) devices_flag = "
+			"vangers.rules.devices.tiristor_can_open(mode, lock, touch) and 1 or 0 end",
 			"sensor wrappers",
 			&error
 		),
@@ -97,6 +105,70 @@ int main() {
 					actual == static_cast<double>(expected_impulse),
 					"trap impulse " + impulse_call,
 					std::to_string(actual) + " != " + std::to_string(expected_impulse)
+				);
+			}
+		}
+	}
+
+	const double coefficients[] = {0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0};
+	for (int delay = -2; delay <= 5; ++delay) {
+		for (double coefficient : coefficients) {
+			const int expected = core::CyclicDelayTicks(delay, coefficient);
+			const std::string call = "devices_cyclic(" + std::to_string(delay) + ", " +
+									 std::to_string(coefficient) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "devices_value", &actual, &error)) {
+				continue;
+			}
+			Check(
+				actual == static_cast<double>(expected),
+				"cyclic delay " + call,
+				std::to_string(actual) + " != " + std::to_string(expected)
+			);
+		}
+	}
+
+	for (int mode = 0; mode <= 8; ++mode) {
+		for (int lock = 0; lock <= 4; ++lock) {
+			const std::string open_call =
+				"devices_open(" + std::to_string(mode) + ", " + std::to_string(lock) + ")";
+			if (Call(engine, open_call, &error)) {
+				double actual = 0;
+				if (Eval(engine, "devices_flag", &actual, &error)) {
+					Check(
+						(actual != 0.0) == core::DoorCanOpen(mode, lock),
+						"door open " + open_call
+					);
+				}
+			}
+			const std::string close_call =
+				"devices_close(" + std::to_string(mode) + ", " + std::to_string(lock) + ")";
+			if (Call(engine, close_call, &error)) {
+				double actual = 0;
+				if (Eval(engine, "devices_flag", &actual, &error)) {
+					Check(
+						(actual != 0.0) == core::DoorCanClose(mode, lock),
+						"door close " + close_call
+					);
+				}
+			}
+			for (int touch = -1; touch <= 2; ++touch) {
+				const std::string tiristor_call = "devices_tiristor(" +
+					std::to_string(mode) + ", " + std::to_string(lock) + ", " +
+					std::to_string(touch) + ")";
+				if (!Call(engine, tiristor_call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "devices_flag", &actual, &error)) {
+					continue;
+				}
+				Check(
+					(actual != 0.0) == core::TiristorCanOpen(mode, lock, touch),
+					"tiristor open " + tiristor_call
 				);
 			}
 		}
