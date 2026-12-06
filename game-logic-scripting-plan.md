@@ -1198,6 +1198,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   stable names, `VTS1` restores timer schedules and subscription metadata in
   live `VLS1` and headless `VHLS1`; `script_runtime_state`,
   `script_live_session` and `script_headless_save` cover it.
+- [x] replay metadata: `VRM1` carries the API version, deterministic source hash
+  and tick in live/headless saves; `script_replay_metadata` covers hash changes,
+  reload stability and format errors.
 - [x] `core::item_rules` + `rules/items.lua`: device effect timer и hypnotise
   half-scale; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods

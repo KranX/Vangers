@@ -52,8 +52,8 @@ core universe/orders, shared RNG/order replay, a
 driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
-tick phases, live trade-rule shadow and live state hash replay. They do not
-cover the target
+tick phases, replay metadata, live trade-rule shadow and live state hash
+replay. They do not cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.
 
 ## 2. Phase plan and status
@@ -192,9 +192,9 @@ accepted behavior change must update golden tests explicitly.
 - Lua registers state and migration hooks; it does not write raw save files.
 - Old saves must load; new saves must round-trip.
 - The present `VSS1` (script values), `VRS1` (RNG streams), `VTS1` (named
-  timers/subscriptions), `VHLS1` (headless world+script+RNG+runtime bundle) and
-  `VANGERS_HEADLESS 5` (harness world) are current formats, not the final
-  full-game save schema.
+  timers/subscriptions), `VRM1` (API/source hash/tick metadata), `VHLS1`
+  (headless world+script+RNG+runtime+metadata bundle) and `VANGERS_HEADLESS 5`
+  (harness world) are current formats, not the final full-game save schema.
 - Live script persistence appends an optional `VLS1` v1 blob after the normal
   save sections. It carries `VSS1` values, a `VRS1` RNG stream snapshot and a
   `VTS1` named runtime state. Old saves without the runtime section load

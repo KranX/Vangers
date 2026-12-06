@@ -73,6 +73,7 @@ int main() {
 
 	std::string bundle_a;
 	Check(SaveHeadlessState(world_a, engine_a, &bundle_a, &error), "save bundle a", error);
+	Check(bundle_a.find("VRM1") != std::string::npos, "bundle includes replay metadata");
 
 	ScriptEngine engine_b;
 	HeadlessWorld world_b(data);

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -58,7 +59,32 @@ struct EngineState {
 
 	std::unordered_map<std::string, std::uint32_t> rng_streams;
 	std::unordered_map<std::string, std::uint32_t> legacy_rng_streams;
+	std::map<std::string, std::uint64_t> source_files;
 };
+
+constexpr std::uint64_t kFnvOffset = 1469598103934665603ULL;
+constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
+
+std::uint64_t HashSource(std::string_view data) {
+	std::uint64_t hash = kFnvOffset;
+	for (unsigned char byte : data) {
+		hash ^= byte;
+		hash *= kFnvPrime;
+	}
+	return hash;
+}
+
+void RecordSourceFile(EngineState *state, std::string_view path, std::string_view data) {
+	if (state == nullptr) {
+		return;
+	}
+	std::string combined;
+	combined.reserve(path.size() + 1 + data.size());
+	combined.append(path);
+	combined.push_back('\0');
+	combined.append(data);
+	state->source_files[std::string(path)] = HashSource(combined);
+}
 
 EngineState *StateFromLua(lua_State *L) {
 	return *static_cast<EngineState **>(lua_getextraspace(L));
@@ -1142,6 +1168,7 @@ bool ScriptEngine::Initialize(std::string *error) {
 	}
 
 	impl_->pending_timers.clear();
+	impl_->source_files.clear();
 	impl_->L = lua_newstate(&ScriptAllocator, impl_.get());
 	if (impl_->L == nullptr) {
 		if (error != nullptr) {
@@ -1274,6 +1301,7 @@ void ScriptEngine::Shutdown() {
 	impl_->current_instructions = 0;
 	impl_->tick = 0;
 	impl_->pending_timers.clear();
+	impl_->source_files.clear();
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
 	impl_->stats.memory_used = 0;
@@ -1315,6 +1343,7 @@ bool ScriptEngine::LoadFile(const std::string &path, std::string *error) {
 		return false;
 	}
 
+	RecordSourceFile(impl_.get(), path, data);
 	return LoadString(data, "@" + path, error);
 }
 
@@ -1333,6 +1362,7 @@ bool ScriptEngine::ExecuteFileNested(const std::string &path, std::string *error
 		return false;
 	}
 
+	RecordSourceFile(impl_.get(), path, data);
 	const std::string name = "@" + path;
 	if (luaL_loadbufferx(impl_->L, data.data(), data.size(), name.c_str(), "t") != LUA_OK) {
 		SetErrorFromStack(impl_->L, error);
@@ -1859,6 +1889,86 @@ bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
 			*error = "runtime state has trailing data";
 		}
 		return false;
+	}
+	return true;
+}
+
+ReplayMetadata ScriptEngine::CurrentReplayMetadata() const noexcept {
+	ReplayMetadata metadata;
+	metadata.api_version = kApiVersion;
+	metadata.tick = impl_->tick;
+	std::uint64_t hash = kFnvOffset;
+	for (const auto &entry : impl_->source_files) {
+		hash ^= HashSource(entry.first);
+		hash *= kFnvPrime;
+		hash ^= entry.second;
+		hash *= kFnvPrime;
+	}
+	metadata.source_hash = hash;
+	return metadata;
+}
+
+bool ScriptEngine::SaveReplayMetadata(std::string *data, std::string *error) const {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "replay metadata output is null";
+		}
+		return false;
+	}
+
+	const ReplayMetadata metadata = CurrentReplayMetadata();
+	data->clear();
+	data->append("VRM1", 4);
+	AppendU32(*data, 1);
+	AppendU32(*data, static_cast<std::uint32_t>(metadata.api_version));
+	AppendU64(*data, metadata.source_hash);
+	AppendU64(*data, metadata.tick);
+	return true;
+}
+
+bool ScriptEngine::LoadReplayMetadata(
+	std::string_view data,
+	ReplayMetadata *metadata,
+	std::string *error
+) const {
+	if (data.size() < 28) {
+		if (error != nullptr) {
+			*error = "replay metadata is truncated";
+		}
+		return false;
+	}
+	if (std::memcmp(data.data(), "VRM1", 4) != 0) {
+		if (error != nullptr) {
+			*error = "replay metadata has an unknown magic";
+		}
+		return false;
+	}
+
+	StateReader reader{data.data(), data.size()};
+	reader.offset = 4;
+	std::uint32_t version = 0;
+	std::uint32_t api_version = 0;
+	std::uint64_t source_hash = 0;
+	std::uint64_t tick = 0;
+	if (!reader.ReadU32(&version) || version != 1 ||
+		!reader.ReadU32(&api_version) || !reader.ReadU64(&source_hash) ||
+		!reader.ReadU64(&tick) || reader.offset != data.size()) {
+		if (error != nullptr) {
+			*error = "replay metadata is malformed";
+		}
+		return false;
+	}
+
+	if (metadata != nullptr) {
+		metadata->api_version = static_cast<int>(api_version);
+		metadata->source_hash = source_hash;
+		metadata->tick = tick;
 	}
 	return true;
 }

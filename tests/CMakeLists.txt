@@ -292,6 +292,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_runtime_state COMMAND script_runtime_state_test)
 
+	ADD_EXECUTABLE(script_replay_metadata_test
+		script_replay_metadata_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_replay_metadata_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_replay_metadata_test PRIVATE
+		TEST_SCRIPT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_replay_metadata_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_replay_metadata COMMAND script_replay_metadata_test)
+
 	ADD_EXECUTABLE(script_handle_test
 		script_handle_test.cpp
 	)

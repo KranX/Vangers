@@ -607,6 +607,29 @@ uint32 subscription_count
 - The live `VLS1` blob and the headless `VHLS1` bundle append this container as
   an optional section. Old saves without `VTS1` load normally.
 
+### Replay metadata `VRM1`
+
+`ScriptEngine::SaveReplayMetadata` writes:
+
+```text
+"VRM1"                 4-byte magic
+uint32 version         currently 1
+uint32 api_version     ScriptEngine::kApiVersion at save time
+uint64 source_hash     hash of loaded file paths and contents
+uint64 tick            engine tick at save time
+```
+
+`source_hash` covers files loaded through `ScriptEngine::LoadFile` and module
+files executed through `vangers.require`; ad-hoc `LoadString`/diagnostics chunks
+are not included. Files are identified by path and hashed content, so reloading
+the same file keeps the hash stable and changing any script changes it. The
+hash is deterministic across runs for the same path set and contents.
+
+`LoadReplayMetadata` validates the format and fills a `ReplayMetadata` value.
+Live `VLS1` and headless `VHLS1` append the container as an optional section;
+old saves without it load normally. The loaders reject a newer/unknown metadata
+format and an incompatible API version.
+
 ### Versioned records and migrations
 
 `scripts/core/save_schema.lua` adds helpers on top of the registry:

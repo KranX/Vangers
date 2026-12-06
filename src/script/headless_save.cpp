@@ -73,9 +73,11 @@ bool SaveHeadlessState(
 	std::string script_state;
 	std::string rng_state;
 	std::string runtime_state;
+	std::string metadata;
 	if (!world.Save(&world_state, error) || !engine.SaveState(&script_state, error) ||
 		!engine.SaveRandomStreams(&rng_state, error) ||
-		!engine.SaveRuntimeState(&runtime_state, error)) {
+		!engine.SaveRuntimeState(&runtime_state, error) ||
+		!engine.SaveReplayMetadata(&metadata, error)) {
 		return false;
 	}
 
@@ -86,6 +88,7 @@ bool SaveHeadlessState(
 	AppendSection(*data, script_state);
 	AppendSection(*data, rng_state);
 	AppendSection(*data, runtime_state);
+	AppendSection(*data, metadata);
 	return true;
 }
 
@@ -122,6 +125,10 @@ bool LoadHeadlessState(
 	if (offset < data.size() && !ReadSection(data, &offset, &runtime_state, error)) {
 		return false;
 	}
+	std::string_view metadata;
+	if (offset < data.size() && !ReadSection(data, &offset, &metadata, error)) {
+		return false;
+	}
 	if (offset != data.size()) {
 		if (error != nullptr) {
 			*error = "headless state has trailing data";
@@ -135,6 +142,18 @@ bool LoadHeadlessState(
 	}
 	if (!runtime_state.empty() && !engine.LoadRuntimeState(runtime_state, error)) {
 		return false;
+	}
+	if (!metadata.empty()) {
+		ReplayMetadata parsed;
+		if (!engine.LoadReplayMetadata(metadata, &parsed, error)) {
+			return false;
+		}
+		if (parsed.api_version != ScriptEngine::kApiVersion) {
+			if (error != nullptr) {
+				*error = "headless state requires a different scripting API";
+			}
+			return false;
+		}
 	}
 	return true;
 }

@@ -554,6 +554,7 @@ int main() {
 	std::string script_state;
 	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
 	Check(!script_state.empty(), "live script state is not empty");
+	Check(script_state.find("VRM1") != std::string::npos, "live state includes replay metadata");
 
 	LiveScriptSession restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(restored.Initialize(&error), "initialize restored live session", error);

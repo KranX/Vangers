@@ -35,6 +35,12 @@ struct ScriptStats {
 // Owns an isolated Lua state. The engine opens only the safe standard
 // libraries (base, table, string, math, utf8, coroutine); io, os, package,
 // debug and the file-loading base functions are not exposed.
+struct ReplayMetadata {
+	int api_version = 0;
+	std::uint64_t source_hash = 0;
+	std::uint64_t tick = 0;
+};
+
 class ScriptEngine {
   public:
 	static constexpr int kApiVersion = 1;
@@ -112,6 +118,16 @@ class ScriptEngine {
 	// callbacks cannot be serialized.
 	bool SaveRuntimeState(std::string *data, std::string *error = nullptr) const;
 	bool LoadRuntimeState(std::string_view data, std::string *error = nullptr);
+
+	// Replay metadata: API version, deterministic hash of the source files
+	// loaded through LoadFile/ExecuteFileNested, and the current tick.
+	ReplayMetadata CurrentReplayMetadata() const noexcept;
+	bool SaveReplayMetadata(std::string *data, std::string *error = nullptr) const;
+	bool LoadReplayMetadata(
+		std::string_view data,
+		ReplayMetadata *metadata,
+		std::string *error = nullptr
+	) const;
 
 	// Serializes the data registered through `vangers.save` (primitives and
 	// nested tables only). Functions, userdata and threads are rejected.
