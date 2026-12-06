@@ -978,28 +978,21 @@ void DoorEngine::Close(void) {
 	delete[] SensorLink;
 };
 
+static bool is_live_remote_vanger(GeneralObject *obj) {
+	if (!obj || obj->ID != ID_VANGER || (obj->Status & (SOBJ_DISCONNECT | SOBJ_ACTIVE)))
+		return false;
+	VangerUnit *v = (VangerUnit *)(obj);
+	return v->pNetPlayer && v->pNetPlayer->status != FINISHED_STATUS &&
+		   v->pNetPlayer->client_ID == GET_STATION(obj->NetID);
+}
+
 static bool is_remote_player_in_current_world(int client_id) {
 	if (client_id <= 0)
 		return false;
-
-	bool player_active = false;
-	for (PlayerData *p = players_list.first(); p; p = p->next) {
-		if (p->client_ID == client_id && p->status != FINISHED_STATUS) {
-			player_active = true;
-			break;
-		}
-	}
-	if (!player_active)
-		return false;
-
 	GeneralObject *obj = ActD.Tail;
 	while (obj) {
-		if (obj->ID == ID_VANGER && !(obj->Status & (SOBJ_DISCONNECT | SOBJ_ACTIVE)) &&
-			GET_STATION(obj->NetID) == client_id) {
-			VangerUnit *v = (VangerUnit *)(obj);
-			if (!v->pNetPlayer || v->pNetPlayer->status != FINISHED_STATUS)
-				return true;
-		}
+		if (GET_STATION(obj->NetID) == client_id && is_live_remote_vanger(obj))
+			return true;
 		obj = obj->NextTypeList;
 	}
 	return false;
@@ -1019,7 +1012,7 @@ void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 	if (!MLLink->frozen) {
 		const bool is_remote_vanger =
 			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
-		if (is_remote_vanger && !is_remote_player_in_current_world(GET_STATION(obj->NetID)))
+		if (is_remote_vanger && !is_live_remote_vanger(obj))
 			return;
 		TouchFlag++;
 		if (!is_remote_vanger)
@@ -1304,7 +1297,7 @@ void TiristorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 	if (!MLLink->frozen) {
 		const bool is_remote_vanger =
 			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
-		if (is_remote_vanger && !is_remote_player_in_current_world(GET_STATION(obj->NetID)))
+		if (is_remote_vanger && !is_live_remote_vanger(obj))
 			return;
 		TouchFlag++;
 	}
