@@ -21,8 +21,8 @@ target:
 | Events/timers/RNG | done | tick-based; named streams; no wall clock |
 | `vangers.save` | done | `VSS1` v1, deterministic binary state |
 | Handles and command buffer | done | generation-checked handles; host-specific queues |
-| `ScriptHost` | done | trusted root, explicit file loads, reload clears callbacks/timers |
-| Module loader | not started | no `require`, package path or manifest |
+| `ScriptHost` | done | trusted root, deterministic `vangers.require` and manifests, reload clears callbacks/timers |
+| Module loader | done | `vangers.require`, cache, cycle detection and text manifests; no per-mod environment |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
 | Shared RNG and replay | partial | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; shop price/stock call order mapped; other domains still C++ order |
@@ -41,15 +41,15 @@ target:
 | Profiler/console | not started | C++ `ScriptStats` only |
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
 
-Current tests cover the runtime, host, data, shadow rules, legacy RNG call-order
-adapters, mech trade pricing, energy/oxygen, combat damage, armor and device
-install rules, Lua diagnostics/profiler, headless world, core shop, core
-universe/orders, shared RNG/order replay, a 1000-NPC AI replay with p50/p99
-budgets, a Lua headless AI destination/order driver, headless save bundles with
-automatic RNG state, live session (including movement, resource and universe
-order queueing), live inventory, live trade, live trade-rule shadow and live
-state hash replay. They do not cover the target combat/quest/dialog/UI domains
-or memory/GC budgets.
+Current tests cover the runtime, host, data, module loader/manifests, shadow
+rules, legacy RNG call-order adapters, mech trade pricing, energy/oxygen,
+combat damage, armor and device install rules, Lua diagnostics/profiler,
+headless world, core shop, core universe/orders, shared RNG/order replay, a
+1000-NPC AI replay with p50/p99 budgets, a Lua headless AI destination/order
+driver, headless save bundles with automatic RNG state, live session (including
+movement, resource and universe order queueing), live inventory, live trade,
+live trade-rule shadow and live state hash replay. They do not cover the target
+combat/quest/dialog/UI domains or memory/GC budgets.
 
 ## 2. Phase plan and status
 
@@ -61,7 +61,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload and non-Windows smoke are missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, host-specific commands and docs exist; phase model, general snapshots/commands, module loader, profiler and mod isolation are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, host-specific commands and docs exist; phase model, general snapshots/commands and mod isolation are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, demand and stage; no assortment generation, theft, quests or rewards |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -75,8 +75,7 @@ The current API is not yet the target `Host API v1`:
 - no `pre_tick`/`tick`/`post_tick` scheduler;
 - no generic `vangers.commands` module;
 - no general `vangers.world`/`entity`/`player` query surface;
-- no module loader, per-mod environment or manifest;
-- no Lua profiler/console;
+- no per-mod environment, versioned manifest or API compatibility checks;
 - no replay script hash or RNG state in save;
 - no live save/load.
 
@@ -114,9 +113,9 @@ The following must land before the target domain modules can be written
 cleanly. Without them, domains will either depend on host-specific APIs or
 recreate them:
 
-1. **Module loader.** A deterministic loader/manifest and dependency model;
-   the current explicit `ScriptHost` load order is not enough for the planned
-   `scripts/rules`, `scripts/ai`, `scripts/ui` layout.
+1. **Module loader.** `vangers.require` and text manifests now provide
+   deterministic dependency order; per-module environments and versioned
+   manifests remain.
 2. **Phase scheduler.** `pre_tick`, `tick`, `post_tick` with per-phase command
    application and a C++-only `frame`.
 3. **General world/entity query surface.** Positions, distances, nearest

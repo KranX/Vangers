@@ -23,6 +23,9 @@ scripts/
 
 - A script executes in a sandboxed VM and may extend the `vangers` namespace
   (for example `vangers.rules.items`).
+- Use `vangers.require("rules.trade")` for modules with dependencies. The
+  loader caches by name, loads dependencies depth-first and reports cycles.
+  Text manifests can register explicit paths and dependency order.
 - Item and mech data is read-only via `vangers.data`; key items and mechs by
   name, not by `type` (legacy types are classes, not unique IDs).
 - Use `vangers.rng` for randomness. Modern rules use named streams; a ported

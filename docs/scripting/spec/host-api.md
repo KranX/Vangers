@@ -13,6 +13,7 @@ provides. They are installed before any script chunk runs.
 | `vangers.version` | string | `"0.1.0"` |
 | `vangers.log` | function | host logger |
 | `vangers.diagnostics` | table | VM stats, profiler and console helpers |
+| `vangers.require` | function | deterministic module loader (installed by `ScriptHost`) |
 | `vangers.events` | table | event subscriptions |
 | `vangers.timer` | table | tick timers |
 | `vangers.rng` | table | deterministic random streams |
@@ -94,6 +95,34 @@ developer-console primitive, not a gameplay API.
 
 Profiles, counters and metrics are development diagnostics. They are not saved
 and do not affect replay hashes.
+
+## `vangers.require`
+
+```lua
+vangers.require(name) -- returns true after loading once
+```
+
+Installed lazily by `ScriptHost::Load()` or explicitly by
+`ScriptHost::InstallRequire()`.
+
+- Dotted names map to rooted `.lua` paths: `rules.trade` -> `rules/trade.lua`.
+- A manifest may register an explicit path for a name.
+- Modules execute once and are cached by name; repeated requires return `true`.
+- Dependencies load depth-first in call order.
+- Cycles raise `module cycle: a -> b -> a`.
+- Paths still go through the trusted-root checks; `..` and absolute paths are
+  rejected.
+- The module chunk runs inside the caller's protected call, so the instruction
+  budget and debug hook stay active.
+
+`ScriptHost::LoadManifest(relative_path, error)` loads a text manifest:
+
+```text
+name path [dependency...]
+```
+
+Entries load in file order after their dependencies; blank lines and `#`
+comments are ignored. Unknown/duplicate names and cycles fail before execution.
 
 ## `vangers.events`
 

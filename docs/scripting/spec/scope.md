@@ -30,8 +30,9 @@ behind it.
 The current API spec is intentionally narrower than the target. In particular,
 the current runtime has no general `vangers.world`, `vangers.entity`,
 `vangers.ai`, `vangers.quests`, `vangers.ui`, `vangers.audio`, `vangers.fx` or
-`vangers.net` modules, and it has no module loader. Those are target work, not
-hidden current features.
+`vangers.net` modules. Those are target work, not hidden current features. The
+deterministic `vangers.require` loader and text manifests exist, but per-module
+isolation and versioned manifests do not.
 
 Implemented coverage is split across the as-built documents:
 
@@ -137,19 +138,23 @@ listed only to show the gap.
 | `vangers.log` | logging and metrics | `vangers.log` (logging only) | partial |
 | `vangers.data` | read-only content parameters | implemented for `.prm` | implemented |
 
-### 4.1 Module loading gap
+### 4.1 Module loading
 
 The plan examples use `require("vangers.world")` and per-domain module files.
-The current runtime deliberately has no `require`, no package path and no
-module cache. Before the target module layout can be used, the project must
-choose and implement one of:
+The runtime now provides `vangers.require(name)` through `ScriptHost`:
+dotted names map to rooted `.lua` files, modules are cached, dependencies load
+depth-first in call order, cycles are reported, and text manifests add explicit
+paths plus dependency ordering. `package`, directory scanning and implicit
+`init.lua` discovery remain unavailable by design.
 
-- a host-controlled preload table plus a `require`-compatible loader;
-- a deterministic manifest that loads modules in a fixed order;
-- per-module environments with explicit dependency declarations.
+What is still missing for the target layout:
 
-Until then, scripts extend the global `vangers` table and the host loads each
-file explicitly. This is a real prerequisite, not a documentation detail.
+- per-module environments and safe disable on error;
+- versioned manifests and API compatibility/deprecation checks;
+- mod signing/trust policy.
+
+Until then, scripts extend the global `vangers` table and modules share one
+environment.
 
 ### 4.2 Capability gaps behind the module names
 
@@ -213,9 +218,9 @@ scripts/
   tests/      *.lua
 ```
 
-This layout assumes a module loader/`core/init.lua` bootstrap that does not
-exist yet. Today the live entry point is `scripts/live/init.lua`, the rules are
-in `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
+This layout assumes the `vangers.require` loader and optional text manifest.
+Today the live entry point is `scripts/live/init.lua`, the rules are in
+`scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
 `data/iscreen/` and `data/actint/` remain legacy sources until conversion.
 
 ## 5. Foundation coverage
@@ -223,7 +228,7 @@ in `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
 | Area | Target | Current | Gap | Phase |
 | --- | --- | --- | --- | --- |
 | Lua runtime | Lua 5.4.8, sandbox, limits | implemented | none for current API | 0/1 |
-| File loading | trusted root, deterministic load order | `ScriptHost` loads explicit files | no module loader/manifest | 1/2 |
+| File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.require` cache/cycles and text manifests | per-module environments and versioned manifests | 1/2 |
 | Tick phases | `pre_tick`/`tick`/`post_tick` | timers + entity/world events | phase scheduler and post-tick intents | 2 |
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
@@ -609,7 +614,7 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
+| `implemented` | Lua runtime/sandbox, module loader/manifests, events, timers, RNG (modern and legacy), `vangers.save`, diagnostics/profiler, handles/command buffer, read-only `.prm` data, headless harness and RNG save bundle, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair and device install rules, live item/mech trade/stage/resource/movement/unit-state slices, live state-hash replay, live script/RNG save-load, 1000-NPC replay/p99 harness |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests, player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

@@ -55,6 +55,10 @@ class ScriptEngine {
 	// Reads a script through the host file API, then calls LoadString.
 	bool LoadFile(const std::string &path, std::string *error = nullptr);
 
+	// Executes a file without resetting the outer protected call's instruction
+	// budget or hook. Used by the module loader from inside a host callback.
+	bool ExecuteFileNested(const std::string &path, std::string *error = nullptr);
+
 	// Re-executes a previously loaded file in the same VM. The file is read
 	// again, so this is suitable for development hot reload.
 	bool ReloadFile(const std::string &path, std::string *error = nullptr);

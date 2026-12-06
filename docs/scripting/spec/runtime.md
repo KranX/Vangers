@@ -99,8 +99,9 @@ The following libraries are never opened:
 
 Consequences:
 
-- there is no `require`, module search path, filesystem access, environment
-  access, process control, wall clock or locale control;
+- there is no package search path, filesystem access, environment access,
+  process control, wall clock or locale control; the host provides a
+  deterministic `vangers.require(name)` loader instead of `package`;
 - there is no `os.time`, `os.date`, `os.clock` or `os.getenv`;
 - there is no `debug.traceback`; the host adds tracebacks to errors it reports;
 - `print` is replaced by `vangers.log`; writing to stdout is not part of the
@@ -223,16 +224,38 @@ not for gameplay code.
 records it in `Loaded()` once. Loading the same path twice executes it twice;
 the record is only for reload bookkeeping.
 
-### 5.3 No module system
+### 5.3 Deterministic module loader
 
-There is no `require`, no module cache and no implicit file discovery. A host
-loads each file explicitly, in the order it chooses. A chunk runs once and may
-define globals, extend the `vangers` namespace or register callbacks.
+`vangers.require(name)` loads a module through `ScriptHost`:
 
-The live bridge loads exactly one entry point: `live/init.lua` under
+- a dotted name maps to a rooted `.lua` path (`rules.trade` ->
+  `rules/trade.lua`); a loaded manifest may register an explicit path;
+- each resolved file executes once and is cached by module name; repeated
+  requires return `true` without re-executing;
+- a module may call `vangers.require` itself; dependencies load depth-first in
+  call order;
+- a require cycle is reported as `module cycle: a -> b -> a` instead of
+  recursing;
+- every path still goes through the trusted-root traversal checks;
+- module chunks execute inside the caller's protected call, so the outer
+  instruction budget and debug hook remain active.
+
+`ScriptHost::LoadManifest(relative_path, error)` reads a deterministic text
+manifest:
+
+```text
+# name path [dependency...]
+rules.trade rules/trade.lua rules.legacy
+rules.legacy rules/legacy.lua
+```
+
+Entries load in file order after their declared dependencies. Blank lines and
+`#` comments are ignored. Unknown or duplicate dependencies and cycles are
+reported before any module executes.
+
+The live bridge still loads exactly one entry point: `live/init.lua` under
 `VANGERS_LIVE_SCRIPT_ROOT` (default `scripts`). If that file fails to load, the
-bridge is disabled. It does not scan directories or load `init.lua` from other
-folders automatically.
+bridge is disabled. It does not scan directories automatically.
 
 The headless harness loads the files chosen by the tool or test. The sample is
 `scripts/headless/scenario.lua`.
@@ -659,7 +682,8 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
 
 ## 13. Current gaps
 
-- No module loader, `require`, package path or dependency resolution.
+- No per-module environment, versioned manifest or per-module reload; the
+  loader itself is deterministic and cycle-checked.
 - No live hot reload or per-module reload.
 - No per-script memory or instruction quota; limits are per VM/per call.
 - No asynchronous or background execution.

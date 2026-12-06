@@ -1241,6 +1241,36 @@ bool ScriptEngine::LoadFile(const std::string &path, std::string *error) {
 	return LoadString(data, "@" + path, error);
 }
 
+bool ScriptEngine::ExecuteFileNested(const std::string &path, std::string *error) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	std::string data;
+	if (!ReadTextFile(path, &data, error)) {
+		impl_->stats.errors++;
+		return false;
+	}
+
+	const std::string name = "@" + path;
+	if (luaL_loadbufferx(impl_->L, data.data(), data.size(), name.c_str(), "t") != LUA_OK) {
+		SetErrorFromStack(impl_->L, error);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	if (lua_pcall(impl_->L, 0, 0, 0) != LUA_OK) {
+		SetErrorFromStack(impl_->L, error);
+		impl_->stats.errors++;
+		return false;
+	}
+	return true;
+}
+
 bool ScriptEngine::ReloadFile(const std::string &path, std::string *error) {
 	return LoadFile(path, error);
 }

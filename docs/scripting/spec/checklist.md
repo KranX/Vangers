@@ -39,7 +39,7 @@ Rules:
 | RT-02 | Sandboxed VM: safe standard libraries, no `io`/`os`/`package`/`debug`, no file/process/clock access | `[x]` | `src/script/script_engine.*` | same | `script_engine` | 1 |
 | RT-03 | Memory limit, instruction budget, traceback and stats | `[x]` | `src/script/script_engine.*` | same | `script_engine` | 1/2 |
 | RT-04 | Text chunk loading, trusted script root, path traversal rejection | `[x]` | `src/script/script_host.*` | same plus module loader | `script_host` | 1 |
-| RT-05 | Deterministic module loader, manifests and dependency order | `[ ]` | none | `require`-style loader or `scripts/core/init.lua` | planned | 2 |
+| RT-05 | Deterministic module loader, manifests and dependency order | `[x]` | `ScriptHost` | `vangers.require` + text manifests | `script_module` | 2 |
 | RT-06 | `pre_tick` / `tick` / `post_tick` / C++-only `frame` scheduler | `[~]` | timers + `entity.tick`/`world.tick` | phase scheduler + context | planned | 2 |
 | RT-07 | Event bus with subscriptions, ordering and error isolation | `[x]` | `src/script/script_engine.cpp` | `vangers.events` | `script_engine` | 2 |
 | RT-08 | Generic typing event catalog and payload schemas | `[ ]` | ad-hoc callbacks/switches | named gameplay/UI events | planned | 5/6 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **69 done**, **26 partial**, **88
+At the snapshot date the checklist has **70 done**, **26 partial**, **87
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.
@@ -332,11 +332,11 @@ change.
   core, handles/commands, read-only `.prm` data, headless harness, byte-identical
   replay, core trade/shop, mech trade pricing, trade coefficient/sell price in
   Lua, live-style price words, energy/oxygen, combat damage, armor and device
-  install rules, Lua diagnostics/profiler, live snapshots/item
-  commands/trade/stage, live and headless mech trade, energy/oxygen commands,
-  off-screen NPC universe travel/town orders, live replay state hashes, live
-  script/RNG save-load, automatic headless RNG bundles, 1000-NPC replay/p99
-  harness, basic tests;
+  install rules, Lua diagnostics/profiler, deterministic module loader and
+  manifests, live snapshots/item commands/trade/stage, live and headless mech
+  trade, energy/oxygen commands, off-screen NPC universe travel/town orders,
+  live replay state hashes, live script/RNG save-load, automatic headless RNG
+  bundles, 1000-NPC replay/p99 harness, basic tests;
 - **partial:** Host API v1, module loading, tick phases, general snapshots and
   commands, persistence schema, replay/differential coverage, legacy domain
   rules (call-order adapters exist), rules/data, universe transitions,

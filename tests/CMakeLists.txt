@@ -487,6 +487,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_diagnostics COMMAND script_diagnostics_test)
 
+	ADD_EXECUTABLE(script_module_test
+		script_module_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_module_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_module_test PRIVATE
+		TEST_MODULE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/modules"
+	)
+
+	TARGET_LINK_LIBRARIES(script_module_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_module COMMAND script_module_test)
+
 	ADD_EXECUTABLE(script_headless_test
 		script_headless_test.cpp
 	)
