@@ -5780,49 +5780,41 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 	}
 
 #ifdef ALL_ITEM_IN_SHOP
-	int may_tabu = 2;
+	const bool all_items = true;
 #else
-	int may_tabu = 0;
+	const bool all_items = false;
 #endif
 
-	switch (Gamer->Pworld->gIndex) {
-	case 0:
-		may_tabu += GamerResult.nymbos_total + GamerResult.phlegma_total;
-		break;
-	case 1:
-		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
-		break;
-	case 2:
-		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;
-		break;
-	} //  end switch
-
-	int tabu_on = 0;
-	if (!NetworkON && (may_tabu > 1 /*|| GamerResult.luck >= 70*/)) {
-		for (i = TabuTaskID + RND(TabuTaskCount); i < TabuTaskID + TabuTaskCount; i++)
-			if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-				(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = i;
-				tabu_on = 1;
-				break;
+	if (vangers::core::MayOfferTabuTask(
+			Gamer->Pworld->gIndex,
+			GamerResult.nymbos_total,
+			GamerResult.phlegma_total,
+			GamerResult.heroin_total,
+			GamerResult.shrub_total,
+			GamerResult.poponka_total,
+			GamerResult.toxick_total,
+			all_items,
+			NetworkON != 0
+		)) {
+		const int task = vangers::core::FindTabuTask(
+			TabuTaskID,
+			TabuTaskCount,
+			RND(TabuTaskCount),
+			[](int index) {
+				return !TabuTable[index]->status && TabuTable[index]->is_able();
 			}
+		);
+		if (task >= 0) {
+			(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
+			pi->param1 = Pworld->gIndex << 16;
+			pi->param2 = task;
+		}
 
-		if (!tabu_on)
-			for (i = TabuTaskID; i < TabuTaskID + TabuTaskCount; i++)
-				if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-					(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-					pi->param1 = Pworld->gIndex << 16;
-					pi->param2 = i;
-					tabu_on = 1;
-					break;
-				}
-
-#ifdef ALL_ITEM_IN_SHOP
-		if (!PassagerWait) {
-#else
-		if (TabuTaskGood > 0 && !PassagerWait) {
-#endif
+		if (vangers::core::MayOfferPassenger(
+				all_items,
+				TabuTaskGood,
+				PassagerWait != 0
+			)) {
 			PassagerWait = 1;
 			switch (Pworld->gIndex) {
 			case 0:
@@ -5911,49 +5903,41 @@ void uvsSpot::add_goods_to_shop(void) {
 	} //  end while
 
 #ifdef ALL_ITEM_IN_SHOP
-	int may_tabu = 2;
+	const bool all_items = true;
 #else
-	int may_tabu = 0;
+	const bool all_items = false;
 #endif
 
-	switch (Gamer->Pworld->gIndex) {
-	case 0:
-		may_tabu += GamerResult.nymbos_total + GamerResult.phlegma_total;
-		break;
-	case 1:
-		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
-		break;
-	case 2:
-		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;
-		break;
-	} //  end switch
-
-	int tabu_on = 0;
-	if (!NetworkON && (may_tabu > 1 /*|| GamerResult.luck >= 70*/)) {
-		for (i = TabuTaskID + RND(TabuTaskCount); i < TabuTaskID + TabuTaskCount; i++)
-			if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-				(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = i;
-				tabu_on = 1;
-				break;
+	if (vangers::core::MayOfferTabuTask(
+			Gamer->Pworld->gIndex,
+			GamerResult.nymbos_total,
+			GamerResult.phlegma_total,
+			GamerResult.heroin_total,
+			GamerResult.shrub_total,
+			GamerResult.poponka_total,
+			GamerResult.toxick_total,
+			all_items,
+			NetworkON != 0
+		)) {
+		const int task = vangers::core::FindTabuTask(
+			TabuTaskID,
+			TabuTaskCount,
+			RND(TabuTaskCount),
+			[](int index) {
+				return !TabuTable[index]->status && TabuTable[index]->is_able();
 			}
+		);
+		if (task >= 0) {
+			(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
+			pi->param1 = Pworld->gIndex << 16;
+			pi->param2 = task;
+		}
 
-		if (!tabu_on)
-			for (i = TabuTaskID; i < TabuTaskID + TabuTaskCount; i++)
-				if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-					(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-					pi->param1 = Pworld->gIndex << 16;
-					pi->param2 = i;
-					tabu_on = 1;
-					break;
-				}
-
-#ifdef ALL_ITEM_IN_SHOP
-		if (!PassagerWait) {
-#else
-		if (TabuTaskGood > 0 && !PassagerWait) {
-#endif
+		if (vangers::core::MayOfferPassenger(
+				all_items,
+				TabuTaskGood,
+				PassagerWait != 0
+			)) {
 			PassagerWait = 1;
 			switch (Pworld->gIndex) {
 			case 0:

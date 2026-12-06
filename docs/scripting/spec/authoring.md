@@ -361,7 +361,8 @@ to the Lua path. The current examples are:
   call-order helpers;
 - `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,
   rating promotion, treasure theft/delivery and passenger-sale revenge;
-- `scripts/universe/shop.lua` — stock quantity and poponka index advancement;
+- `scripts/universe/shop.lua` — stock quantity, poponka index, tabutask and
+  passenger offer decisions;
 - `scripts/universe/world_items.lua` — world item stack count and escave/spot
   placement;
 - `scripts/universe/quests.lua` — tabutask kill masks/luck/counters and

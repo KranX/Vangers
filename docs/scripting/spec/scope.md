@@ -304,8 +304,9 @@ branch, not the desired end state.
 - headless buy/sell, mech buy/sell and bunch stage;
 - live item/mech buy/sell, item/mech restock and `set_stage` on prepared ActInt
   lists;
-- stock quantity, poponka index and world item count/placement rules shared by
-  `core/shop_rules`, `core/world_item_rules`, `scripts/universe/shop.lua` and
+- stock quantity, poponka index, world item count/placement and
+  tabutask/passenger offer rules shared by `core/shop_rules`,
+  `core/world_item_rules`, `scripts/universe/shop.lua` and
   `scripts/universe/world_items.lua`;
 - tabutask kill-mask/luck/counter and cult-game harvest/race reward helpers
   shared by `core/quest_rules` and `scripts/universe/quests.lua`;
@@ -319,10 +320,10 @@ branch, not the desired end state.
 
 **Missing:**
 
-- full assortment generation (live tabutask/passenger offers remain), steal/
-  delivery UI flow (theft formulas are extracted), quest state machines, quest
-  UI, full reward/rating flow (tabutask kill/luck, cult-game reward and
-  rating-promotion formulas are extracted);
+- full assortment generation (item/list creation and live state mutation
+  remain), steal/delivery UI flow (theft formulas are extracted), quest state
+  machines, quest UI, full reward/rating flow (tabutask kill/luck, cult-game
+  reward and rating-promotion formulas are extracted);
 - live mech assortment generation (restock only clones existing entries);
 - safe mixing of script trade and manual dragging;
 - full shop panel/UI flow;
@@ -634,7 +635,7 @@ socket API.
 | --- | --- |
 | `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap impulse and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness |
-| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating, theft and world item helpers), player/combat snapshots, live bridge, platform CI |
+| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating, theft, world item and shop offer helpers), player/combat snapshots, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 

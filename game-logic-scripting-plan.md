@@ -1202,7 +1202,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   stock quantity, poponka quantity and index advance; `script_shop_shadow`
   covers the grid. `core::ResolveWorldItemCount`/`WorldItemAtEscave` and
   `scripts/universe/world_items.lua` cover `generate_item` stacks/placement;
-  full live tabutask/passenger offers remain.
+  `core::MayOfferTabuTask`/`FindTabuTask`/`MayOfferPassenger` and
+  `scripts/universe/shop.lua` cover tabutask/passenger offer decisions; live
+  item creation remains.
 - [x] live shop stock/stage: item/mech `stock`, mech `slot` and `stage` in the
   snapshot, `live_item_stock`/`live_coef` shadows; `restock_item` and
   `restock_mech` clone prepared entries with a 1000 cap and preserve
