@@ -293,6 +293,44 @@ int main() {
 		);
 	}
 
+	Check(
+		engine.LoadString(
+			"function economy_game_reward(kind, result) "
+			"local r = vangers.rules.economy.game_reward(kind, result) "
+			"economy_rating = r.rating economy_credits = r.credits end",
+			"game reward wrapper",
+			&error
+		),
+		"define game reward wrapper",
+		error
+	);
+	for (int kind = -1; kind <= 5; ++kind) {
+		for (int result = -1; result <= 8; ++result) {
+			const core::GameReward expected = core::GameResultReward(kind, result);
+			const std::string call = "economy_game_reward(" + Integer(kind) + ", " +
+				Integer(result) + ")";
+			if (!engine.LoadString(call, "game reward", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual_rating = 0;
+			double actual_credits = 0;
+			std::string eval_error;
+			if (!engine.EvaluateNumber("economy_rating", &actual_rating, &eval_error) ||
+				!engine.EvaluateNumber("economy_credits", &actual_credits, &eval_error)) {
+				Check(false, "evaluate " + call, eval_error);
+				continue;
+			}
+			Check(
+				actual_rating == expected.rating && actual_credits == expected.credits,
+				"game reward shadow " + call,
+				std::to_string(actual_rating) + "/" + std::to_string(actual_credits) +
+					" != " + std::to_string(expected.rating) + "/" +
+					std::to_string(expected.credits)
+			);
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

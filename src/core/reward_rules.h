@@ -56,6 +56,26 @@ int VisitDominance(int dominance);
 int NextGoodsBonus(int total, int bonus);
 bool GoodsBonusReady(int total, int bonus);
 
+// Legacy GAME_RAITING values for race placements (one-based results).
+constexpr int kVraceVanger = 6;
+
+enum GameRewardKind : int {
+	GameRewardEleech = 1,
+	GameRewardPipetka = 2,
+	GameRewardKernoboo = 3,
+	GameRewardWeezyk = 4,
+};
+
+struct GameReward {
+	int rating = 0;
+	int credits = 0;
+};
+
+// Rating points and prize credits for a finished cult game. Unknown kinds and
+// results below one award nothing; placement arrays are bounded like the
+// legacy `uvsChangeRaiting`.
+GameReward GameResultReward(int game_kind, int result);
+
 // Legacy harvest placement:
 //   count = 1;
 //   for i < player_index: score[i] >= player_score -> count++

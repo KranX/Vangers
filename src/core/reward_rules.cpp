@@ -150,4 +150,46 @@ int HarvestPlace(
 	return count;
 }
 
+GameReward GameResultReward(int game_kind, int result) {
+	static const int kGameRating[] = {100, 50, 30, 10, 5, 1, 0};
+	static const int kEleech[] = {2000, 1000, 300, 100, 50};
+	static const int kPipetka[] = {1500, 1000, 500};
+	static const int kKernoboo[] = {3000, 1000, 300};
+	static const int kWeezyk[] = {5000};
+
+	GameReward reward;
+	if (result < 1) {
+		return reward;
+	}
+	if (result <= kVraceVanger) {
+		reward.rating = kGameRating[result - 1];
+	}
+
+	switch (game_kind) {
+	case GameRewardEleech:
+		if (result <= 5) {
+			reward.credits = kEleech[result - 1];
+		}
+		break;
+	case GameRewardPipetka:
+		if (result <= 3) {
+			reward.credits = kPipetka[result - 1];
+		}
+		break;
+	case GameRewardKernoboo:
+		if (result <= 3) {
+			reward.credits = kKernoboo[result - 1];
+		}
+		break;
+	case GameRewardWeezyk:
+		if (result <= 1) {
+			reward.credits = kWeezyk[result - 1];
+		}
+		break;
+	default:
+		break;
+	}
+	return reward;
+}
+
 } // namespace vangers::core

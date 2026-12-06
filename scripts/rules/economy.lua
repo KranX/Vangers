@@ -268,6 +268,41 @@ function vangers.rules.economy.delivery_dominance(dominance)
 	return dominance
 end
 
+-- Rating points and prize credits for a finished cult game. Unknown kinds and
+-- results below one award nothing; placement arrays are bounded like
+-- core::GameResultReward.
+vangers.rules.economy.game_kind = {
+	eleech = 1,
+	pipetka = 2,
+	kernoboo = 3,
+	weezyk = 4,
+}
+
+local GAME_RATING = {100, 50, 30, 10, 5, 1, 0}
+local GAME_PRIZES = {
+	[1] = {2000, 1000, 300, 100, 50},
+	[2] = {1500, 1000, 500},
+	[3] = {3000, 1000, 300},
+	[4] = {5000},
+}
+
+function vangers.rules.economy.game_reward(game_kind, result)
+	assert(math.type(game_kind) == "integer", "game kind must be an integer")
+	assert(math.type(result) == "integer", "result must be an integer")
+	local reward = { rating = 0, credits = 0 }
+	if result < 1 then
+		return reward
+	end
+	if result <= 6 then
+		reward.rating = GAME_RATING[result]
+	end
+	local prizes = GAME_PRIZES[game_kind]
+	if prizes ~= nil and result <= #prizes then
+		reward.credits = prizes[result]
+	end
+	return reward
+end
+
 -- The caller must only roll RND(2) after the destination check, matching the
 -- legacy short-circuit.
 function vangers.rules.economy.passenger_sale_revenge(

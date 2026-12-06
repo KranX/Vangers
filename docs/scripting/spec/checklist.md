@@ -128,7 +128,7 @@ Rules:
 | ECO-08 | Theft/shop misuse rules | `[~]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua` | `script_theft_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
-| ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating, home arrival) + `scripts/rules/economy.lua` | `script_reward_shadow`, `script_economy_shadow` | 4 |
+| ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes) + `scripts/rules/economy.lua` | `script_reward_shadow`, `script_economy_shadow` | 4 |
 | ECO-12 | Tabutasks and cult game rewards | `[~]` | `univang.cpp` | `core/quest_rules` + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
 | ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |

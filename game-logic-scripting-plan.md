@@ -1229,9 +1229,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::item_rules` + `rules/items.lua`: device effect timer и hypnotise
   half-scale; `script_items_shadow`.
 - [x] `core::reward_rules` + `rules/economy.lua`: luck win/penalty, goods
-  bonus, harvest place, rating advance/ranger promotion и home arrival
-  bonuses/outcomes; `script_reward_shadow` и `script_economy_shadow` сверяют
-  сетку значений.
+  bonus, harvest place, rating advance/ranger promotion, cult-game placement
+  rating/prize rewards и home arrival bonuses/outcomes; `script_reward_shadow`
+  и `script_economy_shadow` сверяют сетку значений.
 - [x] `core::quest_rules` + `universe/quests.lua`: tabutask kill-mask,
   luck/counter advance, harvest goods/reward and race credits refund;
   `script_quest_shadow` сверяет сетку значений.

@@ -213,7 +213,6 @@ static uvsSpot *_ps_ = NULL;
 static const char *uvsLastEscaveName = "";
 static int uvsGoodsON = 0;
 
-static int GAME_RAITING[V_RACE_VANGER + 1] = {100, 50, 30, 10, 5, 1, 0};
 // static int BONUS[V_RACE_VANGER] = {1130, 410, 310, 110, 30, 20};
 
 static const char *PrmGameName[GAME_MAX] = {
@@ -11060,45 +11059,27 @@ link(pb);
 }
 */
 
-const int ELEECH[5] = {2000, 1000, 300, 100, 50};
-const int PIPETKA[3] = {1500, 1000, 500};
-const int KERNOBOO[3] = {3000, 1000, 300};
-const int WEEZYK[1] = {5000};
-
 void uvsChangeRaiting(void) {
-	if (GamerResult.game_result < 1)
-		return;
+	const vangers::core::GameReward reward =
+		vangers::core::GameResultReward(GamerResult.last_game_type, GamerResult.game_result);
 
 	switch (GamerResult.last_game_type) {
 	case UVS_GAME_ID::ELEECH:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_elr_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 5)
-			aciUpdateCurCredits(aciGetCurCredits() + ELEECH[GamerResult.game_result - 1]);
+		GamerResult.game_elr_result += reward.rating;
 		break;
 	case UVS_GAME_ID::PIPETKA:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_pip_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 3)
-			aciUpdateCurCredits(aciGetCurCredits() + PIPETKA[GamerResult.game_result - 1]);
+		GamerResult.game_pip_result += reward.rating;
 		break;
 	case UVS_GAME_ID::KERNOBOO:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_ker_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 3)
-			aciUpdateCurCredits(aciGetCurCredits() + KERNOBOO[GamerResult.game_result - 1]);
+		GamerResult.game_ker_result += reward.rating;
 		break;
 	case UVS_GAME_ID::WEEZYK:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_zyk_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 1)
-			aciUpdateCurCredits(aciGetCurCredits() + WEEZYK[GamerResult.game_result - 1]);
+		GamerResult.game_zyk_result += reward.rating;
 		break;
-	} //  end switch
+	}
+	if (reward.credits != 0) {
+		aciUpdateCurCredits(aciGetCurCredits() + reward.credits);
+	}
 }
 
 void uvsSetTownName(const char *_name_) {
