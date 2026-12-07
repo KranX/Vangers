@@ -31,8 +31,9 @@ from TOML/Lua.
 
 `Options screen II` and the save-slot list are also layout-driven
 (`scripts/ui/layouts/options.lua`, `load_menu.lua`). The loader shows the real
-`savegame/saveNN.dat` names in the original Loading-screen slots; selecting a
-slot returns the `load` command with its number.
+`savegame/saveNN.dat` names in the original nine Loading-screen slots
+(`Slot00`..`Slot08`); selecting a slot returns the `load` command with its
+number.
 
 Screens that are not ported yet are opened through the legacy objects:
 
@@ -98,12 +99,15 @@ The scenario is line based:
   command and widget model;
 - `quit`.
 
-`tests/ui/run_ui_harness.ps1` stages the project `scripts` directory against
-`vangers/bin`, runs the scenario in English and Russian (`-russian`), and
-compares the main-menu/options BMPs with `tests/ui/golden/*.png` and
-`tests/ui/golden/*_ru.png`. Pass `-Language en|ru|both` to limit the run and
-`-UpdateGolden` to refresh the references. The `ui_harness` CTest is registered
-on Windows when the runtime resource directory is present.
+`tests/ui/run_ui_harness.ps1` stages the project `scripts` directory and a
+deterministic `savegame` fixture against `vangers/bin`, runs the scenario in
+English and Russian (`-russian`), and compares the main-menu/options/load-menu
+BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The fixture
+contains ASCII and CP866 save names so the slot list, the localized
+empty-slot label and the nine-slot layout stay deterministic. Pass
+`-Language en|ru|both` to limit the run and `-UpdateGolden` to refresh the
+references. The `ui_harness` CTest is registered on Windows when the runtime
+resource directory is present.
 
 ## Known gaps
 

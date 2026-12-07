@@ -89,7 +89,8 @@ class LayoutUiRenderer {
 	std::vector<std::string> focus_order_;
 	std::string focused_;
 	int list_index_ = 0;
-	std::array<UiSaveSlot, 10> slots_;
+	// The legacy Loading screen defines exactly nine save slots (Slot00..08).
+	std::array<UiSaveSlot, 9> slots_;
 	std::string empty_slot_label_ = "Empty slot";
 	std::string unnamed_save_label_ = "Unnamed save";
 	std::string status_;

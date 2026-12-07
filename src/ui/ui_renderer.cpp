@@ -166,6 +166,8 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	status_.clear();
 	if (screen_.name == "load_menu") {
 		RefreshSlots();
+	} else {
+		slots_ = {};
 	}
 	DecorateLabels();
 	RebuildFocus();
@@ -471,6 +473,7 @@ void LayoutUiRenderer::RefreshSlots() {
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
 		UiSaveSlot &slot = slots_[index];
 		slot = UiSaveSlot{};
+		slot.label = empty_slot_label_;
 		std::string path = "savegame/save";
 		if (index < 10) {
 			path += "0";
@@ -903,6 +906,11 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
 			<< widget.label << ',' << widget.action << ",font=" << font
 			<< ",width=" << width << '\n';
+	}
+	for (std::size_t index = 0; index < slots_.size(); ++index) {
+		out << "slot=" << index << ','
+			<< (slots_[index].present ? 1 : 0) << ',' << slots_[index].label
+			<< '\n';
 	}
 	return out.str();
 }

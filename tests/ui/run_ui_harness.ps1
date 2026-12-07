@@ -17,6 +17,8 @@ if ($Out -eq '') { $Out = Join-Path $root 'build\ui-test' }
 
 $scripts = Join-Path $Bin 'scripts'
 $backup = Join-Path $Bin 'scripts-js-backup'
+$savegame = Join-Path $Bin 'savegame'
+$saveBackup = Join-Path $Bin 'savegame-backup'
 $scenario = Join-Path $PSScriptRoot 'menu_scenario.txt'
 $goldenDir = Join-Path $PSScriptRoot 'golden'
 
@@ -27,9 +29,29 @@ if (-not (Test-Path $Exe)) { throw "game executable not found: $Exe" }
 if (-not (Test-Path $Bin)) { throw "runtime directory not found: $Bin" }
 if (-not (Test-Path $scenario)) { throw "scenario not found: $scenario" }
 if (Test-Path $backup) { throw "stale scripts backup exists: $backup" }
+if (Test-Path $saveBackup) { throw "stale savegame backup exists: $saveBackup" }
 
 if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Path $Out | Out-Null
+$fixtureSavegame = Join-Path $Out 'fixture-savegame'
+New-Item -ItemType Directory -Path $fixtureSavegame | Out-Null
+
+function Write-FixtureSave([string]$path, [byte[]]$name, [byte[]]$time) {
+    $header = [int]$name.Length -bor ([int]$time.Length -shl 16)
+    $bytes = New-Object byte[] (4 + $name.Length + $time.Length)
+    [System.BitConverter]::GetBytes($header).CopyTo($bytes, 0)
+    $name.CopyTo($bytes, 4)
+    $time.CopyTo($bytes, 4 + $name.Length)
+    [System.IO.File]::WriteAllBytes($path, $bytes)
+}
+
+$ascii = [System.Text.Encoding]::ASCII
+Write-FixtureSave (Join-Path $fixtureSavegame 'save00.dat') `
+    $ascii.GetBytes('FIXTURE ONE') $ascii.GetBytes('1:02:03:04')
+Write-FixtureSave (Join-Path $fixtureSavegame 'save03.dat') `
+    ([byte[]](0x92, 0x85, 0x91, 0x92)) $ascii.GetBytes('2:03:04:05')
+Write-FixtureSave (Join-Path $fixtureSavegame 'save07.dat') `
+    $ascii.GetBytes('AUTOSAVE') $ascii.GetBytes('3:04:05:06')
 
 function Get-BitmapBytes([string]$path) {
     $bitmap = New-Object System.Drawing.Bitmap($path)
@@ -139,6 +161,30 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
         throw "load menu dump ($mode) is missing its screen"
     }
+    if (-not (Test-ContainsAscii $load 'slot=0,1,FIXTURE ONE')) {
+        throw "load menu dump ($mode) is missing the first fixture save"
+    }
+    if (-not (Test-ContainsAscii $load 'slot=7,1,AUTOSAVE')) {
+        throw "load menu dump ($mode) is missing the third fixture save"
+    }
+    if ($mode -eq 'en') {
+        if (-not (Test-ContainsAscii $load 'slot=8,0,Empty slot')) {
+            throw 'English load menu dump is missing the empty-slot label'
+        }
+    } else {
+        # CP866 bytes for "ТЕСТ" and "Пустой слот".
+        $testName = [byte[]](0x92, 0x85, 0x91, 0x92)
+        if (-not (Test-ContainsBytes $load $testName)) {
+            throw 'Russian load menu dump is missing the fixture save name'
+        }
+        $emptySlot = [byte[]](
+            0x8F, 0xE3, 0xE1, 0xE2, 0xAE, 0xA9, 0x20,
+            0xE1, 0xAB, 0xAE, 0xE2
+        )
+        if (-not (Test-ContainsBytes $load $emptySlot)) {
+            throw 'Russian load menu dump is missing the empty-slot label'
+        }
+    }
 
     Add-Type -AssemblyName System.Drawing
     foreach ($name in @('main_menu.bmp', 'options.bmp', 'load_menu.bmp')) {
@@ -184,6 +230,8 @@ function Compare-Golden([string]$mode, [string]$modeOut, [string]$name) {
 
 if (Test-Path $scripts) { Rename-Item -LiteralPath $scripts -NewName 'scripts-js-backup' }
 New-Item -ItemType Junction -Path $scripts -Target (Join-Path $root 'scripts') | Out-Null
+if (Test-Path $savegame) { Rename-Item -LiteralPath $savegame -NewName 'savegame-backup' }
+New-Item -ItemType Junction -Path $savegame -Target $fixtureSavegame | Out-Null
 
 try {
     foreach ($mode in $modes) {
@@ -211,11 +259,13 @@ try {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
     if (Test-Path $scripts) { & cmd.exe /c rmdir "$scripts" }
     if (Test-Path $backup) { Rename-Item -LiteralPath $backup -NewName 'scripts' }
+    if (Test-Path $savegame) { & cmd.exe /c rmdir "$savegame" }
+    if (Test-Path $saveBackup) { Rename-Item -LiteralPath $saveBackup -NewName 'savegame' }
 }
 
 foreach ($mode in $modes) {
     $modeOut = Join-Path $Out $mode
-    foreach ($name in @('main_menu', 'options')) {
+    foreach ($name in @('main_menu', 'options', 'load_menu')) {
         Compare-Golden $mode $modeOut $name
     }
 }

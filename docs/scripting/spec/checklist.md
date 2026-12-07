@@ -290,7 +290,7 @@ Rules:
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
-| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` runs EN and RU, compares main-menu/options goldens, checks hover/click/key paths through the window-scale conversion and the load menu model; the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (EN/RU main menu/options, load menu model) | 6/7 |
+| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` runs EN and RU with deterministic fixture saves, compares main-menu/options/load-menu goldens, and checks hover/click/key paths through the window-scale conversion; the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (EN/RU main menu/options, load menu model) | 6/7 |
 
 ## Q. Out of scope
 
@@ -409,9 +409,9 @@ transport and platform CI remain open.
 - **partial:** layout UI renderer (`INT-09`) — main menu/options/save slots are
   live from Lua/TOML with the original heightmap/font look; other screens and
   selection animation still need porting; live UI harness (`TEST-13`) — EN/RU
-  main-menu/options goldens, hover/click/key paths through window scaling and
-  load-menu model checks exist, remaining screens pending;
-  cross-platform smoke (`TEST-09`)
+  main-menu/options/load-menu goldens, deterministic fixture saves,
+  hover/click/key paths through window scaling exist, remaining screens
+  pending; cross-platform smoke (`TEST-09`)
   and CI matrix (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
