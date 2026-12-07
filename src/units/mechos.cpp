@@ -13126,18 +13126,7 @@ int VangerUnit::GetAllert(VangerUnit *p) {
 		};
 	};
 
-	if (WeaponDelta) {
-		if (s == 0)
-			s = 1;
-		else
-			s = ((Armor + Energy) / s) - ((p->Armor + p->Energy) / WeaponDelta);
-	} else {
-		if (s)
-			s = -(Armor + Energy) / s;
-		else
-			s = Armor - p->Armor;
-	};
-	return s;
+	return vangers::core::WeaponAllert(Armor, Energy, p->Armor, p->Energy, WeaponDelta, s);
 };
 
 void VangerUnit::GetWeaponDelta(void) {

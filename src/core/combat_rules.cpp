@@ -44,4 +44,30 @@ int ApplyCollisionDamage(int armor, int damage) {
 	return armor;
 }
 
+int WeaponAllert(
+	int armor,
+	int energy,
+	int target_armor,
+	int target_energy,
+	int weapon_delta,
+	int target_weapon_rate
+) {
+	int s = target_weapon_rate;
+	if (weapon_delta != 0) {
+		if (s == 0) {
+			s = 1;
+		} else {
+			s = ((armor + energy) / s) -
+				((target_armor + target_energy) / weapon_delta);
+		}
+	} else {
+		if (s != 0) {
+			s = -(armor + energy) / s;
+		} else {
+			s = armor - target_armor;
+		}
+	}
+	return s;
+}
+
 } // namespace vangers::core

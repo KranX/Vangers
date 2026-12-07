@@ -55,3 +55,44 @@ function vangers.rules.weapons.collision(armor, damage)
 	end
 	return armor
 end
+
+local function trunc(number)
+	if number >= 0 then
+		return math.floor(number)
+	end
+	return math.ceil(number)
+end
+
+-- VangerUnit::GetAllert threat comparison. target_rate is the summed per-tick
+-- rate of the target's guns; weapon_delta is the observer's own sum.
+function vangers.rules.weapons.allert(
+	armor,
+	energy,
+	target_armor,
+	target_energy,
+	weapon_delta,
+	target_rate
+)
+	assert(math.type(armor) == "integer", "armor must be an integer")
+	assert(math.type(energy) == "integer", "energy must be an integer")
+	assert(math.type(target_armor) == "integer", "target_armor must be an integer")
+	assert(math.type(target_energy) == "integer", "target_energy must be an integer")
+	assert(math.type(weapon_delta) == "integer", "weapon_delta must be an integer")
+	assert(math.type(target_rate) == "integer", "target_rate must be an integer")
+	local s = target_rate
+	if weapon_delta ~= 0 then
+		if s == 0 then
+			s = 1
+		else
+			s = trunc((armor + energy) / s) -
+				trunc((target_armor + target_energy) / weapon_delta)
+		end
+	else
+		if s ~= 0 then
+			s = trunc(-(armor + energy) / s)
+		else
+			s = armor - target_armor
+		end
+	end
+	return s
+end

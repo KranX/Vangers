@@ -56,7 +56,9 @@ int main() {
 			"function weapons_bullet(a, e, p, o, s, c) weapons_armor, weapons_energy = "
 			"vangers.rules.weapons.bullet(a, e, p, o, s, c) end; "
 			"function weapons_collision(a, d) weapons_armor = "
-			"vangers.rules.weapons.collision(a, d) end",
+			"vangers.rules.weapons.collision(a, d) end; "
+			"function weapons_allert(a, e, ta, te, wd, tr) weapons_value = "
+			"vangers.rules.weapons.allert(a, e, ta, te, wd, tr) end",
 			"weapons wrappers",
 			&error
 		),
@@ -161,6 +163,45 @@ int main() {
 				"collision " + call,
 				std::to_string(actual) + " != " + std::to_string(expected)
 			);
+		}
+	}
+
+	for (int armor : {-100, 0, 50, 1000}) {
+		for (int energy : {-100, 0, 50, 1000}) {
+			for (int target_armor : {-100, 0, 50, 1000}) {
+				for (int target_energy : {-100, 0, 50, 1000}) {
+					for (int weapon_delta : {-10, -1, 0, 1, 10}) {
+						for (int target_rate : {-10, -1, 0, 1, 10}) {
+							const int expected = core::WeaponAllert(
+								armor,
+								energy,
+								target_armor,
+								target_energy,
+								weapon_delta,
+								target_rate
+							);
+							const std::string call = "weapons_allert(" +
+								std::to_string(armor) + ", " + std::to_string(energy) +
+								", " + std::to_string(target_armor) + ", " +
+								std::to_string(target_energy) + ", " +
+								std::to_string(weapon_delta) + ", " +
+								std::to_string(target_rate) + ")";
+							if (!Call(engine, call, &error)) {
+								continue;
+							}
+							double actual = 0;
+							if (!Eval(engine, "weapons_value", &actual, &error)) {
+								continue;
+							}
+							Check(
+								actual == static_cast<double>(expected),
+								"weapon allert " + call,
+								std::to_string(actual) + " != " + std::to_string(expected)
+							);
+						}
+					}
+				}
+			}
 		}
 	}
 

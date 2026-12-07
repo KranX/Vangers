@@ -28,6 +28,17 @@ DamageResult ApplyBulletDamage(
 // DestroyCollision: direct armor damage, always clamped at zero.
 int ApplyCollisionDamage(int armor, int damage);
 
+// VangerUnit::GetAllert threat comparison. target_weapon_rate is the summed
+// per-tick rate of the target's guns; weapon_delta is the observer's own sum.
+int WeaponAllert(
+	int armor,
+	int energy,
+	int target_armor,
+	int target_energy,
+	int weapon_delta,
+	int target_weapon_rate
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_COMBAT_RULES_H
