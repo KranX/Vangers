@@ -1,12 +1,15 @@
 -- Default UI text catalog for the TOML/Lua screens. The renderer asks this
 -- catalog for every label, so a missing key is an error instead of a blank
 -- button. Packs can merge another catalog through vangers.ui.text.
+--
+-- Catalogs are authored as UTF-8. The C++ renderer converts labels to the
+-- legacy CP866 single-byte encoding before measuring and drawing them.
 vangers.ui = vangers.ui or {}
 
 vangers.require("data/text")
 local text = vangers.text
 
-local catalog = text.new("en", {
+local en = {
 	["menu.title"] = "VANGERS",
 	["menu.new_game"] = "NEW GAME",
 	["menu.load_game"] = "LOAD GAME",
@@ -17,6 +20,8 @@ local catalog = text.new("en", {
 
 	["load.title"] = "Load Game",
 	["load.slots"] = "Slots",
+	["load.empty"] = "Empty slot",
+	["load.unnamed"] = "Unnamed save",
 	["load.back"] = "Back",
 	["load.main_menu"] = "MAIN MENU",
 
@@ -75,7 +80,101 @@ local catalog = text.new("en", {
 	["shop.buy"] = "Buy",
 	["shop.sell"] = "Sell",
 	["shop.leave"] = "Leave",
-})
+}
+
+local ru = {
+	["menu.title"] = "VANGERS",
+	["menu.new_game"] = "НОВАЯ ИГРА",
+	["menu.load_game"] = "ПРОДОЛЖИТЬ ИГРУ",
+	["menu.settings"] = "НАСТРОЙКИ",
+	["menu.multiplayer"] = "СЕТЕВАЯ ИГРА",
+	["menu.credits"] = "АВТОРЫ",
+	["menu.quit"] = "ВЫХОД",
+
+	["load.title"] = "Загрузка игры",
+	["load.slots"] = "Слоты",
+	["load.empty"] = "Пустой слот",
+	["load.unnamed"] = "Без названия",
+	["load.back"] = "Назад",
+	["load.main_menu"] = "ГЛАВНОЕ МЕНЮ",
+
+	["options.title"] = "Настройки",
+	["options.graphics"] = "ГРАФИКА",
+	["options.sound"] = "ЗВУК",
+	["options.controls"] = "УПРАВЛЕНИЕ",
+	["options.main_menu"] = "ГЛАВНОЕ МЕНЮ",
+
+	["settings.title"] = "Настройки",
+	["settings.music"] = "Музыка",
+	["settings.sound"] = "Звук",
+	["settings.fullscreen"] = "Полный экран",
+	["settings.language"] = "Язык",
+	["settings.back"] = "Назад",
+
+	["dialog.speaker"] = "Собеседник",
+	["dialog.phrase"] = "Фраза",
+	["dialog.answers"] = "Ответы",
+	["dialog.accept"] = "Принять",
+	["dialog.decline"] = "Отказаться",
+
+	["escave.title"] = "Эскейв",
+	["escave.mechs"] = "Мехи",
+	["escave.buy"] = "Купить",
+	["escave.sell"] = "Продать",
+	["escave.leave"] = "Выйти",
+
+	["inventory.title"] = "Инвентарь",
+	["inventory.items"] = "Предметы",
+	["inventory.drop"] = "Выбросить",
+	["inventory.use"] = "Использовать",
+	["inventory.back"] = "Назад",
+
+	["parameters.title"] = "Параметры",
+	["parameters.armor"] = "Броня",
+	["parameters.energy"] = "Энергия",
+	["parameters.oxygen"] = "Кислород",
+	["parameters.credits"] = "Кредиты",
+	["parameters.back"] = "Назад",
+
+	["quests.title"] = "Задания",
+	["quests.active"] = "Активные",
+	["quests.accept"] = "Принять",
+	["quests.complete"] = "Завершить",
+	["quests.back"] = "Назад",
+
+	["results.title"] = "Результаты",
+	["results.summary"] = "Итоги",
+	["results.continue"] = "Продолжить",
+	["results.menu"] = "Меню",
+
+	["shop.title"] = "Магазин",
+	["shop.goods"] = "Товары",
+	["shop.owned"] = "Куплено",
+	["shop.buy"] = "Купить",
+	["shop.sell"] = "Продать",
+	["shop.leave"] = "Выйти",
+}
+
+local catalogs = {
+	en = en,
+	ru = ru,
+}
+
+local catalog = text.new("en", en)
+catalog.catalogs = catalogs
+
+-- Switches the shared catalog in place. Unknown languages fall back to
+-- English so the menu keeps working on builds without a localization.
+function catalog.select(language)
+	local code = type(language) == "string" and language:lower() or "en"
+	if catalogs[code] == nil then
+		code = "en"
+	end
+	text.select(catalog, code, catalogs)
+	return catalog.language
+end
+
+catalog.select("en")
 
 vangers.ui.text = catalog
 return catalog

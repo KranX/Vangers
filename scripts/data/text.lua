@@ -135,6 +135,29 @@ function text.merge(base, overlay)
 	return text.new(overlay.language or base.language, strings, fallback)
 end
 
+-- Re-points an existing catalog at another language table. The catalog table
+-- identity stays stable, so callers can keep a reference while the player
+-- changes the language at runtime. English is used as the fallback for every
+-- other language unless the catalog table is English itself.
+function text.select(catalog, language, catalogs)
+	assert(type(catalog) == "table", "catalog must be a table")
+	assert(type(language) == "string" and language ~= "", "language must be a string")
+	assert(type(catalogs) == "table", "catalogs must be a table")
+	local strings = catalogs[language]
+	if strings == nil then
+		return nil, "unknown text language: " .. language
+	end
+	check_strings(strings, "catalogs." .. language)
+	local fallback = catalogs.en
+	if fallback == strings then
+		fallback = nil
+	end
+	catalog.language = language
+	catalog.strings = strings
+	catalog.fallback = fallback
+	return catalog
+end
+
 -- Dialog/UI helper: pick a localized phrase and fall back to the key itself
 -- only when `allow_key` is true. This keeps missing data visible in tests.
 function text.phrase(catalog, key, variables, allow_key)

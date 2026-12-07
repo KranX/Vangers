@@ -4,6 +4,8 @@ param(
     [string]$Exe = '',
     [string]$Bin = '',
     [string]$Out = '',
+    [ValidateSet('en', 'ru', 'both')]
+    [string]$Language = 'both',
     [switch]$UpdateGolden
 )
 
@@ -16,6 +18,10 @@ if ($Out -eq '') { $Out = Join-Path $root 'build\ui-test' }
 $scripts = Join-Path $Bin 'scripts'
 $backup = Join-Path $Bin 'scripts-js-backup'
 $scenario = Join-Path $PSScriptRoot 'menu_scenario.txt'
+$goldenDir = Join-Path $PSScriptRoot 'golden'
+
+$modes = @('en', 'ru')
+if ($Language -ne 'both') { $modes = @($Language) }
 
 if (-not (Test-Path $Exe)) { throw "game executable not found: $Exe" }
 if (-not (Test-Path $Bin)) { throw "runtime directory not found: $Bin" }
@@ -24,65 +30,6 @@ if (Test-Path $backup) { throw "stale scripts backup exists: $backup" }
 
 if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Path $Out | Out-Null
-
-if (Test-Path $scripts) { Rename-Item -LiteralPath $scripts -NewName 'scripts-js-backup' }
-New-Item -ItemType Junction -Path $scripts -Target (Join-Path $root 'scripts') | Out-Null
-
-try {
-    $env:VANGERS_UI_TEST_OUT = $Out
-    $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
-    $stdout = Join-Path $Out 'stdout.log'
-    $stderr = Join-Path $Out 'stderr.log'
-    $process = Start-Process -FilePath $Exe `
-        -WorkingDirectory $Bin `
-        -ArgumentList '-skipintro', '--scripting=on', '--ui-renderer=on', "--ui-test=$scenario" `
-        -PassThru -Wait -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if ($process.ExitCode -ne 0) {
-        Get-Content $stderr -ErrorAction SilentlyContinue | Select-Object -Last 20
-        throw "UI harness exited with code $($process.ExitCode)"
-    }
-} finally {
-    Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
-    if (Test-Path $scripts) { & cmd.exe /c rmdir "$scripts" }
-    if (Test-Path $backup) { Rename-Item -LiteralPath $backup -NewName 'scripts' }
-}
-
-$required = @(
-    'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-    'options.bmp', 'options.txt', 'load_menu.bmp', 'load_menu.txt'
-)
-$missing = @()
-foreach ($name in $required) {
-    if (-not (Test-Path (Join-Path $Out $name))) { $missing += $name }
-}
-if ($missing.Count -gt 0) {
-    throw "UI harness did not produce: $($missing -join ', ')"
-}
-
-$mainDump = Get-Content (Join-Path $Out 'main_menu.txt') -Raw
-$focusDump = Get-Content (Join-Path $Out 'main_menu_focus.txt') -Raw
-$optionsDump = Get-Content (Join-Path $Out 'options.txt') -Raw
-$loadDump = Get-Content (Join-Path $Out 'load_menu.txt') -Raw
-
-if (-not $mainDump.Contains('screen=main_menu')) { throw 'main menu dump is missing its screen' }
-if (-not $mainDump.Contains('NEW GAME')) { throw 'main menu dump is missing the new-game label' }
-if (-not $focusDump.Contains('focus=load_game')) { throw 'focus did not move to load_game' }
-if (-not $optionsDump.Contains('screen=options')) { throw 'options dump is missing its screen' }
-if (-not $optionsDump.Contains('GRAPHICS')) { throw 'options dump is missing the graphics label' }
-if (-not $loadDump.Contains('screen=load_menu')) { throw 'load menu dump is missing its screen' }
-
-Add-Type -AssemblyName System.Drawing
-foreach ($name in @('main_menu.bmp', 'options.bmp', 'load_menu.bmp')) {
-    $path = Join-Path $Out $name
-    $image = [System.Drawing.Image]::FromFile($path)
-    try {
-        if ($image.Width -ne 800 -or $image.Height -ne 600) {
-            throw "$name is $($image.Width)x$($image.Height), expected 800x600"
-        }
-    } finally {
-        $image.Dispose()
-    }
-}
 
 function Get-BitmapBytes([string]$path) {
     $bitmap = New-Object System.Drawing.Bitmap($path)
@@ -105,10 +52,107 @@ function Get-BitmapBytes([string]$path) {
     }
 }
 
-$goldenDir = Join-Path $PSScriptRoot 'golden'
-foreach ($name in @('main_menu', 'options')) {
-    $actual = Join-Path $Out "$name.bmp"
-    $golden = Join-Path $goldenDir "$name.png"
+function Get-BytesHash([byte[]]$bytes) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash($bytes)
+        return ($hash | ForEach-Object { $_.ToString('x2') }) -join ''
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Test-ContainsBytes([byte[]]$haystack, [byte[]]$needle) {
+    for ($i = 0; $i -le $haystack.Length - $needle.Length; ++$i) {
+        $match = $true
+        for ($j = 0; $j -lt $needle.Length; ++$j) {
+            if ($haystack[$i + $j] -ne $needle[$j]) {
+                $match = $false
+                break
+            }
+        }
+        if ($match) { return $true }
+    }
+    return $false
+}
+
+function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
+    $needle = [System.Text.Encoding]::ASCII.GetBytes($text)
+    return Test-ContainsBytes $haystack $needle
+}
+
+function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
+    $required = @(
+        'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
+        'options.bmp', 'options.txt', 'load_menu.bmp', 'load_menu.txt'
+    )
+    $missing = @()
+    foreach ($name in $required) {
+        if (-not (Test-Path (Join-Path $modeOut $name))) { $missing += $name }
+    }
+    if ($missing.Count -gt 0) {
+        throw "UI harness ($mode) did not produce: $($missing -join ', ')"
+    }
+
+    $main = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu.txt'))
+    $focus = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_focus.txt'))
+    $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
+    $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
+
+    if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
+        throw "main menu dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $main 'NEW GAME')) {
+        if ($mode -eq 'en') {
+            throw 'main menu dump is missing the new-game label'
+        }
+    }
+    if ($mode -eq 'ru') {
+        # CP866 bytes for "НОВАЯ ИГРА".
+        $novayaIgra = [byte[]](0x8D, 0x8E, 0x82, 0x80, 0x9F, 0x20, 0x88, 0x83, 0x90, 0x80)
+        if (-not (Test-ContainsBytes $main $novayaIgra)) {
+            throw 'Russian main menu dump is missing the new-game label'
+        }
+    }
+    if (-not (Test-ContainsAscii $focus 'focus=load_game')) {
+        throw "focus did not move to load_game ($mode)"
+    }
+    if (-not (Test-ContainsAscii $options 'screen=options')) {
+        throw "options dump ($mode) is missing its screen"
+    }
+    if ($mode -eq 'en') {
+        if (-not (Test-ContainsAscii $options 'GRAPHICS')) {
+            throw 'options dump is missing the graphics label'
+        }
+    } else {
+        # CP866 bytes for "ГРАФИКА".
+        $grafika = [byte[]](0x83, 0x90, 0x80, 0x94, 0x88, 0x8A, 0x80)
+        if (-not (Test-ContainsBytes $options $grafika)) {
+            throw 'Russian options dump is missing the graphics label'
+        }
+    }
+    if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
+        throw "load menu dump ($mode) is missing its screen"
+    }
+
+    Add-Type -AssemblyName System.Drawing
+    foreach ($name in @('main_menu.bmp', 'options.bmp', 'load_menu.bmp')) {
+        $path = Join-Path $modeOut $name
+        $image = [System.Drawing.Image]::FromFile($path)
+        try {
+            if ($image.Width -ne 800 -or $image.Height -ne 600) {
+                throw "$name ($mode) is $($image.Width)x$($image.Height), expected 800x600"
+            }
+        } finally {
+            $image.Dispose()
+        }
+    }
+}
+
+function Compare-Golden([string]$mode, [string]$modeOut, [string]$name) {
+    $actual = Join-Path $modeOut "$name.bmp"
+    $suffix = if ($mode -eq 'en') { '' } else { '_ru' }
+    $golden = Join-Path $goldenDir "$name$suffix.png"
     if ($UpdateGolden) {
         $image = [System.Drawing.Image]::FromFile($actual)
         try {
@@ -116,7 +160,7 @@ foreach ($name in @('main_menu', 'options')) {
         } finally {
             $image.Dispose()
         }
-        continue
+        return
     }
     if (-not (Test-Path $golden)) {
         throw "golden image missing: $golden (run with -UpdateGolden)"
@@ -124,18 +168,52 @@ foreach ($name in @('main_menu', 'options')) {
     $actualBytes = Get-BitmapBytes $actual
     $goldenBytes = Get-BitmapBytes $golden
     if ($actualBytes.Length -ne $goldenBytes.Length) {
-        throw "$name screenshot size differs from golden"
+        throw "$name ($mode) screenshot size differs from golden"
     }
-    $differences = 0
-    for ($i = 0; $i -lt $actualBytes.Length; ++$i) {
-        if ($actualBytes[$i] -ne $goldenBytes[$i]) {
-            ++$differences
+    $actualHash = Get-BytesHash $actualBytes
+    $goldenHash = Get-BytesHash $goldenBytes
+    if ($actualHash -ne $goldenHash) {
+        throw "$name ($mode) differs from golden ($actualHash != $goldenHash)"
+    }
+}
+
+if (Test-Path $scripts) { Rename-Item -LiteralPath $scripts -NewName 'scripts-js-backup' }
+New-Item -ItemType Junction -Path $scripts -Target (Join-Path $root 'scripts') | Out-Null
+
+try {
+    foreach ($mode in $modes) {
+        $modeOut = Join-Path $Out $mode
+        New-Item -ItemType Directory -Path $modeOut | Out-Null
+        $env:VANGERS_UI_TEST_OUT = $modeOut
+        $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
+        $arguments = @(
+            '-skipintro', '--scripting=on', '--ui-renderer=on', "--ui-test=$scenario"
+        )
+        if ($mode -eq 'ru') { $arguments = @('-russian') + $arguments }
+        $stdout = Join-Path $modeOut 'stdout.log'
+        $stderr = Join-Path $modeOut 'stderr.log'
+        $process = Start-Process -FilePath $Exe `
+            -WorkingDirectory $Bin `
+            -ArgumentList $arguments `
+            -PassThru -Wait -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if ($process.ExitCode -ne 0) {
+            Get-Content $stderr -ErrorAction SilentlyContinue | Select-Object -Last 20
+            throw "UI harness ($mode) exited with code $($process.ExitCode)"
         }
+        Test-ModeArtifacts $mode $modeOut
     }
-    if ($differences -ne 0) {
-        throw "$name differs from golden ($differences byte differences)"
+} finally {
+    Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
+    if (Test-Path $scripts) { & cmd.exe /c rmdir "$scripts" }
+    if (Test-Path $backup) { Rename-Item -LiteralPath $backup -NewName 'scripts' }
+}
+
+foreach ($mode in $modes) {
+    $modeOut = Join-Path $Out $mode
+    foreach ($name in @('main_menu', 'options')) {
+        Compare-Golden $mode $modeOut $name
     }
 }
 
 Write-Output "UI harness artifacts: $Out"
-Get-ChildItem $Out | Select-Object Name, Length
+Get-ChildItem $Out -Recurse -File | Select-Object FullName, Length

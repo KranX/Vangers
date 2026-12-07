@@ -134,6 +134,27 @@ local function screen_model(name)
 	return model
 end
 
+-- Selects the UI catalog language and drops resolved screen models so the next
+-- start/model call resolves every label again. The catalog object itself stays
+-- stable, which keeps callers that already hold it valid.
+function renderer.set_language(language)
+	local code = text.select(language)
+	for name in pairs(model_cache) do
+		model_cache[name] = nil
+	end
+	return code
+end
+
+function renderer.language()
+	return text.language
+end
+
+-- Resolves one catalog key for C++-generated labels (save slots, status
+-- messages) so they follow the same language as the layout model.
+function renderer.text(key)
+	return text_api.require(text, key)
+end
+
 function renderer.start(name)
 	local definition = get_screen(name)
 	local model, error_message = screen_model(name)

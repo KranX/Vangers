@@ -48,16 +48,34 @@ Screens that are not ported yet are opened through the legacy objects:
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
 the original art and behavior until the corresponding layout is migrated.
 
+## Text and language
+
+- `scripts/ui/text.lua` — UI text catalog with `en` and `ru` tables; missing
+  keys fail instead of rendering blank labels.
+- `renderer.set_language(code)` switches the shared catalog in place and drops
+  cached screen models, so the next screen resolves labels again. Unknown codes
+  fall back to English.
+- `renderer.text(key)` resolves one catalog key for labels generated in C++,
+  such as the save-slot placeholders ("Empty slot"/"Unnamed save").
+- `LayoutUiRenderer::Start` selects `ru` when `lang() == RUSSIAN` and `en`
+  otherwise. The same selection runs again when the menu is re-entered, so a
+  language change made in the legacy options page is picked up.
+- Catalogs are authored as UTF-8. `LayoutUiRenderer` converts catalog labels to
+  the legacy CP866 single-byte encoding once per screen load; `iStrLen` and
+  `i_terrPutStr` then measure and draw the original terrain font correctly.
+  Save-slot names come from the CP866 `.dat` files and are not converted again.
+
 ## Modules and tests
 
-- `scripts/ui/text.lua` — UI text catalog; missing keys fail instead of
-  rendering blank labels.
-- `scripts/ui/renderer.lua` — screen model, navigation, action validation and
-  command mapping.
-- `src/script/ui_model.{h,cpp}` — Lua model/action bridge used by C++.
-- `src/ui/ui_renderer.{h,cpp}` — `LayoutUiRenderer` (pixels, focus, input).
-- `tests/script_ui_renderer_test.cpp` — model/action/navigation.
-- `scripts/tests/102_ui_renderer.lua` — Lua model, text and action contracts.
+- `scripts/ui/renderer.lua` — screen model, navigation, language selection,
+  action validation and command mapping.
+- `src/script/ui_model.{h,cpp}` — Lua model/action/language bridge used by C++.
+- `src/ui/ui_renderer.{h,cpp}` — `LayoutUiRenderer` (pixels, focus, input,
+  UTF-8→CP866 label conversion).
+- `tests/script_ui_renderer_test.cpp` — model/action/navigation plus the
+  English/Russian catalog switch.
+- `scripts/tests/102_ui_renderer.lua` — Lua model, text, language and action
+  contracts, including EN/RU key parity.
 
 ## Live harness (TEST-13)
 
@@ -78,9 +96,11 @@ The scenario is line based:
 - `quit`.
 
 `tests/ui/run_ui_harness.ps1` stages the project `scripts` directory against
-`vangers/bin`, runs the scenario and compares the main-menu/options BMPs with
-`tests/ui/golden/*.png`. The `ui_harness` CTest is registered on Windows when
-the runtime resource directory is present.
+`vangers/bin`, runs the scenario in English and Russian (`-russian`), and
+compares the main-menu/options BMPs with `tests/ui/golden/*.png` and
+`tests/ui/golden/*_ru.png`. Pass `-Language en|ru|both` to limit the run and
+`-UpdateGolden` to refresh the references. The `ui_harness` CTest is registered
+on Windows when the runtime resource directory is present.
 
 ## Known gaps
 
@@ -89,8 +109,6 @@ the runtime resource directory is present.
   the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection animation is approximated by font scaling; the original
   smooth/rise/hide sequence is not driven by the layout yet.
-- The layout text catalog is English-only. Russian needs `text_ru`, `lang()`
-  selection, UTF-8→CP866 conversion and EN/RU centering checks (`UI-15`).
 - The harness exercises named actions and the screen model; the OS mouse
   coordinate path (`Hover`/`HandleClick`) still needs target coverage.
 - `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

@@ -94,6 +94,48 @@ test("renderer still models the future settings and load screens", function()
 	expect_equal(result.fields.slot, 2)
 end)
 
+test("renderer switches the shared text catalog language", function()
+	assert(renderer.start("main_menu"))
+	expect_equal(renderer.language(), "en")
+	local model = assert(renderer.model("main_menu"))
+	local labels = {}
+	for _, widget in ipairs(model.widgets) do
+		labels[widget.id] = widget.label
+	end
+	expect_equal(labels.new_game, "NEW GAME")
+
+	expect_equal(renderer.set_language("ru"), "ru")
+	model = assert(renderer.model("main_menu"))
+	labels = {}
+	for _, widget in ipairs(model.widgets) do
+		labels[widget.id] = widget.label
+	end
+	expect_equal(labels.new_game, "НОВАЯ ИГРА")
+	expect_equal(labels.load_game, "ПРОДОЛЖИТЬ ИГРУ")
+	expect_equal(labels.quit, "ВЫХОД")
+	expect_equal(renderer.text("load.empty"), "Пустой слот")
+
+	-- Unknown languages fall back to English instead of breaking the menu.
+	expect_equal(renderer.set_language("xx"), "en")
+	model = assert(renderer.model("main_menu"))
+	labels = {}
+	for _, widget in ipairs(model.widgets) do
+		labels[widget.id] = widget.label
+	end
+	expect_equal(labels.new_game, "NEW GAME")
+	expect_equal(renderer.text("load.empty"), "Empty slot")
+end)
+
+test("ui text catalogs keep matching keys", function()
+	local catalog = vangers.require("ui/text")
+	for key in pairs(catalog.catalogs.en) do
+		expect_true(catalog.catalogs.ru[key] ~= nil, "missing Russian text: " .. key)
+	end
+	for key in pairs(catalog.catalogs.ru) do
+		expect_true(catalog.catalogs.en[key] ~= nil, "missing English text: " .. key)
+	end
+end)
+
 test("renderer returns session commands for menu actions", function()
 	assert(renderer.start("main_menu"))
 	local result = assert(renderer.activate("main_menu", "new_game"))

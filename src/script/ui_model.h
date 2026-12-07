@@ -85,6 +85,23 @@ bool LoadUiScreen(
 	std::string *error = nullptr
 );
 
+// Calls `vangers.ui.renderer.set_language(code)` and invalidates the resolved
+// screen models so the next screen load picks up the new catalog.
+bool SelectUiLanguage(
+	ScriptEngine &engine,
+	std::string_view language,
+	std::string *error = nullptr
+);
+
+// Calls `vangers.ui.renderer.text(key)` for labels generated in C++ (for
+// example save-slot placeholders). The returned string stays UTF-8.
+bool LookupUiText(
+	ScriptEngine &engine,
+	std::string_view key,
+	std::string *value,
+	std::string *error = nullptr
+);
+
 // Calls `vangers.ui.renderer.activate(screen, action, payload)`. A rejected
 // action returns false and fills `error`; Lua still owns validation.
 bool ActivateUiAction(

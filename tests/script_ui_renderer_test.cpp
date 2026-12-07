@@ -53,6 +53,32 @@ int main() {
 		Check(load_game->label == "LOAD GAME", "load label", load_game->label);
 	}
 
+	Check(SelectUiLanguage(engine, "ru", &error), "select Russian", error);
+	UiScreenModel ru_menu;
+	Check(StartUiScreen(engine, "main_menu", &ru_menu, &error), "start Russian menu", error);
+	const auto *ru_new_game = Find(ru_menu, "new_game");
+	if (ru_new_game != nullptr) {
+		Check(
+			ru_new_game->label == "НОВАЯ ИГРА",
+			"Russian new-game label",
+			ru_new_game->label
+		);
+	}
+	std::string dynamic_text;
+	Check(
+		LookupUiText(engine, "load.empty", &dynamic_text, &error),
+		"lookup Russian load text",
+		error
+	);
+	Check(dynamic_text == "Пустой слот", "Russian empty-slot label", dynamic_text);
+	Check(SelectUiLanguage(engine, "en", &error), "select English", error);
+	Check(
+		LookupUiText(engine, "load.empty", &dynamic_text, &error),
+		"lookup English load text",
+		error
+	);
+	Check(dynamic_text == "Empty slot", "English empty-slot label", dynamic_text);
+
 	UiActionPayload payload;
 	UiActionResult result;
 	Check(

@@ -66,6 +66,7 @@ class LayoutUiRenderer {
 	void ActivateAction(std::string_view action, const script::UiActionPayload &payload);
 	void ChangeListSelection(int delta);
 	void RefreshSlots();
+	void LoadDynamicLabels();
 	void DecorateLabels();
 	void CaptureBackground();
 	void RestoreBackground();
@@ -84,6 +85,8 @@ class LayoutUiRenderer {
 	std::string focused_;
 	int list_index_ = 0;
 	std::array<UiSaveSlot, 10> slots_;
+	std::string empty_slot_label_ = "Empty slot";
+	std::string unnamed_save_label_ = "Unnamed save";
 	std::string status_;
 	std::string pending_command_;
 	int load_slot_ = -1;

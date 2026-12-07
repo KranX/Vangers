@@ -346,7 +346,7 @@ These are not settled by the current implementation or by this document:
 | Android/Emscripten smoke | Windows/Linux/macOS CI is green; mobile/wasm not critical now | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | full game-core headless | only a testing use case; `HeadlessWorld` covers current tests | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | UI layout | TOML static layout + Lua behavior; `LayoutUiRenderer` is live for main menu, options and save slots over `ivMap`/terrain fonts; remaining screens still hand off to legacy `iScreen` | partial - `INT-09` |
-| UI language | English-only `scripts/ui/text.lua`; `lang()` and CP866 conversion for layout text are not wired | planned - `UI-15` |
+| UI language | `scripts/ui/text.lua` keeps EN/RU catalogs, `renderer.set_language` follows `lang()`, and the C++ renderer converts labels to CP866 | done - `UI-15` |
 | live UI automation | `--ui-test` scenario drives named actions, saves 800×600 BMPs and state dumps; `ctest ui_harness` compares main-menu/options goldens | partial - `TEST-13` |
 | save compatibility horizon | proposal: load all versions while `uvsVersion` is supported; test migrations | open |
 | mod signing | proposal: sandbox + manifest first, signatures later | open |

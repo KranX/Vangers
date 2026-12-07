@@ -331,6 +331,74 @@ bool LoadUiScreen(
 	return CallModelFunction(engine, "model", name, screen, error);
 }
 
+bool SelectUiLanguage(
+	ScriptEngine &engine,
+	std::string_view language,
+	std::string *error
+) {
+	lua_State *state = engine.LuaState();
+	if (state == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	StackGuard guard(state);
+	if (!PushRenderer(state, "set_language", error)) {
+		return false;
+	}
+	lua_pushlstring(state, language.data(), language.size());
+	if (!ProtectedCall(state, 1, 1, error)) {
+		return false;
+	}
+	if (lua_isnil(state, -1)) {
+		if (error != nullptr) {
+			*error = "renderer rejected the UI language";
+		}
+		return false;
+	}
+	return true;
+}
+
+bool LookupUiText(
+	ScriptEngine &engine,
+	std::string_view key,
+	std::string *value,
+	std::string *error
+) {
+	if (value == nullptr) {
+		if (error != nullptr) {
+			*error = "text output is null";
+		}
+		return false;
+	}
+	lua_State *state = engine.LuaState();
+	if (state == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	StackGuard guard(state);
+	if (!PushRenderer(state, "text", error)) {
+		return false;
+	}
+	lua_pushlstring(state, key.data(), key.size());
+	if (!ProtectedCall(state, 1, 1, error)) {
+		return false;
+	}
+	if (!lua_isstring(state, -1)) {
+		if (error != nullptr) {
+			*error = "renderer returned no text";
+		}
+		return false;
+	}
+	std::size_t size = 0;
+	const char *text = lua_tolstring(state, -1, &size);
+	value->assign(text, size);
+	return true;
+}
+
 bool ActivateUiAction(
 	ScriptEngine &engine,
 	std::string_view screen,

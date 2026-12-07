@@ -9,7 +9,7 @@ phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the live UI harness, MSYS2 UCRT64 and MSVC/Ninja
 both pass the full `ctest` suite (86/86). Snapshot:
-189 done / 4 partial / 6 planned / 11 out feature rows, plus 8 `MIG-*`
+190 done / 4 partial / 5 planned / 11 out feature rows, plus 8 `MIG-*`
 inventory rows.
 
 ## How to read and update this checklist
@@ -200,7 +200,7 @@ Rules:
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
 | UI-13 | UI tests and reference screenshots | `[x]` | none | headless per-screen action tests plus deterministic textual reference snapshots (`ui/snapshot.lua`) | `script_lua_rules` (`96_ui_screens`, `97_ui_snapshots`) | 6 |
 | UI-14 | Remove old screen DSL and compiler | `[ ]` | `iscreen` VM/compiler | Legacy removal | planned | 6/7 |
-| UI-15 | Bilingual layout text (English/Russian) | `[ ]` | `scripts/ui/text.lua` is English-only; `i_terrPutStr` expects CP866; `lang()` is ignored by the layout renderer | `text_en`/`text_ru` catalogs selected by `lang()`, UTF-8→CP866 conversion (or CP866 catalogs), language-aware labels and centering, EN/RU reference screenshots | `script_ui_renderer` (en/ru), live screenshots in both languages | 6 |
+| UI-15 | Bilingual layout text (English/Russian) | `[x]` | `scripts/ui/text.lua` keeps `en`/`ru` catalogs; `renderer.set_language` selects them from `lang()` and invalidates cached models; `LayoutUiRenderer` converts labels to CP866 before measuring/drawing | `text_en`/`text_ru` catalogs selected by `lang()`, UTF-8→CP866 conversion, language-aware labels and centering, EN/RU reference screenshots | `script_ui_renderer` (en/ru), `ui_harness` (EN/RU main-menu/options goldens) | 6 |
 
 ## J. Session flow and RTO
 
@@ -290,7 +290,7 @@ Rules:
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
-| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` compares main-menu/options goldens and checks the load menu model; Russian goldens and the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (main menu, options, load menu model) | 6/7 |
+| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` runs EN and RU and compares main-menu/options goldens plus the load menu model; OS mouse targeting and the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (EN/RU main menu/options, load menu model) | 6/7 |
 
 ## Q. Out of scope
 
@@ -371,7 +371,7 @@ C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **189 done**, **4 partial**, **6
+At the snapshot date the feature table has **190 done**, **4 partial**, **5
 planned** and **11 out-of-scope** rows (210 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
@@ -386,10 +386,11 @@ decision bridge calls Lua from the real `core` rule functions for movement,
 trade, AI events, bunch/quests, combat damage and dialog phrases; `road.cpp`
 asks Lua for the main-menu decision, `dgFile` asks Lua for `.text` blobs, and
 `LiveScriptSession::Tick` drains FX/audio intents to `EffD`/`StartEFFECT`.
-`LayoutUiRenderer` now renders the main menu from
-`scripts/ui/layouts/main_menu.lua` over the existing heightmap and terrain
-font; the options/load/multiplayer/credits screens still hand off to legacy
-`iScreen` until their layouts are ported. Rendering, input, physics, resource
+`LayoutUiRenderer` now renders the main menu, options and save-slot screens
+from `scripts/ui/layouts/` over the existing heightmap and terrain font, with
+EN/RU catalogs selected from `lang()`; the options subpages and the
+multiplayer/credits screens still hand off to legacy `iScreen` until their
+layouts are ported. Rendering, input, physics, resource
 IO, object lifecycle and audio playback remain C++ by design. `INT-09` stays
 partial, legacy removal is blocked on it, and the full headless core, network
 transport and platform CI remain open.
@@ -407,14 +408,13 @@ transport and platform CI remain open.
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
 - **partial:** layout UI renderer (`INT-09`) — main menu/options/save slots are
   live from Lua/TOML with the original heightmap/font look; other screens and
-  selection animation still need porting; live UI harness (`TEST-13`) — main
-  menu/options goldens and load-menu model checks exist, Russian goldens and
-  remaining screens pending; cross-platform smoke (`TEST-09`) and CI matrix
-  (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
+  selection animation still need porting; live UI harness (`TEST-13`) — EN/RU
+  main-menu/options goldens and load-menu model checks exist, OS mouse
+  targeting and remaining screens pending; cross-platform smoke (`TEST-09`)
+  and CI matrix (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
-  on server choice; bilingual layout text (`UI-15`) — EN/RU catalogs, `lang()`
-  and CP866 conversion; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
+  on server choice; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
   blocked on the remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;

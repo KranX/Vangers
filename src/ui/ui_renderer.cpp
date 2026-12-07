@@ -1,6 +1,7 @@
 #include "ui_renderer.h"
 
 #include "global.h"
+#include "lang.h"
 #include "xtcore.h"
 #include "xgraph.h"
 
@@ -10,6 +11,7 @@
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
 #include "script/live_session.h"
+#include "settings/text_encoding.h"
 #include "uvs/live_bridge.h"
 
 #include <algorithm>
@@ -93,6 +95,14 @@ bool LayoutUiRenderer::Start(std::string *error) {
 		return false;
 	}
 	engine_ = &session->Engine();
+	// The catalog is bilingual; pick the same language the legacy iscreen
+	// strings use before the first screen resolves its labels. An older mod
+	// renderer without set_language keeps the English defaults instead of
+	// disabling the whole layout UI.
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
 	if (ivMap != nullptr) {
 		// iQuantFirst draws the legacy menu into the heightmap. Reload the
 		// original terrain lines so every layout screen starts from the same
@@ -122,6 +132,8 @@ void LayoutUiRenderer::Stop() {
 	pending_command_.clear();
 	load_slot_ = -1;
 	last_wheel_ = 0;
+	empty_slot_label_ = "Empty slot";
+	unnamed_save_label_ = "Unnamed save";
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
@@ -142,6 +154,14 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		return false;
 	}
 	screen_ = std::move(screen);
+	// Lua catalogs are UTF-8; iscreen fonts and iStrLen work with the legacy
+	// single-byte CP866 encoding. Convert catalog labels once per screen load;
+	// slot names added below already come from CP866 save files.
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (!widget.label.empty()) {
+			widget.label = settings::utf8_to_cp866(widget.label);
+		}
+	}
 	list_index_ = 0;
 	status_.clear();
 	if (screen_.name == "load_menu") {
@@ -403,7 +423,7 @@ void LayoutUiRenderer::ActivateAction(
 		DecorateLabels();
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
-			SetStatus("Empty save slot");
+			SetStatus(empty_slot_label_);
 			return;
 		}
 		load_slot_ = payload.slot;
@@ -431,6 +451,20 @@ void LayoutUiRenderer::ChangeListSelection(int delta) {
 
 void LayoutUiRenderer::UpdatePendingCommand(std::string command) {
 	pending_command_ = std::move(command);
+}
+
+void LayoutUiRenderer::LoadDynamicLabels() {
+	if (engine_ == nullptr) {
+		return;
+	}
+	std::string text;
+	std::string error;
+	if (script::LookupUiText(*engine_, "load.empty", &text, &error)) {
+		empty_slot_label_ = settings::utf8_to_cp866(text);
+	}
+	if (script::LookupUiText(*engine_, "load.unnamed", &text, &error)) {
+		unnamed_save_label_ = settings::utf8_to_cp866(text);
+	}
 }
 
 void LayoutUiRenderer::RefreshSlots() {
@@ -473,7 +507,7 @@ void LayoutUiRenderer::RefreshSlots() {
 		name = CleanSlotText(std::move(name));
 		time = CleanSlotText(std::move(time));
 		if (name.empty()) {
-			name = "Unnamed save";
+			name = unnamed_save_label_;
 		}
 		slot.present = true;
 		slot.label = name;
@@ -744,7 +778,7 @@ void LayoutUiRenderer::RenderList(
 		const bool selected = row == list_index_;
 		const UiSaveSlot &slot = slots_[static_cast<std::size_t>(row)];
 		std::string line = std::to_string(row) + "  ";
-		line += slot.present ? slot.label : "Empty slot";
+		line += slot.present ? slot.label : empty_slot_label_;
 		const int scale =
 			selected ? 288 : (widget.scale > 0 ? widget.scale : 256);
 		const int text_width = iStrLen(
