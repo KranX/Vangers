@@ -142,3 +142,36 @@ function vangers.rules.weapons.select_nearest_target(
 	end
 	return { index = best_index, distance = best_distance }
 end
+
+-- InsectUnit::CreateInsect type roll: zero gold roll selects type 2, else zero
+-- middle roll selects type 1, otherwise type 0.
+function vangers.rules.weapons.plan_insect_type(gold_roll, middle_roll)
+	assert(math.type(gold_roll) == "integer", "gold_roll must be an integer")
+	assert(math.type(middle_roll) == "integer", "middle_roll must be an integer")
+	if gold_roll == 0 then
+		return 2
+	end
+	if middle_roll == 0 then
+		return 1
+	end
+	return 0
+end
+
+-- InsectUnit::Touch reward and event selection.
+function vangers.rules.weapons.plan_insect_touch(active, beeb_type, price)
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(math.type(beeb_type) == "integer", "beeb_type must be an integer")
+	assert(math.type(price) == "integer", "price must be an integer")
+	local plan = {
+		reward = active,
+		hot_bug_delta = 0,
+		gold_event = false,
+		beeb_event = false,
+	}
+	if active then
+		plan.hot_bug_delta = price
+		plan.gold_event = beeb_type == 2
+		plan.beeb_event = beeb_type ~= 2
+	end
+	return plan
+end

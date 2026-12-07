@@ -118,6 +118,39 @@ BulletImpulsePlan PlanBulletImpulse(
 	return plan;
 }
 
+JumpBallQuantPlan PlanJumpBallQuant(
+	bool visible,
+	int power,
+	int delta_power
+) {
+	JumpBallQuantPlan plan;
+	plan.power = power;
+	if (plan.power > delta_power) {
+		plan.power -= delta_power;
+	}
+	plan.disconnect = !visible;
+	return plan;
+}
+
+BulletTouchPlan PlanBulletVangerTouch(
+	bool beebonation,
+	bool has_owner,
+	bool crater_show,
+	bool active,
+	bool untouch_mode
+) {
+	BulletTouchPlan plan;
+	if (beebonation) {
+		return plan;
+	}
+	plan.hit = true;
+	plan.ai_event = has_owner;
+	plan.camera_impulse = crater_show && active;
+	plan.collision = true;
+	plan.touch_event = !untouch_mode;
+	return plan;
+}
+
 int PalladiumImpulse(int radius, int distance) {
 	if (radius == 0) {
 		return 0;

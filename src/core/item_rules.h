@@ -139,6 +139,32 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	bool expired
 );
 
+struct FunctionExpiryPlan {
+	bool stop_barrier = false;
+	bool clear_molerizator = false;
+	bool restore_scale = false;
+	bool normal_draw = false;
+	bool restore_external_draw = false;
+	bool unconvert_beeb = false;
+	bool clear_insect_target = false;
+	bool enable_xplo = false;
+	bool drop_devices = false;
+};
+
+// VangerFunctionType::Quant expiry (Time <= 0): each function id clears its
+// state. The engine maps the id to one of these flags.
+FunctionExpiryPlan PlanFunctionExpiry(
+	bool palladium,
+	bool molerizator,
+	bool scale,
+	bool unvisible,
+	bool prepassage,
+	bool beeb_nation,
+	bool beebos_dance,
+	bool open_spods,
+	bool item_fall
+);
+
 struct GunDeviceOutPlan {
 	bool restore_scale = false;
 	bool create_deform = false;

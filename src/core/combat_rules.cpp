@@ -14,6 +14,28 @@ int ScaleBulletPower(int power, int original_scale_size, int scale_size) {
 	return power;
 }
 
+int PlanInsectType(int gold_roll, int middle_roll) {
+	if (gold_roll == 0) {
+		return 2;
+	}
+	if (middle_roll == 0) {
+		return 1;
+	}
+	return 0;
+}
+
+InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price) {
+	InsectTouchPlan plan;
+	plan.reward = active;
+	if (!active) {
+		return plan;
+	}
+	plan.hot_bug_delta = price;
+	plan.gold_event = beeb_type == 2;
+	plan.beeb_event = beeb_type != 2;
+	return plan;
+}
+
 DamageResult ApplyBulletDamage(
 	int armor,
 	int energy,

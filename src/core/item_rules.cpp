@@ -151,6 +151,30 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	return plan;
 }
 
+FunctionExpiryPlan PlanFunctionExpiry(
+	bool palladium,
+	bool molerizator,
+	bool scale,
+	bool unvisible,
+	bool prepassage,
+	bool beeb_nation,
+	bool beebos_dance,
+	bool open_spods,
+	bool item_fall
+) {
+	FunctionExpiryPlan plan;
+	plan.stop_barrier = palladium;
+	plan.clear_molerizator = molerizator;
+	plan.restore_scale = scale;
+	plan.normal_draw = unvisible;
+	plan.restore_external_draw = prepassage;
+	plan.unconvert_beeb = beeb_nation;
+	plan.clear_insect_target = beebos_dance;
+	plan.enable_xplo = open_spods;
+	plan.drop_devices = item_fall;
+	return plan;
+}
+
 GunDeviceOutPlan PlanGunDeviceOut(
 	bool timer_active,
 	bool amputator,

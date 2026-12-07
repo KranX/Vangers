@@ -549,9 +549,9 @@ branch, not the desired end state.
 - Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
   spend decision shared by `core::CanTerminatorFire`/
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
-- charged/empty gun-device timer transitions and DeviceOut restore/deform
-  shared by `core::PlanGunDeviceTimer`/`PlanGunDeviceOut` and
-  `rules/items.lua`;
+- charged/empty gun-device timer transitions, DeviceOut restore/deform and
+  function-expiry cleanup shared by `core::PlanGunDeviceTimer`/
+  `PlanGunDeviceOut`/`PlanFunctionExpiry` and `rules/items.lua`;
 - starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
   rejection sampling, killer loadout) and device presence/hypnotise visuals
   shared by `core::InventoryGrant*`/`SelectStockedSlot`/`kKillerLoadout`/
@@ -704,9 +704,10 @@ particles, crater, fireball and laser explosion requests, including the
 TNT-hit and GLORX RNG branches. Destroy-phase explosion placement/scale,
 environment, model-explosion and crater intents are shared by
 `core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Bullet touch
-impulse power/arm (including the crater Z-impulse) is shared by
-`core::PlanBulletImpulse`. Jump-ball impact crater/explosion/fireball choice
-and the palladium impulse are shared by `core::PlanJumpBallImpact`/
+impulse power/arm (including the crater Z-impulse) and vanger hit gating are
+shared by `core::PlanBulletImpulse`/`PlanBulletVangerTouch`. Jump-ball power
+decay/disconnect, impact crater/explosion/fireball choice and the palladium
+impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/
 `PalladiumImpulse` and `scripts/rules/bullets.lua`.
 Execution and audio remain in C++.
 

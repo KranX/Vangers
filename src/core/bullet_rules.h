@@ -89,6 +89,39 @@ BulletImpulsePlan PlanBulletImpulse(
 	int power
 );
 
+struct JumpBallQuantPlan {
+	int power = 0;
+	bool disconnect = false;
+};
+
+// JumpBallObject::Quant: power decays by DeltaPower while positive; an
+// invisible ball disconnects.
+JumpBallQuantPlan PlanJumpBallQuant(
+	bool visible,
+	int power,
+	int delta_power
+);
+
+struct BulletTouchPlan {
+	bool hit = false;
+	bool ai_event = false;
+	bool camera_impulse = false;
+	bool collision = false;
+	bool touch_event = false;
+};
+
+// BulletObject::Touch on a vanger: beebonated targets ignore the hit. Every
+// hit raises the AI collision event when the bullet has an owner, damages the
+// target, requests camera impulse for an active crater and raises the touch
+// event unless UNTOUCH is set.
+BulletTouchPlan PlanBulletVangerTouch(
+	bool beebonation,
+	bool has_owner,
+	bool crater_show,
+	bool active,
+	bool untouch_mode
+);
+
 // Palladium pushes nearby jump balls with 30 * (radius - distance) / radius.
 int PalladiumImpulse(int radius, int distance);
 

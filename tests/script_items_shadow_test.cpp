@@ -180,6 +180,17 @@ int main() {
 			"vangers.rules.items.plan_gun_device_out(active, amp, deg) "
 			"items_scale = p.restore_scale and 1 or 0 "
 			"items_deform = p.create_deform and 1 or 0 end; "
+			"function items_function_expiry(a, b, c, d, e, f, g, h, i) local p = "
+			"vangers.rules.items.plan_function_expiry(a, b, c, d, e, f, g, h, i) "
+			"items_bits = (p.stop_barrier and 1 or 0) + "
+			"(p.clear_molerizator and 2 or 0) + "
+			"(p.restore_scale and 4 or 0) + "
+			"(p.normal_draw and 8 or 0) + "
+			"(p.restore_external_draw and 16 or 0) + "
+			"(p.unconvert_beeb and 32 or 0) + "
+			"(p.clear_insect_target and 64 or 0) + "
+			"(p.enable_xplo and 128 or 0) + "
+			"(p.drop_devices and 256 or 0) end; "
 			"function weapons_nearest(ox, oy, width, height, candidates) "
 			"local p = vangers.rules.weapons.select_nearest_target("
 			"ox, oy, width, height, candidates) "
@@ -738,6 +749,58 @@ int main() {
 					"gun device out shadow " + call
 				);
 			}
+		}
+	}
+
+	for (int mask = 0; mask < 512; ++mask) {
+		const bool flags[9] = {
+			(mask & 1) != 0,
+			(mask & 2) != 0,
+			(mask & 4) != 0,
+			(mask & 8) != 0,
+			(mask & 16) != 0,
+			(mask & 32) != 0,
+			(mask & 64) != 0,
+			(mask & 128) != 0,
+			(mask & 256) != 0,
+		};
+		const char *names[9] = {
+			"palladium", "molerizator", "scale", "unvisible", "prepassage",
+			"beeb_nation", "beebos_dance", "open_spods", "item_fall",
+		};
+		const core::FunctionExpiryPlan expected = core::PlanFunctionExpiry(
+			flags[0], flags[1], flags[2], flags[3], flags[4], flags[5], flags[6],
+			flags[7], flags[8]
+		);
+		const int expected_bits =
+			(expected.stop_barrier ? 1 : 0) |
+			(expected.clear_molerizator ? 2 : 0) |
+			(expected.restore_scale ? 4 : 0) |
+			(expected.normal_draw ? 8 : 0) |
+			(expected.restore_external_draw ? 16 : 0) |
+			(expected.unconvert_beeb ? 32 : 0) |
+			(expected.clear_insect_target ? 64 : 0) |
+			(expected.enable_xplo ? 128 : 0) |
+			(expected.drop_devices ? 256 : 0);
+		std::string call = "items_function_expiry(";
+		for (int i = 0; i < 9; ++i) {
+			if (i != 0) {
+				call += ", ";
+			}
+			call += flags[i] ? "true" : "false";
+		}
+		call += ")";
+		if (!engine.LoadString(call, "items function expiry", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (Eval(engine, "items_bits", &actual, &error)) {
+			Check(
+				static_cast<int>(actual) == expected_bits,
+				"function expiry shadow " + call,
+				names[mask % 9]
+			);
 		}
 	}
 

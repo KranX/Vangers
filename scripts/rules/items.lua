@@ -264,6 +264,40 @@ function vangers.rules.items.plan_hypnotise_device(amputator, degradator, expire
 	return plan
 end
 
+-- VangerFunctionType::Quant expiry: each function id clears its state.
+function vangers.rules.items.plan_function_expiry(
+	palladium,
+	molerizator,
+	scale,
+	unvisible,
+	prepassage,
+	beeb_nation,
+	beebos_dance,
+	open_spods,
+	item_fall
+)
+	assert(type(palladium) == "boolean", "palladium must be a boolean")
+	assert(type(molerizator) == "boolean", "molerizator must be a boolean")
+	assert(type(scale) == "boolean", "scale must be a boolean")
+	assert(type(unvisible) == "boolean", "unvisible must be a boolean")
+	assert(type(prepassage) == "boolean", "prepassage must be a boolean")
+	assert(type(beeb_nation) == "boolean", "beeb_nation must be a boolean")
+	assert(type(beebos_dance) == "boolean", "beebos_dance must be a boolean")
+	assert(type(open_spods) == "boolean", "open_spods must be a boolean")
+	assert(type(item_fall) == "boolean", "item_fall must be a boolean")
+	return {
+		stop_barrier = palladium,
+		clear_molerizator = molerizator,
+		restore_scale = scale,
+		normal_draw = unvisible,
+		restore_external_draw = prepassage,
+		unconvert_beeb = beeb_nation,
+		clear_insect_target = beebos_dance,
+		enable_xplo = open_spods,
+		drop_devices = item_fall,
+	}
+end
+
 -- GunDevice::DeviceOut while its timer runs: amputator creates a deform;
 -- degradator first restores the owner scale, then creates the deform.
 function vangers.rules.items.plan_gun_device_out(timer_active, amputator, degradator)

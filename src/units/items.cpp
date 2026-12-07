@@ -2021,9 +2021,17 @@ void BulletObject::Touch(GeneralObject *p) {
 	if (p == Owner)
 		return;
 	if (p->ID == ID_VANGER) {
-		if (((VangerUnit *)(p))->BeebonationFlag)
+		const vangers::core::BulletTouchPlan touch =
+			vangers::core::PlanBulletVangerTouch(
+				((VangerUnit *)(p))->BeebonationFlag != 0,
+				Owner != NULL,
+				ShowID == BULLET_SHOW_TYPE_ID::CRATER,
+				(p->Status & SOBJ_ACTIVE) != 0,
+				(BulletMode & BULLET_CONTROL_MODE::UNTOUCH) != 0
+			);
+		if (!touch.hit)
 			return;
-		if (Owner)
+		if (touch.ai_event)
 			PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_BULLET, Owner, (VangerUnit *)(p));
 
 		const vangers::core::BulletImpulsePlan impulse =
@@ -2043,12 +2051,13 @@ void BulletObject::Touch(GeneralObject *p) {
 					->instant_impulse(vDelta, impulse.power, impulse.arm);
 		};
 
-		if ((ShowID == BULLET_SHOW_TYPE_ID::CRATER) && (p->Status & SOBJ_ACTIVE))
+		if (touch.camera_impulse)
 			camera_impulse(256);
 
-		((VangerUnit *)(p))->BulletCollision(Power, Owner);
+		if (touch.collision)
+			((VangerUnit *)(p))->BulletCollision(Power, Owner);
 
-		if (!(BulletMode & BULLET_CONTROL_MODE::UNTOUCH))
+		if (touch.touch_event)
 			Event(BULLET_EVENT_ID::TOUCH);
 	};
 	R_prev = vTail;
@@ -2302,19 +2311,22 @@ void JumpBallObject::CreateBullet(GunSlot *p, WorldBulletTemplate *n) {
 };
 
 void JumpBallObject::Quant(void) {
-	char t;
 	int y0, y1, i, l;
 	Vector vCheck;
 	StaticObject *st;
 	VangerFunctionType *g;
 
-	t = Visibility;
 	GetVisible();
 
-	if (Power > DeltaPower)
-		Power -= DeltaPower;
+	const vangers::core::JumpBallQuantPlan quant =
+		vangers::core::PlanJumpBallQuant(Visibility == VISIBLE, Power, DeltaPower);
+	Power = quant.power;
+	if (quant.disconnect) {
+		Status |= SOBJ_DISCONNECT;
+		return;
+	}
 
-	if (Visibility == VISIBLE) {
+	{
 		g = ActD.fTail;
 		while (g) {
 			if (g->ID == PROTRACTOR_PALLADIUM) {
@@ -2378,8 +2390,7 @@ void JumpBallObject::Quant(void) {
 			if (ActD.Active)
 				SOUND_EXPLOSION_CRUSTER(getDistX(ActD.Active->R_curr.x, R_curr.x));
 		};
-	} else
-		Status |= SOBJ_DISCONNECT;
+	}
 };
 
 void JumpBallObject::DrawQuant(void) {

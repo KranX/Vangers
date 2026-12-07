@@ -77,6 +77,22 @@ struct TargetChoice {
 	int distance = -1;
 };
 
+// InsectUnit::CreateInsect type roll: a zero gold roll selects type 2, else a
+// zero middle roll selects type 1, otherwise type 0. The engine draws the
+// middle roll only when the gold roll is nonzero, preserving legacy RNG order.
+int PlanInsectType(int gold_roll, int middle_roll);
+
+struct InsectTouchPlan {
+	bool reward = false;
+	int hot_bug_delta = 0;
+	bool gold_event = false;
+	bool beeb_event = false;
+};
+
+// InsectUnit::Touch vanger branch: only active vangers collect hot bugs; type 2
+// beebs trigger GOLD_BEEB and every other type triggers BEEB.
+InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price);
+
 // Shared nearest-visible-object scan used by Speetle and Terminator fire.
 // Coordinates wrap at the map size; ties keep the earlier candidate.
 TargetChoice SelectNearestVisibleTarget(

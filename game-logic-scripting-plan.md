@@ -1639,3 +1639,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PlanGunSlotTick` + `rules/items.lua`: gun fire/wait phase; `script_items_shadow`.
 - [x] `core::PlanGunDeviceOut` + `rules/items.lua`: gun-device DeviceOut restore/deform; `script_items_shadow`.
 - [x] `core::PlanBulletImpulse` + `rules/bullets.lua`: bullet touch impulse power/arm and crater delta; `script_bullet_shadow`.
+
+- [x] `core::PlanInsectType`/`PlanInsectTouch` + `rules/weapons.lua`: insect spawn type and touch reward/events; `script_combat_shadow`.
+- [x] `core::PlanJumpBallQuant` + `rules/bullets.lua`: jump-ball power decay and disconnect; `script_bullet_shadow`.
+- [x] `core::PlanBulletVangerTouch` + `rules/bullets.lua`: bullet vanger hit gating; `script_bullet_shadow`.
+- [x] `core::PlanFunctionExpiry` + `rules/items.lua`: function-device expiry cleanup; `script_items_shadow`.

@@ -57,7 +57,8 @@ world item shadow rules, tabutask/cult-game town match, bunch game exit/wait-end
 spot arrival, route and off-screen emu decisions, kill-static/race-start,
 rating, theft arrest/sell-move, ActInt treasure import cleanup, device detach,
 gun fire/ammo, gun fire/wait phases, Terminator/BEEBBANOZA gates, gun-device
-timers/DeviceOut, nearest-target scan, destroy-phase effect intents, exit
+timers/DeviceOut/function expiry, nearest-target scan, insect spawn/touch,
+jump-ball quant/touch gating, destroy-phase effect intents, exit
 destinations, cirt delivery, dialog command effects, shop import/passenger
 target rules, inventory/device visuals, race-end penalty, jump-ball intents,
 bullet touch impulse, tabutask erase/cycle/activation rules, race/harvest start

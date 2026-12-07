@@ -205,6 +205,70 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function weapons_insect_type(gold, middle) weapons_value = "
+			"vangers.rules.weapons.plan_insect_type(gold, middle) end; "
+			"function weapons_insect_touch(active, beeb, price) local p = "
+			"vangers.rules.weapons.plan_insect_touch(active, beeb, price) "
+			"weapons_value = p.hot_bug_delta "
+			"weapons_reward = p.reward and 1 or 0 "
+			"weapons_gold = p.gold_event and 1 or 0 "
+			"weapons_beeb = p.beeb_event and 1 or 0 end",
+			"insect wrapper",
+			&error
+		),
+		"define insect wrapper",
+		error
+	);
+
+	for (int gold = 0; gold < 2; ++gold) {
+		for (int middle = 0; middle < 2; ++middle) {
+			const int expected = core::PlanInsectType(gold, middle);
+			const std::string call = "weapons_insect_type(" +
+				std::to_string(gold) + ", " + std::to_string(middle) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "weapons_value", &actual, &error)) {
+				Check(actual == expected, "insect type shadow " + call);
+			}
+		}
+	}
+
+	for (int active = 0; active < 2; ++active) {
+		for (int beeb = -1; beeb <= 3; ++beeb) {
+			for (int price : {0, 1, 100}) {
+				const core::InsectTouchPlan expected =
+					core::PlanInsectTouch(active != 0, beeb, price);
+				const std::string call = "weapons_insect_touch(" +
+					std::string(active ? "true" : "false") + ", " +
+					std::to_string(beeb) + ", " + std::to_string(price) + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double delta = 0;
+				double reward = 0;
+				double gold = 0;
+				double common = 0;
+				if (!Eval(engine, "weapons_value", &delta, &error) ||
+					!Eval(engine, "weapons_reward", &reward, &error) ||
+					!Eval(engine, "weapons_gold", &gold, &error) ||
+					!Eval(engine, "weapons_beeb", &common, &error)) {
+					continue;
+				}
+				Check(
+					delta == expected.hot_bug_delta &&
+						(reward != 0.0) == expected.reward &&
+						(gold != 0.0) == expected.gold_event &&
+						(common != 0.0) == expected.beeb_event,
+					"insect touch shadow " + call
+				);
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

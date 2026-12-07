@@ -3937,14 +3937,13 @@ void InsectUnit::CreateInsect(void) {
 	HideMoveAccumY = 0.0;
 	Target = R_curr +
 			 Vector(INSECT_RADIUS - RND(INSECT_RADIUS2), INSECT_RADIUS - RND(INSECT_RADIUS2), 0);
-	if (!RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]))
-		BeebType = 2;
-	else {
-		if (!RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]))
-			BeebType = 1;
-		else
-			BeebType = 0;
-	};
+	const unsigned gold_roll = RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]);
+	const unsigned middle_roll =
+		gold_roll ? RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
+	BeebType = vangers::core::PlanInsectType(
+		static_cast<int>(gold_roll),
+		static_cast<int>(middle_roll)
+	);
 	InsectD.NumInsect[BeebType]++;
 	switch (BeebType) {
 	case 0:
@@ -4086,14 +4085,19 @@ void InsectUnit::InitEnvironment(void) {
 
 void InsectUnit::Touch(GeneralObject *p) {
 	switch (p->ID) {
-	case ID_VANGER:
-		if (p->Status & SOBJ_ACTIVE) {
+	case ID_VANGER: {
+		const vangers::core::InsectTouchPlan touch =
+			vangers::core::PlanInsectTouch(
+				(p->Status & SOBJ_ACTIVE) != 0,
+				BeebType,
+				INSECT_PRICE_DATA[BeebType]
+			);
+		if (touch.reward) {
 			SOUND_BEEB_DEATH(getDistX(ActD.Active->R_curr.x, R_curr.x));
-			//				ActD.HotBug += INSECT_PRICE_DATA[BeebType];
-			aiPutHotBug(aiGetHotBug() + INSECT_PRICE_DATA[BeebType]);
-			if (BeebType == 2)
+			aiPutHotBug(aiGetHotBug() + touch.hot_bug_delta);
+			if (touch.gold_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::GOLD_BEEB, 1);
-			else
+			else if (touch.beeb_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BEEB, 1);
 			if (NetworkON) {
 				my_player_body.beebos = aiGetHotBug();
@@ -4108,6 +4112,8 @@ void InsectUnit::Touch(GeneralObject *p) {
 		HideMoveAccumY = 0.0;
 		cycleTor(R_curr.x, R_curr.y);
 		set_3D(SET_3D_CHOOSE_LEVEL, R_curr.x, R_curr.y, R_curr.z, 0, -Angle, 0);
+		// fall through to the shared bullet/jumpball relocation below
+	}
 	case ID_BULLET:
 	case ID_JUMPBALL:
 		MapD.CreateCrater(R_curr, MAP_POINT_CRATER03, Angle);
@@ -10328,89 +10334,93 @@ void VangerFunctionType::Quant(void) {
 	Time--;
 	SoundQuant();
 	if (Time <= 0) {
-		switch (ID) {
-		case PROTRACTOR_PALLADIUM:
+		const bool scale =
+			ID == PROTRACTOR_SCALE_DOWN || ID == PROTRACTOR_SCALE_UP;
+		const vangers::core::FunctionExpiryPlan plan =
+			vangers::core::PlanFunctionExpiry(
+				ID == PROTRACTOR_PALLADIUM,
+				ID == PROTRACTOR_MOLERIZATOR,
+				scale,
+				ID == MECHANIC_UNVISIBLE,
+				ID == PROTRACTOR_PREPASSAGE,
+				ID == MECHANIC_BEEB_NATION,
+				ID == PROTRACTOR_BEEBOS_DANCE,
+				ID == PROTRACTOR_OPEN_SPODS,
+				ID == MECHANIC_ITEM_FALL
+			);
+		if (plan.stop_barrier) {
 			SOUND_PR_BARRIER();
 			SkyQuakeEnable3 = 0;
-			break;
-		case PROTRACTOR_MOLERIZATOR:
-			if (ActD.pfActive) {
-				ActD.pfActive->Molerizator = 0;
-				ActD.pfActive->LastMole = 256;
-			};
-			break;
-		case PROTRACTOR_SCALE_DOWN:
-		case PROTRACTOR_SCALE_UP:
+		}
+		if (plan.clear_molerizator && ActD.pfActive) {
+			ActD.pfActive->Molerizator = 0;
+			ActD.pfActive->LastMole = 256;
+		}
+		if (plan.restore_scale) {
 			if (ActD.pfActive)
 				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size;
 			SOUND_PR_RESIZE();
-			break;
-		case MECHANIC_UNVISIBLE:
+		}
+		if (plan.normal_draw) {
 			if (ActD.mfActive)
 				((VangerUnit *)(ActD.mfActive))->set_draw_mode(NORMAL_DRAW_MODE);
 			SOUND_MES_CLOAK();
-			break;
-		case PROTRACTOR_PREPASSAGE:
+		}
+		if (plan.restore_external_draw) {
 			SOUND_PR_FUNCTION_STOP();
 			if (ActD.pfActive) {
 				((VangerUnit *)(ActD.pfActive))->ExternalDraw = 1;
 				ActD.pfActive->switch_analysis(0);
 			};
-			break;
-		case MECHANIC_BEEB_NATION:
+		}
+		if (plan.unconvert_beeb) {
 			if (ActD.mfActive) {
 				((VangerUnit *)(ActD.mfActive))->convert_to_beeb(NULL);
 				ActD.mfActive->BeebonationFlag = 0;
 			};
 			SOUND_MES_BEEBSOSPY();
-			break;
-		case PROTRACTOR_BEEBOS_DANCE:
+		}
+		if (plan.clear_insect_target)
 			vInsectTarget = Vector(-1, -1, -1);
-			break;
-		case PROTRACTOR_OPEN_SPODS:
-			if (!ActD.SpobsDestroy)
-				ActD.XploKeyEnable = 1;
-			break;
-		case MECHANIC_ITEM_FALL:
-			if (ActD.mfActive) {
-				if (NetworkON) {
-					g = (VangerUnit *)(ActD.Tail);
-					while (g) {
-						if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
-							(g->Status & SOBJ_ACTIVE)) {
-							l = g->DeviceData;
-							while (l) {
-								ll = (StuffObject *)(l->NextDeviceList);
-								g->CheckOutDevice(l);
+		if (plan.enable_xplo && !ActD.SpobsDestroy)
+			ActD.XploKeyEnable = 1;
+		if (plan.drop_devices && ActD.mfActive) {
+			if (NetworkON) {
+				g = (VangerUnit *)(ActD.Tail);
+				while (g) {
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
+						(g->Status & SOBJ_ACTIVE)) {
+						l = g->DeviceData;
+						while (l) {
+							ll = (StuffObject *)(l->NextDeviceList);
+							g->CheckOutDevice(l);
+							ActD.CheckDevice(l);
+							aciRemoveItem(&(l->ActIntBuffer));
+							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
+							l = ll;
+						};
+					};
+					g = (VangerUnit *)(g->NextTypeList);
+				};
+			} else {
+				g = (VangerUnit *)(ActD.Tail);
+				while (g) {
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive) {
+						l = g->DeviceData;
+						while (l) {
+							ll = (StuffObject *)(l->NextDeviceList);
+							g->CheckOutDevice(l);
+							if (g->Status & SOBJ_ACTIVE) {
 								ActD.CheckDevice(l);
 								aciRemoveItem(&(l->ActIntBuffer));
-								l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
-								l = ll;
 							};
+							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
+							l = ll;
 						};
-						g = (VangerUnit *)(g->NextTypeList);
 					};
-				} else {
-					g = (VangerUnit *)(ActD.Tail);
-					while (g) {
-						if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive) {
-							l = g->DeviceData;
-							while (l) {
-								ll = (StuffObject *)(l->NextDeviceList);
-								g->CheckOutDevice(l);
-								if (g->Status & SOBJ_ACTIVE) {
-									ActD.CheckDevice(l);
-									aciRemoveItem(&(l->ActIntBuffer));
-								};
-								l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
-								l = ll;
-							};
-						};
-						g = (VangerUnit *)(g->NextTypeList);
-					};
+					g = (VangerUnit *)(g->NextTypeList);
 				};
 			};
-			break;
 		};
 		ID = FUNCTION_OFF;
 	} else {

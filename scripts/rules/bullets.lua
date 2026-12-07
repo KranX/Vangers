@@ -130,6 +130,48 @@ function vangers.rules.bullets.plan_bullet_impulse(impulse_mode, crater_show, po
 	return plan
 end
 
+-- JumpBallObject::Quant: power decays by delta while positive; an invisible
+-- ball disconnects.
+function vangers.rules.bullets.plan_jump_ball_quant(visible, power, delta_power)
+	assert(type(visible) == "boolean", "visible must be a boolean")
+	assert(math.type(power) == "integer", "power must be an integer")
+	assert(math.type(delta_power) == "integer", "delta_power must be an integer")
+	local plan = { power = power, disconnect = not visible }
+	if plan.power > delta_power then
+		plan.power = plan.power - delta_power
+	end
+	return plan
+end
+
+-- BulletObject::Touch on a vanger.
+function vangers.rules.bullets.plan_bullet_vanger_touch(
+	beebonation,
+	has_owner,
+	crater_show,
+	active,
+	untouch_mode
+)
+	assert(type(beebonation) == "boolean", "beebonation must be a boolean")
+	assert(type(has_owner) == "boolean", "has_owner must be a boolean")
+	assert(type(crater_show) == "boolean", "crater_show must be a boolean")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(untouch_mode) == "boolean", "untouch_mode must be a boolean")
+	local plan = {
+		hit = not beebonation,
+		ai_event = false,
+		camera_impulse = false,
+		collision = false,
+		touch_event = false,
+	}
+	if plan.hit then
+		plan.ai_event = has_owner
+		plan.camera_impulse = crater_show and active
+		plan.collision = true
+		plan.touch_event = not untouch_mode
+	end
+	return plan
+end
+
 vangers.rules.bullets.jump_ball_crater = {
 	small = "crater03",
 	large = "crater10",

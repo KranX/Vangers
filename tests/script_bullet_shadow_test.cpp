@@ -99,7 +99,18 @@ int main() {
 			"vangers.rules.bullets.plan_bullet_impulse(mode, crater, power) "
 			"bullet_apply = p.apply and 1 or 0 "
 			"bullet_crater_delta = p.crater_delta and 1 or 0 "
-			"bullet_power = p.power bullet_arm = p.arm end",
+			"bullet_power = p.power bullet_arm = p.arm end; "
+			"function bullet_jump_quant(visible, power, delta) local p = "
+			"vangers.rules.bullets.plan_jump_ball_quant(visible, power, delta) "
+			"bullet_power = p.power bullet_disconnect = p.disconnect and 1 or 0 end; "
+			"function bullet_touch_gate(beeb, owner, crater, active, untouch) "
+			"local p = vangers.rules.bullets.plan_bullet_vanger_touch("
+			"beeb, owner, crater, active, untouch) "
+			"bullet_hit = p.hit and 1 or 0 "
+			"bullet_ai = p.ai_event and 1 or 0 "
+			"bullet_camera = p.camera_impulse and 1 or 0 "
+			"bullet_collision = p.collision and 1 or 0 "
+			"bullet_touch_event = p.touch_event and 1 or 0 end",
 			"bullet wrapper",
 			&error
 		),
@@ -223,6 +234,73 @@ int main() {
 				);
 			}
 		}
+	}
+
+	for (int visible = 0; visible < 2; ++visible) {
+		for (int power : {-5, 0, 3}) {
+			for (int delta : {0, 2, 5}) {
+				const core::JumpBallQuantPlan expected =
+					core::PlanJumpBallQuant(visible != 0, power, delta);
+				const std::string call = "bullet_jump_quant(" +
+					std::string(visible ? "true" : "false") + ", " +
+					std::to_string(power) + ", " + std::to_string(delta) + ")";
+				if (!engine.LoadString(call, "bullet jump quant", &error)) {
+					continue;
+				}
+				double actual_power = 0;
+				double disconnect = 0;
+				if (!Eval(engine, "bullet_power", &actual_power, &error) ||
+					!Eval(engine, "bullet_disconnect", &disconnect, &error)) {
+					continue;
+				}
+				Check(
+					actual_power == expected.power &&
+						(disconnect != 0.0) == expected.disconnect,
+					"jump ball quant shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		const bool beebonation = (mask & 1) != 0;
+		const bool has_owner = (mask & 2) != 0;
+		const bool crater = (mask & 4) != 0;
+		const bool active = (mask & 8) != 0;
+		const bool untouch = (mask & 16) != 0;
+		const core::BulletTouchPlan expected = core::PlanBulletVangerTouch(
+			beebonation,
+			has_owner,
+			crater,
+			active,
+			untouch
+		);
+		const std::string call = "bullet_touch_gate(" + Bool(beebonation) + ", " +
+			Bool(has_owner) + ", " + Bool(crater) + ", " + Bool(active) + ", " +
+			Bool(untouch) + ")";
+		if (!engine.LoadString(call, "bullet touch gate", &error)) {
+			continue;
+		}
+		double hit = 0;
+		double ai = 0;
+		double camera = 0;
+		double collision = 0;
+		double touch = 0;
+		if (!Eval(engine, "bullet_hit", &hit, &error) ||
+			!Eval(engine, "bullet_ai", &ai, &error) ||
+			!Eval(engine, "bullet_camera", &camera, &error) ||
+			!Eval(engine, "bullet_collision", &collision, &error) ||
+			!Eval(engine, "bullet_touch_event", &touch, &error)) {
+			continue;
+		}
+		Check(
+			(hit != 0.0) == expected.hit &&
+				(ai != 0.0) == expected.ai_event &&
+				(camera != 0.0) == expected.camera_impulse &&
+				(collision != 0.0) == expected.collision &&
+				(touch != 0.0) == expected.touch_event,
+			"bullet touch gate shadow " + call
+		);
 	}
 
 	for (int radius : {0, 1, 64, 512}) {
