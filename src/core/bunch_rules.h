@@ -70,6 +70,17 @@ struct RealHunterDecision {
 	bool give_start_goods = false;
 };
 
+// uvsBunch::addCirt: for every stage whose dolly index is present in param2,
+// add the packed 3-bit strength to cirt_q[i] and accumulate the total.
+// `stage_dolly_indices` and `cirt_q` have `stage_count` entries.
+int AddCirtToStages(
+	int param1,
+	int param2,
+	const int *stage_dolly_indices,
+	int stage_count,
+	int *cirt_q
+);
+
 // uvsBunch::real_hunter_now: the hunter may start only on an available dolly
 // during a started race, and receives one start-goods item when available.
 RealHunterDecision DecideRealHunter(

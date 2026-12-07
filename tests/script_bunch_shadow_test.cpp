@@ -109,7 +109,11 @@ int main() {
 			"function bunch_hunter(dolly, has_game, is_race, started, goods) "
 			"local d = vangers.universe.bunch.real_hunter(dolly, has_game, is_race, "
 			"started, goods) bunch_hunter_active = d.active and 1 or 0 "
-			"bunch_hunter_goods = d.give_start_goods and 1 or 0 end",
+			"bunch_hunter_goods = d.give_start_goods and 1 or 0 end; "
+			"function bunch_add(p1, p2, stages, values) local q = {} "
+			"for i = 1, #values do q[i] = values[i] end "
+			"bunch_add_total = vangers.universe.bunch.add_cirt(p1, p2, stages, q) "
+			"for i = 1, 6 do bunch_q[i] = q[i] or 0 end end",
 			"bunch wrappers",
 			&error
 		),
@@ -539,6 +543,66 @@ int main() {
 				(actual_goods != 0.0) == expected.give_start_goods,
 			"real hunter shadow " + call
 		);
+	}
+
+	const std::vector<std::vector<int>> add_stage_sets = {
+		{0, 1, 2},
+		{2, 0},
+		{1},
+		{3, 2, 1, 0},
+	};
+	const std::vector<std::vector<int>> initial_cirt = {
+		{0, 0, 0, 0},
+		{1, 5, 10, 0},
+		{-3, 7, 100, 4},
+	};
+	for (const std::vector<int> &stages : add_stage_sets) {
+		for (int param2 = 0; param2 < 16; ++param2) {
+			for (int param1 : param1_values) {
+				for (const std::vector<int> &values : initial_cirt) {
+					if (stages.size() > values.size()) {
+						continue;
+					}
+					std::vector<int> expected_q(stages.begin(), stages.end());
+					for (std::size_t i = 0; i < stages.size(); ++i) {
+						expected_q[i] = values[i];
+					}
+					const int expected_total = core::AddCirtToStages(
+						param1,
+						param2,
+						stages.data(),
+						static_cast<int>(stages.size()),
+						expected_q.data()
+					);
+					const std::string call = "bunch_add(" + std::to_string(param1) +
+						", " + std::to_string(param2) + ", " + LuaInts(stages) + ", " +
+						LuaInts(std::vector<int>(values.begin(), values.begin() + stages.size())) +
+						")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual_total = 0;
+					if (!Eval(engine, "bunch_add_total", &actual_total, &error)) {
+						continue;
+					}
+					bool q_ok = actual_total == static_cast<double>(expected_total);
+					for (std::size_t i = 0; i < stages.size() && q_ok; ++i) {
+						double actual_q = 0;
+						if (!Eval(
+								engine,
+								"bunch_q[" + std::to_string(i + 1) + "]",
+								&actual_q,
+								&error
+							)) {
+							q_ok = false;
+							break;
+						}
+						q_ok = actual_q == static_cast<double>(expected_q[i]);
+					}
+					Check(q_ok, "add cirt shadow " + call);
+				}
+			}
+		}
 	}
 
 	engine.Shutdown();

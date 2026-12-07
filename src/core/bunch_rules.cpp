@@ -76,4 +76,26 @@ RealHunterDecision DecideRealHunter(
 	return decision;
 }
 
+int AddCirtToStages(
+	int param1,
+	int param2,
+	const int *stage_dolly_indices,
+	int stage_count,
+	int *cirt_q
+) {
+	int total = 0;
+	if (stage_dolly_indices == nullptr || cirt_q == nullptr) {
+		return total;
+	}
+	for (int i = 0; i < stage_count; ++i) {
+		const int index = stage_dolly_indices[i];
+		if ((1 << index) & param2) {
+			const int strength = (param1 >> (index * 3)) & 7;
+			total += strength;
+			cirt_q[i] += strength;
+		}
+	}
+	return total;
+}
+
 } // namespace vangers::core

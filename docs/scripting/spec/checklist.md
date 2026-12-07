@@ -106,7 +106,7 @@ Rules:
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua` | `script_world_shadow` | 4/5 |
-| UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay | `script_bunch_shadow`, live stage tests | 5/5 |
+| UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait update in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; generation/crypt remain C++ | `script_world_shadow` | 2/5 |
 | UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), next-game stage scan (`core::NextGameStage`) and real-hunter start (`core::DecideRealHunter`) | `script_bunch_shadow`, `script_quest_shadow` | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop and cirt chase in `scripts/universe/world.lua` | `script_world_shadow` | 4/6 |

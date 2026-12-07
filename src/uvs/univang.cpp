@@ -7513,16 +7513,23 @@ int uvsVanger::emptyContainer(uvsEscave *pe) {
 }
 
 int uvsBunch::addCirt(uvsItem *pi) {
-	int i = 0;
-	int tmp = 0;
-
-	for (i = 0; i < cycleN; i++) {
-		if ((1 << cycleTable[i].Pdolly->gIndex) & pi->param2) {
-			tmp += ((pi->param1 >> (cycleTable[i].Pdolly->gIndex * 3)) & 7);
-			cycleTable[i].cirtQ += ((pi->param1 >> (cycleTable[i].Pdolly->gIndex * 3)) & 7);
-		}
-	} //  end for j
-	return tmp;
+	std::vector<int> cirt_q(static_cast<std::size_t>(cycleN));
+	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(cycleN));
+	for (int i = 0; i < cycleN; ++i) {
+		cirt_q[static_cast<std::size_t>(i)] = cycleTable[i].cirtQ;
+		stage_dolly_indices[static_cast<std::size_t>(i)] = cycleTable[i].Pdolly->gIndex;
+	}
+	const int total = vangers::core::AddCirtToStages(
+		pi->param1,
+		pi->param2,
+		stage_dolly_indices.data(),
+		cycleN,
+		cirt_q.data()
+	);
+	for (int i = 0; i < cycleN; ++i) {
+		cycleTable[i].cirtQ = cirt_q[static_cast<std::size_t>(i)];
+	}
+	return total;
 }
 
 void uvsActInt::delink(uvsActInt *&pe) {

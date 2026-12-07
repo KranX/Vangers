@@ -286,3 +286,23 @@ function vangers.universe.bunch.real_hunter(
 	end
 	return decision
 end
+
+-- uvsBunch::addCirt: add the packed strength to every matching stage and
+-- accumulate the total. cirt_values is updated in place.
+function vangers.universe.bunch.add_cirt(param1, param2, stage_dolly_indices, cirt_values)
+	assert(math.type(param1) == "integer", "param1 must be an integer")
+	assert(math.type(param2) == "integer", "param2 must be an integer")
+	assert(type(stage_dolly_indices) == "table", "stage_dolly_indices must be a table")
+	assert(type(cirt_values) == "table", "cirt_values must be a table")
+	assert(#stage_dolly_indices == #cirt_values, "stage and cirt arrays must match")
+	local total = 0
+	for i = 1, #stage_dolly_indices do
+		local index = stage_dolly_indices[i]
+		if ((1 << index) & param2) ~= 0 then
+			local strength = (param1 >> (index * 3)) & 7
+			total = total + strength
+			cirt_values[i] = cirt_values[i] + strength
+		end
+	end
+	return total
+end

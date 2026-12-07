@@ -1302,6 +1302,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PreviousAvailableStage` + `universe/bunch.lua`: поиск предыдущей
   доступной стадии с wrap и -1 после лишней проверки; `script_bunch_shadow`;
   вызовы из diagen остаются C++.
+- [x] `core::AddCirtToStages` + `universe/bunch.lua`: распределение 3-bit
+  strength по стадиям и сумма; `script_bunch_shadow`; хранение cirtQ остаётся
+  C++.
 - [x] `core::CanStartCultGame` + `universe/bunch.lua`: допуск к культ-игре по
   goods end/beg, total cap и совпадению города; `script_bunch_shadow`;
   остальной game flow остаётся C++.

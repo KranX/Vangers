@@ -362,8 +362,9 @@ branch, not the desired end state.
 - live snapshots of world/town, bunch stage and shop stock, and a bunch-stage
   command;
 - next-available bunch stage selection, previous-stage lookup, resource/cirt
-  cycle transitions and non-current cirt decay in `scripts/universe/bunch.lua`,
-  shared with `core::TickBunchCycle`/`BunchCirtDecay`/`PreviousAvailableStage`;
+  cycle transitions, non-current cirt decay and cirt distribution in
+  `scripts/universe/bunch.lua`, shared with
+  `core::TickBunchCycle`/`BunchCirtDecay`/`AddCirtToStages`/`PreviousAvailableStage`;
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
   layer, for actors with a live `VangerUnit`;
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
