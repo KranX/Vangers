@@ -396,8 +396,52 @@ bool ShouldApplyHarvestFinish(
 	return result != 0 && game_result != 0 && (pipetka || kernoboo);
 }
 
+TreasureImportItemAction PlanTreasureImportItem(bool rubox) {
+	return rubox ? TreasureImportItemAction::RemoveRubox
+				 : TreasureImportItemAction::Keep;
+}
+
+TreasureImportFinalizePlan PlanTreasureImportFinalize(
+	bool has_treasure,
+	bool has_item,
+	bool treasure_was_stolen
+) {
+	TreasureImportFinalizePlan plan;
+	if (has_treasure) {
+		plan.clear_import = true;
+		return plan;
+	}
+	plan.stolen_penalty = has_item && treasure_was_stolen;
+	plan.reset_to_gamer = plan.stolen_penalty;
+	return plan;
+}
+
 bool RaceEndClearsStartItem(int item_type, int goods_type) {
 	return item_type == goods_type;
+}
+
+RaceEndPenaltyPlan PlanRaceEndPenalty(
+	bool destroyed,
+	bool get_eleech,
+	bool eleech_goods,
+	int luck
+) {
+	RaceEndPenaltyPlan plan;
+	plan.apply = destroyed || (get_eleech && eleech_goods);
+	if (!plan.apply) {
+		plan.luck = luck;
+		return plan;
+	}
+	plan.luck = luck - 10;
+	if (plan.luck < 0) {
+		plan.luck = 0;
+	}
+	plan.luck_message = -10;
+	plan.count_all = true;
+	plan.count_sucks = true;
+	plan.dead_eleech = eleech_goods;
+	plan.dead_weezyk = !eleech_goods;
+	return plan;
 }
 
 int GoodPriceCoefficient(int param_low) {

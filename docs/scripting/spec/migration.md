@@ -55,12 +55,13 @@ live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game town match, bunch game exit/wait-end, vanger
 spot arrival, route and off-screen emu decisions, kill-static/race-start,
-rating, theft arrest/sell-move, device detach, gun fire/ammo,
-Terminator/BEEBBANOZA gates, gun-device timers, nearest-target scan,
-destroy-phase effect intents, exit destinations, cirt delivery, dialog command
-effects, shop import/passenger target rules, inventory/device visuals, jump-ball
-intents, tabutask erase/cycle/activation rules, race/harvest start plans,
-route planning, stocked-slot sampling, race join/start-goods, delivery/
+rating, theft arrest/sell-move, ActInt treasure import cleanup, device detach,
+gun fire/ammo, gun fire/wait phases, Terminator/BEEBBANOZA gates, gun-device
+timers/DeviceOut, nearest-target scan, destroy-phase effect intents, exit
+destinations, cirt delivery, dialog command effects, shop import/passenger
+target rules, inventory/device visuals, race-end penalty, jump-ball intents,
+bullet touch impulse, tabutask erase/cycle/activation rules, race/harvest start
+plans, route planning, stocked-slot sampling, race join/start-goods, delivery/
 cult-goods rules, pending tabutask items, destroy media, legacy v1 save
 bundles, emu tick gates, sensor/door shadow
 rules, dialog answer/variant/cell selection, ACCESS composition, grid flow,

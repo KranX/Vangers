@@ -527,11 +527,73 @@ function quests.tabutask_cash_eligible(id, task_id, task_count, actint_type, goo
 	return id >= task_id and id < task_id + task_count and actint_type == good_type
 end
 
+-- uvsVanger::get_list_from_ActInt treasure import: rubox entries are dropped
+-- from the treasure list and decrement the global rubox counter.
+quests.treasure_import_item_action = {
+	keep = "keep",
+	remove_rubox = "remove_rubox",
+}
+
+function quests.plan_treasure_import_item(rubox)
+	assert(type(rubox) == "boolean", "rubox must be a boolean")
+	if rubox then
+		return quests.treasure_import_item_action.remove_rubox
+	end
+	return quests.treasure_import_item_action.keep
+end
+
+-- After the rubox pass any remaining treasure clears the stored treasure
+-- parameter. Without treasure, a stolen escave/spot item triggers the bunch
+-- kill flag and the dominance penalty, then points back at the gamer.
+function quests.plan_treasure_import_finalize(has_treasure, has_item, treasure_was_stolen)
+	assert(type(has_treasure) == "boolean", "has_treasure must be a boolean")
+	assert(type(has_item) == "boolean", "has_item must be a boolean")
+	assert(type(treasure_was_stolen) == "boolean", "treasure_was_stolen must be a boolean")
+	local plan = { clear_import = false, stolen_penalty = false, reset_to_gamer = false }
+	if has_treasure then
+		plan.clear_import = true
+		return plan
+	end
+	plan.stolen_penalty = has_item and treasure_was_stolen
+	plan.reset_to_gamer = plan.stolen_penalty
+	return plan
+end
+
 -- uvsBunch::end_race removes the race start item when its type matches.
 function quests.race_end_clears_start_item(item_type, goods_type)
 	assert(math.type(item_type) == "integer", "item_type must be an integer")
 	assert(math.type(goods_type) == "integer", "goods_type must be an integer")
 	return item_type == goods_type
+end
+
+-- uvsBunch::end_race destroyed-goods / gamer-eleech penalty.
+function quests.race_end_penalty(destroyed, get_eleech, eleech_goods, luck)
+	assert(type(destroyed) == "boolean", "destroyed must be a boolean")
+	assert(type(get_eleech) == "boolean", "get_eleech must be a boolean")
+	assert(type(eleech_goods) == "boolean", "eleech_goods must be a boolean")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	local plan = {
+		apply = destroyed or (get_eleech and eleech_goods),
+		luck = luck,
+		luck_message = 0,
+		count_all = false,
+		count_sucks = false,
+		dead_eleech = false,
+		dead_weezyk = false,
+	}
+	if not plan.apply then
+		return plan
+	end
+	plan.luck = luck - 10
+	if plan.luck < 0 then
+		plan.luck = 0
+	end
+	plan.luck_message = -10
+	plan.count_all = true
+	plan.count_sucks = true
+	plan.dead_eleech = eleech_goods
+	plan.dead_weezyk = not eleech_goods
+	return plan
 end
 
 -- uvsEscave::arrest moves every non-matching treasure into the shop.

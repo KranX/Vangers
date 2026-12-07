@@ -30,6 +30,21 @@ bool AllGunsEmpty(int empty_slots, int occupied_slots);
 // GunSlot::Fire/RemoteFire precheck.
 bool CanStartGunFire(bool ready, bool beebonation, bool external_draw);
 
+struct GunSlotTickPlan {
+	bool fire = false;
+	int time = 0;
+	bool ready = false;
+};
+
+// GunSlot::Quant fire/wait phase: a firing slot consumes the shot and resets
+// its timer; a waiting slot advances and becomes ready past WaitTime.
+GunSlotTickPlan PlanGunSlotTick(
+	bool fire_status,
+	bool wait_status,
+	int time,
+	int wait_time
+);
+
 enum class GunAmmoAction {
 	None,
 	Fire,
@@ -122,6 +137,19 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	bool amputator,
 	bool degradator,
 	bool expired
+);
+
+struct GunDeviceOutPlan {
+	bool restore_scale = false;
+	bool create_deform = false;
+};
+
+// GunDevice::DeviceOut while its timer runs: amputator creates a deform;
+// degradator first restores the owner scale, then creates the deform.
+GunDeviceOutPlan PlanGunDeviceOut(
+	bool timer_active,
+	bool amputator,
+	bool degradator
 );
 
 // StuffObject presence visuals: kernoboo/pipetka use archimedean 255, the

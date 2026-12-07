@@ -1633,3 +1633,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
    - `data/iscreen/scripts/*.inc`, `data/actint/*.inc` после конвертации.
 5. `iscreen`/`actint` как рендер-слои могут остаться; удаляется именно
    их скриптовый язык.
+
+- [x] `core::PlanTreasureImportItem`/`PlanTreasureImportFinalize` + `universe/quests.lua`: ActInt treasure import rubox/stolen cleanup; `script_quest_shadow`.
+- [x] `core::PlanRaceEndPenalty` + `universe/quests.lua`: race-end destroyed-goods/eleech luck penalty; `script_quest_shadow`.
+- [x] `core::PlanGunSlotTick` + `rules/items.lua`: gun fire/wait phase; `script_items_shadow`.
+- [x] `core::PlanGunDeviceOut` + `rules/items.lua`: gun-device DeviceOut restore/deform; `script_items_shadow`.
+- [x] `core::PlanBulletImpulse` + `rules/bullets.lua`: bullet touch impulse power/arm and crater delta; `script_bullet_shadow`.

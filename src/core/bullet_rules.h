@@ -70,6 +70,25 @@ struct JumpBallImpactPlan {
 // leave a large crater and an explosion.
 JumpBallImpactPlan PlanJumpBallImpact(bool control_mode);
 
+// BulletObject::Touch impulse mode divisors.
+constexpr int kBulletImpulsePower = 9 << 14;
+constexpr int kBulletImpulseArm = 5 << 16;
+
+struct BulletImpulsePlan {
+	bool apply = false;
+	bool crater_delta = false;
+	int power = 0;
+	int arm = 0;
+};
+
+// BulletObject::Touch impulse mode: the tail delta carries power/(9<<14) and
+// power/(5<<16); crater bullets push straight up with four times the impulse.
+BulletImpulsePlan PlanBulletImpulse(
+	bool impulse_mode,
+	bool crater_show,
+	int power
+);
+
 // Palladium pushes nearby jump balls with 30 * (radius - distance) / radius.
 int PalladiumImpulse(int radius, int distance);
 

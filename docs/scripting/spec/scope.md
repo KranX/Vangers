@@ -310,20 +310,23 @@ branch, not the desired end state.
   restock shared by `core/shop_rules`, `core/world_item_rules`,
   `scripts/universe/shop.lua` and `scripts/universe/world_items.lua`;
 - tabutask kill/shot/race matchers, delivery completion, sale luck, counters,
-  harvest/race finish placement, VANGER-target status transitions and
-  cult-game reward helpers shared by `core/quest_rules` and
+  harvest/race finish placement, race-end penalty, VANGER-target status
+  transitions and cult-game reward helpers shared by `core/quest_rules` and
   `scripts/universe/quests.lua`;
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
-- race-end start-item cleanup shared by `core::RaceEndClearsStartItem` and
+- race-end start-item cleanup and destroyed-goods/eleech penalty shared by
+  `core::RaceEndClearsStartItem`/`PlanRaceEndPenalty` and
   `scripts/universe/quests.lua`;
 - tabutask erase/cycle GOOD/BAD resolution by target/work, activation
   destination/position and tabutask-target demotion shared by
   `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`/
   `PlanTabutaskItemScan` and `scripts/universe/quests.lua`;
-- treasure offer/theft/delivery and passenger-sale revenge helpers shared by
-  `core/theft_rules` and `scripts/rules/economy.lua`;
+- treasure offer/theft/delivery, ActInt treasure import rubox/stolen-state
+  cleanup and passenger-sale revenge helpers shared by `core/theft_rules`/
+  `core::PlanTreasureImportItem`/`PlanTreasureImportFinalize` and
+  `scripts/rules/economy.lua`/`scripts/universe/quests.lua`;
 - thief arrest eligibility, non-matching treasure handoff and sell-move
   mech-part/artifact source order shared by
   `core::ArrestSucceeds`/`ArrestTreasureToShop`/`ChooseSellMoveSource` and the
@@ -540,13 +543,15 @@ branch, not the desired end state.
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - weapon aggregate rate and the all-slots-empty low-ammo latch shared by
   `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
-- the gun fire gate and Speetle/Crustest ammo reload selection shared by
-  `core::CanStartGunFire`/`DecideGunAmmo` and `rules/items.lua`;
+- the gun fire gate, fire/wait slot phase and Speetle/Crustest ammo reload
+  selection shared by `core::CanStartGunFire`/`PlanGunSlotTick`/
+  `DecideGunAmmo` and `rules/items.lua`;
 - Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
   spend decision shared by `core::CanTerminatorFire`/
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
-- charged/empty gun-device timer transitions shared by
-  `core::PlanGunDeviceTimer` and `rules/items.lua`;
+- charged/empty gun-device timer transitions and DeviceOut restore/deform
+  shared by `core::PlanGunDeviceTimer`/`PlanGunDeviceOut` and
+  `rules/items.lua`;
 - starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
   rejection sampling, killer loadout) and device presence/hypnotise visuals
   shared by `core::InventoryGrant*`/`SelectStockedSlot`/`kKillerLoadout`/
@@ -698,9 +703,11 @@ particles, explosions, sounds and speech.
 particles, crater, fireball and laser explosion requests, including the
 TNT-hit and GLORX RNG branches. Destroy-phase explosion placement/scale,
 environment, model-explosion and crater intents are shared by
-`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Jump-ball impact
-crater/explosion/fireball choice and the palladium impulse are shared by
-`core::PlanJumpBallImpact`/`PalladiumImpulse` and `scripts/rules/bullets.lua`.
+`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Bullet touch
+impulse power/arm (including the crater Z-impulse) is shared by
+`core::PlanBulletImpulse`. Jump-ball impact crater/explosion/fireball choice
+and the palladium impulse are shared by `core::PlanJumpBallImpact`/
+`PalladiumImpulse` and `scripts/rules/bullets.lua`.
 Execution and audio remain in C++.
 
 **Missing:** a general intent API for scripts, audio request plans,

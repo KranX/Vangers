@@ -11719,11 +11719,14 @@ void GunSlot::Quant(void) {
 			b->CreateBullet(this, pData);
 			GunStatus = GUN_WAIT;
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::LASER:
@@ -11747,11 +11750,14 @@ void GunSlot::Quant(void) {
 				b->CreateBullet(this, pData);
 			};
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::HORDE:
@@ -11764,11 +11770,14 @@ void GunSlot::Quant(void) {
 			GunStatus = GUN_WAIT;
 			(HordeD.CreateHorde())->CreateHorde(vFire, 20, 240, 400, Owner);
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::JUMPBALL:
@@ -11789,11 +11798,14 @@ void GunSlot::Quant(void) {
 				g->CreateBullet(this, pData);
 			};
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	};

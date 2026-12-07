@@ -95,6 +95,41 @@ function vangers.rules.bullets.impact(event_id, show_id, context)
 	return plan
 end
 
+vangers.rules.bullets.impulse_power = 9 * 16384
+vangers.rules.bullets.impulse_arm = 5 * 65536
+
+local function truncate(value)
+	if value >= 0 then
+		return math.floor(value)
+	end
+	return math.ceil(value)
+end
+
+-- BulletObject::Touch impulse mode: the tail delta carries
+-- power/(9<<14) and power/(5<<16); crater bullets push straight up with four
+-- times the impulse.
+function vangers.rules.bullets.plan_bullet_impulse(impulse_mode, crater_show, power)
+	assert(type(impulse_mode) == "boolean", "impulse_mode must be a boolean")
+	assert(type(crater_show) == "boolean", "crater_show must be a boolean")
+	assert(math.type(power) == "integer", "power must be an integer")
+	local plan = { apply = false, crater_delta = false, power = 0, arm = 0 }
+	if not impulse_mode then
+		return plan
+	end
+	plan.apply = true
+	plan.crater_delta = crater_show
+	local power_div = vangers.rules.bullets.impulse_power
+	local arm_div = vangers.rules.bullets.impulse_arm
+	if crater_show then
+		plan.power = truncate((4 * power) / power_div)
+		plan.arm = truncate((4 * power) / arm_div)
+	else
+		plan.power = truncate(power / power_div)
+		plan.arm = truncate(power / arm_div)
+	end
+	return plan
+end
+
 vangers.rules.bullets.jump_ball_crater = {
 	small = "crater03",
 	large = "crater10",

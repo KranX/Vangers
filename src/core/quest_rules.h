@@ -56,8 +56,51 @@ bool ShouldApplyHarvestFinish(
 	bool kernoboo
 );
 
+// uvsVanger::get_list_from_ActInt treasure import: rubox entries are dropped
+// from the treasure list and decrement the global rubox counter.
+enum class TreasureImportItemAction {
+	Keep,
+	RemoveRubox,
+};
+
+TreasureImportItemAction PlanTreasureImportItem(bool rubox);
+
+struct TreasureImportFinalizePlan {
+	bool clear_import = false;
+	bool stolen_penalty = false;
+	bool reset_to_gamer = false;
+};
+
+// After the rubox pass any remaining treasure clears the stored treasure
+// parameter. Without treasure, a stolen escave/spot item triggers the bunch
+// kill flag and the dominance penalty, then points back at the gamer.
+TreasureImportFinalizePlan PlanTreasureImportFinalize(
+	bool has_treasure,
+	bool has_item,
+	bool treasure_was_stolen
+);
+
 // uvsBunch::end_race removes the race start item when its type matches.
 bool RaceEndClearsStartItem(int item_type, int goods_type);
+
+struct RaceEndPenaltyPlan {
+	bool apply = false;
+	int luck = 0;
+	int luck_message = 0;
+	bool count_all = false;
+	bool count_sucks = false;
+	bool dead_eleech = false;
+	bool dead_weezyk = false;
+};
+
+// uvsBunch::end_race destroyed-goods / gamer-eleech penalty: -10 luck clamped
+// at zero, one all/sucks count, and the dead eleech/weezyk flag.
+RaceEndPenaltyPlan PlanRaceEndPenalty(
+	bool destroyed,
+	bool get_eleech,
+	bool eleech_goods,
+	int luck
+);
 
 // uvsEscave::arrest moves every non-matching treasure into the shop.
 bool ArrestTreasureToShop(int treasure_type, int escave_type);

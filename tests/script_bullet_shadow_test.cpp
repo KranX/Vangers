@@ -94,7 +94,12 @@ int main() {
 			"bullet_explosion = p.explosion and 1 or 0 "
 			"bullet_fireball = p.fireball and 1 or 0 end "
 			"function bullet_palladium(radius, distance) bullet_impulse = "
-			"vangers.rules.bullets.palladium_impulse(radius, distance) end",
+			"vangers.rules.bullets.palladium_impulse(radius, distance) end; "
+			"function bullet_impulse_plan(mode, crater, power) local p = "
+			"vangers.rules.bullets.plan_bullet_impulse(mode, crater, power) "
+			"bullet_apply = p.apply and 1 or 0 "
+			"bullet_crater_delta = p.crater_delta and 1 or 0 "
+			"bullet_power = p.power bullet_arm = p.arm end",
 			"bullet wrapper",
 			&error
 		),
@@ -174,6 +179,50 @@ int main() {
 				(fireball != 0.0) == expected.fireball,
 			"jumpball impact shadow " + call
 		);
+	}
+
+	const int impulse_powers[] = {
+		-1,
+		0,
+		1,
+		core::kBulletImpulsePower - 1,
+		core::kBulletImpulsePower,
+		core::kBulletImpulsePower + 1,
+		core::kBulletImpulseArm,
+		4 * core::kBulletImpulsePower,
+	};
+	for (int mode = 0; mode < 2; ++mode) {
+		for (int crater = 0; crater < 2; ++crater) {
+			for (int power : impulse_powers) {
+				const core::BulletImpulsePlan expected =
+					core::PlanBulletImpulse(mode != 0, crater != 0, power);
+				const std::string call = "bullet_impulse_plan(" +
+					std::string(mode ? "true" : "false") + ", " +
+					std::string(crater ? "true" : "false") + ", " +
+					std::to_string(power) + ")";
+				if (!engine.LoadString(call, "bullet impulse plan", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double apply = 0;
+				double crater_delta = 0;
+				double actual_power = 0;
+				double actual_arm = 0;
+				if (!Eval(engine, "bullet_apply", &apply, &error) ||
+					!Eval(engine, "bullet_crater_delta", &crater_delta, &error) ||
+					!Eval(engine, "bullet_power", &actual_power, &error) ||
+					!Eval(engine, "bullet_arm", &actual_arm, &error)) {
+					continue;
+				}
+				Check(
+					(apply != 0.0) == expected.apply &&
+						(crater_delta != 0.0) == expected.crater_delta &&
+						actual_power == expected.power &&
+						actual_arm == expected.arm,
+					"bullet impulse shadow " + call
+				);
+			}
+		}
 	}
 
 	for (int radius : {0, 1, 64, 512}) {

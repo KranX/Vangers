@@ -2476,46 +2476,41 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 		uvsActInt *pl = pa;
 		pa = (uvsActInt *)pa->next;
 
-		if (pl->type == ACI_RUBOX) {
+		if (vangers::core::PlanTreasureImportItem(pl->type == ACI_RUBOX) ==
+			vangers::core::TreasureImportItemAction::RemoveRubox) {
 			GamerResult.rubbox_count--;
 			pl->delink(GTreasureItem);
 			delete pl;
 		}
 	} //  end while
 
-	if (GTreasureItem) {
-		if (Pescave) {
-			((uvsItem *)Pescave->Pitem)->param1 = 0;
-		} else {
-			((uvsItem *)Pspot->Pitem)->param1 = 0;
-		}
+	uvsItem *const town_item = Pescave ? (uvsItem *)Pescave->Pitem
+									  : (uvsItem *)Pspot->Pitem;
+	const bool has_item = town_item != NULL;
+	const bool stolen =
+		has_item && vangers::core::TreasureWasStolen(town_item->param1);
+	const vangers::core::TreasureImportFinalizePlan treasure_import =
+		vangers::core::PlanTreasureImportFinalize(
+			GTreasureItem != NULL,
+			has_item,
+			stolen
+		);
+
+	if (treasure_import.clear_import) {
+		if (town_item)
+			town_item->param1 = 0;
 		delete (uvsActInt *)GTreasureItem;
 		GTreasureItem = NULL;
 
-	} else {
-		if (Pescave) {
-			if (((uvsItem *)Pescave->Pitem) &&
-				vangers::core::TreasureWasStolen(((uvsItem *)Pescave->Pitem)->param1)) {
-				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+	} else if (treasure_import.stolen_penalty) {
+		Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
-				ShowDominanceMessage(-15);
-				GamerResult.dominance =
-					vangers::core::TheftDominancePenalty(GamerResult.dominance);
+		ShowDominanceMessage(-15);
+		GamerResult.dominance =
+			vangers::core::TheftDominancePenalty(GamerResult.dominance);
 
-				((uvsItem *)Pescave->Pitem)->param1 = vangers::core::TreasureInGamer;
-			}
-		} else {
-			if (((uvsItem *)Pspot->Pitem) &&
-				vangers::core::TreasureWasStolen(((uvsItem *)Pspot->Pitem)->param1)) {
-				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
-
-				ShowDominanceMessage(-15);
-				GamerResult.dominance =
-					vangers::core::TheftDominancePenalty(GamerResult.dominance);
-
-				((uvsItem *)Pspot->Pitem)->param1 = vangers::core::TreasureInGamer;
-			}
-		}
+		if (treasure_import.reset_to_gamer)
+			town_item->param1 = vangers::core::TreasureInGamer;
 	}
 }
 
@@ -4082,46 +4077,41 @@ void uvsBunch::end_race(void) {
 
 #ifdef _ROAD_
 	// if ( CurrentWorld != -1 ){
+	const bool eleech_goods = pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH;
+	vangers::core::RaceEndPenaltyPlan penalty;
 	if (uvsKronActive) {
-		if (uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast) ||
-			(GamerResult.get_eleech && pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)) {
-			GamerResult.luck -= 10;
-			ShowLuckMessage(-10);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-
-			pg->all++;
-			pg->sucks++;
-			if (pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)
-				GamerResult.dead_eleech = 1;
-			else
-				GamerResult.dead_weezyk = 1;
-#	ifdef STAND_REPORT
-			stand < "\n" < "GAMER NOT FINISHED\n";
-#	endif
-		}
+		penalty = vangers::core::PlanRaceEndPenalty(
+			uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast),
+			GamerResult.get_eleech != 0,
+			eleech_goods,
+			GamerResult.luck
+		);
 	} else {
 #	ifdef _ROAD_
-		if (uvs_aciKillItem(
+		penalty = vangers::core::PlanRaceEndPenalty(
+			uvs_aciKillItem(
 				uvsSetItemType(pg->GoodsTypeBeg, 0, -1), uvsSetItemType(pg->GoodsTypeLast, 0, -1)
-			) ||
-			(GamerResult.get_eleech && pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)) {
-			GamerResult.luck -= 10;
-			ShowLuckMessage(-10);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+			),
+			GamerResult.get_eleech != 0,
+			eleech_goods,
+			GamerResult.luck
+		);
+#	endif
+	}
+	if (penalty.apply) {
+		GamerResult.luck = penalty.luck;
+		ShowLuckMessage(penalty.luck_message);
 
+		if (penalty.count_all)
 			pg->all++;
+		if (penalty.count_sucks)
 			pg->sucks++;
-			if (pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)
-				GamerResult.dead_eleech = 1;
-			else
-				GamerResult.dead_weezyk = 1;
-
-#		ifdef STAND_REPORT
-			stand < "\n" < "GAMER NOT FINISHED\n";
-#		endif
-		}
+		if (penalty.dead_eleech)
+			GamerResult.dead_eleech = 1;
+		if (penalty.dead_weezyk)
+			GamerResult.dead_weezyk = 1;
+#	ifdef STAND_REPORT
+		stand < "\n" < "GAMER NOT FINISHED\n";
 #	endif
 	}
 #endif

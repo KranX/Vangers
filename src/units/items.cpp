@@ -1308,18 +1308,16 @@ void GunDevice::DeviceQuant(void) {
 };
 
 void GunDevice::DeviceOut(Vector v1, int flag, Vector v2) {
-	if (Time) {
-		switch (ActIntBuffer.type) {
-		case ACI_AMPUTATOR:
-			//				Owner->disable_control = 0;
-			EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-			break;
-		case ACI_DEGRADATOR:
-			Owner->scale_size = Owner->original_scale_size;
-			EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-			break;
-		};
-	};
+	const vangers::core::GunDeviceOutPlan out =
+		vangers::core::PlanGunDeviceOut(
+			Time != 0,
+			ActIntBuffer.type == ACI_AMPUTATOR,
+			ActIntBuffer.type == ACI_DEGRADATOR
+		);
+	if (out.restore_scale)
+		Owner->scale_size = Owner->original_scale_size;
+	if (out.create_deform)
+		EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
 	PrevOwner = Owner;
 	StuffObject::DeviceOut(v1, flag, v2);
 };
@@ -2017,9 +2015,6 @@ void BulletObject::Quant(void) {
 	};
 };
 
-const int BULLET_IMPULSE_POWER = 9 << 14;
-const int BULLET_IMPULSE_ARM = 5 << 16;
-
 void camera_impulse(int amplitude_8);
 
 void BulletObject::Touch(GeneralObject *p) {
@@ -2031,22 +2026,21 @@ void BulletObject::Touch(GeneralObject *p) {
 		if (Owner)
 			PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_BULLET, Owner, (VangerUnit *)(p));
 
-		if (BulletMode & BULLET_CONTROL_MODE::IMPULSE) {
-			if (/*(BulletMode & BULLET_CONTROL_MODE::FLY) && */ (
-				ShowID != BULLET_SHOW_TYPE_ID::CRATER
-			))
+		const vangers::core::BulletImpulsePlan impulse =
+			vangers::core::PlanBulletImpulse(
+				(BulletMode & BULLET_CONTROL_MODE::IMPULSE) != 0,
+				ShowID == BULLET_SHOW_TYPE_ID::CRATER,
+				Power
+			);
+		if (impulse.apply) {
+			if (impulse.crater_delta)
 				((VangerUnit *)(p))
 					->instant_impulse(
-						vDelta, Power / BULLET_IMPULSE_POWER, Power / BULLET_IMPULSE_ARM
+						Vector(0, 0, 64), impulse.power, impulse.arm
 					);
-			else {
+			else
 				((VangerUnit *)(p))
-					->instant_impulse(
-						Vector(0, 0, 64),
-						4 * Power / BULLET_IMPULSE_POWER,
-						4 * Power / BULLET_IMPULSE_ARM
-					);
-			};
+					->instant_impulse(vDelta, impulse.power, impulse.arm);
 		};
 
 		if ((ShowID == BULLET_SHOW_TYPE_ID::CRATER) && (p->Status & SOBJ_ACTIVE))

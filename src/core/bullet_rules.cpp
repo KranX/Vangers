@@ -97,6 +97,27 @@ JumpBallImpactPlan PlanJumpBallImpact(bool control_mode) {
 	return plan;
 }
 
+BulletImpulsePlan PlanBulletImpulse(
+	bool impulse_mode,
+	bool crater_show,
+	int power
+) {
+	BulletImpulsePlan plan;
+	if (!impulse_mode) {
+		return plan;
+	}
+	plan.apply = true;
+	plan.crater_delta = crater_show;
+	if (crater_show) {
+		plan.power = 4 * power / kBulletImpulsePower;
+		plan.arm = 4 * power / kBulletImpulseArm;
+	} else {
+		plan.power = power / kBulletImpulsePower;
+		plan.arm = power / kBulletImpulseArm;
+	}
+	return plan;
+}
+
 int PalladiumImpulse(int radius, int distance) {
 	if (radius == 0) {
 		return 0;

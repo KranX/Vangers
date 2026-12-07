@@ -55,6 +55,27 @@ bool CanStartGunFire(bool ready, bool beebonation, bool external_draw) {
 	return ready && !beebonation && external_draw;
 }
 
+GunSlotTickPlan PlanGunSlotTick(
+	bool fire_status,
+	bool wait_status,
+	int time,
+	int wait_time
+) {
+	GunSlotTickPlan plan;
+	if (fire_status) {
+		plan.fire = true;
+		plan.time = 0;
+		return plan;
+	}
+	if (wait_status) {
+		plan.time = time + 1;
+		plan.ready = plan.time > wait_time;
+		return plan;
+	}
+	plan.time = time;
+	return plan;
+}
+
 GunAmmoAction DecideGunAmmo(int ammo, bool primary_available, bool secondary_available) {
 	if (ammo > 0) {
 		return GunAmmoAction::Fire;
@@ -127,6 +148,17 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	plan.reset_scale = degradator;
 	plan.release_control = amputator;
 	plan.discharge = true;
+	return plan;
+}
+
+GunDeviceOutPlan PlanGunDeviceOut(
+	bool timer_active,
+	bool amputator,
+	bool degradator
+) {
+	GunDeviceOutPlan plan;
+	plan.create_deform = timer_active && (amputator || degradator);
+	plan.restore_scale = plan.create_deform && degradator;
 	return plan;
 }
 

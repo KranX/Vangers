@@ -91,6 +91,26 @@ function vangers.rules.items.can_start_gun_fire(ready, beebonation, external_dra
 	return ready and not beebonation and external_draw
 end
 
+-- GunSlot::Quant fire/wait phase. A firing slot consumes the shot and resets
+-- its timer; a waiting slot advances and becomes ready past wait_time.
+function vangers.rules.items.plan_gun_slot_tick(fire_status, wait_status, time, wait_time)
+	assert(type(fire_status) == "boolean", "fire_status must be a boolean")
+	assert(type(wait_status) == "boolean", "wait_status must be a boolean")
+	assert(math.type(time) == "integer", "time must be an integer")
+	assert(math.type(wait_time) == "integer", "wait_time must be an integer")
+	local plan = { fire = false, time = time, ready = false }
+	if fire_status then
+		plan.fire = true
+		plan.time = 0
+		return plan
+	end
+	if wait_status then
+		plan.time = time + 1
+		plan.ready = plan.time > wait_time
+	end
+	return plan
+end
+
 vangers.rules.items.gun_ammo_action = {
 	none = "none",
 	fire = "fire",
@@ -241,6 +261,18 @@ function vangers.rules.items.plan_hypnotise_device(amputator, degradator, expire
 		plan.release_control = amputator
 		plan.discharge = true
 	end
+	return plan
+end
+
+-- GunDevice::DeviceOut while its timer runs: amputator creates a deform;
+-- degradator first restores the owner scale, then creates the deform.
+function vangers.rules.items.plan_gun_device_out(timer_active, amputator, degradator)
+	assert(type(timer_active) == "boolean", "timer_active must be a boolean")
+	assert(type(amputator) == "boolean", "amputator must be a boolean")
+	assert(type(degradator) == "boolean", "degradator must be a boolean")
+	local plan = { restore_scale = false, create_deform = false }
+	plan.create_deform = timer_active and (amputator or degradator)
+	plan.restore_scale = plan.create_deform and degradator
 	return plan
 end
 

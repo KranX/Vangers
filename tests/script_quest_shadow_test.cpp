@@ -797,7 +797,22 @@ int main() {
 			"quest_value = p.credits end; "
 			"function quest_harvest_finish(result, game, pipetka, kernoboo) "
 			"quest_flag = vangers.universe.quests.should_apply_harvest_finish("
-			"result, game, pipetka, kernoboo) and 1 or 0 end",
+			"result, game, pipetka, kernoboo) and 1 or 0 end; "
+			"function quest_treasure_item(rubox) quest_action = "
+			"vangers.universe.quests.plan_treasure_import_item(rubox) end; "
+			"function quest_treasure_finalize(treasure, item, stolen) "
+			"local p = vangers.universe.quests.plan_treasure_import_finalize("
+			"treasure, item, stolen) quest_flag = p.clear_import and 1 or 0 "
+			"quest_penalty = p.stolen_penalty and 1 or 0 "
+			"quest_reset = p.reset_to_gamer and 1 or 0 end; "
+			"function quest_race_penalty(destroyed, get, eleech, luck) "
+			"local p = vangers.universe.quests.race_end_penalty("
+			"destroyed, get, eleech, luck) quest_flag = p.apply and 1 or 0 "
+			"quest_luck = p.luck quest_value = p.luck_message "
+			"quest_all = p.count_all and 1 or 0 "
+			"quest_sucks = p.count_sucks and 1 or 0 "
+			"quest_dead_e = p.dead_eleech and 1 or 0 "
+			"quest_dead_w = p.dead_weezyk and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -1113,6 +1128,112 @@ int main() {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
 					Check((actual != 0.0) == expected, "arrest treasure shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int rubox = 0; rubox < 2; ++rubox) {
+		const core::TreasureImportItemAction expected =
+			core::PlanTreasureImportItem(rubox != 0);
+		const std::string call =
+			"quest_treasure_item(" + std::string(rubox ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "quest treasure item", &error)) {
+			continue;
+		}
+		const char *expected_name =
+			expected == core::TreasureImportItemAction::RemoveRubox
+			? "remove_rubox"
+			: "keep";
+		Check(
+			NumberIs(
+				engine,
+				"(quest_action == '" + std::string(expected_name) + "' and 1 or 0)",
+				1.0
+			),
+			"treasure import item shadow " + call
+		);
+	}
+
+	for (int has_treasure = 0; has_treasure < 2; ++has_treasure) {
+		for (int has_item = 0; has_item < 2; ++has_item) {
+			for (int stolen = 0; stolen < 2; ++stolen) {
+				const core::TreasureImportFinalizePlan expected =
+					core::PlanTreasureImportFinalize(
+						has_treasure != 0,
+						has_item != 0,
+						stolen != 0
+					);
+				const std::string call = "quest_treasure_finalize(" +
+					std::string(has_treasure ? "true" : "false") + ", " +
+					std::string(has_item ? "true" : "false") + ", " +
+					std::string(stolen ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "quest treasure finalize", &error)) {
+					continue;
+				}
+				double clear = 0;
+				double penalty = 0;
+				double reset = 0;
+				if (!Eval(engine, "quest_flag", &clear, &error) ||
+					!Eval(engine, "quest_penalty", &penalty, &error) ||
+					!Eval(engine, "quest_reset", &reset, &error)) {
+					continue;
+				}
+				Check(
+					(clear != 0.0) == expected.clear_import &&
+						(penalty != 0.0) == expected.stolen_penalty &&
+						(reset != 0.0) == expected.reset_to_gamer,
+					"treasure import finalize shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int destroyed = 0; destroyed < 2; ++destroyed) {
+		for (int get_eleech = 0; get_eleech < 2; ++get_eleech) {
+			for (int eleech = 0; eleech < 2; ++eleech) {
+				for (int luck : {0, 5, 15}) {
+					const core::RaceEndPenaltyPlan expected =
+						core::PlanRaceEndPenalty(
+							destroyed != 0,
+							get_eleech != 0,
+							eleech != 0,
+							luck
+						);
+					const std::string call = "quest_race_penalty(" +
+						std::string(destroyed ? "true" : "false") + ", " +
+						std::string(get_eleech ? "true" : "false") + ", " +
+						std::string(eleech ? "true" : "false") + ", " +
+						std::to_string(luck) + ")";
+					if (!engine.LoadString(call, "quest race penalty", &error)) {
+						continue;
+					}
+					double apply = 0;
+					double actual_luck = 0;
+					double message = 0;
+					double all = 0;
+					double sucks = 0;
+					double dead_e = 0;
+					double dead_w = 0;
+					if (!Eval(engine, "quest_flag", &apply, &error) ||
+						!Eval(engine, "quest_luck", &actual_luck, &error) ||
+						!Eval(engine, "quest_value", &message, &error) ||
+						!Eval(engine, "quest_all", &all, &error) ||
+						!Eval(engine, "quest_sucks", &sucks, &error) ||
+						!Eval(engine, "quest_dead_e", &dead_e, &error) ||
+						!Eval(engine, "quest_dead_w", &dead_w, &error)) {
+						continue;
+					}
+					Check(
+						(apply != 0.0) == expected.apply &&
+							actual_luck == expected.luck &&
+							message == expected.luck_message &&
+							(all != 0.0) == expected.count_all &&
+							(sucks != 0.0) == expected.count_sucks &&
+							(dead_e != 0.0) == expected.dead_eleech &&
+							(dead_w != 0.0) == expected.dead_weezyk,
+						"race end penalty shadow " + call
+					);
 				}
 			}
 		}

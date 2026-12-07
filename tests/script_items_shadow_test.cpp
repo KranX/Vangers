@@ -172,6 +172,14 @@ int main() {
 			"vangers.rules.items.plan_beebbanoza_shot(active, bugs) end; "
 			"function items_device_timer(expired, charged, empty) items_action = "
 			"vangers.rules.items.plan_gun_device_timer(expired, charged, empty) end; "
+			"function items_gun_tick(fire, wait, time, wait_time) local p = "
+			"vangers.rules.items.plan_gun_slot_tick(fire, wait, time, wait_time) "
+			"items_fire = p.fire and 1 or 0 items_time = p.time "
+			"items_ready = p.ready and 1 or 0 end; "
+			"function items_device_out(active, amp, deg) local p = "
+			"vangers.rules.items.plan_gun_device_out(active, amp, deg) "
+			"items_scale = p.restore_scale and 1 or 0 "
+			"items_deform = p.create_deform and 1 or 0 end; "
 			"function weapons_nearest(ox, oy, width, height, candidates) "
 			"local p = vangers.rules.weapons.select_nearest_target("
 			"ox, oy, width, height, candidates) "
@@ -659,6 +667,75 @@ int main() {
 						(control != 0.0) == expected.release_control &&
 						(discharge != 0.0) == expected.discharge,
 					"hypnotise device shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int fire = 0; fire < 2; ++fire) {
+		for (int wait = 0; wait < 2; ++wait) {
+			for (int time : {0, 2, 5}) {
+				for (int wait_time : {0, 3}) {
+					const core::GunSlotTickPlan expected = core::PlanGunSlotTick(
+						fire != 0,
+						wait != 0,
+						time,
+						wait_time
+					);
+					const std::string call = "items_gun_tick(" +
+						std::string(fire ? "true" : "false") + ", " +
+						std::string(wait ? "true" : "false") + ", " +
+						std::to_string(time) + ", " + std::to_string(wait_time) + ")";
+					if (!engine.LoadString(call, "items gun tick", &error)) {
+						continue;
+					}
+					double actual_fire = 0;
+					double actual_time = 0;
+					double ready = 0;
+					if (!Eval(engine, "items_fire", &actual_fire, &error) ||
+						!Eval(engine, "items_time", &actual_time, &error) ||
+						!Eval(engine, "items_ready", &ready, &error)) {
+						continue;
+					}
+					Check(
+						(actual_fire != 0.0) == expected.fire &&
+							actual_time == expected.time &&
+							(ready != 0.0) == expected.ready,
+						"gun slot tick shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int active = 0; active < 2; ++active) {
+		for (int amputator = 0; amputator < 2; ++amputator) {
+			for (int degradator = 0; degradator < 2; ++degradator) {
+				if (amputator && degradator) {
+					continue;
+				}
+				const core::GunDeviceOutPlan expected = core::PlanGunDeviceOut(
+					active != 0,
+					amputator != 0,
+					degradator != 0
+				);
+				const std::string call = "items_device_out(" +
+					std::string(active ? "true" : "false") + ", " +
+					std::string(amputator ? "true" : "false") + ", " +
+					std::string(degradator ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "items device out", &error)) {
+					continue;
+				}
+				double scale = 0;
+				double deform = 0;
+				if (!Eval(engine, "items_scale", &scale, &error) ||
+					!Eval(engine, "items_deform", &deform, &error)) {
+					continue;
+				}
+				Check(
+					(scale != 0.0) == expected.restore_scale &&
+						(deform != 0.0) == expected.create_deform,
+					"gun device out shadow " + call
 				);
 			}
 		}
