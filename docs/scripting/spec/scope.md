@@ -461,6 +461,8 @@ branch, not the desired end state.
 - jump color/shape reassignment shared by `core::DecideJumpColor` and
   `scripts/universe/vanger.lua` (unavailable color stage, bunch-slave to
   ranger, player-slave exception);
+- vanger death/respawn setup shared by `core::PlanVangerRespawn`/
+  `DestroyCountsAsKill` and `scripts/universe/vanger.lua`;
 - jump target lock gate, first-visit dominance/counter, bunch-cycle unable flag,
   thief speed roll, order-shift gate and real-hunter lock shared by
   `core::CanEnterJumpTarget`/`PlanWorldVisit`/`PlanJumpCycle`/`JumpRollsSpeed`/
@@ -470,8 +472,9 @@ branch, not the desired end state.
 - escave/spot exit destination order and trade-item purchase guard shared by
   `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` and
   `scripts/universe/vanger.lua`;
-- delivered cirt strength/END_CYCLE application shared by
-  `core::ApplyCirtDelivery` and `scripts/universe/bunch.lua`;
+- delivered cirt strength/END_CYCLE application and world-filtered cirt
+  gathering shared by `core::ApplyCirtDelivery`/`ApplyCirtGather` and
+  `scripts/universe/bunch.lua`;
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
   gamer branches, status and timer choices);
@@ -537,8 +540,9 @@ branch, not the desired end state.
 - charged/empty gun-device timer transitions shared by
   `core::PlanGunDeviceTimer` and `rules/items.lua`;
 - starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
-  rejection sampling) and device presence visuals shared by
-  `core::InventoryGrant*`/`SelectStockedSlot`/`DeviceArchimedean`/
+  rejection sampling, killer loadout) and device presence/hypnotise visuals
+  shared by `core::InventoryGrant*`/`SelectStockedSlot`/`kKillerLoadout`/
+  `PlanHypnotiseDevice`/`DeviceArchimedean`/
   `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
   module;
 - the nearest-visible-target scan shared by

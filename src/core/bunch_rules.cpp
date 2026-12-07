@@ -129,6 +129,24 @@ bool CanReceiveCultGoods(bool awaiting_escave, bool awaiting_spot) {
 	return awaiting_escave || awaiting_spot;
 }
 
+CirtGatherResult ApplyCirtGather(
+	int flags,
+	int mask,
+	int dolly_cirt,
+	int dolly_index,
+	int current_world,
+	int dolly_world
+) {
+	CirtGatherResult result;
+	result.flags = flags;
+	result.mask = mask;
+	if (dolly_world == current_world) {
+		result.flags |= dolly_cirt;
+		result.mask |= 1 << dolly_index;
+	}
+	return result;
+}
+
 HarvestStartPlan PlanHarvestStart(bool gamer_wait_game, bool already_end) {
 	HarvestStartPlan plan;
 	plan.end_harvest = gamer_wait_game && !already_end;

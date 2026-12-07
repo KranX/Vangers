@@ -221,6 +221,29 @@ function vangers.rules.items.select_stocked_slot(stocked, rolls)
 	return -1
 end
 
+vangers.rules.items.killer_loadout = { heavy = 1, light = 2, ammo = 10 }
+
+-- GunDevice::DeviceQuant HYPNOTISE branch.
+function vangers.rules.items.plan_hypnotise_device(amputator, degradator, expired)
+	assert(type(amputator) == "boolean", "amputator must be a boolean")
+	assert(type(degradator) == "boolean", "degradator must be a boolean")
+	assert(type(expired) == "boolean", "expired must be a boolean")
+	local plan = {
+		hold = amputator or degradator,
+		deform = false,
+		reset_scale = false,
+		release_control = false,
+		discharge = false,
+	}
+	if plan.hold and expired then
+		plan.deform = true
+		plan.reset_scale = degradator
+		plan.release_control = amputator
+		plan.discharge = true
+	end
+	return plan
+end
+
 -- StuffObject presence visuals.
 function vangers.rules.items.device_archimedean(kernoboo_or_pipetka)
 	assert(type(kernoboo_or_pipetka) == "boolean", "kernoboo_or_pipetka must be a boolean")

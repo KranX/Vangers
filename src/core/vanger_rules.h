@@ -362,6 +362,24 @@ enum class EmuQuantAction {
 	Step,
 };
 
+// uvsVanger::destroy: non-gamer death sets rating 1, escave sleeping and bunch
+// slave shape, then respawns with a random bios and speed roll.
+struct VangerRespawnPlan {
+	int rating = 1;
+	int status = 1;
+	int shape = 2;
+	int bios_max = 1;
+	int speed_base = 3;
+	int speed_range = 1;
+	bool clear_inventory = true;
+	bool reset_orders = true;
+};
+
+VangerRespawnPlan PlanVangerRespawn(int bios_max, int speed_max);
+
+// uvsVanger::destroy(how): nonzero `how` counts as a kill, zero as a failure.
+bool DestroyCountsAsKill(int how);
+
 // uvsVanger::shiftOrders: the gamer and network vangers keep their order list.
 bool CanShiftVangerOrders(bool gamer, bool network);
 

@@ -2074,19 +2074,17 @@ void uvsVanger::addInventory(void) {
 		return;
 
 	if (shape == UVS_VANGER_SHAPE::KILLER) {
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_HEAVY);
-		if (!addItem(pi))
-			delete pi;
-
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
-		if (!addItem(pi))
-			delete pi;
-
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
-		if (!addItem(pi))
-			delete pi;
-
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < vangers::core::kKillerLoadout.heavy; ++i) {
+			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_HEAVY);
+			if (!addItem(pi))
+				delete pi;
+		}
+		for (int i = 0; i < vangers::core::kKillerLoadout.light; ++i) {
+			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
+			if (!addItem(pi))
+				delete pi;
+		}
+		for (int i = 0; i < vangers::core::kKillerLoadout.ammo; ++i) {
 			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO1);
 			addItem(pi, 1);
 		}
@@ -7274,10 +7272,17 @@ void uvsVanger::gatherCirt(int x, int y, int &p1, int &p2) {
 	p1 = p2 = 0;
 
 	while (pe) {
-		if (((uvsDolly *)pe)->Pworld->gIndex == CurrentWorld) {
-			p1 |= ((uvsDolly *)pe)->getCirt(x, y);
-			p2 |= 1 << (((uvsDolly *)pe)->gIndex);
-		}
+		const vangers::core::CirtGatherResult gathered =
+			vangers::core::ApplyCirtGather(
+				p1,
+				p2,
+				((uvsDolly *)pe)->getCirt(x, y),
+				((uvsDolly *)pe)->gIndex,
+				CurrentWorld,
+				((uvsDolly *)pe)->Pworld->gIndex
+			);
+		p1 = gathered.flags;
+		p2 = gathered.mask;
 		pe = pe->next;
 	} //  end while
 
@@ -8141,12 +8146,14 @@ void uvsVanger::destroy(int how) {
 
 	type = UVS_OBJECT::VANGER; // common uvsElement type
 
-	if (how)
+	if (vangers::core::DestroyCountsAsKill(how))
 		uvsCheckVangerTabuTask(this, uvsVANGER_KILLED);
 	else
 		uvsCheckVangerTabuTask(this, uvsVANGER_FAILED);
 
-	rating = 1;									 // minimal
+	const vangers::core::VangerRespawnPlan respawn =
+		vangers::core::PlanVangerRespawn(BIOS_MAX, V_SPEED_MAX);
+	rating = respawn.rating;
 	status = UVS_VANGER_STATUS::ESCAVE_SLEEPING; // состояние движения
 	shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;		 // принадлежность "души"
 
@@ -8171,14 +8178,14 @@ void uvsVanger::destroy(int how) {
 	pos_x = Pescave->pos_x;
 	pos_y = Pescave->pos_y;
 
-	biosNindex = RND(BIOS_MAX); // bios случайный
+	biosNindex = RND(respawn.bios_max); // bios случайный
 	// orderT = new uvsOrder[ORDER_V_MAX];
 	for (i = 0; i < ORDER_V_MAX; i++) {
 		orderT[i].type = UVS_ORDER::NONE;
 		orderT[i].target = UVS_TARGET::NONE;
 		orderT[i].Ptarget = NULL;
 	}
-	speed = 3 + RND(V_SPEED_MAX);
+	speed = respawn.speed_base + RND(respawn.speed_range);
 	locTimer = 0;
 
 	// eunlink(ETail);

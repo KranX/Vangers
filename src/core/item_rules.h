@@ -100,6 +100,30 @@ int SelectStockedSlot(NextIndex next_index, int count, IsStocked is_stocked) {
 	}
 }
 
+struct KillerLoadout {
+	int heavy = 1;
+	int light = 2;
+	int ammo = 10;
+};
+
+constexpr KillerLoadout kKillerLoadout{};
+
+struct HypnotiseDevicePlan {
+	bool hold = false;
+	bool deform = false;
+	bool reset_scale = false;
+	bool release_control = false;
+	bool discharge = false;
+};
+
+// GunDevice::DeviceQuant HYPNOTISE branch: amputator holds traction, degradator
+// halves scale every tick; expiry deforms, restores and discharges the device.
+HypnotiseDevicePlan PlanHypnotiseDevice(
+	bool amputator,
+	bool degradator,
+	bool expired
+);
+
 // StuffObject presence visuals: kernoboo/pipetka use archimedean 255, the
 // passenger goods enable device modulation, and protractor-family devices
 // create an artefact target.

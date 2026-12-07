@@ -627,6 +627,28 @@ vanger.emu_quant_action = {
 	step = "step",
 }
 
+-- uvsVanger::destroy respawn constants.
+function vanger.plan_respawn(bios_max, speed_max)
+	assert(math.type(bios_max) == "integer", "bios_max must be an integer")
+	assert(math.type(speed_max) == "integer", "speed_max must be an integer")
+	return {
+		rating = 1,
+		status = 1,
+		shape = 2,
+		bios_max = bios_max,
+		speed_base = 3,
+		speed_range = speed_max,
+		clear_inventory = true,
+		reset_orders = true,
+	}
+end
+
+-- uvsVanger::destroy(how): nonzero counts as a kill, zero as a failure.
+function vanger.destroy_counts_as_kill(how)
+	assert(math.type(how) == "integer", "how must be an integer")
+	return how ~= 0
+end
+
 -- uvsVanger::shiftOrders: the gamer and network vangers keep their order list.
 function vanger.can_shift_orders(gamer, network)
 	assert(type(gamer) == "boolean", "gamer must be a boolean")

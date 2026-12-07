@@ -193,7 +193,16 @@ int main() {
 			"vangers.rules.items.device_creates_artefact_target(family) "
 			"and 1 or 0 end; "
 			"function items_stocked(stocked, rolls) items_count = "
-			"vangers.rules.items.select_stocked_slot(stocked, rolls) end",
+			"vangers.rules.items.select_stocked_slot(stocked, rolls) end; "
+			"function items_hypnotise(amp, deg, expired) "
+			"local p = vangers.rules.items.plan_hypnotise_device(amp, deg, expired) "
+			"items_hyp_hold = p.hold and 1 or 0 "
+			"items_hyp_deform = p.deform and 1 or 0 "
+			"items_hyp_scale = p.reset_scale and 1 or 0 "
+			"items_hyp_control = p.release_control and 1 or 0 "
+			"items_hyp_discharge = p.discharge and 1 or 0 end; "
+			"function items_killer_loadout() items_value = "
+			"vangers.rules.items.killer_loadout.heavy end",
 			"item wrappers",
 			&error
 		),
@@ -613,6 +622,52 @@ int main() {
 			if (Eval(engine, "items_count", &actual, &error)) {
 				Check(actual == expected, "stocked slot shadow " + call);
 			}
+		}
+	}
+
+	for (int amputator = 0; amputator < 2; ++amputator) {
+		for (int degradator = 0; degradator < 2; ++degradator) {
+			for (int expired = 0; expired < 2; ++expired) {
+				const core::HypnotiseDevicePlan expected = core::PlanHypnotiseDevice(
+					amputator != 0,
+					degradator != 0,
+					expired != 0
+				);
+				const std::string call = "items_hypnotise(" +
+					std::string(amputator ? "true" : "false") + ", " +
+					std::string(degradator ? "true" : "false") + ", " +
+					std::string(expired ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "items hypnotise", &error)) {
+					continue;
+				}
+				double hold = 0;
+				double deform = 0;
+				double scale = 0;
+				double control = 0;
+				double discharge = 0;
+				if (!Eval(engine, "items_hyp_hold", &hold, &error) ||
+					!Eval(engine, "items_hyp_deform", &deform, &error) ||
+					!Eval(engine, "items_hyp_scale", &scale, &error) ||
+					!Eval(engine, "items_hyp_control", &control, &error) ||
+					!Eval(engine, "items_hyp_discharge", &discharge, &error)) {
+					continue;
+				}
+				Check(
+					(hold != 0.0) == expected.hold &&
+						(deform != 0.0) == expected.deform &&
+						(scale != 0.0) == expected.reset_scale &&
+						(control != 0.0) == expected.release_control &&
+						(discharge != 0.0) == expected.discharge,
+					"hypnotise device shadow " + call
+				);
+			}
+		}
+	}
+
+	if (engine.LoadString("items_killer_loadout()", "items killer loadout", &error)) {
+		double heavy = 0;
+		if (Eval(engine, "items_value", &heavy, &error)) {
+			Check(heavy == core::kKillerLoadout.heavy, "killer loadout heavy");
 		}
 	}
 

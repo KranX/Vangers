@@ -113,6 +113,23 @@ bool InventoryGrantsCopte(bool roll_zero, bool item_here) {
 	return roll_zero && item_here;
 }
 
+HypnotiseDevicePlan PlanHypnotiseDevice(
+	bool amputator,
+	bool degradator,
+	bool expired
+) {
+	HypnotiseDevicePlan plan;
+	plan.hold = amputator || degradator;
+	if (!plan.hold || !expired) {
+		return plan;
+	}
+	plan.deform = true;
+	plan.reset_scale = degradator;
+	plan.release_control = amputator;
+	plan.discharge = true;
+	return plan;
+}
+
 int DeviceArchimedean(bool kernoboo_or_pipetka) {
 	return kernoboo_or_pipetka ? 255 : 0;
 }

@@ -376,7 +376,16 @@ int main() {
 			"vangers.universe.vanger.should_refresh_shop_goods(same) and 1 or 0 end; "
 			"function vanger_hunter(escave, world) vanger_hunter_ok = "
 			"vangers.universe.vanger.can_offer_real_hunter(escave, world) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function vanger_respawn_plan(bios, speed) "
+			"local p = vangers.universe.vanger.plan_respawn(bios, speed) "
+			"vanger_respawn_rating = p.rating vanger_respawn_status = p.status "
+			"vanger_respawn_shape = p.shape vanger_respawn_bios = p.bios_max "
+			"vanger_respawn_base = p.speed_base vanger_respawn_range = p.speed_range "
+			"vanger_respawn_clear = p.clear_inventory and 1 or 0 "
+			"vanger_respawn_orders = p.reset_orders and 1 or 0 end; "
+			"function vanger_kill(how) vanger_kill_ok = "
+			"vangers.universe.vanger.destroy_counts_as_kill(how) and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -1146,6 +1155,57 @@ int main() {
 					Check((actual != 0.0) == expected, "real hunter shadow " + call);
 				}
 			}
+		}
+	}
+
+	for (int bios : {1, 5}) {
+		for (int speed : {1, 20}) {
+			const core::VangerRespawnPlan expected =
+				core::PlanVangerRespawn(bios, speed);
+			const std::string call = "vanger_respawn_plan(" + std::to_string(bios) +
+				", " + std::to_string(speed) + ")";
+			if (!engine.LoadString(call, "vanger respawn", &error)) {
+				continue;
+			}
+			double rating = 0;
+			double status = 0;
+			double shape = 0;
+			double bios_max = 0;
+			double speed_base = 0;
+			double speed_range = 0;
+			double clear = 0;
+			double orders = 0;
+			if (!Eval(engine, "vanger_respawn_rating", &rating, &error) ||
+				!Eval(engine, "vanger_respawn_status", &status, &error) ||
+				!Eval(engine, "vanger_respawn_shape", &shape, &error) ||
+				!Eval(engine, "vanger_respawn_bios", &bios_max, &error) ||
+				!Eval(engine, "vanger_respawn_base", &speed_base, &error) ||
+				!Eval(engine, "vanger_respawn_range", &speed_range, &error) ||
+				!Eval(engine, "vanger_respawn_clear", &clear, &error) ||
+				!Eval(engine, "vanger_respawn_orders", &orders, &error)) {
+				continue;
+			}
+			Check(
+				rating == expected.rating && status == expected.status &&
+					shape == expected.shape && bios_max == expected.bios_max &&
+					speed_base == expected.speed_base &&
+					speed_range == expected.speed_range &&
+					(clear != 0.0) == expected.clear_inventory &&
+					(orders != 0.0) == expected.reset_orders,
+				"respawn plan shadow " + call
+			);
+		}
+	}
+
+	for (int how : {-1, 0, 1, 5}) {
+		const bool expected = core::DestroyCountsAsKill(how);
+		const std::string call = "vanger_kill(" + std::to_string(how) + ")";
+		if (!engine.LoadString(call, "vanger kill", &error)) {
+			continue;
+		}
+		double actual = 0;
+		if (Eval(engine, "vanger_kill_ok", &actual, &error)) {
+			Check((actual != 0.0) == expected, "destroy kill shadow " + call);
 		}
 	}
 

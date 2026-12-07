@@ -176,7 +176,11 @@ int main() {
 			"bunch_join_total_after = p.total_after end; "
 			"function bunch_take_goods(matches, goods) bunch_take_ok = "
 			"vangers.universe.bunch.can_take_start_goods(matches, goods) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function bunch_gather(flags, mask, cirt, index, current, dolly) "
+			"local p = vangers.universe.bunch.apply_cirt_gather("
+			"flags, mask, cirt, index, current, dolly) "
+			"bunch_gather_flags = p.flags bunch_gather_mask = p.mask end",
 			"bunch wrappers",
 			&error
 		),
@@ -1106,6 +1110,44 @@ int main() {
 			double actual = 0;
 			if (Eval(engine, "bunch_take_ok", &actual, &error)) {
 				Check((actual != 0.0) == expected, "take start goods shadow " + call);
+			}
+		}
+	}
+
+	for (int flags : {0, 3}) {
+		for (int mask : {0, 5}) {
+			for (int cirt : {0, 7, 64}) {
+				for (int index : {0, 3}) {
+					for (int current : {0, 2}) {
+						for (int dolly : {0, 1, 2}) {
+							const core::CirtGatherResult expected = core::ApplyCirtGather(
+								flags,
+								mask,
+								cirt,
+								index,
+								current,
+								dolly
+							);
+							const std::string call = "bunch_gather(" +
+								std::to_string(flags) + ", " + std::to_string(mask) + ", " +
+								std::to_string(cirt) + ", " + std::to_string(index) + ", " +
+								std::to_string(current) + ", " + std::to_string(dolly) + ")";
+							if (!Call(engine, call, &error)) {
+								continue;
+							}
+							double actual_flags = 0;
+							double actual_mask = 0;
+							if (!Eval(engine, "bunch_gather_flags", &actual_flags, &error) ||
+								!Eval(engine, "bunch_gather_mask", &actual_mask, &error)) {
+								continue;
+							}
+							Check(
+								actual_flags == expected.flags && actual_mask == expected.mask,
+								"cirt gather shadow " + call
+							);
+						}
+					}
+				}
 			}
 		}
 	}

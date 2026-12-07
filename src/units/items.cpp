@@ -1269,35 +1269,41 @@ void GunDevice::Quant(void) {
 
 void GunDevice::DeviceQuant(void) {
 	if (pData->BulletID == BULLET_TYPE_ID::HYPNOTISE) {
-		switch (ActIntBuffer.type) {
-		case ACI_AMPUTATOR:
-			//				Owner->disable_control = 1;
-			Owner->traction = 0;
-			if (vangers::core::TickItemTimer(Time)) {
+		const bool amputator = ActIntBuffer.type == ACI_AMPUTATOR;
+		const bool degradator = ActIntBuffer.type == ACI_DEGRADATOR;
+		if (amputator || degradator) {
+			const vangers::core::HypnotiseDevicePlan plan =
+				vangers::core::PlanHypnotiseDevice(
+					amputator,
+					degradator,
+					vangers::core::TickItemTimer(Time)
+				);
+			if (plan.hold) {
+				if (degradator)
+					Owner->scale_size =
+						vangers::core::HalveScale(Owner->original_scale_size);
+				else
+					Owner->traction = 0;
+			}
+			if (plan.deform) {
 				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-				Owner->disable_control = 0;
-				ActIntBuffer.data1 = 0;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::BODY_GRAY);
-				if (Owner->Status & SOBJ_ACTIVE)
-					aciChangeItem(&ActIntBuffer);
-			};
-			break;
-		case ACI_DEGRADATOR:
-			Owner->scale_size = vangers::core::HalveScale(Owner->original_scale_size);
-			if (vangers::core::TickItemTimer(Time)) {
-				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-				Owner->scale_size = Owner->original_scale_size;
-				ActIntBuffer.data1 = 0;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::BODY_GRAY);
-				if (Owner->Status & SOBJ_ACTIVE)
-					aciChangeItem(&ActIntBuffer);
-			};
-			break;
-		};
+				if (plan.reset_scale)
+					Owner->scale_size = Owner->original_scale_size;
+				if (plan.release_control)
+					Owner->disable_control = 0;
+				if (plan.discharge) {
+					ActIntBuffer.data1 = 0;
+					ActIntBuffer.type = uvsSetItemType(
+						uvsDeviceType,
+						ActIntBuffer.data0,
+						ActIntBuffer.data1
+					);
+					set_body_color(COLORS_IDS::BODY_GRAY);
+					if (Owner->Status & SOBJ_ACTIVE)
+						aciChangeItem(&ActIntBuffer);
+				}
+			}
+		}
 	};
 };
 

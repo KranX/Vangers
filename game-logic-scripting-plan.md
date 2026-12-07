@@ -1471,6 +1471,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::CanShiftVangerOrders`/`ShouldRefreshShopGoods`/
   `CanOfferRealHunter` + `universe/vanger.lua`: shift/goods/hunter gates;
   `script_vanger_shadow`.
+- [x] `core::PlanHypnotiseDevice`/`kKillerLoadout` + `rules/items.lua`:
+  hypnotise-устройства и стартовый набор killer; `script_items_shadow`.
+- [x] `core::ApplyCirtGather` + `universe/bunch.lua`: сбор cirt по мирам;
+  `script_bunch_shadow`.
+- [x] `core::PlanVangerRespawn`/`DestroyCountsAsKill` + `universe/vanger.lua`:
+  death/respawn; `script_vanger_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

@@ -441,6 +441,21 @@ function vangers.universe.bunch.can_take_start_goods(town_matches, goods_count)
 	return town_matches and goods_count > 0
 end
 
+-- uvsVanger::gatherCirt: only dollies in the current world contribute.
+function vangers.universe.bunch.apply_cirt_gather(flags, mask, cirt, index, current_world, dolly_world)
+	assert(math.type(flags) == "integer", "flags must be an integer")
+	assert(math.type(mask) == "integer", "mask must be an integer")
+	assert(math.type(cirt) == "integer", "cirt must be an integer")
+	assert(math.type(index) == "integer", "index must be an integer")
+	assert(math.type(current_world) == "integer", "current_world must be an integer")
+	assert(math.type(dolly_world) == "integer", "dolly_world must be an integer")
+	if dolly_world == current_world then
+		flags = flags | cirt
+		mask = mask | (1 << index)
+	end
+	return { flags = flags, mask = mask }
+end
+
 -- uvsBunch::addGOODS_any: only vangers waiting at an escave or spot receive
 -- cult-game goods.
 function vangers.universe.bunch.can_receive_cult_goods(awaiting_escave, awaiting_spot)

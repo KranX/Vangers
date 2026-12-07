@@ -375,6 +375,17 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+VangerRespawnPlan PlanVangerRespawn(int bios_max, int speed_max) {
+	VangerRespawnPlan plan;
+	plan.bios_max = bios_max;
+	plan.speed_range = speed_max;
+	return plan;
+}
+
+bool DestroyCountsAsKill(int how) {
+	return how != 0;
+}
+
 bool CanShiftVangerOrders(bool gamer, bool network) {
 	return !gamer && !network;
 }
