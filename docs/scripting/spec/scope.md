@@ -468,6 +468,9 @@ branch, not the desired end state.
   elevator/escave center rules in `core/sensor_rules` and `rules/devices.lua`;
 - live item add/remove and live movement orders through the unit/order layer;
 - headless damage and item commands;
+- a deterministic combat replay mirror (`script_combat_replay`) that ticks the
+  same scaled-duel scenario in C++ and Lua and compares state/hash plus golden
+  final values;
 - no weapon/device fire or equip commands.
 
 **Missing:**

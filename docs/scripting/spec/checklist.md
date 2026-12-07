@@ -164,7 +164,7 @@ Rules:
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[~]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact` + `rules/bullets.lua`; engine effects remain C++ | `script_bullet_shadow` | 3/5 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
-| PLR-11 | Combat replay and golden scenarios | `[ ]` | none | replay harness | planned | 5 |
+| PLR-11 | Combat replay and golden scenarios | `[~]` | none | deterministic C++/Lua duel mirror in `script_combat_replay` | `script_combat_replay` | 5 |
 | PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
 
 ## H. Dialogs
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **90 done**, **33 partial**, **60
+At the snapshot date the checklist has **90 done**, **34 partial**, **59
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

@@ -1342,6 +1342,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::WeaponAllert` + `rules/weapons.lua`: `VangerUnit::GetAllert`
   сравнение armor/energy и скорострельности; `script_combat_shadow`;
   target selection loop остаётся C++.
+- [x] `script_combat_replay`: deterministic C++/Lua дуэль по тикам с
+  hash-сверкой, golden final values и повторным прогоном; остальные боевые
+  сценарии остаются.
 - [x] `core::DecideCaravanEscave`/`DecideCaravanSpot` + `universe/vanger.lua`:
   решения caravan/ranger/thief, thief-event броски и пропуск их для thief;
   `script_vanger_shadow`; gamer/tabutask/killer state machines остаются C++.
