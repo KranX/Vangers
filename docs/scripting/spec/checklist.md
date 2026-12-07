@@ -175,7 +175,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection and session-start level/solid/empty flags | `script_diagen_shadow` | 5/6 |
-| DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` | `script_dialog_shadow`, `script_diagen_shadow` | 5/6 |
+| DLG-02 | Mood/condition/effect rules | `[x]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` command-effect evaluator (`diagen.apply_command`) with event/action results | `script_dialog_shadow`, `script_diagen_shadow` | 6/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
 | DLG-05 | Snapshot tests for seed/state and localization | `[x]` | none | seeded dialog snapshot over answer/variant/phrase/cell rules with FNV-1a text hash | `script_diagen_snapshot` | 6 |
@@ -285,7 +285,7 @@ Rules:
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
 | TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
-| TEST-11 | CI runs Lua/headless/replay suites | `[~]` | Windows CTest | full CI | partial | 1/7 |
+| TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
 
 ## Q. Out of scope

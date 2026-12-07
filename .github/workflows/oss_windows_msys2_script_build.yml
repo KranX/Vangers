@@ -12,11 +12,13 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
       - windows_scripts
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:

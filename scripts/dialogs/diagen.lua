@@ -380,6 +380,156 @@ function diagen.decrease_fury_level(level)
 	return level
 end
 
+-- Dialog CMD effect evaluation. The caller supplies the mutable dialog state
+-- (statuses, luck, credits, fury, wait, game ratings) and receives a copy plus
+-- host action names; engine event delivery stays in the caller.
+local command_effects = {
+	continue = function(state, actions)
+		state.continue_count = (state.continue_count or 0) + 1
+	end,
+	clear = function(state)
+		state.clear = true
+	end,
+	ePromotion = function(state)
+		state.eStatus = state.eStatus + 1
+	end,
+	bPromotion = function(state)
+		state.bStatus = state.bStatus + 1
+	end,
+	sPromotion = function(state)
+		state.sStatus = state.sStatus + 1
+	end,
+	bDegradation = function(state, actions)
+		local plan = vangers.dialogs.diagen.degrade_status(state.bStatus)
+		state.bStatus = plan.status
+		if plan.luck_delta ~= 0 then
+			state.luck = state.luck + plan.luck_delta
+			actions[#actions + 1] = "luck:" .. plan.luck_delta
+		end
+		if plan.reset_game_results then
+			state.game_ker_result = 0
+			state.game_pip_result = 0
+		end
+	end,
+	fury_level_increase = function(state)
+		state.fury = vangers.dialogs.diagen.increase_fury_level(state.fury)
+	end,
+	fury_level_decrease = function(state)
+		state.fury = vangers.dialogs.diagen.decrease_fury_level(state.fury)
+	end,
+	elr_waiting_decrease = function(state)
+		state.race_wait = vangers.dialogs.diagen.scale_race_wait(state.race_wait)
+	end,
+	elp_prize_gift = function(state)
+		state.credits = vangers.dialogs.diagen.apply_credit_delta(state.credits, 3000)
+	end,
+	bbr_prize_gift = function(state)
+		state.credits = vangers.dialogs.diagen.apply_credit_delta(state.credits, 5000)
+	end,
+	penalty1000 = function(state)
+		state.credits = vangers.dialogs.diagen.apply_credit_delta(state.credits, -1000)
+	end,
+	penalty10000 = function(state)
+		state.credits = vangers.dialogs.diagen.apply_credit_delta(state.credits, -10000)
+	end,
+	zeroCash = function(state)
+		state.credits = vangers.dialogs.diagen.cap_credits(state.credits, 600)
+	end,
+	makeWeezyk = function(state)
+		state.zStatus = vangers.dialogs.diagen.weezyk_status(true)
+	end,
+	registerWeezyk = function(state)
+		state.zStatus = vangers.dialogs.diagen.weezyk_status(false)
+	end,
+	comingOzero = function(state)
+		state.coming_counter_zero = true
+	end,
+	zeroKERrating = function(state)
+		state.game_ker_result = 0
+	end,
+	zeroPIPrating = function(state)
+		state.game_pip_result = 0
+	end,
+	Rubeecation = function(state)
+		state.rubeecated = true
+	end,
+}
+
+local command_actions = {
+	abort = "kick_out_from_escave",
+	quit = "abort_escave_session",
+	block = "block_shop",
+	unblock = "unblock_shop",
+	expropriation = "expropriation",
+	LampassoTHE_END = "lampasso_the_end",
+	key2glorx_gift = "world_link:0:1",
+	key2necross_gift = "world_link:1:2",
+	key2xplo_gift = "world_link:1:3",
+	key2weexow_gift = "world_link:0:6",
+	key2boozeena_gift = "world_link:2:5",
+	key2khox_gift = "world_link:1:4",
+	key2arkaznoy_gift = "world_link:2:9",
+	key2threall_gift = "world_link:3:8",
+	transition2V = "transition:VigBoo",
+	transition2L = "transition:Lampasso",
+	transition2O = "transition:Ogorod",
+	transition2B = "transition:B-Zone",
+	change2raffa = "change_to_raffa",
+	acceptRubbox = "accept_rubbox",
+	addRubbox = "add_rubbox",
+	addProtractorKill = "add_protractor_kill",
+	addMessiahKill = "add_messiah_kill",
+	openH00 = "open_crypt:0:0",
+	openH01 = "open_crypt:0:1",
+	openH10 = "open_crypt:1:0",
+	openH11 = "open_crypt:1:1",
+	zeroBoorawchick = "zero_boorawchick",
+	zeroArkaznoy = "zero_arkaznoy",
+}
+
+-- Sorted list used by tests and docs.
+diagen.command_names = {}
+for name in pairs(command_effects) do
+	diagen.command_names[#diagen.command_names + 1] = name
+end
+for name in pairs(command_actions) do
+	diagen.command_names[#diagen.command_names + 1] = name
+end
+table.sort(diagen.command_names)
+
+-- Applies one dialog CMD by name. Returns nil plus an error for an unknown
+-- command; otherwise returns {state = copy, actions = {...}}.
+function diagen.apply_command(name, state)
+	assert(type(name) == "string", "command name must be a string")
+	assert(type(state) == "table", "command state must be a table")
+	local next_state = {
+		eStatus = state.eStatus or 0,
+		bStatus = state.bStatus or 0,
+		sStatus = state.sStatus or 0,
+		zStatus = state.zStatus or 0,
+		luck = state.luck or 0,
+		credits = state.credits or 0,
+		fury = state.fury or 0,
+		race_wait = state.race_wait or 0,
+		game_ker_result = state.game_ker_result or 0,
+		game_pip_result = state.game_pip_result or 0,
+		continue_count = state.continue_count or 0,
+		clear = state.clear or false,
+		coming_counter_zero = state.coming_counter_zero or false,
+		rubeecated = state.rubeecated or false,
+	}
+	local actions = {}
+	local effect = command_effects[name]
+	if effect then
+		effect(next_state, actions)
+	elseif command_actions[name] then
+		actions[#actions + 1] = command_actions[name]
+	else
+		return nil, "unknown dialog command: " .. name
+	end
+	return { state = next_state, actions = actions }
+end
+
 -- dgCell::isACCESS/expressACCESS boolean composition. `tokens` is a 1-based
 -- array of {kind = "value", value = boolean} or {kind = "open"/"close"/
 -- "and"/"or"}. Returns -1 for an empty program, 0/1 otherwise, or nil plus an

@@ -1677,3 +1677,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `NET-04`/`RPL-02`: deterministic duplicate-session/state-hash regression coverage in `script_live_replay` and cross-domain shadow/replay coverage.
 
 - Correction (audit): rows `RT-15`, `UNI-05`, `UNI-09`, `UNI-12`, `AI-09`, `PLR-10`, `NET-04` and `RPL-02` were returned to their previous status until direct behavior tests exist. The fuzz/GC/docs rows remain complete.
+
+- [x] `TEST-11`: MSYS2 and MSVC workflows now run the full CTest suite on the `refactoring` branch as well as `master`/`alpha`.
+
+- [x] `DLG-02`: `diagen.apply_command` evaluates all dialog CMD state/action effects with shadow coverage.
+- [x] `TEST-11`: CTest CI workflows include the migration branch.

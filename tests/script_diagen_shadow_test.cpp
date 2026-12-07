@@ -950,6 +950,158 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function diagen_apply(name, e, b, s, z, luck, credits, fury, wait, "
+			"ker, pip) local r = vangers.dialogs.diagen.apply_command(name, {"
+			"eStatus=e, bStatus=b, sStatus=s, zStatus=z, luck=luck, "
+			"credits=credits, fury=fury, race_wait=wait, game_ker_result=ker, "
+			"game_pip_result=pip}) "
+			"if not r then diagen_apply_ok = 0 return end "
+			"diagen_apply_ok = 1 "
+			"diagen_e = r.state.eStatus diagen_b = r.state.bStatus "
+			"diagen_s = r.state.sStatus diagen_z = r.state.zStatus "
+			"diagen_luck = r.state.luck diagen_credits = r.state.credits "
+			"diagen_fury = r.state.fury diagen_wait = r.state.race_wait "
+			"diagen_ker = r.state.game_ker_result diagen_pip = r.state.game_pip_result "
+			"diagen_continue = r.state.continue_count "
+			"diagen_clear = r.state.clear and 1 or 0 "
+			"diagen_coming = r.state.coming_counter_zero and 1 or 0 "
+			"diagen_rube = r.state.rubeecated and 1 or 0 "
+			"diagen_action = r.actions[1] or '' end",
+			"diagen command wrapper",
+			&error
+		),
+		"define diagen command wrapper",
+		error
+	);
+
+	const char *promotions[] = {"ePromotion", "bPromotion", "sPromotion"};
+	for (int index = 0; index < 3; ++index) {
+		const std::string call = "diagen_apply('" + std::string(promotions[index]) +
+			"', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)";
+		if (!engine.LoadString(call, "diagen promotion", &error)) {
+			continue;
+		}
+		double e = 0;
+		double b = 0;
+		double s = 0;
+		if (!Eval(engine, "diagen_e", &e, &error) ||
+			!Eval(engine, "diagen_b", &b, &error) ||
+			!Eval(engine, "diagen_s", &s, &error)) {
+			continue;
+		}
+		const int expected = core::PromoteDialogStatus(index + 1);
+		Check(
+			(index == 0 ? e : index == 1 ? b : s) == expected,
+			"dialog promotion effect " + call
+		);
+	}
+
+	for (int status : {-1, 0, 1, 5}) {
+		const core::DialogDegrade expected = core::DegradeDialogStatus(status);
+		const std::string call = "diagen_apply('bDegradation', 0, " +
+			std::to_string(status) + ", 0, 0, 7, 100, 3, 300, 8, 9)";
+		if (!engine.LoadString(call, "diagen degrade", &error)) {
+			continue;
+		}
+		double b = 0;
+		double luck = 0;
+		double ker = 0;
+		double pip = 0;
+		if (!Eval(engine, "diagen_b", &b, &error) ||
+			!Eval(engine, "diagen_luck", &luck, &error) ||
+			!Eval(engine, "diagen_ker", &ker, &error) ||
+			!Eval(engine, "diagen_pip", &pip, &error)) {
+			continue;
+		}
+		Check(
+			b == expected.status && luck == 7 + expected.luck_delta &&
+				(expected.reset_game_results ? ker == 0 && pip == 0 : true),
+			"dialog degradation effect " + call
+		);
+	}
+
+	struct StatusCase {
+		const char *call;
+		const char *field;
+		double expected;
+	};
+	const StatusCase status_cases[] = {
+		{"diagen_apply('makeWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", "diagen_z",
+		 static_cast<double>(core::DialogWeezykStatus(true))},
+		{"diagen_apply('registerWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", "diagen_z",
+		 static_cast<double>(core::DialogWeezykStatus(false))},
+		{"diagen_apply('elr_waiting_decrease', 0, 0, 0, 0, 0, 0, 0, 300, 0, 0)",
+		 "diagen_wait", static_cast<double>(core::ScaleDialogRaceWait(300))},
+		{"diagen_apply('elp_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)",
+		 "diagen_credits", 3010},
+		{"diagen_apply('bbr_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)",
+		 "diagen_credits", 5010},
+		{"diagen_apply('penalty1000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)",
+		 "diagen_credits", 0},
+		{"diagen_apply('penalty10000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)",
+		 "diagen_credits", 0},
+		{"diagen_apply('zeroCash', 0, 0, 0, 0, 0, 900, 0, 0, 0, 0)",
+		 "diagen_credits", 600},
+		{"diagen_apply('fury_level_increase', 0, 0, 0, 0, 0, 0, 3, 0, 0, 0)",
+		 "diagen_fury", static_cast<double>(core::IncreaseFuryLevel(3))},
+		{"diagen_apply('fury_level_decrease', 0, 0, 0, 0, 0, 0, 3, 0, 0, 0)",
+		 "diagen_fury", static_cast<double>(core::DecreaseFuryLevel(3))},
+	};
+	for (const StatusCase &entry : status_cases) {
+		if (!engine.LoadString(entry.call, "diagen status", &error)) {
+			Check(false, "run " + std::string(entry.call), error);
+			continue;
+		}
+		double actual = 0;
+		if (Eval(engine, entry.field, &actual, &error)) {
+			Check(actual == entry.expected, "dialog status effect " + std::string(entry.call));
+		}
+	}
+
+	const std::string action_calls[][2] = {
+		{"abort", "kick_out_from_escave"},
+		{"quit", "abort_escave_session"},
+		{"block", "block_shop"},
+		{"unblock", "unblock_shop"},
+		{"key2glorx_gift", "world_link:0:1"},
+		{"transition2V", "transition:VigBoo"},
+	};
+	for (const auto &entry : action_calls) {
+		const std::string call = "diagen_apply('" + std::string(entry[0]) +
+			"', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)";
+		if (!engine.LoadString(call, "diagen action", &error)) {
+			continue;
+		}
+		double ok = 0;
+		double match = 0;
+		if (!Eval(engine, "diagen_apply_ok", &ok, &error) ||
+			!Eval(
+				engine,
+				"(diagen_action == '" + std::string(entry[1]) + "' and 1 or 0)",
+				&match,
+				&error
+			)) {
+			continue;
+		}
+		Check(ok == 1.0 && match == 1.0, "dialog action effect " + call);
+	}
+
+	Check(
+		engine.LoadString(
+			"diagen_apply('unknownCommand', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)",
+			"diagen unknown",
+			&error
+		),
+		"run unknown dialog command",
+		error
+	);
+	double unknown_ok = 1;
+	if (Eval(engine, "diagen_apply_ok", &unknown_ok, &error)) {
+		Check(unknown_ok == 0, "unknown dialog command fails");
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

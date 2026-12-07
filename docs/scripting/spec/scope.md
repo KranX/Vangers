@@ -643,11 +643,12 @@ branch, not the desired end state.
   `core::EvaluateDialogAccess` and the same Lua module;
 - the CYCLE_EXIST condition shared by `core::DialogCycleExists` and the same
   Lua module;
-- dialog command effects (status promotion/degradation, luck penalty, weezyk
-  level, race wait scaling, credit gifts/penalties/cap, fury level) shared by
-  the `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/
-  `ApplyDialogCreditDelta`/`CapDialogCredits`/`IncreaseFuryLevel` helpers and
-  the same Lua module;
+- dialog command-effect evaluation (status promotion/degradation, luck penalty,
+  weezyk level, race wait scaling, credit gifts/penalties/cap, fury level,
+  world-link/crypt/transition actions) shared by
+  `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/
+  `ApplyDialogCreditDelta`/`CapDialogCredits`/`IncreaseFuryLevel` and
+  `diagen.apply_command`;
 - a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
   an FNV-1a text hash (`script_diagen_snapshot`).
 
