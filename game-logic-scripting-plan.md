@@ -1390,6 +1390,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `universe/vanger.lua`: подготовка goNewEscave (killer→caravan RND(10)),
   same-world/route/wait для killer и выбор мира после destroy;
   `script_vanger_shadow`; buildWay/order/items остаются C++.
+- [x] `core::AdvanceEmuStep`/`CheckEmuArrival` + `universe/vanger.lua`:
+  off-screen шаг к цели с RND(2)/RND(5) и arrival snap для spot/escave/
+  passage/corn/kill/cirt; `script_vanger_shadow`; Event/order-переходы C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.

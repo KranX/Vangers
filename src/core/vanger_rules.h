@@ -202,6 +202,75 @@ int ChooseRespawnWorld(
 	bool world2_unavailable
 );
 
+struct EmuPosition {
+	int x = 0;
+	int y = 0;
+};
+
+// uvsVanger::emuStep. Moves one off-screen step toward the target. The caller
+// supplies the legacy RND stream: RND(2) then RND(5) are only requested when
+// the target row differs.
+template <typename Roll>
+EmuPosition AdvanceEmuStep(int x, int y, int target_x, int target_y, int speed, Roll roll) {
+	if (target_y > y) {
+		const int dy = speed + roll(2);
+		const int dx = roll(5) - 2;
+		return {x + dx, y + dy};
+	}
+	if (target_y < y) {
+		const int dy = speed + roll(2);
+		const int dx = roll(5) - 2;
+		return {x + dx, y - dy};
+	}
+	if (target_x > x) {
+		return {x + 1, y};
+	}
+	if (target_x < x) {
+		return {x - 1, y};
+	}
+	return {x, y};
+}
+
+enum class EmuOrderEvent {
+	GoSpot,
+	GoEscave,
+	GoPassage,
+	GoCorn,
+	GoKill,
+	GoCirt,
+	Other,
+};
+
+enum class EmuArrivalKind {
+	None,
+	CirtAim,
+	Spot,
+	Escave,
+	Passage,
+	Corn,
+	Kill,
+	Invalid,
+};
+
+struct EmuArrival {
+	EmuArrivalKind kind = EmuArrivalKind::None;
+	int x = 0;
+	int y = 0;
+};
+
+// uvsVanger::emuCheck arrival snap. The returned position already includes the
+// legacy row snap; column is snapped only for a full target arrival. `Invalid`
+// mirrors the legacy "arrival to never" abort.
+EmuArrival CheckEmuArrival(
+	int x,
+	int y,
+	int target_x,
+	int target_y,
+	EmuOrderEvent event,
+	int speed_max,
+	int cirt_radius
+);
+
 // Jump into a world whose color stage is unavailable: reassign the mech color
 // to 3 and turn bunch slaves into rangers, except player slaves.
 struct JumpColorDecision {

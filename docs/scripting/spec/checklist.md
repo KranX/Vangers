@@ -112,7 +112,7 @@ Rules:
 | UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase and jump color/shape reassignment in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
-| UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*` | `core_universe`, `script_headless`, `script_live_session` | 4/5 |
+| UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*`; emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `core_universe`, `script_headless`, `script_live_session`, `script_vanger_shadow` | 4/5 |
 
 ## E. Economy, shops and quests
 
@@ -141,7 +141,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
-| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach and respawn world in `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
+| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach and respawn world in `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld`; off-screen emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison in `rules/weapons.lua` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
 | AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |

@@ -454,7 +454,10 @@ branch, not the desired end state.
   sell-move roll, ranger refresh, thief sell-treasure roll, gamer visit);
 - new-escave preparation, killer approach and respawn-world selection shared by
   `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld` and
-  `scripts/universe/vanger.lua`.
+  `scripts/universe/vanger.lua`;
+- off-screen emu movement and arrival snaps shared by
+  `core::AdvanceEmuStep`/`CheckEmuArrival` and `scripts/universe/vanger.lua`,
+  with caller-side RND(2)/RND(5) short-circuits.
 
 **Missing:**
 

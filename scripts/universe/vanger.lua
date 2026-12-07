@@ -399,3 +399,91 @@ function vanger.respawn_world(roll3, unavailable)
 	end
 	return roll3
 end
+
+-- uvsVanger::emuStep: one off-screen step toward the target. `roll(n)` must
+-- return the legacy RND(n) value; RND(2) and RND(5) are only requested when
+-- the target row differs.
+function vanger.emu_step(x, y, target_x, target_y, speed, roll)
+	assert(math.type(x) == "integer", "x must be an integer")
+	assert(math.type(y) == "integer", "y must be an integer")
+	assert(math.type(target_x) == "integer", "target_x must be an integer")
+	assert(math.type(target_y) == "integer", "target_y must be an integer")
+	assert(math.type(speed) == "integer", "speed must be an integer")
+	assert(type(roll) == "function", "roll must be a function")
+
+	if target_y > y then
+		local dy = speed + roll(2)
+		local dx = roll(5) - 2
+		return { x = x + dx, y = y + dy }
+	elseif target_y < y then
+		local dy = speed + roll(2)
+		local dx = roll(5) - 2
+		return { x = x + dx, y = y - dy }
+	elseif target_x > x then
+		return { x = x + 1, y = y }
+	elseif target_x < x then
+		return { x = x - 1, y = y }
+	end
+	return { x = x, y = y }
+end
+
+vanger.emu_order_event = {
+	go_spot = "go_spot",
+	go_escave = "go_escave",
+	go_passage = "go_passage",
+	go_corn = "go_corn",
+	go_kill = "go_kill",
+	go_cirt = "go_cirt",
+	other = "other",
+}
+
+vanger.emu_arrival_kind = {
+	none = "none",
+	cirt_aim = "cirt_aim",
+	spot = "spot",
+	escave = "escave",
+	passage = "passage",
+	corn = "corn",
+	kill = "kill",
+	invalid = "invalid",
+}
+
+-- uvsVanger::emuCheck arrival snap. The returned position already includes the
+-- legacy row snap; column is snapped only for a full target arrival. `invalid`
+-- mirrors the legacy "arrival to never" abort.
+function vanger.emu_arrival(x, y, target_x, target_y, event, speed_max, cirt_radius)
+	assert(math.type(x) == "integer", "x must be an integer")
+	assert(math.type(y) == "integer", "y must be an integer")
+	assert(math.type(target_x) == "integer", "target_x must be an integer")
+	assert(math.type(target_y) == "integer", "target_y must be an integer")
+	assert(type(event) == "string", "event must be a string")
+	assert(math.type(speed_max) == "integer", "speed_max must be an integer")
+	assert(math.type(cirt_radius) == "integer", "cirt_radius must be an integer")
+
+	local kind = vanger.emu_arrival_kind
+	if math.abs(target_y - y) > speed_max then
+		return { kind = kind.none, x = x, y = y }
+	end
+	y = target_y
+	if event == vanger.emu_order_event.go_cirt and
+		math.abs(target_x - x) <= math.floor(cirt_radius / 2) then
+		return { kind = kind.cirt_aim, x = x, y = y }
+	end
+	if math.abs(target_x - x) > speed_max then
+		return { kind = kind.none, x = x, y = y }
+	end
+	x = target_x
+	y = target_y
+	if event == vanger.emu_order_event.go_spot then
+		return { kind = kind.spot, x = x, y = y }
+	elseif event == vanger.emu_order_event.go_escave then
+		return { kind = kind.escave, x = x, y = y }
+	elseif event == vanger.emu_order_event.go_passage then
+		return { kind = kind.passage, x = x, y = y }
+	elseif event == vanger.emu_order_event.go_corn then
+		return { kind = kind.corn, x = x, y = y }
+	elseif event == vanger.emu_order_event.go_kill then
+		return { kind = kind.kill, x = x, y = y }
+	end
+	return { kind = kind.invalid, x = x, y = y }
+end

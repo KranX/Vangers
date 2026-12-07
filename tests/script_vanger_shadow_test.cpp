@@ -214,6 +214,50 @@ const char *KillerApproachName(vangers::core::KillerApproach approach) {
 	return "?";
 }
 
+const char *EmuEventName(vangers::core::EmuOrderEvent event) {
+	using vangers::core::EmuOrderEvent;
+	switch (event) {
+	case EmuOrderEvent::GoSpot:
+		return "go_spot";
+	case EmuOrderEvent::GoEscave:
+		return "go_escave";
+	case EmuOrderEvent::GoPassage:
+		return "go_passage";
+	case EmuOrderEvent::GoCorn:
+		return "go_corn";
+	case EmuOrderEvent::GoKill:
+		return "go_kill";
+	case EmuOrderEvent::GoCirt:
+		return "go_cirt";
+	case EmuOrderEvent::Other:
+		return "other";
+	}
+	return "?";
+}
+
+const char *EmuArrivalName(vangers::core::EmuArrivalKind kind) {
+	using vangers::core::EmuArrivalKind;
+	switch (kind) {
+	case EmuArrivalKind::None:
+		return "none";
+	case EmuArrivalKind::CirtAim:
+		return "cirt_aim";
+	case EmuArrivalKind::Spot:
+		return "spot";
+	case EmuArrivalKind::Escave:
+		return "escave";
+	case EmuArrivalKind::Passage:
+		return "passage";
+	case EmuArrivalKind::Corn:
+		return "corn";
+	case EmuArrivalKind::Kill:
+		return "kill";
+	case EmuArrivalKind::Invalid:
+		return "invalid";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -274,7 +318,20 @@ int main() {
 			"same_world, target_main_world) end "
 			"function vanger_respawn(roll3, u0, u1, u2) "
 			"vanger_respawn_index = vangers.universe.vanger.respawn_world("
-			"roll3, {u0, u1, u2}) end",
+			"roll3, {u0, u1, u2}) end "
+			"function vanger_emu_step(x, y, tx, ty, speed, rolls, expected_log) "
+			"vanger_roll_log = '' local index = 0 "
+			"local p = vangers.universe.vanger.emu_step(x, y, tx, ty, speed, "
+			"function(n) index = index + 1 "
+			"vanger_roll_log = vanger_roll_log .. tostring(n) .. ',' "
+			"return rolls[index] or 0 end) "
+			"vanger_emu_x = p.x vanger_emu_y = p.y "
+			"vanger_roll_ok = (vanger_roll_log == expected_log) and 1 or 0 end "
+			"function vanger_emu_arrival(x, y, tx, ty, event, speed_max, cirt_radius) "
+			"local a = vangers.universe.vanger.emu_arrival("
+			"x, y, tx, ty, event, speed_max, cirt_radius) "
+			"vanger_arrival_kind = a.kind vanger_arrival_x = a.x "
+			"vanger_arrival_y = a.y end",
 			"vanger wrapper",
 			&error
 		),
@@ -608,6 +665,123 @@ int main() {
 				std::to_string(static_cast<int>(actual)) + " != " +
 					std::to_string(expected)
 			);
+		}
+	}
+
+	const int emu_rolls[2] = {1, 3};
+	for (int x = -2; x <= 2; ++x) {
+		for (int y = -2; y <= 2; ++y) {
+			for (int target_x = -2; target_x <= 2; ++target_x) {
+				for (int target_y = -2; target_y <= 2; ++target_y) {
+					for (int speed = 1; speed <= 3; ++speed) {
+						std::string log;
+						int roll_index = 0;
+						const core::EmuPosition expected = core::AdvanceEmuStep(
+							x,
+							y,
+							target_x,
+							target_y,
+							speed,
+							[&log, &roll_index, &emu_rolls](int n) {
+								log += std::to_string(n) + ",";
+								const int value =
+									roll_index < 2 ? emu_rolls[roll_index] : 0;
+								++roll_index;
+								return value;
+							}
+						);
+						const std::string call = "vanger_emu_step(" + std::to_string(x) +
+							", " + std::to_string(y) + ", " + std::to_string(target_x) +
+							", " + std::to_string(target_y) + ", " + std::to_string(speed) +
+							", {1,3}, \"" + log + "\")";
+						if (!engine.LoadString(call, "vanger emu step", &error)) {
+							Check(false, "call " + call, error);
+							continue;
+						}
+						double actual_x = 0;
+						double actual_y = 0;
+						double roll_ok = 0;
+						if (!Eval(engine, "vanger_emu_x", &actual_x, &error) ||
+							!Eval(engine, "vanger_emu_y", &actual_y, &error) ||
+							!Eval(engine, "vanger_roll_ok", &roll_ok, &error)) {
+							continue;
+						}
+						Check(
+							actual_x == expected.x && actual_y == expected.y &&
+								roll_ok != 0.0,
+							"emu step shadow " + call,
+							std::to_string(static_cast<int>(actual_x)) + "," +
+								std::to_string(static_cast<int>(actual_y)) + " != " +
+								std::to_string(expected.x) + "," +
+								std::to_string(expected.y)
+						);
+					}
+				}
+			}
+		}
+	}
+
+	const core::EmuOrderEvent emu_events[] = {
+		core::EmuOrderEvent::GoSpot,
+		core::EmuOrderEvent::GoEscave,
+		core::EmuOrderEvent::GoPassage,
+		core::EmuOrderEvent::GoCorn,
+		core::EmuOrderEvent::GoKill,
+		core::EmuOrderEvent::GoCirt,
+		core::EmuOrderEvent::Other,
+	};
+	for (int x = -1; x <= 1; ++x) {
+		for (int y = -1; y <= 1; ++y) {
+			for (int target_x = -1; target_x <= 1; ++target_x) {
+				for (int target_y = -1; target_y <= 1; ++target_y) {
+					for (core::EmuOrderEvent event : emu_events) {
+						for (int speed_max = 1; speed_max <= 2; ++speed_max) {
+							for (int cirt_radius : {4, 6}) {
+								const core::EmuArrival expected = core::CheckEmuArrival(
+									x,
+									y,
+									target_x,
+									target_y,
+									event,
+									speed_max,
+									cirt_radius
+								);
+								const std::string call = "vanger_emu_arrival(" +
+									std::to_string(x) + ", " + std::to_string(y) + ", " +
+									std::to_string(target_x) + ", " +
+									std::to_string(target_y) + ", '" +
+									std::string(EmuEventName(event)) + "', " +
+									std::to_string(speed_max) + ", " +
+									std::to_string(cirt_radius) + ")";
+								if (!engine.LoadString(call, "vanger emu arrival", &error)) {
+									Check(false, "call " + call, error);
+									continue;
+								}
+								double kind = 0;
+								double actual_x = 0;
+								double actual_y = 0;
+								if (!Eval(
+										engine,
+										"(vanger_arrival_kind == '" +
+											std::string(EmuArrivalName(expected.kind)) +
+											"' and 1 or 0)",
+										&kind,
+										&error
+									) ||
+									!Eval(engine, "vanger_arrival_x", &actual_x, &error) ||
+									!Eval(engine, "vanger_arrival_y", &actual_y, &error)) {
+									continue;
+								}
+								Check(
+									kind == 1.0 && actual_x == expected.x &&
+										actual_y == expected.y,
+									"emu arrival shadow " + call
+								);
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 

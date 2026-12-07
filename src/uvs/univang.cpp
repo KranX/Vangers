@@ -8076,16 +8076,16 @@ void uvsVanger::emuStep(void) {
 	if (!speed)
 		ErrH.Abort("emuStep dont have speed");
 
-	if (ord->Ptarget->pos_y > pos_y) {
-		pos_y += speed + RND(2);
-		pos_x += RND(5) - 2;
-	} else if (ord->Ptarget->pos_y < pos_y) {
-		pos_y -= speed + RND(2);
-		pos_x += RND(5) - 2;
-	} else if (ord->Ptarget->pos_x > pos_x)
-		pos_x++;
-	else if (ord->Ptarget->pos_x < pos_x)
-		pos_x--;
+	const vangers::core::EmuPosition position = vangers::core::AdvanceEmuStep(
+		pos_x,
+		pos_y,
+		ord->Ptarget->pos_x,
+		ord->Ptarget->pos_y,
+		speed,
+		[](int n) { return RND(n); }
+	);
+	pos_x = position.x;
+	pos_y = position.y;
 }
 
 void uvsVanger::go_to_GAMER(void) {
@@ -8126,6 +8126,25 @@ void uvsVanger::go_to_GAMER(void) {
 	}
 }
 
+static vangers::core::EmuOrderEvent MapEmuEvent(int event) {
+	using vangers::core::EmuOrderEvent;
+	switch (event) {
+	case UVS_EVENT::GO_SPOT:
+		return EmuOrderEvent::GoSpot;
+	case UVS_EVENT::GO_ESCAVE:
+		return EmuOrderEvent::GoEscave;
+	case UVS_EVENT::GO_PASSAGE:
+		return EmuOrderEvent::GoPassage;
+	case UVS_EVENT::GO_CORN:
+		return EmuOrderEvent::GoCorn;
+	case UVS_EVENT::GO_KILL:
+		return EmuOrderEvent::GoKill;
+	case UVS_EVENT::GO_CIRT:
+		return EmuOrderEvent::GoCirt;
+	}
+	return EmuOrderEvent::Other;
+}
+
 void uvsVanger::emuCheck(void) {
 	uvsOrder *ord = orderT;
 
@@ -8133,38 +8152,42 @@ void uvsVanger::emuCheck(void) {
 		go_to_GAMER();
 	}
 
-	if (abs(ord->Ptarget->pos_y - pos_y) <= V_SPEED_MAX) {
-		pos_y = ord->Ptarget->pos_y;
+	const vangers::core::EmuArrival arrival = vangers::core::CheckEmuArrival(
+		pos_x,
+		pos_y,
+		ord->Ptarget->pos_x,
+		ord->Ptarget->pos_y,
+		MapEmuEvent(ord->event),
+		V_SPEED_MAX,
+		V_CIRT_R
+	);
+	pos_x = arrival.x;
+	pos_y = arrival.y;
 
-		if ((ord->event == UVS_EVENT::GO_CIRT) &&
-			(abs(ord->Ptarget->pos_x - pos_x) <= V_CIRT_R / 2)) {
-			Event(UVS_EVENT::AIM_ARRIVAL);
-		} else if (abs(ord->Ptarget->pos_x - pos_x) <= V_SPEED_MAX) {
-			pos_x = ord->Ptarget->pos_x;
-			pos_y = ord->Ptarget->pos_y;
-			switch (ord->event) {
-			case UVS_EVENT::GO_SPOT:
-				Pspot = (uvsSpot *)(orderT->Ptarget);
-				Event(UVS_EVENT::SPOT_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_ESCAVE:
-				Pescave = (uvsEscave *)(orderT->Ptarget);
-				Event(UVS_EVENT::ESCAVE_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_PASSAGE:
-				// Ppassage = (uvsPassage*)( orderT -> Ptarget);
-				Event(UVS_EVENT::PASSAGE_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_CORN:
-				break;
-			case UVS_EVENT::GO_KILL:
-				break;
-			default:
-				ErrH.Abort("emuCheck arrival to never.");
-				break;
-			} //  end switch
-		} //  end if
-	} //  end if
+	switch (arrival.kind) {
+	case vangers::core::EmuArrivalKind::None:
+		break;
+	case vangers::core::EmuArrivalKind::CirtAim:
+		Event(UVS_EVENT::AIM_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Spot:
+		Pspot = (uvsSpot *)(orderT->Ptarget);
+		Event(UVS_EVENT::SPOT_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Escave:
+		Pescave = (uvsEscave *)(orderT->Ptarget);
+		Event(UVS_EVENT::ESCAVE_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Passage:
+		Event(UVS_EVENT::PASSAGE_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Corn:
+	case vangers::core::EmuArrivalKind::Kill:
+		break;
+	case vangers::core::EmuArrivalKind::Invalid:
+		ErrH.Abort("emuCheck arrival to never.");
+		break;
+	}
 }
 
 int lastMechos;

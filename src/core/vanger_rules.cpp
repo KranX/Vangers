@@ -1,5 +1,7 @@
 #include "vanger_rules.h"
 
+#include <cstdlib>
+
 namespace vangers::core {
 
 namespace {
@@ -225,6 +227,43 @@ int ChooseRespawnWorld(
 		}
 	}
 	return roll3;
+}
+
+EmuArrival CheckEmuArrival(
+	int x,
+	int y,
+	int target_x,
+	int target_y,
+	EmuOrderEvent event,
+	int speed_max,
+	int cirt_radius
+) {
+	if (std::abs(target_y - y) > speed_max) {
+		return {EmuArrivalKind::None, x, y};
+	}
+	y = target_y;
+	if (event == EmuOrderEvent::GoCirt && std::abs(target_x - x) <= cirt_radius / 2) {
+		return {EmuArrivalKind::CirtAim, x, y};
+	}
+	if (std::abs(target_x - x) > speed_max) {
+		return {EmuArrivalKind::None, x, y};
+	}
+	x = target_x;
+	y = target_y;
+	switch (event) {
+	case EmuOrderEvent::GoSpot:
+		return {EmuArrivalKind::Spot, x, y};
+	case EmuOrderEvent::GoEscave:
+		return {EmuArrivalKind::Escave, x, y};
+	case EmuOrderEvent::GoPassage:
+		return {EmuArrivalKind::Passage, x, y};
+	case EmuOrderEvent::GoCorn:
+		return {EmuArrivalKind::Corn, x, y};
+	case EmuOrderEvent::GoKill:
+		return {EmuArrivalKind::Kill, x, y};
+	default:
+		return {EmuArrivalKind::Invalid, x, y};
+	}
 }
 
 JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape) {
