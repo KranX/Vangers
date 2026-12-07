@@ -61,3 +61,12 @@ function world.passenger_wait(wait, roll5_zero, roll3_zero)
 	end
 	return wait
 end
+
+-- uvsEscave::QuantChange marks a mech as used when its type is at most
+-- main_half + counter.
+function world.mech_usable_for_quest(mech_type, counter, main_half)
+	assert(math.type(mech_type) == "integer", "mech_type must be an integer")
+	assert(math.type(counter) == "integer", "counter must be an integer")
+	assert(math.type(main_half) == "integer", "main_half must be an integer")
+	return mech_type <= main_half + counter
+end

@@ -53,7 +53,10 @@ int main() {
 			"world_cirt_value = vangers.universe.world.cirt_chase(harvest, "
 			"dolly_world, caught, killers, roll) end "
 			"function world_wait(wait, roll5, roll3) world_wait_value = "
-			"vangers.universe.world.passenger_wait(wait, roll5, roll3) end",
+			"vangers.universe.world.passenger_wait(wait, roll5, roll3) end; "
+			"function world_mech(mech_type, counter, half) world_mech_ok = "
+			"vangers.universe.world.mech_usable_for_quest(mech_type, counter, half) "
+			"and 1 or 0 end",
 			"world wrappers",
 			&error
 		),
@@ -156,6 +159,25 @@ int main() {
 					"passenger wait shadow " + call,
 					std::to_string(actual) + " != " + std::to_string(expected)
 				);
+			}
+		}
+	}
+
+	for (int mech_type = -2; mech_type <= 10; ++mech_type) {
+		for (int counter = -2; counter <= 5; ++counter) {
+			for (int half : {0, 2, 5}) {
+				const bool expected = core::MechUsableForQuest(mech_type, counter, half);
+				const std::string call = "world_mech(" + std::to_string(mech_type) + ", " +
+					std::to_string(counter) + ", " + std::to_string(half) + ")";
+				if (!engine.LoadString(call, "world mech", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "world_mech_ok", &actual, &error)) {
+					continue;
+				}
+				Check((actual != 0.0) == expected, "mech usable shadow " + call);
 			}
 		}
 	}

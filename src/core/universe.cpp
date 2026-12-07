@@ -277,6 +277,10 @@ FlyFarmerQuantDecision DecideFlyFarmerQuant(
 	return decision;
 }
 
+bool MechUsableForQuest(int mech_type, int counter, int main_half) {
+	return mech_type <= main_half + counter;
+}
+
 int CornStackAmount(int current, int roll) {
 	int amount = current + roll + 1;
 	if (amount > 10) {

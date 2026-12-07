@@ -383,7 +383,7 @@ to the Lua path. The current examples are:
 - `scripts/universe/fly_farmer.lua` — fly farmer lifetime, corn stack,
   recipient rules and post-move grow/remove/speed decisions;
 - `scripts/universe/world.lua` — ChainMap route-hop decoding, cirt chase
-  decisions and town passenger-wait updates;
+  decisions, town passenger-wait updates and escave mech-availability marks;
 - `scripts/universe/vanger.lua` — vanger event action/status/timer table,
   bunch-slave and caravan/ranger/thief escave/spot sleep decisions.
 

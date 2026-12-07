@@ -1314,6 +1314,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ShopWeaponRestock`/`ShopAmmoRestockCount` + `universe/shop.lua`:
   автоматический ресток оружия (RND(3)) и патронов (4+RND(10));
   `script_shop_shadow`; добавление item-объектов остаётся C++.
+- [x] `core::MechUsableForQuest` + `universe/world.lua`: escave-пометка
+  USES по `type <= MAX_MECHOS_MAIN/2 + counter`; `script_world_shadow`;
+  остальной escave state machine остаётся C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.

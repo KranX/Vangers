@@ -373,7 +373,9 @@ branch, not the desired end state.
 - cult-game entry eligibility (goods counts, race total cap, town match)
   shared by `core::CanStartCultGame` and `scripts/universe/bunch.lua`, plus the
   forward next-game stage scan (`core::NextGameStage`) and real-hunter start
-  with start-goods handoff (`core::DecideRealHunter`).
+  with start-goods handoff (`core::DecideRealHunter`);
+- escave mech-availability marks shared by `core::MechUsableForQuest` and
+  `scripts/universe/world.lua`.
 
 **Missing:**
 

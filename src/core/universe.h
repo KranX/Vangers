@@ -262,6 +262,10 @@ int AdvancePassengerWait(int wait, Roll roll) {
 	return wait;
 }
 
+// uvsEscave::QuantChange marks a mech as used when its type is at most
+// MAX_MECHOS_MAIN/2 + counter.
+bool MechUsableForQuest(int mech_type, int counter, int main_half);
+
 // Adds roll+1 and caps a carried corn stack at 10.
 int CornStackAmount(int current, int roll);
 

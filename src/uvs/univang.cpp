@@ -3816,9 +3816,10 @@ void uvsBunch::QuantCirt(int counter) {
 
 void uvsEscave::QuantChange(int counter) {
 	listElem *pm = Pshop->Pmechos;
+	const int main_half = MAX_MECHOS_MAIN / 2;
 
 	while (pm) {
-		if (((uvsMechos *)pm)->type <= ((MAX_MECHOS_MAIN) / 2 + counter))
+		if (vangers::core::MechUsableForQuest(((uvsMechos *)pm)->type, counter, main_half))
 			((uvsMechos *)pm)->status |= UVS_MECHOS_USED::USES;
 		pm = pm->next;
 	}
