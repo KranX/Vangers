@@ -134,6 +134,8 @@ void LayoutUiRenderer::Stop() {
 	last_wheel_ = 0;
 	empty_slot_label_ = "Empty slot";
 	unnamed_save_label_ = "Unnamed save";
+	on_label_ = "ON";
+	off_label_ = "OFF";
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
@@ -423,6 +425,32 @@ void LayoutUiRenderer::ActivateAction(
 		iSetOptionValue(iFULLSCREEN, payload.enabled ? 1 : 0);
 		XGR_Obj.set_fullscreen(payload.enabled);
 		DecorateLabels();
+	} else if (action == "toggle_tutorial") {
+		iSetOptionValue(iTUTORIAL_ON, iGetOptionValue(iTUTORIAL_ON) == 0 ? 1 : 0);
+		iHandleExtEvent(iEXT_UPDATE_TUTORIAL_MODE);
+		DecorateLabels();
+	} else if (action == "cycle_resolution") {
+		const int value =
+			iGetOptionValue(iSCREEN_RESOLUTION) == 0 ? 1 : 0;
+		iSetOptionValue(iSCREEN_RESOLUTION, value);
+		iSetResolution(value);
+		DecorateLabels();
+	} else if (action == "toggle_fps") {
+		iSetOptionValue(iFPS_60, iGetOptionValue(iFPS_60) == 0 ? 1 : 0);
+		iHandleExtEvent(iEXT_UPDATE_FPS_MODE);
+		DecorateLabels();
+	} else if (action == "toggle_deform") {
+		iSetOptionValue(iDESTR_MODE, iGetOptionValue(iDESTR_MODE) == 0 ? 1 : 0);
+		DecorateLabels();
+	} else if (action == "toggle_keep") {
+		iSetOptionValue(iKEEP_MODE, iGetOptionValue(iKEEP_MODE) == 0 ? 1 : 0);
+		iHandleExtEvent(iEXT_INIT_KEEP_OPTIONS);
+		DecorateLabels();
+	} else if (action == "toggle_fullscreen") {
+		const int value = iGetOptionValue(iFULLSCREEN) == 0 ? 1 : 0;
+		iSetOptionValue(iFULLSCREEN, value);
+		XGR_Obj.set_fullscreen(value != 0);
+		DecorateLabels();
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
 			SetStatus(empty_slot_label_);
@@ -466,6 +494,12 @@ void LayoutUiRenderer::LoadDynamicLabels() {
 	}
 	if (script::LookupUiText(*engine_, "load.unnamed", &text, &error)) {
 		unnamed_save_label_ = settings::utf8_to_cp866(text);
+	}
+	if (script::LookupUiText(*engine_, "graphics.on", &text, &error)) {
+		on_label_ = settings::utf8_to_cp866(text);
+	}
+	if (script::LookupUiText(*engine_, "graphics.off", &text, &error)) {
+		off_label_ = settings::utf8_to_cp866(text);
 	}
 }
 
@@ -522,25 +556,46 @@ void LayoutUiRenderer::RefreshSlots() {
 }
 
 void LayoutUiRenderer::DecorateLabels() {
-	if (screen_.name != "settings") {
+	if (screen_.name == "settings") {
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (widget.kind != "button") {
+				continue;
+			}
+			if (widget.id == "music" || widget.id == "sound") {
+				const bool music = widget.id == "music";
+				const int maximum = std::max(
+					1,
+					iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
+				);
+				const int current =
+					iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+				const int percent =
+					std::min(100, std::max(0, current * 100 / maximum));
+				widget.label += ": " + std::to_string(percent) + "%";
+			} else if (widget.id == "fullscreen") {
+				widget.label += iGetOptionValue(iFULLSCREEN) != 0 ? ": On" : ": Off";
+			}
+		}
 		return;
 	}
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "button") {
-			continue;
-		}
-		if (widget.id == "music" || widget.id == "sound") {
-			const bool music = widget.id == "music";
-			const int maximum = std::max(
-				1,
-				iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
-			);
-			const int current =
-				iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
-			const int percent = std::min(100, std::max(0, current * 100 / maximum));
-			widget.label += ": " + std::to_string(percent) + "%";
-		} else if (widget.id == "fullscreen") {
-			widget.label += iGetOptionValue(iFULLSCREEN) != 0 ? ": On" : ": Off";
+	if (screen_.name == "graphics") {
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (widget.id == "tutorial") {
+				widget.label = iGetOptionValue(iTUTORIAL_ON) != 0 ? on_label_ : off_label_;
+			} else if (widget.id == "resolution") {
+				widget.label = iGetOptionValue(iSCREEN_RESOLUTION) != 0
+					? "1280x720"
+					: "800x600";
+			} else if (widget.id == "fps") {
+				widget.label =
+					iGetOptionValue(iFPS_60) != 0 ? "60" : "20";
+			} else if (widget.id == "deform") {
+				widget.label = iGetOptionValue(iDESTR_MODE) != 0 ? on_label_ : off_label_;
+			} else if (widget.id == "keep") {
+				widget.label = iGetOptionValue(iKEEP_MODE) != 0 ? on_label_ : off_label_;
+			} else if (widget.id == "fullscreen") {
+				widget.label = iGetOptionValue(iFULLSCREEN) != 0 ? on_label_ : off_label_;
+			}
 		}
 	}
 }

@@ -29,8 +29,11 @@ objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
 visually identical to the old one while its geometry and named actions come
 from TOML/Lua.
 
-`Options screen II` and the save-slot list are also layout-driven
-(`scripts/ui/layouts/options.lua`, `load_menu.lua`). The loader shows the real
+`Options screen II`, the graphics options and the save-slot list are also
+layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
+`load_menu.lua`). Graphics keeps the legacy text rows and toggles the same
+option table entries: tutorial prompts, resolution, 20/60 FPS, deformable
+landscape, terrain keeping and fullscreen. The loader shows the real
 `savegame/saveNN.dat` names in the original nine Loading-screen slots
 (`Slot00`..`Slot08`); selecting a slot returns the `load` command with its
 number.
@@ -42,7 +45,6 @@ Screens that are not ported yet are opened through the legacy objects:
 | `new_game` | `TextScreen00` |
 | `multiplayer` | `Multiplayer screen` |
 | `credits` | `Credits screen` |
-| `options.graphics` | `Graphics screen` |
 | `options.sound` | `Sound screen` |
 | `options.controls` | `Controls screen` |
 
@@ -111,9 +113,10 @@ resource directory is present.
 
 ## Known gaps
 
-- Only the main menu, options and save-slot list consume live layouts. Shop,
-  inventory, escave, parameters, dialogs, results, graphics/sound/controls and
-  the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
+- Only the main menu, options, graphics and save-slot list consume live
+  layouts. Shop, inventory, escave, parameters, dialogs, results,
+  sound/controls and the multiplayer/credits pages still use
+  legacy `iScreen`/`actint` drawing.
 - Selection animation is approximated by font scaling; the original
   smooth/rise/hide sequence is not driven by the layout yet.
 - The harness maps 800×600 layout coordinates through the current window scale

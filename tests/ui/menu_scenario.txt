@@ -11,6 +11,18 @@ click 320 180
 wait 1
 screenshot ${OUT}/options.bmp
 dump ${OUT}/options.txt
+click 400 155
+wait 1
+screenshot ${OUT}/graphics.bmp
+dump ${OUT}/graphics.txt
+click 650 70
+wait 1
+dump ${OUT}/graphics_toggle.txt
+click 650 70
+wait 1
+dump ${OUT}/graphics_restore.txt
+key escape
+wait 1
 key escape
 wait 1
 activate open_load

@@ -105,10 +105,26 @@ int main() {
 	Check(Find(options, "graphics") != nullptr, "graphics option");
 	Check(
 		ActivateUiAction(engine, "options", "graphics", payload, &result, &error),
-		"graphics command",
+		"open graphics",
 		error
 	);
-	Check(result.command == "legacy:Graphics screen", "graphics screen", result.command);
+	Check(result.screen == "graphics", "graphics screen", result.screen);
+	UiScreenModel graphics;
+	Check(LoadUiScreen(engine, "graphics", &graphics, &error), "load graphics", error);
+	Check(graphics.widgets.size() == 14, "graphics widget count");
+	Check(Find(graphics, "tutorial") != nullptr, "tutorial option");
+	Check(Find(graphics, "fullscreen") != nullptr, "fullscreen option");
+	Check(
+		ActivateUiAction(engine, "graphics", "toggle_tutorial", payload, &result, &error),
+		"toggle tutorial",
+		error
+	);
+	Check(
+		ActivateUiAction(engine, "graphics", "back", payload, &result, &error),
+		"graphics back",
+		error
+	);
+	Check(result.screen == "options", "graphics back screen", result.screen);
 	Check(
 		ActivateUiAction(engine, "options", "back", payload, &result, &error),
 		"options back",

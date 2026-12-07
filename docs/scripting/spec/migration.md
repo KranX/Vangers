@@ -345,7 +345,7 @@ These are not settled by the current implementation or by this document:
 | server-side scripts | no tracked server source; `vange-rs/bin/server` is an untracked Rust prototype | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | Android/Emscripten smoke | Windows/Linux/macOS CI is green; mobile/wasm not critical now | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | full game-core headless | only a testing use case; `HeadlessWorld` covers current tests | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
-| UI layout | TOML static layout + Lua behavior; `LayoutUiRenderer` is live for main menu, options and save slots over `ivMap`/terrain fonts; remaining screens still hand off to legacy `iScreen` | partial - `INT-09` |
+| UI layout | TOML static layout + Lua behavior; `LayoutUiRenderer` is live for main menu, options, graphics and save slots over `ivMap`/terrain fonts; remaining screens still hand off to legacy `iScreen` | partial - `INT-09` |
 | UI language | `scripts/ui/text.lua` keeps EN/RU catalogs, `renderer.set_language` follows `lang()`, and the C++ renderer converts labels to CP866 | done - `UI-15` |
 | live UI automation | `--ui-test` scenario drives named actions plus hover/click/key input, saves 800×600 BMPs and state dumps; `ctest ui_harness` compares main-menu/options/load-menu goldens in EN and RU with fixture saves | partial - `TEST-13` |
 | save compatibility horizon | proposal: load all versions while `uvsVersion` is supported; test migrations | open |

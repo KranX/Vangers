@@ -27,6 +27,10 @@ renderer.navigation = {
 	},
 	options = {
 		back = "main_menu",
+		graphics = "graphics",
+	},
+	graphics = {
+		back = "options",
 	},
 	load_menu = {
 		back = "main_menu",
@@ -49,7 +53,6 @@ renderer.commands = {
 		quit = "quit",
 	},
 	options = {
-		graphics = "legacy:Graphics screen",
 		sound = "legacy:Sound screen",
 		controls = "legacy:Controls screen",
 	},

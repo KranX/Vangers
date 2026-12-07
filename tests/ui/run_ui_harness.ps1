@@ -107,7 +107,8 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
         'main_menu_hover.txt', 'options.bmp', 'options.txt',
-        'load_menu.bmp', 'load_menu.txt'
+        'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
+        'graphics_restore.txt', 'load_menu.bmp', 'load_menu.txt'
     )
     $missing = @()
     foreach ($name in $required) {
@@ -121,6 +122,11 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $focus = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_focus.txt'))
     $hover = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
+    $graphics = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics.txt'))
+    $graphicsToggle =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics_toggle.txt'))
+    $graphicsRestore =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics_restore.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
 
     if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
@@ -158,6 +164,18 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
             throw 'Russian options dump is missing the graphics label'
         }
     }
+    if (-not (Test-ContainsAscii $graphics 'screen=graphics')) {
+        throw "graphics dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $graphics 'toggle_tutorial')) {
+        throw "graphics dump ($mode) is missing the tutorial toggle"
+    }
+    if ((Get-BytesHash $graphics) -eq (Get-BytesHash $graphicsToggle)) {
+        throw "graphics tutorial toggle ($mode) did not change the label"
+    }
+    if ((Get-BytesHash $graphics) -ne (Get-BytesHash $graphicsRestore)) {
+        throw "graphics tutorial toggle ($mode) did not restore its state"
+    }
     if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
         throw "load menu dump ($mode) is missing its screen"
     }
@@ -187,7 +205,7 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
 
     Add-Type -AssemblyName System.Drawing
-    foreach ($name in @('main_menu.bmp', 'options.bmp', 'load_menu.bmp')) {
+    foreach ($name in @('main_menu.bmp', 'options.bmp', 'graphics.bmp', 'load_menu.bmp')) {
         $path = Join-Path $modeOut $name
         $image = [System.Drawing.Image]::FromFile($path)
         try {

@@ -9,6 +9,7 @@ local screens = {
 	"main_menu",
 	"load_menu",
 	"options",
+	"graphics",
 	"settings",
 	"escave",
 	"shop",
@@ -54,7 +55,14 @@ test("renderer maps main-menu entries to legacy screens", function()
 	expect_equal(result.screen, "options")
 	expect_equal(renderer.current(), "options")
 	result = assert(renderer.activate("options", "graphics"))
-	expect_equal(result.command, "legacy:Graphics screen")
+	expect_equal(result.screen, "graphics")
+	expect_equal(renderer.current(), "graphics")
+	result = assert(renderer.activate("graphics", "toggle_tutorial"))
+	expect_equal(result.screen, "graphics")
+	result = assert(renderer.activate("graphics", "toggle_fps"))
+	expect_equal(result.screen, "graphics")
+	result = assert(renderer.activate("graphics", "back"))
+	expect_equal(result.screen, "options")
 	result = assert(renderer.activate("options", "sound"))
 	expect_equal(result.command, "legacy:Sound screen")
 	result = assert(renderer.activate("options", "controls"))

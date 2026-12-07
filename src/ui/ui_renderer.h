@@ -93,6 +93,8 @@ class LayoutUiRenderer {
 	std::array<UiSaveSlot, 9> slots_;
 	std::string empty_slot_label_ = "Empty slot";
 	std::string unnamed_save_label_ = "Unnamed save";
+	std::string on_label_ = "ON";
+	std::string off_label_ = "OFF";
 	std::string status_;
 	std::string pending_command_;
 	int load_slot_ = -1;

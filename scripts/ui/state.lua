@@ -8,6 +8,7 @@ ui.screens = {
 	main_menu = "main_menu",
 	load_menu = "load_menu",
 	options = "options",
+	graphics = "graphics",
 	settings = "settings",
 	new_game = "new_game",
 	game = "game",
@@ -32,7 +33,8 @@ end
 ui.transitions = {
 	main_menu = screen_set("load_menu", "options", "settings", "new_game", "quit"),
 	load_menu = screen_set("game", "main_menu"),
-	options = screen_set("main_menu"),
+	options = screen_set("main_menu", "graphics"),
+	graphics = screen_set("options"),
 	settings = screen_set("main_menu"),
 	new_game = screen_set("game"),
 	game = screen_set(
