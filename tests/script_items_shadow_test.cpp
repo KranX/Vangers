@@ -1,3 +1,4 @@
+#include "core/combat_rules.h"
 #include "core/item_rules.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
@@ -43,6 +44,34 @@ const char *TerminatorAmmoName(vangers::core::TerminatorAmmoOutcome outcome) {
 		return "replace_spare";
 	case TerminatorAmmoOutcome::Close:
 		return "close";
+	}
+	return "?";
+}
+
+std::string CandidateTable(const std::vector<vangers::core::TargetCandidate> &candidates) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < candidates.size(); ++i) {
+		if (i != 0) {
+			text += ",";
+		}
+		text += "{x=" + std::to_string(candidates[i].x) +
+			",y=" + std::to_string(candidates[i].y) +
+			",visible=" + (candidates[i].visible ? "true" : "false") +
+			",is_owner=" + (candidates[i].is_owner ? "true" : "false") + "}";
+	}
+	text += "}";
+	return text;
+}
+
+const char *GunDeviceTimerName(vangers::core::GunDeviceTimerAction action) {
+	using vangers::core::GunDeviceTimerAction;
+	switch (action) {
+	case GunDeviceTimerAction::None:
+		return "none";
+	case GunDeviceTimerAction::Discharge:
+		return "discharge";
+	case GunDeviceTimerAction::Charge:
+		return "charge";
 	}
 	return "?";
 }
@@ -103,6 +132,7 @@ int main() {
 	Check(engine.Initialize(&error), "initialize engine", error);
 	ScriptHost host(engine, TEST_SCRIPTS_DIR);
 	Check(host.Load("rules/items.lua", &error), "load item rules", error);
+	Check(host.Load("rules/weapons.lua", &error), "load weapon rules", error);
 	Check(
 		engine.LoadString(
 			"function items_tick(t) local time, expired = "
@@ -127,7 +157,14 @@ int main() {
 			"function items_terminator_ammo(ammo, spare) items_action = "
 			"vangers.rules.items.plan_terminator_ammo_out(ammo, spare) end; "
 			"function items_beebbanoza(active, bugs) items_action = "
-			"vangers.rules.items.plan_beebbanoza_shot(active, bugs) end",
+			"vangers.rules.items.plan_beebbanoza_shot(active, bugs) end; "
+			"function items_device_timer(expired, charged, empty) items_action = "
+			"vangers.rules.items.plan_gun_device_timer(expired, charged, empty) end; "
+			"function weapons_nearest(ox, oy, width, height, candidates) "
+			"local p = vangers.rules.weapons.select_nearest_target("
+			"ox, oy, width, height, candidates) "
+			"weapons_target_index = p.index "
+			"weapons_target_distance = p.distance end",
 			"item wrappers",
 			&error
 		),
@@ -361,6 +398,80 @@ int main() {
 			}
 			Check(actual == 1.0, "beebbanoza shadow " + call);
 		}
+	}
+
+	for (int expired = 0; expired < 2; ++expired) {
+		for (int charged = 0; charged < 2; ++charged) {
+			for (int empty = 0; empty < 2; ++empty) {
+				const core::GunDeviceTimerAction expected =
+					core::PlanGunDeviceTimer(expired != 0, charged != 0, empty != 0);
+				const std::string call = "items_device_timer(" +
+					std::string(expired ? "true" : "false") + ", " +
+					std::string(charged ? "true" : "false") + ", " +
+					std::string(empty ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "items device timer", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(
+						engine,
+						"(items_action == '" +
+							std::string(GunDeviceTimerName(expected)) + "' and 1 or 0)",
+						&actual,
+						&error
+					)) {
+					continue;
+				}
+				Check(actual == 1.0, "gun device timer shadow " + call);
+			}
+		}
+	}
+
+	std::vector<std::vector<core::TargetCandidate>> target_cases = {
+		{},
+		{{10.0, 10.0, true, false}},
+		{{10.0, 10.0, false, false}, {20.0, 20.0, true, false}},
+		{{0.0, 0.0, true, true}, {-5.0, 0.0, true, false}},
+		{{4095.0, 0.0, true, false}, {5.0, 0.0, true, false}},
+		{{100.0, 100.0, true, false}, {100.0, 100.0, true, false}},
+	};
+	{
+		core::TargetCandidate near;
+		near.x = 12.7;
+		near.y = -3.2;
+		near.visible = true;
+		core::TargetCandidate far;
+		far.x = 200.0;
+		far.y = 200.0;
+		far.visible = true;
+		target_cases.push_back({near, far});
+	}
+	for (const std::vector<core::TargetCandidate> &candidates : target_cases) {
+		const core::TargetChoice expected = core::SelectNearestVisibleTarget(
+			0.0,
+			0.0,
+			4096.0,
+			4096.0,
+			candidates.data(),
+			static_cast<int>(candidates.size())
+		);
+		const std::string call = "weapons_nearest(0, 0, 4096, 4096, " +
+			CandidateTable(candidates) + ")";
+		if (!engine.LoadString(call, "weapons nearest", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double index = 0;
+		double distance = 0;
+		if (!Eval(engine, "weapons_target_index", &index, &error) ||
+			!Eval(engine, "weapons_target_distance", &distance, &error)) {
+			continue;
+		}
+		Check(
+			index == expected.index && distance == expected.distance,
+			"nearest target shadow " + call
+		);
 	}
 
 	engine.Shutdown();

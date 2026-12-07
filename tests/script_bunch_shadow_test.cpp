@@ -131,7 +131,13 @@ int main() {
 			"and 1 or 0 end; "
 			"function bunch_dolly(bios, indices) bunch_dolly_ok = "
 			"vangers.universe.bunch.validate_dolly_indices(bios, indices) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function bunch_delivery(q, max_q, gamer, strength) "
+			"local p = vangers.universe.bunch.apply_cirt_delivery("
+			"q, max_q, gamer, strength) "
+			"bunch_delivery_q = p.cirt_q "
+			"bunch_delivery_gamer = p.gamer_cirt "
+			"bunch_delivery_end = p.end_cycle and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -795,6 +801,37 @@ int main() {
 					continue;
 				}
 				Check((actual != 0.0) == expected, "bunch dolly shadow " + call);
+			}
+		}
+	}
+
+	for (int q : {0, 3, 9}) {
+		for (int max_q : {0, 5, 10}) {
+			for (int gamer : {0, 7}) {
+				for (int strength : {0, 1, 5, 12}) {
+					const core::CirtDelivery expected =
+						core::ApplyCirtDelivery(q, max_q, gamer, strength);
+					const std::string call = "bunch_delivery(" +
+						std::to_string(q) + ", " + std::to_string(max_q) + ", " +
+						std::to_string(gamer) + ", " + std::to_string(strength) + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual_q = 0;
+					double actual_gamer = 0;
+					double actual_end = 0;
+					if (!Eval(engine, "bunch_delivery_q", &actual_q, &error) ||
+						!Eval(engine, "bunch_delivery_gamer", &actual_gamer, &error) ||
+						!Eval(engine, "bunch_delivery_end", &actual_end, &error)) {
+						continue;
+					}
+					Check(
+						actual_q == expected.cirt_q &&
+							actual_gamer == expected.gamer_cirt &&
+							(actual_end != 0.0) == expected.end_cycle,
+						"cirt delivery shadow " + call
+					);
+				}
 			}
 		}
 	}

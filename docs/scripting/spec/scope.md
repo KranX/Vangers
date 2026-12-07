@@ -447,6 +447,11 @@ branch, not the desired end state.
 - jump target lock gate, first-visit dominance/counter, bunch-cycle unable flag
   and thief speed roll shared by `core::CanEnterJumpTarget`/`PlanWorldVisit`/
   `PlanJumpCycle`/`JumpRollsSpeed` and `scripts/universe/vanger.lua`;
+- escave/spot exit destination order and trade-item purchase guard shared by
+  `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` and
+  `scripts/universe/vanger.lua`;
+- delivered cirt strength/END_CYCLE application shared by
+  `core::ApplyCirtDelivery` and `scripts/universe/bunch.lua`;
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
   gamer branches, status and timer choices);
@@ -507,6 +512,10 @@ branch, not the desired end state.
 - Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
   spend decision shared by `core::CanTerminatorFire`/
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
+- charged/empty gun-device timer transitions shared by
+  `core::PlanGunDeviceTimer` and `rules/items.lua`;
+- the nearest-visible-target scan shared by
+  `core::SelectNearestVisibleTarget` and `rules/weapons.lua`;
 - device install/remove preconditions and the `CheckOutDevice` branch plan
   shared by `core::CheckDevicePreconditions`/`CheckDeviceInstall`/
   `PlanDeviceDetach` and `rules/devices.lua`;
@@ -570,6 +579,8 @@ branch, not the desired end state.
   `core::DialogLevelForBios`/`PlanDialogSessionStart` and the same Lua module;
 - ACCESS AND/OR/parenthesis composition shared by
   `core::EvaluateDialogAccess` and the same Lua module;
+- the CYCLE_EXIST condition shared by `core::DialogCycleExists` and the same
+  Lua module;
 - a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
   an FNV-1a text hash (`script_diagen_snapshot`).
 

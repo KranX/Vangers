@@ -331,6 +331,32 @@ JumpCyclePlan PlanJumpCycle(
 // the thief keeps speed 3.
 bool JumpRollsSpeed(bool is_thief);
 
+enum class ExitDestination {
+	None,
+	RandomSpot,
+	Spot,
+	Escave,
+};
+
+// go_from_escave destination order: no trade name picks a random spot; a trade
+// name prefers a spot, then an escave.
+ExitDestination PlanEscaveExit(
+	bool has_trade_name,
+	bool spot_found,
+	bool escave_found
+);
+
+// go_from_spot destination order: no trade name picks the world's first escave;
+// a trade name prefers a spot, then an escave.
+ExitDestination PlanSpotExit(
+	bool has_trade_name,
+	bool spot_found,
+	bool escave_found
+);
+
+// The gamer buys the trade item from an escave/spot unless they are a thief.
+bool ExitBuysTradeItem(bool has_trade, bool is_thief);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

@@ -48,6 +48,7 @@
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
 #include "../core/bunch_rules.h"
+#include "../core/diagen_rules.h"
 #include "../core/mech_trade.h"
 #include "../core/quest_rules.h"
 #include "../core/reward_rules.h"
@@ -6617,7 +6618,10 @@ void uvsVanger::go_from_escave(void) {
 		for (int i = 0; i < n; i++)
 			pl = pl->next;
 
-		if (shape != UVS_VANGER_SHAPE::THIEF) {
+		if (vangers::core::ExitBuysTradeItem(
+				Pescave->TradeCount > 0,
+				shape == UVS_VANGER_SHAPE::THIEF
+			)) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
@@ -6630,9 +6634,19 @@ void uvsVanger::go_from_escave(void) {
 		}
 		name = ((uvsTradeItem *)pl)->town_name;
 	}
-	uvsEscave *pe;
+	ps = name != NULL
+		? (uvsSpot *)SpotTail->seekName(name)
+		: NULL;
+	uvsEscave *pe = name != NULL && ps == NULL
+		? (uvsEscave *)EscaveTail->seekName(name)
+		: NULL;
 
-	if (name == NULL) {
+	switch (vangers::core::PlanEscaveExit(
+		name != NULL,
+		ps != NULL,
+		pe != NULL
+	)) {
+	case vangers::core::ExitDestination::RandomSpot: {
 		ps = Pworld->getRandSpot();
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
@@ -6640,21 +6654,28 @@ void uvsVanger::go_from_escave(void) {
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
 		Pspot = ps;
-	} else if ((ps = (uvsSpot *)SpotTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Spot: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_SPOT;
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
 		Pspot = ps;
-	} else if ((pe = (uvsEscave *)EscaveTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Escave: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_ESCAVE;
 		ord->target = UVS_TARGET::ESCAVE;
 		ord->Ptarget = (uvsTarget *)pe;
-	} else
+		break;
+	}
+	case vangers::core::ExitDestination::None:
 		ErrH.Abort("uvsVanger::go_from_escave - go nothing");
+	}
 
 	status = UVS_VANGER_STATUS::MOVEMENT;
 }
@@ -6750,7 +6771,10 @@ void uvsVanger::go_from_spot(void) {
 		for (i = 0; i < n; i++)
 			pl = pl->next;
 
-		if (shape != UVS_VANGER_SHAPE::THIEF) {
+		if (vangers::core::ExitBuysTradeItem(
+				Pspot->TradeCount > 0,
+				shape == UVS_VANGER_SHAPE::THIEF
+			)) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
@@ -6764,32 +6788,41 @@ void uvsVanger::go_from_spot(void) {
 		}
 		name = ((uvsTradeItem *)pl)->town_name;
 	}
-	uvsSpot *ps;
-	uvsEscave *pe;
+	uvsSpot *ps = name != NULL
+		? (uvsSpot *)SpotTail->seekName(name)
+		: NULL;
+	uvsEscave *pe = name != NULL && ps == NULL
+		? (uvsEscave *)EscaveTail->seekName(name)
+		: NULL;
 
-	if (name == NULL) {
-		pe = Pworld->escT[0];
+	switch (vangers::core::PlanSpotExit(
+		name != NULL,
+		ps != NULL,
+		pe != NULL
+	)) {
+	case vangers::core::ExitDestination::Escave: {
+		if (name == NULL)
+			pe = Pworld->escT[0];
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_ESCAVE;
 		ord->target = UVS_TARGET::ESCAVE;
 		ord->Ptarget = (uvsTarget *)pe;
 		Pescave = pe;
-	} else if ((ps = (uvsSpot *)SpotTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Spot: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_SPOT;
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
-	} else if ((pe = (uvsEscave *)EscaveTail->seekName(name))) {
-		uvsOrder *ord = orderT; // первый элемент
-		ord->type = UVS_ORDER::MOVING;
-		ord->event = UVS_EVENT::GO_ESCAVE;
-		ord->target = UVS_TARGET::ESCAVE;
-		ord->Ptarget = (uvsTarget *)pe;
-		Pescave = pe;
-	} else
+		break;
+	}
+	case vangers::core::ExitDestination::None:
+	case vangers::core::ExitDestination::RandomSpot:
 		ErrH.Abort("uvsVanger::go_from_spot - go nothing");
+	}
 	status = UVS_VANGER_STATUS::MOVEMENT;
 }
 
@@ -7249,13 +7282,20 @@ int uvsVanger::sellCirt(void) {
 						break;
 
 				if (i < pb->cycleN) {
-					pb->cycleTable[i].cirtQ += score.strength;
+					const vangers::core::CirtDelivery delivery =
+						vangers::core::ApplyCirtDelivery(
+							pb->cycleTable[i].cirtQ,
+							pb->cycleTable[i].cirtMAX,
+							pb->cycleTable[i].GamerCirt,
+							score.strength
+						);
+					pb->cycleTable[i].cirtQ = delivery.cirt_q;
 
-					if (pb->cycleTable[i].cirtQ >= pb->cycleTable[i].cirtMAX) {
+					if (delivery.end_cycle) {
 						uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_CYCLE, i + 1);
 					}
 
-					pb->cycleTable[i].GamerCirt += score.strength;
+					pb->cycleTable[i].GamerCirt = delivery.gamer_cirt;
 				}
 				tmp_total_good += score.good;
 
@@ -7377,10 +7417,12 @@ int uvsVanger::checkCycle(int stage) {
 
 	uvsBunch *pb = Pworld->escT[0]->Pbunch;
 
-	if (pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-		return 0;
-	else
-		return 1;
+	return vangers::core::DialogCycleExists(
+			   true,
+			   pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE
+		   )
+		? 1
+		: 0;
 }
 
 // ec - первый символ имени мира; если ec = 0 то проверять текущий мир как
@@ -7403,10 +7445,12 @@ int isCycleExist(int cycle, char ew) {
 
 		uvsBunch *pb = pw->escT[0]->Pbunch;
 
-		if (pb->cycleTable[cycle].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-			return 0;
-		else
-			return 1;
+		return vangers::core::DialogCycleExists(
+				   true,
+				   pb->cycleTable[cycle].Pdolly->status == UVS_DOLLY_STATUS::UNABLE
+			   )
+			? 1
+			: 0;
 	}
 }
 

@@ -89,7 +89,7 @@ Rules:
 | ITEM-07 | Armor mitigation/durability rules | `[x]` | `VangerUnit` armor code | `scripts/rules/armor.lua` | `script_armor_shadow` | 3/5 |
 | ITEM-08 | Energy/oxygen/fuel rules | `[x]` | `VangerUnit` state code | `scripts/rules/energy.lua` | `script_energy_shadow` | 3/5 |
 | ITEM-09 | Device compatibility and slot rules | `[x]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | `script_devices_shadow` | 3/5 |
-| ITEM-10 | Item use/effect rules | `[~]` | `src/units/items.cpp` | `scripts/rules/items.lua` timer/scale/weapon selection | `script_items_shadow` | 4/5 |
+| ITEM-10 | Item use/effect rules | `[~]` | `src/units/items.cpp` | `scripts/rules/items.lua` timer/scale/weapon selection plus charged/empty gun-device timer transitions in `core::PlanGunDeviceTimer` | `script_items_shadow` | 5/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[x]` | `univang.cpp`/results | `scripts/rules/economy.lua` | `script_reward_shadow` | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
@@ -105,7 +105,7 @@ Rules:
 | UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 5`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
-| UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua` | `script_world_shadow` | 4/5 |
+| UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua`; escave/spot exit destination and trade-buy rules in `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` + `vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices` | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`) and race-start goods (`core::PlanStartRace`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 4 |
@@ -128,7 +128,7 @@ Rules:
 | ECO-08 | Theft/shop misuse rules | `[x]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua`; thief source guard, arrest match, sell-move source, treasure sale outcome and tabutask sale luck | `script_theft_shadow`, `script_quest_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
-| ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer` + `core::DecideTabutaskVangerWork` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 4 |
+| ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer`/`ApplyCirtDelivery` + `core::DecideTabutaskVangerWork` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
 | ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish, VANGER-target status transitions) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
 | ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
@@ -140,7 +140,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
-| AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
+| AI-02 | Perception and nearest/target queries | `[x]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless + nearest-visible gun target scan in `core::SelectNearestVisibleTarget`/`rules/weapons.lua` | `script_perception`, `script_live_session`, `core_universe`, `script_items_shadow` | 5 |
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach and respawn world in `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld`; off-screen emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison in `rules/weapons.lua` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
 | AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **92 done**, **37 partial**, **54
+At the snapshot date the checklist has **93 done**, **36 partial**, **54
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change. Features absent from the legacy game are ported as-is or recorded as

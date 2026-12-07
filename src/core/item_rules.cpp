@@ -87,4 +87,18 @@ BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs) {
 	return hot_bugs > 5 ? BeebbanozaShot::SpendFiveAndFire : BeebbanozaShot::None;
 }
 
+GunDeviceTimerAction PlanGunDeviceTimer(
+	bool expired,
+	bool charged_device,
+	bool empty_device
+) {
+	if (expired && charged_device) {
+		return GunDeviceTimerAction::Discharge;
+	}
+	if (empty_device) {
+		return GunDeviceTimerAction::Charge;
+	}
+	return GunDeviceTimerAction::None;
+}
+
 } // namespace vangers::core

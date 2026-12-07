@@ -195,6 +195,21 @@ int NextAvailableStage(int current_stage, int cycle_count, IsUnavailable is_unav
 	return next;
 }
 
+struct CirtDelivery {
+	int cirt_q = 0;
+	int gamer_cirt = 0;
+	bool end_cycle = false;
+};
+
+// uvsVanger::sellCirt/_sellCirt_: a delivered container adds its strength to
+// the stage queue and the gamer total; reaching cirtMAX fires END_CYCLE.
+CirtDelivery ApplyCirtDelivery(
+	int cirt_q,
+	int cirt_max,
+	int gamer_cirt,
+	int strength
+);
+
 // Legacy getPreviousCycle: start at cycle-1 (wrapping once), then walk
 // backwards through unavailable stages and report -1 after one extra probe.
 template <typename IsUnavailable>

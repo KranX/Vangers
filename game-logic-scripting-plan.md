@@ -1417,6 +1417,17 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::CanTerminatorFire`/`PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` +
   `rules/items.lua`: контакт с землёй, замена/закрытие Terminator и списание
   пяти hot bugs у BEEBBANOZA; `script_items_shadow`.
+- [x] `core::PlanGunDeviceTimer` + `rules/items.lua`: разряд/заряд устройств по
+  таймеру; `script_items_shadow`.
+- [x] `core::SelectNearestVisibleTarget` + `rules/weapons.lua`: ближайшая
+  видимая цель для Speetle/Terminator; `script_items_shadow`.
+- [x] `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` +
+  `universe/vanger.lua`: порядок выбора выхода и покупка trade-предмета;
+  `script_vanger_shadow`.
+- [x] `core::ApplyCirtDelivery` + `universe/bunch.lua`: прибавка cirt и
+  END_CYCLE; `script_bunch_shadow`.
+- [x] `core::DialogCycleExists` + `dialogs/diagen.lua`: условие CYCLE_EXIST;
+  `script_diagen_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

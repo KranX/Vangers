@@ -64,6 +64,20 @@ enum class BeebbanozaShot {
 // five hot bugs and spends five per shot; every other owner fires for free.
 BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs);
 
+enum class GunDeviceTimerAction {
+	None,
+	Discharge,
+	Charge,
+};
+
+// GunDevice::Quant: an expired charged device becomes empty; an empty device
+// recharges while its timer runs.
+GunDeviceTimerAction PlanGunDeviceTimer(
+	bool expired,
+	bool charged_device,
+	bool empty_device
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_ITEM_RULES_H

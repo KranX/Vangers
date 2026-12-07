@@ -353,7 +353,10 @@ int main() {
 			"function diagen_access(tokens) "
 			"local value, message = vangers.dialogs.diagen.evaluate_access(tokens) "
 			"diagen_access_value = value "
-			"diagen_access_error = message ~= nil and 1 or 0 end",
+			"diagen_access_error = message ~= nil and 1 or 0 end; "
+			"function diagen_cycle(has_escaves, unavailable) diagen_cycle_ok = "
+			"vangers.dialogs.diagen.cycle_exists(has_escaves, unavailable) "
+			"and 1 or 0 end",
 			"diagen wrapper",
 			&error
 		),
@@ -819,6 +822,25 @@ int main() {
 			continue;
 		}
 		Check(lua_error != 0.0, "access lua rejects malformed " + call);
+	}
+
+	for (int has_escaves = 0; has_escaves < 2; ++has_escaves) {
+		for (int unavailable = 0; unavailable < 2; ++unavailable) {
+			const bool expected =
+				core::DialogCycleExists(has_escaves != 0, unavailable != 0);
+			const std::string call = "diagen_cycle(" +
+				std::string(has_escaves ? "true" : "false") + ", " +
+				std::string(unavailable ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "diagen cycle", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "diagen_cycle_ok", &actual, &error)) {
+				continue;
+			}
+			Check((actual != 0.0) == expected, "dialog cycle shadow " + call);
+		}
 	}
 
 	engine.Shutdown();

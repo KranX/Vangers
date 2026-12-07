@@ -357,7 +357,16 @@ int main() {
 			"vanger_cycle = p.cycle "
 			"vanger_cycle_unable = p.world_unable and 1 or 0 end; "
 			"function vanger_jump_speed(is_thief) vanger_jump_speed_ok = "
-			"vangers.universe.vanger.jump_rolls_speed(is_thief) and 1 or 0 end",
+			"vangers.universe.vanger.jump_rolls_speed(is_thief) and 1 or 0 end; "
+			"function vanger_escave_exit(has_name, spot, escave) "
+			"vanger_exit_destination = vangers.universe.vanger.plan_escave_exit("
+			"has_name, spot, escave) end; "
+			"function vanger_spot_exit(has_name, spot, escave) "
+			"vanger_exit_destination = vangers.universe.vanger.plan_spot_exit("
+			"has_name, spot, escave) end; "
+			"function vanger_exit_buys(has_trade, is_thief) vanger_exit_buys_ok = "
+			"vangers.universe.vanger.exit_buys_trade_item("
+			"has_trade, is_thief) and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -958,6 +967,94 @@ int main() {
 			continue;
 		}
 		Check((actual != 0.0) == expected, "jump speed shadow " + call);
+	}
+
+	const auto exit_name = [](core::ExitDestination destination) {
+		switch (destination) {
+		case core::ExitDestination::None:
+			return "none";
+		case core::ExitDestination::RandomSpot:
+			return "random_spot";
+		case core::ExitDestination::Spot:
+			return "spot";
+		case core::ExitDestination::Escave:
+			return "escave";
+		}
+		return "?";
+	};
+	for (int has_name = 0; has_name < 2; ++has_name) {
+		for (int spot = 0; spot < 2; ++spot) {
+			for (int escave = 0; escave < 2; ++escave) {
+				const auto expected_escave = core::PlanEscaveExit(
+					has_name != 0,
+					spot != 0,
+					escave != 0
+				);
+				const std::string args = "(" +
+					std::string(has_name ? "true" : "false") + ", " +
+					std::string(spot ? "true" : "false") + ", " +
+					std::string(escave ? "true" : "false") + ")";
+				if (!engine.LoadString(
+						"vanger_escave_exit" + args,
+						"vanger escave exit",
+						&error
+					)) {
+					Check(false, "escave exit call " + args, error);
+					continue;
+				}
+				double ok = 0;
+				if (!Eval(
+						engine,
+						"(vanger_exit_destination == '" +
+							std::string(exit_name(expected_escave)) + "' and 1 or 0)",
+						&ok,
+						&error
+					)) {
+					continue;
+				}
+				Check(ok == 1.0, "escave exit shadow " + args);
+
+				const auto expected_spot =
+					core::PlanSpotExit(has_name != 0, spot != 0, escave != 0);
+				if (!engine.LoadString(
+						"vanger_spot_exit" + args,
+						"vanger spot exit",
+						&error
+					)) {
+					Check(false, "spot exit call " + args, error);
+					continue;
+				}
+				if (!Eval(
+						engine,
+						"(vanger_exit_destination == '" +
+							std::string(exit_name(expected_spot)) + "' and 1 or 0)",
+						&ok,
+						&error
+					)) {
+					continue;
+				}
+				Check(ok == 1.0, "spot exit shadow " + args);
+			}
+		}
+	}
+
+	for (int has_trade = 0; has_trade < 2; ++has_trade) {
+		for (int thief = 0; thief < 2; ++thief) {
+			const bool expected =
+				core::ExitBuysTradeItem(has_trade != 0, thief != 0);
+			const std::string call = "vanger_exit_buys(" +
+				std::string(has_trade ? "true" : "false") + ", " +
+				std::string(thief ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger exit buys", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "vanger_exit_buys_ok", &actual, &error)) {
+				continue;
+			}
+			Check((actual != 0.0) == expected, "exit buys shadow " + call);
+		}
 	}
 
 	engine.Shutdown();

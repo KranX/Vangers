@@ -65,6 +65,29 @@ DestroyEffectPlan PlanDestroyEffect(
 	bool ground_contact
 );
 
+struct TargetCandidate {
+	double x = 0.0;
+	double y = 0.0;
+	bool visible = false;
+	bool is_owner = false;
+};
+
+struct TargetChoice {
+	int index = -1;
+	int distance = -1;
+};
+
+// Shared nearest-visible-object scan used by Speetle and Terminator fire.
+// Coordinates wrap at the map size; ties keep the earlier candidate.
+TargetChoice SelectNearestVisibleTarget(
+	double owner_x,
+	double owner_y,
+	double width,
+	double height,
+	const TargetCandidate *candidates,
+	int count
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_COMBAT_RULES_H

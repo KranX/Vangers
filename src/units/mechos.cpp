@@ -11345,11 +11345,35 @@ void GunSlot::NetUpdate(void) {
 	NETWORK_OUT_STREAM.end_body();
 };
 
+static GeneralObject *SelectGunTarget(GeneralObject *owner) {
+	std::vector<GeneralObject *> objects;
+	std::vector<vangers::core::TargetCandidate> candidates;
+
+	GeneralObject *p = ActD.Tail;
+	while (p) {
+		objects.push_back(p);
+		vangers::core::TargetCandidate candidate;
+		candidate.x = p->R_curr.x;
+		candidate.y = p->R_curr.y;
+		candidate.visible = ((BaseObject *)(p))->Visibility == VISIBLE;
+		candidate.is_owner = p == owner;
+		candidates.push_back(candidate);
+		p = (GeneralObject *)(p->NextTypeList);
+	}
+
+	const vangers::core::TargetChoice choice =
+		vangers::core::SelectNearestVisibleTarget(
+			owner->R_curr.x,
+			owner->R_curr.y,
+			static_cast<double>(H_SIZE),
+			static_cast<double>(V_SIZE),
+			candidates.data(),
+			static_cast<int>(candidates.size())
+		);
+	return choice.index >= 0 ? objects[static_cast<std::size_t>(choice.index)] : NULL;
+}
+
 void GunSlot::Fire(void) {
-	GeneralObject *p;
-	int mlen, len;
-	int dx, dy;
-	int rx, ry;
 	StuffObject *l;
 
 	if (!vangers::core::CanStartGunFire(
@@ -11410,24 +11434,8 @@ void GunSlot::Fire(void) {
 			has_secondary
 		);
 		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
-			if (ControlFlag) {
-				p = ActD.Tail;
-				mlen = -1;
-				rx = Owner->R_curr.x;
-				ry = Owner->R_curr.y;
-				while (p) {
-					if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-						dx = getDistX(p->R_curr.x, rx);
-						dy = getDistY(p->R_curr.y, ry);
-						len = dx * dx + dy * dy;
-						if (len < mlen || mlen == -1) {
-							TargetObject = p;
-							mlen = len;
-						};
-					};
-					p = (Object *)(p->NextTypeList);
-				};
-			};
+			if (ControlFlag)
+				TargetObject = SelectGunTarget(Owner);
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
 			if (NetworkON)
@@ -11508,22 +11516,7 @@ void GunSlot::Fire(void) {
 		if (vangers::core::CanTerminatorFire(
 				(Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0
 			)) {
-			p = ActD.Tail;
-			mlen = -1;
-			rx = Owner->R_curr.x;
-			ry = Owner->R_curr.y;
-			while (p) {
-				if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-					dx = getDistX(p->R_curr.x, rx);
-					dy = getDistY(p->R_curr.y, ry);
-					len = dx * dx + dy * dy;
-					if (len < mlen || mlen == -1) {
-						TargetObject = p;
-						mlen = len;
-					};
-				};
-				p = (Object *)(p->NextTypeList);
-			};
+			TargetObject = SelectGunTarget(Owner);
 
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
@@ -11565,22 +11558,7 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	case ACI_TERMINATOR2:
-		p = ActD.Tail;
-		mlen = -1;
-		rx = Owner->R_curr.x;
-		ry = Owner->R_curr.y;
-		while (p) {
-			if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-				dx = getDistX(p->R_curr.x, rx);
-				dy = getDistY(p->R_curr.y, ry);
-				len = dx * dx + dy * dy;
-				if (len < mlen || mlen == -1) {
-					TargetObject = p;
-					mlen = len;
-				};
-			};
-			p = (Object *)(p->NextTypeList);
-		};
+		TargetObject = SelectGunTarget(Owner);
 		GunStatus = GUN_FIRE;
 		ItemData->ActIntBuffer.data1--;
 		if (NetworkON)

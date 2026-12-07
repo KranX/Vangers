@@ -357,6 +357,21 @@ function vangers.universe.bunch.validate_dolly_indices(bios_index, dolly_indices
 	return true
 end
 
+-- uvsVanger::sellCirt/_sellCirt_: a delivered container adds its strength to
+-- the stage queue and the gamer total; reaching cirtMAX fires END_CYCLE.
+function vangers.universe.bunch.apply_cirt_delivery(cirt_q, cirt_max, gamer_cirt, strength)
+	assert(math.type(cirt_q) == "integer", "cirt_q must be an integer")
+	assert(math.type(cirt_max) == "integer", "cirt_max must be an integer")
+	assert(math.type(gamer_cirt) == "integer", "gamer_cirt must be an integer")
+	assert(math.type(strength) == "integer", "strength must be an integer")
+	local next_q = cirt_q + strength
+	return {
+		cirt_q = next_q,
+		gamer_cirt = gamer_cirt + strength,
+		end_cycle = next_q >= cirt_max,
+	}
+end
+
 -- uvsBunch::game_exit. Returns 0 for the legacy early sentinel when the
 -- current dolly is not ready or its world is beyond the first four worlds.
 -- Otherwise scans stages after the current one, wrapping once: races need a

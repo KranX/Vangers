@@ -337,4 +337,42 @@ bool JumpRollsSpeed(bool is_thief) {
 	return !is_thief;
 }
 
+ExitDestination PlanEscaveExit(
+	bool has_trade_name,
+	bool spot_found,
+	bool escave_found
+) {
+	if (!has_trade_name) {
+		return ExitDestination::RandomSpot;
+	}
+	if (spot_found) {
+		return ExitDestination::Spot;
+	}
+	if (escave_found) {
+		return ExitDestination::Escave;
+	}
+	return ExitDestination::None;
+}
+
+ExitDestination PlanSpotExit(
+	bool has_trade_name,
+	bool spot_found,
+	bool escave_found
+) {
+	if (!has_trade_name) {
+		return ExitDestination::Escave;
+	}
+	if (spot_found) {
+		return ExitDestination::Spot;
+	}
+	if (escave_found) {
+		return ExitDestination::Escave;
+	}
+	return ExitDestination::None;
+}
+
+bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
+	return has_trade && !is_thief;
+}
+
 } // namespace vangers::core

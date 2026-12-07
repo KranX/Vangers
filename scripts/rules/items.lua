@@ -164,3 +164,25 @@ function vangers.rules.items.plan_beebbanoza_shot(active_gamer, hot_bugs)
 	end
 	return shot.none
 end
+
+vangers.rules.items.gun_device_timer_action = {
+	none = "none",
+	discharge = "discharge",
+	charge = "charge",
+}
+
+-- GunDevice::Quant: an expired charged device becomes empty; an empty device
+-- recharges while its timer runs.
+function vangers.rules.items.plan_gun_device_timer(expired, charged_device, empty_device)
+	assert(type(expired) == "boolean", "expired must be a boolean")
+	assert(type(charged_device) == "boolean", "charged_device must be a boolean")
+	assert(type(empty_device) == "boolean", "empty_device must be a boolean")
+	local action = vangers.rules.items.gun_device_timer_action
+	if expired and charged_device then
+		return action.discharge
+	end
+	if empty_device then
+		return action.charge
+	end
+	return action.none
+end

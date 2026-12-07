@@ -125,4 +125,17 @@ int AddCirtToStages(
 	return total;
 }
 
+CirtDelivery ApplyCirtDelivery(
+	int cirt_q,
+	int cirt_max,
+	int gamer_cirt,
+	int strength
+) {
+	CirtDelivery delivery;
+	delivery.cirt_q = cirt_q + strength;
+	delivery.gamer_cirt = gamer_cirt + strength;
+	delivery.end_cycle = delivery.cirt_q >= cirt_max;
+	return delivery;
+}
+
 } // namespace vangers::core

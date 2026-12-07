@@ -303,6 +303,13 @@ function diagen.session_start(bios, room_starts_v, has_boorawchick)
 	}
 end
 
+-- Dialog CYCLE_EXIST: a known world needs escaves and an available stage.
+function diagen.cycle_exists(has_escaves, stage_unavailable)
+	assert(type(has_escaves) == "boolean", "has_escaves must be a boolean")
+	assert(type(stage_unavailable) == "boolean", "stage_unavailable must be a boolean")
+	return has_escaves and not stage_unavailable
+end
+
 -- dgCell::isACCESS/expressACCESS boolean composition. `tokens` is a 1-based
 -- array of {kind = "value", value = boolean} or {kind = "open"/"close"/
 -- "and"/"or"}. Returns -1 for an empty program, 0/1 otherwise, or nil plus an

@@ -569,3 +569,55 @@ function vanger.jump_rolls_speed(is_thief)
 	assert(type(is_thief) == "boolean", "is_thief must be a boolean")
 	return not is_thief
 end
+
+vanger.exit_destination = {
+	none = "none",
+	random_spot = "random_spot",
+	spot = "spot",
+	escave = "escave",
+}
+
+-- go_from_escave destination order: no trade name picks a random spot; a trade
+-- name prefers a spot, then an escave.
+function vanger.plan_escave_exit(has_trade_name, spot_found, escave_found)
+	assert(type(has_trade_name) == "boolean", "has_trade_name must be a boolean")
+	assert(type(spot_found) == "boolean", "spot_found must be a boolean")
+	assert(type(escave_found) == "boolean", "escave_found must be a boolean")
+	local destination = vanger.exit_destination
+	if not has_trade_name then
+		return destination.random_spot
+	end
+	if spot_found then
+		return destination.spot
+	end
+	if escave_found then
+		return destination.escave
+	end
+	return destination.none
+end
+
+-- go_from_spot destination order: no trade name picks the world's first escave;
+-- a trade name prefers a spot, then an escave.
+function vanger.plan_spot_exit(has_trade_name, spot_found, escave_found)
+	assert(type(has_trade_name) == "boolean", "has_trade_name must be a boolean")
+	assert(type(spot_found) == "boolean", "spot_found must be a boolean")
+	assert(type(escave_found) == "boolean", "escave_found must be a boolean")
+	local destination = vanger.exit_destination
+	if not has_trade_name then
+		return destination.escave
+	end
+	if spot_found then
+		return destination.spot
+	end
+	if escave_found then
+		return destination.escave
+	end
+	return destination.none
+end
+
+-- The gamer buys the trade item from an escave/spot unless they are a thief.
+function vanger.exit_buys_trade_item(has_trade, is_thief)
+	assert(type(has_trade) == "boolean", "has_trade must be a boolean")
+	assert(type(is_thief) == "boolean", "is_thief must be a boolean")
+	return has_trade and not is_thief
+end

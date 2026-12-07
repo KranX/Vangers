@@ -96,3 +96,49 @@ function vangers.rules.weapons.allert(
 	end
 	return s
 end
+
+local function wrapped_distance(v0, v1, size)
+	local d = v0 - v1
+	local ad = math.abs(d)
+	local dd = size - ad
+	if ad <= dd then
+		return d >= 0 and math.floor(d) or math.ceil(d)
+	end
+	local wrapped = d < 0 and d + size or d - size
+	return wrapped >= 0 and math.floor(wrapped) or math.ceil(wrapped)
+end
+
+-- Shared nearest-visible-object scan used by Speetle and Terminator fire.
+-- Coordinates wrap at the map size; ties keep the earlier candidate.
+function vangers.rules.weapons.select_nearest_target(
+	owner_x,
+	owner_y,
+	width,
+	height,
+	candidates
+)
+	assert(type(owner_x) == "number", "owner_x must be a number")
+	assert(type(owner_y) == "number", "owner_y must be a number")
+	assert(type(width) == "number", "width must be a number")
+	assert(type(height) == "number", "height must be a number")
+	assert(type(candidates) == "table", "candidates must be a table")
+
+	local best_index = -1
+	local best_distance = -1
+	for i = 1, #candidates do
+		local candidate = candidates[i]
+		assert(type(candidate) == "table", "candidate must be a table")
+		assert(type(candidate.visible) == "boolean", "candidate.visible must be a boolean")
+		assert(type(candidate.is_owner) == "boolean", "candidate.is_owner must be a boolean")
+		if candidate.visible and not candidate.is_owner then
+			local dx = wrapped_distance(candidate.x, owner_x, width)
+			local dy = wrapped_distance(candidate.y, owner_y, height)
+			local distance = dx * dx + dy * dy
+			if best_distance == -1 or distance < best_distance then
+				best_index = i - 1
+				best_distance = distance
+			end
+		end
+	end
+	return { index = best_index, distance = best_distance }
+end

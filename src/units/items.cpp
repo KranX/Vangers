@@ -1247,23 +1247,28 @@ void GunDevice::DeviceIn(void) {
 
 void GunDevice::Quant(void) {
 	if (Time > 0) {
-		const bool expired = vangers::core::TickItemTimer(Time);
-		if (expired &&
-			(ActIntBuffer.type == ACI_AMPUTATOR || ActIntBuffer.type == ACI_DEGRADATOR ||
-				ActIntBuffer.type == ACI_MECHOSCOPE)) {
+		const bool charged = ActIntBuffer.type == ACI_AMPUTATOR ||
+			ActIntBuffer.type == ACI_DEGRADATOR ||
+			ActIntBuffer.type == ACI_MECHOSCOPE;
+		const bool empty = ActIntBuffer.type == ACI_EMPTY_AMPUTATOR ||
+			ActIntBuffer.type == ACI_EMPTY_DEGRADATOR ||
+			ActIntBuffer.type == ACI_EMPTY_MECHOSCOPE;
+		const vangers::core::GunDeviceTimerAction action =
+			vangers::core::PlanGunDeviceTimer(
+				vangers::core::TickItemTimer(Time),
+				charged,
+				empty
+			);
+		if (action == vangers::core::GunDeviceTimerAction::Discharge) {
 			ActIntBuffer.data1 = 0;
 			ActIntBuffer.type =
 				uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
 			set_body_color(COLORS_IDS::BODY_GRAY);
-		} else {
-			if (ActIntBuffer.type == ACI_EMPTY_AMPUTATOR ||
-				ActIntBuffer.type == ACI_EMPTY_DEGRADATOR ||
-				ActIntBuffer.type == ACI_EMPTY_MECHOSCOPE) {
-				ActIntBuffer.data1 = 1;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::YELLOW_CHARGED);
-			};
+		} else if (action == vangers::core::GunDeviceTimerAction::Charge) {
+			ActIntBuffer.data1 = 1;
+			ActIntBuffer.type =
+				uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
+			set_body_color(COLORS_IDS::YELLOW_CHARGED);
 		};
 	};
 	StuffObject::Quant();

@@ -156,4 +156,43 @@ DestroyEffectPlan PlanDestroyEffect(
 	return plan;
 }
 
+namespace {
+
+int WrappedDistance(double v0, double v1, double size) {
+	double d = v0 - v1;
+	double ad = d < 0.0 ? -d : d;
+	double dd = size - ad;
+	if (ad <= dd) {
+		return static_cast<int>(d);
+	}
+	return static_cast<int>(d < 0.0 ? d + size : d - size);
+}
+
+} // namespace
+
+TargetChoice SelectNearestVisibleTarget(
+	double owner_x,
+	double owner_y,
+	double width,
+	double height,
+	const TargetCandidate *candidates,
+	int count
+) {
+	TargetChoice choice;
+	for (int i = 0; i < count; ++i) {
+		const TargetCandidate &candidate = candidates[i];
+		if (!candidate.visible || candidate.is_owner) {
+			continue;
+		}
+		const int dx = WrappedDistance(candidate.x, owner_x, width);
+		const int dy = WrappedDistance(candidate.y, owner_y, height);
+		const int distance = dx * dx + dy * dy;
+		if (choice.distance == -1 || distance < choice.distance) {
+			choice.index = i;
+			choice.distance = distance;
+		}
+	}
+	return choice;
+}
+
 } // namespace vangers::core

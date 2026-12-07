@@ -183,4 +183,8 @@ int EvaluateDialogAccess(
 	return result;
 }
 
+bool DialogCycleExists(bool has_escaves, bool stage_unavailable) {
+	return has_escaves && !stage_unavailable;
+}
+
 } // namespace vangers::core

@@ -279,6 +279,9 @@ int EvaluateDialogAccess(
 	std::string *error
 );
 
+// Dialog CYCLE_EXIST: a known world needs escaves and an available stage.
+bool DialogCycleExists(bool has_escaves, bool stage_unavailable);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DIAGEN_RULES_H
