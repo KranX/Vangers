@@ -25,6 +25,11 @@ struct UiWidgetModel {
 	int level = -1;
 	int scale = 0;
 	int max_value = 0;
+	// Key-binding widgets name one legacy iControlID slot; the C++ renderer
+	// resolves the label from the live controls table and captures a scancode
+	// when the widget is clicked.
+	int control = 0;
+	int control_slot = 0;
 	int space = -1;
 	std::string align = "left";
 	int align_offs = 0;

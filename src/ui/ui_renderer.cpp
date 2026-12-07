@@ -5,6 +5,7 @@
 #include "xtcore.h"
 #include "xgraph.h"
 
+#include "iscreen/controls.h"
 #include "iscreen/ext_evnt.h"
 #include "iscreen/ikeys.h"
 #include "iscreen/iscreen.h"
@@ -147,6 +148,13 @@ void LayoutUiRenderer::Stop() {
 	unnamed_save_label_ = "Unnamed save";
 	on_label_ = "ON";
 	off_label_ = "OFF";
+	controls_on_label_ = "ON";
+	controls_off_label_ = "OFF";
+	capturing_ = false;
+	capture_id_.clear();
+	capture_control_ = 0;
+	capture_slot_ = 0;
+	capture_frame_ = 0;
 	button_scales_.clear();
 	sliders_.clear();
 	background_heights_.clear();
@@ -182,11 +190,17 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	}
 	list_index_ = 0;
 	status_.clear();
+	capturing_ = false;
+	capture_id_.clear();
+	capture_control_ = 0;
+	capture_slot_ = 0;
+	capture_frame_ = 0;
 	if (screen_.name == "load_menu") {
 		RefreshSlots();
 	} else {
 		slots_ = {};
 	}
+	RefreshKeyLabels();
 	DecorateLabels();
 	RebuildFocus();
 	LoadSliders();
@@ -303,6 +317,12 @@ void LayoutUiRenderer::PollInput() {
 				continue;
 			}
 			HandleKey(static_cast<int>(event->key.scancode));
+		} else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && capturing_) {
+			// The legacy input_string also accepted controller buttons; they
+			// are stored with the same mask as controls.dat.
+			AssignCapturedKey(
+				static_cast<int>(event->gbutton.button) | SDLK_GAMEPAD_BUTTON_MASK
+			);
 		}
 	}
 	if (iScrDisp == nullptr) {
@@ -331,6 +351,39 @@ void LayoutUiRenderer::PollInput() {
 }
 
 void LayoutUiRenderer::HandleKey(int scancode) {
+	// While a key-binding widget waits for input the legacy input_string
+	// consumes the key events itself: Escape restores the old binding instead
+	// of leaving the screen.
+	if (capturing_) {
+		if (scancode == SDL_SCANCODE_ESCAPE) {
+			capturing_ = false;
+			capture_id_.clear();
+			capture_frame_ = 0;
+			return;
+		}
+		AssignCapturedKey(scancode);
+		return;
+	}
+	if (IsControlsMenu()) {
+		// The legacy menu names the first row as default_obj; Return/Space open
+		// the basic-controls page while Escape returns to Options.
+		if (scancode == SDL_SCANCODE_RETURN || scancode == SDL_SCANCODE_KP_ENTER ||
+			scancode == SDL_SCANCODE_SPACE) {
+			ActivateAction("movement", script::UiActionPayload{});
+		} else if (scancode == SDL_SCANCODE_ESCAPE) {
+			ActivateAction("back", script::UiActionPayload{});
+		}
+		return;
+	}
+	if (IsControlsPage()) {
+		// Back/Prior pages had Page Up for Back and Page Down for More.
+		if (scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_PAGEUP) {
+			ActivateAction("back", script::UiActionPayload{});
+		} else if (scancode == SDL_SCANCODE_PAGEDOWN) {
+			ActivateAction("more", script::UiActionPayload{});
+		}
+		return;
+	}
 	switch (scancode) {
 	case SDL_SCANCODE_UP:
 		if (const script::UiWidgetModel *widget = FocusedWidget();
@@ -386,6 +439,11 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
+	if (widget != nullptr && widget->kind == "key") {
+		// Right click clears the binding in the original iscreen.
+		DeleteBinding(*widget);
+		return;
+	}
 	// The legacy non-selectable pages react to either mouse button: sound and
 	// graphics triggers toggle and scrollers jump to the clicked step.
 	if (widget != nullptr &&
@@ -395,6 +453,10 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 		} else {
 			ActivateWidget(*widget);
 		}
+		return;
+	}
+	if (IsControlsMenu() || IsControlsPage()) {
+		// The original pages only react on their own objects.
 		return;
 	}
 	if (screen_.name == "main_menu") {
@@ -414,6 +476,10 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 		focus_order_.end()) {
 		SetFocus(widget->id);
+	}
+	if (widget->kind == "key") {
+		BeginKeyCapture(*widget);
+		return;
 	}
 	if (widget->kind == "slider") {
 		ActivateSlider(*widget, logical_x);
@@ -489,6 +555,76 @@ void LayoutUiRenderer::ActivateSlider(
 	ActivateAction(widget.action, payload);
 }
 
+void LayoutUiRenderer::BeginKeyCapture(const script::UiWidgetModel &widget) {
+	capturing_ = true;
+	capture_id_ = widget.id;
+	capture_control_ = widget.control;
+	capture_slot_ = widget.control_slot;
+	capture_frame_ = 0;
+}
+
+void LayoutUiRenderer::AssignCapturedKey(int scancode) {
+	if (scancode <= 0 || capture_control_ <= 0 || capture_control_ >= iKEY_MAX_ID) {
+		return;
+	}
+	const int own = capture_control_ * iKEY_OBJECT_SIZE + capture_slot_;
+	iSetControlCode(capture_control_, scancode, capture_slot_);
+	// The legacy input_string removes the new key from every other action, so
+	// one scancode never triggers two bindings.
+	for (int id = 1; id < iKEY_MAX_ID; ++id) {
+		for (int slot = 0; slot < iKEY_OBJECT_SIZE; ++slot) {
+			const int index = id * iKEY_OBJECT_SIZE + slot;
+			if (index != own && iGetControlCode(id, slot) == scancode) {
+				iResetControlCode(id, slot);
+			}
+		}
+	}
+	iSaveControls();
+	// Keep the legacy controls pages in sync when they are opened later.
+	iInitControlObjects();
+	capturing_ = false;
+	capture_id_.clear();
+	capture_frame_ = 0;
+	RefreshKeyLabels();
+	DecorateLabels();
+}
+
+void LayoutUiRenderer::DeleteBinding(const script::UiWidgetModel &widget) {
+	if (widget.control <= 0 || widget.control >= iKEY_MAX_ID) {
+		return;
+	}
+	iResetControlCode(widget.control, widget.control_slot);
+	if (capturing_ && capture_id_ == widget.id) {
+		capturing_ = false;
+		capture_id_.clear();
+		capture_frame_ = 0;
+	}
+	iSaveControls();
+	iInitControlObjects();
+	RefreshKeyLabels();
+	DecorateLabels();
+}
+
+void LayoutUiRenderer::RefreshKeyLabels() {
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "key" || widget.control <= 0 ||
+			widget.control >= iKEY_MAX_ID) {
+			continue;
+		}
+		const int key = iGetControlCode(widget.control, widget.control_slot);
+		const char *name = iGetKeyNameText(key, lang(), true);
+		widget.label = name != nullptr ? name : "";
+	}
+}
+
+bool LayoutUiRenderer::IsControlsMenu() const {
+	return screen_.name == "controls";
+}
+
+bool LayoutUiRenderer::IsControlsPage() const {
+	return screen_.name.rfind("controls_", 0) == 0;
+}
+
 void LayoutUiRenderer::ActivateAction(
 	std::string_view action,
 	const script::UiActionPayload &payload
@@ -558,6 +694,20 @@ void LayoutUiRenderer::ActivateAction(
 		DecorateLabels();
 	} else if (action == "toggle_background") {
 		iSetOptionValue(iBACK_SOUND, iGetOptionValue(iBACK_SOUND) == 0 ? 1 : 0);
+		DecorateLabels();
+	} else if (action == "reset") {
+		iResetControls();
+		iSaveControls();
+		iInitControlObjects();
+		RefreshKeyLabels();
+		DecorateLabels();
+	} else if (action == "toggle_auto_acceleration") {
+		iSetOptionValue(
+			iAUTO_ACCELERATION,
+			iGetOptionValue(iAUTO_ACCELERATION) == 0 ? 1 : 0
+		);
+		// The original trigger also refreshed the keep-terrain option state.
+		iHandleExtEvent(iEXT_INIT_KEEP_OPTIONS);
 		DecorateLabels();
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
@@ -636,6 +786,12 @@ void LayoutUiRenderer::LoadDynamicLabels() {
 	}
 	if (script::LookupUiText(*engine_, "graphics.off", &text, &error)) {
 		off_label_ = settings::utf8_to_cp866(text);
+	}
+	if (script::LookupUiText(*engine_, "controls.on", &text, &error)) {
+		controls_on_label_ = settings::utf8_to_cp866(text);
+	}
+	if (script::LookupUiText(*engine_, "controls.off", &text, &error)) {
+		controls_off_label_ = settings::utf8_to_cp866(text);
 	}
 }
 
@@ -734,6 +890,16 @@ void LayoutUiRenderer::DecorateLabels() {
 				widget.label += ": " + std::to_string(percent) + "%";
 			} else if (widget.id == "fullscreen") {
 				widget.label += iGetOptionValue(iFULLSCREEN) != 0 ? ": On" : ": Off";
+			}
+		}
+		return;
+	}
+	if (IsControlsPage()) {
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (widget.id == "auto_acceleration") {
+				widget.label = iGetOptionValue(iAUTO_ACCELERATION) != 0
+					? controls_on_label_
+					: controls_off_label_;
 			}
 		}
 		return;
@@ -876,6 +1042,9 @@ void LayoutUiRenderer::RestoreBackground() {
 }
 
 void LayoutUiRenderer::Render() {
+	if (capturing_) {
+		++capture_frame_;
+	}
 	AdvanceAnimations();
 	RestoreBackground();
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
@@ -915,7 +1084,14 @@ void LayoutUiRenderer::Render() {
 			// screens keep the heightmap visible and draw only text.
 			continue;
 		}
-		if (widget.label.empty()) {
+		std::string label = widget.label;
+		if (capturing_ && capture_id_ == widget.id &&
+			((capture_frame_ / 8) & 1) == 0) {
+			// The legacy input_string shows the old key name with a blinking
+			// underscore until the next key arrives.
+			label += "_";
+		}
+		if (label.empty()) {
 			continue;
 		}
 		const bool focused = widget.id == focused_ && widget.kind == "button";
@@ -934,7 +1110,7 @@ void LayoutUiRenderer::Render() {
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int text_width = iStrLen(
 			reinterpret_cast<unsigned char *>(
-				const_cast<char *>(widget.label.c_str())
+				const_cast<char *>(label.c_str())
 			),
 			font,
 			space
@@ -965,7 +1141,7 @@ void LayoutUiRenderer::Render() {
 				y,
 				font,
 				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(widget.label.c_str())
+					const_cast<char *>(label.c_str())
 				),
 				0,
 				scale,
@@ -980,7 +1156,7 @@ void LayoutUiRenderer::Render() {
 				y,
 				font,
 				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(widget.label.c_str())
+					const_cast<char *>(label.c_str())
 				),
 				0,
 				scale,
@@ -1162,6 +1338,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	out << "list_index=" << list_index_ << '\n';
 	out << "status=" << status_ << '\n';
 	out << "command=" << pending_command_ << '\n';
+	out << "capture=" << (capturing_ ? capture_id_ : "") << '\n';
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int space = widget.space >= 0 ? widget.space : 5;
@@ -1195,6 +1372,9 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			<< ",width=" << width << ",scale=" << scale;
 		if (alt_width > 0) {
 			out << ",alt_width=" << alt_width;
+		}
+		if (widget.kind == "key") {
+			out << ",control=" << widget.control << ",slot=" << widget.control_slot;
 		}
 		if (widget.kind == "slider") {
 			const bool music = widget.id == "music_volume";

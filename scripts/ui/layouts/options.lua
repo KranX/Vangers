@@ -1,6 +1,5 @@
 -- Options screen II. Same heightmap text and 800x600 positions as the legacy
--- screen; Graphics and Sound have their own layouts, Controls still hands off
--- to the legacy page.
+-- screen; Graphics, Sound and Controls have their own layouts.
 return [=[
 name = "options"
 width = 800

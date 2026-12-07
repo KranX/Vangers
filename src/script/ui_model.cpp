@@ -170,6 +170,8 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "level", &widget->level);
 	GetInteger(state, index, "scale", &widget->scale);
 	GetInteger(state, index, "max_value", &widget->max_value);
+	GetInteger(state, index, "control", &widget->control);
+	GetInteger(state, index, "control_slot", &widget->control_slot);
 	GetInteger(state, index, "space", &widget->space);
 	if (!GetString(state, index, "align", &widget->align)) {
 		widget->align = "left";

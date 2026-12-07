@@ -46,6 +46,45 @@ screenshot ${OUT}/sound_volume.bmp
 dump ${OUT}/sound_volume.txt
 activate back
 wait 1
+activate controls
+wait 1
+screenshot ${OUT}/controls_menu.bmp
+dump ${OUT}/controls_menu.txt
+click 400 115
+wait 1
+screenshot ${OUT}/controls_movement.bmp
+dump ${OUT}/controls_movement.txt
+click 430 75
+wait 1
+dump ${OUT}/controls_capture.txt
+key w
+wait 1
+dump ${OUT}/controls_bound.txt
+rclick 430 75
+wait 1
+dump ${OUT}/controls_deleted.txt
+activate reset
+wait 1
+dump ${OUT}/controls_reset.txt
+click 650 410
+wait 1
+screenshot ${OUT}/controls_utility.bmp
+dump ${OUT}/controls_utility.txt
+activate more
+wait 1
+dump ${OUT}/controls_combat.txt
+activate more
+wait 1
+dump ${OUT}/controls_camera.txt
+activate more
+wait 1
+dump ${OUT}/controls_misc.txt
+click 100 410
+wait 1
+dump ${OUT}/controls_back.txt
+click 400 420
+wait 1
+dump ${OUT}/controls_menu_back.txt
 key escape
 wait 1
 activate open_load

@@ -113,7 +113,13 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
         'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
         'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
-        'sound_volume.bmp', 'sound_volume.txt', 'load_menu.bmp', 'load_menu.txt'
+        'sound_volume.bmp', 'sound_volume.txt', 'controls_menu.bmp',
+        'controls_menu.txt', 'controls_movement.bmp', 'controls_movement.txt',
+        'controls_capture.txt', 'controls_bound.txt', 'controls_deleted.txt',
+        'controls_reset.txt', 'controls_utility.bmp', 'controls_utility.txt',
+        'controls_combat.txt', 'controls_camera.txt', 'controls_misc.txt',
+        'controls_back.txt', 'controls_menu_back.txt',
+        'load_menu.bmp', 'load_menu.txt'
     )
     $missing = @()
     foreach ($name in $required) {
@@ -143,6 +149,30 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_rclick_restore.txt'))
     $soundVolume =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_volume.txt'))
+    $controlsMenu =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_menu.txt'))
+    $controlsMovement =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_movement.txt'))
+    $controlsCapture =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_capture.txt'))
+    $controlsBound =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_bound.txt'))
+    $controlsDeleted =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_deleted.txt'))
+    $controlsReset =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_reset.txt'))
+    $controlsUtility =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_utility.txt'))
+    $controlsCombat =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_combat.txt'))
+    $controlsCamera =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_camera.txt'))
+    $controlsMisc =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_misc.txt'))
+    $controlsBack =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_back.txt'))
+    $controlsMenuBack =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_menu_back.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
 
     if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
@@ -222,6 +252,93 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $soundVolume 'value=11,max=26')) {
         throw "sound volume slider ($mode) did not move to the clicked value"
     }
+    if (-not (Test-ContainsAscii $controlsMenu 'screen=controls')) {
+        throw "controls menu dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $controlsMenu 'widget=movement,button,0,95,800,40')) {
+        throw "controls menu dump ($mode) is missing the movement row"
+    }
+    if (-not (Test-ContainsAscii $controlsMovement 'screen=controls_movement')) {
+        throw "controls movement dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $controlsMovement 'widget=key_3_0,key,385,60,200,40,Up')) {
+        throw "controls movement dump ($mode) is missing the forward binding"
+    }
+    if (-not (Test-ContainsAscii $controlsMovement 'capture=')) {
+        throw "controls movement dump ($mode) is unexpectedly capturing"
+    }
+    if (-not (Test-ContainsAscii $controlsCapture 'capture=key_3_0')) {
+        throw "controls click ($mode) did not start key capture"
+    }
+    if (-not (Test-ContainsAscii $controlsBound 'widget=key_3_0,key,385,60,200,40,W,')) {
+        throw "controls rebinding ($mode) did not store the new key"
+    }
+    if ($mode -eq 'en') {
+        if (-not (Test-ContainsAscii $controlsDeleted 'widget=key_3_0,key,385,60,200,40,NONE,')) {
+            throw "controls right click ($mode) did not clear the binding"
+        }
+    } else {
+        # CP866 bytes for "НЕТ" between the label separators.
+        $net = [byte[]](0x2C, 0x8D, 0x85, 0x92, 0x2C)
+        if (-not (Test-ContainsBytes $controlsDeleted $net)) {
+            throw "controls right click ($mode) did not clear the binding"
+        }
+    }
+    if (-not (Test-ContainsAscii $controlsReset 'widget=key_3_0,key,385,60,200,40,Up,')) {
+        throw "controls reset ($mode) did not restore the default binding"
+    }
+    if (-not (Test-ContainsAscii $controlsUtility 'screen=controls_utility')) {
+        throw "controls more ($mode) did not open the utility page"
+    }
+    if (-not (Test-ContainsAscii $controlsCombat 'screen=controls_combat')) {
+        throw "controls more ($mode) did not open the combat page"
+    }
+    if (-not (Test-ContainsAscii $controlsCamera 'screen=controls_camera')) {
+        throw "controls more ($mode) did not open the camera page"
+    }
+    if (-not (Test-ContainsAscii $controlsMisc 'screen=controls_misc')) {
+        throw "controls more ($mode) did not open the misc page"
+    }
+    # Every action label must fit in the 355px column and every key in its
+    # 200/195px slot, otherwise the live catalog would overlap the bindings.
+    $cp866 = [System.Text.Encoding]::GetEncoding(866)
+    foreach ($dump in @(
+        $controlsMovement, $controlsUtility, $controlsCombat,
+        $controlsCamera, $controlsMisc
+    )) {
+        foreach ($line in ($cp866.GetString($dump) -split "`n")) {
+            if ($line -match '^widget=label_.*width=(\d+)') {
+                if ([int]$Matches[1] -gt 355) {
+                    throw "controls label ($mode) overflows its column: $line"
+                }
+            } elseif ($line -match '^widget=key_\d+_1,.*width=(\d+)') {
+                if ([int]$Matches[1] -gt 195) {
+                    throw "controls key ($mode) overflows its slot: $line"
+                }
+            } elseif ($line -match '^widget=key_\d+_0,.*width=(\d+)') {
+                if ([int]$Matches[1] -gt 200) {
+                    throw "controls key ($mode) overflows its slot: $line"
+                }
+            }
+        }
+    }
+    if (-not (Test-ContainsAscii $controlsBack 'screen=controls')) {
+        throw "controls back ($mode) did not return to the category menu"
+    }
+    if (-not (Test-ContainsAscii $controlsMenuBack 'screen=options')) {
+        throw "controls menu back ($mode) did not return to options"
+    }
+    if ($mode -eq 'ru') {
+        # CP866 bytes for "Управление" (the script file itself is UTF-8, but
+        # Windows PowerShell reads non-BOM scripts as ANSI, so keep literals as
+        # explicit bytes like the other Russian checks).
+        $upravlenie = [byte[]](
+            0x93, 0xAF, 0xE0, 0xA0, 0xA2, 0xAB, 0xA5, 0xAD, 0xA8, 0xA5
+        )
+        if (-not (Test-ContainsBytes $controlsMenu $upravlenie)) {
+            throw 'Russian controls menu is missing its title'
+        }
+    }
     if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
         throw "load menu dump ($mode) is missing its screen"
     }
@@ -253,7 +370,8 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     Add-Type -AssemblyName System.Drawing
     foreach ($name in @(
         'main_menu.bmp', 'options.bmp', 'graphics.bmp', 'sound.bmp',
-        'sound_volume.bmp', 'load_menu.bmp'
+        'sound_volume.bmp', 'controls_menu.bmp', 'controls_movement.bmp',
+        'controls_utility.bmp', 'load_menu.bmp'
     )) {
         $path = Join-Path $modeOut $name
         $image = [System.Drawing.Image]::FromFile($path)
@@ -377,7 +495,7 @@ foreach ($mode in $modes) {
     $modeOut = Join-Path $Out $mode
     foreach ($name in @(
         'main_menu', 'options', 'graphics', 'sound', 'sound_volume',
-        'load_menu'
+        'controls_menu', 'controls_movement', 'controls_utility', 'load_menu'
     )) {
         Compare-Golden $mode $modeOut $name
     }

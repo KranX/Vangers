@@ -10,6 +10,12 @@ local screens = {
 	"load_menu",
 	"options",
 	"graphics",
+	"controls",
+	"controls_movement",
+	"controls_utility",
+	"controls_combat",
+	"controls_camera",
+	"controls_misc",
 	"settings",
 	"escave",
 	"shop",
@@ -74,7 +80,27 @@ test("renderer maps main-menu entries to legacy screens", function()
 	result = assert(renderer.activate("sound", "back"))
 	expect_equal(result.screen, "options")
 	result = assert(renderer.activate("options", "controls"))
-	expect_equal(result.command, "legacy:Controls screen")
+	expect_equal(result.screen, "controls")
+	local movement = assert(renderer.model("controls_movement"))
+	local forward
+	for _, widget in ipairs(movement.widgets) do
+		if widget.id == "key_3_0" then
+			forward = widget
+		end
+	end
+	expect_true(forward ~= nil)
+	expect_equal(forward.kind, "key")
+	expect_equal(forward.control, 3)
+	expect_equal(forward.control_slot, 0)
+	expect_true(not forward.focusable)
+	result = assert(renderer.activate("controls", "movement"))
+	expect_equal(result.screen, "controls_movement")
+	result = assert(renderer.activate("controls_movement", "more"))
+	expect_equal(result.screen, "controls_utility")
+	result = assert(renderer.activate("controls_utility", "back"))
+	expect_equal(result.screen, "controls")
+	result = assert(renderer.activate("controls", "back"))
+	expect_equal(result.screen, "options")
 	result = assert(renderer.activate("options", "back"))
 	expect_equal(result.screen, "main_menu")
 

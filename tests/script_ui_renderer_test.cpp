@@ -81,6 +81,20 @@ int main() {
 	if (ru_toggle != nullptr) {
 		Check(ru_toggle->alt_label == "НЕТ", "Russian sound alt label", ru_toggle->alt_label);
 	}
+	UiScreenModel ru_controls;
+	Check(
+		LoadUiScreen(engine, "controls_movement", &ru_controls, &error),
+		"load Russian controls",
+		error
+	);
+	const auto *ru_controls_title = Find(ru_controls, "title");
+	if (ru_controls_title != nullptr) {
+		Check(
+			ru_controls_title->label == "Базовое управление",
+			"Russian controls title",
+			ru_controls_title->label
+		);
+	}
 	Check(SelectUiLanguage(engine, "en", &error), "select English", error);
 	UiScreenModel en_sound;
 	Check(LoadUiScreen(engine, "sound", &en_sound, &error), "load English sound", error);
@@ -189,6 +203,65 @@ int main() {
 		error
 	);
 	Check(result.screen == "options", "sound back screen", result.screen);
+
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "options", "controls", payload, &result, &error),
+		"open controls",
+		error
+	);
+	Check(result.screen == "controls", "controls menu screen", result.screen);
+	UiScreenModel controls;
+	Check(LoadUiScreen(engine, "controls", &controls, &error), "load controls", error);
+	Check(controls.widgets.size() == 7, "controls menu widget count");
+	Check(Find(controls, "movement") != nullptr, "movement menu row");
+	Check(Find(controls, "misc") != nullptr, "misc menu row");
+	Check(
+		ActivateUiAction(engine, "controls", "movement", payload, &result, &error),
+		"open movement controls",
+		error
+	);
+	Check(result.screen == "controls_movement", "movement screen", result.screen);
+	UiScreenModel movement;
+	Check(
+		LoadUiScreen(engine, "controls_movement", &movement, &error),
+		"load movement controls",
+		error
+	);
+	Check(movement.widgets.size() == 28, "movement widget count");
+	const auto *forward_key = Find(movement, "key_3_0");
+	if (forward_key != nullptr) {
+		Check(forward_key->kind == "key", "forward key kind", forward_key->kind);
+		Check(forward_key->control == 3, "forward control id");
+		Check(forward_key->control_slot == 0, "forward control slot");
+		Check(!forward_key->focusable, "key bindings are not focusable");
+	}
+	const auto *forward_label = Find(movement, "label_0");
+	if (forward_label != nullptr) {
+		Check(forward_label->label == "Drive Forward", "forward label", forward_label->label);
+		Check(forward_label->x == 0 && forward_label->w == 355, "forward label geometry");
+	}
+	Check(Find(movement, "auto_acceleration") != nullptr, "auto acceleration trigger");
+	Check(
+		ActivateUiAction(engine, "controls_movement", "more", payload, &result, &error),
+		"movement more",
+		error
+	);
+	Check(result.screen == "controls_utility", "utility screen", result.screen);
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "controls_utility", "back", payload, &result, &error),
+		"utility back",
+		error
+	);
+	Check(result.screen == "controls", "utility back screen", result.screen);
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "controls", "back", payload, &result, &error),
+		"controls menu back",
+		error
+	);
+	Check(result.screen == "options", "controls back screen", result.screen);
 
 	payload = UiActionPayload{};
 	Check(

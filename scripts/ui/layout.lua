@@ -14,6 +14,7 @@ layout.kind = {
 	image = "image",
 	input = "input",
 	slider = "slider",
+	key = "key",
 }
 
 local valid_kinds = {
@@ -24,6 +25,7 @@ local valid_kinds = {
 	image = true,
 	input = true,
 	slider = true,
+	key = true,
 }
 
 local function fail(message)
@@ -106,6 +108,14 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.alt_text ~= nil then
 				check_string(widget.alt_text, label .. ".alt_text")
+			end
+			if widget.kind == "key" then
+				-- iKEY_MAX_ID is 38; IDs 1..37 are the legacy control slots.
+				check_integer(widget.control, label .. ".control", 1, 37)
+				if widget.control_slot == nil then
+					widget.control_slot = 0
+				end
+				check_integer(widget.control_slot, label .. ".control_slot", 0, 1)
 			end
 			if widget.action ~= nil then
 				check_string(widget.action, label .. ".action")

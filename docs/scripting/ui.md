@@ -50,6 +50,20 @@ terrain blending and engraved inactive cells are byte-identical to iscreen.
 The click position selects the raw 0..26 value, and either mouse button acts on
 a trigger or slider on these pages.
 
+Controls keeps the original two-level structure: `controls` is the category
+menu (`Controls screen2`), and `controls_movement`, `controls_utility`,
+`controls_combat`, `controls_camera` and `controls_misc` are the five binding
+pages. Action names are ordinary labels, while bindings use widgets of
+`kind = "key"` with the legacy `control` id and `control_slot` 0/1. The C++
+renderer fills their labels from `iGetControlCode`/`iGetKeyNameText`, so the
+same `settings.toml`/gamepad bindings drive the text. A left click starts the
+original input_string mode (the name blinks with `_`); the next key assigns the
+scancode, removing it from every other action, and Escape cancels. A right
+click clears that slot. `RESTORE ALL` calls `iResetControls`, and the pages
+save immediately through `iSaveControls`. Page Up/Down keep the legacy
+Back/More shortcuts, and the category menu opens Basic Controls on Return,
+matching the original `default_obj`.
+
 The original iscreen compiled separate X constants for English and localized
 text. Layouts keep the English geometry as their base and can add `x_ru` to a
 widget; `renderer.model` picks it when the active catalog is Russian.
@@ -61,7 +75,6 @@ Screens that are not ported yet are opened through the legacy objects:
 | `new_game` | `TextScreen00` |
 | `multiplayer` | `Multiplayer screen` |
 | `credits` | `Credits screen` |
-| `options.controls` | `Controls screen` |
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
 the original art and behavior until the corresponding layout is migrated.
@@ -109,7 +122,9 @@ The scenario is line based:
 - `focus <delta>` — move the layout focus;
 - `hover <x> <y>` / `click <x> <y>` / `rclick <x> <y>` — drive the same
   hover/left/right click paths as OS input using 800×600 layout coordinates;
-- `key up|down|enter|space|escape` — drive `HandleKey`;
+- `key up|down|enter|space|escape` — drive `HandleKey` with the menu aliases;
+  any other SDL scancode name (`w`, `tab`, `f1`, ...) is accepted for binding
+  tests;
 - `screenshot <path>` — save the 800×600 indexed screen buffer as BMP; `${OUT}`
   expands from `VANGERS_UI_TEST_OUT`;
 - `dump <path>` — write the active screen, focus, list index, status, pending
@@ -119,8 +134,11 @@ The scenario is line based:
 `tests/ui/run_ui_harness.ps1` stages the project `scripts` directory, a
 deterministic `savegame` fixture and a deterministic `settings.toml` against
 `vangers/bin`, runs the scenario in English and Russian (`-russian`), and
-compares the main-menu/options/graphics/sound/load-menu BMPs with
-`tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The save fixture
+compares the main-menu/options/graphics/sound/controls/load-menu BMPs with
+`tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario also opens
+the controls category menu, walks all five binding pages, rebinds W, clears it
+with a right click and restores defaults, checking the dumped key labels and
+that every label/key fits its column. The save fixture
 contains ASCII and CP866 names so the slot list, the localized empty-slot label
 and the nine-slot layout stay deterministic. The settings fixture fixes the
 sound volumes (half-filled sound bar, full music bar) and one OFF value, so
@@ -132,9 +150,9 @@ resource directory is present.
 
 ## Known gaps
 
-- Only the main menu, options, graphics, sound and save-slot list consume live
-  layouts. Shop, inventory, escave, parameters, dialogs, results, controls and
-  the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
+- Only the main menu, options, graphics, sound, controls and save-slot list
+  consume live layouts. Shop, inventory, escave, parameters, dialogs, results
+  and the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.
@@ -144,6 +162,9 @@ resource directory is present.
 - Right-click acts on ported trigger/slider pages; the original selectable
   menus use right-click to jump to and activate the clicked item, which is
   still approximated by the back/quit fallback.
+- Key capture blinks the appended underscore every eight frames instead of
+  following the legacy text-input frame flag, and it only edits the two mixed
+  keyboard/gamepad slots that the original controls screen exposed.
 - The harness maps 800×600 layout coordinates through the current window scale
   before calling `Hover`/`HandleClick`, so the scaled and unscaled conversion
   paths share the same target.

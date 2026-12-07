@@ -29,12 +29,41 @@ renderer.navigation = {
 		back = "main_menu",
 		graphics = "graphics",
 		sound = "sound",
+		controls = "controls",
 	},
 	graphics = {
 		back = "options",
 	},
 	sound = {
 		back = "options",
+	},
+	controls = {
+		back = "options",
+		movement = "controls_movement",
+		utility = "controls_utility",
+		combat = "controls_combat",
+		camera = "controls_camera",
+		misc = "controls_misc",
+	},
+	controls_movement = {
+		back = "controls",
+		more = "controls_utility",
+	},
+	controls_utility = {
+		back = "controls",
+		more = "controls_combat",
+	},
+	controls_combat = {
+		back = "controls",
+		more = "controls_camera",
+	},
+	controls_camera = {
+		back = "controls",
+		more = "controls_misc",
+	},
+	controls_misc = {
+		back = "controls",
+		more = "controls_movement",
 	},
 	load_menu = {
 		back = "main_menu",
@@ -55,9 +84,6 @@ renderer.commands = {
 		multiplayer = "legacy:Multiplayer screen",
 		credits = "legacy:Credits screen",
 		quit = "quit",
-	},
-	options = {
-		controls = "legacy:Controls screen",
 	},
 	load_menu = {
 		select = "load",
@@ -138,6 +164,8 @@ local function screen_model(name)
 			level = widget.level,
 			scale = widget.scale,
 			max_value = widget.max_value,
+			control = widget.control,
+			control_slot = widget.control_slot,
 			space = widget.space,
 			align = widget.align,
 			align_offs = widget.align_offs,

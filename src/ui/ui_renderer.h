@@ -77,6 +77,12 @@ class LayoutUiRenderer {
 	void HandleClick(int x, int y);
 	void HandleRightClick(int x, int y);
 	void Hover(int x, int y);
+	void BeginKeyCapture(const script::UiWidgetModel &widget);
+	void AssignCapturedKey(int scancode);
+	void DeleteBinding(const script::UiWidgetModel &widget);
+	void RefreshKeyLabels();
+	bool IsControlsMenu() const;
+	bool IsControlsPage() const;
 	void ActivateWidget(const script::UiWidgetModel &widget);
 	void ActivateSlider(const script::UiWidgetModel &widget, int x);
 	void ActivateAction(std::string_view action, const script::UiActionPayload &payload);
@@ -109,6 +115,13 @@ class LayoutUiRenderer {
 	std::string unnamed_save_label_ = "Unnamed save";
 	std::string on_label_ = "ON";
 	std::string off_label_ = "OFF";
+	std::string controls_on_label_ = "ON";
+	std::string controls_off_label_ = "OFF";
+	std::string capture_id_;
+	int capture_control_ = 0;
+	int capture_slot_ = 0;
+	int capture_frame_ = 0;
+	bool capturing_ = false;
 	std::string status_;
 	std::string pending_command_;
 	int load_slot_ = -1;

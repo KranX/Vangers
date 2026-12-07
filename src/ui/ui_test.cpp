@@ -334,6 +334,15 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 				scancode = SDL_SCANCODE_RETURN;
 			} else if (tokens[1] == "escape") {
 				scancode = SDL_SCANCODE_ESCAPE;
+			} else {
+				// Binding tests need ordinary keys too. SDL owns the canonical
+				// name-to-scancode table, so accept any name it knows ("w",
+				// "tab", "f1", ...) after the menu aliases above.
+				const SDL_Scancode parsed =
+					SDL_GetScancodeFromName(tokens[1].c_str());
+				if (parsed != SDL_SCANCODE_UNKNOWN) {
+					scancode = parsed;
+				}
 			}
 			if (scancode < 0) {
 				if (error != nullptr) {
