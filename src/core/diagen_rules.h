@@ -3,6 +3,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace vangers::core {
 
@@ -256,6 +257,27 @@ struct DialogSessionStart {
 // the Boorawchick flag is set.
 DialogSessionStart
 PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick);
+
+enum class DialogAccessKind {
+	Value,
+	Open,
+	Close,
+	And,
+	Or,
+};
+
+struct DialogAccessToken {
+	DialogAccessKind kind = DialogAccessKind::Value;
+	bool value = false;
+};
+
+// dgCell::isACCESS/expressACCESS boolean composition. Atoms are evaluated by
+// the caller before this function; `error` is set for malformed expressions.
+// Returns -1 for an empty program and 0/1 otherwise.
+int EvaluateDialogAccess(
+	const std::vector<DialogAccessToken> &tokens,
+	std::string *error
+);
 
 } // namespace vangers::core
 

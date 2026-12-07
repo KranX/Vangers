@@ -55,10 +55,11 @@ live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game town match, bunch game exit/wait-end, vanger
 spot arrival, route and off-screen emu decisions, kill-static/race-start,
-rating, theft arrest/sell-move, device detach, gun fire/ammo gate and
-sensor/door shadow rules, dialog answer/variant/cell selection, grid flow, phrase
-expansion and special phrase selection, live trade-rule shadow and live state
-hash replay. They do not
+rating, theft arrest/sell-move, device detach, gun fire/ammo and
+Terminator/BEEBBANOZA gates, destroy-phase effect intents, sensor/door shadow
+rules, dialog answer/variant/cell selection, ACCESS composition, grid flow,
+phrase expansion, special phrase selection and seeded dialog snapshots, live
+trade-rule shadow and live state hash replay. They do not
 cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.
 

@@ -41,6 +41,29 @@ enum class GunAmmoAction {
 // primary one (Crustest). A non-positive ammo count requests a reload.
 GunAmmoAction DecideGunAmmo(int ammo, bool primary_available, bool secondary_available);
 
+// Terminator only fires while the owner touches the ground.
+bool CanTerminatorFire(bool ground_contact);
+
+enum class TerminatorAmmoOutcome {
+	None,
+	ReplaceSpare,
+	Close,
+};
+
+// After a Terminator shot, an empty magazine swaps in another Terminator device
+// or destroys the gun and closes the slot.
+TerminatorAmmoOutcome PlanTerminatorAmmoOut(int ammo, bool has_spare);
+
+enum class BeebbanozaShot {
+	None,
+	Fire,
+	SpendFiveAndFire,
+};
+
+// GunSlot::Fire for ACI_BEEBBANOZA_BLOCKADE: an active gamer needs more than
+// five hot bugs and spends five per shot; every other owner fires for free.
+BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_ITEM_RULES_H

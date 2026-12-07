@@ -34,6 +34,32 @@ bool Eval(
 	return true;
 }
 
+const char *TerminatorAmmoName(vangers::core::TerminatorAmmoOutcome outcome) {
+	using vangers::core::TerminatorAmmoOutcome;
+	switch (outcome) {
+	case TerminatorAmmoOutcome::None:
+		return "none";
+	case TerminatorAmmoOutcome::ReplaceSpare:
+		return "replace_spare";
+	case TerminatorAmmoOutcome::Close:
+		return "close";
+	}
+	return "?";
+}
+
+const char *BeebbanozaName(vangers::core::BeebbanozaShot shot) {
+	using vangers::core::BeebbanozaShot;
+	switch (shot) {
+	case BeebbanozaShot::None:
+		return "none";
+	case BeebbanozaShot::Fire:
+		return "fire";
+	case BeebbanozaShot::SpendFiveAndFire:
+		return "spend_five_and_fire";
+	}
+	return "?";
+}
+
 const char *GunAmmoName(vangers::core::GunAmmoAction action) {
 	using vangers::core::GunAmmoAction;
 	switch (action) {
@@ -95,7 +121,13 @@ int main() {
 			"and 1 or 0 end; "
 			"function items_ammo(ammo, primary_available, secondary_available) "
 			"items_action = vangers.rules.items.decide_gun_ammo("
-			"ammo, primary_available, secondary_available) end",
+			"ammo, primary_available, secondary_available) end; "
+			"function items_terminator_fire(ground) items_value = "
+			"vangers.rules.items.can_terminator_fire(ground) and 1 or 0 end; "
+			"function items_terminator_ammo(ammo, spare) items_action = "
+			"vangers.rules.items.plan_terminator_ammo_out(ammo, spare) end; "
+			"function items_beebbanoza(active, bugs) items_action = "
+			"vangers.rules.items.plan_beebbanoza_shot(active, bugs) end",
 			"item wrappers",
 			&error
 		),
@@ -264,6 +296,70 @@ int main() {
 				}
 				Check(actual == 1.0, "gun ammo shadow " + call);
 			}
+		}
+	}
+
+	for (int ground = 0; ground < 2; ++ground) {
+		const bool expected = core::CanTerminatorFire(ground != 0);
+		const std::string call =
+			"items_terminator_fire(" + std::string(ground ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "items terminator fire", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "items_value", &actual, &error)) {
+			continue;
+		}
+		Check((actual != 0.0) == expected, "terminator ground gate " + call);
+	}
+
+	for (int ammo : {-1, 0, 1, 5}) {
+		for (int spare = 0; spare < 2; ++spare) {
+			const core::TerminatorAmmoOutcome expected =
+				core::PlanTerminatorAmmoOut(ammo, spare != 0);
+			const std::string call = "items_terminator_ammo(" +
+				std::to_string(ammo) + ", " + (spare ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "items terminator ammo", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(
+					engine,
+					"(items_action == '" +
+						std::string(TerminatorAmmoName(expected)) + "' and 1 or 0)",
+					&actual,
+					&error
+				)) {
+				continue;
+			}
+			Check(actual == 1.0, "terminator ammo shadow " + call);
+		}
+	}
+
+	for (int active = 0; active < 2; ++active) {
+		for (int bugs : {-1, 0, 5, 6, 10}) {
+			const core::BeebbanozaShot expected =
+				core::PlanBeebbanozaShot(active != 0, bugs);
+			const std::string call = "items_beebbanoza(" +
+				std::string(active ? "true" : "false") + ", " +
+				std::to_string(bugs) + ")";
+			if (!engine.LoadString(call, "items beebbanoza", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(
+					engine,
+					"(items_action == '" + std::string(BeebbanozaName(expected)) +
+						"' and 1 or 0)",
+					&actual,
+					&error
+				)) {
+				continue;
+			}
+			Check(actual == 1.0, "beebbanoza shadow " + call);
 		}
 	}
 

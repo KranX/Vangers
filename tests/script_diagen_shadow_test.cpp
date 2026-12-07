@@ -60,6 +60,38 @@ std::string BoolTable(const std::vector<bool> &values) {
 	return text;
 }
 
+std::string AccessTokensLua(
+	const std::vector<vangers::core::DialogAccessToken> &tokens
+) {
+	using vangers::core::DialogAccessKind;
+	std::string text = "{";
+	for (std::size_t i = 0; i < tokens.size(); ++i) {
+		if (i != 0) {
+			text += ",";
+		}
+		switch (tokens[i].kind) {
+		case DialogAccessKind::Value:
+			text += std::string("{kind=\"value\",value=") +
+				(tokens[i].value ? "true}" : "false}");
+			break;
+		case DialogAccessKind::Open:
+			text += "{kind=\"open\"}";
+			break;
+		case DialogAccessKind::Close:
+			text += "{kind=\"close\"}";
+			break;
+		case DialogAccessKind::And:
+			text += "{kind=\"and\"}";
+			break;
+		case DialogAccessKind::Or:
+			text += "{kind=\"or\"}";
+			break;
+		}
+	}
+	text += "}";
+	return text;
+}
+
 struct Cell {
 	vangers::core::DialogCellStatus status = vangers::core::DialogCellStatus::Empty;
 	bool accessible = false;
@@ -317,7 +349,11 @@ int main() {
 			"local s = vangers.dialogs.diagen.session_start(bios, room_v, boora) "
 			"diagen_session_level = s.level "
 			"diagen_session_solid = s.solid_query and 1 or 0 "
-			"diagen_session_empty = s.escave_empty and 1 or 0 end",
+			"diagen_session_empty = s.escave_empty and 1 or 0 end "
+			"function diagen_access(tokens) "
+			"local value, message = vangers.dialogs.diagen.evaluate_access(tokens) "
+			"diagen_access_value = value "
+			"diagen_access_error = message ~= nil and 1 or 0 end",
 			"diagen wrapper",
 			&error
 		),
@@ -689,6 +725,100 @@ int main() {
 				);
 			}
 		}
+	}
+
+	// ACCESS expression composition: values, AND/OR, nesting and malformed
+	// token streams must match the Lua mirror exactly.
+	using core::DialogAccessKind;
+	const auto value = [](bool v) {
+		core::DialogAccessToken token;
+		token.kind = DialogAccessKind::Value;
+		token.value = v;
+		return token;
+	};
+	const auto op = [](DialogAccessKind kind) {
+		core::DialogAccessToken token;
+		token.kind = kind;
+		return token;
+	};
+	std::vector<std::vector<core::DialogAccessToken>> access_cases = {
+		{},
+		{value(true)},
+		{value(false)},
+		{value(true), op(DialogAccessKind::And), value(false)},
+		{value(true), op(DialogAccessKind::Or), value(false)},
+		{value(false), op(DialogAccessKind::And), value(true),
+		 op(DialogAccessKind::Or), value(true)},
+		{op(DialogAccessKind::Open), value(true), op(DialogAccessKind::Or),
+		 value(false), op(DialogAccessKind::Close), op(DialogAccessKind::And),
+		 value(false)},
+		{op(DialogAccessKind::Open), op(DialogAccessKind::Open), value(true),
+		 op(DialogAccessKind::And), value(false), op(DialogAccessKind::Close),
+		 op(DialogAccessKind::Or), value(true), op(DialogAccessKind::Close)},
+	};
+	for (int mask = 0; mask < 8; ++mask) {
+		for (int first_op = 0; first_op < 2; ++first_op) {
+			for (int second_op = 0; second_op < 2; ++second_op) {
+				std::vector<core::DialogAccessToken> tokens;
+				tokens.push_back(value((mask & 1) != 0));
+				tokens.push_back(op(
+					first_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or
+				));
+				tokens.push_back(value((mask & 2) != 0));
+				tokens.push_back(op(
+					second_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or
+				));
+				tokens.push_back(value((mask & 4) != 0));
+				access_cases.push_back(tokens);
+			}
+		}
+	}
+	for (const std::vector<core::DialogAccessToken> &tokens : access_cases) {
+		std::string access_error;
+		const int expected = core::EvaluateDialogAccess(tokens, &access_error);
+		Check(access_error.empty(), "access core accepts well-formed expression");
+		const std::string call = "diagen_access(" + AccessTokensLua(tokens) + ")";
+		if (!engine.LoadString(call, "diagen access", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double lua_error = 0;
+		double lua_value = 0;
+		if (!Eval(engine, "diagen_access_error", &lua_error, &error) ||
+			!Eval(engine, "diagen_access_value ~= nil and 1 or 0", &lua_value, &error)) {
+			continue;
+		}
+		Check(lua_error == 0.0, "access lua rejects nothing " + call);
+		if (lua_value != 0.0) {
+			double value_result = 0;
+			if (!Eval(engine, "diagen_access_value", &value_result, &error)) {
+				continue;
+			}
+			Check(value_result == expected, "access shadow " + call);
+		} else {
+			Check(false, "access lua returned nil " + call);
+		}
+	}
+
+	const std::vector<std::vector<core::DialogAccessToken>> malformed = {
+		{op(DialogAccessKind::Open), value(true)},
+		{op(DialogAccessKind::Open), value(true), op(DialogAccessKind::Open),
+		 value(false), op(DialogAccessKind::Close)},
+	};
+	for (const std::vector<core::DialogAccessToken> &tokens : malformed) {
+		std::string access_error;
+		core::EvaluateDialogAccess(tokens, &access_error);
+		Check(!access_error.empty(), "access core rejects malformed expression");
+		const std::string call = "diagen_access(" + AccessTokensLua(tokens) + ")";
+		if (!engine.LoadString(call, "diagen access", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double lua_error = 0;
+		if (!Eval(engine, "diagen_access_error", &lua_error, &error)) {
+			continue;
+		}
+		Check(lua_error != 0.0, "access lua rejects malformed " + call);
 	}
 
 	engine.Shutdown();

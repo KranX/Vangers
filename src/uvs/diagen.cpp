@@ -1683,66 +1683,33 @@ int dgCell::analyzeACCESS(char *p) {
 
 int dgCell::isACCESS(void) {
 	Access.reset();
-	char *p = Access.getElement(DGF_NONE);
-	int result = -1, r;
-	int logic = 1;
-	while (p) {
+
+	std::vector<vangers::core::DialogAccessToken> tokens;
+	for (;;) {
+		char *p = Access.getElement(DGF_NONE, 1);
+		if (!p)
+			break;
+
+		vangers::core::DialogAccessToken token;
 		if (!strcmp(p, "(")) {
-			r = expressACCESS(1, p, logic);
-			if (result != -1)
-				result = logic ? (result && r) : (result || r);
-			else
-				result = r;
+			token.kind = vangers::core::DialogAccessKind::Open;
+		} else if (!strcmp(p, ")")) {
+			token.kind = vangers::core::DialogAccessKind::Close;
 		} else if (!strcasecmp(p, "AND")) {
-			logic = 1;
-			p = Access.getElement(DGF_NONE);
+			token.kind = vangers::core::DialogAccessKind::And;
 		} else if (!strcasecmp(p, "OR")) {
-			logic = 0;
-			p = Access.getElement(DGF_NONE);
+			token.kind = vangers::core::DialogAccessKind::Or;
 		} else {
-			r = expressACCESS(0, p, logic);
-			if (result != -1)
-				result = logic ? (result && r) : (result || r);
-			else
-				result = r;
+			token.kind = vangers::core::DialogAccessKind::Value;
+			token.value = analyzeACCESS(p) != 0;
 		}
+		tokens.push_back(token);
 	}
 
-	return result;
-}
-
-int dgCell::expressACCESS(int endreq, char *&p, int &uplogic) {
-	if (endreq)
-		p = Access.getElement(DGF_NONE);
-	int logic = 1;
-	int result = analyzeACCESS(p), r;
-	p = Access.getElement(DGF_NONE, 1);
-	while (p) {
-		if (!strcmp(p, ")")) {
-			if (!endreq)
-				ErrH.Abort("Unexpected ')'");
-			p = Access.getElement(DGF_NONE, 1);
-			return result;
-		} else if (!strcmp(p, "(")) {
-			if (endreq)
-				ErrH.Abort("Unexpected '('");
-			p = Access.getElement(DGF_NONE);
-			uplogic = logic;
-			return result;
-		} else if (!strcasecmp(p, "AND")) {
-			logic = 1;
-			p = Access.getElement(DGF_NONE);
-		} else if (!strcasecmp(p, "OR")) {
-			logic = 0;
-			p = Access.getElement(DGF_NONE);
-		} else {
-			r = analyzeACCESS(p);
-			result = logic ? (result && r) : (result || r);
-			p = Access.getElement(DGF_NONE, 1);
-		}
-	}
-	if (endreq)
-		ErrH.Abort("Expected ')' missing");
+	std::string error;
+	const int result = vangers::core::EvaluateDialogAccess(tokens, &error);
+	if (!error.empty())
+		ErrH.Abort(error.c_str());
 	return result;
 }
 

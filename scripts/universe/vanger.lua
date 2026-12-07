@@ -523,3 +523,49 @@ function vanger.start_race_plan(is_race, started, has_weezyk, goods_is_weezyk)
 		set_goods_one = not has_weezyk and goods_is_weezyk,
 	}
 end
+
+-- uvsVanger::makeJump: a jump is rejected when either passage end is locked.
+function vanger.can_enter_jump_target(passage_locked, world_locked)
+	assert(type(passage_locked) == "boolean", "passage_locked must be a boolean")
+	assert(type(world_locked) == "boolean", "world_locked must be a boolean")
+	return not passage_locked and not world_locked
+end
+
+-- Visit accounting: increment first, then award first-visit dominance (capped
+-- at 100). The legacy zero check runs after the increment.
+function vanger.plan_world_visit(visit_before, dominance)
+	assert(math.type(visit_before) == "integer", "visit_before must be an integer")
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	local visit_after = visit_before + 1
+	local first_visit = visit_after == 0
+	local dominance_after = dominance
+	if first_visit then
+		dominance_after = dominance + 10
+		if dominance_after > 100 then
+			dominance_after = 100
+		end
+	end
+	return {
+		visit_after = visit_after,
+		first_visit = first_visit,
+		show_dominance = first_visit,
+		dominance_after = dominance_after,
+	}
+end
+
+-- Current bunch cycle and unable flag after a world/escave jump.
+function vanger.plan_jump_cycle(has_escaves, current_stage, bunch_unable)
+	assert(type(has_escaves) == "boolean", "has_escaves must be a boolean")
+	assert(math.type(current_stage) == "integer", "current_stage must be an integer")
+	assert(type(bunch_unable) == "boolean", "bunch_unable must be a boolean")
+	if not has_escaves then
+		return { cycle = 0, world_unable = false }
+	end
+	return { cycle = current_stage, world_unable = bunch_unable }
+end
+
+-- Every shape except the thief rolls 3 + RND(V_SPEED_MAX) on a jump.
+function vanger.jump_rolls_speed(is_thief)
+	assert(type(is_thief) == "boolean", "is_thief must be a boolean")
+	return not is_thief
+end

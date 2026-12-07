@@ -70,4 +70,90 @@ int WeaponAllert(
 	return s;
 }
 
+DestroyEffectPlan PlanDestroyEffect(
+	int phase,
+	int destroy_class,
+	bool ground_contact
+) {
+	DestroyEffectPlan plan;
+	const auto explosion = [&plan](
+		int effect,
+		DestroyEffectPlacement placement,
+		int power,
+		int deform
+	) {
+		plan.explosion = true;
+		plan.effect = effect;
+		plan.placement = placement;
+		plan.power = power;
+		plan.deform = deform;
+	};
+
+	switch (phase) {
+	case 0:
+		explosion(1, DestroyEffectPlacement::Up, 1 << 15, 0);
+		break;
+	case 3:
+		if (destroy_class > 1) {
+			explosion(1, DestroyEffectPlacement::Down, 1 << 15, 0);
+		}
+		break;
+	case 5:
+		switch (destroy_class) {
+		case 0:
+			explosion(3, DestroyEffectPlacement::Center, 1 << 15, 0);
+			break;
+		case 1:
+			explosion(3, DestroyEffectPlacement::Center, 2 << 15, 0);
+			break;
+		case 2:
+			explosion(3, DestroyEffectPlacement::Center, 2 << 15, 1 << 10);
+			break;
+		case 3:
+			explosion(3, DestroyEffectPlacement::Center, 3 << 15, 1 << 10);
+			break;
+		}
+		break;
+	case 10:
+		explosion(1, DestroyEffectPlacement::Down, 1 << 14, 0);
+		plan.environment = true;
+		break;
+	case 11:
+		if (destroy_class > 1) {
+			explosion(1, DestroyEffectPlacement::Up, 3 << 15, 0);
+		}
+		plan.model_explosion = true;
+		break;
+	case 17:
+		if (destroy_class > 0) {
+			explosion(1, DestroyEffectPlacement::Down, 1 << 14, 0);
+		}
+		break;
+	case 18:
+		if (destroy_class > 2) {
+			explosion(1, DestroyEffectPlacement::Up, 1 << 15, 1 << 11);
+		}
+		break;
+	case 21:
+		if (destroy_class > 1) {
+			explosion(1, DestroyEffectPlacement::Up, 1 << 14, 0);
+		}
+		break;
+	case 22:
+		if (destroy_class > 0) {
+			explosion(1, DestroyEffectPlacement::Up, 1 << 15, 0);
+		}
+		break;
+	case 24:
+		if (destroy_class > 2) {
+			explosion(3, DestroyEffectPlacement::Center, 1 << 13, 3 << 10);
+		}
+		break;
+	default:
+		plan.crater = ground_contact;
+		break;
+	}
+	return plan;
+}
+
 } // namespace vangers::core

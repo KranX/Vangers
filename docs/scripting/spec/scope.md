@@ -444,6 +444,9 @@ branch, not the desired end state.
 - jump color/shape reassignment shared by `core::DecideJumpColor` and
   `scripts/universe/vanger.lua` (unavailable color stage, bunch-slave to
   ranger, player-slave exception);
+- jump target lock gate, first-visit dominance/counter, bunch-cycle unable flag
+  and thief speed roll shared by `core::CanEnterJumpTarget`/`PlanWorldVisit`/
+  `PlanJumpCycle`/`JumpRollsSpeed` and `scripts/universe/vanger.lua`;
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
   gamer branches, status and timer choices);
@@ -501,6 +504,9 @@ branch, not the desired end state.
   `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
 - the gun fire gate and Speetle/Crustest ammo reload selection shared by
   `core::CanStartGunFire`/`DecideGunAmmo` and `rules/items.lua`;
+- Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
+  spend decision shared by `core::CanTerminatorFire`/
+  `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
 - device install/remove preconditions and the `CheckOutDevice` branch plan
   shared by `core::CheckDevicePreconditions`/`CheckDeviceInstall`/
   `PlanDeviceDetach` and `rules/devices.lua`;
@@ -561,11 +567,14 @@ branch, not the desired end state.
   including spummy last-letter) shared by `core::SelectDialogSpecialPhrase`
   and the same Lua module;
 - dialog session-start flags (bios level, solid query, V-room empty) shared by
-  `core::DialogLevelForBios`/`PlanDialogSessionStart` and the same Lua module.
+  `core::DialogLevelForBios`/`PlanDialogSessionStart` and the same Lua module;
+- ACCESS AND/OR/parenthesis composition shared by
+  `core::EvaluateDialogAccess` and the same Lua module;
+- a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
+  an FNV-1a text hash (`script_diagen_snapshot`).
 
-**Missing:** phrase generation, access/effect evaluation,
-text-data bridge, dialog events/UI, snapshot tests for seed/state, localization
-checks.
+**Missing:** phrase generation, effect evaluation,
+text-data bridge, dialog events/UI, full localization data checks.
 
 **Status:** `partial`. **Phase:** 6.
 
@@ -632,7 +641,10 @@ particles, explosions, sounds and speech.
 **Current:** bullet impact effect plans shared by `core::PlanBulletImpact` and
 `scripts/rules/bullets.lua`: water deform/splash, dust particles, timed
 particles, crater, fireball and laser explosion requests, including the
-TNT-hit and GLORX RNG branches. Execution and audio remain in C++.
+TNT-hit and GLORX RNG branches. Destroy-phase explosion placement/scale,
+environment, model-explosion and crater intents are shared by
+`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Execution and audio
+remain in C++.
 
 **Missing:** a general intent API for scripts, audio request plans,
 validation/rate limits and tests that scripts cannot play/draw directly.

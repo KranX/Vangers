@@ -68,4 +68,23 @@ GunAmmoAction DecideGunAmmo(int ammo, bool primary_available, bool secondary_ava
 	return GunAmmoAction::None;
 }
 
+bool CanTerminatorFire(bool ground_contact) {
+	return ground_contact;
+}
+
+TerminatorAmmoOutcome PlanTerminatorAmmoOut(int ammo, bool has_spare) {
+	if (ammo > 0) {
+		return TerminatorAmmoOutcome::None;
+	}
+	return has_spare ? TerminatorAmmoOutcome::ReplaceSpare
+					 : TerminatorAmmoOutcome::Close;
+}
+
+BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs) {
+	if (!active_gamer) {
+		return BeebbanozaShot::Fire;
+	}
+	return hot_bugs > 5 ? BeebbanozaShot::SpendFiveAndFire : BeebbanozaShot::None;
+}
+
 } // namespace vangers::core

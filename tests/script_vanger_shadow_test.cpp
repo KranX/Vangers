@@ -340,7 +340,24 @@ int main() {
 			"local p = vangers.universe.vanger.start_race_plan("
 			"is_race, started, has_weezyk, goods_is_weezyk) "
 			"vanger_race_start = p.set_start and 1 or 0 "
-			"vanger_race_goods = p.set_goods_one and 1 or 0 end",
+			"vanger_race_goods = p.set_goods_one and 1 or 0 end; "
+			"function vanger_jump_target(passage_locked, world_locked) "
+			"vanger_jump_ok = vangers.universe.vanger.can_enter_jump_target("
+			"passage_locked, world_locked) and 1 or 0 end; "
+			"function vanger_world_visit(visit_before, dominance) "
+			"local p = vangers.universe.vanger.plan_world_visit("
+			"visit_before, dominance) "
+			"vanger_visit_after = p.visit_after "
+			"vanger_visit_first = p.first_visit and 1 or 0 "
+			"vanger_visit_show = p.show_dominance and 1 or 0 "
+			"vanger_visit_dominance = p.dominance_after end; "
+			"function vanger_jump_cycle(has_escaves, stage, unable) "
+			"local p = vangers.universe.vanger.plan_jump_cycle("
+			"has_escaves, stage, unable) "
+			"vanger_cycle = p.cycle "
+			"vanger_cycle_unable = p.world_unable and 1 or 0 end; "
+			"function vanger_jump_speed(is_thief) vanger_jump_speed_ok = "
+			"vangers.universe.vanger.jump_rolls_speed(is_thief) and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -846,6 +863,101 @@ int main() {
 				(set_goods != 0.0) == expected.set_goods_one,
 			"start race shadow " + call
 		);
+	}
+
+	for (int passage = 0; passage < 2; ++passage) {
+		for (int world = 0; world < 2; ++world) {
+			const bool expected =
+				core::CanEnterJumpTarget(passage != 0, world != 0);
+			const std::string call = "vanger_jump_target(" +
+				std::string(passage ? "true" : "false") + ", " +
+				(std::string(world ? "true" : "false")) + ")";
+			if (!engine.LoadString(call, "vanger jump target", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "vanger_jump_ok", &actual, &error)) {
+				continue;
+			}
+			Check((actual != 0.0) == expected, "jump target shadow " + call);
+		}
+	}
+
+	for (int visit_before = -2; visit_before <= 2; ++visit_before) {
+		for (int dominance : {-5, 0, 90, 95, 100, 105}) {
+			const core::WorldVisitPlan expected =
+				core::PlanWorldVisit(visit_before, dominance);
+			const std::string call = "vanger_world_visit(" +
+				std::to_string(visit_before) + ", " + std::to_string(dominance) + ")";
+			if (!engine.LoadString(call, "vanger world visit", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double after = 0;
+			double first = 0;
+			double show = 0;
+			double dominance_after = 0;
+			if (!Eval(engine, "vanger_visit_after", &after, &error) ||
+				!Eval(engine, "vanger_visit_first", &first, &error) ||
+				!Eval(engine, "vanger_visit_show", &show, &error) ||
+				!Eval(engine, "vanger_visit_dominance", &dominance_after, &error)) {
+				continue;
+			}
+			Check(
+				after == expected.visit_after &&
+					(first != 0.0) == expected.first_visit &&
+					(show != 0.0) == expected.show_dominance &&
+					dominance_after == expected.dominance_after,
+				"world visit shadow " + call
+			);
+		}
+	}
+
+	for (int has_escaves = 0; has_escaves < 2; ++has_escaves) {
+		for (int stage : {-1, 0, 2}) {
+			for (int unable = 0; unable < 2; ++unable) {
+				const core::JumpCyclePlan expected = core::PlanJumpCycle(
+					has_escaves != 0,
+					stage,
+					unable != 0
+				);
+				const std::string call = "vanger_jump_cycle(" +
+					std::string(has_escaves ? "true" : "false") + ", " +
+					std::to_string(stage) + ", " +
+					std::string(unable ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "vanger jump cycle", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double cycle = 0;
+				double unable_flag = 0;
+				if (!Eval(engine, "vanger_cycle", &cycle, &error) ||
+					!Eval(engine, "vanger_cycle_unable", &unable_flag, &error)) {
+					continue;
+				}
+				Check(
+					cycle == expected.cycle &&
+						(unable_flag != 0.0) == expected.world_unable,
+					"jump cycle shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int thief = 0; thief < 2; ++thief) {
+		const bool expected = core::JumpRollsSpeed(thief != 0);
+		const std::string call =
+			"vanger_jump_speed(" + std::string(thief ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger jump speed", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "vanger_jump_speed_ok", &actual, &error)) {
+			continue;
+		}
+		Check((actual != 0.0) == expected, "jump speed shadow " + call);
 	}
 
 	engine.Shutdown();

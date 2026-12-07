@@ -6466,27 +6466,25 @@ void uvsVanger::Quant(void) {
 			status = UVS_VANGER_STATUS::MOVEMENT;
 			break;
 #endif
-		case UVS_VANGER_STATUS::GO_NEW_ESCAVE:
-			Pworld->GamerVisit++;
+		case UVS_VANGER_STATUS::GO_NEW_ESCAVE: {
+			const vangers::core::WorldVisitPlan visit =
+				vangers::core::PlanWorldVisit(Pworld->GamerVisit, GamerResult.dominance);
+			Pworld->GamerVisit = visit.visit_after;
 
-			if (WorldTable[Pworld->gIndex]->escTmax) {
-				uvsCurrentCycle = WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage;
-				if (Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-					uvsCurrentWorldUnable = 1;
-				else
-					uvsCurrentWorldUnable = 0;
-			} else {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 0;
-			}
+			const bool has_escaves = WorldTable[Pworld->gIndex]->escTmax != 0;
+			const vangers::core::JumpCyclePlan cycle = vangers::core::PlanJumpCycle(
+				has_escaves,
+				has_escaves ? WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage : 0,
+				has_escaves &&
+					Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
+			);
+			uvsCurrentCycle = cycle.cycle;
+			uvsCurrentWorldUnable = cycle.world_unable ? 1 : 0;
 
 			ChangeWorld(Pworld->gIndex, 0); // смена мира
-			if (!Pworld->GamerVisit) {
+			if (visit.show_dominance)
 				ShowDominanceMessage(10);
-				GamerResult.dominance += 10;
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
-			}
+			GamerResult.dominance = visit.dominance_after;
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\nTeleport on the World  " < Pworld->name < "  visit " <= Pworld->GamerVisit <
@@ -6495,6 +6493,7 @@ void uvsVanger::Quant(void) {
 			status = UVS_VANGER_STATUS::SHOPPING;
 			locTimer = 1;
 			break;
+		}
 		case UVS_VANGER_STATUS::MOVE_TO_MECHOS:
 			ChangeVanger();
 			addVanger(this, pos_x, pos_y, 1); // человек
@@ -7114,7 +7113,10 @@ int uvsVanger::makeJump(void) {
 
 		uvsPassage *pp = aim->getPassage(Pworld);
 
-		if (pp->locked || aim->locked)
+		if (!vangers::core::CanEnterJumpTarget(
+				pp->locked != 0,
+				aim->locked != 0
+			))
 			return 0;
 		uvsCheckVangerTabuTask(this, uvsVANGER_ARRIVAL);
 
@@ -7154,7 +7156,7 @@ int uvsVanger::makeJump(void) {
 			break;
 		}
 		speed = 3;
-		if (shape != UVS_VANGER_SHAPE::THIEF)
+		if (vangers::core::JumpRollsSpeed(shape == UVS_VANGER_SHAPE::THIEF))
 			speed += RND(V_SPEED_MAX);
 	}
 	return 1;

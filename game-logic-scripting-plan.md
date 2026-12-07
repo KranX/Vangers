@@ -1414,9 +1414,22 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::CanStartGunFire`/`DecideGunAmmo` + `rules/items.lua`: допуск
   выстрела и выбор primary/secondary ammo для Speetle/Crustest;
   `script_items_shadow`; projectile/sound/device-мутации остаются C++.
+- [x] `core::CanTerminatorFire`/`PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` +
+  `rules/items.lua`: контакт с землёй, замена/закрытие Terminator и списание
+  пяти hot bugs у BEEBBANOZA; `script_items_shadow`.
+- [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
+  скобками для ACCESS-выражений; `script_diagen_shadow`.
+- [x] `script_diagen_snapshot`: детерминированный seeded-сценарий
+  answer/variant/phrase/cell/session с FNV-1a хешем текста.
+- [x] `core::PlanDestroyEffect` + `rules/effects.lua`: фазы Destroy, размещение
+  и масштаб взрыва, environment/model-explosion/crater; `script_effect_shadow`.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.
+- [x] `core::CanEnterJumpTarget`/`PlanWorldVisit`/`PlanJumpCycle`/
+  `JumpRollsSpeed` + `universe/vanger.lua`: locked gate, первый визит и
+  dominance, флаг недоступного bunch-цикла, speed roll вора;
+  `script_vanger_shadow`.
 - [x] `core::ChooseAiProfile` + `ai/profile.lua`: InitAI action/item и
   упорядоченный список factor-ов для shape/status/raffa/farmer-веток;
   `script_ai_profile`; остальное AI-поведение остаётся C++.

@@ -302,3 +302,75 @@ function diagen.session_start(bios, room_starts_v, has_boorawchick)
 		escave_empty = room_starts_v and not has_boorawchick,
 	}
 end
+
+-- dgCell::isACCESS/expressACCESS boolean composition. `tokens` is a 1-based
+-- array of {kind = "value", value = boolean} or {kind = "open"/"close"/
+-- "and"/"or"}. Returns -1 for an empty program, 0/1 otherwise, or nil plus an
+-- error message for a malformed expression.
+function diagen.evaluate_access(tokens)
+	assert(type(tokens) == "table", "tokens must be a table")
+	local index = 1
+	local function combine(accumulated, value, logic_and)
+		if accumulated == -1 then
+			return value
+		end
+		if logic_and then
+			return (accumulated == 1 and value == 1) and 1 or 0
+		end
+		return (accumulated == 1 or value == 1) and 1 or 0
+	end
+	local function evaluate_sub()
+		local first = tokens[index]
+		if first == nil then
+			return nil, "Expected ')' missing"
+		end
+		-- Legacy analyzes the first token of a group even when it is a
+		-- parenthesis or operator; unknown queries evaluate as false.
+		local result = first.kind == "value" and first.value and 1 or 0
+		index = index + 1
+		local logic_and = true
+		while index <= #tokens do
+			local token = tokens[index]
+			if token.kind == "close" then
+				index = index + 1
+				return result
+			elseif token.kind == "open" then
+				return nil, "Unexpected '('"
+			elseif token.kind == "and" then
+				logic_and = true
+				index = index + 1
+			elseif token.kind == "or" then
+				logic_and = false
+				index = index + 1
+			else
+				result = combine(result, token.value and 1 or 0, logic_and)
+				index = index + 1
+			end
+		end
+		return nil, "Expected ')' missing"
+	end
+
+	local result = -1
+	local logic_and = true
+	while index <= #tokens do
+		local token = tokens[index]
+		if token.kind == "open" then
+			index = index + 1
+			local nested, message = evaluate_sub()
+			if nested == nil then
+				return nil, message
+			end
+			result = combine(result, nested, logic_and)
+		elseif token.kind == "and" then
+			logic_and = true
+			index = index + 1
+		elseif token.kind == "or" then
+			logic_and = false
+			index = index + 1
+		else
+			result = combine(result, token.value and 1 or 0, logic_and)
+			index = index + 1
+		end
+	end
+	return result
+end

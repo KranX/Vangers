@@ -301,4 +301,40 @@ JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape)
 	return decision;
 }
 
+bool CanEnterJumpTarget(bool passage_locked, bool world_locked) {
+	return !passage_locked && !world_locked;
+}
+
+WorldVisitPlan PlanWorldVisit(int visit_before, int dominance) {
+	WorldVisitPlan plan;
+	plan.visit_after = visit_before + 1;
+	plan.first_visit = plan.visit_after == 0;
+	plan.show_dominance = plan.first_visit;
+	plan.dominance_after = dominance;
+	if (plan.first_visit) {
+		plan.dominance_after += 10;
+		if (plan.dominance_after > 100) {
+			plan.dominance_after = 100;
+		}
+	}
+	return plan;
+}
+
+JumpCyclePlan PlanJumpCycle(
+	bool has_escaves,
+	int current_stage,
+	bool bunch_unable
+) {
+	JumpCyclePlan plan;
+	if (has_escaves) {
+		plan.cycle = current_stage;
+		plan.world_unable = bunch_unable;
+	}
+	return plan;
+}
+
+bool JumpRollsSpeed(bool is_thief) {
+	return !is_thief;
+}
+
 } // namespace vangers::core

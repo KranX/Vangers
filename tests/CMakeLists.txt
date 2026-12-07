@@ -845,6 +845,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_diagen_shadow COMMAND script_diagen_shadow_test)
 
+	ADD_EXECUTABLE(script_diagen_snapshot_test
+		script_diagen_snapshot_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_diagen_snapshot_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_diagen_snapshot_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_diagen_snapshot_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_diagen_snapshot COMMAND script_diagen_snapshot_test)
+
 	ADD_EXECUTABLE(script_vanger_shadow_test
 		script_vanger_shadow_test.cpp
 	)
@@ -880,6 +898,24 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_bullet_shadow COMMAND script_bullet_shadow_test)
+
+	ADD_EXECUTABLE(script_effect_shadow_test
+		script_effect_shadow_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_effect_shadow_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_effect_shadow_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_effect_shadow_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_effect_shadow COMMAND script_effect_shadow_test)
 
 	ADD_EXECUTABLE(script_perception_test
 		script_perception_test.cpp

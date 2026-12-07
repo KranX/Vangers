@@ -1173,19 +1173,42 @@ void VangerUnit::Destroy(void) {
 	if (Visibility == VISIBLE) {
 		if (!BeebonationFlag) {
 			if (dynamic_state & TOUCH_OF_AIR) {
+				const vangers::core::DestroyEffectPlan destroy_effect =
+					vangers::core::PlanDestroyEffect(
+						DestroyPhase,
+						DestroyClass,
+						(dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0
+					);
+				const auto create_destroy_explosion = [&]() {
+					if (!destroy_effect.explosion)
+						return;
+					Vector pos = R_curr;
+					if (destroy_effect.placement ==
+						vangers::core::DestroyEffectPlacement::Up)
+						pos = R_curr + vUp;
+					else if (destroy_effect.placement ==
+							 vangers::core::DestroyEffectPlacement::Down)
+						pos = R_curr + vDown;
+					EffD.CreateExplosion(
+						pos,
+						destroy_effect.effect == 3 ? EFF_EXPLOSION03 : EFF_EXPLOSION01,
+						this,
+						destroy_effect.power,
+						destroy_effect.deform
+					);
+				};
 				switch (DestroyPhase) {
 				case 0:
 					if (Status & SOBJ_ACTIVE)
 						camera_impulse(128);
-					EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 3:
 					if (ActD.Active)
 						SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
 					else
 						SOUND_EXPLOSION(0)
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 4:
 					if (ActD.Active)
@@ -1194,52 +1217,35 @@ void VangerUnit::Destroy(void) {
 						SOUND_BACK_EXPLOSION(0)
 					break;
 				case 5:
-					switch (DestroyClass) {
-					case 0:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 1 << 15, 0);
-						break;
-					case 1:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 2 << 15, 0);
-						break;
-					case 2:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 2 << 15, 1 << 10);
-						break;
-					case 3:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 3 << 15, 1 << 10);
-						break;
-					};
+					create_destroy_explosion();
 					break;
 				case 10:
-					EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 14, 0);
-					DestroyEnvironment();
+					create_destroy_explosion();
+					if (destroy_effect.environment)
+						DestroyEnvironment();
 					break;
 				case 11:
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 3 << 15, 0);
-					Explosion(64, nModel);
+					create_destroy_explosion();
+					if (destroy_effect.model_explosion)
+						Explosion(64, nModel);
 					break;
 				case 17:
-					if (DestroyClass > 0)
-						EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 14, 0);
+					create_destroy_explosion();
 					break;
 				case 18:
-					if (DestroyClass > 2)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 1 << 11);
+					create_destroy_explosion();
 					break;
 				case 21:
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 14, 0);
+					create_destroy_explosion();
 					break;
 				case 22:
-					if (DestroyClass > 0)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 24:
-					if (DestroyClass > 2)
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 1 << 13, 3 << 10);
+					create_destroy_explosion();
 					break;
 				default:
-					if ((dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)))
+					if (destroy_effect.crater)
 						MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
 					break;
 				};
@@ -11449,25 +11455,27 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	}
-	case ACI_BEEBBANOZA_BLOCKADE:
-		if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE)) {
-			if (aiGetHotBug() > 5) {
-				aiPutHotBug(aiGetHotBug() - 5);
-				GunStatus = GUN_FIRE;
-				if (NetworkON) {
-					NetUpdate();
-					my_player_body.beebos = aiGetHotBug();
-					send_player_body(my_player_body);
-				};
-				if (ActD.Active)
-					SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+	case ACI_BEEBBANOZA_BLOCKADE: {
+		const bool active_gamer = Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE);
+		const vangers::core::BeebbanozaShot shot =
+			vangers::core::PlanBeebbanozaShot(active_gamer, aiGetHotBug());
+		if (shot == vangers::core::BeebbanozaShot::None)
+			break;
+		if (shot == vangers::core::BeebbanozaShot::SpendFiveAndFire) {
+			aiPutHotBug(aiGetHotBug() - 5);
+			GunStatus = GUN_FIRE;
+			if (NetworkON) {
+				NetUpdate();
+				my_player_body.beebos = aiGetHotBug();
+				send_player_body(my_player_body);
 			};
 		} else {
 			GunStatus = GUN_FIRE;
-			if (ActD.Active)
-				SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
-		};
+		}
+		if (ActD.Active)
+			SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		break;
+	}
 	case ACI_CRUSTEST_CANNON: {
 		const bool has_primary = ItemData->ActIntBuffer.data1 <= 0 &&
 			GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO) != NULL;
@@ -11497,7 +11505,9 @@ void GunSlot::Fire(void) {
 		break;
 	}
 	case ACI_TERMINATOR:
-		if (Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) {
+		if (vangers::core::CanTerminatorFire(
+				(Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0
+			)) {
 			p = ActD.Tail;
 			mlen = -1;
 			rx = Owner->R_curr.x;
@@ -11530,7 +11540,12 @@ void GunSlot::Fire(void) {
 					l = l->NextDeviceList;
 				};
 
-				if (l) {
+				const vangers::core::TerminatorAmmoOutcome outcome =
+					vangers::core::PlanTerminatorAmmoOut(
+						ItemData->ActIntBuffer.data1,
+						l != NULL
+					);
+				if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 					ObjectDestroy(l);
 					ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
 					ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11538,7 +11553,7 @@ void GunSlot::Fire(void) {
 						aciSendEvent2actint(ACI_DROP_ITEM, &(l->ActIntBuffer));
 					l->Storage->Deactive(l);
 					Owner->DelDevice(l);
-				} else {
+				} else if (outcome == vangers::core::TerminatorAmmoOutcome::Close) {
 					ObjectDestroy(ItemData);
 					if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE))
 						aciSendEvent2actint(ACI_DROP_ITEM, &(ItemData->ActIntBuffer));
@@ -11582,7 +11597,12 @@ void GunSlot::Fire(void) {
 				l = l->NextDeviceList;
 			};
 
-			if (l) {
+			const vangers::core::TerminatorAmmoOutcome outcome =
+				vangers::core::PlanTerminatorAmmoOut(
+					ItemData->ActIntBuffer.data1,
+					l != NULL
+				);
+			if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 				ObjectDestroy(l);
 				ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
 				ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11590,7 +11610,7 @@ void GunSlot::Fire(void) {
 					aciSendEvent2actint(ACI_DROP_ITEM, &(l->ActIntBuffer));
 				l->Storage->Deactive(l);
 				Owner->DelDevice(l);
-			} else {
+			} else if (outcome == vangers::core::TerminatorAmmoOutcome::Close) {
 				ObjectDestroy(ItemData);
 				if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE))
 					aciSendEvent2actint(ACI_DROP_ITEM, &(ItemData->ActIntBuffer));

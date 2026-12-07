@@ -300,6 +300,37 @@ struct JumpColorDecision {
 
 JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape);
 
+// A jump is rejected when either end of the passage is locked.
+bool CanEnterJumpTarget(bool passage_locked, bool world_locked);
+
+// uvsVanger::makeJump / GO_NEW_ESCAVE visit accounting. The legacy counter is
+// incremented before the zero check, so the dominance award stays tied to that
+// exact ordering. Dominance is capped at 100.
+struct WorldVisitPlan {
+	int visit_after = 0;
+	bool first_visit = false;
+	bool show_dominance = false;
+	int dominance_after = 0;
+};
+
+WorldVisitPlan PlanWorldVisit(int visit_before, int dominance);
+
+// Current bunch cycle and unable flag after a world/escave jump.
+struct JumpCyclePlan {
+	int cycle = 0;
+	bool world_unable = false;
+};
+
+JumpCyclePlan PlanJumpCycle(
+	bool has_escaves,
+	int current_stage,
+	bool bunch_unable
+);
+
+// makeJump speed roll: every shape except the thief gets 3 + RND(V_SPEED_MAX);
+// the thief keeps speed 3.
+bool JumpRollsSpeed(bool is_thief);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

@@ -88,4 +88,99 @@ PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick) {
 	return plan;
 }
 
+namespace {
+
+bool EvaluateDialogAccessSub(
+	const std::vector<DialogAccessToken> &tokens,
+	std::size_t &index,
+	int *result,
+	std::string *error
+) {
+	if (index >= tokens.size()) {
+		*error = "Expected ')' missing";
+		return false;
+	}
+	// Legacy expressACCESS analyzes the first token of a group even when it is
+	// a parenthesis or operator; analyzeACCESS reports it as an unknown query
+	// and evaluates it as false.
+	const DialogAccessToken &first = tokens[index];
+	int value =
+		first.kind == DialogAccessKind::Value && first.value ? 1 : 0;
+	++index;
+	bool logic_and = true;
+	while (index < tokens.size()) {
+		const DialogAccessToken &token = tokens[index];
+		switch (token.kind) {
+		case DialogAccessKind::Value: {
+			const int next = token.value ? 1 : 0;
+			value = logic_and ? (value && next) : (value || next);
+			++index;
+			break;
+		}
+		case DialogAccessKind::Open:
+			*error = "Unexpected '('";
+			return false;
+		case DialogAccessKind::Close:
+			++index;
+			*result = value;
+			return true;
+		case DialogAccessKind::And:
+			logic_and = true;
+			++index;
+			break;
+		case DialogAccessKind::Or:
+			logic_and = false;
+			++index;
+			break;
+		}
+	}
+	*error = "Expected ')' missing";
+	return false;
+}
+
+} // namespace
+
+int EvaluateDialogAccess(
+	const std::vector<DialogAccessToken> &tokens,
+	std::string *error
+) {
+	if (error) {
+		error->clear();
+	}
+
+	std::size_t index = 0;
+	int result = -1;
+	bool logic_and = true;
+	while (index < tokens.size()) {
+		const DialogAccessToken &token = tokens[index];
+		if (token.kind == DialogAccessKind::Open) {
+			++index;
+			int nested = 0;
+			if (!EvaluateDialogAccessSub(tokens, index, &nested, error)) {
+				return 0;
+			}
+			if (result != -1) {
+				result = logic_and ? (result && nested) : (result || nested);
+			} else {
+				result = nested;
+			}
+		} else if (token.kind == DialogAccessKind::And) {
+			logic_and = true;
+			++index;
+		} else if (token.kind == DialogAccessKind::Or) {
+			logic_and = false;
+			++index;
+		} else {
+			const int next = token.value ? 1 : 0;
+			if (result != -1) {
+				result = logic_and ? (result && next) : (result || next);
+			} else {
+				result = next;
+			}
+			++index;
+		}
+	}
+	return result;
+}
+
 } // namespace vangers::core

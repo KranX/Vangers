@@ -329,7 +329,6 @@ struct dgCell {
 	int isACCESS(void);
 	int doCMD(int startup = 1);
 	int analyzeACCESS(char *p);
-	int expressACCESS(int endreq, char *&p, int &uplogic);
 };
 
 struct DG_CELLSTATUS {

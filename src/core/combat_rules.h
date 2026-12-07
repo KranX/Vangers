@@ -39,6 +39,32 @@ int WeaponAllert(
 	int target_weapon_rate
 );
 
+enum class DestroyEffectPlacement {
+	None,
+	Center,
+	Up,
+	Down,
+};
+
+// Effect intents for one VangerUnit::Destroy phase while the unit is in the
+// air. `effect` is 0, 1 (EFF_EXPLOSION01) or 3 (EFF_EXPLOSION03).
+struct DestroyEffectPlan {
+	bool explosion = false;
+	int effect = 0;
+	DestroyEffectPlacement placement = DestroyEffectPlacement::None;
+	int power = 0;
+	int deform = 0;
+	bool environment = false;
+	bool model_explosion = false;
+	bool crater = false;
+};
+
+DestroyEffectPlan PlanDestroyEffect(
+	int phase,
+	int destroy_class,
+	bool ground_contact
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_COMBAT_RULES_H

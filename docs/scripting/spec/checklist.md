@@ -109,7 +109,7 @@ Rules:
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices` | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`) and race-start goods (`core::PlanStartRace`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 4 |
-| UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase and jump color/shape reassignment in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/6 |
+| UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase, jump color/shape reassignment, target lock gate, first-visit dominance, bunch-cycle flag and thief speed roll in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
 | UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*`; emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `core_universe`, `script_headless`, `script_live_session`, `script_vanger_shadow` | 4/5 |
@@ -159,10 +159,10 @@ Rules:
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
 | PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; `core::CheckDevice*`/`PlanDeviceDetach` + `rules/devices.lua`; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | `script_devices_shadow`, live tests | 4/5 |
-| PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `core::CanStartGunFire`/`DecideGunAmmo` + `rules/items.lua` | `script_items_shadow` | 3/5 |
+| PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `core::CanStartGunFire`/`DecideGunAmmo` + Terminator ground/spare and BEEBBANOZA hot-bug gates + `rules/items.lua` | `script_items_shadow` | 4/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
-| PLR-09 | Effect/audio requests from combat | `[~]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact` + `rules/bullets.lua`; engine effects remain C++ | `script_bullet_shadow` | 3/5 |
+| PLR-09 | Effect/audio requests from combat | `[~]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact` + destroy-phase explosion/environment/crater intents in `core::PlanDestroyEffect` + `rules/bullets.lua`/`rules/effects.lua`; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow` | 4/5 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[~]` | none | deterministic C++/Lua duel mirror in `script_combat_replay` | `script_combat_replay` | 5 |
 | PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
@@ -172,10 +172,10 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection and session-start level/solid/empty flags | `script_diagen_shadow` | 5/6 |
-| DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck | `script_dialog_shadow` | 3/6 |
+| DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess` + `scripts/dialogs/diagen.lua` | `script_dialog_shadow`, `script_diagen_shadow` | 4/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
-| DLG-05 | Snapshot tests for seed/state and localization | `[ ]` | none | Lua/UI tests | planned | 6 |
+| DLG-05 | Snapshot tests for seed/state and localization | `[x]` | none | seeded dialog snapshot over answer/variant/phrase/cell rules with FNV-1a text hash | `script_diagen_snapshot` | 6 |
 
 ## I. UI, menus and inventory
 
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **91 done**, **37 partial**, **55
+At the snapshot date the checklist has **92 done**, **37 partial**, **54
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change. Features absent from the legacy game are ported as-is or recorded as

@@ -116,3 +116,51 @@ function vangers.rules.items.decide_gun_ammo(ammo, primary_available, secondary_
 	end
 	return action.none
 end
+
+-- Terminator only fires while the owner touches the ground.
+function vangers.rules.items.can_terminator_fire(ground_contact)
+	assert(type(ground_contact) == "boolean", "ground_contact must be a boolean")
+	return ground_contact
+end
+
+vangers.rules.items.terminator_ammo_outcome = {
+	none = "none",
+	replace_spare = "replace_spare",
+	close = "close",
+}
+
+-- After a Terminator shot, an empty magazine swaps in another Terminator
+-- device or destroys the gun and closes the slot.
+function vangers.rules.items.plan_terminator_ammo_out(ammo, has_spare)
+	assert(math.type(ammo) == "integer", "ammo must be an integer")
+	assert(type(has_spare) == "boolean", "has_spare must be a boolean")
+	local outcome = vangers.rules.items.terminator_ammo_outcome
+	if ammo > 0 then
+		return outcome.none
+	end
+	if has_spare then
+		return outcome.replace_spare
+	end
+	return outcome.close
+end
+
+vangers.rules.items.beebbanoza_shot = {
+	none = "none",
+	fire = "fire",
+	spend_five_and_fire = "spend_five_and_fire",
+}
+
+-- An active gamer needs more than five hot bugs and spends five per shot;
+-- every other owner fires for free.
+function vangers.rules.items.plan_beebbanoza_shot(active_gamer, hot_bugs)
+	assert(type(active_gamer) == "boolean", "active_gamer must be a boolean")
+	assert(math.type(hot_bugs) == "integer", "hot_bugs must be an integer")
+	local shot = vangers.rules.items.beebbanoza_shot
+	if not active_gamer then
+		return shot.fire
+	end
+	if hot_bugs > 5 then
+		return shot.spend_five_and_fire
+	end
+	return shot.none
+end
