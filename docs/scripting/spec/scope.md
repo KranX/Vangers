@@ -372,6 +372,8 @@ branch, not the desired end state.
   a unit, using the legacy `uvsVanger::orderT` universe route;
 - town passenger-wait resource updates shared by
   `core::AdvancePassengerWait` and `scripts/universe/world.lua`;
+- the second/minute/hour/day clock and its dominance/resource/mech/tabutask
+  events shared by `core::AdvanceClock` and `scripts/rules/clock.lua`;
 - cult-game entry eligibility (goods counts, race total cap, town match)
   shared by `core::CanStartCultGame` and `scripts/universe/bunch.lua`, plus the
   forward next-game stage scan (`core::NextGameStage`) and real-hunter start

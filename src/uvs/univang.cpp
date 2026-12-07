@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "core/bunch_rules.h"
+#include "core/clock_rules.h"
 #include "core/shop_rules.h"
 #include "core/universe.h"
 // #include "..\win32f.h"
@@ -1121,46 +1122,48 @@ void uvsBunch::Check(char *subj) {
 }
 
 void uvsContimer::Quant(void) {
-	counter++;
-	if (++sec == 60) {
-		sec = 0;
+	vangers::core::ClockState state;
+	state.counter = counter;
+	state.sec = sec;
+	state.min = min;
+	state.hour = hour;
+	state.day = day;
+
+	const vangers::core::ClockStep step = vangers::core::AdvanceClock(state);
+	counter = step.state.counter;
+	sec = step.state.sec;
+	min = step.state.min;
+	hour = step.state.hour;
+	day = step.state.day;
+
+	if (step.events.cirt_tick) {
 		listElem *l = BunchTail;
 		while (l) {
 			((uvsBunch *)l)->QuantCirt(counter);
 			l = l->next;
 		}
+	}
 
-		if (++min == 60) {
-			min = 0;
+	if (step.events.dominance_decay) {
+		GamerResult.dominance--;
+		ShowDominanceMessage(-1);
+		if (GamerResult.dominance < -100)
+			GamerResult.dominance = -100;
+	}
 
-			if (hour & 0x00000001) {
-				GamerResult.dominance--;
-				ShowDominanceMessage(-1);
-				if (GamerResult.dominance < -100)
-					GamerResult.dominance = -100;
-			}
+	if (step.events.update_resources && NetworkON)
+		Gamer->Pworld->updateResource();
 
-			if (NetworkON)
-				Gamer->Pworld->updateResource();
-
-			l = EscaveTail;
-			while (l) {
-				((uvsEscave *)l)->QuantChange(hour);
-				l = l->next;
-			}
-
-			if (++hour == 24) {
-				hour = 0;
-				++day;
-
-				if (day == 1000)
-					day = 0;
-
-				if ((day & 3) == 0)
-					uvsRestoreTabuTask();
-			}
+	if (step.events.mech_change) {
+		listElem *l = EscaveTail;
+		while (l) {
+			((uvsEscave *)l)->QuantChange(step.events.mech_change_hour);
+			l = l->next;
 		}
 	}
+
+	if (step.events.restore_tabutasks)
+		uvsRestoreTabuTask();
 }
 
 char *uvsContimer::GetTime(void) {

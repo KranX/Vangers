@@ -1323,6 +1323,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::MechUsableForQuest` + `universe/world.lua`: escave-пометка
   USES по `type <= MAX_MECHOS_MAIN/2 + counter`; `script_world_shadow`;
   остальной escave state machine остаётся C++.
+- [x] `core::AdvanceClock` + `rules/clock.lua`: секунда/минута/час/день,
+  dominance decay, resource/mech/tabutask события; `script_clock_shadow`;
+  сами engine-callbacks остаются C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.
