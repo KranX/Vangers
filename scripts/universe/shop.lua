@@ -294,6 +294,37 @@ function shop.decode_mechos_constructor(mech_type, first_constructor)
 	}
 end
 
+-- ActInt mech export packs the constructor index above the base type. Only
+-- constructor 3 keeps the base price.
+function shop.encode_mechos_constructor(mech_type, first_constructor, constructor, base_price)
+	assert(math.type(mech_type) == "integer", "mech_type must be an integer")
+	assert(math.type(first_constructor) == "integer", "first_constructor must be an integer")
+	assert(math.type(constructor) == "integer", "constructor must be an integer")
+	assert(math.type(base_price) == "integer", "base_price must be an integer")
+	if mech_type < first_constructor then
+		return { type = mech_type, price = base_price }
+	end
+	local packed = mech_type - first_constructor
+	return {
+		type = first_constructor + (packed << 2) + constructor,
+		price = constructor == 3 and base_price or 1,
+	}
+end
+
+-- Legacy mech export: sell is capped by buy, and a dead world zeroes both.
+function shop.clamp_mech_trade_price(buy, sell, dead_world)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(type(dead_world) == "boolean", "dead_world must be a boolean")
+	if dead_world then
+		return { buy = 0, sell = 0 }
+	end
+	if sell > buy then
+		sell = buy
+	end
+	return { buy = buy, sell = sell }
+end
+
 -- Import one ActInt shop entry: non-goods become items, conlarver/dead-world
 -- items keep their prepared params, and passenger goods reset the town wait.
 function shop.plan_import(goods, conlarver, dead_world, passenger_good)

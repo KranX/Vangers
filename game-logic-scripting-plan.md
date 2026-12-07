@@ -1466,6 +1466,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   tabutask-предметов при импорте ActInt; `script_quest_shadow`.
 - [x] `core::PlanRaceJoin`/`CanTakeStartGoods` + `universe/bunch.lua`: вход в
   гонку и выдача стартового товара; `script_bunch_shadow`.
+- [x] `core::EncodeMechosConstructor`/`ClampMechTradePrice` +
+  `universe/shop.lua`: экспорт мехов и clamp цены; `script_shop_shadow`.
+- [x] `core::CanShiftVangerOrders`/`ShouldRefreshShopGoods`/
+  `CanOfferRealHunter` + `universe/vanger.lua`: shift/goods/hunter gates;
+  `script_vanger_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

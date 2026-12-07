@@ -2670,11 +2670,14 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			((uvsActInt *)pn)->sell_price = adjusted.sell;
 		} //  end if
 
-		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-		if (dead_world)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+		const vangers::core::MechTradePrice clamp =
+			vangers::core::ClampMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				dead_world != 0
+			);
+		((uvsActInt *)pn)->price = clamp.buy;
+		((uvsActInt *)pn)->sell_price = clamp.sell;
 
 		pn->link(pb);
 	}
@@ -2903,26 +2906,18 @@ void uvsVanger::prepare_list_for_ActInt(
 		pn = new uvsActInt;
 		int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
 
-		if (Pmechos->type >= first_constr) {
-			int _type = Pmechos->type - first_constr;
-			((uvsActInt *)pn)->type =
-				first_constr + (_type << 2) + uvsMechosTable[Pmechos->type]->constractor;
-
-			if (uvsMechosTable[Pmechos->type]->constractor == 3)
-				((uvsActInt *)pn)->price = uvsMechosTable[Pmechos->type]->price;
-			else
-				((uvsActInt *)pn)->price = 1;
-
-			((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
-			((uvsActInt *)pn)->param1 = Pmechos->color;
-			((uvsActInt *)pn)->param2 = Pmechos->teleport;
-		} else {
-			((uvsActInt *)pn)->type = Pmechos->type;
-			((uvsActInt *)pn)->price = uvsMechosTable[Pmechos->type]->price;
-			((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
-			((uvsActInt *)pn)->param1 = Pmechos->color;
-			((uvsActInt *)pn)->param2 = Pmechos->teleport;
-		}
+		const vangers::core::MechConstructorEncode encoded =
+			vangers::core::EncodeMechosConstructor(
+				Pmechos->type,
+				first_constr,
+				uvsMechosTable[Pmechos->type]->constractor,
+				uvsMechosTable[Pmechos->type]->price
+			);
+		((uvsActInt *)pn)->type = encoded.type;
+		((uvsActInt *)pn)->price = encoded.price;
+		((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
+		((uvsActInt *)pn)->param1 = Pmechos->color;
+		((uvsActInt *)pn)->param2 = Pmechos->teleport;
 
 		if (!NetworkON) {
 			vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
@@ -2945,11 +2940,14 @@ void uvsVanger::prepare_list_for_ActInt(
 						   double(uvsMechosTable[Pmechos->type]->MaxArmor * 2.0)));
 		}
 
-		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-		if (dead_world)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+		const vangers::core::MechTradePrice clamp =
+			vangers::core::ClampMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				dead_world != 0
+			);
+		((uvsActInt *)pn)->price = clamp.buy;
+		((uvsActInt *)pn)->sell_price = clamp.sell;
 
 		pn->link(pb);
 	}
@@ -5339,14 +5337,14 @@ int uvsEscave::game_soon(void) {
 }
 
 int uvsEscave::real_hunter_now(uvsVanger *pv) {
-	if (locked || Pworld->locked)
+	if (!vangers::core::CanOfferRealHunter(locked != 0, Pworld->locked != 0))
 		return 0;
 
 	return Pbunch->real_hunter_now(pv);
 }
 
 int uvsSpot::real_hunter_now(uvsVanger *pv) {
-	if (locked || Pworld->locked)
+	if (!vangers::core::CanOfferRealHunter(locked != 0, Pworld->locked != 0))
 		return 0;
 
 	return Pworld->escT[0]->Pbunch->real_hunter_now(pv);
@@ -8043,7 +8041,10 @@ void uvsVanger::update(int x, int y) {
 }
 
 void uvsVanger::shiftOrders(void) {
-	if (shape == UVS_VANGER_SHAPE::GAMER || NetworkON)
+	if (!vangers::core::CanShiftVangerOrders(
+			shape == UVS_VANGER_SHAPE::GAMER,
+			NetworkON != 0
+		))
 		return;
 
 	uvsOrder *ord = orderT;
@@ -8459,10 +8460,11 @@ void uvsVanger::prepare_shop(int how) {
 	} else
 		aci_curLocationName = Pspot->name;
 
-	if (strcmp(uvsLastEscaveName, aci_curLocationName))
-		uvsGoodsON = 1;
-	else
-		uvsGoodsON = 0;
+	uvsGoodsON = vangers::core::ShouldRefreshShopGoods(
+					 !strcmp(uvsLastEscaveName, aci_curLocationName)
+				 )
+		? 1
+		: 0;
 
 	uvsLastEscaveName = aci_curLocationName;
 

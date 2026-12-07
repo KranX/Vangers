@@ -326,9 +326,10 @@ branch, not the desired end state.
   by `core::ArrestSucceeds`/`ChooseSellMoveSource` and the same Lua module;
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
-- ActInt shop import constructor decode and item/goods/passenger classification
-  shared by `core::DecodeMechosConstructor`/`PlanShopImport` and
-  `scripts/universe/shop.lua`;
+- ActInt shop import constructor decode/encode, constructor export price,
+  mech price clamp and item/goods/passenger classification shared by
+  `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/
+  `ClampMechTradePrice`/`PlanShopImport` and `scripts/universe/shop.lua`;
 - passenger offer item/target kind per world shared by
   `core::PassengerItemForWorld`/`PassengerTargetKindForWorld`/
   `PassengerTargetPrefersEscave` and the same Lua module;
@@ -460,9 +461,12 @@ branch, not the desired end state.
 - jump color/shape reassignment shared by `core::DecideJumpColor` and
   `scripts/universe/vanger.lua` (unavailable color stage, bunch-slave to
   ranger, player-slave exception);
-- jump target lock gate, first-visit dominance/counter, bunch-cycle unable flag
-  and thief speed roll shared by `core::CanEnterJumpTarget`/`PlanWorldVisit`/
-  `PlanJumpCycle`/`JumpRollsSpeed` and `scripts/universe/vanger.lua`;
+- jump target lock gate, first-visit dominance/counter, bunch-cycle unable flag,
+  thief speed roll, order-shift gate and real-hunter lock shared by
+  `core::CanEnterJumpTarget`/`PlanWorldVisit`/`PlanJumpCycle`/`JumpRollsSpeed`/
+  `CanShiftVangerOrders`/`CanOfferRealHunter` and `scripts/universe/vanger.lua`;
+- shop goods refresh-on-town-change shared by
+  `core::ShouldRefreshShopGoods` and the same Lua module;
 - escave/spot exit destination order and trade-item purchase guard shared by
   `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` and
   `scripts/universe/vanger.lua`;

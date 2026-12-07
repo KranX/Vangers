@@ -369,7 +369,14 @@ int main() {
 			"has_trade, is_thief) and 1 or 0 end; "
 			"function vanger_emu(emu_shape, active, free, roll) "
 			"vanger_emu_action = vangers.universe.vanger.plan_emu_quant("
-			"emu_shape, active, free, roll) end",
+			"emu_shape, active, free, roll) end; "
+			"function vanger_shift(gamer, network) vanger_shift_ok = "
+			"vangers.universe.vanger.can_shift_orders(gamer, network) and 1 or 0 end; "
+			"function vanger_goods(same) vanger_goods_ok = "
+			"vangers.universe.vanger.should_refresh_shop_goods(same) and 1 or 0 end; "
+			"function vanger_hunter(escave, world) vanger_hunter_ok = "
+			"vangers.universe.vanger.can_offer_real_hunter(escave, world) "
+			"and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -1095,6 +1102,48 @@ int main() {
 						continue;
 					}
 					Check(ok == 1.0, "emu quant shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int gamer = 0; gamer < 2; ++gamer) {
+		for (int network = 0; network < 2; ++network) {
+			const bool expected = core::CanShiftVangerOrders(gamer != 0, network != 0);
+			const std::string call = "vanger_shift(" +
+				std::string(gamer ? "true" : "false") + ", " +
+				std::string(network ? "true" : "false") + ")";
+			if (engine.LoadString(call, "vanger shift", &error)) {
+				double actual = 0;
+				if (Eval(engine, "vanger_shift_ok", &actual, &error)) {
+					Check((actual != 0.0) == expected, "shift orders shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int same = 0; same < 2; ++same) {
+		const bool expected = core::ShouldRefreshShopGoods(same != 0);
+		const std::string call =
+			"vanger_goods(" + std::string(same ? "true" : "false") + ")";
+		if (engine.LoadString(call, "vanger goods", &error)) {
+			double actual = 0;
+			if (Eval(engine, "vanger_goods_ok", &actual, &error)) {
+				Check((actual != 0.0) == expected, "shop goods refresh shadow " + call);
+			}
+		}
+	}
+
+	for (int escave = 0; escave < 2; ++escave) {
+		for (int world = 0; world < 2; ++world) {
+			const bool expected = core::CanOfferRealHunter(escave != 0, world != 0);
+			const std::string call = "vanger_hunter(" +
+				std::string(escave ? "true" : "false") + ", " +
+				std::string(world ? "true" : "false") + ")";
+			if (engine.LoadString(call, "vanger hunter", &error)) {
+				double actual = 0;
+				if (Eval(engine, "vanger_hunter_ok", &actual, &error)) {
+					Check((actual != 0.0) == expected, "real hunter shadow " + call);
 				}
 			}
 		}

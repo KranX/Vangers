@@ -1,3 +1,4 @@
+#include "core/mech_trade.h"
 #include "core/shop_rules.h"
 #include "core/trade_rules.h"
 #include "script/script_engine.h"
@@ -139,7 +140,13 @@ int main() {
 			"goods, conlarver, dead_world, passenger) "
 			"shop_create_item = p.create_item and 1 or 0 "
 			"shop_copy_params = p.copy_params and 1 or 0 "
-			"shop_reset_wait = p.reset_passenger_wait and 1 or 0 end",
+			"shop_reset_wait = p.reset_passenger_wait and 1 or 0 end; "
+			"function shop_encode_mech(type, first, constructor, price) "
+			"local p = vangers.universe.shop.encode_mechos_constructor("
+			"type, first, constructor, price) shop_type = p.type shop_price = p.price end; "
+			"function shop_clamp_mech(buy, sell, dead) "
+			"local p = vangers.universe.shop.clamp_mech_trade_price(buy, sell, dead) "
+			"shop_buy = p.buy shop_sell = p.sell end",
 			"shop restock wrapper",
 			&error
 		),
@@ -601,6 +608,59 @@ int main() {
 						"shop import shadow " + call
 					);
 				}
+			}
+		}
+	}
+
+	for (int type : {-1, 0, 5, 10, 15}) {
+		for (int first : {0, 5, 10}) {
+			for (int constructor : {0, 1, 3}) {
+				for (int price : {0, 1, 100}) {
+					const core::MechConstructorEncode expected =
+						core::EncodeMechosConstructor(type, first, constructor, price);
+					const std::string call = "shop_encode_mech(" +
+						std::to_string(type) + ", " + std::to_string(first) + ", " +
+						std::to_string(constructor) + ", " + std::to_string(price) +
+						")";
+					if (!engine.LoadString(call, "shop encode mech", &error)) {
+						continue;
+					}
+					double actual_type = 0;
+					double actual_price = 0;
+					if (!Eval(engine, "shop_type", &actual_type, &error) ||
+						!Eval(engine, "shop_price", &actual_price, &error)) {
+						continue;
+					}
+					Check(
+						actual_type == expected.type && actual_price == expected.price,
+						"mech constructor encode shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int buy : {-1, 0, 5, 100}) {
+		for (int sell : {-1, 0, 5, 200}) {
+			for (int dead = 0; dead < 2; ++dead) {
+				const core::MechTradePrice expected =
+					core::ClampMechTradePrice(buy, sell, dead != 0);
+				const std::string call = "shop_clamp_mech(" + std::to_string(buy) +
+					", " + std::to_string(sell) + ", " +
+					std::string(dead ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "shop clamp mech", &error)) {
+					continue;
+				}
+				double actual_buy = 0;
+				double actual_sell = 0;
+				if (!Eval(engine, "shop_buy", &actual_buy, &error) ||
+					!Eval(engine, "shop_sell", &actual_sell, &error)) {
+					continue;
+				}
+				Check(
+					actual_buy == expected.buy && actual_sell == expected.sell,
+					"mech price clamp shadow " + call
+				);
 			}
 		}
 	}

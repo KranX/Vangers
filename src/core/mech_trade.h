@@ -30,6 +30,23 @@ MechTradePrice AdjustMechTradePrice(
 	bool integer_dt = false
 );
 
+struct MechConstructorEncode {
+	int type = 0;
+	int price = 0;
+};
+
+// ActInt mech export packs the constructor index above the base type. Only
+// constructor 3 keeps the base price; other constructors export price 1.
+MechConstructorEncode EncodeMechosConstructor(
+	int type,
+	int first_constructor,
+	int constructor,
+	int base_price
+);
+
+// Legacy mech export: sell is capped by buy, and a dead world zeroes both.
+MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_MECH_TRADE_H

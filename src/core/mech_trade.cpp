@@ -42,4 +42,33 @@ MechTradePrice AdjustMechTradePrice(
 	return price;
 }
 
+MechConstructorEncode EncodeMechosConstructor(
+	int type,
+	int first_constructor,
+	int constructor,
+	int base_price
+) {
+	MechConstructorEncode encode;
+	encode.type = type;
+	encode.price = base_price;
+	if (type < first_constructor) {
+		return encode;
+	}
+	const int packed = type - first_constructor;
+	encode.type = first_constructor + (packed << 2) + constructor;
+	encode.price = constructor == 3 ? base_price : 1;
+	return encode;
+}
+
+MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world) {
+	MechTradePrice price;
+	price.buy = buy;
+	price.sell = sell > buy ? buy : sell;
+	if (dead_world) {
+		price.buy = 0;
+		price.sell = 0;
+	}
+	return price;
+}
+
 } // namespace vangers::core

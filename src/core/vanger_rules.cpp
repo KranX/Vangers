@@ -375,6 +375,18 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+bool CanShiftVangerOrders(bool gamer, bool network) {
+	return !gamer && !network;
+}
+
+bool ShouldRefreshShopGoods(bool same_town) {
+	return !same_town;
+}
+
+bool CanOfferRealHunter(bool escave_locked, bool world_locked) {
+	return !escave_locked && !world_locked;
+}
+
 EmuQuantAction PlanEmuQuant(
 	bool emu_shape,
 	bool active_status,

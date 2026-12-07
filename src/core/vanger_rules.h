@@ -362,6 +362,15 @@ enum class EmuQuantAction {
 	Step,
 };
 
+// uvsVanger::shiftOrders: the gamer and network vangers keep their order list.
+bool CanShiftVangerOrders(bool gamer, bool network);
+
+// uvsVanger::prepare_shop: goods refresh only when the town changed.
+bool ShouldRefreshShopGoods(bool same_town);
+
+// uvsEscave/uvsSpot::real_hunter_now lock gate.
+bool CanOfferRealHunter(bool escave_locked, bool world_locked);
+
 // uvsVanger::emuQuant: off-screen tabs/slaves/rangers/thieves/caravans/killers
 // step while awake; free movement skips the tick when RND(3) is nonzero.
 EmuQuantAction PlanEmuQuant(

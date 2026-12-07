@@ -627,6 +627,26 @@ vanger.emu_quant_action = {
 	step = "step",
 }
 
+-- uvsVanger::shiftOrders: the gamer and network vangers keep their order list.
+function vanger.can_shift_orders(gamer, network)
+	assert(type(gamer) == "boolean", "gamer must be a boolean")
+	assert(type(network) == "boolean", "network must be a boolean")
+	return not gamer and not network
+end
+
+-- uvsVanger::prepare_shop: goods refresh only when the town changed.
+function vanger.should_refresh_shop_goods(same_town)
+	assert(type(same_town) == "boolean", "same_town must be a boolean")
+	return not same_town
+end
+
+-- uvsEscave/uvsSpot::real_hunter_now lock gate.
+function vanger.can_offer_real_hunter(escave_locked, world_locked)
+	assert(type(escave_locked) == "boolean", "escave_locked must be a boolean")
+	assert(type(world_locked) == "boolean", "world_locked must be a boolean")
+	return not escave_locked and not world_locked
+end
+
 -- Off-screen tabs/slaves/rangers/thieves/caravans/killers step while awake;
 -- free movement skips the tick when RND(3) is nonzero.
 function vanger.plan_emu_quant(emu_shape, active_status, free_movement, roll_nonzero)
