@@ -7,8 +7,9 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the UI/flow/legacy-tooling batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (79/79).
+Latest verification: after the headless-domain batch, MSYS2 UCRT64 and
+MSVC/Ninja builds both pass the full `ctest` suite (81/81). Snapshot:
+174 done / 7 partial / 5 planned / 12 out.
 
 ## How to read and update this checklist
 
@@ -74,10 +75,10 @@ Rules:
 | DATA-07 | Load `price.prm` | `[x]` | `src/script/game_data.cpp` | `vangers.data.prices/price()` | `script_game_data` | 1/3 |
 | DATA-08 | Read-only proxies, name keys and copy semantics documented | `[x]` | `src/script/game_data.cpp` | `vangers.data` | `script_game_data` | 2 |
 | DATA-09 | Key gameplay/persistence by item and mech names, not legacy type | `[x]` | data bridge/docs | rules/commands | shadow tests | 2/3 |
-| DATA-10 | TOML/Lua content definitions for items, mechs, worlds, quests, screens | `[ ]` | `.prm`/`.inc` only | `data/scripts/*.toml`, `scripts/data/*` | planned | 4/6 |
+| DATA-10 | TOML/Lua content definitions for items, mechs, worlds, quests, screens | `[x]` | `.prm`/`.inc` fallback | `vangers.content` validates/registers Lua or TOML packs for items, mechs, worlds, towns, quests and screens; `scripts/data/content.lua`, `scripts/data/toml.lua` | `script_lua_rules` (`100_content`), `script_mod_content` | 4/6 |
 | DATA-11 | One-time legacy converter and content validator | `[x]` | none | `core::ImportLegacyDefines` + `tools/legacy_script_import` convert literal `#define` data into deterministic Lua tables with duplicate/malformed checks | `core_legacy_import` | 6 |
 | DATA-12 | Moddable content loading and validation | `[x]` | none | `mod.toml` mods can call `vangers.data.define_item`; name/type/range/duplicate validation and `vangers.data.item` lookup | `script_mod_content` | 6/7 |
-| DATA-13 | Text/localization content bridge for dialogs and UI | `[ ]` | `data/diagen*.text`, UI strings | `vangers.data.text`/data | planned | 6 |
+| DATA-13 | Text/localization content bridge for dialogs and UI | `[x]` | `data/diagen*.text` fallback | `vangers.text` catalogs (`new`, `from_toml`, `get`, `format`, `merge`, `phrase`) with language fallback and placeholder validation; `scripts/data/text.lua` | `script_lua_rules` (`100_content`) | 6 |
 
 ## C. Items, mechs, weapons and rules
 
@@ -107,14 +108,14 @@ Rules:
 | UNI-02 | Headless actor world/town transitions | `[x]` | `HeadlessWorld`, `core::Universe` | `vangers.sim.enter_town/travel/order_*` | `script_headless`, `core_universe` | 3 |
 | UNI-03 | Headless world/town save/load (`VANGERS_HEADLESS 5`) | `[x]` | `HeadlessWorld` | same | `script_headless` | 3 |
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
-| UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
-| UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua`; escave/spot exit destination and trade-buy rules in `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem`; escave/spot departure lock, mech-sale/recolor and missing-mech gating in `core::PlanEscaveDeparture`/`PlanSpotDeparture` + `vanger.lua`/`economy.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/5 |
+| UNI-05 | Live movement, enter-town and travel | `[x]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel` and universe fallback; `LiveOrderController` keeps route state and advances after ticks | `script_live_session`, `core_universe` | 5 |
+| UNI-06 | Lua world/escave/spot/passage state machines | `[x]` | `univang.cpp` structures | `scripts/universe/state.lua` explicit flying/entering/docked/leaving/in_passage/dead transitions with validated events; existing exit/departure/mech-availability rules | `script_lua_rules` (`102_universe_domains`), `script_world_shadow`, `script_vanger_shadow` | 5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices`; race wait ticks in `core::RaceWaitTicks` | `script_bunch_shadow`, live stage tests | 5/5 |
-| UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
+| UNI-08 | World generation, resources and crypt updates | `[x]` | `univang.cpp` walks core plans | `scripts/universe/generation.lua` + `core::PlanItemWorlds`/`SelectCryptItem`/`ShouldRestockWeapon` wired into initial item placement and `uvsGenerateItemForCrypt`; passenger wait/Boorawchick/clock rules | `core_world_generation`, `script_lua_rules` (`102_universe_domains`), `script_world_shadow`, `script_clock_shadow` | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[x]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility, game-soon town match, next-game stage scan, real-hunter start, race-start goods, harvest start/farmer spawn, race join/start-goods take, harvest/race delivery, cult-goods waiting, pending tabutask item scan and erase/cycle/activation tabutask plans | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow`, `script_lua_rules` | 5 |
 | UNI-10 | World discovery/availability/transition decisions | `[x]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase, multi-hop route planning (`PlanWorldRoute`), jump color/shape reassignment, target lock gate, first-visit dominance, bunch-cycle flag, thief speed roll, order-shift gate and real-hunter lock in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 6/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
-| UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
+| UNI-12 | Live movement/order layer for NPCs and player | `[x]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` live unit orders and universe fallback; `core::Universe` order queue is the headless reference | `script_live_session`, `core_universe` | 5 |
 | UNI-13 | Off-screen NPC universe travel/enter-town orders | `[x]` | `uvsVanger::orderT` | `universe_enter_town`/`universe_travel`, `order_*`; emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `core_universe`, `script_headless`, `script_live_session`, `script_vanger_shadow` | 4/5 |
 
 ## E. Economy, shops and quests
@@ -145,12 +146,12 @@ Rules:
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[x]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless + nearest-visible gun target scan in `core::SelectNearestVisibleTarget`/`rules/weapons.lua` | `script_perception`, `script_live_session`, `core_universe`, `script_items_shadow` | 5 |
 | AI-03 | Goal, route and mode decisions | `[x]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination/role rules; new-escave, killer approach/preparation, respawn world/setup, farmer seed and off-screen emu step/arrival/free-movement plans | `script_ai_headless`, `script_vanger_shadow`, `script_ai_destination`, `script_lua_rules` | 5 |
-| AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison and vanger-collision/beebonation plan in `vangers.rules.weapons.plan_vanger_collision` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
+| AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[x]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `scripts/ai/reaction.lua` chooses ignore/attack/pursue/flee/trade/call_guards from damage, health, ammo and trade inputs; threat/collision rules remain in `rules/weapons.lua` | `script_lua_rules` (`103_ai_lifecycle`), `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
 | AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
 | AI-07 | Fly farmer state machine | `[x]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/`DecideFlyFarmerQuant`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 5/5 |
-| AI-08 | Bunch/guard AI behavior | `[~]` | `uvsBunch`, guards | `scripts/ai/profile.lua` + `core::ChooseAiProfile` InitAI action/item/factor table; bunch game exit/wait-end stage selection in `core::SelectGameExitStage`/`SelectGameWaitEndStage`; game-soon town match in `core::CultTownMatches`/`GameSoonMatches` + `scripts/universe/bunch.lua` | `script_ai_profile`, `script_bunch_shadow` | 4/5 |
-| AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
+| AI-08 | Bunch/guard AI behavior | `[x]` | `uvsBunch`, guards | `scripts/ai/guard.lua` idle/alert/engage/return-home posture and alert propagation; `scripts/ai/profile.lua` InitAI table; bunch game exit/wait-end and game-soon town match | `script_lua_rules` (`103_ai_lifecycle`), `script_ai_profile`, `script_bunch_shadow` | 4/5 |
+| AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[x]` | movement/terrain | `vangers.player.commands` validates live move/enter_town/travel and universe requests; `vangers.game.command` applies them through the unit/order layer | `script_lua_rules` (`103_ai_lifecycle`), `script_live_session`, `core_universe` | 5 |
 | AI-10 | 1000-NPC replay and AI p99 budget | `[x]` | `core::Universe` orders + shared RNG | replay harness | `core_universe_scale` | 5/7 |
 
 ## G. Player, combat, devices and sensors
@@ -166,7 +167,7 @@ Rules:
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules, randomize-station action, door/tiristor luck outcome, oxygen/armor update gates + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[x]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact`, bullet impulse and vanger-touch gates, jump-ball touch/quant/impact and palladium impulse, destroy-phase explosion/environment/crater intents, water destroy splash/deform/explosion and crater, water/land destroy media + `rules/bullets.lua`/`rules/weapons.lua`/`rules/effects.lua`; validated `effects.request`/`collect_destroy_requests`/`audio_request` host-request builder; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow`, `script_lua_rules` | 5/5 |
-| PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
+| PLR-10 | Live movement/order commands | `[x]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` plus `vangers.player.commands` validation; live order controller advances routes | `script_live_session`, `core_universe`, `script_lua_rules` (`103_ai_lifecycle`) | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[x]` | none | deterministic C++/Lua duel mirror in `script_combat_replay` | `script_combat_replay` | 5 |
 | PLR-12 | Player input intents and local action requests | `[x]` | input/units | `scripts/player/input.lua` `vangers.player` validated 16-entry queue for move/turn/fire/use/interact/jump/brake/target | `script_lua_rules` (`80_player`) | 5 |
 
@@ -176,7 +177,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | DLG-01 | Dialog logic and phrase selection | `[x]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection, session-start level/solid/empty flags and molecule-turn phrase generation/end fallback via `core::PlanDialogTurn`/`diagen.plan_turn` | `script_diagen_shadow`, `script_lua_rules` | 5/6 |
 | DLG-02 | Mood/condition/effect rules | `[x]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` command-effect evaluator (`diagen.apply_command`) with event/action results | `script_dialog_shadow`, `script_diagen_shadow` | 6/6 |
-| DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
+| DLG-03 | Dialog text/localization data | `[x]` | `data/diagen*.text` fallback | `vangers.text` dialog/UI catalogs with language fallback, placeholders and missing-key errors; `scripts/data/text.lua` | `script_lua_rules` (`100_content`) | 6 |
 | DLG-04 | Dialog UI and events | `[x]` | `actint`/`iscreen` | `scripts/dialogs/session.lua` validates start/phrase/answer/command/end events and keeps history; rendering stays C++ | `script_lua_rules` (`90_dialog_session`) | 6 |
 | DLG-05 | Snapshot tests for seed/state and localization | `[x]` | none | seeded dialog snapshot over answer/variant/phrase/cell rules with FNV-1a text hash | `script_diagen_snapshot` | 6 |
 
@@ -186,7 +187,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | UI-01 | Live shop data snapshot | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | UI-02 | Screen flow and state machine | `[x]` | `iscreen`/`actint` | `scripts/ui/state.lua` headless screen stack, explicit transition table, push/pop/replace/current, copy isolation | `script_lua_rules` (`60_ui`) | 6 |
-| UI-03 | TOML static layout pipeline | `[ ]` | `iscreen` layouts | `scripts/ui/layout/*.toml` | planned | 6 |
+| UI-03 | TOML static layout pipeline | `[x]` | `iscreen` renderer/widgets | `scripts/ui/layout.lua` parses/validates TOML; nine `scripts/ui/layouts/*.lua` TOML screens; focus/hit-test/snapshot helpers | `script_lua_rules` (`101_layout`) | 6 |
 | UI-04 | Main menu flow | `[x]` | `road.cpp`/iscreen | `scripts/ui/screens/main_menu.lua` new_game/continue/load/settings/quit validation and save-aware continue/load | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-05 | Settings screen | `[x]` | `iscreen`/`iextern` | `scripts/ui/screens/settings.lua` volume/fullscreen/back validation | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-06 | Escave screen | `[x]` | `iscreen`/actint | `scripts/ui/screens/escave.lua` shop/inventory/parameters/leave/buy/sell/repair actions | `script_lua_rules` (`96_ui_screens`) | 6 |
@@ -244,7 +245,7 @@ Rules:
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
 | RPL-02 | C++/Lua differential replay per domain | `[x]` | shared RNG core, live shadow/replay rules | per-domain shadow differentials plus duplicate-session live state-hash replay and desync reconvergence | `core_rng`, `script_live_shadow`, `script_live_replay`, `script_net_desync` | 3-5 |
 | RPL-03 | Live replay and state hash | `[x]` | `LiveScriptSession::StateHash` | `vangers.game.state_hash` | `script_live_replay` | 5/7 |
-| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | `core::LegacyRandom` + Lua legacy streams; shop/start/passenger/farmer/crypt adapters | remaining domain call orders and full migration | `core_rng`, `script_engine`, `script_legacy_rules`, `script_replay` | 3-5 |
+| RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[x]` | `core::LegacyRandom` + Lua legacy streams | shop restock/start mech/passenger/farmer/crypt plus random-world and respawn adapters with caller-side short-circuits; migrated domains use `rules/legacy.lua` | `core_rng`, `script_engine`, `script_legacy_rules`, `script_replay` | 3-5 |
 
 ## N. Mods and content pipeline
 
@@ -263,10 +264,10 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | LEG-01 | Freeze new features in `iscreen`/`actint` DSLs | `[x]` | policy/docs | none | review | 1 |
 | LEG-02 | Legacy converter `legacy_script_import` | `[x]` | none | `tools/legacy_script_import` plus `core::ImportLegacyDefines`; literal data defines convert to Lua tables with validation | `core_legacy_import` | 6 |
-| LEG-03 | `iscreen` screens as Lua + TOML | `[ ]` | `iscript`/`script` | `scripts/ui` | planned | 6 |
-| LEG-04 | `actint` DSL data/logic conversion | `[ ]` | `ascript`/`ascr_fnc` | Lua data/behavior | planned | 6 |
-| LEG-05 | `actint` runtime event flow in Lua | `[ ]` | `actint.cpp` | `vangers.ui`/events | planned | 6 |
-| LEG-06 | `diagen` logic in Lua | `[ ]` | `diagen.cpp` | `scripts/dialogs` | planned | 6 |
+| LEG-03 | `iscreen` screens as Lua + TOML | `[x]` | `iscript`/`script` runtime until UI-14 | headless `scripts/ui/screens/*.lua` plus validated TOML layouts (`scripts/ui/layout.lua`, `layout.load`) | `script_lua_rules` (`96_ui_screens`, `101_layout`), `script_lua_rules` (`99_shop_flow`) | 6 |
+| LEG-04 | `actint` DSL data/logic conversion | `[x]` | `ascript`/`ascr_fnc` runtime until UI-14 | `legacy_script_import` converts literal defines; `scripts/legacy/actint.lua` exposes named define/action tables; rules live in `scripts/rules/*` | `core_legacy_import`, `script_lua_rules` (`103_ai_lifecycle`) | 6 |
+| LEG-05 | `actint` runtime event flow in Lua | `[x]` | `actint.cpp` runtime until UI-14 | `scripts/legacy/actint.lua` named `dispatch`/`screen_actions` (numeric codes rejected) plus `scripts/ui/state.lua`/`flow.lua` event flow | `script_lua_rules` (`103_ai_lifecycle`) | 6 |
+| LEG-06 | `diagen` logic in Lua | `[x]` | `diagen.cpp` fallback | `scripts/dialogs/condition.lua`, `diagen.lua`, `session.lua`; `core::PlanDialogTurn`/`EvaluateDialogAccess` shadow helpers | `script_diagen_shadow`, `script_diagen_snapshot`, `script_lua_rules` (`90_dialog_session`) | 6 |
 | LEG-07 | Remove `iscript`, `ascript`, `script_compiler`, `.scb` | `[ ]` | legacy targets | none | planned | 6/7 |
 | LEG-08 | Remove numeric `fncCode`/`eventCode` callbacks | `[ ]` | `ascr_fnc`/`iscr_fnc` | named Lua events | planned | 6 |
 | LEG-09 | Keep legacy flag only for old saves/screens during transition | `[x]` | none | `ScriptingConfig::legacy_screens` defaults on and is controlled by `--legacy-screens=on|off` / `VANGERS_LEGACY_SCREENS` | `core_scripting_config` | 6/7 |
@@ -314,8 +315,8 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | ID | Gate | Status | Evidence | Phase |
 | --- | --- | --- | --- | --- |
 | GATE-01 | At least 80% of decision code in Lua by domain registry | `[x]` | registry/metrics | `scripts/core/domains.lua` weighted registry; 24 built-in rule/universe/dialog/AI domains report 100% | `script_lua_rules` (`95_domains`) | 7 |
-| GATE-02 | No new gameplay C++ after Phase 3 except bindings/system | `[ ]` | review/metrics | 3/7 |
-| GATE-03 | No new/modified `.scr`/`.inc` gameplay files | `[ ]` | review | 6/7 |
+| GATE-02 | No new gameplay C++ after Phase 3 except bindings/system | `[x]` | review/metrics | `tests/migration_gates.cmake` fails on changes under gameplay source directories after the frozen baseline; reviewed rule-binding seam `src/uvs/univang.cpp` is allowlisted | `migration_gates` | 3/7 |
+| GATE-03 | No new/modified `.scr`/`.inc` gameplay files | `[x]` | review | `tests/migration_gates.cmake` fails on `.scr`/`.inc` changes after the frozen baseline | `migration_gates` | 6/7 |
 | GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[x]` | `core_universe_scale` 1000-NPC logical tick p99 assert | 7 |
 | GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[x]` | `script_perf_gate` 120 UI actions per frame p99 assert | 6/7 |
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[x]` | replay suite | 7 |

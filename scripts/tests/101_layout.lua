@@ -1,0 +1,118 @@
+﻿-- Static TOML layout pipeline tests.
+
+vangers.require("data/toml")
+vangers.require("ui/layout")
+
+local layout = vangers.ui.layout
+
+local screens = {
+	{ "ui/layouts/main_menu", { new_game = true, load_game = true, settings = true, quit = true } },
+	{ "ui/layouts/settings", { music = true, sound = true, language = true, back = true } },
+	{ "ui/layouts/escave", { buy_mech = true, sell_mech = true, leave = true } },
+	{ "ui/layouts/shop", { buy = true, sell = true, leave = true } },
+	{ "ui/layouts/inventory", { drop = true, use = true, back = true } },
+	{ "ui/layouts/parameters", { back = true } },
+	{ "ui/layouts/dialog", { accept = true, decline = true } },
+	{ "ui/layouts/quests", { accept = true, complete = true, back = true } },
+	{ "ui/layouts/results", { continue = true, menu = true } },
+}
+
+test("layout pipeline loads every headless screen", function()
+	for _, entry in ipairs(screens) do
+		local screen, err = layout.load(entry[1], entry[2])
+		expect_true(screen ~= nil, entry[1] .. ": " .. tostring(err))
+		expect_equal(screen.name, entry[1]:match("([^/]+)$"))
+		expect_true(#screen.widgets >= 2, entry[1] .. " widget count")
+		expect_true(layout.describe(screen):find(screen.name) ~= nil, "description")
+	end
+end)
+
+test("layout focus order follows y, then x, then id", function()
+	local screen = layout.load("ui/layouts/main_menu", {
+		new_game = true,
+		load_game = true,
+		settings = true,
+		quit = true,
+	})
+	local focus = layout.focus_order(screen)
+	expect_equal(#focus, 4)
+	expect_equal(focus[1].id, "new_game")
+	expect_equal(focus[2].id, "load_game")
+	expect_equal(layout.next_focus(screen, "new_game", 1), "load_game")
+	expect_equal(layout.next_focus(screen, "new_game", -1), "quit")
+	expect_equal(layout.next_focus(screen, "quit", 1), "new_game")
+end)
+
+test("layout hit testing returns the topmost widget", function()
+	local screen = layout.load("ui/layouts/shop", { buy = true, sell = true, leave = true })
+	local buy = layout.hit_test(screen, 50, 410)
+	expect_true(buy ~= nil)
+	expect_equal(buy.id, "buy")
+	local outside = layout.hit_test(screen, 639, 479)
+	expect_nil(outside)
+	local found = layout.find(screen, "goods")
+	expect_equal(found.kind, "list")
+end)
+
+test("layout validation rejects bad geometry and actions", function()
+	local screen = layout.parse([=[
+name = "bad"
+width = 100
+height = 100
+[[widgets]]
+id = "button"
+kind = "button"
+x = 90
+y = 10
+w = 20
+h = 20
+text = "bad"
+action = "unknown"
+]=])
+	local valid, err = layout.validate(screen, { known = true })
+	expect_nil(valid)
+	expect_true(err:find("outside") ~= nil, err)
+
+	local action = layout.parse([=[
+name = "bad_action"
+width = 100
+height = 100
+[[widgets]]
+id = "button"
+kind = "button"
+x = 10
+y = 10
+w = 20
+h = 20
+text = "bad"
+action = "unknown"
+]=])
+	valid, err = layout.validate(action, { known = true })
+	expect_nil(valid)
+	expect_true(err:find("not registered") ~= nil, err)
+
+	local duplicate = layout.parse([=[
+name = "duplicate"
+width = 100
+height = 100
+[[widgets]]
+id = "one"
+kind = "label"
+x = 1
+y = 1
+w = 10
+h = 10
+text = "a"
+[[widgets]]
+id = "one"
+kind = "label"
+x = 2
+y = 2
+w = 10
+h = 10
+text = "b"
+]=])
+	valid, err = layout.validate(duplicate)
+	expect_nil(valid)
+	expect_true(err:find("duplicate widget") ~= nil, err)
+end)

@@ -1174,6 +1174,20 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME core_legacy_import COMMAND core_legacy_import_test)
 
+	ADD_EXECUTABLE(core_world_generation_test
+		core_world_generation_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(core_world_generation_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(core_world_generation_test PRIVATE
+		vangers_core
+	)
+
+	ADD_TEST(NAME core_world_generation COMMAND core_world_generation_test)
+
 	ADD_EXECUTABLE(script_clock_shadow_test
 		script_clock_shadow_test.cpp
 	)
@@ -1346,4 +1360,11 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_mod_content COMMAND script_mod_content_test)
+
+	IF(EXISTS "${PROJECT_SOURCE_DIR}/.git")
+		ADD_TEST(
+			NAME migration_gates
+			COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_LIST_DIR}/migration_gates.cmake"
+		)
+	ENDIF()
 ENDIF()

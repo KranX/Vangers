@@ -25,6 +25,7 @@ ADD_LIBRARY(vangers_core STATIC
 	trade_rules.cpp
 	universe.cpp
 	vanger_rules.cpp
+	world_generation.cpp
 	world_item_rules.cpp
 )
 

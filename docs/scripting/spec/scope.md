@@ -1,4 +1,4 @@
-# Target scripting scope and migration coverage
+﻿# Target scripting scope and migration coverage
 
 Status: target scope and gap analysis, not a description of the current API.
 This document answers a different question from the rest of
@@ -250,8 +250,8 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/units/items.cpp` — item behavior, weapons, pickup/drop, effects;
-- `src/units/mechos.cpp` — units, `VangerUnit::ItemQuant`,
+- `src/units/items.cpp` вЂ” item behavior, weapons, pickup/drop, effects;
+- `src/units/mechos.cpp` вЂ” units, `VangerUnit::ItemQuant`,
   `CheckInDevice`/`CheckOutDevice`, slot matrices, armor/energy;
 - `data/actint/items.inc`, `mech_prm.inc`, `item_prm.inc`;
 - `uvsItemType`, `uvsMechosType`.
@@ -271,15 +271,16 @@ branch, not the desired end state.
   core helpers and shadow tests;
 - live item add/remove with box capacity;
 - live item/mech trade through the prepared ActInt lists;
-- armor/energy/oxygen/volume snapshots.
+- armor/energy/oxygen/volume snapshots;
+- lifecycle slot-fit/pickup/drop/use plans and validated device/weapon command
+  builders (`scripts/rules/lifecycle.lua`, `scripts/player/commands.lua`).
 
 **Missing:**
 
-- weapon modes, reload, remaining item effects and loot tables;
-- legacy pickup/drop/use lifecycle commands; inventory equip is a
-  post-migration feature (ADR-0002);
-- live energy/oxygen/fuel and device-state queries;
-- property/golden tests for the full combat model.
+- execution of live device attach/detach, fire/reload and use/drop in the game
+  sink; the validated Lua command surface reports these as not implemented;
+- remaining item effect tables and property/golden tests for the full combat
+  model.
 
 **Status:** `partial`. **Phase:** 3 and 5.
 
@@ -287,14 +288,14 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/uvs/univang.cpp` — shop generation, resources, coefficients,
+- `src/uvs/univang.cpp` вЂ” shop generation, resources, coefficients,
   `uvsBunch` games, results, tabutasks;
-- `src/actint/actint.cpp`, `ascr_fnc.cpp` — shop/inventory event flow;
+- `src/actint/actint.cpp`, `ascr_fnc.cpp` вЂ” shop/inventory event flow;
 - `data/actint/*.inc`.
 
 **Target Lua:**
 
-- `scripts/rules/economy.lua` — prices, coefficients, discounts, inflation;
+- `scripts/rules/economy.lua` вЂ” prices, coefficients, discounts, inflation;
 - `scripts/universe/shop.lua`, `quests.lua`, `bunch.lua`, `escave.lua`;
 - `scripts/ui/shop.lua`, `quests.lua`.
 
@@ -426,18 +427,21 @@ branch, not the desired end state.
 - cult-game town matching for `game_soon`/`game_now` shared by
   `core::CultTownMatches`/`GameSoonMatches` and the same Lua module;
 - escave mech-availability marks shared by `core::MechUsableForQuest` and
-  `scripts/universe/world.lua`.
+  `scripts/universe/world.lua`;
+- an explicit world/escave/spot/passage state machine
+  (`scripts/universe/state.lua`) with validated enter/arrive/leave/passage,
+  death and respawn events;
+- initial item-world placement and crypt item selection shared by
+  `core::PlanItemWorlds`/`SelectCryptItem` and
+  `scripts/universe/generation.lua`, wired into `univang.cpp`.
 
 **Missing:**
 
-- full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage` state machines and
-  bunch game/result flows;
-- world generation/update and resource/crypt decisions;
-- off-screen NPC arbitrary `move`/waypoint orders (not part of the legacy order
-  model; post-migration feature, ADR-0002) and AI route decisions;
-- world/bunch save/load and replay coverage beyond the harness.
+- bunch game/result flows beyond the migrated rules;
+- live world/bunch save/load and replay coverage beyond the harness.
 
-**Status:** `partial`. **Phase:** 4-5.
+**Status:** `partial` for the live engine, `implemented` for the headless state and
+generation layer. **Phase:** 4-5.
 
 ### 6.4 AI and NPC behavior
 
@@ -450,9 +454,9 @@ branch, not the desired end state.
 
 **Target Lua:**
 
-- `scripts/ai/*.lua` — target choice, route/mode decisions, damage/trade/flee/
+- `scripts/ai/*.lua` вЂ” target choice, route/mode decisions, damage/trade/flee/
   attack reactions;
-- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` — actor state
+- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` вЂ” actor state
   machines.
 
 **Current:**
@@ -519,15 +523,17 @@ branch, not the desired end state.
   `core::AdvanceEmuStep`/`CheckEmuArrival` and `scripts/universe/vanger.lua`,
   with caller-side RND(2)/RND(5) short-circuits;
 - kill-static dominance (`core::ApplyKillStatic`) and race-start goods
-  (`core::PlanStartRace`) shared with `scripts/universe/vanger.lua`.
+  (`core::PlanStartRace`) shared with `scripts/universe/vanger.lua`;
+- damage/trade/pursuit/escape/attack reaction plans
+  (`scripts/ai/reaction.lua`) and guard idle/alert/engage/return-home posture
+  with alert propagation (`scripts/ai/guard.lua`).
 
 **Missing:**
 
-- target selection by kind, live route requests, mode changes;
-- NPC state machines, reactions, trade/escape/attack decisions;
-- navigation command interface (C++ keeps A*, raycast and passability).
+- live routing/mode changes in the unit dispatcher; C++ keeps A*, raycast and
+  passability.
 
-**Status:** `partial` for the headless decision layer, `planned` for live AI.
+**Status:** `implemented` for the headless decision layer, `partial` for live AI.
 **Phase:** 5.
 
 ### 6.5 Player, combat, devices and sensors
@@ -611,7 +617,7 @@ branch, not the desired end state.
 
 **Target Lua:**
 
-- `scripts/dialogs/diagen.lua` — phrase generation/selection, conditions and
+- `scripts/dialogs/diagen.lua` вЂ” phrase generation/selection, conditions and
   effects;
 - texts remain data, preferably UTF-8.
 
@@ -652,25 +658,28 @@ branch, not the desired end state.
 - dialog molecule-turn phrase generation, mood/variant handoff and end-phrase
   fallback shared by `core::PlanDialogTurn` and `diagen.plan_turn`;
 - a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
-  an FNV-1a text hash (`script_diagen_snapshot`).
+  an FNV-1a text hash (`script_diagen_snapshot`);
+- UTF-8 dialog/UI text catalogs (`scripts/data/text.lua`) with language
+  fallback, placeholder validation and TOML loading.
 
-**Missing:** a text-data bridge, dialog events/UI and full localization data
-checks.
+**Missing:** routing legacy dialog cells to text keys, dialog events/UI and
+full localization data checks for the shipped `diagen*.text` files.
 
-**Status:** `partial`. **Phase:** 6.
+**Status:** `partial` (logic and text bridge done; legacy text data still C++).
+**Phase:** 6.
 
 ### 6.7 UI, menus and inventory
 
 **C++ today:**
 
-- `src/iscreen/*` — widgets, rendering, input, fonts;
-- `src/actint/*` — specialized panels, shop, inventory, event flow;
+- `src/iscreen/*` вЂ” widgets, rendering, input, fonts;
+- `src/actint/*` вЂ” specialized panels, shop, inventory, event flow;
 - `data/iscreen` and `data/actint` scripts/layouts.
 
 **Target Lua:**
 
-- `scripts/ui/*.lua` — screen flow, state, action validation, transitions;
-- `scripts/ui/layout/*.toml` — static layout if TOML is chosen;
+- `scripts/ui/*.lua` вЂ” screen flow, state, action validation, transitions;
+- `scripts/ui/layout/*.toml` вЂ” static layout if TOML is chosen;
 - `vangers.ui` actions; C++ keeps widgets, rendering, focus, scrolling,
   animation, video and localization rendering.
 
@@ -684,14 +693,15 @@ checks.
   quests and results; `scripts/ui/flow.lua` validates shop/quest plans;
 - `scripts/ui/snapshot.lua` provides deterministic textual references for
   scenario tests;
-- live shop snapshot only for real widgets;
-- no renderer/widget/layout pipeline yet.
+- `scripts/ui/layout.lua` parses and validates TOML layouts; nine
+  `scripts/ui/layouts/*.lua` modules return TOML for main menu, settings,
+  escave, shop, inventory, parameters, dialog, quests and results;
+- live shop snapshot only for real widgets.
 
 **Missing:**
 
-- TOML layout pipeline;
 - pixel/screenshot rendering tests;
-- removal of the old screen DSL.
+- removal of the old screen DSL and runtime.
 
 **Status:** `partial`. **Phase:** 6.
 
@@ -699,7 +709,7 @@ checks.
 
 **C++ today:**
 
-- `src/road.cpp` — `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
+- `src/road.cpp` вЂ” `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
   `EscaveRTO`, loading/image/AVI RTOs, `GameQuantReturnValue`,
   `rtoSetNextID`.
 
@@ -785,7 +795,10 @@ changed by this project.
 - mods can add validated item records through `vangers.data.define_item`
   without rebuilding;
 - `core::ImportLegacyDefines`/`tools/legacy_script_import` convert literal
-  legacy `#define` data into Lua tables.
+  legacy `#define` data into Lua tables;
+- `vangers.content` validates/registers Lua or TOML packs for items, mechs,
+  worlds, towns, quests and screens; `vangers.text` provides UTF-8
+  localization catalogs.
 
 **Target:**
 
@@ -796,11 +809,10 @@ changed by this project.
 - a mod can add an item, quest or screen without rebuilding the game;
 - API/version checks and safe disable on mod errors.
 
-**Missing:** TOML/Lua content pipeline for mechs/worlds/quests/screens and
-cryptographic mod signing; item data, manifests, trusted-mod policy, API
-compatibility, isolation and safe disable are done.
+**Missing:** cryptographic mod signing and a production content-directory
+installer; the validated TOML/Lua pipeline, mods and trust policy are done.
 
-**Status:** `partial` for read-only data, `planned` for content/mod pipeline.
+**Status:** `implemented` for the content pipeline, `partial` for signing/install.
 **Phase:** 4-7.
 
 ### 6.12 Gameplay event handling
@@ -821,27 +833,27 @@ compatibility, isolation and safe disable are done.
 
 **Current:**
 
-- only `entity.tick` and `world.tick`;
+- `entity.tick` and `world.tick` live events;
 - live command results from the previous apply phase;
-- no shop/dialog/UI/damage/quest events.
+- `scripts/legacy/actint.lua` named event dispatch and `scripts/ui/state.lua`
+  screen events; numeric callback codes are rejected by the bridge.
 
-**Missing:** event catalog, payload schemas, ordering guarantees, routing from
-C++ UI/game code, and tests that old numeric callbacks are replaced by named
-Lua handlers.
+**Missing:** routing from C++ UI/game code into the named Lua events, shop/
+dialog/damage/quest event payloads, and full ordering guarantees.
 
-**Status:** `planned`. **Phase:** 5-6.
+**Status:** `partial`. **Phase:** 5-6.
 
 ## 7. Legacy DSL migration map
 
 | Legacy piece | Current role | Target | Status |
 | --- | --- | --- | --- |
-| `iscreen` VM (`iscript`, `script`, `script_compiler`) | `.scr` -> `.scb` screens, events, commands | Lua screen flow + TOML layout; delete VM/compiler | planned |
-| `iscreen` host API (`iscr_fnc`, `iextern`) | settings, network, audio, slots, screens | `vangers.settings`, `vangers.net`, `vangers.audio`, `vangers.ui` | planned |
-| `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | planned |
-| `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | planned |
-| `diagen` | dialog generation | Lua logic; texts remain data | partial |
-| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | planned |
-| `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | planned |
+| `iscreen` VM (`iscript`, `script`, `script_compiler`) | `.scr` -> `.scb` screens, events, commands | Lua screen flow + TOML layout; delete VM/compiler | replacement screens/layouts done; VM removal pending |
+| `iscreen` host API (`iscr_fnc`, `iextern`) | settings, network, audio, slots, screens | `vangers.settings`, `vangers.net`, `vangers.audio`, `vangers.ui` | headless replacements done; host routing pending |
+| `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | data conversion + named bridge done; DSL removal pending |
+| `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | named Lua flow done; C++ routing pending |
+| `diagen` | dialog generation | Lua logic; texts remain data | done for logic; legacy text files remain C++ |
+| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | named bridge added; legacy C++ callbacks remain |
+| `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | frozen; removal pending |
 
 Policy: freeze the old DSL, convert data and screens one at a time, keep a
 legacy flag for old saves/screens, and delete the interpreter/compiler only
@@ -873,8 +885,8 @@ socket API.
 | `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
   authored `scripts/tests` Lua rule suite |
-| `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating, theft, world item and shop offer helpers), player/combat snapshots including sensor/door helpers, live bridge, platform CI |
-| `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
+| `partial` | Host API v1, tick phases, persistence schema, replay, legacy call-order coverage beyond the migrated domains, live device/weapon/use execution, economy/quests (bunch game/result flows), dialogs (legacy text data), platform CI and Rust server verification |
+| `planned` | live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++ |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
 The current API specification is complete for the `implemented` row. It is not

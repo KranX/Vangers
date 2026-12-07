@@ -1323,6 +1323,16 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushcclosure(L, LuaDataPassageCount, 1);
 	lua_setfield(L, data_index, "passage_count");
 
+	// Writable sub-tables for migration-side content/text/toml registries. The
+	// outer data table stays read-only, but scripts may register validated
+	// content and localization into these namespaces.
+	lua_newtable(L);
+	lua_setfield(L, data_index, "content");
+	lua_newtable(L);
+	lua_setfield(L, data_index, "text");
+	lua_newtable(L);
+	lua_setfield(L, data_index, "toml");
+
 	WrapReadOnly(L, data_index);
 	lua_setfield(L, vangers_index, "data");
 	lua_pop(L, 1); // vangers

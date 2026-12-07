@@ -84,6 +84,63 @@ local price = vangers.data.price("Podish", "MACHOTINE_GUN_LIGHT")
 -- price.buy, price.sell, or nil when the pair is not priced
 ```
 
+## Script content packs
+
+`vangers.require("data/content")` installs `vangers.content`, the migration
+replacement for hand-editing `.prm`/`.inc` content. Packs are Lua tables or
+TOML (`content.from_toml`) with `items`, `mechs`, `worlds`, `towns`, `quests`
+and `screens` arrays.
+
+```lua
+local pack = vangers.content.from_toml([=[
+[[items]]
+name = "MOD_CORN"
+type = 500
+size = 1
+count = 1
+[[screens]]
+name = "ModScreen"
+layout = "ui/layouts/main_menu"
+]=])
+assert(vangers.content.validate(pack))
+assert(vangers.content.register(pack))
+assert(vangers.content.find("item", "MOD_CORN").size == 1)
+```
+
+Validation rejects duplicate names, bad ranges, malformed mech boxes, unknown
+sections and broken town/world or quest/town references. Registered item entries
+also go through `vangers.data.define_item`; returned entries are copies, so a
+script cannot mutate the registry. `vangers.content.clear()` resets the Lua
+registry (it does not remove already-defined C++ items).
+
+## Text and localization
+
+`vangers.require("data/text")` installs `vangers.text`:
+
+```lua
+local catalog = vangers.text.from_toml([=[
+language = "en"
+[strings]
+title = "Vangers"
+greeting = "Hello, $(name)!"
+]=])
+assert(vangers.text.get(catalog, "greeting", { name = "Pilot" }) == "Hello, Pilot!")
+```
+
+`get` returns `nil` for a missing key, `format` returns `nil, error`, and
+`require` raises. Missing placeholders are errors; `phrase(..., true)` may fall
+back to the key for diagnostics. `merge` overlays a language and keeps the base
+fallback. Dialog/UI text keys use the same catalog; the legacy binary
+`diagen*.text` files remain C++ until the final UI replacement.
+
+## TOML
+
+`vangers.require("data/toml")` installs `vangers.toml.parse`. The deterministic
+subset supports comments, bare keys, quoted strings with `\n\r\t\"\\`,
+integers, booleans, arrays, `[sections]` and `[[array-of-tables]]`. Duplicate
+keys, unterminated strings/arrays and unsupported values raise an error. It is
+used by content packs, text catalogs and the static layout pipeline.
+
 ### Item fields
 
 `name`, `type`, `steeler_full`, `steeler_empty`, `size`, `count`, `param1`,

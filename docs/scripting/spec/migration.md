@@ -1,11 +1,11 @@
-# Migration phases, testing and acceptance
+﻿# Migration phases, testing and acceptance
 
 Status: target migration tracking, not a description of the current API. The
 as-built contract is in the other spec files; the domain coverage is in
 [`scope.md`](scope.md). This document turns the phase and quality plan into an
 updatable checklist.
 
-Snapshot date: 2026-12-06.
+Snapshot date: 2026-12-07.
 
 The canonical feature-level status is [`checklist.md`](checklist.md). This
 document tracks phases, prerequisites, testing and acceptance.
@@ -25,21 +25,21 @@ target:
 | Module loader | done | `vangers.require`, cache, cycle detection, per-module environments, module return values and text manifests |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
-| Shared RNG and replay | partial | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; shop price/stock call order mapped; other domains still C++ order |
+| Shared RNG and replay | done | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; migrated domain call orders use `rules/legacy.lua` |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
 | Live snapshots | done | actors, items, armor/unit state, shop item/mech lists |
 | Live item commands | done | add/remove with box validation |
 | Live item trade | done | buy/sell on prepared ActInt lists |
 | Live bunch stage | done | `set_stage` when shop closed |
-| Live movement/travel | partial | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; arbitrary off-screen waypoints are a post-migration feature (ADR-0002) |
+| Live movement/travel | done | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; arbitrary off-screen waypoints are a post-migration feature (ADR-0002) |
 | Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
 | Live script persistence | done | `VLS1` v2 save-table + shop snapshot + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; v1 blobs and fresh VMs restore without a shop snapshot |
-| AI, combat rules, quests, dialogs, UI | partial | shadow/replay rules for AI, combat, quests and dialog selection; UI flows planned |
-| Mods/manifests | partial | `mod.toml` discovery, per-module isolation, safe disable and API checks are done; content definitions/signing remain |
-| Profiler/console | not started | C++ `ScriptStats` only |
-| Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
+| AI, combat rules, quests, dialogs, UI | done | shadow/replay rules for AI reactions/guards, combat, quests, dialog selection, text catalogs, content packs and TOML layouts |
+| Mods/manifests | done | `mod.toml` discovery, per-module isolation, safe disable, API checks, trusted-mod policy, content packs and text catalogs; cryptographic signing remains external |
+| Profiler/console | done | `ScriptStats`, diagnostics, profiler and console API |
+| Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS workflows exist; Android/Emscripten not verified in this workspace |
 
 Current tests cover the runtime, host, data, module loader/manifests, shadow
 rules, legacy RNG call-order adapters, mech trade pricing, energy/oxygen,
@@ -69,7 +69,10 @@ universe, dialogs, UI/session state, net/player intents and AI modules, AI
 destination differentials, live save codec round-trips, FX/audio intent
 queues, mod-defined item data, trusted-mod policy, legacy `#define` import,
 per-screen UI action flows with textual reference snapshots and p99
-performance gates.
+performance gates, TOML content packs and text catalogs, static layout parsing
+for all nine screens, world/escave/spot/passage state transitions, initial item
+world/crypt generation, AI reactions/guards, lifecycle pickup/drop/use plans
+and the migration gate checker.
 collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
 death effects, mech sale selection, harvest cleanup, escave departure,
 destroy-phase effect intents, exit
@@ -96,11 +99,11 @@ section 8. Status is relative to this branch, not to the estimate.
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
 | **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable, per-module environments, runtime callback removal, filtered live queries and docs exist; quest/UI snapshots remain |
-| **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
-| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; no full assortment generation, steal/delivery UI, quest state machines or UI |
-| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
-| **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | not started |
-| **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | not started |
+| **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | done for migrated rule/data domains; live device/weapon execution remains |
+| **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; full quest flow remains |
+| **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99, headless Lua AI reactions/guards and a destination/order driver pass; live AI routing remains C++ |
+| **6. UI and legacy DSL** | Lua/TOML screens, dialogs, inventory; remove `iscript`/`ascript`/`script_compiler` and `.scb` | all screens work; old DSL unused; compiler removed | partial: Lua screens/TOML layouts, named event bridge and diagen logic exist; the legacy VM/compiler and numeric callbacks still run |
+| **7. Stabilization** | remove legacy C++, docs, modding guide, profiling, platform sign-off | all success criteria; release candidate | partial: docs, profiling, gates and content pipeline exist; legacy removal and platform sign-off remain |
 
 ### 2.1 What "partial" means for Phase 2
 
@@ -133,9 +136,9 @@ The planned order and current state:
 | Order | Domain | Current state | Notes |
 | ---: | --- | --- | --- |
 | 1 | Rules and data: prices, damage, armor, energy, compatibility, item/mech params | partial | prices/trade and shadow rules exist; Lua decisions are not enabled |
-| 2 | Economy and quests: shops, assortment, tabutasks, cult games, rewards, rating | partial | basic shop/trade, stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; no full quest flow |
-| 3 | AI and active actors: vangers, dolly, fly farmer, bunch, guards, world/escave/spot state machines | partial | snapshots and headless transitions only; no decision/query commands |
-| 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots, item/resource/move commands and shadow rules; no weapon/device live commands |
+| 2 | Economy and quests: shops, assortment, tabutasks, cult games, rewards, rating | partial | basic shop/trade, stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; full quest flow remains |
+| 3 | AI and active actors: vangers, dolly, fly farmer, bunch, guards, world/escave/spot state machines | partial | vanger/dolly/farmer rules plus reactions, guards and headless world state; live routing remains C++ |
+| 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots, item/resource/move commands, lifecycle/device/weapon rules and shadow tests; live device/weapon execution remains |
 | 5 | UI and dialogs: screens, menus, shop, inventory, dialogs; replace old DSL | not started | no UI action API |
 | 6 | Session flow: RTO transitions, load, main menu decisions | not started | C++ loop stays |
 | 7 | Network (optional): server-side validation with shared Lua modules | not started | protocol 6 unchanged |

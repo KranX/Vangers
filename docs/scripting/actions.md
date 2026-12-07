@@ -77,3 +77,55 @@ ends the session. Rendering and text data remain C++.
 `new`/`register` build a weighted domain registry and `coverage` requires each
 module, returning `total`, `covered`, `percent` and `missing`. The built-in
 registry covers 24 rule, universe, dialog and AI modules.
+
+## `vangers.ui.layout`
+
+`vangers.require("data/toml")` installs `vangers.toml`;
+`vangers.require("ui/layout")` installs `vangers.ui.layout`.
+
+Layouts are TOML (`name`, `width`, `height`, `[[widgets]]`) loaded through
+`layout.load("ui/layouts/<screen>", allowed_actions)`. `parse`, `validate`,
+`focus_order`, `next_focus`, `find`, `hit_test` and `describe` are headless;
+renderer/widgets remain C++.
+
+The nine shipped layouts (`main_menu`, `settings`, `escave`, `shop`,
+`inventory`, `parameters`, `dialog`, `quests`, `results`) reject duplicate ids,
+out-of-bounds rectangles, unsupported widget kinds, missing labels and
+unregistered button actions. `ui/layout` is also the TOML path for converted
+`iscreen` screens.
+
+## `vangers.universe.state` and `vangers.universe.generation`
+
+`vangers.require("universe/state")` installs an explicit actor state machine:
+`flying`, `entering`, `docked`, `leaving`, `in_passage`, `dead`, with
+`enter_town`, `arrive_town`, `leave_town`, `enter_passage`, `arrive_passage`,
+`die` and `respawn`. Invalid transitions return `nil, error`; `run` replays a
+sequence.
+
+`vangers.require("universe/generation")` installs the initial item-world
+planner, crypt item selection with the legacy size retry loop, shop restock
+gates and stock quantities. `src/core/world_generation.*` uses the same plans
+in `univang.cpp`; language-level tests and `core_world_generation` cover them.
+
+## `vangers.ai.reaction` and `vangers.ai.guard`
+
+`vangers.require("ai/reaction")` chooses `ignore`, `attack`, `pursue`, `flee`,
+`trade` or `call_guards` from damage, health, ammo, trade and guard inputs.
+`vangers.require("ai/guard")` selects `idle`, `alert`, `engage` or
+`return_home` and propagates attacker alerts to nearby guards. Sensors,
+navigation, weapons and RNG stay C++.
+
+## `vangers.rules.lifecycle` and `vangers.player.commands`
+
+`vangers.require("rules/lifecycle")` provides slot-fit, pickup/stack, drop and
+use plans (cooldown, charge, energy). `vangers.require("player/commands")`
+validates live `move`, `enter_town`, `travel`, `universe_*`, device, weapon and
+item commands, then dispatches to `vangers.game.command` or a test host. Host
+methods that are not implemented yet return `nil, "host command is not
+implemented"` instead of silently doing nothing.
+
+## `vangers.legacy.actint`
+
+`vangers.require("legacy/actint")` converts `legacy_script_import` tables into
+named data, dispatches named screen/dialog events, and rejects numeric callback
+codes. New Lua screens never use `fncCode`/`eventCode` dispatch.

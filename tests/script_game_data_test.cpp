@@ -142,7 +142,12 @@ int main() {
 			"local ok = pcall(function() vangers.data.items.TEST_GUN.size = 99 end); "
 			"assert(not ok, 'nested read-only'); "
 			"local ok2 = pcall(function() vangers.data.custom = 1 end); "
-			"assert(not ok2, 'data read-only')",
+			"assert(not ok2, 'data read-only'); "
+			"assert(type(vangers.data.content) == 'table', 'content namespace'); "
+			"assert(type(vangers.data.text) == 'table', 'text namespace'); "
+			"assert(type(vangers.data.toml) == 'table', 'toml namespace'); "
+			"vangers.data.content.probe = 1; "
+			"assert(vangers.data.content.probe == 1, 'content namespace writable')",
 			"game data lua",
 			&error
 		),

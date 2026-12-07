@@ -104,6 +104,13 @@ for _, result in ipairs(vangers.game.command.results()) do
 		print(result.type, result.actor_id, result.error)
 	end
 end
+
+-- Headless/test wrapper: validates arguments and dispatches to a host table.
+-- Device/weapon/item methods are reported as not implemented until the live
+-- sink gains those handlers.
+local commands = vangers.require("player/commands")
+local ok, err = commands.move(player.id, 1024, 1024)
+local ok2, err2 = commands.attach_device(player.id, "RUBBOX", 0)
 ```
 
 Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,

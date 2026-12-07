@@ -1,0 +1,226 @@
+-- Renderer-free static layout pipeline. Layouts are authored as TOML, parsed
+-- into a validated widget model, and exposed to the headless UI/screen code.
+-- The renderer still owns fonts, sprites, input focus and pixels; this module
+-- only guarantees that screen geometry/actions are data-driven and checked.
+vangers.ui = vangers.ui or {}
+local layout = vangers.ui.layout or {}
+vangers.ui.layout = layout
+
+layout.kind = {
+	panel = "panel",
+	label = "label",
+	button = "button",
+	list = "list",
+	image = "image",
+	input = "input",
+}
+
+local valid_kinds = {
+	panel = true,
+	label = true,
+	button = true,
+	list = true,
+	image = true,
+	input = true,
+}
+
+local function fail(message)
+	error(message, 3)
+end
+
+local function check_integer(value, label, minimum, maximum)
+	if math.type(value) ~= "integer" then
+		fail(label .. " must be an integer")
+	end
+	if minimum ~= nil and value < minimum then
+		fail(label .. " must be at least " .. minimum)
+	end
+	if maximum ~= nil and value > maximum then
+		fail(label .. " must be at most " .. maximum)
+	end
+end
+
+local function check_string(value, label)
+	if type(value) ~= "string" or value == "" then
+		fail(label .. " must be a non-empty string")
+	end
+end
+
+function layout.parse(source)
+	assert(type(source) == "string", "layout source must be a TOML string")
+	if vangers.toml == nil then
+		fail("vangers.toml is not loaded; require data/toml first")
+	end
+	return vangers.toml.parse(source)
+end
+
+function layout.validate(screen, allowed_actions)
+	if type(screen) ~= "table" then
+		return nil, "layout must be a table"
+	end
+	local ok, err = pcall(function()
+		check_string(screen.name, "layout.name")
+		check_integer(screen.width, "layout.width", 1, 8192)
+		check_integer(screen.height, "layout.height", 1, 8192)
+		if screen.widgets == nil then
+			fail("layout.widgets must be an array")
+		end
+		if type(screen.widgets) ~= "table" then
+			fail("layout.widgets must be an array")
+		end
+		local ids = {}
+		for index, widget in ipairs(screen.widgets) do
+			local label = "layout.widgets[" .. index .. "]"
+			if type(widget) ~= "table" then
+				fail(label .. " must be a table")
+			end
+			check_string(widget.id, label .. ".id")
+			if ids[widget.id] ~= nil then
+				fail("duplicate widget id: " .. widget.id)
+			end
+			ids[widget.id] = true
+			check_string(widget.kind, label .. ".kind")
+			if not valid_kinds[widget.kind] then
+				fail(label .. ".kind is unsupported: " .. widget.kind)
+			end
+			check_integer(widget.x, label .. ".x", 0, screen.width)
+			check_integer(widget.y, label .. ".y", 0, screen.height)
+			check_integer(widget.w, label .. ".w", 1, screen.width)
+			check_integer(widget.h, label .. ".h", 1, screen.height)
+			if widget.x + widget.w > screen.width or widget.y + widget.h > screen.height then
+				fail(label .. " falls outside the screen bounds")
+			end
+			if widget.kind == "label" or widget.kind == "button" then
+				check_string(widget.text, label .. ".text")
+			end
+			if widget.kind == "button" then
+				check_string(widget.action, label .. ".action")
+				if allowed_actions ~= nil and allowed_actions[widget.action] ~= true then
+					fail(label .. ".action is not registered: " .. widget.action)
+				end
+			end
+			if widget.focusable ~= nil and type(widget.focusable) ~= "boolean" then
+				fail(label .. ".focusable must be a boolean")
+			end
+			if widget.visible ~= nil and type(widget.visible) ~= "boolean" then
+				fail(label .. ".visible must be a boolean")
+			end
+		end
+	end)
+	if not ok then
+		return nil, tostring(err)
+	end
+	return true
+end
+
+function layout.load(module_name, allowed_actions)
+	assert(type(module_name) == "string", "layout module name must be a string")
+	local source = vangers.require(module_name)
+	if type(source) ~= "string" then
+		return nil, "layout module did not return TOML text: " .. module_name
+	end
+	local screen = layout.parse(source)
+	local ok, err = layout.validate(screen, allowed_actions)
+	if not ok then
+		return nil, err
+	end
+	return screen
+end
+
+local function focusable(widget)
+	if widget.visible == false then
+		return false
+	end
+	if widget.focusable ~= nil then
+		return widget.focusable
+	end
+	return widget.kind == "button" or widget.kind == "list" or widget.kind == "input"
+end
+
+function layout.focus_order(screen)
+	assert(type(screen) == "table", "screen must be a table")
+	local focus = {}
+	for _, widget in ipairs(screen.widgets or {}) do
+		if focusable(widget) then
+			focus[#focus + 1] = widget
+		end
+	end
+	table.sort(focus, function(left, right)
+		if left.y ~= right.y then
+			return left.y < right.y
+		end
+		if left.x ~= right.x then
+			return left.x < right.x
+		end
+		return left.id < right.id
+	end)
+	return focus
+end
+
+function layout.next_focus(screen, current_id, delta)
+	assert(type(screen) == "table", "screen must be a table")
+	assert(type(current_id) == "string", "current widget id must be a string")
+	assert(math.type(delta) == "integer", "focus delta must be an integer")
+	local focus = layout.focus_order(screen)
+	if #focus == 0 then
+		return nil
+	end
+	local current = nil
+	for index, widget in ipairs(focus) do
+		if widget.id == current_id then
+			current = index
+			break
+		end
+	end
+	if current == nil then
+		return focus[1].id
+	end
+	local next_index = (current - 1 + delta) % #focus + 1
+	return focus[next_index].id
+end
+
+function layout.find(screen, id)
+	assert(type(screen) == "table", "screen must be a table")
+	assert(type(id) == "string", "widget id must be a string")
+	for _, widget in ipairs(screen.widgets or {}) do
+		if widget.id == id then
+			return widget
+		end
+	end
+	return nil
+end
+
+-- Topmost widget under a point; later widgets are drawn above earlier ones.
+function layout.hit_test(screen, x, y)
+	assert(type(screen) == "table", "screen must be a table")
+	check_integer(x, "hit-test x")
+	check_integer(y, "hit-test y")
+	local hit = nil
+	for _, widget in ipairs(screen.widgets or {}) do
+		if widget.visible ~= false and x >= widget.x and y >= widget.y and
+			x < widget.x + widget.w and y < widget.y + widget.h then
+			hit = widget
+		end
+	end
+	return hit
+end
+
+-- Deterministic text reference used by layout snapshots and docs.
+function layout.describe(screen)
+	assert(type(screen) == "table", "screen must be a table")
+	local parts = {
+		screen.name .. " " .. tostring(screen.width) .. "x" .. tostring(screen.height),
+	}
+	for _, widget in ipairs(screen.widgets or {}) do
+		parts[#parts + 1] = string.format(
+			"%s:%s@%d,%d,%d,%d",
+			widget.id,
+			widget.kind,
+			widget.x,
+			widget.y,
+			widget.w,
+			widget.h
+		)
+	end
+	return table.concat(parts, ";")
+end

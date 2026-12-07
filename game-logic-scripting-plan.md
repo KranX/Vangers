@@ -1710,3 +1710,7 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - Batch 3 completed 20 rows: UI-04..UI-11, UI-13, TEST-07, LEG-09, ITEM-10, UNI-09, ECO-11, ECO-13, AI-03, NET-03, MOD-06, DATA-11, LEG-02.
 - Added per-screen headless UI modules/snapshots, shop/quest flow, trusted-mod policy, shared net validation, legacy #define importer and legacy-screen config flag. MSYS2/MSVC pass 79/79.
+
+- Batch 4 completed 19 rows: DATA-10, DATA-13, DLG-03, UI-03, LEG-03..LEG-06, UNI-05/06/08/12, AI-04/08/09, PLR-10, RPL-04, GATE-02/03.
+- Added validated TOML/Lua content packs, UTF-8 text catalogs, static TOML layouts for all screens, world state machine, core world/crypt generation, AI reaction/guard plans, lifecycle/command rules, legacy RNG adapters and migration gate checks. MSYS2/MSVC pass 81/81.
+- Remaining: UI-14/LEG-07/LEG-08 (legacy VM/compiler removal), RT-22 (full game-core headless), ITEM-15/PLR-05/PLR-06 (live device/weapon/use execution), TEST-09/GATE-09 (Android/Emscripten smoke), GATE-08 (Rust server verification).

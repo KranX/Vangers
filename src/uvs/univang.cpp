@@ -56,6 +56,7 @@
 #include "../core/theft_rules.h"
 #include "../core/trade_rules.h"
 #include "../core/vanger_rules.h"
+#include "../core/world_generation.h"
 #include "../core/world_item_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
@@ -683,42 +684,61 @@ void uniVangPrepare(void) {
 
 	// znfo генерация итемов в мире
 	for (i = 0; i < MAX_ITEM_TYPE; i++) {
+		vangers::core::ItemGenerationClass item_class =
+			vangers::core::ItemGenerationClass::Other;
+		int special_world = -2;
+		bool all_items = false;
+#ifdef ALL_ITEM_IN_SHOP
+		all_items = true;
+#endif
 		if (uvsItemTable[i]->type == UVS_ITEM_STATUS::WEAPON) {
-#ifdef ALL_ITEM_IN_SHOP
-			if (1)
-#else
-			if (i == UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT ||
-				i == UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT || i == UVS_ITEM_TYPE::GHORB_GEAR_LIGHT)
-#endif
-				for (int j = 0; j < MAIN_WORLD_MAX; j++)
-					WorldTable[j]->generate_item(i);
-			else
-				WorldTable[RND(3)]->generate_item(i);
-
+			if (!all_items) {
+				item_class = (i == UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT ||
+							  i == UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT ||
+							  i == UVS_ITEM_TYPE::GHORB_GEAR_LIGHT)
+					? vangers::core::ItemGenerationClass::LightWeapon
+					: vangers::core::ItemGenerationClass::HeavyWeapon;
+			}
 		} else if (uvsItemTable[i]->type == UVS_ITEM_STATUS::DEVICE) {
-#ifdef ALL_ITEM_IN_SHOP
-			for (int j = 0; j < MAIN_WORLD_MAX; j++)
-				WorldTable[j]->generate_item(i);
-#else
-
-			switch (i) {
-			case UVS_ITEM_TYPE::COPTE_RIG:
-				WorldTable[2]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::CROT_RIG:
-				WorldTable[0]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::CUTTE_RIG:
-				WorldTable[1]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::RADAR_DEVICE:
-				WorldTable[RND(3)]->generate_item(i);
-				break;
-			} //  end switch
-#endif
-		} else
-			for (int j = 0; j < MAIN_WORLD_MAX; j++)
-				WorldTable[j]->generate_item(i);
+			item_class = vangers::core::ItemGenerationClass::Device;
+			if (all_items) {
+				special_world = 0;
+			} else {
+				switch (i) {
+				case UVS_ITEM_TYPE::COPTE_RIG:
+					special_world = 2;
+					break;
+				case UVS_ITEM_TYPE::CROT_RIG:
+					special_world = 0;
+					break;
+				case UVS_ITEM_TYPE::CUTTE_RIG:
+					special_world = 1;
+					break;
+				case UVS_ITEM_TYPE::RADAR_DEVICE:
+					special_world = -1;
+					break;
+				default:
+					special_world = -2;
+					break;
+				}
+			}
+		}
+		const bool needs_roll = !all_items &&
+			(item_class == vangers::core::ItemGenerationClass::HeavyWeapon ||
+			 (item_class == vangers::core::ItemGenerationClass::Device && special_world == -1));
+		const int roll = needs_roll ? RND(3) : 0;
+		const std::vector<int> worlds = vangers::core::PlanItemWorlds(
+			item_class,
+			all_items,
+			special_world,
+			roll,
+			MAIN_WORLD_MAX
+		);
+		for (int world : worlds) {
+			if (world >= 0 && world < MAIN_WORLD_MAX && WorldTable[world] != nullptr) {
+				WorldTable[world]->generate_item(i);
+			}
+		}
 	} //  end for i
 
 	// bunches initing
@@ -11350,56 +11370,58 @@ void uvsSetTownName(const char *_name_) {
 }
 
 int uvsGenerateItemForCrypt(int type) {
-	int itype, icount, _type_;
+	int itype, icount;
+
+	auto size_of = [](int item_type) {
+		if (item_type < 0 || item_type >= MAX_ITEM_TYPE || uvsItemTable == nullptr ||
+			uvsItemTable[item_type] == nullptr) {
+			return 0;
+		}
+		return static_cast<int>(uvsItemTable[item_type]->size);
+	};
+	auto next_roll = [&icount]() { return static_cast<int>(RND(icount)); };
 
 	switch (type) {
 	case UVS_CRYPT::DEVICE:
 		itype = UVS_ITEM_TYPE::AMPUTATOR;
 		icount = UVS_ITEM_TYPE::MECHOSCOPE + 1 - itype;
-		//		icount = 0;
-		return (itype + RND(icount));
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::Device,
+			itype,
+			icount,
+			size_of,
+			next_roll
+		);
 	case UVS_CRYPT::ARMO_LIGHT:
 		itype = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT;
 		icount = UVS_ITEM_TYPE::TERMINATOR2 + 1 - itype;
-
-		_type_ = RND(icount);
-		while( !uvsItemTable[itype + _type_]->size
-#ifdef _DEMO_
-			|| !uvsItemTable[itype + _type_]->count
-#endif
-			)
-			_type_ = RND(icount);
-
-		return (itype + _type_);
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::ArmoLight,
+			itype,
+			icount,
+			size_of,
+			next_roll
+		);
 	case UVS_CRYPT::ARMO_HEAVY:
 		itype = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT;
 		icount = UVS_ITEM_TYPE::TERMINATOR2 + 1 - itype;
-
-		_type_ = RND(icount);
-		while( uvsItemTable[itype + _type_]->size
-#ifdef _DEMO_
-			|| !uvsItemTable[itype + _type_]->count
-#endif
-			)
-			_type_ = RND(icount);
-
-		return (itype + _type_);
-		// pi -> param2 = 8;
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::ArmoHeavy,
+			itype,
+			icount,
+			size_of,
+			next_roll
+		);
 	case UVS_CRYPT::AMMO:
 		itype = UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO0;
 		icount = UVS_ITEM_TYPE::GLUEK + 1 - UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO0;
-
-		_type_ = RND(icount);
-#ifdef _DEMO_
-		if (type + _type_ == UVS_ITEM_TYPE::CRUSTEST_CANNON_AMMO)
-			_type_++;
-#endif
-
-		return (itype + _type_);
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::Ammo,
+			itype,
+			icount,
+			size_of,
+			next_roll
+		);
 	}
 	return -1;
 }
