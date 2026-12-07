@@ -286,6 +286,19 @@ bool FlyFarmerCanReceiveCorn(
 // outside 0..7 return 0.
 int WorldRouteHop(unsigned int linkage, int hop_index);
 
+// uvsVanger::buildWay main-world hops. Stops at `to_world`, treats hops outside
+// `world_count` as the destination, and starts at `first_hop` (0 normally, 1
+// when an auxiliary source world already occupies order slot 0).
+int PlanWorldRoute(
+	unsigned int linkage,
+	int from_world,
+	int to_world,
+	int world_count,
+	int first_hop,
+	int *route,
+	int route_capacity
+);
+
 enum class CirtChaseOutcome {
 	Blocked,
 	Chase,

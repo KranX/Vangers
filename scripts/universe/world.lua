@@ -14,6 +14,30 @@ function world.route_hop(linkage, hop_index)
 	return (linkage >> (4 * hop_index)) & 0x0000000F
 end
 
+-- uvsVanger::buildWay main-world hops. Stops at to_world, treats hops outside
+-- world_count as the destination, and starts at first_hop.
+function world.plan_route(linkage, from_world, to_world, world_count, first_hop)
+	assert(math.type(linkage) == "integer", "linkage must be an integer")
+	assert(math.type(from_world) == "integer", "from_world must be an integer")
+	assert(math.type(to_world) == "integer", "to_world must be an integer")
+	assert(math.type(world_count) == "integer", "world_count must be an integer")
+	assert(math.type(first_hop) == "integer", "first_hop must be an integer")
+	local route = {}
+	if from_world == to_world then
+		return route
+	end
+	local start = first_hop < 0 and 0 or first_hop
+	for hop_index = start, 7 do
+		local hop = world.route_hop(linkage, hop_index)
+		local next_world = (hop < 0 or hop >= world_count) and to_world or hop
+		route[#route + 1] = next_world
+		if next_world == to_world then
+			break
+		end
+	end
+	return route
+end
+
 world.cirt_outcome = {
 	blocked = "blocked",
 	chase = "chase",

@@ -761,7 +761,20 @@ int main() {
 			"local p = vangers.universe.quests.plan_erase(active, target, work) "
 			"quest_active = p.active and 1 or 0 "
 			"quest_resolution = p.resolution "
-			"quest_demote = p.demote_target and 1 or 0 end",
+			"quest_demote = p.demote_target and 1 or 0 end; "
+			"function quest_cycle(param1, cycle, active, target, work, water) "
+			"local p = vangers.universe.quests.plan_cycle_event("
+			"param1, cycle, active, target, work, water) "
+			"quest_triggers = p.triggers and 1 or 0 "
+			"quest_resolution = p.resolution "
+			"quest_demote = p.demote_target and 1 or 0 end; "
+			"function quest_activation(work, in_escave) "
+			"local p = vangers.universe.quests.plan_activation(work, in_escave) "
+			"quest_go_new = p.go_new_escave and 1 or 0 "
+			"quest_target = p.target "
+			"quest_position = p.position "
+			"quest_inventory = p.add_inventory and 1 or 0 "
+			"quest_free = p.free_movement and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -857,6 +870,128 @@ int main() {
 					"tabutask erase shadow " + call
 				);
 			}
+		}
+	}
+
+	for (int param1 : {-1, 0, 1, 5}) {
+		for (int cycle : {0, 2}) {
+			for (int active = 0; active < 2; ++active) {
+				for (std::size_t t = 0; t < std::size(targets); ++t) {
+					for (std::size_t w = 0; w < std::size(works); ++w) {
+						for (int water = 0; water < 2; ++water) {
+							const core::TabutaskCyclePlan expected =
+								core::PlanTabutaskCycle(
+									param1,
+									cycle,
+									active != 0,
+									core_targets[t],
+									core_works[w],
+									water != 0
+								);
+							const std::string call = "quest_cycle(" +
+								std::to_string(param1) + ", " +
+								std::to_string(cycle) + ", " +
+								std::string(active ? "true" : "false") + ", '" +
+								targets[t] + "', '" + works[w] + "', " +
+								std::string(water ? "true" : "false") + ")";
+							if (!engine.LoadString(call, "quest cycle", &error)) {
+								continue;
+							}
+							double triggers = 0;
+							double demote = 0;
+							double resolution_ok = 0;
+							if (!Eval(engine, "quest_triggers", &triggers, &error) ||
+								!Eval(engine, "quest_demote", &demote, &error) ||
+								!Eval(
+									engine,
+									"(quest_resolution == '" +
+										std::string(resolution_name(expected.resolution)) +
+										"' and 1 or 0)",
+									&resolution_ok,
+									&error
+								)) {
+								continue;
+							}
+							Check(
+								(triggers != 0.0) == expected.triggers &&
+									resolution_ok == 1.0 &&
+									(demote != 0.0) == expected.demote_target,
+								"tabutask cycle shadow " + call
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	const auto activation_target_name = [](core::TabutaskActivationTarget target) {
+		switch (target) {
+		case core::TabutaskActivationTarget::None:
+			return "none";
+		case core::TabutaskActivationTarget::FirstSpot:
+			return "first_spot";
+		case core::TabutaskActivationTarget::FirstEscave:
+			return "first_escave";
+		case core::TabutaskActivationTarget::CurrentTown:
+			return "current_town";
+		}
+		return "?";
+	};
+	const auto activation_position_name =
+		[](core::TabutaskActivationPosition position) {
+			switch (position) {
+			case core::TabutaskActivationPosition::None:
+				return "none";
+			case core::TabutaskActivationPosition::CurrentTown:
+				return "current_town";
+			case core::TabutaskActivationPosition::FirstPassage:
+				return "first_passage";
+			}
+			return "?";
+		};
+	for (std::size_t w = 0; w < std::size(works); ++w) {
+		for (int in_escave = 0; in_escave < 2; ++in_escave) {
+			const core::TabutaskActivationPlan expected =
+				core::PlanTabutaskActivation(core_works[w], in_escave != 0);
+			const std::string call = "quest_activation('" + std::string(works[w]) +
+				"', " + std::string(in_escave ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "quest activation", &error)) {
+				continue;
+			}
+			double go_new = 0;
+			double inventory = 0;
+			double free_movement = 0;
+			double target_ok = 0;
+			double position_ok = 0;
+			if (!Eval(engine, "quest_go_new", &go_new, &error) ||
+				!Eval(engine, "quest_inventory", &inventory, &error) ||
+				!Eval(engine, "quest_free", &free_movement, &error) ||
+				!Eval(
+					engine,
+					"(quest_target == '" +
+						std::string(activation_target_name(expected.target)) +
+						"' and 1 or 0)",
+					&target_ok,
+					&error
+				) ||
+				!Eval(
+					engine,
+					"(quest_position == '" +
+						std::string(activation_position_name(expected.position)) +
+						"' and 1 or 0)",
+					&position_ok,
+					&error
+				)) {
+				continue;
+			}
+			Check(
+				(go_new != 0.0) == expected.go_new_escave &&
+					(inventory != 0.0) == expected.add_inventory &&
+					(free_movement != 0.0) == expected.free_movement &&
+					target_ok == 1.0 && position_ok == 1.0,
+				"tabutask activation shadow " + call
+			);
 		}
 	}
 

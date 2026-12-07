@@ -316,8 +316,10 @@ branch, not the desired end state.
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
-- tabutask erase GOOD/BAD resolution by target/work and tabutask-target
-  demotion shared by `core::PlanTabutaskErase` and `scripts/universe/quests.lua`;
+- tabutask erase/cycle GOOD/BAD resolution by target/work, activation
+  destination/position and tabutask-target demotion shared by
+  `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation` and
+  `scripts/universe/quests.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - thief arrest eligibility and sell-move mech-part/artifact source order shared
@@ -375,6 +377,9 @@ branch, not the desired end state.
   `travel` and asynchronous `order_move`/`order_enter_town`/`order_travel`;
 - live snapshots of world/town, bunch stage and shop stock, and a bunch-stage
   command;
+- race-start branch/goods/luck and harvest-start score rules shared by
+  `core::PlanRaceStartBranch`/`RaceStartGoodsCount`/`RaceStartLotteryWins`/
+  `PlanHarvestStart` and `scripts/universe/bunch.lua`;
 - next-available bunch stage selection, previous-stage lookup, resource/cirt
   cycle transitions, non-current cirt decay and cirt distribution in
   `scripts/universe/bunch.lua`, shared with
@@ -447,8 +452,9 @@ branch, not the desired end state.
 - fly farmer lifetime/corn rules shared by `core::AdvanceFlyFarmer`/
   `CornStackAmount`/`FlyFarmerCanReceiveCorn`/`DecideFlyFarmerQuant` and
   `scripts/universe/fly_farmer.lua` (grow/remove/speed-change decisions);
-- ChainMap route-hop decoding and cirt chase decisions shared by
-  `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`;
+- ChainMap route-hop decoding, multi-hop route planning and cirt chase decisions
+  shared by `core::WorldRouteHop`/`PlanWorldRoute`/`DecideCirtChase` and
+  `scripts/universe/world.lua`;
 - jump color/shape reassignment shared by `core::DecideJumpColor` and
   `scripts/universe/vanger.lua` (unavailable color stage, bunch-slave to
   ranger, player-slave exception);

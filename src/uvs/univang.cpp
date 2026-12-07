@@ -2141,55 +2141,61 @@ void uvsVanger::addInventory(void) {
 	//	DBGCHECK;
 }
 
+static vangers::core::TabutaskEraseTarget mapTabutaskTarget(int target);
+static vangers::core::TabutaskEraseWork mapTabutaskWork(int work);
+
 void uvsTabuTaskType::activateVANGER(void) {
 	uvsVanger *pv = FindFreeVanger();
 
-	switch (work_on_target) {
-	case UVS_TABUTASK_WORK::GO_OUT:
+	const vangers::core::TabutaskActivationPlan plan =
+		vangers::core::PlanTabutaskActivation(
+			mapTabutaskWork(work_on_target),
+			pv->Pescave != NULL
+		);
+	if (plan.target == vangers::core::TabutaskActivationTarget::None &&
+		!plan.go_new_escave)
+		return;
+
+	if (plan.go_new_escave)
 		pv->goNewEscave();
 
-		if (pv->Pescave) {
-			pv->pos_x = pv->Pescave->pos_x + 1024;
-			pv->pos_y = pv->Pescave->pos_y;
-		} else {
-			pv->pos_x = pv->Pspot->pos_x + 1024;
-			pv->pos_y = pv->Pspot->pos_y;
-		}
-
-		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
+	switch (plan.target) {
+	case vangers::core::TabutaskActivationTarget::FirstSpot:
+		pv->set_target(pv->Pworld->sptT[0], UVS_TARGET::SPOT);
 		break;
-	case UVS_TABUTASK_WORK::KILL:
-		if (pv->Pescave) {
-			pv->set_target(pv->Pworld->sptT[0], UVS_TARGET::SPOT);
-
-			pv->pos_x = pv->Pescave->pos_x + 1024;
-			pv->pos_y = pv->Pescave->pos_y;
-
-		} else {
-			pv->set_target(pv->Pworld->escT[0], UVS_TARGET::ESCAVE);
-			pv->pos_x = pv->Pspot->pos_x + 1024;
-			pv->pos_y = pv->Pspot->pos_y;
-		}
-
-		pv->addInventory();
-		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
+	case vangers::core::TabutaskActivationTarget::FirstEscave:
+		pv->set_target(pv->Pworld->escT[0], UVS_TARGET::ESCAVE);
 		break;
-	case UVS_TABUTASK_WORK::DEFENSE:
+	case vangers::core::TabutaskActivationTarget::CurrentTown:
 		if (pv->Pescave)
 			pv->set_target(pv->Pescave, UVS_TARGET::ESCAVE);
 		else
 			pv->set_target(pv->Pspot, UVS_TARGET::SPOT);
+		break;
+	case vangers::core::TabutaskActivationTarget::None:
+		break;
+	}
 
+	if (plan.position == vangers::core::TabutaskActivationPosition::CurrentTown) {
+		if (pv->Pescave) {
+			pv->pos_x = pv->Pescave->pos_x + 1024;
+			pv->pos_y = pv->Pescave->pos_y;
+		} else {
+			pv->pos_x = pv->Pspot->pos_x + 1024;
+			pv->pos_y = pv->Pspot->pos_y;
+		}
+	} else if (
+		plan.position == vangers::core::TabutaskActivationPosition::FirstPassage
+	) {
 		pv->pos_x = pv->Pworld->pssT[0]->pos_x + 1024;
 		pv->pos_y = pv->Pworld->pssT[0]->pos_y;
+	}
 
+	if (plan.add_inventory)
 		pv->addInventory();
+	if (plan.free_movement)
 		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
-		break;
-	};
+	Ptarget = (uvsTarget *)pv;
 }
 
 void uvsTabuTaskType::activateDOLLY(void) {
@@ -2300,111 +2306,41 @@ int uvsTabuTaskType::Erase(int param1, int &param2) {
 }
 
 int uvsTabuTaskType::checkCycleEvent(int param1, int &param2) {
-	if ((param1 > cycle) && (status == UVS_TABUTASK_STATUS::ACTIVE)) {
-		switch (target) {
-		case UVS_TARGET::PASSAGE:
-		case UVS_TARGET::SPOT:
-		case UVS_TARGET::ESCAVE:
-		case UVS_TARGET::RACE:
-		case UVS_TARGET::VANGERS:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	const vangers::core::TabutaskCyclePlan plan =
+		vangers::core::PlanTabutaskCycle(
+			param1,
+			cycle,
+			status == UVS_TABUTASK_STATUS::ACTIVE,
+			mapTabutaskTarget(target),
+			mapTabutaskWork(work_on_target),
+			FuckOFFinWater() != 0
+		);
+	if (!plan.triggers) {
+		return 0;
+	}
 
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			status = UVS_TABUTASK_STATUS::SLEEP;
-			break;
-		case UVS_TARGET::DOLLY:
-			if (work_on_target == UVS_TABUTASK_WORK::END_CYCLE_IN_WATER && FuckOFFinWater()) {
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
-				uvsChangeTownTabuTask(param2 & 0x0000FFFF);
+	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
+		status = UVS_TABUTASK_STATUS::SLEEP;
+	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+		uvsChangeTownTabuTask(param2 & 0x0000FFFF);
+		ShowTaskMessage(luck);
+		GamerResult.luck += luck;
+		if (GamerResult.luck > 100)
+			GamerResult.luck = 100;
+		status = UVS_TABUTASK_STATUS::OK;
+	}
 
-				ShowTaskMessage(luck);
-				GamerResult.luck += luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-				status = UVS_TABUTASK_STATUS::OK;
-			} else {
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	if (plan.demote_target &&
+		((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
+		((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
 
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-			}
-			break;
-		case UVS_TARGET::VANGER:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::GO_OUT:
-			case UVS_TABUTASK_WORK::DEFENSE:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
-				uvsChangeTownTabuTask(param2 & 0x0000FFFF);
-
-				ShowTaskMessage(luck);
-				GamerResult.luck += luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-				status = UVS_TABUTASK_STATUS::OK;
-
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			case UVS_TABUTASK_WORK::KILL:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			};
-			break;
-		case UVS_TARGET::ITEM:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::DELIVER:
-			case UVS_TABUTASK_WORK::DELIVER_ONE:
-			case UVS_TABUTASK_WORK::DELIVER_OR:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-				break;
-			}; //  end switch
-			break;
-		case UVS_TARGET::FLY_FARMER:
-			break;
-		case UVS_TARGET::BEEB:
-		case UVS_TARGET::GRIB:
-		case UVS_TARGET::HIVE:
-		case UVS_TARGET::CRYPT:
-		case UVS_TARGET::WHIRLPOOL:
-		case UVS_TARGET::SWAMP:
-		case UVS_TARGET::SHEILD:
-		case UVS_TARGET::RAFFA:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			status = UVS_TABUTASK_STATUS::SLEEP;
-			break;
-		case UVS_TARGET::NONE:
-			break;
-		};
-		//		status = UVS_TABUTASK_STATUS::SLEEP;
-		return 1;
-	} //  end if
-	return 0;
+	return 1;
 }
 
 void uvsTabuTaskType::activate(void) {
@@ -3925,20 +3861,24 @@ void uvsBunch::begin_race(void) {
 	stand < "\nRace begin in " < name < "\n\n";
 #endif
 
-	pg->GoodsBegCount = pg->GoodsTypeBegCount;
+	pg->GoodsBegCount = vangers::core::RaceStartGoodsCount(
+		pg->GoodsTypeBegCount == 0,
+		pg->GoodsTypeBegCount
+	);
 	pg->GoodsEndCount = pg->GoodsTypeEndCount;
 	pg->result = 0;
 	pg->start = 1;
 	pg->total = 0;
 	pg->flag = 0;
 
-	if (!pg->GoodsTypeBegCount)
-		pg->GoodsBegCount = V_RACE_VANGER;
-	else
-		pg->GoodsBegCount = pg->GoodsTypeBegCount;
+	const vangers::core::RaceStartBranch race_branch =
+		vangers::core::PlanRaceStartBranch(
+			pg->GoodsTypeBegCount == 0,
+			!strcmp(aci_curLocationName, name),
+			Gamer->status == UVS_VANGER_STATUS::IN_SHOP
+		);
 
-	if ((!pg->GoodsTypeBegCount) &&
-		(!strcmp(aci_curLocationName, name) && Gamer->status == UVS_VANGER_STATUS::IN_SHOP)) {
+	if (race_branch == vangers::core::RaceStartBranch::StartGoods) {
 		uvsEndHarvest = 1;
 
 		if (GCharItem)
@@ -3963,8 +3903,7 @@ void uvsBunch::begin_race(void) {
 			//			((uvsSpot*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 			// GoodsTypeBeg));
 		}
-	} else if ((!strcmp(aci_curLocationName, name)) &&
-			   Gamer->status == UVS_VANGER_STATUS::IN_SHOP) {
+	} else if (race_branch == vangers::core::RaceStartBranch::GamerGoods) {
 		uvsEndHarvest = 1;
 
 		if (GCharItem)
@@ -3973,7 +3912,12 @@ void uvsBunch::begin_race(void) {
 		GamerResult.get_weezyk = 1;
 		pg->flag = 1;
 
-		if ((GamerResult.luck + GamerResult.add_luck > RND(100)) && pg->GoodsBegCount) {
+		if (vangers::core::RaceStartLotteryWins(
+				GamerResult.luck,
+				GamerResult.add_luck,
+				RND(100),
+				pg->GoodsBegCount != 0
+			)) {
 			pg->GoodsBegCount--;
 			GamerResult.get_weezyk = 2;
 			pg->flag = 2;
@@ -4057,7 +4001,9 @@ void uvsBunch::begin_harvest(void) {
 	stand < "\nHarvest begin on " < pw->name < "\n\n";
 #endif
 
-	if (uvsGamerWaitGame && !uvsEndHarvest) {
+	const vangers::core::HarvestStartPlan harvest_start =
+		vangers::core::PlanHarvestStart(uvsGamerWaitGame != 0, uvsEndHarvest != 0);
+	if (harvest_start.end_harvest) {
 		uvsEndHarvest = 1;
 	}
 
@@ -4069,7 +4015,8 @@ void uvsBunch::begin_harvest(void) {
 	if (!pg->score)
 		pg->score = new uchar[V_MAX_VANGER];
 
-	pg->score[pg->total++] = 3 + RND(5);
+	pg->score[pg->total++] =
+		harvest_start.score_base + RND(harvest_start.score_range);
 
 	// if ( pw -> gIndex == CurrentWorld ) return;
 
@@ -6908,17 +6855,27 @@ int uvsVanger::buildWay(uvsWorld *fromW, uvsWorld *toW) {
 		toW = toW->pssT[0]->Poutput;
 	}
 
-	unsigned int linkage = ChainMap[toW->gIndex + fromW->gIndex * MAIN_WORLD_MAX], mI;
+	unsigned int linkage = ChainMap[toW->gIndex + fromW->gIndex * MAIN_WORLD_MAX];
 
 	if (fromW == toW)
 		return 0;
 
-	for (; i < 8; i++) {
-		mI = vangers::core::WorldRouteHop(linkage, i);
-		nextW = getWorld(mI);
+	int world_count = 0;
+	for (listElem *pw = WorldTail; pw; pw = pw->next)
+		++world_count;
 
-		if (!nextW)
-			nextW = toW;
+	int hops[8] = {};
+	const int hop_count = vangers::core::PlanWorldRoute(
+		linkage,
+		fromW->gIndex,
+		toW->gIndex,
+		world_count,
+		i,
+		hops,
+		8
+	);
+	for (int hop = 0; hop < hop_count; ++hop) {
+		nextW = getWorld(hops[hop]);
 		pp = fromW->getPassage(nextW);
 
 		if (!pp)
@@ -6930,9 +6887,7 @@ int uvsVanger::buildWay(uvsWorld *fromW, uvsWorld *toW) {
 		ord->target = UVS_TARGET::PASSAGE;
 		ord->Ptarget = (uvsTarget *)pp;
 		fromW = nextW;
-
-		if (fromW == toW)
-			break;
+		++i;
 	}
 
 	i++;

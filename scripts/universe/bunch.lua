@@ -357,6 +357,56 @@ function vangers.universe.bunch.validate_dolly_indices(bios_index, dolly_indices
 	return true
 end
 
+-- uvsBunch::begin_harvest: a waiting gamer ends the previous harvest; the
+-- first score starts at 3 + RND(5).
+function vangers.universe.bunch.plan_harvest_start(gamer_wait, already_end)
+	assert(type(gamer_wait) == "boolean", "gamer_wait must be a boolean")
+	assert(type(already_end) == "boolean", "already_end must be a boolean")
+	return {
+		end_harvest = gamer_wait and not already_end,
+		score_base = 3,
+		score_range = 5,
+	}
+end
+
+vangers.universe.bunch.race_start_branch = {
+	none = "none",
+	start_goods = "start_goods",
+	gamer_goods = "gamer_goods",
+}
+
+-- uvsBunch::begin_race branch and start-good count.
+function vangers.universe.bunch.plan_race_start_branch(no_goods_type, location_matches, gamer_in_shop)
+	assert(type(no_goods_type) == "boolean", "no_goods_type must be a boolean")
+	assert(type(location_matches) == "boolean", "location_matches must be a boolean")
+	assert(type(gamer_in_shop) == "boolean", "gamer_in_shop must be a boolean")
+	local branch = vangers.universe.bunch.race_start_branch
+	if not location_matches or not gamer_in_shop then
+		return branch.none
+	end
+	if no_goods_type then
+		return branch.start_goods
+	end
+	return branch.gamer_goods
+end
+
+function vangers.universe.bunch.race_start_goods_count(no_goods_type, configured_count)
+	assert(type(no_goods_type) == "boolean", "no_goods_type must be a boolean")
+	assert(math.type(configured_count) == "integer", "configured_count must be an integer")
+	if no_goods_type then
+		return 6
+	end
+	return configured_count
+end
+
+function vangers.universe.bunch.race_start_lottery_wins(luck, add_luck, roll100, has_goods)
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(add_luck) == "integer", "add_luck must be an integer")
+	assert(math.type(roll100) == "integer", "roll100 must be an integer")
+	assert(type(has_goods) == "boolean", "has_goods must be a boolean")
+	return luck + add_luck > roll100 and has_goods
+end
+
 -- uvsVanger::sellCirt/_sellCirt_: a delivered container adds its strength to
 -- the stage queue and the gamer total; reaching cirtMAX fires END_CYCLE.
 function vangers.universe.bunch.apply_cirt_delivery(cirt_q, cirt_max, gamer_cirt, strength)

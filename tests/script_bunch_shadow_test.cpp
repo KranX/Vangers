@@ -137,7 +137,21 @@ int main() {
 			"q, max_q, gamer, strength) "
 			"bunch_delivery_q = p.cirt_q "
 			"bunch_delivery_gamer = p.gamer_cirt "
-			"bunch_delivery_end = p.end_cycle and 1 or 0 end",
+			"bunch_delivery_end = p.end_cycle and 1 or 0 end; "
+			"function bunch_harvest_start(wait, ended) "
+			"local p = vangers.universe.bunch.plan_harvest_start(wait, ended) "
+			"bunch_harvest_end = p.end_harvest and 1 or 0 "
+			"bunch_harvest_base = p.score_base "
+			"bunch_harvest_range = p.score_range end; "
+			"function bunch_race_branch(no_goods, location, shop) "
+			"bunch_race_branch_value = "
+			"vangers.universe.bunch.plan_race_start_branch("
+			"no_goods, location, shop) end; "
+			"function bunch_race_count(no_goods, configured) bunch_race_count_value = "
+			"vangers.universe.bunch.race_start_goods_count(no_goods, configured) end; "
+			"function bunch_race_lottery(luck, add_luck, roll, goods) "
+			"bunch_race_lottery_ok = vangers.universe.bunch.race_start_lottery_wins("
+			"luck, add_luck, roll, goods) and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -831,6 +845,106 @@ int main() {
 							(actual_end != 0.0) == expected.end_cycle,
 						"cirt delivery shadow " + call
 					);
+				}
+			}
+		}
+	}
+
+	for (int wait = 0; wait < 2; ++wait) {
+		for (int ended = 0; ended < 2; ++ended) {
+			const core::HarvestStartPlan expected =
+				core::PlanHarvestStart(wait != 0, ended != 0);
+			const std::string call = "bunch_harvest_start(" +
+				std::string(wait ? "true" : "false") + ", " +
+				std::string(ended ? "true" : "false") + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double end = 0;
+			double base = 0;
+			double range = 0;
+			if (!Eval(engine, "bunch_harvest_end", &end, &error) ||
+				!Eval(engine, "bunch_harvest_base", &base, &error) ||
+				!Eval(engine, "bunch_harvest_range", &range, &error)) {
+				continue;
+			}
+			Check(
+				(end != 0.0) == expected.end_harvest &&
+					base == expected.score_base && range == expected.score_range,
+				"harvest start shadow " + call
+			);
+		}
+	}
+
+	const auto branch_name = [](core::RaceStartBranch branch) {
+		switch (branch) {
+		case core::RaceStartBranch::None:
+			return "none";
+		case core::RaceStartBranch::StartGoods:
+			return "start_goods";
+		case core::RaceStartBranch::GamerGoods:
+			return "gamer_goods";
+		}
+		return "?";
+	};
+	for (int no_goods = 0; no_goods < 2; ++no_goods) {
+		for (int location = 0; location < 2; ++location) {
+			for (int shop = 0; shop < 2; ++shop) {
+				const core::RaceStartBranch expected = core::PlanRaceStartBranch(
+					no_goods != 0,
+					location != 0,
+					shop != 0
+				);
+				const std::string call = "bunch_race_branch(" +
+					std::string(no_goods ? "true" : "false") + ", " +
+					std::string(location ? "true" : "false") + ", " +
+					std::string(shop ? "true" : "false") + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double ok = 0;
+				if (!Eval(
+						engine,
+						"(bunch_race_branch_value == '" +
+							std::string(branch_name(expected)) + "' and 1 or 0)",
+						&ok,
+						&error
+					)) {
+					continue;
+				}
+				Check(ok == 1.0, "race start branch shadow " + call);
+
+				const int count =
+					core::RaceStartGoodsCount(no_goods != 0, 4);
+				const std::string count_call = "bunch_race_count(" +
+					std::string(no_goods ? "true" : "false") + ", 4)";
+				if (Call(engine, count_call, &error)) {
+					double actual = 0;
+					if (Eval(engine, "bunch_race_count_value", &actual, &error)) {
+						Check(actual == count, "race start count shadow " + count_call);
+					}
+				}
+			}
+		}
+	}
+
+	for (int luck : {0, 10, 99, 120}) {
+		for (int add : {0, 5}) {
+			for (int roll : {0, 50, 100}) {
+				for (int goods = 0; goods < 2; ++goods) {
+					const bool expected =
+						core::RaceStartLotteryWins(luck, add, roll, goods != 0);
+					const std::string call = "bunch_race_lottery(" +
+						std::to_string(luck) + ", " + std::to_string(add) + ", " +
+						std::to_string(roll) + ", " +
+						std::string(goods ? "true" : "false") + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double actual = 0;
+					if (Eval(engine, "bunch_race_lottery_ok", &actual, &error)) {
+						Check((actual != 0.0) == expected, "race lottery shadow " + call);
+					}
 				}
 			}
 		}

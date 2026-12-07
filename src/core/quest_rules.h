@@ -207,6 +207,52 @@ TabutaskErasePlan PlanTabutaskErase(
 	TabutaskEraseWork work
 );
 
+struct TabutaskCyclePlan {
+	bool triggers = false;
+	TabutaskResolution resolution = TabutaskResolution::None;
+	bool demote_target = false;
+};
+
+enum class TabutaskActivationTarget {
+	None,
+	FirstSpot,
+	FirstEscave,
+	CurrentTown,
+};
+
+enum class TabutaskActivationPosition {
+	None,
+	CurrentTown,
+	FirstPassage,
+};
+
+struct TabutaskActivationPlan {
+	bool go_new_escave = false;
+	TabutaskActivationTarget target = TabutaskActivationTarget::None;
+	TabutaskActivationPosition position = TabutaskActivationPosition::None;
+	bool add_inventory = false;
+	bool free_movement = false;
+};
+
+// uvsTabuTaskType::activateVANGER for GO_OUT/KILL/DEFENSE. `in_escave` selects
+// the current town side for KILL.
+TabutaskActivationPlan PlanTabutaskActivation(
+	TabutaskEraseWork work,
+	bool in_escave
+);
+
+// uvsTabuTaskType::checkCycleEvent: an active task past its cycle resolves
+// GOOD/BAD by target/work; in-water dolly completion is the only good dolly
+// branch.
+TabutaskCyclePlan PlanTabutaskCycle(
+	int param1,
+	int cycle,
+	bool active,
+	TabutaskEraseTarget target,
+	TabutaskEraseWork work,
+	bool in_water
+);
+
 // SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 

@@ -146,6 +146,42 @@ int SelectGameWaitEndStage(
 	return -1;
 }
 
+struct HarvestStartPlan {
+	bool end_harvest = false;
+	int score_base = 3;
+	int score_range = 5;
+};
+
+// uvsBunch::begin_harvest: a waiting gamer ends the previous harvest; the
+// first score starts at 3 + RND(5).
+HarvestStartPlan PlanHarvestStart(bool gamer_wait_game, bool already_end);
+
+// uvsBunch::begin_race: a race without configured start goods starts with
+// V_RACE_VANGER (6); the gamer-at-start town branch either creates the start
+// item or rolls luck against the configured goods count.
+constexpr int kRaceStartGoods = 6;
+
+enum class RaceStartBranch {
+	None,
+	StartGoods,
+	GamerGoods,
+};
+
+RaceStartBranch PlanRaceStartBranch(
+	bool no_goods_type,
+	bool location_matches,
+	bool gamer_in_shop
+);
+
+int RaceStartGoodsCount(bool no_goods_type, int configured_count);
+
+bool RaceStartLotteryWins(
+	int luck,
+	int add_luck,
+	int roll100,
+	bool has_goods
+);
+
 // Whether a race's town-begin entry matches the queried town. Harvests never
 // match a town for game_soon/game_now.
 bool CultTownMatches(bool is_race, bool town_is_escave, bool escave_matches, bool spot_matches);

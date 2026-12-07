@@ -59,7 +59,8 @@ rating, theft arrest/sell-move, device detach, gun fire/ammo,
 Terminator/BEEBBANOZA gates, gun-device timers, nearest-target scan,
 destroy-phase effect intents, exit destinations, cirt delivery, dialog command
 effects, shop import/passenger target rules, inventory/device visuals, jump-ball
-intents, tabutask erase rules, emu tick gates, sensor/door shadow
+intents, tabutask erase/cycle/activation rules, race/harvest start plans,
+route planning, emu tick gates, sensor/door shadow
 rules, dialog answer/variant/cell selection, ACCESS composition, grid flow,
 phrase expansion, special phrase selection and seeded dialog snapshots, live
 trade-rule shadow and live state hash replay. They do not

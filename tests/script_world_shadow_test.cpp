@@ -60,7 +60,14 @@ int main() {
 			"and 1 or 0 end; "
 			"function world_boorawchick(world_index, param, in_wait) "
 			"world_boorawchick_ok = vangers.universe.world.should_release_boorawchick("
-			"world_index, param, in_wait) and 1 or 0 end",
+			"world_index, param, in_wait) and 1 or 0 end; "
+			"function world_route(linkage, from_world, to_world, world_count, first_hop) "
+			"local route = vangers.universe.world.plan_route("
+			"linkage, from_world, to_world, world_count, first_hop) "
+			"world_route_len = #route "
+			"world_route_code = 0 "
+			"for i = 1, #route do world_route_code = world_route_code + "
+			"(route[i] << (4 * (i - 1))) end end",
 			"world wrappers",
 			&error
 		),
@@ -203,6 +210,51 @@ int main() {
 					continue;
 				}
 				Check((actual != 0.0) == expected, "boorawchick shadow " + call);
+			}
+		}
+	}
+
+	for (unsigned int linkage = 0; linkage < 0x10000u; linkage += 0x1111u) {
+		for (int from_world : {0, 1, 3}) {
+			for (int to_world : {0, 2, 5}) {
+				for (int world_count : {0, 3, 10}) {
+					for (int first_hop : {0, 1}) {
+						int route[8] = {};
+						const int count = core::PlanWorldRoute(
+							linkage,
+							from_world,
+							to_world,
+							world_count,
+							first_hop,
+							route,
+							8
+						);
+						unsigned long long code = 0;
+						for (int i = 0; i < count; ++i) {
+							code |= static_cast<unsigned long long>(route[i]) << (4 * i);
+						}
+						const std::string call = "world_route(" +
+							std::to_string(linkage) + ", " +
+							std::to_string(from_world) + ", " +
+							std::to_string(to_world) + ", " +
+							std::to_string(world_count) + ", " +
+							std::to_string(first_hop) + ")";
+						if (!engine.LoadString(call, "world route", &error)) {
+							Check(false, "call " + call, error);
+							continue;
+						}
+						double actual_len = 0;
+						double actual_code = 0;
+						if (!Eval(engine, "world_route_len", &actual_len, &error) ||
+							!Eval(engine, "world_route_code", &actual_code, &error)) {
+							continue;
+						}
+						Check(
+							actual_len == count && actual_code == static_cast<double>(code),
+							"world route shadow " + call
+						);
+					}
+				}
 			}
 		}
 	}

@@ -355,4 +355,95 @@ TabutaskErasePlan PlanTabutaskErase(
 	return plan;
 }
 
+TabutaskActivationPlan PlanTabutaskActivation(
+	TabutaskEraseWork work,
+	bool in_escave
+) {
+	TabutaskActivationPlan plan;
+	switch (work) {
+	case TabutaskEraseWork::GoOut:
+		plan.go_new_escave = true;
+		plan.position = TabutaskActivationPosition::CurrentTown;
+		plan.free_movement = true;
+		break;
+	case TabutaskEraseWork::Kill:
+		plan.target = in_escave ? TabutaskActivationTarget::FirstSpot
+								: TabutaskActivationTarget::FirstEscave;
+		plan.position = TabutaskActivationPosition::CurrentTown;
+		plan.add_inventory = true;
+		plan.free_movement = true;
+		break;
+	case TabutaskEraseWork::Defense:
+		plan.target = TabutaskActivationTarget::CurrentTown;
+		plan.position = TabutaskActivationPosition::FirstPassage;
+		plan.add_inventory = true;
+		plan.free_movement = true;
+		break;
+	default:
+		break;
+	}
+	return plan;
+}
+
+TabutaskCyclePlan PlanTabutaskCycle(
+	int param1,
+	int cycle,
+	bool active,
+	TabutaskEraseTarget target,
+	TabutaskEraseWork work,
+	bool in_water
+) {
+	TabutaskCyclePlan plan;
+	if (param1 <= cycle || !active) {
+		return plan;
+	}
+	plan.triggers = true;
+
+	switch (target) {
+	case TabutaskEraseTarget::Passage:
+	case TabutaskEraseTarget::Race:
+	case TabutaskEraseTarget::Vangers:
+	case TabutaskEraseTarget::Escave:
+	case TabutaskEraseTarget::Spot:
+	case TabutaskEraseTarget::Sheild:
+	case TabutaskEraseTarget::Swamp:
+	case TabutaskEraseTarget::Whirlpool:
+	case TabutaskEraseTarget::Beeb:
+	case TabutaskEraseTarget::Grib:
+	case TabutaskEraseTarget::Hive:
+	case TabutaskEraseTarget::Crypt:
+	case TabutaskEraseTarget::Raffa:
+		plan.resolution = TabutaskResolution::Bad;
+		break;
+	case TabutaskEraseTarget::Dolly:
+		if (work == TabutaskEraseWork::EndCycleInWater && in_water) {
+			plan.resolution = TabutaskResolution::Good;
+		} else {
+			plan.resolution = TabutaskResolution::Bad;
+		}
+		break;
+	case TabutaskEraseTarget::Vanger:
+		if (work == TabutaskEraseWork::GoOut ||
+			work == TabutaskEraseWork::Defense) {
+			plan.resolution = TabutaskResolution::Good;
+			plan.demote_target = true;
+		} else if (work == TabutaskEraseWork::Kill) {
+			plan.resolution = TabutaskResolution::Bad;
+			plan.demote_target = true;
+		}
+		break;
+	case TabutaskEraseTarget::Item:
+		if (work == TabutaskEraseWork::Deliver ||
+			work == TabutaskEraseWork::DeliverOne ||
+			work == TabutaskEraseWork::DeliverOr) {
+			plan.resolution = TabutaskResolution::Bad;
+		}
+		break;
+	case TabutaskEraseTarget::FlyFarmer:
+	case TabutaskEraseTarget::None:
+		break;
+	}
+	return plan;
+}
+
 } // namespace vangers::core

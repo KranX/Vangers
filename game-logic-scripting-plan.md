@@ -1446,6 +1446,14 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   эффекты прыжкового шара; `script_bullet_shadow`.
 - [x] `core::PlanTabutaskErase` + `universe/quests.lua`: GOOD/BAD-разрешение
   tabutask и понижение цели; `script_quest_shadow`.
+- [x] `core::PlanTabutaskCycle`/`PlanTabutaskActivation` +
+  `universe/quests.lua`: cycle-event разрешение и активация GO_OUT/KILL/DEFENSE;
+  `script_quest_shadow`.
+- [x] `core::PlanWorldRoute` + `universe/world.lua`: многошаговый маршрут
+  buildWay; `script_world_shadow`.
+- [x] `core::PlanHarvestStart`/`PlanRaceStartBranch`/`RaceStartGoodsCount`/
+  `RaceStartLotteryWins` + `universe/bunch.lua`: старт harvest/race;
+  `script_bunch_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

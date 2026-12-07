@@ -315,6 +315,31 @@ int WorldRouteHop(unsigned int linkage, int hop_index) {
 	return static_cast<int>((linkage >> (4 * hop_index)) & 0x0000000F);
 }
 
+int PlanWorldRoute(
+	unsigned int linkage,
+	int from_world,
+	int to_world,
+	int world_count,
+	int first_hop,
+	int *route,
+	int route_capacity
+) {
+	if (from_world == to_world || route == nullptr || route_capacity <= 0) {
+		return 0;
+	}
+	const int start = first_hop < 0 ? 0 : first_hop;
+	int count = 0;
+	for (int hop_index = start; hop_index < 8 && count < route_capacity; ++hop_index) {
+		const int hop = WorldRouteHop(linkage, hop_index);
+		const int next = hop < 0 || hop >= world_count ? to_world : hop;
+		route[count++] = next;
+		if (next == to_world) {
+			break;
+		}
+	}
+	return count;
+}
+
 CirtChaseOutcome DecideCirtChase(
 	bool harvest_mech,
 	int dolly_world,

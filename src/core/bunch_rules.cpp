@@ -125,6 +125,37 @@ int AddCirtToStages(
 	return total;
 }
 
+HarvestStartPlan PlanHarvestStart(bool gamer_wait_game, bool already_end) {
+	HarvestStartPlan plan;
+	plan.end_harvest = gamer_wait_game && !already_end;
+	return plan;
+}
+
+RaceStartBranch PlanRaceStartBranch(
+	bool no_goods_type,
+	bool location_matches,
+	bool gamer_in_shop
+) {
+	if (!location_matches || !gamer_in_shop) {
+		return RaceStartBranch::None;
+	}
+	return no_goods_type ? RaceStartBranch::StartGoods
+						 : RaceStartBranch::GamerGoods;
+}
+
+int RaceStartGoodsCount(bool no_goods_type, int configured_count) {
+	return no_goods_type ? kRaceStartGoods : configured_count;
+}
+
+bool RaceStartLotteryWins(
+	int luck,
+	int add_luck,
+	int roll100,
+	bool has_goods
+) {
+	return (luck + add_luck > roll100) && has_goods;
+}
+
 CirtDelivery ApplyCirtDelivery(
 	int cirt_q,
 	int cirt_max,

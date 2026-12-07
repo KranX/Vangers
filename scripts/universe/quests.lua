@@ -507,3 +507,95 @@ function quests.plan_erase(active, target, work)
 	end
 	return plan
 end
+
+quests.activation_target = {
+	none = "none",
+	first_spot = "first_spot",
+	first_escave = "first_escave",
+	current_town = "current_town",
+}
+
+quests.activation_position = {
+	none = "none",
+	current_town = "current_town",
+	first_passage = "first_passage",
+}
+
+-- activateVANGER for GO_OUT/KILL/DEFENSE.
+function quests.plan_activation(work, in_escave)
+	assert(type(in_escave) == "boolean", "in_escave must be a boolean")
+	local plan = {
+		go_new_escave = false,
+		target = quests.activation_target.none,
+		position = quests.activation_position.none,
+		add_inventory = false,
+		free_movement = false,
+	}
+	if work == quests.erase_work.go_out then
+		plan.go_new_escave = true
+		plan.position = quests.activation_position.current_town
+		plan.free_movement = true
+	elseif work == quests.erase_work.kill then
+		if in_escave then
+			plan.target = quests.activation_target.first_spot
+		else
+			plan.target = quests.activation_target.first_escave
+		end
+		plan.position = quests.activation_position.current_town
+		plan.add_inventory = true
+		plan.free_movement = true
+	elseif work == quests.erase_work.defense then
+		plan.target = quests.activation_target.current_town
+		plan.position = quests.activation_position.first_passage
+		plan.add_inventory = true
+		plan.free_movement = true
+	end
+	return plan
+end
+
+-- checkCycleEvent: an active task past its cycle resolves GOOD/BAD by
+-- target/work; in-water dolly completion is the only good dolly branch.
+function quests.plan_cycle_event(param1, cycle, active, target, work, in_water)
+	assert(math.type(param1) == "integer", "param1 must be an integer")
+	assert(math.type(cycle) == "integer", "cycle must be an integer")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(in_water) == "boolean", "in_water must be a boolean")
+	local plan = {
+		triggers = param1 > cycle and active,
+		resolution = quests.resolution.none,
+		demote_target = false,
+	}
+	if not plan.triggers then
+		return plan
+	end
+	local target_kind = quests.erase_target
+	if target == target_kind.passage or target == target_kind.race or
+		target == target_kind.vangers or target == target_kind.escave or
+		target == target_kind.spot or target == target_kind.sheild or
+		target == target_kind.swamp or target == target_kind.whirlpool or
+		target == target_kind.beeb or target == target_kind.grib or
+		target == target_kind.hive or target == target_kind.crypt or
+		target == target_kind.raffa then
+		plan.resolution = quests.resolution.bad
+	elseif target == target_kind.dolly then
+		if work == quests.erase_work.end_cycle_in_water and in_water then
+			plan.resolution = quests.resolution.good
+		else
+			plan.resolution = quests.resolution.bad
+		end
+	elseif target == target_kind.vanger then
+		if work == quests.erase_work.go_out or work == quests.erase_work.defense then
+			plan.resolution = quests.resolution.good
+			plan.demote_target = true
+		elseif work == quests.erase_work.kill then
+			plan.resolution = quests.resolution.bad
+			plan.demote_target = true
+		end
+	elseif target == target_kind.item then
+		if work == quests.erase_work.deliver or work == quests.erase_work.deliver_one or
+			work == quests.erase_work.deliver_or then
+			plan.resolution = quests.resolution.bad
+		end
+	end
+	return plan
+end
