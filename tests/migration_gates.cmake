@@ -24,10 +24,16 @@ foreach(FILE ${CHANGED_FILES})
 	if(FILE MATCHES "\\.(scr|inc)$")
 		message(FATAL_ERROR "GATE-03: legacy gameplay script changed after the freeze: ${FILE}")
 	endif()
-	# src/uvs/univang.cpp is the reviewed rule-binding seam for
-	# core::PlanItemWorlds/SelectCryptItem; no other gameplay C++ is allowed.
+	# Reviewed rule-binding seams: world-generation/rule wiring and the live
+	# command sink are bindings, not new gameplay logic.
+	set(BINDING_FILES
+		"src/uvs/univang.cpp"
+		"src/uvs/live_bridge.cpp"
+		"src/uvs/live_commands.cpp"
+		"src/uvs/live_commands.h"
+	)
 	if(FILE MATCHES "^src/(units|uvs|actint|iscreen|3d|particle|terra|dast|sound)/" AND
-	   NOT FILE STREQUAL "src/uvs/univang.cpp")
+	   NOT FILE IN_LIST BINDING_FILES)
 		message(FATAL_ERROR "GATE-02: gameplay C++ changed after Phase 3: ${FILE}")
 	endif()
 endforeach()

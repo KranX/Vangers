@@ -44,7 +44,7 @@ a rollout can enable one domain at a time. An empty list enables every domain.
 
 | Domain | Commands |
 | --- | --- |
-| `items` | `add_item`, `remove_item` |
+| `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
 | `movement` | `move`, `enter_town`, `travel` |
 | `universe` | `universe_enter_town`, `universe_travel` |
@@ -336,6 +336,13 @@ may differ from what the script last saw; re-read the snapshot or compare
 ```lua
 local ok, err = vangers.game.command.add_item(actor_id, item, count)
 local ok, err = vangers.game.command.remove_item(actor_id, item, count)
+local ok, err = vangers.game.command.drop_item(actor_id, item, count)
+local ok, err = vangers.game.command.attach_device(actor_id, item, slot)
+local ok, err = vangers.game.command.detach_device(actor_id, item)
+local ok, err = vangers.game.command.use_item(actor_id, item)
+local ok, err = vangers.game.command.fire_weapon(actor_id, slot)
+local ok, err = vangers.game.command.reload_weapon(actor_id, slot)
+local ok, err = vangers.game.command.set_weapon_mode(actor_id, slot, mode)
 local ok, err = vangers.game.command.buy(actor_id, item, count)
 local ok, err = vangers.game.command.sell(actor_id, item, count)
 local ok, err = vangers.game.command.restock_item(actor_id, item, count)
