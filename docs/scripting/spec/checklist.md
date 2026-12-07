@@ -7,9 +7,10 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the live decision batch, MSYS2 UCRT64 and
-MSVC/Ninja both pass the full `ctest` suite (84/84). Snapshot: 188 done / 3
-partial / 6 planned / 11 out feature rows, plus 8 `MIG-*` inventory rows.
+Latest verification: after the live decision batch and game intent sinks,
+MSYS2 UCRT64 and MSVC/Ninja both pass the full `ctest` suite (84/84). Snapshot:
+189 done / 2 partial / 6 planned / 11 out feature rows, plus 8 `MIG-*`
+inventory rows.
 
 ## How to read and update this checklist
 
@@ -344,7 +345,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-09 | UI renderer consumes Lua/TOML screens | `[ ]` | `iscreen`/`actint` widgets and event flow; Lua layouts/screens are headless | C++ widget renderer consumes `scripts/ui/layouts`, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `101_layout`, live UI smoke + screenshot/reference | 6 |
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
-| INT-12 | FX/audio host drain | `[~]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into optional sinks with per-tick limits/statistics; the game sink is not wired yet | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit) | 5/6 |
+| INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
 | INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua` | `98_net_validate`, transport smoke | 7 |
 | INT-14 | Save/reload of wired live module state | `[x]` | `VLS1` saves registry/RNG/shop/timers; the module contract is `vangers.save` plus named timers | modules persist required state in `vangers.save`; save/load and module reload restore it | `script_live_decisions` (module state round-trip), `script_live_save` | 5/7 |
 
@@ -368,7 +369,7 @@ C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **188 done**, **3 partial**, **6
+At the snapshot date the feature table has **189 done**, **2 partial**, **6
 planned** and **11 out-of-scope** rows (208 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
@@ -397,8 +398,7 @@ remain open.
   live hot reload, live snapshots, item/mech trade, stage/restock/assort,
   movement/order and item/device/weapon commands, live replay hashes, script/
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
-- **partial:** FX/audio game sink (`INT-12`), cross-platform smoke (`TEST-09`),
-  CI matrix (`GATE-09`);
+- **partial:** cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`);
 - **planned:** full game-core headless (`RT-22`), UI renderer (`INT-09`),
   network transport/server validation (`INT-13`), UI/legacy DSL removal
   (`UI-14`, `LEG-07`, `LEG-08`);

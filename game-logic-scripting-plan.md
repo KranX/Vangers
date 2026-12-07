@@ -1768,7 +1768,7 @@ Phase 0. РџР°СЂР°Р»Р»РµР»СЊРЅРѕ РјРѕР¶РЅРѕ РІРµСЃС‚Рё В«core gameplayВ» Рё В«UI/
 - [x] `INT-11`. Content/mods: игра при старте загружает validated content
   packs/mods (`vangers.content`, `ScriptHost::LoadMods`), применяет
   items/mechs/worlds/quests/screens и сообщает ошибки без падения.
-- [ ] `INT-12`. FX/audio: live bridge каждый кадр забирает
+- [x] `INT-12`. FX/audio: live bridge каждый кадр забирает
   `EffectRequests`/`AudioRequests`, применяет rate limits и вызывает
   существующие C++ APIs; playback остается C++.
 - [ ] `INT-13`. Network: live bridge забирает `vangers.net` actions;
@@ -1846,8 +1846,8 @@ legacy-строкой.
 
 ### 14.7. Bootstrap status
 
-`INT-01` is implemented: `LiveScriptSession` loads `scripts/live/modules.toml` with `--script-domain` gates and isolated per-module failures. The text in 14.1 describes the state before that change; after the live decision batch only `INT-09`, `INT-12` and `INT-13` remain open.
+`INT-01` is implemented: `LiveScriptSession` loads `scripts/live/modules.toml` with `--script-domain` gates and isolated per-module failures. The text in 14.1 describes the state before that change; after the live decision batch only `INT-09` and `INT-13` remain open.
 
 ### 14.8. Live decision batch status
 
-INT-02, INT-03, INT-04, INT-05, INT-06, INT-07, INT-08, INT-10, INT-11 and INT-14 are implemented. The live session installs core::GameplayDecisions hooks, calls scripts/live/decisions.lua from the real C++ movement/trade/AI/bunch/combat/dialog/session rules with a C++ fallback, serves legacy .text blobs through live/text.lua, loads mods/ at startup, drains FX/audio intents to host sinks and documents the vangers.save module contract. INT-09 (UI renderer), INT-12 (game playback sink) and INT-13 (network transport/server validation) remain.
+INT-02, INT-03, INT-04, INT-05, INT-06, INT-07, INT-08, INT-10, INT-11 and INT-14 are implemented. The live session installs core::GameplayDecisions hooks, calls scripts/live/decisions.lua from the real C++ movement/trade/AI/bunch/combat/dialog/session rules with a C++ fallback, serves legacy .text blobs through live/text.lua, loads mods/ at startup, drains FX/audio intents to host sinks and documents the vangers.save module contract. INT-09 (UI renderer) and INT-13 (network transport/server validation) remain.

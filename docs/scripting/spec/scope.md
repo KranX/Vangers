@@ -69,8 +69,9 @@ AI event decisions, bunch/quest transitions, combat damage and dialog phrases.
 `road.cpp` asks Lua for the main-menu session decision, `dgFile` asks Lua for
 legacy `.text` blobs, and the live tick drains FX/audio intents to host sinks.
 Rendering, input, physics, resource IO, object lifecycle, audio playback and
-transport still remain C++; the UI renderer (`INT-09`), the game playback sink
-(`INT-12`) and network transport/server validation (`INT-13`) are still open.
+transport still remain C++; FX/audio intents are drained to `EffD`/`StartEFFECT`
+in the game bridge. The UI renderer (`INT-09`) and network transport/server
+validation (`INT-13`) are still open.
 
 Consequences:
 
@@ -910,7 +911,7 @@ socket API.
 | `implemented` | Lua runtime/sandbox, module loader/manifests, live module bootstrap (`live/modules.toml`, domain gates, isolated module failures), live scalar decision bridge for movement/orders, trade prices, AI events, bunch/quests, combat damage and dialog phrases, main-menu RTO decision, live text bridge, startup mods with item definitions, module save contract, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
   authored `scripts/tests` Lua rule suite |
-| `partial` | FX/audio game playback sink (`INT-12`), cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`) |
+| `partial` | cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`) |
 | `planned` | UI renderer (`INT-09`), network transport/server validation (`INT-13`), full game-core headless (`RT-22`), legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`) |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
@@ -921,10 +922,9 @@ a complete specification of the target migration; this document and
 ## 10. Runtime integration backlog
 
 The `INT-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration)
-turn the “Lua exists but is not used” gap into work items. `INT-01` (live module bootstrap) and the scalar decision batch (`INT-02..INT-08`,
-`INT-10`, `INT-11`, `INT-14`) are done. The remaining wiring is the UI renderer
-(`INT-09`), the game FX/audio playback sink (`INT-12`) and network
-transport/server validation (`INT-13`).
+turn the “Lua exists but is not used” gap into work items. `INT-01`, the scalar decision batch (`INT-02..INT-08`, `INT-10`, `INT-11`,
+`INT-14`) and FX/audio drain (`INT-12`) are done. The remaining wiring is the UI
+renderer (`INT-09`) and network transport/server validation (`INT-13`).
 
 | Order | Domain | Lua today | Missing live wiring | Checklist |
 | --- | --- | --- | --- | --- |

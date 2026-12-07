@@ -5,10 +5,12 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:
@@ -27,7 +29,7 @@ env:
 
 jobs:
   build:
-    if: ${{ github.repository == 'KranX/Vangers' }}
+    if: ${{ github.repository == 'DileSoft/Vangers' }}
     runs-on: macos-15-intel
 
     steps:

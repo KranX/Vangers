@@ -84,6 +84,7 @@ SET(vangers_SRCS
 	terra/vmap.cpp #ASM
 	units/effect.cpp
 	units/hobj.cpp
+	units/live_intents.cpp
 	units/items.cpp
 	units/mechos.cpp
 	units/moveland.cpp

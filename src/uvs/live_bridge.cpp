@@ -7,6 +7,7 @@
 #include "../core/scripting_config.h"
 #include "../script/live_save.h"
 #include "../script/live_session.h"
+#include "../units/live_intents.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -397,6 +398,35 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 
 UvsLiveCommandSink command_sink;
 
+class GameEffectSink: public vangers::script::LiveEffectSink {
+  public:
+	bool Apply(const vangers::script::EffectRequest &request, std::string *error) override {
+		if (request.kind == "effect") {
+			return LiveCreateExplosion(
+				request.x,
+				request.y,
+				request.effect_id,
+				request.power,
+				error
+			);
+		}
+		if (error != nullptr) {
+			*error = "unsupported live effect kind: " + request.kind;
+		}
+		return false;
+	}
+};
+
+class GameAudioSink: public vangers::script::LiveAudioSink {
+  public:
+	bool Apply(const vangers::script::AudioRequest &request, std::string *error) override {
+		return LivePlayEffect(request.name, error);
+	}
+};
+
+GameEffectSink game_effect_sink;
+GameAudioSink game_audio_sink;
+
 bool StartSession() {
 	command_sink.Reset();
 	const char *root = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
@@ -420,6 +450,8 @@ bool StartSession() {
 		}
 	}
 	session->SetCommandSink(&command_sink);
+	session->SetEffectSink(&game_effect_sink);
+	session->SetAudioSink(&game_audio_sink);
 	session->SetCommandApplicationEnabled(
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On
 	);

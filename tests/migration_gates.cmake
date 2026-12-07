@@ -29,8 +29,13 @@ foreach(FILE ${CHANGED_FILES})
 	set(BINDING_FILES
 		"src/uvs/univang.cpp"
 		"src/uvs/live_bridge.cpp"
+		"src/uvs/live_bridge.h"
 		"src/uvs/live_commands.cpp"
 		"src/uvs/live_commands.h"
+		"src/uvs/diagen.cpp"
+		"src/uvs/diagen.h"
+		"src/units/live_intents.cpp"
+		"src/units/live_intents.h"
 	)
 	if(FILE MATCHES "^src/(units|uvs|actint|iscreen|3d|particle|terra|dast|sound)/" AND
 	   NOT FILE IN_LIST BINDING_FILES)

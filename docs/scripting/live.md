@@ -122,8 +122,12 @@ while content packs can supply UTF-8/room-level text.
 
 `LiveScriptSession::Tick` drains the bounded `ScriptEngine` effect/audio queues
 after the script events. At most 16 effects and 8 audio requests are applied
-per tick; the rest are counted in `IntentRequestsDropped()`. Hosts register
-`LiveEffectSink`/`LiveAudioSink`; playback and rendering stay C++.
+per tick; the rest are counted in `IntentRequestsDropped()`. The game bridge
+maps supported `effect` requests to `EffD.CreateExplosion` and named audio
+requests (`explosion_cruster`, `explosion`, `collision`, `shot`, `pick`,
+`drop`, `crash`, `thunder`, `checkpoint`) to `StartEFFECT`; unknown names are
+dropped and reported. Hosts can still plug custom sinks; playback and rendering
+stay C++.
 
 ## Mods and save contract
 
@@ -370,8 +374,8 @@ stock, credits, capacity, per-instance params and mech trade.
 
 - the scalar decision bridge covers the listed rule functions, not every
   C++ branch in those domains; remaining branches stay as `MIG-*` inventory;
-- the game does not register FX/audio playback sinks yet, so drained intents
-  are counted but not rendered/played;
+- the game FX sink currently supports the `effect` kind with `effect_id`;
+  deform/crater requests and unknown audio names are dropped;
 - live commands cover item add/remove, item/mech trade, bunch stage and
   movement/travel; unit movement works only for actors that currently have a
   live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;
