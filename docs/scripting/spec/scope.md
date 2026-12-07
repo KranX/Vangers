@@ -925,6 +925,9 @@ The `INT-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration)
 turn the “Lua exists but is not used” gap into work items. `INT-01`, the scalar decision batch (`INT-02..INT-08`, `INT-10`, `INT-11`,
 `INT-14`) and FX/audio drain (`INT-12`) are done. The remaining wiring is the UI
 renderer (`INT-09`) and network transport/server validation (`INT-13`).
+Android/Emscripten smoke and the full headless core are deferred; server
+validation waits for a canonical server source. See
+[ADR 0003](../../adr/0003-defer-platform-headless-and-server.md).
 
 | Order | Domain | Lua today | Missing live wiring | Checklist |
 | --- | --- | --- | --- | --- |

@@ -1851,3 +1851,10 @@ legacy-строкой.
 ### 14.8. Live decision batch status
 
 INT-02, INT-03, INT-04, INT-05, INT-06, INT-07, INT-08, INT-10, INT-11 and INT-14 are implemented. The live session installs core::GameplayDecisions hooks, calls scripts/live/decisions.lua from the real C++ movement/trade/AI/bunch/combat/dialog/session rules with a C++ fallback, serves legacy .text blobs through live/text.lua, loads mods/ at startup, drains FX/audio intents to host sinks and documents the vangers.save module contract. INT-09 (UI renderer) and INT-13 (network transport/server validation) remain.
+
+### 14.9. Deferred decisions (ADR 0003)
+
+- Android/Emscripten smoke is deferred; Windows MSVC, Windows MSYS2, Linux and macOS are the current matrix.
+- RT-22 (full game-core headless) is deferred until a non-test use case appears.
+- INT-13 server validation is blocked: the tracked repository has no server source. typescript-server contains only npm metadata/node_modules; vange-rs/bin/server is an untracked Rust prototype with a different protocol.
+- INT-09 (C++ Lua/TOML widget renderer) is the next active milestone; UI-14, LEG-07 and LEG-08 stay blocked on it.

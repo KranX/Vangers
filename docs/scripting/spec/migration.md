@@ -342,8 +342,10 @@ These are not settled by the current implementation or by this document:
 | Decision | Current position | Status |
 | --- | --- | --- |
 | Lua vs QuickJS-ng | Lua 5.4.8 chosen and vendored | resolved for now; Phase 0 benchmark gate not recorded in this workspace |
-| server-side scripts | proposal: after client stabilization, not first | open |
-| UI layout | proposal: TOML for static layout + Lua for behavior; decide on first screen | open |
+| server-side scripts | no tracked server source; `vange-rs/bin/server` is an untracked Rust prototype | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
+| Android/Emscripten smoke | Windows/Linux/macOS CI is green; mobile/wasm not critical now | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
+| full game-core headless | only a testing use case; `HeadlessWorld` covers current tests | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
+| UI layout | TOML static layout + Lua behavior; C++ renderer is the next milestone | open — `INT-09` |
 | save compatibility horizon | proposal: load all versions while `uvsVersion` is supported; test migrations | open |
 | mod signing | proposal: sandbox + manifest first, signatures later | open |
 | reference hardware for p99 | Steam Deck / mid laptop / wasm browser still to be fixed | open |

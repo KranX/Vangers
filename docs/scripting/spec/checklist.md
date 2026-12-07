@@ -61,7 +61,7 @@ Rules:
 | RT-19 | Per-module isolation and safe disable on error | `[x]` | none | `ScriptEngine::ExecuteFileIsolated` per-module environments and cached module values; owner-tagged subscriptions/timers; `ScriptHost::DisableModule` removes a loaded/failed module's callbacks, timers and exports without touching other modules | `script_module` | 6/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
 | RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[x]` | build flag + live env only | `core::ScriptingConfig` + live bridge modes/domain gates | `core_scripting_config`, `script_live_session` | 2 |
-| RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only | `vangers_headless` | planned | 1/7 |
+| RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only; deferred until a non-test use case exists ([ADR 0003](../../adr/0003-defer-platform-headless-and-server.md)) | `vangers_headless` | deferred | 1/7 |
 
 ## B. Data and content
 
@@ -285,7 +285,7 @@ Rules:
 | TEST-06 | C++/Lua differential tests for every domain | `[x]` | shared RNG/replay, live shadow and live replay tests | shadow differentials for armor/bullets/clock/combat/devices/dialogs/economy/effects/energy/items/legacy/quests/rewards/sensors/shop/theft/vanger/world/world-items/bunch/dolly/fly-farmer/AI profile and AI destination + live replay | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay`, `script_ai_destination` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[x]` | none | headless scenario tests with textual reference snapshots for screen stack, actions and payloads | `script_lua_rules` (`97_ui_snapshots`) | 6 |
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
-| TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC, Linux, macOS green; Android/Emscripten not set up | CI matrix | partial | 1/7 |
+| TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC, Linux, macOS green; Android/Emscripten deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) | CI matrix | partial/deferred | 1/7 |
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[x]` | replay suite | 7 |
 | GATE-07 | Old saves load; new saves round-trip | `[x]` | legacy save container + headless v1-4 + live v1/v2 | 6/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[x]` | `src/network_protocol.h` pins protocol 6/port 2197; client/server use the shared constant and network tests cover control/cancel/socket behavior | `network_protocol`, `network_control_flags`, `network_cancel`, `xsocket_loopback` | 7 |
-| GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | Windows/Linux/macOS CI green at `e9027095`; Emscripten/Android smoke pending | 7 |
+| GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | Windows/Linux/macOS CI green at `e9027095`; Emscripten/Android deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[x]` | mod example | 7 |
 
 ## S. Lua runtime integration
@@ -346,7 +346,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
 | INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
-| INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua` | `98_net_validate`, transport smoke | 7 |
+| INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only; no tracked server source ([ADR 0003](../../adr/0003-defer-platform-headless-and-server.md)) | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua` | `98_net_validate`, transport smoke | blocked on server choice | 7 |
 | INT-14 | Save/reload of wired live module state | `[x]` | `VLS1` saves registry/RNG/shop/timers; the module contract is `vangers.save` plus named timers | modules persist required state in `vangers.save`; save/load and module reload restore it | `script_live_decisions` (module state round-trip), `script_live_save` | 5/7 |
 
 ## T. Remaining logic inventory
@@ -399,10 +399,12 @@ transport and platform CI remain open.
   live hot reload, live snapshots, item/mech trade, stage/restock/assort,
   movement/order and item/device/weapon commands, live replay hashes, script/
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
-- **partial:** cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`);
-- **planned:** full game-core headless (`RT-22`), UI renderer (`INT-09`),
-  network transport/server validation (`INT-13`), UI/legacy DSL removal
-  (`UI-14`, `LEG-07`, `LEG-08`);
+- **partial/deferred:** cross-platform smoke (`TEST-09`), CI matrix
+  (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
+- **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
+  non-test use case; UI renderer (`INT-09`) — next active milestone; network
+  transport/server validation (`INT-13`) — blocked on server choice; UI/legacy
+  DSL removal (`UI-14`, `LEG-07`, `LEG-08`) — blocked on `INT-09`;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   UI renderer and network transport/server validation remain;
@@ -410,6 +412,11 @@ transport and platform CI remain open.
   runtime, combat state, diagen, session, content, network);
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
   IO, object lifecycle, network transport/protocol 6.
+
+Deferred decisions are recorded in
+[ADR 0003](../../adr/0003-defer-platform-headless-and-server.md): Android/
+Emscripten smoke and the full headless core are not current blockers, and
+server validation waits for a canonical server source.
 
 Use the row statuses, not this paragraph, as the authoritative state. When a
 row changes, update its tests and the linked domain summary.
