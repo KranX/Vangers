@@ -1556,6 +1556,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   media, race join, обратная совместимость v1 save; MSYS2 UCRT64 `ctest` —
   69/69, MSVC/Ninja `ctest` — 69/69.
 
+- [x] Третий пакет из 20 срезов завершён: mech export/clamp, vanger gates,
+  hypnotise/cirt gather/respawn, goods export/bounty, race cleanup, save
+  version rejection; MSYS2 UCRT64 `ctest` — 69/69, MSVC/Ninja `ctest` — 69/69.
+
 Следующие шаги (не сделано):
 
 - [ ] Новые возможности после 1:1 переноса (ADR-0002): AI-решения и
