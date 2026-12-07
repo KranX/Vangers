@@ -84,7 +84,8 @@ function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
 function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-        'options.bmp', 'options.txt', 'load_menu.bmp', 'load_menu.txt'
+        'main_menu_hover.txt', 'options.bmp', 'options.txt',
+        'load_menu.bmp', 'load_menu.txt'
     )
     $missing = @()
     foreach ($name in $required) {
@@ -96,6 +97,7 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
 
     $main = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu.txt'))
     $focus = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_focus.txt'))
+    $hover = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
 
@@ -116,6 +118,9 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
     if (-not (Test-ContainsAscii $focus 'focus=load_game')) {
         throw "focus did not move to load_game ($mode)"
+    }
+    if (-not (Test-ContainsAscii $hover 'focus=load_game')) {
+        throw "hover did not focus load_game ($mode)"
     }
     if (-not (Test-ContainsAscii $options 'screen=options')) {
         throw "options dump ($mode) is missing its screen"

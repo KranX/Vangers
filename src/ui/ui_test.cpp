@@ -289,6 +289,61 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 			}
 			continue;
 		}
+		if (command == "hover" || command == "click") {
+			if (tokens.size() != 3) {
+				if (error != nullptr) {
+					*error = command + " requires x and y at line " +
+						std::to_string(line_number);
+				}
+				return false;
+			}
+			try {
+				const int x = std::stoi(tokens[1]);
+				const int y = std::stoi(tokens[2]);
+				if (command == "hover") {
+					renderer.HoverForTest(x, y);
+				} else {
+					renderer.ClickForTest(x, y);
+				}
+			} catch (const std::exception &) {
+				if (error != nullptr) {
+					*error = "invalid " + command + " coordinates at line " +
+						std::to_string(line_number);
+				}
+				return false;
+			}
+			renderer.FrameForTest();
+			continue;
+		}
+		if (command == "key") {
+			if (tokens.size() != 2) {
+				if (error != nullptr) {
+					*error = "key requires one name at line " +
+						std::to_string(line_number);
+				}
+				return false;
+			}
+			int scancode = -1;
+			if (tokens[1] == "up") {
+				scancode = SDL_SCANCODE_UP;
+			} else if (tokens[1] == "down") {
+				scancode = SDL_SCANCODE_DOWN;
+			} else if (tokens[1] == "enter" || tokens[1] == "space") {
+				scancode = SDL_SCANCODE_RETURN;
+			} else if (tokens[1] == "escape") {
+				scancode = SDL_SCANCODE_ESCAPE;
+			}
+			if (scancode < 0) {
+				if (error != nullptr) {
+					*error = "unknown key at line " + std::to_string(line_number) +
+						": " + tokens[1];
+				}
+				return false;
+			}
+			renderer.KeyForTest(scancode);
+			renderer.FrameForTest();
+			continue;
+		}
 		if (command == "screenshot" || command == "dump") {
 			if (tokens.size() != 2) {
 				if (error != nullptr) {

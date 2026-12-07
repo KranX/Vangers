@@ -585,6 +585,32 @@ int LayoutUiRenderer::LogicalY(int value) const {
 	return std::max(0, std::min(screen_.height - 1, logical));
 }
 
+int LayoutUiRenderer::WindowX(int value) const {
+	float scale = XGR_Obj.get_is_scaled_renderer()
+		? XGR_Obj.get_screen_scale_y()
+		: 1.0f;
+	if (scale <= 0.0f) {
+		scale = 1.0f;
+	}
+	const float presented = I_RES_X * scale;
+	const float offset = (static_cast<float>(XGR_MAXX) - presented) * 0.5f;
+	return static_cast<int>(
+		offset + static_cast<float>(value) * presented / screen_.width + 0.5f
+	);
+}
+
+int LayoutUiRenderer::WindowY(int value) const {
+	float scale = XGR_Obj.get_is_scaled_renderer()
+		? XGR_Obj.get_screen_scale_y()
+		: 1.0f;
+	if (scale <= 0.0f) {
+		scale = 1.0f;
+	}
+	return static_cast<int>(
+		static_cast<float>(value) * I_RES_Y * scale / screen_.height + 0.5f
+	);
+}
+
 void LayoutUiRenderer::CaptureBackground() {
 	constexpr int rows = 600;
 	background_heights_.assign(static_cast<std::size_t>(rows) * H2_SIZE, 0);
@@ -838,6 +864,20 @@ void LayoutUiRenderer::FocusForTest(int delta) {
 	FocusNext(delta);
 }
 
+void LayoutUiRenderer::HoverForTest(int x, int y) {
+	// Run the same path as OS input: convert layout coordinates into presented
+	// window coordinates and let Hover convert them back.
+	Hover(WindowX(x), WindowY(y));
+}
+
+void LayoutUiRenderer::ClickForTest(int x, int y) {
+	HandleClick(WindowX(x), WindowY(y));
+}
+
+void LayoutUiRenderer::KeyForTest(int scancode) {
+	HandleKey(scancode);
+}
+
 void LayoutUiRenderer::FrameForTest() {
 	Render();
 }
@@ -848,6 +888,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	out << "focus=" << focused_ << '\n';
 	out << "list_index=" << list_index_ << '\n';
 	out << "status=" << status_ << '\n';
+	out << "command=" << pending_command_ << '\n';
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int space = widget.space >= 0 ? widget.space : 5;

@@ -89,10 +89,13 @@ The scenario is line based:
 - `wait <frames>` — render deterministic frames without input;
 - `activate <action> [key=value ...]` — call `vangers.ui.renderer.activate`;
 - `focus <delta>` — move the layout focus;
+- `hover <x> <y>` / `click <x> <y>` — drive the same `Hover`/`HandleClick`
+  path as OS input using 800×600 layout coordinates;
+- `key up|down|enter|space|escape` — drive `HandleKey`;
 - `screenshot <path>` — save the 800×600 indexed screen buffer as BMP; `${OUT}`
   expands from `VANGERS_UI_TEST_OUT`;
-- `dump <path>` — write the active screen, focus, list index, status and widget
-  model;
+- `dump <path>` — write the active screen, focus, list index, status, pending
+  command and widget model;
 - `quit`.
 
 `tests/ui/run_ui_harness.ps1` stages the project `scripts` directory against
@@ -109,6 +112,7 @@ on Windows when the runtime resource directory is present.
   the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection animation is approximated by font scaling; the original
   smooth/rise/hide sequence is not driven by the layout yet.
-- The harness exercises named actions and the screen model; the OS mouse
-  coordinate path (`Hover`/`HandleClick`) still needs target coverage.
+- The harness maps 800×600 layout coordinates through the current window scale
+  before calling `Hover`/`HandleClick`, so the scaled and unscaled conversion
+  paths share the same target.
 - `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

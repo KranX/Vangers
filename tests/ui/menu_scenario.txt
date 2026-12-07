@@ -5,11 +5,13 @@ screenshot ${OUT}/main_menu.bmp
 dump ${OUT}/main_menu.txt
 focus 1
 dump ${OUT}/main_menu_focus.txt
-activate settings
+hover 100 110
+dump ${OUT}/main_menu_hover.txt
+click 320 180
 wait 1
 screenshot ${OUT}/options.bmp
 dump ${OUT}/options.txt
-activate back
+key escape
 wait 1
 activate open_load
 wait 1

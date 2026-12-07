@@ -49,6 +49,9 @@ class LayoutUiRenderer {
 		std::string *error
 	);
 	void FocusForTest(int delta);
+	void HoverForTest(int x, int y);
+	void ClickForTest(int x, int y);
+	void KeyForTest(int scancode);
 	void FrameForTest();
 	std::string DumpForTest() const;
 
@@ -76,6 +79,8 @@ class LayoutUiRenderer {
 	int ScaleY(int value) const;
 	int LogicalX(int value) const;
 	int LogicalY(int value) const;
+	int WindowX(int value) const;
+	int WindowY(int value) const;
 	void SetStatus(std::string message);
 	void UpdatePendingCommand(std::string command);
 
