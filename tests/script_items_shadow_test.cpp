@@ -212,6 +212,20 @@ int main() {
 			"vangers.rules.items.should_use_gluek(armor, max) and 1 or 0 end; "
 			"function items_attack_range(life, frame, speed) items_value = "
 			"vangers.rules.items.weapon_attack_range(life, frame, speed) end; "
+			"function items_shell(energy, max_e, armor, max_a) items_value = "
+			"vangers.rules.items.pack_shell_status(energy, max_e, armor, max_a) end; "
+			"function items_mole_sensor(mole, last, enable, ticks, radius) local p = "
+			"vangers.rules.items.plan_mole_sensor("
+			"mole, last, enable, ticks, radius) items_flag = p.set_point2 and 1 or 0 "
+			"items_time = p.point2_radius items_drop = p.sensor_enable "
+			"items_discharge = p.set_sensor_enable and 1 or 0 end; "
+			"function items_mole_trail(valid, step, ticks, moved, moved_trail) local p = "
+			"vangers.rules.items.plan_mole_trail("
+			"valid, step, ticks, moved, moved_trail) "
+			"items_bits = (p.immediate and 1 or 0) + (p.early_return and 2 or 0) + "
+			"(p.make_mole and 4 or 0) + (p.set_prev_prev and 8 or 0) + "
+			"(p.set_prev_current and 16 or 0) + (p.valid and 32 or 0) "
+			"items_time = p.step end; "
 			"function items_function_expiry(a, b, c, d, e, f, g, h, i) local p = "
 			"vangers.rules.items.plan_function_expiry(a, b, c, d, e, f, g, h, i) "
 			"items_bits = (p.stop_barrier and 1 or 0) + "
@@ -1144,6 +1158,104 @@ int main() {
 						actual == expected,
 						"weapon attack range shadow " + call
 					);
+				}
+			}
+		}
+	}
+
+	for (int energy : {0, 5, 10}) {
+		for (int armor : {0, 5, 10}) {
+			const int expected = core::PackVangerShellStatus(energy, 10, armor, 10);
+			const std::string call = "items_shell(" + std::to_string(energy) +
+				", 10, " + std::to_string(armor) + ", 10)";
+			if (!engine.LoadString(call, "items shell", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check(actual == expected, "shell status shadow " + call);
+			}
+		}
+	}
+
+	for (int mole : {0, 7, 256}) {
+		for (int last : {0, 7, 256}) {
+			for (int enable : {-1, 0, 3}) {
+				for (int radius : {0, 20, 80}) {
+					const core::MoleSensorPlan expected = core::PlanMoleSensor(
+						mole,
+						last,
+						enable,
+						5,
+						radius
+					);
+					const std::string call = "items_mole_sensor(" +
+						std::to_string(mole) + ", " + std::to_string(last) + ", " +
+						std::to_string(enable) + ", 5, " + std::to_string(radius) + ")";
+					if (!engine.LoadString(call, "items mole sensor", &error)) {
+						continue;
+					}
+					double set_point = 0;
+					double point_radius = 0;
+					double sensor_enable = 0;
+					double set_enable = 0;
+					if (!Eval(engine, "items_flag", &set_point, &error) ||
+						!Eval(engine, "items_time", &point_radius, &error) ||
+						!Eval(engine, "items_drop", &sensor_enable, &error) ||
+						!Eval(engine, "items_discharge", &set_enable, &error)) {
+						continue;
+					}
+					Check(
+						(set_point != 0.0) == expected.set_point2 &&
+							point_radius == expected.point2_radius &&
+							sensor_enable == expected.sensor_enable &&
+							(set_enable != 0.0) == expected.set_sensor_enable,
+						"mole sensor shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int valid = 0; valid < 2; ++valid) {
+		for (int step : {0, 1, 3}) {
+			for (int ticks : {0, 2, 4}) {
+				for (int moved = 0; moved < 2; ++moved) {
+					for (int moved_trail = 0; moved_trail < 2; ++moved_trail) {
+						const core::MoleTrailPlan expected = core::PlanMoleTrail(
+							valid != 0,
+							step,
+							ticks,
+							moved != 0,
+							moved_trail != 0
+						);
+						const std::string call = "items_mole_trail(" +
+							std::string(valid ? "true" : "false") + ", " +
+							std::to_string(step) + ", " + std::to_string(ticks) + ", " +
+							std::string(moved ? "true" : "false") + ", " +
+							std::string(moved_trail ? "true" : "false") + ")";
+						if (!engine.LoadString(call, "items mole trail", &error)) {
+							continue;
+						}
+						double bits = 0;
+						double actual_step = 0;
+						if (!Eval(engine, "items_bits", &bits, &error) ||
+							!Eval(engine, "items_time", &actual_step, &error)) {
+							continue;
+						}
+						const int expected_bits =
+							(expected.immediate ? 1 : 0) |
+							(expected.early_return ? 2 : 0) |
+							(expected.make_mole ? 4 : 0) |
+							(expected.set_prev_prev ? 8 : 0) |
+							(expected.set_prev_current ? 16 : 0) |
+							(expected.valid ? 32 : 0);
+						Check(
+							static_cast<int>(bits) == expected_bits &&
+								actual_step == expected.step,
+							"mole trail shadow " + call
+						);
+					}
 				}
 			}
 		}

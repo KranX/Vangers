@@ -5,6 +5,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -812,6 +813,77 @@ int main() {
 							"export final shadow " + call
 						);
 					}
+				}
+			}
+		}
+	}
+
+	Check(
+		engine.LoadString(
+			"function shop_random_poponka(rolls, skip) shop_value = "
+			"vangers.universe.shop.select_random_poponka(rolls, skip) end; "
+			"function shop_buy_counter(buy, count, quantity) shop_value = "
+			"vangers.universe.shop.clamp_buy_counter(buy, count, quantity) end",
+			"shop poponka wrapper",
+			&error
+		),
+		"define shop poponka wrapper",
+		error
+	);
+
+	const std::vector<std::vector<int>> roll_cases = {
+		{5, 5, 5},
+		{2, 2, 7},
+		{0, 1, 2},
+		{9, 9, 3},
+		{1, 1, 0},
+	};
+	for (const auto &rolls : roll_cases) {
+		for (int skip : {0, 2, 9}) {
+			std::size_t cursor = 0;
+			const int expected = core::SelectRandomPoponkaIndex(
+				[&](int) {
+					const int value = rolls[cursor];
+					++cursor;
+					return value;
+				},
+				skip,
+				10
+			);
+			std::string table = "{";
+			for (std::size_t i = 0; i < rolls.size(); ++i) {
+				if (i != 0) {
+					table += ",";
+				}
+				table += std::to_string(rolls[i]);
+			}
+			table += "}";
+			const std::string call = "shop_random_poponka(" + table + ", " +
+				std::to_string(skip) + ")";
+			if (!engine.LoadString(call, "shop poponka", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "shop_value", &actual, &error)) {
+				Check(actual == expected, "random poponka shadow " + call);
+			}
+		}
+	}
+
+	for (int buy : {-5, 0, 3, 10}) {
+		for (int count : {-2, 0, 4}) {
+			for (int quantity : {0, 5}) {
+				const int expected =
+					core::ClampBuyCounter(buy, count, quantity);
+				const std::string call = "shop_buy_counter(" +
+					std::to_string(buy) + ", " + std::to_string(count) + ", " +
+					std::to_string(quantity) + ")";
+				if (!engine.LoadString(call, "shop buy counter", &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (Eval(engine, "shop_value", &actual, &error)) {
+					Check(actual == expected, "buy counter shadow " + call);
 				}
 			}
 		}

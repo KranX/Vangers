@@ -1658,3 +1658,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PlanFarmerSeed` + `universe/vanger.lua`: farmer seed cap and harvest stop; `script_vanger_shadow`.
 - [x] `core::PlanSensorRandomize`/`PlanSensorLuck`/`OxygenCheckpointReady`/`ArmorSensorRestoreNeeded` + `rules/devices.lua`: station randomize, luck and update gates; `script_sensor_shadow`.
 - [x] `core::WeaponAttackRange` + `rules/items.lua`: weapon attack radius; `script_items_shadow`.
+
+- [x] `core::RaceWaitTicks`/`PlanHarvestFarmerSpawn` + `universe/bunch.lua`: race wait and farmer spawning; `script_bunch_shadow`.
+- [x] `core::PlanVangerCollision` + `rules/weapons.lua`: vanger collision and beebonation; `script_combat_shadow`.
+- [x] `core::PlanSpotDeparture` + `universe/vanger.lua`: spot mech/lock gate; `script_vanger_shadow`.
+- [x] `core::SelectRandomPoponkaIndex`/`ClampBuyCounter` + `universe/shop.lua`: bottle reroll and buy counter clamp; `script_shop_shadow`.
+- [x] `core::PackVangerShellStatus`/`PlanMoleSensor`/`PlanMoleTrail` + `rules/items.lua`: shell status and mole sensor/trail; `script_items_shadow`.

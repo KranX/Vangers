@@ -419,6 +419,21 @@ bool CanShiftVangerOrders(bool gamer, bool network);
 // uvsVanger::prepare_shop: goods refresh only when the town changed.
 bool ShouldRefreshShopGoods(bool same_town);
 
+// VangerUnit::TerrainQuant only scans barrels on world 2 and terrain type 7.
+bool ShouldScanTerrainBarrels(int world, bool terrain_type_seven);
+
+struct SpotDeparturePlan {
+	bool missing_mech = false;
+	bool can_leave = false;
+};
+
+// uvsSpot::may_go_away: a missing mech aborts, locked towns block departure.
+SpotDeparturePlan PlanSpotDeparture(
+	bool has_mech,
+	bool locked,
+	bool world_locked
+);
+
 // uvsEscave/uvsSpot::real_hunter_now lock gate.
 bool CanOfferRealHunter(bool escave_locked, bool world_locked);
 

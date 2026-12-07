@@ -221,7 +221,11 @@ int main() {
 			"(p.deform and 2 or 0) + (p.explosion and 4 or 0) + "
 			"(p.environment and 8 or 0) end; "
 			"function weapons_water_crater(ground, roll) weapons_value = "
-			"vangers.rules.weapons.water_destroy_crater(ground, roll) and 1 or 0 end",
+			"vangers.rules.weapons.water_destroy_crater(ground, roll) and 1 or 0 end; "
+			"function weapons_collision_plan(target, net, active, beeb) local p = "
+			"vangers.rules.weapons.plan_vanger_collision("
+			"target, net, active, beeb) weapons_event = p.event and 1 or 0 "
+			"weapons_kill = p.beeb_kill and 1 or 0 end",
 			"insect wrapper",
 			&error
 		),
@@ -312,6 +316,41 @@ int main() {
 					(actual != 0.0) == expected,
 					"water crater shadow " + call
 				);
+			}
+		}
+	}
+
+	for (int target = 0; target < 2; ++target) {
+		for (int network = 0; network < 2; ++network) {
+			for (int active = 0; active < 2; ++active) {
+				for (int beeb = 0; beeb < 2; ++beeb) {
+					const core::VangerCollisionPlan expected =
+						core::PlanVangerCollision(
+							target != 0,
+							network != 0,
+							active != 0,
+							beeb != 0
+						);
+					const std::string call = "weapons_collision_plan(" +
+						std::string(target ? "true" : "false") + ", " +
+						std::string(network ? "true" : "false") + ", " +
+						std::string(active ? "true" : "false") + ", " +
+						std::string(beeb ? "true" : "false") + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double event = 0;
+					double kill = 0;
+					if (!Eval(engine, "weapons_event", &event, &error) ||
+						!Eval(engine, "weapons_kill", &kill, &error)) {
+						continue;
+					}
+					Check(
+						(event != 0.0) == expected.event &&
+							(kill != 0.0) == expected.beeb_kill,
+						"vanger collision shadow " + call
+					);
+				}
 			}
 		}
 	}

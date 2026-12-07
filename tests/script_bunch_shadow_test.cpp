@@ -1152,6 +1152,66 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function bunch_race_wait(base, dominance) bunch_value = "
+			"vangers.universe.bunch.race_wait_ticks(base, dominance) end; "
+			"function bunch_farmer_spawn(net, current, kron) bunch_action = "
+			"vangers.universe.bunch.plan_harvest_farmer_spawn("
+			"net, current, kron) end",
+			"bunch timer wrapper",
+			&error
+		),
+		"define bunch timer wrapper",
+		error
+	);
+
+	for (int base : {0, 300}) {
+		for (int dominance : {-150, -50, 0, 50, 150}) {
+			const int expected = core::RaceWaitTicks(base, dominance);
+			const std::string call = "bunch_race_wait(" +
+				std::to_string(base) + ", " + std::to_string(dominance) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "bunch_value", &actual, &error)) {
+				Check(actual == expected, "race wait shadow " + call);
+			}
+		}
+	}
+
+	const char *spawn_names[] = {"network_skip", "kron_patrol", "world_fly_farmer"};
+	for (int network = 0; network < 2; ++network) {
+		for (int current = 0; current < 2; ++current) {
+			for (int kron = 0; kron < 2; ++kron) {
+				const core::HarvestFarmerSpawn expected =
+					core::PlanHarvestFarmerSpawn(
+						network != 0,
+						current != 0,
+						kron != 0
+					);
+				const std::string call = "bunch_farmer_spawn(" +
+					std::string(network ? "true" : "false") + ", " +
+					std::string(current ? "true" : "false") + ", " +
+					std::string(kron ? "true" : "false") + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				const char *name = spawn_names[static_cast<int>(expected)];
+				double actual = 0;
+				if (Eval(
+						engine,
+						"(bunch_action == '" + std::string(name) + "' and 1 or 0)",
+						&actual,
+						&error
+					)) {
+					Check(actual == 1.0, "harvest farmer spawn shadow " + call);
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

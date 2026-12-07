@@ -4427,13 +4427,18 @@ void VangerUnit::MapQuant(void) {
 		MoleTrailValid = 0;
 	}
 
-	if (LastMole == 256 && mole_on != 256) {
-		MolePoint2->set(R_curr, 40, radius < 40 ? radius : 40);
-		SensorEnable = sensor_enable_ticks();
-	} else {
-		if (SensorEnable > 0)
-			SensorEnable--;
-	};
+	const bool sensor_restart = LastMole == 256 && mole_on != 256;
+	const vangers::core::MoleSensorPlan sensor =
+		vangers::core::PlanMoleSensor(
+			mole_on,
+			LastMole,
+			SensorEnable,
+			sensor_restart ? sensor_enable_ticks() : 0,
+			radius
+		);
+	if (sensor.set_point2)
+		MolePoint2->set(R_curr, 40, sensor.point2_radius);
+	SensorEnable = sensor.sensor_enable;
 	MolePoint2->make_first_mole();
 	LastMole = mole_on;
 };
@@ -4965,9 +4970,12 @@ void VangerUnit::ShellUpdate(void) {
 	NetFunction = (ActD.NetFunctionProtractor | ActD.NetFunctionMessiah);
 	NETWORK_OUT_STREAM < (unsigned char)(NetFunction);
 
-	t = (unsigned char)((15 * Energy / MaxEnergy) | ((15 * Armor / MaxArmor) << 4));
-	if (Armor > 0)
-		t |= 16;
+	t = (unsigned char)vangers::core::PackVangerShellStatus(
+		Energy,
+		MaxEnergy,
+		Armor,
+		MaxArmor
+	);
 
 	NETWORK_OUT_STREAM < (unsigned char)(t);
 	NETWORK_OUT_STREAM < (unsigned char)(NetDestroyID);
@@ -4984,8 +4992,10 @@ void VangerUnit::TerrainQuant(void) {
 	StaticObject *st;
 	int l;
 
-	if (CurrentWorld == 2) {
-		if (check_terrain_type(7)) {
+	if (vangers::core::ShouldScanTerrainBarrels(
+			CurrentWorld,
+			CurrentWorld == 2 && check_terrain_type(7)
+		)) {
 			y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
 			y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
 			i = FindFirstStatic(y0, y1, (StaticObject **)TntSortedData, TntTableSize);
@@ -5009,7 +5019,6 @@ void VangerUnit::TerrainQuant(void) {
 					i++;
 				} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
 			};
-		};
 	};
 };
 
@@ -5654,13 +5663,19 @@ void VangerUnit::StopTouchSensor(SensorDataType *p) {
 };
 
 void VangerUnit::Touch(GeneralObject *p) {
-	if (p->ID == ID_VANGER && (!NetworkON || (Status & SOBJ_ACTIVE))) {
+	const vangers::core::VangerCollisionPlan collision =
+		vangers::core::PlanVangerCollision(
+			p->ID == ID_VANGER,
+			NetworkON != 0,
+			(Status & SOBJ_ACTIVE) != 0,
+			BeebonationFlag != 0
+		);
+	if (collision.event)
 		PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_VANGER, p, this);
-		if (BeebonationFlag) {
-			Energy = 0;
-			Armor = 0;
-			ExternalDraw = 0;
-		};
+	if (collision.beeb_kill) {
+		Energy = 0;
+		Armor = 0;
+		ExternalDraw = 0;
 	};
 };
 
@@ -10135,31 +10150,34 @@ void VangerUnit::MoleProcessQuant(void) {
 	double dx = xmax_real;
 	Vector delta(round(A_l2g[0] * dx), round(A_l2g[1] * dx), round(A_l2g[2] * dx));
 	const int trail_ticks = mole_trail_ticks();
-	if (trail_ticks <= 1) {
-		if (sqrt((double)(sqr(R_curr.x - R_prev.x) + sqr(R_curr.y - R_prev.y))) > 2) {
-			MoleTool->set(R_curr - delta, R_curr + delta, Vector(0, 0, 0));
-			MoleTool->make_mole();
-		}
-		return;
+	const bool moved_from_prev =
+		sqrt((double)(sqr(R_curr.x - R_prev.x) + sqr(R_curr.y - R_prev.y))) > 2;
+	const bool moved_from_trail_prev =
+		sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) +
+					  sqr(R_curr.y - MoleTrailPrev.y))) > 2;
+	const vangers::core::MoleTrailPlan trail =
+		vangers::core::PlanMoleTrail(
+			MoleTrailValid != 0,
+			MoleTrailStep,
+			trail_ticks,
+			moved_from_prev,
+			moved_from_trail_prev
+		);
+	if (!trail.immediate) {
+		if (trail.set_prev_prev)
+			MoleTrailPrev = R_prev;
+		if (trail.valid)
+			MoleTrailValid = 1;
+		MoleTrailStep = trail.step;
 	}
-
-	if (!MoleTrailValid) {
-		MoleTrailPrev = R_prev;
-		MoleTrailStep = 1;
-		MoleTrailValid = 1;
-		if (MoleTrailStep < trail_ticks)
-			return;
-	} else {
-		if (++MoleTrailStep < trail_ticks)
-			return;
-	}
-	MoleTrailStep = 0;
-
-	if (sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) + sqr(R_curr.y - MoleTrailPrev.y))) > 2) {
+	if (trail.make_mole) {
 		MoleTool->set(R_curr - delta, R_curr + delta, Vector(0, 0, 0));
 		MoleTool->make_mole();
 	}
-	MoleTrailPrev = R_curr;
+	if (trail.set_prev_current)
+		MoleTrailPrev = R_curr;
+	if (trail.early_return)
+		return;
 };
 
 void ActionDispatcher::AddFunction(VangerFunctionType *p) {

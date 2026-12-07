@@ -13,6 +13,21 @@ int PoponkaQuantity(int poponka_max);
 // `skip` id and wrapping at `poponka_max`.
 int NextPoponkaIndex(int index, int skip, int poponka_max);
 
+// Draws a random bottle id, re-rolling while it equals the reserved `skip` id.
+// `next_roll(max)` must return 0..max-1 and `max` must be positive.
+template <typename NextRoll>
+int SelectRandomPoponkaIndex(NextRoll next_roll, int skip, int max) {
+	int index = next_roll(max);
+	while (index == skip) {
+		index = next_roll(max);
+	}
+	return index;
+}
+
+// uvsVanger::get_shop buy counter after collecting goods: subtract the gained
+// count, clamping the result at the shop quantity.
+int ClampBuyCounter(int buy, int count, int quantity);
+
 // Tabutask offers need a non-network game and more than one "may tabu" point.
 // Points are the world-specific delivery totals; `all_items` is the debug
 // ALL_ITEM_IN_SHOP build.

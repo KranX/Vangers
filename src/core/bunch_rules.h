@@ -314,6 +314,23 @@ int PreviousAvailableStage(int cycle, int cycle_count, IsUnavailable is_unavaila
 	return stage;
 }
 
+// uvsBunch::begin_race locTimer: base wait plus a dominance percentage.
+int RaceWaitTicks(int base_wait, int dominance);
+
+enum class HarvestFarmerSpawn {
+	NetworkSkip,
+	KronPatrol,
+	WorldFlyFarmer,
+};
+
+// uvsBunch::begin_harvest farmer spawning: network games skip, a current-world
+// Kron game uses the patrol farmer, everything else adds a world fly farmer.
+HarvestFarmerSpawn PlanHarvestFarmerSpawn(
+	bool network,
+	bool current_world,
+	bool kron_active
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_BUNCH_RULES_H

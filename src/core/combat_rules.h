@@ -108,6 +108,21 @@ struct InsectTouchPlan {
 // beebs trigger GOLD_BEEB and every other type triggers BEEB.
 InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price);
 
+struct VangerCollisionPlan {
+	bool event = false;
+	bool beeb_kill = false;
+};
+
+// VangerUnit::Touch: vanger-vanger collisions raise the AI event unless a
+// remote inactive unit is ignored; a beebonated target loses energy, armor and
+// external draw.
+VangerCollisionPlan PlanVangerCollision(
+	bool target_is_vanger,
+	bool network,
+	bool active,
+	bool beebonation
+);
+
 // Shared nearest-visible-object scan used by Speetle and Terminator fire.
 // Coordinates wrap at the map size; ties keep the earlier candidate.
 TargetChoice SelectNearestVisibleTarget(

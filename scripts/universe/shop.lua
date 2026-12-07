@@ -36,6 +36,32 @@ function shop.next_poponka_index(index, skip, poponka_max)
 	return index
 end
 
+-- uvsVanger::get_shop buy counter after collecting goods.
+function shop.clamp_buy_counter(buy, count, quantity)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(count) == "integer", "count must be an integer")
+	assert(math.type(quantity) == "integer", "quantity must be an integer")
+	local next_value = buy - count
+	if next_value > quantity then
+		return quantity
+	end
+	return next_value
+end
+
+-- Draws a random bottle id, re-rolling while it equals the reserved skip id.
+function shop.select_random_poponka(rolls, skip)
+	assert(type(rolls) == "table", "rolls must be a table")
+	assert(math.type(skip) == "integer", "skip must be an integer")
+	local index = 1
+	local value = rolls[index]
+	index = index + 1
+	while value == skip do
+		value = rolls[index]
+		index = index + 1
+	end
+	return value
+end
+
 -- Expands per-trade-item quantities into item entries. param1 receives the
 -- world index in the high word; poponka entries get sequential param2 values,
 -- skipping the reserved bottle id. Requests are `{type=..., count=...,

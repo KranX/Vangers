@@ -1255,7 +1255,14 @@ int main() {
 			"previous, progress) local p = "
 			"vangers.universe.vanger.plan_farmer_seed("
 			"seed, no_farmers, world_seed, max_seed, previous, progress) "
-			"vanger_seed = p.seed vanger_stop = p.stop_harvest and 1 or 0 end",
+			"vanger_seed = p.seed vanger_stop = p.stop_harvest and 1 or 0 end; "
+			"function vanger_spot_departure(has_mech, locked, world) local p = "
+			"vangers.universe.vanger.plan_spot_departure("
+			"has_mech, locked, world) vanger_missing = p.missing_mech and 1 or 0 "
+			"vanger_leave = p.can_leave and 1 or 0 end; "
+			"function vanger_terrain(world, seven) vanger_stop = "
+			"vangers.universe.vanger.should_scan_terrain_barrels("
+			"world, seven) and 1 or 0 end",
 			"vanger farmer seed wrapper",
 			&error
 		),
@@ -1298,6 +1305,52 @@ int main() {
 						);
 					}
 				}
+			}
+		}
+	}
+
+	for (int has_mech = 0; has_mech < 2; ++has_mech) {
+		for (int locked = 0; locked < 2; ++locked) {
+			for (int world = 0; world < 2; ++world) {
+				const core::SpotDeparturePlan expected =
+					core::PlanSpotDeparture(
+						has_mech != 0,
+						locked != 0,
+						world != 0
+					);
+				const std::string call = "vanger_spot_departure(" +
+					std::string(has_mech ? "true" : "false") + ", " +
+					std::string(locked ? "true" : "false") + ", " +
+					std::string(world ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "vanger spot departure", &error)) {
+					continue;
+				}
+				double missing = 0;
+				double leave = 0;
+				if (!Eval(engine, "vanger_missing", &missing, &error) ||
+					!Eval(engine, "vanger_leave", &leave, &error)) {
+					continue;
+				}
+				Check(
+					(missing != 0.0) == expected.missing_mech &&
+						(leave != 0.0) == expected.can_leave,
+					"spot departure shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int world : {0, 1, 2, 3}) {
+		for (int seven = 0; seven < 2; ++seven) {
+			const bool expected = core::ShouldScanTerrainBarrels(world, seven != 0);
+			const std::string call = "vanger_terrain(" + std::to_string(world) +
+				", " + std::string(seven ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger terrain", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "vanger_stop", &actual, &error)) {
+				Check((actual != 0.0) == expected, "terrain scan shadow " + call);
 			}
 		}
 	}

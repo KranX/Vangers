@@ -59,9 +59,10 @@ rating, theft arrest/sell-move, ActInt treasure import cleanup, device detach,
 gun fire/ammo, gun fire/wait phases, Terminator/BEEBBANOZA gates, gun-device
 timers/DeviceOut/function expiry, nearest-target scan, insect spawn/touch,
 jump-ball quant/touch gating, function active phase, beeb colors, energy regen,
-sensor randomize/luck/update gates, weapon range, water death effects, mech
-sale selection, harvest cleanup, escave departure, destroy-phase effect intents,
-exit
+sensor randomize/luck/update gates, weapon range, shell/mole upkeep, vanger
+collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
+death effects, mech sale selection, harvest cleanup, escave departure,
+destroy-phase effect intents, exit
 destinations, cirt delivery, dialog command effects, shop import/passenger
 target rules, inventory/device visuals, race-end penalty, jump-ball intents,
 bullet touch impulse, tabutask erase/cycle/activation rules, race/harvest start

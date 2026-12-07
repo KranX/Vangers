@@ -6,6 +6,11 @@ int PoponkaQuantity(int poponka_max) {
 	return poponka_max > 0 ? poponka_max - 1 : 0;
 }
 
+int ClampBuyCounter(int buy, int count, int quantity) {
+	const int next = buy - count;
+	return next > quantity ? quantity : next;
+}
+
 int NextPoponkaIndex(int index, int skip, int poponka_max) {
 	if (poponka_max <= 0) {
 		return 0;

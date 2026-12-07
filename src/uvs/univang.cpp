@@ -1724,13 +1724,16 @@ int uvsEscave::may_go_away(uvsMechos *&Pm, int shape) {
 }
 
 int uvsSpot::may_go_away(uvsMechos *&Pm) {
-	if (!Pm)
+	const vangers::core::SpotDeparturePlan plan =
+		vangers::core::PlanSpotDeparture(
+			Pm != NULL,
+			locked != 0,
+			Pworld->locked != 0
+		);
+	if (plan.missing_mech)
 		ErrH.Abort("uvsSpot::may_go_away - no mechos");
 
-	if (locked || Pworld->locked)
-		return 0;
-	else
-		return 1;
+	return plan.can_leave ? 1 : 0;
 }
 
 uvsEscave::uvsEscave(XStream &pfile) {
@@ -3935,8 +3938,10 @@ void uvsBunch::begin_race(void) {
 		}
 
 		v->add_to_game(pg);
-		v->locTimer =
-			RACE_WAIT + (RACE_WAIT * (GamerResult.dominance + GamerResult.add_dominance)) / 100;
+		v->locTimer = vangers::core::RaceWaitTicks(
+			RACE_WAIT,
+			GamerResult.dominance + GamerResult.add_dominance
+		);
 	}
 
 	uvsElement *e = ETail;
@@ -3948,9 +3953,10 @@ void uvsBunch::begin_race(void) {
 			if (((uvsVanger *)e)->shape != UVS_VANGER_SHAPE::GAMER) {
 #endif
 				if (((uvsVanger *)e)->add_to_game(pg))
-					((uvsVanger *)e)->locTimer =
-						RACE_WAIT +
-						(RACE_WAIT * (GamerResult.dominance + GamerResult.add_dominance)) / 100;
+					((uvsVanger *)e)->locTimer = vangers::core::RaceWaitTicks(
+						RACE_WAIT,
+						GamerResult.dominance + GamerResult.add_dominance
+					);
 				else if (((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING)
 					((uvsVanger *)e)->status = UVS_VANGER_STATUS::SPOT_SLEEPING;
 				else
@@ -3994,9 +4000,15 @@ void uvsBunch::begin_harvest(void) {
 
 	// вызвать процедуру KRONa
 
-	if (!NetworkON) { // znfo farmer adding
+	const vangers::core::HarvestFarmerSpawn farmer_spawn =
+		vangers::core::PlanHarvestFarmerSpawn(
+			NetworkON != 0,
+			pw->gIndex == CurrentWorld,
+			uvsKronActive != 0
+		);
+	if (farmer_spawn != vangers::core::HarvestFarmerSpawn::NetworkSkip) {
 		for (i = 0; i < pg->GoodsTypeBegCount /* + RND(3)*/; i++) {
-			if ((pw->gIndex == CurrentWorld) && uvsKronActive)
+			if (farmer_spawn == vangers::core::HarvestFarmerSpawn::KronPatrol)
 				addFarmer(
 					RND(pw->x_size),
 					RND(pw->y_size),
@@ -6632,9 +6644,11 @@ void uvsVanger::go_from_escave(void) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
-				pi->param2 = RND(DG_POPONKA_MAX);
-				while (pi->param2 == uvsPoponkaID)
-					pi->param2 = RND(DG_POPONKA_MAX);
+				pi->param2 = vangers::core::SelectRandomPoponkaIndex(
+					[](int n) { return static_cast<int>(RND(n)); },
+					uvsPoponkaID,
+					DG_POPONKA_MAX
+				);
 			}
 			addItem(pi, 1);
 			pi->param1 = Pworld->gIndex << 16;
@@ -6785,9 +6799,11 @@ void uvsVanger::go_from_spot(void) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
-				pi->param2 = RND(DG_POPONKA_MAX);
-				while (pi->param2 == uvsPoponkaID)
-					pi->param2 = RND(DG_POPONKA_MAX);
+				pi->param2 = vangers::core::SelectRandomPoponkaIndex(
+					[](int n) { return static_cast<int>(RND(n)); },
+					uvsPoponkaID,
+					DG_POPONKA_MAX
+				);
 			}
 
 			pi->param1 = Pworld->gIndex << 16;
@@ -8675,10 +8691,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "Podish") == 0) {
-		if (GamerResult.nymbos_buy - count > uvsQuantity)
-			GamerResult.nymbos_buy = uvsQuantity;
-		else
-			GamerResult.nymbos_buy -= count;
+		GamerResult.nymbos_buy = vangers::core::ClampBuyCounter(
+			GamerResult.nymbos_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
@@ -8704,10 +8721,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "Incubator") == 0) {
-		if (GamerResult.phlegma_buy - count > uvsQuantity)
-			GamerResult.phlegma_buy = uvsQuantity;
-		else
-			GamerResult.phlegma_buy -= count;
+		GamerResult.phlegma_buy = vangers::core::ClampBuyCounter(
+			GamerResult.phlegma_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
@@ -8732,10 +8750,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		if (GamerResult.heroin_buy - count > uvsQuantity)
-			GamerResult.heroin_buy = uvsQuantity;
-		else
-			GamerResult.heroin_buy -= count;
+		GamerResult.heroin_buy = vangers::core::ClampBuyCounter(
+			GamerResult.heroin_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
@@ -8760,10 +8779,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		if (GamerResult.shrub_buy - count > uvsQuantity)
-			GamerResult.shrub_buy = uvsQuantity;
-		else
-			GamerResult.shrub_buy -= count;
+		GamerResult.shrub_buy = vangers::core::ClampBuyCounter(
+			GamerResult.shrub_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
@@ -8788,10 +8808,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "ZeePa") == 0) {
-		if (GamerResult.poponka_buy - count > uvsQuantity)
-			GamerResult.poponka_buy = uvsQuantity;
-		else
-			GamerResult.poponka_buy -= count;
+		GamerResult.poponka_buy = vangers::core::ClampBuyCounter(
+			GamerResult.poponka_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
@@ -8816,10 +8837,11 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "B-Zone") == 0) {
-		if (GamerResult.toxick_buy - count > uvsQuantity)
-			GamerResult.toxick_buy = uvsQuantity;
-		else
-			GamerResult.toxick_buy -= count;
+		GamerResult.toxick_buy = vangers::core::ClampBuyCounter(
+			GamerResult.toxick_buy,
+			count,
+			uvsQuantity
+		);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;

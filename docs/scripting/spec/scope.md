@@ -316,6 +316,8 @@ branch, not the desired end state.
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
+- race wait ticks and harvest farmer spawning shared by `core::RaceWaitTicks`/
+  `PlanHarvestFarmerSpawn` and `universe/bunch.lua`;
 - race-end start-item cleanup and destroyed-goods/eleech penalty shared by
   `core::RaceEndClearsStartItem`/`PlanRaceEndPenalty`, harvest-end fly-farmer/
   farmer cleanup in `core::HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer`
@@ -334,8 +336,9 @@ branch, not the desired end state.
   same Lua module;
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
-- status-mask mech sale selection shared by `core::SelectStatusMechForSale`
-  and `scripts/rules/economy.lua`;
+- status-mask mech sale selection, random bottle selection and buy-counter
+  clamping shared by `core::SelectStatusMechForSale`/`SelectRandomPoponkaIndex`/
+  `ClampBuyCounter` and `scripts/rules/economy.lua`/`universe/shop.lua`;
 - ActInt shop import constructor decode/encode, constructor export price,
   mech price clamp, goods export coefficient/tabutask cash and item/goods/
   passenger bounty/classification shared by
@@ -561,7 +564,8 @@ branch, not the desired end state.
   function-expiry/active-phase cleanup, beeb-nation colors and energy/Gluek
   upkeep shared by `core::PlanGunDeviceTimer`/`PlanGunDeviceOut`/
   `PlanFunctionExpiry`/`PlanFunctionActiveMotion`/`PlanFunctionActiveMechanics`/
-  `BeebBodyColorFromMechos`/`PlanEnergyRegen`/`ShouldUseGluek` and
+  `BeebBodyColorFromMechos`/`PlanEnergyRegen`/`ShouldUseGluek`/
+  `PackVangerShellStatus`/`PlanMoleSensor`/`PlanMoleTrail` and
   `rules/items.lua`;
 - starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
   rejection sampling, killer loadout) and device presence/hypnotise visuals
@@ -569,8 +573,9 @@ branch, not the desired end state.
   `PlanHypnotiseDevice`/`DeviceArchimedean`/
   `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
   module;
-- the nearest-visible-target scan shared by
-  `core::SelectNearestVisibleTarget` and `rules/weapons.lua`;
+- the nearest-visible-target scan and vanger collision/beebonation gate shared
+  by `core::SelectNearestVisibleTarget`/`PlanVangerCollision` and
+  `rules/weapons.lua`;
 - device install/remove preconditions and the `CheckOutDevice` branch plan
   shared by `core::CheckDevicePreconditions`/`CheckDeviceInstall`/
   `PlanDeviceDetach` and `rules/devices.lua`;

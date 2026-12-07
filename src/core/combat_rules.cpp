@@ -36,6 +36,21 @@ InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price) {
 	return plan;
 }
 
+VangerCollisionPlan PlanVangerCollision(
+	bool target_is_vanger,
+	bool network,
+	bool active,
+	bool beebonation
+) {
+	VangerCollisionPlan plan;
+	if (!target_is_vanger || (network && !active)) {
+		return plan;
+	}
+	plan.event = true;
+	plan.beeb_kill = beebonation;
+	return plan;
+}
+
 WaterDestroyEffectPlan PlanWaterDestroyEffect(int phase) {
 	WaterDestroyEffectPlan plan;
 	if ((phase & 3) == 0) {

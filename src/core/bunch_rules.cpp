@@ -202,6 +202,24 @@ bool CanTakeStartGoods(bool town_matches, int goods_count) {
 	return town_matches && goods_count > 0;
 }
 
+int RaceWaitTicks(int base_wait, int dominance) {
+	return base_wait + (base_wait * dominance) / 100;
+}
+
+HarvestFarmerSpawn PlanHarvestFarmerSpawn(
+	bool network,
+	bool current_world,
+	bool kron_active
+) {
+	if (network) {
+		return HarvestFarmerSpawn::NetworkSkip;
+	}
+	if (current_world && kron_active) {
+		return HarvestFarmerSpawn::KronPatrol;
+	}
+	return HarvestFarmerSpawn::WorldFlyFarmer;
+}
+
 CirtDelivery ApplyCirtDelivery(
 	int cirt_q,
 	int cirt_max,

@@ -170,6 +170,26 @@ function vangers.rules.weapons.water_destroy_crater(ground_contact, roll15)
 	return ground_contact and roll15 < 5
 end
 
+-- VangerUnit::Touch vanger-vanger collision.
+function vangers.rules.weapons.plan_vanger_collision(
+	target_is_vanger,
+	network,
+	active,
+	beebonation
+)
+	assert(type(target_is_vanger) == "boolean", "target_is_vanger must be a boolean")
+	assert(type(network) == "boolean", "network must be a boolean")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(beebonation) == "boolean", "beebonation must be a boolean")
+	local plan = { event = false, beeb_kill = false }
+	if not target_is_vanger or (network and not active) then
+		return plan
+	end
+	plan.event = true
+	plan.beeb_kill = beebonation
+	return plan
+end
+
 -- InsectUnit::CreateInsect type roll: zero gold roll selects type 2, else zero
 -- middle roll selects type 1, otherwise type 0.
 function vangers.rules.weapons.plan_insect_type(gold_roll, middle_roll)

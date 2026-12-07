@@ -573,3 +573,37 @@ function vangers.universe.bunch.game_wait_end_stage(
 	end
 	return -1
 end
+
+-- uvsBunch::begin_race locTimer: base wait plus a dominance percentage.
+function vangers.universe.bunch.race_wait_ticks(base_wait, dominance)
+	assert(math.type(base_wait) == "integer", "base_wait must be an integer")
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	local delta = (base_wait * dominance) / 100
+	if delta >= 0 then
+		delta = math.floor(delta)
+	else
+		delta = math.ceil(delta)
+	end
+	return base_wait + delta
+end
+
+vangers.universe.bunch.harvest_farmer_spawn = {
+	network_skip = "network_skip",
+	kron_patrol = "kron_patrol",
+	world_fly_farmer = "world_fly_farmer",
+}
+
+-- uvsBunch::begin_harvest farmer spawning.
+function vangers.universe.bunch.plan_harvest_farmer_spawn(network, current_world, kron_active)
+	assert(type(network) == "boolean", "network must be a boolean")
+	assert(type(current_world) == "boolean", "current_world must be a boolean")
+	assert(type(kron_active) == "boolean", "kron_active must be a boolean")
+	local spawn = vangers.universe.bunch.harvest_farmer_spawn
+	if network then
+		return spawn.network_skip
+	end
+	if current_world and kron_active then
+		return spawn.kron_patrol
+	end
+	return spawn.world_fly_farmer
+end

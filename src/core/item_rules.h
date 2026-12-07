@@ -122,6 +122,48 @@ bool InventoryGrantsCopte(bool roll_zero, bool item_here);
 // round(lifetime * frame_normal * speed).
 int WeaponAttackRange(int lifetime, double frame_normal, int speed);
 
+// VangerUnit::ShellUpdate compact status: low nibble energy, high nibble armor
+// (both scale to 15), plus the alive bit when armor is positive.
+int PackVangerShellStatus(int energy, int max_energy, int armor, int max_armor);
+
+struct MoleSensorPlan {
+	bool set_point2 = false;
+	int point2_radius = 0;
+	bool set_sensor_enable = false;
+	int sensor_enable = 0;
+	bool decrement_sensor = false;
+};
+
+// VangerUnit::MapQuant mole sensor refresh: when the mole leaves the "off"
+// state, the sensor point is refreshed and the enable timer restarted.
+MoleSensorPlan PlanMoleSensor(
+	int mole_on,
+	int last_mole,
+	int sensor_enable,
+	int enable_ticks,
+	int radius
+);
+
+struct MoleTrailPlan {
+	bool immediate = false;
+	bool early_return = false;
+	bool make_mole = false;
+	bool set_prev_prev = false;
+	bool set_prev_current = false;
+	bool valid = false;
+	int step = 0;
+};
+
+// VangerUnit::MoleProcessQuant trail stepping. Distance checks are passed by
+// the engine as booleans so the rule stays geometry-free.
+MoleTrailPlan PlanMoleTrail(
+	bool trail_valid,
+	int step,
+	int trail_ticks,
+	bool moved_from_prev,
+	bool moved_from_trail_prev
+);
+
 // Legacy rejection sampler: draw an index until the shop stocks that type.
 // `next_index` returns 0..count-1; `is_stocked` tests the type.
 template <typename NextIndex, typename IsStocked>

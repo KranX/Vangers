@@ -273,6 +273,100 @@ function vangers.rules.items.weapon_attack_range(lifetime, frame_normal, speed)
 	return math.ceil(value - 0.5)
 end
 
+-- VangerUnit::ShellUpdate compact status.
+function vangers.rules.items.pack_shell_status(energy, max_energy, armor, max_armor)
+	assert(math.type(energy) == "integer", "energy must be an integer")
+	assert(math.type(max_energy) == "integer", "max_energy must be an integer")
+	assert(math.type(armor) == "integer", "armor must be an integer")
+	assert(math.type(max_armor) == "integer", "max_armor must be an integer")
+	if max_energy <= 0 or max_armor <= 0 then
+		return armor > 0 and 16 or 0
+	end
+	local status = ((15 * energy) // max_energy) |
+		(((15 * armor) // max_armor) << 4)
+	if armor > 0 then
+		status = status | 16
+	end
+	return status
+end
+
+-- VangerUnit::MapQuant mole sensor refresh.
+function vangers.rules.items.plan_mole_sensor(mole_on, last_mole, sensor_enable, enable_ticks, radius)
+	assert(math.type(mole_on) == "integer", "mole_on must be an integer")
+	assert(math.type(last_mole) == "integer", "last_mole must be an integer")
+	assert(math.type(sensor_enable) == "integer", "sensor_enable must be an integer")
+	assert(math.type(enable_ticks) == "integer", "enable_ticks must be an integer")
+	assert(math.type(radius) == "integer", "radius must be an integer")
+	local plan = {
+		set_point2 = false,
+		point2_radius = 0,
+		set_sensor_enable = false,
+		sensor_enable = sensor_enable,
+		decrement_sensor = false,
+	}
+	if last_mole == 256 and mole_on ~= 256 then
+		plan.set_point2 = true
+		plan.point2_radius = radius < 40 and radius or 40
+		plan.set_sensor_enable = true
+		plan.sensor_enable = enable_ticks
+		return plan
+	end
+	if sensor_enable > 0 then
+		plan.sensor_enable = sensor_enable - 1
+		plan.decrement_sensor = true
+	end
+	return plan
+end
+
+-- VangerUnit::MoleProcessQuant trail stepping.
+function vangers.rules.items.plan_mole_trail(
+	trail_valid,
+	step,
+	trail_ticks,
+	moved_from_prev,
+	moved_from_trail_prev
+)
+	assert(type(trail_valid) == "boolean", "trail_valid must be a boolean")
+	assert(math.type(step) == "integer", "step must be an integer")
+	assert(math.type(trail_ticks) == "integer", "trail_ticks must be an integer")
+	assert(type(moved_from_prev) == "boolean", "moved_from_prev must be a boolean")
+	assert(type(moved_from_trail_prev) == "boolean", "moved_from_trail_prev must be a boolean")
+	local plan = {
+		immediate = false,
+		early_return = false,
+		make_mole = false,
+		set_prev_prev = false,
+		set_prev_current = false,
+		valid = false,
+		step = 0,
+	}
+	if trail_ticks <= 1 then
+		plan.immediate = true
+		plan.early_return = true
+		plan.make_mole = moved_from_prev
+		return plan
+	end
+	if not trail_valid then
+		plan.set_prev_prev = true
+		plan.valid = true
+		plan.step = 1
+		if plan.step < trail_ticks then
+			plan.early_return = true
+			return plan
+		end
+	else
+		plan.step = step + 1
+		if plan.step < trail_ticks then
+			plan.early_return = true
+			return plan
+		end
+	end
+	plan.step = 0
+	plan.make_mole = moved_from_trail_prev
+	plan.set_prev_current = true
+	return plan
+end
+
 -- Legacy rejection sampler over a deterministic roll list. Returns the first
 -- stocked index or -1 when the rolls are exhausted.
 function vangers.rules.items.select_stocked_slot(stocked, rolls)

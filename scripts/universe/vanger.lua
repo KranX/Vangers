@@ -637,6 +637,24 @@ function vanger.plan_killer_preparation(bunch_flag, killer_count, sleeping, mech
 	return { eligible = eligible, activate = eligible and mech_killer }
 end
 
+-- VangerUnit::TerrainQuant barrel scan gate.
+function vanger.should_scan_terrain_barrels(world, terrain_type_seven)
+	assert(math.type(world) == "integer", "world must be an integer")
+	assert(type(terrain_type_seven) == "boolean", "terrain_type_seven must be a boolean")
+	return world == 2 and terrain_type_seven
+end
+
+-- uvsSpot::may_go_away.
+function vanger.plan_spot_departure(has_mech, locked, world_locked)
+	assert(type(has_mech) == "boolean", "has_mech must be a boolean")
+	assert(type(locked) == "boolean", "locked must be a boolean")
+	assert(type(world_locked) == "boolean", "world_locked must be a boolean")
+	return {
+		missing_mech = not has_mech,
+		can_leave = has_mech and not locked and not world_locked,
+	}
+end
+
 -- VangerUnit::ResolveGenerator farmer seed branch.
 function vanger.plan_farmer_seed(seed_sum, no_farmers, world_seed, max_seed, previous_seed, cycle_progress)
 	assert(math.type(seed_sum) == "integer", "seed_sum must be an integer")

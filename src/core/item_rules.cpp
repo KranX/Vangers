@@ -143,6 +143,76 @@ int WeaponAttackRange(int lifetime, double frame_normal, int speed) {
 	return static_cast<int>(std::round(lifetime * frame_normal * speed));
 }
 
+int PackVangerShellStatus(int energy, int max_energy, int armor, int max_armor) {
+	if (max_energy <= 0 || max_armor <= 0) {
+		return armor > 0 ? 16 : 0;
+	}
+	int status = (15 * energy / max_energy) | ((15 * armor / max_armor) << 4);
+	if (armor > 0) {
+		status |= 16;
+	}
+	return status;
+}
+
+MoleSensorPlan PlanMoleSensor(
+	int mole_on,
+	int last_mole,
+	int sensor_enable,
+	int enable_ticks,
+	int radius
+) {
+	MoleSensorPlan plan;
+	plan.sensor_enable = sensor_enable;
+	if (last_mole == 256 && mole_on != 256) {
+		const int max_radius = radius < 40 ? radius : 40;
+		plan.set_point2 = true;
+		plan.point2_radius = max_radius;
+		plan.set_sensor_enable = true;
+		plan.sensor_enable = enable_ticks;
+		return plan;
+	}
+	if (sensor_enable > 0) {
+		--plan.sensor_enable;
+		plan.decrement_sensor = true;
+	}
+	return plan;
+}
+
+MoleTrailPlan PlanMoleTrail(
+	bool trail_valid,
+	int step,
+	int trail_ticks,
+	bool moved_from_prev,
+	bool moved_from_trail_prev
+) {
+	MoleTrailPlan plan;
+	if (trail_ticks <= 1) {
+		plan.immediate = true;
+		plan.early_return = true;
+		plan.make_mole = moved_from_prev;
+		return plan;
+	}
+	if (!trail_valid) {
+		plan.set_prev_prev = true;
+		plan.valid = true;
+		plan.step = 1;
+		if (plan.step < trail_ticks) {
+			plan.early_return = true;
+			return plan;
+		}
+	} else {
+		plan.step = step + 1;
+		if (plan.step < trail_ticks) {
+			plan.early_return = true;
+			return plan;
+		}
+	}
+	plan.step = 0;
+	plan.make_mole = moved_from_trail_prev;
+	plan.set_prev_current = true;
+	return plan;
+}
+
 bool InventoryGrantAllowed(bool raffa) {
 	return !raffa;
 }

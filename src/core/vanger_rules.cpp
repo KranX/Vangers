@@ -375,6 +375,21 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+bool ShouldScanTerrainBarrels(int world, bool terrain_type_seven) {
+	return world == 2 && terrain_type_seven;
+}
+
+SpotDeparturePlan PlanSpotDeparture(
+	bool has_mech,
+	bool locked,
+	bool world_locked
+) {
+	SpotDeparturePlan plan;
+	plan.missing_mech = !has_mech;
+	plan.can_leave = has_mech && !locked && !world_locked;
+	return plan;
+}
+
 FarmerSeedPlan PlanFarmerSeed(
 	int seed_sum,
 	bool no_farmers,
