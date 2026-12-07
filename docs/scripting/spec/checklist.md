@@ -285,7 +285,7 @@ Rules:
 | TEST-06 | C++/Lua differential tests for every domain | `[x]` | shared RNG/replay, live shadow and live replay tests | shadow differentials for armor/bullets/clock/combat/devices/dialogs/economy/effects/energy/items/legacy/quests/rewards/sensors/shop/theft/vanger/world/world-items/bunch/dolly/fly-farmer/AI profile and AI destination + live replay | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay`, `script_ai_destination` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[x]` | none | headless scenario tests with textual reference snapshots for screen stack, actions and payloads | `script_lua_rules` (`97_ui_snapshots`) | 6 |
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
-| TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
+| TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC, Linux, macOS green; Android/Emscripten not set up | CI matrix | partial | 1/7 |
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[x]` | replay suite | 7 |
 | GATE-07 | Old saves load; new saves round-trip | `[x]` | legacy save container + headless v1-4 + live v1/v2 | 6/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[x]` | `src/network_protocol.h` pins protocol 6/port 2197; client/server use the shared constant and network tests cover control/cancel/socket behavior | `network_protocol`, `network_control_flags`, `network_cancel`, `xsocket_loopback` | 7 |
-| GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
+| GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | Windows/Linux/macOS CI green at `e9027095`; Emscripten/Android smoke pending | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[x]` | mod example | 7 |
 
 ## S. Lua runtime integration
@@ -374,7 +374,9 @@ planned** and **11 out-of-scope** rows (208 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 84/84.
+Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 84/84;
+Linux, macOS, Windows MSVC and Windows MSYS2 GitHub Actions are green at
+`e9027095`. Android/Emscripten smoke is still not set up.
 
 Important: the live session now loads `scripts/live/init.lua`, the enabled
 modules from `scripts/live/modules.toml` and optional `mods/`. The scalar
