@@ -130,7 +130,7 @@ Rules:
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer`/`ApplyCirtDelivery`/`ApplyCirtGather` + `core::DecideTabutaskVangerWork`/`PlanTabutaskErase` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
 | ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish, VANGER-target status transitions) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
-| ECO-13 | Shop/quest UI flow | `[~]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua`; ActInt shop import constructor decode, constructor export price and mech price clamp in `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/`ClampMechTradePrice`/`PlanShopImport` + `universe/shop.lua` | `script_shop_shadow` | 2/6 |
+| ECO-13 | Shop/quest UI flow | `[~]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua`; ActInt shop import constructor decode, constructor export price and mech price clamp in `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/`ClampMechTradePrice`/`PlanShopImport`, ActInt goods export coefficient and tabutask cash in `core::GoodPriceCoefficient`/`TabutaskCashEligible` + `universe/shop.lua`/`quests.lua` | `script_shop_shadow`, `script_quest_shadow` | 3/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
 | ECO-15 | Economy formulas as Lua rules | `[x]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/{trade,economy}.lua` | `core_shop`, `script_rule_shadow`, `script_economy_shadow` | 3/4 |
 | ECO-16 | Use live RND price words in the shared economy | `[x]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | `core_shop`, `script_rule_shadow` | 3/4 |
@@ -205,7 +205,7 @@ Rules:
 | SES-03 | New game -> escave -> exit -> death -> menu refresh | `[ ]` | C++ RTO flow | session decisions | planned | 6/7 |
 | SES-04 | Load/continue/main-menu decisions in Lua | `[ ]` | `road.cpp` | session module TBD | planned | 6/7 |
 | SES-05 | Full-game save/load integration | `[~]` | headless only; live none | game save schema | headless tests | 4/7 |
-| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations; v1 bundles without optional runtime/replay sections load | `script_headless`, `script_headless_save` | 5/7 |
+| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations; v1 bundles without optional runtime/replay sections load, future versions and unknown magic are rejected | `script_headless`, `script_headless_save` | 6/7 |
 
 ## K. Effects and audio
 
@@ -316,7 +316,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[ ]` | benchmark | 7 |
 | GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[ ]` | benchmark | 6/7 |
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[ ]` | replay suite | 7 |
-| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 5/7 |
+| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 6/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[ ]` | mod example | 7 |

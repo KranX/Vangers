@@ -508,6 +508,32 @@ function quests.plan_erase(active, target, work)
 	return plan
 end
 
+-- ActInt goods export: eleech/weezyk sell price scales by min(param low + 1, 3).
+function quests.good_price_coefficient(param_low)
+	assert(math.type(param_low) == "integer", "param_low must be an integer")
+	local coefficient = (param_low & 0xFFFF) + 1
+	if coefficient > 3 then
+		return 3
+	end
+	return coefficient
+end
+
+function quests.tabutask_cash_eligible(id, task_id, task_count, actint_type, good_type)
+	assert(math.type(id) == "integer", "id must be an integer")
+	assert(math.type(task_id) == "integer", "task_id must be an integer")
+	assert(math.type(task_count) == "integer", "task_count must be an integer")
+	assert(math.type(actint_type) == "integer", "actint_type must be an integer")
+	assert(math.type(good_type) == "integer", "good_type must be an integer")
+	return id >= task_id and id < task_id + task_count and actint_type == good_type
+end
+
+-- uvsBunch::end_race removes the race start item when its type matches.
+function quests.race_end_clears_start_item(item_type, goods_type)
+	assert(math.type(item_type) == "integer", "item_type must be an integer")
+	assert(math.type(goods_type) == "integer", "goods_type must be an integer")
+	return item_type == goods_type
+end
+
 -- ActInt inventory import: a TABUTASK item with an empty status word activates
 -- its task; only an unstarted task becomes the pending map marker.
 function quests.plan_tabutask_item(is_tabutask, high_word_zero, status_zero)

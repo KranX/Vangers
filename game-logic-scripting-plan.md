@@ -1477,6 +1477,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `script_bunch_shadow`.
 - [x] `core::PlanVangerRespawn`/`DestroyCountsAsKill` + `universe/vanger.lua`:
   death/respawn; `script_vanger_shadow`.
+- [x] `core::GoodPriceCoefficient`/`TabutaskCashEligible` +
+  `universe/quests.lua`: экспорт goods и cash tabutask; `script_quest_shadow`.
+- [x] `core::RaceEndClearsStartItem` + `universe/quests.lua`: очистка
+  стартового предмета гонки; `script_quest_shadow`.
+- [x] `DecodeMechosConstructor` переиспользован в Vanger ActInt import.
+- [x] `script_headless_save`: отказ future version и unknown magic.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

@@ -2422,16 +2422,13 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 	Item = NULL;
 
 	if (Mechos) {
-		int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
-		if (Mechos->type >= first_constr) {
-			int _type = Mechos->type - first_constr;
-			Mechos->type = first_constr + (_type >> 2);
-			_type &= 3;
-			Pmechos = new uvsMechos(Mechos->type);
-			uvsMechosTable[Mechos->type]->constractor = _type;
-		} else {
-			Pmechos = new uvsMechos(Mechos->type);
-		}
+		const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		const vangers::core::MechosConstructorDecode decoded =
+			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
+		Mechos->type = decoded.type;
+		Pmechos = new uvsMechos(Mechos->type);
+		if (decoded.is_constructor)
+			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
 
 		SetMotorFile(uvsMechosTable[Pmechos->type]->type);
 #ifndef _DEMO_
@@ -3018,17 +3015,19 @@ void uvsVanger::prepare_list_for_ActInt(
 			case UVS_ITEM_STATUS::GOODS:
 				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEECH ||
 					((uvsItem *)pe)->type == UVS_ITEM_TYPE::WEEZYK) {
-					int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF) + 1;
-					if (coef > 3)
-						coef = 3;
-
-					((uvsActInt *)pn)->sell_price *= coef;
+					((uvsActInt *)pn)->sell_price *=
+						vangers::core::GoodPriceCoefficient(((uvsItem *)pe)->param1);
 				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TABUTASK) {
 					int _ID_ = ((uvsItem *)pe)->param2 & 0x0000FFFF;
 					((uvsActInt *)pn)->sell_price = 0;
 
-					if ((_ID_ >= _tabu_taskID_) && (_ID_ < _tabu_taskID_ + _tabu_taskCOUNT_) &&
-						(((uvsActInt *)pn)->type == TABUTASK_GOOD)) {
+					if (vangers::core::TabutaskCashEligible(
+							_ID_,
+							_tabu_taskID_,
+							_tabu_taskCOUNT_,
+							((uvsActInt *)pn)->type,
+							TABUTASK_GOOD
+						)) {
 						((uvsActInt *)pn)->sell_price = TabuTable[_ID_]->cash;
 					}
 				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD && !dgAbortStatus) {
@@ -4157,7 +4156,11 @@ void uvsBunch::end_race(void) {
 	}
 #endif
 
-	if (GCharItem && GCharItem->type == uvsSetItemType(pg->GoodsTypeBeg, 0, 0)) {
+	if (GCharItem &&
+		vangers::core::RaceEndClearsStartItem(
+			GCharItem->type,
+			uvsSetItemType(pg->GoodsTypeBeg, 0, 0)
+		)) {
 		delete GCharItem;
 		GCharItem = NULL;
 	}

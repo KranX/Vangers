@@ -316,6 +316,8 @@ branch, not the desired end state.
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
+- race-end start-item cleanup shared by `core::RaceEndClearsStartItem` and
+  `scripts/universe/quests.lua`;
 - tabutask erase/cycle GOOD/BAD resolution by target/work, activation
   destination/position and tabutask-target demotion shared by
   `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`/
@@ -327,7 +329,8 @@ branch, not the desired end state.
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
 - ActInt shop import constructor decode/encode, constructor export price,
-  mech price clamp and item/goods/passenger classification shared by
+  mech price clamp, goods export coefficient/tabutask cash and item/goods/
+  passenger classification shared by
   `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/
   `ClampMechTradePrice`/`PlanShopImport` and `scripts/universe/shop.lua`;
 - passenger offer item/target kind per world shared by

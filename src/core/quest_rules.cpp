@@ -355,6 +355,25 @@ TabutaskErasePlan PlanTabutaskErase(
 	return plan;
 }
 
+bool RaceEndClearsStartItem(int item_type, int goods_type) {
+	return item_type == goods_type;
+}
+
+int GoodPriceCoefficient(int param_low) {
+	const int coefficient = (param_low & 0xFFFF) + 1;
+	return coefficient > 3 ? 3 : coefficient;
+}
+
+bool TabutaskCashEligible(
+	int id,
+	int task_id,
+	int task_count,
+	int actint_type,
+	int good_type
+) {
+	return id >= task_id && id < task_id + task_count && actint_type == good_type;
+}
+
 TabutaskItemScan PlanTabutaskItemScan(
 	bool is_tabutask,
 	bool high_word_zero,

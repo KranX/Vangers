@@ -35,6 +35,23 @@ std::uint32_t ReadU32(const std::string &data, std::size_t *offset) {
 	return value;
 }
 
+std::string WithVersion(const std::string &bundle, std::uint32_t version) {
+	std::string copy = bundle;
+	for (int i = 0; i < 4; ++i) {
+		copy[4 + static_cast<std::size_t>(i)] =
+			static_cast<char>((version >> (8 * i)) & 0xFFu);
+	}
+	return copy;
+}
+
+std::string WithMagic(const std::string &bundle, const char *magic) {
+	std::string copy = bundle;
+	for (int i = 0; i < 4; ++i) {
+		copy[static_cast<std::size_t>(i)] = magic[i];
+	}
+	return copy;
+}
+
 // Legacy v1 bundles may stop after the RNG section; runtime and replay
 // metadata were added later.
 std::string StripOptionalSections(const std::string &bundle) {
@@ -175,6 +192,27 @@ int main() {
 	Check(
 		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error),
 		"legacy v1 bundle loads",
+		error
+	);
+
+	error.clear();
+	Check(
+		!LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 2), &error),
+		"future bundle version fails"
+	);
+	Check(
+		error.find("unsupported version") != std::string::npos,
+		"future version error",
+		error
+	);
+	error.clear();
+	Check(
+		!LoadHeadlessState(world_c, engine_c, WithMagic(bundle_a, "XHLS"), &error),
+		"unknown magic fails"
+	);
+	Check(
+		error.find("unknown magic") != std::string::npos,
+		"unknown magic error",
 		error
 	);
 

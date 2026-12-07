@@ -779,7 +779,15 @@ int main() {
 			"local p = vangers.universe.quests.plan_tabutask_item("
 			"is_task, high, status) "
 			"quest_activate = p.activate and 1 or 0 "
-			"quest_pending = p.pending and 1 or 0 end",
+			"quest_pending = p.pending and 1 or 0 end; "
+			"function quest_good_coef(param) quest_value = "
+			"vangers.universe.quests.good_price_coefficient(param) end; "
+			"function quest_cash(id, task_id, count, atype, good) quest_flag = "
+			"vangers.universe.quests.tabutask_cash_eligible("
+			"id, task_id, count, atype, good) and 1 or 0 end; "
+			"function quest_clear_start(item, goods) quest_flag = "
+			"vangers.universe.quests.race_end_clears_start_item(item, goods) "
+			"and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -1026,6 +1034,62 @@ int main() {
 						(pending != 0.0) == expected.pending,
 					"tabutask item shadow " + call
 				);
+			}
+		}
+	}
+
+	for (int param : {-1, 0, 1, 2, 3, 65535}) {
+		const int expected = core::GoodPriceCoefficient(param);
+		const std::string call = "quest_good_coef(" + std::to_string(param) + ")";
+		if (engine.LoadString(call, "quest good coef", &error)) {
+			double actual = 0;
+			if (Eval(engine, "quest_value", &actual, &error)) {
+				Check(actual == expected, "good coefficient shadow " + call);
+			}
+		}
+	}
+
+	for (int id : {-1, 0, 3, 5, 10}) {
+		for (int task_id : {0, 3}) {
+			for (int count : {0, 2, 5}) {
+				for (int atype : {0, 1}) {
+					for (int good : {0, 1}) {
+						const bool expected = core::TabutaskCashEligible(
+							id,
+							task_id,
+							count,
+							atype,
+							good
+						);
+						const std::string call = "quest_cash(" + std::to_string(id) +
+							", " + std::to_string(task_id) + ", " +
+							std::to_string(count) + ", " + std::to_string(atype) + ", " +
+							std::to_string(good) + ")";
+						if (engine.LoadString(call, "quest cash", &error)) {
+							double actual = 0;
+							if (Eval(engine, "quest_flag", &actual, &error)) {
+								Check(
+									(actual != 0.0) == expected,
+									"tabutask cash shadow " + call
+								);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (int item : {-1, 0, 5}) {
+		for (int goods : {-1, 0, 5}) {
+			const bool expected = core::RaceEndClearsStartItem(item, goods);
+			const std::string call = "quest_clear_start(" + std::to_string(item) +
+				", " + std::to_string(goods) + ")";
+			if (engine.LoadString(call, "quest clear start", &error)) {
+				double actual = 0;
+				if (Eval(engine, "quest_flag", &actual, &error)) {
+					Check((actual != 0.0) == expected, "race end clear shadow " + call);
+				}
 			}
 		}
 	}

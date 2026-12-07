@@ -47,6 +47,21 @@ int AdjustTabuTaskLuck(int luck, int task_luck, bool good);
 // Packs the tabutask status into the high word of the ActInt parameter.
 int MarkTabuTask(int param2, int status);
 
+// uvsBunch::end_race removes the race start item when its type matches.
+bool RaceEndClearsStartItem(int item_type, int goods_type);
+
+// ActInt goods export: eleech/weezyk sell price scales by min(param1 low
+// word + 1, 3); a matching GOOD tabutask sells for its task cash.
+int GoodPriceCoefficient(int param_low);
+
+bool TabutaskCashEligible(
+	int id,
+	int task_id,
+	int task_count,
+	int actint_type,
+	int good_type
+);
+
 struct TabutaskItemScan {
 	bool activate = false;
 	bool pending = false;
