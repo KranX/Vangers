@@ -9,6 +9,7 @@
 
 #include "../common.h"
 #include "../core/dialog_rules.h"
+#include "../core/diagen_rules.h"
 #include "diagen.h"
 
 #include "../actint/credits.h"
@@ -1035,12 +1036,18 @@ char *dgAtom::findQLnext(void) {
 }
 
 int dgAtom::getVcode(char *vars, char *&cs) {
-	for (int i = 0; i < nvariant; i++)
-		if (!strcmp(variants[i], vars)) {
-			cs = comments[i];
-			return vcodes[i];
-		}
-	return 0;
+	const char *comment = NULL;
+	const int code = vangers::core::FindDialogVariantCode(
+		vars,
+		variants,
+		comments,
+		vcodes,
+		nvariant,
+		&comment
+	);
+	if (comment)
+		cs = const_cast<char *>(comment);
+	return code;
 }
 
 // ----------------------------------- dgMolecule ------------------------------------
@@ -1198,19 +1205,14 @@ dgQuery *dgQuery::delink(dgQuery *&tail) {
 }
 
 int dgQuery::getIndex(void) {
-	int n = lindex;
-	if (solidQ) {
-		for (int i = 0; i < nanswer; i++) {
-			if (levels[i] == *dgLevel) {
-				lindex = i;
-				return i;
-			}
-		}
-	} else {
-		if (n + 1 < nanswer && levels[n + 1] <= *dgLevel)
-			lindex = ++n;
-	}
-	return n;
+	lindex = vangers::core::SelectDialogAnswerIndex(
+		solidQ != 0,
+		levels,
+		nanswer,
+		*dgLevel,
+		lindex
+	);
+	return lindex;
 }
 
 // ----------------------------------- dgCell ------------------------------------
@@ -2410,32 +2412,35 @@ int dgRoom::isEmptySession(void) {
 void dgRoom::locateActiveMolecule(void) {
 	owner->varAtom = NULL;
 	currentM = NULL;
-	for (cIndex = 0; cIndex < gridSX * gridSY; cIndex++)
-		switch (status[cIndex]) {
-		case DG_CELLSTATUS::WAITING:
-			if (!grid[cIndex]->isACCESS())
-				continue;
-			status[cIndex] = DG_CELLSTATUS::OPENED;
-		case DG_CELLSTATUS::OPENED:
-			if (!strcasecmp(grid[cIndex]->Name, "empty") || ClearStatus)
-				continue;
-			currentM = seekM(grid[cIndex]->Name);
-			currentM->reset();
+	const int cellCount = gridSX * gridSY;
+	const int index = vangers::core::LocateActiveDialogCell(
+		cellCount,
+		[this](int i) { return static_cast<int>(status[i]); },
+		[this](int i) { return grid[i]->isACCESS() != 0; },
+		[this](int i) { return strcasecmp(grid[i]->Name, "empty") == 0; },
+		[this](int i, vangers::core::DialogCellStatus s) {
+			status[i] = static_cast<uchar>(s);
+		},
+		ClearStatus != 0
+	);
+	cIndex = index >= 0 ? index : cellCount - 1;
+	if (index < 0)
+		return;
+
+	currentM = seekM(grid[index]->Name);
+	currentM->reset();
 #ifdef DIAGEN_TEST
-			if (!checkStatus)
-				std::cout << "\n   Molecule [" << currentM->name << "] involved (mood "
-						  << currentM->mood << "):" << "\n";
+	if (!checkStatus)
+		std::cout << "\n   Molecule [" << currentM->name << "] involved (mood "
+				  << currentM->mood << "):" << "\n";
 #endif
-			if (grid[cIndex]->doCMD())
-				explodeState(cIndex % gridSX, cIndex / gridSX);
+	if (grid[index]->doCMD())
+		explodeState(index % gridSX, index / gridSX);
 #ifdef DIAGEN_TEST
-			if (!checkStatus)
-				std::cout << "\n";
+	if (!checkStatus)
+		std::cout << "\n";
 #endif
-			status[cIndex] = repeatable ? DG_CELLSTATUS::HALFLIFE : DG_CELLSTATUS::EXPLODED;
-			return;
-		}
-	cIndex--;
+	status[index] = repeatable ? DG_CELLSTATUS::HALFLIFE : DG_CELLSTATUS::EXPLODED;
 }
 
 dgMolecule *dgRoom::getCurrentMolecule(void) {

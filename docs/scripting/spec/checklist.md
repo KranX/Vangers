@@ -4,7 +4,7 @@ Status: canonical feature-level checklist for the Lua migration. This is the
 single place to answer "what is implemented, what is partial, what is planned
 and what remains in C++".
 
-Snapshot date: 2026-12-06. The domain summary is in [`scope.md`](scope.md);
+Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 ## How to read and update this checklist
@@ -171,7 +171,7 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| DLG-01 | Dialog logic and phrase selection | `[ ]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` | planned | 6 |
+| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup and active-cell scan | `script_diagen_shadow` | 3/6 |
 | DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck | `script_dialog_shadow` | 3/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **90 done**, **35 partial**, **58
+At the snapshot date the checklist has **90 done**, **36 partial**, **57
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

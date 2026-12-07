@@ -36,7 +36,7 @@ target:
 | Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
 | Live script persistence | done | `VLS1` save-table + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; fresh VM restores all three |
-| AI, combat rules, quests, dialogs, UI | not started | target domains |
+| AI, combat rules, quests, dialogs, UI | partial | shadow/replay rules for AI, combat, quests and dialog selection; UI flows planned |
 | Mods/manifests | not started | no runtime mod loader |
 | Profiler/console | not started | C++ `ScriptStats` only |
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
@@ -54,7 +54,8 @@ movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game, rating, theft and sensor/door
-shadow rules, live trade-rule shadow and live state hash replay. They do not
+shadow rules, dialog answer/variant/cell selection, live trade-rule shadow and
+live state hash replay. They do not
 cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.
 

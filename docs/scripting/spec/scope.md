@@ -510,9 +510,15 @@ branch, not the desired end state.
 - diagen integer comparisons (`==`, `>=`, `>`, `<=`, `<`) shared by
   `core::ParseCompareOp`/`CompareInts` and `scripts/dialogs/condition.lua`;
 - diagen `SUCCESS`/`FIASCO` luck checks shared by
-  `core::DialogSuccessValue`/`DialogFiascoValue` and the same Lua module.
+  `core::DialogSuccessValue`/`DialogFiascoValue` and the same Lua module;
+- diagen answer-level selection for solid and progressive queries shared by
+  `core::SelectDialogAnswerIndex` and `scripts/dialogs/diagen.lua`;
+- diagen answer variant code/comment lookup shared by
+  `core::FindDialogVariantCode` and the same Lua module;
+- the active dialog cell scan shared by `core::LocateActiveDialogCell` and the
+  same Lua module.
 
-**Missing:** phrase generation/selection and access/effect evaluation,
+**Missing:** phrase generation, access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization
 checks.
 
@@ -663,7 +669,7 @@ Lua handlers.
 | `iscreen` host API (`iscr_fnc`, `iextern`) | settings, network, audio, slots, screens | `vangers.settings`, `vangers.net`, `vangers.audio`, `vangers.ui` | planned |
 | `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | planned |
 | `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | planned |
-| `diagen` | dialog generation | Lua logic; texts remain data | planned |
+| `diagen` | dialog generation | Lua logic; texts remain data | partial |
 | Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | planned |
 | `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | planned |
 

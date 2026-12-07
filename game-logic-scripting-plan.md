@@ -1332,6 +1332,13 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::DialogSuccessValue`/`DialogFiascoValue` + `dialogs/condition.lua`:
   luck-проверки `realRND(100) < luck` и `realRND(60) >= luck`;
   `script_dialog_shadow`; остальные diagen-запросы остаются C++.
+- [x] `core::SelectDialogAnswerIndex` + `dialogs/diagen.lua`: выбор ответа
+  solid/progressive query по уровням (не более шага за вызов);
+  `script_diagen_shadow`; mood и тексты остаются C++.
+- [x] `core::FindDialogVariantCode`/`LocateActiveDialogCell` + `dialogs/diagen.lua`:
+  первый вариант ответа и скан активной клетки (waiting→opened, empty/ClearStatus,
+  repeatable-статус у вызывающего); `script_diagen_shadow`; ACCESS и эффекты
+  остаются C++.
 - [x] `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua`: агрегат
   power/wait_time и latch пустых gun-слотов; `script_items_shadow`;
   fire/use/reload-команды остаются.

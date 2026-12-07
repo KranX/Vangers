@@ -1,0 +1,81 @@
+-- Diagen phrase/answer selection rules.
+vangers.dialogs = vangers.dialogs or {}
+local diagen = vangers.dialogs.diagen or {}
+vangers.dialogs.diagen = diagen
+
+-- DG_CELLSTATUS numeric values, kept equal to the legacy diagen header.
+diagen.cell_status = {
+	empty = 0,
+	dormant = 1,
+	used = 2,
+	waiting = 3,
+	opened = 4,
+	exploded = 5,
+	half_life = 6,
+}
+
+-- dgQuery::getIndex: selects the answer index for the current reply level.
+-- Solid queries pick the first answer with exactly the current level;
+-- progressive queries advance at most one answer per call.
+function diagen.answer_index(solid, levels, lindex, level)
+	assert(type(solid) == "boolean", "solid must be a boolean")
+	assert(type(levels) == "table", "levels must be a table")
+	assert(math.type(lindex) == "integer", "lindex must be an integer")
+	assert(math.type(level) == "integer", "level must be an integer")
+
+	if solid then
+		for i = 1, #levels do
+			if levels[i] == level then
+				return i - 1
+			end
+		end
+	elseif lindex + 1 < #levels and levels[lindex + 2] <= level then
+		return lindex + 1
+	end
+	return lindex
+end
+
+-- dgAtom::getVcode: the first matching variant wins. Returns 0 when the
+-- subject is absent; the comment is only returned together with a match.
+function diagen.variant_code(subject, variants, comments, codes)
+	assert(type(subject) == "string", "subject must be a string")
+	assert(type(variants) == "table", "variants must be a table")
+	assert(type(comments) == "table", "comments must be a table")
+	assert(type(codes) == "table", "codes must be a table")
+
+	for i = 1, #variants do
+		if variants[i] == subject then
+			return codes[i], comments[i]
+		end
+	end
+	return 0
+end
+
+-- dgRoom::locateActiveMolecule scan: waiting accessible cells become opened;
+-- the first opened non-empty cell is activated. Returns a 0-based index or -1.
+function diagen.locate_cell(cells, clear_status)
+	assert(type(cells) == "table", "cells must be a table")
+	assert(type(clear_status) == "boolean", "clear_status must be a boolean")
+
+	for i = 1, #cells do
+		local cell = cells[i]
+		assert(type(cell) == "table", "cell must be a table")
+		assert(math.type(cell.status) == "integer", "cell.status must be an integer")
+		assert(type(cell.accessible) == "boolean", "cell.accessible must be a boolean")
+		assert(type(cell.empty) == "boolean", "cell.empty must be a boolean")
+
+		local status = cell.status
+		if status == diagen.cell_status.waiting then
+			if cell.accessible then
+				status = diagen.cell_status.opened
+				cell.status = status
+			end
+		end
+		if status == diagen.cell_status.opened then
+			if not cell.empty and not clear_status then
+				return i - 1
+			end
+		end
+	end
+	return -1
+end
