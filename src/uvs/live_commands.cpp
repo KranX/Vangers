@@ -234,6 +234,300 @@ bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::strin
 	return true;
 }
 
+namespace {
+
+uvsItem *FindItemInstance(uvsVanger *vanger, int type) noexcept {
+	for (listElem *element = vanger->Pitem; element != nullptr; element = element->next) {
+		uvsItem *entry = static_cast<uvsItem *>(element);
+		if (entry->type == type) {
+			return entry;
+		}
+	}
+	return nullptr;
+}
+
+StuffObject *FindDeviceInstance(VangerUnit *unit, int type) noexcept {
+	for (StuffObject *device = unit->DeviceData; device != nullptr;
+		 device = device->NextDeviceList) {
+		if (device->uvsDeviceType == type) {
+			return device;
+		}
+	}
+	return nullptr;
+}
+
+bool LifecycleAllowed(uvsVanger *vanger, std::string_view item, int type, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return false;
+	}
+	if (vanger == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor is unavailable";
+		}
+		return false;
+	}
+	if (vanger == Gamer && ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "close the live shop before editing items";
+		}
+		return false;
+	}
+	if (!ValidItemType(type)) {
+		if (error != nullptr) {
+			*error = "unknown item: " + std::string(item);
+		}
+		return false;
+	}
+	if (uvsItemTable == nullptr) {
+		if (error != nullptr) {
+			*error = "item table is not loaded";
+		}
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
+bool DropItem(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
+	const int type = FindItemType(item);
+	if (!LifecycleAllowed(vanger, item, type, error)) {
+		return false;
+	}
+	if (count <= 0) {
+		if (error != nullptr) {
+			*error = "item count must be positive";
+		}
+		return false;
+	}
+	if (CountItems(vanger, type) < count) {
+		if (error != nullptr) {
+			*error = "live actor does not own enough items";
+		}
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	for (int dropped = 0; dropped < count; ++dropped) {
+		uvsItem *entry = FindItemInstance(vanger, type);
+		if (entry == nullptr) {
+			if (error != nullptr) {
+				*error = "live actor does not own enough items";
+			}
+			return false;
+		}
+		StuffObject *world = addDevice(
+			unit->R_curr.x,
+			unit->R_curr.y,
+			unit->R_curr.z,
+			type,
+			entry->param1,
+			entry->param2,
+			nullptr,
+			STUFF_CREATE_NONE
+		);
+		if (world == nullptr) {
+			if (error != nullptr) {
+				*error = "failed to create the world item";
+			}
+			return false;
+		}
+		entry->delink(vanger->Pitem);
+		delete entry;
+	}
+	return true;
+}
+
+bool AttachDevice(uvsVanger *vanger, std::string_view item, int slot, std::string *error) {
+	const int type = FindItemType(item);
+	if (!LifecycleAllowed(vanger, item, type, error)) {
+		return false;
+	}
+	if (slot < 0 || slot > 15) {
+		if (error != nullptr) {
+			*error = "device slot must be in 0..15";
+		}
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	uvsItem *entry = FindItemInstance(vanger, type);
+	if (entry == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor does not own this item";
+		}
+		return false;
+	}
+	StuffObject *device = addDevice(
+		unit->R_curr.x,
+		unit->R_curr.y,
+		unit->R_curr.z,
+		type,
+		entry->param1,
+		entry->param2,
+		unit,
+		STUFF_CREATE_NONE
+	);
+	if (device == nullptr) {
+		if (error != nullptr) {
+			*error = "this item cannot be attached as a device";
+		}
+		return false;
+	}
+	entry->delink(vanger->Pitem);
+	delete entry;
+	return true;
+}
+
+bool DetachDevice(uvsVanger *vanger, std::string_view item, std::string *error) {
+	const int type = FindItemType(item);
+	if (!LifecycleAllowed(vanger, item, type, error)) {
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	StuffObject *device = FindDeviceInstance(unit, type);
+	if (device == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor does not have this device attached";
+		}
+		return false;
+	}
+	unit->CheckOutDevice(device);
+	ActD.CheckDevice(device);
+	device->DeviceOut(unit->R_curr + Vector(0, 0, unit->radius * 3));
+	unit->DelDevice(device);
+	return true;
+}
+
+bool UseItem(uvsVanger *vanger, std::string_view item, std::string *error) {
+	const int type = FindItemType(item);
+	if (!LifecycleAllowed(vanger, item, type, error)) {
+		return false;
+	}
+	if (type != UVS_ITEM_TYPE::GLUEK) {
+		if (error != nullptr) {
+			*error = "this item is not usable from the inventory";
+		}
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	uvsItem *entry = FindItemInstance(vanger, type);
+	if (entry == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor does not own this item";
+		}
+		return false;
+	}
+	unit->RestoreGluekArmor();
+	entry->delink(vanger->Pitem);
+	delete entry;
+	return true;
+}
+
+namespace {
+
+GunSlot *ResolveGunSlot(uvsVanger *vanger, int slot, std::string *error) {
+	if (!LiveMutationsAllowed(error)) {
+		return nullptr;
+	}
+	if (vanger == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor is unavailable";
+		}
+		return nullptr;
+	}
+	if (vanger == Gamer && ShopSessionActive()) {
+		if (error != nullptr) {
+			*error = "close the live shop before using weapons";
+		}
+		return nullptr;
+	}
+	if (slot < 0 || slot >= MAX_ACTIVE_SLOT) {
+		if (error != nullptr) {
+			*error = "weapon slot must be in 0.." + std::to_string(MAX_ACTIVE_SLOT - 1);
+		}
+		return nullptr;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return nullptr;
+	}
+	GunSlot *gun = &unit->GunSlotData[slot];
+	if (gun->pData == nullptr || gun->ItemData == nullptr) {
+		if (error != nullptr) {
+			*error = "weapon slot is empty";
+		}
+		return nullptr;
+	}
+	return gun;
+}
+
+} // namespace
+
+bool FireWeapon(uvsVanger *vanger, int slot, std::string *error) {
+	GunSlot *gun = ResolveGunSlot(vanger, slot, error);
+	if (gun == nullptr) {
+		return false;
+	}
+	gun->Fire();
+	return true;
+}
+
+bool ReloadWeapon(uvsVanger *vanger, int slot, std::string *error) {
+	GunSlot *gun = ResolveGunSlot(vanger, slot, error);
+	if (gun == nullptr) {
+		return false;
+	}
+	if (gun->ItemData->ActIntBuffer.data1 > 0) {
+		if (error != nullptr) {
+			*error = "weapon does not need reload";
+		}
+		return false;
+	}
+	gun->Fire();
+	return true;
+}
+
+bool SetWeaponMode(uvsVanger *vanger, int slot, int mode, std::string *error) {
+	if (mode < 0 || mode > 1) {
+		if (error != nullptr) {
+			*error = "weapon mode must be 0 or 1";
+		}
+		return false;
+	}
+	GunSlot *gun = ResolveGunSlot(vanger, slot, error);
+	if (gun == nullptr) {
+		return false;
+	}
+	gun->ControlFlag = mode;
+	return true;
+}
+
 static uvsShop *ActiveShop() noexcept {
 	if (Gamer == nullptr) {
 		return nullptr;

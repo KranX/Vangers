@@ -909,6 +909,112 @@ int main() {
 	);
 	neighbors_session.Shutdown();
 
+	// Lifecycle commands share the items domain and carry count/slot fields.
+	{
+		LiveScriptSession lifecycle(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		Check(lifecycle.Initialize(&error), "initialize lifecycle session", error);
+		std::vector<core::ActorState> lifecycle_actors;
+		core::ActorState actor;
+		actor.id = 1;
+		actor.name = "Lifecycle";
+		actor.kind = "vanger";
+		actor.world = "TestWorld";
+		actor.has_unit = true;
+		actor.mech_type = 3;
+		Check(
+			actor.inventory.Add("TEST_GUN", 2, &error),
+			"lifecycle inventory",
+			error
+		);
+		lifecycle_actors.push_back(actor);
+		Check(lifecycle.SetActors(lifecycle_actors, &error), "lifecycle actors", error);
+		RecordingSink lifecycle_sink;
+		lifecycle.SetCommandSink(&lifecycle_sink);
+		Check(
+			Load(
+				lifecycle.Engine(),
+				"assert(vangers.game.command.drop_item(1, 'TEST_GUN', 1))\n"
+				"assert(vangers.game.command.attach_device(1, 'TEST_GUN', 0))\n"
+				"assert(vangers.game.command.detach_device(1, 'TEST_GUN'))\n"
+				"assert(vangers.game.command.use_item(1, 'TEST_GUN'))\n"
+				"assert(vangers.game.command.fire_weapon(1, 0))\n"
+				"assert(vangers.game.command.reload_weapon(1, 0))\n"
+				"assert(vangers.game.command.set_weapon_mode(1, 0, 1))\n"
+				"assert(not vangers.game.command.attach_device(1, 'TEST_GUN', 16))\n"
+				"assert(not vangers.game.command.set_weapon_mode(1, 0, 2))",
+				"queue lifecycle commands"
+			),
+			"queue lifecycle commands"
+		);
+		Check(lifecycle.Tick(1, &error), "lifecycle tick", error);
+		Check(lifecycle.CommandResults().size() == 7, "lifecycle result count");
+		if (lifecycle.CommandResults().size() == 7) {
+			Check(
+				lifecycle.CommandResults()[0].command.type == LiveCommandType::DropItem,
+				"drop command type"
+			);
+			Check(
+				lifecycle.CommandResults()[0].command.count == 1,
+				"drop command count"
+			);
+			Check(
+				lifecycle.CommandResults()[1].command.type ==
+					LiveCommandType::AttachDevice,
+				"attach command type"
+			);
+			Check(
+				lifecycle.CommandResults()[1].command.slot == 0,
+				"attach command slot"
+			);
+			Check(
+				lifecycle.CommandResults()[2].command.type ==
+					LiveCommandType::DetachDevice,
+				"detach command type"
+			);
+			Check(
+				lifecycle.CommandResults()[3].command.type == LiveCommandType::UseItem,
+				"use command type"
+			);
+			Check(
+				lifecycle.CommandResults()[4].command.type ==
+					LiveCommandType::FireWeapon,
+				"fire command type"
+			);
+			Check(
+				lifecycle.CommandResults()[5].command.type ==
+					LiveCommandType::ReloadWeapon,
+				"reload command type"
+			);
+			Check(
+				lifecycle.CommandResults()[6].command.type ==
+					LiveCommandType::SetWeaponMode,
+				"weapon mode command type"
+			);
+			Check(
+				lifecycle.CommandResults()[6].command.count == 1,
+				"weapon mode value"
+			);
+		}
+		Check(lifecycle_sink.commands.size() == 7, "lifecycle sink count");
+		Check(
+			NumberIs(
+				lifecycle.Engine(),
+				"vangers.game.command.results()[2].type == 'attach_device' and 1 or 0",
+				1
+			),
+			"lua attach result type"
+		);
+		Check(
+			NumberIs(
+				lifecycle.Engine(),
+				"vangers.game.command.results()[2].slot == 0 and 1 or 0",
+				1
+			),
+			"lua attach result slot"
+		);
+		lifecycle.Shutdown();
+	}
+
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
 	return failures == 0 ? 0 : 1;

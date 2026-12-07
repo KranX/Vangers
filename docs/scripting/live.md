@@ -94,6 +94,19 @@ local moved, move_err = vangers.game.command.move(player.id, 1024, 1024)
 local entered, enter_err = vangers.game.command.enter_town(player.id, "Podish")
 local travelled, travel_err = vangers.game.command.travel(player.id, "Necross")
 
+-- Lifecycle commands: drop creates a world device, attach links one to the
+-- unit, detach returns it, use consumes a supported consumable.
+local dropped, drop_err = vangers.game.command.drop_item(player.id, "RUBBOX", 1)
+local attached, attach_err = vangers.game.command.attach_device(player.id, "RUBBOX", 0)
+local detached, detach_err = vangers.game.command.detach_device(player.id, "RUBBOX")
+local used, use_err = vangers.game.command.use_item(player.id, "GLUEK")
+
+-- Weapon commands address the legacy GunSlot index. Reload is accepted only
+-- when the magazine is empty; mode 0/1 toggles the target/control flag.
+local fired, fire_err = vangers.game.command.fire_weapon(player.id, 0)
+local reloaded, reload_err = vangers.game.command.reload_weapon(player.id, 0)
+local mode_ok, mode_err = vangers.game.command.set_weapon_mode(player.id, 0, 1)
+
 -- Off-screen NPC fallback: legacy universe orders, no live VangerUnit needed.
 local npc_entered = vangers.game.command.universe_enter_town(npc_id, "Podish")
 local npc_travelled = vangers.game.command.universe_travel(npc_id, "Necross")

@@ -273,14 +273,15 @@ branch, not the desired end state.
 - live item/mech trade through the prepared ActInt lists;
 - armor/energy/oxygen/volume snapshots;
 - lifecycle slot-fit/pickup/drop/use plans and validated device/weapon command
-  builders (`scripts/rules/lifecycle.lua`, `scripts/player/commands.lua`).
+  builders (`scripts/rules/lifecycle.lua`, `scripts/player/commands.lua`);
+- live `drop_item`, `attach_device`, `detach_device`, `use_item` (Gluek),
+  `fire_weapon`, `reload_weapon` and `set_weapon_mode` commands through the
+  live unit/device/gun-slot layer.
 
 **Missing:**
 
-- execution of live device attach/detach, fire/reload and use/drop in the game
-  sink; the validated Lua command surface reports these as not implemented;
-- remaining item effect tables and property/golden tests for the full combat
-  model.
+- the remaining consumable effect commands and full combat property/golden
+  tests.
 
 **Status:** `partial`. **Phase:** 3 and 5.
 

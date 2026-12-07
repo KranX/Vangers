@@ -21,6 +21,13 @@ class ScriptHost;
 enum class LiveCommandType {
 	AddItem,
 	RemoveItem,
+	DropItem,
+	AttachDevice,
+	DetachDevice,
+	UseItem,
+	FireWeapon,
+	ReloadWeapon,
+	SetWeaponMode,
 	Buy,
 	Sell,
 	RestockItem,
@@ -46,6 +53,7 @@ struct LiveCommand {
 	int count = 0;
 	int x = 0;
 	int y = 0;
+	int slot = 0;
 	std::string target;
 };
 

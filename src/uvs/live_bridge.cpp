@@ -332,6 +332,20 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::AddItems(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::RemoveItem:
 			return vangers::uvs::RemoveItems(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::DropItem:
+			return vangers::uvs::DropItem(vanger, command.item, command.count, error);
+		case vangers::script::LiveCommandType::AttachDevice:
+			return vangers::uvs::AttachDevice(vanger, command.item, command.slot, error);
+		case vangers::script::LiveCommandType::DetachDevice:
+			return vangers::uvs::DetachDevice(vanger, command.item, error);
+		case vangers::script::LiveCommandType::UseItem:
+			return vangers::uvs::UseItem(vanger, command.item, error);
+		case vangers::script::LiveCommandType::FireWeapon:
+			return vangers::uvs::FireWeapon(vanger, command.slot, error);
+		case vangers::script::LiveCommandType::ReloadWeapon:
+			return vangers::uvs::ReloadWeapon(vanger, command.slot, error);
+		case vangers::script::LiveCommandType::SetWeaponMode:
+			return vangers::uvs::SetWeaponMode(vanger, command.slot, command.count, error);
 		case vangers::script::LiveCommandType::Buy:
 			return vangers::uvs::BuyFromShop(vanger, command.item, command.count, error);
 		case vangers::script::LiveCommandType::Sell:

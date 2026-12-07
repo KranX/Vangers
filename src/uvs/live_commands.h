@@ -21,6 +21,21 @@ bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *
 // command is rejected when the actor does not own enough instances.
 bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::string *error);
 
+// Legacy pickup/drop/use lifecycle commands. Drop creates a world device at
+// the live unit position; attach links a device to the unit; detach returns it
+// to the world; use consumes a supported consumable (currently Gluek).
+bool DropItem(uvsVanger *vanger, std::string_view item, int count, std::string *error);
+bool AttachDevice(uvsVanger *vanger, std::string_view item, int slot, std::string *error);
+bool DetachDevice(uvsVanger *vanger, std::string_view item, std::string *error);
+bool UseItem(uvsVanger *vanger, std::string_view item, std::string *error);
+
+// Weapon commands use the legacy GunSlot array. Fire starts the current gun;
+// reload is valid only when the magazine is already empty and swaps in an
+// attached ammo device; mode 0/1 maps to the legacy target/control flag.
+bool FireWeapon(uvsVanger *vanger, int slot, std::string *error);
+bool ReloadWeapon(uvsVanger *vanger, int slot, std::string *error);
+bool SetWeaponMode(uvsVanger *vanger, int slot, int mode, std::string *error);
+
 // True while the legacy shop screen has prepared the player's ActInt inventory
 // lists. Trade commands only operate on those already-priced lists.
 bool ShopSessionActive() noexcept;

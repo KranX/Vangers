@@ -9,7 +9,7 @@ phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the headless-domain batch, MSYS2 UCRT64 and
 MSVC/Ninja builds both pass the full `ctest` suite (81/81). Snapshot:
-174 done / 7 partial / 5 planned / 12 out.
+177 done / 4 partial / 5 planned / 12 out.
 
 ## How to read and update this checklist
 
@@ -98,7 +98,7 @@ Rules:
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
 | ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
-| ITEM-15 | Legacy pickup/drop/use lifecycle commands | `[~]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands; detach branches via `core::PlanDeviceDetach` + `rules/devices.lua`; inventory equip is not a legacy flow (ADR-0002) | `script_items_shadow`, `script_devices_shadow`, `script_live_session` | 4/5 |
+| ITEM-15 | Legacy pickup/drop/use lifecycle commands | `[x]` | `VangerUnit`, `items.cpp` | `vangers.game.command.add_item/remove_item/drop_item/attach_device/detach_device/use_item`; drop creates a world device, attach links to the unit, detach returns it, use consumes supported consumables (Gluek) | `script_live_session`, `script_items_shadow`, `script_devices_shadow` | 4/5 |
 
 ## D. Universe and state machines
 
@@ -162,8 +162,8 @@ Rules:
 | PLR-02 | Item add/remove commands | `[x]` | `live_commands` | `vangers.game.command` | live tests | 4 |
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
-| PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; `core::CheckDevice*`/`PlanDeviceDetach` + `rules/devices.lua`; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | `script_devices_shadow`, live tests | 4/5 |
-| PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `core::CanStartGunFire`/`DecideGunAmmo`/`PlanGunSlotTick`/`SelectGunTargetSource`/`PlanGunTapeCount`/`WeaponAttackRange` + Terminator ground/spare and BEEBBANOZA hot-bug gates + `rules/items.lua` | `script_items_shadow` | 5/5 |
+| PLR-05 | Device attach/detach and slot validation | `[x]` | `CheckInDevice`/`CheckOutDevice` | `vangers.game.command.attach_device/detach_device` with slot validation; `core::CheckDevice*`/`PlanDeviceDetach` + `rules/devices.lua` cover install/detach gates | `script_live_session`, `script_devices_shadow` | 4/5 |
+| PLR-06 | Weapon modes, fire and reload commands | `[x]` | `VangerUnit`/`items.cpp` | `vangers.game.command.fire_weapon/reload_weapon/set_weapon_mode` on the legacy GunSlot; headless rate/ammo/gate rules in `rules/items.lua` | `script_live_session`, `script_items_shadow` | 5/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules, randomize-station action, door/tiristor luck outcome, oxygen/armor update gates + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[x]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact`, bullet impulse and vanger-touch gates, jump-ball touch/quant/impact and palladium impulse, destroy-phase explosion/environment/crater intents, water destroy splash/deform/explosion and crater, water/land destroy media + `rules/bullets.lua`/`rules/weapons.lua`/`rules/effects.lua`; validated `effects.request`/`collect_destroy_requests`/`audio_request` host-request builder; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow`, `script_lua_rules` | 5/5 |

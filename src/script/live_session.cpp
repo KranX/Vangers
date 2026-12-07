@@ -518,6 +518,124 @@ int LuaGameCommandRemoveItem(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::RemoveItem);
 }
 
+int LuaGameCommandDropItem(lua_State *L) {
+	return QueueItemCommand(L, LiveCommandType::DropItem);
+}
+
+int LuaGameCommandUseItem(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::UseItem;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	std::size_t length = 0;
+	const char *item = luaL_checklstring(L, 2, &length);
+	command.item.assign(item, length);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandAttachDevice(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::AttachDevice;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	std::size_t length = 0;
+	const char *item = luaL_checklstring(L, 2, &length);
+	command.item.assign(item, length);
+	const lua_Integer slot = luaL_checkinteger(L, 3);
+	if (slot < 0 || slot > 15) {
+		return PushCommandResult(L, false, "device slot must be in 0..15");
+	}
+	command.slot = static_cast<int>(slot);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandDetachDevice(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::DetachDevice;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	std::size_t length = 0;
+	const char *item = luaL_checklstring(L, 2, &length);
+	command.item.assign(item, length);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandWeapon(lua_State *L, LiveCommandType type) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	LiveCommand command;
+	command.type = type;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	const lua_Integer slot = luaL_checkinteger(L, 2);
+	if (slot < 0 || slot > 15) {
+		return PushCommandResult(L, false, "weapon slot must be in 0..15");
+	}
+	command.slot = static_cast<int>(slot);
+	if (type == LiveCommandType::SetWeaponMode) {
+		const lua_Integer mode = luaL_checkinteger(L, 3);
+		if (mode < 0 || mode > 1) {
+			return PushCommandResult(L, false, "weapon mode must be 0 or 1");
+		}
+		command.count = static_cast<int>(mode);
+	}
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandFireWeapon(lua_State *L) {
+	return LuaGameCommandWeapon(L, LiveCommandType::FireWeapon);
+}
+
+int LuaGameCommandReloadWeapon(lua_State *L) {
+	return LuaGameCommandWeapon(L, LiveCommandType::ReloadWeapon);
+}
+
+int LuaGameCommandSetWeaponMode(lua_State *L) {
+	return LuaGameCommandWeapon(L, LiveCommandType::SetWeaponMode);
+}
+
 int LuaGameCommandBuy(lua_State *L) {
 	return QueueItemCommand(L, LiveCommandType::Buy);
 }
@@ -741,6 +859,20 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "add_item";
 	case LiveCommandType::RemoveItem:
 		return "remove_item";
+	case LiveCommandType::DropItem:
+		return "drop_item";
+	case LiveCommandType::AttachDevice:
+		return "attach_device";
+	case LiveCommandType::DetachDevice:
+		return "detach_device";
+	case LiveCommandType::UseItem:
+		return "use_item";
+	case LiveCommandType::FireWeapon:
+		return "fire_weapon";
+	case LiveCommandType::ReloadWeapon:
+		return "reload_weapon";
+	case LiveCommandType::SetWeaponMode:
+		return "set_weapon_mode";
 	case LiveCommandType::Buy:
 		return "buy";
 	case LiveCommandType::Sell:
@@ -799,6 +931,8 @@ int LuaGameCommandResults(lua_State *L) {
 		lua_setfield(L, -2, "x");
 		lua_pushinteger(L, result.command.y);
 		lua_setfield(L, -2, "y");
+		lua_pushinteger(L, result.command.slot);
+		lua_setfield(L, -2, "slot");
 		lua_pushlstring(
 			L, result.command.target.data(), result.command.target.size()
 		);
@@ -954,6 +1088,13 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 	switch (type) {
 	case LiveCommandType::AddItem:
 	case LiveCommandType::RemoveItem:
+	case LiveCommandType::DropItem:
+	case LiveCommandType::AttachDevice:
+	case LiveCommandType::DetachDevice:
+	case LiveCommandType::UseItem:
+	case LiveCommandType::FireWeapon:
+	case LiveCommandType::ReloadWeapon:
+	case LiveCommandType::SetWeaponMode:
 		return "items";
 	case LiveCommandType::Buy:
 	case LiveCommandType::Sell:
@@ -1338,6 +1479,66 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		return false;
 	}
 	switch (command.type) {
+	case LiveCommandType::DropItem:
+		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live item name";
+			}
+			return false;
+		}
+		if (command.count <= 0 || command.count > kMaxItemCount) {
+			if (error != nullptr) {
+				*error = "live item count must be 1..100";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::AttachDevice:
+		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live item name";
+			}
+			return false;
+		}
+		if (command.slot < 0 || command.slot > 15) {
+			if (error != nullptr) {
+				*error = "device slot must be in 0..15";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::DetachDevice:
+	case LiveCommandType::UseItem:
+		if (command.item.empty() || command.item.size() > kMaxItemNameLength) {
+			if (error != nullptr) {
+				*error = "invalid live item name";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::FireWeapon:
+	case LiveCommandType::ReloadWeapon:
+		if (command.slot < 0 || command.slot > 15) {
+			if (error != nullptr) {
+				*error = "weapon slot must be in 0..15";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::SetWeaponMode:
+		if (command.slot < 0 || command.slot > 15) {
+			if (error != nullptr) {
+				*error = "weapon slot must be in 0..15";
+			}
+			return false;
+		}
+		if (command.count < 0 || command.count > 1) {
+			if (error != nullptr) {
+				*error = "weapon mode must be 0 or 1";
+			}
+			return false;
+		}
+		break;
 	case LiveCommandType::SetStage:
 		if (command.count < 0 || command.count > 15) {
 			if (error != nullptr) {
@@ -1450,6 +1651,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		fields.push_back({"count", EventFieldType::Integer, {}, result.command.count});
 		fields.push_back({"x", EventFieldType::Integer, {}, result.command.x});
 		fields.push_back({"y", EventFieldType::Integer, {}, result.command.y});
+		fields.push_back({"slot", EventFieldType::Integer, {}, result.command.slot});
 		fields.push_back({"target", EventFieldType::String, result.command.target});
 		fields.push_back({"applied", EventFieldType::Boolean, {}, 0, result.applied});
 		fields.push_back({"error", EventFieldType::String, result.error});
@@ -1559,6 +1761,34 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandRemoveItem, 1);
 	lua_setfield(L, -2, "remove_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandDropItem, 1);
+	lua_setfield(L, -2, "drop_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandAttachDevice, 1);
+	lua_setfield(L, -2, "attach_device");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandDetachDevice, 1);
+	lua_setfield(L, -2, "detach_device");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandUseItem, 1);
+	lua_setfield(L, -2, "use_item");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandFireWeapon, 1);
+	lua_setfield(L, -2, "fire_weapon");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandReloadWeapon, 1);
+	lua_setfield(L, -2, "reload_weapon");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSetWeaponMode, 1);
+	lua_setfield(L, -2, "set_weapon_mode");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandBuy, 1);
