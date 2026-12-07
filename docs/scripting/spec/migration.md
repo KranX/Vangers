@@ -54,7 +54,7 @@ movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game, rating, theft and sensor/door
-shadow rules, dialog answer/variant/cell selection, live trade-rule shadow and
+shadow rules, dialog answer/variant/cell selection and grid flow, live trade-rule shadow and
 live state hash replay. They do not
 cover the target
 combat/quest/dialog/UI domains or memory/GC budgets.

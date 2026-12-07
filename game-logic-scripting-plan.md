@@ -1339,6 +1339,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   первый вариант ответа и скан активной клетки (waiting→opened, empty/ClearStatus,
   repeatable-статус у вызывающего); `script_diagen_shadow`; ACCESS и эффекты
   остаются C++.
+- [x] `core::ActivateDialogCell`/`FinishDialogRoom`/`HasActiveDialogCell` +
+  `dialogs/diagen.lua`: активация dormant-клеток с рекурсией по соседям,
+  end-session sweep (looping/used/half-life) и empty-session scan;
+  `script_diagen_shadow`; isACCESS/doCMD остаются C++.
 - [x] `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua`: агрегат
   power/wait_time и latch пустых gun-слотов; `script_items_shadow`;
   fire/use/reload-команды остаются.

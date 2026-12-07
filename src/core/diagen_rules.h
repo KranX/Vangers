@@ -69,6 +69,93 @@ int LocateActiveDialogCell(
 	return -1;
 }
 
+// dgRoom::isEmptySession: whether any waiting accessible or opened non-empty
+// cell is present. `is_accessible` is only called for waiting cells.
+template <typename GetStatus, typename IsAccessible, typename IsEmpty>
+bool HasActiveDialogCell(
+	int count,
+	GetStatus get_status,
+	IsAccessible is_accessible,
+	IsEmpty is_empty,
+	bool clear_status
+) {
+	for (int i = 0; i < count; ++i) {
+		const DialogCellStatus status = static_cast<DialogCellStatus>(get_status(i));
+		if (status == DialogCellStatus::Waiting) {
+			if (!is_accessible(i)) {
+				continue;
+			}
+		} else if (status != DialogCellStatus::Opened) {
+			continue;
+		}
+		if (!is_empty(i) && !clear_status) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// dgRoom::nextState. A dormant cell becomes waiting; unless it waits for a
+// command, its four orthogonally adjacent cells are activated recursively.
+template <typename GetStatus, typename SetStatus, typename IsWaiting>
+void ActivateDialogCell(
+	int x,
+	int y,
+	int width,
+	int height,
+	GetStatus get_status,
+	SetStatus set_status,
+	IsWaiting is_waiting
+) {
+	if (x < 0 || x >= width || y < 0 || y >= height) {
+		return;
+	}
+	if (static_cast<DialogCellStatus>(get_status(x, y)) != DialogCellStatus::Dormant) {
+		return;
+	}
+	set_status(x, y, DialogCellStatus::Waiting);
+	if (is_waiting(x, y)) {
+		return;
+	}
+	ActivateDialogCell(x - 1, y, width, height, get_status, set_status, is_waiting);
+	ActivateDialogCell(x + 1, y, width, height, get_status, set_status, is_waiting);
+	ActivateDialogCell(x, y - 1, width, height, get_status, set_status, is_waiting);
+	ActivateDialogCell(x, y + 1, width, height, get_status, set_status, is_waiting);
+}
+
+// dgRoom::endSession grid sweep. Opened/exploded cells become waiting again
+// when looping, otherwise they activate their neighbours and become used;
+// half-life cells become waiting. Other statuses are left unchanged.
+template <typename GetStatus, typename SetStatus, typename IsLooping, typename IsWaiting>
+void FinishDialogRoom(
+	int width,
+	int height,
+	GetStatus get_status,
+	SetStatus set_status,
+	IsLooping is_looping,
+	IsWaiting is_waiting
+) {
+	int index = 0;
+	for (int y = 0; y < height; ++y) {
+		for (int x = 0; x < width; ++x, ++index) {
+			const DialogCellStatus status = static_cast<DialogCellStatus>(get_status(x, y));
+			if (status == DialogCellStatus::Opened || status == DialogCellStatus::Exploded) {
+				if (is_looping(index)) {
+					set_status(x, y, DialogCellStatus::Waiting);
+				} else {
+					ActivateDialogCell(x - 1, y, width, height, get_status, set_status, is_waiting);
+					ActivateDialogCell(x + 1, y, width, height, get_status, set_status, is_waiting);
+					ActivateDialogCell(x, y - 1, width, height, get_status, set_status, is_waiting);
+					ActivateDialogCell(x, y + 1, width, height, get_status, set_status, is_waiting);
+					set_status(x, y, DialogCellStatus::Used);
+				}
+			} else if (status == DialogCellStatus::HalfLife) {
+				set_status(x, y, DialogCellStatus::Waiting);
+			}
+		}
+	}
+}
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DIAGEN_RULES_H

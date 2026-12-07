@@ -2289,13 +2289,17 @@ void dgRoom::explodeState(int x, int y) {
 }
 
 void dgRoom::nextState(int x, int y) {
-	if (x < 0 || x >= gridSX || y < 0 || y >= gridSY)
-		return;
-	if (getSTATUS(x, y) == DG_CELLSTATUS::DORMANT) {
-		setSTATUS(x, y, DG_CELLSTATUS::WAITING);
-		if (!getGRID(x, y)->isWaiting)
-			explodeState(x, y);
-	}
+	vangers::core::ActivateDialogCell(
+		x,
+		y,
+		gridSX,
+		gridSY,
+		[this](int cx, int cy) { return static_cast<int>(getSTATUS(cx, cy)); },
+		[this](int cx, int cy, vangers::core::DialogCellStatus s) {
+			setSTATUS(cx, cy, static_cast<uchar>(s));
+		},
+		[this](int cx, int cy) { return getGRID(cx, cy)->isWaiting != 0; }
+	);
 }
 
 static void recoverSpobsSpectorsTask(dgRoom *room) {
@@ -2373,40 +2377,30 @@ void dgRoom::endSession(void) {
 	}
 	currentM = NULL;
 	if (!checkStatus && !(aciEscaveEmpty || aciEscaveDead)) {
-		int i, j, ind = 0;
-		for (j = 0; j < gridSY; j++)
-			for (i = 0; i < gridSX; i++, ind++)
-				switch (getSTATUS(i, j)) {
-				case DG_CELLSTATUS::EXPLODED:
-				case DG_CELLSTATUS::OPENED:
-					if (grid[ind]->isLooping)
-						setSTATUS(i, j, DG_CELLSTATUS::WAITING);
-					else {
-						explodeState(i, j);
-						setSTATUS(i, j, DG_CELLSTATUS::USED);
-					}
-					break;
-				case DG_CELLSTATUS::HALFLIFE:
-					setSTATUS(i, j, DG_CELLSTATUS::WAITING);
-					break;
-				}
+		vangers::core::FinishDialogRoom(
+			gridSX,
+			gridSY,
+			[this](int x, int y) { return static_cast<int>(getSTATUS(x, y)); },
+			[this](int x, int y, vangers::core::DialogCellStatus s) {
+				setSTATUS(x, y, static_cast<uchar>(s));
+			},
+			[this](int index) { return grid[index]->isLooping != 0; },
+			[this](int x, int y) { return getGRID(x, y)->isWaiting != 0; }
+		);
 	}
 }
 
 int dgRoom::isEmptySession(void) {
 	if (checkStatus)
 		return 0;
-	for (int i = 0; i < gridSX * gridSY; i++)
-		switch (status[i]) {
-		case DG_CELLSTATUS::WAITING:
-			if (!grid[i]->isACCESS())
-				continue;
-		case DG_CELLSTATUS::OPENED:
-			if (!strcasecmp(grid[i]->Name, "empty") || ClearStatus)
-				continue;
-			return 0;
-		}
-	return 1;
+	const bool active = vangers::core::HasActiveDialogCell(
+		gridSX * gridSY,
+		[this](int i) { return static_cast<int>(status[i]); },
+		[this](int i) { return grid[i]->isACCESS() != 0; },
+		[this](int i) { return strcasecmp(grid[i]->Name, "empty") == 0; },
+		ClearStatus != 0
+	);
+	return active ? 0 : 1;
 }
 
 void dgRoom::locateActiveMolecule(void) {

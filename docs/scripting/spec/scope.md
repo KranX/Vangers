@@ -516,7 +516,11 @@ branch, not the desired end state.
 - diagen answer variant code/comment lookup shared by
   `core::FindDialogVariantCode` and the same Lua module;
 - the active dialog cell scan shared by `core::LocateActiveDialogCell` and the
-  same Lua module.
+  same Lua module;
+- dialog grid flow (dormant/waiting activation, end-session sweep and
+  empty-session scan) shared by `core::ActivateDialogCell`,
+  `core::FinishDialogRoom`, `core::HasActiveDialogCell` and the same Lua
+  module.
 
 **Missing:** phrase generation, access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization

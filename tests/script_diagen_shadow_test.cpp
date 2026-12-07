@@ -2,6 +2,7 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
+#include <cstdint>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -47,10 +48,28 @@ std::string IntTable(const std::vector<int> &values) {
 	return text;
 }
 
+std::string BoolTable(const std::vector<bool> &values) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (i != 0) {
+			text += ",";
+		}
+		text += values[i] ? "true" : "false";
+	}
+	text += "}";
+	return text;
+}
+
 struct Cell {
 	vangers::core::DialogCellStatus status = vangers::core::DialogCellStatus::Empty;
 	bool accessible = false;
 	bool empty = false;
+};
+
+struct FlowCell {
+	int status = static_cast<int>(vangers::core::DialogCellStatus::Dormant);
+	bool waiting = false;
+	bool looping = false;
 };
 
 int Locate(std::vector<Cell> &cells, bool clear_status) {
@@ -62,6 +81,62 @@ int Locate(std::vector<Cell> &cells, bool clear_status) {
 		[&cells](int i, vangers::core::DialogCellStatus status) { cells[i].status = status; },
 		clear_status
 	);
+}
+
+void ActivateCore(std::vector<FlowCell> &cells, int width, int height, int x, int y) {
+	vangers::core::ActivateDialogCell(
+		x,
+		y,
+		width,
+		height,
+		[&cells, width](int cx, int cy) { return cells[cy * width + cx].status; },
+		[&cells, width](int cx, int cy, vangers::core::DialogCellStatus status) {
+			cells[cy * width + cx].status = static_cast<int>(status);
+		},
+		[&cells, width](int cx, int cy) { return cells[cy * width + cx].waiting; }
+	);
+}
+
+void FinishCore(std::vector<FlowCell> &cells, int width, int height) {
+	vangers::core::FinishDialogRoom(
+		width,
+		height,
+		[&cells, width](int x, int y) { return cells[y * width + x].status; },
+		[&cells, width](int x, int y, vangers::core::DialogCellStatus status) {
+			cells[y * width + x].status = static_cast<int>(status);
+		},
+		[&cells](int index) { return cells[index].looping; },
+		[&cells, width](int x, int y) { return cells[y * width + x].waiting; }
+	);
+}
+
+bool HasActive(std::vector<Cell> &cells, bool clear_status) {
+	return vangers::core::HasActiveDialogCell(
+		static_cast<int>(cells.size()),
+		[&cells](int i) { return static_cast<int>(cells[i].status); },
+		[&cells](int i) { return cells[i].accessible; },
+		[&cells](int i) { return cells[i].empty; },
+		clear_status
+	);
+}
+
+void CheckFlowStatuses(
+	vangers::script::ScriptEngine &engine,
+	const std::vector<FlowCell> &cells,
+	const std::string &call,
+	std::string *error
+) {
+	for (std::size_t i = 0; i < cells.size(); ++i) {
+		double status = 0;
+		if (!Eval(engine, "diagen_status[" + std::to_string(i + 1) + "]", &status, error)) {
+			return;
+		}
+		Check(
+			status == cells[i].status,
+			"diagen flow status " + call,
+			"cell " + std::to_string(i)
+		);
+	}
 }
 
 } // namespace
@@ -91,7 +166,27 @@ int main() {
 			"end "
 			"diagen_index = vangers.dialogs.diagen.locate_cell(cells, clear_status) "
 			"diagen_status = {} "
-			"for i = 1, #cells do diagen_status[i] = cells[i].status end end",
+			"for i = 1, #cells do diagen_status[i] = cells[i].status end end "
+			"function diagen_make_flow(statuses, waiting, looping) "
+			"diagen_cells = {} "
+			"for i = 1, #statuses do "
+			"diagen_cells[i] = { status = statuses[i], waiting = waiting[i], looping = looping[i] } "
+			"end end "
+			"function diagen_activate(width, height, x, y) "
+			"vangers.dialogs.diagen.activate_cell(diagen_cells, width, height, x, y) "
+			"diagen_status = {} "
+			"for i = 1, #diagen_cells do diagen_status[i] = diagen_cells[i].status end end "
+			"function diagen_finish(width, height) "
+			"vangers.dialogs.diagen.finish_room(diagen_cells, width, height) "
+			"diagen_status = {} "
+			"for i = 1, #diagen_cells do diagen_status[i] = diagen_cells[i].status end end "
+			"function diagen_has(statuses, accessible, empty, clear_status) "
+			"local cells = {} "
+			"for i = 1, #statuses do "
+			"cells[i] = { status = statuses[i], accessible = accessible[i], empty = empty[i] } "
+			"end "
+			"diagen_active_flag = vangers.dialogs.diagen.has_active_cell(cells, clear_status) "
+			"and 1 or 0 end",
 			"diagen wrapper",
 			&error
 		),
@@ -240,6 +335,95 @@ int main() {
 				}
 			}
 		}
+	}
+
+	// Empty-session scan: same combinations as the active-cell locator, but the
+	// waiting/opened cells are not mutated.
+	for (int first = 0; first <= 6; ++first) {
+		for (int second = 0; second <= 6; ++second) {
+			for (int accessible_mask = 0; accessible_mask < 4; ++accessible_mask) {
+				for (int empty_mask = 0; empty_mask < 4; ++empty_mask) {
+					for (int clear = 0; clear <= 1; ++clear) {
+						std::vector<Cell> cells(2);
+						cells[0].status = static_cast<core::DialogCellStatus>(first);
+						cells[1].status = static_cast<core::DialogCellStatus>(second);
+						cells[0].accessible = (accessible_mask & 1) != 0;
+						cells[1].accessible = (accessible_mask & 2) != 0;
+						cells[0].empty = (empty_mask & 1) != 0;
+						cells[1].empty = (empty_mask & 2) != 0;
+
+						const bool expected = HasActive(cells, clear != 0);
+						const std::string call = "diagen_has({" + std::to_string(first) +
+							"," + std::to_string(second) + "}, {" +
+							std::string(cells[0].accessible ? "true" : "false") + "," +
+							std::string(cells[1].accessible ? "true" : "false") + "}, {" +
+							std::string(cells[0].empty ? "true" : "false") + "," +
+							std::string(cells[1].empty ? "true" : "false") + "}, " +
+							(clear ? "true" : "false") + ")";
+						if (!engine.LoadString(call, "diagen has", &error)) {
+							Check(false, "call " + call, error);
+							continue;
+						}
+						double active = 0;
+						if (!Eval(engine, "diagen_active_flag", &active, &error)) {
+							continue;
+						}
+						Check((active != 0.0) == expected, "diagen has shadow " + call);
+					}
+				}
+			}
+		}
+	}
+
+	// Grid flow: deterministic pseudo-random 3x3/4x3 rooms covering dormancy
+	// propagation, command-waiting cells, looping cells and out-of-range starts.
+	std::uint32_t random_state = 0x5eed1234u;
+	auto next_random = [&random_state]() {
+		random_state = random_state * 1664525u + 1013904223u;
+		return random_state >> 8;
+	};
+	for (int iteration = 0; iteration < 300; ++iteration) {
+		const int width = 3 + static_cast<int>(next_random() % 2);
+		const int height = 3;
+		std::vector<int> statuses;
+		std::vector<bool> waiting;
+		std::vector<bool> looping;
+		std::vector<FlowCell> cells;
+		for (int i = 0; i < width * height; ++i) {
+			FlowCell cell;
+			cell.status = static_cast<int>(next_random() % 7);
+			cell.waiting = (next_random() & 1) != 0;
+			cell.looping = (next_random() & 1) != 0;
+			cells.push_back(cell);
+			statuses.push_back(cell.status);
+			waiting.push_back(cell.waiting);
+			looping.push_back(cell.looping);
+		}
+		const int x = static_cast<int>(next_random() % static_cast<unsigned>(width + 2)) - 1;
+		const int y = static_cast<int>(next_random() % static_cast<unsigned>(height + 2)) - 1;
+		const std::string prefix = "diagen_make_flow(" + IntTable(statuses) + ", " +
+			BoolTable(waiting) + ", " + BoolTable(looping) + ") ";
+
+		std::vector<FlowCell> expected = cells;
+		ActivateCore(expected, width, height, x, y);
+		const std::string activate_call = prefix + "diagen_activate(" +
+			std::to_string(width) + ", " + std::to_string(height) + ", " +
+			std::to_string(x + 1) + ", " + std::to_string(y + 1) + ")";
+		if (!engine.LoadString(activate_call, "diagen activate", &error)) {
+			Check(false, "call " + activate_call, error);
+			continue;
+		}
+		CheckFlowStatuses(engine, expected, activate_call, &error);
+
+		std::vector<FlowCell> finish_expected = cells;
+		FinishCore(finish_expected, width, height);
+		const std::string finish_call = prefix + "diagen_finish(" +
+			std::to_string(width) + ", " + std::to_string(height) + ")";
+		if (!engine.LoadString(finish_call, "diagen finish", &error)) {
+			Check(false, "call " + finish_call, error);
+			continue;
+		}
+		CheckFlowStatuses(engine, finish_expected, finish_call, &error);
 	}
 
 	engine.Shutdown();

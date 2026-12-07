@@ -19,7 +19,7 @@ scripts/
   universe/     shop/quest helpers; world, escave, vanger state machines (planned)
   ai/           AI decisions
   ui/           screen flow (planned)
-  dialogs/      diagen comparisons, luck checks, answer/variant selection and cell scan; phrase/access logic (planned)
+  dialogs/      diagen comparisons, luck checks, answer/variant selection, cell scan and grid flow; phrase/access logic (planned)
   mods/         user mods (planned)
 ```
 

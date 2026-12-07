@@ -79,3 +79,91 @@ function diagen.locate_cell(cells, clear_status)
 	end
 	return -1
 end
+
+-- dgRoom::isEmptySession: whether any waiting accessible or opened non-empty
+-- cell is present. Waiting cells only count when accessible.
+function diagen.has_active_cell(cells, clear_status)
+	assert(type(cells) == "table", "cells must be a table")
+	assert(type(clear_status) == "boolean", "clear_status must be a boolean")
+
+	for i = 1, #cells do
+		local cell = cells[i]
+		assert(type(cell) == "table", "cell must be a table")
+		assert(math.type(cell.status) == "integer", "cell.status must be an integer")
+		assert(type(cell.accessible) == "boolean", "cell.accessible must be a boolean")
+		assert(type(cell.empty) == "boolean", "cell.empty must be a boolean")
+
+		local candidate = false
+		if cell.status == diagen.cell_status.waiting then
+			candidate = cell.accessible
+		elseif cell.status == diagen.cell_status.opened then
+			candidate = true
+		end
+		if candidate and not cell.empty and not clear_status then
+			return true
+		end
+	end
+	return false
+end
+
+-- dgRoom::nextState: a dormant cell becomes waiting; unless it waits for a
+-- command, its four neighbours are activated recursively. Coordinates and
+-- dimensions are 1-based; cells are stored row-major.
+function diagen.activate_cell(cells, width, height, x, y)
+	assert(type(cells) == "table", "cells must be a table")
+	assert(math.type(width) == "integer" and width >= 0, "width must be a non-negative integer")
+	assert(math.type(height) == "integer" and height >= 0, "height must be a non-negative integer")
+	assert(math.type(x) == "integer", "x must be an integer")
+	assert(math.type(y) == "integer", "y must be an integer")
+
+	if x < 1 or x > width or y < 1 or y > height then
+		return
+	end
+	local cell = cells[(y - 1) * width + x]
+	assert(type(cell) == "table", "cell must be a table")
+	assert(type(cell.waiting) == "boolean", "cell.waiting must be a boolean")
+	if cell.status ~= diagen.cell_status.dormant then
+		return
+	end
+	cell.status = diagen.cell_status.waiting
+	if cell.waiting then
+		return
+	end
+	diagen.activate_cell(cells, width, height, x - 1, y)
+	diagen.activate_cell(cells, width, height, x + 1, y)
+	diagen.activate_cell(cells, width, height, x, y - 1)
+	diagen.activate_cell(cells, width, height, x, y + 1)
+end
+
+-- dgRoom::endSession grid sweep: opened/exploded cells become waiting again
+-- when looping, otherwise they activate neighbours and become used; half-life
+-- cells become waiting. Other statuses are unchanged.
+function diagen.finish_room(cells, width, height)
+	assert(type(cells) == "table", "cells must be a table")
+	assert(math.type(width) == "integer" and width >= 0, "width must be a non-negative integer")
+	assert(math.type(height) == "integer" and height >= 0, "height must be a non-negative integer")
+
+	for y = 1, height do
+		for x = 1, width do
+			local cell = cells[(y - 1) * width + x]
+			assert(type(cell) == "table", "cell must be a table")
+			assert(type(cell.looping) == "boolean", "cell.looping must be a boolean")
+			assert(type(cell.waiting) == "boolean", "cell.waiting must be a boolean")
+
+			local status = cell.status
+			if status == diagen.cell_status.opened or status == diagen.cell_status.exploded then
+				if cell.looping then
+					cell.status = diagen.cell_status.waiting
+				else
+					diagen.activate_cell(cells, width, height, x - 1, y)
+					diagen.activate_cell(cells, width, height, x + 1, y)
+					diagen.activate_cell(cells, width, height, x, y - 1)
+					diagen.activate_cell(cells, width, height, x, y + 1)
+					cell.status = diagen.cell_status.used
+				end
+			elseif status == diagen.cell_status.half_life then
+				cell.status = diagen.cell_status.waiting
+			end
+		end
+	end
+end
