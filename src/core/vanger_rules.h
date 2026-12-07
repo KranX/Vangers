@@ -133,6 +133,17 @@ CaravanSpotAction DecideCaravanSpot(
 	bool thief_roll_zero
 );
 
+// Tabutask sleeping: spots always leave, escaves pick GO_FROM_ESCAVE on
+// RND(2)==0 and GO_NEW_ESCAVE otherwise.
+enum class TabutaskSleepAction {
+	None,
+	GoFromSpot,
+	GoFromEscave,
+	GoNewEscave,
+};
+
+TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

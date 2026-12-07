@@ -6329,8 +6329,11 @@ void uvsVanger::Quant(void) {
 		break;
 	case UVS_VANGER_SHAPE::TABUTASK:
 		switch (status) {
-		case UVS_VANGER_STATUS::SPOT_SLEEPING:
-			Event(UVS_EVENT::GO_FROM_SPOT);
+		case UVS_VANGER_STATUS::SPOT_SLEEPING: {
+			const vangers::core::TabutaskSleepAction action =
+				vangers::core::DecideTabutaskSleep(true, false);
+			if (action == vangers::core::TabutaskSleepAction::GoFromSpot)
+				Event(UVS_EVENT::GO_FROM_SPOT);
 
 			if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 				owner->randVRes();
@@ -6339,8 +6342,11 @@ void uvsVanger::Quant(void) {
 				addVanger(this, Pspot);
 #endif
 			break;
-		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
-			if (!RND(2))
+		}
+		case UVS_VANGER_STATUS::ESCAVE_SLEEPING: {
+			const vangers::core::TabutaskSleepAction action =
+				vangers::core::DecideTabutaskSleep(false, RND(2) == 0);
+			if (action == vangers::core::TabutaskSleepAction::GoFromEscave)
 				Event(UVS_EVENT::GO_FROM_ESCAVE);
 			else
 				Event(UVS_EVENT::GO_NEW_ESCAVE);
@@ -6352,6 +6358,7 @@ void uvsVanger::Quant(void) {
 				addVanger(this, Pescave);
 #endif
 			break;
+		}
 		case UVS_VANGER_STATUS::MOVEMENT:
 		case UVS_VANGER_STATUS::FREE_MOVEMENT:
 			break;

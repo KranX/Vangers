@@ -171,6 +171,21 @@ const char *CaravanSpotName(vangers::core::CaravanSpotAction action) {
 	return "?";
 }
 
+const char *TabutaskSleepName(vangers::core::TabutaskSleepAction action) {
+	using vangers::core::TabutaskSleepAction;
+	switch (action) {
+	case TabutaskSleepAction::None:
+		return "none";
+	case TabutaskSleepAction::GoFromSpot:
+		return "go_from_spot";
+	case TabutaskSleepAction::GoFromEscave:
+		return "go_from_escave";
+	case TabutaskSleepAction::GoNewEscave:
+		return "go_new_escave";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -204,7 +219,9 @@ int main() {
 			"thief, soon, now, thief_roll, shop_roll, out_roll) end "
 			"function vanger_caravan_spot(thief, soon, now, thief_roll) "
 			"vanger_sleep_mode = vangers.universe.vanger.caravan_spot("
-			"thief, soon, now, thief_roll) end",
+			"thief, soon, now, thief_roll) end "
+			"function vanger_tabutask(at_spot, roll_zero) vanger_sleep_mode = "
+			"vangers.universe.vanger.tabutask_sleep(at_spot, roll_zero) end",
 			"vanger wrapper",
 			&error
 		),
@@ -362,6 +379,31 @@ int main() {
 			continue;
 		}
 		Check(actual == 1.0, "caravan spot shadow " + call);
+	}
+
+	for (bool at_spot : {false, true}) {
+		for (bool roll_zero : {false, true}) {
+			const core::TabutaskSleepAction expected =
+				core::DecideTabutaskSleep(at_spot, roll_zero);
+			const std::string call = "vanger_tabutask(" +
+				std::string(at_spot ? "true" : "false") + ", " +
+				(roll_zero ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger tabutask", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(
+					engine,
+					"(vanger_sleep_mode == '" + std::string(TabutaskSleepName(expected)) +
+						"' and 1 or 0)",
+					&actual,
+					&error
+				)) {
+				continue;
+			}
+			Check(actual == 1.0, "tabutask sleep shadow " + call);
+		}
 	}
 
 	engine.Shutdown();

@@ -238,3 +238,25 @@ function vanger.caravan_spot(thief_shape, game_soon, game_now, thief_roll_zero)
 	end
 	return action.go_from_spot
 end
+
+vanger.tabutask_sleep_action = {
+	none = "none",
+	go_from_spot = "go_from_spot",
+	go_from_escave = "go_from_escave",
+	go_new_escave = "go_new_escave",
+}
+
+-- Tabutask sleeping: spots always leave, escaves pick GO_FROM_ESCAVE on
+-- RND(2)==0 and GO_NEW_ESCAVE otherwise.
+function vanger.tabutask_sleep(at_spot, roll_zero)
+	assert(type(at_spot) == "boolean", "at_spot must be a boolean")
+	assert(type(roll_zero) == "boolean", "roll_zero must be a boolean")
+	local action = vanger.tabutask_sleep_action
+	if at_spot then
+		return action.go_from_spot
+	end
+	if roll_zero then
+		return action.go_from_escave
+	end
+	return action.go_new_escave
+end

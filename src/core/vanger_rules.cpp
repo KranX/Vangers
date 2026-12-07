@@ -141,4 +141,11 @@ CaravanSpotAction DecideCaravanSpot(
 	return CaravanSpotAction::GoFromSpot;
 }
 
+TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero) {
+	if (at_spot) {
+		return TabutaskSleepAction::GoFromSpot;
+	}
+	return roll_zero ? TabutaskSleepAction::GoFromEscave : TabutaskSleepAction::GoNewEscave;
+}
+
 } // namespace vangers::core

@@ -433,7 +433,9 @@ branch, not the desired end state.
   `scripts/universe/vanger.lua`, with caller-side RND short-circuits;
 - caravan/ranger/thief escave/spot sleeping decisions shared by
   `core::DecideCaravanEscave`/`DecideCaravanSpot` and the same Lua module,
-  including thief-event rolls and thief-shape skips.
+  including thief-event rolls and thief-shape skips;
+- tabutask spot/escave sleeping choice shared by `core::DecideTabutaskSleep`
+  and `scripts/universe/vanger.lua`.
 
 **Missing:**
 
