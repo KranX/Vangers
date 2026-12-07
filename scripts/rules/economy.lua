@@ -288,6 +288,42 @@ function vangers.rules.economy.delivery_dominance(dominance)
 	return dominance
 end
 
+-- uvsEscave::arrest needs the escave item and a matching item in the vanger.
+function vangers.rules.economy.arrest_succeeds(has_escave_item, has_matching_item)
+	assert(type(has_escave_item) == "boolean", "has_escave_item must be a boolean")
+	assert(type(has_matching_item) == "boolean", "has_matching_item must be a boolean")
+	return has_escave_item and has_matching_item
+end
+
+vangers.rules.economy.sell_move_source = {
+	none = "none",
+	mech_part = "mech_part",
+	artifact = "artifact",
+}
+
+-- uvsVanger::sell_move_Item selection: prefer_mech_part is the legacy `where`
+-- flag; artifacts are the fallback, then mech parts again.
+function vangers.rules.economy.choose_sell_move_source(
+	prefer_mech_part,
+	has_mech_part,
+	has_artifact
+)
+	assert(type(prefer_mech_part) == "boolean", "prefer_mech_part must be a boolean")
+	assert(type(has_mech_part) == "boolean", "has_mech_part must be a boolean")
+	assert(type(has_artifact) == "boolean", "has_artifact must be a boolean")
+	local source = vangers.rules.economy.sell_move_source
+	if prefer_mech_part and has_mech_part then
+		return source.mech_part
+	end
+	if has_artifact then
+		return source.artifact
+	end
+	if has_mech_part then
+		return source.mech_part
+	end
+	return source.none
+end
+
 -- Rating points and prize credits for a finished cult game. Unknown kinds and
 -- results below one award nothing; placement arrays are bounded like
 -- core::GameResultReward.

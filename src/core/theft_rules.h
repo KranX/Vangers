@@ -42,6 +42,20 @@ bool PassengerSaleRevenge(
 	bool source_is_current
 );
 
+// uvsEscave::arrest needs the escave item and a matching item in the vanger.
+bool ArrestSucceeds(bool has_escave_item, bool has_matching_item);
+
+enum class SellMoveSource {
+	None,
+	MechPart,
+	Artifact,
+};
+
+// uvsVanger::sell_move_Item selection: `prefer_mech_part` is the legacy
+// `where` flag; artifacts are the fallback, then mech parts again.
+SellMoveSource
+ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_THEFT_RULES_H

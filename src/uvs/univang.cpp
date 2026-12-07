@@ -7799,21 +7799,27 @@ void uvsVanger::sell_treasure_Item(uvsShop *ps) {
 }
 
 void uvsVanger::sell_move_Item(uvsShop *ps, int where) {
-	uvsItem *pi = NULL;
 	if (ps->locked)
 		return;
 
-	if (where)
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART);
+	const bool has_mech_part =
+		GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART) != NULL;
+	const bool has_artifact = GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT) != NULL;
+	const vangers::core::SellMoveSource source = vangers::core::ChooseSellMoveSource(
+		where != 0,
+		has_mech_part,
+		has_artifact
+	);
+	if (source == vangers::core::SellMoveSource::None) {
+		shape = UVS_VANGER_SHAPE::RANGER;
+		return;
+	}
 
-	if (!pi)
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT);
-
+	uvsItem *pi = source == vangers::core::SellMoveSource::MechPart
+		? GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART)
+		: GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT);
 	if (!pi) {
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART);
-
-		if (!pi)
-			shape = UVS_VANGER_SHAPE::RANGER;
+		shape = UVS_VANGER_SHAPE::RANGER;
 		return;
 	}
 
@@ -7829,25 +7835,24 @@ void uvsVanger::sell_move_Item(uvsShop *ps, int where) {
 }
 
 int uvsEscave::arrest(uvsVanger *pv) {
-	if (!Pitem)
+	uvsItem *escave_item = (uvsItem *)Pitem;
+	uvsItem *matching =
+		escave_item ? GetItem(pv->Pitem, escave_item->type, 0) : NULL;
+	if (!vangers::core::ArrestSucceeds(escave_item != NULL, matching != NULL)) {
 		return 0;
-
-	uvsItem *pi = GetItem(pv->Pitem, ((uvsItem *)Pitem)->type, 0);
-
-	if (!pi)
-		return 0;
+	}
 
 	pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
 	pv->owner = this->Pbunch;
 
-	((uvsItem *)Pitem)->param1 = 0;
+	escave_item->param1 = 0;
 
-	pi = GetItem_as_type(pv->Pitem, UVS_ITEM_STATUS::TREASURE);
+	uvsItem *pi = GetItem_as_type(pv->Pitem, UVS_ITEM_STATUS::TREASURE);
 	while (pi) {
 		listElem *tmp = (listElem *)pv->Pitem;
 		pi->delink(tmp);
 
-		if (pi->type != ((uvsItem *)Pitem)->type)
+		if (pi->type != escave_item->type)
 			((listElem *)pi)->link(Pshop->Pitem);
 
 		pi = GetItem_as_type(pi->next, UVS_ITEM_STATUS::TREASURE);

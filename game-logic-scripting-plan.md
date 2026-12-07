@@ -1396,6 +1396,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ApplyKillStatic`/`PlanStartRace` + `universe/vanger.lua`:
   доминирование за kill static (5..1, cap 100) и старт гонки с weezyk-goods;
   `script_vanger_shadow`; сообщения и game state остаются C++.
+- [x] `core::ArrestSucceeds`/`ChooseSellMoveSource` + `rules/economy.lua`:
+  арест вора при наличии escave-предмета и совпадения, порядок продажи
+  mech-part/artifact; `script_theft_shadow`; списки предметов остаются C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.

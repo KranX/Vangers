@@ -42,6 +42,19 @@ std::string Boolean(bool value) {
 	return value ? "true" : "false";
 }
 
+const char *SellMoveName(vangers::core::SellMoveSource source) {
+	using vangers::core::SellMoveSource;
+	switch (source) {
+	case SellMoveSource::None:
+		return "none";
+	case SellMoveSource::MechPart:
+		return "mech_part";
+	case SellMoveSource::Artifact:
+		return "artifact";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -188,6 +201,43 @@ int main() {
 					),
 					"passenger revenge shadow " + Boolean(destination_is_current) +
 						"/" + Boolean(roll_zero) + "/" + Boolean(source_is_current)
+				);
+			}
+		}
+	}
+
+	for (bool has_escave_item : {false, true}) {
+		for (bool has_matching_item : {false, true}) {
+			Check(
+				NumberIs(
+					engine,
+					"(vangers.rules.economy.arrest_succeeds(" +
+						Boolean(has_escave_item) + ", " + Boolean(has_matching_item) +
+						") and 1 or 0)",
+					core::ArrestSucceeds(has_escave_item, has_matching_item) ? 1 : 0
+				),
+				"arrest shadow " + Boolean(has_escave_item) + "/" +
+					Boolean(has_matching_item)
+			);
+		}
+	}
+
+	for (bool prefer_mech_part : {false, true}) {
+		for (bool has_mech_part : {false, true}) {
+			for (bool has_artifact : {false, true}) {
+				const core::SellMoveSource expected =
+					core::ChooseSellMoveSource(prefer_mech_part, has_mech_part, has_artifact);
+				Check(
+					NumberIs(
+						engine,
+						"(vangers.rules.economy.choose_sell_move_source(" +
+							Boolean(prefer_mech_part) + ", " + Boolean(has_mech_part) +
+							", " + Boolean(has_artifact) + ") == '" +
+							std::string(SellMoveName(expected)) + "' and 1 or 0)",
+						1
+					),
+					"sell move shadow " + Boolean(prefer_mech_part) + "/" +
+						Boolean(has_mech_part) + "/" + Boolean(has_artifact)
 				);
 			}
 		}

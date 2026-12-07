@@ -49,4 +49,22 @@ bool PassengerSaleRevenge(
 	return !destination_is_current && roll_zero && !source_is_current;
 }
 
+bool ArrestSucceeds(bool has_escave_item, bool has_matching_item) {
+	return has_escave_item && has_matching_item;
+}
+
+SellMoveSource
+ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact) {
+	if (prefer_mech_part && has_mech_part) {
+		return SellMoveSource::MechPart;
+	}
+	if (has_artifact) {
+		return SellMoveSource::Artifact;
+	}
+	if (has_mech_part) {
+		return SellMoveSource::MechPart;
+	}
+	return SellMoveSource::None;
+}
+
 } // namespace vangers::core

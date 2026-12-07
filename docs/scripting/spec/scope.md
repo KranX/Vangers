@@ -318,6 +318,8 @@ branch, not the desired end state.
   `scripts/universe/bunch.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
+- thief arrest eligibility and sell-move mech-part/artifact source order shared
+  by `core::ArrestSucceeds`/`ChooseSellMoveSource` and the same Lua module;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
   bonus, harvest place, game placement rating/prizes, ranger promotion, home

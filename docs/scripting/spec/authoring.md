@@ -366,7 +366,8 @@ to the Lua path. The current examples are:
   call-order helpers;
 - `scripts/rules/economy.lua` — mech trade brackets, reward/luck formulas,
   rating promotion and game placement prizes, home arrival outcomes, tabutask
-  luck changes, treasure theft/delivery and passenger-sale revenge;
+  luck changes, treasure theft/delivery, passenger-sale revenge, thief arrest
+  and sell-move selection;
 - `scripts/rules/clock.lua` — second/minute/hour/day clock and event flags for
   dominance, resources, mech marks and tabutask restore;
 - `scripts/ai/profile.lua` — InitAI shape/profile action, items and ordered AI
