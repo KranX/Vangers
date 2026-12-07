@@ -10,6 +10,8 @@
 #include "../common.h"
 #include "xbuffer.h"
 
+#include <cstring>
+
 struct XStream;
 
 #define LOC_TIME 10

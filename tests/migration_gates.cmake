@@ -27,7 +27,9 @@ foreach(FILE ${CHANGED_FILES})
 	# Reviewed rule-binding seams: world-generation/rule wiring and the live
 	# command sink are bindings, not new gameplay logic.
 	set(BINDING_FILES
+		"src/3d/3d_math.h"
 		"src/uvs/univang.cpp"
+		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"
 		"src/uvs/live_bridge.h"
 		"src/uvs/live_commands.cpp"

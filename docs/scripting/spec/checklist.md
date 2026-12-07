@@ -381,11 +381,10 @@ modules from `scripts/live/modules.toml` and optional `mods/`. The scalar
 decision bridge calls Lua from the real `core` rule functions for movement,
 trade, AI events, bunch/quests, combat damage and dialog phrases; `road.cpp`
 asks Lua for the main-menu decision, `dgFile` asks Lua for `.text` blobs, and
-`LiveScriptSession::Tick` drains FX/audio intents to host sinks. Rendering,
-input, physics, resource IO, object lifecycle, audio playback and transport
-remain C++ by design. `INT-12` still needs the game playback sink; `INT-09`,
-legacy removal, the full headless core, network transport and platform CI
-remain open.
+`LiveScriptSession::Tick` drains FX/audio intents to `EffD`/`StartEFFECT`.
+Rendering, input, physics, resource IO, object lifecycle and audio playback
+remain C++ by design. `INT-09`, legacy removal, the full headless core, network
+transport and platform CI remain open.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, live module bootstrap plan,
   live scalar decision bridge (movement/orders, trade prices, AI events, bunch/
@@ -403,8 +402,8 @@ remain open.
   network transport/server validation (`INT-13`), UI/legacy DSL removal
   (`UI-14`, `LEG-07`, `LEG-08`);
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
-  combat, dialogs, session, text, content and save are wired; UI renderer,
-  FX/audio game sink and network transport/server validation remain;
+  combat, dialogs, session, text, content, save and FX/audio sinks are wired;
+  UI renderer and network transport/server validation remain;
 - **remaining logic:** `MIG-01..MIG-08` (UI runtime, AI state, world/quest
   runtime, combat state, diagen, session, content, network);
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
