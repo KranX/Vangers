@@ -36,6 +36,142 @@ bool ReadU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
 	return true;
 }
 
+void AppendI32(std::string &data, int value) {
+	AppendU32(data, static_cast<std::uint32_t>(value));
+}
+
+bool ReadI32(std::string_view data, std::size_t *offset, int *value) {
+	std::uint32_t raw = 0;
+	if (!ReadU32(data, offset, &raw)) {
+		return false;
+	}
+	*value = static_cast<int>(raw);
+	return true;
+}
+
+void AppendString(std::string &data, std::string_view value) {
+	AppendU32(data, static_cast<std::uint32_t>(value.size()));
+	data.append(value.data(), value.size());
+}
+
+bool ReadString(std::string_view data, std::size_t *offset, std::string *value) {
+	std::uint32_t size = 0;
+	if (!ReadU32(data, offset, &size) || size > 256 || size > data.size() - *offset) {
+		return false;
+	}
+	value->assign(data.data() + *offset, size);
+	*offset += size;
+	return true;
+}
+
+constexpr std::uint32_t kMaxShopSaveEntries = 4096;
+
+void AppendShopMech(std::string &data, const LiveShopMech &mech) {
+	AppendString(data, mech.name);
+	AppendI32(data, mech.type);
+	AppendI32(data, mech.price);
+	AppendI32(data, mech.sell_price);
+	AppendI32(data, mech.variant);
+	AppendI32(data, mech.param1);
+	AppendI32(data, mech.param2);
+	AppendU32(data, mech.current ? 1u : 0u);
+	AppendI32(data, mech.slot);
+	AppendI32(data, mech.stock);
+}
+
+bool ReadShopMech(std::string_view data, std::size_t *offset, LiveShopMech *mech) {
+	std::uint32_t current = 0;
+	if (!ReadString(data, offset, &mech->name) ||
+		!ReadI32(data, offset, &mech->type) ||
+		!ReadI32(data, offset, &mech->price) ||
+		!ReadI32(data, offset, &mech->sell_price) ||
+		!ReadI32(data, offset, &mech->variant) ||
+		!ReadI32(data, offset, &mech->param1) ||
+		!ReadI32(data, offset, &mech->param2) ||
+		!ReadU32(data, offset, &current) || current > 1 ||
+		!ReadI32(data, offset, &mech->slot) ||
+		!ReadI32(data, offset, &mech->stock)) {
+		return false;
+	}
+	mech->current = current != 0;
+	return true;
+}
+
+void AppendShop(std::string &data, const LiveShop &shop) {
+	AppendU32(data, shop.open ? 1u : 0u);
+	AppendString(data, shop.town);
+	AppendI32(data, shop.stage);
+	AppendU32(data, static_cast<std::uint32_t>(shop.items.size()));
+	for (const LiveShopItem &item : shop.items) {
+		AppendString(data, item.name);
+		AppendI32(data, item.price);
+		AppendI32(data, item.sell_price);
+		AppendI32(data, item.param1);
+		AppendI32(data, item.param2);
+		AppendI32(data, item.stock);
+	}
+	auto append_mechs = [&data](const std::vector<LiveShopMech> &mechs) {
+		AppendU32(data, static_cast<std::uint32_t>(mechs.size()));
+		for (const LiveShopMech &mech : mechs) {
+			AppendShopMech(data, mech);
+		}
+	};
+	append_mechs(shop.mechs);
+	append_mechs(shop.owned_mechs);
+	AppendU32(data, shop.revision);
+}
+
+bool ReadShop(std::string_view data, std::size_t *offset, LiveShop *shop) {
+	std::uint32_t open = 0;
+	if (!ReadU32(data, offset, &open) || open > 1) {
+		return false;
+	}
+	shop->open = open != 0;
+	if (!ReadString(data, offset, &shop->town) || !ReadI32(data, offset, &shop->stage)) {
+		return false;
+	}
+
+	std::uint32_t item_count = 0;
+	if (!ReadU32(data, offset, &item_count) || item_count > kMaxShopSaveEntries) {
+		return false;
+	}
+	shop->items.clear();
+	shop->items.reserve(item_count);
+	for (std::uint32_t i = 0; i < item_count; ++i) {
+		LiveShopItem item;
+		if (!ReadString(data, offset, &item.name) ||
+			!ReadI32(data, offset, &item.price) ||
+			!ReadI32(data, offset, &item.sell_price) ||
+			!ReadI32(data, offset, &item.param1) ||
+			!ReadI32(data, offset, &item.param2) ||
+			!ReadI32(data, offset, &item.stock)) {
+			return false;
+		}
+		shop->items.push_back(std::move(item));
+	}
+
+	auto read_mechs = [data, offset](std::vector<LiveShopMech> *mechs) {
+		std::uint32_t count = 0;
+		if (!ReadU32(data, offset, &count) || count > kMaxShopSaveEntries) {
+			return false;
+		}
+		mechs->clear();
+		mechs->reserve(count);
+		for (std::uint32_t i = 0; i < count; ++i) {
+			LiveShopMech mech;
+			if (!ReadShopMech(data, offset, &mech)) {
+				return false;
+			}
+			mechs->push_back(std::move(mech));
+		}
+		return true;
+	};
+	if (!read_mechs(&shop->mechs) || !read_mechs(&shop->owned_mechs)) {
+		return false;
+	}
+	return ReadU32(data, offset, &shop->revision);
+}
+
 LiveScriptSession *SessionFromUpvalue(lua_State *L) {
 	return static_cast<LiveScriptSession *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
@@ -132,6 +268,134 @@ int LuaGameActors(lua_State *L) {
 		PushActorTable(L, actor.second);
 		lua_seti(L, -2, position++);
 	}
+	return 1;
+}
+
+int LuaGameFind(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+
+	struct Filter {
+		std::string kind;
+		std::string world;
+		std::string town;
+		bool has_kind = false;
+		bool has_world = false;
+		bool has_town = false;
+		bool has_x = false;
+		bool has_y = false;
+		bool has_radius = false;
+		lua_Integer x = 0;
+		lua_Integer y = 0;
+		lua_Integer radius = 0;
+		lua_Integer limit = -1;
+		bool has_limit = false;
+	} filter;
+
+	if (!lua_isnoneornil(L, 1)) {
+		luaL_checktype(L, 1, LUA_TTABLE);
+		lua_pushnil(L);
+		while (lua_next(L, 1) != 0) {
+			if (lua_type(L, -2) != LUA_TSTRING) {
+				lua_pop(L, 2);
+				return luaL_error(L, "vangers.game.find filter keys must be strings");
+			}
+			const std::string key = lua_tostring(L, -2);
+			if (key == "kind" || key == "world" || key == "town") {
+				std::size_t length = 0;
+				const char *value = luaL_checklstring(L, -1, &length);
+				if (key == "kind") {
+					filter.kind.assign(value, length);
+					filter.has_kind = true;
+				} else if (key == "world") {
+					filter.world.assign(value, length);
+					filter.has_world = true;
+				} else {
+					filter.town.assign(value, length);
+					filter.has_town = true;
+				}
+			} else if (key == "x" || key == "y" || key == "radius") {
+				const lua_Integer value = luaL_checkinteger(L, -1);
+				if (key == "x") {
+					filter.x = value;
+					filter.has_x = true;
+				} else if (key == "y") {
+					filter.y = value;
+					filter.has_y = true;
+				} else {
+					filter.radius = value;
+					filter.has_radius = true;
+				}
+			} else if (key == "limit") {
+				filter.limit = luaL_checkinteger(L, -1);
+				filter.has_limit = true;
+			} else {
+				lua_pop(L, 2);
+				return luaL_error(L, "unknown vangers.game.find filter key: %s", key.c_str());
+			}
+			lua_pop(L, 1);
+		}
+	}
+
+	const bool any_coordinate = filter.has_x || filter.has_y || filter.has_radius;
+	if (any_coordinate && !(filter.has_x && filter.has_y && filter.has_radius)) {
+		return luaL_error(L, "radius query needs x, y and radius");
+	}
+	if (filter.has_limit && (filter.limit < 0 || filter.limit > 1000000)) {
+		return luaL_error(L, "query limit must be 0..1000000");
+	}
+	if (filter.has_radius && (filter.radius < 0 || filter.radius > 0x7fffffffLL)) {
+		return luaL_error(L, "query radius must be 0..2^31-1");
+	}
+
+	const std::int64_t x = static_cast<std::int64_t>(filter.x);
+	const std::int64_t y = static_cast<std::int64_t>(filter.y);
+	const std::int64_t radius = static_cast<std::int64_t>(filter.radius);
+	const std::int64_t radius_squared = radius * radius;
+
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const auto &entry : session->Actors()) {
+		const core::ActorState &actor = entry.second;
+		if (filter.has_kind && actor.kind != filter.kind) {
+			continue;
+		}
+		if (filter.has_world && actor.world != filter.world) {
+			continue;
+		}
+		if (filter.has_town && actor.town != filter.town) {
+			continue;
+		}
+		if (any_coordinate) {
+			const std::int64_t dx = static_cast<std::int64_t>(actor.x) - x;
+			const std::int64_t dy = static_cast<std::int64_t>(actor.y) - y;
+			if (dx * dx + dy * dy > radius_squared) {
+				continue;
+			}
+		}
+		if (filter.has_limit && position > filter.limit) {
+			break;
+		}
+		PushActorTable(L, actor);
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaGamePlayer(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	for (const auto &entry : session->Actors()) {
+		if (entry.second.kind == "player") {
+			PushActorTable(L, entry.second);
+			return 1;
+		}
+	}
+	lua_pushnil(L);
 	return 1;
 }
 
@@ -911,11 +1175,13 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	std::string streams;
 	std::string runtime;
 	std::string metadata;
+	std::string shop;
 	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error) ||
 		!engine_.SaveRuntimeState(&runtime, error) ||
 		!engine_.SaveReplayMetadata(&metadata, error)) {
 		return false;
 	}
+	AppendShop(shop, shop_);
 
 	data->clear();
 	AppendU32(*data, static_cast<std::uint32_t>(values.size()));
@@ -926,6 +1192,8 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	data->append(runtime);
 	AppendU32(*data, static_cast<std::uint32_t>(metadata.size()));
 	data->append(metadata);
+	AppendU32(*data, static_cast<std::uint32_t>(shop.size()));
+	data->append(shop);
 	return true;
 }
 
@@ -985,6 +1253,27 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		metadata = data.substr(offset, metadata_size);
 		offset += metadata_size;
 	}
+
+	LiveShop saved_shop;
+	if (offset < data.size()) {
+		std::uint32_t shop_size = 0;
+		if (!ReadU32(data, &offset, &shop_size) || shop_size > data.size() - offset) {
+			if (error != nullptr) {
+				*error = "live script state is truncated";
+			}
+			return false;
+		}
+		const std::string_view shop_data = data.substr(offset, shop_size);
+		offset += shop_size;
+		std::size_t shop_offset = 0;
+		if (!ReadShop(shop_data, &shop_offset, &saved_shop) ||
+			shop_offset != shop_data.size()) {
+			if (error != nullptr) {
+				*error = "live shop state is invalid";
+			}
+			return false;
+		}
+	}
 	if (offset != data.size()) {
 		if (error != nullptr) {
 			*error = "live script state has trailing data";
@@ -1015,6 +1304,7 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 			return false;
 		}
 	}
+	shop_ = std::move(saved_shop);
 	return true;
 }
 
@@ -1232,6 +1522,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameActors, 1);
 	lua_setfield(L, -2, "actors");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameFind, 1);
+	lua_setfield(L, -2, "find");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGamePlayer, 1);
+	lua_setfield(L, -2, "player");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameNeighbors, 1);

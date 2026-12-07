@@ -64,6 +64,39 @@ bool Load(
 	return loaded;
 }
 
+std::uint32_t ReadLE32(const std::string &data, std::size_t offset) {
+	std::uint32_t value = 0;
+	for (int i = 0; i < 4; ++i) {
+		value |= static_cast<std::uint32_t>(
+					 static_cast<unsigned char>(data[offset + i])
+				 )
+				 << (8 * i);
+	}
+	return value;
+}
+
+// Drops the trailing section of a live state, producing the previous on-disk
+// shape used before shop snapshots were added.
+std::string StripLastSection(const std::string &data) {
+	std::size_t offset = 0;
+	std::size_t previous_end = 0;
+	std::size_t last_end = 0;
+	while (data.size() - offset >= 4) {
+		const std::uint32_t size = ReadLE32(data, offset);
+		const std::size_t start = offset + 4;
+		if (size > data.size() - start) {
+			return data;
+		}
+		previous_end = last_end;
+		last_end = start + size;
+		offset = last_end;
+	}
+	if (offset != data.size() || previous_end == 0) {
+		return data;
+	}
+	return data.substr(0, previous_end);
+}
+
 } // namespace
 
 int main() {
@@ -578,6 +611,26 @@ int main() {
 	);
 	Check(restored.LoadScriptState(script_state, &error), "load live script state", error);
 	Check(
+		NumberIs(restored.Engine(), "vangers.game.shop().open and 1 or 0", 1),
+		"restored live shop is open"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.game.shop().town == 'TestTown' and 1 or 0", 1),
+		"restored live shop town"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.game.shop().items[1].price", 100),
+		"restored live shop item price"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.game.shop().mechs[1].stock", 2),
+		"restored live shop mech stock"
+	);
+	Check(
+		NumberIs(restored.Engine(), "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
+		"restored live shop owned mech"
+	);
+	Check(
 		NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20),
 		"restored live tick"
 	);
@@ -625,6 +678,25 @@ int main() {
 		NumberIs(restored.Engine(), "persisted_timer_ticks", 1),
 		"restored live timer fires on schedule"
 	);
+
+	// Saves written before the shop section existed still load; the restored
+	// shop starts closed until the next tick republishes legacy state.
+	LiveScriptSession legacy_shape(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	Check(legacy_shape.Initialize(&error), "initialize legacy-shape session", error);
+	Check(
+		legacy_shape.LoadScriptState(StripLastSection(script_state), &error),
+		"load pre-shop live state",
+		error
+	);
+	Check(
+		NumberIs(legacy_shape.Engine(), "vangers.save.get('live_tick')", 20),
+		"pre-shop live state keeps values"
+	);
+	Check(
+		NumberIs(legacy_shape.Engine(), "vangers.game.shop().open and 1 or 0", 0),
+		"pre-shop live state has no shop snapshot"
+	);
+	legacy_shape.Shutdown();
 
 	error.clear();
 	Check(!restored.LoadScriptState("not a live state", &error), "bad live state fails");
@@ -694,6 +766,7 @@ int main() {
 	core::ActorState n2 = n1;
 	n2.id = 11;
 	n2.name = "N2";
+	n2.kind = "player";
 	n2.x = 103;
 	n2.y = 104;
 	core::ActorState n3 = n1;
@@ -762,6 +835,77 @@ int main() {
 	Check(
 		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 0)", 1),
 		"neighbor zero radius includes same point"
+	);
+
+	// General query layer: exact filters, optional radius and limit.
+	Check(NumberIs(neighbor_engine, "#vangers.game.find()", 6), "find all actors");
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'player' })", 1),
+		"find by kind"
+	);
+	Check(
+		NumberIs(neighbor_engine, "vangers.game.find({ kind = 'player' })[1].id", 11),
+		"find player id"
+	);
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.find({ world = 'TestWorld' })", 5),
+		"find by world"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"#vangers.game.find({ world = 'TestWorld', x = 100, y = 100, radius = 10 })",
+			4
+		),
+		"find radius and world"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"#vangers.game.find({ world = 'TestWorld', x = 100, y = 100, radius = 9 })",
+			3
+		),
+		"find radius excludes boundary"
+	);
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.find({ limit = 2 })", 2),
+		"find limit"
+	);
+	Check(
+		NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'missing' })", 0),
+		"find empty result"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"vangers.game.player() and vangers.game.player().id == 11 and 1 or 0",
+			1
+		),
+		"player snapshot"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"(pcall(vangers.game.find, { kindd = 'x' }) and 1 or 0)",
+			0
+		),
+		"find rejects unknown filter keys"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"(pcall(vangers.game.find, { x = 1, y = 2 }) and 1 or 0)",
+			0
+		),
+		"find rejects incomplete radius"
+	);
+	Check(
+		NumberIs(
+			neighbor_engine,
+			"(pcall(vangers.game.find, { limit = -1 }) and 1 or 0)",
+			0
+		),
+		"find rejects negative limit"
 	);
 	neighbors_session.Shutdown();
 

@@ -11,6 +11,14 @@
 
 namespace vangers::script {
 
+struct ScriptModInfo {
+	std::string name;
+	std::string entry;
+	int api_version = 1;
+	bool enabled = true;
+	std::vector<std::string> dependencies;
+};
+
 // Thin orchestration layer above ScriptEngine: resolves scripts inside a
 // trusted root, keeps track of loaded files and drives the per-tick scheduler.
 class ScriptHost {
@@ -34,21 +42,36 @@ class ScriptHost {
 	// reported from cache until EnableModule retries it.
 	bool RequireModule(std::string_view name, std::string *error = nullptr);
 
-	// Safe module control. DisableModule rejects future loads but refuses to
-	// disable a module that is already loaded, because its callbacks and timers
-	// cannot be removed safely. EnableModule clears a failure/disabled mark and
-	// allows the next require to retry.
+	// Safe module control. DisableModule removes a loaded module's event
+	// subscriptions and timers, releases its environment and rejects future
+	// loads; other modules keep running. It also clears failure/disabled marks
+	// for the module. EnableModule clears the marks and allows the next
+	// require to load the module again from scratch.
 	bool DisableModule(std::string_view name, std::string *error = nullptr);
 	bool EnableModule(std::string_view name, std::string *error = nullptr);
 	const std::unordered_map<std::string, std::string> &FailedModules() const noexcept {
 		return failed_modules_;
 	}
 
+	// Pushes the value returned by a loaded module onto the Lua stack. Returns
+	// false and pushes nothing when the module has no cached value.
+	bool PushModuleValue(std::string_view name);
+
 	// Deterministic text manifest:
 	//   name path [dependency...]
 	// Entries load in file order after their dependencies. Blank lines and
 	// `#` comments are ignored.
 	bool LoadManifest(std::string_view relative_path, std::string *error = nullptr);
+
+	// Discovers `<directory>/<mod>/mod.toml` manifests, validates name, entry,
+	// API version and optional dependencies/enabled flag, then loads enabled
+	// mods in deterministic dependency order through RequireModule. Structural
+	// errors reject the whole directory before anything executes; a module that
+	// fails at runtime is cached and does not stop the remaining mods.
+	bool LoadMods(std::string_view relative_directory, std::string *error = nullptr);
+	const std::vector<ScriptModInfo> &Mods() const noexcept {
+		return mods_;
+	}
 
 	const std::string &Root() const noexcept;
 	const std::vector<std::string> &Loaded() const noexcept;
@@ -69,8 +92,10 @@ class ScriptHost {
 	std::vector<std::string> loaded_modules_;
 	std::vector<std::string> loading_modules_;
 	std::unordered_map<std::string, std::string> module_paths_;
+	std::unordered_map<std::string, std::string> module_files_;
 	std::unordered_map<std::string, std::string> failed_modules_;
 	std::unordered_map<std::string, bool> disabled_modules_;
+	std::vector<ScriptModInfo> mods_;
 	bool require_installed_ = false;
 };
 

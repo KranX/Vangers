@@ -1,8 +1,9 @@
 # Modding and extension guide
 
-Status: current extension surface. The runtime already loads trusted Lua
-modules; per-mod isolated environments and `mod.toml` discovery are planned
-and are tracked separately in `checklist.md` (`MOD-02`..`MOD-06`).
+Status: current extension surface. The runtime loads trusted Lua modules in
+isolated environments and discovers `mods/<name>/mod.toml` manifests; signing
+and content definitions are planned and tracked separately in `checklist.md`
+(`MOD-04`..`MOD-06`).
 
 ## 1. What a mod can do today
 
@@ -23,22 +24,31 @@ and network transport stay in C++.
 
 ```text
 mods/<name>/
-  mod.toml          # planned manifest; not loaded yet
-  init.lua          # module entry point
+  mod.toml          # manifest loaded by ScriptHost::LoadMods
+  init.lua          # module entry point (the `entry` field)
   rules/*.lua       # pure decision helpers
   data/*.lua        # read-only content tables
   tests/*.lua       # optional authored scenarios
 ```
 
-Until the manifest loader lands, register the entry module through the host
-manifest:
+`mod.toml` fields:
 
-```text
-mod.example.init
+```toml
+name = "example"                 # must match the directory name
+entry = "mods/example/init.lua" # path relative to the trusted script root
+api = 1                          # optional, defaults to 1
+enabled = true                   # optional, defaults to true
+depends = ["shared"]             # optional deterministic load order
 ```
 
-and load it with `vangers.require("mod.example.init")`. Dotted module names map
-to rooted `.lua` paths unless a host manifest registered an explicit path.
+`ScriptHost::LoadMods("mods")` validates every manifest before executing
+anything, then loads enabled mods in dependency order through
+`vangers.require`. A module that fails at runtime is cached and reported, while
+the remaining mods keep loading.
+
+Until the content pipeline lands, modules are still addressed by dotted name
+or the explicit `entry` path from the manifest. Dotted module names map to
+rooted `.lua` paths unless a host manifest registered an explicit path.
 
 ## 3. Entry point
 
@@ -70,10 +80,16 @@ and timers, then re-run files.
 - Check `vangers.api_version` before using newer helpers.
 - Do not replace host modules or write into `vangers.data`.
 
-`ScriptHost::DisableModule` refuses to disable an already loaded module because
-its callbacks and timers cannot be removed safely. Plan configuration changes
-for a controlled reload or the next session. Failed module loads are cached and
-reported until `EnableModule` retries them.
+`ScriptHost::DisableModule` safely removes a loaded module's event
+subscriptions and timers, then rejects future requires until `EnableModule`.
+A module that fails while loading has its partial registrations removed the
+same way, so a broken mod cannot keep firing callbacks. Other modules are not
+affected and keep their own subscriptions.
+
+Each module runs in a fresh environment that reads through to the global
+table. Assigning a global inside a module stores it in that module's
+environment, so modules must share state through `vangers.*` tables or the
+value returned by `require`.
 
 ## 5. Testing
 

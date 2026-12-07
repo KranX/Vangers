@@ -461,7 +461,7 @@ void uvsLiveScriptingSave(XStream &stream) {
 	}
 
 	stream.write("VLS1", 4);
-	stream < int(1);
+	stream < int(2);
 	stream < int(static_cast<int>(state.size()));
 	if (!state.empty()) {
 		stream.write(state.data(), static_cast<unsigned long>(state.size()));
@@ -484,7 +484,7 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	int size = 0;
 	stream.read(version);
 	stream.read(size);
-	if (version != 1 || size < 0 || size > 8 * 1024 * 1024) {
+	if ((version != 1 && version != 2) || size < 0 || size > 8 * 1024 * 1024) {
 		return;
 	}
 

@@ -66,6 +66,8 @@ snapshot and cannot mutate state in the middle of its own event dispatch.
 ```lua
 local player = vangers.game.get(1)
 local actors = vangers.game.actors()
+local nearby = vangers.game.find({ world = "Podish", x = 100, y = 200, radius = 512 })
+local current_player = vangers.game.player()
 local tick = vangers.game.tick()
 local shop = vangers.game.shop()
 -- shop.open, shop.town

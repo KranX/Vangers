@@ -22,7 +22,7 @@ target:
 | `vangers.save` | done | `VSS1` v1, deterministic binary state |
 | Handles and command buffer | done | generation-checked handles; generic validated `vangers.commands` over host queues |
 | `ScriptHost` | done | trusted root, deterministic `vangers.require` and manifests, reload clears callbacks/timers |
-| Module loader | done | `vangers.require`, cache, cycle detection and text manifests; no per-mod environment |
+| Module loader | done | `vangers.require`, cache, cycle detection, per-module environments, module return values and text manifests |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
 | Shared RNG and replay | partial | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; shop price/stock call order mapped; other domains still C++ order |
@@ -35,7 +35,7 @@ target:
 | Live movement/travel | partial | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; arbitrary off-screen waypoints are a post-migration feature (ADR-0002) |
 | Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
-| Live script persistence | done | `VLS1` save-table + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; fresh VM restores all three |
+| Live script persistence | done | `VLS1` v2 save-table + shop snapshot + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; v1 blobs and fresh VMs restore without a shop snapshot |
 | AI, combat rules, quests, dialogs, UI | partial | shadow/replay rules for AI, combat, quests and dialog selection; UI flows planned |
 | Mods/manifests | not started | no runtime mod loader |
 | Profiler/console | not started | C++ `ScriptStats` only |
@@ -64,6 +64,8 @@ gun fire/ammo, gun fire/wait phases, Terminator/BEEBBANOZA gates, gun-device
 timers/DeviceOut/function expiry, nearest-target scan, insect spawn/touch,
 jump-ball quant/touch gating, function active phase, beeb colors, energy regen,
 sensor randomize/luck/update gates, weapon range, shell/mole upkeep, vanger
+and an authored Lua rule suite in `scripts/tests` covering core, rules,
+universe, dialogs and AI modules.
 collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
 death effects, mech sale selection, harvest cleanup, escave departure,
 destroy-phase effect intents, exit
@@ -89,7 +91,8 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable and docs exist; general snapshots and per-module isolation are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable, per-module environments and runtime
+callback removal, and docs exist; general snapshots are missing |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; no full assortment generation, steal/delivery UI, quest state machines or UI |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -100,9 +103,7 @@ section 8. Status is relative to this branch, not to the estimate.
 
 The current API is not yet the target `Host API v1`:
 
-- no general `vangers.world`/`entity`/`player` query surface;
-- no per-mod environment, versioned manifest or API compatibility checks;
-- no per-module isolation and safe disable policy;
+- no full versioned manifest or API compatibility checks;
 - no full live/headless save parity for every domain.
 
 Those are API work, not gameplay content.
@@ -142,9 +143,9 @@ The following must land before the target domain modules can be written
 cleanly. Without them, domains will either depend on host-specific APIs or
 recreate them:
 
-1. **Module loader.** `vangers.require` and text manifests now provide
-   deterministic dependency order; per-module environments and versioned
-   manifests remain.
+1. **Module loader.** `vangers.require`, text manifests and per-module
+   environments now provide deterministic dependency order and isolation;
+   versioned manifests remain.
 2. **Phase scheduler.** `pre_tick`, `entity.tick`, `world.tick`, `post_tick` with
    per-phase command application and a C++-only `frame`; post-tick side-effect
    intents remain.
@@ -160,9 +161,9 @@ recreate them:
    and timer state where needed, and replay metadata (API version, script
    hash, seed).
 7. **Diagnostics and mod isolation.** Profiler/console and diagnostics exist;
-   `ScriptHost` caches failed modules and supports `DisableModule`/`EnableModule`.
-   Per-module environments, runtime callback removal and API compatibility
-   checks remain.
+   `ScriptHost` runs modules in isolated environments and `DisableModule`
+   removes their callbacks/timers safely. Versioned/API compatibility checks
+   remain.
 8. **Migration controls.** `--scripting=off|shadow|on` and
    `--script-domain=items,trade` are implemented in `core::ScriptingConfig` and
    applied by the live bridge. Supported domains are `items`, `trade`,
@@ -229,10 +230,11 @@ accepted behavior change must update golden tests explicitly.
   timers/subscriptions), `VRM1` (API/source hash/tick metadata), `VHLS1`
   (headless world+script+RNG+runtime+metadata bundle) and `VANGERS_HEADLESS 5`
   (harness world) are current formats, not the final full-game save schema.
-- Live script persistence appends an optional `VLS1` v1 blob after the normal
-  save sections. It carries `VSS1` values, a `VRS1` RNG stream snapshot and a
-  `VTS1` named runtime state. Old saves without the runtime section load
-  normally; the next live tick rebuilds the VM and restores them.
+- Live script persistence appends an optional `VLS1` v2 blob after the normal
+  save sections. It carries `VSS1` values, a `VRS1` RNG stream snapshot, a
+  `VTS1` named runtime state and a shop snapshot (town, stage, items, mechs,
+  owned mechs, revision). v1 blobs without the shop section still load; the
+  next live tick republishes the legacy shop.
 - Save state should include only what is needed for gameplay, not caches,
   per-tick snapshots or live actor ids.
 

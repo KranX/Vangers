@@ -1682,3 +1682,13 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - [x] `DLG-02`: `diagen.apply_command` evaluates all dialog CMD state/action effects with shadow coverage.
 - [x] `TEST-11`: CTest CI workflows include the migration branch.
+
+- [x] `RT-19`: modules execute in isolated environments and `DisableModule`/failed loads remove only their own event subscriptions and timers; module return values feed `vangers.require`.`n
+- [x] `ECO-14`: full-game `VLS1` v2 saves include the live shop snapshot (items, mechs, owned mechs, stage, revision); v1 blobs load with an empty shop and tests cover both paths.`n
+- [x] `TEST-05`: authored Lua unit suite in `scripts/tests` with a harness and core/rules/universe/dialogs/AI domain files, run by `script_lua_rules`.`n
+- [x] `NET-04`: `script_net_desync` detects the first divergent tick from an external state difference and proves a peer resumed from a saved state reconverges with the reference run; duplicate-session hashes remain covered by `script_live_replay`.
+
+- [x] `RT-15`: live `vangers.game.find`/`player` add filtered kind/world/town/radius/limit queries with validation; `script_live_session` covers results and error paths.
+
+- [x] `MOD-02`: `ScriptHost::LoadMods` discovers `mods/<name>/mod.toml` with name/entry/api/depends/enabled, validates structurally before load, and loads enabled mods in dependency order.
+- [x] `MOD-03`: per-mod environments and safe disable are covered by `ExecuteFileIsolated`/`DisableModule` and the mod loader tests.

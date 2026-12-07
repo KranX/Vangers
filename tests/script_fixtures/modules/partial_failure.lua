@@ -1,0 +1,7 @@
+vangers.events.on("partial_ping", function()
+	error("partial subscription must be removed")
+end)
+vangers.timer.every(5, function()
+	error("partial timer must be removed")
+end, "partial_timer")
+error("partial failure fixture")

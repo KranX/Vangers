@@ -176,6 +176,11 @@ monotonic `uint32` id from a process-local counter:
 
 `vangers.game.get(id)` returns a fresh table or `nil`.
 `vangers.game.actors()` returns a 1-based array in ascending id order.
+`vangers.game.find(filter)` filters that array. Supported filter fields are
+`kind`, `world`, `town`, `x`/`y`/`radius` (all three together) and `limit`.
+Unknown keys, incomplete radius filters and negative limits are errors; results
+keep ascending id order. `vangers.game.player()` returns the first actor with
+`kind == "player"`, or `nil`.
 `vangers.game.neighbors(id, radius)` returns a 1-based array of actor tables in
 the same world at Euclidean distance `<= radius`, ordered by distance then id.
 The source actor is excluded, and each row carries an extra `distance` field

@@ -31,8 +31,8 @@ The current API spec is intentionally narrower than the target. In particular,
 the current runtime has no general `vangers.world`, `vangers.entity`,
 `vangers.ai`, `vangers.quests`, `vangers.ui`, `vangers.audio`, `vangers.fx` or
 `vangers.net` modules. Those are target work, not hidden current features. The
-deterministic `vangers.require` loader and text manifests exist, but per-module
-isolation and versioned manifests do not.
+deterministic `vangers.require` loader and text manifests exist, and each module
+runs in its own environment, but versioned manifests do not.
 
 Implemented coverage is split across the as-built documents:
 
@@ -148,12 +148,12 @@ paths plus dependency ordering. `package`, directory scanning and implicit
 
 What is still missing for the target layout:
 
-- per-module environments and safe disable on error;
 - versioned manifests and API compatibility/deprecation checks;
 - mod signing/trust policy.
 
-Until then, scripts extend the global `vangers` table and modules share one
-environment.
+Each module runs in its own environment and may return a value through
+`vangers.require`; `ScriptHost::DisableModule` removes the module's event
+subscriptions and timers and leaves other modules running.
 
 ### 4.2 Capability gaps behind the module names
 
@@ -227,17 +227,17 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Area | Target | Current | Gap | Phase |
 | --- | --- | --- | --- | --- |
 | Lua runtime | Lua 5.4.8, sandbox, limits | implemented | none for current API | 0/1 |
-| File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.require` cache/cycles and text manifests | per-module environments and versioned manifests | 1/2 |
+| File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.require` cache/cycles, per-module environments, text manifests and TOML `mod.toml` discovery | versioned manifests | 1/2 |
 | Tick phases | `pre_tick`/`tick`/`post_tick` | `pre_tick` + entity/world events + `post_tick`; live typed command/trade events | post-tick side-effect intents and UI/quest event domains | 2 |
 | Migration controls | off/shadow/on and domain gates | `core::ScriptingConfig` parses CLI/env; the live bridge applies shadow mode and command-domain gates | config file and per-module gating | 2 |
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
 | Snapshots | consistent read-only domain views | live/headless actor, shop and player snapshots plus neighbor queries | quest/UI views | 2-6 |
 | Commands | generic validated command queue | `vangers.commands` batch/validation/results over item/trade/stage/resource/movement host commands | domain command types | 2-5 |
-| Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + `VRS1` RNG + `VTS1` named runtime state in headless `VHLS1` and live `VLS1` | automatic migration application | 2/4 |
+| Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + `VRS1` RNG + `VTS1` named runtime state and a shop snapshot in headless `VHLS1` and live `VLS1` v2 | automatic migration application | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; `VRM1` API/source-hash/tick metadata; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
 | Diagnostics | profiler, trace, console, metrics | `ScriptStats` + `vangers.diagnostics` stats/eval and Lua profile/counter/metric helpers | external telemetry and remote console | 2 |
-| Mods | manifests, per-mod isolation, disable on error | `ScriptHost` caches failed modules and supports disable/enable; loaded modules cannot be disabled safely | per-module environments, runtime callback removal, mod loader and API compatibility checks | 6/7 |
+| Mods | manifests, per-mod isolation, disable on error | `ScriptHost::LoadMods` reads `mod.toml`, runs mods in isolated environments and disables loaded/failed modules by removing their callbacks/timers | API compatibility checks and signing | 6/7 |
 | Platform/CI | Windows/Linux/macOS/Android/Emscripten | Windows MSYS2/MSVC verified in this workspace | Linux/macOS/Android/Emscripten smoke | 1/7 |
 | Legacy DSL | frozen and removed after conversion | frozen; still present | conversion and deletion | 6 |
 
@@ -748,7 +748,8 @@ Lua rules may eventually validate server-side through `mlua`.
 **Current:** live mutations are rejected when `NetworkON` is set; there is no
 script network API.
 
-**Missing:** high-level action API, server-side rule validation, desync tests.
+**Missing:** high-level action API and server-side rule validation; state-hash
+desync detection and save/load reconvergence are covered by tests.
 
 **Status:** `planned`, optional after the main migration. Protocol 6 is not
 changed by this project.
@@ -761,7 +762,8 @@ changed by this project.
 
 - read-only `.prm` loading in `GameData`;
 - no TOML/Lua content pipeline;
-- no mod manifests, per-mod isolation or runtime mod loading.
+- text module manifests exist and `mods/<name>/mod.toml` mod discovery works;
+  per-module isolation and safe disable work; no TOML content pipeline.
 
 **Target:**
 
@@ -772,7 +774,8 @@ changed by this project.
 - a mod can add an item, quest or screen without rebuilding the game;
 - API/version checks and safe disable on mod errors.
 
-**Missing:** all of the above.
+**Missing:** TOML/Lua content pipeline and API compatibility checks; mod
+manifests, per-module isolation and safe disable are done.
 
 **Status:** `partial` for read-only data, `planned` for content/mod pipeline.
 **Phase:** 4-7.
@@ -845,7 +848,8 @@ socket API.
 | Status | Areas |
 | --- | --- |
 | `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
-  `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness |
+  `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
+  authored `scripts/tests` Lua rule suite |
 | `partial` | Host API v1, module loading, tick phases, persistence schema, replay, legacy call-order coverage beyond shop price/stock, rules/data, universe transitions, economy/quests (tabutask, cult-game, rating, theft, world item and shop offer helpers), player/combat snapshots including sensor/door helpers, live bridge, platform CI |
 | `planned` | AI, full combat/devices/sensors, quests, dialogs, UI flows, session/RTO decisions, effects/audio intents, network actions, gameplay event catalog, mods, legacy DSL removal |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |

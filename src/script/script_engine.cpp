@@ -35,6 +35,7 @@ struct EngineState {
 	struct Subscription {
 		int reference = LUA_NOREF;
 		std::string name;
+		std::string owner;
 	};
 
 	std::unordered_map<std::string, std::vector<Subscription>> subscriptions;
@@ -45,6 +46,7 @@ struct EngineState {
 		int reference = LUA_NOREF;
 		bool repeating = false;
 		std::string name;
+		std::string owner;
 	};
 
 	struct PendingTimer {
@@ -60,6 +62,12 @@ struct EngineState {
 	std::unordered_map<std::string, std::uint32_t> rng_streams;
 	std::unordered_map<std::string, std::uint32_t> legacy_rng_streams;
 	std::map<std::string, std::uint64_t> source_files;
+
+	// Current module owner while a module chunk or callback runs. Empty for
+	// host scripts loaded with Load()/LoadFile().
+	std::string current_owner;
+	std::unordered_map<std::string, int> module_envs;
+	std::unordered_map<std::string, int> module_values;
 };
 
 constexpr std::uint64_t kFnvOffset = 1469598103934665603ULL;
@@ -254,7 +262,9 @@ int EventOn(lua_State *L) {
 		subscription_name.assign(raw_subscription_name, subscription_name_length);
 	}
 	state->subscriptions[std::string(name, length)].push_back(
-		EngineState::Subscription{reference, std::move(subscription_name)}
+		EngineState::Subscription{
+			reference, std::move(subscription_name), state->current_owner
+		}
 	);
 	return 0;
 }
@@ -333,6 +343,7 @@ int AddTimer(lua_State *L, bool repeating) {
 	timer.interval = static_cast<std::uint64_t>(delay);
 	timer.reference = reference;
 	timer.repeating = repeating;
+	timer.owner = state->current_owner;
 	if (raw_timer_name != nullptr) {
 		timer.name.assign(raw_timer_name, timer_name_length);
 	}
@@ -1304,6 +1315,9 @@ void ScriptEngine::Shutdown() {
 	impl_->source_files.clear();
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
+	impl_->module_envs.clear();
+	impl_->module_values.clear();
+	impl_->current_owner.clear();
 	impl_->stats.memory_used = 0;
 }
 
@@ -1380,6 +1394,148 @@ bool ScriptEngine::ExecuteFileNested(const std::string &path, std::string *error
 
 bool ScriptEngine::ReloadFile(const std::string &path, std::string *error) {
 	return LoadFile(path, error);
+}
+
+bool ScriptEngine::ExecuteFileIsolated(
+	const std::string &path,
+	std::string_view module_name,
+	std::string *error
+) {
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+	if (module_name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+
+	std::string data;
+	if (!ReadTextFile(path, &data, error)) {
+		impl_->stats.errors++;
+		return false;
+	}
+
+	RecordSourceFile(impl_.get(), path, data);
+	lua_State *L = impl_->L;
+	const std::string name = "@" + path;
+	if (luaL_loadbufferx(L, data.data(), data.size(), name.c_str(), "t") != LUA_OK) {
+		SetErrorFromStack(L, error);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	// Replacing a module drops its previous runtime registrations and exports.
+	ClearModuleRuntime(module_name);
+
+	lua_newtable(L);
+	lua_newtable(L);
+	lua_pushglobaltable(L);
+	lua_setfield(L, -2, "__index");
+	lua_setmetatable(L, -2);
+	const int env_reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	lua_rawgeti(L, LUA_REGISTRYINDEX, env_reference);
+	if (lua_setupvalue(L, -2, 1) == nullptr) {
+		luaL_unref(L, LUA_REGISTRYINDEX, env_reference);
+		lua_pop(L, 1);
+		if (error != nullptr) {
+			*error = "module chunk has no environment upvalue";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+
+	impl_->module_envs[std::string(module_name)] = env_reference;
+
+	const std::string previous_owner = impl_->current_owner;
+	impl_->current_owner = std::string(module_name);
+	const int status = lua_pcall(L, 0, 1, 0);
+	impl_->current_owner = previous_owner;
+	if (status != LUA_OK) {
+		SetErrorFromStack(L, error);
+		ClearModuleRuntime(module_name);
+		impl_->stats.errors++;
+		return false;
+	}
+
+	if (lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		lua_pushboolean(L, 1);
+	}
+	impl_->module_values[std::string(module_name)] = luaL_ref(L, LUA_REGISTRYINDEX);
+	return true;
+}
+
+bool ScriptEngine::PushModuleValue(std::string_view module_name) {
+	const auto found = impl_->module_values.find(std::string(module_name));
+	if (found == impl_->module_values.end() || impl_->L == nullptr) {
+		return false;
+	}
+	lua_rawgeti(impl_->L, LUA_REGISTRYINDEX, found->second);
+	return true;
+}
+
+void ScriptEngine::ClearModuleRuntime(std::string_view module_name) {
+	if (module_name.empty()) {
+		return;
+	}
+	const std::string name(module_name);
+	lua_State *L = impl_->L;
+	if (L != nullptr) {
+		for (auto entry = impl_->subscriptions.begin(); entry != impl_->subscriptions.end();) {
+			std::vector<EngineState::Subscription> &subscriptions = entry->second;
+			subscriptions.erase(
+				std::remove_if(
+					subscriptions.begin(),
+					subscriptions.end(),
+					[&](const EngineState::Subscription &subscription) {
+						if (subscription.owner != name) {
+							return false;
+						}
+						luaL_unref(L, LUA_REGISTRYINDEX, subscription.reference);
+						return true;
+					}
+				),
+				subscriptions.end()
+			);
+			if (subscriptions.empty()) {
+				entry = impl_->subscriptions.erase(entry);
+			} else {
+				++entry;
+			}
+		}
+
+		for (auto entry = impl_->timers.begin(); entry != impl_->timers.end();) {
+			if (entry->second.owner != name) {
+				++entry;
+				continue;
+			}
+			luaL_unref(L, LUA_REGISTRYINDEX, entry->second.reference);
+			entry = impl_->timers.erase(entry);
+		}
+
+		const auto env = impl_->module_envs.find(name);
+		if (env != impl_->module_envs.end()) {
+			luaL_unref(L, LUA_REGISTRYINDEX, env->second);
+			impl_->module_envs.erase(env);
+		}
+		const auto value = impl_->module_values.find(name);
+		if (value != impl_->module_values.end()) {
+			luaL_unref(L, LUA_REGISTRYINDEX, value->second);
+			impl_->module_values.erase(value);
+		}
+		return;
+	}
+
+	impl_->subscriptions.clear();
+	impl_->timers.clear();
+	impl_->module_envs.erase(name);
+	impl_->module_values.erase(name);
 }
 
 bool ScriptEngine::Call(std::string_view function_name, std::string *error) {
@@ -1508,8 +1664,12 @@ bool ScriptEngine::DispatchEvent(std::string_view event_name, std::string *error
 		}
 
 		lua_pushvalue(L, event_index);
+		const std::string previous_owner = impl_->current_owner;
+		impl_->current_owner = subscription.owner;
 		std::string callback_error;
-		if (!ProtectedCall(1, 0, &callback_error)) {
+		const bool callback_ok = ProtectedCall(1, 0, &callback_error);
+		impl_->current_owner = previous_owner;
+		if (!callback_ok) {
 			all_ok = false;
 			if (first_error.empty()) {
 				first_error = callback_error;
@@ -1573,7 +1733,11 @@ bool ScriptEngine::UpdateTimers(std::uint64_t tick, std::string *error) {
 		}
 
 		std::string timer_error;
-		if (!ProtectedCall(0, 0, &timer_error)) {
+		const std::string previous_owner = impl_->current_owner;
+		impl_->current_owner = found->second.owner;
+		const bool timer_ok = ProtectedCall(0, 0, &timer_error);
+		impl_->current_owner = previous_owner;
+		if (!timer_ok) {
 			all_ok = false;
 			if (first_error.empty()) {
 				first_error = timer_error;

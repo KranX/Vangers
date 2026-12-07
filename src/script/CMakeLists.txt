@@ -16,4 +16,5 @@ TARGET_INCLUDE_DIRECTORIES(vangers_script PUBLIC
 TARGET_LINK_LIBRARIES(vangers_script PUBLIC
 	vangers_core
 	vangers_lua
+	toml11::toml11
 )

@@ -1206,4 +1206,42 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_gc_benchmark COMMAND script_gc_benchmark_test)
+
+	ADD_EXECUTABLE(script_lua_rules_test
+		script_lua_rules_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_lua_rules_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_lua_rules_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_lua_rules_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_lua_rules COMMAND script_lua_rules_test)
+
+	ADD_EXECUTABLE(script_net_desync_test
+		script_net_desync_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_net_desync_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_net_desync_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_net_desync_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_net_desync COMMAND script_net_desync_test)
 ENDIF()

@@ -81,6 +81,26 @@ class ScriptEngine {
 	// budget or hook. Used by the module loader from inside a host callback.
 	bool ExecuteFileNested(const std::string &path, std::string *error = nullptr);
 
+	// Executes a module file in a fresh environment whose reads fall back to
+	// the global table, so one module's globals do not leak into another.
+	// The chunk's return value (or `true` when it returns nothing) becomes the
+	// value returned by `vangers.require`. Event subscriptions and timers
+	// created while the chunk runs, or from its later callbacks, are tagged
+	// with `module_name` for ClearModuleRuntime.
+	bool ExecuteFileIsolated(
+		const std::string &path,
+		std::string_view module_name,
+		std::string *error = nullptr
+	);
+
+	// Pushes the cached module value onto the Lua stack. Returns false and
+	// pushes nothing when the module has no cached value.
+	bool PushModuleValue(std::string_view module_name);
+
+	// Removes event subscriptions and timers owned by `module_name`, then
+	// releases its environment and cached value. Other modules are unaffected.
+	void ClearModuleRuntime(std::string_view module_name);
+
 	// Re-executes a previously loaded file in the same VM. The file is read
 	// again, so this is suitable for development hot reload.
 	bool ReloadFile(const std::string &path, std::string *error = nullptr);

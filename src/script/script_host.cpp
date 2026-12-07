@@ -1,11 +1,14 @@
 #include "script_host.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+
+#include <toml.hpp>
 
 extern "C" {
 #include <lauxlib.h>
@@ -27,6 +30,9 @@ int HostRequire(lua_State *L) {
 	if (!host->RequireModule(std::string_view(name, length), &error)) {
 		lua_pushlstring(L, error.data(), error.size());
 		return lua_error(L);
+	}
+	if (host->PushModuleValue(std::string_view(name, length))) {
+		return 1;
 	}
 	lua_pushboolean(L, 1);
 	return 1;
@@ -186,7 +192,7 @@ bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
 
 	loading_modules_.push_back(name);
 	std::string load_error;
-	const bool loaded = engine_.ExecuteFileNested(resolved, &load_error);
+	const bool loaded = engine_.ExecuteFileIsolated(resolved, name, &load_error);
 	loading_modules_.pop_back();
 
 	if (!loaded) {
@@ -200,6 +206,7 @@ bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
 
 	failed_modules_.erase(name);
 	loaded_modules_.push_back(name);
+	module_files_[name] = resolved;
 	if (std::find(loaded_.begin(), loaded_.end(), resolved) == loaded_.end()) {
 		loaded_.push_back(resolved);
 	}
@@ -222,12 +229,21 @@ bool ScriptHost::DisableModule(std::string_view raw_name, std::string *error) {
 		}
 		return false;
 	}
-	if (std::find(loaded_modules_.begin(), loaded_modules_.end(), name) != loaded_modules_.end()) {
-		if (error != nullptr) {
-			*error = "module is already loaded and cannot be disabled: " + name;
+
+	const auto loaded = std::find(loaded_modules_.begin(), loaded_modules_.end(), name);
+	if (loaded != loaded_modules_.end()) {
+		engine_.ClearModuleRuntime(name);
+		loaded_modules_.erase(loaded);
+		const auto file = module_files_.find(name);
+		if (file != module_files_.end()) {
+			const auto path = std::find(loaded_.begin(), loaded_.end(), file->second);
+			if (path != loaded_.end()) {
+				loaded_.erase(path);
+			}
+			module_files_.erase(file);
 		}
-		return false;
 	}
+
 	failed_modules_.erase(name);
 	disabled_modules_[name] = true;
 	return true;
@@ -244,6 +260,14 @@ bool ScriptHost::EnableModule(std::string_view raw_name, std::string *error) {
 	disabled_modules_.erase(name);
 	failed_modules_.erase(name);
 	return true;
+}
+
+bool ScriptHost::PushModuleValue(std::string_view raw_name) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		return false;
+	}
+	return engine_.PushModuleValue(name);
 }
 
 bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error) {
@@ -406,6 +430,252 @@ bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error
 	return true;
 }
 
+bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *error) {
+	if (!require_installed_ && !InstallRequire(error)) {
+		return false;
+	}
+
+	std::string resolved;
+	if (!Resolve(relative_directory, &resolved, error)) {
+		return false;
+	}
+
+	std::error_code ec;
+	const std::filesystem::path mods_root(resolved);
+	if (!std::filesystem::is_directory(mods_root, ec)) {
+		if (error != nullptr) {
+			*error = "mod directory does not exist: " + resolved;
+		}
+		return false;
+	}
+
+	std::vector<std::filesystem::path> directories;
+	for (const auto &entry : std::filesystem::directory_iterator(mods_root, ec)) {
+		if (entry.is_directory()) {
+			directories.push_back(entry.path());
+		}
+	}
+	if (ec) {
+		if (error != nullptr) {
+			*error = "cannot read mod directory: " + ec.message();
+		}
+		return false;
+	}
+	std::sort(
+		directories.begin(),
+		directories.end(),
+		[](const std::filesystem::path &left, const std::filesystem::path &right) {
+			return left.filename().generic_string() < right.filename().generic_string();
+		}
+	);
+
+	struct ParsedMod {
+		ScriptModInfo info;
+		std::filesystem::path manifest;
+	};
+	std::vector<ParsedMod> parsed;
+	std::unordered_set<std::string> names;
+	for (const auto &directory : directories) {
+		const std::filesystem::path manifest = directory / "mod.toml";
+		if (!std::filesystem::is_regular_file(manifest, ec)) {
+			continue;
+		}
+
+		toml::value document;
+		try {
+			document = toml::parse(manifest.string());
+		} catch (const std::exception &exception) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": " + exception.what();
+			}
+			return false;
+		}
+		if (!document.is_table()) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": expected a table";
+			}
+			return false;
+		}
+		const toml::table &table = document.as_table();
+
+		const auto name_entry = table.find("name");
+		if (name_entry == table.end() || !name_entry->second.is_string() ||
+			name_entry->second.as_string().empty()) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": missing name";
+			}
+			return false;
+		}
+		const std::string name = name_entry->second.as_string();
+		const std::string directory_name = directory.filename().generic_string();
+		if (name != directory_name) {
+			if (error != nullptr) {
+				*error = "mod " + name + ": name must match directory " + directory_name;
+			}
+			return false;
+		}
+		if (!names.insert(name).second ||
+			std::any_of(mods_.begin(), mods_.end(), [&](const ScriptModInfo &mod) {
+				return mod.name == name;
+			})) {
+			if (error != nullptr) {
+				*error = "duplicate mod: " + name;
+			}
+			return false;
+		}
+
+		const auto entry_entry = table.find("entry");
+		if (entry_entry == table.end() || !entry_entry->second.is_string() ||
+			entry_entry->second.as_string().empty()) {
+			if (error != nullptr) {
+				*error = "mod " + name + ": missing entry";
+			}
+			return false;
+		}
+		std::string entry_resolved;
+		if (!Resolve(entry_entry->second.as_string(), &entry_resolved, error)) {
+			return false;
+		}
+
+		ScriptModInfo info;
+		info.name = name;
+		info.entry = entry_entry->second.as_string();
+		const auto api_entry = table.find("api");
+		if (api_entry != table.end()) {
+			if (!api_entry->second.is_integer()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": api must be an integer";
+				}
+				return false;
+			}
+			const std::int64_t api_value = api_entry->second.as_integer();
+			if (api_value < 1 || api_value > ScriptEngine::kApiVersion) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + " requires API " +
+							 std::to_string(api_value) + ", host has " +
+							 std::to_string(ScriptEngine::kApiVersion);
+				}
+				return false;
+			}
+			info.api_version = static_cast<int>(api_value);
+		}
+		const auto enabled_entry = table.find("enabled");
+		if (enabled_entry != table.end()) {
+			if (!enabled_entry->second.is_boolean()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": enabled must be a boolean";
+				}
+				return false;
+			}
+			info.enabled = enabled_entry->second.as_boolean();
+		}
+		const auto depends_entry = table.find("depends");
+		if (depends_entry != table.end()) {
+			if (!depends_entry->second.is_array()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": depends must be an array";
+				}
+				return false;
+			}
+			for (const toml::value &dependency : depends_entry->second.as_array()) {
+				if (!dependency.is_string() || dependency.as_string().empty()) {
+					if (error != nullptr) {
+						*error = "mod " + info.name + ": dependency names must be non-empty strings";
+					}
+					return false;
+				}
+				const std::string dependency_name = dependency.as_string();
+				if (std::find(
+						info.dependencies.begin(),
+						info.dependencies.end(),
+						dependency_name
+					) != info.dependencies.end()) {
+					if (error != nullptr) {
+						*error = "mod " + info.name + ": duplicate dependency " +
+								 dependency_name;
+					}
+					return false;
+				}
+				info.dependencies.push_back(dependency_name);
+			}
+		}
+		parsed.push_back(ParsedMod{std::move(info), manifest});
+	}
+
+	std::unordered_map<std::string, const ScriptModInfo *> by_name;
+	for (const ParsedMod &mod : parsed) {
+		by_name[mod.info.name] = &mod.info;
+	}
+	for (const ParsedMod &mod : parsed) {
+		for (const std::string &dependency : mod.info.dependencies) {
+			if (by_name.find(dependency) == by_name.end()) {
+				if (error != nullptr) {
+					*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
+				}
+				return false;
+			}
+		}
+	}
+
+	for (const ParsedMod &mod : parsed) {
+		if (mod.info.enabled) {
+			module_paths_[mod.info.name] = mod.info.entry;
+		}
+		mods_.push_back(mod.info);
+	}
+
+	std::unordered_map<std::string, int> state;
+	std::vector<std::string> stack;
+	std::string first_error;
+	bool failed = false;
+	auto visit = [&](auto &&self, const std::string &name) -> void {
+		const auto info = by_name.find(name);
+		if (info == by_name.end() || !info->second->enabled) {
+			return;
+		}
+		int &current = state[name];
+		if (current == 2) {
+			return;
+		}
+		if (current == 1) {
+			std::string message = "mod dependency cycle: ";
+			const auto start = std::find(stack.begin(), stack.end(), name);
+			for (auto it = start; it != stack.end(); ++it) {
+				message += *it;
+				message += " -> ";
+			}
+			message += name;
+			first_error = message;
+			failed = true;
+			return;
+		}
+		current = 1;
+		stack.push_back(name);
+		for (const std::string &dependency : info->second->dependencies) {
+			self(self, dependency);
+		}
+		stack.pop_back();
+		current = 2;
+		std::string module_error;
+		if (!RequireModule(name, &module_error) && first_error.empty()) {
+			first_error = module_error;
+			failed = true;
+		}
+	};
+	for (const ParsedMod &mod : parsed) {
+		if (mod.info.enabled) {
+			visit(visit, mod.info.name);
+		}
+	}
+	if (failed) {
+		if (error != nullptr) {
+			*error = first_error;
+		}
+		return false;
+	}
+	return true;
+}
+
 bool ScriptHost::ReloadAll(std::string *error) {
 	// Reloading re-executes module chunks. Old callbacks/timers must not
 	// survive, otherwise a hot reload would duplicate event handlers.
@@ -413,7 +683,15 @@ bool ScriptHost::ReloadAll(std::string *error) {
 	engine_.ClearTimers();
 
 	for (const std::string &path : loaded_) {
-		if (!engine_.LoadFile(path, error)) {
+		const auto module = std::find_if(
+			module_files_.begin(),
+			module_files_.end(),
+			[&](const auto &entry) { return entry.second == path; }
+		);
+		const bool loaded = module != module_files_.end()
+			? engine_.ExecuteFileIsolated(path, module->first, error)
+			: engine_.LoadFile(path, error);
+		if (!loaded) {
 			return false;
 		}
 	}

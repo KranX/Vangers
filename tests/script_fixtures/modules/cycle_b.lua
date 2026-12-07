@@ -1,2 +1,2 @@
-module_order = (module_order or "") .. "cycle_b;"
+vangers.module_trace = (vangers.module_trace or "") .. "cycle_b;"
 vangers.require("cycle_a")

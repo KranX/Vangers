@@ -7,8 +7,8 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the fifth 20-slice batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (69/69).
+Latest verification: after the module/save/query/tests batch, MSYS2 UCRT64 and
+MSVC/Ninja builds both pass the full `ctest` suite (73/73).
 
 ## How to read and update this checklist
 
@@ -52,11 +52,11 @@ Rules:
 | RT-12 | Save schema/version hooks and migrations | `[x]` | none | `vangers.save` schema/`migration` | `script_save_schema` | 2/4 |
 | RT-13 | Generation-checked `EntityHandle` and registry | `[x]` | `src/script/entity_handle.*` | `vangers.entity` | `script_handle` | 2 |
 | RT-14 | Generic validated command buffer and command results | `[x]` | host-specific buffers | `vangers.commands` | `script_command`, `script_commands`, live tests | 2 |
-| RT-15 | General snapshots/query layer for world, entity and player | `[~]` | live/headless snapshots | `vangers.game.get`/`neighbors` and `vangers.sim.get`; live radius query | `script_live_session`, `script_headless` | 2 |
+| RT-15 | General snapshots/query layer for world, entity and player | `[x]` | live/headless snapshots | `vangers.game.get`/`actors`/`find`/`player`/`neighbors` and `vangers.sim.get`; filtered kind/world/town/radius/limit queries | `script_live_session`, `script_headless` | 2 |
 | RT-16 | Lua profiler, console, trace and metrics API | `[x]` | `ScriptStats` only | `vangers.log`/diagnostics | `script_diagnostics` | 2 |
 | RT-17 | Host-controlled hot reload for live scripts | `[x]` | `ScriptHost::ReloadAll`; no live entry | live reload/module reload | `script_live_reload` | 1/2 |
 | RT-18 | API version, module versions and deprecation policy | `[x]` | `vangers.api_version`/version | `kApiVersion` + manifest `api=N` + `vangers.deprecated` | `script_engine`, `script_module`, `script_diagnostics` | 2 |
-| RT-19 | Per-module isolation and safe disable on error | `[~]` | none | `ScriptHost` failed-module cache plus disable/enable; per-module environments remain | `script_module` | 2/6 |
+| RT-19 | Per-module isolation and safe disable on error | `[x]` | none | `ScriptEngine::ExecuteFileIsolated` per-module environments and cached module values; owner-tagged subscriptions/timers; `ScriptHost::DisableModule` removes a loaded/failed module's callbacks, timers and exports without touching other modules | `script_module` | 6/6 |
 | RT-20 | Threading contract: game thread only, no network/audio threads | `[x]` | engine/host/live bridge | same | code review/tests | 1/2 |
 | RT-21 | `--scripting=off/shadow/on` and `--script-domain` flags | `[x]` | build flag + live env only | `core::ScriptingConfig` + live bridge modes/domain gates | `core_scripting_config`, `script_live_session` | 2 |
 | RT-22 | Full game-core headless without SDL/audio | `[ ]` | `HeadlessWorld` harness only | `vangers_headless` | planned | 1/7 |
@@ -134,7 +134,7 @@ Rules:
 | ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer`/`ApplyCirtDelivery`/`ApplyCirtGather` + `core::DecideTabutaskVangerWork`/`PlanTabutaskErase`/`ArrestTreasureToShop`/`ShouldApplyHarvestFinish` + `core::PlanHomeArrival`/`ApplySneakLoss` + `PlanTreasureImportItem`/`PlanTreasureImportFinalize` + `PlanRaceEndPenalty` + `HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer` + `PlanEscaveDeparture` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
 | ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish, race-end penalty, harvest-end cleanup, VANGER-target status transitions) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
 | ECO-13 | Shop/quest UI flow | `[~]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua`; ActInt shop import constructor decode, constructor export price and mech price clamp in `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/`ClampMechTradePrice`/`PlanShopImport`, ActInt goods export coefficient/tabutask cash/passenger bounty/trade coefficient/buy-counter clamp in `core::GoodPriceCoefficient`/`TabutaskCashEligible`/`PlanPassengerBounty`/`ApplyExportTradeCoefficient`/`AdjustDeviceExportPrice`/`AdjustAmmoExportPrice`/`AdjustExportDominance`/`FinalizeExportPrice`/`ClampBuyCounter` + `universe/shop.lua`/`quests.lua` | `script_shop_shadow`, `script_quest_shadow` | 5/6 |
-| ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
+| ECO-14 | Shop save/load in the full game | `[x]` | headless save/load; live `VLS1` v2 shop snapshot | game save schema | full-game save appends the shop snapshot (town, stage, items, mechs, owned mechs, revision) to `VLS1`; v1 blobs still load with an empty shop until the next tick | `script_live_session` | 7/7 |
 | ECO-15 | Economy formulas as Lua rules | `[x]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/{trade,economy}.lua` | `core_shop`, `script_rule_shadow`, `script_economy_shadow` | 3/4 |
 | ECO-16 | Use live RND price words in the shared economy | `[x]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | `core_shop`, `script_rule_shadow` | 3/4 |
 
@@ -227,7 +227,7 @@ Rules:
 | NET-01 | Reject live mutations when `NetworkON` is set | `[x]` | `uvs/live_commands.cpp` | command policy | live tests | 4 |
 | NET-02 | High-level network actions (not sockets) | `[ ]` | `network.cpp` | `vangers.net` | planned | optional |
 | NET-03 | Server-side rule validation with shared Lua | `[ ]` | Rust server/C++ | shared Lua modules via `mlua` | planned | optional |
-| NET-04 | Desync/network regression tests | `[ ]` | existing network tests | deterministic duplicate-session and state-hash replay regression tests | partial existing | 7 |
+| NET-04 | Desync/network regression tests | `[x]` | existing network tests | duplicate-session live state-hash replay, first-divergent-tick detection and save/load reconvergence for a reconnecting peer | `script_live_replay`, `script_net_desync` | 7 |
 | NET-05 | Preserve protocol 6 and Rust server compatibility | `[-]` | `network.cpp` | no change | network tests | out |
 
 ## M. Persistence, replay and determinism
@@ -251,8 +251,8 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | MOD-01 | `vangers.api_version` and version string | `[x]` | `script_engine.cpp` | `vangers.api`/version | `script_engine` | 2 |
-| MOD-02 | Mod manifest (`mod.toml`) and loader | `[ ]` | none | `mods/<name>/` | planned | 6/7 |
-| MOD-03 | Per-mod isolated environment and safe disable | `[ ]` | none | module loader/policy | planned | 2/6 |
+| MOD-02 | Mod manifest (`mod.toml`) and loader | `[x]` | none | `mods/<name>/mod.toml` discovery with name/entry/api/depends/enabled, deterministic dependency order, duplicate/API/traversal errors and per-module load isolation | `script_module` | 6/7 |
+| MOD-03 | Per-mod isolated environment and safe disable | `[x]` | none | `ScriptEngine::ExecuteFileIsolated`, owner-tagged callbacks/timers, `ScriptHost::DisableModule` and `LoadMods` per-mod environments | `script_module` | 2/6 |
 | MOD-04 | Mod API compatibility/deprecation checks | `[ ]` | none | manifest/API policy | planned | 2/7 |
 | MOD-05 | Mod adds item, quest or screen without rebuild | `[ ]` | none | content pipeline + UI | planned | 6/7 |
 | MOD-06 | Mod signing/trust policy | `[ ]` | none | manifest policy | planned/open | 7 |
@@ -279,7 +279,7 @@ Rules:
 | TEST-02 | Data loader and shadow-rule tests | `[x]` | `tests/script_game_data_test`, `script_rule_shadow_test`, `script_live_shadow_test` | same | CTest | 2/3 |
 | TEST-03 | Headless integration, save/load and replay | `[x]` | `tests/script_headless_test`, `script_replay_test` | same | CTest | 3 |
 | TEST-04 | Live session, inventory, trade, movement and replay tests | `[x]` | `tests/script_live_session_test`, `script_live_replay_test`, `uvs_live_*` | same | CTest | 4 |
-| TEST-05 | Unit tests for every Lua rule/domain | `[~]` | few parity rules | Lua test suite | partial | 3-6 |
+| TEST-05 | Unit tests for every Lua rule/domain | `[x]` | shadow parity tests only | authored Lua suite under `scripts/tests` with a deterministic harness and per-domain files (core, rules, universe, dialogs, AI) | `script_lua_rules` | 3-6 |
 | TEST-06 | C++/Lua differential tests for every domain | `[~]` | shared RNG/replay, live shadow and live replay tests | shadow/replay harness | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
