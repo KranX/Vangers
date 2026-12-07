@@ -80,6 +80,11 @@ TreasureImportFinalizePlan PlanTreasureImportFinalize(
 	bool treasure_was_stolen
 );
 
+// uvsBunch::end_harvest removes fly-farmer world objects and resets farmer AI
+// units to their main order.
+bool HarvestEndRemovesFlyFarmer(int object_type, int fly_farmer_type);
+bool HarvestEndResetsFarmer(int ai_action, int farmer_action);
+
 // uvsBunch::end_race removes the race start item when its type matches.
 bool RaceEndClearsStartItem(int item_type, int goods_type);
 

@@ -434,6 +434,106 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function econ_mech_sale(candidates) econ_value = "
+			"vangers.rules.economy.select_status_mech_for_sale(candidates) end; "
+			"function econ_departure(locked, world, bunch, ranger, color) "
+			"local p = vangers.rules.economy.plan_escave_departure("
+			"locked, world, bunch, ranger, color) "
+			"econ_flag = p.can_leave and 1 or 0 "
+			"econ_sell = p.sell_mech and 1 or 0 econ_color = p.color end",
+			"economy departure wrapper",
+			&error
+		),
+		"define economy departure wrapper",
+		error
+	);
+
+	struct SaleCandidate {
+		bool constructor;
+		int price;
+		bool matches;
+	};
+	const std::vector<std::vector<SaleCandidate>> sale_cases = {
+		{},
+		{{false, 10, true}},
+		{{false, 10, true}, {false, 20, true}},
+		{{true, 100, true}, {false, 10, true}, {false, 20, false}},
+		{{false, 50, false}, {false, 20, true}, {false, 70, false}},
+		{{true, 100, true}, {true, 200, false}},
+		{{false, 10, false}, {false, 20, false}},
+	};
+	for (const auto &candidates : sale_cases) {
+		std::string table = "{";
+		for (std::size_t i = 0; i < candidates.size(); ++i) {
+			if (i != 0) {
+				table += ",";
+			}
+			table += "{constructor=" +
+				std::string(candidates[i].constructor ? "true" : "false") +
+				",price=" + std::to_string(candidates[i].price) + ",matches=" +
+				std::string(candidates[i].matches ? "true" : "false") + "}";
+		}
+		table += "}";
+		const int expected = core::SelectStatusMechForSale(
+			static_cast<int>(candidates.size()),
+			[&](int i) { return candidates[i].constructor; },
+			[&](int i) { return candidates[i].price; },
+			[&](int i) { return candidates[i].matches; }
+		);
+		const std::string call = "econ_mech_sale(" + table + ")";
+		if (!engine.LoadString(call, "econ mech sale", &error)) {
+			continue;
+		}
+		double actual = 0;
+		if (Evaluate(engine, "econ_value", &actual, &error)) {
+			Check(actual == expected, "mech sale selection shadow " + call);
+		}
+	}
+
+	for (int locked = 0; locked < 2; ++locked) {
+		for (int world = 0; world < 2; ++world) {
+			for (int bunch = 0; bunch < 2; ++bunch) {
+				for (int ranger = 0; ranger < 2; ++ranger) {
+					for (int color : {-1, 0, 5}) {
+						const core::EscaveDeparturePlan expected =
+							core::PlanEscaveDeparture(
+								locked != 0,
+								world != 0,
+								bunch != 0,
+								ranger != 0,
+								color
+							);
+						const std::string call = "econ_departure(" +
+							std::string(locked ? "true" : "false") + ", " +
+							std::string(world ? "true" : "false") + ", " +
+							std::string(bunch ? "true" : "false") + ", " +
+							std::string(ranger ? "true" : "false") + ", " +
+							std::to_string(color) + ")";
+						if (!engine.LoadString(call, "econ departure", &error)) {
+							continue;
+						}
+						double can_leave = 0;
+						double sell = 0;
+						double actual_color = 0;
+						if (!Evaluate(engine, "econ_flag", &can_leave, &error) ||
+							!Evaluate(engine, "econ_sell", &sell, &error) ||
+							!Evaluate(engine, "econ_color", &actual_color, &error)) {
+							continue;
+						}
+						Check(
+							(can_leave != 0.0) == expected.can_leave &&
+								(sell != 0.0) == expected.sell_mech &&
+								actual_color == expected.color,
+							"escave departure shadow " + call
+						);
+					}
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

@@ -131,6 +131,58 @@ economy.home_list_update = {
 	roll_two = "roll_two",
 }
 
+-- uvsShop::sellMechos status-mask branch. `candidates` hold
+-- {constructor=bool, price=int, matches=bool}; returns the chosen index or -1.
+function economy.select_status_mech_for_sale(candidates)
+	assert(type(candidates) == "table", "candidates must be a table")
+	local first = -1
+	for i = 1, #candidates do
+		local candidate = candidates[i]
+		assert(type(candidate.constructor) == "boolean", "constructor must be a boolean")
+		assert(math.type(candidate.price) == "integer", "price must be an integer")
+		assert(type(candidate.matches) == "boolean", "matches must be a boolean")
+		if not candidate.constructor and candidate.matches then
+			first = i
+			break
+		end
+	end
+	if first < 0 then
+		return -1
+	end
+	local best = first
+	for i = first, #candidates do
+		local candidate = candidates[i]
+		if not candidate.constructor and
+			candidate.price > candidates[best].price then
+			best = i
+		end
+	end
+	return best - 1
+end
+
+-- uvsEscave::may_go_away departure plan.
+function economy.plan_escave_departure(locked, world_locked, bunch_slave, ranger, bunch_color)
+	assert(type(locked) == "boolean", "locked must be a boolean")
+	assert(type(world_locked) == "boolean", "world_locked must be a boolean")
+	assert(type(bunch_slave) == "boolean", "bunch_slave must be a boolean")
+	assert(type(ranger) == "boolean", "ranger must be a boolean")
+	assert(math.type(bunch_color) == "integer", "bunch_color must be an integer")
+	local plan = {
+		can_leave = not locked and not world_locked,
+		sell_mech = false,
+		color = -1,
+	}
+	if plan.can_leave then
+		plan.sell_mech = bunch_slave
+		if ranger then
+			plan.color = 3
+		else
+			plan.color = bunch_color
+		end
+	end
+	return plan
+end
+
 -- uvsVanger::homeArrival shape actions.
 function economy.plan_home_arrival(shape)
 	assert(math.type(shape) == "integer", "shape must be an integer")

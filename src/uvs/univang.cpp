@@ -1705,22 +1705,22 @@ uvsSpot::~uvsSpot(void) {
 
 int uvsEscave::may_go_away(uvsMechos *&Pm, int shape) {
 	uvsMechos *_m = Pm;
-	if (locked || Pworld->locked)
+	const vangers::core::EscaveDeparturePlan plan =
+		vangers::core::PlanEscaveDeparture(
+			locked != 0,
+			Pworld->locked != 0,
+			shape == UVS_VANGER_SHAPE::BUNCH_SLAVE,
+			shape == UVS_VANGER_SHAPE::RANGER,
+			Pbunch->biosNindex
+		);
+	if (!plan.can_leave)
 		return 0;
 
-	// if ( shape == UVS_VANGER_SHAPE::RANGER || shape == UVS_VANGER_SHAPE::BUNCH_SLAVE) Pshop ->
-	// sellMechos(Pm);
-	if (shape == UVS_VANGER_SHAPE::BUNCH_SLAVE)
+	if (plan.sell_mech)
 		Pshop->sellMechos(Pm);
-	if (Pm) {
-		if (Pm != _m) {
-			Pm->color = Pbunch->biosNindex;
-			if (shape == UVS_VANGER_SHAPE::RANGER)
-				Pm->color = 3;
-		}
-		return 1;
-	} else
-		return 0;
+	if (Pm && Pm != _m)
+		Pm->color = plan.color;
+	return Pm ? 1 : 0;
 }
 
 int uvsSpot::may_go_away(uvsMechos *&Pm) {
@@ -3190,20 +3190,16 @@ void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 	}
 
 	if (last_type) {
-		Pm = (uvsMechos *)Pmechos;
-
-		while (Pm && ((Pm->type >= first_constr) || ((Pm->status & type) == 0))) {
-			Pm = (uvsMechos *)Pm->next;
-		}
-
-		uvsMechos *_pm_ = Pm;
-		while (Pm) {
-			if ((uvsMechosTable[Pm->type]->price > uvsMechosTable[_pm_->type]->price) &&
-				(Pm->type < first_constr))
-				_pm_ = Pm;
-			Pm = (uvsMechos *)Pm->next;
-		}
-		Pm = _pm_;
+		std::vector<uvsMechos *> mechos;
+		for (uvsMechos *p = (uvsMechos *)Pmechos; p; p = (uvsMechos *)p->next)
+			mechos.push_back(p);
+		const int choice = vangers::core::SelectStatusMechForSale(
+			static_cast<int>(mechos.size()),
+			[&](int i) { return mechos[i]->type >= first_constr; },
+			[&](int i) { return uvsMechosTable[mechos[i]->type]->price; },
+			[&](int i) { return (mechos[i]->status & type) != 0; }
+		);
+		Pm = choice >= 0 ? mechos[choice] : NULL;
 	} else {
 		char *MechosHere = new char[first_constr];
 		memset(MechosHere, 0, first_constr);
@@ -3215,9 +3211,11 @@ void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 			_pm_ = (uvsMechos *)_pm_->next;
 		} //  end while
 
-		int _i_ = RND(first_constr);
-		while (!MechosHere[_i_])
-			_i_ = RND(first_constr);
+		const int _i_ = vangers::core::SelectStockedSlot(
+			[](int n) { return static_cast<int>(RND(n)); },
+			first_constr,
+			[&](int type) { return MechosHere[type] != 0; }
+		);
 
 		_pm_ = (uvsMechos *)Pmechos;
 		while (_pm_) {
@@ -4251,7 +4249,9 @@ void uvsBunch::end_harvest(void) {
 	while (Panymal) {
 		pe = Panymal;
 		Panymal = Panymal->enext;
-		if (pe->type == UVS_OBJECT::FLY_FARMER) {
+		if (vangers::core::HarvestEndRemovesFlyFarmer(
+				pe->type, UVS_OBJECT::FLY_FARMER
+			)) {
 			Pescave->Pworld->remove_target(
 				(uvsTarget *)((uvsFlyFarmer *)pe), UVS_TARGET::FLY_FARMER
 			);
@@ -4286,7 +4286,9 @@ void uvsBunch::end_harvest(void) {
 
 	VangerUnit *vanger_unit = (VangerUnit *)(ActD.Tail);
 	while (vanger_unit) {
-		if (vanger_unit->aiActionID == AI_ACTION_FARMER) {
+		if (vangers::core::HarvestEndResetsFarmer(
+				vanger_unit->aiActionID, AI_ACTION_FARMER
+			)) {
 			vanger_unit->aiResolveFind.ClearResolve();
 			vanger_unit->uvsPoint->break_harvest();
 			vanger_unit->MainOrderInit();

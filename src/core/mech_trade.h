@@ -47,6 +47,38 @@ MechConstructorEncode EncodeMechosConstructor(
 // Legacy mech export: sell is capped by buy, and a dead world zeroes both.
 MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world);
 
+// uvsShop::sellMechos status-mask branch: start at the first regular candidate
+// whose status matches, then pick the highest-priced regular mech from that
+// point to the end of the list. Returns -1 when nothing matches.
+template <
+	typename IsConstructor,
+	typename Price,
+	typename MatchesStatus>
+int SelectStatusMechForSale(
+	int count,
+	IsConstructor is_constructor,
+	Price price,
+	MatchesStatus matches_status
+) {
+	int first = -1;
+	for (int i = 0; i < count; ++i) {
+		if (!is_constructor(i) && matches_status(i)) {
+			first = i;
+			break;
+		}
+	}
+	if (first < 0) {
+		return -1;
+	}
+	int best = first;
+	for (int i = first; i < count; ++i) {
+		if (!is_constructor(i) && price(i) > price(best)) {
+			best = i;
+		}
+	}
+	return best;
+}
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_MECH_TRADE_H

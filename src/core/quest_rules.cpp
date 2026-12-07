@@ -416,6 +416,14 @@ TreasureImportFinalizePlan PlanTreasureImportFinalize(
 	return plan;
 }
 
+bool HarvestEndRemovesFlyFarmer(int object_type, int fly_farmer_type) {
+	return object_type == fly_farmer_type;
+}
+
+bool HarvestEndResetsFarmer(int ai_action, int farmer_action) {
+	return ai_action == farmer_action;
+}
+
 bool RaceEndClearsStartItem(int item_type, int goods_type) {
 	return item_type == goods_type;
 }

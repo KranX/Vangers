@@ -30,6 +30,24 @@ bool AllGunsEmpty(int empty_slots, int occupied_slots);
 // GunSlot::Fire/RemoteFire precheck.
 bool CanStartGunFire(bool ready, bool beebonation, bool external_draw);
 
+enum class GunTargetSource {
+	None,
+	Locator,
+	Ai,
+};
+
+// GunSlot::Quant rocket-like target choice: the active gamer uses the locator,
+// remote/AI owners use their AI target.
+GunTargetSource SelectGunTargetSource(
+	bool active,
+	bool locator_present,
+	bool ai_target_present
+);
+
+// GunSlot::Quant jump-ball tape: control mode spawns TapeSize balls, other
+// modes spawn one.
+int PlanGunTapeCount(bool control_mode, int tape_size);
+
 struct GunSlotTickPlan {
 	bool fire = false;
 	int time = 0;

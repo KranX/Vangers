@@ -55,6 +55,21 @@ bool CanStartGunFire(bool ready, bool beebonation, bool external_draw) {
 	return ready && !beebonation && external_draw;
 }
 
+GunTargetSource SelectGunTargetSource(
+	bool active,
+	bool locator_present,
+	bool ai_target_present
+) {
+	if (active) {
+		return locator_present ? GunTargetSource::Locator : GunTargetSource::None;
+	}
+	return ai_target_present ? GunTargetSource::Ai : GunTargetSource::None;
+}
+
+int PlanGunTapeCount(bool control_mode, int tape_size) {
+	return control_mode ? tape_size : 1;
+}
+
 GunSlotTickPlan PlanGunSlotTick(
 	bool fire_status,
 	bool wait_status,

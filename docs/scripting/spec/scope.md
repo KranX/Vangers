@@ -317,8 +317,9 @@ branch, not the desired end state.
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
 - race-end start-item cleanup and destroyed-goods/eleech penalty shared by
-  `core::RaceEndClearsStartItem`/`PlanRaceEndPenalty` and
-  `scripts/universe/quests.lua`;
+  `core::RaceEndClearsStartItem`/`PlanRaceEndPenalty`, harvest-end fly-farmer/
+  farmer cleanup in `core::HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer`
+  and `scripts/universe/quests.lua`;
 - tabutask erase/cycle GOOD/BAD resolution by target/work, activation
   destination/position and tabutask-target demotion shared by
   `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`/
@@ -333,6 +334,8 @@ branch, not the desired end state.
   same Lua module;
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
+- status-mask mech sale selection shared by `core::SelectStatusMechForSale`
+  and `scripts/rules/economy.lua`;
 - ActInt shop import constructor decode/encode, constructor export price,
   mech price clamp, goods export coefficient/tabutask cash and item/goods/
   passenger bounty/classification shared by
@@ -543,9 +546,10 @@ branch, not the desired end state.
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - weapon aggregate rate and the all-slots-empty low-ammo latch shared by
   `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
-- the gun fire gate, fire/wait slot phase and Speetle/Crustest ammo reload
-  selection shared by `core::CanStartGunFire`/`PlanGunSlotTick`/
-  `DecideGunAmmo` and `rules/items.lua`;
+- the gun fire gate, fire/wait slot phase, rocket-like target source,
+  jump-ball tape count and Speetle/Crustest ammo reload selection shared by
+  `core::CanStartGunFire`/`PlanGunSlotTick`/`SelectGunTargetSource`/
+  `PlanGunTapeCount`/`DecideGunAmmo` and `rules/items.lua`;
 - Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
   spend decision shared by `core::CanTerminatorFire`/
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
@@ -703,7 +707,10 @@ particles, explosions, sounds and speech.
 particles, crater, fireball and laser explosion requests, including the
 TNT-hit and GLORX RNG branches. Destroy-phase explosion placement/scale,
 environment, model-explosion and crater intents are shared by
-`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Bullet touch
+`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Water death splash,
+deform, phase-11 explosion/environment and ground crater rolls are shared by
+`core::PlanWaterDestroyEffect`/`WaterDestroyCrater` and
+`scripts/rules/weapons.lua`. Bullet touch
 impulse power/arm (including the crater Z-impulse) and vanger hit gating are
 shared by `core::PlanBulletImpulse`/`PlanBulletVangerTouch`. Jump-ball power
 decay/disconnect, impact crater/explosion/fireball choice and the palladium

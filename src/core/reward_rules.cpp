@@ -91,6 +91,23 @@ RangerHomeOutcome RangerHomeOutcomeForRolls(bool first_zero, bool second_zero) {
 	return RangerHomeOutcome::None;
 }
 
+EscaveDeparturePlan PlanEscaveDeparture(
+	bool locked,
+	bool world_locked,
+	bool bunch_slave,
+	bool ranger,
+	int bunch_color
+) {
+	EscaveDeparturePlan plan;
+	plan.can_leave = !locked && !world_locked;
+	if (!plan.can_leave) {
+		return plan;
+	}
+	plan.sell_mech = bunch_slave;
+	plan.color = ranger ? 3 : bunch_color;
+	return plan;
+}
+
 SneakLoss ApplySneakLoss(int sneak, int lost, int current, int previous) {
 	SneakLoss result;
 	result.sneak = sneak;

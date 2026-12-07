@@ -25,6 +25,7 @@
 #include "../actint/item_api.h"
 #include "../core/ai_profile.h"
 #include "../core/item_rules.h"
+#include "../core/mech_trade.h"
 #include "../core/universe.h"
 #include "../network.h"
 #include "../xgamepad.h"
@@ -1250,7 +1251,9 @@ void VangerUnit::Destroy(void) {
 					break;
 				};
 			} else {
-				if (DestroyPhase & 3) {
+				const vangers::core::WaterDestroyEffectPlan water =
+					vangers::core::PlanWaterDestroyEffect(DestroyPhase);
+				if (water.particles) {
 					wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
 					if (wp) {
 						wp->CreateParticle(
@@ -1269,7 +1272,8 @@ void VangerUnit::Destroy(void) {
 						);
 						EffD.ConnectObject(wp);
 					};
-
+				}
+				if (water.deform) {
 					EffD.CreateDeform(
 						R_curr + Vector(
 									 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
@@ -1279,16 +1283,18 @@ void VangerUnit::Destroy(void) {
 						DEFORM_WATER_ONLY,
 						PASSING_WAVE_PROCESS
 					);
-					if (DestroyPhase == 11) {
-						Explosion(64, nModel);
-						DestroyEnvironment();
-						if (ActD.Active)
-							SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
-					};
-
-					if (RND(15) < 5 && (dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)))
-						MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
-				};
+				}
+				if (water.explosion)
+					Explosion(64, nModel);
+				if (water.environment)
+					DestroyEnvironment();
+				if (water.explosion && ActD.Active)
+					SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
+				if (vangers::core::WaterDestroyCrater(
+						(dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0,
+						water.particles ? static_cast<int>(RND(15)) : 0
+					))
+					MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
 			};
 		};
 	};
@@ -11704,14 +11710,20 @@ void GunSlot::Quant(void) {
 	case BULLET_TYPE_ID::TERMINATOR:
 		switch (GunStatus) {
 		case GUN_FIRE:
-			if (Owner->Status & SOBJ_ACTIVE) {
-				if (ActD.LocatorPoint)
-					TargetObject = ActD.LocatorPoint;
-			} else {
-				if (aiTargetObject)
-					TargetObject = aiTargetObject;
-				else
-					TargetObject = NULL;
+			switch (vangers::core::SelectGunTargetSource(
+				(Owner->Status & SOBJ_ACTIVE) != 0,
+				ActD.LocatorPoint != NULL,
+				aiTargetObject != NULL
+			)) {
+			case vangers::core::GunTargetSource::Locator:
+				TargetObject = ActD.LocatorPoint;
+				break;
+			case vangers::core::GunTargetSource::Ai:
+				TargetObject = aiTargetObject;
+				break;
+			case vangers::core::GunTargetSource::None:
+				TargetObject = NULL;
+				break;
 			};
 			b = BulletD.CreateBullet();
 			Time = 0;
@@ -11792,22 +11804,22 @@ void GunSlot::Quant(void) {
 		break;
 	case BULLET_TYPE_ID::JUMPBALL:
 		switch (GunStatus) {
-		case GUN_FIRE:
+		case GUN_FIRE: {
 			Time = 0;
 			mFire = Owner->RotMat;
 			vFire = Owner->R_curr + Vector(0, 0, Owner->radius * 2);
 			cycleTor(vFire.x, vFire.y);
 			GunStatus = GUN_WAIT;
-			if (pData->TargetMode == BULLET_TARGET_MODE::CONTROL) {
-				for (i = 0; i < pData->TapeSize; i++) {
-					g = JumpD.CreateBall();
-					g->CreateBullet(this, pData);
-				};
-			} else {
+			const int count = vangers::core::PlanGunTapeCount(
+				pData->TargetMode == BULLET_TARGET_MODE::CONTROL,
+				pData->TapeSize
+			);
+			for (i = 0; i < count; i++) {
 				g = JumpD.CreateBall();
 				g->CreateBullet(this, pData);
 			};
 			break;
+		}
 		case GUN_WAIT: {
 			const vangers::core::GunSlotTickPlan tick =
 				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);

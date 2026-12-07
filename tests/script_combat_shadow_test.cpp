@@ -214,7 +214,14 @@ int main() {
 			"weapons_value = p.hot_bug_delta "
 			"weapons_reward = p.reward and 1 or 0 "
 			"weapons_gold = p.gold_event and 1 or 0 "
-			"weapons_beeb = p.beeb_event and 1 or 0 end",
+			"weapons_beeb = p.beeb_event and 1 or 0 end; "
+			"function weapons_water_destroy(phase) local p = "
+			"vangers.rules.weapons.plan_water_destroy(phase) "
+			"weapons_bits = (p.particles and 1 or 0) + "
+			"(p.deform and 2 or 0) + (p.explosion and 4 or 0) + "
+			"(p.environment and 8 or 0) end; "
+			"function weapons_water_crater(ground, roll) weapons_value = "
+			"vangers.rules.weapons.water_destroy_crater(ground, roll) and 1 or 0 end",
 			"insect wrapper",
 			&error
 		),
@@ -264,6 +271,46 @@ int main() {
 						(gold != 0.0) == expected.gold_event &&
 						(common != 0.0) == expected.beeb_event,
 					"insect touch shadow " + call
+				);
+			}
+		}
+	}
+
+	for (int phase = 0; phase <= 30; ++phase) {
+		const core::WaterDestroyEffectPlan expected =
+			core::PlanWaterDestroyEffect(phase);
+		const std::string call =
+			"weapons_water_destroy(" + std::to_string(phase) + ")";
+		if (!Call(engine, call, &error)) {
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "weapons_bits", &actual, &error)) {
+			continue;
+		}
+		const int expected_bits = (expected.particles ? 1 : 0) |
+			(expected.deform ? 2 : 0) | (expected.explosion ? 4 : 0) |
+			(expected.environment ? 8 : 0);
+		Check(
+			static_cast<int>(actual) == expected_bits,
+			"water destroy shadow " + call
+		);
+	}
+
+	for (int ground = 0; ground < 2; ++ground) {
+		for (int roll : {0, 4, 5, 14}) {
+			const bool expected = core::WaterDestroyCrater(ground != 0, roll);
+			const std::string call = "weapons_water_crater(" +
+				std::string(ground ? "true" : "false") + ", " +
+				std::to_string(roll) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "weapons_value", &actual, &error)) {
+				Check(
+					(actual != 0.0) == expected,
+					"water crater shadow " + call
 				);
 			}
 		}

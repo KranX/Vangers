@@ -87,6 +87,22 @@ struct SneakLoss {
 // Mechosoma statistics: gained goods add to sneak, lost goods to lost.
 SneakLoss ApplySneakLoss(int sneak, int lost, int current, int previous);
 
+struct EscaveDeparturePlan {
+	bool can_leave = false;
+	bool sell_mech = false;
+	int color = -1;
+};
+
+// uvsEscave::may_go_away: locked towns block departure; bunch slaves sell the
+// mech, and a changed mech uses the bunch color (rangers use color 3).
+EscaveDeparturePlan PlanEscaveDeparture(
+	bool locked,
+	bool world_locked,
+	bool bunch_slave,
+	bool ranger,
+	int bunch_color
+);
+
 // First visit to a town adds 2 dominance, capped at 100.
 int VisitDominance(int dominance);
 

@@ -36,6 +36,22 @@ InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price) {
 	return plan;
 }
 
+WaterDestroyEffectPlan PlanWaterDestroyEffect(int phase) {
+	WaterDestroyEffectPlan plan;
+	if ((phase & 3) == 0) {
+		return plan;
+	}
+	plan.particles = true;
+	plan.deform = true;
+	plan.explosion = phase == 11;
+	plan.environment = phase == 11;
+	return plan;
+}
+
+bool WaterDestroyCrater(bool ground_contact, int roll15) {
+	return ground_contact && roll15 < 5;
+}
+
 DamageResult ApplyBulletDamage(
 	int armor,
 	int energy,

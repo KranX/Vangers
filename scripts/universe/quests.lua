@@ -559,6 +559,19 @@ function quests.plan_treasure_import_finalize(has_treasure, has_item, treasure_w
 	return plan
 end
 
+-- uvsBunch::end_harvest cleanup predicates.
+function quests.harvest_end_removes_fly_farmer(object_type, fly_farmer_type)
+	assert(math.type(object_type) == "integer", "object_type must be an integer")
+	assert(math.type(fly_farmer_type) == "integer", "fly_farmer_type must be an integer")
+	return object_type == fly_farmer_type
+end
+
+function quests.harvest_end_resets_farmer(ai_action, farmer_action)
+	assert(math.type(ai_action) == "integer", "ai_action must be an integer")
+	assert(math.type(farmer_action) == "integer", "farmer_action must be an integer")
+	return ai_action == farmer_action
+end
+
 -- uvsBunch::end_race removes the race start item when its type matches.
 function quests.race_end_clears_start_item(item_type, goods_type)
 	assert(math.type(item_type) == "integer", "item_type must be an integer")

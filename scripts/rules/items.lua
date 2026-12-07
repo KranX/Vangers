@@ -91,6 +91,40 @@ function vangers.rules.items.can_start_gun_fire(ready, beebonation, external_dra
 	return ready and not beebonation and external_draw
 end
 
+vangers.rules.items.gun_target_source = {
+	none = "none",
+	locator = "locator",
+	ai = "ai",
+}
+
+-- GunSlot::Quant rocket-like target choice.
+function vangers.rules.items.select_gun_target_source(active, locator_present, ai_target_present)
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(locator_present) == "boolean", "locator_present must be a boolean")
+	assert(type(ai_target_present) == "boolean", "ai_target_present must be a boolean")
+	local source = vangers.rules.items.gun_target_source
+	if active then
+		if locator_present then
+			return source.locator
+		end
+		return source.none
+	end
+	if ai_target_present then
+		return source.ai
+	end
+	return source.none
+end
+
+-- GunSlot::Quant jump-ball tape count.
+function vangers.rules.items.plan_gun_tape_count(control_mode, tape_size)
+	assert(type(control_mode) == "boolean", "control_mode must be a boolean")
+	assert(math.type(tape_size) == "integer", "tape_size must be an integer")
+	if control_mode then
+		return tape_size
+	end
+	return 1
+end
+
 -- GunSlot::Quant fire/wait phase. A firing slot consumes the shot and resets
 -- its timer; a waiting slot advances and becomes ready past wait_time.
 function vangers.rules.items.plan_gun_slot_tick(fire_status, wait_status, time, wait_time)

@@ -65,6 +65,21 @@ DestroyEffectPlan PlanDestroyEffect(
 	bool ground_contact
 );
 
+struct WaterDestroyEffectPlan {
+	bool particles = false;
+	bool deform = false;
+	bool explosion = false;
+	bool environment = false;
+};
+
+// VangerUnit::Destroy water branch: phases with low bits set emit splash
+// particles and a water deform; phase 11 also explodes and destroys the
+// environment. Ground-contact cratering is rolled separately by the engine.
+WaterDestroyEffectPlan PlanWaterDestroyEffect(int phase);
+
+// VangerUnit::Destroy water crater: RND(15) < 5 only while touching ground.
+bool WaterDestroyCrater(bool ground_contact, int roll15);
+
 struct TargetCandidate {
 	double x = 0.0;
 	double y = 0.0;

@@ -172,6 +172,10 @@ int main() {
 			"vangers.rules.items.plan_beebbanoza_shot(active, bugs) end; "
 			"function items_device_timer(expired, charged, empty) items_action = "
 			"vangers.rules.items.plan_gun_device_timer(expired, charged, empty) end; "
+			"function items_gun_target(active, locator, ai) items_action = "
+			"vangers.rules.items.select_gun_target_source(active, locator, ai) end; "
+			"function items_gun_tape(control, size) items_value = "
+			"vangers.rules.items.plan_gun_tape_count(control, size) end; "
 			"function items_gun_tick(fire, wait, time, wait_time) local p = "
 			"vangers.rules.items.plan_gun_slot_tick(fire, wait, time, wait_time) "
 			"items_fire = p.fire and 1 or 0 items_time = p.time "
@@ -679,6 +683,60 @@ int main() {
 						(discharge != 0.0) == expected.discharge,
 					"hypnotise device shadow " + call
 				);
+			}
+		}
+	}
+
+	for (int active = 0; active < 2; ++active) {
+		for (int locator = 0; locator < 2; ++locator) {
+			for (int ai = 0; ai < 2; ++ai) {
+				const core::GunTargetSource expected = core::SelectGunTargetSource(
+					active != 0,
+					locator != 0,
+					ai != 0
+				);
+				const char *expected_name = "none";
+				if (expected == core::GunTargetSource::Locator) {
+					expected_name = "locator";
+				} else if (expected == core::GunTargetSource::Ai) {
+					expected_name = "ai";
+				}
+				const std::string call = "items_gun_target(" +
+					std::string(active ? "true" : "false") + ", " +
+					std::string(locator ? "true" : "false") + ", " +
+					std::string(ai ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "items gun target", &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (Eval(
+						engine,
+						"(items_action == '" + std::string(expected_name) +
+							"' and 1 or 0)",
+						&actual,
+						&error
+					)) {
+					Check(
+						actual == 1.0,
+						"gun target source shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int control = 0; control < 2; ++control) {
+		for (int size : {0, 1, 3, 8}) {
+			const int expected = core::PlanGunTapeCount(control != 0, size);
+			const std::string call = "items_gun_tape(" +
+				std::string(control ? "true" : "false") + ", " +
+				std::to_string(size) + ")";
+			if (!engine.LoadString(call, "items gun tape", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check(actual == expected, "gun tape count shadow " + call);
 			}
 		}
 	}

@@ -812,7 +812,13 @@ int main() {
 			"quest_all = p.count_all and 1 or 0 "
 			"quest_sucks = p.count_sucks and 1 or 0 "
 			"quest_dead_e = p.dead_eleech and 1 or 0 "
-			"quest_dead_w = p.dead_weezyk and 1 or 0 end",
+			"quest_dead_w = p.dead_weezyk and 1 or 0 end; "
+			"function quest_harvest_flyfarmer(obj, fly) quest_flag = "
+			"vangers.universe.quests.harvest_end_removes_fly_farmer("
+			"obj, fly) and 1 or 0 end; "
+			"function quest_harvest_farmer(ai, farmer) quest_flag = "
+			"vangers.universe.quests.harvest_end_resets_farmer("
+			"ai, farmer) and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -1303,6 +1309,43 @@ int main() {
 							);
 						}
 					}
+				}
+			}
+		}
+	}
+
+	for (int object_type : {-1, 0, 5}) {
+		for (int fly_type : {-1, 0, 5}) {
+			const bool expected =
+				core::HarvestEndRemovesFlyFarmer(object_type, fly_type);
+			const std::string call = "quest_harvest_flyfarmer(" +
+				std::to_string(object_type) + ", " + std::to_string(fly_type) + ")";
+			if (engine.LoadString(call, "quest harvest flyfarmer", &error)) {
+				double actual = 0;
+				if (Eval(engine, "quest_flag", &actual, &error)) {
+					Check(
+						(actual != 0.0) == expected,
+						"harvest fly farmer shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int ai_action : {-1, 0, 5}) {
+		for (int farmer_action : {-1, 0, 5}) {
+			const bool expected =
+				core::HarvestEndResetsFarmer(ai_action, farmer_action);
+			const std::string call = "quest_harvest_farmer(" +
+				std::to_string(ai_action) + ", " +
+				std::to_string(farmer_action) + ")";
+			if (engine.LoadString(call, "quest harvest farmer", &error)) {
+				double actual = 0;
+				if (Eval(engine, "quest_flag", &actual, &error)) {
+					Check(
+						(actual != 0.0) == expected,
+						"harvest farmer reset shadow " + call
+					);
 				}
 			}
 		}

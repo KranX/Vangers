@@ -143,6 +143,33 @@ function vangers.rules.weapons.select_nearest_target(
 	return { index = best_index, distance = best_distance }
 end
 
+-- VangerUnit::Destroy water branch: phases with low bits set emit splash
+-- particles and a water deform; phase 11 also explodes and destroys the
+-- environment.
+function vangers.rules.weapons.plan_water_destroy(phase)
+	assert(math.type(phase) == "integer", "phase must be an integer")
+	local plan = {
+		particles = false,
+		deform = false,
+		explosion = false,
+		environment = false,
+	}
+	if phase & 3 == 0 then
+		return plan
+	end
+	plan.particles = true
+	plan.deform = true
+	plan.explosion = phase == 11
+	plan.environment = phase == 11
+	return plan
+end
+
+function vangers.rules.weapons.water_destroy_crater(ground_contact, roll15)
+	assert(type(ground_contact) == "boolean", "ground_contact must be a boolean")
+	assert(math.type(roll15) == "integer", "roll15 must be an integer")
+	return ground_contact and roll15 < 5
+end
+
 -- InsectUnit::CreateInsect type roll: zero gold roll selects type 2, else zero
 -- middle roll selects type 1, otherwise type 0.
 function vangers.rules.weapons.plan_insect_type(gold_roll, middle_roll)

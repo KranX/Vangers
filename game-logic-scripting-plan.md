@@ -1644,3 +1644,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PlanJumpBallQuant` + `rules/bullets.lua`: jump-ball power decay and disconnect; `script_bullet_shadow`.
 - [x] `core::PlanBulletVangerTouch` + `rules/bullets.lua`: bullet vanger hit gating; `script_bullet_shadow`.
 - [x] `core::PlanFunctionExpiry` + `rules/items.lua`: function-device expiry cleanup; `script_items_shadow`.
+
+- [x] `core::PlanWaterDestroyEffect`/`WaterDestroyCrater` + `rules/weapons.lua`: water death effects and crater roll; `script_combat_shadow`.
+- [x] `core::SelectGunTargetSource`/`PlanGunTapeCount` + `rules/items.lua`: gun target source and jump-ball tape count; `script_items_shadow`.
+- [x] `core::SelectStatusMechForSale` + `rules/economy.lua`: status-mask mech sale selection; `script_economy_shadow`.
+- [x] `core::HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer` + `universe/quests.lua`: harvest-end cleanup predicates; `script_quest_shadow`.
+- [x] `core::PlanEscaveDeparture` + `rules/economy.lua`: escave departure lock, mech sale and recolor; `script_economy_shadow`.
