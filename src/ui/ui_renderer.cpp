@@ -1,0 +1,694 @@
+#include "ui_renderer.h"
+
+#include "xtcore.h"
+#include "xgraph.h"
+
+#include "iscreen/ext_evnt.h"
+#include "iscreen/ikeys.h"
+#include "iscreen/iscreen.h"
+#include "iscreen/iscreen_options.h"
+#include "script/live_session.h"
+#include "uvs/live_bridge.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <utility>
+
+void put_map(int x, int y, int sx, int sy);
+void iPutStr(
+	int x,
+	int y,
+	int fnt,
+	unsigned char *str,
+	int mode,
+	int scale,
+	int space,
+	int level,
+	int hide_mode
+);
+void i_terrPutStr(
+	int x,
+	int y,
+	int fnt,
+	unsigned char *str,
+	int mode,
+	int scale,
+	int space,
+	int level,
+	int hide_mode,
+	int terr
+);
+
+namespace vangers::ui {
+namespace {
+
+std::string TrimMessage(std::string message) {
+	for (char &character : message) {
+		if (character == '\n' || character == '\r' || character == '\t') {
+			character = ' ';
+		}
+	}
+	if (message.size() > 160) {
+		message.resize(157);
+		message += "...";
+	}
+	return message;
+}
+
+bool IsPrintableSlotByte(unsigned char value) {
+	return value >= 0x20 && value != 0x7F;
+}
+
+std::string CleanSlotText(std::string text) {
+	std::string clean;
+	clean.reserve(text.size());
+	for (unsigned char value : text) {
+		if (IsPrintableSlotByte(value)) {
+			clean.push_back(static_cast<char>(value));
+		}
+	}
+	while (!clean.empty() && clean.back() == ' ') {
+		clean.pop_back();
+	}
+	return clean;
+}
+
+} // namespace
+
+bool LayoutUiRenderer::Start(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting session is not running";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	if (!LoadScreen("main_menu", error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	// The renderer replaces the menu event loop, so the legacy cursor must be
+	// visible even before the RTO re-enters the menu.
+	XGR_MouseShow();
+	active_ = true;
+	return true;
+}
+
+void LayoutUiRenderer::Stop() {
+	active_ = false;
+	engine_ = nullptr;
+	screen_ = script::UiScreenModel{};
+	focus_order_.clear();
+	focused_.clear();
+	list_index_ = 0;
+	status_.clear();
+	pending_command_.clear();
+	load_slot_ = -1;
+	last_wheel_ = 0;
+}
+
+bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
+	if (engine_ == nullptr) {
+		if (error != nullptr) {
+			*error = "UI renderer has no script engine";
+		}
+		return false;
+	}
+	script::UiScreenModel screen;
+	const bool loaded = name == "main_menu"
+		? script::StartUiScreen(*engine_, name, &screen, error)
+		: script::LoadUiScreen(*engine_, name, &screen, error);
+	if (!loaded) {
+		return false;
+	}
+	screen_ = std::move(screen);
+	list_index_ = 0;
+	status_.clear();
+	if (screen_.name == "load_menu") {
+		RefreshSlots();
+	}
+	DecorateLabels();
+	RebuildFocus();
+	return true;
+}
+
+void LayoutUiRenderer::RebuildFocus() {
+	focus_order_.clear();
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (!widget.visible) {
+			continue;
+		}
+		const bool focusable = widget.focusable ||
+			widget.kind == "button" || widget.kind == "list" || widget.kind == "input";
+		if (focusable) {
+			focus_order_.push_back(widget.id);
+		}
+	}
+	std::sort(
+		focus_order_.begin(),
+		focus_order_.end(),
+		[this](const std::string &left, const std::string &right) {
+			const script::UiWidgetModel *a = screen_.Find(left);
+			const script::UiWidgetModel *b = screen_.Find(right);
+			if (a == nullptr || b == nullptr) {
+				return left < right;
+			}
+			if (a->y != b->y) {
+				return a->y < b->y;
+			}
+			if (a->x != b->x) {
+				return a->x < b->x;
+			}
+			return a->id < b->id;
+		}
+	);
+	if (focus_order_.empty()) {
+		focused_.clear();
+		return;
+	}
+	if (std::find(focus_order_.begin(), focus_order_.end(), focused_) == focus_order_.end()) {
+		focused_ = focus_order_.front();
+	}
+}
+
+void LayoutUiRenderer::FocusNext(int delta) {
+	if (focus_order_.empty()) {
+		return;
+	}
+	auto current = std::find(focus_order_.begin(), focus_order_.end(), focused_);
+	int index = current == focus_order_.end()
+		? 0
+		: static_cast<int>(std::distance(focus_order_.begin(), current));
+	const int count = static_cast<int>(focus_order_.size());
+	index = ((index + delta) % count + count) % count;
+	focused_ = focus_order_[static_cast<std::size_t>(index)];
+}
+
+const script::UiWidgetModel *LayoutUiRenderer::FocusedWidget() const {
+	return screen_.Find(focused_);
+}
+
+const script::UiWidgetModel *LayoutUiRenderer::HitTest(int x, int y) const {
+	const script::UiWidgetModel *hit = nullptr;
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (!widget.visible) {
+			continue;
+		}
+		if (x >= widget.x && y >= widget.y && x < widget.x + widget.w &&
+			y < widget.y + widget.h) {
+			hit = &widget;
+		}
+	}
+	return hit;
+}
+
+void LayoutUiRenderer::PollInput() {
+	while (KeyBuf != nullptr && KeyBuf->size > 0) {
+		SDL_Event *event = KeyBuf->get();
+		if (event == nullptr) {
+			break;
+		}
+		if (event->type == SDL_EVENT_KEY_DOWN) {
+			if (event->key.repeat != 0) {
+				continue;
+			}
+			HandleKey(static_cast<int>(event->key.scancode));
+		}
+	}
+	if (iScrDisp == nullptr) {
+		return;
+	}
+	if ((iScrDisp->flags & MS_MOVED) != 0) {
+		iScrDisp->flags &= ~MS_MOVED;
+		Hover(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	}
+	if ((iScrDisp->flags & MS_LEFT_PRESS) != 0) {
+		iScrDisp->flags &= ~MS_LEFT_PRESS;
+		HandleClick(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	}
+	if ((iScrDisp->flags & MS_RIGHT_PRESS) != 0) {
+		iScrDisp->flags &= ~MS_RIGHT_PRESS;
+		if (screen_.name == "main_menu") {
+			UpdatePendingCommand("quit");
+		} else {
+			ActivateAction("back", script::UiActionPayload{});
+		}
+	}
+	if (XGR_MouseObj.PosZ != last_wheel_) {
+		const int delta = XGR_MouseObj.PosZ - last_wheel_;
+		last_wheel_ = XGR_MouseObj.PosZ;
+		const script::UiWidgetModel *widget = FocusedWidget();
+		if (widget != nullptr && widget->kind == "list") {
+			ChangeListSelection(delta > 0 ? -1 : 1);
+		}
+	}
+}
+
+void LayoutUiRenderer::HandleKey(int scancode) {
+	switch (scancode) {
+	case SDL_SCANCODE_UP:
+		if (const script::UiWidgetModel *widget = FocusedWidget();
+			widget != nullptr && widget->kind == "list") {
+			ChangeListSelection(-1);
+		} else {
+			FocusNext(-1);
+		}
+		break;
+	case SDL_SCANCODE_DOWN:
+		if (const script::UiWidgetModel *widget = FocusedWidget();
+			widget != nullptr && widget->kind == "list") {
+			ChangeListSelection(1);
+		} else {
+			FocusNext(1);
+		}
+		break;
+	case SDL_SCANCODE_RETURN:
+	case SDL_SCANCODE_KP_ENTER:
+	case SDL_SCANCODE_SPACE: {
+		const script::UiWidgetModel *widget = FocusedWidget();
+		if (widget != nullptr) {
+			ActivateWidget(*widget);
+		}
+		break;
+	}
+	case SDL_SCANCODE_ESCAPE:
+		if (screen_.name == "main_menu") {
+			UpdatePendingCommand("quit");
+		} else {
+			ActivateAction("back", script::UiActionPayload{});
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void LayoutUiRenderer::Hover(int x, int y) {
+	const int logical_x = LogicalX(x);
+	const int logical_y = LogicalY(y);
+	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
+	if (widget == nullptr) {
+		return;
+	}
+	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
+		focus_order_.end()) {
+		focused_ = widget->id;
+	}
+}
+
+void LayoutUiRenderer::HandleClick(int x, int y) {
+	const int logical_x = LogicalX(x);
+	const int logical_y = LogicalY(y);
+	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
+	if (widget == nullptr) {
+		return;
+	}
+	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
+		focus_order_.end()) {
+		focused_ = widget->id;
+	}
+	if (widget->kind == "list") {
+		if (widget->h <= 0) {
+			return;
+		}
+		const int row = (logical_y - widget->y) * 10 / widget->h;
+		if (row >= 0 && row < static_cast<int>(slots_.size())) {
+			list_index_ = row;
+			if (widget->action == "select") {
+				ActivateWidget(*widget);
+			}
+		}
+		return;
+	}
+	ActivateWidget(*widget);
+}
+
+void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
+	if (widget.action.empty()) {
+		return;
+	}
+	script::UiActionPayload payload;
+	if (widget.action == "set_volume") {
+		const bool music = widget.id == "music";
+		const int maximum = std::max(
+			1,
+			iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
+		);
+		const int current = iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+		const int step = std::max(1, maximum / 4);
+		int next = current + step;
+		if (next > maximum) {
+			next = 0;
+		}
+		payload.has_channel = true;
+		payload.channel = music ? "music" : "sound";
+		payload.has_value = true;
+		payload.value = std::min(maximum, std::max(0, next * 100 / maximum));
+	} else if (widget.action == "set_fullscreen") {
+		payload.has_enabled = true;
+		payload.enabled = iGetOptionValue(iFULLSCREEN) == 0;
+	} else if (widget.action == "select") {
+		payload.has_slot = true;
+		payload.slot = list_index_;
+		payload.has_has_save = true;
+		payload.has_save = slots_[static_cast<std::size_t>(list_index_)].present;
+	}
+	ActivateAction(widget.action, payload);
+}
+
+void LayoutUiRenderer::ActivateAction(
+	std::string_view action,
+	const script::UiActionPayload &payload
+) {
+	if (engine_ == nullptr) {
+		return;
+	}
+	script::UiActionResult result;
+	std::string error;
+	if (!script::ActivateUiAction(*engine_, screen_.name, action, payload, &result, &error)) {
+		SetStatus(error);
+		return;
+	}
+	if (action == "set_volume") {
+		const bool music = payload.channel == "music";
+		iSetOptionValue(
+			music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR,
+			payload.value
+		);
+		iHandleExtEvent(music ? iEXT_UPDATE_MUSIC_VOLUME : iEXT_UPDATE_SOUND_VOLUME);
+		DecorateLabels();
+	} else if (action == "set_fullscreen") {
+		iSetOptionValue(iFULLSCREEN, payload.enabled ? 1 : 0);
+		XGR_Obj.set_fullscreen(payload.enabled);
+		DecorateLabels();
+	} else if (action == "select") {
+		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
+			SetStatus("Empty save slot");
+			return;
+		}
+		load_slot_ = payload.slot;
+	}
+	status_.clear();
+	if (!result.screen.empty() && result.screen != screen_.name) {
+		std::string load_error;
+		if (!LoadScreen(result.screen, &load_error)) {
+			SetStatus(load_error);
+			return;
+		}
+	}
+	if (!result.command.empty()) {
+		UpdatePendingCommand(result.command);
+	}
+}
+
+void LayoutUiRenderer::ChangeListSelection(int delta) {
+	if (screen_.name != "load_menu") {
+		return;
+	}
+	const int count = static_cast<int>(slots_.size());
+	list_index_ = std::max(0, std::min(count - 1, list_index_ + delta));
+}
+
+void LayoutUiRenderer::UpdatePendingCommand(std::string command) {
+	pending_command_ = std::move(command);
+}
+
+void LayoutUiRenderer::RefreshSlots() {
+	for (std::size_t index = 0; index < slots_.size(); ++index) {
+		UiSaveSlot &slot = slots_[index];
+		slot = UiSaveSlot{};
+		std::string path = "savegame/save";
+		if (index < 10) {
+			path += "0";
+		}
+		path += std::to_string(index);
+		path += ".dat";
+		std::ifstream stream(path, std::ios::binary);
+		if (!stream) {
+			continue;
+		}
+		std::int32_t header = 0;
+		stream.read(reinterpret_cast<char *>(&header), sizeof(header));
+		if (!stream) {
+			continue;
+		}
+		const int name_length = header & 0xFF;
+		const int time_length = (header >> 16) & 0xFF;
+		if (name_length <= 0 || name_length > 255 || time_length < 0 ||
+			time_length > 255) {
+			continue;
+		}
+		std::string name(static_cast<std::size_t>(name_length), '\0');
+		stream.read(name.data(), name_length);
+		if (!stream) {
+			continue;
+		}
+		std::string time(static_cast<std::size_t>(time_length), '\0');
+		if (time_length > 0) {
+			stream.read(time.data(), time_length);
+			if (!stream) {
+				continue;
+			}
+		}
+		name = CleanSlotText(std::move(name));
+		time = CleanSlotText(std::move(time));
+		if (name.empty()) {
+			name = "Unnamed save";
+		}
+		slot.present = true;
+		slot.label = name;
+		if (!time.empty()) {
+			slot.label += "  ";
+			slot.label += time;
+		}
+	}
+}
+
+void LayoutUiRenderer::DecorateLabels() {
+	if (screen_.name != "settings") {
+		return;
+	}
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "button") {
+			continue;
+		}
+		if (widget.id == "music" || widget.id == "sound") {
+			const bool music = widget.id == "music";
+			const int maximum = std::max(
+				1,
+				iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
+			);
+			const int current =
+				iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+			const int percent = std::min(100, std::max(0, current * 100 / maximum));
+			widget.label += ": " + std::to_string(percent) + "%";
+		} else if (widget.id == "fullscreen") {
+			widget.label += iGetOptionValue(iFULLSCREEN) != 0 ? ": On" : ": Off";
+		}
+	}
+}
+
+void LayoutUiRenderer::SetStatus(std::string message) {
+	status_ = TrimMessage(std::move(message));
+}
+
+int LayoutUiRenderer::ScaleX(int value) const {
+	return (value * I_RES_X + screen_.width / 2) / screen_.width;
+}
+
+int LayoutUiRenderer::ScaleY(int value) const {
+	return (value * I_RES_Y + screen_.height / 2) / screen_.height;
+}
+
+int LayoutUiRenderer::LogicalX(int value) const {
+	// The scaled renderer presents the 800x600 iscreen source centered inside
+	// the window. Convert window coordinates back to the source, then to the
+	// layout's own 640x480 space.
+	float scale = XGR_Obj.get_is_scaled_renderer()
+		? XGR_Obj.get_screen_scale_y()
+		: 1.0f;
+	if (scale <= 0.0f) {
+		scale = 1.0f;
+	}
+	const float presented = I_RES_X * scale;
+	const float offset = (static_cast<float>(XGR_MAXX) - presented) * 0.5f;
+	const float source = (static_cast<float>(value) - offset) / scale;
+	const int logical =
+		static_cast<int>(source * screen_.width / I_RES_X + 0.5f);
+	return std::max(0, std::min(screen_.width - 1, logical));
+}
+
+int LayoutUiRenderer::LogicalY(int value) const {
+	float scale = XGR_Obj.get_is_scaled_renderer()
+		? XGR_Obj.get_screen_scale_y()
+		: 1.0f;
+	if (scale <= 0.0f) {
+		scale = 1.0f;
+	}
+	const int logical = static_cast<int>(
+		static_cast<float>(value) / scale * screen_.height / I_RES_Y + 0.5f
+	);
+	return std::max(0, std::min(screen_.height - 1, logical));
+}
+
+void LayoutUiRenderer::Render() {
+	// Restore the heightmap background produced by ivMap. Keeping put_map as
+	// the first operation means Lua/TOML only place widgets over the existing
+	// C++ renderer; they never replace the terrain rendering itself.
+	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+
+	// Global objects (logos/animated overlays) belong to the legacy renderer,
+	// not to the screen definition. Draw them over the restored map so the
+	// layout widgets do not remove existing art.
+	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
+		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
+		while (object != nullptr) {
+			object->redraw();
+			object = (iScreenObject *)object->prev;
+		}
+	}
+
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (!widget.visible) {
+			continue;
+		}
+		const int x = ScaleX(widget.x);
+		const int y = ScaleY(widget.y);
+		const int w = ScaleX(widget.x + widget.w) - x;
+		const int h = ScaleY(widget.y + widget.h) - y;
+		if (widget.kind == "list") {
+			RenderList(widget, x, y, w, h);
+			continue;
+		}
+		if (widget.kind == "panel" || widget.kind == "image") {
+			// Panels/images are reserved for legacy art assets. The current
+			// screens keep the heightmap visible and draw only text.
+			continue;
+		}
+		if (widget.label.empty()) {
+			continue;
+		}
+		const bool focused = widget.id == focused_ && widget.kind == "button";
+		const int font = widget.font >= 0 ? widget.font : 1;
+		const int terrain = widget.terrain >= 0 ? widget.terrain : -1;
+		const int level = widget.level >= 0 ? widget.level : 150;
+		const int scale = (widget.scale > 0 ? widget.scale : 256) +
+			(focused ? 32 : 0);
+		const int space = widget.space >= 0 ? widget.space : 5;
+		if (terrain >= 0) {
+			i_terrPutStr(
+				x,
+				y,
+				font,
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(widget.label.c_str())
+				),
+				0,
+				scale,
+				space,
+				level,
+				0,
+				terrain
+			);
+		} else {
+			iPutStr(
+				x,
+				y,
+				font,
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(widget.label.c_str())
+				),
+				0,
+				scale,
+				space,
+				level,
+				0
+			);
+		}
+	}
+
+	if (!status_.empty()) {
+		iPutStr(
+			ScaleX(24),
+			ScaleY(screen_.height - 24),
+			0,
+			reinterpret_cast<unsigned char *>(const_cast<char *>(status_.c_str())),
+			0,
+			256,
+			5,
+			255,
+			0
+		);
+	}
+}
+
+void LayoutUiRenderer::RenderList(
+	const script::UiWidgetModel &widget,
+	int x,
+	int y,
+	int w,
+	int h
+) {
+	if (widget.id != "slots") {
+		if (!widget.label.empty()) {
+			iPutStr(
+				x,
+				y,
+				widget.font >= 0 ? widget.font : 1,
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(widget.label.c_str())
+				),
+				0,
+				widget.scale > 0 ? widget.scale : 256,
+				widget.space >= 0 ? widget.space : 5,
+				widget.level >= 0 ? widget.level : 150,
+				0
+			);
+		}
+		return;
+	}
+	const int rows = static_cast<int>(slots_.size());
+	const int row_height = h / std::max(1, rows);
+	for (int row = 0; row < rows; ++row) {
+		const int row_y = y + row * row_height;
+		const bool selected = row == list_index_;
+		const UiSaveSlot &slot = slots_[static_cast<std::size_t>(row)];
+		std::string line = std::to_string(row) + "  ";
+		line += slot.present ? slot.label : "Empty slot";
+		i_terrPutStr(
+			x,
+			row_y,
+			widget.font >= 0 ? widget.font : 1,
+			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
+			0,
+			(selected ? 288 : (widget.scale > 0 ? widget.scale : 256)),
+			widget.space >= 0 ? widget.space : 5,
+			widget.level >= 0 ? widget.level : 150,
+			0,
+			widget.terrain >= 0 ? widget.terrain : 2
+		);
+	}
+}
+
+bool LayoutUiRenderer::Quant(std::string *command, std::string *error) {
+	if (!active_) {
+		return false;
+	}
+	PollInput();
+	Render();
+	if (pending_command_.empty()) {
+		return false;
+	}
+	if (command != nullptr) {
+		*command = pending_command_;
+	}
+	pending_command_.clear();
+	(void)error;
+	return true;
+}
+
+} // namespace vangers::ui

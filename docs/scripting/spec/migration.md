@@ -345,7 +345,7 @@ These are not settled by the current implementation or by this document:
 | server-side scripts | no tracked server source; `vange-rs/bin/server` is an untracked Rust prototype | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | Android/Emscripten smoke | Windows/Linux/macOS CI is green; mobile/wasm not critical now | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
 | full game-core headless | only a testing use case; `HeadlessWorld` covers current tests | deferred by [ADR 0003](../../adr/0003-defer-platform-headless-and-server.md) |
-| UI layout | TOML static layout + Lua behavior; C++ renderer is the next milestone | open — `INT-09` |
+| UI layout | TOML static layout + Lua behavior; `LayoutUiRenderer` is live for the main menu over `ivMap`/terrain fonts, remaining screens still hand off to legacy `iScreen` | partial - `INT-09` |
 | save compatibility horizon | proposal: load all versions while `uvsVersion` is supported; test migrations | open |
 | mod signing | proposal: sandbox + manifest first, signatures later | open |
 | reference hardware for p99 | Steam Deck / mid laptop / wasm browser still to be fixed | open |

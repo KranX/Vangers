@@ -4,6 +4,14 @@ width = 640
 height = 480
 
 [[widgets]]
+id = "panel"
+kind = "panel"
+x = 64
+y = 16
+w = 512
+h = 448
+
+[[widgets]]
 id = "title"
 kind = "label"
 x = 32
@@ -20,7 +28,7 @@ y = 96
 w = 448
 h = 32
 text = "settings.music"
-action = "music"
+action = "set_volume"
 
 [[widgets]]
 id = "sound"
@@ -30,17 +38,17 @@ y = 144
 w = 448
 h = 32
 text = "settings.sound"
-action = "sound"
+action = "set_volume"
 
 [[widgets]]
-id = "language"
+id = "fullscreen"
 kind = "button"
 x = 96
 y = 192
 w = 448
 h = 32
-text = "settings.language"
-action = "language"
+text = "settings.fullscreen"
+action = "set_fullscreen"
 
 [[widgets]]
 id = "back"

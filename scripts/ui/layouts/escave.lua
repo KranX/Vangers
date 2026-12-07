@@ -1,4 +1,4 @@
-﻿return [=[
+return [=[
 name = "escave"
 width = 640
 height = 480
@@ -29,7 +29,7 @@ y = 96
 w = 176
 h = 32
 text = "escave.buy"
-action = "buy_mech"
+action = "buy"
 
 [[widgets]]
 id = "sell_mech"
@@ -39,7 +39,7 @@ y = 144
 w = 176
 h = 32
 text = "escave.sell"
-action = "sell_mech"
+action = "sell"
 
 [[widgets]]
 id = "leave"

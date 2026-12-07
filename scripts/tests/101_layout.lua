@@ -6,15 +6,23 @@ vangers.require("ui/layout")
 local layout = vangers.ui.layout
 
 local screens = {
-	{ "ui/layouts/main_menu", { new_game = true, load_game = true, settings = true, quit = true } },
-	{ "ui/layouts/settings", { music = true, sound = true, language = true, back = true } },
-	{ "ui/layouts/escave", { buy_mech = true, sell_mech = true, leave = true } },
-	{ "ui/layouts/shop", { buy = true, sell = true, leave = true } },
-	{ "ui/layouts/inventory", { drop = true, use = true, back = true } },
-	{ "ui/layouts/parameters", { back = true } },
+	{ "ui/layouts/main_menu", {
+		new_game = true,
+		open_load = true,
+		settings = true,
+		multiplayer = true,
+		credits = true,
+		quit = true,
+	} },
+	{ "ui/layouts/load_menu", { select = true, back = true } },
+	{ "ui/layouts/settings", { set_volume = true, set_fullscreen = true, back = true } },
+	{ "ui/layouts/escave", { buy = true, sell = true, leave = true } },
+	{ "ui/layouts/shop", { buy = true, sell = true, close = true } },
+	{ "ui/layouts/inventory", { drop = true, use = true, close = true } },
+	{ "ui/layouts/parameters", { close = true } },
 	{ "ui/layouts/dialog", { accept = true, decline = true } },
-	{ "ui/layouts/quests", { accept = true, complete = true, back = true } },
-	{ "ui/layouts/results", { continue = true, menu = true } },
+	{ "ui/layouts/quests", { accept = true, complete = true, close = true } },
+	{ "ui/layouts/results", { next = true, menu = true } },
 }
 
 test("layout pipeline loads every headless screen", function()
@@ -30,21 +38,24 @@ end)
 test("layout focus order follows y, then x, then id", function()
 	local screen = layout.load("ui/layouts/main_menu", {
 		new_game = true,
-		load_game = true,
+		open_load = true,
 		settings = true,
+		multiplayer = true,
+		credits = true,
 		quit = true,
 	})
 	local focus = layout.focus_order(screen)
-	expect_equal(#focus, 4)
+	expect_equal(#focus, 6)
 	expect_equal(focus[1].id, "new_game")
 	expect_equal(focus[2].id, "load_game")
+	expect_equal(focus[6].id, "quit")
 	expect_equal(layout.next_focus(screen, "new_game", 1), "load_game")
 	expect_equal(layout.next_focus(screen, "new_game", -1), "quit")
 	expect_equal(layout.next_focus(screen, "quit", 1), "new_game")
 end)
 
 test("layout hit testing returns the topmost widget", function()
-	local screen = layout.load("ui/layouts/shop", { buy = true, sell = true, leave = true })
+	local screen = layout.load("ui/layouts/shop", { buy = true, sell = true, close = true })
 	local buy = layout.hit_test(screen, 50, 410)
 	expect_true(buy ~= nil)
 	expect_equal(buy.id, "buy")

@@ -164,6 +164,17 @@ bool ApplyScriptingArgument(
 	constexpr std::string_view kModePrefix = "--scripting=";
 	constexpr std::string_view kDomainPrefix = "--script-domain=";
 	constexpr std::string_view kLegacyScreensPrefix = "--legacy-screens=";
+	constexpr std::string_view kUiRendererPrefix = "--ui-renderer=";
+	if (argument.substr(0, kUiRendererPrefix.size()) == kUiRendererPrefix) {
+		const std::string_view value = argument.substr(kUiRendererPrefix.size());
+		if (!ParseToggle(value, &config->ui_renderer)) {
+			if (error != nullptr) {
+				*error = "unknown ui renderer value: " + std::string(value);
+			}
+			return false;
+		}
+		return true;
+	}
 	if (argument.substr(0, kLegacyScreensPrefix.size()) == kLegacyScreensPrefix) {
 		const std::string_view value = argument.substr(kLegacyScreensPrefix.size());
 		if (!ParseToggle(value, &config->legacy_screens)) {
@@ -231,6 +242,14 @@ bool LoadScriptingConfig(
 		if (!ParseToggle(value, &config->legacy_screens)) {
 			if (error != nullptr) {
 				*error = "unknown VANGERS_LEGACY_SCREENS: " + std::string(value);
+			}
+			return false;
+		}
+	}
+	if (const char *value = EnvironmentValue("VANGERS_UI_RENDERER")) {
+		if (!ParseToggle(value, &config->ui_renderer)) {
+			if (error != nullptr) {
+				*error = "unknown VANGERS_UI_RENDERER: " + std::string(value);
 			}
 			return false;
 		}

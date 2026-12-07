@@ -1,4 +1,4 @@
-﻿return [=[
+return [=[
 name = "shop"
 width = 640
 height = 480
@@ -58,5 +58,5 @@ y = 400
 w = 136
 h = 40
 text = "shop.leave"
-action = "leave"
+action = "close"
 ]=]

@@ -1,0 +1,147 @@
+#include "script/script_engine.h"
+#include "script/script_host.h"
+#include "script/ui_model.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+const vangers::script::UiWidgetModel *Find(
+	const vangers::script::UiScreenModel &screen,
+	std::string_view id
+) {
+	const auto *widget = screen.Find(id);
+	Check(widget != nullptr, "widget exists: " + std::string(id));
+	return widget;
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+
+	ScriptEngine engine;
+	std::string error;
+	Check(engine.Initialize(&error), "initialize engine", error);
+
+	ScriptHost host(engine, TEST_SCRIPTS_DIR);
+	Check(host.RequireModule("ui/renderer", &error), "load ui/renderer", error);
+
+	UiScreenModel menu;
+	Check(StartUiScreen(engine, "main_menu", &menu, &error), "start main menu", error);
+	Check(menu.name == "main_menu", "main menu name", menu.name);
+	Check(menu.widgets.size() == 6, "main menu widget count");
+
+	const auto *load_game = Find(menu, "load_game");
+	if (load_game != nullptr) {
+		Check(load_game->action == "open_load", "load action", load_game->action);
+		Check(load_game->label == "Load Game", "load label", load_game->label);
+	}
+
+	UiActionPayload payload;
+	UiActionResult result;
+	Check(
+		ActivateUiAction(engine, "main_menu", "new_game", payload, &result, &error),
+		"activate new_game",
+		error
+	);
+	Check(
+		result.command == "legacy:TextScreen00",
+		"new_game command",
+		result.command
+	);
+
+	Check(
+		ActivateUiAction(engine, "main_menu", "settings", payload, &result, &error),
+		"open settings",
+		error
+	);
+	Check(
+		result.command == "legacy:Options screen II",
+		"settings command",
+		result.command
+	);
+
+	UiScreenModel settings;
+	Check(StartUiScreen(engine, "settings", &settings, &error), "start settings", error);
+	Check(settings.widgets.size() == 6, "settings widget count");
+	Check(Find(settings, "fullscreen") != nullptr, "fullscreen widget");
+
+	payload = UiActionPayload{};
+	payload.has_channel = true;
+	payload.channel = "music";
+	payload.has_value = true;
+	payload.value = 40;
+	Check(
+		ActivateUiAction(engine, "settings", "set_volume", payload, &result, &error),
+		"set music volume",
+		error
+	);
+
+	UiScreenModel menu_again;
+	Check(StartUiScreen(engine, "main_menu", &menu_again, &error), "restart main menu", error);
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "main_menu", "open_load", payload, &result, &error),
+		"open load menu",
+		error
+	);
+	Check(
+		result.command == "legacy:Loading screen",
+		"load menu command",
+		result.command
+	);
+
+	UiScreenModel load_menu;
+	Check(StartUiScreen(engine, "load_menu", &load_menu, &error), "start load_menu", error);
+	Check(Find(load_menu, "slots") != nullptr, "slots widget");
+
+	payload = UiActionPayload{};
+	payload.has_slot = true;
+	payload.slot = 0;
+	payload.has_has_save = true;
+	payload.has_save = false;
+	Check(
+		!ActivateUiAction(engine, "load_menu", "select", payload, &result, &error),
+		"empty slot is rejected"
+	);
+	Check(error.find("empty") != std::string::npos, "empty slot detail", error);
+
+	payload.has_save = true;
+	Check(
+		ActivateUiAction(engine, "load_menu", "select", payload, &result, &error),
+		"select save slot",
+		error
+	);
+	Check(result.command == "load", "load command", result.command);
+
+	payload = UiActionPayload{};
+	Check(
+		!ActivateUiAction(engine, "load_menu", "missing", payload, &result, &error),
+		"unknown action is rejected"
+	);
+	Check(error.find("unknown screen action") != std::string::npos, "unknown detail", error);
+
+	engine.Shutdown();
+	if (failures != 0) {
+		std::cerr << failures << " failures\n";
+		return 1;
+	}
+	std::cout << "ui renderer model tests passed\n";
+	return 0;
+}

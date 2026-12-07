@@ -1,0 +1,109 @@
+-- Layout renderer bridge tests: model loading, text resolution, named-action
+-- validation and navigation. Pixels/input stay in the C++ renderer.
+
+vangers.require("ui/renderer")
+
+local renderer = vangers.ui.renderer
+
+local screens = {
+	"main_menu",
+	"load_menu",
+	"settings",
+	"escave",
+	"shop",
+	"inventory",
+	"parameters",
+	"dialog",
+	"quests",
+	"results",
+}
+
+test("renderer models every layout with resolved text", function()
+	for _, name in ipairs(screens) do
+		local model, error_message = renderer.model(name)
+		expect_true(model ~= nil, name .. ": " .. tostring(error_message))
+		expect_equal(model.name, name)
+		expect_true(#model.widgets >= 2, name .. " widget count")
+		for _, widget in ipairs(model.widgets) do
+			expect_true(type(widget.label) == "string", name .. "." .. widget.id .. " label")
+			if widget.kind == "label" or widget.kind == "button" then
+				expect_true(#widget.label > 0, name .. "." .. widget.id .. " empty label")
+			end
+		end
+	end
+end)
+
+test("renderer resolves text keys through ui/text", function()
+	local model = assert(renderer.model("main_menu"))
+	local labels = {}
+	for _, widget in ipairs(model.widgets) do
+		labels[widget.id] = widget.label
+	end
+	expect_equal(labels.new_game, "New Game")
+	expect_equal(labels.load_game, "Load Game")
+	expect_equal(labels.settings, "Options")
+	expect_equal(labels.quit, "Exit")
+end)
+
+test("renderer maps main-menu entries to legacy screens", function()
+	local model = assert(renderer.start("main_menu"))
+	expect_equal(model.name, "main_menu")
+
+	local result = assert(renderer.activate("main_menu", "settings"))
+	expect_equal(result.command, "legacy:Options screen II")
+	result = assert(renderer.activate("main_menu", "open_load"))
+	expect_equal(result.command, "legacy:Loading screen")
+	result = assert(renderer.activate("main_menu", "multiplayer"))
+	expect_equal(result.command, "legacy:Multiplayer screen")
+	result = assert(renderer.activate("main_menu", "credits"))
+	expect_equal(result.command, "legacy:Credits screen")
+end)
+
+test("renderer still models the future settings and load screens", function()
+	assert(renderer.start("settings"))
+	local result = assert(renderer.activate("settings", "set_volume", {
+		channel = "music", value = 40,
+	}))
+	expect_equal(result.fields.channel, "music")
+	expect_equal(result.fields.value, 40)
+
+	assert(renderer.start("load_menu"))
+	local next_result, error_message = renderer.activate("load_menu", "select", {
+		slot = 0, has_save = false,
+	})
+	expect_nil(next_result)
+	expect_true(type(error_message) == "string")
+
+	result = assert(renderer.activate("load_menu", "select", {
+		slot = 2, has_save = true,
+	}))
+	expect_equal(result.command, "load")
+	expect_equal(result.fields.slot, 2)
+end)
+
+test("renderer returns session commands for menu actions", function()
+	assert(renderer.start("main_menu"))
+	local result = assert(renderer.activate("main_menu", "new_game"))
+	expect_equal(result.command, "legacy:TextScreen00")
+	result = assert(renderer.activate("main_menu", "quit"))
+	expect_equal(result.command, "quit")
+end)
+
+test("renderer rejects unknown and invalid actions", function()
+	assert(renderer.start("main_menu"))
+	local result, error_message = renderer.activate("main_menu", "missing")
+	expect_nil(result)
+	expect_true(error_message:find("unknown screen action") ~= nil, error_message)
+
+	result, error_message = renderer.activate("settings", "back")
+	expect_nil(result)
+	expect_true(error_message:find("not active") ~= nil, error_message)
+end)
+
+test("renderer focus order follows the validated layout", function()
+	assert(renderer.start("main_menu"))
+	expect_equal(renderer.next_focus("main_menu", "new_game", 1), "load_game")
+	expect_equal(renderer.next_focus("main_menu", "new_game", -1), "quit")
+	local hit = assert(renderer.hit_test("main_menu", 100, 100))
+	expect_equal(hit.id, "load_game")
+end)

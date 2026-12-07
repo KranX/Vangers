@@ -58,6 +58,7 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "uvs/screen.h"
 #include "uvs/univang.h"
 #ifdef VANGERS_SCRIPTING
+#	include "ui/ui_renderer.h"
 #	include "uvs/live_bridge.h"
 #endif
 
@@ -84,6 +85,8 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 
 #include "palette.h"
 #include "sound/hsound.h"
+
+#include <memory>
 
 #if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
 #	include <locale.h>
@@ -113,6 +116,7 @@ XStream fmemory("memstats.dmp", XS_OUT);
 /* ----------------------------- EXTERN SECTION ---------------------------- */
 extern XStream fout;
 extern uchar *iscrPal;
+extern int iSlotNumber;
 extern int MainRqCounter, AuxRqCounter;
 extern int RQ_THREAD_COUNT;
 extern int SlopeQualityFactor;
@@ -308,6 +312,12 @@ int SkipCD;
 
 int CurrentWorld = 0;
 int IsMainMenu = 0;
+
+#ifdef VANGERS_SCRIPTING
+namespace {
+std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
+}
+#endif
 
 int inTRall;
 int TimerMode = 1;
@@ -709,6 +719,17 @@ void MainMenuRTO::Init(int id) {
 
 	XGR_Obj.set_fullscreen(iGetOptionValue(iFULLSCREEN));
 	iSetResolution(iGetOptionValue(iSCREEN_RESOLUTION));
+#ifdef VANGERS_SCRIPTING
+	layout_ui.reset();
+	if (uvsLiveUiRendererEnabled()) {
+		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+		std::string ui_error;
+		if (!layout_ui->Start(&ui_error)) {
+			std::cerr << "layout UI disabled: " << ui_error << '\n';
+			layout_ui.reset();
+		}
+	}
+#endif
 	_MEM_STATISTIC_("AFTER MAIN MENU INIT -> ");
 }
 
@@ -721,6 +742,56 @@ int MainMenuRTO::Quant(void) {
 
 	MainMenuSoundQuant();
 	if (flags & RTO_QUANT_FLAG) {
+#ifdef VANGERS_SCRIPTING
+		// Returning from a legacy sub-screen: the main screen is current again,
+		// so hand the menu back to the Lua/TOML layout.
+		if (layout_ui && !layout_ui->Active() && iScrDisp != nullptr) {
+			iScreen *main_screen = (iScreen *)iScrDisp->get_object("Main Screen");
+			if (main_screen != nullptr && iScrDisp->curScr == main_screen) {
+				std::string ui_error;
+				if (!layout_ui->Start(&ui_error)) {
+					std::cerr << "layout UI disabled: " << ui_error << '\n';
+					layout_ui.reset();
+				}
+			}
+		}
+		if (layout_ui && layout_ui->Active()) {
+			std::string command;
+			if (!layout_ui->Quant(&command)) {
+				return 0;
+			}
+			if (command.rfind("legacy:", 0) == 0) {
+				const std::string screen_name = command.substr(7);
+				iScreen *target =
+					(iScreen *)iScrDisp->get_object(screen_name.c_str());
+				if (target != nullptr) {
+					iKeyClear();
+					iScrDisp->move2screen(target, 10);
+					layout_ui->Stop();
+					return 0;
+				}
+			}
+			const bool quit = command == "quit";
+			if (vangers::core::PlanMainMenuExit(quit) ==
+				vangers::core::MainMenuAction::Quit) {
+				pal = new char[768];
+				i_slake_pal((unsigned char *)pal, 32);
+				delete[] pal;
+
+				aciPrepareEndImage();
+				return RTO_SHOW_IMAGE_ID;
+			}
+#ifdef ACTINT
+			aciLoadLog = command == "load" ? 1 : 0;
+#endif
+			if (command == "load") {
+				iSlotNumber = layout_ui->LoadSlot();
+			}
+			XGR_MouseHide();
+			rtoSetNextID(RTO_LOADING1_ID, RTO_FIRST_ESCAVE_ID);
+			return RTO_LOADING1_ID;
+		}
+#endif
 		code = iQuantSecond();
 		if (code) {
 			if (vangers::core::PlanMainMenuExit(!iScrExitCode) ==
@@ -749,6 +820,12 @@ int MainMenuRTO::Quant(void) {
 
 void MainMenuRTO::Finit(void) {
 	XGR_Obj.set_is_scaled_renderer(false);
+#ifdef VANGERS_SCRIPTING
+	if (layout_ui) {
+		layout_ui->Stop();
+		layout_ui.reset();
+	}
+#endif
 #ifdef ISCREEN
 
 	if (flags & RTO_FINIT_FLAG) {

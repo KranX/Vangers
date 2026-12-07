@@ -1,0 +1,65 @@
+# Layout UI renderer
+
+The layout UI is the C++ widget path for Lua/TOML screens. It does **not**
+replace the renderer: `ivMap` still draws the heightmap, the legacy heightmap
+fonts still draw terrain text, and input/focus stay in C++.
+
+## Enabling
+
+```text
+vangers --scripting=on --ui-renderer=on
+```
+
+`--ui-renderer` defaults to `on`, but the path only activates when live
+scripting is in `on` mode and `vangers.ui.renderer` loaded successfully. If the
+model fails to load, the main menu falls back to the legacy `iScreen` menu.
+`--ui-renderer=off` (or `VANGERS_UI_RENDERER=off`) forces the legacy menu.
+
+## Main menu
+
+`scripts/ui/layouts/main_menu.lua` is the live screen model. It keeps the
+original 800×600 coordinates and uses:
+
+- `font = 1` — the original heightmap menu font;
+- `terrain = 2`, `level = 150` — the original terrain-text colors;
+- actions registered in `scripts/ui/screens/main_menu.lua`.
+
+`LayoutUiRenderer` restores the heightmap with `put_map`, draws legacy global
+objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
+visually identical to the old one while its geometry and named actions come
+from TOML/Lua.
+
+Screens that are not ported yet are opened through the legacy objects:
+
+| Action | Legacy screen |
+| --- | --- |
+| `new_game` | `TextScreen00` |
+| `open_load` | `Loading screen` |
+| `settings` | `Options screen II` |
+| `multiplayer` | `Multiplayer screen` |
+| `credits` | `Credits screen` |
+
+Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
+the original art and behavior until the corresponding layout is migrated.
+
+## Modules and tests
+
+- `scripts/ui/text.lua` — UI text catalog; missing keys fail instead of
+  rendering blank labels.
+- `scripts/ui/renderer.lua` — screen model, navigation, action validation and
+  command mapping.
+- `src/script/ui_model.{h,cpp}` — Lua model/action bridge used by C++.
+- `src/ui/ui_renderer.{h,cpp}` — `LayoutUiRenderer` (pixels, focus, input).
+- `tests/script_ui_renderer_test.cpp` — model/action/navigation.
+- `scripts/tests/102_ui_renderer.lua` — Lua model, text and action contracts.
+
+## Known gaps
+
+- Only the main menu consumes a live layout. Shop, inventory, escave,
+  parameters, dialogs, results, settings and load screens still use legacy
+  `iScreen`/`actint` drawing.
+- Selection animation is approximated by font scaling; the original
+  smooth/rise/hide sequence is not driven by the layout yet.
+- Mouse coordinate conversion is implemented for the scaled 800×600 source but
+  still needs an automated click test.
+- `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

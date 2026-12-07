@@ -82,6 +82,7 @@ SET(vangers_SRCS
 	terra/slopskip.cpp
 	terra/splay.cpp
 	terra/vmap.cpp #ASM
+	ui/ui_renderer.cpp
 	units/effect.cpp
 	units/hobj.cpp
 	units/live_intents.cpp

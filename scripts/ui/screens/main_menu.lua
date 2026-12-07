@@ -21,7 +21,10 @@ end
 return screen.new("main_menu", {
 	new_game = no_payload,
 	continue_game = has_save,
+	open_load = no_payload,
 	load = load,
 	settings = no_payload,
+	multiplayer = no_payload,
+	credits = no_payload,
 	quit = no_payload,
 })

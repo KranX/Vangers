@@ -18,6 +18,12 @@ return screen.new("dialog", {
 		end
 		return { name = name }
 	end,
+	accept = function()
+		return { index = 0 }
+	end,
+	decline = function()
+		return { index = 1 }
+	end,
 	close = function()
 		return {}
 	end,

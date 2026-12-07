@@ -191,6 +191,41 @@ int main() {
 	);
 	Check(!error.empty(), "bad legacy screens error");
 
+	Check(config.ui_renderer == true, "layout UI renderer default on");
+	char *ui_off[] = {const_cast<char *>("vangers"), const_cast<char *>("--ui-renderer=off")};
+	Check(
+		core::LoadScriptingConfig(2, ui_off, &config, &error),
+		"parse ui renderer off",
+		error
+	);
+	Check(config.ui_renderer == false, "layout UI renderer off");
+	char *ui_on[] = {const_cast<char *>("vangers"), const_cast<char *>("--ui-renderer=on")};
+	Check(
+		core::LoadScriptingConfig(2, ui_on, &config, &error),
+		"parse ui renderer on",
+		error
+	);
+	Check(config.ui_renderer == true, "layout UI renderer on");
+	char *ui_bad[] = {const_cast<char *>("vangers"), const_cast<char *>("--ui-renderer=maybe")};
+	Check(
+		!core::LoadScriptingConfig(2, ui_bad, &config, &error),
+		"reject bad ui renderer value"
+	);
+	Check(!error.empty(), "bad ui renderer error");
+	SetEnvironment("VANGERS_UI_RENDERER", "off");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"ui renderer environment",
+		error
+	);
+	Check(config.ui_renderer == false, "ui renderer environment off");
+	SetEnvironment("VANGERS_UI_RENDERER", "bad");
+	Check(
+		!core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"reject bad ui renderer environment"
+	);
+	SetEnvironment("VANGERS_UI_RENDERER", nullptr);
+
 	SetEnvironment("VANGERS_LEGACY_SCREENS", "off");
 	Check(
 		core::LoadScriptingConfig(0, nullptr, &config, &error),

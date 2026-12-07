@@ -1,4 +1,4 @@
-﻿return [=[
+return [=[
 name = "parameters"
 width = 640
 height = 480
@@ -56,5 +56,5 @@ y = 400
 w = 192
 h = 40
 text = "parameters.back"
-action = "back"
+action = "close"
 ]=]

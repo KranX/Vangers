@@ -1,0 +1,98 @@
+#ifndef VANGERS_SCRIPT_UI_MODEL_H
+#define VANGERS_SCRIPT_UI_MODEL_H
+
+#include "script_engine.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vangers::script {
+
+struct UiWidgetModel {
+	std::string id;
+	std::string kind;
+	std::string text;
+	std::string label;
+	std::string action;
+	int x = 0;
+	int y = 0;
+	int w = 0;
+	int h = 0;
+	int font = -1;
+	int terrain = -1;
+	int level = -1;
+	int scale = 0;
+	int space = -1;
+	bool focusable = true;
+	bool visible = true;
+};
+
+struct UiScreenModel {
+	std::string name;
+	int width = 0;
+	int height = 0;
+	std::vector<UiWidgetModel> widgets;
+
+	const UiWidgetModel *Find(std::string_view id) const;
+};
+
+// Optional action payload fields. Only the fields with a `has_*` flag are
+// published to Lua, so the screen validators keep their normal defaults.
+struct UiActionPayload {
+	bool has_index = false;
+	int index = 0;
+	bool has_slot = false;
+	int slot = 0;
+	bool has_delta = false;
+	int delta = 0;
+	bool has_name = false;
+	std::string name;
+	bool has_has_save = false;
+	bool has_save = false;
+	bool has_channel = false;
+	std::string channel;
+	bool has_value = false;
+	int value = 0;
+	bool has_enabled = false;
+	bool enabled = false;
+};
+
+struct UiActionResult {
+	bool ok = false;
+	std::string action;
+	std::string screen;
+	std::string command;
+};
+
+// Calls `vangers.ui.renderer.start(name)` and reads the returned model. The
+// renderer must be loaded through `vangers.require("ui/renderer")` first.
+bool StartUiScreen(
+	ScriptEngine &engine,
+	std::string_view name,
+	UiScreenModel *screen,
+	std::string *error = nullptr
+);
+
+// Calls `vangers.ui.renderer.model(name)` without changing the screen stack.
+bool LoadUiScreen(
+	ScriptEngine &engine,
+	std::string_view name,
+	UiScreenModel *screen,
+	std::string *error = nullptr
+);
+
+// Calls `vangers.ui.renderer.activate(screen, action, payload)`. A rejected
+// action returns false and fills `error`; Lua still owns validation.
+bool ActivateUiAction(
+	ScriptEngine &engine,
+	std::string_view screen,
+	std::string_view action,
+	const UiActionPayload &payload,
+	UiActionResult *result,
+	std::string *error = nullptr
+);
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_UI_MODEL_H

@@ -8,6 +8,7 @@ ADD_LIBRARY(vangers_script STATIC
 	live_session.cpp
 	script_engine.cpp
 	script_host.cpp
+	ui_model.cpp
 )
 
 TARGET_INCLUDE_DIRECTORIES(vangers_script PUBLIC

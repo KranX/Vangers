@@ -1,0 +1,390 @@
+#include "ui_model.h"
+
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+}
+
+#include <algorithm>
+#include <cstring>
+#include <utility>
+
+namespace vangers::script {
+namespace {
+
+class StackGuard {
+  public:
+	explicit StackGuard(lua_State *state)
+		: state_(state)
+		, top_(lua_gettop(state)) {
+	}
+	~StackGuard() {
+		lua_settop(state_, top_);
+	}
+
+	StackGuard(const StackGuard &) = delete;
+	StackGuard &operator=(const StackGuard &) = delete;
+
+  private:
+	lua_State *state_;
+	int top_;
+};
+
+int Traceback(lua_State *state) {
+	const char *message = lua_tostring(state, 1);
+	if (message != nullptr) {
+		luaL_traceback(state, state, message, 1);
+	} else {
+		lua_pushliteral(state, "unknown Lua error");
+	}
+	return 1;
+}
+
+bool ProtectedCall(lua_State *state, int arguments, int results, std::string *error) {
+	const int error_handler = lua_gettop(state) - arguments;
+	lua_pushcfunction(state, Traceback);
+	lua_insert(state, error_handler);
+	const int status = lua_pcall(state, arguments, results, error_handler);
+	lua_remove(state, error_handler);
+	if (status == LUA_OK) {
+		return true;
+	}
+	if (error != nullptr) {
+		const char *message = lua_tostring(state, -1);
+		*error = message != nullptr ? message : "Lua call failed";
+	}
+	lua_pop(state, 1);
+	return false;
+}
+
+bool PushRenderer(lua_State *state, const char *function, std::string *error) {
+	if (!lua_checkstack(state, 5)) {
+		if (error != nullptr) {
+			*error = "Lua stack is exhausted";
+		}
+		return false;
+	}
+	lua_getglobal(state, "vangers");
+	if (!lua_istable(state, -1)) {
+		if (error != nullptr) {
+			*error = "vangers table is missing";
+		}
+		return false;
+	}
+	lua_getfield(state, -1, "ui");
+	if (!lua_istable(state, -1)) {
+		if (error != nullptr) {
+			*error = "vangers.ui table is missing";
+		}
+		return false;
+	}
+	lua_getfield(state, -1, "renderer");
+	if (!lua_istable(state, -1)) {
+		if (error != nullptr) {
+			*error = "vangers.ui.renderer is not loaded";
+		}
+		return false;
+	}
+	lua_getfield(state, -1, function);
+	if (!lua_isfunction(state, -1)) {
+		if (error != nullptr) {
+			*error = std::string("vangers.ui.renderer.") + function + " is missing";
+		}
+		return false;
+	}
+	// Keep only the function on the stack.
+	lua_remove(state, -4);
+	lua_remove(state, -3);
+	lua_remove(state, -2);
+	return true;
+}
+
+bool GetString(lua_State *state, int index, const char *field, std::string *value) {
+	lua_getfield(state, index, field);
+	if (!lua_isstring(state, -1)) {
+		lua_pop(state, 1);
+		return false;
+	}
+	std::size_t size = 0;
+	const char *text = lua_tolstring(state, -1, &size);
+	value->assign(text, size);
+	lua_pop(state, 1);
+	return true;
+}
+
+bool GetInteger(lua_State *state, int index, const char *field, int *value) {
+	lua_getfield(state, index, field);
+	if (!lua_isinteger(state, -1)) {
+		lua_pop(state, 1);
+		return false;
+	}
+	*value = static_cast<int>(lua_tointeger(state, -1));
+	lua_pop(state, 1);
+	return true;
+}
+
+bool GetBoolean(lua_State *state, int index, const char *field, bool *value) {
+	lua_getfield(state, index, field);
+	if (!lua_isboolean(state, -1)) {
+		lua_pop(state, 1);
+		return false;
+	}
+	*value = lua_toboolean(state, -1) != 0;
+	lua_pop(state, 1);
+	return true;
+}
+
+bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string *error) {
+	if (!lua_istable(state, index)) {
+		if (error != nullptr) {
+			*error = "layout widget is not a table";
+		}
+		return false;
+	}
+	index = lua_absindex(state, index);
+	if (!GetString(state, index, "id", &widget->id) ||
+		!GetString(state, index, "kind", &widget->kind) ||
+		!GetInteger(state, index, "x", &widget->x) ||
+		!GetInteger(state, index, "y", &widget->y) ||
+		!GetInteger(state, index, "w", &widget->w) ||
+		!GetInteger(state, index, "h", &widget->h)) {
+		if (error != nullptr) {
+			*error = "layout widget is missing geometry or identity";
+		}
+		return false;
+	}
+	if (!GetString(state, index, "label", &widget->label)) {
+		widget->label.clear();
+	}
+	if (!GetString(state, index, "text", &widget->text)) {
+		widget->text.clear();
+	}
+	if (!GetString(state, index, "action", &widget->action)) {
+		widget->action.clear();
+	}
+	GetInteger(state, index, "font", &widget->font);
+	GetInteger(state, index, "terrain", &widget->terrain);
+	GetInteger(state, index, "level", &widget->level);
+	GetInteger(state, index, "scale", &widget->scale);
+	GetInteger(state, index, "space", &widget->space);
+	if (!GetBoolean(state, index, "focusable", &widget->focusable)) {
+		widget->focusable = true;
+	}
+	if (!GetBoolean(state, index, "visible", &widget->visible)) {
+		widget->visible = true;
+	}
+	return true;
+}
+
+bool ReadScreen(lua_State *state, int index, UiScreenModel *screen, std::string *error) {
+	if (!lua_istable(state, index)) {
+		if (error != nullptr) {
+			*error = "renderer did not return a screen table";
+		}
+		return false;
+	}
+	index = lua_absindex(state, index);
+	if (!GetString(state, index, "name", &screen->name) ||
+		!GetInteger(state, index, "width", &screen->width) ||
+		!GetInteger(state, index, "height", &screen->height) ||
+		screen->width <= 0 || screen->height <= 0) {
+		if (error != nullptr) {
+			*error = "renderer screen is missing name or size";
+		}
+		return false;
+	}
+	lua_getfield(state, index, "widgets");
+	if (!lua_istable(state, -1)) {
+		if (error != nullptr) {
+			*error = "renderer screen is missing widgets";
+		}
+		return false;
+	}
+	const int widgets = lua_absindex(state, -1);
+	const std::size_t count = lua_rawlen(state, widgets);
+	screen->widgets.clear();
+	screen->widgets.reserve(count);
+	for (std::size_t i = 1; i <= count; ++i) {
+		lua_rawgeti(state, widgets, static_cast<lua_Integer>(i));
+		UiWidgetModel widget;
+		if (!ReadWidget(state, -1, &widget, error)) {
+			return false;
+		}
+		screen->widgets.push_back(std::move(widget));
+		lua_pop(state, 1);
+	}
+	lua_pop(state, 1);
+	return true;
+}
+
+void PushPayload(lua_State *state, const UiActionPayload &payload) {
+	lua_createtable(state, 0, 7);
+	if (payload.has_index) {
+		lua_pushinteger(state, payload.index);
+		lua_setfield(state, -2, "index");
+	}
+	if (payload.has_slot) {
+		lua_pushinteger(state, payload.slot);
+		lua_setfield(state, -2, "slot");
+	}
+	if (payload.has_delta) {
+		lua_pushinteger(state, payload.delta);
+		lua_setfield(state, -2, "delta");
+	}
+	if (payload.has_name) {
+		lua_pushlstring(state, payload.name.data(), payload.name.size());
+		lua_setfield(state, -2, "name");
+	}
+	if (payload.has_has_save) {
+		lua_pushboolean(state, payload.has_save ? 1 : 0);
+		lua_setfield(state, -2, "has_save");
+	}
+	if (payload.has_channel) {
+		lua_pushlstring(state, payload.channel.data(), payload.channel.size());
+		lua_setfield(state, -2, "channel");
+	}
+	if (payload.has_value) {
+		lua_pushinteger(state, payload.value);
+		lua_setfield(state, -2, "value");
+	}
+	if (payload.has_enabled) {
+		lua_pushboolean(state, payload.enabled ? 1 : 0);
+		lua_setfield(state, -2, "enabled");
+	}
+}
+
+bool CallModelFunction(
+	ScriptEngine &engine,
+	const char *function,
+	std::string_view name,
+	UiScreenModel *screen,
+	std::string *error
+) {
+	lua_State *state = engine.LuaState();
+	if (state == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	StackGuard guard(state);
+	if (!PushRenderer(state, function, error)) {
+		return false;
+	}
+	lua_pushlstring(state, name.data(), name.size());
+	if (!ProtectedCall(state, 1, 1, error)) {
+		return false;
+	}
+	if (lua_isnil(state, -1)) {
+		if (error != nullptr) {
+			*error = "renderer returned no screen";
+		}
+		return false;
+	}
+	return ReadScreen(state, -1, screen, error);
+}
+
+} // namespace
+
+const UiWidgetModel *UiScreenModel::Find(std::string_view id) const {
+	for (const UiWidgetModel &widget : widgets) {
+		if (widget.id == id) {
+			return &widget;
+		}
+	}
+	return nullptr;
+}
+
+bool StartUiScreen(
+	ScriptEngine &engine,
+	std::string_view name,
+	UiScreenModel *screen,
+	std::string *error
+) {
+	if (screen == nullptr) {
+		if (error != nullptr) {
+			*error = "screen output is null";
+		}
+		return false;
+	}
+	return CallModelFunction(engine, "start", name, screen, error);
+}
+
+bool LoadUiScreen(
+	ScriptEngine &engine,
+	std::string_view name,
+	UiScreenModel *screen,
+	std::string *error
+) {
+	if (screen == nullptr) {
+		if (error != nullptr) {
+			*error = "screen output is null";
+		}
+		return false;
+	}
+	return CallModelFunction(engine, "model", name, screen, error);
+}
+
+bool ActivateUiAction(
+	ScriptEngine &engine,
+	std::string_view screen,
+	std::string_view action,
+	const UiActionPayload &payload,
+	UiActionResult *result,
+	std::string *error
+) {
+	if (result == nullptr) {
+		if (error != nullptr) {
+			*error = "action result output is null";
+		}
+		return false;
+	}
+	*result = UiActionResult{};
+	lua_State *state = engine.LuaState();
+	if (state == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	StackGuard guard(state);
+	if (!PushRenderer(state, "activate", error)) {
+		return false;
+	}
+	lua_pushlstring(state, screen.data(), screen.size());
+	lua_pushlstring(state, action.data(), action.size());
+	PushPayload(state, payload);
+	if (!ProtectedCall(state, 3, 2, error)) {
+		return false;
+	}
+	if (lua_isnil(state, -2)) {
+		if (error != nullptr) {
+			const char *message = lua_tostring(state, -1);
+			*error = message != nullptr ? message : "UI action was rejected";
+		}
+		return false;
+	}
+	if (!lua_istable(state, -2)) {
+		if (error != nullptr) {
+			*error = "UI action returned an invalid result";
+		}
+		return false;
+	}
+	const int table = lua_absindex(state, -2);
+	result->ok = true;
+	if (GetBoolean(state, table, "ok", &result->ok) && !result->ok) {
+		if (error != nullptr) {
+			GetString(state, table, "error", error);
+			if (error->empty()) {
+				*error = "UI action was rejected";
+			}
+		}
+		return false;
+	}
+	GetString(state, table, "action", &result->action);
+	GetString(state, table, "screen", &result->screen);
+	GetString(state, table, "command", &result->command);
+	return true;
+}
+
+} // namespace vangers::script

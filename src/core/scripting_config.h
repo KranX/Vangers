@@ -21,6 +21,10 @@ struct ScriptingConfig {
 	// Transition policy: legacy screens/save UI remain available until the Lua
 	// screen flow is fully wired. `--legacy-screens=off` disables that fallback.
 	bool legacy_screens = true;
+	// Use the C++ layout renderer (Lua/TOML screens) for the main menu when
+	// scripting is on. It falls back to the legacy menu if the model cannot
+	// load. `--ui-renderer=off` forces the legacy menu.
+	bool ui_renderer = true;
 };
 
 bool ParseScriptingMode(std::string_view text, ScriptingMode *mode);

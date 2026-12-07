@@ -1,4 +1,4 @@
-﻿return [=[
+return [=[
 name = "results"
 width = 640
 height = 480
@@ -29,7 +29,7 @@ y = 336
 w = 192
 h = 40
 text = "results.continue"
-action = "continue"
+action = "next"
 
 [[widgets]]
 id = "menu"

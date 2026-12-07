@@ -7,9 +7,9 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the live decision batch and game intent sinks,
-MSYS2 UCRT64 and MSVC/Ninja both pass the full `ctest` suite (84/84). Snapshot:
-189 done / 2 partial / 6 planned / 11 out feature rows, plus 8 `MIG-*`
+Latest verification: after the layout UI renderer, MSYS2 UCRT64 and
+MSVC/Ninja both pass the full `ctest` suite (85/85). Snapshot:
+189 done / 3 partial / 5 planned / 11 out feature rows, plus 8 `MIG-*`
 inventory rows.
 
 ## How to read and update this checklist
@@ -342,7 +342,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-06 | Live combat/item/device decisions | `[x]` | `VangerUnit::BulletCollision` and `DestroyCollision` route damage to Lua; projectile flight/collision stay C++ | Lua decides bullet/collision damage; C++ executes weapons, effects and collision | `script_live_decisions` | 5 |
 | INT-07 | Live dialogue decisions | `[x]` | `uvs/diagen.cpp` calls Lua `SelectDialogSpecialPhrase`; dialog data/render remains C++ | Lua selects special phrase/condition actions; C++ keeps dialog files, render and legacy fallback | `script_live_decisions` | 6 |
 | INT-08 | Live session/RTO decisions | `[x]` | `MainMenuRTO::Quant` asks Lua `PlanMainMenuExit` for quit/new-game; RTO loading/timing stays C++ | Lua returns the main-menu session decision; C++ keeps RTO timing, loading, video and transitions | `script_live_decisions` | 6 |
-| INT-09 | UI renderer consumes Lua/TOML screens | `[ ]` | `iscreen`/`actint` widgets and event flow; Lua layouts/screens are headless | C++ widget renderer consumes `scripts/ui/layouts`, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `101_layout`, live UI smoke + screenshot/reference | 6 |
+| INT-09 | UI renderer consumes Lua/TOML screens | `[~]` | `LayoutUiRenderer` renders the main menu from `scripts/ui/layouts/main_menu.lua` over `ivMap`/`i_terrPutStr`; options/load/multiplayer/credits hand off to legacy screens; selection animation and click-coordinate automation are still pending | C++ widget renderer consumes every `scripts/ui/layouts` screen, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `script_ui_renderer`, `101_layout`, `102_ui_renderer`, live screenshot comparison | 6 |
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
 | INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
@@ -369,14 +369,14 @@ C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **189 done**, **2 partial**, **6
+At the snapshot date the feature table has **189 done**, **3 partial**, **5
 planned** and **11 out-of-scope** rows (208 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 84/84;
-Linux, macOS, Windows MSVC and Windows MSYS2 GitHub Actions are green at
-`e9027095`. Android/Emscripten smoke is still not set up.
+Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 85/85;
+the desktop CI matrix is green at `e9027095`. Android/Emscripten smoke is still
+not set up.
 
 Important: the live session now loads `scripts/live/init.lua`, the enabled
 modules from `scripts/live/modules.toml` and optional `mods/`. The scalar
@@ -384,8 +384,12 @@ decision bridge calls Lua from the real `core` rule functions for movement,
 trade, AI events, bunch/quests, combat damage and dialog phrases; `road.cpp`
 asks Lua for the main-menu decision, `dgFile` asks Lua for `.text` blobs, and
 `LiveScriptSession::Tick` drains FX/audio intents to `EffD`/`StartEFFECT`.
-Rendering, input, physics, resource IO, object lifecycle and audio playback
-remain C++ by design. `INT-09`, legacy removal, the full headless core, network
+`LayoutUiRenderer` now renders the main menu from
+`scripts/ui/layouts/main_menu.lua` over the existing heightmap and terrain
+font; the options/load/multiplayer/credits screens still hand off to legacy
+`iScreen` until their layouts are ported. Rendering, input, physics, resource
+IO, object lifecycle and audio playback remain C++ by design. `INT-09` stays
+partial, legacy removal is blocked on it, and the full headless core, network
 transport and platform CI remain open.
 
 - **done:** runtime/sandbox/events/timers/RNG/save, live module bootstrap plan,
@@ -399,15 +403,18 @@ transport and platform CI remain open.
   live hot reload, live snapshots, item/mech trade, stage/restock/assort,
   movement/order and item/device/weapon commands, live replay hashes, script/
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
-- **partial/deferred:** cross-platform smoke (`TEST-09`), CI matrix
+- **partial:** layout UI renderer (`INT-09`) — main menu is live from
+  Lua/TOML with the original heightmap/font look; other screens and selection
+  animation still need porting; cross-platform smoke (`TEST-09`) and CI matrix
   (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
-  non-test use case; UI renderer (`INT-09`) — next active milestone; network
-  transport/server validation (`INT-13`) — blocked on server choice; UI/legacy
-  DSL removal (`UI-14`, `LEG-07`, `LEG-08`) — blocked on `INT-09`;
+  non-test use case; network transport/server validation (`INT-13`) — blocked
+  on server choice; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
+  blocked on the remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
-  UI renderer and network transport/server validation remain;
+  the layout UI renderer covers the main menu; remaining screens and network
+  transport/server validation are open;
 - **remaining logic:** `MIG-01..MIG-08` (UI runtime, AI state, world/quest
   runtime, combat state, diagen, session, content, network);
 - **out:** renderer, physics, terrain, input, audio/video playback, resource

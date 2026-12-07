@@ -1,0 +1,241 @@
+-- C++ layout renderer bridge. The renderer owns pixels, input and focus; this
+-- module owns the layout/screen model, resolves text keys, validates named
+-- actions through ui/screens and keeps the screen stack in ui/state.
+vangers.ui = vangers.ui or {}
+local renderer = vangers.ui.renderer or {}
+vangers.ui.renderer = renderer
+
+vangers.require("data/toml")
+vangers.require("ui/layout")
+vangers.require("ui/screen")
+vangers.require("ui/state")
+
+local layout = vangers.ui.layout
+local screen = vangers.ui.screen
+local state = vangers.ui
+local text = vangers.require("ui/text")
+local text_api = vangers.text
+
+renderer.state = nil
+
+-- Screen transitions that are visible to the user. Screen modules still
+-- validate the action; navigation only decides which layout becomes active.
+renderer.navigation = {
+	load_menu = {
+		back = "main_menu",
+	},
+	settings = {
+		back = "main_menu",
+	},
+}
+
+-- Actions that the host turns into a session command instead of a screen
+-- change.
+-- Screens that are not ported yet are opened through the legacy iScreen
+-- objects. This keeps their original art and behavior while the main menu
+-- already consumes the Lua/TOML layout.
+renderer.commands = {
+	main_menu = {
+		new_game = "legacy:TextScreen00",
+		open_load = "legacy:Loading screen",
+		settings = "legacy:Options screen II",
+		multiplayer = "legacy:Multiplayer screen",
+		credits = "legacy:Credits screen",
+		quit = "quit",
+	},
+	load_menu = {
+		select = "load",
+	},
+}
+
+local screen_cache = {}
+local action_cache = {}
+local model_cache = {}
+
+local function get_screen(name)
+	if type(name) ~= "string" or name == "" then
+		error("screen name must be a non-empty string", 3)
+	end
+	if screen_cache[name] == nil then
+		screen_cache[name] = vangers.require("ui/screens/" .. name)
+	end
+	return screen_cache[name]
+end
+
+local function allowed_actions(name, definition)
+	if action_cache[name] == nil then
+		local set = {}
+		for action in pairs(definition.actions or {}) do
+			set[action] = true
+		end
+		action_cache[name] = set
+	end
+	return action_cache[name]
+end
+
+local function screen_model(name)
+	if model_cache[name] ~= nil then
+		return model_cache[name]
+	end
+	local definition = get_screen(name)
+	local loaded, error_message =
+		layout.load("ui/layouts/" .. name, allowed_actions(name, definition))
+	if loaded == nil then
+		return nil, error_message
+	end
+	if loaded.name ~= name then
+		return nil, "layout name does not match screen: " .. tostring(loaded.name)
+	end
+	local widgets = {}
+	for _, widget in ipairs(loaded.widgets) do
+		local label = ""
+		if widget.text ~= nil then
+			label = text_api.require(text, widget.text)
+		end
+		widgets[#widgets + 1] = {
+			id = widget.id,
+			kind = widget.kind,
+			x = widget.x,
+			y = widget.y,
+			w = widget.w,
+			h = widget.h,
+			label = label,
+			text = widget.text,
+			action = widget.action or "",
+			font = widget.font,
+			terrain = widget.terrain,
+			level = widget.level,
+			scale = widget.scale,
+			space = widget.space,
+			focusable = widget.focusable,
+			visible = widget.visible,
+		}
+	end
+	local model = {
+		name = name,
+		width = loaded.width,
+		height = loaded.height,
+		widgets = widgets,
+	}
+	model_cache[name] = model
+	return model
+end
+
+function renderer.start(name)
+	local definition = get_screen(name)
+	local model, error_message = screen_model(name)
+	if model == nil then
+		return nil, error_message
+	end
+	renderer.state = state.new(definition.name)
+	return model
+end
+
+function renderer.current()
+	return state.current(renderer.state)
+end
+
+function renderer.model(name)
+	local model, error_message = screen_model(name)
+	if model == nil then
+		return nil, error_message
+	end
+	return model
+end
+
+local function payload_fields(payload)
+	if payload == nil then
+		return {}
+	end
+	if type(payload) ~= "table" then
+		error("ui payload must be a table", 3)
+	end
+	return payload
+end
+
+function renderer.activate(name, action, payload)
+	if renderer.state == nil then
+		local _, error_message = renderer.start(name)
+		if renderer.state == nil then
+			return nil, error_message
+		end
+	end
+	local current = renderer.current()
+	if current ~= name then
+		return nil, "screen is not active: " .. name
+	end
+	local definition = get_screen(name)
+	if not screen.can(definition, action) then
+		return nil, "unknown screen action: " .. tostring(action)
+	end
+	local fields, error_message = screen.validate(definition, action, payload_fields(payload))
+	if fields == nil then
+		return nil, error_message
+	end
+
+	local target = renderer.navigation[name] and renderer.navigation[name][action]
+	if target ~= nil then
+		local next_state, transition_error = state.push(renderer.state, target)
+		if next_state == nil then
+			return nil, transition_error
+		end
+		renderer.state = next_state
+		return {
+			ok = true,
+			action = action,
+			screen = target,
+			fields = fields,
+		}
+	end
+
+	if action == "back" or action == "close" then
+		local next_state, transition_error = state.pop(renderer.state)
+		if next_state == nil then
+			return nil, transition_error
+		end
+		renderer.state = next_state
+		return {
+			ok = true,
+			action = action,
+			screen = state.current(next_state),
+			fields = fields,
+		}
+	end
+
+	local command = renderer.commands[name] and renderer.commands[name][action]
+	return {
+		ok = true,
+		action = action,
+		screen = name,
+		command = command,
+		fields = fields,
+	}
+end
+
+-- Focus is owned by the C++ renderer; these helpers only validate the layout
+-- order and keep the headless tests on the same rules.
+function renderer.focus_order(name)
+	local model, error_message = screen_model(name)
+	if model == nil then
+		return nil, error_message
+	end
+	return layout.focus_order(model)
+end
+
+function renderer.next_focus(name, current_id, delta)
+	local model, error_message = screen_model(name)
+	if model == nil then
+		return nil, error_message
+	end
+	return layout.next_focus(model, current_id, delta)
+end
+
+function renderer.hit_test(name, x, y)
+	local model, error_message = screen_model(name)
+	if model == nil then
+		return nil, error_message
+	end
+	return layout.hit_test(model, x, y)
+end
+
+return renderer

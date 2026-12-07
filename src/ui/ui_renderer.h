@@ -1,0 +1,82 @@
+#ifndef VANGERS_UI_UI_RENDERER_H
+#define VANGERS_UI_UI_RENDERER_H
+
+#include "script/ui_model.h"
+
+#include <array>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vangers::ui {
+
+struct UiSaveSlot {
+	bool present = false;
+	std::string label;
+};
+
+// C++ widget renderer for the Lua/TOML screens. Lua owns the layout model,
+// text catalog and named-action validation; this class owns pixels, focus,
+// mouse/keyboard input and the mapping from named actions to game options.
+class LayoutUiRenderer {
+  public:
+	// Starts the main menu through the live Lua session. Returns false when
+	// scripting/UI modules are unavailable; the caller then keeps the legacy
+	// menu without changing game state.
+	bool Start(std::string *error = nullptr);
+	void Stop();
+	bool Active() const noexcept {
+		return active_;
+	}
+
+	// Draws the current screen and consumes input. Returns true when a session
+	// command is ready ("new_game", "load" or "quit").
+	bool Quant(std::string *command, std::string *error = nullptr);
+
+	int LoadSlot() const noexcept {
+		return load_slot_;
+	}
+	const std::string &Status() const noexcept {
+		return status_;
+	}
+
+  private:
+	bool LoadScreen(std::string_view name, std::string *error);
+	void RebuildFocus();
+	void FocusNext(int delta);
+	const script::UiWidgetModel *FocusedWidget() const;
+	const script::UiWidgetModel *HitTest(int x, int y) const;
+	void PollInput();
+	void HandleKey(int scancode);
+	void HandleClick(int x, int y);
+	void Hover(int x, int y);
+	void ActivateWidget(const script::UiWidgetModel &widget);
+	void ActivateAction(std::string_view action, const script::UiActionPayload &payload);
+	void ChangeListSelection(int delta);
+	void RefreshSlots();
+	void DecorateLabels();
+	void Render();
+	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
+	int ScaleX(int value) const;
+	int ScaleY(int value) const;
+	int LogicalX(int value) const;
+	int LogicalY(int value) const;
+	void SetStatus(std::string message);
+	void UpdatePendingCommand(std::string command);
+
+	script::ScriptEngine *engine_ = nullptr;
+	script::UiScreenModel screen_;
+	std::vector<std::string> focus_order_;
+	std::string focused_;
+	int list_index_ = 0;
+	std::array<UiSaveSlot, 10> slots_;
+	std::string status_;
+	std::string pending_command_;
+	int load_slot_ = -1;
+	int last_wheel_ = 0;
+	bool active_ = false;
+};
+
+} // namespace vangers::ui
+
+#endif // VANGERS_UI_UI_RENDERER_H

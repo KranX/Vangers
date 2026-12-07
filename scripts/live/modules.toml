@@ -170,7 +170,15 @@ name = "session/state"
 domains = ["session"]
 
 [[modules]]
+name = "ui/text"
+domains = ["ui"]
+
+[[modules]]
 name = "ui/layout"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/renderer"
 domains = ["ui"]
 
 [[modules]]

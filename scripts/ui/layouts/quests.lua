@@ -1,4 +1,4 @@
-﻿return [=[
+return [=[
 name = "quests"
 width = 640
 height = 480
@@ -49,5 +49,5 @@ y = 400
 w = 136
 h = 40
 text = "quests.back"
-action = "back"
+action = "close"
 ]=]

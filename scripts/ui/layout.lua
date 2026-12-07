@@ -95,6 +95,9 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.kind == "button" then
 				check_string(widget.action, label .. ".action")
+			end
+			if widget.action ~= nil then
+				check_string(widget.action, label .. ".action")
 				if allowed_actions ~= nil and allowed_actions[widget.action] ~= true then
 					fail(label .. ".action is not registered: " .. widget.action)
 				end
@@ -104,6 +107,21 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.visible ~= nil and type(widget.visible) ~= "boolean" then
 				fail(label .. ".visible must be a boolean")
+			end
+			if widget.font ~= nil then
+				check_integer(widget.font, label .. ".font", 0, 7)
+			end
+			if widget.terrain ~= nil then
+				check_integer(widget.terrain, label .. ".terrain", -1, 15)
+			end
+			if widget.level ~= nil then
+				check_integer(widget.level, label .. ".level", 0, 255)
+			end
+			if widget.scale ~= nil then
+				check_integer(widget.scale, label .. ".scale", 1, 1024)
+			end
+			if widget.space ~= nil then
+				check_integer(widget.space, label .. ".space", 0, 32)
 			end
 		end
 	end)
