@@ -14,6 +14,7 @@ struct UiWidgetModel {
 	std::string kind;
 	std::string text;
 	std::string label;
+	std::string alt_label;
 	std::string action;
 	int x = 0;
 	int y = 0;
@@ -23,6 +24,7 @@ struct UiWidgetModel {
 	int terrain = -1;
 	int level = -1;
 	int scale = 0;
+	int max_value = 0;
 	int space = -1;
 	std::string align = "left";
 	int align_offs = 0;

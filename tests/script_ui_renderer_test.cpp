@@ -71,7 +71,23 @@ int main() {
 		error
 	);
 	Check(dynamic_text == "Пустой слот", "Russian empty-slot label", dynamic_text);
+	UiScreenModel ru_sound;
+	Check(LoadUiScreen(engine, "sound", &ru_sound, &error), "load Russian sound", error);
+	const auto *ru_effects = Find(ru_sound, "sound_effects_label");
+	if (ru_effects != nullptr) {
+		Check(ru_effects->x == 115, "Russian sound geometry", std::to_string(ru_effects->x));
+	}
+	const auto *ru_toggle = Find(ru_sound, "sound_effects");
+	if (ru_toggle != nullptr) {
+		Check(ru_toggle->alt_label == "НЕТ", "Russian sound alt label", ru_toggle->alt_label);
+	}
 	Check(SelectUiLanguage(engine, "en", &error), "select English", error);
+	UiScreenModel en_sound;
+	Check(LoadUiScreen(engine, "sound", &en_sound, &error), "load English sound", error);
+	const auto *en_effects = Find(en_sound, "sound_effects_label");
+	if (en_effects != nullptr) {
+		Check(en_effects->x == 130, "English sound geometry", std::to_string(en_effects->x));
+	}
 	Check(
 		LookupUiText(engine, "load.empty", &dynamic_text, &error),
 		"lookup English load text",
@@ -125,6 +141,56 @@ int main() {
 		error
 	);
 	Check(result.screen == "options", "graphics back screen", result.screen);
+
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "options", "sound", payload, &result, &error),
+		"open sound",
+		error
+	);
+	Check(result.screen == "sound", "sound screen", result.screen);
+	UiScreenModel sound;
+	Check(LoadUiScreen(engine, "sound", &sound, &error), "load sound", error);
+	Check(sound.widgets.size() == 16, "sound widget count");
+	const auto *sound_effects = Find(sound, "sound_effects");
+	if (sound_effects != nullptr) {
+		Check(!sound_effects->focusable, "sound effects are not selectable");
+		Check(sound_effects->label == "ON", "sound effects label", sound_effects->label);
+		Check(
+			sound_effects->alt_label == "OFF",
+			"sound effects alt label",
+			sound_effects->alt_label
+		);
+	}
+	const auto *sound_volume = Find(sound, "sound_volume");
+	if (sound_volume != nullptr) {
+		Check(sound_volume->kind == "slider", "sound volume slider", sound_volume->kind);
+		Check(sound_volume->max_value == 26, "sound volume maximum");
+	}
+	payload = UiActionPayload{};
+	payload.has_channel = true;
+	payload.channel = "sound";
+	payload.has_value = true;
+	payload.value = 13;
+	Check(
+		ActivateUiAction(engine, "sound", "set_volume", payload, &result, &error),
+		"set sound volume",
+		error
+	);
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "sound", "toggle_sound", payload, &result, &error),
+		"toggle sound",
+		error
+	);
+	Check(
+		ActivateUiAction(engine, "sound", "back", payload, &result, &error),
+		"sound back",
+		error
+	);
+	Check(result.screen == "options", "sound back screen", result.screen);
+
+	payload = UiActionPayload{};
 	Check(
 		ActivateUiAction(engine, "options", "back", payload, &result, &error),
 		"options back",

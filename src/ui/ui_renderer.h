@@ -5,6 +5,7 @@
 
 #include <array>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,6 +22,9 @@ struct UiSaveSlot {
 // mouse/keyboard input and the mapping from named actions to game options.
 class LayoutUiRenderer {
   public:
+	LayoutUiRenderer();
+	~LayoutUiRenderer();
+
 	// Starts the main menu through the live Lua session. Returns false when
 	// scripting/UI modules are unavailable; the caller then keeps the legacy
 	// menu without changing game state.
@@ -52,12 +56,16 @@ class LayoutUiRenderer {
 	void FocusForTest(int delta);
 	void HoverForTest(int x, int y);
 	void ClickForTest(int x, int y);
+	void RightClickForTest(int x, int y);
 	void KeyForTest(int scancode);
 	void FrameForTest();
 	std::string DumpForTest() const;
 
   private:
+	struct SliderState;
+
 	bool LoadScreen(std::string_view name, std::string *error);
+	void LoadSliders();
 	void RebuildFocus();
 	void SetFocus(std::string id);
 	void FocusNext(int delta);
@@ -67,8 +75,10 @@ class LayoutUiRenderer {
 	void PollInput();
 	void HandleKey(int scancode);
 	void HandleClick(int x, int y);
+	void HandleRightClick(int x, int y);
 	void Hover(int x, int y);
 	void ActivateWidget(const script::UiWidgetModel &widget);
+	void ActivateSlider(const script::UiWidgetModel &widget, int x);
 	void ActivateAction(std::string_view action, const script::UiActionPayload &payload);
 	void ChangeListSelection(int delta);
 	void RefreshSlots();
@@ -78,6 +88,7 @@ class LayoutUiRenderer {
 	void RestoreBackground();
 	void Render();
 	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
+	void RenderSlider(const script::UiWidgetModel &widget, int x, int y);
 	int ScaleX(int value) const;
 	int ScaleY(int value) const;
 	int LogicalX(int value) const;
@@ -104,6 +115,7 @@ class LayoutUiRenderer {
 	int last_wheel_ = 0;
 	bool active_ = false;
 	std::map<std::string, int> button_scales_;
+	std::map<std::string, std::unique_ptr<SliderState>> sliders_;
 	std::vector<unsigned char> background_heights_;
 	std::vector<unsigned char> background_colors_;
 	bool has_background_ = false;

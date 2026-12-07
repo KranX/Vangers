@@ -13,6 +13,7 @@ layout.kind = {
 	list = "list",
 	image = "image",
 	input = "input",
+	slider = "slider",
 }
 
 local valid_kinds = {
@@ -22,6 +23,7 @@ local valid_kinds = {
 	list = true,
 	image = true,
 	input = true,
+	slider = true,
 }
 
 local function fail(message)
@@ -90,11 +92,20 @@ function layout.validate(screen, allowed_actions)
 			if widget.x + widget.w > screen.width or widget.y + widget.h > screen.height then
 				fail(label .. " falls outside the screen bounds")
 			end
+			if widget.x_ru ~= nil then
+				check_integer(widget.x_ru, label .. ".x_ru", 0, screen.width)
+				if widget.x_ru + widget.w > screen.width then
+					fail(label .. " falls outside the screen bounds in the RU layout")
+				end
+			end
 			if widget.kind == "label" or widget.kind == "button" then
 				check_string(widget.text, label .. ".text")
 			end
 			if widget.kind == "button" then
 				check_string(widget.action, label .. ".action")
+			end
+			if widget.alt_text ~= nil then
+				check_string(widget.alt_text, label .. ".alt_text")
 			end
 			if widget.action ~= nil then
 				check_string(widget.action, label .. ".action")
@@ -119,6 +130,9 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.scale ~= nil then
 				check_integer(widget.scale, label .. ".scale", 1, 1024)
+			end
+			if widget.max_value ~= nil then
+				check_integer(widget.max_value, label .. ".max_value", 1, 255)
 			end
 			if widget.space ~= nil then
 				check_integer(widget.space, label .. ".space", 0, 32)

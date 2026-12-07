@@ -24,6 +24,28 @@ wait 1
 dump ${OUT}/graphics_restore.txt
 key escape
 wait 1
+activate sound
+wait 1
+screenshot ${OUT}/sound.bmp
+dump ${OUT}/sound.txt
+click 550 90
+wait 1
+dump ${OUT}/sound_toggle.txt
+click 550 90
+wait 1
+dump ${OUT}/sound_restore.txt
+rclick 550 135
+wait 1
+dump ${OUT}/sound_rclick.txt
+rclick 550 135
+wait 1
+dump ${OUT}/sound_rclick_restore.txt
+click 560 315
+wait 1
+screenshot ${OUT}/sound_volume.bmp
+dump ${OUT}/sound_volume.txt
+activate back
+wait 1
 key escape
 wait 1
 activate open_load

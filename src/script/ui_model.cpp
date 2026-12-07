@@ -156,6 +156,9 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetString(state, index, "label", &widget->label)) {
 		widget->label.clear();
 	}
+	if (!GetString(state, index, "alt_label", &widget->alt_label)) {
+		widget->alt_label.clear();
+	}
 	if (!GetString(state, index, "text", &widget->text)) {
 		widget->text.clear();
 	}
@@ -166,6 +169,7 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "terrain", &widget->terrain);
 	GetInteger(state, index, "level", &widget->level);
 	GetInteger(state, index, "scale", &widget->scale);
+	GetInteger(state, index, "max_value", &widget->max_value);
 	GetInteger(state, index, "space", &widget->space);
 	if (!GetString(state, index, "align", &widget->align)) {
 		widget->align = "left";

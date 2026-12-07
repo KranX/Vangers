@@ -289,7 +289,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 			}
 			continue;
 		}
-		if (command == "hover" || command == "click") {
+		if (command == "hover" || command == "click" || command == "rclick") {
 			if (tokens.size() != 3) {
 				if (error != nullptr) {
 					*error = command + " requires x and y at line " +
@@ -302,6 +302,8 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 				const int y = std::stoi(tokens[2]);
 				if (command == "hover") {
 					renderer.HoverForTest(x, y);
+				} else if (command == "rclick") {
+					renderer.RightClickForTest(x, y);
 				} else {
 					renderer.ClickForTest(x, y);
 				}

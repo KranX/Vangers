@@ -31,14 +31,28 @@ from TOML/Lua. Selectable buttons rest at the legacy `I_UNSELECT_SCALE` (-255)
 and animate to 256 over seven frames when focused, matching the old
 `low_obj`/`rise_obj` height-scale change; labels always stay at full height.
 
-`Options screen II`, the graphics options and the save-slot list are also
-layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
-`load_menu.lua`). Graphics keeps the legacy text rows and toggles the same
-option table entries: tutorial prompts, resolution, 20/60 FPS, deformable
-landscape, terrain keeping and fullscreen. The loader shows the real
-`savegame/saveNN.dat` names in the original nine Loading-screen slots
-(`Slot00`..`Slot08`); selecting a slot returns the `load` command with its
-number.
+`Options screen II`, the graphics options, the sound options and the save-slot
+list are also layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
+`sound.lua`, `load_menu.lua`). Graphics keeps the legacy text rows and toggles
+the same option table entries: tutorial prompts, resolution, 20/60 FPS,
+deformable landscape, terrain keeping and fullscreen. Sound toggles effects,
+music, panning, engine noise and background sound and drives the two segmented
+volume bars. The loader shows the real `savegame/saveNN.dat` names in the
+original nine Loading-screen slots (`Slot00`..`Slot08`); selecting a slot
+returns the `load` command with its number.
+
+Non-selectable legacy triggers (the graphics/sound values) are centered inside
+the widest state, as the old `iTrigger` object did. Layouts can name the second
+state with `alt_text`, and the renderer uses the wider label to position the
+active one. Sliders keep the original `resource/iscreen/bitmap/snd_shp.bmp`
+cells: `LayoutUiRenderer` owns a real `iScrollerElement`, so the 26-step bar,
+terrain blending and engraved inactive cells are byte-identical to iscreen.
+The click position selects the raw 0..26 value, and either mouse button acts on
+a trigger or slider on these pages.
+
+The original iscreen compiled separate X constants for English and localized
+text. Layouts keep the English geometry as their base and can add `x_ru` to a
+widget; `renderer.model` picks it when the active catalog is Russian.
 
 Screens that are not ported yet are opened through the legacy objects:
 
@@ -47,7 +61,6 @@ Screens that are not ported yet are opened through the legacy objects:
 | `new_game` | `TextScreen00` |
 | `multiplayer` | `Multiplayer screen` |
 | `credits` | `Credits screen` |
-| `options.sound` | `Sound screen` |
 | `options.controls` | `Controls screen` |
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
@@ -94,8 +107,8 @@ The scenario is line based:
 - `wait <frames>` — render deterministic frames without input;
 - `activate <action> [key=value ...]` — call `vangers.ui.renderer.activate`;
 - `focus <delta>` — move the layout focus;
-- `hover <x> <y>` / `click <x> <y>` — drive the same `Hover`/`HandleClick`
-  path as OS input using 800×600 layout coordinates;
+- `hover <x> <y>` / `click <x> <y>` / `rclick <x> <y>` — drive the same
+  hover/left/right click paths as OS input using 800×600 layout coordinates;
 - `key up|down|enter|space|escape` — drive `HandleKey`;
 - `screenshot <path>` — save the 800×600 indexed screen buffer as BMP; `${OUT}`
   expands from `VANGERS_UI_TEST_OUT`;
@@ -103,25 +116,34 @@ The scenario is line based:
   command and widget model;
 - `quit`.
 
-`tests/ui/run_ui_harness.ps1` stages the project `scripts` directory and a
-deterministic `savegame` fixture against `vangers/bin`, runs the scenario in
-English and Russian (`-russian`), and compares the main-menu/options/load-menu
-BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The fixture
-contains ASCII and CP866 save names so the slot list, the localized
-empty-slot label and the nine-slot layout stay deterministic. Pass
+`tests/ui/run_ui_harness.ps1` stages the project `scripts` directory, a
+deterministic `savegame` fixture and a deterministic `settings.toml` against
+`vangers/bin`, runs the scenario in English and Russian (`-russian`), and
+compares the main-menu/options/graphics/sound/load-menu BMPs with
+`tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The save fixture
+contains ASCII and CP866 names so the slot list, the localized empty-slot label
+and the nine-slot layout stay deterministic. The settings fixture fixes the
+sound volumes (half-filled sound bar, full music bar) and one OFF value, so
+graphics and both volume states are stable too. The scenario also toggles
+effects by left and right click and clicks the sound bar. Pass
 `-Language en|ru|both` to limit the run and `-UpdateGolden` to refresh the
 references. The `ui_harness` CTest is registered on Windows when the runtime
 resource directory is present.
 
 ## Known gaps
 
-- Only the main menu, options, graphics and save-slot list consume live
-  layouts. Shop, inventory, escave, parameters, dialogs, results,
-  sound/controls and the multiplayer/credits pages still use
-  legacy `iScreen`/`actint` drawing.
+- Only the main menu, options, graphics, sound and save-slot list consume live
+  layouts. Shop, inventory, escave, parameters, dialogs, results, controls and
+  the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.
+- A viewport slider jumps to the clicked step but does not animate its bar over
+  `VOLUME_CHANGE_TIME` and does not track a held drag. Trigger labels swap
+  immediately instead of running the legacy ten-frame state scale.
+- Right-click acts on ported trigger/slider pages; the original selectable
+  menus use right-click to jump to and activate the clicked item, which is
+  still approximated by the back/quit fallback.
 - The harness maps 800×600 layout coordinates through the current window scale
   before calling `Hover`/`HandleClick`, so the scaled and unscaled conversion
   paths share the same target.

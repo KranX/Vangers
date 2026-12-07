@@ -19,6 +19,8 @@ $scripts = Join-Path $Bin 'scripts'
 $backup = Join-Path $Bin 'scripts-js-backup'
 $savegame = Join-Path $Bin 'savegame'
 $saveBackup = Join-Path $Bin 'savegame-backup'
+$settings = Join-Path $Bin 'settings.toml'
+$settingsBackup = Join-Path $Bin 'settings-backup.toml'
 $scenario = Join-Path $PSScriptRoot 'menu_scenario.txt'
 $goldenDir = Join-Path $PSScriptRoot 'golden'
 
@@ -30,6 +32,7 @@ if (-not (Test-Path $Bin)) { throw "runtime directory not found: $Bin" }
 if (-not (Test-Path $scenario)) { throw "scenario not found: $scenario" }
 if (Test-Path $backup) { throw "stale scripts backup exists: $backup" }
 if (Test-Path $saveBackup) { throw "stale savegame backup exists: $saveBackup" }
+if (Test-Path $settingsBackup) { throw "stale settings backup exists: $settingsBackup" }
 
 if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Path $Out | Out-Null
@@ -108,7 +111,9 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
         'main_menu_hover.txt', 'options.bmp', 'options.txt',
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
-        'graphics_restore.txt', 'load_menu.bmp', 'load_menu.txt'
+        'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
+        'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
+        'sound_volume.bmp', 'sound_volume.txt', 'load_menu.bmp', 'load_menu.txt'
     )
     $missing = @()
     foreach ($name in $required) {
@@ -127,6 +132,17 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics_toggle.txt'))
     $graphicsRestore =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics_restore.txt'))
+    $sound = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound.txt'))
+    $soundToggle =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_toggle.txt'))
+    $soundRestore =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_restore.txt'))
+    $soundRClick =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_rclick.txt'))
+    $soundRClickRestore =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_rclick_restore.txt'))
+    $soundVolume =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'sound_volume.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
 
     if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
@@ -182,6 +198,30 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if ((Get-BytesHash $graphics) -ne (Get-BytesHash $graphicsRestore)) {
         throw "graphics tutorial toggle ($mode) did not restore its state"
     }
+    if (-not (Test-ContainsAscii $sound 'screen=sound')) {
+        throw "sound dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $sound 'value=13,max=26')) {
+        throw "sound dump ($mode) ignored the fixture volume"
+    }
+    if (-not (Test-ContainsAscii $sound 'widget=engine_noise_label')) {
+        throw "sound dump ($mode) is missing the engine-noise label"
+    }
+    if ((Get-BytesHash $sound) -eq (Get-BytesHash $soundToggle)) {
+        throw "sound effects toggle ($mode) did not change the label"
+    }
+    if ((Get-BytesHash $sound) -ne (Get-BytesHash $soundRestore)) {
+        throw "sound effects toggle ($mode) did not restore its state"
+    }
+    if ((Get-BytesHash $sound) -eq (Get-BytesHash $soundRClick)) {
+        throw "right click ($mode) did not toggle the music label"
+    }
+    if ((Get-BytesHash $sound) -ne (Get-BytesHash $soundRClickRestore)) {
+        throw "right click ($mode) did not restore its state"
+    }
+    if (-not (Test-ContainsAscii $soundVolume 'value=11,max=26')) {
+        throw "sound volume slider ($mode) did not move to the clicked value"
+    }
     if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
         throw "load menu dump ($mode) is missing its screen"
     }
@@ -211,7 +251,10 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
 
     Add-Type -AssemblyName System.Drawing
-    foreach ($name in @('main_menu.bmp', 'options.bmp', 'graphics.bmp', 'load_menu.bmp')) {
+    foreach ($name in @(
+        'main_menu.bmp', 'options.bmp', 'graphics.bmp', 'sound.bmp',
+        'sound_volume.bmp', 'load_menu.bmp'
+    )) {
         $path = Join-Path $modeOut $name
         $image = [System.Drawing.Image]::FromFile($path)
         try {
@@ -257,6 +300,45 @@ New-Item -ItemType Junction -Path $scripts -Target (Join-Path $root 'scripts') |
 if (Test-Path $savegame) { Rename-Item -LiteralPath $savegame -NewName 'savegame-backup' }
 New-Item -ItemType Junction -Path $savegame -Target $fixtureSavegame | Out-Null
 
+# Deterministic options for screenshots: a half sound bar, full music bar and
+# one toggle off exercise both slider states and both ON/OFF labels.
+$hadSettings = Test-Path $settings
+if ($hadSettings) { Move-Item -LiteralPath $settings -Destination $settingsBackup }
+$fixtureSettings = @'
+format_version = 1
+
+[video]
+ttf_text = false
+fullscreen = false
+resolution = "800x600"
+fps = 20
+detail = 0
+keep_terrain_changes = false
+destroy_terrain = true
+
+[audio]
+sound_enabled = true
+sound_volume = 13
+music_enabled = true
+music_volume = 26
+panning = true
+engine_noise = false
+background_sound = true
+
+[gameplay]
+tutorial = true
+auto_acceleration = true
+camera_rotation = false
+camera_slope = false
+camera_zoom = false
+
+[network]
+player_name = "Vanger"
+player_color = 0
+player_password = "SOME UNIQUE STRING"
+'@
+[System.IO.File]::WriteAllText($settings, $fixtureSettings, [System.Text.Encoding]::ASCII)
+
 try {
     foreach ($mode in $modes) {
         $modeOut = Join-Path $Out $mode
@@ -285,11 +367,18 @@ try {
     if (Test-Path $backup) { Rename-Item -LiteralPath $backup -NewName 'scripts' }
     if (Test-Path $savegame) { & cmd.exe /c rmdir "$savegame" }
     if (Test-Path $saveBackup) { Rename-Item -LiteralPath $saveBackup -NewName 'savegame' }
+    if (Test-Path $settings) { Remove-Item -LiteralPath $settings -Force }
+    if ($hadSettings -and (Test-Path $settingsBackup)) {
+        Move-Item -LiteralPath $settingsBackup -Destination $settings
+    }
 }
 
 foreach ($mode in $modes) {
     $modeOut = Join-Path $Out $mode
-    foreach ($name in @('main_menu', 'options', 'load_menu')) {
+    foreach ($name in @(
+        'main_menu', 'options', 'graphics', 'sound', 'sound_volume',
+        'load_menu'
+    )) {
         Compare-Golden $mode $modeOut $name
     }
 }

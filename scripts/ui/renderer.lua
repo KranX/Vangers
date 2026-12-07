@@ -28,8 +28,12 @@ renderer.navigation = {
 	options = {
 		back = "main_menu",
 		graphics = "graphics",
+		sound = "sound",
 	},
 	graphics = {
+		back = "options",
+	},
+	sound = {
 		back = "options",
 	},
 	load_menu = {
@@ -53,7 +57,6 @@ renderer.commands = {
 		quit = "quit",
 	},
 	options = {
-		sound = "legacy:Sound screen",
 		controls = "legacy:Controls screen",
 	},
 	load_menu = {
@@ -105,20 +108,36 @@ local function screen_model(name)
 		if widget.text ~= nil then
 			label = text_api.require(text, widget.text)
 		end
+		-- Trigger states are centered inside the widest state in the original
+		-- iscreen object. The alternate catalog key lets the renderer compute
+		-- that width without hardcoding language metrics.
+		local alt_label = ""
+		if widget.alt_text ~= nil then
+			alt_label = text_api.require(text, widget.alt_text)
+		end
+		-- The original iscreen compiled separate X constants for the English
+		-- and localized menus (PosX1/PosX2). A layout keeps the English
+		-- geometry as its base and may override individual columns with x_ru.
+		local x = widget.x
+		if text.language == "ru" and widget.x_ru ~= nil then
+			x = widget.x_ru
+		end
 		widgets[#widgets + 1] = {
 			id = widget.id,
 			kind = widget.kind,
-			x = widget.x,
+			x = x,
 			y = widget.y,
 			w = widget.w,
 			h = widget.h,
 			label = label,
+			alt_label = alt_label,
 			text = widget.text,
 			action = widget.action or "",
 			font = widget.font,
 			terrain = widget.terrain,
 			level = widget.level,
 			scale = widget.scale,
+			max_value = widget.max_value,
 			space = widget.space,
 			align = widget.align,
 			align_offs = widget.align_offs,

@@ -50,6 +50,17 @@ int iStrLen(unsigned char *p, int f, int space);
 void iregRender(int x0, int y0, int x1, int y1);
 
 namespace vangers::ui {
+
+// A slider owns the real legacy scroller element so the segmented volume bar
+// loads and draws exactly like the iscreen original. Only the geometry, value
+// and bounds come from the layout/options.
+struct LayoutUiRenderer::SliderState {
+	iScrollerElement art;
+};
+
+LayoutUiRenderer::LayoutUiRenderer() = default;
+LayoutUiRenderer::~LayoutUiRenderer() = default;
+
 namespace {
 
 std::string TrimMessage(std::string message) {
@@ -137,6 +148,7 @@ void LayoutUiRenderer::Stop() {
 	on_label_ = "ON";
 	off_label_ = "OFF";
 	button_scales_.clear();
+	sliders_.clear();
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
@@ -164,6 +176,9 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		if (!widget.label.empty()) {
 			widget.label = settings::utf8_to_cp866(widget.label);
 		}
+		if (!widget.alt_label.empty()) {
+			widget.alt_label = settings::utf8_to_cp866(widget.alt_label);
+		}
 	}
 	list_index_ = 0;
 	status_.clear();
@@ -174,9 +189,12 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	}
 	DecorateLabels();
 	RebuildFocus();
+	LoadSliders();
 	button_scales_.clear();
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind == "button") {
+		// Only legacy selectable objects rest engraved; non-selectable toggles
+		// (graphics/sound) always render at full height.
+		if (widget.kind == "button" && widget.focusable) {
 			button_scales_[widget.id] = widget.id == focused_ ? 256 : -255;
 		}
 	}
@@ -189,9 +207,9 @@ void LayoutUiRenderer::RebuildFocus() {
 		if (!widget.visible) {
 			continue;
 		}
-		const bool focusable = widget.focusable ||
-			widget.kind == "button" || widget.kind == "list" || widget.kind == "input";
-		if (focusable) {
+		// focusable is resolved by the layout model (explicit flag or the
+		// button/list/input default), so an explicit false stays false.
+		if (widget.focusable) {
 			focus_order_.push_back(widget.id);
 		}
 	}
@@ -300,11 +318,7 @@ void LayoutUiRenderer::PollInput() {
 	}
 	if ((iScrDisp->flags & MS_RIGHT_PRESS) != 0) {
 		iScrDisp->flags &= ~MS_RIGHT_PRESS;
-		if (screen_.name == "main_menu") {
-			UpdatePendingCommand("quit");
-		} else {
-			ActivateAction("back", script::UiActionPayload{});
-		}
+		HandleRightClick(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
 	if (XGR_MouseObj.PosZ != last_wheel_) {
 		const int delta = XGR_MouseObj.PosZ - last_wheel_;
@@ -368,6 +382,28 @@ void LayoutUiRenderer::Hover(int x, int y) {
 	}
 }
 
+void LayoutUiRenderer::HandleRightClick(int x, int y) {
+	const int logical_x = LogicalX(x);
+	const int logical_y = LogicalY(y);
+	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
+	// The legacy non-selectable pages react to either mouse button: sound and
+	// graphics triggers toggle and scrollers jump to the clicked step.
+	if (widget != nullptr &&
+		(screen_.name == "sound" || screen_.name == "graphics")) {
+		if (widget->kind == "slider") {
+			ActivateSlider(*widget, logical_x);
+		} else {
+			ActivateWidget(*widget);
+		}
+		return;
+	}
+	if (screen_.name == "main_menu") {
+		UpdatePendingCommand("quit");
+	} else {
+		ActivateAction("back", script::UiActionPayload{});
+	}
+}
+
 void LayoutUiRenderer::HandleClick(int x, int y) {
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
@@ -378,6 +414,10 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 		focus_order_.end()) {
 		SetFocus(widget->id);
+	}
+	if (widget->kind == "slider") {
+		ActivateSlider(*widget, logical_x);
+		return;
 	}
 	if (widget->kind == "list") {
 		if (widget->h <= 0) {
@@ -415,7 +455,7 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 		payload.has_channel = true;
 		payload.channel = music ? "music" : "sound";
 		payload.has_value = true;
-		payload.value = std::min(maximum, std::max(0, next * 100 / maximum));
+		payload.value = std::min(maximum, std::max(0, next));
 	} else if (widget.action == "set_fullscreen") {
 		payload.has_enabled = true;
 		payload.enabled = iGetOptionValue(iFULLSCREEN) == 0;
@@ -425,6 +465,27 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 		payload.has_has_save = true;
 		payload.has_save = slots_[static_cast<std::size_t>(list_index_)].present;
 	}
+	ActivateAction(widget.action, payload);
+}
+
+void LayoutUiRenderer::ActivateSlider(
+	const script::UiWidgetModel &widget,
+	int x
+) {
+	const auto slider = sliders_.find(widget.id);
+	if (slider == sliders_.end()) {
+		return;
+	}
+	const iScrollerElement &art = slider->second->art;
+	const int step = std::max(1, static_cast<int>(art.bSizeX) + art.space);
+	const int maximum = widget.max_value > 0 ? widget.max_value : art.maxValue;
+	const int value =
+		std::min(maximum, std::max(0, (x - widget.x) / step));
+	script::UiActionPayload payload;
+	payload.has_channel = true;
+	payload.channel = widget.id == "music_volume" ? "music" : "sound";
+	payload.has_value = true;
+	payload.value = value;
 	ActivateAction(widget.action, payload);
 }
 
@@ -479,6 +540,25 @@ void LayoutUiRenderer::ActivateAction(
 		iSetOptionValue(iFULLSCREEN, value);
 		XGR_Obj.set_fullscreen(value != 0);
 		DecorateLabels();
+	} else if (action == "toggle_sound") {
+		iSetOptionValue(iSOUND_ON, iGetOptionValue(iSOUND_ON) == 0 ? 1 : 0);
+		iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
+		DecorateLabels();
+	} else if (action == "toggle_music") {
+		iSetOptionValue(iMUSIC_ON, iGetOptionValue(iMUSIC_ON) == 0 ? 1 : 0);
+		iHandleExtEvent(iEXT_UPDATE_MUSIC_MODE);
+		DecorateLabels();
+	} else if (action == "toggle_panning") {
+		// Legacy PanningTrig only flips the option; MainMenuRTO::Finit reads it
+		// into SoundVolumePanning, so no immediate ext event is needed.
+		iSetOptionValue(iPANNING_ON, iGetOptionValue(iPANNING_ON) == 0 ? 1 : 0);
+		DecorateLabels();
+	} else if (action == "toggle_engine_noise") {
+		iSetOptionValue(iMECH_SOUND, iGetOptionValue(iMECH_SOUND) == 0 ? 1 : 0);
+		DecorateLabels();
+	} else if (action == "toggle_background") {
+		iSetOptionValue(iBACK_SOUND, iGetOptionValue(iBACK_SOUND) == 0 ? 1 : 0);
+		DecorateLabels();
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
 			SetStatus(empty_slot_label_);
@@ -496,6 +576,34 @@ void LayoutUiRenderer::ActivateAction(
 	}
 	if (!result.command.empty()) {
 		UpdatePendingCommand(result.command);
+	}
+}
+
+void LayoutUiRenderer::LoadSliders() {
+	sliders_.clear();
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "slider") {
+			continue;
+		}
+		auto state = std::make_unique<SliderState>();
+		iScrollerElement &scroller = state->art;
+		scroller.dir = I_RIGHT;
+		scroller.space = 1;
+		scroller.bmp_null_level = 120;
+		scroller.null_level = widget.level >= 0 ? widget.level : 150;
+		scroller.terrainNum = widget.terrain >= 0 ? widget.terrain : 4;
+		scroller.scale = 256;
+		scroller.scale_delta = 0;
+		scroller.maxValue = widget.max_value > 0 ? widget.max_value : 26;
+		const bool music = widget.id == "music_volume";
+		const int current =
+			iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+		scroller.Value = std::min(scroller.maxValue, std::max(0, current));
+		scroller.prevValue = scroller.Value;
+		scroller.init_name("resource/iscreen/bitmap/snd_shp.bmp");
+		scroller.init_size();
+		scroller.load();
+		sliders_[widget.id] = std::move(state);
 	}
 }
 
@@ -584,6 +692,30 @@ void LayoutUiRenderer::RefreshSlots() {
 }
 
 void LayoutUiRenderer::DecorateLabels() {
+	if (screen_.name == "sound") {
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (widget.kind != "button") {
+				continue;
+			}
+			int option = -1;
+			if (widget.id == "sound_effects") {
+				option = iSOUND_ON;
+			} else if (widget.id == "music") {
+				option = iMUSIC_ON;
+			} else if (widget.id == "panning") {
+				option = iPANNING_ON;
+			} else if (widget.id == "engine_noise") {
+				option = iMECH_SOUND;
+			} else if (widget.id == "background") {
+				option = iBACK_SOUND;
+			}
+			if (option >= 0) {
+				widget.label =
+					iGetOptionValue(option) == 0 ? on_label_ : off_label_;
+			}
+		}
+		return;
+	}
 	if (screen_.name == "settings") {
 		for (script::UiWidgetModel &widget : screen_.widgets) {
 			if (widget.kind != "button") {
@@ -774,6 +906,10 @@ void LayoutUiRenderer::Render() {
 			RenderList(widget, x, y, w, h);
 			continue;
 		}
+		if (widget.kind == "slider") {
+			RenderSlider(widget, x, y);
+			continue;
+		}
 		if (widget.kind == "panel" || widget.kind == "image") {
 			// Panels/images are reserved for legacy art assets. The current
 			// screens keep the heightmap visible and draw only text.
@@ -788,12 +924,12 @@ void LayoutUiRenderer::Render() {
 		const int level = widget.level >= 0 ? widget.level : 150;
 		int scale = widget.scale > 0 ? widget.scale : 256;
 		if (widget.kind == "button") {
-			// Legacy selectable objects rest engraved in the terrain
+			// Only legacy selectable objects rest engraved in the terrain
 			// (I_UNSELECT_SCALE) and rise to full height when focused.
 			const auto animation = button_scales_.find(widget.id);
-			scale = animation != button_scales_.end()
-				? animation->second
-				: (focused ? 256 : -255);
+			if (animation != button_scales_.end()) {
+				scale = animation->second;
+			}
 		}
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int text_width = iStrLen(
@@ -808,6 +944,20 @@ void LayoutUiRenderer::Render() {
 			text_x = x + (w - text_width) / 2 + widget.align_offs;
 		} else if (widget.align == "right") {
 			text_x = x + w - text_width + widget.align_offs;
+		}
+		if (!widget.alt_label.empty()) {
+			// The original trigger object is as wide as its widest state and
+			// centers the active state inside it.
+			const int alt_width = iStrLen(
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(widget.alt_label.c_str())
+				),
+				font,
+				space
+			);
+			if (alt_width > text_width) {
+				text_x += (alt_width - text_width) / 2;
+			}
 		}
 		if (terrain >= 0) {
 			i_terrPutStr(
@@ -927,6 +1077,31 @@ void LayoutUiRenderer::RenderList(
 	}
 }
 
+void LayoutUiRenderer::RenderSlider(
+	const script::UiWidgetModel &widget,
+	int x,
+	int y
+) {
+	const auto slider = sliders_.find(widget.id);
+	if (slider == sliders_.end()) {
+		return;
+	}
+	iScrollerElement &art = slider->second->art;
+	const bool music = widget.id == "music_volume";
+	const int maximum = widget.max_value > 0 ? widget.max_value : art.maxValue;
+	const int current = iGetOptionValue(
+		music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR
+	);
+	art.maxValue = maximum;
+	art.Value = std::min(maximum, std::max(0, current));
+	art.prevValue = art.Value;
+	art.scale = 256;
+	art.scale_delta = 0;
+	// The element draws the segmented bar from its own x/y; the layout only
+	// positions the original snd_shp cells.
+	art.redraw(x, y, 256, 0, 0);
+}
+
 bool LayoutUiRenderer::ActivateForTest(
 	std::string_view action,
 	const script::UiActionPayload &payload,
@@ -968,6 +1143,10 @@ void LayoutUiRenderer::ClickForTest(int x, int y) {
 	HandleClick(WindowX(x), WindowY(y));
 }
 
+void LayoutUiRenderer::RightClickForTest(int x, int y) {
+	HandleRightClick(WindowX(x), WindowY(y));
+}
+
 void LayoutUiRenderer::KeyForTest(int scancode) {
 	HandleKey(scancode);
 }
@@ -1000,10 +1179,38 @@ std::string LayoutUiRenderer::DumpForTest() const {
 				scale = animation->second;
 			}
 		}
+		const int alt_space = widget.space >= 0 ? widget.space : 5;
+		const int alt_width = widget.alt_label.empty()
+			? 0
+			: iStrLen(
+				  reinterpret_cast<unsigned char *>(
+					  const_cast<char *>(widget.alt_label.c_str())
+				  ),
+				  font,
+				  alt_space
+			  );
 		out << "widget=" << widget.id << ',' << widget.kind << ',' << widget.x
 			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
 			<< widget.label << ',' << widget.action << ",font=" << font
-			<< ",width=" << width << ",scale=" << scale << '\n';
+			<< ",width=" << width << ",scale=" << scale;
+		if (alt_width > 0) {
+			out << ",alt_width=" << alt_width;
+		}
+		if (widget.kind == "slider") {
+			const bool music = widget.id == "music_volume";
+			const int maximum = widget.max_value > 0 ? widget.max_value : 26;
+			const int value = std::min(
+				maximum,
+				std::max(
+					0,
+					iGetOptionValue(
+						music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR
+					)
+				)
+			);
+			out << ",value=" << value << ",max=" << maximum;
+		}
+		out << '\n';
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
 		out << "slot=" << index << ','
