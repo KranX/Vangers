@@ -1,4 +1,4 @@
-# Global scripting migration checklist
+﻿# Global scripting migration checklist
 
 Status: canonical feature-level checklist for the Lua migration. This is the
 single place to answer "what is implemented, what is partial, what is planned
@@ -8,8 +8,8 @@ Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the headless-domain batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (81/81). Snapshot:
-177 done / 4 partial / 5 planned / 12 out.
+MSVC/Ninja builds both pass the full `ctest` suite (82/82). Snapshot:
+178 done / 3 partial / 5 planned / 12 out.
 
 ## How to read and update this checklist
 
@@ -321,7 +321,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[x]` | `script_perf_gate` 120 UI actions per frame p99 assert | 6/7 |
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[x]` | replay suite | 7 |
 | GATE-07 | Old saves load; new saves round-trip | `[x]` | legacy save container + headless v1-4 + live v1/v2 | 6/7 |
-| GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
+| GATE-08 | Protocol 6/Rust server compatibility | `[x]` | `src/network_protocol.h` pins protocol 6/port 2197; client/server use the shared constant and network tests cover control/cancel/socket behavior | `network_protocol`, `network_control_flags`, `network_cancel`, `xsocket_loopback` | 7 |
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[x]` | mod example | 7 |
 

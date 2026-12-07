@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+extern "C" {
+#include <lua.h>
+}
+
 namespace {
 
 int failures = 0;
@@ -63,23 +67,34 @@ bool RunUiHookGate() {
 
 	std::vector<double> frame_ms;
 	frame_ms.reserve(120);
-	const char *frame_chunk = R"lua(
-for i = 1, 60 do
-	perf_ui = assert(vangers.ui.apply(perf_ui, "focus", { index = i }))
-	perf_ui = assert(vangers.ui.apply(perf_ui, "scroll", { delta = (i % 3) - 1 }))
+	if (!engine.LoadString(
+			R"lua(
+function perf_ui_frame()
+	for i = 1, 60 do
+		perf_ui = assert(vangers.ui.apply(perf_ui, "focus", { index = i }))
+		perf_ui = assert(vangers.ui.apply(perf_ui, "scroll", { delta = (i % 3) - 1 }))
+	end
 end
-)lua";
+)lua",
+			"ui frame function",
+			&error
+		)) {
+		Check(false, "define ui frame function", error);
+		return false;
+	}
 	// Warm the allocator and Lua stack before measuring; the gate is about
 	// steady-state frame cost, not first-touch page faults.
 	for (int warmup = 0; warmup < 10; ++warmup) {
-		if (!engine.LoadString(frame_chunk, "ui frame warmup", &error)) {
+		lua_gc(engine.LuaState(), LUA_GCSTEP, 1);
+		if (!engine.Call("perf_ui_frame", &error)) {
 			Check(false, "ui frame warmup", error);
 			return false;
 		}
 	}
 	for (int frame = 0; frame < 120; ++frame) {
 		const auto started = std::chrono::steady_clock::now();
-		const bool ok = engine.LoadString(frame_chunk, "ui frame hook", &error);
+		lua_gc(engine.LuaState(), LUA_GCSTEP, 1);
+		const bool ok = engine.Call("perf_ui_frame", &error);
 		if (!ok) {
 			Check(false, "ui frame hook", error);
 			return false;

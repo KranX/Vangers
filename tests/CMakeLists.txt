@@ -113,6 +113,16 @@ TARGET_LINK_LIBRARIES(network_control_flags_test PRIVATE SDL3::SDL3)
 
 ADD_TEST(NAME network_control_flags COMMAND network_control_flags_test)
 
+ADD_EXECUTABLE(network_protocol_test
+	network_protocol_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(network_protocol_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME network_protocol COMMAND network_protocol_test)
+
 ADD_EXECUTABLE(iscreen_cancel_timing_test
 	iscreen_cancel_timing_test.cpp
 )

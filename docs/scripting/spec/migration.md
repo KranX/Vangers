@@ -141,7 +141,7 @@ The planned order and current state:
 | 4 | Player and combat: devices, weapons, abilities, sensors; physics stays C++ | partial | snapshots, item/resource/move commands, lifecycle/device/weapon rules and shadow tests; live device/weapon execution remains |
 | 5 | UI and dialogs: screens, menus, shop, inventory, dialogs; replace old DSL | not started | no UI action API |
 | 6 | Session flow: RTO transitions, load, main menu decisions | not started | C++ loop stays |
-| 7 | Network (optional): server-side validation with shared Lua modules | not started | protocol 6 unchanged |
+| 7 | Network (optional): server-side validation with shared Lua modules | partial | protocol 6/port pinned and shared Lua command/event validation exists; Rust server binding remains external |
 
 ## 4. Prerequisites before domain work
 
