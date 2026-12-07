@@ -66,6 +66,13 @@ enum PassengerWorldItem : int {
 
 int PassengerItemForWorld(int world);
 
+// uvsShop::updateResource weapon restock: a missing weapon with a zero RND(3)
+// and a world-stocked item is added.
+bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero);
+
+// Ammo restock count is 4 + RND(10).
+int ShopAmmoRestockCount(int roll10);
+
 // UVS_ITEM_STATUS values used by the shop price formula. The numeric values
 // match the legacy tables.
 enum ShopItemStatus : int {

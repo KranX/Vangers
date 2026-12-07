@@ -3766,12 +3766,16 @@ void uvsShop::updateResource(void) {
 	uvsItem *pi;
 
 	for (i = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT; i <= UVS_ITEM_TYPE::CRUSTEST_CANNON; i++) {
-		if (GetItem(Pitem, i, 0) == NULL && !RND(3) && ItemHere[i]) {
+		const bool missing = GetItem(Pitem, i, 0) == NULL;
+		const bool roll3_zero = missing ? (RND(3) == 0) : false;
+		if (vangers::core::ShopWeaponRestock(missing, ItemHere[i] != 0, roll3_zero)) {
 			addItem(pi = new uvsItem(i));
 		}
 	}
 	for (i = UVS_ITEM_TYPE::TERMINATOR; i <= UVS_ITEM_TYPE::TERMINATOR2; i++) {
-		if (GetItem(Pitem, i, 0) == NULL && !RND(3) && ItemHere[i]) {
+		const bool missing = GetItem(Pitem, i, 0) == NULL;
+		const bool roll3_zero = missing ? (RND(3) == 0) : false;
+		if (vangers::core::ShopWeaponRestock(missing, ItemHere[i] != 0, roll3_zero)) {
 			addItem(pi = new uvsItem(i));
 		}
 	}
@@ -3786,11 +3790,13 @@ void uvsShop::updateResource(void) {
 #ifdef _DEMO_
 		if (i != UVS_ITEM_TYPE::CRUSTEST_CANNON_AMMO)
 #endif
-			if (GetItem(Pitem, i, 0) == NULL)
-				for (j = 0; j < 4 + RND(10); j++) {
+			if (GetItem(Pitem, i, 0) == NULL) {
+				const int count = vangers::core::ShopAmmoRestockCount(RND(10));
+				for (j = 0; j < count; j++) {
 					addItem(pi = new uvsItem(i));
 					// pi -> param2 = uvsItemTable[pi -> type] -> count;
 				}
+			}
 	}
 
 	if (GetItem(Pitem, UVS_ITEM_TYPE::CIRTAINER, 0) == NULL)

@@ -305,9 +305,9 @@ branch, not the desired end state.
 - live item/mech buy/sell, item/mech restock, item assortment creation and
   `set_stage` on prepared ActInt lists;
 - stock plan, stock quantity, poponka index, world item count/placement, item
-  price formula and tabutask/passenger offer rules shared by
-  `core/shop_rules`, `core/world_item_rules`, `scripts/universe/shop.lua` and
-  `scripts/universe/world_items.lua`;
+  price formula, tabutask/passenger offer rules and automatic weapon/ammo
+  restock shared by `core/shop_rules`, `core/world_item_rules`,
+  `scripts/universe/shop.lua` and `scripts/universe/world_items.lua`;
 - tabutask kill/shot/race matchers, delivery completion, sale luck, counters,
   harvest/race finish placement and cult-game reward helpers shared by
   `core/quest_rules` and `scripts/universe/quests.lua`;

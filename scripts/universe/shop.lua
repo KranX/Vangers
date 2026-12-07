@@ -250,3 +250,17 @@ function shop.passenger_item_for_world(world)
 	end
 	return shop.passenger_item.none
 end
+
+-- Automatic weapon restock: missing item, world-stocked type and RND(3) == 0.
+function shop.weapon_restock(missing, item_here, roll3_zero)
+	assert(type(missing) == "boolean", "missing must be a boolean")
+	assert(type(item_here) == "boolean", "item_here must be a boolean")
+	assert(type(roll3_zero) == "boolean", "roll3_zero must be a boolean")
+	return missing and item_here and roll3_zero
+end
+
+-- Automatic ammo restock count: 4 + RND(10).
+function shop.ammo_restock_count(roll10)
+	assert(math.type(roll10) == "integer", "roll10 must be an integer")
+	return 4 + roll10
+end

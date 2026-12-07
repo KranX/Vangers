@@ -144,6 +144,14 @@ int PassengerItemForWorld(int world) {
 	}
 }
 
+bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero) {
+	return missing && item_here && roll3_zero;
+}
+
+int ShopAmmoRestockCount(int roll10) {
+	return 4 + roll10;
+}
+
 std::vector<ShopStockEntry> BuildShopStockPlan(
 	const std::vector<ShopStockRequest> &requests,
 	int world_index,

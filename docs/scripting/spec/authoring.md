@@ -368,7 +368,8 @@ to the Lua path. The current examples are:
   rating promotion and game placement prizes, home arrival outcomes, tabutask
   luck changes, treasure theft/delivery and passenger-sale revenge;
 - `scripts/universe/shop.lua` — stock plan expansion, stock quantity, poponka
-  index, item price formula, tabutask and passenger offer decisions;
+  index, item price formula, tabutask/passenger offer decisions and automatic
+  weapon/ammo restock;
 - `scripts/universe/world_items.lua` — world item stack count and escave/spot
   placement;
 - `scripts/universe/quests.lua` — tabutask kill/shot/race matchers, delivery

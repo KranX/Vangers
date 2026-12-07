@@ -105,6 +105,20 @@ int main() {
 		error
 	);
 
+	Check(
+		engine.LoadString(
+			"function shop_weapon(missing, item_here, roll3) shop_flag = "
+			"vangers.universe.shop.weapon_restock(missing, item_here, roll3) "
+			"and 1 or 0 end "
+			"function shop_ammo(roll10) shop_count = "
+			"vangers.universe.shop.ammo_restock_count(roll10) end",
+			"shop restock wrapper",
+			&error
+		),
+		"define shop restock wrapper",
+		error
+	);
+
 	for (int base_buy : {10, 100}) {
 		for (int base_sell : {5, 50}) {
 			for (int status = 0; status <= 8; ++status) {
@@ -411,6 +425,45 @@ int main() {
 				);
 			}
 		}
+	}
+
+	for (int mask = 0; mask < 8; ++mask) {
+		const bool missing = (mask & 1) != 0;
+		const bool item_here = (mask & 2) != 0;
+		const bool roll3 = (mask & 4) != 0;
+		const bool expected = core::ShopWeaponRestock(missing, item_here, roll3);
+		const std::string call = "shop_weapon(" + std::string(missing ? "true" : "false") +
+			", " + (item_here ? "true" : "false") + ", " +
+			(roll3 ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "shop weapon", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!engine.EvaluateNumber("shop_flag", &actual, &error)) {
+			Check(false, "evaluate " + call, error);
+			continue;
+		}
+		Check((actual != 0.0) == expected, "shop weapon shadow " + call);
+	}
+
+	for (int roll10 = -2; roll10 <= 12; ++roll10) {
+		const int expected = core::ShopAmmoRestockCount(roll10);
+		const std::string call = "shop_ammo(" + std::to_string(roll10) + ")";
+		if (!engine.LoadString(call, "shop ammo", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!engine.EvaluateNumber("shop_count", &actual, &error)) {
+			Check(false, "evaluate " + call, error);
+			continue;
+		}
+		Check(
+			actual == static_cast<double>(expected),
+			"shop ammo shadow " + call,
+			std::to_string(actual) + " != " + std::to_string(expected)
+		);
 	}
 
 	engine.Shutdown();
