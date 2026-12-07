@@ -1855,35 +1855,38 @@ int dgCell::doCMD(int startup) {
 				ClearStatus = 1;
 				break;
 			case CMD::EPROMOTION:
-				owner->owner->eStatus++;
+				owner->owner->eStatus =
+					vangers::core::PromoteDialogStatus(owner->owner->eStatus);
 				owner->updateLevel();
 				break;
 			case CMD::BPROMOTION:
-				owner->owner->bStatus++;
+				owner->owner->bStatus =
+					vangers::core::PromoteDialogStatus(owner->owner->bStatus);
 				owner->updateLevel();
 				break;
 			case CMD::SPROMOTION:
-				owner->owner->sStatus++;
+				owner->owner->sStatus =
+					vangers::core::PromoteDialogStatus(owner->owner->sStatus);
 				owner->updateLevel();
 				break;
-			case CMD::BDEGRADATION:
-				if (owner->owner->bStatus) {
-					owner->owner->bStatus--;
-					// #ifndef DIAGEN_TEST
-					uvsLuckChange(-15);
-					// #endif
+			case CMD::BDEGRADATION: {
+				const vangers::core::DialogDegrade degrade =
+					vangers::core::DegradeDialogStatus(owner->owner->bStatus);
+				owner->owner->bStatus = degrade.status;
+				if (degrade.luck_delta != 0)
+					uvsLuckChange(degrade.luck_delta);
+				owner->updateLevel();
+				if (degrade.reset_game_results) {
+					GamerResult.game_ker_result = 0;
+					GamerResult.game_pip_result = 0;
 				}
-				owner->updateLevel();
-				// #ifndef DIAGEN_TEST
-				GamerResult.game_ker_result = 0;
-				GamerResult.game_pip_result = 0;
-				// #endif
 				break;
+			}
 			case CMD::MAKE_WEEZYK:
-				owner->owner->zStatus = 2;
+				owner->owner->zStatus = vangers::core::DialogWeezykStatus(true);
 				break;
 			case CMD::REGISTER_WEEZYK:
-				owner->owner->zStatus = 1;
+				owner->owner->zStatus = vangers::core::DialogWeezykStatus(false);
 				owner->updateLevel();
 				break;
 			case CMD::COMINGOZERO:
@@ -1908,36 +1911,38 @@ int dgCell::doCMD(int startup) {
 				dg_SendEvent(AML_UNBLOCK_SHOP);
 				break;
 			case CMD::FURY_LEVEL_INCREASE:
-				IncFuryFactor();
+				GlobalFuryLevel =
+					vangers::core::IncreaseFuryLevel(GlobalFuryLevel);
 				break;
 			case CMD::FURY_LEVEL_DECREASE:
-				DecFuryFactor();
+				GlobalFuryLevel =
+					vangers::core::DecreaseFuryLevel(GlobalFuryLevel);
 				break;
 			case CMD::ELR_WAITING_DECREASE:
-				RACE_WAIT = 5 * RACE_WAIT / 6;
+				RACE_WAIT = vangers::core::ScaleDialogRaceWait(RACE_WAIT);
 				break;
 			case CMD::ELP_PRIZE_GIFT:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits += 3000;
+				aciCurCredits =
+					vangers::core::ApplyDialogCreditDelta(aciCurCredits, 3000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::BBR_PRIZE_GIFT:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits += 5000;
+				aciCurCredits =
+					vangers::core::ApplyDialogCreditDelta(aciCurCredits, 5000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::PENALTY1000:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits -= 1000;
-				if (aciCurCredits < 0)
-					aciCurCredits = 0;
+				aciCurCredits =
+					vangers::core::ApplyDialogCreditDelta(aciCurCredits, -1000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::PENALTY10000:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits -= 10000;
-				if (aciCurCredits < 0)
-					aciCurCredits = 0;
+				aciCurCredits =
+					vangers::core::ApplyDialogCreditDelta(aciCurCredits, -10000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::KEY2GLORX_GIFT:
@@ -1969,8 +1974,8 @@ int dgCell::doCMD(int startup) {
 				break;
 			case CMD::ZERO_CASH:
 				aciCurCredits = aciGetCurCredits();
-				if (aciCurCredits > 600)
-					aciCurCredits = 600;
+				aciCurCredits =
+					vangers::core::CapDialogCredits(aciCurCredits, 600);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::LAMPASSOTHE_END:

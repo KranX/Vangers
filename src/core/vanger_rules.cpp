@@ -375,4 +375,19 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+EmuQuantAction PlanEmuQuant(
+	bool emu_shape,
+	bool active_status,
+	bool free_movement,
+	bool roll_nonzero
+) {
+	if (!emu_shape || !active_status) {
+		return EmuQuantAction::None;
+	}
+	if (free_movement && roll_nonzero) {
+		return EmuQuantAction::None;
+	}
+	return EmuQuantAction::Step;
+}
+
 } // namespace vangers::core

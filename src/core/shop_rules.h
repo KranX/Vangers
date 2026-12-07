@@ -66,6 +66,44 @@ enum PassengerWorldItem : int {
 
 int PassengerItemForWorld(int world);
 
+enum class PassengerTargetKind {
+	None,
+	FirstSpot,
+	RandomSpot,
+	EscaveOrSpot,
+};
+
+PassengerTargetKind PassengerTargetKindForWorld(int world);
+
+// World 2 passengers prefer an escave unless the second roll is zero or the
+// chosen world is world 2.
+bool PassengerTargetPrefersEscave(int world_id, bool second_roll);
+
+// uvsShop::get_list_from_ActInt constructor mechs pack the constructor index in
+// the low two bits above MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR.
+struct MechosConstructorDecode {
+	int type = 0;
+	int constructor = 0;
+	bool is_constructor = false;
+};
+
+MechosConstructorDecode DecodeMechosConstructor(int type, int first_constructor);
+
+// Import one ActInt shop entry: non-goods become items, conlarver/dead-world
+// items keep their prepared params, and passenger goods reset the town wait.
+struct ShopImportDecision {
+	bool create_item = false;
+	bool copy_params = false;
+	bool reset_passenger_wait = false;
+};
+
+ShopImportDecision PlanShopImport(
+	bool goods,
+	bool conlarver,
+	bool dead_world,
+	bool passenger_good
+);
+
 // uvsShop::updateResource weapon restock: a missing weapon with a zero RND(3)
 // and a world-stocked item is added.
 bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero);

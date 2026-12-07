@@ -187,4 +187,43 @@ bool DialogCycleExists(bool has_escaves, bool stage_unavailable) {
 	return has_escaves && !stage_unavailable;
 }
 
+int PromoteDialogStatus(int status) {
+	return status + 1;
+}
+
+DialogDegrade DegradeDialogStatus(int status) {
+	DialogDegrade degrade;
+	degrade.status = status;
+	if (status != 0) {
+		degrade.status = status - 1;
+		degrade.luck_delta = -15;
+	}
+	return degrade;
+}
+
+int DialogWeezykStatus(bool make) {
+	return make ? 2 : 1;
+}
+
+int ScaleDialogRaceWait(int wait) {
+	return 5 * wait / 6;
+}
+
+int ApplyDialogCreditDelta(int credits, int delta) {
+	const int result = credits + delta;
+	return result < 0 ? 0 : result;
+}
+
+int CapDialogCredits(int credits, int cap) {
+	return credits > cap ? cap : credits;
+}
+
+int IncreaseFuryLevel(int level) {
+	return level + 1;
+}
+
+int DecreaseFuryLevel(int level) {
+	return level > 0 ? level - 1 : level;
+}
+
 } // namespace vangers::core

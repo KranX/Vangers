@@ -2007,11 +2007,11 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
 	pa = Mechos;
 	while (pa) {
-		if (Mechos->type >= first_constr) {
-			int _type = Mechos->type - first_constr;
-			Mechos->type = first_constr + (_type >> 2);
-			_type &= 3;
-			uvsMechosTable[Mechos->type]->constractor = _type;
+		const vangers::core::MechosConstructorDecode decoded =
+			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
+		Mechos->type = decoded.type;
+		if (decoded.is_constructor) {
+			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
 		}
 		(new uvsMechos(Mechos->type))->link(Pmechos);
 		Mechos = (uvsActInt *)Mechos->next;
@@ -2023,22 +2023,29 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 	pa = Item;
 	while (pa) {
 		int tmp_type = ActInt_to_Item(Item->type);
+		const bool passenger_good = tmp_type == UVS_ITEM_TYPE::ELEEPOD ||
+			tmp_type == UVS_ITEM_TYPE::BEEBOORAT ||
+			tmp_type == UVS_ITEM_TYPE::ZEEX;
+		const vangers::core::ShopImportDecision decision =
+			vangers::core::PlanShopImport(
+				uvsItemTable[tmp_type]->type == UVS_ITEM_STATUS::GOODS,
+				tmp_type == UVS_ITEM_TYPE::CONLARVER,
+				dead_world != 0,
+				passenger_good
+			);
 
-		if (uvsItemTable[tmp_type]->type != UVS_ITEM_STATUS::GOODS) {
+		if (decision.create_item) {
 			(pl = new uvsItem(tmp_type))->link(Pitem);
 
-			if (pl->type == UVS_ITEM_TYPE::CONLARVER || dead_world) {
+			if (decision.copy_params) {
 				pl->param1 = Item->param1;
 				pl->param2 = Item->param2;
 			}
-		} else {
-			if (tmp_type == UVS_ITEM_TYPE::ELEEPOD || tmp_type == UVS_ITEM_TYPE::BEEBOORAT ||
-				tmp_type == UVS_ITEM_TYPE::ZEEX) {
-				if (Gamer->Pescave)
-					Gamer->Pescave->PassagerWait = 0;
-				else
-					Gamer->Pspot->PassagerWait = 0;
-			} //  end if
+		} else if (decision.reset_passenger_wait) {
+			if (Gamer->Pescave)
+				Gamer->Pescave->PassagerWait = 0;
+			else
+				Gamer->Pspot->PassagerWait = 0;
 		} //  end if
 
 		Item = (uvsActInt *)Item->next;
@@ -5845,32 +5852,47 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 				PassagerWait != 0
 			)) {
 			PassagerWait = 1;
-			switch (Pworld->gIndex) {
-			case 0:
-				(pi = new uvsItem(UVS_ITEM_TYPE::ELEEPOD))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
+			const int passenger_item =
+				vangers::core::PassengerItemForWorld(Pworld->gIndex);
+			if (passenger_item != vangers::core::PassengerItemNone) {
+			const int passenger_type =
+				passenger_item == vangers::core::PassengerItemEleepod
+				? UVS_ITEM_TYPE::ELEEPOD
+				: passenger_item == vangers::core::PassengerItemBeeboorat
+				? UVS_ITEM_TYPE::BEEBOORAT
+				: UVS_ITEM_TYPE::ZEEX;
+			(pi = new uvsItem(passenger_type))->link(Pshop->Pitem);
+			pi->param1 = Pworld->gIndex << 16;
+
+			switch (vangers::core::PassengerTargetKindForWorld(Pworld->gIndex)) {
+			case vangers::core::PassengerTargetKind::FirstSpot:
 				pi->param2 = TabuTaskID | (Pworld->sptT[0]->TabuTaskID << 16);
 				break;
-			case 1:
-				(pi = new uvsItem(UVS_ITEM_TYPE::BEEBOORAT))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = TabuTaskID | (Pworld->sptT[RND(Pworld->sptTmax)]->TabuTaskID << 16);
+			case vangers::core::PassengerTargetKind::RandomSpot:
+				pi->param2 =
+					TabuTaskID |
+					(Pworld->sptT[RND(Pworld->sptTmax)]->TabuTaskID << 16);
 				break;
-			case 2: {
-				(pi = new uvsItem(UVS_ITEM_TYPE::ZEEX))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-
+			case vangers::core::PassengerTargetKind::EscaveOrSpot: {
 				int WorldID = RND(3);
+				const bool second_roll = RND(2) != 0;
 
-				if (RND(2) && WorldID != 2)
+				if (vangers::core::PassengerTargetPrefersEscave(
+						WorldID,
+						second_roll
+					))
 					pi->param2 = TabuTaskID | (WorldTable[WorldID]->escT[0]->TabuTaskID << 16);
 				else
 					pi->param2 =
 						TabuTaskID |
 						(WorldTable[WorldID]->sptT[RND(WorldTable[WorldID]->sptTmax)]->TabuTaskID
 							<< 16);
-			} break;
+				break;
+			}
+			case vangers::core::PassengerTargetKind::None:
+				break;
 			} //  end switch
+			}
 		} //  end if
 	} //  end if
 }
@@ -8036,37 +8058,31 @@ void uvsVanger::emuQuant(void) {
 		return;
 #endif
 
-	switch (shape) {
-	case UVS_VANGER_SHAPE::TABUTASK:
-	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
-	case UVS_VANGER_SHAPE::RANGER:
-	case UVS_VANGER_SHAPE::THIEF:
-	case UVS_VANGER_SHAPE::CARAVAN:
-	case UVS_VANGER_SHAPE::KILLER:
-		switch (status) {
-		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
-			break;
-		case UVS_VANGER_STATUS::SPOT_SLEEPING:
-			break;
-		case UVS_VANGER_STATUS::MOVEMENT:
-		case UVS_VANGER_STATUS::FREE_MOVEMENT:
-		case UVS_VANGER_STATUS::RACE:
-		case UVS_VANGER_STATUS::RACE_HUNTER:
-		case UVS_VANGER_STATUS::GATHERING:
-		case UVS_VANGER_STATUS::WAIT_GAMER:
+	const bool emu_shape =
+		shape == UVS_VANGER_SHAPE::TABUTASK ||
+		shape == UVS_VANGER_SHAPE::BUNCH_SLAVE ||
+		shape == UVS_VANGER_SHAPE::RANGER ||
+		shape == UVS_VANGER_SHAPE::THIEF ||
+		shape == UVS_VANGER_SHAPE::CARAVAN ||
+		shape == UVS_VANGER_SHAPE::KILLER;
+	const bool active_status =
+		status == UVS_VANGER_STATUS::MOVEMENT ||
+		status == UVS_VANGER_STATUS::FREE_MOVEMENT ||
+		status == UVS_VANGER_STATUS::RACE ||
+		status == UVS_VANGER_STATUS::RACE_HUNTER ||
+		status == UVS_VANGER_STATUS::GATHERING ||
+		status == UVS_VANGER_STATUS::WAIT_GAMER;
+	const bool free_movement = status == UVS_VANGER_STATUS::FREE_MOVEMENT;
+	const bool roll_nonzero = free_movement ? (RND(3) != 0) : false;
 
-			//					if (UVS_VANGER_STATUS::FREE_MOVEMENT == status ) break;
-			if (UVS_VANGER_STATUS::FREE_MOVEMENT == status && RND(3))
-				break;
-
-			emuStep();
-			emuCheck();
-			break;
-		}
-		break;
-	case UVS_VANGER_SHAPE::GAMER:
-	case UVS_VANGER_SHAPE::GAMER_SLAVE:
-		break;
+	if (vangers::core::PlanEmuQuant(
+			emu_shape,
+			active_status,
+			free_movement,
+			roll_nonzero
+		) == vangers::core::EmuQuantAction::Step) {
+		emuStep();
+		emuCheck();
 	}
 }
 

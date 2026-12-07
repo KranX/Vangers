@@ -282,6 +282,31 @@ int EvaluateDialogAccess(
 // Dialog CYCLE_EXIST: a known world needs escaves and an available stage.
 bool DialogCycleExists(bool has_escaves, bool stage_unavailable);
 
+// Dialog command effects: promotion increments a status; degradation lowers a
+// positive status, applies a luck penalty and clears the ker/pip game results.
+int PromoteDialogStatus(int status);
+
+struct DialogDegrade {
+	int status = 0;
+	int luck_delta = 0;
+	bool reset_game_results = true;
+};
+
+DialogDegrade DegradeDialogStatus(int status);
+
+// MAKE_WEEZYK sets zStatus to 2, REGISTER_WEEZYK to 1.
+int DialogWeezykStatus(bool make);
+
+// ELR_WAITING_DECREASE: RACE_WAIT = 5 * RACE_WAIT / 6.
+int ScaleDialogRaceWait(int wait);
+
+// Credit gifts/penalties clamp at zero; ZERO_CASH caps the balance.
+int ApplyDialogCreditDelta(int credits, int delta);
+int CapDialogCredits(int credits, int cap);
+
+int IncreaseFuryLevel(int level);
+int DecreaseFuryLevel(int level);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DIAGEN_RULES_H

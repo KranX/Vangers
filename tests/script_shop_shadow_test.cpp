@@ -21,6 +21,19 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	std::cerr << '\n';
 }
 
+bool Eval(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double *value,
+	std::string *error
+) {
+	if (!engine.EvaluateNumber(expression, value, error)) {
+		Check(false, "evaluate " + expression, *error);
+		return false;
+	}
+	return true;
+}
+
 bool NumberIs(
 	vangers::script::ScriptEngine &engine,
 	const std::string &expression,
@@ -111,7 +124,22 @@ int main() {
 			"vangers.universe.shop.weapon_restock(missing, item_here, roll3) "
 			"and 1 or 0 end "
 			"function shop_ammo(roll10) shop_count = "
-			"vangers.universe.shop.ammo_restock_count(roll10) end",
+			"vangers.universe.shop.ammo_restock_count(roll10) end; "
+			"function shop_passenger_target(world) shop_target_kind = "
+			"vangers.universe.shop.passenger_target_kind_for_world(world) end; "
+			"function shop_passenger_escave(world_id, second_roll) shop_flag = "
+			"vangers.universe.shop.passenger_target_prefers_escave("
+			"world_id, second_roll) and 1 or 0 end; "
+			"function shop_constructor(mech_type, first) local p = "
+			"vangers.universe.shop.decode_mechos_constructor(mech_type, first) "
+			"shop_type = p.type shop_constructor_value = p.constructor "
+			"shop_is_constructor = p.is_constructor and 1 or 0 end; "
+			"function shop_import(goods, conlarver, dead_world, passenger) "
+			"local p = vangers.universe.shop.plan_import("
+			"goods, conlarver, dead_world, passenger) "
+			"shop_create_item = p.create_item and 1 or 0 "
+			"shop_copy_params = p.copy_params and 1 or 0 "
+			"shop_reset_wait = p.reset_passenger_wait and 1 or 0 end",
 			"shop restock wrapper",
 			&error
 		),
@@ -464,6 +492,117 @@ int main() {
 			"shop ammo shadow " + call,
 			std::to_string(actual) + " != " + std::to_string(expected)
 		);
+	}
+
+	const auto target_name = [](core::PassengerTargetKind kind) {
+		switch (kind) {
+		case core::PassengerTargetKind::None:
+			return "none";
+		case core::PassengerTargetKind::FirstSpot:
+			return "first_spot";
+		case core::PassengerTargetKind::RandomSpot:
+			return "random_spot";
+		case core::PassengerTargetKind::EscaveOrSpot:
+			return "escave_or_spot";
+		}
+		return "?";
+	};
+	for (int world = -1; world <= 3; ++world) {
+		const core::PassengerTargetKind expected =
+			core::PassengerTargetKindForWorld(world);
+		const std::string call =
+			"shop_passenger_target(" + std::to_string(world) + ")";
+		if (engine.LoadString(call, "shop passenger target", &error)) {
+			double ok = 0;
+			if (Eval(
+					engine,
+					"(shop_target_kind == '" + std::string(target_name(expected)) +
+						"' and 1 or 0)",
+					&ok,
+					&error
+				)) {
+				Check(ok == 1.0, "passenger target shadow " + call);
+			}
+		}
+	}
+
+	for (int world_id = 0; world_id <= 3; ++world_id) {
+		for (int second = 0; second < 2; ++second) {
+			const bool expected =
+				core::PassengerTargetPrefersEscave(world_id, second != 0);
+			const std::string call = "shop_passenger_escave(" +
+				std::to_string(world_id) + ", " +
+				std::string(second ? "true" : "false") + ")";
+			if (engine.LoadString(call, "shop passenger escave", &error)) {
+				double actual = 0;
+				if (Eval(engine, "shop_flag", &actual, &error)) {
+					Check((actual != 0.0) == expected, "passenger escave shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int first : {0, 5, 10}) {
+		for (int type = -1; type <= first + 12; ++type) {
+			const core::MechosConstructorDecode expected =
+				core::DecodeMechosConstructor(type, first);
+			const std::string call = "shop_constructor(" + std::to_string(type) +
+				", " + std::to_string(first) + ")";
+			if (!engine.LoadString(call, "shop constructor", &error)) {
+				continue;
+			}
+			double actual_type = 0;
+			double constructor = 0;
+			double is_constructor = 0;
+			if (!Eval(engine, "shop_type", &actual_type, &error) ||
+				!Eval(engine, "shop_constructor_value", &constructor, &error) ||
+				!Eval(engine, "shop_is_constructor", &is_constructor, &error)) {
+				continue;
+			}
+			Check(
+				actual_type == expected.type &&
+					constructor == expected.constructor &&
+					(is_constructor != 0.0) == expected.is_constructor,
+				"constructor decode shadow " + call
+			);
+		}
+	}
+
+	for (int goods = 0; goods < 2; ++goods) {
+		for (int conlarver = 0; conlarver < 2; ++conlarver) {
+			for (int dead = 0; dead < 2; ++dead) {
+				for (int passenger = 0; passenger < 2; ++passenger) {
+					const core::ShopImportDecision expected = core::PlanShopImport(
+						goods != 0,
+						conlarver != 0,
+						dead != 0,
+						passenger != 0
+					);
+					const std::string call = "shop_import(" +
+						std::string(goods ? "true" : "false") + ", " +
+						std::string(conlarver ? "true" : "false") + ", " +
+						std::string(dead ? "true" : "false") + ", " +
+						std::string(passenger ? "true" : "false") + ")";
+					if (!engine.LoadString(call, "shop import", &error)) {
+						continue;
+					}
+					double create = 0;
+					double copy = 0;
+					double reset = 0;
+					if (!Eval(engine, "shop_create_item", &create, &error) ||
+						!Eval(engine, "shop_copy_params", &copy, &error) ||
+						!Eval(engine, "shop_reset_wait", &reset, &error)) {
+						continue;
+					}
+					Check(
+						(create != 0.0) == expected.create_item &&
+							(copy != 0.0) == expected.copy_params &&
+							(reset != 0.0) == expected.reset_passenger_wait,
+						"shop import shadow " + call
+					);
+				}
+			}
+		}
 	}
 
 	engine.Shutdown();

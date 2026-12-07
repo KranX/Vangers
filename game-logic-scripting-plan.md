@@ -1428,6 +1428,15 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   END_CYCLE; `script_bunch_shadow`.
 - [x] `core::DialogCycleExists` + `dialogs/diagen.lua`: условие CYCLE_EXIST;
   `script_diagen_shadow`.
+- [x] `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/
+  `ApplyDialogCreditDelta`/`CapDialogCredits`/`IncreaseFuryLevel` +
+  `dialogs/diagen.lua`: командные эффекты диалога; `script_diagen_shadow`.
+- [x] `core::DecodeMechosConstructor`/`PlanShopImport` + `universe/shop.lua`:
+  импорт ActInt-списков магазина; `script_shop_shadow`.
+- [x] `core::PassengerTargetKindForWorld`/`PassengerTargetPrefersEscave` +
+  `universe/shop.lua`: выбор цели пассажира по мирам; `script_shop_shadow`.
+- [x] `core::PlanEmuQuant` + `universe/vanger.lua`: пробуждение/шаг off-screen
+  NPC и free-movement бросок; `script_vanger_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

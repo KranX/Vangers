@@ -130,7 +130,7 @@ Rules:
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer`/`ApplyCirtDelivery` + `core::DecideTabutaskVangerWork` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
 | ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish, VANGER-target status transitions) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
-| ECO-13 | Shop/quest UI flow | `[ ]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua` | planned | 4/6 |
+| ECO-13 | Shop/quest UI flow | `[~]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua`; ActInt shop import constructor decode and item/goods/passenger classification in `core::DecodeMechosConstructor`/`PlanShopImport` + `universe/shop.lua` | `script_shop_shadow` | 1/6 |
 | ECO-14 | Shop save/load in the full game | `[~]` | headless only | game save schema | `script_headless` | 4/7 |
 | ECO-15 | Economy formulas as Lua rules | `[x]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/{trade,economy}.lua` | `core_shop`, `script_rule_shadow`, `script_economy_shadow` | 3/4 |
 | ECO-16 | Use live RND price words in the shared economy | `[x]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | `core_shop`, `script_rule_shadow` | 3/4 |
@@ -141,7 +141,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[x]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless + nearest-visible gun target scan in `core::SelectNearestVisibleTarget`/`rules/weapons.lua` | `script_perception`, `script_live_session`, `core_universe`, `script_items_shadow` | 5 |
-| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach and respawn world in `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld`; off-screen emu step/arrival in `core::AdvanceEmuStep`/`CheckEmuArrival` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
+| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach and respawn world in `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld`; off-screen emu step/arrival and free-movement tick gate in `core::AdvanceEmuStep`/`CheckEmuArrival`/`PlanEmuQuant` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison in `rules/weapons.lua` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
 | AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
@@ -172,7 +172,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection and session-start level/solid/empty flags | `script_diagen_shadow` | 5/6 |
-| DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess` + `scripts/dialogs/diagen.lua` | `script_dialog_shadow`, `script_diagen_shadow` | 4/6 |
+| DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` | `script_dialog_shadow`, `script_diagen_shadow` | 5/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
 | DLG-05 | Snapshot tests for seed/state and localization | `[x]` | none | seeded dialog snapshot over answer/variant/phrase/cell rules with FNV-1a text hash | `script_diagen_snapshot` | 6 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **93 done**, **36 partial**, **54
+At the snapshot date the checklist has **93 done**, **37 partial**, **53
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change. Features absent from the legacy game are ported as-is or recorded as

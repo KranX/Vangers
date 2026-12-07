@@ -366,7 +366,10 @@ int main() {
 			"has_name, spot, escave) end; "
 			"function vanger_exit_buys(has_trade, is_thief) vanger_exit_buys_ok = "
 			"vangers.universe.vanger.exit_buys_trade_item("
-			"has_trade, is_thief) and 1 or 0 end",
+			"has_trade, is_thief) and 1 or 0 end; "
+			"function vanger_emu(emu_shape, active, free, roll) "
+			"vanger_emu_action = vangers.universe.vanger.plan_emu_quant("
+			"emu_shape, active, free, roll) end",
 			"vanger wrapper",
 			&error
 		),
@@ -1054,6 +1057,46 @@ int main() {
 				continue;
 			}
 			Check((actual != 0.0) == expected, "exit buys shadow " + call);
+		}
+	}
+
+	for (int emu_shape = 0; emu_shape < 2; ++emu_shape) {
+		for (int active = 0; active < 2; ++active) {
+			for (int free = 0; free < 2; ++free) {
+				for (int roll = 0; roll < 2; ++roll) {
+					const core::EmuQuantAction expected = core::PlanEmuQuant(
+						emu_shape != 0,
+						active != 0,
+						free != 0,
+						roll != 0
+					);
+					const std::string call = "vanger_emu(" +
+						std::string(emu_shape ? "true" : "false") + ", " +
+						std::string(active ? "true" : "false") + ", " +
+						std::string(free ? "true" : "false") + ", " +
+						std::string(roll ? "true" : "false") + ")";
+					if (!engine.LoadString(call, "vanger emu", &error)) {
+						Check(false, "call " + call, error);
+						continue;
+					}
+					double ok = 0;
+					if (!Eval(
+							engine,
+							"(vanger_emu_action == '" +
+								std::string(
+									expected == core::EmuQuantAction::Step
+										? "step"
+										: "none"
+								) +
+								"' and 1 or 0)",
+							&ok,
+							&error
+						)) {
+						continue;
+					}
+					Check(ok == 1.0, "emu quant shadow " + call);
+				}
+			}
 		}
 	}
 

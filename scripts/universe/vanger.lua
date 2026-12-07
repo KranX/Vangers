@@ -621,3 +621,25 @@ function vanger.exit_buys_trade_item(has_trade, is_thief)
 	assert(type(is_thief) == "boolean", "is_thief must be a boolean")
 	return has_trade and not is_thief
 end
+
+vanger.emu_quant_action = {
+	none = "none",
+	step = "step",
+}
+
+-- Off-screen tabs/slaves/rangers/thieves/caravans/killers step while awake;
+-- free movement skips the tick when RND(3) is nonzero.
+function vanger.plan_emu_quant(emu_shape, active_status, free_movement, roll_nonzero)
+	assert(type(emu_shape) == "boolean", "emu_shape must be a boolean")
+	assert(type(active_status) == "boolean", "active_status must be a boolean")
+	assert(type(free_movement) == "boolean", "free_movement must be a boolean")
+	assert(type(roll_nonzero) == "boolean", "roll_nonzero must be a boolean")
+	local action = vanger.emu_quant_action
+	if not emu_shape or not active_status then
+		return action.none
+	end
+	if free_movement and roll_nonzero then
+		return action.none
+	end
+	return action.step
+end

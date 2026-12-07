@@ -322,6 +322,12 @@ branch, not the desired end state.
   by `core::ArrestSucceeds`/`ChooseSellMoveSource` and the same Lua module;
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
+- ActInt shop import constructor decode and item/goods/passenger classification
+  shared by `core::DecodeMechosConstructor`/`PlanShopImport` and
+  `scripts/universe/shop.lua`;
+- passenger offer item/target kind per world shared by
+  `core::PassengerItemForWorld`/`PassengerTargetKindForWorld`/
+  `PassengerTargetPrefersEscave` and the same Lua module;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
   bonus, harvest place, game placement rating/prizes, ranger promotion, home
@@ -473,6 +479,8 @@ branch, not the desired end state.
 - new-escave preparation, killer approach and respawn-world selection shared by
   `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld` and
   `scripts/universe/vanger.lua`;
+- the off-screen emu wake/free-movement tick gate shared by
+  `core::PlanEmuQuant` and `scripts/universe/vanger.lua`;
 - off-screen emu movement and arrival snaps shared by
   `core::AdvanceEmuStep`/`CheckEmuArrival` and `scripts/universe/vanger.lua`,
   with caller-side RND(2)/RND(5) short-circuits;
@@ -581,6 +589,11 @@ branch, not the desired end state.
   `core::EvaluateDialogAccess` and the same Lua module;
 - the CYCLE_EXIST condition shared by `core::DialogCycleExists` and the same
   Lua module;
+- dialog command effects (status promotion/degradation, luck penalty, weezyk
+  level, race wait scaling, credit gifts/penalties/cap, fury level) shared by
+  the `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/
+  `ApplyDialogCreditDelta`/`CapDialogCredits`/`IncreaseFuryLevel` helpers and
+  the same Lua module;
 - a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
   an FNV-1a text hash (`script_diagen_snapshot`).
 

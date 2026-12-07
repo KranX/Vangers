@@ -357,6 +357,20 @@ ExitDestination PlanSpotExit(
 // The gamer buys the trade item from an escave/spot unless they are a thief.
 bool ExitBuysTradeItem(bool has_trade, bool is_thief);
 
+enum class EmuQuantAction {
+	None,
+	Step,
+};
+
+// uvsVanger::emuQuant: off-screen tabs/slaves/rangers/thieves/caravans/killers
+// step while awake; free movement skips the tick when RND(3) is nonzero.
+EmuQuantAction PlanEmuQuant(
+	bool emu_shape,
+	bool active_status,
+	bool free_movement,
+	bool roll_nonzero
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_VANGER_RULES_H

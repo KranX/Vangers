@@ -310,6 +310,76 @@ function diagen.cycle_exists(has_escaves, stage_unavailable)
 	return has_escaves and not stage_unavailable
 end
 
+-- Dialog command effects: promotion increments a status.
+function diagen.promote_status(status)
+	assert(math.type(status) == "integer", "status must be an integer")
+	return status + 1
+end
+
+-- Degradation lowers a positive status, applies a -15 luck penalty and clears
+-- the ker/pip game results.
+function diagen.degrade_status(status)
+	assert(math.type(status) == "integer", "status must be an integer")
+	local plan = { status = status, luck_delta = 0, reset_game_results = true }
+	if status ~= 0 then
+		plan.status = status - 1
+		plan.luck_delta = -15
+	end
+	return plan
+end
+
+-- MAKE_WEEZYK sets zStatus to 2, REGISTER_WEEZYK to 1.
+function diagen.weezyk_status(make)
+	assert(type(make) == "boolean", "make must be a boolean")
+	if make then
+		return 2
+	end
+	return 1
+end
+
+-- ELR_WAITING_DECREASE: RACE_WAIT = 5 * RACE_WAIT / 6.
+function diagen.scale_race_wait(wait)
+	assert(math.type(wait) == "integer", "wait must be an integer")
+	local value = 5 * wait / 6
+	if value >= 0 then
+		return math.floor(value)
+	end
+	return math.ceil(value)
+end
+
+-- Credit gifts/penalties clamp at zero; ZERO_CASH caps the balance.
+function diagen.apply_credit_delta(credits, delta)
+	assert(math.type(credits) == "integer", "credits must be an integer")
+	assert(math.type(delta) == "integer", "delta must be an integer")
+	local result = credits + delta
+	if result < 0 then
+		return 0
+	end
+	return result
+end
+
+function diagen.cap_credits(credits, cap)
+	assert(math.type(credits) == "integer", "credits must be an integer")
+	assert(math.type(cap) == "integer", "cap must be an integer")
+	if credits > cap then
+		return cap
+	end
+	return credits
+end
+
+function diagen.increase_fury_level(level)
+	assert(math.type(level) == "integer", "level must be an integer")
+	return level + 1
+end
+
+function diagen.decrease_fury_level(level)
+	assert(math.type(level) == "integer", "level must be an integer")
+	if level > 0 then
+		return level - 1
+	end
+	return level
+end
+
 -- dgCell::isACCESS/expressACCESS boolean composition. `tokens` is a 1-based
 -- array of {kind = "value", value = boolean} or {kind = "open"/"close"/
 -- "and"/"or"}. Returns -1 for an empty program, 0/1 otherwise, or nil plus an

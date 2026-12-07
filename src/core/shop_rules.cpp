@@ -144,6 +144,49 @@ int PassengerItemForWorld(int world) {
 	}
 }
 
+MechosConstructorDecode DecodeMechosConstructor(int type, int first_constructor) {
+	MechosConstructorDecode decode;
+	decode.type = type;
+	if (type < first_constructor) {
+		return decode;
+	}
+	const int packed = type - first_constructor;
+	decode.type = first_constructor + (packed >> 2);
+	decode.constructor = packed & 3;
+	decode.is_constructor = true;
+	return decode;
+}
+
+ShopImportDecision PlanShopImport(
+	bool goods,
+	bool conlarver,
+	bool dead_world,
+	bool passenger_good
+) {
+	ShopImportDecision decision;
+	decision.create_item = !goods;
+	decision.copy_params = !goods && (conlarver || dead_world);
+	decision.reset_passenger_wait = goods && passenger_good;
+	return decision;
+}
+
+PassengerTargetKind PassengerTargetKindForWorld(int world) {
+	switch (world) {
+	case 0:
+		return PassengerTargetKind::FirstSpot;
+	case 1:
+		return PassengerTargetKind::RandomSpot;
+	case 2:
+		return PassengerTargetKind::EscaveOrSpot;
+	default:
+		return PassengerTargetKind::None;
+	}
+}
+
+bool PassengerTargetPrefersEscave(int world_id, bool second_roll) {
+	return second_roll && world_id != 2;
+}
+
 bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero) {
 	return missing && item_here && roll3_zero;
 }

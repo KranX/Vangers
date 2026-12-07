@@ -356,7 +356,25 @@ int main() {
 			"diagen_access_error = message ~= nil and 1 or 0 end; "
 			"function diagen_cycle(has_escaves, unavailable) diagen_cycle_ok = "
 			"vangers.dialogs.diagen.cycle_exists(has_escaves, unavailable) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function diagen_promote(status) diagen_effect_status = "
+			"vangers.dialogs.diagen.promote_status(status) end; "
+			"function diagen_degrade(status) local p = "
+			"vangers.dialogs.diagen.degrade_status(status) "
+			"diagen_effect_status = p.status "
+			"diagen_effect_luck = p.luck_delta "
+			"diagen_effect_reset = p.reset_game_results and 1 or 0 end; "
+			"function diagen_weezyk(make) diagen_effect_status = "
+			"vangers.dialogs.diagen.weezyk_status(make) end; "
+			"function diagen_race_wait(wait) diagen_effect_status = "
+			"vangers.dialogs.diagen.scale_race_wait(wait) end; "
+			"function diagen_credit(credits, delta) diagen_effect_status = "
+			"vangers.dialogs.diagen.apply_credit_delta(credits, delta) end; "
+			"function diagen_cap(credits, cap) diagen_effect_status = "
+			"vangers.dialogs.diagen.cap_credits(credits, cap) end; "
+			"function diagen_fury(level, increase) diagen_effect_status = "
+			"increase and vangers.dialogs.diagen.increase_fury_level(level) "
+			"or vangers.dialogs.diagen.decrease_fury_level(level) end",
 			"diagen wrapper",
 			&error
 		),
@@ -840,6 +858,95 @@ int main() {
 				continue;
 			}
 			Check((actual != 0.0) == expected, "dialog cycle shadow " + call);
+		}
+	}
+
+	for (int status : {-1, 0, 1, 3, 5}) {
+		const int promoted = core::PromoteDialogStatus(status);
+		const core::DialogDegrade degraded = core::DegradeDialogStatus(status);
+		const std::string promote_call =
+			"diagen_promote(" + std::to_string(status) + ")";
+		const std::string degrade_call =
+			"diagen_degrade(" + std::to_string(status) + ")";
+		double actual_status = 0;
+		double actual_luck = 0;
+		double actual_reset = 0;
+		if (engine.LoadString(promote_call, "diagen promote", &error) &&
+			Eval(engine, "diagen_effect_status", &actual_status, &error)) {
+			Check(actual_status == promoted, "dialog promote shadow " + promote_call);
+		}
+		if (engine.LoadString(degrade_call, "diagen degrade", &error) &&
+			Eval(engine, "diagen_effect_status", &actual_status, &error) &&
+			Eval(engine, "diagen_effect_luck", &actual_luck, &error) &&
+			Eval(engine, "diagen_effect_reset", &actual_reset, &error)) {
+			Check(
+				actual_status == degraded.status &&
+					actual_luck == degraded.luck_delta &&
+					(actual_reset != 0.0) == degraded.reset_game_results,
+				"dialog degrade shadow " + degrade_call
+			);
+		}
+	}
+
+	for (int make = 0; make < 2; ++make) {
+		const int expected = core::DialogWeezykStatus(make != 0);
+		const std::string call =
+			"diagen_weezyk(" + std::string(make ? "true" : "false") + ")";
+		if (engine.LoadString(call, "diagen weezyk", &error)) {
+			double actual = 0;
+			if (Eval(engine, "diagen_effect_status", &actual, &error)) {
+				Check(actual == expected, "dialog weezyk shadow " + call);
+			}
+		}
+	}
+
+	for (int wait : {-5, 0, 1, 5, 6, 11, 600}) {
+		const int expected = core::ScaleDialogRaceWait(wait);
+		const std::string call = "diagen_race_wait(" + std::to_string(wait) + ")";
+		if (engine.LoadString(call, "diagen race wait", &error)) {
+			double actual = 0;
+			if (Eval(engine, "diagen_effect_status", &actual, &error)) {
+				Check(actual == expected, "dialog race wait shadow " + call);
+			}
+		}
+	}
+
+	for (int credits : {-100, 0, 600, 5000}) {
+		for (int delta : {-10000, -1000, 0, 3000, 5000}) {
+			const int expected = core::ApplyDialogCreditDelta(credits, delta);
+			const std::string call = "diagen_credit(" + std::to_string(credits) +
+				", " + std::to_string(delta) + ")";
+			if (engine.LoadString(call, "diagen credit", &error)) {
+				double actual = 0;
+				if (Eval(engine, "diagen_effect_status", &actual, &error)) {
+					Check(actual == expected, "dialog credit shadow " + call);
+				}
+			}
+		}
+		const int capped = core::CapDialogCredits(credits, 600);
+		const std::string cap_call =
+			"diagen_cap(" + std::to_string(credits) + ", 600)";
+		if (engine.LoadString(cap_call, "diagen cap", &error)) {
+			double actual = 0;
+			if (Eval(engine, "diagen_effect_status", &actual, &error)) {
+				Check(actual == capped, "dialog cap shadow " + cap_call);
+			}
+		}
+	}
+
+	for (int level : {-1, 0, 1, 5}) {
+		for (int increase = 0; increase < 2; ++increase) {
+			const int expected = increase != 0
+				? core::IncreaseFuryLevel(level)
+				: core::DecreaseFuryLevel(level);
+			const std::string call = "diagen_fury(" + std::to_string(level) +
+				", " + (increase ? "true" : "false") + ")";
+			if (engine.LoadString(call, "diagen fury", &error)) {
+				double actual = 0;
+				if (Eval(engine, "diagen_effect_status", &actual, &error)) {
+					Check(actual == expected, "dialog fury shadow " + call);
+				}
+			}
 		}
 	}
 

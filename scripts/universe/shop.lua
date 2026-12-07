@@ -251,6 +251,63 @@ function shop.passenger_item_for_world(world)
 	return shop.passenger_item.none
 end
 
+shop.passenger_target = {
+	none = "none",
+	first_spot = "first_spot",
+	random_spot = "random_spot",
+	escave_or_spot = "escave_or_spot",
+}
+
+function shop.passenger_target_kind_for_world(world)
+	assert(math.type(world) == "integer", "world must be an integer")
+	if world == 0 then
+		return shop.passenger_target.first_spot
+	elseif world == 1 then
+		return shop.passenger_target.random_spot
+	elseif world == 2 then
+		return shop.passenger_target.escave_or_spot
+	end
+	return shop.passenger_target.none
+end
+
+-- World 2 passengers prefer an escave unless the second roll is zero or the
+-- chosen world is world 2.
+function shop.passenger_target_prefers_escave(world_id, second_roll)
+	assert(math.type(world_id) == "integer", "world_id must be an integer")
+	assert(type(second_roll) == "boolean", "second_roll must be a boolean")
+	return second_roll and world_id ~= 2
+end
+
+-- Constructor mechs pack the constructor index in the low two bits above
+-- MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR.
+function shop.decode_mechos_constructor(mech_type, first_constructor)
+	assert(math.type(mech_type) == "integer", "mech_type must be an integer")
+	assert(math.type(first_constructor) == "integer", "first_constructor must be an integer")
+	if mech_type < first_constructor then
+		return { type = mech_type, constructor = 0, is_constructor = false }
+	end
+	local packed = mech_type - first_constructor
+	return {
+		type = first_constructor + (packed >> 2),
+		constructor = packed & 3,
+		is_constructor = true,
+	}
+end
+
+-- Import one ActInt shop entry: non-goods become items, conlarver/dead-world
+-- items keep their prepared params, and passenger goods reset the town wait.
+function shop.plan_import(goods, conlarver, dead_world, passenger_good)
+	assert(type(goods) == "boolean", "goods must be a boolean")
+	assert(type(conlarver) == "boolean", "conlarver must be a boolean")
+	assert(type(dead_world) == "boolean", "dead_world must be a boolean")
+	assert(type(passenger_good) == "boolean", "passenger_good must be a boolean")
+	return {
+		create_item = not goods,
+		copy_params = not goods and (conlarver or dead_world),
+		reset_passenger_wait = goods and passenger_good,
+	}
+end
+
 -- Automatic weapon restock: missing item, world-stocked type and RND(3) == 0.
 function shop.weapon_restock(missing, item_here, roll3_zero)
 	assert(type(missing) == "boolean", "missing must be a boolean")
