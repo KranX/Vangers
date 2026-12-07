@@ -16,7 +16,7 @@ enum class ScriptingMode {
 struct ScriptingConfig {
 	ScriptingMode mode = ScriptingMode::Off;
 	// Empty means every domain is enabled. Domains gate live command
-	// categories, not module files.
+	// categories and the gameplay modules declared in live/modules.toml.
 	std::vector<std::string> domains;
 	// Transition policy: legacy screens/save UI remain available until the Lua
 	// screen flow is fully wired. `--legacy-screens=off` disables that fallback.

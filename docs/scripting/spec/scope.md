@@ -62,11 +62,13 @@ events, persistence, tests and fallback policy.
 
 ### 1.1 Runtime integration reality
 
-The current branch has a large Lua codebase, but most of it is not on the live
-game path. The live session loads only `scripts/live/init.lua`; that script
-subscribes to `world.tick`/`entity.tick` and writes a few `vangers.save`
-values. It does not load `rules/*`, `universe/*`, `ai/*`, `dialogs/*` or
-`ui/*`.
+The current branch has a large Lua codebase, but most of it is not yet consumed
+by the live game. The live session loads `scripts/live/init.lua` and the
+enabled modules from `scripts/live/modules.toml`; the boot script subscribes
+to `world.tick`/`entity.tick` and writes a few `vangers.save` values. Loading a
+module only installs its Lua decision API: the normal tick still does not call
+most `rules/*`, `universe/*`, `ai/*`, `dialogs/*`, `ui/*` or `session/*`
+decisions except for the existing command slice.
 
 Consequences:
 
@@ -237,7 +239,8 @@ scripts/
 ```
 
 This layout assumes the `vangers.require` loader and optional text manifest.
-Today the live entry point is `scripts/live/init.lua`, the rules are in
+Today the live entry point is `scripts/live/init.lua`, the enabled gameplay
+modules are listed in `scripts/live/modules.toml`, the rules are in
 `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
 `data/iscreen/` and `data/actint/` remain legacy sources until conversion.
 
@@ -269,8 +272,8 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/units/items.cpp` РІР‚вЂќ item behavior, weapons, pickup/drop, effects;
-- `src/units/mechos.cpp` РІР‚вЂќ units, `VangerUnit::ItemQuant`,
+- `src/units/items.cpp` — item behavior, weapons, pickup/drop, effects;
+- `src/units/mechos.cpp` — units, `VangerUnit::ItemQuant`,
   `CheckInDevice`/`CheckOutDevice`, slot matrices, armor/energy;
 - `data/actint/items.inc`, `mech_prm.inc`, `item_prm.inc`;
 - `uvsItemType`, `uvsMechosType`.
@@ -308,14 +311,14 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/uvs/univang.cpp` РІР‚вЂќ shop generation, resources, coefficients,
+- `src/uvs/univang.cpp` — shop generation, resources, coefficients,
   `uvsBunch` games, results, tabutasks;
-- `src/actint/actint.cpp`, `ascr_fnc.cpp` РІР‚вЂќ shop/inventory event flow;
+- `src/actint/actint.cpp`, `ascr_fnc.cpp` — shop/inventory event flow;
 - `data/actint/*.inc`.
 
 **Target Lua:**
 
-- `scripts/rules/economy.lua` РІР‚вЂќ prices, coefficients, discounts, inflation;
+- `scripts/rules/economy.lua` — prices, coefficients, discounts, inflation;
 - `scripts/universe/shop.lua`, `quests.lua`, `bunch.lua`, `escave.lua`;
 - `scripts/ui/shop.lua`, `quests.lua`.
 
@@ -474,9 +477,9 @@ generation layer. **Phase:** 4-5.
 
 **Target Lua:**
 
-- `scripts/ai/*.lua` РІР‚вЂќ target choice, route/mode decisions, damage/trade/flee/
+- `scripts/ai/*.lua` — target choice, route/mode decisions, damage/trade/flee/
   attack reactions;
-- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` РІР‚вЂќ actor state
+- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` — actor state
   machines.
 
 **Current:**
@@ -637,7 +640,7 @@ generation layer. **Phase:** 4-5.
 
 **Target Lua:**
 
-- `scripts/dialogs/diagen.lua` РІР‚вЂќ phrase generation/selection, conditions and
+- `scripts/dialogs/diagen.lua` — phrase generation/selection, conditions and
   effects;
 - texts remain data, preferably UTF-8.
 
@@ -692,14 +695,14 @@ full localization data checks for the shipped `diagen*.text` files.
 
 **C++ today:**
 
-- `src/iscreen/*` РІР‚вЂќ widgets, rendering, input, fonts;
-- `src/actint/*` РІР‚вЂќ specialized panels, shop, inventory, event flow;
+- `src/iscreen/*` — widgets, rendering, input, fonts;
+- `src/actint/*` — specialized panels, shop, inventory, event flow;
 - `data/iscreen` and `data/actint` scripts/layouts.
 
 **Target Lua:**
 
-- `scripts/ui/*.lua` РІР‚вЂќ screen flow, state, action validation, transitions;
-- `scripts/ui/layout/*.toml` РІР‚вЂќ static layout if TOML is chosen;
+- `scripts/ui/*.lua` — screen flow, state, action validation, transitions;
+- `scripts/ui/layout/*.toml` — static layout if TOML is chosen;
 - `vangers.ui` actions; C++ keeps widgets, rendering, focus, scrolling,
   animation, video and localization rendering.
 
@@ -729,7 +732,7 @@ full localization data checks for the shipped `diagen*.text` files.
 
 **C++ today:**
 
-- `src/road.cpp` РІР‚вЂќ `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
+- `src/road.cpp` — `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
   `EscaveRTO`, loading/image/AVI RTOs, `GameQuantReturnValue`,
   `rtoSetNextID`.
 
@@ -902,11 +905,11 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
+| `implemented` | Lua runtime/sandbox, module loader/manifests, live module bootstrap (`live/modules.toml`, domain gates, isolated module failures), live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
   authored `scripts/tests` Lua rule suite |
 | `partial` | Host API v1, tick phases, persistence schema, replay, legacy call-order coverage beyond the migrated domains, live device/weapon/use execution, economy/quests (bunch game/result flows), dialogs (legacy text data), platform CI and Rust server verification |
-| `planned` | runtime integration of existing shadow/headless modules (`INT-*`), live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++, remaining logic inventory (`MIG-*`) |
+| `planned` | remaining runtime integration of shadow/headless modules (`INT-02..INT-14`), live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++, remaining logic inventory (`MIG-*`) |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
 The current API specification is complete for the `implemented` row. It is not
@@ -916,7 +919,10 @@ a complete specification of the target migration; this document and
 ## 10. Runtime integration backlog
 
 The `INT-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration)
-turn the вЂњLua exists but is not usedвЂќ gap into work items. The priority order is:
+turn the “Lua exists but is not used” gap into work items. `INT-01` (live
+module bootstrap) is done: the session loads `scripts/live/modules.toml` with
+domain gates and isolated module failures. The priority order below is for the
+remaining wiring.
 
 | Order | Domain | Lua today | Missing live wiring | Checklist |
 | --- | --- | --- | --- | --- |

@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -89,6 +90,20 @@ struct LiveShopMech {
 	int stock = 1;
 };
 
+enum class LiveModuleStatus {
+	Loaded,
+	Failed,
+	Disabled,
+	Skipped,
+};
+
+struct LiveModuleInfo {
+	std::string name;
+	std::vector<std::string> domains;
+	LiveModuleStatus status = LiveModuleStatus::Skipped;
+	std::string detail;
+};
+
 struct LiveShop {
 	bool open = false;
 	std::string town;
@@ -156,14 +171,29 @@ class LiveScriptSession {
 		return command_application_enabled_;
 	}
 
-	// Empty means every command domain is enabled. Supported domains:
-	// items, trade, movement, universe, resources.
+	// Empty means every command domain and every gameplay module domain is
+	// enabled. Command domains: items, trade, movement, universe, resources.
+	// Module domains are declared in live/modules.toml; a module loads when
+	// its domain list is empty or intersects this list.
 	void SetAllowedDomains(std::vector<std::string> domains) {
 		allowed_domains_ = std::move(domains);
 	}
 	const std::vector<std::string> &AllowedDomains() const noexcept {
 		return allowed_domains_;
 	}
+
+	// Loads enabled gameplay modules from a TOML plan relative to the script
+	// root (default live/modules.toml). A missing plan is allowed and means no
+	// extra modules. Structural errors fail the call; a module that throws is
+	// cached as failed and does not stop the remaining modules or the game.
+	bool LoadModules(
+		std::string_view relative_manifest = "live/modules.toml",
+		std::string *error = nullptr
+	);
+	const std::vector<LiveModuleInfo> &Modules() const noexcept {
+		return modules_;
+	}
+	const std::unordered_map<std::string, std::string> &FailedModules() const noexcept;
 
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;
@@ -208,6 +238,7 @@ class LiveScriptSession {
 	std::unique_ptr<ScriptHost> host_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
+	std::vector<LiveModuleInfo> modules_;
 	LiveCommandSink *command_sink_ = nullptr;
 	std::vector<std::string> allowed_domains_;
 	bool command_application_enabled_ = true;

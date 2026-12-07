@@ -1737,7 +1737,7 @@ Phase 0. РџР°СЂР°Р»Р»РµР»СЊРЅРѕ РјРѕР¶РЅРѕ РІРµСЃС‚Рё В«core gameplayВ» Рё В«UI/
 
 ### 14.2. Чеклист интеграции (INT-01..INT-14)
 
-- [ ] `INT-01`. Bootstrap live-модулей: `LiveScriptSession` загружает
+- [x] `INT-01`. Bootstrap live-модулей: `LiveScriptSession` загружает
   включенные gameplay-модули через `vangers.require`/manifest, учитывает
   `--script-domain`, изолирует ошибки модулей и не останавливает игру.
 - [ ] `INT-02`. Live movement/order: модули читают snapshots и вызывают
@@ -1843,3 +1843,7 @@ legacy-строкой.
 - новые возможности legacy `iscreen`/`actint` DSL.
 
 Эти области остаются `[-]` в `docs/scripting/spec/checklist.md`.
+
+### 14.7. Bootstrap status
+
+`INT-01` is implemented: `LiveScriptSession` loads `scripts/live/modules.toml` with `--script-domain` gates and isolated per-module failures. The text in 14.1 describes the state before that change; the remaining `INT-02..INT-14` rows are still open.

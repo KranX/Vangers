@@ -31,7 +31,7 @@ The equivalent environment variables are:
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `VANGERS_SCRIPTING_MODE` | `off`, `shadow` or `on` | `off` |
-| `VANGERS_SCRIPTING_DOMAINS` | comma-separated command domains | all |
+| `VANGERS_SCRIPTING_DOMAINS` | comma-separated command/module domains | all |
 | `VANGERS_LIVE_SCRIPTING` | legacy switch; any non-empty value means `on` when `VANGERS_SCRIPTING_MODE` is not set | unset |
 
 Command-line flags override the environment. Without a non-empty mode or legacy
@@ -52,6 +52,13 @@ a rollout can enable one domain at a time. An empty list enables every domain.
 
 A command outside the enabled domains fails at submission with
 `script domain is disabled: <name>`; it does not enter the queue.
+
+The same list gates the gameplay modules in `scripts/live/modules.toml`. A
+module loads when its optional `domains` list is empty or intersects the
+enabled list; an empty list enables every module. Module tags can be broader
+than the command table (`ai`, `ui`, `dialogs`, `session`, `player`, `network`),
+so `--script-domain=trade` loads only the trade-related module subset while
+command validation remains authoritative.
 
 Optional root variables:
 

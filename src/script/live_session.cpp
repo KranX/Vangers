@@ -4,7 +4,11 @@
 #include "gameplay_hooks.h"
 #include "script_host.h"
 
+#include <algorithm>
+#include <filesystem>
 #include <utility>
+
+#include <toml.hpp>
 
 extern "C" {
 #include <lauxlib.h>
@@ -1064,6 +1068,22 @@ void HashLiveShop(core::StateHasher &hash, const LiveShop &shop) {
 	HashMechList(hash, shop.owned_mechs);
 }
 
+bool DomainListEnabled(
+	const std::vector<std::string> &module_domains,
+	const std::vector<std::string> &allowed_domains
+) {
+	if (module_domains.empty() || allowed_domains.empty()) {
+		return true;
+	}
+	for (const std::string &domain : module_domains) {
+		if (std::find(allowed_domains.begin(), allowed_domains.end(), domain) !=
+			allowed_domains.end()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 std::uint32_t ShopRevision(const LiveShop &shop) {
 	core::StateHasher hash;
 	hash.AddInt(shop.stage);
@@ -1139,6 +1159,188 @@ LiveScriptSession::~LiveScriptSession() {
 	Shutdown();
 }
 
+const std::unordered_map<std::string, std::string> &LiveScriptSession::FailedModules(
+) const noexcept {
+	static const std::unordered_map<std::string, std::string> empty;
+	return host_ ? host_->FailedModules() : empty;
+}
+
+bool LiveScriptSession::LoadModules(std::string_view relative_manifest, std::string *error) {
+	modules_.clear();
+	if (!host_) {
+		if (error != nullptr) {
+			*error = "live script host is not initialized";
+		}
+		return false;
+	}
+
+	std::string resolved;
+	if (!host_->ResolvePath(relative_manifest, &resolved, error)) {
+		return false;
+	}
+
+	std::error_code ec;
+	if (!std::filesystem::exists(resolved, ec)) {
+		if (ec) {
+			if (error != nullptr) {
+				*error = "cannot inspect module plan " + resolved + ": " + ec.message();
+			}
+			return false;
+		}
+		// A script tree without a module plan keeps the old live/init.lua
+		// behaviour: no gameplay modules are loaded.
+		return true;
+	}
+	if (!std::filesystem::is_regular_file(resolved, ec) || ec) {
+		if (error != nullptr) {
+			*error = "module plan is not a file: " + resolved;
+		}
+		return false;
+	}
+
+	toml::value document;
+	try {
+		document = toml::parse(resolved);
+	} catch (const std::exception &exception) {
+		if (error != nullptr) {
+			*error = "module plan " + resolved + ": " + exception.what();
+		}
+		return false;
+	}
+	if (!document.is_table()) {
+		if (error != nullptr) {
+			*error = "module plan " + resolved + ": expected a table";
+		}
+		return false;
+	}
+
+	const toml::table &table = document.as_table();
+	const auto api_entry = table.find("api_version");
+	if (api_entry != table.end()) {
+		if (!api_entry->second.is_integer()) {
+			if (error != nullptr) {
+				*error = "module plan " + resolved + ": api_version must be an integer";
+			}
+			return false;
+		}
+		const std::int64_t api_version = api_entry->second.as_integer();
+		if (api_version < 1 || api_version > ScriptEngine::kApiVersion) {
+			if (error != nullptr) {
+				*error = "module plan " + resolved + " requires API " +
+						 std::to_string(api_version) + ", host has " +
+						 std::to_string(ScriptEngine::kApiVersion);
+			}
+			return false;
+		}
+	}
+
+	const auto modules_entry = table.find("modules");
+	if (modules_entry == table.end()) {
+		return true;
+	}
+	if (!modules_entry->second.is_array()) {
+		if (error != nullptr) {
+			*error = "module plan " + resolved + ": modules must be an array";
+		}
+		return false;
+	}
+
+	struct PlannedModule {
+		LiveModuleInfo info;
+		bool eligible = false;
+	};
+	std::vector<PlannedModule> planned;
+	planned.reserve(modules_entry->second.as_array().size());
+	std::unordered_map<std::string, std::size_t> names;
+	for (const toml::value &entry : modules_entry->second.as_array()) {
+		if (!entry.is_table()) {
+			if (error != nullptr) {
+				*error = "module plan " + resolved + ": module entries must be tables";
+			}
+			return false;
+		}
+		const toml::table &module = entry.as_table();
+
+		const auto name_entry = module.find("name");
+		if (name_entry == module.end() || !name_entry->second.is_string() ||
+			name_entry->second.as_string().empty()) {
+			if (error != nullptr) {
+				*error = "module plan " + resolved + ": module name must be a non-empty string";
+			}
+			return false;
+		}
+		LiveModuleInfo info;
+		info.name = name_entry->second.as_string();
+		if (!names.emplace(info.name, planned.size()).second) {
+			if (error != nullptr) {
+				*error = "module plan " + resolved + ": duplicate module " + info.name;
+			}
+			return false;
+		}
+
+		const auto domains_entry = module.find("domains");
+		if (domains_entry != module.end()) {
+			if (!domains_entry->second.is_array()) {
+				if (error != nullptr) {
+					*error = "module " + info.name + ": domains must be an array";
+				}
+				return false;
+			}
+			for (const toml::value &domain : domains_entry->second.as_array()) {
+				if (!domain.is_string() || domain.as_string().empty()) {
+					if (error != nullptr) {
+						*error = "module " + info.name + ": domain names must be non-empty strings";
+					}
+					return false;
+				}
+				info.domains.push_back(domain.as_string());
+			}
+		}
+
+		bool enabled = true;
+		const auto enabled_entry = module.find("enabled");
+		if (enabled_entry != module.end()) {
+			if (!enabled_entry->second.is_boolean()) {
+				if (error != nullptr) {
+					*error = "module " + info.name + ": enabled must be a boolean";
+				}
+				return false;
+			}
+			enabled = enabled_entry->second.as_boolean();
+		}
+
+		PlannedModule module_plan;
+		module_plan.info = std::move(info);
+		if (!enabled) {
+			module_plan.info.status = LiveModuleStatus::Disabled;
+			module_plan.info.detail = "disabled in module plan";
+		} else if (!DomainListEnabled(module_plan.info.domains, allowed_domains_)) {
+			module_plan.info.status = LiveModuleStatus::Skipped;
+			module_plan.info.detail = "domain not enabled";
+		} else {
+			module_plan.eligible = true;
+		}
+		planned.push_back(std::move(module_plan));
+	}
+
+	// The whole plan is validated before any module runs, so a malformed
+	// entry cannot leave a half-loaded live session behind.
+	for (PlannedModule &module_plan : planned) {
+		if (module_plan.eligible) {
+			std::string module_error;
+			if (host_->RequireModule(module_plan.info.name, &module_error)) {
+				module_plan.info.status = LiveModuleStatus::Loaded;
+				module_plan.info.detail.clear();
+			} else {
+				module_plan.info.status = LiveModuleStatus::Failed;
+				module_plan.info.detail = std::move(module_error);
+			}
+		}
+		modules_.push_back(std::move(module_plan.info));
+	}
+	return true;
+}
+
 bool LiveScriptSession::Initialize(std::string *error) {
 	if (initialized_) {
 		return true;
@@ -1164,6 +1366,12 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		engine_.Shutdown();
 		return false;
 	}
+	if (!LoadModules("live/modules.toml", error)) {
+		modules_.clear();
+		host_.reset();
+		engine_.Shutdown();
+		return false;
+	}
 	hooks_ = std::make_unique<LuaGameplayHooks>(engine_);
 	initialized_ = true;
 	return true;
@@ -1182,6 +1390,7 @@ void LiveScriptSession::Shutdown() {
 	actors_.clear();
 	commands_.clear();
 	command_results_.clear();
+	modules_.clear();
 	shop_ = {};
 	data_.Clear();
 	command_sink_ = nullptr;

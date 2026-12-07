@@ -405,6 +405,7 @@ bool StartSession() {
 		root != nullptr && root[0] != '\0' ? root : "scripts",
 		data_root != nullptr && data_root[0] != '\0' ? data_root : ""
 	);
+	session->SetAllowedDomains(ScriptingConfig().domains);
 	std::string error;
 	if (!session->Initialize(&error)) {
 		std::cerr << "live scripting init failed: " << error << '\n';
@@ -412,8 +413,13 @@ bool StartSession() {
 		disabled = true;
 		return false;
 	}
+	for (const auto &module : session->Modules()) {
+		if (module.status == vangers::script::LiveModuleStatus::Failed) {
+			std::cerr << "live module failed: " << module.name << ": " << module.detail
+					  << '\n';
+		}
+	}
 	session->SetCommandSink(&command_sink);
-	session->SetAllowedDomains(ScriptingConfig().domains);
 	session->SetCommandApplicationEnabled(
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On
 	);

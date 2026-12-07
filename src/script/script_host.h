@@ -86,6 +86,16 @@ class ScriptHost {
 	const std::vector<std::string> &Loaded() const noexcept;
 	const std::vector<std::string> &LoadedModules() const noexcept;
 
+	// Resolves a path relative to the trusted script root. Exposed for callers
+	// that read data files next to scripts (live module plans, content packs).
+	bool ResolvePath(
+		std::string_view relative_path,
+		std::string *resolved,
+		std::string *error = nullptr
+	) const {
+		return Resolve(relative_path, resolved, error);
+	}
+
   private:
 	static std::string NormalizeModuleName(std::string_view raw_name);
 	bool Resolve(std::string_view relative_path, std::string *resolved, std::string *error) const;

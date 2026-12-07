@@ -7,10 +7,9 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the headless-domain batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (82/82). Snapshot:
-178 done / 7 partial / 15 planned / 12 out checklist rows, plus 8 `MIG-*`
-inventory rows.
+Latest verification: after the `INT-01` live module bootstrap, MSYS2 UCRT64 and
+MSVC/Ninja both pass the full `ctest` suite (83/83). Snapshot: 179 done / 7
+partial / 14 planned / 12 out checklist rows, plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
@@ -334,7 +333,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| INT-01 | Live bootstrap loads enabled gameplay modules | `[ ]` | `LiveScriptSession` loads only `live/init.lua`; no `vangers.require` is executed | bootstrap manifest/loader for rules, universe, AI, dialog and session modules; `--script-domain` gates; per-module errors stay isolated | extend `script_live_session`; new bootstrap fixture | 5 |
+| INT-01 | Live bootstrap loads enabled gameplay modules | `[x]` | `LiveScriptSession` loads `live/init.lua` and the `live/modules.toml` plan through `vangers.require` | TOML plan with ordered modules, optional domains, `enabled`, API check; `--script-domain` gates modules; structural errors fail startup, per-module errors are cached and isolated | `script_live_bootstrap` (domain gate, broken/disabled module, missing/malformed plan, production plan smoke) | 5 |
 | INT-02 | Live movement and order decisions | `[~]` | live `move`/`enter_town`/`travel` commands exist, but `live/init.lua` does not issue them | live modules read snapshots, call `vangers.player.commands`/`vangers.game.command` and consume results; NPC/player orders use the same sink | `script_live_session`, `core_universe` | 5 |
 | INT-03 | Live shop/trade decisions | `[~]` | live shop snapshot and buy/sell commands exist; the actual shop screen is still ActInt | scripts read `vangers.game.shop()`, validate stock/credits and submit trade commands; UI can request the same decisions | `script_live_session`, `99_shop_flow` | 5 |
 | INT-04 | Live AI decisions | `[ ]` | `uvsVanger::Quant/Event`, `ActionDispatcher`, `VangerUnit::SensorQuant`; Lua AI modules are shadow-only | live tick calls Lua profile/reaction/guard/destination decisions; C++ still owns perception, A*, raycast and movement | live AI replay + shadow differential | 5 |
@@ -369,21 +368,23 @@ C++.
 
 ## Current summary
 
-At the snapshot date the checklist table has **178 done**, **7 partial**, **15
+At the snapshot date the checklist table has **179 done**, **7 partial**, **14
 planned** and **12 out-of-scope** rows. These counts include the `INT-*` rows;
 the `MIG-*` inventory rows are not status-marked and are not counted.
 
-Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 82/82.
+Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 83/83.
 
-Important: most Lua modules are still shadow/headless. The live session loads
-only `scripts/live/init.lua`; the normal game tick does not call
-`rules/*`, `universe/*`, `ai/*`, `dialogs/*`, `ui/*` or `session/*`. Rows marked
-done mean the Lua behavior/API and its tests exist, not that the live game
-already uses it. `INT-*` rows are the runtime integration backlog; `MIG-*`
-rows list C++ logic without a complete Lua decision model.
+Important: the live session now loads `scripts/live/init.lua` and the enabled
+modules from `scripts/live/modules.toml`, but loading a module is not the same
+as calling it. The normal game tick still does not consume `rules/*`,
+`universe/*`, `ai/*`, `dialogs/*`, `ui/*` or `session/*` decisions except for
+the existing command slice. Rows marked done mean the Lua behavior/API and its
+tests exist; `INT-*` rows are the runtime integration backlog; `MIG-*` rows
+list C++ logic without a complete Lua decision model.
 
-- **done:** runtime/sandbox/events/timers/RNG/save, phases, typed events,
-  deterministic RNG, handles/commands, read-only `.prm`, headless harness,
+- **done:** runtime/sandbox/events/timers/RNG/save, live module bootstrap plan,
+  phases, typed events, deterministic RNG, handles/commands, read-only `.prm`,
+  headless harness,
   replay, core trade/shop, mech/item rules, energy/oxygen, combat/armor/device
   rules, rewards, save schemas, diagnostics/profiler, module loader/manifests,
   live hot reload, live snapshots, item/mech trade, stage/restock/assort,

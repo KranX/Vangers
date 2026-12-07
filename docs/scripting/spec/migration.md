@@ -25,7 +25,7 @@ target:
 | Module loader | done | `vangers.require`, cache, cycle detection, per-module environments, module return values and text manifests |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
-| Live Lua integration | not started | only `live/init.lua` is loaded; rules/universe/AI/dialog/UI/session modules are shadow/headless |
+| Live Lua integration | bootstrap done | `live/init.lua` + enabled `live/modules.toml` modules load with domain gates and isolated failures; live tick still does not consume most decisions (`INT-02..INT-14`) |
 | Shared RNG and replay | done | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; migrated domain call orders use `rules/legacy.lua` |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
@@ -374,9 +374,12 @@ tests, documentation and fallback policy are all addressed.
 
 ## 14. Runtime integration and remaining logic
 
-The current repository contains a large Lua decision layer that is not on the
-live path. Integration is tracked by `INT-*` rows and remaining C++ logic by
-`MIG-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration).
+The current repository contains a large Lua decision layer that is not yet
+consumed by the live tick. `INT-01` is done: `LiveScriptSession` loads
+`scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml`
+with `--script-domain` gates and isolated module failures. The remaining
+integration is tracked by `INT-02..INT-14`, and remaining C++ logic by `MIG-*`
+rows in [`checklist.md`](checklist.md#s-lua-runtime-integration).
 The order below is intentional: UI and session first, because they unblock the
 old DSL removal; world/AI/combat next; content/network/FX after the core loop
 is stable.

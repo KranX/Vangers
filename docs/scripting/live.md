@@ -6,10 +6,11 @@ mirrors the real `uvsVanger` list into `core::ActorState`, emits the normal
 `GameplayHooks` events, then applies a bounded command queue to the live `uvs`
 state at the end of the script tick.
 
-Runtime note: the engine loads only `scripts/live/init.lua`. That boot script
-currently records snapshots/save values and leaves commands commented out; the
-rules, universe, AI, dialog, UI and session modules are not called by the live
-tick until the `INT-*` integration rows are closed. See
+Runtime note: the engine loads `scripts/live/init.lua` and the gameplay module
+plan in `scripts/live/modules.toml` (`INT-01`). The boot script records
+snapshots/save values and leaves commands commented out; loaded modules define
+their Lua decision APIs, but the live tick does not call most of them yet. The
+remaining per-domain wiring is tracked by `INT-02..INT-14` in
 [`spec/checklist.md`](spec/checklist.md#s-lua-runtime-integration).
 
 ## Enabling
@@ -35,14 +36,56 @@ VANGERS_LIVE_DATA_ROOT=/path/to/game/data ./vangers --scripting=on
 ```
 
 `--script-domain=items,trade` (or `VANGERS_SCRIPTING_DOMAINS`) gates command
-categories; see `spec/live-api.md` for the domain table.
+categories and the gameplay modules declared in `live/modules.toml`; see
+`spec/live-api.md` for the command domain table.
 
 If the data root is omitted, `vangers.data` is not registered and script
 listeners still receive snapshots. The data bridge is read-only and keyed by
 name; it never exposes `uvs*` pointers.
 
-The bridge loads `scripts/live/init.lua`. If initialization fails, it logs the
-error once and disables itself; gameplay continues unchanged.
+The bridge loads `scripts/live/init.lua` and then `scripts/live/modules.toml`.
+If initialization fails or the module plan has a structural error, it logs the
+error once and disables itself; gameplay continues unchanged. A module that
+raises during load is isolated: it is cached as failed, reported through
+`LiveScriptSession::Modules()` / `FailedModules()`, and the remaining modules
+and the normal game tick keep running.
+
+## Module plan
+
+`scripts/live/modules.toml` is the ordered bootstrap list:
+
+```toml
+api_version = 1
+
+[[modules]]
+name = "rules/energy"
+domains = ["resources", "combat"]
+
+[[modules]]
+name = "ai/profile"
+domains = ["ai"]
+
+[[modules]]
+name = "core/events"          # no domains: always load
+```
+
+- `name` is passed to `vangers.require`; dotted names and rooted slash paths
+  are both accepted (`rules.energy` resolves to `rules/energy.lua`).
+- `domains` is optional. An empty/missing list always loads. Otherwise the
+  module loads when at least one listed domain is enabled by
+  `--script-domain`; an empty domain filter enables everything.
+- `enabled = false` keeps the entry visible but skips it.
+- `api_version`, when present, must not exceed `ScriptEngine::kApiVersion`.
+- The whole file is validated before any module executes; duplicate names,
+  malformed entries and unsupported API versions fail initialization.
+- Per-module failures are cached by `ScriptHost`; `Reload()` re-executes the
+  modules that were loaded successfully.
+
+The default plan loads the shared `core/*` hosts, content/text helpers,
+combat/item/trade/resource rules, universe and AI decision layers, dialog,
+session, UI and player modules, and `net/actions`. Headless/test-only modules
+under `scripts/headless` and `scripts/tests` are not part of the live plan.
+Rendering, input, physics, audio playback and transport remain C++.
 
 ## Flow
 
@@ -243,7 +286,8 @@ persisted and are recreated by the loaded modules.
 
 The sample [`scripts/live/init.lua`](../../scripts/live/init.lua) records counters
 through `vangers.save` and keeps command examples commented out; it does not
-change the game by default.
+change the game by default. [`scripts/live/modules.toml`](../../scripts/live/modules.toml)
+lists the gameplay modules loaded after it.
 
 ## Tests
 
@@ -256,7 +300,11 @@ ctest --test-dir build -R '^(script_live_session|script_live_shadow|script_live_
 
 It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
-use. `script_live_shadow` feeds live actor/shop snapshots through the Lua trade
+use. `script_live_bootstrap` covers the module plan: domain gates, disabled
+entries, a broken module that is cached without stopping healthy modules,
+reload, a missing plan, a malformed plan and a clean load of the production
+`scripts/live/modules.toml`. `script_live_shadow` feeds live actor/shop
+snapshots through the Lua trade
 rules and compares them with C++ values, including the shop revision's
 stability and change detection. `script_live_replay` runs the same
 live session twice and compares per-tick state hashes, script state, RNG state
@@ -268,6 +316,8 @@ stock, credits, capacity, per-instance params and mech trade.
 
 ## Limitations
 
+- the module plan loads decision modules, but `INT-02..INT-14` still own the
+  actual live calls into them; loading a module is not the same as using it;
 - live commands cover item add/remove, item/mech trade, bunch stage and
   movement/travel; unit movement works only for actors that currently have a
   live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;

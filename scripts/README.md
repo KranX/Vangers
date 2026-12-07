@@ -6,24 +6,28 @@ Lua modules loaded by the Vangers Script Host. The engine exposes the
 
 ## Runtime status
 
-Only `live/init.lua` is loaded by the running game today. It subscribes to
-`world.tick`/`entity.tick` and writes a few save values; it does not load the
-rules, universe, AI, dialog, UI or session modules. Those modules are
-headless/shadow implementations used by tests until the `INT-*` integration
-rows in [`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration)
-are closed.
+The running game loads `live/init.lua` and the enabled gameplay modules listed
+in `live/modules.toml` (domain-gated, with per-module failure isolation). The
+init script subscribes to `world.tick`/`entity.tick` and writes a few save
+values. Loading a module only installs its Lua decision API; the normal tick
+does not call most of them yet. The remaining wiring is tracked by the `INT-*`
+rows in [`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration).
 
 ## Layout
 
 ```text
 scripts/
-  rules/        gameplay formulas and parity rules
-  core/         shared helpers: diagnostics/profiler
-  data/         generated/curated data modules (planned)
-  universe/     world, escave, vanger state machines (planned)
-  ai/           AI decisions (planned)
-  ui/           screen flow (planned)
-  dialogs/      dialog generation (planned)
+  live/         live entry point and module plan (loaded by the game)
+  rules/        gameplay formulas, combat, items, trade and resources
+  core/         shared helpers: events, commands, save schema, diagnostics
+  data/         content, text and TOML helpers
+  universe/     world, escave, vanger, quest and generation decisions
+  ai/           AI profile, reaction, guard and destination decisions
+  session/      session/RTO state machine
+  ui/           screen flow, layouts and action models
+  dialogs/      dialog condition/session models
+  player/       local command builders and input intents
+  net/          network action and validation modules
   headless/     headless simulation scenarios
   mods/         user mods (planned)
 ```
@@ -76,6 +80,8 @@ scripts/
 - `headless/ai.lua` — headless AI driver with cooldowns and universe orders.
 - `live/init.lua` — live-game snapshot listener and item/mech/trade/movement
   command examples for `VANGERS_LIVE_SCRIPTING=1`.
+- `live/modules.toml` — ordered live module plan with optional `--script-domain`
+  gates and per-module failure isolation.
 
 See [`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
 `vangers_core` trade/shop domain,
