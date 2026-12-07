@@ -129,6 +129,12 @@ function layout.validate(screen, allowed_actions)
 					fail(label .. ".align must be left, center or right")
 				end
 			end
+			if widget.align_offs ~= nil then
+				check_integer(widget.align_offs, label .. ".align_offs", -2048, 2048)
+			end
+			if widget.row_height ~= nil then
+				check_integer(widget.row_height, label .. ".row_height", 1, 512)
+			end
 		end
 	end)
 	if not ok then

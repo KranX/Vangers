@@ -114,11 +114,13 @@ int main() {
 		"open load menu",
 		error
 	);
+	Check(result.screen == "load_menu", "load menu screen", result.screen);
 	Check(
-		result.command == "legacy:Loading screen",
-		"load menu command",
-		result.command
+		ActivateUiAction(engine, "load_menu", "back", payload, &result, &error),
+		"load menu back",
+		error
 	);
+	Check(result.screen == "main_menu", "load back screen", result.screen);
 
 	UiScreenModel load_menu;
 	Check(StartUiScreen(engine, "load_menu", &load_menu, &error), "start load_menu", error);

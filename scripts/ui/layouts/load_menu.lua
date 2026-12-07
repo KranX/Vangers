@@ -1,44 +1,39 @@
 -- Save-slot menu. C++ fills the list from savegame/saveNN.dat; the layout
--- owns geometry, labels and the named actions.
+-- owns geometry, labels and the named actions. The slot list keeps the
+-- original Loading screen 800x600 positions and terrain font.
 return [=[
 name = "load_menu"
-width = 640
-height = 480
-
-[[widgets]]
-id = "panel"
-kind = "panel"
-x = 48
-y = 16
-w = 544
-h = 448
-
-[[widgets]]
-id = "title"
-kind = "label"
-x = 32
-y = 32
-w = 576
-h = 48
-text = "load.title"
+width = 800
+height = 600
 
 [[widgets]]
 id = "slots"
 kind = "list"
-x = 64
-y = 88
-w = 512
-h = 296
+x = 0
+y = 70
+w = 800
+h = 400
+row_height = 40
 text = "load.slots"
 action = "select"
+font = 3
+terrain = 4
+level = 150
+space = 1
+align = "center"
+align_offs = -190
 
 [[widgets]]
 id = "back"
 kind = "button"
-x = 224
-y = 400
-w = 192
+x = 0
+y = 450
+w = 800
 h = 40
-text = "load.back"
+text = "load.main_menu"
 action = "back"
+font = 0
+terrain = 2
+level = 150
+align = "center"
 ]=]

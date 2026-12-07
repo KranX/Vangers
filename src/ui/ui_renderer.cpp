@@ -587,11 +587,11 @@ void LayoutUiRenderer::Render() {
 			font,
 			space
 		) * scale / 256;
-		int text_x = x;
+		int text_x = x + widget.align_offs;
 		if (widget.align == "center") {
-			text_x = x + (w - text_width) / 2;
+			text_x = x + (w - text_width) / 2 + widget.align_offs;
 		} else if (widget.align == "right") {
-			text_x = x + w - text_width;
+			text_x = x + w - text_width + widget.align_offs;
 		}
 		if (terrain >= 0) {
 			i_terrPutStr(
@@ -666,21 +666,38 @@ void LayoutUiRenderer::RenderList(
 		return;
 	}
 	const int rows = static_cast<int>(slots_.size());
-	const int row_height = h / std::max(1, rows);
+	const int row_height = widget.row_height > 0
+		? ScaleY(widget.row_height)
+		: h / std::max(1, rows);
+	const int font = widget.font >= 0 ? widget.font : 1;
+	const int space = widget.space >= 0 ? widget.space : 5;
 	for (int row = 0; row < rows; ++row) {
 		const int row_y = y + row * row_height;
 		const bool selected = row == list_index_;
 		const UiSaveSlot &slot = slots_[static_cast<std::size_t>(row)];
 		std::string line = std::to_string(row) + "  ";
 		line += slot.present ? slot.label : "Empty slot";
+		const int scale =
+			selected ? 288 : (widget.scale > 0 ? widget.scale : 256);
+		const int text_width = iStrLen(
+			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
+			font,
+			space
+		) * scale / 256;
+		int text_x = x + widget.align_offs;
+		if (widget.align == "center") {
+			text_x = x + (w - text_width) / 2 + widget.align_offs;
+		} else if (widget.align == "right") {
+			text_x = x + w - text_width + widget.align_offs;
+		}
 		i_terrPutStr(
-			x,
+			text_x,
 			row_y,
-			widget.font >= 0 ? widget.font : 1,
+			font,
 			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
 			0,
-			(selected ? 288 : (widget.scale > 0 ? widget.scale : 256)),
-			widget.space >= 0 ? widget.space : 5,
+			scale,
+			space,
 			widget.level >= 0 ? widget.level : 150,
 			0,
 			widget.terrain >= 0 ? widget.terrain : 2

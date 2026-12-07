@@ -18,6 +18,7 @@ local catalog = text.new("en", {
 	["load.title"] = "Load Game",
 	["load.slots"] = "Slots",
 	["load.back"] = "Back",
+	["load.main_menu"] = "MAIN MENU",
 
 	["options.title"] = "Options",
 	["options.graphics"] = "GRAPHICS",

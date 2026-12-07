@@ -29,16 +29,16 @@ objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
 visually identical to the old one while its geometry and named actions come
 from TOML/Lua.
 
-`Options screen II` is also layout-driven (`scripts/ui/layouts/options.lua`):
-Graphics, Sound and Controls still hand off to their legacy pages, while
-Main Menu returns to the layout stack.
+`Options screen II` and the save-slot list are also layout-driven
+(`scripts/ui/layouts/options.lua`, `load_menu.lua`). The loader shows the real
+`savegame/saveNN.dat` names in the original Loading-screen slots; selecting a
+slot returns the `load` command with its number.
 
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
 | --- | --- |
 | `new_game` | `TextScreen00` |
-| `open_load` | `Loading screen` |
 | `multiplayer` | `Multiplayer screen` |
 | `credits` | `Credits screen` |
 | `options.graphics` | `Graphics screen` |
@@ -61,9 +61,9 @@ the original art and behavior until the corresponding layout is migrated.
 
 ## Known gaps
 
-- Only the main menu consumes a live layout. Shop, inventory, escave,
-  parameters, dialogs, results, settings and load screens still use legacy
-  `iScreen`/`actint` drawing.
+- Only the main menu, options and save-slot list consume live layouts. Shop,
+  inventory, escave, parameters, dialogs, results, graphics/sound/controls and
+  the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection animation is approximated by font scaling; the original
   smooth/rise/hide sequence is not driven by the layout yet.
 - Mouse coordinate conversion is implemented for the scaled 800×600 source but

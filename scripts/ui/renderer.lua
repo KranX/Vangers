@@ -23,6 +23,7 @@ renderer.state = nil
 renderer.navigation = {
 	main_menu = {
 		settings = "options",
+		open_load = "load_menu",
 	},
 	options = {
 		back = "main_menu",
@@ -43,7 +44,6 @@ renderer.navigation = {
 renderer.commands = {
 	main_menu = {
 		new_game = "legacy:TextScreen00",
-		open_load = "legacy:Loading screen",
 		multiplayer = "legacy:Multiplayer screen",
 		credits = "legacy:Credits screen",
 		quit = "quit",
@@ -118,6 +118,8 @@ local function screen_model(name)
 			scale = widget.scale,
 			space = widget.space,
 			align = widget.align,
+			align_offs = widget.align_offs,
+			row_height = widget.row_height,
 			focusable = widget.focusable,
 			visible = widget.visible,
 		}
