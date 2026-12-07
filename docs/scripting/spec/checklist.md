@@ -1,4 +1,4 @@
-﻿# Global scripting migration checklist
+# Global scripting migration checklist
 
 Status: canonical feature-level checklist for the Lua migration. This is the
 single place to answer "what is implemented, what is partial, what is planned

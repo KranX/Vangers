@@ -1,4 +1,4 @@
-﻿# Target scripting scope and migration coverage
+# Target scripting scope and migration coverage
 
 Status: target scope and gap analysis, not a description of the current API.
 This document answers a different question from the rest of

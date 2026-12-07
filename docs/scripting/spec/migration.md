@@ -1,4 +1,4 @@
-﻿# Migration phases, testing and acceptance
+# Migration phases, testing and acceptance
 
 Status: target migration tracking, not a description of the current API. The
 as-built contract is in the other spec files; the domain coverage is in
