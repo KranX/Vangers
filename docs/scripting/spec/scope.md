@@ -232,7 +232,7 @@ Today the live entry point is `scripts/live/init.lua`, the rules are in
 | Migration controls | off/shadow/on and domain gates | `core::ScriptingConfig` parses CLI/env; the live bridge applies shadow mode and command-domain gates | config file and per-module gating | 2 |
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
 | Headless core | real game core without SDL/audio, replayable | `HeadlessWorld` harness only | full game-core headless and replay harness | 1/7 |
-| Snapshots | consistent read-only domain views | live/headless actor and shop snapshots | world/entity/player/quest/UI views | 2-6 |
+| Snapshots | consistent read-only domain views | live/headless actor, shop and player snapshots plus neighbor queries | quest/UI views | 2-6 |
 | Commands | generic validated command queue | `vangers.commands` batch/validation/results over item/trade/stage/resource/movement host commands | domain command types | 2-5 |
 | Persistence | schema/version hooks, RNG state, timers | `VSS1` values + `core/save_schema` versioned records/migrations + `VRS1` RNG + `VTS1` named runtime state in headless `VHLS1` and live `VLS1` | automatic migration application | 2/4 |
 | RNG/replay | all domains deterministic, replay hashes | named modern/legacy streams; headless byte-identical replay; live state hash/replay; `VRM1` API/source-hash/tick metadata; 1000-NPC replay | domain golden sets and remaining legacy call orders | 2-5 |
@@ -582,7 +582,8 @@ branch, not the desired end state.
 - trap trigger and falloff impulse rules in Lua (`rules/devices.lua`);
 - door, tiristor, impulse and sign-play latches, cyclic delay/mode and
   elevator/escave center rules in `core/sensor_rules` and `rules/devices.lua`;
-- live item add/remove and live movement orders through the unit/order layer;
+- live item add/remove and complete live movement/order commands for player and
+  off-screen NPCs through the unit/order layer;
 - headless damage and item commands;
 - a deterministic combat replay mirror (`script_combat_replay`) that ticks the
   same scaled-duel scenario in C++ and Lua and compares state/hash plus golden
@@ -595,8 +596,7 @@ branch, not the desired end state.
 - device attach/detach and slot-validation commands for the legacy
   pickup/drop lifecycle; inventory equip is a post-migration feature;
 - fire/use/reload commands;
-- energy/oxygen/fuel mutation commands and device state;
-- combat replay and golden scenarios.
+- device state commands beyond the existing energy/oxygen setters.
 
 **Status:** `partial` (snapshots, movement and sensor helpers). **Phase:** 5.
 

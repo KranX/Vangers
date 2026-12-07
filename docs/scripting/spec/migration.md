@@ -51,7 +51,9 @@ core universe/orders, shared RNG/order replay, a
 1000-NPC AI replay with p50/p99 budgets, a Lua headless AI destination/order
 driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
-live trade/item and mech restock, named runtime timer persistence, explicit
+complete live movement/order commands and snapshot/neighbor queries for player
+and off-screen NPCs, live trade/item and mech restock, the C++/Lua combat replay
+mirror, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game town match, bunch game exit/wait-end, vanger
 spot arrival, route and off-screen emu decisions, kill-static/race-start,

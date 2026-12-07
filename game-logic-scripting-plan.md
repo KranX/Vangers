@@ -1664,3 +1664,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PlanSpotDeparture` + `universe/vanger.lua`: spot mech/lock gate; `script_vanger_shadow`.
 - [x] `core::SelectRandomPoponkaIndex`/`ClampBuyCounter` + `universe/shop.lua`: bottle reroll and buy counter clamp; `script_shop_shadow`.
 - [x] `core::PackVangerShellStatus`/`PlanMoleSensor`/`PlanMoleTrail` + `rules/items.lua`: shell status and mole sensor/trail; `script_items_shadow`.
+
+- [x] Live movement/order API rows: `UNI-05`/`UNI-12`/`AI-09`/`PLR-10` completed by the existing `move`/`enter_town`/`travel`/`universe_*` commands and live session tests.
+- [x] `PLR-11` completed by the deterministic C++/Lua duel mirror in `script_combat_replay`.
+- [x] `RT-15` completed by live/headless actor snapshots, `vangers.game.get`/`neighbors` and `vangers.sim.get`.
+- [x] `UNI-09` completed by the cult-game/tabutask rule and test coverage.
