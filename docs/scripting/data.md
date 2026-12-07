@@ -58,6 +58,13 @@ vangers.data.passage_count()
 local gun = vangers.data.item("MACHOTINE_GUN_LIGHT")
 local mech = vangers.data.mech("OxidizeMonk")
 local world = vangers.data.world("Fostral")
+
+-- Mods may add items after registration:
+vangers.data.define_item({
+	name = "MOD_CORN", type = 120, size = 1, count = 1,
+	steeler_full = 4, steeler_empty = 2, param1 = 7, param2 = 9,
+})
+assert(vangers.data.item("MOD_CORN").param2 == 9)
 local town = vangers.data.town("Podish")
 local passage = vangers.data.passage("Fostral", "Glorx")
 

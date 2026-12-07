@@ -1,0 +1,63 @@
+-- Local player input intents.
+
+vangers.require("player/input")
+
+local player = vangers.player
+
+test("player input queue validates actions", function()
+	local queue = player.new_input()
+	local id = assert(player.request(queue, "move", { x = 10, y = -20 }))
+	expect_equal(id, 1)
+	id = assert(player.request(queue, "turn", { angle = 90 }))
+	expect_equal(id, 2)
+	id = assert(player.request(queue, "fire", { slot = 2 }))
+	expect_equal(id, 3)
+	id = assert(player.request(queue, "target", { actor_id = 7 }))
+	expect_equal(id, 4)
+	id = assert(player.request(queue, "brake"))
+	expect_equal(id, 5)
+
+	local pending = player.pending(queue)
+	expect_equal(#pending, 5)
+	expect_equal(pending[1].x, 10)
+	expect_equal(pending[2].angle, 90)
+	expect_equal(pending[3].slot, 2)
+	expect_equal(pending[4].actor_id, 7)
+	player.clear(queue)
+	expect_equal(#player.pending(queue), 0)
+end)
+
+test("player input rejects invalid payloads", function()
+	local queue = player.new_input()
+	local id, error_message = player.request(queue, "move", { x = 1 })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = player.request(queue, "turn", { angle = 1000 })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = player.request(queue, "fire", { slot = 99 })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = player.request(queue, "target", {})
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = player.request(queue, "missing")
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	expect_equal(#player.pending(queue), 0)
+end)
+
+test("player input queue is bounded and copies", function()
+	local queue = player.new_input()
+	for i = 1, 16 do
+		assert(player.request(queue, "interact"))
+	end
+	local id, error_message = player.request(queue, "interact")
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	player.clear(queue)
+	assert(player.request(queue, "move", { x = 1, y = 2 }))
+	local pending = player.pending(queue)
+	pending[1].x = 99
+	expect_equal(player.pending(queue)[1].x, 1)
+end)

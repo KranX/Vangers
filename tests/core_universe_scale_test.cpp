@@ -226,7 +226,7 @@ int main() {
 	// Generous budgets: catch algorithmic regressions (for example removing a
 	// route cache or turning per-actor updates quadratic) without making the
 	// test sensitive to shared-runner noise.
-	Check(p99 < 50.0, "AI p99 budget", std::to_string(p99) + "ms");
+	Check(p99 < 3.0, "GATE-04 logical tick p99", std::to_string(p99) + "ms");
 	Check(total_ms < 5000.0, "AI total budget", std::to_string(total_ms) + "ms");
 
 	return failures == 0 ? 0 : 1;

@@ -71,6 +71,8 @@ struct EngineState {
 	std::string current_owner;
 	std::unordered_map<std::string, int> module_envs;
 	std::unordered_map<std::string, int> module_values;
+	std::vector<EffectRequest> effect_requests;
+	std::vector<AudioRequest> audio_requests;
 };
 
 constexpr std::uint64_t kFnvOffset = 1469598103934665603ULL;
@@ -401,6 +403,237 @@ int TimerCancel(lua_State *L) {
 		state->timers.erase(found);
 		state->timer_owners.erase(id);
 	}
+	return 0;
+}
+
+int PushRequestError(lua_State *L, const char *message) {
+	lua_pushnil(L);
+	lua_pushstring(L, message);
+	return 2;
+}
+
+bool IsEffectKind(std::string_view kind) {
+	return kind == "effect" || kind == "deform" || kind == "crater";
+}
+
+bool IsEffectPlacement(std::string_view placement) {
+	return placement.empty() || placement == "none" || placement == "center" ||
+		   placement == "up" || placement == "down";
+}
+
+int LuaFxRequest(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	constexpr std::size_t kMaxEffectRequests = 64;
+	constexpr int kMaxCoordinate = 1000000;
+	constexpr int kMaxPower = 0x7fffffff;
+	constexpr int kMaxEffectId = 255;
+
+	if (state->effect_requests.size() >= kMaxEffectRequests) {
+		return PushRequestError(L, "effect request queue is full");
+	}
+	if (lua_type(L, 1) != LUA_TSTRING) {
+		return PushRequestError(L, "effect kind must be a string");
+	}
+	std::size_t kind_length = 0;
+	const char *kind = lua_tolstring(L, 1, &kind_length);
+	const std::string_view kind_view(kind, kind_length);
+	if (!IsEffectKind(kind_view)) {
+		return PushRequestError(L, "unknown effect kind");
+	}
+	if (lua_type(L, 2) != LUA_TSTRING) {
+		return PushRequestError(L, "effect name must be a string");
+	}
+	std::size_t name_length = 0;
+	const char *name = lua_tolstring(L, 2, &name_length);
+	if (name_length == 0 || name_length > 64) {
+		return PushRequestError(L, "effect name must be 1..64 bytes");
+	}
+
+	EffectRequest request;
+	request.kind.assign(kind, kind_length);
+	request.name.assign(name, name_length);
+	if (!lua_isnoneornil(L, 3)) {
+		if (!lua_istable(L, 3)) {
+			return PushRequestError(L, "effect options must be a table");
+		}
+		lua_getfield(L, 3, "x");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect x must be an integer");
+			}
+			const lua_Integer x = lua_tointeger(L, -1);
+			if (x < -kMaxCoordinate || x > kMaxCoordinate) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect x is out of range");
+			}
+			request.x = static_cast<int>(x);
+		}
+		lua_pop(L, 1);
+
+		lua_getfield(L, 3, "y");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect y must be an integer");
+			}
+			const lua_Integer y = lua_tointeger(L, -1);
+			if (y < -kMaxCoordinate || y > kMaxCoordinate) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect y is out of range");
+			}
+			request.y = static_cast<int>(y);
+		}
+		lua_pop(L, 1);
+
+		lua_getfield(L, 3, "power");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect power must be an integer");
+			}
+			const lua_Integer power = lua_tointeger(L, -1);
+			if (power < 0 || power > kMaxPower) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect power is out of range");
+			}
+			request.power = static_cast<int>(power);
+		}
+		lua_pop(L, 1);
+
+		lua_getfield(L, 3, "effect_id");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect id must be an integer");
+			}
+			const lua_Integer id = lua_tointeger(L, -1);
+			if (id < 0 || id > kMaxEffectId) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect id is out of range");
+			}
+			request.effect_id = static_cast<int>(id);
+		}
+		lua_pop(L, 1);
+
+		lua_getfield(L, 3, "placement");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TSTRING) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "effect placement must be a string");
+			}
+			std::size_t placement_length = 0;
+			const char *placement = lua_tolstring(L, -1, &placement_length);
+			if (!IsEffectPlacement(std::string_view(placement, placement_length))) {
+				lua_pop(L, 1);
+				return PushRequestError(L, "unknown effect placement");
+			}
+			request.placement.assign(placement, placement_length);
+		}
+		lua_pop(L, 1);
+	}
+
+	state->effect_requests.push_back(std::move(request));
+	lua_pushinteger(L, static_cast<lua_Integer>(state->effect_requests.size()));
+	return 1;
+}
+
+int LuaFxPending(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const EffectRequest &request : state->effect_requests) {
+		lua_newtable(L);
+		lua_pushlstring(L, request.kind.data(), request.kind.size());
+		lua_setfield(L, -2, "kind");
+		lua_pushlstring(L, request.name.data(), request.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, request.x);
+		lua_setfield(L, -2, "x");
+		lua_pushinteger(L, request.y);
+		lua_setfield(L, -2, "y");
+		lua_pushinteger(L, request.power);
+		lua_setfield(L, -2, "power");
+		lua_pushinteger(L, request.effect_id);
+		lua_setfield(L, -2, "effect_id");
+		lua_pushlstring(L, request.placement.data(), request.placement.size());
+		lua_setfield(L, -2, "placement");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaFxClear(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	state->effect_requests.clear();
+	return 0;
+}
+
+int LuaAudioRequest(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	constexpr std::size_t kMaxAudioRequests = 32;
+	constexpr int kMaxAudioDistance = 1000000;
+
+	if (state->audio_requests.size() >= kMaxAudioRequests) {
+		return PushRequestError(L, "audio request queue is full");
+	}
+	if (lua_type(L, 1) != LUA_TSTRING) {
+		return PushRequestError(L, "audio name must be a string");
+	}
+	std::size_t name_length = 0;
+	const char *name = lua_tolstring(L, 1, &name_length);
+	if (name_length == 0 || name_length > 64) {
+		return PushRequestError(L, "audio name must be 1..64 bytes");
+	}
+	const lua_Integer distance = lua_gettop(L) >= 2 ? luaL_checkinteger(L, 2) : 0;
+	if (distance < 0 || distance > kMaxAudioDistance) {
+		return PushRequestError(L, "audio distance is out of range");
+	}
+
+	AudioRequest request;
+	request.name.assign(name, name_length);
+	request.distance = static_cast<int>(distance);
+	state->audio_requests.push_back(std::move(request));
+	lua_pushinteger(L, static_cast<lua_Integer>(state->audio_requests.size()));
+	return 1;
+}
+
+int LuaAudioPending(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const AudioRequest &request : state->audio_requests) {
+		lua_newtable(L);
+		lua_pushlstring(L, request.name.data(), request.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, request.distance);
+		lua_setfield(L, -2, "distance");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaAudioClear(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	state->audio_requests.clear();
 	return 0;
 }
 
@@ -1199,6 +1432,8 @@ bool ScriptEngine::Initialize(std::string *error) {
 
 	impl_->pending_timers.clear();
 	impl_->source_files.clear();
+	impl_->effect_requests.clear();
+	impl_->audio_requests.clear();
 	impl_->timer_owners.clear();
 	impl_->L = lua_newstate(&ScriptAllocator, impl_.get());
 	if (impl_->L == nullptr) {
@@ -1314,6 +1549,24 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_setfield(impl_->L, -2, "clear");
 	lua_setfield(impl_->L, -2, "save");
 
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, LuaFxRequest);
+	lua_setfield(impl_->L, -2, "request");
+	lua_pushcfunction(impl_->L, LuaFxPending);
+	lua_setfield(impl_->L, -2, "pending");
+	lua_pushcfunction(impl_->L, LuaFxClear);
+	lua_setfield(impl_->L, -2, "clear");
+	lua_setfield(impl_->L, -2, "fx");
+
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, LuaAudioRequest);
+	lua_setfield(impl_->L, -2, "request");
+	lua_pushcfunction(impl_->L, LuaAudioPending);
+	lua_setfield(impl_->L, -2, "pending");
+	lua_pushcfunction(impl_->L, LuaAudioClear);
+	lua_setfield(impl_->L, -2, "clear");
+	lua_setfield(impl_->L, -2, "audio");
+
 	lua_setglobal(impl_->L, "vangers");
 
 	impl_->initialized = true;
@@ -1338,6 +1591,8 @@ void ScriptEngine::Shutdown() {
 	impl_->timer_owners.clear();
 	impl_->module_envs.clear();
 	impl_->module_values.clear();
+	impl_->effect_requests.clear();
+	impl_->audio_requests.clear();
 	impl_->current_owner.clear();
 	impl_->stats.memory_used = 0;
 }
@@ -1807,6 +2062,22 @@ void ScriptEngine::ClearTimers() {
 void ScriptEngine::ResetRandomStreams() {
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
+}
+
+const std::vector<EffectRequest> &ScriptEngine::EffectRequests() const noexcept {
+	return impl_->effect_requests;
+}
+
+const std::vector<AudioRequest> &ScriptEngine::AudioRequests() const noexcept {
+	return impl_->audio_requests;
+}
+
+void ScriptEngine::ClearEffectRequests() {
+	impl_->effect_requests.clear();
+}
+
+void ScriptEngine::ClearAudioRequests() {
+	impl_->audio_requests.clear();
 }
 
 std::vector<std::pair<std::string, std::uint32_t>> ScriptEngine::RandomStreams() const {

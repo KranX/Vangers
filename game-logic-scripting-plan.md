@@ -1704,3 +1704,6 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - [x] `SES-05`: the full-game save path now writes/reads `VLS1` v2 through `EncodeLiveSaveBlob`/`DecodeLiveSaveBlob` in `uvsLiveScriptingSave/Load`; codec, script/shop and headless tests cover every section.
 - [x] `GATE-07`: legacy save containers decompress, headless v1-4 and live v1/v2 round-trip, and unknown/future formats are rejected.
+
+- Batch 2 completed 20 rows: FX-01/FX-02, AUD-01/AUD-02, UI-02/UI-12, SES-02/SES-03/SES-04, GATE-04/GATE-05, NET-02, PLR-12, MOD-05, GATE-10, DATA-12, DLG-04, RPL-02, GATE-01, GATE-06.
+- New tests: `script_fx`, `script_perf_gate`, `script_mod_content`; Lua suite extended with UI/session/net/player/dialog-session/domain-registry files. MSYS2 and MSVC both pass 78/78.

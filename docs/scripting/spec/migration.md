@@ -65,8 +65,9 @@ timers/DeviceOut/function expiry, nearest-target scan, insect spawn/touch,
 jump-ball quant/touch gating, function active phase, beeb colors, energy regen,
 sensor randomize/luck/update gates, weapon range, shell/mole upkeep, vanger
 and an authored Lua rule suite in `scripts/tests` covering core, rules,
-universe, dialogs and AI modules, AI destination differentials and live save
-codec round-trips.
+universe, dialogs, UI/session state, net/player intents and AI modules, AI
+destination differentials, live save codec round-trips, FX/audio intent
+queues, mod-defined item data and p99 performance gates.
 collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
 death effects, mech sale selection, harvest cleanup, escave departure,
 destroy-phase effect intents, exit
@@ -220,6 +221,17 @@ per-tick hashes, script state, RNG state and world snapshots.
 
 UI/dialog streams may be separate if they cannot affect world state. Any
 accepted behavior change must update golden tests explicitly.
+
+Cross-platform replay rules:
+
+- replay hashes are FNV-1a over integers, booleans, strings and save blobs;
+  wall-clock time, audio, rendering and allocation addresses are excluded;
+- gameplay decisions that use floating point are shadow-compared with the
+  documented tolerance in their rule tests, not folded into the bit hash;
+- integer-only paths (`core`, shop, save, RNG streams, command queues) are
+  expected to be byte-identical on Windows, Linux and macOS;
+- platform-specific differences are recorded here rather than hidden by
+  loosening hashes.
 
 ## 7. Save compatibility
 

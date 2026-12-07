@@ -314,12 +314,7 @@ GameData *DataFromUpvalue(lua_State *L) {
 const ItemDefinition *FindItemByLuaValue(lua_State *L, GameData *data) {
 	if (lua_type(L, 1) == LUA_TNUMBER) {
 		const int type = static_cast<int>(lua_tointeger(L, 1));
-		for (const ItemDefinition &item : data->Items()) {
-			if (item.type == type) {
-				return &item;
-			}
-		}
-		return nullptr;
+		return data->FindItem(std::to_string(type));
 	}
 
 	const char *key = luaL_checkstring(L, 1);
@@ -436,7 +431,48 @@ int LuaDataItemCount(lua_State *L) {
 	if (data == nullptr) {
 		return luaL_error(L, "vangers.data is unavailable");
 	}
-	lua_pushinteger(L, static_cast<lua_Integer>(data->Items().size()));
+	lua_pushinteger(L, static_cast<lua_Integer>(data->ItemCount()));
+	return 1;
+}
+
+int LuaDataDefineItem(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	luaL_checktype(L, 1, LUA_TTABLE);
+
+	lua_getfield(L, 1, "name");
+	std::size_t name_length = 0;
+	const char *name = luaL_checklstring(L, -1, &name_length);
+	ItemDefinition item;
+	item.name.assign(name, name_length);
+	lua_pop(L, 1);
+
+	auto read_int = [&](const char *key, int default_value) {
+		lua_getfield(L, 1, key);
+		int value = default_value;
+		if (!lua_isnil(L, -1)) {
+			value = static_cast<int>(luaL_checkinteger(L, -1));
+		}
+		lua_pop(L, 1);
+		return value;
+	};
+	item.type = read_int("type", -1);
+	item.steeler_full = read_int("steeler_full", 0);
+	item.steeler_empty = read_int("steeler_empty", 0);
+	item.size = read_int("size", -1);
+	item.count = read_int("count", 1);
+	item.param1 = read_int("param1", 0);
+	item.param2 = read_int("param2", 0);
+
+	std::string error;
+	if (!data->DefineItem(item, &error)) {
+		lua_pushnil(L);
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	lua_pushboolean(L, 1);
 	return 1;
 }
 
@@ -976,14 +1012,59 @@ const ItemDefinition *GameData::FindItem(std::string_view key) const {
 				return &item;
 			}
 		}
+		for (const auto &entry : mod_items_) {
+			if (entry.second.type == type) {
+				return &entry.second;
+			}
+		}
 		return nullptr;
 	}
 
 	const auto found = item_names_.find(std::string(key));
-	if (found == item_names_.end()) {
-		return nullptr;
+	if (found != item_names_.end()) {
+		return &items_[found->second];
 	}
-	return &items_[found->second];
+	const auto mod = mod_items_.find(std::string(key));
+	if (mod != mod_items_.end()) {
+		return &mod->second;
+	}
+	return nullptr;
+}
+
+bool GameData::DefineItem(const ItemDefinition &item, std::string *error) {
+	if (item.name.empty() || item.name.size() > 64) {
+		if (error != nullptr) {
+			*error = "item name must be 1..64 bytes";
+		}
+		return false;
+	}
+	if (item.name.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "item name must not contain NUL";
+		}
+		return false;
+	}
+	if (item.type < 0 || item.size < 0 || item.size > 3 || item.count < 0 ||
+		item.steeler_full < 0 || item.steeler_empty < 0) {
+		if (error != nullptr) {
+			*error = "item fields are out of range";
+		}
+		return false;
+	}
+	if (FindItem(item.name) != nullptr) {
+		if (error != nullptr) {
+			*error = "item already exists: " + item.name;
+		}
+		return false;
+	}
+	if (FindItem(std::to_string(item.type)) != nullptr) {
+		if (error != nullptr) {
+			*error = "item type already exists: " + std::to_string(item.type);
+		}
+		return false;
+	}
+	mod_items_[item.name] = item;
+	return true;
 }
 
 const MechDefinition *GameData::FindMech(std::string_view key) const {
@@ -1060,6 +1141,7 @@ void GameData::Clear() {
 	world_names_.clear();
 	town_names_.clear();
 	prices_.clear();
+	mod_items_.clear();
 	loaded_ = false;
 }
 
@@ -1220,6 +1302,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataItemCount, 1);
 	lua_setfield(L, data_index, "item_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataDefineItem, 1);
+	lua_setfield(L, data_index, "define_item");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataMechCount, 1);

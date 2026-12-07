@@ -11,6 +11,7 @@ A mod is a directory of Lua files loaded from the trusted script root through
 `vangers.require` or an explicit host manifest. It can:
 
 - add rule modules under `vangers.rules.*` and call them from game or AI code;
+- add validated item records through `vangers.data.define_item`;
 - subscribe to typed events (`vangers.events`) and register tick timers;
 - persist small values through `vangers.save` (only data values, no functions);
 - add headless scenarios/tests by extending a harness script;

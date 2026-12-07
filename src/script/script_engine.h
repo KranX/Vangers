@@ -46,6 +46,23 @@ struct ScriptStats {
 	std::uint64_t errors = 0;
 };
 
+// Transient host requests emitted by `vangers.fx`/`vangers.audio`. The host
+// drains them after the Lua phase; they are not persisted in save state.
+struct EffectRequest {
+	std::string kind;
+	std::string name;
+	std::string placement;
+	int x = 0;
+	int y = 0;
+	int power = 0;
+	int effect_id = 0;
+};
+
+struct AudioRequest {
+	std::string name;
+	int distance = 0;
+};
+
 // Owns an isolated Lua state. The engine opens only the safe standard
 // libraries (base, table, string, math, utf8, coroutine); io, os, package,
 // debug and the file-loading base functions are not exposed.
@@ -141,6 +158,14 @@ class ScriptEngine {
 	// Clears named RNG streams. The next access reseeds each stream
 	// deterministically from its name; use on a new game/session.
 	void ResetRandomStreams();
+
+	// Transient effect/audio intents. The host drains them after the Lua phase;
+	// `Clear...` is called at the start or end of a frame. They do not enter
+	// save state or replay hashes.
+	const std::vector<EffectRequest> &EffectRequests() const noexcept;
+	const std::vector<AudioRequest> &AudioRequests() const noexcept;
+	void ClearEffectRequests();
+	void ClearAudioRequests();
 
 	// Sorted snapshot of named RNG stream states. Replay diagnostics use it to
 	// hash script randomness without changing save-state compatibility.

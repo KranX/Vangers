@@ -1276,4 +1276,60 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_live_save COMMAND script_live_save_test)
+
+	ADD_EXECUTABLE(script_fx_test
+		script_fx_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_fx_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_fx_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_fx_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_fx COMMAND script_fx_test)
+
+	ADD_EXECUTABLE(script_perf_gate_test
+		script_perf_gate_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_perf_gate_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_perf_gate_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_perf_gate_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_perf_gate COMMAND script_perf_gate_test)
+
+	ADD_EXECUTABLE(script_mod_content_test
+		script_mod_content_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_mod_content_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_mod_content_test PRIVATE
+		TEST_MODULE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/modules"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(script_mod_content_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_mod_content COMMAND script_mod_content_test)
 ENDIF()

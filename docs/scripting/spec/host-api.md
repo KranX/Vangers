@@ -18,6 +18,8 @@ provides. They are installed before any script chunk runs.
 | `vangers.timer` | table | tick timers |
 | `vangers.rng` | table | deterministic random streams |
 | `vangers.save` | table | persistent script state |
+| `vangers.fx` | table | transient effect intents drained by the host |
+| `vangers.audio` | table | transient audio intents drained by the host |
 
 Data and world modules are added later by their hosts:
 
@@ -724,6 +726,45 @@ host.Load("live/init.lua");
 
 Loading state after scripts have already registered callbacks is allowed, but
 scripts will not see the values until they next read them.
+
+## `vangers.fx`
+
+Transient effect intents. The host drains `ScriptEngine::EffectRequests()`
+after the Lua phase and clears the queue; requests never enter save state or
+replay hashes.
+
+```lua
+local id, err = vangers.fx.request("effect", "explosion", {
+	effect_id = 3,
+	power = 65536,
+	placement = "center",
+	x = 100,
+	y = 200,
+})
+local pending = vangers.fx.pending()
+vangers.fx.clear()
+```
+
+- `kind` is `effect`, `deform` or `crater`; `name` is 1..64 bytes.
+- `x`/`y` are integers in `[-1000000, 1000000]`; `power` is 0..`2^31-1`;
+  `effect_id` is 0..255; `placement` is empty, `none`, `center`, `up` or `down`.
+- At most 64 requests are queued. Invalid input returns `nil, error`; the
+  queue is unchanged. `pending()` returns fresh copies.
+
+## `vangers.audio`
+
+Transient audio intents with the legacy distance attenuation parameter.
+
+```lua
+local id, err = vangers.audio.request("explosion_cruster", 128)
+local pending = vangers.audio.pending()
+vangers.audio.clear()
+```
+
+- `name` is 1..64 bytes; `distance` is an optional integer in
+  `[0, 1000000]` (default 0).
+- At most 32 requests are queued. Invalid input returns `nil, error`.
+  `pending()` returns fresh copies.
 
 ## Versioning and feature detection
 

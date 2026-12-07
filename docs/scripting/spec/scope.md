@@ -676,19 +676,21 @@ checks.
 
 **Current:**
 
+- `scripts/ui/state.lua` provides a headless screen stack, explicit
+  transition table and named action validation (`open`, `back`, `replace`,
+  `focus`, `select`, `scroll`, `confirm`, `cancel`);
 - live shop snapshot only;
-- no screen flow, widget API, input intents or UI commands.
+- no renderer/widget/layout pipeline yet.
 
 **Missing:**
 
 - main menu, settings, escave, shop, inventory, parameters, dialogs, results
-  screens;
-- UI action validation and transitions;
+  screen implementations;
 - TOML layout pipeline;
 - screenshot/golden UI tests;
 - removal of the old screen DSL.
 
-**Status:** `planned`. **Phase:** 6.
+**Status:** `partial`. **Phase:** 6.
 
 ### 6.8 Session flow and RTO
 
@@ -705,13 +707,15 @@ checks.
 - C++ keeps the runtime loop, timers, rendering, resource loading, video and
   audio.
 
-**Current:** none beyond the existing C++ RTO flow and the live tick hook.
-The full-game save hook stores/restores the live scripting blob through
-`VLS1` v2 (`EncodeLiveSaveBlob`/`DecodeLiveSaveBlob`) and legacy saves keep
-world/actor/shop state.
+**Current:** `scripts/session/state.lua` provides the headless decision state
+machine (`boot`, menus, game, escave, death, results), save-aware
+continue/load decisions and a sequence runner. The C++ RTO loop still owns
+loading, timing and transitions. The full-game save hook stores/restores the
+live scripting blob through `VLS1` v2 (`EncodeLiveSaveBlob`/
+`DecodeLiveSaveBlob`) and legacy saves keep world/actor/shop state.
 
-**Missing:** session decision API, screen/load transition commands, and
-end-to-end tests for new game -> escave -> exit -> death -> menu.
+**Missing:** wiring the state machine into the C++ RTO loop and UI
+screens; the logical new-game/escave/death/menu sequence is covered.
 
 **Status:** `planned`. **Phase:** 6-7, session track.
 
@@ -734,14 +738,16 @@ deform, phase-11 explosion/environment and ground crater rolls are shared by
 impulse power/arm (including the crater Z-impulse) and vanger hit gating are
 shared by `core::PlanBulletImpulse`/`PlanBulletVangerTouch`. Jump-ball power
 decay/disconnect, impact crater/explosion/fireball choice and the palladium
-impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/`PlanJumpBallTouch`/
-`PalladiumImpulse` and `scripts/rules/bullets.lua`.
-Execution and audio remain in C++. `effects.request`,
+impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/
+`PlanJumpBallTouch`/`PalladiumImpulse` and `scripts/rules/bullets.lua`.
+Execution and audio remain in C++. `vangers.fx` and `vangers.audio` provide
+validated, bounded transient intent queues drained by the host. `effects.request`,
 `effects.collect_destroy_requests` and `effects.audio_request` build validated
 canonical effect/audio/deform/crater intents from the plans.
 
-**Missing:** host-side rate limits, a general FX/audio queue and tests that
-scripts cannot play/draw directly.
+**Missing:** host-side consumption/rate limiting across frames and tests that
+scripts cannot play/draw directly. The intent builders and bounded queues are
+implemented.
 
 **Status:** `partial`. **Phase:** 5-6.
 
@@ -752,13 +758,15 @@ scripts cannot play/draw directly.
 **Target:** `vangers.net` for high-level actions only (not sockets); shared
 Lua rules may eventually validate server-side through `mlua`.
 
-**Current:** live mutations are rejected when `NetworkON` is set; there is no
-script network API.
+**Current:** live mutations are rejected when `NetworkON` is set;
+`scripts/net/actions.lua` provides validated high-level chat/respawn/sync/team
+intents with a bounded queue. State-hash desync detection and save/load
+reconvergence are covered by tests.
 
-**Missing:** high-level action API and server-side rule validation; state-hash
-desync detection and save/load reconvergence are covered by tests.
+**Missing:** host transport for the intent queue and server-side rule
+validation.
 
-**Status:** `planned`, optional after the main migration. Protocol 6 is not
+**Status:** `partial`, optional after the main migration. Protocol 6 is not
 changed by this project.
 
 **Phase:** optional network track after the main migration.
@@ -770,7 +778,9 @@ changed by this project.
 - read-only `.prm` loading in `GameData`;
 - no TOML/Lua content pipeline;
 - text module manifests exist and `mods/<name>/mod.toml` mod discovery works;
-  per-module isolation, API checks and safe disable work.
+  per-module isolation, API checks and safe disable work;
+- mods can add validated item records through `vangers.data.define_item`
+  without rebuilding.
 
 **Target:**
 
@@ -781,8 +791,9 @@ changed by this project.
 - a mod can add an item, quest or screen without rebuilding the game;
 - API/version checks and safe disable on mod errors.
 
-**Missing:** TOML/Lua content pipeline; mod manifests, API compatibility,
-per-module isolation and safe disable are done.
+**Missing:** TOML/Lua content pipeline for mechs/worlds/quests/screens;
+item data, mod manifests, API compatibility, isolation and safe disable are
+done.
 
 **Status:** `partial` for read-only data, `planned` for content/mod pipeline.
 **Phase:** 4-7.

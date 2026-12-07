@@ -94,6 +94,13 @@ class GameData {
 	bool RegisterLua(ScriptEngine &engine, std::string *error = nullptr);
 	void Clear();
 
+	// Adds a script/mod-defined item without invalidating pointers into the
+	// loaded .prm vector. Names and types must be unique across both sets.
+	bool DefineItem(const ItemDefinition &item, std::string *error = nullptr);
+	std::size_t ItemCount() const noexcept {
+		return items_.size() + mod_items_.size();
+	}
+
 	bool IsLoaded() const noexcept {
 		return loaded_;
 	}
@@ -146,6 +153,7 @@ class GameData {
 	std::unordered_map<std::string, std::size_t> world_names_;
 	std::unordered_map<std::string, std::size_t> town_names_;
 	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
+	std::unordered_map<std::string, ItemDefinition> mod_items_;
 	bool loaded_ = false;
 };
 

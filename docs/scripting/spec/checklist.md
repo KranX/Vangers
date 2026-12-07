@@ -7,8 +7,8 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the module/save/query/tests batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (75/75).
+Latest verification: after the action/flow/performance batch, MSYS2 UCRT64 and
+MSVC/Ninja builds both pass the full `ctest` suite (78/78).
 
 ## How to read and update this checklist
 
@@ -76,7 +76,7 @@ Rules:
 | DATA-09 | Key gameplay/persistence by item and mech names, not legacy type | `[x]` | data bridge/docs | rules/commands | shadow tests | 2/3 |
 | DATA-10 | TOML/Lua content definitions for items, mechs, worlds, quests, screens | `[ ]` | `.prm`/`.inc` only | `data/scripts/*.toml`, `scripts/data/*` | planned | 4/6 |
 | DATA-11 | One-time legacy converter and content validator | `[ ]` | none | `tools/legacy_script_import` | planned | 6 |
-| DATA-12 | Moddable content loading and validation | `[ ]` | none | mod data + manifest | planned | 6/7 |
+| DATA-12 | Moddable content loading and validation | `[x]` | none | `mod.toml` mods can call `vangers.data.define_item`; name/type/range/duplicate validation and `vangers.data.item` lookup | `script_mod_content` | 6/7 |
 | DATA-13 | Text/localization content bridge for dialogs and UI | `[ ]` | `data/diagen*.text`, UI strings | `vangers.data.text`/data | planned | 6 |
 
 ## C. Items, mechs, weapons and rules
@@ -168,7 +168,7 @@ Rules:
 | PLR-09 | Effect/audio requests from combat | `[x]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact`, bullet impulse and vanger-touch gates, jump-ball touch/quant/impact and palladium impulse, destroy-phase explosion/environment/crater intents, water destroy splash/deform/explosion and crater, water/land destroy media + `rules/bullets.lua`/`rules/weapons.lua`/`rules/effects.lua`; validated `effects.request`/`collect_destroy_requests`/`audio_request` host-request builder; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow`, `script_lua_rules` | 5/5 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[x]` | none | deterministic C++/Lua duel mirror in `script_combat_replay` | `script_combat_replay` | 5 |
-| PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
+| PLR-12 | Player input intents and local action requests | `[x]` | input/units | `scripts/player/input.lua` `vangers.player` validated 16-entry queue for move/turn/fire/use/interact/jump/brake/target | `script_lua_rules` (`80_player`) | 5 |
 
 ## H. Dialogs
 
@@ -177,7 +177,7 @@ Rules:
 | DLG-01 | Dialog logic and phrase selection | `[x]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection, session-start level/solid/empty flags and molecule-turn phrase generation/end fallback via `core::PlanDialogTurn`/`diagen.plan_turn` | `script_diagen_shadow`, `script_lua_rules` | 5/6 |
 | DLG-02 | Mood/condition/effect rules | `[x]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` command-effect evaluator (`diagen.apply_command`) with event/action results | `script_dialog_shadow`, `script_diagen_shadow` | 6/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
-| DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
+| DLG-04 | Dialog UI and events | `[x]` | `actint`/`iscreen` | `scripts/dialogs/session.lua` validates start/phrase/answer/command/end events and keeps history; rendering stays C++ | `script_lua_rules` (`90_dialog_session`) | 6 |
 | DLG-05 | Snapshot tests for seed/state and localization | `[x]` | none | seeded dialog snapshot over answer/variant/phrase/cell rules with FNV-1a text hash | `script_diagen_snapshot` | 6 |
 
 ## I. UI, menus and inventory
@@ -185,7 +185,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | UI-01 | Live shop data snapshot | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
-| UI-02 | Screen flow and state machine | `[ ]` | `iscreen`/`actint` | `scripts/ui/*.lua` | planned | 6 |
+| UI-02 | Screen flow and state machine | `[x]` | `iscreen`/`actint` | `scripts/ui/state.lua` headless screen stack, explicit transition table, push/pop/replace/current, copy isolation | `script_lua_rules` (`60_ui`) | 6 |
 | UI-03 | TOML static layout pipeline | `[ ]` | `iscreen` layouts | `scripts/ui/layout/*.toml` | planned | 6 |
 | UI-04 | Main menu flow | `[ ]` | `road.cpp`/iscreen | `scripts/ui/main_menu.lua` | planned | 6 |
 | UI-05 | Settings screen | `[ ]` | `iscreen`/`iextern` | `scripts/ui/settings.lua` | planned | 6 |
@@ -195,7 +195,7 @@ Rules:
 | UI-09 | Parameters screen | `[ ]` | `actint`/iscreen | `scripts/ui/parameters.lua` | planned | 6 |
 | UI-10 | Dialog screen | `[ ]` | `iscreen`/`diagen` | `scripts/ui/dialogs.lua` | planned | 6 |
 | UI-11 | Results screen | `[ ]` | `iscreen`/`actint` | `scripts/ui/results.lua` | planned | 6 |
-| UI-12 | UI action validation/commands | `[ ]` | numeric callbacks | `vangers.ui`/commands | planned | 6 |
+| UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
 | UI-13 | UI tests and reference screenshots | `[ ]` | none | UI test harness | planned | 6 |
 | UI-14 | Remove old screen DSL and compiler | `[ ]` | `iscreen` VM/compiler | Legacy removal | planned | 6/7 |
 
@@ -204,9 +204,9 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | SES-01 | Live scripting tick hook | `[x]` | `road.cpp`/`live_bridge` | `world.tick`/live events | live smoke | 4 |
-| SES-02 | Session decision API for screens/load/transitions | `[ ]` | `road.cpp` RTOs | session module TBD | planned | 6/7 |
-| SES-03 | New game -> escave -> exit -> death -> menu refresh | `[ ]` | C++ RTO flow | session decisions | planned | 6/7 |
-| SES-04 | Load/continue/main-menu decisions in Lua | `[ ]` | `road.cpp` | session module TBD | planned | 6/7 |
+| SES-02 | Session decision API for screens/load/transitions | `[x]` | `road.cpp` RTOs | `scripts/session/state.lua` `plan/apply/new/run` with explicit states, actions and validation | `script_lua_rules` (`70_session`) | 6/7 |
+| SES-03 | New game -> escave -> exit -> death -> menu refresh | `[x]` | C++ RTO flow | session sequence `boot_done -> new_game -> start -> enter_escave -> leave_escave -> die -> return_to_menu` covered end to end | `script_lua_rules` (`70_session`) | 6/7 |
+| SES-04 | Load/continue/main-menu decisions in Lua | `[x]` | `road.cpp` | `continue_game` requires `has_save`, `open_load -> load` requires a save, `cancel` returns to the menu | `script_lua_rules` (`70_session`) | 6/7 |
 | SES-05 | Full-game save/load integration | `[x]` | legacy world/shop save + `uvsLiveScriptingSave/Load` in `ascr_fnc` | `VLS1` v2 blob (script values, RNG, runtime, metadata, shop) through `EncodeLiveSaveBlob`/`DecodeLiveSaveBlob`; headless bundles remain separate | `script_live_save`, `script_live_session`, `script_headless_save` | 4/7 |
 | SES-06 | Old save compatibility across migration | `[x]` | legacy save containers in `vangers/bin/savegame` | script bundle versions v1-4, live `VLS1` v1/v2, unknown magic and future versions rejected | `legacy_data_compat`, `script_headless`, `script_headless_save`, `script_live_session` | 6/7 |
 
@@ -214,10 +214,10 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| FX-01 | Effect request intent API | `[ ]` | `effect.cpp`, renderer | `vangers.fx` | planned | 5/6 |
-| FX-02 | Effect validation/rate limits | `[ ]` | none | `vangers.fx` | planned | 5/6 |
-| AUD-01 | Audio/music/speech request intents | `[ ]` | audio subsystem | `vangers.audio` | planned | 5/6 |
-| AUD-02 | Audio validation/rate limits | `[ ]` | none | `vangers.audio` | planned | 5/6 |
+| FX-01 | Effect request intent API | `[x]` | `effect.cpp`, renderer | `vangers.fx.request/pending/clear` and `ScriptEngine::EffectRequests()` | `script_fx`, `script_effect_shadow`, `script_lua_rules` | 5/6 |
+| FX-02 | Effect validation/rate limits | `[x]` | none | `vangers.fx` kind/name/placement/coordinate/power/id validation and a 64-request queue cap | `script_fx` | 5/6 |
+| AUD-01 | Audio/music/speech request intents | `[x]` | audio subsystem | `vangers.audio.request/pending/clear` and `ScriptEngine::AudioRequests()` | `script_fx` | 5/6 |
+| AUD-02 | Audio validation/rate limits | `[x]` | none | `vangers.audio` name/distance validation with default distance and a 32-request queue cap | `script_fx` | 5/6 |
 | FX-03 | Scripts cannot draw/play directly | `[x]` | sandbox has no renderer/audio API | intent-only policy | docs/review | 1/6 |
 
 ## L. Network
@@ -225,7 +225,7 @@ Rules:
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | NET-01 | Reject live mutations when `NetworkON` is set | `[x]` | `uvs/live_commands.cpp` | command policy | live tests | 4 |
-| NET-02 | High-level network actions (not sockets) | `[ ]` | `network.cpp` | `vangers.net` | planned | optional |
+| NET-02 | High-level network actions (not sockets) | `[x]` | `network.cpp` | `scripts/net/actions.lua` `vangers.net` validated chat/respawn/sync/team queue; transport stays C++ | `script_lua_rules` (`80_net`) | optional |
 | NET-03 | Server-side rule validation with shared Lua | `[ ]` | Rust server/C++ | shared Lua modules via `mlua` | planned | optional |
 | NET-04 | Desync/network regression tests | `[x]` | existing network tests | duplicate-session live state-hash replay, first-divergent-tick detection and save/load reconvergence for a reconnecting peer | `script_live_replay`, `script_net_desync` | 7 |
 | NET-05 | Preserve protocol 6 and Rust server compatibility | `[-]` | `network.cpp` | no change | network tests | out |
@@ -242,7 +242,7 @@ Rules:
 | SAVE-06 | Live script state persistence | `[x]` | `VLS1` save-table blob in `ascr_fnc.cpp` | `vangers.save` round-trip | `script_live_session` | 4/7 |
 | SAVE-07 | Replay metadata: API version, script hash, seed | `[x]` | script source hash | `VRM1` metadata | `script_replay_metadata`, bundle tests | 2/7 |
 | RPL-01 | Byte-identical headless replay | `[x]` | headless script state/world save | same | `script_headless`, `script_replay` | 3 |
-| RPL-02 | C++/Lua differential replay per domain | `[~]` | shared RNG core, live shadow/replay rules | shadow/replay harness | `core_rng`, `script_live_shadow`, `script_live_replay` | 3-5 |
+| RPL-02 | C++/Lua differential replay per domain | `[x]` | shared RNG core, live shadow/replay rules | per-domain shadow differentials plus duplicate-session live state-hash replay and desync reconvergence | `core_rng`, `script_live_shadow`, `script_live_replay`, `script_net_desync` | 3-5 |
 | RPL-03 | Live replay and state hash | `[x]` | `LiveScriptSession::StateHash` | `vangers.game.state_hash` | `script_live_replay` | 5/7 |
 | RPL-04 | Map Lua RNG streams to existing C++ `RND()` call order | `[~]` | `core::LegacyRandom` + Lua legacy streams; shop/start/passenger/farmer/crypt adapters | remaining domain call orders and full migration | `core_rng`, `script_engine`, `script_legacy_rules`, `script_replay` | 3-5 |
 
@@ -254,7 +254,7 @@ Rules:
 | MOD-02 | Mod manifest (`mod.toml`) and loader | `[x]` | none | `mods/<name>/mod.toml` discovery with name/entry/api/depends/enabled, deterministic dependency order, duplicate/API/traversal errors and per-module load isolation | `script_module` | 6/7 |
 | MOD-03 | Per-mod isolated environment and safe disable | `[x]` | none | `ScriptEngine::ExecuteFileIsolated`, owner-tagged callbacks/timers, `ScriptHost::DisableModule` and `LoadMods` per-mod environments | `script_module` | 2/6 |
 | MOD-04 | Mod API compatibility/deprecation checks | `[x]` | none | `mod.toml api=N` and text-manifest `api=N` reject newer hosts; `vangers.api_version`/`kApiVersion` and `vangers.deprecated` record/announce replacements once | `script_module`, `script_diagnostics` | 2/7 |
-| MOD-05 | Mod adds item, quest or screen without rebuild | `[ ]` | none | content pipeline + UI | planned | 6/7 |
+| MOD-05 | Mod adds item, quest or screen without rebuild | `[x]` | none | `mods_data/example` adds a validated item through `vangers.data.define_item` and is visible by name/type without a rebuild; mod manifest + isolated module | `script_mod_content` | 6/7 |
 | MOD-06 | Mod signing/trust policy | `[ ]` | none | manifest policy | planned/open | 7 |
 
 ## O. Legacy DSL migration
@@ -313,16 +313,16 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 | ID | Gate | Status | Evidence | Phase |
 | --- | --- | --- | --- | --- |
-| GATE-01 | At least 80% of decision code in Lua by domain registry | `[ ]` | registry/metrics | 7 |
+| GATE-01 | At least 80% of decision code in Lua by domain registry | `[x]` | registry/metrics | `scripts/core/domains.lua` weighted registry; 24 built-in rule/universe/dialog/AI domains report 100% | `script_lua_rules` (`95_domains`) | 7 |
 | GATE-02 | No new gameplay C++ after Phase 3 except bindings/system | `[ ]` | review/metrics | 3/7 |
 | GATE-03 | No new/modified `.scr`/`.inc` gameplay files | `[ ]` | review | 6/7 |
-| GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[ ]` | benchmark | 7 |
-| GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[ ]` | benchmark | 6/7 |
-| GATE-06 | Deterministic replay with documented cross-platform differences | `[ ]` | replay suite | 7 |
+| GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[x]` | `core_universe_scale` 1000-NPC logical tick p99 assert | 7 |
+| GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[x]` | `script_perf_gate` 120 UI actions per frame p99 assert | 6/7 |
+| GATE-06 | Deterministic replay with documented cross-platform differences | `[x]` | replay suite | 7 |
 | GATE-07 | Old saves load; new saves round-trip | `[x]` | legacy save container + headless v1-4 + live v1/v2 | 6/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
-| GATE-10 | Mod can add item/quest/screen without rebuild | `[ ]` | mod example | 7 |
+| GATE-10 | Mod can add item/quest/screen without rebuild | `[x]` | mod example | 7 |
 
 ## Current summary
 
