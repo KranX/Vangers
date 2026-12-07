@@ -430,6 +430,8 @@ branch, not the desired end state.
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
   gamer branches, status and timer choices);
+- the `InitAI` action/item/factor profile table shared by
+  `core::ChooseAiProfile` and `scripts/ai/profile.lua`;
 - the `GetAllert` threat comparison shared by `core::WeaponAllert` and
   `scripts/rules/weapons.lua`;
 - bunch-slave escave/spot sleeping decisions shared by

@@ -23,6 +23,7 @@
 #include "../iscreen/iscreen_options.h"
 
 #include "../actint/item_api.h"
+#include "../core/ai_profile.h"
 #include "../core/item_rules.h"
 #include "../core/universe.h"
 #include "../network.h"
@@ -13231,154 +13232,80 @@ void VangerUnit::InitAI(void) {
 	aiRelaxTimeMax = 4 * aiRealxRadius / uvsMaxSpeed;
 	aiRelaxData = R_curr;
 
-	switch (uvsPoint->shape) {
-	case UVS_VANGER_SHAPE::GAMER_SLAVE:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
+	namespace core = vangers::core;
+	core::AiStatus ai_status = core::AiStatus::Other;
+	if (uvsPoint->status == UVS_VANGER_STATUS::RACE)
+		ai_status = core::AiStatus::Race;
+	else if (uvsPoint->status == UVS_VANGER_STATUS::RACE_HUNTER)
+		ai_status = core::AiStatus::RaceHunter;
 
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-		aiActionID = AI_ACTION_BRAKE;
+	const bool raffa_gun = (PowerFlag & VANGER_POWER_RUFFA_GUN) != 0;
+	const bool glorx_cycle =
+		CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
+	const bool special_shape =
+		uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
+		uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
+		uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
+		uvsPoint->shape == UVS_VANGER_SHAPE::THIEF;
+	const bool farmer_candidate =
+		!special_shape && !raffa_gun && ai_status == core::AiStatus::Other && glorx_cycle;
+	const bool farmer_roll_zero = farmer_candidate ? (RND(3) == 0) : false;
+	const core::AiProfile ai_profile = core::ChooseAiProfile(
+		uvsPoint->shape,
+		raffa_gun,
+		ai_status,
+		glorx_cycle,
+		uvsCurrentCycle == 1,
+		farmer_roll_zero
+	);
 
-		FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	case UVS_VANGER_SHAPE::GAMER:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-
-		aiActionID = AI_ACTION_AUTO;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_KILLER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_GAMER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER_GAMER]);
-		break;
-	case UVS_VANGER_SHAPE::KILLER:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-
-		aiActionID = AI_ACTION_RANGER;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_KILLER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FREEZER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	case UVS_VANGER_SHAPE::THIEF:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-		aiActionID = AI_ACTION_THIEF;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_THIEF]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FUNK]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	default:
-		if (PowerFlag & VANGER_POWER_RUFFA_GUN) {
-			aiVangerRadius = 400;
-			aiItemRadius = 400;
-
-			aiFirstItem = -1;
-			aiSecondItem = -1;
-
-			aiActionID = AI_ACTION_RACER;
-
-			FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-			FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FUNK]);
-			FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-			FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		} else {
-			switch (uvsPoint->status) {
-			case UVS_VANGER_STATUS::RACE:
-				aiVangerRadius = 400;
-				aiItemRadius = 400;
-
-				aiFirstItem = ACI_ELEECH;
-				aiSecondItem = -1;
-
-				aiActionID = AI_ACTION_RACER;
-
-				FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-				FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-				FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-				FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				break;
-			case UVS_VANGER_STATUS::RACE_HUNTER:
-				aiVangerRadius = 400;
-				aiItemRadius = 400;
-
-				aiFirstItem = ACI_WEEZYK;
-				aiSecondItem = -1;
-				aiActionID = AI_ACTION_RACER;
-
-				FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-				FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-				FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-				FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				break;
-			default:
-				if (CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2) &&
-					!RND(3)) {
-					aiVangerRadius = 400;
-					aiItemRadius = 400;
-
-					if (uvsCurrentCycle == 1)
-						aiFirstItem = ACI_PIPETKA;
-					else
-						aiFirstItem = ACI_KERNOBOO;
-					aiSecondItem = -1;
-					aiActionID = AI_ACTION_FARMER;
-
-					FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-					FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-					FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-					FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				} else {
-					if (uvsPoint->shape == UVS_VANGER_SHAPE::RANGER) {
-						aiVangerRadius = 400;
-						aiItemRadius = 400;
-
-						aiFirstItem = -1;
-						aiSecondItem = -1;
-
-						aiActionID = AI_ACTION_RANGER;
-
-						FactorOpen(&aiFactorData[AI_FACTOR_RANGER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FREEZER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_TARGET_FREEZER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-					} else {
-						aiVangerRadius = 400;
-						aiItemRadius = 400;
-
-						aiFirstItem = -1;
-						aiSecondItem = -1;
-
-						aiActionID = AI_ACTION_SLAVE;
-						FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-						FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-						FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-						FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-					};
-				};
-				break;
-			};
-		};
-		break;
+	aiVangerRadius = ai_profile.vanger_radius;
+	aiItemRadius = ai_profile.item_radius;
+	auto map_item = [](core::AiItem item) -> int {
+		switch (item) {
+		case core::AiItem::Eleech:
+			return ACI_ELEECH;
+		case core::AiItem::Kernoboo:
+			return ACI_KERNOBOO;
+		case core::AiItem::Pipetka:
+			return ACI_PIPETKA;
+		case core::AiItem::Weezyk:
+			return ACI_WEEZYK;
+		case core::AiItem::None:
+			return -1;
+		}
+		return -1;
 	};
+	aiFirstItem = map_item(ai_profile.first_item);
+	aiSecondItem = map_item(ai_profile.second_item);
+
+	switch (ai_profile.action) {
+	case core::AiAction::Brake:
+		aiActionID = AI_ACTION_BRAKE;
+		break;
+	case core::AiAction::Auto:
+		aiActionID = AI_ACTION_AUTO;
+		break;
+	case core::AiAction::Slave:
+		aiActionID = AI_ACTION_SLAVE;
+		break;
+	case core::AiAction::Racer:
+		aiActionID = AI_ACTION_RACER;
+		break;
+	case core::AiAction::Farmer:
+		aiActionID = AI_ACTION_FARMER;
+		break;
+	case core::AiAction::Ranger:
+		aiActionID = AI_ACTION_RANGER;
+		break;
+	case core::AiAction::Thief:
+		aiActionID = AI_ACTION_THIEF;
+		break;
+	}
+
+	for (int factor = 0; factor < ai_profile.factor_count; ++factor) {
+		FactorOpen(&aiFactorData[static_cast<int>(ai_profile.factors[factor])]);
+	}
 	Molerizator = 0;
 	MoleTrailPrev = Vector(0, 0, 0);
 	MoleTrailStep = 0;

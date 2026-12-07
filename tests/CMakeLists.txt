@@ -993,6 +993,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_ai_headless COMMAND script_ai_headless_test)
 
+	ADD_EXECUTABLE(script_ai_profile_test
+		script_ai_profile_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_ai_profile_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_ai_profile_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_ai_profile_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_ai_profile COMMAND script_ai_profile_test)
+
 	ADD_EXECUTABLE(script_headless_probe
 		script_headless_probe.cpp
 	)

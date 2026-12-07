@@ -1357,6 +1357,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.
+- [x] `core::ChooseAiProfile` + `ai/profile.lua`: InitAI action/item и
+  упорядоченный список factor-ов для shape/status/raffa/farmer-веток;
+  `script_ai_profile`; остальное AI-поведение остаётся C++.
 - [x] Headless save bundle: `SaveHeadlessState()`/`LoadHeadlessState()` пакуют
   `VANGERS_HEADLESS`, `VSS1` и `VRS1` в `VHLS1`; `script_headless_save`
   проверяет byte-identical bundle и продолжение RNG/заказов после restore.
