@@ -8,8 +8,8 @@ Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the `INT-01` live module bootstrap, MSYS2 UCRT64 and
-MSVC/Ninja both pass the full `ctest` suite (83/83). Snapshot: 179 done / 7
-partial / 14 planned / 12 out checklist rows, plus 8 `MIG-*` inventory rows.
+MSVC/Ninja both pass the full `ctest` suite (83/83). Snapshot: 178 done / 6
+partial / 13 planned / 11 out feature rows, plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
@@ -368,9 +368,10 @@ C++.
 
 ## Current summary
 
-At the snapshot date the checklist table has **179 done**, **7 partial**, **14
-planned** and **12 out-of-scope** rows. These counts include the `INT-*` rows;
-the `MIG-*` inventory rows are not status-marked and are not counted.
+At the snapshot date the feature table has **178 done**, **6 partial**, **13
+planned** and **11 out-of-scope** rows (208 rows total; the legend is not
+counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
+not status-marked and are not counted.
 
 Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 83/83.
 
