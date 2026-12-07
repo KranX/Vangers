@@ -1308,6 +1308,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::NextGameStage` + `universe/bunch.lua`: forward-поиск следующей
   доступной стадии без wrap на текущую; `script_bunch_shadow`; анонс игры
   остаётся C++.
+- [x] `core::DecideRealHunter` + `universe/bunch.lua`: допуск real hunter,
+  started race и выдача start-goods; `script_bunch_shadow`; addItem остаётся
+  C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.

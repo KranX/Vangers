@@ -58,4 +58,22 @@ bool CanStartCultGame(
 	return is_race && town_match;
 }
 
+RealHunterDecision DecideRealHunter(
+	bool dolly_unavailable,
+	bool has_game,
+	bool is_race,
+	bool started,
+	bool has_start_goods
+) {
+	RealHunterDecision decision;
+	if (dolly_unavailable || !has_game) {
+		return decision;
+	}
+	if (is_race && started) {
+		decision.active = true;
+		decision.give_start_goods = has_start_goods;
+	}
+	return decision;
+}
+
 } // namespace vangers::core

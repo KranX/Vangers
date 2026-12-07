@@ -372,7 +372,8 @@ branch, not the desired end state.
   `core::AdvancePassengerWait` and `scripts/universe/world.lua`;
 - cult-game entry eligibility (goods counts, race total cap, town match)
   shared by `core::CanStartCultGame` and `scripts/universe/bunch.lua`, plus the
-  forward next-game stage scan (`core::NextGameStage`).
+  forward next-game stage scan (`core::NextGameStage`) and real-hunter start
+  with start-goods handoff (`core::DecideRealHunter`).
 
 **Missing:**
 

@@ -375,8 +375,8 @@ to the Lua path. The current examples are:
   completion, sale luck, counters and cult-game harvest/race rewards including
   finish placement updates;
 - `scripts/universe/bunch.lua` — bunch tick, next/previous-stage selection,
-  next-game stage scan, cirt decay, cirt sale scoring and cult-game entry
-  eligibility;
+  next-game stage scan, real-hunter start, cirt decay, cirt sale scoring and
+  cult-game entry eligibility;
 - `scripts/universe/dolly.lua` — dolly motion/tail marks, cirt capture
   strength, quant status guard and active target choice;
 - `scripts/universe/fly_farmer.lua` — fly farmer lifetime, corn stack,

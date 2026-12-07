@@ -65,6 +65,21 @@ int NextGameStage(int current_stage, int cycle_count, IsUnavailable is_unavailab
 	return -1;
 }
 
+struct RealHunterDecision {
+	bool active = false;
+	bool give_start_goods = false;
+};
+
+// uvsBunch::real_hunter_now: the hunter may start only on an available dolly
+// during a started race, and receives one start-goods item when available.
+RealHunterDecision DecideRealHunter(
+	bool dolly_unavailable,
+	bool has_game,
+	bool is_race,
+	bool started,
+	bool has_start_goods
+);
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

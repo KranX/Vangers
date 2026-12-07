@@ -258,3 +258,31 @@ function vangers.universe.bunch.next_game_stage(current_stage, cycle_count, unav
 	end
 	return nil
 end
+
+-- uvsBunch::real_hunter_now: an available dolly during a started race lets the
+-- hunter in; one start-goods item is handed out when available.
+function vangers.universe.bunch.real_hunter(
+	dolly_unavailable,
+	has_game,
+	is_race,
+	started,
+	has_start_goods
+)
+	assert(type(dolly_unavailable) == "boolean", "dolly_unavailable must be a boolean")
+	assert(type(has_game) == "boolean", "has_game must be a boolean")
+	assert(type(is_race) == "boolean", "is_race must be a boolean")
+	assert(type(started) == "boolean", "started must be a boolean")
+	assert(type(has_start_goods) == "boolean", "has_start_goods must be a boolean")
+	local decision = {
+		active = false,
+		give_start_goods = false,
+	}
+	if dolly_unavailable or not has_game then
+		return decision
+	end
+	if is_race and started then
+		decision.active = true
+		decision.give_start_goods = has_start_goods
+	end
+	return decision
+end

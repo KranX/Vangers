@@ -5375,24 +5375,25 @@ int uvsBunch::real_hunter_now(uvsVanger *pv) {
 	uvsCultStage &pc = cycleTable[currentStage];
 	uvsCultGame *pg = pc.Pgame;
 
-	if (pc.Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
+	const bool has_game = pg != NULL;
+	const bool is_race = has_game && pg->GameType == UVS_GAME_TYPE::RACE;
+	const bool started = is_race && pg->start;
+	const bool has_start_goods = is_race && pg->GoodsBegCount > 0;
+	const vangers::core::RealHunterDecision decision = vangers::core::DecideRealHunter(
+		pc.Pdolly->status == UVS_DOLLY_STATUS::UNABLE,
+		has_game,
+		is_race,
+		started,
+		has_start_goods
+	);
+	if (!decision.active) {
 		return 0;
-
-	if (!pg)
-		return 0;
-
-	if (pg->GameType == UVS_GAME_TYPE::RACE) {
-		if (pg->start) {
-			if (pg->GoodsBegCount > 0) {
-				pv->addItem(new uvsItem(pg->GoodsTypeBeg), 1);
-				pg->GoodsBegCount--;
-			}
-			return 1;
-		} //  end if pg -> start
-		return 0;
-	} //  end if pg -> GameType
-
-	return 0;
+	}
+	if (decision.give_start_goods) {
+		pv->addItem(new uvsItem(pg->GoodsTypeBeg), 1);
+		pg->GoodsBegCount--;
+	}
+	return 1;
 }
 
 int uvsVanger::game_result(const char *name) {

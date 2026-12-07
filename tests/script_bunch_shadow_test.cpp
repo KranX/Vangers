@@ -105,7 +105,11 @@ int main() {
 			"town) bunch_start = vangers.universe.bunch.can_start_game(has_game, "
 			"goods_end, goods_beg, total, is_race, town) and 1 or 0 end; "
 			"function bunch_game_stage(current, count, flags) bunch_game_stage = "
-			"vangers.universe.bunch.next_game_stage(current, count, flags) or -1 end",
+			"vangers.universe.bunch.next_game_stage(current, count, flags) or -1 end; "
+			"function bunch_hunter(dolly, has_game, is_race, started, goods) "
+			"local d = vangers.universe.bunch.real_hunter(dolly, has_game, is_race, "
+			"started, goods) bunch_hunter_active = d.active and 1 or 0 "
+			"bunch_hunter_goods = d.give_start_goods and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -506,6 +510,35 @@ int main() {
 				}
 			}
 		}
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		const bool dolly = (mask & 1) != 0;
+		const bool has_game = (mask & 2) != 0;
+		const bool is_race = (mask & 4) != 0;
+		const bool started = (mask & 8) != 0;
+		const bool goods = (mask & 16) != 0;
+		const core::RealHunterDecision expected =
+			core::DecideRealHunter(dolly, has_game, is_race, started, goods);
+		const std::string call = "bunch_hunter(" +
+			std::string(dolly ? "true" : "false") + ", " +
+			(has_game ? "true" : "false") + ", " + (is_race ? "true" : "false") +
+			", " + (started ? "true" : "false") + ", " +
+			(goods ? "true" : "false") + ")";
+		if (!Call(engine, call, &error)) {
+			continue;
+		}
+		double actual_active = 0;
+		double actual_goods = 0;
+		if (!Eval(engine, "bunch_hunter_active", &actual_active, &error) ||
+			!Eval(engine, "bunch_hunter_goods", &actual_goods, &error)) {
+			continue;
+		}
+		Check(
+			(actual_active != 0.0) == expected.active &&
+				(actual_goods != 0.0) == expected.give_start_goods,
+			"real hunter shadow " + call
+		);
 	}
 
 	engine.Shutdown();
