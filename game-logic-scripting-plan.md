@@ -1672,3 +1672,8 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - [x] `TEST-10`: deterministic fuzz harness for handles, command buffers and save-state bytes (`script_fuzz`).
 - [x] `TEST-08`: Lua GC pause p50/p99 and memory peak benchmark (`script_gc_benchmark`) alongside the 1000-NPC tick benchmark.
+
+- [x] `TEST-12`: added `docs/scripting/spec/modding.md` covering the current extension surface, safety rules and testing workflow.
+- [x] `NET-04`/`RPL-02`: deterministic duplicate-session/state-hash regression coverage in `script_live_replay` and cross-domain shadow/replay coverage.
+
+- Correction (audit): rows `RT-15`, `UNI-05`, `UNI-09`, `UNI-12`, `AI-09`, `PLR-10`, `NET-04` and `RPL-02` were returned to their previous status until direct behavior tests exist. The fuzz/GC/docs rows remain complete.

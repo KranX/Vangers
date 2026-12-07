@@ -573,7 +573,8 @@ branch, not the desired end state.
   `PlanHypnotiseDevice`/`DeviceArchimedean`/
   `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
   module;
-- deterministic handle/command/save-state fuzzing and Lua GC/memory benchmarks;
+- deterministic handle/command/save-state fuzzing, Lua GC/memory benchmarks
+  and a modding guide;
 - the nearest-visible-target scan and vanger collision/beebonation gate shared
   by `core::SelectNearestVisibleTarget`/`PlanVangerCollision` and
   `rules/weapons.lua`;
@@ -583,7 +584,7 @@ branch, not the desired end state.
 - trap trigger and falloff impulse rules in Lua (`rules/devices.lua`);
 - door, tiristor, impulse and sign-play latches, cyclic delay/mode and
   elevator/escave center rules in `core/sensor_rules` and `rules/devices.lua`;
-- live item add/remove and complete live movement/order commands for player and
+- live item add/remove and live movement/order commands for player and
   off-screen NPCs through the unit/order layer;
 - headless damage and item commands;
 - a deterministic combat replay mirror (`script_combat_replay`) that ticks the
