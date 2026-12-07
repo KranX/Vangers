@@ -2966,50 +2966,39 @@ void uvsVanger::prepare_list_for_ActInt(
 
 			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
 			case UVS_ITEM_STATUS::DEVICE:
-			case UVS_ITEM_STATUS::WEAPON:
-				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
-					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2) {
-					((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-					((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-				} else {
-					if (uvsItemTable[(((uvsItem *)pe)->type)]->param2) {
-						((uvsActInt *)pn)->price -=
-							((uvsItemTable[((uvsItem *)pe)->type]->param2 -
-								 ((uvsActInt *)pn)->param2) *
-								(((uvsActInt *)pn)->price)) /
-							(uvsItemTable[((uvsItem *)pe)->type]->param2 * 2);
-						((uvsActInt *)pn)->sell_price -=
-							((uvsItemTable[(((uvsItem *)pe)->type)]->param2 -
-								 ((uvsActInt *)pn)->param2) *
-								(((uvsActInt *)pn)->sell_price)) /
-							(uvsItemTable[((uvsItem *)pe)->type]->param2 * 2);
-					}
-				}
-
-				if (!NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-				}
+			case UVS_ITEM_STATUS::WEAPON: {
+				const bool terminator =
+					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
+					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2;
+				const vangers::core::ExportPrice adjusted =
+					vangers::core::AdjustDeviceExportPrice(
+						((uvsActInt *)pn)->price,
+						((uvsActInt *)pn)->sell_price,
+						((uvsActInt *)pn)->param2,
+						uvsItemTable[((uvsItem *)pe)->type]->param2,
+						terminator,
+						NetworkON != 0,
+						cq,
+						mq
+					);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 				break;
-			case UVS_ITEM_STATUS::AMMO:
-				((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-				((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-
-				if (!NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-				}
+			}
+			case UVS_ITEM_STATUS::AMMO: {
+				const vangers::core::ExportPrice adjusted =
+					vangers::core::AdjustAmmoExportPrice(
+						((uvsActInt *)pn)->price,
+						((uvsActInt *)pn)->sell_price,
+						((uvsActInt *)pn)->param2,
+						NetworkON != 0,
+						cq,
+						mq
+					);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 				break;
+			}
 			case UVS_ITEM_STATUS::ARTIFACT:
 				break;
 			case UVS_ITEM_STATUS::GOODS:
@@ -3106,41 +3095,30 @@ void uvsVanger::prepare_list_for_ActInt(
 
 		if (pn) {
 			if (((uvsItem *)pe)->type != UVS_ITEM_TYPE::TABUTASK && !NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
-
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
+				const vangers::core::ExportPrice adjusted =
+					vangers::core::AdjustExportDominance(
+						((uvsActInt *)pn)->price,
+						((uvsActInt *)pn)->sell_price,
+						GamerResult.dominance + GamerResult.add_dominance
+					);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 			}
 
-			if (((uvsActInt *)pn)->sell_price == 0)
-				((uvsActInt *)pn)->sell_price = 1;
-			if (((uvsActInt *)pn)->price == 0)
-				((uvsActInt *)pn)->price = 1;
-
-			if (((uvsActInt *)pn)->type == ACI_DEAD_ELEECH ||
+			const bool rotten =
+				((uvsActInt *)pn)->type == ACI_DEAD_ELEECH ||
 				((uvsActInt *)pn)->type == ACI_ROTTEN_KERNOBOO ||
 				((uvsActInt *)pn)->type == ACI_ROTTEN_PIPETKA ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_WEEZYK) {
-				((uvsActInt *)pn)->sell_price = 0;
-				((uvsActInt *)pn)->price = 0;
-			}
-
-			if (dead_world)
-				((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+				((uvsActInt *)pn)->type == ACI_ROTTEN_WEEZYK;
+			const vangers::core::ExportPrice finalized =
+				vangers::core::FinalizeExportPrice(
+					((uvsActInt *)pn)->price,
+					((uvsActInt *)pn)->sell_price,
+					rotten,
+					dead_world != 0
+				);
+			((uvsActInt *)pn)->price = finalized.buy;
+			((uvsActInt *)pn)->sell_price = finalized.sell;
 
 			pn->link(pb);
 		}
@@ -7011,18 +6989,23 @@ void uvsVanger::goHome(void) {
 int uvsVanger::prepare_killer(void) {
 	const bool bunch_kill_flag =
 		(Pescave->Pbunch->status & ((int)(UVS_BUNCH_STATUS::KILL_GAMER))) != 0;
-	if (!vangers::core::KillerEligible(
+	const bool mech_killer_status =
+		(Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) != 0;
+	const vangers::core::KillerPreparationPlan preparation =
+		vangers::core::PlanKillerPreparation(
 			bunch_kill_flag,
 			uvsKillerNow(),
-			status == UVS_VANGER_STATUS::ESCAVE_SLEEPING
-		)) {
+			status == UVS_VANGER_STATUS::ESCAVE_SLEEPING,
+			mech_killer_status
+		);
+	if (!preparation.eligible) {
 		return 0;
 	}
 
 	Pescave->Pshop->sellMechos(Pmechos, (int)(UVS_MECHOS_USED::KILLER));
 	Pmechos->color = Pescave->Pbunch->biosNindex;
 
-	if (Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) {
+	if (preparation.activate) {
 		shape = UVS_VANGER_SHAPE::KILLER;
 		Pescave->Pbunch->status ^= (int)(UVS_BUNCH_STATUS::KILL_GAMER);
 		addInventory();
@@ -7783,6 +7766,9 @@ void uvsVanger::homeArrival() {
 
 	Pspot = NULL;
 
+	const vangers::core::HomeArrivalPlan home =
+		vangers::core::PlanHomeArrival(shape);
+
 	switch (shape) {
 	case UVS_VANGER_SHAPE::TABUTASK:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7791,8 +7777,10 @@ void uvsVanger::homeArrival() {
 			stand < " race finish tabutask\n";
 		}
 #endif
-		Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
+		if (home.list_update == vangers::core::HomeListUpdate::Always)
+			Pescave->Pshop->updateList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 		break;
 	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7803,13 +7791,16 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
-		changeRating(vangers::core::HomeArrivalBonus(
-			shape,
-			!emptyContainer(Pescave)
-		));
+		if (home.rating_bonus) {
+			changeRating(vangers::core::HomeArrivalBonus(
+				shape,
+				!emptyContainer(Pescave)
+			));
+		}
 		if (vangers::core::HomeArrivalUpdatesList(shape, RND(2) != 0))
 			Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 		break;
 	case UVS_VANGER_SHAPE::CARAVAN:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7825,7 +7816,8 @@ void uvsVanger::homeArrival() {
 			!emptyContainer(Pescave)
 		));
 
-		if (vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
+		if (home.sell_move_roll &&
+			vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 			sell_move_Item(Pescave->Pshop, 0);
 		}
 		break;
@@ -7842,10 +7834,12 @@ void uvsVanger::homeArrival() {
 			shape,
 			!emptyContainer(Pescave)
 		));
-		Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
+		if (home.list_update == vangers::core::HomeListUpdate::Always)
+			Pescave->Pshop->updateList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 
-		{
+		if (home.ranger_outcome) {
 			const bool first_zero = RND(2) == 0;
 			const bool second_zero = first_zero ? false : RND(2) == 0;
 			switch (vangers::core::RangerHomeOutcomeForRolls(first_zero, second_zero)) {
@@ -7879,7 +7873,8 @@ void uvsVanger::homeArrival() {
 				!emptyContainer(Pescave)
 			));
 
-			if (vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
+			if (home.sell_treasure_roll &&
+				vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 				sell_treasure_Item(Pescave->Pshop);
 			}
 		}
@@ -8372,35 +8367,23 @@ void uvsVanger::prepare_diagen_statistic(void) {
 	GamerResult.unik_poponka = uvsPoponkaIDON(Pitem);
 
 	if (NetworkON && my_server_data.GameType == MECHOSOMA) {
-		if (GamerResult.nymbos > nymbos)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.nymbos - nymbos;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.nymbos - nymbos;
-
-		if (GamerResult.phlegma > phlegma)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.phlegma - phlegma;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.phlegma - phlegma;
-
-		if (GamerResult.heroin > heroin)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.heroin - heroin;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.heroin - heroin;
-
-		if (GamerResult.shrub > shrub)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.shrub - shrub;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.shrub - shrub;
-
-		if (GamerResult.poponka > poponka)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.poponka - poponka;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.poponka - poponka;
-
-		if (GamerResult.toxick > toxick)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.toxick - toxick;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.toxick - toxick;
+		const auto apply_sneak = [](int current, int previous) {
+			const vangers::core::SneakLoss result =
+				vangers::core::ApplySneakLoss(
+					my_player_body.MechosomaStat.SneakCount,
+					my_player_body.MechosomaStat.LostCount,
+					current,
+					previous
+				);
+			my_player_body.MechosomaStat.SneakCount = result.sneak;
+			my_player_body.MechosomaStat.LostCount = result.lost;
+		};
+		apply_sneak(GamerResult.nymbos, nymbos);
+		apply_sneak(GamerResult.phlegma, phlegma);
+		apply_sneak(GamerResult.heroin, heroin);
+		apply_sneak(GamerResult.shrub, shrub);
+		apply_sneak(GamerResult.poponka, poponka);
+		apply_sneak(GamerResult.toxick, toxick);
 
 		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
 		send_player_body(my_player_body);

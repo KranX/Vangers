@@ -59,6 +59,34 @@ enum class RangerHomeOutcome {
 // roll is non-zero, matching the legacy else-if.
 RangerHomeOutcome RangerHomeOutcomeForRolls(bool first_zero, bool second_zero);
 
+enum class HomeListUpdate {
+	Never,
+	Always,
+	RollTwo,
+};
+
+struct HomeArrivalPlan {
+	bool finish_cult_game = false;
+	bool rating_bonus = false;
+	HomeListUpdate list_update = HomeListUpdate::Never;
+	bool free_items = false;
+	bool sell_move_roll = false;
+	bool sell_treasure_roll = false;
+	bool arrest = false;
+	bool ranger_outcome = false;
+};
+
+// uvsVanger::homeArrival shape actions.
+HomeArrivalPlan PlanHomeArrival(int shape);
+
+struct SneakLoss {
+	int sneak = 0;
+	int lost = 0;
+};
+
+// Mechosoma statistics: gained goods add to sneak, lost goods to lost.
+SneakLoss ApplySneakLoss(int sneak, int lost, int current, int previous);
+
 // First visit to a town adds 2 dominance, capped at 100.
 int VisitDominance(int dominance);
 

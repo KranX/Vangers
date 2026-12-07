@@ -108,6 +108,40 @@ ShopImportDecision PlanShopImport(
 // step; zero doubles it.
 int ApplyExportTradeCoefficient(int sell, int coef);
 
+struct ExportPrice {
+	int buy = 0;
+	int sell = 0;
+};
+
+// ActInt device/weapon export: terminator scales both prices by its prepared
+// param; other devices lose value when param2 is below the item default. The
+// optional cycle bracket uses cirtQ/cirtMax.
+ExportPrice AdjustDeviceExportPrice(
+	int buy,
+	int sell,
+	int param2,
+	int default_param2,
+	bool terminator,
+	bool network,
+	int cirt_q,
+	int cirt_max
+);
+
+// ActInt ammo export: prepared count scale and the same optional cycle bracket.
+ExportPrice AdjustAmmoExportPrice(
+	int buy,
+	int sell,
+	int param2,
+	bool network,
+	int cirt_q,
+	int cirt_max
+);
+
+// Single-player dominance adjustment for exported items, followed by legacy
+// zero clamps, rotten/dead zeroing and the dead-world zero.
+ExportPrice AdjustExportDominance(int buy, int sell, int dominance);
+ExportPrice FinalizeExportPrice(int buy, int sell, bool rotten, bool dead_world);
+
 // uvsShop::updateResource weapon restock: a missing weapon with a zero RND(3)
 // and a world-stocked item is added.
 bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero);

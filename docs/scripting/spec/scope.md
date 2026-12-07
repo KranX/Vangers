@@ -335,15 +335,17 @@ branch, not the desired end state.
   passenger bounty/classification shared by
   `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/
   `ClampMechTradePrice`/`PlanShopImport`/`PlanPassengerBounty`/
-  `ApplyExportTradeCoefficient` and `scripts/universe/shop.lua`;
+  `ApplyExportTradeCoefficient`/`AdjustDeviceExportPrice`/
+  `AdjustAmmoExportPrice`/`AdjustExportDominance`/`FinalizeExportPrice` and
+  `scripts/universe/shop.lua`;
 - passenger offer item/target kind per world shared by
   `core::PassengerItemForWorld`/`PassengerTargetKindForWorld`/
   `PassengerTargetPrefersEscave` and the same Lua module;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
   bonus, harvest place, game placement rating/prizes, ranger promotion, home
-  arrival outcomes, tabutask luck changes), and
-  price-word generation use shared core rules;
+  arrival outcomes/plans, tabutask luck changes, Mechosoma sneak/lost counters),
+  and price-word generation use shared core rules;
 - town trade/demand data in `vangers.data`.
 
 **Missing:**

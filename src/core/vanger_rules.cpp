@@ -375,6 +375,18 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+KillerPreparationPlan PlanKillerPreparation(
+	bool bunch_kill_flag,
+	int killer_count,
+	bool sleeping,
+	bool mech_killer_status
+) {
+	KillerPreparationPlan plan;
+	plan.eligible = bunch_kill_flag && killer_count < 2 && sleeping;
+	plan.activate = plan.eligible && mech_killer_status;
+	return plan;
+}
+
 VangerRespawnPlan PlanVangerRespawn(int bios_max, int speed_max) {
 	VangerRespawnPlan plan;
 	plan.bios_max = bios_max;

@@ -144,6 +144,105 @@ int PassengerItemForWorld(int world) {
 	}
 }
 
+namespace {
+
+ExportPrice ApplyCycleBracket(int buy, int sell, int cq, int mq) {
+	ExportPrice price;
+	price.buy = buy;
+	price.sell = sell;
+	if (mq == 0) {
+		return price;
+	}
+	price.buy = static_cast<int>(
+		(price.buy * 1.5 * cq + price.buy * (mq - cq)) / mq
+	);
+	price.sell = static_cast<int>(
+		(price.sell * cq + price.sell * 0.5 * (mq - cq)) / mq
+	);
+	return price;
+}
+
+} // namespace
+
+ExportPrice AdjustDeviceExportPrice(
+	int buy,
+	int sell,
+	int param2,
+	int default_param2,
+	bool terminator,
+	bool network,
+	int cirt_q,
+	int cirt_max
+) {
+	ExportPrice price;
+	price.buy = buy;
+	price.sell = sell;
+	if (terminator) {
+		price.buy *= param2;
+		price.sell *= param2;
+	} else if (default_param2 != 0) {
+		price.buy -= ((default_param2 - param2) * price.buy) / (default_param2 * 2);
+		price.sell -= ((default_param2 - param2) * price.sell) / (default_param2 * 2);
+	}
+	if (!network) {
+		return ApplyCycleBracket(price.buy, price.sell, cirt_q, cirt_max);
+	}
+	return price;
+}
+
+ExportPrice AdjustAmmoExportPrice(
+	int buy,
+	int sell,
+	int param2,
+	bool network,
+	int cirt_q,
+	int cirt_max
+) {
+	ExportPrice price;
+	price.buy = buy * param2;
+	price.sell = sell * param2;
+	if (!network) {
+		return ApplyCycleBracket(price.buy, price.sell, cirt_q, cirt_max);
+	}
+	return price;
+}
+
+ExportPrice AdjustExportDominance(int buy, int sell, int dominance) {
+	double t = static_cast<double>(dominance) / 100.0;
+	if (t > 1.0) {
+		t = 1.0;
+	}
+	if (t < -1.0) {
+		t = -1.0;
+	}
+	ExportPrice price;
+	price.buy = buy;
+	price.sell = sell;
+	if (t > 0.0) {
+		const double dt = (price.buy - price.sell) / 2.0;
+		price.buy = static_cast<int>(price.buy - t * dt);
+		price.sell = static_cast<int>(price.sell + t * dt);
+	} else {
+		price.buy = static_cast<int>(price.buy * (1.0 - t));
+		price.sell = static_cast<int>(price.sell * (1.0 + t));
+	}
+	if (price.sell > price.buy) {
+		price.sell = price.buy;
+	}
+	return price;
+}
+
+ExportPrice FinalizeExportPrice(int buy, int sell, bool rotten, bool dead_world) {
+	ExportPrice price;
+	price.buy = buy == 0 ? 1 : buy;
+	price.sell = sell == 0 ? 1 : sell;
+	if (rotten || dead_world) {
+		price.buy = 0;
+		price.sell = 0;
+	}
+	return price;
+}
+
 int ApplyExportTradeCoefficient(int sell, int coef) {
 	if (coef) {
 		return sell / (1 << (coef - 1));

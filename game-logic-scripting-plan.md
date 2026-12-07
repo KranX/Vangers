@@ -1489,6 +1489,13 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ArrestTreasureToShop`/`ShouldApplyHarvestFinish` +
   `universe/quests.lua`: передача сокровищ в магазин и порог harvest finish;
   `script_quest_shadow`.
+- [x] `core::AdjustDeviceExportPrice`/`AdjustAmmoExportPrice`/
+  `AdjustExportDominance`/`FinalizeExportPrice` + `universe/shop.lua`:
+  полный ActInt export-price pipeline; `script_shop_shadow`.
+- [x] `core::PlanHomeArrival`/`ApplySneakLoss` + `rules/economy.lua`:
+  home arrival actions и Mechosoma sneak/lost; `script_economy_shadow`.
+- [x] `core::PlanKillerPreparation` + `universe/vanger.lua`: подготовка killer;
+  `script_vanger_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

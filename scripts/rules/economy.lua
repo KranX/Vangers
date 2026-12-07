@@ -1,6 +1,7 @@
 -- Economy rules shared by headless/shop code and shadow tests.
 vangers.rules = vangers.rules or {}
 vangers.rules.economy = vangers.rules.economy or {}
+local economy = vangers.rules.economy
 
 local function trunc(number)
 	if number >= 0 then
@@ -122,6 +123,67 @@ function vangers.rules.economy.advance_rating(rating, delta, is_raffa, shape)
 			vangers.rules.economy.shape.ranger
 	end
 	return rating, shape
+end
+
+economy.home_list_update = {
+	never = "never",
+	always = "always",
+	roll_two = "roll_two",
+}
+
+-- uvsVanger::homeArrival shape actions.
+function economy.plan_home_arrival(shape)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	local plan = {
+		finish_cult_game = false,
+		rating_bonus = false,
+		list_update = economy.home_list_update.never,
+		free_items = false,
+		sell_move_roll = false,
+		sell_treasure_roll = false,
+		arrest = false,
+		ranger_outcome = false,
+	}
+	if shape == 9 then -- tabutask
+		plan.finish_cult_game = true
+		plan.list_update = economy.home_list_update.always
+		plan.free_items = true
+	elseif shape == 2 then -- bunch slave
+		plan.finish_cult_game = true
+		plan.rating_bonus = true
+		plan.list_update = economy.home_list_update.roll_two
+		plan.free_items = true
+	elseif shape == 7 then -- caravan
+		plan.finish_cult_game = true
+		plan.rating_bonus = true
+		plan.sell_move_roll = true
+	elseif shape == 4 then -- ranger
+		plan.finish_cult_game = true
+		plan.rating_bonus = true
+		plan.list_update = economy.home_list_update.always
+		plan.free_items = true
+		plan.ranger_outcome = true
+	elseif shape == 5 then -- thief
+		plan.arrest = true
+		plan.finish_cult_game = true
+		plan.rating_bonus = true
+		plan.sell_treasure_roll = true
+	end
+	return plan
+end
+
+-- Mechosoma statistics: gained goods add to sneak, lost goods to lost.
+function economy.apply_sneak_loss(sneak, lost, current, previous)
+	assert(math.type(sneak) == "integer", "sneak must be an integer")
+	assert(math.type(lost) == "integer", "lost must be an integer")
+	assert(math.type(current) == "integer", "current must be an integer")
+	assert(math.type(previous) == "integer", "previous must be an integer")
+	if current > previous then
+		sneak = sneak + (current - previous)
+	else
+		lost = lost - (current - previous)
+	end
+	return { sneak = sneak, lost = lost }
 end
 
 -- Home arrival rating bonus by shape and cargo state.

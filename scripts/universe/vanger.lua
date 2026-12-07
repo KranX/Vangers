@@ -627,6 +627,16 @@ vanger.emu_quant_action = {
 	step = "step",
 }
 
+-- uvsVanger::prepare_killer eligibility/activation.
+function vanger.plan_killer_preparation(bunch_flag, killer_count, sleeping, mech_killer)
+	assert(type(bunch_flag) == "boolean", "bunch_flag must be a boolean")
+	assert(math.type(killer_count) == "integer", "killer_count must be an integer")
+	assert(type(sleeping) == "boolean", "sleeping must be a boolean")
+	assert(type(mech_killer) == "boolean", "mech_killer must be a boolean")
+	local eligible = bunch_flag and killer_count < 2 and sleeping
+	return { eligible = eligible, activate = eligible and mech_killer }
+end
+
 -- uvsVanger::destroy respawn constants.
 function vanger.plan_respawn(bios_max, speed_max)
 	assert(math.type(bios_max) == "integer", "bios_max must be an integer")

@@ -331,6 +331,109 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function econ_home(shape) local p = "
+			"vangers.rules.economy.plan_home_arrival(shape) "
+			"econ_home_finish = p.finish_cult_game and 1 or 0 "
+			"econ_home_rating = p.rating_bonus and 1 or 0 "
+			"econ_home_list = p.list_update "
+			"econ_home_free = p.free_items and 1 or 0 "
+			"econ_home_move = p.sell_move_roll and 1 or 0 "
+			"econ_home_treasure = p.sell_treasure_roll and 1 or 0 "
+			"econ_home_arrest = p.arrest and 1 or 0 "
+			"econ_home_ranger = p.ranger_outcome and 1 or 0 end; "
+			"function econ_sneak(sneak, lost, current, previous) "
+			"local p = vangers.rules.economy.apply_sneak_loss("
+			"sneak, lost, current, previous) "
+			"econ_sneak_value = p.sneak econ_lost_value = p.lost end",
+			"economy home wrapper",
+			&error
+		),
+		"define economy home wrapper",
+		error
+	);
+
+	const auto list_name = [](core::HomeListUpdate update) {
+		switch (update) {
+		case core::HomeListUpdate::Never:
+			return "never";
+		case core::HomeListUpdate::Always:
+			return "always";
+		case core::HomeListUpdate::RollTwo:
+			return "roll_two";
+		}
+		return "?";
+	};
+	for (int shape = 0; shape <= 10; ++shape) {
+		const core::HomeArrivalPlan expected = core::PlanHomeArrival(shape);
+		const std::string call = "econ_home(" + std::to_string(shape) + ")";
+		if (!engine.LoadString(call, "econ home", &error)) {
+			continue;
+		}
+		double finish = 0;
+		double rating = 0;
+		double free_items = 0;
+		double move = 0;
+		double treasure = 0;
+		double arrest = 0;
+		double ranger = 0;
+		double list_ok = 0;
+		if (!Evaluate(engine, "econ_home_finish", &finish, &error) ||
+			!Evaluate(engine, "econ_home_rating", &rating, &error) ||
+			!Evaluate(engine, "econ_home_free", &free_items, &error) ||
+			!Evaluate(engine, "econ_home_move", &move, &error) ||
+			!Evaluate(engine, "econ_home_treasure", &treasure, &error) ||
+			!Evaluate(engine, "econ_home_arrest", &arrest, &error) ||
+			!Evaluate(engine, "econ_home_ranger", &ranger, &error) ||
+			!Evaluate(
+				engine,
+				"(econ_home_list == '" + std::string(list_name(expected.list_update)) +
+					"' and 1 or 0)",
+				&list_ok,
+				&error
+			)) {
+			continue;
+		}
+		Check(
+			(finish != 0.0) == expected.finish_cult_game &&
+				(rating != 0.0) == expected.rating_bonus &&
+				(free_items != 0.0) == expected.free_items &&
+				(move != 0.0) == expected.sell_move_roll &&
+				(treasure != 0.0) == expected.sell_treasure_roll &&
+				(arrest != 0.0) == expected.arrest &&
+				(ranger != 0.0) == expected.ranger_outcome && list_ok == 1.0,
+			"home arrival plan shadow " + call
+		);
+	}
+
+	for (int sneak : {0, 5}) {
+		for (int lost : {0, 7}) {
+			for (int current : {-1, 0, 3}) {
+				for (int previous : {-1, 0, 3}) {
+					const core::SneakLoss expected =
+						core::ApplySneakLoss(sneak, lost, current, previous);
+					const std::string call = "econ_sneak(" + std::to_string(sneak) +
+						", " + std::to_string(lost) + ", " + std::to_string(current) +
+						", " + std::to_string(previous) + ")";
+					if (!engine.LoadString(call, "econ sneak", &error)) {
+						continue;
+					}
+					double actual_sneak = 0;
+					double actual_lost = 0;
+					if (!Evaluate(engine, "econ_sneak_value", &actual_sneak, &error) ||
+						!Evaluate(engine, "econ_lost_value", &actual_lost, &error)) {
+						continue;
+					}
+					Check(
+						actual_sneak == expected.sneak && actual_lost == expected.lost,
+						"sneak loss shadow " + call
+					);
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

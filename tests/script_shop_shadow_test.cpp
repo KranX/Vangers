@@ -148,7 +148,20 @@ int main() {
 			"local p = vangers.universe.shop.clamp_mech_trade_price(buy, sell, dead) "
 			"shop_buy = p.buy shop_sell = p.sell end; "
 			"function shop_export_coef(sell, coef) shop_sell = "
-			"vangers.universe.shop.apply_export_trade_coefficient(sell, coef) end",
+			"vangers.universe.shop.apply_export_trade_coefficient(sell, coef) end; "
+			"function shop_device_export(buy, sell, param2, def, term, net, cq, mq) "
+			"local p = vangers.universe.shop.adjust_device_export_price("
+			"buy, sell, param2, def, term, net, cq, mq) "
+			"shop_buy = p.buy shop_sell = p.sell end; "
+			"function shop_ammo_export(buy, sell, param2, net, cq, mq) "
+			"local p = vangers.universe.shop.adjust_ammo_export_price("
+			"buy, sell, param2, net, cq, mq) shop_buy = p.buy shop_sell = p.sell end; "
+			"function shop_export_dom(buy, sell, dom) "
+			"local p = vangers.universe.shop.adjust_export_dominance(buy, sell, dom) "
+			"shop_buy = p.buy shop_sell = p.sell end; "
+			"function shop_export_final(buy, sell, rotten, dead) "
+			"local p = vangers.universe.shop.finalize_export_price("
+			"buy, sell, rotten, dead) shop_buy = p.buy shop_sell = p.sell end",
 			"shop restock wrapper",
 			&error
 		),
@@ -678,6 +691,128 @@ int main() {
 			double actual = 0;
 			if (Eval(engine, "shop_sell", &actual, &error)) {
 				Check(actual == expected, "export coefficient shadow " + call);
+			}
+		}
+	}
+
+	for (int buy : {0, 5, 100}) {
+		for (int sell : {0, 2, 50}) {
+			for (int param2 : {0, 1, 5}) {
+				for (int def : {0, 4}) {
+					for (int term = 0; term < 2; ++term) {
+						for (int net = 0; net < 2; ++net) {
+							const core::ExportPrice expected =
+								core::AdjustDeviceExportPrice(
+									buy,
+									sell,
+									param2,
+									def,
+									term != 0,
+									net != 0,
+									2,
+									5
+								);
+							const std::string call = "shop_device_export(" +
+								std::to_string(buy) + ", " + std::to_string(sell) + ", " +
+								std::to_string(param2) + ", " + std::to_string(def) + ", " +
+								std::string(term ? "true" : "false") + ", " +
+								std::string(net ? "true" : "false") + ", 2, 5)";
+							if (!engine.LoadString(call, "shop device export", &error)) {
+								continue;
+							}
+							double actual_buy = 0;
+							double actual_sell = 0;
+							if (Eval(engine, "shop_buy", &actual_buy, &error) &&
+								Eval(engine, "shop_sell", &actual_sell, &error)) {
+								Check(
+									actual_buy == expected.buy &&
+										actual_sell == expected.sell,
+									"device export shadow " + call
+								);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (int buy : {0, 5}) {
+		for (int sell : {0, 3}) {
+			for (int param2 : {0, 2}) {
+				for (int net = 0; net < 2; ++net) {
+					const core::ExportPrice expected = core::AdjustAmmoExportPrice(
+						buy,
+						sell,
+						param2,
+						net != 0,
+						2,
+						5
+					);
+					const std::string call = "shop_ammo_export(" +
+						std::to_string(buy) + ", " + std::to_string(sell) + ", " +
+						std::to_string(param2) + ", " +
+						std::string(net ? "true" : "false") + ", 2, 5)";
+					if (!engine.LoadString(call, "shop ammo export", &error)) {
+						continue;
+					}
+					double actual_buy = 0;
+					double actual_sell = 0;
+					if (Eval(engine, "shop_buy", &actual_buy, &error) &&
+						Eval(engine, "shop_sell", &actual_sell, &error)) {
+						Check(
+							actual_buy == expected.buy && actual_sell == expected.sell,
+							"ammo export shadow " + call
+						);
+					}
+				}
+			}
+		}
+	}
+
+	for (int buy : {-10, 0, 100}) {
+		for (int sell : {-10, 0, 50}) {
+			for (int dominance : {-150, -50, 0, 50, 150}) {
+				const core::ExportPrice expected =
+					core::AdjustExportDominance(buy, sell, dominance);
+				const std::string call = "shop_export_dom(" + std::to_string(buy) +
+					", " + std::to_string(sell) + ", " +
+					std::to_string(dominance) + ")";
+				if (!engine.LoadString(call, "shop export dom", &error)) {
+					continue;
+				}
+				double actual_buy = 0;
+				double actual_sell = 0;
+				if (Eval(engine, "shop_buy", &actual_buy, &error) &&
+					Eval(engine, "shop_sell", &actual_sell, &error)) {
+					Check(
+						actual_buy == expected.buy && actual_sell == expected.sell,
+						"export dominance shadow " + call
+					);
+				}
+			}
+
+			for (int rotten = 0; rotten < 2; ++rotten) {
+				for (int dead = 0; dead < 2; ++dead) {
+					const core::ExportPrice expected =
+						core::FinalizeExportPrice(buy, sell, rotten != 0, dead != 0);
+					const std::string call = "shop_export_final(" +
+						std::to_string(buy) + ", " + std::to_string(sell) + ", " +
+						std::string(rotten ? "true" : "false") + ", " +
+						std::string(dead ? "true" : "false") + ")";
+					if (!engine.LoadString(call, "shop export final", &error)) {
+						continue;
+					}
+					double actual_buy = 0;
+					double actual_sell = 0;
+					if (Eval(engine, "shop_buy", &actual_buy, &error) &&
+						Eval(engine, "shop_sell", &actual_sell, &error)) {
+						Check(
+							actual_buy == expected.buy && actual_sell == expected.sell,
+							"export final shadow " + call
+						);
+					}
+				}
 			}
 		}
 	}

@@ -91,6 +91,56 @@ RangerHomeOutcome RangerHomeOutcomeForRolls(bool first_zero, bool second_zero) {
 	return RangerHomeOutcome::None;
 }
 
+SneakLoss ApplySneakLoss(int sneak, int lost, int current, int previous) {
+	SneakLoss result;
+	result.sneak = sneak;
+	result.lost = lost;
+	if (current > previous) {
+		result.sneak += current - previous;
+	} else {
+		result.lost -= current - previous;
+	}
+	return result;
+}
+
+HomeArrivalPlan PlanHomeArrival(int shape) {
+	HomeArrivalPlan plan;
+	switch (shape) {
+	case VangerShapeTabutask:
+		plan.finish_cult_game = true;
+		plan.list_update = HomeListUpdate::Always;
+		plan.free_items = true;
+		break;
+	case VangerShapeBunchSlave:
+		plan.finish_cult_game = true;
+		plan.rating_bonus = true;
+		plan.list_update = HomeListUpdate::RollTwo;
+		plan.free_items = true;
+		break;
+	case VangerShapeCaravan:
+		plan.finish_cult_game = true;
+		plan.rating_bonus = true;
+		plan.sell_move_roll = true;
+		break;
+	case VangerShapeRanger:
+		plan.finish_cult_game = true;
+		plan.rating_bonus = true;
+		plan.list_update = HomeListUpdate::Always;
+		plan.free_items = true;
+		plan.ranger_outcome = true;
+		break;
+	case VangerShapeThief:
+		plan.arrest = true;
+		plan.finish_cult_game = true;
+		plan.rating_bonus = true;
+		plan.sell_treasure_roll = true;
+		break;
+	default:
+		break;
+	}
+	return plan;
+}
+
 int VisitDominance(int dominance) {
 	dominance += 2;
 	if (dominance > 100) {

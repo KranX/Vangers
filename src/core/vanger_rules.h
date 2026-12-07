@@ -362,6 +362,21 @@ enum class EmuQuantAction {
 	Step,
 };
 
+struct KillerPreparationPlan {
+	bool eligible = false;
+	bool activate = false;
+};
+
+// uvsVanger::prepare_killer: eligible when the bunch kill flag, killer window
+// and sleeping status line up; activation additionally needs the sold mech to
+// carry the killer status.
+KillerPreparationPlan PlanKillerPreparation(
+	bool bunch_kill_flag,
+	int killer_count,
+	bool sleeping,
+	bool mech_killer_status
+);
+
 // uvsVanger::destroy: non-gamer death sets rating 1, escave sleeping and bunch
 // slave shape, then respawns with a random bios and speed roll.
 struct VangerRespawnPlan {

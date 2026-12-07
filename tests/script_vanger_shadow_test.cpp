@@ -385,7 +385,12 @@ int main() {
 			"vanger_respawn_clear = p.clear_inventory and 1 or 0 "
 			"vanger_respawn_orders = p.reset_orders and 1 or 0 end; "
 			"function vanger_kill(how) vanger_kill_ok = "
-			"vangers.universe.vanger.destroy_counts_as_kill(how) and 1 or 0 end",
+			"vangers.universe.vanger.destroy_counts_as_kill(how) and 1 or 0 end; "
+			"function vanger_killer_prep(bunch, now, sleeping, mech) "
+			"local p = vangers.universe.vanger.plan_killer_preparation("
+			"bunch, now, sleeping, mech) "
+			"vanger_killer_eligible = p.eligible and 1 or 0 "
+			"vanger_killer_activate = p.activate and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -1206,6 +1211,41 @@ int main() {
 		double actual = 0;
 		if (Eval(engine, "vanger_kill_ok", &actual, &error)) {
 			Check((actual != 0.0) == expected, "destroy kill shadow " + call);
+		}
+	}
+
+	for (int bunch = 0; bunch < 2; ++bunch) {
+		for (int now : {0, 1, 2}) {
+			for (int sleeping = 0; sleeping < 2; ++sleeping) {
+				for (int mech = 0; mech < 2; ++mech) {
+					const core::KillerPreparationPlan expected =
+						core::PlanKillerPreparation(
+							bunch != 0,
+							now,
+							sleeping != 0,
+							mech != 0
+						);
+					const std::string call = "vanger_killer_prep(" +
+						std::string(bunch ? "true" : "false") + ", " +
+						std::to_string(now) + ", " +
+						std::string(sleeping ? "true" : "false") + ", " +
+						std::string(mech ? "true" : "false") + ")";
+					if (!engine.LoadString(call, "vanger killer prep", &error)) {
+						continue;
+					}
+					double eligible = 0;
+					double activate = 0;
+					if (!Eval(engine, "vanger_killer_eligible", &eligible, &error) ||
+						!Eval(engine, "vanger_killer_activate", &activate, &error)) {
+						continue;
+					}
+					Check(
+						(eligible != 0.0) == expected.eligible &&
+							(activate != 0.0) == expected.activate,
+						"killer preparation shadow " + call
+					);
+				}
+			}
 		}
 	}
 
