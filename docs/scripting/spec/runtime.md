@@ -55,9 +55,10 @@ that must span ticks.
 - Scripts cannot outlive the engine; handles, tables and closures become
   invalid when the state is closed.
 
-The live bridge owns one session for the process. It is created on the first
-eligible game tick, initializes the VM, loads `live/init.lua` and the enabled
-modules from `live/modules.toml`, and then ticks once per game frame. A module
+The live bridge owns one session for the process. It is created when the main
+menu initializes (or on the first eligible game tick), initializes the VM,
+loads `live/init.lua`, the enabled modules from `live/modules.toml` and
+`mods/`, and then ticks once per game frame. A module
 that fails during the plan load is cached and skipped; a structural plan error,
 entry-point failure or later tick failure is logged, and the bridge destroys
 the session and disables itself for the rest of the process. The game continues

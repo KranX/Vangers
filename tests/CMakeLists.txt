@@ -1126,6 +1126,25 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_live_bootstrap COMMAND script_live_bootstrap_test)
 
+	ADD_EXECUTABLE(script_live_decisions_test
+		script_live_decisions_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_live_decisions_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_live_decisions_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_live_decisions_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_live_decisions COMMAND script_live_decisions_test)
+
 	ADD_EXECUTABLE(script_live_shadow_test
 		script_live_shadow_test.cpp
 	)

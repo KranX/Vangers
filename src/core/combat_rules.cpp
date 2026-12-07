@@ -1,5 +1,7 @@
 #include "combat_rules.h"
 
+#include "gameplay_decisions.h"
+
 #include <cmath>
 
 namespace vangers::core {
@@ -75,6 +77,19 @@ DamageResult ApplyBulletDamage(
 	int scale_size,
 	bool clamp_armor
 ) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->apply_bullet_damage) {
+		if (const auto damage = decisions->apply_bullet_damage(
+				armor,
+				energy,
+				power,
+				original_scale_size,
+				scale_size,
+				clamp_armor
+			)) {
+			return *damage;
+		}
+	}
 	const int scaled = ScaleBulletPower(power, original_scale_size, scale_size);
 	DamageResult result;
 	result.armor = armor;
@@ -90,6 +105,12 @@ DamageResult ApplyBulletDamage(
 }
 
 int ApplyCollisionDamage(int armor, int damage) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->apply_collision_damage) {
+		if (const auto result = decisions->apply_collision_damage(armor, damage)) {
+			return *result;
+		}
+	}
 	armor -= damage;
 	if (armor < 0) {
 		armor = 0;

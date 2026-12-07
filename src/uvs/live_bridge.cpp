@@ -438,6 +438,16 @@ bool StartSession() {
 
 } // namespace
 
+bool uvsLiveScriptingStart() {
+	if (disabled || !LiveScriptingEnabled()) {
+		return false;
+	}
+	if (session == nullptr && !StartSession()) {
+		return false;
+	}
+	return session != nullptr;
+}
+
 void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (disabled || !LiveScriptingEnabled()) {
 		return;

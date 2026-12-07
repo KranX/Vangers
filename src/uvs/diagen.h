@@ -4,6 +4,8 @@
 	Creator: K-D Lab::KranK
 */
 
+#include <string>
+
 struct DG_EXTERNS {
 	enum {
 		ELR_RESULT, // если получил элика то возвращается номер которым ты приехал среди остальных
@@ -157,6 +159,7 @@ struct dgFile {
 	char *buf;
 	int len, index;
 	int external;
+	std::string external_text;
 
 	dgFile(char *fname, int _len = 0, bool verbose = false) {
 		load(fname, _len, verbose);

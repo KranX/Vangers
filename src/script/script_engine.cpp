@@ -3,6 +3,7 @@
 #include "core/rng.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2582,6 +2583,164 @@ void ScriptEngine::ClearState() {
 	}
 	lua_newtable(impl_->L);
 	lua_setfield(impl_->L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
+}
+
+DecisionValue DecisionValue::Number(double value) {
+	DecisionValue result;
+	result.kind = DecisionValueKind::Number;
+	result.number = value;
+	return result;
+}
+
+DecisionValue DecisionValue::Boolean(bool value) {
+	DecisionValue result;
+	result.kind = DecisionValueKind::Boolean;
+	result.boolean = value;
+	return result;
+}
+
+DecisionValue DecisionValue::String(std::string value) {
+	DecisionValue result;
+	result.kind = DecisionValueKind::String;
+	result.text = std::move(value);
+	return result;
+}
+
+int DecisionValue::AsInt() const {
+	if (kind == DecisionValueKind::Boolean) {
+		return boolean ? 1 : 0;
+	}
+	if (kind == DecisionValueKind::Number) {
+		return static_cast<int>(number);
+	}
+	return 0;
+}
+
+bool DecisionValue::AsBool() const {
+	if (kind == DecisionValueKind::Boolean) {
+		return boolean;
+	}
+	if (kind == DecisionValueKind::Number) {
+		return number != 0.0;
+	}
+	return !text.empty();
+}
+
+bool ScriptEngine::CallDecision(
+	std::string_view function_name,
+	const std::vector<DecisionValue> &arguments,
+	std::vector<DecisionValue> *results,
+	std::string *error
+) {
+	if (results != nullptr) {
+		results->clear();
+	}
+	if (!impl_->initialized) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		impl_->stats.errors++;
+		return false;
+	}
+	lua_State *L = impl_->L;
+	const int top = lua_gettop(L);
+	auto fail = [&](std::string message) {
+		if (error != nullptr) {
+			*error = std::move(message);
+		}
+		lua_settop(L, top);
+		impl_->stats.errors++;
+		return false;
+	};
+
+	std::vector<std::string> parts;
+	std::size_t start = 0;
+	while (start <= function_name.size()) {
+		const std::size_t dot = function_name.find('.', start);
+		const std::size_t end = dot == std::string_view::npos ? function_name.size() : dot;
+		if (end == start) {
+			return fail("decision function name has an empty segment");
+		}
+		parts.emplace_back(function_name.substr(start, end - start));
+		if (dot == std::string_view::npos) {
+			break;
+		}
+		start = dot + 1;
+	}
+	if (parts.empty()) {
+		return fail("decision function name is empty");
+	}
+
+	lua_getglobal(L, parts.front().c_str());
+	for (std::size_t i = 1; i < parts.size(); ++i) {
+		if (!lua_istable(L, -1)) {
+			return fail("decision function path is not a table: " + parts[i - 1]);
+		}
+		lua_getfield(L, -1, parts[i].c_str());
+		lua_remove(L, -2);
+	}
+	if (!lua_isfunction(L, -1)) {
+		return fail("decision function is missing: " + std::string(function_name));
+	}
+
+	for (const DecisionValue &argument : arguments) {
+		switch (argument.kind) {
+		case DecisionValueKind::Number: {
+			const double value = argument.number;
+			if (value >= static_cast<double>(LUA_MININTEGER) &&
+				value <= static_cast<double>(LUA_MAXINTEGER) &&
+				std::floor(value) == value) {
+				lua_pushinteger(L, static_cast<lua_Integer>(value));
+			} else {
+				lua_pushnumber(L, value);
+			}
+			break;
+		}
+		case DecisionValueKind::Boolean:
+			lua_pushboolean(L, argument.boolean ? 1 : 0);
+			break;
+		case DecisionValueKind::String:
+			lua_pushlstring(L, argument.text.data(), argument.text.size());
+			break;
+		}
+	}
+
+	if (lua_pcall(L, static_cast<int>(arguments.size()), LUA_MULTRET, 0) != LUA_OK) {
+		const char *message = lua_tostring(L, -1);
+		return fail(message != nullptr ? message : "decision function failed");
+	}
+
+	const int result_count = lua_gettop(L) - top;
+	constexpr int kMaxDecisionResults = 32;
+	if (result_count > kMaxDecisionResults) {
+		return fail("decision function returned too many values");
+	}
+	if (results != nullptr) {
+		results->reserve(static_cast<std::size_t>(result_count));
+	}
+	for (int i = 1; i <= result_count; ++i) {
+		const int index = top + i;
+		DecisionValue value;
+		if (lua_isboolean(L, index)) {
+			value = DecisionValue::Boolean(lua_toboolean(L, index) != 0);
+		} else if (lua_isinteger(L, index)) {
+			value = DecisionValue::Number(static_cast<double>(lua_tointeger(L, index)));
+		} else if (lua_isnumber(L, index)) {
+			value = DecisionValue::Number(lua_tonumber(L, index));
+		} else if (lua_isstring(L, index)) {
+			std::size_t length = 0;
+			const char *text = lua_tolstring(L, index, &length);
+			value = DecisionValue::String(std::string(text, length));
+		} else {
+			return fail("decision function returned an unsupported value");
+		}
+		if (results != nullptr) {
+			results->push_back(std::move(value));
+		}
+	}
+
+	lua_settop(L, top);
+	return true;
 }
 
 bool ScriptEngine::EvaluateNumber(std::string_view expression, double *result, std::string *error) {

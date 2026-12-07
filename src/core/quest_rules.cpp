@@ -1,5 +1,7 @@
 #include "quest_rules.h"
 
+#include "gameplay_decisions.h"
+
 namespace vangers::core {
 
 int BuildKillMask(
@@ -49,6 +51,15 @@ bool KillFlagsMatch(int need_flags, int kill_mask) {
 }
 
 int AdvanceTabuTask(int real_count, int item_count, int delta, bool *completed) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->advance_tabu_task) {
+		if (const auto advance = decisions->advance_tabu_task(real_count, item_count, delta)) {
+			if (completed != nullptr) {
+				*completed = advance->completed;
+			}
+			return advance->real_count;
+		}
+	}
 	if (completed != nullptr) {
 		*completed = false;
 	}

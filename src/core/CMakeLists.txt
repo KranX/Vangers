@@ -9,6 +9,7 @@ ADD_LIBRARY(vangers_core STATIC
 	device_rules.cpp
 	dialog_rules.cpp
 	diagen_rules.cpp
+	gameplay_decisions.cpp
 	inventory.cpp
 	item_rules.cpp
 	legacy_import.cpp
@@ -18,9 +19,11 @@ ADD_LIBRARY(vangers_core STATIC
 	reward_rules.cpp
 	scripting_config.cpp
 	sensor_rules.cpp
+	session_rules.cpp
 	shop.cpp
 	shop_rules.cpp
 	state_hash.cpp
+	text_bridge.cpp
 	theft_rules.cpp
 	trade_rules.cpp
 	universe.cpp

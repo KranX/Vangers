@@ -109,7 +109,27 @@ The sample entry point is
 [`scripts/live/init.lua`](../../../scripts/live/init.lua); the ordered plan is
 [`scripts/live/modules.toml`](../../../scripts/live/modules.toml).
 
-### 1.3 Tick source
+### 1.3 Live decisions and intents
+
+`LiveScriptSession::Initialize` installs optional `core::GameplayDecisions`
+hooks. The real C++ rule functions call the scalar bridge at
+`vangers.live.decisions.*`; a missing function, a Lua error or an unknown
+return value falls back to C++ and increments `DecisionFailures()`. The bridge
+supports movement/orders, trade prices, AI events, bunch/quests, combat damage,
+dialog phrases and the main-menu session decision.
+
+`dgFile::load` consults `core::TextBridge` for legacy `.text` files. The bridge
+serves raw blobs from `vangers.text` catalogs registered through
+`vangers.live.text.add`; a miss uses the original file.
+
+`LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` queues into
+optional `LiveEffectSink`/`LiveAudioSink` hosts (16 effects and 8 audio
+requests per tick; the rest are counted as dropped). Playback remains C++.
+
+At startup the session loads `<script-root>/mods` via `ScriptHost::LoadMods`.
+A structural mod error is exposed as `ModError()` and does not abort the game.
+
+### 1.4 Tick source
 
 `uvsLiveScriptingTick(frame)` is called from `GameQuantRTO::Quant` after
 `gameQuant()` while the game is running and either not deeply paused or in a

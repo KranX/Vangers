@@ -62,13 +62,15 @@ events, persistence, tests and fallback policy.
 
 ### 1.1 Runtime integration reality
 
-The current branch has a large Lua codebase, but most of it is not yet consumed
-by the live game. The live session loads `scripts/live/init.lua` and the
-enabled modules from `scripts/live/modules.toml`; the boot script subscribes
-to `world.tick`/`entity.tick` and writes a few `vangers.save` values. Loading a
-module only installs its Lua decision API: the normal tick still does not call
-most `rules/*`, `universe/*`, `ai/*`, `dialogs/*`, `ui/*` or `session/*`
-decisions except for the existing command slice.
+The live session loads `scripts/live/init.lua`, the enabled modules from
+`scripts/live/modules.toml` and optional `mods/`. The scalar decision bridge now
+calls Lua from the real C++ rule functions for movement/orders, trade prices,
+AI event decisions, bunch/quest transitions, combat damage and dialog phrases.
+`road.cpp` asks Lua for the main-menu session decision, `dgFile` asks Lua for
+legacy `.text` blobs, and the live tick drains FX/audio intents to host sinks.
+Rendering, input, physics, resource IO, object lifecycle, audio playback and
+transport still remain C++; the UI renderer (`INT-09`), the game playback sink
+(`INT-12`) and network transport/server validation (`INT-13`) are still open.
 
 Consequences:
 
@@ -905,11 +907,11 @@ socket API.
 
 | Status | Areas |
 | --- | --- |
-| `implemented` | Lua runtime/sandbox, module loader/manifests, live module bootstrap (`live/modules.toml`, domain gates, isolated module failures), live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
+| `implemented` | Lua runtime/sandbox, module loader/manifests, live module bootstrap (`live/modules.toml`, domain gates, isolated module failures), live scalar decision bridge for movement/orders, trade prices, AI events, bunch/quests, combat damage and dialog phrases, main-menu RTO decision, live text bridge, startup mods with item definitions, module save contract, live hot reload, events, timers, RNG (modern and legacy), `vangers.save` with versioned schemas/migrations, diagnostics/profiler, handles, generic validated `vangers.commands`, read-only `.prm` data, headless harness and RNG save bundle with neighbor queries, mech pricing, trade coefficient/sell price, live-style price words, energy/oxygen, combat damage, armor repair, device install, item effect timer, trap/door/impulse/sign-play sensor latches and reward/rating rules, `--scripting=off/shadow/on` and command-domain gates, live item/mech trade/stage/restock/assort/resource/movement/unit-state slices with live shop stock/stage and mech slots, live state-hash replay, live script/RNG save-load, named timer/subscription `VTS1` persistence, `VRM1` replay metadata, typed
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
   authored `scripts/tests` Lua rule suite |
-| `partial` | Host API v1, tick phases, persistence schema, replay, legacy call-order coverage beyond the migrated domains, live device/weapon/use execution, economy/quests (bunch game/result flows), dialogs (legacy text data), platform CI and Rust server verification |
-| `planned` | remaining runtime integration of shadow/headless modules (`INT-02..INT-14`), live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++, remaining logic inventory (`MIG-*`) |
+| `partial` | FX/audio game playback sink (`INT-12`), cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`) |
+| `planned` | UI renderer (`INT-09`), network transport/server validation (`INT-13`), full game-core headless (`RT-22`), legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`) |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
 The current API specification is complete for the `implemented` row. It is not
@@ -919,10 +921,10 @@ a complete specification of the target migration; this document and
 ## 10. Runtime integration backlog
 
 The `INT-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration)
-turn the “Lua exists but is not used” gap into work items. `INT-01` (live
-module bootstrap) is done: the session loads `scripts/live/modules.toml` with
-domain gates and isolated module failures. The priority order below is for the
-remaining wiring.
+turn the “Lua exists but is not used” gap into work items. `INT-01` (live module bootstrap) and the scalar decision batch (`INT-02..INT-08`,
+`INT-10`, `INT-11`, `INT-14`) are done. The remaining wiring is the UI renderer
+(`INT-09`), the game FX/audio playback sink (`INT-12`) and network
+transport/server validation (`INT-13`).
 
 | Order | Domain | Lua today | Missing live wiring | Checklist |
 | --- | --- | --- | --- | --- |

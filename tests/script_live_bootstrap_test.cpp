@@ -74,12 +74,15 @@ int main() {
 
 	// Domain-gated plan: trade loads, combat is skipped, a broken module is
 	// cached and does not stop the session or the remaining modules.
-	LiveScriptSession session(fixtures + "/live_bootstrap", "");
+	LiveScriptSession session(fixtures + "/live_bootstrap", TEST_DATA_DIR);
 	session.SetAllowedDomains({"trade"});
 	Check(session.Initialize(&error), "initialize domain-gated session", error);
 	if (!session.IsInitialized()) {
 		return 1;
 	}
+	Check(session.ModError().empty(), "live mods load", session.ModError());
+	Check(session.Data().FindItem("MOD_ITEM") != nullptr, "live mod item applied");
+	Check(NumberIs(session, "vangers.save.get('live_mod_loaded')", 1), "live mod ran");
 
 	Check(session.Modules().size() == 5, "module plan entry count");
 	CheckStatus(session, "bootstrap/good", LiveModuleStatus::Loaded);

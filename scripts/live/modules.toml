@@ -202,3 +202,13 @@ domains = ["player", "movement"]
 [[modules]]
 name = "net/actions"
 domains = ["network"]
+
+# Scalar bridge used by the C++ live decision hooks. It requires the domain
+# modules itself, so it stays valid when --script-domain filters the plan.
+[[modules]]
+name = "live/decisions"
+
+# Optional raw text blobs for the legacy dialog file loader. Missing keys keep
+# the original data/*.text files.
+[[modules]]
+name = "live/text"

@@ -1,5 +1,7 @@
 #include "vanger_rules.h"
 
+#include "gameplay_decisions.h"
+
 #include <cstdlib>
 
 namespace vangers::core {
@@ -13,6 +15,12 @@ VangerEventDecision Noop() {
 } // namespace
 
 VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->decide_vanger_event) {
+		if (const auto decision = decisions->decide_vanger_event(event, is_gamer)) {
+			return *decision;
+		}
+	}
 	switch (event) {
 	case VangerEvent::Thief:
 		return {VangerEventAction::ThiefEscave, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
@@ -342,6 +350,13 @@ ExitDestination PlanEscaveExit(
 	bool spot_found,
 	bool escave_found
 ) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->plan_escave_exit) {
+		if (const auto decision =
+				decisions->plan_escave_exit(has_trade_name, spot_found, escave_found)) {
+			return *decision;
+		}
+	}
 	if (!has_trade_name) {
 		return ExitDestination::RandomSpot;
 	}
@@ -359,6 +374,13 @@ ExitDestination PlanSpotExit(
 	bool spot_found,
 	bool escave_found
 ) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->plan_spot_exit) {
+		if (const auto decision =
+				decisions->plan_spot_exit(has_trade_name, spot_found, escave_found)) {
+			return *decision;
+		}
+	}
 	if (!has_trade_name) {
 		return ExitDestination::Escave;
 	}
@@ -432,6 +454,12 @@ bool DestroyCountsAsKill(int how) {
 }
 
 bool CanShiftVangerOrders(bool gamer, bool network) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->can_shift_vanger_orders) {
+		if (const auto decision = decisions->can_shift_vanger_orders(gamer, network)) {
+			return *decision;
+		}
+	}
 	return !gamer && !network;
 }
 
@@ -449,6 +477,13 @@ EmuQuantAction PlanEmuQuant(
 	bool free_movement,
 	bool roll_nonzero
 ) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->plan_emu_quant) {
+		if (const auto decision =
+				decisions->plan_emu_quant(emu_shape, active_status, free_movement, roll_nonzero)) {
+			return *decision;
+		}
+	}
 	if (!emu_shape || !active_status) {
 		return EmuQuantAction::None;
 	}

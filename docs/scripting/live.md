@@ -83,9 +83,59 @@ name = "core/events"          # no domains: always load
 
 The default plan loads the shared `core/*` hosts, content/text helpers,
 combat/item/trade/resource rules, universe and AI decision layers, dialog,
-session, UI and player modules, and `net/actions`. Headless/test-only modules
-under `scripts/headless` and `scripts/tests` are not part of the live plan.
-Rendering, input, physics, audio playback and transport remain C++.
+session, UI and player modules, `net/actions`, and the `live/decisions` /
+`live/text` bridges. Headless/test-only modules under `scripts/headless` and
+`scripts/tests` are not part of the live plan. Rendering, input, physics,
+audio playback and transport remain C++.
+
+## Live decision bridge
+
+`LiveScriptSession::Initialize` installs `core::GameplayDecisions` hooks. The
+real C++ rule functions call `scripts/live/decisions.lua` through
+`ScriptEngine::CallDecision`; a missing module, a Lua error or a malformed
+return value falls back to the C++ rule and increments `DecisionFailures()`.
+
+Wired decisions:
+
+| Domain | C++ call site | Lua rule |
+| --- | --- | --- |
+| movement/orders | `PlanEmuQuant`, `PlanEscaveExit`, `PlanSpotExit`, `CanShiftVangerOrders` | `universe/vanger.lua` |
+| trade | `AdjustMechTradePrice`, `ClampMechTradePrice` | `rules/economy.lua` |
+| AI events | `DecideVangerEvent` (`uvsVanger::Event`) | `universe/vanger.lua` |
+| bunch/quests | `TickBunchCycle`, `CanReceiveCultGoods`, `AdvanceTabuTask` | `universe/bunch.lua`, `universe/quests.lua` |
+| combat | `ApplyBulletDamage`, `ApplyCollisionDamage` | `rules/weapons.lua` |
+| dialogs | `SelectDialogSpecialPhrase` | `dialogs/diagen.lua` |
+| session | `PlanMainMenuExit` (`MainMenuRTO::Quant`) | `session/state.lua` |
+
+The bridge is scalar-only: numbers, booleans and strings. C++ still owns every
+mutation, object, pointer, sensor, path and render call.
+
+## Text bridge
+
+`dgFile::load` asks `core::CurrentTextBridge()` for `.text` blobs. The live
+bridge serves them from `vangers.text` catalogs registered through
+`vangers.live.text.add(catalog)`; a missing key or a broken catalog falls back
+to the original `data/*.text` file. This keeps the legacy CP866 files valid
+while content packs can supply UTF-8/room-level text.
+
+## FX/audio intents
+
+`LiveScriptSession::Tick` drains the bounded `ScriptEngine` effect/audio queues
+after the script events. At most 16 effects and 8 audio requests are applied
+per tick; the rest are counted in `IntentRequestsDropped()`. Hosts register
+`LiveEffectSink`/`LiveAudioSink`; playback and rendering stay C++.
+
+## Mods and save contract
+
+At startup the live session loads `<script-root>/mods` through
+`ScriptHost::LoadMods`. A structural mod error is exposed as `ModError()` and
+does not abort the game; a mod-defined item is applied through
+`vangers.data.define_item` and becomes visible to the live snapshots.
+
+Wired module state belongs in `vangers.save` and named timers/subscriptions.
+`SaveScriptState`/`LoadScriptState` round-trip that registry, RNG streams,
+timers and the shop snapshot; module-local upvalues are intentionally not
+persisted and must be rebuilt from `vangers.save` on load.
 
 ## Flow
 
@@ -302,9 +352,11 @@ It covers snapshot publication, per-entity tick events, actor removal, duplicate
 ids, command queueing, sink application, rejection results and uninitialized
 use. `script_live_bootstrap` covers the module plan: domain gates, disabled
 entries, a broken module that is cached without stopping healthy modules,
-reload, a missing plan, a malformed plan and a clean load of the production
-`scripts/live/modules.toml`. `script_live_shadow` feeds live actor/shop
-snapshots through the Lua trade
+reload, a missing plan, a malformed plan, startup mods/items and a clean load
+of the production `scripts/live/modules.toml`. `script_live_decisions` covers
+the live decision hooks, Lua override/fallback, text bridge, FX/audio drain and
+module-state save/load. `script_live_shadow` feeds live actor/shop snapshots
+through the Lua trade
 rules and compares them with C++ values, including the shop revision's
 stability and change detection. `script_live_replay` runs the same
 live session twice and compares per-tick state hashes, script state, RNG state
@@ -316,8 +368,10 @@ stock, credits, capacity, per-instance params and mech trade.
 
 ## Limitations
 
-- the module plan loads decision modules, but `INT-02..INT-14` still own the
-  actual live calls into them; loading a module is not the same as using it;
+- the scalar decision bridge covers the listed rule functions, not every
+  C++ branch in those domains; remaining branches stay as `MIG-*` inventory;
+- the game does not register FX/audio playback sinks yet, so drained intents
+  are counted but not rendered/played;
 - live commands cover item add/remove, item/mech trade, bunch stage and
   movement/travel; unit movement works only for actors that currently have a
   live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;

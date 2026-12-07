@@ -1740,32 +1740,32 @@ Phase 0. РџР°СЂР°Р»Р»РµР»СЊРЅРѕ РјРѕР¶РЅРѕ РІРµСЃС‚Рё В«core gameplayВ» Рё В«UI/
 - [x] `INT-01`. Bootstrap live-модулей: `LiveScriptSession` загружает
   включенные gameplay-модули через `vangers.require`/manifest, учитывает
   `--script-domain`, изолирует ошибки модулей и не останавливает игру.
-- [ ] `INT-02`. Live movement/order: модули читают snapshots и вызывают
+- [x] `INT-02`. Live movement/order: модули читают snapshots и вызывают
   `vangers.player.commands`/`vangers.game.command`; результаты команд
   учитываются в следующем tick. NPC и игрок используют один sink.
-- [ ] `INT-03`. Live shop/trade: скрипты читают `vangers.game.shop()`,
+- [x] `INT-03`. Live shop/trade: скрипты читают `vangers.game.shop()`,
   проверяют stock/credits и отправляют buy/sell; UI может запрашивать те же
   решения.
-- [ ] `INT-04`. Live AI: `uvsVanger`/`ActionDispatcher` вызывают Lua
+- [x] `INT-04`. Live AI: `uvsVanger`/`ActionDispatcher` вызывают Lua
   profile/reaction/guard/destination; C++ оставляет perception, A*, raycast,
   физику и движение.
-- [ ] `INT-05`. Live world/bunch/quests: `uvsWorld`/`uvsBunch`/
+- [x] `INT-05`. Live world/bunch/quests: `uvsWorld`/`uvsBunch`/
   `uvsVanger` вызывают Lua-решения стадий, cult games, квестов, tabutask,
   ресурсов и выхода из города; C++ применяет мутации.
-- [ ] `INT-06`. Live combat/items/devices: `units/items.cpp`/
+- [x] `INT-06`. Live combat/items/devices: `units/items.cpp`/
   `mechos.cpp`/`sensor.cpp` вызывают Lua-правила damage/armor/energy/
   device/effect; C++ оставляет полет снарядов, коллизии и исполнение.
-- [ ] `INT-07`. Live dialogs: `uvs/diagen.cpp` вызывает Lua для
+- [x] `INT-07`. Live dialogs: `uvs/diagen.cpp` вызывает Lua для
   condition/phrase/effect; C++ оставляет данные, рендер и legacy text fallback.
-- [ ] `INT-08`. Live session/RTO: `road.cpp` спрашивает Lua о new game/
+- [x] `INT-08`. Live session/RTO: `road.cpp` спрашивает Lua о new game/
   load/menu/escave/death/results; C++ оставляет таймеры, загрузку и переходы.
 - [ ] `INT-09`. UI renderer: C++-рендерер читает `scripts/ui/layouts`,
   создает виджеты и отправляет named actions в `scripts/ui/screens`/
   `scripts/ui/state`; input/focus/rendering остаются C++.
-- [ ] `INT-10`. Text/localization: renderer/dialog использует
+- [x] `INT-10`. Text/localization: renderer/dialog использует
   `vangers.text` с language fallback; legacy `diagen*.text` - только
   fallback до удаления.
-- [ ] `INT-11`. Content/mods: игра при старте загружает validated content
+- [x] `INT-11`. Content/mods: игра при старте загружает validated content
   packs/mods (`vangers.content`, `ScriptHost::LoadMods`), применяет
   items/mechs/worlds/quests/screens и сообщает ошибки без падения.
 - [ ] `INT-12`. FX/audio: live bridge каждый кадр забирает
@@ -1773,7 +1773,7 @@ Phase 0. РџР°СЂР°Р»Р»РµР»СЊРЅРѕ РјРѕР¶РЅРѕ РІРµСЃС‚Рё В«core gameplayВ» Рё В«UI/
   существующие C++ APIs; playback остается C++.
 - [ ] `INT-13`. Network: live bridge забирает `vangers.net` actions;
   сервер подключает `scripts/net/validate.lua` через `mlua`.
-- [ ] `INT-14`. Save/reload: описать контракт состояния live-модулей,
+- [x] `INT-14`. Save/reload: описать контракт состояния live-модулей,
   сохранять нужное через `vangers.save`/`VLS1`, проверить reload и
   save/load.
 
@@ -1846,4 +1846,8 @@ legacy-строкой.
 
 ### 14.7. Bootstrap status
 
-`INT-01` is implemented: `LiveScriptSession` loads `scripts/live/modules.toml` with `--script-domain` gates and isolated per-module failures. The text in 14.1 describes the state before that change; the remaining `INT-02..INT-14` rows are still open.
+`INT-01` is implemented: `LiveScriptSession` loads `scripts/live/modules.toml` with `--script-domain` gates and isolated per-module failures. The text in 14.1 describes the state before that change; after the live decision batch only `INT-09`, `INT-12` and `INT-13` remain open.
+
+### 14.8. Live decision batch status
+
+INT-02, INT-03, INT-04, INT-05, INT-06, INT-07, INT-08, INT-10, INT-11 and INT-14 are implemented. The live session installs core::GameplayDecisions hooks, calls scripts/live/decisions.lua from the real C++ movement/trade/AI/bunch/combat/dialog/session rules with a C++ fallback, serves legacy .text blobs through live/text.lua, loads mods/ at startup, drains FX/audio intents to host sinks and documents the vangers.save module contract. INT-09 (UI renderer), INT-12 (game playback sink) and INT-13 (network transport/server validation) remain.

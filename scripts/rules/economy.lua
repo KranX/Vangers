@@ -54,6 +54,21 @@ function vangers.rules.economy.mech_trade_price(
 	return { buy = buy, sell = sell }
 end
 
+-- Legacy mech export cap: sell never exceeds buy, and a dead world zeroes both.
+function vangers.rules.economy.clamp_mech_trade_price(buy, sell, dead_world)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(type(dead_world) == "boolean", "dead_world must be a boolean")
+	if sell > buy then
+		sell = buy
+	end
+	if dead_world then
+		buy = 0
+		sell = 0
+	end
+	return { buy = buy, sell = sell }
+end
+
 -- Winner luck: add the number of beaten racers and cap at 100.
 function vangers.rules.economy.luck_win(luck, total, first)
 	if total > 0 and total - first > 0 then

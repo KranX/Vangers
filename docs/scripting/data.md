@@ -86,10 +86,10 @@ local price = vangers.data.price("Podish", "MACHOTINE_GUN_LIGHT")
 
 ## Script content packs
 
-Runtime note: `GameData` still loads the `.prm` files in the live game.
-`data/content`, `data/text` and `data/toml` are loaded by
-`scripts/live/modules.toml`, but the game does not yet consume their
-registries; `INT-10`/`INT-11` wire them into startup.
+Runtime note: `GameData` still owns the read-only `.prm` tables, while startup
+mods can add items through `vangers.data.define_item`. `data/text` feeds the
+live `.text` bridge, so legacy dialog files can be overridden from a catalog;
+mech/world/quest/screen pack application remains future work.
 
 `vangers.require("data/content")` installs `vangers.content`, the migration
 replacement for hand-editing `.prm`/`.inc` content. Packs are Lua tables or

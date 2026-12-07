@@ -1,5 +1,7 @@
 #include "mech_trade.h"
 
+#include "gameplay_decisions.h"
+
 namespace vangers::core {
 
 MechTradePrice AdjustMechTradePrice(
@@ -11,6 +13,20 @@ MechTradePrice AdjustMechTradePrice(
 	bool apply_cycle,
 	bool integer_dt
 ) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->adjust_mech_trade_price) {
+		if (const auto price = decisions->adjust_mech_trade_price(
+				base_buy,
+				base_sell,
+				cirt_q,
+				cirt_max,
+				dominance,
+				apply_cycle,
+				integer_dt
+			)) {
+			return *price;
+		}
+	}
 	int buy = base_buy;
 	int sell = base_sell;
 
@@ -61,6 +77,12 @@ MechConstructorEncode EncodeMechosConstructor(
 }
 
 MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->clamp_mech_trade_price) {
+		if (const auto price = decisions->clamp_mech_trade_price(buy, sell, dead_world)) {
+			return *price;
+		}
+	}
 	MechTradePrice price;
 	price.buy = buy;
 	price.sell = sell > buy ? buy : sell;

@@ -26,6 +26,7 @@
 #include "backg.h"
 #include "sqexp.h"
 
+#include "core/session_rules.h"
 #include "iscreen/settings_adapter.h"
 #ifdef ISCREEN_SCRIPT_COMPILER
 #	include "iscreen/script_compiler.h"
@@ -665,6 +666,11 @@ extern int activeWTRACK;
 void MainMenuRTO::Init(int id) {
 	XGR_Obj.set_is_scaled_renderer(true);
 	Dead = 0;
+#ifdef VANGERS_SCRIPTING
+	// Load gameplay modules/mods and install the live decision hooks before the
+	// menu asks Lua for its exit decision.
+	uvsLiveScriptingStart();
+#endif
 	//	activeWTRACK = 0;
 	_MEM_STATISTIC_("BEFORE MAIN MENU INIT -> ");
 #ifdef ISCREEN
@@ -717,7 +723,8 @@ int MainMenuRTO::Quant(void) {
 	if (flags & RTO_QUANT_FLAG) {
 		code = iQuantSecond();
 		if (code) {
-			if (!iScrExitCode) {
+			if (vangers::core::PlanMainMenuExit(!iScrExitCode) ==
+				vangers::core::MainMenuAction::Quit) {
 				pal = new char[768];
 				i_slake_pal((unsigned char *)pal, 32);
 				delete[] pal;

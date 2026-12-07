@@ -6,12 +6,14 @@ Lua modules loaded by the Vangers Script Host. The engine exposes the
 
 ## Runtime status
 
-The running game loads `live/init.lua` and the enabled gameplay modules listed
-in `live/modules.toml` (domain-gated, with per-module failure isolation). The
-init script subscribes to `world.tick`/`entity.tick` and writes a few save
-values. Loading a module only installs its Lua decision API; the normal tick
-does not call most of them yet. The remaining wiring is tracked by the `INT-*`
-rows in [`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration).
+The running game loads `live/init.lua`, the enabled gameplay modules listed in
+`live/modules.toml` and optional `mods/` (domain-gated, with per-module failure
+isolation). The scalar `live/decisions.lua` bridge is called from the real C++
+movement, trade, AI, bunch/quest, combat and dialog rules with a C++ fallback;
+the main-menu session decision, `.text` bridge, FX/audio drain and save
+contract are wired too. UI rendering, game playback sinks and network transport
+remain open; see the `INT-*` rows in
+[`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration).
 
 ## Layout
 
@@ -82,6 +84,10 @@ scripts/
   command examples for `VANGERS_LIVE_SCRIPTING=1`.
 - `live/modules.toml` — ordered live module plan with optional `--script-domain`
   gates and per-module failure isolation.
+- `live/decisions.lua` — scalar bridge used by C++ movement, trade, AI, bunch,
+  combat, dialog and session decisions.
+- `live/text.lua` — raw `.text` blob source on top of `vangers.text` catalogs.
+- `mods/` — optional startup mods loaded by `ScriptHost::LoadMods`.
 
 See [`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
 `vangers_core` trade/shop domain,

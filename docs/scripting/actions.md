@@ -4,9 +4,9 @@ These modules decide *what* the next action is. Rendering, input devices,
 physics, network transport, audio, loading and timing stay in C++.
 
 Runtime note: the live game loads these modules through
-`scripts/live/modules.toml`, but C++ does not drive most of them yet. They are
-decision models used by tests and by the remaining `INT-*` wiring; rendering,
-input, focus and animation stay in C++. See
+`scripts/live/modules.toml` and calls the scalar `live/decisions.lua` bridge
+from the real C++ rule functions. The UI renderer, input/focus and animation
+still stay in C++; see `INT-09` in
 [`spec/checklist.md`](spec/checklist.md#s-lua-runtime-integration).
 
 ## `vangers.ui`

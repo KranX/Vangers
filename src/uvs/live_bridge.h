@@ -26,6 +26,9 @@ struct uvsLiveUnitState {
 // Optional scripting bridge for the live game. It is enabled with
 // --scripting=on or the legacy VANGERS_LIVE_SCRIPTING environment switch,
 // mirrors the real uvsVanger list into scripts and applies validated commands.
+// Start initializes modules/hooks early (main menu); Tick publishes actors and
+// runs one script frame.
+bool uvsLiveScriptingStart();
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Appends/reads the optional live script registry blob at the end of a save

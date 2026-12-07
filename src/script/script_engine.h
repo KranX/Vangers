@@ -38,6 +38,29 @@ struct EventField {
 	bool boolean_value = false;
 };
 
+// Scalar value passed to/from a live decision function. Decisions stay
+// intentionally small: numbers, booleans and strings cover the pure gameplay
+// rules without exposing Lua tables or handles to C++ callers.
+enum class DecisionValueKind {
+	Number,
+	Boolean,
+	String,
+};
+
+struct DecisionValue {
+	DecisionValueKind kind = DecisionValueKind::Number;
+	double number = 0.0;
+	bool boolean = false;
+	std::string text;
+
+	static DecisionValue Number(double value);
+	static DecisionValue Boolean(bool value);
+	static DecisionValue String(std::string value);
+
+	int AsInt() const;
+	bool AsBool() const;
+};
+
 struct ScriptStats {
 	std::size_t memory_used = 0;
 	std::size_t memory_peak = 0;
@@ -203,6 +226,17 @@ class ScriptEngine {
 	// Evaluates an expression in the current global environment and returns a
 	// number. Intended for diagnostics and tests, not for gameplay code.
 	bool EvaluateNumber(std::string_view expression, double *result, std::string *error = nullptr);
+
+	// Calls a scalar decision function by dotted path (for example
+	// `vangers.live.decisions.vanger_event`). Arguments are positional; the
+	// return values are collected in order. Errors leave `results` empty and
+	// never unwind the host; callers should fall back to their C++ rule.
+	bool CallDecision(
+		std::string_view function_name,
+		const std::vector<DecisionValue> &arguments,
+		std::vector<DecisionValue> *results,
+		std::string *error = nullptr
+	);
 
 	ScriptStats Stats() const noexcept;
 	const ScriptLimits &Limits() const noexcept;

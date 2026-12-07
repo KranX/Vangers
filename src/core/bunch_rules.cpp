@@ -1,5 +1,7 @@
 #include "bunch_rules.h"
 
+#include "gameplay_decisions.h"
+
 namespace vangers::core {
 
 BunchCycleTransition TickBunchCycle(
@@ -10,7 +12,22 @@ BunchCycleTransition TickBunchCycle(
 	bool dolly_unavailable,
 	bool has_game,
 	bool network
-) {	BunchCycleTransition result;
+) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->tick_bunch_cycle) {
+		if (const auto transition = decisions->tick_bunch_cycle(
+				unable,
+				resource,
+				cirt_q,
+				cirt_max,
+				dolly_unavailable,
+				has_game,
+				network
+			)) {
+			return *transition;
+		}
+	}
+	BunchCycleTransition result;
 	result.resource = resource;
 	result.cirt_q = cirt_q;
 	if (unable) {
@@ -126,6 +143,13 @@ int AddCirtToStages(
 }
 
 bool CanReceiveCultGoods(bool awaiting_escave, bool awaiting_spot) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->can_receive_cult_goods) {
+		if (const auto decision =
+				decisions->can_receive_cult_goods(awaiting_escave, awaiting_spot)) {
+			return *decision;
+		}
+	}
 	return awaiting_escave || awaiting_spot;
 }
 

@@ -1,0 +1,277 @@
+#include "core/bunch_rules.h"
+#include "core/combat_rules.h"
+#include "core/diagen_rules.h"
+#include "core/gameplay_decisions.h"
+#include "core/mech_trade.h"
+#include "core/quest_rules.h"
+#include "core/session_rules.h"
+#include "core/text_bridge.h"
+#include "core/vanger_rules.h"
+#include "script/live_session.h"
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+bool Run(vangers::script::ScriptEngine &engine, const std::string &chunk, const std::string &name) {
+	std::string error;
+	const bool ok = engine.LoadString(chunk, name, &error);
+	Check(ok, name, error);
+	return ok;
+}
+
+class RecordingEffects: public vangers::script::LiveEffectSink {
+  public:
+	bool Apply(const vangers::script::EffectRequest &request, std::string *) override {
+		requests.push_back(request);
+		return true;
+	}
+
+	std::vector<vangers::script::EffectRequest> requests;
+};
+
+class RecordingAudio: public vangers::script::LiveAudioSink {
+  public:
+	bool Apply(const vangers::script::AudioRequest &request, std::string *) override {
+		requests.push_back(request);
+		return true;
+	}
+
+	std::vector<vangers::script::AudioRequest> requests;
+};
+
+} // namespace
+
+int main() {
+	using namespace vangers;
+	using namespace vangers::core;
+	using namespace vangers::script;
+
+	LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	std::string error;
+	Check(session.Initialize(&error), "initialize live decisions", error);
+	if (!session.IsInitialized()) {
+		return 1;
+	}
+
+	// The production plan loads the scalar bridge.
+	bool found = false;
+	for (const LiveModuleInfo &module : session.Modules()) {
+		if (module.name == "live/decisions") {
+			found = true;
+			Check(module.status == LiveModuleStatus::Loaded, "decisions module loaded", module.detail);
+		}
+	}
+	Check(found, "decisions module is in the live plan");
+
+	// The default hook mirrors the C++ rule for a few representative events.
+	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
+	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");
+	const VangerEventDecision passage = DecideVangerEvent(VangerEvent::PassageArrival, false);
+	Check(passage.status == VangerEventStatus::PassageGap, "Lua passage status");
+	Check(passage.timer == VangerEventTimer::PassageGap, "Lua passage timer");
+	Check(passage.shift_orders, "Lua passage shift");
+
+	// Overriding the Lua function proves the core call site goes through Lua,
+	// not just through the matching C++ fallback.
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.live.decisions.vanger_event = function() "
+			"return 'destroy', 'unchanged', 'unchanged', true end",
+			"override vanger decision"
+		),
+		"override vanger decision"
+	);
+	const VangerEventDecision overridden = DecideVangerEvent(VangerEvent::Thief, true);
+	Check(overridden.action == VangerEventAction::Destroy, "Lua override action");
+	Check(overridden.shift_orders, "Lua override shift");
+
+	// Other domains route as well.
+	const DamageResult damage = ApplyBulletDamage(100, 50, 20, 10, 10, true);
+	Check(damage.armor == 100 && damage.energy == 30, "Lua bullet damage");
+	Check(ApplyCollisionDamage(10, 4) == 6, "Lua collision damage");
+
+	const MechTradePrice price = AdjustMechTradePrice(100, 50, 2, 4, 0, true, false);
+	Check(price.buy == 125 && price.sell == 37, "Lua mech trade price");
+	const MechTradePrice clamped = ClampMechTradePrice(100, 120, false);
+	Check(clamped.buy == 100 && clamped.sell == 100, "Lua mech clamp");
+
+	const BunchCycleTransition transition = TickBunchCycle(false, 3, 1, 4, false, true, false);
+	Check(transition.resource == 2 && !transition.cycle_complete, "Lua bunch tick");
+	Check(CanReceiveCultGoods(true, false), "Lua cult goods");
+	bool completed = false;
+	Check(AdvanceTabuTask(2, 5, 3, &completed) == 0 && completed, "Lua tabu task");
+
+	DialogSpecialView view;
+	view.has_room = true;
+	Check(
+		SelectDialogSpecialPhrase(DialogSpecialRequest::Prefix, view) ==
+			DialogSpecialPhrase::Prefix,
+		"Lua dialog phrase"
+	);
+	Check(PlanEmuQuant(true, true, false, false) == EmuQuantAction::Step, "Lua emu quant");
+	Check(
+		PlanEscaveExit(true, true, false) == ExitDestination::Spot,
+		"Lua escave exit"
+	);
+	Check(
+		PlanSpotExit(false, false, false) == ExitDestination::Escave,
+		"Lua spot exit"
+	);
+	Check(!CanShiftVangerOrders(true, false), "Lua shift orders");
+
+	Check(PlanMainMenuExit(true) == MainMenuAction::Quit, "Lua main menu quit");
+	Check(PlanMainMenuExit(false) == MainMenuAction::NewGame, "Lua main menu new game");
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.live.decisions.main_menu = function(quit) "
+			"return quit and 'new_game' or 'quit' end",
+			"override main menu decision"
+		),
+		"override main menu decision"
+	);
+	Check(PlanMainMenuExit(true) == MainMenuAction::NewGame, "Lua main menu override");
+
+	// A throwing Lua rule must fall back to C++ and be reported.
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.live.decisions.bullet_damage = function() error('decision boom') end",
+			"break bullet decision"
+		),
+		"break bullet decision"
+	);
+	const DamageResult fallback = ApplyBulletDamage(100, 50, 20, 10, 10, true);
+	Check(fallback.armor == 100 && fallback.energy == 30, "Lua error falls back to C++");
+	Check(session.DecisionFailures() > 0, "decision failure count");
+	Check(
+		session.LastDecisionError().find("decision boom") != std::string::npos,
+		"decision failure message",
+		session.LastDecisionError()
+	);
+
+	// Transient FX/audio requests are drained once per tick into host sinks.
+	RecordingEffects effects;
+	RecordingAudio audio;
+	session.SetEffectSink(&effects);
+	session.SetAudioSink(&audio);
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.fx.request('deform', 'destroy_deform', { x = 1, y = 2 }) "
+			"vangers.fx.request('effect', 'explosion') "
+			"vangers.fx.request('crater', 'water_particles') "
+			"vangers.audio.request('explosion_cruster', 128) "
+			"vangers.audio.request('collision')",
+			"queue intents"
+		),
+		"queue intents"
+	);
+	Check(session.Engine().EffectRequests().size() == 3, "effect queue before tick");
+	Check(session.Engine().AudioRequests().size() == 2, "audio queue before tick");
+	Check(session.Tick(1, &error), "tick intents", error);
+	Check(effects.requests.size() == 3, "effect sink count");
+	Check(audio.requests.size() == 2, "audio sink count");
+	Check(session.EffectRequestsApplied() == 3, "effect applied count");
+	Check(session.AudioRequestsApplied() == 2, "audio applied count");
+	Check(session.Engine().EffectRequests().empty(), "effect queue drained");
+	Check(session.Engine().AudioRequests().empty(), "audio queue drained");
+	Check(session.Tick(2, &error), "tick without new intents", error);
+	Check(effects.requests.size() == 3 && audio.requests.size() == 2, "intents are not replayed");
+
+	// Per-tick rate limit keeps the host queue bounded.
+	Check(
+		Run(
+			session.Engine(),
+			"for i = 1, 20 do "
+			"  assert(vangers.fx.request('effect', 'explosion', { power = i })) "
+			"end",
+			"queue many effects"
+		),
+		"queue many effects"
+	);
+	const std::uint64_t dropped_before = session.IntentRequestsDropped();
+	Check(session.Tick(3, &error), "tick rate limited intents", error);
+	Check(effects.requests.size() == 19, "effect rate limit");
+	Check(session.IntentRequestsDropped() == dropped_before + 4, "effect drop count");
+
+	// The save contract is the vangers.save registry: module state stored there
+	// survives SaveScriptState/LoadScriptState, including values written by a
+	// reloaded module.
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.save.set('decision_module_state', 42) "
+			"vangers.timer.after(5, function() end, 'decision_module_timer')",
+			"write module state"
+		),
+		"write module state"
+	);
+	std::string script_state;
+	Check(session.SaveScriptState(&script_state, &error), "save module state", error);
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.save.set('decision_module_state', 99)",
+			"mutate module state"
+		),
+		"mutate module state"
+	);
+	Check(session.LoadScriptState(script_state, &error), "load module state", error);
+	Check(
+		Run(
+			session.Engine(),
+			"assert(vangers.save.get('decision_module_state') == 42, 'module state restored')",
+			"verify module state"
+		),
+		"verify module state"
+	);
+
+	// Live text catalogs feed the same provider used by the legacy .text loader.
+	Check(
+		Run(
+			session.Engine(),
+			"vangers.live.text.add(vangers.text.new('en', "
+			"{ ['data/test.text'] = 'hello\\0world' }))",
+			"register text catalog"
+		),
+		"register text catalog"
+	);
+	const TextBridge *text_bridge = CurrentTextBridge();
+	Check(text_bridge != nullptr && text_bridge->load != nullptr, "text bridge installed");
+	if (text_bridge != nullptr && text_bridge->load != nullptr) {
+		const auto text = text_bridge->load("data/test.text");
+		Check(text.has_value(), "text bridge hit");
+		if (text) {
+			Check(text->size() == 11 && (*text)[5] == '\0', "text bridge preserves bytes");
+		}
+		Check(!text_bridge->load("data/missing.text").has_value(), "text bridge miss");
+	}
+
+	session.Shutdown();
+
+	// Hooks must be removed with the session so the legacy game keeps working.
+	const VangerEventDecision after = DecideVangerEvent(VangerEvent::Thief, true);
+	Check(after.action == VangerEventAction::ThiefEscave, "hooks cleared on shutdown");
+	Check(CurrentTextBridge() == nullptr, "text bridge cleared on shutdown");
+
+	return failures == 0 ? 0 : 1;
+}

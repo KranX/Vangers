@@ -7,9 +7,12 @@
 #include "../global.h"
 #include "lang.h"
 
+#include <string_view>
+
 #include "../common.h"
 #include "../core/dialog_rules.h"
 #include "../core/diagen_rules.h"
+#include "../core/text_bridge.h"
 #include "diagen.h"
 
 #include "../actint/credits.h"
@@ -768,6 +771,21 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 	static char mss[] = "Wrong dgFile format";
 	int handle = 0;
 	if (!_len) {
+		const std::string_view path(fname != nullptr ? fname : "");
+		if (path.size() >= 5 && path.substr(path.size() - 5) == ".text") {
+			if (const auto *bridge = vangers::core::CurrentTextBridge();
+				bridge != nullptr && bridge->load) {
+				if (auto text = bridge->load(path)) {
+					external_text = std::move(*text);
+					len = static_cast<int>(external_text.size());
+					buf = external_text.data();
+					external = 1;
+					handle = 1;
+				}
+			}
+		}
+	}
+	if (!_len && !handle) {
 #ifdef DIAGEN_TEST
 		external = 0;
 		XStream ff(fname, XS_IN);

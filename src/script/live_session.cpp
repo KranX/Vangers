@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <utility>
 
 #include <toml.hpp>
@@ -16,6 +17,23 @@ extern "C" {
 }
 
 namespace vangers::script {
+
+using core::BunchCycleTransition;
+using core::DamageResult;
+using core::DialogSpecialPhrase;
+using core::DialogSpecialRequest;
+using core::DialogSpecialView;
+using core::EmuQuantAction;
+using core::ExitDestination;
+using core::MainMenuAction;
+using core::MechTradePrice;
+using core::TabuTaskAdvance;
+using core::VangerEvent;
+using core::VangerEventAction;
+using core::VangerEventDecision;
+using core::VangerEventStatus;
+using core::VangerEventTimer;
+
 namespace {
 
 void AppendU32(std::string &data, std::uint32_t value) {
@@ -1084,6 +1102,74 @@ bool DomainListEnabled(
 	return false;
 }
 
+std::optional<VangerEventAction> VangerActionFromString(std::string_view value) {
+	if (value == "none") return VangerEventAction::None;
+	if (value == "thief_escave") return VangerEventAction::ThiefEscave;
+	if (value == "thief_shop") return VangerEventAction::ThiefShop;
+	if (value == "go_from_escave") return VangerEventAction::GoFromEscave;
+	if (value == "go_from_spot") return VangerEventAction::GoFromSpot;
+	if (value == "go_cirt") return VangerEventAction::GoCirt;
+	if (value == "go_new_escave") return VangerEventAction::GoNewEscave;
+	if (value == "spot_arrival") return VangerEventAction::SpotArrival;
+	if (value == "escave_arrival") return VangerEventAction::EscaveArrival;
+	if (value == "aim_arrival") return VangerEventAction::AimArrival;
+	if (value == "destroy") return VangerEventAction::Destroy;
+	return std::nullopt;
+}
+
+std::optional<VangerEventStatus> VangerStatusFromString(std::string_view value) {
+	if (value == "unchanged") return VangerEventStatus::Unchanged;
+	if (value == "go_new_escave") return VangerEventStatus::GoNewEscave;
+	if (value == "spot_sleeping") return VangerEventStatus::SpotSleeping;
+	if (value == "shopping") return VangerEventStatus::Shopping;
+	if (value == "escave_sleeping") return VangerEventStatus::EscaveSleeping;
+	if (value == "passage_gap") return VangerEventStatus::PassageGap;
+	if (value == "go_new_world") return VangerEventStatus::GoNewWorld;
+	return std::nullopt;
+}
+
+std::optional<VangerEventTimer> VangerTimerFromString(std::string_view value) {
+	if (value == "unchanged") return VangerEventTimer::Unchanged;
+	if (value == "loc") return VangerEventTimer::Loc;
+	if (value == "one") return VangerEventTimer::One;
+	if (value == "passage_gap") return VangerEventTimer::PassageGap;
+	return std::nullopt;
+}
+
+std::optional<DialogSpecialPhrase> DialogPhraseFromString(std::string_view value) {
+	if (value == "none") return DialogSpecialPhrase::None;
+	if (value == "prefix") return DialogSpecialPhrase::Prefix;
+	if (value == "postfix") return DialogSpecialPhrase::Postfix;
+	if (value == "empty") return DialogSpecialPhrase::Empty;
+	if (value == "end") return DialogSpecialPhrase::End;
+	if (value == "end_empty") return DialogSpecialPhrase::EndEmpty;
+	if (value == "block") return DialogSpecialPhrase::Block;
+	if (value == "out") return DialogSpecialPhrase::Out;
+	if (value == "dead") return DialogSpecialPhrase::Dead;
+	if (value == "last_letter") return DialogSpecialPhrase::LastLetter;
+	return std::nullopt;
+}
+
+std::optional<EmuQuantAction> EmuQuantFromString(std::string_view value) {
+	if (value == "none") return EmuQuantAction::None;
+	if (value == "step") return EmuQuantAction::Step;
+	return std::nullopt;
+}
+
+std::optional<ExitDestination> ExitDestinationFromString(std::string_view value) {
+	if (value == "none") return ExitDestination::None;
+	if (value == "random_spot") return ExitDestination::RandomSpot;
+	if (value == "spot") return ExitDestination::Spot;
+	if (value == "escave") return ExitDestination::Escave;
+	return std::nullopt;
+}
+
+std::optional<MainMenuAction> MainMenuActionFromString(std::string_view value) {
+	if (value == "quit") return MainMenuAction::Quit;
+	if (value == "new_game") return MainMenuAction::NewGame;
+	return std::nullopt;
+}
+
 std::uint32_t ShopRevision(const LiveShop &shop) {
 	core::StateHasher hash;
 	hash.AddInt(shop.stage);
@@ -1341,6 +1427,427 @@ bool LiveScriptSession::LoadModules(std::string_view relative_manifest, std::str
 	return true;
 }
 
+void LiveScriptSession::RecordDecisionError(std::string message) {
+	++decision_failures_;
+	last_decision_error_ = std::move(message);
+}
+
+bool LiveScriptSession::CallLiveDecision(
+	std::string_view function_name,
+	std::initializer_list<DecisionValue> arguments,
+	std::vector<DecisionValue> *results
+) {
+	std::string error;
+	if (engine_.CallDecision(
+			function_name,
+			std::vector<DecisionValue>(arguments),
+			results,
+			&error
+		)) {
+		return true;
+	}
+	RecordDecisionError(std::move(error));
+	return false;
+}
+
+void LiveScriptSession::InstallTextBridge() {
+	ClearTextBridge();
+	bool available = false;
+	for (const LiveModuleInfo &module : modules_) {
+		if (module.name == "live/text" && module.status == LiveModuleStatus::Loaded) {
+			available = true;
+			break;
+		}
+	}
+	if (!available) {
+		return;
+	}
+
+	text_bridge_.load = [this](std::string_view path) -> std::optional<std::string> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.text.load",
+				{DecisionValue::String(std::string(path))},
+				&result
+			) ||
+			result.empty() || result[0].kind != DecisionValueKind::String) {
+			return std::nullopt;
+		}
+		return result[0].text;
+	};
+	core::SetTextBridge(&text_bridge_);
+	text_bridge_installed_ = true;
+}
+
+void LiveScriptSession::ClearTextBridge() {
+	if (!text_bridge_installed_) {
+		return;
+	}
+	if (core::CurrentTextBridge() == &text_bridge_) {
+		core::SetTextBridge(nullptr);
+	}
+	text_bridge_ = {};
+	text_bridge_installed_ = false;
+}
+
+void LiveScriptSession::ClearDecisions() {
+	if (!decisions_installed_) {
+		return;
+	}
+	if (core::CurrentGameplayDecisions() == &decisions_) {
+		core::SetGameplayDecisions(nullptr);
+	}
+	decisions_ = {};
+	decisions_installed_ = false;
+}
+
+bool LiveScriptSession::InstallDecisions() {
+	ClearDecisions();
+
+	decisions_.decide_vanger_event = [this](
+										  VangerEvent event,
+										  bool is_gamer
+									  ) -> std::optional<VangerEventDecision> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.vanger_event",
+				{DecisionValue::Number(static_cast<int>(event)),
+				 DecisionValue::Boolean(is_gamer)},
+				&result
+			) ||
+			result.size() < 4) {
+			return std::nullopt;
+		}
+		const auto action = VangerActionFromString(result[0].text);
+		const auto status = VangerStatusFromString(result[1].text);
+		const auto timer = VangerTimerFromString(result[2].text);
+		if (!action || !status || !timer) {
+			RecordDecisionError(
+				"vangers.live.decisions.vanger_event returned an unknown action/status/timer"
+			);
+			return std::nullopt;
+		}
+		return VangerEventDecision{*action, *status, *timer, result[3].AsBool()};
+	};
+
+	decisions_.tick_bunch_cycle = [this](
+									  bool unable,
+									  int resource,
+									  int cirt_q,
+									  int cirt_max,
+									  bool dolly_unavailable,
+									  bool has_game,
+									  bool network
+								  ) -> std::optional<BunchCycleTransition> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.bunch_tick",
+				{DecisionValue::Boolean(unable),
+				 DecisionValue::Number(resource),
+				 DecisionValue::Number(cirt_q),
+				 DecisionValue::Number(cirt_max),
+				 DecisionValue::Boolean(dolly_unavailable),
+				 DecisionValue::Boolean(has_game),
+				 DecisionValue::Boolean(network)},
+				&result
+			) ||
+			result.size() < 6) {
+			return std::nullopt;
+		}
+		BunchCycleTransition transition;
+		transition.resource = result[0].AsInt();
+		transition.reroll_resource = result[1].AsBool();
+		transition.cirt_q = result[2].AsInt();
+		transition.cycle_complete = result[3].AsBool();
+		transition.update_resource = result[4].AsBool();
+		transition.end_game = result[5].AsBool();
+		return transition;
+	};
+
+	decisions_.can_receive_cult_goods = [this](
+											bool awaiting_escave,
+											bool awaiting_spot
+										) -> std::optional<bool> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.can_receive_cult_goods",
+				{DecisionValue::Boolean(awaiting_escave),
+				 DecisionValue::Boolean(awaiting_spot)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		return result[0].AsBool();
+	};
+
+	decisions_.advance_tabu_task = [this](
+									   int real_count,
+									   int item_count,
+									   int delta
+								   ) -> std::optional<TabuTaskAdvance> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.advance_tabu_task",
+				{DecisionValue::Number(real_count),
+				 DecisionValue::Number(item_count),
+				 DecisionValue::Number(delta)},
+				&result
+			) ||
+			result.size() < 2) {
+			return std::nullopt;
+		}
+		TabuTaskAdvance advance;
+		advance.real_count = result[0].AsInt();
+		advance.completed = result[1].AsBool();
+		return advance;
+	};
+
+	decisions_.apply_bullet_damage = [this](
+										 int armor,
+										 int energy,
+										 int power,
+										 int original_scale_size,
+										 int scale_size,
+										 bool clamp_armor
+									 ) -> std::optional<DamageResult> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.bullet_damage",
+				{DecisionValue::Number(armor),
+				 DecisionValue::Number(energy),
+				 DecisionValue::Number(power),
+				 DecisionValue::Number(original_scale_size),
+				 DecisionValue::Number(scale_size),
+				 DecisionValue::Boolean(clamp_armor)},
+				&result
+			) ||
+			result.size() < 2) {
+			return std::nullopt;
+		}
+		DamageResult damage;
+		damage.armor = result[0].AsInt();
+		damage.energy = result[1].AsInt();
+		return damage;
+	};
+
+	decisions_.apply_collision_damage = [this](
+											int armor,
+											int damage
+										) -> std::optional<int> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.collision_damage",
+				{DecisionValue::Number(armor), DecisionValue::Number(damage)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		return result[0].AsInt();
+	};
+
+	decisions_.adjust_mech_trade_price = [this](
+											 int base_buy,
+											 int base_sell,
+											 int cirt_q,
+											 int cirt_max,
+											 int dominance,
+											 bool apply_cycle,
+											 bool integer_dt
+										 ) -> std::optional<MechTradePrice> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.mech_trade_price",
+				{DecisionValue::Number(base_buy),
+				 DecisionValue::Number(base_sell),
+				 DecisionValue::Number(cirt_q),
+				 DecisionValue::Number(cirt_max),
+				 DecisionValue::Number(dominance),
+				 DecisionValue::Boolean(apply_cycle),
+				 DecisionValue::Boolean(integer_dt)},
+				&result
+			) ||
+			result.size() < 2) {
+			return std::nullopt;
+		}
+		MechTradePrice price;
+		price.buy = result[0].AsInt();
+		price.sell = result[1].AsInt();
+		return price;
+	};
+
+	decisions_.clamp_mech_trade_price = [this](
+											int buy,
+											int sell,
+											bool dead_world
+										) -> std::optional<MechTradePrice> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.clamp_mech_trade_price",
+				{DecisionValue::Number(buy),
+				 DecisionValue::Number(sell),
+				 DecisionValue::Boolean(dead_world)},
+				&result
+			) ||
+			result.size() < 2) {
+			return std::nullopt;
+		}
+		MechTradePrice price;
+		price.buy = result[0].AsInt();
+		price.sell = result[1].AsInt();
+		return price;
+	};
+
+	decisions_.select_dialog_special_phrase = [this](
+												  DialogSpecialRequest request,
+												  const DialogSpecialView &view
+											  ) -> std::optional<DialogSpecialPhrase> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.dialog_special_phrase",
+				{DecisionValue::Number(static_cast<int>(request)),
+				 DecisionValue::Boolean(view.has_room),
+				 DecisionValue::Boolean(view.has_variant),
+				 DecisionValue::Boolean(view.clear_status),
+				 DecisionValue::Boolean(view.room_prefix_p),
+				 DecisionValue::Boolean(view.spummy_death)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		const auto phrase = DialogPhraseFromString(result[0].text);
+		if (!phrase) {
+			RecordDecisionError(
+				"vangers.live.decisions.dialog_special_phrase returned an unknown phrase"
+			);
+			return std::nullopt;
+		}
+		return phrase;
+	};
+
+	decisions_.plan_emu_quant = [this](
+									bool emu_shape,
+									bool active_status,
+									bool free_movement,
+									bool roll_nonzero
+								) -> std::optional<EmuQuantAction> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.emu_quant",
+				{DecisionValue::Boolean(emu_shape),
+				 DecisionValue::Boolean(active_status),
+				 DecisionValue::Boolean(free_movement),
+				 DecisionValue::Boolean(roll_nonzero)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		const auto action = EmuQuantFromString(result[0].text);
+		if (!action) {
+			RecordDecisionError(
+				"vangers.live.decisions.emu_quant returned an unknown action"
+			);
+			return std::nullopt;
+		}
+		return action;
+	};
+
+	decisions_.plan_escave_exit = [this](
+									  bool has_trade_name,
+									  bool spot_found,
+									  bool escave_found
+								  ) -> std::optional<ExitDestination> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.escave_exit",
+				{DecisionValue::Boolean(has_trade_name),
+				 DecisionValue::Boolean(spot_found),
+				 DecisionValue::Boolean(escave_found)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		const auto destination = ExitDestinationFromString(result[0].text);
+		if (!destination) {
+			RecordDecisionError(
+				"vangers.live.decisions.escave_exit returned an unknown destination"
+			);
+			return std::nullopt;
+		}
+		return destination;
+	};
+
+	decisions_.plan_spot_exit = [this](
+									bool has_trade_name,
+									bool spot_found,
+									bool escave_found
+								) -> std::optional<ExitDestination> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.spot_exit",
+				{DecisionValue::Boolean(has_trade_name),
+				 DecisionValue::Boolean(spot_found),
+				 DecisionValue::Boolean(escave_found)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		const auto destination = ExitDestinationFromString(result[0].text);
+		if (!destination) {
+			RecordDecisionError(
+				"vangers.live.decisions.spot_exit returned an unknown destination"
+			);
+			return std::nullopt;
+		}
+		return destination;
+	};
+
+	decisions_.can_shift_vanger_orders = [this](
+											 bool gamer,
+											 bool network
+										 ) -> std::optional<bool> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.can_shift_vanger_orders",
+				{DecisionValue::Boolean(gamer), DecisionValue::Boolean(network)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		return result[0].AsBool();
+	};
+
+	decisions_.plan_main_menu_exit = [this](bool quit) -> std::optional<MainMenuAction> {
+		std::vector<DecisionValue> result;
+		if (!CallLiveDecision(
+				"vangers.live.decisions.main_menu",
+				{DecisionValue::Boolean(quit)},
+				&result
+			) ||
+			result.empty()) {
+			return std::nullopt;
+		}
+		const auto action = MainMenuActionFromString(result[0].text);
+		if (!action) {
+			RecordDecisionError(
+				"vangers.live.decisions.main_menu returned an unknown action"
+			);
+			return std::nullopt;
+		}
+		return action;
+	};
+
+	core::SetGameplayDecisions(&decisions_);
+	decisions_installed_ = true;
+	return true;
+}
+
 bool LiveScriptSession::Initialize(std::string *error) {
 	if (initialized_) {
 		return true;
@@ -1372,12 +1879,32 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		engine_.Shutdown();
 		return false;
 	}
+	std::error_code mods_ec;
+	if (std::filesystem::is_directory(
+			std::filesystem::path(scripts_root_) / "mods",
+			mods_ec
+		)) {
+		std::string mod_error;
+		if (!host_->LoadMods("mods", &mod_error)) {
+			// A bad mod must not stop the game or the rest of the live session.
+			mod_error_ = std::move(mod_error);
+		}
+	}
+	if (!InstallDecisions()) {
+		modules_.clear();
+		host_.reset();
+		engine_.Shutdown();
+		return false;
+	}
+	InstallTextBridge();
 	hooks_ = std::make_unique<LuaGameplayHooks>(engine_);
 	initialized_ = true;
 	return true;
 }
 
 void LiveScriptSession::Shutdown() {
+	ClearTextBridge();
+	ClearDecisions();
 	if (host_) {
 		host_.reset();
 	}
@@ -1391,9 +1918,18 @@ void LiveScriptSession::Shutdown() {
 	commands_.clear();
 	command_results_.clear();
 	modules_.clear();
+	decision_failures_ = 0;
+	last_decision_error_.clear();
+	mod_error_.clear();
 	shop_ = {};
 	data_.Clear();
 	command_sink_ = nullptr;
+	effect_sink_ = nullptr;
+	audio_sink_ = nullptr;
+	effect_requests_applied_ = 0;
+	audio_requests_applied_ = 0;
+	intent_requests_dropped_ = 0;
+	last_intent_error_.clear();
 	allowed_domains_.clear();
 	command_application_enabled_ = true;
 	initialized_ = false;
@@ -1450,6 +1986,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
 	}
+	DrainIntents();
 	return ApplyCommands(error);
 }
 
@@ -1824,6 +2361,49 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		break;
 	}
 	commands_.push_back(command);
+	return true;
+}
+
+bool LiveScriptSession::DrainIntents(std::string *error) {
+	constexpr std::size_t kMaxEffectsPerTick = 16;
+	constexpr std::size_t kMaxAudioPerTick = 8;
+
+	const std::vector<EffectRequest> effects = engine_.EffectRequests();
+	const std::vector<AudioRequest> audio = engine_.AudioRequests();
+	engine_.ClearEffectRequests();
+	engine_.ClearAudioRequests();
+
+	for (std::size_t i = 0; i < effects.size(); ++i) {
+		if (i >= kMaxEffectsPerTick || effect_sink_ == nullptr) {
+			++intent_requests_dropped_;
+			continue;
+		}
+		std::string intent_error;
+		if (effect_sink_->Apply(effects[i], &intent_error)) {
+			++effect_requests_applied_;
+		} else {
+			++intent_requests_dropped_;
+			if (last_intent_error_.empty()) {
+				last_intent_error_ = std::move(intent_error);
+			}
+		}
+	}
+	for (std::size_t i = 0; i < audio.size(); ++i) {
+		if (i >= kMaxAudioPerTick || audio_sink_ == nullptr) {
+			++intent_requests_dropped_;
+			continue;
+		}
+		std::string intent_error;
+		if (audio_sink_->Apply(audio[i], &intent_error)) {
+			++audio_requests_applied_;
+		} else {
+			++intent_requests_dropped_;
+			if (last_intent_error_.empty()) {
+				last_intent_error_ = std::move(intent_error);
+			}
+		}
+	}
+	(void)error;
 	return true;
 }
 

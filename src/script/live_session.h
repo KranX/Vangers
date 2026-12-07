@@ -1,11 +1,14 @@
 #ifndef VANGERS_SCRIPT_LIVE_SESSION_H
 #define VANGERS_SCRIPT_LIVE_SESSION_H
 
+#include "core/gameplay_decisions.h"
+#include "core/text_bridge.h"
 #include "core/universe.h"
 #include "game_data.h"
 #include "script_engine.h"
 
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <string>
@@ -127,6 +130,20 @@ class LiveCommandSink {
 	virtual bool Apply(const LiveCommand &command, std::string *error) = 0;
 };
 
+// Optional host sinks for transient vangers.fx/vangers.audio intents. The
+// bridge drains them once per tick; playback and rendering stay in C++.
+class LiveEffectSink {
+  public:
+	virtual ~LiveEffectSink() = default;
+	virtual bool Apply(const EffectRequest &request, std::string *error) = 0;
+};
+
+class LiveAudioSink {
+  public:
+	virtual ~LiveAudioSink() = default;
+	virtual bool Apply(const AudioRequest &request, std::string *error) = 0;
+};
+
 // Bridge from a running game's uvsVanger list into the scripting layer. It
 // owns the Lua VM, publishes vangers.game snapshots and emits the normal
 // entity/world tick events. Scripts may queue a bounded set of commands through
@@ -159,6 +176,24 @@ class LiveScriptSession {
 	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
 	void SetCommandSink(LiveCommandSink *sink) noexcept {
 		command_sink_ = sink;
+	}
+	void SetEffectSink(LiveEffectSink *sink) noexcept {
+		effect_sink_ = sink;
+	}
+	void SetAudioSink(LiveAudioSink *sink) noexcept {
+		audio_sink_ = sink;
+	}
+	std::uint64_t EffectRequestsApplied() const noexcept {
+		return effect_requests_applied_;
+	}
+	std::uint64_t AudioRequestsApplied() const noexcept {
+		return audio_requests_applied_;
+	}
+	std::uint64_t IntentRequestsDropped() const noexcept {
+		return intent_requests_dropped_;
+	}
+	const std::string &LastIntentError() const noexcept {
+		return last_intent_error_;
 	}
 
 	// Shadow mode keeps validating and recording commands but never sends them
@@ -195,6 +230,19 @@ class LiveScriptSession {
 	}
 	const std::unordered_map<std::string, std::string> &FailedModules() const noexcept;
 
+	// Lua-backed pure decision hooks. They are installed after the module plan
+	// loads and cleared on shutdown. A failed Lua call falls back to the C++
+	// rule and increments DecisionFailures().
+	std::uint64_t DecisionFailures() const noexcept {
+		return decision_failures_;
+	}
+	const std::string &LastDecisionError() const noexcept {
+		return last_decision_error_;
+	}
+	const std::string &ModError() const noexcept {
+		return mod_error_;
+	}
+
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;
 	}
@@ -226,7 +274,18 @@ class LiveScriptSession {
 
   private:
 	bool RegisterLua(std::string *error);
+	bool InstallDecisions();
+	void ClearDecisions();
+	void InstallTextBridge();
+	void ClearTextBridge();
+	bool CallLiveDecision(
+		std::string_view function_name,
+		std::initializer_list<DecisionValue> arguments,
+		std::vector<DecisionValue> *results
+	);
+	void RecordDecisionError(std::string message);
 	bool ApplyCommands(std::string *error = nullptr);
+	bool DrainIntents(std::string *error = nullptr);
 	static const char *CommandDomain(LiveCommandType type);
 	bool CommandDomainAllowed(LiveCommandType type) const;
 
@@ -239,7 +298,20 @@ class LiveScriptSession {
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
 	std::vector<LiveModuleInfo> modules_;
+	core::GameplayDecisions decisions_;
+	core::TextBridge text_bridge_;
+	std::uint64_t decision_failures_ = 0;
+	std::string last_decision_error_;
+	std::string mod_error_;
+	bool decisions_installed_ = false;
+	bool text_bridge_installed_ = false;
 	LiveCommandSink *command_sink_ = nullptr;
+	LiveEffectSink *effect_sink_ = nullptr;
+	LiveAudioSink *audio_sink_ = nullptr;
+	std::uint64_t effect_requests_applied_ = 0;
+	std::uint64_t audio_requests_applied_ = 0;
+	std::uint64_t intent_requests_dropped_ = 0;
+	std::string last_intent_error_;
 	std::vector<std::string> allowed_domains_;
 	bool command_application_enabled_ = true;
 	std::string scripts_root_;

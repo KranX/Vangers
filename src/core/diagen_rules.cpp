@@ -1,5 +1,7 @@
 #include "diagen_rules.h"
 
+#include "gameplay_decisions.h"
+
 #include <cstring>
 
 namespace vangers::core {
@@ -50,6 +52,12 @@ int FindDialogVariantCode(
 
 DialogSpecialPhrase
 SelectDialogSpecialPhrase(DialogSpecialRequest request, const DialogSpecialView &view) {
+	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
+		decisions != nullptr && decisions->select_dialog_special_phrase) {
+		if (const auto phrase = decisions->select_dialog_special_phrase(request, view)) {
+			return *phrase;
+		}
+	}
 	if (!view.has_room) {
 		return DialogSpecialPhrase::None;
 	}
