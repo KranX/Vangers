@@ -325,7 +325,8 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 At the snapshot date the checklist has **93 done**, **37 partial**, **53
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
-and acceptance gates). The counts are a quick overview; update them when rows
+and acceptance gates). Last full verification: MSYS2 UCRT64 and MSVC/Ninja
+`ctest` both pass 69/69. The counts are a quick overview; update them when rows
 change. Features absent from the legacy game are ported as-is or recorded as
 post-migration work, not treated as migration blockers (ADR-0002).
 
