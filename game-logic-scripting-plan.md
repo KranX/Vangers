@@ -1325,6 +1325,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   выбор стадии выхода из игры (race town match, harvest сразу) и wait-end
   harvest при готовой dolly в первых четырёх мирах; `script_bunch_shadow`;
   uvsQuant-переходы остаются C++.
+- [x] `core::CultTownMatches`/`GameSoonMatches` + `universe/bunch.lua`:
+  совпадение города для game_soon/game_now (race/escave/spot);
+  `script_bunch_shadow`; поиск стадии и game_now side effects остаются C++.
 - [x] `core::ShopWeaponRestock`/`ShopAmmoRestockCount` + `universe/shop.lua`:
   автоматический ресток оружия (RND(3)) и патронов (4+RND(10));
   `script_shop_shadow`; добавление item-объектов остаётся C++.

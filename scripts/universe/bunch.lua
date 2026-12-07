@@ -306,6 +306,44 @@ function vangers.universe.bunch.add_cirt(param1, param2, stage_dolly_indices, ci
 	return total
 end
 
+-- Whether a race's town-begin entry matches the queried town. Harvests never
+-- match a town for game_soon/game_now.
+function vangers.universe.bunch.cult_town_matches(
+	is_race,
+	town_is_escave,
+	escave_matches,
+	spot_matches
+)
+	assert(type(is_race) == "boolean", "is_race must be a boolean")
+	assert(type(town_is_escave) == "boolean", "town_is_escave must be a boolean")
+	assert(type(escave_matches) == "boolean", "escave_matches must be a boolean")
+	assert(type(spot_matches) == "boolean", "spot_matches must be a boolean")
+	if not is_race then
+		return false
+	end
+	if town_is_escave then
+		return escave_matches
+	end
+	return spot_matches
+end
+
+-- uvsBunch::game_soon after the next-stage scan.
+function vangers.universe.bunch.game_soon_matches(
+	has_game,
+	is_race,
+	town_is_escave,
+	escave_matches,
+	spot_matches
+)
+	assert(type(has_game) == "boolean", "has_game must be a boolean")
+	return has_game and vangers.universe.bunch.cult_town_matches(
+		is_race,
+		town_is_escave,
+		escave_matches,
+		spot_matches
+	)
+end
+
 -- uvsBunch::game_exit. Returns 0 for the legacy early sentinel when the
 -- current dolly is not ready or its world is beyond the first four worlds.
 -- Otherwise scans stages after the current one, wrapping once: races need a

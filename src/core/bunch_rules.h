@@ -90,7 +90,6 @@ RealHunterDecision DecideRealHunter(
 	bool started,
 	bool has_start_goods
 );
-
 // uvsBunch::game_exit. The legacy early return is 0 when the current dolly is
 // not ready or its world is beyond the first four worlds. Otherwise scan
 // stages starting after the current one and wrapping once: races require the
@@ -146,6 +145,19 @@ int SelectGameWaitEndStage(
 	}
 	return -1;
 }
+
+// Whether a race's town-begin entry matches the queried town. Harvests never
+// match a town for game_soon/game_now.
+bool CultTownMatches(bool is_race, bool town_is_escave, bool escave_matches, bool spot_matches);
+
+// uvsBunch::game_soon after the next-stage scan: a race at the queried town.
+bool GameSoonMatches(
+	bool has_game,
+	bool is_race,
+	bool town_is_escave,
+	bool escave_matches,
+	bool spot_matches
+);
 
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every

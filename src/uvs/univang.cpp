@@ -5365,16 +5365,24 @@ int uvsBunch::game_soon(char *Pname) {
 	if (!pg)
 		return 0;
 
-	switch (pg->GameType) {
-	case UVS_GAME_TYPE::RACE:
-		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
-			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
-			return 1;
-		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
-			return 1;
-		break;
-	}
-	return 0;
+	const bool is_race = pg->GameType == UVS_GAME_TYPE::RACE;
+	const bool town_is_escave = pg->typeTownBeg == UVS_TOWN::ESCAVE;
+	bool escave_matches = false;
+	bool spot_matches = false;
+	if (town_is_escave)
+		escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
+	else
+		spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
+
+	return vangers::core::GameSoonMatches(
+			   true,
+			   is_race,
+			   town_is_escave,
+			   escave_matches,
+			   spot_matches
+		   )
+		? 1
+		: 0;
 }
 
 int uvsBunch::real_hunter_now(uvsVanger *pv) {
@@ -6010,11 +6018,19 @@ int uvsBunch::game_now(char *Pname, uvsCultGame *&Pg) {
 	const bool is_race = pg->GameType == UVS_GAME_TYPE::RACE;
 	bool town_match = false;
 	if (is_race) {
-		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
-			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
-			town_match = true;
-		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
-			town_match = true;
+		const bool town_is_escave = pg->typeTownBeg == UVS_TOWN::ESCAVE;
+		bool escave_matches = false;
+		bool spot_matches = false;
+		if (town_is_escave)
+			escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
+		else
+			spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
+		town_match = vangers::core::CultTownMatches(
+			true,
+			town_is_escave,
+			escave_matches,
+			spot_matches
+		);
 	}
 
 	if (!vangers::core::CanStartCultGame(

@@ -384,6 +384,8 @@ branch, not the desired end state.
 - bunch game exit and harvest wait-end stage selection shared by
   `core::SelectGameExitStage`/`SelectGameWaitEndStage` and
   `scripts/universe/bunch.lua`;
+- cult-game town matching for `game_soon`/`game_now` shared by
+  `core::CultTownMatches`/`GameSoonMatches` and the same Lua module;
 - escave mech-availability marks shared by `core::MechUsableForQuest` and
   `scripts/universe/world.lua`.
 

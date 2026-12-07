@@ -121,7 +121,14 @@ int main() {
 			"world, unavailable, has_game, is_race, town) end; "
 			"function bunch_wait_end(has_game, is_harvest, dolly_available, world, next_stage) "
 			"bunch_wait_stage = vangers.universe.bunch.game_wait_end_stage(has_game, "
-			"is_harvest, dolly_available, world, next_stage) end",
+			"is_harvest, dolly_available, world, next_stage) end "
+			"function bunch_town_match(is_race, town_is_escave, escave_matches, spot_matches) "
+			"bunch_town = vangers.universe.bunch.cult_town_matches("
+			"is_race, town_is_escave, escave_matches, spot_matches) and 1 or 0 end "
+			"function bunch_game_soon(has_game, is_race, town_is_escave, escave_matches, "
+			"spot_matches) bunch_soon = vangers.universe.bunch.game_soon_matches("
+			"has_game, is_race, town_is_escave, escave_matches, spot_matches) "
+			"and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -700,6 +707,61 @@ int main() {
 				}
 			}
 		}
+	}
+
+	for (int mask = 0; mask < 16; ++mask) {
+		const bool is_race = (mask & 1) != 0;
+		const bool town_is_escave = (mask & 2) != 0;
+		const bool escave_matches = (mask & 4) != 0;
+		const bool spot_matches = (mask & 8) != 0;
+		const bool expected = core::CultTownMatches(
+			is_race,
+			town_is_escave,
+			escave_matches,
+			spot_matches
+		);
+		const std::string call = "bunch_town_match(" +
+			std::string(is_race ? "true" : "false") + ", " +
+			(town_is_escave ? "true" : "false") + ", " +
+			(escave_matches ? "true" : "false") + ", " +
+			(spot_matches ? "true" : "false") + ")";
+		if (!Call(engine, call, &error)) {
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "bunch_town", &actual, &error)) {
+			continue;
+		}
+		Check((actual != 0.0) == expected, "cult town match " + call);
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		const bool has_game = (mask & 1) != 0;
+		const bool is_race = (mask & 2) != 0;
+		const bool town_is_escave = (mask & 4) != 0;
+		const bool escave_matches = (mask & 8) != 0;
+		const bool spot_matches = (mask & 16) != 0;
+		const bool expected = core::GameSoonMatches(
+			has_game,
+			is_race,
+			town_is_escave,
+			escave_matches,
+			spot_matches
+		);
+		const std::string call = "bunch_game_soon(" +
+			std::string(has_game ? "true" : "false") + ", " +
+			(is_race ? "true" : "false") + ", " +
+			(town_is_escave ? "true" : "false") + ", " +
+			(escave_matches ? "true" : "false") + ", " +
+			(spot_matches ? "true" : "false") + ")";
+		if (!Call(engine, call, &error)) {
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "bunch_soon", &actual, &error)) {
+			continue;
+		}
+		Check((actual != 0.0) == expected, "game soon match " + call);
 	}
 
 	engine.Shutdown();

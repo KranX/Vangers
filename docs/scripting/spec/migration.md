@@ -53,7 +53,7 @@ driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
-world item shadow rules, tabutask/cult-game, bunch game exit/wait-end, vanger
+world item shadow rules, tabutask/cult-game town match, bunch game exit/wait-end, vanger
 spot arrival, route and off-screen emu decisions, kill-static/race-start,
 rating, theft arrest/sell-move, device detach, gun fire/ammo gate and
 sensor/door shadow rules, dialog answer/variant/cell selection, grid flow, phrase

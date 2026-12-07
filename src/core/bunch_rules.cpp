@@ -58,6 +58,24 @@ bool CanStartCultGame(
 	return is_race && town_match;
 }
 
+bool CultTownMatches(bool is_race, bool town_is_escave, bool escave_matches, bool spot_matches) {
+	if (!is_race) {
+		return false;
+	}
+	return town_is_escave ? escave_matches : spot_matches;
+}
+
+bool GameSoonMatches(
+	bool has_game,
+	bool is_race,
+	bool town_is_escave,
+	bool escave_matches,
+	bool spot_matches
+) {
+	return has_game &&
+		CultTownMatches(is_race, town_is_escave, escave_matches, spot_matches);
+}
+
 RealHunterDecision DecideRealHunter(
 	bool dolly_unavailable,
 	bool has_game,
