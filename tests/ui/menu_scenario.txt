@@ -4,6 +4,7 @@ wait 2
 screenshot ${OUT}/main_menu.bmp
 dump ${OUT}/main_menu.txt
 focus 1
+wait 8
 dump ${OUT}/main_menu_focus.txt
 hover 100 110
 dump ${OUT}/main_menu_hover.txt

@@ -344,7 +344,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-06 | Live combat/item/device decisions | `[x]` | `VangerUnit::BulletCollision` and `DestroyCollision` route damage to Lua; projectile flight/collision stay C++ | Lua decides bullet/collision damage; C++ executes weapons, effects and collision | `script_live_decisions` | 5 |
 | INT-07 | Live dialogue decisions | `[x]` | `uvs/diagen.cpp` calls Lua `SelectDialogSpecialPhrase`; dialog data/render remains C++ | Lua selects special phrase/condition actions; C++ keeps dialog files, render and legacy fallback | `script_live_decisions` | 6 |
 | INT-08 | Live session/RTO decisions | `[x]` | `MainMenuRTO::Quant` asks Lua `PlanMainMenuExit` for quit/new-game; RTO loading/timing stays C++ | Lua returns the main-menu session decision; C++ keeps RTO timing, loading, video and transitions | `script_live_decisions` | 6 |
-| INT-09 | UI renderer consumes Lua/TOML screens | `[~]` | `LayoutUiRenderer` renders the main menu, options, graphics and save-slot list from `scripts/ui/layouts` over `ivMap`/`i_terrPutStr`; sound/controls sub-pages and multiplayer/credits hand off to legacy screens; selection animation is still pending | C++ widget renderer consumes every `scripts/ui/layouts` screen, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `script_ui_renderer`, `101_layout`, `102_ui_renderer`, live screenshot comparison | 6 |
+| INT-09 | UI renderer consumes Lua/TOML screens | `[~]` | `LayoutUiRenderer` renders the main menu, options, graphics and save-slot list from `scripts/ui/layouts` over `ivMap`/`i_terrPutStr`; sound/controls sub-pages and multiplayer/credits hand off to legacy screens; focused buttons rise from the legacy unselected height scale over seven frames | C++ widget renderer consumes every `scripts/ui/layouts` screen, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `script_ui_renderer`, `101_layout`, `102_ui_renderer`, live screenshot comparison | 6 |
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
 | INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
@@ -407,12 +407,12 @@ transport and platform CI remain open.
   movement/order and item/device/weapon commands, live replay hashes, script/
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
 - **partial:** layout UI renderer (`INT-09`) — main menu/options/graphics/save
-  slots are live from Lua/TOML with the original heightmap/font look; other
-  screens and selection animation still need porting; live UI harness
-  (`TEST-13`) — EN/RU main-menu/options/load-menu goldens, deterministic
-  fixture saves and hover/click/key paths through window scaling exist,
-  remaining screens pending; cross-platform smoke (`TEST-09`) and CI matrix
-  (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
+  slots are live from Lua/TOML with the original heightmap/font look and the
+  legacy focus-rise animation; other screens still need porting; live UI
+  harness (`TEST-13`) — EN/RU main-menu/options/load-menu goldens,
+  deterministic fixture saves and hover/click/key paths through window scaling
+  exist, remaining screens pending; cross-platform smoke (`TEST-09`) and CI
+  matrix (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
   on server choice; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —

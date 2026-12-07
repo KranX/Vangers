@@ -27,7 +27,9 @@ original 800×600 coordinates and uses:
 `LayoutUiRenderer` restores the heightmap with `put_map`, draws legacy global
 objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
 visually identical to the old one while its geometry and named actions come
-from TOML/Lua.
+from TOML/Lua. Selectable buttons rest at the legacy `I_UNSELECT_SCALE` (-255)
+and animate to 256 over seven frames when focused, matching the old
+`low_obj`/`rise_obj` height-scale change; labels always stay at full height.
 
 `Options screen II`, the graphics options and the save-slot list are also
 layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
@@ -117,8 +119,9 @@ resource directory is present.
   layouts. Shop, inventory, escave, parameters, dialogs, results,
   sound/controls and the multiplayer/credits pages still use
   legacy `iScreen`/`actint` drawing.
-- Selection animation is approximated by font scaling; the original
-  smooth/rise/hide sequence is not driven by the layout yet.
+- Selection rise uses the legacy height scale and a seven-frame linear step.
+  A focus change in the middle of an existing rise uses the fixed step instead
+  of recomputing the legacy delta from the current height.
 - The harness maps 800×600 layout coordinates through the current window scale
   before calling `Hover`/`HandleClick`, so the scaled and unscaled conversion
   paths share the same target.

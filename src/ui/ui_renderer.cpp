@@ -136,6 +136,7 @@ void LayoutUiRenderer::Stop() {
 	unnamed_save_label_ = "Unnamed save";
 	on_label_ = "ON";
 	off_label_ = "OFF";
+	button_scales_.clear();
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
@@ -173,6 +174,12 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	}
 	DecorateLabels();
 	RebuildFocus();
+	button_scales_.clear();
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind == "button") {
+			button_scales_[widget.id] = widget.id == focused_ ? 256 : -255;
+		}
+	}
 	return true;
 }
 
@@ -225,7 +232,28 @@ void LayoutUiRenderer::FocusNext(int delta) {
 		: static_cast<int>(std::distance(focus_order_.begin(), current));
 	const int count = static_cast<int>(focus_order_.size());
 	index = ((index + delta) % count + count) % count;
-	focused_ = focus_order_[static_cast<std::size_t>(index)];
+	SetFocus(focus_order_[static_cast<std::size_t>(index)]);
+}
+
+void LayoutUiRenderer::SetFocus(std::string id) {
+	if (focused_ == id) {
+		return;
+	}
+	focused_ = std::move(id);
+}
+
+void LayoutUiRenderer::AdvanceAnimations() {
+	// The legacy menu changes height scale over CHANGE_OBJ_TIME (~7 frames).
+	// Selectable text rests at I_UNSELECT_SCALE (-255) and rises to 256.
+	constexpr int kStep = 73;
+	for (auto &entry : button_scales_) {
+		const int target = entry.first == focused_ ? 256 : -255;
+		if (entry.second < target) {
+			entry.second = std::min(target, entry.second + kStep);
+		} else if (entry.second > target) {
+			entry.second = std::max(target, entry.second - kStep);
+		}
+	}
 }
 
 const script::UiWidgetModel *LayoutUiRenderer::FocusedWidget() const {
@@ -336,7 +364,7 @@ void LayoutUiRenderer::Hover(int x, int y) {
 	}
 	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 		focus_order_.end()) {
-		focused_ = widget->id;
+		SetFocus(widget->id);
 	}
 }
 
@@ -349,7 +377,7 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	}
 	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 		focus_order_.end()) {
-		focused_ = widget->id;
+		SetFocus(widget->id);
 	}
 	if (widget->kind == "list") {
 		if (widget->h <= 0) {
@@ -716,6 +744,7 @@ void LayoutUiRenderer::RestoreBackground() {
 }
 
 void LayoutUiRenderer::Render() {
+	AdvanceAnimations();
 	RestoreBackground();
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
 	// the first operation means Lua/TOML only place widgets over the existing
@@ -757,8 +786,15 @@ void LayoutUiRenderer::Render() {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int terrain = widget.terrain >= 0 ? widget.terrain : -1;
 		const int level = widget.level >= 0 ? widget.level : 150;
-		const int scale = (widget.scale > 0 ? widget.scale : 256) +
-			(focused ? 32 : 0);
+		int scale = widget.scale > 0 ? widget.scale : 256;
+		if (widget.kind == "button") {
+			// Legacy selectable objects rest engraved in the terrain
+			// (I_UNSELECT_SCALE) and rise to full height when focused.
+			const auto animation = button_scales_.find(widget.id);
+			scale = animation != button_scales_.end()
+				? animation->second
+				: (focused ? 256 : -255);
+		}
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int text_width = iStrLen(
 			reinterpret_cast<unsigned char *>(
@@ -766,7 +802,7 @@ void LayoutUiRenderer::Render() {
 			),
 			font,
 			space
-		) * scale / 256;
+		);
 		int text_x = x + widget.align_offs;
 		if (widget.align == "center") {
 			text_x = x + (w - text_width) / 2 + widget.align_offs;
@@ -869,7 +905,7 @@ void LayoutUiRenderer::RenderList(
 			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
 			font,
 			space
-		) * scale / 256;
+		);
 		int text_x = x + widget.align_offs;
 		if (widget.align == "center") {
 			text_x = x + (w - text_width) / 2 + widget.align_offs;
@@ -957,10 +993,17 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			font,
 			space
 		);
+		int scale = widget.scale > 0 ? widget.scale : 256;
+		if (widget.kind == "button") {
+			const auto animation = button_scales_.find(widget.id);
+			if (animation != button_scales_.end()) {
+				scale = animation->second;
+			}
+		}
 		out << "widget=" << widget.id << ',' << widget.kind << ',' << widget.x
 			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
 			<< widget.label << ',' << widget.action << ",font=" << font
-			<< ",width=" << width << '\n';
+			<< ",width=" << width << ",scale=" << scale << '\n';
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
 		out << "slot=" << index << ','

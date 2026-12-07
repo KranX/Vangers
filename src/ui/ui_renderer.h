@@ -4,6 +4,7 @@
 #include "script/ui_model.h"
 
 #include <array>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,7 +59,9 @@ class LayoutUiRenderer {
   private:
 	bool LoadScreen(std::string_view name, std::string *error);
 	void RebuildFocus();
+	void SetFocus(std::string id);
 	void FocusNext(int delta);
+	void AdvanceAnimations();
 	const script::UiWidgetModel *FocusedWidget() const;
 	const script::UiWidgetModel *HitTest(int x, int y) const;
 	void PollInput();
@@ -100,6 +103,7 @@ class LayoutUiRenderer {
 	int load_slot_ = -1;
 	int last_wheel_ = 0;
 	bool active_ = false;
+	std::map<std::string, int> button_scales_;
 	std::vector<unsigned char> background_heights_;
 	std::vector<unsigned char> background_colors_;
 	bool has_background_ = false;

@@ -147,6 +147,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $focus 'focus=load_game')) {
         throw "focus did not move to load_game ($mode)"
     }
+    if (-not (Test-ContainsAscii $focus 'scale=-255')) {
+        throw "focus animation ($mode) did not lower the old item"
+    }
+    if (-not (Test-ContainsAscii $focus 'scale=256')) {
+        throw "focus animation ($mode) did not raise the new item"
+    }
     if (-not (Test-ContainsAscii $hover 'focus=load_game')) {
         throw "hover did not focus load_game ($mode)"
     }
