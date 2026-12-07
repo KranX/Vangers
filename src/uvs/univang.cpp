@@ -11676,46 +11676,31 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 	for (i = 0; i < MAX_TABUTASK; i++) {
 		if (TabuTable[i]->status == UVS_TABUTASK_STATUS::ACTIVE) {
 			switch (TabuTable[i]->target) {
-			case UVS_TARGET::VANGER:
-				if (TabuTable[i]->Ptarget == ((uvsTarget *)pv)) {
-					switch (TabuTable[i]->work_on_target) {
-					case UVS_TABUTASK_WORK::GO_OUT:
-						if (how == uvsVANGER_ARRIVAL) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
-						} else {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
+			case UVS_TARGET::VANGER: {
+				const vangers::core::TabutaskVangerDecision decision =
+					vangers::core::DecideTabutaskVangerWork(
+						static_cast<vangers::core::TabutaskVangerWork>(
+							TabuTable[i]->work_on_target
+						),
+						static_cast<vangers::core::TabutaskHow>(how),
+						TabuTable[i]->Ptarget == ((uvsTarget *)pv)
+					);
+				if (decision.matched) {
+					if (decision.bad)
+						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
+					if (decision.good)
+						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
+					if (decision.sleep)
+						TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
+					if (decision.ok)
+						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
+					if (decision.update_town)
+						uvsChangeTownTabuTask(i);
+					if (decision.bunch_slave)
 						pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-						//						TabuTable[i]  -> status =
-						// UVS_TABUTASK_STATUS::SLEEP;
-						break;
-					case UVS_TABUTASK_WORK::KILL:
-						if (how == uvsVANGER_FAILED || how == uvsVANGER_KILLED) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
-						break;
-					case UVS_TABUTASK_WORK::DEFENSE:
-						if (how == uvsVANGER_ARRIVAL) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
-						} else {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							uvsChangeTownTabuTask(i);
-						}
-						pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-						//						TabuTable[i]  -> status =
-						// UVS_TABUTASK_STATUS::SLEEP;
-						break;
-					} //  end switch
-				} //  end if
+				}
 				break;
+			}
 			case UVS_TARGET::VANGERS:
 				if (how == uvsVANGER_KILLED) {
 					switch (TabuTable[i]->work_on_target) {

@@ -124,6 +124,36 @@ bool TabuDeliveryComplete(
 // Selling a tabutask item erases the task and clamps luck at zero.
 int TabuTaskSaleLuck(int luck);
 
+// Legacy UVS_TABUTASK_WORK values used by the VANGER target branch.
+enum class TabutaskVangerWork {
+	Kill = 0,
+	Defense = 1,
+	GoOut = 2,
+};
+
+// Legacy uvsVANGER_* reason values.
+enum class TabutaskHow {
+	Arrival = 0,
+	Failed = 1,
+	Killed = 2,
+};
+
+struct TabutaskVangerDecision {
+	bool matched = false;
+	bool bad = false;
+	bool sleep = false;
+	bool good = false;
+	bool ok = false;
+	bool update_town = false;
+	bool bunch_slave = false;
+};
+
+TabutaskVangerDecision DecideTabutaskVangerWork(
+	TabutaskVangerWork work,
+	TabutaskHow how,
+	bool target_matches
+);
+
 // SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 

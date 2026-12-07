@@ -309,8 +309,9 @@ branch, not the desired end state.
   restock shared by `core/shop_rules`, `core/world_item_rules`,
   `scripts/universe/shop.lua` and `scripts/universe/world_items.lua`;
 - tabutask kill/shot/race matchers, delivery completion, sale luck, counters,
-  harvest/race finish placement and cult-game reward helpers shared by
-  `core/quest_rules` and `scripts/universe/quests.lua`;
+  harvest/race finish placement, VANGER-target status transitions and
+  cult-game reward helpers shared by `core/quest_rules` and
+  `scripts/universe/quests.lua`;
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;

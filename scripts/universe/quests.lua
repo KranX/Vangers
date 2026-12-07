@@ -370,3 +370,65 @@ function quests.harvest_finish(place, total, first, luck, all, is_lampasso, is_o
 	end
 	return result
 end
+
+quests.vanger_work = {
+	kill = 0,
+	defense = 1,
+	go_out = 2,
+}
+
+quests.how = {
+	arrival = 0,
+	failed = 1,
+	killed = 2,
+}
+
+-- VANGER-target tabutask transitions. The caller applies matched flags to the
+-- task status/town counters and the vanger shape.
+function quests.tabutask_vanger(work, how, target_matches)
+	assert(math.type(work) == "integer", "work must be an integer")
+	assert(math.type(how) == "integer", "how must be an integer")
+	assert(type(target_matches) == "boolean", "target_matches must be a boolean")
+	local decision = {
+		matched = false,
+		bad = false,
+		sleep = false,
+		good = false,
+		ok = false,
+		update_town = false,
+		bunch_slave = false,
+	}
+	if not target_matches then
+		return decision
+	end
+	decision.matched = true
+	if work == quests.vanger_work.go_out then
+		if how == quests.how.arrival then
+			decision.bad = true
+			decision.sleep = true
+		else
+			decision.good = true
+			decision.ok = true
+			decision.update_town = true
+		end
+		decision.bunch_slave = true
+	elseif work == quests.vanger_work.kill then
+		if how == quests.how.failed or how == quests.how.killed then
+			decision.good = true
+			decision.ok = true
+			decision.update_town = true
+			decision.bunch_slave = true
+		end
+	elseif work == quests.vanger_work.defense then
+		if how == quests.how.arrival then
+			decision.bad = true
+			decision.sleep = true
+		else
+			decision.good = true
+			decision.ok = true
+			decision.update_town = true
+		end
+		decision.bunch_slave = true
+	end
+	return decision
+end

@@ -219,6 +219,51 @@ int TabuTaskSaleLuck(int luck) {
 	return luck < 0 ? 0 : luck;
 }
 
+TabutaskVangerDecision DecideTabutaskVangerWork(
+	TabutaskVangerWork work,
+	TabutaskHow how,
+	bool target_matches
+) {
+	TabutaskVangerDecision decision;
+	if (!target_matches) {
+		return decision;
+	}
+	decision.matched = true;
+	switch (work) {
+	case TabutaskVangerWork::GoOut:
+		if (how == TabutaskHow::Arrival) {
+			decision.bad = true;
+			decision.sleep = true;
+		} else {
+			decision.good = true;
+			decision.ok = true;
+			decision.update_town = true;
+		}
+		decision.bunch_slave = true;
+		break;
+	case TabutaskVangerWork::Kill:
+		if (how == TabutaskHow::Failed || how == TabutaskHow::Killed) {
+			decision.good = true;
+			decision.ok = true;
+			decision.update_town = true;
+			decision.bunch_slave = true;
+		}
+		break;
+	case TabutaskVangerWork::Defense:
+		if (how == TabutaskHow::Arrival) {
+			decision.bad = true;
+			decision.sleep = true;
+		} else {
+			decision.good = true;
+			decision.ok = true;
+			decision.update_town = true;
+		}
+		decision.bunch_slave = true;
+		break;
+	}
+	return decision;
+}
+
 bool ShotFlagsMatch(int need_flags, int kron_flags) {
 	constexpr int kWeaponGroup = 0x0000000F;
 	constexpr int kMechGroup = 0x000000F0;

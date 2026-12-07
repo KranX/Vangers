@@ -102,6 +102,21 @@ int main() {
 		"tabu status constants"
 	);
 
+	Check(
+		engine.LoadString(
+			"function quest_vanger(work, how, matches) "
+			"local d = vangers.universe.quests.tabutask_vanger(work, how, matches) "
+			"quest_matched = d.matched and 1 or 0 quest_bad = d.bad and 1 or 0 "
+			"quest_sleep = d.sleep and 1 or 0 quest_good = d.good and 1 or 0 "
+			"quest_ok = d.ok and 1 or 0 quest_town = d.update_town and 1 or 0 "
+			"quest_slave = d.bunch_slave and 1 or 0 end",
+			"quest vanger wrapper",
+			&error
+		),
+		"define quest vanger wrapper",
+		error
+	);
+
 	const bool booleans[] = {false, true};
 	const int colors[] = {-1, 0, 1, 2, 3};
 	const int worlds[] = {0, 1, 2};
@@ -675,6 +690,56 @@ int main() {
 			),
 			"tabutask sale luck shadow " + Integer(luck)
 		);
+	}
+
+	for (int work = 0; work <= 2; ++work) {
+		for (int how = 0; how <= 2; ++how) {
+			for (bool matches : booleans) {
+				const core::TabutaskVangerDecision expected =
+					core::DecideTabutaskVangerWork(
+						static_cast<core::TabutaskVangerWork>(work),
+						static_cast<core::TabutaskHow>(how),
+						matches
+					);
+				const std::string call = "quest_vanger(" + Integer(work) + ", " +
+					Integer(how) + ", " + (matches ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "quest vanger", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				const char *fields[] = {
+					"quest_matched",
+					"quest_bad",
+					"quest_sleep",
+					"quest_good",
+					"quest_ok",
+					"quest_town",
+					"quest_slave",
+				};
+				const bool expected_values[] = {
+					expected.matched,
+					expected.bad,
+					expected.sleep,
+					expected.good,
+					expected.ok,
+					expected.update_town,
+					expected.bunch_slave,
+				};
+				bool ok = true;
+				for (int field = 0; field < 7; ++field) {
+					double actual = 0;
+					if (!engine.EvaluateNumber(fields[field], &actual, &error)) {
+						ok = false;
+						break;
+					}
+					if ((actual != 0.0) != expected_values[field]) {
+						ok = false;
+						break;
+					}
+				}
+				Check(ok, "tabutask vanger shadow " + call);
+			}
+		}
 	}
 
 	engine.Shutdown();

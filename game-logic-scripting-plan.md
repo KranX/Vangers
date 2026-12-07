@@ -1293,6 +1293,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ApplyTabutaskLuck` + `rules/economy.lua`: luck-изменение при
   BAD/GOOD статусе табутаска с клампом 0..100; `script_reward_shadow`;
   остальной quest/reward flow остаётся C++.
+- [x] `core::DecideTabutaskVangerWork` + `universe/quests.lua`: BAD/SLEEP,
+  GOOD/OK, town и bunch-slave переходы для VANGER-цели по work/how;
+  `script_quest_shadow`; остальные tabutask targets остаются C++.
 - [x] `core::BunchCirtDecay` + `universe/bunch.lua`: halving cirt-очереди
   неактивных стадий по `counter % time`; `script_bunch_shadow`; остальные
   bunch callbacks остаются C++.
