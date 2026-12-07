@@ -1383,6 +1383,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   (tabutask free, bunch-slave RND(2) list, caravan RND(10) sell move, ranger
   update, thief RND(10) sell treasure, gamer dominance); `script_vanger_shadow`;
   item/shop-вызовы остаются C++.
+- [x] `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld` +
+  `universe/vanger.lua`: подготовка goNewEscave (killer→caravan RND(10)),
+  same-world/route/wait для killer и выбор мира после destroy;
+  `script_vanger_shadow`; buildWay/order/items остаются C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.

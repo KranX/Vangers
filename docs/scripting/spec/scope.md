@@ -451,7 +451,10 @@ branch, not the desired end state.
   and `scripts/universe/vanger.lua`;
 - the spot-arrival branch plan shared by `core::PlanSpotArrival` and
   `scripts/universe/vanger.lua` (tabutask free, bunch-slave list roll, caravan
-  sell-move roll, ranger refresh, thief sell-treasure roll, gamer visit).
+  sell-move roll, ranger refresh, thief sell-treasure roll, gamer visit);
+- new-escave preparation, killer approach and respawn-world selection shared by
+  `core::PlanNewEscave`/`DecideKillerApproach`/`ChooseRespawnWorld` and
+  `scripts/universe/vanger.lua`.
 
 **Missing:**
 

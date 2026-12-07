@@ -342,3 +342,60 @@ function vanger.spot_arrival(shape, first_visit)
 	end
 	return plan
 end
+
+-- uvsVanger::goNewEscave preparation branches: thieves and tabutasks only add
+-- their inventory; other shapes try the killer role and fall back to a caravan
+-- on RND(10)==0. The caller keeps the exact roll order.
+function vanger.new_escave_plan(shape)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	local plan = {
+		add_inventory = false,
+		try_killer = false,
+		try_caravan_on_killer_failure = false,
+	}
+	if shape == vanger.shape.thief or shape == vanger.shape.tabutask then
+		plan.add_inventory = true
+	else
+		plan.try_killer = true
+		plan.try_caravan_on_killer_failure = true
+	end
+	return plan
+end
+
+vanger.killer_approach_action = {
+	same_world = "same_world",
+	route = "route",
+	wait = "wait",
+}
+
+-- uvsVanger::go_to_GAMER approach: same world uses a direct VANGER order;
+-- otherwise only main-world targets get a route, and the rest wait.
+function vanger.killer_approach(same_world, target_main_world)
+	assert(type(same_world) == "boolean", "same_world must be a boolean")
+	assert(type(target_main_world) == "boolean", "target_main_world must be a boolean")
+	if same_world then
+		return vanger.killer_approach_action.same_world
+	end
+	if target_main_world then
+		return vanger.killer_approach_action.route
+	end
+	return vanger.killer_approach_action.wait
+end
+
+-- uvsVanger::destroy respawn world. roll3 is in [0, 2]; if that bunch is
+-- unavailable, the first available of worlds 0..2 is used, keeping the rolled
+-- world when all three are unavailable.
+function vanger.respawn_world(roll3, unavailable)
+	assert(math.type(roll3) == "integer", "roll3 must be an integer")
+	assert(roll3 >= 0 and roll3 <= 2, "roll3 must be in [0, 2]")
+	assert(type(unavailable) == "table", "unavailable must be a table")
+	if not unavailable[roll3 + 1] then
+		return roll3
+	end
+	for i = 1, 3 do
+		if not unavailable[i] then
+			return i - 1
+		end
+	end
+	return roll3
+end

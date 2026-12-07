@@ -170,6 +170,38 @@ struct SpotArrivalPlan {
 
 SpotArrivalPlan PlanSpotArrival(int shape, bool first_visit);
 
+// uvsVanger::goNewEscave preparation branches. Thieves and tabutasks only add
+// their inventory; other shapes try the killer role and fall back to a caravan
+// on RND(10)==0. The caller keeps the exact roll order and the final killer
+// early return.
+struct NewEscavePlan {
+	bool add_inventory = false;
+	bool try_killer = false;
+	bool try_caravan_on_killer_failure = false;
+};
+
+NewEscavePlan PlanNewEscave(int shape);
+
+// uvsVanger::go_to_GAMER approach. Same world uses a direct VANGER order;
+// otherwise only main-world targets get a route, and the rest wait.
+enum class KillerApproach {
+	SameWorld,
+	Route,
+	Wait,
+};
+
+KillerApproach DecideKillerApproach(bool same_world, bool target_main_world);
+
+// uvsVanger::destroy respawn world. `roll3` is the legacy RND(3) value in
+// [0, 2]; if that bunch is unavailable, the first available of worlds 0..2 is
+// used, keeping the rolled world when all three are unavailable.
+int ChooseRespawnWorld(
+	int roll3,
+	bool world0_unavailable,
+	bool world1_unavailable,
+	bool world2_unavailable
+);
+
 // Jump into a world whose color stage is unavailable: reassign the mech color
 // to 3 and turn bunch slaves into rangers, except player slaves.
 struct JumpColorDecision {

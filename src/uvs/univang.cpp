@@ -6983,11 +6983,15 @@ void uvsVanger::prepare_caravan(void) {
 }
 
 void uvsVanger::goNewEscave(void) {
-	if (shape != UVS_VANGER_SHAPE::THIEF && shape != UVS_VANGER_SHAPE::TABUTASK) {
-		if (!prepare_killer() && !RND(10))
-			prepare_caravan();
-	} else {
+	const vangers::core::NewEscavePlan plan = vangers::core::PlanNewEscave(shape);
+	if (plan.add_inventory) {
 		addInventory();
+	}
+	if (plan.try_killer) {
+		const bool killer = prepare_killer() != 0;
+		if (!killer && plan.try_caravan_on_killer_failure && !RND(10)) {
+			prepare_caravan();
+		}
 	}
 
 	if (shape == UVS_VANGER_SHAPE::KILLER)
@@ -8031,16 +8035,13 @@ void uvsVanger::destroy(int how) {
 	status = UVS_VANGER_STATUS::ESCAVE_SLEEPING; // состояние движения
 	shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;		 // принадлежность "души"
 
-	Pworld = WorldTable[RND(3)];
-
-	if (Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE) {
-		for (i = 0; i < 3; i++) {
-			if (WorldTable[i]->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) {
-				Pworld = WorldTable[i];
-				break;
-			} //  end if
-		} //  end for
-	} //  end if
+	const int respawn_roll = RND(3);
+	Pworld = WorldTable[vangers::core::ChooseRespawnWorld(
+		respawn_roll,
+		WorldTable[0]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		WorldTable[1]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		WorldTable[2]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
+	)];
 
 	Pescave = Pworld->escT[0];
 	Pmechos->color = Pescave->Pbunch->biosNindex;
@@ -8090,7 +8091,11 @@ void uvsVanger::emuStep(void) {
 void uvsVanger::go_to_GAMER(void) {
 	shape = UVS_VANGER_SHAPE::KILLER;
 
-	if (Pworld == Gamer->Pworld) {
+	uvsWorld *toW = Gamer->Pworld;
+	const vangers::core::KillerApproach approach =
+		vangers::core::DecideKillerApproach(Pworld == toW, toW->gIndex < MAIN_WORLD_MAX);
+
+	if (approach == vangers::core::KillerApproach::SameWorld) {
 		uvsOrder *ord;
 		ord = orderT;
 		ord->type = UVS_ORDER::MOVING;
@@ -8098,31 +8103,26 @@ void uvsVanger::go_to_GAMER(void) {
 		ord->target = UVS_TARGET::VANGER;
 		ord->Ptarget = (uvsTarget *)(Gamer);
 		status = UVS_VANGER_STATUS::MOVEMENT;
-	} else {
+	} else if (approach == vangers::core::KillerApproach::Route) {
 		uvsWorld *fromW = Pworld;
-		uvsWorld *toW = Gamer->Pworld;
 		int offset;
 		uvsOrder *ord;
 
-		if (toW->gIndex < MAIN_WORLD_MAX) {
-			offset = buildWay(fromW, toW);
+		offset = buildWay(fromW, toW);
 
-			ord = orderT + offset;
-			ord->type = UVS_ORDER::MOVING;
-			ord->event = UVS_EVENT::GO_KILL;
-			ord->target = UVS_TARGET::VANGER;
-			ord->Ptarget = (uvsTarget *)(Gamer);
-			status = UVS_VANGER_STATUS::MOVEMENT;
-		} else {
-			ord = orderT;
-			ord->type = UVS_ORDER::MOVING;
-			ord->event = UVS_EVENT::GO_KILL;
-			ord->target = UVS_TARGET::VANGER;
-			ord->Ptarget = (uvsTarget *)(Gamer);
-			status = UVS_VANGER_STATUS::WAIT_GAMER;
-		}
-		// if ( !toW -> escT[0] )
-		//	ErrH.Abort("");
+		ord = orderT + offset;
+		ord->type = UVS_ORDER::MOVING;
+		ord->event = UVS_EVENT::GO_KILL;
+		ord->target = UVS_TARGET::VANGER;
+		ord->Ptarget = (uvsTarget *)(Gamer);
+		status = UVS_VANGER_STATUS::MOVEMENT;
+	} else {
+		uvsOrder *ord = orderT;
+		ord->type = UVS_ORDER::MOVING;
+		ord->event = UVS_EVENT::GO_KILL;
+		ord->target = UVS_TARGET::VANGER;
+		ord->Ptarget = (uvsTarget *)(Gamer);
+		status = UVS_VANGER_STATUS::WAIT_GAMER;
 	}
 }
 

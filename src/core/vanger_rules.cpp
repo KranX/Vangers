@@ -187,6 +187,46 @@ SpotArrivalPlan PlanSpotArrival(int shape, bool first_visit) {
 	return plan;
 }
 
+NewEscavePlan PlanNewEscave(int shape) {
+	NewEscavePlan plan;
+	if (shape == VangerShapeThief || shape == VangerShapeTabutask) {
+		plan.add_inventory = true;
+	} else {
+		plan.try_killer = true;
+		plan.try_caravan_on_killer_failure = true;
+	}
+	return plan;
+}
+
+KillerApproach DecideKillerApproach(bool same_world, bool target_main_world) {
+	if (same_world) {
+		return KillerApproach::SameWorld;
+	}
+	return target_main_world ? KillerApproach::Route : KillerApproach::Wait;
+}
+
+int ChooseRespawnWorld(
+	int roll3,
+	bool world0_unavailable,
+	bool world1_unavailable,
+	bool world2_unavailable
+) {
+	const bool unavailable[3] = {
+		world0_unavailable,
+		world1_unavailable,
+		world2_unavailable,
+	};
+	if (!unavailable[roll3]) {
+		return roll3;
+	}
+	for (int i = 0; i < 3; ++i) {
+		if (!unavailable[i]) {
+			return i;
+		}
+	}
+	return roll3;
+}
+
 JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape) {
 	JumpColorDecision decision;
 	decision.color = color;

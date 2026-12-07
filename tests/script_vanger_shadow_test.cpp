@@ -201,6 +201,19 @@ const char *SpotArrivalName(vangers::core::SpotArrivalAction action) {
 	return "?";
 }
 
+const char *KillerApproachName(vangers::core::KillerApproach approach) {
+	using vangers::core::KillerApproach;
+	switch (approach) {
+	case KillerApproach::SameWorld:
+		return "same_world";
+	case KillerApproach::Route:
+		return "route";
+	case KillerApproach::Wait:
+		return "wait";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -250,7 +263,18 @@ int main() {
 			"vanger_arrival_roll_update = p.roll_update_list and 1 or 0 "
 			"vanger_arrival_roll_move = p.roll_sell_move and 1 or 0 "
 			"vanger_arrival_roll_treasure = p.roll_sell_treasure and 1 or 0 "
-			"vanger_arrival_first = p.gamer_first_visit and 1 or 0 end",
+			"vanger_arrival_first = p.gamer_first_visit and 1 or 0 end "
+			"function vanger_new_escave(shape) "
+			"local p = vangers.universe.vanger.new_escave_plan(shape) "
+			"vanger_escave_inventory = p.add_inventory and 1 or 0 "
+			"vanger_escave_killer = p.try_killer and 1 or 0 "
+			"vanger_escave_caravan = p.try_caravan_on_killer_failure and 1 or 0 end "
+			"function vanger_killer_approach(same_world, target_main_world) "
+			"vanger_approach = vangers.universe.vanger.killer_approach("
+			"same_world, target_main_world) end "
+			"function vanger_respawn(roll3, u0, u1, u2) "
+			"vanger_respawn_index = vangers.universe.vanger.respawn_world("
+			"roll3, {u0, u1, u2}) end",
 			"vanger wrapper",
 			&error
 		),
@@ -509,6 +533,80 @@ int main() {
 					(roll_treasure != 0.0) == expected.roll_sell_treasure &&
 					(first != 0.0) == expected.gamer_first_visit,
 				"spot arrival shadow " + call
+			);
+		}
+	}
+
+	for (int shape = -1; shape <= 11; ++shape) {
+		const core::NewEscavePlan expected = core::PlanNewEscave(shape);
+		const std::string call = "vanger_new_escave(" + std::to_string(shape) + ")";
+		if (!engine.LoadString(call, "vanger new escave", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double inventory = 0;
+		double killer = 0;
+		double caravan = 0;
+		if (!Eval(engine, "vanger_escave_inventory", &inventory, &error) ||
+			!Eval(engine, "vanger_escave_killer", &killer, &error) ||
+			!Eval(engine, "vanger_escave_caravan", &caravan, &error)) {
+			continue;
+		}
+		Check(
+			(inventory != 0.0) == expected.add_inventory &&
+				(killer != 0.0) == expected.try_killer &&
+				(caravan != 0.0) == expected.try_caravan_on_killer_failure,
+			"new escave shadow " + call
+		);
+	}
+
+	for (bool same_world : {false, true}) {
+		for (bool main_world : {false, true}) {
+			const core::KillerApproach expected =
+				core::DecideKillerApproach(same_world, main_world);
+			const std::string call = "vanger_killer_approach(" +
+				std::string(same_world ? "true" : "false") + ", " +
+				(main_world ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger killer approach", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(
+					engine,
+					"(vanger_approach == '" +
+						std::string(KillerApproachName(expected)) + "' and 1 or 0)",
+					&actual,
+					&error
+				)) {
+				continue;
+			}
+			Check(actual == 1.0, "killer approach shadow " + call);
+		}
+	}
+
+	for (int roll3 = 0; roll3 <= 2; ++roll3) {
+		for (int mask = 0; mask < 8; ++mask) {
+			const bool u0 = (mask & 1) != 0;
+			const bool u1 = (mask & 2) != 0;
+			const bool u2 = (mask & 4) != 0;
+			const int expected = core::ChooseRespawnWorld(roll3, u0, u1, u2);
+			const std::string call = "vanger_respawn(" + std::to_string(roll3) + ", " +
+				(u0 ? "true" : "false") + ", " + (u1 ? "true" : "false") + ", " +
+				(u2 ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger respawn", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "vanger_respawn_index", &actual, &error)) {
+				continue;
+			}
+			Check(
+				actual == static_cast<double>(expected),
+				"respawn world shadow " + call,
+				std::to_string(static_cast<int>(actual)) + " != " +
+					std::to_string(expected)
 			);
 		}
 	}
