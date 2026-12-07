@@ -66,6 +66,8 @@ the original art and behavior until the corresponding layout is migrated.
   the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
 - Selection animation is approximated by font scaling; the original
   smooth/rise/hide sequence is not driven by the layout yet.
+- The layout text catalog is English-only. Russian needs `text_ru`, `lang()`
+  selection, UTF-8→CP866 conversion and EN/RU centering checks (`UI-15`).
 - Mouse coordinate conversion is implemented for the scaled 800×600 source but
-  still needs an automated click test.
+  still needs a deterministic live harness and golden screenshots (`TEST-13`).
 - `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

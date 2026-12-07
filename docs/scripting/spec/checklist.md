@@ -9,7 +9,7 @@ phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the layout UI renderer, MSYS2 UCRT64 and
 MSVC/Ninja both pass the full `ctest` suite (85/85). Snapshot:
-189 done / 3 partial / 5 planned / 11 out feature rows, plus 8 `MIG-*`
+189 done / 3 partial / 7 planned / 11 out feature rows, plus 8 `MIG-*`
 inventory rows.
 
 ## How to read and update this checklist
@@ -200,6 +200,7 @@ Rules:
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
 | UI-13 | UI tests and reference screenshots | `[x]` | none | headless per-screen action tests plus deterministic textual reference snapshots (`ui/snapshot.lua`) | `script_lua_rules` (`96_ui_screens`, `97_ui_snapshots`) | 6 |
 | UI-14 | Remove old screen DSL and compiler | `[ ]` | `iscreen` VM/compiler | Legacy removal | planned | 6/7 |
+| UI-15 | Bilingual layout text (English/Russian) | `[ ]` | `scripts/ui/text.lua` is English-only; `i_terrPutStr` expects CP866; `lang()` is ignored by the layout renderer | `text_en`/`text_ru` catalogs selected by `lang()`, UTF-8→CP866 conversion (or CP866 catalogs), language-aware labels and centering, EN/RU reference screenshots | `script_ui_renderer` (en/ru), live screenshots in both languages | 6 |
 
 ## J. Session flow and RTO
 
@@ -289,6 +290,7 @@ Rules:
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
+| TEST-13 | Live UI harness and golden screenshots | `[ ]` | manual window capture, injected mouse/keyboard, no reference store | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` live smoke | 6/7 |
 
 ## Q. Out of scope
 
@@ -369,8 +371,8 @@ C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **189 done**, **3 partial**, **5
-planned** and **11 out-of-scope** rows (208 rows total; the legend is not
+At the snapshot date the feature table has **189 done**, **3 partial**, **7
+planned** and **11 out-of-scope** rows (210 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
@@ -409,8 +411,10 @@ transport and platform CI remain open.
   (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
-  on server choice; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
-  blocked on the remaining `INT-09` screens;
+  on server choice; bilingual layout text (`UI-15`) — EN/RU catalogs, `lang()`
+  and CP866 conversion; live UI harness/golden screenshots (`TEST-13`);
+  UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) — blocked on the
+  remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   the layout UI renderer covers the main menu; remaining screens and network
