@@ -1,6 +1,8 @@
 #ifndef VANGERS_CORE_VANGER_RULES_H
 #define VANGERS_CORE_VANGER_RULES_H
 
+#include "reward_rules.h"
+
 namespace vangers::core {
 
 // Mirrors the legacy UVS_EVENT codes handled by uvsVanger::Event.
@@ -143,6 +145,16 @@ enum class TabutaskSleepAction {
 };
 
 TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero);
+
+// Jump into a world whose color stage is unavailable: reassign the mech color
+// to 3 and turn bunch slaves into rangers, except player slaves.
+struct JumpColorDecision {
+	bool reassign = false;
+	int color = 0;
+	int shape = 0;
+};
+
+JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape);
 
 } // namespace vangers::core
 

@@ -148,4 +148,18 @@ TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero) {
 	return roll_zero ? TabutaskSleepAction::GoFromEscave : TabutaskSleepAction::GoNewEscave;
 }
 
+JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape) {
+	JumpColorDecision decision;
+	decision.color = color;
+	decision.shape = shape;
+	if (color < 3 && color_world_unable && shape != VangerShapeGamerSlave) {
+		decision.reassign = true;
+		decision.color = 3;
+		if (shape == VangerShapeBunchSlave) {
+			decision.shape = VangerShapeRanger;
+		}
+	}
+	return decision;
+}
+
 } // namespace vangers::core

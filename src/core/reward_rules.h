@@ -6,10 +6,16 @@ namespace vangers::core {
 // Ranger promotion threshold and the legacy shape values touched by rating.
 constexpr int kRangerMax = 15;
 enum VangerShape : int {
+	VangerShapeGamer = 1,
 	VangerShapeBunchSlave = 2,
+	VangerShapeAssasin = 3,
 	VangerShapeRanger = 4,
 	VangerShapeThief = 5,
+	VangerShapeKiller = 6,
 	VangerShapeCaravan = 7,
+	VangerShapeGamerSlave = 8,
+	VangerShapeTabutask = 9,
+	VangerShapeNetwork = 10,
 };
 
 struct RatingResult {

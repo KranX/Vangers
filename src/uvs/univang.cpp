@@ -7094,12 +7094,14 @@ int uvsVanger::makeJump(void) {
 			return 0;
 		uvsCheckVangerTabuTask(this, uvsVANGER_ARRIVAL);
 
-		if (Pmechos->color < 3 &&
-			WorldTable[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE &&
-			shape != UVS_VANGER_SHAPE::GAMER_SLAVE) {
-			Pmechos->color = 3;
-			if (shape == UVS_VANGER_SHAPE::BUNCH_SLAVE)
-				shape = UVS_VANGER_SHAPE::RANGER;
+		const bool color_world_unable =
+			Pmechos->color < 3 &&
+			WorldTable[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+		const vangers::core::JumpColorDecision jump_color =
+			vangers::core::DecideJumpColor(Pmechos->color, color_world_unable, shape);
+		if (jump_color.reassign) {
+			Pmechos->color = jump_color.color;
+			shape = jump_color.shape;
 		}
 
 		Pworld = aim;

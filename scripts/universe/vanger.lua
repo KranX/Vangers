@@ -260,3 +260,33 @@ function vanger.tabutask_sleep(at_spot, roll_zero)
 	end
 	return action.go_new_escave
 end
+
+vanger.shape = {
+	gamer = 1,
+	bunch_slave = 2,
+	assasin = 3,
+	ranger = 4,
+	thief = 5,
+	killer = 6,
+	caravan = 7,
+	gamer_slave = 8,
+	tabutask = 9,
+	network = 10,
+}
+
+-- Jump into a world whose color stage is unavailable: reassign color to 3 and
+-- turn bunch slaves into rangers, except player slaves.
+function vanger.jump_color(color, color_world_unable, shape)
+	assert(math.type(color) == "integer", "color must be an integer")
+	assert(type(color_world_unable) == "boolean", "color_world_unable must be a boolean")
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	local result = { reassign = false, color = color, shape = shape }
+	if color < 3 and color_world_unable and shape ~= vanger.shape.gamer_slave then
+		result.reassign = true
+		result.color = 3
+		if shape == vanger.shape.bunch_slave then
+			result.shape = vanger.shape.ranger
+		end
+	end
+	return result
+end

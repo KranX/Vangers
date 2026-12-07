@@ -221,7 +221,11 @@ int main() {
 			"vanger_sleep_mode = vangers.universe.vanger.caravan_spot("
 			"thief, soon, now, thief_roll) end "
 			"function vanger_tabutask(at_spot, roll_zero) vanger_sleep_mode = "
-			"vangers.universe.vanger.tabutask_sleep(at_spot, roll_zero) end",
+			"vangers.universe.vanger.tabutask_sleep(at_spot, roll_zero) end "
+			"function vanger_jump(color, unable, shape) "
+			"local d = vangers.universe.vanger.jump_color(color, unable, shape) "
+			"vanger_jump_reassign = d.reassign and 1 or 0 "
+			"vanger_jump_color = d.color vanger_jump_shape = d.shape end",
 			"vanger wrapper",
 			&error
 		),
@@ -403,6 +407,34 @@ int main() {
 				continue;
 			}
 			Check(actual == 1.0, "tabutask sleep shadow " + call);
+		}
+	}
+
+	for (int color = -1; color <= 4; ++color) {
+		for (bool unable : {false, true}) {
+			for (int shape = 0; shape <= 11; ++shape) {
+				const core::JumpColorDecision expected =
+					core::DecideJumpColor(color, unable, shape);
+				const std::string call = "vanger_jump(" + std::to_string(color) + ", " +
+					(unable ? "true" : "false") + ", " + std::to_string(shape) + ")";
+				if (!engine.LoadString(call, "vanger jump", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual_reassign = 0;
+				double actual_color = 0;
+				double actual_shape = 0;
+				if (!Eval(engine, "vanger_jump_reassign", &actual_reassign, &error) ||
+					!Eval(engine, "vanger_jump_color", &actual_color, &error) ||
+					!Eval(engine, "vanger_jump_shape", &actual_shape, &error)) {
+					continue;
+				}
+				Check(
+					(actual_reassign != 0.0) == expected.reassign &&
+						actual_color == expected.color && actual_shape == expected.shape,
+					"jump color shadow " + call
+				);
+			}
 		}
 	}
 

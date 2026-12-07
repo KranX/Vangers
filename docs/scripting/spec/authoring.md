@@ -385,8 +385,8 @@ to the Lua path. The current examples are:
 - `scripts/universe/world.lua` — ChainMap route-hop decoding, cirt chase
   decisions, town passenger-wait updates and escave mech-availability marks;
 - `scripts/universe/vanger.lua` — vanger event action/status/timer table,
-  bunch-slave and caravan/ranger/thief escave/spot sleep decisions, and
-  tabutask spot/escave sleep choice.
+  bunch-slave/caravan/ranger/thief escave/spot sleep decisions, tabutask sleep
+  choice and jump color/shape reassignment.
 
 The `script_rule_shadow` test runs both sides over synthetic fixtures;
 `script_data_probe` runs the same checks against a real data directory.

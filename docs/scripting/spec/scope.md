@@ -423,6 +423,9 @@ branch, not the desired end state.
   `scripts/universe/fly_farmer.lua` (grow/remove/speed-change decisions);
 - ChainMap route-hop decoding and cirt chase decisions shared by
   `core::WorldRouteHop`/`DecideCirtChase` and `scripts/universe/world.lua`;
+- jump color/shape reassignment shared by `core::DecideJumpColor` and
+  `scripts/universe/vanger.lua` (unavailable color stage, bunch-slave to
+  ranger, player-slave exception);
 - the vanger event decision table shared by `core::DecideVangerEvent` and
   `scripts/universe/vanger.lua` (thief/go/arrival/fatality transitions,
   gamer branches, status and timer choices);
