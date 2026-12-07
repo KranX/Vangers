@@ -1177,4 +1177,33 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_clock_shadow COMMAND script_clock_shadow_test)
+
+	ADD_EXECUTABLE(script_fuzz_test
+		script_fuzz_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_fuzz_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_fuzz_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_fuzz COMMAND script_fuzz_test)
+
+	ADD_EXECUTABLE(script_gc_benchmark_test
+		script_gc_benchmark_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_gc_benchmark_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_gc_benchmark_test PRIVATE
+		vangers_script
+		vangers_lua
+	)
+
+	ADD_TEST(NAME script_gc_benchmark COMMAND script_gc_benchmark_test)
 ENDIF()

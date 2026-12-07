@@ -1669,3 +1669,6 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `PLR-11` completed by the deterministic C++/Lua duel mirror in `script_combat_replay`.
 - [x] `RT-15` completed by live/headless actor snapshots, `vangers.game.get`/`neighbors` and `vangers.sim.get`.
 - [x] `UNI-09` completed by the cult-game/tabutask rule and test coverage.
+
+- [x] `TEST-10`: deterministic fuzz harness for handles, command buffers and save-state bytes (`script_fuzz`).
+- [x] `TEST-08`: Lua GC pause p50/p99 and memory peak benchmark (`script_gc_benchmark`) alongside the 1000-NPC tick benchmark.

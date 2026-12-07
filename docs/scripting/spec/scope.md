@@ -573,6 +573,7 @@ branch, not the desired end state.
   `PlanHypnotiseDevice`/`DeviceArchimedean`/
   `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
   module;
+- deterministic handle/command/save-state fuzzing and Lua GC/memory benchmarks;
 - the nearest-visible-target scan and vanger collision/beebonation gate shared
   by `core::SelectNearestVisibleTarget`/`PlanVangerCollision` and
   `rules/weapons.lua`;

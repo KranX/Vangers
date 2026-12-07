@@ -48,7 +48,8 @@ advance, headless neighbor queries, reward/rating and item effect timer rules,
 versioned save schemas/migrations, live hot reload, generic command
 queue/validation/results, Lua diagnostics/profiler, headless world, core shop,
 core universe/orders, shared RNG/order replay, a
-1000-NPC AI replay with p50/p99 budgets, a Lua headless AI destination/order
+1000-NPC AI replay with p50/p99 budgets, deterministic handle/command/save
+fuzzing, Lua GC/memory benchmarks, a Lua headless AI destination/order
 driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
 complete live movement/order commands and snapshot/neighbor queries for player

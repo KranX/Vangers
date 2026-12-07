@@ -282,9 +282,9 @@ Rules:
 | TEST-05 | Unit tests for every Lua rule/domain | `[~]` | few parity rules | Lua test suite | partial | 3-6 |
 | TEST-06 | C++/Lua differential tests for every domain | `[~]` | shared RNG/replay, live shadow and live replay tests | shadow/replay harness | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
-| TEST-08 | p50/p99/memory/GC benchmark suite | `[~]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale` | 7 |
+| TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
 | TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
-| TEST-10 | Fuzz tests for handles/commands/data | `[ ]` | none | fuzz harness | planned | 7 |
+| TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[~]` | Windows CTest | full CI | partial | 1/7 |
 | TEST-12 | Modding guide and API docs | `[~]` | current docs | target docs/modding guide | docs present | 7 |
 
