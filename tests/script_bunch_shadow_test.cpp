@@ -3,6 +3,7 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
+#include <cstdint>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -113,7 +114,14 @@ int main() {
 			"function bunch_add(p1, p2, stages, values) local q = {} "
 			"for i = 1, #values do q[i] = values[i] end "
 			"bunch_add_total = vangers.universe.bunch.add_cirt(p1, p2, stages, q) "
-			"for i = 1, 6 do bunch_q[i] = q[i] or 0 end end",
+			"for i = 1, 6 do bunch_q[i] = q[i] or 0 end end; "
+			"function bunch_exit(current, count, dolly_unavailable, world, unavailable, "
+			"has_game, is_race, town) bunch_exit_stage = "
+			"vangers.universe.bunch.game_exit_stage(current, count, dolly_unavailable, "
+			"world, unavailable, has_game, is_race, town) end; "
+			"function bunch_wait_end(has_game, is_harvest, dolly_available, world, next_stage) "
+			"bunch_wait_stage = vangers.universe.bunch.game_wait_end_stage(has_game, "
+			"is_harvest, dolly_available, world, next_stage) end",
 			"bunch wrappers",
 			&error
 		),
@@ -600,6 +608,95 @@ int main() {
 						q_ok = actual_q == static_cast<double>(expected_q[i]);
 					}
 					Check(q_ok, "add cirt shadow " + call);
+				}
+			}
+		}
+	}
+
+	// Game exit stage: deterministic pseudo-random stage tables across cycle
+	// sizes, dolly readiness, world indices and town matches.
+	std::uint32_t random_state = 0x51ee7u;
+	auto next_random = [&random_state]() {
+		random_state = random_state * 1664525u + 1013904223u;
+		return random_state >> 8;
+	};
+	for (int count = 1; count <= 4; ++count) {
+		for (int iteration = 0; iteration < 80; ++iteration) {
+			std::vector<bool> unavailable(static_cast<std::size_t>(count));
+			std::vector<bool> has_game(static_cast<std::size_t>(count));
+			std::vector<bool> is_race(static_cast<std::size_t>(count));
+			std::vector<bool> town_match(static_cast<std::size_t>(count));
+			for (int i = 0; i < count; ++i) {
+				unavailable[i] = (next_random() & 1) != 0;
+				has_game[i] = (next_random() & 1) != 0;
+				is_race[i] = (next_random() & 1) != 0;
+				town_match[i] = (next_random() & 1) != 0;
+			}
+			const int current = static_cast<int>(next_random() % static_cast<unsigned>(count));
+			const bool dolly_unavailable = (next_random() & 1) != 0;
+			const int world = static_cast<int>(next_random() % 7) - 1;
+
+			const int expected = core::SelectGameExitStage(
+				current,
+				count,
+				dolly_unavailable,
+				world,
+				[&unavailable](int stage) { return unavailable[stage]; },
+				[&has_game](int stage) { return has_game[stage]; },
+				[&is_race](int stage) { return is_race[stage]; },
+				[&town_match](int stage) { return town_match[stage]; }
+			);
+			const std::string call = "bunch_exit(" + std::to_string(current) + ", " +
+				std::to_string(count) + ", " + (dolly_unavailable ? "true" : "false") + ", " +
+				std::to_string(world) + ", " + LuaFlags(unavailable) + ", " +
+				LuaFlags(has_game) + ", " + LuaFlags(is_race) + ", " +
+				LuaFlags(town_match) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (!Eval(engine, "bunch_exit_stage", &actual, &error)) {
+				continue;
+			}
+			Check(
+				actual == static_cast<double>(expected),
+				"game exit shadow " + call,
+				std::to_string(actual) + " != " + std::to_string(expected)
+			);
+		}
+	}
+
+	// Game wait end: all game type/readiness/world combinations.
+	for (int has_game = 0; has_game <= 1; ++has_game) {
+		for (int is_harvest = 0; is_harvest <= 1; ++is_harvest) {
+			for (int dolly_available = 0; dolly_available <= 1; ++dolly_available) {
+				for (int world = -1; world <= 5; ++world) {
+					for (int next_stage = 0; next_stage <= 3; ++next_stage) {
+						const int expected = core::SelectGameWaitEndStage(
+							has_game != 0,
+							is_harvest != 0,
+							dolly_available != 0,
+							world,
+							[next_stage]() { return next_stage; }
+						);
+						const std::string call = "bunch_wait_end(" +
+							std::string(has_game ? "true" : "false") + ", " +
+							(is_harvest ? "true" : "false") + ", " +
+							(dolly_available ? "true" : "false") + ", " +
+							std::to_string(world) + ", " + std::to_string(next_stage) + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						double actual = 0;
+						if (!Eval(engine, "bunch_wait_stage", &actual, &error)) {
+							continue;
+						}
+						Check(
+							actual == static_cast<double>(expected),
+							"game wait end shadow " + call,
+							std::to_string(actual) + " != " + std::to_string(expected)
+						);
+					}
 				}
 			}
 		}

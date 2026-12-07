@@ -289,8 +289,7 @@ end
 
 -- uvsBunch::addCirt: add the packed strength to every matching stage and
 -- accumulate the total. cirt_values is updated in place.
-function vangers.universe.bunch.add_cirt(param1, param2, stage_dolly_indices, cirt_values)
-	assert(math.type(param1) == "integer", "param1 must be an integer")
+function vangers.universe.bunch.add_cirt(param1, param2, stage_dolly_indices, cirt_values)	assert(math.type(param1) == "integer", "param1 must be an integer")
 	assert(math.type(param2) == "integer", "param2 must be an integer")
 	assert(type(stage_dolly_indices) == "table", "stage_dolly_indices must be a table")
 	assert(type(cirt_values) == "table", "cirt_values must be a table")
@@ -305,4 +304,70 @@ function vangers.universe.bunch.add_cirt(param1, param2, stage_dolly_indices, ci
 		end
 	end
 	return total
+end
+
+-- uvsBunch::game_exit. Returns 0 for the legacy early sentinel when the
+-- current dolly is not ready or its world is beyond the first four worlds.
+-- Otherwise scans stages after the current one, wrapping once: races need a
+-- town match, harvests match immediately. Returns -1 when nothing matches.
+-- Stage arrays are 1-based; stage numbers stay zero-based.
+function vangers.universe.bunch.game_exit_stage(
+	current_stage,
+	cycle_count,
+	current_dolly_unavailable,
+	current_world_index,
+	unavailable,
+	has_game,
+	is_race,
+	town_match
+)
+	assert(math.type(current_stage) == "integer", "current_stage must be an integer")
+	assert(math.type(cycle_count) == "integer", "cycle_count must be an integer")
+	assert(
+		type(current_dolly_unavailable) == "boolean",
+		"current_dolly_unavailable must be a boolean"
+	)
+	assert(math.type(current_world_index) == "integer", "current_world_index must be an integer")
+	assert(type(unavailable) == "table", "unavailable must be a table")
+	assert(type(has_game) == "table", "has_game must be a table")
+	assert(type(is_race) == "table", "is_race must be a table")
+	assert(type(town_match) == "table", "town_match must be a table")
+
+	if current_dolly_unavailable or current_world_index > 3 then
+		return 0
+	end
+	for i = 1, cycle_count do
+		local stage = (i + current_stage) % cycle_count
+		if not unavailable[stage + 1] and has_game[stage + 1] then
+			if is_race[stage + 1] then
+				if town_match[stage + 1] then
+					return stage
+				end
+			else
+				return stage
+			end
+		end
+	end
+	return -1
+end
+
+-- uvsBunch::game_wait_end: a harvest on a ready dolly in the first four
+-- worlds advances to the next cycle; everything else returns -1.
+function vangers.universe.bunch.game_wait_end_stage(
+	has_game,
+	is_harvest,
+	dolly_available,
+	dolly_world_index,
+	next_stage
+)
+	assert(type(has_game) == "boolean", "has_game must be a boolean")
+	assert(type(is_harvest) == "boolean", "is_harvest must be a boolean")
+	assert(type(dolly_available) == "boolean", "dolly_available must be a boolean")
+	assert(math.type(dolly_world_index) == "integer", "dolly_world_index must be an integer")
+	assert(math.type(next_stage) == "integer", "next_stage must be an integer")
+
+	if has_game and is_harvest and dolly_available and dolly_world_index < 4 then
+		return next_stage
+	end
+	return -1
 end

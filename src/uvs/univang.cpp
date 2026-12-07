@@ -4044,51 +4044,47 @@ void uvsBunch::begin_harvest(void) {
 }
 
 int uvsBunch::game_exit(void) {
-	int i;
-
-	if (cycleTable[currentStage].Pdolly->status ||
-		cycleTable[currentStage].Pdolly->Pworld->gIndex > 3)
-		return 0;
-
-	for (i = 1; i <= cycleN; i++) {
-		int stage = (i + currentStage) % cycleN;
-		uvsCultGame *pg = cycleTable[stage].Pgame;
-		if (cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-			continue;
-
-		if (pg) {
-			char *name;
-			switch (pg->GameType) {
-			case UVS_GAME_TYPE::RACE:
-				if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
-					name = ((uvsEscave *)(pg->townBeg))->name;
-				else
-					name = ((uvsSpot *)(pg->townBeg))->name;
-
+	uvsCultStage &current = cycleTable[currentStage];
+	return vangers::core::SelectGameExitStage(
+		currentStage,
+		cycleN,
+		current.Pdolly->status != 0,
+		current.Pdolly->Pworld->gIndex,
+		[this](int stage) {
+			return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+		},
+		[this](int stage) { return cycleTable[stage].Pgame != NULL; },
+		[this](int stage) {
+			return cycleTable[stage].Pgame->GameType == UVS_GAME_TYPE::RACE;
+		},
+		[this](int stage) {
 #ifdef _ROAD_
-				if (!strcmp(aci_curLocationName, name))
-					return stage;
+			uvsCultGame *pg = cycleTable[stage].Pgame;
+			char *name;
+			if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
+				name = ((uvsEscave *)(pg->townBeg))->name;
+			else
+				name = ((uvsSpot *)(pg->townBeg))->name;
+			return !strcmp(aci_curLocationName, name);
+#else
+			(void)stage;
+			return false;
 #endif
-				break;
-			case UVS_GAME_TYPE::HARVEST:
-				return stage;
-				break;
-			} //  end switch
-		} //  end if
-	} //  end for
-	return -1;
+		}
+	);
 }
 
 int uvsBunch::game_wait_end(void) {
-	int i;
-	uvsCultGame *pg = cycleTable[currentStage].Pgame;
+	uvsCultStage &current = cycleTable[currentStage];
+	uvsCultGame *pg = current.Pgame;
 
-	if (pg && pg->GameType == UVS_GAME_TYPE::HARVEST && !cycleTable[currentStage].Pdolly->status &&
-		cycleTable[currentStage].Pdolly->Pworld->gIndex < 4) {
-		i = nextCycle();
-		return i;
-	}
-	return -1;
+	return vangers::core::SelectGameWaitEndStage(
+		pg != NULL,
+		pg != NULL && pg->GameType == UVS_GAME_TYPE::HARVEST,
+		current.Pdolly->status == 0,
+		current.Pdolly->Pworld->gIndex,
+		[this]() { return nextCycle(); }
+	);
 }
 
 void uvsBunch::end_game(void) {

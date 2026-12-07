@@ -91,6 +91,62 @@ RealHunterDecision DecideRealHunter(
 	bool has_start_goods
 );
 
+// uvsBunch::game_exit. The legacy early return is 0 when the current dolly is
+// not ready or its world is beyond the first four worlds. Otherwise scan
+// stages starting after the current one and wrapping once: races require the
+// town-begin name match, harvests match immediately. Returns -1 when no stage
+// matches. `unavailable`, `has_game`, `is_race` and `town_matches` are stage
+// callbacks.
+template <
+	typename DollyUnavailable,
+	typename HasGame,
+	typename GameIsRace,
+	typename TownMatches>
+int SelectGameExitStage(
+	int current_stage,
+	int cycle_count,
+	bool current_dolly_unavailable,
+	int current_world_index,
+	DollyUnavailable unavailable,
+	HasGame has_game,
+	GameIsRace is_race,
+	TownMatches town_matches
+) {
+	if (current_dolly_unavailable || current_world_index > 3) {
+		return 0;
+	}
+	for (int i = 1; i <= cycle_count; ++i) {
+		const int stage = (i + current_stage) % cycle_count;
+		if (unavailable(stage) || !has_game(stage)) {
+			continue;
+		}
+		if (is_race(stage)) {
+			if (town_matches(stage)) {
+				return stage;
+			}
+		} else {
+			return stage;
+		}
+	}
+	return -1;
+}
+
+// uvsBunch::game_wait_end. A harvest on a ready dolly in the first four
+// worlds advances to the next cycle; everything else returns -1.
+template <typename NextCycle>
+int SelectGameWaitEndStage(
+	bool has_game,
+	bool is_harvest,
+	bool dolly_available,
+	int dolly_world_index,
+	NextCycle next_cycle
+) {
+	if (has_game && is_harvest && dolly_available && dolly_world_index < 4) {
+		return next_cycle();
+	}
+	return -1;
+}
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

@@ -146,7 +146,7 @@ Rules:
 | AI-05 | Vanger state machine | `[~]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep via `core` helpers | `script_vanger_shadow` | 4/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
 | AI-07 | Fly farmer state machine | `[x]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/`DecideFlyFarmerQuant`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 5/5 |
-| AI-08 | Bunch/guard AI behavior | `[~]` | `uvsBunch`, guards | `scripts/ai/profile.lua` + `core::ChooseAiProfile` InitAI action/item/factor table | `script_ai_profile` | 3/5 |
+| AI-08 | Bunch/guard AI behavior | `[~]` | `uvsBunch`, guards | `scripts/ai/profile.lua` + `core::ChooseAiProfile` InitAI action/item/factor table; bunch game exit/wait-end stage selection in `core::SelectGameExitStage`/`SelectGameWaitEndStage` + `scripts/universe/bunch.lua` | `script_ai_profile`, `script_bunch_shadow` | 4/5 |
 | AI-09 | Navigation request/command API, C++ keeps A*/raycast | `[~]` | movement/terrain | live `move`/`enter_town`/`travel` | `script_live_session` | 5 |
 | AI-10 | 1000-NPC replay and AI p99 budget | `[x]` | `core::Universe` orders + shared RNG | replay harness | `core_universe_scale` | 5/7 |
 

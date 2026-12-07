@@ -1317,6 +1317,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::DecideRealHunter` + `universe/bunch.lua`: допуск real hunter,
   started race и выдача start-goods; `script_bunch_shadow`; addItem остаётся
   C++.
+- [x] `core::SelectGameExitStage`/`SelectGameWaitEndStage` + `universe/bunch.lua`:
+  выбор стадии выхода из игры (race town match, harvest сразу) и wait-end
+  harvest при готовой dolly в первых четырёх мирах; `script_bunch_shadow`;
+  uvsQuant-переходы остаются C++.
 - [x] `core::ShopWeaponRestock`/`ShopAmmoRestockCount` + `universe/shop.lua`:
   автоматический ресток оружия (RND(3)) и патронов (4+RND(10));
   `script_shop_shadow`; добавление item-объектов остаётся C++.

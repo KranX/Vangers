@@ -378,6 +378,9 @@ branch, not the desired end state.
   shared by `core::CanStartCultGame` and `scripts/universe/bunch.lua`, plus the
   forward next-game stage scan (`core::NextGameStage`) and real-hunter start
   with start-goods handoff (`core::DecideRealHunter`);
+- bunch game exit and harvest wait-end stage selection shared by
+  `core::SelectGameExitStage`/`SelectGameWaitEndStage` and
+  `scripts/universe/bunch.lua`;
 - escave mech-availability marks shared by `core::MechUsableForQuest` and
   `scripts/universe/world.lua`.
 
