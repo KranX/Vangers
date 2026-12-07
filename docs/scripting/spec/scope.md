@@ -14,7 +14,7 @@ especially sections 1.3-1.5, 4, 6 and 7. This document does not replace that
 plan; it turns its domain list into a coverage matrix that can be updated as
 slices land.
 
-Snapshot date: 2026-12-06. Update the status tables when a domain changes
+Snapshot date: 2026-12-07. Update the status tables when a domain changes
 state. The canonical feature-level status is
 [`checklist.md`](checklist.md); this document explains the domain boundaries
 behind it.
@@ -59,6 +59,25 @@ already exists; the permanent C++ side is listed in section 8.
 A domain is not considered complete merely because data is readable or a
 single command exists. Completion requires the domain's rules, commands,
 events, persistence, tests and fallback policy.
+
+### 1.1 Runtime integration reality
+
+The current branch has a large Lua codebase, but most of it is not on the live
+game path. The live session loads only `scripts/live/init.lua`; that script
+subscribes to `world.tick`/`entity.tick` and writes a few `vangers.save`
+values. It does not load `rules/*`, `universe/*`, `ai/*`, `dialogs/*` or
+`ui/*`.
+
+Consequences:
+
+- `implemented` in this document means the Lua module exists and has tests; it
+  does not automatically mean the live game calls it;
+- `UI-*`, `UNI-*`, `AI-*`, `DLG-*`, `SES-*` and similar rows can be complete as
+  headless/shadow models while their runtime integration is still open;
+- runtime wiring is tracked by the `INT-*` rows in
+  [`checklist.md`](checklist.md#s-lua-runtime-integration);
+- `MIG-*` rows inventory C++ logic that still has no complete Lua decision
+  model. `OUT-*` rows remain C++ and are not migration targets.
 
 ## 2. Target principles
 
@@ -250,8 +269,8 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/units/items.cpp` вЂ” item behavior, weapons, pickup/drop, effects;
-- `src/units/mechos.cpp` вЂ” units, `VangerUnit::ItemQuant`,
+- `src/units/items.cpp` РІР‚вЂќ item behavior, weapons, pickup/drop, effects;
+- `src/units/mechos.cpp` РІР‚вЂќ units, `VangerUnit::ItemQuant`,
   `CheckInDevice`/`CheckOutDevice`, slot matrices, armor/energy;
 - `data/actint/items.inc`, `mech_prm.inc`, `item_prm.inc`;
 - `uvsItemType`, `uvsMechosType`.
@@ -289,14 +308,14 @@ branch, not the desired end state.
 
 **C++ today:**
 
-- `src/uvs/univang.cpp` вЂ” shop generation, resources, coefficients,
+- `src/uvs/univang.cpp` РІР‚вЂќ shop generation, resources, coefficients,
   `uvsBunch` games, results, tabutasks;
-- `src/actint/actint.cpp`, `ascr_fnc.cpp` вЂ” shop/inventory event flow;
+- `src/actint/actint.cpp`, `ascr_fnc.cpp` РІР‚вЂќ shop/inventory event flow;
 - `data/actint/*.inc`.
 
 **Target Lua:**
 
-- `scripts/rules/economy.lua` вЂ” prices, coefficients, discounts, inflation;
+- `scripts/rules/economy.lua` РІР‚вЂќ prices, coefficients, discounts, inflation;
 - `scripts/universe/shop.lua`, `quests.lua`, `bunch.lua`, `escave.lua`;
 - `scripts/ui/shop.lua`, `quests.lua`.
 
@@ -455,9 +474,9 @@ generation layer. **Phase:** 4-5.
 
 **Target Lua:**
 
-- `scripts/ai/*.lua` вЂ” target choice, route/mode decisions, damage/trade/flee/
+- `scripts/ai/*.lua` РІР‚вЂќ target choice, route/mode decisions, damage/trade/flee/
   attack reactions;
-- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` вЂ” actor state
+- `scripts/universe/vanger.lua`, `dolly.lua`, `fly_farmer.lua` РІР‚вЂќ actor state
   machines.
 
 **Current:**
@@ -618,7 +637,7 @@ generation layer. **Phase:** 4-5.
 
 **Target Lua:**
 
-- `scripts/dialogs/diagen.lua` вЂ” phrase generation/selection, conditions and
+- `scripts/dialogs/diagen.lua` РІР‚вЂќ phrase generation/selection, conditions and
   effects;
 - texts remain data, preferably UTF-8.
 
@@ -673,14 +692,14 @@ full localization data checks for the shipped `diagen*.text` files.
 
 **C++ today:**
 
-- `src/iscreen/*` вЂ” widgets, rendering, input, fonts;
-- `src/actint/*` вЂ” specialized panels, shop, inventory, event flow;
+- `src/iscreen/*` РІР‚вЂќ widgets, rendering, input, fonts;
+- `src/actint/*` РІР‚вЂќ specialized panels, shop, inventory, event flow;
 - `data/iscreen` and `data/actint` scripts/layouts.
 
 **Target Lua:**
 
-- `scripts/ui/*.lua` вЂ” screen flow, state, action validation, transitions;
-- `scripts/ui/layout/*.toml` вЂ” static layout if TOML is chosen;
+- `scripts/ui/*.lua` РІР‚вЂќ screen flow, state, action validation, transitions;
+- `scripts/ui/layout/*.toml` РІР‚вЂќ static layout if TOML is chosen;
 - `vangers.ui` actions; C++ keeps widgets, rendering, focus, scrolling,
   animation, video and localization rendering.
 
@@ -710,7 +729,7 @@ full localization data checks for the shipped `diagen*.text` files.
 
 **C++ today:**
 
-- `src/road.cpp` вЂ” `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
+- `src/road.cpp` РІР‚вЂќ `GameQuantRTO`, `MainMenuRTO`, `FirstEscaveRTO`,
   `EscaveRTO`, loading/image/AVI RTOs, `GameQuantReturnValue`,
   `rtoSetNextID`.
 
@@ -887,9 +906,30 @@ socket API.
   `command.result`/`trade.*`/`mech.*` events, 1000-NPC replay/p99 harness and an
   authored `scripts/tests` Lua rule suite |
 | `partial` | Host API v1, tick phases, persistence schema, replay, legacy call-order coverage beyond the migrated domains, live device/weapon/use execution, economy/quests (bunch game/result flows), dialogs (legacy text data), platform CI and Rust server verification |
-| `planned` | live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++ |
+| `planned` | runtime integration of existing shadow/headless modules (`INT-*`), live AI routing/mode changes, full combat/devices/sensors, legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), gameplay-event routing from C++, remaining logic inventory (`MIG-*`) |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
 The current API specification is complete for the `implemented` row. It is not
 a complete specification of the target migration; this document and
 [`migration.md`](migration.md) are the missing target view.
+
+## 10. Runtime integration backlog
+
+The `INT-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration)
+turn the вЂњLua exists but is not usedвЂќ gap into work items. The priority order is:
+
+| Order | Domain | Lua today | Missing live wiring | Checklist |
+| --- | --- | --- | --- | --- |
+| 1 | UI screens and layouts | headless actions, TOML layouts | C++ widget renderer, input/focus binding, named actions | `INT-09`, `MIG-01` |
+| 2 | Session/RTO | headless session state machine | `road.cpp` asks Lua for menu/load/new-game/escave/death/results decisions | `INT-08`, `MIG-06` |
+| 3 | Live world/bunch/quests | shadow rules and state machines | `uvsWorld`/`uvsBunch`/`uvsVanger` call Lua decisions; C++ mutates | `INT-05`, `MIG-03` |
+| 4 | Live AI | profile/reaction/guard/destination plans | live AI tick calls Lua; C++ keeps sensors, A*, raycast | `INT-04`, `MIG-02` |
+| 5 | Combat/items/devices | formulas, plans, narrow live command slice | live combat/device gates call Lua; C++ executes | `INT-06`, `MIG-04` |
+| 6 | Dialogs and text | mirror logic and text catalogs | diagen runtime uses Lua; renderer uses `vangers.text` | `INT-07`, `INT-10`, `MIG-05` |
+| 7 | Content/mods | validated TOML/Lua packs and mod loader | game startup loads packs/mods and applies them | `INT-11`, `MIG-07` |
+| 8 | FX/audio | bounded intent queues | live bridge drains queues; playback remains C++ | `INT-12` |
+| 9 | Network | action and shared validator modules | transport drain and server `mlua` binding | `INT-13`, `MIG-08` |
+| 10 | Save/reload | `VLS1` registry/RNG/shop/timers | save contract for wired module state | `INT-14` |
+
+`OUT-*` areas are not in this backlog. Renderer, input, physics, audio
+playback, resource IO, object lifecycle and network transport remain C++.

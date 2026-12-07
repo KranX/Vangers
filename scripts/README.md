@@ -4,6 +4,15 @@ Lua modules loaded by the Vangers Script Host. The engine exposes the
 `vangers` table; gameplay code must use its modules rather than Lua's `io`,
 `os`, `package` or `debug` libraries.
 
+## Runtime status
+
+Only `live/init.lua` is loaded by the running game today. It subscribes to
+`world.tick`/`entity.tick` and writes a few save values; it does not load the
+rules, universe, AI, dialog, UI or session modules. Those modules are
+headless/shadow implementations used by tests until the `INT-*` integration
+rows in [`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration)
+are closed.
+
 ## Layout
 
 ```text

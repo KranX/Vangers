@@ -25,6 +25,7 @@ target:
 | Module loader | done | `vangers.require`, cache, cycle detection, per-module environments, module return values and text manifests |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
+| Live Lua integration | not started | only `live/init.lua` is loaded; rules/universe/AI/dialog/UI/session modules are shadow/headless |
 | Shared RNG and replay | done | `core::rng` shared by Lua/C++; `core::LegacyRandom` + Lua legacy streams; migrated domain call orders use `rules/legacy.lua` |
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
@@ -329,7 +330,10 @@ From the migration plan:
 - old saves load; new saves round-trip;
 - protocol 6 and the Rust server remain compatible; no network regressions;
 - green CI on Windows/Linux/macOS; smoke builds for Emscripten and Android;
-- a mod can add an item, quest or screen without rebuilding the game.
+- a mod can add an item, quest or screen without rebuilding the game;
+- every closed `INT-*` row has a live-path test (not only a shadow/headless
+  test), and the normal tick calls the Lua decision;
+- `OUT-*` areas remain C++ and are not counted as migration debt.
 
 ## 12. Open decisions
 
@@ -367,3 +371,59 @@ When a slice lands, update:
 
 A domain is complete only when its behavior, commands, events, persistence,
 tests, documentation and fallback policy are all addressed.
+
+## 14. Runtime integration and remaining logic
+
+The current repository contains a large Lua decision layer that is not on the
+live path. Integration is tracked by `INT-*` rows and remaining C++ logic by
+`MIG-*` rows in [`checklist.md`](checklist.md#s-lua-runtime-integration).
+The order below is intentional: UI and session first, because they unblock the
+old DSL removal; world/AI/combat next; content/network/FX after the core loop
+is stable.
+
+### 14.1 Phase A — UI and session
+
+1. Build the C++ widget renderer that consumes `scripts/ui/layouts` and
+   dispatches named actions to `scripts/ui/screens`/`state`.
+2. Move `MainMenuRTO`, escave, shop, inventory, parameters, dialog, quests and
+   results decisions to Lua; C++ keeps rendering, input, focus and animation.
+3. Route `road.cpp` session decisions (new game/load/continue/death/results)
+   through `scripts/session/state.lua`.
+4. Wire `vangers.text` into the renderer/dialog text path; keep legacy
+   `diagen*.text` as fallback only.
+5. Acceptance: the game runs all screens with the Lua/TOML path; `iscreen`/
+   `actint` runtime is no longer required for normal play.
+
+### 14.2 Phase B — world, AI, combat
+
+1. Wire `scripts/universe/*` decisions into `uvsWorld`/`uvsBunch`/`uvsVanger`
+   ticks: stage, cult game, quest, tabutask, resource and departure decisions.
+2. Wire `scripts/ai/*` into the live AI tick for profile, reaction, guard and
+   destination decisions; C++ keeps perception, A*, raycast and movement.
+3. Wire `scripts/rules/*` into live combat/device/item gates; C++ keeps
+   projectile flight, collision and device execution.
+4. Acceptance: per-domain live differential replay matches C++; p99 gates stay
+   green; no shadow-only path remains for the wired domains.
+
+### 14.3 Phase C — dialogs, content, network, FX
+
+1. Move diagen condition/phrase/effect selection to Lua; keep data/render in
+   C++ and legacy text as fallback.
+2. Load validated content packs, mods and text catalogs at game startup.
+3. Drain `vangers.net` actions in the live bridge and bind
+   `scripts/net/validate.lua` in the server.
+4. Drain `EffectRequests`/`AudioRequests` in the live bridge; playback remains
+   C++.
+5. Define and test a save contract for wired module state (`VLS1` extension or
+   `vangers.save` registry).
+6. Acceptance: live startup with a mod works; network intents are validated by
+   the shared Lua module; FX/audio queues are bounded and applied; save/reload
+   restores wired module state.
+
+### 14.4 Non-goals
+
+`OUT-*` rows remain C++ and are excluded from `INT-*`/`MIG-*`:
+renderer/widgets/fonts/video/animation/camera, input/focus/platform, physics/
+collision/terrain/pathfinding/projectiles, audio/video playback, resource IO,
+object lifecycle/serialization, network transport/protocol 6, direct pointer
+access and new legacy-DSL features.

@@ -3,6 +3,11 @@
 These modules decide *what* the next action is. Rendering, input devices,
 physics, network transport, audio, loading and timing stay in C++.
 
+Runtime note: the live game currently loads only `scripts/live/init.lua`; the
+modules below are headless/shadow implementations used by tests and by future
+`INT-*` wiring. See
+[`spec/checklist.md`](spec/checklist.md#s-lua-runtime-integration).
+
 ## `vangers.ui`
 
 `pkg = vangers.require("ui/state")` installs `vangers.ui`.

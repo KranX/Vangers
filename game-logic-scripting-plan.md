@@ -1714,3 +1714,132 @@ Phase 0. РџР°СЂР°Р»Р»РµР»СЊРЅРѕ РјРѕР¶РЅРѕ РІРµСЃС‚Рё В«core gameplayВ» Рё В«UI/
 - Batch 4 completed 23 rows: DATA-10, DATA-13, DLG-03, UI-03, LEG-03..LEG-06, UNI-05/06/08/12, AI-04/08/09, ITEM-15, PLR-05/06/10, RPL-04, GATE-02/03/08.
 - Added validated TOML/Lua content packs, UTF-8 text catalogs, static TOML layouts for all screens, world state machine, core world/crypt generation, AI reaction/guard plans, lifecycle/device/weapon/command rules, legacy RNG adapters and migration gate checks. MSYS2/MSVC pass 82/82.
 - Remaining: UI-14/LEG-07/LEG-08 (legacy VM/compiler removal), RT-22 (full game-core headless), TEST-09/GATE-09 (Android/Emscripten smoke).
+
+---
+
+## 14. Интеграция Lua в живой runtime и остаточная логика
+
+### 14.1. Текущее состояние
+
+Сейчас в реальной игре автоматически загружается только `scripts/live/init.lua`.
+Он подписывается на `world.tick`/`entity.tick` и пишет несколько значений в
+`vangers.save`, но не вызывает `vangers.require` и не использует
+`rules/*`, `universe/*`, `ai/*`, `dialogs/*`, `ui/*` или
+`session/*`. Поэтому большинство Lua-модулей - это shadow/headless-слой,
+проверяемый тестами, а не живой геймплей.
+
+Нужно различать:
+
+- `implemented`/headless-модель: правило или экран описаны в Lua и проверены
+  тестами;
+- live-интеграция: обычный игровой tick вызывает Lua и применяет результат;
+- `OUT-*`: остается в C++ по дизайну и не является задачей миграции.
+
+### 14.2. Чеклист интеграции (INT-01..INT-14)
+
+- [ ] `INT-01`. Bootstrap live-модулей: `LiveScriptSession` загружает
+  включенные gameplay-модули через `vangers.require`/manifest, учитывает
+  `--script-domain`, изолирует ошибки модулей и не останавливает игру.
+- [ ] `INT-02`. Live movement/order: модули читают snapshots и вызывают
+  `vangers.player.commands`/`vangers.game.command`; результаты команд
+  учитываются в следующем tick. NPC и игрок используют один sink.
+- [ ] `INT-03`. Live shop/trade: скрипты читают `vangers.game.shop()`,
+  проверяют stock/credits и отправляют buy/sell; UI может запрашивать те же
+  решения.
+- [ ] `INT-04`. Live AI: `uvsVanger`/`ActionDispatcher` вызывают Lua
+  profile/reaction/guard/destination; C++ оставляет perception, A*, raycast,
+  физику и движение.
+- [ ] `INT-05`. Live world/bunch/quests: `uvsWorld`/`uvsBunch`/
+  `uvsVanger` вызывают Lua-решения стадий, cult games, квестов, tabutask,
+  ресурсов и выхода из города; C++ применяет мутации.
+- [ ] `INT-06`. Live combat/items/devices: `units/items.cpp`/
+  `mechos.cpp`/`sensor.cpp` вызывают Lua-правила damage/armor/energy/
+  device/effect; C++ оставляет полет снарядов, коллизии и исполнение.
+- [ ] `INT-07`. Live dialogs: `uvs/diagen.cpp` вызывает Lua для
+  condition/phrase/effect; C++ оставляет данные, рендер и legacy text fallback.
+- [ ] `INT-08`. Live session/RTO: `road.cpp` спрашивает Lua о new game/
+  load/menu/escave/death/results; C++ оставляет таймеры, загрузку и переходы.
+- [ ] `INT-09`. UI renderer: C++-рендерер читает `scripts/ui/layouts`,
+  создает виджеты и отправляет named actions в `scripts/ui/screens`/
+  `scripts/ui/state`; input/focus/rendering остаются C++.
+- [ ] `INT-10`. Text/localization: renderer/dialog использует
+  `vangers.text` с language fallback; legacy `diagen*.text` - только
+  fallback до удаления.
+- [ ] `INT-11`. Content/mods: игра при старте загружает validated content
+  packs/mods (`vangers.content`, `ScriptHost::LoadMods`), применяет
+  items/mechs/worlds/quests/screens и сообщает ошибки без падения.
+- [ ] `INT-12`. FX/audio: live bridge каждый кадр забирает
+  `EffectRequests`/`AudioRequests`, применяет rate limits и вызывает
+  существующие C++ APIs; playback остается C++.
+- [ ] `INT-13`. Network: live bridge забирает `vangers.net` actions;
+  сервер подключает `scripts/net/validate.lua` через `mlua`.
+- [ ] `INT-14`. Save/reload: описать контракт состояния live-модулей,
+  сохранять нужное через `vangers.save`/`VLS1`, проверить reload и
+  save/load.
+
+### 14.3. Остаточная логика (MIG-01..MIG-08)
+
+Это не второй статус, а инвентаризация C++-логики, для которой пока нет
+полной Lua-модели. Строка закрывается вместе с соответствующей `INT-*` или
+legacy-строкой.
+
+- [ ] `MIG-01`. Screen/widget/event runtime: меню, shop, inventory,
+  parameters, results. Сейчас есть только headless action/layout models.
+  Связано с `INT-09`, `UI-14`, `LEG-07`, `LEG-08`.
+- [ ] `MIG-02`. Live AI sensor/target/mode/order state. Есть profile/
+  reaction/guard/destination plans, нет полного live-цикла. Связано с
+  `INT-04`.
+- [ ] `MIG-03`. World/bunch/quest/tabutask/cult-game runtime. Есть shadow/
+  headless decisions and state machines, нет полного live-цикла. Связано с
+  `INT-05`.
+- [ ] `MIG-04`. Combat/device/item effect execution state. Есть формулы,
+  планы и узкий live command slice, нет полного decision layer. Связано с
+  `INT-06`.
+- [ ] `MIG-05`. Diagen cell/query/condition/effect runtime. Есть mirror
+  rules и text catalogs, нет live-интеграции. Связано с `INT-07`/`INT-10`.
+- [ ] `MIG-06`. Session/RTO flow and screen transitions. Есть headless
+  `session/state.lua`. Связано с `INT-08`.
+- [ ] `MIG-07`. Content/mod/localization runtime. Есть validated APIs, нет
+  загрузки в игре. Связано с `INT-10`/`INT-11`.
+- [ ] `MIG-08`. Network intent transport and server validation. Есть actions/
+  validate modules, нет transport/server binding. Связано с `INT-13`.
+
+### 14.4. Порядок работ
+
+1. **UI + Session (INT-09, INT-08, MIG-01, MIG-06).** C++ widget renderer,
+   TOML layouts, named actions, session decisions. Это разблокирует
+   `UI-14`/`LEG-07`/`LEG-08` и убирает главный разрыв.
+2. **World + AI (INT-05, INT-04, MIG-03, MIG-02).** Живой tick вызывает Lua,
+   C++ применяет и сохраняет.
+3. **Combat + Dialogs (INT-06, INT-07, INT-10, MIG-04, MIG-05).** Lua-правила
+   и текст используются в реальном бою/диалогах.
+4. **Content + FX + Network + Save (INT-11..INT-14, MIG-07, MIG-08).**
+   Загрузка контента, очереди эффектов, сеть, сохранение состояния модулей.
+5. **Cleanup.** Удаление shadow-only обвязки, старых DSL/VM/.scb и
+   числовых callbacks после acceptance.
+
+### 14.5. Критерии готовности интеграции
+
+- В обычном игровом tick вызывается хотя бы один Lua-модуль на домен, и это
+  видно в live-тесте, а не только в unit/shadow-тесте.
+- Ошибка Lua-модуля не ломает игру: модуль отключается, остальные работают.
+- Для каждого wired-домена есть C++/Lua differential или replay-тест.
+- p99 логического tick и UI frame hook не выходят за GATE-04/GATE-05.
+- Save/load восстанавливает состояние wired-модулей.
+- `OUT-*` не расширяются: renderer, input, physics, audio playback, resource
+  IO, object lifecycle и network transport остаются C++.
+
+### 14.6. Non-goals
+
+Не переносим в Lua и не считаем долгом миграции:
+
+- renderer, widgets, fonts, video, animation, camera;
+- input, focus, scrolling, platform/window;
+- physics, collision, terrain, A*/raycast, projectile flight;
+- audio/video playback и speech;
+- resource loading, file IO, save-file container;
+- object pools, lifecycle, serialization, network transport/protocol 6;
+- direct C++ pointer/container access из Lua;
+- новые возможности legacy `iscreen`/`actint` DSL.
+
+Эти области остаются `[-]` в `docs/scripting/spec/checklist.md`.

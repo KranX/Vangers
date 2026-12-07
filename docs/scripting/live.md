@@ -1,10 +1,16 @@
 # Live game bridge
 
-Status: live snapshots, validated item commands, shop item/mech trade commands,
-bunch stage changes and movement/travel orders. The bridge mirrors the real
-`uvsVanger` list into `core::ActorState`, emits the normal `GameplayHooks`
-events, then applies a bounded command queue to the live `uvs` state at the end
-of the script tick.
+Status: live snapshots, validated item/device/weapon commands, shop item/mech
+trade commands, bunch stage changes and movement/travel orders. The bridge
+mirrors the real `uvsVanger` list into `core::ActorState`, emits the normal
+`GameplayHooks` events, then applies a bounded command queue to the live `uvs`
+state at the end of the script tick.
+
+Runtime note: the engine loads only `scripts/live/init.lua`. That boot script
+currently records snapshots/save values and leaves commands commented out; the
+rules, universe, AI, dialog, UI and session modules are not called by the live
+tick until the `INT-*` integration rows are closed. See
+[`spec/checklist.md`](spec/checklist.md#s-lua-runtime-integration).
 
 ## Enabling
 

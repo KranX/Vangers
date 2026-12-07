@@ -9,7 +9,8 @@ phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the headless-domain batch, MSYS2 UCRT64 and
 MSVC/Ninja builds both pass the full `ctest` suite (82/82). Snapshot:
-178 done / 3 partial / 5 planned / 12 out.
+178 done / 7 partial / 15 planned / 12 out checklist rows, plus 8 `MIG-*`
+inventory rows.
 
 ## How to read and update this checklist
 
@@ -325,46 +326,78 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[x]` | mod example | 7 |
 
+## S. Lua runtime integration
+
+These rows are post-headless work. A row is done only when the normal live game
+tick actually calls the Lua module and consumes its decision. Shadow tests,
+headless scenarios and unit tests alone do not close an `INT-*` row.
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| INT-01 | Live bootstrap loads enabled gameplay modules | `[ ]` | `LiveScriptSession` loads only `live/init.lua`; no `vangers.require` is executed | bootstrap manifest/loader for rules, universe, AI, dialog and session modules; `--script-domain` gates; per-module errors stay isolated | extend `script_live_session`; new bootstrap fixture | 5 |
+| INT-02 | Live movement and order decisions | `[~]` | live `move`/`enter_town`/`travel` commands exist, but `live/init.lua` does not issue them | live modules read snapshots, call `vangers.player.commands`/`vangers.game.command` and consume results; NPC/player orders use the same sink | `script_live_session`, `core_universe` | 5 |
+| INT-03 | Live shop/trade decisions | `[~]` | live shop snapshot and buy/sell commands exist; the actual shop screen is still ActInt | scripts read `vangers.game.shop()`, validate stock/credits and submit trade commands; UI can request the same decisions | `script_live_session`, `99_shop_flow` | 5 |
+| INT-04 | Live AI decisions | `[ ]` | `uvsVanger::Quant/Event`, `ActionDispatcher`, `VangerUnit::SensorQuant`; Lua AI modules are shadow-only | live tick calls Lua profile/reaction/guard/destination decisions; C++ still owns perception, A*, raycast and movement | live AI replay + shadow differential | 5 |
+| INT-05 | Live world/bunch/quest decisions | `[ ]` | `uvsWorld`, `uvsBunch`, `uvsVanger` and `univang.cpp`; Lua universe modules are shadow/headless | Lua decides stage/game/quest/tabutask/resource transitions; C++ applies mutations and owns structures/save | live world replay + shadow differential | 5 |
+| INT-06 | Live combat/item/device decisions | `[ ]` | `units/items.cpp`, `mechos.cpp`, `sensor.cpp`; Lua rules are shadow and live commands are a narrow slice | Lua decides damage/armor/energy/device/effect gates; C++ keeps projectile flight, collision and execution | live combat replay + `script_combat_shadow` | 5 |
+| INT-07 | Live dialogue decisions | `[ ]` | `uvs/diagen.cpp` owns phrase/condition/effect flow; Lua dialogs are mirrors | Lua selects phrase/condition/effect actions; C++ keeps dialog data/render and legacy text fallback | live dialog scenario + `script_diagen_shadow` | 6 |
+| INT-08 | Live session/RTO decisions | `[ ]` | `road.cpp` owns menu/load/new-game/escave/death/results; `session/state.lua` is headless | Lua returns session decisions; C++ keeps RTO timing, loading, video and transitions | live session scenario + `script_lua_rules` (`70_session`) | 6 |
+| INT-09 | UI renderer consumes Lua/TOML screens | `[ ]` | `iscreen`/`actint` widgets and event flow; Lua layouts/screens are headless | C++ widget renderer consumes `scripts/ui/layouts`, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `101_layout`, live UI smoke + screenshot/reference | 6 |
+| INT-10 | Text/localization runtime bridge | `[ ]` | legacy `diagen*.text` and iscreen strings; `vangers.text` is test-only | renderer/dialog uses `vangers.text` catalogs with language fallback; legacy text remains fallback until removed | live localized dialog/UI test | 6 |
+| INT-11 | Content/mod runtime loading | `[~]` | `GameData` reads `.prm`; `ScriptHost::LoadMods` and `vangers.content` are test-only | game startup loads validated content packs/mods, applies item/mech/world/quest/screen definitions and reports errors without aborting | `script_mod_content`, live startup fixture | 4/7 |
+| INT-12 | FX/audio host drain | `[ ]` | `ScriptEngine` stores bounded effect/audio requests; live bridge never drains them | live bridge drains queues per frame, enforces rate limits and calls existing C++ effect/audio APIs; playback remains C++ | `script_fx`, live drain test | 5/6 |
+| INT-13 | Network intents and shared validation | `[ ]` | C++ sockets/protocol; `net/actions.lua` and `net/validate.lua` are test-only | live bridge drains high-level net actions; server binds the same Lua command/event validator through `mlua` | `98_net_validate`, transport smoke | 7 |
+| INT-14 | Save/reload of wired live module state | `[~]` | `VLS1` saves registry/RNG/shop/timers; module-local upvalues are not saved | document a save contract for live modules, persist required state in `vangers.save`, test save/reload and module reload | `script_live_save`, `script_save_schema` | 5/7 |
+
+## T. Remaining logic inventory
+
+These rows inventory C++ logic that still lacks a complete Lua decision model.
+They are not a second feature status: a `MIG-*` row closes when its linked
+`INT-*` or legacy row closes. `OUT-*` rows are intentionally excluded and stay
+C++.
+
+| ID | Logic still in C++ | Lua state | Linked row | Tests |
+| --- | --- | --- | --- | --- |
+| MIG-01 | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | headless action/layout models only | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
+| MIG-02 | Live AI sensor/target/mode/order state | profile/reaction/guard/destination plans | INT-04 | live AI replay |
+| MIG-03 | World/bunch/quest/tabutask/cult-game runtime | shadow/headless decisions and state machines | INT-05 | live world replay |
+| MIG-04 | Combat/device/item effect execution state | formulas, plans and live command slice | INT-06 | live combat replay |
+| MIG-05 | Diagen cell/query/condition/effect runtime | mirror rules and text catalogs | INT-07, INT-10 | live dialog scenario |
+| MIG-06 | Session/RTO flow and screen transitions | headless `session/state.lua` | INT-08 | live session scenario |
+| MIG-07 | Content/mod/localization runtime | validated content/text APIs | INT-10, INT-11 | live startup fixture |
+| MIG-08 | Network intent transport and server validation | actions/validate modules | INT-13 | transport + server smoke |
+
 ## Current summary
 
-At the snapshot date the checklist has **94 done**, **36 partial**, **53
-planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
-and acceptance gates). Last full verification: MSYS2 UCRT64 and MSVC/Ninja
-`ctest` both pass 69/69. The counts are a quick overview; update them when rows
-change. Features absent from the legacy game are ported as-is or recorded as
-post-migration work, not treated as migration blockers (ADR-0002).
+At the snapshot date the checklist table has **178 done**, **7 partial**, **15
+planned** and **12 out-of-scope** rows. These counts include the `INT-*` rows;
+the `MIG-*` inventory rows are not status-marked and are not counted.
 
-- **done:** runtime/sandbox/events/timers/RNG/save, explicit
-  `pre_tick`/`entity.tick`/`world.tick`/`post_tick` phases, typed
-  `command.result`/`trade.*`/`mech.*` events with payload validation, shared
-  deterministic RNG
-  core, handles/commands, generic validated `vangers.commands` queue, read-only
-  `.prm` data, headless harness, byte-identical replay, core trade/shop, mech
-  trade pricing, trade coefficient/sell price in Lua, live-style price words,
-  energy/oxygen, combat damage, armor and device install rules, reward/rating
-  rules, item effect timers, trap impulse rules, versioned save
-  schemas/migrations, Lua diagnostics/profiler, deterministic module loader and
-  manifests with API checks, live hot reload, live snapshots/item/trade/stage
-  commands with live shop stock/stage and item/mech restock,
-  `--scripting=off|shadow|on` and command-domain gates, mech slot/stock display,
-  bunch stage advance, headless same-world neighbor
-  queries, live and headless mech trade, energy/oxygen commands, off-screen NPC
-  universe travel/town orders, live replay state hashes, live script/RNG
-  save-load, automatic headless RNG bundles, named timer/subscription `VTS1`
-  persistence, replay metadata (`VRM1` API version/source hash/tick),
-  1000-NPC replay/p99 harness, basic tests;
-- **partial:** Host API v1, module loading (failure cache/safe disable; no
-  per-module environments), general snapshots, persistence
-  schema, replay/differential coverage, legacy domain rules (call-order adapters
-  exist), rules/data, universe transitions, shop assortment generation
-  (stock plan, stock/poponka, world item and tabutask/passenger offer rules
-  extracted), economy/quests (tabutask, cult-game, rating and theft helpers
-  extracted), treasure/theft, passenger-sale and sensor/door helpers extracted,
-  player/combat snapshots, live bridge, live unit movement and travel orders,
-  headless AI decisions, live mech state snapshots, platform CI;
-- **planned:** AI, full combat/devices/sensors, quests, dialogs, UI flows,
-  session decisions, effects/audio intents, network actions, mods, legacy DSL
+Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 82/82.
+
+Important: most Lua modules are still shadow/headless. The live session loads
+only `scripts/live/init.lua`; the normal game tick does not call
+`rules/*`, `universe/*`, `ai/*`, `dialogs/*`, `ui/*` or `session/*`. Rows marked
+done mean the Lua behavior/API and its tests exist, not that the live game
+already uses it. `INT-*` rows are the runtime integration backlog; `MIG-*`
+rows list C++ logic without a complete Lua decision model.
+
+- **done:** runtime/sandbox/events/timers/RNG/save, phases, typed events,
+  deterministic RNG, handles/commands, read-only `.prm`, headless harness,
+  replay, core trade/shop, mech/item rules, energy/oxygen, combat/armor/device
+  rules, rewards, save schemas, diagnostics/profiler, module loader/manifests,
+  live hot reload, live snapshots, item/mech trade, stage/restock/assort,
+  movement/order and item/device/weapon commands, live replay hashes, script/
+  RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
+- **partial:** Host API v1, tick phases, persistence schema, replay coverage,
+  legacy RNG order coverage, live device/weapon/use execution, quests/bunch
+  flows, dialog text data, platform CI;
+- **planned:** full game-core headless, UI/legacy DSL removal, numeric callback
   removal;
+- **integration:** `INT-01..INT-14` (bootstrap, movement, shop, AI, world,
+  combat, dialogs, session, UI, text, content, FX/audio, network, save);
+- **remaining logic:** `MIG-01..MIG-08` (UI runtime, AI state, world/quest
+  runtime, combat state, diagen, session, content, network);
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
   IO, object lifecycle, network transport/protocol 6.
 
