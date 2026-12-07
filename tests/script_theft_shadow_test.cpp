@@ -55,6 +55,19 @@ const char *SellMoveName(vangers::core::SellMoveSource source) {
 	return "?";
 }
 
+const char *SellTreasureName(vangers::core::SellTreasureOutcome outcome) {
+	using vangers::core::SellTreasureOutcome;
+	switch (outcome) {
+	case SellTreasureOutcome::Blocked:
+		return "blocked";
+	case SellTreasureOutcome::Promote:
+		return "promote";
+	case SellTreasureOutcome::Sell:
+		return "sell";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -218,6 +231,51 @@ int main() {
 				),
 				"arrest shadow " + Boolean(has_escave_item) + "/" +
 					Boolean(has_matching_item)
+			);
+		}
+	}
+
+	for (bool is_caravan : {false, true}) {
+		for (bool has_item : {false, true}) {
+			for (bool item_marked : {false, true}) {
+				for (bool is_glorx : {false, true}) {
+					Check(
+						NumberIs(
+							engine,
+							"(vangers.rules.economy.thief_source_eligible(" +
+								Boolean(is_caravan) + ", " + Boolean(has_item) + ", " +
+								Boolean(item_marked) + ", " + Boolean(is_glorx) +
+								") and 1 or 0)",
+							core::ThiefSourceEligible(
+								is_caravan,
+								has_item,
+								item_marked,
+								is_glorx
+							)
+								? 1
+								: 0
+						),
+						"thief source shadow " + Boolean(is_caravan) + "/" +
+							Boolean(has_item) + "/" + Boolean(item_marked) + "/" +
+							Boolean(is_glorx)
+					);
+				}
+			}
+		}
+	}
+
+	for (bool locked : {false, true}) {
+		for (bool has_treasure : {false, true}) {
+			const auto expected = core::PlanSellTreasure(locked, has_treasure);
+			Check(
+				NumberIs(
+					engine,
+					"(vangers.rules.economy.plan_sell_treasure(" + Boolean(locked) + ", " +
+						Boolean(has_treasure) + ") == '" +
+						std::string(SellTreasureName(expected)) + "' and 1 or 0)",
+					1
+				),
+				"sell treasure shadow " + Boolean(locked) + "/" + Boolean(has_treasure)
 			);
 		}
 	}

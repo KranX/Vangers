@@ -128,6 +128,9 @@ int main() {
 			"function bunch_game_soon(has_game, is_race, town_is_escave, escave_matches, "
 			"spot_matches) bunch_soon = vangers.universe.bunch.game_soon_matches("
 			"has_game, is_race, town_is_escave, escave_matches, spot_matches) "
+			"and 1 or 0 end; "
+			"function bunch_dolly(bios, indices) bunch_dolly_ok = "
+			"vangers.universe.bunch.validate_dolly_indices(bios, indices) "
 			"and 1 or 0 end",
 			"bunch wrappers",
 			&error
@@ -762,6 +765,38 @@ int main() {
 			continue;
 		}
 		Check((actual != 0.0) == expected, "game soon match " + call);
+	}
+
+	for (int bios = -1; bios <= 3; ++bios) {
+		for (int count = 0; count <= 3; ++count) {
+			std::vector<int> valid(static_cast<std::size_t>(count));
+			for (int stage = 0; stage < count; ++stage) {
+				valid[static_cast<std::size_t>(stage)] = bios * 3 + stage + 1;
+			}
+			std::vector<std::vector<int>> patterns = {valid};
+			for (int stage = 0; stage < count; ++stage) {
+				std::vector<int> broken = valid;
+				broken[static_cast<std::size_t>(stage)]++;
+				patterns.push_back(broken);
+			}
+			for (const std::vector<int> &indices : patterns) {
+				const bool expected = core::ValidateBunchDollyIndices(
+					bios,
+					count,
+					indices.data()
+				);
+				const std::string call = "bunch_dolly(" + std::to_string(bios) + ", " +
+					LuaInts(indices) + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "bunch_dolly_ok", &actual, &error)) {
+					continue;
+				}
+				Check((actual != 0.0) == expected, "bunch dolly shadow " + call);
+			}
+		}
 	}
 
 	engine.Shutdown();

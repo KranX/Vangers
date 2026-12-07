@@ -159,6 +159,10 @@ bool GameSoonMatches(
 	bool spot_matches
 );
 
+// Legacy uvsBunch::Check: every stage dolly index must equal
+// bios_index * 3 + stage + 1.
+bool ValidateBunchDollyIndices(int bios_index, int cycle_count, const int *dolly_indices);
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

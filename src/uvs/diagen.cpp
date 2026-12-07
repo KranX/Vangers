@@ -2299,17 +2299,23 @@ void dgRoom::startSession(void) {
 		ClearStatus = 0;
 	}
 	updateLevel();
-	solidQ = (bios == 1);
+	const vangers::core::DialogSessionStart session =
+		vangers::core::PlanDialogSessionStart(
+			bios,
+			*roomName == 'V',
+			uvsgetDGdata(DG_EXTERNS::HERE_BOORAWCHICK) != 0
+		);
+	solidQ = session.solid_query;
 	// #ifndef DIAGEN_TEST
 	aciEscaveDead = uvsCurrentWorldUnableBefore;
-	aciEscaveEmpty = (*roomName == 'V' && !uvsgetDGdata(DG_EXTERNS::HERE_BOORAWCHICK));
+	aciEscaveEmpty = session.escave_empty;
 	// #endif
 	if (checkStatus)
 		backup();
 }
 
 void dgRoom::updateLevel(void) {
-	switch (bios) {
+	switch (vangers::core::DialogLevelForBios(bios)) {
 	case 0:
 		dgLevel = &owner->eStatus;
 		break;
@@ -2321,6 +2327,8 @@ void dgRoom::updateLevel(void) {
 		break;
 	case 3:
 		dgLevel = &owner->sStatus;
+		break;
+	default:
 		break;
 	}
 }

@@ -320,6 +320,8 @@ branch, not the desired end state.
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - thief arrest eligibility and sell-move mech-part/artifact source order shared
   by `core::ArrestSucceeds`/`ChooseSellMoveSource` and the same Lua module;
+- thief source guards and treasure-sale outcomes shared by
+  `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
 - live shop snapshots expose per-item/mech stock counts and mech slots;
 - mech pricing, trade coefficient/sell price, reward/rating (luck, goods
   bonus, harvest place, game placement rating/prizes, ranger promotion, home
@@ -369,12 +371,16 @@ branch, not the desired end state.
   cycle transitions, non-current cirt decay and cirt distribution in
   `scripts/universe/bunch.lua`, shared with
   `core::TickBunchCycle`/`BunchCirtDecay`/`AddCirtToStages`/`PreviousAvailableStage`;
+- bunch dolly-index validation shared by `core::ValidateBunchDollyIndices` and
+  `scripts/universe/bunch.lua`;
 - live `move`, `enter_town` and multi-world `travel` through the unit/order
   layer, for actors with a live `VangerUnit`;
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
   a unit, using the legacy `uvsVanger::orderT` universe route;
 - town passenger-wait resource updates shared by
   `core::AdvancePassengerWait` and `scripts/universe/world.lua`;
+- Boorawchick treasure release shared by `core::ShouldReleaseBoorawchick` and
+  `scripts/universe/world.lua`;
 - the second/minute/hour/day clock and its dominance/resource/mech/tabutask
   events shared by `core::AdvanceClock` and `scripts/rules/clock.lua`;
 - cult-game entry eligibility (goods counts, race total cap, town match)
@@ -553,7 +559,9 @@ branch, not the desired end state.
   same Lua module; the concrete variable values remain C++;
 - special dialog phrase selection (prefix/postfix/empty/end/block/out/dead,
   including spummy last-letter) shared by `core::SelectDialogSpecialPhrase`
-  and the same Lua module.
+  and the same Lua module;
+- dialog session-start flags (bios level, solid query, V-room empty) shared by
+  `core::DialogLevelForBios`/`PlanDialogSessionStart` and the same Lua module.
 
 **Missing:** phrase generation, access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization

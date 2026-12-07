@@ -1,4 +1,5 @@
 #include "core/universe.h"
+#include "core/world_item_rules.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
@@ -56,7 +57,10 @@ int main() {
 			"vangers.universe.world.passenger_wait(wait, roll5, roll3) end; "
 			"function world_mech(mech_type, counter, half) world_mech_ok = "
 			"vangers.universe.world.mech_usable_for_quest(mech_type, counter, half) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function world_boorawchick(world_index, param, in_wait) "
+			"world_boorawchick_ok = vangers.universe.world.should_release_boorawchick("
+			"world_index, param, in_wait) and 1 or 0 end",
 			"world wrappers",
 			&error
 		),
@@ -178,6 +182,27 @@ int main() {
 					continue;
 				}
 				Check((actual != 0.0) == expected, "mech usable shadow " + call);
+			}
+		}
+	}
+
+	for (int world_index = -1; world_index <= 3; ++world_index) {
+		for (int param : {-1, 0, 1, 2, 3}) {
+			for (int in_wait : {0, 2}) {
+				const bool expected =
+					core::ShouldReleaseBoorawchick(world_index, param, in_wait);
+				const std::string call = "world_boorawchick(" +
+					std::to_string(world_index) + ", " + std::to_string(param) + ", " +
+					std::to_string(in_wait) + ")";
+				if (!engine.LoadString(call, "world boorawchick", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "world_boorawchick_ok", &actual, &error)) {
+					continue;
+				}
+				Check((actual != 0.0) == expected, "boorawchick shadow " + call);
 			}
 		}
 	}

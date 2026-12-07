@@ -75,4 +75,17 @@ SelectDialogSpecialPhrase(DialogSpecialRequest request, const DialogSpecialView 
 	return DialogSpecialPhrase::None;
 }
 
+int DialogLevelForBios(int bios) {
+	return bios >= 0 && bios <= 3 ? bios : -1;
+}
+
+DialogSessionStart
+PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick) {
+	DialogSessionStart plan;
+	plan.level = DialogLevelForBios(bios);
+	plan.solid_query = bios == 1;
+	plan.escave_empty = room_starts_v && !has_boorawchick;
+	return plan;
+}
+
 } // namespace vangers::core

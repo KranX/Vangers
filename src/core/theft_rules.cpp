@@ -53,6 +53,22 @@ bool ArrestSucceeds(bool has_escave_item, bool has_matching_item) {
 	return has_escave_item && has_matching_item;
 }
 
+bool ThiefSourceEligible(
+	bool is_caravan,
+	bool has_item,
+	bool item_marked,
+	bool is_glorx
+) {
+	return is_caravan && has_item && !item_marked && !is_glorx;
+}
+
+SellTreasureOutcome PlanSellTreasure(bool shop_locked, bool has_treasure) {
+	if (shop_locked) {
+		return SellTreasureOutcome::Blocked;
+	}
+	return has_treasure ? SellTreasureOutcome::Sell : SellTreasureOutcome::Promote;
+}
+
 SellMoveSource
 ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact) {
 	if (prefer_mech_part && has_mech_part) {

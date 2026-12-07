@@ -76,6 +76,15 @@ bool GameSoonMatches(
 		CultTownMatches(is_race, town_is_escave, escave_matches, spot_matches);
 }
 
+bool ValidateBunchDollyIndices(int bios_index, int cycle_count, const int *dolly_indices) {
+	for (int stage = 0; stage < cycle_count; ++stage) {
+		if (dolly_indices[stage] != bios_index * 3 + stage + 1) {
+			return false;
+		}
+	}
+	return true;
+}
+
 RealHunterDecision DecideRealHunter(
 	bool dolly_unavailable,
 	bool has_game,

@@ -312,7 +312,12 @@ int main() {
 			"function diagen_special(request, has_room, has_variant, clear_status, "
 			"room_prefix_p, spummy_death) diagen_special_phrase = "
 			"vangers.dialogs.diagen.select_special_phrase(request, has_room, "
-			"has_variant, clear_status, room_prefix_p, spummy_death) end",
+			"has_variant, clear_status, room_prefix_p, spummy_death) end "
+			"function diagen_session(bios, room_v, boora) "
+			"local s = vangers.dialogs.diagen.session_start(bios, room_v, boora) "
+			"diagen_session_level = s.level "
+			"diagen_session_solid = s.solid_query and 1 or 0 "
+			"diagen_session_empty = s.escave_empty and 1 or 0 end",
 			"diagen wrapper",
 			&error
 		),
@@ -653,6 +658,35 @@ int main() {
 						}
 					}
 				}
+			}
+		}
+	}
+
+	for (int bios = -1; bios <= 5; ++bios) {
+		for (bool room_v : {false, true}) {
+			for (bool boora : {false, true}) {
+				const core::DialogSessionStart expected =
+					core::PlanDialogSessionStart(bios, room_v, boora);
+				const std::string call = "diagen_session(" + std::to_string(bios) + ", " +
+					(room_v ? "true" : "false") + ", " + (boora ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "diagen session", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double level = 0;
+				double solid = 0;
+				double empty = 0;
+				if (!Eval(engine, "diagen_session_level", &level, &error) ||
+					!Eval(engine, "diagen_session_solid", &solid, &error) ||
+					!Eval(engine, "diagen_session_empty", &empty, &error)) {
+					continue;
+				}
+				Check(
+					level == expected.level &&
+						(solid != 0.0) == expected.solid_query &&
+						(empty != 0.0) == expected.escave_empty,
+					"diagen session shadow " + call
+				);
 			}
 		}
 	}

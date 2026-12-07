@@ -17,6 +17,9 @@ int ResolveWorldItemCount(
 // spots. `index` is zero-based and `count` is the resolved stack size.
 bool WorldItemAtEscave(int index, int count);
 
+// uvsWorld::updateResource: world 1 releases the waiting Boorawchick treasure.
+bool ShouldReleaseBoorawchick(int world_index, int treasure_param, int in_wait);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_WORLD_ITEM_RULES_H

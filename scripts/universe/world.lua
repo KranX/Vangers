@@ -70,3 +70,11 @@ function world.mech_usable_for_quest(mech_type, counter, main_half)
 	assert(math.type(main_half) == "integer", "main_half must be an integer")
 	return mech_type <= main_half + counter
 end
+
+-- uvsWorld::updateResource: world 1 releases the waiting Boorawchick treasure.
+function world.should_release_boorawchick(world_index, treasure_param, in_wait)
+	assert(math.type(world_index) == "integer", "world_index must be an integer")
+	assert(math.type(treasure_param) == "integer", "treasure_param must be an integer")
+	assert(math.type(in_wait) == "integer", "in_wait must be an integer")
+	return world_index == 1 and treasure_param == in_wait
+end

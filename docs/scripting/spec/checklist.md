@@ -106,8 +106,8 @@ Rules:
 | UNI-04 | Live world/town snapshots | `[x]` | `uvs/live_bridge.cpp` | `vangers.game.get/actors` | `script_live_session` | 4 |
 | UNI-05 | Live movement, enter-town and travel | `[~]` | `VangerUnit`/`uvsVanger` | `vangers.game.command.move/enter_town/travel`; universe fallback | `script_live_session` | 5 |
 | UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua` | `script_world_shadow` | 4/5 |
-| UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution | `script_bunch_shadow`, live stage tests | 5/5 |
-| UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 3/5 |
+| UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices` | `script_bunch_shadow`, live stage tests | 5/5 |
+| UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
 | UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`) and race-start goods (`core::PlanStartRace`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase and jump color/shape reassignment in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
@@ -125,7 +125,7 @@ Rules:
 | ECO-05 | Live shop snapshot with final prices/params | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | ECO-06 | Bunch-stage price effect | `[x]` | `core::Shop`, live stage | `set_stage`/shop data | `core_shop`, live | 3/4 |
 | ECO-07 | Shop assortment generation | `[x]` | `add_goods_to_shop`, `generate_item` | `scripts/universe/shop.lua` stock plan/stock/poponka/tabutask/passenger rules, automatic weapon/ammo restock and live `assort_item`; `scripts/universe/world_items.lua` count/placement | `script_shop_shadow`, `script_world_item_shadow`, `uvs_live_trade` | 4 |
-| ECO-08 | Theft/shop misuse rules | `[x]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua`; arrest match, sell-move source and tabutask sale luck | `script_theft_shadow`, `script_quest_shadow` | 4 |
+| ECO-08 | Theft/shop misuse rules | `[x]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua`; thief source guard, arrest match, sell-move source, treasure sale outcome and tabutask sale luck | `script_theft_shadow`, `script_quest_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech` | `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
 | ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer` + `core::DecideTabutaskVangerWork` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 4 |
@@ -171,7 +171,7 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion and special phrase selection | `script_diagen_shadow` | 5/6 |
+| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection and session-start level/solid/empty flags | `script_diagen_shadow` | 5/6 |
 | DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck | `script_dialog_shadow` | 3/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |

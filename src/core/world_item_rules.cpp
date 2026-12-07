@@ -24,4 +24,8 @@ bool WorldItemAtEscave(int index, int count) {
 	return index >= 0 && index >= count / 2;
 }
 
+bool ShouldReleaseBoorawchick(int world_index, int treasure_param, int in_wait) {
+	return world_index == 1 && treasure_param == in_wait;
+}
+
 } // namespace vangers::core

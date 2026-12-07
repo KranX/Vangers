@@ -1114,11 +1114,16 @@ void uvsBunchCheck(char *subj) {
 }
 
 void uvsBunch::Check(char *subj) {
-	int i;
-	for (i = 0; i < cycleN; i++) {
-		if (cycleTable[i].Pdolly->gIndex != (biosNindex * 3 + i + 1))
-			ErrH.Abort("Bunch Dolly incorrect", XERR_USER, -1, subj);
-	}
+	std::vector<int> dolly_indices(static_cast<std::size_t>(cycleN));
+	for (int i = 0; i < cycleN; ++i)
+		dolly_indices[static_cast<std::size_t>(i)] = cycleTable[i].Pdolly->gIndex;
+
+	if (!vangers::core::ValidateBunchDollyIndices(
+			biosNindex,
+			cycleN,
+			dolly_indices.data()
+		))
+		ErrH.Abort("Bunch Dolly incorrect", XERR_USER, -1, subj);
 }
 
 void uvsContimer::Quant(void) {
@@ -3712,8 +3717,9 @@ void uvsWorld::updateResource(void) {
 		return;
 
 	if (gIndex == 1) {
-		if (((uvsItem *)escT[0]->Pitem)->param1 == uvsTreasureInWait) {
-			((uvsItem *)escT[0]->Pitem)->param1 = 0;
+		uvsItem *item = (uvsItem *)escT[0]->Pitem;
+		if (vangers::core::ShouldReleaseBoorawchick(gIndex, item->param1, uvsTreasureInWait)) {
+			item->param1 = 0;
 			GamerResult.BoorawchickGoHimself = 1;
 		} //  end if
 	} //  end if
@@ -6655,16 +6661,15 @@ void uvsVanger::go_from_escave(void) {
 }
 
 void uvsVanger::thief_from_escave(uvsEscave *pe) {
-	uvsItem *pi;
+	uvsItem *pi = (uvsItem *)(pe->Pitem);
 
-	if (!strcmp(pe->Pworld->name, "Glorx"))
-		return;
-	if (!(Pmechos->status & UVS_MECHOS_USED::CARAVAN))
-		return;
-
-	pi = (uvsItem *)(pe->Pitem);
-
-	if (!pi || pi->param1)
+	const bool is_glorx = !strcmp(pe->Pworld->name, "Glorx");
+	if (!vangers::core::ThiefSourceEligible(
+			(Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0,
+			pi != NULL,
+			pi != NULL && pi->param1 != 0,
+			is_glorx
+		))
 		return;
 
 	pi->param1 = uvsTreasureThief;
@@ -6683,14 +6688,14 @@ void uvsVanger::thief_from_escave(uvsEscave *pe) {
 }
 
 void uvsVanger::thief_from_spot(uvsSpot *ps) {
-	uvsItem *pi;
+	uvsItem *pi = (uvsItem *)(ps->Pitem);
 
-	if (!(Pmechos->status & UVS_MECHOS_USED::CARAVAN))
-		return;
-
-	pi = (uvsItem *)(ps->Pitem);
-
-	if (!pi || pi->param1)
+	if (!vangers::core::ThiefSourceEligible(
+			(Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0,
+			pi != NULL,
+			pi != NULL && pi->param1 != 0,
+			false
+		))
 		return;
 
 	pi->param1 = uvsTreasureThief;
@@ -7802,7 +7807,8 @@ void uvsVanger::sell_treasure_Item(uvsShop *ps) {
 		return;
 
 	uvsItem *pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::TREASURE);
-	if (!pi) {
+	if (vangers::core::PlanSellTreasure(false, pi != NULL) ==
+		vangers::core::SellTreasureOutcome::Promote) {
 		shape = UVS_VANGER_SHAPE::RANGER;
 		return;
 	}

@@ -280,3 +280,25 @@ function diagen.select_special_phrase(
 	end
 	return phrase.none
 end
+
+-- dgRoom::updateLevel bios mapping: 0..3 are the four status levels.
+function diagen.level_for_bios(bios)
+	assert(math.type(bios) == "integer", "bios must be an integer")
+	if bios >= 0 and bios <= 3 then
+		return bios
+	end
+	return -1
+end
+
+-- dgRoom::startSession: solid queries for bios 1, and V-rooms are empty unless
+-- the Boorawchick flag is set.
+function diagen.session_start(bios, room_starts_v, has_boorawchick)
+	assert(math.type(bios) == "integer", "bios must be an integer")
+	assert(type(room_starts_v) == "boolean", "room_starts_v must be a boolean")
+	assert(type(has_boorawchick) == "boolean", "has_boorawchick must be a boolean")
+	return {
+		level = diagen.level_for_bios(bios),
+		solid_query = bios == 1,
+		escave_empty = room_starts_v and not has_boorawchick,
+	}
+end

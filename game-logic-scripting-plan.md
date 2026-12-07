@@ -1402,6 +1402,15 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ArrestSucceeds`/`ChooseSellMoveSource` + `rules/economy.lua`:
   арест вора при наличии escave-предмета и совпадения, порядок продажи
   mech-part/artifact; `script_theft_shadow`; списки предметов остаются C++.
+- [x] `core::ThiefSourceEligible`/`PlanSellTreasure` + `rules/economy.lua`:
+  caravan/непомеченный предмет/Glorx guard и blocked/promote/sell для продажи
+  сокровища; `script_theft_shadow`.
+- [x] `core::ShouldReleaseBoorawchick` + `universe/world.lua`: world 1 снимает
+  waiting-флаг сокровища; `script_world_shadow`.
+- [x] `core::DialogLevelForBios`/`PlanDialogSessionStart` + `dialogs/diagen.lua`:
+  bios-уровень, solid query и пустой V-room; `script_diagen_shadow`.
+- [x] `core::ValidateBunchDollyIndices` + `universe/bunch.lua`: проверка
+  bios*3+stage+1; `script_bunch_shadow`.
 - [x] `core::CanStartGunFire`/`DecideGunAmmo` + `rules/items.lua`: допуск
   выстрела и выбор primary/secondary ammo для Speetle/Crustest;
   `script_items_shadow`; projectile/sound/device-мутации остаются C++.

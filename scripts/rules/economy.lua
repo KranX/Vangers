@@ -295,6 +295,42 @@ function vangers.rules.economy.arrest_succeeds(has_escave_item, has_matching_ite
 	return has_escave_item and has_matching_item
 end
 
+-- Shared thief guard: caravan mech, an unmarked source item and (escave only) a
+-- world other than Glorx. Spot callers pass is_glorx=false.
+function vangers.rules.economy.thief_source_eligible(
+	is_caravan,
+	has_item,
+	item_marked,
+	is_glorx
+)
+	assert(type(is_caravan) == "boolean", "is_caravan must be a boolean")
+	assert(type(has_item) == "boolean", "has_item must be a boolean")
+	assert(type(item_marked) == "boolean", "item_marked must be a boolean")
+	assert(type(is_glorx) == "boolean", "is_glorx must be a boolean")
+	return is_caravan and has_item and not item_marked and not is_glorx
+end
+
+vangers.rules.economy.sell_treasure_outcome = {
+	blocked = "blocked",
+	promote = "promote",
+	sell = "sell",
+}
+
+-- uvsVanger::sell_treasure_Item: locked shops do nothing; no treasure promotes
+-- to ranger; otherwise one treasure is moved.
+function vangers.rules.economy.plan_sell_treasure(shop_locked, has_treasure)
+	assert(type(shop_locked) == "boolean", "shop_locked must be a boolean")
+	assert(type(has_treasure) == "boolean", "has_treasure must be a boolean")
+	local outcome = vangers.rules.economy.sell_treasure_outcome
+	if shop_locked then
+		return outcome.blocked
+	end
+	if not has_treasure then
+		return outcome.promote
+	end
+	return outcome.sell
+end
+
 vangers.rules.economy.sell_move_source = {
 	none = "none",
 	mech_part = "mech_part",

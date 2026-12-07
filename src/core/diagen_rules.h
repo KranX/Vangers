@@ -242,6 +242,21 @@ struct DialogSpecialView {
 DialogSpecialPhrase
 SelectDialogSpecialPhrase(DialogSpecialRequest request, const DialogSpecialView &view);
 
+// dgRoom::updateLevel bios mapping: 0..3 are the four status levels, other
+// values leave the level unchanged (-1).
+int DialogLevelForBios(int bios);
+
+struct DialogSessionStart {
+	int level = -1;
+	bool solid_query = false;
+	bool escave_empty = false;
+};
+
+// dgRoom::startSession: solid queries for bios 1, and V-rooms are empty unless
+// the Boorawchick flag is set.
+DialogSessionStart
+PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DIAGEN_RULES_H

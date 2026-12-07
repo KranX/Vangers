@@ -45,6 +45,25 @@ bool PassengerSaleRevenge(
 // uvsEscave::arrest needs the escave item and a matching item in the vanger.
 bool ArrestSucceeds(bool has_escave_item, bool has_matching_item);
 
+// Shared thief guard: caravan mech, an unmarked source item, and (escave only)
+// a world other than Glorx. Spot callers pass is_glorx=false.
+bool ThiefSourceEligible(
+	bool is_caravan,
+	bool has_item,
+	bool item_marked,
+	bool is_glorx
+);
+
+enum class SellTreasureOutcome {
+	Blocked,
+	Promote,
+	Sell,
+};
+
+// uvsVanger::sell_treasure_Item: locked shops do nothing; no treasure promotes
+// to ranger; otherwise one treasure is moved (the caller re-checks the list).
+SellTreasureOutcome PlanSellTreasure(bool shop_locked, bool has_treasure);
+
 enum class SellMoveSource {
 	None,
 	MechPart,

@@ -344,6 +344,19 @@ function vangers.universe.bunch.game_soon_matches(
 	)
 end
 
+-- uvsBunch::Check: stage dolly indices must be bios_index * 3 + stage + 1.
+-- dolly_indices is 1-based; stage numbers stay zero-based.
+function vangers.universe.bunch.validate_dolly_indices(bios_index, dolly_indices)
+	assert(math.type(bios_index) == "integer", "bios_index must be an integer")
+	assert(type(dolly_indices) == "table", "dolly_indices must be a table")
+	for stage = 0, #dolly_indices - 1 do
+		if dolly_indices[stage + 1] ~= bios_index * 3 + stage + 1 then
+			return false
+		end
+	end
+	return true
+end
+
 -- uvsBunch::game_exit. Returns 0 for the legacy early sentinel when the
 -- current dolly is not ready or its world is beyond the first four worlds.
 -- Otherwise scans stages after the current one, wrapping once: races need a
