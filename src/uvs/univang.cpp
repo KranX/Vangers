@@ -5997,21 +5997,29 @@ int uvsBunch::game_now(char *Pname, uvsCultGame *&Pg) {
 
 	if (!pg)
 		return 0;
-	// if ( (!pg -> GoodsEndCount || (!pg -> GoodsBegCount) && pg -> total > 6 )) return 0;
-	if ((!pg->GoodsEndCount) || (!pg->GoodsBegCount) || (pg->total > V_RACE_VANGER))
+
+	const bool is_race = pg->GameType == UVS_GAME_TYPE::RACE;
+	bool town_match = false;
+	if (is_race) {
+		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
+			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
+			town_match = true;
+		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
+			town_match = true;
+	}
+
+	if (!vangers::core::CanStartCultGame(
+			true,
+			pg->GoodsEndCount,
+			pg->GoodsBegCount,
+			pg->total,
+			is_race,
+			town_match
+		))
 		return 0;
 
 	Pg = pg;
-	switch (pg->GameType) {
-	case UVS_GAME_TYPE::RACE:
-		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
-			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
-			return 1;
-		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
-			return 1;
-		break;
-	}
-	return 0;
+	return 1;
 }
 
 void uvsVanger::Quant(void) {

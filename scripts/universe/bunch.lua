@@ -212,3 +212,30 @@ function vangers.universe.bunch.score_cirt(
 	score.bad = best_bad
 	return score
 end
+
+vangers.universe.bunch.race_vanger_limit = 6
+
+-- Whether the current stage's game can be entered at this town. town_match is
+-- the caller's name comparison for the town-begin entry.
+function vangers.universe.bunch.can_start_game(
+	has_game,
+	goods_end,
+	goods_beg,
+	total,
+	is_race,
+	town_match
+)
+	assert(type(has_game) == "boolean", "has_game must be a boolean")
+	assert(math.type(goods_end) == "integer", "goods_end must be an integer")
+	assert(math.type(goods_beg) == "integer", "goods_beg must be an integer")
+	assert(math.type(total) == "integer", "total must be an integer")
+	assert(type(is_race) == "boolean", "is_race must be a boolean")
+	assert(type(town_match) == "boolean", "town_match must be a boolean")
+	if not has_game or goods_end == 0 or goods_beg == 0 then
+		return false
+	end
+	if total > vangers.universe.bunch.race_vanger_limit then
+		return false
+	end
+	return is_race and town_match
+end

@@ -100,7 +100,10 @@ int main() {
 			"local s = vangers.universe.bunch.score_cirt(p1, p2, stages, current, "
 			"count, abort) bunch_good = s.good bunch_bad = s.bad "
 			"bunch_cool = s.cool_index bunch_strength = s.strength "
-			"bunch_accepted = s.accepted and 1 or 0 end",
+			"bunch_accepted = s.accepted and 1 or 0 end; "
+			"function bunch_can_start(has_game, goods_end, goods_beg, total, is_race, "
+			"town) bunch_start = vangers.universe.bunch.can_start_game(has_game, "
+			"goods_end, goods_beg, total, is_race, town) and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -432,6 +435,44 @@ int main() {
 									actual_strength == expected.strength &&
 									(actual_accepted != 0.0) == expected.accepted,
 								"cirt score shadow " + call
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (bool has_game : {false, true}) {
+		for (int goods_end : {0, 1, 4}) {
+			for (int goods_beg : {0, 1, 6}) {
+				for (int total : {0, 6, 7, 10}) {
+					for (bool is_race : {false, true}) {
+						for (bool town_match : {false, true}) {
+							const bool expected = core::CanStartCultGame(
+								has_game,
+								goods_end,
+								goods_beg,
+								total,
+								is_race,
+								town_match
+							);
+							const std::string call = "bunch_can_start(" +
+								std::string(has_game ? "true" : "false") + ", " +
+								std::to_string(goods_end) + ", " + std::to_string(goods_beg) +
+								", " + std::to_string(total) + ", " +
+								(is_race ? "true" : "false") + ", " +
+								(town_match ? "true" : "false") + ")";
+							if (!Call(engine, call, &error)) {
+								continue;
+							}
+							double actual = 0;
+							if (!Eval(engine, "bunch_start", &actual, &error)) {
+								continue;
+							}
+							Check(
+								(actual != 0.0) == expected,
+								"can start cult game " + call
 							);
 						}
 					}

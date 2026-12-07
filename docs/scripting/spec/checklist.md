@@ -108,7 +108,7 @@ Rules:
 | UNI-06 | Lua world/escave/spot/passage state machines | `[ ]` | `univang.cpp` | `scripts/universe/*.lua` | planned | 4/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait update in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; generation/crypt remain C++ | `script_world_shadow` | 2/5 |
-| UNI-09 | Cult games and tabutasks | `[ ]` | `univang.cpp` | `scripts/universe/quests.lua` | planned | 4 |
+| UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`) | `script_bunch_shadow`, `script_quest_shadow` | 4 |
 | UNI-10 | World discovery/availability/transition decisions | `[~]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop and cirt chase in `scripts/universe/world.lua` | `script_world_shadow` | 4/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
@@ -323,7 +323,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **90 done**, **31 partial**, **62
+At the snapshot date the checklist has **90 done**, **32 partial**, **61
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
 change.

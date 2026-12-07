@@ -30,6 +30,20 @@ BunchCycleTransition TickBunchCycle(
 // treated as never due instead of the legacy modulo-by-zero.
 int BunchCirtDecay(int cirt_q, bool current_stage, int counter, int cycle_time);
 
+// Legacy V_RACE_VANGER cap used by uvsBunch::game_now.
+constexpr int kRaceVangerLimit = 6;
+
+// Whether the current stage's game can be entered at this town. `town_match`
+// is the caller's name comparison for the town-begin entry.
+bool CanStartCultGame(
+	bool has_game,
+	int goods_end,
+	int goods_beg,
+	int total,
+	bool is_race,
+	bool town_match
+);
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

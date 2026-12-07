@@ -369,7 +369,9 @@ branch, not the desired end state.
 - live `universe_enter_town`/`universe_travel` for sleeping/docked NPCs without
   a unit, using the legacy `uvsVanger::orderT` universe route;
 - town passenger-wait resource updates shared by
-  `core::AdvancePassengerWait` and `scripts/universe/world.lua`.
+  `core::AdvancePassengerWait` and `scripts/universe/world.lua`;
+- cult-game entry eligibility (goods counts, race total cap, town match)
+  shared by `core::CanStartCultGame` and `scripts/universe/bunch.lua`.
 
 **Missing:**
 

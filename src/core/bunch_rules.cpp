@@ -41,4 +41,21 @@ int BunchCirtDecay(int cirt_q, bool current_stage, int counter, int cycle_time) 
 	return cirt_q;
 }
 
+bool CanStartCultGame(
+	bool has_game,
+	int goods_end,
+	int goods_beg,
+	int total,
+	bool is_race,
+	bool town_match
+) {
+	if (!has_game || goods_end == 0 || goods_beg == 0) {
+		return false;
+	}
+	if (total > kRaceVangerLimit) {
+		return false;
+	}
+	return is_race && town_match;
+}
+
 } // namespace vangers::core
