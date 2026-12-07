@@ -35,6 +35,41 @@ DeviceCheck CheckDevicePreconditions(const DeviceInstallState &state);
 // probed; for inactive units ai_stuff_resolved must reflect the pending order.
 DeviceCheck CheckDeviceInstall(const DeviceInstallState &state);
 
+// CheckOutDevice item kinds, mapped from the legacy ACI ids by the units layer.
+enum class DeviceDetachKind {
+	Other,
+	Phlegma,
+	Weezyk,
+	Toxick,
+	Eleech,
+	Protractor,
+	Messiah,
+	Peelot,
+};
+
+enum class DeviceDetachEffect {
+	None,
+	KillLiveWeezyks,
+	DeadSelfWeezyk,
+	KillLiveEleechs,
+	DeadSelfEleech,
+	ClearProtractor,
+	ClearMessiah,
+	DisableAutomatics,
+};
+
+struct DeviceDetachPlan {
+	bool change_dominance = false;
+	bool close_matching_gun = false;
+	DeviceDetachEffect effect = DeviceDetachEffect::None;
+};
+
+// CheckOutDevice plan. `below_safe_cap` mirrors the legacy SAFE_STUFF_MAX
+// comparison for phlegma/toxick (matching count <= 3). The caller keeps the
+// legacy device-list scans and engine side effects.
+DeviceDetachPlan
+PlanDeviceDetach(DeviceDetachKind kind, bool active, bool automat, bool below_safe_cap);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DEVICE_RULES_H

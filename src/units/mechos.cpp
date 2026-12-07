@@ -8517,111 +8517,131 @@ char VangerUnit::CheckInDevice(StuffObject *p) {
 
 int uvsCheckItemOnLive(int type);
 void uvsOnKillItem(void);
+static vangers::core::DeviceDetachKind MapDetachKind(int type) {
+	using vangers::core::DeviceDetachKind;
+	switch (type) {
+	case ACI_PHLEGMA:
+		return DeviceDetachKind::Phlegma;
+	case ACI_WEEZYK:
+		return DeviceDetachKind::Weezyk;
+	case ACI_TOXICK:
+		return DeviceDetachKind::Toxick;
+	case ACI_ELEECH:
+		return DeviceDetachKind::Eleech;
+	case ACI_PROTRACTOR:
+		return DeviceDetachKind::Protractor;
+	case ACI_MECHANIC_MESSIAH:
+		return DeviceDetachKind::Messiah;
+	case ACI_PEELOT:
+		return DeviceDetachKind::Peelot;
+	}
+	return DeviceDetachKind::Other;
+}
+
+static bool BelowSafeStuffCap(StuffObject *head, int type) {
+	int i = -1;
+	for (StuffObject *n = head; n; n = n->NextDeviceList) {
+		if (n->ActIntBuffer.type == type) {
+			i++;
+			if (i == SAFE_STUFF_MAX)
+				break;
+		}
+	}
+	return i < SAFE_STUFF_MAX;
+}
+
 void VangerUnit::CheckOutDevice(StuffObject *p) {
 	int i;
-	if (Status & SOBJ_ACTIVE)
-		uvsDomChangeFromItem(p->uvsDeviceType, 0, 1);
+	const bool active = (Status & SOBJ_ACTIVE) != 0;
+	const bool automat = (Status & SOBJ_AUTOMAT) != 0;
+	const vangers::core::DeviceDetachKind kind = MapDetachKind(p->ActIntBuffer.type);
 
-	if (!(Status & SOBJ_ACTIVE)) {
+	bool below_safe_cap = false;
+	if (kind == vangers::core::DeviceDetachKind::Phlegma) {
+		below_safe_cap = BelowSafeStuffCap(DeviceData, ACI_PHLEGMA);
+	} else if (kind == vangers::core::DeviceDetachKind::Toxick) {
+		below_safe_cap = BelowSafeStuffCap(DeviceData, ACI_TOXICK);
+	}
+
+	const vangers::core::DeviceDetachPlan plan =
+		vangers::core::PlanDeviceDetach(kind, active, automat, below_safe_cap);
+
+	if (plan.change_dominance) {
+		uvsDomChangeFromItem(p->uvsDeviceType, 0, 1);
+	}
+
+	if (plan.close_matching_gun) {
 		for (i = 0; i < MAX_ACTIVE_SLOT; i++)
 			if (GunSlotData[i].pData && GunSlotData[i].ItemData == p)
 				GunSlotData[i].CloseGun();
-	};
+	}
 
 	StuffObject *n;
-	switch (p->ActIntBuffer.type) {
-	case ACI_PHLEGMA:
-		i = -1;
+	switch (plan.effect) {
+	case vangers::core::DeviceDetachEffect::KillLiveWeezyks:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_PHLEGMA) {
-				i++;
-				if (i == SAFE_STUFF_MAX)
-					break;
-			};
+			if (n->ActIntBuffer.type == ACI_WEEZYK &&
+				!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
+				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
+				n->ActIntBuffer.type =
+					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
+				if (active) {
+					aciChangeItem(&(n->ActIntBuffer));
+					uvsOnKillItem();
+				}
+			}
 			n = n->NextDeviceList;
-		};
-
-		if (i < SAFE_STUFF_MAX) {
-			n = DeviceData;
-			while (n) {
-				if (n->ActIntBuffer.type == ACI_WEEZYK &&
-					!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
-					n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
-					n->ActIntBuffer.type = uvsSetItemType(
-						n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
-					);
-					if (Status & SOBJ_ACTIVE) {
-						aciChangeItem(&(n->ActIntBuffer));
-						uvsOnKillItem();
-					};
-				};
-				n = n->NextDeviceList;
-			};
-		};
+		}
 		break;
-	case ACI_WEEZYK:
+	case vangers::core::DeviceDetachEffect::DeadSelfWeezyk:
 		if (!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
 			p->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
 			p->ActIntBuffer.type =
 				uvsSetItemType(p->uvsDeviceType, p->ActIntBuffer.data0, p->ActIntBuffer.data1);
-			if (Status & SOBJ_ACTIVE)
+			if (active)
 				uvsOnKillItem();
-		};
+		}
 		break;
-	case ACI_TOXICK:
-		i = -1;
+	case vangers::core::DeviceDetachEffect::KillLiveEleechs:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_TOXICK) {
-				i++;
-				if (i == SAFE_STUFF_MAX)
-					break;
-			};
+			if (n->ActIntBuffer.type == ACI_ELEECH &&
+				!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
+				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
+				n->ActIntBuffer.type =
+					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
+				if (active) {
+					aciChangeItem(&(n->ActIntBuffer));
+					uvsOnKillItem();
+				}
+			}
 			n = n->NextDeviceList;
-		};
-
-		if (i < SAFE_STUFF_MAX) {
-			n = DeviceData;
-			while (n) {
-				if (n->ActIntBuffer.type == ACI_ELEECH &&
-					!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
-					n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
-					n->ActIntBuffer.type = uvsSetItemType(
-						n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
-					);
-					if (Status & SOBJ_ACTIVE) {
-						aciChangeItem(&(n->ActIntBuffer));
-						uvsOnKillItem();
-					};
-				};
-				n = n->NextDeviceList;
-			};
-		};
+		}
 		break;
-	case ACI_ELEECH:
+	case vangers::core::DeviceDetachEffect::DeadSelfEleech:
 		if (!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
 			p->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
 			p->ActIntBuffer.type =
 				uvsSetItemType(p->uvsDeviceType, p->ActIntBuffer.data0, p->ActIntBuffer.data1);
-			if (Status & SOBJ_ACTIVE)
+			if (active)
 				uvsOnKillItem();
-		};
+		}
 		break;
-	case ACI_PROTRACTOR:
+	case vangers::core::DeviceDetachEffect::ClearProtractor:
 		ActD.ClearProtractor();
 		break;
-	case ACI_MECHANIC_MESSIAH:
+	case vangers::core::DeviceDetachEffect::ClearMessiah:
 		ActD.ClearMessiah();
 		break;
-	case ACI_PEELOT:
-		if ((Status & SOBJ_ACTIVE) && (Status & SOBJ_AUTOMAT)) {
-			Status &= ~SOBJ_AUTOMAT;
-			aiMessageQueue.Send(AI_MESSAGE_AUTOMATIC_OFF, 0, 0xff, 0);
-		};
+	case vangers::core::DeviceDetachEffect::DisableAutomatics:
+		Status &= ~SOBJ_AUTOMAT;
+		aiMessageQueue.Send(AI_MESSAGE_AUTOMATIC_OFF, 0, 0xff, 0);
 		break;
-	};
-};
+	case vangers::core::DeviceDetachEffect::None:
+		break;
+	}
+}
 
 void VangerUnit::RestoreGluekArmor(void) {
 	// Armor is 16.16 fixed-point. Widen before adding so the cap cannot overflow.

@@ -1178,6 +1178,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   door/tiristor/impulse/sign-play latches, cyclic delay/mode transition и
   elevator/escave center actions; `script_sensor_shadow`; geometry, network
   synchronization и анимационные фазы остаются C++.
+- [x] `core::PlanDeviceDetach` + `rules/devices.lua`: ветки `CheckOutDevice`
+  (phlegma/toxick SAFE_STUFF_MAX, weezyk/eleech dead-конверсия, protractor/
+  messiah clear, peelot automat off); `script_devices_shadow`; списки устройств
+  и engine side effects остаются C++.
 - [x] manifest `api=N` check against `ScriptEngine::kApiVersion`; deprecated
   API warnings and replacement hints via `core/diagnostics` +
   `vangers.deprecated`; `script_diagnostics` covers one-shot warnings.

@@ -360,7 +360,7 @@ to the Lua path. The current examples are:
 - `scripts/rules/mechs.lua` — mech durability;
 - `scripts/rules/bullets.lua` — bullet impact effect requests (water/dust
   particles, crater, fireball, laser explosion);
-- `scripts/rules/devices.lua` — device install, trap, door, impulse and
+- `scripts/rules/devices.lua` — device install/detach, trap, door, impulse and
   sign-play sensor rules;
 - `scripts/rules/trade.lua` — price lookup, affordability, legacy shop RNG
   call-order helpers;

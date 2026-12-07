@@ -94,7 +94,7 @@ Rules:
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
 | ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
-| ITEM-15 | Legacy pickup/drop/use lifecycle commands | `[~]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands; inventory equip is not a legacy flow (ADR-0002) | `script_items_shadow`, `script_live_session` | 3/5 |
+| ITEM-15 | Legacy pickup/drop/use lifecycle commands | `[~]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands; detach branches via `core::PlanDeviceDetach` + `rules/devices.lua`; inventory equip is not a legacy flow (ADR-0002) | `script_items_shadow`, `script_devices_shadow`, `script_live_session` | 4/5 |
 
 ## D. Universe and state machines
 
@@ -158,7 +158,7 @@ Rules:
 | PLR-02 | Item add/remove commands | `[x]` | `live_commands` | `vangers.game.command` | live tests | 4 |
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
-| PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | live tests | 3/5 |
+| PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; `core::CheckDevice*`/`PlanDeviceDetach` + `rules/devices.lua`; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | `script_devices_shadow`, live tests | 4/5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua` | `script_items_shadow` | 2/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |

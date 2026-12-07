@@ -29,4 +29,43 @@ DeviceCheck CheckDeviceInstall(const DeviceInstallState &state) {
 	return state.pickup_allowed ? DeviceCheck::In : DeviceCheck::Out;
 }
 
+DeviceDetachPlan
+PlanDeviceDetach(DeviceDetachKind kind, bool active, bool automat, bool below_safe_cap) {
+	DeviceDetachPlan plan;
+	plan.change_dominance = active;
+	plan.close_matching_gun = !active;
+	switch (kind) {
+	case DeviceDetachKind::Phlegma:
+		if (below_safe_cap) {
+			plan.effect = DeviceDetachEffect::KillLiveWeezyks;
+		}
+		break;
+	case DeviceDetachKind::Weezyk:
+		plan.effect = DeviceDetachEffect::DeadSelfWeezyk;
+		break;
+	case DeviceDetachKind::Toxick:
+		if (below_safe_cap) {
+			plan.effect = DeviceDetachEffect::KillLiveEleechs;
+		}
+		break;
+	case DeviceDetachKind::Eleech:
+		plan.effect = DeviceDetachEffect::DeadSelfEleech;
+		break;
+	case DeviceDetachKind::Protractor:
+		plan.effect = DeviceDetachEffect::ClearProtractor;
+		break;
+	case DeviceDetachKind::Messiah:
+		plan.effect = DeviceDetachEffect::ClearMessiah;
+		break;
+	case DeviceDetachKind::Peelot:
+		if (active && automat) {
+			plan.effect = DeviceDetachEffect::DisableAutomatics;
+		}
+		break;
+	case DeviceDetachKind::Other:
+		break;
+	}
+	return plan;
+}
+
 } // namespace vangers::core

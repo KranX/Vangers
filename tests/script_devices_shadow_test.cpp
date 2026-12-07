@@ -42,6 +42,52 @@ std::string BoolArg(int value) {
 	return value ? "true" : "false";
 }
 
+const char *DetachKindName(vangers::core::DeviceDetachKind kind) {
+	using vangers::core::DeviceDetachKind;
+	switch (kind) {
+	case DeviceDetachKind::Other:
+		return "other";
+	case DeviceDetachKind::Phlegma:
+		return "phlegma";
+	case DeviceDetachKind::Weezyk:
+		return "weezyk";
+	case DeviceDetachKind::Toxick:
+		return "toxick";
+	case DeviceDetachKind::Eleech:
+		return "eleech";
+	case DeviceDetachKind::Protractor:
+		return "protractor";
+	case DeviceDetachKind::Messiah:
+		return "messiah";
+	case DeviceDetachKind::Peelot:
+		return "peelot";
+	}
+	return "?";
+}
+
+const char *DetachEffectName(vangers::core::DeviceDetachEffect effect) {
+	using vangers::core::DeviceDetachEffect;
+	switch (effect) {
+	case DeviceDetachEffect::None:
+		return "none";
+	case DeviceDetachEffect::KillLiveWeezyks:
+		return "kill_live_weezyks";
+	case DeviceDetachEffect::DeadSelfWeezyk:
+		return "dead_self_weezyk";
+	case DeviceDetachEffect::KillLiveEleechs:
+		return "kill_live_eleechs";
+	case DeviceDetachEffect::DeadSelfEleech:
+		return "dead_self_eleech";
+	case DeviceDetachEffect::ClearProtractor:
+		return "clear_protractor";
+	case DeviceDetachEffect::ClearMessiah:
+		return "clear_messiah";
+	case DeviceDetachEffect::DisableAutomatics:
+		return "disable_automatics";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -68,7 +114,12 @@ int main() {
 			"is_seed_device = c, seed_stack_available = d, "
 			"armor = e, energy = f, drop_energy = g, "
 			"active = h, ai_stuff_resolved = i, "
-			"utility_device = j, pickup_allowed = k })) end",
+			"utility_device = j, pickup_allowed = k })) end; "
+			"function devices_detach(kind, active, automat, below) "
+			"local p = vangers.rules.devices.detach_plan(kind, active, automat, below) "
+			"devices_dominance = p.change_dominance and 1 or 0 "
+			"devices_close = p.close_matching_gun and 1 or 0 "
+			"devices_effect = p.effect end",
 			"device wrappers",
 			&error
 		),
@@ -177,6 +228,55 @@ int main() {
 							}
 						}
 					}
+				}
+			}
+		}
+	}
+
+	const core::DeviceDetachKind detach_kinds[] = {
+		core::DeviceDetachKind::Other,
+		core::DeviceDetachKind::Phlegma,
+		core::DeviceDetachKind::Weezyk,
+		core::DeviceDetachKind::Toxick,
+		core::DeviceDetachKind::Eleech,
+		core::DeviceDetachKind::Protractor,
+		core::DeviceDetachKind::Messiah,
+		core::DeviceDetachKind::Peelot,
+	};
+	for (core::DeviceDetachKind kind : detach_kinds) {
+		for (int active = 0; active < 2; ++active) {
+			for (int automat = 0; automat < 2; ++automat) {
+				for (int below = 0; below < 2; ++below) {
+					const core::DeviceDetachPlan expected =
+						core::PlanDeviceDetach(kind, active != 0, automat != 0, below != 0);
+					const std::string call =
+						"devices_detach('" + std::string(DetachKindName(kind)) + "', " +
+						BoolArg(active) + ", " + BoolArg(automat) + ", " + BoolArg(below) +
+						")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double dominance = 0;
+					double close = 0;
+					if (!Eval(engine, "devices_dominance", &dominance, &error) ||
+						!Eval(engine, "devices_close", &close, &error)) {
+						continue;
+					}
+					double effect = 0;
+					if (!Eval(
+							engine,
+							"(devices_effect == '" +
+								std::string(DetachEffectName(expected.effect)) + "' and 1 or 0)",
+							&effect,
+							&error
+						)) {
+						continue;
+					}
+					Check(
+						(dominance != 0.0) == expected.change_dominance &&
+							(close != 0.0) == expected.close_matching_gun && effect == 1.0,
+						"detach " + call
+					);
 				}
 			}
 		}

@@ -39,6 +39,56 @@ function vangers.rules.devices.check_install(state)
 	return "out"
 end
 
+vangers.rules.devices.detach_effect = {
+	none = "none",
+	kill_live_weezyks = "kill_live_weezyks",
+	dead_self_weezyk = "dead_self_weezyk",
+	kill_live_eleechs = "kill_live_eleechs",
+	dead_self_eleech = "dead_self_eleech",
+	clear_protractor = "clear_protractor",
+	clear_messiah = "clear_messiah",
+	disable_automatics = "disable_automatics",
+}
+
+-- CheckOutDevice plan. below_safe_cap mirrors the legacy SAFE_STUFF_MAX check
+-- for phlegma/toxick (matching count <= 3). The caller keeps the device-list
+-- scans and engine side effects.
+function vangers.rules.devices.detach_plan(kind, active, automat, below_safe_cap)
+	assert(type(kind) == "string", "kind must be a string")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(automat) == "boolean", "automat must be a boolean")
+	assert(type(below_safe_cap) == "boolean", "below_safe_cap must be a boolean")
+
+	local effect = vangers.rules.devices.detach_effect
+	local plan = {
+		change_dominance = active,
+		close_matching_gun = not active,
+		effect = effect.none,
+	}
+	if kind == "phlegma" then
+		if below_safe_cap then
+			plan.effect = effect.kill_live_weezyks
+		end
+	elseif kind == "weezyk" then
+		plan.effect = effect.dead_self_weezyk
+	elseif kind == "toxick" then
+		if below_safe_cap then
+			plan.effect = effect.kill_live_eleechs
+		end
+	elseif kind == "eleech" then
+		plan.effect = effect.dead_self_eleech
+	elseif kind == "protractor" then
+		plan.effect = effect.clear_protractor
+	elseif kind == "messiah" then
+		plan.effect = effect.clear_messiah
+	elseif kind == "peelot" then
+		if active and automat then
+			plan.effect = effect.disable_automatics
+		end
+	end
+	return plan
+end
+
 -- Trap/explosion area: only positive distances strictly inside the radius.
 function vangers.rules.devices.trap_triggers(distance, radius)
 	return distance > 0 and distance < radius
