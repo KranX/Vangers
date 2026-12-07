@@ -355,6 +355,17 @@ TabutaskErasePlan PlanTabutaskErase(
 	return plan;
 }
 
+TabutaskItemScan PlanTabutaskItemScan(
+	bool is_tabutask,
+	bool high_word_zero,
+	bool status_zero
+) {
+	TabutaskItemScan scan;
+	scan.activate = is_tabutask && high_word_zero;
+	scan.pending = scan.activate && status_zero;
+	return scan;
+}
+
 HarvestDeliveryPlan PlanHarvestDelivery(bool town_matches, int goods_count) {
 	HarvestDeliveryPlan plan;
 	plan.accept = town_matches && goods_count > 0;

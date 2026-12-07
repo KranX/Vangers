@@ -165,7 +165,18 @@ int main() {
 			"matches, goods, end_count, after) "
 			"bunch_delivery_counted = p.counted and 1 or 0 "
 			"bunch_delivery_refund = p.refund and 1 or 0 "
-			"bunch_delivery_reward = p.reward end",
+			"bunch_delivery_reward = p.reward end; "
+			"function bunch_race_join(mech, total, goods, one_type) "
+			"local p = vangers.universe.bunch.plan_race_join("
+			"mech, total, goods, one_type) "
+			"bunch_join = p.join and 1 or 0 "
+			"bunch_join_goods = p.take_goods and 1 or 0 "
+			"bunch_join_hunter = p.hunter and 1 or 0 "
+			"bunch_join_goods_after = p.goods_after "
+			"bunch_join_total_after = p.total_after end; "
+			"function bunch_take_goods(matches, goods) bunch_take_ok = "
+			"vangers.universe.bunch.can_take_start_goods(matches, goods) "
+			"and 1 or 0 end",
 			"bunch wrappers",
 			&error
 		),
@@ -1037,6 +1048,64 @@ int main() {
 						"race delivery shadow " + call
 					);
 				}
+			}
+		}
+	}
+
+	for (int mech = 0; mech < 2; ++mech) {
+		for (int total : {-1, 0, 5, 6}) {
+			for (int goods : {-1, 0, 2}) {
+				for (int one_type = 0; one_type < 2; ++one_type) {
+					const core::RaceJoinPlan expected = core::PlanRaceJoin(
+						mech != 0,
+						total,
+						goods,
+						one_type != 0
+					);
+					const std::string call = "bunch_race_join(" +
+						std::string(mech ? "true" : "false") + ", " +
+						std::to_string(total) + ", " + std::to_string(goods) + ", " +
+						std::string(one_type ? "true" : "false") + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double join = 0;
+					double take = 0;
+					double hunter = 0;
+					double goods_after = 0;
+					double total_after = 0;
+					if (!Eval(engine, "bunch_join", &join, &error) ||
+						!Eval(engine, "bunch_join_goods", &take, &error) ||
+						!Eval(engine, "bunch_join_hunter", &hunter, &error) ||
+						!Eval(engine, "bunch_join_goods_after", &goods_after, &error) ||
+						!Eval(engine, "bunch_join_total_after", &total_after, &error)) {
+						continue;
+					}
+					Check(
+						(join != 0.0) == expected.join &&
+							(take != 0.0) == expected.take_goods &&
+							(hunter != 0.0) == expected.hunter &&
+							goods_after == expected.goods_after &&
+							total_after == expected.total_after,
+						"race join shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int matches = 0; matches < 2; ++matches) {
+		for (int goods : {-1, 0, 1}) {
+			const bool expected = core::CanTakeStartGoods(matches != 0, goods);
+			const std::string call = "bunch_take_goods(" +
+				std::string(matches ? "true" : "false") + ", " +
+				std::to_string(goods) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "bunch_take_ok", &actual, &error)) {
+				Check((actual != 0.0) == expected, "take start goods shadow " + call);
 			}
 		}
 	}

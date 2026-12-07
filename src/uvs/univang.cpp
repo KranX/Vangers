@@ -2452,8 +2452,18 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 
 	uvsTabuTaskFlag = 0;
 	while (pi) {
-		if ((pi->type == UVS_ITEM_TYPE::TABUTASK) && ((pi->param2 & 0xFFFF0000) == 0)) {
-			if (!TabuTable[pi->param2]->status) {
+		const bool is_tabutask = pi->type == UVS_ITEM_TYPE::TABUTASK;
+		const bool high_word_zero = (pi->param2 & 0xFFFF0000) == 0;
+		const bool status_zero =
+			is_tabutask && high_word_zero && !TabuTable[pi->param2]->status;
+		const vangers::core::TabutaskItemScan scan =
+			vangers::core::PlanTabutaskItemScan(
+				is_tabutask,
+				high_word_zero,
+				status_zero
+			);
+		if (scan.activate) {
+			if (scan.pending) {
 				uvsTabuTaskX = pi->pos_x;
 				uvsTabuTaskY = pi->pos_y;
 				uvsTabuTaskFlag = 1;
@@ -4350,36 +4360,40 @@ void uvsBunch::end_harvest(void) {
 
 int uvsVanger::addGOODS(uvsCultGame *pg) {
 	uvsItem *pi;
-	if ((pg->typeTownBeg == UVS_TOWN::ESCAVE && ((uvsEscave *)(pg->townBeg)) == Pescave) ||
-		(pg->typeTownBeg == UVS_TOWN::SPOT && ((uvsSpot *)(pg->townBeg)) == Pspot)) {
-		if (pg->GoodsBegCount > 0) {
-			pi = new uvsItem(pg->GoodsTypeBeg);
-			pi->param1 = Pworld->gIndex << 16;
-			if (!addItem(pi)) {
-				delete pi;
-				return 0;
-			}
-			pg->GoodsBegCount--;
-			return 1;
-		} else
+	const bool town_matches =
+		(pg->typeTownBeg == UVS_TOWN::ESCAVE &&
+			((uvsEscave *)(pg->townBeg)) == Pescave) ||
+		(pg->typeTownBeg == UVS_TOWN::SPOT &&
+			((uvsSpot *)(pg->townBeg)) == Pspot);
+	if (vangers::core::CanTakeStartGoods(town_matches, pg->GoodsBegCount)) {
+		pi = new uvsItem(pg->GoodsTypeBeg);
+		pi->param1 = Pworld->gIndex << 16;
+		if (!addItem(pi)) {
+			delete pi;
 			return 0;
+		}
+		pg->GoodsBegCount--;
+		return 1;
 	}
 	return 0;
 }
 
 int uvsVanger::add_to_race(uvsCultGame *pg) {
-	if (!(Pmechos->status & UVS_MECHOS_USED::RACE))
+	const vangers::core::RaceJoinPlan join = vangers::core::PlanRaceJoin(
+		(Pmechos->status & UVS_MECHOS_USED::RACE) != 0,
+		pg->total,
+		pg->GoodsBegCount,
+		pg->GoodsTypeBegCount == 1
+	);
+	if (!join.join)
 		return 0;
 
-	if (pg->total >= V_RACE_VANGER)
-		return 0;
-
-	if (pg->GoodsBegCount > 0) {
+	if (join.take_goods) {
 		addItem(new uvsItem(pg->GoodsTypeBeg), 1);
-		pg->GoodsBegCount--;
+		pg->GoodsBegCount = join.goods_after;
 	}
 
-	pg->total++;
+	pg->total = join.total_after;
 #ifdef STAND_REPORT
 	stand < ConTimer.GetTime();
 	stand < "\t add to race -> Vanger::";
@@ -4405,7 +4419,7 @@ int uvsVanger::add_to_race(uvsCultGame *pg) {
 
 	addInventory();
 
-	if (pg->GoodsTypeBegCount == 1) {
+	if (join.hunter) {
 		if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
 			status = UVS_VANGER_STATUS::GAME_HUNTER_BEGIN_ESCAVE;
 		else

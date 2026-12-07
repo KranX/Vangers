@@ -4,6 +4,30 @@ vangers.rules = vangers.rules or {}
 local effects = vangers.rules.effects or {}
 vangers.rules.effects = effects
 
+-- CreateDestroyEffect medium split.
+function effects.plan_destroy_media(water, has_deform, has_explosion, has_fireball, has_crater)
+	assert(type(water) == "boolean", "water must be a boolean")
+	assert(type(has_deform) == "boolean", "has_deform must be a boolean")
+	assert(type(has_explosion) == "boolean", "has_explosion must be a boolean")
+	assert(type(has_fireball) == "boolean", "has_fireball must be a boolean")
+	assert(type(has_crater) == "boolean", "has_crater must be a boolean")
+	local plan = {
+		deform = false,
+		water_particles = false,
+		explosion = false,
+		fireball = false,
+		crater = has_crater,
+	}
+	if water then
+		plan.deform = has_deform
+		plan.water_particles = true
+	else
+		plan.explosion = has_explosion
+		plan.fireball = not has_explosion and has_fireball
+	end
+	return plan
+end
+
 effects.destroy_placement = {
 	none = "none",
 	center = "center",

@@ -1,3 +1,4 @@
+#include "core/bullet_rules.h"
 #include "core/combat_rules.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
@@ -72,7 +73,15 @@ int main() {
 			"effect_deform = p.deform "
 			"effect_env = p.environment and 1 or 0 "
 			"effect_model = p.model_explosion and 1 or 0 "
-			"effect_crater = p.crater and 1 or 0 end",
+			"effect_crater = p.crater and 1 or 0 end; "
+			"function effect_media(water, deform, explosion, fireball, crater) "
+			"local p = vangers.rules.effects.plan_destroy_media("
+			"water, deform, explosion, fireball, crater) "
+			"effect_media_deform = p.deform and 1 or 0 "
+			"effect_media_water = p.water_particles and 1 or 0 "
+			"effect_media_explosion = p.explosion and 1 or 0 "
+			"effect_media_fireball = p.fireball and 1 or 0 "
+			"effect_media_crater = p.crater and 1 or 0 end",
 			"effect wrapper",
 			&error
 		),
@@ -133,6 +142,50 @@ int main() {
 				Check(placement_ok == 1.0, "destroy placement shadow " + call);
 			}
 		}
+	}
+
+	for (int mask = 0; mask < 32; ++mask) {
+		const bool water = (mask & 1) != 0;
+		const bool deform = (mask & 2) != 0;
+		const bool explosion = (mask & 4) != 0;
+		const bool fireball = (mask & 8) != 0;
+		const bool crater = (mask & 16) != 0;
+		const core::DestroyEffectMediaPlan expected = core::PlanDestroyEffectMedia(
+			water,
+			deform,
+			explosion,
+			fireball,
+			crater
+		);
+		const std::string call = "effect_media(" +
+			std::string(water ? "true" : "false") + ", " +
+			std::string(deform ? "true" : "false") + ", " +
+			std::string(explosion ? "true" : "false") + ", " +
+			std::string(fireball ? "true" : "false") + ", " +
+			std::string(crater ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "effect media", &error)) {
+			continue;
+		}
+		double actual_deform = 0;
+		double actual_water = 0;
+		double actual_explosion = 0;
+		double actual_fireball = 0;
+		double actual_crater = 0;
+		if (!Eval(engine, "effect_media_deform", &actual_deform, &error) ||
+			!Eval(engine, "effect_media_water", &actual_water, &error) ||
+			!Eval(engine, "effect_media_explosion", &actual_explosion, &error) ||
+			!Eval(engine, "effect_media_fireball", &actual_fireball, &error) ||
+			!Eval(engine, "effect_media_crater", &actual_crater, &error)) {
+			continue;
+		}
+		Check(
+			(actual_deform != 0.0) == expected.deform &&
+				(actual_water != 0.0) == expected.water_particles &&
+				(actual_explosion != 0.0) == expected.explosion &&
+				(actual_fireball != 0.0) == expected.fireball &&
+				(actual_crater != 0.0) == expected.crater,
+			"destroy media shadow " + call
+		);
 	}
 
 	engine.Shutdown();

@@ -508,6 +508,16 @@ function quests.plan_erase(active, target, work)
 	return plan
 end
 
+-- ActInt inventory import: a TABUTASK item with an empty status word activates
+-- its task; only an unstarted task becomes the pending map marker.
+function quests.plan_tabutask_item(is_tabutask, high_word_zero, status_zero)
+	assert(type(is_tabutask) == "boolean", "is_tabutask must be a boolean")
+	assert(type(high_word_zero) == "boolean", "high_word_zero must be a boolean")
+	assert(type(status_zero) == "boolean", "status_zero must be a boolean")
+	local activate = is_tabutask and high_word_zero
+	return { activate = activate, pending = activate and status_zero }
+end
+
 quests.activation_target = {
 	none = "none",
 	first_spot = "first_spot",

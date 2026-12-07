@@ -47,6 +47,19 @@ int AdjustTabuTaskLuck(int luck, int task_luck, bool good);
 // Packs the tabutask status into the high word of the ActInt parameter.
 int MarkTabuTask(int param2, int status);
 
+struct TabutaskItemScan {
+	bool activate = false;
+	bool pending = false;
+};
+
+// ActInt inventory import: a TABUTASK item with an empty status word activates
+// its task; only an unstarted task becomes the pending map marker.
+TabutaskItemScan PlanTabutaskItemScan(
+	bool is_tabutask,
+	bool high_word_zero,
+	bool status_zero
+);
+
 struct HarvestDeliveryPlan {
 	bool accept = false;
 	int reward = 0;

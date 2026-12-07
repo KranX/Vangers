@@ -182,6 +182,27 @@ bool RaceStartLotteryWins(
 	bool has_goods
 );
 
+struct RaceJoinPlan {
+	bool join = false;
+	bool take_goods = false;
+	bool hunter = false;
+	int goods_after = 0;
+	int total_after = 0;
+};
+
+// uvsVanger::add_to_race: race-marked mechs join while below the race vanger
+// limit; one configured start type selects the hunter status.
+RaceJoinPlan PlanRaceJoin(
+	bool race_mech,
+	int total,
+	int goods_count,
+	bool one_goods_type
+);
+
+// uvsVanger::addGOODS: a vanger at the start town takes one configured good
+// while any remain.
+bool CanTakeStartGoods(bool town_matches, int goods_count);
+
 // uvsBunch::addGOODS_any: only vangers waiting at an escave or spot receive
 // cult-game goods.
 bool CanReceiveCultGoods(bool awaiting_escave, bool awaiting_spot);

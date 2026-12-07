@@ -774,7 +774,12 @@ int main() {
 			"quest_target = p.target "
 			"quest_position = p.position "
 			"quest_inventory = p.add_inventory and 1 or 0 "
-			"quest_free = p.free_movement and 1 or 0 end",
+			"quest_free = p.free_movement and 1 or 0 end; "
+			"function quest_tabutask_item(is_task, high, status) "
+			"local p = vangers.universe.quests.plan_tabutask_item("
+			"is_task, high, status) "
+			"quest_activate = p.activate and 1 or 0 "
+			"quest_pending = p.pending and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -992,6 +997,36 @@ int main() {
 					target_ok == 1.0 && position_ok == 1.0,
 				"tabutask activation shadow " + call
 			);
+		}
+	}
+
+	for (int is_task = 0; is_task < 2; ++is_task) {
+		for (int high = 0; high < 2; ++high) {
+			for (int status = 0; status < 2; ++status) {
+				const core::TabutaskItemScan expected = core::PlanTabutaskItemScan(
+					is_task != 0,
+					high != 0,
+					status != 0
+				);
+				const std::string call = "quest_tabutask_item(" +
+					std::string(is_task ? "true" : "false") + ", " +
+					std::string(high ? "true" : "false") + ", " +
+					std::string(status ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "quest tabutask item", &error)) {
+					continue;
+				}
+				double activate = 0;
+				double pending = 0;
+				if (!Eval(engine, "quest_activate", &activate, &error) ||
+					!Eval(engine, "quest_pending", &pending, &error)) {
+					continue;
+				}
+				Check(
+					(activate != 0.0) == expected.activate &&
+						(pending != 0.0) == expected.pending,
+					"tabutask item shadow " + call
+				);
+			}
 		}
 	}
 

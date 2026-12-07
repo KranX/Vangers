@@ -104,4 +104,23 @@ int PalladiumImpulse(int radius, int distance) {
 	return 30 * (radius - distance) / radius;
 }
 
+DestroyEffectMediaPlan PlanDestroyEffectMedia(
+	bool water,
+	bool has_deform,
+	bool has_explosion,
+	bool has_fireball,
+	bool has_crater
+) {
+	DestroyEffectMediaPlan plan;
+	plan.crater = has_crater;
+	if (water) {
+		plan.deform = has_deform;
+		plan.water_particles = true;
+	} else {
+		plan.explosion = has_explosion;
+		plan.fireball = !has_explosion && has_fireball;
+	}
+	return plan;
+}
+
 } // namespace vangers::core

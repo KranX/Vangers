@@ -160,6 +160,30 @@ bool RaceStartLotteryWins(
 	return (luck + add_luck > roll100) && has_goods;
 }
 
+RaceJoinPlan PlanRaceJoin(
+	bool race_mech,
+	int total,
+	int goods_count,
+	bool one_goods_type
+) {
+	RaceJoinPlan plan;
+	plan.join = race_mech && total < kRaceStartGoods;
+	plan.goods_after = goods_count;
+	plan.total_after = total;
+	if (!plan.join) {
+		return plan;
+	}
+	plan.take_goods = goods_count > 0;
+	plan.hunter = one_goods_type;
+	plan.goods_after = plan.take_goods ? goods_count - 1 : goods_count;
+	plan.total_after = total + 1;
+	return plan;
+}
+
+bool CanTakeStartGoods(bool town_matches, int goods_count) {
+	return town_matches && goods_count > 0;
+}
+
 CirtDelivery ApplyCirtDelivery(
 	int cirt_q,
 	int cirt_max,

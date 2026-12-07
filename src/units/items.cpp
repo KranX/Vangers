@@ -2424,21 +2424,32 @@ void CreateDestroyEffect(
 	else
 		return;
 
-	if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN && FloodLvl[v.y >> WPART_POWER] >= v.z) {
-		if (def_id >= 0)
-			EffD.CreateDeform(v, def_flag, def_id);
+	const bool water =
+		GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
+		FloodLvl[v.y >> WPART_POWER] >= v.z;
+	const vangers::core::DestroyEffectMediaPlan media =
+		vangers::core::PlanDestroyEffectMedia(
+			water,
+			def_id >= 0,
+			expl_id >= 0,
+			fire_id >= 0,
+			crat_id >= 0
+		);
+
+	if (media.deform)
+		EffD.CreateDeform(v, def_flag, def_id);
+	if (media.water_particles) {
 		wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
 		if (wp) {
 			wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, v);
 			EffD.ConnectObject(wp);
 		};
-	} else {
-		if (expl_id >= 0)
-			EffD.CreateExplosion(v, expl_id);
-		else if (fire_id >= 0)
-			EffD.CreateFireBall(v, fire_id);
-	};
-	if (crat_id >= 0)
+	} else if (media.explosion) {
+		EffD.CreateExplosion(v, expl_id);
+	} else if (media.fireball) {
+		EffD.CreateFireBall(v, fire_id);
+	}
+	if (media.crater)
 		MapD.CreateCrater(v, crat_id);
 };
 

@@ -73,6 +73,24 @@ JumpBallImpactPlan PlanJumpBallImpact(bool control_mode);
 // Palladium pushes nearby jump balls with 30 * (radius - distance) / radius.
 int PalladiumImpulse(int radius, int distance);
 
+struct DestroyEffectMediaPlan {
+	bool deform = false;
+	bool water_particles = false;
+	bool explosion = false;
+	bool fireball = false;
+	bool crater = false;
+};
+
+// CreateDestroyEffect medium split: water gets a deform and splash particles;
+// land prefers an explosion over a fireball; a crater is independent.
+DestroyEffectMediaPlan PlanDestroyEffectMedia(
+	bool water,
+	bool has_deform,
+	bool has_explosion,
+	bool has_fireball,
+	bool has_crater
+);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_BULLET_RULES_H

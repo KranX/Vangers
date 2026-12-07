@@ -1460,6 +1460,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `universe/bunch.lua`: выдача и сдача культ-товаров; `script_bunch_shadow`.
 - [x] `script_headless_save`: загрузка старого v1 bundle без optional-секций;
   проверка обратной совместимости.
+- [x] `core::PlanDestroyEffectMedia` + `rules/effects.lua`: вода/земля для
+  CreateDestroyEffect; `script_effect_shadow`.
+- [x] `core::PlanTabutaskItemScan` + `universe/quests.lua`: активация/pending
+  tabutask-предметов при импорте ActInt; `script_quest_shadow`.
+- [x] `core::PlanRaceJoin`/`CanTakeStartGoods` + `universe/bunch.lua`: вход в
+  гонку и выдача стартового товара; `script_bunch_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

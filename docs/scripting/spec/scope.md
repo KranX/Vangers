@@ -318,8 +318,8 @@ branch, not the desired end state.
   `scripts/universe/bunch.lua`;
 - tabutask erase/cycle GOOD/BAD resolution by target/work, activation
   destination/position and tabutask-target demotion shared by
-  `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation` and
-  `scripts/universe/quests.lua`;
+  `core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`/
+  `PlanTabutaskItemScan` and `scripts/universe/quests.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - thief arrest eligibility and sell-move mech-part/artifact source order shared
@@ -380,8 +380,8 @@ branch, not the desired end state.
 - race-start branch/goods/luck, harvest-start score, cult-goods waiting and
   harvest/race delivery rules shared by `core::PlanRaceStartBranch`/
   `RaceStartGoodsCount`/`RaceStartLotteryWins`/`PlanHarvestStart`/
-  `CanReceiveCultGoods`/`PlanHarvestDelivery`/`PlanRaceDelivery` and
-  `scripts/universe/bunch.lua`;
+  `PlanRaceJoin`/`CanTakeStartGoods`/`CanReceiveCultGoods`/
+  `PlanHarvestDelivery`/`PlanRaceDelivery` and `scripts/universe/bunch.lua`;
 - next-available bunch stage selection, previous-stage lookup, resource/cirt
   cycle transitions, non-current cirt decay and cirt distribution in
   `scripts/universe/bunch.lua`, shared with

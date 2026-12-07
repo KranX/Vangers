@@ -407,6 +407,40 @@ function vangers.universe.bunch.race_start_lottery_wins(luck, add_luck, roll100,
 	return luck + add_luck > roll100 and has_goods
 end
 
+-- uvsVanger::add_to_race.
+function vangers.universe.bunch.plan_race_join(race_mech, total, goods_count, one_goods_type)
+	assert(type(race_mech) == "boolean", "race_mech must be a boolean")
+	assert(math.type(total) == "integer", "total must be an integer")
+	assert(math.type(goods_count) == "integer", "goods_count must be an integer")
+	assert(type(one_goods_type) == "boolean", "one_goods_type must be a boolean")
+	local join = race_mech and total < 6
+	if not join then
+		return {
+			join = false,
+			take_goods = false,
+			hunter = false,
+			goods_after = goods_count,
+			total_after = total,
+		}
+	end
+	local take_goods = goods_count > 0
+	return {
+		join = true,
+		take_goods = take_goods,
+		hunter = one_goods_type,
+		goods_after = take_goods and goods_count - 1 or goods_count,
+		total_after = total + 1,
+	}
+end
+
+-- uvsVanger::addGOODS: a vanger at the start town takes one configured good
+-- while any remain.
+function vangers.universe.bunch.can_take_start_goods(town_matches, goods_count)
+	assert(type(town_matches) == "boolean", "town_matches must be a boolean")
+	assert(math.type(goods_count) == "integer", "goods_count must be an integer")
+	return town_matches and goods_count > 0
+end
+
 -- uvsBunch::addGOODS_any: only vangers waiting at an escave or spot receive
 -- cult-game goods.
 function vangers.universe.bunch.can_receive_cult_goods(awaiting_escave, awaiting_spot)
