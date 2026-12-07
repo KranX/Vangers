@@ -71,11 +71,24 @@ int main() {
 		"open settings",
 		error
 	);
+	Check(result.screen == "options", "options screen", result.screen);
+
+	UiScreenModel options;
+	Check(LoadUiScreen(engine, "options", &options, &error), "load options", error);
+	Check(options.widgets.size() == 5, "options widget count");
+	Check(Find(options, "graphics") != nullptr, "graphics option");
 	Check(
-		result.command == "legacy:Options screen II",
-		"settings command",
-		result.command
+		ActivateUiAction(engine, "options", "graphics", payload, &result, &error),
+		"graphics command",
+		error
 	);
+	Check(result.command == "legacy:Graphics screen", "graphics screen", result.command);
+	Check(
+		ActivateUiAction(engine, "options", "back", payload, &result, &error),
+		"options back",
+		error
+	);
+	Check(result.screen == "main_menu", "options back screen", result.screen);
 
 	UiScreenModel settings;
 	Check(StartUiScreen(engine, "settings", &settings, &error), "start settings", error);

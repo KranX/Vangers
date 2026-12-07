@@ -167,6 +167,9 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "level", &widget->level);
 	GetInteger(state, index, "scale", &widget->scale);
 	GetInteger(state, index, "space", &widget->space);
+	if (!GetString(state, index, "align", &widget->align)) {
+		widget->align = "left";
+	}
 	if (!GetBoolean(state, index, "focusable", &widget->focusable)) {
 		widget->focusable = true;
 	}

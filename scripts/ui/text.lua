@@ -19,6 +19,12 @@ local catalog = text.new("en", {
 	["load.slots"] = "Slots",
 	["load.back"] = "Back",
 
+	["options.title"] = "Options",
+	["options.graphics"] = "GRAPHICS",
+	["options.sound"] = "SOUND",
+	["options.controls"] = "CONTROLS",
+	["options.main_menu"] = "MAIN MENU",
+
 	["settings.title"] = "Settings",
 	["settings.music"] = "Music",
 	["settings.sound"] = "Sound",

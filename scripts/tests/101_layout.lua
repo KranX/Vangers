@@ -15,6 +15,12 @@ local screens = {
 		quit = true,
 	} },
 	{ "ui/layouts/load_menu", { select = true, back = true } },
+	{ "ui/layouts/options", {
+		graphics = true,
+		sound = true,
+		controls = true,
+		back = true,
+	} },
 	{ "ui/layouts/settings", { set_volume = true, set_fullscreen = true, back = true } },
 	{ "ui/layouts/escave", { buy = true, sell = true, leave = true } },
 	{ "ui/layouts/shop", { buy = true, sell = true, close = true } },

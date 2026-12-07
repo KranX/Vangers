@@ -123,6 +123,12 @@ function layout.validate(screen, allowed_actions)
 			if widget.space ~= nil then
 				check_integer(widget.space, label .. ".space", 0, 32)
 			end
+			if widget.align ~= nil then
+				if widget.align ~= "left" and widget.align ~= "center" and
+					widget.align ~= "right" then
+					fail(label .. ".align must be left, center or right")
+				end
+			end
 		end
 	end)
 	if not ok then

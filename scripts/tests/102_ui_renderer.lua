@@ -8,6 +8,7 @@ local renderer = vangers.ui.renderer
 local screens = {
 	"main_menu",
 	"load_menu",
+	"options",
 	"settings",
 	"escave",
 	"shop",
@@ -50,7 +51,17 @@ test("renderer maps main-menu entries to legacy screens", function()
 	expect_equal(model.name, "main_menu")
 
 	local result = assert(renderer.activate("main_menu", "settings"))
-	expect_equal(result.command, "legacy:Options screen II")
+	expect_equal(result.screen, "options")
+	expect_equal(renderer.current(), "options")
+	result = assert(renderer.activate("options", "graphics"))
+	expect_equal(result.command, "legacy:Graphics screen")
+	result = assert(renderer.activate("options", "sound"))
+	expect_equal(result.command, "legacy:Sound screen")
+	result = assert(renderer.activate("options", "controls"))
+	expect_equal(result.command, "legacy:Controls screen")
+	result = assert(renderer.activate("options", "back"))
+	expect_equal(result.screen, "main_menu")
+
 	result = assert(renderer.activate("main_menu", "open_load"))
 	expect_equal(result.command, "legacy:Loading screen")
 	result = assert(renderer.activate("main_menu", "multiplayer"))

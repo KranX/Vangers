@@ -40,6 +40,7 @@ void i_terrPutStr(
 	int hide_mode,
 	int terr
 );
+int iStrLen(unsigned char *p, int f, int space);
 
 namespace vangers::ui {
 namespace {
@@ -579,9 +580,22 @@ void LayoutUiRenderer::Render() {
 		const int scale = (widget.scale > 0 ? widget.scale : 256) +
 			(focused ? 32 : 0);
 		const int space = widget.space >= 0 ? widget.space : 5;
+		const int text_width = iStrLen(
+			reinterpret_cast<unsigned char *>(
+				const_cast<char *>(widget.label.c_str())
+			),
+			font,
+			space
+		) * scale / 256;
+		int text_x = x;
+		if (widget.align == "center") {
+			text_x = x + (w - text_width) / 2;
+		} else if (widget.align == "right") {
+			text_x = x + w - text_width;
+		}
 		if (terrain >= 0) {
 			i_terrPutStr(
-				x,
+				text_x,
 				y,
 				font,
 				reinterpret_cast<unsigned char *>(
@@ -596,7 +610,7 @@ void LayoutUiRenderer::Render() {
 			);
 		} else {
 			iPutStr(
-				x,
+				text_x,
 				y,
 				font,
 				reinterpret_cast<unsigned char *>(

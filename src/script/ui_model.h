@@ -24,6 +24,7 @@ struct UiWidgetModel {
 	int level = -1;
 	int scale = 0;
 	int space = -1;
+	std::string align = "left";
 	bool focusable = true;
 	bool visible = true;
 };

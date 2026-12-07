@@ -29,15 +29,21 @@ objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
 visually identical to the old one while its geometry and named actions come
 from TOML/Lua.
 
+`Options screen II` is also layout-driven (`scripts/ui/layouts/options.lua`):
+Graphics, Sound and Controls still hand off to their legacy pages, while
+Main Menu returns to the layout stack.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
 | --- | --- |
 | `new_game` | `TextScreen00` |
 | `open_load` | `Loading screen` |
-| `settings` | `Options screen II` |
 | `multiplayer` | `Multiplayer screen` |
 | `credits` | `Credits screen` |
+| `options.graphics` | `Graphics screen` |
+| `options.sound` | `Sound screen` |
+| `options.controls` | `Controls screen` |
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
 the original art and behavior until the corresponding layout is migrated.

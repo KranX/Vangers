@@ -7,6 +7,7 @@ local ui = vangers.ui
 ui.screens = {
 	main_menu = "main_menu",
 	load_menu = "load_menu",
+	options = "options",
 	settings = "settings",
 	new_game = "new_game",
 	game = "game",
@@ -29,8 +30,9 @@ local function screen_set(...)
 end
 
 ui.transitions = {
-	main_menu = screen_set("load_menu", "settings", "new_game", "quit"),
+	main_menu = screen_set("load_menu", "options", "settings", "new_game", "quit"),
 	load_menu = screen_set("game", "main_menu"),
+	options = screen_set("main_menu"),
 	settings = screen_set("main_menu"),
 	new_game = screen_set("game"),
 	game = screen_set(

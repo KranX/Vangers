@@ -21,6 +21,12 @@ renderer.state = nil
 -- Screen transitions that are visible to the user. Screen modules still
 -- validate the action; navigation only decides which layout becomes active.
 renderer.navigation = {
+	main_menu = {
+		settings = "options",
+	},
+	options = {
+		back = "main_menu",
+	},
 	load_menu = {
 		back = "main_menu",
 	},
@@ -38,10 +44,14 @@ renderer.commands = {
 	main_menu = {
 		new_game = "legacy:TextScreen00",
 		open_load = "legacy:Loading screen",
-		settings = "legacy:Options screen II",
 		multiplayer = "legacy:Multiplayer screen",
 		credits = "legacy:Credits screen",
 		quit = "quit",
+	},
+	options = {
+		graphics = "legacy:Graphics screen",
+		sound = "legacy:Sound screen",
+		controls = "legacy:Controls screen",
 	},
 	load_menu = {
 		select = "load",
@@ -107,6 +117,7 @@ local function screen_model(name)
 			level = widget.level,
 			scale = widget.scale,
 			space = widget.space,
+			align = widget.align,
 			focusable = widget.focusable,
 			visible = widget.visible,
 		}
