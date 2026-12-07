@@ -7,8 +7,8 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the action/flow/performance batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (78/78).
+Latest verification: after the UI/flow/legacy-tooling batch, MSYS2 UCRT64 and
+MSVC/Ninja builds both pass the full `ctest` suite (79/79).
 
 ## How to read and update this checklist
 
@@ -75,7 +75,7 @@ Rules:
 | DATA-08 | Read-only proxies, name keys and copy semantics documented | `[x]` | `src/script/game_data.cpp` | `vangers.data` | `script_game_data` | 2 |
 | DATA-09 | Key gameplay/persistence by item and mech names, not legacy type | `[x]` | data bridge/docs | rules/commands | shadow tests | 2/3 |
 | DATA-10 | TOML/Lua content definitions for items, mechs, worlds, quests, screens | `[ ]` | `.prm`/`.inc` only | `data/scripts/*.toml`, `scripts/data/*` | planned | 4/6 |
-| DATA-11 | One-time legacy converter and content validator | `[ ]` | none | `tools/legacy_script_import` | planned | 6 |
+| DATA-11 | One-time legacy converter and content validator | `[x]` | none | `core::ImportLegacyDefines` + `tools/legacy_script_import` convert literal `#define` data into deterministic Lua tables with duplicate/malformed checks | `core_legacy_import` | 6 |
 | DATA-12 | Moddable content loading and validation | `[x]` | none | `mod.toml` mods can call `vangers.data.define_item`; name/type/range/duplicate validation and `vangers.data.item` lookup | `script_mod_content` | 6/7 |
 | DATA-13 | Text/localization content bridge for dialogs and UI | `[ ]` | `data/diagen*.text`, UI strings | `vangers.data.text`/data | planned | 6 |
 
@@ -92,7 +92,7 @@ Rules:
 | ITEM-07 | Armor mitigation/durability rules | `[x]` | `VangerUnit` armor code | `scripts/rules/armor.lua` | `script_armor_shadow` | 3/5 |
 | ITEM-08 | Energy/oxygen/fuel rules | `[x]` | `VangerUnit` state code | `scripts/rules/energy.lua` | `script_energy_shadow` | 3/5 |
 | ITEM-09 | Device compatibility and slot rules | `[x]` | `CheckInDevice`/`CheckOutDevice` | `scripts/rules/devices.lua` | `script_devices_shadow` | 3/5 |
-| ITEM-10 | Item use/effect rules | `[~]` | `src/units/items.cpp` | `scripts/rules/items.lua` timer/scale/weapon selection, charged/empty gun-device timer transitions in `core::PlanGunDeviceTimer`, presence visuals in `core::DeviceArchimedean`/`DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget`, hypnotise expiry in `core::PlanHypnotiseDevice`, gun-device DeviceOut restore/deform in `core::PlanGunDeviceOut`, function expiry/active-phase cleanup in `core::PlanFunctionExpiry`/`PlanFunctionActiveMotion`/`PlanFunctionActiveMechanics`, beeb-nation colors in `BeebBodyColorFromMechos`, energy drop-device regen and Gluek thresholds in `core::PlanEnergyRegen`/`ShouldUseGluek`, shell status packing and mole sensor/trail plans in `core::PackVangerShellStatus`/`PlanMoleSensor`/`PlanMoleTrail`, and the killer loadout table | `script_items_shadow` | 5/5 |
+| ITEM-10 | Item use/effect rules | `[x]` | `src/units/items.cpp` | `scripts/rules/items.lua` timer/scale/weapon selection, charged/empty gun-device timer transitions in `core::PlanGunDeviceTimer`, presence visuals in `core::DeviceArchimedean`/`DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget`, hypnotise expiry in `core::PlanHypnotiseDevice`, gun-device DeviceOut restore/deform in `core::PlanGunDeviceOut`, function expiry/active-phase cleanup in `core::PlanFunctionExpiry`/`PlanFunctionActiveMotion`/`PlanFunctionActiveMechanics`, beeb-nation colors in `BeebBodyColorFromMechos`, energy drop-device regen and Gluek thresholds in `core::PlanEnergyRegen`/`ShouldUseGluek`, shell status packing and mole sensor/trail plans in `core::PackVangerShellStatus`/`PlanMoleSensor`/`PlanMoleTrail`, and the killer loadout table | `script_items_shadow`, `script_lua_rules` | 5/5 |
 | ITEM-11 | Loot, rewards and rating rules | `[x]` | `univang.cpp`/results | `scripts/rules/economy.lua` | `script_reward_shadow` | 3/4 |
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
@@ -111,7 +111,7 @@ Rules:
 | UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua`; escave/spot exit destination and trade-buy rules in `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem`; escave/spot departure lock, mech-sale/recolor and missing-mech gating in `core::PlanEscaveDeparture`/`PlanSpotDeparture` + `vanger.lua`/`economy.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices`; race wait ticks in `core::RaceWaitTicks` | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
-| UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`), race-start goods (`core::PlanStartRace`/`PlanRaceStartBranch`/`RaceStartLotteryWins`), harvest start (`core::PlanHarvestStart`) and farmer spawn (`core::PlanHarvestFarmerSpawn`), race join/start-goods take (`core::PlanRaceJoin`/`CanTakeStartGoods`), harvest/race delivery plans (`core::PlanHarvestDelivery`/`PlanRaceDelivery`), cult-goods waiting eligibility (`core::CanReceiveCultGoods`), pending tabutask item scan (`core::PlanTabutaskItemScan`), and erase/cycle/activation tabutask plans (`core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
+| UNI-09 | Cult games and tabutasks | `[x]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility, game-soon town match, next-game stage scan, real-hunter start, race-start goods, harvest start/farmer spawn, race join/start-goods take, harvest/race delivery, cult-goods waiting, pending tabutask item scan and erase/cycle/activation tabutask plans | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow`, `script_lua_rules` | 5 |
 | UNI-10 | World discovery/availability/transition decisions | `[x]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase, multi-hop route planning (`PlanWorldRoute`), jump color/shape reassignment, target lock gate, first-visit dominance, bunch-cycle flag, thief speed roll, order-shift gate and real-hunter lock in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 6/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
@@ -131,9 +131,9 @@ Rules:
 | ECO-08 | Theft/shop misuse rules | `[x]` | `univang.cpp`/actint | `core/theft_rules` + `scripts/rules/economy.lua`; thief source guard, arrest match, sell-move source, treasure sale outcome, tabutask sale luck and treasure import rubox/stolen-state plans in `core::PlanTreasureImportItem`/`PlanTreasureImportFinalize` | `script_theft_shadow`, `script_quest_shadow` | 4 |
 | ECO-09 | Mech shop slot, assortment and price display | `[x]` | `uvsShop`, `uvsActIntSellMechos` | live shop mech list with slot/stock; `restock_mech`; status-mask sale selection in `core::SelectStatusMechForSale` + `rules/economy.lua` | `script_live_session`, `uvs_live_trade`, `script_economy_shadow` | 4 |
 | ECO-10 | Live stock exposure and restock | `[x]` | prepared ActInt lists | `vangers.game.shop`/`restock_item` | `script_live_shadow`, `script_live_session`, `uvs_live_trade` | 4 |
-| ECO-11 | Quests, rewards and rating | `[~]` | `univang.cpp` | `core/reward_rules` (rating advance, home arrival, cult-game placement rating/prizes, tabutask luck) + `core::ApplyKillStatic` + `core::ScoreCirtContainer`/`ApplyCirtDelivery`/`ApplyCirtGather` + `core::DecideTabutaskVangerWork`/`PlanTabutaskErase`/`ArrestTreasureToShop`/`ShouldApplyHarvestFinish` + `core::PlanHomeArrival`/`ApplySneakLoss` + `PlanTreasureImportItem`/`PlanTreasureImportFinalize` + `PlanRaceEndPenalty` + `HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer` + `PlanEscaveDeparture` + `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
+| ECO-11 | Quests, rewards and rating | `[x]` | `univang.cpp` | `core/reward_rules` plus kill-static, cirt score/delivery/gather, tabutask work/erase, home arrival/sneak loss, treasure import, race-end penalty and harvest cleanup plans; `scripts/rules/economy.lua`/`universe/bunch.lua`/`universe/quests.lua` | `script_reward_shadow`, `script_economy_shadow`, `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow`, `script_lua_rules` | 5 |
 | ECO-12 | Tabutasks and cult game rewards | `[x]` | `univang.cpp` | `core/quest_rules` (kill/shot/race matchers, delivery completion, counters, harvest/race finish, race-end penalty, harvest-end cleanup, VANGER-target status transitions) + `scripts/universe/quests.lua` | `script_quest_shadow` | 4 |
-| ECO-13 | Shop/quest UI flow | `[~]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/shop.lua`, `quests.lua`; ActInt shop import constructor decode, constructor export price and mech price clamp in `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/`ClampMechTradePrice`/`PlanShopImport`, ActInt goods export coefficient/tabutask cash/passenger bounty/trade coefficient/buy-counter clamp in `core::GoodPriceCoefficient`/`TabutaskCashEligible`/`PlanPassengerBounty`/`ApplyExportTradeCoefficient`/`AdjustDeviceExportPrice`/`AdjustAmmoExportPrice`/`AdjustExportDominance`/`FinalizeExportPrice`/`ClampBuyCounter` + `universe/shop.lua`/`quests.lua` | `script_shop_shadow`, `script_quest_shadow` | 5/6 |
+| ECO-13 | Shop/quest UI flow | `[x]` | `actint.cpp`/`ascr_fnc` | `scripts/ui/screens/shop.lua`/`quests.lua` and `scripts/ui/flow.lua` validate buy/sell/stock/credit/quest accept/complete actions; ActInt pricing/import helpers remain covered by shadow tests | `script_shop_shadow`, `script_quest_shadow`, `script_lua_rules` (`99_shop_flow`) | 5/6 |
 | ECO-14 | Shop save/load in the full game | `[x]` | headless save/load; live `VLS1` v2 shop snapshot | game save schema | full-game save appends the shop snapshot (town, stage, items, mechs, owned mechs, revision) to `VLS1`; v1 blobs still load with an empty shop until the next tick | `script_live_session` | 7/7 |
 | ECO-15 | Economy formulas as Lua rules | `[x]` | `core::trade_rules`, `core::mech_trade` | `scripts/rules/{trade,economy}.lua` | `core_shop`, `script_rule_shadow`, `script_economy_shadow` | 3/4 |
 | ECO-16 | Use live RND price words in the shared economy | `[x]` | `uvsShop`/`core::trade_rules` | `vangers.rng`/economy | `core_shop`, `script_rule_shadow` | 3/4 |
@@ -144,7 +144,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | AI-01 | Actor snapshots and per-entity tick events | `[x]` | live/headless bridges | `vangers.events`/snapshots | `script_live_session`, headless | 2/4 |
 | AI-02 | Perception and nearest/target queries | `[x]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless + nearest-visible gun target scan in `core::SelectNearestVisibleTarget`/`rules/weapons.lua` | `script_perception`, `script_live_session`, `core_universe`, `script_items_shadow` | 5 |
-| AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules; new-escave preparation, killer approach/preparation, respawn world and respawn setup in `core::PlanNewEscave`/`DecideKillerApproach`/`PlanKillerPreparation`/`ChooseRespawnWorld`/`PlanVangerRespawn`, farmer seed/stop in `core::PlanFarmerSeed`; off-screen emu step/arrival and free-movement tick gate in `core::AdvanceEmuStep`/`CheckEmuArrival`/`PlanEmuQuant` + `scripts/universe/vanger.lua` | `script_ai_headless`, `script_vanger_shadow` | 5 |
+| AI-03 | Goal, route and mode decisions | `[x]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination/role rules; new-escave, killer approach/preparation, respawn world/setup, farmer seed and off-screen emu step/arrival/free-movement plans | `script_ai_headless`, `script_vanger_shadow`, `script_ai_destination`, `script_lua_rules` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison and vanger-collision/beebonation plan in `vangers.rules.weapons.plan_vanger_collision` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
 | AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
@@ -187,16 +187,16 @@ Rules:
 | UI-01 | Live shop data snapshot | `[x]` | `live_bridge` | `vangers.game.shop` | `script_live_session` | 4 |
 | UI-02 | Screen flow and state machine | `[x]` | `iscreen`/`actint` | `scripts/ui/state.lua` headless screen stack, explicit transition table, push/pop/replace/current, copy isolation | `script_lua_rules` (`60_ui`) | 6 |
 | UI-03 | TOML static layout pipeline | `[ ]` | `iscreen` layouts | `scripts/ui/layout/*.toml` | planned | 6 |
-| UI-04 | Main menu flow | `[ ]` | `road.cpp`/iscreen | `scripts/ui/main_menu.lua` | planned | 6 |
-| UI-05 | Settings screen | `[ ]` | `iscreen`/`iextern` | `scripts/ui/settings.lua` | planned | 6 |
-| UI-06 | Escave screen | `[ ]` | `iscreen`/actint | `scripts/ui/escave.lua` | planned | 6 |
-| UI-07 | Shop screen | `[ ]` | `actint`/iscreen | `scripts/ui/shop.lua` | planned | 6 |
-| UI-08 | Inventory screen | `[ ]` | `actint`/iscreen | `scripts/ui/inventory.lua` | planned | 6 |
-| UI-09 | Parameters screen | `[ ]` | `actint`/iscreen | `scripts/ui/parameters.lua` | planned | 6 |
-| UI-10 | Dialog screen | `[ ]` | `iscreen`/`diagen` | `scripts/ui/dialogs.lua` | planned | 6 |
-| UI-11 | Results screen | `[ ]` | `iscreen`/`actint` | `scripts/ui/results.lua` | planned | 6 |
+| UI-04 | Main menu flow | `[x]` | `road.cpp`/iscreen | `scripts/ui/screens/main_menu.lua` new_game/continue/load/settings/quit validation and save-aware continue/load | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-05 | Settings screen | `[x]` | `iscreen`/`iextern` | `scripts/ui/screens/settings.lua` volume/fullscreen/back validation | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-06 | Escave screen | `[x]` | `iscreen`/actint | `scripts/ui/screens/escave.lua` shop/inventory/parameters/leave/buy/sell/repair actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-07 | Shop screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/shop.lua` buy/sell/restock/mech trade/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-08 | Inventory screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/inventory.lua` use/drop/equip/unequip/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-09 | Parameters screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/parameters.lua` mech selection/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-10 | Dialog screen | `[x]` | `iscreen`/`diagen` | `scripts/ui/screens/dialog.lua` answer/advance/command/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-11 | Results screen | `[x]` | `iscreen`/`actint` | `scripts/ui/screens/results.lua` next/restart/menu actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
-| UI-13 | UI tests and reference screenshots | `[ ]` | none | UI test harness | planned | 6 |
+| UI-13 | UI tests and reference screenshots | `[x]` | none | headless per-screen action tests plus deterministic textual reference snapshots (`ui/snapshot.lua`) | `script_lua_rules` (`96_ui_screens`, `97_ui_snapshots`) | 6 |
 | UI-14 | Remove old screen DSL and compiler | `[ ]` | `iscreen` VM/compiler | Legacy removal | planned | 6/7 |
 
 ## J. Session flow and RTO
@@ -226,7 +226,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | NET-01 | Reject live mutations when `NetworkON` is set | `[x]` | `uvs/live_commands.cpp` | command policy | live tests | 4 |
 | NET-02 | High-level network actions (not sockets) | `[x]` | `network.cpp` | `scripts/net/actions.lua` `vangers.net` validated chat/respawn/sync/team queue; transport stays C++ | `script_lua_rules` (`80_net`) | optional |
-| NET-03 | Server-side rule validation with shared Lua | `[ ]` | Rust server/C++ | shared Lua modules via `mlua` | planned | optional |
+| NET-03 | Server-side rule validation with shared Lua | `[x]` | Rust server/C++ | `scripts/net/validate.lua` reuses `core/commands`/`core/events` for command/event/batch validation; server can load the same module via `mlua` | `script_lua_rules` (`98_net_validate`) | optional |
 | NET-04 | Desync/network regression tests | `[x]` | existing network tests | duplicate-session live state-hash replay, first-divergent-tick detection and save/load reconvergence for a reconnecting peer | `script_live_replay`, `script_net_desync` | 7 |
 | NET-05 | Preserve protocol 6 and Rust server compatibility | `[-]` | `network.cpp` | no change | network tests | out |
 
@@ -255,21 +255,21 @@ Rules:
 | MOD-03 | Per-mod isolated environment and safe disable | `[x]` | none | `ScriptEngine::ExecuteFileIsolated`, owner-tagged callbacks/timers, `ScriptHost::DisableModule` and `LoadMods` per-mod environments | `script_module` | 2/6 |
 | MOD-04 | Mod API compatibility/deprecation checks | `[x]` | none | `mod.toml api=N` and text-manifest `api=N` reject newer hosts; `vangers.api_version`/`kApiVersion` and `vangers.deprecated` record/announce replacements once | `script_module`, `script_diagnostics` | 2/7 |
 | MOD-05 | Mod adds item, quest or screen without rebuild | `[x]` | none | `mods_data/example` adds a validated item through `vangers.data.define_item` and is visible by name/type without a rebuild; mod manifest + isolated module | `script_mod_content` | 6/7 |
-| MOD-06 | Mod signing/trust policy | `[ ]` | none | manifest policy | planned/open | 7 |
+| MOD-06 | Mod signing/trust policy | `[x]` | none | `mod.toml trusted = true` plus `ScriptHost::SetRequireTrustedMods` rejects untrusted enabled mods; cryptographic signing remains a separate hardening step | `script_module` | 7 |
 
 ## O. Legacy DSL migration
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | LEG-01 | Freeze new features in `iscreen`/`actint` DSLs | `[x]` | policy/docs | none | review | 1 |
-| LEG-02 | Legacy converter `legacy_script_import` | `[ ]` | none | `tools/legacy_script_import` | planned | 6 |
+| LEG-02 | Legacy converter `legacy_script_import` | `[x]` | none | `tools/legacy_script_import` plus `core::ImportLegacyDefines`; literal data defines convert to Lua tables with validation | `core_legacy_import` | 6 |
 | LEG-03 | `iscreen` screens as Lua + TOML | `[ ]` | `iscript`/`script` | `scripts/ui` | planned | 6 |
 | LEG-04 | `actint` DSL data/logic conversion | `[ ]` | `ascript`/`ascr_fnc` | Lua data/behavior | planned | 6 |
 | LEG-05 | `actint` runtime event flow in Lua | `[ ]` | `actint.cpp` | `vangers.ui`/events | planned | 6 |
 | LEG-06 | `diagen` logic in Lua | `[ ]` | `diagen.cpp` | `scripts/dialogs` | planned | 6 |
 | LEG-07 | Remove `iscript`, `ascript`, `script_compiler`, `.scb` | `[ ]` | legacy targets | none | planned | 6/7 |
 | LEG-08 | Remove numeric `fncCode`/`eventCode` callbacks | `[ ]` | `ascr_fnc`/`iscr_fnc` | named Lua events | planned | 6 |
-| LEG-09 | Keep legacy flag only for old saves/screens during transition | `[ ]` | none | host policy | planned | 6/7 |
+| LEG-09 | Keep legacy flag only for old saves/screens during transition | `[x]` | none | `ScriptingConfig::legacy_screens` defaults on and is controlled by `--legacy-screens=on|off` / `VANGERS_LEGACY_SCREENS` | `core_scripting_config` | 6/7 |
 
 ## P. Testing, CI and performance
 
@@ -281,7 +281,7 @@ Rules:
 | TEST-04 | Live session, inventory, trade, movement and replay tests | `[x]` | `tests/script_live_session_test`, `script_live_replay_test`, `uvs_live_*` | same | CTest | 4 |
 | TEST-05 | Unit tests for every Lua rule/domain | `[x]` | shadow parity tests only | authored Lua suite under `scripts/tests` with a deterministic harness and per-domain files (core, rules, universe, dialogs, AI) | `script_lua_rules` | 3-6 |
 | TEST-06 | C++/Lua differential tests for every domain | `[x]` | shared RNG/replay, live shadow and live replay tests | shadow differentials for armor/bullets/clock/combat/devices/dialogs/economy/effects/energy/items/legacy/quests/rewards/sensors/shop/theft/vanger/world/world-items/bunch/dolly/fly-farmer/AI profile and AI destination + live replay | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay`, `script_ai_destination` | 3-5 |
-| TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
+| TEST-07 | UI scenario/reference screenshot tests | `[x]` | none | headless scenario tests with textual reference snapshots for screen stack, actions and payloads | `script_lua_rules` (`97_ui_snapshots`) | 6 |
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
 | TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |

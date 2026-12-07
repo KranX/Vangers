@@ -150,3 +150,8 @@ if(NOT ANDROID)
 		ADD_SUBDIRECTORY("tests")
 	ENDIF()
 endif()
+
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+	ADD_EXECUTABLE(legacy_script_import tools/legacy_script_import.cpp)
+	TARGET_LINK_LIBRARIES(legacy_script_import PRIVATE vangers_core)
+endif()

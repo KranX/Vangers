@@ -16,6 +16,7 @@ struct ScriptModInfo {
 	std::string entry;
 	int api_version = 1;
 	bool enabled = true;
+	bool trusted = false;
 	std::vector<std::string> dependencies;
 };
 
@@ -72,6 +73,14 @@ class ScriptHost {
 	const std::vector<ScriptModInfo> &Mods() const noexcept {
 		return mods_;
 	}
+	// When enabled, only manifests with `trusted = true` are loaded. This is a
+	// transition policy; cryptographic signatures are a separate feature.
+	void SetRequireTrustedMods(bool require_trusted) noexcept {
+		require_trusted_mods_ = require_trusted;
+	}
+	bool RequireTrustedMods() const noexcept {
+		return require_trusted_mods_;
+	}
 
 	const std::string &Root() const noexcept;
 	const std::vector<std::string> &Loaded() const noexcept;
@@ -96,6 +105,7 @@ class ScriptHost {
 	std::unordered_map<std::string, std::string> failed_modules_;
 	std::unordered_map<std::string, bool> disabled_modules_;
 	std::vector<ScriptModInfo> mods_;
+	bool require_trusted_mods_ = false;
 	bool require_installed_ = false;
 };
 

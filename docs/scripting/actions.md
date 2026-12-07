@@ -33,6 +33,16 @@ transitions are rejected.
 `boot_done -> new_game -> start -> enter_escave -> leave_escave -> die ->
 return_to_menu` is covered by tests.
 
+## `vangers.ui.screens`
+
+`scripts/ui/screen.lua` defines `screen.new/validate/apply`; each
+`scripts/ui/screens/<name>.lua` module returns a validated action table:
+main menu, settings, escave, shop, inventory, parameters, dialog, quests and
+results. Actions check payload types/ranges and return sanitized fields.
+`scripts/ui/flow.lua` adds shop stock/credit and quest accept/complete plans.
+`scripts/ui/snapshot.lua` produces deterministic textual references for
+headless scenario tests. Rendering and widgets remain C++.
+
 ## `vangers.net`
 
 `pkg = vangers.require("net/actions")` installs `vangers.net`.
@@ -40,6 +50,10 @@ return_to_menu` is covered by tests.
 High-level actions only: `chat` (1..128 bytes), `respawn` (checkpoint 0..64),
 `request_sync`, `team` (0..32). `net.new/request/pending/clear` maintain a
 16-entry validated queue. Sockets and protocol frames remain C++.
+
+`pkg = vangers.require("net/validate")` adds `vangers.net.validate` with
+`command`, `event` and `batch` helpers that reuse `core/commands` and
+`core/events`; the same module can run in a server validator.
 
 ## `vangers.player`
 

@@ -168,6 +168,42 @@ int main() {
 
 	SetEnvironment("VANGERS_SCRIPTING_MODE", nullptr);
 	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", nullptr);
+
+	Check(config.legacy_screens == true, "legacy screens default on");
+	char *legacy_off[] = {const_cast<char *>("vangers"), const_cast<char *>("--legacy-screens=off")};
+	Check(
+		core::LoadScriptingConfig(2, legacy_off, &config, &error),
+		"parse legacy screens off",
+		error
+	);
+	Check(config.legacy_screens == false, "legacy screens off");
+	char *legacy_on[] = {const_cast<char *>("vangers"), const_cast<char *>("--legacy-screens=on")};
+	Check(
+		core::LoadScriptingConfig(2, legacy_on, &config, &error),
+		"parse legacy screens on",
+		error
+	);
+	Check(config.legacy_screens == true, "legacy screens on");
+	char *legacy_bad[] = {const_cast<char *>("vangers"), const_cast<char *>("--legacy-screens=maybe")};
+	Check(
+		!core::LoadScriptingConfig(2, legacy_bad, &config, &error),
+		"reject bad legacy screens value"
+	);
+	Check(!error.empty(), "bad legacy screens error");
+
+	SetEnvironment("VANGERS_LEGACY_SCREENS", "off");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"legacy screens environment",
+		error
+	);
+	Check(config.legacy_screens == false, "legacy screens environment off");
+	SetEnvironment("VANGERS_LEGACY_SCREENS", "bad");
+	Check(
+		!core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"reject bad legacy screens environment"
+	);
+	SetEnvironment("VANGERS_LEGACY_SCREENS", nullptr);
 	SetEnvironment("VANGERS_LIVE_SCRIPTING", nullptr);
 	return failures == 0 ? 0 : 1;
 }

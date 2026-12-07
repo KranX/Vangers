@@ -679,15 +679,18 @@ checks.
 - `scripts/ui/state.lua` provides a headless screen stack, explicit
   transition table and named action validation (`open`, `back`, `replace`,
   `focus`, `select`, `scroll`, `confirm`, `cancel`);
-- live shop snapshot only;
+- `scripts/ui/screen.lua` plus `scripts/ui/screens/*.lua` define validated
+  actions for main menu, settings, escave, shop, inventory, parameters, dialog,
+  quests and results; `scripts/ui/flow.lua` validates shop/quest plans;
+- `scripts/ui/snapshot.lua` provides deterministic textual references for
+  scenario tests;
+- live shop snapshot only for real widgets;
 - no renderer/widget/layout pipeline yet.
 
 **Missing:**
 
-- main menu, settings, escave, shop, inventory, parameters, dialogs, results
-  screen implementations;
 - TOML layout pipeline;
-- screenshot/golden UI tests;
+- pixel/screenshot rendering tests;
 - removal of the old screen DSL.
 
 **Status:** `partial`. **Phase:** 6.
@@ -760,11 +763,11 @@ Lua rules may eventually validate server-side through `mlua`.
 
 **Current:** live mutations are rejected when `NetworkON` is set;
 `scripts/net/actions.lua` provides validated high-level chat/respawn/sync/team
-intents with a bounded queue. State-hash desync detection and save/load
+intents with a bounded queue; `scripts/net/validate.lua` shares command/event
+validation with a future server. State-hash desync detection and save/load
 reconvergence are covered by tests.
 
-**Missing:** host transport for the intent queue and server-side rule
-validation.
+**Missing:** host transport for the intent queue and the Rust server binding.
 
 **Status:** `partial`, optional after the main migration. Protocol 6 is not
 changed by this project.
@@ -778,9 +781,11 @@ changed by this project.
 - read-only `.prm` loading in `GameData`;
 - no TOML/Lua content pipeline;
 - text module manifests exist and `mods/<name>/mod.toml` mod discovery works;
-  per-module isolation, API checks and safe disable work;
+  per-module isolation, API checks, trusted-mod policy and safe disable work;
 - mods can add validated item records through `vangers.data.define_item`
-  without rebuilding.
+  without rebuilding;
+- `core::ImportLegacyDefines`/`tools/legacy_script_import` convert literal
+  legacy `#define` data into Lua tables.
 
 **Target:**
 
@@ -791,9 +796,9 @@ changed by this project.
 - a mod can add an item, quest or screen without rebuilding the game;
 - API/version checks and safe disable on mod errors.
 
-**Missing:** TOML/Lua content pipeline for mechs/worlds/quests/screens;
-item data, mod manifests, API compatibility, isolation and safe disable are
-done.
+**Missing:** TOML/Lua content pipeline for mechs/worlds/quests/screens and
+cryptographic mod signing; item data, manifests, trusted-mod policy, API
+compatibility, isolation and safe disable are done.
 
 **Status:** `partial` for read-only data, `planned` for content/mod pipeline.
 **Phase:** 4-7.

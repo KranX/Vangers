@@ -47,6 +47,11 @@ anything, then loads enabled mods in dependency order through
 `vangers.require`. A module that fails at runtime is cached and reported, while
 the remaining mods keep loading.
 
+Set `trusted = true` in `mod.toml` and call
+`ScriptHost::SetRequireTrustedMods(true)` to reject untrusted enabled mods.
+Cryptographic signing is a separate hardening step; this policy is the
+manifest trust gate used during the migration.
+
 Until the content pipeline lands, modules are still addressed by dotted name
 or the explicit `entry` path from the manifest. Dotted module names map to
 rooted `.lua` paths unless a host manifest registered an explicit path.

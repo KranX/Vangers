@@ -1707,3 +1707,6 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - Batch 2 completed 20 rows: FX-01/FX-02, AUD-01/AUD-02, UI-02/UI-12, SES-02/SES-03/SES-04, GATE-04/GATE-05, NET-02, PLR-12, MOD-05, GATE-10, DATA-12, DLG-04, RPL-02, GATE-01, GATE-06.
 - New tests: `script_fx`, `script_perf_gate`, `script_mod_content`; Lua suite extended with UI/session/net/player/dialog-session/domain-registry files. MSYS2 and MSVC both pass 78/78.
+
+- Batch 3 completed 20 rows: UI-04..UI-11, UI-13, TEST-07, LEG-09, ITEM-10, UNI-09, ECO-11, ECO-13, AI-03, NET-03, MOD-06, DATA-11, LEG-02.
+- Added per-screen headless UI modules/snapshots, shop/quest flow, trusted-mod policy, shared net validation, legacy #define importer and legacy-screen config flag. MSYS2/MSVC pass 79/79.

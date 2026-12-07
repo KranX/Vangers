@@ -18,6 +18,9 @@ struct ScriptingConfig {
 	// Empty means every domain is enabled. Domains gate live command
 	// categories, not module files.
 	std::vector<std::string> domains;
+	// Transition policy: legacy screens/save UI remain available until the Lua
+	// screen flow is fully wired. `--legacy-screens=off` disables that fallback.
+	bool legacy_screens = true;
 };
 
 bool ParseScriptingMode(std::string_view text, ScriptingMode *mode);

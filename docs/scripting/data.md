@@ -65,6 +65,9 @@ vangers.data.define_item({
 	steeler_full = 4, steeler_empty = 2, param1 = 7, param2 = 9,
 })
 assert(vangers.data.item("MOD_CORN").param2 == 9)
+
+-- Legacy `#define` data can be converted once:
+--   legacy_script_import data/actint/items.inc scripts/data/items.lua
 local town = vangers.data.town("Podish")
 local passage = vangers.data.passage("Fostral", "Glorx")
 

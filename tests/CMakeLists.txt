@@ -1160,6 +1160,20 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME core_scripting_config COMMAND core_scripting_config_test)
 
+	ADD_EXECUTABLE(core_legacy_import_test
+		core_legacy_import_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(core_legacy_import_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(core_legacy_import_test PRIVATE
+		vangers_core
+	)
+
+	ADD_TEST(NAME core_legacy_import COMMAND core_legacy_import_test)
+
 	ADD_EXECUTABLE(script_clock_shadow_test
 		script_clock_shadow_test.cpp
 	)

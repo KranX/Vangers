@@ -569,6 +569,16 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			}
 			info.enabled = enabled_entry->second.as_boolean();
 		}
+		const auto trusted_entry = table.find("trusted");
+		if (trusted_entry != table.end()) {
+			if (!trusted_entry->second.is_boolean()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": trusted must be a boolean";
+				}
+				return false;
+			}
+			info.trusted = trusted_entry->second.as_boolean();
+		}
 		const auto depends_entry = table.find("depends");
 		if (depends_entry != table.end()) {
 			if (!depends_entry->second.is_array()) {
@@ -611,6 +621,17 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			if (by_name.find(dependency) == by_name.end()) {
 				if (error != nullptr) {
 					*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
+				}
+				return false;
+			}
+		}
+	}
+
+	if (require_trusted_mods_) {
+		for (const ParsedMod &mod : parsed) {
+			if (mod.info.enabled && !mod.info.trusted) {
+				if (error != nullptr) {
+					*error = "mod is not trusted: " + mod.info.name;
 				}
 				return false;
 			}

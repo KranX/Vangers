@@ -67,7 +67,9 @@ sensor randomize/luck/update gates, weapon range, shell/mole upkeep, vanger
 and an authored Lua rule suite in `scripts/tests` covering core, rules,
 universe, dialogs, UI/session state, net/player intents and AI modules, AI
 destination differentials, live save codec round-trips, FX/audio intent
-queues, mod-defined item data and p99 performance gates.
+queues, mod-defined item data, trusted-mod policy, legacy `#define` import,
+per-screen UI action flows with textual reference snapshots and p99
+performance gates.
 collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
 death effects, mech sale selection, harvest cleanup, escave departure,
 destroy-phase effect intents, exit
@@ -170,6 +172,8 @@ recreate them:
    applied by the live bridge. Supported domains are `items`, `trade`,
    `movement`, `universe` and `resources`; an empty list enables all. Shadow
    mode records validated commands without applying them.
+   `--legacy-screens=on|off` (or `VANGERS_LEGACY_SCREENS`) keeps the legacy
+   screen/save fallback during the transition and defaults to on.
 
 The current spec documents the subset that exists; it must not be used as a
 reason to skip these prerequisites.

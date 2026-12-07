@@ -37,6 +37,21 @@ const char *EnvironmentValue(const char *name) {
 	return value;
 }
 
+bool ParseToggle(std::string_view text, bool *value) {
+	if (value == nullptr) {
+		return false;
+	}
+	if (text == "on") {
+		*value = true;
+		return true;
+	}
+	if (text == "off") {
+		*value = false;
+		return true;
+	}
+	return false;
+}
+
 } // namespace
 
 bool ParseScriptingMode(std::string_view text, ScriptingMode *mode) {
@@ -148,6 +163,17 @@ bool ApplyScriptingArgument(
 
 	constexpr std::string_view kModePrefix = "--scripting=";
 	constexpr std::string_view kDomainPrefix = "--script-domain=";
+	constexpr std::string_view kLegacyScreensPrefix = "--legacy-screens=";
+	if (argument.substr(0, kLegacyScreensPrefix.size()) == kLegacyScreensPrefix) {
+		const std::string_view value = argument.substr(kLegacyScreensPrefix.size());
+		if (!ParseToggle(value, &config->legacy_screens)) {
+			if (error != nullptr) {
+				*error = "unknown legacy screens value: " + std::string(value);
+			}
+			return false;
+		}
+		return true;
+	}
 	if (argument.substr(0, kModePrefix.size()) == kModePrefix) {
 		const std::string_view value = argument.substr(kModePrefix.size());
 		ScriptingMode mode = ScriptingMode::Off;
@@ -198,6 +224,14 @@ bool LoadScriptingConfig(
 	}
 	if (const char *value = EnvironmentValue("VANGERS_SCRIPTING_DOMAINS")) {
 		if (!ParseScriptingDomains(value, &config->domains, error)) {
+			return false;
+		}
+	}
+	if (const char *value = EnvironmentValue("VANGERS_LEGACY_SCREENS")) {
+		if (!ParseToggle(value, &config->legacy_screens)) {
+			if (error != nullptr) {
+				*error = "unknown VANGERS_LEGACY_SCREENS: " + std::string(value);
+			}
 			return false;
 		}
 	}

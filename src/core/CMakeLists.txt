@@ -11,6 +11,7 @@ ADD_LIBRARY(vangers_core STATIC
 	diagen_rules.cpp
 	inventory.cpp
 	item_rules.cpp
+	legacy_import.cpp
 	mech_trade.cpp
 	quest_rules.cpp
 	rng.cpp

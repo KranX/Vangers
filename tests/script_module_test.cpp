@@ -432,6 +432,26 @@ int main() {
 		broken_engine.Shutdown();
 	}
 
+	// Optional trust policy: enabled mods must opt in with `trusted = true`.
+	{
+		ScriptEngine trust_engine;
+		Check(trust_engine.Initialize(&error), "initialize trust engine", error);
+		ScriptHost trust_host(trust_engine, TEST_MODULE_DIR);
+		trust_host.SetRequireTrustedMods(true);
+		Check(trust_host.RequireTrustedMods(), "trust policy enabled");
+		error.clear();
+		Check(!trust_host.LoadMods("mods_untrusted", &error), "untrusted mod rejected");
+		Check(
+			error.find("not trusted") != std::string::npos,
+			"untrusted mod message",
+			error
+		);
+		Check(trust_host.LoadMods("mods_trusted", &error), "trusted mod loads", error);
+		Check(trust_host.Mods().size() == 1, "trusted mod registered");
+		Check(trust_host.Mods()[0].trusted, "trusted flag recorded");
+		trust_engine.Shutdown();
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }
