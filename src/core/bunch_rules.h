@@ -44,6 +44,27 @@ bool CanStartCultGame(
 	bool town_match
 );
 
+// uvsBunch::game_soon scans forward from current+1 up to cycle_count-1 without
+// wrapping back to the current stage, skipping unavailable dollying stages.
+// Returns -1 when no later stage is available.
+template <typename IsUnavailable>
+int NextGameStage(int current_stage, int cycle_count, IsUnavailable is_unavailable) {
+	if (cycle_count <= 0) {
+		return -1;
+	}
+	int base = current_stage % cycle_count;
+	if (base < 0) {
+		base += cycle_count;
+	}
+	for (int i = 1; i < cycle_count; ++i) {
+		const int stage = (base + i) % cycle_count;
+		if (!is_unavailable(stage)) {
+			return stage;
+		}
+	}
+	return -1;
+}
+
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).

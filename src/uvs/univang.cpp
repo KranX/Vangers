@@ -5340,19 +5340,21 @@ int uvsEscave::bring_game_GOODS(listElem *&pi) {
 }
 
 int uvsBunch::game_soon(char *Pname) {
-	int i = 1;
-
 	if (cycleTable[currentStage].Pdolly->status ||
 		cycleTable[currentStage].Pdolly->Pworld->gIndex > 3)
 		return 0;
 
-	while (cycleTable[(currentStage + i) % cycleN].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		i++;
-		if (i >= cycleN)
-			return 0;
-	}
+	const int next = vangers::core::NextGameStage(
+		currentStage,
+		cycleN,
+		[this](int stage) {
+			return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+		}
+	);
+	if (next < 0)
+		return 0;
 
-	uvsCultGame *pg = cycleTable[(currentStage + i) % cycleN].Pgame;
+	uvsCultGame *pg = cycleTable[next].Pgame;
 
 	if (!pg)
 		return 0;

@@ -239,3 +239,22 @@ function vangers.universe.bunch.can_start_game(
 	end
 	return is_race and town_match
 end
+
+-- uvsBunch::game_soon scans forward from current+1 up to cycle_count-1 without
+-- wrapping back to the current stage, skipping unavailable dollying stages.
+-- Returns nil when no later stage is available.
+function vangers.universe.bunch.next_game_stage(current_stage, cycle_count, unavailable)
+	assert(math.type(current_stage) == "integer", "current_stage must be an integer")
+	assert(math.type(cycle_count) == "integer", "cycle_count must be an integer")
+	assert(type(unavailable) == "table", "unavailable must be a table")
+	if cycle_count <= 0 then
+		return nil
+	end
+	for i = 1, cycle_count - 1 do
+		local stage = (current_stage + i) % cycle_count
+		if not unavailable[stage + 1] then
+			return stage
+		end
+	end
+	return nil
+end

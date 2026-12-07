@@ -103,7 +103,9 @@ int main() {
 			"bunch_accepted = s.accepted and 1 or 0 end; "
 			"function bunch_can_start(has_game, goods_end, goods_beg, total, is_race, "
 			"town) bunch_start = vangers.universe.bunch.can_start_game(has_game, "
-			"goods_end, goods_beg, total, is_race, town) and 1 or 0 end",
+			"goods_end, goods_beg, total, is_race, town) and 1 or 0 end; "
+			"function bunch_game_stage(current, count, flags) bunch_game_stage = "
+			"vangers.universe.bunch.next_game_stage(current, count, flags) or -1 end",
 			"bunch wrappers",
 			&error
 		),
@@ -173,6 +175,31 @@ int main() {
 				Check(
 					actual == static_cast<double>(expected),
 					"previous stage " + call,
+					std::to_string(actual) + " != " + std::to_string(expected)
+				);
+			}
+		}
+
+		for (int current = -1; current <= cycle_count + 1; ++current) {
+			for (const std::vector<bool> &flags : patterns) {
+				const int expected = core::NextGameStage(
+					current, cycle_count, [&flags](int stage) {
+						return flags[static_cast<std::size_t>(stage)];
+					}
+				);
+				const std::string call = "bunch_game_stage(" + std::to_string(current) +
+										 ", " + std::to_string(cycle_count) + ", " +
+										 LuaFlags(flags) + ")";
+				if (!Call(engine, call, &error)) {
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(engine, "bunch_game_stage", &actual, &error)) {
+					continue;
+				}
+				Check(
+					actual == static_cast<double>(expected),
+					"next game stage " + call,
 					std::to_string(actual) + " != " + std::to_string(expected)
 				);
 			}

@@ -1305,6 +1305,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::CanStartCultGame` + `universe/bunch.lua`: допуск к культ-игре по
   goods end/beg, total cap и совпадению города; `script_bunch_shadow`;
   остальной game flow остаётся C++.
+- [x] `core::NextGameStage` + `universe/bunch.lua`: forward-поиск следующей
+  доступной стадии без wrap на текущую; `script_bunch_shadow`; анонс игры
+  остаётся C++.
 - [x] `core::ParseCompareOp`/`CompareInts` + `dialogs/condition.lua`: диалоговые
   сравнения `==`, `>=`, `>`, `<=`, `<`; `script_dialog_shadow`; phrase/access
   evaluation остаётся C++.
