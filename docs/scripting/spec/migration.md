@@ -37,7 +37,7 @@ target:
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
 | Live script persistence | done | `VLS1` v2 save-table + shop snapshot + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; v1 blobs and fresh VMs restore without a shop snapshot |
 | AI, combat rules, quests, dialogs, UI | partial | shadow/replay rules for AI, combat, quests and dialog selection; UI flows planned |
-| Mods/manifests | not started | no runtime mod loader |
+| Mods/manifests | partial | `mod.toml` discovery, per-module isolation, safe disable and API checks are done; content definitions/signing remain |
 | Profiler/console | not started | C++ `ScriptStats` only |
 | Cross-platform CI | partial | Windows MSYS2/MSVC verified here; Linux/macOS/Android/Emscripten not verified in this workspace |
 
@@ -65,7 +65,8 @@ timers/DeviceOut/function expiry, nearest-target scan, insect spawn/touch,
 jump-ball quant/touch gating, function active phase, beeb colors, energy regen,
 sensor randomize/luck/update gates, weapon range, shell/mole upkeep, vanger
 and an authored Lua rule suite in `scripts/tests` covering core, rules,
-universe, dialogs and AI modules.
+universe, dialogs and AI modules, AI destination differentials and live save
+codec round-trips.
 collision, race wait/farmer spawn, spot departure, buy-counter clamps, water
 death effects, mech sale selection, harvest cleanup, escave departure,
 destroy-phase effect intents, exit
@@ -91,8 +92,7 @@ section 8. Status is relative to this branch, not to the estimate.
 | --- | --- | --- | --- |
 | **0. Audit and spike** | runtime ADR, Lua/QuickJS benchmarks, domain map, baseline metrics, headless plan | runtime chosen, budgets and risks known | partial: Lua chosen and ADR exists; benchmark/baseline artifacts are not in this workspace |
 | **1. Runtime and build** | `lib/lua`, engine, CMake options, sandbox, hot reload, logging, tests, platform builds; extract `vangers_core`/headless target | module loads and runs on Windows/Linux/macOS/Android/Emscripten; headless test passes | partial: runtime/engine/sandbox/core/headless pass on Windows; live hot reload exists, non-Windows smoke is missing |
-| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable, per-module environments and runtime
-callback removal, and docs exist; general snapshots are missing |
+| **2. Host API v1** | handles, snapshots, commands, event bus, timers, RNG, save registry, profiler, API docs | API stable and tested; domains can be written against it | partial: handles, events, timers, RNG, save, module loader, diagnostics/profiler, generic validated commands, migration controls, failed-module cache/disable, per-module environments, runtime callback removal, filtered live queries and docs exist; quest/UI snapshots remain |
 | **3. Rules and data** | Lua prices/damage/armor/energy/device compatibility; data modules; shadow comparison | 100% golden tests; zero shadow differences; `rules=on` | partial: prices/trade, mech trade pricing, stowage/durability and mech pricing foundations exist; combat/energy/device rules are not in Lua |
 | **4. Economy and quests** | Lua shops, assortment, tabutasks, cult games, rewards; shop/quest UI | buy/sell/mech trade/quest scenarios pass; save/load; shadow | partial: basic shops, item/mech trade, item restock, demand, stage, shop stock plan/poponka, world item, tabutask/passenger offer, rating and theft helpers; no full assortment generation, steal/delivery UI, quest state machines or UI |
 | **5. AI and combat** | Lua AI/NPC behavior, device/weapon/sensor rules | 1000-NPC replay; p99 within budget; no regressions | partial: 1000-NPC replay/p99 and a headless Lua AI order driver pass; live AI/combat rules still C++ |
@@ -143,9 +143,9 @@ The following must land before the target domain modules can be written
 cleanly. Without them, domains will either depend on host-specific APIs or
 recreate them:
 
-1. **Module loader.** `vangers.require`, text manifests and per-module
-   environments now provide deterministic dependency order and isolation;
-   versioned manifests remain.
+1. **Module loader.** `vangers.require`, text manifests, TOML `mod.toml`
+   discovery and per-module environments provide deterministic dependency
+   order, API checks and isolation; content definitions remain.
 2. **Phase scheduler.** `pre_tick`, `entity.tick`, `world.tick`, `post_tick` with
    per-phase command application and a C++-only `frame`; post-tick side-effect
    intents remain.

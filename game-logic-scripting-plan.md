@@ -1692,3 +1692,15 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 - [x] `MOD-02`: `ScriptHost::LoadMods` discovers `mods/<name>/mod.toml` with name/entry/api/depends/enabled, validates structurally before load, and loads enabled mods in dependency order.
 - [x] `MOD-03`: per-mod environments and safe disable are covered by `ExecuteFileIsolated`/`DisableModule` and the mod loader tests.
+
+- [x] `PLR-09`: `rules/effects.lua` now builds validated host requests (effect/audio/deform/crater) from combat plans, with Lua-suite coverage.
+
+- [x] `MOD-04`: manifest/TOML `api` checks and the `vangers.deprecated` policy are covered by module and diagnostics tests.
+- [x] `SES-06`: legacy save containers plus headless v1-4 and live VLS1 v1/v2 compatibility are covered, with unknown/future formats rejected.
+
+- [x] `DLG-01`: `core::PlanDialogTurn`/`diagen.plan_turn` add molecule-turn phrase generation, mood/variant handoff and end-phrase fallback with shadow + Lua-suite tests.
+
+- [x] `TEST-06`: `core::ChooseAiDestination` + `script_ai_destination` close the last uncovered gameplay rule domain in the C++/Lua differential matrix.
+
+- [x] `SES-05`: the full-game save path now writes/reads `VLS1` v2 through `EncodeLiveSaveBlob`/`DecodeLiveSaveBlob` in `uvsLiveScriptingSave/Load`; codec, script/shop and headless tests cover every section.
+- [x] `GATE-07`: legacy save containers decompress, headless v1-4 and live v1/v2 round-trip, and unknown/future formats are rejected.

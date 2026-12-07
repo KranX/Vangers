@@ -1244,4 +1244,36 @@ IF(VANGERS_SCRIPTING)
 	)
 
 	ADD_TEST(NAME script_net_desync COMMAND script_net_desync_test)
+
+	ADD_EXECUTABLE(script_ai_destination_test
+		script_ai_destination_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_ai_destination_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_ai_destination_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_ai_destination_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_ai_destination COMMAND script_ai_destination_test)
+
+	ADD_EXECUTABLE(script_live_save_test
+		script_live_save_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_live_save_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_live_save_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_live_save COMMAND script_live_save_test)
 ENDIF()

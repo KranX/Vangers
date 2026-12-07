@@ -1,4 +1,5 @@
 ADD_LIBRARY(vangers_core STATIC
+	ai_destination.cpp
 	ai_profile.cpp
 	armor_rules.cpp
 	bunch_rules.cpp

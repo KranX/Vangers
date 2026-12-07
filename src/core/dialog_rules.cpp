@@ -1,6 +1,8 @@
 #include "dialog_rules.h"
 
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace vangers::core {
 
@@ -53,6 +55,35 @@ bool DialogSuccessValue(int roll100, int luck) {
 
 bool DialogFiascoValue(int roll60, int luck) {
 	return roll60 >= luck;
+}
+
+DialogTurnPlan PlanDialogTurn(const DialogTurnInput &input) {
+	DialogTurnPlan plan;
+	plan.next_index = input.next_index;
+	if (input.event_out) {
+		plan.end_session = true;
+		return plan;
+	}
+
+	if (input.next_index >= 0 &&
+		static_cast<std::size_t>(input.next_index) < input.molecules.size()) {
+		const DialogMoleculeState &molecule = input.molecules[input.next_index];
+		plan.mood = molecule.mood;
+		plan.next_index = input.next_index + 1;
+		if (molecule.has_phrase) {
+			plan.has_phrase = true;
+			plan.phrase = molecule.phrase;
+			plan.has_variants = molecule.has_variants;
+			return plan;
+		}
+	}
+
+	if (input.has_end_phrase) {
+		plan.has_phrase = true;
+		plan.phrase = input.end_phrase;
+	}
+	plan.end_session = true;
+	return plan;
 }
 
 } // namespace vangers::core

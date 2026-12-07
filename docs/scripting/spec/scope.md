@@ -649,11 +649,13 @@ branch, not the desired end state.
   `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/
   `ApplyDialogCreditDelta`/`CapDialogCredits`/`IncreaseFuryLevel` and
   `diagen.apply_command`;
+- dialog molecule-turn phrase generation, mood/variant handoff and end-phrase
+  fallback shared by `core::PlanDialogTurn` and `diagen.plan_turn`;
 - a seeded dialog snapshot over answer/variant/phrase/cell/session rules with
   an FNV-1a text hash (`script_diagen_snapshot`).
 
-**Missing:** phrase generation, effect evaluation,
-text-data bridge, dialog events/UI, full localization data checks.
+**Missing:** a text-data bridge, dialog events/UI and full localization data
+checks.
 
 **Status:** `partial`. **Phase:** 6.
 
@@ -704,9 +706,12 @@ text-data bridge, dialog events/UI, full localization data checks.
   audio.
 
 **Current:** none beyond the existing C++ RTO flow and the live tick hook.
+The full-game save hook stores/restores the live scripting blob through
+`VLS1` v2 (`EncodeLiveSaveBlob`/`DecodeLiveSaveBlob`) and legacy saves keep
+world/actor/shop state.
 
-**Missing:** session decision API, screen/load transition commands, tests for
-new game -> escave -> exit -> death -> menu and save/load.
+**Missing:** session decision API, screen/load transition commands, and
+end-to-end tests for new game -> escave -> exit -> death -> menu.
 
 **Status:** `planned`. **Phase:** 6-7, session track.
 
@@ -731,10 +736,12 @@ shared by `core::PlanBulletImpulse`/`PlanBulletVangerTouch`. Jump-ball power
 decay/disconnect, impact crater/explosion/fireball choice and the palladium
 impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/`PlanJumpBallTouch`/
 `PalladiumImpulse` and `scripts/rules/bullets.lua`.
-Execution and audio remain in C++.
+Execution and audio remain in C++. `effects.request`,
+`effects.collect_destroy_requests` and `effects.audio_request` build validated
+canonical effect/audio/deform/crater intents from the plans.
 
-**Missing:** a general intent API for scripts, audio request plans,
-validation/rate limits and tests that scripts cannot play/draw directly.
+**Missing:** host-side rate limits, a general FX/audio queue and tests that
+scripts cannot play/draw directly.
 
 **Status:** `partial`. **Phase:** 5-6.
 
@@ -763,7 +770,7 @@ changed by this project.
 - read-only `.prm` loading in `GameData`;
 - no TOML/Lua content pipeline;
 - text module manifests exist and `mods/<name>/mod.toml` mod discovery works;
-  per-module isolation and safe disable work; no TOML content pipeline.
+  per-module isolation, API checks and safe disable work.
 
 **Target:**
 
@@ -774,8 +781,8 @@ changed by this project.
 - a mod can add an item, quest or screen without rebuilding the game;
 - API/version checks and safe disable on mod errors.
 
-**Missing:** TOML/Lua content pipeline and API compatibility checks; mod
-manifests, per-module isolation and safe disable are done.
+**Missing:** TOML/Lua content pipeline; mod manifests, API compatibility,
+per-module isolation and safe disable are done.
 
 **Status:** `partial` for read-only data, `planned` for content/mod pipeline.
 **Phase:** 4-7.

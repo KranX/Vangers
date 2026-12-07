@@ -5,6 +5,7 @@
 
 #include "../actint/credits.h"
 #include "../core/scripting_config.h"
+#include "../script/live_save.h"
 #include "../script/live_session.h"
 
 #include <cstdlib>
@@ -455,17 +456,13 @@ void uvsLiveScriptingSave(XStream &stream) {
 		std::cerr << "live scripting state save failed: " << error << '\n';
 		return;
 	}
-	if (state.size() > 0x7fffffffU) {
-		std::cerr << "live scripting state is too large\n";
+
+	std::string blob;
+	if (!vangers::script::EncodeLiveSaveBlob(state, &blob, &error)) {
+		std::cerr << "live scripting state save failed: " << error << '\n';
 		return;
 	}
-
-	stream.write("VLS1", 4);
-	stream < int(2);
-	stream < int(static_cast<int>(state.size()));
-	if (!state.empty()) {
-		stream.write(state.data(), static_cast<unsigned long>(state.size()));
-	}
+	stream.write(blob.data(), static_cast<unsigned long>(blob.size()));
 }
 
 void uvsLiveScriptingLoad(XStream &stream) {
@@ -475,26 +472,24 @@ void uvsLiveScriptingLoad(XStream &stream) {
 		return;
 	}
 
-	char magic[4] = {};
-	if (stream.read(magic, 4) != 4 || std::memcmp(magic, "VLS1", 4) != 0) {
+	const long remaining = stream.size() - stream.tell();
+	if (remaining <= 0 ||
+		remaining > static_cast<long>(
+						vangers::script::kMaxLiveSaveState + 12
+					)) {
+		return;
+	}
+	std::string blob(static_cast<std::size_t>(remaining), '\0');
+	if (stream.read(blob.data(), static_cast<unsigned long>(blob.size())) !=
+		static_cast<unsigned long>(blob.size())) {
 		return;
 	}
 
-	int version = 0;
-	int size = 0;
-	stream.read(version);
-	stream.read(size);
-	if ((version != 1 && version != 2) || size < 0 || size > 8 * 1024 * 1024) {
+	std::string state;
+	std::string error;
+	if (!vangers::script::DecodeLiveSaveBlob(blob, &state, &error)) {
 		return;
 	}
-
-	std::string state(static_cast<std::size_t>(size), '\0');
-	if (size > 0 &&
-		stream.read(&state[0], static_cast<unsigned long>(size)) !=
-			static_cast<unsigned long>(size)) {
-		return;
-	}
-
 	pending_script_state = std::move(state);
 	has_pending_script_state = true;
 

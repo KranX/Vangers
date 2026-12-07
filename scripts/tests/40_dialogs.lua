@@ -88,3 +88,43 @@ test("dialogs.diagen ACCESS composition", function()
 	}
 	expect_equal(diagen.evaluate_access(tokens), 1)
 end)
+
+test("dialogs.diagen phrase turn generation", function()
+	local state = {
+		event_out = false,
+		molecules = {
+			{ phrase = "First", mood = 2, has_variants = true },
+			{ mood = 4 },
+		},
+		next_index = 1,
+		end_phrase = "Bye",
+	}
+	local plan = diagen.plan_turn(state)
+	expect_true(plan.has_phrase)
+	expect_equal(plan.phrase, "First")
+	expect_equal(plan.mood, 2)
+	expect_true(plan.has_variants)
+	expect_false(plan.end_session)
+	expect_equal(plan.next_index, 2)
+
+	state.next_index = 2
+	plan = diagen.plan_turn(state)
+	expect_true(plan.has_phrase)
+	expect_equal(plan.phrase, "Bye")
+	expect_equal(plan.mood, 4)
+	expect_true(plan.end_session)
+	expect_equal(plan.next_index, 3)
+
+	state.next_index = 3
+	plan = diagen.plan_turn(state)
+	expect_equal(plan.phrase, "Bye")
+	expect_true(plan.end_session)
+	expect_equal(plan.next_index, 3)
+
+	state.next_index = 1
+	state.event_out = true
+	plan = diagen.plan_turn(state)
+	expect_false(plan.has_phrase)
+	expect_true(plan.end_session)
+	expect_equal(plan.next_index, 1)
+end)

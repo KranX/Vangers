@@ -530,6 +530,55 @@ function diagen.apply_command(name, state)
 	return { state = next_state, actions = actions }
 end
 
+-- One dispatcher turn over a room's molecule list. Molecules are 1-based Lua
+-- tables { phrase, mood, has_variants }. When the current molecule has no
+-- phrase, or the list is exhausted, the room end phrase ends the session.
+function diagen.plan_turn(state)
+	assert(type(state) == "table", "turn state must be a table")
+	assert(type(state.event_out) == "boolean", "event_out must be a boolean")
+	local next_index = state.next_index or 1
+	assert(math.type(next_index) == "integer", "next_index must be an integer")
+	local plan = {
+		has_phrase = false,
+		phrase = nil,
+		mood = 0,
+		has_variants = false,
+		end_session = false,
+		next_index = next_index,
+	}
+	if state.event_out then
+		plan.end_session = true
+		return plan
+	end
+
+	local molecules = state.molecules
+	if molecules ~= nil then
+		assert(type(molecules) == "table", "molecules must be a table")
+	end
+	local molecule = molecules and molecules[next_index] or nil
+	if molecule ~= nil then
+		assert(type(molecule) == "table", "molecule must be a table")
+		assert(math.type(molecule.mood) == "integer", "molecule mood must be an integer")
+		plan.mood = molecule.mood
+		plan.next_index = next_index + 1
+		if molecule.phrase ~= nil then
+			assert(type(molecule.phrase) == "string", "molecule phrase must be a string")
+			plan.has_phrase = true
+			plan.phrase = molecule.phrase
+			plan.has_variants = molecule.has_variants == true
+			return plan
+		end
+	end
+
+	if state.end_phrase ~= nil then
+		assert(type(state.end_phrase) == "string", "end phrase must be a string")
+		plan.has_phrase = true
+		plan.phrase = state.end_phrase
+	end
+	plan.end_session = true
+	return plan
+end
+
 -- dgCell::isACCESS/expressACCESS boolean composition. `tokens` is a 1-based
 -- array of {kind = "value", value = boolean} or {kind = "open"/"close"/
 -- "and"/"or"}. Returns -1 for an empty program, 0/1 otherwise, or nil plus an

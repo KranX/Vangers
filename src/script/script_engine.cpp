@@ -46,7 +46,6 @@ struct EngineState {
 		int reference = LUA_NOREF;
 		bool repeating = false;
 		std::string name;
-		std::string owner;
 	};
 
 	struct PendingTimer {
@@ -56,6 +55,10 @@ struct EngineState {
 	};
 
 	std::unordered_map<int, Timer> timers;
+	// Owners are kept in a side map instead of inside Timer so a Lua error
+	// longjmp from pcall never skips a non-trivial member destructor in the
+	// timer record (MSVC Release stack corruption).
+	std::unordered_map<int, std::string> timer_owners;
 	std::unordered_map<std::string, PendingTimer> pending_timers;
 	int next_timer_id = 1;
 
@@ -240,6 +243,7 @@ int EventOn(lua_State *L) {
 			std::memchr(raw_subscription_name, '\0', subscription_name_length) != nullptr) {
 			return luaL_error(L, "subscription name must be 1..64 bytes without NUL");
 		}
+		bool duplicate = false;
 		for (const auto &entry : state->subscriptions) {
 			for (const EngineState::Subscription &subscription : entry.second) {
 				if (subscription.name.size() == subscription_name_length &&
@@ -248,9 +252,16 @@ int EventOn(lua_State *L) {
 						raw_subscription_name,
 						subscription_name_length
 					) == 0) {
-					return luaL_error(L, "subscription name already exists");
+					duplicate = true;
+					break;
 				}
 			}
+			if (duplicate) {
+				break;
+			}
+		}
+		if (duplicate) {
+			return luaL_error(L, "subscription name already exists");
 		}
 	}
 
@@ -317,6 +328,7 @@ int AddTimer(lua_State *L, bool repeating) {
 			std::memchr(raw_timer_name, '\0', timer_name_length) != nullptr) {
 			return luaL_error(L, "timer name must be 1..64 bytes without NUL");
 		}
+		bool duplicate = false;
 		for (const auto &entry : state->timers) {
 			if (entry.second.name.size() == timer_name_length &&
 				std::memcmp(
@@ -324,8 +336,12 @@ int AddTimer(lua_State *L, bool repeating) {
 					raw_timer_name,
 					timer_name_length
 				) == 0) {
-				return luaL_error(L, "timer name already exists");
+				duplicate = true;
+				break;
 			}
+		}
+		if (duplicate) {
+			return luaL_error(L, "timer name already exists");
 		}
 	}
 
@@ -343,7 +359,6 @@ int AddTimer(lua_State *L, bool repeating) {
 	timer.interval = static_cast<std::uint64_t>(delay);
 	timer.reference = reference;
 	timer.repeating = repeating;
-	timer.owner = state->current_owner;
 	if (raw_timer_name != nullptr) {
 		timer.name.assign(raw_timer_name, timer_name_length);
 	}
@@ -357,6 +372,9 @@ int AddTimer(lua_State *L, bool repeating) {
 		}
 	}
 	state->timers.emplace(id, timer);
+	if (!state->current_owner.empty()) {
+		state->timer_owners[id] = state->current_owner;
+	}
 
 	lua_pushinteger(L, id);
 	return 1;
@@ -381,6 +399,7 @@ int TimerCancel(lua_State *L) {
 	if (found != state->timers.end()) {
 		luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
 		state->timers.erase(found);
+		state->timer_owners.erase(id);
 	}
 	return 0;
 }
@@ -1180,6 +1199,7 @@ bool ScriptEngine::Initialize(std::string *error) {
 
 	impl_->pending_timers.clear();
 	impl_->source_files.clear();
+	impl_->timer_owners.clear();
 	impl_->L = lua_newstate(&ScriptAllocator, impl_.get());
 	if (impl_->L == nullptr) {
 		if (error != nullptr) {
@@ -1315,6 +1335,7 @@ void ScriptEngine::Shutdown() {
 	impl_->source_files.clear();
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
+	impl_->timer_owners.clear();
 	impl_->module_envs.clear();
 	impl_->module_values.clear();
 	impl_->current_owner.clear();
@@ -1511,11 +1532,13 @@ void ScriptEngine::ClearModuleRuntime(std::string_view module_name) {
 		}
 
 		for (auto entry = impl_->timers.begin(); entry != impl_->timers.end();) {
-			if (entry->second.owner != name) {
+			const auto owner = impl_->timer_owners.find(entry->first);
+			if (owner == impl_->timer_owners.end() || owner->second != name) {
 				++entry;
 				continue;
 			}
 			luaL_unref(L, LUA_REGISTRYINDEX, entry->second.reference);
+			impl_->timer_owners.erase(owner);
 			entry = impl_->timers.erase(entry);
 		}
 
@@ -1534,6 +1557,7 @@ void ScriptEngine::ClearModuleRuntime(std::string_view module_name) {
 
 	impl_->subscriptions.clear();
 	impl_->timers.clear();
+	impl_->timer_owners.clear();
 	impl_->module_envs.erase(name);
 	impl_->module_values.erase(name);
 }
@@ -1728,13 +1752,17 @@ bool ScriptEngine::UpdateTimers(std::uint64_t tick, std::string *error) {
 		if (!lua_isfunction(L, -1)) {
 			lua_pop(L, 1);
 			luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
+			impl_->timer_owners.erase(item.second);
 			impl_->timers.erase(found);
 			continue;
 		}
 
 		std::string timer_error;
 		const std::string previous_owner = impl_->current_owner;
-		impl_->current_owner = found->second.owner;
+		const auto timer_owner = impl_->timer_owners.find(item.second);
+		if (timer_owner != impl_->timer_owners.end()) {
+			impl_->current_owner = timer_owner->second;
+		}
 		const bool timer_ok = ProtectedCall(0, 0, &timer_error);
 		impl_->current_owner = previous_owner;
 		if (!timer_ok) {
@@ -1755,6 +1783,7 @@ bool ScriptEngine::UpdateTimers(std::uint64_t tick, std::string *error) {
 			found->second.next_tick = tick + interval;
 		} else {
 			luaL_unref(L, LUA_REGISTRYINDEX, found->second.reference);
+			impl_->timer_owners.erase(item.second);
 			impl_->timers.erase(found);
 		}
 	}
@@ -1772,6 +1801,7 @@ void ScriptEngine::ClearTimers() {
 		}
 	}
 	impl_->timers.clear();
+	impl_->timer_owners.clear();
 }
 
 void ScriptEngine::ResetRandomStreams() {

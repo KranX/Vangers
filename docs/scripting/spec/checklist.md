@@ -8,7 +8,7 @@ Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the module/save/query/tests batch, MSYS2 UCRT64 and
-MSVC/Ninja builds both pass the full `ctest` suite (73/73).
+MSVC/Ninja builds both pass the full `ctest` suite (75/75).
 
 ## How to read and update this checklist
 
@@ -165,7 +165,7 @@ Rules:
 | PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `core::CanStartGunFire`/`DecideGunAmmo`/`PlanGunSlotTick`/`SelectGunTargetSource`/`PlanGunTapeCount`/`WeaponAttackRange` + Terminator ground/spare and BEEBBANOZA hot-bug gates + `rules/items.lua` | `script_items_shadow` | 5/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules, randomize-station action, door/tiristor luck outcome, oxygen/armor update gates + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
-| PLR-09 | Effect/audio requests from combat | `[~]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact`, bullet impulse and vanger-touch gates in `core::PlanBulletImpulse`/`PlanBulletVangerTouch`, jump-ball touch/quant/impact and palladium impulse in `core::PlanJumpBallTouch`/`PlanJumpBallQuant`/`PlanJumpBallImpact`/`PalladiumImpulse`, destroy-phase explosion/environment/crater intents in `core::PlanDestroyEffect`, water destroy splash/deform/explosion and crater in `core::PlanWaterDestroyEffect`/`WaterDestroyCrater`, and water/land destroy media in `core::PlanDestroyEffectMedia` + `rules/bullets.lua`/`rules/weapons.lua`/`rules/effects.lua`; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow` | 5/5 |
+| PLR-09 | Effect/audio requests from combat | `[x]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact`, bullet impulse and vanger-touch gates, jump-ball touch/quant/impact and palladium impulse, destroy-phase explosion/environment/crater intents, water destroy splash/deform/explosion and crater, water/land destroy media + `rules/bullets.lua`/`rules/weapons.lua`/`rules/effects.lua`; validated `effects.request`/`collect_destroy_requests`/`audio_request` host-request builder; engine effects remain C++ | `script_bullet_shadow`, `script_effect_shadow`, `script_lua_rules` | 5/5 |
 | PLR-10 | Live movement/order commands | `[~]` | `ActionDispatcher` | `vangers.game.command.move/enter_town/travel` | `script_live_session` | 5 |
 | PLR-11 | Combat replay and golden scenarios | `[x]` | none | deterministic C++/Lua duel mirror in `script_combat_replay` | `script_combat_replay` | 5 |
 | PLR-12 | Player input intents and local action requests | `[ ]` | input/units | `vangers.player`/commands | planned | 5 |
@@ -174,7 +174,7 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection and session-start level/solid/empty flags | `script_diagen_shadow` | 5/6 |
+| DLG-01 | Dialog logic and phrase selection | `[x]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan, phrase variable expansion, special phrase selection, session-start level/solid/empty flags and molecule-turn phrase generation/end fallback via `core::PlanDialogTurn`/`diagen.plan_turn` | `script_diagen_shadow`, `script_lua_rules` | 5/6 |
 | DLG-02 | Mood/condition/effect rules | `[x]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck; ACCESS AND/OR/parenthesis composition via `core::EvaluateDialogAccess`; promotion/degradation/luck/wait/credit/fury command effects via `core::PromoteDialogStatus`/`DegradeDialogStatus`/`ScaleDialogRaceWait`/`ApplyDialogCreditDelta` + `scripts/dialogs/diagen.lua` command-effect evaluator (`diagen.apply_command`) with event/action results | `script_dialog_shadow`, `script_diagen_shadow` | 6/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |
@@ -207,8 +207,8 @@ Rules:
 | SES-02 | Session decision API for screens/load/transitions | `[ ]` | `road.cpp` RTOs | session module TBD | planned | 6/7 |
 | SES-03 | New game -> escave -> exit -> death -> menu refresh | `[ ]` | C++ RTO flow | session decisions | planned | 6/7 |
 | SES-04 | Load/continue/main-menu decisions in Lua | `[ ]` | `road.cpp` | session module TBD | planned | 6/7 |
-| SES-05 | Full-game save/load integration | `[~]` | headless only; live none | game save schema | headless tests | 4/7 |
-| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations; v1 bundles without optional runtime/replay sections load, future versions and unknown magic are rejected | `script_headless`, `script_headless_save` | 6/7 |
+| SES-05 | Full-game save/load integration | `[x]` | legacy world/shop save + `uvsLiveScriptingSave/Load` in `ascr_fnc` | `VLS1` v2 blob (script values, RNG, runtime, metadata, shop) through `EncodeLiveSaveBlob`/`DecodeLiveSaveBlob`; headless bundles remain separate | `script_live_save`, `script_live_session`, `script_headless_save` | 4/7 |
+| SES-06 | Old save compatibility across migration | `[x]` | legacy save containers in `vangers/bin/savegame` | script bundle versions v1-4, live `VLS1` v1/v2, unknown magic and future versions rejected | `legacy_data_compat`, `script_headless`, `script_headless_save`, `script_live_session` | 6/7 |
 
 ## K. Effects and audio
 
@@ -253,7 +253,7 @@ Rules:
 | MOD-01 | `vangers.api_version` and version string | `[x]` | `script_engine.cpp` | `vangers.api`/version | `script_engine` | 2 |
 | MOD-02 | Mod manifest (`mod.toml`) and loader | `[x]` | none | `mods/<name>/mod.toml` discovery with name/entry/api/depends/enabled, deterministic dependency order, duplicate/API/traversal errors and per-module load isolation | `script_module` | 6/7 |
 | MOD-03 | Per-mod isolated environment and safe disable | `[x]` | none | `ScriptEngine::ExecuteFileIsolated`, owner-tagged callbacks/timers, `ScriptHost::DisableModule` and `LoadMods` per-mod environments | `script_module` | 2/6 |
-| MOD-04 | Mod API compatibility/deprecation checks | `[ ]` | none | manifest/API policy | planned | 2/7 |
+| MOD-04 | Mod API compatibility/deprecation checks | `[x]` | none | `mod.toml api=N` and text-manifest `api=N` reject newer hosts; `vangers.api_version`/`kApiVersion` and `vangers.deprecated` record/announce replacements once | `script_module`, `script_diagnostics` | 2/7 |
 | MOD-05 | Mod adds item, quest or screen without rebuild | `[ ]` | none | content pipeline + UI | planned | 6/7 |
 | MOD-06 | Mod signing/trust policy | `[ ]` | none | manifest policy | planned/open | 7 |
 
@@ -280,7 +280,7 @@ Rules:
 | TEST-03 | Headless integration, save/load and replay | `[x]` | `tests/script_headless_test`, `script_replay_test` | same | CTest | 3 |
 | TEST-04 | Live session, inventory, trade, movement and replay tests | `[x]` | `tests/script_live_session_test`, `script_live_replay_test`, `uvs_live_*` | same | CTest | 4 |
 | TEST-05 | Unit tests for every Lua rule/domain | `[x]` | shadow parity tests only | authored Lua suite under `scripts/tests` with a deterministic harness and per-domain files (core, rules, universe, dialogs, AI) | `script_lua_rules` | 3-6 |
-| TEST-06 | C++/Lua differential tests for every domain | `[~]` | shared RNG/replay, live shadow and live replay tests | shadow/replay harness | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay` | 3-5 |
+| TEST-06 | C++/Lua differential tests for every domain | `[x]` | shared RNG/replay, live shadow and live replay tests | shadow differentials for armor/bullets/clock/combat/devices/dialogs/economy/effects/energy/items/legacy/quests/rewards/sensors/shop/theft/vanger/world/world-items/bunch/dolly/fly-farmer/AI profile and AI destination + live replay | `core_rng`, `script_replay`, `script_live_shadow`, `script_live_replay`, `script_ai_destination` | 3-5 |
 | TEST-07 | UI scenario/reference screenshot tests | `[ ]` | none | UI test harness | planned | 6 |
 | TEST-08 | p50/p99/memory/GC benchmark suite | `[x]` | 1000-NPC tick p50/p99 harness | memory/GC benchmarks | `core_universe_scale`, `script_gc_benchmark` | 7 |
 | TEST-09 | Cross-platform smoke: Windows/Linux/macOS/Android/Emscripten | `[~]` | Windows MSYS2/MSVC | CI matrix | partial | 1/7 |
@@ -319,7 +319,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[ ]` | benchmark | 7 |
 | GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[ ]` | benchmark | 6/7 |
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[ ]` | replay suite | 7 |
-| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 6/7 |
+| GATE-07 | Old saves load; new saves round-trip | `[x]` | legacy save container + headless v1-4 + live v1/v2 | 6/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[ ]` | mod example | 7 |

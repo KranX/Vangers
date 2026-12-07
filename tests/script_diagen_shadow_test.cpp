@@ -1,4 +1,5 @@
 #include "core/diagen_rules.h"
+#include "core/dialog_rules.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
@@ -1101,6 +1102,89 @@ int main() {
 	if (Eval(engine, "diagen_apply_ok", &unknown_ok, &error)) {
 		Check(unknown_ok == 0, "unknown dialog command fails");
 	}
+
+	auto check_turn = [&](const vangers::core::DialogTurnInput &input, const std::string &label) {
+		const vangers::core::DialogTurnPlan expected =
+			vangers::core::PlanDialogTurn(input);
+		std::string chunk =
+			"diagen_turn_plan = vangers.dialogs.diagen.plan_turn({ event_out=" +
+			std::string(input.event_out ? "true" : "false") + ", molecules={";
+		for (const vangers::core::DialogMoleculeState &molecule : input.molecules) {
+			chunk += "{ phrase=";
+			chunk += molecule.has_phrase ? "'" + molecule.phrase + "'" : "nil";
+			chunk += ", mood=" + std::to_string(molecule.mood);
+			chunk += ", has_variants=";
+			chunk += molecule.has_variants ? "true" : "false";
+			chunk += " },";
+		}
+		chunk += "}, next_index=" + std::to_string(input.next_index + 1);
+		chunk += ", end_phrase=";
+		chunk += input.has_end_phrase ? "'" + input.end_phrase + "'" : "nil";
+		chunk += " })";
+		if (!engine.LoadString(chunk, "diagen turn", &error)) {
+			Check(false, "run dialog turn " + label, error);
+			return;
+		}
+		double has_phrase = 0;
+		double end_session = 0;
+		double next_index = 0;
+		if (!Eval(engine, "diagen_turn_plan.has_phrase and 1 or 0", &has_phrase, &error) ||
+			!Eval(
+				engine,
+				"diagen_turn_plan.end_session and 1 or 0",
+				&end_session,
+				&error
+			) ||
+			!Eval(engine, "diagen_turn_plan.next_index", &next_index, &error)) {
+			return;
+		}
+		bool matches = (has_phrase == 1.0) == expected.has_phrase &&
+					   (end_session == 1.0) == expected.end_session &&
+					   static_cast<int>(next_index) == expected.next_index + 1;
+		if (expected.has_phrase) {
+			double phrase_ok = 0;
+			double mood = 0;
+			double variants = 0;
+			if (!Eval(
+					engine,
+					"diagen_turn_plan.phrase == '" + expected.phrase + "' and 1 or 0",
+					&phrase_ok,
+					&error
+				) ||
+				!Eval(engine, "diagen_turn_plan.mood", &mood, &error) ||
+				!Eval(
+					engine,
+					"diagen_turn_plan.has_variants and 1 or 0",
+					&variants,
+					&error
+				)) {
+				return;
+			}
+			matches = matches && phrase_ok == 1.0 && mood == expected.mood &&
+					  (variants == 1.0) == expected.has_variants;
+		}
+		Check(matches, "dialog turn " + label);
+	};
+
+	vangers::core::DialogTurnInput turn;
+	turn.molecules.push_back(vangers::core::DialogMoleculeState{true, "q1", 3, true});
+	turn.molecules.push_back(vangers::core::DialogMoleculeState{false, "", 5, false});
+	turn.has_end_phrase = true;
+	turn.end_phrase = "end";
+	check_turn(turn, "first molecule");
+
+	turn.next_index = 1;
+	check_turn(turn, "empty molecule falls back to end");
+
+	turn.next_index = 2;
+	check_turn(turn, "exhausted molecules use end phrase");
+
+	turn.next_index = 0;
+	turn.event_out = true;
+	check_turn(turn, "event out ends immediately");
+
+	vangers::core::DialogTurnInput empty;
+	check_turn(empty, "empty room ends without a phrase");
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
