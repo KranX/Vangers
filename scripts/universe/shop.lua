@@ -294,6 +294,109 @@ function shop.decode_mechos_constructor(mech_type, first_constructor)
 	}
 end
 
+local function truncate(value)
+	if value >= 0 then
+		return math.floor(value)
+	end
+	return math.ceil(value)
+end
+
+local function cycle_bracket(buy, sell, cq, mq)
+	if mq == 0 then
+		return { buy = buy, sell = sell }
+	end
+	return {
+		buy = truncate((buy * 1.5 * cq + buy * (mq - cq)) / mq),
+		sell = truncate((sell * cq + sell * 0.5 * (mq - cq)) / mq),
+	}
+end
+
+-- ActInt device/weapon export price.
+function shop.adjust_device_export_price(
+	buy,
+	sell,
+	param2,
+	default_param2,
+	terminator,
+	network,
+	cq,
+	mq
+)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(math.type(param2) == "integer", "param2 must be an integer")
+	assert(math.type(default_param2) == "integer", "default_param2 must be an integer")
+	assert(type(terminator) == "boolean", "terminator must be a boolean")
+	assert(type(network) == "boolean", "network must be a boolean")
+	if terminator then
+		buy = buy * param2
+		sell = sell * param2
+	elseif default_param2 ~= 0 then
+		buy = buy - truncate(((default_param2 - param2) * buy) / (default_param2 * 2))
+		sell = sell - truncate(((default_param2 - param2) * sell) / (default_param2 * 2))
+	end
+	if network then
+		return { buy = buy, sell = sell }
+	end
+	return cycle_bracket(buy, sell, cq, mq)
+end
+
+-- ActInt ammo export price.
+function shop.adjust_ammo_export_price(buy, sell, param2, network, cq, mq)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(math.type(param2) == "integer", "param2 must be an integer")
+	assert(type(network) == "boolean", "network must be a boolean")
+	if network then
+		return { buy = buy * param2, sell = sell * param2 }
+	end
+	return cycle_bracket(buy * param2, sell * param2, cq, mq)
+end
+
+-- Single-player dominance adjustment for exported items.
+function shop.adjust_export_dominance(buy, sell, dominance)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	local t = dominance / 100.0
+	if t > 1.0 then
+		t = 1.0
+	elseif t < -1.0 then
+		t = -1.0
+	end
+	if t > 0.0 then
+		local dt = (buy - sell) / 2.0
+		buy = truncate(buy - t * dt)
+		sell = truncate(sell + t * dt)
+	else
+		buy = truncate(buy * (1.0 - t))
+		sell = truncate(sell * (1.0 + t))
+	end
+	if sell > buy then
+		sell = buy
+	end
+	return { buy = buy, sell = sell }
+end
+
+-- Zero clamps, rotten/dead zeroing and the dead-world zero.
+function shop.finalize_export_price(buy, sell, rotten, dead_world)
+	assert(math.type(buy) == "integer", "buy must be an integer")
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(type(rotten) == "boolean", "rotten must be a boolean")
+	assert(type(dead_world) == "boolean", "dead_world must be a boolean")
+	if buy == 0 then
+		buy = 1
+	end
+	if sell == 0 then
+		sell = 1
+	end
+	if rotten or dead_world then
+		buy = 0
+		sell = 0
+	end
+	return { buy = buy, sell = sell }
+end
+
 -- ActInt item export trade coefficient: nonzero coef halves sell per step;
 -- zero doubles it.
 function shop.apply_export_trade_coefficient(sell, coef)
