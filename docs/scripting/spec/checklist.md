@@ -7,7 +7,7 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the current 20-slice batch, MSYS2 UCRT64 and
+Latest verification: after the fifth 20-slice batch, MSYS2 UCRT64 and
 MSVC/Ninja builds both pass the full `ctest` suite (69/69).
 
 ## How to read and update this checklist
