@@ -305,4 +305,54 @@ bool RaceTaskMechAllowed(
 	return task_param == -1 || (gamer_mech_type >= 0 && gamer_mech_type == task_param);
 }
 
+TabutaskErasePlan PlanTabutaskErase(
+	bool active,
+	TabutaskEraseTarget target,
+	TabutaskEraseWork work
+) {
+	TabutaskErasePlan plan;
+	plan.active = active;
+	if (!active) {
+		return plan;
+	}
+
+	switch (target) {
+	case TabutaskEraseTarget::Passage:
+	case TabutaskEraseTarget::Race:
+	case TabutaskEraseTarget::Vangers:
+	case TabutaskEraseTarget::Escave:
+	case TabutaskEraseTarget::Spot:
+	case TabutaskEraseTarget::Dolly:
+	case TabutaskEraseTarget::Sheild:
+	case TabutaskEraseTarget::Swamp:
+	case TabutaskEraseTarget::Whirlpool:
+	case TabutaskEraseTarget::Beeb:
+	case TabutaskEraseTarget::Grib:
+	case TabutaskEraseTarget::Hive:
+	case TabutaskEraseTarget::Crypt:
+	case TabutaskEraseTarget::Raffa:
+		plan.resolution = TabutaskResolution::Bad;
+		break;
+	case TabutaskEraseTarget::Vanger:
+		if (work == TabutaskEraseWork::GoOut ||
+			work == TabutaskEraseWork::Kill ||
+			work == TabutaskEraseWork::Defense) {
+			plan.resolution = TabutaskResolution::Good;
+			plan.demote_target = true;
+		}
+		break;
+	case TabutaskEraseTarget::Item:
+		if (work == TabutaskEraseWork::Deliver ||
+			work == TabutaskEraseWork::DeliverOne ||
+			work == TabutaskEraseWork::DeliverOr) {
+			plan.resolution = TabutaskResolution::Bad;
+		}
+		break;
+	case TabutaskEraseTarget::FlyFarmer:
+	case TabutaskEraseTarget::None:
+		break;
+	}
+	return plan;
+}
+
 } // namespace vangers::core

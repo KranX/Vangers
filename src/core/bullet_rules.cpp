@@ -85,4 +85,23 @@ BulletImpactPlan PlanBulletImpact(
 	return plan;
 }
 
+JumpBallImpactPlan PlanJumpBallImpact(bool control_mode) {
+	JumpBallImpactPlan plan;
+	if (control_mode) {
+		plan.crater = JumpBallCrater::Crater03;
+		plan.fireball = true;
+	} else {
+		plan.crater = JumpBallCrater::Crater10;
+		plan.explosion = true;
+	}
+	return plan;
+}
+
+int PalladiumImpulse(int radius, int distance) {
+	if (radius == 0) {
+		return 0;
+	}
+	return 30 * (radius - distance) / radius;
+}
+
 } // namespace vangers::core

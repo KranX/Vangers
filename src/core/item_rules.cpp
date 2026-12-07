@@ -101,4 +101,28 @@ GunDeviceTimerAction PlanGunDeviceTimer(
 	return GunDeviceTimerAction::None;
 }
 
+bool InventoryGrantAllowed(bool raffa) {
+	return !raffa;
+}
+
+bool InventoryGrantsRadar(bool killer, bool caravan, bool ranger, bool thief) {
+	return killer || caravan || ranger || thief;
+}
+
+bool InventoryGrantsCopte(bool roll_zero, bool item_here) {
+	return roll_zero && item_here;
+}
+
+int DeviceArchimedean(bool kernoboo_or_pipetka) {
+	return kernoboo_or_pipetka ? 255 : 0;
+}
+
+bool DeviceModulationForPassenger(bool passenger_good) {
+	return passenger_good;
+}
+
+bool DeviceCreatesArtefactTarget(bool protractor_family) {
+	return protractor_family;
+}
+
 } // namespace vangers::core

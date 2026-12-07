@@ -94,3 +94,43 @@ function vangers.rules.bullets.impact(event_id, show_id, context)
 	end
 	return plan
 end
+
+vangers.rules.bullets.jump_ball_crater = {
+	small = "crater03",
+	large = "crater10",
+}
+
+-- Control jump balls leave a small crater and a fireball; normal jump balls
+-- leave a large crater and an explosion.
+function vangers.rules.bullets.jump_ball_impact(control_mode)
+	assert(type(control_mode) == "boolean", "control_mode must be a boolean")
+	local crater = vangers.rules.bullets.jump_ball_crater
+	if control_mode then
+		return {
+			crater = crater.small,
+			water_only = true,
+			explosion = false,
+			fireball = true,
+		}
+	end
+	return {
+		crater = crater.large,
+		water_only = true,
+		explosion = true,
+		fireball = false,
+	}
+end
+
+-- Palladium pushes nearby jump balls with 30 * (radius - distance) / radius.
+function vangers.rules.bullets.palladium_impulse(radius, distance)
+	assert(math.type(radius) == "integer", "radius must be an integer")
+	assert(math.type(distance) == "integer", "distance must be an integer")
+	if radius == 0 then
+		return 0
+	end
+	local value = 30 * (radius - distance) / radius
+	if value >= 0 then
+		return math.floor(value)
+	end
+	return math.ceil(value)
+end

@@ -1437,6 +1437,15 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `universe/shop.lua`: выбор цели пассажира по мирам; `script_shop_shadow`.
 - [x] `core::PlanEmuQuant` + `universe/vanger.lua`: пробуждение/шаг off-screen
   NPC и free-movement бросок; `script_vanger_shadow`.
+- [x] `core::InventoryGrantAllowed`/`InventoryGrantsRadar`/`InventoryGrantsCopte`
+  + `rules/items.lua`: стартовый инвентарь NPC; `script_items_shadow`.
+- [x] `core::DeviceArchimedean`/`DeviceModulationForPassenger`/
+  `DeviceCreatesArtefactTarget` + `rules/items.lua`: визуальные состояния
+  устройств; `script_items_shadow`.
+- [x] `core::PlanJumpBallImpact`/`PalladiumImpulse` + `rules/bullets.lua`:
+  эффекты прыжкового шара; `script_bullet_shadow`.
+- [x] `core::PlanTabutaskErase` + `universe/quests.lua`: GOOD/BAD-разрешение
+  tabutask и понижение цели; `script_quest_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

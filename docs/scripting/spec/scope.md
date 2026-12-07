@@ -316,6 +316,8 @@ branch, not the desired end state.
 - cirt container sale scoring (good/bad nibbles, current-cycle doubling,
   abort-status suppression) shared by `core::ScoreCirtContainer` and
   `scripts/universe/bunch.lua`;
+- tabutask erase GOOD/BAD resolution by target/work and tabutask-target
+  demotion shared by `core::PlanTabutaskErase` and `scripts/universe/quests.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
 - thief arrest eligibility and sell-move mech-part/artifact source order shared
@@ -522,6 +524,10 @@ branch, not the desired end state.
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
 - charged/empty gun-device timer transitions shared by
   `core::PlanGunDeviceTimer` and `rules/items.lua`;
+- starting-inventory gates (raffa, radar shapes, copte roll) and device
+  presence visuals shared by `core::InventoryGrant*`/`DeviceArchimedean`/
+  `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
+  module;
 - the nearest-visible-target scan shared by
   `core::SelectNearestVisibleTarget` and `rules/weapons.lua`;
 - device install/remove preconditions and the `CheckOutDevice` branch plan
@@ -667,8 +673,10 @@ particles, explosions, sounds and speech.
 particles, crater, fireball and laser explosion requests, including the
 TNT-hit and GLORX RNG branches. Destroy-phase explosion placement/scale,
 environment, model-explosion and crater intents are shared by
-`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Execution and audio
-remain in C++.
+`core::PlanDestroyEffect` and `scripts/rules/effects.lua`. Jump-ball impact
+crater/explosion/fireball choice and the palladium impulse are shared by
+`core::PlanJumpBallImpact`/`PalladiumImpulse` and `scripts/rules/bullets.lua`.
+Execution and audio remain in C++.
 
 **Missing:** a general intent API for scripts, audio request plans,
 validation/rate limits and tests that scripts cannot play/draw directly.

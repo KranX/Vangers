@@ -54,6 +54,25 @@ BulletImpactPlan PlanBulletImpact(
 	const BulletImpactContext &context
 );
 
+enum class JumpBallCrater {
+	Crater03,
+	Crater10,
+};
+
+struct JumpBallImpactPlan {
+	JumpBallCrater crater = JumpBallCrater::Crater10;
+	bool water_only = true;
+	bool explosion = false;
+	bool fireball = false;
+};
+
+// Control jump balls leave a small crater and a fireball; normal jump balls
+// leave a large crater and an explosion.
+JumpBallImpactPlan PlanJumpBallImpact(bool control_mode);
+
+// Palladium pushes nearby jump balls with 30 * (radius - distance) / radius.
+int PalladiumImpulse(int radius, int distance);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_BULLET_RULES_H

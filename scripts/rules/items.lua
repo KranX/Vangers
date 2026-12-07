@@ -186,3 +186,42 @@ function vangers.rules.items.plan_gun_device_timer(expired, charged_device, empt
 	end
 	return action.none
 end
+
+-- uvsVanger::addInventory starting inventory gates.
+function vangers.rules.items.inventory_grant_allowed(raffa)
+	assert(type(raffa) == "boolean", "raffa must be a boolean")
+	return not raffa
+end
+
+function vangers.rules.items.inventory_grants_radar(killer, caravan, ranger, thief)
+	assert(type(killer) == "boolean", "killer must be a boolean")
+	assert(type(caravan) == "boolean", "caravan must be a boolean")
+	assert(type(ranger) == "boolean", "ranger must be a boolean")
+	assert(type(thief) == "boolean", "thief must be a boolean")
+	return killer or caravan or ranger or thief
+end
+
+function vangers.rules.items.inventory_grants_copte(roll_zero, item_here)
+	assert(type(roll_zero) == "boolean", "roll_zero must be a boolean")
+	assert(type(item_here) == "boolean", "item_here must be a boolean")
+	return roll_zero and item_here
+end
+
+-- StuffObject presence visuals.
+function vangers.rules.items.device_archimedean(kernoboo_or_pipetka)
+	assert(type(kernoboo_or_pipetka) == "boolean", "kernoboo_or_pipetka must be a boolean")
+	if kernoboo_or_pipetka then
+		return 255
+	end
+	return 0
+end
+
+function vangers.rules.items.device_modulation_for_passenger(passenger_good)
+	assert(type(passenger_good) == "boolean", "passenger_good must be a boolean")
+	return passenger_good
+end
+
+function vangers.rules.items.device_creates_artefact_target(protractor_family)
+	assert(type(protractor_family) == "boolean", "protractor_family must be a boolean")
+	return protractor_family
+end

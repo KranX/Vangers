@@ -86,7 +86,15 @@ int main() {
 			"(p.fireball_linger and 128 or 0) + "
 			"(p.fireball and 256 or 0) + "
 			"(p.explosion and 512 or 0) "
-			"end",
+			"end "
+			"function bullet_jumpball(control) "
+			"local p = vangers.rules.bullets.jump_ball_impact(control) "
+			"bullet_crater = p.crater "
+			"bullet_water = p.water_only and 1 or 0 "
+			"bullet_explosion = p.explosion and 1 or 0 "
+			"bullet_fireball = p.fireball and 1 or 0 end "
+			"function bullet_palladium(radius, distance) bullet_impulse = "
+			"vangers.rules.bullets.palladium_impulse(radius, distance) end",
 			"bullet wrapper",
 			&error
 		),
@@ -128,6 +136,58 @@ int main() {
 					std::to_string(static_cast<int>(actual)) + " != " +
 						std::to_string(expected_bits)
 				);
+			}
+		}
+	}
+
+	for (int control = 0; control < 2; ++control) {
+		const core::JumpBallImpactPlan expected =
+			core::PlanJumpBallImpact(control != 0);
+		const std::string call =
+			"bullet_jumpball(" + std::string(control ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "bullet jumpball", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double water = 0;
+		double explosion = 0;
+		double fireball = 0;
+		if (!Eval(engine, "bullet_water", &water, &error) ||
+			!Eval(engine, "bullet_explosion", &explosion, &error) ||
+			!Eval(engine, "bullet_fireball", &fireball, &error)) {
+			continue;
+		}
+		const char *crater =
+			expected.crater == core::JumpBallCrater::Crater03 ? "crater03" : "crater10";
+		double crater_ok = 0;
+		if (!Eval(
+				engine,
+				"(bullet_crater == '" + std::string(crater) + "' and 1 or 0)",
+				&crater_ok,
+				&error
+			)) {
+			continue;
+		}
+		Check(
+			crater_ok == 1.0 && (water != 0.0) == expected.water_only &&
+				(explosion != 0.0) == expected.explosion &&
+				(fireball != 0.0) == expected.fireball,
+			"jumpball impact shadow " + call
+		);
+	}
+
+	for (int radius : {0, 1, 64, 512}) {
+		for (int distance : {-10, 0, 1, 64, 512}) {
+			const int expected = core::PalladiumImpulse(radius, distance);
+			const std::string call = "bullet_palladium(" +
+				std::to_string(radius) + ", " + std::to_string(distance) + ")";
+			if (!engine.LoadString(call, "bullet palladium", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "bullet_impulse", &actual, &error)) {
+				Check(actual == expected, "palladium impulse shadow " + call);
 			}
 		}
 	}

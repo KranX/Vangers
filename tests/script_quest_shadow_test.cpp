@@ -21,6 +21,19 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	std::cerr << '\n';
 }
 
+bool Eval(
+	vangers::script::ScriptEngine &engine,
+	const std::string &expression,
+	double *value,
+	std::string *error
+) {
+	if (!engine.EvaluateNumber(expression, value, error)) {
+		Check(false, "evaluate " + expression, *error);
+		return false;
+	}
+	return true;
+}
+
 bool NumberIs(
 	vangers::script::ScriptEngine &engine,
 	const std::string &expression,
@@ -738,6 +751,111 @@ int main() {
 					}
 				}
 				Check(ok, "tabutask vanger shadow " + call);
+			}
+		}
+	}
+
+	Check(
+		engine.LoadString(
+			"function quest_erase(active, target, work) "
+			"local p = vangers.universe.quests.plan_erase(active, target, work) "
+			"quest_active = p.active and 1 or 0 "
+			"quest_resolution = p.resolution "
+			"quest_demote = p.demote_target and 1 or 0 end",
+			"erase wrapper",
+			&error
+		),
+		"define erase wrapper",
+		error
+	);
+
+	const char *targets[] = {
+		"passage", "race", "vangers", "escave", "spot", "dolly", "vanger",
+		"item", "fly_farmer", "sheild", "swamp", "whirlpool", "beeb", "grib",
+		"hive", "crypt", "raffa", "none",
+	};
+	const core::TabutaskEraseTarget core_targets[] = {
+		core::TabutaskEraseTarget::Passage,
+		core::TabutaskEraseTarget::Race,
+		core::TabutaskEraseTarget::Vangers,
+		core::TabutaskEraseTarget::Escave,
+		core::TabutaskEraseTarget::Spot,
+		core::TabutaskEraseTarget::Dolly,
+		core::TabutaskEraseTarget::Vanger,
+		core::TabutaskEraseTarget::Item,
+		core::TabutaskEraseTarget::FlyFarmer,
+		core::TabutaskEraseTarget::Sheild,
+		core::TabutaskEraseTarget::Swamp,
+		core::TabutaskEraseTarget::Whirlpool,
+		core::TabutaskEraseTarget::Beeb,
+		core::TabutaskEraseTarget::Grib,
+		core::TabutaskEraseTarget::Hive,
+		core::TabutaskEraseTarget::Crypt,
+		core::TabutaskEraseTarget::Raffa,
+		core::TabutaskEraseTarget::None,
+	};
+	const char *works[] = {
+		"go_out", "kill", "defense", "deliver", "deliver_one", "deliver_or",
+		"end_cycle_in_water", "change_cycle", "none",
+	};
+	const core::TabutaskEraseWork core_works[] = {
+		core::TabutaskEraseWork::GoOut,
+		core::TabutaskEraseWork::Kill,
+		core::TabutaskEraseWork::Defense,
+		core::TabutaskEraseWork::Deliver,
+		core::TabutaskEraseWork::DeliverOne,
+		core::TabutaskEraseWork::DeliverOr,
+		core::TabutaskEraseWork::EndCycleInWater,
+		core::TabutaskEraseWork::ChangeCycle,
+		core::TabutaskEraseWork::None,
+	};
+	const auto resolution_name = [](core::TabutaskResolution resolution) {
+		switch (resolution) {
+		case core::TabutaskResolution::None:
+			return "none";
+		case core::TabutaskResolution::Bad:
+			return "bad";
+		case core::TabutaskResolution::Good:
+			return "good";
+		}
+		return "?";
+	};
+	for (int active = 0; active < 2; ++active) {
+		for (std::size_t t = 0; t < std::size(targets); ++t) {
+			for (std::size_t w = 0; w < std::size(works); ++w) {
+				const core::TabutaskErasePlan expected = core::PlanTabutaskErase(
+					active != 0,
+					core_targets[t],
+					core_works[w]
+				);
+				const std::string call = "quest_erase(" +
+					std::string(active ? "true" : "false") + ", '" +
+					targets[t] + "', '" + works[w] + "')";
+				if (!engine.LoadString(call, "quest erase", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual_active = 0;
+				double demote = 0;
+				double resolution_ok = 0;
+				if (!Eval(engine, "quest_active", &actual_active, &error) ||
+					!Eval(engine, "quest_demote", &demote, &error) ||
+					!Eval(
+						engine,
+						"(quest_resolution == '" +
+							std::string(resolution_name(expected.resolution)) +
+							"' and 1 or 0)",
+						&resolution_ok,
+						&error
+					)) {
+					continue;
+				}
+				Check(
+					(actual_active != 0.0) == expected.active &&
+						resolution_ok == 1.0 &&
+						(demote != 0.0) == expected.demote_target,
+					"tabutask erase shadow " + call
+				);
 			}
 		}
 	}

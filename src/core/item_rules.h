@@ -78,6 +78,20 @@ GunDeviceTimerAction PlanGunDeviceTimer(
 	bool empty_device
 );
 
+// uvsVanger::addInventory: raffa mechs get no starting inventory; radar is
+// granted to killer/caravan/ranger/thief, and the copte rig only when its
+// RND(3) is zero and the town stocks it.
+bool InventoryGrantAllowed(bool raffa);
+bool InventoryGrantsRadar(bool killer, bool caravan, bool ranger, bool thief);
+bool InventoryGrantsCopte(bool roll_zero, bool item_here);
+
+// StuffObject presence visuals: kernoboo/pipetka use archimedean 255, the
+// passenger goods enable device modulation, and protractor-family devices
+// create an artefact target.
+int DeviceArchimedean(bool kernoboo_or_pipetka);
+bool DeviceModulationForPassenger(bool passenger_good);
+bool DeviceCreatesArtefactTarget(bool protractor_family);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_ITEM_RULES_H

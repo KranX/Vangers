@@ -1045,27 +1045,20 @@ void StuffObject::CreateStuff(const Vector &_v, StuffObject *p, int cMode) {
 
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
-		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	const bool kernoboo =
+		ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	const bool protractor_family =
+		ActIntBuffer.type == ACI_PROTRACTOR ||
+		ActIntBuffer.type == ACI_MECHANIC_MESSIAH ||
+		ActIntBuffer.type == ACI_FUNCTION83 || ActIntBuffer.type == ACI_SPUMMY;
+	archimedean = vangers::core::DeviceArchimedean(kernoboo);
+	if (vangers::core::DeviceModulationForPassenger(passenger_good))
 		device_modulation = 1;
-		break;
-	case ACI_PROTRACTOR:
-	case ACI_MECHANIC_MESSIAH:
-	case ACI_FUNCTION83:
-	case ACI_SPUMMY:
+	if (vangers::core::DeviceCreatesArtefactTarget(protractor_family))
 		CreateArtefactTarget(this);
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	OutFlag = 0;
 	NetOwner = 0;
@@ -1344,21 +1337,15 @@ void StuffObject::ImpulseAction(Vector v1, int flag, Vector v2) {
 	switch_analysis(0);
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
+	const bool kernoboo =
+		ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	if (vangers::core::DeviceArchimedean(kernoboo))
 		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	if (vangers::core::DeviceModulationForPassenger(passenger_good))
 		device_modulation = 1;
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	if (flag) {
 		if (ActIntBuffer.type == ACI_EMPTY_CONLARVER) {
@@ -1396,27 +1383,21 @@ void StuffObject::DeviceOut(Vector v1, int flag, Vector v2) {
 	switch_analysis(0);
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
+	const bool kernoboo_out =
+		ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good_out =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	const bool protractor_family_out =
+		ActIntBuffer.type == ACI_PROTRACTOR ||
+		ActIntBuffer.type == ACI_MECHANIC_MESSIAH ||
+		ActIntBuffer.type == ACI_FUNCTION83 || ActIntBuffer.type == ACI_SPUMMY;
+	if (vangers::core::DeviceArchimedean(kernoboo_out))
 		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	if (vangers::core::DeviceModulationForPassenger(passenger_good_out))
 		device_modulation = 1;
-		break;
-	case ACI_PROTRACTOR:
-	case ACI_MECHANIC_MESSIAH:
-	case ACI_FUNCTION83:
-	case ACI_SPUMMY:
+	if (vangers::core::DeviceCreatesArtefactTarget(protractor_family_out))
 		CreateArtefactTarget(this);
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	if (!NetworkON || (Owner->Status & SOBJ_ACTIVE)) {
 		if (flag) {
@@ -2342,7 +2323,11 @@ void JumpBallObject::Quant(void) {
 				);
 				l = vCheck.vabs();
 				if (l < PALLADIUM_RADIUS)
-					continuous_impulse(vCheck, 30 * (PALLADIUM_RADIUS - l) / PALLADIUM_RADIUS, 0);
+					continuous_impulse(
+						vCheck,
+						vangers::core::PalladiumImpulse(PALLADIUM_RADIUS, l),
+						0
+					);
 				break;
 			};
 			g = g->Next;
@@ -2376,14 +2361,20 @@ void JumpBallObject::Quant(void) {
 				} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
 			};
 			Status |= SOBJ_DISCONNECT;
-			if (Mode == BULLET_TARGET_MODE::CONTROL)
-				CreateDestroyEffect(
-					R_curr, MAP_POINT_CRATER03, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
+			const vangers::core::JumpBallImpactPlan impact =
+				vangers::core::PlanJumpBallImpact(
+					Mode == BULLET_TARGET_MODE::CONTROL
 				);
-			else
-				CreateDestroyEffect(
-					R_curr, MAP_POINT_CRATER10, DT_DEFORM02, DEFORM_WATER_ONLY, EFF_EXPLOSION03, -1
-				);
+			CreateDestroyEffect(
+				R_curr,
+				impact.crater == vangers::core::JumpBallCrater::Crater03
+					? MAP_POINT_CRATER03
+					: MAP_POINT_CRATER10,
+				DT_DEFORM02,
+				DEFORM_WATER_ONLY,
+				impact.explosion ? EFF_EXPLOSION03 : -1,
+				impact.fireball ? DT_FIRE_BALL02 : -1
+			);
 			if (ActD.Active)
 				SOUND_EXPLOSION_CRUSTER(getDistX(ActD.Active->R_curr.x, R_curr.x));
 		};

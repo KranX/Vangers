@@ -154,6 +154,59 @@ TabutaskVangerDecision DecideTabutaskVangerWork(
 	bool target_matches
 );
 
+enum class TabutaskEraseTarget {
+	Passage,
+	Race,
+	Vangers,
+	Escave,
+	Spot,
+	Dolly,
+	Vanger,
+	Item,
+	FlyFarmer,
+	Sheild,
+	Swamp,
+	Whirlpool,
+	Beeb,
+	Grib,
+	Hive,
+	Crypt,
+	Raffa,
+	None,
+};
+
+enum class TabutaskEraseWork {
+	GoOut,
+	Kill,
+	Defense,
+	Deliver,
+	DeliverOne,
+	DeliverOr,
+	EndCycleInWater,
+	ChangeCycle,
+	None,
+};
+
+enum class TabutaskResolution {
+	None,
+	Bad,
+	Good,
+};
+
+struct TabutaskErasePlan {
+	bool active = false;
+	TabutaskResolution resolution = TabutaskResolution::None;
+	bool demote_target = false;
+};
+
+// uvsTabuTaskType::Erase: active tasks resolve GOOD/BAD by target/work; the
+// VANGER good branch demotes a tabutask target to a bunch slave.
+TabutaskErasePlan PlanTabutaskErase(
+	bool active,
+	TabutaskEraseTarget target,
+	TabutaskEraseWork work
+);
+
 // SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 

@@ -49,6 +49,7 @@
 #include "../3d/parser.h"
 #include "../core/bunch_rules.h"
 #include "../core/diagen_rules.h"
+#include "../core/item_rules.h"
 #include "../core/mech_trade.h"
 #include "../core/quest_rules.h"
 #include "../core/reward_rules.h"
@@ -2067,7 +2068,9 @@ void uvsVanger::addInventory(void) {
 	else
 		ItemHere = Pspot->Pshop->ItemHere;
 
-	if (uvsMechosTable[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA))
+	if (!vangers::core::InventoryGrantAllowed(
+			uvsMechosTable[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA)
+		))
 		return;
 
 	if (shape == UVS_VANGER_SHAPE::KILLER) {
@@ -2114,14 +2117,21 @@ void uvsVanger::addInventory(void) {
 	if (!addItem(pi))
 		delete (uvsItem *)pi;
 
-	if (!RND(3) && ItemHere[UVS_ITEM_TYPE::COPTE_RIG]) {
+	if (vangers::core::InventoryGrantsCopte(
+			!RND(3),
+			ItemHere[UVS_ITEM_TYPE::COPTE_RIG] != 0
+		)) {
 		pi = new uvsItem(UVS_ITEM_TYPE::COPTE_RIG);
 		if (!addItem(pi))
 			delete (uvsItem *)pi;
 	}
 
-	if ((shape == UVS_VANGER_SHAPE::KILLER || shape == UVS_VANGER_SHAPE::CARAVAN ||
-			shape == UVS_VANGER_SHAPE::RANGER || shape == UVS_VANGER_SHAPE::THIEF) &&
+	if (vangers::core::InventoryGrantsRadar(
+			shape == UVS_VANGER_SHAPE::KILLER,
+			shape == UVS_VANGER_SHAPE::CARAVAN,
+			shape == UVS_VANGER_SHAPE::RANGER,
+			shape == UVS_VANGER_SHAPE::THIEF
+		) &&
 		(ItemHere[UVS_ITEM_TYPE::RADAR_DEVICE])) {
 		pi = new uvsItem(UVS_ITEM_TYPE::RADAR_DEVICE);
 
@@ -2190,77 +2200,103 @@ void uvsTabuTaskType::activateDOLLY(void) {
 	};
 }
 
+static vangers::core::TabutaskEraseTarget mapTabutaskTarget(int target) {
+	using Target = vangers::core::TabutaskEraseTarget;
+	switch (target) {
+	case UVS_TARGET::PASSAGE:
+		return Target::Passage;
+	case UVS_TARGET::RACE:
+		return Target::Race;
+	case UVS_TARGET::VANGERS:
+		return Target::Vangers;
+	case UVS_TARGET::ESCAVE:
+		return Target::Escave;
+	case UVS_TARGET::SPOT:
+		return Target::Spot;
+	case UVS_TARGET::DOLLY:
+		return Target::Dolly;
+	case UVS_TARGET::VANGER:
+		return Target::Vanger;
+	case UVS_TARGET::ITEM:
+		return Target::Item;
+	case UVS_TARGET::FLY_FARMER:
+		return Target::FlyFarmer;
+	case UVS_TARGET::SHEILD:
+		return Target::Sheild;
+	case UVS_TARGET::SWAMP:
+		return Target::Swamp;
+	case UVS_TARGET::WHIRLPOOL:
+		return Target::Whirlpool;
+	case UVS_TARGET::BEEB:
+		return Target::Beeb;
+	case UVS_TARGET::GRIB:
+		return Target::Grib;
+	case UVS_TARGET::HIVE:
+		return Target::Hive;
+	case UVS_TARGET::CRYPT:
+		return Target::Crypt;
+	case UVS_TARGET::RAFFA:
+		return Target::Raffa;
+	default:
+		return Target::None;
+	}
+}
+
+static vangers::core::TabutaskEraseWork mapTabutaskWork(int work) {
+	using Work = vangers::core::TabutaskEraseWork;
+	switch (work) {
+	case UVS_TABUTASK_WORK::GO_OUT:
+		return Work::GoOut;
+	case UVS_TABUTASK_WORK::KILL:
+		return Work::Kill;
+	case UVS_TABUTASK_WORK::DEFENSE:
+		return Work::Defense;
+	case UVS_TABUTASK_WORK::DELIVER:
+		return Work::Deliver;
+	case UVS_TABUTASK_WORK::DELIVER_ONE:
+		return Work::DeliverOne;
+	case UVS_TABUTASK_WORK::DELIVER_OR:
+		return Work::DeliverOr;
+	case UVS_TABUTASK_WORK::END_CYCLE_IN_WATER:
+		return Work::EndCycleInWater;
+	case UVS_TABUTASK_WORK::CHANGE_CYCLE:
+		return Work::ChangeCycle;
+	default:
+		return Work::None;
+	}
+}
+
 int uvsTabuTaskType::Erase(int param1, int &param2) {
-	if (status == UVS_TABUTASK_STATUS::ACTIVE) {
-		switch (target) {
-		case UVS_TARGET::PASSAGE:
-		case UVS_TARGET::RACE:
-		case UVS_TARGET::VANGERS:
-		case UVS_TARGET::ESCAVE:
-		case UVS_TARGET::SPOT:
-		case UVS_TARGET::DOLLY:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	const vangers::core::TabutaskErasePlan plan =
+		vangers::core::PlanTabutaskErase(
+			status == UVS_TABUTASK_STATUS::ACTIVE,
+			mapTabutaskTarget(target),
+			mapTabutaskWork(work_on_target)
+		);
+	if (!plan.active) {
+		return 0;
+	}
 
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			break;
-		case UVS_TARGET::VANGER:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::GO_OUT:
-			case UVS_TABUTASK_WORK::KILL:
-			case UVS_TABUTASK_WORK::DEFENSE:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
+	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
 
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
+		if (plan.demote_target &&
+			((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
+			((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
+	}
 
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			};
-			break;
-		case UVS_TARGET::ITEM:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::DELIVER:
-			case UVS_TABUTASK_WORK::DELIVER_ONE:
-			case UVS_TABUTASK_WORK::DELIVER_OR:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				break;
-			}; //  end switch
-			break;
-		case UVS_TARGET::FLY_FARMER:
-			break;
-		case UVS_TARGET::SHEILD:
-		case UVS_TARGET::SWAMP:
-		case UVS_TARGET::WHIRLPOOL:
-		case UVS_TARGET::BEEB:
-		case UVS_TARGET::GRIB:
-		case UVS_TARGET::HIVE:
-		case UVS_TARGET::CRYPT:
-		case UVS_TARGET::RAFFA:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			break;
-		case UVS_TARGET::NONE:
-			break;
-		};
-		status = UVS_TABUTASK_STATUS::SLEEP;
-		return 1;
-	} //  end if
-	return 0;
+	status = UVS_TABUTASK_STATUS::SLEEP;
+	return 1;
 }
 
 int uvsTabuTaskType::checkCycleEvent(int param1, int &param2) {

@@ -164,7 +164,22 @@ int main() {
 			"local p = vangers.rules.weapons.select_nearest_target("
 			"ox, oy, width, height, candidates) "
 			"weapons_target_index = p.index "
-			"weapons_target_distance = p.distance end",
+			"weapons_target_distance = p.distance end; "
+			"function items_grant(raffa) items_value = "
+			"vangers.rules.items.inventory_grant_allowed(raffa) and 1 or 0 end; "
+			"function items_radar(killer, caravan, ranger, thief) items_value = "
+			"vangers.rules.items.inventory_grants_radar("
+			"killer, caravan, ranger, thief) and 1 or 0 end; "
+			"function items_copte(roll, here) items_value = "
+			"vangers.rules.items.inventory_grants_copte(roll, here) and 1 or 0 end; "
+			"function items_arch(kernoboo) items_count = "
+			"vangers.rules.items.device_archimedean(kernoboo) end; "
+			"function items_modulation(passenger) items_value = "
+			"vangers.rules.items.device_modulation_for_passenger(passenger) "
+			"and 1 or 0 end; "
+			"function items_artefact(family) items_value = "
+			"vangers.rules.items.device_creates_artefact_target(family) "
+			"and 1 or 0 end",
 			"item wrappers",
 			&error
 		),
@@ -472,6 +487,90 @@ int main() {
 			index == expected.index && distance == expected.distance,
 			"nearest target shadow " + call
 		);
+	}
+
+	for (int raffa = 0; raffa < 2; ++raffa) {
+		const bool expected = core::InventoryGrantAllowed(raffa != 0);
+		const std::string call =
+			"items_grant(" + std::string(raffa ? "true" : "false") + ")";
+		if (engine.LoadString(call, "items grant", &error)) {
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check((actual != 0.0) == expected, "inventory grant shadow " + call);
+			}
+		}
+	}
+
+	for (int mask = 0; mask < 16; ++mask) {
+		const bool killer = (mask & 1) != 0;
+		const bool caravan = (mask & 2) != 0;
+		const bool ranger = (mask & 4) != 0;
+		const bool thief = (mask & 8) != 0;
+		const bool expected =
+			core::InventoryGrantsRadar(killer, caravan, ranger, thief);
+		const std::string call = "items_radar(" +
+			std::string(killer ? "true" : "false") + ", " +
+			std::string(caravan ? "true" : "false") + ", " +
+			std::string(ranger ? "true" : "false") + ", " +
+			std::string(thief ? "true" : "false") + ")";
+		if (engine.LoadString(call, "items radar", &error)) {
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check((actual != 0.0) == expected, "inventory radar shadow " + call);
+			}
+		}
+	}
+
+	for (int roll = 0; roll < 2; ++roll) {
+		for (int here = 0; here < 2; ++here) {
+			const bool expected =
+				core::InventoryGrantsCopte(roll != 0, here != 0);
+			const std::string call = "items_copte(" +
+				std::string(roll ? "true" : "false") + ", " +
+				std::string(here ? "true" : "false") + ")";
+			if (engine.LoadString(call, "items copte", &error)) {
+				double actual = 0;
+				if (Eval(engine, "items_value", &actual, &error)) {
+					Check((actual != 0.0) == expected, "inventory copte shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int kernoboo = 0; kernoboo < 2; ++kernoboo) {
+		const int expected = core::DeviceArchimedean(kernoboo != 0);
+		const std::string call =
+			"items_arch(" + std::string(kernoboo ? "true" : "false") + ")";
+		if (engine.LoadString(call, "items arch", &error)) {
+			double actual = 0;
+			if (Eval(engine, "items_count", &actual, &error)) {
+				Check(actual == expected, "device archimedean shadow " + call);
+			}
+		}
+	}
+
+	for (int flag = 0; flag < 2; ++flag) {
+		const bool expected = core::DeviceModulationForPassenger(flag != 0);
+		const std::string call =
+			"items_modulation(" + std::string(flag ? "true" : "false") + ")";
+		if (engine.LoadString(call, "items modulation", &error)) {
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check((actual != 0.0) == expected, "device modulation shadow " + call);
+			}
+		}
+		const bool artefact = core::DeviceCreatesArtefactTarget(flag != 0);
+		const std::string artefact_call =
+			"items_artefact(" + std::string(flag ? "true" : "false") + ")";
+		if (engine.LoadString(artefact_call, "items artefact", &error)) {
+			double actual = 0;
+			if (Eval(engine, "items_value", &actual, &error)) {
+				Check(
+					(actual != 0.0) == artefact,
+					"device artefact shadow " + artefact_call
+				);
+			}
+		}
 	}
 
 	engine.Shutdown();

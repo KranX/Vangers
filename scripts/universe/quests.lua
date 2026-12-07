@@ -432,3 +432,78 @@ function quests.tabutask_vanger(work, how, target_matches)
 	end
 	return decision
 end
+
+quests.erase_target = {
+	passage = "passage",
+	race = "race",
+	vangers = "vangers",
+	escave = "escave",
+	spot = "spot",
+	dolly = "dolly",
+	vanger = "vanger",
+	item = "item",
+	fly_farmer = "fly_farmer",
+	sheild = "sheild",
+	swamp = "swamp",
+	whirlpool = "whirlpool",
+	beeb = "beeb",
+	grib = "grib",
+	hive = "hive",
+	crypt = "crypt",
+	raffa = "raffa",
+	none = "none",
+}
+
+quests.erase_work = {
+	go_out = "go_out",
+	kill = "kill",
+	defense = "defense",
+	deliver = "deliver",
+	deliver_one = "deliver_one",
+	deliver_or = "deliver_or",
+	end_cycle_in_water = "end_cycle_in_water",
+	change_cycle = "change_cycle",
+	none = "none",
+}
+
+quests.resolution = {
+	none = "none",
+	bad = "bad",
+	good = "good",
+}
+
+-- uvsTabuTaskType::Erase: active tasks resolve GOOD/BAD by target/work; the
+-- VANGER good branch demotes a tabutask target to a bunch slave.
+function quests.plan_erase(active, target, work)
+	assert(type(active) == "boolean", "active must be a boolean")
+	local plan = {
+		active = active,
+		resolution = quests.resolution.none,
+		demote_target = false,
+	}
+	if not active then
+		return plan
+	end
+	local target_kind = quests.erase_target
+	if target == target_kind.passage or target == target_kind.race or
+		target == target_kind.vangers or target == target_kind.escave or
+		target == target_kind.spot or target == target_kind.dolly or
+		target == target_kind.sheild or target == target_kind.swamp or
+		target == target_kind.whirlpool or target == target_kind.beeb or
+		target == target_kind.grib or target == target_kind.hive or
+		target == target_kind.crypt or target == target_kind.raffa then
+		plan.resolution = quests.resolution.bad
+	elseif target == target_kind.vanger then
+		if work == quests.erase_work.go_out or work == quests.erase_work.kill or
+			work == quests.erase_work.defense then
+			plan.resolution = quests.resolution.good
+			plan.demote_target = true
+		end
+	elseif target == target_kind.item then
+		if work == quests.erase_work.deliver or work == quests.erase_work.deliver_one or
+			work == quests.erase_work.deliver_or then
+			plan.resolution = quests.resolution.bad
+		end
+	end
+	return plan
+end
