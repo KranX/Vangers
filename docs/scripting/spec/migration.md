@@ -54,8 +54,9 @@ movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
 world item shadow rules, tabutask/cult-game, bunch game exit/wait-end, vanger
-spot arrival, route and off-screen emu decisions, rating, theft, device detach
-and sensor/door shadow rules, dialog answer/variant/cell selection, grid flow, phrase
+spot arrival, route and off-screen emu decisions, kill-static/race-start,
+rating, theft, device detach and sensor/door shadow rules, dialog
+answer/variant/cell selection, grid flow, phrase
 expansion and special phrase selection, live trade-rule shadow and live state
 hash replay. They do not
 cover the target

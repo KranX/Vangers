@@ -487,3 +487,39 @@ function vanger.emu_arrival(x, y, target_x, target_y, event, speed_max, cirt_rad
 	end
 	return { kind = kind.invalid, x = x, y = y }
 end
+
+-- uvsVanger::KillStatic dominance: the first five kills award 5..1 points,
+-- later kills award 1; dominance is capped at 100 and the kill counter grows.
+function vanger.kill_static(dominance, gamer_kill)
+	assert(math.type(dominance) == "integer", "dominance must be an integer")
+	assert(math.type(gamer_kill) == "integer", "gamer_kill must be an integer")
+	local delta = 1
+	if gamer_kill < 5 then
+		delta = 5 - gamer_kill
+	end
+	local result = {
+		dominance = dominance + delta,
+		delta = delta,
+		gamer_kill = gamer_kill + 1,
+	}
+	if result.dominance > 100 then
+		result.dominance = 100
+	end
+	return result
+end
+
+-- uvsVanger::start_race: only an unstarted race is marked started; a weezyk
+-- race without the gamer's own weezyk gets one start-goods item.
+function vanger.start_race_plan(is_race, started, has_weezyk, goods_is_weezyk)
+	assert(type(is_race) == "boolean", "is_race must be a boolean")
+	assert(type(started) == "boolean", "started must be a boolean")
+	assert(type(has_weezyk) == "boolean", "has_weezyk must be a boolean")
+	assert(type(goods_is_weezyk) == "boolean", "goods_is_weezyk must be a boolean")
+	if not is_race or started then
+		return { set_start = false, set_goods_one = false }
+	end
+	return {
+		set_start = true,
+		set_goods_one = not has_weezyk and goods_is_weezyk,
+	}
+end

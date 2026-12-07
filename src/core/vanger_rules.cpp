@@ -266,6 +266,27 @@ EmuArrival CheckEmuArrival(
 	}
 }
 
+KillStaticResult ApplyKillStatic(int dominance, int gamer_kill) {
+	KillStaticResult result;
+	result.delta = gamer_kill < 5 ? 5 - gamer_kill : 1;
+	result.dominance = dominance + result.delta;
+	if (result.dominance > 100) {
+		result.dominance = 100;
+	}
+	result.gamer_kill = gamer_kill + 1;
+	return result;
+}
+
+StartRacePlan PlanStartRace(bool is_race, bool started, bool has_weezyk, bool goods_is_weezyk) {
+	StartRacePlan plan;
+	if (!is_race || started) {
+		return plan;
+	}
+	plan.set_start = true;
+	plan.set_goods_one = !has_weezyk && goods_is_weezyk;
+	return plan;
+}
+
 JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape) {
 	JumpColorDecision decision;
 	decision.color = color;

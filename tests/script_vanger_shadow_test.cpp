@@ -331,7 +331,16 @@ int main() {
 			"local a = vangers.universe.vanger.emu_arrival("
 			"x, y, tx, ty, event, speed_max, cirt_radius) "
 			"vanger_arrival_kind = a.kind vanger_arrival_x = a.x "
-			"vanger_arrival_y = a.y end",
+			"vanger_arrival_y = a.y end "
+			"function vanger_kill_static(dominance, gamer_kill) "
+			"local r = vangers.universe.vanger.kill_static(dominance, gamer_kill) "
+			"vanger_dominance = r.dominance vanger_delta = r.delta "
+			"vanger_kill_count = r.gamer_kill end "
+			"function vanger_start_race(is_race, started, has_weezyk, goods_is_weezyk) "
+			"local p = vangers.universe.vanger.start_race_plan("
+			"is_race, started, has_weezyk, goods_is_weezyk) "
+			"vanger_race_start = p.set_start and 1 or 0 "
+			"vanger_race_goods = p.set_goods_one and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -783,6 +792,60 @@ int main() {
 				}
 			}
 		}
+	}
+
+	for (int dominance : {0, 50, 95, 99, 100, 120}) {
+		for (int gamer_kill = 0; gamer_kill <= 7; ++gamer_kill) {
+			const core::KillStaticResult expected =
+				core::ApplyKillStatic(dominance, gamer_kill);
+			const std::string call = "vanger_kill_static(" + std::to_string(dominance) +
+				", " + std::to_string(gamer_kill) + ")";
+			if (!engine.LoadString(call, "vanger kill static", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double actual_dominance = 0;
+			double actual_delta = 0;
+			double actual_kill = 0;
+			if (!Eval(engine, "vanger_dominance", &actual_dominance, &error) ||
+				!Eval(engine, "vanger_delta", &actual_delta, &error) ||
+				!Eval(engine, "vanger_kill_count", &actual_kill, &error)) {
+				continue;
+			}
+			Check(
+				actual_dominance == expected.dominance && actual_delta == expected.delta &&
+					actual_kill == expected.gamer_kill,
+				"kill static shadow " + call
+			);
+		}
+	}
+
+	for (int mask = 0; mask < 16; ++mask) {
+		const bool is_race = (mask & 1) != 0;
+		const bool started = (mask & 2) != 0;
+		const bool has_weezyk = (mask & 4) != 0;
+		const bool goods_is_weezyk = (mask & 8) != 0;
+		const core::StartRacePlan expected =
+			core::PlanStartRace(is_race, started, has_weezyk, goods_is_weezyk);
+		const std::string call = "vanger_start_race(" +
+			std::string(is_race ? "true" : "false") + ", " +
+			(started ? "true" : "false") + ", " + (has_weezyk ? "true" : "false") +
+			", " + (goods_is_weezyk ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "vanger start race", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double set_start = 0;
+		double set_goods = 0;
+		if (!Eval(engine, "vanger_race_start", &set_start, &error) ||
+			!Eval(engine, "vanger_race_goods", &set_goods, &error)) {
+			continue;
+		}
+		Check(
+			(set_start != 0.0) == expected.set_start &&
+				(set_goods != 0.0) == expected.set_goods_one,
+			"start race shadow " + call
+		);
 	}
 
 	engine.Shutdown();

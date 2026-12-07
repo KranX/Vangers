@@ -1393,6 +1393,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::AdvanceEmuStep`/`CheckEmuArrival` + `universe/vanger.lua`:
   off-screen шаг к цели с RND(2)/RND(5) и arrival snap для spot/escave/
   passage/corn/kill/cirt; `script_vanger_shadow`; Event/order-переходы C++.
+- [x] `core::ApplyKillStatic`/`PlanStartRace` + `universe/vanger.lua`:
+  доминирование за kill static (5..1, cap 100) и старт гонки с weezyk-goods;
+  `script_vanger_shadow`; сообщения и game state остаются C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.

@@ -8001,17 +8001,13 @@ void uvsVanger::KillStatic(void) {
 	if (shape == UVS_VANGER_SHAPE::GAMER_SLAVE)
 		return;
 
-	if (uvsMechosTable[Pmechos->type]->gamer_kill < 5) {
-		GamerResult.dominance += 5 - uvsMechosTable[Pmechos->type]->gamer_kill;
-		ShowDominanceMessage(5 - uvsMechosTable[Pmechos->type]->gamer_kill);
-	} else {
-		GamerResult.dominance++;
-		ShowDominanceMessage(1);
-	}
-
-	if (GamerResult.dominance > 100)
-		GamerResult.dominance = 100;
-	uvsMechosTable[Pmechos->type]->gamer_kill++;
+	const vangers::core::KillStaticResult result = vangers::core::ApplyKillStatic(
+		GamerResult.dominance,
+		uvsMechosTable[Pmechos->type]->gamer_kill
+	);
+	GamerResult.dominance = result.dominance;
+	ShowDominanceMessage(result.delta);
+	uvsMechosTable[Pmechos->type]->gamer_kill = result.gamer_kill;
 }
 
 void uvsVanger::destroy(int how) {
@@ -8196,18 +8192,24 @@ char *aci_curLocationName = "";
 #endif
 
 void uvsVanger::start_race(void) {
-	if (Pworld->escTmax) {
-		uvsBunch *pb = Pworld->escT[0]->Pbunch;
-		uvsCultGame *pg = pb->cycleTable[pb->currentStage].Pgame;
+	if (!Pworld->escTmax)
+		return;
 
-		if (pg) {
-			if (pg->GameType == UVS_GAME_TYPE::RACE && !pg->start) {
-				if (!GamerResult.get_weezyk && pg->GoodsTypeBeg == UVS_ITEM_TYPE::WEEZYK)
-					pg->GoodsBegCount = 1;
-				pg->start = 1;
-			}
-		} //  end if pg
-	} //  end if Pworld
+	uvsBunch *pb = Pworld->escT[0]->Pbunch;
+	uvsCultGame *pg = pb->cycleTable[pb->currentStage].Pgame;
+	if (!pg)
+		return;
+
+	const vangers::core::StartRacePlan plan = vangers::core::PlanStartRace(
+		pg->GameType == UVS_GAME_TYPE::RACE,
+		pg->start != 0,
+		GamerResult.get_weezyk != 0,
+		pg->GoodsTypeBeg == UVS_ITEM_TYPE::WEEZYK
+	);
+	if (plan.set_goods_one)
+		pg->GoodsBegCount = 1;
+	if (plan.set_start)
+		pg->start = 1;
 }
 
 void uvsVanger::prepare_diagen_statistic(void) {

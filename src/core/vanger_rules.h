@@ -271,6 +271,25 @@ EmuArrival CheckEmuArrival(
 	int cirt_radius
 );
 
+// uvsVanger::KillStatic dominance: the first five kills award 5..1 points,
+// later kills award 1; dominance is capped at 100 and the kill counter grows.
+struct KillStaticResult {
+	int dominance = 0;
+	int delta = 0;
+	int gamer_kill = 0;
+};
+
+KillStaticResult ApplyKillStatic(int dominance, int gamer_kill);
+
+// uvsVanger::start_race: only an unstarted race is marked started; a weezyk
+// race without the gamer's own weezyk gets one start-goods item.
+struct StartRacePlan {
+	bool set_start = false;
+	bool set_goods_one = false;
+};
+
+StartRacePlan PlanStartRace(bool is_race, bool started, bool has_weezyk, bool goods_is_weezyk);
+
 // Jump into a world whose color stage is unavailable: reassign the mech color
 // to 3 and turn bunch slaves into rangers, except player slaves.
 struct JumpColorDecision {

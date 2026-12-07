@@ -457,7 +457,9 @@ branch, not the desired end state.
   `scripts/universe/vanger.lua`;
 - off-screen emu movement and arrival snaps shared by
   `core::AdvanceEmuStep`/`CheckEmuArrival` and `scripts/universe/vanger.lua`,
-  with caller-side RND(2)/RND(5) short-circuits.
+  with caller-side RND(2)/RND(5) short-circuits;
+- kill-static dominance (`core::ApplyKillStatic`) and race-start goods
+  (`core::PlanStartRace`) shared with `scripts/universe/vanger.lua`.
 
 **Missing:**
 
