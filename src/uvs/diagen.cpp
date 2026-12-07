@@ -1117,66 +1117,36 @@ char *dgMolecule::getPhrase(int noHandle) {
 
 	if (!noHandle) {
 		static char *buf = new char[1311];
-		int log = 1;
-		//		if(strlen(ret) >= 310)
-		//			ErrH.Abort("getPhrase() too long", XERR_USER,-1,name);
-		strcpy(buf, ret);
-		while (log)
-			log = getHandledPhrase(buf);
+		const vangers::core::DialogPhraseExpansion expansion =
+			vangers::core::ExpandDialogPhrase(ret, [this](const std::string &name) {
+				return lookupVarPhrase(name.c_str());
+			});
+		if (expansion.too_long)
+			ErrH.Abort("Too long VarPhrase");
+		if (expansion.malformed)
+			ErrH.Abort("Wrong VarPhrase format");
+		strcpy(buf, expansion.text.c_str());
 		return buf;
 	}
 	return ret;
 }
 
-char *dgMolecule::getVarPhrase(char *s) {
+const char *dgMolecule::lookupVarPhrase(const char *name) {
 	static char nbuf[] = "\0\0\0\0\0\0\0\0\0\0";
-	char *ret = NULL;
-	if (!strcmp(s, "World of Larva0"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(0));
-	else if (!strcmp(s, "World of Larva1"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(1));
-	else if (!strcmp(s, "World of Larva2"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(2));
-	else if (!strcmp(s, "Cirt Delivery"))
-		ret = port_itoa(uvsgetDGdata(DG_EXTERNS::CIRT_DELIVERY), nbuf, 10);
-	else if (!strcmp(s, "Cycle Name of Locked Larva"))
-		ret = dgD->CycleName[lang() == RUSSIAN ? 1 : 0][dgD->currentR->bios]
-							[uvsgetDGdata(DG_EXTERNS::LARVA_CYCLE)];
-	else if (!strcmp(s, "Boozeena Secret Code"))
-		ret = StringOfBoozeeniada();
-
-	if (!ret)
-		return s;
-	//		ErrH.Abort("Unknown VarPhrase",XERR_USER,-1,s);
-	if (strlen(ret) >= strlen(s))
-		ErrH.Abort("Too long VarPhrase");
-	return ret;
-}
-
-int dgMolecule::getHandledPhrase(char *s) {
-	static char mss[] = "Wrong VarPhrase format";
-
-	char *var = strchr(s, '$');
-	if (!var)
-		return 0;
-	char *p = var + 1;
-	if (*p != '(')
-		ErrH.Abort(mss);
-	p++;
-	while (*p != ')' && *p)
-		p++;
-	if (!*p)
-		ErrH.Abort(mss);
-	*p = '\0';
-	p++;
-	char *pp = p + strlen(p) - 1;
-	char *ns = getVarPhrase(var + 2);
-	strcpy(var, ns);
-	strcpy(var + strlen(ns), p);
-	while (*pp)
-		*pp-- = '\0';
-
-	return 1;
+	if (!strcmp(name, "World of Larva0"))
+		return dgD->getWorldName(uvsGetLarvaWorld(0));
+	if (!strcmp(name, "World of Larva1"))
+		return dgD->getWorldName(uvsGetLarvaWorld(1));
+	if (!strcmp(name, "World of Larva2"))
+		return dgD->getWorldName(uvsGetLarvaWorld(2));
+	if (!strcmp(name, "Cirt Delivery"))
+		return port_itoa(uvsgetDGdata(DG_EXTERNS::CIRT_DELIVERY), nbuf, 10);
+	if (!strcmp(name, "Cycle Name of Locked Larva"))
+		return dgD->CycleName[lang() == RUSSIAN ? 1 : 0][dgD->currentR->bios]
+							 [uvsgetDGdata(DG_EXTERNS::LARVA_CYCLE)];
+	if (!strcmp(name, "Boozeena Secret Code"))
+		return StringOfBoozeeniada();
+	return NULL;
 }
 
 // ----------------------------------- dgQuery ------------------------------------

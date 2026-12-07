@@ -139,6 +139,74 @@ void CheckFlowStatuses(
 	}
 }
 
+std::string LuaQuote(const std::string &text) {
+	std::string quoted = "\"";
+	for (char c : text) {
+		if (c == '\\' || c == '"') {
+			quoted += '\\';
+		}
+		quoted += c;
+	}
+	quoted += '"';
+	return quoted;
+}
+
+std::string LuaValues(const std::vector<std::pair<std::string, std::string>> &values) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (i != 0) {
+			text += ",";
+		}
+		text += "[" + LuaQuote(values[i].first) + "]=" + LuaQuote(values[i].second);
+	}
+	text += "}";
+	return text;
+}
+
+const char *FindValue(
+	const std::vector<std::pair<std::string, std::string>> &values,
+	const std::string &name
+) {
+	for (const auto &entry : values) {
+		if (entry.first == name) {
+			return entry.second.c_str();
+		}
+	}
+	return nullptr;
+}
+
+void CheckExpansion(
+	vangers::script::ScriptEngine &engine,
+	const std::string &phrase,
+	const std::vector<std::pair<std::string, std::string>> &values,
+	std::string *error
+) {
+	const vangers::core::DialogPhraseExpansion expected =
+		vangers::core::ExpandDialogPhrase(phrase, [&values](const std::string &name) {
+			return FindValue(values, name);
+		});
+	const std::string call = "diagen_expand(" + LuaQuote(phrase) + ", " +
+		LuaValues(values) + ", " + LuaQuote(expected.text) + ")";
+	if (!engine.LoadString(call, "diagen expand", error)) {
+		Check(false, "call " + call, *error);
+		return;
+	}
+	double text_ok = 0;
+	double replaced = 0;
+	double malformed = 0;
+	double too_long = 0;
+	if (!Eval(engine, "diagen_expand_text_ok", &text_ok, error) ||
+		!Eval(engine, "diagen_expand_replaced", &replaced, error) ||
+		!Eval(engine, "diagen_expand_malformed", &malformed, error) ||
+		!Eval(engine, "diagen_expand_too_long", &too_long, error)) {
+		return;
+	}
+	Check(text_ok != 0.0, "diagen expand text " + call);
+	Check((replaced != 0.0) == expected.replaced, "diagen expand replaced " + call);
+	Check((malformed != 0.0) == expected.malformed, "diagen expand malformed " + call);
+	Check((too_long != 0.0) == expected.too_long, "diagen expand too long " + call);
+}
+
 } // namespace
 
 int main() {
@@ -186,7 +254,13 @@ int main() {
 			"cells[i] = { status = statuses[i], accessible = accessible[i], empty = empty[i] } "
 			"end "
 			"diagen_active_flag = vangers.dialogs.diagen.has_active_cell(cells, clear_status) "
-			"and 1 or 0 end",
+			"and 1 or 0 end "
+			"function diagen_expand(phrase, values, expected) "
+			"local r = vangers.dialogs.diagen.expand_phrase(phrase, values) "
+			"diagen_expand_text_ok = (r.text == expected) and 1 or 0 "
+			"diagen_expand_replaced = r.replaced and 1 or 0 "
+			"diagen_expand_malformed = r.malformed and 1 or 0 "
+			"diagen_expand_too_long = r.too_long and 1 or 0 end",
 			"diagen wrapper",
 			&error
 		),
@@ -424,6 +498,58 @@ int main() {
 			continue;
 		}
 		CheckFlowStatuses(engine, finish_expected, finish_call, &error);
+	}
+
+	// Phrase expansion: fixed references, unknown names, malformed markers,
+	// too-long values and a deterministic token mix.
+	const std::vector<std::pair<std::string, std::string>> base_values = {
+		{"Var0", "a"},
+		{"Var1", "bb"},
+		{"Var2", "ccc"},
+		{"Var3", ""},
+	};
+	const char *fixed_phrases[] = {
+		"plain text",
+		"$(Var0) rocks",
+		"$(Var0)-$(Var1)",
+		"$(Missing)",
+		"$(Var2)$(Var1)$(Var0)",
+		"$(Var3)",
+		"$X",
+		"$(Var0",
+		"$(Var0) \"quoted\" \\ tail",
+	};
+	for (const char *phrase : fixed_phrases) {
+		CheckExpansion(engine, phrase, base_values, &error);
+	}
+	std::vector<std::pair<std::string, std::string>> long_values = base_values;
+	long_values[0].second = "toolong";
+	CheckExpansion(engine, "$(Var0)", long_values, &error);
+	long_values[0].second = "abcd";
+	CheckExpansion(engine, "$(Var0)", long_values, &error);
+	CheckExpansion(
+		engine,
+		"$(A)",
+		std::vector<std::pair<std::string, std::string>>{{"A", ""}},
+		&error
+	);
+
+	const char *tokens[] = {
+		"$(Var0)",
+		"$(Var1)",
+		"$(Var2)",
+		"$(Var3)",
+		"$(Missing)",
+		" text ",
+		"-",
+	};
+	for (int iteration = 0; iteration < 100; ++iteration) {
+		const int count = 1 + static_cast<int>(next_random() % 4);
+		std::string phrase;
+		for (int i = 0; i < count; ++i) {
+			phrase += tokens[next_random() % 7];
+		}
+		CheckExpansion(engine, phrase, base_values, &error);
 	}
 
 	engine.Shutdown();

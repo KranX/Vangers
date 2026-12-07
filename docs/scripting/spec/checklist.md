@@ -171,7 +171,7 @@ Rules:
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan and grid activation/sweep/empty-session scan | `script_diagen_shadow` | 4/6 |
+| DLG-01 | Dialog logic and phrase selection | `[~]` | `uvs/diagen.cpp` | `scripts/dialogs/diagen.lua` answer level selection, variant code lookup, active-cell scan, grid activation/sweep/empty-session scan and phrase variable expansion | `script_diagen_shadow` | 4/6 |
 | DLG-02 | Mood/condition/effect rules | `[~]` | `diagen.cpp`, quests | `scripts/dialogs/condition.lua` comparisons + success/fiasco luck | `script_dialog_shadow` | 3/6 |
 | DLG-03 | Dialog text/localization data | `[ ]` | `data/diagen*.text` | data/text API | planned | 6 |
 | DLG-04 | Dialog UI and events | `[ ]` | `actint`/`iscreen` | `vangers.ui`/events | planned | 6 |

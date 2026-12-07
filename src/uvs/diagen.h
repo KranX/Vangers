@@ -307,8 +307,7 @@ struct dgMolecule {
 	void reset(void) {
 		curA = tail;
 	}
-	int getHandledPhrase(char *s);
-	char *getVarPhrase(char *s);
+	const char *lookupVarPhrase(const char *name);
 };
 
 struct dgCell {

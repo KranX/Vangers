@@ -1347,6 +1347,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   `dialogs/diagen.lua`: активация dormant-клеток с рекурсией по соседям,
   end-session sweep (looping/used/half-life) и empty-session scan;
   `script_diagen_shadow`; isACCESS/doCMD остаются C++.
+- [x] `core::ExpandDialogPhrase` + `dialogs/diagen.lua`: подстановка `$(Var)`,
+  unknown→имя, флаги too-long/malformed и многократные ссылки;
+  `script_diagen_shadow`; значения world/cirt/cycle/boozeena остаются C++.
 - [x] `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua`: агрегат
   power/wait_time и latch пустых gun-слотов; `script_items_shadow`;
   fire/use/reload-команды остаются.

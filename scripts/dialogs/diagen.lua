@@ -167,3 +167,51 @@ function diagen.finish_room(cells, width, height)
 		end
 	end
 end
+
+-- dgMolecule::getPhrase variable expansion. Every "$(Name)" reference is
+-- replaced by values[Name]; unknown names are replaced by the name itself.
+-- A known value must be shorter than the variable name, mirroring the legacy
+-- in-place buffer check. Malformed references stop the expansion.
+function diagen.expand_phrase(phrase, values)
+	assert(type(phrase) == "string", "phrase must be a string")
+	assert(type(values) == "table", "values must be a table")
+
+	local result = {
+		text = phrase,
+		replaced = false,
+		malformed = false,
+		too_long = false,
+	}
+	while true do
+		local marker = string.find(result.text, "$", 1, true)
+		if marker == nil then
+			break
+		end
+		if string.sub(result.text, marker + 1, marker + 1) ~= "(" then
+			result.malformed = true
+			break
+		end
+		local close = string.find(result.text, ")", marker + 2, true)
+		if close == nil then
+			result.malformed = true
+			break
+		end
+		local name = string.sub(result.text, marker + 2, close - 1)
+		local value = values[name]
+		local replacement
+		if value == nil then
+			replacement = name
+		else
+			assert(type(value) == "string", "dialog variable value must be a string")
+			if #value >= #name then
+				result.too_long = true
+				break
+			end
+			replacement = value
+		end
+		result.text = string.sub(result.text, 1, marker - 1) ..
+			replacement .. string.sub(result.text, close + 1)
+		result.replaced = true
+	end
+	return result
+end

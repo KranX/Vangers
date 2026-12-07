@@ -1,6 +1,9 @@
 #ifndef VANGERS_CORE_DIAGEN_RULES_H
 #define VANGERS_CORE_DIAGEN_RULES_H
 
+#include <cstring>
+#include <string>
+
 namespace vangers::core {
 
 // DG_CELLSTATUS numeric values, kept equal to the legacy diagen header.
@@ -154,6 +157,54 @@ void FinishDialogRoom(
 			}
 		}
 	}
+}
+
+// dgMolecule::getPhrase variable expansion. Every "$(Name)" reference is
+// replaced by the lookup value; unknown names are replaced by the name itself
+// (legacy behaviour). A known value must be shorter than the variable name,
+// mirroring the legacy in-place buffer check. Malformed references stop the
+// expansion and set `malformed`.
+struct DialogPhraseExpansion {
+	std::string text;
+	bool replaced = false;
+	bool malformed = false;
+	bool too_long = false;
+};
+
+template <typename Lookup>
+DialogPhraseExpansion ExpandDialogPhrase(const std::string &phrase, Lookup lookup) {
+	DialogPhraseExpansion result;
+	result.text = phrase;
+	for (;;) {
+		const std::size_t marker = result.text.find('$');
+		if (marker == std::string::npos) {
+			break;
+		}
+		if (marker + 1 >= result.text.size() || result.text[marker + 1] != '(') {
+			result.malformed = true;
+			break;
+		}
+		const std::size_t close = result.text.find(')', marker + 2);
+		if (close == std::string::npos) {
+			result.malformed = true;
+			break;
+		}
+		const std::string name = result.text.substr(marker + 2, close - (marker + 2));
+		const char *value = lookup(name);
+		std::string replacement;
+		if (value == nullptr) {
+			replacement = name;
+		} else {
+			if (std::strlen(value) >= name.size()) {
+				result.too_long = true;
+				break;
+			}
+			replacement = value;
+		}
+		result.text.replace(marker, close + 1 - marker, replacement);
+		result.replaced = true;
+	}
+	return result;
 }
 
 } // namespace vangers::core

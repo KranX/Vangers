@@ -523,7 +523,10 @@ branch, not the desired end state.
 - dialog grid flow (dormant/waiting activation, end-session sweep and
   empty-session scan) shared by `core::ActivateDialogCell`,
   `core::FinishDialogRoom`, `core::HasActiveDialogCell` and the same Lua
-  module.
+  module;
+- dialog phrase variable expansion (`$(Name)`, unknown-name fallback,
+  too-long/malformed reporting) shared by `core::ExpandDialogPhrase` and the
+  same Lua module; the concrete variable values remain C++.
 
 **Missing:** phrase generation, access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization
