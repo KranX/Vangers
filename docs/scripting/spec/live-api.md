@@ -73,24 +73,32 @@ data set.
 
 ### 1.2 Entry point
 
-The bridge loads exactly:
+The bridge loads:
 
 ```text
 <VANGERS_LIVE_SCRIPT_ROOT>/live/init.lua
+<VANGERS_LIVE_SCRIPT_ROOT>/live/modules.toml   (optional)
 ```
 
-There is no automatic directory scan. `vangers.require` and manifests are
-available for modules.
+The TOML plan is an ordered list of `vangers.require` names with optional
+`domains`, `enabled` and a top-level `api_version`. The whole plan is validated
+before any module executes. A missing plan keeps the old `live/init.lua`-only
+behaviour; a malformed plan disables the bridge; a module that raises is cached
+as failed and does not stop the remaining modules.
+
+There is no automatic directory scan. `vangers.require` and text manifests are
+also available for modules.
 
 If the entry file is missing or fails to load, the bridge logs the error once and disables
 itself; gameplay continues unchanged.
 
 `vangers.game.reload()` returns `true` and sets a reload request. At the start
 of the next tick the session clears event subscriptions/timers and re-executes
-every loaded live file. This boundary avoids re-entering the VM while a script
-chunk is running. C++ hosts may call `LiveScriptSession::Reload()` directly
-only when no Lua chunk is executing. Reloaded modules keep their names/cache
-from the module loader; new `require` calls resolve against the same root.
+every loaded live file (the entry point plus successfully loaded plan modules).
+This boundary avoids re-entering the VM while a script chunk is running. C++
+hosts may call `LiveScriptSession::Reload()` directly only when no Lua chunk is
+executing. Reloaded modules keep their names/cache from the module loader; new
+`require` calls resolve against the same root.
 
 `vangers.game` is registered before `live/init.lua` executes, but the first actor
 and shop snapshots are not published until the first live tick. Initialization
@@ -98,7 +106,8 @@ code should register events and timers; it should not assume actors already
 exist.
 
 The sample entry point is
-[`scripts/live/init.lua`](../../../scripts/live/init.lua).
+[`scripts/live/init.lua`](../../../scripts/live/init.lua); the ordered plan is
+[`scripts/live/modules.toml`](../../../scripts/live/modules.toml).
 
 ### 1.3 Tick source
 
@@ -886,9 +895,10 @@ reports the network rejection.
   (`VTS1`) and replay metadata (`VRM1`: API version, source hash, tick). Old
   saves without the optional runtime/metadata sections load normally.
 - On load, the bridge drops the current VM, pointer/id maps and pending orders;
-  the next live tick creates a fresh session, reloads `live/init.lua`, then
-  applies the saved registry, RNG and named runtime states. This avoids stale
-  Lua closures while restoring named timer schedules.
+  the next live tick creates a fresh session, reloads `live/init.lua` and the
+  enabled `live/modules.toml` plan, then applies the saved registry, RNG and
+  named runtime states. This avoids stale Lua closures while restoring named
+  timer schedules.
 - Pending commands, command results, actor ids, shop lists and movement/travel
   route records are transient and are not persisted.
 - Event subscriptions and timers are recreated by `live/init.lua` and other

@@ -99,7 +99,7 @@ through the host's tick error in the headless harness.
 | Mode | Bootstrap | Read API | Write API | Persistence |
 | --- | --- | --- | --- | --- |
 | Headless | Host creates `ScriptEngine`, loads `GameData`, creates `HeadlessWorld`, registers Lua, loads scenario files | `vangers.data`, `vangers.sim` / `vangers.core` | `vangers.sim` command queue | `HeadlessWorld::Save()` plus `ScriptEngine::SaveState()` |
-| Live | `--scripting=on` (or legacy `VANGERS_LIVE_SCRIPTING`); the bridge loads `scripts/live/init.lua` | `vangers.game`, optional `vangers.data` | `vangers.game.command.*` | `VLS1` live state appended to game saves |
+| Live | `--scripting=on` (or legacy `VANGERS_LIVE_SCRIPTING`); the bridge loads `scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml` | `vangers.game`, optional `vangers.data` | `vangers.game.command.*` | `VLS1` live state appended to game saves |
 | Embedding | Host creates `ScriptEngine` directly and registers only the modules it needs | whatever the host registers | whatever the host exposes | caller-owned |
 
 `vangers.sim` and `vangers.game` are mutually exclusive in normal use. A host

@@ -56,10 +56,12 @@ that must span ticks.
   invalid when the state is closed.
 
 The live bridge owns one session for the process. It is created on the first
-eligible game tick, initializes the VM, loads `live/init.lua`, and then ticks
-once per game frame. If initialization or any later tick fails, the bridge logs
-the error, destroys the session and disables itself for the rest of the
-process. The game continues without scripting.
+eligible game tick, initializes the VM, loads `live/init.lua` and the enabled
+modules from `live/modules.toml`, and then ticks once per game frame. A module
+that fails during the plan load is cached and skipped; a structural plan error,
+entry-point failure or later tick failure is logged, and the bridge destroys
+the session and disables itself for the rest of the process. The game continues
+without scripting.
 
 The headless harness does not own an implicit engine. Tests and tools create
 `ScriptEngine`, `GameData` and `HeadlessWorld` explicitly and decide the tick
@@ -256,9 +258,10 @@ reported before any module executes. `api=N` declares the minimum host API
 version; a module requiring a newer API than `ScriptEngine::kApiVersion` fails
 before loading.
 
-The live bridge still loads exactly one entry point: `live/init.lua` under
-`VANGERS_LIVE_SCRIPT_ROOT` (default `scripts`). If that file fails to load, the
-bridge is disabled. It does not scan directories automatically.
+The live bridge loads `live/init.lua` and the explicit TOML module plan
+`live/modules.toml` under `VANGERS_LIVE_SCRIPT_ROOT` (default `scripts`). If the
+entry point or a structural plan validation fails, the bridge is disabled. It
+does not scan directories automatically.
 
 The headless harness loads the files chosen by the tool or test. The sample is
 `scripts/headless/scenario.lua`.
@@ -289,8 +292,9 @@ vangers.rules = vangers.rules or {}
 vangers.rules.trade = vangers.rules.trade or {}
 ```
 
-There is no live hot-reload command. The live bridge loads `live/init.lua` once
-per session.
+There is no automatic file watcher. `LiveScriptSession::Reload()` re-executes
+`live/init.lua` and the modules that loaded successfully; a session reload is
+also requested through the live API.
 
 ### 5.5 Recommended initialization order
 

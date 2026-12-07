@@ -27,7 +27,8 @@ Rules:
 
 - The host loads files explicitly or through `vangers.require`. Use the loader
   for modules with dependencies; a manifest is optional.
-- `scripts/live/init.lua` is the only live entry point.
+- The live entry point is `scripts/live/init.lua`; the ordered gameplay module
+  list is `scripts/live/modules.toml`.
 - A module SHOULD extend the `vangers` namespace rather than create unrelated
   globals:
 
