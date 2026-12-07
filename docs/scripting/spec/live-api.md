@@ -897,7 +897,9 @@ reports the network rejection.
 - Movement commands require a live `VangerUnit`; off-screen NPCs use
   `universe_enter_town`/`universe_travel`, which start legacy universe routes
   and are advanced by the normal game loop.
-- Universe NPC orders do not support `move`, arbitrary waypoints or AI decisions.
+- Universe NPC orders do not support `move`, arbitrary waypoints or AI decisions;
+  the legacy sleeping-NPC order queue stores town/spot/world targets, so these
+  are post-migration features, not missing 1:1 behaviour (ADR-0002).
 - Actor/inventory iteration runs on the game thread and is not optimized for
   thousands of actors.
 - Each command is one queue entry. `scripts/core/commands.lua` provides a

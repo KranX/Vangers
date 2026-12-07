@@ -7858,41 +7858,35 @@ void uvsVanger::spotArrival() {
 
 	Pescave = NULL;
 
-	switch (shape) {
-	case UVS_VANGER_SHAPE::TABUTASK:
+	const vangers::core::SpotArrivalPlan plan =
+		vangers::core::PlanSpotArrival(shape, Pspot->GamerVisit == 0);
+
+	switch (plan.action) {
+	case vangers::core::SpotArrivalAction::FreeItems:
 		FreeList(Pitem);
 		break;
-	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
+	case vangers::core::SpotArrivalAction::BringGoods:
 		changeRating(Pspot->bring_game_GOODS(Pitem));
-		if (RND(2))
+
+		if (plan.update_list_always || (plan.roll_update_list && RND(2))) {
 			Pspot->Pshop->updateList(Pitem);
-		FreeList(Pitem);
-		break;
-	case UVS_VANGER_SHAPE::CARAVAN:
-
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-
-		if (!RND(10)) {
+		}
+		if (plan.roll_sell_move && !RND(10)) {
 			sell_move_Item(Pspot->Pshop, 1);
 		}
-		break;
-	case UVS_VANGER_SHAPE::RANGER:
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-		Pspot->Pshop->updateList(Pitem);
-		FreeList(Pitem);
-		break;
-	case UVS_VANGER_SHAPE::THIEF:
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-		if (!RND(10)) {
+		if (plan.roll_sell_treasure && !RND(10)) {
 			sell_treasure_Item(Pspot->Pshop);
 		}
+		if (plan.free_items) {
+			FreeList(Pitem);
+		}
 		break;
-	case UVS_VANGER_SHAPE::GAMER:
+	case vangers::core::SpotArrivalAction::Gamer:
 #ifdef _ROAD_
 		status = UVS_VANGER_STATUS::SHOPPING;
 		locTimer = LOC_TIME;
 
-		if (!Pspot->GamerVisit) {
+		if (plan.gamer_first_visit) {
 			GamerResult.dominance += 2;
 			ShowDominanceMessage(2);
 			if (GamerResult.dominance > 100)
@@ -7900,6 +7894,8 @@ void uvsVanger::spotArrival() {
 		}
 		Pspot->GamerVisit++;
 #endif
+		break;
+	case vangers::core::SpotArrivalAction::None:
 		break;
 	}
 }

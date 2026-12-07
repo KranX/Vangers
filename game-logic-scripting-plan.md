@@ -1375,6 +1375,10 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::DecideTabutaskSleep` + `universe/vanger.lua`: spot всегда уходит,
   escave выбирает GO_FROM_ESCAVE/GO_NEW_ESCAVE по RND(2); `script_vanger_shadow`;
   gamer/killer state machines остаются C++.
+- [x] `core::PlanSpotArrival` + `universe/vanger.lua`: ветки spotArrival
+  (tabutask free, bunch-slave RND(2) list, caravan RND(10) sell move, ranger
+  update, thief RND(10) sell treasure, gamer dominance); `script_vanger_shadow`;
+  item/shop-вызовы остаются C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.
@@ -1425,10 +1429,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 
 Следующие шаги (не сделано):
 
-- [ ] AI-решения и waypoint-заказы для спящих NPC в live-мосте; headless
-  policy/driver уже есть. Legacy off-screen модель не хранит свободную позицию,
-  поэтому произвольный `move` есть только в headless `vangers.sim.order_move`;
-  live использует `universe_enter_town`/`universe_travel`.
+- [ ] Новые возможности после 1:1 переноса (ADR-0002): AI-решения и
+  waypoint-заказы для спящих NPC в live-мосте; headless policy/driver уже есть.
+  Legacy off-screen модель не хранит свободную позицию, поэтому произвольный
+  `move` есть только в headless `vangers.sim.order_move`; live использует
+  `universe_enter_town`/`universe_travel`. Это не блокер миграции, а отдельная
+  фича.
 - [ ] Реальная миграция ассортимента/пассажиров/loot/стартовых мехов на
   Lua-правила поверх готовых legacy call-order адаптеров.
 - [ ] Memory/GC benchmark suite поверх 1000-NPC replay.

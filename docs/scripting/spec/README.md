@@ -268,8 +268,10 @@ See [`sim-api.md`](sim-api.md) for the complete command reference.
 - renderer, terrain, physics, audio, input and network state;
 - arbitrary Lua upvalue, timer or subscription serialization.
 
-The live bridge additionally does not expose off-screen `move`/waypoint orders,
-energy/oxygen mutation commands or save/load yet. Item/mech trade, movement,
-town entry, travel, read-only unit state and sleeping-NPC travel/town orders are
-available. The headless harness does not expose renderer, physics or the full
+The live bridge does not expose arbitrary off-screen `move`/waypoint orders;
+the legacy sleeping-NPC order model stores town/spot/world targets, so
+waypoints are a post-migration feature (ADR-0002). Item/mech trade, movement,
+town entry, travel, energy/oxygen commands, read-only unit state,
+sleeping-NPC travel/town orders and live save-state persistence are available.
+The headless harness does not expose renderer, physics or the full
 world generation.

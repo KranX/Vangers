@@ -290,3 +290,55 @@ function vanger.jump_color(color, color_world_unable, shape)
 	end
 	return result
 end
+
+vanger.spot_arrival_action = {
+	none = "none",
+	free_items = "free_items",
+	bring_goods = "bring_goods",
+	gamer = "gamer",
+}
+
+-- uvsVanger::spotArrival plan. The caller keeps the legacy branch order and
+-- evaluates only the flagged rolls: bunch slaves roll RND(2) for the list
+-- refresh, caravans and thieves roll RND(10) before selling.
+function vanger.spot_arrival(shape, first_visit)
+	assert(math.type(shape) == "integer", "shape must be an integer")
+	assert(type(first_visit) == "boolean", "first_visit must be a boolean")
+
+	local plan = {
+		action = vanger.spot_arrival_action.none,
+		bring_goods = false,
+		free_items = false,
+		update_list_always = false,
+		roll_update_list = false,
+		roll_sell_move = false,
+		roll_sell_treasure = false,
+		gamer_first_visit = false,
+	}
+	if shape == vanger.shape.tabutask then
+		plan.action = vanger.spot_arrival_action.free_items
+		plan.free_items = true
+	elseif shape == vanger.shape.bunch_slave then
+		plan.action = vanger.spot_arrival_action.bring_goods
+		plan.bring_goods = true
+		plan.free_items = true
+		plan.roll_update_list = true
+	elseif shape == vanger.shape.caravan then
+		plan.action = vanger.spot_arrival_action.bring_goods
+		plan.bring_goods = true
+		plan.roll_sell_move = true
+	elseif shape == vanger.shape.ranger then
+		plan.action = vanger.spot_arrival_action.bring_goods
+		plan.bring_goods = true
+		plan.free_items = true
+		plan.update_list_always = true
+	elseif shape == vanger.shape.thief then
+		plan.action = vanger.spot_arrival_action.bring_goods
+		plan.bring_goods = true
+		plan.roll_sell_treasure = true
+	elseif shape == vanger.shape.gamer then
+		plan.action = vanger.spot_arrival_action.gamer
+		plan.gamer_first_visit = first_visit
+	end
+	return plan
+end

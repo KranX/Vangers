@@ -146,6 +146,30 @@ enum class TabutaskSleepAction {
 
 TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero);
 
+// Spot arrival plan for uvsVanger::spotArrival. The caller keeps the legacy
+// branch order and evaluates only the rolls flagged by the plan:
+// bunch slaves roll RND(2) for the list refresh, caravans and thieves roll
+// RND(10) before selling.
+enum class SpotArrivalAction {
+	None,
+	FreeItems,
+	BringGoods,
+	Gamer,
+};
+
+struct SpotArrivalPlan {
+	SpotArrivalAction action = SpotArrivalAction::None;
+	bool bring_goods = false;
+	bool free_items = false;
+	bool update_list_always = false;
+	bool roll_update_list = false;
+	bool roll_sell_move = false;
+	bool roll_sell_treasure = false;
+	bool gamer_first_visit = false;
+};
+
+SpotArrivalPlan PlanSpotArrival(int shape, bool first_visit);
+
 // Jump into a world whose color stage is unavailable: reassign the mech color
 // to 3 and turn bunch slaves into rangers, except player slaves.
 struct JumpColorDecision {

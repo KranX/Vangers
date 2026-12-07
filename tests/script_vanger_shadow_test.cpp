@@ -186,6 +186,21 @@ const char *TabutaskSleepName(vangers::core::TabutaskSleepAction action) {
 	return "?";
 }
 
+const char *SpotArrivalName(vangers::core::SpotArrivalAction action) {
+	using vangers::core::SpotArrivalAction;
+	switch (action) {
+	case SpotArrivalAction::None:
+		return "none";
+	case SpotArrivalAction::FreeItems:
+		return "free_items";
+	case SpotArrivalAction::BringGoods:
+		return "bring_goods";
+	case SpotArrivalAction::Gamer:
+		return "gamer";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -225,7 +240,17 @@ int main() {
 			"function vanger_jump(color, unable, shape) "
 			"local d = vangers.universe.vanger.jump_color(color, unable, shape) "
 			"vanger_jump_reassign = d.reassign and 1 or 0 "
-			"vanger_jump_color = d.color vanger_jump_shape = d.shape end",
+			"vanger_jump_color = d.color vanger_jump_shape = d.shape end "
+			"function vanger_spot_arrival(shape, first_visit) "
+			"local p = vangers.universe.vanger.spot_arrival(shape, first_visit) "
+			"vanger_arrival_action = p.action "
+			"vanger_arrival_bring = p.bring_goods and 1 or 0 "
+			"vanger_arrival_free = p.free_items and 1 or 0 "
+			"vanger_arrival_update = p.update_list_always and 1 or 0 "
+			"vanger_arrival_roll_update = p.roll_update_list and 1 or 0 "
+			"vanger_arrival_roll_move = p.roll_sell_move and 1 or 0 "
+			"vanger_arrival_roll_treasure = p.roll_sell_treasure and 1 or 0 "
+			"vanger_arrival_first = p.gamer_first_visit and 1 or 0 end",
 			"vanger wrapper",
 			&error
 		),
@@ -435,6 +460,56 @@ int main() {
 					"jump color shadow " + call
 				);
 			}
+		}
+	}
+
+	for (int shape = -1; shape <= 11; ++shape) {
+		for (bool first_visit : {false, true}) {
+			const core::SpotArrivalPlan expected =
+				core::PlanSpotArrival(shape, first_visit);
+			const std::string call = "vanger_spot_arrival(" + std::to_string(shape) +
+				", " + (first_visit ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "vanger spot arrival", &error)) {
+				Check(false, "call " + call, error);
+				continue;
+			}
+			double bring = 0;
+			double free_items = 0;
+			double update = 0;
+			double roll_update = 0;
+			double roll_move = 0;
+			double roll_treasure = 0;
+			double first = 0;
+			if (!Eval(engine, "vanger_arrival_bring", &bring, &error) ||
+				!Eval(engine, "vanger_arrival_free", &free_items, &error) ||
+				!Eval(engine, "vanger_arrival_update", &update, &error) ||
+				!Eval(engine, "vanger_arrival_roll_update", &roll_update, &error) ||
+				!Eval(engine, "vanger_arrival_roll_move", &roll_move, &error) ||
+				!Eval(engine, "vanger_arrival_roll_treasure", &roll_treasure, &error) ||
+				!Eval(engine, "vanger_arrival_first", &first, &error)) {
+				continue;
+			}
+			double action = 0;
+			if (!Eval(
+					engine,
+					"(vanger_arrival_action == '" +
+						std::string(SpotArrivalName(expected.action)) + "' and 1 or 0)",
+					&action,
+					&error
+				)) {
+				continue;
+			}
+			Check(
+				action == 1.0 &&
+					(bring != 0.0) == expected.bring_goods &&
+					(free_items != 0.0) == expected.free_items &&
+					(update != 0.0) == expected.update_list_always &&
+					(roll_update != 0.0) == expected.roll_update_list &&
+					(roll_move != 0.0) == expected.roll_sell_move &&
+					(roll_treasure != 0.0) == expected.roll_sell_treasure &&
+					(first != 0.0) == expected.gamer_first_visit,
+				"spot arrival shadow " + call
+			);
 		}
 	}
 

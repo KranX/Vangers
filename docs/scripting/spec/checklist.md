@@ -94,7 +94,7 @@ Rules:
 | ITEM-12 | Mech pricing formula exposed as a Lua rule | `[x]` | `src/core/mech_trade.*` | `scripts/rules/economy.lua` | `script_economy_shadow` | 3/4 |
 | ITEM-13 | Live mech purchase/sale | `[x]` | `uvsShop`/`GMechos` | `vangers.game.command.buy_mech`/`sell_mech` | `script_live_session`, `uvs_live_trade` | 4/5 |
 | ITEM-14 | Headless mech purchase/sale | `[x]` | `core::Shop` mech assortment | `vangers.sim.buy_mech`/`sell_mech` | `core_shop`, `script_headless` | 4 |
-| ITEM-15 | Full equip/unequip/use lifecycle commands | `[ ]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands | planned | 5 |
+| ITEM-15 | Legacy pickup/drop/use lifecycle commands | `[~]` | `VangerUnit`, `items.cpp` | `vangers.items`/commands; inventory equip is not a legacy flow (ADR-0002) | `script_items_shadow`, `script_live_session` | 3/5 |
 
 ## D. Universe and state machines
 
@@ -143,7 +143,7 @@ Rules:
 | AI-02 | Perception and nearest/target queries | `[~]` | `sensor.cpp`, units | `vangers.game.neighbors` live same-world radius query + `vangers.sim.neighbors` headless | `script_perception`, `script_live_session`, `core_universe` | 5 |
 | AI-03 | Goal, route and mode decisions | `[~]` | `uvsVanger::Quant`, `uvsDolly` | `scripts/ai/*.lua` destination policy + killer/caravan role rules | `script_ai_headless` | 5 |
 | AI-04 | Reactions to damage, trade, pursuit, escape, attack | `[~]` | `uvsVanger::Event`, `VangerUnit::GetAllert` | `vangers.universe.vanger` event table in `scripts/universe/vanger.lua`; weapon threat comparison in `rules/weapons.lua` | `script_vanger_shadow`, `script_combat_shadow` | 3/5 |
-| AI-05 | Vanger state machine | `[~]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep via `core` helpers | `script_vanger_shadow` | 4/5 |
+| AI-05 | Vanger state machine | `[x]` | `uvsVanger` | `scripts/universe/vanger.lua` event table + bunch-slave/caravan/ranger/thief escave/spot sleep decisions + tabutask sleep + spot arrival plan via `core::PlanSpotArrival` | `script_vanger_shadow` | 5/5 |
 | AI-06 | Dolly state machine | `[x]` | `uvsDolly` | `core::AdvanceDolly`/`DollyCirtStrength`/`DecideDollyQuant`/`DecideDollyTarget` + `scripts/universe/dolly.lua` | `script_dolly_shadow` | 5/5 |
 | AI-07 | Fly farmer state machine | `[x]` | `uvsFlyFarmer` | `core::AdvanceFlyFarmer`/`DecideFlyFarmerQuant`/corn rules + `scripts/universe/fly_farmer.lua` | `script_fly_farmer_shadow` | 5/5 |
 | AI-08 | Bunch/guard AI behavior | `[~]` | `uvsBunch`, guards | `scripts/ai/profile.lua` + `core::ChooseAiProfile` InitAI action/item/factor table; bunch game exit/wait-end stage selection in `core::SelectGameExitStage`/`SelectGameWaitEndStage` + `scripts/universe/bunch.lua` | `script_ai_profile`, `script_bunch_shadow` | 4/5 |
@@ -158,7 +158,7 @@ Rules:
 | PLR-02 | Item add/remove commands | `[x]` | `live_commands` | `vangers.game.command` | live tests | 4 |
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
-| PLR-05 | Equip/unequip and slot validation | `[ ]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands | planned | 5 |
+| PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | live tests | 3/5 |
 | PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua` | `script_items_shadow` | 2/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
@@ -323,10 +323,11 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 
 ## Current summary
 
-At the snapshot date the checklist has **90 done**, **36 partial**, **57
+At the snapshot date the checklist has **91 done**, **37 partial**, **55
 planned** and **11 out-of-scope** rows (194 total, including out-of-scope rows
 and acceptance gates). The counts are a quick overview; update them when rows
-change.
+change. Features absent from the legacy game are ported as-is or recorded as
+post-migration work, not treated as migration blockers (ADR-0002).
 
 - **done:** runtime/sandbox/events/timers/RNG/save, explicit
   `pre_tick`/`entity.tick`/`world.tick`/`post_tick` phases, typed

@@ -32,7 +32,7 @@ target:
 | Live item commands | done | add/remove with box validation |
 | Live item trade | done | buy/sell on prepared ActInt lists |
 | Live bunch stage | done | `set_stage` when shop closed |
-| Live movement/travel | partial | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; no off-screen move/AI |
+| Live movement/travel | partial | live-unit `move`/`enter_town`/`travel`; universe `enter_town`/`travel` for sleeping NPCs; arbitrary off-screen waypoints are a post-migration feature (ADR-0002) |
 | Live mech trade | done | `buy_mech`/`sell_mech` on prepared ActInt lists; live trade-in/raffa semantics |
 | Live mech energy/state | done | unit `has_unit`, energy, oxygen and volume snapshots; `set_energy`/`set_oxygen` commands with unit clamp |
 | Live script persistence | done | `VLS1` save-table + `VRS1` RNG + named `VTS1` runtime schedules appended to `savegame/saveNN.dat`; fresh VM restores all three |
@@ -53,8 +53,9 @@ driver, headless save bundles with automatic RNG state, live session (including
 movement, resource and universe order queueing), live inventory, live trade,
 live trade/item and mech restock, named runtime timer persistence, explicit
 tick phases, replay metadata, typed command/trade events, shop stock/poponka and
-world item shadow rules, tabutask/cult-game, bunch game exit/wait-end, rating,
-theft and sensor/door shadow rules, dialog answer/variant/cell selection,
+world item shadow rules, tabutask/cult-game, bunch game exit/wait-end, vanger
+spot arrival, rating, theft and sensor/door shadow rules, dialog
+answer/variant/cell selection,
 grid flow and phrase expansion, live trade-rule shadow and live state hash
 replay. They do not
 cover the target

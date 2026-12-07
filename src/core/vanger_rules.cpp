@@ -148,6 +148,45 @@ TabutaskSleepAction DecideTabutaskSleep(bool at_spot, bool roll_zero) {
 	return roll_zero ? TabutaskSleepAction::GoFromEscave : TabutaskSleepAction::GoNewEscave;
 }
 
+SpotArrivalPlan PlanSpotArrival(int shape, bool first_visit) {
+	SpotArrivalPlan plan;
+	switch (shape) {
+	case VangerShapeTabutask:
+		plan.action = SpotArrivalAction::FreeItems;
+		plan.free_items = true;
+		break;
+	case VangerShapeBunchSlave:
+		plan.action = SpotArrivalAction::BringGoods;
+		plan.bring_goods = true;
+		plan.free_items = true;
+		plan.roll_update_list = true;
+		break;
+	case VangerShapeCaravan:
+		plan.action = SpotArrivalAction::BringGoods;
+		plan.bring_goods = true;
+		plan.roll_sell_move = true;
+		break;
+	case VangerShapeRanger:
+		plan.action = SpotArrivalAction::BringGoods;
+		plan.bring_goods = true;
+		plan.free_items = true;
+		plan.update_list_always = true;
+		break;
+	case VangerShapeThief:
+		plan.action = SpotArrivalAction::BringGoods;
+		plan.bring_goods = true;
+		plan.roll_sell_treasure = true;
+		break;
+	case VangerShapeGamer:
+		plan.action = SpotArrivalAction::Gamer;
+		plan.gamer_first_visit = first_visit;
+		break;
+	default:
+		break;
+	}
+	return plan;
+}
+
 JumpColorDecision DecideJumpColor(int color, bool color_world_unable, int shape) {
 	JumpColorDecision decision;
 	decision.color = color;

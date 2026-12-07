@@ -276,7 +276,8 @@ branch, not the desired end state.
 **Missing:**
 
 - weapon modes, reload, remaining item effects and loot tables;
-- full item lifecycle and use/equip commands;
+- legacy pickup/drop/use lifecycle commands; inventory equip is a
+  post-migration feature (ADR-0002);
 - live energy/oxygen/fuel and device-state queries;
 - property/golden tests for the full combat model.
 
@@ -389,7 +390,8 @@ branch, not the desired end state.
 - full Lua `uvsWorld`/`uvsEscave`/`uvsSpot`/`uvsPassage` state machines and
   bunch game/result flows;
 - world generation/update and resource/crypt decisions;
-- off-screen NPC `move`/waypoint orders and AI route decisions;
+- off-screen NPC arbitrary `move`/waypoint orders (not part of the legacy order
+  model; post-migration feature, ADR-0002) and AI route decisions;
 - world/bunch save/load and replay coverage beyond the harness.
 
 **Status:** `partial`. **Phase:** 4-5.
@@ -446,7 +448,10 @@ branch, not the desired end state.
   `core::DecideCaravanEscave`/`DecideCaravanSpot` and the same Lua module,
   including thief-event rolls and thief-shape skips;
 - tabutask spot/escave sleeping choice shared by `core::DecideTabutaskSleep`
-  and `scripts/universe/vanger.lua`.
+  and `scripts/universe/vanger.lua`;
+- the spot-arrival branch plan shared by `core::PlanSpotArrival` and
+  `scripts/universe/vanger.lua` (tabutask free, bunch-slave list roll, caravan
+  sell-move roll, ranger refresh, thief sell-treasure roll, gamer visit).
 
 **Missing:**
 
@@ -484,11 +489,13 @@ branch, not the desired end state.
 - a deterministic combat replay mirror (`script_combat_replay`) that ticks the
   same scaled-duel scenario in C++ and Lua and compares state/hash plus golden
   final values;
-- no weapon/device fire or equip commands.
+- no weapon/device fire commands; inventory equip is not a legacy flow
+  (ADR-0002).
 
 **Missing:**
 
-- equip/unequip and slot validation commands;
+- device attach/detach and slot-validation commands for the legacy
+  pickup/drop lifecycle; inventory equip is a post-migration feature;
 - fire/use/reload commands;
 - energy/oxygen/fuel mutation commands and device state;
 - combat replay and golden scenarios.
