@@ -544,18 +544,25 @@ branch, not the desired end state.
 **Current:**
 
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
+- station randomize/door-luck/oxygen/armor sensor gates shared by
+  `core::PlanSensorRandomize`/`PlanSensorLuck`/`OxygenCheckpointReady`/
+  `ArmorSensorRestoreNeeded` and `rules/devices.lua`;
 - weapon aggregate rate and the all-slots-empty low-ammo latch shared by
   `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
 - the gun fire gate, fire/wait slot phase, rocket-like target source,
-  jump-ball tape count and Speetle/Crustest ammo reload selection shared by
-  `core::CanStartGunFire`/`PlanGunSlotTick`/`SelectGunTargetSource`/
-  `PlanGunTapeCount`/`DecideGunAmmo` and `rules/items.lua`;
+  jump-ball tape count, attack-radius scaling and Speetle/Crustest ammo reload
+  selection shared by `core::CanStartGunFire`/`PlanGunSlotTick`/
+  `SelectGunTargetSource`/`PlanGunTapeCount`/`WeaponAttackRange`/
+  `DecideGunAmmo` and `rules/items.lua`;
 - Terminator ground-contact gate/spare-magazine swap and BEEBBANOZA hot-bug
   spend decision shared by `core::CanTerminatorFire`/
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
-- charged/empty gun-device timer transitions, DeviceOut restore/deform and
-  function-expiry cleanup shared by `core::PlanGunDeviceTimer`/
-  `PlanGunDeviceOut`/`PlanFunctionExpiry` and `rules/items.lua`;
+- charged/empty gun-device timer transitions, DeviceOut restore/deform,
+  function-expiry/active-phase cleanup, beeb-nation colors and energy/Gluek
+  upkeep shared by `core::PlanGunDeviceTimer`/`PlanGunDeviceOut`/
+  `PlanFunctionExpiry`/`PlanFunctionActiveMotion`/`PlanFunctionActiveMechanics`/
+  `BeebBodyColorFromMechos`/`PlanEnergyRegen`/`ShouldUseGluek` and
+  `rules/items.lua`;
 - starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
   rejection sampling, killer loadout) and device presence/hypnotise visuals
   shared by `core::InventoryGrant*`/`SelectStockedSlot`/`kKillerLoadout`/
@@ -714,7 +721,7 @@ deform, phase-11 explosion/environment and ground crater rolls are shared by
 impulse power/arm (including the crater Z-impulse) and vanger hit gating are
 shared by `core::PlanBulletImpulse`/`PlanBulletVangerTouch`. Jump-ball power
 decay/disconnect, impact crater/explosion/fireball choice and the palladium
-impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/
+impulse are shared by `core::PlanJumpBallQuant`/`PlanJumpBallImpact`/`PlanJumpBallTouch`/
 `PalladiumImpulse` and `scripts/rules/bullets.lua`.
 Execution and audio remain in C++.
 

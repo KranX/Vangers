@@ -118,6 +118,10 @@ bool InventoryGrantAllowed(bool raffa);
 bool InventoryGrantsRadar(bool killer, bool caravan, bool ranger, bool thief);
 bool InventoryGrantsCopte(bool roll_zero, bool item_here);
 
+// VangerUnit::WeaponGenerator attack radius:
+// round(lifetime * frame_normal * speed).
+int WeaponAttackRange(int lifetime, double frame_normal, int speed);
+
 // Legacy rejection sampler: draw an index until the shop stocks that type.
 // `next_index` returns 0..count-1; `is_stocked` tests the type.
 template <typename NextIndex, typename IsStocked>
@@ -156,6 +160,101 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	bool degradator,
 	bool expired
 );
+
+struct FunctionActiveMotionPlan {
+	bool jesteroid_impulse = false;
+	bool jesteroid_upward = false;
+	bool molerizator_hold = false;
+	bool molerizator_place = false;
+	bool molerizator_start = false;
+	bool scale_up = false;
+	bool scale_down = false;
+	bool beebos_target = false;
+	bool prepassage_start = false;
+};
+
+// VangerFunctionType::Quant active motion/scale branches. Timing booleans are
+// computed by the caller from Time/LifeTime and the legacy constant tables.
+FunctionActiveMotionPlan PlanFunctionActiveMotion(
+	bool jesteroid,
+	bool molerizator,
+	bool scale_up_id,
+	bool scale_down_id,
+	bool beebos_dance,
+	bool prepassage,
+	bool active,
+	bool after_signator_delay,
+	bool at_signator_start,
+	bool molerizator_before_dust,
+	bool molerizator_mole_on,
+	int z
+);
+
+struct FunctionActiveMechanicsPlan {
+	bool item_fall_quake = false;
+	bool beeb_nation_quake = false;
+	bool beeb_nation_convert = false;
+	bool unvisible_quake = false;
+	bool unvisible_cloak = false;
+	bool fire_garden_quake = false;
+	bool fire_garden_spawn = false;
+	bool palladium_start = false;
+};
+
+// VangerFunctionType::Quant active mechanical/visual branches.
+FunctionActiveMechanicsPlan PlanFunctionActiveMechanics(
+	bool item_fall,
+	bool beeb_nation,
+	bool unvisible,
+	bool fire_garden,
+	bool palladium,
+	bool active,
+	bool is_active_gamer,
+	bool at_sky_quake,
+	bool at_sky_quake_delay,
+	bool before_sky_quake_delay,
+	bool at_signator_start,
+	bool fire_garden_step
+);
+
+enum class BeebBodyColor {
+	Green,
+	Red,
+	Blue,
+	Yellow,
+	Crimson,
+	Gray,
+	Rotten,
+	Material3,
+	Material1,
+	Material0,
+};
+
+// Beeb-nation conversion color from the mechos color index (0..9); unknown
+// indices leave the color unchanged and return false.
+bool BeebBodyColorFromMechos(int color, BeebBodyColor *result);
+
+struct EnergyRegenPlan {
+	int energy = 0;
+	int drop_time = 0;
+	bool discharge = false;
+	bool use_last_device = false;
+};
+
+// VangerUnit::ItemQuant energy regeneration and drop-device discharge.
+EnergyRegenPlan PlanEnergyRegen(
+	int energy,
+	int max_energy,
+	int regen,
+	int drop_energy,
+	int drop_time,
+	int delay_drop,
+	bool has_devices,
+	bool active
+);
+
+// VangerUnit::ItemQuant Gluek use threshold: armor < max_armor / 2.
+bool ShouldUseGluek(int armor, int max_armor);
 
 struct FunctionExpiryPlan {
 	bool stop_barrier = false;

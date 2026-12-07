@@ -2399,16 +2399,26 @@ void JumpBallObject::DrawQuant(void) {
 
 void JumpBallObject::Touch(GeneralObject *p) {
 	if (p->ID == ID_VANGER) {
-		if (((VangerUnit *)(p))->BeebonationFlag)
+		const vangers::core::JumpBallTouchPlan touch =
+			vangers::core::PlanJumpBallTouch(
+				((VangerUnit *)(p))->BeebonationFlag != 0,
+				Mode == BULLET_TARGET_MODE::CONTROL
+			);
+		if (!touch.hit)
 			return;
 		((VangerUnit *)(p))->BulletCollision(Power, Owner);
 		Status |= SOBJ_DISCONNECT;
 		if (ActD.Active)
 			SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x))
-		if (Mode == BULLET_TARGET_MODE::CONTROL) {
+		if (touch.control) {
 			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION02);
-			((VangerUnit *)(p))
-				->instant_impulse(Vector(32 - RND(64), 32 - RND(64), RND(64)), 8 + RND(15), 20);
+			if (touch.impulse)
+				((VangerUnit *)(p))
+					->instant_impulse(
+						Vector(32 - RND(64), 32 - RND(64), RND(64)),
+						8 + RND(15),
+						20
+					);
 			if (ActD.Active)
 				SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x))
 		} else {

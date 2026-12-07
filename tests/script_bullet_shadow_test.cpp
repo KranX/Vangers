@@ -110,7 +110,12 @@ int main() {
 			"bullet_ai = p.ai_event and 1 or 0 "
 			"bullet_camera = p.camera_impulse and 1 or 0 "
 			"bullet_collision = p.collision and 1 or 0 "
-			"bullet_touch_event = p.touch_event and 1 or 0 end",
+			"bullet_touch_event = p.touch_event and 1 or 0 end; "
+			"function bullet_jump_touch(beeb, control) local p = "
+			"vangers.rules.bullets.plan_jump_ball_touch(beeb, control) "
+			"bullet_hit = p.hit and 1 or 0 "
+			"bullet_control = p.control and 1 or 0 "
+			"bullet_impulse = p.impulse and 1 or 0 end",
 			"bullet wrapper",
 			&error
 		),
@@ -301,6 +306,33 @@ int main() {
 				(touch != 0.0) == expected.touch_event,
 			"bullet touch gate shadow " + call
 		);
+	}
+
+	for (int beeb = 0; beeb < 2; ++beeb) {
+		for (int control = 0; control < 2; ++control) {
+			const core::JumpBallTouchPlan expected =
+				core::PlanJumpBallTouch(beeb != 0, control != 0);
+			const std::string call = "bullet_jump_touch(" +
+				std::string(beeb ? "true" : "false") + ", " +
+				std::string(control ? "true" : "false") + ")";
+			if (!engine.LoadString(call, "bullet jump touch", &error)) {
+				continue;
+			}
+			double hit = 0;
+			double actual_control = 0;
+			double impulse = 0;
+			if (!Eval(engine, "bullet_hit", &hit, &error) ||
+				!Eval(engine, "bullet_control", &actual_control, &error) ||
+				!Eval(engine, "bullet_impulse", &impulse, &error)) {
+				continue;
+			}
+			Check(
+				(hit != 0.0) == expected.hit &&
+					(actual_control != 0.0) == expected.control &&
+					(impulse != 0.0) == expected.impulse,
+				"jump ball touch shadow " + call
+			);
+		}
 	}
 
 	for (int radius : {0, 1, 64, 512}) {

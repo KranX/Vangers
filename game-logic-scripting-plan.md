@@ -1650,3 +1650,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::SelectStatusMechForSale` + `rules/economy.lua`: status-mask mech sale selection; `script_economy_shadow`.
 - [x] `core::HarvestEndRemovesFlyFarmer`/`HarvestEndResetsFarmer` + `universe/quests.lua`: harvest-end cleanup predicates; `script_quest_shadow`.
 - [x] `core::PlanEscaveDeparture` + `rules/economy.lua`: escave departure lock, mech sale and recolor; `script_economy_shadow`.
+
+- [x] `core::PlanJumpBallTouch` + `rules/bullets.lua`: control/normal jump-ball hit effects; `script_bullet_shadow`.
+- [x] `core::PlanFunctionActiveMotion`/`PlanFunctionActiveMechanics` + `rules/items.lua`: active function phases; `script_items_shadow`.
+- [x] `core::BeebBodyColorFromMechos` + `rules/items.lua`: beeb-nation body colors; `script_items_shadow`.
+- [x] `core::PlanEnergyRegen`/`ShouldUseGluek` + `rules/items.lua`: energy drop-device upkeep and Gluek threshold; `script_items_shadow`.
+- [x] `core::PlanFarmerSeed` + `universe/vanger.lua`: farmer seed cap and harvest stop; `script_vanger_shadow`.
+- [x] `core::PlanSensorRandomize`/`PlanSensorLuck`/`OxygenCheckpointReady`/`ArmorSensorRestoreNeeded` + `rules/devices.lua`: station randomize, luck and update gates; `script_sensor_shadow`.
+- [x] `core::WeaponAttackRange` + `rules/items.lua`: weapon attack radius; `script_items_shadow`.

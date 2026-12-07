@@ -143,6 +143,18 @@ function vangers.rules.bullets.plan_jump_ball_quant(visible, power, delta_power)
 	return plan
 end
 
+-- JumpBallObject::Touch on a vanger.
+function vangers.rules.bullets.plan_jump_ball_touch(beebonation, control_mode)
+	assert(type(beebonation) == "boolean", "beebonation must be a boolean")
+	assert(type(control_mode) == "boolean", "control_mode must be a boolean")
+	local plan = { hit = not beebonation, control = false, impulse = false }
+	if plan.hit then
+		plan.control = control_mode
+		plan.impulse = control_mode
+	end
+	return plan
+end
+
 -- BulletObject::Touch on a vanger.
 function vangers.rules.bullets.plan_bullet_vanger_touch(
 	beebonation,

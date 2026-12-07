@@ -639,6 +639,121 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function sensor_randomize(roll) sensor_action = "
+			"vangers.rules.devices.plan_sensor_randomize(roll) end; "
+			"function sensor_luck(tir, luck, roll, cut, open) sensor_action = "
+			"vangers.rules.devices.plan_sensor_luck("
+			"tir, luck, roll, cut, open) end; "
+			"function sensor_oxygen(data, count) sensor_flag = "
+			"vangers.rules.devices.oxygen_checkpoint_ready(data, count) "
+			"and 1 or 0 end; "
+			"function sensor_armor(armor, max) sensor_flag = "
+			"vangers.rules.devices.armor_sensor_restore_needed(armor, max) "
+			"and 1 or 0 end",
+			"sensor update wrapper",
+			&error
+		),
+		"define sensor update wrapper",
+		error
+	);
+
+	const char *randomize_names[] = {
+		"charge_weapons", "discharge_weapons", "fill_energy",
+		"empty_energy", "charge_rigs", "discharge_rigs",
+	};
+	for (int roll = 0; roll < 7; ++roll) {
+		const core::SensorRandomizeAction expected =
+			core::PlanSensorRandomize(roll);
+		const std::string call =
+			"sensor_randomize(" + std::to_string(roll) + ")";
+		if (!Call(engine, call, &error)) {
+			continue;
+		}
+		const char *name = randomize_names[static_cast<int>(expected)];
+		double actual = 0;
+		if (Eval(
+				engine,
+				"(sensor_action == '" + std::string(name) + "' and 1 or 0)",
+				&actual,
+				&error
+			)) {
+			Check(actual == 1.0, "sensor randomize shadow " + call);
+		}
+	}
+
+	const char *luck_names[] = {"none", "toggle_door", "disable_sensors", "open_tiristor"};
+	for (int tir = 0; tir < 2; ++tir) {
+		for (int luck : {-5, -2, 0, 2, 5}) {
+			for (int roll = 0; roll < 6; ++roll) {
+				for (int cut : {0, 2}) {
+					for (int open = 0; open < 2; ++open) {
+						const core::SensorLuckOutcome expected = core::PlanSensorLuck(
+							tir != 0,
+							luck,
+							roll,
+							cut,
+							open != 0
+						);
+						const std::string call = "sensor_luck(" +
+							std::string(tir ? "true" : "false") + ", " +
+							std::to_string(luck) + ", " + std::to_string(roll) +
+							", " + std::to_string(cut) + ", " +
+							std::string(open ? "true" : "false") + ")";
+						if (!Call(engine, call, &error)) {
+							continue;
+						}
+						const char *name = luck_names[static_cast<int>(expected)];
+						double actual = 0;
+						if (Eval(
+								engine,
+								"(sensor_action == '" + std::string(name) +
+									"' and 1 or 0)",
+								&actual,
+								&error
+							)) {
+							Check(actual == 1.0, "sensor luck shadow " + call);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (int data : {-1, 0, 3}) {
+		for (int count : {-1, 0, 3}) {
+			const bool expected = core::OxygenCheckpointReady(data, count);
+			const std::string call = "sensor_oxygen(" +
+				std::to_string(data) + ", " + std::to_string(count) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "sensor_flag", &actual, &error)) {
+				Check((actual != 0.0) == expected, "oxygen checkpoint shadow " + call);
+			}
+		}
+	}
+
+	for (int armor : {-1, 0, 5, 10}) {
+		for (int max_armor : {0, 10}) {
+			const bool expected = core::ArmorSensorRestoreNeeded(armor, max_armor);
+			const std::string call = "sensor_armor(" +
+				std::to_string(armor) + ", " + std::to_string(max_armor) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "sensor_flag", &actual, &error)) {
+				Check(
+					(actual != 0.0) == expected,
+					"armor sensor shadow " + call
+				);
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

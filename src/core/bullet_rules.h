@@ -102,6 +102,16 @@ JumpBallQuantPlan PlanJumpBallQuant(
 	int delta_power
 );
 
+struct JumpBallTouchPlan {
+	bool hit = false;
+	bool control = false;
+	bool impulse = false;
+};
+
+// JumpBallObject::Touch on a vanger: control balls use explosion 02 and push
+// the target with a random impulse; normal balls use explosion 03.
+JumpBallTouchPlan PlanJumpBallTouch(bool beebonation, bool control_mode);
+
 struct BulletTouchPlan {
 	bool hit = false;
 	bool ai_event = false;

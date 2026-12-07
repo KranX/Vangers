@@ -1249,6 +1249,59 @@ int main() {
 		}
 	}
 
+	Check(
+		engine.LoadString(
+			"function vanger_farmer_seed(seed, no_farmers, world_seed, max_seed, "
+			"previous, progress) local p = "
+			"vangers.universe.vanger.plan_farmer_seed("
+			"seed, no_farmers, world_seed, max_seed, previous, progress) "
+			"vanger_seed = p.seed vanger_stop = p.stop_harvest and 1 or 0 end",
+			"vanger farmer seed wrapper",
+			&error
+		),
+		"define farmer seed wrapper",
+		error
+	);
+
+	for (int seed_sum : {0, 3, 5}) {
+		for (int no_farmers = 0; no_farmers < 2; ++no_farmers) {
+			for (int world_seed : {0, 4, 5}) {
+				for (int previous : {0, 4, 5}) {
+					for (int progress = 0; progress < 2; ++progress) {
+						const core::FarmerSeedPlan expected = core::PlanFarmerSeed(
+							seed_sum,
+							no_farmers != 0,
+							world_seed,
+							5,
+							previous,
+							progress != 0
+						);
+						const std::string call = "vanger_farmer_seed(" +
+							std::to_string(seed_sum) + ", " +
+							std::string(no_farmers ? "true" : "false") + ", " +
+							std::to_string(world_seed) + ", 5, " +
+							std::to_string(previous) + ", " +
+							std::string(progress ? "true" : "false") + ")";
+						if (!engine.LoadString(call, "vanger farmer seed", &error)) {
+							continue;
+						}
+						double actual_seed = 0;
+						double stop = 0;
+						if (!Eval(engine, "vanger_seed", &actual_seed, &error) ||
+							!Eval(engine, "vanger_stop", &stop, &error)) {
+							continue;
+						}
+						Check(
+							actual_seed == expected.seed &&
+								(stop != 0.0) == expected.stop_harvest,
+							"farmer seed shadow " + call
+						);
+					}
+				}
+			}
+		}
+	}
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

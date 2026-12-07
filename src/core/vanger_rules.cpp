@@ -375,6 +375,24 @@ bool ExitBuysTradeItem(bool has_trade, bool is_thief) {
 	return has_trade && !is_thief;
 }
 
+FarmerSeedPlan PlanFarmerSeed(
+	int seed_sum,
+	bool no_farmers,
+	int world_seed,
+	int max_seed,
+	int previous_seed,
+	bool cycle_progress
+) {
+	FarmerSeedPlan plan;
+	plan.seed = seed_sum;
+	if (no_farmers && world_seed <= max_seed) {
+		plan.seed = max_seed;
+	}
+	plan.stop_harvest =
+		plan.seed >= max_seed && previous_seed < max_seed && cycle_progress;
+	return plan;
+}
+
 KillerPreparationPlan PlanKillerPreparation(
 	bool bunch_kill_flag,
 	int killer_count,

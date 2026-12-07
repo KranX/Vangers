@@ -314,6 +314,56 @@ SignPlayTransition TickSignPlay(
 	return result;
 }
 
+SensorRandomizeAction PlanSensorRandomize(int roll6) {
+	switch (roll6) {
+	case 0:
+		return SensorRandomizeAction::ChargeWeapons;
+	case 1:
+		return SensorRandomizeAction::DischargeWeapons;
+	case 2:
+		return SensorRandomizeAction::FillEnergy;
+	case 3:
+		return SensorRandomizeAction::EmptyEnergy;
+	case 4:
+		return SensorRandomizeAction::ChargeRigs;
+	case 5:
+	default:
+		return SensorRandomizeAction::DischargeRigs;
+	}
+}
+
+SensorLuckOutcome PlanSensorLuck(
+	bool tiristor,
+	int luck,
+	int roll,
+	int ai_cut_luck,
+	bool door_open
+) {
+	if (luck > 0) {
+		if (roll <= ai_cut_luck) {
+			return tiristor ? SensorLuckOutcome::OpenTiristor
+							: SensorLuckOutcome::ToggleDoor;
+		}
+		return SensorLuckOutcome::DisableSensors;
+	}
+	if (luck >= -ai_cut_luck) {
+		if (tiristor) {
+			return door_open ? SensorLuckOutcome::None
+							 : SensorLuckOutcome::OpenTiristor;
+		}
+		return SensorLuckOutcome::ToggleDoor;
+	}
+	return SensorLuckOutcome::None;
+}
+
+bool OxygenCheckpointReady(int checkpoint_data, int checkpoint_count) {
+	return checkpoint_data == checkpoint_count;
+}
+
+bool ArmorSensorRestoreNeeded(int armor, int max_armor) {
+	return armor < max_armor;
+}
+
 bool TrapTriggers(int distance, int radius) {
 	return distance > 0 && distance < radius;
 }

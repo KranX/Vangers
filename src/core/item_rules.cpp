@@ -1,5 +1,7 @@
 #include "item_rules.h"
 
+#include <cmath>
+
 namespace vangers::core {
 
 bool TickItemTimer(int &time) {
@@ -137,6 +139,10 @@ GunDeviceTimerAction PlanGunDeviceTimer(
 	return GunDeviceTimerAction::None;
 }
 
+int WeaponAttackRange(int lifetime, double frame_normal, int speed) {
+	return static_cast<int>(std::round(lifetime * frame_normal * speed));
+}
+
 bool InventoryGrantAllowed(bool raffa) {
 	return !raffa;
 }
@@ -164,6 +170,164 @@ HypnotiseDevicePlan PlanHypnotiseDevice(
 	plan.release_control = amputator;
 	plan.discharge = true;
 	return plan;
+}
+
+FunctionActiveMotionPlan PlanFunctionActiveMotion(
+	bool jesteroid,
+	bool molerizator,
+	bool scale_up_id,
+	bool scale_down_id,
+	bool beebos_dance,
+	bool prepassage,
+	bool active,
+	bool after_signator_delay,
+	bool at_signator_start,
+	bool molerizator_before_dust,
+	bool molerizator_mole_on,
+	int z
+) {
+	FunctionActiveMotionPlan plan;
+	if (!active) {
+		return plan;
+	}
+	if (jesteroid && after_signator_delay) {
+		plan.jesteroid_impulse = true;
+		plan.jesteroid_upward = z < 400;
+	}
+	if (molerizator) {
+		if (after_signator_delay) {
+			if (!molerizator_mole_on) {
+				plan.molerizator_hold = true;
+				plan.molerizator_place = molerizator_before_dust;
+			}
+		} else if (at_signator_start) {
+			plan.molerizator_start = true;
+		}
+	}
+	plan.scale_up = scale_up_id && at_signator_start;
+	plan.scale_down = scale_down_id && at_signator_start;
+	plan.beebos_target = beebos_dance && at_signator_start;
+	plan.prepassage_start = prepassage && at_signator_start;
+	return plan;
+}
+
+FunctionActiveMechanicsPlan PlanFunctionActiveMechanics(
+	bool item_fall,
+	bool beeb_nation,
+	bool unvisible,
+	bool fire_garden,
+	bool palladium,
+	bool active,
+	bool is_active_gamer,
+	bool at_sky_quake,
+	bool at_sky_quake_delay,
+	bool before_sky_quake_delay,
+	bool at_signator_start,
+	bool fire_garden_step
+) {
+	FunctionActiveMechanicsPlan plan;
+	if (!active) {
+		return plan;
+	}
+	plan.item_fall_quake = item_fall && is_active_gamer && at_sky_quake;
+	if (beeb_nation) {
+		if (at_sky_quake) {
+			plan.beeb_nation_quake = is_active_gamer;
+		} else {
+			plan.beeb_nation_convert = at_sky_quake_delay;
+		}
+	}
+	if (unvisible) {
+		if (at_sky_quake) {
+			plan.unvisible_quake = is_active_gamer;
+		} else {
+			plan.unvisible_cloak = at_sky_quake_delay;
+		}
+	}
+	if (fire_garden) {
+		if (before_sky_quake_delay) {
+			plan.fire_garden_quake = is_active_gamer && at_sky_quake;
+		} else {
+			plan.fire_garden_spawn = fire_garden_step;
+		}
+	}
+	plan.palladium_start = palladium && at_signator_start;
+	return plan;
+}
+
+bool BeebBodyColorFromMechos(int color, BeebBodyColor *result) {
+	if (!result) {
+		return false;
+	}
+	switch (color) {
+	case 0:
+		*result = BeebBodyColor::Green;
+		return true;
+	case 1:
+		*result = BeebBodyColor::Red;
+		return true;
+	case 2:
+		*result = BeebBodyColor::Blue;
+		return true;
+	case 3:
+		*result = BeebBodyColor::Yellow;
+		return true;
+	case 4:
+		*result = BeebBodyColor::Crimson;
+		return true;
+	case 5:
+		*result = BeebBodyColor::Gray;
+		return true;
+	case 6:
+		*result = BeebBodyColor::Rotten;
+		return true;
+	case 7:
+		*result = BeebBodyColor::Material3;
+		return true;
+	case 8:
+		*result = BeebBodyColor::Material1;
+		return true;
+	case 9:
+		*result = BeebBodyColor::Material0;
+		return true;
+	default:
+		return false;
+	}
+}
+
+EnergyRegenPlan PlanEnergyRegen(
+	int energy,
+	int max_energy,
+	int regen,
+	int drop_energy,
+	int drop_time,
+	int delay_drop,
+	bool has_devices,
+	bool active
+) {
+	EnergyRegenPlan plan;
+	plan.energy = energy;
+	plan.drop_time = drop_time;
+	if (energy >= max_energy) {
+		plan.energy = max_energy;
+		return plan;
+	}
+	plan.energy = energy + regen;
+	if (plan.energy >= max_energy) {
+		plan.energy = max_energy;
+		return plan;
+	}
+	plan.drop_time = drop_time - 1;
+	if (plan.energy < drop_energy && plan.drop_time <= 0) {
+		plan.drop_time = delay_drop;
+		plan.discharge = has_devices;
+		plan.use_last_device = active;
+	}
+	return plan;
+}
+
+bool ShouldUseGluek(int armor, int max_armor) {
+	return armor < max_armor / 2;
 }
 
 FunctionExpiryPlan PlanFunctionExpiry(

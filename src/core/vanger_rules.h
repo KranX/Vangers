@@ -377,6 +377,24 @@ KillerPreparationPlan PlanKillerPreparation(
 	bool mech_killer_status
 );
 
+struct FarmerSeedPlan {
+	int seed = 0;
+	bool stop_harvest = false;
+};
+
+// VangerUnit::ResolveGenerator farmer branch. `seed_sum` is the cycle-specific
+// pipetka/kernoboo amount already collected by the engine; a farmerless world
+// with an exhausted seed pile tops the seed up to MaxSeed, and reaching the
+// cap with a lower previous count stops harvesting outside cycle 0.
+FarmerSeedPlan PlanFarmerSeed(
+	int seed_sum,
+	bool no_farmers,
+	int world_seed,
+	int max_seed,
+	int previous_seed,
+	bool cycle_progress
+);
+
 // uvsVanger::destroy: non-gamer death sets rating 1, escave sleeping and bunch
 // slave shape, then respawns with a random bios and speed roll.
 struct VangerRespawnPlan {

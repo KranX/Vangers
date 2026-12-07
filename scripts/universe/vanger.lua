@@ -637,6 +637,23 @@ function vanger.plan_killer_preparation(bunch_flag, killer_count, sleeping, mech
 	return { eligible = eligible, activate = eligible and mech_killer }
 end
 
+-- VangerUnit::ResolveGenerator farmer seed branch.
+function vanger.plan_farmer_seed(seed_sum, no_farmers, world_seed, max_seed, previous_seed, cycle_progress)
+	assert(math.type(seed_sum) == "integer", "seed_sum must be an integer")
+	assert(type(no_farmers) == "boolean", "no_farmers must be a boolean")
+	assert(math.type(world_seed) == "integer", "world_seed must be an integer")
+	assert(math.type(max_seed) == "integer", "max_seed must be an integer")
+	assert(math.type(previous_seed) == "integer", "previous_seed must be an integer")
+	assert(type(cycle_progress) == "boolean", "cycle_progress must be a boolean")
+	local plan = { seed = seed_sum, stop_harvest = false }
+	if no_farmers and world_seed <= max_seed then
+		plan.seed = max_seed
+	end
+	plan.stop_harvest = plan.seed >= max_seed and
+		previous_seed < max_seed and cycle_progress
+	return plan
+end
+
 -- uvsVanger::destroy respawn constants.
 function vanger.plan_respawn(bios_max, speed_max)
 	assert(math.type(bios_max) == "integer", "bios_max must be an integer")

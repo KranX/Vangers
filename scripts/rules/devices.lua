@@ -1,3 +1,81 @@
+vangers.rules = vangers.rules or {}
+vangers.rules.devices = vangers.rules.devices or {}
+
+vangers.rules.devices.sensor_randomize_action = {
+	charge_weapons = "charge_weapons",
+	discharge_weapons = "discharge_weapons",
+	fill_energy = "fill_energy",
+	empty_energy = "empty_energy",
+	charge_rigs = "charge_rigs",
+	discharge_rigs = "discharge_rigs",
+}
+
+-- RANDOMIZE_UPDATE station roll.
+function vangers.rules.devices.plan_sensor_randomize(roll6)
+	assert(math.type(roll6) == "integer", "roll6 must be an integer")
+	local action = vangers.rules.devices.sensor_randomize_action
+	if roll6 == 0 then
+		return action.charge_weapons
+	elseif roll6 == 1 then
+		return action.discharge_weapons
+	elseif roll6 == 2 then
+		return action.fill_energy
+	elseif roll6 == 3 then
+		return action.empty_energy
+	elseif roll6 == 4 then
+		return action.charge_rigs
+	end
+	return action.discharge_rigs
+end
+
+vangers.rules.devices.sensor_luck_outcome = {
+	none = "none",
+	toggle_door = "toggle_door",
+	disable_sensors = "disable_sensors",
+	open_tiristor = "open_tiristor",
+}
+
+-- Door/tiristor luck check used by the SENSOR touch branch.
+function vangers.rules.devices.plan_sensor_luck(tiristor, luck, roll, ai_cut_luck, door_open)
+	assert(type(tiristor) == "boolean", "tiristor must be a boolean")
+	assert(math.type(luck) == "integer", "luck must be an integer")
+	assert(math.type(roll) == "integer", "roll must be an integer")
+	assert(math.type(ai_cut_luck) == "integer", "ai_cut_luck must be an integer")
+	assert(type(door_open) == "boolean", "door_open must be a boolean")
+	local outcome = vangers.rules.devices.sensor_luck_outcome
+	if luck > 0 then
+		if roll <= ai_cut_luck then
+			if tiristor then
+				return outcome.open_tiristor
+			end
+			return outcome.toggle_door
+		end
+		return outcome.disable_sensors
+	end
+	if luck >= -ai_cut_luck then
+		if tiristor then
+			if door_open then
+				return outcome.none
+			end
+			return outcome.open_tiristor
+		end
+		return outcome.toggle_door
+	end
+	return outcome.none
+end
+
+function vangers.rules.devices.oxygen_checkpoint_ready(checkpoint_data, checkpoint_count)
+	assert(math.type(checkpoint_data) == "integer", "checkpoint_data must be an integer")
+	assert(math.type(checkpoint_count) == "integer", "checkpoint_count must be an integer")
+	return checkpoint_data == checkpoint_count
+end
+
+function vangers.rules.devices.armor_sensor_restore_needed(armor, max_armor)
+	assert(math.type(armor) == "integer", "armor must be an integer")
+	assert(math.type(max_armor) == "integer", "max_armor must be an integer")
+	return armor < max_armor
+end
+
 -- Device install rules extracted from VangerUnit::CheckInDevice and
 -- uvsUnitType::CheckInDevice. The caller maps legacy item/ActInt ids to the
 -- semantic flags accepted here.

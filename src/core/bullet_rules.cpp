@@ -132,6 +132,17 @@ JumpBallQuantPlan PlanJumpBallQuant(
 	return plan;
 }
 
+JumpBallTouchPlan PlanJumpBallTouch(bool beebonation, bool control_mode) {
+	JumpBallTouchPlan plan;
+	if (beebonation) {
+		return plan;
+	}
+	plan.hit = true;
+	plan.control = control_mode;
+	plan.impulse = control_mode;
+	return plan;
+}
+
 BulletTouchPlan PlanBulletVangerTouch(
 	bool beebonation,
 	bool has_owner,

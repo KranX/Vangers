@@ -167,6 +167,41 @@ SignPlayTransition TickSignPlay(
 	int deactive_ticks
 );
 
+enum class SensorRandomizeAction {
+	ChargeWeapons,
+	DischargeWeapons,
+	FillEnergy,
+	EmptyEnergy,
+	ChargeRigs,
+	DischargeRigs,
+};
+
+// RANDOMIZE_UPDATE station roll: RND(6) selects the parameter it changes.
+SensorRandomizeAction PlanSensorRandomize(int roll6);
+
+enum class SensorLuckOutcome {
+	None,
+	ToggleDoor,
+	DisableSensors,
+	OpenTiristor,
+};
+
+// Door/tiristor luck check used by the SENSOR touch branch. `roll` is RND(luck)
+// when luck is positive and zero otherwise; `door_open` is the current mode.
+SensorLuckOutcome PlanSensorLuck(
+	bool tiristor,
+	int luck,
+	int roll,
+	int ai_cut_luck,
+	bool door_open
+);
+
+// OXIGEN_UPDATE checkpoint gate.
+bool OxygenCheckpointReady(int checkpoint_data, int checkpoint_count);
+
+// ARMOR_UPDATE station restores only when armor is below max.
+bool ArmorSensorRestoreNeeded(int armor, int max_armor);
+
 // Legacy trap/explosion area: only positive distances strictly inside the
 // radius are affected.
 bool TrapTriggers(int distance, int radius);

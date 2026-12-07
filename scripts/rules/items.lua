@@ -261,6 +261,18 @@ function vangers.rules.items.inventory_grants_copte(roll_zero, item_here)
 	return roll_zero and item_here
 end
 
+-- VangerUnit::WeaponGenerator attack radius.
+function vangers.rules.items.weapon_attack_range(lifetime, frame_normal, speed)
+	assert(math.type(lifetime) == "integer", "lifetime must be an integer")
+	assert(type(frame_normal) == "number", "frame_normal must be a number")
+	assert(math.type(speed) == "integer", "speed must be an integer")
+	local value = lifetime * frame_normal * speed
+	if value >= 0 then
+		return math.floor(value + 0.5)
+	end
+	return math.ceil(value - 0.5)
+end
+
 -- Legacy rejection sampler over a deterministic roll list. Returns the first
 -- stocked index or -1 when the rolls are exhausted.
 function vangers.rules.items.select_stocked_slot(stocked, rolls)
@@ -296,6 +308,216 @@ function vangers.rules.items.plan_hypnotise_device(amputator, degradator, expire
 		plan.discharge = true
 	end
 	return plan
+end
+
+-- VangerFunctionType::Quant active motion/scale branches.
+function vangers.rules.items.plan_function_active_motion(
+	jesteroid,
+	molerizator,
+	scale_up_id,
+	scale_down_id,
+	beebos_dance,
+	prepassage,
+	active,
+	after_signator_delay,
+	at_signator_start,
+	molerizator_before_dust,
+	molerizator_mole_on,
+	z
+)
+	assert(type(jesteroid) == "boolean", "jesteroid must be a boolean")
+	assert(type(molerizator) == "boolean", "molerizator must be a boolean")
+	assert(type(scale_up_id) == "boolean", "scale_up_id must be a boolean")
+	assert(type(scale_down_id) == "boolean", "scale_down_id must be a boolean")
+	assert(type(beebos_dance) == "boolean", "beebos_dance must be a boolean")
+	assert(type(prepassage) == "boolean", "prepassage must be a boolean")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(after_signator_delay) == "boolean", "after_signator_delay must be a boolean")
+	assert(type(at_signator_start) == "boolean", "at_signator_start must be a boolean")
+	assert(type(molerizator_before_dust) == "boolean", "molerizator_before_dust must be a boolean")
+	assert(type(molerizator_mole_on) == "boolean", "molerizator_mole_on must be a boolean")
+	assert(math.type(z) == "integer", "z must be an integer")
+	local plan = {
+		jesteroid_impulse = false,
+		jesteroid_upward = false,
+		molerizator_hold = false,
+		molerizator_place = false,
+		molerizator_start = false,
+		scale_up = false,
+		scale_down = false,
+		beebos_target = false,
+		prepassage_start = false,
+	}
+	if not active then
+		return plan
+	end
+	if jesteroid and after_signator_delay then
+		plan.jesteroid_impulse = true
+		plan.jesteroid_upward = z < 400
+	end
+	if molerizator then
+		if after_signator_delay then
+			if not molerizator_mole_on then
+				plan.molerizator_hold = true
+				plan.molerizator_place = molerizator_before_dust
+			end
+		elseif at_signator_start then
+			plan.molerizator_start = true
+		end
+	end
+	plan.scale_up = scale_up_id and at_signator_start
+	plan.scale_down = scale_down_id and at_signator_start
+	plan.beebos_target = beebos_dance and at_signator_start
+	plan.prepassage_start = prepassage and at_signator_start
+	return plan
+end
+
+-- VangerFunctionType::Quant active mechanical/visual branches.
+function vangers.rules.items.plan_function_active_mechanics(
+	item_fall,
+	beeb_nation,
+	unvisible,
+	fire_garden,
+	palladium,
+	active,
+	is_active_gamer,
+	at_sky_quake,
+	at_sky_quake_delay,
+	before_sky_quake_delay,
+	at_signator_start,
+	fire_garden_step
+)
+	assert(type(item_fall) == "boolean", "item_fall must be a boolean")
+	assert(type(beeb_nation) == "boolean", "beeb_nation must be a boolean")
+	assert(type(unvisible) == "boolean", "unvisible must be a boolean")
+	assert(type(fire_garden) == "boolean", "fire_garden must be a boolean")
+	assert(type(palladium) == "boolean", "palladium must be a boolean")
+	assert(type(active) == "boolean", "active must be a boolean")
+	assert(type(is_active_gamer) == "boolean", "is_active_gamer must be a boolean")
+	assert(type(at_sky_quake) == "boolean", "at_sky_quake must be a boolean")
+	assert(type(at_sky_quake_delay) == "boolean", "at_sky_quake_delay must be a boolean")
+	assert(type(before_sky_quake_delay) == "boolean", "before_sky_quake_delay must be a boolean")
+	assert(type(at_signator_start) == "boolean", "at_signator_start must be a boolean")
+	assert(type(fire_garden_step) == "boolean", "fire_garden_step must be a boolean")
+	local plan = {
+		item_fall_quake = false,
+		beeb_nation_quake = false,
+		beeb_nation_convert = false,
+		unvisible_quake = false,
+		unvisible_cloak = false,
+		fire_garden_quake = false,
+		fire_garden_spawn = false,
+		palladium_start = false,
+	}
+	if not active then
+		return plan
+	end
+	plan.item_fall_quake = item_fall and is_active_gamer and at_sky_quake
+	if beeb_nation then
+		if at_sky_quake then
+			plan.beeb_nation_quake = is_active_gamer
+		else
+			plan.beeb_nation_convert = at_sky_quake_delay
+		end
+	end
+	if unvisible then
+		if at_sky_quake then
+			plan.unvisible_quake = is_active_gamer
+		else
+			plan.unvisible_cloak = at_sky_quake_delay
+		end
+	end
+	if fire_garden then
+		if before_sky_quake_delay then
+			plan.fire_garden_quake = is_active_gamer and at_sky_quake
+		else
+			plan.fire_garden_spawn = fire_garden_step
+		end
+	end
+	plan.palladium_start = palladium and at_signator_start
+	return plan
+end
+
+vangers.rules.items.beeb_body_color = {
+	green = "green",
+	red = "red",
+	blue = "blue",
+	yellow = "yellow",
+	crimson = "crimson",
+	gray = "gray",
+	rotten = "rotten",
+	material3 = "material3",
+	material1 = "material1",
+	material0 = "material0",
+}
+
+local beeb_colors = {
+	[0] = vangers.rules.items.beeb_body_color.green,
+	[1] = vangers.rules.items.beeb_body_color.red,
+	[2] = vangers.rules.items.beeb_body_color.blue,
+	[3] = vangers.rules.items.beeb_body_color.yellow,
+	[4] = vangers.rules.items.beeb_body_color.crimson,
+	[5] = vangers.rules.items.beeb_body_color.gray,
+	[6] = vangers.rules.items.beeb_body_color.rotten,
+	[7] = vangers.rules.items.beeb_body_color.material3,
+	[8] = vangers.rules.items.beeb_body_color.material1,
+	[9] = vangers.rules.items.beeb_body_color.material0,
+}
+
+-- Beeb-nation conversion color from the mechos color index (0..9).
+function vangers.rules.items.beeb_body_color_from_mechos(color)
+	assert(math.type(color) == "integer", "color must be an integer")
+	return beeb_colors[color]
+end
+
+-- VangerUnit::ItemQuant energy regeneration and drop-device discharge.
+function vangers.rules.items.plan_energy_regen(
+	energy,
+	max_energy,
+	regen,
+	drop_energy,
+	drop_time,
+	delay_drop,
+	has_devices,
+	active
+)
+	assert(math.type(energy) == "integer", "energy must be an integer")
+	assert(math.type(max_energy) == "integer", "max_energy must be an integer")
+	assert(math.type(regen) == "integer", "regen must be an integer")
+	assert(math.type(drop_energy) == "integer", "drop_energy must be an integer")
+	assert(math.type(drop_time) == "integer", "drop_time must be an integer")
+	assert(math.type(delay_drop) == "integer", "delay_drop must be an integer")
+	assert(type(has_devices) == "boolean", "has_devices must be a boolean")
+	assert(type(active) == "boolean", "active must be a boolean")
+	local plan = {
+		energy = energy,
+		drop_time = drop_time,
+		discharge = false,
+		use_last_device = false,
+	}
+	if energy >= max_energy then
+		plan.energy = max_energy
+		return plan
+	end
+	plan.energy = energy + regen
+	if plan.energy >= max_energy then
+		plan.energy = max_energy
+		return plan
+	end
+	plan.drop_time = drop_time - 1
+	if plan.energy < drop_energy and plan.drop_time <= 0 then
+		plan.drop_time = delay_drop
+		plan.discharge = has_devices
+		plan.use_last_device = active
+	end
+	return plan
+end
+
+-- VangerUnit::ItemQuant Gluek use threshold.
+function vangers.rules.items.should_use_gluek(armor, max_armor)
+	assert(math.type(armor) == "integer", "armor must be an integer")
+	assert(math.type(max_armor) == "integer", "max_armor must be an integer")
+	return armor < max_armor // 2
 end
 
 -- VangerFunctionType::Quant expiry: each function id clears its state.
