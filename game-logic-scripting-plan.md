@@ -1528,6 +1528,11 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   MSYS2 UCRT64 `ctest` — 69/69, MSVC/Ninja `ctest` — 69/69, полная сборка
   `vangers` на обеих цепочках.
 
+- [x] Второй пакет из 20 срезов завершён: инвентарь/устройства, jump-ball,
+  tabutask erase/cycle/activation, маршруты, старт и сдача культ-игр, destroy
+  media, race join, обратная совместимость v1 save; MSYS2 UCRT64 `ctest` —
+  69/69, MSVC/Ninja `ctest` — 69/69.
+
 Следующие шаги (не сделано):
 
 - [ ] Новые возможности после 1:1 переноса (ADR-0002): AI-решения и
