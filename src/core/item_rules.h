@@ -27,6 +27,20 @@ int WeaponRate(int power, int wait_time);
 // Legacy LowAmmo latch: true when every occupied gun slot is empty.
 bool AllGunsEmpty(int empty_slots, int occupied_slots);
 
+// GunSlot::Fire/RemoteFire precheck.
+bool CanStartGunFire(bool ready, bool beebonation, bool external_draw);
+
+enum class GunAmmoAction {
+	None,
+	Fire,
+	ReloadPrimary,
+	ReloadSecondary,
+};
+
+// Ammo gate for guns with a primary/secondary ammo device (Speetle) or only a
+// primary one (Crustest). A non-positive ammo count requests a reload.
+GunAmmoAction DecideGunAmmo(int ammo, bool primary_available, bool secondary_available);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_ITEM_RULES_H

@@ -159,7 +159,7 @@ Rules:
 | PLR-03 | Headless damage command | `[x]` | `HeadlessWorld` | `vangers.sim.damage` | `script_headless` | 3 |
 | PLR-04 | Max armor/mech type snapshots | `[x]` | `live_bridge` | `vangers.game` | `script_live_session` | 4 |
 | PLR-05 | Device attach/detach and slot validation | `[~]` | `CheckInDevice`/`CheckOutDevice` | `vangers.items`/commands; `core::CheckDevice*`/`PlanDeviceDetach` + `rules/devices.lua`; legacy pickup/drop lifecycle only, no inventory equip (ADR-0002) | `script_devices_shadow`, live tests | 4/5 |
-| PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `rules/items.lua` | `script_items_shadow` | 2/5 |
+| PLR-06 | Weapon modes, fire and reload commands | `[~]` | `VangerUnit`/`items.cpp` | `core::WeaponRate`/`AllGunsEmpty` + `core::CanStartGunFire`/`DecideGunAmmo` + `rules/items.lua` | `script_items_shadow` | 3/5 |
 | PLR-07 | Energy/oxygen/fuel state and commands | `[x]` | `VangerUnit::Energy/OxigenResource` | `vangers.game.command.set_energy/set_oxygen` | `script_live_session`, `script_live_replay`, `uvs_live_resources` | 5 |
 | PLR-08 | Sensor/trap activation rules | `[x]` | `sensor.cpp` | `core/sensor_rules` trap/door/cyclic/state, elevator-escave/impulse/sign-play/tiristor rules + `scripts/rules/devices.lua` | `script_sensor_shadow` | 5 |
 | PLR-09 | Effect/audio requests from combat | `[~]` | `effect.cpp`, audio | bullet impact effect plans in `core::PlanBulletImpact` + `rules/bullets.lua`; engine effects remain C++ | `script_bullet_shadow` | 3/5 |

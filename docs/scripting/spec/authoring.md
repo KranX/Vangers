@@ -356,7 +356,8 @@ Lua shadow function, then compare them over fixtures before switching gameplay
 to the Lua path. The current examples are:
 
 - `scripts/rules/items.lua` — item stowage, effect timers, hypnotise scale,
-  weapon slot selection, weapon rate and low-ammo latch;
+  weapon slot selection, weapon rate, low-ammo latch, gun fire gate and ammo
+  reload choice;
 - `scripts/rules/mechs.lua` — mech durability;
 - `scripts/rules/bullets.lua` — bullet impact effect requests (water/dust
   particles, crater, fireball, laser explosion);

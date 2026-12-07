@@ -11346,7 +11346,11 @@ void GunSlot::Fire(void) {
 	int rx, ry;
 	StuffObject *l;
 
-	if (GunStatus != GUN_READY || Owner->BeebonationFlag || !(Owner->ExternalDraw))
+	if (!vangers::core::CanStartGunFire(
+			GunStatus == GUN_READY,
+			Owner->BeebonationFlag != 0,
+			Owner->ExternalDraw != 0
+		))
 		return;
 
 	TargetObject = NULL;
@@ -11385,8 +11389,21 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	case ACI_SPEETLE_SYSTEM_LIGHT:
-	case ACI_SPEETLE_SYSTEM_HEAVY:
-		if (ItemData->ActIntBuffer.data1 > 0) {
+	case ACI_SPEETLE_SYSTEM_HEAVY: {
+		bool has_primary = false;
+		bool has_secondary = false;
+		if (ItemData->ActIntBuffer.data1 <= 0) {
+			has_primary = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1) != NULL;
+			if (!has_primary) {
+				has_secondary = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0) != NULL;
+			}
+		}
+		const vangers::core::GunAmmoAction ammo_action = vangers::core::DecideGunAmmo(
+			ItemData->ActIntBuffer.data1,
+			has_primary,
+			has_secondary
+		);
+		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			if (ControlFlag) {
 				p = ActD.Tail;
 				mlen = -1;
@@ -11412,12 +11429,15 @@ void GunSlot::Fire(void) {
 			if (ActD.Active)
 				SOUND_SPEETLE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		} else {
-			l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1);
-			if (!l) {
-				ControlFlag = 0;
-				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0);
-			} else
+			ControlFlag = 0;
+			if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
 				ControlFlag = 1;
+				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1);
+			} else if (ammo_action == vangers::core::GunAmmoAction::ReloadSecondary) {
+				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0);
+			} else {
+				l = NULL;
+			}
 			if (l) {
 				ObjectDestroy(l);
 				ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11428,6 +11448,7 @@ void GunSlot::Fire(void) {
 			};
 		};
 		break;
+	}
 	case ACI_BEEBBANOZA_BLOCKADE:
 		if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE)) {
 			if (aiGetHotBug() > 5) {
@@ -11447,15 +11468,22 @@ void GunSlot::Fire(void) {
 				SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		};
 		break;
-	case ACI_CRUSTEST_CANNON:
-		if (ItemData->ActIntBuffer.data1 > 0) {
+	case ACI_CRUSTEST_CANNON: {
+		const bool has_primary = ItemData->ActIntBuffer.data1 <= 0 &&
+			GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO) != NULL;
+		const vangers::core::GunAmmoAction ammo_action = vangers::core::DecideGunAmmo(
+			ItemData->ActIntBuffer.data1,
+			has_primary,
+			false
+		);
+		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
 			if (NetworkON)
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_CRUSTEST_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
-		} else {
+		} else if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
 			l = GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO);
 			if (l) {
 				ObjectDestroy(l);
@@ -11467,6 +11495,7 @@ void GunSlot::Fire(void) {
 			};
 		};
 		break;
+	}
 	case ACI_TERMINATOR:
 		if (Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) {
 			p = ActD.Tail;
@@ -11598,7 +11627,11 @@ void GunSlot::Fire(void) {
 const int HYPNOTISE_WEAPON_RADIUS = 100;
 
 void GunSlot::RemoteFire(void) {
-	if (GunStatus != GUN_READY || Owner->BeebonationFlag || !(Owner->ExternalDraw))
+	if (!vangers::core::CanStartGunFire(
+			GunStatus == GUN_READY,
+			Owner->BeebonationFlag != 0,
+			Owner->ExternalDraw != 0
+		))
 		return;
 	FireCount++;
 	TargetObject = NULL;

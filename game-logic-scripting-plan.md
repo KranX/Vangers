@@ -1399,6 +1399,9 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::ArrestSucceeds`/`ChooseSellMoveSource` + `rules/economy.lua`:
   арест вора при наличии escave-предмета и совпадения, порядок продажи
   mech-part/artifact; `script_theft_shadow`; списки предметов остаются C++.
+- [x] `core::CanStartGunFire`/`DecideGunAmmo` + `rules/items.lua`: допуск
+  выстрела и выбор primary/secondary ammo для Speetle/Crustest;
+  `script_items_shadow`; projectile/sound/device-мутации остаются C++.
 - [x] `core::DecideJumpColor` + `universe/vanger.lua`: цвет 3 при недоступной
   цветовой стадии и bunch-slave → ranger, кроме gamer slave;
   `script_vanger_shadow`; сам jump остаётся C++.

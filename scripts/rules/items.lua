@@ -82,3 +82,37 @@ function vangers.rules.items.all_guns_empty(empty_slots, occupied_slots)
 	assert(math.type(occupied_slots) == "integer", "occupied_slots must be an integer")
 	return empty_slots == occupied_slots
 end
+
+-- GunSlot::Fire/RemoteFire precheck.
+function vangers.rules.items.can_start_gun_fire(ready, beebonation, external_draw)
+	assert(type(ready) == "boolean", "ready must be a boolean")
+	assert(type(beebonation) == "boolean", "beebonation must be a boolean")
+	assert(type(external_draw) == "boolean", "external_draw must be a boolean")
+	return ready and not beebonation and external_draw
+end
+
+vangers.rules.items.gun_ammo_action = {
+	none = "none",
+	fire = "fire",
+	reload_primary = "reload_primary",
+	reload_secondary = "reload_secondary",
+}
+
+-- Ammo gate for guns with primary/secondary ammo devices. A non-positive ammo
+-- count requests a reload.
+function vangers.rules.items.decide_gun_ammo(ammo, primary_available, secondary_available)
+	assert(math.type(ammo) == "integer", "ammo must be an integer")
+	assert(type(primary_available) == "boolean", "primary_available must be a boolean")
+	assert(type(secondary_available) == "boolean", "secondary_available must be a boolean")
+	local action = vangers.rules.items.gun_ammo_action
+	if ammo > 0 then
+		return action.fire
+	end
+	if primary_available then
+		return action.reload_primary
+	end
+	if secondary_available then
+		return action.reload_secondary
+	end
+	return action.none
+end

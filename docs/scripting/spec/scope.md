@@ -491,6 +491,8 @@ branch, not the desired end state.
 - armor, energy, oxygen and cargo-volume snapshots from the active unit;
 - weapon aggregate rate and the all-slots-empty low-ammo latch shared by
   `core::WeaponRate`/`AllGunsEmpty` and `rules/items.lua`;
+- the gun fire gate and Speetle/Crustest ammo reload selection shared by
+  `core::CanStartGunFire`/`DecideGunAmmo` and `rules/items.lua`;
 - device install/remove preconditions and the `CheckOutDevice` branch plan
   shared by `core::CheckDevicePreconditions`/`CheckDeviceInstall`/
   `PlanDeviceDetach` and `rules/devices.lua`;

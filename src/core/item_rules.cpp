@@ -51,4 +51,21 @@ bool AllGunsEmpty(int empty_slots, int occupied_slots) {
 	return empty_slots == occupied_slots;
 }
 
+bool CanStartGunFire(bool ready, bool beebonation, bool external_draw) {
+	return ready && !beebonation && external_draw;
+}
+
+GunAmmoAction DecideGunAmmo(int ammo, bool primary_available, bool secondary_available) {
+	if (ammo > 0) {
+		return GunAmmoAction::Fire;
+	}
+	if (primary_available) {
+		return GunAmmoAction::ReloadPrimary;
+	}
+	if (secondary_available) {
+		return GunAmmoAction::ReloadSecondary;
+	}
+	return GunAmmoAction::None;
+}
+
 } // namespace vangers::core

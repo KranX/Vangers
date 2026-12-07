@@ -34,6 +34,21 @@ bool Eval(
 	return true;
 }
 
+const char *GunAmmoName(vangers::core::GunAmmoAction action) {
+	using vangers::core::GunAmmoAction;
+	switch (action) {
+	case GunAmmoAction::None:
+		return "none";
+	case GunAmmoAction::Fire:
+		return "fire";
+	case GunAmmoAction::ReloadPrimary:
+		return "reload_primary";
+	case GunAmmoAction::ReloadSecondary:
+		return "reload_secondary";
+	}
+	return "?";
+}
+
 bool Call(vangers::script::ScriptEngine &engine, const std::string &call, std::string *error) {
 	return engine.LoadString(call, "items shadow", error);
 }
@@ -74,7 +89,13 @@ int main() {
 			"function items_weapon_rate(power, wait_time) items_value = "
 			"vangers.rules.items.weapon_rate(power, wait_time) end; "
 			"function items_all_empty(empty_slots, occupied_slots) items_value = "
-			"vangers.rules.items.all_guns_empty(empty_slots, occupied_slots) and 1 or 0 end",
+			"vangers.rules.items.all_guns_empty(empty_slots, occupied_slots) and 1 or 0 end; "
+			"function items_can_fire(ready, beebonation, external_draw) items_value = "
+			"vangers.rules.items.can_start_gun_fire(ready, beebonation, external_draw) "
+			"and 1 or 0 end; "
+			"function items_ammo(ammo, primary_available, secondary_available) "
+			"items_action = vangers.rules.items.decide_gun_ammo("
+			"ammo, primary_available, secondary_available) end",
 			"item wrappers",
 			&error
 		),
@@ -196,6 +217,53 @@ int main() {
 				"all guns empty " + call,
 				std::to_string(actual) + " != " + (expected ? "1" : "0")
 			);
+		}
+	}
+
+	for (int mask = 0; mask < 8; ++mask) {
+		const bool ready = (mask & 1) != 0;
+		const bool beebonation = (mask & 2) != 0;
+		const bool external_draw = (mask & 4) != 0;
+		const bool expected = core::CanStartGunFire(ready, beebonation, external_draw);
+		const std::string call = "items_can_fire(" +
+			std::string(ready ? "true" : "false") + ", " +
+			(beebonation ? "true" : "false") + ", " +
+			(external_draw ? "true" : "false") + ")";
+		if (!engine.LoadString(call, "items can fire", &error)) {
+			Check(false, "call " + call, error);
+			continue;
+		}
+		double actual = 0;
+		if (!Eval(engine, "items_value", &actual, &error)) {
+			continue;
+		}
+		Check((actual != 0.0) == expected, "can start gun fire " + call);
+	}
+
+	for (int ammo : {-1, 0, 1, 5}) {
+		for (int primary = 0; primary < 2; ++primary) {
+			for (int secondary = 0; secondary < 2; ++secondary) {
+				const core::GunAmmoAction expected =
+					core::DecideGunAmmo(ammo, primary != 0, secondary != 0);
+				const std::string call = "items_ammo(" + std::to_string(ammo) + ", " +
+					(primary ? "true" : "false") + ", " +
+					(secondary ? "true" : "false") + ")";
+				if (!engine.LoadString(call, "items ammo", &error)) {
+					Check(false, "call " + call, error);
+					continue;
+				}
+				double actual = 0;
+				if (!Eval(
+						engine,
+						"(items_action == '" + std::string(GunAmmoName(expected)) +
+							"' and 1 or 0)",
+						&actual,
+						&error
+					)) {
+					continue;
+				}
+				Check(actual == 1.0, "gun ammo shadow " + call);
+			}
 		}
 	}
 
