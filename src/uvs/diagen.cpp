@@ -2583,36 +2583,96 @@ void dgRoom::test(void) {
 #endif
 
 // ----------------------------------- DiagenDispatcher ------------------------------------
+static vangers::core::DialogSpecialView MakeSpecialView(dgRoom *room, bool has_variant) {
+	vangers::core::DialogSpecialView view;
+	view.has_room = room != NULL;
+	view.has_variant = has_variant;
+	view.clear_status = ClearStatus != 0;
+	view.room_prefix_p = room != NULL && *room->roomName == 'P';
+	return view;
+}
+
 char *DiagenDispatcher::getQprefix(void) {
-	if (!currentR)
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, varAtom != NULL);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Prefix,
+			view
+		) != vangers::core::DialogSpecialPhrase::Prefix) {
 		return NULL;
-	return varAtom ? NULL : Convert(currentR->prefixQ);
+	}
+	return Convert(currentR->prefixQ);
 }
 char *DiagenDispatcher::getQpostfix(void) {
-	if (!currentR)
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, varAtom != NULL);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Postfix,
+			view
+		) != vangers::core::DialogSpecialPhrase::Postfix) {
 		return NULL;
-	return varAtom ? NULL : Convert(currentR->postfixQ);
+	}
+	return Convert(currentR->postfixQ);
 }
 char *DiagenDispatcher::getQempty(void) {
-	return currentR ? Convert(currentR->seekM("Empty Question")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Empty,
+			view
+		) != vangers::core::DialogSpecialPhrase::Empty) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Empty Question")->tail->data);
 }
 char *DiagenDispatcher::getQend(void) {
-	return currentR ? (!ClearStatus ? currentR->seekM("Empty Molecule")->tail->data : (char *)"")
-					: NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	switch (vangers::core::SelectDialogSpecialPhrase(
+		vangers::core::DialogSpecialRequest::End,
+		view
+	)) {
+	case vangers::core::DialogSpecialPhrase::End:
+		return currentR->seekM("Empty Molecule")->tail->data;
+	case vangers::core::DialogSpecialPhrase::EndEmpty:
+		return (char *)"";
+	default:
+		return NULL;
+	}
 }
 char *DiagenDispatcher::getQblock(void) {
-	return currentR ? Convert(currentR->seekM("Block Molecule")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Block,
+			view
+		) != vangers::core::DialogSpecialPhrase::Block) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Block Molecule")->tail->data);
 }
 char *DiagenDispatcher::getQout(void) {
 	dgMood = 3;
-	return currentR ? Convert(currentR->seekM("Out Molecule")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Out,
+			view
+		) != vangers::core::DialogSpecialPhrase::Out) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Out Molecule")->tail->data);
 }
 char *DiagenDispatcher::getQdead(void) {
-	if (!currentR)
-		return NULL;
-	if (*currentR->roomName == 'P' && isSpummyDeath())
+	vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (view.room_prefix_p) {
+		view.spummy_death = isSpummyDeath() != 0;
+	}
+	switch (vangers::core::SelectDialogSpecialPhrase(
+		vangers::core::DialogSpecialRequest::Dead,
+		view
+	)) {
+	case vangers::core::DialogSpecialPhrase::LastLetter:
 		return Convert(currentR->seekM("Last Letter")->tail->data);
-	return Convert(currentR->seekM("Dead Molecule")->tail->data);
+	case vangers::core::DialogSpecialPhrase::Dead:
+		return Convert(currentR->seekM("Dead Molecule")->tail->data);
+	default:
+		return NULL;
+	}
 }
 
 void DiagenDispatcher::init(void) {

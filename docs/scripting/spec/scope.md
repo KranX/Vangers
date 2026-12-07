@@ -539,7 +539,10 @@ branch, not the desired end state.
   module;
 - dialog phrase variable expansion (`$(Name)`, unknown-name fallback,
   too-long/malformed reporting) shared by `core::ExpandDialogPhrase` and the
-  same Lua module; the concrete variable values remain C++.
+  same Lua module; the concrete variable values remain C++;
+- special dialog phrase selection (prefix/postfix/empty/end/block/out/dead,
+  including spummy last-letter) shared by `core::SelectDialogSpecialPhrase`
+  and the same Lua module.
 
 **Missing:** phrase generation, access/effect evaluation,
 text-data bridge, dialog events/UI, snapshot tests for seed/state, localization

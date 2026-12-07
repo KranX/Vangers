@@ -48,4 +48,31 @@ int FindDialogVariantCode(
 	return 0;
 }
 
+DialogSpecialPhrase
+SelectDialogSpecialPhrase(DialogSpecialRequest request, const DialogSpecialView &view) {
+	if (!view.has_room) {
+		return DialogSpecialPhrase::None;
+	}
+	switch (request) {
+	case DialogSpecialRequest::Prefix:
+		return view.has_variant ? DialogSpecialPhrase::None : DialogSpecialPhrase::Prefix;
+	case DialogSpecialRequest::Postfix:
+		return view.has_variant ? DialogSpecialPhrase::None : DialogSpecialPhrase::Postfix;
+	case DialogSpecialRequest::Empty:
+		return DialogSpecialPhrase::Empty;
+	case DialogSpecialRequest::End:
+		return view.clear_status ? DialogSpecialPhrase::EndEmpty : DialogSpecialPhrase::End;
+	case DialogSpecialRequest::Block:
+		return DialogSpecialPhrase::Block;
+	case DialogSpecialRequest::Out:
+		return DialogSpecialPhrase::Out;
+	case DialogSpecialRequest::Dead:
+		if (view.room_prefix_p && view.spummy_death) {
+			return DialogSpecialPhrase::LastLetter;
+		}
+		return DialogSpecialPhrase::Dead;
+	}
+	return DialogSpecialPhrase::None;
+}
+
 } // namespace vangers::core

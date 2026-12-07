@@ -215,3 +215,68 @@ function diagen.expand_phrase(phrase, values)
 	end
 	return result
 end
+
+diagen.special_request = {
+	prefix = "prefix",
+	postfix = "postfix",
+	empty = "empty",
+	end_phrase = "end",
+	block = "block",
+	out = "out",
+	dead = "dead",
+}
+
+diagen.special_phrase = {
+	none = "none",
+	prefix = "prefix",
+	postfix = "postfix",
+	empty = "empty",
+	end_phrase = "end",
+	end_empty = "end_empty",
+	block = "block",
+	out = "out",
+	dead = "dead",
+	last_letter = "last_letter",
+}
+
+-- DiagenDispatcher special phrase selection. Only `dead` consults the room
+-- prefix and spummy-death flag; callers fetch the selected data key themselves.
+function diagen.select_special_phrase(
+	request,
+	has_room,
+	has_variant,
+	clear_status,
+	room_prefix_p,
+	spummy_death
+)
+	assert(type(request) == "string", "request must be a string")
+	assert(type(has_room) == "boolean", "has_room must be a boolean")
+	assert(type(has_variant) == "boolean", "has_variant must be a boolean")
+	assert(type(clear_status) == "boolean", "clear_status must be a boolean")
+	assert(type(room_prefix_p) == "boolean", "room_prefix_p must be a boolean")
+	assert(type(spummy_death) == "boolean", "spummy_death must be a boolean")
+
+	local phrase = diagen.special_phrase
+	if not has_room then
+		return phrase.none
+	end
+	if request == diagen.special_request.prefix then
+		return has_variant and phrase.none or phrase.prefix
+	elseif request == diagen.special_request.postfix then
+		return has_variant and phrase.none or phrase.postfix
+	elseif request == diagen.special_request.empty then
+		return phrase.empty
+	elseif request == diagen.special_request.end_phrase then
+		return clear_status and phrase.end_empty or phrase.end_phrase
+	elseif request == diagen.special_request.block then
+		return phrase.block
+	elseif request == diagen.special_request.out then
+		return phrase.out
+	elseif request == diagen.special_request.dead then
+		if room_prefix_p and spummy_death then
+			return phrase.last_letter
+		end
+		return phrase.dead
+	end
+	return phrase.none
+end

@@ -207,6 +207,54 @@ void CheckExpansion(
 	Check((too_long != 0.0) == expected.too_long, "diagen expand too long " + call);
 }
 
+const char *SpecialRequestName(vangers::core::DialogSpecialRequest request) {
+	using vangers::core::DialogSpecialRequest;
+	switch (request) {
+	case DialogSpecialRequest::Prefix:
+		return "prefix";
+	case DialogSpecialRequest::Postfix:
+		return "postfix";
+	case DialogSpecialRequest::Empty:
+		return "empty";
+	case DialogSpecialRequest::End:
+		return "end";
+	case DialogSpecialRequest::Block:
+		return "block";
+	case DialogSpecialRequest::Out:
+		return "out";
+	case DialogSpecialRequest::Dead:
+		return "dead";
+	}
+	return "?";
+}
+
+const char *SpecialPhraseName(vangers::core::DialogSpecialPhrase phrase) {
+	using vangers::core::DialogSpecialPhrase;
+	switch (phrase) {
+	case DialogSpecialPhrase::None:
+		return "none";
+	case DialogSpecialPhrase::Prefix:
+		return "prefix";
+	case DialogSpecialPhrase::Postfix:
+		return "postfix";
+	case DialogSpecialPhrase::Empty:
+		return "empty";
+	case DialogSpecialPhrase::End:
+		return "end";
+	case DialogSpecialPhrase::EndEmpty:
+		return "end_empty";
+	case DialogSpecialPhrase::Block:
+		return "block";
+	case DialogSpecialPhrase::Out:
+		return "out";
+	case DialogSpecialPhrase::Dead:
+		return "dead";
+	case DialogSpecialPhrase::LastLetter:
+		return "last_letter";
+	}
+	return "?";
+}
+
 } // namespace
 
 int main() {
@@ -260,7 +308,11 @@ int main() {
 			"diagen_expand_text_ok = (r.text == expected) and 1 or 0 "
 			"diagen_expand_replaced = r.replaced and 1 or 0 "
 			"diagen_expand_malformed = r.malformed and 1 or 0 "
-			"diagen_expand_too_long = r.too_long and 1 or 0 end",
+			"diagen_expand_too_long = r.too_long and 1 or 0 end "
+			"function diagen_special(request, has_room, has_variant, clear_status, "
+			"room_prefix_p, spummy_death) diagen_special_phrase = "
+			"vangers.dialogs.diagen.select_special_phrase(request, has_room, "
+			"has_variant, clear_status, room_prefix_p, spummy_death) end",
 			"diagen wrapper",
 			&error
 		),
@@ -550,6 +602,59 @@ int main() {
 			phrase += tokens[next_random() % 7];
 		}
 		CheckExpansion(engine, phrase, base_values, &error);
+	}
+
+	const core::DialogSpecialRequest special_requests[] = {
+		core::DialogSpecialRequest::Prefix,
+		core::DialogSpecialRequest::Postfix,
+		core::DialogSpecialRequest::Empty,
+		core::DialogSpecialRequest::End,
+		core::DialogSpecialRequest::Block,
+		core::DialogSpecialRequest::Out,
+		core::DialogSpecialRequest::Dead,
+	};
+	for (core::DialogSpecialRequest request : special_requests) {
+		for (int has_room = 0; has_room < 2; ++has_room) {
+			for (int has_variant = 0; has_variant < 2; ++has_variant) {
+				for (int clear_status = 0; clear_status < 2; ++clear_status) {
+					for (int room_prefix_p = 0; room_prefix_p < 2; ++room_prefix_p) {
+						for (int spummy_death = 0; spummy_death < 2; ++spummy_death) {
+							core::DialogSpecialView view;
+							view.has_room = has_room != 0;
+							view.has_variant = has_variant != 0;
+							view.clear_status = clear_status != 0;
+							view.room_prefix_p = room_prefix_p != 0;
+							view.spummy_death = spummy_death != 0;
+							const core::DialogSpecialPhrase expected =
+								core::SelectDialogSpecialPhrase(request, view);
+							const std::string call =
+								"diagen_special('" + std::string(SpecialRequestName(request)) +
+								"', " + (has_room ? "true" : "false") + ", " +
+								(has_variant ? "true" : "false") + ", " +
+								(clear_status ? "true" : "false") + ", " +
+								(room_prefix_p ? "true" : "false") + ", " +
+								(spummy_death ? "true" : "false") + ")";
+							if (!engine.LoadString(call, "diagen special", &error)) {
+								Check(false, "call " + call, error);
+								continue;
+							}
+							double actual = 0;
+							if (!Eval(
+									engine,
+									"(diagen_special_phrase == '" +
+										std::string(SpecialPhraseName(expected)) +
+										"' and 1 or 0)",
+									&actual,
+									&error
+								)) {
+								continue;
+							}
+							Check(actual == 1.0, "special phrase shadow " + call);
+						}
+					}
+				}
+			}
+		}
 	}
 
 	engine.Shutdown();

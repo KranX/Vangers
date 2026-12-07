@@ -207,6 +207,41 @@ DialogPhraseExpansion ExpandDialogPhrase(const std::string &phrase, Lookup looku
 	return result;
 }
 
+// DiagenDispatcher special phrase requests and the selected data key.
+enum class DialogSpecialRequest {
+	Prefix,
+	Postfix,
+	Empty,
+	End,
+	Block,
+	Out,
+	Dead,
+};
+
+enum class DialogSpecialPhrase {
+	None,
+	Prefix,
+	Postfix,
+	Empty,
+	End,
+	EndEmpty,
+	Block,
+	Out,
+	Dead,
+	LastLetter,
+};
+
+struct DialogSpecialView {
+	bool has_room = false;
+	bool has_variant = false;
+	bool clear_status = false;
+	bool room_prefix_p = false;
+	bool spummy_death = false;
+};
+
+DialogSpecialPhrase
+SelectDialogSpecialPhrase(DialogSpecialRequest request, const DialogSpecialView &view);
+
 } // namespace vangers::core
 
 #endif // VANGERS_CORE_DIAGEN_RULES_H
