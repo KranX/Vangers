@@ -1435,4 +1435,18 @@ IF(VANGERS_SCRIPTING)
 			COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_LIST_DIR}/migration_gates.cmake"
 		)
 	ENDIF()
+
+	IF(WIN32 AND TARGET vangers AND
+	   EXISTS "${PROJECT_SOURCE_DIR}/vangers/bin/scripts" AND
+	   EXISTS "${PROJECT_SOURCE_DIR}/vangers/bin/resource")
+		ADD_TEST(
+			NAME ui_harness
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_ui_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-test"
+		)
+		SET_TESTS_PROPERTIES(ui_harness PROPERTIES TIMEOUT 180)
+	ENDIF()
 ENDIF()

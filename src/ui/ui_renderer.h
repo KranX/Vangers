@@ -40,6 +40,18 @@ class LayoutUiRenderer {
 		return status_;
 	}
 
+	// Deterministic hooks for the live UI harness (TEST-13). They bypass OS
+	// input and screenshots so scenarios do not depend on window focus/DPI.
+	bool ActivateForTest(
+		std::string_view action,
+		const script::UiActionPayload &payload,
+		std::string *command,
+		std::string *error
+	);
+	void FocusForTest(int delta);
+	void FrameForTest();
+	std::string DumpForTest() const;
+
   private:
 	bool LoadScreen(std::string_view name, std::string *error);
 	void RebuildFocus();
@@ -55,6 +67,8 @@ class LayoutUiRenderer {
 	void ChangeListSelection(int delta);
 	void RefreshSlots();
 	void DecorateLabels();
+	void CaptureBackground();
+	void RestoreBackground();
 	void Render();
 	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
 	int ScaleX(int value) const;
@@ -75,6 +89,9 @@ class LayoutUiRenderer {
 	int load_slot_ = -1;
 	int last_wheel_ = 0;
 	bool active_ = false;
+	std::vector<unsigned char> background_heights_;
+	std::vector<unsigned char> background_colors_;
+	bool has_background_ = false;
 };
 
 } // namespace vangers::ui

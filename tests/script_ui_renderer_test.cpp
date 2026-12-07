@@ -50,7 +50,7 @@ int main() {
 	const auto *load_game = Find(menu, "load_game");
 	if (load_game != nullptr) {
 		Check(load_game->action == "open_load", "load action", load_game->action);
-		Check(load_game->label == "Load Game", "load label", load_game->label);
+		Check(load_game->label == "LOAD GAME", "load label", load_game->label);
 	}
 
 	UiActionPayload payload;

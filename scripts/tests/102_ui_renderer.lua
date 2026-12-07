@@ -40,10 +40,10 @@ test("renderer resolves text keys through ui/text", function()
 	for _, widget in ipairs(model.widgets) do
 		labels[widget.id] = widget.label
 	end
-	expect_equal(labels.new_game, "New Game")
-	expect_equal(labels.load_game, "Load Game")
-	expect_equal(labels.settings, "Options")
-	expect_equal(labels.quit, "Exit")
+	expect_equal(labels.new_game, "NEW GAME")
+	expect_equal(labels.load_game, "LOAD GAME")
+	expect_equal(labels.settings, "OPTIONS")
+	expect_equal(labels.quit, "EXIT")
 end)
 
 test("renderer maps main-menu entries to legacy screens", function()

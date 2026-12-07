@@ -59,6 +59,7 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "uvs/univang.h"
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
+#	include "ui/ui_test.h"
 #	include "uvs/live_bridge.h"
 #endif
 
@@ -86,6 +87,7 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "palette.h"
 #include "sound/hsound.h"
 
+#include <cstdlib>
 #include <memory>
 
 #if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
@@ -727,6 +729,28 @@ void MainMenuRTO::Init(int id) {
 		if (!layout_ui->Start(&ui_error)) {
 			std::cerr << "layout UI disabled: " << ui_error << '\n';
 			layout_ui.reset();
+		}
+	}
+	{
+		vangers::ui::UiTestHarness harness;
+		if (harness.Enabled()) {
+			if (!layout_ui) {
+				std::cerr << "UI test requires --scripting=on and a working layout UI\n";
+				std::exit(1);
+			}
+#ifdef ISCREEN
+			// The harness runs before the palette-transform RTO; apply the
+			// menu palette now so screenshots are not captured mid-fade.
+			if (iscrPal != nullptr) {
+				XGR_SetPal(iscrPal, 0, 255);
+			}
+#endif
+			std::string test_error;
+			if (!harness.Run(*layout_ui, &test_error)) {
+				std::cerr << "UI test failed: " << test_error << '\n';
+				std::exit(1);
+			}
+			std::exit(0);
 		}
 	}
 #endif

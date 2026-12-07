@@ -7,9 +7,9 @@ and what remains in C++".
 Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the layout UI renderer, MSYS2 UCRT64 and
-MSVC/Ninja both pass the full `ctest` suite (85/85). Snapshot:
-189 done / 3 partial / 7 planned / 11 out feature rows, plus 8 `MIG-*`
+Latest verification: after the live UI harness, MSYS2 UCRT64 and MSVC/Ninja
+both pass the full `ctest` suite (86/86). Snapshot:
+189 done / 4 partial / 6 planned / 11 out feature rows, plus 8 `MIG-*`
 inventory rows.
 
 ## How to read and update this checklist
@@ -290,7 +290,7 @@ Rules:
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
-| TEST-13 | Live UI harness and golden screenshots | `[ ]` | manual window capture, injected mouse/keyboard, no reference store | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` live smoke | 6/7 |
+| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` compares main-menu/options goldens and checks the load menu model; Russian goldens and the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (main menu, options, load menu model) | 6/7 |
 
 ## Q. Out of scope
 
@@ -371,12 +371,12 @@ C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **189 done**, **3 partial**, **7
+At the snapshot date the feature table has **189 done**, **4 partial**, **6
 planned** and **11 out-of-scope** rows (210 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 85/85;
+Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 86/86;
 the desktop CI matrix is green at `e9027095`. Android/Emscripten smoke is still
 not set up.
 
@@ -405,16 +405,17 @@ transport and platform CI remain open.
   live hot reload, live snapshots, item/mech trade, stage/restock/assort,
   movement/order and item/device/weapon commands, live replay hashes, script/
   RNG save-load, timer/subscription persistence, replay metadata, perf/tests;
-- **partial:** layout UI renderer (`INT-09`) — main menu is live from
-  Lua/TOML with the original heightmap/font look; other screens and selection
-  animation still need porting; cross-platform smoke (`TEST-09`) and CI matrix
+- **partial:** layout UI renderer (`INT-09`) — main menu/options/save slots are
+  live from Lua/TOML with the original heightmap/font look; other screens and
+  selection animation still need porting; live UI harness (`TEST-13`) — main
+  menu/options goldens and load-menu model checks exist, Russian goldens and
+  remaining screens pending; cross-platform smoke (`TEST-09`) and CI matrix
   (`GATE-09`) — Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
   on server choice; bilingual layout text (`UI-15`) — EN/RU catalogs, `lang()`
-  and CP866 conversion; live UI harness/golden screenshots (`TEST-13`);
-  UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) — blocked on the
-  remaining `INT-09` screens;
+  and CP866 conversion; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
+  blocked on the remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   the layout UI renderer covers the main menu; remaining screens and network

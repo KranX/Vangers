@@ -1,5 +1,6 @@
 #include "ui_renderer.h"
 
+#include "global.h"
 #include "xtcore.h"
 #include "xgraph.h"
 
@@ -7,13 +8,16 @@
 #include "iscreen/ikeys.h"
 #include "iscreen/iscreen.h"
 #include "iscreen/iscreen_options.h"
+#include "iscreen/ivmap.h"
 #include "script/live_session.h"
 #include "uvs/live_bridge.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
+#include <sstream>
 #include <utility>
 
 void put_map(int x, int y, int sx, int sy);
@@ -41,6 +45,7 @@ void i_terrPutStr(
 	int terr
 );
 int iStrLen(unsigned char *p, int f, int space);
+void iregRender(int x0, int y0, int x1, int y1);
 
 namespace vangers::ui {
 namespace {
@@ -88,6 +93,13 @@ bool LayoutUiRenderer::Start(std::string *error) {
 		return false;
 	}
 	engine_ = &session->Engine();
+	if (ivMap != nullptr) {
+		// iQuantFirst draws the legacy menu into the heightmap. Reload the
+		// original terrain lines so every layout screen starts from the same
+		// background and old labels cannot leak into the next screen.
+		ivMap->accept(0, 599);
+		CaptureBackground();
+	}
 	if (!LoadScreen("main_menu", error)) {
 		engine_ = nullptr;
 		return false;
@@ -110,6 +122,9 @@ void LayoutUiRenderer::Stop() {
 	pending_command_.clear();
 	load_slot_ = -1;
 	last_wheel_ = 0;
+	background_heights_.clear();
+	background_colors_.clear();
+	has_background_ = false;
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
@@ -536,7 +551,54 @@ int LayoutUiRenderer::LogicalY(int value) const {
 	return std::max(0, std::min(screen_.height - 1, logical));
 }
 
+void LayoutUiRenderer::CaptureBackground() {
+	constexpr int rows = 600;
+	background_heights_.assign(static_cast<std::size_t>(rows) * H2_SIZE, 0);
+	background_colors_.assign(static_cast<std::size_t>(rows) * H_SIZE, 0);
+	for (int y = 0; y < rows; ++y) {
+		if (ivMap->lineT[y] != nullptr) {
+			std::memcpy(
+				&background_heights_[static_cast<std::size_t>(y) * H2_SIZE],
+				ivMap->lineT[y],
+				H2_SIZE
+			);
+		}
+		if (ivMap->lineTcolor[y] != nullptr) {
+			std::memcpy(
+				&background_colors_[static_cast<std::size_t>(y) * H_SIZE],
+				ivMap->lineTcolor[y],
+				H_SIZE
+			);
+		}
+	}
+	has_background_ = true;
+}
+
+void LayoutUiRenderer::RestoreBackground() {
+	if (!has_background_ || ivMap == nullptr) {
+		return;
+	}
+	constexpr int rows = 600;
+	for (int y = 0; y < rows; ++y) {
+		if (ivMap->lineT[y] != nullptr) {
+			std::memcpy(
+				ivMap->lineT[y],
+				&background_heights_[static_cast<std::size_t>(y) * H2_SIZE],
+				H2_SIZE
+			);
+		}
+		if (ivMap->lineTcolor[y] != nullptr) {
+			std::memcpy(
+				ivMap->lineTcolor[y],
+				&background_colors_[static_cast<std::size_t>(y) * H_SIZE],
+				H_SIZE
+			);
+		}
+	}
+}
+
 void LayoutUiRenderer::Render() {
+	RestoreBackground();
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
 	// the first operation means Lua/TOML only place widgets over the existing
 	// C++ renderer; they never replace the terrain rendering itself.
@@ -625,6 +687,12 @@ void LayoutUiRenderer::Render() {
 		}
 	}
 
+	// i_terrPutStr writes heights into ivMap->lineT. Rebuild the color lines for
+	// the whole visible map and copy them to the 8-bit screen buffer, so this
+	// frame shows the new labels instead of the previous screen.
+	iregRender(0, 0, I_RES_X, I_RES_Y);
+	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+
 	if (!status_.empty()) {
 		iPutStr(
 			ScaleX(24),
@@ -703,6 +771,65 @@ void LayoutUiRenderer::RenderList(
 			widget.terrain >= 0 ? widget.terrain : 2
 		);
 	}
+}
+
+bool LayoutUiRenderer::ActivateForTest(
+	std::string_view action,
+	const script::UiActionPayload &payload,
+	std::string *command,
+	std::string *error
+) {
+	if (!active_) {
+		if (error != nullptr) {
+			*error = "layout UI is not active";
+		}
+		return false;
+	}
+	status_.clear();
+	ActivateAction(action, payload);
+	if (!status_.empty()) {
+		if (error != nullptr) {
+			*error = status_;
+		}
+		return false;
+	}
+	if (command != nullptr) {
+		*command = pending_command_;
+	}
+	pending_command_.clear();
+	return true;
+}
+
+void LayoutUiRenderer::FocusForTest(int delta) {
+	FocusNext(delta);
+}
+
+void LayoutUiRenderer::FrameForTest() {
+	Render();
+}
+
+std::string LayoutUiRenderer::DumpForTest() const {
+	std::ostringstream out;
+	out << "screen=" << screen_.name << '\n';
+	out << "focus=" << focused_ << '\n';
+	out << "list_index=" << list_index_ << '\n';
+	out << "status=" << status_ << '\n';
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		const int font = widget.font >= 0 ? widget.font : 1;
+		const int space = widget.space >= 0 ? widget.space : 5;
+		const int width = iStrLen(
+			reinterpret_cast<unsigned char *>(
+				const_cast<char *>(widget.label.c_str())
+			),
+			font,
+			space
+		);
+		out << "widget=" << widget.id << ',' << widget.kind << ',' << widget.x
+			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
+			<< widget.label << ',' << widget.action << ",font=" << font
+			<< ",width=" << width << '\n';
+	}
+	return out.str();
 }
 
 bool LayoutUiRenderer::Quant(std::string *command, std::string *error) {

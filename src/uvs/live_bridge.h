@@ -7,6 +7,10 @@
 struct uvsVanger;
 struct XStream;
 
+namespace vangers::script {
+class LiveScriptSession;
+}
+
 // Unit state copied from the live ActionDispatcher once per live tick. The
 // values are raw legacy integers; armor and energy use the fixed-point scale of
 // VangerUnit. Actors without an active unit have has_unit == false and zero
@@ -30,6 +34,15 @@ struct uvsLiveUnitState {
 // runs one script frame.
 bool uvsLiveScriptingStart();
 void uvsLiveScriptingTick(std::uint64_t tick);
+
+// Null before Start or when live scripting is disabled. The layout renderer
+// uses it for Lua-backed UI models/actions; gameplay code keeps using the
+// higher-level hooks above.
+vangers::script::LiveScriptSession *uvsLiveScriptingSession();
+
+// True when the live session is running, scripting is in On mode and the
+// layout UI renderer is enabled. The menu falls back to legacy otherwise.
+bool uvsLiveUiRendererEnabled();
 
 // Appends/reads the optional live script registry blob at the end of a save
 // stream. Old saves without the blob load normally; a load defers the state

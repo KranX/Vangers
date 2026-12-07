@@ -173,7 +173,8 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "align_offs", &widget->align_offs);
 	GetInteger(state, index, "row_height", &widget->row_height);
 	if (!GetBoolean(state, index, "focusable", &widget->focusable)) {
-		widget->focusable = true;
+		widget->focusable = widget->kind == "button" || widget->kind == "list" ||
+			widget->kind == "input";
 	}
 	if (!GetBoolean(state, index, "visible", &widget->visible)) {
 		widget->visible = true;

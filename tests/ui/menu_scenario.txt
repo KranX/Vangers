@@ -1,0 +1,21 @@
+# Deterministic live UI scenario (TEST-13).
+# Paths use ${OUT}, substituted from VANGERS_UI_TEST_OUT.
+wait 2
+screenshot ${OUT}/main_menu.bmp
+dump ${OUT}/main_menu.txt
+focus 1
+dump ${OUT}/main_menu_focus.txt
+activate settings
+wait 1
+screenshot ${OUT}/options.bmp
+dump ${OUT}/options.txt
+activate back
+wait 1
+activate open_load
+wait 1
+screenshot ${OUT}/load_menu.bmp
+dump ${OUT}/load_menu.txt
+activate back
+wait 1
+activate quit
+quit

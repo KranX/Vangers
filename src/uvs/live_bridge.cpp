@@ -480,6 +480,15 @@ bool uvsLiveScriptingStart() {
 	return session != nullptr;
 }
 
+vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
+	return session.get();
+}
+
+bool uvsLiveUiRendererEnabled() {
+	return !disabled && session != nullptr && ScriptingConfig().ui_renderer &&
+		ScriptingConfig().mode == vangers::core::ScriptingMode::On;
+}
+
 void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (disabled || !LiveScriptingEnabled()) {
 		return;

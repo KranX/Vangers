@@ -83,6 +83,7 @@ SET(vangers_SRCS
 	terra/splay.cpp
 	terra/vmap.cpp #ASM
 	ui/ui_renderer.cpp
+	ui/ui_test.cpp
 	units/effect.cpp
 	units/hobj.cpp
 	units/live_intents.cpp

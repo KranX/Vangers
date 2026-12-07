@@ -59,6 +59,29 @@ the original art and behavior until the corresponding layout is migrated.
 - `tests/script_ui_renderer_test.cpp` — model/action/navigation.
 - `scripts/tests/102_ui_renderer.lua` — Lua model, text and action contracts.
 
+## Live harness (TEST-13)
+
+```text
+vangers -skipintro --scripting=on --ui-renderer=on \
+  --ui-test=tests/ui/menu_scenario.txt
+```
+
+The scenario is line based:
+
+- `wait <frames>` — render deterministic frames without input;
+- `activate <action> [key=value ...]` — call `vangers.ui.renderer.activate`;
+- `focus <delta>` — move the layout focus;
+- `screenshot <path>` — save the 800×600 indexed screen buffer as BMP; `${OUT}`
+  expands from `VANGERS_UI_TEST_OUT`;
+- `dump <path>` — write the active screen, focus, list index, status and widget
+  model;
+- `quit`.
+
+`tests/ui/run_ui_harness.ps1` stages the project `scripts` directory against
+`vangers/bin`, runs the scenario and compares the main-menu/options BMPs with
+`tests/ui/golden/*.png`. The `ui_harness` CTest is registered on Windows when
+the runtime resource directory is present.
+
 ## Known gaps
 
 - Only the main menu, options and save-slot list consume live layouts. Shop,
@@ -68,6 +91,6 @@ the original art and behavior until the corresponding layout is migrated.
   smooth/rise/hide sequence is not driven by the layout yet.
 - The layout text catalog is English-only. Russian needs `text_ru`, `lang()`
   selection, UTF-8→CP866 conversion and EN/RU centering checks (`UI-15`).
-- Mouse coordinate conversion is implemented for the scaled 800×600 source but
-  still needs a deterministic live harness and golden screenshots (`TEST-13`).
+- The harness exercises named actions and the screen model; the OS mouse
+  coordinate path (`Hover`/`HandleClick`) still needs target coverage.
 - `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

@@ -8,12 +8,12 @@ local text = vangers.text
 
 local catalog = text.new("en", {
 	["menu.title"] = "VANGERS",
-	["menu.new_game"] = "New Game",
-	["menu.load_game"] = "Load Game",
-	["menu.settings"] = "Options",
-	["menu.multiplayer"] = "Multiplayer",
-	["menu.credits"] = "Credits",
-	["menu.quit"] = "Exit",
+	["menu.new_game"] = "NEW GAME",
+	["menu.load_game"] = "LOAD GAME",
+	["menu.settings"] = "OPTIONS",
+	["menu.multiplayer"] = "MULTIPLAYER",
+	["menu.credits"] = "CREDITS",
+	["menu.quit"] = "EXIT",
 
 	["load.title"] = "Load Game",
 	["load.slots"] = "Slots",
