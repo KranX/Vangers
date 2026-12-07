@@ -1,4 +1,5 @@
 #include "core/bunch_rules.h"
+#include "core/quest_rules.h"
 #include "core/universe.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
@@ -151,7 +152,20 @@ int main() {
 			"vangers.universe.bunch.race_start_goods_count(no_goods, configured) end; "
 			"function bunch_race_lottery(luck, add_luck, roll, goods) "
 			"bunch_race_lottery_ok = vangers.universe.bunch.race_start_lottery_wins("
-			"luck, add_luck, roll, goods) and 1 or 0 end",
+			"luck, add_luck, roll, goods) and 1 or 0 end; "
+			"function bunch_cult_wait(escave, spot) bunch_cult_ok = "
+			"vangers.universe.bunch.can_receive_cult_goods(escave, spot) "
+			"and 1 or 0 end; "
+			"function bunch_harvest_delivery(matches, count) "
+			"local p = vangers.universe.bunch.plan_harvest_delivery(matches, count) "
+			"bunch_delivery_accept = p.accept and 1 or 0 "
+			"bunch_delivery_reward = p.reward end; "
+			"function bunch_race_delivery(matches, goods, end_count, after) "
+			"local p = vangers.universe.bunch.plan_race_delivery("
+			"matches, goods, end_count, after) "
+			"bunch_delivery_counted = p.counted and 1 or 0 "
+			"bunch_delivery_refund = p.refund and 1 or 0 "
+			"bunch_delivery_reward = p.reward end",
 			"bunch wrappers",
 			&error
 		),
@@ -945,6 +959,83 @@ int main() {
 					if (Eval(engine, "bunch_race_lottery_ok", &actual, &error)) {
 						Check((actual != 0.0) == expected, "race lottery shadow " + call);
 					}
+				}
+			}
+		}
+	}
+
+	for (int escave = 0; escave < 2; ++escave) {
+		for (int spot = 0; spot < 2; ++spot) {
+			const bool expected =
+				core::CanReceiveCultGoods(escave != 0, spot != 0);
+			const std::string call = "bunch_cult_wait(" +
+				std::string(escave ? "true" : "false") + ", " +
+				std::string(spot ? "true" : "false") + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "bunch_cult_ok", &actual, &error)) {
+				Check((actual != 0.0) == expected, "cult goods shadow " + call);
+			}
+		}
+	}
+
+	for (int matches = 0; matches < 2; ++matches) {
+		for (int count : {-1, 0, 1, 5}) {
+			const core::HarvestDeliveryPlan expected =
+				core::PlanHarvestDelivery(matches != 0, count);
+			const std::string call = "bunch_harvest_delivery(" +
+				std::string(matches ? "true" : "false") + ", " +
+				std::to_string(count) + ")";
+			if (!Call(engine, call, &error)) {
+				continue;
+			}
+			double accept = 0;
+			double reward = 0;
+			if (!Eval(engine, "bunch_delivery_accept", &accept, &error) ||
+				!Eval(engine, "bunch_delivery_reward", &reward, &error)) {
+				continue;
+			}
+			Check(
+				(accept != 0.0) == expected.accept && reward == expected.reward,
+				"harvest delivery shadow " + call
+			);
+		}
+	}
+
+	for (int matches = 0; matches < 2; ++matches) {
+		for (int goods = 0; goods < 2; ++goods) {
+			for (int end_count : {0, 1, 3}) {
+				for (int after = 0; after < 2; ++after) {
+					const core::RaceDeliveryPlan expected = core::PlanRaceDelivery(
+						matches != 0,
+						goods != 0,
+						end_count,
+						after != 0
+					);
+					const std::string call = "bunch_race_delivery(" +
+						std::string(matches ? "true" : "false") + ", " +
+						std::string(goods ? "true" : "false") + ", " +
+						std::to_string(end_count) + ", " +
+						std::string(after ? "true" : "false") + ")";
+					if (!Call(engine, call, &error)) {
+						continue;
+					}
+					double counted = 0;
+					double refund = 0;
+					double reward = 0;
+					if (!Eval(engine, "bunch_delivery_counted", &counted, &error) ||
+						!Eval(engine, "bunch_delivery_refund", &refund, &error) ||
+						!Eval(engine, "bunch_delivery_reward", &reward, &error)) {
+						continue;
+					}
+					Check(
+						(counted != 0.0) == expected.counted &&
+							(refund != 0.0) == expected.refund &&
+							reward == expected.reward,
+						"race delivery shadow " + call
+					);
 				}
 			}
 		}

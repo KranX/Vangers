@@ -60,7 +60,8 @@ Terminator/BEEBBANOZA gates, gun-device timers, nearest-target scan,
 destroy-phase effect intents, exit destinations, cirt delivery, dialog command
 effects, shop import/passenger target rules, inventory/device visuals, jump-ball
 intents, tabutask erase/cycle/activation rules, race/harvest start plans,
-route planning, emu tick gates, sensor/door shadow
+route planning, stocked-slot sampling, delivery/cult-goods rules, legacy v1
+save bundles, emu tick gates, sensor/door shadow
 rules, dialog answer/variant/cell selection, ACCESS composition, grid flow,
 phrase expansion, special phrase selection and seeded dialog snapshots, live
 trade-rule shadow and live state hash replay. They do not

@@ -47,6 +47,30 @@ int AdjustTabuTaskLuck(int luck, int task_luck, bool good);
 // Packs the tabutask status into the high word of the ActInt parameter.
 int MarkTabuTask(int param2, int status);
 
+struct HarvestDeliveryPlan {
+	bool accept = false;
+	int reward = 0;
+};
+
+// uvsBunch::bring_harvest_GOODS: matching end town with at least one goods
+// item appends the score and awards the harvest reward.
+HarvestDeliveryPlan PlanHarvestDelivery(bool town_matches, int goods_count);
+
+struct RaceDeliveryPlan {
+	bool counted = false;
+	bool refund = false;
+	int reward = 0;
+};
+
+// uvsBunch::bring_race_GOODS: every accepted delivery increments the result;
+// the refund branch additionally needs a remaining end-goods item.
+RaceDeliveryPlan PlanRaceDelivery(
+	bool town_matches,
+	bool has_goods,
+	int goods_end_count,
+	bool item_after_scan
+);
+
 // Harvest delivery counts the base goods plus five points per matching
 // special item.
 int HarvestGoodsCount(int base_count, int special_count);

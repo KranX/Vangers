@@ -1454,6 +1454,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
 - [x] `core::PlanHarvestStart`/`PlanRaceStartBranch`/`RaceStartGoodsCount`/
   `RaceStartLotteryWins` + `universe/bunch.lua`: старт harvest/race;
   `script_bunch_shadow`.
+- [x] `core::SelectStockedSlot` + `rules/items.lua`: rejection-выбор товара;
+  `script_items_shadow`.
+- [x] `core::CanReceiveCultGoods`/`PlanHarvestDelivery`/`PlanRaceDelivery` +
+  `universe/bunch.lua`: выдача и сдача культ-товаров; `script_bunch_shadow`.
+- [x] `script_headless_save`: загрузка старого v1 bundle без optional-секций;
+  проверка обратной совместимости.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

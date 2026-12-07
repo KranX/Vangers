@@ -2092,10 +2092,11 @@ void uvsVanger::addInventory(void) {
 		}
 	}
 
-	i = RND(6);
-	while (!ItemHere[i]) {
-		i = RND(6);
-	}
+	i = vangers::core::SelectStockedSlot(
+		[](int count) { return RND(count); },
+		6,
+		[ItemHere](int index) { return ItemHere[index] != 0; }
+	);
 	pi = new uvsItem(i);
 
 	if (!addItem(pi)) {
@@ -2105,10 +2106,11 @@ void uvsVanger::addInventory(void) {
 	}
 
 	if (!ItemHere[UVS_ITEM_TYPE::TERMINATOR]) {
-		i = RND(6);
-		while (!ItemHere[i]) {
-			i = RND(6);
-		}
+		i = vangers::core::SelectStockedSlot(
+			[](int count) { return RND(count); },
+			6,
+			[ItemHere](int index) { return ItemHere[index] != 0; }
+		);
 		pi = new uvsItem(i);
 	} else {
 		pi = new uvsItem(UVS_ITEM_TYPE::TERMINATOR);
@@ -3831,8 +3833,10 @@ int uvsBunch::addGOODS_any(uvsCultGame *pg) {
 	uvsElement *e = ETail;
 	while (e) {
 		if (((uvsVanger *)e)->type == UVS_OBJECT::VANGER &&
-			(((uvsVanger *)e)->status == UVS_VANGER_STATUS::ESCAVE_WAITING ||
-				((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING)) {
+			vangers::core::CanReceiveCultGoods(
+				((uvsVanger *)e)->status == UVS_VANGER_STATUS::ESCAVE_WAITING,
+				((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING
+			)) {
 #ifdef _ROAD_
 			if (((uvsVanger *)e)->shape != UVS_VANGER_SHAPE::GAMER) {
 #endif
@@ -5658,14 +5662,16 @@ int uvsBunch::bring_harvest_GOODS(char *Pname, listElem *&pe) {
 		}
 
 		//  поставить обработчик присвоения места
-		if (count) {
+		const vangers::core::HarvestDeliveryPlan delivery =
+			vangers::core::PlanHarvestDelivery(GoodsType != -1, count);
+		if (delivery.accept) {
 			pg->score[pg->total++] = count;
 
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\t in " < nn < " finished with " <= count < " corns  <- any vanger \n";
 #endif
-			return vangers::core::HarvestReward(count);
+			return delivery.reward;
 		}
 	}
 	return 0;
@@ -5676,14 +5682,25 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 	uvsCultGame *pg = cycleTable[currentStage].Pgame;
 	uvsItem *pi;
 
-	if ((pg->typeTownEnd == UVS_TOWN::ESCAVE &&
+	const bool town_matches =
+		(pg->typeTownEnd == UVS_TOWN::ESCAVE &&
 			!strcmp(nn = ((uvsEscave *)(pg->townEnd))->name, Pname)) ||
 		(pg->typeTownEnd == UVS_TOWN::SPOT &&
-			!strcmp(nn = ((uvsSpot *)(pg->townEnd))->name, Pname))) {
+			!strcmp(nn = ((uvsSpot *)(pg->townEnd))->name, Pname));
+	if (town_matches) {
 		pi = GetItem(pe, pg->GoodsTypeEnd, 0);
+		const bool has_goods = pi != NULL;
 
-		if (pi) {
-			pg->result++;
+		if (has_goods) {
+			const vangers::core::RaceDeliveryPlan plan =
+				vangers::core::PlanRaceDelivery(
+					town_matches,
+					has_goods,
+					pg->GoodsEndCount,
+					false
+				);
+			if (plan.counted)
+				pg->result++;
 
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
@@ -5697,9 +5714,16 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 			pi = GetItem(pe, pg->GoodsTypeEnd, 0);
 		}
 
-		if (pg->GoodsEndCount && pi) {
+		const vangers::core::RaceDeliveryPlan plan =
+			vangers::core::PlanRaceDelivery(
+				town_matches,
+				has_goods,
+				pg->GoodsEndCount,
+				pi != NULL
+			);
+		if (plan.refund) {
 			pg->GoodsEndCount--;
-			return vangers::core::HarvestReward(pg->GoodsEndCount + 1);
+			return plan.reward;
 		}
 #ifdef STAND_REPORT
 		else if (pi)

@@ -355,6 +355,30 @@ TabutaskErasePlan PlanTabutaskErase(
 	return plan;
 }
 
+HarvestDeliveryPlan PlanHarvestDelivery(bool town_matches, int goods_count) {
+	HarvestDeliveryPlan plan;
+	plan.accept = town_matches && goods_count > 0;
+	if (plan.accept) {
+		plan.reward = HarvestReward(goods_count);
+	}
+	return plan;
+}
+
+RaceDeliveryPlan PlanRaceDelivery(
+	bool town_matches,
+	bool has_goods,
+	int goods_end_count,
+	bool item_after_scan
+) {
+	RaceDeliveryPlan plan;
+	plan.counted = town_matches && has_goods;
+	plan.refund = town_matches && goods_end_count != 0 && item_after_scan;
+	if (plan.refund) {
+		plan.reward = HarvestReward(goods_end_count);
+	}
+	return plan;
+}
+
 TabutaskActivationPlan PlanTabutaskActivation(
 	TabutaskEraseWork work,
 	bool in_escave

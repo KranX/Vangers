@@ -125,6 +125,10 @@ int AddCirtToStages(
 	return total;
 }
 
+bool CanReceiveCultGoods(bool awaiting_escave, bool awaiting_spot) {
+	return awaiting_escave || awaiting_spot;
+}
+
 HarvestStartPlan PlanHarvestStart(bool gamer_wait_game, bool already_end) {
 	HarvestStartPlan plan;
 	plan.end_harvest = gamer_wait_game && !already_end;

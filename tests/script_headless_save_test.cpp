@@ -23,6 +23,29 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	std::cerr << '\n';
 }
 
+std::uint32_t ReadU32(const std::string &data, std::size_t *offset) {
+	std::uint32_t value = 0;
+	for (int i = 0; i < 4; ++i) {
+		value |= static_cast<std::uint32_t>(
+					 static_cast<unsigned char>(data[*offset + static_cast<std::size_t>(i)])
+				 )
+				 << (8 * i);
+	}
+	*offset += 4;
+	return value;
+}
+
+// Legacy v1 bundles may stop after the RNG section; runtime and replay
+// metadata were added later.
+std::string StripOptionalSections(const std::string &bundle) {
+	std::size_t offset = 8;
+	for (int section = 0; section < 3; ++section) {
+		const std::uint32_t size = ReadU32(bundle, &offset);
+		offset += size;
+	}
+	return bundle.substr(0, offset);
+}
+
 void RunTicks(
 	vangers::script::HeadlessWorld &world,
 	vangers::script::LuaGameplayHooks &hooks,
@@ -141,6 +164,19 @@ int main() {
 	error.clear();
 	Check(!LoadHeadlessState(world_c, engine_c, "not a bundle", &error), "bad bundle fails");
 	Check(!error.empty(), "bad bundle error", error);
+
+	// Old v1 bundles without the optional runtime/replay sections still load.
+	error.clear();
+	const std::string legacy_bundle = StripOptionalSections(bundle_a);
+	Check(
+		legacy_bundle.size() < bundle_a.size(),
+		"legacy bundle omits optional sections"
+	);
+	Check(
+		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error),
+		"legacy v1 bundle loads",
+		error
+	);
 
 	delete hooks_a;
 	delete host_a;

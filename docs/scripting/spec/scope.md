@@ -377,9 +377,11 @@ branch, not the desired end state.
   `travel` and asynchronous `order_move`/`order_enter_town`/`order_travel`;
 - live snapshots of world/town, bunch stage and shop stock, and a bunch-stage
   command;
-- race-start branch/goods/luck and harvest-start score rules shared by
-  `core::PlanRaceStartBranch`/`RaceStartGoodsCount`/`RaceStartLotteryWins`/
-  `PlanHarvestStart` and `scripts/universe/bunch.lua`;
+- race-start branch/goods/luck, harvest-start score, cult-goods waiting and
+  harvest/race delivery rules shared by `core::PlanRaceStartBranch`/
+  `RaceStartGoodsCount`/`RaceStartLotteryWins`/`PlanHarvestStart`/
+  `CanReceiveCultGoods`/`PlanHarvestDelivery`/`PlanRaceDelivery` and
+  `scripts/universe/bunch.lua`;
 - next-available bunch stage selection, previous-stage lookup, resource/cirt
   cycle transitions, non-current cirt decay and cirt distribution in
   `scripts/universe/bunch.lua`, shared with
@@ -530,8 +532,9 @@ branch, not the desired end state.
   `PlanTerminatorAmmoOut`/`PlanBeebbanozaShot` and `rules/items.lua`;
 - charged/empty gun-device timer transitions shared by
   `core::PlanGunDeviceTimer` and `rules/items.lua`;
-- starting-inventory gates (raffa, radar shapes, copte roll) and device
-  presence visuals shared by `core::InventoryGrant*`/`DeviceArchimedean`/
+- starting-inventory gates (raffa, radar shapes, copte roll, stocked-slot
+  rejection sampling) and device presence visuals shared by
+  `core::InventoryGrant*`/`SelectStockedSlot`/`DeviceArchimedean`/
   `DeviceModulationForPassenger`/`DeviceCreatesArtefactTarget` and the same Lua
   module;
 - the nearest-visible-target scan shared by

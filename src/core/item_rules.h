@@ -85,6 +85,21 @@ bool InventoryGrantAllowed(bool raffa);
 bool InventoryGrantsRadar(bool killer, bool caravan, bool ranger, bool thief);
 bool InventoryGrantsCopte(bool roll_zero, bool item_here);
 
+// Legacy rejection sampler: draw an index until the shop stocks that type.
+// `next_index` returns 0..count-1; `is_stocked` tests the type.
+template <typename NextIndex, typename IsStocked>
+int SelectStockedSlot(NextIndex next_index, int count, IsStocked is_stocked) {
+	if (count <= 0) {
+		return -1;
+	}
+	for (;;) {
+		const int index = next_index(count);
+		if (index >= 0 && index < count && is_stocked(index)) {
+			return index;
+		}
+	}
+}
+
 // StuffObject presence visuals: kernoboo/pipetka use archimedean 255, the
 // passenger goods enable device modulation, and protractor-family devices
 // create an artefact target.

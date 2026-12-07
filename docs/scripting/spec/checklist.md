@@ -108,7 +108,7 @@ Rules:
 | UNI-06 | Lua world/escave/spot/passage state machines | `[~]` | `univang.cpp` | `scripts/universe/*.lua`; escave mech-availability rule in `core::MechUsableForQuest` + `world.lua`; escave/spot exit destination and trade-buy rules in `core::PlanEscaveExit`/`PlanSpotExit`/`ExitBuysTradeItem` + `vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 5/5 |
 | UNI-07 | Full Lua bunch state machine and cycle logic | `[x]` | `uvsBunch`, `set_stage` | `scripts/universe/bunch.lua` tick/next-stage/previous-stage/cirt decay/cirt distribution; dolly-index validation via `core::ValidateBunchDollyIndices` | `script_bunch_shadow`, live stage tests | 5/5 |
 | UNI-08 | World generation, resources and crypt updates | `[~]` | `univang.cpp` | town passenger-wait in `core::AdvancePassengerWait` + `scripts/universe/world.lua`; Boorawchick release in `core::ShouldReleaseBoorawchick`; clock/resource/mech/tabutask events in `core::AdvanceClock` + `rules/clock.lua`; generation/crypt remain C++ | `script_world_shadow`, `script_clock_shadow` | 4/5 |
-| UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`), race-start goods (`core::PlanStartRace`/`PlanRaceStartBranch`/`RaceStartLotteryWins`), harvest start (`core::PlanHarvestStart`), and erase/cycle/activation tabutask plans (`core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
+| UNI-09 | Cult games and tabutasks | `[~]` | `univang.cpp` | `scripts/universe/quests.lua` + `universe/bunch.lua` game-entry eligibility (`core::CanStartCultGame`), game-soon town match (`core::CultTownMatches`/`GameSoonMatches`), next-game stage scan (`core::NextGameStage`), real-hunter start (`core::DecideRealHunter`), race-start goods (`core::PlanStartRace`/`PlanRaceStartBranch`/`RaceStartLotteryWins`), harvest start (`core::PlanHarvestStart`), harvest/race delivery plans (`core::PlanHarvestDelivery`/`PlanRaceDelivery`), cult-goods waiting eligibility (`core::CanReceiveCultGoods`), and erase/cycle/activation tabutask plans (`core::PlanTabutaskErase`/`PlanTabutaskCycle`/`PlanTabutaskActivation`) | `script_bunch_shadow`, `script_quest_shadow`, `script_vanger_shadow` | 5 |
 | UNI-10 | World discovery/availability/transition decisions | `[x]` | `uvsWorld`/`road.cpp` | `vangers.world`; route-hop/cirt chase, multi-hop route planning (`PlanWorldRoute`), jump color/shape reassignment, target lock gate, first-visit dominance, bunch-cycle flag and thief speed roll in `scripts/universe/world.lua`/`vanger.lua` | `script_world_shadow`, `script_vanger_shadow` | 6/6 |
 | UNI-11 | Live bunch stage command | `[x]` | `uvs/live_commands.cpp` | `vangers.game.command.set_stage` | `script_live_session` | 4 |
 | UNI-12 | Live movement/order layer for NPCs and player | `[~]` | `ActionDispatcher`/units/`uvsVanger::orderT` | `src/uvs/live_orders.*` | `script_live_session` | 5 |
@@ -205,7 +205,7 @@ Rules:
 | SES-03 | New game -> escave -> exit -> death -> menu refresh | `[ ]` | C++ RTO flow | session decisions | planned | 6/7 |
 | SES-04 | Load/continue/main-menu decisions in Lua | `[ ]` | `road.cpp` | session module TBD | planned | 6/7 |
 | SES-05 | Full-game save/load integration | `[~]` | headless only; live none | game save schema | headless tests | 4/7 |
-| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations | `script_headless` | 4/7 |
+| SES-06 | Old save compatibility across migration | `[~]` | headless v1-4 | C++ format/migrations; v1 bundles without optional runtime/replay sections load | `script_headless`, `script_headless_save` | 5/7 |
 
 ## K. Effects and audio
 
@@ -316,7 +316,7 @@ They are repeated from [`migration.md`](migration.md#11-acceptance-criteria).
 | GATE-04 | 20/60 Hz with p99 logical tick <= 3 ms | `[ ]` | benchmark | 7 |
 | GATE-05 | Frame-driven UI hooks <= 1 ms at 60 FPS | `[ ]` | benchmark | 6/7 |
 | GATE-06 | Deterministic replay with documented cross-platform differences | `[ ]` | replay suite | 7 |
-| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 4/7 |
+| GATE-07 | Old saves load; new saves round-trip | `[~]` | headless v1-4 | 5/7 |
 | GATE-08 | Protocol 6/Rust server compatibility | `[~]` | network tests | 7 |
 | GATE-09 | Green Windows/Linux/macOS CI and Emscripten/Android smoke | `[~]` | CI | 7 |
 | GATE-10 | Mod can add item/quest/screen without rebuild | `[ ]` | mod example | 7 |

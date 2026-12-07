@@ -207,6 +207,20 @@ function vangers.rules.items.inventory_grants_copte(roll_zero, item_here)
 	return roll_zero and item_here
 end
 
+-- Legacy rejection sampler over a deterministic roll list. Returns the first
+-- stocked index or -1 when the rolls are exhausted.
+function vangers.rules.items.select_stocked_slot(stocked, rolls)
+	assert(type(stocked) == "table", "stocked must be a table")
+	assert(type(rolls) == "table", "rolls must be a table")
+	for i = 1, #rolls do
+		local index = rolls[i]
+		if index >= 0 and stocked[index + 1] then
+			return index
+		end
+	end
+	return -1
+end
+
 -- StuffObject presence visuals.
 function vangers.rules.items.device_archimedean(kernoboo_or_pipetka)
 	assert(type(kernoboo_or_pipetka) == "boolean", "kernoboo_or_pipetka must be a boolean")

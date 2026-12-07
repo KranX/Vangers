@@ -182,6 +182,10 @@ bool RaceStartLotteryWins(
 	bool has_goods
 );
 
+// uvsBunch::addGOODS_any: only vangers waiting at an escave or spot receive
+// cult-game goods.
+bool CanReceiveCultGoods(bool awaiting_escave, bool awaiting_spot);
+
 // Whether a race's town-begin entry matches the queried town. Harvests never
 // match a town for game_soon/game_now.
 bool CultTownMatches(bool is_race, bool town_is_escave, bool escave_matches, bool spot_matches);

@@ -48,6 +48,18 @@ const char *TerminatorAmmoName(vangers::core::TerminatorAmmoOutcome outcome) {
 	return "?";
 }
 
+std::string BoolTable(const std::vector<bool> &values) {
+	std::string text = "{";
+	for (std::size_t i = 0; i < values.size(); ++i) {
+		if (i != 0) {
+			text += ",";
+		}
+		text += values[i] ? "true" : "false";
+	}
+	text += "}";
+	return text;
+}
+
 std::string CandidateTable(const std::vector<vangers::core::TargetCandidate> &candidates) {
 	std::string text = "{";
 	for (std::size_t i = 0; i < candidates.size(); ++i) {
@@ -179,7 +191,9 @@ int main() {
 			"and 1 or 0 end; "
 			"function items_artefact(family) items_value = "
 			"vangers.rules.items.device_creates_artefact_target(family) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function items_stocked(stocked, rolls) items_count = "
+			"vangers.rules.items.select_stocked_slot(stocked, rolls) end",
 			"item wrappers",
 			&error
 		),
@@ -569,6 +583,35 @@ int main() {
 					(actual != 0.0) == artefact,
 					"device artefact shadow " + artefact_call
 				);
+			}
+		}
+	}
+
+	const std::vector<std::vector<bool>> stocked_cases = {
+		{true, true, true},
+		{false, true, true},
+		{false, false, true},
+	};
+	for (const std::vector<bool> &stocked : stocked_cases) {
+		for (int first : {0, 1, 2}) {
+			const std::string call = "items_stocked(" + BoolTable(stocked) + ", {" +
+				std::to_string(first) + ",0,1,2})";
+			std::vector<int> rolls = {first, 0, 1, 2};
+			std::size_t step = 0;
+			const int expected = core::SelectStockedSlot(
+				[&rolls, &step](int count) {
+					(void)count;
+					return rolls[step++ % rolls.size()];
+				},
+				static_cast<int>(stocked.size()),
+				[&stocked](int index) { return stocked[static_cast<std::size_t>(index)]; }
+			);
+			if (!engine.LoadString(call, "items stocked", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "items_count", &actual, &error)) {
+				Check(actual == expected, "stocked slot shadow " + call);
 			}
 		}
 	}

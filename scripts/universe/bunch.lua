@@ -407,6 +407,43 @@ function vangers.universe.bunch.race_start_lottery_wins(luck, add_luck, roll100,
 	return luck + add_luck > roll100 and has_goods
 end
 
+-- uvsBunch::addGOODS_any: only vangers waiting at an escave or spot receive
+-- cult-game goods.
+function vangers.universe.bunch.can_receive_cult_goods(awaiting_escave, awaiting_spot)
+	assert(type(awaiting_escave) == "boolean", "awaiting_escave must be a boolean")
+	assert(type(awaiting_spot) == "boolean", "awaiting_spot must be a boolean")
+	return awaiting_escave or awaiting_spot
+end
+
+-- uvsBunch::bring_harvest_GOODS.
+function vangers.universe.bunch.plan_harvest_delivery(town_matches, goods_count)
+	assert(type(town_matches) == "boolean", "town_matches must be a boolean")
+	assert(math.type(goods_count) == "integer", "goods_count must be an integer")
+	local accept = town_matches and goods_count > 0
+	local reward = accept and 10 * goods_count or 0
+	return { accept = accept, reward = reward }
+end
+
+-- uvsBunch::bring_race_GOODS.
+function vangers.universe.bunch.plan_race_delivery(
+	town_matches,
+	has_goods,
+	goods_end_count,
+	item_after_scan
+)
+	assert(type(town_matches) == "boolean", "town_matches must be a boolean")
+	assert(type(has_goods) == "boolean", "has_goods must be a boolean")
+	assert(math.type(goods_end_count) == "integer", "goods_end_count must be an integer")
+	assert(type(item_after_scan) == "boolean", "item_after_scan must be a boolean")
+	local refund = town_matches and goods_end_count ~= 0 and item_after_scan
+	local reward = refund and 10 * goods_end_count or 0
+	return {
+		counted = town_matches and has_goods,
+		refund = refund,
+		reward = reward,
+	}
+end
+
 -- uvsVanger::sellCirt/_sellCirt_: a delivered container adds its strength to
 -- the stage queue and the gamer total; reaching cirtMAX fires END_CYCLE.
 function vangers.universe.bunch.apply_cirt_delivery(cirt_q, cirt_max, gamer_cirt, strength)
