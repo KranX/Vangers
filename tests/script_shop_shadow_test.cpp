@@ -146,7 +146,9 @@ int main() {
 			"type, first, constructor, price) shop_type = p.type shop_price = p.price end; "
 			"function shop_clamp_mech(buy, sell, dead) "
 			"local p = vangers.universe.shop.clamp_mech_trade_price(buy, sell, dead) "
-			"shop_buy = p.buy shop_sell = p.sell end",
+			"shop_buy = p.buy shop_sell = p.sell end; "
+			"function shop_export_coef(sell, coef) shop_sell = "
+			"vangers.universe.shop.apply_export_trade_coefficient(sell, coef) end",
 			"shop restock wrapper",
 			&error
 		),
@@ -661,6 +663,21 @@ int main() {
 					actual_buy == expected.buy && actual_sell == expected.sell,
 					"mech price clamp shadow " + call
 				);
+			}
+		}
+	}
+
+	for (int sell : {-100, 0, 1, 100, 1000}) {
+		for (int coef : {0, 1, 2, 3}) {
+			const int expected = core::ApplyExportTradeCoefficient(sell, coef);
+			const std::string call = "shop_export_coef(" + std::to_string(sell) +
+				", " + std::to_string(coef) + ")";
+			if (!engine.LoadString(call, "shop export coef", &error)) {
+				continue;
+			}
+			double actual = 0;
+			if (Eval(engine, "shop_sell", &actual, &error)) {
+				Check(actual == expected, "export coefficient shadow " + call);
 			}
 		}
 	}

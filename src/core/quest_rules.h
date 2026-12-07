@@ -47,8 +47,41 @@ int AdjustTabuTaskLuck(int luck, int task_luck, bool good);
 // Packs the tabutask status into the high word of the ActInt parameter.
 int MarkTabuTask(int param2, int status);
 
+// uvsBunch::end_harvest applies the placement update only for a scored gamer
+// result of the pipetka/kernoboo types.
+bool ShouldApplyHarvestFinish(
+	int result,
+	int game_result,
+	bool pipetka,
+	bool kernoboo
+);
+
 // uvsBunch::end_race removes the race start item when its type matches.
 bool RaceEndClearsStartItem(int item_type, int goods_type);
+
+// uvsEscave::arrest moves every non-matching treasure into the shop.
+bool ArrestTreasureToShop(int treasure_type, int escave_type);
+
+enum class PassengerBountyKind {
+	None,
+	Eleepod,
+	Beeboorat,
+	Zeex,
+};
+
+struct PassengerBountyPlan {
+	bool delivered = false;
+	int credits = 0;
+};
+
+// ActInt passenger export: a matching undelivered passenger is removed for a
+// fixed bounty (6000 eleepod, 2000 beeboorat, 5000 zeex).
+PassengerBountyPlan PlanPassengerBounty(
+	PassengerBountyKind kind,
+	bool abort,
+	int task_id,
+	int param_high
+);
 
 // ActInt goods export: eleech/weezyk sell price scales by min(param1 low
 // word + 1, 3); a matching GOOD tabutask sells for its task cash.

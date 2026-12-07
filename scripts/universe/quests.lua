@@ -534,6 +534,50 @@ function quests.race_end_clears_start_item(item_type, goods_type)
 	return item_type == goods_type
 end
 
+-- uvsEscave::arrest moves every non-matching treasure into the shop.
+function quests.arrest_treasure_to_shop(treasure_type, escave_type)
+	assert(math.type(treasure_type) == "integer", "treasure_type must be an integer")
+	assert(math.type(escave_type) == "integer", "escave_type must be an integer")
+	return treasure_type ~= escave_type
+end
+
+quests.passenger_bounty_kind = {
+	none = "none",
+	eleepod = "eleepod",
+	beeboorat = "beeboorat",
+	zeex = "zeex",
+}
+
+-- ActInt passenger export bounties.
+function quests.plan_passenger_bounty(kind, abort, task_id, param_high)
+	assert(type(abort) == "boolean", "abort must be a boolean")
+	assert(math.type(task_id) == "integer", "task_id must be an integer")
+	assert(math.type(param_high) == "integer", "param_high must be an integer")
+	local plan = { delivered = false, credits = 0 }
+	if abort or kind == quests.passenger_bounty_kind.none or
+		task_id ~= param_high then
+		return plan
+	end
+	plan.delivered = true
+	if kind == quests.passenger_bounty_kind.eleepod then
+		plan.credits = 6000
+	elseif kind == quests.passenger_bounty_kind.beeboorat then
+		plan.credits = 2000
+	elseif kind == quests.passenger_bounty_kind.zeex then
+		plan.credits = 5000
+	end
+	return plan
+end
+
+-- uvsBunch::end_harvest placement update gate.
+function quests.should_apply_harvest_finish(result, game_result, pipetka, kernoboo)
+	assert(math.type(result) == "integer", "result must be an integer")
+	assert(math.type(game_result) == "integer", "game_result must be an integer")
+	assert(type(pipetka) == "boolean", "pipetka must be a boolean")
+	assert(type(kernoboo) == "boolean", "kernoboo must be a boolean")
+	return result ~= 0 and game_result ~= 0 and (pipetka or kernoboo)
+end
+
 -- ActInt inventory import: a TABUTASK item with an empty status word activates
 -- its task; only an unstarted task becomes the pending map marker.
 function quests.plan_tabutask_item(is_tabutask, high_word_zero, status_zero)

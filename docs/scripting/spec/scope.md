@@ -324,15 +324,18 @@ branch, not the desired end state.
   `PlanTabutaskItemScan` and `scripts/universe/quests.lua`;
 - treasure offer/theft/delivery and passenger-sale revenge helpers shared by
   `core/theft_rules` and `scripts/rules/economy.lua`;
-- thief arrest eligibility and sell-move mech-part/artifact source order shared
-  by `core::ArrestSucceeds`/`ChooseSellMoveSource` and the same Lua module;
+- thief arrest eligibility, non-matching treasure handoff and sell-move
+  mech-part/artifact source order shared by
+  `core::ArrestSucceeds`/`ArrestTreasureToShop`/`ChooseSellMoveSource` and the
+  same Lua module;
 - thief source guards and treasure-sale outcomes shared by
   `core::ThiefSourceEligible`/`PlanSellTreasure` and the same Lua module;
 - ActInt shop import constructor decode/encode, constructor export price,
   mech price clamp, goods export coefficient/tabutask cash and item/goods/
-  passenger classification shared by
+  passenger bounty/classification shared by
   `core::DecodeMechosConstructor`/`EncodeMechosConstructor`/
-  `ClampMechTradePrice`/`PlanShopImport` and `scripts/universe/shop.lua`;
+  `ClampMechTradePrice`/`PlanShopImport`/`PlanPassengerBounty`/
+  `ApplyExportTradeCoefficient` and `scripts/universe/shop.lua`;
 - passenger offer item/target kind per world shared by
   `core::PassengerItemForWorld`/`PassengerTargetKindForWorld`/
   `PassengerTargetPrefersEscave` and the same Lua module;

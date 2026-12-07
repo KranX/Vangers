@@ -355,6 +355,47 @@ TabutaskErasePlan PlanTabutaskErase(
 	return plan;
 }
 
+bool ArrestTreasureToShop(int treasure_type, int escave_type) {
+	return treasure_type != escave_type;
+}
+
+PassengerBountyPlan PlanPassengerBounty(
+	PassengerBountyKind kind,
+	bool abort,
+	int task_id,
+	int param_high
+) {
+	PassengerBountyPlan plan;
+	plan.delivered = !abort && kind != PassengerBountyKind::None &&
+		task_id == param_high;
+	if (!plan.delivered) {
+		return plan;
+	}
+	switch (kind) {
+	case PassengerBountyKind::Eleepod:
+		plan.credits = 6000;
+		break;
+	case PassengerBountyKind::Beeboorat:
+		plan.credits = 2000;
+		break;
+	case PassengerBountyKind::Zeex:
+		plan.credits = 5000;
+		break;
+	case PassengerBountyKind::None:
+		break;
+	}
+	return plan;
+}
+
+bool ShouldApplyHarvestFinish(
+	int result,
+	int game_result,
+	bool pipetka,
+	bool kernoboo
+) {
+	return result != 0 && game_result != 0 && (pipetka || kernoboo);
+}
+
 bool RaceEndClearsStartItem(int item_type, int goods_type) {
 	return item_type == goods_type;
 }

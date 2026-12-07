@@ -104,6 +104,10 @@ ShopImportDecision PlanShopImport(
 	bool passenger_good
 );
 
+// ActInt item export trade coefficient: nonzero coef halves the sell price per
+// step; zero doubles it.
+int ApplyExportTradeCoefficient(int sell, int coef);
+
 // uvsShop::updateResource weapon restock: a missing weapon with a zero RND(3)
 // and a world-stocked item is added.
 bool ShopWeaponRestock(bool missing, bool item_here, bool roll3_zero);

@@ -144,6 +144,13 @@ int PassengerItemForWorld(int world) {
 	}
 }
 
+int ApplyExportTradeCoefficient(int sell, int coef) {
+	if (coef) {
+		return sell / (1 << (coef - 1));
+	}
+	return sell * 2;
+}
+
 MechosConstructorDecode DecodeMechosConstructor(int type, int first_constructor) {
 	MechosConstructorDecode decode;
 	decode.type = type;

@@ -787,7 +787,17 @@ int main() {
 			"id, task_id, count, atype, good) and 1 or 0 end; "
 			"function quest_clear_start(item, goods) quest_flag = "
 			"vangers.universe.quests.race_end_clears_start_item(item, goods) "
-			"and 1 or 0 end",
+			"and 1 or 0 end; "
+			"function quest_arrest_treasure(treasure, escave) quest_flag = "
+			"vangers.universe.quests.arrest_treasure_to_shop(treasure, escave) "
+			"and 1 or 0 end; "
+			"function quest_bounty(kind, abort, task, high) "
+			"local p = vangers.universe.quests.plan_passenger_bounty("
+			"kind, abort, task, high) quest_delivered = p.delivered and 1 or 0 "
+			"quest_value = p.credits end; "
+			"function quest_harvest_finish(result, game, pipetka, kernoboo) "
+			"quest_flag = vangers.universe.quests.should_apply_harvest_finish("
+			"result, game, pipetka, kernoboo) and 1 or 0 end",
 			"erase wrapper",
 			&error
 		),
@@ -1089,6 +1099,89 @@ int main() {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
 					Check((actual != 0.0) == expected, "race end clear shadow " + call);
+				}
+			}
+		}
+	}
+
+	for (int treasure : {-1, 0, 5}) {
+		for (int escave : {-1, 0, 5}) {
+			const bool expected = core::ArrestTreasureToShop(treasure, escave);
+			const std::string call = "quest_arrest_treasure(" +
+				std::to_string(treasure) + ", " + std::to_string(escave) + ")";
+			if (engine.LoadString(call, "quest arrest treasure", &error)) {
+				double actual = 0;
+				if (Eval(engine, "quest_flag", &actual, &error)) {
+					Check((actual != 0.0) == expected, "arrest treasure shadow " + call);
+				}
+			}
+		}
+	}
+
+	const char *bounty_kinds[] = {"none", "eleepod", "beeboorat", "zeex"};
+	const core::PassengerBountyKind core_bounties[] = {
+		core::PassengerBountyKind::None,
+		core::PassengerBountyKind::Eleepod,
+		core::PassengerBountyKind::Beeboorat,
+		core::PassengerBountyKind::Zeex,
+	};
+	for (int k = 0; k < 4; ++k) {
+		for (int abort = 0; abort < 2; ++abort) {
+			for (int task : {1, 5}) {
+				for (int high : {1, 5}) {
+					const core::PassengerBountyPlan expected =
+						core::PlanPassengerBounty(
+							core_bounties[k],
+							abort != 0,
+							task,
+							high
+						);
+					const std::string call = "quest_bounty('" +
+						std::string(bounty_kinds[k]) + "', " +
+						std::string(abort ? "true" : "false") + ", " +
+						std::to_string(task) + ", " + std::to_string(high) + ")";
+					if (!engine.LoadString(call, "quest bounty", &error)) {
+						continue;
+					}
+					double delivered = 0;
+					double credits = 0;
+					if (!Eval(engine, "quest_delivered", &delivered, &error) ||
+						!Eval(engine, "quest_value", &credits, &error)) {
+						continue;
+					}
+					Check(
+						(delivered != 0.0) == expected.delivered &&
+							credits == expected.credits,
+						"passenger bounty shadow " + call
+					);
+				}
+			}
+		}
+	}
+
+	for (int result : {-1, 0, 1}) {
+		for (int game : {-1, 0, 1}) {
+			for (int pipetka = 0; pipetka < 2; ++pipetka) {
+				for (int kernoboo = 0; kernoboo < 2; ++kernoboo) {
+					const bool expected = core::ShouldApplyHarvestFinish(
+						result,
+						game,
+						pipetka != 0,
+						kernoboo != 0
+					);
+					const std::string call = "quest_harvest_finish(" +
+						std::to_string(result) + ", " + std::to_string(game) + ", " +
+						std::string(pipetka ? "true" : "false") + ", " +
+						std::string(kernoboo ? "true" : "false") + ")";
+					if (engine.LoadString(call, "quest harvest finish", &error)) {
+						double actual = 0;
+						if (Eval(engine, "quest_flag", &actual, &error)) {
+							Check(
+								(actual != 0.0) == expected,
+								"harvest finish shadow " + call
+							);
+						}
+					}
 				}
 			}
 		}

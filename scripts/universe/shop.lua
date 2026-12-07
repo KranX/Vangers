@@ -294,6 +294,21 @@ function shop.decode_mechos_constructor(mech_type, first_constructor)
 	}
 end
 
+-- ActInt item export trade coefficient: nonzero coef halves sell per step;
+-- zero doubles it.
+function shop.apply_export_trade_coefficient(sell, coef)
+	assert(math.type(sell) == "integer", "sell must be an integer")
+	assert(math.type(coef) == "integer", "coef must be an integer")
+	if coef ~= 0 then
+		local value = sell / (1 << (coef - 1))
+		if value >= 0 then
+			return math.floor(value)
+		end
+		return math.ceil(value)
+	end
+	return sell * 2
+end
+
 -- ActInt mech export packs the constructor index above the base type. Only
 -- constructor 3 keeps the base price.
 function shop.encode_mechos_constructor(mech_type, first_constructor, constructor, base_price)

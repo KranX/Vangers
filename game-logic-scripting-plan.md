@@ -1483,6 +1483,12 @@ Phase 0. Параллельно можно вести «core gameplay» и «UI/
   стартового предмета гонки; `script_quest_shadow`.
 - [x] `DecodeMechosConstructor` переиспользован в Vanger ActInt import.
 - [x] `script_headless_save`: отказ future version и unknown magic.
+- [x] `core::PlanPassengerBounty`/`ApplyExportTradeCoefficient` +
+  `universe/quests.lua`/`shop.lua`: bounty пассажиров и trade coef;
+  `script_quest_shadow`/`script_shop_shadow`.
+- [x] `core::ArrestTreasureToShop`/`ShouldApplyHarvestFinish` +
+  `universe/quests.lua`: передача сокровищ в магазин и порог harvest finish;
+  `script_quest_shadow`.
 - [x] `core::EvaluateDialogAccess` + `dialogs/diagen.lua`: AND/OR и группировка
   скобками для ACCESS-выражений; `script_diagen_shadow`.
 - [x] `script_diagen_snapshot`: детерминированный seeded-сценарий

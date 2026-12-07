@@ -3030,41 +3030,33 @@ void uvsVanger::prepare_list_for_ActInt(
 						)) {
 						((uvsActInt *)pn)->sell_price = TabuTable[_ID_]->cash;
 					}
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
+				} else if (
+					!dgAbortStatus &&
+					(((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD ||
+					 ((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT ||
+					 ((uvsItem *)pe)->type == UVS_ITEM_TYPE::ZEEX)
+				) {
+					const vangers::core::PassengerBountyKind bounty_kind =
+						((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD
+						? vangers::core::PassengerBountyKind::Eleepod
+						: ((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT
+						? vangers::core::PassengerBountyKind::Beeboorat
+						: vangers::core::PassengerBountyKind::Zeex;
+					const vangers::core::PassengerBountyPlan bounty =
+						vangers::core::PlanPassengerBounty(
+							bounty_kind,
+							dgAbortStatus != 0,
+							_tabu_taskID_,
+							((uvsItem *)pe)->param2 >> 16
+						);
+					if (bounty.delivered) {
 						uvs_aciKillOneItem(
 							((uvsActInt *)pn)->type,
 							((uvsActInt *)pn)->pos_x,
 							((uvsActInt *)pn)->pos_y
 						);
 
-						aciUpdateCurCredits(aciGetCurCredits() + 6000);
-						delete (uvsActInt *)pn;
-						pn = NULL;
-					}
-					break;
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
-						uvs_aciKillOneItem(
-							((uvsActInt *)pn)->type,
-							((uvsActInt *)pn)->pos_x,
-							((uvsActInt *)pn)->pos_y
-						);
-
-						aciUpdateCurCredits(aciGetCurCredits() + 2000);
-						delete (uvsActInt *)pn;
-						pn = NULL;
-					}
-					break;
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ZEEX && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
-						uvs_aciKillOneItem(
-							((uvsActInt *)pn)->type,
-							((uvsActInt *)pn)->pos_x,
-							((uvsActInt *)pn)->pos_y
-						);
-
-						aciUpdateCurCredits(aciGetCurCredits() + 5000);
+						aciUpdateCurCredits(aciGetCurCredits() + bounty.credits);
 						delete (uvsActInt *)pn;
 						pn = NULL;
 					}
@@ -3073,12 +3065,12 @@ void uvsVanger::prepare_list_for_ActInt(
 					uvsTradeItem *pl = (uvsTradeItem *)pg;
 					while (pl) {
 						if (pl->type == ((uvsItem *)pe)->type) {
-							int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF);
-
-							if (coef)
-								((uvsActInt *)pn)->sell_price /= (1 << (coef - 1));
-							else
-								((uvsActInt *)pn)->sell_price *= 2;
+							const int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF);
+							((uvsActInt *)pn)->sell_price =
+								vangers::core::ApplyExportTradeCoefficient(
+									((uvsActInt *)pn)->sell_price,
+									coef
+								);
 							break;
 						} //  end if
 						pl = (uvsTradeItem *)pl->next;
@@ -4222,9 +4214,12 @@ void uvsBunch::end_harvest(void) {
 	uvsElement *pe;
 	int i, count;
 
-	if (pg->result && GamerResult.game_result &&
-		(GamerResult.last_game_type == UVS_GAME_ID::PIPETKA ||
-			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO)) {
+	if (vangers::core::ShouldApplyHarvestFinish(
+			pg->result,
+			GamerResult.game_result,
+			GamerResult.last_game_type == UVS_GAME_ID::PIPETKA,
+			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO
+		)) {
 		uvsEndHarvest = 1;
 		count = 1;
 		pg->result = vangers::core::HarvestPlace(
@@ -7977,7 +7972,7 @@ int uvsEscave::arrest(uvsVanger *pv) {
 		listElem *tmp = (listElem *)pv->Pitem;
 		pi->delink(tmp);
 
-		if (pi->type != escave_item->type)
+		if (vangers::core::ArrestTreasureToShop(pi->type, escave_item->type))
 			((listElem *)pi)->link(Pshop->Pitem);
 
 		pi = GetItem_as_type(pi->next, UVS_ITEM_STATUS::TREASURE);
