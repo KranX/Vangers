@@ -356,19 +356,20 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 
 These rows inventory C++ logic that still lacks a complete Lua decision model.
 They are not a second feature status: a `MIG-*` row closes when its linked
-`INT-*` or legacy row closes. `OUT-*` rows are intentionally excluded and stay
-C++.
+`INT-*` or legacy row closes. Rows marked `[x]` are retained as an audit trail;
+only `[~]`/`[ ]` rows are actionable. `OUT-*` rows are intentionally excluded
+and stay C++.
 
-| ID | Logic still in C++ | Lua state | Linked row | Tests |
-| --- | --- | --- | --- | --- |
-| MIG-01 | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | headless action/layout models plus the escave PARAMETERS overlay rows; the rest still legacy | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
-| MIG-02 | Live AI sensor/target/mode/order state | profile/reaction/guard/destination plans | INT-04 | live AI replay |
-| MIG-03 | World/bunch/quest/tabutask/cult-game runtime | shadow/headless decisions and state machines | INT-05 | live world replay |
-| MIG-04 | Combat/device/item effect execution state | formulas, plans and live command slice | INT-06 | live combat replay |
-| MIG-05 | Diagen cell/query/condition/effect runtime | mirror rules and text catalogs | INT-07, INT-10 | live dialog scenario |
-| MIG-06 | Session/RTO flow and screen transitions | headless `session/state.lua` | INT-08 | live session scenario |
-| MIG-07 | Content/mod/localization runtime | validated content/text APIs | INT-10, INT-11 | live startup fixture |
-| MIG-08 | Network intent transport and server validation | actions/validate modules | INT-13 | transport + server smoke |
+| ID | Status | Logic still in C++ | Lua state / closure | Linked row | Tests |
+| --- | --- | --- | --- | --- | --- |
+| MIG-01 | `[~]` | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | UI content, panels, lists and actions are now Lua (`INT-09`); the legacy screen DSL/event runtime remains until `UI-14`/`LEG-07`/`LEG-08` | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
+| MIG-02 | `[x]` | Live AI sensor/target/mode/order state | closed by `INT-04`: Lua owns profile/reaction/guard/destination/event decisions; sensors, A*, raycast and movement stay C++ by design | INT-04 | `script_live_decisions`, `script_ai_profile`, `script_ai_headless`, `script_ai_destination`, `script_perception` |
+| MIG-03 | `[x]` | World/bunch/quest/tabutask/cult-game runtime | closed by `INT-05`: Lua owns bunch/quest/tabutask transitions; C++ applies mutations and keeps structures/save | INT-05 | `script_live_decisions`, `script_live_replay`, `script_world_shadow`, `script_bunch_shadow`, `script_quest_shadow` |
+| MIG-04 | `[x]` | Combat/device/item effect execution state | closed by `INT-06`: Lua owns damage/formula/plan decisions; C++ executes weapons, effects and collision | INT-06 | `script_live_decisions`, `script_combat_shadow`, `script_combat_replay`, `script_bullet_shadow`, `script_devices_shadow`, `script_items_shadow`, `script_effect_shadow` |
+| MIG-05 | `[x]` | Diagen cell/query/condition/effect runtime | closed by `INT-07`/`INT-10`: Lua owns special-phrase/condition actions and text catalogs; C++ keeps dialog files, render and fallback | INT-07, INT-10 | `script_live_decisions`, `script_diagen_shadow`, `script_diagen_snapshot`, `script_dialog_shadow` |
+| MIG-06 | `[x]` | Session/RTO flow and screen transitions | closed by `INT-08`: Lua owns main-menu/session decisions; C++ keeps RTO timing, loading, video and transitions | INT-08 | `script_live_session`, `script_live_replay`, `script_lua_rules` |
+| MIG-07 | `[x]` | Content/mod/localization runtime | closed by `INT-10`/`INT-11`: Lua owns validated catalogs/mods/item definitions; C++ keeps file IO, CP866 rendering and mech/world runtime | INT-10, INT-11 | `script_mod_content`, `script_live_bootstrap`, `script_live_decisions` |
+| MIG-08 | `[ ]` | Network intent transport and server validation | blocked by `INT-13`/server choice; `net/actions.lua` and `net/validate.lua` remain test-only | INT-13 | transport + server smoke |
 
 ## Current summary
 
@@ -449,8 +450,9 @@ transport and platform CI remain open.
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   the layout UI renderer covers the menu screens and the escave PARAMETERS
   overlay; remaining screens and network transport/server validation are open;
-- **remaining logic:** `MIG-01..MIG-08` (UI runtime, AI state, world/quest
-  runtime, combat state, diagen, session, content, network);
+- **remaining logic:** `MIG-01` (UI runtime; blocked on `UI-14`/`LEG-07`/`LEG-08`) and
+  `MIG-08` (network transport/server validation; blocked on `INT-13`).
+  `MIG-02..MIG-07` are closed by `INT-04..INT-11` and retained as an audit trail;
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
   IO, object lifecycle, network transport/protocol 6.
 

@@ -385,9 +385,10 @@ from the real C++ rule functions. Movement/order, trade prices, AI events,
 bunch/quests, combat damage and dialog phrases use Lua with a C++ fallback;
 `road.cpp` asks Lua for the main-menu decision, `dgFile` uses the live text
 bridge, startup loads `mods/`, and `LiveScriptSession::Tick` drains FX/audio
-intents to host sinks. `INT-09` (UI renderer), `INT-12` (game playback sink)
-and `INT-13` (network transport/server validation) remain, with `MIG-*` rows
-tracking the remaining C++ logic.
+intents to host sinks. `INT-09` (final UI acceptance) and `INT-13` (network
+transport/server validation) remain. `MIG-02..MIG-07` are closed by their
+linked `INT-04..INT-11` rows; `MIG-01` waits on `UI-14`/`LEG-07`/`LEG-08`,
+and `MIG-08` waits on `INT-13`.
 
 ### 14.1 Phase A — UI and session
 
