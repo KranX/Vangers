@@ -1,15 +1,14 @@
 # Extensible entity types: implementation plan
 
-Status: **Phase 1 implemented; Phase 2 partial**. `TypeRegistry`, the base
+Status: **Phase 1 implemented; Phase 2 implemented**. `TypeRegistry`, the base
 catalog (items, mechs, worlds, towns, passages, bunches) and read-only
 `vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
-under `mods/<name>/mod.toml` register startup types with per-pack rollback and
-warnings; manifests are ordered by `depends` and checked against `capabilities`.
-Lua `vangers.content.register` can also add type sections through
-`vangers.types.register` before sealing. A deterministic mutation smoke test
-covers malformed packs; full fuzzing and scripted drivers/behavior hooks remain
-proposed. See
-[ADR 0004](../../adr/0004-extensible-type-registry.md).
+under `mods/<name>/mod.toml` register startup types with dependency ordering,
+`capabilities` validation, per-pack rollback and warnings; Lua
+`vangers.content.register` can add type sections through `vangers.types.register`
+before sealing. A deterministic mutation smoke test covers malformed packs;
+full hardening fuzzing belongs to `EXT-11`. Scripted drivers and behavior hooks
+remain proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without

@@ -449,8 +449,8 @@ physics into Lua: add a sealed type registry, C++ driver classes and bounded
 Lua behavior hooks so mods can add new object/effect/sensor/engine types,
 worlds, towns, mechs, items, music, sounds and tabutasks. Phase 1 (registry,
 base catalog and read-only `vangers.types` behind `--ext-types=on`) is
-implemented; C++ TOML content packs are partially implemented, while Lua type
-registration and scripted drivers remain planned.
+implemented; C++ TOML content packs and Lua type registration are implemented,
+while scripted drivers and data-only live-loader wiring remain planned.
 
 The plan deliberately narrows `OUT-06`: C++ keeps object pools, lifetime,
 serialization containers and network transport; Lua only defines type metadata
