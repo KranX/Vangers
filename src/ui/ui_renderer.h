@@ -11,6 +11,8 @@
 #include <vector>
 
 struct iScreen;
+struct aciScreen;
+struct aciScreenObject;
 
 namespace vangers::ui {
 
@@ -36,6 +38,15 @@ class LayoutUiRenderer {
 	// The legacy buttons keep their event/animation code; the layout owns the
 	// structure, named actions and hit boxes.
 	bool StartEscave(std::string_view screen_name, std::string *error = nullptr);
+	// Starts the ActInt pause overlay through the `pause` layout. The native
+	// ACS objects keep drawing; the layout owns hit boxes and named actions.
+	bool StartPause(std::string *error = nullptr);
+	bool PauseActive() const noexcept {
+		return active_ && pause_mode_;
+	}
+	// Renders one pause frame and consumes its input. Returns true when the
+	// screen is finished; `command` is "resume" or "abort".
+	bool QuantPause(std::string *command);
 	bool EscaveActive() const noexcept {
 		return active_ && escave_mode_;
 	}
@@ -75,6 +86,8 @@ class LayoutUiRenderer {
 	void FrameForTest();
 	void SetTestMode(bool enabled);
 	std::string DumpForTest() const;
+	void PauseKeyForTest(int scancode);
+	void PauseClickForTest(int x, int y);
 
   private:
 	struct SliderState;
@@ -102,8 +115,13 @@ class LayoutUiRenderer {
 	const script::UiWidgetModel *FocusedWidget() const;
 	const script::UiWidgetModel *HitTest(int x, int y) const;
 	void PollInput();
+	void PollPauseInput();
 	void HandleKey(int scancode);
+	void HandlePauseKey(int scancode);
 	void HandleClick(int x, int y);
+	bool HandlePauseClick(int x, int y);
+	void ActivatePauseScroller(const script::UiWidgetModel &widget, int x);
+	void DrawPause();
 	void HandleRightClick(int x, int y);
 	void Hover(int x, int y);
 	void BeginKeyCapture(const script::UiWidgetModel &widget);
@@ -163,6 +181,11 @@ class LayoutUiRenderer {
 	bool escave_mode_ = false;
 	iScreen *escave_screen_ = nullptr;
 	int escave_offset_ = 0;
+	bool pause_mode_ = false;
+	aciScreen *pause_screen_ = nullptr;
+	std::map<std::string, aciScreenObject *> pause_objects_;
+	int pause_active_scroller_ = 0;
+	std::string pause_command_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;

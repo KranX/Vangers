@@ -32,6 +32,7 @@ local valid_kinds = {
 	slider = true,
 	key = true,
 	info_panel = true,
+	legacy_acs = true,
 }
 
 local function fail(message)
@@ -118,6 +119,9 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.legacy_object ~= nil then
 				check_string(widget.legacy_object, label .. ".legacy_object")
+			end
+			if widget.kind == "legacy_acs" then
+				check_integer(widget.legacy_acs_object, label .. ".legacy_acs_object", 1, 9999)
 			end
 			if widget.kind == "text_reader" then
 				if type(widget.files) ~= "table" or #widget.files == 0 then

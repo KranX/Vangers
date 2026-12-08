@@ -2035,7 +2035,6 @@ void aci_LocationQuantPrepare(void) {
 static void aciFinishPauseScreen(void) {
 	if (!acsAllocFlag || !acsScrD)
 		return;
-
 	acsAllocFlag = 0;
 	if (!(aScrDisp->flags & AS_ISCREEN) && acsScrD->curScr) {
 		acsScrD->curScr->ChangeCoords(-(XGR_MAXX - 640) / 2, -(XGR_MAXY - 480) / 2);
@@ -2060,6 +2059,10 @@ static void aciFinishPauseScreen(void) {
 	iSaveData();
 	if (KeyBuf)
 		KeyBuf->clear();
+}
+
+void acsClosePauseScreen(void) {
+	aciFinishPauseScreen();
 }
 
 static void aciResetLocationPauseState(void) {

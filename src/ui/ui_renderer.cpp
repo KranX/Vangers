@@ -12,6 +12,10 @@
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
 #include "iscreen/iworld.h"
+#include "actint/aci_evnt.h"
+#include "actint/aci_scr.h"
+#include "actint/acsconst.h"
+#include "actint/actint.h"
 #include "script/live_session.h"
 #include "settings/text_encoding.h"
 #include "sound/hsound.h"
@@ -28,6 +32,10 @@
 void put_map(int x, int y, int sx, int sy);
 extern int iMouseX;
 extern int iMouseY;
+extern actIntDispatcher *aScrDisp;
+extern int aciMouseFlagL;
+extern int aciMouseFlagR;
+void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 void iPutStr(
 	int x,
 	int y,
@@ -148,7 +156,8 @@ int LegacyAlignX(const std::string &align) {
 bool IsInteractiveWidget(const script::UiWidgetModel &widget) {
 	return widget.kind == "button" || widget.kind == "list" ||
 		widget.kind == "slider" || widget.kind == "key" ||
-		widget.kind == "image" || widget.kind == "input";
+		widget.kind == "image" || widget.kind == "input" ||
+		widget.kind == "legacy_acs";
 }
 
 // The main-menu bugs are global legacy objects. Only these decorative objects
@@ -498,6 +507,228 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 	return true;
 }
 
+bool LayoutUiRenderer::StartPause(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting session is not running";
+		}
+		return false;
+	}
+	if (acsScrD == nullptr || acsScrD->curScr == nullptr) {
+		if (error != nullptr) {
+			*error = "ActInt pause screen is not ready";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, "pause", &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+
+	pause_screen_ = acsScrD->curScr;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "legacy_acs") {
+			continue;
+		}
+		aciScreenObject *object =
+			pause_screen_->GetObject(widget.legacy_acs_object);
+		if (object == nullptr) {
+			if (error != nullptr) {
+				*error = "pause ACS object not found: " +
+					std::to_string(widget.legacy_acs_object);
+			}
+			engine_ = nullptr;
+			screen_ = script::UiScreenModel{};
+			pause_screen_ = nullptr;
+			pause_objects_.clear();
+			return false;
+		}
+		widget.x = object->PosX;
+		widget.y = object->PosY;
+		widget.w = object->SizeX;
+		widget.h = object->SizeY;
+		pause_objects_[widget.id] = object;
+	}
+	if (pause_objects_.empty()) {
+		if (error != nullptr) {
+			*error = "pause layout has no legacy ACS objects";
+		}
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		pause_screen_ = nullptr;
+		return false;
+	}
+
+	// The native pause screen initializes some state from a delayed startup
+	// event (music volume starts at timer tick 1). The layout path does not run
+	// the ACS event machine, so apply the same initialization explicitly.
+	acsHandleExtEvent(ACS_INIT_SOUND_MODE);
+	acsHandleExtEvent(ACS_INIT_MUSIC_MODE);
+	acsHandleExtEvent(ACS_INIT_TUTORIAL_MODE);
+	acsHandleExtEvent(ACS_INIT_AUTORUN_MODE);
+	acsHandleExtEvent(ACS_INIT_SOUND_VOLUME);
+	acsHandleExtEvent(ACS_INIT_MUSIC_VOLUME);
+
+	pause_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::QuantPause(std::string *command) {
+	if (!pause_mode_ || pause_screen_ == nullptr) {
+		return false;
+	}
+	PollPauseInput();
+	if (!pause_command_.empty()) {
+		if (command != nullptr) {
+			*command = pause_command_;
+		}
+		pause_command_.clear();
+		return true;
+	}
+	DrawPause();
+	return false;
+}
+
+void LayoutUiRenderer::DrawPause() {
+	if (pause_screen_ == nullptr) {
+		return;
+	}
+	// The layout owns the draw order. The background and each ACS object keep
+	// their original native drawing primitive; drawing every frame also keeps
+	// toggle/scroller changes immediate.
+	if (pause_screen_->backRes != nullptr) {
+		pause_screen_->backRes->redraw(-1, -1, 0, XGR_HIDDEN_FON);
+	}
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "legacy_acs") {
+			continue;
+		}
+		const auto object = pause_objects_.find(widget.id);
+		if (object != pause_objects_.end() && object->second != nullptr) {
+			object->second->redraw();
+		}
+	}
+	if (acsScrD != nullptr) {
+		acsScrD->flush();
+	}
+}
+
+void LayoutUiRenderer::PollPauseInput() {
+	while (KeyBuf != nullptr && KeyBuf->size > 0) {
+		SDL_Event *event = KeyBuf->get();
+		if (event == nullptr) {
+			break;
+		}
+		if (event->type == SDL_EVENT_KEY_DOWN && event->key.repeat == 0) {
+			HandlePauseKey(static_cast<int>(event->key.scancode));
+		}
+	}
+	if (aScrDisp == nullptr) {
+		return;
+	}
+
+	const int flags = aScrDisp->flags;
+	const int x = iMouseX;
+	const int y = iMouseY;
+
+	if ((flags & aMS_MOVED) != 0) {
+		aScrDisp->flags &= ~aMS_MOVED;
+		if (pause_active_scroller_ != 0 &&
+			(aciMouseFlagL != 0 || aciMouseFlagR != 0)) {
+			for (const script::UiWidgetModel &widget : screen_.widgets) {
+				if (widget.legacy_acs_object == pause_active_scroller_) {
+					ActivatePauseScroller(widget, x);
+					break;
+				}
+			}
+		}
+	}
+	if (aciMouseFlagL == 0 && aciMouseFlagR == 0) {
+		pause_active_scroller_ = 0;
+	}
+	if ((flags & aMS_LEFT_PRESS) != 0) {
+		aScrDisp->flags &= ~aMS_LEFT_PRESS;
+		HandlePauseClick(x, y);
+	}
+	if ((flags & aMS_RIGHT_PRESS) != 0) {
+		aScrDisp->flags &= ~aMS_RIGHT_PRESS;
+		HandlePauseClick(x, y);
+	}
+}
+
+void LayoutUiRenderer::HandlePauseKey(int scancode) {
+	switch (scancode) {
+	case SDL_SCANCODE_ESCAPE:
+	case SDL_SCANCODE_R:
+		ActivateAction("pause_resume", script::UiActionPayload{}, false);
+		break;
+	case SDL_SCANCODE_A:
+		ActivateAction("pause_abort", script::UiActionPayload{}, false);
+		break;
+	case SDL_SCANCODE_S:
+		// The original pause screen binds S on all four toggles.
+		ActivateAction("pause_sound_mode", script::UiActionPayload{}, false);
+		ActivateAction("pause_music_mode", script::UiActionPayload{}, false);
+		ActivateAction("pause_tutorial_mode", script::UiActionPayload{}, false);
+		ActivateAction("pause_autorun_mode", script::UiActionPayload{}, false);
+		break;
+	default:
+		break;
+	}
+}
+
+bool LayoutUiRenderer::HandlePauseClick(int x, int y) {
+	for (auto widget = screen_.widgets.rbegin();
+		 widget != screen_.widgets.rend();
+		 ++widget) {
+		if (widget->kind != "legacy_acs") {
+			continue;
+		}
+		const auto object = pause_objects_.find(widget->id);
+		if (object == pause_objects_.end() || object->second == nullptr) {
+			continue;
+		}
+		if (!object->second->CheckXY(x, y)) {
+			continue;
+		}
+		if (widget->action.empty()) {
+			return false;
+		}
+		if (object->second->type == ACS_SCROLLER_OBJ) {
+			ActivatePauseScroller(*widget, x);
+			pause_active_scroller_ = widget->legacy_acs_object;
+		} else {
+			ActivateAction(widget->action, script::UiActionPayload{}, false);
+		}
+		return true;
+	}
+	return false;
+}
+
+void LayoutUiRenderer::ActivatePauseScroller(
+	const script::UiWidgetModel &widget,
+	int x
+) {
+	const auto object = pause_objects_.find(widget.id);
+	if (object == pause_objects_.end() || object->second == nullptr) {
+		return;
+	}
+	auto *scroller = static_cast<aciScreenScroller *>(object->second);
+	scroller->Change(x);
+	script::UiActionPayload payload;
+	payload.has_value = true;
+	payload.value = scroller->CurValue;
+	ActivateAction(widget.action, payload, false);
+}
+
 bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
 	escave_offset_ = escave_screen_->ScreenOffs;
@@ -624,6 +855,11 @@ void LayoutUiRenderer::Stop() {
 	escave_mode_ = false;
 	escave_screen_ = nullptr;
 	escave_offset_ = 0;
+	pause_mode_ = false;
+	pause_screen_ = nullptr;
+	pause_objects_.clear();
+	pause_active_scroller_ = 0;
+	pause_command_.clear();
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
@@ -1505,6 +1741,22 @@ void LayoutUiRenderer::ActivateAction(
 			return;
 		}
 		load_slot_ = payload.slot;
+	} else if (action == "pause_resume") {
+		pause_command_ = "resume";
+	} else if (action == "pause_abort") {
+		pause_command_ = "abort";
+	} else if (action == "pause_sound_mode") {
+		acsHandleExtEvent(ACS_CHANGE_SOUND_MODE);
+	} else if (action == "pause_music_mode") {
+		acsHandleExtEvent(ACS_CHANGE_MUSIC_MODE);
+	} else if (action == "pause_tutorial_mode") {
+		acsHandleExtEvent(ACS_CHANGE_TUTORIAL_MODE);
+	} else if (action == "pause_autorun_mode") {
+		acsHandleExtEvent(ACS_CHANGE_AUTORUN_MODE);
+	} else if (action == "pause_sound_volume") {
+		acsHandleExtEvent(ACS_SET_SOUND_VOLUME);
+	} else if (action == "pause_music_volume") {
+		acsHandleExtEvent(ACS_SET_MUSIC_VOLUME);
 	}
 	if (screen_.name == "intro") {
 		if (action == "next" && !AdvanceTextReader(1)) {
@@ -2490,6 +2742,18 @@ void LayoutUiRenderer::FrameForTest() {
 
 void LayoutUiRenderer::SetTestMode(bool enabled) {
 	test_mode_ = enabled;
+}
+
+void LayoutUiRenderer::PauseKeyForTest(int scancode) {
+	if (pause_mode_) {
+		HandlePauseKey(scancode);
+	}
+}
+
+void LayoutUiRenderer::PauseClickForTest(int x, int y) {
+	if (pause_mode_) {
+		HandlePauseClick(x, y);
+	}
 }
 
 void LayoutUiRenderer::PlaySelectSound() {

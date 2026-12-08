@@ -309,16 +309,22 @@ For manual start-game/crash diagnostics without touching the real mouse set
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
 lets the normal loading/escave loop continue after the harness returns.
 
-The escave pause screen has a live baseline for the `UI-14` widget migration:
+The escave pause screen has a live baseline and is now layout-driven:
 `tests/ui/run_pause_harness.ps1` loads
 `tests/fixtures/escave_pause/savegame/save00.dat`, and the game-side
 `VANGERS_UI_TEST_PAUSE=1` hook opens `ACS_PAUSE_SCREEN2` on the first stable
-escave frame. After sixteen frames the hook writes `escave_pause.bmp` plus
-`escave_pause.txt` (screen ID, background resource, every ACS object's
-ID/type/position/size/resource/frame and the scroller/input-field state). The
-script compares both files with `tests/ui/golden/escave_pause.*`; use
-`-UpdateGolden` to refresh them. The `ui_escave_pause` CTest is registered next
-to `ui_harness`.
+escave frame. `ui/layouts/pause` declares the 13 `legacy_acs` widgets bound to
+the native object IDs; `LayoutUiRenderer::StartPause` hydrates their geometry
+and `QuantPause` draws the original background/objects while routing named
+actions through Lua. After sixteen frames the hook writes `escave_pause.bmp`
+plus `escave_pause.txt` (screen ID, background resource, every ACS object's
+ID/type/position/size/resource/frame and the scroller/input-field state). With
+`VANGERS_UI_TEST_PAUSE_ACTIONS=1` it then toggles sound, moves the sound
+scroller and presses S, writing `escave_pause_actions.*`; the exit pass clicks
+Resume or Abort and writes `escave_pause_exit.txt`. The script compares all
+goldens with `tests/ui/golden/escave_pause*`; use `-UpdateGolden` to refresh
+them. The `ui_escave_pause` CTest runs the initial/action comparison and both
+exit paths.
 
 ## Compiled native UI resources
 
@@ -385,13 +391,17 @@ dispatch remains.
 
 ## Known gaps
 
-- Only the main menu, options, graphics, sound, controls, credits, intro and
-  save-slot list consume live layouts. The escave location page and the shop
-  page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
-  bitmap buttons and actions, but still draw them through the matching legacy
-  `iScreenObject` events/pixels. The shop's AVI, matrices and item list chrome,
-  the escave information panels, inventory matrix/button art/counters, dialog
-  phrase rendering and world message prompt rendering still use legacy
+- Only the main menu, options, graphics, sound, controls, credits, intro,
+  save-slot list and the escave pause overlay consume live layouts. The escave
+  pause screen uses `ui/layouts/pause` + `LayoutUiRenderer::StartPause`/
+  `QuantPause`: the layout owns widget order, hit boxes and named actions while
+  the native ACS background/objects keep their original drawing. The escave
+  location page and the shop page now consume
+  `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
+  actions, but still draw them through the matching legacy `iScreenObject`
+  events/pixels. The shop's AVI, matrices and item list chrome, the escave
+  information panels, inventory matrix/button art/counters, dialog phrase
+  rendering and world message prompt rendering still use legacy
   `iScreen`/`actint` drawing; the shop list content, PricePanel/right InfoPanel
   rows, inventory item InfoPanel rows, inventory pickup actions, dialog answer
   menu content, time InfoPanel rows and world AI message content are already

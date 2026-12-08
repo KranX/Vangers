@@ -212,6 +212,7 @@ local function screen_model(name)
 			space = widget.space,
 			file = widget.file,
 			legacy_object = widget.legacy_object,
+			legacy_acs_object = widget.legacy_acs_object,
 			files = widget.files,
 			titles = widget.titles,
 			title_id = widget.title_id,

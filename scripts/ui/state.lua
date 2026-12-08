@@ -33,6 +33,7 @@ ui.screens = {
 	escave = "escave",
 	escave_chrome = "escave_chrome",
 	escave_shop_chrome = "escave_shop_chrome",
+	pause = "pause",
 	shop = "shop",
 	inventory = "inventory",
 	parameters = "parameters",
@@ -105,9 +106,19 @@ ui.transitions = {
 		"dialog",
 		"results",
 		"death",
-		"main_menu"
+		"main_menu",
+		"pause"
 	),
-	escave = screen_set("game", "shop", "inventory", "parameters", "death", "main_menu"),
+	escave = screen_set(
+		"game",
+		"shop",
+		"inventory",
+		"parameters",
+		"death",
+		"main_menu",
+		"pause"
+	),
+	pause = screen_set("game", "escave", "main_menu"),
 	shop = screen_set("game", "escave", "main_menu"),
 	inventory = screen_set("game", "escave"),
 	parameters = screen_set("game", "escave"),

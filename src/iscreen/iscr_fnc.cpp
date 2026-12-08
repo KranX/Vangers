@@ -5,6 +5,8 @@
 #include "../sound/hsound.h"
 
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -129,6 +131,14 @@ void aciAutoSave(void);
 
 void shotFlush(void);
 void acsDumpScreenState(const char *path);
+void acsClosePauseScreen(void);
+#ifdef VANGERS_SCRIPTING
+bool iStartPauseLayoutUI();
+int iQuantPauseLayoutUI();
+void iStopPauseLayoutUI();
+void iPauseTestKey(int scancode);
+void iPauseTestClick(int x, int y);
+#endif
 void iGetIP(void);
 
 void iInitStrings(void);
@@ -762,6 +772,9 @@ namespace {
 
 int escave_pause_test_frames = -1;
 bool escave_pause_test_captured = false;
+bool escave_pause_exit_requested = false;
+bool escave_pause_layout_tried = false;
+bool escave_pause_layout_active = false;
 
 bool EscavePauseTestEnabled() {
 	static const bool enabled =
@@ -785,13 +798,7 @@ void EscavePauseTestBegin() {
 	escave_pause_test_frames = 0;
 }
 
-void EscavePauseTestCapture() {
-	if (escave_pause_test_frames < 0 || escave_pause_test_captured)
-		return;
-	escave_pause_test_frames++;
-	if (escave_pause_test_frames < 16)
-		return;
-
+void EscavePauseTestWrite(const char *suffix) {
 	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
 	if (output == nullptr) {
 		std::cerr << "pause snapshot: VANGERS_UI_TEST_OUT is not set\n";
@@ -799,14 +806,88 @@ void EscavePauseTestCapture() {
 	}
 
 	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
 	std::string error;
-	if (!vangers::ui::SaveScreenBmp(base + "/escave_pause.bmp", &error)) {
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/escave_pause" + suffix_text + ".bmp",
+			&error
+		)) {
 		std::cerr << "pause snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	acsDumpScreenState((base + "/escave_pause.txt").c_str());
-	escave_pause_test_captured = true;
-	std::cout << "pause snapshot written to " << base << std::endl;
+	acsDumpScreenState(
+		(base + "/escave_pause" + suffix_text + ".txt").c_str()
+	);
+}
+
+void EscavePauseTestCapture() {
+	if (escave_pause_test_frames < 0 || escave_pause_test_captured)
+		return;
+	escave_pause_test_frames++;
+
+	const bool actions =
+		std::getenv("VANGERS_UI_TEST_PAUSE_ACTIONS") != nullptr;
+	if (escave_pause_test_frames == 16) {
+		EscavePauseTestWrite("");
+		if (!actions) {
+			escave_pause_test_captured = true;
+			std::cout << "pause snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions)
+		return;
+
+	// Exercise the layout actions after the initial golden frame: toggle the
+	// sound mode, move the sound scroller, then press S (all four toggles).
+	if (escave_pause_test_frames == 17) {
+		iPauseTestClick(380, 250);
+	} else if (escave_pause_test_frames == 18) {
+		iPauseTestClick(450, 250);
+	} else if (escave_pause_test_frames == 19) {
+		iPauseTestKey(SDL_SCANCODE_S);
+	} else if (escave_pause_test_frames == 24) {
+		EscavePauseTestWrite("_actions");
+		const char *exit_mode =
+			std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+		if (exit_mode == nullptr) {
+			escave_pause_test_captured = true;
+			std::cout << "pause action snapshot written" << std::endl;
+			std::exit(0);
+		}
+	} else if (escave_pause_test_frames == 25) {
+		const char *exit_mode =
+			std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+		if (exit_mode != nullptr && std::strcmp(exit_mode, "abort") == 0) {
+			iPauseTestClick(400, 405);
+		} else if (exit_mode != nullptr) {
+			iPauseTestClick(400, 230);
+		}
+		escave_pause_exit_requested = true;
+	}
+}
+
+void EscavePauseTestFinishIfReady() {
+	if (!escave_pause_exit_requested || iPause)
+		return;
+
+	const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+	if (exit_mode == nullptr)
+		return;
+	if (std::strcmp(exit_mode, "abort") == 0 &&
+		(iScrDisp == nullptr || (iScrDisp->flags & SD_EXIT) == 0))
+		return;
+
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr)
+		return;
+	const std::string path =
+		std::string(output) + "/escave_pause_exit.txt";
+	std::ofstream stream(path, std::ios::binary);
+	if (stream)
+		stream << "exit=" << exit_mode << '\n';
+	std::cout << "pause " << exit_mode << " path completed" << std::endl;
 	std::exit(0);
 }
 
@@ -816,7 +897,15 @@ void EscavePauseTestCapture() {
 int iQuantSecond(void) {
 	SDL_Event *k;
 #ifdef VANGERS_SCRIPTING
+	if (!iPause) {
+		if (escave_pause_layout_active) {
+			iStopPauseLayoutUI();
+		}
+		escave_pause_layout_active = false;
+		escave_pause_layout_tried = false;
+	}
 	EscavePauseTestBegin();
+	EscavePauseTestFinishIfReady();
 #endif
 #ifdef _LEGACY_VS_DEBUG
 	int cr;
@@ -1015,6 +1104,24 @@ int iQuantSecond(void) {
 	} else {
 		if (actIntLog && !iScreenOffs && acsScrD->curScrID >= 3)
 			ipal_iter(0);
+#ifdef VANGERS_SCRIPTING
+		if (escave_pause_layout_active) {
+			const int command = iQuantPauseLayoutUI();
+			if (command != 0) {
+				iStopPauseLayoutUI();
+				escave_pause_layout_active = false;
+				if (command == 2)
+					acsHandleExtEvent(ACS_GLOBAL_EXIT);
+				acsClosePauseScreen();
+				iPause = 0;
+				put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
+				return 0;
+			}
+			EscavePauseTestCapture();
+			return 0;
+		}
+#endif
 		if (acsQuant()) {
 			iPause = 0;
 			if (acsScrD->curScrID >= 3) {
@@ -1028,7 +1135,13 @@ int iQuantSecond(void) {
 		}
 #ifdef VANGERS_SCRIPTING
 		else {
-			EscavePauseTestCapture();
+			if (!escave_pause_layout_tried) {
+				escave_pause_layout_tried = true;
+				if (iStartPauseLayoutUI())
+					escave_pause_layout_active = true;
+			}
+			if (!escave_pause_layout_active)
+				EscavePauseTestCapture();
 		}
 #endif
 		return 0;

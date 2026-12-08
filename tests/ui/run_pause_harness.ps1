@@ -66,10 +66,10 @@ function Get-BitmapBytes([string]$path) {
     }
 }
 
-function Compare-PauseGolden([string]$outDir) {
+function Compare-PauseGolden([string]$outDir, [string]$name) {
     Add-Type -AssemblyName System.Drawing
-    $actualBmp = Join-Path $outDir 'escave_pause.bmp'
-    $actualDump = Join-Path $outDir 'escave_pause.txt'
+    $actualBmp = Join-Path $outDir "$name.bmp"
+    $actualDump = Join-Path $outDir "$name.txt"
     if (-not (Test-Path $actualBmp)) { throw 'escave pause screenshot is missing' }
     if (-not (Test-Path $actualDump)) { throw 'escave pause dump is missing' }
 
@@ -82,8 +82,8 @@ function Compare-PauseGolden([string]$outDir) {
         $image.Dispose()
     }
 
-    $goldenPng = Join-Path $goldenDir 'escave_pause.png'
-    $goldenDump = Join-Path $goldenDir 'escave_pause.txt'
+    $goldenPng = Join-Path $goldenDir "$name.png"
+    $goldenDump = Join-Path $goldenDir "$name.txt"
     if ($UpdateGolden) {
         Add-Type -AssemblyName System.Drawing
         $image = [System.Drawing.Image]::FromFile($actualBmp)
@@ -169,13 +169,19 @@ player_password = "SOME UNIQUE STRING"
 '@
 [System.IO.File]::WriteAllText($settings, $fixtureSettings, [System.Text.Encoding]::ASCII)
 
-try {
-    $env:VANGERS_UI_TEST_OUT = $Out
+function Invoke-PauseRun([string]$mode, [string]$runOut) {
+    New-Item -ItemType Directory -Path $runOut | Out-Null
+    [System.IO.File]::WriteAllText($settings, $fixtureSettings, [System.Text.Encoding]::ASCII)
+    Remove-Item -LiteralPath $fixtureSavegame -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $fixtureSavegame | Out-Null
+    Copy-Item -Path (Join-Path $sourceSavegame '*') -Destination $fixtureSavegame -Recurse
+    $env:VANGERS_UI_TEST_OUT = $runOut
     $env:VANGERS_UI_TEST_PAUSE = '1'
+    $env:VANGERS_UI_TEST_PAUSE_ACTIONS = '1'
+    $env:VANGERS_UI_TEST_PAUSE_EXIT = $mode
     $env:VANGERS_UI_TEST_KEEP_RUNNING = '1'
-    $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
-    $stdout = Join-Path $Out 'stdout.log'
-    $stderr = Join-Path $Out 'stderr.log'
+    $stdout = Join-Path $runOut 'stdout.log'
+    $stderr = Join-Path $runOut 'stderr.log'
     $arguments = @(
         '-skipintro', '--scripting=on', '--ui-renderer=on', "--ui-test=$scenario"
     )
@@ -185,18 +191,37 @@ try {
         -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     if (-not $process.WaitForExit(90000)) {
         Stop-Process -Id $process.Id -Force
-        throw 'escave pause snapshot timed out'
+        throw "escave pause $mode run timed out"
     }
     $errors = Get-Content $stderr -ErrorAction SilentlyContinue
-    if ($errors -match 'pause snapshot:') {
+    if ($errors -match 'pause snapshot:' -or $errors -match 'pause layout disabled') {
         $errors | Select-Object -Last 20
-        throw 'escave pause snapshot failed'
+        throw "escave pause $mode run failed"
     }
-    Compare-PauseGolden $Out
+    Compare-PauseGolden $runOut 'escave_pause'
+    Compare-PauseGolden $runOut 'escave_pause_actions'
+
+    $marker = Join-Path $runOut 'escave_pause_exit.txt'
+    if (-not (Test-Path $marker)) {
+        throw "escave pause $mode marker is missing"
+    }
+    $markerText = Get-Content $marker -Raw
+    if ($markerText -notmatch "exit=$mode") {
+        throw "escave pause $mode marker has unexpected content: $markerText"
+    }
+}
+
+try {
+    $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
+    foreach ($mode in @('resume', 'abort')) {
+        Invoke-PauseRun $mode (Join-Path $Out $mode)
+    }
     Write-Host 'escave pause snapshot passed'
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_UI_TEST_PAUSE_ACTIONS -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_UI_TEST_PAUSE_EXIT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_KEEP_RUNNING -ErrorAction SilentlyContinue
     if (Test-Path $scripts) { (Get-Item $scripts).Delete() }
     if (Test-Path $scriptsBackup) { Rename-Item -LiteralPath $scriptsBackup -NewName 'scripts' }

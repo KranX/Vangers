@@ -39,6 +39,9 @@ struct UiWidgetModel {
 	// being migrated: the layout names the object, C++ copies its dynamic
 	// geometry/bitmap so the live ESCAVE entry uses the location-specific art.
 	std::string legacy_object;
+	// ActInt ACS widgets use numeric object IDs from the loaded native screen.
+	// The layout owns the action/order; C++ keeps the original ACS drawing.
+	int legacy_acs_object = 0;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

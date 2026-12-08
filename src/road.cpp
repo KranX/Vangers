@@ -317,6 +317,7 @@ extern int iPause;
 
 namespace {
 std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> pause_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
@@ -362,6 +363,55 @@ void StopEscaveLayoutUI() {
 	}
 }
 } // namespace
+
+bool iStartPauseLayoutUI() {
+	if (pause_layout_ui == nullptr) {
+		pause_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	std::string error;
+	if (!pause_layout_ui->StartPause(&error)) {
+		std::cerr << "pause layout disabled: " << error << '\n';
+		pause_layout_ui.reset();
+		return false;
+	}
+	return true;
+}
+
+int iQuantPauseLayoutUI() {
+	if (pause_layout_ui == nullptr) {
+		return 0;
+	}
+	std::string command;
+	if (!pause_layout_ui->QuantPause(&command)) {
+		return 0;
+	}
+	if (command == "resume") {
+		return 1;
+	}
+	if (command == "abort") {
+		return 2;
+	}
+	return 0;
+}
+
+void iStopPauseLayoutUI() {
+	if (pause_layout_ui != nullptr) {
+		pause_layout_ui->Stop();
+		pause_layout_ui.reset();
+	}
+}
+
+void iPauseTestKey(int scancode) {
+	if (pause_layout_ui != nullptr) {
+		pause_layout_ui->PauseKeyForTest(scancode);
+	}
+}
+
+void iPauseTestClick(int x, int y) {
+	if (pause_layout_ui != nullptr) {
+		pause_layout_ui->PauseClickForTest(x, y);
+	}
+}
 #endif
 
 int inTRall;
