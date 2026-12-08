@@ -10,8 +10,6 @@
 #include "ikeys.h"
 #include "iscreen.h"
 
-#include <algorithm>
-
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
 extern iScreenDispatcher *iScrDisp;
@@ -20,20 +18,6 @@ extern char *iMouseBMP;
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
 void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1);
-void smooth_buf(int sx, int sy, unsigned char *buf, int steps);
-int iStrLen(unsigned char *p, int f, int space);
-void iPutStr2buf(
-	int x,
-	int y,
-	int fnt,
-	int bsx,
-	int bsy,
-	unsigned char *str,
-	unsigned char *buf_to,
-	int mode,
-	int scale,
-	int space
-);
 void dscale_buf(
 	int sx,
 	int sy,
@@ -306,24 +290,6 @@ void put_tbuf(
 				t = buf[index] - HFONT_NULL_LEVEL;
 				t += lev;
 				lta[yy][xx] = (t < 0) ? 0 : t;
-				index++;
-			}
-		}
-		break;
-	case 3:
-		// Smooth the glyph height but keep the original glyph footprint, so a
-		// terrain-text dissolve fades inside the letters instead of filling
-		// their whole bounding box.
-		for (j = 0; j < sy; j++) {
-			yy = iYCYCL(y + j);
-			for (i = 0; i < sx; i++) {
-				xx = iXCYCL(x + i);
-				if (mask[index] != HFONT_NULL_LEVEL) {
-					t = buf[index] - HFONT_NULL_LEVEL;
-					t += lev;
-					lta[yy][xx] = (t < 0) ? 0 : t;
-					SET_TERRAIN(lta[yy][xx + H_SIZE], terr << TERRAIN_OFFSET);
-				}
 				index++;
 			}
 		}
@@ -886,45 +852,6 @@ void i_terrPutStr(
 			_x += sx - ch->RightOffs - ch->LeftOffs + space;
 		}
 	}
-}
-
-void i_terrPutStrSmooth(
-	int x,
-	int y,
-	int fnt,
-	unsigned char *str,
-	int mode,
-	int scale,
-	int space,
-	int level,
-	int hide_mode,
-	int terr,
-	int smooth
-) {
-	(void)mode;
-	HFont *p = HFntTable[fnt];
-	const int bsx = std::max(1, iStrLen(str, fnt, space));
-	const int bsy = std::max(1, static_cast<int>(p->SizeY));
-	const int size = bsx * bsy;
-	unsigned char *buf = nullptr;
-	unsigned char *scaled = nullptr;
-	unsigned char *smoothed = nullptr;
-	_iALLOC_A_(unsigned char, buf, size);
-	_iALLOC_A_(unsigned char, scaled, size);
-	_iALLOC_A_(unsigned char, smoothed, size);
-	memset(buf, HFONT_NULL_LEVEL, size);
-	iPutStr2buf(0, 0, fnt, bsx, bsy, str, buf, 0, 256, space);
-	scale_buf(bsx, bsy, scale, buf, scaled);
-	if (smooth > 0) {
-		memcpy(smoothed, scaled, size);
-		smooth_buf(bsx, bsy, smoothed, smooth);
-		put_tbuf(x, y, bsx, bsy, smoothed, scaled, level, 3, terr);
-	} else {
-		put_tbuf(x, y, bsx, bsy, scaled, scaled, level, hide_mode, terr);
-	}
-	_iFREE_A_(unsigned char, smoothed, size);
-	_iFREE_A_(unsigned char, scaled, size);
-	_iFREE_A_(unsigned char, buf, size);
 }
 
 void iPutStr2buf(

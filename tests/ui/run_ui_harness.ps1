@@ -110,7 +110,7 @@ function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
 function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick.txt', 'main_menu_rclick_hide.txt', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
+        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_select.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick_rise.txt', 'main_menu_rclick.txt', 'main_menu_rclick_hide.txt', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
         'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
         'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
@@ -144,11 +144,15 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $hover = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover.txt'))
     $hoverWord =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover_word.txt'))
+    $select =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_select.txt'))
     $bug = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug.txt'))
     $bugDone =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug_done.txt'))
     $rclick =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick.txt'))
+    $rclickRise =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_rise.txt'))
     $rclickHide =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_hide.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
@@ -244,6 +248,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $hoverWord 'focus=new_game')) {
         throw "hover did not focus the lower half of new_game ($mode)"
     }
+    if (-not (Test-ContainsAscii $select 'focus=settings')) {
+        throw "first left click ($mode) did not select the row"
+    }
+    if (-not (Test-ContainsAscii $select 'press=,target=0')) {
+        throw "first left click ($mode) started a press instead of selecting"
+    }
     if (-not (Test-ContainsAscii $bug 'global=Bug00')) {
         throw "decorative bug click ($mode) did not hit the legacy object"
     }
@@ -252,6 +262,9 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
     if (-not (Test-ContainsAscii $bugDone 'global=Bug00,40,402,scale=256')) {
         throw "decorative bug click ($mode) did not restore"
+    }
+    if (-not (Test-ContainsAscii $rclickRise 'scale=37,smooth=0')) {
+        throw "right-click ($mode) did not rise the row before dissolving it"
     }
     if (-not (Test-ContainsAscii $rclick 'scale=256,smooth=4')) {
         throw "right-click ($mode) did not dissolve the row"

@@ -30,16 +30,19 @@ visually identical to the old one while its geometry and named actions come
 from TOML/Lua. Selectable buttons rest at the legacy `I_UNSELECT_SCALE` (-255)
 and animate to 256 over seven frames when focused, matching the old
 `low_obj`/`rise_obj` height-scale change; labels always stay at full height.
-Focus changes play the original `SOUND_SELECT` effect. A left click lowers the
-focused row over `PRESS_OBJ_TIME` (seven frames) before running its action,
-and a right click selects the row, runs the original `smooth_obj 4` dissolve
-inside the glyph footprint for five frames, hides it by lowering the height
-scale to zero over eight frames, and only then runs the action. Hit testing
-uses the measured terrain-text width and font height, ignores non-interactive
-labels, and keeps wider layout boxes as click targets. `XGR_MouseFnc` converts
-scaled-window coordinates into the 800x600 iscreen space once, so the drawn
-legacy cursor, hit testing and every legacy object share the same coordinates;
-layout hit testing itself is therefore a clamped identity in that space.
+Focus changes play the original `SOUND_SELECT` effect. A left click on a
+resting row only selects it (`EV_CHANGE_OBJ`); a second click on the focused
+row lowers it over `PRESS_OBJ_TIME` (seven frames) before running its action,
+and a right click follows the original selected/non-selected events: a resting
+row first rises over seven frames, then the original `smooth_obj 4` dissolve
+runs inside the glyph footprint for five frames, hides the row by lowering its
+height scale to zero over eight frames, and only then runs the action. A right
+click on the already focused row skips the rise. Hit testing uses the measured
+terrain-text width and font height, ignores non-interactive labels, and keeps
+wider layout boxes as click targets. `XGR_MouseFnc` converts scaled-window
+coordinates into the 800x600 iscreen space once, so the drawn legacy cursor,
+hit testing and every legacy object share the same coordinates; layout hit
+testing itself is therefore a clamped identity in that space.
 The menu also routes clicks on the legacy global bug objects through
 `iScreenDispatcher`; `EventQuant` advances their original scale/smooth events,
 and layout input waits until the decoration finishes. Layout screens force
@@ -187,9 +190,11 @@ BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The script the
 `tests/ui/mouse_scaling_scenario.txt`, feeds real SDL mouse events through
 `XGR_MouseFnc` at the scaled window size and checks that window→iscreen→layout
 coordinates round-trip. It hovers the lower half of NEW GAME to prove the
-measured text hit box, captures the mid-press frame (`main_menu_press`) and
-right-clicks Options to check the `smooth_obj` dissolve and hide dumps
-(`main_menu_rclick`, `main_menu_rclick_hide`, `options_rclick`); it clicks the
+measured text hit box, checks that the first left click on an unfocused row
+only selects it while the second presses it (`main_menu_select`,
+`main_menu_press`), and right-clicks Options to check the seven-frame rise,
+`smooth_obj` dissolve and hide dumps (`main_menu_rclick_rise`,
+`main_menu_rclick`, `main_menu_rclick_hide`, `options_rclick`); it clicks the
 legacy Bug00 global object and checks its scale animation/restore dumps. The
 scenario
 also opens the controls category menu, walks all five binding pages, rebinds W,
@@ -232,6 +237,11 @@ lets the normal loading/escave loop continue after the harness returns.
   immediately instead of running the legacy ten-frame state scale.
 - Right-click on empty main-menu space does nothing, as in the original; other
   screens still use the back fallback for empty-space right clicks.
+- Known issue, not fixed: on the current local resources the main-menu labels
+  briefly appear at one horizontal position and then move almost immediately to
+  another, as if two sources disagree (legacy iscreen geometry versus the
+  layout). It may be a resource/data mismatch; reproduce with canonical game
+  resources before changing the layout.
 - Decorative global-object input is routed only for the menu `Bug*` objects;
   other legacy global objects keep their drawing but are not layout targets.
 - Key capture blinks the appended underscore every eight frames instead of

@@ -12,6 +12,9 @@ dump ${OUT}/main_menu_hover.txt
 hover 300 65
 dump ${OUT}/main_menu_hover_word.txt
 click 320 180
+wait 1
+dump ${OUT}/main_menu_select.txt
+click 320 180
 wait 3
 dump ${OUT}/main_menu_press.txt
 screenshot ${OUT}/main_menu_press.bmp
@@ -159,8 +162,11 @@ screenshot ${OUT}/load_menu.bmp
 dump ${OUT}/load_menu.txt
 activate back
 wait 1
+focus 1
 rclick 320 180
 wait 3
+dump ${OUT}/main_menu_rclick_rise.txt
+wait 7
 dump ${OUT}/main_menu_rclick.txt
 screenshot ${OUT}/main_menu_rclick.bmp
 wait 5

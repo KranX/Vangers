@@ -11,6 +11,7 @@
 #include "iscreen/iscreen.h"
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
+#include "iscreen/iworld.h"
 #include "script/live_session.h"
 #include "settings/text_encoding.h"
 #include "sound/hsound.h"
@@ -50,19 +51,20 @@ void i_terrPutStr(
 	int hide_mode,
 	int terr
 );
-void i_terrPutStrSmooth(
+void iPutStr2buf(
 	int x,
 	int y,
 	int fnt,
+	int bsx,
+	int bsy,
 	unsigned char *str,
+	unsigned char *buf_to,
 	int mode,
 	int scale,
-	int space,
-	int level,
-	int hide_mode,
-	int terr,
-	int smooth
+	int space
 );
+void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1);
+void smooth_buf(int sx, int sy, unsigned char *buf, int steps);
 int iStrLen(unsigned char *p, int f, int space);
 void iregRender(int x0, int y0, int x1, int y1);
 
@@ -333,6 +335,73 @@ std::string CleanSlotText(std::string text) {
 	return clean;
 }
 
+// Terrain-text dissolve used by the layout right-click. The legacy iscreen
+// path builds one heightmap buffer for the whole string, scales it, runs
+// smooth_buf and writes the result. Keep the original glyph mask so the blur
+// fades inside the letters instead of filling their whole bounding box.
+void PutSmoothTerrainStr(
+	int x,
+	int y,
+	int font,
+	const std::string &text,
+	int scale,
+	int space,
+	int level,
+	int terrain,
+	int smooth
+) {
+	if (ivMap == nullptr || HFntTable == nullptr || HFntTable[font] == nullptr) {
+		return;
+	}
+	HFont *font_data = HFntTable[font];
+	const int width = std::max(1, iStrLen(
+		reinterpret_cast<unsigned char *>(
+			const_cast<char *>(text.c_str())
+		),
+		font,
+		space
+	));
+	const int height = std::max(1, static_cast<int>(font_data->SizeY));
+	const int size = width * height;
+	std::vector<unsigned char> buffer(
+		static_cast<std::size_t>(size),
+		HFONT_NULL_LEVEL
+	);
+	std::vector<unsigned char> scaled(static_cast<std::size_t>(size));
+	std::vector<unsigned char> blurred(static_cast<std::size_t>(size));
+	iPutStr2buf(
+		0,
+		0,
+		font,
+		width,
+		height,
+		reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())),
+		buffer.data(),
+		0,
+		256,
+		space
+	);
+	scale_buf(width, height, scale, buffer.data(), scaled.data());
+	blurred = scaled;
+	smooth_buf(width, height, blurred.data(), smooth);
+	unsigned char **lines = ivMap->lineT;
+	int index = 0;
+	for (int row = 0; row < height; ++row) {
+		const int yy = iYCYCL(y + row);
+		for (int column = 0; column < width; ++column, ++index) {
+			if (scaled[static_cast<std::size_t>(index)] == HFONT_NULL_LEVEL) {
+				continue;
+			}
+			const int xx = iXCYCL(x + column);
+			const int value = static_cast<int>(
+				blurred[static_cast<std::size_t>(index)]
+			) - HFONT_NULL_LEVEL + level;
+			lines[yy][xx] = static_cast<unsigned char>(std::max(0, value));
+			SET_TERRAIN(lines[yy][xx + H_SIZE], terrain << TERRAIN_OFFSET);
+		}
+	}
+}
+
 } // namespace
 
 bool LayoutUiRenderer::Start(std::string *error) {
@@ -404,6 +473,7 @@ void LayoutUiRenderer::Stop() {
 	button_scales_.clear();
 	button_smooth_.clear();
 	press_smooth_ = false;
+	press_rise_frames_ = 0;
 	press_smooth_frames_ = 0;
 	press_id_.clear();
 	press_action_.clear();
@@ -460,6 +530,7 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	button_scales_.clear();
 	button_smooth_.clear();
 	press_smooth_ = false;
+	press_rise_frames_ = 0;
 	press_smooth_frames_ = 0;
 	press_id_.clear();
 	press_action_.clear();
@@ -546,8 +617,16 @@ void LayoutUiRenderer::AdvanceAnimations() {
 	std::string pending_action;
 	for (auto &entry : button_scales_) {
 		if (!press_id_.empty() && entry.first == press_id_) {
-			// Right clicks first dissolve the terrain glyphs (smooth_obj 4),
-			// then hide the row by lowering its height scale to zero.
+			// A right click on a non-selected row first rises it over
+			// PRESS_OBJ_TIME (seven frames), exactly like rise_obj. Only then
+			// start smooth_obj 4 and the eight-frame hide_obj.
+			if (press_rise_frames_ > 0) {
+				if (entry.second < 256) {
+					entry.second = std::min(256, entry.second + kStep);
+				}
+				--press_rise_frames_;
+				continue;
+			}
 			if (press_smooth_frames_ > 0) {
 				--press_smooth_frames_;
 				auto smooth = button_smooth_.find(entry.first);
@@ -846,6 +925,11 @@ void LayoutUiRenderer::Hover(int x, int y) {
 }
 
 void LayoutUiRenderer::HandleRightClick(int x, int y) {
+	// The legacy event dispatcher ignores new input until the active
+	// press/smooth/hide event has finished.
+	if (!press_id_.empty()) {
+		return;
+	}
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
@@ -888,10 +972,11 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	if (widget != nullptr && widget->kind == "button" && !widget->action.empty() &&
 		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 			focus_order_.end()) {
-		// Legacy right click selected the clicked row, dissolved its terrain
-		// text (smooth_obj 4) and then lowered it to zero before the action.
+		// Legacy right click on a non-selected row rises it for seven frames,
+		// then runs smooth_obj 4 and the eight-frame hide event.
+		const bool already_focused = focused_ == widget->id;
 		SetFocus(widget->id);
-		BeginPress(*widget, 0, 32, true);
+		BeginPress(*widget, 0, 32, true, already_focused);
 		return;
 	}
 	if (screen_.name == "main_menu") {
@@ -902,12 +987,16 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 }
 
 void LayoutUiRenderer::HandleClick(int x, int y) {
+	if (!press_id_.empty()) {
+		return;
+	}
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (widget == nullptr) {
 		return;
 	}
+	const bool was_focused = focused_ == widget->id;
 	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 		focus_order_.end()) {
 		SetFocus(widget->id);
@@ -940,6 +1029,11 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (widget->kind == "button" && !widget->action.empty() &&
 		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 			focus_order_.end()) {
+		// A left click on a resting row only selects it (EV_CHANGE_OBJ); the
+		// second click on the selected row runs low_obj and the action.
+		if (!was_focused) {
+			return;
+		}
 		BeginPress(*widget, I_UNSELECT_SCALE, 73);
 		return;
 	}
@@ -1056,7 +1150,8 @@ void LayoutUiRenderer::BeginPress(
 	const script::UiWidgetModel &widget,
 	int target,
 	int step,
-	bool smooth
+	bool smooth,
+	bool already_focused
 ) {
 	if (widget.action.empty()) {
 		return;
@@ -1066,8 +1161,9 @@ void LayoutUiRenderer::BeginPress(
 		return;
 	}
 	// A click on a resting row still gets a press: start from the raised
-	// height instead of leaving it engraved at -255.
-	if (scale->second < 0) {
+	// height instead of leaving it engraved at -255. A right click on a
+	// non-focused row instead rises over rise_obj's seven frames.
+	if ((!smooth || already_focused) && scale->second < 0) {
 		scale->second = 256;
 	}
 	press_id_ = widget.id;
@@ -1075,6 +1171,17 @@ void LayoutUiRenderer::BeginPress(
 	press_target_ = target;
 	press_step_ = std::max(1, step);
 	press_smooth_ = smooth;
+	int rise_frames = 0;
+	if (smooth) {
+		if (!already_focused) {
+			rise_frames = 7;
+		} else if (scale->second < 256) {
+			// A right click during the hover rise should still reach the
+			// raised state before hide_obj runs.
+			rise_frames = (256 - scale->second + 72) / 73;
+		}
+	}
+	press_rise_frames_ = rise_frames;
 	press_smooth_frames_ = smooth ? 5 : 0;
 	if (smooth) {
 		auto level = button_smooth_.find(widget.id);
@@ -1842,9 +1949,11 @@ void LayoutUiRenderer::Render() {
 			if (dissolve != button_smooth_.end()) {
 				smooth = dissolve->second;
 			}
-			// The hide event lowers the row to zero height; at that point it is
-			// gone until the action changes the screen.
-			if (press_id_ == widget.id && scale <= 0) {
+			// The right-click hide event lowers the row to zero height; at that
+			// point it is gone until the action changes the screen. Left clicks
+			// keep drawing the negative height so the row is pressed into the
+			// terrain instead of vanishing.
+			if (press_smooth_ && press_id_ == widget.id && scale <= 0) {
 				continue;
 			}
 		}
@@ -1878,18 +1987,14 @@ void LayoutUiRenderer::Render() {
 		}
 		if (terrain >= 0) {
 			if (smooth > 0) {
-				i_terrPutStrSmooth(
+				PutSmoothTerrainStr(
 					text_x,
 					y,
 					font,
-					reinterpret_cast<unsigned char *>(
-						const_cast<char *>(label.c_str())
-					),
-					0,
+					label,
 					scale,
 					space,
 					level,
-					0,
 					terrain,
 					smooth
 				);
