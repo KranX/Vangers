@@ -1,5 +1,6 @@
 #include "script/game_data.h"
 #include "script/script_engine.h"
+#include "script/script_host.h"
 #include "script/type_registry.h"
 
 #include <iostream>
@@ -160,6 +161,7 @@ int main() {
 	const std::string directory = std::string(TEST_DATA_DIR) + "/game_data";
 	Check(data.LoadDirectory(directory, &error), "load synthetic game data", error);
 	Check(data.TypeCatalogError().empty(), "base type catalog has no error", data.TypeCatalogError());
+	Check(data.SealTypes(&error), "seal game data base catalog", error);
 	const TypeRegistry &types = data.Types();
 	Check(types.IsSealed(), "game data base catalog is sealed");
 	Check(types.Count(TypeCategory::Item) == 2, "base item count");
@@ -172,6 +174,57 @@ int main() {
 		types.Find(TypeCategory::Item, "base:item/TEST_GUN") != nullptr,
 		"base catalog item lookup"
 	);
+
+	GameData packed;
+	Check(packed.LoadDirectory(directory, &error), "load packed base data", error);
+	std::vector<std::string> warnings;
+	const std::string mods_directory = std::string(TEST_DATA_DIR) + "/type_packs/mods";
+	Check(
+		packed.LoadContentPacks(mods_directory, &warnings, &error),
+		"load type content packs",
+		error
+	);
+	Check(!warnings.empty(), "bad type packs are reported");
+	bool bad_pack_warning = false;
+	bool traversal_warning = false;
+	for (const std::string &warning : warnings) {
+		bad_pack_warning = bad_pack_warning ||
+			warning.find("bad") != std::string::npos ||
+			warning.find("example:beacon") != std::string::npos;
+		traversal_warning = traversal_warning ||
+			warning.find("unsafe content path") != std::string::npos;
+	}
+	Check(bad_pack_warning, "duplicate pack is rejected");
+	Check(traversal_warning, "path traversal is rejected");
+	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
+	Check(packed.Types().Count(TypeCategory::Music) == 1, "pack music count");
+	const TypeRecord *packed_beacon =
+		packed.Types().Find(TypeCategory::Object, "example:beacon");
+	Check(packed_beacon != nullptr, "find packed object");
+	Check(
+		packed_beacon != nullptr && packed_beacon->name == "example:object/beacon",
+		"packed object canonical name"
+	);
+	Check(packed_beacon != nullptr && packed_beacon->version == 2, "packed object version");
+	Check(
+		packed_beacon != nullptr && packed_beacon->source_mod == "example",
+		"packed object source"
+	);
+	Check(
+		packed.Types().Find(TypeCategory::Music, "example:theme") != nullptr,
+		"find packed music"
+	);
+	Check(packed.SealTypes(&error), "seal packed types", error);
+	Check(
+		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
+		"packed runtime id"
+	);
+	error.clear();
+	Check(
+		!packed.LoadContentPacks(mods_directory, nullptr, &error),
+		"content packs cannot load after seal"
+	);
+	Check(!error.empty(), "sealed pack error", error);
 
 	data.SetExtTypesEnabled(true);
 	ScriptEngine engine;
@@ -216,6 +269,38 @@ int main() {
 		error
 	);
 	engine.Shutdown();
+
+	GameData lua_pending;
+	Check(lua_pending.LoadDirectory(directory, &error), "load Lua pending data", error);
+	lua_pending.SetExtTypesEnabled(true);
+	ScriptEngine lua_engine;
+	Check(lua_engine.Initialize(&error), "initialize Lua pending engine", error);
+	Check(lua_pending.RegisterLua(lua_engine, &error), "register Lua pending data", error);
+	ScriptHost lua_host(lua_engine, TEST_SCRIPTS_DIR);
+	Check(lua_host.Load("data/content.lua", &error), "load content module", error);
+	Check(
+		lua_engine.LoadString(
+			"local ok, err = vangers.content.register({ objects = { "
+			"{ name = 'lua:beacon', version = 3 } } }); "
+			"assert(ok, err); "
+			"assert(vangers.content.find('object', 'lua:beacon').version == 3, "
+			"'lua content registry')",
+			"lua content type",
+			&error
+		),
+		"Lua content pack registers a type",
+		error
+	);
+	Check(lua_pending.SealTypes(&error), "seal Lua pending types", error);
+	const TypeRecord *lua_beacon =
+		lua_pending.Types().Find(TypeCategory::Object, "lua:beacon");
+	Check(lua_beacon != nullptr, "find Lua-registered type");
+	Check(
+		lua_beacon != nullptr && lua_beacon->name == "lua:object/beacon",
+		"Lua-registered canonical name"
+	);
+	Check(lua_beacon != nullptr && lua_beacon->version == 3, "Lua-registered version");
+	lua_engine.Shutdown();
 
 	GameData off;
 	Check(off.LoadDirectory(directory, &error), "load data for opt-out", error);

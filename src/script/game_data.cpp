@@ -2,12 +2,16 @@
 
 #include "script_engine.h"
 
+#include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
+
+#include <toml.hpp>
 
 extern "C" {
 #include <lauxlib.h>
@@ -166,6 +170,54 @@ std::string JoinPath(const std::string &directory, const char *file) {
 		return directory + file;
 	}
 	return directory + "/" + file;
+}
+
+bool PackSectionCategory(std::string_view section, TypeCategory *category) {
+	struct Section {
+		std::string_view name;
+		TypeCategory category;
+	};
+	static const Section sections[] = {
+		{"objects", TypeCategory::Object},
+		{"effects", TypeCategory::Effect},
+		{"bullets", TypeCategory::Bullet},
+		{"sensors", TypeCategory::Sensor},
+		{"engines", TypeCategory::Engine},
+		{"worlds", TypeCategory::World},
+		{"towns", TypeCategory::Town},
+		{"passages", TypeCategory::Passage},
+		{"bunches", TypeCategory::Bunch},
+		{"mechs", TypeCategory::Mech},
+		{"items", TypeCategory::Item},
+		{"devices", TypeCategory::Device},
+		{"tabutasks", TypeCategory::Tabutask},
+		{"music", TypeCategory::Music},
+		{"sounds", TypeCategory::Sound},
+		{"messages", TypeCategory::Message},
+	};
+	for (const Section &candidate : sections) {
+		if (candidate.name == section) {
+			*category = candidate.category;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool SafeRelativeContentPath(const std::string &text) {
+	if (text.empty()) {
+		return false;
+	}
+	const std::filesystem::path path(text);
+	if (path.is_absolute() || path.has_root_name() || path.has_root_directory()) {
+		return false;
+	}
+	for (const std::filesystem::path &part : path) {
+		if (part == "..") {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool ParseNumericKey(std::string_view key, int *value) {
@@ -365,6 +417,67 @@ int LuaTypesGet(lua_State *L) {
 	}
 	PushTypeRecord(L, *record);
 	WrapReadOnly(L, lua_gettop(L));
+	return 1;
+}
+
+int LuaTypesRegister(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	if (lua_type(L, 1) != LUA_TTABLE) {
+		return luaL_error(L, "type registration expects a table");
+	}
+	lua_getfield(L, 1, "category");
+	if (!lua_isstring(L, -1)) {
+		lua_pop(L, 1);
+		return luaL_error(L, "type registration category must be a string");
+	}
+	TypeCategory category;
+	const std::string category_text = lua_tostring(L, -1);
+	const bool category_ok = ParseTypeCategory(category_text, &category);
+	lua_pop(L, 1);
+	if (!category_ok) {
+		return luaL_error(L, "unknown type category: %s", category_text.c_str());
+	}
+	lua_getfield(L, 1, "name");
+	if (!lua_isstring(L, -1)) {
+		lua_pop(L, 1);
+		return luaL_error(L, "type registration name must be a string");
+	}
+	const std::string name = lua_tostring(L, -1);
+	lua_pop(L, 1);
+
+	TypeRecord record;
+	record.category = category;
+	record.name = name;
+	record.source_mod.clear();
+	lua_getfield(L, 1, "version");
+	if (!lua_isnil(L, -1)) {
+		if (!lua_isinteger(L, -1)) {
+			lua_pop(L, 1);
+			return luaL_error(L, "type registration version must be an integer");
+		}
+		const lua_Integer version = lua_tointeger(L, -1);
+		if (version < 1 || version > 0xffffffffll) {
+			lua_pop(L, 1);
+			return luaL_error(L, "type registration version is out of range");
+		}
+		record.version = static_cast<std::uint32_t>(version);
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "legacy_id");
+	if (!lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		return luaL_error(L, "mod types cannot claim legacy_id");
+	}
+	lua_pop(L, 1);
+
+	std::string error;
+	if (!data->RegisterType(record, &error)) {
+		return luaL_error(L, "type registration failed: %s", error.c_str());
+	}
+	lua_pushboolean(L, true);
 	return 1;
 }
 
@@ -723,6 +836,310 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		types_.Reset();
 	}
 	return true;
+}
+
+bool GameData::LoadContentPacks(
+	const std::string &mods_directory,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	content_pack_warnings_.clear();
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (!loaded_) {
+		if (error != nullptr) {
+			*error = "game data is not loaded";
+		}
+		return false;
+	}
+	if (types_.IsSealed()) {
+		if (error != nullptr) {
+			*error = "type registry is already sealed";
+		}
+		return false;
+	}
+	if (!type_catalog_error_.empty()) {
+		if (error != nullptr) {
+			*error = type_catalog_error_;
+		}
+		return false;
+	}
+
+	auto add_warning = [&](std::string warning) {
+		content_pack_warnings_.push_back(warning);
+		if (warnings != nullptr) {
+			warnings->push_back(std::move(warning));
+		}
+	};
+
+	std::error_code ec;
+	const std::filesystem::path root(mods_directory);
+	if (!std::filesystem::is_directory(root, ec)) {
+		if (ec) {
+			if (error != nullptr) {
+				*error = "cannot inspect mod directory " + mods_directory + ": " + ec.message();
+			}
+			return false;
+		}
+		return true;
+	}
+
+	std::vector<std::filesystem::path> directories;
+	for (const auto &entry : std::filesystem::directory_iterator(root, ec)) {
+		if (entry.is_directory()) {
+			directories.push_back(entry.path());
+		}
+	}
+	if (ec) {
+		if (error != nullptr) {
+			*error = "cannot read mod directory " + mods_directory + ": " + ec.message();
+		}
+		return false;
+	}
+	std::sort(
+		directories.begin(),
+		directories.end(),
+		[](const std::filesystem::path &left, const std::filesystem::path &right) {
+			return left.filename().generic_string() < right.filename().generic_string();
+		}
+	);
+
+	for (const std::filesystem::path &directory : directories) {
+		const std::filesystem::path manifest = directory / "mod.toml";
+		if (!std::filesystem::is_regular_file(manifest, ec)) {
+			continue;
+		}
+		toml::value document;
+		try {
+			document = toml::parse(manifest.string());
+		} catch (const std::exception &exception) {
+			add_warning(
+				"type pack " + manifest.generic_string() + ": " + exception.what()
+			);
+			continue;
+		}
+		if (!document.is_table()) {
+			add_warning("type pack " + manifest.generic_string() + ": expected a table");
+			continue;
+		}
+		const toml::table &table = document.as_table();
+		const auto name_entry = table.find("name");
+		const std::string directory_name = directory.filename().generic_string();
+		if (name_entry == table.end() || !name_entry->second.is_string() ||
+			name_entry->second.as_string() != directory_name) {
+			add_warning(
+				"type pack " + manifest.generic_string() + ": name must match " +
+				directory_name
+			);
+			continue;
+		}
+		const std::string mod_name = name_entry->second.as_string();
+		const auto enabled_entry = table.find("enabled");
+		if (enabled_entry != table.end()) {
+			if (!enabled_entry->second.is_boolean()) {
+				add_warning("type pack " + mod_name + ": enabled must be a boolean");
+				continue;
+			}
+			if (!enabled_entry->second.as_boolean()) {
+				continue;
+			}
+		}
+		const auto content_entry = table.find("content");
+		if (content_entry == table.end()) {
+			continue;
+		}
+		if (!content_entry->second.is_array()) {
+			add_warning("type pack " + mod_name + ": content must be an array");
+			continue;
+		}
+
+		std::vector<std::string> content_paths;
+		bool manifest_ok = true;
+		for (const toml::value &value : content_entry->second.as_array()) {
+			if (!value.is_string() || value.as_string().empty()) {
+				add_warning("type pack " + mod_name + ": content paths must be strings");
+				manifest_ok = false;
+				break;
+			}
+			if (!SafeRelativeContentPath(value.as_string())) {
+				add_warning(
+					"type pack " + mod_name + ": unsafe content path " + value.as_string()
+				);
+				manifest_ok = false;
+				break;
+			}
+			content_paths.push_back(value.as_string());
+		}
+		if (!manifest_ok) {
+			continue;
+		}
+
+		TypeRegistry candidate = types_;
+		bool pack_ok = true;
+		for (const std::string &relative : content_paths) {
+			const std::filesystem::path pack_path = directory / relative;
+			if (!std::filesystem::is_regular_file(pack_path, ec)) {
+				add_warning(
+					"type pack " + mod_name + ": missing content file " +
+					pack_path.generic_string()
+				);
+				pack_ok = false;
+				break;
+			}
+			toml::value pack_document;
+			try {
+				pack_document = toml::parse(pack_path.string());
+			} catch (const std::exception &exception) {
+				add_warning(
+					"type pack " + pack_path.generic_string() + ": " + exception.what()
+				);
+				pack_ok = false;
+				break;
+			}
+			if (!pack_document.is_table()) {
+				add_warning(
+					"type pack " + pack_path.generic_string() + ": expected a table"
+				);
+				pack_ok = false;
+				break;
+			}
+			for (const auto &section : pack_document.as_table()) {
+				if (section.first == "api_version") {
+					if (!section.second.is_integer() ||
+						section.second.as_integer() < 1 ||
+						section.second.as_integer() > ScriptEngine::kApiVersion) {
+						add_warning(
+							"type pack " + pack_path.generic_string() +
+							": unsupported api_version"
+						);
+						pack_ok = false;
+						break;
+					}
+					continue;
+				}
+				TypeCategory category;
+				if (!PackSectionCategory(section.first, &category)) {
+					add_warning(
+						"type pack " + pack_path.generic_string() + ": unknown section " +
+						section.first
+					);
+					pack_ok = false;
+					break;
+				}
+				if (!section.second.is_array()) {
+					add_warning(
+						"type pack " + pack_path.generic_string() + ": section " +
+						section.first + " must be an array"
+					);
+					pack_ok = false;
+					break;
+				}
+				for (const toml::value &entry : section.second.as_array()) {
+					if (!entry.is_table()) {
+						add_warning(
+							"type pack " + pack_path.generic_string() +
+							": type entries must be tables"
+						);
+						pack_ok = false;
+						break;
+					}
+					const toml::table &fields = entry.as_table();
+					const auto type_name = fields.find("name");
+					if (type_name == fields.end() || !type_name->second.is_string() ||
+						type_name->second.as_string().empty()) {
+						add_warning(
+							"type pack " + pack_path.generic_string() +
+							": type name must be a non-empty string"
+						);
+						pack_ok = false;
+						break;
+					}
+					TypeRecord record;
+					record.category = category;
+					record.name = type_name->second.as_string();
+					record.source_mod = mod_name;
+					const auto version_entry = fields.find("version");
+					if (version_entry != fields.end()) {
+						if (!version_entry->second.is_integer()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": version must be an integer"
+							);
+							pack_ok = false;
+							break;
+						}
+						const std::int64_t version = version_entry->second.as_integer();
+						if (version < 1 || version > 0xffffffffll) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": version is out of range"
+							);
+							pack_ok = false;
+							break;
+						}
+						record.version = static_cast<std::uint32_t>(version);
+					}
+					if (fields.find("legacy_id") != fields.end()) {
+						add_warning(
+							"type pack " + pack_path.generic_string() +
+							": mods cannot claim legacy_id"
+						);
+						pack_ok = false;
+						break;
+					}
+					std::string register_error;
+					if (!candidate.Register(record, &register_error)) {
+						add_warning(
+							"type pack " + pack_path.generic_string() + ": " +
+							register_error
+						);
+						pack_ok = false;
+						break;
+					}
+				}
+				if (!pack_ok) {
+					break;
+				}
+			}
+			if (!pack_ok) {
+				break;
+			}
+		}
+		if (pack_ok) {
+			types_ = std::move(candidate);
+		}
+	}
+	return true;
+}
+
+bool GameData::SealTypes(std::string *error) {
+	if (!loaded_) {
+		if (error != nullptr) {
+			*error = "game data is not loaded";
+		}
+		return false;
+	}
+	if (type_catalog_error_.empty() && !types_.IsSealed()) {
+		return types_.Seal(error);
+	}
+	return type_catalog_error_.empty();
+}
+
+bool GameData::RegisterType(const TypeRecord &record, std::string *error) {
+	if (!loaded_) {
+		if (error != nullptr) {
+			*error = "game data is not loaded";
+		}
+		return false;
+	}
+	if (!type_catalog_error_.empty()) {
+		if (error != nullptr) {
+			*error = type_catalog_error_;
+		}
+		return false;
+	}
+	return types_.Register(record, error);
 }
 
 bool GameData::LoadItems(const std::string &path, std::string *error) {
@@ -1316,6 +1733,7 @@ void GameData::Clear() {
 	mod_items_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();
+	content_pack_warnings_.clear();
 	loaded_ = false;
 }
 
@@ -1511,12 +1929,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, vangers_index, "data");
 
 	if (ext_types_enabled_) {
-		if (!types_.IsSealed()) {
+		if (!type_catalog_error_.empty()) {
 			lua_pop(L, 1); // vangers
 			if (error != nullptr) {
-				*error = type_catalog_error_.empty()
-					? "type registry is not sealed"
-					: type_catalog_error_;
+				*error = type_catalog_error_;
 			}
 			return false;
 		}
@@ -1525,6 +1941,9 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 		lua_pushlightuserdata(L, this);
 		lua_pushcclosure(L, LuaTypesGet, 1);
 		lua_setfield(L, types_index, "get");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesRegister, 1);
+		lua_setfield(L, types_index, "register");
 		lua_pushlightuserdata(L, this);
 		lua_pushcclosure(L, LuaTypesList, 1);
 		lua_setfield(L, types_index, "list");

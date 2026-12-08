@@ -7,10 +7,10 @@ and what remains in C++".
 Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the EXT phase-1 registry slice, MSVC/Ninja has 94
-tests; the two timing-sensitive p99 gates can flake under parallel load and
-pass separately. Snapshot: 194 done / 6 partial / 12 planned / 11 out feature
-rows, plus 8 `MIG-*` inventory rows.
+Latest verification: after the EXT phase-1/2 registry and pack slices,
+MSVC/Ninja has 94 tests; the two timing-sensitive p99 gates can flake under
+parallel load and pass separately. Snapshot: 194 done / 7 partial / 11 planned /
+11 out feature rows, plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
@@ -385,7 +385,7 @@ the UI migration and are not closed by `UI-14`.
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | EXT-01 | Type registry, stable names/IDs, base catalog | `[~]` | `src/script/type_registry.*` | sealed `TypeRegistry` with canonical names, base aliases, deterministic legacy/runtime ids, sim/content hashes; base catalog covers items, mechs, worlds, towns, passages and bunches; effects, bullets, models, music, sounds and tabutasks remain | `script_types` | 1 |
-| EXT-02 | Content pack schema, validation, hashing | `[ ]` | Lua `vangers.content` test registry | startup-only pack validation, dependency order, cross-reference checks and sealing into the C++ registry | `script_types`, planned fuzz | 2 |
+| EXT-02 | Content pack schema, validation, hashing | `[~]` | C++ `GameData::LoadContentPacks` + Lua `vangers.content` test registry | `mods/<name>/mod.toml` `content` array, TOML pack sections, version/name/path validation, per-pack rollback and warnings, pending registry sealed with `SealTypes`; `vangers.types.register` and `vangers.content.register` type sections work before seal; dependency ordering and fuzzing remain | `script_types`, planned fuzz | 2 |
 | EXT-03 | Read-only `vangers.types` in live/headless | `[x]` | `GameData::RegisterLua` | `get`/`list`/`exists`/`count`/`legacy_id`/`sim_hash`/`content_hash`/`sealed`/`categories`; read-only records; `--ext-types=on|off` / `VANGERS_EXT_TYPES`, default off | `script_types`, `script_lua_rules` (`115_types`), `core_scripting_config` | 1 |
 | EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | `[ ]` | legacy `.prm`/`.lst` loaders | validated definitions wired into the live `uvs` loaders with legacy fallback | planned | 3 |
 | EXT-05 | Scripted object core and behavior host | `[ ]` | none | `BehaviorHost`, static/ground drivers, spawn/despawn and save hooks | planned | 4 |
@@ -399,7 +399,7 @@ the UI migration and are not closed by `UI-14`.
 
 ## Current summary
 
-At the snapshot date the feature table has **194 done**, **6 partial**, **12
+At the snapshot date the feature table has **194 done**, **7 partial**, **11
 planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.

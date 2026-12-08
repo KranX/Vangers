@@ -1,9 +1,13 @@
 # Extensible entity types: implementation plan
 
-Status: **Phase 1 in progress**. `TypeRegistry`, the base catalog (items,
-mechs, worlds, towns, passages, bunches) and read-only `vangers.types` are
-implemented behind `--ext-types=on`; scripted drivers and behavior hooks are
-still proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
+Status: **Phase 1 implemented; Phase 2 partial**. `TypeRegistry`, the base
+catalog (items, mechs, worlds, towns, passages, bunches) and read-only
+`vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
+under `mods/<name>/mod.toml` register startup types with per-pack rollback and
+warnings. Lua `vangers.content.register` can also add type sections through
+`vangers.types.register` before sealing; dependency ordering, fuzzing and
+scripted drivers/behavior hooks remain proposed. See
+[ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without
@@ -1007,8 +1011,8 @@ Modified code:
 ## 16. Tracking IDs
 
 Tracking rows now live in `checklist.md` section U. `EXT-01` is partial
-through the current base catalog; `EXT-03` covers the read-only query surface.
-The remaining rows are planned:
+through the current base catalog; `EXT-02` covers the C++ TOML pack loader;
+`EXT-03` covers the read-only query surface. The remaining rows are planned:
 
 | ID | Check | Phase |
 | --- | --- | --- |

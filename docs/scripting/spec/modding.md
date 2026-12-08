@@ -5,13 +5,12 @@ isolated environments and discovers `mods/<name>/mod.toml` manifests; signing
 and content definitions are planned and tracked separately in `checklist.md`
 (`MOD-04`..`MOD-06`).
 
-Mods can currently add validated item records, rules, events and timers, but
-they cannot register new runtime entity *types*. A sealed read-only base type
-catalog is available through `vangers.types` when scripting runs with
-`--ext-types=on` (or `VANGERS_EXT_TYPES=on`); the C++ driver layer and bounded
-Lua behavior hooks are still proposed in
-[`extensibility.md`](extensibility.md); rendering, physics, collision, asset
-loading and audio playback remain C++.
+Mods can currently add validated item records, rules, events and timers. With
+`--ext-types=on` (or `VANGERS_EXT_TYPES=on`), a sealed read-only base type
+catalog is available through `vangers.types`, and startup TOML content packs
+can register new type metadata. The C++ driver layer and bounded Lua behavior
+hooks are still proposed in [`extensibility.md`](extensibility.md); rendering,
+physics, collision, asset loading and audio playback remain C++.
 
 ## 1. What a mod can do today
 
@@ -55,6 +54,7 @@ mods/<name>/
   init.lua          # module entry point (the `entry` field)
   rules/*.lua       # pure decision helpers
   data/*.lua        # read-only content tables
+  content/*.toml    # optional startup type packs
   tests/*.lua       # optional authored scenarios
 ```
 
@@ -66,7 +66,36 @@ entry = "mods/example/init.lua" # path relative to the trusted script root
 api = 1                          # optional, defaults to 1
 enabled = true                   # optional, defaults to true
 depends = ["shared"]             # optional deterministic load order
+content = ["content/types.toml"] # optional startup type packs
 ```
+
+Startup type packs are loaded by `GameData::LoadContentPacks` before the
+registry is sealed. A malformed pack is skipped with a warning and never leaves
+partial types behind:
+
+```toml
+# content/types.toml
+[[objects]]
+name = "example:beacon"
+version = 1
+driver = "scripted_static"
+
+[[music]]
+name = "example:theme"
+```
+
+The current Phase 2 loader validates names, versions, sections, path traversal
+and duplicate/legacy-id claims. Lua content packs can use the same pending
+registry before sealing:
+
+```lua
+assert(vangers.content.register({
+    objects = { { name = "example:beacon", version = 1 } },
+}))
+```
+
+The actual scripted drivers and behavior hooks are Phase 4/5 work;
+`vangers.types` exposes only metadata.
 
 `ScriptHost::LoadMods("mods")` validates every manifest before executing
 anything, then loads enabled mods in dependency order through

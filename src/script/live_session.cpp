@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
 #include <optional>
 #include <utility>
 
@@ -1889,6 +1890,26 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		if (!host_->LoadMods("mods", &mod_error)) {
 			// A bad mod must not stop the game or the rest of the live session.
 			mod_error_ = std::move(mod_error);
+		}
+	}
+	if (ext_types_enabled_ && !data_root_.empty()) {
+		const std::filesystem::path mods_root =
+			std::filesystem::path(scripts_root_) / "mods";
+		std::vector<std::string> warnings;
+		if (!data_.LoadContentPacks(mods_root.string(), &warnings, error)) {
+			modules_.clear();
+			host_.reset();
+			engine_.Shutdown();
+			return false;
+		}
+		for (const std::string &warning : warnings) {
+			std::cerr << warning << '\n';
+		}
+		if (!data_.SealTypes(error)) {
+			modules_.clear();
+			host_.reset();
+			engine_.Shutdown();
+			return false;
 		}
 	}
 	if (!InstallDecisions()) {

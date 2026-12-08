@@ -263,8 +263,19 @@ bool TypeRegistry::Register(TypeRecord record, std::string *error) {
 		Fail(error, "type version must be at least 1");
 		return false;
 	}
+	// Content packs use the short form "mod:beacon" with the category carried
+	// by the pack section. Expand it before validation and source derivation.
 	const std::size_t colon = record.name.find(':');
-	if (colon == std::string::npos) {
+	if (colon != std::string::npos && record.name.find('/') == std::string::npos) {
+		const std::string_view rest = std::string_view(record.name).substr(colon + 1);
+		if (rest.empty()) {
+			Fail(error, "type name must be <namespace>:<category>/<name>");
+			return false;
+		}
+		record.name = record.name.substr(0, colon + 1) + TypeCategorySlug(record.category) +
+			"/" + std::string(rest);
+	}
+	if (record.name.find(':') == std::string::npos) {
 		Fail(error, "type name must be <namespace>:<category>/<name>");
 		return false;
 	}
@@ -565,7 +576,7 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
-	return registry.Seal(error);
+	return true;
 }
 
 } // namespace vangers::script

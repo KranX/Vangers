@@ -1,0 +1,3 @@
+name = "traversal"
+entry = "mods/traversal/init.lua"
+content = ["../types.toml"]

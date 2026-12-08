@@ -102,6 +102,20 @@ class GameData {
 		return items_.size() + mod_items_.size();
 	}
 
+	// Loads startup-only type packs from `mods/<name>/mod.toml` before
+	// SealTypes(). A malformed pack is skipped and reported in warnings; a
+	// failed pack never leaves a partial type registration behind.
+	bool LoadContentPacks(
+		const std::string &mods_directory,
+		std::vector<std::string> *warnings = nullptr,
+		std::string *error = nullptr
+	);
+	bool SealTypes(std::string *error = nullptr);
+	bool RegisterType(const TypeRecord &record, std::string *error = nullptr);
+	const std::vector<std::string> &ContentPackWarnings() const noexcept {
+		return content_pack_warnings_;
+	}
+
 	// Opt-in publication of the sealed base type catalog as vangers.types.
 	// The default is off until the extensible-type phases are accepted.
 	void SetExtTypesEnabled(bool enabled) noexcept {
@@ -172,6 +186,7 @@ class GameData {
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
 	TypeRegistry types_;
 	std::string type_catalog_error_;
+	std::vector<std::string> content_pack_warnings_;
 	bool ext_types_enabled_ = false;
 	bool loaded_ = false;
 };

@@ -61,6 +61,7 @@ int main() {
 	ScriptEngine engine;
 	Check(engine.Initialize(&error), "initialize engine", error);
 	Check(data.RegisterLua(engine, &error), "register data", error);
+	Check(data.SealTypes(&error), "seal types", error);
 
 	ScriptHost host(engine, TEST_SCRIPTS_DIR);
 	Check(host.Load("tests/harness.lua", &error), "load Lua harness", error);

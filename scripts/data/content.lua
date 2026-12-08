@@ -16,6 +16,18 @@ content.kind = {
 	town = "towns",
 	quest = "quests",
 	screen = "screens",
+	object = "objects",
+	effect = "effects",
+	bullet = "bullets",
+	sensor = "sensors",
+	engine = "engines",
+	passage = "passages",
+	bunch = "bunches",
+	device = "devices",
+	tabutask = "tabutasks",
+	music = "music",
+	sound = "sounds",
+	message = "messages",
 }
 
 local arrays = {
@@ -25,6 +37,35 @@ local arrays = {
 	towns = "towns",
 	quests = "quests",
 	screens = "screens",
+	objects = "objects",
+	effects = "effects",
+	bullets = "bullets",
+	sensors = "sensors",
+	engines = "engines",
+	passages = "passages",
+	bunches = "bunches",
+	devices = "devices",
+	tabutasks = "tabutasks",
+	music = "music",
+	sounds = "sounds",
+	messages = "messages",
+}
+
+-- These sections are startup-only runtime types. They are validated here and
+-- delegated to the sealed C++ registry through vangers.types.register.
+local type_sections = {
+	objects = "object",
+	effects = "effect",
+	bullets = "bullet",
+	sensors = "sensor",
+	engines = "engine",
+	passages = "passage",
+	bunches = "bunch",
+	devices = "device",
+	tabutasks = "tabutask",
+	music = "music",
+	sounds = "sound",
+	messages = "message",
 }
 
 local function fail(message)
@@ -40,6 +81,18 @@ local function check_name(value, kind, index)
 	end
 	if not value:match("^[%w_%-%.]+$") then
 		fail(kind .. "[" .. index .. "].name contains unsupported characters")
+	end
+end
+
+local function check_type_name(value, label)
+	if type(value) ~= "string" or value == "" then
+		fail(label .. " must be a non-empty string")
+	end
+	if #value > 96 then
+		fail(label .. " is too long")
+	end
+	if not value:match("^[%w_%.:/-]+$") then
+		fail(label .. " contains unsupported characters")
 	end
 end
 
@@ -154,6 +207,16 @@ local function validate_screen(entry, index)
 	end
 end
 
+local function validate_type(entry, index, section)
+	check_type_name(entry.name, section .. "[" .. index .. "].name")
+	if entry.version ~= nil then
+		check_integer(entry.version, section .. "[" .. index .. "].version", 1)
+	end
+	if entry.legacy_id ~= nil then
+		fail(section .. "[" .. index .. "].legacy_id is reserved for base types")
+	end
+end
+
 local validators = {
 	items = validate_item,
 	mechs = validate_mech,
@@ -162,6 +225,13 @@ local validators = {
 	quests = validate_quest,
 	screens = validate_screen,
 }
+
+for section in pairs(type_sections) do
+	local section_name = section
+	validators[section] = function(entry, index)
+		validate_type(entry, index, section_name)
+	end
+end
 
 local function collect_names(entries, kind)
 	local names = {}
@@ -257,6 +327,18 @@ local registry = {
 	towns = {},
 	quests = {},
 	screens = {},
+	objects = {},
+	effects = {},
+	bullets = {},
+	sensors = {},
+	engines = {},
+	passages = {},
+	bunches = {},
+	devices = {},
+	tabutasks = {},
+	music = {},
+	sounds = {},
+	messages = {},
 }
 
 local function copy(value)
@@ -295,6 +377,21 @@ function content.register(pack)
 				end
 			end
 			for _, entry in ipairs(entries) do
+				local type_category = type_sections[array_name]
+				if type_category ~= nil then
+					if vangers.types == nil or vangers.types.register == nil then
+						return nil, "vangers.types is unavailable; run with --ext-types=on"
+					end
+					local ok, type_err = pcall(vangers.types.register, {
+						category = type_category,
+						name = entry.name,
+						version = entry.version,
+					})
+					if not ok then
+						return nil, "type registration failed for " .. entry.name .. ": "
+							.. tostring(type_err)
+					end
+				end
 				registry[kind][entry.name] = freeze(copy(entry))
 				if kind == "items" and vangers.data.define_item ~= nil then
 					local ok, define_err = pcall(vangers.data.define_item, entry)

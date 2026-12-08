@@ -38,6 +38,9 @@ the first, non-behavioral slice: the registry and the read-only query surface.
 
 - `EXT-01` stays partial until the remaining base categories (effects, bullets,
   models, music, sounds, tabutasks) have adapters.
+- `EXT-02` is partial: C++ TOML packs under `mods/*/mod.toml` and Lua
+  `vangers.content.register` type sections can register startup types with
+  per-pack rollback; dependency ordering and fuzzing remain.
 - `EXT-03` is implemented for the current base catalog.
 - Save/network compatibility and dynamic worlds are intentionally out of scope
   for this decision.

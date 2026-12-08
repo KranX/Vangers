@@ -53,6 +53,10 @@ int main(int argc, char **argv) {
 		std::cerr << "data load failed: " << error << '\n';
 		return 1;
 	}
+	if (!data.SealTypes(&error)) {
+		std::cerr << "type catalog seal failed: " << error << '\n';
+		return 1;
+	}
 
 	std::cout << "items: " << data.Items().size() << ", mechs: " << data.Mechs().size()
 			  << ", worlds: " << data.Worlds().size() << ", towns: " << data.Towns().size()

@@ -1,0 +1,7 @@
+[[objects]]
+name = "example:beacon"
+version = 2
+driver = "scripted_static"
+
+[[music]]
+name = "example:theme"

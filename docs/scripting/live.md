@@ -45,9 +45,12 @@ name; it never exposes `uvs*` pointers.
 
 `--ext-types=on` (or `VANGERS_EXT_TYPES=on`, default `off`) also publishes the
 sealed base type catalog as read-only `vangers.types`. It currently covers
-items, mechs, worlds, towns, passages and bunches; the remaining EXT categories
-and scripted drivers are planned. The registry is metadata only and never
-changes the legacy loaders or simulation.
+items, mechs, worlds, towns, passages and bunches; startup TOML packs under
+`mods/<name>/mod.toml` `content` entries and Lua `vangers.content.register`
+type sections are loaded before `SealTypes`, and a bad pack is skipped with
+warnings. The remaining EXT categories and scripted
+drivers are planned. The registry is metadata only and never changes the legacy
+loaders or simulation.
 
 The bridge loads `scripts/live/init.lua` and then `scripts/live/modules.toml`.
 If initialization fails or the module plan has a structural error, it logs the
