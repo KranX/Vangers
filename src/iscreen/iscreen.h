@@ -889,7 +889,7 @@ iListElement *iGetOptionObj(int id);
 void i_preExtQuant(void);
 void i_postExtQuant(void);
 
-void ParseScript(const char *fname, const char *bname = NULL, bool initialize_objects = true);
+void LoadNativeIScreen(const char *fname, const char *bname = NULL, bool initialize_objects = true);
 void iInit(void);
 int iQuant(void);
 

@@ -250,14 +250,14 @@ bool check_screen(
 
 int main() {
 	const std::string data_dir = TEST_DATA_DIR;
-	const std::string path = data_dir + "/iscreen/scripts/mainmenu.scr";
+	const std::string path = data_dir + "/mainmenu.scr";
 	std::ifstream file(path);
 	if (!check(file.is_open(), "unable to open " + path))
 		return 1;
 
 	std::map<std::string, int> macros;
 	if (!check(
-			load_macros(data_dir + "/iscreen/scripts/oftr.inc", macros),
+			load_macros(data_dir + "/oftr.inc", macros),
 			"unable to read script timing macros"
 		))
 		return 1;

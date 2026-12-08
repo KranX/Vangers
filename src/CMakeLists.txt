@@ -39,9 +39,7 @@ SET(vangers_SRCS
 	actint/actint.cpp
 	actint/actintml.cpp
 	actint/ascr_fnc.cpp
-	actint/ascript.cpp
 	actint/chtree.cpp
-	actint/sscript.cpp
 	backg.cpp
 	dast/poly3d.cpp
 	iscreen/controls.cpp
@@ -53,9 +51,7 @@ SET(vangers_SRCS
 	iscreen/iml.cpp
 	iscreen/iscr_fnc.cpp
 	iscreen/iscreen.cpp
-	iscreen/iscript.cpp
 	iscreen/ivmap.cpp
-	iscreen/script.cpp
 	iscreen/settings_adapter.cpp
 	iscreen/smooth.cpp
 	network.cpp
@@ -82,6 +78,10 @@ SET(vangers_SRCS
 	terra/slopskip.cpp
 	terra/splay.cpp
 	terra/vmap.cpp #ASM
+	ui/native_actint_loader.cpp
+	ui/native_actint_screens.cpp
+	ui/native_screen_loader.cpp
+	ui/native_ui_stream.cpp
 	ui/ui_renderer.cpp
 	ui/ui_test.cpp
 	units/effect.cpp
@@ -165,25 +165,3 @@ function(CONFIGURE_VANGERS_TARGET target_name)
 endfunction()
 
 CONFIGURE_VANGERS_TARGET(vangers)
-
-if (NOT ANDROID)
-	ADD_EXECUTABLE(vangers_iscreen_compiler EXCLUDE_FROM_ALL
-		${vangers_SRCS}
-		iscreen/script_compiler.cpp
-	)
-	TARGET_COMPILE_DEFINITIONS(vangers_iscreen_compiler PRIVATE ISCREEN_SCRIPT_COMPILER)
-	CONFIGURE_VANGERS_TARGET(vangers_iscreen_compiler)
-
-	ADD_CUSTOM_TARGET(compile_iscreen_scripts
-		COMMAND ${CMAKE_COMMAND} -E chdir "${PROJECT_SOURCE_DIR}/data"
-			"$<TARGET_FILE:vangers_iscreen_compiler>" --compile-iscreen
-			iscreen/oftr.scr resource/iscreen/oftr.scb
-		COMMAND ${CMAKE_COMMAND} -E chdir "${PROJECT_SOURCE_DIR}/data"
-			"$<TARGET_FILE:vangers_iscreen_compiler>" --compile-iscreen
-			iscreen/oftr2.scr resource/iscreen/oftr2.scb
-		DEPENDS vangers_iscreen_compiler
-		COMMENT "Compiling English and Russian interface scripts"
-		USES_TERMINAL
-		VERBATIM
-	)
-endif()

@@ -19,7 +19,7 @@
 #include "../iscreen/hfont.h"
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
-#include "../iscreen/iscript.h"
+#include "../ui/native_ui_stream.h"
 
 #include "../units/magnum.h"
 #include "../units/uvsapi.h"
@@ -288,8 +288,8 @@ void mem_rectangle(
 	int mode,
 	void *buf
 );
-void aParseScript(const char *fname, const char *bname = NULL);
-void acsParseScript(const char *fname, const char *bname = NULL);
+void LoadNativeActInt(const char *fname, const char *bname = NULL);
+void LoadNativeAcsScreens(const char *fname, const char *bname = NULL);
 
 void aciChangeWorld(int w_id);
 void aciInitWorldIDs(void);
@@ -626,43 +626,23 @@ void aInit(void) {
 		aciTreeData->load("resource/iscreen/ldata/l7/border.xbm");
 	}
 
-#ifdef _BINARY_SCRIPT_
 	if (actintLowResFlag) {
 		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_low2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
+			LoadNativeActInt("resource/actint/aci_low2.uib");
+			LoadNativeAcsScreens("resource/actint/acs_low2.uib");
 		} else {
-			aParseScript("resource/actint/aci_low.scb");
-			acsParseScript("resource/actint/acs_low.scb");
+			LoadNativeActInt("resource/actint/aci_low.uib");
+			LoadNativeAcsScreens("resource/actint/acs_low.uib");
 		}
 	} else {
 		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_hi2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
+			LoadNativeActInt("resource/actint/aci_hi2.uib");
+			LoadNativeAcsScreens("resource/actint/acs_low2.uib");
 		} else {
-			aParseScript("resource/actint/aci_hi.scb");
-			acsParseScript("resource/actint/acs_low.scb");
+			LoadNativeActInt("resource/actint/aci_hi.uib");
+			LoadNativeAcsScreens("resource/actint/acs_low.uib");
 		}
 	}
-#else
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_low2.scr", "resource/actint/aci_low2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_low.scr", "resource/actint/aci_low.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_hi2.scr", "resource/actint/aci_hi2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_hi.scr", "resource/actint/aci_hi.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
-	}
-#endif
 	a_calc_tables();
 
 	if (!NetworkON) {

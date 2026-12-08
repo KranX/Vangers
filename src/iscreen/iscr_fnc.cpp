@@ -16,7 +16,7 @@
 #include "i_mem.h"
 #include "ikeys.h"
 #include "iscreen.h"
-#include "iscript.h"
+#include "../ui/native_ui_stream.h"
 #include "settings_adapter.h"
 
 #include "controls.h"
@@ -511,21 +511,12 @@ void iInit(void) {
 		iInitStrings();
 	}
 
-#ifdef _BINARY_SCRIPT_
 	if (!iFirstInit) {
 		if (lang() == RUSSIAN)
-			ParseScript("resource/iscreen/oftr2.scb");
+			LoadNativeIScreen("resource/iscreen/oftr2.uib");
 		else
-			ParseScript("resource/iscreen/oftr.scb");
+			LoadNativeIScreen("resource/iscreen/oftr.uib");
 	}
-#else
-	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			ParseScript("iscreen/oftr2.scr", "resource/iscreen/oftr2.scb");
-		else
-			ParseScript("iscreen/oftr.scr", "resource/iscreen/oftr.scb");
-	}
-#endif
 
 	if (iFirstInit) {
 		iScrDisp->flags &= ~SD_EXIT;

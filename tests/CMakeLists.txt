@@ -128,7 +128,7 @@ ADD_EXECUTABLE(iscreen_cancel_timing_test
 )
 
 TARGET_COMPILE_DEFINITIONS(iscreen_cancel_timing_test PRIVATE
-	TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/data"
+	TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/fixtures/legacy_iscreen"
 )
 
 ADD_TEST(NAME iscreen_cancel_timing COMMAND iscreen_cancel_timing_test)

@@ -309,6 +309,25 @@ For manual start-game/crash diagnostics without touching the real mouse set
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
 lets the normal loading/escave loop continue after the harness returns.
 
+## Compiled native UI resources
+
+The text screen parser and the `.scr`/`.inc` compiler are no longer part of
+the game. The screens that still use `iScreen`/ActInt widgets are loaded from
+the compiled native resources `data/resource/iscreen/*.uib` and
+`data/resource/actint/*.uib` by `LoadNativeIScreen`, `LoadNativeActInt` and
+`LoadNativeAcsScreens`. A `.uib` file is a compact token resource for the
+existing C++ widget constructors; it is not a script language and cannot be
+authored as source. The loader keeps the original object order, IDs, geometry,
+palette and event timing, so the in-game screens remain 1:1.
+
+`vangers_iscreen_compiler`, `compile_iscreen_scripts`, `iscript.*`,
+`ascript.cpp`, `sscript.cpp` and every `.scr`/`.scb`/`.inc` UI source are
+removed. `tests/fixtures/legacy_iscreen` keeps a read-only fixture for the
+cancel-timing regression test.
+
+The remaining layout work is the migration of individual widgets and named
+actions described below; it no longer requires a script parser or compiler.
+
 ## Removing the legacy screen DSL
 
 `UI-14`, `LEG-07` and `LEG-08` are one refactor in three deliverables:
@@ -383,4 +402,7 @@ numeric `fncCode`/`eventCode` dispatch remains.
   window conversion is covered by the desktop `mouseprobe` run. The real cursor
   is still drawn by the legacy `XGR_Mouse` path, so its position is only as
   precise as the SDL event conversion.
-- `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.
+- `LEG-07` is complete: no text parser, compiler or `.scr`/`.scb`/`.inc` source
+  feeds the UI. `UI-14` remains about moving the remaining `iScreen`/ActInt
+  widgets to the layout renderer; `LEG-08` remains about replacing numeric
+  `fncCode`/`eventCode` dispatch with named actions.

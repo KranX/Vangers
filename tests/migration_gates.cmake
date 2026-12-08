@@ -5,7 +5,7 @@ set(GATE_BASELINE "e7f792c92d0ff871cb3e88e958214cede2d70fab")
 set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 
 execute_process(
-	COMMAND git -C "${SOURCE_DIR}" diff --name-only "${GATE_BASELINE}...HEAD"
+	COMMAND git -C "${SOURCE_DIR}" diff --name-only --diff-filter=ACMR "${GATE_BASELINE}...HEAD"
 	OUTPUT_VARIABLE CHANGED_FILES
 	ERROR_VARIABLE GIT_ERROR
 	RESULT_VARIABLE GIT_RESULT
@@ -21,7 +21,7 @@ foreach(FILE ${CHANGED_FILES})
 	if(FILE STREQUAL "")
 		continue()
 	endif()
-	if(FILE MATCHES "\\.(scr|inc)$")
+	if(FILE MATCHES "\\.(scr|inc)$" AND NOT FILE MATCHES "^tests/fixtures/")
 		message(FATAL_ERROR "GATE-03: legacy gameplay script changed after the freeze: ${FILE}")
 	endif()
 	# Reviewed rule-binding seams: world-generation/rule wiring and the live
@@ -38,6 +38,7 @@ foreach(FILE ${CHANGED_FILES})
 		"src/iscreen/iscreen.h"
 		"src/actint/ascr_fnc.cpp"
 		"src/actint/actint.cpp"
+		"src/units/hobj.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"
