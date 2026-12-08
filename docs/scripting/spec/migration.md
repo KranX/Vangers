@@ -401,7 +401,12 @@ and `MIG-08` waits on `INT-13`.
 4. Wire `vangers.text` into the renderer/dialog text path; keep legacy
    `diagen*.text` as fallback only.
 5. Acceptance: the game runs all screens with the Lua/TOML path; `iscreen`/
-   `actint` runtime is no longer required for normal play.
+   `actint` runtime is no longer required for normal play. The replacement
+   must be 1:1: reuse the original bitmaps/AVI/palettes/fonts, anchors,
+   coordinates, `ScreenOffs`, scaling, frame counts and animation timings.
+   Deterministic EN/RU goldens plus live 800x600/1280x720 comparisons must
+   pass before `UI-14`/`LEG-07`/`LEG-08` delete the parser, compiler and numeric
+   callbacks.
 
 ### 14.2 Phase B — world, AI, combat
 

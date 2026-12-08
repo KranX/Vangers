@@ -309,6 +309,37 @@ For manual start-game/crash diagnostics without touching the real mouse set
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
 lets the normal loading/escave loop continue after the harness returns.
 
+## Removing the legacy screen DSL
+
+`UI-14`, `LEG-07` and `LEG-08` are one refactor in three deliverables:
+
+1. Reimplement every screen that still depends on `iscreen`/`iscript`/`ascript`
+   with layout/native widgets while keeping the existing C++ drawing
+   primitives. This includes the remaining main-menu global objects, escave
+   location and shop chrome, HUD/inventory/info panels, pause/tutorial and the
+   in-game menu/event surfaces.
+2. Replace numeric `fncCode`/`eventCode` callbacks with named actions and a
+   registry that dispatches them through the same handlers; Lua validates the
+   action and payload.
+3. Delete the parser/compiler, `.scr`/`.scb`/`.inc` UI sources, CMake compiler
+   target and `_BINARY_SCRIPT_` build paths, then add migration gates that keep
+   them out.
+
+The visual contract is strict 1:1: the replacement must reuse the original
+bitmaps, AVI, palettes, fonts, spacing, anchors, coordinates, `ScreenOffs`,
+scaling, frame counts and animation timings. The render layer keeps using
+`iPutStr`, `i_terrPutStr`, `XGR_PutSpr`, `InfoPanel`, `invMatrix` and
+`fncMenu` where those already own the pixels. Known quirks such as the
+main-menu horizontal jump and the long post-animation hold are preserved
+unless a separate, explicit behavior change is requested.
+
+Acceptance requires deterministic EN/RU goldens for every static screen and a
+live screenshot/state comparison for AVI, matrices, prompt rows, focus,
+press/release and right-click dissolve animations at 800x600 and 1280x720.
+`UI-14`/`LEG-07`/`LEG-08` close only when no `ParseScript`, `aParseScript` or
+`acsParseScript` call remains, no `.scb`/`.scr`/`.inc` file feeds UI, and no
+numeric `fncCode`/`eventCode` dispatch remains.
+
 ## Known gaps
 
 - Only the main menu, options, graphics, sound, controls, credits, intro and
