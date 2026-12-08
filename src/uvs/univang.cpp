@@ -5382,10 +5382,14 @@ int uvsBunch::game_soon(char *Pname) {
 	const bool town_is_escave = pg->typeTownBeg == UVS_TOWN::ESCAVE;
 	bool escave_matches = false;
 	bool spot_matches = false;
-	if (town_is_escave)
-		escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
-	else
-		spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
+	// HARVEST games have no starting town (townBeg is NULL/typeTownBeg -1);
+	// only a race compares its starting point with the escave/spot name.
+	if (is_race && pg->townBeg != nullptr) {
+		if (town_is_escave)
+			escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
+		else if (pg->typeTownBeg == UVS_TOWN::SPOT)
+			spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
+	}
 
 	return vangers::core::GameSoonMatches(
 			   true,
