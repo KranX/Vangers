@@ -26,6 +26,7 @@ ui.screens = {
 	credits6 = "credits6",
 	credits7 = "credits7",
 	credits8 = "credits8",
+	intro = "intro",
 	settings = "settings",
 	new_game = "new_game",
 	game = "game",
@@ -54,6 +55,7 @@ ui.transitions = {
 		"settings",
 		"new_game",
 		"credits",
+		"intro",
 		"quit"
 	),
 	load_menu = screen_set("game", "main_menu"),
@@ -90,6 +92,7 @@ ui.transitions = {
 	credits6 = screen_set("credits", "credits7"),
 	credits7 = screen_set("credits6", "credits8"),
 	credits8 = screen_set("credits7"),
+	intro = screen_set("main_menu"),
 	settings = screen_set("main_menu"),
 	new_game = screen_set("game"),
 	game = screen_set(

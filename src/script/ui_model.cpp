@@ -123,6 +123,36 @@ bool GetInteger(lua_State *state, int index, const char *field, int *value) {
 	return true;
 }
 
+bool GetStringArray(
+	lua_State *state,
+	int index,
+	const char *field,
+	std::vector<std::string> *value
+) {
+	lua_getfield(state, index, field);
+	if (!lua_istable(state, -1)) {
+		lua_pop(state, 1);
+		return false;
+	}
+	const int table = lua_absindex(state, -1);
+	const std::size_t count = lua_rawlen(state, table);
+	value->clear();
+	value->reserve(count);
+	for (std::size_t i = 1; i <= count; ++i) {
+		lua_rawgeti(state, table, static_cast<lua_Integer>(i));
+		if (!lua_isstring(state, -1)) {
+			lua_pop(state, 2);
+			return false;
+		}
+		std::size_t size = 0;
+		const char *text = lua_tolstring(state, -1, &size);
+		value->emplace_back(text, size);
+		lua_pop(state, 1);
+	}
+	lua_pop(state, 1);
+	return true;
+}
+
 bool GetBoolean(lua_State *state, int index, const char *field, bool *value) {
 	lua_getfield(state, index, field);
 	if (!lua_isboolean(state, -1)) {
@@ -174,6 +204,17 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "control_slot", &widget->control_slot);
 	GetInteger(state, index, "space", &widget->space);
 	GetInteger(state, index, "bmp_level", &widget->bmp_level);
+	GetInteger(state, index, "page_lines", &widget->page_lines);
+	GetInteger(state, index, "press_scale", &widget->press_scale);
+	if (!GetStringArray(state, index, "files", &widget->files)) {
+		widget->files.clear();
+	}
+	if (!GetStringArray(state, index, "titles", &widget->titles)) {
+		widget->titles.clear();
+	}
+	if (!GetString(state, index, "title_id", &widget->title_id)) {
+		widget->title_id.clear();
+	}
 	if (!GetString(state, index, "file", &widget->file)) {
 		widget->file.clear();
 	}

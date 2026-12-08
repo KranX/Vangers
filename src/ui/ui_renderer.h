@@ -74,6 +74,11 @@ class LayoutUiRenderer {
 		const script::UiWidgetModel &widget,
 		bool smooth_only = false
 	);
+	void ActivateImage(std::string_view id);
+	bool AdvanceTextReader(int delta);
+	bool LoadTextReader(LegacyWidgetState &state, int text_index, int page);
+	void UpdateTextReaderPage(LegacyWidgetState &state);
+	void UpdateTextReaderTitle(LegacyWidgetState &state);
 	void RebuildFocus();
 	void SetFocus(std::string id);
 	void FocusNext(int delta);

@@ -12,6 +12,7 @@ layout.kind = {
 	button = "button",
 	list = "list",
 	text = "text",
+	text_reader = "text_reader",
 	image = "image",
 	input = "input",
 	slider = "slider",
@@ -24,6 +25,7 @@ local valid_kinds = {
 	button = true,
 	list = true,
 	text = true,
+	text_reader = true,
 	image = true,
 	input = true,
 	slider = true,
@@ -107,6 +109,28 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.kind == "text" or widget.kind == "image" then
 				check_string(widget.file, label .. ".file")
+			end
+			if widget.kind == "text_reader" then
+				if type(widget.files) ~= "table" or #widget.files == 0 then
+					fail(label .. ".files must be a non-empty array")
+				end
+				for index, file in ipairs(widget.files) do
+					check_string(file, label .. ".files[" .. index .. "]")
+				end
+				if type(widget.titles) ~= "table" or #widget.titles ~= #widget.files then
+					fail(label .. ".titles must match files")
+				end
+				for index, title in ipairs(widget.titles) do
+					check_string(title, label .. ".titles[" .. index .. "]")
+				end
+				check_string(widget.title_id, label .. ".title_id")
+				if widget.page_lines == nil then
+					fail(label .. ".page_lines is required")
+				end
+				check_integer(widget.page_lines, label .. ".page_lines", 1, 100)
+			end
+			if widget.press_scale ~= nil then
+				check_integer(widget.press_scale, label .. ".press_scale", -255, 0)
 			end
 			if widget.bmp_level ~= nil then
 				check_integer(widget.bmp_level, label .. ".bmp_level", 0, 255)

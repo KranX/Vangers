@@ -26,6 +26,7 @@ local screens = {
 	"credits6",
 	"credits7",
 	"credits8",
+	"intro",
 	"settings",
 	"escave",
 	"shop",
@@ -156,6 +157,25 @@ test("renderer maps main-menu entries to legacy screens", function()
 	expect_equal(result.screen, "credits")
 	result = assert(renderer.activate("credits", "back"))
 	expect_equal(result.screen, "main_menu")
+	result = assert(renderer.activate("main_menu", "new_game"))
+	expect_equal(result.screen, "intro")
+	local intro = assert(renderer.model("intro"))
+	local reader
+	for _, widget in ipairs(intro.widgets) do
+		if widget.kind == "text_reader" then
+			reader = widget
+		end
+	end
+	expect_true(reader ~= nil)
+	expect_equal(#reader.files, 3)
+	expect_equal(#reader.titles, 3)
+	expect_equal(reader.page_lines, 15)
+	result = assert(renderer.activate("intro", "next"))
+	expect_equal(result.screen, "intro")
+	result = assert(renderer.activate("intro", "play"))
+	expect_equal(result.command, "new_game")
+	result = assert(renderer.activate("intro", "back"))
+	expect_equal(result.screen, "main_menu")
 end)
 
 test("renderer still models the future settings and load screens", function()
@@ -225,7 +245,11 @@ end)
 test("renderer returns session commands for menu actions", function()
 	assert(renderer.start("main_menu"))
 	local result = assert(renderer.activate("main_menu", "new_game"))
-	expect_equal(result.command, "legacy:TextScreen00")
+	expect_equal(result.screen, "intro")
+	result = assert(renderer.activate("intro", "play"))
+	expect_equal(result.command, "new_game")
+	result = assert(renderer.activate("intro", "back"))
+	expect_equal(result.screen, "main_menu")
 	result = assert(renderer.activate("main_menu", "quit"))
 	expect_equal(result.command, "quit")
 end)

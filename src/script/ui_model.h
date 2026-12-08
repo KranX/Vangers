@@ -37,6 +37,14 @@ struct UiWidgetModel {
 	std::string file;
 	std::string align_y = "top";
 	int bmp_level = -1;
+	// The intro reader loops over one or more text files, `page_lines` lines
+	// per page, and updates the label named by `title_id` on text changes.
+	std::vector<std::string> files;
+	std::vector<std::string> titles;
+	std::string title_id;
+	int page_lines = 0;
+	// Logo/button press target; 0 keeps the credits default (-200).
+	int press_scale = 0;
 	std::string align = "left";
 	int align_offs = 0;
 	int row_height = 0;

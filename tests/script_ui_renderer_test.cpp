@@ -116,11 +116,19 @@ int main() {
 		"activate new_game",
 		error
 	);
+	Check(result.screen == "intro", "new_game screen", result.screen);
 	Check(
-		result.command == "legacy:TextScreen00",
-		"new_game command",
-		result.command
+		ActivateUiAction(engine, "intro", "play", payload, &result, &error),
+		"activate intro play",
+		error
 	);
+	Check(result.command == "new_game", "new_game command", result.command);
+	Check(
+		ActivateUiAction(engine, "intro", "back", payload, &result, &error),
+		"leave intro",
+		error
+	);
+	Check(result.screen == "main_menu", "intro back screen", result.screen);
 
 	Check(
 		ActivateUiAction(engine, "main_menu", "settings", payload, &result, &error),

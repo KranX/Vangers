@@ -75,11 +75,17 @@ The original iscreen compiled separate X constants for English and localized
 text. Layouts keep the English geometry as their base and can add `x_ru` to a
 widget; `renderer.model` picks it when the active catalog is Russian.
 
+The New Game intro is `scripts/ui/layouts/intro.lua`: the three lore files are
+read from `resource/iscreen/text/{eng,rus}` and copied into the fifteen legacy
+`iS_StringElement` slots, one page at a time. Next/Prev walk pages and texts,
+the title label follows the current text, and Play returns the `new_game`
+session command. The bitmap buttons keep the original scale down to -150 press
+animation.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
 | --- | --- |
-| `new_game` | `TextScreen00` |
 | `multiplayer` | `Multiplayer screen` |
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
@@ -140,13 +146,15 @@ The scenario is line based:
 `tests/ui/run_ui_harness.ps1` stages the project `scripts` directory, a
 deterministic `savegame` fixture and a deterministic `settings.toml` against
 `vangers/bin`, runs the scenario in English and Russian (`-russian`), and
-compares the main-menu/options/graphics/sound/controls/credits/load-menu BMPs
-with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario also
-opens the controls category menu, walks all five binding pages, rebinds W,
+compares the main-menu/options/graphics/sound/controls/credits/intro/load-menu
+BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario
+also opens the controls category menu, walks all five binding pages, rebinds W,
 clears it with a right click and restores defaults, checking the dumped key
 labels and that every label/key fits its column. It then opens the credits hub,
 clicks the logos through the live animation into pages 0/1/2/5/6, walks the
-More chain and checks every page's text blocks and back paths. The save fixture
+More chain and checks every page's text blocks and back paths. It finally opens
+the intro, pages with Right, goes back with Prev and checks that Next crosses
+from Prehistory into Genesis. The save fixture
 contains ASCII and CP866 names so the slot list, the localized empty-slot label
 and the nine-slot layout stay deterministic. The settings fixture fixes the
 sound volumes (half-filled sound bar, full music bar) and one OFF value, so
@@ -158,9 +166,9 @@ resource directory is present.
 
 ## Known gaps
 
-- Only the main menu, options, graphics, sound, controls, credits and
+- Only the main menu, options, graphics, sound, controls, credits, intro and
   save-slot list consume live layouts. Shop, inventory, escave, parameters,
-  dialogs, results and the multiplayer/intro text screens still use legacy
+  dialogs, results and the multiplayer screens still use legacy
   `iScreen`/`actint` drawing.
 - Layout screens switch immediately; the legacy ten-frame `move2screen` slide
   is not animated, including the credit page transitions.

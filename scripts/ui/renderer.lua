@@ -25,6 +25,7 @@ renderer.navigation = {
 		settings = "options",
 		open_load = "load_menu",
 		credits = "credits",
+		new_game = "intro",
 	},
 	options = {
 		back = "main_menu",
@@ -105,6 +106,9 @@ renderer.navigation = {
 	credits8 = {
 		back = "credits7",
 	},
+	intro = {
+		back = "main_menu",
+	},
 	load_menu = {
 		back = "main_menu",
 	},
@@ -114,13 +118,15 @@ renderer.navigation = {
 }
 
 -- Actions that the host turns into a session command instead of a screen
--- change. Intro text and multiplayer still open their legacy iScreen objects
--- so they keep the original art and behavior until they are migrated.
+-- change. New Game opens the ported intro reader; multiplayer still uses its
+-- legacy iScreen object until the network screens are migrated.
 renderer.commands = {
 	main_menu = {
-		new_game = "legacy:TextScreen00",
 		multiplayer = "legacy:Multiplayer screen",
 		quit = "quit",
+	},
+	intro = {
+		play = "new_game",
 	},
 	load_menu = {
 		select = "load",
@@ -205,6 +211,11 @@ local function screen_model(name)
 			control_slot = widget.control_slot,
 			space = widget.space,
 			file = widget.file,
+			files = widget.files,
+			titles = widget.titles,
+			title_id = widget.title_id,
+			page_lines = widget.page_lines,
+			press_scale = widget.press_scale,
 			align_y = widget.align_y,
 			bmp_level = widget.bmp_level,
 			align = widget.align,

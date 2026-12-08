@@ -66,8 +66,19 @@ struct LayoutUiRenderer::SliderState {
 struct LayoutUiRenderer::LegacyWidgetState {
 	std::string id;
 	bool text = false;
+	bool reader = false;
 	std::unique_ptr<iScreenObject> object;
 	std::string action;
+	// Text reader pages: files/titles come from the layout, lines are read
+	// from the localized resource and copied into the fixed page slots.
+	std::vector<std::string> files;
+	std::vector<std::string> titles;
+	std::string title_id;
+	std::vector<std::string> lines;
+	std::vector<iS_StringElement *> page_elements;
+	int page_lines = 15;
+	int text_index = 0;
+	int page = 0;
 	// 0 idle, 1 press scale, 2 rise scale, 3 smooth pulse in, 4 pulse out.
 	int phase = 0;
 	int frames = 0;
@@ -157,6 +168,42 @@ bool ReadTextFileLines(const std::string &path, std::vector<std::string> *lines)
 			--end;
 		}
 		if (end > start) {
+			lines->emplace_back(data.data() + start, end - start);
+		}
+		start = index + 1;
+	}
+	return true;
+}
+
+// The intro reader keeps empty lines: iTextData counted newlines and copied
+// every entry, including blank ones. The segment after a final newline is not
+// a line, matching its data[] array size.
+bool ReadTextFileAllLines(const std::string &path, std::vector<std::string> *lines) {
+	XStream stream(0);
+	if (!stream.open(path.c_str(), XS_IN)) {
+		return false;
+	}
+	const long size = stream.size();
+	if (size < 0) {
+		stream.close();
+		return false;
+	}
+	std::vector<char> data(static_cast<std::size_t>(size));
+	if (size > 0) {
+		stream.read(data.data(), static_cast<unsigned long>(size));
+	}
+	stream.close();
+	std::size_t start = 0;
+	for (std::size_t index = 0; index <= data.size(); ++index) {
+		if (index < data.size() && data[index] != '\n') {
+			continue;
+		}
+		std::size_t end = index;
+		if (end > start && data[end - 1] == '\r') {
+			--end;
+		}
+		const bool final_segment = index == data.size();
+		if (!(final_segment && end == start)) {
 			lines->emplace_back(data.data() + start, end - start);
 		}
 		start = index + 1;
@@ -513,6 +560,31 @@ void LayoutUiRenderer::HandleKey(int scancode) {
 		AssignCapturedKey(scancode);
 		return;
 	}
+	if (screen_.name == "intro") {
+		// The original TextScreen binds Right/Tab/Return to Next, Left to Prev,
+		// Space to Play and Escape to the main menu. Both mouse buttons run the
+		// same bitmap-button animation.
+		switch (scancode) {
+		case SDL_SCANCODE_ESCAPE:
+			ActivateAction("back", script::UiActionPayload{});
+			break;
+		case SDL_SCANCODE_RIGHT:
+		case SDL_SCANCODE_TAB:
+		case SDL_SCANCODE_RETURN:
+		case SDL_SCANCODE_KP_ENTER:
+			ActivateImage("next");
+			break;
+		case SDL_SCANCODE_LEFT:
+			ActivateImage("prev");
+			break;
+		case SDL_SCANCODE_SPACE:
+			ActivateImage("play");
+			break;
+		default:
+			break;
+		}
+		return;
+	}
 	if (IsControlsMenu()) {
 		// The legacy menu names the first row as default_obj; Return/Space open
 		// the basic-controls page while Escape returns to Options.
@@ -594,8 +666,12 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 		return;
 	}
 	if (widget != nullptr && widget->kind == "image") {
-		// Credit logos answer a right click with the original smooth pulse.
-		StartLegacyAnimation(*widget, true);
+		// Credit logos answer a right click with the original smooth pulse;
+		// intro bitmap buttons run their normal press event on either button.
+		StartLegacyAnimation(*widget, screen_.name != "intro");
+		return;
+	}
+	if (screen_.name == "intro") {
 		return;
 	}
 	if (screen_.name.rfind("credits", 0) == 0) {
@@ -881,6 +957,14 @@ void LayoutUiRenderer::ActivateAction(
 		}
 		load_slot_ = payload.slot;
 	}
+	if (screen_.name == "intro") {
+		if (action == "next" && !AdvanceTextReader(1)) {
+			// Next on the last page of Present starts the game.
+			ActivateAction("play", script::UiActionPayload{});
+		} else if (action == "prev") {
+			AdvanceTextReader(-1);
+		}
+	}
 	status_.clear();
 	if (!result.screen.empty() && result.screen != screen_.name) {
 		std::string load_error;
@@ -929,6 +1013,46 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 	}
 	int next_id = 1;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind == "text_reader") {
+			auto state = std::make_unique<LegacyWidgetState>();
+			state->id = widget.id;
+			state->text = true;
+			state->reader = true;
+			state->files = widget.files;
+			state->titles = widget.titles;
+			state->title_id = widget.title_id;
+			state->page_lines = widget.page_lines > 0 ? widget.page_lines : 15;
+			auto object = std::make_unique<iScreenObject>();
+			object->ID = static_cast<short>(next_id++);
+			object->PosY = widget.y;
+			object->align_y = 0;
+			object->align_x = LegacyAlignX(widget.align);
+			object->align_x_offs = widget.align_offs;
+			if (object->align_x == 0) {
+				object->PosX = widget.x;
+			}
+			const int font = widget.font >= 0 ? widget.font : 0;
+			const int space = widget.space >= 0 ? widget.space : 2;
+			const int level = widget.level >= 0 ? widget.level : 200;
+			const std::string placeholder(80, 'X');
+			for (int line = 0; line < state->page_lines; ++line) {
+				auto *element = new iS_StringElement;
+				element->font = font;
+				element->space = space;
+				element->null_level = level;
+				element->flags |= EL_TEXT_STRING;
+				std::strncpy(element->string, placeholder.c_str(), iS_STR_LEN - 1);
+				element->string[iS_STR_LEN - 1] = '\0';
+				element->lY = static_cast<short>(line * (iScrFontTable[font]->SizeY + space));
+				object->add_element(element);
+				state->page_elements.push_back(element);
+			}
+			object->init();
+			state->object = std::move(object);
+			LoadTextReader(*state, 0, 0);
+			legacy_widgets_.push_back(std::move(state));
+			continue;
+		}
 		if (widget.kind == "text") {
 			std::vector<std::string> lines;
 			const std::string path = LocalizedTextPath(widget.file);
@@ -1034,12 +1158,125 @@ void LayoutUiRenderer::StartLegacyAnimation(
 			state->frames = 5;
 			return;
 		}
-		object->HeightScaleDelta = (-200 - object->curHeightScale) / 7;
+		const int press_scale = widget.press_scale != 0 ? widget.press_scale : -200;
+		object->HeightScaleDelta = (press_scale - object->curHeightScale) / 7;
 		StartLegacySmooth(object, 2, 7);
 		state->phase = 1;
 		state->frames = 7;
 		return;
 	}
+}
+
+void LayoutUiRenderer::ActivateImage(std::string_view id) {
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind == "image" && std::string_view(widget.id) == id) {
+			StartLegacyAnimation(widget);
+			return;
+		}
+	}
+}
+
+bool LayoutUiRenderer::LoadTextReader(
+	LegacyWidgetState &state,
+	int text_index,
+	int page
+) {
+	if (text_index < 0 || text_index >= static_cast<int>(state.files.size())) {
+		return false;
+	}
+	std::vector<std::string> lines;
+	const std::string path = LocalizedTextPath(state.files[text_index]);
+	if (!ReadTextFileAllLines(path, &lines)) {
+		SetStatus("missing text: " + path);
+		return false;
+	}
+	state.lines = std::move(lines);
+	state.text_index = text_index;
+	const int pages = std::max(
+		1,
+		(static_cast<int>(state.lines.size()) + state.page_lines - 1) / state.page_lines
+	);
+	if (page < 0) {
+		page = pages - 1;
+	}
+	state.page = std::min(pages - 1, std::max(0, page));
+	UpdateTextReaderPage(state);
+	UpdateTextReaderTitle(state);
+	return true;
+}
+
+void LayoutUiRenderer::UpdateTextReaderPage(LegacyWidgetState &state) {
+	const int start = state.page * state.page_lines;
+	for (int index = 0; index < static_cast<int>(state.page_elements.size()); ++index) {
+		iS_StringElement *element = state.page_elements[static_cast<std::size_t>(index)];
+		const int line = start + index;
+		std::string text(" ");
+		if (line < static_cast<int>(state.lines.size())) {
+			text = state.lines[static_cast<std::size_t>(line)];
+		}
+		std::strncpy(element->string, text.c_str(), iS_STR_LEN - 1);
+		element->string[iS_STR_LEN - 1] = '\0';
+		element->init_size();
+		element->init_align();
+	}
+}
+
+void LayoutUiRenderer::UpdateTextReaderTitle(LegacyWidgetState &state) {
+	if (state.title_id.empty() || engine_ == nullptr ||
+		state.text_index >= static_cast<int>(state.titles.size())) {
+		return;
+	}
+	std::string text;
+	std::string error;
+	if (!script::LookupUiText(*engine_, state.titles[state.text_index], &text, &error)) {
+		SetStatus(error);
+		return;
+	}
+	const std::string encoded = settings::utf8_to_cp866(text);
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.id == state.title_id) {
+			widget.label = encoded;
+			break;
+		}
+	}
+}
+
+bool LayoutUiRenderer::AdvanceTextReader(int delta) {
+	for (auto &state : legacy_widgets_) {
+		if (!state->reader) {
+			continue;
+		}
+		const int pages = std::max(
+			1,
+			(static_cast<int>(state->lines.size()) + state->page_lines - 1) /
+				state->page_lines
+		);
+		if (delta > 0) {
+			if (state->page + 1 < pages) {
+				++state->page;
+				UpdateTextReaderPage(*state);
+				return true;
+			}
+			if (state->text_index + 1 < static_cast<int>(state->files.size())) {
+				LoadTextReader(*state, state->text_index + 1, 0);
+				return true;
+			}
+			// End of the last text starts the game, like the legacy end trap.
+			return false;
+		}
+		if (state->page > 0) {
+			--state->page;
+			UpdateTextReaderPage(*state);
+			return true;
+		}
+		if (state->text_index > 0) {
+			LoadTextReader(*state, state->text_index - 1, -1);
+			return true;
+		}
+		// Already at the first page: the original cannot go further back.
+		return true;
+	}
+	return true;
 }
 
 void LayoutUiRenderer::ChangeListSelection(int delta) {
@@ -1687,6 +1924,13 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			out << ",value=" << value << ",max=" << maximum;
 		}
 		out << '\n';
+	}
+	for (const auto &state : legacy_widgets_) {
+		if (state->reader) {
+			out << "reader=" << state->id << ",text=" << state->text_index
+				<< ",page=" << state->page << ",lines=" << state->lines.size()
+				<< '\n';
+		}
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
 		out << "slot=" << index << ','

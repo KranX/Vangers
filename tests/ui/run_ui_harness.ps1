@@ -125,7 +125,10 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         'credits5.txt', 'credits6.bmp', 'credits6.txt', 'credits7.txt',
         'credits8.bmp', 'credits8.txt', 'credits_back.txt',
         'credits6_back.txt',
-        'load_menu.bmp', 'load_menu.txt'
+        'load_menu.bmp', 'load_menu.txt',
+        'intro.bmp', 'intro.txt', 'intro_next.bmp', 'intro_next.txt',
+        'intro_next2.txt', 'intro_prev.txt', 'intro_genesis.bmp',
+        'intro_genesis.txt'
     )
     $missing = @()
     foreach ($name in $required) {
@@ -194,6 +197,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $credits6Back =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits6_back.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
+    $intro = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'intro.txt'))
+    $introNext = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'intro_next.txt'))
+    $introNext2 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'intro_next2.txt'))
+    $introPrev = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'intro_prev.txt'))
+    $introGenesis =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'intro_genesis.txt'))
 
     if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
         throw "main menu dump ($mode) is missing its screen"
@@ -390,6 +399,37 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $credits6Back 'screen=credits')) {
         throw "credits back ($mode) did not walk back to the hub"
     }
+    if (-not (Test-ContainsAscii $intro 'screen=intro')) {
+        throw "intro dump ($mode) is missing its screen"
+    }
+    if (-not (Test-ContainsAscii $intro 'reader=text,text=0,page=0')) {
+        throw "intro ($mode) did not open Prehistory page 0"
+    }
+    if (-not (Test-ContainsAscii $introNext 'reader=text,text=0,page=1')) {
+        throw "intro next ($mode) did not advance a page"
+    }
+    if (-not (Test-ContainsAscii $introNext2 'reader=text,text=0,page=2')) {
+        throw "intro next ($mode) did not advance the second page"
+    }
+    if (-not (Test-ContainsAscii $introPrev 'reader=text,text=0,page=1')) {
+        throw "intro prev ($mode) did not go back a page"
+    }
+    if (-not (Test-ContainsAscii $introGenesis 'reader=text,text=1,page=0')) {
+        throw "intro next ($mode) did not open Genesis"
+    }
+    if ($mode -eq 'en') {
+        if (-not (Test-ContainsAscii $intro 'Prehistory')) {
+            throw 'intro is missing the Prehistory title'
+        }
+        if (-not (Test-ContainsAscii $introGenesis 'Genesis')) {
+            throw 'intro is missing the Genesis title'
+        }
+    } else {
+        $bytiye = [byte[]](0x81, 0xEB, 0xE2, 0xA8, 0xA5)
+        if (-not (Test-ContainsBytes $introGenesis $bytiye)) {
+            throw 'Russian intro is missing the Genesis title'
+        }
+    }
     if ($mode -eq 'ru') {
         # CP866 bytes for "Управление" (the script file itself is UTF-8, but
         # Windows PowerShell reads non-BOM scripts as ANSI, so keep literals as
@@ -435,7 +475,8 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         'sound_volume.bmp', 'controls_menu.bmp', 'controls_movement.bmp',
         'controls_utility.bmp', 'credits.bmp', 'credits0.bmp', 'credits1.bmp',
         'credits2.bmp', 'credits3.bmp', 'credits5.bmp', 'credits6.bmp',
-        'credits8.bmp', 'load_menu.bmp'
+        'credits8.bmp', 'intro.bmp', 'intro_next.bmp', 'intro_genesis.bmp',
+        'load_menu.bmp'
     )) {
         $path = Join-Path $modeOut $name
         $image = [System.Drawing.Image]::FromFile($path)
@@ -561,7 +602,8 @@ foreach ($mode in $modes) {
         'main_menu', 'options', 'graphics', 'sound', 'sound_volume',
         'controls_menu', 'controls_movement', 'controls_utility',
         'credits', 'credits0', 'credits1', 'credits2', 'credits3',
-        'credits5', 'credits6', 'credits8', 'load_menu'
+        'credits5', 'credits6', 'credits8', 'intro', 'intro_next',
+        'intro_genesis', 'load_menu'
     )) {
         Compare-Golden $mode $modeOut $name
     }

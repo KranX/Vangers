@@ -28,6 +28,10 @@ local en = {
 	["credits.more"] = "MORE",
 	["credits.main_menu"] = "MAIN MENU",
 
+	["intro.prehistory"] = "Prehistory",
+	["intro.genesis"] = "Genesis",
+	["intro.present"] = "Present",
+
 	["load.title"] = "Load Game",
 	["load.slots"] = "Slots",
 	["load.empty"] = "Empty slot",
@@ -184,6 +188,10 @@ local ru = {
 	["credits.back"] = "НАЗАД",
 	["credits.more"] = "ДАЛЕЕ",
 	["credits.main_menu"] = "ГЛАВНОЕ МЕНЮ",
+
+	["intro.prehistory"] = "Предыстория...",
+	["intro.genesis"] = "Бытие",
+	["intro.present"] = "Настоящее",
 
 	["load.title"] = "Загрузка игры",
 	["load.slots"] = "Слоты",
