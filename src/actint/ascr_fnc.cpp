@@ -29,6 +29,10 @@
 #include "../uvs/univang.h"
 #include "../settings/text_encoding.h"
 #ifdef VANGERS_SCRIPTING
+#	include <string>
+#	include <utility>
+#	include <vector>
+
 #	include "../uvs/live_bridge.h"
 #endif
 
@@ -3655,10 +3659,47 @@ void aciBuildShopList(void) {
 
 	aScrDisp->clear_menu(mn);
 
+#ifdef VANGERS_SCRIPTING
+	std::vector<uvsLiveShopListEntry> live_entries;
+	auto build_live_list = [&](const char *mode) -> bool {
+		std::vector<uvsLiveShopListRow> live_rows;
+		if (!uvsLiveShopListRows(mode, live_entries, &live_rows))
+			return false;
+		for (const uvsLiveShopListRow &row : live_rows) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(row.name);
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(encoded.c_str());
+			itm->fnc_code = row.code;
+			itm->init();
+			mn->add_item(itm);
+		}
+		return true;
+	};
+#endif
+
 	switch (iEvLineID) {
 	case MECHOS_MODE:
 	case MECHOS_LIST_MODE:
 		m = (invMatrix *)aScrDisp->i_matrixList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_matrixList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = m->uvsDataPtr != nullptr;
+			entry.has_name = m->mech_name != nullptr;
+			entry.class_id = 0;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(m->mech_name);
+			entry.code = m->type;
+			live_entries.push_back(std::move(entry));
+			m = (invMatrix *)m->next;
+		}
+		if (build_live_list("mech")) {
+			mn->curFunction = ((invMatrix *)iShopItem)->type;
+			iEvLineID = MECHOS_LIST_MODE;
+			break;
+		}
+		m = (invMatrix *)aScrDisp->i_matrixList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_matrixList->Size; i++) {
 			if (m->uvsDataPtr) {
 				if (m->mech_name) {
@@ -3677,6 +3718,25 @@ void aciBuildShopList(void) {
 	case ITEMS_MODE:
 	case ITEMS_LIST_MODE:
 		p = (invItem *)aScrDisp->i_itemList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = p->uvsDataPtr != nullptr;
+			entry.has_name = !p->ID_ptr.empty();
+			entry.class_id = p->classID;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(p->ID_ptr.c_str());
+			entry.code = p->ID;
+			live_entries.push_back(std::move(entry));
+			p = (invItem *)p->next;
+		}
+		if (build_live_list("item")) {
+			mn->curFunction = ((invItem *)iShopItem)->ID;
+			iEvLineID = ITEMS_LIST_MODE;
+			break;
+		}
+		p = (invItem *)aScrDisp->i_itemList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
 			if (p->uvsDataPtr && p->classID == AS_ITEM_CLASS) {
 				if (p->ID_ptr.size()) {
@@ -3695,6 +3755,25 @@ void aciBuildShopList(void) {
 	case WEAPONS_MODE:
 	case WEAPONS_LIST_MODE:
 		p = (invItem *)aScrDisp->i_itemList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = p->uvsDataPtr != nullptr;
+			entry.has_name = !p->ID_ptr.empty();
+			entry.class_id = p->classID;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(p->ID_ptr.c_str());
+			entry.code = p->ID;
+			live_entries.push_back(std::move(entry));
+			p = (invItem *)p->next;
+		}
+		if (build_live_list("weapon")) {
+			mn->curFunction = ((invItem *)iShopItem)->ID;
+			iEvLineID = WEAPONS_LIST_MODE;
+			break;
+		}
+		p = (invItem *)aScrDisp->i_itemList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
 			if (p->uvsDataPtr && p->classID == AS_WEAPON_CLASS) {
 				if (p->ID_ptr.size()) {

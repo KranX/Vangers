@@ -584,6 +584,58 @@ bool uvsLiveShopInfoLines(
 	return !lines->empty();
 }
 
+bool uvsLiveShopListRows(
+	const std::string &mode,
+	const std::vector<uvsLiveShopListEntry> &entries,
+	std::vector<uvsLiveShopListRow> *rows
+) {
+	if (rows == nullptr) {
+		return false;
+	}
+	rows->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments;
+	arguments.reserve(2 + entries.size() * 5);
+	arguments.push_back(DecisionValue::String(mode));
+	arguments.push_back(DecisionValue::Number(static_cast<double>(entries.size())));
+	for (const uvsLiveShopListEntry &entry : entries) {
+		arguments.push_back(DecisionValue::Boolean(entry.has_data));
+		arguments.push_back(DecisionValue::Boolean(entry.has_name));
+		arguments.push_back(DecisionValue::Number(entry.class_id));
+		arguments.push_back(DecisionValue::String(entry.name));
+		arguments.push_back(DecisionValue::Number(entry.code));
+	}
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.shop_list.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.size() % 2 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 2) {
+		if (results[index].kind != DecisionValueKind::String ||
+			results[index + 1].kind != DecisionValueKind::Number) {
+			rows->clear();
+			return false;
+		}
+		uvsLiveShopListRow row;
+		row.name = std::move(results[index].text);
+		row.code = results[index + 1].AsInt();
+		rows->push_back(std::move(row));
+	}
+	return true;
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;

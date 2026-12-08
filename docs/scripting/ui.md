@@ -135,10 +135,11 @@ The shop page has its own `scripts/ui/layouts/escave_shop_chrome.lua` and
 (weapons/mechos/items, leave, prev/menu/next, cancel/auto/buy). Shop widgets
 keep absolute canvas coordinates (`x + 800`); hit testing adds the current
 `ScreenOffs`, while the legacy renderer still scrolls the page. The shop is
-overlay-only: ActInt keeps drawing its AVI preview, matrices and item lists,
-and the layout only intercepts clicks that land on its buttons; empty space and
-item interactions stay with ActInt. While any legacy button event runs the
-resting layout bitmaps are skipped so the original animation stays visible.
+overlay-only: ActInt keeps drawing its AVI preview, matrices and item list
+chrome, and the layout only intercepts clicks that land on its buttons; empty
+space and item interactions stay with ActInt. While any legacy button event
+runs the resting layout bitmaps are skipped so the original animation stays
+visible.
 
 The shop PricePanel rows come from `scripts/ui/panels/shop_price.lua`; the
 labels live in the UI catalog (`shop.price`, `shop.energy_shield`,
@@ -153,6 +154,16 @@ The right shop InfoPanel uses `scripts/ui/panels/shop_info.lua`: the owned mech
 name, the sell price and the original `Cost: UNDEFINED` fallback. The legacy
 `GMechos`/world-unavailable conditions stay in C++; ActInt still draws the
 panel rows and converts them to CP866.
+
+The shop list menu content comes from `scripts/ui/panels/shop_list.lua`. C++
+still walks the legacy mech/item lists, supplies each candidate's live-data
+and name flags, inventory class, name and code, and then builds the same
+`fncMenu` from the rows Lua returns. The module keeps the original inclusion
+rules: mechs need live data and a name, items and weapons are split by
+`AS_ITEM_CLASS`/`AS_WEAPON_CLASS`, empty names are dropped, and row order is
+preserved. Names make the CP866→UTF-8→CP866 round-trip. The legacy loops remain
+the fallback when live scripting is off or the Lua call fails; ActInt keeps
+drawing the menu and the AVI preview.
 
 Screens that are not ported yet are opened through the legacy objects:
 
@@ -266,11 +277,12 @@ lets the normal loading/escave loop continue after the harness returns.
   save-slot list consume live layouts. The escave location page and the shop
   page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
   bitmap buttons and actions, but still draw them through the matching legacy
-  `iScreenObject` events/pixels. The shop's AVI, matrices and item lists, the
-  escave information panels, inventory, dialogs and results still use legacy
-  `iScreen`/`actint` drawing; the shop PricePanel and right InfoPanel rows are
-  already formatted by `ui/panels/shop_price.lua`/`shop_info.lua` but ActInt
-  still draws the panels. The escave PARAMETERS overlay content is already
+  `iScreenObject` events/pixels. The shop's AVI, matrices and item list chrome,
+  the escave information panels, inventory, dialogs and results still use
+  legacy `iScreen`/`actint` drawing; the shop list content and PricePanel/right
+  InfoPanel rows are already selected/formatted by
+  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua` but ActInt still
+  draws the menu and panels. The escave PARAMETERS overlay content is already
   layout-driven but the surrounding function-menu chrome remains legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.

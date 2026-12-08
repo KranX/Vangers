@@ -191,6 +191,51 @@ int main() {
 		Check(info_lines[2].text == "Cost: 42 $", "shop info cost", info_lines[2].text);
 	}
 
+	// The shop list menu content is filtered by ui/panels/shop_list while
+	// ActInt keeps building and drawing the legacy fncMenu.
+	std::vector<DecisionValue> list_rows;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.shop_list.decision",
+			{
+				DecisionValue::String("item"),
+				DecisionValue::Number(3),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(true),
+				DecisionValue::Number(0),
+				DecisionValue::String("Item A"),
+				DecisionValue::Number(10),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(true),
+				DecisionValue::Number(1),
+				DecisionValue::String("Weapon"),
+				DecisionValue::Number(11),
+				DecisionValue::Boolean(false),
+				DecisionValue::Boolean(true),
+				DecisionValue::Number(0),
+				DecisionValue::String("Hidden"),
+				DecisionValue::Number(12),
+			},
+			&list_rows,
+			&error
+		),
+		"shop list menu decision",
+		error
+	);
+	Check(
+		list_rows.size() == 2,
+		"shop list menu rows",
+		std::to_string(list_rows.size())
+	);
+	if (list_rows.size() == 2) {
+		Check(list_rows[0].text == "Item A", "shop list item name", list_rows[0].text);
+		Check(
+			list_rows[1].kind == DecisionValueKind::Number && list_rows[1].AsInt() == 10,
+			"shop list item code",
+			std::to_string(list_rows[1].AsInt())
+		);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

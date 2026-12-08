@@ -113,4 +113,28 @@ bool uvsLiveShopInfoLines(
 	std::vector<uvsLiveUiLine> *lines
 );
 
+// One candidate row of the shop list menu. The original menu lists mechs,
+// items and weapons with live data and a name; `class_id` splits the two item
+// classes. Names are UTF-8 for Lua and are converted back by the caller.
+struct uvsLiveShopListEntry {
+	bool has_data = false;
+	bool has_name = false;
+	int class_id = 0;
+	std::string name;
+	int code = 0;
+};
+
+struct uvsLiveShopListRow {
+	std::string name;
+	int code = 0;
+};
+
+// Filters the shop list candidates through ui/panels/shop_list.lua while
+// keeping the original row order. `mode` is "mech", "item" or "weapon".
+bool uvsLiveShopListRows(
+	const std::string &mode,
+	const std::vector<uvsLiveShopListEntry> &entries,
+	std::vector<uvsLiveShopListRow> *rows
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H
