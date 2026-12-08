@@ -50,6 +50,11 @@ struct UiWidgetModel {
 	int legacy_actint_counter = 0;
 	int legacy_actint_info_panel = 0;
 	int legacy_actint_ibs = 0;
+	// Shop page overlay: fncMenu type, InfoPanel type and the native Avi00
+	// iscreen object.
+	int legacy_actint_menu = 0;
+	int legacy_actint_panel_type = 0;
+	int legacy_actint_avi = 0;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

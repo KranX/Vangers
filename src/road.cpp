@@ -327,6 +327,7 @@ extern int aci_tmp;
 namespace {
 std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> pause_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> shop_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
@@ -354,9 +355,15 @@ void StartEscaveLayoutUI() {
 	}
 }
 
+void TickShopActIntLayoutUI();
+
 void TickEscaveLayoutUI() {
-	if (layout_ui == nullptr || iPause) {
+	if (iPause) {
 		// The pause screen is an ActInt overlay; do not paint the layout over it.
+		return;
+	}
+	TickShopActIntLayoutUI();
+	if (layout_ui == nullptr) {
 		return;
 	}
 	if (layout_ui->EscaveActive()) {
@@ -366,9 +373,38 @@ void TickEscaveLayoutUI() {
 	StartEscaveLayoutUI();
 }
 
+void TickShopActIntLayoutUI() {
+	if (aScrDisp == nullptr || iScrDisp == nullptr) {
+		return;
+	}
+	const bool active = (aScrDisp->flags & AS_ISCREEN_INV_MODE) != 0 &&
+		iScrDisp->curScr != nullptr && iScrDisp->curScr->ScreenOffs == 800;
+	if (shop_layout_ui == nullptr) {
+		shop_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (shop_layout_ui->ShopActIntActive()) {
+		if (!active) {
+			shop_layout_ui->Stop();
+		} else {
+			shop_layout_ui->QuantShopActInt();
+		}
+		return;
+	}
+	if (!active) {
+		return;
+	}
+	std::string error;
+	if (!shop_layout_ui->StartShopActInt(&error)) {
+		std::cerr << "shop layout disabled: " << error << '\n';
+	}
+}
+
 void StopEscaveLayoutUI() {
 	if (layout_ui != nullptr && layout_ui->EscaveActive()) {
 		layout_ui->Stop();
+	}
+	if (shop_layout_ui != nullptr && shop_layout_ui->ShopActIntActive()) {
+		shop_layout_ui->Stop();
 	}
 }
 
@@ -401,6 +437,10 @@ void TickInventoryLayoutUI() {
 	}
 }
 } // namespace
+
+bool iShopActIntLayoutActive() {
+	return shop_layout_ui != nullptr && shop_layout_ui->ShopActIntActive();
+}
 
 bool iStartPauseLayoutUI() {
 	if (pause_layout_ui == nullptr) {

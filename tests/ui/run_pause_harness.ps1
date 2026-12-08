@@ -217,6 +217,7 @@ function Invoke-PauseRun([string]$mode, [string]$runOut) {
     )
     $process = Start-Process -FilePath $Exe `
         -WorkingDirectory $Bin `
+        -WindowStyle Hidden `
         -ArgumentList $arguments `
         -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     if (-not $process.WaitForExit(90000)) {
@@ -246,6 +247,10 @@ function Invoke-PauseRun([string]$mode, [string]$runOut) {
 }
 
 try {
+    # Keep the SDL window unmapped and disable the real audio device; the
+    # screenshots read the software iscreen buffers directly.
+    $env:VANGERS_TEST_HEADLESS = '1'
+    $env:SDL_AUDIODRIVER = 'dummy'
     $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
     foreach ($mode in @('resume', 'abort')) {
         Invoke-PauseRun $mode (Join-Path $Out $mode)
@@ -253,6 +258,8 @@ try {
     Write-Host "$prefix snapshot passed"
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_TEST_HEADLESS -ErrorAction SilentlyContinue
+    Remove-Item Env:\SDL_AUDIODRIVER -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_GAME_PAUSE -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE_ACTIONS -ErrorAction SilentlyContinue

@@ -24,6 +24,7 @@ local screens = {
 	{ "ui/layouts/settings", { set_volume = true, set_fullscreen = true, back = true } },
 	{ "ui/layouts/escave", { buy = true, sell = true, leave = true } },
 	{ "ui/layouts/shop", { buy = true, sell = true, close = true } },
+	{ "ui/layouts/shop_actint", {} },
 	{ "ui/layouts/inventory", {
 		pickup_weapons = true,
 		pickup_items = true,

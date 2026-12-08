@@ -625,6 +625,11 @@ player_password = "SOME UNIQUE STRING"
 [System.IO.File]::WriteAllText($settings, $fixtureSettings, [System.Text.Encoding]::ASCII)
 
 try {
+    # Automated runs render into the software buffers and read them directly.
+    # Keep the SDL window unmapped and route audio to the dummy backend so the
+    # test does not steal focus or make noise on the developer desktop.
+    $env:VANGERS_TEST_HEADLESS = '1'
+    $env:SDL_AUDIODRIVER = 'dummy'
     foreach ($mode in $modes) {
         $modeOut = Join-Path $Out $mode
         New-Item -ItemType Directory -Path $modeOut | Out-Null
@@ -638,6 +643,7 @@ try {
         $stderr = Join-Path $modeOut 'stderr.log'
         $process = Start-Process -FilePath $Exe `
             -WorkingDirectory $Bin `
+            -WindowStyle Hidden `
             -ArgumentList $arguments `
             -PassThru -Wait -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         if ($process.ExitCode -ne 0) {
@@ -665,6 +671,7 @@ try {
     )
     $probe = Start-Process -FilePath $Exe `
         -WorkingDirectory $Bin `
+        -WindowStyle Hidden `
         -ArgumentList $probeArguments `
         -PassThru -Wait -RedirectStandardOutput $probeStdout -RedirectStandardError $probeStderr
     if ($probe.ExitCode -ne 0) {
@@ -679,6 +686,8 @@ try {
     }
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_TEST_HEADLESS -ErrorAction SilentlyContinue
+    Remove-Item Env:\SDL_AUDIODRIVER -ErrorAction SilentlyContinue
     if (Test-Path $scripts) { & cmd.exe /c rmdir "$scripts" }
     if (Test-Path $backup) { Rename-Item -LiteralPath $backup -NewName 'scripts' }
     if (Test-Path $savegame) { & cmd.exe /c rmdir "$savegame" }

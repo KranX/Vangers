@@ -165,6 +165,19 @@ preserved. Names make the CP866→UTF-8→CP866 round-trip. The legacy loops rem
 the fallback when live scripting is off or the Lua call fails; ActInt keeps
 drawing the menu and the AVI preview.
 
+The shop ActInt overlay is `scripts/ui/layouts/shop_actint.lua` plus
+`scripts/ui/screens/shop_actint.lua`. It mirrors the native objects while the
+`LocScreen*Shop` page is active in `AS_ISCREEN_INV_MODE`: the owned-item
+matrix (type 11), the category/mech/weapon/item list `fncMenu` types, the
+Price/Info/message `InfoPanel` types and the native `Avi00` iscreen object.
+`LayoutUiRenderer::StartShopActInt`/`QuantShopActInt` hydrate their live
+geometry; the layout owns the structure while ActInt keeps drawing and running
+all list selection, AVI playback and buy/sell events. The test-only shop
+baseline in `tests/ui/run_shop_harness.ps1` enters the page through the original
+`Button04` event, dumps the matrix/menus/panels/AVI state, switches the items
+category through `Button08`, then leaves through `Button09` and checks that the
+page returns to `ScreenOffs` 0.
+
 The inventory item InfoPanel uses `scripts/ui/panels/inventory_info.lua`: the
 selected item name, its original description lines, the optional load row and
 the escave sell price (or the original `Cost: UNDEFINED` fallback). C++ still
@@ -323,6 +336,13 @@ For manual start-game/crash diagnostics without touching the real mouse set
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
 lets the normal loading/escave loop continue after the harness returns.
 
+All Windows UI harnesses run the game with `VANGERS_TEST_HEADLESS=1`,
+`SDL_AUDIODRIVER=dummy` and `Start-Process -WindowStyle Hidden`.
+`lib/xgraph` adds `SDL_WINDOW_HIDDEN` for that environment variable, so the
+test keeps rendering into the software surfaces without mapping a window,
+stealing focus or playing the real audio device. The BMP/raw screenshots read
+the software buffers directly and are unaffected.
+
 The pause screens have live baselines and are now layout-driven:
 `tests/ui/run_pause_harness.ps1` loads
 `tests/fixtures/escave_pause/savegame/save00.dat`. The default mode opens the
@@ -434,14 +454,18 @@ dispatch remains.
   `ui/layouts/inventory` + `StartInventory`/`QuantInventory`: the layout
   hydrates the native ActInt pickup/inventory buttons, matrix, counter,
   InfoPanel and IBS background, validates pickup/toggle actions through Lua and
-  forwards the click to the original `KeyQuant` event. The escave location page
-  and the shop page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome`
-  for their bitmap buttons and actions, but still draw them through the
-  matching legacy `iScreenObject` events/pixels. The shop's AVI, matrices and
-  item list chrome, the escave information panels, inventory matrix/button
-  art/counters (drawn by ActInt from the layout-bound objects), dialog phrase
-  rendering and world message prompt rendering still use legacy
-  `iScreen`/`actint` drawing; the shop list content, PricePanel/right InfoPanel
+  forwards the click to the original `KeyQuant` event. The shop ActInt overlay
+  uses `ui/layouts/shop_actint` + `StartShopActInt`/`QuantShopActInt`: the
+  layout hydrates the owned matrix, category/list menus, Price/Info panels and
+  the `Avi00` hit box, while ActInt keeps drawing them and running selection,
+  AVI playback and buy/sell events. The escave location page and the shop page
+  now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap
+  buttons and actions, but still draw them through the matching legacy
+  `iScreenObject` events/pixels. The shop item list chrome, the escave
+  information panels, inventory matrix/button art/counters (drawn by ActInt
+  from the layout-bound objects), dialog phrase rendering and world message
+  prompt rendering still use legacy `iScreen`/`actint` drawing; the shop list
+  content, PricePanel/right InfoPanel
   rows, inventory item InfoPanel rows, inventory pickup actions, dialog answer
   menu content, time InfoPanel rows and world AI message content are already
   selected/formatted by

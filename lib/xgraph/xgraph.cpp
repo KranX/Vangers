@@ -9,6 +9,7 @@
 #include <assert.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 
@@ -180,6 +181,11 @@ int XGR_Screen::init(int flags_in) {
 		windowFlags |= SDL_WINDOW_FULLSCREEN;
 		windowWidth = maxWidth;
 		windowHeight = maxHeight;
+	} else if (std::getenv("VANGERS_TEST_HEADLESS") != nullptr) {
+		// Automated UI runs render into the software surfaces and read the
+		// indexed buffers directly. Keep the window unmapped so the test does
+		// not steal focus or appear on the desktop.
+		windowFlags |= SDL_WINDOW_HIDDEN;
 	}
 	if (!SDL_CreateWindowAndRenderer(
 			"Vangers", windowWidth, windowHeight, windowFlags, &sdlWindow, &sdlRenderer

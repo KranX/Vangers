@@ -11,12 +11,14 @@
 #include <vector>
 
 struct iScreen;
+struct iScreenObject;
 struct aciScreen;
 struct aciScreenObject;
 struct aButton;
 struct invMatrix;
 struct CounterPanel;
 struct InfoPanel;
+struct fncMenu;
 
 namespace vangers::ui {
 
@@ -60,6 +62,14 @@ class LayoutUiRenderer {
 	void QuantInventory();
 	void InventoryActivateForTest(std::string_view id);
 	void InventoryClickForTest(int x, int y);
+	// Binds the ActInt shop overlay (owned matrix, shop list menus, Price/Info
+	// panels and the Avi00 hit box) to a layout while the native dispatcher
+	// keeps drawing it.
+	bool StartShopActInt(std::string *error = nullptr);
+	bool ShopActIntActive() const noexcept {
+		return active_ && shop_actint_mode_;
+	}
+	void QuantShopActInt();
 	// Renders one pause frame and consumes its input. Returns true when the
 	// screen is finished; `command` is "resume" or "abort".
 	bool QuantPause(std::string *command);
@@ -115,6 +125,7 @@ class LayoutUiRenderer {
 	bool HydrateEscaveWidgets(std::string *error);
 	bool HydrateInventoryWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
+	bool HydrateShopActIntWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -211,6 +222,11 @@ class LayoutUiRenderer {
 	std::map<std::string, invMatrix *> inventory_matrices_;
 	std::map<std::string, CounterPanel *> inventory_counters_;
 	std::map<std::string, InfoPanel *> inventory_panels_;
+	bool shop_actint_mode_ = false;
+	std::map<std::string, invMatrix *> shop_matrices_;
+	std::map<std::string, fncMenu *> shop_menus_;
+	std::map<std::string, InfoPanel *> shop_panels_;
+	std::map<std::string, iScreenObject *> shop_avis_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;
