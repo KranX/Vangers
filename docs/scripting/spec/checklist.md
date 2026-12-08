@@ -427,8 +427,8 @@ transport and platform CI remain open.
   location screens, the shop Price/InfoPanel rows, list menu content and the
   inventory item InfoPanel rows come from Lua, and the PARAMETERS overlay
   content is live from TOML/Lua while actint still draws its InfoPanel; the shop
-  AVI/matrix drawing, inventory matrix/buttons/counters and
-  inventory/dialog/results screens still need porting; live UI harness
+  AVI/matrix drawing, the inventory matrix/buttons/counters, dialogs and
+  results still need porting; live UI harness
   (`TEST-13`) —
   EN/RU main-menu/options/graphics/sound/controls/credits/intro/load-menu
   goldens, deterministic save and settings fixtures, hover/click/rclick/key
