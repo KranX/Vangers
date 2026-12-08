@@ -2756,6 +2756,46 @@ void LayoutUiRenderer::PauseClickForTest(int x, int y) {
 	}
 }
 
+void LayoutUiRenderer::PauseActivateForTest(std::string_view id) {
+	if (!pause_mode_) {
+		return;
+	}
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.id == id && !widget.action.empty()) {
+			ActivateAction(widget.action, script::UiActionPayload{}, false);
+			return;
+		}
+	}
+}
+
+void LayoutUiRenderer::PauseSetScrollerForTest(
+	std::string_view id,
+	int value
+) {
+	if (!pause_mode_) {
+		return;
+	}
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.id != id || widget.action.empty()) {
+			continue;
+		}
+		const auto object = pause_objects_.find(widget.id);
+		if (object == pause_objects_.end() || object->second == nullptr ||
+			object->second->type != ACS_SCROLLER_OBJ) {
+			return;
+		}
+		auto *scroller = static_cast<aciScreenScroller *>(object->second);
+		scroller->CurValue =
+			std::min(scroller->MaxValue, std::max(0, value));
+		scroller->flags |= ACS_REDRAW_OBJECT;
+		script::UiActionPayload payload;
+		payload.has_value = true;
+		payload.value = scroller->CurValue;
+		ActivateAction(widget.action, payload, false);
+		return;
+	}
+}
+
 void LayoutUiRenderer::PlaySelectSound() {
 	if (test_mode_) {
 		return;

@@ -56,7 +56,10 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "uvs/univang.h"
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
+#	include "ui/screen_capture.h"
 #	include "ui/ui_test.h"
+#	include "actint/acsconst.h"
+#	include "actint/aci_evnt.h"
 #	include "uvs/live_bridge.h"
 #endif
 
@@ -85,6 +88,8 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "sound/hsound.h"
 
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <memory>
 
 #if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
@@ -137,6 +142,9 @@ extern int SoundVolumePanning;
 #ifdef ACTINT
 extern int aciLoadLog;
 extern int acsScreenID;
+void acsDumpScreenState(const char *path);
+void acsClosePauseScreen(void);
+void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 extern actIntDispatcher *aScrDisp;
 #endif
 
@@ -416,6 +424,130 @@ void iPauseTestClick(int x, int y) {
 		pause_layout_ui->PauseClickForTest(x, y);
 	}
 }
+
+namespace {
+
+int game_pause_test_frames = -1;
+int game_pause_test_wait_frames = 0;
+bool game_pause_test_started = false;
+bool game_pause_test_cleared = false;
+bool game_pause_layout_tried = false;
+bool game_pause_layout_active = false;
+
+bool GamePauseTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_GAME_PAUSE") != nullptr;
+	return enabled;
+}
+
+void GamePauseTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "game pause snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/game_pause" + suffix_text + ".bmp",
+			&error
+		)) {
+		std::cerr << "game pause snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(
+			base + "/game_pause" + suffix_text + ".raw",
+			&error
+		)) {
+		std::cerr << "game pause snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	acsDumpScreenState(
+		(base + "/game_pause" + suffix_text + ".txt").c_str()
+	);
+}
+
+void GamePauseTestExit(const char *mode) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::exit(1);
+	}
+	std::ofstream stream(
+		std::string(output) + "/game_pause_exit.txt",
+		std::ios::binary
+	);
+	if (stream) {
+		stream << "exit=" << mode << '\n';
+	}
+	std::cout << "game pause " << mode << " path completed" << std::endl;
+	std::exit(0);
+}
+
+void GamePauseTestCapture() {
+	if (!GamePauseTestEnabled() || game_pause_test_frames < 0) {
+		return;
+	}
+	game_pause_test_frames++;
+	const bool actions =
+		std::getenv("VANGERS_UI_TEST_PAUSE_ACTIONS") != nullptr;
+	if (game_pause_test_frames == 16) {
+		GamePauseTestWrite("");
+		if (!actions) {
+			std::cout << "game pause snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions) {
+		return;
+	}
+	if (game_pause_test_frames == 17) {
+		if (pause_layout_ui != nullptr) {
+			pause_layout_ui->PauseActivateForTest("sound_mode");
+		}
+	} else if (game_pause_test_frames == 18) {
+		if (pause_layout_ui != nullptr) {
+			pause_layout_ui->PauseSetScrollerForTest("sound_volume", 51);
+		}
+	} else if (game_pause_test_frames == 19) {
+		if (pause_layout_ui != nullptr) {
+			pause_layout_ui->PauseKeyForTest(SDL_SCANCODE_S);
+		}
+	} else if (game_pause_test_frames == 24) {
+		GamePauseTestWrite("_actions");
+		if (std::getenv("VANGERS_UI_TEST_PAUSE_EXIT") == nullptr) {
+			std::cout << "game pause action snapshot written" << std::endl;
+			std::exit(0);
+		}
+	} else if (game_pause_test_frames == 25) {
+		const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+		if (pause_layout_ui != nullptr && exit_mode != nullptr) {
+			if (std::strcmp(exit_mode, "abort") == 0) {
+				pause_layout_ui->PauseActivateForTest("abort");
+			} else {
+				pause_layout_ui->PauseActivateForTest("resume");
+			}
+		}
+	}
+}
+
+void GamePauseTestBegin() {
+	if (!GamePauseTestEnabled() || game_pause_test_started || Pause != 0) {
+		return;
+	}
+	// The escave-to-surface transition fades the palette in. Give the world a
+	// couple of seconds to settle so the pause baseline is not captured while
+	// the surface is still too dark.
+	if (++game_pause_test_wait_frames < 60) {
+		return;
+	}
+	Pause = 1;
+	acsScreenID = ACS_PAUSE_SCREEN1;
+	game_pause_test_started = true;
+}
+
+} // namespace
 #endif
 
 int inTRall;
@@ -1308,6 +1440,18 @@ void GameQuantRTO::Finit() {
 
 int GameQuantRTO::Quant(void) {
 	int ret = 0;
+#ifdef VANGERS_SCRIPTING
+	if (Pause <= 1) {
+		if (game_pause_layout_active) {
+			iStopPauseLayoutUI();
+			game_pause_layout_active = false;
+		}
+		game_pause_layout_tried = false;
+		game_pause_test_cleared = false;
+		game_pause_test_frames = -1;
+	}
+	GamePauseTestBegin();
+#endif
 	if (Pause <= 1 || NetworkON) {
 		if (Pause)
 			Pause++;
@@ -1352,9 +1496,58 @@ int GameQuantRTO::Quant(void) {
 			EffectsOn();
 		}
 	} else {
+#ifdef VANGERS_SCRIPTING
+		if (GamePauseTestEnabled() && !game_pause_test_cleared) {
+			// The world behind the 640x480 pause panel is animated. A test
+			// baseline needs a deterministic surrounding buffer.
+			XGR_Obj.set_default_render_buffer();
+			XGR_Obj.fill(0);
+			XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+			XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+			game_pause_test_cleared = true;
+			game_pause_test_frames = 0;
+		}
+		if (game_pause_layout_active) {
+			const int command = iQuantPauseLayoutUI();
+			if (command != 0) {
+				iStopPauseLayoutUI();
+				game_pause_layout_active = false;
+				if (command == 2) {
+					acsHandleExtEvent(ACS_GLOBAL_EXIT);
+				}
+				acsClosePauseScreen();
+				Pause = 0;
+				if (GamePauseTestEnabled()) {
+					const char *exit_mode =
+						std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+					GamePauseTestExit(
+						exit_mode != nullptr &&
+								std::strcmp(exit_mode, "abort") == 0
+							? "abort"
+							: "resume"
+					);
+				}
+				ret = GameQuantReturnValue;
+				GameQuantReturnValue = 0;
+				return ret;
+			}
+			GamePauseTestCapture();
+			ret = GameQuantReturnValue;
+			GameQuantReturnValue = 0;
+			return ret;
+		}
+#endif
 		if (GameQuantReturnValue || acsQuant()) {
 			Pause = 0;
 		}
+#ifdef VANGERS_SCRIPTING
+		else if (GamePauseTestEnabled() && !game_pause_layout_tried) {
+			game_pause_layout_tried = true;
+			if (iStartPauseLayoutUI()) {
+				game_pause_layout_active = true;
+			}
+		}
+#endif
 	}
 
 	ret = GameQuantReturnValue;

@@ -88,6 +88,8 @@ class LayoutUiRenderer {
 	std::string DumpForTest() const;
 	void PauseKeyForTest(int scancode);
 	void PauseClickForTest(int x, int y);
+	void PauseActivateForTest(std::string_view id);
+	void PauseSetScrollerForTest(std::string_view id, int value);
 
   private:
 	struct SliderState;

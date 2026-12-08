@@ -783,6 +783,24 @@ bool EscavePauseTestEnabled() {
 	return enabled;
 }
 
+bool escave_game_pause_test_requested = false;
+
+void EscaveGamePauseTestBegin() {
+	if (std::getenv("VANGERS_UI_TEST_GAME_PAUSE") == nullptr ||
+		escave_game_pause_test_requested) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
+		iScrDisp->ActiveEv != nullptr)
+		return;
+
+	escave_game_pause_test_requested = true;
+	iScrDisp->flags |= SD_EXIT;
+	iScrDisp->ret_val = 1;
+}
+
 void EscavePauseTestBegin() {
 	if (!EscavePauseTestEnabled() || escave_pause_test_frames >= 0)
 		return;
@@ -905,6 +923,7 @@ int iQuantSecond(void) {
 		escave_pause_layout_active = false;
 		escave_pause_layout_tried = false;
 	}
+	EscaveGamePauseTestBegin();
 	EscavePauseTestBegin();
 	EscavePauseTestFinishIfReady();
 #endif

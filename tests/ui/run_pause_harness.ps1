@@ -1,11 +1,11 @@
-# Captures the legacy escave pause screen (TEST-13 baseline for UI-14).
-# Requires a built game, the runtime resource directory and the escave save
-# fixture. The game exits itself after the pause snapshot hook writes the BMP
-# and the ACS widget dump.
+# Captures the legacy ActInt pause screen (TEST-13 baseline for UI-14).
+# `-GamePause` uses the 640x480 in-game pause after leaving the escave; the
+# default is the 800x600 escave pause overlay.
 param(
     [string]$Exe = '',
     [string]$Bin = '',
     [string]$Out = '',
+    [switch]$GamePause,
     [switch]$UpdateGolden
 )
 
@@ -24,6 +24,7 @@ $settingsBackup = Join-Path $Bin 'settings-backup.toml'
 $scenario = Join-Path $PSScriptRoot 'escave_pause_scenario.txt'
 $goldenDir = Join-Path $PSScriptRoot 'golden'
 $sourceSavegame = Join-Path $root 'tests\fixtures\escave_pause\savegame'
+$prefix = if ($GamePause) { 'game_pause' } else { 'escave_pause' }
 $fixtureSavegame = Join-Path $Out 'fixture-savegame'
 
 if (-not (Test-Path $Exe)) { throw "game executable not found: $Exe" }
@@ -127,6 +128,31 @@ function Compare-PauseGolden([string]$outDir, [string]$name) {
     }
 }
 
+function Compare-RawGolden([string]$outDir, [string]$name) {
+    $actual = Join-Path $outDir "$name.raw"
+    if (-not (Test-Path $actual)) {
+        throw "$name raw screenshot is missing"
+    }
+    $golden = Join-Path $goldenDir "$name.raw"
+    if ($UpdateGolden) {
+        Copy-Item -LiteralPath $actual -Destination $golden -Force
+        return
+    }
+    if (-not (Test-Path $golden)) {
+        throw "golden raw screenshot missing: $golden (run with -UpdateGolden)"
+    }
+    $actualBytes = [System.IO.File]::ReadAllBytes($actual)
+    $goldenBytes = [System.IO.File]::ReadAllBytes($golden)
+    if ($actualBytes.Length -ne $goldenBytes.Length) {
+        throw "$name raw screenshot size differs from golden"
+    }
+    for ($i = 0; $i -lt $actualBytes.Length; $i++) {
+        if ($actualBytes[$i] -ne $goldenBytes[$i]) {
+            throw "$name raw screenshot differs from golden at byte $i"
+        }
+    }
+}
+
 if (Test-Path $scripts) { Rename-Item -LiteralPath $scripts -NewName 'scripts-js-backup' }
 New-Item -ItemType Junction -Path $scripts -Target (Join-Path $root 'scripts') | Out-Null
 if (Test-Path $savegame) { Rename-Item -LiteralPath $savegame -NewName 'savegame-backup' }
@@ -176,9 +202,13 @@ function Invoke-PauseRun([string]$mode, [string]$runOut) {
     New-Item -ItemType Directory -Path $fixtureSavegame | Out-Null
     Copy-Item -Path (Join-Path $sourceSavegame '*') -Destination $fixtureSavegame -Recurse
     $env:VANGERS_UI_TEST_OUT = $runOut
-    $env:VANGERS_UI_TEST_PAUSE = '1'
     $env:VANGERS_UI_TEST_PAUSE_ACTIONS = '1'
     $env:VANGERS_UI_TEST_PAUSE_EXIT = $mode
+    if ($GamePause) {
+        $env:VANGERS_UI_TEST_GAME_PAUSE = '1'
+    } else {
+        $env:VANGERS_UI_TEST_PAUSE = '1'
+    }
     $env:VANGERS_UI_TEST_KEEP_RUNNING = '1'
     $stdout = Join-Path $runOut 'stdout.log'
     $stderr = Join-Path $runOut 'stderr.log'
@@ -198,16 +228,20 @@ function Invoke-PauseRun([string]$mode, [string]$runOut) {
         $errors | Select-Object -Last 20
         throw "escave pause $mode run failed"
     }
-    Compare-PauseGolden $runOut 'escave_pause'
-    Compare-PauseGolden $runOut 'escave_pause_actions'
+    Compare-PauseGolden $runOut $prefix
+    Compare-PauseGolden $runOut ($prefix + '_actions')
+    if ($GamePause) {
+        Compare-RawGolden $runOut $prefix
+        Compare-RawGolden $runOut ($prefix + '_actions')
+    }
 
-    $marker = Join-Path $runOut 'escave_pause_exit.txt'
+    $marker = Join-Path $runOut ($prefix + '_exit.txt')
     if (-not (Test-Path $marker)) {
-        throw "escave pause $mode marker is missing"
+        throw "$prefix $mode marker is missing"
     }
     $markerText = Get-Content $marker -Raw
     if ($markerText -notmatch "exit=$mode") {
-        throw "escave pause $mode marker has unexpected content: $markerText"
+        throw "$prefix $mode marker has unexpected content: $markerText"
     }
 }
 
@@ -216,10 +250,11 @@ try {
     foreach ($mode in @('resume', 'abort')) {
         Invoke-PauseRun $mode (Join-Path $Out $mode)
     }
-    Write-Host 'escave pause snapshot passed'
+    Write-Host "$prefix snapshot passed"
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_UI_TEST_GAME_PAUSE -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE_ACTIONS -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_PAUSE_EXIT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_KEEP_RUNNING -ErrorAction SilentlyContinue

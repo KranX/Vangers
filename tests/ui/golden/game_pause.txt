@@ -1,0 +1,16 @@
+screen=1
+screen_id=1
+background=14
+object=0,id=29,type=2,x=265,y=250,sx=90,sy=32,res=29,frame=0,seq=-1,flags=6,state=1,string=SOUND
+object=1,id=28,type=2,x=275,y=170,sx=250,sy=32,res=28,frame=0,seq=-1,flags=6,state=1,string=GAME PAUSED
+object=2,id=12,type=3,x=435,y=250,sx=100,sy=30,res=12,frame=0,seq=-1,flags=16,value=128,max=256
+object=3,id=11,type=3,x=435,y=285,sx=100,sy=30,res=11,frame=0,seq=-1,flags=16,value=256,max=256
+object=4,id=10,type=2,x=365,y=250,sx=50,sy=32,res=10,frame=0,seq=-1,flags=6,state=1,string=ON
+object=5,id=30,type=2,x=265,y=285,sx=90,sy=32,res=30,frame=0,seq=-1,flags=6,state=1,string=MUSIC
+object=6,id=9,type=2,x=365,y=285,sx=50,sy=32,res=9,frame=0,seq=-1,flags=6,state=1,string=ON
+object=7,id=31,type=2,x=335,y=320,sx=90,sy=32,res=31,frame=0,seq=-1,flags=6,state=1,string=TIPS
+object=8,id=8,type=2,x=435,y=320,sx=50,sy=32,res=8,frame=0,seq=-1,flags=6,state=1,string=ON
+object=9,id=32,type=2,x=315,y=355,sx=115,sy=32,res=32,frame=0,seq=-1,flags=6,state=1,string=AUTO ACC.
+object=10,id=27,type=2,x=440,y=355,sx=50,sy=32,res=27,frame=0,seq=-1,flags=6,state=1,string=ON
+object=11,id=6,type=2,x=275,y=215,sx=250,sy=32,res=6,frame=0,seq=-1,flags=6,state=1,string=RESUME GAME
+object=12,id=7,type=2,x=275,y=390,sx=250,sy=32,res=7,frame=0,seq=-1,flags=6,state=1,string=ABORT GAME

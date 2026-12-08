@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 
 namespace vangers::ui {
 
@@ -54,6 +55,36 @@ bool SaveScreenBmp(const std::string &path, std::string *error) {
 		if (error != nullptr) {
 			*error = std::string("cannot save screenshot '") + path + "': " +
 				SDL_GetError();
+		}
+		return false;
+	}
+	return true;
+}
+
+bool SaveScreenIndexed(const std::string &path, std::string *error) {
+	const std::filesystem::path target(path);
+	if (target.has_parent_path()) {
+		std::error_code ec;
+		std::filesystem::create_directories(target.parent_path(), ec);
+	}
+	std::ofstream stream(path, std::ios::binary);
+	if (!stream) {
+		if (error != nullptr) {
+			*error = "cannot write indexed screenshot: " + path;
+		}
+		return false;
+	}
+	constexpr int width = 800;
+	constexpr int height = 600;
+	for (int y = 0; y < height; ++y) {
+		stream.write(
+			reinterpret_cast<const char *>(XGR_GetVideoLine(y)),
+			width
+		);
+	}
+	if (!stream) {
+		if (error != nullptr) {
+			*error = "cannot finish indexed screenshot: " + path;
 		}
 		return false;
 	}
