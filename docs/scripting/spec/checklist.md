@@ -378,14 +378,16 @@ and stay C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **192 done**, **4 partial**, **3
-planned** and **11 out-of-scope** rows (210 rows total; the legend is not
+At the snapshot date the feature table has **193 done**, **5 partial**, **2
+planned** and **11 out-of-scope** rows (211 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSYS2 UCRT64 and MSVC/Ninja `ctest` both pass 86/86;
-the desktop CI matrix is green at `e9027095`. Android/Emscripten smoke is still
-not set up.
+Last full verification: MSVC/Ninja `ctest` at `378920ee` passes 87/87 when the
+timing-sensitive `script_perf_gate` is re-run separately; the parallel run hit
+its known p99 flake. MSYS2 UCRT64 last passed 86/86 before `actint_action` was
+added; the desktop CI matrix is green at `e9027095`. Android/Emscripten smoke
+is still not set up.
 
 Important: the live session now loads `scripts/live/init.lua`, the enabled
 modules from `scripts/live/modules.toml` and optional `mods/`. The scalar
