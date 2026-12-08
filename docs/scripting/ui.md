@@ -196,7 +196,8 @@ language and returns the type, line timing/color and text. C++ still owns
 `aiMessageData`/`aiMessageQueue` selection and ActInt still draws the prompt
 rows, converting UTF-8 back to CP866. If live scripting is off or the Lua
 catalog does not match the legacy `aiNumMessage`, the `game.lst` text remains
-the fallback.
+the fallback. Regenerate `scripts/data/world_messages.lua` when the legacy
+`NumMessage` block changes.
 
 Screens that are not ported yet are opened through the legacy objects:
 
