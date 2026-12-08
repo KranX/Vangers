@@ -4642,6 +4642,32 @@ void aciChangeMouseItem(void) {
 void aciInitMechosInfo(invMatrix *p, InfoPanel *ip) {
 	ip->free_list();
 	if (p) {
+#ifdef VANGERS_SCRIPTING
+		const std::string name = p->mech_name != nullptr
+			? vangers::settings::cp866_to_utf8(p->mech_name)
+			: std::string();
+		const bool has_data = p->uvsDataPtr != nullptr;
+		const int sell_price = has_data
+			? ((uvsActInt *)p->uvsDataPtr)->sell_price
+			: 0;
+		std::vector<uvsLiveUiLine> live_lines;
+		if (uvsLiveShopInfoLines(
+				name,
+				has_data,
+				sell_price,
+				GMechos != nullptr,
+				uvsCurrentWorldUnable != 0,
+				&live_lines
+			)) {
+			const int highlight_color = aciCurColorScheme[FM_SELECT_COL];
+			for (const uvsLiveUiLine &line : live_lines) {
+				const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+				ip->add_item(encoded.c_str(), -1, line.highlight ? highlight_color : -1);
+			}
+			ip->set_redraw();
+			return;
+		}
+#endif
 		ip->add_item(p->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
 		if (!uvsCurrentWorldUnable) {
 			if (GMechos)

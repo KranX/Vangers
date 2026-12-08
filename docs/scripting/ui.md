@@ -149,6 +149,11 @@ buy/sell cost, mech stats, weapon damage/load/shots/burst, device working time,
 ammo damage/in-pack, and the world-unavailable and sell-mode rules. The legacy
 C++ rows remain the fallback when live scripting is off or the Lua call fails.
 
+The right shop InfoPanel uses `scripts/ui/panels/shop_info.lua`: the owned mech
+name, the sell price and the original `Cost: UNDEFINED` fallback. The legacy
+`GMechos`/world-unavailable conditions stay in C++; ActInt still draws the
+panel rows and converts them to CP866.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -263,10 +268,10 @@ lets the normal loading/escave loop continue after the harness returns.
   bitmap buttons and actions, but still draw them through the matching legacy
   `iScreenObject` events/pixels. The shop's AVI, matrices and item lists, the
   escave information panels, inventory, dialogs and results still use legacy
-  `iScreen`/`actint` drawing; the shop PricePanel rows are already formatted by
-  `ui/panels/shop_price.lua` but ActInt still draws the panel. The escave
-  PARAMETERS overlay content is already layout-driven but the surrounding
-  function-menu chrome remains legacy.
+  `iScreen`/`actint` drawing; the shop PricePanel and right InfoPanel rows are
+  already formatted by `ui/panels/shop_price.lua`/`shop_info.lua` but ActInt
+  still draws the panels. The escave PARAMETERS overlay content is already
+  layout-driven but the surrounding function-menu chrome remains legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

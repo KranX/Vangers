@@ -164,6 +164,33 @@ int main() {
 		Check(price_lines[10].text == "Burst: 4", "shop price burst", price_lines[10].text);
 	}
 
+	std::vector<DecisionValue> info_lines;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.shop_info.decision",
+			{
+				DecisionValue::String("Mech"),
+				DecisionValue::Boolean(true),
+				DecisionValue::Number(42),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(false),
+			},
+			&info_lines,
+			&error
+		),
+		"shop info panel decision",
+		error
+	);
+	Check(
+		info_lines.size() == 4,
+		"shop info panel rows",
+		std::to_string(info_lines.size())
+	);
+	if (info_lines.size() == 4) {
+		Check(info_lines[0].text == "Mech", "shop info name", info_lines[0].text);
+		Check(info_lines[2].text == "Cost: 42 $", "shop info cost", info_lines[2].text);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

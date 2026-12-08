@@ -534,6 +534,56 @@ bool uvsLiveShopPriceLines(
 	return !lines->empty();
 }
 
+bool uvsLiveShopInfoLines(
+	const std::string &name,
+	bool has_data,
+	int sell_price,
+	bool has_shop,
+	bool world_unable,
+	std::vector<uvsLiveUiLine> *lines
+) {
+	if (lines == nullptr) {
+		return false;
+	}
+	lines->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::String(name),
+		DecisionValue::Boolean(has_data),
+		DecisionValue::Number(sell_price),
+		DecisionValue::Boolean(has_shop),
+		DecisionValue::Boolean(world_unable),
+	};
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.shop_info.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.empty() || results.size() % 2 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 2) {
+		if (results[index].kind != vangers::script::DecisionValueKind::String ||
+			results[index + 1].kind != vangers::script::DecisionValueKind::Boolean) {
+			lines->clear();
+			return false;
+		}
+		uvsLiveUiLine line;
+		line.text = std::move(results[index].text);
+		line.highlight = results[index + 1].boolean;
+		lines->push_back(std::move(line));
+	}
+	return !lines->empty();
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;

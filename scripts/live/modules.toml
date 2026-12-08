@@ -192,6 +192,10 @@ name = "ui/panels/shop_price"
 domains = ["ui"]
 
 [[modules]]
+name = "ui/panels/shop_info"
+domains = ["ui"]
+
+[[modules]]
 name = "ui/screen"
 domains = ["ui"]
 

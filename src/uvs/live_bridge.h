@@ -102,4 +102,15 @@ bool uvsLiveShopPriceLines(
 	std::vector<uvsLiveUiLine> *lines
 );
 
+// Expands the right shop InfoPanel (owned mech name + sell price) from
+// ui/panels/shop_info.lua.
+bool uvsLiveShopInfoLines(
+	const std::string &name,
+	bool has_data,
+	int sell_price,
+	bool has_shop,
+	bool world_unable,
+	std::vector<uvsLiveUiLine> *lines
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H
