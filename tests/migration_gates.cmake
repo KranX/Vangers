@@ -26,10 +26,15 @@ foreach(FILE ${CHANGED_FILES})
 	endif()
 	# Reviewed rule-binding seams: world-generation/rule wiring and the live
 	# command sink are bindings, not new gameplay logic. actint UI panels only
-	# delegate their rows to Lua while the legacy widgets keep rendering.
+	# delegate their rows to Lua while the legacy widgets keep rendering. The
+	# iscreen input hook only lets the escave layout forward mouse events to the
+	# existing objects; it does not add gameplay state or rendering.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
+		"src/iscreen/iscr_fnc.cpp"
+		"src/iscreen/iscreen.cpp"
+		"src/iscreen/iscreen.h"
 		"src/actint/ascr_fnc.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
