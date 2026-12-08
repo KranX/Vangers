@@ -3847,6 +3847,8 @@ void camera_quant(int X, int Y, int Turn, double V_abs) {
 }
 
 void camera_impulse(int amplitude_8) {
+	if (camera_moving_log > 0)
+		return;
 	camera_vt += (camera_turn_impulse - (int)RND(2 * camera_turn_impulse)) * amplitude_8 >> 8;
 }
 void camera_quant() {
@@ -3881,8 +3883,15 @@ void camera_quant() {
 
 void camera_direct(int X, int Y, int zoom, int Turn, int Slope, int num_frames) {
 	// Where zoom is between  MIN_ZOOM and MAX_ZOOM
+	if (num_frames < 1)
+		num_frames = 1;
 	double time = (double)num_frames * XTCORE_FRAME_NORMAL;
 	camera_moving_log = num_frames;
+	camera_x = 0;
+	camera_y = 0;
+	camera_z = 0;
+	camera_s = 0;
+	camera_t = 0;
 	camera_vx = (double)getDistX(X, ViewX) / time;
 	camera_vy = (double)getDistY(Y, ViewY) / time;
 
@@ -3890,7 +3899,7 @@ void camera_direct(int X, int Y, int zoom, int Turn, int Slope, int num_frames) 
 
 	camera_vs = (double)(-Slope - SlopeAngle) / time;
 
-	camera_vt += (double)DistPi(Turn, TurnAngle) / time;
+	camera_vt = (double)DistPi(Turn, TurnAngle) / time;
 }
 
 extern int NewWorldX;
@@ -5321,7 +5330,7 @@ void VangerUnit::InitEnvironment(void) {
 							ActD.CameraModifier = 20 * GAME_TIME_COEFF;
 						} else {
 							if (ActD.CameraModifier == 1) {
-								camera_direct(1650, 820, 1 << 8, 0, 0, 1 * GAME_TIME_COEFF);
+								camera_direct(1650, 820, 1 << 8, 0, 0, 1);
 							} else
 								ActD.CameraModifier--;
 						};
