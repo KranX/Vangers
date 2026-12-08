@@ -23,12 +23,13 @@ $settings = Join-Path $Bin 'settings.toml'
 $settingsBackup = Join-Path $Bin 'settings-backup.toml'
 $scenario = Join-Path $PSScriptRoot 'escave_pause_scenario.txt'
 $goldenDir = Join-Path $PSScriptRoot 'golden'
-$fixtureSavegame = Join-Path $root 'tests\fixtures\escave_pause\savegame'
+$sourceSavegame = Join-Path $root 'tests\fixtures\escave_pause\savegame'
+$fixtureSavegame = Join-Path $Out 'fixture-savegame'
 
 if (-not (Test-Path $Exe)) { throw "game executable not found: $Exe" }
 if (-not (Test-Path $Bin)) { throw "runtime directory not found: $Bin" }
-if (-not (Test-Path $fixtureSavegame)) { throw "escave save fixture not found: $fixtureSavegame" }
-if (-not (Test-Path (Join-Path $fixtureSavegame 'save00.dat'))) {
+if (-not (Test-Path $sourceSavegame)) { throw "escave save fixture not found: $sourceSavegame" }
+if (-not (Test-Path (Join-Path $sourceSavegame 'save00.dat'))) {
     throw "escave save fixture is missing save00.dat"
 }
 if (Test-Path $scriptsBackup) { throw "stale scripts backup exists: $scriptsBackup" }
@@ -40,6 +41,9 @@ New-Item -ItemType Directory -Path $Out | Out-Null
 $Out = [System.IO.Path]::GetFullPath($Out)
 $Exe = [System.IO.Path]::GetFullPath($Exe)
 $Bin = [System.IO.Path]::GetFullPath($Bin)
+$fixtureSavegame = Join-Path $Out 'fixture-savegame'
+New-Item -ItemType Directory -Path $fixtureSavegame | Out-Null
+Copy-Item -Path (Join-Path $sourceSavegame '*') -Destination $fixtureSavegame -Recurse
 
 function Get-BitmapBytes([string]$path) {
     $bitmap = New-Object System.Drawing.Bitmap($path)
