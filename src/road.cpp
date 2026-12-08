@@ -750,7 +750,12 @@ void MainMenuRTO::Init(int id) {
 				std::cerr << "UI test failed: " << test_error << '\n';
 				std::exit(1);
 			}
-			std::exit(0);
+			// Diagnostic hook: keep the normal game loop running after a
+			// scripted menu action (for example loading a save) instead of
+			// exiting with the harness.
+			if (std::getenv("VANGERS_UI_TEST_KEEP_RUNNING") == nullptr) {
+				std::exit(0);
+			}
 		}
 	}
 #endif

@@ -3866,11 +3866,13 @@ void uvsBunch::begin_race(void) {
 	pg->total = 0;
 	pg->flag = 0;
 
+	// Gamer is created after the bunches in uniVangPrepare, so it is still
+	// null while the initial race state is generated.
 	const vangers::core::RaceStartBranch race_branch =
 		vangers::core::PlanRaceStartBranch(
 			pg->GoodsTypeBegCount == 0,
 			!strcmp(aci_curLocationName, name),
-			Gamer->status == UVS_VANGER_STATUS::IN_SHOP
+			Gamer != nullptr && Gamer->status == UVS_VANGER_STATUS::IN_SHOP
 		);
 
 	if (race_branch == vangers::core::RaceStartBranch::StartGoods) {
