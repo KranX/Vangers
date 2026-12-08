@@ -401,6 +401,10 @@ void iStopPauseLayoutUI() {
 	}
 }
 
+void iRestartEscaveLayoutUI() {
+	StopEscaveLayoutUI();
+}
+
 void iPauseTestKey(int scancode) {
 	if (pause_layout_ui != nullptr) {
 		pause_layout_ui->PauseKeyForTest(scancode);

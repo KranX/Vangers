@@ -136,6 +136,7 @@ void acsClosePauseScreen(void);
 bool iStartPauseLayoutUI();
 int iQuantPauseLayoutUI();
 void iStopPauseLayoutUI();
+void iRestartEscaveLayoutUI();
 void iPauseTestKey(int scancode);
 void iPauseTestClick(int x, int y);
 #endif
@@ -1112,6 +1113,8 @@ int iQuantSecond(void) {
 				escave_pause_layout_active = false;
 				if (command == 2)
 					acsHandleExtEvent(ACS_GLOBAL_EXIT);
+				else
+					iRestartEscaveLayoutUI();
 				acsClosePauseScreen();
 				iPause = 0;
 				put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
