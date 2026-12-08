@@ -1,0 +1,58 @@
+-- World AI messages. The legacy game.lst NumMessage block is mirrored in
+-- data/world_messages.lua; this module selects the active language and returns
+-- the message lines while ActInt keeps the prompt rendering.
+vangers.ui = vangers.ui or {}
+
+local data = vangers.require("data/world_messages")
+
+local world_messages = {}
+
+local function language_code(language)
+	return language == "ru" and "ru" or "en"
+end
+
+function world_messages.count()
+	return #data
+end
+
+-- Returns a flat stream for all messages. This is used by Lua-side tests and
+-- tools; the live decision path stays below the engine's 32-result limit and
+-- asks for one message at a time.
+function world_messages.list(language)
+	local code = language_code(language)
+	local flat = { #data }
+	for _, message in ipairs(data) do
+		flat[#flat + 1] = message.type
+		flat[#flat + 1] = #message.lines
+		for _, line in ipairs(message.lines) do
+			flat[#flat + 1] = line.time
+			flat[#flat + 1] = line.color
+			flat[#flat + 1] = line[code] or line.en
+		end
+	end
+	return table.unpack(flat, 1, #flat)
+end
+
+-- One message as type, line_count, then time/color/text per line. The message
+-- index is one-based and follows the legacy AI_MESSAGE_* order.
+function world_messages.message(index, language)
+	if math.type(index) ~= "integer" or index < 1 or index > #data then
+		error("message index out of range", 3)
+	end
+	local message = data[index]
+	local code = language_code(language)
+	local flat = { message.type, #message.lines }
+	for _, line in ipairs(message.lines) do
+		flat[#flat + 1] = line.time
+		flat[#flat + 1] = line.color
+		flat[#flat + 1] = line[code] or line.en
+	end
+	return table.unpack(flat, 1, #flat)
+end
+
+function world_messages.decision(index, language)
+	return world_messages.message(index, language)
+end
+
+vangers.ui.world_messages = world_messages
+return world_messages

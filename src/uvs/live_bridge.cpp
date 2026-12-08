@@ -819,6 +819,83 @@ bool uvsLiveTimePanelLines(
 	return true;
 }
 
+bool uvsLiveWorldMessages(
+	const std::string &language,
+	std::vector<uvsLiveWorldMessage> *messages
+) {
+	if (messages == nullptr) {
+		return false;
+	}
+	messages->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::string error;
+	std::vector<DecisionValue> count_result;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.world_messages.count",
+			{},
+			&count_result,
+			&error
+		) ||
+		count_result.size() != 1 || count_result[0].kind != DecisionValueKind::Number) {
+		return false;
+	}
+	const int count = count_result[0].AsInt();
+	if (count < 0) {
+		return false;
+	}
+	messages->reserve(static_cast<std::size_t>(count));
+	for (int message_index = 1; message_index <= count; ++message_index) {
+		std::vector<DecisionValue> results;
+		if (!session->Engine().CallDecision(
+				"vangers.ui.world_messages.decision",
+				{
+					DecisionValue::Number(message_index),
+					DecisionValue::String(language),
+				},
+				&results,
+				&error
+			)) {
+			messages->clear();
+			return false;
+		}
+		if (results.size() < 2 || results[0].kind != DecisionValueKind::Number ||
+			results[1].kind != DecisionValueKind::Number) {
+			messages->clear();
+			return false;
+		}
+		uvsLiveWorldMessage message;
+		message.type = results[0].AsInt();
+		const int line_count = results[1].AsInt();
+		if (line_count < 0 ||
+			results.size() != 2 + static_cast<std::size_t>(line_count) * 3) {
+			messages->clear();
+			return false;
+		}
+		message.lines.reserve(static_cast<std::size_t>(line_count));
+		std::size_t index = 2;
+		for (int line_index = 0; line_index < line_count; ++line_index) {
+			if (results[index].kind != DecisionValueKind::Number ||
+				results[index + 1].kind != DecisionValueKind::Number ||
+				results[index + 2].kind != DecisionValueKind::String) {
+				messages->clear();
+				return false;
+			}
+			uvsLiveWorldMessageLine line;
+			line.time = results[index].AsInt();
+			line.color = results[index + 1].AsInt();
+			line.text = std::move(results[index + 2].text);
+			message.lines.push_back(std::move(line));
+			index += 3;
+		}
+		messages->push_back(std::move(message));
+	}
+	return true;
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;

@@ -189,6 +189,15 @@ the current day/time and keeps the original combined border/select color for
 the time row; ActInt still draws the panel. The legacy `ConTimer` formatting
 remains the fallback.
 
+The world AI messages are content-driven by
+`scripts/data/world_messages.lua`, a mirror of the `game.lst` `NumMessage`
+block, and `scripts/ui/panels/world_messages.lua`, which selects the active
+language and returns the type, line timing/color and text. C++ still owns
+`aiMessageData`/`aiMessageQueue` selection and ActInt still draws the prompt
+rows, converting UTF-8 back to CP866. If live scripting is off or the Lua
+catalog does not match the legacy `aiNumMessage`, the `game.lst` text remains
+the fallback.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -306,12 +315,13 @@ lets the normal loading/escave loop continue after the harness returns.
   page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
   bitmap buttons and actions, but still draw them through the matching legacy
   `iScreenObject` events/pixels. The shop's AVI, matrices and item list chrome,
-  the escave information panels, inventory matrix/button art/counters and the
-  dialog phrase rendering still use legacy `iScreen`/`actint` drawing; the shop
-  list content, PricePanel/right InfoPanel rows, inventory item InfoPanel rows,
-  inventory pickup actions, dialog answer menu content and time InfoPanel rows
-  are already selected/formatted by
-  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`/`inventory_pickup.lua`/`dialog_answers.lua`/`time_info.lua`
+  the escave information panels, inventory matrix/button art/counters, dialog
+  phrase rendering and world message prompt rendering still use legacy
+  `iScreen`/`actint` drawing; the shop list content, PricePanel/right InfoPanel
+  rows, inventory item InfoPanel rows, inventory pickup actions, dialog answer
+  menu content, time InfoPanel rows and world AI message content are already
+  selected/formatted by
+  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`/`inventory_pickup.lua`/`dialog_answers.lua`/`time_info.lua`/`world_messages.lua`
   but ActInt still draws the menus and panels. The escave PARAMETERS overlay
   content is already layout-driven but the surrounding function-menu chrome
   remains legacy.

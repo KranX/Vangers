@@ -353,6 +353,71 @@ int main() {
 		Check(time_rows[1].text == "  5 03:04:09", "time panel time", time_rows[1].text);
 	}
 
+	std::vector<DecisionValue> world_message_count;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.world_messages.count",
+			{},
+			&world_message_count,
+			&error
+		),
+		"world message count decision",
+		error
+	);
+	Check(
+		world_message_count.size() == 1 && world_message_count[0].AsInt() == 52,
+		"world message count",
+		world_message_count.empty() ? std::string("empty")
+									: std::to_string(world_message_count[0].AsInt())
+	);
+
+	std::vector<DecisionValue> world_message;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.world_messages.decision",
+			{DecisionValue::Number(1), DecisionValue::String("en")},
+			&world_message,
+			&error
+		),
+		"world message decision",
+		error
+	);
+	Check(
+		world_message.size() == 11,
+		"world message fields",
+		std::to_string(world_message.size())
+	);
+	if (world_message.size() == 11) {
+		Check(world_message[0].AsInt() == 0, "world message type");
+		Check(world_message[1].AsInt() == 3, "world message line count");
+		Check(world_message[2].AsInt() == 90, "world message time");
+		Check(world_message[3].AsInt() == 175, "world message color");
+		Check(
+			world_message[4].text == "Passage to Fostral in sight...",
+			"world message text",
+			world_message[4].text
+		);
+	}
+
+	std::vector<DecisionValue> world_message_ru;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.world_messages.decision",
+			{DecisionValue::Number(1), DecisionValue::String("ru")},
+			&world_message_ru,
+			&error
+		),
+		"world message ru decision",
+		error
+	);
+	if (world_message_ru.size() == 11) {
+		Check(
+			world_message_ru[4].text == "Виден Коридор на Фострал...",
+			"world message ru text",
+			world_message_ru[4].text
+		);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

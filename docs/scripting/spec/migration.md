@@ -30,6 +30,7 @@ target:
 | Full game-core headless | not started | current harness is not the real game core |
 | Core trade/shop | done | prices, stock, demand, mech formula, inventory |
 | Live snapshots | done | actors, items, armor/unit state, shop item/mech lists |
+| World AI messages | done | `game.lst` `NumMessage` mirrored in `scripts/data/world_messages.lua`; `scripts/ui/panels/world_messages.lua` selects EN/RU lines; C++ applies type/time/color/text to `aiMessageData` and keeps `aciPromptData` rendering with the `game.lst` fallback |
 | Live item commands | done | add/remove with box validation, drop/attach/detach, Gluek use and gun fire/reload/mode |
 | Live item trade | done | buy/sell on prepared ActInt lists |
 | Live bunch stage | done | `set_stage` when shop closed |

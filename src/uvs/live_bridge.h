@@ -188,4 +188,24 @@ bool uvsLiveTimePanelLines(
 	std::string *time_text
 );
 
+// One line of an AI/world message. The text is UTF-8; time/color are the
+// legacy prompt timings/colors.
+struct uvsLiveWorldMessageLine {
+	int time = 0;
+	int color = 0;
+	std::string text;
+};
+
+struct uvsLiveWorldMessage {
+	int type = 0;
+	std::vector<uvsLiveWorldMessageLine> lines;
+};
+
+// Loads the full world message catalog for `language` ("en" or "ru") from
+// ui/panels/world_messages.lua.
+bool uvsLiveWorldMessages(
+	const std::string &language,
+	std::vector<uvsLiveWorldMessage> *messages
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

@@ -42,6 +42,9 @@ name = "data/toml"
 [[modules]]
 name = "data/content"
 
+[[modules]]
+name = "data/world_messages"
+
 # Combat, items, trade and resource formulas.
 [[modules]]
 name = "rules/armor"
@@ -213,6 +216,10 @@ domains = ["ui"]
 
 [[modules]]
 name = "ui/panels/time_info"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/world_messages"
 domains = ["ui"]
 
 [[modules]]

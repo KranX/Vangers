@@ -26,6 +26,13 @@
 
 #include "../uvs/live_bridge.h"
 #include "../uvs/univang.h"
+#ifdef VANGERS_SCRIPTING
+#	include <cstring>
+#	include <string>
+#	include <vector>
+
+#	include "../settings/text_encoding.h"
+#endif
 
 #include "../dast/poly3d.h"
 
@@ -482,6 +489,33 @@ void GeneralSystemInit(void) {
 		aiMessageData = new aiMessageType[aiNumMessage];
 		for (i = 0; i < aiNumMessage; i++)
 			aiMessageData[i].Load(in);
+
+#ifdef VANGERS_SCRIPTING
+		std::vector<uvsLiveWorldMessage> live_messages;
+		if (uvsLiveWorldMessages(lang() == RUSSIAN ? "ru" : "en", &live_messages) &&
+			static_cast<int>(live_messages.size()) == aiNumMessage) {
+			for (i = 0; i < aiNumMessage; i++) {
+				const uvsLiveWorldMessage &live = live_messages[i];
+				if (live.lines.size() > AI_MESSAGE_MAX_STRING)
+					continue;
+				aiMessageData[i].Type = live.type;
+				aiMessageData[i].Num = static_cast<int>(live.lines.size());
+				for (int line = 0; line < aiMessageData[i].Num; line++) {
+					aiMessageData[i].Time[line] = live.lines[line].time;
+					aiMessageData[i].Color[line] = live.lines[line].color;
+					const std::string encoded = vangers::settings::utf8_to_cp866(
+						live.lines[line].text
+					);
+					std::strncpy(
+						aiMessageData[i].Data[line],
+						encoded.c_str(),
+						AI_MESSAGE_LEN_STRING - 1
+					);
+					aiMessageData[i].Data[line][AI_MESSAGE_LEN_STRING - 1] = '\0';
+				}
+			}
+		}
+#endif
 
 		aiMessageQueue.Open();
 
