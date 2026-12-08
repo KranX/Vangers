@@ -332,14 +332,17 @@ void StartEscaveLayoutUI() {
 	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr || iPause) {
 		return;
 	}
-	// The location page has ScreenOffs 0; its shop is the 800-offset screen.
-	// Wait for the horizontal move to finish before taking over again.
-	if (iScrDisp->curScr->ScreenOffs != 0 || iScreenOffs != 0 ||
+	// Wait for the horizontal move to finish: the location page is offset 0,
+	// its shop page is offset 800.
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
 		iScrDisp->ActiveEv != nullptr) {
 		return;
 	}
+	const char *layout_name = iScrDisp->curScr->ScreenOffs == 0
+		? "escave_chrome"
+		: "escave_shop_chrome";
 	std::string error;
-	if (!layout_ui->StartEscave(&error)) {
+	if (!layout_ui->StartEscave(layout_name, &error)) {
 		std::cerr << "escave layout disabled: " << error << '\n';
 	}
 }

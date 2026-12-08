@@ -362,6 +362,26 @@ int main() {
 		error
 	);
 
+	UiScreenModel shop_chrome;
+	Check(
+		StartUiScreen(engine, "escave_shop_chrome", &shop_chrome, &error),
+		"start escave shop chrome",
+		error
+	);
+	Check(shop_chrome.widgets.size() == 10, "escave shop chrome widget count");
+	const auto *buy = Find(shop_chrome, "buy");
+	if (buy != nullptr) {
+		Check(buy->kind == "image", "escave buy kind", buy->kind);
+		Check(buy->legacy_object == "Button15", "escave buy legacy object", buy->legacy_object);
+		Check(buy->x == 1132 && buy->y == 496, "escave buy fallback geometry");
+	}
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "escave_shop_chrome", "cancel", payload, &result, &error),
+		"activate escave shop cancel",
+		error
+	);
+
 	engine.Shutdown();
 	if (failures != 0) {
 		std::cerr << failures << " failures\n";

@@ -448,7 +448,7 @@ bool LayoutUiRenderer::Start(std::string *error) {
 	return true;
 }
 
-bool LayoutUiRenderer::StartEscave(std::string *error) {
+bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
 	if (session == nullptr) {
@@ -473,7 +473,7 @@ bool LayoutUiRenderer::StartEscave(std::string *error) {
 	std::string language_error;
 	script::SelectUiLanguage(*engine_, language, &language_error);
 	LoadDynamicLabels();
-	if (!script::StartUiScreen(*engine_, "escave_chrome", &screen_, error)) {
+	if (!script::StartUiScreen(*engine_, screen_name, &screen_, error)) {
 		engine_ = nullptr;
 		return false;
 	}
@@ -482,10 +482,10 @@ bool LayoutUiRenderer::StartEscave(std::string *error) {
 		screen_ = script::UiScreenModel{};
 		return false;
 	}
-	if (ivMap != nullptr) {
-		// The legacy screen has already drawn its buttons/panels into the
-		// heightmap. Reload the location map so the layout starts from the
-		// clean escave art instead of saving those pixels as background.
+	if (ivMap != nullptr && escave_screen_->ScreenOffs == 0) {
+		// The location page is fully repainted from the map each frame. The
+		// shop keeps the live ActInt frame (AVI/matrices), so its background is
+		// not captured.
 		ivMap->accept(0, 599);
 		CaptureBackground();
 	}
@@ -500,6 +500,7 @@ bool LayoutUiRenderer::StartEscave(std::string *error) {
 
 bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
+	escave_offset_ = escave_screen_->ScreenOffs;
 	bool hydrated = false;
 	for (script::UiWidgetModel &widget : screen_.widgets) {
 		if (widget.legacy_object.empty()) {
@@ -562,6 +563,16 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 	if (!EscaveActive() || iScrDisp == nullptr) {
 		return false;
 	}
+	if (code != -1 && code != -2) {
+		// Movement must still reach the legacy prompt handler; keyboard
+		// shortcuts keep driving the original button events.
+		return false;
+	}
+	const script::UiWidgetModel *hit = HitTest(x, y);
+	if (hit == nullptr || hit->kind != "image" || hit->legacy_object.empty()) {
+		// Matrix/item interactions and empty space stay with ActInt.
+		return false;
+	}
 	switch (code) {
 	case -1: // iMOUSE_LEFT_PRESS_CODE
 		HandleClick(x, y);
@@ -570,8 +581,6 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 		HandleRightClick(x, y);
 		return true;
 	default:
-		// Movement must still reach the legacy prompt handler; keyboard
-		// shortcuts keep driving the original button events.
 		return false;
 	}
 }
@@ -614,6 +623,7 @@ void LayoutUiRenderer::Stop() {
 	has_background_ = false;
 	escave_mode_ = false;
 	escave_screen_ = nullptr;
+	escave_offset_ = 0;
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
@@ -881,6 +891,11 @@ const script::UiWidgetModel *LayoutUiRenderer::FocusedWidget() const {
 }
 
 const script::UiWidgetModel *LayoutUiRenderer::HitTest(int x, int y) const {
+	if (escave_mode_) {
+		// The shop is the 800-offset iscreen; layout widgets keep absolute
+		// canvas coordinates while mouse input arrives in 0..799 screen space.
+		x += escave_offset_;
+	}
 	const script::UiWidgetModel *hit = nullptr;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (!widget.visible || !IsInteractiveWidget(widget)) {
@@ -2261,18 +2276,26 @@ void LayoutUiRenderer::RenderEscave() {
 	if (iScrDisp == nullptr || escave_screen_ == nullptr) {
 		return;
 	}
+	if (escave_screen_->ScreenOffs != 0) {
+		// The shop keeps ActInt's AVI preview and item matrices on screen. Do
+		// not restore/repaint the map here: the legacy frame is already drawn
+		// by iQuantSecond, so only the resting layout buttons are overlaid.
+		DrawLegacyImages();
+		DrawLegacyText();
+		return;
+	}
 	// Restore the clean location art; the legacy screen objects then draw the
 	// panels and the currently active button animation over it.
 	RestoreBackground();
-	iScreenOffs = 0;
+	iScreenOffs = escave_screen_->ScreenOffs;
 	iScreenOffsDelta = 0;
-	put_map(0, 0, I_RES_X, I_RES_Y);
+	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
 	escave_screen_->redraw(0);
 	// The layout bitmaps are the resting chrome. During a legacy button event
 	// DrawLegacyImages keeps them hidden so the original animation is visible.
 	DrawLegacyImages();
-	iregRender(0, 0, I_RES_X, I_RES_Y);
-	put_map(0, 0, I_RES_X, I_RES_Y);
+	iregRender(iScreenOffs, 0, iScreenOffs + I_RES_X, I_RES_Y);
+	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
 	DrawLegacyText();
 }
 

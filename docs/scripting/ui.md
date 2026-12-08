@@ -130,6 +130,16 @@ runs, the resting layout bitmap is skipped so the original animation is
 visible. Entering the shop stops the layout; the `LocScreen*Shop` page is still
 legacy, and the layout starts again after the back slide returns to offset 0.
 
+The shop page has its own `scripts/ui/layouts/escave_shop_chrome.lua` and
+`scripts/ui/screens/escave_shop_chrome.lua` for the ten shop buttons
+(weapons/mechos/items, leave, prev/menu/next, cancel/auto/buy). Shop widgets
+keep absolute canvas coordinates (`x + 800`); hit testing adds the current
+`ScreenOffs`, while the legacy renderer still scrolls the page. The shop is
+overlay-only: ActInt keeps drawing its AVI preview, matrices and item lists,
+and the layout only intercepts clicks that land on its buttons; empty space and
+item interactions stay with ActInt. While any legacy button event runs the
+resting layout bitmaps are skipped so the original animation stays visible.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -239,13 +249,14 @@ lets the normal loading/escave loop continue after the harness returns.
 ## Known gaps
 
 - Only the main menu, options, graphics, sound, controls, credits, intro and
-  save-slot list consume live layouts. The escave location page now consumes
-  `ui/layouts/escave_chrome` for its six buttons and actions, but still draws
-  them through the matching legacy `iScreenObject` events/pixels; its three
-  information panels and the shop, inventory, dialogs and results screens
-  still use legacy `iScreen`/`actint` drawing. The escave PARAMETERS overlay
-  content is already layout-driven but the surrounding function-menu chrome
-  remains legacy.
+  save-slot list consume live layouts. The escave location page and the shop
+  page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
+  bitmap buttons and actions, but still draw them through the matching legacy
+  `iScreenObject` events/pixels. The shop's AVI, matrices, item lists and price
+  panels, the escave information panels, inventory, dialogs and results still
+  use legacy `iScreen`/`actint` drawing. The escave PARAMETERS overlay content
+  is already layout-driven but the surrounding function-menu chrome remains
+  legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

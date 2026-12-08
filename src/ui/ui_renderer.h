@@ -35,7 +35,7 @@ class LayoutUiRenderer {
 	// Starts the in-game escave chrome over the already drawn location map.
 	// The legacy buttons keep their event/animation code; the layout owns the
 	// structure, named actions and hit boxes.
-	bool StartEscave(std::string *error = nullptr);
+	bool StartEscave(std::string_view screen_name, std::string *error = nullptr);
 	bool EscaveActive() const noexcept {
 		return active_ && escave_mode_;
 	}
@@ -162,6 +162,7 @@ class LayoutUiRenderer {
 	bool test_mode_ = false;
 	bool escave_mode_ = false;
 	iScreen *escave_screen_ = nullptr;
+	int escave_offset_ = 0;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;
