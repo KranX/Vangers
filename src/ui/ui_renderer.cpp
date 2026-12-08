@@ -1009,6 +1009,172 @@ void LayoutUiRenderer::QuantShopActInt() {
 	}
 }
 
+bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr || aScrDisp == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting or ActInt is not running";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, "dialog_actint", &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	if (!HydrateDialogActIntWidgets(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		dialog_panels_.clear();
+		dialog_menus_.clear();
+		return false;
+	}
+	dialog_actint_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::HydrateDialogActIntWidgets(std::string *error) {
+	bool hydrated = false;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "legacy_actint") {
+			continue;
+		}
+		if (widget.legacy_actint_panel_type != 0) {
+			InfoPanel *panel =
+				FindActIntInfoPanel(widget.legacy_actint_panel_type);
+			if (panel == nullptr) {
+				if (error != nullptr) {
+					*error = "ActInt dialog panel not found: " +
+						std::to_string(widget.legacy_actint_panel_type);
+				}
+				return false;
+			}
+			widget.x = panel->PosX;
+			widget.y = panel->PosY;
+			widget.w = panel->SizeX;
+			widget.h = panel->SizeY;
+			dialog_panels_[widget.id] = panel;
+			hydrated = true;
+		}
+		if (widget.legacy_actint_quest_menu != 0) {
+			fncMenuSet *menu = aScrDisp->qMenu;
+			if (menu == nullptr || menu->data == nullptr) {
+				if (error != nullptr) {
+					*error = "ActInt dialog qMenu is not ready";
+				}
+				return false;
+			}
+			widget.x = menu->ScreenX;
+			widget.y = menu->ScreenY;
+			widget.w = menu->ScreenSizeX;
+			widget.h = menu->ScreenSizeY;
+			dialog_menus_[widget.id] = menu;
+			hydrated = true;
+		}
+	}
+	if (!hydrated) {
+		if (error != nullptr) {
+			*error = "dialog ActInt layout has no native bindings";
+		}
+		return false;
+	}
+	return true;
+}
+
+void LayoutUiRenderer::QuantDialogActInt() {
+	if (!dialog_actint_mode_ || aScrDisp == nullptr) {
+		return;
+	}
+	if (aScrDisp->qMenu == nullptr ||
+		(aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0) {
+		Stop();
+	}
+}
+
+bool LayoutUiRenderer::StartWorldMessage(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr || aScrDisp == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting or ActInt is not running";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, "world_message", &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	if (!HydrateWorldMessageWidgets(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		world_prompts_.clear();
+		return false;
+	}
+	world_message_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::HydrateWorldMessageWidgets(std::string *error) {
+	bool hydrated = false;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "legacy_actint") {
+			continue;
+		}
+		if (widget.legacy_actint_prompt != 0) {
+			aciPromptData *prompt = aScrDisp->curPrompt;
+			if (prompt == nullptr || prompt->NumStr == 0) {
+				if (error != nullptr) {
+					*error = "ActInt world prompt is not visible";
+				}
+				return false;
+			}
+			if ((aScrDisp->flags & AS_FULLSCR) == 0 && aScrDisp->curIbs != nullptr) {
+				const int offset_x =
+					(XGR_MAXX - aScrDisp->curIbs->bSizeX) / 2;
+				widget.x = aScrDisp->curIbs->PosX + offset_x;
+				widget.y = aScrDisp->curIbs->PosY;
+				widget.w = aScrDisp->curIbs->SizeX;
+				widget.h = aScrDisp->curIbs->SizeY;
+			} else {
+				widget.x = 0;
+				widget.y = 0;
+				widget.w = XGR_MAXX;
+				widget.h = XGR_MAXY;
+			}
+			world_prompts_[widget.id] = prompt;
+			hydrated = true;
+		}
+	}
+	if (!hydrated) {
+		if (error != nullptr) {
+			*error = "world message layout has no native bindings";
+		}
+		return false;
+	}
+	return true;
+}
+
+void LayoutUiRenderer::QuantWorldMessage() {
+	if (!world_message_mode_ || aScrDisp == nullptr) {
+		return;
+	}
+	if (aScrDisp->curPrompt == nullptr || aScrDisp->curPrompt->NumStr == 0) {
+		Stop();
+	}
+}
+
 bool LayoutUiRenderer::QuantPause(std::string *command) {
 	if (!pause_mode_ || pause_screen_ == nullptr) {
 		return false;
@@ -1298,6 +1464,11 @@ void LayoutUiRenderer::Stop() {
 	shop_menus_.clear();
 	shop_panels_.clear();
 	shop_avis_.clear();
+	dialog_actint_mode_ = false;
+	dialog_panels_.clear();
+	dialog_menus_.clear();
+	world_message_mode_ = false;
+	world_prompts_.clear();
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {

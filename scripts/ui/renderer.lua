@@ -221,6 +221,8 @@ local function screen_model(name)
 			legacy_actint_menu = widget.legacy_actint_menu,
 			legacy_actint_panel_type = widget.legacy_actint_panel_type,
 			legacy_actint_avi = widget.legacy_actint_avi,
+			legacy_actint_quest_menu = widget.legacy_actint_quest_menu,
+			legacy_actint_prompt = widget.legacy_actint_prompt,
 			files = widget.files,
 			titles = widget.titles,
 			title_id = widget.title_id,

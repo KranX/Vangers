@@ -55,6 +55,11 @@ struct UiWidgetModel {
 	int legacy_actint_menu = 0;
 	int legacy_actint_panel_type = 0;
 	int legacy_actint_avi = 0;
+	// Dialog/world-message overlay: the native answer fncMenuSet (qMenu), the
+	// phrase InfoPanel (by type) and the AI/world prompt text block. The
+	// layout owns their structure while ActInt keeps drawing and timing them.
+	int legacy_actint_quest_menu = 0;
+	int legacy_actint_prompt = 0;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

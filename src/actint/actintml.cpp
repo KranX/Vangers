@@ -37,6 +37,13 @@ void aciNextPhrase(void);
 void aciClearQuestMenu(void);
 void aciExitShop(void);
 
+#ifdef VANGERS_SCRIPTING
+// Test-only dialog baseline hook: the fixture's location ML still emits the
+// Podish exit sequence after a forced question. Keep the native dialog UI alive
+// so the snapshot can cover the menu/phrase/close path.
+bool aciDialogTestSuppressMlExit = false;
+#endif
+
 void iShopForcedExit(void);
 void iLockShop(void);
 void iUnlockShop(void);
@@ -457,6 +464,11 @@ void aciML_Dispatcher::event_quant(void) {
 			break;
 		case AML_EXIT:
 			flags |= AML_PAUSE;
+#ifdef VANGERS_SCRIPTING
+			if (aciDialogTestSuppressMlExit) {
+				break;
+			}
+#endif
 			aciExitShop();
 			break;
 		case AML_DISABLE_ML:

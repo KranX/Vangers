@@ -41,6 +41,8 @@
 #include "../actint/aci_scr.h"
 #include "../actint/acsconst.h"
 
+#include "../uvs/diagen.h"
+
 #include "../sound/hmusic.h"
 #include "../sound/hsound.h"
 
@@ -95,6 +97,8 @@ extern unsigned char *actIntPal;
 extern actIntDispatcher *aScrDisp;
 extern iListElement *iShopItem;
 bool iShopActIntLayoutActive();
+bool iDialogActIntLayoutActive();
+extern bool aciDialogTestSuppressMlExit;
 
 extern int iScreenLastInput;
 
@@ -1041,6 +1045,326 @@ void ShopTestWrite(const char *suffix) {
 	DumpShopAvi(stream);
 }
 
+// ---------------------------------------------------------------------------
+// Dialog baseline helper (TEST-13/UI-14).
+//
+// The escave dialog is the native ActInt answer InfoPanel plus the qMenu
+// fncMenuSet. The phrase text and the prefix/answer/postfix grouping already
+// come from ui/panels/dialog_answers through the live bridge. This helper
+// advances the first phrase until a question menu is populated, dumps the
+// native panel/menu state plus the 800x600 BMP/raw frame, selects another
+// answer, asks it, advances to the next phrase and leaves the escave so the
+// same run can capture an in-game world message.
+// ---------------------------------------------------------------------------
+
+int dialog_test_phase = 0;
+int dialog_test_frames = 0;
+int dialog_test_clicks = 0;
+
+bool DialogTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_DIALOG") != nullptr;
+	return enabled;
+}
+
+void DialogTestSendAction(ActIntAction action) {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	aScrDisp->send_event(action);
+}
+
+void DumpDialogPanel(std::ofstream &stream, const char *kind, InfoPanel *panel) {
+	if (panel == nullptr) {
+		stream << kind << "=none\n";
+		return;
+	}
+	stream << kind << "=type=" << panel->type
+		   << ",interf=" << panel->interf_type
+		   << ",x=" << panel->PosX << ",y=" << panel->PosY
+		   << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
+		   << ",maxstr=" << panel->MaxStr
+		   << ",rows=" << (panel->items != nullptr ? panel->items->Size : -1)
+		   << ",flags=" << panel->flags << '\n';
+	// The panel keeps a bounded MaxStr; stale next pointers can survive
+	// free_list(), so walk only the current row count.
+	int limit = panel->items != nullptr ? panel->items->Size : 0;
+	if (limit < 0 || limit > 64) {
+		limit = panel->MaxStr > 0 && panel->MaxStr <= 64 ? panel->MaxStr : 16;
+	}
+	InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+	int row = 0;
+	while (item != nullptr && row < limit) {
+		stream << kind << "_row=" << row
+			   << ",text=" << item->ID_ptr
+			   << ",font=" << item->font
+			   << ",color=" << item->color << '\n';
+		item = (InfoPanelItem *)item->next;
+		row++;
+	}
+}
+
+void DumpDialogMenu(std::ofstream &stream, fncMenuSet *set) {
+	if (set == nullptr) {
+		stream << "menu=none\n";
+		return;
+	}
+	stream << "menu=x=" << set->ScreenX << ",y=" << set->ScreenY
+		   << ",sx=" << set->ScreenSizeX << ",sy=" << set->ScreenSizeY
+		   << ",posx=" << set->PosX
+		   << ",data_init=" << ((set->flags & FMC_DATA_INIT) != 0)
+		   << '\n';
+	// The fncMenu rows are only valid after init()/build(); the initial
+	// f1init state can still hold stale owner pointers.
+	if ((set->flags & FMC_DATA_INIT) == 0 || set->items == nullptr) {
+		return;
+	}
+	stream << "menu_selected="
+		   << (set->qMenu != nullptr && set->qMenu->curItem != nullptr &&
+					set->qMenu->curItem->name != nullptr
+				? set->qMenu->curItem->name
+				: "")
+		   << '\n';
+	const int group_count =
+		set->items->Size >= 0 && set->items->Size <= 8 ? set->items->Size : 0;
+	stream << "menu_groups=" << group_count << '\n';
+	int group_index = 0;
+	fncMenu *group = (fncMenu *)set->items->first;
+	while (group != nullptr && group_index < group_count) {
+		stream << "menu_group=" << group_index
+			   << ",x=" << group->PosX << ",y=" << group->PosY
+			   << ",sx=" << group->SizeX << ",sy=" << group->SizeY
+			   << ",items=" << group->items->Size
+			   << ",vitems=" << group->VItems
+			   << ",fnc=" << group->curFunction
+			   << ",flags=" << group->flags
+			   << ",selected="
+			   << (group->curItem != nullptr && group->curItem->name != nullptr
+					   ? group->curItem->name
+					   : "")
+			   << '\n';
+		const int row_count =
+			group->items->Size >= 0 && group->items->Size <= 32
+				? group->items->Size
+				: 0;
+		fncMenuItem *item = (fncMenuItem *)group->items->first;
+		int row = 0;
+		while (item != nullptr && row < row_count) {
+			stream << "menu_row=" << group_index << "," << row
+				   << ",name=" << (item->name != nullptr ? item->name : "")
+				   << ",fnc=" << item->fnc_code
+				   << ",x=" << item->PosX << ",y=" << item->PosY
+				   << ",sx=" << item->SizeX << ",sy=" << item->SizeY
+				   << ",flags=" << item->flags << '\n';
+			item = (fncMenuItem *)item->next;
+			row++;
+		}
+		group = (fncMenu *)group->next;
+		group_index++;
+	}
+}
+
+void DialogTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "dialog snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/dialog" + suffix_text + ".bmp",
+			&error
+		)) {
+		std::cerr << "dialog snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(
+			base + "/dialog" + suffix_text + ".raw",
+			&error
+		)) {
+		std::cerr << "dialog snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(
+		base + "/dialog" + suffix_text + ".txt",
+		std::ios::binary
+	);
+	if (!stream) {
+		std::cerr << "dialog snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "mode=" << (aScrDisp->flags & AS_ISCREEN_INV_MODE ? "shop" : "info")
+		   << '\n';
+	stream << "flags=" << aScrDisp->flags << '\n';
+	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "screen_offs=" << iScreenOffs << '\n';
+	stream << "layout=" << (iDialogActIntLayoutActive() ? "active" : "inactive")
+		   << '\n';
+	stream << "question="
+		   << (aScrDisp->qMenu != nullptr &&
+					   (aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0
+				   ? "open"
+				   : "closed")
+		   << '\n';
+	DumpDialogPanel(
+		stream,
+		"answer_panel",
+		aScrDisp->get_info_panel(ACI_ANSWER_PANEL)
+	);
+	DumpDialogMenu(stream, aScrDisp->qMenu);
+}
+
+void DialogTestForceQuestionRoom() {
+	static bool forced = false;
+	if (forced || dgD == nullptr) {
+		return;
+	}
+	forced = true;
+	// The escave_pause fixture is the completed Podish introduction, which has
+	// no answer variants left. Use the real Lampasso `Kernowar Waiting?`
+	// molecule (the same compound question used in VigBoo) so the test
+	// exercises the native qMenu and the @? answer variants without adding
+	// synthetic menu rows. The Lua prefix/answer/postfix grouping itself is
+	// covered by the ui/panels/dialog_answers unit tests. Only the dialog dispatcher
+	// pointer/molecule are switched; do not call startSession(), because ending
+	// the saved Podish session could run its queued cell commands and abort the
+	// escave. The iscreen location art/panels stay the fixture's Podish.
+	dgRoom *room = dgD->seekR("Lampasso");
+	if (room == nullptr) {
+		return;
+	}
+	dgMolecule *molecule = room->seekM("Kernowar Waiting?");
+	if (molecule == nullptr) {
+		return;
+	}
+	dgD->currentR = room;
+	dgD->endSessionLog = 0;
+	dgD->varAtom = nullptr;
+	room->currentM = molecule;
+	molecule->reset();
+	aciDialogTestSuppressMlExit = true;
+}
+
+void DialogTestSelectAnswer() {
+	fncMenuSet *set = aScrDisp != nullptr ? aScrDisp->qMenu : nullptr;
+	if (set == nullptr || set->qMenu == nullptr || set->qMenu->items == nullptr) {
+		return;
+	}
+	fncMenu *answers = set->qMenu;
+	// Prefer the last answer so the selection moves away from the default
+	// first row regardless of the dialog's group layout.
+	fncMenuItem *item = (fncMenuItem *)answers->items->first;
+	if (item != nullptr) {
+		int rows = 0;
+		while (item->next != nullptr && rows < 255) {
+			item = (fncMenuItem *)item->next;
+			rows++;
+		}
+		const int x = set->ScreenX + set->PosX + answers->PosX +
+			item->PosX + item->SizeX / 2;
+		const int y = set->ScreenY + answers->PosY +
+			item->PosY + item->SizeY / 2;
+		set->key_trap(x, y);
+	}
+}
+
+void EscaveDialogTestBegin() {
+	if (!DialogTestEnabled()) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return;
+	}
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
+		iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	if (dialog_test_phase == 0) {
+		DialogTestForceQuestionRoom();
+		dialog_test_phase = 1;
+		dialog_test_frames = 0;
+		return;
+	}
+	if (dialog_test_phase == 1) {
+		if (aScrDisp->qMenu != nullptr &&
+			(aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0) {
+			dialog_test_phase = 2;
+			dialog_test_frames = 0;
+			return;
+		}
+		if (++dialog_test_frames < 30) {
+			return;
+		}
+		dialog_test_frames = 0;
+		if (++dialog_test_clicks > 8) {
+			InfoPanel *panel = aScrDisp->get_info_panel(ACI_ANSWER_PANEL);
+			std::cerr << "dialog snapshot: question menu did not open"
+					  << " offs=" << iScrDisp->curScr->ScreenOffs
+					  << " iscreen_offs=" << iScreenOffs
+					  << " location="
+					  << (aScrDisp->curLocData != nullptr &&
+								  aScrDisp->curLocData->nameID2 != nullptr
+							  ? aScrDisp->curLocData->nameID2
+							  : "?")
+					  << " room="
+					  << (dgD != nullptr && dgD->currentR != nullptr &&
+								  dgD->currentR->roomName != nullptr
+							  ? dgD->currentR->roomName
+							  : "?")
+					  << " qmenu=" << (aScrDisp->qMenu != nullptr)
+					  << " qflags=" << (aScrDisp->qMenu != nullptr
+							 ? aScrDisp->qMenu->flags
+							 : -1)
+					  << " panel_rows=" << (panel != nullptr ? panel->items->Size : -1)
+					  << '\n';
+			DialogTestWrite("_debug");
+			std::exit(1);
+		}
+		DialogTestSendAction(ActIntAction::next_phrase);
+		return;
+	}
+	if (dialog_test_phase == 2) {
+		if (++dialog_test_frames < 16) {
+			return;
+		}
+		DialogTestWrite("");
+		const bool actions =
+			std::getenv("VANGERS_UI_TEST_DIALOG_ACTIONS") != nullptr;
+		if (!actions) {
+			std::cout << "dialog snapshot written" << std::endl;
+			std::exit(0);
+		}
+		dialog_test_phase = 3;
+		dialog_test_frames = 0;
+		return;
+	}
+	if (dialog_test_phase == 3) {
+		dialog_test_frames++;
+		if (dialog_test_frames == 1) {
+			DialogTestSelectAnswer();
+		} else if (dialog_test_frames == 2) {
+			DialogTestWrite("_actions");
+		} else if (dialog_test_frames == 8) {
+			DialogTestSendAction(ActIntAction::ask_quest);
+		} else if (dialog_test_frames == 18) {
+			DialogTestSendAction(ActIntAction::next_phrase);
+		} else if (dialog_test_frames == 30) {
+			DialogTestWrite("_advance");
+			if (std::getenv("VANGERS_UI_TEST_DIALOG_EXIT") == nullptr) {
+				std::cout << "dialog action snapshots written" << std::endl;
+				std::exit(0);
+			}
+			// Close the escave through the same SD_EXIT path the pause/inventory
+			// fixtures use; the RTO transition then starts the world message part.
+			iScrDisp->flags |= SD_EXIT;
+			iScrDisp->ret_val = 1;
+			dialog_test_phase = 5;
+		}
+	}
+}
+
 void EscaveShopTestBegin() {
 	if (!ShopTestEnabled()) {
 		return;
@@ -1440,6 +1764,7 @@ int iQuantSecond(void) {
 			}
 #ifdef VANGERS_SCRIPTING
 			EscaveShopTestBegin();
+			EscaveDialogTestBegin();
 #endif
 			return 0;
 		}

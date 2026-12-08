@@ -19,6 +19,8 @@ struct invMatrix;
 struct CounterPanel;
 struct InfoPanel;
 struct fncMenu;
+struct fncMenuSet;
+struct aciPromptData;
 
 namespace vangers::ui {
 
@@ -70,6 +72,20 @@ class LayoutUiRenderer {
 		return active_ && shop_actint_mode_;
 	}
 	void QuantShopActInt();
+	// Binds the escave dialog overlay (native answer InfoPanel and qMenu) to a
+	// layout while ActInt keeps drawing the phrase and the menu rows.
+	bool StartDialogActInt(std::string *error = nullptr);
+	bool DialogActIntActive() const noexcept {
+		return active_ && dialog_actint_mode_;
+	}
+	void QuantDialogActInt();
+	// Binds the native AI/world-message prompt block. ActInt keeps drawing the
+	// text and running its line timer.
+	bool StartWorldMessage(std::string *error = nullptr);
+	bool WorldMessageActive() const noexcept {
+		return active_ && world_message_mode_;
+	}
+	void QuantWorldMessage();
 	// Renders one pause frame and consumes its input. Returns true when the
 	// screen is finished; `command` is "resume" or "abort".
 	bool QuantPause(std::string *command);
@@ -126,6 +142,8 @@ class LayoutUiRenderer {
 	bool HydrateInventoryWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
 	bool HydrateShopActIntWidgets(std::string *error);
+	bool HydrateDialogActIntWidgets(std::string *error);
+	bool HydrateWorldMessageWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -227,6 +245,11 @@ class LayoutUiRenderer {
 	std::map<std::string, fncMenu *> shop_menus_;
 	std::map<std::string, InfoPanel *> shop_panels_;
 	std::map<std::string, iScreenObject *> shop_avis_;
+	bool dialog_actint_mode_ = false;
+	std::map<std::string, InfoPanel *> dialog_panels_;
+	std::map<std::string, fncMenuSet *> dialog_menus_;
+	bool world_message_mode_ = false;
+	std::map<std::string, aciPromptData *> world_prompts_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;

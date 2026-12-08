@@ -328,6 +328,8 @@ namespace {
 std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> pause_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> shop_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> dialog_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> world_message_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
@@ -356,6 +358,7 @@ void StartEscaveLayoutUI() {
 }
 
 void TickShopActIntLayoutUI();
+void TickDialogActIntLayoutUI();
 
 void TickEscaveLayoutUI() {
 	if (iPause) {
@@ -363,6 +366,7 @@ void TickEscaveLayoutUI() {
 		return;
 	}
 	TickShopActIntLayoutUI();
+	TickDialogActIntLayoutUI();
 	if (layout_ui == nullptr) {
 		return;
 	}
@@ -399,12 +403,69 @@ void TickShopActIntLayoutUI() {
 	}
 }
 
+void TickDialogActIntLayoutUI() {
+	if (aScrDisp == nullptr || iScrDisp == nullptr) {
+		return;
+	}
+	const bool active = aScrDisp->qMenu != nullptr &&
+		(aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0 &&
+		(aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0;
+	if (dialog_layout_ui == nullptr) {
+		dialog_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (dialog_layout_ui->DialogActIntActive()) {
+		if (!active) {
+			dialog_layout_ui->Stop();
+		} else {
+			dialog_layout_ui->QuantDialogActInt();
+		}
+		return;
+	}
+	if (!active) {
+		return;
+	}
+	std::string error;
+	if (!dialog_layout_ui->StartDialogActInt(&error)) {
+		std::cerr << "dialog layout disabled: " << error << '\n';
+	}
+}
+
+void TickWorldMessageLayoutUI() {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	const bool active = aScrDisp->curPrompt != nullptr &&
+		aScrDisp->curPrompt->NumStr > 0;
+	if (world_message_layout_ui == nullptr) {
+		world_message_layout_ui =
+			std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (world_message_layout_ui->WorldMessageActive()) {
+		if (!active) {
+			world_message_layout_ui->Stop();
+		} else {
+			world_message_layout_ui->QuantWorldMessage();
+		}
+		return;
+	}
+	if (!active) {
+		return;
+	}
+	std::string error;
+	if (!world_message_layout_ui->StartWorldMessage(&error)) {
+		std::cerr << "world message layout disabled: " << error << '\n';
+	}
+}
+
 void StopEscaveLayoutUI() {
 	if (layout_ui != nullptr && layout_ui->EscaveActive()) {
 		layout_ui->Stop();
 	}
 	if (shop_layout_ui != nullptr && shop_layout_ui->ShopActIntActive()) {
 		shop_layout_ui->Stop();
+	}
+	if (dialog_layout_ui != nullptr && dialog_layout_ui->DialogActIntActive()) {
+		dialog_layout_ui->Stop();
 	}
 }
 
@@ -440,6 +501,15 @@ void TickInventoryLayoutUI() {
 
 bool iShopActIntLayoutActive() {
 	return shop_layout_ui != nullptr && shop_layout_ui->ShopActIntActive();
+}
+
+bool iDialogActIntLayoutActive() {
+	return dialog_layout_ui != nullptr && dialog_layout_ui->DialogActIntActive();
+}
+
+bool iWorldMessageLayoutActive() {
+	return world_message_layout_ui != nullptr &&
+		world_message_layout_ui->WorldMessageActive();
 }
 
 bool iStartPauseLayoutUI() {
@@ -923,6 +993,124 @@ void InventoryTestCapture() {
 		}
 	} else if (inventory_test_frames == 36) {
 		InventoryTestExit("close");
+	}
+}
+
+// ---------------------------------------------------------------------------
+// World message baseline helper (TEST-13/UI-14).
+//
+// The AI/world prompt is the native ActInt curPrompt text block. The line
+// text/timings already come from ui/panels/world_messages through the live
+// bridge. This helper waits for the game surface after the dialog fixture
+// leaves the escave, sends a known incoming message and dumps the prompt plus
+// the black test backdrop and the 800x600 BMP/raw frame.
+// ---------------------------------------------------------------------------
+
+int world_message_test_frames = -1;
+int world_message_test_wait_frames = 0;
+bool world_message_test_started = false;
+
+bool WorldMessageTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_DIALOG_WORLD") != nullptr;
+	return enabled;
+}
+
+void WorldMessageTestWrite() {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "world message snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	const std::string base(output);
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/world_message.bmp",
+			&error
+		)) {
+		std::cerr << "world message snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(
+			base + "/world_message.raw",
+			&error
+		)) {
+		std::cerr << "world message snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(base + "/world_message.txt", std::ios::binary);
+	if (!stream) {
+		std::cerr << "world message snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "layout=" << (iWorldMessageLayoutActive() ? "active" : "inactive")
+		   << '\n';
+	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
+	if (prompt == nullptr) {
+		stream << "prompt=none\n";
+	} else {
+		stream << "prompt=num=" << prompt->NumStr
+			   << ",align=" << prompt->align_type
+			   << ",font=" << prompt->fontID << '\n';
+		for (int i = 0; i < prompt->NumStr; i++) {
+			if (prompt->StrBuf[i] == nullptr) {
+				continue;
+			}
+			stream << "prompt_line=" << i
+				   << ",text=" << (const char *)prompt->StrBuf[i]
+				   << ",time=" << prompt->TimeBuf[i]
+				   << ",color=" << (int)prompt->ColBuf[i] << '\n';
+		}
+	}
+	std::ofstream exit_stream(base + "/dialog_exit.txt", std::ios::binary);
+	if (exit_stream) {
+		exit_stream << "exit=close\n";
+	}
+	std::cout << "world message snapshot written" << std::endl;
+	std::exit(0);
+}
+
+void WorldMessageTestBegin() {
+	if (!WorldMessageTestEnabled() || world_message_test_started) {
+		return;
+	}
+	// The escave-to-surface transition fades the palette in; wait for the same
+	// settled surface the pause/inventory baselines use.
+	if (++world_message_test_wait_frames < 60) {
+		return;
+	}
+	world_message_test_started = true;
+	world_message_test_frames = 0;
+}
+
+void WorldMessageTestCapture() {
+	if (!WorldMessageTestEnabled() || !world_message_test_started ||
+		world_message_test_frames < 0) {
+		return;
+	}
+	world_message_test_frames++;
+	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
+	bool ours = prompt != nullptr && prompt->NumStr == 2 &&
+		prompt->StrBuf != nullptr && prompt->StrBuf[0] != nullptr &&
+		std::strcmp((const char *)prompt->StrBuf[0], "You have a") == 0;
+	if (world_message_test_frames == 2 || !ours) {
+		// The exit from the escave can queue a nearby-entrance prompt. Re-assert
+		// the known incoming message until it owns the prompt block.
+		aiMessageQueue.Send(AI_MESSAGE_INCOMING_MESSAGE, 0, 0xff, 0);
+		if (world_message_test_frames == 2) {
+			return;
+		}
+	}
+	// The prompt types its text over several redraws. Wait until the fixed
+	// message is fully visible so the golden does not depend on frame pacing
+	// under parallel test load.
+	if (ours && prompt->CurTimer >= 30) {
+		WorldMessageTestWrite();
+		return;
+	}
+	if (world_message_test_frames >= 300) {
+		std::cerr << "world message snapshot: prompt did not stabilize\n";
+		std::exit(1);
 	}
 }
 
@@ -1815,6 +2003,11 @@ void GameQuantRTO::Init(int id) {
 
 void GameQuantRTO::Finit() {
 	XGR_Obj.clear_2d_surface();
+#ifdef VANGERS_SCRIPTING
+	if (world_message_layout_ui != nullptr) {
+		world_message_layout_ui->Stop();
+	}
+#endif
 }
 
 int GameQuantRTO::Quant(void) {
@@ -1831,6 +2024,7 @@ int GameQuantRTO::Quant(void) {
 	}
 	GamePauseTestBegin();
 	InventoryTestBegin();
+	WorldMessageTestBegin();
 #endif
 	if (Pause <= 1 || NetworkON) {
 		if (Pause)
@@ -1838,6 +2032,8 @@ int GameQuantRTO::Quant(void) {
 
 		gameQuant();
 #ifdef VANGERS_SCRIPTING
+		TickWorldMessageLayoutUI();
+		WorldMessageTestCapture();
 		InventoryTestCapture();
 #endif
 #ifdef VANGERS_SCRIPTING
@@ -2967,6 +3163,13 @@ void iGameMap::draw(int self) {
 		aScrDisp->flush();
 		// aScrDisp->pal_flush();
 		XGR_Obj.set_default_render_buffer();
+#ifdef VANGERS_SCRIPTING
+		if (WorldMessageTestEnabled()) {
+			// The world behind the AI prompt is animated; keep the backdrop
+			// black so the world-message golden only measures the prompt.
+			XGR_Obj.fill(0);
+		}
+#endif
 		aScrDisp->text_redraw();
 #ifdef VANGERS_SCRIPTING
 		if (InventoryTestEnabled() && aScrDisp != nullptr &&

@@ -230,6 +230,8 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "legacy_actint_menu", &widget->legacy_actint_menu);
 	GetInteger(state, index, "legacy_actint_panel_type", &widget->legacy_actint_panel_type);
 	GetInteger(state, index, "legacy_actint_avi", &widget->legacy_actint_avi);
+	GetInteger(state, index, "legacy_actint_quest_menu", &widget->legacy_actint_quest_menu);
+	GetInteger(state, index, "legacy_actint_prompt", &widget->legacy_actint_prompt);
 	if (!GetString(state, index, "align_y", &widget->align_y)) {
 		widget->align_y = "top";
 	}

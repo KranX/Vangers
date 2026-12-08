@@ -1495,5 +1495,14 @@ IF(VANGERS_SCRIPTING)
 				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-shop-test"
 		)
 		SET_TESTS_PROPERTIES(ui_shop PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
+			NAME ui_dialog
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_dialog_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-dialog-test"
+		)
+		SET_TESTS_PROPERTIES(ui_dialog PROPERTIES TIMEOUT 180 RESOURCE_LOCK ui_bin)
 	ENDIF()
 ENDIF()

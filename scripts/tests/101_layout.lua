@@ -32,6 +32,8 @@ local screens = {
 	} },
 	{ "ui/layouts/parameters", { close = true } },
 	{ "ui/layouts/dialog", { accept = true, decline = true } },
+	{ "ui/layouts/dialog_actint", {} },
+	{ "ui/layouts/world_message", {} },
 	{ "ui/layouts/quests", { accept = true, complete = true, close = true } },
 	{ "ui/layouts/results", { next = true, menu = true } },
 }

@@ -158,6 +158,14 @@ function layout.validate(screen, allowed_actions)
 					check_integer(widget.legacy_actint_avi, label .. ".legacy_actint_avi", 1, 1)
 					bindings = bindings + 1
 				end
+				if widget.legacy_actint_quest_menu ~= nil then
+					check_integer(widget.legacy_actint_quest_menu, label .. ".legacy_actint_quest_menu", 1, 1)
+					bindings = bindings + 1
+				end
+				if widget.legacy_actint_prompt ~= nil then
+					check_integer(widget.legacy_actint_prompt, label .. ".legacy_actint_prompt", 1, 1)
+					bindings = bindings + 1
+				end
 				if bindings ~= 1 then
 					fail(label .. " must name exactly one ActInt binding")
 				end

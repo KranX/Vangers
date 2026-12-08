@@ -202,6 +202,17 @@ the escave chrome. Matrix drag/drop, item use and the shop list remain ActInt's
 native behaviour. The shared `actIntDispatcher::EventQuant` now dispatches
 every queued event; the layout does not need a private mode transition.
 
+The escave dialog overlay is `scripts/ui/layouts/dialog_actint.lua` plus
+`scripts/ui/screens/dialog_actint.lua`. It binds the native answer `InfoPanel`
+(type 2) and the live `fncMenuSet` (`legacy_actint_quest_menu`), so the layout
+owns the phrase/menu structure while ActInt keeps drawing the phrase, the
+prefix/answer/postfix rows and the selection. `StartDialogActInt` /
+`QuantDialogActInt` start when the question menu is built and stop when it is
+cleared. The in-game world message uses `scripts/ui/layouts/world_message.lua`
+plus `scripts/ui/screens/world_message.lua`: the layout binds the native
+`aciPromptData` block (`legacy_actint_prompt`), while ActInt keeps drawing the
+typed prompt and running its line timer.
+
 The escave dialog answer menu content comes from
 `scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
 zero-based answer rows and the optional postfix menu. C++ still walks the
@@ -377,6 +388,23 @@ indicator, and composites the ActInt 2D buffer over the indexed screen so the
 golden does not depend on frame pacing or wall time. `ui_inventory` runs the
 initial and action comparisons plus the close path.
 
+The escave dialog and the in-game AI/world message share a live baseline:
+`tests/ui/run_dialog_harness.ps1` loads the same escave fixture with
+`VANGERS_UI_TEST_DIALOG=1`. The fixture is the completed Podish introduction,
+which has no answer variants left, so the test hook switches only the dialog
+dispatcher to the real Lampasso `Kernowar Waiting?` molecule and suppresses the
+location-specific Podish `AML_EXIT` sequence; the iscreen location art and
+panels stay Podish. The hook waits for the native `qMenu`, writes
+`dialog.*` (answer InfoPanel rows, qMenu groups/rows/selection), selects the
+second answer, writes `dialog_actions.*` while the menu is still open, asks the
+answer through `ask_quest`, advances the phrase, writes `dialog_advance.*`, then
+closes the escave through the normal `SD_EXIT` transition. The same run then
+waits for the game surface, re-asserts the known `AI_MESSAGE_INCOMING_MESSAGE`
+until it owns the prompt block, waits for the typewriter text to finish and
+writes `world_message.*` over the deterministic black backdrop. The harness
+also writes `dialog_exit.txt`. `ui_dialog` compares all four BMP/raw/dump pairs
+and the close marker.
+
 ## Compiled native UI resources
 
 The text screen parser and the `.scr`/`.inc` compiler are no longer part of
@@ -443,8 +471,9 @@ dispatch remains.
 ## Known gaps
 
 - Only the main menu, options, graphics, sound, controls, credits, intro,
-  save-slot list, the escave pause overlay and the in-game inventory overlay
-  consume live layouts. The escave pause screen uses `ui/layouts/pause` +
+  save-slot list, the escave pause overlay, the in-game inventory overlay, the
+  escave shop ActInt overlay, the escave dialog overlay and the in-game world
+  message consume live layouts. The escave pause screen uses `ui/layouts/pause` +
   `LayoutUiRenderer::StartPause`/`QuantPause`: the layout owns widget order, hit
   boxes and named actions while the native ACS background/objects keep their
   original drawing. This covers both the 800x600 escave overlay
@@ -458,14 +487,20 @@ dispatch remains.
   uses `ui/layouts/shop_actint` + `StartShopActInt`/`QuantShopActInt`: the
   layout hydrates the owned matrix, category/list menus, Price/Info panels and
   the `Avi00` hit box, while ActInt keeps drawing them and running selection,
-  AVI playback and buy/sell events. The escave location page and the shop page
-  now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap
-  buttons and actions, but still draw them through the matching legacy
-  `iScreenObject` events/pixels. The shop item list chrome, the escave
-  information panels, inventory matrix/button art/counters (drawn by ActInt
-  from the layout-bound objects), dialog phrase rendering and world message
-  prompt rendering still use legacy `iScreen`/`actint` drawing; the shop list
-  content, PricePanel/right InfoPanel
+  AVI playback and buy/sell events. The escave dialog uses
+  `ui/layouts/dialog_actint` + `StartDialogActInt`/`QuantDialogActInt`: the
+  layout binds the native answer InfoPanel and qMenu, while ActInt keeps
+  drawing the phrase, menu rows and selection and running `next_phrase`/
+  `ask_quest`. The in-game world message uses `ui/layouts/world_message` +
+  `StartWorldMessage`/`QuantWorldMessage`: the layout binds the native
+  `aciPromptData` block, while ActInt keeps the typed text and line timer. The
+  escave location page and the shop page now consume
+  `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
+  actions, but still draw them through the matching legacy `iScreenObject`
+  events/pixels. The shop item list chrome, the escave information panels,
+  inventory matrix/button art/counters (drawn by ActInt from the layout-bound
+  objects) still use legacy `iScreen`/`actint` drawing; the shop list content,
+  PricePanel/right InfoPanel
   rows, inventory item InfoPanel rows, inventory pickup actions, dialog answer
   menu content, time InfoPanel rows and world AI message content are already
   selected/formatted by
