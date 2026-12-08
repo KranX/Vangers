@@ -16,6 +16,16 @@ local screens = {
 	"controls_combat",
 	"controls_camera",
 	"controls_misc",
+	"credits",
+	"credits0",
+	"credits1",
+	"credits2",
+	"credits3",
+	"credits4",
+	"credits5",
+	"credits6",
+	"credits7",
+	"credits8",
 	"settings",
 	"escave",
 	"shop",
@@ -111,7 +121,41 @@ test("renderer maps main-menu entries to legacy screens", function()
 	result = assert(renderer.activate("main_menu", "multiplayer"))
 	expect_equal(result.command, "legacy:Multiplayer screen")
 	result = assert(renderer.activate("main_menu", "credits"))
-	expect_equal(result.command, "legacy:Credits screen")
+	expect_equal(result.screen, "credits")
+	local hub = assert(renderer.model("credits"))
+	local logos = 0
+	local credits_text = 0
+	for _, widget in ipairs(hub.widgets) do
+		if widget.kind == "image" then
+			logos = logos + 1
+			expect_true(#widget.file > 0)
+		end
+		if widget.kind == "text" then
+			credits_text = credits_text + 1
+		end
+	end
+	expect_equal(logos, 5)
+	expect_equal(credits_text, 0)
+	local page0 = assert(renderer.model("credits0"))
+	for _, widget in ipairs(page0.widgets) do
+		if widget.kind == "text" then
+			expect_equal(widget.file, "resource/iscreen/text/credits1.txt")
+		end
+	end
+	result = assert(renderer.activate("credits", "logo0"))
+	expect_equal(result.screen, "credits0")
+	result = assert(renderer.activate("credits0", "more"))
+	expect_equal(result.screen, "credits4")
+	result = assert(renderer.activate("credits4", "more"))
+	expect_equal(result.screen, "credits3")
+	result = assert(renderer.activate("credits3", "back"))
+	expect_equal(result.screen, "credits4")
+	result = assert(renderer.activate("credits4", "back"))
+	expect_equal(result.screen, "credits0")
+	result = assert(renderer.activate("credits0", "back"))
+	expect_equal(result.screen, "credits")
+	result = assert(renderer.activate("credits", "back"))
+	expect_equal(result.screen, "main_menu")
 end)
 
 test("renderer still models the future settings and load screens", function()

@@ -87,6 +87,66 @@ wait 1
 dump ${OUT}/controls_menu_back.txt
 key escape
 wait 1
+activate credits
+wait 2
+screenshot ${OUT}/credits.bmp
+dump ${OUT}/credits.txt
+click 200 200
+wait 16
+screenshot ${OUT}/credits0.bmp
+dump ${OUT}/credits0.txt
+activate more
+wait 1
+dump ${OUT}/credits4.txt
+activate more
+wait 1
+screenshot ${OUT}/credits3.bmp
+dump ${OUT}/credits3.txt
+activate back
+wait 1
+activate back
+wait 1
+activate back
+wait 1
+dump ${OUT}/credits_back.txt
+click 150 320
+wait 16
+screenshot ${OUT}/credits1.bmp
+dump ${OUT}/credits1.txt
+activate back
+wait 1
+click 200 410
+wait 16
+screenshot ${OUT}/credits2.bmp
+dump ${OUT}/credits2.txt
+activate back
+wait 1
+click 600 200
+wait 16
+screenshot ${OUT}/credits5.bmp
+dump ${OUT}/credits5.txt
+activate back
+wait 1
+click 600 380
+wait 16
+screenshot ${OUT}/credits6.bmp
+dump ${OUT}/credits6.txt
+activate more
+wait 1
+dump ${OUT}/credits7.txt
+activate more
+wait 1
+screenshot ${OUT}/credits8.bmp
+dump ${OUT}/credits8.txt
+activate back
+wait 1
+activate back
+wait 1
+activate back
+wait 1
+dump ${OUT}/credits6_back.txt
+activate back
+wait 1
 activate open_load
 wait 1
 screenshot ${OUT}/load_menu.bmp

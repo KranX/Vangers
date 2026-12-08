@@ -16,6 +16,16 @@ ui.screens = {
 	controls_combat = "controls_combat",
 	controls_camera = "controls_camera",
 	controls_misc = "controls_misc",
+	credits = "credits",
+	credits0 = "credits0",
+	credits1 = "credits1",
+	credits2 = "credits2",
+	credits3 = "credits3",
+	credits4 = "credits4",
+	credits5 = "credits5",
+	credits6 = "credits6",
+	credits7 = "credits7",
+	credits8 = "credits8",
 	settings = "settings",
 	new_game = "new_game",
 	game = "game",
@@ -38,7 +48,14 @@ local function screen_set(...)
 end
 
 ui.transitions = {
-	main_menu = screen_set("load_menu", "options", "settings", "new_game", "quit"),
+	main_menu = screen_set(
+		"load_menu",
+		"options",
+		"settings",
+		"new_game",
+		"credits",
+		"quit"
+	),
 	load_menu = screen_set("game", "main_menu"),
 	options = screen_set("main_menu", "graphics", "sound", "controls"),
 	graphics = screen_set("options"),
@@ -56,6 +73,23 @@ ui.transitions = {
 	controls_combat = screen_set("controls", "controls_camera"),
 	controls_camera = screen_set("controls", "controls_misc"),
 	controls_misc = screen_set("controls", "controls_movement"),
+	credits = screen_set(
+		"main_menu",
+		"credits0",
+		"credits1",
+		"credits2",
+		"credits5",
+		"credits6"
+	),
+	credits0 = screen_set("credits", "credits4"),
+	credits1 = screen_set("credits"),
+	credits2 = screen_set("credits"),
+	credits3 = screen_set("credits4"),
+	credits4 = screen_set("credits0", "credits3"),
+	credits5 = screen_set("credits"),
+	credits6 = screen_set("credits", "credits7"),
+	credits7 = screen_set("credits6", "credits8"),
+	credits8 = screen_set("credits7"),
 	settings = screen_set("main_menu"),
 	new_game = screen_set("game"),
 	game = screen_set(

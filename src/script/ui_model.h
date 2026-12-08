@@ -31,6 +31,12 @@ struct UiWidgetModel {
 	int control = 0;
 	int control_slot = 0;
 	int space = -1;
+	// Text blocks and terrain bitmaps keep the legacy iscreen art. `file` is a
+	// localized text file or a raw indexed BMP path; `bmp_level` is the bitmap
+	// null level added to every non-zero pixel.
+	std::string file;
+	std::string align_y = "top";
+	int bmp_level = -1;
 	std::string align = "left";
 	int align_offs = 0;
 	int row_height = 0;

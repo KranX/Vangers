@@ -64,6 +64,13 @@ save immediately through `iSaveControls`. Page Up/Down keep the legacy
 Back/More shortcuts, and the category menu opens Basic Controls on Return,
 matching the original `default_obj`.
 
+The credits chain is layout-driven as well: `credits` is the logo hub and
+`credits0`..`credits8` are the text pages. Text blocks (`kind = "text"`) keep
+the legacy `iS_StringElement` art and load CP866 lines from
+`resource/iscreen/text/eng` or `rus`; image widgets (`kind = "image"`) load the
+raw indexed terrain bitmaps. A click on a logo runs the original scale down to
+-200 press animation, smooths back and only then opens the page.
+
 The original iscreen compiled separate X constants for English and localized
 text. Layouts keep the English geometry as their base and can add `x_ru` to a
 widget; `renderer.model` picks it when the active catalog is Russian.
@@ -74,7 +81,6 @@ Screens that are not ported yet are opened through the legacy objects:
 | --- | --- |
 | `new_game` | `TextScreen00` |
 | `multiplayer` | `Multiplayer screen` |
-| `credits` | `Credits screen` |
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
 the original art and behavior until the corresponding layout is migrated.
@@ -134,11 +140,13 @@ The scenario is line based:
 `tests/ui/run_ui_harness.ps1` stages the project `scripts` directory, a
 deterministic `savegame` fixture and a deterministic `settings.toml` against
 `vangers/bin`, runs the scenario in English and Russian (`-russian`), and
-compares the main-menu/options/graphics/sound/controls/load-menu BMPs with
-`tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario also opens
-the controls category menu, walks all five binding pages, rebinds W, clears it
-with a right click and restores defaults, checking the dumped key labels and
-that every label/key fits its column. The save fixture
+compares the main-menu/options/graphics/sound/controls/credits/load-menu BMPs
+with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario also
+opens the controls category menu, walks all five binding pages, rebinds W,
+clears it with a right click and restores defaults, checking the dumped key
+labels and that every label/key fits its column. It then opens the credits hub,
+clicks the logos through the live animation into pages 0/1/2/5/6, walks the
+More chain and checks every page's text blocks and back paths. The save fixture
 contains ASCII and CP866 names so the slot list, the localized empty-slot label
 and the nine-slot layout stay deterministic. The settings fixture fixes the
 sound volumes (half-filled sound bar, full music bar) and one OFF value, so
@@ -150,9 +158,12 @@ resource directory is present.
 
 ## Known gaps
 
-- Only the main menu, options, graphics, sound, controls and save-slot list
-  consume live layouts. Shop, inventory, escave, parameters, dialogs, results
-  and the multiplayer/credits pages still use legacy `iScreen`/`actint` drawing.
+- Only the main menu, options, graphics, sound, controls, credits and
+  save-slot list consume live layouts. Shop, inventory, escave, parameters,
+  dialogs, results and the multiplayer/intro text screens still use legacy
+  `iScreen`/`actint` drawing.
+- Layout screens switch immediately; the legacy ten-frame `move2screen` slide
+  is not animated, including the credit page transitions.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.

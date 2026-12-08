@@ -11,6 +11,7 @@ layout.kind = {
 	label = "label",
 	button = "button",
 	list = "list",
+	text = "text",
 	image = "image",
 	input = "input",
 	slider = "slider",
@@ -22,6 +23,7 @@ local valid_kinds = {
 	label = true,
 	button = true,
 	list = true,
+	text = true,
 	image = true,
 	input = true,
 	slider = true,
@@ -102,6 +104,18 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.kind == "label" or widget.kind == "button" then
 				check_string(widget.text, label .. ".text")
+			end
+			if widget.kind == "text" or widget.kind == "image" then
+				check_string(widget.file, label .. ".file")
+			end
+			if widget.bmp_level ~= nil then
+				check_integer(widget.bmp_level, label .. ".bmp_level", 0, 255)
+			end
+			if widget.align_y ~= nil then
+				if widget.align_y ~= "top" and widget.align_y ~= "center" and
+					widget.align_y ~= "bottom" then
+					fail(label .. ".align_y must be top, center or bottom")
+				end
 			end
 			if widget.kind == "button" then
 				check_string(widget.action, label .. ".action")

@@ -18,6 +18,16 @@ local en = {
 	["menu.credits"] = "CREDITS",
 	["menu.quit"] = "EXIT",
 
+	["credits.title"] = "Credits",
+	["credits.original"] = "Original, 1998",
+	["credits.community"] = " Community,",
+	["credits.years"] = "2002 - 2013",
+	["credits.rerelease"] = " Re-release,",
+	["credits.present"] = "2013 - present time",
+	["credits.back"] = "BACK",
+	["credits.more"] = "MORE",
+	["credits.main_menu"] = "MAIN MENU",
+
 	["load.title"] = "Load Game",
 	["load.slots"] = "Slots",
 	["load.empty"] = "Empty slot",
@@ -164,6 +174,16 @@ local ru = {
 	["menu.multiplayer"] = "СЕТЕВАЯ ИГРА",
 	["menu.credits"] = "АВТОРЫ",
 	["menu.quit"] = "ВЫХОД",
+
+	["credits.title"] = "О созвездиях",
+	["credits.original"] = "Оригинал, 1998",
+	["credits.community"] = " Сообщество,",
+	["credits.years"] = "2002 - 2013",
+	["credits.rerelease"] = " Переиздание,",
+	["credits.present"] = "2013 - наши дни",
+	["credits.back"] = "НАЗАД",
+	["credits.more"] = "ДАЛЕЕ",
+	["credits.main_menu"] = "ГЛАВНОЕ МЕНЮ",
 
 	["load.title"] = "Загрузка игры",
 	["load.slots"] = "Слоты",

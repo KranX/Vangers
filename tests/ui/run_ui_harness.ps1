@@ -119,6 +119,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         'controls_reset.txt', 'controls_utility.bmp', 'controls_utility.txt',
         'controls_combat.txt', 'controls_camera.txt', 'controls_misc.txt',
         'controls_back.txt', 'controls_menu_back.txt',
+        'credits.bmp', 'credits.txt', 'credits0.bmp', 'credits0.txt',
+        'credits1.bmp', 'credits1.txt', 'credits2.bmp', 'credits2.txt',
+        'credits3.bmp', 'credits3.txt', 'credits4.txt', 'credits5.bmp',
+        'credits5.txt', 'credits6.bmp', 'credits6.txt', 'credits7.txt',
+        'credits8.bmp', 'credits8.txt', 'credits_back.txt',
+        'credits6_back.txt',
         'load_menu.bmp', 'load_menu.txt'
     )
     $missing = @()
@@ -173,6 +179,20 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_back.txt'))
     $controlsMenuBack =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'controls_menu_back.txt'))
+    $credits = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits.txt'))
+    $credits0 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits0.txt'))
+    $credits1 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits1.txt'))
+    $credits2 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits2.txt'))
+    $credits3 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits3.txt'))
+    $credits4 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits4.txt'))
+    $credits5 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits5.txt'))
+    $credits6 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits6.txt'))
+    $credits7 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits7.txt'))
+    $credits8 = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits8.txt'))
+    $creditsBack =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits_back.txt'))
+    $credits6Back =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'credits6_back.txt'))
     $load = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'load_menu.txt'))
 
     if (-not (Test-ContainsAscii $main 'screen=main_menu')) {
@@ -328,6 +348,48 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $controlsMenuBack 'screen=options')) {
         throw "controls menu back ($mode) did not return to options"
     }
+    if (-not (Test-ContainsAscii $credits 'screen=credits')) {
+        throw "credits dump ($mode) is missing the hub"
+    }
+    if (-not (Test-ContainsAscii $credits 'widget=logo0,image')) {
+        throw "credits hub ($mode) is missing the logo actions"
+    }
+    if (-not (Test-ContainsAscii $credits0 'screen=credits0')) {
+        throw "credits logo click ($mode) did not open page 0"
+    }
+    if (-not (Test-ContainsAscii $credits0 'file=resource/iscreen/text/credits1.txt')) {
+        throw "credits page 0 ($mode) is missing its text block"
+    }
+    if (-not (Test-ContainsAscii $credits4 'screen=credits4')) {
+        throw "credits more ($mode) did not open page 4"
+    }
+    if (-not (Test-ContainsAscii $credits3 'file=resource/iscreen/text/credits32.txt')) {
+        throw "credits page 3 ($mode) is missing its second column"
+    }
+    if (-not (Test-ContainsAscii $credits1 'file=resource/iscreen/text/credits42.txt')) {
+        throw "credits page 1 ($mode) is missing its second text block"
+    }
+    if (-not (Test-ContainsAscii $credits2 'file=resource/iscreen/text/credits52.txt')) {
+        throw "credits page 2 ($mode) is missing its second text block"
+    }
+    if (-not (Test-ContainsAscii $credits5 'file=resource/iscreen/text/credits6.txt')) {
+        throw "credits page 5 ($mode) is missing its text block"
+    }
+    if (-not (Test-ContainsAscii $credits6 'file=resource/iscreen/text/credits7.txt')) {
+        throw "credits page 6 ($mode) is missing its text block"
+    }
+    if (-not (Test-ContainsAscii $credits7 'screen=credits7')) {
+        throw "credits more ($mode) did not open page 7"
+    }
+    if (-not (Test-ContainsAscii $credits8 'file=resource/iscreen/text/credits92.txt')) {
+        throw "credits page 8 ($mode) is missing its second column"
+    }
+    if (-not (Test-ContainsAscii $creditsBack 'screen=credits')) {
+        throw "credits back ($mode) did not return to the hub"
+    }
+    if (-not (Test-ContainsAscii $credits6Back 'screen=credits')) {
+        throw "credits back ($mode) did not walk back to the hub"
+    }
     if ($mode -eq 'ru') {
         # CP866 bytes for "Управление" (the script file itself is UTF-8, but
         # Windows PowerShell reads non-BOM scripts as ANSI, so keep literals as
@@ -371,7 +433,9 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     foreach ($name in @(
         'main_menu.bmp', 'options.bmp', 'graphics.bmp', 'sound.bmp',
         'sound_volume.bmp', 'controls_menu.bmp', 'controls_movement.bmp',
-        'controls_utility.bmp', 'load_menu.bmp'
+        'controls_utility.bmp', 'credits.bmp', 'credits0.bmp', 'credits1.bmp',
+        'credits2.bmp', 'credits3.bmp', 'credits5.bmp', 'credits6.bmp',
+        'credits8.bmp', 'load_menu.bmp'
     )) {
         $path = Join-Path $modeOut $name
         $image = [System.Drawing.Image]::FromFile($path)
@@ -495,7 +559,9 @@ foreach ($mode in $modes) {
     $modeOut = Join-Path $Out $mode
     foreach ($name in @(
         'main_menu', 'options', 'graphics', 'sound', 'sound_volume',
-        'controls_menu', 'controls_movement', 'controls_utility', 'load_menu'
+        'controls_menu', 'controls_movement', 'controls_utility',
+        'credits', 'credits0', 'credits1', 'credits2', 'credits3',
+        'credits5', 'credits6', 'credits8', 'load_menu'
     )) {
         Compare-Golden $mode $modeOut $name
     }

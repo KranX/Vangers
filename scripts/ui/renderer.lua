@@ -24,6 +24,7 @@ renderer.navigation = {
 	main_menu = {
 		settings = "options",
 		open_load = "load_menu",
+		credits = "credits",
 	},
 	options = {
 		back = "main_menu",
@@ -65,6 +66,45 @@ renderer.navigation = {
 		back = "controls",
 		more = "controls_movement",
 	},
+	credits = {
+		back = "main_menu",
+		logo0 = "credits0",
+		logo1 = "credits1",
+		logo2 = "credits2",
+		logo3 = "credits5",
+		logo4 = "credits6",
+	},
+	credits0 = {
+		back = "credits",
+		more = "credits4",
+	},
+	credits1 = {
+		back = "credits",
+	},
+	credits2 = {
+		back = "credits",
+	},
+	credits3 = {
+		back = "credits4",
+	},
+	credits4 = {
+		back = "credits0",
+		more = "credits3",
+	},
+	credits5 = {
+		back = "credits",
+	},
+	credits6 = {
+		back = "credits",
+		more = "credits7",
+	},
+	credits7 = {
+		back = "credits6",
+		more = "credits8",
+	},
+	credits8 = {
+		back = "credits7",
+	},
 	load_menu = {
 		back = "main_menu",
 	},
@@ -74,15 +114,12 @@ renderer.navigation = {
 }
 
 -- Actions that the host turns into a session command instead of a screen
--- change.
--- Screens that are not ported yet are opened through the legacy iScreen
--- objects. This keeps their original art and behavior while the main menu
--- already consumes the Lua/TOML layout.
+-- change. Intro text and multiplayer still open their legacy iScreen objects
+-- so they keep the original art and behavior until they are migrated.
 renderer.commands = {
 	main_menu = {
 		new_game = "legacy:TextScreen00",
 		multiplayer = "legacy:Multiplayer screen",
-		credits = "legacy:Credits screen",
 		quit = "quit",
 	},
 	load_menu = {
@@ -167,6 +204,9 @@ local function screen_model(name)
 			control = widget.control,
 			control_slot = widget.control_slot,
 			space = widget.space,
+			file = widget.file,
+			align_y = widget.align_y,
+			bmp_level = widget.bmp_level,
 			align = widget.align,
 			align_offs = widget.align_offs,
 			row_height = widget.row_height,

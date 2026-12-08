@@ -59,6 +59,20 @@ struct LayoutUiRenderer::SliderState {
 	iScrollerElement art;
 };
 
+// Screens like the credits pages combine scrolling text columns with terrain
+// bitmaps and their press animations. The renderer builds real
+// iScreenObject/iScreenElement trees for those widgets, so glyph bitmaps,
+// terrain blending and the original scale/smooth animation stay identical.
+struct LayoutUiRenderer::LegacyWidgetState {
+	std::string id;
+	bool text = false;
+	std::unique_ptr<iScreenObject> object;
+	std::string action;
+	// 0 idle, 1 press scale, 2 rise scale, 3 smooth pulse in, 4 pulse out.
+	int phase = 0;
+	int frames = 0;
+};
+
 LayoutUiRenderer::LayoutUiRenderer() = default;
 LayoutUiRenderer::~LayoutUiRenderer() = default;
 
@@ -75,6 +89,88 @@ std::string TrimMessage(std::string message) {
 		message += "...";
 	}
 	return message;
+}
+
+// The legacy text reader kept separate eng/rus directories. Layouts name the
+// language-neutral path and the renderer inserts the active catalog folder.
+std::string LocalizedTextPath(const std::string &path) {
+	constexpr const char *prefix = "resource/iscreen/text/";
+	const std::string prefix_text(prefix);
+	if (path.rfind(prefix_text, 0) != 0) {
+		return path;
+	}
+	return prefix_text + (lang() == RUSSIAN ? "rus/" : "eng/") +
+		path.substr(prefix_text.size());
+}
+
+int LegacyAlignX(const std::string &align) {
+	if (align == "center") {
+		return ALIGN_CENTER;
+	}
+	if (align == "right") {
+		return ALIGN_R;
+	}
+	return 0;
+}
+
+// Mirrors EV_SMOOTH_OBJECT: integer SmoothTime plus one level per step.
+void StartLegacySmooth(iScreenObject *object, int target, int time) {
+	if (target == object->SmoothLevel) {
+		object->SmoothTime = 0;
+		object->SmoothDelta = 0;
+	} else {
+		object->SmoothTime = time / (target - object->SmoothLevel);
+		if (object->SmoothTime < 0) {
+			object->SmoothDelta = -1;
+			object->SmoothTime = -object->SmoothTime;
+		} else {
+			object->SmoothDelta = 1;
+		}
+	}
+	object->SmoothCount = object->SmoothTime >> 1;
+}
+
+// load_s_text ignored empty lines: every element advances by the screen font
+// height plus the object space, so blank lines never produced a gap.
+bool ReadTextFileLines(const std::string &path, std::vector<std::string> *lines) {
+	XStream stream(0);
+	if (!stream.open(path.c_str(), XS_IN)) {
+		return false;
+	}
+	const long size = stream.size();
+	if (size < 0) {
+		stream.close();
+		return false;
+	}
+	std::vector<char> data(static_cast<std::size_t>(size));
+	if (size > 0) {
+		stream.read(data.data(), static_cast<unsigned long>(size));
+	}
+	stream.close();
+	std::size_t start = 0;
+	for (std::size_t index = 0; index <= data.size(); ++index) {
+		if (index < data.size() && data[index] != '\n') {
+			continue;
+		}
+		std::size_t end = index;
+		if (end > start && data[end - 1] == '\r') {
+			--end;
+		}
+		if (end > start) {
+			lines->emplace_back(data.data() + start, end - start);
+		}
+		start = index + 1;
+	}
+	return true;
+}
+
+bool ResourceExists(const std::string &path) {
+	XStream stream(0);
+	if (!stream.open(path.c_str(), XS_IN)) {
+		return false;
+	}
+	stream.close();
+	return true;
 }
 
 bool IsPrintableSlotByte(unsigned char value) {
@@ -157,6 +253,7 @@ void LayoutUiRenderer::Stop() {
 	capture_frame_ = 0;
 	button_scales_.clear();
 	sliders_.clear();
+	legacy_widgets_.clear();
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
@@ -204,6 +301,7 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	DecorateLabels();
 	RebuildFocus();
 	LoadSliders();
+	BuildLegacyWidgets();
 	button_scales_.clear();
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		// Only legacy selectable objects rest engraved; non-selectable toggles
@@ -285,6 +383,57 @@ void LayoutUiRenderer::AdvanceAnimations() {
 		} else if (entry.second > target) {
 			entry.second = std::max(target, entry.second - kStep);
 		}
+	}
+	// Credit logos run the original scale_obj/smooth_obj/rise_obj sequence:
+	// seven frames down to -200 and seven back to 256, then the page opens.
+	// A right click only pulses SmoothLevel 3 -> 0 like the legacy event.
+	std::string pending_action;
+	for (auto &state : legacy_widgets_) {
+		iScreenObject *object = state->object.get();
+		if (object == nullptr) {
+			continue;
+		}
+		switch (state->phase) {
+		case 1:
+			object->ScaleQuant();
+			object->SmoothQuant();
+			if (--state->frames <= 0) {
+				object->HeightScaleDelta = (256 - object->curHeightScale) / 7;
+				StartLegacySmooth(object, 0, 7);
+				state->phase = 2;
+				state->frames = 7;
+			}
+			break;
+		case 2:
+			object->ScaleQuant();
+			object->SmoothQuant();
+			if (--state->frames <= 0) {
+				state->phase = 0;
+				if (pending_action.empty()) {
+					pending_action = state->action;
+				}
+			}
+			break;
+		case 3:
+			object->SmoothQuant();
+			if (--state->frames <= 0) {
+				StartLegacySmooth(object, 0, 5);
+				state->phase = 4;
+				state->frames = 5;
+			}
+			break;
+		case 4:
+			object->SmoothQuant();
+			if (--state->frames <= 0) {
+				state->phase = 0;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+	if (!pending_action.empty()) {
+		ActivateAction(pending_action, script::UiActionPayload{});
 	}
 }
 
@@ -444,6 +593,18 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 		DeleteBinding(*widget);
 		return;
 	}
+	if (widget != nullptr && widget->kind == "image") {
+		// Credit logos answer a right click with the original smooth pulse.
+		StartLegacyAnimation(*widget, true);
+		return;
+	}
+	if (screen_.name.rfind("credits", 0) == 0) {
+		// The legacy credits pages only react on their own Back/More labels.
+		if (widget != nullptr && widget->kind == "button") {
+			ActivateWidget(*widget);
+		}
+		return;
+	}
 	// The legacy non-selectable pages react to either mouse button: sound and
 	// graphics triggers toggle and scrollers jump to the clicked step.
 	if (widget != nullptr &&
@@ -479,6 +640,10 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	}
 	if (widget->kind == "key") {
 		BeginKeyCapture(*widget);
+		return;
+	}
+	if (widget->kind == "image") {
+		StartLegacyAnimation(*widget);
 		return;
 	}
 	if (widget->kind == "slider") {
@@ -754,6 +919,126 @@ void LayoutUiRenderer::LoadSliders() {
 		scroller.init_size();
 		scroller.load();
 		sliders_[widget.id] = std::move(state);
+	}
+}
+
+void LayoutUiRenderer::BuildLegacyWidgets() {
+	legacy_widgets_.clear();
+	if (engine_ == nullptr) {
+		return;
+	}
+	int next_id = 1;
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind == "text") {
+			std::vector<std::string> lines;
+			const std::string path = LocalizedTextPath(widget.file);
+			if (!ReadTextFileLines(path, &lines)) {
+				SetStatus("missing text: " + path);
+				continue;
+			}
+			auto state = std::make_unique<LegacyWidgetState>();
+			state->id = widget.id;
+			state->text = true;
+			auto object = std::make_unique<iScreenObject>();
+			object->ID = static_cast<short>(next_id++);
+			object->PosY = widget.y;
+			object->align_y = 0;
+			object->align_x = LegacyAlignX(widget.align);
+			object->align_x_offs = widget.align_offs;
+			if (object->align_x == 0) {
+				object->PosX = widget.x;
+			}
+			const int font = widget.font >= 0 ? widget.font : 0;
+			const int space = widget.space >= 0 ? widget.space : 2;
+			const int level = widget.level >= 0 ? widget.level : 200;
+			int line_y = 0;
+			for (const std::string &line : lines) {
+				auto *element = new iS_StringElement;
+				element->font = font;
+				element->space = space;
+				element->null_level = level;
+				element->flags |= EL_TEXT_STRING;
+				std::strncpy(element->string, line.c_str(), iS_STR_LEN - 1);
+				element->string[iS_STR_LEN - 1] = '\0';
+				element->lY = static_cast<short>(line_y);
+				line_y += iScrFontTable[font]->SizeY + space;
+				object->add_element(element);
+			}
+			object->init();
+			state->object = std::move(object);
+			legacy_widgets_.push_back(std::move(state));
+			continue;
+		}
+		if (widget.kind != "image") {
+			continue;
+		}
+		if (!ResourceExists(widget.file)) {
+			SetStatus("missing image: " + widget.file);
+			continue;
+		}
+		auto state = std::make_unique<LegacyWidgetState>();
+		state->id = widget.id;
+		state->action = widget.action;
+		auto object = std::make_unique<iScreenObject>();
+		object->ID = static_cast<short>(next_id++);
+		object->PosX = widget.x;
+		object->PosY = widget.y;
+		auto *element = new iBitmapElement;
+		element->terrainNum = widget.terrain;
+		element->bmp_null_level = widget.bmp_level >= 0 ? widget.bmp_level : HFONT_NULL_LEVEL;
+		element->null_level = widget.level >= 0 ? widget.level : 150;
+		element->align_x = ALIGN_CENTER;
+		element->align_y = ALIGN_CENTER;
+		std::memset(element->fname, 0, 256);
+		std::strncpy(element->fname, widget.file.c_str(), 255);
+		object->add_element(element);
+		object->init();
+		element->load();
+		state->object = std::move(object);
+		legacy_widgets_.push_back(std::move(state));
+	}
+}
+
+void LayoutUiRenderer::DrawLegacyImages() {
+	for (auto &state : legacy_widgets_) {
+		if (!state->text && state->object != nullptr) {
+			state->object->redraw();
+		}
+	}
+}
+
+void LayoutUiRenderer::DrawLegacyText() {
+	for (auto &state : legacy_widgets_) {
+		if (state->text && state->object != nullptr) {
+			state->object->redraw();
+		}
+	}
+}
+
+void LayoutUiRenderer::StartLegacyAnimation(
+	const script::UiWidgetModel &widget,
+	bool smooth_only
+) {
+	for (auto &state : legacy_widgets_) {
+		if (state->id != widget.id || state->text || state->object == nullptr) {
+			continue;
+		}
+		// The original ignores a second click until the current event ends.
+		if (state->phase != 0) {
+			return;
+		}
+		iScreenObject *object = state->object.get();
+		if (smooth_only) {
+			StartLegacySmooth(object, 3, 5);
+			state->phase = 3;
+			state->frames = 5;
+			return;
+		}
+		object->HeightScaleDelta = (-200 - object->curHeightScale) / 7;
+		StartLegacySmooth(object, 2, 7);
+		state->phase = 1;
+		state->frames = 7;
+		return;
 	}
 }
 
@@ -1167,11 +1452,19 @@ void LayoutUiRenderer::Render() {
 		}
 	}
 
+	// Terrain bitmaps write heights, exactly like the legacy bitmap elements,
+	// so they belong before the color pass below.
+	DrawLegacyImages();
+
 	// i_terrPutStr writes heights into ivMap->lineT. Rebuild the color lines for
 	// the whole visible map and copy them to the 8-bit screen buffer, so this
 	// frame shows the new labels instead of the previous screen.
 	iregRender(0, 0, I_RES_X, I_RES_Y);
 	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+
+	// S-string text writes palette colors directly (put_buf2col), so the
+	// legacy text blocks must draw after the full color pass.
+	DrawLegacyText();
 
 	if (!status_.empty()) {
 		iPutStr(
@@ -1375,6 +1668,9 @@ std::string LayoutUiRenderer::DumpForTest() const {
 		}
 		if (widget.kind == "key") {
 			out << ",control=" << widget.control << ",slot=" << widget.control_slot;
+		}
+		if (!widget.file.empty()) {
+			out << ",file=" << widget.file;
 		}
 		if (widget.kind == "slider") {
 			const bool music = widget.id == "music_volume";

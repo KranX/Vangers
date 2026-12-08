@@ -28,6 +28,7 @@ foreach(FILE ${CHANGED_FILES})
 	# command sink are bindings, not new gameplay logic.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
+		"src/iscreen/controls.h"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"

@@ -63,9 +63,17 @@ class LayoutUiRenderer {
 
   private:
 	struct SliderState;
+	struct LegacyWidgetState;
 
 	bool LoadScreen(std::string_view name, std::string *error);
 	void LoadSliders();
+	void BuildLegacyWidgets();
+	void DrawLegacyImages();
+	void DrawLegacyText();
+	void StartLegacyAnimation(
+		const script::UiWidgetModel &widget,
+		bool smooth_only = false
+	);
 	void RebuildFocus();
 	void SetFocus(std::string id);
 	void FocusNext(int delta);
@@ -129,6 +137,7 @@ class LayoutUiRenderer {
 	bool active_ = false;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, std::unique_ptr<SliderState>> sliders_;
+	std::vector<std::unique_ptr<LegacyWidgetState>> legacy_widgets_;
 	std::vector<unsigned char> background_heights_;
 	std::vector<unsigned char> background_colors_;
 	bool has_background_ = false;
