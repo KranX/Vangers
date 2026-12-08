@@ -12,8 +12,8 @@ The directory contains two layers:
 - **target** documents (`scope.md`, `checklist.md`, `migration.md`,
   `extensibility.md`) describe the domains, modules, phases and acceptance
   criteria that have not been implemented yet. `extensibility.md` is the
-  proposed plan for adding new entity types without moving rendering or
-  physics out of C++.
+  plan for adding new entity types without moving rendering or physics out of
+  C++; its phase 1 registry is implemented behind `--ext-types=on`.
 
 The target documents are not a contract for current scripts. They exist so a
 reader can see the difference between the current API and the full migration

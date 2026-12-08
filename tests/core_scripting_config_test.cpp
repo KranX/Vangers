@@ -239,6 +239,42 @@ int main() {
 		"reject bad legacy screens environment"
 	);
 	SetEnvironment("VANGERS_LEGACY_SCREENS", nullptr);
+
+	Check(config.ext_types == false, "ext types default off");
+	char *ext_on[] = {const_cast<char *>("vangers"), const_cast<char *>("--ext-types=on")};
+	Check(
+		core::LoadScriptingConfig(2, ext_on, &config, &error),
+		"parse ext types on",
+		error
+	);
+	Check(config.ext_types == true, "ext types on");
+	char *ext_off[] = {const_cast<char *>("vangers"), const_cast<char *>("--ext-types=off")};
+	Check(
+		core::LoadScriptingConfig(2, ext_off, &config, &error),
+		"parse ext types off",
+		error
+	);
+	Check(config.ext_types == false, "ext types off");
+	char *ext_bad[] = {const_cast<char *>("vangers"), const_cast<char *>("--ext-types=maybe")};
+	Check(
+		!core::LoadScriptingConfig(2, ext_bad, &config, &error),
+		"reject bad ext types value"
+	);
+	Check(!error.empty(), "bad ext types error");
+	SetEnvironment("VANGERS_EXT_TYPES", "on");
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"ext types environment",
+		error
+	);
+	Check(config.ext_types == true, "ext types environment on");
+	SetEnvironment("VANGERS_EXT_TYPES", "bad");
+	Check(
+		!core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"reject bad ext types environment"
+	);
+	SetEnvironment("VANGERS_EXT_TYPES", nullptr);
+
 	SetEnvironment("VANGERS_LIVE_SCRIPTING", nullptr);
 	return failures == 0 ? 0 : 1;
 }

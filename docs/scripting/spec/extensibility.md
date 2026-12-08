@@ -1,6 +1,9 @@
 # Extensible entity types: implementation plan
 
-Status: **proposed**. No runtime code is implemented by this document.
+Status: **Phase 1 in progress**. `TypeRegistry`, the base catalog (items,
+mechs, worlds, towns, passages, bunches) and read-only `vangers.types` are
+implemented behind `--ext-types=on`; scripted drivers and behavior hooks are
+still proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without
@@ -1003,7 +1006,9 @@ Modified code:
 
 ## 16. Tracking IDs
 
-Proposed checklist rows (not yet added to `checklist.md`):
+Tracking rows now live in `checklist.md` section U. `EXT-01` is partial
+through the current base catalog; `EXT-03` covers the read-only query surface.
+The remaining rows are planned:
 
 | ID | Check | Phase |
 | --- | --- | --- |

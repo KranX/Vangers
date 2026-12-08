@@ -165,6 +165,17 @@ bool ApplyScriptingArgument(
 	constexpr std::string_view kDomainPrefix = "--script-domain=";
 	constexpr std::string_view kLegacyScreensPrefix = "--legacy-screens=";
 	constexpr std::string_view kUiRendererPrefix = "--ui-renderer=";
+	constexpr std::string_view kExtTypesPrefix = "--ext-types=";
+	if (argument.substr(0, kExtTypesPrefix.size()) == kExtTypesPrefix) {
+		const std::string_view value = argument.substr(kExtTypesPrefix.size());
+		if (!ParseToggle(value, &config->ext_types)) {
+			if (error != nullptr) {
+				*error = "unknown ext-types value: " + std::string(value);
+			}
+			return false;
+		}
+		return true;
+	}
 	if (argument.substr(0, kUiRendererPrefix.size()) == kUiRendererPrefix) {
 		const std::string_view value = argument.substr(kUiRendererPrefix.size());
 		if (!ParseToggle(value, &config->ui_renderer)) {
@@ -250,6 +261,14 @@ bool LoadScriptingConfig(
 		if (!ParseToggle(value, &config->ui_renderer)) {
 			if (error != nullptr) {
 				*error = "unknown VANGERS_UI_RENDERER: " + std::string(value);
+			}
+			return false;
+		}
+	}
+	if (const char *value = EnvironmentValue("VANGERS_EXT_TYPES")) {
+		if (!ParseToggle(value, &config->ext_types)) {
+			if (error != nullptr) {
+				*error = "unknown VANGERS_EXT_TYPES: " + std::string(value);
 			}
 			return false;
 		}

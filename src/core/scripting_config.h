@@ -25,6 +25,9 @@ struct ScriptingConfig {
 	// scripting is on. It falls back to the legacy menu if the model cannot
 	// load. `--ui-renderer=off` forces the legacy menu.
 	bool ui_renderer = true;
+	// Publish the sealed extensible-type registry as `vangers.types`. Off by
+	// default until the EXT phases are accepted. `--ext-types=on|off`.
+	bool ext_types = false;
 };
 
 bool ParseScriptingMode(std::string_view text, ScriptingMode *mode);
@@ -41,15 +44,18 @@ bool ParseScriptingDomains(
 	std::string *error = nullptr
 );
 
-// Applies `--scripting=<off|shadow|on>` and `--script-domain=<a,b>`.
-// Other arguments are ignored. Returns false on a malformed value.
+// Applies `--scripting=<off|shadow|on>`, `--script-domain=<a,b>`,
+// `--ui-renderer=<on|off>`, `--legacy-screens=<on|off>` and
+// `--ext-types=<on|off>`. Other arguments are ignored. Returns false on a
+// malformed value.
 bool ApplyScriptingArgument(
 	std::string_view argument,
 	ScriptingConfig *config,
 	std::string *error = nullptr
 );
 
-// Environment names: VANGERS_SCRIPTING_MODE, VANGERS_SCRIPTING_DOMAINS.
+// Environment names: VANGERS_SCRIPTING_MODE, VANGERS_SCRIPTING_DOMAINS,
+// VANGERS_UI_RENDERER, VANGERS_LEGACY_SCREENS, VANGERS_EXT_TYPES.
 // VANGERS_LIVE_SCRIPTING (any non-empty value) is the legacy switch and turns
 // scripting on unless VANGERS_SCRIPTING_MODE already set a mode. Command-line
 // arguments override the environment.

@@ -444,10 +444,12 @@ access and new legacy-DSL features.
 
 ## 15. Extensible entity types
 
-A separate, proposed follow-up changes the content boundary without moving
-rendering or physics into Lua: add a sealed type registry, C++ driver classes
-and bounded Lua behavior hooks so mods can add new object/effect/sensor/engine
-types, worlds, towns, mechs, items, music, sounds and tabutasks.
+A separate follow-up changes the content boundary without moving rendering or
+physics into Lua: add a sealed type registry, C++ driver classes and bounded
+Lua behavior hooks so mods can add new object/effect/sensor/engine types,
+worlds, towns, mechs, items, music, sounds and tabutasks. Phase 1 (registry,
+base catalog and read-only `vangers.types` behind `--ext-types=on`) is
+implemented; scripted drivers remain planned.
 
 The plan deliberately narrows `OUT-06`: C++ keeps object pools, lifetime,
 serialization containers and network transport; Lua only defines type metadata

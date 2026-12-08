@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_GAME_DATA_H
 
 #include "core/world_types.h"
+#include "script/type_registry.h"
 
 #include <cstddef>
 #include <string>
@@ -101,6 +102,21 @@ class GameData {
 		return items_.size() + mod_items_.size();
 	}
 
+	// Opt-in publication of the sealed base type catalog as vangers.types.
+	// The default is off until the extensible-type phases are accepted.
+	void SetExtTypesEnabled(bool enabled) noexcept {
+		ext_types_enabled_ = enabled;
+	}
+	bool ExtTypesEnabled() const noexcept {
+		return ext_types_enabled_;
+	}
+	const TypeRegistry &Types() const noexcept {
+		return types_;
+	}
+	const std::string &TypeCatalogError() const noexcept {
+		return type_catalog_error_;
+	}
+
 	bool IsLoaded() const noexcept {
 		return loaded_;
 	}
@@ -154,6 +170,9 @@ class GameData {
 	std::unordered_map<std::string, std::size_t> town_names_;
 	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
+	TypeRegistry types_;
+	std::string type_catalog_error_;
+	bool ext_types_enabled_ = false;
 	bool loaded_ = false;
 };
 

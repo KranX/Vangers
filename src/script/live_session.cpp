@@ -1860,6 +1860,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		return false;
 	}
 	if (!data_root_.empty()) {
+		data_.SetExtTypesEnabled(ext_types_enabled_);
 		if (!data_.LoadDirectory(data_root_, error) || !data_.RegisterLua(engine_, error)) {
 			data_.Clear();
 			engine_.Shutdown();

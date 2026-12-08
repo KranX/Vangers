@@ -8,6 +8,7 @@ ADD_LIBRARY(vangers_script STATIC
 	live_session.cpp
 	script_engine.cpp
 	script_host.cpp
+	type_registry.cpp
 	ui_model.cpp
 )
 

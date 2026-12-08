@@ -438,6 +438,7 @@ bool StartSession() {
 		data_root != nullptr && data_root[0] != '\0' ? data_root : ""
 	);
 	session->SetAllowedDomains(ScriptingConfig().domains);
+	session->SetExtTypesEnabled(ScriptingConfig().ext_types);
 	std::string error;
 	if (!session->Initialize(&error)) {
 		std::cerr << "live scripting init failed: " << error << '\n';

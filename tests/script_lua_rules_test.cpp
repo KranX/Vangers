@@ -55,6 +55,7 @@ int main() {
 	GameData data;
 	std::string error;
 	const std::string data_directory = std::string(TEST_DATA_DIR) + "/game_data";
+	data.SetExtTypesEnabled(true);
 	Check(data.LoadDirectory(data_directory, &error), "load data", error);
 
 	ScriptEngine engine;

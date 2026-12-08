@@ -57,6 +57,16 @@ int main(int argc, char **argv) {
 	std::cout << "items: " << data.Items().size() << ", mechs: " << data.Mechs().size()
 			  << ", worlds: " << data.Worlds().size() << ", towns: " << data.Towns().size()
 			  << ", passages: " << data.Passages().size() << '\n';
+	if (!data.TypeCatalogError().empty()) {
+		std::cerr << "type catalog: " << data.TypeCatalogError() << '\n';
+	} else {
+		std::cout << "types: items=" << data.Types().Count(TypeCategory::Item)
+				  << ", mechs=" << data.Types().Count(TypeCategory::Mech)
+				  << ", worlds=" << data.Types().Count(TypeCategory::World)
+				  << ", towns=" << data.Types().Count(TypeCategory::Town)
+				  << ", passages=" << data.Types().Count(TypeCategory::Passage)
+				  << ", bunches=" << data.Types().Count(TypeCategory::Bunch) << '\n';
+	}
 
 	ScriptEngine engine;
 	if (!engine.Initialize(&error)) {

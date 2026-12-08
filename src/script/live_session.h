@@ -213,6 +213,9 @@ class LiveScriptSession {
 	void SetAllowedDomains(std::vector<std::string> domains) {
 		allowed_domains_ = std::move(domains);
 	}
+	void SetExtTypesEnabled(bool enabled) noexcept {
+		ext_types_enabled_ = enabled;
+	}
 	const std::vector<std::string> &AllowedDomains() const noexcept {
 		return allowed_domains_;
 	}
@@ -313,6 +316,7 @@ class LiveScriptSession {
 	std::uint64_t intent_requests_dropped_ = 0;
 	std::string last_intent_error_;
 	std::vector<std::string> allowed_domains_;
+	bool ext_types_enabled_ = false;
 	bool command_application_enabled_ = true;
 	std::string scripts_root_;
 	std::string data_root_;

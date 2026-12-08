@@ -4,13 +4,13 @@ Status: canonical feature-level checklist for the Lua migration. This is the
 single place to answer "what is implemented, what is partial, what is planned
 and what remains in C++".
 
-Snapshot date: 2026-12-07. The domain summary is in [`scope.md`](scope.md);
+Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the live UI harness, MSYS2 UCRT64 and MSVC/Ninja
-both pass the full `ctest` suite (86/86). Snapshot:
-190 done / 4 partial / 5 planned / 11 out feature rows, plus 8 `MIG-*`
-inventory rows.
+Latest verification: after the EXT phase-1 registry slice, MSVC/Ninja has 94
+tests; the two timing-sensitive p99 gates can flake under parallel load and
+pass separately. Snapshot: 194 done / 6 partial / 12 planned / 11 out feature
+rows, plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
@@ -261,10 +261,10 @@ Rules:
 | MOD-05 | Mod adds item, quest or screen without rebuild | `[x]` | none | `mods_data/example` adds a validated item through `vangers.data.define_item` and is visible by name/type without a rebuild; mod manifest + isolated module | `script_mod_content` | 6/7 |
 | MOD-06 | Mod signing/trust policy | `[x]` | none | `mod.toml trusted = true` plus `ScriptHost::SetRequireTrustedMods` rejects untrusted enabled mods; cryptographic signing remains a separate hardening step | `script_module` | 7 |
 
-> Runtime entity types are **not** part of the current mod/content status.
-> The proposed `EXT-*` registry/driver plan lives in
-> [`extensibility.md`](extensibility.md); those rows are intentionally not
-> counted in the summary until the plan is approved and scheduled.
+> Runtime entity types have their own `EXT-*` section in this checklist and
+> [`extensibility.md`](extensibility.md). Phase 1 provides the sealed registry
+> and read-only `vangers.types`; scripted drivers and behavior hooks are still
+> planned.
 
 ## O. Legacy DSL migration
 
@@ -376,14 +376,35 @@ and stay C++.
 | MIG-07 | `[x]` | Content/mod/localization runtime | closed by `INT-10`/`INT-11`: Lua owns validated catalogs/mods/item definitions; C++ keeps file IO, CP866 rendering and mech/world runtime | INT-10, INT-11 | `script_mod_content`, `script_live_bootstrap`, `script_live_decisions` |
 | MIG-08 | `[ ]` | Network intent transport and server validation | blocked by `INT-13`/server choice; `net/actions.lua` and `net/validate.lua` remain test-only | INT-13 | transport + server smoke |
 
+## U. Extensible entity types
+
+The `EXT-*` rows follow [`extensibility.md`](extensibility.md) and
+[ADR 0004](../../adr/0004-extensible-type-registry.md). They are separate from
+the UI migration and are not closed by `UI-14`.
+
+| ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| EXT-01 | Type registry, stable names/IDs, base catalog | `[~]` | `src/script/type_registry.*` | sealed `TypeRegistry` with canonical names, base aliases, deterministic legacy/runtime ids, sim/content hashes; base catalog covers items, mechs, worlds, towns, passages and bunches; effects, bullets, models, music, sounds and tabutasks remain | `script_types` | 1 |
+| EXT-02 | Content pack schema, validation, hashing | `[ ]` | Lua `vangers.content` test registry | startup-only pack validation, dependency order, cross-reference checks and sealing into the C++ registry | `script_types`, planned fuzz | 2 |
+| EXT-03 | Read-only `vangers.types` in live/headless | `[x]` | `GameData::RegisterLua` | `get`/`list`/`exists`/`count`/`legacy_id`/`sim_hash`/`content_hash`/`sealed`/`categories`; read-only records; `--ext-types=on|off` / `VANGERS_EXT_TYPES`, default off | `script_types`, `script_lua_rules` (`115_types`), `core_scripting_config` | 1 |
+| EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | `[ ]` | legacy `.prm`/`.lst` loaders | validated definitions wired into the live `uvs` loaders with legacy fallback | planned | 3 |
+| EXT-05 | Scripted object core and behavior host | `[ ]` | none | `BehaviorHost`, static/ground drivers, spawn/despawn and save hooks | planned | 4 |
+| EXT-06 | Scripted effect/sensor/engine/bullet/device drivers | `[ ]` | C++ dispatcher switches | generic drivers with unchanged base ids and `default` rejection | planned | 5 |
+| EXT-07 | Dynamic world/town/passage/bunch runtime | `[ ]` | fixed `WorldTable`/`escT[0]` | registry-backed dynamic structures with base parity | planned | 6 |
+| EXT-08 | Tabutask work/condition registry | `[ ]` | `uvsTabuTaskType` switches | base handler adapters plus Lua work/condition hooks | planned | 7 |
+| EXT-09 | Spawn/despawn commands and mod capabilities | `[ ]` | none | validated `object.spawn`/capabilities on the sealed registry | planned | 4 |
+| EXT-10 | Save/network type hashes, migrations, unknown-type policy | `[ ]` | legacy save/network | type name/version records, missing-mod policy, local handshake; transport remains `INT-13` | planned | 8 |
+| EXT-11 | Performance, determinism and security gates | `[ ]` | none | instruction/time budgets, deterministic ordering, asset path and capability checks | planned | 9 |
+| EXT-12 | Mod fixture, docs and base-parity acceptance | `[ ]` | none | end-to-end mod fixture and base goldens/replay parity | planned | 9 |
+
 ## Current summary
 
-At the snapshot date the feature table has **193 done**, **5 partial**, **2
-planned** and **11 out-of-scope** rows (211 rows total; the legend is not
+At the snapshot date the feature table has **194 done**, **6 partial**, **12
+planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSVC/Ninja `ctest` now has 93 tests. The two
+Last full verification: MSVC/Ninja `ctest` now has 94 tests. The two
 timing-sensitive p99 gates (`core_universe_scale` and `script_perf_gate`) can
 flake under parallel or repeated load and pass when re-run separately; all
 other tests pass in the full run. `ui_escave_pause`/`ui_game_pause` load the

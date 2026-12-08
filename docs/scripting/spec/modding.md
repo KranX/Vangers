@@ -6,8 +6,10 @@ and content definitions are planned and tracked separately in `checklist.md`
 (`MOD-04`..`MOD-06`).
 
 Mods can currently add validated item records, rules, events and timers, but
-they cannot register new runtime entity *types*. The proposed type registry,
-C++ driver layer and bounded Lua behavior hooks are described in
+they cannot register new runtime entity *types*. A sealed read-only base type
+catalog is available through `vangers.types` when scripting runs with
+`--ext-types=on` (or `VANGERS_EXT_TYPES=on`); the C++ driver layer and bounded
+Lua behavior hooks are still proposed in
 [`extensibility.md`](extensibility.md); rendering, physics, collision, asset
 loading and audio playback remain C++.
 
@@ -18,10 +20,28 @@ A mod is a directory of Lua files loaded from the trusted script root through
 
 - add rule modules under `vangers.rules.*` and call them from game or AI code;
 - add validated item records through `vangers.data.define_item`;
+- query the sealed base catalog through `vangers.types` when `--ext-types=on`;
 - subscribe to typed events (`vangers.events`) and register tick timers;
 - persist small values through `vangers.save` (only data values, no functions);
 - add headless scenarios/tests by extending a harness script;
 - use `vangers.api_version` to reject incompatible runtimes.
+
+When the extensible-type flag is enabled, the sealed base catalog is also
+readable:
+
+```lua
+assert(vangers.types.sealed() == true)
+assert(vangers.types.exists("item", "TEST_GUN"))
+local record = vangers.types.get("item", "TEST_GUN")
+print(record.name, record.legacy_id, record.runtime_id)
+for _, item in ipairs(vangers.types.list("item")) do
+    print(item.name, item.source)
+end
+print(vangers.types.sim_hash(), vangers.types.content_hash())
+```
+
+The default flag is off. `vangers.types` is a read-only metadata query; it
+does not spawn or modify entities.
 
 It cannot write files, start processes, read wall-clock time, access raw C++
 pointers, or draw/play directly. Rendering, input, audio playback, resource IO

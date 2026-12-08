@@ -191,17 +191,27 @@ void SetStringField(lua_State *L, const char *name, const std::string &value) {
 }
 
 int ReadOnlyError(lua_State *L) {
-	return luaL_error(L, "vangers.data is read-only");
+	return luaL_error(L, "table is read-only");
+}
+
+int ReadOnlyLen(lua_State *L) {
+	lua_pushvalue(L, lua_upvalueindex(1));
+	lua_pushinteger(L, static_cast<lua_Integer>(lua_rawlen(L, -1)));
+	return 1;
 }
 
 // Replaces the table at `table_index` with a read-only proxy. The original
 // table is kept as the proxy's __index target, so reads work but writes and
-// new keys always fail.
+// new keys always fail. __len keeps `#records` and `ipairs` working through
+// the proxy.
 void WrapReadOnly(lua_State *L, int table_index) {
 	lua_newtable(L); // proxy
 	lua_newtable(L); // metatable
 	lua_pushvalue(L, table_index);
 	lua_setfield(L, -2, "__index");
+	lua_pushvalue(L, table_index);
+	lua_pushcclosure(L, ReadOnlyLen, 1);
+	lua_setfield(L, -2, "__len");
 	lua_pushcfunction(L, ReadOnlyError);
 	lua_setfield(L, -2, "__newindex");
 	lua_setmetatable(L, -2);
@@ -307,8 +317,163 @@ void PushPassageTable(lua_State *L, const PassageDefinition &passage) {
 	SetIntField(L, "y", passage.y);
 }
 
+void PushTypeRecord(lua_State *L, const TypeRecord &record) {
+	lua_newtable(L);
+	SetStringField(L, "name", record.name);
+	SetStringField(L, "category", TypeCategorySlug(record.category));
+	SetStringField(L, "source", record.source_mod);
+	SetIntField(L, "runtime_id", static_cast<int>(record.runtime_id));
+	if (record.legacy_id >= 0) {
+		SetIntField(L, "legacy_id", record.legacy_id);
+	}
+	SetIntField(L, "version", static_cast<int>(record.version));
+	lua_pushinteger(L, static_cast<lua_Integer>(record.sim_hash));
+	lua_setfield(L, -2, "sim_hash");
+	lua_pushinteger(L, static_cast<lua_Integer>(record.content_hash));
+	lua_setfield(L, -2, "content_hash");
+}
+
 GameData *DataFromUpvalue(lua_State *L) {
 	return static_cast<GameData *>(lua_touserdata(L, lua_upvalueindex(1)));
+}
+
+const TypeRegistry *TypesFromUpvalue(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	return data != nullptr ? &data->Types() : nullptr;
+}
+
+TypeCategory CategoryFromLua(lua_State *L, int index) {
+	const char *text = luaL_checkstring(L, index);
+	TypeCategory category = TypeCategory::Object;
+	if (!ParseTypeCategory(text, &category)) {
+		luaL_error(L, "unknown type category: %s", text);
+	}
+	return category;
+}
+
+int LuaTypesGet(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	const TypeCategory category = CategoryFromLua(L, 1);
+	const char *name = luaL_checkstring(L, 2);
+	const TypeRecord *record = types->Find(category, name);
+	if (record == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	PushTypeRecord(L, *record);
+	WrapReadOnly(L, lua_gettop(L));
+	return 1;
+}
+
+int LuaTypesList(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	const TypeCategory category = CategoryFromLua(L, 1);
+	const std::vector<TypeRecord> records = types->List(category);
+	lua_newtable(L);
+	for (std::size_t index = 0; index < records.size(); ++index) {
+		PushTypeRecord(L, records[index]);
+		WrapReadOnly(L, lua_gettop(L));
+		lua_seti(L, -2, static_cast<lua_Integer>(index + 1));
+	}
+	WrapReadOnly(L, lua_gettop(L));
+	return 1;
+}
+
+int LuaTypesExists(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	const TypeCategory category = CategoryFromLua(L, 1);
+	const char *name = luaL_checkstring(L, 2);
+	lua_pushboolean(L, types->Find(category, name) != nullptr);
+	return 1;
+}
+
+int LuaTypesCount(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(types->Count(CategoryFromLua(L, 1))));
+	return 1;
+}
+
+int LuaTypesLegacyId(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	const TypeCategory category = CategoryFromLua(L, 1);
+	const char *name = luaL_checkstring(L, 2);
+	const std::int32_t legacy_id = types->LegacyId(category, name);
+	if (legacy_id < 0) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(legacy_id));
+	return 1;
+}
+
+int LuaTypesSimHash(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(types->SimHash()));
+	return 1;
+}
+
+int LuaTypesContentHash(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(types->ContentHash()));
+	return 1;
+}
+
+int LuaTypesSealed(lua_State *L) {
+	const TypeRegistry *types = TypesFromUpvalue(L);
+	if (types == nullptr) {
+		return luaL_error(L, "vangers.types is unavailable");
+	}
+	lua_pushboolean(L, types->IsSealed());
+	return 1;
+}
+
+int LuaTypesCategories(lua_State *L) {
+	lua_newtable(L);
+	static const TypeCategory categories[] = {
+		TypeCategory::Object,
+		TypeCategory::Effect,
+		TypeCategory::Bullet,
+		TypeCategory::Sensor,
+		TypeCategory::Engine,
+		TypeCategory::World,
+		TypeCategory::Town,
+		TypeCategory::Passage,
+		TypeCategory::Bunch,
+		TypeCategory::Mech,
+		TypeCategory::Item,
+		TypeCategory::Device,
+		TypeCategory::Tabutask,
+		TypeCategory::Music,
+		TypeCategory::Sound,
+		TypeCategory::Message,
+	};
+	for (std::size_t index = 0; index < sizeof(categories) / sizeof(categories[0]); ++index) {
+		lua_pushstring(L, TypeCategoryName(categories[index]));
+		lua_seti(L, -2, static_cast<lua_Integer>(index + 1));
+	}
+	WrapReadOnly(L, lua_gettop(L));
+	return 1;
 }
 
 const ItemDefinition *FindItemByLuaValue(lua_State *L, GameData *data) {
@@ -550,6 +715,13 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 	}
 
 	loaded_ = true;
+	type_catalog_error_.clear();
+	if (!BuildBaseTypeCatalog(*this, types_, &type_catalog_error_)) {
+		// The registry is opt-in. A bad catalog must not stop the legacy game
+		// from loading; RegisterLua reports it when --ext-types=on requests the
+		// API.
+		types_.Reset();
+	}
 	return true;
 }
 
@@ -1142,6 +1314,8 @@ void GameData::Clear() {
 	town_names_.clear();
 	prices_.clear();
 	mod_items_.clear();
+	types_.Reset();
+	type_catalog_error_.clear();
 	loaded_ = false;
 }
 
@@ -1335,6 +1509,53 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 
 	WrapReadOnly(L, data_index);
 	lua_setfield(L, vangers_index, "data");
+
+	if (ext_types_enabled_) {
+		if (!types_.IsSealed()) {
+			lua_pop(L, 1); // vangers
+			if (error != nullptr) {
+				*error = type_catalog_error_.empty()
+					? "type registry is not sealed"
+					: type_catalog_error_;
+			}
+			return false;
+		}
+		lua_newtable(L);
+		const int types_index = lua_gettop(L);
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesGet, 1);
+		lua_setfield(L, types_index, "get");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesList, 1);
+		lua_setfield(L, types_index, "list");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesExists, 1);
+		lua_setfield(L, types_index, "exists");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesCount, 1);
+		lua_setfield(L, types_index, "count");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesLegacyId, 1);
+		lua_setfield(L, types_index, "legacy_id");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesSimHash, 1);
+		lua_setfield(L, types_index, "sim_hash");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesContentHash, 1);
+		lua_setfield(L, types_index, "content_hash");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesSealed, 1);
+		lua_setfield(L, types_index, "sealed");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaTypesCategories, 1);
+		lua_setfield(L, types_index, "categories");
+		WrapReadOnly(L, types_index);
+		lua_setfield(L, vangers_index, "types");
+	} else {
+		lua_pushnil(L);
+		lua_setfield(L, vangers_index, "types");
+	}
+
 	lua_pop(L, 1); // vangers
 	return true;
 }
