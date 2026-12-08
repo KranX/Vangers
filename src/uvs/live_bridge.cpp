@@ -470,6 +470,70 @@ bool StartSession() {
 
 } // namespace
 
+bool uvsLiveShopPriceLines(
+	const uvsLiveShopPriceData &data,
+	std::vector<uvsLiveUiLine> *lines
+) {
+	if (lines == nullptr) {
+		return false;
+	}
+	lines->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::String(data.mode),
+		DecisionValue::String(data.kind),
+		DecisionValue::Boolean(data.has_data),
+		DecisionValue::Boolean(data.has_params),
+		DecisionValue::Boolean(data.sell),
+		DecisionValue::Boolean(data.world_unable),
+		DecisionValue::Boolean(data.broken),
+		DecisionValue::String(data.name),
+		DecisionValue::Number(data.price),
+		DecisionValue::Number(data.sell_price),
+		DecisionValue::String(data.damage),
+		DecisionValue::String(data.load),
+		DecisionValue::String(data.shots),
+		DecisionValue::String(data.burst),
+		DecisionValue::String(data.energy_shield),
+		DecisionValue::String(data.restoring_speed),
+		DecisionValue::String(data.mechanic_armor),
+		DecisionValue::String(data.velocity),
+		DecisionValue::String(data.spiral_capacity),
+		DecisionValue::String(data.air_reserve),
+		DecisionValue::String(data.working_time),
+		DecisionValue::String(data.in_pack),
+	};
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.shop_price.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.empty() || results.size() % 2 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 2) {
+		if (results[index].kind != DecisionValueKind::String ||
+			results[index + 1].kind != DecisionValueKind::Boolean) {
+			lines->clear();
+			return false;
+		}
+		uvsLiveUiLine line;
+		line.text = std::move(results[index].text);
+		line.highlight = results[index + 1].boolean;
+		lines->push_back(std::move(line));
+	}
+	return !lines->empty();
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;

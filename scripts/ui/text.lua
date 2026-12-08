@@ -170,6 +170,21 @@ local en = {
 	["shop.buy"] = "Buy",
 	["shop.sell"] = "Sell",
 	["shop.leave"] = "Leave",
+	["shop.price"] = "Cost: ",
+	["shop.broken"] = "Broken...",
+	["shop.energy_shield"] = "Energy Shield:",
+	["shop.restoring_speed"] = "Restoring Speed:",
+	["shop.mechanic_armor"] = "Armor:",
+	["shop.velocity"] = "Velocity:",
+	["shop.spiral_capacity"] = "Spiral Capacity:",
+	["shop.air_reserve"] = "Air Reserve:",
+	["shop.damage"] = "Damage:",
+	["shop.load"] = "Load:",
+	["shop.shots"] = "Shots/Sec:",
+	["shop.burst"] = "Burst:",
+	["shop.working_time"] = "Working Time:",
+	["shop.seconds"] = "sec",
+	["shop.in_pack"] = "In Pack:",
 }
 
 local ru = {
@@ -333,6 +348,21 @@ local ru = {
 	["shop.buy"] = "Купить",
 	["shop.sell"] = "Продать",
 	["shop.leave"] = "Выйти",
+	["shop.price"] = "Цена: ",
+	["shop.broken"] = "Сломан...",
+	["shop.energy_shield"] = "Энергетический щит:",
+	["shop.restoring_speed"] = "Регенерация щита:",
+	["shop.mechanic_armor"] = "Броня:",
+	["shop.velocity"] = "Скорость:",
+	["shop.spiral_capacity"] = "Емкость Спирали:",
+	["shop.air_reserve"] = "Запас воздуха:",
+	["shop.damage"] = "Урон:",
+	["shop.load"] = "Емкость магазина:",
+	["shop.shots"] = "Выстрелов/Сек:",
+	["shop.burst"] = "Скорость вылета:",
+	["shop.working_time"] = "Ресурс:",
+	["shop.seconds"] = "сек",
+	["shop.in_pack"] = "В пакете:",
 }
 
 local catalogs = {

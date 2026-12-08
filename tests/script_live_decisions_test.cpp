@@ -116,6 +116,54 @@ int main() {
 		);
 	}
 
+	// The shop PricePanel keeps ActInt's InfoPanel but takes labels, row order
+	// and stat selection from ui/panels/shop_price.
+	std::vector<DecisionValue> price_lines;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.shop_price.decision",
+			{
+				DecisionValue::String("item"),
+				DecisionValue::String("weapon"),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(false),
+				DecisionValue::Boolean(false),
+				DecisionValue::Boolean(false),
+				DecisionValue::String("Gun"),
+				DecisionValue::Number(10),
+				DecisionValue::Number(5),
+				DecisionValue::String("1"),
+				DecisionValue::String("2"),
+				DecisionValue::String("3"),
+				DecisionValue::String("4"),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+				DecisionValue::String(""),
+			},
+			&price_lines,
+			&error
+		),
+		"shop price panel decision",
+		error
+	);
+	Check(
+		price_lines.size() == 12,
+		"shop price panel rows",
+		std::to_string(price_lines.size())
+	);
+	if (price_lines.size() == 12) {
+		Check(price_lines[0].text == "Gun", "shop price name", price_lines[0].text);
+		Check(price_lines[2].text == "Cost: 10 $", "shop price cost", price_lines[2].text);
+		Check(price_lines[4].text == "Damage: 1", "shop price damage", price_lines[4].text);
+		Check(price_lines[10].text == "Burst: 4", "shop price burst", price_lines[10].text);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

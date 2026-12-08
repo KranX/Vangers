@@ -68,4 +68,38 @@ struct uvsLiveUiLine {
 // call fails; the caller then keeps the original C++ lines.
 bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines);
 
+// Raw selected shop entry for the PricePanel formatter. `mode` is "mech" or
+// "item"; `kind` is "weapon", "device", "ammo" or "other". The stat strings
+// are the fixed-width pData fields copied by the caller.
+struct uvsLiveShopPriceData {
+	std::string mode;
+	std::string kind;
+	bool has_data = false;
+	bool has_params = false;
+	bool sell = false;
+	bool world_unable = false;
+	bool broken = false;
+	std::string name;
+	int price = 0;
+	int sell_price = 0;
+	std::string damage;
+	std::string load;
+	std::string shots;
+	std::string burst;
+	std::string energy_shield;
+	std::string restoring_speed;
+	std::string mechanic_armor;
+	std::string velocity;
+	std::string spiral_capacity;
+	std::string air_reserve;
+	std::string working_time;
+	std::string in_pack;
+};
+
+// Expands the shop PricePanel rows from ui/panels/shop_price.lua.
+bool uvsLiveShopPriceLines(
+	const uvsLiveShopPriceData &data,
+	std::vector<uvsLiveUiLine> *lines
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

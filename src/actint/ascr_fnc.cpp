@@ -6284,10 +6284,22 @@ void aciStealItem(int type) {
 	p1->uvsDataPtr = u;
 }
 
+static std::string ShopParamField(const char *data, int offset) {
+	if (data == nullptr) {
+		return {};
+	}
+	const char *field = data + offset * ACI_MAX_PRM_LEN;
+	std::size_t length = 0;
+	while (length < ACI_MAX_PRM_LEN && field[length] != '\0') {
+		++length;
+	}
+	return std::string(field, length);
+}
+
 void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) {
-	invItem *it;
-	invMatrix *m;
-	uvsActInt *u;
+	invItem *it = nullptr;
+	invMatrix *m = nullptr;
+	uvsActInt *u = nullptr;
 
 	int col = -1;
 
@@ -6296,14 +6308,82 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 	if (mode == MECHOS_MODE) {
 		m = (invMatrix *)p;
 		u = (uvsActInt *)m->uvsDataPtr;
+	} else {
+		it = (invItem *)p;
+		u = (uvsActInt *)it->uvsDataPtr;
+	}
+
+#ifdef VANGERS_SCRIPTING
+	// The row order, labels and stat selection live in ui/panels/shop_price.
+	// ActInt still draws the InfoPanel; the original C++ rows are the fallback.
+	uvsLiveShopPriceData data;
+	data.mode = mode == MECHOS_MODE ? "mech" : "item";
+	data.has_data = u != nullptr;
+	data.sell = sell_mode != 0;
+	data.world_unable = uvsCurrentWorldUnable != 0;
+	if (mode == MECHOS_MODE) {
+		data.kind = "mech";
+		data.broken = (m->flags & IM_NOT_COMPLETE) != 0;
+		if (m->mech_name != nullptr) {
+			data.name = vangers::settings::cp866_to_utf8(m->mech_name);
+		}
+		if (m->pData != nullptr) {
+			data.has_params = true;
+			data.energy_shield = ShopParamField(m->pData, ACI_MECHOS_ENERGY_SHIELD);
+			data.restoring_speed = ShopParamField(m->pData, ACI_MECHOS_RESTORING_SPEED);
+			data.mechanic_armor = ShopParamField(m->pData, ACI_MECHOS_MECHANIC_ARMOR);
+			data.velocity = ShopParamField(m->pData, ACI_MECHOS_VELOCITY);
+			data.spiral_capacity = ShopParamField(m->pData, ACI_MECHOS_SPIRAL_CAPACITY);
+			data.air_reserve = ShopParamField(m->pData, ACI_MECHOS_AIR_RESERVE);
+		}
+	} else {
+		if (it->ID_ptr.size()) {
+			data.name = vangers::settings::cp866_to_utf8(it->ID_ptr.c_str());
+		}
+		if (it->slotType == AS_WEAPON_SLOT || it->slotType == AS_TWEAPON_SLOT) {
+			data.kind = "weapon";
+		} else if (it->slotType == AS_DEVICE_SLOT) {
+			data.kind = "device";
+		} else {
+			data.kind = "ammo";
+		}
+		if (it->pData != nullptr) {
+			data.has_params = true;
+			if (data.kind == "weapon") {
+				data.damage = ShopParamField(it->pData, ACI_WEAPON_DAMAGE);
+				data.load = ShopParamField(it->pData, ACI_WEAPON_LOAD);
+				data.shots = ShopParamField(it->pData, ACI_WEAPON_SHOTS_SEC);
+				data.burst = ShopParamField(it->pData, ACI_WEAPON_RANGE);
+			} else if (data.kind == "device") {
+				data.working_time = ShopParamField(it->pData, ACI_DEVICE_WORKING_TIME);
+			} else {
+				data.damage = ShopParamField(it->pData, ACI_AMMO_DAMAGE);
+				data.in_pack = ShopParamField(it->pData, ACI_AMMO_IN_PACK);
+			}
+		}
+	}
+	if (u != nullptr) {
+		data.price = u->price;
+		data.sell_price = u->sell_price;
+	}
+	std::vector<uvsLiveUiLine> live_lines;
+	if (uvsLiveShopPriceLines(data, &live_lines)) {
+		const int highlight_color = aciCurColorScheme[FM_SELECT_COL];
+		for (const uvsLiveUiLine &line : live_lines) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+			ip->add_item(encoded.c_str(), -1, line.highlight ? highlight_color : col);
+		}
+		return;
+	}
+#endif
+
+	if (mode == MECHOS_MODE) {
 		if (m->mech_name)
 			ip->add_item(m->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
 
 		if (m->flags & IM_NOT_COMPLETE)
 			ip->add_item(aciSTR_BROKEN);
 	} else {
-		it = (invItem *)p;
-		u = (uvsActInt *)it->uvsDataPtr;
 		if (it->ID_ptr.size()) {
 			ip->add_item(it->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
 		}

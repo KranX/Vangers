@@ -140,6 +140,15 @@ and the layout only intercepts clicks that land on its buttons; empty space and
 item interactions stay with ActInt. While any legacy button event runs the
 resting layout bitmaps are skipped so the original animation stays visible.
 
+The shop PricePanel rows come from `scripts/ui/panels/shop_price.lua`; the
+labels live in the UI catalog (`shop.price`, `shop.energy_shield`,
+`shop.damage`, ...). C++ still supplies the selected mech/item values and
+ActInt still draws the `InfoPanel`, including the UTF-8→CP866 conversion. The
+module contains the original row order and conditions: name/broken marker,
+buy/sell cost, mech stats, weapon damage/load/shots/burst, device working time,
+ammo damage/in-pack, and the world-unavailable and sell-mode rules. The legacy
+C++ rows remain the fallback when live scripting is off or the Lua call fails.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -252,11 +261,12 @@ lets the normal loading/escave loop continue after the harness returns.
   save-slot list consume live layouts. The escave location page and the shop
   page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
   bitmap buttons and actions, but still draw them through the matching legacy
-  `iScreenObject` events/pixels. The shop's AVI, matrices, item lists and price
-  panels, the escave information panels, inventory, dialogs and results still
-  use legacy `iScreen`/`actint` drawing. The escave PARAMETERS overlay content
-  is already layout-driven but the surrounding function-menu chrome remains
-  legacy.
+  `iScreenObject` events/pixels. The shop's AVI, matrices and item lists, the
+  escave information panels, inventory, dialogs and results still use legacy
+  `iScreen`/`actint` drawing; the shop PricePanel rows are already formatted by
+  `ui/panels/shop_price.lua` but ActInt still draws the panel. The escave
+  PARAMETERS overlay content is already layout-driven but the surrounding
+  function-menu chrome remains legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded
