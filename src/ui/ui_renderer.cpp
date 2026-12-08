@@ -507,6 +507,59 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 	return true;
 }
 
+bool LayoutUiRenderer::StartResults(
+	std::string_view screen_name,
+	std::string *error
+) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting session is not running";
+		}
+		return false;
+	}
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		if (error != nullptr) {
+			*error = "results screen is not ready";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, screen_name, &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	results_screen_ = iScrDisp->curScr;
+	results_offset_ = results_screen_->ScreenOffs;
+	if (!HydrateResultsWidgets(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		results_screen_ = nullptr;
+		results_offset_ = 0;
+		return false;
+	}
+	// The original iscreen draws the results page and owns the row/back
+	// events. The layout only records the live structure, so it must not
+	// repaint over the native frame.
+	results_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+void LayoutUiRenderer::QuantResults(iScreen *current) {
+	if (!ResultsActive()) {
+		return;
+	}
+	if (current == nullptr || current != results_screen_) {
+		Stop();
+	}
+}
+
 bool LayoutUiRenderer::StartPause(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
@@ -1499,6 +1552,56 @@ bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 	return true;
 }
 
+bool LayoutUiRenderer::HydrateResultsWidgets(std::string *error) {
+	bool hydrated = false;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.legacy_object.empty()) {
+			continue;
+		}
+		auto *object = static_cast<iScreenObject *>(
+			results_screen_->get_object(widget.legacy_object.c_str())
+		);
+		if (object == nullptr) {
+			if (error != nullptr) {
+				*error = "results object not found: " + widget.legacy_object;
+			}
+			return false;
+		}
+		widget.x = object->PosX + results_offset_;
+		widget.y = object->PosY;
+		widget.w = object->SizeX;
+		widget.h = object->SizeY;
+		auto *element = static_cast<iScreenElement *>(object->ElementList->last);
+		if (element != nullptr && element->type == I_STRING_ELEM) {
+			auto *string = static_cast<iStringElement *>(element);
+			widget.font = string->font;
+			widget.space = string->space;
+			widget.terrain = element->terrainNum;
+			widget.level = element->null_level;
+			if (string->string != nullptr) {
+				widget.label = string->string;
+			}
+		} else if (element != nullptr && element->type == I_S_STRING_ELEM) {
+			auto *string = static_cast<iS_StringElement *>(element);
+			widget.font = string->font;
+			widget.space = string->space;
+			widget.terrain = element->terrainNum;
+			widget.level = element->null_level;
+			if (string->string != nullptr) {
+				widget.label = string->string;
+			}
+		}
+		hydrated = true;
+	}
+	if (!hydrated) {
+		if (error != nullptr) {
+			*error = "results layout has no legacy objects";
+		}
+		return false;
+	}
+	return true;
+}
+
 void LayoutUiRenderer::QuantEscave() {
 	if (!EscaveActive()) {
 		return;
@@ -1577,6 +1680,9 @@ void LayoutUiRenderer::Stop() {
 	escave_mode_ = false;
 	escave_screen_ = nullptr;
 	escave_offset_ = 0;
+	results_mode_ = false;
+	results_screen_ = nullptr;
+	results_offset_ = 0;
 	pause_mode_ = false;
 	pause_screen_ = nullptr;
 	pause_objects_.clear();

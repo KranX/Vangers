@@ -331,6 +331,7 @@ std::unique_ptr<vangers::ui::LayoutUiRenderer> shop_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> dialog_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> world_message_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> hud_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> results_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
@@ -493,6 +494,55 @@ void StopEscaveLayoutUI() {
 	}
 	if (dialog_layout_ui != nullptr && dialog_layout_ui->DialogActIntActive()) {
 		dialog_layout_ui->Stop();
+	}
+}
+
+iScreen *CurrentResultsScreen() {
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return nullptr;
+	}
+	iScreen *first =
+		(iScreen *)iScrDisp->get_object("MultiGame Results screen");
+	if (iScrDisp->curScr == first) {
+		return first;
+	}
+	iScreen *second =
+		(iScreen *)iScrDisp->get_object("MultiGame Results screen 2");
+	if (iScrDisp->curScr == second) {
+		return second;
+	}
+	return nullptr;
+}
+
+// The legacy results screen already draws itself and runs its row/back
+// events. The layout binding only records the live row geometry/actions; it
+// must not call Render() or consume input. Results only exist after a network
+// game, so this path intentionally has no live test fixture.
+void TickResultsLayoutUI() {
+	if (!uvsLiveUiRendererEnabled()) {
+		if (results_layout_ui && results_layout_ui->ResultsActive()) {
+			results_layout_ui->Stop();
+		}
+		return;
+	}
+	iScreen *current = CurrentResultsScreen();
+	if (results_layout_ui == nullptr) {
+		results_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (results_layout_ui->ResultsActive()) {
+		results_layout_ui->QuantResults(current);
+		if (results_layout_ui->ResultsActive()) {
+			return;
+		}
+	}
+	if (current == nullptr) {
+		return;
+	}
+	const char *layout_name =
+		current->ScreenOffs == 0 ? "results_chrome" : "results_detail";
+	std::string error;
+	if (!results_layout_ui->StartResults(layout_name, &error)) {
+		std::cerr << "results layout disabled: " << error << '\n';
 	}
 }
 
@@ -1755,7 +1805,13 @@ void MainMenuRTO::Init(int id) {
 	iSetResolution(iGetOptionValue(iSCREEN_RESOLUTION));
 #ifdef VANGERS_SCRIPTING
 	layout_ui.reset();
-	if (uvsLiveUiRendererEnabled()) {
+	if (results_layout_ui) {
+		results_layout_ui->Stop();
+	}
+	// A completed multiplayer game enters this RTO with the results screen
+	// already current. That page has its own binding; starting the main-menu
+	// layout here would paint the menu over the native results frame.
+	if (uvsLiveUiRendererEnabled() && CurrentResultsScreen() == nullptr) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 		iLayoutEscaveInputHook = LayoutEscaveInputHook;
 		std::string ui_error;
@@ -1803,6 +1859,15 @@ int MainMenuRTO::Quant(void) {
 	//	ShowImageRTO* p;
 
 	MainMenuSoundQuant();
+#ifdef VANGERS_SCRIPTING
+	TickResultsLayoutUI();
+	if (layout_ui && layout_ui->Active() && results_layout_ui &&
+		results_layout_ui->ResultsActive()) {
+		// The results screen is current: the legacy iscreen draws and handles
+		// it, so the main-menu layout must hand over instead of overlaying it.
+		layout_ui->Stop();
+	}
+#endif
 	if (flags & RTO_QUANT_FLAG) {
 #ifdef VANGERS_SCRIPTING
 		// Returning from a legacy sub-screen: the main screen is current again,
@@ -1886,6 +1951,10 @@ void MainMenuRTO::Finit(void) {
 	if (layout_ui) {
 		layout_ui->Stop();
 		layout_ui.reset();
+	}
+	if (results_layout_ui) {
+		results_layout_ui->Stop();
+		results_layout_ui.reset();
 	}
 #endif
 #ifdef ISCREEN

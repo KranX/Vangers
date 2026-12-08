@@ -94,6 +94,14 @@ class LayoutUiRenderer {
 		return active_ && hud_mode_;
 	}
 	void QuantHud();
+	// Binds the multiplayer results page ("MultiGame Results screen" or
+	// "... screen 2"). The native iscreen keeps drawing the columns and running
+	// the row/back events; the layout hydrates the live row geometry and text.
+	bool StartResults(std::string_view screen_name, std::string *error = nullptr);
+	bool ResultsActive() const noexcept {
+		return active_ && results_mode_;
+	}
+	void QuantResults(iScreen *current);
 	// Renders one pause frame and consumes its input. Returns true when the
 	// screen is finished; `command` is "resume" or "abort".
 	bool QuantPause(std::string *command);
@@ -153,6 +161,7 @@ class LayoutUiRenderer {
 	bool HydrateDialogActIntWidgets(std::string *error);
 	bool HydrateWorldMessageWidgets(std::string *error);
 	bool HydrateHudWidgets(std::string *error);
+	bool HydrateResultsWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -260,6 +269,9 @@ class LayoutUiRenderer {
 	bool world_message_mode_ = false;
 	std::map<std::string, aciPromptData *> world_prompts_;
 	bool hud_mode_ = false;
+	bool results_mode_ = false;
+	iScreen *results_screen_ = nullptr;
+	int results_offset_ = 0;
 	std::map<std::string, aIndData *> hud_indicators_;
 	std::map<std::string, fncMenu *> hud_menus_;
 	std::map<std::string, aButton *> hud_buttons_;

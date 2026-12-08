@@ -35,6 +35,8 @@ local screens = {
 	"dialog",
 	"quests",
 	"results",
+	"results_chrome",
+	"results_detail",
 }
 
 test("renderer models every layout with resolved text", function()

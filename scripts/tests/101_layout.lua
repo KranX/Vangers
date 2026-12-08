@@ -37,6 +37,8 @@ local screens = {
 	{ "ui/layouts/hud", {} },
 	{ "ui/layouts/quests", { accept = true, complete = true, close = true } },
 	{ "ui/layouts/results", { next = true, menu = true } },
+	{ "ui/layouts/results_chrome", { details = true, back = true } },
+	{ "ui/layouts/results_detail", { back = true } },
 }
 
 test("layout pipeline loads every headless screen", function()

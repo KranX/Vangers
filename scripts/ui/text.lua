@@ -164,6 +164,10 @@ local en = {
 	["results.summary"] = "Summary",
 	["results.continue"] = "Continue",
 	["results.menu"] = "Menu",
+	["results.place"] = "Place",
+	["results.player"] = "Player",
+	["results.rating"] = "Rating",
+	["results.back"] = "BACK",
 
 	["shop.title"] = "Shop",
 	["shop.goods"] = "Goods",
@@ -344,6 +348,10 @@ local ru = {
 	["results.summary"] = "Итоги",
 	["results.continue"] = "Продолжить",
 	["results.menu"] = "Меню",
+	["results.place"] = "Место",
+	["results.player"] = "Игрок",
+	["results.rating"] = "Рейтинг",
+	["results.back"] = "НАЗАД",
 
 	["shop.title"] = "Магазин",
 	["shop.goods"] = "Товары",

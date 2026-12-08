@@ -43,6 +43,8 @@ ui.screens = {
 	world_message = "world_message",
 	hud = "hud",
 	results = "results",
+	results_chrome = "results_chrome",
+	results_detail = "results_detail",
 	death = "death",
 	quit = "quit",
 }
