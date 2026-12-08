@@ -3,8 +3,13 @@
 #include "script/script_host.h"
 #include "script/type_registry.h"
 
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -198,6 +203,10 @@ int main() {
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
 	Check(packed.Types().Count(TypeCategory::Music) == 1, "pack music count");
+	Check(
+		packed.LoadedContentPacks() == std::vector<std::string>{"example"},
+		"loaded content packs are reported"
+	);
 	const TypeRecord *packed_beacon =
 		packed.Types().Find(TypeCategory::Object, "example:beacon");
 	Check(packed_beacon != nullptr, "find packed object");
@@ -225,6 +234,163 @@ int main() {
 		"content packs cannot load after seal"
 	);
 	Check(!error.empty(), "sealed pack error", error);
+
+	GameData dependency;
+	Check(dependency.LoadDirectory(directory, &error), "load dependency base data", error);
+	std::vector<std::string> dependency_warnings;
+	Check(
+		dependency.LoadContentPacks(
+			std::string(TEST_DATA_DIR) + "/type_packs/dependency/mods",
+			&dependency_warnings,
+			&error
+		),
+		"load dependency packs",
+		error
+	);
+	Check(dependency_warnings.empty(), "dependency packs load cleanly");
+	Check(
+		dependency.LoadedContentPacks() ==
+			std::vector<std::string>{"z_base", "a_dependent"},
+		"dependencies load before dependents"
+	);
+	Check(
+		dependency.Types().Find(TypeCategory::Object, "z_base:base") != nullptr,
+		"dependency type is registered"
+	);
+	Check(
+		dependency.Types().Find(TypeCategory::Object, "a_dependent:beacon") != nullptr,
+		"dependent type is registered"
+	);
+	Check(dependency.SealTypes(&error), "seal dependency types", error);
+
+	GameData broken;
+	Check(broken.LoadDirectory(directory, &error), "load broken base data", error);
+	std::vector<std::string> broken_warnings;
+	Check(
+		broken.LoadContentPacks(
+			std::string(TEST_DATA_DIR) + "/type_packs/broken/mods",
+			&broken_warnings,
+			&error
+		),
+		"broken packs do not fail startup",
+		error
+	);
+	auto has_warning = [&](const char *needle) {
+		return std::any_of(
+			broken_warnings.begin(),
+			broken_warnings.end(),
+			[&](const std::string &warning) {
+				return warning.find(needle) != std::string::npos;
+			}
+		);
+	};
+	Check(has_warning("unknown dependency not_there"), "missing dependency is reported");
+	Check(has_warning("dependency cycle"), "dependency cycle is reported");
+	Check(has_warning("dependency bad_pack failed"), "failed dependency is reported");
+	Check(has_warning("unknown capability telepathy"), "unknown capability is reported");
+	Check(
+		has_warning("capability object.spawn is not available"),
+		"unavailable capability is reported"
+	);
+	Check(has_warning("require the content capability"), "content capability is required");
+	Check(has_warning("dependency g_disabled is disabled"), "disabled dependency is reported");
+	Check(has_warning("requires API 999"), "unsupported API is reported");
+	Check(has_warning("unknown section widgets"), "unknown pack section is reported");
+	Check(has_warning("version is out of range"), "bad type version is reported");
+	Check(has_warning("j_bad_manifest"), "malformed manifest is reported");
+	Check(has_warning("name must match"), "manifest name mismatch is reported");
+	Check(
+		broken.Types().Count(TypeCategory::Object) == 1,
+		"only the valid broken pack loads"
+	);
+	Check(
+		broken.Types().Find(TypeCategory::Object, "m_ok:ok") != nullptr,
+		"unrelated pack still loads"
+	);
+	Check(
+		broken.LoadedContentPacks() == std::vector<std::string>{"m_ok"},
+		"only the valid broken pack is listed"
+	);
+
+	// Deterministic mutation smoke test: malformed packs must never throw or
+	// abort startup. Truncations and token replacements cover the TOML and
+	// schema boundaries without a separate fuzzing binary.
+	const std::filesystem::path fuzz_root =
+		std::filesystem::temp_directory_path() /
+		("vangers_type_fuzz_" +
+		 std::to_string(
+			 std::chrono::steady_clock::now().time_since_epoch().count()
+		 ));
+	const std::filesystem::path fuzz_mod = fuzz_root / "mods" / "fuzz";
+	const std::filesystem::path fuzz_pack = fuzz_mod / "content" / "types.toml";
+	std::error_code fuzz_ec;
+	std::filesystem::create_directories(fuzz_mod / "content", fuzz_ec);
+	Check(!fuzz_ec, "create fuzz pack directory", fuzz_ec.message());
+	if (!fuzz_ec) {
+		{
+			std::ofstream output(fuzz_mod / "mod.toml", std::ios::binary);
+			output << "name = \"fuzz\"\n"
+					  "capabilities = [\"content\"]\n"
+					  "content = [\"content/types.toml\"]\n";
+		}
+		const std::string valid_pack =
+			"[[objects]]\n"
+			"name = \"fuzz:beacon\"\n"
+			"version = 1\n";
+		std::vector<std::string> mutations = {
+			"",
+			std::string("\x00\x01\xff", 3),
+			"[[objects]]\n",
+			"[[objects]]\nname =\n",
+			"[[objects]]\nname = 1\n",
+			"[[objects]]\nname = \"\"\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\nversion = -1\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\nversion = 99999999999999999999\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\nlegacy_id = 0\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\nversion = \"one\"\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\n"
+			"[[objects]]\nname = \"fuzz:beacon\"\n",
+			"[[unknown]]\nname = \"fuzz:beacon\"\n",
+			"api_version = 0\n[[objects]]\nname = \"fuzz:beacon\"\n",
+			"api_version = 999\n[[objects]]\nname = \"fuzz:beacon\"\n",
+			"[[music]]\nname = \"fuzz:theme\"\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\n# " +
+				std::string(2048, 'x') + "\n",
+		};
+		for (std::size_t cut = 0; cut < valid_pack.size(); cut += 5) {
+			mutations.push_back(valid_pack.substr(0, cut));
+		}
+		mutations.push_back(
+			valid_pack + "[[objects]]\nname = \"fuzz:beacon\"\n"
+		);
+
+		std::size_t fuzz_failures = 0;
+		for (std::size_t index = 0; index < mutations.size(); ++index) {
+			std::ofstream output(fuzz_pack, std::ios::binary | std::ios::trunc);
+			output.write(
+				mutations[index].data(),
+				static_cast<std::streamsize>(mutations[index].size())
+			);
+			output.close();
+
+			GameData fuzz;
+			std::string fuzz_error;
+			if (!fuzz.LoadDirectory(directory, &fuzz_error)) {
+				++fuzz_failures;
+				continue;
+			}
+			std::vector<std::string> fuzz_warnings;
+			if (!fuzz.LoadContentPacks(
+					(fuzz_root / "mods").string(),
+					&fuzz_warnings,
+					&fuzz_error
+				)) {
+				++fuzz_failures;
+			}
+		}
+		Check(fuzz_failures == 0, "mutated packs never abort startup");
+		std::filesystem::remove_all(fuzz_root, fuzz_ec);
+	}
 
 	data.SetExtTypesEnabled(true);
 	ScriptEngine engine;

@@ -1,0 +1,4 @@
+name = "e_unavailable_capability"
+entry = "mods/e_unavailable_capability/init.lua"
+capabilities = ["content", "object.spawn"]
+content = ["content/types.toml"]

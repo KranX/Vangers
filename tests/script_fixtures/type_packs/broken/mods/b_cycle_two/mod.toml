@@ -1,0 +1,5 @@
+name = "b_cycle_two"
+entry = "mods/b_cycle_two/init.lua"
+depends = ["b_cycle_one"]
+capabilities = ["content"]
+content = ["content/types.toml"]

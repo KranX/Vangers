@@ -115,6 +115,11 @@ class GameData {
 	const std::vector<std::string> &ContentPackWarnings() const noexcept {
 		return content_pack_warnings_;
 	}
+	// Names of content packs whose types loaded successfully, in dependency
+	// order. Packs without a `content` array are not listed.
+	const std::vector<std::string> &LoadedContentPacks() const noexcept {
+		return loaded_content_packs_;
+	}
 
 	// Opt-in publication of the sealed base type catalog as vangers.types.
 	// The default is off until the extensible-type phases are accepted.
@@ -187,6 +192,7 @@ class GameData {
 	TypeRegistry types_;
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;
+	std::vector<std::string> loaded_content_packs_;
 	bool ext_types_enabled_ = false;
 	bool loaded_ = false;
 };

@@ -47,8 +47,9 @@ name; it never exposes `uvs*` pointers.
 sealed base type catalog as read-only `vangers.types`. It currently covers
 items, mechs, worlds, towns, passages and bunches; startup TOML packs under
 `mods/<name>/mod.toml` `content` entries and Lua `vangers.content.register`
-type sections are loaded before `SealTypes`, and a bad pack is skipped with
-warnings. The remaining EXT categories and scripted
+type sections are loaded before `SealTypes`. Packs load in `depends` order and
+must declare the `content` capability; a bad pack is skipped with warnings while
+unrelated packs continue. The remaining EXT categories and scripted
 drivers are planned. The registry is metadata only and never changes the legacy
 loaders or simulation.
 

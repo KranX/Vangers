@@ -1,3 +1,4 @@
 name = "example"
 entry = "mods/example/init.lua"
+capabilities = ["content"]
 content = ["content/types.toml"]

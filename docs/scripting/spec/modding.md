@@ -66,8 +66,18 @@ entry = "mods/example/init.lua" # path relative to the trusted script root
 api = 1                          # optional, defaults to 1
 enabled = true                   # optional, defaults to true
 depends = ["shared"]             # optional deterministic load order
+capabilities = ["content"]       # required to register startup types
 content = ["content/types.toml"] # optional startup type packs
 ```
+
+`capabilities` defaults to the read-only set. The current host grants `content`,
+`rules`, `events` and `timers`; `object.spawn` and `audio` are recognised but are
+not available yet, so a pack requesting them is skipped. Content packs require
+the `content` capability.
+
+Packs load in deterministic dependency order: a pack whose dependency is
+missing, disabled or failed is skipped with a warning, while unrelated packs
+still load.
 
 Startup type packs are loaded by `GameData::LoadContentPacks` before the
 registry is sealed. A malformed pack is skipped with a warning and never leaves
@@ -84,9 +94,9 @@ driver = "scripted_static"
 name = "example:theme"
 ```
 
-The current Phase 2 loader validates names, versions, sections, path traversal
-and duplicate/legacy-id claims. Lua content packs can use the same pending
-registry before sealing:
+The current Phase 2 loader validates names, versions, sections, path traversal,
+manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content
+packs can use the same pending registry before sealing:
 
 ```lua
 assert(vangers.content.register({

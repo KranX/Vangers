@@ -838,12 +838,66 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 	return true;
 }
 
+namespace {
+
+struct ContentPackManifest {
+	std::string name;
+	std::filesystem::path directory;
+	std::vector<std::string> dependencies;
+	std::vector<std::string> capabilities;
+	std::vector<std::string> content_paths;
+	bool enabled = true;
+	bool valid = true;
+};
+
+bool KnownContentCapability(std::string_view capability) {
+	return capability == "content" || capability == "rules" ||
+		capability == "events" || capability == "timers" ||
+		capability == "object.spawn" || capability == "audio";
+}
+
+bool SupportedContentCapability(std::string_view capability) {
+	return capability == "content" || capability == "rules" ||
+		capability == "events" || capability == "timers";
+}
+
+bool ReadContentStringList(
+	const toml::table &table,
+	const char *field,
+	std::vector<std::string> *values,
+	std::string *error
+) {
+	const auto entry = table.find(field);
+	if (entry == table.end()) {
+		return true;
+	}
+	if (!entry->second.is_array()) {
+		*error = std::string(field) + " must be an array";
+		return false;
+	}
+	for (const toml::value &value : entry->second.as_array()) {
+		if (!value.is_string() || value.as_string().empty()) {
+			*error = std::string(field) + " entries must be non-empty strings";
+			return false;
+		}
+		if (std::find(values->begin(), values->end(), value.as_string()) != values->end()) {
+			*error = "duplicate " + std::string(field) + " entry " + value.as_string();
+			return false;
+		}
+		values->push_back(value.as_string());
+	}
+	return true;
+}
+
+} // namespace
+
 bool GameData::LoadContentPacks(
 	const std::string &mods_directory,
 	std::vector<std::string> *warnings,
 	std::string *error
 ) {
 	content_pack_warnings_.clear();
+	loaded_content_packs_.clear();
 	if (warnings != nullptr) {
 		warnings->clear();
 	}
@@ -905,87 +959,176 @@ bool GameData::LoadContentPacks(
 		}
 	);
 
+	// First pass: parse and validate every manifest. Failed manifests stay in
+	// the list so dependents can report that their dependency failed instead of
+	// silently ignoring it.
+	std::vector<ContentPackManifest> manifests;
 	for (const std::filesystem::path &directory : directories) {
-		const std::filesystem::path manifest = directory / "mod.toml";
-		if (!std::filesystem::is_regular_file(manifest, ec)) {
+		const std::filesystem::path manifest_path = directory / "mod.toml";
+		if (!std::filesystem::is_regular_file(manifest_path, ec)) {
 			continue;
 		}
+		const std::string directory_name = directory.filename().generic_string();
+
 		toml::value document;
 		try {
-			document = toml::parse(manifest.string());
+			document = toml::parse(manifest_path.string());
 		} catch (const std::exception &exception) {
 			add_warning(
-				"type pack " + manifest.generic_string() + ": " + exception.what()
+				"type pack " + manifest_path.generic_string() + ": " + exception.what()
 			);
 			continue;
 		}
 		if (!document.is_table()) {
-			add_warning("type pack " + manifest.generic_string() + ": expected a table");
+			add_warning("type pack " + manifest_path.generic_string() + ": expected a table");
 			continue;
 		}
 		const toml::table &table = document.as_table();
+
+		ContentPackManifest manifest;
+		manifest.name = directory_name;
+		manifest.directory = directory;
+
 		const auto name_entry = table.find("name");
-		const std::string directory_name = directory.filename().generic_string();
 		if (name_entry == table.end() || !name_entry->second.is_string() ||
 			name_entry->second.as_string() != directory_name) {
 			add_warning(
-				"type pack " + manifest.generic_string() + ": name must match " +
+				"type pack " + manifest_path.generic_string() + ": name must match " +
 				directory_name
 			);
 			continue;
 		}
-		const std::string mod_name = name_entry->second.as_string();
+
+		bool manifest_ok = true;
 		const auto enabled_entry = table.find("enabled");
 		if (enabled_entry != table.end()) {
 			if (!enabled_entry->second.is_boolean()) {
-				add_warning("type pack " + mod_name + ": enabled must be a boolean");
-				continue;
+				add_warning("type pack " + manifest.name + ": enabled must be a boolean");
+				manifest_ok = false;
+			} else {
+				manifest.enabled = enabled_entry->second.as_boolean();
 			}
-			if (!enabled_entry->second.as_boolean()) {
-				continue;
-			}
-		}
-		const auto content_entry = table.find("content");
-		if (content_entry == table.end()) {
-			continue;
-		}
-		if (!content_entry->second.is_array()) {
-			add_warning("type pack " + mod_name + ": content must be an array");
-			continue;
 		}
 
-		std::vector<std::string> content_paths;
-		bool manifest_ok = true;
-		for (const toml::value &value : content_entry->second.as_array()) {
-			if (!value.is_string() || value.as_string().empty()) {
-				add_warning("type pack " + mod_name + ": content paths must be strings");
+		std::string field_error;
+		if (!ReadContentStringList(table, "depends", &manifest.dependencies, &field_error)) {
+			add_warning("type pack " + manifest.name + ": " + field_error);
+			manifest_ok = false;
+		}
+		if (!ReadContentStringList(
+				table,
+				"capabilities",
+				&manifest.capabilities,
+				&field_error
+			)) {
+			add_warning("type pack " + manifest.name + ": " + field_error);
+			manifest_ok = false;
+		}
+
+		const auto api_entry = table.find("api");
+		if (api_entry != table.end()) {
+			if (!api_entry->second.is_integer()) {
+				add_warning("type pack " + manifest.name + ": api must be an integer");
 				manifest_ok = false;
-				break;
+			} else {
+				const std::int64_t api_value = api_entry->second.as_integer();
+				if (api_value < 1 || api_value > ScriptEngine::kApiVersion) {
+					add_warning(
+						"type pack " + manifest.name + " requires API " +
+						std::to_string(api_value) + ", host has " +
+						std::to_string(ScriptEngine::kApiVersion)
+					);
+					manifest_ok = false;
+				}
 			}
-			if (!SafeRelativeContentPath(value.as_string())) {
+		}
+
+		const auto content_entry = table.find("content");
+		if (content_entry != table.end()) {
+			if (!content_entry->second.is_array()) {
+				add_warning("type pack " + manifest.name + ": content must be an array");
+				manifest_ok = false;
+			} else {
+				for (const toml::value &value : content_entry->second.as_array()) {
+					if (!value.is_string() || value.as_string().empty()) {
+						add_warning(
+							"type pack " + manifest.name + ": content paths must be strings"
+						);
+						manifest_ok = false;
+						break;
+					}
+					if (!SafeRelativeContentPath(value.as_string())) {
+						add_warning(
+							"type pack " + manifest.name + ": unsafe content path " +
+							value.as_string()
+						);
+						manifest_ok = false;
+						break;
+					}
+					if (std::find(
+							manifest.content_paths.begin(),
+							manifest.content_paths.end(),
+							value.as_string()
+						) != manifest.content_paths.end()) {
+						add_warning(
+							"type pack " + manifest.name + ": duplicate content path " +
+							value.as_string()
+						);
+						manifest_ok = false;
+						break;
+					}
+					manifest.content_paths.push_back(value.as_string());
+				}
+			}
+		}
+
+		if (manifest_ok && manifest.enabled) {
+			bool has_content_capability = false;
+			for (const std::string &capability : manifest.capabilities) {
+				if (capability == "content") {
+					has_content_capability = true;
+				}
+				if (!KnownContentCapability(capability)) {
+					add_warning(
+						"type pack " + manifest.name + ": unknown capability " + capability
+					);
+					manifest_ok = false;
+					break;
+				}
+				if (!SupportedContentCapability(capability)) {
+					add_warning(
+						"type pack " + manifest.name + ": capability " + capability +
+						" is not available in this host"
+					);
+					manifest_ok = false;
+					break;
+				}
+			}
+			if (manifest_ok && !manifest.content_paths.empty() && !has_content_capability) {
 				add_warning(
-					"type pack " + mod_name + ": unsafe content path " + value.as_string()
+					"type pack " + manifest.name +
+					": content packs require the content capability"
 				);
 				manifest_ok = false;
-				break;
 			}
-			content_paths.push_back(value.as_string());
-		}
-		if (!manifest_ok) {
-			continue;
 		}
 
+		manifest.valid = manifest_ok;
+		manifests.push_back(std::move(manifest));
+	}
+
+	// Loads all content files of one manifest through a candidate registry so a
+	// failed pack never leaves partial types behind.
+	auto load_pack = [&](const ContentPackManifest &manifest) {
 		TypeRegistry candidate = types_;
-		bool pack_ok = true;
-		for (const std::string &relative : content_paths) {
-			const std::filesystem::path pack_path = directory / relative;
+		for (const std::string &relative : manifest.content_paths) {
+			const std::filesystem::path pack_path = manifest.directory / relative;
 			if (!std::filesystem::is_regular_file(pack_path, ec)) {
 				add_warning(
-					"type pack " + mod_name + ": missing content file " +
+					"type pack " + manifest.name + ": missing content file " +
 					pack_path.generic_string()
 				);
-				pack_ok = false;
-				break;
+				return false;
 			}
 			toml::value pack_document;
 			try {
@@ -994,15 +1137,13 @@ bool GameData::LoadContentPacks(
 				add_warning(
 					"type pack " + pack_path.generic_string() + ": " + exception.what()
 				);
-				pack_ok = false;
-				break;
+				return false;
 			}
 			if (!pack_document.is_table()) {
 				add_warning(
 					"type pack " + pack_path.generic_string() + ": expected a table"
 				);
-				pack_ok = false;
-				break;
+				return false;
 			}
 			for (const auto &section : pack_document.as_table()) {
 				if (section.first == "api_version") {
@@ -1013,8 +1154,7 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() +
 							": unsupported api_version"
 						);
-						pack_ok = false;
-						break;
+						return false;
 					}
 					continue;
 				}
@@ -1024,16 +1164,14 @@ bool GameData::LoadContentPacks(
 						"type pack " + pack_path.generic_string() + ": unknown section " +
 						section.first
 					);
-					pack_ok = false;
-					break;
+					return false;
 				}
 				if (!section.second.is_array()) {
 					add_warning(
 						"type pack " + pack_path.generic_string() + ": section " +
 						section.first + " must be an array"
 					);
-					pack_ok = false;
-					break;
+					return false;
 				}
 				for (const toml::value &entry : section.second.as_array()) {
 					if (!entry.is_table()) {
@@ -1041,8 +1179,7 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() +
 							": type entries must be tables"
 						);
-						pack_ok = false;
-						break;
+						return false;
 					}
 					const toml::table &fields = entry.as_table();
 					const auto type_name = fields.find("name");
@@ -1052,13 +1189,12 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() +
 							": type name must be a non-empty string"
 						);
-						pack_ok = false;
-						break;
+						return false;
 					}
 					TypeRecord record;
 					record.category = category;
 					record.name = type_name->second.as_string();
-					record.source_mod = mod_name;
+					record.source_mod = manifest.name;
 					const auto version_entry = fields.find("version");
 					if (version_entry != fields.end()) {
 						if (!version_entry->second.is_integer()) {
@@ -1066,8 +1202,7 @@ bool GameData::LoadContentPacks(
 								"type pack " + pack_path.generic_string() +
 								": version must be an integer"
 							);
-							pack_ok = false;
-							break;
+							return false;
 						}
 						const std::int64_t version = version_entry->second.as_integer();
 						if (version < 1 || version > 0xffffffffll) {
@@ -1075,8 +1210,7 @@ bool GameData::LoadContentPacks(
 								"type pack " + pack_path.generic_string() +
 								": version is out of range"
 							);
-							pack_ok = false;
-							break;
+							return false;
 						}
 						record.version = static_cast<std::uint32_t>(version);
 					}
@@ -1085,8 +1219,7 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() +
 							": mods cannot claim legacy_id"
 						);
-						pack_ok = false;
-						break;
+						return false;
 					}
 					std::string register_error;
 					if (!candidate.Register(record, &register_error)) {
@@ -1094,20 +1227,115 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() + ": " +
 							register_error
 						);
-						pack_ok = false;
-						break;
+						return false;
 					}
 				}
-				if (!pack_ok) {
-					break;
-				}
-			}
-			if (!pack_ok) {
-				break;
 			}
 		}
-		if (pack_ok) {
-			types_ = std::move(candidate);
+		types_ = std::move(candidate);
+		if (!manifest.content_paths.empty()) {
+			loaded_content_packs_.push_back(manifest.name);
+		}
+		return true;
+	};
+
+	std::unordered_map<std::string, std::size_t> index_by_name;
+	for (std::size_t i = 0; i < manifests.size(); ++i) {
+		const auto inserted = index_by_name.emplace(manifests[i].name, i);
+		if (!inserted.second) {
+			add_warning("type pack " + manifests[i].name + ": duplicate mod name");
+			manifests[i].valid = false;
+		}
+	}
+
+	// Second pass: deterministic dependency order. Dependencies load before
+	// dependents; missing, disabled or failed dependencies disable the
+	// dependent pack while unrelated packs keep loading. Cycles are reported
+	// once per cycle and fail every member.
+	std::vector<int> visit_state(manifests.size(), 0);
+	std::vector<bool> pack_ok(manifests.size(), false);
+	std::vector<std::size_t> stack;
+	std::vector<std::string> reported_cycles;
+	auto visit = [&](auto &&self, std::size_t index) -> void {
+		if (visit_state[index] == 2) {
+			return;
+		}
+		if (visit_state[index] == 1) {
+			const auto start = std::find(stack.begin(), stack.end(), index);
+			std::vector<std::string> members;
+			for (auto it = start; it != stack.end(); ++it) {
+				members.push_back(manifests[*it].name);
+			}
+			std::sort(members.begin(), members.end());
+			std::string cycle_key;
+			for (const std::string &member : members) {
+				cycle_key += member;
+				cycle_key += '\n';
+			}
+			if (std::find(
+					reported_cycles.begin(),
+					reported_cycles.end(),
+					cycle_key
+				) == reported_cycles.end()) {
+				reported_cycles.push_back(cycle_key);
+				std::string message =
+					"type pack " + manifests[index].name + ": dependency cycle: ";
+				for (auto it = start; it != stack.end(); ++it) {
+					message += manifests[*it].name;
+					message += " -> ";
+				}
+				message += manifests[index].name;
+				add_warning(std::move(message));
+			}
+			pack_ok[index] = false;
+			return;
+		}
+
+		const ContentPackManifest &manifest = manifests[index];
+		if (!manifest.enabled || !manifest.valid) {
+			visit_state[index] = 2;
+			return;
+		}
+		visit_state[index] = 1;
+		stack.push_back(index);
+		bool dependencies_ok = true;
+		for (const std::string &dependency : manifest.dependencies) {
+			const auto found = index_by_name.find(dependency);
+			if (found == index_by_name.end()) {
+				add_warning(
+					"type pack " + manifest.name + ": unknown dependency " + dependency
+				);
+				dependencies_ok = false;
+				continue;
+			}
+			const std::size_t dependency_index = found->second;
+			if (!manifests[dependency_index].enabled) {
+				add_warning(
+					"type pack " + manifest.name + ": dependency " + dependency +
+					" is disabled"
+				);
+				dependencies_ok = false;
+				continue;
+			}
+			self(self, dependency_index);
+			if (!pack_ok[dependency_index]) {
+				add_warning(
+					"type pack " + manifest.name + ": dependency " + dependency +
+					" failed"
+				);
+				dependencies_ok = false;
+			}
+		}
+		stack.pop_back();
+		visit_state[index] = 2;
+		if (!dependencies_ok) {
+			return;
+		}
+		pack_ok[index] = load_pack(manifest);
+	};
+	for (std::size_t i = 0; i < manifests.size(); ++i) {
+		if (manifests[i].enabled) {
+			visit(visit, i);
 		}
 	}
 	return true;
