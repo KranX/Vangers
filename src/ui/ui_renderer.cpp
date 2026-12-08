@@ -13,6 +13,7 @@
 #include "iscreen/ivmap.h"
 #include "script/live_session.h"
 #include "settings/text_encoding.h"
+#include "sound/hsound.h"
 #include "uvs/live_bridge.h"
 
 #include <algorithm>
@@ -24,6 +25,8 @@
 #include <utility>
 
 void put_map(int x, int y, int sx, int sy);
+extern int iMouseX;
+extern int iMouseY;
 void iPutStr(
 	int x,
 	int y,
@@ -122,6 +125,85 @@ int LegacyAlignX(const std::string &align) {
 		return ALIGN_R;
 	}
 	return 0;
+}
+
+// Only widgets that can receive input participate in hit testing. Legacy
+// labels/panels/text blocks have no events, so they must not block the
+// selectable row underneath them.
+bool IsInteractiveWidget(const script::UiWidgetModel &widget) {
+	return widget.kind == "button" || widget.kind == "list" ||
+		widget.kind == "slider" || widget.kind == "key" ||
+		widget.kind == "image" || widget.kind == "input";
+}
+
+// The main-menu bugs are global legacy objects. Only these decorative objects
+// are allowed to consume a click before the layout widgets; other global
+// objects belong to the legacy screen and must not steal layout input.
+bool DecorativeObjectAt(iScreenDispatcher *dispatcher, int x, int y) {
+	if (dispatcher == nullptr || dispatcher->ObjHeap == nullptr) {
+		return false;
+	}
+	iScreenObject *object = (iScreenObject *)dispatcher->ObjHeap->last;
+	while (object != nullptr) {
+		if (object->ID_ptr.rfind("Bug", 0) == 0 && object->CheckXY(x, y)) {
+			return true;
+		}
+		object = (iScreenObject *)object->prev;
+	}
+	return false;
+}
+
+// The original iscreen object size is the rendered string width and font
+// height, not the nominal layout box. Expand small boxes to the measured text
+// so hover/click work over the whole word (and keep wider layout boxes, which
+// the option pages use as comfortable targets).
+bool TextWidgetRect(
+	const script::UiWidgetModel &widget,
+	int *x,
+	int *y,
+	int *w,
+	int *h
+) {
+	if (widget.kind != "button" && widget.kind != "key" && widget.kind != "label") {
+		return false;
+	}
+	if (widget.label.empty()) {
+		return false;
+	}
+	const int font = widget.font >= 0 && widget.font < 8 ? widget.font : 1;
+	const int space = widget.space >= 0 ? widget.space : 5;
+	const auto measure = [font, space](const std::string &text) {
+		return iStrLen(
+			reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())),
+			font,
+			space
+		);
+	};
+	int span = std::max(widget.w, measure(widget.label));
+	if (!widget.alt_label.empty()) {
+		span = std::max(span, measure(widget.alt_label));
+	}
+	int left = widget.x + widget.align_offs;
+	if (widget.align == "center") {
+		left = widget.x + (widget.w - span) / 2 + widget.align_offs;
+	} else if (widget.align == "right") {
+		left = widget.x + widget.w - span + widget.align_offs;
+	}
+	const int font_height =
+		HFntTable != nullptr && HFntTable[font] != nullptr ? HFntTable[font]->SizeY : widget.h;
+	*x = left;
+	*y = widget.y;
+	*w = span;
+	*h = std::max(widget.h, font_height);
+	// A few pixels of slack keep the engraved edge of the glyphs clickable.
+	// The horizontal slack also covers the cursor hotspot and glyph overhang.
+	constexpr int kHitPaddingX = 16;
+	constexpr int kHitPaddingY = 4;
+	*x -= kHitPaddingX;
+	*y -= kHitPaddingY;
+	*w += kHitPaddingX * 2;
+	*h += kHitPaddingY * 2;
+	return true;
 }
 
 // Mirrors EV_SMOOTH_OBJECT: integer SmoothTime plus one level per step.
@@ -250,6 +332,14 @@ bool LayoutUiRenderer::Start(std::string *error) {
 		return false;
 	}
 	engine_ = &session->Engine();
+	// The layout screens are authored in the 800x600 iscreen space with no
+	// screen offset. A stale offset from a legacy sub-screen used to shift the
+	// whole menu horizontally after returning.
+	iScreenOffs = 0;
+	iScreenOffsDelta = 0;
+	if (iScrDisp != nullptr && iScrDisp->ActiveEv != nullptr) {
+		iScrDisp->end_event();
+	}
 	// The catalog is bilingual; pick the same language the legacy iscreen
 	// strings use before the first screen resolves its labels. An older mod
 	// renderer without set_language keeps the English defaults instead of
@@ -350,6 +440,8 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	LoadSliders();
 	BuildLegacyWidgets();
 	button_scales_.clear();
+	press_id_.clear();
+	press_action_.clear();
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		// Only legacy selectable objects rest engraved; non-selectable toggles
 		// (graphics/sound) always render at full height.
@@ -417,13 +509,28 @@ void LayoutUiRenderer::SetFocus(std::string id) {
 		return;
 	}
 	focused_ = std::move(id);
+	PlaySelectSound();
 }
 
 void LayoutUiRenderer::AdvanceAnimations() {
+	// Global menu decorations (bugs/logos) still use the legacy event system.
+	// Advance their active event here; Render redraws the objects afterwards.
+	if (iScrDisp != nullptr && iScrDisp->curScr != nullptr) {
+		iScrDisp->EventQuant();
+	}
 	// The legacy menu changes height scale over CHANGE_OBJ_TIME (~7 frames).
 	// Selectable text rests at I_UNSELECT_SCALE (-255) and rises to 256.
 	constexpr int kStep = 73;
+	std::string pending_action;
 	for (auto &entry : button_scales_) {
+		if (!press_id_.empty() && entry.first == press_id_) {
+			if (entry.second > press_target_) {
+				entry.second = std::max(press_target_, entry.second - press_step_);
+			} else if (entry.second < press_target_) {
+				entry.second = std::min(press_target_, entry.second + press_step_);
+			}
+			continue;
+		}
 		const int target = entry.first == focused_ ? 256 : -255;
 		if (entry.second < target) {
 			entry.second = std::min(target, entry.second + kStep);
@@ -431,10 +538,19 @@ void LayoutUiRenderer::AdvanceAnimations() {
 			entry.second = std::max(target, entry.second - kStep);
 		}
 	}
+	if (!press_id_.empty()) {
+		const auto pressed = button_scales_.find(press_id_);
+		if (pressed == button_scales_.end() || pressed->second == press_target_) {
+			if (pending_action.empty()) {
+				pending_action = press_action_;
+			}
+			press_id_.clear();
+			press_action_.clear();
+		}
+	}
 	// Credit logos run the original scale_obj/smooth_obj/rise_obj sequence:
 	// seven frames down to -200 and seven back to 256, then the page opens.
 	// A right click only pulses SmoothLevel 3 -> 0 like the legacy event.
-	std::string pending_action;
 	for (auto &state : legacy_widgets_) {
 		iScreenObject *object = state->object.get();
 		if (object == nullptr) {
@@ -491,11 +607,15 @@ const script::UiWidgetModel *LayoutUiRenderer::FocusedWidget() const {
 const script::UiWidgetModel *LayoutUiRenderer::HitTest(int x, int y) const {
 	const script::UiWidgetModel *hit = nullptr;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (!widget.visible) {
+		if (!widget.visible || !IsInteractiveWidget(widget)) {
 			continue;
 		}
-		if (x >= widget.x && y >= widget.y && x < widget.x + widget.w &&
-			y < widget.y + widget.h) {
+		int left = widget.x;
+		int top = widget.y;
+		int width = widget.w;
+		int height = widget.h;
+		TextWidgetRect(widget, &left, &top, &width, &height);
+		if (x >= left && y >= top && x < left + width && y < top + height) {
 			hit = &widget;
 		}
 	}
@@ -524,16 +644,42 @@ void LayoutUiRenderer::PollInput() {
 	if (iScrDisp == nullptr) {
 		return;
 	}
+	if (iScrDisp->ActiveEv != nullptr) {
+		// A decorative global object is playing its legacy event; do not start
+		// a layout action until it ends.
+		iScrDisp->flags &= ~(MS_LEFT_PRESS | MS_RIGHT_PRESS);
+		return;
+	}
 	if ((iScrDisp->flags & MS_MOVED) != 0) {
 		iScrDisp->flags &= ~MS_MOVED;
 		Hover(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
 	if ((iScrDisp->flags & MS_LEFT_PRESS) != 0) {
 		iScrDisp->flags &= ~MS_LEFT_PRESS;
+		if (screen_.name == "main_menu" &&
+			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
+			iScreenOffs = 0;
+			iMouseX = XGR_MouseObj.PosX;
+			iMouseY = XGR_MouseObj.PosY;
+			iScrDisp->CheckScanCode(-1);
+			if (iScrDisp->ActiveEv != nullptr) {
+				return;
+			}
+		}
 		HandleClick(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
 	if ((iScrDisp->flags & MS_RIGHT_PRESS) != 0) {
 		iScrDisp->flags &= ~MS_RIGHT_PRESS;
+		if (screen_.name == "main_menu" &&
+			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
+			iScreenOffs = 0;
+			iMouseX = XGR_MouseObj.PosX;
+			iMouseY = XGR_MouseObj.PosY;
+			iScrDisp->CheckScanCode(-2);
+			if (iScrDisp->ActiveEv != nullptr) {
+				return;
+			}
+		}
 		HandleRightClick(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
 	if (XGR_MouseObj.PosZ != last_wheel_) {
@@ -696,11 +842,20 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 		// The original pages only react on their own objects.
 		return;
 	}
-	if (screen_.name == "main_menu") {
-		UpdatePendingCommand("quit");
-	} else {
-		ActivateAction("back", script::UiActionPayload{});
+	if (widget != nullptr && widget->kind == "button" && !widget->action.empty() &&
+		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
+			focus_order_.end()) {
+		// Legacy right click selected the clicked row and ran its hide event
+		// before the screen change.
+		SetFocus(widget->id);
+		BeginPress(*widget, 0, 32);
+		return;
 	}
+	if (screen_.name == "main_menu") {
+		// The legacy Main Screen has no empty-space right-click event.
+		return;
+	}
+	ActivateAction("back", script::UiActionPayload{});
 }
 
 void LayoutUiRenderer::HandleClick(int x, int y) {
@@ -737,6 +892,12 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 				ActivateWidget(*widget);
 			}
 		}
+		return;
+	}
+	if (widget->kind == "button" && !widget->action.empty() &&
+		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
+			focus_order_.end()) {
+		BeginPress(*widget, I_UNSELECT_SCALE, 73);
 		return;
 	}
 	ActivateWidget(*widget);
@@ -797,6 +958,7 @@ void LayoutUiRenderer::ActivateSlider(
 }
 
 void LayoutUiRenderer::BeginKeyCapture(const script::UiWidgetModel &widget) {
+	PlaySelectSound();
 	capturing_ = true;
 	capture_id_ = widget.id;
 	capture_control_ = widget.control;
@@ -834,6 +996,7 @@ void LayoutUiRenderer::DeleteBinding(const script::UiWidgetModel &widget) {
 	if (widget.control <= 0 || widget.control >= iKEY_MAX_ID) {
 		return;
 	}
+	PlaySelectSound();
 	iResetControlCode(widget.control, widget.control_slot);
 	if (capturing_ && capture_id_ == widget.id) {
 		capturing_ = false;
@@ -844,6 +1007,29 @@ void LayoutUiRenderer::DeleteBinding(const script::UiWidgetModel &widget) {
 	iInitControlObjects();
 	RefreshKeyLabels();
 	DecorateLabels();
+}
+
+void LayoutUiRenderer::BeginPress(
+	const script::UiWidgetModel &widget,
+	int target,
+	int step
+) {
+	if (widget.action.empty()) {
+		return;
+	}
+	const auto scale = button_scales_.find(widget.id);
+	if (scale == button_scales_.end()) {
+		return;
+	}
+	// A click on a resting row still gets a press: start from the raised
+	// height instead of leaving it engraved at -255.
+	if (scale->second < 0) {
+		scale->second = 256;
+	}
+	press_id_ = widget.id;
+	press_action_ = widget.action;
+	press_target_ = target;
+	press_step_ = std::max(1, step);
 }
 
 void LayoutUiRenderer::RefreshKeyLabels() {
@@ -873,6 +1059,7 @@ void LayoutUiRenderer::ActivateAction(
 	if (engine_ == nullptr) {
 		return;
 	}
+	PlaySelectSound();
 	script::UiActionResult result;
 	std::string error;
 	if (!script::ActivateUiAction(*engine_, screen_.name, action, payload, &result, &error)) {
@@ -1151,6 +1338,7 @@ void LayoutUiRenderer::StartLegacyAnimation(
 		if (state->phase != 0) {
 			return;
 		}
+		PlaySelectSound();
 		iScreenObject *object = state->object.get();
 		if (smooth_only) {
 			StartLegacySmooth(object, 3, 5);
@@ -1284,7 +1472,11 @@ void LayoutUiRenderer::ChangeListSelection(int delta) {
 		return;
 	}
 	const int count = static_cast<int>(slots_.size());
+	const int previous = list_index_;
 	list_index_ = std::max(0, std::min(count - 1, list_index_ + delta));
+	if (list_index_ != previous) {
+		PlaySelectSound();
+	}
 }
 
 void LayoutUiRenderer::UpdatePendingCommand(std::string command) {
@@ -1572,6 +1764,8 @@ void LayoutUiRenderer::Render() {
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
 	// the first operation means Lua/TOML only place widgets over the existing
 	// C++ renderer; they never replace the terrain rendering itself.
+	iScreenOffs = 0;
+	iScreenOffsDelta = 0;
 	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
 
 	// Global objects (logos/animated overlays) belong to the legacy renderer,
@@ -1846,11 +2040,35 @@ void LayoutUiRenderer::HoverForTest(int x, int y) {
 }
 
 void LayoutUiRenderer::ClickForTest(int x, int y) {
-	HandleClick(WindowX(x), WindowY(y));
+	const int window_x = WindowX(x);
+	const int window_y = WindowY(y);
+	if (screen_.name == "main_menu" && iScrDisp != nullptr &&
+		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
+		iScreenOffs = 0;
+		iMouseX = window_x;
+		iMouseY = window_y;
+		iScrDisp->CheckScanCode(-1);
+		if (iScrDisp->ActiveEv != nullptr) {
+			return;
+		}
+	}
+	HandleClick(window_x, window_y);
 }
 
 void LayoutUiRenderer::RightClickForTest(int x, int y) {
-	HandleRightClick(WindowX(x), WindowY(y));
+	const int window_x = WindowX(x);
+	const int window_y = WindowY(y);
+	if (screen_.name == "main_menu" && iScrDisp != nullptr &&
+		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
+		iScreenOffs = 0;
+		iMouseX = window_x;
+		iMouseY = window_y;
+		iScrDisp->CheckScanCode(-2);
+		if (iScrDisp->ActiveEv != nullptr) {
+			return;
+		}
+	}
+	HandleRightClick(window_x, window_y);
 }
 
 void LayoutUiRenderer::KeyForTest(int scancode) {
@@ -1861,6 +2079,17 @@ void LayoutUiRenderer::FrameForTest() {
 	Render();
 }
 
+void LayoutUiRenderer::SetTestMode(bool enabled) {
+	test_mode_ = enabled;
+}
+
+void LayoutUiRenderer::PlaySelectSound() {
+	if (test_mode_) {
+		return;
+	}
+	SOUND_SELECT();
+}
+
 std::string LayoutUiRenderer::DumpForTest() const {
 	std::ostringstream out;
 	out << "screen=" << screen_.name << '\n';
@@ -1869,6 +2098,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	out << "status=" << status_ << '\n';
 	out << "command=" << pending_command_ << '\n';
 	out << "capture=" << (capturing_ ? capture_id_ : "") << '\n';
+	out << "press=" << press_id_ << ",target=" << press_target_ << '\n';
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int space = widget.space >= 0 ? widget.space : 5;
@@ -1930,6 +2160,17 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			out << "reader=" << state->id << ",text=" << state->text_index
 				<< ",page=" << state->page << ",lines=" << state->lines.size()
 				<< '\n';
+		}
+	}
+	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
+		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
+		while (object != nullptr) {
+			if (object->ID_ptr.rfind("Bug", 0) == 0) {
+				out << "global=" << object->ID_ptr << ',' << object->PosX << ','
+					<< object->PosY << ",scale=" << object->curHeightScale
+					<< ",smooth=" << object->SmoothLevel << '\n';
+			}
+			object = (iScreenObject *)object->prev;
 		}
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {

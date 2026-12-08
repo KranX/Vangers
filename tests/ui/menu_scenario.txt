@@ -8,12 +8,17 @@ wait 8
 dump ${OUT}/main_menu_focus.txt
 hover 100 110
 dump ${OUT}/main_menu_hover.txt
+hover 300 65
+dump ${OUT}/main_menu_hover_word.txt
 click 320 180
-wait 1
+wait 3
+dump ${OUT}/main_menu_press.txt
+screenshot ${OUT}/main_menu_press.bmp
+wait 6
 screenshot ${OUT}/options.bmp
 dump ${OUT}/options.txt
 click 400 155
-wait 1
+wait 8
 screenshot ${OUT}/graphics.bmp
 dump ${OUT}/graphics.txt
 click 650 70
@@ -153,6 +158,18 @@ screenshot ${OUT}/load_menu.bmp
 dump ${OUT}/load_menu.txt
 activate back
 wait 1
+rclick 320 180
+wait 3
+screenshot ${OUT}/main_menu_rclick.bmp
+wait 8
+screenshot ${OUT}/options_rclick.bmp
+activate back
+wait 1
+click 80 430
+wait 3
+dump ${OUT}/main_menu_bug.txt
+wait 16
+dump ${OUT}/main_menu_bug_done.txt
 activate new_game
 wait 2
 screenshot ${OUT}/intro.bmp

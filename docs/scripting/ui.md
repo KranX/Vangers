@@ -30,6 +30,16 @@ visually identical to the old one while its geometry and named actions come
 from TOML/Lua. Selectable buttons rest at the legacy `I_UNSELECT_SCALE` (-255)
 and animate to 256 over seven frames when focused, matching the old
 `low_obj`/`rise_obj` height-scale change; labels always stay at full height.
+Focus changes play the original `SOUND_SELECT` effect. A left click lowers the
+focused row over `PRESS_OBJ_TIME` (seven frames) before running its action,
+and a right click selects the row, hides it over eight frames and then runs the
+action. Hit testing uses the measured terrain-text width and font height,
+ignores non-interactive labels, and keeps wider layout boxes as click targets.
+The menu also routes clicks on the legacy global bug objects through
+`iScreenDispatcher`; `EventQuant` advances their original scale/smooth events,
+and layout input waits until the decoration finishes. Layout screens force
+`iScreenOffs`/`iScreenOffsDelta` to zero so a stale legacy screen offset cannot
+shift the menu horizontally.
 
 `Options screen II`, the graphics options, the sound options and the save-slot
 list are also layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
@@ -162,7 +172,12 @@ The scenario is line based:
 deterministic `savegame` fixture and a deterministic `settings.toml` against
 `vangers/bin`, runs the scenario in English and Russian (`-russian`), and
 compares the main-menu/options/graphics/sound/controls/credits/intro/load-menu
-BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The scenario
+BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. It hovers
+the lower half of NEW GAME to prove the measured text hit box, captures the
+mid-press frame (`main_menu_press`) and right-clicks Options to check the hide
+animation and activation (`main_menu_rclick`, `options_rclick`); it clicks the
+legacy Bug00 global object and checks its scale animation/restore dumps. The
+scenario
 also opens the controls category menu, walks all five binding pages, rebinds W,
 clears it with a right click and restores defaults, checking the dumped key
 labels and that every label/key fits its column. It then opens the credits hub,
@@ -186,17 +201,19 @@ resource directory is present.
   results and the multiplayer screens still use legacy `iScreen`/`actint`
   drawing; the escave PARAMETERS overlay content is already layout-driven but
   the surrounding escave menu/chrome remains legacy.
-- Layout screens switch immediately; the legacy ten-frame `move2screen` slide
-  is not animated, including the credit page transitions.
+- Layout screens change instantly after the press/hide animation; the legacy
+  ten-frame `move2screen` slide itself is not animated, including the credit
+  page transitions.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.
 - A viewport slider jumps to the clicked step but does not animate its bar over
   `VOLUME_CHANGE_TIME` and does not track a held drag. Trigger labels swap
   immediately instead of running the legacy ten-frame state scale.
-- Right-click acts on ported trigger/slider pages; the original selectable
-  menus use right-click to jump to and activate the clicked item, which is
-  still approximated by the back/quit fallback.
+- Right-click on empty main-menu space does nothing, as in the original; other
+  screens still use the back fallback for empty-space right clicks.
+- Decorative global-object input is routed only for the menu `Bug*` objects;
+  other legacy global objects keep their drawing but are not layout targets.
 - Key capture blinks the appended underscore every eight frames instead of
   following the legacy text-input frame flag, and it only edits the two mixed
   keyboard/gamepad slots that the original controls screen exposed.

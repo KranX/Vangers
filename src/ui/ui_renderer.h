@@ -59,6 +59,7 @@ class LayoutUiRenderer {
 	void RightClickForTest(int x, int y);
 	void KeyForTest(int scancode);
 	void FrameForTest();
+	void SetTestMode(bool enabled);
 	std::string DumpForTest() const;
 
   private:
@@ -93,6 +94,7 @@ class LayoutUiRenderer {
 	void BeginKeyCapture(const script::UiWidgetModel &widget);
 	void AssignCapturedKey(int scancode);
 	void DeleteBinding(const script::UiWidgetModel &widget);
+	void BeginPress(const script::UiWidgetModel &widget, int target, int step);
 	void RefreshKeyLabels();
 	bool IsControlsMenu() const;
 	bool IsControlsPage() const;
@@ -116,6 +118,7 @@ class LayoutUiRenderer {
 	int WindowY(int value) const;
 	void SetStatus(std::string message);
 	void UpdatePendingCommand(std::string command);
+	void PlaySelectSound();
 
 	script::ScriptEngine *engine_ = nullptr;
 	script::UiScreenModel screen_;
@@ -140,7 +143,12 @@ class LayoutUiRenderer {
 	int load_slot_ = -1;
 	int last_wheel_ = 0;
 	bool active_ = false;
+	bool test_mode_ = false;
 	std::map<std::string, int> button_scales_;
+	std::string press_id_;
+	std::string press_action_;
+	int press_target_ = 0;
+	int press_step_ = 73;
 	std::map<std::string, std::unique_ptr<SliderState>> sliders_;
 	std::vector<std::unique_ptr<LegacyWidgetState>> legacy_widgets_;
 	std::vector<unsigned char> background_heights_;

@@ -226,6 +226,7 @@ bool UiTestHarness::Enabled() const {
 }
 
 bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
+	renderer.SetTestMode(true);
 	const std::string scenario = ScenarioPath();
 	std::ifstream stream(scenario, std::ios::binary);
 	if (!stream) {

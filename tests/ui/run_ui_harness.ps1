@@ -109,7 +109,7 @@ function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
 function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-        'main_menu_hover.txt', 'options.bmp', 'options.txt',
+        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
         'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
         'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
@@ -141,6 +141,11 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $main = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu.txt'))
     $focus = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_focus.txt'))
     $hover = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover.txt'))
+    $hoverWord =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_hover_word.txt'))
+    $bug = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug.txt'))
+    $bugDone =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug_done.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
     $graphics = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics.txt'))
     $graphicsToggle =
@@ -230,6 +235,18 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
     if (-not (Test-ContainsAscii $hover 'focus=load_game')) {
         throw "hover did not focus load_game ($mode)"
+    }
+    if (-not (Test-ContainsAscii $hoverWord 'focus=new_game')) {
+        throw "hover did not focus the lower half of new_game ($mode)"
+    }
+    if (-not (Test-ContainsAscii $bug 'global=Bug00')) {
+        throw "decorative bug click ($mode) did not hit the legacy object"
+    }
+    if ((Get-BytesHash $bug) -eq (Get-BytesHash $bugDone)) {
+        throw "decorative bug click ($mode) did not animate"
+    }
+    if (-not (Test-ContainsAscii $bugDone 'global=Bug00,40,402,scale=256')) {
+        throw "decorative bug click ($mode) did not restore"
     }
     if (-not (Test-ContainsAscii $options 'screen=options')) {
         throw "options dump ($mode) is missing its screen"
@@ -471,7 +488,7 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
 
     Add-Type -AssemblyName System.Drawing
     foreach ($name in @(
-        'main_menu.bmp', 'options.bmp', 'graphics.bmp', 'sound.bmp',
+        'main_menu.bmp', 'main_menu_press.bmp', 'options.bmp', 'graphics.bmp', 'sound.bmp',
         'sound_volume.bmp', 'controls_menu.bmp', 'controls_movement.bmp',
         'controls_utility.bmp', 'credits.bmp', 'credits0.bmp', 'credits1.bmp',
         'credits2.bmp', 'credits3.bmp', 'credits5.bmp', 'credits6.bmp',
@@ -599,7 +616,7 @@ try {
 foreach ($mode in $modes) {
     $modeOut = Join-Path $Out $mode
     foreach ($name in @(
-        'main_menu', 'options', 'graphics', 'sound', 'sound_volume',
+        'main_menu', 'main_menu_press', 'main_menu_rclick', 'options', 'options_rclick', 'graphics', 'sound', 'sound_volume',
         'controls_menu', 'controls_movement', 'controls_utility',
         'credits', 'credits0', 'credits1', 'credits2', 'credits3',
         'credits5', 'credits6', 'credits8', 'intro', 'intro_next',
