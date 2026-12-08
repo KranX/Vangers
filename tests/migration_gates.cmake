@@ -25,10 +25,11 @@ foreach(FILE ${CHANGED_FILES})
 		message(FATAL_ERROR "GATE-03: legacy gameplay script changed after the freeze: ${FILE}")
 	endif()
 	# Reviewed rule-binding seams: world-generation/rule wiring and the live
-	# command sink are bindings, not new gameplay logic. actint UI panels only
-	# delegate their rows to Lua while the legacy widgets keep rendering. The
-	# iscreen input hook only lets the escave layout forward mouse events to the
-	# existing objects; it does not add gameplay state or rendering.
+	# command sink are bindings, not new gameplay logic. actint.cpp/ascr_fnc.cpp
+	# UI panels only delegate their rows to Lua while the legacy widgets keep
+	# rendering. The iscreen input hook only lets the escave layout forward mouse
+	# events to the existing objects; it does not add gameplay state or
+	# rendering.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -36,6 +37,7 @@ foreach(FILE ${CHANGED_FILES})
 		"src/iscreen/iscreen.cpp"
 		"src/iscreen/iscreen.h"
 		"src/actint/ascr_fnc.cpp"
+		"src/actint/actint.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"

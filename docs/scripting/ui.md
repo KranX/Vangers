@@ -171,13 +171,33 @@ the escave sell price (or the original `Cost: UNDEFINED` fallback). C++ still
 supplies the item comments and the already formatted load text, keeps the
 `AS_ISCREEN` and world-unavailable gates, and ActInt still draws the panel with
 the legacy CP866 conversion. The original rows remain the scripting-off
-fallback.
+fallback. The two inventory pickup buttons keep their legacy art and hit
+testing, while their item/weapon on-off action comes from
+`scripts/ui/panels/inventory_pickup.lua`.
+
+The escave dialog answer menu content comes from
+`scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
+zero-based answer rows and the optional postfix menu. C++ still walks the
+dialog engine and keeps the legacy `fncMenuSet`; ActInt still wraps the spoken
+phrase in the `InfoPanel` and draws the menu. Phrase text and answers make the
+CP866→UTF-8→CP866 round-trip, and the legacy menu construction remains the
+fallback when live scripting is off or the Lua call fails.
+
+The game and shop time InfoPanel uses `scripts/ui/panels/time_info.lua`: the
+`Day`/`День` label and the fixed-width `%3d hh:mm:ss` row. C++ still supplies
+the current day/time and keeps the original combined border/select color for
+the time row; ActInt still draws the panel. The legacy `ConTimer` formatting
+remains the fallback.
 
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
 | --- | --- |
 | `multiplayer` | `Multiplayer screen` |
+
+Multiplayer and its per-player results screens stay out of scope with the
+network work. The headless `results` model is not a single-player screen: the
+single-player ending still uses the legacy game-over text sequence.
 
 Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
 the original art and behavior until the corresponding layout is migrated.
@@ -286,11 +306,12 @@ lets the normal loading/escave loop continue after the harness returns.
   page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
   bitmap buttons and actions, but still draw them through the matching legacy
   `iScreenObject` events/pixels. The shop's AVI, matrices and item list chrome,
-  the escave information panels, inventory matrix/buttons/counters, dialogs and
-  results still use legacy `iScreen`/`actint` drawing; the shop list content,
-  PricePanel/right InfoPanel rows and the inventory item InfoPanel rows are
-  already selected/formatted by
-  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`
+  the escave information panels, inventory matrix/button art/counters and the
+  dialog phrase rendering still use legacy `iScreen`/`actint` drawing; the shop
+  list content, PricePanel/right InfoPanel rows, inventory item InfoPanel rows,
+  inventory pickup actions, dialog answer menu content and time InfoPanel rows
+  are already selected/formatted by
+  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`/`inventory_pickup.lua`/`dialog_answers.lua`/`time_info.lua`
   but ActInt still draws the menus and panels. The escave PARAMETERS overlay
   content is already layout-driven but the surrounding function-menu chrome
   remains legacy.

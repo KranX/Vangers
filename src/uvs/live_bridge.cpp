@@ -1,5 +1,6 @@
 // Keep _ROAD_ and the uvsTarget layout identical to univang.cpp/mechos.cpp.
 #include "../global.h"
+#include "lang.h"
 
 #include "live_bridge.h"
 
@@ -7,6 +8,7 @@
 #include "../core/scripting_config.h"
 #include "../script/live_save.h"
 #include "../script/live_session.h"
+#include "../script/ui_model.h"
 #include "../units/live_intents.h"
 
 #include <cstdlib>
@@ -689,12 +691,147 @@ bool uvsLiveInventoryInfoLines(
 	return true;
 }
 
+bool uvsLiveDialogMenuRows(
+	bool has_prefix,
+	const std::string &prefix,
+	const std::vector<std::string> &answers,
+	bool has_postfix,
+	const std::string &postfix,
+	std::vector<uvsLiveDialogMenuRow> *rows
+) {
+	if (rows == nullptr) {
+		return false;
+	}
+	rows->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::Boolean(has_prefix),
+		DecisionValue::String(prefix),
+		DecisionValue::Number(static_cast<double>(answers.size())),
+		DecisionValue::Boolean(has_postfix),
+		DecisionValue::String(postfix),
+	};
+	arguments.reserve(arguments.size() + answers.size());
+	for (const std::string &answer : answers) {
+		arguments.push_back(DecisionValue::String(answer));
+	}
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.dialog_answers.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.empty() || results.size() % 3 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 3) {
+		if (results[index].kind != DecisionValueKind::Number ||
+			results[index + 1].kind != DecisionValueKind::String ||
+			results[index + 2].kind != DecisionValueKind::Number) {
+			rows->clear();
+			return false;
+		}
+		uvsLiveDialogMenuRow row;
+		row.kind = results[index].AsInt();
+		row.text = std::move(results[index + 1].text);
+		row.code = results[index + 2].AsInt();
+		rows->push_back(std::move(row));
+	}
+	return true;
+}
+
+bool uvsLiveInventoryPickup(const std::string &kind, bool current, bool *enabled) {
+	if (enabled == nullptr) {
+		return false;
+	}
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::String(kind),
+		DecisionValue::Boolean(current),
+	};
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.inventory_pickup.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.size() != 1 || results[0].kind != DecisionValueKind::Boolean) {
+		return false;
+	}
+	*enabled = results[0].boolean;
+	return true;
+}
+
+bool uvsLiveTimePanelLines(
+	int day,
+	int hour,
+	int minute,
+	int second,
+	std::string *label,
+	std::string *time_text
+) {
+	if (label == nullptr || time_text == nullptr) {
+		return false;
+	}
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::Number(day),
+		DecisionValue::Number(hour),
+		DecisionValue::Number(minute),
+		DecisionValue::Number(second),
+	};
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.time_info.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.size() != 2 || results[0].kind != DecisionValueKind::String ||
+		results[1].kind != DecisionValueKind::String) {
+		return false;
+	}
+	*label = std::move(results[0].text);
+	*time_text = std::move(results[1].text);
+	return true;
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;
 	}
 	if (session == nullptr && !StartSession()) {
 		return false;
+	}
+	if (session != nullptr) {
+		// Keep the Lua UI catalog in sync with the legacy language even when
+		// the layout renderer is disabled or has not opened a screen yet.
+		const char *language = lang() == RUSSIAN ? "ru" : "en";
+		std::string language_error;
+		vangers::script::SelectUiLanguage(session->Engine(), language, &language_error);
 	}
 	return session != nullptr;
 }

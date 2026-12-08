@@ -143,6 +143,7 @@ local en = {
 	["inventory.drop"] = "Drop",
 	["inventory.use"] = "Use",
 	["inventory.back"] = "Back",
+	["time.day"] = "Day",
 
 	["parameters.title"] = "Parameters",
 	["parameters.luck"] = "LUCK",
@@ -322,6 +323,7 @@ local ru = {
 	["inventory.drop"] = "Выбросить",
 	["inventory.use"] = "Использовать",
 	["inventory.back"] = "Назад",
+	["time.day"] = "День",
 
 	["parameters.title"] = "Параметры",
 	["parameters.luck"] = "УДАЧА",

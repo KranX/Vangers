@@ -204,6 +204,18 @@ name = "ui/panels/inventory_info"
 domains = ["ui"]
 
 [[modules]]
+name = "ui/panels/dialog_answers"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/inventory_pickup"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/time_info"
+domains = ["ui"]
+
+[[modules]]
 name = "ui/screen"
 domains = ["ui"]
 

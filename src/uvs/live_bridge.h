@@ -155,4 +155,37 @@ bool uvsLiveInventoryInfoLines(
 	std::vector<uvsLiveUiLine> *lines
 );
 
+// One row of the legacy dialog answer menu set. `kind` is 0 for the optional
+// prefix menu, 1 for the answer menu and 2 for the optional postfix menu; the
+// answer codes are the original zero-based indices. Text is UTF-8.
+struct uvsLiveDialogMenuRow {
+	int kind = 0;
+	std::string text;
+	int code = 0;
+};
+
+bool uvsLiveDialogMenuRows(
+	bool has_prefix,
+	const std::string &prefix,
+	const std::vector<std::string> &answers,
+	bool has_postfix,
+	const std::string &postfix,
+	std::vector<uvsLiveDialogMenuRow> *rows
+);
+
+// Returns the new state of the inventory pickup toggle. `kind` is "items" or
+// "weapons".
+bool uvsLiveInventoryPickup(const std::string &kind, bool current, bool *enabled);
+
+// Returns the two rows of the game time InfoPanel. Text is UTF-8; the caller
+// keeps the legacy special color for the time row.
+bool uvsLiveTimePanelLines(
+	int day,
+	int hour,
+	int minute,
+	int second,
+	std::string *label,
+	std::string *time_text
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

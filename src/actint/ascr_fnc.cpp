@@ -2521,8 +2521,6 @@ void aciSetTimePanel(void) {
 	if (!iPl)
 		return;
 
-	ConTimer.sTime.init();
-
 	if (NetworkON) {
 		GetNetworkGameTime(d, h, m, s);
 	} else {
@@ -2531,6 +2529,25 @@ void aciSetTimePanel(void) {
 		m = ConTimer.min;
 		s = ConTimer.sec;
 	}
+
+	const int col =
+		(aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
+
+#ifdef VANGERS_SCRIPTING
+	std::string live_label, live_time;
+	if (uvsLiveTimePanelLines(d, h, m, s, &live_label, &live_time)) {
+		const std::string label = vangers::settings::utf8_to_cp866(live_label);
+		const std::string time_text = vangers::settings::utf8_to_cp866(live_time);
+		iPl->free_list();
+		iPl->add_item(label.c_str());
+		iPl->add_item(time_text.c_str(), -1, col);
+		if (aScrDisp->flags & AS_ISCREEN)
+			iPl->set_redraw();
+		return;
+	}
+#endif
+
+	ConTimer.sTime.init();
 
 	if (d < 100)
 		ConTimer.sTime < " ";
@@ -2552,9 +2569,7 @@ void aciSetTimePanel(void) {
 
 	iPl->free_list();
 	iPl->add_item(aciSTR_DAY);
-	iPl->add_item(
-		p, -1, (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL]
-	);
+	iPl->add_item(p, -1, col);
 
 	if (aScrDisp->flags & AS_ISCREEN)
 		iPl->set_redraw();
@@ -4171,7 +4186,6 @@ int aciGetCurMatrixPrice(void) {
 }
 
 void aciBuildQuestList(void) {
-	int cd = 0;
 	char *p;
 	if (!aScrDisp->qMenu)
 		return;
@@ -4186,64 +4200,87 @@ void aciBuildQuestList(void) {
 	if (!p)
 		return;
 
-	aScrDisp->qMenu->finit();
-	aScrDisp->qMenu->init();
+	bool has_prefix = false, has_postfix = false;
+	std::string prefix_text, postfix_text;
+	std::vector<std::string> answers;
 
 	p = dgD->getQprefix();
 	if (p) {
-		m = new fncMenu;
-		m->flags |= FM_RANGE_FONT;
-		itm = aScrDisp->alloc_menu_item();
-		itm->init_name(p);
-		itm->fnc_code = 0;
-
-		itm->font = ACI_PHRASE_FONT;
-		itm->space = 1;
-
-		itm->init();
-		m->add_item(itm);
-
-		aScrDisp->qMenu->add(m);
+		has_prefix = true;
+		prefix_text = p;
 	}
 
 	p = dgD->findQfirst();
-	if (p) {
-		m = new fncMenu;
-		m->flags |= FM_RANGE_FONT;
-		while (p) {
-			itm = aScrDisp->alloc_menu_item();
-			itm->init_name(p);
-			itm->fnc_code = cd;
-
-			itm->font = ACI_PHRASE_FONT;
-			itm->space = 1;
-
-			itm->init();
-			m->add_item(itm);
-
-			cd++;
-
-			p = dgD->findQnext();
-		}
-		aScrDisp->qMenu->add(m, 1);
+	while (p) {
+		answers.push_back(p);
+		p = dgD->findQnext();
 	}
 
 	p = dgD->getQpostfix();
 	if (p) {
+		has_postfix = true;
+		postfix_text = p;
+	}
+
+	aScrDisp->qMenu->finit();
+	aScrDisp->qMenu->init();
+
+#ifdef VANGERS_SCRIPTING
+	std::vector<uvsLiveDialogMenuRow> live_rows;
+	if (uvsLiveDialogMenuRows(
+			has_prefix, prefix_text, answers, has_postfix, postfix_text, &live_rows
+		)) {
+		int current_kind = -1;
+		m = nullptr;
+		for (const uvsLiveDialogMenuRow &row : live_rows) {
+			if (row.kind != current_kind) {
+				if (m != nullptr)
+					aScrDisp->qMenu->add(m, current_kind == 1 ? 1 : 0);
+				m = new fncMenu;
+				m->flags |= FM_RANGE_FONT;
+				current_kind = row.kind;
+			}
+			const std::string encoded = vangers::settings::utf8_to_cp866(row.text);
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(encoded.c_str());
+			itm->fnc_code = row.code;
+			itm->font = ACI_PHRASE_FONT;
+			itm->space = 1;
+			itm->init();
+			m->add_item(itm);
+		}
+		if (m != nullptr)
+			aScrDisp->qMenu->add(m, current_kind == 1 ? 1 : 0);
+		aScrDisp->qMenu->init_redraw();
+		aScrDisp->qMenu->build();
+		aScrDisp->qMenu->set_redraw();
+		return;
+	}
+#endif
+
+	auto add_group = [&](int kind, const std::vector<std::string> &texts) {
+		if (texts.empty())
+			return;
 		m = new fncMenu;
 		m->flags |= FM_RANGE_FONT;
-		itm = aScrDisp->alloc_menu_item();
-		itm->init_name(p);
-		itm->fnc_code = 0;
+		for (std::size_t index = 0; index < texts.size(); ++index) {
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(texts[index].c_str());
+			itm->fnc_code = kind == 1 ? static_cast<int>(index) : 0;
+			itm->font = ACI_PHRASE_FONT;
+			itm->space = 1;
+			itm->init();
+			m->add_item(itm);
+		}
+		aScrDisp->qMenu->add(m, kind == 1 ? 1 : 0);
+	};
+	if (has_prefix)
+		add_group(0, {prefix_text});
+	if (!answers.empty())
+		add_group(1, answers);
+	if (has_postfix)
+		add_group(2, {postfix_text});
 
-		itm->font = ACI_PHRASE_FONT;
-		itm->space = 1;
-
-		itm->init();
-		m->add_item(itm);
-
-		aScrDisp->qMenu->add(m);
-	}
 	aScrDisp->qMenu->init_redraw();
 	aScrDisp->qMenu->build();
 	aScrDisp->qMenu->set_redraw();

@@ -5407,12 +5407,28 @@ void actIntDispatcher::EventQuant(void) {
 			aciBuyItem();
 			aciInitShopAvi();
 			break;
-		case EV_SET_ITM_PICKUP:
+		case EV_SET_ITM_PICKUP: {
+#ifdef VANGERS_SCRIPTING
+			bool enabled = false;
+			if (uvsLiveInventoryPickup("items", aciPickupItems != 0, &enabled)) {
+				aciPickupItems = enabled ? 1 : 0;
+				break;
+			}
+#endif
 			aciPickupItems ^= 1;
 			break;
-		case EV_SET_WPN_PICKUP:
+		}
+		case EV_SET_WPN_PICKUP: {
+#ifdef VANGERS_SCRIPTING
+			bool enabled = false;
+			if (uvsLiveInventoryPickup("weapons", aciPickupDevices != 0, &enabled)) {
+				aciPickupDevices = enabled ? 1 : 0;
+				break;
+			}
+#endif
 			aciPickupDevices ^= 1;
 			break;
+		}
 		case EV_ACTIVATE_SHOP_MENU:
 			aciInitShopList();
 			break;

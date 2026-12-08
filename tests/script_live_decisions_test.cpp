@@ -274,6 +274,85 @@ int main() {
 		);
 	}
 
+	// The dialog answer menu keeps the legacy fncMenuSet; its three groups and
+	// zero-based answer codes come from ui/panels/dialog_answers.
+	std::vector<DecisionValue> dialog_rows;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.dialog_answers.decision",
+			{
+				DecisionValue::Boolean(true),
+				DecisionValue::String("Choose:"),
+				DecisionValue::Number(2),
+				DecisionValue::Boolean(true),
+				DecisionValue::String("Thank you."),
+				DecisionValue::String("Yes"),
+				DecisionValue::String("No"),
+			},
+			&dialog_rows,
+			&error
+		),
+		"dialog answer menu decision",
+		error
+	);
+	Check(
+		dialog_rows.size() == 12,
+		"dialog answer menu rows",
+		std::to_string(dialog_rows.size())
+	);
+	if (dialog_rows.size() == 12) {
+		Check(dialog_rows[0].AsInt() == 0, "dialog prefix kind");
+		Check(dialog_rows[1].text == "Choose:", "dialog prefix text", dialog_rows[1].text);
+		Check(dialog_rows[3].AsInt() == 1, "dialog answer kind");
+		Check(dialog_rows[4].text == "Yes", "dialog answer text", dialog_rows[4].text);
+		Check(dialog_rows[8].AsInt() == 1, "dialog second answer code");
+		Check(dialog_rows[9].AsInt() == 2, "dialog postfix kind");
+		Check(dialog_rows[10].text == "Thank you.", "dialog postfix text", dialog_rows[10].text);
+	}
+
+	std::vector<DecisionValue> pickup_state;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.inventory_pickup.decision",
+			{DecisionValue::String("items"), DecisionValue::Boolean(false)},
+			&pickup_state,
+			&error
+		),
+		"inventory pickup decision",
+		error
+	);
+	Check(
+		pickup_state.size() == 1 && pickup_state[0].kind == DecisionValueKind::Boolean &&
+			pickup_state[0].boolean,
+		"inventory pickup toggled on"
+	);
+
+	std::vector<DecisionValue> time_rows;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.time_info.decision",
+			{
+				DecisionValue::Number(5),
+				DecisionValue::Number(3),
+				DecisionValue::Number(4),
+				DecisionValue::Number(9),
+			},
+			&time_rows,
+			&error
+		),
+		"time panel decision",
+		error
+	);
+	Check(
+		time_rows.size() == 2,
+		"time panel rows",
+		std::to_string(time_rows.size())
+	);
+	if (time_rows.size() == 2) {
+		Check(time_rows[0].text == "Day", "time panel label", time_rows[0].text);
+		Check(time_rows[1].text == "  5 03:04:09", "time panel time", time_rows[1].text);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");
