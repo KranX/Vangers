@@ -32,7 +32,7 @@ local en = {
 	["intro.genesis"] = "Genesis",
 	["intro.present"] = "Present",
 
-	["load.title"] = "Load Game",
+	["load.title"] = "LOAD GAME",
 	["load.slots"] = "Slots",
 	["load.empty"] = "Empty slot",
 	["load.unnamed"] = "Unnamed save",
@@ -195,7 +195,7 @@ local ru = {
 	["intro.genesis"] = "Бытие",
 	["intro.present"] = "Настоящее",
 
-	["load.title"] = "Загрузка игры",
+	["load.title"] = "ПРОДОЛЖИТЬ ИГРУ",
 	["load.slots"] = "Слоты",
 	["load.empty"] = "Пустой слот",
 	["load.unnamed"] = "Без названия",

@@ -1,0 +1,8 @@
+# Exercises the real SDL mouse path at the desktop resolution. The harness
+# converts each layout point to window coordinates, feeds it through
+# XGR_MouseFnc, and expects the same point back in the 800x600 iscreen space.
+wait 1
+mouseprobe 300 65
+mouseprobe 160 430
+mouseprobe 700 590
+quit

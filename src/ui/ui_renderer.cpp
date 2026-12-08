@@ -50,6 +50,19 @@ void i_terrPutStr(
 	int hide_mode,
 	int terr
 );
+void i_terrPutStrSmooth(
+	int x,
+	int y,
+	int fnt,
+	unsigned char *str,
+	int mode,
+	int scale,
+	int space,
+	int level,
+	int hide_mode,
+	int terr,
+	int smooth
+);
 int iStrLen(unsigned char *p, int f, int space);
 void iregRender(int x0, int y0, int x1, int y1);
 
@@ -389,6 +402,11 @@ void LayoutUiRenderer::Stop() {
 	capture_slot_ = 0;
 	capture_frame_ = 0;
 	button_scales_.clear();
+	button_smooth_.clear();
+	press_smooth_ = false;
+	press_smooth_frames_ = 0;
+	press_id_.clear();
+	press_action_.clear();
 	sliders_.clear();
 	legacy_widgets_.clear();
 	background_heights_.clear();
@@ -440,6 +458,9 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	LoadSliders();
 	BuildLegacyWidgets();
 	button_scales_.clear();
+	button_smooth_.clear();
+	press_smooth_ = false;
+	press_smooth_frames_ = 0;
 	press_id_.clear();
 	press_action_.clear();
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
@@ -447,6 +468,7 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		// (graphics/sound) always render at full height.
 		if (widget.kind == "button" && widget.focusable) {
 			button_scales_[widget.id] = widget.id == focused_ ? 256 : -255;
+			button_smooth_[widget.id] = 0;
 		}
 	}
 	return true;
@@ -524,6 +546,16 @@ void LayoutUiRenderer::AdvanceAnimations() {
 	std::string pending_action;
 	for (auto &entry : button_scales_) {
 		if (!press_id_.empty() && entry.first == press_id_) {
+			// Right clicks first dissolve the terrain glyphs (smooth_obj 4),
+			// then hide the row by lowering its height scale to zero.
+			if (press_smooth_frames_ > 0) {
+				--press_smooth_frames_;
+				auto smooth = button_smooth_.find(entry.first);
+				if (smooth != button_smooth_.end() && smooth->second < 4) {
+					++smooth->second;
+				}
+				continue;
+			}
 			if (entry.second > press_target_) {
 				entry.second = std::max(press_target_, entry.second - press_step_);
 			} else if (entry.second < press_target_) {
@@ -544,6 +576,17 @@ void LayoutUiRenderer::AdvanceAnimations() {
 			if (pending_action.empty()) {
 				pending_action = press_action_;
 			}
+			const auto smooth = button_smooth_.find(press_id_);
+			if (smooth != button_smooth_.end()) {
+				smooth->second = 0;
+			}
+			// The legacy right-click event rises the row again before the
+			// screen change; keep it visible if the action cannot switch.
+			if (press_smooth_ && pressed != button_scales_.end()) {
+				pressed->second = 256;
+			}
+			press_smooth_ = false;
+			press_smooth_frames_ = 0;
 			press_id_.clear();
 			press_action_.clear();
 		}
@@ -845,10 +888,10 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	if (widget != nullptr && widget->kind == "button" && !widget->action.empty() &&
 		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
 			focus_order_.end()) {
-		// Legacy right click selected the clicked row and ran its hide event
-		// before the screen change.
+		// Legacy right click selected the clicked row, dissolved its terrain
+		// text (smooth_obj 4) and then lowered it to zero before the action.
 		SetFocus(widget->id);
-		BeginPress(*widget, 0, 32);
+		BeginPress(*widget, 0, 32, true);
 		return;
 	}
 	if (screen_.name == "main_menu") {
@@ -1012,7 +1055,8 @@ void LayoutUiRenderer::DeleteBinding(const script::UiWidgetModel &widget) {
 void LayoutUiRenderer::BeginPress(
 	const script::UiWidgetModel &widget,
 	int target,
-	int step
+	int step,
+	bool smooth
 ) {
 	if (widget.action.empty()) {
 		return;
@@ -1030,6 +1074,16 @@ void LayoutUiRenderer::BeginPress(
 	press_action_ = widget.action;
 	press_target_ = target;
 	press_step_ = std::max(1, step);
+	press_smooth_ = smooth;
+	press_smooth_frames_ = smooth ? 5 : 0;
+	if (smooth) {
+		auto level = button_smooth_.find(widget.id);
+		if (level == button_smooth_.end()) {
+			button_smooth_[widget.id] = 0;
+		} else {
+			level->second = 0;
+		}
+	}
 }
 
 void LayoutUiRenderer::RefreshKeyLabels() {
@@ -1554,10 +1608,7 @@ void LayoutUiRenderer::RefreshSlots() {
 		}
 		slot.present = true;
 		slot.label = name;
-		if (!time.empty()) {
-			slot.label += "  ";
-			slot.label += time;
-		}
+		slot.time = time;
 	}
 }
 
@@ -1653,60 +1704,24 @@ int LayoutUiRenderer::ScaleY(int value) const {
 }
 
 int LayoutUiRenderer::LogicalX(int value) const {
-	// The scaled renderer presents the 800x600 iscreen source centered inside
-	// the window. Convert window coordinates back to the source, then to the
-	// layout's own 640x480 space.
-	float scale = XGR_Obj.get_is_scaled_renderer()
-		? XGR_Obj.get_screen_scale_y()
-		: 1.0f;
-	if (scale <= 0.0f) {
-		scale = 1.0f;
-	}
-	const float presented = I_RES_X * scale;
-	const float offset = (static_cast<float>(XGR_MAXX) - presented) * 0.5f;
-	const float source = (static_cast<float>(value) - offset) / scale;
-	const int logical =
-		static_cast<int>(source * screen_.width / I_RES_X + 0.5f);
-	return std::max(0, std::min(screen_.width - 1, logical));
+	// XGR_MouseFnc converts window coordinates into the scaled 800x600 iscreen
+	// space, which is also the layout's coordinate space. No second scaling is
+	// needed here; only clamp to the screen bounds.
+	return std::max(0, std::min(screen_.width - 1, value));
 }
 
 int LayoutUiRenderer::LogicalY(int value) const {
-	float scale = XGR_Obj.get_is_scaled_renderer()
-		? XGR_Obj.get_screen_scale_y()
-		: 1.0f;
-	if (scale <= 0.0f) {
-		scale = 1.0f;
-	}
-	const int logical = static_cast<int>(
-		static_cast<float>(value) / scale * screen_.height / I_RES_Y + 0.5f
-	);
-	return std::max(0, std::min(screen_.height - 1, logical));
+	return std::max(0, std::min(screen_.height - 1, value));
 }
 
 int LayoutUiRenderer::WindowX(int value) const {
-	float scale = XGR_Obj.get_is_scaled_renderer()
-		? XGR_Obj.get_screen_scale_y()
-		: 1.0f;
-	if (scale <= 0.0f) {
-		scale = 1.0f;
-	}
-	const float presented = I_RES_X * scale;
-	const float offset = (static_cast<float>(XGR_MAXX) - presented) * 0.5f;
-	return static_cast<int>(
-		offset + static_cast<float>(value) * presented / screen_.width + 0.5f
-	);
+	// Test helpers speak the same 800x600 layout coordinates as the real input
+	// path after XGR_MouseFnc's conversion.
+	return std::max(0, std::min(screen_.width - 1, value));
 }
 
 int LayoutUiRenderer::WindowY(int value) const {
-	float scale = XGR_Obj.get_is_scaled_renderer()
-		? XGR_Obj.get_screen_scale_y()
-		: 1.0f;
-	if (scale <= 0.0f) {
-		scale = 1.0f;
-	}
-	return static_cast<int>(
-		static_cast<float>(value) * I_RES_Y * scale / screen_.height + 0.5f
-	);
+	return std::max(0, std::min(screen_.height - 1, value));
 }
 
 void LayoutUiRenderer::CaptureBackground() {
@@ -1815,12 +1830,22 @@ void LayoutUiRenderer::Render() {
 		const int terrain = widget.terrain >= 0 ? widget.terrain : -1;
 		const int level = widget.level >= 0 ? widget.level : 150;
 		int scale = widget.scale > 0 ? widget.scale : 256;
+		int smooth = 0;
 		if (widget.kind == "button") {
 			// Only legacy selectable objects rest engraved in the terrain
 			// (I_UNSELECT_SCALE) and rise to full height when focused.
 			const auto animation = button_scales_.find(widget.id);
 			if (animation != button_scales_.end()) {
 				scale = animation->second;
+			}
+			const auto dissolve = button_smooth_.find(widget.id);
+			if (dissolve != button_smooth_.end()) {
+				smooth = dissolve->second;
+			}
+			// The hide event lowers the row to zero height; at that point it is
+			// gone until the action changes the screen.
+			if (press_id_ == widget.id && scale <= 0) {
+				continue;
 			}
 		}
 		const int space = widget.space >= 0 ? widget.space : 5;
@@ -1852,20 +1877,38 @@ void LayoutUiRenderer::Render() {
 			}
 		}
 		if (terrain >= 0) {
-			i_terrPutStr(
-				text_x,
-				y,
-				font,
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(label.c_str())
-				),
-				0,
-				scale,
-				space,
-				level,
-				0,
-				terrain
-			);
+			if (smooth > 0) {
+				i_terrPutStrSmooth(
+					text_x,
+					y,
+					font,
+					reinterpret_cast<unsigned char *>(
+						const_cast<char *>(label.c_str())
+					),
+					0,
+					scale,
+					space,
+					level,
+					0,
+					terrain,
+					smooth
+				);
+			} else {
+				i_terrPutStr(
+					text_x,
+					y,
+					font,
+					reinterpret_cast<unsigned char *>(
+						const_cast<char *>(label.c_str())
+					),
+					0,
+					scale,
+					space,
+					level,
+					0,
+					terrain
+				);
+			}
 		} else {
 			iPutStr(
 				text_x,
@@ -1943,37 +1986,59 @@ void LayoutUiRenderer::RenderList(
 		: h / std::max(1, rows);
 	const int font = widget.font >= 0 ? widget.font : 1;
 	const int space = widget.space >= 0 ? widget.space : 5;
+	const int level = widget.level >= 0 ? widget.level : 150;
+	const int terrain = widget.terrain >= 0 ? widget.terrain : 2;
+	const int center_x = x + w / 2;
 	for (int row = 0; row < rows; ++row) {
 		const int row_y = y + row * row_height;
 		const bool selected = row == list_index_;
 		const UiSaveSlot &slot = slots_[static_cast<std::size_t>(row)];
-		std::string line = std::to_string(row) + "  ";
-		line += slot.present ? slot.label : empty_slot_label_;
 		const int scale =
 			selected ? 288 : (widget.scale > 0 ? widget.scale : 256);
-		const int text_width = iStrLen(
-			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
+		// The legacy Loading screen has two independently centred columns:
+		// the save name (or EMPTY SLOT) at -190 and its time at +180.
+		const std::string left = slot.present ? slot.label : empty_slot_label_;
+		const std::string right = slot.present ? slot.time : std::string();
+		const int left_width = iStrLen(
+			reinterpret_cast<unsigned char *>(const_cast<char *>(left.c_str())),
 			font,
 			space
 		);
-		int text_x = x + widget.align_offs;
-		if (widget.align == "center") {
-			text_x = x + (w - text_width) / 2 + widget.align_offs;
-		} else if (widget.align == "right") {
-			text_x = x + w - text_width + widget.align_offs;
-		}
 		i_terrPutStr(
-			text_x,
+			center_x + widget.align_offs - left_width / 2,
 			row_y,
 			font,
-			reinterpret_cast<unsigned char *>(const_cast<char *>(line.c_str())),
+			reinterpret_cast<unsigned char *>(const_cast<char *>(left.c_str())),
 			0,
 			scale,
 			space,
-			widget.level >= 0 ? widget.level : 150,
+			level,
 			0,
-			widget.terrain >= 0 ? widget.terrain : 2
+			terrain
 		);
+		if (!right.empty()) {
+			const int right_width = iStrLen(
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(right.c_str())
+				),
+				font,
+				space
+			);
+			i_terrPutStr(
+				center_x + 180 - right_width / 2,
+				row_y,
+				font,
+				reinterpret_cast<unsigned char *>(
+					const_cast<char *>(right.c_str())
+				),
+				0,
+				scale,
+				space,
+				level,
+				0,
+				terrain
+			);
+		}
 	}
 }
 
@@ -2130,6 +2195,11 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
 			<< widget.label << ',' << widget.action << ",font=" << font
 			<< ",width=" << width << ",scale=" << scale;
+		if (widget.kind == "button") {
+			const auto dissolve = button_smooth_.find(widget.id);
+			out << ",smooth="
+				<< (dissolve != button_smooth_.end() ? dissolve->second : 0);
+		}
 		if (alt_width > 0) {
 			out << ",alt_width=" << alt_width;
 		}
@@ -2176,7 +2246,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
 		out << "slot=" << index << ','
 			<< (slots_[index].present ? 1 : 0) << ',' << slots_[index].label
-			<< '\n';
+			<< ',' << slots_[index].time << '\n';
 	}
 	return out.str();
 }

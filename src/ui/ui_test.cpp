@@ -18,6 +18,7 @@
 
 extern int __internal_argc;
 extern char **__internal_argv;
+void XGR_MouseFnc(SDL_Event *p);
 
 namespace vangers::ui {
 namespace {
@@ -316,6 +317,37 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 				return false;
 			}
 			renderer.FrameForTest();
+			continue;
+		}
+		if (command == "mouseprobe") {
+			if (tokens.size() != 3) {
+				if (error != nullptr) {
+					*error = "mouseprobe requires layout x and y at line " +
+						std::to_string(line_number);
+				}
+				return false;
+			}
+			const int layout_x = std::stoi(tokens[1]);
+			const int layout_y = std::stoi(tokens[2]);
+			const float scale = XGR_Obj.get_is_scaled_renderer()
+				? XGR_Obj.get_screen_scale_y()
+				: 1.0f;
+			const int presented = static_cast<int>(800.0f * scale + 0.5f);
+			const int offset = (XGR_MAXX - presented) / 2;
+			SDL_Event event{};
+			event.type = SDL_EVENT_MOUSE_MOTION;
+			event.motion.windowID = SDL_GetWindowID(XGR_Obj.get_window());
+			event.motion.x = static_cast<float>(
+				offset + static_cast<int>(layout_x * scale + 0.5f)
+			);
+			event.motion.y = static_cast<float>(
+				static_cast<int>(layout_y * scale + 0.5f)
+			);
+			XGR_MouseFnc(&event);
+			std::cout << "mouseprobe layout=" << layout_x << ',' << layout_y
+				<< " window=" << event.motion.x << ',' << event.motion.y
+				<< " pos=" << XGR_MouseObj.PosX + XGR_MouseObj.SpotX << ','
+				<< XGR_MouseObj.PosY + XGR_MouseObj.SpotY << std::endl;
 			continue;
 		}
 		if (command == "key") {

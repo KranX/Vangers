@@ -7,6 +7,7 @@
 #include "xside.h"
 
 #include <assert.h>
+#include <algorithm>
 #include <cmath>
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
@@ -357,7 +358,69 @@ void XGR_Screen::set_fullscreen(bool fullscreen) {
 }
 
 void XGR_Screen::set_is_scaled_renderer(bool is_scaled_renderer) {
+	const bool changed = is_scaled_renderer != this->is_scaled_renderer;
 	this->is_scaled_renderer = is_scaled_renderer;
+	if (changed) {
+		XGR_MouseObj.SetScaledSpace(is_scaled_renderer);
+	}
+}
+
+namespace {
+float ScaledRendererScale() {
+	const float scale = XGR_Obj.get_screen_scale_y();
+	return scale > 0.0f ? scale : 1.0f;
+}
+
+int ScaledRendererOffset(float scale) {
+	const int presented = static_cast<int>(
+		XGR_SCALED_RENDER_SOURCE_X * scale + 0.5f
+	);
+	return (XGR_MAXX - presented) / 2;
+}
+
+int MouseSourceX(int x) {
+	const float scale = ScaledRendererScale();
+	const int offset = ScaledRendererOffset(scale);
+	int source = static_cast<int>(
+		std::lround((static_cast<float>(x) - offset) / scale)
+	);
+	return std::max(0, std::min(XGR_SCALED_RENDER_SOURCE_X - 1, source));
+}
+
+int MouseSourceY(int y) {
+	const float scale = ScaledRendererScale();
+	int source = static_cast<int>(std::lround(static_cast<float>(y) / scale));
+	return std::max(0, std::min(XGR_SCALED_RENDER_SOURCE_Y - 1, source));
+}
+
+int MouseWindowX(int x) {
+	const float scale = ScaledRendererScale();
+	const int offset = ScaledRendererOffset(scale);
+	int window = static_cast<int>(
+		std::lround(offset + static_cast<float>(x) * scale)
+	);
+	return std::max(0, std::min(XGR_MAXX - 1, window));
+}
+
+int MouseWindowY(int y) {
+	const float scale = ScaledRendererScale();
+	int window = static_cast<int>(std::lround(static_cast<float>(y) * scale));
+	return std::max(0, std::min(XGR_MAXY - 1, window));
+}
+} // namespace
+
+void XGR_Mouse::SetScaledSpace(bool scaled) {
+	if (scaled == ScaledSpace) {
+		return;
+	}
+	if (scaled) {
+		PosX = MouseSourceX(PosX);
+		PosY = MouseSourceY(PosY);
+	} else {
+		PosX = MouseWindowX(PosX);
+		PosY = MouseWindowY(PosY);
+	}
+	ScaledSpace = scaled;
 }
 
 SDL_Window *XGR_Screen::get_window() const {
@@ -1563,6 +1626,7 @@ XGR_Mouse::XGR_Mouse(void) {
 	SizeX = SizeY = 0;
 	PosX = PosY = 0;
 	PosZ = LastPosZ = MovementZ = 0;
+	ScaledSpace = false;
 
 	PromptColor = 255;
 	PromptX = PromptY = 0;
@@ -2883,6 +2947,17 @@ void XGR_MouseFnc(SDL_Event *p) {
 		// std::cout<<"x:"<<p->motion.x<<" y:"<<p->motion.y<<std::endl;
 		x = std::lround(p->motion.x);
 		y = std::lround(p->motion.y);
+
+		// The scaled renderer keeps the legacy 800x600 iscreen in the top-left
+		// of its window-sized surface and presents it scaled/centred. Cursor,
+		// hit testing and the legacy iscreen all live in that 800x600 space, so
+		// convert the SDL render coordinates once here instead of compensating
+		// in every screen.
+		if (XGR_Obj.get_is_scaled_renderer()) {
+			x = MouseSourceX(x);
+			y = MouseSourceY(y);
+			XGR_MouseObj.ScaledSpace = true;
+		}
 
 		x1 = XGR_MouseObj.PosX;
 		y1 = XGR_MouseObj.PosY;

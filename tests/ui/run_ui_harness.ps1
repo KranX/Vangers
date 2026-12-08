@@ -22,6 +22,7 @@ $saveBackup = Join-Path $Bin 'savegame-backup'
 $settings = Join-Path $Bin 'settings.toml'
 $settingsBackup = Join-Path $Bin 'settings-backup.toml'
 $scenario = Join-Path $PSScriptRoot 'menu_scenario.txt'
+$probeScenario = Join-Path $PSScriptRoot 'mouse_scaling_scenario.txt'
 $goldenDir = Join-Path $PSScriptRoot 'golden'
 
 $modes = @('en', 'ru')
@@ -109,7 +110,7 @@ function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
 function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
+        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick.txt', 'main_menu_rclick_hide.txt', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
         'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
         'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
@@ -146,6 +147,10 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $bug = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug.txt'))
     $bugDone =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_bug_done.txt'))
+    $rclick =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick.txt'))
+    $rclickHide =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_hide.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
     $graphics = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics.txt'))
     $graphicsToggle =
@@ -247,6 +252,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
     if (-not (Test-ContainsAscii $bugDone 'global=Bug00,40,402,scale=256')) {
         throw "decorative bug click ($mode) did not restore"
+    }
+    if (-not (Test-ContainsAscii $rclick 'scale=256,smooth=4')) {
+        throw "right-click ($mode) did not dissolve the row"
+    }
+    if (-not (Test-ContainsAscii $rclickHide 'scale=96,smooth=4')) {
+        throw "right-click ($mode) did not run the hide animation"
     }
     if (-not (Test-ContainsAscii $options 'screen=options')) {
         throw "options dump ($mode) is missing its screen"
@@ -461,18 +472,31 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     if (-not (Test-ContainsAscii $load 'screen=load_menu')) {
         throw "load menu dump ($mode) is missing its screen"
     }
-    if (-not (Test-ContainsAscii $load 'slot=0,1,FIXTURE ONE')) {
-        throw "load menu dump ($mode) is missing the first fixture save"
+    if (-not (Test-ContainsAscii $load 'widget=title,label,0,20,800,40')) {
+        throw "load menu dump ($mode) is missing its title"
     }
-    if (-not (Test-ContainsAscii $load 'slot=7,1,AUTOSAVE')) {
-        throw "load menu dump ($mode) is missing the third fixture save"
+    if (-not (Test-ContainsAscii $load 'slot=0,1,FIXTURE ONE,1:02:03:04')) {
+        throw "load menu dump ($mode) is missing the first fixture save and time"
+    }
+    if (-not (Test-ContainsAscii $load 'slot=7,1,AUTOSAVE,3:04:05:06')) {
+        throw "load menu dump ($mode) is missing the third fixture save and time"
     }
     if ($mode -eq 'en') {
+        if (-not (Test-ContainsAscii $load 'widget=title,label,0,20,800,40,LOAD GAME')) {
+            throw 'English load menu dump is missing the LOAD GAME title'
+        }
         if (-not (Test-ContainsAscii $load 'slot=8,0,Empty slot')) {
             throw 'English load menu dump is missing the empty-slot label'
         }
     } else {
-        # CP866 bytes for "ТЕСТ" and "Пустой слот".
+        # CP866 bytes for "ПРОДОЛЖИТЬ ИГРУ", "ТЕСТ" and "Пустой слот".
+        $titleRu = [byte[]](
+            0x8F, 0x90, 0x8E, 0x84, 0x8E, 0x8B, 0x86, 0x88, 0x92, 0x9C,
+            0x20, 0x88, 0x83, 0x90, 0x93
+        )
+        if (-not (Test-ContainsBytes $load $titleRu)) {
+            throw 'Russian load menu dump is missing its title'
+        }
         $testName = [byte[]](0x92, 0x85, 0x91, 0x92)
         if (-not (Test-ContainsBytes $load $testName)) {
             throw 'Russian load menu dump is missing the fixture save name'
@@ -600,6 +624,37 @@ try {
             throw "UI harness ($mode) exited with code $($process.ExitCode)"
         }
         Test-ModeArtifacts $mode $modeOut
+    }
+
+    # The regular fixture runs at 800x600 so screenshots stay deterministic.
+    # Re-run the shortest scenario at the desktop resolution to exercise the
+    # scaled-renderer mouse conversion (window -> 800x600 iscreen space).
+    $probeOut = Join-Path $Out 'desktop-probe'
+    New-Item -ItemType Directory -Path $probeOut | Out-Null
+    [System.IO.File]::WriteAllText(
+        $settings,
+        ($fixtureSettings -replace 'resolution = "800x600"', 'resolution = "desktop"'),
+        [System.Text.Encoding]::ASCII
+    )
+    $env:VANGERS_UI_TEST_OUT = $probeOut
+    $probeStdout = Join-Path $probeOut 'stdout.log'
+    $probeStderr = Join-Path $probeOut 'stderr.log'
+    $probeArguments = @(
+        '-skipintro', '--scripting=on', '--ui-renderer=on', "--ui-test=$probeScenario"
+    )
+    $probe = Start-Process -FilePath $Exe `
+        -WorkingDirectory $Bin `
+        -ArgumentList $probeArguments `
+        -PassThru -Wait -RedirectStandardOutput $probeStdout -RedirectStandardError $probeStderr
+    if ($probe.ExitCode -ne 0) {
+        Get-Content $probeStderr -ErrorAction SilentlyContinue | Select-Object -Last 20
+        throw "desktop mouse scaling probe exited with code $($probe.ExitCode)"
+    }
+    $probeText = Get-Content $probeStdout -Raw
+    foreach ($point in @('300,65', '160,430', '700,590')) {
+        if (-not ($probeText -match "mouseprobe layout=$([regex]::Escape($point)) [^\r\n]* pos=$([regex]::Escape($point))")) {
+            throw "desktop mouse scaling probe did not round-trip $point"
+        }
     }
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue

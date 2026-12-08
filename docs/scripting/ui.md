@@ -32,9 +32,14 @@ and animate to 256 over seven frames when focused, matching the old
 `low_obj`/`rise_obj` height-scale change; labels always stay at full height.
 Focus changes play the original `SOUND_SELECT` effect. A left click lowers the
 focused row over `PRESS_OBJ_TIME` (seven frames) before running its action,
-and a right click selects the row, hides it over eight frames and then runs the
-action. Hit testing uses the measured terrain-text width and font height,
-ignores non-interactive labels, and keeps wider layout boxes as click targets.
+and a right click selects the row, runs the original `smooth_obj 4` dissolve
+inside the glyph footprint for five frames, hides it by lowering the height
+scale to zero over eight frames, and only then runs the action. Hit testing
+uses the measured terrain-text width and font height, ignores non-interactive
+labels, and keeps wider layout boxes as click targets. `XGR_MouseFnc` converts
+scaled-window coordinates into the 800x600 iscreen space once, so the drawn
+legacy cursor, hit testing and every legacy object share the same coordinates;
+layout hit testing itself is therefore a clamped identity in that space.
 The menu also routes clicks on the legacy global bug objects through
 `iScreenDispatcher`; `EventQuant` advances their original scale/smooth events,
 and layout input waits until the decoration finishes. Layout screens force
@@ -47,9 +52,11 @@ list are also layout-driven (`scripts/ui/layouts/options.lua`, `graphics.lua`,
 the same option table entries: tutorial prompts, resolution, 20/60 FPS,
 deformable landscape, terrain keeping and fullscreen. Sound toggles effects,
 music, panning, engine noise and background sound and drives the two segmented
-volume bars. The loader shows the real `savegame/saveNN.dat` names in the
-original nine Loading-screen slots (`Slot00`..`Slot08`); selecting a slot
-returns the `load` command with its number.
+volume bars. The loader keeps the original Loading screen title
+(`LOAD GAME` / `ПРОДОЛЖИТЬ ИГРУ`) and its two independently centred columns:
+the real `savegame/saveNN.dat` names in the left column and the save times in
+the right column, for the original nine slots (`Slot00`..`Slot08`). Selecting a
+slot returns the `load` command with its number.
 
 Non-selectable legacy triggers (the graphics/sound values) are centered inside
 the widest state, as the old `iTrigger` object did. Layouts can name the second
@@ -90,7 +97,8 @@ read from `resource/iscreen/text/{eng,rus}` and copied into the fifteen legacy
 `iS_StringElement` slots, one page at a time. Next/Prev walk pages and texts,
 the title label follows the current text, and Play returns the `new_game`
 session command. The bitmap buttons keep the original scale down to -150 press
-animation.
+animation and the `TERRAIN4` palette used by `play_bt.bmp`/`prev_txt.bmp`/
+`next_txt.bmp`, so the Play bug stays red instead of turning green.
 
 The first in-game panel is the escave PARAMETERS overlay
 (`scripts/ui/layouts/parameters_panel.lua` plus
@@ -159,6 +167,9 @@ The scenario is line based:
 - `focus <delta>` — move the layout focus;
 - `hover <x> <y>` / `click <x> <y>` / `rclick <x> <y>` — drive the same
   hover/left/right click paths as OS input using 800×600 layout coordinates;
+- `mouseprobe <x> <y>` — convert a layout point to window coordinates, feed it
+  through the real `XGR_MouseFnc` SDL path and print the resulting iscreen
+  position; the desktop probe asserts the round-trip at a scaled resolution;
 - `key up|down|enter|space|escape` — drive `HandleKey` with the menu aliases;
   any other SDL scancode name (`w`, `tab`, `f1`, ...) is accepted for binding
   tests;
@@ -172,10 +183,13 @@ The scenario is line based:
 deterministic `savegame` fixture and a deterministic `settings.toml` against
 `vangers/bin`, runs the scenario in English and Russian (`-russian`), and
 compares the main-menu/options/graphics/sound/controls/credits/intro/load-menu
-BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. It hovers
-the lower half of NEW GAME to prove the measured text hit box, captures the
-mid-press frame (`main_menu_press`) and right-clicks Options to check the hide
-animation and activation (`main_menu_rclick`, `options_rclick`); it clicks the
+BMPs with `tests/ui/golden/*.png` and `tests/ui/golden/*_ru.png`. The script then runs a short desktop-resolution probe with
+`tests/ui/mouse_scaling_scenario.txt`, feeds real SDL mouse events through
+`XGR_MouseFnc` at the scaled window size and checks that window→iscreen→layout
+coordinates round-trip. It hovers the lower half of NEW GAME to prove the
+measured text hit box, captures the mid-press frame (`main_menu_press`) and
+right-clicks Options to check the `smooth_obj` dissolve and hide dumps
+(`main_menu_rclick`, `main_menu_rclick_hide`, `options_rclick`); it clicks the
 legacy Bug00 global object and checks its scale animation/restore dumps. The
 scenario
 also opens the controls category menu, walks all five binding pages, rebinds W,
@@ -184,15 +198,21 @@ labels and that every label/key fits its column. It then opens the credits hub,
 clicks the logos through the live animation into pages 0/1/2/5/6, walks the
 More chain and checks every page's text blocks and back paths. It finally opens
 the intro, pages with Right, goes back with Prev and checks that Next crosses
-from Prehistory into Genesis. The save fixture
-contains ASCII and CP866 names so the slot list, the localized empty-slot label
-and the nine-slot layout stay deterministic. The settings fixture fixes the
+from Prehistory into Genesis. The save fixture contains ASCII and CP866 names
+so the slot list, the `LOAD GAME`/`ПРОДОЛЖИТЬ ИГРУ` title, the left name/right
+time columns, the localized empty-slot label and the nine-slot layout stay
+deterministic. The settings fixture fixes the
 sound volumes (half-filled sound bar, full music bar) and one OFF value, so
 graphics and both volume states are stable too. The scenario also toggles
 effects by left and right click and clicks the sound bar. Pass
 `-Language en|ru|both` to limit the run and `-UpdateGolden` to refresh the
 references. The `ui_harness` CTest is registered on Windows when the runtime
 resource directory is present.
+
+For manual start-game/crash diagnostics without touching the real mouse set
+`VANGERS_UI_TEST_KEEP_RUNNING=1` and run
+`tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
+lets the normal loading/escave loop continue after the harness returns.
 
 ## Known gaps
 
@@ -217,7 +237,8 @@ resource directory is present.
 - Key capture blinks the appended underscore every eight frames instead of
   following the legacy text-input frame flag, and it only edits the two mixed
   keyboard/gamepad slots that the original controls screen exposed.
-- The harness maps 800×600 layout coordinates through the current window scale
-  before calling `Hover`/`HandleClick`, so the scaled and unscaled conversion
-  paths share the same target.
+- The layout hit test itself uses the 800×600 iscreen coordinates; the scaled
+  window conversion is covered by the desktop `mouseprobe` run. The real cursor
+  is still drawn by the legacy `XGR_Mouse` path, so its position is only as
+  precise as the SDL event conversion.
 - `UI-14`, `LEG-07` and `LEG-08` stay blocked until every screen is ported.

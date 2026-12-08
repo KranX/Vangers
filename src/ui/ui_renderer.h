@@ -15,6 +15,7 @@ namespace vangers::ui {
 struct UiSaveSlot {
 	bool present = false;
 	std::string label;
+	std::string time;
 };
 
 // C++ widget renderer for the Lua/TOML screens. Lua owns the layout model,
@@ -94,7 +95,7 @@ class LayoutUiRenderer {
 	void BeginKeyCapture(const script::UiWidgetModel &widget);
 	void AssignCapturedKey(int scancode);
 	void DeleteBinding(const script::UiWidgetModel &widget);
-	void BeginPress(const script::UiWidgetModel &widget, int target, int step);
+	void BeginPress(const script::UiWidgetModel &widget, int target, int step, bool smooth = false);
 	void RefreshKeyLabels();
 	bool IsControlsMenu() const;
 	bool IsControlsPage() const;
@@ -145,10 +146,13 @@ class LayoutUiRenderer {
 	bool active_ = false;
 	bool test_mode_ = false;
 	std::map<std::string, int> button_scales_;
+	std::map<std::string, int> button_smooth_;
 	std::string press_id_;
 	std::string press_action_;
 	int press_target_ = 0;
 	int press_step_ = 73;
+	bool press_smooth_ = false;
+	int press_smooth_frames_ = 0;
 	std::map<std::string, std::unique_ptr<SliderState>> sliders_;
 	std::vector<std::unique_ptr<LegacyWidgetState>> legacy_widgets_;
 	std::vector<unsigned char> background_heights_;

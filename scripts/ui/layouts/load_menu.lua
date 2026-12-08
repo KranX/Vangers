@@ -7,6 +7,20 @@ width = 800
 height = 600
 
 [[widgets]]
+id = "title"
+kind = "label"
+x = 0
+y = 20
+w = 800
+h = 40
+text = "load.title"
+font = 3
+terrain = 4
+level = 150
+space = 1
+align = "center"
+
+[[widgets]]
 id = "slots"
 kind = "list"
 x = 0
