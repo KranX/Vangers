@@ -4,6 +4,10 @@
 #include "../settings/settings.h"
 #include "../sound/hsound.h"
 
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
 #include "../network.h"
 #include "../xgamepad.h"
 
@@ -17,6 +21,7 @@
 #include "ikeys.h"
 #include "iscreen.h"
 #include "../ui/native_ui_stream.h"
+#include "../ui/screen_capture.h"
 #include "settings_adapter.h"
 
 #include "controls.h"
@@ -123,7 +128,7 @@ iListElement *iGetObject(const char *scr, const char *obj);
 void aciAutoSave(void);
 
 void shotFlush(void);
-
+void acsDumpScreenState(const char *path);
 void iGetIP(void);
 
 void iInitStrings(void);
@@ -752,8 +757,67 @@ void iQuantPrepare(void) {
 	}
 }
 
+#ifdef VANGERS_SCRIPTING
+namespace {
+
+int escave_pause_test_frames = -1;
+bool escave_pause_test_captured = false;
+
+bool EscavePauseTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_PAUSE") != nullptr;
+	return enabled;
+}
+
+void EscavePauseTestBegin() {
+	if (!EscavePauseTestEnabled() || escave_pause_test_frames >= 0)
+		return;
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
+		iScrDisp->ActiveEv != nullptr)
+		return;
+
+	iPause = 1;
+	acsScreenID = ACS_PAUSE_SCREEN2;
+	XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+	escave_pause_test_frames = 0;
+}
+
+void EscavePauseTestCapture() {
+	if (escave_pause_test_frames < 0 || escave_pause_test_captured)
+		return;
+	escave_pause_test_frames++;
+	if (escave_pause_test_frames < 16)
+		return;
+
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "pause snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+
+	const std::string base(output);
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/escave_pause.bmp", &error)) {
+		std::cerr << "pause snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	acsDumpScreenState((base + "/escave_pause.txt").c_str());
+	escave_pause_test_captured = true;
+	std::cout << "pause snapshot written to " << base << std::endl;
+	std::exit(0);
+}
+
+} // namespace
+#endif
+
 int iQuantSecond(void) {
 	SDL_Event *k;
+#ifdef VANGERS_SCRIPTING
+	EscavePauseTestBegin();
+#endif
 #ifdef _LEGACY_VS_DEBUG
 	int cr;
 	int count = 0;
@@ -962,6 +1026,11 @@ int iQuantSecond(void) {
 			} else
 				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		}
+#ifdef VANGERS_SCRIPTING
+		else {
+			EscavePauseTestCapture();
+		}
+#endif
 		return 0;
 	}
 }

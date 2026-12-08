@@ -199,7 +199,7 @@ Rules:
 | UI-11 | Results screen | `[x]` | `iscreen`/`actint` | `scripts/ui/screens/results.lua` next/restart/menu actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
 | UI-13 | UI tests and reference screenshots | `[x]` | none | headless per-screen action tests plus deterministic textual reference snapshots (`ui/snapshot.lua`) | `script_lua_rules` (`96_ui_screens`, `97_ui_snapshots`) | 6 |
-| UI-14 | Remove old screen DSL and compiler | `[~]` | native `.uib` loader | Parser/compiler and `.scr`/`.scb`/`.inc` sources are gone; remaining `iScreen`/ActInt widgets load from compiled `data/resource/**/*.uib` resources and keep their existing C++ drawing, geometry, palette and timing. Runtime callbacks are named (`LEG-08`). Outstanding: move the remaining widgets to `LayoutUiRenderer` | `ui_harness` (menu/start-game), `iscreen_cancel_timing`, `migration_gates` | 6/7 |
+| UI-14 | Remove old screen DSL and compiler | `[~]` | native `.uib` loader | Parser/compiler and `.scr`/`.scb`/`.inc` sources are gone; remaining `iScreen`/ActInt widgets load from compiled `data/resource/**/*.uib` resources and keep their existing C++ drawing, geometry, palette and timing. Runtime callbacks are named (`LEG-08`). The escave pause screen now has the exact live ACS object/state dump and 800x600 golden (`ui_escave_pause`). Outstanding: move the remaining widgets to `LayoutUiRenderer` | `ui_harness` (menu/start-game), `ui_escave_pause`, `iscreen_cancel_timing`, `migration_gates` | 6/7 |
 | UI-15 | Bilingual layout text (English/Russian) | `[x]` | `scripts/ui/text.lua` keeps `en`/`ru` catalogs; `renderer.set_language` selects them from `lang()` and invalidates cached models; `LayoutUiRenderer` converts labels to CP866 before measuring/drawing | `text_en`/`text_ru` catalogs selected by `lang()`, UTF-8→CP866 conversion, language-aware labels and centering, EN/RU reference screenshots | `script_ui_renderer` (en/ru), `ui_harness` (EN/RU main-menu/options goldens) | 6 |
 | UI-16 | World AI message text | `[x]` | `game.lst` `NumMessage`/`aiMessageData`/`aciPromptData` | `scripts/data/world_messages.lua` mirrors the 52 legacy messages; `scripts/ui/panels/world_messages.lua` selects EN/RU and returns type/time/color/text per line; C++ keeps selection and prompt rendering with the `game.lst` fallback | `script_lua_rules` (`113_ui_world_messages`), `script_live_decisions` | 6 |
 
@@ -296,7 +296,7 @@ Rules:
 | TEST-10 | Fuzz tests for handles/commands/data | `[x]` | none | deterministic handle/command/save fuzz harness | `script_fuzz` | 7 |
 | TEST-11 | CI runs Lua/headless/replay suites | `[x]` | Windows CTest in MSYS2/MSVC workflows | full CTest on `master`, `alpha` and `refactoring` | workflow `ctest --output-on-failure` | 1/7 |
 | TEST-12 | Modding guide and API docs | `[x]` | current docs | `docs/scripting/spec/modding.md` plus API docs | docs present | 7 |
-| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` runs EN and RU with deterministic save and settings fixtures, compares main-menu/options/graphics/sound/controls/credits/intro/load-menu goldens, checks the measured lower-half text hover, left-press and `smooth_obj` dissolve/hide dumps including the ten-frame fully hidden hold, clicks the legacy Bug00 global object and checks its scale animation/restore, runs a desktop-resolution `mouseprobe` through the real `XGR_MouseFnc` conversion, then hover/click/rclick/key paths in 800x600 iscreen coordinates, including key capture, rebinding, clearing and reset, drives the credits logo animation/navigation plus every credits page text block and back path, and pages the intro reader with Right/Prev and the Prehistory-to-Genesis transition; the remaining screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (EN/RU main menu/options/graphics/sound/controls/credits/intro, load menu model) | 6/7 |
+| TEST-13 | Live UI harness and golden screenshots | `[~]` | `--ui-test=<scenario>` drives `LayoutUiRenderer` by named actions, saves deterministic 800x600 BMPs and textual state dumps; `ctest ui_harness` runs EN and RU with deterministic save and settings fixtures, compares main-menu/options/graphics/sound/controls/credits/intro/load-menu goldens, checks the measured lower-half text hover, left-press and `smooth_obj` dissolve/hide dumps including the ten-frame fully hidden hold, clicks the legacy Bug00 global object and checks its scale animation/restore, runs a desktop-resolution `mouseprobe` through the real `XGR_MouseFnc` conversion, then hover/click/rclick/key paths in 800x600 iscreen coordinates, including key capture, rebinding, clearing and reset, drives the credits logo animation/navigation plus every credits page text block and back path, and pages the intro reader with Right/Prev and the Prehistory-to-Genesis transition; `ui_escave_pause` loads a real escave fixture save, opens the ActInt pause screen through `VANGERS_UI_TEST_PAUSE`, and compares the exact ACS object/scroller/input-field dump plus the 800x600 BMP golden. The remaining game screens are pending | `--ui-test` mode with deterministic startup, named UI actions, frame stepping, built-in screenshot/state dump and EN/RU golden comparisons | `ui_harness` (EN/RU main menu/options/graphics/sound/controls/credits/intro, load menu model), `ui_escave_pause` (escave pause ACS dump and BMP) | 6/7 |
 
 ## Q. Out of scope
 
@@ -383,11 +383,13 @@ planned** and **11 out-of-scope** rows (211 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSVC/Ninja `ctest` at `378920ee` passes 87/87 when the
+Last full verification: MSVC/Ninja `ctest` on this branch passes 88/88 when the
 timing-sensitive `script_perf_gate` is re-run separately; the parallel run hit
-its known p99 flake. MSYS2 UCRT64 last passed 86/86 before `actint_action` was
-added; the desktop CI matrix is green at `e9027095`. Android/Emscripten smoke
-is still not set up.
+its known p99 flake. The suite now includes `ui_escave_pause`, which loads the
+real escave fixture save and compares the ActInt pause ACS dump/BMP. MSYS2
+UCRT64 last passed 86/86 before the `actint_action` and `ui_escave_pause` tests
+were added; the desktop CI matrix is green at `e9027095`. Android/Emscripten
+smoke is still not set up.
 
 Important: the live session now loads `scripts/live/init.lua`, the enabled
 modules from `scripts/live/modules.toml` and optional `mods/`. The scalar

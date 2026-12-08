@@ -4,6 +4,8 @@
 #include "lang.h"
 #include <zlib.h>
 
+#include <fstream>
+
 #if defined(__APPLE__) || (defined(__GNUC__) && __GNUC__ < 9)
 #	include <sys/stat.h>
 #else
@@ -5359,9 +5361,57 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 		m->set_redraw();
 }
 
+void acsDumpScreenState(const char *path) {
+	if (path == nullptr || acsScrD == nullptr || acsScrD->curScr == nullptr)
+		return;
+
+	std::ofstream out(path, std::ios::binary);
+	if (!out)
+		return;
+
+	aciScreen *screen = acsScrD->curScr;
+	out << "screen=" << acsScrD->curScrID << '\n';
+	out << "screen_id=" << screen->ID << '\n';
+	out << "background=" << screen->backResID << '\n';
+
+	int index = 0;
+	for (aciScreenObject *object = (aciScreenObject *)screen->objList->fPtr;
+		 object != nullptr;
+		 object = (aciScreenObject *)object->next) {
+		out << "object=" << index++ << ",id=" << object->ID
+			<< ",type=" << object->type << ",x=" << object->PosX
+			<< ",y=" << object->PosY << ",sx=" << object->SizeX
+			<< ",sy=" << object->SizeY << ",res=" << object->ResID
+			<< ",frame=" << object->curFrame << ",seq="
+			<< (object->activeSeq != nullptr ? object->activeSeq->ID : -1)
+			<< ",flags=" << object->flags;
+
+		if (object->type == ACS_SCROLLER_OBJ) {
+			aciScreenScroller *scroller = (aciScreenScroller *)object;
+			out << ",value=" << scroller->CurValue
+				<< ",max=" << scroller->MaxValue;
+		} else if (object->type == ACS_INPUT_FIELD_OBJ) {
+			aciScreenInputField *field = (aciScreenInputField *)object;
+			out << ",state=" << field->get_state() << ",string=";
+			if (field->string != nullptr)
+				out << field->string;
+		}
+		out << '\n';
+	}
+
+	int event_index = 0;
+	for (aciScreenEvent *event = (aciScreenEvent *)screen->events->fPtr;
+		 event != nullptr;
+		 event = (aciScreenEvent *)event->next) {
+		out << "event=" << event_index++ << ",active="
+			<< ((event->flags & ACS_EVENT_ACTIVE) != 0 ? 1 : 0)
+			<< ",max=" << event->MaxTimer << '\n';
+	}
+	out.flush();
+}
+
 int acsQuant(void) {
-	int ret, k, firstQuant = 0;
-	if (!acsAllocFlag) {
+	int ret, k, firstQuant = 0;	if (!acsAllocFlag) {
 		acsAllocFlag = 1;
 		if (NetworkON)
 			aciKeyboardLocked = 1;

@@ -82,6 +82,7 @@ SET(vangers_SRCS
 	ui/native_actint_screens.cpp
 	ui/native_screen_loader.cpp
 	ui/native_ui_stream.cpp
+	ui/screen_capture.cpp
 	ui/ui_renderer.cpp
 	ui/ui_test.cpp
 	units/effect.cpp

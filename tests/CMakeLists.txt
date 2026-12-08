@@ -1457,6 +1457,15 @@ IF(VANGERS_SCRIPTING)
 				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
 				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-test"
 		)
-		SET_TESTS_PROPERTIES(ui_harness PROPERTIES TIMEOUT 180)
+		SET_TESTS_PROPERTIES(ui_harness PROPERTIES TIMEOUT 180 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
+			NAME ui_escave_pause
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_pause_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-pause-test"
+		)
+		SET_TESTS_PROPERTIES(ui_escave_pause PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
 	ENDIF()
 ENDIF()

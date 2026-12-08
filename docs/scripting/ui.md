@@ -309,6 +309,17 @@ For manual start-game/crash diagnostics without touching the real mouse set
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and
 lets the normal loading/escave loop continue after the harness returns.
 
+The escave pause screen has a live baseline for the `UI-14` widget migration:
+`tests/ui/run_pause_harness.ps1` loads
+`tests/fixtures/escave_pause/savegame/save00.dat`, and the game-side
+`VANGERS_UI_TEST_PAUSE=1` hook opens `ACS_PAUSE_SCREEN2` on the first stable
+escave frame. After sixteen frames the hook writes `escave_pause.bmp` plus
+`escave_pause.txt` (screen ID, background resource, every ACS object's
+ID/type/position/size/resource/frame and the scroller/input-field state). The
+script compares both files with `tests/ui/golden/escave_pause.*`; use
+`-UpdateGolden` to refresh them. The `ui_escave_pause` CTest is registered next
+to `ui_harness`.
+
 ## Compiled native UI resources
 
 The text screen parser and the `.scr`/`.inc` compiler are no longer part of
