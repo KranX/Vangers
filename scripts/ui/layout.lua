@@ -17,6 +17,7 @@ layout.kind = {
 	input = "input",
 	slider = "slider",
 	key = "key",
+	info_panel = "info_panel",
 }
 
 local valid_kinds = {
@@ -30,6 +31,7 @@ local valid_kinds = {
 	input = true,
 	slider = true,
 	key = true,
+	info_panel = true,
 }
 
 local function fail(message)
@@ -77,6 +79,7 @@ function layout.validate(screen, allowed_actions)
 			fail("layout.widgets must be an array")
 		end
 		local ids = {}
+		local has_info_panel = false
 		for index, widget in ipairs(screen.widgets) do
 			local label = "layout.widgets[" .. index .. "]"
 			if type(widget) ~= "table" then
@@ -90,6 +93,9 @@ function layout.validate(screen, allowed_actions)
 			check_string(widget.kind, label .. ".kind")
 			if not valid_kinds[widget.kind] then
 				fail(label .. ".kind is unsupported: " .. widget.kind)
+			end
+			if widget.kind == "info_panel" then
+				has_info_panel = true
 			end
 			check_integer(widget.x, label .. ".x", 0, screen.width)
 			check_integer(widget.y, label .. ".y", 0, screen.height)
@@ -197,6 +203,28 @@ function layout.validate(screen, allowed_actions)
 			if widget.row_height ~= nil then
 				check_integer(widget.row_height, label .. ".row_height", 1, 512)
 			end
+		end
+		if has_info_panel then
+			if type(screen.lines) ~= "table" or #screen.lines == 0 then
+				fail("layout.lines must describe the info_panel content")
+			end
+			for index, line in ipairs(screen.lines) do
+				local label = "layout.lines[" .. index .. "]"
+				if type(line) ~= "table" then
+					fail(label .. " must be a table")
+				end
+				if type(line.text) ~= "string" then
+					fail(label .. ".text must be a string")
+				end
+				if line.value ~= nil then
+					check_string(line.value, label .. ".value")
+				end
+				if line.highlight_at ~= nil then
+					check_integer(line.highlight_at, label .. ".highlight_at", 0, 1000)
+				end
+			end
+		elseif screen.lines ~= nil then
+			fail("layout.lines requires an info_panel widget")
 		end
 	end)
 	if not ok then

@@ -80,6 +80,42 @@ int main() {
 	}
 	Check(found, "decisions module is in the live plan");
 
+	// The in-game escave PARAMETERS overlay is layout-driven; the C++ InfoPanel
+	// bridge calls this decision to get its five text rows.
+	std::vector<DecisionValue> parameter_lines;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.parameters.decision",
+			{DecisionValue::Number(42), DecisionValue::Number(7)},
+			&parameter_lines,
+			&error
+		),
+		"parameters panel decision",
+		error
+	);
+	Check(
+		parameter_lines.size() == 10,
+		"parameters panel rows",
+		std::to_string(parameter_lines.size())
+	);
+	if (parameter_lines.size() == 10) {
+		Check(parameter_lines[0].text == "LUCK", "parameters luck label", parameter_lines[0].text);
+		Check(
+			parameter_lines[2].kind == DecisionValueKind::Number &&
+				parameter_lines[2].number == 42,
+			"parameters luck value",
+			std::to_string(parameter_lines[2].number)
+		);
+		Check(!parameter_lines[1].boolean, "parameters luck not highlighted");
+		Check(parameter_lines[6].text == "DOMINANCE", "parameters dominance label");
+		Check(
+			parameter_lines[8].kind == DecisionValueKind::Number &&
+				parameter_lines[8].number == 7,
+			"parameters dominance value",
+			std::to_string(parameter_lines[8].number)
+		);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

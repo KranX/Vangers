@@ -2,7 +2,9 @@
 #define VANGERS_UVS_LIVE_BRIDGE_H
 
 #include <cstdint>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 struct uvsVanger;
 struct XStream;
@@ -53,5 +55,17 @@ void uvsLiveScriptingLoad(XStream &stream);
 // Scans ActD once and fills the state for every live VangerUnit, keyed by its
 // uvsVanger. The map is cleared first.
 void uvsLiveCollectUnitStates(std::unordered_map<const uvsVanger *, uvsLiveUnitState> *states);
+
+// One centered line of a legacy actint InfoPanel. Text is UTF-8 from the UI
+// catalog; callers convert it to CP866 before passing it to InfoPanel.
+struct uvsLiveUiLine {
+	std::string text;
+	bool highlight = false;
+};
+
+// Expands the layout-driven escave PARAMETERS overlay for the live values.
+// Returns false when live scripting is off, the module is missing or the Lua
+// call fails; the caller then keeps the original C++ lines.
+bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines);
 
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

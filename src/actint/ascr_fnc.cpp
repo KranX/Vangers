@@ -27,6 +27,7 @@
 
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
+#include "../settings/text_encoding.h"
 #ifdef VANGERS_SCRIPTING
 #	include "../uvs/live_bridge.h"
 #endif
@@ -6182,23 +6183,44 @@ void aciRedrawParamsPanel(int x, int y, int sx, int sy) {
 	if (aciCurLuck != aciPrevLuck || aciCurDominance != aciPrevDominance) {
 		pl->free_list();
 
-		pl->add_item(aciSTR_LUCK);
-		aciXConv->init();
-		*aciXConv <= aciCurLuck;
-		if (aciCurLuck < 100)
-			pl->add_item(aciXConv->address());
-		else
-			pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+		bool built = false;
+#ifdef VANGERS_SCRIPTING
+		// The overlay rows (labels, live values, blank separator and the
+		// selected color at 100) come from ui/layouts/parameters_panel. Keep
+		// the legacy InfoPanel pixels and fall back to the C++ rows when the
+		// live module is unavailable.
+		std::vector<uvsLiveUiLine> live_lines;
+		if (uvsLiveParameterLines(aciCurLuck, aciCurDominance, &live_lines)) {
+			for (const uvsLiveUiLine &line : live_lines) {
+				const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+				pl->add_item(
+					encoded.c_str(),
+					-1,
+					line.highlight ? (col0 | (col1 << 16)) : -1
+				);
+			}
+			built = true;
+		}
+#endif
+		if (!built) {
+			pl->add_item(aciSTR_LUCK);
+			aciXConv->init();
+			*aciXConv <= aciCurLuck;
+			if (aciCurLuck < 100)
+				pl->add_item(aciXConv->address());
+			else
+				pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
 
-		pl->add_item(" ");
+			pl->add_item(" ");
 
-		pl->add_item(aciSTR_DOMINANCE);
-		aciXConv->init();
-		*aciXConv <= aciCurDominance;
-		if (aciCurDominance < 100)
-			pl->add_item(aciXConv->address());
-		else
-			pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+			pl->add_item(aciSTR_DOMINANCE);
+			aciXConv->init();
+			*aciXConv <= aciCurDominance;
+			if (aciCurDominance < 100)
+				pl->add_item(aciXConv->address());
+			else
+				pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+		}
 	}
 	pl->PosX = x;
 	pl->PosY = y;

@@ -145,6 +145,8 @@ local en = {
 	["inventory.back"] = "Back",
 
 	["parameters.title"] = "Parameters",
+	["parameters.luck"] = "LUCK",
+	["parameters.dominance"] = "DOMINANCE",
 	["parameters.armor"] = "Armor",
 	["parameters.energy"] = "Energy",
 	["parameters.oxygen"] = "Oxygen",
@@ -306,6 +308,8 @@ local ru = {
 	["inventory.back"] = "Назад",
 
 	["parameters.title"] = "Параметры",
+	["parameters.luck"] = "УДАЧА",
+	["parameters.dominance"] = "АВТОРИТЕТ",
 	["parameters.armor"] = "Броня",
 	["parameters.energy"] = "Энергия",
 	["parameters.oxygen"] = "Кислород",

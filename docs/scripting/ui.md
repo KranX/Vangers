@@ -82,6 +82,16 @@ the title label follows the current text, and Play returns the `new_game`
 session command. The bitmap buttons keep the original scale down to -150 press
 animation.
 
+The first in-game panel is the escave PARAMETERS overlay
+(`scripts/ui/layouts/parameters_panel.lua` plus
+`scripts/ui/panels/parameters.lua`). The TOML owns the five InfoPanel rows:
+Luck label and value, the blank separator, Dominance label and value. Labels
+come from the shared catalog, `highlight_at = 100` keeps the original switch to
+the selected color, and value rows travel as integers. `aciRedrawParamsPanel`
+asks the live session for the rows and still draws them through the legacy
+`InfoPanel`, including the UTF-8→CP866 conversion; with scripting off it keeps
+the original C++ rows.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -115,10 +125,15 @@ the original art and behavior until the corresponding layout is migrated.
 - `src/script/ui_model.{h,cpp}` — Lua model/action/language bridge used by C++.
 - `src/ui/ui_renderer.{h,cpp}` — `LayoutUiRenderer` (pixels, focus, input,
   UTF-8→CP866 label conversion).
+- `scripts/ui/panels/parameters.lua` — in-game escave PARAMETERS rows; reads
+  `ui/layouts/parameters_panel.lua` and returns flat text/highlight values for
+  the C++ InfoPanel bridge.
 - `tests/script_ui_renderer_test.cpp` — model/action/navigation plus the
   English/Russian catalog switch.
 - `scripts/tests/102_ui_renderer.lua` — Lua model, text, language and action
   contracts, including EN/RU key parity.
+- `scripts/tests/103_ui_parameters.lua` — PARAMETERS layout, live values,
+  highlight threshold, localization and decision flattening.
 
 ## Live harness (TEST-13)
 
@@ -167,9 +182,10 @@ resource directory is present.
 ## Known gaps
 
 - Only the main menu, options, graphics, sound, controls, credits, intro and
-  save-slot list consume live layouts. Shop, inventory, escave, parameters,
-  dialogs, results and the multiplayer screens still use legacy
-  `iScreen`/`actint` drawing.
+  save-slot list consume live layouts. Shop, inventory, escave, dialogs,
+  results and the multiplayer screens still use legacy `iScreen`/`actint`
+  drawing; the escave PARAMETERS overlay content is already layout-driven but
+  the surrounding escave menu/chrome remains legacy.
 - Layout screens switch immediately; the legacy ten-frame `move2screen` slide
   is not animated, including the credit page transitions.
 - Selection rise uses the legacy height scale and a seven-frame linear step.

@@ -194,7 +194,7 @@ Rules:
 | UI-06 | Escave screen | `[x]` | `iscreen`/actint | `scripts/ui/screens/escave.lua` shop/inventory/parameters/leave/buy/sell/repair actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-07 | Shop screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/shop.lua` buy/sell/restock/mech trade/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-08 | Inventory screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/inventory.lua` use/drop/equip/unequip/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
-| UI-09 | Parameters screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/parameters.lua` mech selection/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
+| UI-09 | Parameters screen | `[x]` | `actint`/iscreen | `scripts/ui/screens/parameters.lua` mech selection/close actions; the escave PARAMETERS overlay rows come from `ui/layouts/parameters_panel`/`ui/panels/parameters` with the legacy InfoPanel renderer | `script_lua_rules` (`96_ui_screens`, `103_ui_parameters`), `script_live_decisions` | 6 |
 | UI-10 | Dialog screen | `[x]` | `iscreen`/`diagen` | `scripts/ui/screens/dialog.lua` answer/advance/command/close actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-11 | Results screen | `[x]` | `iscreen`/`actint` | `scripts/ui/screens/results.lua` next/restart/menu actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
@@ -344,7 +344,7 @@ headless scenarios and unit tests alone do not close an `INT-*` row.
 | INT-06 | Live combat/item/device decisions | `[x]` | `VangerUnit::BulletCollision` and `DestroyCollision` route damage to Lua; projectile flight/collision stay C++ | Lua decides bullet/collision damage; C++ executes weapons, effects and collision | `script_live_decisions` | 5 |
 | INT-07 | Live dialogue decisions | `[x]` | `uvs/diagen.cpp` calls Lua `SelectDialogSpecialPhrase`; dialog data/render remains C++ | Lua selects special phrase/condition actions; C++ keeps dialog files, render and legacy fallback | `script_live_decisions` | 6 |
 | INT-08 | Live session/RTO decisions | `[x]` | `MainMenuRTO::Quant` asks Lua `PlanMainMenuExit` for quit/new-game; RTO loading/timing stays C++ | Lua returns the main-menu session decision; C++ keeps RTO timing, loading, video and transitions | `script_live_decisions` | 6 |
-| INT-09 | UI renderer consumes Lua/TOML screens | `[~]` | `LayoutUiRenderer` renders the main menu, options, graphics, sound, controls, credits and save-slot list from `scripts/ui/layouts` over `ivMap`/`i_terrPutStr`; sound uses the legacy `snd_shp` scroller; controls fills `kind = "key"` labels from the live `iGetControlCode` table and supports capture/clear/reset; the credits hub and nine pages keep the legacy `iS_StringElement` text columns and raw terrain bitmap logos through `kind = "text"`/`kind = "image"`, including the original scale/smooth press animation; the New Game intro keeps the three lore texts in a fifteen-line `kind = "text_reader"` pager with live titles and Next/Prev/Play bitmap buttons; non-selectable triggers are centered in their widest state and `x_ru` overrides the localized X column; multiplayer still hands off to legacy screens; focused selectable buttons rise from the legacy unselected height scale over seven frames | C++ widget renderer consumes every `scripts/ui/layouts` screen, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `script_ui_renderer`, `101_layout`, `102_ui_renderer`, live screenshot comparison | 6 |
+| INT-09 | UI renderer consumes Lua/TOML screens | `[~]` | `LayoutUiRenderer` renders the main menu, options, graphics, sound, controls, credits and save-slot list from `scripts/ui/layouts` over `ivMap`/`i_terrPutStr`; sound uses the legacy `snd_shp` scroller; controls fills `kind = "key"` labels from the live `iGetControlCode` table and supports capture/clear/reset; the credits hub and nine pages keep the legacy `iS_StringElement` text columns and raw terrain bitmap logos through `kind = "text"`/`kind = "image"`, including the original scale/smooth press animation; the New Game intro keeps the three lore texts in a fifteen-line `kind = "text_reader"` pager with live titles and Next/Prev/Play bitmap buttons; the escave PARAMETERS overlay takes its five InfoPanel rows from `ui/layouts/parameters_panel` and the live session while the legacy InfoPanel still draws them; non-selectable triggers are centered in their widest state and `x_ru` overrides the localized X column; multiplayer still hands off to legacy screens; focused selectable buttons rise from the legacy unselected height scale over seven frames | C++ widget renderer consumes every `scripts/ui/layouts` screen, dispatches named actions to `scripts/ui/screens`/`state`; input/focus/rendering stay C++ | `script_ui_renderer`, `101_layout`, `102_ui_renderer`, live screenshot comparison | 6 |
 | INT-10 | Text/localization runtime bridge | `[x]` | `dgFile::load` consults `core::TextBridge` for legacy `.text` files; `live/text` serves raw blobs from `vangers.text` catalogs with file fallback | Lua owns catalog lookup/fallback; C++ keeps file IO, CP866 rendering and the legacy fallback | `script_live_decisions` (text bridge hit/miss/bytes) | 6 |
 | INT-11 | Content/mod runtime loading | `[x]` | live startup calls `ScriptHost::LoadMods("mods")`; mod-defined items are applied through `vangers.data.define_item`, other content stays in the validated Lua registry | startup loads validated mods, applies item definitions and reports structural errors without aborting; mech/world runtime remains C++ | `script_live_bootstrap` (mod item + live module plan) | 4/7 |
 | INT-12 | FX/audio host drain | `[x]` | `LiveScriptSession::Tick` drains `vangers.fx`/`vangers.audio` into sinks; `live_bridge` maps supported effects to `EffD.CreateExplosion` and named audio to `StartEFFECT`, with per-tick limits/statistics | game sink invokes existing effect/audio APIs; playback stays C++ | `script_live_decisions` (drain/rate limit), `vangers` build | 5/6 |
@@ -360,7 +360,7 @@ C++.
 
 | ID | Logic still in C++ | Lua state | Linked row | Tests |
 | --- | --- | --- | --- | --- |
-| MIG-01 | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | headless action/layout models only | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
+| MIG-01 | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | headless action/layout models plus the escave PARAMETERS overlay rows; the rest still legacy | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
 | MIG-02 | Live AI sensor/target/mode/order state | profile/reaction/guard/destination plans | INT-04 | live AI replay |
 | MIG-03 | World/bunch/quest/tabutask/cult-game runtime | shadow/headless decisions and state machines | INT-05 | live world replay |
 | MIG-04 | Combat/device/item effect execution state | formulas, plans and live command slice | INT-06 | live combat replay |
@@ -392,7 +392,9 @@ the existing heightmap and terrain font, with EN/RU catalogs selected from
 `lang()`, localized X columns, the original segmented volume scrollers, live
 key-binding capture, the legacy credits text/bitmap elements and the paged
 intro reader; only the multiplayer screens still hand off to legacy `iScreen`
-until their layouts are ported. Rendering, input, physics, resource
+until their layouts are ported. The escave PARAMETERS overlay is the first
+in-game panel: its rows come from TOML/Lua while actint's InfoPanel keeps the
+pixels. Rendering, input, physics, resource
 IO, object lifecycle and audio playback remain C++ by design. `INT-09` stays
 partial, legacy removal is blocked on it, and the full headless core, network
 transport and platform CI remain open.
@@ -412,7 +414,9 @@ transport and platform CI remain open.
   sound/controls/credits/intro/save slots are live from Lua/TOML with the
   original heightmap/font look, focus-rise animation, segmented volume bars,
   live key-binding capture, legacy text-column/bitmap credits pages and the
-  paged intro reader; other screens still need porting; live UI harness
+  paged intro reader; the escave PARAMETERS overlay content is live from
+  TOML/Lua while actint still draws its InfoPanel; other screens still need
+  porting; live UI harness
   (`TEST-13`) —
   EN/RU main-menu/options/graphics/sound/controls/credits/intro/load-menu
   goldens, deterministic save and settings fixtures, hover/click/rclick/key
@@ -426,8 +430,8 @@ transport and platform CI remain open.
   blocked on the remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
-  the layout UI renderer covers the main menu; remaining screens and network
-  transport/server validation are open;
+  the layout UI renderer covers the menu screens and the escave PARAMETERS
+  overlay; remaining screens and network transport/server validation are open;
 - **remaining logic:** `MIG-01..MIG-08` (UI runtime, AI state, world/quest
   runtime, combat state, diagen, session, content, network);
 - **out:** renderer, physics, terrain, input, audio/video playback, resource

@@ -181,6 +181,12 @@ domains = ["ui"]
 name = "ui/renderer"
 domains = ["ui"]
 
+# In-game overlay content that is driven by the live state but rendered by the
+# legacy actint widgets (the escave PARAMETERS InfoPanel today).
+[[modules]]
+name = "ui/panels/parameters"
+domains = ["ui"]
+
 [[modules]]
 name = "ui/screen"
 domains = ["ui"]

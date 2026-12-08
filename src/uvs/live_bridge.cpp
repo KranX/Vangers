@@ -484,6 +484,60 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
 }
 
+bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines) {
+	if (lines == nullptr) {
+		return false;
+	}
+	lines->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	std::vector<vangers::script::DecisionValue> arguments{
+		vangers::script::DecisionValue::Number(luck),
+		vangers::script::DecisionValue::Number(dominance),
+	};
+	std::vector<vangers::script::DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.parameters.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.empty() || results.size() % 2 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 2) {
+		if (results[index + 1].kind != vangers::script::DecisionValueKind::Boolean) {
+			lines->clear();
+			return false;
+		}
+		std::string text;
+		if (results[index].kind == vangers::script::DecisionValueKind::String) {
+			text = results[index].text;
+		} else if (results[index].kind == vangers::script::DecisionValueKind::Number) {
+			// lua_isnumber also accepts numeric strings, so values such as
+			// "42" arrive as numbers. The panel only shows integers.
+			const double value = results[index].number;
+			if (static_cast<double>(static_cast<long long>(value)) != value) {
+				lines->clear();
+				return false;
+			}
+			text = std::to_string(static_cast<long long>(value));
+		} else {
+			lines->clear();
+			return false;
+		}
+		uvsLiveUiLine line;
+		line.text = std::move(text);
+		line.highlight = results[index + 1].boolean;
+		lines->push_back(std::move(line));
+	}
+	return !lines->empty();
+}
+
 bool uvsLiveUiRendererEnabled() {
 	return !disabled && session != nullptr && ScriptingConfig().ui_renderer &&
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On;
