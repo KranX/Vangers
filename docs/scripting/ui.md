@@ -395,8 +395,10 @@ dispatch remains.
   save-slot list and the escave pause overlay consume live layouts. The escave
   pause screen uses `ui/layouts/pause` + `LayoutUiRenderer::StartPause`/
   `QuantPause`: the layout owns widget order, hit boxes and named actions while
-  the native ACS background/objects keep their original drawing. The escave
-  location page and the shop page now consume
+  the native ACS background/objects keep their original drawing. The in-game
+  `Pause` path (`ACS_PAUSE_SCREEN1` in `GameQuantRTO`) still uses the legacy
+  `acsQuant` machine; only the escave pause overlay is layout-driven. The
+  escave location page and the shop page now consume
   `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
   actions, but still draw them through the matching legacy `iScreenObject`
   events/pixels. The shop's AVI, matrices and item list chrome, the escave
