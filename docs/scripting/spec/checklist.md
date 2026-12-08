@@ -383,13 +383,13 @@ planned** and **11 out-of-scope** rows (211 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSVC/Ninja `ctest` on this branch passes 88/88 when the
-timing-sensitive `script_perf_gate` is re-run separately; the parallel run hit
-its known p99 flake. The suite now includes `ui_escave_pause`, which loads the
-real escave fixture save and compares the ActInt pause ACS dump/BMP. MSYS2
-UCRT64 last passed 86/86 before the `actint_action` and `ui_escave_pause` tests
-were added; the desktop CI matrix is green at `e9027095`. Android/Emscripten
-smoke is still not set up.
+Last full verification: MSVC/Ninja `ctest` passes 88/88; the timing-sensitive
+`script_perf_gate` can still flake under parallel load and is re-run separately
+when that happens. The suite includes `ui_escave_pause`, which loads the real
+escave fixture save, compares the initial and post-action ActInt pause ACS
+dump/BMP, and checks the Resume/Abort exits. MSYS2 UCRT64 last passed 86/86
+before the `actint_action` and `ui_escave_pause` tests were added; the desktop
+CI matrix is green at `e9027095`. Android/Emscripten smoke is still not set up.
 
 Important: the live session now loads `scripts/live/init.lua`, the enabled
 modules from `scripts/live/modules.toml` and optional `mods/`. The scalar
