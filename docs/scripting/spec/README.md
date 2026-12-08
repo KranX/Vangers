@@ -9,9 +9,11 @@ The directory contains two layers:
 
 - **as-built** documents (`runtime.md`, `host-api.md`, `data-api.md`,
   `sim-api.md`, `live-api.md`, `authoring.md`) describe what exists now;
-- **target** documents (`scope.md`, `checklist.md`, `migration.md`) describe
-  the domains, modules, phases and acceptance criteria that have not been
-  implemented yet.
+- **target** documents (`scope.md`, `checklist.md`, `migration.md`,
+  `extensibility.md`) describe the domains, modules, phases and acceptance
+  criteria that have not been implemented yet. `extensibility.md` is the
+  proposed plan for adding new entity types without moving rendering or
+  physics out of C++.
 
 The target documents are not a contract for current scripts. They exist so a
 reader can see the difference between the current API and the full migration

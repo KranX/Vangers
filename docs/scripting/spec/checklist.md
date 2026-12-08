@@ -261,6 +261,11 @@ Rules:
 | MOD-05 | Mod adds item, quest or screen without rebuild | `[x]` | none | `mods_data/example` adds a validated item through `vangers.data.define_item` and is visible by name/type without a rebuild; mod manifest + isolated module | `script_mod_content` | 6/7 |
 | MOD-06 | Mod signing/trust policy | `[x]` | none | `mod.toml trusted = true` plus `ScriptHost::SetRequireTrustedMods` rejects untrusted enabled mods; cryptographic signing remains a separate hardening step | `script_module` | 7 |
 
+> Runtime entity types are **not** part of the current mod/content status.
+> The proposed `EXT-*` registry/driver plan lives in
+> [`extensibility.md`](extensibility.md); those rows are intentionally not
+> counted in the summary until the plan is approved and scheduled.
+
 ## O. Legacy DSL migration
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |

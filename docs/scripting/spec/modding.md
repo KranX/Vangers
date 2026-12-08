@@ -5,6 +5,12 @@ isolated environments and discovers `mods/<name>/mod.toml` manifests; signing
 and content definitions are planned and tracked separately in `checklist.md`
 (`MOD-04`..`MOD-06`).
 
+Mods can currently add validated item records, rules, events and timers, but
+they cannot register new runtime entity *types*. The proposed type registry,
+C++ driver layer and bounded Lua behavior hooks are described in
+[`extensibility.md`](extensibility.md); rendering, physics, collision, asset
+loading and audio playback remain C++.
+
 ## 1. What a mod can do today
 
 A mod is a directory of Lua files loaded from the trusted script root through

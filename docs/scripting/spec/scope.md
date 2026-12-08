@@ -841,6 +841,11 @@ installer; the validated TOML/Lua pipeline, mods and trust policy are done.
 **Status:** `implemented` for the content pipeline, `partial` for signing/install.
 **Phase:** 4-7.
 
+Runtime entity *types* (new scripted objects, worlds, mechs, items, music and
+tabutasks) are a separate proposed scope. They are not part of `MOD-05`; see
+[`extensibility.md`](extensibility.md). Rendering, physics, collision, asset
+loading and audio playback remain C++.
+
 ### 6.12 Gameplay event handling
 
 **C++ today:**

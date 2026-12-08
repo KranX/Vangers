@@ -441,3 +441,21 @@ renderer/widgets/fonts/video/animation/camera, input/focus/platform, physics/
 collision/terrain/pathfinding/projectiles, audio/video playback, resource IO,
 object lifecycle/serialization, network transport/protocol 6, direct pointer
 access and new legacy-DSL features.
+
+## 15. Extensible entity types
+
+A separate, proposed follow-up changes the content boundary without moving
+rendering or physics into Lua: add a sealed type registry, C++ driver classes
+and bounded Lua behavior hooks so mods can add new object/effect/sensor/engine
+types, worlds, towns, mechs, items, music, sounds and tabutasks.
+
+The plan deliberately narrows `OUT-06`: C++ keeps object pools, lifetime,
+serialization containers and network transport; Lua only defines type metadata
+and lifecycle hooks for registered scripted types. `OUT-01` (renderer),
+`OUT-03` (physics), `OUT-04` (audio playback) and `OUT-05` (resource IO) stay
+C++.
+
+See [`extensibility.md`](extensibility.md) for the architecture, schemas,
+phases, risks and acceptance gates. It is not part of `UI-14`/`LEG-07`/
+`LEG-08` and must not start before those are accepted unless explicitly
+prioritized.
