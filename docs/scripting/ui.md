@@ -325,8 +325,17 @@ palette and event timing, so the in-game screens remain 1:1.
 removed. `tests/fixtures/legacy_iscreen` keeps a read-only fixture for the
 cancel-timing regression test.
 
-The remaining layout work is the migration of individual widgets and named
-actions described below; it no longer requires a script parser or compiler.
+Runtime events no longer carry raw callback numbers. `src/actint/action.h`
+defines the typed `ActIntAction`, its stable names and the one-time
+`ActIntActionFromUiCode`/`ActIntActionFromEventCode` decoders. `aButton`,
+`invItem` and the `actEvent` queue store the typed action, and
+`actIntDispatcher::EventQuant` dispatches `kActIntActionBindings` through the
+same handlers that the old `switch` used. The only remaining integer entry
+points are the legacy item API (`aciSendEvent2actint`) and `aci_SendEvent`;
+both validate the code before it reaches the queue. `LEG-08` is closed.
+
+The remaining layout work is the migration of individual widgets described
+below; it no longer requires a script parser, a compiler or numeric callbacks.
 
 ## Removing the legacy screen DSL
 
@@ -339,7 +348,9 @@ actions described below; it no longer requires a script parser or compiler.
    in-game menu/event surfaces.
 2. Replace numeric `fncCode`/`eventCode` callbacks with named actions and a
    registry that dispatches them through the same handlers; Lua validates the
-   action and payload.
+   action and payload. This is implemented by `src/actint/action.h` and
+   `kActIntActionBindings` in `actint.cpp`; only the compiled `.uib` token
+   stream and the legacy item API still cross the numeric boundary.
 3. Delete the parser/compiler, `.scr`/`.scb`/`.inc` UI sources, CMake compiler
    target and `_BINARY_SCRIPT_` build paths, then add migration gates that keep
    them out.
@@ -355,9 +366,11 @@ unless a separate, explicit behavior change is requested.
 Acceptance requires deterministic EN/RU goldens for every static screen and a
 live screenshot/state comparison for AVI, matrices, prompt rows, focus,
 press/release and right-click dissolve animations at 800x600 and 1280x720.
-`UI-14`/`LEG-07`/`LEG-08` close only when no `ParseScript`, `aParseScript` or
-`acsParseScript` call remains, no `.scb`/`.scr`/`.inc` file feeds UI, and no
-numeric `fncCode`/`eventCode` dispatch remains.
+`UI-14` closes only when every remaining widget uses the layout renderer. The
+parser/compiler and numeric callback part is already verified: no
+`ParseScript`, `aParseScript` or `acsParseScript` call remains, no
+`.scb`/`.scr`/`.inc` file feeds UI, and no numeric `fncCode`/`eventCode`
+dispatch remains.
 
 ## Known gaps
 
@@ -402,7 +415,7 @@ numeric `fncCode`/`eventCode` dispatch remains.
   window conversion is covered by the desktop `mouseprobe` run. The real cursor
   is still drawn by the legacy `XGR_Mouse` path, so its position is only as
   precise as the SDL event conversion.
-- `LEG-07` is complete: no text parser, compiler or `.scr`/`.scb`/`.inc` source
-  feeds the UI. `UI-14` remains about moving the remaining `iScreen`/ActInt
-  widgets to the layout renderer; `LEG-08` remains about replacing numeric
-  `fncCode`/`eventCode` dispatch with named actions.
+- `LEG-07` and `LEG-08` are complete: no text parser, compiler or
+  `.scr`/`.scb`/`.inc` source feeds the UI, and runtime events dispatch through
+  the named action registry. `UI-14` remains about moving the remaining
+  `iScreen`/ActInt widgets to the layout renderer.

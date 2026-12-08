@@ -38,6 +38,8 @@ foreach(FILE ${CHANGED_FILES})
 		"src/iscreen/iscreen.h"
 		"src/actint/ascr_fnc.cpp"
 		"src/actint/actint.cpp"
+		"src/actint/actint.h"
+		"src/actint/action.h"
 		"src/units/hobj.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"

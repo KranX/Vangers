@@ -700,7 +700,7 @@ void aInit(void) {
 		aciItmTextQueue = new invItem *[ACI_ITEM_QUEUE_MAX];
 
 #ifdef _FULLSCREEN_MODE_
-	aScrDisp->send_event(EV_FULLSCR_CHANGE);
+	aScrDisp->send_event(ActIntAction::fullscreen_change);
 #endif
 
 	/*
@@ -1740,7 +1740,7 @@ void change_screen(int mode) {
 }
 
 void aciSendEvent2actint(int code, actintItemData *p, int data) {
-	aScrDisp->send_event(code, data, p);
+	aScrDisp->send_event(ActIntActionFromEventCode(code), data, p);
 }
 
 actintItemData *aciGetLast(void) {
@@ -2016,7 +2016,7 @@ void aci_iScreenQuant(void) {
 }
 
 void aci_SendEvent(int cd, int dt) {
-	aScrDisp->send_event(cd, dt);
+	aScrDisp->send_event(ActIntActionFromEventCode(cd), dt);
 }
 
 void aci_LocationQuantPrepare(void) {
@@ -4687,7 +4687,7 @@ void aciPay4Item(invItem *p) {
 
 void aciHandleSubmenuEvent(int id, fncMenuItem *p) {
 	if (p->eventPtr) {
-		aci_SendEvent(p->eventPtr->code, p->eventPtr->data);
+		aScrDisp->send_event(p->eventPtr->action, p->eventPtr->data);
 		return;
 	}
 	switch (id) {
@@ -6656,7 +6656,7 @@ void aciShowRacingPlace(void) {
 void aciPrepareText(char *ptr) {
 	int sz = strlen(ptr);
 	aScrDisp->ScrTextData->alloc(ptr, sz);
-	aScrDisp->send_event(ACI_SHOW_TEXT);
+	aScrDisp->send_event(ActIntAction::show_text);
 }
 
 void aciAutoSave(void) {
@@ -7411,8 +7411,8 @@ void aciReadItmText(void) {
 	aciItmTextQueueCur++;
 	if (aciItmTextQueueCur >= aciItmTextQueueSize)
 		aciItmTextQueueCur = aciItmTextQueueSize = 0;
-	if (p && p->EvCode)
-		aScrDisp->send_event(p->EvCode, 0, p->item_ptr);
+	if (p && p->evAction != ActIntAction::none)
+		aScrDisp->send_event(p->evAction, 0, p->item_ptr);
 }
 
 void aciInitItmTextQueue(void) {

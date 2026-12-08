@@ -878,13 +878,13 @@ dialog/damage/quest event payloads, and full ordering guarantees.
 
 | Legacy piece | Current role | Target | Status |
 | --- | --- | --- | --- |
-| `iscreen` VM (`iscript`, `script`, `script_compiler`) | `.scr` -> `.scb` screens, events, commands | Lua screen flow + TOML layout; delete VM/compiler | replacement screens/layouts done; VM removal pending |
+| `iscreen` VM (`iscript`, `script`, `script_compiler`) | `.scr` -> `.scb` screens, events, commands | Lua screen flow + TOML layout; delete VM/compiler | replacement screens/layouts done; VM and compiler removed |
 | `iscreen` host API (`iscr_fnc`, `iextern`) | settings, network, audio, slots, screens | `vangers.settings`, `vangers.net`, `vangers.audio`, `vangers.ui` | headless replacements done; host routing pending |
-| `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | data conversion + named bridge done; DSL removal pending |
+| `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | data conversion + named bridge done; DSL sources removed |
 | `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | named Lua flow done; C++ routing pending |
 | `diagen` | dialog generation | Lua logic; texts remain data | done for logic; legacy text files remain C++ |
-| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | named bridge added; legacy C++ callbacks remain |
-| `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | frozen; removal pending |
+| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | closed by `LEG-08`: typed `ActIntAction` registry; numeric only in compiled `.uib` tokens and the legacy item API boundary |
+| `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | removed; read-only fixture in `tests/fixtures/legacy_iscreen` |
 
 Policy: freeze the old DSL, convert data and screens one at a time, keep a
 legacy flag for old saves/screens, and delete the interpreter/compiler only

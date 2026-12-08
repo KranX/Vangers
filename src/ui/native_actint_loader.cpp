@@ -1561,11 +1561,12 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 					init_event_code(t_id);
 				} else {
 					if (curMode == AS_INIT_ITEM) {
-						invItm->EvCode = script->read_idata() + ACI_MAX_EVENT;
+						invItm->evAction = ActIntActionFromUiCode(script->read_idata());
 					} else {
 						if (curMode == AS_INIT_MENU_ITEM) {
 							fnMnuItm->eventPtr = new actEvent;
-							fnMnuItm->eventPtr->code = script->read_idata() + ACI_MAX_EVENT;
+							fnMnuItm->eventPtr->action =
+								ActIntActionFromUiCode(script->read_idata());
 							fnMnuItm->eventPtr->data = script->read_idata();
 						} else
 							handle_error("Misplaced option", aOptIDs[id]);
@@ -2221,7 +2222,7 @@ void end_block(void) {
 }
 
 void init_event_code(int cd) {
-	aBt->eventCode = cd + ACI_MAX_EVENT;
+	aBt->action = ActIntActionFromUiCode(cd);
 	aBt->eventData = script->read_idata();
 }
 

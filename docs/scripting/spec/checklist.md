@@ -199,7 +199,7 @@ Rules:
 | UI-11 | Results screen | `[x]` | `iscreen`/`actint` | `scripts/ui/screens/results.lua` next/restart/menu actions | `script_lua_rules` (`96_ui_screens`) | 6 |
 | UI-12 | UI action validation/commands | `[x]` | numeric callbacks | `vangers.ui.apply` validates named actions, payload types and screen transitions; passive focus/select/scroll/confirm/cancel actions are recorded | `script_lua_rules` (`60_ui`) | 6 |
 | UI-13 | UI tests and reference screenshots | `[x]` | none | headless per-screen action tests plus deterministic textual reference snapshots (`ui/snapshot.lua`) | `script_lua_rules` (`96_ui_screens`, `97_ui_snapshots`) | 6 |
-| UI-14 | Remove old screen DSL and compiler | `[~]` | native `.uib` loader | Parser/compiler and `.scr`/`.scb`/`.inc` sources are gone; remaining `iScreen`/ActInt widgets load from compiled `data/resource/**/*.uib` resources and keep their existing C++ drawing, geometry, palette and timing. Outstanding: move the remaining widgets to `LayoutUiRenderer` and replace numeric callbacks (`LEG-08`) | `ui_harness` (menu/start-game), `iscreen_cancel_timing`, `migration_gates` | 6/7 |
+| UI-14 | Remove old screen DSL and compiler | `[~]` | native `.uib` loader | Parser/compiler and `.scr`/`.scb`/`.inc` sources are gone; remaining `iScreen`/ActInt widgets load from compiled `data/resource/**/*.uib` resources and keep their existing C++ drawing, geometry, palette and timing. Runtime callbacks are named (`LEG-08`). Outstanding: move the remaining widgets to `LayoutUiRenderer` | `ui_harness` (menu/start-game), `iscreen_cancel_timing`, `migration_gates` | 6/7 |
 | UI-15 | Bilingual layout text (English/Russian) | `[x]` | `scripts/ui/text.lua` keeps `en`/`ru` catalogs; `renderer.set_language` selects them from `lang()` and invalidates cached models; `LayoutUiRenderer` converts labels to CP866 before measuring/drawing | `text_en`/`text_ru` catalogs selected by `lang()`, UTF-8→CP866 conversion, language-aware labels and centering, EN/RU reference screenshots | `script_ui_renderer` (en/ru), `ui_harness` (EN/RU main-menu/options goldens) | 6 |
 | UI-16 | World AI message text | `[x]` | `game.lst` `NumMessage`/`aiMessageData`/`aciPromptData` | `scripts/data/world_messages.lua` mirrors the 52 legacy messages; `scripts/ui/panels/world_messages.lua` selects EN/RU and returns type/time/color/text per line; C++ keeps selection and prompt rendering with the `game.lst` fallback | `script_lua_rules` (`113_ui_world_messages`), `script_live_decisions` | 6 |
 
@@ -277,7 +277,7 @@ Rules:
 | LEG-05 | `actint` runtime event flow in Lua | `[x]` | `actint.cpp` runtime until UI-14 | `scripts/legacy/actint.lua` named `dispatch`/`screen_actions` (numeric codes rejected) plus `scripts/ui/state.lua`/`flow.lua` event flow | `script_lua_rules` (`103_ai_lifecycle`) | 6 |
 | LEG-06 | `diagen` logic in Lua | `[x]` | `diagen.cpp` fallback | `scripts/dialogs/condition.lua`, `diagen.lua`, `session.lua`; `core::PlanDialogTurn`/`EvaluateDialogAccess` shadow helpers | `script_diagen_shadow`, `script_diagen_snapshot`, `script_lua_rules` (`90_dialog_session`) | 6 |
 | LEG-07 | Remove `iscript`, `ascript`, `script_compiler`, `.scb` | `[x]` | none; native `.uib` loader | Deleted `iscript.*`, `ascript.cpp`, `sscript.cpp`, `script_compiler.*`, `vangers_iscreen_compiler`, the compiler target and every `.scr`/`.scb`/`.inc` UI source. `LoadNativeIScreen`/`LoadNativeActInt`/`LoadNativeAcsScreens` build the existing native widgets from `data/resource/**/*.uib`; `migration_gates` rejects new legacy scripts | `iscreen_cancel_timing`, `ui_harness`, `migration_gates` | 6/7 |
-| LEG-08 | Remove numeric `fncCode`/`eventCode` callbacks | `[ ]` | `ascr_fnc`/`iscr_fnc` | Named action registry replaces `fncCode`/`eventCode` and `send_event` switches; Lua validates action/payload; temporary numeric compatibility map is deleted after all handlers migrate | `script_lua_rules`, `script_ui_renderer`, `migration_gates`, live action parity | 6 |
+| LEG-08 | Remove numeric `fncCode`/`eventCode` callbacks | `[x]` | none; typed action registry | `src/actint/action.h` defines `ActIntAction` and stable names; `aButton`/`invItem`/`actEvent` store the typed action; `EventQuant` dispatches `kActIntActionBindings` through the same handlers. `.uib` tokens decode once at load and the legacy item API validates its int at the boundary. `fncMenuItem::fnc_code` remains an item/function identity, not a callback | `actint_action`, `iscreen_cancel_timing`, `script_ui_renderer`, `ui_harness`, `migration_gates` | 6 |
 | LEG-09 | Keep legacy flag only for old saves/screens during transition | `[x]` | none | `ScriptingConfig::legacy_screens` defaults on and is controlled by `--legacy-screens=on|off` / `VANGERS_LEGACY_SCREENS` | `core_scripting_config` | 6/7 |
 
 ## P. Testing, CI and performance
@@ -367,7 +367,7 @@ and stay C++.
 
 | ID | Status | Logic still in C++ | Lua state / closure | Linked row | Tests |
 | --- | --- | --- | --- | --- | --- |
-| MIG-01 | `[~]` | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | UI content, panels, lists and actions are now Lua (`INT-09`); the parser/compiler and `.scr`/`.inc` sources are gone and native widgets load from `.uib`. Remaining: move the old widget screens to the layout renderer and replace numeric callbacks (`UI-14`/`LEG-08`) | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
+| MIG-01 | `[~]` | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | UI content, panels, lists and actions are now Lua (`INT-09`); the parser/compiler and `.scr`/`.inc` sources are gone, native widgets load from `.uib`, and events dispatch through named actions. Remaining: move the old widget screens to the layout renderer (`UI-14`) | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
 | MIG-02 | `[x]` | Live AI sensor/target/mode/order state | closed by `INT-04`: Lua owns profile/reaction/guard/destination/event decisions; sensors, A*, raycast and movement stay C++ by design | INT-04 | `script_live_decisions`, `script_ai_profile`, `script_ai_headless`, `script_ai_destination`, `script_perception` |
 | MIG-03 | `[x]` | World/bunch/quest/tabutask/cult-game runtime | closed by `INT-05`: Lua owns bunch/quest/tabutask transitions; C++ applies mutations and keeps structures/save | INT-05 | `script_live_decisions`, `script_live_replay`, `script_world_shadow`, `script_bunch_shadow`, `script_quest_shadow` |
 | MIG-04 | `[x]` | Combat/device/item effect execution state | closed by `INT-06`: Lua owns damage/formula/plan decisions; C++ executes weapons, effects and collision | INT-06 | `script_live_decisions`, `script_combat_shadow`, `script_combat_replay`, `script_bullet_shadow`, `script_devices_shadow`, `script_items_shadow`, `script_effect_shadow` |
@@ -378,7 +378,7 @@ and stay C++.
 
 ## Current summary
 
-At the snapshot date the feature table has **191 done**, **5 partial**, **3
+At the snapshot date the feature table has **192 done**, **4 partial**, **3
 planned** and **11 out-of-scope** rows (210 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
@@ -449,15 +449,15 @@ transport and platform CI remain open.
   Android/Emscripten deferred, desktop matrix green;
 - **planned/deferred:** full game-core headless (`RT-22`) — deferred until a
   non-test use case; network transport/server validation (`INT-13`) — blocked
-  on server choice; UI/legacy DSL removal (`UI-14`, `LEG-07`, `LEG-08`) —
-  blocked on the remaining `INT-09` screens;
+  on server choice; complete widget migration (`UI-14`) — blocked on the
+  remaining `INT-09` screens;
 - **integration:** `INT-01..INT-14`; bootstrap, movement, shop, AI, world,
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   the layout UI renderer covers the menu screens and the escave PARAMETERS
   overlay; remaining screens and network transport/server validation are open;
-- **remaining logic:** `MIG-01` (UI runtime; remaining `UI-14` layout/widget work and
-  `LEG-08` named actions) and `MIG-08` (network transport/server validation;
-  blocked on `INT-13`).
+- **remaining logic:** `MIG-01` (UI runtime; remaining `UI-14` layout/widget
+  work) and `MIG-08` (network transport/server validation; blocked on
+  `INT-13`).
   `MIG-02..MIG-07` are closed by `INT-04..INT-11` and retained as an audit trail;
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
   IO, object lifecycle, network transport/protocol 6.

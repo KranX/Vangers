@@ -133,6 +133,16 @@ TARGET_COMPILE_DEFINITIONS(iscreen_cancel_timing_test PRIVATE
 
 ADD_TEST(NAME iscreen_cancel_timing COMMAND iscreen_cancel_timing_test)
 
+ADD_EXECUTABLE(actint_action_test
+	actint_action_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(actint_action_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME actint_action COMMAND actint_action_test)
+
 ADD_EXECUTABLE(network_cancel_test
 	network_cancel_test.cpp
 	../src/network_cancel.cpp
