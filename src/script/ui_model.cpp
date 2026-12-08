@@ -222,6 +222,11 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 		widget->legacy_object.clear();
 	}
 	GetInteger(state, index, "legacy_acs_object", &widget->legacy_acs_object);
+	GetInteger(state, index, "legacy_actint_button", &widget->legacy_actint_button);
+	GetInteger(state, index, "legacy_actint_matrix", &widget->legacy_actint_matrix);
+	GetInteger(state, index, "legacy_actint_counter", &widget->legacy_actint_counter);
+	GetInteger(state, index, "legacy_actint_info_panel", &widget->legacy_actint_info_panel);
+	GetInteger(state, index, "legacy_actint_ibs", &widget->legacy_actint_ibs);
 	if (!GetString(state, index, "align_y", &widget->align_y)) {
 		widget->align_y = "top";
 	}

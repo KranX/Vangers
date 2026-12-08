@@ -1477,5 +1477,14 @@ IF(VANGERS_SCRIPTING)
 				-GamePause
 		)
 		SET_TESTS_PROPERTIES(ui_game_pause PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
+			NAME ui_inventory
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_inventory_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-inventory-test"
+		)
+		SET_TESTS_PROPERTIES(ui_inventory PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
 	ENDIF()
 ENDIF()

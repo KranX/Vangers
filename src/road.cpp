@@ -322,6 +322,7 @@ int IsMainMenu = 0;
 
 #ifdef VANGERS_SCRIPTING
 extern int iPause;
+extern int aci_tmp;
 
 namespace {
 std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
@@ -368,6 +369,35 @@ void TickEscaveLayoutUI() {
 void StopEscaveLayoutUI() {
 	if (layout_ui != nullptr && layout_ui->EscaveActive()) {
 		layout_ui->Stop();
+	}
+}
+
+// In-game ActInt inventory overlay: the layout owns the interactive widgets
+// and validates the named actions; KeyQuant still runs the native button
+// events and ActInt keeps drawing the background/matrix/panels.
+void TickInventoryLayoutUI() {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	const bool is_inventory = aScrDisp->curMode == AS_INV_MODE &&
+		(aScrDisp->flags & AS_ISCREEN) == 0;
+	if (layout_ui == nullptr) {
+		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (layout_ui->InventoryActive()) {
+		if (!is_inventory) {
+			layout_ui->Stop();
+		} else {
+			layout_ui->QuantInventory();
+		}
+		return;
+	}
+	if (!is_inventory) {
+		return;
+	}
+	std::string error;
+	if (!layout_ui->StartInventory(&error)) {
+		std::cerr << "inventory layout disabled: " << error << '\n';
 	}
 }
 } // namespace
@@ -545,6 +575,315 @@ void GamePauseTestBegin() {
 	Pause = 1;
 	acsScreenID = ACS_PAUSE_SCREEN1;
 	game_pause_test_started = true;
+}
+
+// ---------------------------------------------------------------------------
+// Inventory baseline helper (TEST-13/UI-14).
+//
+// The in-game inventory is the ActInt AS_INV_MODE overlay: the native IBS
+// inventory background, the two pickup buttons, the mech item matrix, its
+// counters and the item InfoPanel. The helper enters the overlay through the
+// same two events the fullscreen Enter shortcut queues and dumps the native
+// state so the layout migration can keep a byte-for-byte guard.
+// ---------------------------------------------------------------------------
+
+int inventory_test_frames = -1;
+int inventory_test_wait_frames = 0;
+bool inventory_test_started = false;
+
+bool InventoryTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_INVENTORY") != nullptr;
+	return enabled;
+}
+
+void DumpInventoryInfoPanel(
+	std::ofstream &stream,
+	const char *kind,
+	InfoPanel *panel
+) {
+	if (panel == nullptr) {
+		return;
+	}
+	stream << kind << "=type=" << panel->type
+		   << ",interf=" << panel->interf_type
+		   << ",x=" << panel->PosX << ",y=" << panel->PosY
+		   << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
+		   << ",offsx=" << panel->OffsX << ",offsy=" << panel->OffsY
+		   << ",maxstr=" << panel->MaxStr << '\n';
+	const int row_count = panel->items->Size >= 0 && panel->items->Size < 512
+		? panel->items->Size
+		: 512;
+	int index = 0;
+	InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+	while (item != nullptr && index < row_count) {
+		stream << kind << "_row=" << index << ",text=" << item->ID_ptr
+			   << ",font=" << item->font << ",color=" << item->color << '\n';
+		item = (InfoPanelItem *)item->next;
+		index++;
+	}
+}
+
+void DumpInventoryCounters(
+	std::ofstream &stream,
+	const char *kind,
+	iList *counters
+) {
+	if (counters == nullptr) {
+		return;
+	}
+	int index = 0;
+	CounterPanel *counter = (CounterPanel *)counters->last;
+	while (counter != nullptr) {
+		stream << kind << "=" << index << ",id=" << counter->ID
+			   << ",type=" << counter->type << ",x=" << counter->PosX
+			   << ",y=" << counter->PosY << ",sx=" << counter->SizeX
+			   << ",sy=" << counter->SizeY << ",maxlen=" << counter->MaxLen
+			   << ",value=" << (counter->value_ptr != nullptr ? *counter->value_ptr : -1)
+			   << ",last=" << counter->last_value
+			   << ",flags=" << counter->flags << '\n';
+		counter = (CounterPanel *)counter->prev;
+		index++;
+	}
+}
+
+void DumpInventoryButtons(
+	std::ofstream &stream,
+	const char *kind,
+	iList *buttons
+) {
+	if (buttons == nullptr) {
+		return;
+	}
+	int index = 0;
+	aButton *button = (aButton *)buttons->last;
+	while (button != nullptr) {
+		const char *action = ActIntActionName(button->action);
+		stream << kind << "=" << index << ",id=" << button->ID
+			   << ",control=" << button->ControlID << ",type=" << button->type
+			   << ",x=" << button->PosX << ",y=" << button->PosY
+			   << ",sx=" << button->SizeX << ",sy=" << button->SizeY
+			   << ",frames=" << button->numFrames << ",frame=" << button->cur_frame
+			   << ",flags=" << button->flags
+			   << ",active=" << button->activeCount
+			   << ",count=" << button->curCount
+			   << ",action=" << (action != nullptr ? action : "none")
+			   << ",event=" << button->eventData << '\n';
+		button = (aButton *)button->prev;
+		index++;
+	}
+}
+
+void DumpInventoryInds(std::ofstream &stream, iList *inds) {
+	if (inds == nullptr) {
+		return;
+	}
+	int index = 0;
+	aIndData *ind = (aIndData *)inds->last;
+	while (ind != nullptr) {
+		stream << "indicator=" << index << ",id=" << ind->ID
+			   << ",type=" << ind->type << ",x=" << ind->PosX
+			   << ",y=" << ind->PosY << ",sx=" << ind->SizeX
+			   << ",sy=" << ind->SizeY << ",flags=" << ind->flags
+			   << ",values=" << ind->NumVals;
+		for (int i = 0; i < ind->NumVals; i++) {
+			stream << "," << (ind->value_ptr[i] != nullptr
+					? *ind->value_ptr[i]
+					: -1);
+		}
+		stream << '\n';
+		ind = (aIndData *)ind->prev;
+		index++;
+	}
+}
+
+void DumpInventoryMatrix(std::ofstream &stream, const char *kind, invMatrix *matrix) {
+	if (matrix == nullptr) {
+		stream << kind << "=none\n";
+		return;
+	}
+	stream << kind << "=type=" << matrix->type
+		   << ",x=" << matrix->ScreenX << ",y=" << matrix->ScreenY
+		   << ",sx=" << matrix->ScreenSizeX << ",sy=" << matrix->ScreenSizeY
+		   << ",cells=" << matrix->SizeX << "x" << matrix->SizeY
+		   << ",flags=" << matrix->flags
+		   << ",maxload=" << matrix->maxLoad << '\n';
+	for (int y = 0; y < matrix->SizeY; y++) {
+		for (int x = 0; x < matrix->SizeX; x++) {
+			invMatrixCell *cell = matrix->matrix[x + y * matrix->SizeX];
+			stream << kind << "_cell=" << x << "," << y
+				   << ",type=" << (cell != nullptr ? cell->type : -1)
+				   << ",slot_type=" << (cell != nullptr ? cell->slotType : -1)
+				   << ",slot=" << (cell != nullptr ? cell->slotNumber : -1)
+				   << ",flags=" << (cell != nullptr ? cell->flags : -1);
+			if (cell != nullptr && cell->item != nullptr) {
+				stream << ",item=" << cell->item->ID
+					   << ",name=" << cell->item->ID_ptr
+					   << ",class=" << cell->item->classID
+					   << ",item_flags=" << cell->item->flags;
+			}
+			stream << '\n';
+		}
+	}
+}
+
+void InventoryCompositeScreen() {
+	// The ActInt overlay lives in the 2D index buffer; the world lives in the
+	// default buffer. Compose them the same way XGR_Screen::blitRgba does so
+	// the BMP/raw baseline shows the inventory, not the animated world.
+	unsigned char *default_buffer = XGR_Obj.get_default_render_buffer();
+	const unsigned char *buffer_2d = XGR_Obj.get_2d_render_buffer();
+	constexpr int pixels = 800 * 600;
+	for (int i = 0; i < pixels; i++) {
+		if (buffer_2d[i] != 0) {
+			default_buffer[i] = buffer_2d[i];
+		}
+	}
+}
+
+void InventoryTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "inventory snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	InventoryCompositeScreen();
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/inventory" + suffix_text + ".bmp",
+			&error
+		)) {
+		std::cerr << "inventory snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(
+			base + "/inventory" + suffix_text + ".raw",
+			&error
+		)) {
+		std::cerr << "inventory snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(
+		base + "/inventory" + suffix_text + ".txt",
+		std::ios::binary
+	);
+	if (!stream) {
+		std::cerr << "inventory snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "mode=" << (aScrDisp->curMode == AS_INV_MODE ? "inventory" : "info")
+		   << '\n';
+	stream << "flags=" << aScrDisp->flags << '\n';
+	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "cur_screen=" << aScrDisp->curScrMode
+		   << ",prev_screen=" << aScrDisp->prevScrMode << '\n';
+	stream << "cur_item=" << (aScrDisp->curItem != nullptr ? aScrDisp->curItem->ID : -1)
+		   << '\n';
+	stream << "pickup_items=" << aciPickupItems << '\n';
+	stream << "pickup_devices=" << aciPickupDevices << '\n';
+	stream << "layout=" << (layout_ui != nullptr && layout_ui->InventoryActive()
+			? "active"
+			: "inactive") << '\n';
+	DumpInventoryButtons(stream, "int_button", aScrDisp->intButtons);
+	DumpInventoryButtons(stream, "inv_button", aScrDisp->invButtons);
+	DumpInventoryButtons(stream, "inf_button", aScrDisp->infButtons);
+	DumpInventoryMatrix(stream, "cur_matrix", aScrDisp->curMatrix);
+	DumpInventoryMatrix(stream, "second_matrix", aScrDisp->secondMatrix);
+	DumpInventoryCounters(stream, "int_counter", aScrDisp->intCounters);
+	DumpInventoryCounters(stream, "inv_counter", aScrDisp->invCounters);
+	DumpInventoryCounters(stream, "inf_counter", aScrDisp->infCounters);
+	DumpInventoryInds(stream, aScrDisp->indList);
+	DumpInventoryInfoPanel(stream, "info_panel", aScrDisp->iP);
+	if (aScrDisp->iP != aScrDisp->ascr_iP) {
+		DumpInventoryInfoPanel(stream, "ascr_info_panel", aScrDisp->ascr_iP);
+	}
+}
+
+void InventoryTestBegin() {
+	if (!InventoryTestEnabled() || inventory_test_started) {
+		return;
+	}
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	// The escave-to-surface transition fades the palette in; wait for the same
+	// settled surface the game-pause baseline uses.
+	if (++inventory_test_wait_frames < 60) {
+		return;
+	}
+	if (aScrDisp->curMode != AS_INV_MODE) {
+		// Mirror the fullscreen Enter shortcut: set_mode and fullscreen_change
+		// are queued together and dispatched by the next actIntQuant tick.
+		aScrDisp->set_fullscreen(true);
+		aScrDisp->send_event(ActIntAction::set_mode, AS_INV_MODE);
+		aScrDisp->send_event(ActIntAction::fullscreen_change);
+	}
+	inventory_test_started = true;
+	inventory_test_frames = 0;
+}
+
+void InventoryTestExit(const char *mode) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::exit(1);
+	}
+	if (aScrDisp == nullptr || aScrDisp->curMode != AS_INFO_MODE) {
+		std::cerr << "inventory close path did not leave AS_INV_MODE\n";
+		std::exit(1);
+	}
+	std::ofstream stream(
+		std::string(output) + "/inventory_exit.txt",
+		std::ios::binary
+	);
+	if (stream) {
+		stream << "exit=" << mode << '\n';
+	}
+	std::cout << "inventory " << mode << " path completed" << std::endl;
+	std::exit(0);
+}
+
+void InventoryTestCapture() {
+	if (!InventoryTestEnabled() || !inventory_test_started ||
+		inventory_test_frames < 0) {
+		return;
+	}
+	inventory_test_frames++;
+	const bool actions =
+		std::getenv("VANGERS_UI_TEST_INVENTORY_ACTIONS") != nullptr;
+	if (inventory_test_frames == 16) {
+		InventoryTestWrite("");
+		if (!actions) {
+			std::cout << "inventory snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions) {
+		return;
+	}
+	if (inventory_test_frames == 17) {
+		if (layout_ui != nullptr) {
+			layout_ui->InventoryActivateForTest("pickup_weapons");
+		}
+	} else if (inventory_test_frames == 18) {
+		if (layout_ui != nullptr) {
+			layout_ui->InventoryActivateForTest("pickup_items");
+		}
+	} else if (inventory_test_frames == 26) {
+		InventoryTestWrite("_actions");
+		if (std::getenv("VANGERS_UI_TEST_INVENTORY_EXIT") == nullptr) {
+			std::cout << "inventory action snapshot written" << std::endl;
+			std::exit(0);
+		}
+	} else if (inventory_test_frames == 27) {
+		if (layout_ui != nullptr) {
+			layout_ui->InventoryActivateForTest("toggle_inventory");
+		}
+	} else if (inventory_test_frames == 36) {
+		InventoryTestExit("close");
+	}
 }
 
 } // namespace
@@ -1451,12 +1790,16 @@ int GameQuantRTO::Quant(void) {
 		game_pause_test_frames = -1;
 	}
 	GamePauseTestBegin();
+	InventoryTestBegin();
 #endif
 	if (Pause <= 1 || NetworkON) {
 		if (Pause)
 			Pause++;
 
 		gameQuant();
+#ifdef VANGERS_SCRIPTING
+		InventoryTestCapture();
+#endif
 #ifdef VANGERS_SCRIPTING
 		uvsLiveScriptingTick(static_cast<std::uint64_t>(frame));
 #endif
@@ -2335,6 +2678,7 @@ void iGameMap::draw(int self) {
 	}
 
 	if (GeneralSystemSkip && ++actQuantFrame >= (int)round(GAME_TIME_COEFF)) {
+		TickInventoryLayoutUI();
 		actIntQuant();
 		actQuantFrame = 0;
 	}
@@ -2549,6 +2893,34 @@ void iGameMap::draw(int self) {
 #ifdef ACTINT
 		XGR_Obj.set_2d_render_buffer();
 		// XGR_Obj.fill(2);
+#ifdef VANGERS_SCRIPTING
+		if (InventoryTestEnabled() && aScrDisp != nullptr &&
+			aScrDisp->curMode == AS_INV_MODE) {
+			// The world behind the inventory is animated. A test baseline needs
+			// the ActInt overlay over a deterministic backdrop, so clear both
+			// the world and 2D surfaces and force the full background pass
+			// every frame. The HUD indicator counter also advances per redraw;
+			// pin it so the gauge does not depend on frame pacing.
+			XGR_Obj.set_default_render_buffer();
+			XGR_Obj.fill(0);
+			XGR_Obj.set_2d_render_buffer();
+			XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+			XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+			aci_tmp = 0;
+			// The clock indicator follows wall time; freeze its current value
+			// so the golden does not depend on how long the fixture took to
+			// load on this machine.
+			aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+			while (indicator != nullptr) {
+				if (indicator->type == IND_CLOCK && indicator->NumVals > 1 &&
+					indicator->value_ptr[1] != nullptr) {
+					*indicator->value_ptr[1] = 0;
+				}
+				indicator = (aIndData *)indicator->prev;
+			}
+			aScrDisp->flags &= ~AS_FULL_REDRAW;
+		}
+#endif
 		if (GeneralSystemSkip) {
 			aScrDisp->redraw();
 		}
@@ -2556,6 +2928,14 @@ void iGameMap::draw(int self) {
 		// aScrDisp->pal_flush();
 		XGR_Obj.set_default_render_buffer();
 		aScrDisp->text_redraw();
+#ifdef VANGERS_SCRIPTING
+		if (InventoryTestEnabled() && aScrDisp != nullptr &&
+			aScrDisp->curMode == AS_INV_MODE) {
+			// World messages/typewriter prompts are time-based; keep the test
+			// backdrop black so only the ActInt inventory overlay is measured.
+			XGR_Obj.fill(0);
+		}
+#endif
 #endif
 	};
 }

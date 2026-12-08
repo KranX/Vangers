@@ -13,6 +13,10 @@
 struct iScreen;
 struct aciScreen;
 struct aciScreenObject;
+struct aButton;
+struct invMatrix;
+struct CounterPanel;
+struct InfoPanel;
 
 namespace vangers::ui {
 
@@ -44,6 +48,18 @@ class LayoutUiRenderer {
 	bool PauseActive() const noexcept {
 		return active_ && pause_mode_;
 	}
+	// Starts the in-game ActInt inventory overlay through the `inventory`
+	// layout. ActInt keeps drawing its native background/matrix/panels; the
+	// layout owns the interactive structure and named actions.
+	bool StartInventory(std::string *error = nullptr);
+	bool InventoryActive() const noexcept {
+		return active_ && inventory_mode_;
+	}
+	// Validates a pending inventory click against the layout before the native
+	// ActInt KeyQuant consumes the same mouse flags. Does not draw.
+	void QuantInventory();
+	void InventoryActivateForTest(std::string_view id);
+	void InventoryClickForTest(int x, int y);
 	// Renders one pause frame and consumes its input. Returns true when the
 	// screen is finished; `command` is "resume" or "abort".
 	bool QuantPause(std::string *command);
@@ -97,6 +113,8 @@ class LayoutUiRenderer {
 
 	bool LoadScreen(std::string_view name, std::string *error);
 	bool HydrateEscaveWidgets(std::string *error);
+	bool HydrateInventoryWidgets(std::string *error);
+	bool HandleInventoryClick(int x, int y);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -188,6 +206,11 @@ class LayoutUiRenderer {
 	std::map<std::string, aciScreenObject *> pause_objects_;
 	int pause_active_scroller_ = 0;
 	std::string pause_command_;
+	bool inventory_mode_ = false;
+	std::map<std::string, aButton *> inventory_buttons_;
+	std::map<std::string, invMatrix *> inventory_matrices_;
+	std::map<std::string, CounterPanel *> inventory_counters_;
+	std::map<std::string, InfoPanel *> inventory_panels_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;

@@ -42,6 +42,14 @@ struct UiWidgetModel {
 	// ActInt ACS widgets use numeric object IDs from the loaded native screen.
 	// The layout owns the action/order; C++ keeps the original ACS drawing.
 	int legacy_acs_object = 0;
+	// Live ActInt overlay widgets bind by native object identity: aButton IDs,
+	// invMatrix type, CounterPanel ID, the active InfoPanel or an IBS
+	// background. The layout owns order/actions; ActInt keeps drawing.
+	int legacy_actint_button = 0;
+	int legacy_actint_matrix = 0;
+	int legacy_actint_counter = 0;
+	int legacy_actint_info_panel = 0;
+	int legacy_actint_ibs = 0;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

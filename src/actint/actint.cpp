@@ -5715,10 +5715,7 @@ void actIntDispatcher::EventQuant(void) {
 
 	while (events->size) {
 		p = events->get();
-		while (events->size) {
-			p = events->get();
-			dispatch_actint_action(this, p);
-		}
+		dispatch_actint_action(this, p);
 	}
 }
 

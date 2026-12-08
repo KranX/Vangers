@@ -33,6 +33,7 @@ local valid_kinds = {
 	key = true,
 	info_panel = true,
 	legacy_acs = true,
+	legacy_actint = true,
 }
 
 local function fail(message)
@@ -122,6 +123,32 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.kind == "legacy_acs" then
 				check_integer(widget.legacy_acs_object, label .. ".legacy_acs_object", 1, 9999)
+			end
+			if widget.kind == "legacy_actint" then
+				local bindings = 0
+				if widget.legacy_actint_button ~= nil then
+					check_integer(widget.legacy_actint_button, label .. ".legacy_actint_button", 1, 9999)
+					bindings = bindings + 1
+				end
+				if widget.legacy_actint_matrix ~= nil then
+					check_integer(widget.legacy_actint_matrix, label .. ".legacy_actint_matrix", 0, 9999)
+					bindings = bindings + 1
+				end
+				if widget.legacy_actint_counter ~= nil then
+					check_integer(widget.legacy_actint_counter, label .. ".legacy_actint_counter", 1, 9999)
+					bindings = bindings + 1
+				end
+				if widget.legacy_actint_info_panel ~= nil then
+					check_integer(widget.legacy_actint_info_panel, label .. ".legacy_actint_info_panel", 1, 3)
+					bindings = bindings + 1
+				end
+				if widget.legacy_actint_ibs ~= nil then
+					check_integer(widget.legacy_actint_ibs, label .. ".legacy_actint_ibs", 0, 9999)
+					bindings = bindings + 1
+				end
+				if bindings ~= 1 then
+					fail(label .. " must name exactly one ActInt binding")
+				end
 			end
 			if widget.kind == "text_reader" then
 				if type(widget.files) ~= "table" or #widget.files == 0 then

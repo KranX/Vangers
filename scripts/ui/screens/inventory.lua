@@ -1,3 +1,7 @@
+-- Live ActInt inventory overlay. The native ActInt dispatcher keeps drawing the
+-- inventory background, item matrix, counters and InfoPanel; this screen
+-- declares the interactive structure and validates the named actions that the
+-- layout forwards to the original buttons.
 local screen = vangers.require("ui/screen")
 
 local function item(payload)
@@ -18,6 +22,15 @@ return screen.new("inventory", {
 	equip = item,
 	unequip = item,
 	close = function()
+		return {}
+	end,
+	pickup_weapons = function()
+		return {}
+	end,
+	pickup_items = function()
+		return {}
+	end,
+	toggle_inventory = function()
 		return {}
 	end,
 })

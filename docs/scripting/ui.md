@@ -175,6 +175,20 @@ fallback. The two inventory pickup buttons keep their legacy art and hit
 testing, while their item/weapon on-off action comes from
 `scripts/ui/panels/inventory_pickup.lua`.
 
+The in-game inventory overlay is `scripts/ui/layouts/inventory.lua` plus
+`scripts/ui/screens/inventory.lua`. The layout binds the native ActInt widgets
+by identity (`legacy_actint_button = 2001/2002/3`,
+`legacy_actint_matrix = 11`, `legacy_actint_counter = 1`,
+`legacy_actint_info_panel`, `legacy_actint_ibs = 2`), so the two pickup toggles,
+the inventory-mode button, the mech matrix, its Inventory Charge counter and
+the selected-item InfoPanel keep their native art, geometry and drawing. The
+runtime hydrates each widget from `aScrDisp` when the mode opens, validates the
+named action (`pickup_weapons`, `pickup_items`, `toggle_inventory`) through
+Lua, and then lets the original `KeyQuant` press/smooth event run, exactly like
+the escave chrome. Matrix drag/drop, item use and the shop list remain ActInt's
+native behaviour. The shared `actIntDispatcher::EventQuant` now dispatches
+every queued event; the layout does not need a private mode transition.
+
 The escave dialog answer menu content comes from
 `scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
 zero-based answer rows and the optional postfix menu. C++ still walks the
@@ -328,6 +342,21 @@ Resume or Abort and writes the exit marker. The script compares the goldens;
 use `-UpdateGolden` to refresh them. `ui_escave_pause` and `ui_game_pause` run
 the initial/action comparisons and both exit paths.
 
+The in-game inventory has its own live baseline:
+`tests/ui/run_inventory_harness.ps1` loads the same escave fixture,
+`VANGERS_UI_TEST_INVENTORY=1` leaves the escave, waits for the settled surface
+palette and enters `AS_INV_MODE` through the original fullscreen Enter events.
+`VANGERS_UI_TEST_INVENTORY_ACTIONS=1` then clicks both pickup toggles through
+the layout and captures the action dump; `VANGERS_UI_TEST_INVENTORY_EXIT=close`
+clicks the inventory-mode button and checks that the dispatcher returns to
+`AS_INFO_MODE`. The harness compares the 800x600 BMP, raw index buffer and the
+dump (mode, both pickup flags, button frames/flags, every matrix cell and item,
+counters, indicators and InfoPanel rows). The test-only capture clears the
+animated world/HUD backdrop, pins the per-redraw gauge counter and clock
+indicator, and composites the ActInt 2D buffer over the indexed screen so the
+golden does not depend on frame pacing or wall time. `ui_inventory` runs the
+initial and action comparisons plus the close path.
+
 ## Compiled native UI resources
 
 The text screen parser and the `.scr`/`.inc` compiler are no longer part of
@@ -348,8 +377,8 @@ Runtime events no longer carry raw callback numbers. `src/actint/action.h`
 defines the typed `ActIntAction`, its stable names and the one-time
 `ActIntActionFromUiCode`/`ActIntActionFromEventCode` decoders. `aButton`,
 `invItem` and the `actEvent` queue store the typed action, and
-`actIntDispatcher::EventQuant` dispatches `kActIntActionBindings` through the
-same handlers that the old `switch` used. The only remaining integer entry
+`actIntDispatcher::EventQuant` drains and dispatches every queued event through
+`kActIntActionBindings`, using the same handlers as the old `switch`. The only remaining integer entry
 points are the legacy item API (`aciSendEvent2actint`) and `aci_SendEvent`;
 both validate the code before it reaches the queue. `LEG-08` is closed.
 
@@ -394,18 +423,23 @@ dispatch remains.
 ## Known gaps
 
 - Only the main menu, options, graphics, sound, controls, credits, intro,
-  save-slot list and the escave pause overlay consume live layouts. The escave
-  pause screen uses `ui/layouts/pause` + `LayoutUiRenderer::StartPause`/
-  `QuantPause`: the layout owns widget order, hit boxes and named actions while
-  the native ACS background/objects keep their original drawing. This covers
-  both the 800x600 escave overlay (`ACS_PAUSE_SCREEN2`) and the 640x480 in-game
-  pause (`ACS_PAUSE_SCREEN1`); the shared layout hydrates the final object
-  geometry, so the original constants and screen offsets stay authoritative.
-  The escave location page and the shop page now consume
-  `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
-  actions, but still draw them through the matching legacy `iScreenObject`
-  events/pixels. The shop's AVI, matrices and item list chrome, the escave
-  information panels, inventory matrix/button art/counters, dialog phrase
+  save-slot list, the escave pause overlay and the in-game inventory overlay
+  consume live layouts. The escave pause screen uses `ui/layouts/pause` +
+  `LayoutUiRenderer::StartPause`/`QuantPause`: the layout owns widget order, hit
+  boxes and named actions while the native ACS background/objects keep their
+  original drawing. This covers both the 800x600 escave overlay
+  (`ACS_PAUSE_SCREEN2`) and the 640x480 in-game pause (`ACS_PAUSE_SCREEN1`); the
+  shared layout hydrates the final object geometry, so the original constants
+  and screen offsets stay authoritative. The in-game inventory uses
+  `ui/layouts/inventory` + `StartInventory`/`QuantInventory`: the layout
+  hydrates the native ActInt pickup/inventory buttons, matrix, counter,
+  InfoPanel and IBS background, validates pickup/toggle actions through Lua and
+  forwards the click to the original `KeyQuant` event. The escave location page
+  and the shop page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome`
+  for their bitmap buttons and actions, but still draw them through the
+  matching legacy `iScreenObject` events/pixels. The shop's AVI, matrices and
+  item list chrome, the escave information panels, inventory matrix/button
+  art/counters (drawn by ActInt from the layout-bound objects), dialog phrase
   rendering and world message prompt rendering still use legacy
   `iScreen`/`actint` drawing; the shop list content, PricePanel/right InfoPanel
   rows, inventory item InfoPanel rows, inventory pickup actions, dialog answer
