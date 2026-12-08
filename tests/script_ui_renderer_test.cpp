@@ -341,6 +341,27 @@ int main() {
 	);
 	Check(error.find("unknown screen action") != std::string::npos, "unknown detail", error);
 
+	UiScreenModel escave;
+	Check(
+		StartUiScreen(engine, "escave_chrome", &escave, &error),
+		"start escave chrome",
+		error
+	);
+	Check(escave.widgets.size() == 6, "escave chrome widget count");
+	const auto *shop = Find(escave, "shop");
+	if (shop != nullptr) {
+		Check(shop->kind == "image", "escave shop kind", shop->kind);
+		Check(shop->action == "shop", "escave shop action", shop->action);
+		Check(shop->legacy_object == "Button04", "escave shop legacy object", shop->legacy_object);
+		Check(shop->x == 688 && shop->y == 400, "escave shop fallback geometry");
+	}
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "escave_chrome", "next_phrase", payload, &result, &error),
+		"activate escave next_phrase",
+		error
+	);
+
 	engine.Shutdown();
 	if (failures != 0) {
 		std::cerr << failures << " failures\n";

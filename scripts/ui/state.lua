@@ -31,6 +31,7 @@ ui.screens = {
 	new_game = "new_game",
 	game = "game",
 	escave = "escave",
+	escave_chrome = "escave_chrome",
 	shop = "shop",
 	inventory = "inventory",
 	parameters = "parameters",

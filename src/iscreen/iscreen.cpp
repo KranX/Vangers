@@ -197,6 +197,7 @@ char *BackupStr;
 int iScreenOffs = 0;
 int iScreenOffsDelta = 0;
 int iScreenTargetOffs = 0;
+bool (*iLayoutEscaveInputHook)(int code, int x, int y) = nullptr;
 int iScreenLastInput = 0;
 
 int aciCurCredits06 = 0;

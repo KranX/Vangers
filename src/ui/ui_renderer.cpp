@@ -448,6 +448,134 @@ bool LayoutUiRenderer::Start(std::string *error) {
 	return true;
 }
 
+bool LayoutUiRenderer::StartEscave(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting session is not running";
+		}
+		return false;
+	}
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		if (error != nullptr) {
+			*error = "escave screen is not ready";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	iScreenOffs = 0;
+	iScreenOffsDelta = 0;
+	if (iScrDisp->ActiveEv != nullptr) {
+		iScrDisp->end_event();
+	}
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, "escave_chrome", &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	if (!HydrateEscaveWidgets(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	}
+	if (ivMap != nullptr) {
+		// The legacy screen has already drawn its buttons/panels into the
+		// heightmap. Reload the location map so the layout starts from the
+		// clean escave art instead of saving those pixels as background.
+		ivMap->accept(0, 599);
+		CaptureBackground();
+	}
+	BuildLegacyWidgets();
+	LoadSliders();
+	RebuildFocus();
+	XGR_MouseShow();
+	escave_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
+	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
+	bool hydrated = false;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.legacy_object.empty()) {
+			continue;
+		}
+		auto *object = static_cast<iScreenObject *>(
+			escave_screen_->get_object(widget.legacy_object.c_str())
+		);
+		if (object == nullptr) {
+			if (error != nullptr) {
+				*error = "escave object not found: " + widget.legacy_object;
+			}
+			return false;
+		}
+		widget.x = object->PosX;
+		widget.y = object->PosY;
+		widget.w = object->SizeX;
+		widget.h = object->SizeY;
+		auto *element = static_cast<iScreenElement *>(object->ElementList->last);
+		if (element != nullptr && element->type == I_BITMAP_ELEM) {
+			auto *bitmap = static_cast<iBitmapElement *>(element);
+			if (bitmap->fname != nullptr) {
+				widget.file = bitmap->fname;
+			}
+			widget.terrain = bitmap->terrainNum;
+			widget.level = bitmap->null_level;
+			widget.bmp_level = bitmap->bmp_null_level;
+		}
+		if (widget.file.empty()) {
+			if (error != nullptr) {
+				*error = "escave object has no bitmap: " + widget.legacy_object;
+			}
+			return false;
+		}
+		hydrated = true;
+	}
+	if (!hydrated) {
+		if (error != nullptr) {
+			*error = "escave layout has no legacy objects";
+		}
+		return false;
+	}
+	return true;
+}
+
+void LayoutUiRenderer::QuantEscave() {
+	if (!EscaveActive()) {
+		return;
+	}
+	if (iScrDisp == nullptr || iScrDisp->curScr != escave_screen_) {
+		// The shop is another iscreen; hand pixels and input back to it until
+		// its back button returns to the location screen.
+		Stop();
+		return;
+	}
+	Render();
+}
+
+bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
+	if (!EscaveActive() || iScrDisp == nullptr) {
+		return false;
+	}
+	switch (code) {
+	case -1: // iMOUSE_LEFT_PRESS_CODE
+		HandleClick(x, y);
+		return true;
+	case -2: // iMOUSE_RIGHT_PRESS_CODE
+		HandleRightClick(x, y);
+		return true;
+	default:
+		// Movement must still reach the legacy prompt handler; keyboard
+		// shortcuts keep driving the original button events.
+		return false;
+	}
+}
+
 void LayoutUiRenderer::Stop() {
 	active_ = false;
 	engine_ = nullptr;
@@ -484,6 +612,8 @@ void LayoutUiRenderer::Stop() {
 	background_heights_.clear();
 	background_colors_.clear();
 	has_background_ = false;
+	escave_mode_ = false;
+	escave_screen_ = nullptr;
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
@@ -957,6 +1087,20 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
+	if (escave_mode_) {
+		if (widget != nullptr && widget->kind == "image" &&
+			!widget->legacy_object.empty()) {
+			ActivateAction(widget->action, script::UiActionPayload{}, false);
+			iMouseX = logical_x;
+			iMouseY = logical_y;
+			if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
+				iScrDisp->ActiveEv == nullptr) {
+				iScrDisp->curScr->CheckScanCode(-2);
+			}
+		}
+		// The original location screen has no empty-space back event.
+		return;
+	}
 	if (widget != nullptr && widget->kind == "key") {
 		// Right click clears the binding in the original iscreen.
 		DeleteBinding(*widget);
@@ -1018,6 +1162,19 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (widget == nullptr) {
+		return;
+	}
+	if (escave_mode_ && widget->kind == "image" &&
+		!widget->legacy_object.empty()) {
+		// The layout validates the named action; the original iscreen object
+		// keeps the actual event, scale/smooth animation and shop transition.
+		ActivateAction(widget->action, script::UiActionPayload{}, false);
+		iMouseX = logical_x;
+		iMouseY = logical_y;
+		if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
+			iScrDisp->ActiveEv == nullptr) {
+			iScrDisp->curScr->CheckScanCode(-1);
+		}
 		return;
 	}
 	const bool was_focused = focused_ == widget->id;
@@ -1241,12 +1398,15 @@ bool LayoutUiRenderer::IsControlsPage() const {
 
 void LayoutUiRenderer::ActivateAction(
 	std::string_view action,
-	const script::UiActionPayload &payload
+	const script::UiActionPayload &payload,
+	bool play_sound
 ) {
 	if (engine_ == nullptr) {
 		return;
 	}
-	PlaySelectSound();
+	if (play_sound) {
+		PlaySelectSound();
+	}
 	script::UiActionResult result;
 	std::string error;
 	if (!script::ActivateUiAction(*engine_, screen_.name, action, payload, &result, &error)) {
@@ -1498,6 +1658,11 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 }
 
 void LayoutUiRenderer::DrawLegacyImages() {
+	if (escave_mode_ && iScrDisp != nullptr && iScrDisp->ActiveEv != nullptr) {
+		// The original button event is playing: keep the legacy animation
+		// visible instead of covering it with the resting layout bitmap.
+		return;
+	}
 	for (auto &state : legacy_widgets_) {
 		if (!state->text && state->object != nullptr) {
 			state->object->redraw();
@@ -1907,6 +2072,12 @@ void LayoutUiRenderer::Render() {
 	if (capturing_) {
 		++capture_frame_;
 	}
+	if (escave_mode_) {
+		// iQuantSecond already advanced the legacy escave events; don't run
+		// EventQuant twice per frame.
+		RenderEscave();
+		return;
+	}
 	AdvanceAnimations();
 	RestoreBackground();
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
@@ -2084,6 +2255,25 @@ void LayoutUiRenderer::Render() {
 			0
 		);
 	}
+}
+
+void LayoutUiRenderer::RenderEscave() {
+	if (iScrDisp == nullptr || escave_screen_ == nullptr) {
+		return;
+	}
+	// Restore the clean location art; the legacy screen objects then draw the
+	// panels and the currently active button animation over it.
+	RestoreBackground();
+	iScreenOffs = 0;
+	iScreenOffsDelta = 0;
+	put_map(0, 0, I_RES_X, I_RES_Y);
+	escave_screen_->redraw(0);
+	// The layout bitmaps are the resting chrome. During a legacy button event
+	// DrawLegacyImages keeps them hidden so the original animation is visible.
+	DrawLegacyImages();
+	iregRender(0, 0, I_RES_X, I_RES_Y);
+	put_map(0, 0, I_RES_X, I_RES_Y);
+	DrawLegacyText();
 }
 
 void LayoutUiRenderer::RenderList(

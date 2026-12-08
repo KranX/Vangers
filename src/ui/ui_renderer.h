@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+struct iScreen;
+
 namespace vangers::ui {
 
 struct UiSaveSlot {
@@ -30,6 +32,17 @@ class LayoutUiRenderer {
 	// scripting/UI modules are unavailable; the caller then keeps the legacy
 	// menu without changing game state.
 	bool Start(std::string *error = nullptr);
+	// Starts the in-game escave chrome over the already drawn location map.
+	// The legacy buttons keep their event/animation code; the layout owns the
+	// structure, named actions and hit boxes.
+	bool StartEscave(std::string *error = nullptr);
+	bool EscaveActive() const noexcept {
+		return active_ && escave_mode_;
+	}
+	void QuantEscave();
+	// Called from iKeyTrap for the escave screen. Returns true when the layout
+	// consumed the mouse event, so the legacy screen must not run it twice.
+	bool HandleLiveInput(int code, int x, int y);
 	void Stop();
 	bool Active() const noexcept {
 		return active_;
@@ -68,6 +81,7 @@ class LayoutUiRenderer {
 	struct LegacyWidgetState;
 
 	bool LoadScreen(std::string_view name, std::string *error);
+	bool HydrateEscaveWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -101,7 +115,7 @@ class LayoutUiRenderer {
 	bool IsControlsPage() const;
 	void ActivateWidget(const script::UiWidgetModel &widget);
 	void ActivateSlider(const script::UiWidgetModel &widget, int x);
-	void ActivateAction(std::string_view action, const script::UiActionPayload &payload);
+	void ActivateAction(std::string_view action, const script::UiActionPayload &payload, bool play_sound = true);
 	void ChangeListSelection(int delta);
 	void RefreshSlots();
 	void LoadDynamicLabels();
@@ -109,6 +123,7 @@ class LayoutUiRenderer {
 	void CaptureBackground();
 	void RestoreBackground();
 	void Render();
+	void RenderEscave();
 	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
 	void RenderSlider(const script::UiWidgetModel &widget, int x, int y);
 	int ScaleX(int value) const;
@@ -145,6 +160,8 @@ class LayoutUiRenderer {
 	int last_wheel_ = 0;
 	bool active_ = false;
 	bool test_mode_ = false;
+	bool escave_mode_ = false;
+	iScreen *escave_screen_ = nullptr;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;

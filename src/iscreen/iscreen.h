@@ -938,6 +938,11 @@ extern int iAbortGameFlag;
 extern int iAbortGameMode;
 extern iScreenDispatcher *iScrDisp;
 
+// Optional live-layout hook for the escave chrome. When set, the layout
+// renderer gets first refusal on mouse presses; returning true means it
+// already forwarded the event to the matching legacy object.
+extern bool (*iLayoutEscaveInputHook)(int code, int x, int y);
+
 #define iScrExitCode iScrDisp->ret_val
 
 void iInit(void);

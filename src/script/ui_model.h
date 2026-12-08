@@ -35,6 +35,10 @@ struct UiWidgetModel {
 	// localized text file or a raw indexed BMP path; `bmp_level` is the bitmap
 	// null level added to every non-zero pixel.
 	std::string file;
+	// In-game screens keep their original iscreen object while the chrome is
+	// being migrated: the layout names the object, C++ copies its dynamic
+	// geometry/bitmap so the live ESCAVE entry uses the location-specific art.
+	std::string legacy_object;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

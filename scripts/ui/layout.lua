@@ -113,8 +113,11 @@ function layout.validate(screen, allowed_actions)
 			if widget.kind == "label" or widget.kind == "button" then
 				check_string(widget.text, label .. ".text")
 			end
-			if widget.kind == "text" or widget.kind == "image" then
+			if (widget.kind == "text" or widget.kind == "image") then
 				check_string(widget.file, label .. ".file")
+			end
+			if widget.legacy_object ~= nil then
+				check_string(widget.legacy_object, label .. ".legacy_object")
 			end
 			if widget.kind == "text_reader" then
 				if type(widget.files) ~= "table" or #widget.files == 0 then

@@ -2200,8 +2200,12 @@ void iKeyTrap(int k) {
 				aScrDisp->iKeyTrap(k);
 			}
 
-			if (!(iScrDisp->flags & SD_LOCK_EVENTS))
-				iScrDisp->curScr->CheckScanCode(k);
+			if (!(iScrDisp->flags & SD_LOCK_EVENTS)) {
+				if (iLayoutEscaveInputHook == nullptr ||
+					!iLayoutEscaveInputHook(k, iMouseX, iMouseY)) {
+					iScrDisp->curScr->CheckScanCode(k);
+				}
+			}
 		}
 	}
 }

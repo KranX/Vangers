@@ -211,6 +211,7 @@ local function screen_model(name)
 			control_slot = widget.control_slot,
 			space = widget.space,
 			file = widget.file,
+			legacy_object = widget.legacy_object,
 			files = widget.files,
 			titles = widget.titles,
 			title_id = widget.title_id,

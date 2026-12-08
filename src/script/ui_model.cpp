@@ -218,6 +218,9 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetString(state, index, "file", &widget->file)) {
 		widget->file.clear();
 	}
+	if (!GetString(state, index, "legacy_object", &widget->legacy_object)) {
+		widget->legacy_object.clear();
+	}
 	if (!GetString(state, index, "align_y", &widget->align_y)) {
 		widget->align_y = "top";
 	}

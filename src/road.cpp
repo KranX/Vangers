@@ -316,9 +316,52 @@ int CurrentWorld = 0;
 int IsMainMenu = 0;
 
 #ifdef VANGERS_SCRIPTING
+extern int iPause;
+
 namespace {
 std::unique_ptr<vangers::ui::LayoutUiRenderer> layout_ui;
+
+bool LayoutEscaveInputHook(int code, int x, int y) {
+	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
 }
+
+void StartEscaveLayoutUI() {
+	if (layout_ui == nullptr || layout_ui->EscaveActive()) {
+		return;
+	}
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr || iPause) {
+		return;
+	}
+	// The location page has ScreenOffs 0; its shop is the 800-offset screen.
+	// Wait for the horizontal move to finish before taking over again.
+	if (iScrDisp->curScr->ScreenOffs != 0 || iScreenOffs != 0 ||
+		iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	std::string error;
+	if (!layout_ui->StartEscave(&error)) {
+		std::cerr << "escave layout disabled: " << error << '\n';
+	}
+}
+
+void TickEscaveLayoutUI() {
+	if (layout_ui == nullptr || iPause) {
+		// The pause screen is an ActInt overlay; do not paint the layout over it.
+		return;
+	}
+	if (layout_ui->EscaveActive()) {
+		layout_ui->QuantEscave();
+		return;
+	}
+	StartEscaveLayoutUI();
+}
+
+void StopEscaveLayoutUI() {
+	if (layout_ui != nullptr && layout_ui->EscaveActive()) {
+		layout_ui->Stop();
+	}
+}
+} // namespace
 #endif
 
 int inTRall;
@@ -725,6 +768,7 @@ void MainMenuRTO::Init(int id) {
 	layout_ui.reset();
 	if (uvsLiveUiRendererEnabled()) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+		iLayoutEscaveInputHook = LayoutEscaveInputHook;
 		std::string ui_error;
 		if (!layout_ui->Start(&ui_error)) {
 			std::cerr << "layout UI disabled: " << ui_error << '\n';
@@ -956,6 +1000,9 @@ void LoadingRTO1::Finit(void) {
 void EscaveOutRTO::Init(int id) {
 	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
 	XGR_Obj.set_is_scaled_renderer(true);
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 #ifdef ISCREEN
 	iOutEscaveInit();
 #endif
@@ -993,6 +1040,9 @@ void EscaveOutRTO::Finit(void) {
 void FirstEscaveOutRTO::Init(int id) {
 	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
 	XGR_Obj.set_is_scaled_renderer(true);
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 #ifdef ISCREEN
 #	ifndef _ACI_SKIP_SHOP_
 	iOutEscaveInit();
@@ -1171,13 +1221,20 @@ int FirstEscaveRTO::Quant(void) {
 	code = 1;
 #	endif
 	if (code) {
-		if (!iScrExitCode)
+		if (!iScrExitCode) {
+#	ifdef VANGERS_SCRIPTING
+			StopEscaveLayoutUI();
+#	endif
 			return RTO_SHOW_IMAGE_ID;
+		}
 
 		rtoSetNextID(RTO_FIRST_ESCAVE_OUT_ID, RTO_LOADING2_ID);
 		rtoSetNextID(RTO_LOADING2_ID, RTO_GAME_QUANT_ID);
 		return RTO_FIRST_ESCAVE_OUT_ID;
 	}
+#	ifdef VANGERS_SCRIPTING
+	TickEscaveLayoutUI();
+#	endif
 	// XGR_Flip();
 	return 0;
 #else
@@ -1186,6 +1243,9 @@ int FirstEscaveRTO::Quant(void) {
 }
 
 void FirstEscaveRTO::Finit(void) {
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 	XGR_Obj.set_is_scaled_renderer(false);
 	if (flags & RTO_FINIT_FLAG) {
 		ClearFlag(RTO_ALL_FLAGS);
@@ -1275,12 +1335,19 @@ int EscaveRTO::Quant(void) {
 #ifdef ISCREEN
 
 	if (iQuantSecond()) {
-		if (!iScrExitCode)
+		if (!iScrExitCode) {
+#	ifdef VANGERS_SCRIPTING
+			StopEscaveLayoutUI();
+#	endif
 			return RTO_SHOW_IMAGE_ID;
+		}
 
 		rtoSetNextID(RTO_ESCAVE_OUT_ID, RTO_GAME_QUANT_ID);
 		return RTO_ESCAVE_OUT_ID;
 	}
+#	ifdef VANGERS_SCRIPTING
+	TickEscaveLayoutUI();
+#	endif
 	// XGR_Flip();
 	return 0;
 #else
@@ -1289,6 +1356,9 @@ int EscaveRTO::Quant(void) {
 }
 
 void EscaveRTO::Finit(void) {
+#ifdef VANGERS_SCRIPTING
+	StopEscaveLayoutUI();
+#endif
 	XGR_Obj.set_is_scaled_renderer(false);
 #ifdef ISCREEN
 	if (flags & RTO_FINIT_FLAG) {
