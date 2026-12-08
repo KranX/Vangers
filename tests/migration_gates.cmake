@@ -39,6 +39,7 @@ foreach(FILE ${CHANGED_FILES})
 		"src/actint/ascr_fnc.cpp"
 		"src/actint/actint.cpp"
 		"src/actint/actint.h"
+		"src/actint/actintml.cpp"
 		"src/actint/action.h"
 		"src/units/hobj.cpp"
 		"src/uvs/univang.cpp"

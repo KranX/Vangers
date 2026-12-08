@@ -21,6 +21,7 @@ struct InfoPanel;
 struct fncMenu;
 struct fncMenuSet;
 struct aciPromptData;
+struct aIndData;
 
 namespace vangers::ui {
 
@@ -86,6 +87,13 @@ class LayoutUiRenderer {
 		return active_ && world_message_mode_;
 	}
 	void QuantWorldMessage();
+	// Binds the in-game surface HUD (indicators, menus, buttons, counters,
+	// InfoPanels and the IBS backdrop). ActInt keeps drawing the HUD.
+	bool StartHud(std::string *error = nullptr);
+	bool HudActive() const noexcept {
+		return active_ && hud_mode_;
+	}
+	void QuantHud();
 	// Renders one pause frame and consumes its input. Returns true when the
 	// screen is finished; `command` is "resume" or "abort".
 	bool QuantPause(std::string *command);
@@ -144,6 +152,7 @@ class LayoutUiRenderer {
 	bool HydrateShopActIntWidgets(std::string *error);
 	bool HydrateDialogActIntWidgets(std::string *error);
 	bool HydrateWorldMessageWidgets(std::string *error);
+	bool HydrateHudWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
@@ -250,6 +259,12 @@ class LayoutUiRenderer {
 	std::map<std::string, fncMenuSet *> dialog_menus_;
 	bool world_message_mode_ = false;
 	std::map<std::string, aciPromptData *> world_prompts_;
+	bool hud_mode_ = false;
+	std::map<std::string, aIndData *> hud_indicators_;
+	std::map<std::string, fncMenu *> hud_menus_;
+	std::map<std::string, aButton *> hud_buttons_;
+	std::map<std::string, CounterPanel *> hud_counters_;
+	std::map<std::string, InfoPanel *> hud_panels_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;

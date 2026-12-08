@@ -41,6 +41,7 @@ ui.screens = {
 	dialog = "dialog",
 	dialog_actint = "dialog_actint",
 	world_message = "world_message",
+	hud = "hud",
 	results = "results",
 	death = "death",
 	quit = "quit",

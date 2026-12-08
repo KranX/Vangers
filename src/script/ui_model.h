@@ -60,6 +60,8 @@ struct UiWidgetModel {
 	// layout owns their structure while ActInt keeps drawing and timing them.
 	int legacy_actint_quest_menu = 0;
 	int legacy_actint_prompt = 0;
+	// Surface HUD indicators use their native aIndData ID (0 is a valid ID).
+	int legacy_actint_indicator = -1;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

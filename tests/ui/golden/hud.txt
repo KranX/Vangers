@@ -1,0 +1,24 @@
+mode=info
+flags=32769
+cur_mode=1
+layout=active
+cur_ibs=1
+ibs=x=4,y=7,bsx=800,bsy=600,sx=592,sy=585
+indicator=0,id=2,type=1,x=17,y=8,sx=48,sy=48,flags=0,values=2,200,0
+indicator=1,id=6,type=1,x=552,y=5,sx=48,sy=48,flags=0,values=1,2500
+indicator=2,id=7,type=1,x=553,y=547,sx=48,sy=48,flags=4,values=1,2
+indicator=3,id=3,type=2,x=17,y=547,sx=48,sy=48,flags=0,values=1,43
+menu=0,type=10,fnc=0,x=606,y=64,sx=179,sy=234,items=12,vitems=5,flags=16896,active=0,selected=OFF
+menu=1,type=2,fnc=1,x=617,y=310,sx=177,sy=222,items=10,vitems=6,flags=24576,active=0,selected=MAP
+menu=2,type=1,fnc=0,x=606,y=64,sx=179,sy=234,items=9,vitems=6,flags=24576,active=0,selected=OFF
+menu=3,type=14,fnc=0,x=484,y=48,sx=152,sy=193,items=6,vitems=5,flags=17168,active=0,selected=OFF
+menu=4,type=11,fnc=0,x=484,y=48,sx=152,sy=193,items=9,vitems=5,flags=17168,active=0,selected=OFF
+menu=5,type=13,fnc=2001,x=484,y=48,sx=152,sy=193,items=5,vitems=5,flags=17168,active=0,selected=Cloak
+menu=6,type=12,fnc=2001,x=484,y=48,sx=152,sy=193,items=7,vitems=5,flags=17168,active=0,selected=Spobsion
+imenu=0,type=2,fnc=0,x=0,y=0,sx=0,sy=0,items=0,vitems=3,flags=448,active=0,selected=
+imenu=1,type=1,fnc=0,x=61,y=147,sx=340,sy=255,items=0,vitems=10,flags=16768,active=0,selected=
+int_button=0,id=3,control=12,type=0,x=726,y=533,sx=74,sy=67,frames=4,frame=0,flags=96,active=0,count=0
+inf_button=0,id=5,control=13,type=2,x=634,y=530,sx=64,sy=67,frames=4,frame=0,flags=96,active=0,count=0
+panel=0,type=4,interf=3,x=622,y=7,sx=146,sy=45,maxstr=3,rows=2,flags=20
+panel_row=0,0,text=Day,font=-1,color=-1
+panel_row=0,1,text=  8 08:10:59,font=-1,color=23396

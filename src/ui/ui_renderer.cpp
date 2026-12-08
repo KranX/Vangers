@@ -619,6 +619,10 @@ invMatrix *FindActIntMatrix(int type) {
 	return aScrDisp->get_imatrix(type);
 }
 
+aIndData *FindActIntIndicator(int id) {
+	return aScrDisp != nullptr ? aScrDisp->get_ind(id) : nullptr;
+}
+
 CounterPanel *FindActIntCounter(int id) {
 	if (aScrDisp == nullptr) {
 		return nullptr;
@@ -1175,6 +1179,130 @@ void LayoutUiRenderer::QuantWorldMessage() {
 	}
 }
 
+bool LayoutUiRenderer::StartHud(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr || aScrDisp == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting or ActInt is not running";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+	if (!script::StartUiScreen(*engine_, "hud", &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	if (!HydrateHudWidgets(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		hud_indicators_.clear();
+		hud_menus_.clear();
+		hud_buttons_.clear();
+		hud_counters_.clear();
+		hud_panels_.clear();
+		return false;
+	}
+	hud_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::HydrateHudWidgets(std::string *error) {
+	bool hydrated = false;
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "legacy_actint") {
+			continue;
+		}
+		if (widget.legacy_actint_indicator >= 0) {
+			aIndData *indicator = FindActIntIndicator(widget.legacy_actint_indicator);
+			if (indicator != nullptr) {
+				widget.x = indicator->PosX;
+				widget.y = indicator->PosY;
+				widget.w = indicator->SizeX;
+				widget.h = indicator->SizeY;
+				hud_indicators_[widget.id] = indicator;
+				hydrated = true;
+			}
+		}
+		if (widget.legacy_actint_menu != 0) {
+			fncMenu *menu = FindActIntMenu(widget.legacy_actint_menu);
+			if (menu != nullptr) {
+				widget.x = menu->PosX;
+				widget.y = menu->PosY;
+				widget.w = menu->SizeX;
+				widget.h = menu->SizeY;
+				hud_menus_[widget.id] = menu;
+				hydrated = true;
+			}
+		}
+		if (widget.legacy_actint_button != 0) {
+			aButton *button = FindActIntButton(widget.legacy_actint_button);
+			if (button != nullptr) {
+				widget.x = button->PosX;
+				widget.y = button->PosY;
+				widget.w = button->SizeX;
+				widget.h = button->SizeY;
+				hud_buttons_[widget.id] = button;
+				hydrated = true;
+			}
+		}
+		if (widget.legacy_actint_counter != 0) {
+			CounterPanel *counter = FindActIntCounter(widget.legacy_actint_counter);
+			if (counter != nullptr) {
+				widget.x = counter->PosX;
+				widget.y = counter->PosY;
+				widget.w = counter->SizeX;
+				widget.h = counter->SizeY;
+				hud_counters_[widget.id] = counter;
+				hydrated = true;
+			}
+		}
+		if (widget.legacy_actint_panel_type != 0) {
+			InfoPanel *panel = FindActIntInfoPanel(widget.legacy_actint_panel_type);
+			if (panel != nullptr) {
+				widget.x = panel->PosX;
+				widget.y = panel->PosY;
+				widget.w = panel->SizeX;
+				widget.h = panel->SizeY;
+				hud_panels_[widget.id] = panel;
+				hydrated = true;
+			}
+		}
+		if (widget.legacy_actint_ibs != 0) {
+			ibsObject *ibs = aScrDisp->get_ibs(widget.legacy_actint_ibs);
+			if (ibs != nullptr) {
+				widget.x = ibs->PosX;
+				widget.y = ibs->PosY;
+				widget.w = ibs->SizeX;
+				widget.h = ibs->SizeY;
+				hydrated = true;
+			}
+		}
+	}
+	if (!hydrated) {
+		if (error != nullptr) {
+			*error = "HUD layout has no native bindings";
+		}
+		return false;
+	}
+	return true;
+}
+
+void LayoutUiRenderer::QuantHud() {
+	if (!hud_mode_ || aScrDisp == nullptr) {
+		return;
+	}
+	if (aScrDisp->curMode != AS_INFO_MODE ||
+		(aScrDisp->flags & AS_ISCREEN) != 0) {
+		Stop();
+	}
+}
+
 bool LayoutUiRenderer::QuantPause(std::string *command) {
 	if (!pause_mode_ || pause_screen_ == nullptr) {
 		return false;
@@ -1469,6 +1597,12 @@ void LayoutUiRenderer::Stop() {
 	dialog_menus_.clear();
 	world_message_mode_ = false;
 	world_prompts_.clear();
+	hud_mode_ = false;
+	hud_indicators_.clear();
+	hud_menus_.clear();
+	hud_buttons_.clear();
+	hud_counters_.clear();
+	hud_panels_.clear();
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {

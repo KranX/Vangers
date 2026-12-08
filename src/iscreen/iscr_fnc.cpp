@@ -1270,6 +1270,27 @@ void DialogTestSelectAnswer() {
 	}
 }
 
+void EscaveHudTestBegin() {
+	static int frames = 0;
+	static bool requested = false;
+	if (std::getenv("VANGERS_UI_TEST_HUD") == nullptr || requested) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return;
+	}
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
+		iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	if (++frames < 30) {
+		return;
+	}
+	requested = true;
+	iScrDisp->flags |= SD_EXIT;
+	iScrDisp->ret_val = 1;
+}
+
 void EscaveDialogTestBegin() {
 	if (!DialogTestEnabled()) {
 		return;
@@ -1765,6 +1786,7 @@ int iQuantSecond(void) {
 #ifdef VANGERS_SCRIPTING
 			EscaveShopTestBegin();
 			EscaveDialogTestBegin();
+			EscaveHudTestBegin();
 #endif
 			return 0;
 		}

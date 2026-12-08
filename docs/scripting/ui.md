@@ -213,6 +213,14 @@ plus `scripts/ui/screens/world_message.lua`: the layout binds the native
 `aciPromptData` block (`legacy_actint_prompt`), while ActInt keeps drawing the
 typed prompt and running its line timer.
 
+The in-game surface HUD is `scripts/ui/layouts/hud.lua` plus
+`scripts/ui/screens/hud.lua`. It binds the native `aIndData` indicators by ID
+(`legacy_actint_indicator`, IDs 0..7), the info-mode `fncMenu` types, the two
+surface buttons, the time/parameters `InfoPanel` types and the IBS backdrop
+(`legacy_actint_ibs = 1`). `StartHud`/`QuantHud` hydrate the live geometry while
+`AS_INFO_MODE` is active; ActInt keeps drawing the gauges, menus, map window,
+buttons and panels, and the inventory/pause transitions stop the HUD layout.
+
 The escave dialog answer menu content comes from
 `scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
 zero-based answer rows and the optional postfix menu. C++ still walks the
@@ -405,6 +413,15 @@ writes `world_message.*` over the deterministic black backdrop. The harness
 also writes `dialog_exit.txt`. `ui_dialog` compares all four BMP/raw/dump pairs
 and the close marker.
 
+The surface HUD has its own live baseline: `tests/ui/run_hud_harness.ps1`
+loads the same escave fixture with `VANGERS_UI_TEST_HUD=1`. The test hook leaves
+the escave, waits for the surface palette, pins the time panel, gauge values and
+camera, hides nearby-entrance prompts and moving minimap markers, clears the
+animated world/2D buffers and forces a full ActInt redraw. After sixteen frames
+it writes `hud.*` (mode, IBS geometry, every indicator, info-mode menu,
+surface button and InfoPanel row) plus the 800x600 BMP/raw frame and exits.
+`ui_hud` compares those three goldens; the layout must be active.
+
 ## Compiled native UI resources
 
 The text screen parser and the `.scr`/`.inc` compiler are no longer part of
@@ -472,8 +489,8 @@ dispatch remains.
 
 - Only the main menu, options, graphics, sound, controls, credits, intro,
   save-slot list, the escave pause overlay, the in-game inventory overlay, the
-  escave shop ActInt overlay, the escave dialog overlay and the in-game world
-  message consume live layouts. The escave pause screen uses `ui/layouts/pause` +
+  escave shop ActInt overlay, the escave dialog overlay, the in-game world
+  message and the surface HUD consume live layouts. The escave pause screen uses `ui/layouts/pause` +
   `LayoutUiRenderer::StartPause`/`QuantPause`: the layout owns widget order, hit
   boxes and named actions while the native ACS background/objects keep their
   original drawing. This covers both the 800x600 escave overlay
@@ -494,7 +511,10 @@ dispatch remains.
   `ask_quest`. The in-game world message uses `ui/layouts/world_message` +
   `StartWorldMessage`/`QuantWorldMessage`: the layout binds the native
   `aciPromptData` block, while ActInt keeps the typed text and line timer. The
-  escave location page and the shop page now consume
+  surface HUD uses `ui/layouts/hud` + `StartHud`/`QuantHud`: the layout binds
+  the native indicators, info-mode menus, surface buttons, time/parameters
+  panels and IBS backdrop, while ActInt keeps drawing them. The escave location
+  page and the shop page now consume
   `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
   actions, but still draw them through the matching legacy `iScreenObject`
   events/pixels. The shop item list chrome, the escave information panels,

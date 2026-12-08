@@ -2964,8 +2964,14 @@ void BaseObject::GetVisible(void) {
 		Visibility = UNVISIBLE;
 };
 
+bool aciHudTestFreezeMapMarkers = false;
+
 char getObjectPosition(int &x, int &y) {
 	char c;
+
+	if (aciHudTestFreezeMapMarkers) {
+		return -1;
+	}
 
 	if (!actCurrentViewObject) {
 #ifdef _LEGACY_VS_DEBUG

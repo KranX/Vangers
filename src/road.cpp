@@ -330,6 +330,7 @@ std::unique_ptr<vangers::ui::LayoutUiRenderer> pause_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> shop_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> dialog_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> world_message_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> hud_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
@@ -430,6 +431,32 @@ void TickDialogActIntLayoutUI() {
 	}
 }
 
+void TickHudLayoutUI() {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	const bool active = aScrDisp->curMode == AS_INFO_MODE &&
+		(aScrDisp->flags & AS_ISCREEN) == 0 && Pause == 0;
+	if (hud_layout_ui == nullptr) {
+		hud_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (hud_layout_ui->HudActive()) {
+		if (!active) {
+			hud_layout_ui->Stop();
+		} else {
+			hud_layout_ui->QuantHud();
+		}
+		return;
+	}
+	if (!active) {
+		return;
+	}
+	std::string error;
+	if (!hud_layout_ui->StartHud(&error)) {
+		std::cerr << "hud layout disabled: " << error << '\n';
+	}
+}
+
 void TickWorldMessageLayoutUI() {
 	if (aScrDisp == nullptr) {
 		return;
@@ -510,6 +537,10 @@ bool iDialogActIntLayoutActive() {
 bool iWorldMessageLayoutActive() {
 	return world_message_layout_ui != nullptr &&
 		world_message_layout_ui->WorldMessageActive();
+}
+
+bool iHudLayoutActive() {
+	return hud_layout_ui != nullptr && hud_layout_ui->HudActive();
 }
 
 bool iStartPauseLayoutUI() {
@@ -993,6 +1024,223 @@ void InventoryTestCapture() {
 		}
 	} else if (inventory_test_frames == 36) {
 		InventoryTestExit("close");
+	}
+}
+
+// ---------------------------------------------------------------------------
+// In-game HUD baseline helper (TEST-13/UI-14).
+//
+// The surface HUD is the ActInt info-mode set: indicators, main menus,
+// buttons, counters, InfoPanels and the IBS backdrop. The helper waits for the
+// surface palette, dumps the live native objects and writes the 800x600
+// BMP/raw frame before the animated world backdrop is cleared.
+// ---------------------------------------------------------------------------
+
+int hud_test_frames = -1;
+int hud_test_wait_frames = 0;
+bool hud_test_started = false;
+
+bool HudTestEnabled() {
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_HUD") != nullptr;
+	return enabled;
+}
+
+void DumpHudIndicators(std::ofstream &stream) {
+	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
+		return;
+	}
+	int index = 0;
+	aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+	while (indicator != nullptr && index < 128) {
+		stream << "indicator=" << index << ",id=" << indicator->ID
+			   << ",type=" << indicator->type << ",x=" << indicator->PosX
+			   << ",y=" << indicator->PosY << ",sx=" << indicator->SizeX
+			   << ",sy=" << indicator->SizeY << ",flags=" << indicator->flags
+			   << ",values=" << indicator->NumVals;
+		for (int value = 0; value < indicator->NumVals; value++) {
+			stream << ","
+				   << (indicator->value_ptr[value] != nullptr
+						   ? *indicator->value_ptr[value]
+						   : -1);
+		}
+		stream << '\n';
+		indicator = (aIndData *)indicator->prev;
+		index++;
+	}
+}
+
+void DumpHudMenus(std::ofstream &stream, const char *kind, iList *menus) {
+	if (menus == nullptr) {
+		return;
+	}
+	int index = 0;
+	fncMenu *menu = (fncMenu *)menus->last;
+	while (menu != nullptr && index < 64) {
+		stream << kind << "=" << index << ",type=" << menu->type
+			   << ",fnc=" << menu->curFunction << ",x=" << menu->PosX
+			   << ",y=" << menu->PosY << ",sx=" << menu->SizeX
+			   << ",sy=" << menu->SizeY << ",items=" << menu->items->Size
+			   << ",vitems=" << menu->VItems << ",flags=" << menu->flags
+			   << ",active=" << ((menu->flags & FM_ACTIVE) != 0)
+			   << ",selected="
+			   << (menu->curItem != nullptr && menu->curItem->name != nullptr
+					   ? menu->curItem->name
+					   : "")
+			   << '\n';
+		menu = (fncMenu *)menu->prev;
+		index++;
+	}
+}
+
+void DumpHudButtons(std::ofstream &stream, const char *kind, iList *buttons) {
+	if (buttons == nullptr) {
+		return;
+	}
+	int index = 0;
+	aButton *button = (aButton *)buttons->last;
+	while (button != nullptr && index < 128) {
+		stream << kind << "=" << index << ",id=" << button->ID
+			   << ",control=" << button->ControlID << ",type=" << button->type
+			   << ",x=" << button->PosX << ",y=" << button->PosY
+			   << ",sx=" << button->SizeX << ",sy=" << button->SizeY
+			   << ",frames=" << button->numFrames << ",frame=" << button->cur_frame
+			   << ",flags=" << button->flags
+			   << ",active=" << button->activeCount
+			   << ",count=" << button->curCount << '\n';
+		button = (aButton *)button->prev;
+		index++;
+	}
+}
+
+void DumpHudCounters(std::ofstream &stream, const char *kind, iList *counters) {
+	if (counters == nullptr) {
+		return;
+	}
+	int index = 0;
+	CounterPanel *counter = (CounterPanel *)counters->last;
+	while (counter != nullptr && index < 64) {
+		stream << kind << "=" << index << ",id=" << counter->ID
+			   << ",type=" << counter->type << ",x=" << counter->PosX
+			   << ",y=" << counter->PosY << ",sx=" << counter->SizeX
+			   << ",sy=" << counter->SizeY << ",maxlen=" << counter->MaxLen
+			   << ",value="
+			   << (counter->value_ptr != nullptr ? *counter->value_ptr : -1)
+			   << ",last=" << counter->last_value
+			   << ",flags=" << counter->flags << '\n';
+		counter = (CounterPanel *)counter->prev;
+		index++;
+	}
+}
+
+void DumpHudPanels(std::ofstream &stream) {
+	if (aScrDisp == nullptr || aScrDisp->infoPanels == nullptr) {
+		return;
+	}
+	int index = 0;
+	InfoPanel *panel = (InfoPanel *)aScrDisp->infoPanels->last;
+	while (panel != nullptr && index < 32) {
+		// Hidden panels keep uninitialized geometry until their mode opens.
+		if (panel->SizeX <= 0 || panel->SizeY <= 0) {
+			panel = (InfoPanel *)panel->prev;
+			index++;
+			continue;
+		}
+		stream << "panel=" << index << ",type=" << panel->type
+			   << ",interf=" << panel->interf_type
+			   << ",x=" << panel->PosX << ",y=" << panel->PosY
+			   << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
+			   << ",maxstr=" << panel->MaxStr
+			   << ",rows=" << (panel->items != nullptr ? panel->items->Size : -1)
+			   << ",flags=" << panel->flags << '\n';
+		const int limit =
+			panel->items != nullptr && panel->items->Size >= 0 &&
+					panel->items->Size <= 64
+				? panel->items->Size
+				: 0;
+		InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+		int row = 0;
+		while (item != nullptr && row < limit) {
+			stream << "panel_row=" << index << "," << row
+				   << ",text=" << item->ID_ptr
+				   << ",font=" << item->font
+				   << ",color=" << item->color << '\n';
+			item = (InfoPanelItem *)item->next;
+			row++;
+		}
+		panel = (InfoPanel *)panel->prev;
+		index++;
+	}
+}
+
+void HudTestWrite() {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "hud snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	// ActInt draws the HUD into the 2D index buffer; compose it over the
+	// cleared world buffer the same way XGR_Screen::blitRgba does.
+	InventoryCompositeScreen();
+	const std::string base(output);
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/hud.bmp", &error)) {
+		std::cerr << "hud snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(base + "/hud.raw", &error)) {
+		std::cerr << "hud snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(base + "/hud.txt", std::ios::binary);
+	if (!stream) {
+		std::cerr << "hud snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "mode=" << (aScrDisp->curMode == AS_INFO_MODE ? "info" : "other")
+		   << '\n';
+	stream << "flags=" << aScrDisp->flags << '\n';
+	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive")
+		   << '\n';
+	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
+	if (aScrDisp->curIbs != nullptr) {
+		stream << "ibs=x=" << aScrDisp->curIbs->PosX
+			   << ",y=" << aScrDisp->curIbs->PosY
+			   << ",bsx=" << aScrDisp->curIbs->bSizeX
+			   << ",bsy=" << aScrDisp->curIbs->bSizeY
+			   << ",sx=" << aScrDisp->curIbs->SizeX
+			   << ",sy=" << aScrDisp->curIbs->SizeY << '\n';
+	}
+	DumpHudIndicators(stream);
+	DumpHudMenus(stream, "menu", aScrDisp->menuList);
+	DumpHudMenus(stream, "imenu", aScrDisp->i_menuList);
+	DumpHudButtons(stream, "int_button", aScrDisp->intButtons);
+	DumpHudButtons(stream, "inf_button", aScrDisp->infButtons);
+	DumpHudCounters(stream, "int_counter", aScrDisp->intCounters);
+	DumpHudCounters(stream, "inf_counter", aScrDisp->infCounters);
+	DumpHudPanels(stream);
+	std::cout << "hud snapshot written" << std::endl;
+	std::exit(0);
+}
+
+void HudTestBegin() {
+	if (!HudTestEnabled() || hud_test_started) {
+		return;
+	}
+	if (++hud_test_wait_frames < 60) {
+		return;
+	}
+	hud_test_started = true;
+	hud_test_frames = 0;
+}
+
+void HudTestCapture() {
+	if (!HudTestEnabled() || !hud_test_started || hud_test_frames < 0) {
+		return;
+	}
+	hud_test_frames++;
+	if (hud_test_frames == 16) {
+		HudTestWrite();
 	}
 }
 
@@ -2007,6 +2255,9 @@ void GameQuantRTO::Finit() {
 	if (world_message_layout_ui != nullptr) {
 		world_message_layout_ui->Stop();
 	}
+	if (hud_layout_ui != nullptr) {
+		hud_layout_ui->Stop();
+	}
 #endif
 }
 
@@ -2024,6 +2275,7 @@ int GameQuantRTO::Quant(void) {
 	}
 	GamePauseTestBegin();
 	InventoryTestBegin();
+	HudTestBegin();
 	WorldMessageTestBegin();
 #endif
 	if (Pause <= 1 || NetworkON) {
@@ -2032,7 +2284,9 @@ int GameQuantRTO::Quant(void) {
 
 		gameQuant();
 #ifdef VANGERS_SCRIPTING
+		TickHudLayoutUI();
 		TickWorldMessageLayoutUI();
+		HudTestCapture();
 		WorldMessageTestCapture();
 		InventoryTestCapture();
 #endif
@@ -3130,6 +3384,55 @@ void iGameMap::draw(int self) {
 		XGR_Obj.set_2d_render_buffer();
 		// XGR_Obj.fill(2);
 #ifdef VANGERS_SCRIPTING
+		if (HudTestEnabled() && aScrDisp != nullptr &&
+			aScrDisp->curMode == AS_INFO_MODE) {
+			// The surface HUD sits over an animated world and contains
+			// time/gauge readouts. Use the same deterministic backdrop as the
+			// inventory baseline and pin every dynamic HUD value.
+			XGR_Obj.set_default_render_buffer();
+			XGR_Obj.fill(0);
+			XGR_Obj.set_2d_render_buffer();
+			XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+			XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+			aci_tmp = 0;
+			// Nearby-entrance hints are queued at the exit from the escave and
+			// are timing-dependent; keep them out of the HUD-only snapshot.
+			if (aScrDisp->curPrompt != nullptr) {
+				aScrDisp->curPrompt->free_mem();
+			}
+			ConTimer.day = 8;
+			ConTimer.hour = 8;
+			ConTimer.min = 10;
+			ConTimer.sec = 59;
+			ConTimer.counter = 0;
+			// The function menu draws the live minimap; pin the camera and hide
+			// the moving object markers so the map window is independent of
+			// player/AI physics.
+			ViewX = XCYCL(1517);
+			ViewY = YCYCL(15879);
+			extern bool aciHudTestFreezeMapMarkers;
+			aciHudTestFreezeMapMarkers = true;
+			extern void aciSetTimePanel(void);
+			aciSetTimePanel();
+			aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+			while (indicator != nullptr) {
+				for (int value = 0; value < indicator->NumVals; value++) {
+					if (indicator->value_ptr[value] == nullptr)
+						continue;
+					if (indicator->max_value[value] != nullptr)
+						*indicator->value_ptr[value] =
+							*indicator->max_value[value] / 2;
+					else
+						*indicator->value_ptr[value] = 0;
+				}
+				if (indicator->type == IND_CLOCK && indicator->NumVals > 1 &&
+					indicator->value_ptr[1] != nullptr) {
+					*indicator->value_ptr[1] = 0;
+				}
+				indicator = (aIndData *)indicator->prev;
+			}
+			aScrDisp->flags &= ~AS_FULL_REDRAW;
+		}
 		if (InventoryTestEnabled() && aScrDisp != nullptr &&
 			aScrDisp->curMode == AS_INV_MODE) {
 			// The world behind the inventory is animated. A test baseline needs
