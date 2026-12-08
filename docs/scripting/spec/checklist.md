@@ -367,7 +367,7 @@ and stay C++.
 
 | ID | Status | Logic still in C++ | Lua state / closure | Linked row | Tests |
 | --- | --- | --- | --- | --- | --- |
-| MIG-01 | `[~]` | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | UI content, panels, lists and actions are now Lua (`INT-09`); the legacy screen DSL/event runtime remains until `UI-14`/`LEG-07`/`LEG-08` | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
+| MIG-01 | `[~]` | Screen/widget/event runtime (menus, shop, inventory, parameters, results) | UI content, panels, lists and actions are now Lua (`INT-09`); the parser/compiler and `.scr`/`.inc` sources are gone and native widgets load from `.uib`. Remaining: move the old widget screens to the layout renderer and replace numeric callbacks (`UI-14`/`LEG-08`) | INT-09, UI-14, LEG-07, LEG-08 | live UI + reference snapshots |
 | MIG-02 | `[x]` | Live AI sensor/target/mode/order state | closed by `INT-04`: Lua owns profile/reaction/guard/destination/event decisions; sensors, A*, raycast and movement stay C++ by design | INT-04 | `script_live_decisions`, `script_ai_profile`, `script_ai_headless`, `script_ai_destination`, `script_perception` |
 | MIG-03 | `[x]` | World/bunch/quest/tabutask/cult-game runtime | closed by `INT-05`: Lua owns bunch/quest/tabutask transitions; C++ applies mutations and keeps structures/save | INT-05 | `script_live_decisions`, `script_live_replay`, `script_world_shadow`, `script_bunch_shadow`, `script_quest_shadow` |
 | MIG-04 | `[x]` | Combat/device/item effect execution state | closed by `INT-06`: Lua owns damage/formula/plan decisions; C++ executes weapons, effects and collision | INT-06 | `script_live_decisions`, `script_combat_shadow`, `script_combat_replay`, `script_bullet_shadow`, `script_devices_shadow`, `script_items_shadow`, `script_effect_shadow` |
@@ -455,8 +455,9 @@ transport and platform CI remain open.
   combat, dialogs, session, text, content, save and FX/audio sinks are wired;
   the layout UI renderer covers the menu screens and the escave PARAMETERS
   overlay; remaining screens and network transport/server validation are open;
-- **remaining logic:** `MIG-01` (UI runtime; blocked on `UI-14`/`LEG-07`/`LEG-08`) and
-  `MIG-08` (network transport/server validation; blocked on `INT-13`).
+- **remaining logic:** `MIG-01` (UI runtime; remaining `UI-14` layout/widget work and
+  `LEG-08` named actions) and `MIG-08` (network transport/server validation;
+  blocked on `INT-13`).
   `MIG-02..MIG-07` are closed by `INT-04..INT-11` and retained as an audit trail;
 - **out:** renderer, physics, terrain, input, audio/video playback, resource
   IO, object lifecycle, network transport/protocol 6.
