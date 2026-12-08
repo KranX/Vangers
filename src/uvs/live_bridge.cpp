@@ -636,6 +636,59 @@ bool uvsLiveShopListRows(
 	return true;
 }
 
+bool uvsLiveInventoryInfoLines(
+	const uvsLiveInventoryInfoData &data,
+	std::vector<uvsLiveUiLine> *lines
+) {
+	if (lines == nullptr) {
+		return false;
+	}
+	lines->clear();
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{
+		DecisionValue::String(data.name),
+		DecisionValue::Number(static_cast<double>(data.comments.size())),
+		DecisionValue::Boolean(data.has_load),
+		DecisionValue::String(data.load),
+		DecisionValue::Boolean(data.has_price),
+		DecisionValue::Boolean(data.price_defined),
+		DecisionValue::Number(data.price),
+	};
+	arguments.reserve(arguments.size() + data.comments.size());
+	for (const std::string &comment : data.comments) {
+		arguments.push_back(DecisionValue::String(comment));
+	}
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.inventory_info.decision",
+			arguments,
+			&results,
+			&error
+		)) {
+		return false;
+	}
+	if (results.empty() || results.size() % 2 != 0) {
+		return false;
+	}
+	for (std::size_t index = 0; index < results.size(); index += 2) {
+		if (results[index].kind != DecisionValueKind::String ||
+			results[index + 1].kind != DecisionValueKind::Boolean) {
+			lines->clear();
+			return false;
+		}
+		uvsLiveUiLine line;
+		line.text = std::move(results[index].text);
+		line.highlight = results[index + 1].boolean;
+		lines->push_back(std::move(line));
+	}
+	return true;
+}
+
 bool uvsLiveScriptingStart() {
 	if (disabled || !LiveScriptingEnabled()) {
 		return false;

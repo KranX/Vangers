@@ -236,6 +236,44 @@ int main() {
 		);
 	}
 
+	// The inventory InfoPanel keeps ActInt's pixels but takes its rows from
+	// ui/panels/inventory_info.
+	std::vector<DecisionValue> inventory_lines;
+	Check(
+		session.Engine().CallDecision(
+			"vangers.ui.inventory_info.decision",
+			{
+				DecisionValue::String("RUBBOX"),
+				DecisionValue::Number(2),
+				DecisionValue::Boolean(true),
+				DecisionValue::String("Load: 3"),
+				DecisionValue::Boolean(true),
+				DecisionValue::Boolean(true),
+				DecisionValue::Number(42),
+				DecisionValue::String("A box."),
+				DecisionValue::String("Handle with care."),
+			},
+			&inventory_lines,
+			&error
+		),
+		"inventory info panel decision",
+		error
+	);
+	Check(
+		inventory_lines.size() == 10,
+		"inventory info panel rows",
+		std::to_string(inventory_lines.size())
+	);
+	if (inventory_lines.size() == 10) {
+		Check(inventory_lines[0].text == "RUBBOX", "inventory info name", inventory_lines[0].text);
+		Check(inventory_lines[6].text == "Load: 3", "inventory info load", inventory_lines[6].text);
+		Check(
+			inventory_lines[8].text == "Cost: 42 $",
+			"inventory info price",
+			inventory_lines[8].text
+		);
+	}
+
 	// The default hook mirrors the C++ rule for a few representative events.
 	const VangerEventDecision thief = DecideVangerEvent(VangerEvent::Thief, true);
 	Check(thief.action == VangerEventAction::ThiefEscave, "Lua thief action");

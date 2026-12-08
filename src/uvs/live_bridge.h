@@ -137,4 +137,22 @@ bool uvsLiveShopListRows(
 	std::vector<uvsLiveShopListRow> *rows
 );
 
+// Raw inventory item info for ui/panels/inventory_info.lua: the item name,
+// description lines, optional load row and optional sell price. Strings are
+// UTF-8; callers convert the returned rows back to CP866.
+struct uvsLiveInventoryInfoData {
+	std::string name;
+	std::vector<std::string> comments;
+	bool has_load = false;
+	std::string load;
+	bool has_price = false;
+	bool price_defined = false;
+	int price = 0;
+};
+
+bool uvsLiveInventoryInfoLines(
+	const uvsLiveInventoryInfoData &data,
+	std::vector<uvsLiveUiLine> *lines
+);
+
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

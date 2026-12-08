@@ -165,6 +165,14 @@ preserved. Names make the CP866→UTF-8→CP866 round-trip. The legacy loops rem
 the fallback when live scripting is off or the Lua call fails; ActInt keeps
 drawing the menu and the AVI preview.
 
+The inventory item InfoPanel uses `scripts/ui/panels/inventory_info.lua`: the
+selected item name, its original description lines, the optional load row and
+the escave sell price (or the original `Cost: UNDEFINED` fallback). C++ still
+supplies the item comments and the already formatted load text, keeps the
+`AS_ISCREEN` and world-unavailable gates, and ActInt still draws the panel with
+the legacy CP866 conversion. The original rows remain the scripting-off
+fallback.
+
 Screens that are not ported yet are opened through the legacy objects:
 
 | Action | Legacy screen |
@@ -278,12 +286,14 @@ lets the normal loading/escave loop continue after the harness returns.
   page now consume `ui/layouts/escave_chrome`/`escave_shop_chrome` for their
   bitmap buttons and actions, but still draw them through the matching legacy
   `iScreenObject` events/pixels. The shop's AVI, matrices and item list chrome,
-  the escave information panels, inventory, dialogs and results still use
-  legacy `iScreen`/`actint` drawing; the shop list content and PricePanel/right
-  InfoPanel rows are already selected/formatted by
-  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua` but ActInt still
-  draws the menu and panels. The escave PARAMETERS overlay content is already
-  layout-driven but the surrounding function-menu chrome remains legacy.
+  the escave information panels, inventory matrix/buttons/counters, dialogs and
+  results still use legacy `iScreen`/`actint` drawing; the shop list content,
+  PricePanel/right InfoPanel rows and the inventory item InfoPanel rows are
+  already selected/formatted by
+  `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`
+  but ActInt still draws the menus and panels. The escave PARAMETERS overlay
+  content is already layout-driven but the surrounding function-menu chrome
+  remains legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

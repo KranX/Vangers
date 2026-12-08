@@ -26,6 +26,13 @@
 
 #include "../sound/hsound.h"
 #include "layout.h"
+#include "../settings/text_encoding.h"
+#ifdef VANGERS_SCRIPTING
+#	include <string>
+#	include <vector>
+
+#	include "../uvs/live_bridge.h"
+#endif
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
@@ -472,6 +479,67 @@ static inline int actint_menu_ticks(int legacy_ticks) {
 		return 0;
 	int ticks = (int)round(legacy_ticks * GAME_TIME_COEFF);
 	return ticks > 0 ? ticks : 1;
+}
+
+// Inventory item info panel. `name_item` supplies the name/comments and the
+// template flag; `value_item` supplies the formatted load and sell price.
+// ActInt keeps drawing the InfoPanel and converts Lua rows to CP866.
+static void set_inventory_item_info(
+	InfoPanel *panel,
+	invItem *name_item,
+	invItem *value_item,
+	bool with_load,
+	int load_mode,
+	bool with_price
+) {
+	if (panel == nullptr || name_item == nullptr)
+		return;
+	panel->free_list();
+#ifdef VANGERS_SCRIPTING
+	uvsLiveInventoryInfoData data;
+	data.name = vangers::settings::cp866_to_utf8(name_item->ID_ptr);
+	if (name_item->comments != nullptr) {
+		for (int i = 0; i < name_item->numComments; i++) {
+			data.comments.push_back(
+				name_item->comments[i] != nullptr
+					? vangers::settings::cp866_to_utf8(name_item->comments[i])
+					: std::string()
+			);
+		}
+	}
+	data.has_load = with_load && name_item->pTemplate != nullptr && value_item != nullptr;
+	if (data.has_load)
+		data.load = vangers::settings::cp866_to_utf8(aciGetItemLoad(value_item, load_mode));
+	data.has_price = with_price && value_item != nullptr && !uvsCurrentWorldUnable;
+	if (data.has_price) {
+		uvsActInt *value = value_item->uvsDataPtr != nullptr
+			? (uvsActInt *)value_item->uvsDataPtr
+			: nullptr;
+		data.price_defined = value != nullptr;
+		if (value != nullptr)
+			data.price = value->sell_price;
+	}
+	std::vector<uvsLiveUiLine> live_lines;
+	if (uvsLiveInventoryInfoLines(data, &live_lines)) {
+		for (const uvsLiveUiLine &line : live_lines) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+			panel->add_item(
+				encoded.c_str(), -1, line.highlight ? aciCurColorScheme[FM_SELECT_COL] : -1
+			);
+		}
+		panel->set_redraw();
+		return;
+	}
+#endif
+	panel->add_item(
+		name_item->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]
+	);
+	panel->add_items(name_item->numComments, name_item->comments);
+	if (with_load && name_item->pTemplate != nullptr && value_item != nullptr)
+		panel->add_item(aciGetItemLoad(value_item, load_mode));
+	if (with_price && !uvsCurrentWorldUnable)
+		panel->add_item(aciGetPrice((iListElement *)value_item, ITEMS_MODE, 1));
+	panel->set_redraw();
 }
 
 static inline bool actint_button_anim_legacy_step() {
@@ -6487,20 +6555,10 @@ void actIntDispatcher::set_move_item(int index, int sflag) {
 		}
 	}
 	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
+		set_inventory_item_info(
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0,
+			(flags & AS_ISCREEN) != 0
+		);
 	}
 	flags |= AS_INV_MOVE_ITEM;
 }
@@ -6571,20 +6629,10 @@ void actIntDispatcher::change_items(int x, int y, int sflag) {
 	curItem = p;
 
 	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
+		set_inventory_item_info(
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0,
+			(flags & AS_ISCREEN) != 0
+		);
 	}
 
 	set_mouse_cursor(p->frame, p->ScreenSizeX, p->ScreenSizeY);
@@ -7442,10 +7490,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			p = get_item(id);
 			if (iP) {
 				if (p) {
-					iP->free_list();
-					iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-					iP->add_items(p->numComments, p->comments);
-					iP->set_redraw();
+					set_inventory_item_info(iP, p, p, false, 0, false);
 				} else {
 					XBuf = new XBuffer;
 					*XBuf < "Undefined item, ID = " <= id;
@@ -7517,10 +7562,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 								iP->free_list();
 								iP->set_redraw();
 							}
-							iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-							iP->add_items(p->numComments, p->comments);
-							if (p->pTemplate)
-								iP->add_item(aciGetItemLoad(p, 0));
+							set_inventory_item_info(iP, p, p, true, 0, false);
 							if (p->promptData && XGR_MouseObj.promptData) {
 								if (!pr) {
 									pr = new XGR_MousePromptData;
@@ -7727,12 +7769,8 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 					}
 					if (p) {
 						p1 = get_iitem(p->ID);
-						iP->add_item(p1->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-						iP->add_items(p1->numComments, p1->comments);
-						if (p1->pTemplate)
-							iP->add_item(aciGetItemLoad(p, 1));
-						if (!uvsCurrentWorldUnable)
-							iP->add_item(aciGetPrice((iListElement *)p, ITEMS_MODE, 1));
+						if (p1)
+							set_inventory_item_info(iP, p1, p, true, 1, true);
 					}
 				}
 			}
@@ -7786,12 +7824,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 							iP->set_redraw();
 						}
 						if (p) {
-							iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-							iP->add_items(p->numComments, p->comments);
-							if (p->pTemplate)
-								iP->add_item(aciGetItemLoad(p, 1));
-							if (!uvsCurrentWorldUnable)
-								iP->add_item(aciGetPrice((iListElement *)p, ITEMS_MODE, 1));
+							set_inventory_item_info(iP, p, p, true, 1, true);
 						}
 					}
 				}
@@ -8488,14 +8521,7 @@ void actIntDispatcher::put_in_slot(actintItemData *d) {
 							SOUND_DROP();
 							curItem = dvc;
 							if (iP) {
-								iP->free_list();
-								iP->add_item(
-									curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]
-								);
-								iP->add_items(curItem->numComments, curItem->comments);
-								if (curItem->pTemplate)
-									iP->add_item(aciGetItemLoad(curItem, 0));
-								iP->set_redraw();
+								set_inventory_item_info(iP, curItem, curItem, true, 0, false);
 							}
 							set_mouse_cursor(dvc->frame, dvc->ScreenSizeX, dvc->ScreenSizeY);
 						}
