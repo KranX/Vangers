@@ -230,6 +230,8 @@ lets the normal loading/escave loop continue after the harness returns.
   the surrounding escave menu/chrome remains legacy.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
+  The hold currently feels too long after the animation stops; it is recorded
+  here for a later timing fix, not changed yet.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.
