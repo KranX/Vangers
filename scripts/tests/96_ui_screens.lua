@@ -8,6 +8,7 @@ vangers.require("ui/screens/inventory")
 vangers.require("ui/screens/parameters")
 vangers.require("ui/screens/dialog")
 vangers.require("ui/screens/results")
+vangers.require("ui/screens/pause")
 
 local screen = vangers.ui.screen
 
@@ -98,6 +99,21 @@ test("results screen actions", function()
 	expect_true(screen.can(results, "restart"))
 	expect_true(screen.can(results, "menu"))
 	local next_result, error_message = screen.apply(results, "missing")
+	expect_nil(next_result)
+	expect_true(type(error_message) == "string")
+end)
+
+test("pause screen actions", function()
+	local pause = vangers.require("ui/screens/pause")
+	expect_true(screen.can(pause, "pause_resume"))
+	expect_true(screen.can(pause, "pause_abort"))
+	expect_true(screen.can(pause, "pause_sound_mode"))
+	expect_true(screen.can(pause, "pause_music_volume"))
+	local result = assert(screen.apply(pause, "pause_sound_volume", { value = 51 }))
+	expect_equal(result.fields.value, 51)
+	local next_result, error_message = screen.apply(pause, "pause_sound_volume", {
+		value = 300,
+	})
 	expect_nil(next_result)
 	expect_true(type(error_message) == "string")
 end)
