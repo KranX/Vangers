@@ -36,7 +36,9 @@ row lowers it over `PRESS_OBJ_TIME` (seven frames) before running its action,
 and a right click follows the original selected/non-selected events: a resting
 row first rises over seven frames, then the original `smooth_obj 4` dissolve
 runs inside the glyph footprint for five frames, hides the row by lowering its
-height scale to zero over eight frames, and only then runs the action. A right
+height scale to zero over eight frames, keeps the finished state for
+`MOVE2SCREEN_TIME` (ten frames) and only then runs the action, matching the
+original event duration and making the full disappearance visible. A right
 click on the already focused row skips the rise. Hit testing uses the measured
 terrain-text width and font height, ignores non-interactive labels, and keeps
 wider layout boxes as click targets. `XGR_MouseFnc` converts scaled-window
@@ -226,9 +228,8 @@ lets the normal loading/escave loop continue after the harness returns.
   results and the multiplayer screens still use legacy `iScreen`/`actint`
   drawing; the escave PARAMETERS overlay content is already layout-driven but
   the surrounding escave menu/chrome remains legacy.
-- Layout screens change instantly after the press/hide animation; the legacy
-  ten-frame `move2screen` slide itself is not animated, including the credit
-  page transitions.
+- Layout screens keep the press/hide duration and a ten-frame finished-state
+  hold, but the legacy `move2screen` horizontal slide itself is not animated.
 - Selection rise uses the legacy height scale and a seven-frame linear step.
   A focus change in the middle of an existing rise uses the fixed step instead
   of recomputing the legacy delta from the current height.

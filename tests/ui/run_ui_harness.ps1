@@ -110,7 +110,7 @@ function Test-ContainsAscii([byte[]]$haystack, [string]$text) {
 function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     $required = @(
         'main_menu.bmp', 'main_menu.txt', 'main_menu_focus.txt',
-        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_select.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick_rise.txt', 'main_menu_rclick.txt', 'main_menu_rclick_hide.txt', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
+        'main_menu_hover.txt', 'main_menu_hover_word.txt', 'main_menu_select.txt', 'main_menu_bug.txt', 'main_menu_bug_done.txt', 'main_menu_press.txt', 'main_menu_press.bmp', 'main_menu_rclick_rise.txt', 'main_menu_rclick.txt', 'main_menu_rclick_hide.txt', 'main_menu_rclick_gone.txt', 'main_menu_rclick.bmp', 'options_rclick.bmp', 'options.bmp', 'options.txt',
         'graphics.bmp', 'graphics.txt', 'graphics_toggle.txt',
         'graphics_restore.txt', 'sound.bmp', 'sound.txt', 'sound_toggle.txt',
         'sound_restore.txt', 'sound_rclick.txt', 'sound_rclick_restore.txt',
@@ -155,6 +155,8 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_rise.txt'))
     $rclickHide =
         [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_hide.txt'))
+    $rclickGone =
+        [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'main_menu_rclick_gone.txt'))
     $options = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'options.txt'))
     $graphics = [System.IO.File]::ReadAllBytes((Join-Path $modeOut 'graphics.txt'))
     $graphicsToggle =
@@ -271,6 +273,12 @@ function Test-ModeArtifacts([string]$mode, [string]$modeOut) {
     }
     if (-not (Test-ContainsAscii $rclickHide 'scale=96,smooth=4')) {
         throw "right-click ($mode) did not run the hide animation"
+    }
+    if (-not (Test-ContainsAscii $rclickGone 'screen=main_menu')) {
+        throw "right-click ($mode) switched screens before the final hold"
+    }
+    if (-not (Test-ContainsAscii $rclickGone 'scale=0,smooth=4')) {
+        throw "right-click ($mode) did not reach the fully hidden state"
     }
     if (-not (Test-ContainsAscii $options 'screen=options')) {
         throw "options dump ($mode) is missing its screen"

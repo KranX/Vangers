@@ -475,6 +475,8 @@ void LayoutUiRenderer::Stop() {
 	press_smooth_ = false;
 	press_rise_frames_ = 0;
 	press_smooth_frames_ = 0;
+	press_hold_frames_ = 0;
+	press_hold_started_ = false;
 	press_id_.clear();
 	press_action_.clear();
 	sliders_.clear();
@@ -532,6 +534,8 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 	press_smooth_ = false;
 	press_rise_frames_ = 0;
 	press_smooth_frames_ = 0;
+	press_hold_frames_ = 0;
+	press_hold_started_ = false;
 	press_id_.clear();
 	press_action_.clear();
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
@@ -614,6 +618,7 @@ void LayoutUiRenderer::AdvanceAnimations() {
 	// The legacy menu changes height scale over CHANGE_OBJ_TIME (~7 frames).
 	// Selectable text rests at I_UNSELECT_SCALE (-255) and rises to 256.
 	constexpr int kStep = 73;
+	constexpr int kMoveToScreenTime = 10;
 	std::string pending_action;
 	for (auto &entry : button_scales_) {
 		if (!press_id_.empty() && entry.first == press_id_) {
@@ -635,10 +640,25 @@ void LayoutUiRenderer::AdvanceAnimations() {
 				}
 				continue;
 			}
+			// The legacy event still spends MOVE2SCREEN_TIME frames after
+			// hide_obj/lower_obj. Keep the finished state on screen for that
+			// time so the row is actually seen fully dissolved/pressed before
+			// the layout switches screens.
+			if (press_hold_frames_ > 0) {
+				--press_hold_frames_;
+				continue;
+			}
+			if (press_hold_started_) {
+				continue;
+			}
 			if (entry.second > press_target_) {
 				entry.second = std::max(press_target_, entry.second - press_step_);
 			} else if (entry.second < press_target_) {
 				entry.second = std::min(press_target_, entry.second + press_step_);
+			}
+			if (entry.second == press_target_) {
+				press_hold_frames_ = kMoveToScreenTime;
+				press_hold_started_ = true;
 			}
 			continue;
 		}
@@ -651,7 +671,8 @@ void LayoutUiRenderer::AdvanceAnimations() {
 	}
 	if (!press_id_.empty()) {
 		const auto pressed = button_scales_.find(press_id_);
-		if (pressed == button_scales_.end() || pressed->second == press_target_) {
+		if (press_hold_frames_ == 0 &&
+			(pressed == button_scales_.end() || pressed->second == press_target_)) {
 			if (pending_action.empty()) {
 				pending_action = press_action_;
 			}
@@ -665,7 +686,10 @@ void LayoutUiRenderer::AdvanceAnimations() {
 				pressed->second = 256;
 			}
 			press_smooth_ = false;
+			press_rise_frames_ = 0;
 			press_smooth_frames_ = 0;
+			press_hold_frames_ = 0;
+			press_hold_started_ = false;
 			press_id_.clear();
 			press_action_.clear();
 		}
@@ -1183,6 +1207,8 @@ void LayoutUiRenderer::BeginPress(
 	}
 	press_rise_frames_ = rise_frames;
 	press_smooth_frames_ = smooth ? 5 : 0;
+	press_hold_frames_ = 0;
+	press_hold_started_ = false;
 	if (smooth) {
 		auto level = button_smooth_.find(widget.id);
 		if (level == button_smooth_.end()) {

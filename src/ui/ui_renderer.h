@@ -154,6 +154,8 @@ class LayoutUiRenderer {
 	bool press_smooth_ = false;
 	int press_rise_frames_ = 0;
 	int press_smooth_frames_ = 0;
+	int press_hold_frames_ = 0;
+	bool press_hold_started_ = false;
 	std::map<std::string, std::unique_ptr<SliderState>> sliders_;
 	std::vector<std::unique_ptr<LegacyWidgetState>> legacy_widgets_;
 	std::vector<unsigned char> background_heights_;
