@@ -35,7 +35,9 @@ foreach(FILE ${CHANGED_FILES})
 	# and guard empty WORLD_MAX slots for appended pack worlds; the legacy
 	# generation and rendering logic is unchanged. hobj.cpp only forwards one
 	# per-frame projection hook and one world-open reset to the scripted-object
-	# bridge; the legacy sort/draw path is unchanged.
+	# bridge; the legacy sort/draw path is unchanged. The scripted world object
+	# is a new C++ driver seam: it resolves a validated game.lst model, creates a
+	# legacy Object and hands it to GameD; it adds no gameplay rules.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -48,6 +50,8 @@ foreach(FILE ${CHANGED_FILES})
 		"src/actint/actintml.cpp"
 		"src/actint/action.h"
 		"src/units/hobj.cpp"
+		"src/units/scripted_world_object.cpp"
+		"src/units/scripted_world_object.h"
 		"src/units/items.cpp"
 		"src/units/mechos.cpp"
 		"src/units/moveland.cpp"
