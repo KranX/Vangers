@@ -2163,12 +2163,16 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	std::string runtime;
 	std::string metadata;
 	std::string shop;
+	std::string scripted;
 	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error) ||
 		!engine_.SaveRuntimeState(&runtime, error) ||
 		!engine_.SaveReplayMetadata(&metadata, error)) {
 		return false;
 	}
 	AppendShop(shop, shop_);
+	if (scripted_runtime_ != nullptr) {
+		scripted = scripted_runtime_->Save();
+	}
 
 	data->clear();
 	AppendU32(*data, static_cast<std::uint32_t>(values.size()));
@@ -2181,6 +2185,10 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	data->append(metadata);
 	AppendU32(*data, static_cast<std::uint32_t>(shop.size()));
 	data->append(shop);
+	if (!scripted.empty()) {
+		AppendU32(*data, static_cast<std::uint32_t>(scripted.size()));
+		data->append(scripted);
+	}
 	return true;
 }
 
@@ -2261,6 +2269,19 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 			return false;
 		}
 	}
+	std::string_view scripted_objects;
+	if (offset < data.size()) {
+		std::uint32_t scripted_size = 0;
+		if (!ReadU32(data, &offset, &scripted_size) ||
+			scripted_size > data.size() - offset) {
+			if (error != nullptr) {
+				*error = "live script state is truncated";
+			}
+			return false;
+		}
+		scripted_objects = data.substr(offset, scripted_size);
+		offset += scripted_size;
+	}
 	if (offset != data.size()) {
 		if (error != nullptr) {
 			*error = "live script state has trailing data";
@@ -2292,6 +2313,9 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 	}
 	shop_ = std::move(saved_shop);
+	if (!scripted_objects.empty() && scripted_runtime_ != nullptr) {
+		return scripted_runtime_->Load(scripted_objects, error);
+	}
 	return true;
 }
 

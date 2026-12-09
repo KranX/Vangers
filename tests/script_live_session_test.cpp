@@ -1055,6 +1055,30 @@ int main() {
 			types_session.ScriptedObjects()->Objects().Get(1) != nullptr,
 			"live spawn id"
 		);
+		std::string saved_state;
+		Check(
+			types_session.SaveScriptState(&saved_state, &error),
+			"save scripted object state",
+			error
+		);
+		LiveScriptSession restored_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		restored_types.SetExtTypesEnabled(true);
+		Check(
+			restored_types.Initialize(&error),
+			"initialize restored ext session",
+			error
+		);
+		Check(
+			restored_types.LoadScriptState(saved_state, &error),
+			"load scripted object state",
+			error
+		);
+		Check(
+			restored_types.ScriptedObjects() != nullptr &&
+				restored_types.ScriptedObjects()->Objects().Get(1) != nullptr,
+			"scripted object survives save/load"
+		);
+		restored_types.Shutdown();
 		Check(
 			types_session.Engine().LoadString(
 				"assert(vangers.game.command.despawn_object(1))",

@@ -21,10 +21,10 @@ bounded `spawn`/`tick`/`touch`/`destroy` hooks with isolated Lua errors.
 limits, validates types against the sealed registry, rolls back failed
 spawns and saves/loads a transactional `VSO1` snapshot. `ScriptedObjectRuntime`
 is the startup factory binding a sealed catalog to behaviors and the store;
-live sessions create it after sealing, tick it and apply
-`spawn_object`/`despawn_object` commands. C++ rendered/physical live objects
-and live save hooks remain proposed. See
-[ADR 0004](../../adr/0004-extensible-type-registry.md).
+live sessions create it after sealing, tick it, apply
+`spawn_object`/`despawn_object` commands and append its `VSO1` snapshot to the
+live script save state. C++ rendered/physical live objects remain proposed.
+See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without
