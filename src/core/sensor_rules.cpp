@@ -131,7 +131,8 @@ DoorTransition TickDoor(
 	int lock_flags,
 	int time,
 	bool process_flag,
-	int touch_count
+	int touch_count,
+	bool hold_open
 ) {
 	DoorTransition result;
 	result.mode = mode;
@@ -166,7 +167,7 @@ DoorTransition TickDoor(
 		result.clear_touch = true;
 		return result;
 	}
-	if (DoorCanClose(mode, lock_flags)) {
+	if (!hold_open && DoorCanClose(mode, lock_flags)) {
 		result.mode = kDoorModeWait;
 		result.deactivate = true;
 		result.process_flag = true;

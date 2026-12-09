@@ -99,9 +99,9 @@ int main() {
 			"devices_deactivate = r.deactivate and 1 or 0 "
 			"devices_sound = r.sound and 1 or 0 "
 			"devices_clear_touch = r.clear_touch and 1 or 0 end; "
-			"function devices_door_tick(frozen, go_finish, mode, lock, time, process, touch) "
+			"function devices_door_tick(frozen, go_finish, mode, lock, time, process, touch, hold) "
 			"local r = vangers.rules.devices.door_tick(frozen, go_finish, mode, lock, "
-			"time, process ~= 0, touch) devices_mode = r.mode devices_time = r.time "
+			"time, process ~= 0, touch, hold) devices_mode = r.mode devices_time = r.time "
 			"devices_process = r.process and 1 or 0 "
 			"devices_touch = r.num_touch_objects "
 			"devices_hide = r.hide and 1 or 0 "
@@ -410,62 +410,65 @@ int main() {
 					for (int time = 0; time <= 2; ++time) {
 						for (int process = 0; process <= 1; ++process) {
 							for (int touch = -1; touch <= 1; ++touch) {
-								const core::DoorTransition expected = core::TickDoor(
-									frozen,
-									go_finish,
-									mode,
-									lock,
-									time,
-									process != 0,
-									touch
-								);
-								const std::string call = "devices_door_tick(" +
-									std::string(frozen ? "true" : "false") + ", " +
-									(go_finish ? "true" : "false") + ", " +
-									std::to_string(mode) + ", " + std::to_string(lock) + ", " +
-									std::to_string(time) + ", " +
-									std::to_string(process) + ", " + std::to_string(touch) +
-									")";
-								if (!Call(engine, call, &error)) {
-									continue;
+								for (bool hold_open : elevator_flags) {
+									const core::DoorTransition expected = core::TickDoor(
+										frozen,
+										go_finish,
+										mode,
+										lock,
+										time,
+										process != 0,
+										touch,
+										hold_open
+									);
+									const std::string call = "devices_door_tick(" +
+										std::string(frozen ? "true" : "false") + ", " +
+										(go_finish ? "true" : "false") + ", " +
+										std::to_string(mode) + ", " + std::to_string(lock) + ", " +
+										std::to_string(time) + ", " +
+										std::to_string(process) + ", " + std::to_string(touch) +
+										", " + (hold_open ? "true" : "false") + ")";
+									if (!Call(engine, call, &error)) {
+										continue;
+									}
+									double actual_mode = 0;
+									double actual_time = 0;
+									double actual_process = 0;
+									double actual_touch = 0;
+									double actual_hide = 0;
+									double actual_activate = 0;
+									double actual_deactivate = 0;
+									double actual_reset = 0;
+									double actual_sound = 0;
+									double actual_clear = 0;
+									if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
+										!Eval(engine, "devices_time", &actual_time, &error) ||
+										!Eval(engine, "devices_process", &actual_process, &error) ||
+										!Eval(engine, "devices_touch", &actual_touch, &error) ||
+										!Eval(engine, "devices_hide", &actual_hide, &error) ||
+										!Eval(engine, "devices_activate", &actual_activate, &error) ||
+										!Eval(
+											engine, "devices_deactivate", &actual_deactivate, &error
+										) ||
+										!Eval(engine, "devices_reset", &actual_reset, &error) ||
+										!Eval(engine, "devices_sound", &actual_sound, &error) ||
+										!Eval(engine, "devices_clear_touch", &actual_clear, &error)) {
+										continue;
+									}
+									Check(
+										actual_mode == expected.mode &&
+											actual_time == expected.time &&
+											(actual_process != 0.0) == expected.process_flag &&
+											actual_touch == expected.num_touch_objects &&
+											(actual_hide != 0.0) == expected.hide &&
+											(actual_activate != 0.0) == expected.activate &&
+											(actual_deactivate != 0.0) == expected.deactivate &&
+											(actual_reset != 0.0) == expected.reset &&
+											(actual_sound != 0.0) == expected.sound &&
+											(actual_clear != 0.0) == expected.clear_touch,
+										"door tick " + call
+									);
 								}
-								double actual_mode = 0;
-								double actual_time = 0;
-								double actual_process = 0;
-								double actual_touch = 0;
-								double actual_hide = 0;
-								double actual_activate = 0;
-								double actual_deactivate = 0;
-								double actual_reset = 0;
-								double actual_sound = 0;
-								double actual_clear = 0;
-								if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
-									!Eval(engine, "devices_time", &actual_time, &error) ||
-									!Eval(engine, "devices_process", &actual_process, &error) ||
-									!Eval(engine, "devices_touch", &actual_touch, &error) ||
-									!Eval(engine, "devices_hide", &actual_hide, &error) ||
-									!Eval(engine, "devices_activate", &actual_activate, &error) ||
-									!Eval(
-										engine, "devices_deactivate", &actual_deactivate, &error
-									) ||
-									!Eval(engine, "devices_reset", &actual_reset, &error) ||
-									!Eval(engine, "devices_sound", &actual_sound, &error) ||
-									!Eval(engine, "devices_clear_touch", &actual_clear, &error)) {
-									continue;
-								}
-								Check(
-									actual_mode == expected.mode &&
-										actual_time == expected.time &&
-										(actual_process != 0.0) == expected.process_flag &&
-										actual_touch == expected.num_touch_objects &&
-										(actual_hide != 0.0) == expected.hide &&
-										(actual_activate != 0.0) == expected.activate &&
-										(actual_deactivate != 0.0) == expected.deactivate &&
-										(actual_reset != 0.0) == expected.reset &&
-										(actual_sound != 0.0) == expected.sound &&
-										(actual_clear != 0.0) == expected.clear_touch,
-									"door tick " + call
-								);
 							}
 						}
 					}

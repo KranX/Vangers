@@ -29,6 +29,10 @@ TARGET_LINK_LIBRARIES(vangers_settings PRIVATE
 	toml11::toml11
 )
 
+IF(NOT MSVC)
+	TARGET_COMPILE_OPTIONS(vangers_settings PRIVATE -fno-finite-math-only)
+ENDIF()
+
 SET(vangers_SRCS
 	3d/3d_math.cpp
 	3d/3dgraph.cpp

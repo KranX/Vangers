@@ -272,7 +272,8 @@ function vangers.rules.devices.door_tick(
 	lock_flags,
 	time,
 	process_flag,
-	touch_count
+	touch_count,
+	hold_open
 )
 	local result = {
 		mode = mode,
@@ -314,7 +315,7 @@ function vangers.rules.devices.door_tick(
 		result.clear_touch = true
 		return result
 	end
-	if vangers.rules.devices.door_can_close(mode, lock_flags) then
+	if not hold_open and vangers.rules.devices.door_can_close(mode, lock_flags) then
 		result.mode = vangers.rules.devices.door_mode.wait
 		result.deactivate = true
 		result.process = true

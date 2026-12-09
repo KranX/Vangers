@@ -109,6 +109,7 @@ struct LocationEngine {
 	int NetID;
 	int Type, Mode;
 	int NetMode;
+	int NetCreator;
 	MobileLocation *MLLink;
 	int ActivePhase, DeactivePhase;
 	int Enable;
@@ -152,7 +153,9 @@ const int DOOR_CLOSE_LOCK = 2;
 struct DoorEngine: LocationEngine {
 	int NumSensor;
 	SensorDataType **SensorLink;
-	int TouchFlag, ProcessFlag;
+	int TouchFlag, LocalTouchFlag, ProcessFlag;
+	int RemoteOpen;
+	int RemoteOpenOwner;
 	int Time, LockFlag;
 	int Level;
 	int NumTouchObject;
@@ -537,5 +540,7 @@ extern int TimeSecretData1[2][MAX_TIME_SECRET];
 extern int TimeSecretType[2][MAX_TIME_SECRET];
 
 extern int ThreallMessageProcess;
+
+void NetCheckRemoveLocationOwner(int client_id);
 
 #endif

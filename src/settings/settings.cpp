@@ -122,6 +122,13 @@ void normalize_settings(GameSettings &settings) {
 	settings.video.detail = std::clamp(settings.video.detail, 0, 1);
 	settings.audio.sound_volume = std::clamp(settings.audio.sound_volume, 0, 26);
 	settings.audio.music_volume = std::clamp(settings.audio.music_volume, 0, 26);
+	if (!std::isfinite(settings.gameplay.camera_zoom_level) ||
+		settings.gameplay.camera_zoom_level <= 0.0f) {
+		settings.gameplay.camera_zoom_level = 0.0f;
+	} else {
+		settings.gameplay.camera_zoom_level =
+			std::clamp(settings.gameplay.camera_zoom_level, 0.5f, 1.5f);
+	}
 	settings.network.player_color = std::clamp(settings.network.player_color, 0, 9);
 	if (settings.network.port < 1 || settings.network.port > 65535)
 		settings.network.port = 2197;

@@ -114,7 +114,8 @@ DoorTransition TickDoor(
 	int lock_flags,
 	int time,
 	bool process_flag,
-	int touch_count
+	int touch_count,
+	bool hold_open = false
 );
 
 struct ImpulseTransition {
