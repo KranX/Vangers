@@ -571,6 +571,24 @@ TARGET_LINK_LIBRARIES(script_tabutask_test PRIVATE
 
 ADD_TEST(NAME script_tabutask COMMAND script_tabutask_test)
 
+ADD_EXECUTABLE(script_pack_fuzz_test
+	script_pack_fuzz_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(script_pack_fuzz_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_COMPILE_DEFINITIONS(script_pack_fuzz_test PRIVATE
+	TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+)
+
+TARGET_LINK_LIBRARIES(script_pack_fuzz_test PRIVATE
+	vangers_script
+)
+
+ADD_TEST(NAME script_pack_fuzz COMMAND script_pack_fuzz_test)
+
 ADD_EXECUTABLE(script_scripted_object_test
 	script_scripted_object_test.cpp
 )

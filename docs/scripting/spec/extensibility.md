@@ -970,7 +970,8 @@ parallel work). The estimates are for planning, not a commitment.
   wall-clock budget covers expensive C-level work. Type-pack startup enforces
   manifest/content file size, pack-directory count, content-list length and
   per-pack definition caps, and the deterministic mutation smoke covers the
-  current pack sections and those limits.
+  current pack sections and those limits. A seeded manifest/content fuzzer
+  checks that rejected packs leave no definitions or types.
 - Enable `--ext-types=on` for single-player.
 - Gate: full test suite, p99, base 1:1, docs.
 
