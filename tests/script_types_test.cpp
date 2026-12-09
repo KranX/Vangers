@@ -178,6 +178,11 @@ int main() {
 	Check(types.Count(TypeCategory::Music) == 10, "base music count");
 	Check(types.Count(TypeCategory::Effect) == 9, "base effect count");
 	Check(types.Count(TypeCategory::Sound) == 9, "base sound count");
+	Check(types.Count(TypeCategory::Bullet) == 8, "base bullet count");
+	Check(
+		types.Find(TypeCategory::Bullet, "base:bullet/laser") != nullptr,
+		"base bullet canonical lookup"
+	);
 	Check(
 		data.FindSound("explosion") != nullptr &&
 			data.FindSound("explosion")->legacy_id == 7 &&

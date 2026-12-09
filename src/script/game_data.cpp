@@ -1,5 +1,6 @@
 #include "game_data.h"
 
+#include "core/bullet_names.h"
 #include "core/effect_names.h"
 #include "script_engine.h"
 
@@ -858,6 +859,9 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		return false;
 	}
 	if (!LoadBaseSounds()) {
+		return false;
+	}
+	if (!LoadBaseBullets()) {
 		return false;
 	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
@@ -2253,6 +2257,18 @@ bool GameData::LoadBaseSounds() {
 	return true;
 }
 
+bool GameData::LoadBaseBullets() {
+	base_bullets_.clear();
+	base_bullets_.reserve(vangers::core::kNamedBulletCount);
+	for (const vangers::core::NamedBullet &bullet : vangers::core::kNamedBullets) {
+		BulletDefinition definition;
+		definition.name = bullet.name;
+		definition.bullet_id = bullet.legacy_id;
+		base_bullets_.push_back(std::move(definition));
+	}
+	return true;
+}
+
 bool GameData::LoadItems(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -3121,6 +3137,7 @@ void GameData::Clear() {
 	music_.clear();
 	base_effects_.clear();
 	base_sounds_.clear();
+	base_bullets_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

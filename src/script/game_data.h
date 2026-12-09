@@ -48,6 +48,11 @@ struct EffectDefinition {
 	int effect_id = -1;
 };
 
+struct BulletDefinition {
+	std::string name;
+	int bullet_id = 0;
+};
+
 struct MessageLineDefinition {
 	int time = 0;
 	int color = 0;
@@ -145,6 +150,9 @@ class GameData {
 	const std::vector<SoundDefinition> &BaseSounds() const noexcept {
 		return base_sounds_;
 	}
+	const std::vector<BulletDefinition> &BaseBullets() const noexcept {
+		return base_bullets_;
+	}
 	std::vector<EffectDefinition> ModEffects() const;
 	const std::vector<EffectDefinition> &BaseEffects() const noexcept {
 		return base_effects_;
@@ -240,6 +248,7 @@ class GameData {
 	bool LoadBaseMusic();
 	bool LoadBaseEffects();
 	bool LoadBaseSounds();
+	bool LoadBaseBullets();
 	bool LoadMechs(const std::string &path, std::string *error);
 	bool LoadWorlds(const std::string &path, std::string *error);
 	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
@@ -253,6 +262,7 @@ class GameData {
 	std::vector<MusicDefinition> music_;
 	std::vector<EffectDefinition> base_effects_;
 	std::vector<SoundDefinition> base_sounds_;
+	std::vector<BulletDefinition> base_bullets_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;

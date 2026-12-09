@@ -624,6 +624,17 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
+	for (const BulletDefinition &bullet : data.BaseBullets()) {
+		if (!registry.AddBase(
+				TypeCategory::Bullet,
+				bullet.name,
+				bullet.bullet_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
 	return true;
 }
 
