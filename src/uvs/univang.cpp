@@ -123,6 +123,7 @@ int uvsKronActive = 0;
 int uvsVersion = 14;
 int uvsLoadVersion = 0;
 int BaseWorldCount = LEGACY_WORLD_MAX;
+int BaseBunchCount = 0;
 int uvsCurrentWorldUnable = 0;
 int uvsCurrentWorldUnableBefore = 0;
 int uvsEndHarvest = 0;
@@ -834,9 +835,17 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[4]);
 	uvsBunch *pb;
-	while ((atom = pfile.getAtom()) != NULL)
+	BaseBunchCount = 0;
+	while ((atom = pfile.getAtom()) != NULL) {
 		(pb = new uvsBunch(&pfile, atom))->link(BunchTail);
+		++BaseBunchCount;
+	}
 	pfile.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Base bunches are linked now; give pack towns their independent clone.
+	uvsLiveApplyTownBunches();
+#endif
 
 	currentVanger = 1;
 	// vangers initing
@@ -3735,6 +3744,12 @@ uvsBunch::uvsBunch(XStream &pf, PrmFile *pfile, char *atom) {
 			cycleTable[i].Pgame = NULL;
 	}
 
+	loadState(pf);
+	randVRes();
+}
+
+void uvsBunch::loadState(XStream &pf) {
+	int i, j;
 	for (i = 0; i < cycleN; i++) {
 		pf > cycleTable[i].cirtQ;
 		pf > cycleTable[i].GamerCirt;
@@ -3777,7 +3792,6 @@ uvsBunch::uvsBunch(XStream &pf, PrmFile *pfile, char *atom) {
 	pf > currentStage;
 	pf > vngResource;
 	pf > status;
-	randVRes();
 }
 
 void uvsBunch::save(XStream &pfile) {
@@ -3808,6 +3822,130 @@ void uvsBunch::save(XStream &pfile) {
 	pfile < currentStage;
 	pfile < vngResource;
 	pfile < status;
+}
+
+namespace {
+
+uvsBunch *FindBunchByTown(const char *name) {
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (listElem *entry = BunchTail; entry != nullptr; entry = entry->next) {
+		uvsBunch *bunch = static_cast<uvsBunch *>(entry);
+		if (bunch->Pescave != nullptr && bunch->Pescave->name != nullptr &&
+			std::strcmp(bunch->Pescave->name, name) == 0) {
+			return bunch;
+		}
+	}
+	return nullptr;
+}
+
+uvsDolly *FindDollyForWorld(uvsWorld *world, int bios) {
+	if (world == nullptr) {
+		return nullptr;
+	}
+	for (listElem *entry = DollyTail; entry != nullptr; entry = entry->next) {
+		uvsDolly *dolly = static_cast<uvsDolly *>(entry);
+		if (dolly->Pworld == world && dolly->biosNindex == bios) {
+			return dolly;
+		}
+	}
+	return nullptr;
+}
+
+uvsCultGame *CloneCultGame(
+	const uvsCultGame *source,
+	const uvsEscave *template_town,
+	uvsEscave *town
+) {
+	if (source == nullptr) {
+		return nullptr;
+	}
+	uvsCultGame *copy = new uvsCultGame;
+	copy->GameType = source->GameType;
+	copy->typeTownBeg = source->typeTownBeg;
+	copy->typeTownEnd = source->typeTownEnd;
+	copy->townBeg = source->townBeg;
+	copy->townEnd = source->townEnd;
+	if (copy->townBeg == static_cast<const listElem *>(template_town)) {
+		copy->townBeg = town;
+	}
+	if (copy->townEnd == static_cast<const listElem *>(template_town)) {
+		copy->townEnd = town;
+	}
+	copy->GoodsTypeBeg = source->GoodsTypeBeg;
+	copy->GoodsTypeEnd = source->GoodsTypeEnd;
+	copy->GoodsTypeLast = source->GoodsTypeLast;
+	copy->GoodsTypeBegCount = source->GoodsTypeBegCount;
+	copy->GoodsTypeEndCount = source->GoodsTypeEndCount;
+	copy->GoodsBegCount = source->GoodsBegCount;
+	copy->GoodsEndCount = source->GoodsEndCount;
+	copy->start = source->start;
+	copy->result = source->result;
+	copy->total = source->total;
+	copy->flag = source->flag;
+	copy->first = source->first;
+	copy->all = source->all;
+	copy->sucks = source->sucks;
+	if (source->score != nullptr) {
+		copy->score = new uchar[V_MAX_VANGER];
+		std::memcpy(copy->score, source->score, V_MAX_VANGER);
+	}
+	return copy;
+}
+
+} // namespace
+
+bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town) {
+	if (town == nullptr || template_town == nullptr ||
+		template_town->Pbunch == nullptr) {
+		return false;
+	}
+	uvsBunch *source = template_town->Pbunch;
+	uvsBunch *clone = new uvsBunch;
+	clone->Pescave = town;
+	clone->biosNindex = source->biosNindex;
+	clone->cycleN = source->cycleN;
+	clone->cycleTable = new uvsCultStage[source->cycleN];
+	for (int index = 0; index < source->cycleN; ++index) {
+		const uvsCultStage &stage = source->cycleTable[index];
+		uvsCultStage &copy = clone->cycleTable[index];
+		if (stage.name != nullptr) {
+			copy.name = new char[std::strlen(stage.name) + 1];
+			std::strcpy(copy.name, stage.name);
+		}
+		if (stage.pal_name != nullptr) {
+			copy.pal_name = new char[std::strlen(stage.pal_name) + 1];
+			std::strcpy(copy.pal_name, stage.pal_name);
+		}
+		copy.time = stage.time;
+		copy.cirtMAX = stage.cirtMAX;
+		copy.cirtQ = stage.cirtQ;
+		copy.priceQ = stage.priceQ;
+		copy.GamerCirt = stage.GamerCirt;
+		copy.Pgame = CloneCultGame(stage.Pgame, template_town, town);
+		copy.Pdolly = FindDollyForWorld(town->Pworld, source->biosNindex);
+		if (copy.Pdolly == nullptr && town->Pworld != nullptr) {
+			copy.Pdolly = town->Pworld->generateDolly(source->biosNindex);
+		}
+		if (copy.Pdolly == nullptr && town->Pworld != nullptr) {
+			copy.Pdolly = new uvsDolly(town->Pworld, source->biosNindex);
+			copy.Pdolly->link(DollyTail);
+		}
+	}
+	clone->currentStage = source->currentStage;
+	clone->vngResource = source->vngResource;
+	clone->status = source->status;
+	int next_id = 1;
+	for (listElem *entry = BunchTail; entry != nullptr; entry = entry->next) {
+		next_id = std::max(next_id, static_cast<uvsBunch *>(entry)->id + 1);
+	}
+	clone->id = next_id;
+	clone->template_name =
+		template_town->name != nullptr ? template_town->name : "";
+	town->Pbunch = clone;
+	clone->link(BunchTail);
+	return true;
 }
 
 void uvsWorld::updateResource(void) {
@@ -9334,9 +9472,14 @@ void uniVangSave(XStream &pfile) {
 		count++;
 		p = p->next;
 	}
-	// Keep the legacy byte shape when no pack worlds were added. Extra worlds
-	// switch the town/crypt arrays to the wider serialized form.
-	uvsVersion = count > BaseWorldCount ? 15 : 14;
+	// Keep the legacy byte shape when no pack worlds/bunches were added. Extra
+	// worlds or pack-town bunches switch the town/crypt arrays and bunch names
+	// to the wider serialized form.
+	int bunch_count = 0;
+	for (listElem *bunch = BunchTail; bunch != nullptr; bunch = bunch->next) {
+		++bunch_count;
+	}
+	uvsVersion = (count > BaseWorldCount || bunch_count > BaseBunchCount) ? 15 : 14;
 	pfile < uvsVersion;
 	pfile < uvsGamerWaitGame;
 
@@ -9414,7 +9557,17 @@ void uniVangSave(XStream &pfile) {
 	pfile < count;
 	p = BunchTail;
 	for (i = 0; i < count; i++) {
-		((uvsBunch *)p)->save(pfile);
+		uvsBunch *bunch = (uvsBunch *)p;
+		if (uvsVersion >= 15) {
+			put_string(pfile, bunch->Pescave->name);
+			put_string(
+				pfile,
+				bunch->template_name.empty()
+					? bunch->Pescave->name
+					: const_cast<char *>(bunch->template_name.c_str())
+			);
+		}
+		bunch->save(pfile);
 		p = p->next;
 	}
 
@@ -9596,9 +9749,54 @@ void uniVangLoad(XStream &pfile) {
 	pf.init(PrmFileName[4]);
 	if (strcmp(PrmSignature, pf.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[4]);
-	for (i = 0; i < count; i++)
-		(pb = new uvsBunch(pfile, &pf, pf.getAtom()))->link(BunchTail);
+	{
+		PrmFile base_bunches;
+		base_bunches.init(PrmFileName[4]);
+		base_bunches.getAtom();
+		BaseBunchCount = 0;
+		while (base_bunches.getAtom() != NULL) {
+			++BaseBunchCount;
+		}
+		base_bunches.finit();
+	}
+	if (uvsLoadVersion >= 15) {
+		for (i = 0; i < count; i++) {
+			char *saved_town = get_string(pfile);
+			char *saved_template = get_string(pfile);
+			if (saved_town == nullptr || saved_template == nullptr) {
+				ErrH.Abort("Bad bunch save", XERR_USER, -1, "bunch names");
+			}
+			if (strcmp(saved_town, saved_template) == 0) {
+				char *pf_town = pf.getAtom();
+				if (pf_town == nullptr || strcmp(pf_town, saved_town) != 0) {
+					ErrH.Abort("Bad bunch save", XERR_USER, -1, "bunch order");
+				}
+				(pb = new uvsBunch(pfile, &pf, saved_town))->link(BunchTail);
+			} else {
+				uvsBunch *template_bunch = FindBunchByTown(saved_template);
+				uvsEscave *town = EscaveTail != nullptr
+					? static_cast<uvsEscave *>(EscaveTail->seekName(saved_town))
+					: nullptr;
+				if (template_bunch == nullptr || town == nullptr ||
+					!uvsCloneBunchForTown(town, template_bunch->Pescave)) {
+					ErrH.Abort("Bad pack bunch", XERR_USER, -1, saved_town);
+				}
+				town->Pbunch->loadState(pfile);
+			}
+			delete[] saved_town;
+			delete[] saved_template;
+		}
+	} else {
+		for (i = 0; i < count; i++)
+			(pb = new uvsBunch(pfile, &pf, pf.getAtom()))->link(BunchTail);
+	}
 	pf.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Old saves may not carry pack bunches; clone any still-missing town bunch
+	// after the base bunches are linked.
+	uvsLiveApplyTownBunches();
+#endif
 
 	// TabuTask Initing
 	MAX_TABUTASK = 0;

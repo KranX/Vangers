@@ -43,8 +43,8 @@ bool uvsLiveApplyItemDefinitions();
 // distribution pass. No-op without a live session or mod mechs.
 bool uvsLiveApplyMechDefinitions();
 // Applies data-only world replacements to existing uvs world slots after the
-// legacy worlds.prm load. No new world slots are added. No-op without a live
-// session or mod worlds.
+// legacy worlds.prm load. New slots are appended by
+// uvsLiveApplyWorldAdditions(). No-op without a live session or mod worlds.
 bool uvsLiveApplyWorldDefinitions();
 bool uvsLiveApplyWorldAdditions();
 // Repositions existing escaves/spots after the stationary arrays are linked.
@@ -53,6 +53,10 @@ bool uvsLiveApplyTownDefinitions();
 // Adds pack towns by cloning a template before the stationary arrays are
 // linked. No-op without a live session or mod town additions.
 bool uvsLiveApplyTownAdditions();
+// Clones template bunches for pack towns after bunches.prm has loaded. New
+// towns added before bunches load have no Pbunch yet; this pass gives them an
+// independent cycle table. Existing saved bunches are left untouched.
+bool uvsLiveApplyTownBunches();
 // Adds pack passages between existing worlds before the per-world passage
 // arrays are linked. No-op without a live session or mod passages.
 bool uvsLiveApplyPassageDefinitions();

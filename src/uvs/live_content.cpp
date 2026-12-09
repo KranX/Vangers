@@ -1193,7 +1193,9 @@ bool ApplyTownAdditions(
 			town->Pgood = nullptr;
 			town->Pitem = CloneItemList(source->Pitem);
 			town->Pshop = CloneShop(source->Pshop);
-			town->Pbunch = source->Pbunch;
+			if (!uvsCloneBunchForTown(town, source)) {
+				town->Pbunch = source->Pbunch;
+			}
 			town->TabuTaskID = 0;
 			town->TabuTaskCount = 0;
 			town->link(EscaveTail);

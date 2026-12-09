@@ -11,12 +11,14 @@
 #include "xbuffer.h"
 
 #include <cstring>
+#include <string>
 
 struct XStream;
 
 #define LOC_TIME 10
 
 struct uvsWorld;
+struct uvsEscave;
 
 // количество основных миров
 const int MAIN_WORLD_MAX = 4;
@@ -26,11 +28,16 @@ const int WORLD_MAX = 32;
 const int LEGACY_WORLD_MAX = 10;
 // количество базовых миров, загруженных из worlds.prm (без pack-добавок)
 extern int BaseWorldCount;
+// количество базовых bunches, загруженных из bunches.prm
+extern int BaseBunchCount;
 // сколько миров пишется/читается в текущем save-формате
 int uvsSaveWorldCount(void);
 int uvsLoadWorldCount(void);
 // Добавляет pack-мир в WorldTail/WorldTable и обновляет CurrentWorld.
 bool uvsAppendWorld(uvsWorld *world);
+// Клонирует bunch шаблонного города для нового pack-города. Возвращает false,
+// если у шаблона нет bunch или клон не удалось создать.
+bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town);
 // Количество реально загруженных миров (0..WORLD_MAX-1, без дыр в конце).
 int uvsWorldTableCount(void);
 // Копирует палитровые/световые таблицы шаблона в новый мир.
@@ -649,6 +656,7 @@ struct uvsBunch: listElem {
 	int vngResource;		  // ресурс, позволяющий нанимать вангеров
 	int status;				  //  состояние по отношению к игроку
 	int id;
+	std::string template_name; // pack clone source town; empty for base bunches
 
 	// pfile - обработчик bunches.prm, atom - первая значимая строка
 	uvsBunch(void): listElem() {
@@ -663,6 +671,7 @@ struct uvsBunch: listElem {
 	~uvsBunch(void);
 
 	void save(XStream &);
+	void loadState(XStream &pf);
 	void Quant(void);
 	void QuantCirt(int);
 

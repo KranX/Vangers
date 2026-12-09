@@ -31,7 +31,9 @@ foreach(FILE ${CHANGED_FILES})
 	# events to the existing objects; it does not add gameplay state or
 	# rendering. The sound/music and mechos hooks play a validated data-only
 	# track and resolve a data-only mech model name; the legacy systems still own
-	# playback and rendering.
+	# playback and rendering. items.cpp/moveland.cpp only widen per-world tables
+	# and guard empty WORLD_MAX slots for appended pack worlds; the legacy
+	# generation and rendering logic is unchanged.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -44,7 +46,9 @@ foreach(FILE ${CHANGED_FILES})
 		"src/actint/actintml.cpp"
 		"src/actint/action.h"
 		"src/units/hobj.cpp"
+		"src/units/items.cpp"
 		"src/units/mechos.cpp"
+		"src/units/moveland.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"

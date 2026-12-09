@@ -246,7 +246,7 @@ slot; `[[worlds]] add` entries append a new slot before towns and passages are
 linked. New worlds copy the template's color/light tables and start with empty
 crypt/location data. Extra-world saves use the wider version-15 town/crypt
 arrays; saves without pack worlds keep the version-14 byte shape. New towns in
-pack worlds share the template bunch, so dynamic bunch cycles remain pending.
+pack worlds clone the template bunch with independent cycle tables.
 `[[towns]]` entries reposition an existing escave or spot by name
 without changing its world, kind or trade lists. The live adapter patches the
 existing `uvsWorld` slot before towns validate their positions and repositions
@@ -254,7 +254,7 @@ the linked town arrays afterwards, so base indices and the legacy fallback stay
 unchanged. A world replacement that would make an existing town fall outside
 the new bounds is rejected as a pack error. `[[towns]] template` entries add a
 new escave/spot before the per-world arrays are linked by cloning the template
-shop, trade and item lists; escaves share the template bunch and new towns have
+shop, trade and item lists; escaves clone the template bunch and new towns have
 no task offers of their own yet. A save that already contains the pack town is
 not duplicated on load. `[[passages]]` entries add a
 passage between two existing or previously declared pack worlds before the

@@ -13,8 +13,8 @@ Phase 3 is wired for data-only content: items, main/raffa/constructor mechs,
 music, sounds, messages, existing-slot world/town replacements and
 existing-world passages are applied to the live `uvs` tables with an existing
 model, and `uniVangLoad` reapplies them before saved inventories/counters.
-New worlds and template-based towns are implemented; dynamic bunches and compass
-generation remain.
+New worlds, template-based towns and cloned bunches are implemented; ActInt
+compass generation beyond the 13-world map cap remains.
 
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types from sealed `TypeRecord.behavior` metadata and invokes
@@ -957,12 +957,13 @@ parallel work). The estimates are for planning, not a commitment.
   before towns/passages; `WORLD_MAX` is 32 and extra-world saves use version 15
   with the wider town/crypt arrays, while base saves keep version 14 and their
   original byte shape. New worlds copy the template color/light tables and start
-  with empty crypt/location data. New towns share the template bunch; dynamic
-  bunches and ActInt compass-map generation remain.
+  with empty crypt/location data. New towns clone the template bunch with
+  independent cycle tables; ActInt compass-map generation beyond the 13-world
+  map cap remains.
 - Preserve `RND(3)`/`MAIN_WORLD_MAX` base semantics with separate counts.
 - Move world-specific `switch` blocks to base rules/data.
-- Gate: new world with own towns/passages works; per-world compass/music and
-  dynamic bunches remain.
+- Gate: new world with own towns/passages and cloned bunches works; per-world
+  compass beyond the 13-world map cap and per-world music remain.
 
 **Phase 7 - tabutasks**
 

@@ -135,6 +135,14 @@ bool uvsAppendWorld(uvsWorld *world) {
 
 void uvsCopyWorldColorTables(int, int) {}
 void uvsSetWorldLightParam(int, int, int, int) {}
+bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town) {
+	if (town == nullptr || template_town == nullptr ||
+		template_town->Pbunch == nullptr) {
+		return false;
+	}
+	town->Pbunch = template_town->Pbunch;
+	return true;
+}
 
 void listElem::link(listElem *&tail) {
 	if (!tail) {

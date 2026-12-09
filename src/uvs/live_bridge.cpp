@@ -1325,6 +1325,37 @@ bool uvsLiveApplyTownAdditions() {
 	return true;
 }
 
+bool uvsLiveApplyTownBunches() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::TownDefinition> mod_towns =
+		session->Data().ModTowns();
+	for (const vangers::script::TownDefinition &definition : mod_towns) {
+		if (!definition.add ||
+			definition.kind != vangers::script::TownKind::Escave) {
+			continue;
+		}
+		uvsEscave *town = EscaveTail != nullptr
+			? static_cast<uvsEscave *>(EscaveTail->seekName(definition.name.c_str()))
+			: nullptr;
+		if (town == nullptr || town->Pbunch != nullptr) {
+			continue;
+		}
+		uvsEscave *template_town = EscaveTail != nullptr
+			? static_cast<uvsEscave *>(
+				  EscaveTail->seekName(definition.template_name.c_str())
+			  )
+			: nullptr;
+		if (template_town == nullptr ||
+			!uvsCloneBunchForTown(town, template_town)) {
+			std::cerr << "live content town bunch skipped: " << definition.name
+					  << '\n';
+		}
+	}
+	return true;
+}
+
 bool uvsLiveApplyPassageDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
