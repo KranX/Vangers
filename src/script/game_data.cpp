@@ -1425,6 +1425,15 @@ bool GameData::LoadContentPacks(
 		std::vector<MessageDefinition> pack_messages;
 		std::vector<PassageDefinition> pack_passages;
 		std::vector<WorldDefinition> pack_worlds;
+		auto find_pack_world =
+			[&pack_worlds](const std::string &name) -> const WorldDefinition * {
+			for (const WorldDefinition &world : pack_worlds) {
+				if (world.add && world.name == name) {
+					return &world;
+				}
+			}
+			return nullptr;
+		};
 		std::vector<TownDefinition> pack_towns;
 		std::size_t definition_count = 0;
 		for (const std::string &relative : manifest.content_paths) {
@@ -1858,7 +1867,8 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							*target = entry->second.as_string();
-							if (world_names_.find(*target) == world_names_.end()) {
+							if (FindWorld(*target) == nullptr &&
+								find_pack_world(*target) == nullptr) {
 								add_warning(
 									"type pack " + pack_path.generic_string() +
 									": passage " + passage.name +
@@ -1891,7 +1901,13 @@ bool GameData::LoadContentPacks(
 						}
 						passage.y = static_cast<int>(value);
 						const WorldDefinition *from = FindWorld(passage.from_world);
+						if (from == nullptr) {
+							from = find_pack_world(passage.from_world);
+						}
 						const WorldDefinition *to = FindWorld(passage.to_world);
+						if (to == nullptr) {
+							to = find_pack_world(passage.to_world);
+						}
 						if (from == nullptr || to == nullptr ||
 							passage.x >= (1 << from->x_power) ||
 							passage.y >= (1 << from->y_power)) {
@@ -1937,7 +1953,155 @@ bool GameData::LoadContentPacks(
 					}
 					if (category == TypeCategory::World) {
 						WorldDefinition world;
+						const auto add_entry = fields.find("add");
+						const bool add = add_entry != fields.end() &&
+							add_entry->second.is_boolean() &&
+							add_entry->second.as_boolean();
 						const auto replace_entry = fields.find("replace");
+						const auto template_entry = fields.find("template");
+						if (add && replace_entry != fields.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": add and replace are mutually exclusive"
+							);
+							return false;
+						}
+						if (add) {
+							world.add = true;
+							world.name = record.name;
+							const std::size_t colon = world.name.find(':');
+							if (colon != std::string::npos &&
+								world.name.find('/') == std::string::npos) {
+								world.name = world.name.substr(0, colon + 1) + "world/" +
+									world.name.substr(colon + 1);
+							}
+							const std::string prefix = manifest.name + ":";
+							if (world.name.rfind(prefix, 0) != 0 ||
+								world.name.size() <= prefix.size() ||
+								world.name.size() > 64 ||
+								world.name.find('\0') != std::string::npos) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": world " +
+									record.name + ": invalid pack world name"
+								);
+								return false;
+							}
+							if (pack_worlds.size() >= 16) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": world " +
+									record.name + ": too many pack worlds"
+								);
+								return false;
+							}
+							const WorldDefinition *template_world = nullptr;
+							if (template_entry != fields.end()) {
+								if (!template_entry->second.is_string() ||
+									template_entry->second.as_string().empty() ||
+									template_entry->second.as_string().size() > 64) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": world " +
+										record.name + ": template must name a world"
+									);
+									return false;
+								}
+								world.template_name = template_entry->second.as_string();
+								template_world = FindWorld(world.template_name);
+								if (template_world == nullptr) {
+									template_world = find_pack_world(world.template_name);
+								}
+								if (template_world == nullptr) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": world " +
+										record.name + ": unknown template world " +
+										world.template_name
+									);
+									return false;
+								}
+							}
+							std::int64_t value = 0;
+							std::string world_error;
+							if (fields.find("x_power") != fields.end()) {
+								if (!ReadPackInteger(
+										fields,
+										"x_power",
+										1,
+										16,
+										&value,
+										&world_error
+									)) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": world " +
+										record.name + ": " + world_error
+									);
+									return false;
+								}
+								world.x_power = static_cast<int>(value);
+							} else if (template_world != nullptr) {
+								world.x_power = template_world->x_power;
+							} else {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": world " +
+									record.name + ": x_power is required without a template"
+								);
+								return false;
+							}
+							if (fields.find("y_power") != fields.end()) {
+								if (!ReadPackInteger(
+										fields,
+										"y_power",
+										1,
+										16,
+										&value,
+										&world_error
+									)) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": world " +
+										record.name + ": " + world_error
+									);
+									return false;
+								}
+								world.y_power = static_cast<int>(value);
+							} else if (template_world != nullptr) {
+								world.y_power = template_world->y_power;
+							} else {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": world " +
+									record.name + ": y_power is required without a template"
+								);
+								return false;
+							}
+							if (fields.find("light") != fields.end()) {
+								std::vector<int> light;
+								if (!ReadPackIntArray(
+										fields,
+										"light",
+										0,
+										256,
+										&light,
+										&world_error
+									) ||
+									light.size() != 3) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": world " +
+										record.name + ": light must be three 0..256 values"
+									);
+									return false;
+								}
+								world.light[0] = light[0];
+								world.light[1] = light[1];
+								world.light[2] = light[2];
+							}
+							std::string register_error;
+							if (!candidate.Register(record, &register_error)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": " +
+									register_error
+								);
+								return false;
+							}
+							pack_worlds.push_back(world);
+							continue;
+						}
 						if (replace_entry == fields.end() ||
 							!replace_entry->second.is_string() ||
 							replace_entry->second.as_string().empty() ||
@@ -2545,6 +2709,18 @@ bool GameData::LoadContentPacks(
 			mod_messages_[message.name] = message;
 		}
 		for (const WorldDefinition &world : pack_worlds) {
+			if (world.add) {
+				if (mod_worlds_.find(world.name) != mod_worlds_.end()) {
+					add_warning(
+						"type pack " + manifest.name + ": world already exists: " +
+						world.name
+					);
+					rollback();
+					return false;
+				}
+				mod_worlds_[world.name] = world;
+				continue;
+			}
 			const auto index = world_names_.find(world.name);
 			if (index == world_names_.end()) {
 				add_warning(
@@ -3908,10 +4084,14 @@ const MechDefinition *GameData::FindMech(std::string_view key) const {
 
 const WorldDefinition *GameData::FindWorld(std::string_view key) const {
 	const auto found = world_names_.find(std::string(key));
-	if (found == world_names_.end()) {
-		return nullptr;
+	if (found != world_names_.end()) {
+		return &worlds_[found->second];
 	}
-	return &worlds_[found->second];
+	const auto mod = mod_worlds_.find(std::string(key));
+	if (mod != mod_worlds_.end()) {
+		return &mod->second;
+	}
+	return nullptr;
 }
 
 const TownDefinition *GameData::FindTown(std::string_view name) const {

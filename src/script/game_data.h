@@ -121,6 +121,9 @@ struct WorldDefinition {
 	std::string name;
 	int x_power = 0;
 	int y_power = 0;
+	bool add = false;
+	std::string template_name;
+	int light[3] = {205, 256, 160};
 };
 
 struct PriceDefinition {

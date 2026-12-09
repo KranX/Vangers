@@ -388,6 +388,9 @@ bool ApplyWorldDefinitions(
 
 	std::unordered_map<std::string, bool> replaced;
 	for (const LiveWorldDefinition &definition : definitions) {
+		if (definition.add) {
+			continue;
+		}
 		std::string reason;
 		if (definition.name.empty() || definition.name.size() > 64) {
 			reason = "world name must be 1..64 bytes";
@@ -526,6 +529,90 @@ bool ApplyTownDefinitions(
 		target->pos_x = definition.x;
 		target->pos_y = definition.y;
 		replaced[definition.name] = true;
+	}
+	return true;
+}
+
+bool ApplyWorldAdditions(
+	const std::vector<LiveWorldDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (definitions.empty()) {
+		return true;
+	}
+	auto find_world = [](const std::string &name) -> uvsWorld * {
+		for (int index = 0; index < WORLD_MAX; ++index) {
+			uvsWorld *world = WorldTable[index];
+			if (world != nullptr && world->name != nullptr && name == world->name) {
+				return world;
+			}
+		}
+		return nullptr;
+	};
+	for (const LiveWorldDefinition &definition : definitions) {
+		if (!definition.add) {
+			continue;
+		}
+		std::string reason;
+		if (definition.name.empty() || definition.name.size() > 64 ||
+			definition.name.find('\0') != std::string::npos) {
+			reason = "world name must be 1..64 bytes";
+		} else if (definition.x_power < 1 || definition.x_power > 16 ||
+				   definition.y_power < 1 || definition.y_power > 16) {
+			reason = "world size powers must be 1..16";
+		}
+		if (!reason.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		if (find_world(definition.name) != nullptr) {
+			// A saved game already contains the pack world.
+			continue;
+		}
+		uvsWorld *template_world = nullptr;
+		if (!definition.template_name.empty()) {
+			template_world = find_world(definition.template_name);
+			if (template_world == nullptr && warnings != nullptr) {
+				warnings->push_back(
+					definition.name + ": unknown template world " +
+					definition.template_name + "; using world 0 tables"
+				);
+			}
+		}
+		uvsWorld *world = new uvsWorld;
+		world->name = new char[definition.name.size() + 1];
+		std::memcpy(world->name, definition.name.data(), definition.name.size());
+		world->name[definition.name.size()] = '\0';
+		world->x_size = 1 << definition.x_power;
+		world->y_size = 1 << definition.y_power;
+		if (!uvsAppendWorld(world)) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.name + ": world limit reached (" +
+					std::to_string(WORLD_MAX) + ")"
+				);
+			}
+			delete world;
+			continue;
+		}
+		const int template_index =
+			template_world != nullptr ? template_world->gIndex : 0;
+		uvsCopyWorldColorTables(template_index, world->gIndex);
+		uvsSetWorldLightParam(
+			world->gIndex,
+			definition.light[0],
+			definition.light[1],
+			definition.light[2]
+		);
 	}
 	return true;
 }

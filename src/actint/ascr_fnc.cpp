@@ -2607,8 +2607,11 @@ void aciInitWorldIDs(void) {
 
 	memset(ids, -1, AS_MAX_WORLD);
 
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < WORLD_MAX && i < AS_MAX_WORLD; i++) {
 		wrld = WorldTable[i];
+		if (wrld == nullptr) {
+			continue;
+		}
 		a_wrld = aScrDisp->wMap->get_world_p(wrld->name);
 		if (a_wrld) {
 			ids[i] = a_wrld->ID;

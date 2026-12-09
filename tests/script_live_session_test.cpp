@@ -1176,21 +1176,28 @@ int main() {
 		Check(
 			types_session.Engine().LoadString(
 				"local worlds = vangers.worlds.list()\n"
-				"assert(#worlds == 2, #worlds)\n"
+				"assert(#worlds == 3, #worlds)\n"
 				"assert(worlds[1].name == 'TestWorld', worlds[1].name)\n"
 				"assert(worlds[2].name == 'Second', worlds[2].name)\n"
+				"assert(worlds[3].name == 'behaviorpack:world/neworld', worlds[3].name)\n"
 				"assert(worlds[1].main_town == 'TestTown', worlds[1].main_town)\n"
 				"assert(vangers.worlds.main_town('Second') == nil)\n"
+				"assert(worlds[3].main_town == nil)\n"
 				"local route = vangers.worlds.route('TestWorld', 'Second')\n"
 				"assert(#route == 2 and route[1] == 'TestWorld' and route[2] == 'Second')\n"
+				"local pack_route = vangers.worlds.route('TestWorld', 'behaviorpack:world/neworld')\n"
+				"assert(#pack_route == 2 and pack_route[2] == 'behaviorpack:world/neworld')\n"
 				"assert(vangers.worlds.route('TestWorld', 'Missing') == nil)\n"
 				"local passages = vangers.worlds.passages('TestWorld')\n"
-				"assert(#passages >= 2, #passages)\n"
+				"assert(#passages >= 3, #passages)\n"
 				"local found_loop = false\n"
+				"local found_neworld = false\n"
 				"for _, passage in ipairs(passages) do\n"
 				"  if passage.name == 'behaviorpack:loop' then found_loop = true end\n"
+				"  if passage.name == 'behaviorpack:to_neworld' then found_neworld = true end\n"
 				"end\n"
-				"assert(found_loop, 'pack passage is listed')",
+				"assert(found_loop, 'pack passage is listed')\n"
+				"assert(found_neworld, 'new-world passage is listed')",
 				"world graph",
 				&error
 			),
@@ -1199,10 +1206,21 @@ int main() {
 		);
 		const std::vector<vangers::script::WorldDefinition> pack_worlds =
 			types_session.Data().ModWorlds();
+		bool found_world_replacement = false;
+		bool found_world_addition = false;
+		for (const vangers::script::WorldDefinition &world : pack_worlds) {
+			if (world.name == "TestWorld" && !world.add && world.x_power == 4) {
+				found_world_replacement = true;
+			}
+			if (world.name == "behaviorpack:world/neworld" && world.add &&
+				world.template_name == "TestWorld" && world.x_power == 3 &&
+				world.y_power == 4 && world.light[0] == 210) {
+				found_world_addition = true;
+			}
+		}
 		Check(
-			pack_worlds.size() == 1 && pack_worlds[0].name == "TestWorld" &&
-				pack_worlds[0].x_power == 4,
-			"live pack world replacement is defined"
+			pack_worlds.size() == 2 && found_world_replacement && found_world_addition,
+			"live pack world replacement and addition are defined"
 		);
 		const std::vector<vangers::script::TownDefinition> pack_towns =
 			types_session.Data().ModTowns();
@@ -1238,9 +1256,20 @@ int main() {
 		);
 		const std::vector<vangers::script::PassageDefinition> pack_passages =
 			types_session.Data().ModPassages();
+		bool found_loop_passage = false;
+		bool found_neworld_passage = false;
+		for (const vangers::script::PassageDefinition &passage : pack_passages) {
+			if (passage.name == "behaviorpack:loop") {
+				found_loop_passage = true;
+			}
+			if (passage.name == "behaviorpack:to_neworld" &&
+				passage.to_world == "behaviorpack:world/neworld") {
+				found_neworld_passage = true;
+			}
+		}
 		Check(
-			pack_passages.size() == 1 && pack_passages[0].name == "behaviorpack:loop",
-			"live pack passage is defined"
+			pack_passages.size() == 2 && found_loop_passage && found_neworld_passage,
+			"live pack passages are defined"
 		);
 		const std::vector<vangers::script::MessageDefinition> pack_messages =
 			types_session.Data().ModMessages();

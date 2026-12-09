@@ -46,6 +46,7 @@ bool uvsLiveApplyMechDefinitions();
 // legacy worlds.prm load. No new world slots are added. No-op without a live
 // session or mod worlds.
 bool uvsLiveApplyWorldDefinitions();
+bool uvsLiveApplyWorldAdditions();
 // Repositions existing escaves/spots after the stationary arrays are linked.
 // No town is added or re-linked. No-op without a live session or mod towns.
 bool uvsLiveApplyTownDefinitions();

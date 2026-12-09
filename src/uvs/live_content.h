@@ -73,12 +73,24 @@ struct LiveWorldDefinition {
 	std::string name;
 	int x_power = 0;
 	int y_power = 0;
+	bool add = false;
+	std::string template_name;
+	int light[3] = {205, 256, 160};
 };
 
 // Replaces the size powers of existing uvs worlds without adding a new slot.
 // Unknown worlds and invalid entries are skipped and reported; the table is
 // left untouched for a definition that fails validation.
 bool ApplyWorldDefinitions(
+	const std::vector<LiveWorldDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
+// Appends new pack worlds to WorldTail/WorldTable before towns and passages are
+// linked. Existing names are skipped on save load. The template copies the
+// per-world palette/light tables; missing templates use the first world.
+bool ApplyWorldAdditions(
 	const std::vector<LiveWorldDefinition> &definitions,
 	std::vector<std::string> *warnings = nullptr,
 	std::string *error = nullptr

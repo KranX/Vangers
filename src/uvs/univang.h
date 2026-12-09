@@ -16,10 +16,26 @@ struct XStream;
 
 #define LOC_TIME 10
 
+struct uvsWorld;
+
 // количество основных миров
 const int MAIN_WORLD_MAX = 4;
 // общее количество миров включая секретные
-const int WORLD_MAX = 10;
+const int WORLD_MAX = 32;
+// ширина старых save-файлов до появления pack-миров
+const int LEGACY_WORLD_MAX = 10;
+// количество базовых миров, загруженных из worlds.prm (без pack-добавок)
+extern int BaseWorldCount;
+// сколько миров пишется/читается в текущем save-формате
+int uvsSaveWorldCount(void);
+int uvsLoadWorldCount(void);
+// Добавляет pack-мир в WorldTail/WorldTable и обновляет CurrentWorld.
+bool uvsAppendWorld(uvsWorld *world);
+// Количество реально загруженных миров (0..WORLD_MAX-1, без дыр в конце).
+int uvsWorldTableCount(void);
+// Копирует палитровые/световые таблицы шаблона в новый мир.
+void uvsCopyWorldColorTables(int from, int to);
+void uvsSetWorldLightParam(int world, int first, int second, int third);
 // количество основных биосов в Цепи
 const int BIOS_MAX = 3;
 // количество приказов в памяти с-вангеров

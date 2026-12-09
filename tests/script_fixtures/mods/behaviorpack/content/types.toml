@@ -63,6 +63,14 @@ replace = "TestWorld"
 x_power = 4
 y_power = 5
 
+[[worlds]]
+name = "behaviorpack:neworld"
+add = true
+template = "TestWorld"
+x_power = 3
+y_power = 4
+light = [210, 240, 180]
+
 [[towns]]
 name = "behaviorpack:capital"
 replace = "TestTown"
@@ -80,6 +88,13 @@ name = "behaviorpack:loop"
 from = "TestWorld"
 to = "TestWorld"
 x = 1
+y = 2
+
+[[passages]]
+name = "behaviorpack:to_neworld"
+from = "TestWorld"
+to = "behaviorpack:world/neworld"
+x = 2
 y = 2
 
 [[tabutasks]]

@@ -120,6 +120,21 @@ listElem *EscaveTail = nullptr;
 listElem *SpotTail = nullptr;
 listElem *TabuTaskTypeTail = nullptr;
 int MAX_TABUTASK = 0;
+int BaseWorldCount = 0;
+
+bool uvsAppendWorld(uvsWorld *world) {
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] == nullptr) {
+			world->gIndex = index;
+			WorldTable[index] = world;
+			return true;
+		}
+	}
+	return false;
+}
+
+void uvsCopyWorldColorTables(int, int) {}
+void uvsSetWorldLightParam(int, int, int, int) {}
 
 void listElem::link(listElem *&tail) {
 	if (!tail) {
@@ -152,6 +167,7 @@ int main() {
 	using vangers::uvs::ApplyTabutaskDefinitions;
 	using vangers::uvs::ApplyTownAdditions;
 	using vangers::uvs::ApplyTownDefinitions;
+	using vangers::uvs::ApplyWorldAdditions;
 	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
 	using vangers::uvs::LiveMechDefinition;
@@ -241,11 +257,18 @@ int main() {
 	WorldTable[0] = MakeWorld("BASE_WORLD", 11, 14);
 	WorldTable[1] = MakeWorld("SECOND_WORLD", 10, 10);
 	std::vector<std::string> world_warnings;
+	auto make_world = [](const char *name, int x_power, int y_power) {
+		LiveWorldDefinition world;
+		world.name = name;
+		world.x_power = x_power;
+		world.y_power = y_power;
+		return world;
+	};
 	std::vector<LiveWorldDefinition> worlds{
-		{"BASE_WORLD", 12, 13},
-		{"MISSING_WORLD", 4, 4},
-		{"SECOND_WORLD", 1, 2},
-		{"SECOND_WORLD", 3, 3},
+		make_world("BASE_WORLD", 12, 13),
+		make_world("MISSING_WORLD", 4, 4),
+		make_world("SECOND_WORLD", 1, 2),
+		make_world("SECOND_WORLD", 3, 3),
 	};
 	error.clear();
 	Check(ApplyWorldDefinitions(worlds, &world_warnings, &error), "apply valid worlds", error);
@@ -277,6 +300,84 @@ int main() {
 	for (int index = 0; index < WORLD_MAX; ++index) {
 		WorldTable[index] = saved_worlds[index];
 	}
+
+	// Pack worlds are appended after the base slots and can use a template for
+	// size/light defaults. Existing names are skipped on save load.
+	LiveWorldDefinition added_world;
+	added_world.name = "MOD_WORLD";
+	added_world.add = true;
+	added_world.x_power = 4;
+	added_world.y_power = 5;
+	added_world.template_name = "BASE_WORLD";
+	added_world.light[0] = 210;
+	added_world.light[1] = 240;
+	added_world.light[2] = 180;
+	world_warnings.clear();
+	error.clear();
+	Check(
+		ApplyWorldAdditions({added_world}, &world_warnings, &error),
+		"apply world addition",
+		error
+	);
+	Check(world_warnings.empty(), "valid world addition produces no warnings");
+	Check(
+		WorldTable[2] != nullptr && WorldTable[2]->name != nullptr &&
+			std::strcmp(WorldTable[2]->name, "MOD_WORLD") == 0 &&
+			WorldTable[2]->gIndex == 2 && WorldTable[2]->x_size == 16 &&
+			WorldTable[2]->y_size == 32,
+		"world addition is appended"
+	);
+	world_warnings.clear();
+	Check(
+		ApplyWorldAdditions({added_world}, &world_warnings, &error),
+		"duplicate world addition is a no-op",
+		error
+	);
+	Check(world_warnings.empty(), "duplicate world addition produces no warning");
+
+	uvsEscave *pack_template_town = new uvsEscave;
+	pack_template_town->name = new char[std::strlen("PACK_TEMPLATE_TOWN") + 1];
+	std::strcpy(pack_template_town->name, "PACK_TEMPLATE_TOWN");
+	pack_template_town->Pworld = WorldTable[0];
+	pack_template_town->link(EscaveTail);
+	LiveTownDefinition pack_world_town;
+	pack_world_town.name = "PACK_WORLD_TOWN";
+	pack_world_town.world = "MOD_WORLD";
+	pack_world_town.x = 2;
+	pack_world_town.y = 3;
+	pack_world_town.add = true;
+	pack_world_town.escave = true;
+	pack_world_town.template_name = "PACK_TEMPLATE_TOWN";
+	world_warnings.clear();
+	error.clear();
+	Check(
+		ApplyTownAdditions({pack_world_town}, &world_warnings, &error),
+		"add town to a pack world",
+		error
+	);
+	Check(world_warnings.empty(), "pack-world town produces no warnings");
+	uvsEscave *pack_world_escave = static_cast<uvsEscave *>(
+		EscaveTail != nullptr ? EscaveTail->seekName("PACK_WORLD_TOWN") : nullptr
+	);
+	Check(
+		pack_world_escave != nullptr && pack_world_escave->Pworld == WorldTable[2] &&
+			WorldTable[2]->escTmax == 1,
+		"pack-world town links to the appended world"
+	);
+
+	added_world.name = "MOD_WORLD_2";
+	added_world.template_name = "MISSING";
+	world_warnings.clear();
+	Check(
+		ApplyWorldAdditions({added_world}, &world_warnings, &error),
+		"missing world template still appends",
+		error
+	);
+	Check(world_warnings.size() == 1, "missing world template produces a warning");
+	Check(
+		WorldTable[3] != nullptr && WorldTable[3]->gIndex == 3,
+		"second world addition is appended"
+	);
 
 	// Town replacements reposition existing escaves/spots in linked arrays.
 	uvsSpot *town = new uvsSpot;
@@ -330,6 +431,7 @@ int main() {
 	std::vector<std::string> passage_warnings;
 	std::vector<LivePassageDefinition> passages{
 		{"MOD_PASSAGE", "BASE_WORLD", "SECOND_WORLD", 1, 2},
+		{"MOD_TO_MOD_WORLD", "BASE_WORLD", "MOD_WORLD", 3, 4},
 		{"MISSING", "NO_WORLD", "SECOND_WORLD", 0, 0},
 		{"MOD_PASSAGE", "BASE_WORLD", "SECOND_WORLD", 0, 0},
 		{"BAD_POS", "BASE_WORLD", "SECOND_WORLD", 5000, 0},
@@ -355,7 +457,7 @@ int main() {
 		);
 		Check(passage->pos_x == 1 && passage->pos_y == 2, "passage position");
 	}
-	Check(WorldTable[0]->pssTmax == 1, "passage world count grows");
+	Check(WorldTable[0]->pssTmax == 2, "passage world count grows");
 
 	passage_warnings.clear();
 	Check(

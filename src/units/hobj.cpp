@@ -239,10 +239,15 @@ void InitProtoCrypt(void) {
 
 	//	XStream fout("mechos_p.lst",XS_OUT);
 
+	for (i = 0; i < WORLD_MAX; i++) {
+		ProtoCryptTableSize[i] = 0;
+		ProtoCryptTable[i] = nullptr;
+	}
+
 	n = RND(NUM_UNIQUE_ITEM);
 	l = RND(NUM_UNIQUE_ARTEFACT);
 
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < BaseWorldCount && i < WORLD_MAX; i++) {
 		xn.init();
 		xn < "resource/crypts/crypt" <= i < ".vlc";
 		ff.open(xn.GetBuf(), XS_IN);
@@ -284,12 +289,14 @@ void FreeProtoCrypt(void) {
 		for (j = 0; j < ProtoCryptTableSize[i]; j++)
 			ProtoCryptTable[i][j].Close();
 		delete[] ProtoCryptTable[i];
+		ProtoCryptTable[i] = nullptr;
+		ProtoCryptTableSize[i] = 0;
 	};
 };
 
 void SaveProtoCrypt(XStream &in) {
 	int i, j;
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < uvsSaveWorldCount(); i++) {
 		in < ProtoCryptTableSize[i];
 		for (j = 0; j < ProtoCryptTableSize[i]; j++) {
 			in < ProtoCryptTable[i][j].z0;
@@ -303,10 +310,11 @@ const int OLD_CRYPT_MAX[WORLD_MAX] = {26, 25, 19, 5, 1, 1, 4, 2, 4, 5};
 void LoadProtoCrypt(XStream &in, int v) {
 	int i, j, s, t;
 	char ch;
+	const int world_count = uvsLoadWorldCount();
 	switch (v) {
 	case 2:
 	case 1:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			in > s;
 			for (j = 0; j < s; j++) {
 				in > t;
@@ -315,7 +323,7 @@ void LoadProtoCrypt(XStream &in, int v) {
 		};
 		break;
 	case 0:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			for (j = 0; j < OLD_CRYPT_MAX[i]; j++) {
 				in > t;
 				in > ch;
@@ -323,7 +331,7 @@ void LoadProtoCrypt(XStream &in, int v) {
 		};
 		break;
 	default:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			in > s;
 			if (s == ProtoCryptTableSize[i]) {
 				for (j = 0; j < ProtoCryptTableSize[i]; j++) {
@@ -456,7 +464,7 @@ void GeneralSystemInit(void) {
 		};
 		PassageBmpPrev = -1;
 
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < BaseWorldCount && i < WORLD_MAX; i++) {
 			in.search_name("NumSkipML");
 			NumSkipLocation[i] = in.get_int();
 			in.search_name("RealNumLocation");
@@ -2420,7 +2428,7 @@ int LastColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 
 	{83, 83, 83, 83, 83, 83, 83, 83, 143, 159, 175, 183, 191, 223, 239, 254}};
 
-const int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
+int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32},
 
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32},
@@ -2441,7 +2449,7 @@ const int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32}};
 
-const int GrayColorCycle[WORLD_MAX][NUM_COLOR_PLACE] = {
+int GrayColorCycle[WORLD_MAX][NUM_COLOR_PLACE] = {
 	{63, 63, 63, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0},
 
 	{63, 63, 63, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -2707,6 +2715,47 @@ int WorldLightParam[WORLD_MAX][3] = {{205, 256, 160},
 	{160, 0, 0}};
 int CurrentWorldLightParam;
 int DeltaWorldLightParam;
+
+void uvsCopyWorldColorTables(int from, int to) {
+	if (from < 0 || from >= WORLD_MAX || to < 0 || to >= WORLD_MAX ||
+		from == to) {
+		return;
+	}
+	memcpy(
+		FirstColorPlace[to],
+		FirstColorPlace[from],
+		sizeof(FirstColorPlace[to])
+	);
+	memcpy(
+		LastColorPlace[to],
+		LastColorPlace[from],
+		sizeof(LastColorPlace[to])
+	);
+	memcpy(
+		DecColorPlace[to],
+		DecColorPlace[from],
+		sizeof(DecColorPlace[to])
+	);
+	memcpy(
+		GrayColorCycle[to],
+		GrayColorCycle[from],
+		sizeof(GrayColorCycle[to])
+	);
+	memcpy(
+		WorldLightParam[to],
+		WorldLightParam[from],
+		sizeof(WorldLightParam[to])
+	);
+}
+
+void uvsSetWorldLightParam(int world, int first, int second, int third) {
+	if (world < 0 || world >= WORLD_MAX) {
+		return;
+	}
+	WorldLightParam[world][0] = first;
+	WorldLightParam[world][1] = second;
+	WorldLightParam[world][2] = third;
+}
 
 extern int Redraw;
 
@@ -3403,7 +3452,7 @@ void GeneralSystemLoad(XStream &in) {
 		break;
 	case 1:
 	case 2:
-		for (i = 0; i < 83 - WORLD_MAX; i++)
+		for (i = 0; i < 83 - LEGACY_WORLD_MAX; i++)
 			in > ver;
 		break;
 	case 3:
@@ -3417,7 +3466,7 @@ void GeneralSystemLoad(XStream &in) {
 		for (i = 0; i < NUM_CHECK_BSIGN; i++)
 			in > CHECK_BSIGN_DATA[i];
 
-		for (i = 0; i < 83 - WORLD_MAX - 3 * (int)sizeof(int) - 2 * NUM_CHECK_BSIGN; i++)
+		for (i = 0; i < 83 - LEGACY_WORLD_MAX - 3 * (int)sizeof(int) - 2 * NUM_CHECK_BSIGN; i++)
 			in > ver;
 		break;
 	case 4:

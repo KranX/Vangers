@@ -1194,6 +1194,11 @@ bool uvsLiveApplyWorldDefinitions() {
 		definition.name = world.name;
 		definition.x_power = world.x_power;
 		definition.y_power = world.y_power;
+		definition.add = world.add;
+		definition.template_name = world.template_name;
+		definition.light[0] = world.light[0];
+		definition.light[1] = world.light[1];
+		definition.light[2] = world.light[2];
 		definitions.push_back(std::move(definition));
 	}
 	std::vector<std::string> warnings;
@@ -1204,6 +1209,44 @@ bool uvsLiveApplyWorldDefinitions() {
 	}
 	for (const std::string &warning : warnings) {
 		std::cerr << "live content world skipped: " << warning << '\n';
+	}
+	return true;
+}
+
+bool uvsLiveApplyWorldAdditions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::WorldDefinition> mod_worlds =
+		session->Data().ModWorlds();
+	if (mod_worlds.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveWorldDefinition> definitions;
+	definitions.reserve(mod_worlds.size());
+	for (const vangers::script::WorldDefinition &world : mod_worlds) {
+		if (!world.add) {
+			continue;
+		}
+		vangers::uvs::LiveWorldDefinition definition;
+		definition.name = world.name;
+		definition.x_power = world.x_power;
+		definition.y_power = world.y_power;
+		definition.add = true;
+		definition.template_name = world.template_name;
+		definition.light[0] = world.light[0];
+		definition.light[1] = world.light[1];
+		definition.light[2] = world.light[2];
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyWorldAdditions(definitions, &warnings, &error)) {
+		std::cerr << "live world additions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content world addition skipped: " << warning << '\n';
 	}
 	return true;
 }

@@ -122,6 +122,7 @@ int RACE_WAIT = 300;
 int uvsKronActive = 0;
 int uvsVersion = 14;
 int uvsLoadVersion = 0;
+int BaseWorldCount = LEGACY_WORLD_MAX;
 int uvsCurrentWorldUnable = 0;
 int uvsCurrentWorldUnableBefore = 0;
 int uvsEndHarvest = 0;
@@ -327,6 +328,51 @@ extern int CurrentWorld;
 #else
 static int CurrentWorld;
 #endif
+
+int uvsSaveWorldCount(void) {
+	return uvsVersion >= 15 ? WORLD_MAX : LEGACY_WORLD_MAX;
+}
+
+int uvsLoadWorldCount(void) {
+	return uvsLoadVersion >= 15 ? WORLD_MAX : LEGACY_WORLD_MAX;
+}
+
+void uvsReadPassagerStatistic(XStream &pfile, int *statistic) {
+	const int count = uvsLoadWorldCount();
+	for (int index = 0; index < count; ++index) {
+		pfile > statistic[index];
+	}
+	for (int index = count; index < WORLD_MAX; ++index) {
+		statistic[index] = 0;
+	}
+}
+
+void uvsWritePassagerStatistic(XStream &pfile, const int *statistic) {
+	const int count = uvsSaveWorldCount();
+	for (int index = 0; index < count; ++index) {
+		pfile < statistic[index];
+	}
+}
+
+bool uvsAppendWorld(uvsWorld *world) {
+	if (world == nullptr || CurrentWorld < 0 || CurrentWorld >= WORLD_MAX) {
+		return false;
+	}
+	world->gIndex = CurrentWorld;
+	WorldTable[CurrentWorld++] = world;
+	world->link(WorldTail);
+	return true;
+}
+
+int uvsWorldTableCount(void) {
+	int count = 0;
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] != nullptr) {
+			count = index + 1;
+		}
+	}
+	return count;
+}
 
 static int currentVanger = 1;
 static int DollyIndex = 1;
@@ -560,14 +606,19 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[0]);
 	uvsWorld *pw;
-	while ((atom = pfile.getAtom()) != NULL)
+	BaseWorldCount = 0;
+	while ((atom = pfile.getAtom()) != NULL) {
 		(pw = new uvsWorld(&pfile, atom))->link(WorldTail);
+		++BaseWorldCount;
+	}
 	pfile.finit();
 
 #ifdef VANGERS_SCRIPTING
 	// Replace existing world size powers before towns validate their positions
-	// against the world bounds. New world slots remain Phase 6 work.
+	// against the world bounds, then append pack worlds so towns, passages and
+	// the compass graph see them.
 	uvsLiveApplyWorldDefinitions();
+	uvsLiveApplyWorldAdditions();
 #endif
 
 	// escaves initing
@@ -1863,9 +1914,7 @@ uvsEscave::uvsEscave(XStream &pfile) {
 		pt->town_name = get_string(pfile);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile > PassagerStatistic[i];
-	}
+	uvsReadPassagerStatistic(pfile, PassagerStatistic);
 
 	if (uvsLoadVersion > 7)
 		pfile > PassagerFrom;
@@ -1933,9 +1982,7 @@ uvsSpot::uvsSpot(XStream &pfile) {
 		pt->town_name = get_string(pfile);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile > PassagerStatistic[i];
-	}
+	uvsReadPassagerStatistic(pfile, PassagerStatistic);
 
 	if (uvsLoadVersion > 7)
 		pfile > PassagerFrom;
@@ -1987,9 +2034,7 @@ void uvsEscave::save(XStream &pfile) {
 		pt = (uvsTradeItem *)(pt->next);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile < PassagerStatistic[i];
-	}
+	uvsWritePassagerStatistic(pfile, PassagerStatistic);
 
 	pfile < PassagerFrom;
 	pfile < PassagerWait;
@@ -2034,9 +2079,7 @@ void uvsSpot::save(XStream &pfile) {
 		pt = (uvsTradeItem *)(pt->next);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile < PassagerStatistic[i];
-	}
+	uvsWritePassagerStatistic(pfile, PassagerStatistic);
 	pfile < PassagerFrom;
 	pfile < PassagerWait;
 }
@@ -4262,6 +4305,9 @@ void uvsBunch::end_race(void) {
 		}*/
 
 	for (int i = 0; i < WORLD_MAX; i++) {
+		if (WorldTable[i] == nullptr) {
+			continue;
+		}
 		listElem *&Item = WorldTable[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
@@ -4380,6 +4426,9 @@ void uvsBunch::end_harvest(void) {
 	Panymal = NULL;
 
 	for (i = 0; i < WORLD_MAX; i++) {
+		if (WorldTable[i] == nullptr) {
+			continue;
+		}
 		listElem *&Item = WorldTable[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
@@ -5074,7 +5123,10 @@ uvsVanger::uvsVanger(XStream &pfile) {
 	pfile > status; // состояние движения
 	pfile > shape;	// принадлежность "души"
 	pfile > i;
-	Pworld = WorldTable[i];
+	Pworld = (i >= 0 && i < WORLD_MAX) ? WorldTable[i] : nullptr;
+	if (Pworld == nullptr) {
+		Pworld = WorldTable[0];
+	}
 
 	pfile > is;
 	if (is)
@@ -9276,15 +9328,18 @@ void uniVangSave(XStream &pfile) {
 	int count, i;
 	// worlds initing
 	//	pfile.open("save", XS_OUT);
-	pfile < uvsVersion;
-	pfile < uvsGamerWaitGame;
-
 	count = 0;
 	listElem *p = WorldTail;
 	while (p) {
 		count++;
 		p = p->next;
 	}
+	// Keep the legacy byte shape when no pack worlds were added. Extra worlds
+	// switch the town/crypt arrays to the wider serialized form.
+	uvsVersion = count > BaseWorldCount ? 15 : 14;
+	pfile < uvsVersion;
+	pfile < uvsGamerWaitGame;
+
 	pfile < count;
 
 	p = WorldTail;
@@ -9465,6 +9520,16 @@ void uniVangLoad(XStream &pfile) {
 
 	// worlds initing
 	//	pfile.open("save", XS_IN);
+	{
+		PrmFile base_worlds;
+		base_worlds.init(PrmFileName[0]);
+		base_worlds.getAtom();
+		BaseWorldCount = 0;
+		while (base_worlds.getAtom() != NULL) {
+			++BaseWorldCount;
+		}
+		base_worlds.finit();
+	}
 	pfile > count;
 
 	WorldTail = NULL;
@@ -9472,10 +9537,21 @@ void uniVangLoad(XStream &pfile) {
 	for (i = 0; i < count; i++)
 		(pw = new uvsWorld(pfile))->link(WorldTail);
 
+	// Pack additions need the next free slot; saved worlds already carry their
+	// original gIndex, so derive the counter from the table instead of count.
+	CurrentWorld = 0;
+	for (i = 0; i < WORLD_MAX; ++i) {
+		if (WorldTable[i] != nullptr) {
+			CurrentWorld = i + 1;
+		}
+	}
+
 #ifdef VANGERS_SCRIPTING
 	// Saved worlds already carry pack sizes; reapply before saved towns load so
-	// the bounds checks see the same world table as the writer.
+	// the bounds checks see the same world table as the writer. Additions are
+	// skipped when the saved world already exists.
 	uvsLiveApplyWorldDefinitions();
+	uvsLiveApplyWorldAdditions();
 #endif
 
 	DollyTail = NULL;
@@ -9777,6 +9853,9 @@ void uniVangDelete(void) {
 	}
 
 	WorldTail = NULL;
+	for (i = 0; i < WORLD_MAX; ++i) {
+		WorldTable[i] = nullptr;
+	}
 
 	DollyTail = NULL;
 

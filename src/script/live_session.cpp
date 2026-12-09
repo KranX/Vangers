@@ -568,7 +568,13 @@ int LuaWorldsList(lua_State *L) {
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.worlds is unavailable");
 	}
-	const std::vector<WorldDefinition> &worlds = session->Data().Worlds();
+	const std::vector<WorldDefinition> &base_worlds = session->Data().Worlds();
+	std::vector<WorldDefinition> worlds = base_worlds;
+	for (const WorldDefinition &world : session->Data().ModWorlds()) {
+		if (world.add) {
+			worlds.push_back(world);
+		}
+	}
 	lua_newtable(L);
 	lua_Integer position = 1;
 	for (const WorldDefinition &world : worlds) {

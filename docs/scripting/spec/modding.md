@@ -134,7 +134,7 @@ lines = [
 
 [[passages]]
 name = "example:shortcut"
-from = "Necross"   # existing worlds only
+from = "Necross"   # existing or previously declared pack world
 to = "Glorx"
 x = 1024
 y = 1024
@@ -175,6 +175,14 @@ name = "example:testworld"
 replace = "Necross"   # existing world slot; no new slot is added
 x_power = 11
 y_power = 14
+
+[[worlds]]
+name = "example:newworld"
+add = true
+template = "Necross"  # copies size and color/light tables
+x_power = 9           # optional override
+y_power = 12
+light = [205, 256, 160]
 
 [[towns]]
 name = "example:capital"
@@ -232,9 +240,14 @@ the live sink, while `vangers.game.command.spawn_effect` runs the spawn/tick/
 destroy hooks for the effect's lifetime. Unknown names keep the explicit
 `effect_id` path. `[[messages]]` entries are appended lazily to
 `ui/panels/world_messages` after the registry is sealed, so pack messages use
-the same type/time/color/en/ru path as the legacy `game.lst` catalog. `[[worlds]]` entries replace the size powers of an
-existing `worlds.prm` slot named by `replace`; adding an 11th world remains
-Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name
+the same type/time/color/en/ru path as the legacy `game.lst` catalog.
+`[[worlds]] replace` entries patch the size powers of an existing `worlds.prm`
+slot; `[[worlds]] add` entries append a new slot before towns and passages are
+linked. New worlds copy the template's color/light tables and start with empty
+crypt/location data. Extra-world saves use the wider version-15 town/crypt
+arrays; saves without pack worlds keep the version-14 byte shape. New towns in
+pack worlds share the template bunch, so dynamic bunch cycles remain pending.
+`[[towns]]` entries reposition an existing escave or spot by name
 without changing its world, kind or trade lists. The live adapter patches the
 existing `uvsWorld` slot before towns validate their positions and repositions
 the linked town arrays afterwards, so base indices and the legacy fallback stay
@@ -244,11 +257,12 @@ new escave/spot before the per-world arrays are linked by cloning the template
 shop, trade and item lists; escaves share the template bunch and new towns have
 no task offers of their own yet. A save that already contains the pack town is
 not duplicated on load. `[[passages]]` entries add a
-passage between two existing worlds before the per-world passage arrays are
-linked; the source position must be inside the `from` world. `[[tabutasks]]`
-entries add concrete task offers with town, target, work, item/flag counts,
-cash/luck/cycle and priority fields. Offers are appended to the last base
-`tabutask.prm` town group before `TabuTable` is built, so base task ids never
+passage between two existing or previously declared pack worlds before the
+per-world passage arrays are linked; the source position must be inside the
+`from` world. `[[tabutasks]]` entries add concrete task offers with town,
+target, work, item/flag counts, cash/luck/cycle and priority fields. Offers are
+inserted after the matching base `tabutask.prm` town group before `TabuTable` is
+built, so base task ids never
 move; offers for other towns are currently skipped with a warning. Task items
 must exist in the base item table at pack-load time.
 

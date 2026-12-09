@@ -4703,6 +4703,10 @@ void GloryPlace::Init(int ind) {
 	Status = 0;
 	LightData = NULL;
 	Index = ind;
+	const int world_count = uvsWorldTableCount();
+	if (world_count <= 0) {
+		return;
+	}
 
 	// zMod fixed
 
@@ -4811,15 +4815,15 @@ void GloryPlace::Init(int ind) {
 		World = GloryRnd.aiRnd(3); // НЕ МЕНЯТЬ !!! Связано с багом вылета клиента при смерти в
 								   // пассе. если чек не на трех мирах.
 	} else {
-		World = GloryRnd.aiRnd(WORLD_MAX);
+		World = GloryRnd.aiRnd(world_count);
 
 		while (World == WORLD_HMOK)
-			World = GloryRnd.aiRnd(WORLD_MAX);
+			World = GloryRnd.aiRnd(world_count);
 
 		if (z_my_server_data.mod_id == Z_MODS_RAFARUN_ID) // tarakan'i bega/ excludes hmok &&
 														  // threall
 			while (World == WORLD_HMOK || World == WORLD_THREALL)
-				World = GloryRnd.aiRnd(WORLD_MAX);
+				World = GloryRnd.aiRnd(world_count);
 	};
 	R_curr.x = GloryRnd.aiRnd(WorldTable[World]->x_size);
 	if (World < MAIN_WORLD_MAX - 1)
