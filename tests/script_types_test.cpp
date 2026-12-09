@@ -177,6 +177,13 @@ int main() {
 	Check(types.Count(TypeCategory::Bunch) == 1, "base bunch count");
 	Check(types.Count(TypeCategory::Music) == 10, "base music count");
 	Check(types.Count(TypeCategory::Effect) == 9, "base effect count");
+	Check(types.Count(TypeCategory::Sound) == 9, "base sound count");
+	Check(
+		data.FindSound("explosion") != nullptr &&
+			data.FindSound("explosion")->legacy_id == 7 &&
+			data.FindSound("explosion")->file.empty(),
+		"base sound catalog"
+	);
 	Check(
 		data.FindEffect("explosion") != nullptr &&
 			data.FindEffect("explosion")->effect_id == 7,
@@ -222,7 +229,7 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");
 	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
-	Check(packed.Types().Count(TypeCategory::Sound) == 1, "pack sound count");
+	Check(packed.Types().Count(TypeCategory::Sound) == 10, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
 	Check(packed.Types().Count(TypeCategory::Town) == 3, "pack town count");
@@ -269,6 +276,10 @@ int main() {
 	Check(
 		packed.FindSound("example:sound/beep") != nullptr,
 		"packed sound canonical lookup"
+	);
+	Check(
+		packed.FindSound("base:sound/explosion") != nullptr,
+		"base sound canonical lookup"
 	);
 	const std::vector<SoundDefinition> sound_mods = packed.ModSounds();
 	Check(

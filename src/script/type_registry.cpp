@@ -613,6 +613,17 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
+	for (const SoundDefinition &sound : data.BaseSounds()) {
+		if (!registry.AddBase(
+				TypeCategory::Sound,
+				sound.name,
+				sound.legacy_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
 	return true;
 }
 

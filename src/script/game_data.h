@@ -39,6 +39,7 @@ struct MusicDefinition {
 struct SoundDefinition {
 	std::string name;
 	std::string file;
+	int legacy_id = -1;
 };
 
 struct EffectDefinition {
@@ -141,6 +142,9 @@ class GameData {
 	std::vector<ItemDefinition> ModItems() const;
 	std::vector<MechDefinition> ModMechs() const;
 	std::vector<SoundDefinition> ModSounds() const;
+	const std::vector<SoundDefinition> &BaseSounds() const noexcept {
+		return base_sounds_;
+	}
 	std::vector<EffectDefinition> ModEffects() const;
 	const std::vector<EffectDefinition> &BaseEffects() const noexcept {
 		return base_effects_;
@@ -235,6 +239,7 @@ class GameData {
 	bool LoadItems(const std::string &path, std::string *error);
 	bool LoadBaseMusic();
 	bool LoadBaseEffects();
+	bool LoadBaseSounds();
 	bool LoadMechs(const std::string &path, std::string *error);
 	bool LoadWorlds(const std::string &path, std::string *error);
 	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
@@ -247,6 +252,7 @@ class GameData {
 	std::vector<ItemDefinition> items_;
 	std::vector<MusicDefinition> music_;
 	std::vector<EffectDefinition> base_effects_;
+	std::vector<SoundDefinition> base_sounds_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;

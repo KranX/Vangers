@@ -459,7 +459,7 @@ class GameAudioSink: public vangers::script::LiveAudioSink {
 		if (session != nullptr && session->IsInitialized()) {
 			const vangers::script::SoundDefinition *sound =
 				session->Data().FindSound(request.name);
-			if (sound != nullptr) {
+			if (sound != nullptr && !sound->file.empty()) {
 				return LivePlaySoundFile(sound->file, error);
 			}
 		}

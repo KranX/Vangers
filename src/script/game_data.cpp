@@ -857,6 +857,9 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 	if (!LoadBaseEffects()) {
 		return false;
 	}
+	if (!LoadBaseSounds()) {
+		return false;
+	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
 		return false;
 	}
@@ -2238,6 +2241,18 @@ bool GameData::LoadBaseEffects() {
 	return true;
 }
 
+bool GameData::LoadBaseSounds() {
+	base_sounds_.clear();
+	base_sounds_.reserve(vangers::core::kNamedEffectCount);
+	for (const vangers::core::NamedEffect &effect : vangers::core::kNamedEffects) {
+		SoundDefinition definition;
+		definition.name = effect.name;
+		definition.legacy_id = effect.legacy_id;
+		base_sounds_.push_back(std::move(definition));
+	}
+	return true;
+}
+
 bool GameData::LoadItems(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -2962,6 +2977,27 @@ const MusicDefinition *GameData::FindMusic(std::string_view key) const {
 }
 
 const SoundDefinition *GameData::FindSound(std::string_view key) const {
+	const std::size_t colon = key.find(':');
+	if (colon != std::string_view::npos && key.substr(0, colon) == "base") {
+		std::string leaf(key.substr(colon + 1));
+		const std::size_t slash = leaf.rfind('/');
+		if (slash != std::string::npos) {
+			leaf = leaf.substr(slash + 1);
+		}
+		for (const SoundDefinition &sound : base_sounds_) {
+			if (sound.name == leaf) {
+				return &sound;
+			}
+		}
+		return nullptr;
+	}
+	if (colon == std::string_view::npos) {
+		for (const SoundDefinition &sound : base_sounds_) {
+			if (sound.name == key) {
+				return &sound;
+			}
+		}
+	}
 	const std::string short_key = ShortModKey(key);
 	const auto found = mod_sounds_.find(short_key);
 	if (found != mod_sounds_.end()) {
@@ -3084,6 +3120,7 @@ void GameData::Clear() {
 	items_.clear();
 	music_.clear();
 	base_effects_.clear();
+	base_sounds_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

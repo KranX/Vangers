@@ -1,7 +1,7 @@
 # Extensible entity types: implementation plan
 
 Status: **Phase 1-2 implemented; Phase 3-4 partial**. `TypeRegistry`, the base
-catalog (items, mechs, worlds, towns, passages, bunches, music, effects) and read-only
+catalog (items, mechs, worlds, towns, passages, bunches, music, effects, sounds) and read-only
 `vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
 under `mods/<name>/mod.toml` register startup types with dependency ordering,
 `capabilities` validation, per-pack rollback and warnings; Lua
@@ -889,8 +889,9 @@ parallel work). The estimates are for planning, not a commitment.
 **Phase 3 - data-only types**
 
 - Music/sound catalogs, world message definitions. Music catalog and live track
-  playback are implemented, pack sound effects play live, and pack messages are
-  appended to the world-message catalog; a base sound catalog remains.
+  playback are implemented, pack sound effects play live, pack messages are
+  appended to the world-message catalog, and base effect names double as the
+  base sound catalog; constructor mechs remain.
 - Item/mech/world/town/bunch/passage definitions using existing drivers. Items,
   main/raffa mechs and existing-slot world/town replacements are wired live;
   bunch/passage live wiring remains.
