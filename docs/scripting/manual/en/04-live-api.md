@@ -760,7 +760,8 @@ vangers.game.command.despawn_object(id)
 
 - Requires the sealed type registry and the object scripted runtime.
 - The type must exist in the `object` category and have a registered behavior.
-- `x`/`y`/`z` are in `-1,000,000..1,000,000`; `z` defaults to 0.
+- `x`/`y`/`z` are Lua integers in `-1,000,000..1,000,000`; `z` defaults to 0.
+  Use `math.floor` for computed positions.
 - A type with a `model` (a `game.lst` name) also creates a rendered legacy
   object in the current world. Without `model` it stays a headless store entry.
 - The `command.result` event carries `id` on success; `results()` does not
@@ -791,7 +792,8 @@ vangers.game.command.despawn_scripted(category, id)
 - `category` must be `sensor`, `engine`, `bullet` or `device`.
 - Requires the corresponding scripted runtime and `object.spawn` capability for
   mod-defined types.
-- Coordinates are in `-1,000,000..1,000,000`.
+- Coordinates are Lua integers in `-1,000,000..1,000,000`; use `math.floor`
+  for computed positions.
 - The `command.result` event carries `id` on success; `results()` does not
   include it.
 - See chapter 05 for the physical behavior of each category.

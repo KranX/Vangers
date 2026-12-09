@@ -657,15 +657,21 @@ vangers.events.on("input.key", function(ev)
 		return
 	end
 	local radians = player.angle * (2 * math.pi / 4096)
+	local x = math.floor(player.x + math.cos(radians) * 100)
+	local y = math.floor(player.y + math.sin(radians) * 100)
 	vangers.game.command.spawn_scripted(
 		"device",
 		"example:bzone_beacon",
-		player.x + math.cos(radians) * 100,
-		player.y + math.sin(radians) * 100,
+		x,
+		y,
 		0
 	)
 end)
 ```
+
+`spawn_scripted` takes Lua integers. `math.cos`/`math.sin` return floats, so
+`math.floor` is required; a fractional coordinate raises a Lua error inside the
+command wrapper instead of returning `false`.
 
 The spawned device needs a `[[devices]]` type with `template` and an optional
 `model` override. Its behavior teleports on pickup:

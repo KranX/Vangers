@@ -661,15 +661,21 @@ vangers.events.on("input.key", function(ev)
 		return
 	end
 	local radians = player.angle * (2 * math.pi / 4096)
+	local x = math.floor(player.x + math.cos(radians) * 100)
+	local y = math.floor(player.y + math.sin(radians) * 100)
 	vangers.game.command.spawn_scripted(
 		"device",
 		"example:bzone_beacon",
-		player.x + math.cos(radians) * 100,
-		player.y + math.sin(radians) * 100,
+		x,
+		y,
 		0
 	)
 end)
 ```
+
+`spawn_scripted` принимает целые Lua-числа. `math.cos`/`math.sin` возвращают
+float, поэтому нужен `math.floor`; дробная координата вызывает Lua-ошибку внутри
+обёртки команды, а не возвращает `false`.
 
 Для заспавненного устройства нужен тип `[[devices]]` с `template` и
 необязательным `model`. Его behavior телепортирует при подборе:

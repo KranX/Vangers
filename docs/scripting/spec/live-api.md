@@ -423,6 +423,10 @@ local ok, err = vangers.game.command.spawn_scripted(category, type, x, y, z)
 local ok, err = vangers.game.command.despawn_scripted(category, id)
 ```
 
+All coordinates, ids and counts are Lua integers. The command wrappers use
+`luaL_checkinteger`, so a fractional number raises a Lua error instead of
+returning `false`; use `math.floor` for computed positions.
+
 The spawn/despawn commands do not take an actor id; they are applied by the
 live scripted runtimes after the type registry is sealed and the behavior
 module is registered. `spawn_object`/`despawn_object` use the object store and
