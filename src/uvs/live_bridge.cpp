@@ -409,7 +409,7 @@ class GameEffectSink: public vangers::script::LiveEffectSink {
 			int effect_id = request.effect_id;
 			if (session != nullptr && session->IsInitialized()) {
 				const vangers::script::EffectDefinition *effect =
-					session->Data().FindEffect(request.name);
+					session->Data().FindModEffect(request.name);
 				if (effect != nullptr && effect->effect_id >= 0) {
 					effect_id = effect->effect_id;
 				}

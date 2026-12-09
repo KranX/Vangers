@@ -1,5 +1,6 @@
 #include "game_data.h"
 
+#include "core/effect_names.h"
 #include "script_engine.h"
 
 #include <algorithm>
@@ -818,6 +819,9 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		return false;
 	}
 	if (!LoadBaseMusic()) {
+		return false;
+	}
+	if (!LoadBaseEffects()) {
 		return false;
 	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
@@ -2055,6 +2059,18 @@ bool GameData::LoadBaseMusic() {
 	return true;
 }
 
+bool GameData::LoadBaseEffects() {
+	base_effects_.clear();
+	base_effects_.reserve(vangers::core::kNamedEffectCount);
+	for (const vangers::core::NamedEffect &effect : vangers::core::kNamedEffects) {
+		EffectDefinition definition;
+		definition.name = effect.name;
+		definition.effect_id = effect.legacy_id;
+		base_effects_.push_back(std::move(definition));
+	}
+	return true;
+}
+
 bool GameData::LoadItems(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -2772,6 +2788,31 @@ const SoundDefinition *GameData::FindSound(std::string_view key) const {
 }
 
 const EffectDefinition *GameData::FindEffect(std::string_view key) const {
+	const std::size_t colon = key.find(':');
+	if (colon != std::string_view::npos && key.substr(0, colon) == "base") {
+		std::string leaf(key.substr(colon + 1));
+		const std::size_t slash = leaf.rfind('/');
+		if (slash != std::string::npos) {
+			leaf = leaf.substr(slash + 1);
+		}
+		for (const EffectDefinition &effect : base_effects_) {
+			if (effect.name == leaf) {
+				return &effect;
+			}
+		}
+		return nullptr;
+	}
+	if (colon == std::string_view::npos) {
+		for (const EffectDefinition &effect : base_effects_) {
+			if (effect.name == key) {
+				return &effect;
+			}
+		}
+	}
+	return FindModEffect(key);
+}
+
+const EffectDefinition *GameData::FindModEffect(std::string_view key) const {
 	const std::string short_key = ShortModKey(key);
 	const auto found = mod_effects_.find(short_key);
 	if (found != mod_effects_.end()) {
@@ -2850,6 +2891,7 @@ const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_vi
 void GameData::Clear() {
 	items_.clear();
 	music_.clear();
+	base_effects_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

@@ -602,6 +602,17 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
+	for (const EffectDefinition &effect : data.BaseEffects()) {
+		if (!registry.AddBase(
+				TypeCategory::Effect,
+				effect.name,
+				effect.effect_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
 	return true;
 }
 

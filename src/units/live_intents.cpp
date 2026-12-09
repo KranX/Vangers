@@ -2,6 +2,8 @@
 #include "../common.h"
 #include "lang.h"
 
+#include "../core/effect_names.h"
+
 #include "../3d/3d_math.h"
 #include "../3d/3dgraph.h"
 #include "../3d/3dobject.h"
@@ -40,26 +42,32 @@ bool LiveCreateExplosion(int x, int y, int effect_id, int power, std::string *er
 	return true;
 }
 
+namespace {
+
+constexpr bool NamedEffectsMatchEnum() {
+	return vangers::core::kNamedEffectCount == 9 &&
+		vangers::core::kNamedEffects[0].legacy_id == EFF_CRUSTER_EXPLOSION &&
+		vangers::core::kNamedEffects[1].legacy_id == EFF_MECHOS_EXPLOSION &&
+		vangers::core::kNamedEffects[2].legacy_id == EFF_MECHOS_COLLISION &&
+		vangers::core::kNamedEffects[3].legacy_id == EFF_SHOT_0 &&
+		vangers::core::kNamedEffects[4].legacy_id == EFF_PICK &&
+		vangers::core::kNamedEffects[5].legacy_id == EFF_DROP &&
+		vangers::core::kNamedEffects[6].legacy_id == EFF_CRASH &&
+		vangers::core::kNamedEffects[7].legacy_id == EFF_THUNDER &&
+		vangers::core::kNamedEffects[8].legacy_id == EFF_CHECKPOINT;
+}
+
+static_assert(NamedEffectsMatchEnum(), "named effect table drifted from EFFECT_VALUE");
+
+} // namespace
+
 bool LivePlayEffect(const std::string &name, std::string *error) {
 	EFFECT_VALUE effect = EFF_MAX;
-	if (name == "explosion_cruster") {
-		effect = EFF_CRUSTER_EXPLOSION;
-	} else if (name == "explosion") {
-		effect = EFF_MECHOS_EXPLOSION;
-	} else if (name == "collision") {
-		effect = EFF_MECHOS_COLLISION;
-	} else if (name == "shot") {
-		effect = EFF_SHOT_0;
-	} else if (name == "pick") {
-		effect = EFF_PICK;
-	} else if (name == "drop") {
-		effect = EFF_DROP;
-	} else if (name == "crash") {
-		effect = EFF_CRASH;
-	} else if (name == "thunder") {
-		effect = EFF_THUNDER;
-	} else if (name == "checkpoint") {
-		effect = EFF_CHECKPOINT;
+	for (const vangers::core::NamedEffect &named : vangers::core::kNamedEffects) {
+		if (name == named.name) {
+			effect = static_cast<EFFECT_VALUE>(named.legacy_id);
+			break;
+		}
 	}
 	if (effect == EFF_MAX) {
 		if (error != nullptr) {

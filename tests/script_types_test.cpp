@@ -176,6 +176,16 @@ int main() {
 	Check(types.Count(TypeCategory::Passage) == 2, "base passage count");
 	Check(types.Count(TypeCategory::Bunch) == 1, "base bunch count");
 	Check(types.Count(TypeCategory::Music) == 10, "base music count");
+	Check(types.Count(TypeCategory::Effect) == 9, "base effect count");
+	Check(
+		data.FindEffect("explosion") != nullptr &&
+			data.FindEffect("explosion")->effect_id == 7,
+		"base effect catalog"
+	);
+	Check(
+		types.Find(TypeCategory::Effect, "base:effect/explosion") != nullptr,
+		"base effect canonical lookup"
+	);
 	Check(
 		data.FindMusic("ST_INTRO") != nullptr &&
 			data.FindMusic("ST_INTRO")->file == "resource/music/track02.ogg",
@@ -208,7 +218,7 @@ int main() {
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
-	Check(packed.Types().Count(TypeCategory::Effect) == 1, "pack effect count");
+	Check(packed.Types().Count(TypeCategory::Effect) == 10, "pack effect count");
 	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");
 	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
