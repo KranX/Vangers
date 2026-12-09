@@ -578,6 +578,17 @@ int main() {
 			"api_version = 0\n[[objects]]\nname = \"fuzz:beacon\"\n",
 			"api_version = 999\n[[objects]]\nname = \"fuzz:beacon\"\n",
 			"[[music]]\nname = \"fuzz:theme\"\n",
+			"[[effects]]\nname = \"fuzz:fx\"\neffect_id = 999\n",
+			"[[messages]]\nname = \"fuzz:msg\"\ntype = 1\nlines = []\n",
+			"[[messages]]\nname = \"fuzz:msg\"\ntype = 1\n"
+			"lines = [{ time = 1, color = 1 }]\n",
+			"[[passages]]\nname = \"fuzz:passage\"\nfrom = \"missing\"\n"
+			"to = \"TestWorld\"\nx = 0\ny = 0\n",
+			"[[sounds]]\nname = \"fuzz:sound\"\nfile = \"../evil.wav\"\n",
+			"[[worlds]]\nname = \"fuzz:world\"\nreplace = \"TestWorld\"\n"
+			"x_power = 99\ny_power = 1\n",
+			"[[towns]]\nname = \"fuzz:town\"\nreplace = \"TestTown\"\n"
+			"x = 999999\ny = 0\n",
 			"[[objects]]\nname = \"fuzz:beacon\"\n# " +
 				std::string(2048, 'x') + "\n",
 		};
