@@ -438,6 +438,7 @@ int main() {
 	Check(has_warning("sound file must be a .wav"), "bad sound file is reported");
 	Check(has_warning("effect_id is out of range"), "bad effect id is reported");
 	Check(has_warning("color is out of range"), "bad message color is reported");
+	Check(has_warning("model must be a safe name"), "unsafe mech model is rejected");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");

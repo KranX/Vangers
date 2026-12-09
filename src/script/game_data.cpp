@@ -206,6 +206,20 @@ bool PackSectionCategory(std::string_view section, TypeCategory *category) {
 	return false;
 }
 
+bool SafeModelName(std::string_view name) {
+	if (name.empty() || name.size() > 64) {
+		return false;
+	}
+	if (name.find('\0') != std::string_view::npos ||
+		name.find("..") != std::string_view::npos ||
+		name.find('/') != std::string_view::npos ||
+		name.find('\\') != std::string_view::npos ||
+		name.find(':') != std::string_view::npos) {
+		return false;
+	}
+	return true;
+}
+
 bool SafeRelativeContentPath(const std::string &text) {
 	if (text.empty()) {
 		return false;
@@ -1333,11 +1347,15 @@ bool GameData::LoadContentPacks(
 					if (IsScriptedTypeCategory(category)) {
 						const auto behavior_entry = fields.find("behavior");
 						if (behavior_entry != fields.end()) {
-							if (!behavior_entry->second.is_string() ||
-								behavior_entry->second.as_string().empty() ||
-								behavior_entry->second.as_string().size() > 96 ||
-								behavior_entry->second.as_string().find("..") !=
-									std::string::npos) {
+							const std::string behavior =
+								behavior_entry->second.is_string()
+								? behavior_entry->second.as_string()
+								: std::string();
+							if (behavior.empty() || behavior.size() > 96 ||
+								behavior.find("..") != std::string::npos ||
+								behavior.front() == '/' ||
+								behavior.find('\\') != std::string::npos ||
+								behavior.find(':') != std::string::npos) {
 								add_warning(
 									"type pack " + pack_path.generic_string() +
 									": object behavior must be a safe 1..96 byte module name"
@@ -1750,6 +1768,13 @@ bool GameData::LoadContentPacks(
 							return false;
 						}
 						mech.model = model_entry->second.as_string();
+						if (!SafeModelName(mech.model)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": mech " +
+								mech.name + ": model must be a safe name"
+							);
+							return false;
+						}
 						std::int64_t value = 0;
 						std::string mech_error;
 						if (!ReadPackInteger(fields, "type", 0, 5, &value, &mech_error)) {
