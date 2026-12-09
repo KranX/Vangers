@@ -889,8 +889,8 @@ parallel work). The estimates are for planning, not a commitment.
 **Phase 3 - data-only types**
 
 - Music/sound catalogs, world message definitions. Music catalog and live track
-  playback are implemented, and pack sound effects play live; a base sound
-  catalog and pack message definitions remain.
+  playback are implemented, pack sound effects play live, and pack messages are
+  appended to the world-message catalog; a base sound catalog remains.
 - Item/mech/world/town/bunch/passage definitions using existing drivers. Items,
   main/raffa mechs and existing-slot world/town replacements are wired live;
   bunch/passage live wiring remains.

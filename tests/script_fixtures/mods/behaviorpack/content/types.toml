@@ -7,6 +7,13 @@ name = "behaviorpack:spark"
 effect_id = 6
 behavior = "behaviors/test_behavior"
 
+[[messages]]
+name = "behaviorpack:warning"
+type = 7
+lines = [
+  { time = 30, color = 175, en = "Behavior warning", ru = "Предупреждение" },
+]
+
 [[items]]
 name = "behaviorpack:corn"
 type = 600

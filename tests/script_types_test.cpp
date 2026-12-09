@@ -223,6 +223,7 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
 	Check(packed.Types().Count(TypeCategory::Sound) == 1, "pack sound count");
+	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
 	Check(packed.Types().Count(TypeCategory::Town) == 3, "pack town count");
 	Check(
@@ -287,6 +288,20 @@ int main() {
 	Check(
 		effect_mods.size() == 1 && effect_mods[0].name == "example:spark",
 		"packed effect is exposed for live adapters"
+	);
+	const MessageDefinition *example_message = packed.FindMessage("example:warning");
+	Check(
+		example_message != nullptr && example_message->type == 7 &&
+			example_message->lines.size() == 1 &&
+			example_message->lines[0].time == 60 &&
+			example_message->lines[0].color == 175 &&
+			example_message->lines[0].en == "Example warning",
+		"packed message is defined"
+	);
+	const std::vector<MessageDefinition> message_mods = packed.ModMessages();
+	Check(
+		message_mods.size() == 1 && message_mods[0].name == "example:warning",
+		"packed message is exposed for live adapters"
 	);
 	const ItemDefinition *example_item = packed.FindItem("example:corn");
 	Check(
@@ -406,6 +421,7 @@ int main() {
 	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
 	Check(has_warning("sound file must be a .wav"), "bad sound file is reported");
 	Check(has_warning("effect_id is out of range"), "bad effect id is reported");
+	Check(has_warning("color is out of range"), "bad message color is reported");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");

@@ -47,6 +47,19 @@ struct EffectDefinition {
 	int effect_id = -1;
 };
 
+struct MessageLineDefinition {
+	int time = 0;
+	int color = 0;
+	std::string en;
+	std::string ru;
+};
+
+struct MessageDefinition {
+	std::string name;
+	int type = 0;
+	std::vector<MessageLineDefinition> lines;
+};
+
 struct MechDefinition {
 	std::string name;
 	std::string model;
@@ -136,6 +149,8 @@ class GameData {
 	// Mod-defined effect aliases only; base names keep their explicit
 	// effect_id/legacy playback path.
 	const EffectDefinition *FindModEffect(std::string_view key) const;
+	std::vector<MessageDefinition> ModMessages() const;
+	const MessageDefinition *FindMessage(std::string_view key) const;
 	// Data-only world replacements in deterministic (target-name) order. Each
 	// entry keeps the legacy world name in `name`; live adapters patch the
 	// existing uvs world slot instead of adding a new one.
@@ -247,6 +262,7 @@ class GameData {
 	std::unordered_map<std::string, MusicDefinition> mod_music_;
 	std::unordered_map<std::string, SoundDefinition> mod_sounds_;
 	std::unordered_map<std::string, EffectDefinition> mod_effects_;
+	std::unordered_map<std::string, MessageDefinition> mod_messages_;
 	std::unordered_map<std::string, WorldDefinition> mod_worlds_;
 	std::unordered_map<std::string, TownDefinition> mod_towns_;
 	TypeRegistry types_;

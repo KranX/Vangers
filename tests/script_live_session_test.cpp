@@ -1146,6 +1146,20 @@ int main() {
 				types_session.Data().FindEffect("behaviorpack:spark")->effect_id == 6,
 			"live pack effect is defined"
 		);
+		const std::vector<vangers::script::MessageDefinition> pack_messages =
+			types_session.Data().ModMessages();
+		Check(
+			pack_messages.size() == 1 && pack_messages[0].name == "behaviorpack:warning",
+			"live pack message is defined"
+		);
+		Check(
+			NumberIs(
+				types_session.Engine(),
+				"#vangers.data.mod_messages()",
+				1
+			),
+			"live data exposes pack messages"
+		);
 		Check(
 			types_session.Engine().LoadString(
 				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",

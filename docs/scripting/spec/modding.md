@@ -96,6 +96,13 @@ name = "example:spark"
 effect_id = 5              # existing EFF_* particle effect id; optional
 behavior = "example/spark" # optional spawn/tick/destroy hooks
 
+[[messages]]
+name = "example:warning"
+type = 7
+lines = [
+  { time = 60, color = 175, en = "Example warning", ru = "Пример" },
+]
+
 [[items]]
 name = "example:corn"
 type = 500      # stable script/data key
@@ -156,7 +163,9 @@ an existing particle effect id and may carry a behavior module;
 `vangers.effects.create("effect", "example:spark", ...)` resolves the alias in
 the live sink, while `vangers.game.command.spawn_effect` runs the spawn/tick/
 destroy hooks for the effect's lifetime. Unknown names keep the explicit
-`effect_id` path. `[[worlds]]` entries replace the size powers of an
+`effect_id` path. `[[messages]]` entries are appended lazily to
+`ui/panels/world_messages` after the registry is sealed, so pack messages use
+the same type/time/color/en/ru path as the legacy `game.lst` catalog. `[[worlds]]` entries replace the size powers of an
 existing `worlds.prm` slot named by `replace`; adding an 11th world remains
 Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name
 without changing its world, kind or trade lists. The live adapter patches the

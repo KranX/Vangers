@@ -810,6 +810,39 @@ int LuaDataPassageCount(lua_State *L) {
 	return 1;
 }
 
+int LuaDataModMessages(lua_State *L) {
+	GameData *data = DataFromUpvalue(L);
+	if (data == nullptr) {
+		return luaL_error(L, "vangers.data is unavailable");
+	}
+	const std::vector<MessageDefinition> messages = data->ModMessages();
+	lua_newtable(L);
+	lua_Integer index = 1;
+	for (const MessageDefinition &message : messages) {
+		lua_newtable(L);
+		SetStringField(L, "name", message.name);
+		SetIntField(L, "type", message.type);
+		lua_newtable(L);
+		lua_Integer line_index = 1;
+		for (const MessageLineDefinition &line : message.lines) {
+			lua_newtable(L);
+			SetIntField(L, "time", line.time);
+			SetIntField(L, "color", line.color);
+			SetStringField(L, "en", line.en);
+			if (!line.ru.empty()) {
+				SetStringField(L, "ru", line.ru);
+			}
+			WrapReadOnly(L, -1);
+			lua_rawseti(L, -2, line_index++);
+		}
+		lua_setfield(L, -2, "lines");
+		WrapReadOnly(L, -1);
+		lua_rawseti(L, -2, index++);
+	}
+	WrapReadOnly(L, -1);
+	return 1;
+}
+
 } // namespace
 
 bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
@@ -956,6 +989,7 @@ bool GameData::LoadContentPacks(
 	mod_capabilities_.clear();
 	mod_sounds_.clear();
 	mod_effects_.clear();
+	mod_messages_.clear();
 	mod_worlds_.clear();
 	mod_towns_.clear();
 	if (warnings != nullptr) {
@@ -1186,6 +1220,7 @@ bool GameData::LoadContentPacks(
 		std::vector<MusicDefinition> pack_music;
 		std::vector<SoundDefinition> pack_sounds;
 		std::vector<EffectDefinition> pack_effects;
+		std::vector<MessageDefinition> pack_messages;
 		std::vector<WorldDefinition> pack_worlds;
 		std::vector<TownDefinition> pack_towns;
 		for (const std::string &relative : manifest.content_paths) {
@@ -1472,6 +1507,108 @@ bool GameData::LoadContentPacks(
 						}
 						pack_effects.push_back(std::move(effect));
 					}
+					if (category == TypeCategory::Message) {
+						MessageDefinition message;
+						message.name = ShortModKey(record.name);
+						std::int64_t value = 0;
+						std::string message_error;
+						if (!ReadPackInteger(
+								fields,
+								"type",
+								0,
+								1000,
+								&value,
+								&message_error
+							)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": message " +
+								message.name + ": " + message_error
+							);
+							return false;
+						}
+						message.type = static_cast<int>(value);
+						const auto lines_entry = fields.find("lines");
+						if (lines_entry == fields.end() ||
+							!lines_entry->second.is_array() ||
+							lines_entry->second.as_array().empty() ||
+							lines_entry->second.as_array().size() > 8) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": message " +
+								message.name + ": lines must be an array of 1..8 tables"
+							);
+							return false;
+						}
+						for (const toml::value &line_value : lines_entry->second.as_array()) {
+							if (!line_value.is_table()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": message lines must be tables"
+								);
+								return false;
+							}
+							const toml::table &line_fields = line_value.as_table();
+							MessageLineDefinition line;
+							if (!ReadPackInteger(
+									line_fields,
+									"time",
+									0,
+									100000,
+									&value,
+									&message_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": message " + message.name + ": " + message_error
+								);
+								return false;
+							}
+							line.time = static_cast<int>(value);
+							if (!ReadPackInteger(
+									line_fields,
+									"color",
+									0,
+									255,
+									&value,
+									&message_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": message " + message.name + ": " + message_error
+								);
+								return false;
+							}
+							line.color = static_cast<int>(value);
+							auto read_text = [&](const char *field, bool required, std::string *target) {
+								const auto entry = line_fields.find(field);
+								if (entry == line_fields.end()) {
+									if (!required) {
+										return true;
+									}
+									message_error = std::string(field) + " is required";
+									return false;
+								}
+								if (!entry->second.is_string() ||
+									entry->second.as_string().empty() ||
+									entry->second.as_string().size() > 512) {
+									message_error =
+										std::string(field) + " must be a 1..512 byte string";
+									return false;
+								}
+								*target = entry->second.as_string();
+								return true;
+							};
+							if (!read_text("en", true, &line.en) ||
+								!read_text("ru", false, &line.ru)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": message " + message.name + ": " + message_error
+								);
+								return false;
+							}
+							message.lines.push_back(std::move(line));
+						}
+						pack_messages.push_back(std::move(message));
+					}
 					if (category == TypeCategory::World) {
 						WorldDefinition world;
 						const auto replace_entry = fields.find("replace");
@@ -1714,10 +1851,23 @@ bool GameData::LoadContentPacks(
 		const auto saved_mod_music = mod_music_;
 		const auto saved_mod_sounds = mod_sounds_;
 		const auto saved_mod_effects = mod_effects_;
+		const auto saved_mod_messages = mod_messages_;
 		const auto saved_worlds = worlds_;
 		const auto saved_mod_worlds = mod_worlds_;
 		const auto saved_towns = towns_;
 		const auto saved_mod_towns = mod_towns_;
+		auto rollback = [&]() {
+			mod_items_ = saved_mod_items;
+			mod_mechs_ = saved_mod_mechs;
+			mod_music_ = saved_mod_music;
+			mod_sounds_ = saved_mod_sounds;
+			mod_effects_ = saved_mod_effects;
+			mod_messages_ = saved_mod_messages;
+			worlds_ = saved_worlds;
+			mod_worlds_ = saved_mod_worlds;
+			towns_ = saved_towns;
+			mod_towns_ = saved_mod_towns;
+		};
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
 			if (!DefineItem(item, &item_error)) {
@@ -1757,6 +1907,7 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				mod_sounds_ = saved_mod_sounds;
 				mod_effects_ = saved_mod_effects;
+				mod_messages_ = saved_mod_messages;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1776,6 +1927,7 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				mod_sounds_ = saved_mod_sounds;
 				mod_effects_ = saved_mod_effects;
+				mod_messages_ = saved_mod_messages;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1783,6 +1935,17 @@ bool GameData::LoadContentPacks(
 				return false;
 			}
 			mod_effects_[effect.name] = effect;
+		}
+		for (const MessageDefinition &message : pack_messages) {
+			if (FindMessage(message.name) != nullptr) {
+				add_warning(
+					"type pack " + manifest.name + ": message already exists: " +
+					message.name
+				);
+				rollback();
+				return false;
+			}
+			mod_messages_[message.name] = message;
 		}
 		for (const WorldDefinition &world : pack_worlds) {
 			const auto index = world_names_.find(world.name);
@@ -1795,6 +1958,7 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				mod_sounds_ = saved_mod_sounds;
 				mod_effects_ = saved_mod_effects;
+				mod_messages_ = saved_mod_messages;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1826,6 +1990,7 @@ bool GameData::LoadContentPacks(
 					mod_music_ = saved_mod_music;
 					mod_sounds_ = saved_mod_sounds;
 					mod_effects_ = saved_mod_effects;
+					mod_messages_ = saved_mod_messages;
 					worlds_ = saved_worlds;
 					mod_worlds_ = saved_mod_worlds;
 					towns_ = saved_towns;
@@ -1848,6 +2013,7 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				mod_sounds_ = saved_mod_sounds;
 				mod_effects_ = saved_mod_effects;
+				mod_messages_ = saved_mod_messages;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1867,6 +2033,7 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				mod_sounds_ = saved_mod_sounds;
 				mod_effects_ = saved_mod_effects;
+				mod_messages_ = saved_mod_messages;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -2705,6 +2872,22 @@ std::vector<EffectDefinition> GameData::ModEffects() const {
 	return result;
 }
 
+std::vector<MessageDefinition> GameData::ModMessages() const {
+	std::vector<MessageDefinition> result;
+	result.reserve(mod_messages_.size());
+	for (const auto &entry : mod_messages_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const MessageDefinition &left, const MessageDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 std::vector<SoundDefinition> GameData::ModSounds() const {
 	std::vector<SoundDefinition> result;
 	result.reserve(mod_sounds_.size());
@@ -2821,6 +3004,15 @@ const EffectDefinition *GameData::FindModEffect(std::string_view key) const {
 	return nullptr;
 }
 
+const MessageDefinition *GameData::FindMessage(std::string_view key) const {
+	const std::string short_key = ShortModKey(key);
+	const auto found = mod_messages_.find(short_key);
+	if (found != mod_messages_.end()) {
+		return &found->second;
+	}
+	return nullptr;
+}
+
 const MechDefinition *GameData::FindMech(std::string_view key) const {
 	int type = 0;
 	if (ParseNumericKey(key, &type)) {
@@ -2906,6 +3098,7 @@ void GameData::Clear() {
 	mod_music_.clear();
 	mod_sounds_.clear();
 	mod_effects_.clear();
+	mod_messages_.clear();
 	mod_worlds_.clear();
 	mod_towns_.clear();
 	mod_capabilities_.clear();
@@ -3092,6 +3285,10 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaDataPassageCount, 1);
 	lua_setfield(L, data_index, "passage_count");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaDataModMessages, 1);
+	lua_setfield(L, data_index, "mod_messages");
 
 	// Writable sub-tables for migration-side content/text/toml registries. The
 	// outer data table stays read-only, but scripts may register validated

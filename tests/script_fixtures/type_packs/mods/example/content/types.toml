@@ -16,6 +16,13 @@ file = "resource/music/example.ogg"
 name = "example:beep"
 file = "resource/sound/example.wav"
 
+[[messages]]
+name = "example:warning"
+type = 7
+lines = [
+  { time = 60, color = 175, en = "Example warning", ru = "Пример" },
+]
+
 [[items]]
 name = "example:corn"
 type = 500
