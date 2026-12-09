@@ -62,7 +62,12 @@ class ScriptedObjectRuntime {
 	}
 
 	std::string Save() const;
-	bool Load(std::string_view blob, std::string *error = nullptr);
+	bool Load(
+		std::string_view blob,
+		std::string *error = nullptr,
+		bool recover = false,
+		ScriptedLoadReport *report = nullptr
+	);
 
   private:
 	ScriptEngine &engine_;

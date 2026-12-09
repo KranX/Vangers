@@ -757,6 +757,12 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
   whole save.
 - A save with a changed `sim_hash` attempts type-version migrations; if that
   fails, refuse to load in strict mode.
+- Implementation: `VSO2` scripted rows carry the type version; `VSO1` rows
+  load as version 0. Full-game loads enable recovery mode: a catalog or
+  pack-list mismatch is reported, unknown scripted entities are dropped, and a
+  type-version change is accepted with a warning. `LoadScriptState` stays
+  strict by default for tests and explicit callers. The network handshake is
+  still deferred with the transport work.
 
 ### 8.4 Network
 

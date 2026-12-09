@@ -279,6 +279,24 @@ class LiveScriptSession {
 	// Pending live commands and their results are discarded on load.
 	bool SaveScriptState(std::string *data, std::string *error = nullptr);
 	bool LoadScriptState(std::string_view data, std::string *error = nullptr);
+	// Full-game recovery mode. A save whose type catalog or pack list differs is
+	// still loaded; unknown scripted entities are dropped and type-version
+	// changes are accepted with warnings instead of failing the whole save.
+	// Strict mode remains the default for tests and explicit callers.
+	void SetSaveRecoveryEnabled(bool enabled) noexcept {
+		save_recovery_enabled_ = enabled;
+	}
+	bool SaveRecoveryEnabled() const noexcept {
+		return save_recovery_enabled_;
+	}
+	const std::vector<std::string> &LastSaveWarnings() const noexcept {
+		return last_save_warnings_;
+	}
+	bool LoadScriptStateRecovering(
+		std::string_view data,
+		std::string *error = nullptr,
+		std::vector<std::string> *warnings = nullptr
+	);
 	ScriptEngine &Engine() noexcept {
 		return engine_;
 	}
@@ -345,6 +363,12 @@ class LiveScriptSession {
 	}
 
   private:
+	bool LoadScriptStateImpl(
+		std::string_view data,
+		std::string *error,
+		bool recover,
+		std::vector<std::string> *warnings
+	);
 	bool RegisterLua(std::string *error);
 	bool InstallDecisions();
 	void ClearDecisions();
@@ -380,6 +404,8 @@ class LiveScriptSession {
 	std::uint64_t tabutask_failures_ = 0;
 	std::string last_tabutask_error_;
 	std::string last_scripted_error_;
+	bool save_recovery_enabled_ = false;
+	std::vector<std::string> last_save_warnings_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
 	std::vector<LiveModuleInfo> modules_;

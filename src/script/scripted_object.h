@@ -16,11 +16,21 @@ class TypeRegistry;
 
 struct ScriptedObject {
 	std::uint32_t id = 0;
+	// Type version captured at spawn; 0 for legacy VSO1 rows without a version.
+	std::uint32_t version = 0;
 	std::string type;
 	std::string name;
 	std::int64_t x = 0;
 	std::int64_t y = 0;
 	std::int64_t z = 0;
+};
+
+// Recovery report for a load that may drop unknown entities or accept a type
+// version change. Strict loads leave it empty.
+struct ScriptedLoadReport {
+	std::vector<std::string> warnings;
+	std::size_t dropped = 0;
+	std::size_t migrated = 0;
 };
 
 // Headless owner of scripted instances (objects, effects and future driver
@@ -72,10 +82,18 @@ class ScriptedObjectStore {
 		return objects_.size();
 	}
 
-	// Deterministic line-based snapshot ("VSO1"). Load is transactional: a
-	// malformed blob or failed spawn hook leaves the current store unchanged.
+	// Deterministic line-based snapshot ("VSO2"; VSO1 is accepted on load).
+	// Strict load is transactional: a malformed blob or failed spawn hook
+	// leaves the current store unchanged. With `recover`, unknown types, a
+	// missing behavior and type-version changes are reported and skipped
+	// instead of failing the whole save.
 	std::string Save() const;
-	bool Load(std::string_view blob, std::string *error = nullptr);
+	bool Load(
+		std::string_view blob,
+		std::string *error = nullptr,
+		bool recover = false,
+		ScriptedLoadReport *report = nullptr
+	);
 
   private:
 	ScriptedObject *Find(std::uint32_t id);

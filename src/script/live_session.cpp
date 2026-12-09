@@ -2692,12 +2692,46 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 }
 
 bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *error) {
+	last_save_warnings_.clear();
+	const bool ok = LoadScriptStateImpl(
+		data,
+		error,
+		save_recovery_enabled_,
+		&last_save_warnings_
+	);
+	return ok;
+}
+
+bool LiveScriptSession::LoadScriptStateRecovering(
+	std::string_view data,
+	std::string *error,
+	std::vector<std::string> *warnings
+) {
+	last_save_warnings_.clear();
+	const bool ok = LoadScriptStateImpl(data, error, true, &last_save_warnings_);
+	if (warnings != nullptr) {
+		*warnings = last_save_warnings_;
+	}
+	return ok;
+}
+
+bool LiveScriptSession::LoadScriptStateImpl(
+	std::string_view data,
+	std::string *error,
+	bool recover,
+	std::vector<std::string> *warnings
+) {
 	if (!initialized_) {
 		if (error != nullptr) {
 			*error = "live script session is not initialized";
 		}
 		return false;
 	}
+	auto add_warning = [warnings](std::string message) {
+		if (warnings != nullptr) {
+			warnings->push_back(std::move(message));
+		}
+	};
 
 	std::size_t offset = 0;
 	auto parse_save_header = [&]() -> bool {
@@ -2755,16 +2789,26 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 		if (sim_hash != data_.Types().SimHash() ||
 			content_hash != data_.Types().ContentHash()) {
-			if (error != nullptr) {
-				*error = "live save type catalog mismatch";
+			if (!recover) {
+				if (error != nullptr) {
+					*error = "live save type catalog mismatch";
+				}
+				return false;
 			}
-			return false;
+			add_warning(
+				"live save type catalog differs; unknown scripted entities will be dropped"
+			);
 		}
 		if (packs != data_.LoadedContentPacks()) {
-			if (error != nullptr) {
-				*error = "live save content packs do not match";
+			if (!recover) {
+				if (error != nullptr) {
+					*error = "live save content packs do not match";
+				}
+				return false;
 			}
-			return false;
+			add_warning(
+				"live save content pack list differs; loading with unknown-type recovery"
+			);
 		}
 		return true;
 	};
@@ -2908,8 +2952,9 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 	}
 	shop_ = std::move(saved_shop);
+	ScriptedLoadReport load_report;
 	if (!scripted_objects.empty() && scripted_runtime_ != nullptr) {
-		if (!scripted_runtime_->Load(scripted_objects, error)) {
+		if (!scripted_runtime_->Load(scripted_objects, error, recover, &load_report)) {
 			return false;
 		}
 	}
@@ -2918,9 +2963,13 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 			continue;
 		}
 		ScriptedObjectRuntime *runtime = ScriptedRuntime(kScriptedCategories[index]);
-		if (runtime != nullptr && !runtime->Load(multi_scripted[index], error)) {
+		if (runtime != nullptr &&
+			!runtime->Load(multi_scripted[index], error, recover, &load_report)) {
 			return false;
 		}
+	}
+	for (const std::string &warning : load_report.warnings) {
+		add_warning(warning);
 	}
 	return true;
 }

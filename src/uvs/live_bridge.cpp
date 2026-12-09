@@ -610,6 +610,7 @@ bool StartSession() {
 	);
 	session->SetAllowedDomains(ScriptingConfig().domains);
 	session->SetExtTypesEnabled(ScriptingConfig().ext_types);
+	session->SetSaveRecoveryEnabled(true);
 	std::string error;
 	if (!session->Initialize(&error)) {
 		std::cerr << "live scripting init failed: " << error << '\n';
@@ -635,6 +636,9 @@ bool StartSession() {
 	if (has_pending_script_state) {
 		if (!session->LoadScriptState(pending_script_state, &error)) {
 			std::cerr << "live scripting state load failed: " << error << '\n';
+		}
+		for (const std::string &warning : session->LastSaveWarnings()) {
+			std::cerr << "live scripting save recovery: " << warning << '\n';
 		}
 		pending_script_state.clear();
 		has_pending_script_state = false;
@@ -1561,6 +1565,11 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 		footer.content_hash != session->Data().Types().ContentHash() ||
 		footer.pack_count != packs.size() ||
 		footer.pack_hash != vangers::script::PackListHash(packs)) {
+		if (session->SaveRecoveryEnabled()) {
+			std::cerr
+				<< "live scripting save catalog differs; loading with recovery\n";
+			return true;
+		}
 		if (error != nullptr) {
 			*error = "save type catalog or content packs do not match";
 		}

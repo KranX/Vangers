@@ -166,6 +166,63 @@ int main() {
 		"unknown snapshot type fails"
 	);
 
+	// Recovery mode drops unknown types and accepts type-version changes.
+	TypeRegistry registry;
+	TypeRecord record;
+	record.category = TypeCategory::Object;
+	record.name = "example:object/beacon";
+	record.legacy_name = "beacon";
+	record.source_mod = "example";
+	record.version = 2;
+	Check(registry.Register(record, &error), "register versioned type", error);
+	Check(registry.Seal(&error), "seal versioned registry", error);
+
+	ScriptedObjectStore recovered(behaviors, 5);
+	recovered.SetRegistry(&registry);
+	ScriptedLoadReport report;
+	error.clear();
+	Check(
+		recovered.Load(
+			"VSO2\n1\t1\tmissing:object/x\tX\t0\t0\t0\n",
+			&error,
+			true,
+			&report
+		),
+		"recovery drops an unknown type",
+		error
+	);
+	Check(
+		recovered.Count() == 0 && report.dropped == 1 && report.migrated == 0,
+		"unknown type is reported and dropped"
+	);
+	report = {};
+	error.clear();
+	Check(
+		recovered.Load(
+			"VSO2\n2\t1\texample:object/beacon\tOld\t0\t0\t0\n",
+			&error,
+			true,
+			&report
+		),
+		"recovery migrates a type version",
+		error
+	);
+	Check(
+		recovered.Count() == 1 && report.migrated == 1 &&
+			recovered.Get(2) != nullptr &&
+			recovered.Get(2)->version == 2,
+		"version change is migrated to the current record"
+	);
+	error.clear();
+	Check(
+		!recovered.Load(
+			"VSO2\n3\t1\texample:object/beacon\tNew\t0\t0\t0\n",
+			&error
+		),
+		"strict load still rejects a version mismatch"
+	);
+	Check(recovered.Count() == 1, "failed strict load keeps the store");
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

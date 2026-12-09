@@ -96,14 +96,19 @@ std::string ScriptedObjectRuntime::Save() const {
 	return objects_.Save();
 }
 
-bool ScriptedObjectRuntime::Load(std::string_view blob, std::string *error) {
+bool ScriptedObjectRuntime::Load(
+	std::string_view blob,
+	std::string *error,
+	bool recover,
+	ScriptedLoadReport *report
+) {
 	if (!initialized_) {
 		if (error != nullptr) {
 			*error = "scripted object runtime is not initialized";
 		}
 		return false;
 	}
-	return objects_.Load(blob, error);
+	return objects_.Load(blob, error, recover, report);
 }
 
 } // namespace vangers::script

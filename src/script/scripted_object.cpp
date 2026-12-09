@@ -106,6 +106,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 
 	ScriptedObject object;
 	object.id = next_id_;
+	object.version = record != nullptr ? record->version : 0;
 	object.type = canonical_type;
 	object.name = std::string(name);
 	object.x = x;
@@ -193,9 +194,11 @@ std::vector<ScriptedObject> ScriptedObjectStore::Objects() const {
 }
 
 std::string ScriptedObjectStore::Save() const {
-	std::string result = "VSO1\n";
+	std::string result = "VSO2\n";
 	for (const ScriptedObject &object : objects_) {
 		result += std::to_string(object.id);
+		result += '\t';
+		result += std::to_string(object.version);
 		result += '\t';
 		result += object.type;
 		result += '\t';
@@ -211,15 +214,21 @@ std::string ScriptedObjectStore::Save() const {
 	return result;
 }
 
-bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
+bool ScriptedObjectStore::Load(
+	std::string_view blob,
+	std::string *error,
+	bool recover,
+	ScriptedLoadReport *report
+) {
 	std::istringstream input{std::string(blob)};
 	std::string line;
-	if (!std::getline(input, line) || line != "VSO1") {
+	if (!std::getline(input, line) || (line != "VSO1" && line != "VSO2")) {
 		if (error != nullptr) {
 			*error = "invalid scripted object snapshot header";
 		}
 		return false;
 	}
+	const bool versioned = line == "VSO2";
 	std::vector<ScriptedObject> next;
 	std::uint32_t max_id = 0;
 	while (std::getline(input, line)) {
@@ -239,20 +248,34 @@ bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
 			}
 			start = tab + 1;
 		}
-		if (fields.size() != 6) {
+		const std::size_t expected_fields = versioned ? 7 : 6;
+		if (fields.size() != expected_fields) {
 			if (error != nullptr) {
 				*error = "invalid scripted object snapshot row";
 			}
 			return false;
 		}
+		const std::size_t type_index = versioned ? 2 : 1;
+		const std::size_t name_index = versioned ? 3 : 2;
+		const std::size_t x_index = versioned ? 4 : 3;
+		const std::size_t y_index = versioned ? 5 : 4;
+		const std::size_t z_index = versioned ? 6 : 5;
 		std::uint32_t id = 0;
+		std::uint32_t saved_version = 0;
 		std::int64_t x = 0;
 		std::int64_t y = 0;
 		std::int64_t z = 0;
 		const auto parse_id = std::from_chars(fields[0].data(), fields[0].data() + fields[0].size(), id);
-		const auto parse_x = std::from_chars(fields[3].data(), fields[3].data() + fields[3].size(), x);
-		const auto parse_y = std::from_chars(fields[4].data(), fields[4].data() + fields[4].size(), y);
-		const auto parse_z = std::from_chars(fields[5].data(), fields[5].data() + fields[5].size(), z);
+		const auto parse_version = versioned
+			? std::from_chars(
+				  fields[1].data(),
+				  fields[1].data() + fields[1].size(),
+				  saved_version
+			  )
+			: std::from_chars(fields[0].data(), fields[0].data(), saved_version);
+		const auto parse_x = std::from_chars(fields[x_index].data(), fields[x_index].data() + fields[x_index].size(), x);
+		const auto parse_y = std::from_chars(fields[y_index].data(), fields[y_index].data() + fields[y_index].size(), y);
+		const auto parse_z = std::from_chars(fields[z_index].data(), fields[z_index].data() + fields[z_index].size(), z);
 		bool duplicate = false;
 		for (const ScriptedObject &existing : next) {
 			if (existing.id == id) {
@@ -260,11 +283,16 @@ bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
 				break;
 			}
 		}
+		const bool version_parsed = !versioned ||
+			(parse_version.ec == std::errc() &&
+			 parse_version.ptr == fields[1].data() + fields[1].size());
 		if (parse_id.ec != std::errc() || parse_id.ptr != fields[0].data() + fields[0].size() ||
-			parse_x.ec != std::errc() || parse_x.ptr != fields[3].data() + fields[3].size() ||
-			parse_y.ec != std::errc() || parse_y.ptr != fields[4].data() + fields[4].size() ||
-			parse_z.ec != std::errc() || parse_z.ptr != fields[5].data() + fields[5].size() ||
-			id == 0 || duplicate || !ValidName(fields[1]) || !ValidName(fields[2]) ||
+			!version_parsed ||
+			parse_x.ec != std::errc() || parse_x.ptr != fields[x_index].data() + fields[x_index].size() ||
+			parse_y.ec != std::errc() || parse_y.ptr != fields[y_index].data() + fields[y_index].size() ||
+			parse_z.ec != std::errc() || parse_z.ptr != fields[z_index].data() + fields[z_index].size() ||
+			id == 0 || duplicate || !ValidName(fields[type_index]) ||
+			!ValidName(fields[name_index]) ||
 			!ValidCoordinate(x) || !ValidCoordinate(y) || !ValidCoordinate(z)) {
 			if (error != nullptr) {
 				*error = "invalid scripted object snapshot row";
@@ -277,33 +305,87 @@ bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
 			}
 			return false;
 		}
-		if (registry_ != nullptr &&
-			(!registry_->IsSealed() ||
-			 registry_->Find(category_, fields[1]) == nullptr)) {
-			if (error != nullptr) {
-				*error = "unknown scripted object type: " + fields[1];
+		const TypeRecord *record = nullptr;
+		if (registry_ != nullptr) {
+			if (!registry_->IsSealed()) {
+				if (error != nullptr) {
+					*error = "scripted object snapshot requires a sealed registry";
+				}
+				return false;
 			}
-			return false;
+			record = registry_->Find(category_, fields[type_index]);
+			if (record == nullptr) {
+				if (!recover) {
+					if (error != nullptr) {
+						*error = "unknown scripted object type: " + fields[type_index];
+					}
+					return false;
+				}
+				if (report != nullptr) {
+					report->warnings.push_back(
+						"dropped unknown scripted object type: " + fields[type_index]
+					);
+					++report->dropped;
+				}
+				continue;
+			}
 		}
-		if (!behaviors_.Has(fields[1])) {
-			if (error != nullptr) {
-				*error = "unknown scripted object type: " + fields[1];
+		const std::string type_name =
+			record != nullptr ? record->name : fields[type_index];
+		if (record != nullptr && saved_version != 0 && saved_version != record->version) {
+			if (!recover) {
+				if (error != nullptr) {
+					*error = "scripted object type version mismatch: " + type_name;
+				}
+				return false;
 			}
-			return false;
+			if (report != nullptr) {
+				report->warnings.push_back(
+					"migrated scripted object type " + type_name + " from version " +
+					std::to_string(saved_version) + " to " +
+					std::to_string(record->version)
+				);
+				++report->migrated;
+			}
+		}
+		if (!behaviors_.Has(type_name)) {
+			if (!recover) {
+				if (error != nullptr) {
+					*error = "unknown scripted object type: " + type_name;
+				}
+				return false;
+			}
+			if (report != nullptr) {
+				report->warnings.push_back(
+					"dropped scripted object type without a behavior: " + type_name
+				);
+				++report->dropped;
+			}
+			continue;
 		}
 		ScriptedObject object;
 		object.id = id;
-		object.type = fields[1];
-		object.name = fields[2];
+		object.version = record != nullptr ? record->version : 0;
+		object.type = type_name;
+		object.name = fields[name_index];
 		object.x = x;
 		object.y = y;
 		object.z = z;
 		std::string hook_error;
 		if (!behaviors_.Spawn(MakeContext(object, 0), &hook_error)) {
-			if (error != nullptr) {
-				*error = "scripted object snapshot spawn failed: " + hook_error;
+			if (!recover) {
+				if (error != nullptr) {
+					*error = "scripted object snapshot spawn failed: " + hook_error;
+				}
+				return false;
 			}
-			return false;
+			if (report != nullptr) {
+				report->warnings.push_back(
+					"dropped scripted object after a spawn hook error: " + hook_error
+				);
+				++report->dropped;
+			}
+			continue;
 		}
 		max_id = std::max(max_id, id);
 		next.push_back(std::move(object));

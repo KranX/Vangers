@@ -1327,6 +1327,46 @@ int main() {
 		pack_mismatch.Shutdown();
 		error.clear();
 
+		// Recovery mode keeps a save loadable when the catalog or pack list
+		// differs; strict callers still reject it.
+		LiveScriptSession recover_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		recover_session.SetExtTypesEnabled(true);
+		recover_session.SetSaveRecoveryEnabled(true);
+		Check(
+			recover_session.Initialize(&error),
+			"initialize recovery session",
+			error
+		);
+		Check(
+			recover_session.SaveRecoveryEnabled(),
+			"save recovery is enabled"
+		);
+		Check(
+			recover_session.LoadScriptState(tampered, &error),
+			"recovery accepts a catalog mismatch",
+			error
+		);
+		Check(
+			!recover_session.LastSaveWarnings().empty(),
+			"catalog recovery reports a warning"
+		);
+		Check(
+			recover_session.ScriptedObjects() != nullptr &&
+				recover_session.ScriptedObjects()->Objects().Get(1) != nullptr,
+			"catalog recovery keeps known scripted objects"
+		);
+		Check(
+			recover_session.LoadScriptState(pack_tampered, &error),
+			"recovery accepts a pack-list mismatch",
+			error
+		);
+		Check(
+			!recover_session.LastSaveWarnings().empty(),
+			"pack recovery reports a warning"
+		);
+		recover_session.Shutdown();
+		error.clear();
+
 		LiveScriptSession restored_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		restored_types.SetExtTypesEnabled(true);
 		Check(
