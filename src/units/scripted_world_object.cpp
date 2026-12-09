@@ -274,6 +274,7 @@ struct ScriptedVolumeRecord {
 };
 
 std::vector<ScriptedVolumeRecord> volumes;
+constexpr std::size_t kMaxScriptedVolumes = 64;
 
 void RebuildSensorSorted() {
 	delete[] SensorSortedData;
@@ -317,6 +318,12 @@ bool ScriptedVolumeSpawn(
 	if (FindVolume(request.id, request.kind) != nullptr) {
 		if (error != nullptr) {
 			*error = "scripted volume id is already spawned";
+		}
+		return false;
+	}
+	if (volumes.size() >= kMaxScriptedVolumes) {
+		if (error != nullptr) {
+			*error = "too many scripted touch volumes";
 		}
 		return false;
 	}
