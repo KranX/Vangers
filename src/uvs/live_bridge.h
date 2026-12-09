@@ -52,6 +52,10 @@ bool uvsLiveApplyTownDefinitions();
 // Adds pack passages between existing worlds before the per-world passage
 // arrays are linked. No-op without a live session or mod passages.
 bool uvsLiveApplyPassageDefinitions();
+// Appends pack tabutask offers to the last tabutask.prm town group before the
+// TabuTable is built. Base task ids never move. No-op without a live session
+// or mod offers.
+bool uvsLiveApplyTabutaskDefinitions();
 // Rejects a type-aware save before the legacy world/vanger tables are mutated.
 // Saves without the footer (legacy or ext-off) are accepted here; their live
 // state is still checked by uvsLiveScriptingLoad. No-op without a live session.
