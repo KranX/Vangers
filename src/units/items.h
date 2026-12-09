@@ -57,6 +57,7 @@ struct StuffObject: Object {
 	int CreateMode;
 	int DataID;
 	int SizeID;
+	int ScriptedID = 0;
 
 	StuffObject *NextDeviceList;
 	StuffObject *PrevDeviceList;
@@ -188,6 +189,7 @@ struct BulletObject: BaseObject, BulletControlType {
 	LightPoint *LightData;
 	Vector vWallTarget;
 	int DataID;
+	int ScriptedID = 0;
 
 	void Init(void);
 	void Quant(void);

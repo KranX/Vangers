@@ -124,6 +124,24 @@ behavior = "example/beacon"
 # An object with `model` is rendered through the legacy game.lst object path.
 # Without `model` it remains a headless behavior store entry.
 
+[[sensors]]
+name = "example:sensor"
+radius = 48
+height = 96
+
+[[engines]]
+name = "example:engine"
+radius = 64
+height = 128
+
+[[bullets]]
+name = "example:rocket"
+template = "rocket"        # base bullet family
+
+[[devices]]
+name = "example:device"
+template = "SomeBaseDevice" # base device.lst name
+
 [[effects]]
 name = "example:spark"
 effect_id = 5              # existing EFF_* particle effect id; optional

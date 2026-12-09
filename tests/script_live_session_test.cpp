@@ -94,9 +94,8 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 		std::string *error
 	) override {
 		(void)error;
-		if (category == vangers::script::TypeCategory::Object) {
-			despawns.push_back(id);
-		}
+		(void)category;
+		despawns.push_back(id);
 		return true;
 	}
 
@@ -1181,6 +1180,34 @@ int main() {
 			"vangers.types exposes the object model",
 			error
 		);
+		const vangers::script::TypeRecord *sensor_record =
+			types_session.Data().Types().Find(
+				vangers::script::TypeCategory::Sensor,
+				"behaviorpack:sensor"
+			);
+		const vangers::script::TypeRecord *bullet_record =
+			types_session.Data().Types().Find(
+				vangers::script::TypeCategory::Bullet,
+				"behaviorpack:bullet"
+			);
+		const vangers::script::TypeRecord *device_record =
+			types_session.Data().Types().Find(
+				vangers::script::TypeCategory::Device,
+				"behaviorpack:device"
+			);
+		Check(
+			sensor_record != nullptr && sensor_record->radius == 48 &&
+				sensor_record->height == 96,
+			"live pack sensor volume is defined"
+		);
+		Check(
+			bullet_record != nullptr && bullet_record->template_name == "rocket",
+			"live pack bullet template is defined"
+		);
+		Check(
+			device_record != nullptr && device_record->template_name == "TestDevice",
+			"live pack device template is defined"
+		);
 		const std::vector<vangers::script::ItemDefinition> pack_items =
 			types_session.Data().ModItems();
 		Check(
@@ -1668,7 +1695,9 @@ int main() {
 	types_session.Shutdown();
 
 	LiveScriptSession multi_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	RecordingPhysicalSink multi_physical;
 	multi_session.SetExtTypesEnabled(true);
+	multi_session.SetPhysicalSink(&multi_physical);
 	Check(multi_session.Initialize(&error), "initialize multi-runtime session", error);
 	Check(
 		multi_session.Engine().LoadString(
@@ -1697,6 +1726,19 @@ int main() {
 			"multi-runtime object spawned"
 		);
 	}
+	Check(
+		multi_physical.spawns.size() == 4,
+		"multi-runtime physical spawns reach the sink"
+	);
+	for (TypeCategory category : categories) {
+		bool found = false;
+		for (const RecordingPhysicalSink::SpawnCall &spawn : multi_physical.spawns) {
+			if (spawn.category == category) {
+				found = true;
+			}
+		}
+		Check(found, "physical sink receives the multi-runtime category");
+	}
 	std::string multi_state;
 	Check(
 		multi_session.SaveScriptState(&multi_state, &error),
@@ -1704,7 +1746,9 @@ int main() {
 		error
 	);
 	LiveScriptSession multi_restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	RecordingPhysicalSink multi_restored_physical;
 	multi_restored.SetExtTypesEnabled(true);
+	multi_restored.SetPhysicalSink(&multi_restored_physical);
 	Check(
 		multi_restored.Initialize(&error),
 		"initialize restored multi-runtime session",
@@ -1723,6 +1767,11 @@ int main() {
 		);
 	}
 	Check(
+		multi_restored_physical.resets == 1 &&
+			multi_restored_physical.spawns.size() == 4,
+		"multi-runtime physical objects restore"
+	);
+	Check(
 		multi_restored.Engine().LoadString(
 			"assert(vangers.game.command.despawn_scripted('sensor', 1))",
 			"multi-runtime despawn command",
@@ -1736,6 +1785,11 @@ int main() {
 		multi_restored.ScriptedRuntime(TypeCategory::Sensor) != nullptr &&
 			multi_restored.ScriptedRuntime(TypeCategory::Sensor)->Objects().Count() == 0,
 		"multi-runtime object despawned"
+	);
+	Check(
+		multi_restored_physical.despawns.size() == 1 &&
+			multi_restored_physical.despawns[0] == 1,
+		"multi-runtime physical despawn reaches the sink"
 	);
 	multi_restored.Shutdown();
 	multi_session.Shutdown();

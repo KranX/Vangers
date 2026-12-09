@@ -38,6 +38,9 @@
 #include "mechos.h"
 #include "moveland.h"
 #include "sensor.h"
+#ifdef VANGERS_SCRIPTING
+#	include "scripted_world_object.h"
+#endif
 #include "track.h"
 
 static_assert(
@@ -348,6 +351,11 @@ void StaticOpen(void) {
 };
 
 void ValocTableFree(void) {
+#ifdef VANGERS_SCRIPTING
+	// Scripted volumes live in SensorObjectData; remove them before the legacy
+	// arrays are released.
+	vangers::uvs::ScriptedWorldVolumesReset();
+#endif
 	int i;
 	if (TntTableSize) {
 		for (i = 0; i < TntTableSize; i++)

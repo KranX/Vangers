@@ -3078,21 +3078,28 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	for (const std::string &warning : load_report.warnings) {
 		add_warning(warning);
 	}
-	if (physical_sink_ != nullptr && scripted_runtime_ != nullptr) {
+	if (physical_sink_ != nullptr) {
 		physical_sink_->Reset();
-		for (const ScriptedObject &object : scripted_runtime_->Objects().Objects()) {
-			LivePhysicalSpawn spawn;
-			spawn.category = TypeCategory::Object;
-			spawn.type = object.type;
-			spawn.id = object.id;
-			spawn.x = object.x;
-			spawn.y = object.y;
-			spawn.z = object.z;
-			std::string physical_error;
-			if (!physical_sink_->Spawn(spawn, &physical_error)) {
-				add_warning(
-					"physical object skipped: " + object.type + ": " + physical_error
-				);
+		for (TypeCategory category : kScriptedCategories) {
+			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+			if (runtime == nullptr) {
+				continue;
+			}
+			for (const ScriptedObject &object : runtime->Objects().Objects()) {
+				LivePhysicalSpawn spawn;
+				spawn.category = category;
+				spawn.type = object.type;
+				spawn.id = object.id;
+				spawn.x = object.x;
+				spawn.y = object.y;
+				spawn.z = object.z;
+				std::string physical_error;
+				if (!physical_sink_->Spawn(spawn, &physical_error)) {
+					add_warning(
+						"physical " + std::string(TypeCategorySlug(category)) + " skipped: " +
+						object.type + ": " + physical_error
+					);
+				}
 			}
 		}
 	}
@@ -3455,7 +3462,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 							}
 						}
 					}
-					if (id != 0 && category == TypeCategory::Object &&
+					if (id != 0 && category != TypeCategory::Effect &&
 						physical_sink_ != nullptr) {
 						LivePhysicalSpawn spawn;
 						spawn.category = category;
@@ -3477,7 +3484,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 			} else {
 				const std::uint32_t id = static_cast<std::uint32_t>(command.count);
 				std::string physical_error;
-				if (category == TypeCategory::Object && physical_sink_ != nullptr) {
+				if (category != TypeCategory::Effect && physical_sink_ != nullptr) {
 					physical_sink_->Despawn(category, id, &physical_error);
 				}
 				result.applied = runtime->Despawn(id, &result.error);

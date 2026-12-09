@@ -407,8 +407,13 @@ Base adapters:
 - A scripted object type with a `model` is instantiated as a legacy `Object`
   in the current world; the model name resolves through `game.lst`/`ModelD`.
   A model-less object keeps the headless behavior store only. Save/load
-  respawns physical objects in the current world; sensor/engine/bullet/device
-  drivers still run headless.
+  respawns physical objects in the current world.
+- Sensor/Engine types spawn a legacy `SensorDataType` touch volume with
+  `radius`/`height`; touch is routed to the headless behavior store. Bullet
+  types with `template` spawn a legacy `BulletObject` using that base bullet
+  family. Device types with `template` spawn a dropped legacy `StuffObject`
+  from that base device. Attachment/use rules and the final driver semantics
+  remain in C++/the headless stores.
 - `MAX_EFFECT_TYPE`/`MAX_ITEMS_OBJECT` become dynamic counts for new types;
   base storage sizes remain unchanged for the base catalog.
 
@@ -949,11 +954,14 @@ parallel work). The estimates are for planning, not a commitment.
   category-aware scripted store runs effect spawn/tick/destroy hooks under
   `effect.spawn`. Object types with a `model` create a rendered legacy `Object`
   in the current world, project it through the normal sort/draw path, restore it
-  on load and remove it on despawn/world close.
+  on load and remove it on despawn/world close. Sensor/engine types create a
+  legacy touch volume, bullet types with `template` create a legacy projectile,
+  and device types with `template` create a dropped legacy device.
 - Keep base classes and numeric IDs unchanged.
 - Add Lua hook tests for trigger, door, projectile, device.
-- Gate: new behavior types work; base cases untouched. Rendered objects are
-  covered; physical sensor/engine/bullet/device drivers remain.
+- Gate: new behavior types work; base cases untouched. Rendered objects and
+  physical touch/projectile/device proxies are covered; richer engine state
+  machines and attachment rules remain.
 
 **Phase 6 - dynamic worlds/towns**
 

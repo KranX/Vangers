@@ -434,6 +434,13 @@ void PushTypeRecord(lua_State *L, const TypeRecord &record) {
 	if (!record.model.empty()) {
 		SetStringField(L, "model", record.model);
 	}
+	if (!record.template_name.empty()) {
+		SetStringField(L, "template", record.template_name);
+	}
+	if (record.source_mod != "base") {
+		SetIntField(L, "radius", record.radius);
+		SetIntField(L, "height", record.height);
+	}
 	lua_pushinteger(L, static_cast<lua_Integer>(record.sim_hash));
 	lua_setfield(L, -2, "sim_hash");
 	lua_pushinteger(L, static_cast<lua_Integer>(record.content_hash));
@@ -540,6 +547,57 @@ int LuaTypesRegister(lua_State *L) {
 				return luaL_error(L, "type registration model must be a safe game.lst name");
 			}
 			record.model = model;
+		}
+		lua_pop(L, 1);
+	}
+	if (category == TypeCategory::Bullet || category == TypeCategory::Device) {
+		lua_getfield(L, 1, "template");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isstring(L, -1)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration template must be a string");
+			}
+			const std::string base_name = lua_tostring(L, -1);
+			if (!SafeModelName(base_name)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration template must be a safe name");
+			}
+			if (category == TypeCategory::Bullet &&
+				data->FindBullet(base_name) == nullptr) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration bullet template is unknown");
+			}
+			record.template_name = base_name;
+		}
+		lua_pop(L, 1);
+	}
+	if (category == TypeCategory::Sensor || category == TypeCategory::Engine) {
+		lua_getfield(L, 1, "radius");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isinteger(L, -1)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration radius must be an integer");
+			}
+			const lua_Integer radius = lua_tointeger(L, -1);
+			if (radius < 1 || radius > 512) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration radius is out of range");
+			}
+			record.radius = static_cast<int>(radius);
+		}
+		lua_pop(L, 1);
+		lua_getfield(L, 1, "height");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isinteger(L, -1)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration height must be an integer");
+			}
+			const lua_Integer height = lua_tointeger(L, -1);
+			if (height < 1 || height > 2048) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration height is out of range");
+			}
+			record.height = static_cast<int>(height);
 		}
 		lua_pop(L, 1);
 	}
@@ -1610,6 +1668,74 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							record.model = model;
+						}
+					}
+					if (category == TypeCategory::Bullet ||
+						category == TypeCategory::Device) {
+						const auto template_entry = fields.find("template");
+						if (template_entry != fields.end()) {
+							const std::string base_name =
+								template_entry->second.is_string()
+								? template_entry->second.as_string()
+								: std::string();
+							if (!SafeModelName(base_name)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": " +
+									std::string(TypeCategorySlug(category)) + " " + record.name +
+									": template must be a safe 1..64 byte name"
+								);
+								return false;
+							}
+							if (category == TypeCategory::Bullet &&
+								FindBullet(base_name) == nullptr) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": bullet " +
+									record.name + ": unknown base bullet template " + base_name
+								);
+								return false;
+							}
+							record.template_name = base_name;
+						}
+					}
+					if (category == TypeCategory::Sensor ||
+						category == TypeCategory::Engine) {
+						std::int64_t value = 0;
+						std::string field_error;
+						if (fields.find("radius") != fields.end()) {
+							if (!ReadPackInteger(
+									fields,
+									"radius",
+									1,
+									512,
+									&value,
+									&field_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": " +
+									std::string(TypeCategorySlug(category)) + " " + record.name +
+									": " + field_error
+								);
+								return false;
+							}
+							record.radius = static_cast<int>(value);
+						}
+						if (fields.find("height") != fields.end()) {
+							if (!ReadPackInteger(
+									fields,
+									"height",
+									1,
+									2048,
+									&value,
+									&field_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": " +
+									std::string(TypeCategorySlug(category)) + " " + record.name +
+									": " + field_error
+								);
+								return false;
+							}
+							record.height = static_cast<int>(value);
 						}
 					}
 					if (category == TypeCategory::Item) {
@@ -3267,6 +3393,29 @@ const ModelDefinition *GameData::FindModel(std::string_view key) const {
 		return nullptr;
 	}
 	return &base_models_[found->second];
+}
+
+const BulletDefinition *GameData::FindBullet(std::string_view key) const {
+	int bullet_id = 0;
+	if (ParseNumericKey(key, &bullet_id)) {
+		for (const BulletDefinition &bullet : base_bullets_) {
+			if (bullet.bullet_id == bullet_id) {
+				return &bullet;
+			}
+		}
+		return nullptr;
+	}
+	std::string name(key);
+	constexpr std::string_view kPrefix = "base:bullet/";
+	if (name.rfind(kPrefix, 0) == 0) {
+		name.erase(0, kPrefix.size());
+	}
+	for (const BulletDefinition &bullet : base_bullets_) {
+		if (bullet.name == name) {
+			return &bullet;
+		}
+	}
+	return nullptr;
 }
 
 bool GameData::LoadItems(const std::string &path, std::string *error) {

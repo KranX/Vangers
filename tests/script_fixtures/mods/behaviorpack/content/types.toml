@@ -10,18 +10,24 @@ behavior = "behaviors/test_behavior"
 
 [[sensors]]
 name = "behaviorpack:sensor"
+radius = 48
+height = 96
 behavior = "behaviors/test_behavior"
 
 [[engines]]
 name = "behaviorpack:engine"
+radius = 64
+height = 128
 behavior = "behaviors/test_behavior"
 
 [[bullets]]
 name = "behaviorpack:bullet"
+template = "rocket"
 behavior = "behaviors/test_behavior"
 
 [[devices]]
 name = "behaviorpack:device"
+template = "TestDevice"
 behavior = "behaviors/test_behavior"
 
 [[messages]]

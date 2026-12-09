@@ -9,6 +9,7 @@
 #include "../core/tabutask_names.h"
 #include "../script/live_save.h"
 #include "../script/live_session.h"
+#include "../script/scripted_runtime.h"
 #include "../script/ui_model.h"
 #include "../units/live_intents.h"
 #include "../units/scripted_world_object.h"
@@ -41,6 +42,14 @@ extern int __internal_argc;
 extern char **__internal_argv;
 int ActInt_to_Item(int type);
 void uvsChangeTabuTask(int type, int status);
+void uvsLiveScriptedWorldTouch(
+	int kind,
+	std::uint32_t id,
+	int object_id,
+	int x,
+	int y,
+	int z
+);
 
 namespace {
 
@@ -604,9 +613,6 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 		const vangers::script::LivePhysicalSpawn &spawn,
 		std::string *error
 	) override {
-		if (spawn.category != vangers::script::TypeCategory::Object) {
-			return true;
-		}
 		if (session == nullptr || !session->IsInitialized()) {
 			if (error != nullptr) {
 				*error = "live scripted session is unavailable";
@@ -617,20 +623,72 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			session->Data().Types().Find(spawn.category, spawn.type);
 		if (record == nullptr) {
 			if (error != nullptr) {
-				*error = "unknown scripted object type: " + spawn.type;
+				*error = "unknown scripted type: " + spawn.type;
 			}
 			return false;
 		}
-		if (record->model.empty()) {
+		switch (spawn.category) {
+		case vangers::script::TypeCategory::Object: {
+			if (record->model.empty()) {
+				return true;
+			}
+			vangers::uvs::ScriptedWorldSpawnRequest request;
+			request.id = spawn.id;
+			request.model = record->model;
+			request.x = static_cast<int>(spawn.x);
+			request.y = static_cast<int>(spawn.y);
+			request.z = static_cast<int>(spawn.z);
+			return vangers::uvs::ScriptedWorldSpawn(request, error);
+		}
+		case vangers::script::TypeCategory::Sensor:
+		case vangers::script::TypeCategory::Engine: {
+			vangers::uvs::ScriptedVolumeSpawnRequest request;
+			request.id = spawn.id;
+			request.kind = spawn.category == vangers::script::TypeCategory::Sensor
+				? vangers::uvs::ScriptedVolumeKind::Sensor
+				: vangers::uvs::ScriptedVolumeKind::Engine;
+			request.x = static_cast<int>(spawn.x);
+			request.y = static_cast<int>(spawn.y);
+			request.z = static_cast<int>(spawn.z);
+			request.radius = record->radius;
+			request.height = record->height;
+			return vangers::uvs::ScriptedVolumeSpawn(request, error);
+		}
+		case vangers::script::TypeCategory::Bullet: {
+			if (record->template_name.empty()) {
+				return true;
+			}
+			const vangers::script::BulletDefinition *bullet =
+				session->Data().FindBullet(record->template_name);
+			if (bullet == nullptr) {
+				if (error != nullptr) {
+					*error = "unknown base bullet template: " + record->template_name;
+				}
+				return false;
+			}
+			vangers::uvs::ScriptedBulletSpawnRequest request;
+			request.id = spawn.id;
+			request.bullet_id = bullet->bullet_id;
+			request.x = static_cast<int>(spawn.x);
+			request.y = static_cast<int>(spawn.y);
+			request.z = static_cast<int>(spawn.z);
+			return vangers::uvs::ScriptedBulletSpawn(request, error);
+		}
+		case vangers::script::TypeCategory::Device: {
+			if (record->template_name.empty()) {
+				return true;
+			}
+			vangers::uvs::ScriptedDeviceSpawnRequest request;
+			request.id = spawn.id;
+			request.template_name = record->template_name;
+			request.x = static_cast<int>(spawn.x);
+			request.y = static_cast<int>(spawn.y);
+			request.z = static_cast<int>(spawn.z);
+			return vangers::uvs::ScriptedDeviceSpawn(request, error);
+		}
+		default:
 			return true;
 		}
-		vangers::uvs::ScriptedWorldSpawnRequest request;
-		request.id = spawn.id;
-		request.model = record->model;
-		request.x = static_cast<int>(spawn.x);
-		request.y = static_cast<int>(spawn.y);
-		request.z = static_cast<int>(spawn.z);
-		return vangers::uvs::ScriptedWorldSpawn(request, error);
 	}
 
 	bool Despawn(
@@ -638,10 +696,25 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 		std::uint32_t id,
 		std::string *error
 	) override {
-		if (category != vangers::script::TypeCategory::Object) {
+		switch (category) {
+		case vangers::script::TypeCategory::Object:
+			return vangers::uvs::ScriptedWorldDespawn(id, error);
+		case vangers::script::TypeCategory::Sensor:
+		case vangers::script::TypeCategory::Engine:
+			return vangers::uvs::ScriptedVolumeDespawn(
+				id,
+				category == vangers::script::TypeCategory::Sensor
+					? vangers::uvs::ScriptedVolumeKind::Sensor
+					: vangers::uvs::ScriptedVolumeKind::Engine,
+				error
+			);
+		case vangers::script::TypeCategory::Bullet:
+			return vangers::uvs::ScriptedBulletDespawn(id, error);
+		case vangers::script::TypeCategory::Device:
+			return vangers::uvs::ScriptedDeviceDespawn(id, error);
+		default:
 			return true;
 		}
-		return vangers::uvs::ScriptedWorldDespawn(id, error);
 	}
 
 	void Reset() override {
@@ -682,6 +755,7 @@ bool StartSession() {
 	session->SetEffectSink(&game_effect_sink);
 	session->SetAudioSink(&game_audio_sink);
 	session->SetPhysicalSink(&game_physical_sink);
+	vangers::uvs::ScriptedWorldSetTouchCallback(&uvsLiveScriptedWorldTouch);
 	session->SetCommandApplicationEnabled(
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On
 	);
@@ -1555,6 +1629,40 @@ void uvsLiveScriptedWorldQuant() {
 
 void uvsLiveScriptedWorldReset() {
 	vangers::uvs::ScriptedWorldReset();
+}
+
+void uvsLiveScriptedWorldTouch(
+	int kind,
+	std::uint32_t id,
+	int object_id,
+	int x,
+	int y,
+	int z
+) {
+	if (session == nullptr || !session->IsInitialized()) {
+		return;
+	}
+	const vangers::script::TypeCategory category =
+		kind == static_cast<int>(vangers::uvs::ScriptedVolumeKind::Engine)
+		? vangers::script::TypeCategory::Engine
+		: vangers::script::TypeCategory::Sensor;
+	vangers::script::ScriptedObjectRuntime *runtime =
+		session->ScriptedRuntime(category);
+	if (runtime == nullptr) {
+		return;
+	}
+	vangers::script::ScriptedObject other;
+	other.id = static_cast<std::uint32_t>(object_id);
+	other.type = "object";
+	other.x = x;
+	other.y = y;
+	other.z = z;
+	std::string error;
+	if (!runtime->Touch(id, other, &error) && command_error_count < 20) {
+		std::cerr << "scripted " << vangers::script::TypeCategorySlug(category)
+				  << " touch failed: " << error << '\n';
+		++command_error_count;
+	}
 }
 
 void uvsLiveScriptingTick(std::uint64_t tick) {

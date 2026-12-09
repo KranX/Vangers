@@ -805,6 +805,7 @@ void StuffObject::Init(StorageType *s) {
 	Status = SOBJ_DISCONNECT;
 	Owner = NULL;
 	CreateMode = STUFF_CREATE_NONE;
+	ScriptedID = 0;
 	ActIntBuffer.flags = 0;
 	ActIntBuffer.slot = -1;
 	ActIntBuffer.actintOwner = NULL;
@@ -1547,6 +1548,7 @@ void BulletObject::Init(void) {
 	ID = ID_BULLET;
 	Status = SOBJ_DISCONNECT;
 	radius = 1;
+	ScriptedID = 0;
 	TargetSteerDelay = 0;
 	LegacyLaserDraw = 0;
 	LegacyLaserDrawDelay = 0;

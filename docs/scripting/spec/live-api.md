@@ -436,8 +436,19 @@ a rendered legacy object in the current world. The legacy object uses the same
 sort/draw path as dropped items and is removed on `despawn_object`, save load or
 world close. Physical objects are remembered per world during the session and
 reappear when the player returns; a save load places saved objects in the world
-that is current at load time. Types without `model`, and the sensor/engine/
-bullet/device categories, remain headless stores for now.
+that is current at load time.
+
+`spawn_scripted` has the same physical layer for the other categories:
+
+- `sensor` and `engine` create a legacy touch volume from `radius`/`height`;
+  entering or leaving it calls the scripted store's `touch` hook.
+- `bullet` with a `template` (a base bullet name such as `rocket`) creates a
+  real legacy projectile aimed at the active player; the headless store still
+  owns its lifecycle.
+- `device` with a `template` (a base device name) creates a dropped legacy
+  device object; attachment/use rules remain in the headless device store.
+
+Types without the relevant field remain headless behavior stores.
 
 All return either:
 

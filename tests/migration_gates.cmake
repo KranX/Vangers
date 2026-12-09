@@ -37,7 +37,10 @@ foreach(FILE ${CHANGED_FILES})
 	# per-frame projection hook and one world-open reset to the scripted-object
 	# bridge; the legacy sort/draw path is unchanged. The scripted world object
 	# is a new C++ driver seam: it resolves a validated game.lst model, creates a
-	# legacy Object and hands it to GameD; it adds no gameplay rules.
+	# legacy Object and hands it to GameD; it adds no gameplay rules. sensor.cpp
+	# only drops scripted touch volumes before the legacy sensor arrays are
+	# released; items.h only carries the scripted id used to remove a dropped
+	# device proxy.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -53,6 +56,8 @@ foreach(FILE ${CHANGED_FILES})
 		"src/units/scripted_world_object.cpp"
 		"src/units/scripted_world_object.h"
 		"src/units/items.cpp"
+		"src/units/items.h"
+		"src/units/sensor.cpp"
 		"src/units/mechos.cpp"
 		"src/units/moveland.cpp"
 		"src/uvs/univang.cpp"

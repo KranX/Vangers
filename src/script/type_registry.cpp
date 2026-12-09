@@ -131,6 +131,11 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 	hash = HashBytes(hash, record.legacy_name);
 	hash = HashBytes(hash, record.behavior);
 	hash = HashBytes(hash, record.model);
+	hash = HashBytes(hash, record.template_name);
+	if (record.source_mod != "base") {
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.radius));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.height));
+	}
 	return hash;
 }
 

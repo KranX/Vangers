@@ -194,6 +194,7 @@ class GameData {
 		return base_models_;
 	}
 	const ModelDefinition *FindModel(std::string_view key) const;
+	const BulletDefinition *FindBullet(std::string_view key) const;
 	std::vector<TabutaskOfferDefinition> ModTabutaskOffers() const;
 	std::vector<EffectDefinition> ModEffects() const;
 	const std::vector<EffectDefinition> &BaseEffects() const noexcept {

@@ -57,6 +57,12 @@ struct TypeRecord {
 	// Optional game.lst model name for a rendered/physical scripted object.
 	// Empty keeps the type headless (behavior-only).
 	std::string model;
+	// Optional base template for a physical driver: a base bullet name for
+	// Bullet types or a base device/item name for Device types.
+	std::string template_name;
+	// Touch volume used by physical Sensor/Engine drivers.
+	int radius = 32;
+	int height = 128;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };
