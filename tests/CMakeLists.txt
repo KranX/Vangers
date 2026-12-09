@@ -201,6 +201,21 @@ ENDIF()
 
 ADD_TEST(NAME settings COMMAND settings_test)
 
+ADD_EXECUTABLE(ui_content_manifest_test
+	ui_content_manifest_test.cpp
+)
+
+TARGET_COMPILE_DEFINITIONS(ui_content_manifest_test PRIVATE
+	TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	TEST_DATA_ROOT="${PROJECT_SOURCE_DIR}/data"
+)
+
+TARGET_LINK_LIBRARIES(ui_content_manifest_test PRIVATE
+	toml11::toml11
+)
+
+ADD_TEST(NAME ui_content_manifest COMMAND ui_content_manifest_test)
+
 ADD_EXECUTABLE(text_encoding_test
 	text_encoding_test.cpp
 )

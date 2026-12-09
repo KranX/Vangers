@@ -87,6 +87,7 @@ SET(vangers_SRCS
 	ui/native_screen_loader.cpp
 	ui/native_ui_stream.cpp
 	ui/screen_capture.cpp
+	ui/ui_content.cpp
 	ui/ui_renderer.cpp
 	ui/ui_test.cpp
 	units/effect.cpp
@@ -172,3 +173,5 @@ function(CONFIGURE_VANGERS_TARGET target_name)
 endfunction()
 
 CONFIGURE_VANGERS_TARGET(vangers)
+
+TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)

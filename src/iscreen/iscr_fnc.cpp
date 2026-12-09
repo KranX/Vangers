@@ -24,6 +24,7 @@
 #include "iscreen.h"
 #include "../ui/native_ui_stream.h"
 #include "../ui/screen_capture.h"
+#include "../ui/ui_content.h"
 #include "settings_adapter.h"
 
 #include "controls.h"
@@ -534,10 +535,11 @@ void iInit(void) {
 	}
 
 	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			LoadNativeIScreen("resource/iscreen/oftr2.uib");
-		else
-			LoadNativeIScreen("resource/iscreen/oftr.uib");
+		const std::string screen_path = vangers::ui::UiContentPath(
+			lang() == RUSSIAN ? "iscreen_ru" : "iscreen_en",
+			lang() == RUSSIAN ? "resource/iscreen/oftr2.uib" : "resource/iscreen/oftr.uib"
+		);
+		LoadNativeIScreen(screen_path.c_str());
 	}
 
 	if (iFirstInit) {

@@ -1,0 +1,63 @@
+# Compiled UI resources still required by the native iScreen/ActInt widgets.
+#
+# This manifest is the single place that lists the remaining `.uib` files.
+# `ui_content_manifest` checks that every listed file exists and that every
+# `data/resource/**/*.uib` file is listed. The long-term migration removes the
+# entries one by one; see docs/scripting/spec/ui-uib-removal-plan.md.
+version = 1
+
+[[resources]]
+id = "iscreen_en"
+path = "resource/iscreen/oftr.uib"
+kind = "iscreen"
+locale = "en"
+resolution = "800x600"
+
+[[resources]]
+id = "iscreen_ru"
+path = "resource/iscreen/oftr2.uib"
+kind = "iscreen"
+locale = "ru"
+resolution = "800x600"
+
+[[resources]]
+id = "actint_low_en"
+path = "resource/actint/aci_low.uib"
+kind = "actint"
+locale = "en"
+resolution = "640x480"
+
+[[resources]]
+id = "actint_low_ru"
+path = "resource/actint/aci_low2.uib"
+kind = "actint"
+locale = "ru"
+resolution = "640x480"
+
+[[resources]]
+id = "actint_hi_en"
+path = "resource/actint/aci_hi.uib"
+kind = "actint"
+locale = "en"
+resolution = "800x600"
+
+[[resources]]
+id = "actint_hi_ru"
+path = "resource/actint/aci_hi2.uib"
+kind = "actint"
+locale = "ru"
+resolution = "800x600"
+
+[[resources]]
+id = "acs_en"
+path = "resource/actint/acs_low.uib"
+kind = "acs"
+locale = "en"
+resolution = "all"
+
+[[resources]]
+id = "acs_ru"
+path = "resource/actint/acs_low2.uib"
+kind = "acs"
+locale = "ru"
+resolution = "all"

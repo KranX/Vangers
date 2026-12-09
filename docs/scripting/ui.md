@@ -454,6 +454,12 @@ palette and event timing, so the in-game screens remain 1:1.
 removed. `tests/fixtures/legacy_iscreen` keeps a read-only fixture for the
 cancel-timing regression test.
 
+`scripts/ui/content.toml` is the single list of the remaining `.uib` files;
+`ui_content_manifest` checks that every listed file exists and that no
+`data/resource/**/*.uib` file is missing from the list. CI runtime artifacts
+copy `data/resource` into the game directory. The removal plan is
+[`spec/ui-uib-removal-plan.md`](spec/ui-uib-removal-plan.md).
+
 Runtime events no longer carry raw callback numbers. `src/actint/action.h`
 defines the typed `ActIntAction`, its stable names and the one-time
 `ActIntActionFromUiCode`/`ActIntActionFromEventCode` decoders. `aButton`,

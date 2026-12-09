@@ -42,7 +42,9 @@ foreach(FILE ${CHANGED_FILES})
 	# TickCyclic; scripted devices only copy bounded rule fields and route the
 	# existing DeviceIn/DeviceOut/DeviceQuant/Active/Deactive calls to behavior
 	# hooks. sensor.cpp/moveland.cpp drop scripted engines before the legacy
-	# location/ML arrays are released; items.h carries the scripted id, type and
+	# location/ML arrays are released; sensor.h carries the upstream multiplayer
+	# RemoteOpen/NetCreator/LocalTouchFlag state used by the existing door and
+	# tiristor network code. items.h carries the scripted id, type and
 	# bounded device rules. The live order controller only maps script commands
 	# onto the existing AI find resolves, sensors, legacy universe orders and
 	# the normal escave/spot arrival events; it adds no gameplay rules.
@@ -63,6 +65,7 @@ foreach(FILE ${CHANGED_FILES})
 		"src/units/items.cpp"
 		"src/units/items.h"
 		"src/units/sensor.cpp"
+		"src/units/sensor.h"
 		"src/units/mechos.cpp"
 		"src/units/moveland.cpp"
 		"src/uvs/univang.cpp"

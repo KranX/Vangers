@@ -22,6 +22,7 @@
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
 #include "../ui/native_ui_stream.h"
+#include "../ui/ui_content.h"
 
 #include "../units/magnum.h"
 #include "../units/uvsapi.h"
@@ -628,23 +629,18 @@ void aInit(void) {
 		aciTreeData->load("resource/iscreen/ldata/l7/border.xbm");
 	}
 
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			LoadNativeActInt("resource/actint/aci_low2.uib");
-			LoadNativeAcsScreens("resource/actint/acs_low2.uib");
-		} else {
-			LoadNativeActInt("resource/actint/aci_low.uib");
-			LoadNativeAcsScreens("resource/actint/acs_low.uib");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			LoadNativeActInt("resource/actint/aci_hi2.uib");
-			LoadNativeAcsScreens("resource/actint/acs_low2.uib");
-		} else {
-			LoadNativeActInt("resource/actint/aci_hi.uib");
-			LoadNativeAcsScreens("resource/actint/acs_low.uib");
-		}
-	}
+	const bool russian = lang() == RUSSIAN;
+	const std::string actint_id = actintLowResFlag
+		? (russian ? "actint_low_ru" : "actint_low_en")
+		: (russian ? "actint_hi_ru" : "actint_hi_en");
+	const std::string actint_fallback = actintLowResFlag
+		? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
+		: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
+	const std::string acs_id = russian ? "acs_ru" : "acs_en";
+	const std::string acs_fallback =
+		russian ? "resource/actint/acs_low2.uib" : "resource/actint/acs_low.uib";
+	LoadNativeActInt(vangers::ui::UiContentPath(actint_id, actint_fallback).c_str());
+	LoadNativeAcsScreens(vangers::ui::UiContentPath(acs_id, acs_fallback).c_str());
 	a_calc_tables();
 
 	if (!NetworkON) {
