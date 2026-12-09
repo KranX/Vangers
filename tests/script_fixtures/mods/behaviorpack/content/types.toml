@@ -5,6 +5,7 @@ behavior = "behaviors/test_behavior"
 [[effects]]
 name = "behaviorpack:spark"
 effect_id = 6
+behavior = "behaviors/test_behavior"
 
 [[items]]
 name = "behaviorpack:corn"

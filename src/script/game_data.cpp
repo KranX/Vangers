@@ -875,13 +875,15 @@ struct ContentPackManifest {
 bool KnownContentCapability(std::string_view capability) {
 	return capability == "content" || capability == "rules" ||
 		capability == "events" || capability == "timers" ||
-		capability == "object.spawn" || capability == "audio";
+		capability == "object.spawn" || capability == "effect.spawn" ||
+		capability == "audio";
 }
 
 bool SupportedContentCapability(std::string_view capability) {
 	return capability == "content" || capability == "rules" ||
 		capability == "events" || capability == "timers" ||
-		capability == "audio" || capability == "object.spawn";
+		capability == "audio" || capability == "object.spawn" ||
+		capability == "effect.spawn";
 }
 
 bool ReadContentStringList(
@@ -1282,7 +1284,7 @@ bool GameData::LoadContentPacks(
 						);
 						return false;
 					}
-					if (category == TypeCategory::Object) {
+					if (IsScriptedTypeCategory(category)) {
 						const auto behavior_entry = fields.find("behavior");
 						if (behavior_entry != fields.end()) {
 							if (!behavior_entry->second.is_string() ||
@@ -1445,23 +1447,25 @@ bool GameData::LoadContentPacks(
 					if (category == TypeCategory::Effect) {
 						EffectDefinition effect;
 						effect.name = ShortModKey(record.name);
-						std::int64_t effect_id = 0;
-						std::string effect_error;
-						if (!ReadPackInteger(
-								fields,
-								"effect_id",
-								0,
-								255,
-								&effect_id,
-								&effect_error
-							)) {
-							add_warning(
-								"type pack " + pack_path.generic_string() + ": effect " +
-								effect.name + ": " + effect_error
-							);
-							return false;
+						if (fields.find("effect_id") != fields.end()) {
+							std::int64_t effect_id = 0;
+							std::string effect_error;
+							if (!ReadPackInteger(
+									fields,
+									"effect_id",
+									0,
+									255,
+									&effect_id,
+									&effect_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": effect " +
+									effect.name + ": " + effect_error
+								);
+								return false;
+							}
+							effect.effect_id = static_cast<int>(effect_id);
 						}
-						effect.effect_id = static_cast<int>(effect_id);
 						pack_effects.push_back(std::move(effect));
 					}
 					if (category == TypeCategory::World) {

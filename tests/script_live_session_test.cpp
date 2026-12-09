@@ -1040,7 +1040,8 @@ int main() {
 	Check(types_session.Initialize(&error), "initialize ext-types session", error);
 	Check(
 		types_session.ScriptedObjects() != nullptr,
-		"ext-types session creates the scripted runtime"
+		"ext-types session creates the scripted runtime",
+		types_session.LastScriptedError()
 	);
 	if (types_session.ScriptedObjects() != nullptr) {
 		Check(
@@ -1194,6 +1195,39 @@ int main() {
 			"live despawn applies"
 		);
 		Check(
+			types_session.ScriptedEffects() != nullptr,
+			"ext-types session creates the scripted effect runtime"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.spawn_effect('behaviorpack:spark', 4, 5, 6))",
+				"spawn effect command",
+				&error
+			),
+			"queue spawn effect",
+			error
+		);
+		Check(types_session.Tick(3, &error), "tick spawned effect", error);
+		Check(
+			types_session.ScriptedEffects()->Objects().Count() == 1 &&
+				types_session.ScriptedEffects()->Objects().Get(1) != nullptr,
+			"live effect spawn applies"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.despawn_effect(1))",
+				"despawn effect command",
+				&error
+			),
+			"queue despawn effect",
+			error
+		);
+		Check(types_session.Tick(4, &error), "tick despawned effect", error);
+		Check(
+			types_session.ScriptedEffects()->Objects().Count() == 0,
+			"live effect despawn applies"
+		);
+		Check(
 			types_session.Data().ModHasCapability("behaviorpack", "object.spawn"),
 			"spawn capability is recorded"
 		);
@@ -1210,7 +1244,7 @@ int main() {
 			"queue denied spawn",
 			error
 		);
-		Check(types_session.Tick(3, &error), "tick denied spawn", error);
+		Check(types_session.Tick(5, &error), "tick denied spawn", error);
 		Check(
 			types_session.ScriptedObjects()->Objects().Count() == 0,
 			"spawn without capability is rejected"
@@ -1221,6 +1255,27 @@ int main() {
 				types_session.CommandResults().back().error.find("object.spawn") !=
 					std::string::npos,
 			"spawn capability error"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.spawn_effect('deniedpack:spark', 0, 0, 0))",
+				"denied effect spawn command",
+				&error
+			),
+			"queue denied effect spawn",
+			error
+		);
+		Check(types_session.Tick(6, &error), "tick denied effect spawn", error);
+		Check(
+			types_session.ScriptedEffects()->Objects().Count() == 0,
+			"effect spawn without capability is rejected"
+		);
+		Check(
+			!types_session.CommandResults().empty() &&
+				!types_session.CommandResults().back().applied &&
+				types_session.CommandResults().back().error.find("effect.spawn") !=
+					std::string::npos,
+			"effect spawn capability error"
 		);
 	}
 	types_session.Shutdown();

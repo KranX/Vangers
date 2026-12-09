@@ -1,6 +1,8 @@
 #ifndef VANGERS_SCRIPT_BEHAVIOR_HOST_H
 #define VANGERS_SCRIPT_BEHAVIOR_HOST_H
 
+#include "type_registry.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -33,18 +35,20 @@ class BehaviorHost {
   public:
 	BehaviorHost(ScriptEngine &engine, ScriptHost &host);
 
-	// Registers one canonical object type such as "example:object/beacon".
+	// Registers one canonical scripted type such as "example:object/beacon".
 	// The module is loaded immediately so missing files or bad hook values fail
 	// at startup, not on the first tick.
 	bool Register(
 		std::string_view type,
 		std::string_view module,
-		std::string *error = nullptr
+		std::string *error = nullptr,
+		TypeCategory category = TypeCategory::Object
 	);
 
-	// Registers every sealed object record with a non-empty `behavior` module.
-	// Errors are reported per type without unloading previously registered
-	// behaviors. Returns the number registered.
+	// Registers every sealed scripted record (object/effect/sensor/engine/
+	// bullet/device) with a non-empty `behavior` module. Errors are reported per
+	// type without unloading previously registered behaviors. Returns the
+	// number registered.
 	std::size_t RegisterFromRegistry(
 		const TypeRegistry &registry,
 		std::string *error = nullptr

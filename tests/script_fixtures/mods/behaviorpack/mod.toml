@@ -1,4 +1,4 @@
 name = "behaviorpack"
 entry = "mods/behaviorpack/init.lua"
-capabilities = ["content", "object.spawn"]
+capabilities = ["content", "object.spawn", "effect.spawn"]
 content = ["content/types.toml"]

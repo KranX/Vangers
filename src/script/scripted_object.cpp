@@ -26,8 +26,12 @@ bool ValidName(std::string_view name) {
 
 } // namespace
 
-ScriptedObjectStore::ScriptedObjectStore(BehaviorHost &behaviors, std::size_t max_objects)
-	: behaviors_(behaviors), max_objects_(max_objects) {}
+ScriptedObjectStore::ScriptedObjectStore(
+	BehaviorHost &behaviors,
+	std::size_t max_objects,
+	TypeCategory category
+)
+	: behaviors_(behaviors), category_(category), max_objects_(max_objects) {}
 
 std::uint32_t ScriptedObjectStore::Spawn(
 	std::string_view type,
@@ -76,15 +80,15 @@ std::uint32_t ScriptedObjectStore::Spawn(
 			}
 			return 0;
 		}
-		if (registry_->Find(TypeCategory::Object, type) == nullptr) {
+		if (registry_->Find(category_, type) == nullptr) {
 			if (error != nullptr) {
-				*error = "unknown scripted object type: " + std::string(type);
+				*error = "unknown scripted type: " + std::string(type);
 			}
 			return 0;
 		}
 	}
 	const TypeRecord *record = registry_ != nullptr
-		? registry_->Find(TypeCategory::Object, type)
+		? registry_->Find(category_, type)
 		: nullptr;
 	const std::string canonical_type = record != nullptr ? record->name : std::string(type);
 	if (!behaviors_.Has(canonical_type)) {

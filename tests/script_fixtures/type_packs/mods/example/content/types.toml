@@ -6,6 +6,7 @@ driver = "scripted_static"
 [[effects]]
 name = "example:spark"
 effect_id = 5
+behavior = "example/spark"
 
 [[music]]
 name = "example:theme"

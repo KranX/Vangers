@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_SCRIPTED_OBJECT_H
 
 #include "behavior_host.h"
+#include "type_registry.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -22,16 +23,25 @@ struct ScriptedObject {
 	std::int64_t z = 0;
 };
 
-// Headless owner of scripted object instances. It validates spawn requests,
+// Headless owner of scripted instances (objects, effects and future driver
+// categories). It validates spawn requests,
 // allocates monotonic ids, invokes BehaviorHost hooks and keeps a deterministic
 // id order. C++ still owns collision, physics, rendering and persistence; this
 // store only proves the lifecycle contract before live integration.
 class ScriptedObjectStore {
   public:
-	explicit ScriptedObjectStore(BehaviorHost &behaviors, std::size_t max_objects = 256);
+	explicit ScriptedObjectStore(
+		BehaviorHost &behaviors,
+		std::size_t max_objects = 256,
+		TypeCategory category = TypeCategory::Object
+	);
 
-	// Optional sealed registry factory. When set, Spawn accepts only object
-	// types present in the registry.
+	TypeCategory Category() const noexcept {
+		return category_;
+	}
+
+	// Optional sealed registry factory. When set, Spawn accepts only types of
+	// this store's category present in the registry.
 	void SetRegistry(const TypeRegistry *registry) noexcept {
 		registry_ = registry;
 	}
@@ -74,6 +84,7 @@ class ScriptedObjectStore {
 
 	BehaviorHost &behaviors_;
 	const TypeRegistry *registry_ = nullptr;
+	TypeCategory category_ = TypeCategory::Object;
 	std::size_t max_objects_;
 	std::uint32_t next_id_ = 1;
 	std::vector<ScriptedObject> objects_;

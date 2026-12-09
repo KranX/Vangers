@@ -915,7 +915,9 @@ parallel work). The estimates are for planning, not a commitment.
 **Phase 5 - scripted effects/sensors/engines/items/bullets**
 
 - Add generic drivers and dispatcher `default` branches. Data-only `[[effects]]`
-  aliases now map sealed names to existing particle ids in the live sink.
+  aliases map sealed names to existing particle ids in the live sink, and a
+  category-aware scripted store runs effect spawn/tick/destroy hooks under
+  `effect.spawn`.
 - Keep base classes and numeric IDs unchanged.
 - Add Lua hook tests for trigger, door, projectile, device.
 - Gate: new behavior types work; base cases untouched.

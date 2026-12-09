@@ -71,9 +71,9 @@ content = ["content/types.toml"] # optional startup type packs
 ```
 
 `capabilities` defaults to the read-only set. The current host grants `content`,
-`rules`, `events`, `timers`, `audio` and `object.spawn`; `object.spawn` is
-required for a mod object type to be spawned by live commands. Content packs
-require the `content` capability.
+`rules`, `events`, `timers`, `audio`, `object.spawn` and `effect.spawn`;
+`object.spawn`/`effect.spawn` are required for a mod object/effect type to be
+spawned by live commands. Content packs require the `content` capability.
 
 Packs load in deterministic dependency order: a pack whose dependency is
 missing, disabled or failed is skipped with a warning, while unrelated packs
@@ -93,7 +93,8 @@ behavior = "example/beacon"
 
 [[effects]]
 name = "example:spark"
-effect_id = 5   # existing EFF_* particle effect id
+effect_id = 5              # existing EFF_* particle effect id; optional
+behavior = "example/spark" # optional spawn/tick/destroy hooks
 
 [[items]]
 name = "example:corn"
@@ -151,8 +152,10 @@ file in a live session. `[[sounds]]` entries add data-only `.wav` effects:
 `vangers.audio.play("example:beep")` resolves the name through the sealed
 catalog, loads the file once and plays it on the live effect sink, while legacy
 effect names keep their built-in playback. `[[effects]]` entries alias a name to
-an existing particle effect id; `vangers.effects.create("effect", "example:spark", ...)`
-resolves the alias in the live sink, and unknown names keep the explicit
+an existing particle effect id and may carry a behavior module;
+`vangers.effects.create("effect", "example:spark", ...)` resolves the alias in
+the live sink, while `vangers.game.command.spawn_effect` runs the spawn/tick/
+destroy hooks for the effect's lifetime. Unknown names keep the explicit
 `effect_id` path. `[[worlds]]` entries replace the size powers of an
 existing `worlds.prm` slot named by `replace`; adding an 11th world remains
 Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name

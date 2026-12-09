@@ -20,10 +20,16 @@ class ScriptHost;
 // rendering.
 class ScriptedObjectRuntime {
   public:
-	ScriptedObjectRuntime(ScriptEngine &engine, ScriptHost &host, GameData &data);
+	ScriptedObjectRuntime(
+		ScriptEngine &engine,
+		ScriptHost &host,
+		GameData &data,
+		TypeCategory category = TypeCategory::Object
+	);
 
-	// Requires a sealed type registry. Registers every object record with a
-	// non-empty behavior module and enables registry-backed spawning.
+	// Requires a sealed type registry. Registers every scripted record with a
+	// non-empty behavior module and enables registry-backed spawning for the
+	// configured category.
 	bool Initialize(std::string *error = nullptr);
 	bool IsInitialized() const noexcept {
 		return initialized_;

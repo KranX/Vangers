@@ -50,6 +50,8 @@ enum class LiveCommandType {
 	UniverseTravel,
 	SpawnObject,
 	DespawnObject,
+	SpawnEffect,
+	DespawnEffect,
 };
 
 struct LiveCommand {
@@ -283,6 +285,9 @@ class LiveScriptSession {
 	ScriptedObjectRuntime *ScriptedObjects() noexcept {
 		return scripted_runtime_.get();
 	}
+	ScriptedObjectRuntime *ScriptedEffects() noexcept {
+		return scripted_effects_.get();
+	}
 	const std::string &LastScriptedError() const noexcept {
 		return last_scripted_error_;
 	}
@@ -311,6 +316,7 @@ class LiveScriptSession {
 	std::unique_ptr<LuaGameplayHooks> hooks_;
 	std::unique_ptr<ScriptHost> host_;
 	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_effects_;
 	std::string last_scripted_error_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;

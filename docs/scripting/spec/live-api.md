@@ -396,12 +396,18 @@ local ok, err = vangers.game.command.universe_enter_town(actor_id, town)
 local ok, err = vangers.game.command.universe_travel(actor_id, world)
 local ok, err = vangers.game.command.spawn_object(type, x, y, z)
 local ok, err = vangers.game.command.despawn_object(id)
+local ok, err = vangers.game.command.spawn_effect(type, x, y, z)
+local ok, err = vangers.game.command.despawn_effect(id)
 ```
 
-`spawn_object`/`despawn_object` do not take an actor id; they are applied by
-the live scripted-object runtime after the type registry is sealed and its
-behavior module is registered. The next command result carries `id` for a
-successful spawn.
+The spawn/despawn commands do not take an actor id; they are applied by the
+live scripted runtimes after the type registry is sealed and the behavior
+module is registered. `spawn_object`/`despawn_object` use the object store and
+require `object.spawn`; `spawn_effect`/`despawn_effect` use the effect store and
+require `effect.spawn`. A scripted effect also plays its `[[effects]]`
+`effect_id` particle at the spawn position when a live effect sink is present.
+Scripted effects are transient and are not yet included in the saved live state.
+The next command result carries `id` for a successful spawn.
 
 All return either:
 

@@ -215,6 +215,20 @@ bool ParseTypeCategory(std::string_view text, TypeCategory *category) {
 	return false;
 }
 
+bool IsScriptedTypeCategory(TypeCategory category) {
+	switch (category) {
+	case TypeCategory::Object:
+	case TypeCategory::Effect:
+	case TypeCategory::Sensor:
+	case TypeCategory::Engine:
+	case TypeCategory::Bullet:
+	case TypeCategory::Device:
+		return true;
+	default:
+		return false;
+	}
+}
+
 bool TypeRegistry::ValidateName(
 	std::string_view canonical_name,
 	TypeCategory category,

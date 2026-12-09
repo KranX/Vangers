@@ -35,6 +35,9 @@ enum class TypeCategory {
 const char *TypeCategoryName(TypeCategory category);
 const char *TypeCategorySlug(TypeCategory category);
 bool ParseTypeCategory(std::string_view text, TypeCategory *category);
+// Categories whose records may carry a Lua behavior module and participate in
+// behavior-host registration.
+bool IsScriptedTypeCategory(TypeCategory category);
 
 struct TypeRecord {
 	TypeCategory category = TypeCategory::Object;

@@ -43,8 +43,8 @@ struct SoundDefinition {
 
 struct EffectDefinition {
 	std::string name;
-	// Existing particle effect id (EFF_* 0..255); no new renderer is added.
-	int effect_id = 0;
+	// Existing particle effect id (EFF_* 0..255); -1 means behavior-only.
+	int effect_id = -1;
 };
 
 struct MechDefinition {

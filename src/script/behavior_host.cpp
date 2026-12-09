@@ -41,7 +41,8 @@ BehaviorHost::BehaviorHost(ScriptEngine &engine, ScriptHost &host): engine_(engi
 bool BehaviorHost::Register(
 	std::string_view type,
 	std::string_view module,
-	std::string *error
+	std::string *error,
+	TypeCategory category
 ) {
 	if (type.empty() || type.size() > 96) {
 		if (error != nullptr) {
@@ -49,7 +50,7 @@ bool BehaviorHost::Register(
 		}
 		return false;
 	}
-	if (!TypeRegistry::ValidateName(type, TypeCategory::Object, error)) {
+	if (!TypeRegistry::ValidateName(type, category, error)) {
 		return false;
 	}
 	if (module.empty() || module.size() > 96) {
@@ -119,15 +120,30 @@ std::size_t BehaviorHost::RegisterFromRegistry(
 	}
 	std::size_t registered = 0;
 	std::string first_error;
-	for (const TypeRecord &record : registry.List(TypeCategory::Object)) {
-		if (record.behavior.empty() || Has(record.name)) {
-			continue;
-		}
-		std::string register_error;
-		if (Register(record.name, record.behavior, &register_error)) {
-			++registered;
-		} else if (first_error.empty()) {
-			first_error = register_error;
+	static const TypeCategory categories[] = {
+		TypeCategory::Object,
+		TypeCategory::Effect,
+		TypeCategory::Sensor,
+		TypeCategory::Engine,
+		TypeCategory::Bullet,
+		TypeCategory::Device,
+	};
+	for (TypeCategory category : categories) {
+		for (const TypeRecord &record : registry.List(category)) {
+			if (record.behavior.empty() || Has(record.name)) {
+				continue;
+			}
+			std::string register_error;
+			if (Register(
+					record.name,
+					record.behavior,
+					&register_error,
+					record.category
+				)) {
+				++registered;
+			} else if (first_error.empty()) {
+				first_error = register_error;
+			}
 		}
 	}
 	if (!first_error.empty() && error != nullptr) {
