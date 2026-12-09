@@ -210,6 +210,7 @@ jobs:
           cp -a scripts artifacts/bin/scripts
 
           for exe in artifacts/bin/*; do
+            [ -f "$exe" ] || continue
             ldd "$exe" | awk '/=>/ { if ($3 ~ /^\//) print $3; next } $1 ~ /^\// { print $1 }'
           done | sort -u | while read -r lib; do
             [ -f "$lib" ] || continue
