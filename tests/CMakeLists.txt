@@ -535,6 +535,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_types COMMAND script_types_test)
 
+ADD_EXECUTABLE(script_behavior_test
+	script_behavior_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(script_behavior_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_COMPILE_DEFINITIONS(script_behavior_test PRIVATE
+	TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+)
+
+TARGET_LINK_LIBRARIES(script_behavior_test PRIVATE
+	vangers_script
+)
+
+ADD_TEST(NAME script_behavior COMMAND script_behavior_test)
+
 	ADD_EXECUTABLE(script_rule_shadow_test
 		script_rule_shadow_test.cpp
 	)

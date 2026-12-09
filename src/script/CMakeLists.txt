@@ -1,4 +1,5 @@
 ADD_LIBRARY(vangers_script STATIC
+	behavior_host.cpp
 	entity_handle.cpp
 	game_data.cpp
 	gameplay_hooks.cpp

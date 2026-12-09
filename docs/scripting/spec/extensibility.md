@@ -1,20 +1,23 @@
 # Extensible entity types: implementation plan
 
-Status: **Phase 1 implemented; Phase 2 implemented; Phase 3 partial**. `TypeRegistry`,
-the base catalog (items, mechs, worlds, towns, passages, bunches, music) and
-read-only `vangers.types` are implemented behind `--ext-types=on`. C++ TOML
-content packs under `mods/<name>/mod.toml` register startup types with
-dependency ordering, `capabilities` validation, per-pack rollback and warnings;
-Lua `vangers.content.register` can add type sections through
-`vangers.types.register` before sealing. A deterministic mutation smoke test
-covers malformed packs; full hardening fuzzing belongs to `EXT-11`.
+Status: **Phase 1-2 implemented; Phase 3-4 partial**. `TypeRegistry`, the base
+catalog (items, mechs, worlds, towns, passages, bunches, music) and read-only
+`vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
+under `mods/<name>/mod.toml` register startup types with dependency ordering,
+`capabilities` validation, per-pack rollback and warnings; Lua
+`vangers.content.register` can add type sections through `vangers.types.register`
+before sealing. A deterministic mutation smoke test covers malformed packs;
+full hardening fuzzing belongs to `EXT-11`.
 
-Phase 3 has started: data-only items are appended to the live `uvsItemTable`
-after the legacy base load, main/raffa mechs are inserted before shop
-distribution with an existing model, and the base music catalog plus
+Phase 3 has started: data-only items and main/raffa mechs are applied to the
+live `uvs` tables with an existing model, and the base music catalog plus
 `[[music]]` files and `vangers.audio.play_music` are wired to the live audio
-sink. World/town/sound live adaptation, constructor mechs and scripted
-drivers/behavior hooks remain proposed. See
+sink. World/town/sound live adaptation and constructor mechs remain.
+
+Phase 4 has started headless: `BehaviorHost` registers behavior modules for
+canonical object types and invokes bounded `spawn`/`tick`/`touch`/`destroy`
+hooks with isolated Lua errors. `ScriptedObject`, factory registration, live
+spawn/despawn and save hooks remain proposed. See
 [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
@@ -893,7 +896,7 @@ parallel work). The estimates are for planning, not a commitment.
 
 **Phase 4 - scripted object core**
 
-- Add `BehaviorHost`.
+- Add `BehaviorHost`. Headless hook registry implemented.
 - Add `ScriptedObject` (static/ground) and factory registration.
 - Add spawn/despawn commands and `object.spawn` capability.
 - Add save/load and behavior error isolation.
