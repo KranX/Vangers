@@ -1,3 +1,36 @@
 [[objects]]
 name = "behaviorpack:beacon"
 behavior = "behaviors/test_behavior"
+
+[[items]]
+name = "behaviorpack:corn"
+type = 600
+status = 5
+size = 1
+count = 2
+
+[[mechs]]
+name = "behaviorpack:runner"
+model = "OxidizeMonk"
+type = 1
+category = 0
+
+[[music]]
+name = "behaviorpack:theme"
+file = "resource/music/behavior.ogg"
+
+[[sounds]]
+name = "behaviorpack:beep"
+file = "resource/sound/behavior.wav"
+
+[[worlds]]
+name = "behaviorpack:testworld"
+replace = "TestWorld"
+x_power = 4
+y_power = 5
+
+[[towns]]
+name = "behaviorpack:capital"
+replace = "TestTown"
+x = 5
+y = 6

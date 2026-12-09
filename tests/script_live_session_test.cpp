@@ -1053,6 +1053,42 @@ int main() {
 			),
 			"live scripted behavior is registered from the pack"
 		);
+		const std::vector<vangers::script::ItemDefinition> pack_items =
+			types_session.Data().ModItems();
+		Check(
+			pack_items.size() == 1 && pack_items[0].name == "behaviorpack:corn",
+			"live pack item is defined"
+		);
+		const std::vector<vangers::script::MechDefinition> pack_mechs =
+			types_session.Data().ModMechs();
+		Check(
+			pack_mechs.size() == 1 && pack_mechs[0].name == "behaviorpack:runner",
+			"live pack mech is defined"
+		);
+		const std::vector<vangers::script::WorldDefinition> pack_worlds =
+			types_session.Data().ModWorlds();
+		Check(
+			pack_worlds.size() == 1 && pack_worlds[0].name == "TestWorld" &&
+				pack_worlds[0].x_power == 4,
+			"live pack world replacement is defined"
+		);
+		const std::vector<vangers::script::TownDefinition> pack_towns =
+			types_session.Data().ModTowns();
+		Check(
+			pack_towns.size() == 1 && pack_towns[0].name == "TestTown" &&
+				pack_towns[0].x == 5,
+			"live pack town replacement is defined"
+		);
+		Check(
+			types_session.Data().FindSound("behaviorpack:beep") != nullptr &&
+				types_session.Data().FindSound("behaviorpack:beep")->file ==
+					"resource/sound/behavior.wav",
+			"live pack sound is defined"
+		);
+		Check(
+			types_session.Data().FindMusic("behaviorpack:theme") != nullptr,
+			"live pack music is defined"
+		);
 		Check(
 			types_session.Engine().LoadString(
 				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",
