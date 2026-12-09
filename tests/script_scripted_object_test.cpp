@@ -151,6 +151,21 @@ int main() {
 		"object limit is enforced"
 	);
 
+	const std::string snapshot = objects.Save();
+	ScriptedObjectStore restored(behaviors, 5);
+	Check(restored.Load(snapshot, &error), "load scripted object snapshot", error);
+	Check(restored.Count() == objects.Count(), "snapshot object count");
+	Check(restored.Get(2) != nullptr, "snapshot keeps ids");
+	Check(restored.Save() == snapshot, "snapshot round-trip");
+	error.clear();
+	Check(!restored.Load("VSO1\nbad", &error), "malformed snapshot fails");
+	Check(restored.Count() == objects.Count(), "failed load keeps the store");
+	error.clear();
+	Check(
+		!restored.Load("VSO1\n1\tmissing:object/x\tX\t0\t0\t0\n", &error),
+		"unknown snapshot type fails"
+	);
+
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

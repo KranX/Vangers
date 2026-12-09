@@ -18,9 +18,10 @@ Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types from sealed `TypeRecord.behavior` metadata and invokes
 bounded `spawn`/`tick`/`touch`/`destroy` hooks with isolated Lua errors.
 `ScriptedObjectStore` owns scripted instances, assigns monotonic ids, enforces
-limits, validates types against the sealed registry and rolls back failed
-spawns. C++ `ScriptedObject`/factory, live spawn/despawn and save hooks remain
-proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
+limits, validates types against the sealed registry, rolls back failed
+spawns and saves/loads a transactional `VSO1` snapshot. C++ `ScriptedObject`/
+factory, live spawn/despawn and live save hooks remain proposed. See
+[ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without

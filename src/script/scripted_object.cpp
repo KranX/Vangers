@@ -3,6 +3,8 @@
 #include "type_registry.h"
 
 #include <algorithm>
+#include <charconv>
+#include <sstream>
 
 namespace vangers::script {
 namespace {
@@ -16,7 +18,10 @@ bool ValidCoordinate(std::int64_t value) {
 
 bool ValidName(std::string_view name) {
 	return !name.empty() && name.size() <= 96 &&
-		name.find('\0') == std::string_view::npos;
+		name.find('\0') == std::string_view::npos &&
+		name.find('\t') == std::string_view::npos &&
+		name.find('\r') == std::string_view::npos &&
+		name.find('\n') == std::string_view::npos;
 }
 
 } // namespace
@@ -35,6 +40,14 @@ std::uint32_t ScriptedObjectStore::Spawn(
 	if (type.empty() || type.size() > 96) {
 		if (error != nullptr) {
 			*error = "scripted object type must be 1..96 bytes";
+		}
+		return 0;
+	}
+	if (type.find('\t') != std::string_view::npos ||
+		type.find('\r') != std::string_view::npos ||
+		type.find('\n') != std::string_view::npos) {
+		if (error != nullptr) {
+			*error = "scripted object type contains unsupported characters";
 		}
 		return 0;
 	}
@@ -169,6 +182,127 @@ const ScriptedObject *ScriptedObjectStore::Get(std::uint32_t id) const {
 
 std::vector<ScriptedObject> ScriptedObjectStore::Objects() const {
 	return objects_;
+}
+
+std::string ScriptedObjectStore::Save() const {
+	std::string result = "VSO1\n";
+	for (const ScriptedObject &object : objects_) {
+		result += std::to_string(object.id);
+		result += '\t';
+		result += object.type;
+		result += '\t';
+		result += object.name;
+		result += '\t';
+		result += std::to_string(object.x);
+		result += '\t';
+		result += std::to_string(object.y);
+		result += '\t';
+		result += std::to_string(object.z);
+		result += '\n';
+	}
+	return result;
+}
+
+bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
+	std::istringstream input{std::string(blob)};
+	std::string line;
+	if (!std::getline(input, line) || line != "VSO1") {
+		if (error != nullptr) {
+			*error = "invalid scripted object snapshot header";
+		}
+		return false;
+	}
+	std::vector<ScriptedObject> next;
+	std::uint32_t max_id = 0;
+	while (std::getline(input, line)) {
+		if (!line.empty() && line.back() == '\r') {
+			line.pop_back();
+		}
+		if (line.empty()) {
+			continue;
+		}
+		std::vector<std::string> fields;
+		std::size_t start = 0;
+		while (true) {
+			const std::size_t tab = line.find('\t', start);
+			fields.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+			if (tab == std::string::npos) {
+				break;
+			}
+			start = tab + 1;
+		}
+		if (fields.size() != 6) {
+			if (error != nullptr) {
+				*error = "invalid scripted object snapshot row";
+			}
+			return false;
+		}
+		std::uint32_t id = 0;
+		std::int64_t x = 0;
+		std::int64_t y = 0;
+		std::int64_t z = 0;
+		const auto parse_id = std::from_chars(fields[0].data(), fields[0].data() + fields[0].size(), id);
+		const auto parse_x = std::from_chars(fields[3].data(), fields[3].data() + fields[3].size(), x);
+		const auto parse_y = std::from_chars(fields[4].data(), fields[4].data() + fields[4].size(), y);
+		const auto parse_z = std::from_chars(fields[5].data(), fields[5].data() + fields[5].size(), z);
+		bool duplicate = false;
+		for (const ScriptedObject &existing : next) {
+			if (existing.id == id) {
+				duplicate = true;
+				break;
+			}
+		}
+		if (parse_id.ec != std::errc() || parse_id.ptr != fields[0].data() + fields[0].size() ||
+			parse_x.ec != std::errc() || parse_x.ptr != fields[3].data() + fields[3].size() ||
+			parse_y.ec != std::errc() || parse_y.ptr != fields[4].data() + fields[4].size() ||
+			parse_z.ec != std::errc() || parse_z.ptr != fields[5].data() + fields[5].size() ||
+			id == 0 || duplicate || !ValidName(fields[1]) || !ValidName(fields[2]) ||
+			!ValidCoordinate(x) || !ValidCoordinate(y) || !ValidCoordinate(z)) {
+			if (error != nullptr) {
+				*error = "invalid scripted object snapshot row";
+			}
+			return false;
+		}
+		if (next.size() >= max_objects_) {
+			if (error != nullptr) {
+				*error = "scripted object snapshot exceeds the object limit";
+			}
+			return false;
+		}
+		if (registry_ != nullptr &&
+			(!registry_->IsSealed() ||
+			 registry_->Find(TypeCategory::Object, fields[1]) == nullptr)) {
+			if (error != nullptr) {
+				*error = "unknown scripted object type: " + fields[1];
+			}
+			return false;
+		}
+		if (!behaviors_.Has(fields[1])) {
+			if (error != nullptr) {
+				*error = "unknown scripted object type: " + fields[1];
+			}
+			return false;
+		}
+		ScriptedObject object;
+		object.id = id;
+		object.type = fields[1];
+		object.name = fields[2];
+		object.x = x;
+		object.y = y;
+		object.z = z;
+		std::string hook_error;
+		if (!behaviors_.Spawn(MakeContext(object, 0), &hook_error)) {
+			if (error != nullptr) {
+				*error = "scripted object snapshot spawn failed: " + hook_error;
+			}
+			return false;
+		}
+		max_id = std::max(max_id, id);
+		next.push_back(std::move(object));
+	}
+	objects_ = std::move(next);
+	next_id_ = max_id == 0 ? 1 : (max_id >= kMaxId ? 0 : max_id + 1);
+	return true;
 }
 
 ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) {

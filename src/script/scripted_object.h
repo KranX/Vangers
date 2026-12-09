@@ -62,6 +62,11 @@ class ScriptedObjectStore {
 		return objects_.size();
 	}
 
+	// Deterministic line-based snapshot ("VSO1"). Load is transactional: a
+	// malformed blob or failed spawn hook leaves the current store unchanged.
+	std::string Save() const;
+	bool Load(std::string_view blob, std::string *error = nullptr);
+
   private:
 	ScriptedObject *Find(std::uint32_t id);
 	const ScriptedObject *Find(std::uint32_t id) const;
