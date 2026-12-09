@@ -36,6 +36,7 @@ struct TabutaskState {
 	int luck = 0;
 	int param = 0;
 	int world = -1;
+	// Item counters; the bridge publishes at most the first four entries.
 	std::vector<int> real_counts;
 	std::vector<int> required_counts;
 };
@@ -46,7 +47,6 @@ struct TabutaskEvent {
 	// Resolve/erase/cycle outcome: 1 good, -1 bad, 0 none.
 	int resolution = 0;
 };
-
 // Lua notification and completion-condition registry for the legacy tabutask
 // driver. Pack scripts register handlers on `vangers.tabutask`; the bridge
 // snapshots legacy tasks and dispatches bounded, isolated calls. C++ keeps the
