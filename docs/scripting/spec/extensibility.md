@@ -16,9 +16,10 @@ sink. World/town/sound live adaptation and constructor mechs remain.
 
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types and invokes bounded `spawn`/`tick`/`touch`/`destroy`
-hooks with isolated Lua errors. `ScriptedObject`, factory registration, live
-spawn/despawn and save hooks remain proposed. See
-[ADR 0004](../../adr/0004-extensible-type-registry.md).
+hooks with isolated Lua errors. `ScriptedObjectStore` owns scripted instances,
+assigns monotonic ids, enforces limits and rolls back failed spawns. C++
+`ScriptedObject`/factory registration, live spawn/despawn and save hooks remain
+proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without

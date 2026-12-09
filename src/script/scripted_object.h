@@ -1,0 +1,70 @@
+#ifndef VANGERS_SCRIPT_SCRIPTED_OBJECT_H
+#define VANGERS_SCRIPT_SCRIPTED_OBJECT_H
+
+#include "behavior_host.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vangers::script {
+
+struct ScriptedObject {
+	std::uint32_t id = 0;
+	std::string type;
+	std::string name;
+	std::int64_t x = 0;
+	std::int64_t y = 0;
+	std::int64_t z = 0;
+};
+
+// Headless owner of scripted object instances. It validates spawn requests,
+// allocates monotonic ids, invokes BehaviorHost hooks and keeps a deterministic
+// id order. C++ still owns collision, physics, rendering and persistence; this
+// store only proves the lifecycle contract before live integration.
+class ScriptedObjectStore {
+  public:
+	explicit ScriptedObjectStore(BehaviorHost &behaviors, std::size_t max_objects = 256);
+
+	// Returns 0 on failure. A failed spawn hook leaves no instance behind.
+	std::uint32_t Spawn(
+		std::string_view type,
+		std::string_view name,
+		std::int64_t x,
+		std::int64_t y,
+		std::int64_t z,
+		std::string *error = nullptr
+	);
+	// Returns false for an unknown id. A destroy-hook error is reported, but the
+	// instance is still removed so a broken behavior cannot leak it.
+	bool Despawn(std::uint32_t id, std::string *error = nullptr);
+
+	bool Tick(std::uint64_t tick, std::string *error = nullptr);
+	bool Touch(
+		std::uint32_t id,
+		const ScriptedObject &other,
+		std::string *error = nullptr
+	);
+
+	const ScriptedObject *Get(std::uint32_t id) const;
+	std::vector<ScriptedObject> Objects() const;
+	std::size_t Count() const noexcept {
+		return objects_.size();
+	}
+
+  private:
+	ScriptedObject *Find(std::uint32_t id);
+	const ScriptedObject *Find(std::uint32_t id) const;
+	static BehaviorContext MakeContext(const ScriptedObject &object, std::uint64_t tick);
+
+	BehaviorHost &behaviors_;
+	std::size_t max_objects_;
+	std::uint32_t next_id_ = 1;
+	std::vector<ScriptedObject> objects_;
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_SCRIPTED_OBJECT_H
