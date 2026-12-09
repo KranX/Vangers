@@ -1213,6 +1213,34 @@ int main() {
 		tampered_types.Shutdown();
 		error.clear();
 
+		std::string pack_tampered = saved_state;
+		const std::size_t pack_header = pack_tampered.rfind("VSH1");
+		// Header layout: magic(4), version(4), sim(8), content(8), count(4),
+		// first pack name length(4), then the name bytes.
+		if (pack_header != std::string::npos &&
+			pack_header + 33 <= pack_tampered.size()) {
+			pack_tampered[pack_header + 32] ^= 0x01;
+		}
+		LiveScriptSession pack_mismatch(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		pack_mismatch.SetExtTypesEnabled(true);
+		Check(
+			pack_mismatch.Initialize(&error),
+			"initialize pack-mismatch session",
+			error
+		);
+		error.clear();
+		Check(
+			!pack_mismatch.LoadScriptState(pack_tampered, &error),
+			"unknown content pack is rejected"
+		);
+		Check(
+			error.find("content packs") != std::string::npos,
+			"unknown content pack reports a pack mismatch",
+			error
+		);
+		pack_mismatch.Shutdown();
+		error.clear();
+
 		LiveScriptSession restored_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		restored_types.SetExtTypesEnabled(true);
 		Check(
