@@ -236,6 +236,11 @@ bool SafeRelativeContentPath(const std::string &text) {
 	if (text.empty()) {
 		return false;
 	}
+	if (text.find('\0') != std::string::npos ||
+		text.find('\\') != std::string::npos ||
+		text.find(':') != std::string::npos) {
+		return false;
+	}
 	const std::filesystem::path path(text);
 	if (path.is_absolute() || path.has_root_name() || path.has_root_directory()) {
 		return false;

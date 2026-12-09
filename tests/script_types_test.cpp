@@ -717,6 +717,13 @@ int main() {
 					   << index << "\"\n";
 			}
 		}
+		{
+			write_limits_manifest(
+				"unsafe_path",
+				"capabilities = [\"content\"]\n"
+				"content = [\"content\\\\types.toml\"]\n"
+			);
+		}
 
 		GameData limited;
 		std::string limit_error;
@@ -743,6 +750,7 @@ int main() {
 		Check(has_limit_warning("content file is too large"), "oversized content is skipped", limit_details);
 		Check(has_limit_warning("content list is too long"), "long content list is skipped", limit_details);
 		Check(has_limit_warning("too many definitions"), "definition cap is enforced", limit_details);
+		Check(has_limit_warning("unsafe content path"), "unsafe content path is skipped", limit_details);
 		Check(limited.ModItems().empty(), "limited packs add no items");
 		Check(limited.ModMechs().empty(), "limited packs add no mechs");
 		Check(
