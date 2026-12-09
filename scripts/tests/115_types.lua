@@ -38,7 +38,10 @@ test("types expose stable hashes and read-only records", function()
 	expect_number(types.content_hash())
 	expect_true(types.sim_hash() ~= 0)
 	expect_true(types.content_hash() ~= 0)
-	expect_equal(#types.categories(), 16)
+	expect_equal(#types.categories(), 17)
+
+	local model = types.get("model", "Bug")
+	expect_equal(model.legacy_id, 0)
 
 	local gun = types.get("item", "TEST_GUN")
 	local ok = pcall(function()
