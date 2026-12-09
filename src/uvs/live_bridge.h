@@ -52,6 +52,10 @@ bool uvsLiveApplyTownDefinitions();
 // Adds pack passages between existing worlds before the per-world passage
 // arrays are linked. No-op without a live session or mod passages.
 bool uvsLiveApplyPassageDefinitions();
+// Rejects a type-aware save before the legacy world/vanger tables are mutated.
+// Saves without the footer (legacy or ext-off) are accepted here; their live
+// state is still checked by uvsLiveScriptingLoad. No-op without a live session.
+bool uvsLivePreflightSave(XStream &stream, std::string *error = nullptr);
 // Queues one legacy tabutask lifecycle notification for the next live script
 // tick. kind is one of the UVS_LIVE_TABUTASK_* values; resolution is 1 good,
 // -1 bad and 0 none. No-op without a live session.

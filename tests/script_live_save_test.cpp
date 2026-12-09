@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -99,6 +100,62 @@ int main() {
 			&error
 		),
 		"oversized encode fails"
+	);
+
+	// Type-aware footer: appended after the VLS1 blob and stripped before
+	// decoding; legacy blobs have no footer.
+	std::vector<std::string> packs{"alpha", "beta"};
+	LiveSaveFooter footer;
+	footer.sim_hash = 0x1122334455667788ull;
+	footer.content_hash = 0x99aabbccddeeff00ull;
+	footer.pack_count = static_cast<std::uint32_t>(packs.size());
+	footer.pack_hash = PackListHash(packs);
+	std::string footer_data;
+	error.clear();
+	Check(AppendLiveSaveFooter(footer, &footer_data, &error), "append footer", error);
+	Check(footer_data.size() == kLiveSaveFooterSize, "footer size");
+	Check(footer_data.compare(0, 4, "VSP1") == 0, "footer magic");
+
+	std::string with_footer = blob + footer_data;
+	bool present = false;
+	LiveSaveFooter read_footer;
+	error.clear();
+	Check(
+		ReadLiveSaveFooter(with_footer, &read_footer, &present, &error),
+		"read footer",
+		error
+	);
+	Check(present, "footer is detected");
+	Check(read_footer.sim_hash == footer.sim_hash, "footer sim hash");
+	Check(read_footer.content_hash == footer.content_hash, "footer content hash");
+	Check(read_footer.pack_count == footer.pack_count, "footer pack count");
+	Check(read_footer.pack_hash == footer.pack_hash, "footer pack hash");
+
+	present = true;
+	Check(
+		ReadLiveSaveFooter(blob, &read_footer, &present, &error),
+		"read legacy blob",
+		error
+	);
+	Check(!present, "legacy blob has no footer");
+
+	std::string bad_version = footer_data;
+	bad_version[4] = 2;
+	error.clear();
+	Check(
+		!ReadLiveSaveFooter(bad_version, &read_footer, &present, &error),
+		"footer version is validated"
+	);
+	Check(
+		error.find("unsupported") != std::string::npos,
+		"footer version message",
+		error
+	);
+
+	std::vector<std::string> reordered{"beta", "alpha"};
+	Check(
+		PackListHash(reordered) != PackListHash(packs),
+		"pack hash is order sensitive"
 	);
 
 	return failures == 0 ? 0 : 1;

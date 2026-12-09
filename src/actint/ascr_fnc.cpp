@@ -5793,6 +5793,13 @@ void acsLoadData(void) {
 		time_len = (len >> 16) & 0xFF;
 		len &= 0xFF;
 		fh.seek(len + sizeof(int) + time_len, XS_BEG);
+#ifdef VANGERS_SCRIPTING
+		std::string preflight_error;
+		if (!uvsLivePreflightSave(fh, &preflight_error)) {
+			ErrH.Abort(preflight_error.c_str());
+			return;
+		}
+#endif
 		uniVangLoad(fh);
 
 		aciLoadUVSList(fh, &GItem, 1);

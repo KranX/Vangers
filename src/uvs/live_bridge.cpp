@@ -1386,6 +1386,85 @@ void uvsLiveScriptingSave(XStream &stream) {
 		return;
 	}
 	stream.write(blob.data(), static_cast<unsigned long>(blob.size()));
+
+	// Type-aware saves carry a fixed footer so the full-game loader can reject
+	// a different catalog or pack set before uniVangLoad mutates the tables.
+	if (session->Data().Types().IsSealed()) {
+		vangers::script::LiveSaveFooter footer;
+		footer.sim_hash = session->Data().Types().SimHash();
+		footer.content_hash = session->Data().Types().ContentHash();
+		const std::vector<std::string> &packs = session->Data().LoadedContentPacks();
+		footer.pack_count = static_cast<std::uint32_t>(packs.size());
+		footer.pack_hash = vangers::script::PackListHash(packs);
+		std::string footer_data;
+		if (!vangers::script::AppendLiveSaveFooter(footer, &footer_data, &error)) {
+			std::cerr << "live scripting save footer failed: " << error << '\n';
+			return;
+		}
+		stream.write(
+			footer_data.data(),
+			static_cast<unsigned long>(footer_data.size())
+		);
+	}
+}
+
+bool uvsLivePreflightSave(XStream &stream, std::string *error) {
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (session == nullptr || !session->IsInitialized()) {
+		return true;
+	}
+	const long size = stream.size();
+	if (size < static_cast<long>(vangers::script::kLiveSaveFooterSize)) {
+		return true;
+	}
+	const long position = stream.tell();
+	stream.seek(size - static_cast<long>(vangers::script::kLiveSaveFooterSize), XS_BEG);
+	std::string footer_data(vangers::script::kLiveSaveFooterSize, '\0');
+	const unsigned long read = stream.read(
+		footer_data.data(),
+		static_cast<unsigned long>(footer_data.size())
+	);
+	stream.seek(position, XS_BEG);
+	if (read != footer_data.size()) {
+		return true;
+	}
+
+	bool present = false;
+	vangers::script::LiveSaveFooter footer;
+	std::string read_error;
+	if (!vangers::script::ReadLiveSaveFooter(
+			footer_data,
+			&footer,
+			&present,
+			&read_error
+		)) {
+		if (error != nullptr) {
+			*error = read_error;
+		}
+		return false;
+	}
+	if (!present) {
+		return true;
+	}
+	if (!session->Data().Types().IsSealed()) {
+		if (error != nullptr) {
+			*error = "save requires --ext-types=on";
+		}
+		return false;
+	}
+	const std::vector<std::string> &packs = session->Data().LoadedContentPacks();
+	if (footer.sim_hash != session->Data().Types().SimHash() ||
+		footer.content_hash != session->Data().Types().ContentHash() ||
+		footer.pack_count != packs.size() ||
+		footer.pack_hash != vangers::script::PackListHash(packs)) {
+		if (error != nullptr) {
+			*error = "save type catalog or content packs do not match";
+		}
+		return false;
+	}
+	return true;
 }
 
 void uvsLiveScriptingLoad(XStream &stream) {
@@ -1398,7 +1477,8 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	const long remaining = stream.size() - stream.tell();
 	if (remaining <= 0 ||
 		remaining > static_cast<long>(
-						vangers::script::kMaxLiveSaveState + 12
+						vangers::script::kMaxLiveSaveState + 12 +
+						vangers::script::kLiveSaveFooterSize
 					)) {
 		return;
 	}
@@ -1406,6 +1486,22 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	if (stream.read(blob.data(), static_cast<unsigned long>(blob.size())) !=
 		static_cast<unsigned long>(blob.size())) {
 		return;
+	}
+
+	bool has_footer = false;
+	vangers::script::LiveSaveFooter footer;
+	std::string footer_error;
+	if (!vangers::script::ReadLiveSaveFooter(
+			blob,
+			&footer,
+			&has_footer,
+			&footer_error
+		)) {
+		std::cerr << "live scripting save footer failed: " << footer_error << '\n';
+		return;
+	}
+	if (has_footer) {
+		blob.resize(blob.size() - vangers::script::kLiveSaveFooterSize);
 	}
 
 	std::string state;
