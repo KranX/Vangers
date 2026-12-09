@@ -33,6 +33,9 @@ extern uvsVanger *Gamer;
 extern uvsElement *ETail;
 extern uvsTabuTaskType **TabuTable;
 extern int MAX_TABUTASK;
+extern listElem *EscaveTail;
+extern listElem *SpotTail;
+extern listElem *TabuTaskTypeTail;
 extern int __internal_argc;
 extern char **__internal_argv;
 int ActInt_to_Item(int type);
@@ -1248,6 +1251,49 @@ bool uvsLiveApplyPassageDefinitions() {
 	}
 	for (const std::string &warning : warnings) {
 		std::cerr << "live content passage skipped: " << warning << '\n';
+	}
+	return true;
+}
+
+bool uvsLiveApplyTabutaskDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::TabutaskOfferDefinition> offers =
+		session->Data().ModTabutaskOffers();
+	if (offers.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveTabutaskOfferDefinition> definitions;
+	definitions.reserve(offers.size());
+	for (const vangers::script::TabutaskOfferDefinition &offer : offers) {
+		vangers::uvs::LiveTabutaskOfferDefinition definition;
+		definition.name = offer.name;
+		definition.town = offer.town;
+		definition.world = offer.world;
+		definition.target = offer.target;
+		definition.target_town = offer.target_town;
+		definition.work = offer.work;
+		definition.race_mech = offer.race_mech;
+		definition.cash = offer.cash;
+		definition.luck = offer.luck;
+		definition.cycle = offer.cycle;
+		definition.priority = offer.priority;
+		definition.param = offer.param;
+		definition.race_start = offer.race_start;
+		definition.items = offer.items;
+		definition.counts = offer.counts;
+		definition.flags = offer.flags;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyTabutaskDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live tabutask definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content tabutask skipped: " << warning << '\n';
 	}
 	return true;
 }

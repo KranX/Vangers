@@ -181,6 +181,17 @@ name = "example:capital"
 replace = "Podish"    # existing escave/spot; position only
 x = 1500
 y = 15879
+
+[[tabutasks]]
+name = "example:visit"
+town = "Podish"       # must be the last tabutask.prm task town
+target = "escave"
+target_town = "Podish"
+work = "go_out"
+cash = 300
+luck = 5
+cycle = 60
+priority = 1
 ```
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
@@ -214,7 +225,12 @@ the linked town arrays afterwards, so base indices and the legacy fallback stay
 unchanged. A world replacement that would make an existing town fall outside
 the new bounds is rejected as a pack error. `[[passages]]` entries add a
 passage between two existing worlds before the per-world passage arrays are
-linked; the source position must be inside the `from` world.
+linked; the source position must be inside the `from` world. `[[tabutasks]]`
+entries add concrete task offers with town, target, work, item/flag counts,
+cash/luck/cycle and priority fields. Offers are appended to the last base
+`tabutask.prm` town group before `TabuTable` is built, so base task ids never
+move; offers for other towns are currently skipped with a warning. Task items
+must exist in the base item table at pack-load time.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

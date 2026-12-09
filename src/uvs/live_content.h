@@ -111,6 +111,33 @@ struct LivePassageDefinition {
 	int y = 0;
 };
 
+struct LiveTabutaskOfferDefinition {
+	std::string name;
+	std::string town;
+	std::string world;
+	std::string target;
+	std::string target_town;
+	std::string work;
+	std::string race_mech;
+	int cash = 0;
+	int luck = 0;
+	int cycle = 0;
+	int priority = 0;
+	int param = 0;
+	int race_start = 0;
+	std::vector<std::string> items;
+	std::vector<int> counts;
+	std::vector<int> flags;
+};
+
+// Appends pack task offers to the last base tabutask town group. Base task ids
+// never move. Only the last group can receive offers for now.
+bool ApplyTabutaskDefinitions(
+	const std::vector<LiveTabutaskOfferDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
 // Adds passages between already loaded worlds before the per-world passage
 // arrays are linked. Existing passages are untouched.
 bool ApplyPassageDefinitions(

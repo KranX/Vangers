@@ -1000,6 +1000,79 @@ bool ReadContentStringList(
 	return true;
 }
 
+bool ReadPackString(
+	const toml::table &fields,
+	const char *field,
+	std::string *value,
+	std::string *error
+) {
+	const auto entry = fields.find(field);
+	if (entry == fields.end() || !entry->second.is_string() ||
+		entry->second.as_string().empty()) {
+		*error = std::string(field) + " must be a non-empty string";
+		return false;
+	}
+	*value = entry->second.as_string();
+	if (value->size() > 96 || value->find('\0') != std::string::npos) {
+		*error = std::string(field) + " is too long or contains NUL";
+		return false;
+	}
+	return true;
+}
+
+bool ReadPackStringArray(
+	const toml::table &fields,
+	const char *field,
+	std::vector<std::string> *values,
+	std::string *error
+) {
+	const auto entry = fields.find(field);
+	if (entry == fields.end()) {
+		return true;
+	}
+	if (!entry->second.is_array() || entry->second.as_array().size() > 16) {
+		*error = std::string(field) + " must be an array of at most 16 strings";
+		return false;
+	}
+	for (const toml::value &value : entry->second.as_array()) {
+		if (!value.is_string() || value.as_string().empty() ||
+			value.as_string().size() > 96 ||
+			value.as_string().find('\0') != std::string::npos) {
+			*error = std::string(field) + " entries must be 1..96 byte strings";
+			return false;
+		}
+		values->push_back(value.as_string());
+	}
+	return true;
+}
+
+bool ReadPackIntArray(
+	const toml::table &fields,
+	const char *field,
+	std::int64_t minimum,
+	std::int64_t maximum,
+	std::vector<int> *values,
+	std::string *error
+) {
+	const auto entry = fields.find(field);
+	if (entry == fields.end()) {
+		return true;
+	}
+	if (!entry->second.is_array() || entry->second.as_array().size() > 16) {
+		*error = std::string(field) + " must be an array of at most 16 integers";
+		return false;
+	}
+	for (const toml::value &value : entry->second.as_array()) {
+		if (!value.is_integer() || value.as_integer() < minimum ||
+			value.as_integer() > maximum) {
+			*error = std::string(field) + " entries are out of range";
+			return false;
+		}
+		values->push_back(static_cast<int>(value.as_integer()));
+	}
+	return true;
+}
+
 bool ReadPackInteger(
 	const toml::table &fields,
 	const char *field,
@@ -1301,6 +1374,7 @@ bool GameData::LoadContentPacks(
 		TypeRegistry candidate = types_;
 		std::vector<ItemDefinition> pack_items;
 		std::vector<MechDefinition> pack_mechs;
+		std::vector<TabutaskOfferDefinition> pack_tabutask_offers;
 		std::vector<MusicDefinition> pack_music;
 		std::vector<SoundDefinition> pack_sounds;
 		std::vector<EffectDefinition> pack_effects;
@@ -2050,6 +2124,174 @@ bool GameData::LoadContentPacks(
 						}
 						pack_mechs.push_back(mech);
 					}
+					if (category == TypeCategory::Tabutask) {
+						TabutaskOfferDefinition offer;
+						offer.name = record.name;
+						const std::size_t colon = offer.name.find(':');
+						if (colon != std::string::npos &&
+							offer.name.find('/') == std::string::npos) {
+							offer.name = offer.name.substr(0, colon + 1) + "tabutask/" +
+								offer.name.substr(colon + 1);
+						}
+						std::string offer_error;
+						if (!ReadPackString(fields, "town", &offer.town, &offer_error) ||
+							!ReadPackString(fields, "target", &offer.target, &offer_error) ||
+							!ReadPackString(fields, "work", &offer.work, &offer_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": " + offer_error
+							);
+							return false;
+						}
+						const auto target_id = vangers::core::TabutaskTargetId(offer.target);
+						const auto work_id = vangers::core::TabutaskWorkId(offer.work);
+						if (target_id < 0 || work_id < 0) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": unknown target or work"
+							);
+							return false;
+						}
+						const TownDefinition *town = FindTown(offer.town);
+						if (town == nullptr) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": unknown town " + offer.town
+							);
+							return false;
+						}
+						offer.world = town->world;
+						if (fields.find("world") != fields.end() &&
+							!ReadPackString(fields, "world", &offer.world, &offer_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": " + offer_error
+							);
+							return false;
+						}
+						if (FindWorld(offer.world) == nullptr) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": unknown world " + offer.world
+							);
+							return false;
+						}
+						if (target_id == 1 || target_id == 2) {
+							if (!ReadPackString(
+									fields,
+									"target_town",
+									&offer.target_town,
+									&offer_error
+								) ||
+								FindTown(offer.target_town) == nullptr) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": tabutask " + offer.name +
+									": target_town must name an existing town"
+								);
+								return false;
+							}
+						}
+						if (fields.find("race_mech") != fields.end()) {
+							if (!ReadPackString(
+									fields,
+									"race_mech",
+									&offer.race_mech,
+									&offer_error
+								) ||
+								FindMech(offer.race_mech) == nullptr) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": tabutask " + offer.name +
+									": race_mech must name an existing mech"
+								);
+								return false;
+							}
+						}
+						auto optional_int = [&](const char *field, int minimum, int maximum, int *out) {
+							if (fields.find(field) == fields.end()) {
+								return true;
+							}
+							std::int64_t value = 0;
+							if (!ReadPackInteger(
+									fields,
+									field,
+									minimum,
+									maximum,
+									&value,
+									&offer_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": tabutask " + offer.name + ": " + offer_error
+								);
+								return false;
+							}
+							*out = static_cast<int>(value);
+							return true;
+						};
+						if (!optional_int("cash", 0, 1000000, &offer.cash) ||
+							!optional_int("luck", -1000, 1000, &offer.luck) ||
+							!optional_int("cycle", 0, 1000000, &offer.cycle) ||
+							!optional_int("priority", 0, 100, &offer.priority) ||
+							!optional_int("param", -1, 1000000, &offer.param) ||
+							!optional_int("race_start", 0, 1000000, &offer.race_start)) {
+							return false;
+						}
+						if (!ReadPackStringArray(
+								fields,
+								"items",
+								&offer.items,
+								&offer_error
+							) ||
+							!ReadPackIntArray(
+								fields,
+								"counts",
+								0,
+								1000000,
+								&offer.counts,
+								&offer_error
+							) ||
+							!ReadPackIntArray(
+								fields,
+								"flags",
+								0,
+								0x7fffffff,
+								&offer.flags,
+								&offer_error
+							)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": " + offer_error
+							);
+							return false;
+						}
+						const bool vangers_target = target_id == 13;
+						const std::size_t item_count = vangers_target
+							? offer.flags.size()
+							: offer.items.size();
+						if (offer.counts.size() != item_count ||
+							(!vangers_target && !offer.flags.empty()) ||
+							(vangers_target && !offer.items.empty()) ||
+							item_count > 16) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name +
+								": items/counts or flags/counts must have the same length"
+							);
+							return false;
+						}
+						for (const std::string &item : offer.items) {
+							if (FindItem(item) == nullptr) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": tabutask " + offer.name + ": unknown item " + item
+								);
+								return false;
+							}
+						}
+						pack_tabutask_offers.push_back(std::move(offer));
+					}
 					std::string register_error;
 					if (!candidate.Register(record, &register_error)) {
 						add_warning(
@@ -2072,6 +2314,7 @@ bool GameData::LoadContentPacks(
 		const auto saved_towns = towns_;
 		const auto saved_mod_towns = mod_towns_;
 		const auto saved_mod_passages = mod_passages_;
+		const auto saved_mod_tabutask_offers = mod_tabutask_offers_;
 		auto rollback = [&]() {
 			mod_items_ = saved_mod_items;
 			mod_mechs_ = saved_mod_mechs;
@@ -2084,6 +2327,7 @@ bool GameData::LoadContentPacks(
 			towns_ = saved_towns;
 			mod_towns_ = saved_mod_towns;
 			mod_passages_ = saved_mod_passages;
+			mod_tabutask_offers_ = saved_mod_tabutask_offers;
 		};
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
@@ -2278,6 +2522,17 @@ bool GameData::LoadContentPacks(
 				return false;
 			}
 			mod_passages_[passage.name] = passage;
+		}
+		for (const TabutaskOfferDefinition &offer : pack_tabutask_offers) {
+			if (mod_tabutask_offers_.find(offer.name) != mod_tabutask_offers_.end()) {
+				add_warning(
+					"type pack " + manifest.name + ": tabutask already exists: " +
+					offer.name
+				);
+				rollback();
+				return false;
+			}
+			mod_tabutask_offers_[offer.name] = offer;
 		}
 		types_ = std::move(candidate);
 		mod_capabilities_[manifest.name] = manifest.capabilities;
@@ -3288,6 +3543,22 @@ std::vector<PassageDefinition> GameData::ModPassages() const {
 	return result;
 }
 
+std::vector<TabutaskOfferDefinition> GameData::ModTabutaskOffers() const {
+	std::vector<TabutaskOfferDefinition> result;
+	result.reserve(mod_tabutask_offers_.size());
+	for (const auto &entry : mod_tabutask_offers_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const TabutaskOfferDefinition &left, const TabutaskOfferDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 std::vector<SoundDefinition> GameData::ModSounds() const {
 	std::vector<SoundDefinition> result;
 	result.reserve(mod_sounds_.size());
@@ -3516,6 +3787,7 @@ void GameData::Clear() {
 	base_tabutasks_.clear();
 	base_models_.clear();
 	model_names_.clear();
+	mod_tabutask_offers_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

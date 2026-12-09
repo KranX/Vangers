@@ -255,6 +255,18 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Sound) == 10, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
+	Check(
+		packed.Types().Count(TypeCategory::Tabutask) == 21,
+		"pack tabutask count"
+	);
+	const std::vector<TabutaskOfferDefinition> offers =
+		packed.ModTabutaskOffers();
+	Check(
+		offers.size() == 1 && offers[0].name == "example:tabutask/courier" &&
+			offers[0].cash == 250 && offers[0].items.size() == 1 &&
+			offers[0].items[0] == "TEST_GUN",
+		"pack tabutask offer is defined"
+	);
 	Check(packed.Types().Count(TypeCategory::Town) == 3, "pack town count");
 	Check(
 		packed.LoadedContentPacks() == std::vector<std::string>{"example"},

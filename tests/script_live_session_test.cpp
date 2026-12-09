@@ -1120,6 +1120,15 @@ int main() {
 				pack_mechs[1].name == "behaviorpack:runner",
 			"live pack mechs are defined"
 		);
+		const std::vector<vangers::script::TabutaskOfferDefinition> pack_tasks =
+			types_session.Data().ModTabutaskOffers();
+		Check(
+			pack_tasks.size() == 1 &&
+				pack_tasks[0].name == "behaviorpack:tabutask/courier" &&
+				pack_tasks[0].town == "TestTown" &&
+				pack_tasks[0].cash == 150,
+			"live pack tabutask offer is defined"
+		);
 		const std::vector<vangers::script::WorldDefinition> pack_worlds =
 			types_session.Data().ModWorlds();
 		Check(

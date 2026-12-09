@@ -64,3 +64,15 @@ from = "TestWorld"
 to = "TestWorld"
 x = 1
 y = 2
+
+[[tabutasks]]
+name = "example:courier"
+town = "TestTown"
+target = "item"
+work = "deliver"
+cash = 250
+luck = 6
+cycle = 40
+priority = 1
+items = ["TEST_GUN"]
+counts = [1]

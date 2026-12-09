@@ -24,6 +24,7 @@ const int WORLD_MAX = 10;
 const int BIOS_MAX = 3;
 // количество приказов в памяти с-вангеров
 const int ORDER_V_MAX = 8;
+const int MAX_TABUTASK_RESERVED = 100;
 
 const int GAME_MAX = 2;
 
@@ -975,6 +976,13 @@ struct uvsTabuTaskType: listElem {
 	uvsTarget *Ptarget; //  текущая цель
 	uvsWorld *Pworld;	//  требуемый мир
 
+	uvsTabuTaskType(void) {
+		status = cash = luck = cycle = target = work_on_target = item_number = 0;
+		item = item_count = real_count = NULL;
+		param = priority = 0;
+		Ptarget = NULL;
+		Pworld = NULL;
+	}
 	uvsTabuTaskType(PrmFile *pfile, char *atom);
 	~uvsTabuTaskType(void);
 

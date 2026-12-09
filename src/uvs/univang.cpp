@@ -20,8 +20,6 @@
 #define CIRT_FOR_CONLARVER 16
 #define CASH_FOR_DOLLY 20000
 
-#define MAX_TABUTASK_RESERVED 100
-
 #include "../common.h"
 #include "../network.h"
 
@@ -304,7 +302,7 @@ listElem *EscaveTail = NULL;
 listElem *SpotTail = NULL;
 listElem *PassageTail = NULL;
 static listElem *BunchTail = NULL;
-static listElem *TabuTaskTypeTail = NULL;
+listElem *TabuTaskTypeTail = NULL;
 uvsTabuTaskType **TabuTable;
 
 listElem *DollyTail = NULL;
@@ -640,6 +638,12 @@ void uniVangPrepare(void) {
 		_pe_->TabuTaskCount = MAX_TABUTASK - _pe_->TabuTaskID;
 	if (_ps_)
 		_ps_->TabuTaskCount = MAX_TABUTASK - _ps_->TabuTaskID;
+
+#ifdef VANGERS_SCRIPTING
+	// Append pack task offers to the last base task town before TabuTable is
+	// built; base task ids never move.
+	uvsLiveApplyTabutaskDefinitions();
+#endif
 
 	_ps_ = NULL;
 	_pe_ = NULL;
@@ -9525,6 +9529,11 @@ void uniVangLoad(XStream &pfile) {
 		_pe_->TabuTaskCount = MAX_TABUTASK - _pe_->TabuTaskID;
 	if (_ps_)
 		_ps_->TabuTaskCount = MAX_TABUTASK - _ps_->TabuTaskID;
+
+#ifdef VANGERS_SCRIPTING
+	// Rebuild the same appended pack offers before saved task state is read.
+	uvsLiveApplyTabutaskDefinitions();
+#endif
 
 	_ps_ = NULL;
 	_pe_ = NULL;

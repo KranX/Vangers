@@ -63,6 +63,25 @@ struct ModelDefinition {
 	int model_id = 0;
 };
 
+struct TabutaskOfferDefinition {
+	std::string name; // canonical pack record, e.g. example:tabutask/courier
+	std::string town;
+	std::string world;
+	std::string target;
+	std::string target_town;
+	std::string work;
+	std::string race_mech;
+	int cash = 0;
+	int luck = 0;
+	int cycle = 0;
+	int priority = 0;
+	int param = 0;
+	int race_start = 0;
+	std::vector<std::string> items;
+	std::vector<int> counts;
+	std::vector<int> flags;
+};
+
 struct MessageLineDefinition {
 	int time = 0;
 	int color = 0;
@@ -170,6 +189,7 @@ class GameData {
 		return base_models_;
 	}
 	const ModelDefinition *FindModel(std::string_view key) const;
+	std::vector<TabutaskOfferDefinition> ModTabutaskOffers() const;
 	std::vector<EffectDefinition> ModEffects() const;
 	const std::vector<EffectDefinition> &BaseEffects() const noexcept {
 		return base_effects_;
@@ -286,6 +306,7 @@ class GameData {
 	std::vector<TabutaskDefinition> base_tabutasks_;
 	std::vector<ModelDefinition> base_models_;
 	std::unordered_map<std::string, std::size_t> model_names_;
+	std::unordered_map<std::string, TabutaskOfferDefinition> mod_tabutask_offers_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;

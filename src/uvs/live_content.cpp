@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "univang.h"
+#include "core/tabutask_names.h"
 
 extern int MAX_MECHOS_MAIN;
 extern int MAX_MECHOS_RAFFA;
@@ -13,6 +14,10 @@ extern int MAX_MECHOS_CONSTRACTOR;
 #include <unordered_map>
 
 extern listElem *PassageTail;
+extern listElem *EscaveTail;
+extern listElem *SpotTail;
+extern listElem *TabuTaskTypeTail;
+extern int MAX_TABUTASK;
 
 namespace vangers::uvs {
 namespace {
@@ -564,6 +569,217 @@ bool ApplyPassageDefinitions(
 		passage->link(PassageTail);
 		++from->pssTmax;
 		created[definition.name] = true;
+	}
+	return true;
+}
+
+bool ApplyTabutaskDefinitions(
+	const std::vector<LiveTabutaskOfferDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (definitions.empty()) {
+		return true;
+	}
+	if (TabuTaskTypeTail == nullptr || MAX_TABUTASK <= 0) {
+		if (error != nullptr) {
+			*error = "live tabutask list is not loaded";
+		}
+		return false;
+	}
+	if (MAX_TABUTASK + static_cast<int>(definitions.size()) >
+		MAX_TABUTASK_RESERVED) {
+		if (error != nullptr) {
+			*error = "live tabutask offers exceed the reserved task range";
+		}
+		return false;
+	}
+
+	uvsEscave *last_escave = nullptr;
+	uvsSpot *last_spot = nullptr;
+	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
+		uvsEscave *town = static_cast<uvsEscave *>(entry);
+		if (town->TabuTaskID >= 0 &&
+			town->TabuTaskID + town->TabuTaskCount == MAX_TABUTASK) {
+			last_escave = town;
+			last_spot = nullptr;
+		}
+	}
+	for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
+		uvsSpot *town = static_cast<uvsSpot *>(entry);
+		if (town->TabuTaskID >= 0 &&
+			town->TabuTaskID + town->TabuTaskCount == MAX_TABUTASK) {
+			last_spot = town;
+			last_escave = nullptr;
+		}
+	}
+	if (last_escave == nullptr && last_spot == nullptr) {
+		if (error != nullptr) {
+			*error = "live tabutask offers need a base task town";
+		}
+		return false;
+	}
+	const std::string last_town =
+		last_escave != nullptr ? last_escave->GetName() : last_spot->GetName();
+
+	auto find_item = [](const std::string &name) {
+		for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
+			if (uvsItemTable[index] != nullptr && uvsItemTable[index]->name != nullptr &&
+				name == uvsItemTable[index]->name) {
+				return index;
+			}
+		}
+		return -1;
+	};
+	auto find_mech = [](const std::string &name) {
+		for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
+			if (uvsMechosTable[index] != nullptr &&
+				uvsMechosTable[index]->name != nullptr &&
+				name == uvsMechosTable[index]->name) {
+				return index;
+			}
+		}
+		return -1;
+	};
+	auto find_world = [](const std::string &name) -> uvsWorld * {
+		for (int index = 0; index < WORLD_MAX; ++index) {
+			if (WorldTable[index] != nullptr && WorldTable[index]->name != nullptr &&
+				name == WorldTable[index]->name) {
+				return WorldTable[index];
+			}
+		}
+		return nullptr;
+	};
+
+	for (const LiveTabutaskOfferDefinition &definition : definitions) {
+		if (definition.town != last_town) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.name + ": only the last base task town (" + last_town +
+					") can receive pack offers"
+				);
+			}
+			continue;
+		}
+		const int target_id = vangers::core::TabutaskTargetId(definition.target);
+		const int work_id = vangers::core::TabutaskWorkId(definition.work);
+		if (target_id < 0 || work_id < 0) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": unknown target or work");
+			}
+			continue;
+		}
+		uvsWorld *world = find_world(definition.world);
+		if (world == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.name + ": unknown world " + definition.world
+				);
+			}
+			continue;
+		}
+		uvsTarget *target = nullptr;
+		if (target_id == UVS_TARGET::ESCAVE && EscaveTail != nullptr) {
+			uvsEscave *town = static_cast<uvsEscave *>(
+				EscaveTail->seekName(definition.target_town.c_str())
+			);
+			if (town != nullptr) {
+				target = static_cast<uvsTarget *>(town);
+			}
+		} else if (target_id == UVS_TARGET::SPOT && SpotTail != nullptr) {
+			uvsSpot *town = static_cast<uvsSpot *>(
+				SpotTail->seekName(definition.target_town.c_str())
+			);
+			if (town != nullptr) {
+				target = static_cast<uvsTarget *>(town);
+			}
+		}
+		if ((target_id == UVS_TARGET::ESCAVE || target_id == UVS_TARGET::SPOT) &&
+			target == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.name + ": unknown target town " +
+					definition.target_town
+				);
+			}
+			continue;
+		}
+
+		const bool vangers_target = target_id == UVS_TARGET::VANGERS;
+		const std::size_t item_count = vangers_target
+			? definition.flags.size()
+			: definition.items.size();
+		std::vector<int> item_values;
+		item_values.reserve(item_count);
+		bool items_ok = true;
+		for (std::size_t index = 0; index < item_count; ++index) {
+			if (vangers_target) {
+				item_values.push_back(definition.flags[index]);
+				continue;
+			}
+			const int item = find_item(definition.items[index]);
+			if (item < 0) {
+				if (warnings != nullptr) {
+					warnings->push_back(
+						definition.name + ": unknown item " + definition.items[index]
+					);
+				}
+				items_ok = false;
+				break;
+			}
+			item_values.push_back(item);
+		}
+		if (!items_ok) {
+			continue;
+		}
+		int race_mech = -1;
+		if (target_id == UVS_TARGET::RACE && !definition.race_mech.empty()) {
+			race_mech = find_mech(definition.race_mech);
+			if (race_mech < 0) {
+				if (warnings != nullptr) {
+					warnings->push_back(
+						definition.name + ": unknown race mech " + definition.race_mech
+					);
+				}
+				continue;
+			}
+		}
+
+		uvsTabuTaskType *task = new uvsTabuTaskType;
+		task->cash = definition.cash;
+		task->luck = definition.luck;
+		task->cycle = definition.cycle;
+		task->target = target_id;
+		task->work_on_target = work_id;
+		task->item_number = static_cast<int>(item_values.size());
+		task->item = new int[task->item_number];
+		task->item_count = new int[task->item_number];
+		task->real_count = new int[task->item_number];
+		for (int index = 0; index < task->item_number; ++index) {
+			task->item[index] = item_values[static_cast<std::size_t>(index)];
+			task->item_count[index] = definition.counts[static_cast<std::size_t>(index)];
+			task->real_count[index] = 0;
+		}
+		task->param = target_id == UVS_TARGET::RACE ? race_mech : definition.param;
+		task->priority = definition.priority;
+		task->Ptarget = target;
+		task->Pworld = world;
+		if (target_id == UVS_TARGET::RACE && task->item_number > 0) {
+			task->real_count[0] = definition.race_start;
+		}
+		task->link(TabuTaskTypeTail);
+		++MAX_TABUTASK;
+		if (last_escave != nullptr) {
+			++last_escave->TabuTaskCount;
+		} else {
+			++last_spot->TabuTaskCount;
+		}
 	}
 	return true;
 }

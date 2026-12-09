@@ -111,7 +111,13 @@ uvsWorld *WorldTable[WORLD_MAX] = {};
 uvsWorld::~uvsWorld(void) {}
 uvsSpot::~uvsSpot(void) {}
 uvsPassage::~uvsPassage(void) {}
+uvsEscave::~uvsEscave(void) {}
+uvsTabuTaskType::~uvsTabuTaskType(void) {}
 listElem *PassageTail = nullptr;
+listElem *EscaveTail = nullptr;
+listElem *SpotTail = nullptr;
+listElem *TabuTaskTypeTail = nullptr;
+int MAX_TABUTASK = 0;
 
 void listElem::link(listElem *&tail) {
 	if (!tail) {
@@ -123,6 +129,16 @@ void listElem::link(listElem *&tail) {
 	next = nullptr;
 	tail->prev = this;
 }
+
+listElem *listElem::seekName(const char *name) {
+	for (listElem *entry = this; entry != nullptr; entry = entry->next) {
+		const char *entry_name = entry->GetName();
+		if (entry_name != nullptr && std::strcmp(entry_name, name) == 0) {
+			return entry;
+		}
+	}
+	return nullptr;
+}
 int MAX_MECHOS_MAIN = 2;
 int MAX_MECHOS_RAFFA = 1;
 int MAX_MECHOS_CONSTRACTOR = 1;
@@ -131,11 +147,13 @@ int main() {
 	using vangers::uvs::AppendItemDefinitions;
 	using vangers::uvs::AppendMechDefinitions;
 	using vangers::uvs::ApplyPassageDefinitions;
+	using vangers::uvs::ApplyTabutaskDefinitions;
 	using vangers::uvs::ApplyTownDefinitions;
 	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
 	using vangers::uvs::LiveMechDefinition;
 	using vangers::uvs::LivePassageDefinition;
+	using vangers::uvs::LiveTabutaskOfferDefinition;
 	using vangers::uvs::LiveTownDefinition;
 	using vangers::uvs::LiveWorldDefinition;
 
@@ -435,6 +453,106 @@ int main() {
 			std::strcmp(uvsMechosTable[7]->name, "MOD_CONSTRUCTOR") == 0,
 		"constructor mech stays at the group end"
 	);
+
+	// Pack task offers append to the last base task town without moving base
+	// task ids. The fake base list has one task owned by TestTown.
+	uvsEscave *task_town = new uvsEscave;
+	task_town->name = new char[std::strlen("TestTown") + 1];
+	std::strcpy(task_town->name, "TestTown");
+	task_town->Pworld = WorldTable[0];
+	task_town->TabuTaskID = 0;
+	task_town->TabuTaskCount = 1;
+	task_town->link(EscaveTail);
+
+	uvsTabuTaskType *base_task = new uvsTabuTaskType;
+	base_task->item_number = 1;
+	base_task->item = new int[1]{0};
+	base_task->item_count = new int[1]{1};
+	base_task->real_count = new int[1]{0};
+	base_task->link(TabuTaskTypeTail);
+	MAX_TABUTASK = 1;
+
+	LiveTabutaskOfferDefinition item_offer;
+	item_offer.name = "mod:tabutask/courier";
+	item_offer.town = "TestTown";
+	item_offer.world = "BASE_WORLD";
+	item_offer.target = "item";
+	item_offer.work = "deliver";
+	item_offer.cash = 100;
+	item_offer.luck = 5;
+	item_offer.cycle = 10;
+	item_offer.priority = 1;
+	item_offer.items = {"BASE_GOODS"};
+	item_offer.counts = {2};
+
+	LiveTabutaskOfferDefinition town_offer;
+	town_offer.name = "mod:tabutask/visit";
+	town_offer.town = "TestTown";
+	town_offer.world = "BASE_WORLD";
+	town_offer.target = "escave";
+	town_offer.target_town = "TestTown";
+	town_offer.work = "go_out";
+
+	std::vector<std::string> task_warnings;
+	error.clear();
+	Check(
+		ApplyTabutaskDefinitions(
+			{item_offer, town_offer},
+			&task_warnings,
+			&error
+		),
+		"apply tabutask offers",
+		error
+	);
+	Check(task_warnings.empty(), "valid tabutask offers produce no warnings");
+	Check(MAX_TABUTASK == 3, "tabutask offers grow the table");
+	Check(task_town->TabuTaskCount == 3, "last task town count grows");
+	Check(
+		TabuTaskTypeTail != nullptr &&
+			static_cast<uvsTabuTaskType *>(TabuTaskTypeTail) == base_task,
+		"base task keeps its id"
+	);
+	uvsTabuTaskType *item_task =
+		static_cast<uvsTabuTaskType *>(base_task->next);
+	Check(
+		item_task != nullptr && item_task->cash == 100 &&
+			item_task->work_on_target == UVS_TABUTASK_WORK::DELIVER &&
+			item_task->item_number == 1 && item_task->item[0] == 0 &&
+			item_task->item_count[0] == 2,
+		"item offer fields"
+	);
+	uvsTabuTaskType *town_task =
+		item_task != nullptr ? static_cast<uvsTabuTaskType *>(item_task->next) : nullptr;
+	Check(
+		town_task != nullptr &&
+			town_task->Ptarget == static_cast<uvsTarget *>(task_town),
+		"town offer target"
+	);
+
+	task_warnings.clear();
+	LiveTabutaskOfferDefinition wrong_town = item_offer;
+	wrong_town.town = "OtherTown";
+	error.clear();
+	Check(
+		ApplyTabutaskDefinitions({wrong_town}, &task_warnings, &error),
+		"wrong town offer is skipped",
+		error
+	);
+	Check(task_warnings.size() == 1, "wrong town produces a warning");
+	Check(MAX_TABUTASK == 3, "skipped offer does not grow the table");
+
+	task_warnings.clear();
+	LiveTabutaskOfferDefinition bad_item = item_offer;
+	bad_item.name = "mod:tabutask/bad";
+	bad_item.items = {"MISSING_ITEM"};
+	error.clear();
+	Check(
+		ApplyTabutaskDefinitions({bad_item}, &task_warnings, &error),
+		"unknown item offer is skipped",
+		error
+	);
+	Check(task_warnings.size() == 1, "unknown item produces a warning");
+	Check(MAX_TABUTASK == 3, "unknown item does not grow the table");
 
 	uvsMechosType **saved_mech_table = uvsMechosTable;
 	const int saved_mech_count = MAX_MECHOS_TYPE;

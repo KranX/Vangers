@@ -132,7 +132,8 @@ int main() {
 				data.ModItems().empty() && data.ModMechs().empty() &&
 					data.ModWorlds().empty() && data.ModPassages().empty() &&
 					data.ModTowns().empty() && data.ModSounds().empty() &&
-					data.ModEffects().empty() && data.ModMessages().empty(),
+					data.ModEffects().empty() && data.ModMessages().empty() &&
+					data.ModTabutaskOffers().empty(),
 				"rejected fuzz pack leaves no definitions"
 			);
 			Check(

@@ -535,8 +535,11 @@ Base adapters:
   status). Hook calls use `ScriptEngine::CallWithBudget`, are cleared on hot
   reload and never apply in shadow mode.
 - `activateVANGER`, `Erase`, `checkCycleEvent` keep the current C++ resolution
-  and notify the registry instead of switching behavior. Concrete task offers,
-  custom work ids and `can_accept`/`on_progress` hooks remain for later.
+  and notify the registry instead of switching behavior.
+- `[[tabutasks]]` concrete offers append to the last base `tabutask.prm` town
+  group before `TabuTable` is built, so base task ids never move. Town, world,
+  target/work, item/flag and race fields are validated; mid-list insertion and
+  custom work ids remain for later.
 - RNG call order in base handlers must remain identical.
 
 ### 5.6 Music, sound, messages
