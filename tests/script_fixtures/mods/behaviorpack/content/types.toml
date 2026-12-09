@@ -2,6 +2,10 @@
 name = "behaviorpack:beacon"
 behavior = "behaviors/test_behavior"
 
+[[effects]]
+name = "behaviorpack:spark"
+effect_id = 6
+
 [[items]]
 name = "behaviorpack:corn"
 type = 600

@@ -1090,6 +1090,11 @@ int main() {
 			"live pack music is defined"
 		);
 		Check(
+			types_session.Data().FindEffect("behaviorpack:spark") != nullptr &&
+				types_session.Data().FindEffect("behaviorpack:spark")->effect_id == 6,
+			"live pack effect is defined"
+		);
+		Check(
 			types_session.Engine().LoadString(
 				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",
 				"spawn object command",

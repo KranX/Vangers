@@ -91,6 +91,10 @@ version = 1
 driver = "scripted_static"
 behavior = "example/beacon"
 
+[[effects]]
+name = "example:spark"
+effect_id = 5   # existing EFF_* particle effect id
+
 [[items]]
 name = "example:corn"
 type = 500      # stable script/data key
@@ -146,7 +150,10 @@ sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
 file in a live session. `[[sounds]]` entries add data-only `.wav` effects:
 `vangers.audio.play("example:beep")` resolves the name through the sealed
 catalog, loads the file once and plays it on the live effect sink, while legacy
-effect names keep their built-in playback. `[[worlds]]` entries replace the size powers of an
+effect names keep their built-in playback. `[[effects]]` entries alias a name to
+an existing particle effect id; `vangers.effects.create("effect", "example:spark", ...)`
+resolves the alias in the live sink, and unknown names keep the explicit
+`effect_id` path. `[[worlds]]` entries replace the size powers of an
 existing `worlds.prm` slot named by `replace`; adding an 11th world remains
 Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name
 without changing its world, kind or trade lists. The live adapter patches the

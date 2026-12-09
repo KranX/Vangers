@@ -3,6 +3,10 @@ name = "example:beacon"
 version = 2
 driver = "scripted_static"
 
+[[effects]]
+name = "example:spark"
+effect_id = 5
+
 [[music]]
 name = "example:theme"
 file = "resource/music/example.ogg"

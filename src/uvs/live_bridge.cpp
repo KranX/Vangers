@@ -406,10 +406,18 @@ class GameEffectSink: public vangers::script::LiveEffectSink {
   public:
 	bool Apply(const vangers::script::EffectRequest &request, std::string *error) override {
 		if (request.kind == "effect") {
+			int effect_id = request.effect_id;
+			if (session != nullptr && session->IsInitialized()) {
+				const vangers::script::EffectDefinition *effect =
+					session->Data().FindEffect(request.name);
+				if (effect != nullptr) {
+					effect_id = effect->effect_id;
+				}
+			}
 			return LiveCreateExplosion(
 				request.x,
 				request.y,
-				request.effect_id,
+				effect_id,
 				request.power,
 				error
 			);

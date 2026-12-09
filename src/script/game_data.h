@@ -41,6 +41,12 @@ struct SoundDefinition {
 	std::string file;
 };
 
+struct EffectDefinition {
+	std::string name;
+	// Existing particle effect id (EFF_* 0..255); no new renderer is added.
+	int effect_id = 0;
+};
+
 struct MechDefinition {
 	std::string name;
 	std::string model;
@@ -122,6 +128,8 @@ class GameData {
 	std::vector<ItemDefinition> ModItems() const;
 	std::vector<MechDefinition> ModMechs() const;
 	std::vector<SoundDefinition> ModSounds() const;
+	std::vector<EffectDefinition> ModEffects() const;
+	const EffectDefinition *FindEffect(std::string_view key) const;
 	// Data-only world replacements in deterministic (target-name) order. Each
 	// entry keeps the legacy world name in `name`; live adapters patch the
 	// existing uvs world slot instead of adding a new one.
@@ -230,6 +238,7 @@ class GameData {
 	std::unordered_map<std::string, MechDefinition> mod_mechs_;
 	std::unordered_map<std::string, MusicDefinition> mod_music_;
 	std::unordered_map<std::string, SoundDefinition> mod_sounds_;
+	std::unordered_map<std::string, EffectDefinition> mod_effects_;
 	std::unordered_map<std::string, WorldDefinition> mod_worlds_;
 	std::unordered_map<std::string, TownDefinition> mod_towns_;
 	TypeRegistry types_;

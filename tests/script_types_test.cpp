@@ -208,6 +208,7 @@ int main() {
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
+	Check(packed.Types().Count(TypeCategory::Effect) == 1, "pack effect count");
 	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");
 	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
@@ -262,6 +263,20 @@ int main() {
 	Check(
 		sound_mods.size() == 1 && sound_mods[0].name == "example:beep",
 		"packed sound is exposed for live adapters"
+	);
+	const EffectDefinition *example_effect = packed.FindEffect("example:spark");
+	Check(
+		example_effect != nullptr && example_effect->effect_id == 5,
+		"packed effect is defined"
+	);
+	Check(
+		packed.FindEffect("example:effect/spark") != nullptr,
+		"packed effect canonical lookup"
+	);
+	const std::vector<EffectDefinition> effect_mods = packed.ModEffects();
+	Check(
+		effect_mods.size() == 1 && effect_mods[0].name == "example:spark",
+		"packed effect is exposed for live adapters"
 	);
 	const ItemDefinition *example_item = packed.FindItem("example:corn");
 	Check(
@@ -380,6 +395,7 @@ int main() {
 	Check(has_warning("size must be 0..3"), "bad item size is reported");
 	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
 	Check(has_warning("sound file must be a .wav"), "bad sound file is reported");
+	Check(has_warning("effect_id is out of range"), "bad effect id is reported");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");

@@ -1,0 +1,4 @@
+name = "w_bad_effect"
+entry = "mods/w_bad_effect/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]
