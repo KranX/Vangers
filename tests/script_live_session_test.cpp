@@ -1,6 +1,7 @@
 #include "core/universe.h"
 #include "script/live_session.h"
 #include "script/script_engine.h"
+#include "script/scripted_runtime.h"
 
 #include <iostream>
 #include <string>
@@ -1017,5 +1018,20 @@ int main() {
 
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
+
+	LiveScriptSession types_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	types_session.SetExtTypesEnabled(true);
+	Check(types_session.Initialize(&error), "initialize ext-types session", error);
+	Check(
+		types_session.ScriptedObjects() != nullptr,
+		"ext-types session creates the scripted runtime"
+	);
+	if (types_session.ScriptedObjects() != nullptr) {
+		Check(
+			types_session.ScriptedObjects()->Objects().Count() == 0,
+			"scripted runtime starts empty"
+		);
+	}
+	types_session.Shutdown();
 	return failures == 0 ? 0 : 1;
 }

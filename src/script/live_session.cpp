@@ -1,5 +1,7 @@
 #include "live_session.h"
 
+#include "scripted_runtime.h"
+
 #include "core/state_hash.h"
 #include "gameplay_hooks.h"
 #include "script_host.h"
@@ -1896,11 +1898,14 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		const std::filesystem::path mods_root =
 			std::filesystem::path(scripts_root_) / "mods";
 		std::vector<std::string> warnings;
-		if (!data_.LoadContentPacks(mods_root.string(), &warnings, error)) {
-			modules_.clear();
-			host_.reset();
-			engine_.Shutdown();
-			return false;
+		std::error_code mods_ec;
+		if (std::filesystem::is_directory(mods_root, mods_ec)) {
+			if (!data_.LoadContentPacks(mods_root.string(), &warnings, error)) {
+				modules_.clear();
+				host_.reset();
+				engine_.Shutdown();
+				return false;
+			}
 		}
 		for (const std::string &warning : warnings) {
 			std::cerr << warning << '\n';
@@ -1910,6 +1915,16 @@ bool LiveScriptSession::Initialize(std::string *error) {
 			host_.reset();
 			engine_.Shutdown();
 			return false;
+		}
+	}
+	if (data_.Types().IsSealed()) {
+		scripted_runtime_ =
+			std::make_unique<ScriptedObjectRuntime>(engine_, *host_, data_);
+		std::string scripted_error;
+		if (!scripted_runtime_->Initialize(&scripted_error)) {
+			// A missing or broken behavior module must not stop the game.
+			last_scripted_error_ = scripted_error;
+			scripted_runtime_.reset();
 		}
 	}
 	if (!InstallDecisions()) {
@@ -1948,6 +1963,8 @@ void LiveScriptSession::Shutdown() {
 	command_sink_ = nullptr;
 	effect_sink_ = nullptr;
 	audio_sink_ = nullptr;
+	scripted_runtime_.reset();
+	last_scripted_error_.clear();
 	effect_requests_applied_ = 0;
 	audio_requests_applied_ = 0;
 	intent_requests_dropped_ = 0;
@@ -2007,6 +2024,12 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!hooks_->OnGameEvent("world.tick", tick, error) ||
 		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
+	}
+	if (scripted_runtime_ != nullptr) {
+		std::string scripted_error;
+		if (!scripted_runtime_->Tick(tick, &scripted_error)) {
+			last_scripted_error_ = std::move(scripted_error);
+		}
 	}
 	DrainIntents();
 	return ApplyCommands(error);

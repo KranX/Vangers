@@ -21,6 +21,7 @@ namespace vangers::script {
 
 class LuaGameplayHooks;
 class ScriptHost;
+class ScriptedObjectRuntime;
 
 enum class LiveCommandType {
 	AddItem,
@@ -162,8 +163,7 @@ class LiveScriptSession {
 	bool IsInitialized() const noexcept;
 
 	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
-	bool Tick(std::uint64_t tick, std::string *error = nullptr);
-	void SetShop(LiveShop shop);
+	bool Tick(std::uint64_t tick, std::string *error = nullptr);	void SetShop(LiveShop shop);
 
 	// Hot reload: Re-executes loaded live scripts and clears callbacks/timers.
 	// RequestReload defers this to the next Tick boundary; Reload runs now and
@@ -274,6 +274,13 @@ class LiveScriptSession {
 	GameData &Data() noexcept {
 		return data_;
 	}
+	// Null when the type registry is not sealed or behavior registration failed.
+	ScriptedObjectRuntime *ScriptedObjects() noexcept {
+		return scripted_runtime_.get();
+	}
+	const std::string &LastScriptedError() const noexcept {
+		return last_scripted_error_;
+	}
 
   private:
 	bool RegisterLua(std::string *error);
@@ -298,6 +305,8 @@ class LiveScriptSession {
 	LiveShop shop_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
 	std::unique_ptr<ScriptHost> host_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
+	std::string last_scripted_error_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;
 	std::vector<LiveModuleInfo> modules_;
