@@ -1209,6 +1209,9 @@ void ScriptedWorldDeviceEvent(StuffObject *device, ScriptedDeviceEvent event) {
 		device->ScriptedCooldown = 0;
 		device->ScriptedEmpty = 0;
 		NotifyDeviceEvent(device, event);
+		// The inventory item is now the save authority. Clear the world-store
+		// id so a later drop cannot be removed by a physical reset.
+		device->ScriptedID = 0;
 		break;
 	case ScriptedDeviceEvent::Out:
 		device->ScriptedCooldown = 0;
