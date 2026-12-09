@@ -83,9 +83,13 @@ std::uint32_t ScriptedObjectStore::Spawn(
 			return 0;
 		}
 	}
-	if (!behaviors_.Has(type)) {
+	const TypeRecord *record = registry_ != nullptr
+		? registry_->Find(TypeCategory::Object, type)
+		: nullptr;
+	const std::string canonical_type = record != nullptr ? record->name : std::string(type);
+	if (!behaviors_.Has(canonical_type)) {
 		if (error != nullptr) {
-			*error = "unknown scripted object type: " + std::string(type);
+			*error = "unknown scripted object type: " + canonical_type;
 		}
 		return 0;
 	}
@@ -98,7 +102,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 
 	ScriptedObject object;
 	object.id = next_id_;
-	object.type = std::string(type);
+	object.type = canonical_type;
 	object.name = std::string(name);
 	object.x = x;
 	object.y = y;

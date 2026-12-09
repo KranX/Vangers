@@ -1031,6 +1031,44 @@ int main() {
 			types_session.ScriptedObjects()->Objects().Count() == 0,
 			"scripted runtime starts empty"
 		);
+		Check(
+			types_session.ScriptedObjects()->Behaviors().Has(
+				"behaviorpack:object/beacon"
+			),
+			"live scripted behavior is registered from the pack"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",
+				"spawn object command",
+				&error
+			),
+			"queue spawn object",
+			error
+		);
+		Check(types_session.Tick(1, &error), "tick spawned object", error);
+		Check(
+			types_session.ScriptedObjects()->Objects().Count() == 1,
+			"live spawn applies"
+		);
+		Check(
+			types_session.ScriptedObjects()->Objects().Get(1) != nullptr,
+			"live spawn id"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.despawn_object(1))",
+				"despawn object command",
+				&error
+			),
+			"queue despawn object",
+			error
+		);
+		Check(types_session.Tick(2, &error), "tick despawned object", error);
+		Check(
+			types_session.ScriptedObjects()->Objects().Count() == 0,
+			"live despawn applies"
+		);
 	}
 	types_session.Shutdown();
 	return failures == 0 ? 0 : 1;

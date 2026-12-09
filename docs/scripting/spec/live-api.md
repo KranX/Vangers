@@ -394,7 +394,14 @@ local ok, err = vangers.game.command.enter_town(actor_id, town)
 local ok, err = vangers.game.command.travel(actor_id, world)
 local ok, err = vangers.game.command.universe_enter_town(actor_id, town)
 local ok, err = vangers.game.command.universe_travel(actor_id, world)
+local ok, err = vangers.game.command.spawn_object(type, x, y, z)
+local ok, err = vangers.game.command.despawn_object(id)
 ```
+
+`spawn_object`/`despawn_object` do not take an actor id; they are applied by
+the live scripted-object runtime after the type registry is sealed and its
+behavior module is registered. The next command result carries `id` for a
+successful spawn.
 
 All return either:
 

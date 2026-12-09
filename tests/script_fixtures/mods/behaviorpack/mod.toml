@@ -1,0 +1,4 @@
+name = "behaviorpack"
+entry = "mods/behaviorpack/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

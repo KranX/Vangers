@@ -48,6 +48,8 @@ enum class LiveCommandType {
 	Travel,
 	UniverseEnterTown,
 	UniverseTravel,
+	SpawnObject,
+	DespawnObject,
 };
 
 struct LiveCommand {
@@ -58,6 +60,7 @@ struct LiveCommand {
 	int count = 0;
 	int x = 0;
 	int y = 0;
+	int z = 0;
 	int slot = 0;
 	std::string target;
 };
@@ -65,6 +68,8 @@ struct LiveCommand {
 struct LiveCommandResult {
 	LiveCommand command;
 	bool applied = false;
+	std::uint32_t object_id = 0;
+	bool has_object_id = false;
 	std::string error;
 };
 

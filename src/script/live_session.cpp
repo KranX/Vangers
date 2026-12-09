@@ -781,8 +781,56 @@ int LuaGameCommandMove(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
-int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {
+int LuaGameCommandSpawn(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	if (lua_type(L, 1) != LUA_TSTRING) {
+		return PushCommandResult(L, false, "scripted object type must be a string");
+	}
+	std::size_t length = 0;
+	const char *type = lua_tolstring(L, 1, &length);
+	const lua_Integer x = luaL_checkinteger(L, 2);
+	const lua_Integer y = luaL_checkinteger(L, 3);
+	const lua_Integer z = lua_gettop(L) >= 4 ? luaL_checkinteger(L, 4) : 0;
+	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 ||
+		z > 1000000) {
+		return PushCommandResult(L, false, "scripted object coordinates are out of range");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::SpawnObject;
+	command.target.assign(type, length);
+	command.x = static_cast<int>(x);
+	command.y = static_cast<int>(y);
+	command.z = static_cast<int>(z);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandDespawn(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id <= 0 || id > 0x7fffffffLL) {
+		return PushCommandResult(L, false, "invalid scripted object id");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::DespawnObject;
+	command.count = static_cast<int>(id);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.game is unavailable");
 	}
@@ -928,6 +976,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "universe_enter_town";
 	case LiveCommandType::UniverseTravel:
 		return "universe_travel";
+	case LiveCommandType::SpawnObject:
+		return "spawn_object";
+	case LiveCommandType::DespawnObject:
+		return "despawn_object";
 	}
 	return "unknown";
 }
@@ -1224,6 +1276,9 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 	case LiveCommandType::SetEnergy:
 	case LiveCommandType::SetOxygen:
 		return "resources";
+	case LiveCommandType::SpawnObject:
+	case LiveCommandType::DespawnObject:
+		return "objects";
 	}
 	return "unknown";
 }
@@ -2263,7 +2318,9 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		}
 		return false;
 	}
-	if (actors_.find(command.actor_id) == actors_.end()) {
+	if (actors_.find(command.actor_id) == actors_.end() &&
+		command.type != LiveCommandType::SpawnObject &&
+		command.type != LiveCommandType::DespawnObject) {
 		if (error != nullptr) {
 			*error = "unknown live actor id";
 		}
@@ -2352,6 +2409,29 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			command.y > 1000000) {
 			if (error != nullptr) {
 				*error = "live move coordinates are out of range";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::SpawnObject:
+		if (command.target.empty() || command.target.size() > 96) {
+			if (error != nullptr) {
+				*error = "invalid scripted object type";
+			}
+			return false;
+		}
+		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
+			command.y > 1000000 || command.z < -1000000 || command.z > 1000000) {
+			if (error != nullptr) {
+				*error = "scripted object coordinates are out of range";
+			}
+			return false;
+		}
+		break;
+	case LiveCommandType::DespawnObject:
+		if (command.count <= 0) {
+			if (error != nullptr) {
+				*error = "invalid scripted object id";
 			}
 			return false;
 		}
@@ -2459,6 +2539,30 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		result.command = command;
 		if (!command_application_enabled_) {
 			result.error = "live commands are disabled in shadow mode";
+		} else if (
+			command.type == LiveCommandType::SpawnObject ||
+			command.type == LiveCommandType::DespawnObject
+		) {
+			if (scripted_runtime_ == nullptr) {
+				result.error = "scripted object runtime is unavailable";
+			} else if (command.type == LiveCommandType::SpawnObject) {
+				const std::uint32_t id = scripted_runtime_->Spawn(
+					command.target,
+					command.target,
+					command.x,
+					command.y,
+					command.z,
+					&result.error
+				);
+				result.applied = id != 0;
+				result.object_id = id;
+				result.has_object_id = id != 0;
+			} else {
+				result.applied = scripted_runtime_->Despawn(
+					static_cast<std::uint32_t>(command.count),
+					&result.error
+				);
+			}
 		} else if (command_sink_ == nullptr) {
 			result.error = "no live command sink is registered";
 		} else {
@@ -2485,9 +2589,13 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		fields.push_back({"count", EventFieldType::Integer, {}, result.command.count});
 		fields.push_back({"x", EventFieldType::Integer, {}, result.command.x});
 		fields.push_back({"y", EventFieldType::Integer, {}, result.command.y});
+		fields.push_back({"z", EventFieldType::Integer, {}, result.command.z});
 		fields.push_back({"slot", EventFieldType::Integer, {}, result.command.slot});
 		fields.push_back({"target", EventFieldType::String, result.command.target});
 		fields.push_back({"applied", EventFieldType::Boolean, {}, 0, result.applied});
+		if (result.has_object_id) {
+			fields.push_back({"id", EventFieldType::Integer, {}, result.object_id});
+		}
 		fields.push_back({"error", EventFieldType::String, result.error});
 		emit("command.result", fields);
 		if (!result.applied) {
@@ -2667,6 +2775,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandMove, 1);
 	lua_setfield(L, -2, "move");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSpawn, 1);
+	lua_setfield(L, -2, "spawn_object");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandDespawn, 1);
+	lua_setfield(L, -2, "despawn_object");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandEnterTown, 1);
