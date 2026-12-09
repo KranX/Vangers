@@ -30,33 +30,6 @@ class StackGuard {
 	int top_;
 };
 
-int Traceback(lua_State *state) {
-	const char *message = lua_tostring(state, 1);
-	if (message != nullptr) {
-		luaL_traceback(state, state, message, 1);
-	} else {
-		lua_pushliteral(state, "unknown Lua error");
-	}
-	return 1;
-}
-
-bool ProtectedCall(lua_State *state, int arguments, int results, std::string *error) {
-	const int error_handler = lua_gettop(state) - arguments;
-	lua_pushcfunction(state, Traceback);
-	lua_insert(state, error_handler);
-	const int status = lua_pcall(state, arguments, results, error_handler);
-	lua_remove(state, error_handler);
-	if (status == LUA_OK) {
-		return true;
-	}
-	if (error != nullptr) {
-		const char *message = lua_tostring(state, -1);
-		*error = message != nullptr ? message : "Lua call failed";
-	}
-	lua_pop(state, 1);
-	return false;
-}
-
 bool PushRenderer(lua_State *state, const char *function, std::string *error) {
 	if (!lua_checkstack(state, 5)) {
 		if (error != nullptr) {
@@ -347,7 +320,7 @@ bool CallModelFunction(
 		return false;
 	}
 	lua_pushlstring(state, name.data(), name.size());
-	if (!ProtectedCall(state, 1, 1, error)) {
+	if (!engine.CallWithBudget(1, 1, error)) {
 		return false;
 	}
 	if (lua_isnil(state, -1)) {
@@ -417,7 +390,7 @@ bool SelectUiLanguage(
 		return false;
 	}
 	lua_pushlstring(state, language.data(), language.size());
-	if (!ProtectedCall(state, 1, 1, error)) {
+	if (!engine.CallWithBudget(1, 1, error)) {
 		return false;
 	}
 	if (lua_isnil(state, -1)) {
@@ -453,7 +426,7 @@ bool LookupUiText(
 		return false;
 	}
 	lua_pushlstring(state, key.data(), key.size());
-	if (!ProtectedCall(state, 1, 1, error)) {
+	if (!engine.CallWithBudget(1, 1, error)) {
 		return false;
 	}
 	if (!lua_isstring(state, -1)) {
@@ -497,7 +470,7 @@ bool ActivateUiAction(
 	lua_pushlstring(state, screen.data(), screen.size());
 	lua_pushlstring(state, action.data(), action.size());
 	PushPayload(state, payload);
-	if (!ProtectedCall(state, 3, 2, error)) {
+	if (!engine.CallWithBudget(3, 2, error)) {
 		return false;
 	}
 	if (lua_isnil(state, -2)) {
