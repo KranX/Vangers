@@ -20,6 +20,10 @@ reader can see the difference between the current API and the full migration
 scope. The canonical feature-level status is
 [`checklist.md`](checklist.md).
 
+For a task-oriented, example-driven guide in English and Russian, see the
+[bilingual manual](../manual/README.md). The manual explains the implemented
+surface; this directory remains the normative reference when they differ.
+
 Normative words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY**
 are used as described in RFC 2119.
 

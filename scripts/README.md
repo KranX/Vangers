@@ -89,7 +89,10 @@ scripts/
 - `live/text.lua` — raw `.text` blob source on top of `vangers.text` catalogs.
 - `mods/` — optional startup mods loaded by `ScriptHost::LoadMods`.
 
-See [`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
+See the [bilingual Lua and modding manual](../docs/scripting/manual/README.md)
+for a complete task-oriented guide to the runtime, mods, content packs, scripted
+drivers and UI layouts. See
+[`docs/scripting/core.md`](../docs/scripting/core.md) for the extracted
 `vangers_core` trade/shop domain,
 [`docs/scripting/data.md`](../docs/scripting/data.md) for the `vangers.data`
 API and the manual probe,

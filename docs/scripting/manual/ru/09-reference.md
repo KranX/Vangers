@@ -1,0 +1,532 @@
+# 09. Справочник
+
+Эта глава — быстрый поиск: лимиты, форматы, переменные окружения, таблицы
+событий/команд/типов и индекс host API.
+
+## 1. Идентичность рантайма
+
+| Параметр | Значение |
+| --- | --- |
+| Lua | 5.4.8 (PUC-Rio) |
+| Host API | `vangers.api_version == 1` |
+| Информационная версия | `vangers.version == "0.1.0"` |
+| Значения скриптов | `VSS1` v1 |
+| Runtime-состояние | `VTS1` v1 |
+| Состояние RNG | `VRS1` v1 |
+| Метаданные replay | `VRM1` v1 |
+| Headless-мир | `VANGERS_HEADLESS 5` (читает 1–5) |
+| Headless-набор | `VHLS1` v1 |
+| Live-блок сохранения | `VLS1` v1/v2 |
+| Футер live-сохранения | `VSP1` v1 |
+| Type-aware заголовок | `VSH1` v1 |
+| Scripted-объекты | `VSO2` (принимает `VSO1`) |
+| Scripted multi-category | `VSM1` |
+| Физическое состояние движка | `VPH1` с `VSE1` v2 (принимает v1) |
+
+## 2. Переменные окружения и флаги
+
+| Переменная/флаг | Значения | Значение |
+| --- | --- | --- |
+| `--scripting` | `off`, `shadow`, `on` | режим live-скриптинга |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | то же |
+| `VANGERS_LIVE_SCRIPTING` | любое непустое | legacy-переключатель `on`, если режим не задан |
+| `--script-domain` | список через запятую | домены команд/модулей |
+| `VANGERS_SCRIPTING_DOMAINS` | список через запятую | то же |
+| `VANGERS_LIVE_SCRIPT_ROOT` | path | script root, по умолчанию `scripts` |
+| `VANGERS_LIVE_DATA_ROOT` | path | корень `.prm`, по умолчанию нет |
+| `--ext-types` | `on`, `off` | публиковать типы и загружать паки |
+| `VANGERS_EXT_TYPES` | `on`, `off` | то же |
+| `--ui-renderer` | `on`, `off` | layout-рендер |
+| `VANGERS_UI_RENDERER` | `on`, `off` | то же |
+| `VANGERS_TEST_HEADLESS` | `1` | скрытый UI-harness |
+| `SDL_AUDIODRIVER` | `dummy` | без звука в тестах |
+
+Флаги командной строки перекрывают переменные окружения.
+
+## 3. Лимиты
+
+### 3.1 Lua-рантайм
+
+| Лимит | Значение |
+| --- | --- |
+| Память VM | 64 МиБ |
+| Инструкций на protected call | 10 000 000 |
+| Интервал проверки инструкций | 1 000 |
+| Строка в `vangers.save` | 16 МиБ |
+| Записей в таблице сохранения | 100 000 |
+| Глубина вложенности сохранения | 32 |
+| Имя события | строка; фиксированного лимита нет |
+| Имя таймера/подписки | 1..64 байта, без NUL |
+| Очередь FX | 64 запроса |
+| Очередь audio | 32 запроса |
+| FX за live-тик | 16 |
+| Audio за live-тик | 8 |
+
+### 3.2 Live-мост
+
+| Лимит | Значение |
+| --- | --- |
+| Ожидающих команд на тик | 64 |
+| Имя предмета/меха | 64 байта |
+| Количество предметов | 1..100 |
+| Стадия | 0..15 |
+| Значение ресурса | 0..1 000 000 |
+| Координаты move | -1 000 000..1 000 000 |
+| Запас магазина после restock | 1 000 |
+| Сумма сделки | 2 000 000 000 |
+| Кредиты | 0..2 000 000 000 |
+| Логов отклонённых команд | 20 на процесс |
+
+### 3.3 Моды и контент
+
+| Лимит | Значение |
+| --- | --- |
+| Сканируемых каталогов модов | 256 |
+| Размер манифеста | 256 КиБ |
+| Размер файла контента | 16 МиБ |
+| Определений на пак | 4 096 |
+| Путей контента/зависимостей | 64 |
+| Строка манифеста | 64 байта |
+| Имя типа | 96 байт |
+| Пространство имён/лист типа | по 64 байта |
+| Версия типа | 32-бит, минимум 1 |
+| Имя behavior-модуля | 96 байт |
+| Реестр behavior | 64 типа |
+| Scripted-store на категорию | 256 объектов |
+| Scripted-объёмы (сенсор+движок) | 64 |
+| Имя model/template | 64 байта |
+| Имя предмета/меха | 64 байта |
+| Строк сообщения | 8 |
+| Массивов табутаска | 16 |
+| Добавлений миров на пак | 16 |
+| `x_power`/`y_power` мира | 1..16 |
+| Координаты города/прохода | 0..1 000 000 |
+
+## 4. Каталог событий
+
+| Событие | Payload | Когда |
+| --- | --- | --- |
+| `pre_tick` | `kind`, `tick` | до entity-событий |
+| `entity.tick` | `kind`, `tick`, `entity.index`, `entity.generation` | на актёра |
+| `world.tick` | `kind`, `tick` | после entity-событий |
+| `post_tick` | `kind`, `tick` | до применения команд |
+| `command.result` | поля команды + `applied`, `error`, опционально `id` | после применения |
+| `command.rejected` | как `command.result` для отклонённой | после применения |
+| `trade.bought` / `trade.sold` | `type`, `actor_id`, `item`, `count`, `applied`, `error` | принятая сделка |
+| `mech.bought` / `mech.sold` | `type`, `actor_id`, `mech`, `applied`, `error` | принятая сделка меха |
+| `shop.item_restocked` | `type`, `actor_id`, `item`, `count`, `applied`, `error` | принятый restock |
+| `shop.mech_restocked` | `type`, `actor_id`, `mech`, `count`, `applied`, `error` | принятый restock |
+
+`core/events` проверяет эти схемы.
+
+## 5. Домены команд
+
+| Домен | Команды |
+| --- | --- |
+| `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
+| `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
+| `movement` | `move`, `enter_town`, `travel` |
+| `universe` | `universe_enter_town`, `universe_travel` |
+| `resources` | `set_energy`, `set_oxygen` |
+| `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
+| `effects` | `spawn_effect`, `despawn_effect` |
+
+## 6. Категории типов
+
+| Slug | Секция | Scripted behavior | Физический драйвер |
+| --- | --- | --- | --- |
+| `object` | `[[objects]]` | да | модель `game.lst` опционально |
+| `effect` | `[[effects]]` | да | частицы `effect_id` опционально |
+| `bullet` | `[[bullets]]` | да | базовая пуля `template` опционально |
+| `sensor` | `[[sensors]]` | да | объём касания |
+| `engine` | `[[engines]]` | да | объём касания или rich engine/elevator |
+| `device` | `[[devices]]` | да | базовое устройство `template` опционально |
+| `world` | `[[worlds]]` | нет | замена/добавление мира |
+| `town` | `[[towns]]` | нет | замена/добавление города |
+| `passage` | `[[passages]]` | нет | направленная связь |
+| `bunch` | `[[bunches]]` | нет | пока только метаданные |
+| `mech` | `[[mechs]]` | нет | data-only мех |
+| `item` | `[[items]]` | нет | data-only предмет |
+| `tabutask` | `[[tabutasks]]` | хуки | метаданные оффера |
+| `music` | `[[music]]` | нет | трек `.ogg` |
+| `sound` | `[[sounds]]` | нет | эффект `.wav` |
+| `message` | `[[messages]]` | нет | сообщение мира/AI |
+| `model` | — | нет | только базовые метаданные |
+
+## 7. Контейнеры сохранений
+
+### 7.1 `VSS1`
+
+```text
+"VSS1" + u32 version + сериализованная корневая таблица
+```
+
+Теги: `N`, `B`, `I`, `D`, `S`, `T`, `E`.
+
+### 7.2 `VTS1`
+
+```text
+"VTS1" + u32 version + u64 base_tick
++ u32 timer_count + записи
++ u32 subscription_count + записи
+```
+
+### 7.3 `VRS1`
+
+Сортированные имена современных/legacy потоков с 32-битными состояниями.
+
+### 7.4 `VRM1`
+
+```text
+"VRM1" + u32 version + u32 api_version + u64 source_hash + u64 tick
+```
+
+### 7.5 `VLS1`
+
+```text
+"VLS1" + u32 version (1 или 2) + u32 size + payload
+```
+
+Payload содержит `VSS1`, `VRS1`, `VTS1`, `VRM1`, снапшот магазина, scripted-
+stores, опционально `VSM1`, опционально `VPH1`, опционально `VSH1`.
+
+### 7.6 `VSP1`
+
+```text
+"VSP1" + u32 version + u64 sim_hash + u64 content_hash
++ u32 pack_count + u32 pack_hash
+```
+
+Фиксированный футер после live-блока, когда реестр типов закрыт.
+
+### 7.7 `VSO2`
+
+Построчный снапшот scripted-объектов:
+
+```text
+VSO2
+<count>
+<id> <version> "<type>" "<name>" <x> <y> <z>
+```
+
+`VSO1` не имеет поля версии и принимается при загрузке.
+
+### 7.8 `VSE1`
+
+Состояние движка:
+
+```text
+"VSE1" + u32 version (1 или 2) + u32 count + записи
+```
+
+Версия 2 добавляет байт драйвера (`0` engine, `1` elevator) и состояние
+лифта. Версия 1 только с движком загружается.
+
+### 7.9 `VPH1`
+
+```text
+"VPH1" + u32 size + VSE1 payload
+```
+
+### 7.10 `VSH1`
+
+```text
+"VSH1" + u32 version + u64 sim_hash + u64 content_hash
++ u32 pack_count + строковые записи
+```
+
+### 7.11 `VHLS1` (headless)
+
+```text
+"VHLS1" + u32 version + секции
+```
+
+Секции: `VANGERS_HEADLESS`, `VSS1`, `VRS1`, `VTS1`, `VRM1`.
+
+## 8. Индекс host API
+
+### Core
+
+```text
+vangers.api_version
+vangers.version
+vangers.log(...)
+vangers.diagnostics.stats()
+vangers.diagnostics.eval(chunk)
+vangers.require(name)
+```
+
+### События/таймеры
+
+```text
+vangers.events.on(name, callback[, id])
+vangers.events.clear([name])
+vangers.timer.after(delay, callback[, name])
+vangers.timer.every(delay, callback[, name])
+vangers.timer.cancel(id)
+```
+
+### RNG
+
+```text
+vangers.rng.int(name, limit)
+vangers.rng.float(name)
+vangers.rng.seed(name, seed)
+vangers.rng.get_state(name)
+vangers.rng.set_state(name, value)
+vangers.rng.stream(name)
+vangers.rng.legacy_int(name, limit)
+vangers.rng.legacy_float(name)
+vangers.rng.legacy_get_state(name)
+vangers.rng.legacy_set_state(name, value)
+vangers.rng.legacy(name)
+```
+
+### Сохранение
+
+```text
+vangers.save.set(key, value)
+vangers.save.get(key)
+vangers.save.clear()
+vangers.save.schema(name, version)
+vangers.save.migrate(name, from_version, fn)
+vangers.save.set_versioned(key, version, value)
+vangers.save.version(key)
+vangers.save.get_versioned(key, target, fallback)
+```
+
+### FX/audio
+
+```text
+vangers.fx.request(kind, name, options)
+vangers.fx.pending()
+vangers.fx.clear()
+vangers.audio.request(name[, distance])
+vangers.audio.play_music(name)
+vangers.audio.pending()
+vangers.audio.clear()
+```
+
+### Данные/типы
+
+```text
+vangers.data.item(key)
+vangers.data.mech(key)
+vangers.data.world(name)
+vangers.data.town(name)
+vangers.data.passage(from, to)
+vangers.data.price(town, item)
+vangers.data.item_count()
+vangers.data.mech_count()
+vangers.data.world_count()
+vangers.data.town_count()
+vangers.data.passage_count()
+vangers.data.define_item(table)
+
+vangers.types.get(category, name)
+vangers.types.list(category)
+vangers.types.exists(category, name)
+vangers.types.count(category)
+vangers.types.legacy_id(category, name)
+vangers.types.sim_hash()
+vangers.types.content_hash()
+vangers.types.sealed()
+vangers.types.categories()
+vangers.types.register(table)
+```
+
+### Live
+
+```text
+vangers.game.get(id)
+vangers.game.actors()
+vangers.game.find(filter)
+vangers.game.player()
+vangers.game.neighbors(id, radius)
+vangers.game.tick()
+vangers.game.reload()
+vangers.game.state_hash()
+vangers.game.shop()
+
+vangers.worlds.list()
+vangers.worlds.passages([from])
+vangers.worlds.route(from, to)
+vangers.worlds.main_town(world)
+
+vangers.game.command.*
+vangers.game.command.results()
+```
+
+### Табутаски
+
+```text
+vangers.tabutask.on(event, work, fn)
+vangers.tabutask.condition(work, fn)
+vangers.tabutask.active()
+```
+
+### Headless
+
+```text
+vangers.sim.get(index, generation)
+vangers.sim.entities()
+vangers.sim.neighbors(index, generation, radius)
+vangers.sim.move(index, generation, x, y)
+vangers.sim.damage(index, generation, amount)
+vangers.sim.add_item(index, generation, item, count)
+vangers.sim.enter_town(index, generation, town)
+vangers.sim.travel(index, generation, world)
+vangers.sim.buy(index, generation, town, item, count)
+vangers.sim.sell(index, generation, item, count)
+vangers.sim.buy_mech(index, generation, town, mech)
+vangers.sim.sell_mech(index, generation, mech)
+vangers.sim.order_move(index, generation, x, y)
+vangers.sim.order_enter_town(index, generation, town)
+vangers.sim.order_travel(index, generation, world)
+vangers.sim.set_stage(town, stage)
+vangers.sim.stock(town, item)
+vangers.sim.mech_stock(town, mech)
+```
+
+### Контент/текст/toml
+
+```text
+vangers.content.from_toml(source)
+vangers.content.validate(pack)
+vangers.content.register(pack)
+vangers.content.find(kind, name)
+vangers.content.list(kind)
+vangers.content.count(kind)
+vangers.content.clear()
+
+vangers.text.validate(strings)
+vangers.text.new(language, strings, fallback)
+vangers.text.from_toml(source, default_language)
+vangers.text.has(catalog, key)
+vangers.text.get(catalog, key, variables)
+vangers.text.format(catalog, key, variables)
+vangers.text.require(catalog, key, variables)
+vangers.text.merge(base, overlay)
+vangers.text.select(catalog, language, catalogs)
+vangers.text.phrase(catalog, key, variables, allow_key)
+
+vangers.toml.parse(text)
+```
+
+### UI
+
+```text
+vangers.ui.new(screen)
+vangers.ui.can_transition(from, to)
+vangers.ui.push/pop/replace/current
+vangers.ui.apply(state, action, payload)
+
+vangers.ui.renderer.start(name)
+vangers.ui.renderer.model(name)
+vangers.ui.renderer.current()
+vangers.ui.renderer.set_language(code)
+vangers.ui.renderer.language()
+vangers.ui.renderer.text(key)
+vangers.ui.renderer.activate(name, action, payload)
+vangers.ui.renderer.focus_order(name)
+vangers.ui.renderer.next_focus(name, current_id, delta)
+vangers.ui.renderer.hit_test(name, x, y)
+```
+
+### Сессия/игрок/сеть/команды
+
+```text
+vangers.session.plan/apply/new/run
+vangers.player.new_input/request/pending/clear
+vangers.net.new/request/pending/clear
+vangers.net.validate.command/event/batch
+vangers.commands.new/validate/names
+queue:push/add_item/.../flush/results/clear/clear_results/set_backend/size
+```
+
+## 9. Правила имён типов
+
+- Каноническое: `namespace:category/name`.
+- Пространство/лист: `A-Z a-z 0-9 _ - .`, 1..64 байта.
+- Лист может содержать точки; пространство — нет.
+- Полное имя — до 96 байт.
+- Пространства `base`, `vangers`, `system` зарезервированы.
+- Базовые записи используют `legacy_id`; моды — не должны.
+- Новые runtime id начинаются с `0x10000`, сортируются по каноническому имени.
+- `version` минимум 1 и хранится в строках `VSO2`.
+- Имена model/template: 1..64 байта, без `/`, `\`, `:`, `..`, NUL.
+- Behavior-модуль: 1..96 байт, безопасный относительный путь.
+
+## 10. Индекс манифеста мода
+
+```toml
+name = "example"
+entry = "mods/example/init.lua"
+api = 1
+enabled = true
+trusted = false
+depends = ["shared"]
+capabilities = ["content", "rules", "events", "timers", "audio", "object.spawn", "effect.spawn"]
+content = ["content/types.toml"]
+```
+
+Корень content-пака:
+
+```toml
+api_version = 1
+```
+
+Секции:
+
+```text
+[[objects]] [[effects]] [[bullets]] [[sensors]] [[engines]]
+[[worlds]] [[towns]] [[passages]] [[bunches]] [[mechs]] [[items]]
+[[devices]] [[tabutasks]] [[music]] [[sounds]] [[messages]]
+```
+
+## 11. Поля результата команды
+
+```lua
+{
+	type, actor_id, item, mech, count,
+	x, y, slot, category, target,
+	applied, error,
+}
+```
+
+Событие `command.result` дополнительно несёт `z` и, для успешного scripted-
+спавна, `id`; `vangers.game.command.results()` их не содержит.
+
+## 12. Глоссарий
+
+| Термин | Значение |
+| --- | --- |
+| **актёр** | живой `uvsVanger`; игрок или NPC |
+| **live id** | локальный для процесса числовой id актёра |
+| **headless handle** | пара `(index, generation)` |
+| **снапшот** | скопированная Lua-таблица текущего состояния |
+| **команда** | проверенная мутация, поставленная после фазы скриптов |
+| **тип** | каноническая запись закрытого реестра |
+| **content-пак** | стартовые TOML-определения в `mods/<name>/content` |
+| **behavior** | Lua-модуль, возвращающий хуки жизненного цикла scripted-типа |
+| **scripted-драйвер** | физический C++-объект, управляемый behavior |
+| **лифт** | режим движка, привязанный к `EnterCenter` города |
+| **устройство** | прикрепляемый предмет/device с energy/cooldown/ammo |
+| **табутаск** | legacy-запись квеста/задачи и хуки |
+| **мост решений** | скалярный fallback C++ ↔ Lua правил |
+| **shadow-режим** | скрипты работают, команды проверяются, но не применяются |
+| **ext types** | `--ext-types=on`; публикует типы и загружает паки |
+
+## 13. Политика версий
+
+- `vangers.api_version` меняется при ломающих изменениях API.
+- Новые функции/поля/события не повышают версию.
+- Удаления, переименования, изменение смысла аргументов или sync/async
+  повышают версию.
+- `vangers.version` информационна.
+- Тексты ошибок — диагностика, не контракт.
+- Опциональные модули отсутствуют, а не заменяются заглушками.
+- Сохранения несут хеши каталога/паков; смена набора паков меняет контракт
+  сохранения.
+- Версии scripted-типов сохраняются в `VSO2`; изменённая версия принимается в
+  recovery-режиме с предупреждением.
