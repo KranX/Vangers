@@ -1,5 +1,6 @@
 [[objects]]
 name = "behaviorpack:beacon"
+model = "Bug"
 behavior = "behaviors/test_behavior"
 
 [[effects]]

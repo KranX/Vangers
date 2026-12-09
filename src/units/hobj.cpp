@@ -1141,6 +1141,11 @@ void GameObjectDispatcher::Free(void) {
 };
 
 void GameObjectDispatcher::Open(void) {
+#ifdef VANGERS_SCRIPTING
+	// A reopened world invalidates every rendered scripted object; the headless
+	// scripted stores keep their saved state.
+	uvsLiveScriptedWorldReset();
+#endif
 	ViewTail = NULL;
 	Num = 0;
 	Tail = NULL;
@@ -1153,6 +1158,10 @@ void GameObjectDispatcher::Open(void) {
 void GeneralObject::TimeOutQuant(void) {};
 
 void GameObjectDispatcher::Close(void) {
+#ifdef VANGERS_SCRIPTING
+	// World objects and their models are about to disappear.
+	uvsLiveScriptedWorldReset();
+#endif
 	//	if(Num != 0  || Tail) ErrH.Abort("Bad Game Dispatcher Close");
 };
 
@@ -1294,6 +1303,11 @@ void GameObjectDispatcher::Quant(void) {
 	DebrisD.Quant();
 	JumpD.Quant();
 	EffD.Quant();
+
+#ifdef VANGERS_SCRIPTING
+	// Project rendered scripted objects before the common visibility sort.
+	uvsLiveScriptedWorldQuant();
+#endif
 
 	// znfo ai quant
 	aiMessageQueue.Quant();

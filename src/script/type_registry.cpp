@@ -130,6 +130,7 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 	hash = HashBytes(hash, record.source_mod);
 	hash = HashBytes(hash, record.legacy_name);
 	hash = HashBytes(hash, record.behavior);
+	hash = HashBytes(hash, record.model);
 	return hash;
 }
 

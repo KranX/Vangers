@@ -33,7 +33,9 @@ foreach(FILE ${CHANGED_FILES})
 	# track and resolve a data-only mech model name; the legacy systems still own
 	# playback and rendering. items.cpp/moveland.cpp only widen per-world tables
 	# and guard empty WORLD_MAX slots for appended pack worlds; the legacy
-	# generation and rendering logic is unchanged.
+	# generation and rendering logic is unchanged. hobj.cpp only forwards one
+	# per-frame projection hook and one world-open reset to the scripted-object
+	# bridge; the legacy sort/draw path is unchanged.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"

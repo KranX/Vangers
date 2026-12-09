@@ -3078,6 +3078,24 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	for (const std::string &warning : load_report.warnings) {
 		add_warning(warning);
 	}
+	if (physical_sink_ != nullptr && scripted_runtime_ != nullptr) {
+		physical_sink_->Reset();
+		for (const ScriptedObject &object : scripted_runtime_->Objects().Objects()) {
+			LivePhysicalSpawn spawn;
+			spawn.category = TypeCategory::Object;
+			spawn.type = object.type;
+			spawn.id = object.id;
+			spawn.x = object.x;
+			spawn.y = object.y;
+			spawn.z = object.z;
+			std::string physical_error;
+			if (!physical_sink_->Spawn(spawn, &physical_error)) {
+				add_warning(
+					"physical object skipped: " + object.type + ": " + physical_error
+				);
+			}
+		}
+	}
 	return true;
 }
 
@@ -3437,12 +3455,35 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 							}
 						}
 					}
+					if (id != 0 && category == TypeCategory::Object &&
+						physical_sink_ != nullptr) {
+						LivePhysicalSpawn spawn;
+						spawn.category = category;
+						spawn.type = record != nullptr ? record->name : command.target;
+						spawn.id = id;
+						spawn.x = command.x;
+						spawn.y = command.y;
+						spawn.z = command.z;
+						std::string physical_error;
+						if (!physical_sink_->Spawn(spawn, &physical_error)) {
+							runtime->Despawn(id, nullptr);
+							result.applied = false;
+							result.object_id = 0;
+							result.has_object_id = false;
+							result.error = std::move(physical_error);
+						}
+					}
 				}
 			} else {
-				result.applied = runtime->Despawn(
-					static_cast<std::uint32_t>(command.count),
-					&result.error
-				);
+				const std::uint32_t id = static_cast<std::uint32_t>(command.count);
+				std::string physical_error;
+				if (category == TypeCategory::Object && physical_sink_ != nullptr) {
+					physical_sink_->Despawn(category, id, &physical_error);
+				}
+				result.applied = runtime->Despawn(id, &result.error);
+				if (result.error.empty() && !physical_error.empty()) {
+					result.error = std::move(physical_error);
+				}
 			}
 		} else if (command_sink_ == nullptr) {
 			result.error = "no live command sink is registered";

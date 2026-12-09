@@ -156,6 +156,30 @@ class LiveAudioSink {
 	virtual bool Apply(const AudioRequest &request, std::string *error) = 0;
 };
 
+// One scripted object that should exist in the rendered/physical world. The
+// bridge resolves the type's model and creates the legacy object; the scripted
+// store remains the authority for ids and saved state.
+struct LivePhysicalSpawn {
+	TypeCategory category = TypeCategory::Object;
+	std::string type;
+	std::uint32_t id = 0;
+	std::int64_t x = 0;
+	std::int64_t y = 0;
+	std::int64_t z = 0;
+};
+
+// Optional host sink for rendered/physical scripted objects. Spawn failures
+// roll back the scripted store entry; a type without a model is accepted as a
+// headless no-op. Reset removes every physical object, e.g. before a save load
+// or a world change.
+class LivePhysicalSink {
+  public:
+	virtual ~LivePhysicalSink() = default;
+	virtual bool Spawn(const LivePhysicalSpawn &spawn, std::string *error) = 0;
+	virtual bool Despawn(TypeCategory category, std::uint32_t id, std::string *error) = 0;
+	virtual void Reset() = 0;
+};
+
 // Bridge from a running game's uvsVanger list into the scripting layer. It
 // owns the Lua VM, publishes vangers.game snapshots and emits the normal
 // entity/world tick events. Scripts may queue a bounded set of commands through
@@ -193,6 +217,9 @@ class LiveScriptSession {
 	}
 	void SetAudioSink(LiveAudioSink *sink) noexcept {
 		audio_sink_ = sink;
+	}
+	void SetPhysicalSink(LivePhysicalSink *sink) noexcept {
+		physical_sink_ = sink;
 	}
 	std::uint64_t EffectRequestsApplied() const noexcept {
 		return effect_requests_applied_;
@@ -419,6 +446,7 @@ class LiveScriptSession {
 	LiveCommandSink *command_sink_ = nullptr;
 	LiveEffectSink *effect_sink_ = nullptr;
 	LiveAudioSink *audio_sink_ = nullptr;
+	LivePhysicalSink *physical_sink_ = nullptr;
 	std::uint64_t effect_requests_applied_ = 0;
 	std::uint64_t audio_requests_applied_ = 0;
 	std::uint64_t intent_requests_dropped_ = 0;

@@ -117,8 +117,12 @@ partial types behind:
 [[objects]]
 name = "example:beacon"
 version = 1
+model = "Bug"              # optional game.lst model; makes the object rendered
 driver = "scripted_static"
 behavior = "example/beacon"
+
+# An object with `model` is rendered through the legacy game.lst object path.
+# Without `model` it remains a headless behavior store entry.
 
 [[effects]]
 name = "example:spark"

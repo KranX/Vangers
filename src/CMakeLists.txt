@@ -104,6 +104,7 @@ SET(vangers_SRCS
 
 IF(VANGERS_SCRIPTING)
 	LIST(APPEND vangers_SRCS
+		units/scripted_world_object.cpp
 		uvs/live_bridge.cpp
 		uvs/live_commands.cpp
 		uvs/live_content.cpp

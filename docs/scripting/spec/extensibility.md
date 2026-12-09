@@ -27,8 +27,9 @@ live sessions create one runtime per scripted category (object/effect/sensor/
 engine/bullet/device) after sealing, tick them, apply
 `spawn_object`/`despawn_object`/`spawn_scripted`/`despawn_scripted` commands and
 append the object `VSO1` plus a `VSM1` multi-category snapshot to the live
-script save state (effects remain transient). C++ rendered/physical live objects
-remain proposed.
+script save state (effects remain transient). An object type with a `model`
+also creates a rendered legacy `Object` through the bounded physical bridge;
+sensor/engine/bullet/device physical drivers remain proposed.
 See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
@@ -212,18 +213,16 @@ Suggested schema shape:
 [[objects]]
 name = "example:beacon"
 driver = "scripted_static"
-model = "example:beacon_model"
+model = "Bug" # existing game.lst NameID; omit for a headless object
 behavior = "example/beacon"
 collision = "sphere"
 radius = 24
 physics = "static"
 render = { animation = "idle", scale = 1.0 }
-
-[[models]]
-name = "example:beacon_model"
-file = "resource/m3d/items/i7.m3d"
-scale = 1.0
 ```
+
+New model assets (`[[models]]`) remain future work; the current object slice
+reuses models already loaded from `game.lst`.
 
 ### 4.3 C++ drivers
 
@@ -405,6 +404,11 @@ Base adapters:
   `ScriptedObject`/`ScriptedBullet`.
 - `SensorTypeList`/`EngineTypeList` keep base values. New values resolve
   through the registry and the generic driver.
+- A scripted object type with a `model` is instantiated as a legacy `Object`
+  in the current world; the model name resolves through `game.lst`/`ModelD`.
+  A model-less object keeps the headless behavior store only. Save/load
+  respawns physical objects in the current world; sensor/engine/bullet/device
+  drivers still run headless.
 - `MAX_EFFECT_TYPE`/`MAX_ITEMS_OBJECT` become dynamic counts for new types;
   base storage sizes remain unchanged for the base catalog.
 
@@ -597,7 +601,7 @@ local pack = {
         {
             name = "example:beacon",
             driver = "scripted_static",
-            model = "example:beacon_model",
+            model = "Bug",
             behavior = "example/beacon",
             radius = 24,
             collision = "sphere",
@@ -943,10 +947,13 @@ parallel work). The estimates are for planning, not a commitment.
 - Add generic drivers and dispatcher `default` branches. Data-only `[[effects]]`
   aliases map sealed names to existing particle ids in the live sink, and a
   category-aware scripted store runs effect spawn/tick/destroy hooks under
-  `effect.spawn`.
+  `effect.spawn`. Object types with a `model` create a rendered legacy `Object`
+  in the current world, project it through the normal sort/draw path, restore it
+  on load and remove it on despawn/world close.
 - Keep base classes and numeric IDs unchanged.
 - Add Lua hook tests for trigger, door, projectile, device.
-- Gate: new behavior types work; base cases untouched.
+- Gate: new behavior types work; base cases untouched. Rendered objects are
+  covered; physical sensor/engine/bullet/device drivers remain.
 
 **Phase 6 - dynamic worlds/towns**
 

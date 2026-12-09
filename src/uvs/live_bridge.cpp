@@ -11,6 +11,7 @@
 #include "../script/live_session.h"
 #include "../script/ui_model.h"
 #include "../units/live_intents.h"
+#include "../units/scripted_world_object.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -597,6 +598,59 @@ class GameAudioSink: public vangers::script::LiveAudioSink {
 GameEffectSink game_effect_sink;
 GameAudioSink game_audio_sink;
 
+class GamePhysicalSink: public vangers::script::LivePhysicalSink {
+  public:
+	bool Spawn(
+		const vangers::script::LivePhysicalSpawn &spawn,
+		std::string *error
+	) override {
+		if (spawn.category != vangers::script::TypeCategory::Object) {
+			return true;
+		}
+		if (session == nullptr || !session->IsInitialized()) {
+			if (error != nullptr) {
+				*error = "live scripted session is unavailable";
+			}
+			return false;
+		}
+		const vangers::script::TypeRecord *record =
+			session->Data().Types().Find(spawn.category, spawn.type);
+		if (record == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown scripted object type: " + spawn.type;
+			}
+			return false;
+		}
+		if (record->model.empty()) {
+			return true;
+		}
+		vangers::uvs::ScriptedWorldSpawnRequest request;
+		request.id = spawn.id;
+		request.model = record->model;
+		request.x = static_cast<int>(spawn.x);
+		request.y = static_cast<int>(spawn.y);
+		request.z = static_cast<int>(spawn.z);
+		return vangers::uvs::ScriptedWorldSpawn(request, error);
+	}
+
+	bool Despawn(
+		vangers::script::TypeCategory category,
+		std::uint32_t id,
+		std::string *error
+	) override {
+		if (category != vangers::script::TypeCategory::Object) {
+			return true;
+		}
+		return vangers::uvs::ScriptedWorldDespawn(id, error);
+	}
+
+	void Reset() override {
+		vangers::uvs::ScriptedWorldReset();
+	}
+};
+
+GamePhysicalSink game_physical_sink;
+
 bool StartSession() {
 	command_sink.Reset();
 	pending_tabutask_events.clear();
@@ -627,6 +681,7 @@ bool StartSession() {
 	session->SetCommandSink(&command_sink);
 	session->SetEffectSink(&game_effect_sink);
 	session->SetAudioSink(&game_audio_sink);
+	session->SetPhysicalSink(&game_physical_sink);
 	session->SetCommandApplicationEnabled(
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On
 	);
@@ -1491,6 +1546,17 @@ bool uvsLiveUiRendererEnabled() {
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On;
 }
 
+void uvsLiveScriptedWorldQuant() {
+	if (disabled || session == nullptr || !session->IsInitialized()) {
+		return;
+	}
+	vangers::uvs::ScriptedWorldQuant();
+}
+
+void uvsLiveScriptedWorldReset() {
+	vangers::uvs::ScriptedWorldReset();
+}
+
 void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (disabled || !LiveScriptingEnabled()) {
 		return;
@@ -1531,6 +1597,7 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 	}
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
+		game_physical_sink.Reset();
 		session.reset();
 		command_sink.Reset();
 		pending_tabutask_events.clear();
@@ -1701,6 +1768,7 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	// pointer/id maps so the next tick rebuilds them and applies the loaded
 	// save table to a fresh session.
 	command_sink.Reset();
+	game_physical_sink.Reset();
 	session.reset();
 	pending_tabutask_events.clear();
 	dropped_tabutask_events = 0;

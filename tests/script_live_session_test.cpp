@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -52,6 +53,60 @@ class RecordingSink: public vangers::script::LiveCommandSink {
 	}
 
 	std::vector<vangers::script::LiveCommand> commands;
+	bool reject = false;
+};
+
+class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
+  public:
+	struct SpawnCall {
+		vangers::script::TypeCategory category = vangers::script::TypeCategory::Object;
+		std::string type;
+		std::uint32_t id = 0;
+		std::int64_t x = 0;
+		std::int64_t y = 0;
+		std::int64_t z = 0;
+	};
+
+	bool Spawn(
+		const vangers::script::LivePhysicalSpawn &spawn,
+		std::string *error
+	) override {
+		if (reject) {
+			if (error != nullptr) {
+				*error = "rejected by test physical sink";
+			}
+			return false;
+		}
+		SpawnCall call;
+		call.category = spawn.category;
+		call.type = spawn.type;
+		call.id = spawn.id;
+		call.x = spawn.x;
+		call.y = spawn.y;
+		call.z = spawn.z;
+		spawns.push_back(std::move(call));
+		return true;
+	}
+
+	bool Despawn(
+		vangers::script::TypeCategory category,
+		std::uint32_t id,
+		std::string *error
+	) override {
+		(void)error;
+		if (category == vangers::script::TypeCategory::Object) {
+			despawns.push_back(id);
+		}
+		return true;
+	}
+
+	void Reset() override {
+		++resets;
+	}
+
+	std::vector<SpawnCall> spawns;
+	std::vector<std::uint32_t> despawns;
+	int resets = 0;
 	bool reject = false;
 };
 
@@ -1088,7 +1143,9 @@ int main() {
 	parity_ext.Shutdown();
 
 	LiveScriptSession types_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	RecordingPhysicalSink types_physical;
 	types_session.SetExtTypesEnabled(true);
+	types_session.SetPhysicalSink(&types_physical);
 	Check(types_session.Initialize(&error), "initialize ext-types session", error);
 	Check(
 		types_session.ScriptedObjects() != nullptr,
@@ -1105,6 +1162,24 @@ int main() {
 				"behaviorpack:object/beacon"
 			),
 			"live scripted behavior is registered from the pack"
+		);
+		const vangers::script::TypeRecord *beacon_record =
+			types_session.Data().Types().Find(
+				vangers::script::TypeCategory::Object,
+				"behaviorpack:beacon"
+			);
+		Check(
+			beacon_record != nullptr && beacon_record->model == "Bug",
+			"live pack object model is defined"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.types.get('object', 'behaviorpack:beacon').model == 'Bug')",
+				"types model query",
+				&error
+			),
+			"vangers.types exposes the object model",
+			error
 		);
 		const std::vector<vangers::script::ItemDefinition> pack_items =
 			types_session.Data().ModItems();
@@ -1303,6 +1378,15 @@ int main() {
 			types_session.ScriptedObjects()->Objects().Get(1) != nullptr,
 			"live spawn id"
 		);
+		Check(
+			types_physical.spawns.size() == 1 &&
+				types_physical.spawns[0].type == "behaviorpack:object/beacon" &&
+				types_physical.spawns[0].id == 1 &&
+				types_physical.spawns[0].x == 1 &&
+				types_physical.spawns[0].y == 2 &&
+				types_physical.spawns[0].z == 3,
+			"live spawn reaches the physical sink"
+		);
 		std::string saved_state;
 		Check(
 			types_session.SaveScriptState(&saved_state, &error),
@@ -1421,7 +1505,9 @@ int main() {
 		error.clear();
 
 		LiveScriptSession restored_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		RecordingPhysicalSink restored_physical;
 		restored_types.SetExtTypesEnabled(true);
+		restored_types.SetPhysicalSink(&restored_physical);
 		Check(
 			restored_types.Initialize(&error),
 			"initialize restored ext session",
@@ -1436,6 +1522,22 @@ int main() {
 			restored_types.ScriptedObjects() != nullptr &&
 				restored_types.ScriptedObjects()->Objects().Get(1) != nullptr,
 			"scripted object survives save/load"
+		);
+		Check(
+			restored_physical.resets == 1 &&
+				restored_physical.spawns.size() == 1 &&
+				restored_physical.spawns[0].type == "behaviorpack:object/beacon" &&
+				restored_physical.spawns[0].id == 1,
+			"save/load restores the physical object",
+			"resets=" + std::to_string(restored_physical.resets) +
+				" spawns=" + std::to_string(restored_physical.spawns.size()) +
+				" type=" +
+				(restored_physical.spawns.empty() ? std::string()
+												  : restored_physical.spawns[0].type) +
+				" id=" +
+				(restored_physical.spawns.empty()
+					 ? std::string()
+					 : std::to_string(restored_physical.spawns[0].id))
 		);
 		restored_types.Shutdown();
 		Check(
@@ -1452,6 +1554,33 @@ int main() {
 			types_session.ScriptedObjects()->Objects().Count() == 0,
 			"live despawn applies"
 		);
+		Check(
+			types_physical.despawns.size() == 1 && types_physical.despawns[0] == 1,
+			"live despawn reaches the physical sink"
+		);
+		types_physical.reject = true;
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 7, 8, 9))",
+				"queue rejected physical spawn",
+				&error
+			),
+			"queue rejected physical spawn",
+			error
+		);
+		Check(types_session.Tick(3, &error), "tick rejected physical spawn", error);
+		Check(
+			types_session.ScriptedObjects()->Objects().Count() == 0,
+			"failed physical spawn rolls back the scripted store"
+		);
+		Check(
+			!types_session.CommandResults().empty() &&
+				types_session.CommandResults().back().error.find(
+					"rejected by test physical sink"
+				) != std::string::npos,
+			"failed physical spawn reports the sink error"
+		);
+		types_physical.reject = false;
 		Check(
 			types_session.ScriptedEffects() != nullptr,
 			"ext-types session creates the scripted effect runtime"

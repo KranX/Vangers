@@ -79,6 +79,12 @@ enum uvsLiveTabutaskEventKind {
 };
 void uvsLiveNotifyTabutaskEvent(int kind, int index, int resolution);
 void uvsLiveScriptingTick(std::uint64_t tick);
+// Updates rendered scripted objects before the legacy object sort. No-op
+// without a live session. The legacy world owns model/terrain state.
+void uvsLiveScriptedWorldQuant();
+// Drops rendered scripted objects when the legacy world is reopened or a save
+// is loaded. Headless scripted state is kept.
+void uvsLiveScriptedWorldReset();
 
 // Null before Start or when live scripting is disabled. The layout renderer
 // uses it for Lua-backed UI models/actions; gameplay code keeps using the

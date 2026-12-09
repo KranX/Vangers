@@ -431,6 +431,9 @@ void PushTypeRecord(lua_State *L, const TypeRecord &record) {
 		SetIntField(L, "legacy_id", record.legacy_id);
 	}
 	SetIntField(L, "version", static_cast<int>(record.version));
+	if (!record.model.empty()) {
+		SetStringField(L, "model", record.model);
+	}
 	lua_pushinteger(L, static_cast<lua_Integer>(record.sim_hash));
 	lua_setfield(L, -2, "sim_hash");
 	lua_pushinteger(L, static_cast<lua_Integer>(record.content_hash));
@@ -524,6 +527,22 @@ int LuaTypesRegister(lua_State *L) {
 		return luaL_error(L, "mod types cannot claim legacy_id");
 	}
 	lua_pop(L, 1);
+	if (category == TypeCategory::Object) {
+		lua_getfield(L, 1, "model");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isstring(L, -1)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration model must be a string");
+			}
+			const std::string model = lua_tostring(L, -1);
+			if (!SafeModelName(model)) {
+				lua_pop(L, 1);
+				return luaL_error(L, "type registration model must be a safe game.lst name");
+			}
+			record.model = model;
+		}
+		lua_pop(L, 1);
+	}
 
 	std::string error;
 	if (!data->RegisterType(record, &error)) {
@@ -1573,6 +1592,24 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							record.behavior = behavior_entry->second.as_string();
+						}
+					}
+					if (category == TypeCategory::Object) {
+						const auto model_entry = fields.find("model");
+						if (model_entry != fields.end()) {
+							const std::string model =
+								model_entry->second.is_string()
+								? model_entry->second.as_string()
+								: std::string();
+							if (!SafeModelName(model)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": object " +
+									record.name +
+									": model must be a safe 1..64 byte game.lst name"
+								);
+								return false;
+							}
+							record.model = model;
 						}
 					}
 					if (category == TypeCategory::Item) {

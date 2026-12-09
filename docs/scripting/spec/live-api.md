@@ -431,6 +431,14 @@ transient and are not included in the saved live state; object/sensor/engine/
 bullet/device stores are saved in the type-aware live state. The next command
 result carries `id` for a successful spawn.
 
+An object type whose TOML record has a `model` (a `game.lst` name) also creates
+a rendered legacy object in the current world. The legacy object uses the same
+sort/draw path as dropped items and is removed on `despawn_object`, save load or
+world close. Physical objects are remembered per world during the session and
+reappear when the player returns; a save load places saved objects in the world
+that is current at load time. Types without `model`, and the sensor/engine/
+bullet/device categories, remain headless stores for now.
+
 All return either:
 
 - `true` — the command was queued; or

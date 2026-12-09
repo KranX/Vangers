@@ -76,6 +76,7 @@ int main() {
 	const std::string valid_content =
 		"[[objects]]\n"
 		"name = \"fuzz:beacon\"\n"
+		"model = \"Bug\"\n"
 		"[[messages]]\n"
 		"name = \"fuzz:warning\"\n"
 		"type = 7\n"
@@ -116,6 +117,14 @@ int main() {
 
 		if (warnings.empty()) {
 			++applied;
+			if (iteration == 0) {
+				const vangers::script::TypeRecord *beacon =
+					data.Types().Find(TypeCategory::Object, "fuzz:beacon");
+				Check(
+					beacon != nullptr && beacon->model == "Bug",
+					"valid fuzz object model is parsed"
+				);
+			}
 			// A valid mutated pack may drop sections, but it can never leak
 			// more records than the template contains.
 			Check(

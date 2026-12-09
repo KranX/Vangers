@@ -54,6 +54,9 @@ struct TypeRecord {
 	// Optional Lua behavior module for scripted object types. Empty for base
 	// and data-only types without hooks.
 	std::string behavior;
+	// Optional game.lst model name for a rendered/physical scripted object.
+	// Empty keeps the type headless (behavior-only).
+	std::string model;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };
