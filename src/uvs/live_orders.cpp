@@ -23,6 +23,10 @@
 
 extern uvsVanger *Gamer;
 extern int NetworkON;
+extern int NewWorldX;
+extern int NewWorldY;
+extern int ChangeArmor;
+extern int ChangeEnergy;
 extern listElem *EscaveTail;
 extern listElem *SpotTail;
 
@@ -553,14 +557,8 @@ bool LiveOrderController::Teleport(
 	}
 
 	CancelRequest(actor_id);
-	if (target.world->gIndex != CurrentWorld) {
-		if (error != nullptr) {
-			*error = "teleport target is in another world; travel there first";
-		}
-		return false;
-	}
-
 	Request request;
+	request.kind = Kind::Teleport;
 	request.world_index = target.world->gIndex;
 	request.x = target.target->pos_x;
 	request.y = target.target->pos_y;
@@ -568,10 +566,29 @@ bool LiveOrderController::Teleport(
 	request.vanger = vanger;
 	request.teleport_target = target.target;
 	request.teleport_spot = spot;
+
+	if (target.world->gIndex == CurrentWorld) {
+		vanger->Pworld = target.world;
+		vanger->pos_x = request.x;
+		vanger->pos_y = request.y;
+		ArriveTeleport(vanger, request);
+		return true;
+	}
+
+	// Cross-world teleport reuses the legacy GO_NEW_WORLD transition. The
+	// universe quant calls ChangeWorld() and recreates the live unit from the
+	// vanger's mech; Advance() opens the normal arrival UI once the new world
+	// is ready. Keep armor/energy across the unit recreation like a passage.
+	NewWorldX = request.x;
+	NewWorldY = request.y;
+	ChangeArmor = unit->Armor;
+	ChangeEnergy = unit->Energy;
+	unit->Status |= SOBJ_DISCONNECT;
 	vanger->Pworld = target.world;
 	vanger->pos_x = request.x;
 	vanger->pos_y = request.y;
-	ArriveTeleport(vanger, request);
+	vanger->Event(UVS_EVENT::GO_NEW_WORLD);
+	requests_[actor_id] = std::move(request);
 	return true;
 }
 
@@ -758,6 +775,21 @@ void LiveOrderController::Advance(const std::unordered_map<std::uint32_t, uvsVan
 				continue;
 			}
 			++it;
+			continue;
+		}
+
+		if (request.kind == Kind::Teleport) {
+			if (vanger->Pworld == nullptr ||
+				vanger->Pworld->gIndex != request.world_index) {
+				it = requests_.erase(it);
+				continue;
+			}
+			if (vanger->status == UVS_VANGER_STATUS::GO_NEW_WORLD) {
+				++it;
+				continue;
+			}
+			ArriveTeleport(vanger, request);
+			it = requests_.erase(it);
 			continue;
 		}
 

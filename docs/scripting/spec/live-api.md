@@ -946,40 +946,43 @@ vangers.game.command.teleport(actor_id, town)
 
 - Player-only. The actor must have a live, connected `VangerUnit` in normal
   external mode.
-- Teleports directly into an escave or spot in the current world. A target in
-  another world is rejected. Chain the trip with `travel` to the target world
-  followed by `teleport`, or use a single cross-world `enter_town`.
+- Teleports directly into a loaded escave or spot. A target in another world
+  uses the legacy `GO_NEW_WORLD` transition: the universe quant calls
+  `ChangeWorld`, recreates the live unit from the vanger's mech and preserves
+  armor/energy.
 - The target must be a loaded escave/spot with a loaded shop.
-- The apply phase sets `Pescave`/`Pspot` and calls the normal
-  `ESCAVE_ARRIVAL`/`SPOT_ARRIVAL` event. The existing arrival handler opens the
-  town UI on the next game tick.
+- Same-world targets set `Pescave`/`Pspot` and call the normal
+  `ESCAVE_ARRIVAL`/`SPOT_ARRIVAL` event immediately. Cross-world targets queue
+  the arrival; the UI opens once the new world is ready.
 - Rejected in network games, while the shop is open, or while the unit is
   already entering a town/passage.
 - `results()` reports `applied` when the transition is accepted; the UI appears
-  on the next tick.
+  after the world is ready.
 
 ## 7. Movement and travel orders
 
 `move`, `enter_town` and `travel` use the same AI find resolves and sensors as
 the normal compass/town/passage interactions. `teleport` is the explicit
-exception: a direct player-only transition inside the current world. The other
-movement commands never teleport an actor or assign a position.
+exception: a direct player-only transition that may change the current world
+through `GO_NEW_WORLD`. The other movement commands never teleport an actor or
+assign a position.
 
 | Command | Resolve | Arrival |
 | --- | --- | --- |
 | `move` | `UNIT_ORDER_VECTOR` | AI reaches the point; no game transition |
 | `enter_town` | `UNIT_ORDER_ENTER` | escave/spot sensor performs the docking transition |
 | `travel` | `UNIT_ORDER_PASSAGE` | passage sensor performs the jump; the next leg is issued after the world change |
-| `teleport` | direct player transition | normal escave/spot arrival UI in the current world |
+| `teleport` | direct player transition | normal escave/spot arrival UI; cross-world uses `GO_NEW_WORLD` |
 | `universe_enter_town` | `uvsVanger::orderT` | normal universe movement/docking code |
 | `universe_travel` | `uvsVanger::orderT` | normal universe movement/passage code |
 
 Consequences:
 
-- only actors with a live `VangerUnit` can receive `move`/`enter_town`/`travel`;
-  an actor parked in a town or simulated off-screen is rejected with an error
-  result. `teleport` is player-only and current-world-only. `universe_enter_town`/`universe_travel` are the NPC fallback and
-  require the opposite state: no live unit, sleeping/docked, not the player;
+- only actors with a live `VangerUnit` can receive `move`/`enter_town`/`travel`/
+  `teleport`; an actor parked in a town or simulated off-screen is rejected with
+  an error result. `teleport` is player-only and may change the current world.
+  `universe_enter_town`/`universe_travel` are the NPC fallback and require the
+  opposite state: no live unit, sleeping/docked, not the player;
 - for the player, an order temporarily sets the pilot flag (`SOBJ_AUTOMAT`) so
   `VangerUnit::TargetAnalysis` processes the AI resolve; the previous flag is
   restored when the order completes, is replaced or is cancelled. Manual
@@ -987,8 +990,9 @@ Consequences:
   order and returns control to the player;
 - `move` and same-world `enter_town` cancel a pending travel route; a new
   `travel` replaces the previous one;
-- travel and cross-world `enter_town` keep a small route record keyed by live
-  actor id; it is transient and is not persisted;
+- travel, cross-world `enter_town` and cross-world `teleport` keep a small
+  route/arrival record keyed by live actor id; it is transient and is not
+  persisted;
 - while a script order is active for the player, the bridge installs a private
   compass vector target. This prevents `GamerOrderInit()` from resuming a stale
   compass target when the script resolve list becomes empty;

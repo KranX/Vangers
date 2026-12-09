@@ -310,6 +310,9 @@ Command queue rules:
   a town in another world starts the same multi-world route as `travel`;
 - `travel(actor_id, world)` orders the next passage and keeps advancing the
   route after each world change until the target world is reached;
+- `teleport(actor_id, town)` instantly moves the player into a loaded escave or
+  spot; a target in another world uses the legacy `GO_NEW_WORLD` transition and
+  opens the arrival UI once the new world is ready;
 - `universe_enter_town(actor_id, town)` and `universe_travel(actor_id, world)`
   are the off-screen NPC fallback: they require no live unit, a sleeping/docked
   actor and a non-player actor, then start a legacy `uvsVanger::orderT` route;
