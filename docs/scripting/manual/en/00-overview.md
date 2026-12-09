@@ -37,13 +37,13 @@ table is the practical capability matrix.
 | Capability | Available | Where |
 | --- | --- | --- |
 | Read gameplay data (items, mechs, worlds, towns, passages, prices) | yes, read-only | `vangers.data` |
-| Query the sealed type catalog and content hashes | yes, with `--ext-types=on` | `vangers.types` |
+| Query the sealed type catalog and content hashes | yes, by default with a data root (`--ext-types=off` disables) | `vangers.types` |
 | Observe ticks, entities and command results | yes | `vangers.events` |
 | Run delayed/repeating logic | yes | `vangers.timer` |
 | Deterministic randomness | yes | `vangers.rng` |
 | Persist small values across saves | yes | `vangers.save` |
 | Queue validated live mutations (items, trade, movement, devices, weapons, resources) | yes | `vangers.game.command` |
-| Spawn/despawn scripted objects, effects, sensors, engines, bullets, devices | yes, with `--ext-types=on` and sealed packs | `vangers.game.command.spawn_*` |
+| Spawn/despawn scripted objects, effects, sensors, engines, bullets, devices | yes, by default with a data root and sealed packs (`--ext-types=off` disables) | `vangers.game.command.spawn_*` |
 | Add items/mechs/worlds/towns/passages/messages/sounds/music/tabutasks | yes, startup packs | `mods/<name>/content/*.toml` |
 | Add scripted behavior for new object types | yes | `behavior` module |
 | Drive doors, cyclic engines and elevators | yes | `[[engines]]` + behavior |
@@ -52,7 +52,7 @@ table is the practical capability matrix.
 | Add new UI screens | partially; renderer and actions must be wired in C++/Lua | `vangers.ui` |
 | Run headless deterministic scenarios | yes, developer tools/tests | `vangers.sim` |
 | Request effects and audio | yes, transient intents | `vangers.fx`, `vangers.audio` |
-| Add tabutask notifications/conditions | yes, with `--ext-types=on` | `vangers.tabutask` |
+| Add tabutask notifications/conditions | yes, by default with a data root (`--ext-types=off` disables) | `vangers.tabutask` |
 | Render, simulate physics, collide, pathfind, play audio, read files, open sockets | no | C++ only |
 
 The C++ side is authoritative. Lua receives copies, read-only proxies and
@@ -126,7 +126,7 @@ Consequences:
 
 | Mode | How it starts | Read API | Write API | Persistence |
 | --- | --- | --- | --- | --- |
-| Live game | `vangers --scripting=on` | `vangers.game`, optional `vangers.data`/`vangers.types` | `vangers.game.command`, `vangers.fx`, `vangers.audio` | `VLS1` blob plus `VSP1` footer appended to the game save |
+| Live game | `vangers` (live scripting is on by default; `--scripting=off` disables it) | `vangers.game`, optional `vangers.data`/`vangers.types` | `vangers.game.command`, `vangers.fx`, `vangers.audio` | `VLS1` blob plus `VSP1` footer appended to the game save |
 | Shadow | `vangers --scripting=shadow` | same as live | commands validated and reported as rejected; never applied | same save shape |
 | Headless | tool/test creates `ScriptEngine`, `GameData`, `HeadlessWorld` | `vangers.data`, `vangers.sim` | `vangers.sim` command queue | `HeadlessWorld::Save` + `VSS1`/`VRS1`/`VTS1`/`VRM1` bundle |
 | Embedded | host creates `ScriptEngine` and registers only what it needs | host-defined | host-defined | caller-owned |
@@ -139,32 +139,36 @@ session never exposes `vangers.sim`; a headless session never exposes
 
 ### 6.1 Build with scripting
 
-`VANGERS_SCRIPTING` is `ON` by default.
+`VANGERS_SCRIPTING` is `ON` by default, so no extra flag is required. Use
+`-DVANGERS_SCRIPTING=OFF` only to build without the Lua runtime.
 
 ```sh
-cmake -S . -B build -DVANGERS_SCRIPTING=ON
+cmake -S . -B build
 cmake --build build
 ```
 
 ### 6.2 Start the live bridge
 
 ```sh
-./vangers --scripting=on
+./vangers
 ```
+
+Live scripting is on by default. Use `--scripting=shadow` to validate commands
+without applying them, or `--scripting=off` for the legacy no-script runtime.
 
 Useful environment variables:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` and `mods/` | `scripts` |
-| `VANGERS_LIVE_DATA_ROOT` | directory containing `item.prm`, `car.prm`, `worlds.prm`, … | none |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `off` |
+| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` and `mods/` | auto-detected (`scripts`, `../../scripts`, executable directory) |
+| `VANGERS_LIVE_DATA_ROOT` | directory containing `item.prm`, `car.prm`, `worlds.prm`, … | auto-detected (working directory, `data`, `vangers/bin`, executable directory) |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `on` |
 | `VANGERS_SCRIPTING_DOMAINS` | comma-separated command/module domains | all |
-| `VANGERS_EXT_TYPES` | `on` publishes `vangers.types` and loads startup packs | `off` |
+| `VANGERS_EXT_TYPES` | `on` publishes `vangers.types` and loads startup packs; `off` keeps the legacy save shape | `on` |
 | `VANGERS_UI_RENDERER` | `on`/`off` layout renderer | `on` |
 
 `vangers.data`, `vangers.types`, content packs and tabutask hooks require a
-non-empty data root. Without it the live bridge still publishes
+detected or configured data root. Without one the live bridge still publishes
 `vangers.game` snapshots and runs Lua modules, but it cannot read `.prm` data or
 register new content types.
 
@@ -183,7 +187,8 @@ vangers.events.on("world.tick", function(ev)
 end)
 ```
 
-Run with `--scripting=on`. The log goes to stderr with a `[lua] ` prefix.
+Run `./vangers`. Live scripting is on by default; the log goes to stderr with a
+`[lua] ` prefix.
 
 ### 6.4 Minimal mod
 
@@ -243,8 +248,9 @@ return {
 }
 ```
 
-With `--scripting=on --ext-types=on` and a valid data root, the type is
-registered before the registry is sealed. A script can then call:
+With scripting and ext types enabled by default (and a detected or configured
+data root), the type is registered before the registry is sealed. A script can
+then call:
 
 ```lua
 local ok, err = vangers.game.command.spawn_object("example:beacon", 100, 200, 0)
@@ -327,4 +333,4 @@ Normative references:
 | **scripted driver** | C++-owned physical object (sensor volume, engine, bullet, device) driven by a behavior module |
 | **command** | a validated mutation queued through `vangers.game.command` and applied after the script phase |
 | **snapshot** | a plain Lua table copied from the current game state |
-| **ext types** | the `--ext-types=on` mode that publishes `vangers.types` and loads packs |
+| **ext types** | the default type-registry mode that publishes `vangers.types` and loads packs; `--ext-types=off` disables it |

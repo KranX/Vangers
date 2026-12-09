@@ -27,15 +27,15 @@ and command tables, type categories and the host API index.
 
 | Variable/flag | Values | Meaning |
 | --- | --- | --- |
-| `--scripting` | `off`, `shadow`, `on` | live scripting mode |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | same as the flag |
+| `--scripting` | `off`, `shadow`, `on` | live scripting mode, default `on` |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | same as the flag, default `on` |
 | `VANGERS_LIVE_SCRIPTING` | any non-empty | legacy `on` switch when mode is unset |
 | `--script-domain` | comma list | command/module domains |
 | `VANGERS_SCRIPTING_DOMAINS` | comma list | same |
-| `VANGERS_LIVE_SCRIPT_ROOT` | path | script root, default `scripts` |
-| `VANGERS_LIVE_DATA_ROOT` | path | `.prm` data root, default none |
-| `--ext-types` | `on`, `off` | publish types and load packs |
-| `VANGERS_EXT_TYPES` | `on`, `off` | same |
+| `VANGERS_LIVE_SCRIPT_ROOT` | path | script root override; auto-detected by default |
+| `VANGERS_LIVE_DATA_ROOT` | path | `.prm` data root override; auto-detected by default |
+| `--ext-types` | `on`, `off` | publish types and load packs, default `on` |
+| `VANGERS_EXT_TYPES` | `on`, `off` | same, default `on` |
 | `--ui-renderer` | `on`, `off` | layout renderer |
 | `VANGERS_UI_RENDERER` | `on`, `off` | same |
 | `VANGERS_TEST_HEADLESS` | `1` | hidden UI harness |
@@ -515,7 +515,7 @@ scripted spawn, `id`; `vangers.game.command.results()` does not include them.
 | **tabutask** | legacy quest/task record and hooks |
 | **decision bridge** | scalar C++ ↔ Lua rule fallback |
 | **shadow mode** | scripts run, commands validated but not applied |
-| **ext types** | `--ext-types=on`; publishes types and loads packs |
+| **ext types** | default type-registry mode that publishes types and loads packs; `--ext-types=off` disables it |
 
 ## 13. Versioning policy
 

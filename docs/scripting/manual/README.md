@@ -56,11 +56,13 @@ Status / Статус: current implementation reference for API version `1`
 ## Shortest path / Самый короткий путь
 
 1. Read the overview / прочитайте обзор.
-2. Enable live scripting / включите live-скриптинг:
-   `vangers --scripting=on`.
-3. Set the data root / задайте data root:
-   `VANGERS_LIVE_DATA_ROOT=<dir-with-prm>`.
-4. For new types / для новых типов: add `--ext-types=on`.
+2. Run the game / запустите игру: `vangers`. Live scripting is on by default;
+   `--scripting=off` restores the legacy runtime / live-скриптинг включён по
+   умолчанию, `--scripting=off` возвращает legacy-режим.
+3. The data root is auto-detected / data root определяется автоматически. For a
+   non-standard layout set `VANGERS_LIVE_DATA_ROOT=<dir-with-prm>`.
+4. Extensible types are on by default / расширяемые типы включены по умолчанию;
+   `--ext-types=off` disables them and keeps the legacy save byte shape.
 5. Start with chapter 05 if you are making a mod / начните с главы 05, если
    делаете мод.
 6. Use chapter 08 for recipes and troubleshooting / глава 08 — рецепты и

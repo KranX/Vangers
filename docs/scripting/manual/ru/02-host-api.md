@@ -22,7 +22,7 @@
 Позже хосты добавляют:
 
 - `vangers.data` — `GameData::RegisterLua`;
-- `vangers.types` — при `--ext-types=on` и загруженных данных;
+- `vangers.types` — при включённых ext types (по умолчанию) и загруженных данных;
 - `vangers.sim` и `vangers.core` — `HeadlessWorld::RegisterLua`;
 - `vangers.game`, `vangers.worlds`, `vangers.tabutask` — `LiveScriptSession`.
 

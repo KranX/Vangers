@@ -5,12 +5,14 @@ isolated environments and discovers `mods/<name>/mod.toml` manifests; signing
 and content definitions are planned and tracked separately in `checklist.md`
 (`MOD-04`..`MOD-06`).
 
-Mods can currently add validated item records, rules, events and timers. With
-`--ext-types=on` (or `VANGERS_EXT_TYPES=on`), a sealed read-only base type
-catalog is available through `vangers.types`, and startup TOML content packs
-can register new type metadata. The C++ driver layer and bounded Lua behavior
-hooks are still proposed in [`extensibility.md`](extensibility.md); rendering,
-physics, collision, asset loading and audio playback remain C++.
+Mods can currently add validated item records, rules, events and timers. By
+default (`--ext-types=on`), a sealed read-only base type catalog is available
+through `vangers.types`, and startup TOML content packs can register new type
+metadata. Use `--ext-types=off` (or `VANGERS_EXT_TYPES=off`) for the legacy
+catalog-free path and the legacy save byte shape. The C++ driver layer and
+bounded Lua behavior hooks are still proposed in
+[`extensibility.md`](extensibility.md); rendering, physics, collision, asset
+loading and audio playback remain C++.
 
 ## 1. What a mod can do today
 
@@ -19,13 +21,14 @@ A mod is a directory of Lua files loaded from the trusted script root through
 
 - add rule modules under `vangers.rules.*` and call them from game or AI code;
 - add validated item records through `vangers.data.define_item`;
-- query the sealed base catalog through `vangers.types` when `--ext-types=on`;
+- query the sealed base catalog through `vangers.types` when ext types are
+  enabled (the default);
 - subscribe to typed events (`vangers.events`) and register tick timers;
 - persist small values through `vangers.save` (only data values, no functions);
 - add headless scenarios/tests by extending a harness script;
 - use `vangers.api_version` to reject incompatible runtimes.
 
-When the extensible-type flag is enabled, the sealed base catalog is also
+When ext types are enabled (the default), the sealed base catalog is also
 readable:
 
 ```lua
@@ -39,7 +42,7 @@ end
 print(vangers.types.sim_hash(), vangers.types.content_hash())
 ```
 
-The default flag is off. `vangers.types` is a read-only metadata query; it
+Ext types are on by default. `vangers.types` is a read-only metadata query; it
 does not spawn or modify entities.
 
 ### Tabutask hooks
@@ -69,7 +72,7 @@ Conditions run for active tasks once per live tick, at most 32 Lua calls per
 tick and 64 registered handlers. A `true` condition resolves the task through
 the normal GOOD path (item state, luck, town counter). Hook calls are budgeted,
 cleared on hot reload, never applied in shadow mode, and registration requires
-`--ext-types=on`.
+ext types (on by default; `--ext-types=off` disables them).
 
 It cannot write files, start processes, read wall-clock time, access raw C++
 pointers, or draw/play directly. Rendering, input, audio playback, resource IO

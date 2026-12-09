@@ -8,8 +8,8 @@
 `vangers.data` — read-only представление legacy `.prm` данных с доступом по
 именам. Хост регистрирует его после загрузки `GameData`:
 
-- live-мост — только если `VANGERS_LIVE_DATA_ROOT` указывает на непустой
-  каталог;
+- live-мост — если `VANGERS_LIVE_DATA_ROOT` указывает на непустой каталог или
+  если каталог данных обнаружен автоматически;
 - headless-инструменты — после `GameData::LoadDirectory()`;
 - «голый» `ScriptEngine` не имеет `vangers.data`, пока хост его не добавит.
 
@@ -305,8 +305,9 @@ vangers.data.passage_count()
 
 ## 2. `vangers.types`
 
-`vangers.types` — read-only закрытый каталог типов. Он существует только при
-`--ext-types=on` (или `VANGERS_EXT_TYPES=on`) и загруженном data root.
+`vangers.types` — read-only закрытый каталог типов. Он существует при
+включённых ext types (по умолчанию) и загруженном data root; `--ext-types=off`
+(или `VANGERS_EXT_TYPES=off`) отключает его.
 
 ```lua
 assert(vangers.types.sealed() == true)
@@ -490,7 +491,8 @@ vangers.content.kind = {
 
 - Секции типов (`objects`, `effects`, `bullets`, `sensors`, `engines`,
   `passages`, `bunches`, `devices`, `tabutasks`, `music`, `sounds`, `messages`)
-  вызывают `vangers.types.register`; требуется `--ext-types=on`.
+  вызывают `vangers.types.register`; требуются ext types (включены по
+  умолчанию, `--ext-types=off` отключает их).
 - `items` дополнительно вызывают `vangers.data.define_item`.
 - `mechs`, `worlds`, `towns`, `quests`, `screens` хранятся в Lua-реестре;
   live C++ загрузчик отдельно обрабатывает TOML-секции

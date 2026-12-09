@@ -44,7 +44,17 @@ Gameplay logic is moving to an embedded Lua runtime. Lua 5.4.8 is vendored in
 [`lib/lua/`](lib/lua/) and enabled by default with `-DVANGERS_SCRIPTING=ON`;
 build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
 event bus, timers and tests live in [`src/script/`](src/script/). Run the
-scripting tests with `ctest -R "^(script_|uvs_|core_)"`. See the
+scripting tests with `ctest -R "^(script_|uvs_|core_)"`.
+
+Live scripting and the extensible-type registry are also on by default at
+runtime: the game loads `scripts/live/init.lua`, the enabled gameplay modules
+and startup content packs without any extra flags. Use `--scripting=off` (or
+`VANGERS_SCRIPTING_MODE=off`) to restore the legacy no-script runtime, and
+`--ext-types=off` (or `VANGERS_EXT_TYPES=off`) to keep the legacy save byte
+shape. The live bridge auto-detects the `scripts` root and the directory with
+the `.prm` data files; `VANGERS_LIVE_SCRIPT_ROOT` and
+`VANGERS_LIVE_DATA_ROOT` override detection. See the
+[bilingual Lua and modding manual](docs/scripting/manual/README.md), the
 [gameplay data API](docs/scripting/data.md), the
 [extracted game core](docs/scripting/core.md),
 [the headless scripting harness](docs/scripting/headless.md),

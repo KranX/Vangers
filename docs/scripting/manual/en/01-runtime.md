@@ -536,6 +536,6 @@ and do not affect replay hashes.
 | `module cycle: a -> b -> a` | circular `vangers.require` | break the cycle or move shared code |
 | `script instruction budget exceeded` | callback does too much work | split work across ticks or reduce loops |
 | `table is read-only` | writing to `vangers.data` | copy the value first; data is immutable |
-| `unknown scripted type` | type not registered or behavior missing | check `--ext-types=on`, data root, pack and behavior module |
+| `unknown scripted type` | type not registered or behavior missing | check that ext types are enabled (default), data root, pack and behavior module |
 | event fires twice after reload | old subscription survived | reload clears subscriptions; do not keep external callbacks |
 | saved value missing | anonymous timer/subscription or key not set | use named timers/subscriptions and explicit save keys |

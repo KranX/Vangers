@@ -8,9 +8,12 @@ Lua modules loaded by the Vangers Script Host. The engine exposes the
 
 The running game loads `live/init.lua`, the enabled gameplay modules listed in
 `live/modules.toml` and optional `mods/` (domain-gated, with per-module failure
-isolation). The scalar `live/decisions.lua` bridge is called from the real C++
-movement, trade, AI, bunch/quest, combat and dialog rules with a C++ fallback;
-the main-menu session decision, `.text` bridge, FX/audio drain and save
+isolation). Live scripting and ext types are on by default; `--scripting=off`
+and `--ext-types=off` restore the legacy paths. The bridge auto-detects this
+scripts directory and the `.prm` data root, so a normal launch needs no
+environment variables. The scalar `live/decisions.lua` bridge is called from the
+real C++ movement, trade, AI, bunch/quest, combat and dialog rules with a C++
+fallback; the main-menu session decision, `.text` bridge, FX/audio drain and save
 contract are wired too. UI rendering, game playback sinks and network transport
 remain open; see the `INT-*` rows in
 [`docs/scripting/spec/checklist.md`](../docs/scripting/spec/checklist.md#s-lua-runtime-integration).

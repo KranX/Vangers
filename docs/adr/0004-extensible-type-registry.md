@@ -1,6 +1,7 @@
 # ADR 0004: Extensible type registry and read-only type catalog
 
-- Status: accepted
+- Status: accepted; implementation update 2026-12-09: ext types are now enabled
+  by default, and `--ext-types=off` restores the opt-in behavior described below.
 - Date: 2026-12-09
 - Context: [extensible-type plan](../scripting/spec/extensibility.md), [checklist](../scripting/spec/checklist.md)
 - Related: [ADR 0001](0001-scripting-runtime.md), [ADR 0002](0002-preserve-legacy-behavior.md)

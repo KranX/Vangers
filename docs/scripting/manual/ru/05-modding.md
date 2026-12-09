@@ -583,7 +583,8 @@ assert(ok, err)
 
 Ограничения:
 
-- секции типов требуют `vangers.types.register`, то есть `--ext-types=on`;
+- секции типов требуют `vangers.types.register`, то есть ext types должны быть
+  включены (по умолчанию; `--ext-types=off` отключает их);
 - `items` дополнительно вызывают `vangers.data.define_item`;
 - Lua-контент не поддерживает полный TOML-конвейер миров/городов/проходов/
   магазинов;
@@ -1015,7 +1016,8 @@ vangers.game.command.add_item(player.id, "example:tool_item", 1)
 
 ## 11. Чек-лист тестирования
 
-1. Запустите с `--scripting=on --ext-types=on` и валидным data root.
+1. Запустите игру. Скриптинг и ext types включены по умолчанию; убедитесь, что
+   data root обнаружен или задан.
 2. Проверьте лог на предупреждения паков и ошибки регистрации behavior.
 3. Убедитесь, что `vangers.types.exists("item", "example:tool_item")`.
 4. Спавните каждый тип и прочитайте `id` из события `command.result`.

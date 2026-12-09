@@ -2,7 +2,8 @@
 
 Status: **Phase 1-2 implemented; Phase 3-4 partial**. `TypeRegistry`, the base
 catalog (items, mechs, worlds, towns, passages, bunches, music, effects, sounds, bullets, tabutask work handlers, `game.lst` models) and read-only
-`vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
+`vangers.types` are enabled by default and can be disabled with
+`--ext-types=off`. C++ TOML content packs
 under `mods/<name>/mod.toml` register startup types with dependency ordering,
 `capabilities` validation, per-pack rollback and warnings; Lua
 `vangers.content.register` can add type sections through `vangers.types.register`
@@ -819,8 +820,8 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 ### 9.1 Performance
 
 - Base types never run Lua callbacks.
-- Scripted types are opt-in and capped (start with 128 scripted entities per
-  world; tune after profiling).
+- Scripted types are enabled by default and capped (start with 128 scripted
+  entities per world; tune after profiling).
 - Per-callback instruction budget and a per-tick global budget (for example
   2% of frame time). Over-budget behavior is disabled with a log.
 - `on_tick` may be throttled by definition (`tick_every = N`), but the tick
@@ -1041,7 +1042,8 @@ parallel work). The estimates are for planning, not a commitment.
   per-pack definition caps, and the deterministic mutation smoke covers the
   current pack sections and those limits. A seeded manifest/content fuzzer
   checks that rejected packs leave no definitions or types.
-- Enable `--ext-types=on` for single-player.
+- Ext types are on by default for single-player; use `--ext-types=off` to
+  restore the legacy catalog-free path.
 - Gate: full test suite, p99, base 1:1, docs.
 
 ## 12. Risks
@@ -1049,7 +1051,7 @@ parallel work). The estimates are for planning, not a commitment.
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | World refactor is invasive (`escT[0]`, fixed arrays, save format) | high | do it after registry/data-only phases; base rules in C++; parity tests per switch |
-| Lua behavior hurts frame time | high | opt-in scripted types, caps, budgets, shadow profiling, C++ fast paths |
+| Lua behavior hurts frame time | high | bounded scripted types, caps, budgets, shadow profiling, C++ fast paths |
 | Base behavior drift during switch removal | high | keep base cases and legacy fallback; replay/golden gates; feature flag |
 | Save/network compatibility | high | names in persistence, hashes, unknown-type policy, mod list |
 | Type name collisions/load order | medium | namespaced names, sorted IDs, seal, duplicate rejection |

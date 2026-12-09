@@ -27,15 +27,15 @@
 
 | Переменная/флаг | Значения | Значение |
 | --- | --- | --- |
-| `--scripting` | `off`, `shadow`, `on` | режим live-скриптинга |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | то же |
+| `--scripting` | `off`, `shadow`, `on` | режим live-скриптинга, по умолчанию `on` |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | то же, по умолчанию `on` |
 | `VANGERS_LIVE_SCRIPTING` | любое непустое | legacy-переключатель `on`, если режим не задан |
 | `--script-domain` | список через запятую | домены команд/модулей |
 | `VANGERS_SCRIPTING_DOMAINS` | список через запятую | то же |
-| `VANGERS_LIVE_SCRIPT_ROOT` | path | script root, по умолчанию `scripts` |
-| `VANGERS_LIVE_DATA_ROOT` | path | корень `.prm`, по умолчанию нет |
-| `--ext-types` | `on`, `off` | публиковать типы и загружать паки |
-| `VANGERS_EXT_TYPES` | `on`, `off` | то же |
+| `VANGERS_LIVE_SCRIPT_ROOT` | path | переопределение script root; по умолчанию автоопределение |
+| `VANGERS_LIVE_DATA_ROOT` | path | переопределение корня `.prm`; по умолчанию автоопределение |
+| `--ext-types` | `on`, `off` | публиковать типы и загружать паки, по умолчанию `on` |
+| `VANGERS_EXT_TYPES` | `on`, `off` | то же, по умолчанию `on` |
 | `--ui-renderer` | `on`, `off` | layout-рендер |
 | `VANGERS_UI_RENDERER` | `on`, `off` | то же |
 | `VANGERS_TEST_HEADLESS` | `1` | скрытый UI-harness |
@@ -515,7 +515,7 @@ api_version = 1
 | **табутаск** | legacy-запись квеста/задачи и хуки |
 | **мост решений** | скалярный fallback C++ ↔ Lua правил |
 | **shadow-режим** | скрипты работают, команды проверяются, но не применяются |
-| **ext types** | `--ext-types=on`; публикует типы и загружает паки |
+| **ext types** | включённый по умолчанию режим реестра типов, публикующий типы и загружающий паки; `--ext-types=off` отключает его |
 
 ## 13. Политика версий
 

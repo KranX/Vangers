@@ -22,7 +22,7 @@ script chunk runs.
 Hosts add more tables later:
 
 - `vangers.data` by `GameData::RegisterLua`;
-- `vangers.types` when `--ext-types=on` and data is loaded;
+- `vangers.types` when ext types are enabled (default) and data is loaded;
 - `vangers.sim` and `vangers.core` by `HeadlessWorld::RegisterLua`;
 - `vangers.game`, `vangers.worlds`, `vangers.tabutask` by `LiveScriptSession`.
 

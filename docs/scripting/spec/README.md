@@ -13,7 +13,8 @@ The directory contains two layers:
   `extensibility.md`) describe the domains, modules, phases and acceptance
   criteria that have not been implemented yet. `extensibility.md` is the
   plan for adding new entity types without moving rendering or physics out of
-  C++; its phase 1 registry is implemented behind `--ext-types=on`.
+  C++; its phase 1 registry is enabled by default and can be turned off with
+  `--ext-types=off`.
 
 The target documents are not a contract for current scripts. They exist so a
 reader can see the difference between the current API and the full migration
@@ -105,7 +106,7 @@ through the host's tick error in the headless harness.
 | Mode | Bootstrap | Read API | Write API | Persistence |
 | --- | --- | --- | --- | --- |
 | Headless | Host creates `ScriptEngine`, loads `GameData`, creates `HeadlessWorld`, registers Lua, loads scenario files | `vangers.data`, `vangers.sim` / `vangers.core` | `vangers.sim` command queue | `HeadlessWorld::Save()` plus `ScriptEngine::SaveState()` |
-| Live | `--scripting=on` (or legacy `VANGERS_LIVE_SCRIPTING`); the bridge loads `scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml` | `vangers.game`, optional `vangers.data` | `vangers.game.command.*` | `VLS1` live state appended to game saves |
+| Live | on by default (`--scripting=on`); `--scripting=off` or `VANGERS_SCRIPTING_MODE=off` restores the legacy runtime. The bridge loads `scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml` | `vangers.game`, optional `vangers.data` | `vangers.game.command.*` | `VLS1` live state appended to game saves |
 | Embedding | Host creates `ScriptEngine` directly and registers only the modules it needs | whatever the host registers | whatever the host exposes | caller-owned |
 
 `vangers.sim` and `vangers.game` are mutually exclusive in normal use. A host
@@ -237,8 +238,8 @@ Related background documents:
 
 ### Live observer
 
-Save as `scripts/live/init.lua` and start the game with
-`--scripting=on`:
+Save as `scripts/live/init.lua`; scripting is on by default, so no command-line
+flag is required (use `--scripting=off` to disable it):
 
 ```lua
 vangers.events.on("world.tick", function(ev)

@@ -463,7 +463,9 @@ For headless changes, verify:
 
 ### 10.5 Live smoke test
 
-Run the game with a data root and a harmless `live/init.lua`:
+Run the game with a harmless `live/init.lua`. The script and data roots are
+auto-detected in a normal checkout; the environment variables below are only
+needed for a non-standard layout:
 
 ```sh
 VANGERS_LIVE_DATA_ROOT=<game-data-dir> \
@@ -471,9 +473,9 @@ VANGERS_LIVE_SCRIPT_ROOT=scripts \
 ./vangers --scripting=shadow
 ```
 
-Shadow mode is the safe default for smoke tests: scripts and snapshots run, but
-their commands are rejected instead of mutating the game. Use
-`--scripting=on` only for a script already covered by tests.
+Shadow mode is the safe choice for smoke tests: scripts and snapshots run, but
+their commands are rejected instead of mutating the game. Scripting is on by
+default; use `--scripting=shadow` while validating a new script.
 
 ## 11. Migration status
 

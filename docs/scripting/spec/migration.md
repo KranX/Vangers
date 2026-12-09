@@ -448,7 +448,8 @@ A separate follow-up changes the content boundary without moving rendering or
 physics into Lua: add a sealed type registry, C++ driver classes and bounded
 Lua behavior hooks so mods can add new object/effect/sensor/engine types,
 worlds, towns, mechs, items, music, sounds and tabutasks. Phase 1 (registry,
-base catalog and read-only `vangers.types` behind `--ext-types=on`) is
+base catalog and read-only `vangers.types`, on by default with
+`--ext-types=off` as the legacy opt-out) is
 implemented; C++ TOML content packs and Lua type registration are implemented,
 while scripted drivers and the remaining data-only live-loader wiring
 (mech/world/town/sound) remain planned. Data-only items and music are wired

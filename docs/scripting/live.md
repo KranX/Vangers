@@ -15,36 +15,44 @@ remaining per-domain wiring is tracked by `INT-02..INT-14` in
 
 ## Enabling
 
+Live scripting is on by default:
+
 ```sh
-./vangers --scripting=on
+./vangers
 ```
 
-Modes: `--scripting=off` (default), `--scripting=shadow` (scripts run, commands
-are validated but not applied) and `--scripting=on`. The legacy
-`VANGERS_LIVE_SCRIPTING=1` switch still means `on`.
+Modes: `--scripting=on` (default), `--scripting=shadow` (scripts run, commands
+are validated but not applied) and `--scripting=off` (legacy no-script runtime).
+The legacy `VANGERS_LIVE_SCRIPTING=1` switch still means `on`;
+`VANGERS_SCRIPTING_MODE=off` disables scripting.
 
-Optional script root (defaults to `scripts` in the current working directory):
+The bridge auto-detects the script root: `scripts` in the current working
+directory, `../../scripts`, or a `scripts` directory next to the executable. A
+non-standard root can be set explicitly:
 
 ```sh
 VANGERS_LIVE_SCRIPT_ROOT=/path/to/scripts ./vangers --scripting=shadow
 ```
 
-Optional gameplay data root for `vangers.data` (`.prm` files):
+The gameplay data root for `vangers.data` (`.prm` files) is auto-detected from
+the current directory, `data`, `vangers/bin` and the executable directory.
+Override it for a non-standard layout:
 
 ```sh
-VANGERS_LIVE_DATA_ROOT=/path/to/game/data ./vangers --scripting=on
+VANGERS_LIVE_DATA_ROOT=/path/to/game/data ./vangers
 ```
 
 `--script-domain=items,trade` (or `VANGERS_SCRIPTING_DOMAINS`) gates command
 categories and the gameplay modules declared in `live/modules.toml`; see
 `spec/live-api.md` for the command domain table.
 
-If the data root is omitted, `vangers.data` is not registered and script
+If no data root is found, `vangers.data` is not registered and script
 listeners still receive snapshots. The data bridge is read-only and keyed by
 name; it never exposes `uvs*` pointers.
 
-`--ext-types=on` (or `VANGERS_EXT_TYPES=on`, default `off`) also publishes the
-sealed base type catalog as read-only `vangers.types`. It currently covers
+`--ext-types=off` (or `VANGERS_EXT_TYPES=off`) disables the sealed base type
+catalog and startup content packs. By default the bridge publishes the sealed
+base type catalog as read-only `vangers.types`. It currently covers
 items, mechs, worlds, towns, passages and bunches; startup TOML packs under
 `mods/<name>/mod.toml` `content` entries and Lua `vangers.content.register`
 type sections are loaded before `SealTypes`. Packs load in `depends` order and
@@ -245,8 +253,9 @@ Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
 `inventory` (item name -> count), and `items` (array of
 `{ name, param1, param2 }` for live instances).
 
-When `VANGERS_LIVE_DATA_ROOT` is set, the usual read-only `vangers.data`
-items/mechs/worlds/prices/towns/passages API is available in the same VM.
+When a data root is configured or auto-detected, the usual read-only
+`vangers.data` items/mechs/worlds/prices/towns/passages API is available in the
+same VM.
 
 Data-only items defined by Lua (`vangers.data.define_item`) or by a startup pack
 (`[[items]]` with an explicit `status`) are appended to the live `uvsItemTable`

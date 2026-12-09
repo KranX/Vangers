@@ -579,7 +579,8 @@ assert(ok, err)
 
 Limitations:
 
-- type sections require `vangers.types.register`, so `--ext-types=on`;
+- type sections require `vangers.types.register`, so ext types must be enabled
+  (the default; `--ext-types=off` disables them);
 - `items` also call `vangers.data.define_item`;
 - Lua content does not support the full TOML world/town/passage/shop pipeline;
 - a failed Lua registration does not roll back earlier entries automatically.
@@ -1007,7 +1008,8 @@ Check `vangers.game.command.results()` on the next tick for `applied` and
 
 ## 11. Testing checklist
 
-1. Launch with `--scripting=on --ext-types=on` and a valid data root.
+1. Launch the game. Scripting and ext types are on by default; make sure a data
+   root is detected or configured.
 2. Check the log for pack warnings and behavior registration errors.
 3. Verify `vangers.types.exists("item", "example:tool_item")`.
 4. Spawn each type and read the `id` from the `command.result` event.

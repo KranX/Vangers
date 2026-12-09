@@ -1,8 +1,9 @@
 # 08. Кулинарная книга и диагностика
 
-Эта глава содержит готовые рецепты. Все фрагменты предполагают live-мост с
-`--scripting=on`; рецепты, добавляющие типы или использующие `vangers.types`,
-также требуют `--ext-types=on` и валидного `VANGERS_LIVE_DATA_ROOT`.
+Эта глава содержит готовые рецепты. Все фрагменты предполагают включённый
+live-мост (это режим по умолчанию). Рецепты, добавляющие типы или использующие
+`vangers.types`, также предполагают включённые ext types (по умолчанию) и
+обнаруженный или заданный data root.
 
 ## 1. Наблюдать за игроком каждый тик
 
@@ -409,10 +410,10 @@ vangers.tabutask.on("resolve", "example:tabutask_work/scan", function(task)
 end)
 ```
 
-Требования: `--ext-types=on`; у города оффера должна быть базовая группа задач;
-предметы задач должны существовать на момент загрузки пака; условия
-выполняются раз в тик на активную задачу, не более 32 вызовов/тик и 64
-обработчиков.
+Требования: ext types включены (по умолчанию); у города оффера должна быть
+базовая группа задач; предметы задач должны существовать на момент загрузки
+пака; условия выполняются раз в тик на активную задачу, не более 32 вызовов/тик
+и 64 обработчиков.
 
 ## 16. Добавить сообщение мира, музыку и звук
 
@@ -589,12 +590,12 @@ end, "example.tick")
 
 | Симптом | Вероятная причина | Решение |
 | --- | --- | --- |
-| `vangers.game` равен `nil` | скриптинг выключен, shadow-инициализация упала или entry point не загрузился | запустите `--scripting=on`; смотрите stderr на `live scripting init failed` |
-| `vangers.data` равен `nil` | нет `VANGERS_LIVE_DATA_ROOT` или загрузка упала | задайте валидный data root; проверьте `.prm` |
-| `vangers.types` равен `nil` | `--ext-types=off` или нет data root | добавьте `--ext-types=on` и data root |
+| `vangers.game` равен `nil` | скриптинг выключен (`--scripting=off`), shadow-инициализация упала или entry point не загрузился | уберите `--scripting=off`; смотрите stderr на `live scripting init failed` |
+| `vangers.data` равен `nil` | data root не обнаружен/не задан или загрузка упала | задайте валидный `VANGERS_LIVE_DATA_ROOT`; проверьте `.prm` |
+| `vangers.types` равен `nil` | ext types выключены (`--ext-types=off`) или нет data root | включите ext types (по умолчанию) и задайте data root |
 | мод не загрузился | нет `entry`, имя не совпадает с каталогом, упала зависимость | проверьте `mod.toml`, имя каталога, `depends`, лог |
 | content-пак пропущен | кривой TOML, неизвестная секция, дубль типа, отсутствующая зависимость | прочитайте предупреждение; исправьте пак; частичных типов не остаётся |
-| `unknown scripted type` | тип не зарегистрирован, нет behavior, реестр закрыт слишком рано | проверьте `--ext-types=on`, порядок паков, behavior-модуль |
+| `unknown scripted type` | тип не зарегистрирован, нет behavior, реестр закрыт слишком рано | проверьте, что ext types включены, порядок паков, behavior-модуль |
 | `scripted runtime is unavailable` | behavior-модуль категории упал | исправьте все behavior-модули категории; одна ошибка отключает runtime |
 | `mod lacks the object.spawn capability` | у content-пака нет capability | добавьте `"object.spawn"`/`"effect.spawn"` в `capabilities` |
 | `unknown base bullet template` | `template` не базовая пуля | используйте существующее семейство |
@@ -628,7 +629,8 @@ end, "example.tick")
 
 ## 24. Чек-лист отладки
 
-1. Убедитесь в `--scripting=on`, `--ext-types=on` и data root.
+1. Убедитесь, что скриптинг и ext types включены (оба по умолчанию), а data root
+   обнаружен или задан.
 2. Проверьте stderr на `live scripting init failed`, `live module failed`,
    `live command rejected`, предупреждения паков и ошибки behavior.
 3. Залогируйте `vangers.api_version`, `vangers.types.sealed()`,

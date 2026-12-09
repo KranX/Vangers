@@ -260,9 +260,11 @@ version; a module requiring a newer API than `ScriptEngine::kApiVersion` fails
 before loading.
 
 The live bridge loads `live/init.lua` and the explicit TOML module plan
-`live/modules.toml` under `VANGERS_LIVE_SCRIPT_ROOT` (default `scripts`). If the
-entry point or a structural plan validation fails, the bridge is disabled. It
-does not scan directories automatically.
+`live/modules.toml` under `VANGERS_LIVE_SCRIPT_ROOT`. When the variable is
+unset, the bridge looks for `scripts` in the working directory, `../../scripts`
+and a `scripts` directory next to the executable. If the entry point or a
+structural plan validation fails, the bridge is disabled. It does not scan
+directories automatically.
 
 The headless harness loads the files chosen by the tool or test. The sample is
 `scripts/headless/scenario.lua`.

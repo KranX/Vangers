@@ -40,13 +40,13 @@ Lua — это слой геймплея и контента, а не замен
 | Возможность | Доступна | Где |
 | --- | --- | --- |
 | Чтение игровых данных (предметы, мехи, миры, города, проходы, цены) | да, только чтение | `vangers.data` |
-| Запрос закрытого каталога типов и хешей контента | да, при `--ext-types=on` | `vangers.types` |
+| Запрос закрытого каталога типов и хешей контента | да, по умолчанию при наличии data root (`--ext-types=off` отключает) | `vangers.types` |
 | Наблюдение за тиками, сущностями и результатами команд | да | `vangers.events` |
 | Отложенная и повторяющаяся логика | да | `vangers.timer` |
 | Детерминированный случайный выбор | да | `vangers.rng` |
 | Сохранение небольших значений между загрузками | да | `vangers.save` |
 | Проверенные live-команды (предметы, торговля, движение, устройства, оружие, ресурсы) | да | `vangers.game.command` |
-| Спавн/удаление scripted-объектов, эффектов, сенсоров, движков, пуль, устройств | да, при `--ext-types=on` и загруженных паках | `vangers.game.command.spawn_*` |
+| Спавн/удаление scripted-объектов, эффектов, сенсоров, движков, пуль, устройств | да, по умолчанию при наличии data root и загруженных паков (`--ext-types=off` отключает) | `vangers.game.command.spawn_*` |
 | Добавление предметов/мехов/миров/городов/проходов/сообщений/звуков/музыки/табутасков | да, стартовые паки | `mods/<name>/content/*.toml` |
 | Добавление поведения для новых типов объектов | да | модуль `behavior` |
 | Двери, циклические движки и лифты | да | `[[engines]]` + behavior |
@@ -55,7 +55,7 @@ Lua — это слой геймплея и контента, а не замен
 | Новые UI-экраны | частично; рендер и действия должны быть подключены в C++/Lua | `vangers.ui` |
 | Детерминированные headless-сценарии | да, инструменты/тесты | `vangers.sim` |
 | Запрос эффектов и звука | да, транзиентные интенты | `vangers.fx`, `vangers.audio` |
-| Уведомления и условия табутасков | да, при `--ext-types=on` | `vangers.tabutask` |
+| Уведомления и условия табутасков | да, по умолчанию при наличии data root (`--ext-types=off` отключает) | `vangers.tabutask` |
 | Рендер, физика, коллизии, поиск пути, воспроизведение звука, файлы, сокеты | нет | только C++ |
 
 Главный принцип: C++ — источник истины. Lua получает копии, read-only
@@ -135,7 +135,7 @@ GameplayHooks / LiveScriptSession / HeadlessWorld
 
 | Режим | Как запускается | Чтение | Запись | Сохранение |
 | --- | --- | --- | --- | --- |
-| Live-игра | `vangers --scripting=on` | `vangers.game`, опционально `vangers.data`/`vangers.types` | `vangers.game.command`, `vangers.fx`, `vangers.audio` | блок `VLS1` и футер `VSP1` в сохранении игры |
+| Live-игра | `vangers` (live-скриптинг включён по умолчанию; `--scripting=off` отключает его) | `vangers.game`, опционально `vangers.data`/`vangers.types` | `vangers.game.command`, `vangers.fx`, `vangers.audio` | блок `VLS1` и футер `VSP1` в сохранении игры |
 | Shadow | `vangers --scripting=shadow` | как в live | команды проверяются, но отклоняются и не применяются | та же форма сохранения |
 | Headless | инструмент/тест создаёт `ScriptEngine`, `GameData`, `HeadlessWorld` | `vangers.data`, `vangers.sim` | очередь команд `vangers.sim` | `HeadlessWorld::Save` + набор `VSS1`/`VRS1`/`VTS1`/`VRM1` |
 | Встраивание | хост сам создаёт `ScriptEngine` и регистрирует нужные модули | определяется хостом | определяется хостом | отвечает вызывающий код |
@@ -147,33 +147,38 @@ GameplayHooks / LiveScriptSession / HeadlessWorld
 
 ### 6.1 Сборка со скриптингом
 
-`VANGERS_SCRIPTING` по умолчанию `ON`.
+`VANGERS_SCRIPTING` по умолчанию `ON`, поэтому дополнительный флаг не нужен.
+Используйте `-DVANGERS_SCRIPTING=OFF`, только чтобы собрать без Lua-рантайма.
 
 ```sh
-cmake -S . -B build -DVANGERS_SCRIPTING=ON
+cmake -S . -B build
 cmake --build build
 ```
 
 ### 6.2 Запуск live-моста
 
 ```sh
-./vangers --scripting=on
+./vangers
 ```
+
+Live-скриптинг включён по умолчанию. Используйте `--scripting=shadow`, чтобы
+проверять команды без применения, или `--scripting=off` для legacy-режима без
+скриптов.
 
 Полезные переменные окружения:
 
 | Переменная | Значение | По умолчанию |
 | --- | --- | --- |
-| `VANGERS_LIVE_SCRIPT_ROOT` | каталог с `live/init.lua` и `mods/` | `scripts` |
-| `VANGERS_LIVE_DATA_ROOT` | каталог с `item.prm`, `car.prm`, `worlds.prm`, … | нет |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `off` |
+| `VANGERS_LIVE_SCRIPT_ROOT` | каталог с `live/init.lua` и `mods/` | автоопределение (`scripts`, `../../scripts`, каталог exe) |
+| `VANGERS_LIVE_DATA_ROOT` | каталог с `item.prm`, `car.prm`, `worlds.prm`, … | автоопределение (рабочий каталог, `data`, `vangers/bin`, каталог exe) |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `on` |
 | `VANGERS_SCRIPTING_DOMAINS` | домены команд/модулей через запятую | все |
-| `VANGERS_EXT_TYPES` | `on` публикует `vangers.types` и загружает стартовые паки | `off` |
+| `VANGERS_EXT_TYPES` | `on` публикует `vangers.types` и загружает стартовые паки; `off` сохраняет legacy-форму save | `on` |
 | `VANGERS_UI_RENDERER` | `on`/`off` layout-рендер | `on` |
 
 `vangers.data`, `vangers.types`, content-паки и хуки табутасков требуют
-непустого data root. Без него live-мост всё равно публикует снапшоты
-`vangers.game` и выполняет Lua-модули, но не может читать `.prm` и
+обнаруженного или заданного data root. Без него live-мост всё равно публикует
+снапшоты `vangers.game` и выполняет Lua-модули, но не может читать `.prm` и
 регистрировать новые типы контента.
 
 ### 6.3 Минимальный live-наблюдатель
@@ -191,7 +196,8 @@ vangers.events.on("world.tick", function(ev)
 end)
 ```
 
-Запустите с `--scripting=on`. Лог пишется в stderr с префиксом `[lua] `.
+Запустите `./vangers`. Live-скриптинг включён по умолчанию; лог пишется в
+stderr с префиксом `[lua] `.
 
 ### 6.4 Минимальный мод
 
@@ -251,8 +257,9 @@ return {
 }
 ```
 
-При `--scripting=on --ext-types=on` и корректном data root тип
-регистрируется до закрытия реестра. Затем скрипт может вызвать:
+При включённых по умолчанию скриптинге и ext types (и обнаруженном или
+заданном data root) тип регистрируется до закрытия реестра. Затем скрипт может
+вызвать:
 
 ```lua
 local ok, err = vangers.game.command.spawn_object("example:beacon", 100, 200, 0)
@@ -335,4 +342,4 @@ local has_sim = vangers.sim ~= nil
 | **scripted-драйвер** | физический объект C++ (объём сенсора, движок, пуля, устройство), управляемый behavior-модулем |
 | **команда** | проверенное изменение через `vangers.game.command`, применяемое после фазы скриптов |
 | **снапшот** | обычная Lua-таблица, скопированная из текущего состояния игры |
-| **ext types** | режим `--ext-types=on`, публикующий `vangers.types` и загружающий паки |
+| **ext types** | включённый по умолчанию режим реестра типов, публикующий `vangers.types` и загружающий паки; `--ext-types=off` отключает его |

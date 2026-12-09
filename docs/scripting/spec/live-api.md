@@ -12,10 +12,10 @@ gameplay replacement.
 
 ### 1.1 Modes and environment
 
-Scripting is off by default. Enable it with a command-line flag:
+Scripting is on by default. The command-line flags select a different mode:
 
 ```sh
-./vangers --scripting=on
+./vangers                     # default: --scripting=on
 ./vangers --scripting=shadow
 ./vangers --scripting=off
 ```
@@ -30,12 +30,13 @@ The equivalent environment variables are:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow` or `on` | `off` |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow` or `on` | `on` |
 | `VANGERS_SCRIPTING_DOMAINS` | comma-separated command/module domains | all |
 | `VANGERS_LIVE_SCRIPTING` | legacy switch; any non-empty value means `on` when `VANGERS_SCRIPTING_MODE` is not set | unset |
 
-Command-line flags override the environment. Without a non-empty mode or legacy
-switch there is no live session and no `vangers.game` table.
+Command-line flags override the environment. The default mode is `on`; use
+`--scripting=off` or `VANGERS_SCRIPTING_MODE=off` when no live session and no
+`vangers.game` table are wanted.
 
 #### Command domains
 
@@ -60,16 +61,16 @@ than the command table (`ai`, `ui`, `dialogs`, `session`, `player`, `network`),
 so `--script-domain=trade` loads only the trade-related module subset while
 command validation remains authoritative.
 
-Optional root variables:
+Root variables:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` | `scripts` relative to the process working directory |
-| `VANGERS_LIVE_DATA_ROOT` | directory containing `.prm` files for `vangers.data` | none |
+| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` | auto-detected: `scripts` in the working directory, `../../scripts`, or a sibling `scripts` next to the executable |
+| `VANGERS_LIVE_DATA_ROOT` | directory containing `.prm` files for `vangers.data` | auto-detected from the working directory, `data`, `vangers/bin` or the executable directory |
 
-If `VANGERS_LIVE_DATA_ROOT` names a non-empty directory but loading fails,
-initialization fails and the bridge is disabled. It does not run with a partial
-data set.
+The explicit environment variables override auto-detection. If a configured or
+auto-detected data root is non-empty but loading fails, initialization fails and
+the bridge is disabled. It does not run with a partial data set.
 
 ### 1.2 Entry point
 
@@ -1001,8 +1002,8 @@ reports the network rejection.
   loaded modules. Named timers (`vangers.timer.after`/`every` with a name) keep
   their remaining delay/interval across load; named subscriptions keep their
   event/id metadata. Anonymous callbacks are not persisted.
-- `vangers.data` is registered only with a non-empty
-  `VANGERS_LIVE_DATA_ROOT`. It is the same read-only `.prm` bridge described in
+- `vangers.data` is registered when a data root is configured or auto-detected.
+  It is the same read-only `.prm` bridge described in
   [`data-api.md`](data-api.md).
 - `vangers.sim` is never registered in a live session.
 

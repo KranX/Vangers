@@ -1,9 +1,9 @@
 # 08. Cookbook and troubleshooting
 
 This chapter contains complete, runnable recipes. All snippets assume the live
-bridge is enabled with `--scripting=on`; recipes that add types or use
-`vangers.types` also assume `--ext-types=on` and a valid
-`VANGERS_LIVE_DATA_ROOT`.
+bridge is on, which is the default. Recipes that add types or use
+`vangers.types` also assume ext types are on (the default) and a detected or
+configured data root.
 
 ## 1. Observe the player each tick
 
@@ -410,9 +410,9 @@ vangers.tabutask.on("resolve", "example:tabutask_work/scan", function(task)
 end)
 ```
 
-Requirements: `--ext-types=on`; the offer's town must have a base task group;
-task items must exist at pack-load time; conditions run once per active task per
-tick, capped at 32 calls/tick and 64 handlers.
+Requirements: ext types enabled (default); the offer's town must have a base task
+group; task items must exist at pack-load time; conditions run once per active
+task per tick, capped at 32 calls/tick and 64 handlers.
 
 ## 16. Add a world message, music and sound
 
@@ -589,12 +589,12 @@ to old closures.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| `vangers.game` is `nil` | scripting is off, shadow mode failed to init, or entry point failed | start with `--scripting=on`; check stderr for `live scripting init failed` |
-| `vangers.data` is `nil` | no `VANGERS_LIVE_DATA_ROOT` or load failed | set a valid data root; check `.prm` files |
-| `vangers.types` is `nil` | `--ext-types=off` or no data root | add `--ext-types=on` and a data root |
+| `vangers.game` is `nil` | scripting is off (`--scripting=off`), shadow mode failed to init, or entry point failed | remove `--scripting=off`; check stderr for `live scripting init failed` |
+| `vangers.data` is `nil` | no data root detected or configured, or load failed | set a valid `VANGERS_LIVE_DATA_ROOT`; check `.prm` files |
+| `vangers.types` is `nil` | ext types are off (`--ext-types=off`) or no data root | enable ext types (default) and provide a data root |
 | mod not loaded | missing `entry`, name/directory mismatch, dependency failure | check `mod.toml`, directory name, `depends`, log |
 | content pack skipped | bad TOML, unknown section, duplicate type, missing dependency | read the warning; fix the pack; it leaves no partial types |
-| `unknown scripted type` | type not registered, no behavior, registry sealed too early | check `--ext-types=on`, pack load order, behavior module |
+| `unknown scripted type` | type not registered, no behavior, registry sealed too early | check that ext types are enabled, pack load order, behavior module |
 | `scripted runtime is unavailable` | a behavior module in that category failed | fix every behavior module in the category; one error disables the runtime |
 | `mod lacks the object.spawn capability` | content pack lacks capability | add `"object.spawn"`/`"effect.spawn"` to `capabilities` |
 | `unknown base bullet template` | `template` is not a base bullet | use an existing bullet family |
@@ -628,7 +628,8 @@ to old closures.
 
 ## 24. Debug checklist
 
-1. Confirm `--scripting=on`, `--ext-types=on`, and the data root.
+1. Confirm scripting and ext types are enabled (both are on by default) and a
+   data root is detected or configured.
 2. Check stderr for `live scripting init failed`, `live module failed`,
    `live command rejected`, pack warnings and behavior registration errors.
 3. Log `vangers.api_version`, `vangers.types.sealed()`, `content_hash()`.

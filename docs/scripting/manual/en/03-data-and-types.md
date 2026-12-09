@@ -8,8 +8,8 @@ type catalog (`vangers.types`) and the Lua content registry used by mods.
 `vangers.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
 data. It is registered by the host when `GameData` has been loaded:
 
-- the live bridge registers it only when `VANGERS_LIVE_DATA_ROOT` names a
-  non-empty directory;
+- the live bridge registers it when `VANGERS_LIVE_DATA_ROOT` names a non-empty
+  directory, or when it auto-detects the game data directory;
 - the headless tools register it after `GameData::LoadDirectory()`;
 - a bare `ScriptEngine` has no `vangers.data` until a host adds it.
 
@@ -303,8 +303,9 @@ Use `vangers.sim` for the headless world and `vangers.game` for the live world.
 
 ## 2. `vangers.types`
 
-`vangers.types` is the read-only sealed type catalog. It exists only when
-`--ext-types=on` (or `VANGERS_EXT_TYPES=on`) and a data root was loaded.
+`vangers.types` is the read-only sealed type catalog. It exists when ext types
+are enabled (the default) and a data root was loaded; `--ext-types=off` (or
+`VANGERS_EXT_TYPES=off`) disables it.
 
 ```lua
 assert(vangers.types.sealed() == true)
@@ -489,7 +490,8 @@ vangers.content.kind = {
 
 - Type sections (`objects`, `effects`, `bullets`, `sensors`, `engines`,
   `passages`, `bunches`, `devices`, `tabutasks`, `music`, `sounds`, `messages`)
-  call `vangers.types.register`; this requires `--ext-types=on`.
+  call `vangers.types.register`; this requires ext types (on by default,
+  `--ext-types=off` disables them).
 - `items` call `vangers.data.define_item` in addition to type registration.
 - `mechs`, `worlds`, `towns`, `quests`, `screens` are kept in the Lua registry;
   the live C++ content loader handles the TOML `[[mechs]]`/`[[worlds]]`/…

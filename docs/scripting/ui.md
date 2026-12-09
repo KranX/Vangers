@@ -7,13 +7,15 @@ fonts still draw terrain text, and input/focus stay in C++.
 ## Enabling
 
 ```text
-vangers --scripting=on --ui-renderer=on
+vangers
 ```
 
-`--ui-renderer` defaults to `on`, but the path only activates when live
-scripting is in `on` mode and `vangers.ui.renderer` loaded successfully. If the
-model fails to load, the main menu falls back to the legacy `iScreen` menu.
-`--ui-renderer=off` (or `VANGERS_UI_RENDERER=off`) forces the legacy menu.
+Live scripting is on by default, and `--ui-renderer` defaults to `on`. The
+layout path only activates when live scripting is in `on` mode and
+`vangers.ui.renderer` loaded successfully. If the model fails to load, the main
+menu falls back to the legacy `iScreen` menu. `--ui-renderer=off` (or
+`VANGERS_UI_RENDERER=off`) forces the legacy menu; `--scripting=off` disables
+the live UI entirely.
 
 ## Main menu
 
@@ -309,7 +311,7 @@ the original art and behavior until the corresponding layout is migrated.
 ## Live harness (TEST-13)
 
 ```text
-vangers -skipintro --scripting=on --ui-renderer=on \
+vangers -skipintro --ui-renderer=on \
   --ui-test=tests/ui/menu_scenario.txt
 ```
 

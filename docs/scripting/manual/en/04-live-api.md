@@ -12,10 +12,10 @@ scripted content; it is not a full gameplay replacement.
 
 ### 1.1 Modes
 
-Scripting is off by default.
+Scripting is on by default. Use the flags to select a different mode:
 
 ```sh
-./vangers --scripting=on
+./vangers                     # default: on
 ./vangers --scripting=shadow
 ./vangers --scripting=off
 ```
@@ -30,17 +30,17 @@ Environment equivalents:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `off` |
+| `VANGERS_SCRIPTING_MODE` | `off`, `shadow`, `on` | `on` |
 | `VANGERS_SCRIPTING_DOMAINS` | comma-separated command/module domains | all |
 | `VANGERS_LIVE_SCRIPTING` | legacy switch; any non-empty value means `on` when `VANGERS_SCRIPTING_MODE` is unset | unset |
-| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` | `scripts` |
-| `VANGERS_LIVE_DATA_ROOT` | directory containing `.prm` files | none |
-| `VANGERS_EXT_TYPES` | `on` publishes types and loads packs | `off` |
+| `VANGERS_LIVE_SCRIPT_ROOT` | directory containing `live/init.lua` | auto-detected (`scripts`, `../../scripts`, executable directory) |
+| `VANGERS_LIVE_DATA_ROOT` | directory containing `.prm` files | auto-detected (working directory, `data`, `vangers/bin`, executable directory) |
+| `VANGERS_EXT_TYPES` | `on` publishes types and loads packs; `off` keeps the legacy save shape | `on` |
 | `VANGERS_UI_RENDERER` | `on`/`off` layout renderer | `on` |
 
 Command-line flags override the environment.
 
-If `VANGERS_LIVE_DATA_ROOT` names a non-empty directory but loading fails,
+If a configured or auto-detected data root is non-empty but loading fails,
 initialization fails and the bridge is disabled. It never runs with a partial
 data set.
 
@@ -862,13 +862,13 @@ stale Lua closures while restoring named timer schedules.
 
 Pending commands, results, actor ids, shop lists and route records are transient
 and not persisted. Event subscriptions and timers are recreated by modules.
-`vangers.data` is registered only with a non-empty data root. `vangers.sim` is
-never registered in a live session.
+`vangers.data` is registered only when a data root is detected or configured.
+`vangers.sim` is never registered in a live session.
 
 ## 11. Tabutask hooks
 
-`vangers.tabutask` is available only with `--ext-types=on`. It exposes the legacy
-tabutask driver as a bounded Lua hook registry.
+`vangers.tabutask` is available when ext types are enabled (the default). It
+exposes the legacy tabutask driver as a bounded Lua hook registry.
 
 ```lua
 vangers.tabutask.on("resolve", "base:tabutask/kill", function(task)
@@ -892,7 +892,8 @@ Events: `activate`, `resolve`, `erase`, `cycle`. Work may be `*` or a canonical
 active tasks once per live tick, at most 32 Lua calls per tick and 64 registered
 handlers. A `true` condition resolves the task through the normal GOOD path.
 Hook calls are budgeted, cleared on hot reload, never applied in shadow mode,
-and registration requires `--ext-types=on`.
+and registration requires ext types enabled (the default; `--ext-types=off`
+disables them).
 
 ## 12. Text bridge
 

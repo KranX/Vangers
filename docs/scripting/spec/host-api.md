@@ -790,9 +790,9 @@ local has_sim = vangers.sim ~= nil
   stay available for at least one release cycle after the replacement is
   documented. New code must use the replacement.
 - Optional modules are absent rather than stubbed. For example, `vangers.data`
-  is not registered in a live session without a non-empty
-  `VANGERS_LIVE_DATA_ROOT`, and `vangers.sim` is not registered in a live
-  session.
+  is not registered in a live session when no game data directory can be found
+  or configured through `VANGERS_LIVE_DATA_ROOT`, and `vangers.sim` is not
+  registered in a live session.
 - New optional fields may appear without a version bump. Read them with
   `field ~= nil` checks.
 

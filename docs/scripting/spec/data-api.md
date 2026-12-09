@@ -3,8 +3,8 @@
 `vangers.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
 data. It is registered by the host when `GameData` has been loaded:
 
-- the live bridge registers it only when `VANGERS_LIVE_DATA_ROOT` names a
-  non-empty directory;
+- the live bridge registers it when `VANGERS_LIVE_DATA_ROOT` names a non-empty
+  directory, or when it auto-detects the game data directory;
 - the headless tools register it after `GameData::LoadDirectory()`;
 - a bare `ScriptEngine` has no `vangers.data` until a host adds it.
 
