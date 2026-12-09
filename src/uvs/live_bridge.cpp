@@ -6,6 +6,7 @@
 
 #include "../actint/credits.h"
 #include "../core/scripting_config.h"
+#include "../core/tabutask_names.h"
 #include "../script/live_save.h"
 #include "../script/live_session.h"
 #include "../script/ui_model.h"
@@ -30,9 +31,12 @@
 
 extern uvsVanger *Gamer;
 extern uvsElement *ETail;
+extern uvsTabuTaskType **TabuTable;
+extern int MAX_TABUTASK;
 extern int __internal_argc;
 extern char **__internal_argv;
 int ActInt_to_Item(int type);
+void uvsChangeTabuTask(int type, int status);
 
 namespace {
 
@@ -42,9 +46,118 @@ std::unordered_map<std::uint32_t, uvsVanger *> actors_by_id;
 std::unordered_set<const uvsVanger *> seen_actors;
 std::uint32_t next_actor_id = 1;
 int command_error_count = 0;
+int tabutask_error_count = 0;
 bool disabled = false;
 std::string pending_script_state;
 bool has_pending_script_state = false;
+
+constexpr std::size_t kMaxPendingTabutaskEvents = 128;
+std::vector<vangers::script::TabutaskEvent> pending_tabutask_events;
+std::size_t dropped_tabutask_events = 0;
+
+vangers::script::TabutaskState SnapshotTabutask(int index) {
+	using vangers::script::TabutaskState;
+	TabutaskState state;
+	if (TabuTable == nullptr || index < 0 || index >= MAX_TABUTASK ||
+		TabuTable[index] == nullptr) {
+		return state;
+	}
+	const uvsTabuTaskType *task = TabuTable[index];
+	state.id = index;
+	state.work_id = task->work_on_target;
+	const char *short_work = vangers::core::TabutaskWorkName(task->work_on_target);
+	if (short_work != nullptr) {
+		state.work_name = short_work;
+		state.work = "base:tabutask/";
+		state.work += state.work_name;
+	}
+	state.target_id = task->target;
+	const char *short_target = vangers::core::TabutaskTargetName(task->target);
+	if (short_target != nullptr) {
+		state.target = short_target;
+	}
+	state.status = task->status;
+	state.cycle = task->cycle;
+	state.luck = task->luck;
+	state.param = task->param;
+	state.world = task->Pworld != nullptr ? task->Pworld->gIndex : -1;
+	int count = task->item_number;
+	if (count < 0) {
+		count = 0;
+	}
+	if (count > 4) {
+		count = 4;
+	}
+	if (count > 0 && task->real_count != nullptr && task->item_count != nullptr) {
+		state.real_counts.reserve(static_cast<std::size_t>(count));
+		state.required_counts.reserve(static_cast<std::size_t>(count));
+		for (int item = 0; item < count; ++item) {
+			state.real_counts.push_back(task->real_count[item]);
+			state.required_counts.push_back(task->item_count[item]);
+		}
+	}
+	return state;
+}
+
+bool QueueTabutaskEvent(int kind, int index, int resolution) {
+	using vangers::script::TabutaskEvent;
+	using vangers::script::TabutaskEventType;
+	if (disabled || session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	TabutaskEventType type = TabutaskEventType::Activate;
+	switch (kind) {
+	case UVS_LIVE_TABUTASK_ACTIVATE:
+		type = TabutaskEventType::Activate;
+		break;
+	case UVS_LIVE_TABUTASK_RESOLVE:
+		type = TabutaskEventType::Resolve;
+		break;
+	case UVS_LIVE_TABUTASK_ERASE:
+		type = TabutaskEventType::Erase;
+		break;
+	case UVS_LIVE_TABUTASK_CYCLE:
+		type = TabutaskEventType::Cycle;
+		break;
+	default:
+		return false;
+	}
+	if (pending_tabutask_events.size() >= kMaxPendingTabutaskEvents) {
+		++dropped_tabutask_events;
+		return false;
+	}
+	TabutaskEvent event;
+	event.type = type;
+	event.task = SnapshotTabutask(index);
+	event.resolution = resolution;
+	if (event.task.id < 0) {
+		return false;
+	}
+	pending_tabutask_events.push_back(std::move(event));
+	return true;
+}
+
+void ApplyTabutaskCompletions() {
+	if (disabled || session == nullptr || !session->IsInitialized() ||
+		!session->CommandApplicationEnabled()) {
+		return;
+	}
+	if (Gamer == nullptr || TabuTable == nullptr) {
+		return;
+	}
+	for (int index : session->CompletedTabutasks()) {
+		if (index < 0 || index >= MAX_TABUTASK || TabuTable[index] == nullptr) {
+			continue;
+		}
+		uvsTabuTaskType *task = TabuTable[index];
+		if (task->status != UVS_TABUTASK_STATUS::ACTIVE) {
+			continue;
+		}
+		uvsChangeTabuTask(index, UVS_TABUTASK_STATUS::GOOD);
+		uvsChangeTownTabuTask(index);
+		task->status = UVS_TABUTASK_STATUS::OK;
+	}
+}
 
 const vangers::core::ScriptingConfig &ScriptingConfig() {
 	static vangers::core::ScriptingConfig config;
@@ -472,6 +585,9 @@ GameAudioSink game_audio_sink;
 
 bool StartSession() {
 	command_sink.Reset();
+	pending_tabutask_events.clear();
+	dropped_tabutask_events = 0;
+	tabutask_error_count = 0;
 	const char *root = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
 	const char *data_root = std::getenv("VANGERS_LIVE_DATA_ROOT");
 	session = std::make_unique<vangers::script::LiveScriptSession>(
@@ -513,6 +629,10 @@ bool StartSession() {
 }
 
 } // namespace
+
+void uvsLiveNotifyTabutaskEvent(int kind, int index, int resolution) {
+	QueueTabutaskEvent(kind, index, resolution);
+}
 
 bool uvsLiveShopPriceLines(
 	const uvsLiveShopPriceData &data,
@@ -1201,14 +1321,44 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 
 	std::string error;
 	session->SetShop(CollectShop());
+	std::vector<vangers::script::TabutaskState> tasks;
+	if (TabuTable != nullptr && MAX_TABUTASK > 0) {
+		for (int index = 0; index < MAX_TABUTASK; ++index) {
+			if (TabuTable[index] != nullptr &&
+				TabuTable[index]->status == UVS_TABUTASK_STATUS::ACTIVE) {
+				tasks.push_back(SnapshotTabutask(index));
+			}
+		}
+	}
+	session->SetTabutasks(std::move(tasks));
+	if (dropped_tabutask_events > 0 && tabutask_error_count < 20) {
+		std::cerr << "tabutask event queue dropped " << dropped_tabutask_events
+				  << " events\n";
+		dropped_tabutask_events = 0;
+		++tabutask_error_count;
+	}
+	if (!pending_tabutask_events.empty()) {
+		std::string tabutask_error;
+		if (!session->DispatchTabutaskEvents(
+				pending_tabutask_events,
+				&tabutask_error
+			) &&
+			tabutask_error_count < 20) {
+			std::cerr << "tabutask hook failed: " << tabutask_error << '\n';
+			++tabutask_error_count;
+		}
+		pending_tabutask_events.clear();
+	}
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		session.reset();
 		command_sink.Reset();
+		pending_tabutask_events.clear();
 		disabled = true;
 		return;
 	}
 	command_sink.Advance(actors_by_id);
+	ApplyTabutaskCompletions();
 
 	for (const auto &result : session->CommandResults()) {
 		if (!result.applied && command_error_count < 20) {
@@ -1271,6 +1421,9 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	// save table to a fresh session.
 	command_sink.Reset();
 	session.reset();
+	pending_tabutask_events.clear();
+	dropped_tabutask_events = 0;
+	tabutask_error_count = 0;
 	actor_ids.clear();
 	actors_by_id.clear();
 	seen_actors.clear();

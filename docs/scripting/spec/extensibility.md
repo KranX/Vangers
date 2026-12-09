@@ -526,10 +526,18 @@ Base adapters:
 
 - `tabutask.prm` populates base records; `UVS_TABUTASK_WORK`/`UVS_TARGET`
   remain legacy aliases.
-- `PrmTargetWorkName` becomes a work-name registry.
-- `activateVANGER`, `Erase`, `checkCycleEvent` route to a handler interface:
-  base handlers wrap the current C++ logic; new handlers call Lua
-  `can_accept`/`on_event`/`on_complete` with bounded intents.
+- `PrmTargetWorkName` becomes a work-name registry; `core/tabutask_names.h`
+  publishes the base work and target names used by hook contexts.
+- Live hooks: `vangers.tabutask.on(event, work, fn)` receives activate,
+  resolve, erase and cycle notifications from the legacy driver through a
+  bounded next-tick queue. `vangers.tabutask.condition(work, fn)` is evaluated
+  for active tasks once per live tick with a fixed call cap; a true result
+  routes through the same GOOD path (`uvsChangeTabuTask`, town counter, OK
+  status). Hook calls use `ScriptEngine::CallWithBudget`, are cleared on hot
+  reload and never apply in shadow mode.
+- `activateVANGER`, `Erase`, `checkCycleEvent` keep the current C++ resolution
+  and notify the registry instead of switching behavior. Concrete task offers,
+  custom work ids and `can_accept`/`on_progress` hooks remain for later.
 - RNG call order in base handlers must remain identical.
 
 ### 5.6 Music, sound, messages
@@ -937,6 +945,8 @@ parallel work). The estimates are for planning, not a commitment.
 **Phase 7 - tabutasks**
 
 - Add work-handler registry.
+- Publish base work/target names and add bounded Lua notification/condition
+  hooks around the legacy driver (`EXT-08` partial).
 - Wrap base handlers around existing C++ logic.
 - Add Lua custom handler hooks.
 - Gate: custom task offer/progress/complete/fail; base tabutasks parity.

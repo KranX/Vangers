@@ -11,6 +11,7 @@ ADD_LIBRARY(vangers_script STATIC
 	script_host.cpp
 	scripted_object.cpp
 	scripted_runtime.cpp
+	tabutask_host.cpp
 	type_registry.cpp
 	ui_model.cpp
 )

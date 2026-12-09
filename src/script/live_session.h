@@ -6,6 +6,7 @@
 #include "core/universe.h"
 #include "game_data.h"
 #include "script_engine.h"
+#include "tabutask_host.h"
 
 #include <cstdint>
 #include <initializer_list>
@@ -292,6 +293,51 @@ class LiveScriptSession {
 		return last_scripted_error_;
 	}
 
+	// Registers a tabutask notification or completion condition. The Lua
+	// function must be on top of the engine stack; it is popped by the call.
+	bool RegisterTabutaskHook(
+		TabutaskEventType event,
+		std::string_view work,
+		std::string *error = nullptr
+	);
+	bool RegisterTabutaskCondition(
+		std::string_view work,
+		std::string *error = nullptr
+	);
+	// Delivers queued legacy task events (activate/resolve/erase/cycle) to Lua.
+	bool DispatchTabutaskEvents(
+		const std::vector<TabutaskEvent> &events,
+		std::string *error = nullptr
+	);
+	// Snapshot of the legacy active tasks published before Tick.
+	void SetTabutasks(std::vector<TabutaskState> tasks);
+	const std::vector<TabutaskState> &Tabutasks() const noexcept {
+		return tabutasks_;
+	}
+	// Ids that should be resolved GOOD after the current tick. Filled only in
+	// On mode; shadow mode never returns completions.
+	const std::vector<int> &CompletedTabutasks() const noexcept {
+		return completed_tabutasks_;
+	}
+	std::uint64_t TabutaskFailures() const noexcept {
+		return tabutask_failures_;
+	}
+	const std::string &LastTabutaskError() const noexcept {
+		return last_tabutask_error_;
+	}
+	bool TabutaskHooksActive() const noexcept {
+		return tabutask_ != nullptr && tabutask_->HasHandlers();
+	}
+	std::size_t TabutaskHandlerCount() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->HandlerCount() : 0;
+	}
+	std::size_t TabutaskConditionCount() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->ConditionCount() : 0;
+	}
+	std::size_t DroppedTabutaskConditionCalls() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->DroppedConditionCalls() : 0;
+	}
+
   private:
 	bool RegisterLua(std::string *error);
 	bool InstallDecisions();
@@ -304,6 +350,7 @@ class LiveScriptSession {
 		std::vector<DecisionValue> *results
 	);
 	void RecordDecisionError(std::string message);
+	void RecordTabutaskError(std::string message);
 	bool ApplyCommands(std::string *error = nullptr);
 	bool DrainIntents(std::string *error = nullptr);
 	static const char *CommandDomain(LiveCommandType type);
@@ -317,6 +364,11 @@ class LiveScriptSession {
 	std::unique_ptr<ScriptHost> host_;
 	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
 	std::unique_ptr<ScriptedObjectRuntime> scripted_effects_;
+	std::unique_ptr<TabutaskHost> tabutask_;
+	std::vector<TabutaskState> tabutasks_;
+	std::vector<int> completed_tabutasks_;
+	std::uint64_t tabutask_failures_ = 0;
+	std::string last_tabutask_error_;
 	std::string last_scripted_error_;
 	std::vector<LiveCommand> commands_;
 	std::vector<LiveCommandResult> command_results_;

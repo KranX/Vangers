@@ -42,6 +42,35 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 The default flag is off. `vangers.types` is a read-only metadata query; it
 does not spawn or modify entities.
 
+### Tabutask hooks
+
+The live session exposes the legacy tabutask driver as a bounded Lua hook
+registry. Notification handlers observe the base driver; completion conditions
+are the only hooks that can resolve a task.
+
+```lua
+vangers.tabutask.on("resolve", "base:tabutask/kill", function(task)
+	-- task.id, work, work_name, target, status, cycle, luck, param, world
+	-- task.real[], task.required[]
+	-- task.resolution ("good"/"bad"/nil), task.resolution_value (1/-1/0)
+end)
+
+vangers.tabutask.condition("base:tabutask/deliver", function(task)
+	return task.real[1] >= task.required[1]
+end)
+
+for _, task in ipairs(vangers.tabutask.active()) do
+	print(task.id, task.work, task.target)
+end
+```
+
+Events are `activate`, `resolve`, `erase` and `cycle`; the work may be `*`.
+Conditions run for active tasks once per live tick, at most 32 Lua calls per
+tick and 64 registered handlers. A `true` condition resolves the task through
+the normal GOOD path (item state, luck, town counter). Hook calls are budgeted,
+cleared on hot reload, never applied in shadow mode, and registration requires
+`--ext-types=on`.
+
 It cannot write files, start processes, read wall-clock time, access raw C++
 pointers, or draw/play directly. Rendering, input, audio playback, resource IO
 and network transport stay in C++.

@@ -52,6 +52,16 @@ bool uvsLiveApplyTownDefinitions();
 // Adds pack passages between existing worlds before the per-world passage
 // arrays are linked. No-op without a live session or mod passages.
 bool uvsLiveApplyPassageDefinitions();
+// Queues one legacy tabutask lifecycle notification for the next live script
+// tick. kind is one of the UVS_LIVE_TABUTASK_* values; resolution is 1 good,
+// -1 bad and 0 none. No-op without a live session.
+enum uvsLiveTabutaskEventKind {
+	UVS_LIVE_TABUTASK_ACTIVATE = 1,
+	UVS_LIVE_TABUTASK_RESOLVE = 2,
+	UVS_LIVE_TABUTASK_ERASE = 3,
+	UVS_LIVE_TABUTASK_CYCLE = 4,
+};
+void uvsLiveNotifyTabutaskEvent(int kind, int index, int resolution);
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Null before Start or when live scripting is disabled. The layout renderer

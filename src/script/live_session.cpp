@@ -1170,6 +1170,111 @@ int LuaGameShop(lua_State *L) {
 	return 1;
 }
 
+void PushTabutaskTable(lua_State *L, const TabutaskState &task) {
+	lua_newtable(L);
+	lua_pushinteger(L, static_cast<lua_Integer>(task.id));
+	lua_setfield(L, -2, "id");
+	lua_pushlstring(L, task.work.data(), task.work.size());
+	lua_setfield(L, -2, "work");
+	lua_pushlstring(L, task.work_name.data(), task.work_name.size());
+	lua_setfield(L, -2, "work_name");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.work_id));
+	lua_setfield(L, -2, "work_id");
+	lua_pushlstring(L, task.target.data(), task.target.size());
+	lua_setfield(L, -2, "target");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.target_id));
+	lua_setfield(L, -2, "target_id");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.status));
+	lua_setfield(L, -2, "status");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.cycle));
+	lua_setfield(L, -2, "cycle");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.luck));
+	lua_setfield(L, -2, "luck");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.param));
+	lua_setfield(L, -2, "param");
+	lua_pushinteger(L, static_cast<lua_Integer>(task.world));
+	lua_setfield(L, -2, "world");
+
+	lua_newtable(L);
+	for (std::size_t index = 0; index < task.real_counts.size(); ++index) {
+		lua_pushinteger(L, static_cast<lua_Integer>(task.real_counts[index]));
+		lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+	}
+	lua_setfield(L, -2, "real");
+
+	lua_newtable(L);
+	for (std::size_t index = 0; index < task.required_counts.size(); ++index) {
+		lua_pushinteger(L, static_cast<lua_Integer>(task.required_counts[index]));
+		lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+	}
+	lua_setfield(L, -2, "required");
+}
+
+int LuaTabutaskOn(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.tabutask is unavailable");
+	}
+	std::size_t event_length = 0;
+	std::size_t work_length = 0;
+	const char *event = luaL_checklstring(L, 1, &event_length);
+	const char *work = luaL_checklstring(L, 2, &work_length);
+	luaL_checktype(L, 3, LUA_TFUNCTION);
+	TabutaskEventType type;
+	if (!ParseTabutaskEvent(
+			std::string_view(event, event_length),
+			&type
+		)) {
+		return luaL_error(L, "unknown tabutask event: %s", event);
+	}
+	lua_pushvalue(L, 3);
+	std::string error;
+	if (!session->RegisterTabutaskHook(
+			type,
+			std::string_view(work, work_length),
+			&error
+		)) {
+		return luaL_error(L, "%s", error.c_str());
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaTabutaskCondition(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.tabutask is unavailable");
+	}
+	std::size_t work_length = 0;
+	const char *work = luaL_checklstring(L, 1, &work_length);
+	luaL_checktype(L, 2, LUA_TFUNCTION);
+	lua_pushvalue(L, 2);
+	std::string error;
+	if (!session->RegisterTabutaskCondition(
+			std::string_view(work, work_length),
+			&error
+		)) {
+		return luaL_error(L, "%s", error.c_str());
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaTabutaskActive(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.tabutask is unavailable");
+	}
+	const std::vector<TabutaskState> &tasks = session->Tabutasks();
+	lua_createtable(L, static_cast<int>(tasks.size()), 0);
+	lua_Integer position = 1;
+	for (const TabutaskState &task : tasks) {
+		PushTabutaskTable(L, task);
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
 void HashCommandResult(core::StateHasher &hash, const LiveCommandResult &result) {
 	hash.AddInt(static_cast<int>(result.command.type));
 	hash.AddUInt32(result.command.actor_id);
@@ -1566,6 +1671,11 @@ bool LiveScriptSession::LoadModules(std::string_view relative_manifest, std::str
 void LiveScriptSession::RecordDecisionError(std::string message) {
 	++decision_failures_;
 	last_decision_error_ = std::move(message);
+}
+
+void LiveScriptSession::RecordTabutaskError(std::string message) {
+	++tabutask_failures_;
+	last_tabutask_error_ = std::move(message);
 }
 
 bool LiveScriptSession::CallLiveDecision(
@@ -1991,7 +2101,9 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	if (!engine_.Initialize(error)) {
 		return false;
 	}
+	tabutask_ = std::make_unique<TabutaskHost>(engine_);
 	if (!RegisterLua(error)) {
+		tabutask_.reset();
 		engine_.Shutdown();
 		return false;
 	}
@@ -1999,6 +2111,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		data_.SetExtTypesEnabled(ext_types_enabled_);
 		if (!data_.LoadDirectory(data_root_, error) || !data_.RegisterLua(engine_, error)) {
 			data_.Clear();
+			tabutask_.reset();
 			engine_.Shutdown();
 			return false;
 		}
@@ -2007,12 +2120,14 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	host_ = std::make_unique<ScriptHost>(engine_, scripts_root_);
 	if (!host_->Load("live/init.lua", error)) {
 		host_.reset();
+		tabutask_.reset();
 		engine_.Shutdown();
 		return false;
 	}
 	if (!LoadModules("live/modules.toml", error)) {
 		modules_.clear();
 		host_.reset();
+		tabutask_.reset();
 		engine_.Shutdown();
 		return false;
 	}
@@ -2036,6 +2151,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 			if (!data_.LoadContentPacks(mods_root.string(), &warnings, error)) {
 				modules_.clear();
 				host_.reset();
+				tabutask_.reset();
 				engine_.Shutdown();
 				return false;
 			}
@@ -2046,6 +2162,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		if (!data_.SealTypes(error)) {
 			modules_.clear();
 			host_.reset();
+			tabutask_.reset();
 			engine_.Shutdown();
 			return false;
 		}
@@ -2075,6 +2192,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	if (!InstallDecisions()) {
 		modules_.clear();
 		host_.reset();
+		tabutask_.reset();
 		engine_.Shutdown();
 		return false;
 	}
@@ -2093,6 +2211,9 @@ void LiveScriptSession::Shutdown() {
 	if (hooks_ != nullptr) {
 		hooks_.reset();
 	}
+	if (tabutask_ != nullptr) {
+		tabutask_.reset();
+	}
 	if (engine_.IsInitialized()) {
 		engine_.Shutdown();
 	}
@@ -2110,6 +2231,10 @@ void LiveScriptSession::Shutdown() {
 	audio_sink_ = nullptr;
 	scripted_runtime_.reset();
 	scripted_effects_.reset();
+	tabutasks_.clear();
+	completed_tabutasks_.clear();
+	tabutask_failures_ = 0;
+	last_tabutask_error_.clear();
 	last_scripted_error_.clear();
 	effect_requests_applied_ = 0;
 	audio_requests_applied_ = 0;
@@ -2156,6 +2281,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
+	completed_tabutasks_.clear();
 	if (!hooks_->OnTickStart(tick, error) || !hooks_->OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
@@ -2170,6 +2296,17 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!hooks_->OnGameEvent("world.tick", tick, error) ||
 		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
+	}
+	if (tabutask_ != nullptr && tabutask_->ConditionCount() > 0 &&
+		command_application_enabled_) {
+		std::string tabutask_error;
+		if (!tabutask_->EvaluateConditions(
+				tabutasks_,
+				&completed_tabutasks_,
+				&tabutask_error
+			)) {
+			RecordTabutaskError(std::move(tabutask_error));
+		}
 	}
 	if (scripted_runtime_ != nullptr) {
 		std::string scripted_error;
@@ -2194,12 +2331,105 @@ bool LiveScriptSession::Reload(std::string *error) {
 		}
 		return false;
 	}
+	if (tabutask_ != nullptr) {
+		tabutask_->Clear();
+	}
+	completed_tabutasks_.clear();
 	return host_->ReloadAll(error);
 }
 
 void LiveScriptSession::SetShop(LiveShop shop) {
 	shop.revision = ShopRevision(shop);
 	shop_ = std::move(shop);
+}
+
+bool LiveScriptSession::RegisterTabutaskHook(
+	TabutaskEventType event,
+	std::string_view work,
+	std::string *error
+) {
+	if (!ext_types_enabled_) {
+		if (error != nullptr) {
+			*error = "tabutask hooks require --ext-types=on";
+		}
+		lua_State *L = engine_.LuaState();
+		if (L != nullptr && lua_gettop(L) > 0) {
+			lua_pop(L, 1);
+		}
+		return false;
+	}
+	if (tabutask_ == nullptr) {
+		if (error != nullptr) {
+			*error = "tabutask hooks are unavailable";
+		}
+		lua_State *L = engine_.LuaState();
+		if (L != nullptr && lua_gettop(L) > 0) {
+			lua_pop(L, 1);
+		}
+		return false;
+	}
+	return tabutask_->Register(event, work, engine_.LuaState(), error);
+}
+
+bool LiveScriptSession::RegisterTabutaskCondition(
+	std::string_view work,
+	std::string *error
+) {
+	if (!ext_types_enabled_) {
+		if (error != nullptr) {
+			*error = "tabutask hooks require --ext-types=on";
+		}
+		lua_State *L = engine_.LuaState();
+		if (L != nullptr && lua_gettop(L) > 0) {
+			lua_pop(L, 1);
+		}
+		return false;
+	}
+	if (tabutask_ == nullptr) {
+		if (error != nullptr) {
+			*error = "tabutask hooks are unavailable";
+		}
+		lua_State *L = engine_.LuaState();
+		if (L != nullptr && lua_gettop(L) > 0) {
+			lua_pop(L, 1);
+		}
+		return false;
+	}
+	return tabutask_->RegisterCondition(work, engine_.LuaState(), error);
+}
+
+bool LiveScriptSession::DispatchTabutaskEvents(
+	const std::vector<TabutaskEvent> &events,
+	std::string *error
+) {
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (tabutask_ == nullptr) {
+		if (error != nullptr) {
+			*error = "tabutask hooks are unavailable";
+		}
+		return false;
+	}
+	std::string first_error;
+	for (const TabutaskEvent &event : events) {
+		std::string event_error;
+		if (!tabutask_->Notify(event, &event_error) && first_error.empty()) {
+			first_error = std::move(event_error);
+		}
+	}
+	if (!first_error.empty()) {
+		RecordTabutaskError(first_error);
+		if (error != nullptr) {
+			*error = first_error;
+		}
+		return false;
+	}
+	return true;
+}
+
+void LiveScriptSession::SetTabutasks(std::vector<TabutaskState> tasks) {
+	tabutasks_ = std::move(tasks);
 }
 
 std::uint64_t LiveScriptSession::StateHash() {
@@ -3066,6 +3296,19 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "command");
 
 	lua_setfield(L, -2, "game");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaTabutaskOn, 1);
+	lua_setfield(L, -2, "on");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaTabutaskCondition, 1);
+	lua_setfield(L, -2, "condition");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaTabutaskActive, 1);
+	lua_setfield(L, -2, "active");
+	lua_setfield(L, -2, "tabutask");
+
 	lua_pop(L, 1); // vangers
 	return true;
 }

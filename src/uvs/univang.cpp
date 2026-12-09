@@ -2202,6 +2202,20 @@ void uvsVanger::addInventory(void) {
 static vangers::core::TabutaskEraseTarget mapTabutaskTarget(int target);
 static vangers::core::TabutaskEraseWork mapTabutaskWork(int work);
 
+#ifdef VANGERS_SCRIPTING
+static int uvsLiveTabutaskIndex(const uvsTabuTaskType *task) {
+	if (task == nullptr || TabuTable == nullptr) {
+		return -1;
+	}
+	for (int index = 0; index < MAX_TABUTASK; ++index) {
+		if (TabuTable[index] == task) {
+			return index;
+		}
+	}
+	return -1;
+}
+#endif
+
 void uvsTabuTaskType::activateVANGER(void) {
 	uvsVanger *pv = FindFreeVanger();
 
@@ -2360,6 +2374,15 @@ int uvsTabuTaskType::Erase(int param1, int &param2) {
 	}
 
 	status = UVS_TABUTASK_STATUS::SLEEP;
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(
+		UVS_LIVE_TABUTASK_ERASE,
+		uvsLiveTabutaskIndex(this),
+		plan.resolution == vangers::core::TabutaskResolution::Good
+			? 1
+			: (plan.resolution == vangers::core::TabutaskResolution::Bad ? -1 : 0)
+	);
+#endif
 	return 1;
 }
 
@@ -2398,6 +2421,15 @@ int uvsTabuTaskType::checkCycleEvent(int param1, int &param2) {
 		((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
 		((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
 
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(
+		UVS_LIVE_TABUTASK_CYCLE,
+		uvsLiveTabutaskIndex(this),
+		plan.resolution == vangers::core::TabutaskResolution::Good
+			? 1
+			: (plan.resolution == vangers::core::TabutaskResolution::Bad ? -1 : 0)
+	);
+#endif
 	return 1;
 }
 
@@ -2440,6 +2472,14 @@ void uvsTabuTaskType::activate(void) {
 	case UVS_TARGET::NONE:
 		break;
 	};
+
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(
+		UVS_LIVE_TABUTASK_ACTIVATE,
+		uvsLiveTabutaskIndex(this),
+		0
+	);
+#endif
 }
 
 void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
@@ -12426,6 +12466,16 @@ void uvsChangeTabuTask(int type, int status) {
 		pw->ChangeTabuTaskInList(type, status);
 		pw = (uvsWorld *)pw->next;
 	}
+
+#ifdef VANGERS_SCRIPTING
+	if (status == UVS_TABUTASK_STATUS::GOOD || status == UVS_TABUTASK_STATUS::BAD) {
+		uvsLiveNotifyTabutaskEvent(
+			UVS_LIVE_TABUTASK_RESOLVE,
+			type,
+			status == UVS_TABUTASK_STATUS::GOOD ? 1 : -1
+		);
+	}
+#endif
 }
 
 char *uvsGetNameByID(int type, int &ID) {
