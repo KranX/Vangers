@@ -127,6 +127,7 @@ class GameData {
 	);
 	bool SealTypes(std::string *error = nullptr);
 	bool RegisterType(const TypeRecord &record, std::string *error = nullptr);
+	bool ModHasCapability(std::string_view mod, std::string_view capability) const;
 	const std::vector<std::string> &ContentPackWarnings() const noexcept {
 		return content_pack_warnings_;
 	}
@@ -217,6 +218,7 @@ class GameData {
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;
 	std::vector<std::string> loaded_content_packs_;
+	std::unordered_map<std::string, std::vector<std::string>> mod_capabilities_;
 	bool ext_types_enabled_ = false;
 	bool loaded_ = false;
 };

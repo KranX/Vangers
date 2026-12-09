@@ -1093,6 +1093,35 @@ int main() {
 			types_session.ScriptedObjects()->Objects().Count() == 0,
 			"live despawn applies"
 		);
+		Check(
+			types_session.Data().ModHasCapability("behaviorpack", "object.spawn"),
+			"spawn capability is recorded"
+		);
+		Check(
+			!types_session.Data().ModHasCapability("deniedpack", "object.spawn"),
+			"missing spawn capability is recorded"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"assert(vangers.game.command.spawn_object('deniedpack:beacon', 0, 0, 0))",
+				"denied spawn command",
+				&error
+			),
+			"queue denied spawn",
+			error
+		);
+		Check(types_session.Tick(3, &error), "tick denied spawn", error);
+		Check(
+			types_session.ScriptedObjects()->Objects().Count() == 0,
+			"spawn without capability is rejected"
+		);
+		Check(
+			!types_session.CommandResults().empty() &&
+				!types_session.CommandResults().back().applied &&
+				types_session.CommandResults().back().error.find("object.spawn") !=
+					std::string::npos,
+			"spawn capability error"
+		);
 	}
 	types_session.Shutdown();
 	return failures == 0 ? 0 : 1;

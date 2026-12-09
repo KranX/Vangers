@@ -1,0 +1,4 @@
+name = "deniedpack"
+entry = "mods/deniedpack/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

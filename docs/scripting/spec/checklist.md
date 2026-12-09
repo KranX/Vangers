@@ -10,7 +10,7 @@ phase rules and acceptance criteria are in [`migration.md`](migration.md).
 Latest verification: after the EXT phase-1/2/3 item and music slices and the
 headless behavior/scripted-object/runtime cores, MSVC/Ninja has 98 tests; the
 two timing-sensitive p99 gates can flake under parallel load and pass
-separately. Snapshot: 195 done / 8 partial / 9 planned / 11 out feature rows,
+separately. Snapshot: 195 done / 9 partial / 8 planned / 11 out feature rows,
 plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
@@ -393,14 +393,14 @@ the UI migration and are not closed by `UI-14`.
 | EXT-06 | Scripted effect/sensor/engine/bullet/device drivers | `[ ]` | C++ dispatcher switches | generic drivers with unchanged base ids and `default` rejection | planned | 5 |
 | EXT-07 | Dynamic world/town/passage/bunch runtime | `[ ]` | fixed `WorldTable`/`escT[0]` | registry-backed dynamic structures with base parity | planned | 6 |
 | EXT-08 | Tabutask work/condition registry | `[ ]` | `uvsTabuTaskType` switches | base handler adapters plus Lua work/condition hooks | planned | 7 |
-| EXT-09 | Spawn/despawn commands and mod capabilities | `[ ]` | none | validated `object.spawn`/capabilities on the sealed registry | planned | 4 |
+| EXT-09 | Spawn/despawn commands and mod capabilities | `[~]` | `LiveScriptSession`, `ScriptedObjectRuntime`, `GameData` capabilities | `object.spawn` pack capability is validated and recorded; live `spawn_object`/`despawn_object` commands apply to the scripted runtime only when the source mod grants `object.spawn`; server-side capability grants and rendered/physical live objects remain | `script_types`, `script_live_session` | 4 |
 | EXT-10 | Save/network type hashes, migrations, unknown-type policy | `[ ]` | legacy save/network | type name/version records, missing-mod policy, local handshake; transport remains `INT-13` | planned | 8 |
 | EXT-11 | Performance, determinism and security gates | `[ ]` | none | instruction/time budgets, deterministic ordering, asset path and capability checks | planned | 9 |
 | EXT-12 | Mod fixture, docs and base-parity acceptance | `[ ]` | none | end-to-end mod fixture and base goldens/replay parity | planned | 9 |
 
 ## Current summary
 
-At the snapshot date the feature table has **195 done**, **8 partial**, **9
+At the snapshot date the feature table has **195 done**, **9 partial**, **8
 planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.

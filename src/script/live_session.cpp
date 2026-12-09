@@ -2570,17 +2570,24 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 			if (scripted_runtime_ == nullptr) {
 				result.error = "scripted object runtime is unavailable";
 			} else if (command.type == LiveCommandType::SpawnObject) {
-				const std::uint32_t id = scripted_runtime_->Spawn(
-					command.target,
-					command.target,
-					command.x,
-					command.y,
-					command.z,
-					&result.error
-				);
-				result.applied = id != 0;
-				result.object_id = id;
-				result.has_object_id = id != 0;
+				const TypeRecord *record =
+					data_.Types().Find(TypeCategory::Object, command.target);
+				if (record != nullptr && record->source_mod != "base" &&
+					!data_.ModHasCapability(record->source_mod, "object.spawn")) {
+					result.error = "mod lacks the object.spawn capability";
+				} else {
+					const std::uint32_t id = scripted_runtime_->Spawn(
+						command.target,
+						command.target,
+						command.x,
+						command.y,
+						command.z,
+						&result.error
+					);
+					result.applied = id != 0;
+					result.object_id = id;
+					result.has_object_id = id != 0;
+				}
 			} else {
 				result.applied = scripted_runtime_->Despawn(
 					static_cast<std::uint32_t>(command.count),

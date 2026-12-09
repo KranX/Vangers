@@ -71,9 +71,9 @@ content = ["content/types.toml"] # optional startup type packs
 ```
 
 `capabilities` defaults to the read-only set. The current host grants `content`,
-`rules`, `events`, `timers` and `audio`; `object.spawn` is recognised but is not
-available yet, so a pack requesting it is skipped. Content packs require the
-`content` capability.
+`rules`, `events`, `timers`, `audio` and `object.spawn`; `object.spawn` is
+required for a mod object type to be spawned by live commands. Content packs
+require the `content` capability.
 
 Packs load in deterministic dependency order: a pack whose dependency is
 missing, disabled or failed is skipped with a warning, while unrelated packs

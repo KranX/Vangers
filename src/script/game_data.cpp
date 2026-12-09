@@ -864,7 +864,7 @@ bool KnownContentCapability(std::string_view capability) {
 bool SupportedContentCapability(std::string_view capability) {
 	return capability == "content" || capability == "rules" ||
 		capability == "events" || capability == "timers" ||
-		capability == "audio";
+		capability == "audio" || capability == "object.spawn";
 }
 
 bool ReadContentStringList(
@@ -930,6 +930,7 @@ bool GameData::LoadContentPacks(
 ) {
 	content_pack_warnings_.clear();
 	loaded_content_packs_.clear();
+	mod_capabilities_.clear();
 	if (warnings != nullptr) {
 		warnings->clear();
 	}
@@ -1526,6 +1527,7 @@ bool GameData::LoadContentPacks(
 			mod_music_[music.name] = music;
 		}
 		types_ = std::move(candidate);
+		mod_capabilities_[manifest.name] = manifest.capabilities;
 		if (!manifest.content_paths.empty()) {
 			loaded_content_packs_.push_back(manifest.name);
 		}
@@ -1645,6 +1647,15 @@ bool GameData::SealTypes(std::string *error) {
 		return types_.Seal(error);
 	}
 	return type_catalog_error_.empty();
+}
+
+bool GameData::ModHasCapability(std::string_view mod, std::string_view capability) const {
+	const auto found = mod_capabilities_.find(std::string(mod));
+	if (found == mod_capabilities_.end()) {
+		return false;
+	}
+	return std::find(found->second.begin(), found->second.end(), capability) !=
+		found->second.end();
 }
 
 bool GameData::RegisterType(const TypeRecord &record, std::string *error) {
@@ -2410,8 +2421,7 @@ const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_vi
 void GameData::Clear() {
 	items_.clear();
 	music_.clear();
-	mechs_.clear();
-	worlds_.clear();
+	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();
 	item_names_.clear();
@@ -2423,6 +2433,7 @@ void GameData::Clear() {
 	mod_items_.clear();
 	mod_mechs_.clear();
 	mod_music_.clear();
+	mod_capabilities_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();
 	content_pack_warnings_.clear();

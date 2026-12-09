@@ -305,10 +305,6 @@ int main() {
 	Check(has_warning("dependency cycle"), "dependency cycle is reported");
 	Check(has_warning("dependency bad_pack failed"), "failed dependency is reported");
 	Check(has_warning("unknown capability telepathy"), "unknown capability is reported");
-	Check(
-		has_warning("capability object.spawn is not available"),
-		"unavailable capability is reported"
-	);
 	Check(has_warning("require the content capability"), "content capability is required");
 	Check(has_warning("dependency g_disabled is disabled"), "disabled dependency is reported");
 	Check(has_warning("requires API 999"), "unsupported API is reported");
@@ -329,16 +325,17 @@ int main() {
 		"failed mech pack leaves no definitions"
 	);
 	Check(
-		broken.Types().Count(TypeCategory::Object) == 1,
-		"only the valid broken pack loads"
+		broken.Types().Count(TypeCategory::Object) == 2,
+		"object.spawn packs load"
 	);
 	Check(
 		broken.Types().Find(TypeCategory::Object, "m_ok:ok") != nullptr,
 		"unrelated pack still loads"
 	);
 	Check(
-		broken.LoadedContentPacks() == std::vector<std::string>{"m_ok"},
-		"only the valid broken pack is listed"
+		broken.LoadedContentPacks() ==
+			std::vector<std::string>{"e_object_spawn", "m_ok"},
+		"object.spawn and unrelated packs are listed"
 	);
 
 	GameData item_packs;
