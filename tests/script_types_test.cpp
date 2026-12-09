@@ -188,6 +188,19 @@ int main() {
 		types.Find(TypeCategory::Tabutask, "base:tabutask/deliver") != nullptr,
 		"base tabutask canonical lookup"
 	);
+	Check(types.Count(TypeCategory::Model) == 4, "base model count");
+	Check(
+		types.Find(TypeCategory::Model, "base:model/Bug") != nullptr,
+		"base model canonical lookup"
+	);
+	Check(
+		data.FindModel("Ctor") != nullptr && data.FindModel("Ctor")->model_id == 2,
+		"base model lookup by name"
+	);
+	Check(
+		data.FindModel("3") != nullptr && data.FindModel("3")->name == "OxidizeMonk",
+		"base model lookup by id"
+	);
 	Check(
 		data.FindSound("explosion") != nullptr &&
 			data.FindSound("explosion")->legacy_id == 7 &&
@@ -762,7 +775,9 @@ int main() {
 			"assert(list[1].name < list[2].name, 'list order'); "
 			"assert(vangers.types.sim_hash() ~= 0, 'sim hash'); "
 			"assert(vangers.types.content_hash() ~= 0, 'content hash'); "
-			"assert(#vangers.types.categories() == 16, 'categories'); "
+			"assert(#vangers.types.categories() == 17, 'categories'); "
+			"assert(vangers.types.count('model') == 4, 'model count'); "
+			"assert(vangers.types.get('model', 'Ctor').legacy_id == 2, 'model id'); "
 			"local ok = pcall(function() vangers.types.extra = 1 end); "
 			"assert(not ok, 'types are read-only'); "
 			"local ok2 = pcall(function() gun.name = 'x' end); "

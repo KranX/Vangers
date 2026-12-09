@@ -30,6 +30,7 @@ enum class TypeCategory {
 	Music,
 	Sound,
 	Message,
+	Model,
 };
 
 const char *TypeCategoryName(TypeCategory category);

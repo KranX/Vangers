@@ -626,6 +626,7 @@ int LuaTypesCategories(lua_State *L) {
 		TypeCategory::Music,
 		TypeCategory::Sound,
 		TypeCategory::Message,
+		TypeCategory::Model,
 	};
 	for (std::size_t index = 0; index < sizeof(categories) / sizeof(categories[0]); ++index) {
 		lua_pushstring(L, TypeCategoryName(categories[index]));
@@ -891,6 +892,10 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		return false;
 	}
 	if (!LoadBaseTabutasks()) {
+		return false;
+	}
+	const std::string models_path = JoinPath(directory, "game.lst");
+	if (FileExists(models_path) && !LoadBaseModels(models_path, error)) {
 		return false;
 	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
@@ -2504,6 +2509,119 @@ bool GameData::LoadBaseTabutasks() {
 	return true;
 }
 
+bool GameData::LoadBaseModels(const std::string &path, std::string *error) {
+	base_models_.clear();
+	model_names_.clear();
+	std::string text;
+	if (!ReadFile(path, &text, error)) {
+		return false;
+	}
+	constexpr int kMaxModels = 1024;
+	std::istringstream input(text);
+	std::string line;
+	int expected = -1;
+	int pending_id = -1;
+	int loaded = 0;
+	std::unordered_map<int, bool> ids;
+	while (std::getline(input, line)) {
+		const std::size_t comment = line.find("//");
+		if (comment != std::string::npos) {
+			line.resize(comment);
+		}
+		const std::size_t first = line.find_first_not_of(" \t\r");
+		if (first == std::string::npos) {
+			continue;
+		}
+		const std::size_t last = line.find_last_not_of(" \t\r");
+		line = line.substr(first, last - first + 1);
+		std::istringstream words(line);
+		std::string key;
+		words >> key;
+		if (key == "NumModel") {
+			std::string value;
+			int count = 0;
+			if (!(words >> value) || !ParseInt(value, &count, path, error) ||
+				count < 0 || count > kMaxModels) {
+				if (error != nullptr && error->empty()) {
+					*error = "invalid model count in " + path;
+				}
+				return false;
+			}
+			expected = count;
+			continue;
+		}
+		if (key == "ModelNum") {
+			std::string value;
+			int id = 0;
+			if (pending_id >= 0 || !(words >> value) ||
+				!ParseInt(value, &id, path, error) || id < 0 || id > kMaxModels) {
+				if (error != nullptr && error->empty()) {
+					*error = "invalid model id in " + path;
+				}
+				return false;
+			}
+			if (ids.find(id) != ids.end()) {
+				if (error != nullptr) {
+					*error = "duplicate model id in " + path;
+				}
+				return false;
+			}
+			ids[id] = true;
+			pending_id = id;
+			continue;
+		}
+		if (key != "NameID") {
+			continue;
+		}
+		std::string name;
+		words >> name;
+		if (pending_id < 0 || name.empty() || name.size() > 64 ||
+			name.find('\0') != std::string::npos) {
+			if (error != nullptr) {
+				*error = "invalid model name in " + path;
+			}
+			return false;
+		}
+		if (model_names_.find(name) != model_names_.end()) {
+			if (error != nullptr) {
+				*error = "duplicate model name in " + path + ": " + name;
+			}
+			return false;
+		}
+		ModelDefinition definition;
+		definition.name = name;
+		definition.model_id = pending_id;
+		model_names_[name] = base_models_.size();
+		base_models_.push_back(std::move(definition));
+		pending_id = -1;
+		++loaded;
+	}
+	if (expected >= 0 && loaded != expected) {
+		if (error != nullptr) {
+			*error = "model count mismatch in " + path;
+		}
+		return false;
+	}
+	return true;
+}
+
+const ModelDefinition *GameData::FindModel(std::string_view key) const {
+	int model_id = 0;
+	if (ParseNumericKey(key, &model_id)) {
+		for (const ModelDefinition &model : base_models_) {
+			if (model.model_id == model_id) {
+				return &model;
+			}
+		}
+		return nullptr;
+	}
+	const auto found = model_names_.find(std::string(key));
+	if (found == model_names_.end()) {
+		return nullptr;
+	}
+	return &base_models_[found->second];
+}
+
 bool GameData::LoadItems(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -3396,6 +3514,8 @@ void GameData::Clear() {
 	base_sounds_.clear();
 	base_bullets_.clear();
 	base_tabutasks_.clear();
+	base_models_.clear();
+	model_names_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

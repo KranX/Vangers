@@ -58,6 +58,11 @@ struct TabutaskDefinition {
 	int work_id = 0;
 };
 
+struct ModelDefinition {
+	std::string name;
+	int model_id = 0;
+};
+
 struct MessageLineDefinition {
 	int time = 0;
 	int color = 0;
@@ -161,6 +166,10 @@ class GameData {
 	const std::vector<TabutaskDefinition> &BaseTabutasks() const noexcept {
 		return base_tabutasks_;
 	}
+	const std::vector<ModelDefinition> &BaseModels() const noexcept {
+		return base_models_;
+	}
+	const ModelDefinition *FindModel(std::string_view key) const;
 	std::vector<EffectDefinition> ModEffects() const;
 	const std::vector<EffectDefinition> &BaseEffects() const noexcept {
 		return base_effects_;
@@ -259,6 +268,7 @@ class GameData {
 	bool LoadBaseSounds();
 	bool LoadBaseBullets();
 	bool LoadBaseTabutasks();
+	bool LoadBaseModels(const std::string &path, std::string *error = nullptr);
 	bool LoadMechs(const std::string &path, std::string *error);
 	bool LoadWorlds(const std::string &path, std::string *error);
 	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
@@ -274,6 +284,8 @@ class GameData {
 	std::vector<SoundDefinition> base_sounds_;
 	std::vector<BulletDefinition> base_bullets_;
 	std::vector<TabutaskDefinition> base_tabutasks_;
+	std::vector<ModelDefinition> base_models_;
+	std::unordered_map<std::string, std::size_t> model_names_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;

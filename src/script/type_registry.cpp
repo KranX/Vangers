@@ -173,6 +173,8 @@ const char *TypeCategoryName(TypeCategory category) {
 		return "sound";
 	case TypeCategory::Message:
 		return "message";
+	case TypeCategory::Model:
+		return "model";
 	}
 	return "object";
 }
@@ -202,6 +204,7 @@ bool ParseTypeCategory(std::string_view text, TypeCategory *category) {
 		TypeCategory::Music,
 		TypeCategory::Sound,
 		TypeCategory::Message,
+		TypeCategory::Model,
 	};
 	for (TypeCategory candidate : categories) {
 		const std::string_view name = TypeCategoryName(candidate);
@@ -640,6 +643,17 @@ bool BuildBaseTypeCatalog(
 				TypeCategory::Tabutask,
 				task.name,
 				task.work_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
+	for (const ModelDefinition &model : data.BaseModels()) {
+		if (!registry.AddBase(
+				TypeCategory::Model,
+				model.name,
+				model.model_id,
 				error
 			)) {
 			return false;

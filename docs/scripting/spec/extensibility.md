@@ -1,7 +1,7 @@
 # Extensible entity types: implementation plan
 
 Status: **Phase 1-2 implemented; Phase 3-4 partial**. `TypeRegistry`, the base
-catalog (items, mechs, worlds, towns, passages, bunches, music, effects, sounds, bullets, tabutask work handlers) and read-only
+catalog (items, mechs, worlds, towns, passages, bunches, music, effects, sounds, bullets, tabutask work handlers, `game.lst` models) and read-only
 `vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
 under `mods/<name>/mod.toml` register startup types with dependency ordering,
 `capabilities` validation, per-pack rollback and warnings; Lua
