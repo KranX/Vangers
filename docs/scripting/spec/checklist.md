@@ -7,11 +7,12 @@ and what remains in C++".
 Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the EXT phase-1/2/3 item and music slices and the
-headless behavior/scripted-object/runtime cores, MSVC/Ninja has 98 tests; the
-two timing-sensitive p99 gates can flake under parallel load and pass
-separately. Snapshot: 195 done / 9 partial / 8 planned / 11 out feature rows,
-plus 8 `MIG-*` inventory rows.
+Latest verification: after the EXT phase-1/2/3 item and music slices, the
+headless behavior/scripted-object/runtime cores and the world/save/recovery
+slices, MSVC/Ninja has 101 tests and the full parallel suite passes; the two
+timing-sensitive p99 gates can still flake under load and pass separately.
+Snapshot: 196 done / 8 partial / 8 planned / 11 out feature rows, plus 8
+`MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
