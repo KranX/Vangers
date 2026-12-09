@@ -185,6 +185,8 @@ jobs:
           cp build/surmap/surmap artifacts/bin/
           chmod +x artifacts/bin/surmap
           cp -a scripts artifacts/bin/scripts
+          cp -a data/resource artifacts/bin/resource
+          test -n "$(find artifacts/bin/resource -name '*.uib' -print -quit)"
 
           otool -L "$APP/Contents/MacOS/Vangers"
 

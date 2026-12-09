@@ -208,6 +208,7 @@ jobs:
           cp build/src/vangers artifacts/bin/
           cp build/surmap/surmap artifacts/bin/
           cp -a scripts artifacts/bin/scripts
+          cp -a data/resource artifacts/bin/resource
 
           for exe in artifacts/bin/*; do
             [ -f "$exe" ] || continue
@@ -223,6 +224,7 @@ jobs:
           done
 
           chmod +x artifacts/bin/*
+          test -n "$(find artifacts/bin/resource -name '*.uib' -print -quit)"
 
       - name: Install Flatpak runtime
         run: |

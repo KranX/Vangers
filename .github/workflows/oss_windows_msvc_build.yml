@@ -146,10 +146,14 @@ jobs:
           Copy-Item build/src/vangers.exe artifacts/
           Copy-Item build/surmap/surmap.exe artifacts/
           Copy-Item scripts artifacts/scripts -Recurse
+          Copy-Item data/resource artifacts/resource -Recurse
           Copy-Item vcpkg_installed/x64-windows/bin/*.dll artifacts/
           Copy-Item clunk-install/bin/*.dll artifacts/
           Copy-Item ffmpeg/bin/*.dll artifacts/
           Get-ChildItem artifacts | Select-Object Name, Length
+          if (-not (Get-ChildItem artifacts/resource -Filter *.uib -Recurse | Select-Object -First 1)) {
+            throw "runtime artifact has no .uib files"
+          }
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7

@@ -77,4 +77,10 @@ else
 	cp -a "${REPO}/scripts/." "${GAME_DIR}/scripts/"
 fi
 
+echo "==> Copying native UI resources"
+if [ -d "${REPO}/data/resource" ]; then
+	mkdir -p "${GAME_DIR}/resource"
+	cp -a "${REPO}/data/resource/." "${GAME_DIR}/resource/"
+fi
+
 echo "==> Done: ${GAME_DIR}"

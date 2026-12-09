@@ -93,6 +93,16 @@ if (Test-Path $scriptsSource) {
     }
 }
 
+# --- native UI resources ----------------------------------------------------
+$resourceSource = Join-Path $repo 'data\resource'
+$resourceTarget = Join-Path $GameDir 'resource'
+if (Test-Path $resourceSource) {
+    New-Item -ItemType Directory -Force -Path $resourceTarget | Out-Null
+    Get-ChildItem -Path $resourceSource -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $resourceTarget -Recurse -Force
+    }
+}
+
 Write-Host "Done."
 
 if ($NoRun) {
