@@ -1695,9 +1695,7 @@ bool ScriptEngine::ExecuteFileNested(const std::string &path, std::string *error
 		return false;
 	}
 
-	if (lua_pcall(impl_->L, 0, 0, 0) != LUA_OK) {
-		SetErrorFromStack(impl_->L, error);
-		impl_->stats.errors++;
+	if (!ProtectedCall(0, 0, error)) {
 		return false;
 	}
 	return true;
@@ -1765,12 +1763,10 @@ bool ScriptEngine::ExecuteFileIsolated(
 
 	const std::string previous_owner = impl_->current_owner;
 	impl_->current_owner = std::string(module_name);
-	const int status = lua_pcall(L, 0, 1, 0);
+	const bool executed = ProtectedCall(0, 1, error);
 	impl_->current_owner = previous_owner;
-	if (status != LUA_OK) {
-		SetErrorFromStack(L, error);
+	if (!executed) {
 		ClearModuleRuntime(module_name);
-		impl_->stats.errors++;
 		return false;
 	}
 
@@ -2739,9 +2735,9 @@ bool ScriptEngine::CallDecision(
 		}
 	}
 
-	if (lua_pcall(L, static_cast<int>(arguments.size()), LUA_MULTRET, 0) != LUA_OK) {
-		const char *message = lua_tostring(L, -1);
-		return fail(message != nullptr ? message : "decision function failed");
+	if (!ProtectedCall(static_cast<int>(arguments.size()), LUA_MULTRET, error)) {
+		lua_settop(L, top);
+		return false;
 	}
 
 	const int result_count = lua_gettop(L) - top;

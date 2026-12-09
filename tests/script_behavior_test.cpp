@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -164,6 +165,37 @@ int main() {
 		error
 	);
 	Check(behaviors.Tick(context, &error), "valid behavior after budget error", error);
+
+	Check(
+		engine.LoadString(
+			"function loop_decision() while true do end end\n"
+			"function ok_decision() return 7 end",
+			"decision budget functions",
+			&error
+		),
+		"load decision budget functions",
+		error
+	);
+	error.clear();
+	Check(
+		!engine.CallDecision("loop_decision", {}, nullptr, &error),
+		"runaway decision is stopped"
+	);
+	Check(
+		error.find("instruction budget") != std::string::npos,
+		"runaway decision reports the instruction budget",
+		error
+	);
+	std::vector<DecisionValue> decision_results;
+	Check(
+		engine.CallDecision("ok_decision", {}, &decision_results, &error),
+		"decision after budget error",
+		error
+	);
+	Check(
+		decision_results.size() == 1 && decision_results[0].AsInt() == 7,
+		"decision after budget error returns"
+	);
 
 	// Sealed registry metadata can drive behavior registration and object
 	// spawning. Types without a registry record are rejected by the factory.
