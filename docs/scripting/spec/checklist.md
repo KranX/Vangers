@@ -7,9 +7,9 @@ and what remains in C++".
 Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
-Latest verification: after the EXT phase-1/2 registry and pack slices,
-MSVC/Ninja has 94 tests; the two timing-sensitive p99 gates can flake under
-parallel load and pass separately. Snapshot: 194 done / 7 partial / 11 planned /
+Latest verification: after the EXT phase-1/2/3 item and music slices,
+MSVC/Ninja has 95 tests; the two timing-sensitive p99 gates can flake under
+parallel load and pass separately. Snapshot: 195 done / 7 partial / 10 planned /
 11 out feature rows, plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
@@ -220,7 +220,7 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- |
 | FX-01 | Effect request intent API | `[x]` | `effect.cpp`, renderer | `vangers.fx.request/pending/clear` and `ScriptEngine::EffectRequests()` | `script_fx`, `script_effect_shadow`, `script_lua_rules` | 5/6 |
 | FX-02 | Effect validation/rate limits | `[x]` | none | `vangers.fx` kind/name/placement/coordinate/power/id validation and a 64-request queue cap | `script_fx` | 5/6 |
-| AUD-01 | Audio/music/speech request intents | `[x]` | audio subsystem | `vangers.audio.request/pending/clear` and `ScriptEngine::AudioRequests()` | `script_fx` | 5/6 |
+| AUD-01 | Audio/music/speech request intents | `[x]` | audio subsystem | `vangers.audio.request/pending/clear`, `vangers.audio.play_music`, data-only music catalog and `ScriptEngine::AudioRequests()`; the live sink starts Ogg tracks, other audio playback stays C++ | `script_fx`, `script_live_decisions` | 5/6 |
 | AUD-02 | Audio validation/rate limits | `[x]` | none | `vangers.audio` name/distance validation with default distance and a 32-request queue cap | `script_fx` | 5/6 |
 | FX-03 | Scripts cannot draw/play directly | `[x]` | sandbox has no renderer/audio API | intent-only policy | docs/review | 1/6 |
 
@@ -384,10 +384,10 @@ the UI migration and are not closed by `UI-14`.
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
-| EXT-01 | Type registry, stable names/IDs, base catalog | `[~]` | `src/script/type_registry.*` | sealed `TypeRegistry` with canonical names, base aliases, deterministic legacy/runtime ids, sim/content hashes; base catalog covers items, mechs, worlds, towns, passages and bunches; effects, bullets, models, music, sounds and tabutasks remain | `script_types` | 1 |
+| EXT-01 | Type registry, stable names/IDs, base catalog | `[~]` | `src/script/type_registry.*` | sealed `TypeRegistry` with canonical names, base aliases, deterministic legacy/runtime ids, sim/content hashes; base catalog covers items, mechs, worlds, towns, passages, bunches and music; effects, bullets, models, sounds and tabutasks remain | `script_types` | 1 |
 | EXT-02 | Content pack schema, validation, hashing | `[x]` | C++ `GameData::LoadContentPacks` + Lua `vangers.content` test registry | `mods/<name>/mod.toml` `content` array, TOML pack sections, version/name/path validation, per-pack rollback and warnings, pending registry sealed with `SealTypes`; `vangers.types.register` and `vangers.content.register` type sections work before seal; deterministic `depends` ordering and `capabilities` validation; mutation smoke covers malformed packs; driver-field cross-reference checks arrive with `EXT-05`/`EXT-06` | `script_types`, mutation smoke | 2 |
 | EXT-03 | Read-only `vangers.types` in live/headless | `[x]` | `GameData::RegisterLua` | `get`/`list`/`exists`/`count`/`legacy_id`/`sim_hash`/`content_hash`/`sealed`/`categories`; read-only records; `--ext-types=on|off` / `VANGERS_EXT_TYPES`, default off | `script_types`, `script_lua_rules` (`115_types`), `core_scripting_config` | 1 |
-| EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | `[ ]` | legacy `.prm`/`.lst` loaders | validated definitions wired into the live `uvs` loaders with legacy fallback | planned | 3 |
+| EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | `[~]` | legacy `.prm` loaders + `uvsLiveApplyContentDefinitions` | `[[items]]` data-only definitions are appended to the live `uvsItemTable` after the base load (base indices unchanged); base music catalog plus `[[music]] file` packs and `vangers.audio.play_music` live intent are wired; mech/world/town/sound live wiring remains | `uvs_live_content`, `script_types`, `script_live_decisions` | 3 |
 | EXT-05 | Scripted object core and behavior host | `[ ]` | none | `BehaviorHost`, static/ground drivers, spawn/despawn and save hooks | planned | 4 |
 | EXT-06 | Scripted effect/sensor/engine/bullet/device drivers | `[ ]` | C++ dispatcher switches | generic drivers with unchanged base ids and `default` rejection | planned | 5 |
 | EXT-07 | Dynamic world/town/passage/bunch runtime | `[ ]` | fixed `WorldTable`/`escT[0]` | registry-backed dynamic structures with base parity | planned | 6 |
@@ -399,12 +399,12 @@ the UI migration and are not closed by `UI-14`.
 
 ## Current summary
 
-At the snapshot date the feature table has **195 done**, **6 partial**, **11
+At the snapshot date the feature table has **195 done**, **7 partial**, **10
 planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSVC/Ninja `ctest` now has 94 tests. The two
+Last full verification: MSVC/Ninja `ctest` now has 95 tests. The two
 timing-sensitive p99 gates (`core_universe_scale` and `script_perf_gate`) can
 flake under parallel or repeated load and pass when re-run separately; all
 other tests pass in the full run. `ui_escave_pause`/`ui_game_pause` load the

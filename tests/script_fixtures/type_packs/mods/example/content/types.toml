@@ -5,3 +5,4 @@ driver = "scripted_static"
 
 [[music]]
 name = "example:theme"
+file = "resource/music/example.ogg"

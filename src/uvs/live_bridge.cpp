@@ -13,6 +13,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -22,6 +23,7 @@
 #include <vector>
 
 #include "live_commands.h"
+#include "live_content.h"
 #include "live_orders.h"
 #include "units/uvsapi.h"
 #include "univang.h"
@@ -422,6 +424,30 @@ class GameEffectSink: public vangers::script::LiveEffectSink {
 class GameAudioSink: public vangers::script::LiveAudioSink {
   public:
 	bool Apply(const vangers::script::AudioRequest &request, std::string *error) override {
+		if (request.kind == vangers::script::AudioRequestKind::Music) {
+			if (session == nullptr || !session->IsInitialized()) {
+				if (error != nullptr) {
+					*error = "live music session is unavailable";
+				}
+				return false;
+			}
+			const vangers::script::MusicDefinition *music =
+				session->Data().FindMusic(request.name);
+			if (music == nullptr || music->file.empty()) {
+				if (error != nullptr) {
+					*error = "unknown live music track: " + request.name;
+				}
+				return false;
+			}
+			std::error_code ec;
+			if (!std::filesystem::is_regular_file(music->file, ec)) {
+				if (error != nullptr) {
+					*error = "missing live music file: " + music->file;
+				}
+				return false;
+			}
+			return LivePlayMusicFile(music->file, error);
+		}
 		return LivePlayEffect(request.name, error);
 	}
 };
@@ -916,6 +942,40 @@ bool uvsLiveScriptingStart() {
 
 vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
+}
+
+bool uvsLiveApplyContentDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::ItemDefinition> mod_items = session->Data().ModItems();
+	if (mod_items.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveItemDefinition> definitions;
+	definitions.reserve(mod_items.size());
+	for (const vangers::script::ItemDefinition &item : mod_items) {
+		vangers::uvs::LiveItemDefinition definition;
+		definition.name = item.name;
+		definition.type = item.status >= 0 ? item.status : item.type;
+		definition.steeler_full = item.steeler_full;
+		definition.steeler_empty = item.steeler_empty;
+		definition.size = item.size;
+		definition.count = item.count;
+		definition.param1 = item.param1;
+		definition.param2 = item.param2;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::AppendItemDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live content definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content item skipped: " << warning << '\n';
+	}
+	return true;
 }
 
 bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines) {

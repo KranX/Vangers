@@ -81,9 +81,15 @@ struct EffectRequest {
 	int effect_id = 0;
 };
 
+enum class AudioRequestKind {
+	Effect,
+	Music,
+};
+
 struct AudioRequest {
 	std::string name;
 	int distance = 0;
+	AudioRequestKind kind = AudioRequestKind::Effect;
 };
 
 // Owns an isolated Lua state. The engine opens only the safe standard

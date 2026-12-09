@@ -576,6 +576,17 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
+	for (const MusicDefinition &music : data.Music()) {
+		if (!registry.AddBase(
+				TypeCategory::Music,
+				music.name,
+				music.legacy_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
 	return true;
 }
 

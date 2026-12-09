@@ -99,6 +99,18 @@ TARGET_INCLUDE_DIRECTORIES(uvs_live_trade_test PRIVATE
 
 ADD_TEST(NAME uvs_live_trade COMMAND uvs_live_trade_test)
 
+ADD_EXECUTABLE(uvs_live_content_test
+	uvs_live_content_test.cpp
+	../src/uvs/live_content.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(uvs_live_content_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+	${PROJECT_SOURCE_DIR}/lib/xtool
+)
+
+ADD_TEST(NAME uvs_live_content COMMAND uvs_live_content_test)
+
 ADD_EXECUTABLE(network_control_flags_test
 	network_control_flags_test.cpp
 )

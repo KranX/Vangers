@@ -63,6 +63,10 @@
 #include "diagen.h"
 #include "univang.h"
 
+#ifdef VANGERS_SCRIPTING
+#	include "live_bridge.h"
+#endif
+
 static_assert(
 	static_cast<int>(vangers::core::KronSpetle) ==
 			static_cast<int>(UVS_KRON_FLAG::SPETLE) &&
@@ -973,6 +977,13 @@ void uniVangPrepare(void) {
 
 	ConTimer.Start();
 	GamerResult.Init();
+
+#ifdef VANGERS_SCRIPTING
+	// Append data-only mod items after the base tables and world generation are
+	// complete. Base indices stay untouched; the live commands resolve the new
+	// names through MAX_ITEM_TYPE.
+	uvsLiveApplyContentDefinitions();
+#endif
 }
 
 void GeneralSystemInit(void);

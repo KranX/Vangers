@@ -35,6 +35,10 @@ struct uvsLiveUnitState {
 // Start initializes modules/hooks early (main menu); Tick publishes actors and
 // runs one script frame.
 bool uvsLiveScriptingStart();
+// Appends data-only mod item definitions to the live uvsItemTable after the
+// legacy item.prm load. Base indices stay unchanged; invalid definitions are
+// skipped. No-op without a live session or mod items.
+bool uvsLiveApplyContentDefinitions();
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Null before Start or when live scripting is disabled. The layout renderer

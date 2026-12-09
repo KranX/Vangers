@@ -68,6 +68,17 @@ void xsPlayMusic(int track, int min = 0, int sec = 0) {
 	context.set_volume(-1, volume / 256.0);
 }
 
+void xsPlayMusicFile(const char *file) {
+	if (file == nullptr || file[0] == '\0') {
+		return;
+	}
+	if (context.playing(-1)) {
+		context.stop(-1);
+	}
+	context.play(-1, new OggStream(file), true);
+	context.set_volume(-1, volume / 256.0);
+}
+
 void xsPlayOneTrackMusic(int track, int min = 0, int sec = 0) {
 	curTrack = track;
 	// if (music)

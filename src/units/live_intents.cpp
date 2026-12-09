@@ -17,6 +17,7 @@
 #include "../particle/partmap.h"
 
 #include "../sound/hsound.h"
+#include "../sound/hmusic.h"
 #include "effect.h"
 #include "live_intents.h"
 
@@ -65,5 +66,16 @@ bool LivePlayEffect(const std::string &name, std::string *error) {
 		return false;
 	}
 	StartEFFECT(effect);
+	return true;
+}
+
+bool LivePlayMusicFile(const std::string &file, std::string *error) {
+	if (file.empty()) {
+		if (error != nullptr) {
+			*error = "live music file is empty";
+		}
+		return false;
+	}
+	xsPlayMusicFile(file.c_str());
 	return true;
 }

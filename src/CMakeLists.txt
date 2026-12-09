@@ -106,6 +106,7 @@ IF(VANGERS_SCRIPTING)
 	LIST(APPEND vangers_SRCS
 		uvs/live_bridge.cpp
 		uvs/live_commands.cpp
+		uvs/live_content.cpp
 		uvs/live_inventory.cpp
 		uvs/live_orders.cpp
 		uvs/live_trade.cpp

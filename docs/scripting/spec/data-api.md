@@ -275,6 +275,7 @@ record is present.
 | --- | --- | --- |
 | `name` | string | stable item name |
 | `type` | integer | legacy item class, not a unique id |
+| `status` | integer | live `uvs` item status `1..8`, or `-1` for legacy records without one |
 | `steeler_full` | integer | legacy steler value for a full stack |
 | `steeler_empty` | integer | legacy steler value for an empty stack |
 | `size` | integer | legacy slot size class (normally `0..3`) |

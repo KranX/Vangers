@@ -175,6 +175,12 @@ int main() {
 	Check(types.Count(TypeCategory::Town) == 2, "base town count");
 	Check(types.Count(TypeCategory::Passage) == 2, "base passage count");
 	Check(types.Count(TypeCategory::Bunch) == 1, "base bunch count");
+	Check(types.Count(TypeCategory::Music) == 10, "base music count");
+	Check(
+		data.FindMusic("ST_INTRO") != nullptr &&
+			data.FindMusic("ST_INTRO")->file == "resource/music/track02.ogg",
+		"base music catalog"
+	);
 	Check(
 		types.Find(TypeCategory::Item, "base:item/TEST_GUN") != nullptr,
 		"base catalog item lookup"
@@ -202,7 +208,7 @@ int main() {
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
-	Check(packed.Types().Count(TypeCategory::Music) == 1, "pack music count");
+	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
 	Check(
 		packed.LoadedContentPacks() == std::vector<std::string>{"example"},
 		"loaded content packs are reported"
@@ -223,6 +229,17 @@ int main() {
 		packed.Types().Find(TypeCategory::Music, "example:theme") != nullptr,
 		"find packed music"
 	);
+	Check(
+		packed.FindMusic("example:theme") != nullptr &&
+			packed.FindMusic("example:theme")->file == "resource/music/example.ogg",
+		"packed music file"
+	);
+	Check(
+		packed.FindMusic("example:music/theme") != nullptr,
+		"packed music canonical lookup"
+	);
+	Check(packed.FindMusic("base:music/ST_INTRO") != nullptr, "base music canonical lookup");
+	Check(packed.FindMusic("2") != nullptr, "base music track lookup");
 	Check(packed.SealTypes(&error), "seal packed types", error);
 	Check(
 		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
@@ -299,6 +316,13 @@ int main() {
 	Check(has_warning("version is out of range"), "bad type version is reported");
 	Check(has_warning("j_bad_manifest"), "malformed manifest is reported");
 	Check(has_warning("name must match"), "manifest name mismatch is reported");
+	Check(has_warning("status is out of range"), "bad item status is reported");
+	Check(has_warning("size must be 0..3"), "bad item size is reported");
+	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
+	Check(
+		broken.ModItems().empty(),
+		"failed item pack leaves no definitions"
+	);
 	Check(
 		broken.Types().Count(TypeCategory::Object) == 1,
 		"only the valid broken pack loads"
@@ -310,6 +334,41 @@ int main() {
 	Check(
 		broken.LoadedContentPacks() == std::vector<std::string>{"m_ok"},
 		"only the valid broken pack is listed"
+	);
+
+	GameData item_packs;
+	Check(item_packs.LoadDirectory(directory, &error), "load item pack base data", error);
+	std::vector<std::string> item_warnings;
+	Check(
+		item_packs.LoadContentPacks(
+			std::string(TEST_DATA_DIR) + "/type_packs/items/mods",
+			&item_warnings,
+			&error
+		),
+		"load item packs",
+		error
+	);
+	Check(item_warnings.empty(), "item packs load cleanly");
+	const ItemDefinition *packed_item = item_packs.FindItem("itemmod:corn");
+	Check(packed_item != nullptr, "find packed item");
+	Check(packed_item != nullptr && packed_item->type == 500, "packed item type");
+	Check(packed_item != nullptr && packed_item->status == 5, "packed item status");
+	Check(
+		packed_item != nullptr && packed_item->size == 1 && packed_item->count == 2,
+		"packed item size/count"
+	);
+	Check(
+		packed_item != nullptr && packed_item->param1 == 7 && packed_item->param2 == 9,
+		"packed item params"
+	);
+	Check(
+		item_packs.Types().Find(TypeCategory::Item, "itemmod:corn") != nullptr,
+		"packed item type is registered"
+	);
+	const std::vector<ItemDefinition> item_mods = item_packs.ModItems();
+	Check(
+		item_mods.size() == 1 && item_mods[0].name == "itemmod:corn",
+		"packed item is exposed for live adapters"
 	);
 
 	// Deterministic mutation smoke test: malformed packs must never throw or
@@ -418,6 +477,8 @@ int main() {
 			"assert(vangers.types.get('world', 'TestWorld').legacy_id == 1, 'world id'); "
 			"assert(vangers.types.count('bunch') == 1, 'bunch count'); "
 			"assert(vangers.types.get('bunch', 'Eleepods') ~= nil, 'bunch lookup'); "
+			"assert(vangers.types.count('music') == 10, 'music count'); "
+			"assert(vangers.types.get('music', 'ST_INTRO') ~= nil, 'music lookup'); "
 			"local list = vangers.types.list('item'); "
 			"assert(#list == 2, 'list length'); "
 			"assert(list[1].name < list[2].name, 'list order'); "

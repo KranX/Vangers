@@ -518,22 +518,29 @@ int main() {
 			"vangers.fx.request('effect', 'explosion') "
 			"vangers.fx.request('crater', 'water_particles') "
 			"vangers.audio.request('explosion_cruster', 128) "
-			"vangers.audio.request('collision')",
+			"vangers.audio.request('collision') "
+			"vangers.audio.play_music('ST_INTRO')",
 			"queue intents"
 		),
 		"queue intents"
 	);
 	Check(session.Engine().EffectRequests().size() == 3, "effect queue before tick");
-	Check(session.Engine().AudioRequests().size() == 2, "audio queue before tick");
+	Check(session.Engine().AudioRequests().size() == 3, "audio queue before tick");
 	Check(session.Tick(1, &error), "tick intents", error);
 	Check(effects.requests.size() == 3, "effect sink count");
-	Check(audio.requests.size() == 2, "audio sink count");
+	Check(audio.requests.size() == 3, "audio sink count");
+	Check(
+		audio.requests.size() == 3 &&
+			audio.requests[2].kind == AudioRequestKind::Music &&
+			audio.requests[2].name == "ST_INTRO",
+		"music intent sink"
+	);
 	Check(session.EffectRequestsApplied() == 3, "effect applied count");
-	Check(session.AudioRequestsApplied() == 2, "audio applied count");
+	Check(session.AudioRequestsApplied() == 3, "audio applied count");
 	Check(session.Engine().EffectRequests().empty(), "effect queue drained");
 	Check(session.Engine().AudioRequests().empty(), "audio queue drained");
 	Check(session.Tick(2, &error), "tick without new intents", error);
-	Check(effects.requests.size() == 3 && audio.requests.size() == 2, "intents are not replayed");
+	Check(effects.requests.size() == 3 && audio.requests.size() == 3, "intents are not replayed");
 
 	// Per-tick rate limit keeps the host queue bounded.
 	Check(

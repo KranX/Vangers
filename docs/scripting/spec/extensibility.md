@@ -1,14 +1,19 @@
 # Extensible entity types: implementation plan
 
-Status: **Phase 1 implemented; Phase 2 implemented**. `TypeRegistry`, the base
-catalog (items, mechs, worlds, towns, passages, bunches) and read-only
-`vangers.types` are implemented behind `--ext-types=on`. C++ TOML content packs
-under `mods/<name>/mod.toml` register startup types with dependency ordering,
-`capabilities` validation, per-pack rollback and warnings; Lua
-`vangers.content.register` can add type sections through `vangers.types.register`
-before sealing. A deterministic mutation smoke test covers malformed packs;
-full hardening fuzzing belongs to `EXT-11`. Scripted drivers and behavior hooks
-remain proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
+Status: **Phase 1 implemented; Phase 2 implemented; Phase 3 partial**. `TypeRegistry`,
+the base catalog (items, mechs, worlds, towns, passages, bunches, music) and
+read-only `vangers.types` are implemented behind `--ext-types=on`. C++ TOML
+content packs under `mods/<name>/mod.toml` register startup types with
+dependency ordering, `capabilities` validation, per-pack rollback and warnings;
+Lua `vangers.content.register` can add type sections through
+`vangers.types.register` before sealing. A deterministic mutation smoke test
+covers malformed packs; full hardening fuzzing belongs to `EXT-11`.
+
+Phase 3 has started: data-only items are appended to the live `uvsItemTable`
+after the legacy base load, and the base music catalog plus `[[music]]` files and
+`vangers.audio.play_music` are wired to the live audio sink. Mech/world/town/
+sound live adaptation and scripted drivers/behavior hooks remain proposed. See
+[ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,
 towns, mechs, items, effects, music and tabutasks with Lua/TOML, without
@@ -870,13 +875,17 @@ parallel work). The estimates are for planning, not a commitment.
 
 **Phase 3 - data-only types**
 
-- Music/sound catalogs, world message definitions.
-- Item/mech/world/town/bunch/passage definitions using existing drivers.
+- Music/sound catalogs, world message definitions. Music catalog and live track
+  playback are implemented; sound catalogs and world message data remain.
+- Item/mech/world/town/bunch/passage definitions using existing drivers. Items
+  are appended to the live table; mech/world/town/bunch/passage live wiring
+  remains.
 - Wire definitions into the live `uvs` loaders, not only the headless
-  `GameData`; today only mod items are applied to the live game.
+  `GameData`; today items and music are applied to the live game.
 - Replace base hard-coded catalogs with registry lookups where safe; keep
   legacy fallback for base.
-- Add `vangers.audio.play_music`/`play`.
+- Add `vangers.audio.play_music`/`play`. `play_music` is implemented; the
+  positional `play` alias remains.
 - Gate: a mod adds a track, a mech and an item, and replaces a world inside the
   existing slot limit, without a rebuild. Adding an 11th world is Phase 6.
 

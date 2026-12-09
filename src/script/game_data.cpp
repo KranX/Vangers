@@ -274,6 +274,7 @@ void PushItemTable(lua_State *L, const ItemDefinition &item) {
 	lua_newtable(L);
 	SetStringField(L, "name", item.name);
 	SetIntField(L, "type", item.type);
+	SetIntField(L, "status", item.status);
 	SetIntField(L, "steeler_full", item.steeler_full);
 	SetIntField(L, "steeler_empty", item.steeler_empty);
 	SetIntField(L, "size", item.size);
@@ -737,6 +738,7 @@ int LuaDataDefineItem(lua_State *L) {
 		return value;
 	};
 	item.type = read_int("type", -1);
+	item.status = read_int("status", -1);
 	item.steeler_full = read_int("steeler_full", 0);
 	item.steeler_empty = read_int("steeler_empty", 0);
 	item.size = read_int("size", -1);
@@ -796,6 +798,9 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 	Clear();
 
 	if (!LoadItems(JoinPath(directory, "item.prm"), error)) {
+		return false;
+	}
+	if (!LoadBaseMusic()) {
 		return false;
 	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
@@ -858,7 +863,8 @@ bool KnownContentCapability(std::string_view capability) {
 
 bool SupportedContentCapability(std::string_view capability) {
 	return capability == "content" || capability == "rules" ||
-		capability == "events" || capability == "timers";
+		capability == "events" || capability == "timers" ||
+		capability == "audio";
 }
 
 bool ReadContentStringList(
@@ -886,6 +892,32 @@ bool ReadContentStringList(
 		}
 		values->push_back(value.as_string());
 	}
+	return true;
+}
+
+bool ReadPackInteger(
+	const toml::table &fields,
+	const char *field,
+	std::int64_t minimum,
+	std::int64_t maximum,
+	std::int64_t *value,
+	std::string *error
+) {
+	const auto entry = fields.find(field);
+	if (entry == fields.end()) {
+		*error = std::string(field) + " is required";
+		return false;
+	}
+	if (!entry->second.is_integer()) {
+		*error = std::string(field) + " must be an integer";
+		return false;
+	}
+	const std::int64_t parsed = entry->second.as_integer();
+	if (parsed < minimum || parsed > maximum) {
+		*error = std::string(field) + " is out of range";
+		return false;
+	}
+	*value = parsed;
 	return true;
 }
 
@@ -1121,6 +1153,8 @@ bool GameData::LoadContentPacks(
 	// failed pack never leaves partial types behind.
 	auto load_pack = [&](const ContentPackManifest &manifest) {
 		TypeRegistry candidate = types_;
+		std::vector<ItemDefinition> pack_items;
+		std::vector<MusicDefinition> pack_music;
 		for (const std::string &relative : manifest.content_paths) {
 			const std::filesystem::path pack_path = manifest.directory / relative;
 			if (!std::filesystem::is_regular_file(pack_path, ec)) {
@@ -1221,6 +1255,108 @@ bool GameData::LoadContentPacks(
 						);
 						return false;
 					}
+					if (category == TypeCategory::Item) {
+						ItemDefinition item;
+						item.name = record.name;
+						std::int64_t value = 0;
+						std::string item_error;
+						if (!ReadPackInteger(fields, "type", 0, 1000000, &value, &item_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": item " +
+								item.name + ": " + item_error
+							);
+							return false;
+						}
+						item.type = static_cast<int>(value);
+						if (!ReadPackInteger(fields, "status", 1, 8, &value, &item_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": item " +
+								item.name + ": " + item_error
+							);
+							return false;
+						}
+						item.status = static_cast<int>(value);
+						auto optional = [&](const char *field, std::int64_t minimum, int *target) {
+							if (fields.find(field) == fields.end()) {
+								return true;
+							}
+							std::int64_t parsed = 0;
+							if (!ReadPackInteger(
+									fields,
+									field,
+									minimum,
+									1000000,
+									&parsed,
+									&item_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": item " +
+									item.name + ": " + item_error
+								);
+								return false;
+							}
+							*target = static_cast<int>(parsed);
+							return true;
+						};
+						if (!optional("size", 0, &item.size) ||
+							!optional("count", 0, &item.count) ||
+							!optional("steeler_full", 0, &item.steeler_full) ||
+							!optional("steeler_empty", 0, &item.steeler_empty) ||
+							!optional("param1", -1000000, &item.param1) ||
+							!optional("param2", -1000000, &item.param2)) {
+							return false;
+						}
+						if (item.size > 3) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": item " +
+								item.name + ": size must be 0..3"
+							);
+							return false;
+						}
+						pack_items.push_back(item);
+					}
+					if (category == TypeCategory::Music) {
+						MusicDefinition music;
+						music.name = record.name;
+						const auto file_entry = fields.find("file");
+						if (file_entry != fields.end()) {
+							if (!file_entry->second.is_string() ||
+								file_entry->second.as_string().empty()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": music file must be a non-empty string"
+								);
+								return false;
+							}
+							const std::string file = file_entry->second.as_string();
+							if (!SafeRelativeContentPath(file)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": unsafe music file " + file
+								);
+								return false;
+							}
+							std::string extension =
+								std::filesystem::path(file).extension().generic_string();
+							std::transform(
+								extension.begin(),
+								extension.end(),
+								extension.begin(),
+								[](unsigned char character) {
+									return static_cast<char>(std::tolower(character));
+								}
+							);
+							if (extension != ".ogg") {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": music file must be an .ogg: " + file
+								);
+								return false;
+							}
+							music.file = file;
+						}
+						pack_music.push_back(std::move(music));
+					}
 					std::string register_error;
 					if (!candidate.Register(record, &register_error)) {
 						add_warning(
@@ -1231,6 +1367,27 @@ bool GameData::LoadContentPacks(
 					}
 				}
 			}
+		}
+		const auto saved_mod_items = mod_items_;
+		const auto saved_mod_music = mod_music_;
+		for (const ItemDefinition &item : pack_items) {
+			std::string item_error;
+			if (!DefineItem(item, &item_error)) {
+				add_warning("type pack " + manifest.name + ": " + item_error);
+				mod_items_ = saved_mod_items;
+				return false;
+			}
+		}
+		for (const MusicDefinition &music : pack_music) {
+			if (FindMusic(music.name) != nullptr) {
+				add_warning(
+					"type pack " + manifest.name + ": music already exists: " + music.name
+				);
+				mod_items_ = saved_mod_items;
+				mod_music_ = saved_mod_music;
+				return false;
+			}
+			mod_music_[music.name] = music;
 		}
 		types_ = std::move(candidate);
 		if (!manifest.content_paths.empty()) {
@@ -1368,6 +1525,40 @@ bool GameData::RegisterType(const TypeRecord &record, std::string *error) {
 		return false;
 	}
 	return types_.Register(record, error);
+}
+
+bool GameData::LoadBaseMusic() {
+	struct Entry {
+		const char *name;
+		const char *file;
+		int legacy_id;
+	};
+	// Mirrors sound/music.cpp getTrackPathName(). The script catalog keeps the
+	// legacy ST_* names as aliases and stable track ids.
+	static const Entry entries[] = {
+		{"ST_INTRO", "resource/music/track02.ogg", 2},
+		{"ST_FOSTRAL", "resource/music/track03.ogg", 3},
+		{"ST_GLORX", "resource/music/track04.ogg", 4},
+		{"ST_NECROSS", "resource/music/track05.ogg", 5},
+		{"ST_XPLO", "resource/music/track06.ogg", 6},
+		{"ST_SECRETS", "resource/music/track07.ogg", 7},
+		{"ST_GAMEOVER", "resource/music/track08.ogg", 8},
+		{"ST_THEEND", "resource/music/track09.ogg", 9},
+		{"ST_THEEND_DOUBLE", "resource/music/track10.ogg", 10},
+		{"ST_DOUBLE", "resource/music/track01.ogg", 11},
+	};
+	music_.clear();
+	music_names_.clear();
+	music_.reserve(sizeof(entries) / sizeof(entries[0]));
+	for (const Entry &entry : entries) {
+		MusicDefinition music;
+		music.name = entry.name;
+		music.file = entry.file;
+		music.legacy_id = entry.legacy_id;
+		music_names_[music.name] = music_.size();
+		music_.push_back(std::move(music));
+	}
+	return true;
 }
 
 bool GameData::LoadItems(const std::string &path, std::string *error) {
@@ -1862,7 +2053,8 @@ bool GameData::DefineItem(const ItemDefinition &item, std::string *error) {
 		return false;
 	}
 	if (item.type < 0 || item.size < 0 || item.size > 3 || item.count < 0 ||
-		item.steeler_full < 0 || item.steeler_empty < 0) {
+		item.steeler_full < 0 || item.steeler_empty < 0 ||
+		(item.status >= 0 && (item.status < 1 || item.status > 8))) {
 		if (error != nullptr) {
 			*error = "item fields are out of range";
 		}
@@ -1882,6 +2074,63 @@ bool GameData::DefineItem(const ItemDefinition &item, std::string *error) {
 	}
 	mod_items_[item.name] = item;
 	return true;
+}
+
+std::vector<ItemDefinition> GameData::ModItems() const {
+	std::vector<ItemDefinition> result;
+	result.reserve(mod_items_.size());
+	for (const auto &entry : mod_items_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const ItemDefinition &left, const ItemDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
+const MusicDefinition *GameData::FindMusic(std::string_view key) const {
+	int track = 0;
+	if (ParseNumericKey(key, &track)) {
+		for (const MusicDefinition &music : music_) {
+			if (music.legacy_id == track) {
+				return &music;
+			}
+		}
+	}
+	const auto found = music_names_.find(std::string(key));
+	if (found != music_names_.end()) {
+		return &music_[found->second];
+	}
+	const auto mod = mod_music_.find(std::string(key));
+	if (mod != mod_music_.end()) {
+		return &mod->second;
+	}
+	// Accept canonical type names as well: base:music/ST_INTRO and
+	// example:music/theme resolve to the legacy short names.
+	const std::size_t colon = key.find(':');
+	if (colon != std::string_view::npos) {
+		std::string leaf(key.substr(colon + 1));
+		const std::size_t slash = leaf.rfind('/');
+		if (slash != std::string::npos) {
+			leaf = leaf.substr(slash + 1);
+		}
+		if (key.substr(0, colon) == "base") {
+			const auto base = music_names_.find(leaf);
+			if (base != music_names_.end()) {
+				return &music_[base->second];
+			}
+		}
+		const std::string short_name = std::string(key.substr(0, colon + 1)) + leaf;
+		const auto short_mod = mod_music_.find(short_name);
+		if (short_mod != mod_music_.end()) {
+			return &short_mod->second;
+		}
+	}
+	return nullptr;
 }
 
 const MechDefinition *GameData::FindMech(std::string_view key) const {
@@ -1949,16 +2198,19 @@ const PriceDefinition *GameData::FindPrice(std::string_view town, std::string_vi
 
 void GameData::Clear() {
 	items_.clear();
+	music_.clear();
 	mechs_.clear();
 	worlds_.clear();
 	towns_.clear();
 	passages_.clear();
 	item_names_.clear();
+	music_names_.clear();
 	mech_names_.clear();
 	world_names_.clear();
 	town_names_.clear();
 	prices_.clear();
 	mod_items_.clear();
+	mod_music_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();
 	content_pack_warnings_.clear();

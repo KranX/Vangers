@@ -11,6 +11,7 @@ test("types expose the sealed base catalog", function()
 	expect_equal(types.count("town"), 2)
 	expect_equal(types.count("passage"), 2)
 	expect_equal(types.count("bunch"), 1)
+	expect_equal(types.count("music"), 10)
 
 	local gun = types.get("item", "TEST_GUN")
 	expect_true(gun ~= nil)

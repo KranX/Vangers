@@ -606,6 +606,33 @@ int LuaAudioRequest(lua_State *L) {
 	AudioRequest request;
 	request.name.assign(name, name_length);
 	request.distance = static_cast<int>(distance);
+	request.kind = AudioRequestKind::Effect;
+	state->audio_requests.push_back(std::move(request));
+	lua_pushinteger(L, static_cast<lua_Integer>(state->audio_requests.size()));
+	return 1;
+}
+
+int LuaAudioMusic(lua_State *L) {
+	auto *state = StateFromLua(L);
+	if (state == nullptr) {
+		return luaL_error(L, "script state is unavailable");
+	}
+	constexpr std::size_t kMaxAudioRequests = 32;
+
+	if (state->audio_requests.size() >= kMaxAudioRequests) {
+		return PushRequestError(L, "audio request queue is full");
+	}
+	if (lua_type(L, 1) != LUA_TSTRING) {
+		return PushRequestError(L, "music name must be a string");
+	}
+	std::size_t name_length = 0;
+	const char *name = lua_tolstring(L, 1, &name_length);
+	if (name_length == 0 || name_length > 64) {
+		return PushRequestError(L, "music name must be 1..64 bytes");
+	}
+	AudioRequest request;
+	request.name.assign(name, name_length);
+	request.kind = AudioRequestKind::Music;
 	state->audio_requests.push_back(std::move(request));
 	lua_pushinteger(L, static_cast<lua_Integer>(state->audio_requests.size()));
 	return 1;
@@ -624,6 +651,11 @@ int LuaAudioPending(lua_State *L) {
 		lua_setfield(L, -2, "name");
 		lua_pushinteger(L, request.distance);
 		lua_setfield(L, -2, "distance");
+		lua_pushstring(
+			L,
+			request.kind == AudioRequestKind::Music ? "music" : "effect"
+		);
+		lua_setfield(L, -2, "kind");
 		lua_seti(L, -2, position++);
 	}
 	return 1;
@@ -1562,6 +1594,8 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_newtable(impl_->L);
 	lua_pushcfunction(impl_->L, LuaAudioRequest);
 	lua_setfield(impl_->L, -2, "request");
+	lua_pushcfunction(impl_->L, LuaAudioMusic);
+	lua_setfield(impl_->L, -2, "play_music");
 	lua_pushcfunction(impl_->L, LuaAudioPending);
 	lua_setfield(impl_->L, -2, "pending");
 	lua_pushcfunction(impl_->L, LuaAudioClear);

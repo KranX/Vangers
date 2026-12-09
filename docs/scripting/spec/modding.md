@@ -71,9 +71,9 @@ content = ["content/types.toml"] # optional startup type packs
 ```
 
 `capabilities` defaults to the read-only set. The current host grants `content`,
-`rules`, `events` and `timers`; `object.spawn` and `audio` are recognised but are
-not available yet, so a pack requesting them is skipped. Content packs require
-the `content` capability.
+`rules`, `events`, `timers` and `audio`; `object.spawn` is recognised but is not
+available yet, so a pack requesting it is skipped. Content packs require the
+`content` capability.
 
 Packs load in deterministic dependency order: a pack whose dependency is
 missing, disabled or failed is skipped with a warning, while unrelated packs
@@ -90,9 +90,29 @@ name = "example:beacon"
 version = 1
 driver = "scripted_static"
 
+[[items]]
+name = "example:corn"
+type = 500      # stable script/data key
+status = 5      # live uvs item status (1..8; 5 = GOODS)
+size = 1
+count = 2
+steeler_full = 4
+steeler_empty = 2
+param1 = 7
+param2 = 9
+
 [[music]]
 name = "example:theme"
+file = "resource/music/example.ogg"
 ```
+
+Data-only item definitions are appended to the live `uvsItemTable` after the
+base `.prm` load, so base indices never move. The `status` field is required for
+live items; legacy Lua `define_item` records without `status` remain headless
+only. Omitted or zero steler fields receive unused live steler values so they
+cannot alias base ActInt entries. Music names resolve through the sealed
+catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg file in
+a live session.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

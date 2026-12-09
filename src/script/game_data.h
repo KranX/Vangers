@@ -19,12 +19,21 @@ class ScriptEngine;
 struct ItemDefinition {
 	std::string name;
 	int type = 0;
+	// Live uvs item status (UVS_ITEM_STATUS 1..8). Legacy script items may
+	// leave this at -1 and use `type` as their numeric key.
+	int status = -1;
 	int steeler_full = 0;
 	int steeler_empty = 0;
 	int size = 0;
 	int count = 0;
 	int param1 = 0;
 	int param2 = 0;
+};
+
+struct MusicDefinition {
+	std::string name;
+	std::string file;
+	int legacy_id = -1;
 };
 
 struct MechDefinition {
@@ -101,6 +110,9 @@ class GameData {
 	std::size_t ItemCount() const noexcept {
 		return items_.size() + mod_items_.size();
 	}
+	// Mod-defined items in deterministic (sorted-name) order. Live adapters use
+	// this to append entries without depending on unordered_map iteration.
+	std::vector<ItemDefinition> ModItems() const;
 
 	// Loads startup-only type packs from `mods/<name>/mod.toml` before
 	// SealTypes(). A malformed pack is skipped and reported in warnings; a
@@ -143,6 +155,10 @@ class GameData {
 	const std::vector<ItemDefinition> &Items() const noexcept {
 		return items_;
 	}
+	const std::vector<MusicDefinition> &Music() const noexcept {
+		return music_;
+	}
+	const MusicDefinition *FindMusic(std::string_view key) const;
 	const std::vector<MechDefinition> &Mechs() const noexcept {
 		return mechs_;
 	}
@@ -169,6 +185,7 @@ class GameData {
 
   private:
 	bool LoadItems(const std::string &path, std::string *error);
+	bool LoadBaseMusic();
 	bool LoadMechs(const std::string &path, std::string *error);
 	bool LoadWorlds(const std::string &path, std::string *error);
 	bool LoadTownFile(const std::string &path, TownKind kind, std::string *error);
@@ -179,16 +196,19 @@ class GameData {
 	TownDefinition *FindTownMutable(std::string_view name);
 
 	std::vector<ItemDefinition> items_;
+	std::vector<MusicDefinition> music_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;
 	std::vector<PassageDefinition> passages_;
 	std::unordered_map<std::string, std::size_t> item_names_;
+	std::unordered_map<std::string, std::size_t> music_names_;
 	std::unordered_map<std::string, std::size_t> mech_names_;
 	std::unordered_map<std::string, std::size_t> world_names_;
 	std::unordered_map<std::string, std::size_t> town_names_;
 	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
+	std::unordered_map<std::string, MusicDefinition> mod_music_;
 	TypeRegistry types_;
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;

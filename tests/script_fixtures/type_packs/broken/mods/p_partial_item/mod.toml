@@ -1,0 +1,4 @@
+name = "p_partial_item"
+entry = "mods/p_partial_item/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

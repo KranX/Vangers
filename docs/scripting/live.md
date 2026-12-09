@@ -248,6 +248,13 @@ Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
 When `VANGERS_LIVE_DATA_ROOT` is set, the usual read-only `vangers.data`
 items/mechs/worlds/prices/towns/passages API is available in the same VM.
 
+Data-only items defined by Lua (`vangers.data.define_item`) or by a startup pack
+(`[[items]]` with an explicit `status`) are appended to the live `uvsItemTable`
+after the base `item.prm` load, so live inventory/shop commands can resolve
+them without moving base indices. Pack/base music tracks are selectable through
+`vangers.audio.play_music(name)`; the live sink starts the Ogg file, while
+headless sessions only queue the intent.
+
 `vangers.game.shop()` returns `{ open, town, items, mechs, owned_mechs }`.
 While the shop screen is open, `items` mirrors the prepared shop `ActInt` list
 with final `price`, `sell_price`, `param1` and `param2` per instance, `mechs`

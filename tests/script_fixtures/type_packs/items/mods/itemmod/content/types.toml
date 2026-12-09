@@ -1,0 +1,10 @@
+[[items]]
+name = "itemmod:corn"
+type = 500
+status = 5
+size = 1
+count = 2
+steeler_full = 4
+steeler_empty = 2
+param1 = 7
+param2 = 9

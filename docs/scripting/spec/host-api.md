@@ -757,14 +757,18 @@ Transient audio intents with the legacy distance attenuation parameter.
 
 ```lua
 local id, err = vangers.audio.request("explosion_cruster", 128)
+local music_id, music_err = vangers.audio.play_music("ST_INTRO")
 local pending = vangers.audio.pending()
 vangers.audio.clear()
 ```
 
-- `name` is 1..64 bytes; `distance` is an optional integer in
-  `[0, 1000000]` (default 0).
+- `request(name, distance)` queues an effect intent; `name` is 1..64 bytes and
+  `distance` is an optional integer in `[0, 1000000]` (default 0).
+- `play_music(name)` queues a music intent. The live sink resolves the name
+  through the sealed music catalog: legacy `ST_*` names, numeric track ids,
+  canonical `base:music/...` names and mod tracks such as `example:theme`.
 - At most 32 requests are queued. Invalid input returns `nil, error`.
-  `pending()` returns fresh copies.
+  `pending()` returns fresh copies and includes `kind` (`effect` or `music`).
 
 ## Versioning and feature detection
 
