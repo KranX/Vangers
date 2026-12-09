@@ -687,6 +687,51 @@ end
 return behavior
 ```
 
-`teleport` работает только для игрока и только в текущем мире; из другого мира
-сначала вызовите `travel` до `Necross`. Обычный UI прибытия в B-Zone откроется
-на следующем тике.
+`teleport` работает только для игрока и только в текущем мире. Из другого мира
+подобранный предмет всё равно может довести до B-Zone двумя способами:
+
+- `enter_town(player.id, "B-Zone")` запускает тот же многошаговый маршрут, что
+  и `travel`, и стыкуется со спотом после прибытия. Это асинхронно: мехос едет
+  к проходам под автопилотом, а смена миров происходит через обычные сенсоры
+  проходов. `command.result.applied` означает, что принято первое плечо
+  маршрута, а не что игрок уже прибыл.
+- `travel(player.id, "Necross")`, затем `teleport(player.id, "B-Zone")`, когда
+  `player.world == "Necross"`. С этого момента телепорт мгновенный.
+
+Обоим способам нужен живой юнит: игрок должен быть на карте мира, а не в UI
+города. Ручное управление отменяет маршрут, и маршрут не сохраняется в сейве.
+
+Если предмет могут подобрать в другом мире, замените behavior выше на этот
+двухшаговый вариант. Он сохраняет мгновенный UI прибытия и требует лишь
+небольшого опроса:
+
+```lua
+local behavior = {}
+local want_bzone = false
+
+function behavior.device_in(ctx)
+	want_bzone = true
+	local player = vangers.game.player()
+	if player and player.has_unit and player.world ~= "Necross" then
+		vangers.game.command.travel(player.id, "Necross")
+	end
+end
+
+vangers.events.on("post_tick", function()
+	if not want_bzone then
+		return
+	end
+	local player = vangers.game.player()
+	if not player or not player.has_unit then
+		return
+	end
+	if player.world == "Necross" then
+		want_bzone = false
+		vangers.game.command.teleport(player.id, "B-Zone")
+	end
+end)
+
+return behavior
+```
+
+Обычный UI прибытия в B-Zone откроется на следующем тике после `teleport`.

@@ -45,11 +45,10 @@ class LiveOrderController {
 		std::string *error
 	);
 
-	// Instantly moves the player actor into the named escave or spot, changing
-	// the current world through the legacy GO_NEW_WORLD transition when needed.
-	// Only the player has a reliable world-change path; other actors are
-	// rejected. The arrival UI is opened by the normal ESCAVE/SPOT arrival
-	// handlers after the world is ready.
+	// Instantly moves the player actor into the named escave or spot in the
+	// current world. The target must have a loaded shop; cross-world targets
+	// are rejected and must use Travel()/EnterTown() first. The arrival UI is
+	// opened by the normal ESCAVE/SPOT arrival handlers on the next game tick.
 	bool Teleport(
 		uvsVanger *vanger,
 		std::uint32_t actor_id,

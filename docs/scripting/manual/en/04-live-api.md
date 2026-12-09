@@ -803,8 +803,10 @@ vangers.game.command.teleport(actor_id, town)
 ```
 
 - Player-only. The actor must have a live `VangerUnit` in normal external mode.
-- Teleports directly into an escave or spot in the **current world**. Use
-  `travel` first when the target is in another world.
+- Teleports directly into an escave or spot in the **current world**. A target
+  in another world is rejected. Chain the trip instead: `travel` to the target
+  world followed by `teleport`, or a single `enter_town`, which follows the
+  same multi-world route and docks on arrival.
 - The target must be a loaded escave/spot with a loaded shop.
 - Opens the normal arrival UI (`ESCAVE_ARRIVAL`/`SPOT_ARRIVAL`), so the player
   ends up inside the town rather than on the world map.

@@ -683,6 +683,51 @@ end
 return behavior
 ```
 
-`teleport` is player-only and current-world-only; from another world call
-`travel` to `Necross` first. The normal B-Zone arrival UI opens on the next
-tick.
+`teleport` is player-only and current-world-only. From another world the pickup
+can still reach B-Zone in two ways:
+
+- `enter_town(player.id, "B-Zone")` starts the same multi-world route as
+  `travel` and docks at the spot after arrival. This is asynchronous: the mech
+  drives to the passages under autopilot, and world changes happen through the
+  normal passage sensors. `command.result.applied` means the first leg was
+  accepted, not that the player has arrived.
+- `travel(player.id, "Necross")`, then `teleport(player.id, "B-Zone")` once
+  `player.world == "Necross"`. From that point the teleport is instant.
+
+Both need a live unit: the player must be on the world map, not inside a town
+UI. Manual driving cancels the route, and the route is not persisted in saves.
+
+If the player may pick the device up in another world, replace the behavior
+above with this two-step version. It keeps the instant arrival UI and only
+needs a small poll:
+
+```lua
+local behavior = {}
+local want_bzone = false
+
+function behavior.device_in(ctx)
+	want_bzone = true
+	local player = vangers.game.player()
+	if player and player.has_unit and player.world ~= "Necross" then
+		vangers.game.command.travel(player.id, "Necross")
+	end
+end
+
+vangers.events.on("post_tick", function()
+	if not want_bzone then
+		return
+	end
+	local player = vangers.game.player()
+	if not player or not player.has_unit then
+		return
+	end
+	if player.world == "Necross" then
+		want_bzone = false
+		vangers.game.command.teleport(player.id, "B-Zone")
+	end
+end)
+
+return behavior
+```
+
+The normal B-Zone arrival UI opens on the next tick after `teleport`.

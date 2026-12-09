@@ -43,7 +43,9 @@ foreach(FILE ${CHANGED_FILES})
 	# existing DeviceIn/DeviceOut/DeviceQuant/Active/Deactive calls to behavior
 	# hooks. sensor.cpp/moveland.cpp drop scripted engines before the legacy
 	# location/ML arrays are released; items.h carries the scripted id, type and
-	# bounded device rules.
+	# bounded device rules. The live order controller only maps script commands
+	# onto the existing AI find resolves, sensors, legacy universe orders and
+	# the normal escave/spot arrival events; it adds no gameplay rules.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -71,6 +73,8 @@ foreach(FILE ${CHANGED_FILES})
 		"src/uvs/live_content.h"
 		"src/uvs/live_commands.cpp"
 		"src/uvs/live_commands.h"
+		"src/uvs/live_orders.cpp"
+		"src/uvs/live_orders.h"
 		"src/uvs/diagen.cpp"
 		"src/uvs/diagen.h"
 		"src/units/live_intents.cpp"
