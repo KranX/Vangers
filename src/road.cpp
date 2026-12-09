@@ -700,6 +700,7 @@ void GamePauseTestExit(const char *mode) {
 	);
 	if (stream) {
 		stream << "exit=" << mode << '\n';
+		stream.flush();
 	}
 	std::cout << "game pause " << mode << " path completed" << std::endl;
 	std::exit(0);
@@ -1030,6 +1031,7 @@ void InventoryTestExit(const char *mode) {
 	);
 	if (stream) {
 		stream << "exit=" << mode << '\n';
+		stream.flush();
 	}
 	std::cout << "inventory " << mode << " path completed" << std::endl;
 	std::exit(0);
@@ -1269,6 +1271,7 @@ void HudTestWrite() {
 	DumpHudCounters(stream, "int_counter", aScrDisp->intCounters);
 	DumpHudCounters(stream, "inf_counter", aScrDisp->infCounters);
 	DumpHudPanels(stream);
+	stream.flush();
 	std::cout << "hud snapshot written" << std::endl;
 	std::exit(0);
 }
@@ -1363,7 +1366,9 @@ void WorldMessageTestWrite() {
 	std::ofstream exit_stream(base + "/dialog_exit.txt", std::ios::binary);
 	if (exit_stream) {
 		exit_stream << "exit=close\n";
+		exit_stream.flush();
 	}
+	stream.flush();
 	std::cout << "world message snapshot written" << std::endl;
 	std::exit(0);
 }
