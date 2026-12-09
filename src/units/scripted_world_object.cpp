@@ -1709,16 +1709,32 @@ bool ScriptedDeviceSpawn(
 		}
 		return false;
 	}
+	int model_id = -1;
+	if (!request.model.empty() &&
+		!FindModel(request.model, &model_id, error)) {
+		return false;
+	}
 	if (request.item_type >= 0 && request.item_type < MAX_ITEM_TYPE &&
 		uvsItemTable[request.item_type] != nullptr) {
 		item->ActIntBuffer.data0 = uvsItemTable[request.item_type]->param1;
 		item->ActIntBuffer.data1 = uvsItemTable[request.item_type]->param2;
+	}
+	// CreateStuff copies the prototype model into the new object. Temporarily
+	// override the prototype so the optional game.lst model is applied through
+	// the normal model assignment instead of being patched after construction.
+	const int prototype_model = base->ModelID;
+	if (model_id >= 0) {
+		base->ModelID = model_id;
 	}
 	item->CreateStuff(
 		Vector(request.x, request.y, request.z),
 		base,
 		STUFF_CREATE_NONE
 	);
+	base->ModelID = prototype_model;
+	if (model_id >= 0) {
+		item->ModelID = model_id;
+	}
 	item->ScriptedID = static_cast<int>(request.id);
 	return true;
 }

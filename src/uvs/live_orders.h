@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 struct uvsVanger;
+struct uvsTarget;
 struct VangerUnit;
 
 namespace vangers::uvs {
@@ -41,6 +42,18 @@ class LiveOrderController {
 		uvsVanger *vanger,
 		std::uint32_t actor_id,
 		std::string_view world,
+		std::string *error
+	);
+
+	// Instantly moves the player actor into the named escave or spot, changing
+	// the current world through the legacy GO_NEW_WORLD transition when needed.
+	// Only the player has a reliable world-change path; other actors are
+	// rejected. The arrival UI is opened by the normal ESCAVE/SPOT arrival
+	// handlers after the world is ready.
+	bool Teleport(
+		uvsVanger *vanger,
+		std::uint32_t actor_id,
+		std::string_view town,
 		std::string *error
 	);
 
@@ -83,6 +96,8 @@ class LiveOrderController {
 		int y = 0;
 		std::string town;
 		uvsVanger *vanger = nullptr;
+		uvsTarget *teleport_target = nullptr;
+		bool teleport_spot = false;
 		bool autopilot_managed = false;
 		bool autopilot_before = false;
 	};
@@ -97,6 +112,7 @@ class LiveOrderController {
 	);
 	bool AdvanceRoute(uvsVanger *vanger, Request &request);
 	bool AdvanceMove(uvsVanger *vanger);
+	void ArriveTeleport(uvsVanger *vanger, Request &request);
 
 	void CancelRequest(std::uint32_t actor_id);
 	void ActivateAutopilot(VangerUnit *unit, Request &request);

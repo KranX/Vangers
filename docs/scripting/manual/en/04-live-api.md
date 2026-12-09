@@ -53,7 +53,7 @@ gameplay modules. An empty list enables every domain.
 | --- | --- |
 | `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
-| `movement` | `move`, `enter_town`, `travel` |
+| `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 | `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
@@ -190,7 +190,7 @@ gameplay input. Call it at checkpoints.
 ```lua
 local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 -- {
---   id, name, kind, world, town, x, y,
+--   id, name, kind, world, town, x, y, angle,
 --   armor, max_armor, has_unit,
 --   energy, max_energy, oxygen, max_oxygen, volume, max_volume,
 --   mech_type, credits, inventory, items
@@ -206,6 +206,7 @@ local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 | `town` | string | current escave/spot name, empty if none |
 | `x` | integer | `uvsVanger::pos_x` |
 | `y` | integer | `uvsVanger::pos_y` |
+| `angle` | integer | live unit facing, `0..4095` (1/4096 turn); `0` without a unit |
 | `armor` | integer | current armor from the active unit |
 | `max_armor` | integer | maximum armor from the active unit |
 | `has_unit` | boolean | whether a live `VangerUnit` exists |
@@ -227,6 +228,8 @@ Details:
 - `has_unit` is `false` when the actor has no active unit (for example while
   parked in a town). Current armor/energy/oxygen/volume are `0`; maxima may still
   come from the mech table.
+- `angle` is the live `VangerUnit::Angle` in legacy 1/4096-turn units; it is `0`
+  when `has_unit` is false.
 - values are raw legacy integers; armor and energy use the game's fixed-point
   scale, not display units.
 - if the unit reports a zero maximum and a mech type is known, `max_armor`,
@@ -793,17 +796,36 @@ vangers.game.command.despawn_scripted(category, id)
   include it.
 - See chapter 05 for the physical behavior of each category.
 
+### 7.25 `teleport`
+
+```lua
+vangers.game.command.teleport(actor_id, town)
+```
+
+- Player-only. The actor must have a live `VangerUnit` in normal external mode.
+- Teleports directly into an escave or spot in the **current world**. Use
+  `travel` first when the target is in another world.
+- The target must be a loaded escave/spot with a loaded shop.
+- Opens the normal arrival UI (`ESCAVE_ARRIVAL`/`SPOT_ARRIVAL`), so the player
+  ends up inside the town rather than on the world map.
+- Rejected in network games, while the shop is open, or while the unit is
+  already entering a town/passage.
+- `results()` reports `applied` when the teleport is accepted; the arrival UI
+  appears on the next game tick.
+
 ## 8. Movement and travel orders
 
 `move`, `enter_town` and `travel` use the same AI find resolves and sensors as
-normal compass/town/passage interactions. The script layer never teleports an
-actor or assigns a position.
+normal compass/town/passage interactions. `teleport` is the explicit exception:
+it is a direct player-only transition inside the current world. The other
+movement commands never teleport an actor or assign a position.
 
 | Command | Resolve | Arrival |
 | --- | --- | --- |
 | `move` | `UNIT_ORDER_VECTOR` | AI reaches the point; no game transition |
 | `enter_town` | `UNIT_ORDER_ENTER` | escave/spot sensor performs docking |
 | `travel` | `UNIT_ORDER_PASSAGE` | passage sensor performs the jump; next leg after the world change |
+| `teleport` | direct player transition | normal escave/spot arrival UI in the current world |
 | `universe_enter_town` | `uvsVanger::orderT` | normal universe movement/docking |
 | `universe_travel` | `uvsVanger::orderT` | normal universe movement/passage |
 

@@ -640,3 +640,49 @@ to old closures.
 8. Save/load once before shipping.
 9. Run `--scripting=shadow` to catch command validation errors without mutation.
 10. Run with a clean save and the exact pack set used by players.
+
+## 25. Key-spawned pickup that teleports to B-Zone
+
+`input.key` makes an X press observable, and `teleport` moves the player into a
+loaded town in the current world. The spawn uses `player.angle` to place the
+device in front of the mech:
+
+```lua
+vangers.events.on("input.key", function(ev)
+	if not ev.down or ev.is_repeat or ev.name ~= "X" then
+		return
+	end
+	local player = vangers.game.player()
+	if not player or not player.has_unit then
+		return
+	end
+	local radians = player.angle * (2 * math.pi / 4096)
+	vangers.game.command.spawn_scripted(
+		"device",
+		"example:bzone_beacon",
+		player.x + math.cos(radians) * 100,
+		player.y + math.sin(radians) * 100,
+		0
+	)
+end)
+```
+
+The spawned device needs a `[[devices]]` type with `template` and an optional
+`model` override. Its behavior teleports on pickup:
+
+```lua
+local behavior = {}
+
+function behavior.device_in(ctx)
+	local player = vangers.game.player()
+	if player and player.world == "Necross" then
+		vangers.game.command.teleport(player.id, "B-Zone")
+	end
+end
+
+return behavior
+```
+
+`teleport` is player-only and current-world-only; from another world call
+`travel` to `Necross` first. The normal B-Zone arrival UI opens on the next
+tick.

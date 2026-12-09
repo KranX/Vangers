@@ -76,6 +76,20 @@ The Lua helpers from `core/diagnostics` are described in chapter 01.
 Rules and payloads are in chapter 01. Named subscriptions are saved as metadata
 in `VTS1`; callbacks are never serialized.
 
+The live bridge also emits `input.key` for platform key transitions. The event
+is buffered and delivered at the start of the next live tick, before `pre_tick`:
+
+```lua
+vangers.events.on("input.key", function(ev)
+	if ev.down and not ev.is_repeat and ev.name == "X" then
+		-- ev.scancode, ev.name, ev.down, ev.is_repeat
+	end
+end)
+```
+
+Gamepad buttons mapped to keys produce the same event. The buffer holds at most
+64 events per tick; older events are dropped on overflow.
+
 ## 5. `vangers.timer`
 
 | Function | Returns | Description |

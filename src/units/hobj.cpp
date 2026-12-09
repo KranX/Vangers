@@ -4969,6 +4969,7 @@ void uvsLiveCollectUnitStates(std::unordered_map<const uvsVanger *, uvsLiveUnitS
 		state.max_oxygen = unit->MaxOxigenResource;
 		state.volume = unit->Volume;
 		state.max_volume = unit->MaxVolume;
+		state.angle = unit->Angle;
 		(*states)[unit->uvsPoint] = state;
 	}
 }

@@ -506,6 +506,90 @@ bool LiveOrderController::Travel(
 	return StartRoute(vanger, unit, actor_id, target->gIndex, {}, error);
 }
 
+bool LiveOrderController::Teleport(
+	uvsVanger *vanger,
+	std::uint32_t actor_id,
+	std::string_view town,
+	std::string *error
+) {
+	if (!MovementAllowed(vanger, error)) {
+		return false;
+	}
+	if (vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "teleport is only available for the player actor";
+		}
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (!UnitReady(unit, error)) {
+		return false;
+	}
+	TownTarget target;
+	if (!FindTown(town, &target) || target.world == nullptr ||
+		target.target == nullptr) {
+		if (error != nullptr) {
+			*error = "unknown live town or spot: " + std::string(town);
+		}
+		return false;
+	}
+	const bool spot = target.target_type == UVS_TARGET::SPOT;
+	if (spot) {
+		const uvsSpot *entry = static_cast<const uvsSpot *>(target.target);
+		if (entry->Pshop == nullptr) {
+			if (error != nullptr) {
+				*error = "target spot has no loaded shop: " + std::string(town);
+			}
+			return false;
+		}
+	} else {
+		const uvsEscave *entry = static_cast<const uvsEscave *>(target.target);
+		if (entry->Pshop == nullptr) {
+			if (error != nullptr) {
+				*error = "target escave has no loaded shop: " + std::string(town);
+			}
+			return false;
+		}
+	}
+
+	CancelRequest(actor_id);
+	if (target.world->gIndex != CurrentWorld) {
+		if (error != nullptr) {
+			*error = "teleport target is in another world; travel there first";
+		}
+		return false;
+	}
+
+	Request request;
+	request.world_index = target.world->gIndex;
+	request.x = target.target->pos_x;
+	request.y = target.target->pos_y;
+	request.town = std::string(town);
+	request.vanger = vanger;
+	request.teleport_target = target.target;
+	request.teleport_spot = spot;
+	vanger->Pworld = target.world;
+	vanger->pos_x = request.x;
+	vanger->pos_y = request.y;
+	ArriveTeleport(vanger, request);
+	return true;
+}
+
+void LiveOrderController::ArriveTeleport(uvsVanger *vanger, Request &request) {
+	if (vanger == nullptr || request.teleport_target == nullptr) {
+		return;
+	}
+	if (request.teleport_spot) {
+		vanger->Pescave = nullptr;
+		vanger->Pspot = static_cast<uvsSpot *>(request.teleport_target);
+		vanger->Event(UVS_EVENT::SPOT_ARRIVAL);
+	} else {
+		vanger->Pescave = static_cast<uvsEscave *>(request.teleport_target);
+		vanger->Pspot = nullptr;
+		vanger->Event(UVS_EVENT::ESCAVE_ARRIVAL);
+	}
+}
+
 bool LiveOrderController::UniverseEnterTown(
 	uvsVanger *vanger,
 	std::string_view town,

@@ -54,7 +54,7 @@
 | --- | --- |
 | `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
-| `movement` | `move`, `enter_town`, `travel` |
+| `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 | `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
@@ -190,7 +190,7 @@ id, и добавляет поле `distance` (`floor(sqrt(dx*dx + dy*dy))`). Н
 ```lua
 local actor = vangers.game.actors()[1] -- или vangers.game.get(id)
 -- {
---   id, name, kind, world, town, x, y,
+--   id, name, kind, world, town, x, y, angle,
 --   armor, max_armor, has_unit,
 --   energy, max_energy, oxygen, max_oxygen, volume, max_volume,
 --   mech_type, credits, inventory, items
@@ -206,6 +206,7 @@ local actor = vangers.game.actors()[1] -- или vangers.game.get(id)
 | `town` | string | текущий эскейв/спот, пусто если нет |
 | `x` | integer | `uvsVanger::pos_x` |
 | `y` | integer | `uvsVanger::pos_y` |
+| `angle` | integer | направление юнита, `0..4095` (1/4096 оборота); `0` без юнита |
 | `armor` | integer | текущая броня активного юнита |
 | `max_armor` | integer | максимум брони |
 | `has_unit` | boolean | есть ли живой `VangerUnit` |
@@ -226,6 +227,8 @@ local actor = vangers.game.actors()[1] -- или vangers.game.get(id)
   владеющего венгером. Мост сканирует `ActD` раз в тик.
 - `has_unit = false`, если активного юнита нет (например, в городе). Текущие
   значения — `0`; максимумы могут приходить из таблицы мехов.
+- `angle` — `VangerUnit::Angle` в legacy-единицах 1/4096 оборота; `0`, если
+  `has_unit = false`.
 - значения — сырые legacy-целые; броня и энергия используют fixed-point шкалу
   игры, а не отображаемые единицы.
 - если юнит сообщает нулевой максимум, а тип меха известен, `max_armor`,
@@ -787,17 +790,37 @@ vangers.game.command.despawn_scripted(category, id)
 - Событие `command.result` несёт `id` при успехе; `results()` его не содержит.
 - Физическое поведение категорий — в главе 05.
 
+### 7.25 `teleport`
+
+```lua
+vangers.game.command.teleport(actor_id, town)
+```
+
+- Только игрок. У актёра должен быть живой `VangerUnit` в обычном external-
+  режиме.
+- Телепортирует напрямую в эскейв или спот **текущего мира**. Если цель в
+  другом мире, сначала используйте `travel`.
+- Цель должна быть загруженным эскейвом/спотом с загруженным магазином.
+- Открывает обычный UI прибытия (`ESCAVE_ARRIVAL`/`SPOT_ARRIVAL`), поэтому
+  игрок оказывается внутри города, а не на карте мира.
+- Отклоняется в сетевой игре, при открытом магазине и если юнит уже входит в
+  город/проход.
+- `results()` сообщает `applied`, когда телепорт принят; UI прибытия появляется
+  на следующем игровом тике.
+
 ## 8. Приказы движения и путешествий
 
 `move`, `enter_town` и `travel` используют те же AI find resolves и сенсоры,
-что обычные взаимодействия с компасом/городом/проходом. Слой скриптов никогда
-не телепортирует актёра и не назначает позицию.
+что обычные взаимодействия с компасом/городом/проходом. `teleport` — явное
+исключение: это прямой переход только для игрока внутри текущего мира. Остальные
+команды движения никогда не телепортируют актёра и не назначают позицию.
 
 | Команда | Resolve | Прибытие |
 | --- | --- | --- |
 | `move` | `UNIT_ORDER_VECTOR` | AI достигает точки; перехода нет |
 | `enter_town` | `UNIT_ORDER_ENTER` | сенсор эскейва/спота выполняет стыковку |
 | `travel` | `UNIT_ORDER_PASSAGE` | сенсор прохода выполняет прыжок; следующее плечо после смены мира |
+| `teleport` | прямой переход игрока | обычный UI прибытия в текущем мире |
 | `universe_enter_town` | `uvsVanger::orderT` | обычное universe-движение/стыковка |
 | `universe_travel` | `uvsVanger::orderT` | обычное universe-движение/проход |
 

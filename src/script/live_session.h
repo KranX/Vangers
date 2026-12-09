@@ -55,6 +55,7 @@ enum class LiveCommandType {
 	DespawnEffect,
 	SpawnScripted,
 	DespawnScripted,
+	Teleport,
 };
 
 struct LiveCommand {
@@ -77,6 +78,16 @@ struct LiveCommandResult {
 	std::uint32_t object_id = 0;
 	bool has_object_id = false;
 	std::string error;
+};
+
+// Buffered key transition. The live bridge queues these from the platform key
+// handler; Tick() emits them as `input.key` before pre_tick so scripts see a
+// deterministic order and cannot re-enter the VM from the event loop.
+struct LiveInputEvent {
+	int scancode = 0;
+	std::string name;
+	bool down = false;
+	bool repeat = false;
 };
 
 struct LiveShopItem {
@@ -213,7 +224,12 @@ class LiveScriptSession {
 	bool IsInitialized() const noexcept;
 
 	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
-	bool Tick(std::uint64_t tick, std::string *error = nullptr);	void SetShop(LiveShop shop);
+	bool Tick(std::uint64_t tick, std::string *error = nullptr);
+
+	// Buffers a key transition for the next Tick(). Repeats are allowed; the
+	// queue is bounded and drops the oldest event when full.
+	void QueueInputKey(int scancode, std::string name, bool down, bool repeat);
+	void SetShop(LiveShop shop);
 
 	// Hot reload: Re-executes loaded live scripts and clears callbacks/timers.
 	// RequestReload defers this to the next Tick boundary; Reload runs now and
@@ -472,6 +488,7 @@ class LiveScriptSession {
 	std::string scripts_root_;
 	std::string data_root_;
 	std::uint64_t tick_ = 0;
+	std::vector<LiveInputEvent> input_events_;
 	bool initialized_ = false;
 	bool reload_requested_ = false;
 };

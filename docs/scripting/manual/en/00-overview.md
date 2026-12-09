@@ -39,6 +39,8 @@ table is the practical capability matrix.
 | Read gameplay data (items, mechs, worlds, towns, passages, prices) | yes, read-only | `vangers.data` |
 | Query the sealed type catalog and content hashes | yes, by default with a data root (`--ext-types=off` disables) | `vangers.types` |
 | Observe ticks, entities and command results | yes | `vangers.events` |
+| React to keyboard/gamepad key transitions | yes, buffered before `pre_tick` | `input.key` event |
+| Teleport the player into a town/spot in the current world | yes, player only | `vangers.game.command.teleport` |
 | Run delayed/repeating logic | yes | `vangers.timer` |
 | Deterministic randomness | yes | `vangers.rng` |
 | Persist small values across saves | yes | `vangers.save` |

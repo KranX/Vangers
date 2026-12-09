@@ -1697,7 +1697,8 @@ bool GameData::LoadContentPacks(
 						}
 					}
 					if (category == TypeCategory::Object ||
-						category == TypeCategory::Engine) {
+						category == TypeCategory::Engine ||
+						category == TypeCategory::Device) {
 						const auto model_entry = fields.find("model");
 						if (model_entry != fields.end()) {
 							const std::string model =

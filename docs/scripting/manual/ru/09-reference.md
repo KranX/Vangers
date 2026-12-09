@@ -116,6 +116,7 @@
 | `mech.bought` / `mech.sold` | `type`, `actor_id`, `mech`, `applied`, `error` | принятая сделка меха |
 | `shop.item_restocked` | `type`, `actor_id`, `item`, `count`, `applied`, `error` | принятый restock |
 | `shop.mech_restocked` | `type`, `actor_id`, `mech`, `count`, `applied`, `error` | принятый restock |
+| `input.key` | `scancode`, `name`, `down`, `is_repeat` | буферизованный переход клавиши перед `pre_tick` |
 
 `core/events` проверяет эти схемы.
 
@@ -125,7 +126,7 @@
 | --- | --- |
 | `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
-| `movement` | `move`, `enter_town`, `travel` |
+| `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 | `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
@@ -140,7 +141,7 @@
 | `bullet` | `[[bullets]]` | да | базовая пуля `template` опционально |
 | `sensor` | `[[sensors]]` | да | объём касания |
 | `engine` | `[[engines]]` | да | объём касания или rich engine/elevator |
-| `device` | `[[devices]]` | да | базовое устройство `template` опционально |
+| `device` | `[[devices]]` | да | базовое устройство `template` опционально; `model` может переопределить прокси в мире |
 | `world` | `[[worlds]]` | нет | замена/добавление мира |
 | `town` | `[[towns]]` | нет | замена/добавление города |
 | `passage` | `[[passages]]` | нет | направленная связь |

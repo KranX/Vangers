@@ -154,6 +154,7 @@ template = "rocket"        # base bullet family
 [[devices]]
 name = "example:device"
 template = "SomeBaseDevice" # base device.lst name
+model = "Bug"               # optional game.lst override for the world proxy
 item = "example:tool_item"  # optional data-only [[items]] name
 energy = 1                  # energy points spent per active tick
 cooldown = 2                # seconds between device_quant hooks

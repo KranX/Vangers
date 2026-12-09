@@ -280,6 +280,8 @@ void PushActorTable(lua_State *L, const core::ActorState &actor) {
 	lua_setfield(L, -2, "x");
 	lua_pushinteger(L, actor.y);
 	lua_setfield(L, -2, "y");
+	lua_pushinteger(L, actor.angle);
+	lua_setfield(L, -2, "angle");
 	lua_pushinteger(L, actor.armor);
 	lua_setfield(L, -2, "armor");
 	lua_pushinteger(L, actor.max_armor);
@@ -1129,6 +1131,10 @@ int LuaGameCommandTravel(lua_State *L) {
 	return LuaGameCommandDestination(L, LiveCommandType::Travel);
 }
 
+int LuaGameCommandTeleport(lua_State *L) {
+	return LuaGameCommandDestination(L, LiveCommandType::Teleport);
+}
+
 int LuaGameCommandUniverseEnterTown(lua_State *L) {
 	return LuaGameCommandDestination(L, LiveCommandType::UniverseEnterTown);
 }
@@ -1239,6 +1245,8 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "enter_town";
 	case LiveCommandType::Travel:
 		return "travel";
+	case LiveCommandType::Teleport:
+		return "teleport";
 	case LiveCommandType::UniverseEnterTown:
 		return "universe_enter_town";
 	case LiveCommandType::UniverseTravel:
@@ -1654,6 +1662,7 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 	case LiveCommandType::Move:
 	case LiveCommandType::EnterTown:
 	case LiveCommandType::Travel:
+	case LiveCommandType::Teleport:
 		return "movement";
 	case LiveCommandType::UniverseEnterTown:
 	case LiveCommandType::UniverseTravel:
@@ -2456,6 +2465,7 @@ void LiveScriptSession::Shutdown() {
 	command_application_enabled_ = true;
 	initialized_ = false;
 	tick_ = 0;
+	input_events_.clear();
 }
 
 bool LiveScriptSession::IsInitialized() const noexcept {
@@ -2496,6 +2506,24 @@ bool LiveScriptSession::SetActors(std::vector<core::ActorState> actors, std::str
 	return true;
 }
 
+void LiveScriptSession::QueueInputKey(
+	int scancode,
+	std::string name,
+	bool down,
+	bool repeat
+) {
+	constexpr std::size_t kMaxInputEvents = 64;
+	if (input_events_.size() >= kMaxInputEvents) {
+		input_events_.erase(input_events_.begin());
+	}
+	LiveInputEvent event;
+	event.scancode = scancode;
+	event.name = std::move(name);
+	event.down = down;
+	event.repeat = repeat;
+	input_events_.push_back(std::move(event));
+}
+
 bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!initialized_ || hooks_ == nullptr) {
 		if (error != nullptr) {
@@ -2513,7 +2541,22 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 
 	tick_ = tick;
 	completed_tabutasks_.clear();
-	if (!hooks_->OnTickStart(tick, error) || !hooks_->OnGameEvent("pre_tick", tick, error)) {
+	if (!hooks_->OnTickStart(tick, error)) {
+		return false;
+	}
+	for (const LiveInputEvent &input : input_events_) {
+		std::vector<EventField> fields;
+		fields.push_back({"scancode", EventFieldType::Integer, {}, input.scancode});
+		fields.push_back({"name", EventFieldType::String, input.name});
+		fields.push_back({"down", EventFieldType::Boolean, {}, 0, input.down});
+		fields.push_back({"is_repeat", EventFieldType::Boolean, {}, 0, input.repeat});
+		if (!engine_.Emit("input.key", tick_, fields, error)) {
+			input_events_.clear();
+			return false;
+		}
+	}
+	input_events_.clear();
+	if (!hooks_->OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
 	for (const auto &actor : actors_) {
@@ -3331,6 +3374,7 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 	}
 	case LiveCommandType::EnterTown:
 	case LiveCommandType::Travel:
+	case LiveCommandType::Teleport:
 	case LiveCommandType::UniverseEnterTown:
 	case LiveCommandType::UniverseTravel:
 		if (command.target.empty() || command.target.size() > kMaxItemNameLength) {
@@ -3772,6 +3816,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandTravel, 1);
 	lua_setfield(L, -2, "travel");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandTeleport, 1);
+	lua_setfield(L, -2, "teleport");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandUniverseEnterTown, 1);

@@ -14,6 +14,8 @@
 #include "../units/live_intents.h"
 #include "../units/scripted_world_object.h"
 
+#include "xtcore.h"
+
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -67,6 +69,14 @@ std::unique_ptr<vangers::script::LiveScriptSession> session;
 // ItemD.Init() can still rebuild scripted device prototypes from its type
 // catalog; the tick then recreates the session and loads the pending state.
 bool session_needs_reload = false;
+
+void LiveKeyEvent(int scancode, bool down, bool repeat) {
+	if (session == nullptr || !session->IsInitialized()) {
+		return;
+	}
+	const char *name = SDL_GetScancodeName(static_cast<SDL_Scancode>(scancode));
+	session->QueueInputKey(scancode, name != nullptr ? name : "", down, repeat);
+}
 std::unordered_map<const uvsVanger *, std::uint32_t> actor_ids;
 std::unordered_map<std::uint32_t, uvsVanger *> actors_by_id;
 std::unordered_set<const uvsVanger *> seen_actors;
@@ -275,6 +285,7 @@ void ApplyUnitState(const uvsLiveUnitState *state, vangers::core::ActorState *ac
 	actor->max_oxygen = state->max_oxygen;
 	actor->volume = state->volume;
 	actor->max_volume = state->max_volume;
+	actor->angle = state->angle;
 }
 
 vangers::core::ActorState MakeActor(
@@ -527,6 +538,8 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return orders_.EnterTown(vanger, command.actor_id, command.target, error);
 		case vangers::script::LiveCommandType::Travel:
 			return orders_.Travel(vanger, command.actor_id, command.target, error);
+		case vangers::script::LiveCommandType::Teleport:
+			return orders_.Teleport(vanger, command.actor_id, command.target, error);
 		case vangers::script::LiveCommandType::UniverseEnterTown:
 			return orders_.UniverseEnterTown(vanger, command.target, error);
 		case vangers::script::LiveCommandType::UniverseTravel:
@@ -706,6 +719,7 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			request.id = spawn.id;
 			request.type = record->name;
 			request.template_name = record->template_name;
+			request.model = record->model;
 			request.item_name = record->item_name;
 			request.energy = record->device_energy;
 			request.cooldown = record->device_cooldown;
@@ -887,6 +901,7 @@ bool StartSession() {
 	session->SetEffectSink(&game_effect_sink);
 	session->SetAudioSink(&game_audio_sink);
 	session->SetPhysicalSink(&game_physical_sink);
+	xtSetKeyEventHandler(&LiveKeyEvent);
 	vangers::uvs::ScriptedWorldSetTouchCallback(&uvsLiveScriptedWorldTouch);
 	vangers::uvs::ScriptedWorldSetDeviceEventCallback(&uvsLiveScriptedDeviceEvent);
 	uvsLiveRegisterScriptedDeviceTypes();

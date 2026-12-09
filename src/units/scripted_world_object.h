@@ -125,6 +125,9 @@ void ScriptedWorldBulletsReset();
 struct ScriptedDeviceSpawnRequest {
 	std::uint32_t id = 0;
 	std::string template_name;
+	// Optional game.lst model override for the dropped world proxy. The base
+	// device template still supplies the item class, size and rules.
+	std::string model;
 	// Optional scripted item identity and rules. `item_type` is the appended
 	// uvsItemTable index; it preserves the device across inventory save/load.
 	std::string type;

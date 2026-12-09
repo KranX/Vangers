@@ -346,6 +346,7 @@ Standard scheduler:
 
 ```text
 UpdateTimers(tick)
+  -> input.key (buffered live key transitions)
   -> pre_tick
   -> entity.tick for each actor
   -> world.tick
@@ -393,6 +394,7 @@ Headless events:
 
 | Event | Scope | When |
 | --- | --- | --- |
+| `input.key` | buffered live key transition | before `pre_tick` |
 | `pre_tick` | one per tick, before entity events | before any entity event |
 | `entity.tick` | one per actor per tick | before `world.tick` |
 | `world.tick` | one per tick | after all entity events |

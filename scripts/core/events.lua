@@ -73,6 +73,12 @@ vangers.events.catalog = vangers.events.catalog or {
 		applied = "boolean",
 		error = "string",
 	},
+	["input.key"] = {
+		scancode = "integer",
+		name = "string",
+		down = "boolean",
+		is_repeat = "boolean",
+	},
 }
 
 local events = vangers.events

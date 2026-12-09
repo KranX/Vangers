@@ -255,6 +255,7 @@ Standard events:
 
 | Event | Entity payload | When |
 | --- | --- | --- |
+| `input.key` | no | buffered platform key transition, emitted before `pre_tick` |
 | `pre_tick` | no | before any entity events for the tick |
 | `entity.tick` | yes | once per actor, before `world.tick` |
 | `world.tick` | no | once per tick, after all entity events |
@@ -305,6 +306,7 @@ Current host events:
 | `mech.bought` / `mech.sold` | `type`, `actor_id`, `mech`, `applied`, `error` |
 | `shop.item_restocked` | `type`, `actor_id`, `item`, `count`, `applied`, `error` |
 | `shop.mech_restocked` | `type`, `actor_id`, `mech`, `count`, `applied`, `error` |
+| `input.key` | `scancode`, `name`, `down`, `is_repeat` |
 
 The live bridge emits `command.result` for every applied command, then exactly
 one domain event for accepted `buy`/`sell`/`buy_mech`/`sell_mech`/restock
@@ -312,6 +314,13 @@ commands; rejected commands emit `command.rejected` instead. Events are
 emitted after the command phase in submission order, so a subscriber may queue
 commands for the next tick but cannot retroactively change the applied batch.
 `kind` and `tick` are always host-set; the typed fields are additional keys.
+
+`input.key` is buffered by the live bridge from the platform key handler and
+emitted at the start of the next live tick, before `pre_tick`. `scancode` is an
+SDL scancode; `name` is `SDL_GetScancodeName` (`"X"`, `"W"`, …); `down` is true
+for a press and false for a release; `is_repeat` marks key repeat. Gamepad
+buttons mapped to keys produce the same event. The queue is bounded (64 events
+per tick); older events are dropped when it overflows.
 
 ### Live actor handles
 

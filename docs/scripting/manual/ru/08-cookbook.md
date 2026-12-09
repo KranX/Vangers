@@ -644,3 +644,49 @@ end, "example.tick")
    мутаций.
 10. Запустите на чистом сохранении и с точным набором паков, который будет у
     игроков.
+
+## 25. Предмет по клавише X с телепортом в B-Zone
+
+`input.key` позволяет увидеть нажатие X, а `teleport` переносит игрока в
+загруженный город текущего мира. Спавн использует `player.angle`, чтобы
+поставить устройство перед мехосом:
+
+```lua
+vangers.events.on("input.key", function(ev)
+	if not ev.down or ev.is_repeat or ev.name ~= "X" then
+		return
+	end
+	local player = vangers.game.player()
+	if not player or not player.has_unit then
+		return
+	end
+	local radians = player.angle * (2 * math.pi / 4096)
+	vangers.game.command.spawn_scripted(
+		"device",
+		"example:bzone_beacon",
+		player.x + math.cos(radians) * 100,
+		player.y + math.sin(radians) * 100,
+		0
+	)
+end)
+```
+
+Для заспавненного устройства нужен тип `[[devices]]` с `template` и
+необязательным `model`. Его behavior телепортирует при подборе:
+
+```lua
+local behavior = {}
+
+function behavior.device_in(ctx)
+	local player = vangers.game.player()
+	if player and player.world == "Necross" then
+		vangers.game.command.teleport(player.id, "B-Zone")
+	end
+end
+
+return behavior
+```
+
+`teleport` работает только для игрока и только в текущем мире; из другого мира
+сначала вызовите `travel` до `Necross`. Обычный UI прибытия в B-Zone откроется
+на следующем тике.

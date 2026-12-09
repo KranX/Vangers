@@ -116,6 +116,7 @@ Command-line flags override environment variables.
 | `mech.bought` / `mech.sold` | `type`, `actor_id`, `mech`, `applied`, `error` | accepted mech trade |
 | `shop.item_restocked` | `type`, `actor_id`, `item`, `count`, `applied`, `error` | accepted restock |
 | `shop.mech_restocked` | `type`, `actor_id`, `mech`, `count`, `applied`, `error` | accepted restock |
+| `input.key` | `scancode`, `name`, `down`, `is_repeat` | buffered key transition before `pre_tick` |
 
 `core/events` validates these schemas.
 
@@ -125,7 +126,7 @@ Command-line flags override environment variables.
 | --- | --- |
 | `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
-| `movement` | `move`, `enter_town`, `travel` |
+| `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 | `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
@@ -140,7 +141,7 @@ Command-line flags override environment variables.
 | `bullet` | `[[bullets]]` | yes | base bullet `template` optional |
 | `sensor` | `[[sensors]]` | yes | touch volume |
 | `engine` | `[[engines]]` | yes | touch volume or rich engine/elevator |
-| `device` | `[[devices]]` | yes | base device `template` optional |
+| `device` | `[[devices]]` | yes | base device `template` optional; `model` can override the dropped proxy |
 | `world` | `[[worlds]]` | no | replace/add world |
 | `town` | `[[towns]]` | no | replace/add town |
 | `passage` | `[[passages]]` | no | directed link |

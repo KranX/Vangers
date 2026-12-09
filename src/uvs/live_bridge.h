@@ -27,6 +27,7 @@ struct uvsLiveUnitState {
 	int max_oxygen = 0;
 	int volume = 0;
 	int max_volume = 0;
+	int angle = 0;
 };
 
 // Optional scripting bridge for the live game. It is enabled with

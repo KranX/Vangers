@@ -73,6 +73,10 @@ struct ActorState {
 	std::string town;
 	int x = 0;
 	int y = 0;
+	// Live unit facing angle in 1/4096 turn units (0..4095). Derived from the
+	// physical unit; zero for actors without a live unit. Not part of the
+	// headless state hash because headless actors do not simulate a facing.
+	int angle = 0;
 	int armor = 0;
 	int max_armor = 0;
 	bool has_unit = false;

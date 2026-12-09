@@ -223,15 +223,18 @@ world and have a loaded enter center; otherwise spawn fails.
 | `version` | integer | no | default 1 |
 | `behavior` | string | no | safe module name |
 | `template` | string | no | existing base device name |
+| `model` | string | no | optional `game.lst` model override for the dropped proxy |
 | `item` | string | no | data-only `[[items]]` name |
 | `energy` | integer | no | `0..1000` per active tick, default 0 |
 | `cooldown` | integer | no | seconds `0..60`, default 0 |
 | `ammo` | integer | no | `0..1,000,000` active ticks, default 0 |
 
 `template` selects a base device object (`device.lst`). Without `template` the
-type is headless. `item` links the device to a data-only item prototype so the
-inventory save keeps the scripted identity. Without `item`, the device is
-physical-only and may lose its scripted identity after an inventory reload.
+type is headless. `model` optionally overrides the dropped world proxy with a
+`game.lst` model while the base template still supplies the item class, size and
+rules. `item` links the device to a data-only item prototype so the inventory
+save keeps the scripted identity. Without `item`, the device is physical-only
+and may lose its scripted identity after an inventory reload.
 
 `energy` is spent per active tick (`energy << 16` legacy units). `cooldown` is
 the minimum delay between `device_quant` hooks. `ammo` is the number of active

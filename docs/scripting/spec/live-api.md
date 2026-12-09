@@ -47,7 +47,7 @@ a rollout can enable one domain at a time. An empty list enables every domain.
 | --- | --- |
 | `items` | `add_item`, `remove_item`, `drop_item`, `attach_device`, `detach_device`, `use_item`, `fire_weapon`, `reload_weapon`, `set_weapon_mode` |
 | `trade` | `buy`, `sell`, `buy_mech`, `sell_mech`, `restock_item`, `assort_item`, `restock_mech`, `set_stage` |
-| `movement` | `move`, `enter_town`, `travel` |
+| `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 
@@ -253,7 +253,7 @@ the save format.
 ```lua
 local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 -- {
---   id, name, kind, world, town, x, y,
+--   id, name, kind, world, town, x, y, angle,
 --   armor, max_armor, has_unit,
 --   energy, max_energy, oxygen, max_oxygen, volume, max_volume,
 --   mech_type, credits, inventory, items
@@ -269,6 +269,7 @@ local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
 | `town` | string | current escave/spot name, empty if none |
 | `x` | integer | `uvsVanger::pos_x` |
 | `y` | integer | `uvsVanger::pos_y` |
+| `angle` | integer | live unit facing, `0..4095` (1/4096 turn); `0` without a unit |
 | `armor` | integer | current armor from the active unit |
 | `max_armor` | integer | maximum armor from the active unit |
 | `has_unit` | boolean | whether a live `VangerUnit` exists for this actor |
@@ -292,6 +293,8 @@ Details:
 - `has_unit` is `false` when the actor has no active unit (for example while
   parked in a town). Current armor/energy/oxygen/volume are `0` in that case;
   maxima may still come from the mech table fallback below.
+- `angle` is the live `VangerUnit::Angle` in legacy 1/4096-turn units; it is `0`
+  when `has_unit` is false.
 - Values are raw legacy integers; armor and energy use the game's fixed-point
   scale, not display units.
 - If the unit reports `max_armor == 0`, `max_energy == 0` or `max_oxygen == 0`
@@ -534,14 +537,14 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `restock_item`, `assort_item`, `buy_mech`, `sell_mech`, `restock_mech`, `set_stage`, `set_energy`, `set_oxygen`, `move`, `enter_town`, `travel`, `universe_enter_town` or `universe_travel` |
+| `type` | string | `add_item`, `remove_item`, `buy`, `sell`, `restock_item`, `assort_item`, `buy_mech`, `sell_mech`, `restock_mech`, `set_stage`, `set_energy`, `set_oxygen`, `move`, `enter_town`, `travel`, `teleport`, `universe_enter_town` or `universe_travel` |
 | `actor_id` | integer | target actor id |
 | `item` | string | item name; empty for non-item commands |
 | `mech` | string | mech name; empty for non-mech commands |
 | `count` | integer | item count (including `restock_item`/`assort_item`/`restock_mech`); stage value for `set_stage`; resource value for `set_energy`/`set_oxygen` |
 | `x` | integer | move target x; `0` for non-move commands |
 | `y` | integer | move target y; `0` for non-move commands |
-| `target` | string | town/world name for `enter_town`/`travel`; empty otherwise |
+| `target` | string | town/world name for `enter_town`/`travel`/`teleport`; empty otherwise |
 | `applied` | boolean | whether the sink accepted the command |
 | `error` | string | empty on success, diagnostic text on failure |
 
@@ -935,17 +938,38 @@ an error; the unit receives its maximum. The next live snapshot and the normal
 `ItemQuant` HUD update publish the clamped value. Actors parked in a town or
 simulated off-screen have no live unit and are rejected.
 
+### 6.17 `teleport`
+
+```lua
+vangers.game.command.teleport(actor_id, town)
+```
+
+- Player-only. The actor must have a live, connected `VangerUnit` in normal
+  external mode.
+- Teleports directly into an escave or spot in the current world. A target in
+  another world is rejected; use `travel` first.
+- The target must be a loaded escave/spot with a loaded shop.
+- The apply phase sets `Pescave`/`Pspot` and calls the normal
+  `ESCAVE_ARRIVAL`/`SPOT_ARRIVAL` event. The existing arrival handler opens the
+  town UI on the next game tick.
+- Rejected in network games, while the shop is open, or while the unit is
+  already entering a town/passage.
+- `results()` reports `applied` when the transition is accepted; the UI appears
+  on the next tick.
+
 ## 7. Movement and travel orders
 
 `move`, `enter_town` and `travel` use the same AI find resolves and sensors as
-the normal compass/town/passage interactions. The script layer never teleports
-an actor or assigns a position.
+the normal compass/town/passage interactions. `teleport` is the explicit
+exception: a direct player-only transition inside the current world. The other
+movement commands never teleport an actor or assign a position.
 
 | Command | Resolve | Arrival |
 | --- | --- | --- |
 | `move` | `UNIT_ORDER_VECTOR` | AI reaches the point; no game transition |
 | `enter_town` | `UNIT_ORDER_ENTER` | escave/spot sensor performs the docking transition |
 | `travel` | `UNIT_ORDER_PASSAGE` | passage sensor performs the jump; the next leg is issued after the world change |
+| `teleport` | direct player transition | normal escave/spot arrival UI in the current world |
 | `universe_enter_town` | `uvsVanger::orderT` | normal universe movement/docking code |
 | `universe_travel` | `uvsVanger::orderT` | normal universe movement/passage code |
 
@@ -953,7 +977,7 @@ Consequences:
 
 - only actors with a live `VangerUnit` can receive `move`/`enter_town`/`travel`;
   an actor parked in a town or simulated off-screen is rejected with an error
-  result. `universe_enter_town`/`universe_travel` are the NPC fallback and
+  result. `teleport` is player-only and current-world-only. `universe_enter_town`/`universe_travel` are the NPC fallback and
   require the opposite state: no live unit, sleeping/docked, not the player;
 - for the player, an order temporarily sets the pilot flag (`SOBJ_AUTOMAT`) so
   `VangerUnit::TargetAnalysis` processes the AI resolve; the previous flag is

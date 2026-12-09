@@ -28,6 +28,7 @@ behavior = "behaviors/test_behavior"
 [[devices]]
 name = "behaviorpack:device"
 template = "TestDevice"
+model = "Bug"
 behavior = "behaviors/test_behavior"
 
 [[messages]]

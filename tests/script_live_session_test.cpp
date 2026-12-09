@@ -1127,6 +1127,78 @@ int main() {
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
 
+	{
+		LiveScriptSession input_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		Check(input_session.Initialize(&error), "initialize input session", error);
+		core::ActorState actor;
+		actor.id = 1;
+		actor.kind = "player";
+		actor.x = 10;
+		actor.y = 20;
+		actor.angle = 1234;
+		Check(
+			input_session.SetActors({actor}, &error),
+			"set input session actor",
+			error
+		);
+		double ignored = 0;
+		Check(
+			input_session.Engine().EvaluateNumber(
+				"(function()\n"
+				"  vangers.events.on('input.key', function(ev)\n"
+				"    vangers.save.set('input_key', ev.name .. ':' ..\n"
+				"      tostring(ev.down) .. ':' .. tostring(ev.is_repeat))\n"
+				"  end)\n"
+				"  return 1\n"
+				"end)()",
+				&ignored,
+				&error
+			),
+			"register input.key listener",
+			error
+		);
+		input_session.QueueInputKey(27, "X", true, false);
+		Check(input_session.Tick(1, &error), "tick input session", error);
+		double value = 0;
+		Check(
+			input_session.Engine().EvaluateNumber(
+				"vangers.save.get('input_key') == 'X:true:false' and 1 or 0",
+				&value,
+				&error
+			) && value == 1,
+			"input.key event payload"
+		);
+		value = 0;
+		Check(
+			input_session.Engine().EvaluateNumber(
+				"vangers.game.player() and vangers.game.player().angle or -1",
+				&value,
+				&error
+			) && value == 1234,
+			"player facing angle"
+		);
+		RecordingSink teleport_sink;
+		input_session.SetCommandSink(&teleport_sink);
+		value = 0;
+		Check(
+			input_session.Engine().EvaluateNumber(
+				"vangers.game.command.teleport(1, 'B-Zone') and 1 or 0",
+				&value,
+				&error
+			) && value == 1,
+			"queue teleport command"
+		);
+		Check(input_session.Tick(2, &error), "tick teleport command", error);
+		Check(
+			teleport_sink.commands.size() == 1 &&
+				teleport_sink.commands[0].type ==
+					vangers::script::LiveCommandType::Teleport &&
+				teleport_sink.commands[0].target == "B-Zone",
+			"teleport command reaches the sink"
+		);
+		input_session.Shutdown();
+	}
+
 	// Loading the sealed catalog and its behaviors must not change the
 	// deterministic base live state when scripts do not use the new types.
 	LiveScriptSession parity_base(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
@@ -1221,8 +1293,9 @@ int main() {
 			"live pack bullet template is defined"
 		);
 		Check(
-			device_record != nullptr && device_record->template_name == "TestDevice",
-			"live pack device template is defined"
+			device_record != nullptr && device_record->template_name == "TestDevice" &&
+				device_record->model == "Bug",
+			"live pack device template and model are defined"
 		);
 		const std::vector<vangers::script::ItemDefinition> pack_items =
 			types_session.Data().ModItems();

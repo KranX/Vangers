@@ -349,6 +349,7 @@ ScriptEngine::Initialize
 
 ```text
 UpdateTimers(tick)
+  -> input.key (буферизованные live-переходы клавиш)
   -> pre_tick
   -> entity.tick для каждого актёра
   -> world.tick
@@ -396,6 +397,7 @@ Headless-события:
 
 | Событие | Область | Когда |
 | --- | --- | --- |
+| `input.key` | буферизованный live-переход клавиши | перед `pre_tick` |
 | `pre_tick` | раз в тик, до событий сущностей | перед любым entity-событием |
 | `entity.tick` | раз на актёра за тик | до `world.tick` |
 | `world.tick` | раз в тик | после всех entity-событий |
