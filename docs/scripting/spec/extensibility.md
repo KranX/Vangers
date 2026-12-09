@@ -9,12 +9,11 @@ under `mods/<name>/mod.toml` register startup types with dependency ordering,
 before sealing. A deterministic mutation smoke test covers malformed packs;
 full hardening fuzzing belongs to `EXT-11`.
 
-Phase 3 has started: data-only items and main/raffa mechs are applied to the
-live `uvs` tables with an existing model, and the base music catalog plus
-`[[music]]` files and `vangers.audio.play_music` are wired to the live audio
-sink. World and town-position replacement inside existing slots is wired, and
-data-only pack sound effects play through the live effect sink; the base sound
-catalog and constructor mechs remain.
+Phase 3 is wired for data-only content: items, main/raffa/constructor mechs,
+music, sounds, messages, existing-slot world/town replacements and
+existing-world passages are applied to the live `uvs` tables with an existing
+model, and `uniVangLoad` reapplies them before saved inventories/counters.
+New worlds, new towns and bunches remain.
 
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types from sealed `TypeRecord.behavior` metadata and invokes
@@ -899,12 +898,14 @@ parallel work). The estimates are for planning, not a commitment.
 - Music/sound catalogs, world message definitions. Music catalog and live track
   playback are implemented, pack sound effects play live, pack messages are
   appended to the world-message catalog, and base effect names double as the
-  base sound catalog; constructor mechs remain.
+  base sound catalog.
 - Item/mech/world/town/bunch/passage definitions using existing drivers. Items,
-  main/raffa mechs and existing-slot world/town replacements are wired live;
-  bunch/passage live wiring remains.
+  main/raffa/constructor mechs and existing-slot world/town replacements are
+  wired live; existing-world passages are wired; bunch and new-world/new-town
+  live wiring remains.
 - Wire definitions into the live `uvs` loaders, not only the headless
-  `GameData`; today items, mechs and music are applied to the live game.
+  `GameData`; items, mechs, worlds, towns and passages are applied to the live
+  game on both startup and save load.
 - Replace base hard-coded catalogs with registry lookups where safe; keep
   legacy fallback for base.
 - Add `vangers.audio.play_music`/`play`. `play_music` is implemented; the

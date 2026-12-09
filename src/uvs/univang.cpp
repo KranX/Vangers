@@ -9425,6 +9425,12 @@ void uniVangLoad(XStream &pfile) {
 		uvsItemTable[i] = new uvsItemType(&pf);
 	pf.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Re-apply data-only pack items before saved inventories are read so pack
+	// item indices match the table used when the save was written.
+	uvsLiveApplyItemDefinitions();
+#endif
+
 	// mechos initing
 	pf.init(PrmFileName[7]);
 	if (strcmp(PrmSignature, pf.getAtom()))
@@ -9442,6 +9448,12 @@ void uniVangLoad(XStream &pfile) {
 
 	pf.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Rebuild the same pack mech order before uvsMechosLoad reads the saved
+	// constructor/use counters.
+	uvsLiveApplyMechDefinitions();
+#endif
+
 	// worlds initing
 	//	pfile.open("save", XS_IN);
 	pfile > count;
@@ -9450,6 +9462,12 @@ void uniVangLoad(XStream &pfile) {
 	uvsWorld *pw;
 	for (i = 0; i < count; i++)
 		(pw = new uvsWorld(pfile))->link(WorldTail);
+
+#ifdef VANGERS_SCRIPTING
+	// Saved worlds already carry pack sizes; reapply before saved towns load so
+	// the bounds checks see the same world table as the writer.
+	uvsLiveApplyWorldDefinitions();
+#endif
 
 	DollyTail = NULL;
 	// dolly initing
@@ -9475,6 +9493,12 @@ void uniVangLoad(XStream &pfile) {
 	uvsPassage *pp;
 	for (i = 0; i < count; i++)
 		(pp = new uvsPassage(pfile))->link(PassageTail);
+
+#ifdef VANGERS_SCRIPTING
+	// Saved passages already include pack routes; existing routes are skipped
+	// and missing ones are inserted before the per-world arrays are linked.
+	uvsLiveApplyPassageDefinitions();
+#endif
 
 	// bunches initing
 	pfile > count;
@@ -9548,6 +9572,11 @@ void uniVangLoad(XStream &pfile) {
 		}
 		pw = (uvsWorld *)pw->next;
 	}
+
+#ifdef VANGERS_SCRIPTING
+	// Reapply pack town positions now that the per-world town arrays exist.
+	uvsLiveApplyTownDefinitions();
+#endif
 
 	// vangers initing
 	pfile > cVngNumber;

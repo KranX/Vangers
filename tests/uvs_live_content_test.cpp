@@ -357,6 +357,7 @@ int main() {
 	std::vector<LiveMechDefinition> mechs{
 		MechDefinition("MOD_MAIN", UVS_CAR_TYPE::LIGHT, 0),
 		MechDefinition("MOD_RAFFA", UVS_CAR_TYPE::RAFFA, 1),
+		MechDefinition("MOD_CONSTRUCTOR", UVS_CAR_TYPE::SPECIAL, 2),
 	};
 	mechs[0].price = 100;
 	mechs[0].sell_price = 40;
@@ -369,7 +370,8 @@ int main() {
 	);
 	Check(mech_warnings.empty(), "valid mechs produce no warnings");
 	Check(
-		MAX_MECHOS_MAIN == 3 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_TYPE == 6,
+		MAX_MECHOS_MAIN == 3 && MAX_MECHOS_RAFFA == 2 &&
+			MAX_MECHOS_CONSTRACTOR == 2 && MAX_MECHOS_TYPE == 7,
 		"mech group counts"
 	);
 	Check(
@@ -388,11 +390,20 @@ int main() {
 		"mod raffa mech index"
 	);
 	Check(uvsMechosTable[5] == base_constructor, "base constructor mech shifted");
+	Check(
+		uvsMechosTable[6] != nullptr &&
+			std::strcmp(uvsMechosTable[6]->name, "MOD_CONSTRUCTOR") == 0,
+		"mod constructor mech index"
+	);
 	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->price == 100, "mech price");
 	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->box[0] == 2, "mech box");
 	Check(
 		std::strcmp(vangers::uvs::LiveMechModelName(2), "MODEL") == 0,
 		"mech model override"
+	);
+	Check(
+		std::strcmp(vangers::uvs::LiveMechModelName(6), "MODEL") == 0,
+		"constructor mech model override"
 	);
 	Check(
 		std::strcmp(vangers::uvs::LiveMechModelName(0), "BASE_MAIN_0") == 0,
@@ -402,14 +413,15 @@ int main() {
 	mech_warnings.clear();
 	mechs = {
 		MechDefinition("MOD_MAIN", UVS_CAR_TYPE::LIGHT, 0),
-		MechDefinition("BAD_CATEGORY", UVS_CAR_TYPE::LIGHT, 2),
+		MechDefinition("BAD_CATEGORY", UVS_CAR_TYPE::LIGHT, 3),
 		MechDefinition("BAD_TYPE", 6, 0),
 		MechDefinition("MOD_OTHER", UVS_CAR_TYPE::MICROBUS, 0),
 	};
 	Check(AppendMechDefinitions(mechs, &mech_warnings, &error), "mixed mechs", error);
 	Check(mech_warnings.size() == 3, "three mech entries are skipped");
 	Check(
-		MAX_MECHOS_MAIN == 4 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_TYPE == 7,
+		MAX_MECHOS_MAIN == 4 && MAX_MECHOS_RAFFA == 2 &&
+			MAX_MECHOS_CONSTRACTOR == 2 && MAX_MECHOS_TYPE == 8,
 		"one mech is inserted"
 	);
 	Check(
@@ -418,6 +430,11 @@ int main() {
 		"second mod main mech index"
 	);
 	Check(uvsMechosTable[4] == base_raffa, "raffa mech shifted again");
+	Check(
+		uvsMechosTable[7] != nullptr &&
+			std::strcmp(uvsMechosTable[7]->name, "MOD_CONSTRUCTOR") == 0,
+		"constructor mech stays at the group end"
+	);
 
 	uvsMechosType **saved_mech_table = uvsMechosTable;
 	const int saved_mech_count = MAX_MECHOS_TYPE;

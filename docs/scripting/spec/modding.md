@@ -154,7 +154,7 @@ param2 = 9
 name = "example:runner"
 model = "OxidizeMonk" # existing 3D model reused by the new mech
 type = 1              # UVS_CAR_TYPE LIGHT
-category = 0          # main; raffa is 1
+category = 0          # main; raffa is 1, constructor is 2
 price = 1200
 sell_price = 400
 box = [1, 2, 3, 4]
@@ -186,12 +186,16 @@ y = 15879
 Data-only item definitions are appended to the live `uvsItemTable` after the
 base `.prm` load, so base indices never move. Data-only main/raffa mechs are
 inserted at the group boundary before shop distribution and reuse an existing
-model through `model`; constructor mechs are deferred. The item `status` field
-is required for live items; legacy Lua `define_item` records without `status`
-remain headless only. Omitted or zero steler fields receive unused live steler
-values so they cannot alias base ActInt entries. Music names resolve through the
-sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
-file in a live session. `[[sounds]]` entries add data-only `.wav` effects:
+model through `model`; constructor mechs append to the constructor group so
+base constructor ids stay in place. The same definitions are reapplied during
+`uniVangLoad` before saved inventories and counters are read, so an ext save
+loads with the same pack indices when the pack set is unchanged. The item
+`status` field is required for live items; legacy Lua `define_item` records
+without `status` remain headless only. Omitted or zero steler fields receive
+unused live steler values so they cannot alias base ActInt entries. Music names
+resolve through the sealed catalog, and
+`vangers.audio.play_music("example:theme")` starts the Ogg file in a live
+session. `[[sounds]]` entries add data-only `.wav` effects:
 `vangers.audio.play("example:beep")` resolves the name through the sealed
 catalog, loads the file once and plays it on the live effect sink, while legacy
 effect names keep their built-in playback. `[[effects]]` entries alias a name to

@@ -237,7 +237,7 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
 	Check(packed.Types().Count(TypeCategory::Effect) == 10, "pack effect count");
 	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");
-	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
+	Check(packed.Types().Count(TypeCategory::Mech) == 5, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
 	Check(packed.Types().Count(TypeCategory::Sound) == 10, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
@@ -335,6 +335,12 @@ int main() {
 		example_mech != nullptr && example_mech->model == "OxidizeMonk" &&
 			example_mech->price == 1200,
 		"packed mech is defined"
+	);
+	const MechDefinition *example_builder = packed.FindMech("example:builder");
+	Check(
+		example_builder != nullptr && example_builder->category == 2 &&
+			example_builder->type == 4,
+		"packed constructor mech is defined"
 	);
 	Check(
 		packed.Types().Find(TypeCategory::World, "example:testworld") != nullptr,

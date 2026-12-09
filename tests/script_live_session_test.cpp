@@ -1114,8 +1114,11 @@ int main() {
 		const std::vector<vangers::script::MechDefinition> pack_mechs =
 			types_session.Data().ModMechs();
 		Check(
-			pack_mechs.size() == 1 && pack_mechs[0].name == "behaviorpack:runner",
-			"live pack mech is defined"
+			pack_mechs.size() == 2 &&
+				pack_mechs[0].name == "behaviorpack:builder" &&
+				pack_mechs[0].category == 2 &&
+				pack_mechs[1].name == "behaviorpack:runner",
+			"live pack mechs are defined"
 		);
 		const std::vector<vangers::script::WorldDefinition> pack_worlds =
 			types_session.Data().ModWorlds();

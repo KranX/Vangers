@@ -38,6 +38,14 @@ category = 0
 price = 1200
 sell_price = 400
 
+[[mechs]]
+name = "example:builder"
+model = "Ctor"
+type = 4
+category = 2
+price = 3000
+sell_price = 1000
+
 [[worlds]]
 name = "example:testworld"
 replace = "TestWorld"

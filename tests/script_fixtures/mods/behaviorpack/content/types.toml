@@ -27,6 +27,12 @@ model = "OxidizeMonk"
 type = 1
 category = 0
 
+[[mechs]]
+name = "behaviorpack:builder"
+model = "Ctor"
+type = 4
+category = 2
+
 [[music]]
 name = "behaviorpack:theme"
 file = "resource/music/behavior.ogg"

@@ -6,6 +6,7 @@
 
 extern int MAX_MECHOS_MAIN;
 extern int MAX_MECHOS_RAFFA;
+extern int MAX_MECHOS_CONSTRACTOR;
 
 #include <cstring>
 #include <string_view>
@@ -81,8 +82,8 @@ bool ValidateMechDefinition(
 		*reason = "mech type must be 0..5";
 		return false;
 	}
-	if (definition.category != 0 && definition.category != 1) {
-		*reason = "only main and raffa mech categories are supported";
+	if (definition.category < 0 || definition.category > 2) {
+		*reason = "mech category must be 0..2";
 		return false;
 	}
 	if (definition.price < 0 || definition.sell_price < 0) {
@@ -259,7 +260,9 @@ bool AppendMechDefinitions(
 
 		const int insert_at = definition.category == 0
 			? MAX_MECHOS_MAIN
-			: MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA;
+			: (definition.category == 1
+				   ? MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA
+				   : MAX_MECHOS_TYPE);
 		const int base_count = MAX_MECHOS_TYPE;
 		uvsMechosType **table = new uvsMechosType *[base_count + 1];
 		for (int index = 0; index < insert_at; ++index) {
@@ -275,8 +278,10 @@ bool AppendMechDefinitions(
 		++MAX_MECHOS_TYPE;
 		if (definition.category == 0) {
 			++MAX_MECHOS_MAIN;
-		} else {
+		} else if (definition.category == 1) {
 			++MAX_MECHOS_RAFFA;
+		} else {
+			++MAX_MECHOS_CONSTRACTOR;
 		}
 	}
 	return true;
