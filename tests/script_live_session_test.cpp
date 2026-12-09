@@ -88,6 +88,27 @@ std::string StripSaveHeader(const std::string &data) {
 
 // Drops the trailing section of a live state, producing the previous on-disk
 // shape used before shop snapshots were added.
+// Rebuilds a live state without one length-prefixed section. The replay
+// metadata section carries the source hash, which legitimately changes when a
+// behavior module file is loaded even if gameplay state does not.
+std::string WithoutSection(const std::string &data, std::size_t skip_index) {
+	std::string result;
+	std::size_t offset = 0;
+	std::size_t index = 0;
+	while (offset + 4 <= data.size()) {
+		const std::uint32_t size = ReadLE32(data, offset);
+		if (size > data.size() - offset - 4) {
+			return data;
+		}
+		if (index != skip_index) {
+			result.append(data, offset, 4 + size);
+		}
+		offset += 4 + size;
+		++index;
+	}
+	return result;
+}
+
 std::string StripLastSection(const std::string &data) {
 	std::size_t offset = 0;
 	std::size_t previous_end = 0;
@@ -1034,6 +1055,36 @@ int main() {
 
 	session.Shutdown();
 	Check(!session.IsInitialized(), "session shutdown");
+
+	// Loading the sealed catalog and its behaviors must not change the
+	// deterministic base live state when scripts do not use the new types.
+	LiveScriptSession parity_base(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	Check(parity_base.Initialize(&error), "initialize parity base session", error);
+	Check(parity_base.Tick(1, &error), "tick parity base session", error);
+	LiveScriptSession parity_ext(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	parity_ext.SetExtTypesEnabled(true);
+	Check(parity_ext.Initialize(&error), "initialize parity ext session", error);
+	Check(parity_ext.Tick(1, &error), "tick parity ext session", error);
+	std::string parity_base_state;
+	std::string parity_ext_state;
+	Check(
+		parity_base.SaveScriptState(&parity_base_state, &error),
+		"save parity base state",
+		error
+	);
+	Check(
+		parity_ext.SaveScriptState(&parity_ext_state, &error),
+		"save parity ext state",
+		error
+	);
+	const std::string parity_stripped =
+		StripLastSection(StripSaveHeader(parity_ext_state));
+	Check(
+		WithoutSection(parity_stripped, 3) == WithoutSection(parity_base_state, 3),
+		"ext catalog leaves the base live state byte-identical"
+	);
+	parity_base.Shutdown();
+	parity_ext.Shutdown();
 
 	LiveScriptSession types_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	types_session.SetExtTypesEnabled(true);
