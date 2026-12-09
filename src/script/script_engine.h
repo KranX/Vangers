@@ -22,6 +22,8 @@ struct ScriptLimits {
 	std::size_t memory_bytes = 64u * 1024u * 1024u;
 	std::uint64_t instruction_budget = 10'000'000;
 	int instruction_check_interval = 1'000;
+	// Optional wall-clock guard for expensive C-level work. Zero disables it.
+	int wall_clock_budget_ms = 0;
 };
 
 enum class EventFieldType {

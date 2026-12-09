@@ -3,6 +3,7 @@
 #include "core/rng.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +31,8 @@ struct EngineState {
 	ScriptStats stats;
 	bool initialized = false;
 	bool executing = false;
+	bool wall_clock_active = false;
+	std::chrono::steady_clock::time_point call_deadline;
 	std::uint64_t current_instructions = 0;
 	std::uint64_t tick = 0;
 
@@ -158,7 +161,14 @@ int Traceback(lua_State *L) {
 void InstructionHook(lua_State *L, lua_Debug *debug) {
 	(void)debug;
 	EngineState *state = StateFromLua(L);
-	if (state == nullptr || !state->executing || state->limits.instruction_budget == 0) {
+	if (state == nullptr || !state->executing) {
+		return;
+	}
+	if (state->wall_clock_active &&
+		std::chrono::steady_clock::now() > state->call_deadline) {
+		luaL_error(L, "script wall-clock budget exceeded");
+	}
+	if (state->limits.instruction_budget == 0) {
 		return;
 	}
 
@@ -2848,6 +2858,11 @@ bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	if (!nested) {
 		impl_->current_instructions = 0;
 		impl_->executing = true;
+		impl_->wall_clock_active = impl_->limits.wall_clock_budget_ms > 0;
+		if (impl_->wall_clock_active) {
+			impl_->call_deadline = std::chrono::steady_clock::now() +
+				std::chrono::milliseconds(impl_->limits.wall_clock_budget_ms);
+		}
 		lua_sethook(
 			L,
 			InstructionHook,
@@ -2861,6 +2876,7 @@ bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	if (!nested) {
 		lua_sethook(L, nullptr, 0, 0);
 		impl_->executing = false;
+		impl_->wall_clock_active = false;
 	}
 	impl_->stats.calls++;
 

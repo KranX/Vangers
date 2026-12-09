@@ -230,5 +230,29 @@ int main() {
 	Check(!error.empty(), "unregistered type error");
 
 	engine.Shutdown();
+
+	ScriptLimits timed_limits;
+	timed_limits.instruction_budget = 1'000'000'000;
+	timed_limits.wall_clock_budget_ms = 20;
+	ScriptEngine timed(timed_limits);
+	Check(timed.Initialize(&error), "initialize timed engine", error);
+	Check(
+		timed.LoadString(
+			"function spin() while true do end end",
+			"timed spin function",
+			&error
+		),
+		"load timed spin function",
+		error
+	);
+	error.clear();
+	Check(!timed.CallDecision("spin", {}, nullptr, &error), "wall-clock spin is stopped");
+	Check(
+		error.find("wall-clock") != std::string::npos,
+		"wall-clock spin reports the budget",
+		error
+	);
+	timed.Shutdown();
+
 	return failures == 0 ? 0 : 1;
 }
