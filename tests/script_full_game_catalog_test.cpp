@@ -1,6 +1,7 @@
 #include "script/game_data.h"
 #include "script/type_registry.h"
 
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -25,6 +26,17 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 int main() {
 	using vangers::script::GameData;
 	using vangers::script::TypeCategory;
+
+	// The golden catalog is built from the shipped game data, which is not part
+	// of the repository. CI and data-less checkouts skip instead of failing.
+	const std::string item_path = std::string(TEST_FULL_GAME_DIR) + "/item.prm";
+	std::ifstream item_file(item_path, std::ios::binary);
+	if (!item_file) {
+		std::cout << "SKIP: full game data not available at " << TEST_FULL_GAME_DIR
+				  << '\n';
+		return 77;
+	}
+	item_file.close();
 
 	GameData data;
 	std::string error;

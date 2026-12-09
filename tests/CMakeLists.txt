@@ -552,6 +552,7 @@ vangers_script
 )
 
 ADD_TEST(NAME script_full_game_catalog COMMAND script_full_game_catalog_test)
+SET_TESTS_PROPERTIES(script_full_game_catalog PROPERTIES SKIP_RETURN_CODE 77)
 
 ADD_EXECUTABLE(script_behavior_test
 	script_behavior_test.cpp
