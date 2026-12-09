@@ -12,3 +12,9 @@ name = "example:testworld"
 replace = "TestWorld"
 x_power = 4
 y_power = 5
+
+[[towns]]
+name = "example:capital"
+replace = "TestTown"
+x = 5
+y = 6

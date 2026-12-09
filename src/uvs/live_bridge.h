@@ -46,6 +46,9 @@ bool uvsLiveApplyMechDefinitions();
 // legacy worlds.prm load. No new world slots are added. No-op without a live
 // session or mod worlds.
 bool uvsLiveApplyWorldDefinitions();
+// Repositions existing escaves/spots after the stationary arrays are linked.
+// No town is added or re-linked. No-op without a live session or mod towns.
+bool uvsLiveApplyTownDefinitions();
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Null before Start or when live scripting is disabled. The layout renderer

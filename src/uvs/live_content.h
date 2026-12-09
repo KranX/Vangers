@@ -84,6 +84,25 @@ bool ApplyWorldDefinitions(
 	std::string *error = nullptr
 );
 
+// Plain copy of a validated data-only town position replacement. `name` is the
+// existing escave/spot slot to patch; world ownership and trade lists remain
+// untouched.
+struct LiveTownDefinition {
+	std::string name;
+	int x = 0;
+	int y = 0;
+};
+
+// Repositions existing escaves/spots without adding or re-linking a town. The
+// world table must already have its stationary object arrays linked. Unknown
+// towns, out-of-bounds positions and duplicate replacements are skipped and
+// reported.
+bool ApplyTownDefinitions(
+	const std::vector<LiveTownDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
 } // namespace vangers::uvs
 
 #endif // VANGERS_UVS_LIVE_CONTENT_H

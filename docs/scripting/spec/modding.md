@@ -123,6 +123,12 @@ name = "example:testworld"
 replace = "Necross"   # existing world slot; no new slot is added
 x_power = 11
 y_power = 14
+
+[[towns]]
+name = "example:capital"
+replace = "Podish"    # existing escave/spot; position only
+x = 1500
+y = 15879
 ```
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
@@ -135,9 +141,12 @@ values so they cannot alias base ActInt entries. Music names resolve through the
 sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
 file in a live session. `[[worlds]]` entries replace the size powers of an
 existing `worlds.prm` slot named by `replace`; adding an 11th world remains
-Phase 6 work. The live adapter patches the existing `uvsWorld` slot before towns
-validate their positions, so base world indices and the legacy fallback stay
-unchanged.
+Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name
+without changing its world, kind or trade lists. The live adapter patches the
+existing `uvsWorld` slot before towns validate their positions and repositions
+the linked town arrays afterwards, so base indices and the legacy fallback stay
+unchanged. A world replacement that would make an existing town fall outside
+the new bounds is rejected as a pack error.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

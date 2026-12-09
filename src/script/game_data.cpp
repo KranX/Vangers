@@ -932,6 +932,7 @@ bool GameData::LoadContentPacks(
 	loaded_content_packs_.clear();
 	mod_capabilities_.clear();
 	mod_worlds_.clear();
+	mod_towns_.clear();
 	if (warnings != nullptr) {
 		warnings->clear();
 	}
@@ -1159,6 +1160,7 @@ bool GameData::LoadContentPacks(
 		std::vector<MechDefinition> pack_mechs;
 		std::vector<MusicDefinition> pack_music;
 		std::vector<WorldDefinition> pack_worlds;
+		std::vector<TownDefinition> pack_towns;
 		for (const std::string &relative : manifest.content_paths) {
 			const std::filesystem::path pack_path = manifest.directory / relative;
 			if (!std::filesystem::is_regular_file(pack_path, ec)) {
@@ -1436,6 +1438,67 @@ bool GameData::LoadContentPacks(
 						world.y_power = static_cast<int>(value);
 						pack_worlds.push_back(world);
 					}
+					if (category == TypeCategory::Town) {
+						TownDefinition town;
+						const auto replace_entry = fields.find("replace");
+						if (replace_entry == fields.end() ||
+							!replace_entry->second.is_string() ||
+							replace_entry->second.as_string().empty() ||
+							replace_entry->second.as_string().size() > 64) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name +
+								": replace must name an existing 1..64 byte town"
+							);
+							return false;
+						}
+						town.name = replace_entry->second.as_string();
+						const auto base = town_names_.find(town.name);
+						if (base == town_names_.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name + ": unknown replacement town " + town.name
+							);
+							return false;
+						}
+						if (mod_towns_.find(town.name) != mod_towns_.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name + ": town is already replaced: " + town.name
+							);
+							return false;
+						}
+						for (const TownDefinition &existing : pack_towns) {
+							if (existing.name == town.name) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name + ": duplicate replacement town " + town.name
+								);
+								return false;
+							}
+						}
+						std::int64_t value = 0;
+						std::string town_error;
+						if (!ReadPackInteger(fields, "x", 0, 1000000, &value, &town_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name + ": " + town_error
+							);
+							return false;
+						}
+						town.x = static_cast<int>(value);
+						if (!ReadPackInteger(fields, "y", 0, 1000000, &value, &town_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name + ": " + town_error
+							);
+							return false;
+						}
+						town.y = static_cast<int>(value);
+						town.world = towns_[base->second].world;
+						town.kind = towns_[base->second].kind;
+						pack_towns.push_back(town);
+					}
 					if (category == TypeCategory::Mech) {
 						MechDefinition mech;
 						mech.name = record.name;
@@ -1559,6 +1622,8 @@ bool GameData::LoadContentPacks(
 		const auto saved_mod_music = mod_music_;
 		const auto saved_worlds = worlds_;
 		const auto saved_mod_worlds = mod_worlds_;
+		const auto saved_towns = towns_;
+		const auto saved_mod_towns = mod_towns_;
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
 			if (!DefineItem(item, &item_error)) {
@@ -1599,11 +1664,79 @@ bool GameData::LoadContentPacks(
 				mod_music_ = saved_mod_music;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
+				towns_ = saved_towns;
+				mod_towns_ = saved_mod_towns;
 				return false;
+			}
+			const int x_size = 1 << world.x_power;
+			const int y_size = 1 << world.y_power;
+			for (const TownDefinition &town : towns_) {
+				if (town.world != world.name) {
+					continue;
+				}
+				int x = town.x;
+				int y = town.y;
+				for (const TownDefinition &replacement : pack_towns) {
+					if (replacement.name == town.name) {
+						x = replacement.x;
+						y = replacement.y;
+						break;
+					}
+				}
+				if (x < 0 || x >= x_size || y < 0 || y >= y_size) {
+					add_warning(
+						"type pack " + manifest.name + ": world " + world.name +
+						" is too small for town " + town.name
+					);
+					mod_items_ = saved_mod_items;
+					mod_mechs_ = saved_mod_mechs;
+					mod_music_ = saved_mod_music;
+					worlds_ = saved_worlds;
+					mod_worlds_ = saved_mod_worlds;
+					towns_ = saved_towns;
+					mod_towns_ = saved_mod_towns;
+					return false;
+				}
 			}
 			worlds_[index->second].x_power = world.x_power;
 			worlds_[index->second].y_power = world.y_power;
 			mod_worlds_[world.name] = world;
+		}
+		for (const TownDefinition &town : pack_towns) {
+			const auto index = town_names_.find(town.name);
+			if (index == town_names_.end()) {
+				add_warning(
+					"type pack " + manifest.name + ": unknown town: " + town.name
+				);
+				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
+				mod_music_ = saved_mod_music;
+				worlds_ = saved_worlds;
+				mod_worlds_ = saved_mod_worlds;
+				towns_ = saved_towns;
+				mod_towns_ = saved_mod_towns;
+				return false;
+			}
+			TownDefinition &target = towns_[index->second];
+			const WorldDefinition *world = FindWorld(target.world);
+			if (world == nullptr || town.x < 0 || town.x >= (1 << world->x_power) ||
+				town.y < 0 || town.y >= (1 << world->y_power)) {
+				add_warning(
+					"type pack " + manifest.name + ": town " + town.name +
+					" is outside world " + target.world
+				);
+				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
+				mod_music_ = saved_mod_music;
+				worlds_ = saved_worlds;
+				mod_worlds_ = saved_mod_worlds;
+				towns_ = saved_towns;
+				mod_towns_ = saved_mod_towns;
+				return false;
+			}
+			target.x = town.x;
+			target.y = town.y;
+			mod_towns_[town.name] = town;
 		}
 		types_ = std::move(candidate);
 		mod_capabilities_[manifest.name] = manifest.capabilities;
@@ -2405,6 +2538,22 @@ std::vector<WorldDefinition> GameData::ModWorlds() const {
 	return result;
 }
 
+std::vector<TownDefinition> GameData::ModTowns() const {
+	std::vector<TownDefinition> result;
+	result.reserve(mod_towns_.size());
+	for (const auto &entry : mod_towns_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const TownDefinition &left, const TownDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 const MusicDefinition *GameData::FindMusic(std::string_view key) const {
 	int track = 0;
 	if (ParseNumericKey(key, &track)) {
@@ -2529,6 +2678,7 @@ void GameData::Clear() {
 	mod_mechs_.clear();
 	mod_music_.clear();
 	mod_worlds_.clear();
+	mod_towns_.clear();
 	mod_capabilities_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();

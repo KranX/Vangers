@@ -1055,6 +1055,36 @@ bool uvsLiveApplyWorldDefinitions() {
 	return true;
 }
 
+bool uvsLiveApplyTownDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::TownDefinition> mod_towns =
+		session->Data().ModTowns();
+	if (mod_towns.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveTownDefinition> definitions;
+	definitions.reserve(mod_towns.size());
+	for (const vangers::script::TownDefinition &town : mod_towns) {
+		vangers::uvs::LiveTownDefinition definition;
+		definition.name = town.name;
+		definition.x = town.x;
+		definition.y = town.y;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyTownDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live town definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content town skipped: " << warning << '\n';
+	}
+	return true;
+}
+
 bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines) {
 	if (lines == nullptr) {
 		return false;

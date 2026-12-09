@@ -699,6 +699,12 @@ void uniVangPrepare(void) {
 		pw = (uvsWorld *)pw->next;
 	}
 
+#ifdef VANGERS_SCRIPTING
+	// Reposition existing escaves/spots after their per-world arrays are built.
+	// Town ownership and trade lists stay untouched.
+	uvsLiveApplyTownDefinitions();
+#endif
+
 	// znfo генерация итемов в мире
 	for (i = 0; i < MAX_ITEM_TYPE; i++) {
 		vangers::core::ItemGenerationClass item_class =

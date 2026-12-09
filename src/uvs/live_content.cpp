@@ -364,4 +364,98 @@ bool ApplyWorldDefinitions(
 	return true;
 }
 
+bool ApplyTownDefinitions(
+	const std::vector<LiveTownDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	bool has_world = false;
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] != nullptr) {
+			has_world = true;
+			break;
+		}
+	}
+	if (!has_world) {
+		if (error != nullptr) {
+			*error = "live world table is not loaded";
+		}
+		return false;
+	}
+
+	std::unordered_map<std::string, bool> replaced;
+	for (const LiveTownDefinition &definition : definitions) {
+		std::string reason;
+		if (definition.name.empty() || definition.name.size() > 64) {
+			reason = "town name must be 1..64 bytes";
+		} else if (definition.name.find('\0') != std::string::npos) {
+			reason = "town name must not contain NUL";
+		} else if (definition.x < 0 || definition.y < 0) {
+			reason = "town position must be non-negative";
+		}
+		if (!reason.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		if (replaced.find(definition.name) != replaced.end()) {
+			if (warnings != nullptr) {
+				warnings->push_back("duplicate live town replacement: " + definition.name);
+			}
+			continue;
+		}
+
+		uvsTarget *target = nullptr;
+		uvsWorld *owner = nullptr;
+		for (int index = 0; index < WORLD_MAX && target == nullptr; ++index) {
+			uvsWorld *world = WorldTable[index];
+			if (world == nullptr) {
+				continue;
+			}
+			for (int escave = 0; escave < world->escTmax && target == nullptr; ++escave) {
+				uvsEscave *candidate = world->escT != nullptr ? world->escT[escave] : nullptr;
+				if (candidate != nullptr && candidate->name != nullptr &&
+					definition.name == candidate->name) {
+					target = candidate;
+					owner = world;
+				}
+			}
+			for (int spot = 0; spot < world->sptTmax && target == nullptr; ++spot) {
+				uvsSpot *candidate = world->sptT != nullptr ? world->sptT[spot] : nullptr;
+				if (candidate != nullptr && candidate->name != nullptr &&
+					definition.name == candidate->name) {
+					target = candidate;
+					owner = world;
+				}
+			}
+		}
+		if (target == nullptr || owner == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back("unknown live town: " + definition.name);
+			}
+			continue;
+		}
+		if (definition.x >= owner->x_size || definition.y >= owner->y_size) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					"town position is outside world " + definition.name
+				);
+			}
+			continue;
+		}
+
+		target->pos_x = definition.x;
+		target->pos_y = definition.y;
+		replaced[definition.name] = true;
+	}
+	return true;
+}
+
 } // namespace vangers::uvs

@@ -106,9 +106,10 @@ uvsMechosType **uvsMechosTable = MakeMechTable(4);
 int MAX_MECHOS_TYPE = 4;
 uvsWorld *WorldTable[WORLD_MAX] = {};
 
-// The real destructor lives in univang.cpp, which this table-level test does
-// not link. The fake worlds are intentionally leaked for the test process.
+// The real destructors live in univang.cpp, which this table-level test does
+// not link. The fake objects are intentionally leaked for the test process.
 uvsWorld::~uvsWorld(void) {}
+uvsSpot::~uvsSpot(void) {}
 int MAX_MECHOS_MAIN = 2;
 int MAX_MECHOS_RAFFA = 1;
 int MAX_MECHOS_CONSTRACTOR = 1;
@@ -116,9 +117,11 @@ int MAX_MECHOS_CONSTRACTOR = 1;
 int main() {
 	using vangers::uvs::AppendItemDefinitions;
 	using vangers::uvs::AppendMechDefinitions;
+	using vangers::uvs::ApplyTownDefinitions;
 	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
 	using vangers::uvs::LiveMechDefinition;
+	using vangers::uvs::LiveTownDefinition;
 	using vangers::uvs::LiveWorldDefinition;
 
 	uvsItemTable[0] = MakeItem("BASE_GOODS", UVS_ITEM_STATUS::GOODS);
@@ -235,6 +238,53 @@ int main() {
 	error.clear();
 	Check(!ApplyWorldDefinitions(worlds, nullptr, &error), "missing world table fails");
 	Check(!error.empty(), "missing world table reports an error");
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		WorldTable[index] = saved_worlds[index];
+	}
+
+	// Town replacements reposition existing escaves/spots in linked arrays.
+	uvsSpot *town = new uvsSpot;
+	town->name = new char[std::strlen("BASE_TOWN") + 1];
+	std::strcpy(town->name, "BASE_TOWN");
+	town->Pworld = WorldTable[0];
+	town->pos_x = 3;
+	town->pos_y = 4;
+	WorldTable[0]->sptTmax = 1;
+	WorldTable[0]->sptT = new uvsSpot *[1];
+	WorldTable[0]->sptT[0] = town;
+
+	std::vector<std::string> town_warnings;
+	std::vector<LiveTownDefinition> towns{
+		{"BASE_TOWN", 100, 200},
+		{"MISSING_TOWN", 1, 1},
+		{"BASE_TOWN", 300, 400},
+	};
+	error.clear();
+	Check(ApplyTownDefinitions(towns, &town_warnings, &error), "apply valid towns", error);
+	Check(town_warnings.size() == 2, "unknown and duplicate towns are skipped");
+	Check(
+		town->pos_x == 100 && town->pos_y == 200,
+		"town replacement patches the existing spot"
+	);
+
+	town_warnings.clear();
+	towns = {{"BASE_TOWN", 5000, 1}};
+	error.clear();
+	Check(ApplyTownDefinitions(towns, &town_warnings, &error), "out-of-bounds town is reported");
+	Check(town_warnings.size() == 1, "out-of-bounds town is skipped");
+	Check(town->pos_x == 100 && town->pos_y == 200, "out-of-bounds town is unchanged");
+
+	town_warnings.clear();
+	Check(ApplyTownDefinitions({}, &town_warnings, &error), "empty town batch succeeds");
+	Check(town_warnings.empty(), "empty town batch produces no warnings");
+
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		saved_worlds[index] = WorldTable[index];
+		WorldTable[index] = nullptr;
+	}
+	error.clear();
+	Check(!ApplyTownDefinitions(towns, nullptr, &error), "missing town world table fails");
+	Check(!error.empty(), "missing town world table reports an error");
 	for (int index = 0; index < WORLD_MAX; ++index) {
 		WorldTable[index] = saved_worlds[index];
 	}
