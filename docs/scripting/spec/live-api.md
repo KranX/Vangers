@@ -398,16 +398,21 @@ local ok, err = vangers.game.command.spawn_object(type, x, y, z)
 local ok, err = vangers.game.command.despawn_object(id)
 local ok, err = vangers.game.command.spawn_effect(type, x, y, z)
 local ok, err = vangers.game.command.despawn_effect(id)
+local ok, err = vangers.game.command.spawn_scripted(category, type, x, y, z)
+local ok, err = vangers.game.command.despawn_scripted(category, id)
 ```
 
 The spawn/despawn commands do not take an actor id; they are applied by the
 live scripted runtimes after the type registry is sealed and the behavior
 module is registered. `spawn_object`/`despawn_object` use the object store and
 require `object.spawn`; `spawn_effect`/`despawn_effect` use the effect store and
-require `effect.spawn`. A scripted effect also plays its `[[effects]]`
-`effect_id` particle at the spawn position when a live effect sink is present.
-Scripted effects are transient and are not yet included in the saved live state.
-The next command result carries `id` for a successful spawn.
+require `effect.spawn`. `spawn_scripted`/`despawn_scripted` take a category of
+`sensor`, `engine`, `bullet` or `device` and use the same `object.spawn`
+capability. A scripted effect also plays its `[[effects]]` `effect_id` particle
+at the spawn position when a live effect sink is present. Scripted effects are
+transient and are not included in the saved live state; object/sensor/engine/
+bullet/device stores are saved in the type-aware live state. The next command
+result carries `id` for a successful spawn.
 
 All return either:
 

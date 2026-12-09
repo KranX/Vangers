@@ -279,7 +279,7 @@ bool ScriptedObjectStore::Load(std::string_view blob, std::string *error) {
 		}
 		if (registry_ != nullptr &&
 			(!registry_->IsSealed() ||
-			 registry_->Find(TypeCategory::Object, fields[1]) == nullptr)) {
+			 registry_->Find(category_, fields[1]) == nullptr)) {
 			if (error != nullptr) {
 				*error = "unknown scripted object type: " + fields[1];
 			}

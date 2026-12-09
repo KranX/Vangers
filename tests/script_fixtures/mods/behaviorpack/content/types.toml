@@ -7,6 +7,22 @@ name = "behaviorpack:spark"
 effect_id = 6
 behavior = "behaviors/test_behavior"
 
+[[sensors]]
+name = "behaviorpack:sensor"
+behavior = "behaviors/test_behavior"
+
+[[engines]]
+name = "behaviorpack:engine"
+behavior = "behaviors/test_behavior"
+
+[[bullets]]
+name = "behaviorpack:bullet"
+behavior = "behaviors/test_behavior"
+
+[[devices]]
+name = "behaviorpack:device"
+behavior = "behaviors/test_behavior"
+
 [[messages]]
 name = "behaviorpack:warning"
 type = 7

@@ -53,6 +53,8 @@ enum class LiveCommandType {
 	DespawnObject,
 	SpawnEffect,
 	DespawnEffect,
+	SpawnScripted,
+	DespawnScripted,
 };
 
 struct LiveCommand {
@@ -60,6 +62,7 @@ struct LiveCommand {
 	std::uint32_t actor_id = 0;
 	std::string item;
 	std::string mech;
+	std::string category;
 	int count = 0;
 	int x = 0;
 	int y = 0;
@@ -289,6 +292,9 @@ class LiveScriptSession {
 	ScriptedObjectRuntime *ScriptedEffects() noexcept {
 		return scripted_effects_.get();
 	}
+	// Null when the category has no scripted runtime or the registry is not
+	// sealed. Categories: Object, Effect, Sensor, Engine, Bullet, Device.
+	ScriptedObjectRuntime *ScriptedRuntime(TypeCategory category) noexcept;
 	const std::string &LastScriptedError() const noexcept {
 		return last_scripted_error_;
 	}
@@ -364,6 +370,10 @@ class LiveScriptSession {
 	std::unique_ptr<ScriptHost> host_;
 	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
 	std::unique_ptr<ScriptedObjectRuntime> scripted_effects_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_sensors_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_engines_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_bullets_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_devices_;
 	std::unique_ptr<TabutaskHost> tabutask_;
 	std::vector<TabutaskState> tabutasks_;
 	std::vector<int> completed_tabutasks_;

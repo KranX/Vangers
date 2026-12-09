@@ -1390,5 +1390,79 @@ int main() {
 		);
 	}
 	types_session.Shutdown();
+
+	LiveScriptSession multi_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	multi_session.SetExtTypesEnabled(true);
+	Check(multi_session.Initialize(&error), "initialize multi-runtime session", error);
+	Check(
+		multi_session.Engine().LoadString(
+			"assert(vangers.game.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, 3))\n"
+			"assert(vangers.game.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, 6))\n"
+			"assert(vangers.game.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, 9))\n"
+			"assert(vangers.game.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, 12))\n",
+			"multi-runtime spawn commands",
+			&error
+		),
+		"queue multi-runtime spawns",
+		error
+	);
+	Check(multi_session.Tick(1, &error), "multi-runtime spawn tick", error);
+	const TypeCategory categories[] = {
+		TypeCategory::Sensor,
+		TypeCategory::Engine,
+		TypeCategory::Bullet,
+		TypeCategory::Device,
+	};
+	for (TypeCategory category : categories) {
+		ScriptedObjectRuntime *runtime = multi_session.ScriptedRuntime(category);
+		Check(runtime != nullptr, "multi-runtime category exists");
+		Check(
+			runtime != nullptr && runtime->Objects().Count() == 1,
+			"multi-runtime object spawned"
+		);
+	}
+	std::string multi_state;
+	Check(
+		multi_session.SaveScriptState(&multi_state, &error),
+		"save multi-runtime state",
+		error
+	);
+	LiveScriptSession multi_restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	multi_restored.SetExtTypesEnabled(true);
+	Check(
+		multi_restored.Initialize(&error),
+		"initialize restored multi-runtime session",
+		error
+	);
+	Check(
+		multi_restored.LoadScriptState(multi_state, &error),
+		"load multi-runtime state",
+		error
+	);
+	for (TypeCategory category : categories) {
+		ScriptedObjectRuntime *runtime = multi_restored.ScriptedRuntime(category);
+		Check(
+			runtime != nullptr && runtime->Objects().Count() == 1,
+			"multi-runtime object restored"
+		);
+	}
+	Check(
+		multi_restored.Engine().LoadString(
+			"assert(vangers.game.command.despawn_scripted('sensor', 1))",
+			"multi-runtime despawn command",
+			&error
+		),
+		"queue multi-runtime despawn",
+		error
+	);
+	Check(multi_restored.Tick(2, &error), "multi-runtime despawn tick", error);
+	Check(
+		multi_restored.ScriptedRuntime(TypeCategory::Sensor) != nullptr &&
+			multi_restored.ScriptedRuntime(TypeCategory::Sensor)->Objects().Count() == 0,
+		"multi-runtime object despawned"
+	);
+	multi_restored.Shutdown();
+	multi_session.Shutdown();
+
 	return failures == 0 ? 0 : 1;
 }

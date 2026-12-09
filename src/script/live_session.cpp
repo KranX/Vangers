@@ -39,6 +39,16 @@ using core::VangerEventTimer;
 
 namespace {
 
+constexpr TypeCategory kScriptedCategories[] = {
+	TypeCategory::Object,
+	TypeCategory::Sensor,
+	TypeCategory::Engine,
+	TypeCategory::Bullet,
+	TypeCategory::Device,
+};
+constexpr std::size_t kScriptedCategoryCount =
+	sizeof(kScriptedCategories) / sizeof(kScriptedCategories[0]);
+
 void AppendU32(std::string &data, std::uint32_t value) {
 	for (int i = 0; i < 4; ++i) {
 		data.push_back(static_cast<char>((value >> (8 * i)) & 0xFFu));
@@ -221,6 +231,37 @@ bool ReadShop(std::string_view data, std::size_t *offset, LiveShop *shop) {
 
 LiveScriptSession *SessionFromUpvalue(lua_State *L) {
 	return static_cast<LiveScriptSession *>(lua_touserdata(L, lua_upvalueindex(1)));
+}
+
+bool ParseScriptedCategory(std::string_view name, TypeCategory *category) {
+	if (category == nullptr) {
+		return false;
+	}
+	if (name == "object") {
+		*category = TypeCategory::Object;
+		return true;
+	}
+	if (name == "effect") {
+		*category = TypeCategory::Effect;
+		return true;
+	}
+	if (name == "sensor") {
+		*category = TypeCategory::Sensor;
+		return true;
+	}
+	if (name == "engine") {
+		*category = TypeCategory::Engine;
+		return true;
+	}
+	if (name == "bullet") {
+		*category = TypeCategory::Bullet;
+		return true;
+	}
+	if (name == "device") {
+		*category = TypeCategory::Device;
+		return true;
+	}
+	return false;
 }
 
 void PushActorTable(lua_State *L, const core::ActorState &actor) {
@@ -901,6 +942,54 @@ int LuaGameCommandDespawnEffect(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
+int LuaGameCommandSpawnScripted(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	std::size_t category_length = 0;
+	const char *category = luaL_checklstring(L, 1, &category_length);
+	std::size_t type_length = 0;
+	const char *type = luaL_checklstring(L, 2, &type_length);
+	const lua_Integer x = luaL_checkinteger(L, 3);
+	const lua_Integer y = luaL_checkinteger(L, 4);
+	const lua_Integer z = lua_gettop(L) >= 5 ? luaL_checkinteger(L, 5) : 0;
+	LiveCommand command;
+	command.type = LiveCommandType::SpawnScripted;
+	command.category.assign(category, category_length);
+	command.target.assign(type, type_length);
+	command.x = static_cast<int>(x);
+	command.y = static_cast<int>(y);
+	command.z = static_cast<int>(z);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
+int LuaGameCommandDespawnScripted(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	std::size_t category_length = 0;
+	const char *category = luaL_checklstring(L, 1, &category_length);
+	const lua_Integer id = luaL_checkinteger(L, 2);
+	if (id <= 0 || id > 0x7fffffffLL) {
+		return PushCommandResult(L, false, "invalid scripted id");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::DespawnScripted;
+	command.category.assign(category, category_length);
+	command.count = static_cast<int>(id);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
 int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.game is unavailable");
@@ -1055,6 +1144,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "spawn_effect";
 	case LiveCommandType::DespawnEffect:
 		return "despawn_effect";
+	case LiveCommandType::SpawnScripted:
+		return "spawn_scripted";
+	case LiveCommandType::DespawnScripted:
+		return "despawn_scripted";
 	}
 	return "unknown";
 }
@@ -1089,6 +1182,10 @@ int LuaGameCommandResults(lua_State *L) {
 			L, result.command.target.data(), result.command.target.size()
 		);
 		lua_setfield(L, -2, "target");
+		lua_pushlstring(
+			L, result.command.category.data(), result.command.category.size()
+		);
+		lua_setfield(L, -2, "category");
 		lua_pushboolean(L, result.applied ? 1 : 0);
 		lua_setfield(L, -2, "applied");
 		lua_pushlstring(L, result.error.data(), result.error.size());
@@ -1284,6 +1381,7 @@ void HashCommandResult(core::StateHasher &hash, const LiveCommandResult &result)
 	hash.AddInt(result.command.x);
 	hash.AddInt(result.command.y);
 	hash.AddString(result.command.target);
+	hash.AddString(result.command.category);
 	hash.AddBool(result.applied);
 	hash.AddString(result.error);
 }
@@ -1458,6 +1556,8 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 		return "resources";
 	case LiveCommandType::SpawnObject:
 	case LiveCommandType::DespawnObject:
+	case LiveCommandType::SpawnScripted:
+	case LiveCommandType::DespawnScripted:
 		return "objects";
 	case LiveCommandType::SpawnEffect:
 	case LiveCommandType::DespawnEffect:
@@ -2168,26 +2268,27 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		}
 	}
 	if (data_.Types().IsSealed()) {
-		scripted_runtime_ =
-			std::make_unique<ScriptedObjectRuntime>(engine_, *host_, data_);
-		std::string scripted_error;
-		if (!scripted_runtime_->Initialize(&scripted_error)) {
-			// A missing or broken behavior module must not stop the game.
-			last_scripted_error_ = scripted_error;
-			scripted_runtime_.reset();
-		}
-		scripted_effects_ =
-			std::make_unique<ScriptedObjectRuntime>(
+		auto create_runtime = [&](TypeCategory category,
+								  std::unique_ptr<ScriptedObjectRuntime> *target) {
+			*target = std::make_unique<ScriptedObjectRuntime>(
 				engine_,
 				*host_,
 				data_,
-				TypeCategory::Effect
+				category
 			);
-		std::string effect_error;
-		if (!scripted_effects_->Initialize(&effect_error)) {
-			last_scripted_error_ = effect_error;
-			scripted_effects_.reset();
-		}
+			std::string runtime_error;
+			if (!(*target)->Initialize(&runtime_error)) {
+				// A missing or broken behavior module must not stop the game.
+				last_scripted_error_ = runtime_error;
+				target->reset();
+			}
+		};
+		create_runtime(TypeCategory::Object, &scripted_runtime_);
+		create_runtime(TypeCategory::Effect, &scripted_effects_);
+		create_runtime(TypeCategory::Sensor, &scripted_sensors_);
+		create_runtime(TypeCategory::Engine, &scripted_engines_);
+		create_runtime(TypeCategory::Bullet, &scripted_bullets_);
+		create_runtime(TypeCategory::Device, &scripted_devices_);
 	}
 	if (!InstallDecisions()) {
 		modules_.clear();
@@ -2231,6 +2332,10 @@ void LiveScriptSession::Shutdown() {
 	audio_sink_ = nullptr;
 	scripted_runtime_.reset();
 	scripted_effects_.reset();
+	scripted_sensors_.reset();
+	scripted_engines_.reset();
+	scripted_bullets_.reset();
+	scripted_devices_.reset();
 	tabutasks_.clear();
 	completed_tabutasks_.clear();
 	tabutask_failures_ = 0;
@@ -2248,6 +2353,25 @@ void LiveScriptSession::Shutdown() {
 
 bool LiveScriptSession::IsInitialized() const noexcept {
 	return initialized_;
+}
+
+ScriptedObjectRuntime *LiveScriptSession::ScriptedRuntime(TypeCategory category) noexcept {
+	switch (category) {
+	case TypeCategory::Object:
+		return scripted_runtime_.get();
+	case TypeCategory::Effect:
+		return scripted_effects_.get();
+	case TypeCategory::Sensor:
+		return scripted_sensors_.get();
+	case TypeCategory::Engine:
+		return scripted_engines_.get();
+	case TypeCategory::Bullet:
+		return scripted_bullets_.get();
+	case TypeCategory::Device:
+		return scripted_devices_.get();
+	default:
+		return nullptr;
+	}
 }
 
 bool LiveScriptSession::SetActors(std::vector<core::ActorState> actors, std::string *error) {
@@ -2320,6 +2444,19 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 			last_scripted_error_ = std::move(scripted_error);
 		}
 	}
+	auto tick_runtime = [&](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+		if (runtime == nullptr) {
+			return;
+		}
+		std::string scripted_error;
+		if (!runtime->Tick(tick, &scripted_error)) {
+			last_scripted_error_ = std::move(scripted_error);
+		}
+	};
+	tick_runtime(scripted_sensors_);
+	tick_runtime(scripted_engines_);
+	tick_runtime(scripted_bullets_);
+	tick_runtime(scripted_devices_);
 	DrainIntents();
 	return ApplyCommands(error);
 }
@@ -2516,6 +2653,27 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 		AppendU32(*data, static_cast<std::uint32_t>(scripted.size()));
 		data->append(scripted);
 	}
+	// Newer saves also carry every scripted category. Older loaders ignore the
+	// section; newer loaders accept the object-only shape.
+	bool has_scripted_runtime = false;
+	for (TypeCategory category : kScriptedCategories) {
+		ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+		if (runtime != nullptr && runtime->Objects().Count() > 0) {
+			has_scripted_runtime = true;
+			break;
+		}
+	}
+	if (has_scripted_runtime) {
+		std::string multi = "VSM1";
+		AppendU32(multi, static_cast<std::uint32_t>(kScriptedCategoryCount));
+		for (TypeCategory category : kScriptedCategories) {
+			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+			const std::string state = runtime != nullptr ? runtime->Save() : std::string();
+			AppendU32(multi, static_cast<std::uint32_t>(state.size()));
+			multi.append(state);
+		}
+		data->append(multi);
+	}
 	// Type-aware saves carry a trailing header so a later load can reject a
 	// different catalog or content-pack set before applying state. Base saves
 	// with --ext-types=off keep the legacy byte shape.
@@ -2680,7 +2838,8 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 	}
 	std::string_view scripted_objects;
-	if (offset < data.size() && data.substr(offset, 4) != "VSH1") {
+	if (offset < data.size() && data.substr(offset, 4) != "VSH1" &&
+		data.substr(offset, 4) != "VSM1") {
 		std::uint32_t scripted_size = 0;
 		if (!ReadU32(data, &offset, &scripted_size) ||
 			scripted_size > data.size() - offset) {
@@ -2691,6 +2850,29 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 		scripted_objects = data.substr(offset, scripted_size);
 		offset += scripted_size;
+	}
+	std::vector<std::string_view> multi_scripted;
+	if (offset < data.size() && data.substr(offset, 4) == "VSM1") {
+		offset += 4;
+		std::uint32_t count = 0;
+		if (!ReadU32(data, &offset, &count) || count > 16) {
+			if (error != nullptr) {
+				*error = "live scripted category state is invalid";
+			}
+			return false;
+		}
+		multi_scripted.reserve(count);
+		for (std::uint32_t index = 0; index < count; ++index) {
+			std::uint32_t size = 0;
+			if (!ReadU32(data, &offset, &size) || size > data.size() - offset) {
+				if (error != nullptr) {
+					*error = "live scripted category state is truncated";
+				}
+				return false;
+			}
+			multi_scripted.push_back(data.substr(offset, size));
+			offset += size;
+		}
 	}
 	if (!parse_save_header()) {
 		return false;
@@ -2727,7 +2909,18 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 	}
 	shop_ = std::move(saved_shop);
 	if (!scripted_objects.empty() && scripted_runtime_ != nullptr) {
-		return scripted_runtime_->Load(scripted_objects, error);
+		if (!scripted_runtime_->Load(scripted_objects, error)) {
+			return false;
+		}
+	}
+	for (std::size_t index = 0; index < multi_scripted.size(); ++index) {
+		if (multi_scripted[index].empty() || index >= kScriptedCategoryCount) {
+			continue;
+		}
+		ScriptedObjectRuntime *runtime = ScriptedRuntime(kScriptedCategories[index]);
+		if (runtime != nullptr && !runtime->Load(multi_scripted[index], error)) {
+			return false;
+		}
 	}
 	return true;
 }
@@ -2759,7 +2952,9 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		command.type != LiveCommandType::SpawnObject &&
 		command.type != LiveCommandType::DespawnObject &&
 		command.type != LiveCommandType::SpawnEffect &&
-		command.type != LiveCommandType::DespawnEffect) {
+		command.type != LiveCommandType::DespawnEffect &&
+		command.type != LiveCommandType::SpawnScripted &&
+		command.type != LiveCommandType::DespawnScripted) {
 		if (error != nullptr) {
 			*error = "unknown live actor id";
 		}
@@ -2877,6 +3072,47 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			return false;
 		}
 		break;
+	case LiveCommandType::SpawnScripted: {
+		TypeCategory category;
+		if (!ParseScriptedCategory(command.category, &category) ||
+			category == TypeCategory::Object || category == TypeCategory::Effect) {
+			if (error != nullptr) {
+				*error = "scripted category must be sensor, engine, bullet or device";
+			}
+			return false;
+		}
+		if (command.target.empty() || command.target.size() > 96) {
+			if (error != nullptr) {
+				*error = "invalid scripted type";
+			}
+			return false;
+		}
+		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
+			command.y > 1000000 || command.z < -1000000 || command.z > 1000000) {
+			if (error != nullptr) {
+				*error = "scripted coordinates are out of range";
+			}
+			return false;
+		}
+		break;
+	}
+	case LiveCommandType::DespawnScripted: {
+		TypeCategory category;
+		if (!ParseScriptedCategory(command.category, &category) ||
+			category == TypeCategory::Object || category == TypeCategory::Effect) {
+			if (error != nullptr) {
+				*error = "scripted category must be sensor, engine, bullet or device";
+			}
+			return false;
+		}
+		if (command.count <= 0) {
+			if (error != nullptr) {
+				*error = "invalid scripted id";
+			}
+			return false;
+		}
+		break;
+	}
 	case LiveCommandType::EnterTown:
 	case LiveCommandType::Travel:
 	case LiveCommandType::UniverseEnterTown:
@@ -2984,21 +3220,28 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 			command.type == LiveCommandType::SpawnObject ||
 			command.type == LiveCommandType::DespawnObject ||
 			command.type == LiveCommandType::SpawnEffect ||
-			command.type == LiveCommandType::DespawnEffect
+			command.type == LiveCommandType::DespawnEffect ||
+			command.type == LiveCommandType::SpawnScripted ||
+			command.type == LiveCommandType::DespawnScripted
 		) {
 			const bool effect = command.type == LiveCommandType::SpawnEffect ||
 				command.type == LiveCommandType::DespawnEffect;
-			ScriptedObjectRuntime *runtime =
-				effect ? scripted_effects_.get() : scripted_runtime_.get();
+			const bool generic = command.type == LiveCommandType::SpawnScripted ||
+				command.type == LiveCommandType::DespawnScripted;
+			TypeCategory category = effect ? TypeCategory::Effect : TypeCategory::Object;
+			if (generic) {
+				ParseScriptedCategory(command.category, &category);
+			}
+			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
 			if (runtime == nullptr) {
-				result.error = effect ? "scripted effect runtime is unavailable"
-									  : "scripted object runtime is unavailable";
+				result.error = generic ? "scripted runtime is unavailable"
+									   : (effect ? "scripted effect runtime is unavailable"
+												 : "scripted object runtime is unavailable");
 			} else if (
 				command.type == LiveCommandType::SpawnObject ||
-				command.type == LiveCommandType::SpawnEffect
+				command.type == LiveCommandType::SpawnEffect ||
+				command.type == LiveCommandType::SpawnScripted
 			) {
-				const TypeCategory category =
-					effect ? TypeCategory::Effect : TypeCategory::Object;
 				const char *capability = effect ? "effect.spawn" : "object.spawn";
 				const TypeRecord *record = data_.Types().Find(category, command.target);
 				if (record != nullptr && record->source_mod != "base" &&
@@ -3073,6 +3316,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		fields.push_back({"y", EventFieldType::Integer, {}, result.command.y});
 		fields.push_back({"z", EventFieldType::Integer, {}, result.command.z});
 		fields.push_back({"slot", EventFieldType::Integer, {}, result.command.slot});
+		fields.push_back({"category", EventFieldType::String, result.command.category});
 		fields.push_back({"target", EventFieldType::String, result.command.target});
 		fields.push_back({"applied", EventFieldType::Boolean, {}, 0, result.applied});
 		if (result.has_object_id) {
@@ -3273,6 +3517,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandDespawnEffect, 1);
 	lua_setfield(L, -2, "despawn_effect");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandSpawnScripted, 1);
+	lua_setfield(L, -2, "spawn_scripted");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandDespawnScripted, 1);
+	lua_setfield(L, -2, "despawn_scripted");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandEnterTown, 1);

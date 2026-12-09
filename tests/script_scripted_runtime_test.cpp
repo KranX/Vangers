@@ -45,6 +45,12 @@ int main() {
 	record.source_mod = "example";
 	record.behavior = "behaviors/test_behavior";
 	Check(data.RegisterType(record, &error), "register runtime type", error);
+	TypeRecord sensor_record;
+	sensor_record.category = TypeCategory::Sensor;
+	sensor_record.name = "example:sensor/runtime";
+	sensor_record.source_mod = "example";
+	sensor_record.behavior = "behaviors/test_behavior";
+	Check(data.RegisterType(sensor_record, &error), "register sensor type", error);
 	Check(data.SealTypes(&error), "seal runtime types", error);
 
 	ScriptedObjectRuntime runtime(engine, host, data);
@@ -64,6 +70,28 @@ int main() {
 	Check(restored.Objects().Get(id) != nullptr, "restored runtime object");
 	Check(restored.Save() == snapshot, "restored runtime round-trip");
 	Check(restored.Despawn(id, &error), "despawn runtime object", error);
+
+	ScriptedObjectRuntime sensors(engine, host, data, TypeCategory::Sensor);
+	Check(sensors.Initialize(&error), "initialize sensor runtime", error);
+	const std::uint32_t sensor_id =
+		sensors.Spawn("example:sensor/runtime", "Sensor", 1, 2, 3, &error);
+	Check(sensor_id == 1, "sensor spawn id", error);
+	const std::string sensor_snapshot = sensors.Save();
+	ScriptedObjectRuntime sensors_restored(engine, host, data, TypeCategory::Sensor);
+	Check(
+		sensors_restored.Initialize(&error),
+		"initialize restored sensor runtime",
+		error
+	);
+	Check(
+		sensors_restored.Load(sensor_snapshot, &error),
+		"restore sensor snapshot",
+		error
+	);
+	Check(
+		sensors_restored.Objects().Count() == 1,
+		"sensor snapshot round-trip"
+	);
 
 	// An unsealed catalog must not initialize the factory.
 	GameData unsealed;
