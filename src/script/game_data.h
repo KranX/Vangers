@@ -291,6 +291,14 @@ class GameData {
 	const TownDefinition *FindTown(std::string_view name) const;
 	const PassageDefinition *FindPassage(std::string_view from, std::string_view to) const;
 	const PriceDefinition *FindPrice(std::string_view town, std::string_view item) const;
+	// Breadth-first route over the passage graph. Returns the world names from
+	// `from` to `to` (inclusive), or an empty vector when no route exists.
+	std::vector<std::string> FindWorldRoute(
+		std::string_view from,
+		std::string_view to
+	) const;
+	// First escave in a world, used as the world/compass main town.
+	const TownDefinition *FindMainTown(std::string_view world) const;
 
   private:
 	bool LoadItems(const std::string &path, std::string *error);

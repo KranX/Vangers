@@ -563,6 +563,107 @@ int LuaGameStateHash(lua_State *L) {
 	return 1;
 }
 
+int LuaWorldsList(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.worlds is unavailable");
+	}
+	const std::vector<WorldDefinition> &worlds = session->Data().Worlds();
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const WorldDefinition &world : worlds) {
+		lua_newtable(L);
+		lua_pushlstring(L, world.name.data(), world.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushinteger(L, world.x_power);
+		lua_setfield(L, -2, "x_power");
+		lua_pushinteger(L, world.y_power);
+		lua_setfield(L, -2, "y_power");
+		const TownDefinition *main_town = session->Data().FindMainTown(world.name);
+		if (main_town != nullptr) {
+			lua_pushlstring(L, main_town->name.data(), main_town->name.size());
+			lua_setfield(L, -2, "main_town");
+		}
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaWorldsPassages(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.worlds is unavailable");
+	}
+	const char *from = luaL_optstring(L, 1, nullptr);
+	std::vector<PassageDefinition> passages = session->Data().Passages();
+	for (const auto &entry : session->Data().ModPassages()) {
+		passages.push_back(entry);
+	}
+	std::sort(
+		passages.begin(),
+		passages.end(),
+		[](const PassageDefinition &left, const PassageDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const PassageDefinition &passage : passages) {
+		if (from != nullptr && passage.from_world != from) {
+			continue;
+		}
+		lua_newtable(L);
+		lua_pushlstring(L, passage.name.data(), passage.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushlstring(L, passage.from_world.data(), passage.from_world.size());
+		lua_setfield(L, -2, "from");
+		lua_pushlstring(L, passage.to_world.data(), passage.to_world.size());
+		lua_setfield(L, -2, "to");
+		lua_pushinteger(L, passage.x);
+		lua_setfield(L, -2, "x");
+		lua_pushinteger(L, passage.y);
+		lua_setfield(L, -2, "y");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaWorldsRoute(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.worlds is unavailable");
+	}
+	const char *from = luaL_checkstring(L, 1);
+	const char *to = luaL_checkstring(L, 2);
+	const std::vector<std::string> route =
+		session->Data().FindWorldRoute(from, to);
+	if (route.empty()) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_newtable(L);
+	for (std::size_t index = 0; index < route.size(); ++index) {
+		lua_pushlstring(L, route[index].data(), route[index].size());
+		lua_seti(L, -2, static_cast<lua_Integer>(index + 1));
+	}
+	return 1;
+}
+
+int LuaWorldsMainTown(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.worlds is unavailable");
+	}
+	const char *world = luaL_checkstring(L, 1);
+	const TownDefinition *town = session->Data().FindMainTown(world);
+	if (town == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_pushlstring(L, town->name.data(), town->name.size());
+	return 1;
+}
+
 int PushCommandResult(lua_State *L, bool ok, const std::string &error) {
 	lua_pushboolean(L, ok ? 1 : 0);
 	if (ok) {
@@ -3597,6 +3698,24 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "command");
 
 	lua_setfield(L, -2, "game");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaWorldsList, 1);
+	lua_setfield(L, -2, "list");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaWorldsPassages, 1);
+	lua_setfield(L, -2, "passages");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaWorldsRoute, 1);
+	lua_setfield(L, -2, "route");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaWorldsMainTown, 1);
+	lua_setfield(L, -2, "main_town");
+	lua_setfield(L, -2, "worlds");
 
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);

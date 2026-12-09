@@ -535,6 +535,24 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_types COMMAND script_types_test)
 
+ADD_EXECUTABLE(script_full_game_catalog_test
+script_full_game_catalog_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(script_full_game_catalog_test PRIVATE
+${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_COMPILE_DEFINITIONS(script_full_game_catalog_test PRIVATE
+TEST_FULL_GAME_DIR="${PROJECT_SOURCE_DIR}/vangers/bin"
+)
+
+TARGET_LINK_LIBRARIES(script_full_game_catalog_test PRIVATE
+vangers_script
+)
+
+ADD_TEST(NAME script_full_game_catalog COMMAND script_full_game_catalog_test)
+
 ADD_EXECUTABLE(script_behavior_test
 	script_behavior_test.cpp
 )

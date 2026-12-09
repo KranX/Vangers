@@ -1173,6 +1173,30 @@ int main() {
 			),
 			"unknown custom tabutask work is rejected"
 		);
+		Check(
+			types_session.Engine().LoadString(
+				"local worlds = vangers.worlds.list()\n"
+				"assert(#worlds == 2, #worlds)\n"
+				"assert(worlds[1].name == 'TestWorld', worlds[1].name)\n"
+				"assert(worlds[2].name == 'Second', worlds[2].name)\n"
+				"assert(worlds[1].main_town == 'TestTown', worlds[1].main_town)\n"
+				"assert(vangers.worlds.main_town('Second') == nil)\n"
+				"local route = vangers.worlds.route('TestWorld', 'Second')\n"
+				"assert(#route == 2 and route[1] == 'TestWorld' and route[2] == 'Second')\n"
+				"assert(vangers.worlds.route('TestWorld', 'Missing') == nil)\n"
+				"local passages = vangers.worlds.passages('TestWorld')\n"
+				"assert(#passages >= 2, #passages)\n"
+				"local found_loop = false\n"
+				"for _, passage in ipairs(passages) do\n"
+				"  if passage.name == 'behaviorpack:loop' then found_loop = true end\n"
+				"end\n"
+				"assert(found_loop, 'pack passage is listed')",
+				"world graph",
+				&error
+			),
+			"world graph is exposed to Lua",
+			error
+		);
 		const std::vector<vangers::script::WorldDefinition> pack_worlds =
 			types_session.Data().ModWorlds();
 		Check(

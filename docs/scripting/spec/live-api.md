@@ -230,7 +230,24 @@ gameplay input, and is stable for identical states on every platform. It walks
 all actors and serializes `vangers.save`, so call it at checkpoints rather than
 from every `entity.tick`.
 
-### 3.2 Fields
+### 3.2 World graph
+
+`vangers.worlds` is a read-only view of the validated base/pack world catalog:
+
+- `vangers.worlds.list()` returns a 1-based array of `{name, x_power, y_power,
+  main_town?}` in catalog order. `main_town` is the first escave in that world.
+- `vangers.worlds.main_town(world)` returns the town name or `nil`.
+- `vangers.worlds.passages(from?)` returns `{name, from, to, x, y}` rows sorted
+  by name; `from` filters by source world.
+- `vangers.worlds.route(from, to)` runs a deterministic breadth-first search
+  over the passage graph and returns the world-name path, or `nil` when the
+  worlds are unknown or disconnected.
+
+The graph is derived from `worlds.prm`, `passages.prm` and the validated pack
+replacements/additions. It does not mutate `WorldTable`, the legacy compass or
+the save format.
+
+### 3.3 Fields
 
 ```lua
 local actor = vangers.game.actors()[1] -- or vangers.game.get(id)

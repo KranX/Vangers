@@ -9,6 +9,7 @@
 #include <cctype>
 #include <charconv>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -3943,6 +3944,88 @@ const PassageDefinition *GameData::FindPassage(std::string_view from, std::strin
 		const PassageDefinition &passage = entry.second;
 		if (passage.from_world == from && passage.to_world == to) {
 			return &passage;
+		}
+	}
+	return nullptr;
+}
+
+std::vector<std::string> GameData::FindWorldRoute(
+	std::string_view from,
+	std::string_view to
+) const {
+	std::vector<std::string> route;
+	if (FindWorld(from) == nullptr || FindWorld(to) == nullptr) {
+		return route;
+	}
+	const std::string start(from);
+	const std::string goal(to);
+	if (start == goal) {
+		route.push_back(start);
+		return route;
+	}
+	std::unordered_map<std::string, std::vector<std::string>> graph;
+	auto add_edge = [&graph](const std::string &left, const std::string &right) {
+		graph[left].push_back(right);
+	};
+	for (const PassageDefinition &passage : passages_) {
+		add_edge(passage.from_world, passage.to_world);
+		add_edge(passage.to_world, passage.from_world);
+	}
+	for (const auto &entry : mod_passages_) {
+		add_edge(entry.second.from_world, entry.second.to_world);
+		add_edge(entry.second.to_world, entry.second.from_world);
+	}
+	for (auto &entry : graph) {
+		std::sort(entry.second.begin(), entry.second.end());
+		entry.second.erase(
+			std::unique(entry.second.begin(), entry.second.end()),
+			entry.second.end()
+		);
+	}
+	std::deque<std::string> queue;
+	std::unordered_map<std::string, std::string> parent;
+	queue.push_back(start);
+	parent[start] = std::string();
+	while (!queue.empty()) {
+		const std::string current = std::move(queue.front());
+		queue.pop_front();
+		if (current == goal) {
+			for (std::string step = goal;;) {
+				route.push_back(step);
+				const auto found = parent.find(step);
+				if (found == parent.end() || found->second.empty()) {
+					break;
+				}
+				step = found->second;
+			}
+			std::reverse(route.begin(), route.end());
+			return route;
+		}
+		const auto neighbors = graph.find(current);
+		if (neighbors == graph.end()) {
+			continue;
+		}
+		for (const std::string &next : neighbors->second) {
+			if (parent.find(next) != parent.end()) {
+				continue;
+			}
+			parent[next] = current;
+			queue.push_back(next);
+		}
+	}
+	return route;
+}
+
+const TownDefinition *GameData::FindMainTown(std::string_view world) const {
+	for (const TownDefinition &town : towns_) {
+		if (town.world == world && town.kind == TownKind::Escave) {
+			return &town;
+		}
+	}
+	for (const auto &entry : mod_towns_) {
+		if (entry.second.world == world &&
+			entry.second.kind == TownKind::Escave) {
+			return &entry.second;
 		}
 	}
 	return nullptr;
