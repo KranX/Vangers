@@ -208,6 +208,8 @@ int main() {
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
+	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");
+	Check(packed.Types().Count(TypeCategory::Mech) == 4, "pack mech count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
 	Check(packed.Types().Count(TypeCategory::Sound) == 1, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
@@ -260,6 +262,18 @@ int main() {
 	Check(
 		sound_mods.size() == 1 && sound_mods[0].name == "example:beep",
 		"packed sound is exposed for live adapters"
+	);
+	const ItemDefinition *example_item = packed.FindItem("example:corn");
+	Check(
+		example_item != nullptr && example_item->status == 5 &&
+			example_item->size == 1,
+		"packed item is defined"
+	);
+	const MechDefinition *example_mech = packed.FindMech("example:runner");
+	Check(
+		example_mech != nullptr && example_mech->model == "OxidizeMonk" &&
+			example_mech->price == 1200,
+		"packed mech is defined"
 	);
 	Check(
 		packed.Types().Find(TypeCategory::World, "example:testworld") != nullptr,

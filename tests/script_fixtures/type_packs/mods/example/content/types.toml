@@ -11,6 +11,21 @@ file = "resource/music/example.ogg"
 name = "example:beep"
 file = "resource/sound/example.wav"
 
+[[items]]
+name = "example:corn"
+type = 500
+status = 5
+size = 1
+count = 2
+
+[[mechs]]
+name = "example:runner"
+model = "OxidizeMonk"
+type = 1
+category = 0
+price = 1200
+sell_price = 400
+
 [[worlds]]
 name = "example:testworld"
 replace = "TestWorld"

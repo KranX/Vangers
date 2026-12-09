@@ -396,11 +396,11 @@ the UI migration and are not closed by `UI-14`.
 | EXT-09 | Spawn/despawn commands and mod capabilities | `[~]` | `LiveScriptSession`, `ScriptedObjectRuntime`, `GameData` capabilities | `object.spawn` pack capability is validated and recorded; live `spawn_object`/`despawn_object` commands apply to the scripted runtime only when the source mod grants `object.spawn`; server-side capability grants and rendered/physical live objects remain | `script_types`, `script_live_session` | 4 |
 | EXT-10 | Save/network type hashes, migrations, unknown-type policy | `[~]` | `LiveScriptSession::SaveScriptState`/`LoadScriptState` | ext-type saves append a `VSH1` header with sim/content hashes and the content-pack list; loads reject a different catalog, pack set, unsupported version or a type-aware save without `--ext-types=on`, while base saves keep the legacy byte shape; migrations, unknown-type recovery and the network handshake remain | `script_live_session` | 8 |
 | EXT-11 | Performance, determinism and security gates | `[ ]` | none | instruction/time budgets, deterministic ordering, asset path and capability checks | planned | 9 |
-| EXT-12 | Mod fixture, docs and base-parity acceptance | `[ ]` | none | end-to-end mod fixture and base goldens/replay parity | planned | 9 |
+| EXT-12 | Mod fixture, docs and base-parity acceptance | `[~]` | `tests/script_fixtures/type_packs/mods/example` + `script_types` | one example pack adds an object, item, mech, music track, sound, world replacement and town replacement; docs describe every section and the live adapters; an end-to-end live acceptance run and base goldens/replay parity remain | `script_types` | 9 |
 
 ## Current summary
 
-At the snapshot date the feature table has **195 done**, **10 partial**, **7
+At the snapshot date the feature table has **195 done**, **11 partial**, **6
 planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
