@@ -135,7 +135,8 @@ radius = 64
 height = 128
 # Optional rich driver: a data.vot mobile-location name.
 model = "vxod10"
-mode = "door"              # door | cyclic
+mode = "door"              # door | cyclic | elevator
+town = "Podish"            # required for elevator: existing escave/spot name
 open_time = 2              # seconds
 close_time = 2
 active_phase = 1           # MobileLocation key phase 0..3
@@ -154,6 +155,12 @@ item = "example:tool_item"  # optional data-only [[items]] name
 energy = 1                  # energy points spent per active tick
 cooldown = 2                # seconds between device_quant hooks
 ammo = 20                   # active ticks before device_empty
+
+# `mode = "elevator"` attaches the engine to the existing EnterCenter of
+# `town`. The trigger sensor uses the legacy escave/spot touch path, so the
+# player teleports through the normal ExternalSensor/ExternalMode transition.
+# `close_time` is the teleport/re-enable delay in seconds. The town must belong
+# to the current world; other worlds have no loaded EnterCenter.
 
 # A device behavior module may return device_in, device_out, device_active,
 # device_deactive, device_quant and device_empty. Each receives the normal
@@ -185,10 +192,13 @@ type = 500      # stable script/data key
 status = 5      # live uvs item status (1..8; 5 = GOODS)
 size = 1
 count = 2
-steeler_full = 4
+steeler_full = 4   # reuse an existing actint icon type
 steeler_empty = 2
 param1 = 7
 param2 = 9
+shop = "Podish"    # "all", a town name, or omit for not sold
+price = 120        # buy price in credits
+sell_price = 40    # sell price in credits
 
 [[mechs]]
 name = "example:runner"

@@ -18,6 +18,9 @@ struct LiveItemDefinition {
 	int count = 0;
 	int param1 = 0;
 	int param2 = 0;
+	std::string shop;
+	int price = 0;
+	int sell_price = 0;
 };
 
 struct LiveMechDefinition {

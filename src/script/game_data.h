@@ -28,6 +28,11 @@ struct ItemDefinition {
 	int count = 0;
 	int param1 = 0;
 	int param2 = 0;
+	// Optional legacy shop integration. `shop` is "all", a town name, or empty
+	// (not sold). Prices are whole credits.
+	std::string shop;
+	int price = 0;
+	int sell_price = 0;
 };
 
 struct MusicDefinition {

@@ -29,6 +29,9 @@ type = 500
 status = 5
 size = 1
 count = 2
+shop = "TestTown"
+price = 120
+sell_price = 40
 
 [[engines]]
 name = "example:gate"

@@ -1798,11 +1798,13 @@ bool GameData::LoadContentPacks(
 									record.engine_mode = 0;
 								} else if (mode == "cyclic") {
 									record.engine_mode = 1;
+								} else if (mode == "elevator") {
+									record.engine_mode = 2;
 								} else {
 									add_warning(
 										"type pack " + pack_path.generic_string() +
 										": engine " + record.name +
-										": mode must be \"door\" or \"cyclic\""
+										": mode must be \"door\", \"cyclic\" or \"elevator\""
 									);
 									return false;
 								}
@@ -1834,6 +1836,34 @@ bool GameData::LoadContentPacks(
 								!optional("deactive_phase", 0, 3, &record.deactive_phase) ||
 								!optional("sound", 0, 7, &record.sound_id) ||
 								!optional("lock", 0, 3, &record.lock_flag)) {
+								return false;
+							}
+							const auto town_entry = fields.find("town");
+							if (town_entry != fields.end()) {
+								const std::string town =
+									town_entry->second.is_string()
+									? town_entry->second.as_string()
+									: std::string();
+								if (town.empty() || town.size() > 96 ||
+									town.find('\0') != std::string::npos ||
+									town.find("..") != std::string::npos ||
+									town.find('/') != std::string::npos ||
+									town.find('\\') != std::string::npos) {
+									add_warning(
+										"type pack " + pack_path.generic_string() +
+										": engine " + record.name +
+										": town must be a safe 1..96 byte name"
+									);
+									return false;
+								}
+								record.town = town;
+							}
+							if (record.engine_mode == 2 && record.town.empty()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": engine " + record.name +
+									": elevator mode requires a town"
+								);
 								return false;
 							}
 						}
@@ -1886,8 +1916,29 @@ bool GameData::LoadContentPacks(
 							!optional("steeler_full", 0, &item.steeler_full) ||
 							!optional("steeler_empty", 0, &item.steeler_empty) ||
 							!optional("param1", -1000000, &item.param1) ||
-							!optional("param2", -1000000, &item.param2)) {
+							!optional("param2", -1000000, &item.param2) ||
+							!optional("price", 0, &item.price) ||
+							!optional("sell_price", 0, &item.sell_price)) {
 							return false;
+						}
+						const auto shop_entry = fields.find("shop");
+						if (shop_entry != fields.end()) {
+							const std::string shop =
+								shop_entry->second.is_string()
+								? shop_entry->second.as_string()
+								: std::string();
+							if (shop.empty() || shop.size() > 96 ||
+								shop.find('\0') != std::string::npos ||
+								shop.find("..") != std::string::npos ||
+								shop.find('/') != std::string::npos ||
+								shop.find('\\') != std::string::npos) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": item " +
+									item.name + ": shop must be a safe 1..96 byte town name"
+								);
+								return false;
+							}
+							item.shop = shop;
 						}
 						if (item.size > 3) {
 							add_warning(

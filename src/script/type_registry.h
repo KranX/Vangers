@@ -68,7 +68,9 @@ struct TypeRecord {
 	int radius = 32;
 	int height = 128;
 	// Physical Engine driver state machine. Mode is 0 (door: open on touch,
-	// close when clear) or 1 (cyclic: timed open/close loop). Times are seconds.
+	// close when clear), 1 (cyclic: timed open/close loop) or 2 (elevator:
+	// attached to an existing town EnterCenter and teleports through it).
+	// Times are seconds.
 	int engine_mode = 0;
 	int open_time = 1;
 	int close_time = 1;
@@ -76,6 +78,8 @@ struct TypeRecord {
 	int deactive_phase = 0;
 	int sound_id = 0;
 	int lock_flag = 0;
+	// Existing uvs escave/spot name used by an elevator Engine driver.
+	std::string town;
 	// Physical Device driver rules. `device_energy` is spent per active tick,
 	// `device_cooldown` is the minimum delay between ticks in seconds and
 	// `device_ammo` is the number of ticks before the device runs empty.

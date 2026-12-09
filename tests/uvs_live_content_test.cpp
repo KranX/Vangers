@@ -114,6 +114,9 @@ uvsPassage::~uvsPassage(void) {}
 uvsEscave::~uvsEscave(void) {}
 uvsTabuTaskType::~uvsTabuTaskType(void) {}
 uvsShop::~uvsShop(void) {}
+void uvsShop::addItem(uvsItem *item) {
+	((listElem *)item)->link(Pitem);
+}
 void uvsMechos::sort(void) {}
 listElem *PassageTail = nullptr;
 listElem *EscaveTail = nullptr;
@@ -249,6 +252,44 @@ int main() {
 	warnings.clear();
 	Check(AppendItemDefinitions({}, &warnings, &error), "empty batch succeeds", error);
 	Check(MAX_ITEM_TYPE == before, "empty batch leaves the table unchanged");
+
+	// A scripted item can enter a legacy shop list with a buy/sell price.
+	uvsEscave *shop_town = new uvsEscave;
+	shop_town->name = new char[10];
+	std::strcpy(shop_town->name, "TEST_TOWN");
+	shop_town->Pshop = new uvsShop;
+	shop_town->Pshop->Price = new int[MAX_ITEM_TYPE * 3]();
+	shop_town->Pshop->ItemHere = new char[MAX_ITEM_TYPE]();
+	shop_town->link(EscaveTail);
+	LiveItemDefinition priced =
+		Definition("MOD_SHOP", UVS_ITEM_STATUS::DEVICE, 0, 1, 77, 78);
+	priced.shop = "TEST_TOWN";
+	priced.price = 250;
+	priced.sell_price = 100;
+	warnings.clear();
+	Check(
+		AppendItemDefinitions({priced}, &warnings, &error),
+		"append shop item",
+		error
+	);
+	Check(MAX_ITEM_TYPE == before + 1, "shop item grows the table");
+	const int shop_index = MAX_ITEM_TYPE - 1;
+	Check(
+		shop_town->Pshop->Price[MAX_ITEM_TYPE + shop_index] == 100,
+		"shop item sell price"
+	);
+	Check(
+		shop_town->Pshop->Price[MAX_ITEM_TYPE * 2 + shop_index] == 250,
+		"shop item buy price"
+	);
+	Check(shop_town->Pshop->ItemHere[shop_index] == 1, "shop item availability");
+	bool shop_item_found = false;
+	for (listElem *entry = shop_town->Pshop->Pitem; entry != nullptr; entry = entry->next) {
+		if (static_cast<uvsItem *>(entry)->type == shop_index) {
+			shop_item_found = true;
+		}
+	}
+	Check(shop_item_found, "shop item enters the legacy Pitem list");
 
 	// Missing live table is a structural error.
 	uvsItemType **saved_table = uvsItemTable;

@@ -428,7 +428,9 @@ Base adapters:
   `cyclic` (timed loop); `open_time`/`close_time` are seconds; `sound`/`lock`
   map to the legacy location sound and door lock bits. Engine mode/timer/touch
   state is stored in the live save (`VPH1`/`VSE1`) and re-applied after the
-  physical driver is recreated.
+  physical driver is recreated. An elevator engine with `town` attaches to the
+  existing town `EnterCenter` and reuses the legacy escave/spot
+  `ExternalSensor`/`ExternalMode` teleport path instead of a parallel one.
 - Bullet types with `template` spawn a legacy `BulletObject` using that base
   bullet family.
 - Device types with `template` spawn a dropped legacy `StuffObject` from that
@@ -439,7 +441,9 @@ Base adapters:
   (`device_in`/`device_out`), slot active/deactive
   (`device_active`/`device_deactive`) and `device_empty` are routed to the
   behavior module; the legacy `DeviceIn`/`DeviceOut`/`DeviceQuant`/`Active`/
-  `Deactive` calls remain the C++ seams.
+  `Deactive` calls remain the C++ seams. Data-only items may also enter the
+  legacy shop `Pitem` list with `shop`, `price` and `sell_price`, so the
+  existing shop UI/price arrays remain the presentation layer.
 - `MAX_EFFECT_TYPE`/`MAX_ITEMS_OBJECT` become dynamic counts for new types;
   base storage sizes remain unchanged for the base catalog.
 

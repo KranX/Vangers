@@ -58,6 +58,7 @@ void ScriptedWorldSetTouchCallback(ScriptedWorldTouchFn callback);
 // Physical engine mode values used by ScriptedVolumeSpawnRequest.
 constexpr int kScriptedEngineModeDoor = 0;
 constexpr int kScriptedEngineModeCyclic = 1;
+constexpr int kScriptedEngineModeElevator = 2;
 
 struct ScriptedVolumeSpawnRequest {
 	std::uint32_t id = 0;
@@ -78,6 +79,8 @@ struct ScriptedVolumeSpawnRequest {
 	int deactive_phase = 0;
 	int sound_id = 0;
 	int lock_flag = 0;
+	// Existing uvs escave/spot name for kScriptedEngineModeElevator.
+	std::string town;
 };
 
 bool ScriptedVolumeSpawn(

@@ -133,6 +133,7 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 	hash = HashBytes(hash, record.model);
 	hash = HashBytes(hash, record.template_name);
 	hash = HashBytes(hash, record.item_name);
+	hash = HashBytes(hash, record.town);
 	if (record.source_mod != "base") {
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.radius));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.height));

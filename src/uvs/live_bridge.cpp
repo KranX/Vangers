@@ -674,6 +674,7 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 				request.deactive_phase = record->deactive_phase;
 				request.sound_id = record->sound_id;
 				request.lock_flag = record->lock_flag;
+				request.town = record->town;
 			}
 			return vangers::uvs::ScriptedVolumeSpawn(request, error);
 		}
@@ -1302,6 +1303,9 @@ bool uvsLiveApplyItemDefinitions() {
 		definition.count = item.count;
 		definition.param1 = item.param1;
 		definition.param2 = item.param2;
+		definition.shop = item.shop;
+		definition.price = item.price;
+		definition.sell_price = item.sell_price;
 		definitions.push_back(std::move(definition));
 	}
 	std::vector<std::string> warnings;

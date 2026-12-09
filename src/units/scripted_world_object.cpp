@@ -41,6 +41,9 @@
 #include <utility>
 #include <vector>
 
+extern listElem *EscaveTail;
+extern listElem *SpotTail;
+
 namespace vangers::uvs {
 namespace {
 
@@ -360,12 +363,88 @@ void ScriptedEngine::Quant(void) {
 	}
 }
 
+int ScriptedEngineTicks(int seconds);
+
+// Scripted elevator attached to an existing town EnterCenter. It reuses the
+// legacy ExternalSensor/ExternalMode teleport path and only owns the model,
+// trigger sensor and center-list entry.
+struct ScriptedElevator: ElevatorEngine {
+	std::uint32_t script_id = 0;
+	int scripted_sensor_type = SensorTypeList::ESCAVE;
+	int scripted_time = 0;
+
+	void Touch(GeneralObject *obj, SensorDataType *p) override;
+	void Quant(void) override;
+	void Active(void) override;
+};
+
+void ScriptedElevator::Touch(GeneralObject *obj, SensorDataType *p) {
+	(void)p;
+	if (touch_callback != nullptr && obj != nullptr) {
+		touch_callback(
+			static_cast<int>(ScriptedVolumeKind::Engine),
+			script_id,
+			obj->ID,
+			obj->R_curr.x,
+			obj->R_curr.y,
+			obj->R_curr.z
+		);
+	}
+	if (UseFlag) {
+		ActionFlag = 1;
+	}
+}
+
+void ScriptedElevator::Active(void) {
+	UseFlag = 1;
+	ActionFlag = 0;
+	scripted_time = ScriptedEngineTicks(DeactiveTime);
+	if (ActionLink != nullptr) {
+		ActionLink->Enable = 0;
+	}
+	if (MLLink != nullptr) {
+		MLLink->goKeyPhase(ActivePhase);
+	}
+}
+
+void ScriptedElevator::Quant(void) {
+	if (scripted_time > 0) {
+		--scripted_time;
+		if (scripted_time == 0 && ActionLink != nullptr) {
+			ActionLink->Enable = 1;
+		}
+	}
+	if (UseFlag && ActionFlag) {
+		if (Owner != nullptr) {
+			bool present = false;
+			for (int index = 0; index < Owner->NumEnter; ++index) {
+				if (Owner->Data[index] == this) {
+					present = true;
+					break;
+				}
+			}
+			if (!present && Owner->NumEnter < Owner->MaxEnter) {
+				Owner->PutCenter(this);
+			}
+		}
+		UseFlag = 0;
+		ActionFlag = 0;
+		if (ActionLink != nullptr) {
+			ActionLink->Enable = 1;
+		}
+		if (MLLink != nullptr) {
+			MLLink->goKeyPhase(DeactivePhase);
+		}
+	}
+}
+
 struct ScriptedVolumeRecord {
 	SensorDataType *sensor = nullptr;
 	LocationEngine *owner = nullptr;
 	std::uint32_t id = 0;
 	ScriptedVolumeKind kind = ScriptedVolumeKind::Sensor;
 	ScriptedEngine *engine = nullptr;
+	ScriptedElevator *elevator = nullptr;
 	MobileLocation *ml = nullptr;
 };
 
@@ -576,6 +655,236 @@ void DestroyTouchSensor(SensorDataType *sensor) {
 	delete sensor;
 }
 
+bool CenterHasElevator(EnterCenter *center, EnterEngine *engine) {
+	if (center == nullptr || engine == nullptr) {
+		return false;
+	}
+	for (int index = 0; index < center->NumEnter; ++index) {
+		if (center->Data[index] == engine) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AttachScriptedElevator(EnterCenter *center, ScriptedElevator *engine) {
+	if (center == nullptr || engine == nullptr) {
+		return false;
+	}
+	const int old_max = center->MaxEnter;
+	const int old_num = center->NumEnter;
+	if (old_max < 0 || old_num < 0 || old_num > old_max) {
+		return false;
+	}
+	EnterEngine **data = new EnterEngine *[old_max + 1];
+	EnterEngine **list = new EnterEngine *[old_max + 1];
+	for (int index = 0; index < old_num; ++index) {
+		data[index] = center->Data[index];
+	}
+	data[old_num] = engine;
+	for (int index = old_num; index < old_max; ++index) {
+		data[index + 1] = center->Data[index];
+	}
+	for (int index = 0; index < old_max; ++index) {
+		list[index] = center->ListData[index];
+	}
+	list[old_max] = engine;
+	delete[] center->Data;
+	delete[] center->ListData;
+	center->Data = data;
+	center->ListData = list;
+	center->MaxEnter = old_max + 1;
+	center->NumEnter = old_num + 1;
+	return true;
+}
+
+void DetachScriptedElevator(EnterCenter *center, ScriptedElevator *engine) {
+	if (center == nullptr || engine == nullptr) {
+		return;
+	}
+	int data_index = -1;
+	for (int index = 0; index < center->NumEnter; ++index) {
+		if (center->Data[index] == engine) {
+			data_index = index;
+			break;
+		}
+	}
+	int list_index = -1;
+	for (int index = 0; index < center->MaxEnter; ++index) {
+		if (center->ListData[index] == engine) {
+			list_index = index;
+			break;
+		}
+	}
+	if (data_index < 0 && list_index < 0) {
+		return;
+	}
+	const int new_max = center->MaxEnter - (list_index >= 0 ? 1 : 0);
+	const int new_num = center->NumEnter - (data_index >= 0 ? 1 : 0);
+	EnterEngine **data = new_max > 0 ? new EnterEngine *[new_max] : nullptr;
+	EnterEngine **list = new_max > 0 ? new EnterEngine *[new_max] : nullptr;
+	int target = 0;
+	for (int index = 0; index < center->NumEnter; ++index) {
+		if (index != data_index) {
+			data[target++] = center->Data[index];
+		}
+	}
+	target = 0;
+	for (int index = 0; index < center->MaxEnter; ++index) {
+		if (index != list_index) {
+			list[target++] = center->ListData[index];
+		}
+	}
+	delete[] center->Data;
+	delete[] center->ListData;
+	center->Data = data;
+	center->ListData = list;
+	center->MaxEnter = new_max > 0 ? new_max : 0;
+	center->NumEnter = new_num > 0 ? new_num : 0;
+}
+
+bool SpawnScriptedElevator(
+	const ScriptedVolumeSpawnRequest &request,
+	std::string *error
+) {
+	if (request.town.empty()) {
+		if (error != nullptr) {
+			*error = "scripted elevator town is empty";
+		}
+		return false;
+	}
+	uvsEscave *escave = nullptr;
+	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
+		uvsEscave *candidate = static_cast<uvsEscave *>(entry);
+		if (candidate->name != nullptr && request.town == candidate->name) {
+			escave = candidate;
+			break;
+		}
+	}
+	uvsSpot *spot = nullptr;
+	if (escave == nullptr) {
+		for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
+			uvsSpot *candidate = static_cast<uvsSpot *>(entry);
+			if (candidate->name != nullptr && request.town == candidate->name) {
+				spot = candidate;
+				break;
+			}
+		}
+	}
+	if (escave == nullptr && spot == nullptr) {
+		if (error != nullptr) {
+			*error = "unknown scripted elevator town: " + request.town;
+		}
+		return false;
+	}
+	uvsWorld *current_world = WorldTable[CurrentWorld];
+	if ((escave != nullptr && escave->Pworld != current_world) ||
+		(spot != nullptr && spot->Pworld != current_world)) {
+		if (error != nullptr) {
+			*error = "scripted elevator town is not in the current world: " +
+				request.town;
+		}
+		return false;
+	}
+	uvsTarget *target = escave != nullptr
+		? static_cast<uvsTarget *>(escave)
+		: static_cast<uvsTarget *>(spot);
+	EnterCenter *center = target->unitPtr.EnterT;
+	if (center == nullptr) {
+		if (error != nullptr) {
+			*error = "scripted elevator town has no enter center: " + request.town;
+		}
+		return false;
+	}
+
+	MobileLocation *ml = nullptr;
+	if (!request.model.empty()) {
+		ml = CreateEngineModel(
+			request.model,
+			request.x,
+			request.y,
+			request.id,
+			error
+		);
+		if (ml == nullptr) {
+			return false;
+		}
+		AddMobileLocation(ml);
+		ml->setPhase(request.deactive_phase, 0);
+	}
+
+	ScriptedElevator *engine = new ScriptedElevator;
+	engine->script_id = request.id;
+	engine->scripted_sensor_type = escave != nullptr
+		? SensorTypeList::ESCAVE
+		: SensorTypeList::SPOT;
+	engine->scripted_time = 0;
+	engine->NetID = 0;
+	engine->Type = EngineTypeList::ELEVATOR;
+	engine->Mode = EngineModeList::WAIT;
+	engine->NetMode = engine->Mode;
+	engine->MLLink = ml;
+	engine->ActivePhase = request.active_phase;
+	engine->DeactivePhase = request.deactive_phase;
+	engine->Enable = 1;
+	engine->ActiveTime = request.open_time;
+	engine->DeactiveTime = request.close_time;
+	engine->CheckIndex = nullptr;
+	engine->SoundID = request.sound_id;
+	engine->HideFlag = 1;
+	engine->UpdateFlag = 0;
+	engine->R_curr = Vector(request.x, request.y, request.z);
+	engine->radius = request.radius;
+	engine->TabuUse = 0;
+	engine->UseFlag = 0;
+	engine->ActionFlag = 0;
+	engine->DoorLink = nullptr;
+	engine->DoorName = nullptr;
+	engine->Owner = center;
+
+	SensorDataType *sensor = CreateTouchSensor(request, engine);
+	sensor->SensorType = engine->scripted_sensor_type;
+	engine->ActionLink = sensor;
+	if (!AttachScriptedElevator(center, engine)) {
+		DestroyTouchSensor(sensor);
+		if (ml != nullptr) {
+			RemoveMobileLocation(ml);
+			delete ml;
+		}
+		delete engine;
+		if (error != nullptr) {
+			*error = "scripted elevator enter center is full";
+		}
+		return false;
+	}
+	AddLocationEngine(engine);
+
+	ScriptedVolumeRecord record;
+	record.sensor = sensor;
+	record.owner = engine;
+	record.id = request.id;
+	record.kind = ScriptedVolumeKind::Engine;
+	record.elevator = engine;
+	record.ml = ml;
+	volumes.push_back(record);
+	return true;
+}
+
+void DestroyScriptedElevator(ScriptedVolumeRecord &record) {
+	DestroyTouchSensor(record.sensor);
+	DetachScriptedElevator(record.elevator->Owner, record.elevator);
+	RemoveLocationEngine(record.elevator);
+	if (record.ml != nullptr) {
+		RemoveMobileLocation(record.ml);
+		delete record.ml;
+	}
+	delete record.elevator;
+	record.sensor = nullptr;
+	record.owner = nullptr;
+	record.elevator = nullptr;
+	record.ml = nullptr;
+}
+
 bool SpawnRichEngine(
 	const ScriptedVolumeSpawnRequest &request,
 	std::string *error
@@ -732,8 +1041,13 @@ bool ScriptedVolumeSpawn(
 		}
 		return false;
 	}
-	if (request.kind == ScriptedVolumeKind::Engine && !request.model.empty()) {
-		return SpawnRichEngine(request, error);
+	if (request.kind == ScriptedVolumeKind::Engine) {
+		if (request.engine_mode == kScriptedEngineModeElevator) {
+			return SpawnScriptedElevator(request, error);
+		}
+		if (!request.model.empty()) {
+			return SpawnRichEngine(request, error);
+		}
 	}
 	ScriptedSensorOwner *owner = new ScriptedSensorOwner;
 	owner->script_id = request.id;
@@ -777,7 +1091,9 @@ bool ScriptedVolumeDespawn(
 		if (volumes[index].id != id || volumes[index].kind != kind) {
 			continue;
 		}
-		if (volumes[index].engine != nullptr) {
+		if (volumes[index].elevator != nullptr) {
+			DestroyScriptedElevator(volumes[index]);
+		} else if (volumes[index].engine != nullptr) {
 			DestroyRichEngine(volumes[index]);
 		} else {
 			ScriptedSensorOwner *owner =
@@ -804,10 +1120,14 @@ void ScriptedWorldVolumesReset() {
 void ScriptedWorldEnginesReset() {
 	for (std::size_t index = volumes.size(); index > 0; --index) {
 		ScriptedVolumeRecord &record = volumes[index - 1];
-		if (record.engine == nullptr) {
+		if (record.engine == nullptr && record.elevator == nullptr) {
 			continue;
 		}
-		DestroyRichEngine(record);
+		if (record.elevator != nullptr) {
+			DestroyScriptedElevator(record);
+		} else {
+			DestroyRichEngine(record);
+		}
 		volumes.erase(volumes.begin() + static_cast<std::ptrdiff_t>(index - 1));
 	}
 }
@@ -821,7 +1141,7 @@ bool ScriptedWorldSaveEngineState(std::string *data, std::string *error) {
 	}
 	std::uint32_t count = 0;
 	for (const ScriptedVolumeRecord &record : volumes) {
-		if (record.engine != nullptr) {
+		if (record.engine != nullptr || record.elevator != nullptr) {
 			++count;
 		}
 	}
@@ -830,22 +1150,42 @@ bool ScriptedWorldSaveEngineState(std::string *data, std::string *error) {
 		return true;
 	}
 	data->append("VSE1", 4);
-	AppendEngineU32(data, 1);
+	AppendEngineU32(data, 2);
 	AppendEngineU32(data, count);
 	for (const ScriptedVolumeRecord &record : volumes) {
-		if (record.engine == nullptr) {
-			continue;
+		if (record.engine != nullptr) {
+			const ScriptedEngine *engine = record.engine;
+			AppendEngineU8(data, 0);
+			AppendEngineU32(data, record.id);
+			AppendEngineU8(data, static_cast<std::uint8_t>(engine->scripted_mode));
+			AppendEngineU32(data, static_cast<std::uint32_t>(engine->Mode));
+			AppendEngineU32(data, static_cast<std::uint32_t>(engine->Time));
+			AppendEngineU32(data, static_cast<std::uint32_t>(engine->TouchFlag));
+			AppendEngineU8(data, static_cast<std::uint8_t>(engine->LockFlag));
+			AppendEngineU8(data, static_cast<std::uint8_t>(engine->ProcessFlag));
+			AppendEngineU32(data, static_cast<std::uint32_t>(engine->ActiveTime));
+			AppendEngineU32(data, static_cast<std::uint32_t>(engine->DeactiveTime));
+		} else if (record.elevator != nullptr) {
+			const ScriptedElevator *elevator = record.elevator;
+			AppendEngineU8(data, 1);
+			AppendEngineU32(data, record.id);
+			AppendEngineU8(
+				data,
+				static_cast<std::uint8_t>(elevator->scripted_sensor_type)
+			);
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->UseFlag));
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->ActionFlag));
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->scripted_time));
+			AppendEngineU8(
+				data,
+				static_cast<std::uint8_t>(
+					elevator->ActionLink != nullptr ? elevator->ActionLink->Enable : 0
+				)
+			);
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->Mode));
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->ActiveTime));
+			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->DeactiveTime));
 		}
-		const ScriptedEngine *engine = record.engine;
-		AppendEngineU32(data, record.id);
-		AppendEngineU8(data, static_cast<std::uint8_t>(engine->scripted_mode));
-		AppendEngineU32(data, static_cast<std::uint32_t>(engine->Mode));
-		AppendEngineU32(data, static_cast<std::uint32_t>(engine->Time));
-		AppendEngineU32(data, static_cast<std::uint32_t>(engine->TouchFlag));
-		AppendEngineU8(data, static_cast<std::uint8_t>(engine->LockFlag));
-		AppendEngineU8(data, static_cast<std::uint8_t>(engine->ProcessFlag));
-		AppendEngineU32(data, static_cast<std::uint32_t>(engine->ActiveTime));
-		AppendEngineU32(data, static_cast<std::uint32_t>(engine->DeactiveTime));
 	}
 	return true;
 }
@@ -863,7 +1203,8 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 	std::size_t offset = 4;
 	std::uint32_t version = 0;
 	std::uint32_t count = 0;
-	if (!ReadEngineU32(data, &offset, &version) || version != 1 ||
+	if (!ReadEngineU32(data, &offset, &version) ||
+		(version != 1 && version != 2) ||
 		!ReadEngineU32(data, &offset, &count) || count > kMaxScriptedVolumes) {
 		if (error != nullptr) {
 			*error = "engine state header is invalid";
@@ -871,53 +1212,134 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 		return false;
 	}
 	for (std::uint32_t index = 0; index < count; ++index) {
-		std::uint32_t id = 0;
-		std::uint8_t mode = 0;
-		std::uint32_t engine_mode = 0;
-		std::uint32_t time = 0;
-		std::uint32_t touch_flag = 0;
-		std::uint8_t lock_flag = 0;
-		std::uint8_t process_flag = 0;
-		std::uint32_t active_time = 0;
-		std::uint32_t deactive_time = 0;
-		if (!ReadEngineU32(data, &offset, &id) ||
-			!ReadEngineU8(data, &offset, &mode) ||
-			!ReadEngineU32(data, &offset, &engine_mode) ||
-			!ReadEngineU32(data, &offset, &time) ||
-			!ReadEngineU32(data, &offset, &touch_flag) ||
-			!ReadEngineU8(data, &offset, &lock_flag) ||
-			!ReadEngineU8(data, &offset, &process_flag) ||
-			!ReadEngineU32(data, &offset, &active_time) ||
-			!ReadEngineU32(data, &offset, &deactive_time)) {
+		std::uint8_t driver = 0;
+		if (version >= 2 && !ReadEngineU8(data, &offset, &driver)) {
 			if (error != nullptr) {
 				*error = "engine state is truncated";
 			}
 			return false;
 		}
-		if (mode > kScriptedEngineModeCyclic || engine_mode > EngineModeList::OPEN ||
-			lock_flag > 3 || time > 1000000 || active_time > 1000000 ||
-			deactive_time > 1000000) {
+		if (driver == 0) {
+			std::uint32_t id = 0;
+			std::uint8_t mode = 0;
+			std::uint32_t engine_mode = 0;
+			std::uint32_t time = 0;
+			std::uint32_t touch_flag = 0;
+			std::uint8_t lock_flag = 0;
+			std::uint8_t process_flag = 0;
+			std::uint32_t active_time = 0;
+			std::uint32_t deactive_time = 0;
+			if (!ReadEngineU32(data, &offset, &id) ||
+				!ReadEngineU8(data, &offset, &mode) ||
+				!ReadEngineU32(data, &offset, &engine_mode) ||
+				!ReadEngineU32(data, &offset, &time) ||
+				!ReadEngineU32(data, &offset, &touch_flag) ||
+				!ReadEngineU8(data, &offset, &lock_flag) ||
+				!ReadEngineU8(data, &offset, &process_flag) ||
+				!ReadEngineU32(data, &offset, &active_time) ||
+				!ReadEngineU32(data, &offset, &deactive_time)) {
+				if (error != nullptr) {
+					*error = "engine state is truncated";
+				}
+				return false;
+			}
+			if (mode > kScriptedEngineModeCyclic ||
+				engine_mode > EngineModeList::OPEN || lock_flag > 3 ||
+				time > 1000000 || active_time > 1000000 ||
+				deactive_time > 1000000) {
+				continue;
+			}
+			ScriptedVolumeRecord *record =
+				FindVolume(id, ScriptedVolumeKind::Engine);
+			if (record == nullptr || record->engine == nullptr) {
+				continue;
+			}
+			ScriptedEngine *engine = record->engine;
+			engine->scripted_mode = mode;
+			engine->Mode = static_cast<int>(engine_mode);
+			engine->Time = static_cast<int>(time);
+			engine->TouchFlag = static_cast<int>(touch_flag);
+			engine->LockFlag = lock_flag;
+			engine->ProcessFlag = process_flag;
+			engine->ActiveTime = static_cast<int>(active_time);
+			engine->DeactiveTime = static_cast<int>(deactive_time);
+			if (engine->MLLink != nullptr) {
+				const bool active = engine->scripted_mode == kScriptedEngineModeCyclic
+					? engine->Mode != EngineModeList::SEND_PROCESS
+					: engine->Mode == EngineModeList::OPEN;
+				engine->MLLink->setPhase(
+					active ? engine->ActivePhase : engine->DeactivePhase,
+					0
+				);
+			}
 			continue;
 		}
-		ScriptedVolumeRecord *record = FindVolume(id, ScriptedVolumeKind::Engine);
-		if (record == nullptr || record->engine == nullptr) {
+		if (driver != 1) {
+			if (error != nullptr) {
+				*error = "engine state has an unknown driver";
+			}
+			return false;
+		}
+		std::uint32_t id = 0;
+		std::uint8_t sensor_type = 0;
+		std::uint32_t use_flag = 0;
+		std::uint32_t action_flag = 0;
+		std::uint32_t time = 0;
+		std::uint8_t action_enable = 0;
+		std::uint32_t mode = 0;
+		std::uint32_t active_time = 0;
+		std::uint32_t deactive_time = 0;
+		if (!ReadEngineU32(data, &offset, &id) ||
+			!ReadEngineU8(data, &offset, &sensor_type) ||
+			!ReadEngineU32(data, &offset, &use_flag) ||
+			!ReadEngineU32(data, &offset, &action_flag) ||
+			!ReadEngineU32(data, &offset, &time) ||
+			!ReadEngineU8(data, &offset, &action_enable) ||
+			!ReadEngineU32(data, &offset, &mode) ||
+			!ReadEngineU32(data, &offset, &active_time) ||
+			!ReadEngineU32(data, &offset, &deactive_time)) {
+			if (error != nullptr) {
+				*error = "elevator state is truncated";
+			}
+			return false;
+		}
+		if (sensor_type != SensorTypeList::ESCAVE &&
+			sensor_type != SensorTypeList::SPOT) {
 			continue;
 		}
-		ScriptedEngine *engine = record->engine;
-		engine->scripted_mode = mode;
-		engine->Mode = static_cast<int>(engine_mode);
-		engine->Time = static_cast<int>(time);
-		engine->TouchFlag = static_cast<int>(touch_flag);
-		engine->LockFlag = lock_flag;
-		engine->ProcessFlag = process_flag;
-		engine->ActiveTime = static_cast<int>(active_time);
-		engine->DeactiveTime = static_cast<int>(deactive_time);
-		if (engine->MLLink != nullptr) {
-			const bool active = engine->scripted_mode == kScriptedEngineModeCyclic
-				? engine->Mode != EngineModeList::SEND_PROCESS
-				: engine->Mode == EngineModeList::OPEN;
-			engine->MLLink->setPhase(
-				active ? engine->ActivePhase : engine->DeactivePhase,
+		if (time > 1000000 || mode > EngineModeList::OPEN ||
+			active_time > 1000000 || deactive_time > 1000000) {
+			continue;
+		}
+		ScriptedVolumeRecord *record =
+			FindVolume(id, ScriptedVolumeKind::Engine);
+		if (record == nullptr || record->elevator == nullptr) {
+			continue;
+		}
+		ScriptedElevator *elevator = record->elevator;
+		elevator->scripted_sensor_type = sensor_type;
+		elevator->UseFlag = use_flag != 0 ? 1 : 0;
+		elevator->ActionFlag = action_flag != 0 ? 1 : 0;
+		elevator->scripted_time = static_cast<int>(time);
+		elevator->Mode = static_cast<int>(mode);
+		elevator->ActiveTime = static_cast<int>(active_time);
+		elevator->DeactiveTime = static_cast<int>(deactive_time);
+		if (elevator->ActionLink != nullptr) {
+			elevator->ActionLink->Enable = action_enable != 0 ? 1 : 0;
+		}
+		if (elevator->Owner != nullptr) {
+			const bool present = CenterHasElevator(elevator->Owner, elevator);
+			if (elevator->UseFlag != 0) {
+				if (present) {
+					elevator->Owner->LockedCenter(elevator);
+				}
+			} else if (!present && elevator->Owner->NumEnter < elevator->Owner->MaxEnter) {
+				elevator->Owner->PutCenter(elevator);
+			}
+		}
+		if (elevator->MLLink != nullptr) {
+			elevator->MLLink->setPhase(
+				elevator->UseFlag != 0 ? elevator->ActivePhase : elevator->DeactivePhase,
 				0
 			);
 		}

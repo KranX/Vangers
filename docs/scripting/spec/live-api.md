@@ -447,8 +447,11 @@ that is current at load time.
   in `LocationData`, animates the model between `active_phase` and
   `deactive_phase`, and drives it with the legacy door/cyclic state machines.
   `mode = "door"` opens on touch and closes when clear; `mode = "cyclic"` loops
-  with `open_time`/`close_time` seconds. Engine mode/timer/touch state is saved
-  in the physical `VSE1` section and restored after a load.
+  with `open_time`/`close_time` seconds. `mode = "elevator"` with `town` attaches
+  the engine to an existing town `EnterCenter`; its trigger sensor uses the
+  legacy escave/spot touch path and the normal `ExternalSensor`/`ExternalMode`
+  teleport transition. Engine and elevator mode/timer/touch state is saved in
+  the physical `VSE1` section and restored after a load.
 - `bullet` with a `template` (a base bullet name such as `rocket`) creates a
   real legacy projectile aimed at the active player; the headless store still
   owns its lifecycle.
@@ -459,6 +462,10 @@ that is current at load time.
   `device_quant` hook. `device_in`, `device_out`, `device_active`,
   `device_deactive` and `device_empty` are called on the matching legacy
   `StuffObject` lifecycle events.
+- Data-only `[[items]]` records may set `shop` (`"all"` or a town name),
+  `price` and `sell_price`. The legacy shop UI renders the item through the
+  existing `Pitem` list; `steeler_full`/`steeler_empty` should reuse an existing
+  actint icon type.
 
 Types without the relevant field remain headless behavior stores. Item-adding
 mods require a save created with the same content packs: a legacy save without

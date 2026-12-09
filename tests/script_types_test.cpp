@@ -362,8 +362,9 @@ int main() {
 	const ItemDefinition *example_item = packed.FindItem("example:corn");
 	Check(
 		example_item != nullptr && example_item->status == 5 &&
-			example_item->size == 1,
-		"packed item is defined"
+			example_item->size == 1 && example_item->shop == "TestTown" &&
+			example_item->price == 120 && example_item->sell_price == 40,
+		"packed item is defined with shop pricing"
 	);
 	const TypeRecord *example_gate =
 		packed.Types().Find(TypeCategory::Engine, "example:gate");

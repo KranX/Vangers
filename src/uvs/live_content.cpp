@@ -51,12 +51,42 @@ bool ValidateDefinition(const LiveItemDefinition &definition, std::string *reaso
 		*reason = "item count/steeler fields must be non-negative";
 		return false;
 	}
+	if (definition.price < 0 || definition.sell_price < 0) {
+		*reason = "item price/sell values must be non-negative";
+		return false;
+	}
+	if (definition.shop.size() > 96 ||
+		definition.shop.find('\0') != std::string::npos ||
+		definition.shop.find("..") != std::string::npos ||
+		definition.shop.find('/') != std::string::npos ||
+		definition.shop.find('\\') != std::string::npos) {
+		*reason = "item shop must be a safe 1..96 byte town name";
+		return false;
+	}
 	return true;
 }
 
-bool HasName(const std::vector<uvsItemType *> &items, std::string_view name) {
-	for (const uvsItemType *item : items) {
-		if (item != nullptr && item->name != nullptr && name == item->name) {
+struct CreatedItem {
+	uvsItemType *item = nullptr;
+	const LiveItemDefinition *definition = nullptr;
+};
+
+bool HasName(const std::vector<CreatedItem> &items, std::string_view name) {
+	for (const CreatedItem &entry : items) {
+		if (entry.item != nullptr && entry.item->name != nullptr &&
+			name == entry.item->name) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ShopHasItem(uvsShop *shop, int type) {
+	if (shop == nullptr) {
+		return false;
+	}
+	for (listElem *entry = shop->Pitem; entry != nullptr; entry = entry->next) {
+		if (static_cast<uvsItem *>(entry)->type == type) {
 			return true;
 		}
 	}
@@ -125,7 +155,7 @@ bool AppendItemDefinitions(
 		return false;
 	}
 
-	std::vector<uvsItemType *> created;
+	std::vector<CreatedItem> created;
 	created.reserve(definitions.size());
 	int next_steeler = 1;
 	for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
@@ -175,7 +205,10 @@ bool AppendItemDefinitions(
 		item->param1 = definition.param1;
 		item->param2 = definition.param2;
 		item->gamer_use = 0;
-		created.push_back(item);
+		CreatedItem entry;
+		entry.item = item;
+		entry.definition = &definition;
+		created.push_back(entry);
 	}
 
 	if (created.empty()) {
@@ -188,7 +221,7 @@ bool AppendItemDefinitions(
 		table[index] = uvsItemTable[index];
 	}
 	for (std::size_t index = 0; index < created.size(); ++index) {
-		table[base_count + index] = created[index];
+		table[base_count + index] = created[index].item;
 	}
 	delete[] uvsItemTable;
 	uvsItemTable = table;
@@ -196,57 +229,71 @@ bool AppendItemDefinitions(
 
 	// Existing shops allocated their price/availability arrays for the base
 	// item count. Grow them after appending pack items so shop indexing cannot
-	// run past the old arrays.
-	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
-		uvsEscave *town = static_cast<uvsEscave *>(entry);
-		if (town->Pshop == nullptr) {
-			continue;
+	// run past the old arrays. A definition with `shop = "all"` or a matching
+	// town name also enters that shop's legacy Pitem list, which is what the
+	// existing shop UI renders.
+	std::vector<bool> shop_matched(created.size(), false);
+	auto apply_shop = [&](uvsShop *shop, const char *town_name) {
+		if (shop == nullptr) {
+			return;
 		}
-		if (town->Pshop->Price != nullptr) {
+		if (shop->Price != nullptr) {
 			int *prices = new int[MAX_ITEM_TYPE * 3]();
 			std::memcpy(
 				prices,
-				town->Pshop->Price,
+				shop->Price,
 				sizeof(int) * static_cast<std::size_t>(base_count) * 3
 			);
-			delete[] town->Pshop->Price;
-			town->Pshop->Price = prices;
+			delete[] shop->Price;
+			shop->Price = prices;
 		}
-		if (town->Pshop->ItemHere != nullptr) {
+		if (shop->ItemHere != nullptr) {
 			char *item_here = new char[MAX_ITEM_TYPE]();
 			std::memcpy(
 				item_here,
-				town->Pshop->ItemHere,
+				shop->ItemHere,
 				static_cast<std::size_t>(base_count)
 			);
-			delete[] town->Pshop->ItemHere;
-			town->Pshop->ItemHere = item_here;
+			delete[] shop->ItemHere;
+			shop->ItemHere = item_here;
 		}
+		for (std::size_t index = 0; index < created.size(); ++index) {
+			const int item_type = base_count + static_cast<int>(index);
+			const LiveItemDefinition &definition = *created[index].definition;
+			if (shop->Price != nullptr) {
+				shop->Price[MAX_ITEM_TYPE + item_type] = definition.sell_price;
+				shop->Price[MAX_ITEM_TYPE * 2 + item_type] = definition.price;
+			}
+			if (shop->ItemHere == nullptr || definition.shop.empty()) {
+				continue;
+			}
+			if (definition.shop != "all" &&
+				(town_name == nullptr || definition.shop != town_name)) {
+				continue;
+			}
+			shop_matched[index] = true;
+			shop->ItemHere[item_type] = 1;
+			if (!ShopHasItem(shop, item_type)) {
+				shop->addItem(new uvsItem(item_type));
+			}
+		}
+	};
+	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
+		uvsEscave *town = static_cast<uvsEscave *>(entry);
+		apply_shop(town->Pshop, town->name);
 	}
 	for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
 		uvsSpot *town = static_cast<uvsSpot *>(entry);
-		if (town->Pshop == nullptr) {
-			continue;
-		}
-		if (town->Pshop->Price != nullptr) {
-			int *prices = new int[MAX_ITEM_TYPE * 3]();
-			std::memcpy(
-				prices,
-				town->Pshop->Price,
-				sizeof(int) * static_cast<std::size_t>(base_count) * 3
-			);
-			delete[] town->Pshop->Price;
-			town->Pshop->Price = prices;
-		}
-		if (town->Pshop->ItemHere != nullptr) {
-			char *item_here = new char[MAX_ITEM_TYPE]();
-			std::memcpy(
-				item_here,
-				town->Pshop->ItemHere,
-				static_cast<std::size_t>(base_count)
-			);
-			delete[] town->Pshop->ItemHere;
-			town->Pshop->ItemHere = item_here;
+		apply_shop(town->Pshop, town->name);
+	}
+	if (warnings != nullptr) {
+		for (std::size_t index = 0; index < created.size(); ++index) {
+			const LiveItemDefinition &definition = *created[index].definition;
+			if (!definition.shop.empty() && !shop_matched[index]) {
+				warnings->push_back(
+					definition.name + ": shop town not found: " + definition.shop
+				);
+			}
 		}
 	}
 	return true;
