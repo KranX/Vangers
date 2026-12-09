@@ -571,6 +571,24 @@ TARGET_LINK_LIBRARIES(script_scripted_object_test PRIVATE
 
 ADD_TEST(NAME script_scripted_object COMMAND script_scripted_object_test)
 
+ADD_EXECUTABLE(script_scripted_runtime_test
+	script_scripted_runtime_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(script_scripted_runtime_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_COMPILE_DEFINITIONS(script_scripted_runtime_test PRIVATE
+	TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+)
+
+TARGET_LINK_LIBRARIES(script_scripted_runtime_test PRIVATE
+	vangers_script
+)
+
+ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
+
 	ADD_EXECUTABLE(script_rule_shadow_test
 		script_rule_shadow_test.cpp
 	)

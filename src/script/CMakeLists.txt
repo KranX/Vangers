@@ -10,6 +10,7 @@ ADD_LIBRARY(vangers_script STATIC
 	script_engine.cpp
 	script_host.cpp
 	scripted_object.cpp
+	scripted_runtime.cpp
 	type_registry.cpp
 	ui_model.cpp
 )

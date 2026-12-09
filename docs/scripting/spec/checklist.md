@@ -8,10 +8,10 @@ Snapshot date: 2026-12-09. The domain summary is in [`scope.md`](scope.md);
 phase rules and acceptance criteria are in [`migration.md`](migration.md).
 
 Latest verification: after the EXT phase-1/2/3 item and music slices and the
-headless behavior/scripted-object cores, MSVC/Ninja has 97 tests; the two
-timing-sensitive p99 gates can flake under parallel load and pass separately.
-Snapshot: 195 done / 8 partial / 9 planned / 11 out feature rows, plus 8
-`MIG-*` inventory rows.
+headless behavior/scripted-object/runtime cores, MSVC/Ninja has 98 tests; the
+two timing-sensitive p99 gates can flake under parallel load and pass
+separately. Snapshot: 195 done / 8 partial / 9 planned / 11 out feature rows,
+plus 8 `MIG-*` inventory rows.
 
 ## How to read and update this checklist
 
@@ -389,7 +389,7 @@ the UI migration and are not closed by `UI-14`.
 | EXT-02 | Content pack schema, validation, hashing | `[x]` | C++ `GameData::LoadContentPacks` + Lua `vangers.content` test registry | `mods/<name>/mod.toml` `content` array, TOML pack sections, version/name/path validation, per-pack rollback and warnings, pending registry sealed with `SealTypes`; `vangers.types.register` and `vangers.content.register` type sections work before seal; deterministic `depends` ordering and `capabilities` validation; mutation smoke covers malformed packs; driver-field cross-reference checks arrive with `EXT-05`/`EXT-06` | `script_types`, mutation smoke | 2 |
 | EXT-03 | Read-only `vangers.types` in live/headless | `[x]` | `GameData::RegisterLua` | `get`/`list`/`exists`/`count`/`legacy_id`/`sim_hash`/`content_hash`/`sealed`/`categories`; read-only records; `--ext-types=on|off` / `VANGERS_EXT_TYPES`, default off | `script_types`, `script_lua_rules` (`115_types`), `core_scripting_config` | 1 |
 | EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | `[~]` | legacy `.prm` loaders + `uvsLiveApplyItemDefinitions`/`uvsLiveApplyMechDefinitions` | `[[items]]` definitions append to the live `uvsItemTable` after the base load; `[[mechs]]` main/raffa definitions insert before shop distribution and reuse an existing model; base music catalog plus `[[music]] file` packs and `vangers.audio.play_music` live intent are wired; world/town/sound live wiring and constructor mechs remain | `uvs_live_content`, `script_types`, `script_live_decisions` | 3 |
-| EXT-05 | Scripted object core and behavior host | `[~]` | `src/script/behavior_host.*`, `src/script/scripted_object.*` | headless `BehaviorHost` with canonical object types, spawn/tick/touch/destroy hooks, bounded plain-data contexts and isolated Lua errors; sealed `TypeRecord.behavior` metadata drives `RegisterFromRegistry`; `ScriptedObjectStore` with monotonic ids, limits, registry-backed spawn validation, spawn/tick/touch/despawn, failed-spawn rollback and transactional `VSO1` snapshot save/load; C++ `ScriptedObject`/factory, live spawn/despawn commands and live save hooks remain | `script_behavior`, `script_scripted_object` | 4 |
+| EXT-05 | Scripted object core and behavior host | `[~]` | `src/script/behavior_host.*`, `src/script/scripted_object.*`, `src/script/scripted_runtime.*` | headless `BehaviorHost` with canonical object types, spawn/tick/touch/destroy hooks, bounded plain-data contexts and isolated Lua errors; sealed `TypeRecord.behavior` metadata drives `RegisterFromRegistry`; `ScriptedObjectRuntime` factory binds a sealed catalog to behaviors and the store; `ScriptedObjectStore` with monotonic ids, limits, registry-backed spawn validation, spawn/tick/touch/despawn, failed-spawn rollback and transactional `VSO1` snapshots; C++ live `ScriptedObject`, live spawn/despawn commands and live save hooks remain | `script_behavior`, `script_scripted_object`, `script_scripted_runtime` | 4 |
 | EXT-06 | Scripted effect/sensor/engine/bullet/device drivers | `[ ]` | C++ dispatcher switches | generic drivers with unchanged base ids and `default` rejection | planned | 5 |
 | EXT-07 | Dynamic world/town/passage/bunch runtime | `[ ]` | fixed `WorldTable`/`escT[0]` | registry-backed dynamic structures with base parity | planned | 6 |
 | EXT-08 | Tabutask work/condition registry | `[ ]` | `uvsTabuTaskType` switches | base handler adapters plus Lua work/condition hooks | planned | 7 |
@@ -405,7 +405,7 @@ planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.
 
-Last full verification: MSVC/Ninja `ctest` now has 97 tests. The two
+Last full verification: MSVC/Ninja `ctest` now has 98 tests. The two
 timing-sensitive p99 gates (`core_universe_scale` and `script_perf_gate`) can
 flake under parallel or repeated load and pass when re-run separately; all
 other tests pass in the full run. `ui_escave_pause`/`ui_game_pause` load the
