@@ -184,6 +184,7 @@ jobs:
 
           cp build/surmap/surmap artifacts/bin/
           chmod +x artifacts/bin/surmap
+          cp -a scripts artifacts/bin/scripts
 
           otool -L "$APP/Contents/MacOS/Vangers"
 

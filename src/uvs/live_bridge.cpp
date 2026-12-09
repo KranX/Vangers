@@ -803,6 +803,8 @@ std::string ResolveLiveScriptRoot() {
 			const std::filesystem::path directory = executable.parent_path();
 			candidates.push_back(directory / "scripts");
 			candidates.push_back(directory / ".." / ".." / "scripts");
+			// macOS app bundle: Contents/MacOS -> bin/scripts next to the app.
+			candidates.push_back(directory / ".." / ".." / ".." / "scripts");
 		}
 	}
 	for (const std::filesystem::path &candidate : candidates) {
@@ -833,6 +835,7 @@ std::string ResolveLiveDataRoot() {
 	candidates.emplace_back(".");
 	candidates.emplace_back("data");
 	candidates.emplace_back("vangers/bin");
+	candidates.emplace_back("../data");
 	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
 		__internal_argv[0][0] != '\0') {
 		std::error_code ec;

@@ -53,7 +53,10 @@ and startup content packs without any extra flags. Use `--scripting=off` (or
 `--ext-types=off` (or `VANGERS_EXT_TYPES=off`) to keep the legacy save byte
 shape. The live bridge auto-detects the `scripts` root and the directory with
 the `.prm` data files; `VANGERS_LIVE_SCRIPT_ROOT` and
-`VANGERS_LIVE_DATA_ROOT` override detection. See the
+`VANGERS_LIVE_DATA_ROOT` override detection. CI runtime artifacts include the
+`scripts/` folder next to the runtime, so a downloaded build has the Lua
+modules, behaviors, UI layouts and example mods available without a separate
+checkout. See the
 [bilingual Lua and modding manual](docs/scripting/manual/README.md), the
 [gameplay data API](docs/scripting/data.md), the
 [extracted game core](docs/scripting/core.md),

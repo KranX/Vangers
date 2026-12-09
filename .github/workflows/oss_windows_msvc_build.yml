@@ -145,6 +145,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Copy-Item build/src/vangers.exe artifacts/
           Copy-Item build/surmap/surmap.exe artifacts/
+          Copy-Item scripts artifacts/scripts -Recurse
           Copy-Item vcpkg_installed/x64-windows/bin/*.dll artifacts/
           Copy-Item clunk-install/bin/*.dll artifacts/
           Copy-Item ffmpeg/bin/*.dll artifacts/

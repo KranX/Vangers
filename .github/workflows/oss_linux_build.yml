@@ -207,6 +207,7 @@ jobs:
 
           cp build/src/vangers artifacts/bin/
           cp build/surmap/surmap artifacts/bin/
+          cp -a scripts artifacts/bin/scripts
 
           for exe in artifacts/bin/*; do
             ldd "$exe" | awk '/=>/ { if ($3 ~ /^\//) print $3; next } $1 ~ /^\// { print $1 }'
