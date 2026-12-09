@@ -1549,11 +1549,55 @@ bool GameData::LoadContentPacks(
 				);
 				return false;
 			}
-			for (const auto &section : pack_document.as_table()) {
-				if (section.first == "api_version") {
-					if (!section.second.is_integer() ||
-						section.second.as_integer() < 1 ||
-						section.second.as_integer() > ScriptEngine::kApiVersion) {
+			const toml::table &pack_sections = pack_document.as_table();
+			std::vector<std::string> section_order;
+			section_order.reserve(pack_sections.size());
+			for (const auto &section : pack_sections) {
+				section_order.push_back(section.first);
+			}
+			// toml::table is unordered. Process worlds before passages and the
+			// sections that resolve pack worlds, so a valid pack does not
+			// depend on the hash order of its top-level keys.
+			auto section_rank = [](std::string_view name) {
+				if (name == "api_version") {
+					return 0;
+				}
+				if (name == "items") {
+					return 10;
+				}
+				if (name == "mechs") {
+					return 11;
+				}
+				if (name == "worlds") {
+					return 20;
+				}
+				if (name == "towns") {
+					return 30;
+				}
+				if (name == "passages") {
+					return 40;
+				}
+				if (name == "tabutasks") {
+					return 50;
+				}
+				if (name == "bunches") {
+					return 60;
+				}
+				return 70;
+			};
+			std::stable_sort(
+				section_order.begin(),
+				section_order.end(),
+				[&](const std::string &left, const std::string &right) {
+					return section_rank(left) < section_rank(right);
+				}
+			);
+			for (const std::string &section_name : section_order) {
+				const toml::value &section_value = pack_sections.at(section_name);
+				if (section_name == "api_version") {
+					if (!section_value.is_integer() ||
+						section_value.as_integer() < 1 ||
+						section_value.as_integer() > ScriptEngine::kApiVersion) {
 						add_warning(
 							"type pack " + pack_path.generic_string() +
 							": unsupported api_version"
@@ -1563,21 +1607,21 @@ bool GameData::LoadContentPacks(
 					continue;
 				}
 				TypeCategory category;
-				if (!PackSectionCategory(section.first, &category)) {
+				if (!PackSectionCategory(section_name, &category)) {
 					add_warning(
 						"type pack " + pack_path.generic_string() + ": unknown section " +
-						section.first
+						section_name
 					);
 					return false;
 				}
-				if (!section.second.is_array()) {
+				if (!section_value.is_array()) {
 					add_warning(
 						"type pack " + pack_path.generic_string() + ": section " +
-						section.first + " must be an array"
+						section_name + " must be an array"
 					);
 					return false;
 				}
-				for (const toml::value &entry : section.second.as_array()) {
+				for (const toml::value &entry : section_value.as_array()) {
 					if (++definition_count > kMaxPackDefinitions) {
 						add_warning(
 							"type pack " + manifest.name + ": too many definitions"

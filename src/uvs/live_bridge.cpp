@@ -778,18 +778,92 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 
 GamePhysicalSink game_physical_sink;
 
+bool HasLiveScripts(const std::filesystem::path &directory) {
+	std::error_code ec;
+	return std::filesystem::is_regular_file(directory / "live" / "init.lua", ec);
+}
+
+std::string ResolveLiveScriptRoot() {
+	const char *configured = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
+	if (configured != nullptr && configured[0] != '\0') {
+		return configured;
+	}
+
+	std::vector<std::filesystem::path> candidates;
+	candidates.emplace_back("scripts");
+	// The checkout keeps the Lua modules in <root>/scripts while the game is
+	// normally launched from <root>/vangers/bin or <root>/build/src.
+	candidates.emplace_back("../../scripts");
+	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
+		__internal_argv[0][0] != '\0') {
+		std::error_code ec;
+		const std::filesystem::path executable =
+			std::filesystem::absolute(__internal_argv[0], ec);
+		if (!ec) {
+			const std::filesystem::path directory = executable.parent_path();
+			candidates.push_back(directory / "scripts");
+			candidates.push_back(directory / ".." / ".." / "scripts");
+		}
+	}
+	for (const std::filesystem::path &candidate : candidates) {
+		if (HasLiveScripts(candidate)) {
+			return candidate.string();
+		}
+	}
+	return "scripts";
+}
+
+bool HasGamePrmData(const std::filesystem::path &directory) {
+	std::error_code ec;
+	return std::filesystem::is_regular_file(directory / "worlds.prm", ec) &&
+		std::filesystem::is_regular_file(directory / "car.prm", ec) &&
+		std::filesystem::is_regular_file(directory / "price.prm", ec);
+}
+
+std::string ResolveLiveDataRoot() {
+	const char *configured = std::getenv("VANGERS_LIVE_DATA_ROOT");
+	if (configured != nullptr && configured[0] != '\0') {
+		return configured;
+	}
+
+	// Full scripting is the default, so look for the normal game data layout
+	// before falling back to a data-less session. The explicit environment
+	// variable still wins and keeps hard-failing on a bad path.
+	std::vector<std::filesystem::path> candidates;
+	candidates.emplace_back(".");
+	candidates.emplace_back("data");
+	candidates.emplace_back("vangers/bin");
+	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
+		__internal_argv[0][0] != '\0') {
+		std::error_code ec;
+		const std::filesystem::path executable =
+			std::filesystem::absolute(__internal_argv[0], ec);
+		if (!ec) {
+			const std::filesystem::path directory = executable.parent_path();
+			candidates.push_back(directory);
+			candidates.push_back(directory / "data");
+			// Development builds put the executable in build/src while the
+			// game data stays in the checkout's vangers/bin.
+			candidates.push_back(directory / ".." / ".." / "vangers" / "bin");
+		}
+	}
+	for (const std::filesystem::path &candidate : candidates) {
+		if (HasGamePrmData(candidate)) {
+			return candidate.string();
+		}
+	}
+	return {};
+}
+
 bool StartSession() {
 	session_needs_reload = false;
 	command_sink.Reset();
 	pending_tabutask_events.clear();
 	dropped_tabutask_events = 0;
 	tabutask_error_count = 0;
-	const char *root = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
-	const char *data_root = std::getenv("VANGERS_LIVE_DATA_ROOT");
-	session = std::make_unique<vangers::script::LiveScriptSession>(
-		root != nullptr && root[0] != '\0' ? root : "scripts",
-		data_root != nullptr && data_root[0] != '\0' ? data_root : ""
-	);
+	const std::string root = ResolveLiveScriptRoot();
+	const std::string data_root = ResolveLiveDataRoot();
+	session = std::make_unique<vangers::script::LiveScriptSession>(root, data_root);
 	session->SetAllowedDomains(ScriptingConfig().domains);
 	session->SetExtTypesEnabled(ScriptingConfig().ext_types);
 	session->SetSaveRecoveryEnabled(true);

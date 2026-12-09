@@ -106,6 +106,21 @@ int main() {
 	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", nullptr);
 	SetEnvironment("VANGERS_LIVE_SCRIPTING", nullptr);
 
+	Check(
+		core::LoadScriptingConfig(0, nullptr, &config, &error),
+		"load defaults",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::On, "scripting default on");
+	Check(config.ext_types == true, "ext types default on");
+	char *script_off[] = {const_cast<char *>("vangers"), const_cast<char *>("--scripting=off")};
+	Check(
+		core::LoadScriptingConfig(2, script_off, &config, &error),
+		"parse scripting off",
+		error
+	);
+	Check(config.mode == core::ScriptingMode::Off, "scripting off opt-out");
+
 	SetEnvironment("VANGERS_SCRIPTING_MODE", "shadow");
 	SetEnvironment("VANGERS_SCRIPTING_DOMAINS", "trade, items");
 	Check(
@@ -240,7 +255,7 @@ int main() {
 	);
 	SetEnvironment("VANGERS_LEGACY_SCREENS", nullptr);
 
-	Check(config.ext_types == false, "ext types default off");
+	Check(config.ext_types == true, "ext types default on");
 	char *ext_on[] = {const_cast<char *>("vangers"), const_cast<char *>("--ext-types=on")};
 	Check(
 		core::LoadScriptingConfig(2, ext_on, &config, &error),

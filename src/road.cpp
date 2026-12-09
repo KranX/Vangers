@@ -1824,7 +1824,8 @@ void MainMenuRTO::Init(int id) {
 		vangers::ui::UiTestHarness harness;
 		if (harness.Enabled()) {
 			if (!layout_ui) {
-				std::cerr << "UI test requires --scripting=on and a working layout UI\n";
+				std::cerr << "UI test requires scripting and a working layout UI "
+							 "(check --scripting=off/--ui-renderer=off)\n";
 				std::exit(1);
 			}
 #ifdef ISCREEN
