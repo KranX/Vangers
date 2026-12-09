@@ -890,7 +890,7 @@ parallel work). The estimates are for planning, not a commitment.
 
 - Music/sound catalogs, world message definitions. Music catalog and live track
   playback are implemented, and pack sound effects play live; a base sound
-  catalog and world message data remain.
+  catalog and pack message definitions remain.
 - Item/mech/world/town/bunch/passage definitions using existing drivers. Items,
   main/raffa mechs and existing-slot world/town replacements are wired live;
   bunch/passage live wiring remains.
