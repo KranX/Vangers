@@ -69,6 +69,12 @@ replace = "TestTown"
 x = 5
 y = 6
 
+[[towns]]
+name = "behaviorpack:newtown"
+template = "TestTown"
+x = 3
+y = 3
+
 [[passages]]
 name = "behaviorpack:loop"
 from = "TestWorld"

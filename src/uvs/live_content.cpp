@@ -192,6 +192,62 @@ bool AppendItemDefinitions(
 	delete[] uvsItemTable;
 	uvsItemTable = table;
 	MAX_ITEM_TYPE = base_count + static_cast<int>(created.size());
+
+	// Existing shops allocated their price/availability arrays for the base
+	// item count. Grow them after appending pack items so shop indexing cannot
+	// run past the old arrays.
+	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
+		uvsEscave *town = static_cast<uvsEscave *>(entry);
+		if (town->Pshop == nullptr) {
+			continue;
+		}
+		if (town->Pshop->Price != nullptr) {
+			int *prices = new int[MAX_ITEM_TYPE * 3]();
+			std::memcpy(
+				prices,
+				town->Pshop->Price,
+				sizeof(int) * static_cast<std::size_t>(base_count) * 3
+			);
+			delete[] town->Pshop->Price;
+			town->Pshop->Price = prices;
+		}
+		if (town->Pshop->ItemHere != nullptr) {
+			char *item_here = new char[MAX_ITEM_TYPE]();
+			std::memcpy(
+				item_here,
+				town->Pshop->ItemHere,
+				static_cast<std::size_t>(base_count)
+			);
+			delete[] town->Pshop->ItemHere;
+			town->Pshop->ItemHere = item_here;
+		}
+	}
+	for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
+		uvsSpot *town = static_cast<uvsSpot *>(entry);
+		if (town->Pshop == nullptr) {
+			continue;
+		}
+		if (town->Pshop->Price != nullptr) {
+			int *prices = new int[MAX_ITEM_TYPE * 3]();
+			std::memcpy(
+				prices,
+				town->Pshop->Price,
+				sizeof(int) * static_cast<std::size_t>(base_count) * 3
+			);
+			delete[] town->Pshop->Price;
+			town->Pshop->Price = prices;
+		}
+		if (town->Pshop->ItemHere != nullptr) {
+			char *item_here = new char[MAX_ITEM_TYPE]();
+			std::memcpy(
+				item_here,
+				town->Pshop->ItemHere,
+				static_cast<std::size_t>(base_count)
+			);
+			delete[] town->Pshop->ItemHere;
+			town->Pshop->ItemHere = item_here;
+		}
+	}
 	return true;
 }
 
@@ -403,6 +459,9 @@ bool ApplyTownDefinitions(
 
 	std::unordered_map<std::string, bool> replaced;
 	for (const LiveTownDefinition &definition : definitions) {
+		if (definition.add) {
+			continue;
+		}
 		std::string reason;
 		if (definition.name.empty() || definition.name.size() > 64) {
 			reason = "town name must be 1..64 bytes";
@@ -779,6 +838,229 @@ bool ApplyTabutaskDefinitions(
 			++last_escave->TabuTaskCount;
 		} else {
 			++last_spot->TabuTaskCount;
+		}
+	}
+	return true;
+}
+
+uvsShop *CloneShop(const uvsShop *source) {
+	if (source == nullptr) {
+		return nullptr;
+	}
+	uvsShop *shop = new uvsShop;
+	shop->locked = source->locked;
+	if (source->Price != nullptr) {
+		shop->Price = new int[MAX_ITEM_TYPE * 3];
+		std::memcpy(
+			shop->Price,
+			source->Price,
+			sizeof(int) * static_cast<std::size_t>(MAX_ITEM_TYPE) * 3
+		);
+	}
+	if (source->ItemHere != nullptr) {
+		shop->ItemHere = new char[MAX_ITEM_TYPE];
+		std::memcpy(
+			shop->ItemHere,
+			source->ItemHere,
+			static_cast<std::size_t>(MAX_ITEM_TYPE)
+		);
+	}
+	for (listElem *entry = source->Pmechos; entry != nullptr; entry = entry->next) {
+		const uvsMechos *mech = static_cast<const uvsMechos *>(entry);
+		uvsMechos *copy = new uvsMechos(mech->type);
+		copy->color = mech->color;
+		copy->status = mech->status;
+		copy->teleport = mech->teleport;
+		copy->link(shop->Pmechos);
+	}
+	for (listElem *entry = source->Pitem; entry != nullptr; entry = entry->next) {
+		const uvsItem *item = static_cast<const uvsItem *>(entry);
+		uvsItem *copy = new uvsItem;
+		copy->pos_x = item->pos_x;
+		copy->pos_y = item->pos_y;
+		copy->pos_z = item->pos_z;
+		copy->type = item->type;
+		copy->param1 = item->param1;
+		copy->param2 = item->param2;
+		copy->link(shop->Pitem);
+	}
+	return shop;
+}
+
+listElem *CloneTradeList(const listElem *source) {
+	listElem *result = nullptr;
+	for (const listElem *entry = source; entry != nullptr; entry = entry->next) {
+		const uvsTradeItem *trade = static_cast<const uvsTradeItem *>(entry);
+		uvsTradeItem *copy = new uvsTradeItem;
+		copy->type = trade->type;
+		if (trade->town_name != nullptr) {
+			const std::size_t length = std::strlen(trade->town_name);
+			copy->town_name = new char[length + 1];
+			std::memcpy(copy->town_name, trade->town_name, length + 1);
+		}
+		copy->link(result);
+	}
+	return result;
+}
+
+listElem *CloneItemList(const listElem *source) {
+	listElem *result = nullptr;
+	for (const listElem *entry = source; entry != nullptr; entry = entry->next) {
+		const uvsItem *item = static_cast<const uvsItem *>(entry);
+		uvsItem *copy = new uvsItem;
+		copy->pos_x = item->pos_x;
+		copy->pos_y = item->pos_y;
+		copy->pos_z = item->pos_z;
+		copy->type = item->type;
+		copy->param1 = item->param1;
+		copy->param2 = item->param2;
+		copy->link(result);
+	}
+	return result;
+}
+
+bool ApplyTownAdditions(
+	const std::vector<LiveTownDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (definitions.empty()) {
+		return true;
+	}
+
+	auto find_world = [](const std::string &name) -> uvsWorld * {
+		for (int index = 0; index < WORLD_MAX; ++index) {
+			if (WorldTable[index] != nullptr && WorldTable[index]->name != nullptr &&
+				name == WorldTable[index]->name) {
+				return WorldTable[index];
+			}
+		}
+		return nullptr;
+	};
+	auto town_exists = [](const std::string &name) {
+		for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
+			const uvsEscave *town = static_cast<const uvsEscave *>(entry);
+			if (town->name != nullptr && name == town->name) {
+				return true;
+			}
+		}
+		for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
+			const uvsSpot *town = static_cast<const uvsSpot *>(entry);
+			if (town->name != nullptr && name == town->name) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	for (const LiveTownDefinition &definition : definitions) {
+		if (!definition.add) {
+			continue;
+		}
+		std::string reason;
+		if (definition.name.empty() || definition.name.size() > 64 ||
+			definition.name.find('\0') != std::string::npos) {
+			reason = "town name must be 1..64 bytes";
+		} else if (definition.template_name.empty()) {
+			reason = "template town is required";
+		} else if (definition.x < 0 || definition.y < 0) {
+			reason = "town position must be non-negative";
+		}
+		if (!reason.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		if (town_exists(definition.name)) {
+			// A saved game already contains the pack town.
+			continue;
+		}
+		uvsWorld *world = find_world(definition.world);
+		if (world == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": unknown world " + definition.world);
+			}
+			continue;
+		}
+		if (definition.x >= world->x_size || definition.y >= world->y_size) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": position is outside world");
+			}
+			continue;
+		}
+
+		if (definition.escave) {
+			uvsEscave *source = nullptr;
+			if (EscaveTail != nullptr) {
+				source = static_cast<uvsEscave *>(
+					EscaveTail->seekName(definition.template_name.c_str())
+				);
+			}
+			if (source == nullptr) {
+				if (warnings != nullptr) {
+					warnings->push_back(
+						definition.name + ": unknown escave template " +
+						definition.template_name
+					);
+				}
+				continue;
+			}
+			uvsEscave *town = new uvsEscave;
+			town->name = new char[definition.name.size() + 1];
+			std::memcpy(town->name, definition.name.data(), definition.name.size());
+			town->name[definition.name.size()] = '\0';
+			town->Pworld = world;
+			town->pos_x = definition.x;
+			town->pos_y = definition.y;
+			town->TradeCount = source->TradeCount;
+			town->Ptrade = CloneTradeList(source->Ptrade);
+			town->Pgood = nullptr;
+			town->Pitem = CloneItemList(source->Pitem);
+			town->Pshop = CloneShop(source->Pshop);
+			town->Pbunch = source->Pbunch;
+			town->TabuTaskID = 0;
+			town->TabuTaskCount = 0;
+			town->link(EscaveTail);
+			++world->escTmax;
+		} else {
+			uvsSpot *source = nullptr;
+			if (SpotTail != nullptr) {
+				source = static_cast<uvsSpot *>(
+					SpotTail->seekName(definition.template_name.c_str())
+				);
+			}
+			if (source == nullptr) {
+				if (warnings != nullptr) {
+					warnings->push_back(
+						definition.name + ": unknown spot template " +
+						definition.template_name
+					);
+				}
+				continue;
+			}
+			uvsSpot *town = new uvsSpot;
+			town->name = new char[definition.name.size() + 1];
+			std::memcpy(town->name, definition.name.data(), definition.name.size());
+			town->name[definition.name.size()] = '\0';
+			town->Pworld = world;
+			town->pos_x = definition.x;
+			town->pos_y = definition.y;
+			town->TradeCount = source->TradeCount;
+			town->Ptrade = CloneTradeList(source->Ptrade);
+			town->Pgood = nullptr;
+			town->Pitem = CloneItemList(source->Pitem);
+			town->Pshop = CloneShop(source->Pshop);
+			town->TabuTaskID = 0;
+			town->TabuTaskCount = 0;
+			town->link(SpotTail);
+			++world->sptTmax;
 		}
 	}
 	return true;

@@ -49,6 +49,9 @@ bool uvsLiveApplyWorldDefinitions();
 // Repositions existing escaves/spots after the stationary arrays are linked.
 // No town is added or re-linked. No-op without a live session or mod towns.
 bool uvsLiveApplyTownDefinitions();
+// Adds pack towns by cloning a template before the stationary arrays are
+// linked. No-op without a live session or mod town additions.
+bool uvsLiveApplyTownAdditions();
 // Adds pack passages between existing worlds before the per-world passage
 // arrays are linked. No-op without a live session or mod passages.
 bool uvsLiveApplyPassageDefinitions();

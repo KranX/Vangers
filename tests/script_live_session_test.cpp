@@ -1138,10 +1138,20 @@ int main() {
 		);
 		const std::vector<vangers::script::TownDefinition> pack_towns =
 			types_session.Data().ModTowns();
+		bool found_replacement = false;
+		bool found_addition = false;
+		for (const vangers::script::TownDefinition &town : pack_towns) {
+			if (town.name == "TestTown" && !town.add && town.x == 5) {
+				found_replacement = true;
+			}
+			if (town.name == "behaviorpack:town/newtown" && town.add &&
+				town.template_name == "TestTown") {
+				found_addition = true;
+			}
+		}
 		Check(
-			pack_towns.size() == 1 && pack_towns[0].name == "TestTown" &&
-				pack_towns[0].x == 5,
-			"live pack town replacement is defined"
+			pack_towns.size() == 2 && found_replacement && found_addition,
+			"live pack town replacement and addition are defined"
 		);
 		Check(
 			types_session.Data().FindSound("behaviorpack:beep") != nullptr &&

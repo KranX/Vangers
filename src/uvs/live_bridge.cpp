@@ -1207,8 +1207,12 @@ bool uvsLiveApplyTownDefinitions() {
 	for (const vangers::script::TownDefinition &town : mod_towns) {
 		vangers::uvs::LiveTownDefinition definition;
 		definition.name = town.name;
+		definition.world = town.world;
 		definition.x = town.x;
 		definition.y = town.y;
+		definition.add = town.add;
+		definition.escave = town.kind == vangers::script::TownKind::Escave;
+		definition.template_name = town.template_name;
 		definitions.push_back(std::move(definition));
 	}
 	std::vector<std::string> warnings;
@@ -1219,6 +1223,46 @@ bool uvsLiveApplyTownDefinitions() {
 	}
 	for (const std::string &warning : warnings) {
 		std::cerr << "live content town skipped: " << warning << '\n';
+	}
+	return true;
+}
+
+bool uvsLiveApplyTownAdditions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::TownDefinition> mod_towns =
+		session->Data().ModTowns();
+	if (mod_towns.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveTownDefinition> definitions;
+	definitions.reserve(mod_towns.size());
+	for (const vangers::script::TownDefinition &town : mod_towns) {
+		if (!town.add) {
+			continue;
+		}
+		vangers::uvs::LiveTownDefinition definition;
+		definition.name = town.name;
+		definition.world = town.world;
+		definition.x = town.x;
+		definition.y = town.y;
+		definition.add = true;
+		definition.escave = town.kind == vangers::script::TownKind::Escave;
+		definition.template_name = town.template_name;
+		definitions.push_back(std::move(definition));
+	}
+	if (definitions.empty()) {
+		return true;
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyTownAdditions(definitions, &warnings, &error)) {
+		std::cerr << "live town additions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content town addition skipped: " << warning << '\n';
 	}
 	return true;
 }

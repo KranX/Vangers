@@ -1957,30 +1957,100 @@ bool GameData::LoadContentPacks(
 					if (category == TypeCategory::Town) {
 						TownDefinition town;
 						const auto replace_entry = fields.find("replace");
-						if (replace_entry == fields.end() ||
-							!replace_entry->second.is_string() ||
-							replace_entry->second.as_string().empty() ||
-							replace_entry->second.as_string().size() > 64) {
+						const auto template_entry = fields.find("template");
+						if (replace_entry != fields.end() && template_entry != fields.end()) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": town " +
-								record.name +
-								": replace must name an existing 1..64 byte town"
+								record.name + ": replace and template are mutually exclusive"
 							);
 							return false;
 						}
-						town.name = replace_entry->second.as_string();
-						const auto base = town_names_.find(town.name);
-						if (base == town_names_.end()) {
+						if (replace_entry != fields.end()) {
+							if (!replace_entry->second.is_string() ||
+								replace_entry->second.as_string().empty() ||
+								replace_entry->second.as_string().size() > 64) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name +
+									": replace must name an existing 1..64 byte town"
+								);
+								return false;
+							}
+							town.name = replace_entry->second.as_string();
+							const auto base = town_names_.find(town.name);
+							if (base == town_names_.end()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name + ": unknown replacement town " + town.name
+								);
+								return false;
+							}
+							if (mod_towns_.find(town.name) != mod_towns_.end()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name + ": town is already replaced: " + town.name
+								);
+								return false;
+							}
+							town.world = towns_[base->second].world;
+							town.kind = towns_[base->second].kind;
+						} else if (template_entry != fields.end()) {
+							if (!template_entry->second.is_string() ||
+								template_entry->second.as_string().empty() ||
+								template_entry->second.as_string().size() > 64) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name +
+									": template must name an existing 1..64 byte town"
+								);
+								return false;
+							}
+							town.name = record.name;
+							const std::size_t colon = town.name.find(':');
+							if (colon != std::string::npos &&
+								town.name.find('/') == std::string::npos) {
+								town.name = town.name.substr(0, colon + 1) + "town/" +
+									town.name.substr(colon + 1);
+							}
+							town.template_name = template_entry->second.as_string();
+							const auto base = town_names_.find(town.template_name);
+							if (base == town_names_.end()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name + ": unknown template town " +
+									town.template_name
+								);
+								return false;
+							}
+							town.world = towns_[base->second].world;
+							town.kind = towns_[base->second].kind;
+							town.add = true;
+							if (fields.find("world") != fields.end()) {
+								std::string world;
+								std::string town_field_error;
+								if (!ReadPackString(fields, "world", &world, &town_field_error) ||
+									FindWorld(world) == nullptr) {
+									add_warning(
+										"type pack " + pack_path.generic_string() +
+										": town " + record.name +
+										": world must name an existing world"
+									);
+									return false;
+								}
+								town.world = world;
+							}
+							if (town_names_.find(town.name) != town_names_.end() ||
+								mod_towns_.find(town.name) != mod_towns_.end()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": town " +
+									record.name + ": town already exists: " + town.name
+								);
+								return false;
+							}
+						} else {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": town " +
-								record.name + ": unknown replacement town " + town.name
-							);
-							return false;
-						}
-						if (mod_towns_.find(town.name) != mod_towns_.end()) {
-							add_warning(
-								"type pack " + pack_path.generic_string() + ": town " +
-								record.name + ": town is already replaced: " + town.name
+								record.name + ": replace or template is required"
 							);
 							return false;
 						}
@@ -1988,7 +2058,7 @@ bool GameData::LoadContentPacks(
 							if (existing.name == town.name) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": town " +
-									record.name + ": duplicate replacement town " + town.name
+									record.name + ": duplicate town " + town.name
 								);
 								return false;
 							}
@@ -2011,8 +2081,15 @@ bool GameData::LoadContentPacks(
 							return false;
 						}
 						town.y = static_cast<int>(value);
-						town.world = towns_[base->second].world;
-						town.kind = towns_[base->second].kind;
+						const WorldDefinition *world = FindWorld(town.world);
+						if (world == nullptr || town.x >= (1 << world->x_power) ||
+							town.y >= (1 << world->y_power)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": town " +
+								record.name + ": position is outside world " + town.world
+							);
+							return false;
+						}
 						pack_towns.push_back(town);
 					}
 					if (category == TypeCategory::Mech) {
@@ -2473,6 +2550,10 @@ bool GameData::LoadContentPacks(
 			mod_worlds_[world.name] = world;
 		}
 		for (const TownDefinition &town : pack_towns) {
+			if (town.add) {
+				mod_towns_[town.name] = town;
+				continue;
+			}
 			const auto index = town_names_.find(town.name);
 			if (index == town_names_.end()) {
 				add_warning(
@@ -3742,10 +3823,14 @@ const WorldDefinition *GameData::FindWorld(std::string_view key) const {
 
 const TownDefinition *GameData::FindTown(std::string_view name) const {
 	const auto found = town_names_.find(std::string(name));
-	if (found == town_names_.end()) {
-		return nullptr;
+	if (found != town_names_.end()) {
+		return &towns_[found->second];
 	}
-	return &towns_[found->second];
+	const auto mod = mod_towns_.find(std::string(name));
+	if (mod != mod_towns_.end()) {
+		return &mod->second;
+	}
+	return nullptr;
 }
 
 TownDefinition *GameData::FindTownMutable(std::string_view name) {

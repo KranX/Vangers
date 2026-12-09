@@ -113,6 +113,8 @@ uvsSpot::~uvsSpot(void) {}
 uvsPassage::~uvsPassage(void) {}
 uvsEscave::~uvsEscave(void) {}
 uvsTabuTaskType::~uvsTabuTaskType(void) {}
+uvsShop::~uvsShop(void) {}
+void uvsMechos::sort(void) {}
 listElem *PassageTail = nullptr;
 listElem *EscaveTail = nullptr;
 listElem *SpotTail = nullptr;
@@ -148,6 +150,7 @@ int main() {
 	using vangers::uvs::AppendMechDefinitions;
 	using vangers::uvs::ApplyPassageDefinitions;
 	using vangers::uvs::ApplyTabutaskDefinitions;
+	using vangers::uvs::ApplyTownAdditions;
 	using vangers::uvs::ApplyTownDefinitions;
 	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
@@ -288,9 +291,9 @@ int main() {
 
 	std::vector<std::string> town_warnings;
 	std::vector<LiveTownDefinition> towns{
-		{"BASE_TOWN", 100, 200},
-		{"MISSING_TOWN", 1, 1},
-		{"BASE_TOWN", 300, 400},
+		{"BASE_TOWN", "", 100, 200},
+		{"MISSING_TOWN", "", 1, 1},
+		{"BASE_TOWN", "", 300, 400},
 	};
 	error.clear();
 	Check(ApplyTownDefinitions(towns, &town_warnings, &error), "apply valid towns", error);
@@ -301,7 +304,7 @@ int main() {
 	);
 
 	town_warnings.clear();
-	towns = {{"BASE_TOWN", 5000, 1}};
+	towns = {{"BASE_TOWN", "", 5000, 1}};
 	error.clear();
 	Check(ApplyTownDefinitions(towns, &town_warnings, &error), "out-of-bounds town is reported");
 	Check(town_warnings.size() == 1, "out-of-bounds town is skipped");
@@ -554,6 +557,57 @@ int main() {
 	Check(task_warnings.size() == 1, "unknown item produces a warning");
 	Check(MAX_TABUTASK == 3, "unknown item does not grow the table");
 
+	// New towns clone a template before the per-world arrays are linked.
+	LiveTownDefinition town_add;
+	town_add.name = "MOD_TOWN";
+	town_add.world = "BASE_WORLD";
+	town_add.x = 10;
+	town_add.y = 20;
+	town_add.add = true;
+	town_add.escave = true;
+	town_add.template_name = "TestTown";
+	std::vector<std::string> town_add_warnings;
+	error.clear();
+	Check(
+		ApplyTownAdditions({town_add}, &town_add_warnings, &error),
+		"add town from template",
+		error
+	);
+	Check(town_add_warnings.empty(), "valid town addition produces no warnings");
+	uvsEscave *added_town = static_cast<uvsEscave *>(
+		EscaveTail != nullptr ? EscaveTail->seekName("MOD_TOWN") : nullptr
+	);
+	Check(
+		added_town != nullptr && added_town->Pworld == WorldTable[0] &&
+			added_town->pos_x == 10 && added_town->pos_y == 20,
+		"added town fields"
+	);
+	Check(
+		WorldTable[0] != nullptr && WorldTable[0]->escTmax == 1,
+		"added town grows the world town count"
+	);
+	town_add_warnings.clear();
+	error.clear();
+	Check(
+		ApplyTownAdditions({town_add}, &town_add_warnings, &error),
+		"duplicate town addition is a no-op",
+		error
+	);
+	Check(town_add_warnings.empty(), "duplicate town addition produces no warning");
+	town_add.template_name = "MISSING";
+	town_add.name = "MOD_TOWN_2";
+	town_add_warnings.clear();
+	error.clear();
+	Check(
+		ApplyTownAdditions({town_add}, &town_add_warnings, &error),
+		"unknown town template is skipped",
+		error
+	);
+	Check(town_add_warnings.size() == 1, "unknown town template produces a warning");
+	Check(
+		EscaveTail->seekName("MOD_TOWN_2") == nullptr,
+		"unknown template adds no town"
+	);
 	uvsMechosType **saved_mech_table = uvsMechosTable;
 	const int saved_mech_count = MAX_MECHOS_TYPE;
 	uvsMechosTable = nullptr;

@@ -942,9 +942,9 @@ parallel work). The estimates are for planning, not a commitment.
 
 - Replace fixed `WorldTable`/`escT[0]` assumptions with registry-backed
   dynamic structures. Pack passages between existing worlds are inserted before
-  the per-world arrays are linked.
-- Add `WorldRules`, `main_town`, passage graph, compass data. New worlds, towns
-  and bunches remain.
+  the per-world arrays are linked, and `[[towns]] template` additions clone a
+  base town before those arrays are linked. New worlds, bunches and compass
+  graph generation remain.
 - Preserve `RND(3)`/`MAIN_WORLD_MAX` base semantics with separate counts.
 - Move world-specific `switch` blocks to base rules/data.
 - Gate: new world with own towns/passages/compass/music; base world parity.

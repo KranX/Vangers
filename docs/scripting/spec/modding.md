@@ -182,6 +182,13 @@ replace = "Podish"    # existing escave/spot; position only
 x = 1500
 y = 15879
 
+[[towns]]
+name = "example:newtown"
+template = "Podish"   # clone shop/trade/item lists from an existing town
+x = 500
+y = 600
+# world = "Necross"   # optional override; defaults to the template world
+
 [[tabutasks]]
 name = "example:visit"
 town = "Podish"       # must be the last tabutask.prm task town
@@ -223,7 +230,11 @@ without changing its world, kind or trade lists. The live adapter patches the
 existing `uvsWorld` slot before towns validate their positions and repositions
 the linked town arrays afterwards, so base indices and the legacy fallback stay
 unchanged. A world replacement that would make an existing town fall outside
-the new bounds is rejected as a pack error. `[[passages]]` entries add a
+the new bounds is rejected as a pack error. `[[towns]] template` entries add a
+new escave/spot before the per-world arrays are linked by cloning the template
+shop, trade and item lists; escaves share the template bunch and new towns have
+no task offers of their own yet. A save that already contains the pack town is
+not duplicated on load. `[[passages]]` entries add a
 passage between two existing worlds before the per-world passage arrays are
 linked; the source position must be inside the `from` world. `[[tabutasks]]`
 entries add concrete task offers with town, target, work, item/flag counts,

@@ -145,6 +145,8 @@ struct TownDefinition {
 	std::vector<std::string> cycle_names;
 	std::vector<TradeDefinition> trades;
 	std::vector<std::string> demands;
+	bool add = false;
+	std::string template_name;
 };
 
 struct PassageDefinition {

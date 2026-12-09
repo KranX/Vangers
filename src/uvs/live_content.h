@@ -89,9 +89,22 @@ bool ApplyWorldDefinitions(
 // untouched.
 struct LiveTownDefinition {
 	std::string name;
+	std::string world;
 	int x = 0;
 	int y = 0;
+	bool add = false;
+	bool escave = false;
+	std::string template_name;
 };
+
+// Adds pack towns by cloning a base escave/spot template (shop, trade and item
+// lists; escaves share the template bunch). New towns must be added before the
+// per-world town arrays are linked.
+bool ApplyTownAdditions(
+	const std::vector<LiveTownDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
 
 // Repositions existing escaves/spots without adding or re-linking a town. The
 // world table must already have its stationary object arrays linked. Unknown

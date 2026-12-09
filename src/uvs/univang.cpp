@@ -587,6 +587,11 @@ void uniVangPrepare(void) {
 		(ps = new uvsSpot(&pfile, atom))->link(SpotTail);
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Add pack towns before the per-world stationary arrays are linked.
+	uvsLiveApplyTownAdditions();
+#endif
+
 	// passages initing
 	pfile.init(PrmFileName[3]);
 	if (strcmp(PrmSignature, pfile.getAtom()))
@@ -9491,6 +9496,11 @@ void uniVangLoad(XStream &pfile) {
 	uvsSpot *ps;
 	for (i = 0; i < count; i++)
 		(ps = new uvsSpot(pfile))->link(SpotTail);
+
+#ifdef VANGERS_SCRIPTING
+	// Add pack towns before the per-world stationary arrays are linked.
+	uvsLiveApplyTownAdditions();
+#endif
 
 	// passages initing
 	pfile > count;
