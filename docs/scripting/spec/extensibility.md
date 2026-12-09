@@ -245,6 +245,16 @@ using their current classes.
 Important: `scripted_mech` does not mean custom physics. It uses the existing
 `VangerUnit` integration. New physics drivers are C++ work, not Lua.
 
+Implemented driver seams:
+
+- `ScriptedEngine` (`src/units/scripted_world_object.cpp`) subclasses
+  `LocationEngine`, owns a `MobileLocation` clone and reuses `TickDoor`/
+  `TickCyclic`; it does not add a parallel animation system.
+- Scripted devices reuse `StuffObject`/`GunDevice`/`ChangerDevice` and add
+  bounded `ScriptedType` rule fields. The legacy `DeviceIn`/`DeviceOut`/
+  `DeviceQuant`/`Active`/`Deactive` methods remain the only attachment/use
+  path; the script layer receives hook events, not raw pointers.
+
 ### 4.4 Behavior host
 
 Add `src/script/behavior_host.h` / `.cpp`.
@@ -408,12 +418,28 @@ Base adapters:
   in the current world; the model name resolves through `game.lst`/`ModelD`.
   A model-less object keeps the headless behavior store only. Save/load
   respawns physical objects in the current world.
-- Sensor/Engine types spawn a legacy `SensorDataType` touch volume with
-  `radius`/`height`; touch is routed to the headless behavior store. Bullet
-  types with `template` spawn a legacy `BulletObject` using that base bullet
-  family. Device types with `template` spawn a dropped legacy `StuffObject`
-  from that base device. Attachment/use rules and the final driver semantics
-  remain in C++/the headless stores.
+- Sensor types spawn a legacy `SensorDataType` touch volume with
+  `radius`/`height`; touch is routed to the headless behavior store.
+- Engine types without a `model` keep the same touch-volume driver. An engine
+  with `model` (a mobile-location `.vot` name) creates a `ScriptedEngine:
+  LocationEngine` in `LocationData`: the model is cloned/loaded into `MLTable`,
+  animated between `active_phase`/`deactive_phase`, and driven by the legacy
+  `TickDoor`/`TickCyclic` state machines. `mode` is `door` (open on touch) or
+  `cyclic` (timed loop); `open_time`/`close_time` are seconds; `sound`/`lock`
+  map to the legacy location sound and door lock bits. Engine mode/timer/touch
+  state is stored in the live save (`VPH1`/`VSE1`) and re-applied after the
+  physical driver is recreated.
+- Bullet types with `template` spawn a legacy `BulletObject` using that base
+  bullet family.
+- Device types with `template` spawn a dropped legacy `StuffObject` from that
+  base device. A device with `item` (a data-only `[[items]]` name) also gets a
+  scripted item prototype: `uvsDeviceType` is the appended item index, so the
+  inventory save keeps the scripted identity. `energy`/`cooldown`/`ammo` are
+  enforced per active tick before the `device_quant` hook. Attach/detach
+  (`device_in`/`device_out`), slot active/deactive
+  (`device_active`/`device_deactive`) and `device_empty` are routed to the
+  behavior module; the legacy `DeviceIn`/`DeviceOut`/`DeviceQuant`/`Active`/
+  `Deactive` calls remain the C++ seams.
 - `MAX_EFFECT_TYPE`/`MAX_ITEMS_OBJECT` become dynamic counts for new types;
   base storage sizes remain unchanged for the base catalog.
 

@@ -21,6 +21,7 @@
 #include "../terra/vmap.h"
 #include "../terra/world.h"
 
+#include "../uvs/live_bridge.h"
 #include "../uvs/univang.h"
 
 #include "../particle/df.h"
@@ -35,6 +36,7 @@
 #include "items.h"
 #include "mechos.h"
 #include "moveland.h"
+#include "scripted_world_object.h"
 #include "sensor.h"
 #include "track.h"
 
@@ -460,10 +462,16 @@ void ItemsDispatcher::Init(Parser &in) {
 		};
 		DeviceTypeData[i]->DeviceLoad(dp);
 	};
+#ifdef VANGERS_SCRIPTING
+	uvsLiveRegisterScriptedDeviceTypes();
+#endif
 };
 
 void ItemsDispatcher::Free(void) {
 	int i;
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldClearDeviceTypes();
+#endif
 	for (i = 0; i < NumDeviceType; i++)
 		delete DeviceTypeData[i];
 	delete[] DeviceTypeData;
@@ -1121,6 +1129,12 @@ void StuffObject::CreateDevice(Vector v, VangerUnit *own, StuffObject *p) {
 		NETWORK_OUT_STREAM.end_body();
 	};
 	NetworkLogStuffObject("StuffObject::CreateDevice", this, "phase=after_create");
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(
+		this,
+		vangers::uvs::ScriptedDeviceEvent::In
+	);
+#endif
 };
 
 void StuffObject::DeviceIn(void) {
@@ -1128,6 +1142,12 @@ void StuffObject::DeviceIn(void) {
 	ItemD.DisconnectTypeList(this);
 	Owner->AddDevice(this);
 	Status = 0;
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(
+		this,
+		vangers::uvs::ScriptedDeviceEvent::In
+	);
+#endif
 
 	if (LightData) {
 		LightData->Destroy();
@@ -1366,6 +1386,12 @@ void StuffObject::ImpulseAction(Vector v1, int flag, Vector v2) {
 void StuffObject::DeviceOut(Vector v1, int flag, Vector v2) {
 	int d;
 
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(
+		this,
+		vangers::uvs::ScriptedDeviceEvent::Out
+	);
+#endif
 	if (LightData) {
 		LightData->Destroy();
 		LightData = NULL;
@@ -1514,8 +1540,24 @@ void StuffObject::Touch(GeneralObject *p) {
 	};
 };
 
-void StuffObject::Active(void) {};
-void StuffObject::Deactive(void) {};
+void StuffObject::Active(void) {
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(
+		this,
+		vangers::uvs::ScriptedDeviceEvent::Active
+	);
+#endif
+};
+
+void StuffObject::Deactive(void) {
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(
+		this,
+		vangers::uvs::ScriptedDeviceEvent::Deactive
+	);
+#endif
+};
+
 void StuffObject::DeviceQuant(void) {};
 
 void StuffObject::DeviceLoad(Parser &in) {
@@ -1540,6 +1582,13 @@ void StuffObject::GetDevice(StuffObject *p) {
 	ActIntBuffer.actintOwner = NULL;
 	ActIntBuffer.stuffOwner = (void *)(this);
 	SizeID = p->SizeID;
+	ScriptedType = p->ScriptedType;
+	ScriptedEnergy = p->ScriptedEnergy;
+	ScriptedCooldown = p->ScriptedCooldown;
+	ScriptedCooldownMax = p->ScriptedCooldownMax;
+	ScriptedAmmo = p->ScriptedAmmo;
+	ScriptedAmmoMax = p->ScriptedAmmoMax;
+	ScriptedEmpty = p->ScriptedEmpty;
 };
 
 void BulletObject::Init(void) {
@@ -2230,6 +2279,14 @@ StuffObject *addDevice(
 	int t;
 
 	n = ItemD.StuffItemLink[device_type];
+#ifdef VANGERS_SCRIPTING
+	if (n == nullptr || n == (StuffObject *)0x83838383) {
+		n = vangers::uvs::FindScriptedDevicePrototype(device_type);
+	}
+#endif
+	if (n == nullptr || n == (StuffObject *)0x83838383) {
+		return nullptr;
+	}
 	p = (StuffObject *)(ItemD.GetObject(DevicetStorageID[n->StuffType]));
 
 	if (!p && Owner) {

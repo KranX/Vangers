@@ -178,6 +178,21 @@ class LivePhysicalSink {
 	virtual bool Spawn(const LivePhysicalSpawn &spawn, std::string *error) = 0;
 	virtual bool Despawn(TypeCategory category, std::uint32_t id, std::string *error) = 0;
 	virtual void Reset() = 0;
+	// Optional physical state owned by the driver (for example scripted engine
+	// phases and timers). The default is empty state, so headless sessions and
+	// test sinks keep the legacy save shape.
+	virtual bool SaveState(std::string *data, std::string *error) {
+		(void)error;
+		if (data != nullptr) {
+			data->clear();
+		}
+		return true;
+	}
+	virtual bool LoadState(std::string_view data, std::string *error) {
+		(void)data;
+		(void)error;
+		return true;
+	}
 };
 
 // Bridge from a running game's uvsVanger list into the scripting layer. It

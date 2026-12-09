@@ -75,6 +75,14 @@ class ScriptedObjectStore {
 		const ScriptedObject &other,
 		std::string *error = nullptr
 	);
+	// Driver hook for device lifecycle events. `extra` carries the attachment
+	// fields (owner/slot/ammo/cooldown) merged into the object context.
+	bool DeviceEvent(
+		std::uint32_t id,
+		std::string_view hook,
+		const BehaviorContext &extra,
+		std::string *error = nullptr
+	);
 
 	const ScriptedObject *Get(std::uint32_t id) const;
 	std::vector<ScriptedObject> Objects() const;

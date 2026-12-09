@@ -103,8 +103,24 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 		++resets;
 	}
 
+	bool SaveState(std::string *data, std::string *error) override {
+		(void)error;
+		if (data != nullptr) {
+			*data = state;
+		}
+		return true;
+	}
+
+	bool LoadState(std::string_view data, std::string *error) override {
+		(void)error;
+		loaded_state.assign(data);
+		return true;
+	}
+
 	std::vector<SpawnCall> spawns;
 	std::vector<std::uint32_t> despawns;
+	std::string state;
+	std::string loaded_state;
 	int resets = 0;
 	bool reject = false;
 };
@@ -1739,11 +1755,16 @@ int main() {
 		}
 		Check(found, "physical sink receives the multi-runtime category");
 	}
+	multi_physical.state = "VSE1physical";
 	std::string multi_state;
 	Check(
 		multi_session.SaveScriptState(&multi_state, &error),
 		"save multi-runtime state",
 		error
+	);
+	Check(
+		multi_state.find("VPH1") != std::string::npos,
+		"physical state section is saved"
 	);
 	LiveScriptSession multi_restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	RecordingPhysicalSink multi_restored_physical;
@@ -1770,6 +1791,10 @@ int main() {
 		multi_restored_physical.resets == 1 &&
 			multi_restored_physical.spawns.size() == 4,
 		"multi-runtime physical objects restore"
+	);
+	Check(
+		multi_restored_physical.loaded_state == "VSE1physical",
+		"physical state section is restored"
 	);
 	Check(
 		multi_restored.Engine().LoadString(

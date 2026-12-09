@@ -71,6 +71,7 @@ char *win32_findfirst(const char *mask) {
 #include "items.h"
 #include "mechos.h"
 #include "moveland.h"
+#include "scripted_world_object.h"
 #include "sensor.h"
 #include "track.h"
 
@@ -892,6 +893,11 @@ void MLReset(void) {
 
 void MLfree(void) {
 	int i;
+#ifdef VANGERS_SCRIPTING
+	// Rich scripted engines own entries in MLTable. Remove them while the table
+	// is still valid; ValocTableFree() runs after the table is released.
+	vangers::uvs::ScriptedWorldEnginesReset();
+#endif
 	if (ML_FRAME_DELTA) {
 		delete[] ML_FRAME_DELTA;
 		ML_FRAME_DELTA = NULL;
@@ -942,6 +948,9 @@ void MLfree(void) {
 
 void MLreload(void) {
 	int i;
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldEnginesReset();
+#endif
 	delete[] ML_FRAME_DELTA;
 	ML_FRAME_DELTA = NULL;
 	delete[] ML_FRAME_TERRAIN;

@@ -384,6 +384,12 @@ void ValocTableFree(void) {
 void StaticClose(void) {
 	int i;
 
+#ifdef VANGERS_SCRIPTING
+	// Rich scripted engines own entries in LocationData and MLTable. Remove
+	// them before the legacy arrays are released.
+	vangers::uvs::ScriptedWorldEnginesReset();
+#endif
+
 	if (NumKeySensor) {
 		delete[] KeySensorSorted;
 		delete[] KeySensorData;

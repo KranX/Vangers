@@ -9,6 +9,8 @@
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
 
+#include "../core/sensor_rules.h"
+
 #include "../backg.h"
 #include "../common.h"
 #include "../sqexp.h"
@@ -33,6 +35,8 @@
 #include "sensor.h"
 #include "../uvs/univang.h"
 
+#include <cmath>
+#include <cstring>
 #include <map>
 #include <utility>
 #include <vector>
@@ -266,11 +270,103 @@ struct ScriptedSensorOwner: LocationEngine {
 	void Quant(void) override {}
 };
 
+// Rich scripted engine: a door/cyclic state machine backed by a real
+// MobileLocation. The legacy StaticQuant/MLquant loops animate and render the
+// model; this driver owns only the state transitions and save state.
+struct ScriptedEngine: LocationEngine {
+	std::uint32_t script_id = 0;
+	int scripted_mode = kScriptedEngineModeDoor;
+	int TouchFlag = 0;
+	int ProcessFlag = 0;
+	int LockFlag = 0;
+	int Time = 0;
+
+	void Touch(GeneralObject *obj, SensorDataType *p) override;
+	void Quant(void) override;
+};
+
+void ScriptedEngine::Touch(GeneralObject *obj, SensorDataType *p) {
+	(void)p;
+	if (touch_callback != nullptr && obj != nullptr) {
+		touch_callback(
+			static_cast<int>(ScriptedVolumeKind::Engine),
+			script_id,
+			obj->ID,
+			obj->R_curr.x,
+			obj->R_curr.y,
+			obj->R_curr.z
+		);
+	}
+	if (scripted_mode == kScriptedEngineModeDoor && Enable && MLLink != nullptr &&
+		!MLLink->frozen) {
+		++TouchFlag;
+	}
+}
+
+void ScriptedEngine::Quant(void) {
+	if (MLLink == nullptr) {
+		return;
+	}
+	HideFlag = 0;
+	if (scripted_mode == kScriptedEngineModeCyclic) {
+		if (MLLink->frozen || !MLLink->isGoFinish()) {
+			return;
+		}
+		const vangers::core::CyclicTransition transition =
+			vangers::core::TickCyclic(
+				Mode,
+				Time,
+				DeactiveTime,
+				ActiveTime,
+				GAME_TIME_COEFF
+			);
+		Mode = transition.mode;
+		Time = transition.time;
+		if (transition.activate) {
+			MLLink->goKeyPhase(ActivePhase);
+		}
+		if (transition.deactivate) {
+			MLLink->goKeyPhase(DeactivePhase);
+		}
+		if (transition.sound) {
+			SoundEvent();
+		}
+		return;
+	}
+
+	const vangers::core::DoorTransition transition = vangers::core::TickDoor(
+		MLLink->frozen != 0,
+		MLLink->isGoFinish() != 0,
+		Mode,
+		LockFlag,
+		Time,
+		ProcessFlag != 0,
+		TouchFlag
+	);
+	if (transition.activate) {
+		MLLink->goKeyPhase(ActivePhase);
+	}
+	if (transition.deactivate || transition.reset) {
+		MLLink->goKeyPhase(DeactivePhase);
+	}
+	Mode = transition.mode;
+	Time = transition.time;
+	ProcessFlag = transition.process_flag ? 1 : 0;
+	if (transition.clear_touch) {
+		TouchFlag = 0;
+	}
+	if (transition.sound) {
+		SoundEvent();
+	}
+}
+
 struct ScriptedVolumeRecord {
 	SensorDataType *sensor = nullptr;
-	ScriptedSensorOwner *owner = nullptr;
+	LocationEngine *owner = nullptr;
 	std::uint32_t id = 0;
 	ScriptedVolumeKind kind = ScriptedVolumeKind::Sensor;
+	ScriptedEngine *engine = nullptr;
+	MobileLocation *ml = nullptr;
 };
 
 std::vector<ScriptedVolumeRecord> volumes;
@@ -298,56 +394,136 @@ ScriptedVolumeRecord *FindVolume(std::uint32_t id, ScriptedVolumeKind kind) {
 	return nullptr;
 }
 
-} // namespace
-
-void ScriptedWorldSetTouchCallback(ScriptedWorldTouchFn callback) {
-	touch_callback = callback;
+int ScriptedEngineTicks(int seconds) {
+	if (seconds <= 0) {
+		return 1;
+	}
+	const int ticks = static_cast<int>(std::round(seconds * 30.0 * GAME_TIME_COEFF));
+	return ticks > 0 ? ticks : 1;
 }
 
-bool ScriptedVolumeSpawn(
-	const ScriptedVolumeSpawnRequest &request,
+MobileLocation *CreateEngineModel(
+	const std::string &name,
+	int x,
+	int y,
+	std::uint32_t id,
 	std::string *error
 ) {
-	if (request.radius < 1 || request.radius > 512 || request.height < 1 ||
-		request.height > 2048) {
-		if (error != nullptr) {
-			*error = "scripted volume radius or height is out of range";
+	MobileLocation *base = FindMobileLocation(const_cast<char *>(name.c_str()));
+	if (base != nullptr) {
+		const std::string clone_name = "SE" + std::to_string(id);
+		MobileLocation *clone = base->cloning(
+			getDistX(x, base->x0),
+			getDistY(y, base->y0),
+			clone_name.c_str()
+		);
+		if (clone == nullptr && error != nullptr) {
+			*error = "failed to clone engine model: " + name;
 		}
-		return false;
+		return clone;
 	}
-	if (FindVolume(request.id, request.kind) != nullptr) {
-		if (error != nullptr) {
-			*error = "scripted volume id is already spawned";
-		}
-		return false;
-	}
-	if (volumes.size() >= kMaxScriptedVolumes) {
-		if (error != nullptr) {
-			*error = "too many scripted touch volumes";
-		}
-		return false;
-	}
-	ScriptedSensorOwner *owner = new ScriptedSensorOwner;
-	owner->script_id = request.id;
-	owner->kind = static_cast<int>(request.kind);
-	owner->NetID = 0;
-	owner->Type = EngineTypeList::ITEM_GENERATOR;
-	owner->Mode = 0;
-	owner->NetMode = 0;
-	owner->MLLink = nullptr;
-	owner->ActivePhase = 0;
-	owner->DeactivePhase = 0;
-	owner->Enable = 1;
-	owner->ActiveTime = 0;
-	owner->DeactiveTime = 0;
-	owner->CheckIndex = nullptr;
-	owner->SoundID = 0;
-	owner->HideFlag = 1;
-	owner->UpdateFlag = 0;
-	owner->R_curr = Vector(request.x, request.y, request.z);
-	owner->radius = request.radius;
-	owner->TabuUse = 0;
 
+	std::string file = name;
+	if (file.size() > 4 && file.compare(file.size() - 4, 4, ".vot") == 0) {
+		file.resize(file.size() - 4);
+	}
+	if (file.empty()) {
+		if (error != nullptr) {
+			*error = "engine model name is empty";
+		}
+		return nullptr;
+	}
+	XBuffer buf;
+	buf < "data.vot/" < file.c_str() < ".vot";
+	XStream probe;
+	if (!probe.open(GetTargetName(buf.GetBuf()), XS_IN)) {
+		if (error != nullptr) {
+			*error = "unknown engine model: " + name;
+		}
+		return nullptr;
+	}
+	char sign[3] = {};
+	probe.read(sign, 3);
+	probe.close();
+	if (std::memcmp(sign, "ML3", 3) != 0) {
+		if (error != nullptr) {
+			*error = "invalid engine model: " + name;
+		}
+		return nullptr;
+	}
+	MobileLocation *ml = new MobileLocation;
+	ml->load(const_cast<char *>(file.c_str()), 0);
+	ml->dx = getDistX(x, ml->x0);
+	ml->dy = getDistY(y, ml->y0);
+	return ml;
+}
+
+void AddMobileLocation(MobileLocation *ml) {
+	MobileLocation **table = new MobileLocation *[MLTableSize + 1];
+	for (int index = 0; index < MLTableSize; ++index) {
+		table[index] = MLTable[index];
+	}
+	table[MLTableSize] = ml;
+	delete[] MLTable;
+	MLTable = table;
+	++MLTableSize;
+}
+
+void RemoveMobileLocation(MobileLocation *ml) {
+	for (int index = 0; index < MLTableSize; ++index) {
+		if (MLTable[index] != ml) {
+			continue;
+		}
+		const int remaining = MLTableSize - 1;
+		MobileLocation **table = remaining > 0 ? new MobileLocation *[remaining] : nullptr;
+		int target = 0;
+		for (int source = 0; source < MLTableSize; ++source) {
+			if (MLTable[source] != ml) {
+				table[target++] = MLTable[source];
+			}
+		}
+		delete[] MLTable;
+		MLTable = table;
+		MLTableSize = remaining;
+		return;
+	}
+}
+
+void AddLocationEngine(LocationEngine *engine) {
+	LocationEngine **data = new LocationEngine *[NumLocation + 1];
+	for (int index = 0; index < NumLocation; ++index) {
+		data[index] = LocationData[index];
+	}
+	data[NumLocation] = engine;
+	delete[] LocationData;
+	LocationData = data;
+	++NumLocation;
+}
+
+void RemoveLocationEngine(LocationEngine *engine) {
+	for (int index = 0; index < NumLocation; ++index) {
+		if (LocationData[index] != engine) {
+			continue;
+		}
+		const int remaining = NumLocation - 1;
+		LocationEngine **data = remaining > 0 ? new LocationEngine *[remaining] : nullptr;
+		int target = 0;
+		for (int source = 0; source < NumLocation; ++source) {
+			if (LocationData[source] != engine) {
+				data[target++] = LocationData[source];
+			}
+		}
+		delete[] LocationData;
+		LocationData = data;
+		NumLocation = remaining;
+		return;
+	}
+}
+
+SensorDataType *CreateTouchSensor(
+	const ScriptedVolumeSpawnRequest &request,
+	LocationEngine *owner
+) {
 	SensorDataType *sensor = new SensorDataType;
 	sensor->GeneralObject::Init();
 	sensor->R_curr = Vector(request.x, request.y, request.z);
@@ -379,6 +555,208 @@ bool ScriptedVolumeSpawn(
 	SensorObjectData = data;
 	++SnsTableSize;
 	RebuildSensorSorted();
+	return sensor;
+}
+
+void DestroyTouchSensor(SensorDataType *sensor) {
+	SensorDataType **data =
+		new SensorDataType *[SnsTableSize > 0 ? SnsTableSize - 1 : 0];
+	int target = 0;
+	for (int source = 0; source < SnsTableSize; ++source) {
+		if (SensorObjectData[source] != sensor) {
+			data[target++] = SensorObjectData[source];
+		}
+	}
+	delete[] SensorObjectData;
+	SensorObjectData = data;
+	if (SnsTableSize > 0) {
+		--SnsTableSize;
+	}
+	RebuildSensorSorted();
+	delete sensor;
+}
+
+bool SpawnRichEngine(
+	const ScriptedVolumeSpawnRequest &request,
+	std::string *error
+) {
+	if (request.engine_mode != kScriptedEngineModeDoor &&
+		request.engine_mode != kScriptedEngineModeCyclic) {
+		if (error != nullptr) {
+			*error = "scripted engine mode is out of range";
+		}
+		return false;
+	}
+	if (request.active_phase < 0 || request.active_phase > 3 ||
+		request.deactive_phase < 0 || request.deactive_phase > 3) {
+		if (error != nullptr) {
+			*error = "scripted engine phase is out of range";
+		}
+		return false;
+	}
+	if (request.open_time < 0 || request.open_time > 60 ||
+		request.close_time < 0 || request.close_time > 60) {
+		if (error != nullptr) {
+			*error = "scripted engine time is out of range";
+		}
+		return false;
+	}
+	if (request.sound_id < 0 || request.sound_id > 7 ||
+		request.lock_flag < 0 || request.lock_flag > 3) {
+		if (error != nullptr) {
+			*error = "scripted engine sound or lock is out of range";
+		}
+		return false;
+	}
+
+	MobileLocation *ml = CreateEngineModel(
+		request.model,
+		request.x,
+		request.y,
+		request.id,
+		error
+	);
+	if (ml == nullptr) {
+		return false;
+	}
+	AddMobileLocation(ml);
+	ml->setPhase(request.deactive_phase, 0);
+
+	ScriptedEngine *engine = new ScriptedEngine;
+	engine->script_id = request.id;
+	engine->scripted_mode = request.engine_mode;
+	engine->NetID = 0;
+	engine->Type = request.engine_mode == kScriptedEngineModeCyclic
+		? EngineTypeList::CYCLIC
+		: EngineTypeList::DOOR;
+	engine->Mode = request.engine_mode == kScriptedEngineModeCyclic
+		? EngineModeList::SEND_PROCESS
+		: EngineModeList::WAIT;
+	engine->NetMode = engine->Mode;
+	engine->MLLink = ml;
+	engine->ActivePhase = request.active_phase;
+	engine->DeactivePhase = request.deactive_phase;
+	engine->Enable = 1;
+	engine->ActiveTime = ScriptedEngineTicks(request.open_time);
+	engine->DeactiveTime = ScriptedEngineTicks(request.close_time);
+	engine->CheckIndex = nullptr;
+	engine->SoundID = request.sound_id;
+	engine->HideFlag = 1;
+	engine->UpdateFlag = 0;
+	engine->R_curr = Vector(request.x, request.y, request.z);
+	engine->radius = request.radius;
+	engine->TabuUse = 0;
+	engine->TouchFlag = 0;
+	engine->ProcessFlag = 0;
+	engine->LockFlag = request.lock_flag;
+	engine->Time = 0;
+
+	SensorDataType *sensor = CreateTouchSensor(request, engine);
+	AddLocationEngine(engine);
+
+	ScriptedVolumeRecord record;
+	record.sensor = sensor;
+	record.owner = engine;
+	record.id = request.id;
+	record.kind = ScriptedVolumeKind::Engine;
+	record.engine = engine;
+	record.ml = ml;
+	volumes.push_back(record);
+	return true;
+}
+
+void DestroyRichEngine(ScriptedVolumeRecord &record) {
+	DestroyTouchSensor(record.sensor);
+	RemoveLocationEngine(record.engine);
+	RemoveMobileLocation(record.ml);
+	delete record.ml;
+	delete record.engine;
+	record.sensor = nullptr;
+	record.owner = nullptr;
+	record.engine = nullptr;
+	record.ml = nullptr;
+}
+
+void AppendEngineU8(std::string *data, std::uint8_t value) {
+	data->push_back(static_cast<char>(value));
+}
+
+void AppendEngineU32(std::string *data, std::uint32_t value) {
+	data->append(reinterpret_cast<const char *>(&value), sizeof(value));
+}
+
+bool ReadEngineU8(std::string_view data, std::size_t *offset, std::uint8_t *value) {
+	if (*offset + 1 > data.size()) {
+		return false;
+	}
+	*value = static_cast<std::uint8_t>(data[*offset]);
+	++*offset;
+	return true;
+}
+
+bool ReadEngineU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
+	if (*offset + sizeof(*value) > data.size()) {
+		return false;
+	}
+	std::memcpy(value, data.data() + *offset, sizeof(*value));
+	*offset += sizeof(*value);
+	return true;
+}
+
+} // namespace
+
+void ScriptedWorldSetTouchCallback(ScriptedWorldTouchFn callback) {
+	touch_callback = callback;
+}
+
+bool ScriptedVolumeSpawn(
+	const ScriptedVolumeSpawnRequest &request,
+	std::string *error
+) {
+	if (request.radius < 1 || request.radius > 512 || request.height < 1 ||
+		request.height > 2048) {
+		if (error != nullptr) {
+			*error = "scripted volume radius or height is out of range";
+		}
+		return false;
+	}
+	if (FindVolume(request.id, request.kind) != nullptr) {
+		if (error != nullptr) {
+			*error = "scripted volume id is already spawned";
+		}
+		return false;
+	}
+	if (volumes.size() >= kMaxScriptedVolumes) {
+		if (error != nullptr) {
+			*error = "too many scripted touch volumes";
+		}
+		return false;
+	}
+	if (request.kind == ScriptedVolumeKind::Engine && !request.model.empty()) {
+		return SpawnRichEngine(request, error);
+	}
+	ScriptedSensorOwner *owner = new ScriptedSensorOwner;
+	owner->script_id = request.id;
+	owner->kind = static_cast<int>(request.kind);
+	owner->NetID = 0;
+	owner->Type = EngineTypeList::ITEM_GENERATOR;
+	owner->Mode = 0;
+	owner->NetMode = 0;
+	owner->MLLink = nullptr;
+	owner->ActivePhase = 0;
+	owner->DeactivePhase = 0;
+	owner->Enable = 1;
+	owner->ActiveTime = 0;
+	owner->DeactiveTime = 0;
+	owner->CheckIndex = nullptr;
+	owner->SoundID = 0;
+	owner->HideFlag = 1;
+	owner->UpdateFlag = 0;
+	owner->R_curr = Vector(request.x, request.y, request.z);
+	owner->radius = request.radius;
+	owner->TabuUse = 0;
+
+	SensorDataType *sensor = CreateTouchSensor(request, owner);
 
 	ScriptedVolumeRecord record;
 	record.sensor = sensor;
@@ -399,24 +777,14 @@ bool ScriptedVolumeDespawn(
 		if (volumes[index].id != id || volumes[index].kind != kind) {
 			continue;
 		}
-		SensorDataType *sensor = volumes[index].sensor;
-		ScriptedSensorOwner *owner = volumes[index].owner;
-		SensorDataType **data =
-			new SensorDataType *[SnsTableSize > 0 ? SnsTableSize - 1 : 0];
-		int target = 0;
-		for (int source = 0; source < SnsTableSize; ++source) {
-			if (SensorObjectData[source] != sensor) {
-				data[target++] = SensorObjectData[source];
-			}
+		if (volumes[index].engine != nullptr) {
+			DestroyRichEngine(volumes[index]);
+		} else {
+			ScriptedSensorOwner *owner =
+				static_cast<ScriptedSensorOwner *>(volumes[index].owner);
+			DestroyTouchSensor(volumes[index].sensor);
+			delete owner;
 		}
-		delete[] SensorObjectData;
-		SensorObjectData = data;
-		if (SnsTableSize > 0) {
-			--SnsTableSize;
-		}
-		RebuildSensorSorted();
-		delete owner;
-		delete sensor;
 		volumes.erase(volumes.begin() + static_cast<std::ptrdiff_t>(index));
 		return true;
 	}
@@ -431,6 +799,130 @@ void ScriptedWorldVolumesReset() {
 			nullptr
 		);
 	}
+}
+
+void ScriptedWorldEnginesReset() {
+	for (std::size_t index = volumes.size(); index > 0; --index) {
+		ScriptedVolumeRecord &record = volumes[index - 1];
+		if (record.engine == nullptr) {
+			continue;
+		}
+		DestroyRichEngine(record);
+		volumes.erase(volumes.begin() + static_cast<std::ptrdiff_t>(index - 1));
+	}
+}
+
+bool ScriptedWorldSaveEngineState(std::string *data, std::string *error) {
+	if (data == nullptr) {
+		if (error != nullptr) {
+			*error = "engine state output is null";
+		}
+		return false;
+	}
+	std::uint32_t count = 0;
+	for (const ScriptedVolumeRecord &record : volumes) {
+		if (record.engine != nullptr) {
+			++count;
+		}
+	}
+	data->clear();
+	if (count == 0) {
+		return true;
+	}
+	data->append("VSE1", 4);
+	AppendEngineU32(data, 1);
+	AppendEngineU32(data, count);
+	for (const ScriptedVolumeRecord &record : volumes) {
+		if (record.engine == nullptr) {
+			continue;
+		}
+		const ScriptedEngine *engine = record.engine;
+		AppendEngineU32(data, record.id);
+		AppendEngineU8(data, static_cast<std::uint8_t>(engine->scripted_mode));
+		AppendEngineU32(data, static_cast<std::uint32_t>(engine->Mode));
+		AppendEngineU32(data, static_cast<std::uint32_t>(engine->Time));
+		AppendEngineU32(data, static_cast<std::uint32_t>(engine->TouchFlag));
+		AppendEngineU8(data, static_cast<std::uint8_t>(engine->LockFlag));
+		AppendEngineU8(data, static_cast<std::uint8_t>(engine->ProcessFlag));
+		AppendEngineU32(data, static_cast<std::uint32_t>(engine->ActiveTime));
+		AppendEngineU32(data, static_cast<std::uint32_t>(engine->DeactiveTime));
+	}
+	return true;
+}
+
+bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
+	if (data.empty()) {
+		return true;
+	}
+	if (data.size() < 12 || data.substr(0, 4) != "VSE1") {
+		if (error != nullptr) {
+			*error = "engine state has an unknown magic";
+		}
+		return false;
+	}
+	std::size_t offset = 4;
+	std::uint32_t version = 0;
+	std::uint32_t count = 0;
+	if (!ReadEngineU32(data, &offset, &version) || version != 1 ||
+		!ReadEngineU32(data, &offset, &count) || count > kMaxScriptedVolumes) {
+		if (error != nullptr) {
+			*error = "engine state header is invalid";
+		}
+		return false;
+	}
+	for (std::uint32_t index = 0; index < count; ++index) {
+		std::uint32_t id = 0;
+		std::uint8_t mode = 0;
+		std::uint32_t engine_mode = 0;
+		std::uint32_t time = 0;
+		std::uint32_t touch_flag = 0;
+		std::uint8_t lock_flag = 0;
+		std::uint8_t process_flag = 0;
+		std::uint32_t active_time = 0;
+		std::uint32_t deactive_time = 0;
+		if (!ReadEngineU32(data, &offset, &id) ||
+			!ReadEngineU8(data, &offset, &mode) ||
+			!ReadEngineU32(data, &offset, &engine_mode) ||
+			!ReadEngineU32(data, &offset, &time) ||
+			!ReadEngineU32(data, &offset, &touch_flag) ||
+			!ReadEngineU8(data, &offset, &lock_flag) ||
+			!ReadEngineU8(data, &offset, &process_flag) ||
+			!ReadEngineU32(data, &offset, &active_time) ||
+			!ReadEngineU32(data, &offset, &deactive_time)) {
+			if (error != nullptr) {
+				*error = "engine state is truncated";
+			}
+			return false;
+		}
+		if (mode > kScriptedEngineModeCyclic || engine_mode > EngineModeList::OPEN ||
+			lock_flag > 3 || time > 1000000 || active_time > 1000000 ||
+			deactive_time > 1000000) {
+			continue;
+		}
+		ScriptedVolumeRecord *record = FindVolume(id, ScriptedVolumeKind::Engine);
+		if (record == nullptr || record->engine == nullptr) {
+			continue;
+		}
+		ScriptedEngine *engine = record->engine;
+		engine->scripted_mode = mode;
+		engine->Mode = static_cast<int>(engine_mode);
+		engine->Time = static_cast<int>(time);
+		engine->TouchFlag = static_cast<int>(touch_flag);
+		engine->LockFlag = lock_flag;
+		engine->ProcessFlag = process_flag;
+		engine->ActiveTime = static_cast<int>(active_time);
+		engine->DeactiveTime = static_cast<int>(deactive_time);
+		if (engine->MLLink != nullptr) {
+			const bool active = engine->scripted_mode == kScriptedEngineModeCyclic
+				? engine->Mode != EngineModeList::SEND_PROCESS
+				: engine->Mode == EngineModeList::OPEN;
+			engine->MLLink->setPhase(
+				active ? engine->ActivePhase : engine->DeactivePhase,
+				0
+			);
+		}
+	}
+	return true;
 }
 
 bool ScriptedBulletSpawn(
@@ -505,6 +997,259 @@ void ScriptedWorldBulletsReset() {
 	}
 }
 
+namespace {
+
+struct ScriptedDevicePrototypeRecord {
+	ScriptedDeviceTypeDefinition definition;
+	int item_type = -1;
+	StuffObject *prototype = nullptr;
+};
+
+std::vector<ScriptedDevicePrototypeRecord> device_prototypes;
+ScriptedDeviceEventFn device_event_callback = nullptr;
+
+int ScriptedDeviceTicks(int seconds) {
+	if (seconds <= 0) {
+		return 0;
+	}
+	const int ticks = static_cast<int>(std::round(seconds * 30.0 * GAME_TIME_COEFF));
+	return ticks > 0 ? ticks : 1;
+}
+
+StuffObject *FindBaseDeviceTemplate(const std::string &name) {
+	if (ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr ||
+		uvsItemTable == nullptr) {
+		return nullptr;
+	}
+	for (int index = 0; index < ItemD.NumDeviceType; ++index) {
+		StuffObject *candidate = ItemD.DeviceTypeData[index];
+		if (candidate == nullptr || candidate->uvsDeviceType < 0 ||
+			candidate->uvsDeviceType >= MAX_ITEM_TYPE) {
+			continue;
+		}
+		const uvsItemType *item = uvsItemTable[candidate->uvsDeviceType];
+		if (item != nullptr && item->name != nullptr && name == item->name) {
+			return candidate;
+		}
+	}
+	return nullptr;
+}
+
+int FindItemTypeByName(const std::string &name) {
+	if (uvsItemTable == nullptr) {
+		return -1;
+	}
+	for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
+		const uvsItemType *item = uvsItemTable[index];
+		if (item != nullptr && item->name != nullptr && name == item->name) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+StuffObject *CreateDevicePrototype(StuffObject *base) {
+	if (base == nullptr) {
+		return nullptr;
+	}
+	StuffObject *prototype = nullptr;
+	switch (base->StuffType) {
+	case DEVICE_ID_GUN:
+		prototype = new GunDevice;
+		break;
+	case DEVICE_ID_CHANGER:
+		prototype = new ChangerDevice;
+		break;
+	default:
+		prototype = new StuffObject;
+		break;
+	}
+	prototype->GetDevice(base);
+	return prototype;
+}
+
+void NotifyDeviceEvent(StuffObject *device, ScriptedDeviceEvent event) {
+	if (device_event_callback == nullptr || device == nullptr) {
+		return;
+	}
+	const int owner_id = device->Owner != nullptr ? device->Owner->ID : 0;
+	const int slot = device->ActIntBuffer.slot;
+	device_event_callback(
+		static_cast<int>(event),
+		device->ScriptedType.c_str(),
+		static_cast<std::uint32_t>(device->ScriptedID),
+		owner_id,
+		slot,
+		device->ScriptedAmmo,
+		device->ScriptedCooldown
+	);
+}
+
+void NotifyDeviceEmpty(StuffObject *device) {
+	if (device->ScriptedEmpty != 0) {
+		return;
+	}
+	device->ScriptedEmpty = 1;
+	NotifyDeviceEvent(device, ScriptedDeviceEvent::Empty);
+}
+
+} // namespace
+
+void ScriptedWorldSetDeviceEventCallback(ScriptedDeviceEventFn callback) {
+	device_event_callback = callback;
+}
+
+bool ScriptedWorldDeviceCatalogReady() {
+	return ItemD.NumDeviceType > 0 && ItemD.DeviceTypeData != nullptr &&
+		uvsItemTable != nullptr;
+}
+
+bool ScriptedWorldRegisterDeviceTypes(
+	const std::vector<ScriptedDeviceTypeDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (!ScriptedWorldDeviceCatalogReady()) {
+		if (error != nullptr) {
+			*error = "game device catalog is not loaded";
+		}
+		return false;
+	}
+	ScriptedWorldClearDeviceTypes();
+	for (const ScriptedDeviceTypeDefinition &definition : definitions) {
+		if (definition.type.empty() || definition.item_name.empty() ||
+			definition.template_name.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.type + ": type, item and template are required"
+				);
+			}
+			continue;
+		}
+		StuffObject *base = FindBaseDeviceTemplate(definition.template_name);
+		if (base == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.type + ": unknown base device template " +
+					definition.template_name
+				);
+			}
+			continue;
+		}
+		const int item_type = FindItemTypeByName(definition.item_name);
+		if (item_type < 0) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					definition.type + ": unknown item " + definition.item_name
+				);
+			}
+			continue;
+		}
+		if (definition.energy < 0 || definition.energy > 1000 ||
+			definition.cooldown < 0 || definition.cooldown > 60 ||
+			definition.ammo < 0 || definition.ammo > 1000000) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.type + ": device rules are out of range");
+			}
+			continue;
+		}
+		StuffObject *prototype = CreateDevicePrototype(base);
+		if (prototype == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.type + ": cannot create device prototype");
+			}
+			continue;
+		}
+		prototype->uvsDeviceType = item_type;
+		prototype->ScriptedType = definition.type;
+		prototype->ScriptedEnergy = definition.energy;
+		prototype->ScriptedCooldownMax = ScriptedDeviceTicks(definition.cooldown);
+		prototype->ScriptedCooldown = 0;
+		prototype->ScriptedAmmoMax = definition.ammo;
+		prototype->ScriptedAmmo = definition.ammo;
+		prototype->ScriptedEmpty = 0;
+		if (uvsItemTable[item_type] != nullptr) {
+			prototype->ActIntBuffer.type = uvsItemTable[item_type]->SteelerTypeEmpty;
+		}
+
+		ScriptedDevicePrototypeRecord record;
+		record.definition = definition;
+		record.item_type = item_type;
+		record.prototype = prototype;
+		device_prototypes.push_back(record);
+	}
+	return true;
+}
+
+void ScriptedWorldClearDeviceTypes() {
+	for (ScriptedDevicePrototypeRecord &record : device_prototypes) {
+		delete record.prototype;
+	}
+	device_prototypes.clear();
+}
+
+StuffObject *FindScriptedDevicePrototype(int item_type) {
+	for (ScriptedDevicePrototypeRecord &record : device_prototypes) {
+		if (record.item_type == item_type) {
+			return record.prototype;
+		}
+	}
+	return nullptr;
+}
+
+void ScriptedWorldDeviceEvent(StuffObject *device, ScriptedDeviceEvent event) {
+	if (device == nullptr || device->ScriptedType.empty()) {
+		return;
+	}
+	switch (event) {
+	case ScriptedDeviceEvent::In:
+		device->ScriptedCooldown = 0;
+		device->ScriptedEmpty = 0;
+		NotifyDeviceEvent(device, event);
+		break;
+	case ScriptedDeviceEvent::Out:
+		device->ScriptedCooldown = 0;
+		NotifyDeviceEvent(device, event);
+		break;
+	case ScriptedDeviceEvent::Active:
+	case ScriptedDeviceEvent::Deactive:
+		NotifyDeviceEvent(device, event);
+		break;
+	case ScriptedDeviceEvent::Empty:
+		NotifyDeviceEmpty(device);
+		break;
+	case ScriptedDeviceEvent::Quant:
+		if (device->ScriptedCooldown > 0) {
+			--device->ScriptedCooldown;
+			return;
+		}
+		if (device->ScriptedAmmoMax > 0 && device->ScriptedAmmo <= 0) {
+			NotifyDeviceEmpty(device);
+			return;
+		}
+		if (device->ScriptedEnergy > 0 && device->Owner != nullptr) {
+			const int cost = device->ScriptedEnergy << 16;
+			if (device->Owner->Energy < cost) {
+				NotifyDeviceEmpty(device);
+				return;
+			}
+			device->Owner->Energy -= cost;
+		}
+		if (device->ScriptedAmmoMax > 0) {
+			--device->ScriptedAmmo;
+		}
+		if (device->ScriptedCooldownMax > 0) {
+			device->ScriptedCooldown = device->ScriptedCooldownMax;
+		}
+		device->ScriptedEmpty = 0;
+		NotifyDeviceEvent(device, event);
+		break;
+	}
+}
+
 bool ScriptedDeviceSpawn(
 	const ScriptedDeviceSpawnRequest &request,
 	std::string *error
@@ -516,18 +1261,11 @@ bool ScriptedDeviceSpawn(
 		}
 		return false;
 	}
-	StuffObject *base = nullptr;
-	for (int index = 0; index < ItemD.NumDeviceType; ++index) {
-		StuffObject *candidate = ItemD.DeviceTypeData[index];
-		if (candidate == nullptr || candidate->uvsDeviceType < 0 ||
-			candidate->uvsDeviceType >= MAX_ITEM_TYPE) {
-			continue;
-		}
-		const uvsItemType *item = uvsItemTable[candidate->uvsDeviceType];
-		if (item != nullptr && request.template_name == item->name) {
-			base = candidate;
-			break;
-		}
+	StuffObject *base = request.item_type >= 0
+		? FindScriptedDevicePrototype(request.item_type)
+		: nullptr;
+	if (base == nullptr) {
+		base = FindBaseDeviceTemplate(request.template_name);
 	}
 	if (base == nullptr) {
 		if (error != nullptr) {
@@ -545,6 +1283,11 @@ bool ScriptedDeviceSpawn(
 			*error = "device pool is exhausted";
 		}
 		return false;
+	}
+	if (request.item_type >= 0 && request.item_type < MAX_ITEM_TYPE &&
+		uvsItemTable[request.item_type] != nullptr) {
+		item->ActIntBuffer.data0 = uvsItemTable[request.item_type]->param1;
+		item->ActIntBuffer.data1 = uvsItemTable[request.item_type]->param2;
 	}
 	item->CreateStuff(
 		Vector(request.x, request.y, request.z),

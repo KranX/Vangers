@@ -25,6 +25,11 @@ struct BehaviorContext {
 	std::int64_t y = 0;
 	std::int64_t z = 0;
 	std::uint64_t tick = 0;
+	// Device attachment/use fields. They stay zero for other categories.
+	std::uint32_t owner_id = 0;
+	int slot = -1;
+	int ammo = 0;
+	int cooldown = 0;
 };
 
 // Headless behavior registry for scripted types. A module returns a table with
@@ -62,6 +67,15 @@ class BehaviorHost {
 		std::string *error = nullptr
 	);
 	bool Destroy(const BehaviorContext &context, std::string *error = nullptr);
+
+	// Generic hook entry point for driver events such as device_in/device_quant.
+	// Missing hooks are no-ops.
+	bool CallHook(
+		std::string_view type,
+		std::string_view hook,
+		const BehaviorContext &context,
+		std::string *error = nullptr
+	);
 
 	bool Has(std::string_view type) const;
 	std::size_t Count() const noexcept {

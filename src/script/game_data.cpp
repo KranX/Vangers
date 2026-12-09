@@ -1652,7 +1652,8 @@ bool GameData::LoadContentPacks(
 							record.behavior = behavior_entry->second.as_string();
 						}
 					}
-					if (category == TypeCategory::Object) {
+					if (category == TypeCategory::Object ||
+						category == TypeCategory::Engine) {
 						const auto model_entry = fields.find("model");
 						if (model_entry != fields.end()) {
 							const std::string model =
@@ -1661,9 +1662,9 @@ bool GameData::LoadContentPacks(
 								: std::string();
 							if (!SafeModelName(model)) {
 								add_warning(
-									"type pack " + pack_path.generic_string() + ": object " +
-									record.name +
-									": model must be a safe 1..64 byte game.lst name"
+									"type pack " + pack_path.generic_string() + ": " +
+									std::string(TypeCategorySlug(category)) + " " + record.name +
+									": model must be a safe 1..64 byte name"
 								);
 								return false;
 							}
@@ -1695,6 +1696,55 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							record.template_name = base_name;
+						}
+					}
+					if (category == TypeCategory::Device) {
+						const auto item_entry = fields.find("item");
+						if (item_entry != fields.end()) {
+							const std::string item_name =
+								item_entry->second.is_string()
+								? item_entry->second.as_string()
+								: std::string();
+							if (item_name.empty() || item_name.size() > 96 ||
+								item_name.find('\0') != std::string::npos ||
+								item_name.find("..") != std::string::npos ||
+								item_name.find('\\') != std::string::npos) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": device " +
+									record.name +
+									": item must be a safe 1..96 byte item name"
+								);
+								return false;
+							}
+							record.item_name = item_name;
+						}
+						std::int64_t value = 0;
+						std::string field_error;
+						auto optional = [&](const char *field, int maximum, int *target) {
+							if (fields.find(field) == fields.end()) {
+								return true;
+							}
+							if (!ReadPackInteger(
+									fields,
+									field,
+									0,
+									maximum,
+									&value,
+									&field_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": device " +
+									record.name + ": " + field_error
+								);
+								return false;
+							}
+							*target = static_cast<int>(value);
+							return true;
+						};
+						if (!optional("energy", 1000, &record.device_energy) ||
+							!optional("cooldown", 60, &record.device_cooldown) ||
+							!optional("ammo", 1000000, &record.device_ammo)) {
+							return false;
 						}
 					}
 					if (category == TypeCategory::Sensor ||
@@ -1736,6 +1786,56 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							record.height = static_cast<int>(value);
+						}
+						if (category == TypeCategory::Engine) {
+							const auto mode_entry = fields.find("mode");
+							if (mode_entry != fields.end()) {
+								const std::string mode =
+									mode_entry->second.is_string()
+									? mode_entry->second.as_string()
+									: std::string();
+								if (mode == "door") {
+									record.engine_mode = 0;
+								} else if (mode == "cyclic") {
+									record.engine_mode = 1;
+								} else {
+									add_warning(
+										"type pack " + pack_path.generic_string() +
+										": engine " + record.name +
+										": mode must be \"door\" or \"cyclic\""
+									);
+									return false;
+								}
+							}
+							auto optional = [&](const char *field, int minimum, int maximum, int *target) {
+								if (fields.find(field) == fields.end()) {
+									return true;
+								}
+								if (!ReadPackInteger(
+										fields,
+										field,
+										minimum,
+										maximum,
+										&value,
+										&field_error
+									)) {
+									add_warning(
+										"type pack " + pack_path.generic_string() +
+										": engine " + record.name + ": " + field_error
+									);
+									return false;
+								}
+								*target = static_cast<int>(value);
+								return true;
+							};
+							if (!optional("open_time", 0, 60, &record.open_time) ||
+								!optional("close_time", 0, 60, &record.close_time) ||
+								!optional("active_phase", 0, 3, &record.active_phase) ||
+								!optional("deactive_phase", 0, 3, &record.deactive_phase) ||
+								!optional("sound", 0, 7, &record.sound_id) ||
+								!optional("lock", 0, 3, &record.lock_flag)) {
+								return false;
+							}
 						}
 					}
 					if (category == TypeCategory::Item) {

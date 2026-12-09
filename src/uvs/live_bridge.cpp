@@ -50,10 +50,23 @@ void uvsLiveScriptedWorldTouch(
 	int y,
 	int z
 );
+void uvsLiveScriptedDeviceEvent(
+	int event,
+	const char *type,
+	std::uint32_t id,
+	int owner_id,
+	int slot,
+	int ammo,
+	int cooldown
+);
 
 namespace {
 
 std::unique_ptr<vangers::script::LiveScriptSession> session;
+// Set by a save load. The old session stays alive until the next tick so
+// ItemD.Init() can still rebuild scripted device prototypes from its type
+// catalog; the tick then recreates the session and loads the pending state.
+bool session_needs_reload = false;
 std::unordered_map<const uvsVanger *, std::uint32_t> actor_ids;
 std::unordered_map<std::uint32_t, uvsVanger *> actors_by_id;
 std::unordered_set<const uvsVanger *> seen_actors;
@@ -652,6 +665,16 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			request.z = static_cast<int>(spawn.z);
 			request.radius = record->radius;
 			request.height = record->height;
+			if (spawn.category == vangers::script::TypeCategory::Engine) {
+				request.model = record->model;
+				request.engine_mode = record->engine_mode;
+				request.open_time = record->open_time;
+				request.close_time = record->close_time;
+				request.active_phase = record->active_phase;
+				request.deactive_phase = record->deactive_phase;
+				request.sound_id = record->sound_id;
+				request.lock_flag = record->lock_flag;
+			}
 			return vangers::uvs::ScriptedVolumeSpawn(request, error);
 		}
 		case vangers::script::TypeCategory::Bullet: {
@@ -680,7 +703,29 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			}
 			vangers::uvs::ScriptedDeviceSpawnRequest request;
 			request.id = spawn.id;
+			request.type = record->name;
 			request.template_name = record->template_name;
+			request.item_name = record->item_name;
+			request.energy = record->device_energy;
+			request.cooldown = record->device_cooldown;
+			request.ammo = record->device_ammo;
+			if (!record->item_name.empty()) {
+				const vangers::script::ItemDefinition *item =
+					session->Data().FindItem(record->item_name);
+				if (item != nullptr) {
+					request.item_name = item->name;
+				}
+			}
+			if (!request.item_name.empty() && uvsItemTable != nullptr) {
+				for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
+					const uvsItemType *item = uvsItemTable[index];
+					if (item != nullptr && item->name != nullptr &&
+						request.item_name == item->name) {
+						request.item_type = index;
+						break;
+					}
+				}
+			}
 			request.x = static_cast<int>(spawn.x);
 			request.y = static_cast<int>(spawn.y);
 			request.z = static_cast<int>(spawn.z);
@@ -720,11 +765,20 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 	void Reset() override {
 		vangers::uvs::ScriptedWorldReset();
 	}
+
+	bool SaveState(std::string *data, std::string *error) override {
+		return vangers::uvs::ScriptedWorldSaveEngineState(data, error);
+	}
+
+	bool LoadState(std::string_view data, std::string *error) override {
+		return vangers::uvs::ScriptedWorldLoadEngineState(data, error);
+	}
 };
 
 GamePhysicalSink game_physical_sink;
 
 bool StartSession() {
+	session_needs_reload = false;
 	command_sink.Reset();
 	pending_tabutask_events.clear();
 	dropped_tabutask_events = 0;
@@ -756,6 +810,8 @@ bool StartSession() {
 	session->SetAudioSink(&game_audio_sink);
 	session->SetPhysicalSink(&game_physical_sink);
 	vangers::uvs::ScriptedWorldSetTouchCallback(&uvsLiveScriptedWorldTouch);
+	vangers::uvs::ScriptedWorldSetDeviceEventCallback(&uvsLiveScriptedDeviceEvent);
+	uvsLiveRegisterScriptedDeviceTypes();
 	session->SetCommandApplicationEnabled(
 		ScriptingConfig().mode == vangers::core::ScriptingMode::On
 	);
@@ -1260,6 +1316,49 @@ bool uvsLiveApplyItemDefinitions() {
 	return true;
 }
 
+bool uvsLiveRegisterScriptedDeviceTypes() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	if (!vangers::uvs::ScriptedWorldDeviceCatalogReady()) {
+		// The world has not opened its item/device tables yet. ItemD.Init calls
+		// this again after the base templates exist.
+		return true;
+	}
+	std::vector<vangers::uvs::ScriptedDeviceTypeDefinition> definitions;
+	for (const vangers::script::TypeRecord &record :
+		 session->Data().Types().Records()) {
+		if (record.category != vangers::script::TypeCategory::Device ||
+			record.item_name.empty() || record.template_name.empty()) {
+			continue;
+		}
+		vangers::uvs::ScriptedDeviceTypeDefinition definition;
+		definition.type = record.name;
+		definition.template_name = record.template_name;
+		definition.energy = record.device_energy;
+		definition.cooldown = record.device_cooldown;
+		definition.ammo = record.device_ammo;
+		const vangers::script::ItemDefinition *item =
+			session->Data().FindItem(record.item_name);
+		definition.item_name = item != nullptr ? item->name : record.item_name;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ScriptedWorldRegisterDeviceTypes(
+			definitions,
+			&warnings,
+			&error
+		)) {
+		std::cerr << "scripted device registration failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "scripted device skipped: " << warning << '\n';
+	}
+	return true;
+}
+
 bool uvsLiveApplyMechDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
@@ -1665,9 +1764,79 @@ void uvsLiveScriptedWorldTouch(
 	}
 }
 
+void uvsLiveScriptedDeviceEvent(
+	int event,
+	const char *type,
+	std::uint32_t id,
+	int owner_id,
+	int slot,
+	int ammo,
+	int cooldown
+) {
+	if (session == nullptr || !session->IsInitialized() || type == nullptr ||
+		type[0] == '\0') {
+		return;
+	}
+	vangers::script::ScriptedObjectRuntime *runtime =
+		session->ScriptedRuntime(vangers::script::TypeCategory::Device);
+	if (runtime == nullptr) {
+		return;
+	}
+	const char *hook = nullptr;
+	switch (static_cast<vangers::uvs::ScriptedDeviceEvent>(event)) {
+	case vangers::uvs::ScriptedDeviceEvent::In:
+		hook = "device_in";
+		break;
+	case vangers::uvs::ScriptedDeviceEvent::Out:
+		hook = "device_out";
+		break;
+	case vangers::uvs::ScriptedDeviceEvent::Active:
+		hook = "device_active";
+		break;
+	case vangers::uvs::ScriptedDeviceEvent::Deactive:
+		hook = "device_deactive";
+		break;
+	case vangers::uvs::ScriptedDeviceEvent::Quant:
+		hook = "device_quant";
+		break;
+	case vangers::uvs::ScriptedDeviceEvent::Empty:
+		hook = "device_empty";
+		break;
+	}
+	if (hook == nullptr) {
+		return;
+	}
+	vangers::script::BehaviorContext extra;
+	extra.id = id;
+	extra.type = type;
+	extra.owner_id = static_cast<std::uint32_t>(owner_id);
+	extra.slot = slot;
+	extra.ammo = ammo;
+	extra.cooldown = cooldown;
+	std::string error;
+	if (!runtime->Behaviors().CallHook(type, hook, extra, &error) &&
+		command_error_count < 20) {
+		std::cerr << "scripted device " << hook << " failed: " << error << '\n';
+		++command_error_count;
+	}
+	// Once a scripted device is attached, the inventory item (identified by its
+	// uvsItemTable type) is the save authority. Drop the world-spawned store
+	// entry so a later save cannot restore a duplicate in the world. The
+	// physical StuffObject keeps the type and rules for device_quant/out hooks.
+	if (static_cast<vangers::uvs::ScriptedDeviceEvent>(event) ==
+		vangers::uvs::ScriptedDeviceEvent::In) {
+		std::string despawn_error;
+		runtime->Despawn(id, &despawn_error);
+	}
+}
+
 void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (disabled || !LiveScriptingEnabled()) {
 		return;
+	}
+	if (session_needs_reload) {
+		session.reset();
+		session_needs_reload = false;
 	}
 	if (session == nullptr && !StartSession()) {
 		return;
@@ -1801,6 +1970,17 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 		return false;
 	}
 	if (!present) {
+		// A legacy save has no type-aware footer. Loading it with item-adding
+		// mods would change MAX_ITEM_TYPE and make the saved shop arrays
+		// unreadable, so reject it before uniVangLoad mutates the tables.
+		if (!session->Data().ModItems().empty()) {
+			if (error != nullptr) {
+				*error =
+					"save was created without the loaded item mods; start a new game "
+					"or remove item-adding mods";
+			}
+			return false;
+		}
 		return true;
 	}
 	if (!session->Data().Types().IsSealed()) {
@@ -1872,12 +2052,12 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	pending_script_state = std::move(state);
 	has_pending_script_state = true;
 
-	// A game load recreates all legacy objects. Drop the current VM and its
-	// pointer/id maps so the next tick rebuilds them and applies the loaded
-	// save table to a fresh session.
+	// A game load recreates all legacy objects. Keep the current VM until the
+	// next tick so ItemD.Init() can rebuild scripted device prototypes from its
+	// type catalog; the tick then recreates the session and loads this state.
 	command_sink.Reset();
 	game_physical_sink.Reset();
-	session.reset();
+	session_needs_reload = true;
 	pending_tabutask_events.clear();
 	dropped_tabutask_events = 0;
 	tabutask_error_count = 0;

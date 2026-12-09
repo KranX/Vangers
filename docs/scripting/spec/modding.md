@@ -133,6 +133,15 @@ height = 96
 name = "example:engine"
 radius = 64
 height = 128
+# Optional rich driver: a data.vot mobile-location name.
+model = "vxod10"
+mode = "door"              # door | cyclic
+open_time = 2              # seconds
+close_time = 2
+active_phase = 1           # MobileLocation key phase 0..3
+deactive_phase = 0
+sound = 4                  # LOCATION_SOUND_* id
+lock = 0                   # door lock bits
 
 [[bullets]]
 name = "example:rocket"
@@ -141,6 +150,15 @@ template = "rocket"        # base bullet family
 [[devices]]
 name = "example:device"
 template = "SomeBaseDevice" # base device.lst name
+item = "example:tool_item"  # optional data-only [[items]] name
+energy = 1                  # energy points spent per active tick
+cooldown = 2                # seconds between device_quant hooks
+ammo = 20                   # active ticks before device_empty
+
+# A device behavior module may return device_in, device_out, device_active,
+# device_deactive, device_quant and device_empty. Each receives the normal
+# context plus owner_id, slot, ammo and cooldown. C++ enforces energy/cooldown/
+# ammo before device_quant; the module never mutates the inventory directly.
 
 [[effects]]
 name = "example:spark"

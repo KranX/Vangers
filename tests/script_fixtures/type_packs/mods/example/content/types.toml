@@ -30,6 +30,25 @@ status = 5
 size = 1
 count = 2
 
+[[engines]]
+name = "example:gate"
+model = "vxod10"
+mode = "cyclic"
+open_time = 2
+close_time = 3
+active_phase = 1
+deactive_phase = 0
+sound = 4
+lock = 2
+
+[[devices]]
+name = "example:tool"
+template = "CRUSTEST_CANNON"
+item = "example:corn"
+energy = 5
+cooldown = 2
+ammo = 10
+
 [[mechs]]
 name = "example:runner"
 model = "OxidizeMonk"

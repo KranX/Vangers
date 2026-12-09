@@ -365,6 +365,26 @@ int main() {
 			example_item->size == 1,
 		"packed item is defined"
 	);
+	const TypeRecord *example_gate =
+		packed.Types().Find(TypeCategory::Engine, "example:gate");
+	Check(
+		example_gate != nullptr && example_gate->model == "vxod10" &&
+			example_gate->engine_mode == 1 && example_gate->open_time == 2 &&
+			example_gate->close_time == 3 && example_gate->active_phase == 1 &&
+			example_gate->deactive_phase == 0 && example_gate->sound_id == 4 &&
+			example_gate->lock_flag == 2,
+		"packed engine state fields are defined"
+	);
+	const TypeRecord *example_tool =
+		packed.Types().Find(TypeCategory::Device, "example:tool");
+	Check(
+		example_tool != nullptr && example_tool->template_name == "CRUSTEST_CANNON" &&
+			example_tool->item_name == "example:corn" &&
+			example_tool->device_energy == 5 &&
+			example_tool->device_cooldown == 2 &&
+			example_tool->device_ammo == 10,
+		"packed device rules are defined"
+	);
 	const MechDefinition *example_mech = packed.FindMech("example:runner");
 	Check(
 		example_mech != nullptr && example_mech->model == "OxidizeMonk" &&

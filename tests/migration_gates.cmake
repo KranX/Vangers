@@ -37,10 +37,13 @@ foreach(FILE ${CHANGED_FILES})
 	# per-frame projection hook and one world-open reset to the scripted-object
 	# bridge; the legacy sort/draw path is unchanged. The scripted world object
 	# is a new C++ driver seam: it resolves a validated game.lst model, creates a
-	# legacy Object and hands it to GameD; it adds no gameplay rules. sensor.cpp
-	# only drops scripted touch volumes before the legacy sensor arrays are
-	# released; items.h only carries the scripted id used to remove a dropped
-	# device proxy.
+	# legacy Object and hands it to GameD; it adds no gameplay rules. The rich
+	# ScriptedEngine only owns a MobileLocation clone and reuses TickDoor/
+	# TickCyclic; scripted devices only copy bounded rule fields and route the
+	# existing DeviceIn/DeviceOut/DeviceQuant/Active/Deactive calls to behavior
+	# hooks. sensor.cpp/moveland.cpp drop scripted engines before the legacy
+	# location/ML arrays are released; items.h carries the scripted id, type and
+	# bounded device rules.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"

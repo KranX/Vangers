@@ -2781,6 +2781,19 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 		}
 		data->append(multi);
 	}
+	// Optional physical driver state (engine phases/timers). Headless sessions
+	// and sinks without physical state keep the previous save shape.
+	if (physical_sink_ != nullptr) {
+		std::string physical;
+		if (!physical_sink_->SaveState(&physical, error)) {
+			return false;
+		}
+		if (!physical.empty()) {
+			data->append("VPH1");
+			AppendU32(*data, static_cast<std::uint32_t>(physical.size()));
+			data->append(physical);
+		}
+	}
 	// Type-aware saves carry a trailing header so a later load can reject a
 	// different catalog or content-pack set before applying state. Base saves
 	// with --ext-types=off keep the legacy byte shape.
@@ -3025,6 +3038,19 @@ bool LiveScriptSession::LoadScriptStateImpl(
 			offset += size;
 		}
 	}
+	std::string_view physical_state;
+	if (offset < data.size() && data.substr(offset, 4) == "VPH1") {
+		offset += 4;
+		std::uint32_t size = 0;
+		if (!ReadU32(data, &offset, &size) || size > data.size() - offset) {
+			if (error != nullptr) {
+				*error = "live physical state is truncated";
+			}
+			return false;
+		}
+		physical_state = data.substr(offset, size);
+		offset += size;
+	}
 	if (!parse_save_header()) {
 		return false;
 	}
@@ -3100,6 +3126,15 @@ bool LiveScriptSession::LoadScriptStateImpl(
 						object.type + ": " + physical_error
 					);
 				}
+			}
+		}
+		if (!physical_state.empty()) {
+			std::string physical_error;
+			if (!physical_sink_->LoadState(physical_state, &physical_error)) {
+				if (error != nullptr) {
+					*error = physical_error;
+				}
+				return false;
 			}
 		}
 	}

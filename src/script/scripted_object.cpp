@@ -185,6 +185,34 @@ bool ScriptedObjectStore::Touch(
 	return true;
 }
 
+bool ScriptedObjectStore::DeviceEvent(
+	std::uint32_t id,
+	std::string_view hook,
+	const BehaviorContext &extra,
+	std::string *error
+) {
+	const ScriptedObject *object = Find(id);
+	if (object == nullptr) {
+		if (error != nullptr) {
+			*error = "unknown scripted object id";
+		}
+		return false;
+	}
+	BehaviorContext context = MakeContext(*object, 0);
+	context.owner_id = extra.owner_id;
+	context.slot = extra.slot;
+	context.ammo = extra.ammo;
+	context.cooldown = extra.cooldown;
+	std::string hook_error;
+	if (!behaviors_.CallHook(object->type, hook, context, &hook_error)) {
+		if (error != nullptr) {
+			*error = "scripted device hook failed: " + hook_error;
+		}
+		return false;
+	}
+	return true;
+}
+
 const ScriptedObject *ScriptedObjectStore::Get(std::uint32_t id) const {
 	return Find(id);
 }

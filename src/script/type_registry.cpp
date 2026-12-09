@@ -132,9 +132,20 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 	hash = HashBytes(hash, record.behavior);
 	hash = HashBytes(hash, record.model);
 	hash = HashBytes(hash, record.template_name);
+	hash = HashBytes(hash, record.item_name);
 	if (record.source_mod != "base") {
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.radius));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.height));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.engine_mode));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.open_time));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.close_time));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.active_phase));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.deactive_phase));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.sound_id));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.lock_flag));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_energy));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_cooldown));
+		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_ammo));
 	}
 	return hash;
 }

@@ -32,6 +32,7 @@
 #include "../network.h"
 #include "../xgamepad.h"
 #include "uvsapi.h"
+#include "scripted_world_object.h"
 
 #include "../uvs/univang.h"
 #include "../uvs/live_content.h"
@@ -8773,6 +8774,12 @@ void VangerUnit::ItemQuant(void) {
 							break;
 						default:
 							p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+							vangers::uvs::ScriptedWorldDeviceEvent(
+								p,
+								vangers::uvs::ScriptedDeviceEvent::Quant
+							);
+#endif
 							break;
 						};
 						p = pp;
@@ -8784,6 +8791,12 @@ void VangerUnit::ItemQuant(void) {
 					if (p->Status & SOBJ_WAIT_CONFIRMATION)
 						p->NetOwnerQuant();
 					p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+					vangers::uvs::ScriptedWorldDeviceEvent(
+						p,
+						vangers::uvs::ScriptedDeviceEvent::Quant
+					);
+#endif
 					p = pp;
 				};
 			};
@@ -8807,6 +8820,12 @@ void VangerUnit::ItemQuant(void) {
 					break;
 				default:
 					p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+					vangers::uvs::ScriptedWorldDeviceEvent(
+						p,
+						vangers::uvs::ScriptedDeviceEvent::Quant
+					);
+#endif
 					break;
 				};
 				p = pp;
@@ -9261,6 +9280,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 
 void ActionDispatcher::SlotIn(int n, StuffObject *p) {
 	Slot[n] = p;
+	p->Active();
 	switch (p->StuffType) {
 	case DEVICE_ID_GUN:
 		Active->GunSlotData[n].OpenGun((GunDevice *)(p));

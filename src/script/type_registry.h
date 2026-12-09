@@ -54,15 +54,34 @@ struct TypeRecord {
 	// Optional Lua behavior module for scripted object types. Empty for base
 	// and data-only types without hooks.
 	std::string behavior;
-	// Optional game.lst model name for a rendered/physical scripted object.
-	// Empty keeps the type headless (behavior-only).
+	// Optional game.lst model name for a rendered/physical scripted object, or
+	// a mobile-location (.vot) name for a physical Engine driver. Empty keeps
+	// the type headless (behavior-only).
 	std::string model;
 	// Optional base template for a physical driver: a base bullet name for
 	// Bullet types or a base device/item name for Device types.
 	std::string template_name;
+	// Optional data-only [[items]] name that gives a Device type its inventory
+	// record, save identity and slot size. Empty keeps the device physical-only.
+	std::string item_name;
 	// Touch volume used by physical Sensor/Engine drivers.
 	int radius = 32;
 	int height = 128;
+	// Physical Engine driver state machine. Mode is 0 (door: open on touch,
+	// close when clear) or 1 (cyclic: timed open/close loop). Times are seconds.
+	int engine_mode = 0;
+	int open_time = 1;
+	int close_time = 1;
+	int active_phase = 0;
+	int deactive_phase = 0;
+	int sound_id = 0;
+	int lock_flag = 0;
+	// Physical Device driver rules. `device_energy` is spent per active tick,
+	// `device_cooldown` is the minimum delay between ticks in seconds and
+	// `device_ammo` is the number of ticks before the device runs empty.
+	int device_energy = 0;
+	int device_cooldown = 0;
+	int device_ammo = 0;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };

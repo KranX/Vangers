@@ -39,6 +39,10 @@ bool uvsLiveScriptingStart();
 // legacy item.prm load. Base indices stay unchanged; invalid definitions are
 // skipped. No-op without a live session or mod items.
 bool uvsLiveApplyItemDefinitions();
+// Rebuilds scripted device prototypes from the live type catalog. Called after
+// ItemsDispatcher::Init so the appended item table and base device templates
+// are ready. No-op without a live session.
+bool uvsLiveRegisterScriptedDeviceTypes();
 // Inserts data-only mod mechs into the live uvsMechosTable before the shop
 // distribution pass. No-op without a live session or mod mechs.
 bool uvsLiveApplyMechDefinitions();

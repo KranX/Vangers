@@ -440,15 +440,30 @@ that is current at load time.
 
 `spawn_scripted` has the same physical layer for the other categories:
 
-- `sensor` and `engine` create a legacy touch volume from `radius`/`height`;
-  entering or leaving it calls the scripted store's `touch` hook.
+- `sensor` creates a legacy touch volume from `radius`/`height`; entering or
+  leaving it calls the scripted store's `touch` hook.
+- `engine` without `model` uses the same touch-volume driver. With `model` (a
+  mobile-location `.vot` name) it creates a real `ScriptedEngine: LocationEngine`
+  in `LocationData`, animates the model between `active_phase` and
+  `deactive_phase`, and drives it with the legacy door/cyclic state machines.
+  `mode = "door"` opens on touch and closes when clear; `mode = "cyclic"` loops
+  with `open_time`/`close_time` seconds. Engine mode/timer/touch state is saved
+  in the physical `VSE1` section and restored after a load.
 - `bullet` with a `template` (a base bullet name such as `rocket`) creates a
   real legacy projectile aimed at the active player; the headless store still
   owns its lifecycle.
 - `device` with a `template` (a base device name) creates a dropped legacy
-  device object; attachment/use rules remain in the headless device store.
+  device object. With `item` (a data-only `[[items]]` name) the device also gets
+  a scripted item prototype, so its inventory save keeps the scripted type.
+  `energy`, `cooldown` and `ammo` are enforced by the C++ driver before the
+  `device_quant` hook. `device_in`, `device_out`, `device_active`,
+  `device_deactive` and `device_empty` are called on the matching legacy
+  `StuffObject` lifecycle events.
 
-Types without the relevant field remain headless behavior stores.
+Types without the relevant field remain headless behavior stores. Item-adding
+mods require a save created with the same content packs: a legacy save without
+the type-aware footer is rejected before `uniVangLoad` when item mods are
+loaded.
 
 All return either:
 

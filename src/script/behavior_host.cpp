@@ -32,6 +32,14 @@ void PushContext(lua_State *L, const BehaviorContext &context) {
 	lua_setfield(L, -2, "z");
 	lua_pushinteger(L, static_cast<lua_Integer>(context.tick));
 	lua_setfield(L, -2, "tick");
+	lua_pushinteger(L, static_cast<lua_Integer>(context.owner_id));
+	lua_setfield(L, -2, "owner_id");
+	lua_pushinteger(L, static_cast<lua_Integer>(context.slot));
+	lua_setfield(L, -2, "slot");
+	lua_pushinteger(L, static_cast<lua_Integer>(context.ammo));
+	lua_setfield(L, -2, "ammo");
+	lua_pushinteger(L, static_cast<lua_Integer>(context.cooldown));
+	lua_setfield(L, -2, "cooldown");
 }
 
 } // namespace
@@ -91,7 +99,18 @@ bool BehaviorHost::Register(
 		}
 		return false;
 	}
-	static const char *const hooks[] = {"spawn", "tick", "touch", "destroy"};
+	static const char *const hooks[] = {
+		"spawn",
+		"tick",
+		"touch",
+		"destroy",
+		"device_in",
+		"device_out",
+		"device_active",
+		"device_deactive",
+		"device_quant",
+		"device_empty",
+	};
 	for (const char *hook : hooks) {
 		lua_getfield(L, -1, hook);
 		if (!lua_isnil(L, -1) && !lua_isfunction(L, -1)) {
@@ -170,6 +189,16 @@ bool BehaviorHost::Touch(
 
 bool BehaviorHost::Destroy(const BehaviorContext &context, std::string *error) {
 	return Call(context.type, "destroy", &context, nullptr, error);
+}
+
+bool BehaviorHost::CallHook(
+	std::string_view type,
+	std::string_view hook,
+	const BehaviorContext &context,
+	std::string *error
+) {
+	const std::string hook_name(hook);
+	return Call(type, hook_name.c_str(), &context, nullptr, error);
 }
 
 bool BehaviorHost::Has(std::string_view type) const {

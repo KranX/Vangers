@@ -197,6 +197,64 @@ int main() {
 		"decision after budget error returns"
 	);
 
+	Check(
+		behaviors.Register(
+			"example:device/tool",
+			"behaviors/device_behavior",
+			&error,
+			TypeCategory::Device
+		),
+		"register device behavior",
+		error
+	);
+	BehaviorContext device;
+	device.id = 9;
+	device.type = "example:device/tool";
+	device.owner_id = 3;
+	device.slot = 1;
+	device.ammo = 4;
+	device.cooldown = 2;
+	Check(
+		behaviors.CallHook("example:device/tool", "device_in", device, &error),
+		"device in hook",
+		error
+	);
+	Check(
+		behaviors.CallHook("example:device/tool", "device_active", device, &error),
+		"device active hook",
+		error
+	);
+	Check(
+		behaviors.CallHook("example:device/tool", "device_quant", device, &error),
+		"device quant hook",
+		error
+	);
+	Check(
+		behaviors.CallHook("example:device/tool", "device_deactive", device, &error),
+		"device deactive hook",
+		error
+	);
+	Check(
+		behaviors.CallHook("example:device/tool", "device_out", device, &error),
+		"device out hook",
+		error
+	);
+	Check(
+		engine.LoadString(
+			"local log = assert(vangers.behavior_log, 'behavior log') "
+			"local base = #log - 5 "
+			"assert(log[base + 1] == 'in:9:3:1', log[base + 1]) "
+			"assert(log[base + 2] == 'active:9:1', log[base + 2]) "
+			"assert(log[base + 3] == 'quant:9:4:2', log[base + 3]) "
+			"assert(log[base + 4] == 'deactive:9', log[base + 4]) "
+			"assert(log[base + 5] == 'out:9:3', log[base + 5])",
+			"device behavior log",
+			&error
+		),
+		"device hooks receive attachment fields",
+		error
+	);
+
 	// Sealed registry metadata can drive behavior registration and object
 	// spawning. Types without a registry record are rejected by the factory.
 	TypeRegistry registry;
@@ -228,6 +286,36 @@ int main() {
 		"unregistered type is rejected"
 	);
 	Check(!error.empty(), "unregistered type error");
+
+	TypeRegistry device_registry;
+	TypeRecord device_record;
+	device_record.category = TypeCategory::Device;
+	device_record.name = "example:device/tool";
+	device_record.source_mod = "example";
+	device_record.behavior = "behaviors/device_behavior";
+	Check(device_registry.Register(device_record, &error), "register device type", error);
+	Check(device_registry.Seal(&error), "seal device registry", error);
+	BehaviorHost device_behaviors(engine, host);
+	Check(
+		device_behaviors.RegisterFromRegistry(device_registry, &error) == 1,
+		"register device behavior from registry",
+		error
+	);
+	ScriptedObjectStore device_objects(device_behaviors, 4, TypeCategory::Device);
+	device_objects.SetRegistry(&device_registry);
+	const std::uint32_t device_id =
+		device_objects.Spawn("example:device/tool", "Tool", 1, 2, 3, &error);
+	Check(device_id != 0, "spawn registry device", error);
+	BehaviorContext device_extra;
+	device_extra.owner_id = 5;
+	device_extra.slot = 2;
+	device_extra.ammo = 7;
+	device_extra.cooldown = 1;
+	Check(
+		device_objects.DeviceEvent(device_id, "device_quant", device_extra, &error),
+		"device event reaches the behavior store",
+		error
+	);
 
 	engine.Shutdown();
 
