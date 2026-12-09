@@ -2830,22 +2830,42 @@ lua_State *ScriptEngine::LuaState() noexcept {
 	return impl_->L;
 }
 
+bool ScriptEngine::CallWithBudget(int nargs, int nresults, std::string *error) {
+	if (impl_->L == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	return ProtectedCall(nargs, nresults, error);
+}
+
 bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	lua_State *L = impl_->L;
 	const int function_index = lua_gettop(L) - nargs;
 	lua_pushcfunction(L, Traceback);
 	lua_insert(L, function_index);
 
-	impl_->current_instructions = 0;
-	impl_->executing = true;
-	lua_sethook(
-		L, InstructionHook, LUA_MASKCOUNT, std::max(1, impl_->limits.instruction_check_interval)
-	);
+	// A host callback may already be running inside a protected call. In that
+	// case keep the outer budget and hook instead of resetting them.
+	const bool nested = impl_->executing;
+	if (!nested) {
+		impl_->current_instructions = 0;
+		impl_->executing = true;
+		lua_sethook(
+			L,
+			InstructionHook,
+			LUA_MASKCOUNT,
+			std::max(1, impl_->limits.instruction_check_interval)
+		);
+	}
 
 	const int status = lua_pcall(L, nargs, nresults, function_index);
 
-	lua_sethook(L, nullptr, 0, 0);
-	impl_->executing = false;
+	if (!nested) {
+		lua_sethook(L, nullptr, 0, 0);
+		impl_->executing = false;
+	}
 	impl_->stats.calls++;
 
 	if (status != LUA_OK) {

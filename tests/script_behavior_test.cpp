@@ -145,6 +145,26 @@ int main() {
 	// Other behaviors still run after an isolated Lua error.
 	Check(behaviors.Tick(context, &error), "valid behavior after error", error);
 
+	Check(
+		behaviors.Register(
+			"example:object/loop",
+			"behaviors/loop_tick",
+			&error
+		),
+		"register loop behavior",
+		error
+	);
+	BehaviorContext loop_context = context;
+	loop_context.type = "example:object/loop";
+	error.clear();
+	Check(!behaviors.Tick(loop_context, &error), "runaway tick is stopped");
+	Check(
+		error.find("instruction budget") != std::string::npos,
+		"runaway tick reports the instruction budget",
+		error
+	);
+	Check(behaviors.Tick(context, &error), "valid behavior after budget error", error);
+
 	// Sealed registry metadata can drive behavior registration and object
 	// spawning. Types without a registry record are rejected by the factory.
 	TypeRegistry registry;

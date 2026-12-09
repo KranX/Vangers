@@ -155,6 +155,13 @@ class ScriptEngine {
 	// until the full host API lands.
 	bool Call(std::string_view function_name, std::string *error = nullptr);
 
+	// Protected-calls the function at the top of the stack (with `nargs`
+	// arguments above it) under the instruction budget and error hook. Host
+	// callbacks that invoke Lua directly must use this instead of lua_pcall.
+	// Nested calls keep the outer budget and hook. On failure the stack is
+	// restored to the function's table while `error` receives the message.
+	bool CallWithBudget(int nargs, int nresults, std::string *error = nullptr);
+
 	// Dispatches a named event to Lua subscribers registered through
 	// `vangers.events.on`. The event table contains `kind` and `tick`.
 	bool Emit(std::string_view event_name, std::uint64_t tick, std::string *error = nullptr);

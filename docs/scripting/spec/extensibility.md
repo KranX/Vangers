@@ -947,7 +947,9 @@ parallel work). The estimates are for planning, not a commitment.
 
 **Phase 9 - hardening**
 
-- Fuzz, perf, security review, docs, mod fixture, migration gates.
+- Fuzz, perf, security review, docs, mod fixture, migration gates. Behavior
+  host calls now run under the engine instruction budget; a runaway hook is
+  rejected with an error instead of blocking the tick.
 - Enable `--ext-types=on` for single-player.
 - Gate: full test suite, p99, base 1:1, docs.
 

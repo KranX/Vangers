@@ -206,15 +206,15 @@ bool BehaviorHost::Call(
 		PushContext(L, *other);
 		arguments = 2;
 	}
-	if (lua_pcall(L, arguments, 0, 0) != LUA_OK) {
-		const char *message = lua_tostring(L, -1);
+	std::string call_error;
+	if (!engine_.CallWithBudget(arguments, 0, &call_error)) {
 		if (error != nullptr) {
-			*error = message != nullptr ? message : "behavior hook failed";
+			*error = call_error.empty() ? "behavior hook failed" : call_error;
 		}
-		lua_pop(L, 2);
+		lua_pop(L, 1); // module table
 		return false;
 	}
-	lua_pop(L, 1);
+	lua_pop(L, 1); // module table
 	return true;
 }
 
