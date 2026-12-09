@@ -38,6 +38,7 @@ struct MusicDefinition {
 
 struct MechDefinition {
 	std::string name;
+	std::string model;
 	int type = 0;
 	int price = 0;
 	int sell_price = 0;
@@ -107,12 +108,14 @@ class GameData {
 	// Adds a script/mod-defined item without invalidating pointers into the
 	// loaded .prm vector. Names and types must be unique across both sets.
 	bool DefineItem(const ItemDefinition &item, std::string *error = nullptr);
+	bool DefineMech(const MechDefinition &mech, std::string *error = nullptr);
 	std::size_t ItemCount() const noexcept {
 		return items_.size() + mod_items_.size();
 	}
 	// Mod-defined items in deterministic (sorted-name) order. Live adapters use
 	// this to append entries without depending on unordered_map iteration.
 	std::vector<ItemDefinition> ModItems() const;
+	std::vector<MechDefinition> ModMechs() const;
 
 	// Loads startup-only type packs from `mods/<name>/mod.toml` before
 	// SealTypes(). A malformed pack is skipped and reported in warnings; a
@@ -208,6 +211,7 @@ class GameData {
 	std::unordered_map<std::string, std::size_t> town_names_;
 	std::unordered_map<std::string, std::unordered_map<std::string, PriceDefinition>> prices_;
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
+	std::unordered_map<std::string, MechDefinition> mod_mechs_;
 	std::unordered_map<std::string, MusicDefinition> mod_music_;
 	TypeRegistry types_;
 	std::string type_catalog_error_;

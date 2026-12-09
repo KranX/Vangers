@@ -38,7 +38,10 @@ bool uvsLiveScriptingStart();
 // Appends data-only mod item definitions to the live uvsItemTable after the
 // legacy item.prm load. Base indices stay unchanged; invalid definitions are
 // skipped. No-op without a live session or mod items.
-bool uvsLiveApplyContentDefinitions();
+bool uvsLiveApplyItemDefinitions();
+// Inserts data-only mod mechs into the live uvsMechosTable before the shop
+// distribution pass. No-op without a live session or mod mechs.
+bool uvsLiveApplyMechDefinitions();
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Null before Start or when live scripting is disabled. The layout renderer

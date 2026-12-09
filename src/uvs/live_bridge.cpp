@@ -944,7 +944,7 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
 }
 
-bool uvsLiveApplyContentDefinitions() {
+bool uvsLiveApplyItemDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
@@ -974,6 +974,53 @@ bool uvsLiveApplyContentDefinitions() {
 	}
 	for (const std::string &warning : warnings) {
 		std::cerr << "live content item skipped: " << warning << '\n';
+	}
+	return true;
+}
+
+bool uvsLiveApplyMechDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::MechDefinition> mod_mechs = session->Data().ModMechs();
+	if (mod_mechs.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveMechDefinition> definitions;
+	definitions.reserve(mod_mechs.size());
+	for (const vangers::script::MechDefinition &mech : mod_mechs) {
+		vangers::uvs::LiveMechDefinition definition;
+		definition.name = mech.name;
+		definition.model = mech.model;
+		definition.type = mech.type;
+		definition.category = mech.category;
+		definition.price = mech.price;
+		definition.sell_price = mech.sell_price;
+		for (int index = 0; index < 4; ++index) {
+			definition.box[index] = mech.box[index];
+		}
+		definition.max_speed = mech.max_speed;
+		definition.max_armor = mech.max_armor;
+		definition.max_energy = mech.max_energy;
+		definition.delta_energy = mech.delta_energy;
+		definition.drop_energy = mech.drop_energy;
+		definition.drop_time = mech.drop_time;
+		definition.max_fire = mech.max_fire;
+		definition.max_water = mech.max_water;
+		definition.max_oxigen = mech.max_oxigen;
+		definition.max_fly = mech.max_fly;
+		definition.max_damage = mech.max_damage;
+		definition.max_teleport = mech.max_teleport;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::AppendMechDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live mech definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content mech skipped: " << warning << '\n';
 	}
 	return true;
 }

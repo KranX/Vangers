@@ -29,7 +29,9 @@ foreach(FILE ${CHANGED_FILES})
 	# UI panels only delegate their rows to Lua while the legacy widgets keep
 	# rendering. The iscreen input hook only lets the escave layout forward mouse
 	# events to the existing objects; it does not add gameplay state or
-	# rendering.
+	# rendering. The sound/music and mechos hooks play a validated data-only
+	# track and resolve a data-only mech model name; the legacy systems still own
+	# playback and rendering.
 	set(BINDING_FILES
 		"src/3d/3d_math.h"
 		"src/iscreen/controls.h"
@@ -42,16 +44,21 @@ foreach(FILE ${CHANGED_FILES})
 		"src/actint/actintml.cpp"
 		"src/actint/action.h"
 		"src/units/hobj.cpp"
+		"src/units/mechos.cpp"
 		"src/uvs/univang.cpp"
 		"src/uvs/univang.h"
 		"src/uvs/live_bridge.cpp"
 		"src/uvs/live_bridge.h"
+		"src/uvs/live_content.cpp"
+		"src/uvs/live_content.h"
 		"src/uvs/live_commands.cpp"
 		"src/uvs/live_commands.h"
 		"src/uvs/diagen.cpp"
 		"src/uvs/diagen.h"
 		"src/units/live_intents.cpp"
 		"src/units/live_intents.h"
+		"src/sound/hmusic.h"
+		"src/sound/music.cpp"
 	)
 	if(FILE MATCHES "^src/(units|uvs|actint|iscreen|3d|particle|terra|dast|sound)/" AND
 	   NOT FILE IN_LIST BINDING_FILES)

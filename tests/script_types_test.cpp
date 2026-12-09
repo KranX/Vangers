@@ -319,9 +319,14 @@ int main() {
 	Check(has_warning("status is out of range"), "bad item status is reported");
 	Check(has_warning("size must be 0..3"), "bad item size is reported");
 	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
+	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(
 		broken.ModItems().empty(),
 		"failed item pack leaves no definitions"
+	);
+	Check(
+		broken.ModMechs().empty(),
+		"failed mech pack leaves no definitions"
 	);
 	Check(
 		broken.Types().Count(TypeCategory::Object) == 1,
@@ -369,6 +374,32 @@ int main() {
 	Check(
 		item_mods.size() == 1 && item_mods[0].name == "itemmod:corn",
 		"packed item is exposed for live adapters"
+	);
+	const MechDefinition *packed_mech = item_packs.FindMech("itemmod:runner");
+	Check(packed_mech != nullptr, "find packed mech");
+	Check(
+		packed_mech != nullptr && packed_mech->type == 1 &&
+			packed_mech->category == 0,
+		"packed mech type/category"
+	);
+	Check(
+		packed_mech != nullptr && packed_mech->model == "OxidizeMonk",
+		"packed mech model"
+	);
+	Check(
+		packed_mech != nullptr && packed_mech->price == 1200 &&
+			packed_mech->sell_price == 400,
+		"packed mech prices"
+	);
+	Check(
+		packed_mech != nullptr && packed_mech->box[0] == 1 &&
+			packed_mech->box[3] == 4,
+		"packed mech box"
+	);
+	const std::vector<MechDefinition> mech_mods = item_packs.ModMechs();
+	Check(
+		mech_mods.size() == 1 && mech_mods[0].name == "itemmod:runner",
+		"packed mech is exposed for live adapters"
 	);
 
 	// Deterministic mutation smoke test: malformed packs must never throw or

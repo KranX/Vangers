@@ -34,6 +34,7 @@
 #include "uvsapi.h"
 
 #include "../uvs/univang.h"
+#include "../uvs/live_content.h"
 
 #include "../dast/poly3d.h"
 
@@ -7119,13 +7120,13 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 			MLCheckQuant();
 
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(
 				NumHumanModel, SOBJ_ACTIVE, Vector(x, y, 128), 0, SET_3D_DIRECT_PLACE
 			);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				Vector(x, y, 128),
 				0,
@@ -7176,11 +7177,11 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 
 		if (Human) {
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -7454,11 +7455,11 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 
 		if (Human) {
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, ang, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				ang,
@@ -7528,12 +7529,12 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 		n->CreateUnitType(p);
 
 		if (Human) {
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
 			ActD.CreateActive(n);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -15709,7 +15710,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 		Angle = VangerChangerAngle;
 	};
 
-	nModel = ModelD.FindModel(uvsMechosTable[uvsPoint->Pmechos->type]->name);
+	nModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(uvsPoint->Pmechos->type));
 	Object::operator=(ModelD.ActiveModel(nModel));
 	if (Status & SOBJ_ACTIVE)
 		set_active(1);

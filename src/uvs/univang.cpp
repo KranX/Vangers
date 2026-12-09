@@ -608,6 +608,13 @@ void uniVangPrepare(void) {
 	} //  end for i
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Insert data-only mod mechs before the shop distribution pass. Main and
+	// raffa groups keep their boundaries; models are resolved through
+	// LiveMechModelName() so a mod can reuse an existing model.
+	uvsLiveApplyMechDefinitions();
+#endif
+
 	// TabuTask Initing
 	MAX_TABUTASK = 0;
 	pfile.init(PrmFileName[10]);
@@ -982,7 +989,7 @@ void uniVangPrepare(void) {
 	// Append data-only mod items after the base tables and world generation are
 	// complete. Base indices stay untouched; the live commands resolve the new
 	// names through MAX_ITEM_TYPE.
-	uvsLiveApplyContentDefinitions();
+	uvsLiveApplyItemDefinitions();
 #endif
 }
 

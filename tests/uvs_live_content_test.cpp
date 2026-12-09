@@ -38,6 +38,35 @@ uvsItemType **MakeTable(int count) {
 	return table;
 }
 
+uvsMechosType *MakeMech(const char *name, int type) {
+	uvsMechosType *mech = new uvsMechosType;
+	mech->name = new char[std::strlen(name) + 1];
+	std::strcpy(mech->name, name);
+	mech->type = type;
+	return mech;
+}
+
+uvsMechosType **MakeMechTable(int count) {
+	uvsMechosType **table = new uvsMechosType *[count];
+	for (int index = 0; index < count; ++index) {
+		table[index] = nullptr;
+	}
+	return table;
+}
+
+vangers::uvs::LiveMechDefinition MechDefinition(
+	const char *name,
+	int type,
+	int category
+) {
+	vangers::uvs::LiveMechDefinition definition;
+	definition.name = name;
+	definition.model = "MODEL";
+	definition.type = type;
+	definition.category = category;
+	return definition;
+}
+
 vangers::uvs::LiveItemDefinition Definition(
 	const char *name,
 	int type,
@@ -64,10 +93,17 @@ vangers::uvs::LiveItemDefinition Definition(
 
 uvsItemType **uvsItemTable = MakeTable(2);
 int MAX_ITEM_TYPE = 2;
+uvsMechosType **uvsMechosTable = MakeMechTable(4);
+int MAX_MECHOS_TYPE = 4;
+int MAX_MECHOS_MAIN = 2;
+int MAX_MECHOS_RAFFA = 1;
+int MAX_MECHOS_CONSTRACTOR = 1;
 
 int main() {
 	using vangers::uvs::AppendItemDefinitions;
+	using vangers::uvs::AppendMechDefinitions;
 	using vangers::uvs::LiveItemDefinition;
+	using vangers::uvs::LiveMechDefinition;
 
 	uvsItemTable[0] = MakeItem("BASE_GOODS", UVS_ITEM_STATUS::GOODS);
 	uvsItemTable[1] = MakeItem("BASE_WEAPON", UVS_ITEM_STATUS::WEAPON);
@@ -145,6 +181,97 @@ int main() {
 	Check(!error.empty(), "missing table reports an error");
 	uvsItemTable = saved_table;
 	MAX_ITEM_TYPE = saved_count;
+
+	// Mech insertion keeps the main/raffa/constructor group boundaries.
+	uvsMechosType *base_main_0 = MakeMech("BASE_MAIN_0", UVS_CAR_TYPE::LIGHT);
+	uvsMechosType *base_main_1 = MakeMech("BASE_MAIN_1", UVS_CAR_TYPE::TRACK);
+	uvsMechosType *base_raffa = MakeMech("BASE_RAFFA", UVS_CAR_TYPE::RAFFA);
+	uvsMechosType *base_constructor = MakeMech("BASE_CONSTRUCTOR", UVS_CAR_TYPE::SPECIAL);
+	uvsMechosTable[0] = base_main_0;
+	uvsMechosTable[1] = base_main_1;
+	uvsMechosTable[2] = base_raffa;
+	uvsMechosTable[3] = base_constructor;
+
+	std::vector<std::string> mech_warnings;
+	std::vector<LiveMechDefinition> mechs{
+		MechDefinition("MOD_MAIN", UVS_CAR_TYPE::LIGHT, 0),
+		MechDefinition("MOD_RAFFA", UVS_CAR_TYPE::RAFFA, 1),
+	};
+	mechs[0].price = 100;
+	mechs[0].sell_price = 40;
+	mechs[0].box[0] = 2;
+	error.clear();
+	Check(
+		AppendMechDefinitions(mechs, &mech_warnings, &error),
+		"append valid mechs",
+		error
+	);
+	Check(mech_warnings.empty(), "valid mechs produce no warnings");
+	Check(
+		MAX_MECHOS_MAIN == 3 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_TYPE == 6,
+		"mech group counts"
+	);
+	Check(
+		uvsMechosTable[0] == base_main_0 && uvsMechosTable[1] == base_main_1,
+		"base main mechs keep their slots"
+	);
+	Check(
+		uvsMechosTable[2] != nullptr &&
+			std::strcmp(uvsMechosTable[2]->name, "MOD_MAIN") == 0,
+		"mod main mech index"
+	);
+	Check(uvsMechosTable[3] == base_raffa, "base raffa mech shifted");
+	Check(
+		uvsMechosTable[4] != nullptr &&
+			std::strcmp(uvsMechosTable[4]->name, "MOD_RAFFA") == 0,
+		"mod raffa mech index"
+	);
+	Check(uvsMechosTable[5] == base_constructor, "base constructor mech shifted");
+	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->price == 100, "mech price");
+	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->box[0] == 2, "mech box");
+	Check(
+		std::strcmp(vangers::uvs::LiveMechModelName(2), "MODEL") == 0,
+		"mech model override"
+	);
+	Check(
+		std::strcmp(vangers::uvs::LiveMechModelName(0), "BASE_MAIN_0") == 0,
+		"mech model falls back to the type name"
+	);
+
+	mech_warnings.clear();
+	mechs = {
+		MechDefinition("MOD_MAIN", UVS_CAR_TYPE::LIGHT, 0),
+		MechDefinition("BAD_CATEGORY", UVS_CAR_TYPE::LIGHT, 2),
+		MechDefinition("BAD_TYPE", 6, 0),
+		MechDefinition("MOD_OTHER", UVS_CAR_TYPE::MICROBUS, 0),
+	};
+	Check(AppendMechDefinitions(mechs, &mech_warnings, &error), "mixed mechs", error);
+	Check(mech_warnings.size() == 3, "three mech entries are skipped");
+	Check(
+		MAX_MECHOS_MAIN == 4 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_TYPE == 7,
+		"one mech is inserted"
+	);
+	Check(
+		uvsMechosTable[3] != nullptr &&
+			std::strcmp(uvsMechosTable[3]->name, "MOD_OTHER") == 0,
+		"second mod main mech index"
+	);
+	Check(uvsMechosTable[4] == base_raffa, "raffa mech shifted again");
+
+	uvsMechosType **saved_mech_table = uvsMechosTable;
+	const int saved_mech_count = MAX_MECHOS_TYPE;
+	uvsMechosTable = nullptr;
+	MAX_MECHOS_TYPE = 0;
+	error.clear();
+	Check(!AppendMechDefinitions(mechs, nullptr, &error), "missing mech table fails");
+	Check(!error.empty(), "missing mech table reports an error");
+	uvsMechosTable = saved_mech_table;
+	MAX_MECHOS_TYPE = saved_mech_count;
+
+	for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
+		delete uvsMechosTable[index];
+	}
+	delete[] uvsMechosTable;
 
 	for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
 		delete uvsItemTable[index];

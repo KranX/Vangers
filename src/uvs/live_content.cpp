@@ -4,11 +4,17 @@
 
 #include "univang.h"
 
+extern int MAX_MECHOS_MAIN;
+extern int MAX_MECHOS_RAFFA;
+
 #include <cstring>
 #include <string_view>
+#include <unordered_map>
 
 namespace vangers::uvs {
 namespace {
+
+std::unordered_map<int, std::string> g_mech_models;
 
 bool ValidItemStatus(int type) {
 	return type >= UVS_ITEM_STATUS::ARTIFACT && type <= UVS_ITEM_STATUS::MECHOS_PART;
@@ -46,6 +52,48 @@ bool HasName(const std::vector<uvsItemType *> &items, std::string_view name) {
 		}
 	}
 	return false;
+}
+
+bool ValidateMechDefinition(
+	const LiveMechDefinition &definition,
+	std::string *reason
+) {
+	if (definition.name.empty() || definition.name.size() > 64) {
+		*reason = "mech name must be 1..64 bytes";
+		return false;
+	}
+	if (definition.name.find('\0') != std::string::npos) {
+		*reason = "mech name must not contain NUL";
+		return false;
+	}
+	if (definition.model.empty() || definition.model.size() > 64) {
+		*reason = "mech model must be 1..64 bytes";
+		return false;
+	}
+	if (definition.model.find('\0') != std::string::npos) {
+		*reason = "mech model must not contain NUL";
+		return false;
+	}
+	if (definition.type < UVS_CAR_TYPE::RAFFA ||
+		definition.type > UVS_CAR_TYPE::SPECIAL) {
+		*reason = "mech type must be 0..5";
+		return false;
+	}
+	if (definition.category != 0 && definition.category != 1) {
+		*reason = "only main and raffa mech categories are supported";
+		return false;
+	}
+	if (definition.price < 0 || definition.sell_price < 0) {
+		*reason = "mech price/sell values must be non-negative";
+		return false;
+	}
+	for (int value : definition.box) {
+		if (value < 0) {
+			*reason = "mech box values must be non-negative";
+			return false;
+		}
+	}
+	return true;
 }
 
 } // namespace
@@ -137,6 +185,111 @@ bool AppendItemDefinitions(
 	uvsItemTable = table;
 	MAX_ITEM_TYPE = base_count + static_cast<int>(created.size());
 	return true;
+}
+
+bool AppendMechDefinitions(
+	const std::vector<LiveMechDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	if (uvsMechosTable == nullptr || MAX_MECHOS_TYPE < 0) {
+		if (error != nullptr) {
+			*error = "live mech table is not loaded";
+		}
+		return false;
+	}
+	g_mech_models.clear();
+
+	for (const LiveMechDefinition &definition : definitions) {
+		std::string reason;
+		if (!ValidateMechDefinition(definition, &reason)) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		bool duplicate = false;
+		for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
+			const uvsMechosType *mech = uvsMechosTable[index];
+			if (mech != nullptr && mech->name != nullptr && definition.name == mech->name) {
+				duplicate = true;
+				break;
+			}
+		}
+		if (duplicate) {
+			if (warnings != nullptr) {
+				warnings->push_back("mech already exists: " + definition.name);
+			}
+			continue;
+		}
+
+		uvsMechosType *mech = new uvsMechosType;
+		mech->name = new char[definition.name.size() + 1];
+		std::memcpy(mech->name, definition.name.data(), definition.name.size());
+		mech->name[definition.name.size()] = '\0';
+		mech->type = definition.type;
+		mech->price = definition.price;
+		mech->sell_price = definition.sell_price;
+		for (int index = 0; index < 4; ++index) {
+			mech->box[index] = definition.box[index];
+		}
+		mech->gamer_use = 0;
+		mech->gamer_kill = 0;
+		mech->MaxSpeed = definition.max_speed;
+		mech->MaxArmor = definition.max_armor;
+		mech->MaxEnergy = definition.max_energy;
+		mech->DeltaEnergy = definition.delta_energy;
+		mech->DropEnergy = definition.drop_energy;
+		mech->DropTime = definition.drop_time;
+		mech->MaxFire = definition.max_fire;
+		mech->MaxWater = definition.max_water;
+		mech->MaxOxigen = definition.max_oxigen;
+		mech->MaxFly = definition.max_fly;
+		mech->MaxDamage = definition.max_damage;
+		mech->MaxTeleport = definition.max_teleport;
+		mech->constractor = 0;
+
+		const int insert_at = definition.category == 0
+			? MAX_MECHOS_MAIN
+			: MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA;
+		const int base_count = MAX_MECHOS_TYPE;
+		uvsMechosType **table = new uvsMechosType *[base_count + 1];
+		for (int index = 0; index < insert_at; ++index) {
+			table[index] = uvsMechosTable[index];
+		}
+		table[insert_at] = mech;
+		for (int index = insert_at; index < base_count; ++index) {
+			table[index + 1] = uvsMechosTable[index];
+		}
+		delete[] uvsMechosTable;
+		uvsMechosTable = table;
+		g_mech_models[insert_at] = definition.model;
+		++MAX_MECHOS_TYPE;
+		if (definition.category == 0) {
+			++MAX_MECHOS_MAIN;
+		} else {
+			++MAX_MECHOS_RAFFA;
+		}
+	}
+	return true;
+}
+
+const char *LiveMechModelName(int type) {
+	const auto found = g_mech_models.find(type);
+	if (found != g_mech_models.end()) {
+		return found->second.c_str();
+	}
+	if (type >= 0 && type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
+		uvsMechosTable[type] != nullptr && uvsMechosTable[type]->name != nullptr) {
+		return uvsMechosTable[type]->name;
+	}
+	return "";
 }
 
 } // namespace vangers::uvs

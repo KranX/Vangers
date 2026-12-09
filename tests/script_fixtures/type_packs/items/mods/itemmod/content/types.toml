@@ -8,3 +8,15 @@ steeler_full = 4
 steeler_empty = 2
 param1 = 7
 param2 = 9
+
+[[mechs]]
+name = "itemmod:runner"
+model = "OxidizeMonk"
+type = 1
+category = 0
+price = 1200
+sell_price = 400
+box = [1, 2, 3, 4]
+max_speed = 80
+max_armor = 50
+max_energy = 60

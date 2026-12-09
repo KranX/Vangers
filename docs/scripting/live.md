@@ -251,7 +251,9 @@ items/mechs/worlds/prices/towns/passages API is available in the same VM.
 Data-only items defined by Lua (`vangers.data.define_item`) or by a startup pack
 (`[[items]]` with an explicit `status`) are appended to the live `uvsItemTable`
 after the base `item.prm` load, so live inventory/shop commands can resolve
-them without moving base indices. Pack/base music tracks are selectable through
+them without moving base indices. Data-only main/raffa mechs are inserted into
+`uvsMechosTable` before the normal shop distribution pass; their `model` field
+reuses an existing 3D model. Pack/base music tracks are selectable through
 `vangers.audio.play_music(name)`; the live sink starts the Ogg file, while
 headless sessions only queue the intent.
 

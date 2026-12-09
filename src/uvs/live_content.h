@@ -20,6 +20,28 @@ struct LiveItemDefinition {
 	int param2 = 0;
 };
 
+struct LiveMechDefinition {
+	std::string name;
+	std::string model;
+	int type = 0;
+	int category = 0;
+	int price = 0;
+	int sell_price = 0;
+	int box[4] = {};
+	int max_speed = 0;
+	int max_armor = 0;
+	int max_energy = 0;
+	int delta_energy = 0;
+	int drop_energy = 0;
+	int drop_time = 0;
+	int max_fire = 0;
+	int max_water = 0;
+	int max_oxigen = 0;
+	int max_fly = 0;
+	int max_damage = 0;
+	int max_teleport = 0;
+};
+
 // Appends data-only item definitions to the live uvsItemTable after the legacy
 // item.prm load. Base entries keep their indices; new entries are appended in
 // source order. Invalid or duplicate definitions are skipped and reported.
@@ -29,6 +51,20 @@ bool AppendItemDefinitions(
 	std::vector<std::string> *warnings = nullptr,
 	std::string *error = nullptr
 );
+
+// Inserts data-only mech definitions into the live uvsMechosTable before the
+// normal shop distribution pass. Main and raffa categories keep their group
+// boundaries; constructor mechs are deferred. Base indices below the insertion
+// point stay unchanged.
+bool AppendMechDefinitions(
+	const std::vector<LiveMechDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
+// Model name for a live mech type: the override from a data-only definition or
+// the legacy type name. Never returns null for a valid type.
+const char *LiveMechModelName(int type);
 
 } // namespace vangers::uvs
 

@@ -101,18 +101,32 @@ steeler_empty = 2
 param1 = 7
 param2 = 9
 
+[[mechs]]
+name = "example:runner"
+model = "OxidizeMonk" # existing 3D model reused by the new mech
+type = 1              # UVS_CAR_TYPE LIGHT
+category = 0          # main; raffa is 1
+price = 1200
+sell_price = 400
+box = [1, 2, 3, 4]
+max_speed = 80
+max_armor = 50
+max_energy = 60
+
 [[music]]
 name = "example:theme"
 file = "resource/music/example.ogg"
 ```
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
-base `.prm` load, so base indices never move. The `status` field is required for
-live items; legacy Lua `define_item` records without `status` remain headless
-only. Omitted or zero steler fields receive unused live steler values so they
-cannot alias base ActInt entries. Music names resolve through the sealed
-catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg file in
-a live session.
+base `.prm` load, so base indices never move. Data-only main/raffa mechs are
+inserted at the group boundary before shop distribution and reuse an existing
+model through `model`; constructor mechs are deferred. The item `status` field
+is required for live items; legacy Lua `define_item` records without `status`
+remain headless only. Omitted or zero steler fields receive unused live steler
+values so they cannot alias base ActInt entries. Music names resolve through the
+sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
+file in a live session.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

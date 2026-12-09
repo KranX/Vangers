@@ -1154,6 +1154,7 @@ bool GameData::LoadContentPacks(
 	auto load_pack = [&](const ContentPackManifest &manifest) {
 		TypeRegistry candidate = types_;
 		std::vector<ItemDefinition> pack_items;
+		std::vector<MechDefinition> pack_mechs;
 		std::vector<MusicDefinition> pack_music;
 		for (const std::string &relative : manifest.content_paths) {
 			const std::filesystem::path pack_path = manifest.directory / relative;
@@ -1357,6 +1358,113 @@ bool GameData::LoadContentPacks(
 						}
 						pack_music.push_back(std::move(music));
 					}
+					if (category == TypeCategory::Mech) {
+						MechDefinition mech;
+						mech.name = record.name;
+						const auto model_entry = fields.find("model");
+						if (model_entry == fields.end() ||
+							!model_entry->second.is_string() ||
+							model_entry->second.as_string().empty() ||
+							model_entry->second.as_string().size() > 64) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": mech " +
+								mech.name + ": model must be a 1..64 byte string"
+							);
+							return false;
+						}
+						mech.model = model_entry->second.as_string();
+						std::int64_t value = 0;
+						std::string mech_error;
+						if (!ReadPackInteger(fields, "type", 0, 5, &value, &mech_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": mech " +
+								mech.name + ": " + mech_error
+							);
+							return false;
+						}
+						mech.type = static_cast<int>(value);
+						if (fields.find("category") != fields.end()) {
+							if (!ReadPackInteger(
+									fields,
+									"category",
+									0,
+									2,
+									&value,
+									&mech_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": mech " +
+									mech.name + ": " + mech_error
+								);
+								return false;
+							}
+							mech.category = static_cast<int>(value);
+						}
+						auto optional = [&](const char *field, std::int64_t minimum, int *target) {
+							if (fields.find(field) == fields.end()) {
+								return true;
+							}
+							std::int64_t parsed = 0;
+							if (!ReadPackInteger(
+									fields,
+									field,
+									minimum,
+									1000000,
+									&parsed,
+									&mech_error
+								)) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": mech " +
+									mech.name + ": " + mech_error
+								);
+								return false;
+							}
+							*target = static_cast<int>(parsed);
+							return true;
+						};
+						if (!optional("price", 0, &mech.price) ||
+							!optional("sell_price", 0, &mech.sell_price) ||
+							!optional("max_speed", -1000000, &mech.max_speed) ||
+							!optional("max_armor", -1000000, &mech.max_armor) ||
+							!optional("max_energy", -1000000, &mech.max_energy) ||
+							!optional("delta_energy", -1000000, &mech.delta_energy) ||
+							!optional("drop_energy", -1000000, &mech.drop_energy) ||
+							!optional("drop_time", -1000000, &mech.drop_time) ||
+							!optional("max_fire", -1000000, &mech.max_fire) ||
+							!optional("max_water", -1000000, &mech.max_water) ||
+							!optional("max_oxigen", -1000000, &mech.max_oxigen) ||
+							!optional("max_fly", -1000000, &mech.max_fly) ||
+							!optional("max_damage", -1000000, &mech.max_damage) ||
+							!optional("max_teleport", -1000000, &mech.max_teleport)) {
+							return false;
+						}
+						const auto box_entry = fields.find("box");
+						if (box_entry != fields.end()) {
+							if (!box_entry->second.is_array() ||
+								box_entry->second.as_array().size() != 4) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": mech " +
+									mech.name + ": box must be an array of four integers"
+								);
+								return false;
+							}
+							for (std::size_t index = 0; index < 4; ++index) {
+								const toml::value &box_value =
+									box_entry->second.as_array()[index];
+								if (!box_value.is_integer() ||
+									box_value.as_integer() < 0 ||
+									box_value.as_integer() > 1000000) {
+									add_warning(
+										"type pack " + pack_path.generic_string() +
+										": mech " + mech.name + ": box values must be 0..1000000"
+									);
+									return false;
+								}
+								mech.box[index] = static_cast<int>(box_value.as_integer());
+							}
+						}
+						pack_mechs.push_back(mech);
+					}
 					std::string register_error;
 					if (!candidate.Register(record, &register_error)) {
 						add_warning(
@@ -1369,6 +1477,7 @@ bool GameData::LoadContentPacks(
 			}
 		}
 		const auto saved_mod_items = mod_items_;
+		const auto saved_mod_mechs = mod_mechs_;
 		const auto saved_mod_music = mod_music_;
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
@@ -1378,12 +1487,22 @@ bool GameData::LoadContentPacks(
 				return false;
 			}
 		}
+		for (const MechDefinition &mech : pack_mechs) {
+			std::string mech_error;
+			if (!DefineMech(mech, &mech_error)) {
+				add_warning("type pack " + manifest.name + ": " + mech_error);
+				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
+				return false;
+			}
+		}
 		for (const MusicDefinition &music : pack_music) {
 			if (FindMusic(music.name) != nullptr) {
 				add_warning(
 					"type pack " + manifest.name + ": music already exists: " + music.name
 				);
 				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
 				return false;
 			}
@@ -2092,6 +2211,77 @@ std::vector<ItemDefinition> GameData::ModItems() const {
 	return result;
 }
 
+bool GameData::DefineMech(const MechDefinition &mech, std::string *error) {
+	if (mech.name.empty() || mech.name.size() > 64) {
+		if (error != nullptr) {
+			*error = "mech name must be 1..64 bytes";
+		}
+		return false;
+	}
+	if (mech.name.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "mech name must not contain NUL";
+		}
+		return false;
+	}
+	if (mech.model.empty() || mech.model.size() > 64 ||
+		mech.model.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "mech model must be 1..64 bytes without NUL";
+		}
+		return false;
+	}
+	if (mech.type < 0 || mech.type > 5) {
+		if (error != nullptr) {
+			*error = "mech type must be 0..5";
+		}
+		return false;
+	}
+	if (mech.category < 0 || mech.category > 2) {
+		if (error != nullptr) {
+			*error = "mech category must be 0..2";
+		}
+		return false;
+	}
+	bool box_ok = true;
+	for (int value : mech.box) {
+		if (value < 0) {
+			box_ok = false;
+			break;
+		}
+	}
+	if (mech.price < 0 || mech.sell_price < 0 || !box_ok) {
+		if (error != nullptr) {
+			*error = "mech price/sell/box values must be non-negative";
+		}
+		return false;
+	}
+	if (FindMech(mech.name) != nullptr) {
+		if (error != nullptr) {
+			*error = "mech already exists: " + mech.name;
+		}
+		return false;
+	}
+	mod_mechs_[mech.name] = mech;
+	return true;
+}
+
+std::vector<MechDefinition> GameData::ModMechs() const {
+	std::vector<MechDefinition> result;
+	result.reserve(mod_mechs_.size());
+	for (const auto &entry : mod_mechs_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const MechDefinition &left, const MechDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 const MusicDefinition *GameData::FindMusic(std::string_view key) const {
 	int track = 0;
 	if (ParseNumericKey(key, &track)) {
@@ -2146,6 +2336,10 @@ const MechDefinition *GameData::FindMech(std::string_view key) const {
 
 	const auto found = mech_names_.find(std::string(key));
 	if (found == mech_names_.end()) {
+		const auto mod = mod_mechs_.find(std::string(key));
+		if (mod != mod_mechs_.end()) {
+			return &mod->second;
+		}
 		return nullptr;
 	}
 	return &mechs_[found->second];
@@ -2210,6 +2404,7 @@ void GameData::Clear() {
 	town_names_.clear();
 	prices_.clear();
 	mod_items_.clear();
+	mod_mechs_.clear();
 	mod_music_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();
