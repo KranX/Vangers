@@ -394,13 +394,13 @@ the UI migration and are not closed by `UI-14`.
 | EXT-07 | Dynamic world/town/passage/bunch runtime | `[ ]` | fixed `WorldTable`/`escT[0]` | registry-backed dynamic structures with base parity | planned | 6 |
 | EXT-08 | Tabutask work/condition registry | `[ ]` | `uvsTabuTaskType` switches | base handler adapters plus Lua work/condition hooks | planned | 7 |
 | EXT-09 | Spawn/despawn commands and mod capabilities | `[~]` | `LiveScriptSession`, `ScriptedObjectRuntime`, `GameData` capabilities | `object.spawn` pack capability is validated and recorded; live `spawn_object`/`despawn_object` commands apply to the scripted runtime only when the source mod grants `object.spawn`; server-side capability grants and rendered/physical live objects remain | `script_types`, `script_live_session` | 4 |
-| EXT-10 | Save/network type hashes, migrations, unknown-type policy | `[ ]` | legacy save/network | type name/version records, missing-mod policy, local handshake; transport remains `INT-13` | planned | 8 |
+| EXT-10 | Save/network type hashes, migrations, unknown-type policy | `[~]` | `LiveScriptSession::SaveScriptState`/`LoadScriptState` | ext-type saves append a `VSH1` header with sim/content hashes and the content-pack list; loads reject a different catalog, pack set, unsupported version or a type-aware save without `--ext-types=on`, while base saves keep the legacy byte shape; migrations, unknown-type recovery and the network handshake remain | `script_live_session` | 8 |
 | EXT-11 | Performance, determinism and security gates | `[ ]` | none | instruction/time budgets, deterministic ordering, asset path and capability checks | planned | 9 |
 | EXT-12 | Mod fixture, docs and base-parity acceptance | `[ ]` | none | end-to-end mod fixture and base goldens/replay parity | planned | 9 |
 
 ## Current summary
 
-At the snapshot date the feature table has **195 done**, **9 partial**, **8
+At the snapshot date the feature table has **195 done**, **10 partial**, **7
 planned** and **11 out-of-scope** rows (223 rows total; the legend is not
 counted). These counts include the `INT-*` rows; the `MIG-*` inventory rows are
 not status-marked and are not counted.

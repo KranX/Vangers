@@ -76,6 +76,16 @@ std::uint32_t ReadLE32(const std::string &data, std::size_t offset) {
 	return value;
 }
 
+// Drops the optional type-aware save header, producing the section-only shape
+// used by legacy state tests.
+std::string StripSaveHeader(const std::string &data) {
+	const std::size_t header = data.rfind("VSH1");
+	if (header == std::string::npos) {
+		return data;
+	}
+	return data.substr(0, header);
+}
+
 // Drops the trailing section of a live state, producing the previous on-disk
 // shape used before shop snapshots were added.
 std::string StripLastSection(const std::string &data) {
@@ -596,6 +606,10 @@ int main() {
 	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
 	Check(!script_state.empty(), "live script state is not empty");
 	Check(script_state.find("VRM1") != std::string::npos, "live state includes replay metadata");
+	Check(
+		script_state.find("VSH1") == std::string::npos,
+		"base live state has no type header"
+	);
 
 	LiveScriptSession restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(restored.Initialize(&error), "initialize restored live session", error);
@@ -685,7 +699,9 @@ int main() {
 	LiveScriptSession legacy_shape(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(legacy_shape.Initialize(&error), "initialize legacy-shape session", error);
 	Check(
-		legacy_shape.LoadScriptState(StripLastSection(script_state), &error),
+		legacy_shape.LoadScriptState(
+			StripLastSection(StripSaveHeader(script_state)), &error
+		),
 		"load pre-shop live state",
 		error
 	);
@@ -1061,6 +1077,49 @@ int main() {
 			"save scripted object state",
 			error
 		);
+		Check(
+			saved_state.find("VSH1") != std::string::npos,
+			"ext live state includes a type header"
+		);
+		LiveScriptSession base_loader(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		Check(base_loader.Initialize(&error), "initialize base save loader", error);
+		error.clear();
+		Check(
+			!base_loader.LoadScriptState(saved_state, &error),
+			"ext save requires ext types"
+		);
+		Check(
+			error.find("--ext-types=on") != std::string::npos,
+			"ext save reports the missing flag",
+			error
+		);
+		base_loader.Shutdown();
+
+		std::string tampered = saved_state;
+		const std::size_t header = tampered.rfind("VSH1");
+		if (header != std::string::npos && header + 16 <= tampered.size()) {
+			tampered[header + 8] ^= 0x01;
+		}
+		LiveScriptSession tampered_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		tampered_types.SetExtTypesEnabled(true);
+		Check(
+			tampered_types.Initialize(&error),
+			"initialize tampered ext session",
+			error
+		);
+		error.clear();
+		Check(
+			!tampered_types.LoadScriptState(tampered, &error),
+			"tampered type hash is rejected"
+		);
+		Check(
+			error.find("catalog mismatch") != std::string::npos,
+			"tampered type hash reports a catalog mismatch",
+			error
+		);
+		tampered_types.Shutdown();
+		error.clear();
+
 		LiveScriptSession restored_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		restored_types.SetExtTypesEnabled(true);
 		Check(

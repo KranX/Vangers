@@ -61,6 +61,28 @@ bool ReadU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
 	return true;
 }
 
+void AppendU64(std::string &data, std::uint64_t value) {
+	for (int i = 0; i < 8; ++i) {
+		data.push_back(static_cast<char>((value >> (8 * i)) & 0xFFu));
+	}
+}
+
+bool ReadU64(std::string_view data, std::size_t *offset, std::uint64_t *value) {
+	if (*offset > data.size() || data.size() - *offset < 8) {
+		return false;
+	}
+	std::uint64_t result = 0;
+	for (int i = 0; i < 8; ++i) {
+		result |= static_cast<std::uint64_t>(
+					  static_cast<unsigned char>(data[*offset + i])
+				  )
+				  << (8 * i);
+	}
+	*offset += 8;
+	*value = result;
+	return true;
+}
+
 void AppendI32(std::string &data, int value) {
 	AppendU32(data, static_cast<std::uint32_t>(value));
 }
@@ -2189,6 +2211,20 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 		AppendU32(*data, static_cast<std::uint32_t>(scripted.size()));
 		data->append(scripted);
 	}
+	// Type-aware saves carry a trailing header so a later load can reject a
+	// different catalog or content-pack set before applying state. Base saves
+	// with --ext-types=off keep the legacy byte shape.
+	if (data_.Types().IsSealed()) {
+		data->append("VSH1");
+		AppendU32(*data, 1);
+		AppendU64(*data, data_.Types().SimHash());
+		AppendU64(*data, data_.Types().ContentHash());
+		const std::vector<std::string> &packs = data_.LoadedContentPacks();
+		AppendU32(*data, static_cast<std::uint32_t>(packs.size()));
+		for (const std::string &pack : packs) {
+			AppendString(*data, pack);
+		}
+	}
 	return true;
 }
 
@@ -2201,6 +2237,75 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 	}
 
 	std::size_t offset = 0;
+	auto parse_save_header = [&]() -> bool {
+		if (data.size() - offset < 4 || data.substr(offset, 4) != "VSH1") {
+			return true;
+		}
+		offset += 4;
+		std::uint32_t version = 0;
+		std::uint64_t sim_hash = 0;
+		std::uint64_t content_hash = 0;
+		if (!ReadU32(data, &offset, &version) ||
+			!ReadU64(data, &offset, &sim_hash) ||
+			!ReadU64(data, &offset, &content_hash)) {
+			if (error != nullptr) {
+				*error = "live save header is truncated";
+			}
+			return false;
+		}
+		if (version != 1) {
+			if (error != nullptr) {
+				*error = "unsupported live save version";
+			}
+			return false;
+		}
+		std::uint32_t pack_count = 0;
+		if (!ReadU32(data, &offset, &pack_count) || pack_count > 256) {
+			if (error != nullptr) {
+				*error = "live save header is invalid";
+			}
+			return false;
+		}
+		std::vector<std::string> packs;
+		packs.reserve(pack_count);
+		for (std::uint32_t index = 0; index < pack_count; ++index) {
+			std::string pack;
+			if (!ReadString(data, &offset, &pack)) {
+				if (error != nullptr) {
+					*error = "live save header is invalid";
+				}
+				return false;
+			}
+			packs.push_back(std::move(pack));
+		}
+		if (offset != data.size()) {
+			if (error != nullptr) {
+				*error = "live script state has trailing data";
+			}
+			return false;
+		}
+		if (!data_.Types().IsSealed()) {
+			if (error != nullptr) {
+				*error = "live save requires --ext-types=on";
+			}
+			return false;
+		}
+		if (sim_hash != data_.Types().SimHash() ||
+			content_hash != data_.Types().ContentHash()) {
+			if (error != nullptr) {
+				*error = "live save type catalog mismatch";
+			}
+			return false;
+		}
+		if (packs != data_.LoadedContentPacks()) {
+			if (error != nullptr) {
+				*error = "live save content packs do not match";
+			}
+			return false;
+		}
+		return true;
+	};
+
 	std::uint32_t values_size = 0;
 	std::uint32_t streams_size = 0;
 	if (!ReadU32(data, &offset, &values_size) ||
@@ -2270,7 +2375,7 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 	}
 	std::string_view scripted_objects;
-	if (offset < data.size()) {
+	if (offset < data.size() && data.substr(offset, 4) != "VSH1") {
 		std::uint32_t scripted_size = 0;
 		if (!ReadU32(data, &offset, &scripted_size) ||
 			scripted_size > data.size() - offset) {
@@ -2281,6 +2386,9 @@ bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *erro
 		}
 		scripted_objects = data.substr(offset, scripted_size);
 		offset += scripted_size;
+	}
+	if (!parse_save_header()) {
+		return false;
 	}
 	if (offset != data.size()) {
 		if (error != nullptr) {

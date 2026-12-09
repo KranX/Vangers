@@ -937,8 +937,11 @@ parallel work). The estimates are for planning, not a commitment.
 
 **Phase 8 - save/network**
 
-- Add save header/hashes/mod list.
-- Add unknown-type/missing-mod policy and migrations.
+- Add save header/hashes/mod list. Live ext-type saves now append a `VSH1`
+  header with catalog hashes and the content-pack list; base saves keep the
+  legacy shape.
+- Add unknown-type/missing-mod policy and migrations. A header mismatch or
+  missing content pack is rejected before applying state; migrations remain.
 - Add local handshake tests; leave transport to `INT-13`.
 - Gate: save/load with mods, missing mod, hash mismatch, replay.
 
