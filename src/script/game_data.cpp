@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -25,6 +26,16 @@ namespace vangers::script {
 namespace {
 
 const char *const PRM_SIGNATURE = "uniVang-ParametersFile_Ver_1";
+
+// Startup type packs are authored content, not a general file import. Keep the
+// scan bounded so a hostile or broken pack cannot exhaust memory or startup
+// time before the registry is sealed.
+constexpr std::size_t kMaxContentPackDirectories = 256;
+constexpr std::uintmax_t kMaxManifestBytes = 256u * 1024u;
+constexpr std::uintmax_t kMaxContentFileBytes = 16u * 1024u * 1024u;
+constexpr std::size_t kMaxPackDefinitions = 4096;
+constexpr std::size_t kMaxManifestListEntries = 64;
+constexpr std::size_t kMaxManifestStringBytes = 64;
 
 bool ReadFile(const std::string &path, std::string *data, std::string *error) {
 	std::ifstream input(path, std::ios::binary);
@@ -962,9 +973,17 @@ bool ReadContentStringList(
 		*error = std::string(field) + " must be an array";
 		return false;
 	}
+	if (entry->second.as_array().size() > kMaxManifestListEntries) {
+		*error = std::string(field) + " has too many entries";
+		return false;
+	}
 	for (const toml::value &value : entry->second.as_array()) {
 		if (!value.is_string() || value.as_string().empty()) {
 			*error = std::string(field) + " entries must be non-empty strings";
+			return false;
+		}
+		if (value.as_string().size() > kMaxManifestStringBytes) {
+			*error = std::string(field) + " entries are too long";
 			return false;
 		}
 		if (std::find(values->begin(), values->end(), value.as_string()) != values->end()) {
@@ -1078,6 +1097,13 @@ bool GameData::LoadContentPacks(
 			return left.filename().generic_string() < right.filename().generic_string();
 		}
 	);
+	if (directories.size() > kMaxContentPackDirectories) {
+		add_warning(
+			"too many type pack directories; only the first " +
+			std::to_string(kMaxContentPackDirectories) + " are scanned"
+		);
+		directories.resize(kMaxContentPackDirectories);
+	}
 
 	// First pass: parse and validate every manifest. Failed manifests stay in
 	// the list so dependents can report that their dependency failed instead of
@@ -1089,6 +1115,19 @@ bool GameData::LoadContentPacks(
 			continue;
 		}
 		const std::string directory_name = directory.filename().generic_string();
+
+		std::error_code size_ec;
+		const std::uintmax_t manifest_size = std::filesystem::file_size(
+			manifest_path,
+			size_ec
+		);
+		if (size_ec || manifest_size > kMaxManifestBytes) {
+			add_warning(
+				"type pack " + manifest_path.generic_string() +
+				": manifest is too large"
+			);
+			continue;
+		}
 
 		toml::value document;
 		try {
@@ -1177,6 +1216,20 @@ bool GameData::LoadContentPacks(
 						manifest_ok = false;
 						break;
 					}
+					if (manifest.content_paths.size() >= kMaxManifestListEntries) {
+						add_warning(
+							"type pack " + manifest.name + ": content list is too long"
+						);
+						manifest_ok = false;
+						break;
+					}
+					if (value.as_string().size() > kMaxManifestStringBytes) {
+						add_warning(
+							"type pack " + manifest.name + ": content path is too long"
+						);
+						manifest_ok = false;
+						break;
+					}
 					if (!SafeRelativeContentPath(value.as_string())) {
 						add_warning(
 							"type pack " + manifest.name + ": unsafe content path " +
@@ -1250,11 +1303,24 @@ bool GameData::LoadContentPacks(
 		std::vector<PassageDefinition> pack_passages;
 		std::vector<WorldDefinition> pack_worlds;
 		std::vector<TownDefinition> pack_towns;
+		std::size_t definition_count = 0;
 		for (const std::string &relative : manifest.content_paths) {
 			const std::filesystem::path pack_path = manifest.directory / relative;
 			if (!std::filesystem::is_regular_file(pack_path, ec)) {
 				add_warning(
 					"type pack " + manifest.name + ": missing content file " +
+					pack_path.generic_string()
+				);
+				return false;
+			}
+			std::error_code size_ec;
+			const std::uintmax_t pack_size = std::filesystem::file_size(
+				pack_path,
+				size_ec
+			);
+			if (size_ec || pack_size > kMaxContentFileBytes) {
+				add_warning(
+					"type pack " + manifest.name + ": content file is too large: " +
 					pack_path.generic_string()
 				);
 				return false;
@@ -1303,6 +1369,12 @@ bool GameData::LoadContentPacks(
 					return false;
 				}
 				for (const toml::value &entry : section.second.as_array()) {
+					if (++definition_count > kMaxPackDefinitions) {
+						add_warning(
+							"type pack " + manifest.name + ": too many definitions"
+						);
+						return false;
+					}
 					if (!entry.is_table()) {
 						add_warning(
 							"type pack " + pack_path.generic_string() +

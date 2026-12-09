@@ -635,6 +635,97 @@ int main() {
 			}
 		}
 		Check(fuzz_failures == 0, "mutated packs never abort startup");
+
+		// Resource limits: oversized manifests/content files, too many
+		// definitions and oversized lists are skipped without partial types.
+		const std::filesystem::path limits_root = fuzz_root / "limits" / "mods";
+		auto write_limits_manifest = [&](const char *name, const std::string &body) {
+			const std::filesystem::path dir = limits_root / name;
+			std::filesystem::create_directories(dir / "content", fuzz_ec);
+			std::ofstream output(dir / "mod.toml", std::ios::binary);
+			output << "name = \"" << name << "\"\n" << body;
+		};
+
+		{
+			const std::filesystem::path dir = limits_root / "oversize_manifest";
+			std::filesystem::create_directories(dir, fuzz_ec);
+			std::ofstream output(dir / "mod.toml", std::ios::binary);
+			output << "name = \"oversize_manifest\"\n# "
+				   << std::string(300 * 1024, 'x') << "\n";
+		}
+		{
+			write_limits_manifest(
+				"oversize_content",
+				"capabilities = [\"content\"]\n"
+				"content = [\"content/types.toml\"]\n"
+			);
+			const std::filesystem::path content =
+				limits_root / "oversize_content" / "content" / "types.toml";
+			std::ofstream output(content, std::ios::binary);
+			output << "[[objects]]\nname = \"limit:object/big\"\n";
+			output.close();
+			std::filesystem::resize_file(content, 16u * 1024u * 1024u + 1u, fuzz_ec);
+		}
+		{
+			std::string content = "capabilities = [\"content\"]\ncontent = [";
+			for (int index = 0; index < 65; ++index) {
+				if (index != 0) {
+					content += ", ";
+				}
+				content += "\"content/file" + std::to_string(index) + ".toml\"";
+			}
+			content += "]\n";
+			write_limits_manifest("many_paths", content);
+		}
+		{
+			write_limits_manifest(
+				"many_definitions",
+				"capabilities = [\"content\"]\n"
+				"content = [\"content/types.toml\"]\n"
+			);
+			std::ofstream output(
+				limits_root / "many_definitions" / "content" / "types.toml",
+				std::ios::binary
+			);
+			for (int index = 0; index < 4097; ++index) {
+				output << "[[objects]]\nname = \"many_definitions:object/"
+					   << index << "\"\n";
+			}
+		}
+
+		GameData limited;
+		std::string limit_error;
+		Check(limited.LoadDirectory(directory, &limit_error), "load limited base data", limit_error);
+		std::vector<std::string> limit_warnings;
+		Check(
+			limited.LoadContentPacks(limits_root.string(), &limit_warnings, &limit_error),
+			"limited packs do not abort startup",
+			limit_error
+		);
+		auto has_limit_warning = [&](const char *needle) {
+			for (const std::string &warning : limit_warnings) {
+				if (warning.find(needle) != std::string::npos) {
+					return true;
+				}
+			}
+			return false;
+		};
+		std::string limit_details;
+		for (const std::string &warning : limit_warnings) {
+			limit_details += warning + "\n";
+		}
+		Check(has_limit_warning("manifest is too large"), "oversized manifest is skipped", limit_details);
+		Check(has_limit_warning("content file is too large"), "oversized content is skipped", limit_details);
+		Check(has_limit_warning("content list is too long"), "long content list is skipped", limit_details);
+		Check(has_limit_warning("too many definitions"), "definition cap is enforced", limit_details);
+		Check(limited.ModItems().empty(), "limited packs add no items");
+		Check(limited.ModMechs().empty(), "limited packs add no mechs");
+		Check(
+			limited.Types().Count(TypeCategory::Object) == 0,
+			"limited packs leave no partial types"
+		);
+		Check(limited.Items().size() == 2, "limited packs keep base data");
+
 		std::filesystem::remove_all(fuzz_root, fuzz_ec);
 	}
 

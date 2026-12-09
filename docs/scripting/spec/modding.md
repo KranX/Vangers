@@ -300,4 +300,7 @@ Run the rule module through the same shadow pattern as built-in code:
 - No unbounded loops; the VM has an instruction budget.
 - No direct audio/render calls; request effects through the host.
 - Keep per-mod data small; `vangers.save` rejects functions and userdata.
+- Type packs are startup content: manifests are capped at 256 KiB, content
+  files at 16 MiB, packs at 4096 definitions and 64 content/dependency paths.
+  Packs over a limit are skipped with a warning and leave no partial types.
 - A mod that fails to load must not prevent other modules from loading.

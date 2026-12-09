@@ -967,7 +967,10 @@ parallel work). The estimates are for planning, not a commitment.
 - Fuzz, perf, security review, docs, mod fixture, migration gates. Behavior
   host calls now run under the engine instruction budget; a runaway hook is
   rejected with an error instead of blocking the tick, and an optional
-  wall-clock budget covers expensive C-level work.
+  wall-clock budget covers expensive C-level work. Type-pack startup enforces
+  manifest/content file size, pack-directory count, content-list length and
+  per-pack definition caps, and the deterministic mutation smoke covers the
+  current pack sections and those limits.
 - Enable `--ext-types=on` for single-player.
 - Gate: full test suite, p99, base 1:1, docs.
 
