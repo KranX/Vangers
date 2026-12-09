@@ -292,4 +292,76 @@ const char *LiveMechModelName(int type) {
 	return "";
 }
 
+bool ApplyWorldDefinitions(
+	const std::vector<LiveWorldDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	bool has_world = false;
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] != nullptr) {
+			has_world = true;
+			break;
+		}
+	}
+	if (!has_world) {
+		if (error != nullptr) {
+			*error = "live world table is not loaded";
+		}
+		return false;
+	}
+
+	std::unordered_map<std::string, bool> replaced;
+	for (const LiveWorldDefinition &definition : definitions) {
+		std::string reason;
+		if (definition.name.empty() || definition.name.size() > 64) {
+			reason = "world name must be 1..64 bytes";
+		} else if (definition.name.find('\0') != std::string::npos) {
+			reason = "world name must not contain NUL";
+		} else if (definition.x_power < 1 || definition.x_power > 16 ||
+				   definition.y_power < 1 || definition.y_power > 16) {
+			reason = "world size powers must be 1..16";
+		}
+		if (!reason.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		if (replaced.find(definition.name) != replaced.end()) {
+			if (warnings != nullptr) {
+				warnings->push_back("duplicate live world replacement: " + definition.name);
+			}
+			continue;
+		}
+
+		uvsWorld *world = nullptr;
+		for (int index = 0; index < WORLD_MAX; ++index) {
+			uvsWorld *candidate = WorldTable[index];
+			if (candidate != nullptr && candidate->name != nullptr &&
+				definition.name == candidate->name) {
+				world = candidate;
+				break;
+			}
+		}
+		if (world == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back("unknown live world: " + definition.name);
+			}
+			continue;
+		}
+
+		world->x_size = 1 << definition.x_power;
+		world->y_size = 1 << definition.y_power;
+		replaced[definition.name] = true;
+	}
+	return true;
+}
+
 } // namespace vangers::uvs

@@ -54,6 +54,15 @@ uvsMechosType **MakeMechTable(int count) {
 	return table;
 }
 
+uvsWorld *MakeWorld(const char *name, int x_power, int y_power) {
+	uvsWorld *world = new uvsWorld;
+	world->name = new char[std::strlen(name) + 1];
+	std::strcpy(world->name, name);
+	world->x_size = 1 << x_power;
+	world->y_size = 1 << y_power;
+	return world;
+}
+
 vangers::uvs::LiveMechDefinition MechDefinition(
 	const char *name,
 	int type,
@@ -95,6 +104,11 @@ uvsItemType **uvsItemTable = MakeTable(2);
 int MAX_ITEM_TYPE = 2;
 uvsMechosType **uvsMechosTable = MakeMechTable(4);
 int MAX_MECHOS_TYPE = 4;
+uvsWorld *WorldTable[WORLD_MAX] = {};
+
+// The real destructor lives in univang.cpp, which this table-level test does
+// not link. The fake worlds are intentionally leaked for the test process.
+uvsWorld::~uvsWorld(void) {}
 int MAX_MECHOS_MAIN = 2;
 int MAX_MECHOS_RAFFA = 1;
 int MAX_MECHOS_CONSTRACTOR = 1;
@@ -102,8 +116,10 @@ int MAX_MECHOS_CONSTRACTOR = 1;
 int main() {
 	using vangers::uvs::AppendItemDefinitions;
 	using vangers::uvs::AppendMechDefinitions;
+	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
 	using vangers::uvs::LiveMechDefinition;
+	using vangers::uvs::LiveWorldDefinition;
 
 	uvsItemTable[0] = MakeItem("BASE_GOODS", UVS_ITEM_STATUS::GOODS);
 	uvsItemTable[1] = MakeItem("BASE_WEAPON", UVS_ITEM_STATUS::WEAPON);
@@ -181,6 +197,47 @@ int main() {
 	Check(!error.empty(), "missing table reports an error");
 	uvsItemTable = saved_table;
 	MAX_ITEM_TYPE = saved_count;
+
+	// World replacements patch existing slots and never add a world.
+	WorldTable[0] = MakeWorld("BASE_WORLD", 11, 14);
+	WorldTable[1] = MakeWorld("SECOND_WORLD", 10, 10);
+	std::vector<std::string> world_warnings;
+	std::vector<LiveWorldDefinition> worlds{
+		{"BASE_WORLD", 12, 13},
+		{"MISSING_WORLD", 4, 4},
+		{"SECOND_WORLD", 1, 2},
+		{"SECOND_WORLD", 3, 3},
+	};
+	error.clear();
+	Check(ApplyWorldDefinitions(worlds, &world_warnings, &error), "apply valid worlds", error);
+	Check(world_warnings.size() == 2, "unknown and duplicate worlds are skipped");
+	Check(
+		WorldTable[0] != nullptr && WorldTable[0]->x_size == (1 << 12) &&
+			WorldTable[0]->y_size == (1 << 13),
+		"world replacement patches the existing slot"
+	);
+	Check(
+		WorldTable[1] != nullptr && WorldTable[1]->x_size == 2 &&
+			WorldTable[1]->y_size == 4,
+		"first world replacement wins"
+	);
+	Check(WorldTable[2] == nullptr, "world replacement never adds a slot");
+
+	world_warnings.clear();
+	Check(ApplyWorldDefinitions({}, &world_warnings, &error), "empty world batch succeeds");
+	Check(world_warnings.empty(), "empty world batch produces no warnings");
+
+	uvsWorld *saved_worlds[WORLD_MAX] = {};
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		saved_worlds[index] = WorldTable[index];
+		WorldTable[index] = nullptr;
+	}
+	error.clear();
+	Check(!ApplyWorldDefinitions(worlds, nullptr, &error), "missing world table fails");
+	Check(!error.empty(), "missing world table reports an error");
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		WorldTable[index] = saved_worlds[index];
+	}
 
 	// Mech insertion keeps the main/raffa/constructor group boundaries.
 	uvsMechosType *base_main_0 = MakeMech("BASE_MAIN_0", UVS_CAR_TYPE::LIGHT);

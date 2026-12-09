@@ -66,6 +66,24 @@ bool AppendMechDefinitions(
 // the legacy type name. Never returns null for a valid type.
 const char *LiveMechModelName(int type);
 
+// Plain copy of a validated data-only world replacement. `name` is the existing
+// legacy world slot to patch; the mod's canonical type name stays in the type
+// registry.
+struct LiveWorldDefinition {
+	std::string name;
+	int x_power = 0;
+	int y_power = 0;
+};
+
+// Replaces the size powers of existing uvs worlds without adding a new slot.
+// Unknown worlds and invalid entries are skipped and reported; the table is
+// left untouched for a definition that fails validation.
+bool ApplyWorldDefinitions(
+	const std::vector<LiveWorldDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
 } // namespace vangers::uvs
 
 #endif // VANGERS_UVS_LIVE_CONTENT_H

@@ -209,6 +209,7 @@ int main() {
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
+	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
 	Check(
 		packed.LoadedContentPacks() == std::vector<std::string>{"example"},
 		"loaded content packs are reported"
@@ -240,6 +241,21 @@ int main() {
 	);
 	Check(packed.FindMusic("base:music/ST_INTRO") != nullptr, "base music canonical lookup");
 	Check(packed.FindMusic("2") != nullptr, "base music track lookup");
+	Check(
+		packed.Types().Find(TypeCategory::World, "example:testworld") != nullptr,
+		"find packed world"
+	);
+	const WorldDefinition *replaced_world = packed.FindWorld("TestWorld");
+	Check(
+		replaced_world != nullptr && replaced_world->x_power == 4 &&
+			replaced_world->y_power == 5,
+		"packed world replaces the base sizes"
+	);
+	const std::vector<WorldDefinition> world_mods = packed.ModWorlds();
+	Check(
+		world_mods.size() == 1 && world_mods[0].name == "TestWorld",
+		"packed world is exposed for live adapters"
+	);
 	Check(packed.SealTypes(&error), "seal packed types", error);
 	Check(
 		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
@@ -316,6 +332,7 @@ int main() {
 	Check(has_warning("size must be 0..3"), "bad item size is reported");
 	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
+	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(
 		broken.ModItems().empty(),
 		"failed item pack leaves no definitions"

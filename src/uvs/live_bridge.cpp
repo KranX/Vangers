@@ -1025,6 +1025,36 @@ bool uvsLiveApplyMechDefinitions() {
 	return true;
 }
 
+bool uvsLiveApplyWorldDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::WorldDefinition> mod_worlds =
+		session->Data().ModWorlds();
+	if (mod_worlds.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LiveWorldDefinition> definitions;
+	definitions.reserve(mod_worlds.size());
+	for (const vangers::script::WorldDefinition &world : mod_worlds) {
+		vangers::uvs::LiveWorldDefinition definition;
+		definition.name = world.name;
+		definition.x_power = world.x_power;
+		definition.y_power = world.y_power;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyWorldDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live world definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content world skipped: " << warning << '\n';
+	}
+	return true;
+}
+
 bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines) {
 	if (lines == nullptr) {
 		return false;

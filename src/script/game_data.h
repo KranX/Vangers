@@ -116,6 +116,10 @@ class GameData {
 	// this to append entries without depending on unordered_map iteration.
 	std::vector<ItemDefinition> ModItems() const;
 	std::vector<MechDefinition> ModMechs() const;
+	// Data-only world replacements in deterministic (target-name) order. Each
+	// entry keeps the legacy world name in `name`; live adapters patch the
+	// existing uvs world slot instead of adding a new one.
+	std::vector<WorldDefinition> ModWorlds() const;
 
 	// Loads startup-only type packs from `mods/<name>/mod.toml` before
 	// SealTypes(). A malformed pack is skipped and reported in warnings; a
@@ -214,6 +218,7 @@ class GameData {
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
 	std::unordered_map<std::string, MechDefinition> mod_mechs_;
 	std::unordered_map<std::string, MusicDefinition> mod_music_;
+	std::unordered_map<std::string, WorldDefinition> mod_worlds_;
 	TypeRegistry types_;
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;

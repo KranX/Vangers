@@ -566,6 +566,12 @@ void uniVangPrepare(void) {
 		(pw = new uvsWorld(&pfile, atom))->link(WorldTail);
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Replace existing world size powers before towns validate their positions
+	// against the world bounds. New world slots remain Phase 6 work.
+	uvsLiveApplyWorldDefinitions();
+#endif
+
 	// escaves initing
 	pfile.init(PrmFileName[1]);
 	if (strcmp(PrmSignature, pfile.getAtom()))

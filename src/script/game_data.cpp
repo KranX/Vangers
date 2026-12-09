@@ -931,6 +931,7 @@ bool GameData::LoadContentPacks(
 	content_pack_warnings_.clear();
 	loaded_content_packs_.clear();
 	mod_capabilities_.clear();
+	mod_worlds_.clear();
 	if (warnings != nullptr) {
 		warnings->clear();
 	}
@@ -1157,6 +1158,7 @@ bool GameData::LoadContentPacks(
 		std::vector<ItemDefinition> pack_items;
 		std::vector<MechDefinition> pack_mechs;
 		std::vector<MusicDefinition> pack_music;
+		std::vector<WorldDefinition> pack_worlds;
 		for (const std::string &relative : manifest.content_paths) {
 			const std::filesystem::path pack_path = manifest.directory / relative;
 			if (!std::filesystem::is_regular_file(pack_path, ec)) {
@@ -1376,6 +1378,64 @@ bool GameData::LoadContentPacks(
 						}
 						pack_music.push_back(std::move(music));
 					}
+					if (category == TypeCategory::World) {
+						WorldDefinition world;
+						const auto replace_entry = fields.find("replace");
+						if (replace_entry == fields.end() ||
+							!replace_entry->second.is_string() ||
+							replace_entry->second.as_string().empty() ||
+							replace_entry->second.as_string().size() > 64) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": world " + record.name +
+								": replace must name an existing 1..64 byte world"
+							);
+							return false;
+						}
+						world.name = replace_entry->second.as_string();
+						if (world_names_.find(world.name) == world_names_.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": unknown replacement world " + world.name
+							);
+							return false;
+						}
+						if (mod_worlds_.find(world.name) != mod_worlds_.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": world is already replaced: " + world.name
+							);
+							return false;
+						}
+						for (const WorldDefinition &existing : pack_worlds) {
+							if (existing.name == world.name) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": world " +
+									record.name + ": duplicate replacement world " + world.name
+								);
+								return false;
+							}
+						}
+						std::int64_t value = 0;
+						std::string world_error;
+						if (!ReadPackInteger(fields, "x_power", 1, 16, &value, &world_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": " + world_error
+							);
+							return false;
+						}
+						world.x_power = static_cast<int>(value);
+						if (!ReadPackInteger(fields, "y_power", 1, 16, &value, &world_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": " + world_error
+							);
+							return false;
+						}
+						world.y_power = static_cast<int>(value);
+						pack_worlds.push_back(world);
+					}
 					if (category == TypeCategory::Mech) {
 						MechDefinition mech;
 						mech.name = record.name;
@@ -1497,6 +1557,8 @@ bool GameData::LoadContentPacks(
 		const auto saved_mod_items = mod_items_;
 		const auto saved_mod_mechs = mod_mechs_;
 		const auto saved_mod_music = mod_music_;
+		const auto saved_worlds = worlds_;
+		const auto saved_mod_worlds = mod_worlds_;
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
 			if (!DefineItem(item, &item_error)) {
@@ -1525,6 +1587,23 @@ bool GameData::LoadContentPacks(
 				return false;
 			}
 			mod_music_[music.name] = music;
+		}
+		for (const WorldDefinition &world : pack_worlds) {
+			const auto index = world_names_.find(world.name);
+			if (index == world_names_.end()) {
+				add_warning(
+					"type pack " + manifest.name + ": unknown world: " + world.name
+				);
+				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
+				mod_music_ = saved_mod_music;
+				worlds_ = saved_worlds;
+				mod_worlds_ = saved_mod_worlds;
+				return false;
+			}
+			worlds_[index->second].x_power = world.x_power;
+			worlds_[index->second].y_power = world.y_power;
+			mod_worlds_[world.name] = world;
 		}
 		types_ = std::move(candidate);
 		mod_capabilities_[manifest.name] = manifest.capabilities;
@@ -2310,6 +2389,22 @@ std::vector<MechDefinition> GameData::ModMechs() const {
 	return result;
 }
 
+std::vector<WorldDefinition> GameData::ModWorlds() const {
+	std::vector<WorldDefinition> result;
+	result.reserve(mod_worlds_.size());
+	for (const auto &entry : mod_worlds_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const WorldDefinition &left, const WorldDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 const MusicDefinition *GameData::FindMusic(std::string_view key) const {
 	int track = 0;
 	if (ParseNumericKey(key, &track)) {
@@ -2433,6 +2528,7 @@ void GameData::Clear() {
 	mod_items_.clear();
 	mod_mechs_.clear();
 	mod_music_.clear();
+	mod_worlds_.clear();
 	mod_capabilities_.clear();
 	types_.Reset();
 	type_catalog_error_.clear();

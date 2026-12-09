@@ -12,7 +12,8 @@ full hardening fuzzing belongs to `EXT-11`.
 Phase 3 has started: data-only items and main/raffa mechs are applied to the
 live `uvs` tables with an existing model, and the base music catalog plus
 `[[music]]` files and `vangers.audio.play_music` are wired to the live audio
-sink. World/town/sound live adaptation and constructor mechs remain.
+sink. World replacement inside an existing slot is wired; town/sound live
+adaptation and constructor mechs remain.
 
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types from sealed `TypeRecord.behavior` metadata and invokes
@@ -888,9 +889,9 @@ parallel work). The estimates are for planning, not a commitment.
 
 - Music/sound catalogs, world message definitions. Music catalog and live track
   playback are implemented; sound catalogs and world message data remain.
-- Item/mech/world/town/bunch/passage definitions using existing drivers. Items
-  and main/raffa mechs are wired live; world/town/bunch/passage live wiring
-  remains.
+- Item/mech/world/town/bunch/passage definitions using existing drivers. Items,
+  main/raffa mechs and existing-slot world replacements are wired live;
+  town/bunch/passage live wiring remains.
 - Wire definitions into the live `uvs` loaders, not only the headless
   `GameData`; today items, mechs and music are applied to the live game.
 - Replace base hard-coded catalogs with registry lookups where safe; keep

@@ -6,3 +6,9 @@ driver = "scripted_static"
 [[music]]
 name = "example:theme"
 file = "resource/music/example.ogg"
+
+[[worlds]]
+name = "example:testworld"
+replace = "TestWorld"
+x_power = 4
+y_power = 5

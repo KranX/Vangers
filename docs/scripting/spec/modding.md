@@ -117,6 +117,12 @@ max_energy = 60
 [[music]]
 name = "example:theme"
 file = "resource/music/example.ogg"
+
+[[worlds]]
+name = "example:testworld"
+replace = "Necross"   # existing world slot; no new slot is added
+x_power = 11
+y_power = 14
 ```
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
@@ -127,7 +133,11 @@ is required for live items; legacy Lua `define_item` records without `status`
 remain headless only. Omitted or zero steler fields receive unused live steler
 values so they cannot alias base ActInt entries. Music names resolve through the
 sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
-file in a live session.
+file in a live session. `[[worlds]]` entries replace the size powers of an
+existing `worlds.prm` slot named by `replace`; adding an 11th world remains
+Phase 6 work. The live adapter patches the existing `uvsWorld` slot before towns
+validate their positions, so base world indices and the legacy fallback stay
+unchanged.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

@@ -42,6 +42,10 @@ bool uvsLiveApplyItemDefinitions();
 // Inserts data-only mod mechs into the live uvsMechosTable before the shop
 // distribution pass. No-op without a live session or mod mechs.
 bool uvsLiveApplyMechDefinitions();
+// Applies data-only world replacements to existing uvs world slots after the
+// legacy worlds.prm load. No new world slots are added. No-op without a live
+// session or mod worlds.
+bool uvsLiveApplyWorldDefinitions();
 void uvsLiveScriptingTick(std::uint64_t tick);
 
 // Null before Start or when live scripting is disabled. The layout renderer
