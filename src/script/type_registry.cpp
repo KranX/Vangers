@@ -635,6 +635,17 @@ bool BuildBaseTypeCatalog(
 		}
 	}
 
+	for (const TabutaskDefinition &task : data.BaseTabutasks()) {
+		if (!registry.AddBase(
+				TypeCategory::Tabutask,
+				task.name,
+				task.work_id,
+				error
+			)) {
+			return false;
+		}
+	}
+
 	return true;
 }
 

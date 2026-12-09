@@ -109,8 +109,9 @@ class TypeRegistry {
 
 // Builds the read-only base catalog from the already loaded GameData. The base
 // catalog currently covers items, mechs, worlds, towns, passages, bunches,
-// music, named particle effects/sounds and base bullet ids. Models and tabutasks
-// remain for later EXT phases and are not silently invented here.
+// music, named particle effects/sounds, base bullet ids and tabutask work
+// handlers. Models remain for a later EXT phase and are not silently invented
+// here.
 bool BuildBaseTypeCatalog(
 	const GameData &data,
 	TypeRegistry &registry,

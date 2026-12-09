@@ -2,6 +2,7 @@
 
 #include "core/bullet_names.h"
 #include "core/effect_names.h"
+#include "core/tabutask_names.h"
 #include "script_engine.h"
 
 #include <algorithm>
@@ -876,6 +877,9 @@ bool GameData::LoadDirectory(const std::string &directory, std::string *error) {
 		return false;
 	}
 	if (!LoadBaseBullets()) {
+		return false;
+	}
+	if (!LoadBaseTabutasks()) {
 		return false;
 	}
 	if (!LoadMechs(JoinPath(directory, "car.prm"), error)) {
@@ -2416,6 +2420,18 @@ bool GameData::LoadBaseBullets() {
 	return true;
 }
 
+bool GameData::LoadBaseTabutasks() {
+	base_tabutasks_.clear();
+	base_tabutasks_.reserve(vangers::core::kNamedTabutaskCount);
+	for (const vangers::core::NamedTabutask &task : vangers::core::kNamedTabutasks) {
+		TabutaskDefinition definition;
+		definition.name = task.name;
+		definition.work_id = task.legacy_id;
+		base_tabutasks_.push_back(std::move(definition));
+	}
+	return true;
+}
+
 bool GameData::LoadItems(const std::string &path, std::string *error) {
 	std::vector<std::string> tokens;
 	if (!ReadTokens(path, &tokens, error)) {
@@ -3307,6 +3323,7 @@ void GameData::Clear() {
 	base_effects_.clear();
 	base_sounds_.clear();
 	base_bullets_.clear();
+	base_tabutasks_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

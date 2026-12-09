@@ -183,6 +183,11 @@ int main() {
 		types.Find(TypeCategory::Bullet, "base:bullet/laser") != nullptr,
 		"base bullet canonical lookup"
 	);
+	Check(types.Count(TypeCategory::Tabutask) == 20, "base tabutask work count");
+	Check(
+		types.Find(TypeCategory::Tabutask, "base:tabutask/deliver") != nullptr,
+		"base tabutask canonical lookup"
+	);
 	Check(
 		data.FindSound("explosion") != nullptr &&
 			data.FindSound("explosion")->legacy_id == 7 &&
