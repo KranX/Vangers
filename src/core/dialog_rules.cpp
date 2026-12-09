@@ -10,11 +10,15 @@ bool ParseCompareOp(const char *text, CompareOp *op) {
 	if (text == nullptr || op == nullptr) {
 		return false;
 	}
-	if (std::strcmp(text, "==") == 0) {
+	// The legacy diagen parser only inspected the first two characters, so
+	// data such as "===" (B-Zone's HUSKER condition) compared as equality.
+	// Keep that permissive prefix behaviour for compatibility with shipped
+	// dialog files.
+	if (std::strncmp(text, "==", 2) == 0) {
 		*op = CompareOp::Equal;
 		return true;
 	}
-	if (std::strcmp(text, ">=") == 0) {
+	if (std::strncmp(text, ">=", 2) == 0) {
 		*op = CompareOp::GreaterEqual;
 		return true;
 	}
@@ -22,7 +26,7 @@ bool ParseCompareOp(const char *text, CompareOp *op) {
 		*op = CompareOp::Greater;
 		return true;
 	}
-	if (std::strcmp(text, "<=") == 0) {
+	if (std::strncmp(text, "<=", 2) == 0) {
 		*op = CompareOp::LessEqual;
 		return true;
 	}

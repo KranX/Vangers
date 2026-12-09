@@ -61,15 +61,19 @@ int main() {
 		error
 	);
 
-	const char *operators[] = {"==", ">=", ">", "<=", "<"};
+	const char *operators[] = {"==", ">=", ">", "<=", "<", "===", ">=="};
 	core::CompareOp expected_ops[] = {
 		core::CompareOp::Equal,
 		core::CompareOp::GreaterEqual,
 		core::CompareOp::Greater,
 		core::CompareOp::LessEqual,
 		core::CompareOp::Less,
+		core::CompareOp::Equal,
+		core::CompareOp::GreaterEqual,
 	};
-	for (int op_index = 0; op_index < 5; ++op_index) {
+	const int operator_count =
+		static_cast<int>(sizeof(operators) / sizeof(operators[0]));
+	for (int op_index = 0; op_index < operator_count; ++op_index) {
 		core::CompareOp parsed;
 		Check(
 			core::ParseCompareOp(operators[op_index], &parsed),

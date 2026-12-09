@@ -11,13 +11,35 @@ condition.operators = {
 	["<"] = "lt",
 }
 
+-- Legacy diagen only inspected the first two characters, so shipped dialog
+-- data may contain "===" (for example the B-Zone HUSKER condition). Keep the
+-- same permissive prefix matching as the C++ parser.
+local function operator_kind(op)
+	if op:sub(1, 2) == "==" then
+		return "eq"
+	end
+	if op:sub(1, 2) == ">=" then
+		return "ge"
+	end
+	if op == ">" then
+		return "gt"
+	end
+	if op:sub(1, 2) == "<=" then
+		return "le"
+	end
+	if op == "<" then
+		return "lt"
+	end
+	return nil
+end
+
 -- Compares two integers with a diagen operator. Unknown operators are an error,
 -- mirroring the legacy "Wrong operation" abort.
 function condition.compare(op, a, b)
 	assert(type(op) == "string", "op must be a string")
 	assert(math.type(a) == "integer", "a must be an integer")
 	assert(math.type(b) == "integer", "b must be an integer")
-	local kind = condition.operators[op]
+	local kind = operator_kind(op)
 	if kind == nil then
 		error("wrong dialog operation: " .. op, 2)
 	end
