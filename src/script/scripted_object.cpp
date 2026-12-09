@@ -1,5 +1,7 @@
 #include "scripted_object.h"
 
+#include "type_registry.h"
+
 #include <algorithm>
 
 namespace vangers::script {
@@ -53,6 +55,20 @@ std::uint32_t ScriptedObjectStore::Spawn(
 			*error = "scripted object limit reached";
 		}
 		return 0;
+	}
+	if (registry_ != nullptr) {
+		if (!registry_->IsSealed()) {
+			if (error != nullptr) {
+				*error = "type registry must be sealed before spawning";
+			}
+			return 0;
+		}
+		if (registry_->Find(TypeCategory::Object, type) == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown scripted object type: " + std::string(type);
+			}
+			return 0;
+		}
 	}
 	if (!behaviors_.Has(type)) {
 		if (error != nullptr) {

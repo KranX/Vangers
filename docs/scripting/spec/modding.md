@@ -89,6 +89,7 @@ partial types behind:
 name = "example:beacon"
 version = 1
 driver = "scripted_static"
+behavior = "example/beacon"
 
 [[items]]
 name = "example:corn"

@@ -15,10 +15,11 @@ live `uvs` tables with an existing model, and the base music catalog plus
 sink. World/town/sound live adaptation and constructor mechs remain.
 
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
-canonical object types and invokes bounded `spawn`/`tick`/`touch`/`destroy`
-hooks with isolated Lua errors. `ScriptedObjectStore` owns scripted instances,
-assigns monotonic ids, enforces limits and rolls back failed spawns. C++
-`ScriptedObject`/factory registration, live spawn/despawn and save hooks remain
+canonical object types from sealed `TypeRecord.behavior` metadata and invokes
+bounded `spawn`/`tick`/`touch`/`destroy` hooks with isolated Lua errors.
+`ScriptedObjectStore` owns scripted instances, assigns monotonic ids, enforces
+limits, validates types against the sealed registry and rolls back failed
+spawns. C++ `ScriptedObject`/factory, live spawn/despawn and save hooks remain
 proposed. See [ADR 0004](../../adr/0004-extensible-type-registry.md).
 
 This plan covers a new capability: adding new *types* of objects, worlds,

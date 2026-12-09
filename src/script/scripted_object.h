@@ -11,6 +11,8 @@
 
 namespace vangers::script {
 
+class TypeRegistry;
+
 struct ScriptedObject {
 	std::uint32_t id = 0;
 	std::string type;
@@ -27,6 +29,12 @@ struct ScriptedObject {
 class ScriptedObjectStore {
   public:
 	explicit ScriptedObjectStore(BehaviorHost &behaviors, std::size_t max_objects = 256);
+
+	// Optional sealed registry factory. When set, Spawn accepts only object
+	// types present in the registry.
+	void SetRegistry(const TypeRegistry *registry) noexcept {
+		registry_ = registry;
+	}
 
 	// Returns 0 on failure. A failed spawn hook leaves no instance behind.
 	std::uint32_t Spawn(
@@ -60,6 +68,7 @@ class ScriptedObjectStore {
 	static BehaviorContext MakeContext(const ScriptedObject &object, std::uint64_t tick);
 
 	BehaviorHost &behaviors_;
+	const TypeRegistry *registry_ = nullptr;
 	std::size_t max_objects_;
 	std::uint32_t next_id_ = 1;
 	std::vector<ScriptedObject> objects_;

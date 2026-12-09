@@ -47,6 +47,9 @@ struct TypeRecord {
 	std::uint32_t runtime_id = 0;
 	std::int32_t legacy_id = -1;
 	std::uint32_t version = 1;
+	// Optional Lua behavior module for scripted object types. Empty for base
+	// and data-only types without hooks.
+	std::string behavior;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };

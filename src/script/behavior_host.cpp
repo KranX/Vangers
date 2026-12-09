@@ -107,6 +107,35 @@ bool BehaviorHost::Register(
 	return true;
 }
 
+std::size_t BehaviorHost::RegisterFromRegistry(
+	const TypeRegistry &registry,
+	std::string *error
+) {
+	if (!registry.IsSealed()) {
+		if (error != nullptr) {
+			*error = "type registry must be sealed before behavior registration";
+		}
+		return 0;
+	}
+	std::size_t registered = 0;
+	std::string first_error;
+	for (const TypeRecord &record : registry.List(TypeCategory::Object)) {
+		if (record.behavior.empty() || Has(record.name)) {
+			continue;
+		}
+		std::string register_error;
+		if (Register(record.name, record.behavior, &register_error)) {
+			++registered;
+		} else if (first_error.empty()) {
+			first_error = register_error;
+		}
+	}
+	if (!first_error.empty() && error != nullptr) {
+		*error = first_error;
+	}
+	return registered;
+}
+
 bool BehaviorHost::Spawn(const BehaviorContext &context, std::string *error) {
 	return Call(context.type, "spawn", &context, nullptr, error);
 }

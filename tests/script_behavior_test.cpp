@@ -1,6 +1,8 @@
 #include "script/behavior_host.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
+#include "script/scripted_object.h"
+#include "script/type_registry.h"
 
 #include <iostream>
 #include <string>
@@ -142,6 +144,38 @@ int main() {
 
 	// Other behaviors still run after an isolated Lua error.
 	Check(behaviors.Tick(context, &error), "valid behavior after error", error);
+
+	// Sealed registry metadata can drive behavior registration and object
+	// spawning. Types without a registry record are rejected by the factory.
+	TypeRegistry registry;
+	TypeRecord record;
+	record.category = TypeCategory::Object;
+	record.name = "example:object/registry";
+	record.source_mod = "example";
+	record.behavior = "behaviors/test_behavior";
+	Check(registry.Register(record, &error), "register registry object", error);
+	Check(registry.Seal(&error), "seal registry", error);
+	BehaviorHost registry_behaviors(engine, host);
+	Check(
+		registry_behaviors.RegisterFromRegistry(registry, &error) == 1,
+		"register behaviors from registry",
+		error
+	);
+	Check(registry_behaviors.Has("example:object/registry"), "registry behavior lookup");
+	ScriptedObjectStore registry_objects(registry_behaviors, 4);
+	registry_objects.SetRegistry(&registry);
+	Check(
+		registry_objects.Spawn("example:object/registry", "Registry", 5, 6, 7, &error) != 0,
+		"registry-backed spawn",
+		error
+	);
+	Check(registry_objects.Count() == 1, "registry-backed object count");
+	error.clear();
+	Check(
+		registry_objects.Spawn("example:object/beacon", "NoRegistry", 0, 0, 0, &error) == 0,
+		"unregistered type is rejected"
+	);
+	Check(!error.empty(), "unregistered type error");
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;

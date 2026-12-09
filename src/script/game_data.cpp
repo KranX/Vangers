@@ -1256,6 +1256,23 @@ bool GameData::LoadContentPacks(
 						);
 						return false;
 					}
+					if (category == TypeCategory::Object) {
+						const auto behavior_entry = fields.find("behavior");
+						if (behavior_entry != fields.end()) {
+							if (!behavior_entry->second.is_string() ||
+								behavior_entry->second.as_string().empty() ||
+								behavior_entry->second.as_string().size() > 96 ||
+								behavior_entry->second.as_string().find("..") !=
+									std::string::npos) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": object behavior must be a safe 1..96 byte module name"
+								);
+								return false;
+							}
+							record.behavior = behavior_entry->second.as_string();
+						}
+					}
 					if (category == TypeCategory::Item) {
 						ItemDefinition item;
 						item.name = record.name;

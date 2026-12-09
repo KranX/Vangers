@@ -11,6 +11,7 @@ namespace vangers::script {
 
 class ScriptEngine;
 class ScriptHost;
+class TypeRegistry;
 
 // Plain data passed to a behavior hook. It contains no pointers and no live
 // game objects; C++ remains the owner of simulation, collision and rendering.
@@ -38,6 +39,14 @@ class BehaviorHost {
 	bool Register(
 		std::string_view type,
 		std::string_view module,
+		std::string *error = nullptr
+	);
+
+	// Registers every sealed object record with a non-empty `behavior` module.
+	// Errors are reported per type without unloading previously registered
+	// behaviors. Returns the number registered.
+	std::size_t RegisterFromRegistry(
+		const TypeRegistry &registry,
 		std::string *error = nullptr
 	);
 

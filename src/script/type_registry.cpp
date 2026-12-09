@@ -129,6 +129,7 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 	std::uint64_t hash = HashRecordSim(record);
 	hash = HashBytes(hash, record.source_mod);
 	hash = HashBytes(hash, record.legacy_name);
+	hash = HashBytes(hash, record.behavior);
 	return hash;
 }
 
