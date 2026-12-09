@@ -11,6 +11,7 @@ struct lua_State;
 namespace vangers::script {
 
 class ScriptEngine;
+class GameData;
 
 enum class TabutaskEventType {
 	Activate,
@@ -53,7 +54,7 @@ struct TabutaskEvent {
 // task lifecycle, reward math and save layout.
 class TabutaskHost {
   public:
-	explicit TabutaskHost(ScriptEngine &engine);
+	explicit TabutaskHost(ScriptEngine &engine, const GameData *data = nullptr);
 	~TabutaskHost();
 
 	TabutaskHost(const TabutaskHost &) = delete;
@@ -134,6 +135,7 @@ class TabutaskHost {
 	) const;
 
 	ScriptEngine &engine_;
+	const GameData *data_ = nullptr;
 	std::vector<Notification> notifications_;
 	std::vector<Condition> conditions_;
 	std::size_t dropped_condition_calls_ = 0;

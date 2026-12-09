@@ -1,3 +1,4 @@
+#include "core/tabutask_names.h"
 #include "script/game_data.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
@@ -256,16 +257,25 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
 	Check(
-		packed.Types().Count(TypeCategory::Tabutask) == 21,
+		packed.Types().Count(TypeCategory::Tabutask) == 22,
 		"pack tabutask count"
 	);
 	const std::vector<TabutaskOfferDefinition> offers =
 		packed.ModTabutaskOffers();
+	const auto scan_offer = std::find_if(
+		offers.begin(),
+		offers.end(),
+		[](const TabutaskOfferDefinition &offer) {
+			return offer.name == "example:tabutask/scan";
+		}
+	);
 	Check(
-		offers.size() == 1 && offers[0].name == "example:tabutask/courier" &&
+		offers.size() == 2 && offers[0].name == "example:tabutask/courier" &&
 			offers[0].cash == 250 && offers[0].items.size() == 1 &&
-			offers[0].items[0] == "TEST_GUN",
-		"pack tabutask offer is defined"
+			offers[0].items[0] == "TEST_GUN" &&
+			scan_offer != offers.end() &&
+			scan_offer->work == "example:tabutask_work/scan",
+		"pack tabutask offers are defined"
 	);
 	Check(packed.Types().Count(TypeCategory::Town) == 3, "pack town count");
 	Check(
@@ -407,6 +417,22 @@ int main() {
 		"packed passage route lookup"
 	);
 	Check(packed.SealTypes(&error), "seal packed types", error);
+	Check(
+		packed.FindTabutaskWorkId("example:tabutask_work/scan") ==
+			static_cast<int>(vangers::core::kNamedTabutaskCount),
+		"pack tabutask work gets a deterministic id"
+	);
+	Check(
+		packed.FindTabutaskWorkName(
+			static_cast<int>(vangers::core::kNamedTabutaskCount)
+		) != nullptr &&
+			std::string(
+				packed.FindTabutaskWorkName(
+					static_cast<int>(vangers::core::kNamedTabutaskCount)
+				)
+			) == "example:tabutask_work/scan",
+		"pack tabutask work name round-trips"
+	);
 	Check(
 		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
 		"packed runtime id"

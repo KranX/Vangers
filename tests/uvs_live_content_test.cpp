@@ -532,6 +532,68 @@ int main() {
 		"town offer target"
 	);
 
+	// Mid-list insertion: a second base task town keeps its tasks after the
+	// first town's range; pack offers for the first town shift it by one.
+	uvsEscave *second_task_town = new uvsEscave;
+	second_task_town->name = new char[std::strlen("SecondTaskTown") + 1];
+	std::strcpy(second_task_town->name, "SecondTaskTown");
+	second_task_town->Pworld = WorldTable[0];
+	second_task_town->TabuTaskID = 3;
+	second_task_town->TabuTaskCount = 1;
+	second_task_town->link(EscaveTail);
+	uvsTabuTaskType *second_base_task = new uvsTabuTaskType;
+	second_base_task->link(TabuTaskTypeTail);
+	++MAX_TABUTASK;
+
+	LiveTabutaskOfferDefinition mid_offer = item_offer;
+	mid_offer.name = "mod:tabutask/mid";
+	mid_offer.work = "mod:tabutask_work/scan";
+	mid_offer.work_id = 20;
+	task_warnings.clear();
+	error.clear();
+	Check(
+		ApplyTabutaskDefinitions({mid_offer}, &task_warnings, &error),
+		"mid-list tabutask offer applies",
+		error
+	);
+	Check(task_warnings.empty(), "mid-list offer produces no warnings");
+	Check(MAX_TABUTASK == 5, "mid-list offer grows the table");
+	Check(task_town->TabuTaskCount == 4, "first town range grows");
+	Check(
+		second_task_town->TabuTaskID == 4,
+		"later task town id shifts by the inserted count"
+	);
+	uvsTabuTaskType *mid_task =
+		static_cast<uvsTabuTaskType *>(town_task->next);
+	Check(
+		mid_task != nullptr && mid_task->work_on_target == 20,
+		"custom work id is stored on the task"
+	);
+	Check(
+		mid_task != nullptr && mid_task->next == second_base_task &&
+			second_base_task->next == nullptr,
+		"mid-list task is inserted before the later town range"
+	);
+
+	LiveTabutaskOfferDefinition second_offer = town_offer;
+	second_offer.name = "mod:tabutask/second";
+	second_offer.town = "SecondTaskTown";
+	task_warnings.clear();
+	error.clear();
+	Check(
+		ApplyTabutaskDefinitions({second_offer}, &task_warnings, &error),
+		"second task town offer applies",
+		error
+	);
+	Check(task_warnings.empty(), "second town offer produces no warnings");
+	Check(MAX_TABUTASK == 6, "second town offer grows the table");
+	Check(second_task_town->TabuTaskCount == 2, "second town range grows");
+	Check(
+		second_base_task->next != nullptr &&
+			static_cast<uvsTabuTaskType *>(second_base_task->next)->next == nullptr,
+		"second town offer is appended after its base task"
+	);
+
 	task_warnings.clear();
 	LiveTabutaskOfferDefinition wrong_town = item_offer;
 	wrong_town.town = "OtherTown";
@@ -542,7 +604,7 @@ int main() {
 		error
 	);
 	Check(task_warnings.size() == 1, "wrong town produces a warning");
-	Check(MAX_TABUTASK == 3, "skipped offer does not grow the table");
+	Check(MAX_TABUTASK == 6, "skipped offer does not grow the table");
 
 	task_warnings.clear();
 	LiveTabutaskOfferDefinition bad_item = item_offer;
@@ -555,7 +617,7 @@ int main() {
 		error
 	);
 	Check(task_warnings.size() == 1, "unknown item produces a warning");
-	Check(MAX_TABUTASK == 3, "unknown item does not grow the table");
+	Check(MAX_TABUTASK == 6, "unknown item does not grow the table");
 
 	// New towns clone a template before the per-world arrays are linked.
 	LiveTownDefinition town_add;

@@ -191,7 +191,7 @@ y = 600
 
 [[tabutasks]]
 name = "example:visit"
-town = "Podish"       # must be the last tabutask.prm task town
+town = "Podish"       # any town with a base tabutask.prm group
 target = "escave"
 target_town = "Podish"
 work = "go_out"
@@ -199,6 +199,15 @@ cash = 300
 luck = 5
 cycle = 60
 priority = 1
+
+[[tabutasks]]
+name = "example:scan"
+town = "Podish"
+target = "item"
+work = "example:scan" # pack work: example:tabutask_work/scan
+cash = 50
+items = ["TEST_GUN"]
+counts = [1]
 ```
 
 Data-only item definitions are appended to the live `uvsItemTable` after the

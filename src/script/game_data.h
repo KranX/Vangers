@@ -276,6 +276,15 @@ class GameData {
 		return passages_;
 	}
 
+	// Resolves a pack-defined tabutask work name. Base names resolve to their
+	// legacy ids; pack works get deterministic ids after the base range once
+	// the catalog is sealed.
+	int FindTabutaskWorkId(std::string_view name) const;
+	const char *FindTabutaskWorkName(int id) const;
+	const std::vector<std::string> &ModTabutaskWorks() const noexcept {
+		return mod_tabutask_work_names_;
+	}
+
 	const ItemDefinition *FindItem(std::string_view key) const;
 	const MechDefinition *FindMech(std::string_view key) const;
 	const WorldDefinition *FindWorld(std::string_view key) const;
@@ -309,6 +318,8 @@ class GameData {
 	std::vector<ModelDefinition> base_models_;
 	std::unordered_map<std::string, std::size_t> model_names_;
 	std::unordered_map<std::string, TabutaskOfferDefinition> mod_tabutask_offers_;
+	std::vector<std::string> mod_tabutask_work_names_;
+	std::unordered_map<std::string, int> mod_tabutask_work_ids_;
 	std::vector<MechDefinition> mechs_;
 	std::vector<WorldDefinition> worlds_;
 	std::vector<TownDefinition> towns_;

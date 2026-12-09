@@ -1,6 +1,7 @@
 #include "tabutask_host.h"
 
 #include "core/tabutask_names.h"
+#include "game_data.h"
 #include "script_engine.h"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ constexpr std::size_t kMaxNameLength = 96;
 constexpr const char *kCanonicalPrefix = "base:tabutask/";
 
 bool NormalizeWork(
+	const GameData *data,
 	std::string_view work,
 	std::string *canonical,
 	std::string *short_name,
@@ -50,7 +52,26 @@ bool NormalizeWork(
 	if (short_view.substr(0, prefix.size()) == prefix) {
 		short_view.remove_prefix(prefix.size());
 	}
-	const int id = core::TabutaskWorkId(short_view);
+	int id = core::TabutaskWorkId(short_view);
+	if (id < 0 && data != nullptr) {
+		// Pack works are registered under their canonical `<pack>:...` name.
+		id = data->FindTabutaskWorkId(work);
+		if (id >= 0) {
+			if (canonical != nullptr) {
+				canonical->assign(work);
+			}
+			if (short_name != nullptr) {
+				const std::size_t slash = work.find_last_of('/');
+				short_name->assign(
+					slash == std::string_view::npos ? work : work.substr(slash + 1)
+				);
+			}
+			if (work_id != nullptr) {
+				*work_id = id;
+			}
+			return true;
+		}
+	}
 	if (id < 0) {
 		if (error != nullptr) {
 			*error = "unknown tabutask work: " + std::string(work);
@@ -119,7 +140,8 @@ bool ParseTabutaskEvent(std::string_view name, TabutaskEventType *type) {
 	return false;
 }
 
-TabutaskHost::TabutaskHost(ScriptEngine &engine): engine_(engine) {}
+TabutaskHost::TabutaskHost(ScriptEngine &engine, const GameData *data)
+	: engine_(engine), data_(data) {}
 
 TabutaskHost::~TabutaskHost() {
 	Clear();
@@ -154,7 +176,7 @@ bool TabutaskHost::Register(
 		return false;
 	}
 	std::string canonical;
-	if (!NormalizeWork(work, &canonical, nullptr, nullptr, error)) {
+	if (!NormalizeWork(data_, work, &canonical, nullptr, nullptr, error)) {
 		luaL_unref(L, LUA_REGISTRYINDEX, ref);
 		return false;
 	}
@@ -201,7 +223,7 @@ bool TabutaskHost::RegisterCondition(
 		return false;
 	}
 	std::string canonical;
-	if (!NormalizeWork(work, &canonical, nullptr, nullptr, error)) {
+	if (!NormalizeWork(data_, work, &canonical, nullptr, nullptr, error)) {
 		luaL_unref(L, LUA_REGISTRYINDEX, ref);
 		return false;
 	}

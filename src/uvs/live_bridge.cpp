@@ -73,6 +73,17 @@ vangers::script::TabutaskState SnapshotTabutask(int index) {
 		state.work_name = short_work;
 		state.work = "base:tabutask/";
 		state.work += state.work_name;
+	} else if (session != nullptr) {
+		const char *custom_work =
+			session->Data().FindTabutaskWorkName(task->work_on_target);
+		if (custom_work != nullptr) {
+			state.work = custom_work;
+			const std::string_view canonical(custom_work);
+			const std::size_t slash = canonical.find_last_of('/');
+			state.work_name.assign(
+				slash == std::string_view::npos ? canonical : canonical.substr(slash + 1)
+			);
+		}
 	}
 	state.target_id = task->target;
 	const char *short_target = vangers::core::TabutaskTargetName(task->target);
@@ -1318,6 +1329,7 @@ bool uvsLiveApplyTabutaskDefinitions() {
 		definition.target = offer.target;
 		definition.target_town = offer.target_town;
 		definition.work = offer.work;
+		definition.work_id = session->Data().FindTabutaskWorkId(offer.work);
 		definition.race_mech = offer.race_mech;
 		definition.cash = offer.cash;
 		definition.luck = offer.luck;

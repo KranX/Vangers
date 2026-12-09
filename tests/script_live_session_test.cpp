@@ -1,3 +1,4 @@
+#include "core/tabutask_names.h"
 #include "core/universe.h"
 #include "script/live_session.h"
 #include "script/script_engine.h"
@@ -1122,12 +1123,55 @@ int main() {
 		);
 		const std::vector<vangers::script::TabutaskOfferDefinition> pack_tasks =
 			types_session.Data().ModTabutaskOffers();
+		bool found_courier = false;
+		bool found_scan = false;
+		for (const vangers::script::TabutaskOfferDefinition &task : pack_tasks) {
+			if (task.name == "behaviorpack:tabutask/courier" &&
+				task.town == "TestTown" && task.cash == 150) {
+				found_courier = true;
+			}
+			if (task.name == "behaviorpack:tabutask/scan" &&
+				task.work == "behaviorpack:tabutask_work/scan") {
+				found_scan = true;
+			}
+		}
 		Check(
-			pack_tasks.size() == 1 &&
-				pack_tasks[0].name == "behaviorpack:tabutask/courier" &&
-				pack_tasks[0].town == "TestTown" &&
-				pack_tasks[0].cash == 150,
-			"live pack tabutask offer is defined"
+			pack_tasks.size() == 2 && found_courier && found_scan,
+			"live pack tabutask offers are defined"
+		);
+		const int custom_work_id =
+			types_session.Data().FindTabutaskWorkId("behaviorpack:tabutask_work/scan");
+		Check(
+			custom_work_id ==
+					static_cast<int>(vangers::core::kNamedTabutaskCount) &&
+				types_session.Data().FindTabutaskWorkName(custom_work_id) != nullptr &&
+				std::string(
+					types_session.Data().FindTabutaskWorkName(custom_work_id)
+				) == "behaviorpack:tabutask_work/scan",
+			"live pack custom tabutask work id is deterministic"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"vangers.tabutask.on('resolve',\n"
+				"  'behaviorpack:tabutask_work/scan', function(task) end)",
+				"custom work hook",
+				&error
+			),
+			"custom tabutask work hook registers",
+			error
+		);
+		Check(
+			types_session.TabutaskHandlerCount() == 1,
+			"custom tabutask work hook count"
+		);
+		Check(
+			!types_session.Engine().LoadString(
+				"vangers.tabutask.on('resolve',\n"
+				"  'behaviorpack:tabutask_work/missing', function(task) end)",
+				"missing work hook",
+				&error
+			),
+			"unknown custom tabutask work is rejected"
 		);
 		const std::vector<vangers::script::WorldDefinition> pack_worlds =
 			types_session.Data().ModWorlds();

@@ -1025,6 +1025,44 @@ bool ReadPackString(
 	return true;
 }
 
+// Base work names keep their legacy short form. A pack may define its own work
+// under `<pack>:tabutask_work/<name>`; the id is assigned deterministically
+// after the base range when the catalog is sealed.
+bool NormalizeTabutaskWorkName(
+	std::string_view mod_name,
+	std::string_view work,
+	std::string *canonical,
+	std::string *error
+) {
+	constexpr std::string_view kBasePrefix = "base:tabutask/";
+	constexpr std::string_view kWorkPrefix = "tabutask_work/";
+	std::string_view short_name = work;
+	if (short_name.compare(0, kBasePrefix.size(), kBasePrefix) == 0) {
+		short_name.remove_prefix(kBasePrefix.size());
+	}
+	if (vangers::core::TabutaskWorkId(short_name) >= 0) {
+		canonical->assign(short_name);
+		return true;
+	}
+	const std::string prefix = std::string(mod_name) + ":";
+	if (work.size() <= prefix.size() || work.compare(0, prefix.size(), prefix) != 0) {
+		*error = "work must be a base work name or " + prefix +
+			"tabutask_work/<name>";
+		return false;
+	}
+	std::string_view rest = work.substr(prefix.size());
+	if (rest.compare(0, kWorkPrefix.size(), kWorkPrefix) == 0) {
+		rest.remove_prefix(kWorkPrefix.size());
+	}
+	if (rest.empty() || rest.size() > 64 || rest.find('/') != std::string_view::npos ||
+		rest.find('\0') != std::string_view::npos) {
+		*error = "pack work name must be 1..64 bytes without '/'";
+		return false;
+	}
+	*canonical = std::string(mod_name) + ":tabutask_work/" + std::string(rest);
+	return true;
+}
+
 bool ReadPackStringArray(
 	const toml::table &fields,
 	const char *field,
@@ -2226,8 +2264,21 @@ bool GameData::LoadContentPacks(
 							return false;
 						}
 						const auto target_id = vangers::core::TabutaskTargetId(offer.target);
-						const auto work_id = vangers::core::TabutaskWorkId(offer.work);
-						if (target_id < 0 || work_id < 0) {
+						std::string canonical_work;
+						if (!NormalizeTabutaskWorkName(
+								manifest.name,
+								offer.work,
+								&canonical_work,
+								&offer_error
+							)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": tabutask " +
+								offer.name + ": " + offer_error
+							);
+							return false;
+						}
+						offer.work = std::move(canonical_work);
+						if (target_id < 0) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": tabutask " +
 								offer.name + ": unknown target or work"
@@ -2737,10 +2788,51 @@ bool GameData::SealTypes(std::string *error) {
 		}
 		return false;
 	}
+	// Assign pack work ids after the base range in canonical name order so the
+	// ids are stable across pack directory order and process runs.
+	std::vector<std::string> work_names;
+	for (const auto &entry : mod_tabutask_offers_) {
+		if (vangers::core::TabutaskWorkId(entry.second.work) < 0) {
+			work_names.push_back(entry.second.work);
+		}
+	}
+	std::sort(work_names.begin(), work_names.end());
+	work_names.erase(std::unique(work_names.begin(), work_names.end()), work_names.end());
+	mod_tabutask_work_names_ = work_names;
+	mod_tabutask_work_ids_.clear();
+	for (std::size_t index = 0; index < work_names.size(); ++index) {
+		mod_tabutask_work_ids_[work_names[index]] =
+			static_cast<int>(vangers::core::kNamedTabutaskCount + index);
+	}
 	if (type_catalog_error_.empty() && !types_.IsSealed()) {
 		return types_.Seal(error);
 	}
 	return type_catalog_error_.empty();
+}
+
+int GameData::FindTabutaskWorkId(std::string_view name) const {
+	const int base = vangers::core::TabutaskWorkId(name);
+	if (base >= 0) {
+		return base;
+	}
+	const auto found = mod_tabutask_work_ids_.find(std::string(name));
+	return found != mod_tabutask_work_ids_.end() ? found->second : -1;
+}
+
+const char *GameData::FindTabutaskWorkName(int id) const {
+	if (id < 0) {
+		return nullptr;
+	}
+	const char *base = vangers::core::TabutaskWorkName(id);
+	if (base != nullptr) {
+		return base;
+	}
+	const std::size_t index =
+		static_cast<std::size_t>(id) - vangers::core::kNamedTabutaskCount;
+	if (index >= mod_tabutask_work_names_.size()) {
+		return nullptr;
+	}
+	return mod_tabutask_work_names_[index].c_str();
 }
 
 bool GameData::ModHasCapability(std::string_view mod, std::string_view capability) const {
@@ -3878,6 +3970,8 @@ void GameData::Clear() {
 	base_models_.clear();
 	model_names_.clear();
 	mod_tabutask_offers_.clear();
+	mod_tabutask_work_names_.clear();
+	mod_tabutask_work_ids_.clear();
 	mechs_.clear();	worlds_.clear();
 	towns_.clear();
 	passages_.clear();

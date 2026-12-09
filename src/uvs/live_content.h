@@ -131,6 +131,7 @@ struct LiveTabutaskOfferDefinition {
 	std::string target;
 	std::string target_town;
 	std::string work;
+	int work_id = -1;
 	std::string race_mech;
 	int cash = 0;
 	int luck = 0;
@@ -143,8 +144,9 @@ struct LiveTabutaskOfferDefinition {
 	std::vector<int> flags;
 };
 
-// Appends pack task offers to the last base tabutask town group. Base task ids
-// never move. Only the last group can receive offers for now.
+// Inserts pack task offers directly after the matching base task town range.
+// Base task ids never move; later towns shift by the inserted count. Towns
+// without a base task group are skipped.
 bool ApplyTabutaskDefinitions(
 	const std::vector<LiveTabutaskOfferDefinition> &definitions,
 	std::vector<std::string> *warnings = nullptr,

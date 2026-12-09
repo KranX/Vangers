@@ -2201,7 +2201,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	if (!engine_.Initialize(error)) {
 		return false;
 	}
-	tabutask_ = std::make_unique<TabutaskHost>(engine_);
+	tabutask_ = std::make_unique<TabutaskHost>(engine_, &data_);
 	if (!RegisterLua(error)) {
 		tabutask_.reset();
 		engine_.Shutdown();

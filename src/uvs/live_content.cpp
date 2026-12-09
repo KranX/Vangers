@@ -10,6 +10,7 @@ extern int MAX_MECHOS_RAFFA;
 extern int MAX_MECHOS_CONSTRACTOR;
 
 #include <cstring>
+#include <algorithm>
 #include <string_view>
 #include <unordered_map>
 
@@ -660,32 +661,59 @@ bool ApplyTabutaskDefinitions(
 		return false;
 	}
 
-	uvsEscave *last_escave = nullptr;
-	uvsSpot *last_spot = nullptr;
+	struct TownRef {
+		std::string name;
+		uvsEscave *escave = nullptr;
+		uvsSpot *spot = nullptr;
+	};
+	std::vector<TownRef> towns;
 	for (listElem *entry = EscaveTail; entry != nullptr; entry = entry->next) {
 		uvsEscave *town = static_cast<uvsEscave *>(entry);
-		if (town->TabuTaskID >= 0 &&
-			town->TabuTaskID + town->TabuTaskCount == MAX_TABUTASK) {
-			last_escave = town;
-			last_spot = nullptr;
+		if (town->name != nullptr) {
+			towns.push_back({town->name, town, nullptr});
 		}
 	}
 	for (listElem *entry = SpotTail; entry != nullptr; entry = entry->next) {
 		uvsSpot *town = static_cast<uvsSpot *>(entry);
-		if (town->TabuTaskID >= 0 &&
-			town->TabuTaskID + town->TabuTaskCount == MAX_TABUTASK) {
-			last_spot = town;
-			last_escave = nullptr;
+		if (town->name != nullptr) {
+			towns.push_back({town->name, nullptr, town});
 		}
 	}
-	if (last_escave == nullptr && last_spot == nullptr) {
-		if (error != nullptr) {
-			*error = "live tabutask offers need a base task town";
+	auto town_id = [](const TownRef &town) {
+		return town.escave != nullptr ? town.escave->TabuTaskID
+									  : town.spot->TabuTaskID;
+	};
+	auto town_count = [](const TownRef &town) {
+		return town.escave != nullptr ? town.escave->TabuTaskCount
+									  : town.spot->TabuTaskCount;
+	};
+	auto set_town_id = [](TownRef &town, int id) {
+		if (town.escave != nullptr) {
+			town.escave->TabuTaskID = id;
+		} else {
+			town.spot->TabuTaskID = id;
 		}
-		return false;
-	}
-	const std::string last_town =
-		last_escave != nullptr ? last_escave->GetName() : last_spot->GetName();
+	};
+	auto set_town_count = [](TownRef &town, int count) {
+		if (town.escave != nullptr) {
+			town.escave->TabuTaskCount = count;
+		} else {
+			town.spot->TabuTaskCount = count;
+		}
+	};
+	auto find_town = [&towns](const std::string &name) -> TownRef * {
+		for (TownRef &town : towns) {
+			if (town.name == name) {
+				return &town;
+			}
+		}
+		return nullptr;
+	};
+	struct PendingGroup {
+		TownRef *town = nullptr;
+		std::vector<uvsTabuTaskType *> tasks;
+	};
+	std::vector<PendingGroup> groups;
 
 	auto find_item = [](const std::string &name) {
 		for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
@@ -717,17 +745,21 @@ bool ApplyTabutaskDefinitions(
 	};
 
 	for (const LiveTabutaskOfferDefinition &definition : definitions) {
-		if (definition.town != last_town) {
+		TownRef *offer_town = find_town(definition.town);
+		if (offer_town == nullptr || town_id(*offer_town) < 0 ||
+			town_count(*offer_town) <= 0) {
 			if (warnings != nullptr) {
 				warnings->push_back(
-					definition.name + ": only the last base task town (" + last_town +
-					") can receive pack offers"
+					definition.name +
+					": only a town with a base task group can receive pack offers"
 				);
 			}
 			continue;
 		}
 		const int target_id = vangers::core::TabutaskTargetId(definition.target);
-		const int work_id = vangers::core::TabutaskWorkId(definition.work);
+		const int work_id = definition.work_id >= 0
+			? definition.work_id
+			: vangers::core::TabutaskWorkId(definition.work);
 		if (target_id < 0 || work_id < 0) {
 			if (warnings != nullptr) {
 				warnings->push_back(definition.name + ": unknown target or work");
@@ -832,12 +864,62 @@ bool ApplyTabutaskDefinitions(
 		if (target_id == UVS_TARGET::RACE && task->item_number > 0) {
 			task->real_count[0] = definition.race_start;
 		}
-		task->link(TabuTaskTypeTail);
-		++MAX_TABUTASK;
-		if (last_escave != nullptr) {
-			++last_escave->TabuTaskCount;
-		} else {
-			++last_spot->TabuTaskCount;
+		PendingGroup *group = nullptr;
+		for (PendingGroup &candidate : groups) {
+			if (candidate.town == offer_town) {
+				group = &candidate;
+				break;
+			}
+		}
+		if (group == nullptr) {
+			groups.push_back(PendingGroup{offer_town, {}});
+			group = &groups.back();
+		}
+		group->tasks.push_back(task);
+	}
+
+	// Insert each town's offers directly after its base task range. Later
+	// towns shift their ids by the number of inserted tasks, so base task ids
+	// stay stable while any existing task town can receive offers.
+	std::sort(
+		groups.begin(),
+		groups.end(),
+		[&town_id](const PendingGroup &left, const PendingGroup &right) {
+			return town_id(*left.town) < town_id(*right.town);
+		}
+	);
+	for (PendingGroup &group : groups) {
+		const int inserted = static_cast<int>(group.tasks.size());
+		const int insert_pos = town_id(*group.town) + town_count(*group.town);
+		std::vector<listElem *> order;
+		for (listElem *entry = TabuTaskTypeTail; entry != nullptr;
+			 entry = entry->next) {
+			order.push_back(entry);
+		}
+		if (insert_pos < 0 || insert_pos > static_cast<int>(order.size())) {
+			if (warnings != nullptr) {
+				warnings->push_back(
+					group.town->name + ": base task range is inconsistent"
+				);
+			}
+			for (uvsTabuTaskType *task : group.tasks) {
+				delete task;
+			}
+			continue;
+		}
+		order.insert(order.begin() + insert_pos, group.tasks.begin(), group.tasks.end());
+		for (std::size_t index = 0; index < order.size(); ++index) {
+			order[index]->next =
+				index + 1 < order.size() ? order[index + 1] : nullptr;
+			order[index]->prev = index > 0 ? order[index - 1] : order.back();
+		}
+		TabuTaskTypeTail = order.front();
+		MAX_TABUTASK += inserted;
+		set_town_count(*group.town, town_count(*group.town) + inserted);
+		for (TownRef &town : towns) {
+			if (town_id(town) >= insert_pos) {
+				set_town_id(town, town_id(town) + inserted);
+			}
 		}
 	}
 	return true;

@@ -76,3 +76,12 @@ cycle = 40
 priority = 1
 items = ["TEST_GUN"]
 counts = [1]
+
+[[tabutasks]]
+name = "example:scan"
+town = "TestTown"
+target = "item"
+work = "example:scan"
+cash = 50
+items = ["TEST_GUN"]
+counts = [1]

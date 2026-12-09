@@ -93,3 +93,12 @@ cycle = 30
 priority = 1
 items = ["TEST_GUN"]
 counts = [1]
+
+[[tabutasks]]
+name = "behaviorpack:scan"
+town = "TestTown"
+target = "item"
+work = "behaviorpack:scan"
+cash = 20
+items = ["TEST_GUN"]
+counts = [1]
