@@ -110,6 +110,19 @@ uvsWorld *WorldTable[WORLD_MAX] = {};
 // not link. The fake objects are intentionally leaked for the test process.
 uvsWorld::~uvsWorld(void) {}
 uvsSpot::~uvsSpot(void) {}
+uvsPassage::~uvsPassage(void) {}
+listElem *PassageTail = nullptr;
+
+void listElem::link(listElem *&tail) {
+	if (!tail) {
+		tail = this;
+	} else {
+		tail->prev->next = this;
+		prev = tail->prev;
+	}
+	next = nullptr;
+	tail->prev = this;
+}
 int MAX_MECHOS_MAIN = 2;
 int MAX_MECHOS_RAFFA = 1;
 int MAX_MECHOS_CONSTRACTOR = 1;
@@ -117,10 +130,12 @@ int MAX_MECHOS_CONSTRACTOR = 1;
 int main() {
 	using vangers::uvs::AppendItemDefinitions;
 	using vangers::uvs::AppendMechDefinitions;
+	using vangers::uvs::ApplyPassageDefinitions;
 	using vangers::uvs::ApplyTownDefinitions;
 	using vangers::uvs::ApplyWorldDefinitions;
 	using vangers::uvs::LiveItemDefinition;
 	using vangers::uvs::LiveMechDefinition;
+	using vangers::uvs::LivePassageDefinition;
 	using vangers::uvs::LiveTownDefinition;
 	using vangers::uvs::LiveWorldDefinition;
 
@@ -288,6 +303,45 @@ int main() {
 	for (int index = 0; index < WORLD_MAX; ++index) {
 		WorldTable[index] = saved_worlds[index];
 	}
+
+	// Passage additions link into the global passage list and bump the source
+	// world's array count before the live arrays are built.
+	std::vector<std::string> passage_warnings;
+	std::vector<LivePassageDefinition> passages{
+		{"MOD_PASSAGE", "BASE_WORLD", "SECOND_WORLD", 1, 2},
+		{"MISSING", "NO_WORLD", "SECOND_WORLD", 0, 0},
+		{"MOD_PASSAGE", "BASE_WORLD", "SECOND_WORLD", 0, 0},
+		{"BAD_POS", "BASE_WORLD", "SECOND_WORLD", 5000, 0},
+	};
+	error.clear();
+	Check(
+		ApplyPassageDefinitions(passages, &passage_warnings, &error),
+		"apply valid passages",
+		error
+	);
+	Check(passage_warnings.size() == 3, "invalid passages are skipped");
+	Check(PassageTail != nullptr, "passage is linked");
+	if (PassageTail != nullptr) {
+		uvsPassage *passage = static_cast<uvsPassage *>(PassageTail);
+		Check(
+			passage->name != nullptr &&
+				std::strcmp(passage->name, "MOD_PASSAGE") == 0,
+			"passage name"
+		);
+		Check(
+			passage->Pworld == WorldTable[0] && passage->Poutput == WorldTable[1],
+			"passage worlds"
+		);
+		Check(passage->pos_x == 1 && passage->pos_y == 2, "passage position");
+	}
+	Check(WorldTable[0]->pssTmax == 1, "passage world count grows");
+
+	passage_warnings.clear();
+	Check(
+		ApplyPassageDefinitions({}, &passage_warnings, &error),
+		"empty passage batch succeeds"
+	);
+	Check(passage_warnings.empty(), "empty passage batch produces no warnings");
 
 	// Mech insertion keeps the main/raffa/constructor group boundaries.
 	uvsMechosType *base_main_0 = MakeMech("BASE_MAIN_0", UVS_CAR_TYPE::LIGHT);

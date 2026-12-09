@@ -1012,6 +1012,7 @@ bool GameData::LoadContentPacks(
 	mod_effects_.clear();
 	mod_messages_.clear();
 	mod_worlds_.clear();
+	mod_passages_.clear();
 	mod_towns_.clear();
 	if (warnings != nullptr) {
 		warnings->clear();
@@ -1242,6 +1243,7 @@ bool GameData::LoadContentPacks(
 		std::vector<SoundDefinition> pack_sounds;
 		std::vector<EffectDefinition> pack_effects;
 		std::vector<MessageDefinition> pack_messages;
+		std::vector<PassageDefinition> pack_passages;
 		std::vector<WorldDefinition> pack_worlds;
 		std::vector<TownDefinition> pack_towns;
 		for (const std::string &relative : manifest.content_paths) {
@@ -1634,6 +1636,106 @@ bool GameData::LoadContentPacks(
 						}
 						pack_messages.push_back(std::move(message));
 					}
+					if (category == TypeCategory::Passage) {
+						if (fields.find("replace") != fields.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": passages cannot replace an existing passage"
+							);
+							return false;
+						}
+						PassageDefinition passage;
+						passage.name = ShortModKey(record.name);
+						auto read_world = [&](const char *field, std::string *target) {
+							const auto entry = fields.find(field);
+							if (entry == fields.end() || !entry->second.is_string() ||
+								entry->second.as_string().empty() ||
+								entry->second.as_string().size() > 64) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": passage " + passage.name + ": " + field +
+									" must be a 1..64 byte world name"
+								);
+								return false;
+							}
+							*target = entry->second.as_string();
+							if (world_names_.find(*target) == world_names_.end()) {
+								add_warning(
+									"type pack " + pack_path.generic_string() +
+									": passage " + passage.name +
+									": unknown world " + *target
+								);
+								return false;
+							}
+							return true;
+						};
+						if (!read_world("from", &passage.from_world) ||
+							!read_world("to", &passage.to_world)) {
+							return false;
+						}
+						std::int64_t value = 0;
+						std::string passage_error;
+						if (!ReadPackInteger(fields, "x", 0, 1000000, &value, &passage_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": passage " +
+								passage.name + ": " + passage_error
+							);
+							return false;
+						}
+						passage.x = static_cast<int>(value);
+						if (!ReadPackInteger(fields, "y", 0, 1000000, &value, &passage_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": passage " +
+								passage.name + ": " + passage_error
+							);
+							return false;
+						}
+						passage.y = static_cast<int>(value);
+						const WorldDefinition *from = FindWorld(passage.from_world);
+						const WorldDefinition *to = FindWorld(passage.to_world);
+						if (from == nullptr || to == nullptr ||
+							passage.x >= (1 << from->x_power) ||
+							passage.y >= (1 << from->y_power)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": passage " +
+								passage.name + ": position is outside the from world"
+							);
+							return false;
+						}
+						for (const PassageDefinition &existing : passages_) {
+							if (existing.name == passage.name) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": passage " +
+									passage.name + ": name already exists"
+								);
+								return false;
+							}
+						}
+						if (mod_passages_.find(passage.name) != mod_passages_.end()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": passage " +
+								passage.name + ": name already exists"
+							);
+							return false;
+						}
+						for (const PassageDefinition &existing : pack_passages) {
+							if (existing.name == passage.name) {
+								add_warning(
+									"type pack " + pack_path.generic_string() + ": passage " +
+									passage.name + ": duplicate passage"
+								);
+								return false;
+							}
+						}
+						if (FindPassage(passage.from_world, passage.to_world) != nullptr) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": passage " +
+								passage.name + ": route already exists"
+							);
+							return false;
+						}
+						pack_passages.push_back(std::move(passage));
+					}
 					if (category == TypeCategory::World) {
 						WorldDefinition world;
 						const auto replace_entry = fields.find("replace");
@@ -1888,6 +1990,7 @@ bool GameData::LoadContentPacks(
 		const auto saved_mod_worlds = mod_worlds_;
 		const auto saved_towns = towns_;
 		const auto saved_mod_towns = mod_towns_;
+		const auto saved_mod_passages = mod_passages_;
 		auto rollback = [&]() {
 			mod_items_ = saved_mod_items;
 			mod_mechs_ = saved_mod_mechs;
@@ -1899,6 +2002,7 @@ bool GameData::LoadContentPacks(
 			mod_worlds_ = saved_mod_worlds;
 			towns_ = saved_towns;
 			mod_towns_ = saved_mod_towns;
+			mod_passages_ = saved_mod_passages;
 		};
 		for (const ItemDefinition &item : pack_items) {
 			std::string item_error;
@@ -1944,6 +2048,7 @@ bool GameData::LoadContentPacks(
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
 				mod_towns_ = saved_mod_towns;
+				mod_passages_ = saved_mod_passages;
 				return false;
 			}
 			mod_sounds_[sound.name] = sound;
@@ -1964,6 +2069,7 @@ bool GameData::LoadContentPacks(
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
 				mod_towns_ = saved_mod_towns;
+				mod_passages_ = saved_mod_passages;
 				return false;
 			}
 			mod_effects_[effect.name] = effect;
@@ -1995,6 +2101,7 @@ bool GameData::LoadContentPacks(
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
 				mod_towns_ = saved_mod_towns;
+				mod_passages_ = saved_mod_passages;
 				return false;
 			}
 			const int x_size = 1 << world.x_power;
@@ -2027,6 +2134,7 @@ bool GameData::LoadContentPacks(
 					mod_worlds_ = saved_mod_worlds;
 					towns_ = saved_towns;
 					mod_towns_ = saved_mod_towns;
+					mod_passages_ = saved_mod_passages;
 					return false;
 				}
 			}
@@ -2050,6 +2158,7 @@ bool GameData::LoadContentPacks(
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
 				mod_towns_ = saved_mod_towns;
+				mod_passages_ = saved_mod_passages;
 				return false;
 			}
 			TownDefinition &target = towns_[index->second];
@@ -2070,11 +2179,24 @@ bool GameData::LoadContentPacks(
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
 				mod_towns_ = saved_mod_towns;
+				mod_passages_ = saved_mod_passages;
 				return false;
 			}
 			target.x = town.x;
 			target.y = town.y;
 			mod_towns_[town.name] = town;
+		}
+		for (const PassageDefinition &passage : pack_passages) {
+			if (FindPassage(passage.from_world, passage.to_world) != nullptr ||
+				mod_passages_.find(passage.name) != mod_passages_.end()) {
+				add_warning(
+					"type pack " + manifest.name + ": passage already exists: " +
+					passage.name
+				);
+				rollback();
+				return false;
+			}
+			mod_passages_[passage.name] = passage;
 		}
 		types_ = std::move(candidate);
 		mod_capabilities_[manifest.name] = manifest.capabilities;
@@ -2944,6 +3066,22 @@ std::vector<MessageDefinition> GameData::ModMessages() const {
 	return result;
 }
 
+std::vector<PassageDefinition> GameData::ModPassages() const {
+	std::vector<PassageDefinition> result;
+	result.reserve(mod_passages_.size());
+	for (const auto &entry : mod_passages_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const PassageDefinition &left, const PassageDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 std::vector<SoundDefinition> GameData::ModSounds() const {
 	std::vector<SoundDefinition> result;
 	result.reserve(mod_sounds_.size());
@@ -3142,6 +3280,12 @@ const PassageDefinition *GameData::FindPassage(std::string_view from, std::strin
 			return &passage;
 		}
 	}
+	for (const auto &entry : mod_passages_) {
+		const PassageDefinition &passage = entry.second;
+		if (passage.from_world == from && passage.to_world == to) {
+			return &passage;
+		}
+	}
 	return nullptr;
 }
 
@@ -3179,6 +3323,7 @@ void GameData::Clear() {
 	mod_effects_.clear();
 	mod_messages_.clear();
 	mod_worlds_.clear();
+	mod_passages_.clear();
 	mod_towns_.clear();
 	mod_capabilities_.clear();
 	types_.Reset();

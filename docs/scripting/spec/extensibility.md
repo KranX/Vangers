@@ -926,8 +926,10 @@ parallel work). The estimates are for planning, not a commitment.
 **Phase 6 - dynamic worlds/towns**
 
 - Replace fixed `WorldTable`/`escT[0]` assumptions with registry-backed
-  dynamic structures.
-- Add `WorldRules`, `main_town`, passage graph, compass data.
+  dynamic structures. Pack passages between existing worlds are inserted before
+  the per-world arrays are linked.
+- Add `WorldRules`, `main_town`, passage graph, compass data. New worlds, towns
+  and bunches remain.
 - Preserve `RND(3)`/`MAIN_WORLD_MAX` base semantics with separate counts.
 - Move world-specific `switch` blocks to base rules/data.
 - Gate: new world with own towns/passages/compass/music; base world parity.

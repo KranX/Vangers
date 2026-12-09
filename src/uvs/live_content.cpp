@@ -11,6 +11,8 @@ extern int MAX_MECHOS_RAFFA;
 #include <string_view>
 #include <unordered_map>
 
+extern listElem *PassageTail;
+
 namespace vangers::uvs {
 namespace {
 
@@ -454,6 +456,109 @@ bool ApplyTownDefinitions(
 		target->pos_x = definition.x;
 		target->pos_y = definition.y;
 		replaced[definition.name] = true;
+	}
+	return true;
+}
+
+bool ApplyPassageDefinitions(
+	const std::vector<LivePassageDefinition> &definitions,
+	std::vector<std::string> *warnings,
+	std::string *error
+) {
+	if (warnings != nullptr) {
+		warnings->clear();
+	}
+	if (error != nullptr) {
+		error->clear();
+	}
+	bool has_world = false;
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] != nullptr) {
+			has_world = true;
+			break;
+		}
+	}
+	if (!has_world) {
+		if (error != nullptr) {
+			*error = "live world table is not loaded";
+		}
+		return false;
+	}
+
+	auto find_world = [](const std::string &name) -> uvsWorld * {
+		for (int index = 0; index < WORLD_MAX; ++index) {
+			uvsWorld *world = WorldTable[index];
+			if (world != nullptr && world->name != nullptr && name == world->name) {
+				return world;
+			}
+		}
+		return nullptr;
+	};
+
+	std::unordered_map<std::string, bool> created;
+	for (const LivePassageDefinition &definition : definitions) {
+		std::string reason;
+		if (definition.name.empty() || definition.name.size() > 64 ||
+			definition.name.find('\0') != std::string::npos) {
+			reason = "passage name must be 1..64 bytes";
+		} else if (definition.x < 0 || definition.y < 0) {
+			reason = "passage position must be non-negative";
+		}
+		if (!reason.empty()) {
+			if (warnings != nullptr) {
+				warnings->push_back(definition.name + ": " + reason);
+			}
+			continue;
+		}
+		if (created.find(definition.name) != created.end()) {
+			if (warnings != nullptr) {
+				warnings->push_back("duplicate live passage: " + definition.name);
+			}
+			continue;
+		}
+
+		uvsWorld *from = find_world(definition.from_world);
+		uvsWorld *to = find_world(definition.to_world);
+		if (from == nullptr || to == nullptr) {
+			if (warnings != nullptr) {
+				warnings->push_back("unknown live passage world: " + definition.name);
+			}
+			continue;
+		}
+		if (definition.x >= from->x_size || definition.y >= from->y_size) {
+			if (warnings != nullptr) {
+				warnings->push_back("passage position is outside world: " + definition.name);
+			}
+			continue;
+		}
+		bool duplicate = false;
+		for (listElem *entry = PassageTail; entry != nullptr && !duplicate;
+			 entry = entry->next) {
+			uvsPassage *existing = static_cast<uvsPassage *>(entry);
+			if (existing->name == nullptr) {
+				continue;
+			}
+			duplicate = definition.name == existing->name ||
+				(existing->Pworld == from && existing->Poutput == to);
+		}
+		if (duplicate) {
+			if (warnings != nullptr) {
+				warnings->push_back("passage already exists: " + definition.name);
+			}
+			continue;
+		}
+
+		uvsPassage *passage = new uvsPassage;
+		passage->name = new char[definition.name.size() + 1];
+		std::memcpy(passage->name, definition.name.data(), definition.name.size());
+		passage->name[definition.name.size()] = '\0';
+		passage->Pworld = from;
+		passage->Poutput = to;
+		passage->pos_x = definition.x;
+		passage->pos_y = definition.y;
+		passage->link(PassageTail);
+		++from->pssTmax;
+		created[definition.name] = true;
 	}
 	return true;
 }

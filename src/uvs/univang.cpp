@@ -598,6 +598,11 @@ void uniVangPrepare(void) {
 		(pp = new uvsPassage(&pfile, atom))->link(PassageTail);
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Add pack passages before the per-world passage arrays are linked below.
+	uvsLiveApplyPassageDefinitions();
+#endif
+
 	// mechos initing
 	pfile.init(PrmFileName[7]);
 	if (strcmp(PrmSignature, pfile.getAtom()))

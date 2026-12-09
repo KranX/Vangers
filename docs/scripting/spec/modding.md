@@ -103,6 +103,13 @@ lines = [
   { time = 60, color = 175, en = "Example warning", ru = "Пример" },
 ]
 
+[[passages]]
+name = "example:shortcut"
+from = "Necross"   # existing worlds only
+to = "Glorx"
+x = 1024
+y = 1024
+
 [[items]]
 name = "example:corn"
 type = 500      # stable script/data key
@@ -172,7 +179,9 @@ without changing its world, kind or trade lists. The live adapter patches the
 existing `uvsWorld` slot before towns validate their positions and repositions
 the linked town arrays afterwards, so base indices and the legacy fallback stay
 unchanged. A world replacement that would make an existing town fall outside
-the new bounds is rejected as a pack error.
+the new bounds is rejected as a pack error. `[[passages]]` entries add a
+passage between two existing worlds before the per-world passage arrays are
+linked; the source position must be inside the `from` world.
 
 The current Phase 2 loader validates names, versions, sections, path traversal,
 manifest dependencies/capabilities and duplicate/legacy-id claims. Lua content

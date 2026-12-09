@@ -171,6 +171,7 @@ class GameData {
 	// order. Entries keep the legacy town name in `name`; the world, kind and
 	// trade lists stay owned by the base definition.
 	std::vector<TownDefinition> ModTowns() const;
+	std::vector<PassageDefinition> ModPassages() const;
 
 	// Loads startup-only type packs from `mods/<name>/mod.toml` before
 	// SealTypes(). A malformed pack is skipped and reported in warnings; a
@@ -281,6 +282,7 @@ class GameData {
 	std::unordered_map<std::string, MessageDefinition> mod_messages_;
 	std::unordered_map<std::string, WorldDefinition> mod_worlds_;
 	std::unordered_map<std::string, TownDefinition> mod_towns_;
+	std::unordered_map<std::string, PassageDefinition> mod_passages_;
 	TypeRegistry types_;
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;

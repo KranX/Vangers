@@ -1146,6 +1146,12 @@ int main() {
 				types_session.Data().FindEffect("behaviorpack:spark")->effect_id == 6,
 			"live pack effect is defined"
 		);
+		const std::vector<vangers::script::PassageDefinition> pack_passages =
+			types_session.Data().ModPassages();
+		Check(
+			pack_passages.size() == 1 && pack_passages[0].name == "behaviorpack:loop",
+			"live pack passage is defined"
+		);
 		const std::vector<vangers::script::MessageDefinition> pack_messages =
 			types_session.Data().ModMessages();
 		Check(

@@ -46,3 +46,10 @@ name = "behaviorpack:capital"
 replace = "TestTown"
 x = 5
 y = 6
+
+[[passages]]
+name = "behaviorpack:loop"
+from = "TestWorld"
+to = "TestWorld"
+x = 1
+y = 2

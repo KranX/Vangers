@@ -49,3 +49,10 @@ name = "example:capital"
 replace = "TestTown"
 x = 5
 y = 6
+
+[[passages]]
+name = "example:loop"
+from = "TestWorld"
+to = "TestWorld"
+x = 1
+y = 2

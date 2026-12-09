@@ -360,6 +360,16 @@ int main() {
 		town_mods.size() == 1 && town_mods[0].name == "TestTown",
 		"packed town is exposed for live adapters"
 	);
+	Check(packed.Types().Count(TypeCategory::Passage) == 3, "pack passage count");
+	const std::vector<PassageDefinition> passage_mods = packed.ModPassages();
+	Check(
+		passage_mods.size() == 1 && passage_mods[0].name == "example:loop",
+		"packed passage is exposed for live adapters"
+	);
+	Check(
+		packed.FindPassage("TestWorld", "TestWorld") != nullptr,
+		"packed passage route lookup"
+	);
 	Check(packed.SealTypes(&error), "seal packed types", error);
 	Check(
 		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
@@ -439,6 +449,7 @@ int main() {
 	Check(has_warning("effect_id is out of range"), "bad effect id is reported");
 	Check(has_warning("color is out of range"), "bad message color is reported");
 	Check(has_warning("model must be a safe name"), "unsafe mech model is rejected");
+	Check(has_warning("unknown world Missing"), "bad passage world is reported");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");

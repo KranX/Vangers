@@ -103,6 +103,22 @@ bool ApplyTownDefinitions(
 	std::string *error = nullptr
 );
 
+struct LivePassageDefinition {
+	std::string name;
+	std::string from_world;
+	std::string to_world;
+	int x = 0;
+	int y = 0;
+};
+
+// Adds passages between already loaded worlds before the per-world passage
+// arrays are linked. Existing passages are untouched.
+bool ApplyPassageDefinitions(
+	const std::vector<LivePassageDefinition> &definitions,
+	std::vector<std::string> *warnings = nullptr,
+	std::string *error = nullptr
+);
+
 } // namespace vangers::uvs
 
 #endif // VANGERS_UVS_LIVE_CONTENT_H

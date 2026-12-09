@@ -1100,6 +1100,38 @@ bool uvsLiveApplyTownDefinitions() {
 	return true;
 }
 
+bool uvsLiveApplyPassageDefinitions() {
+	if (session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	const std::vector<vangers::script::PassageDefinition> mod_passages =
+		session->Data().ModPassages();
+	if (mod_passages.empty()) {
+		return true;
+	}
+	std::vector<vangers::uvs::LivePassageDefinition> definitions;
+	definitions.reserve(mod_passages.size());
+	for (const vangers::script::PassageDefinition &passage : mod_passages) {
+		vangers::uvs::LivePassageDefinition definition;
+		definition.name = passage.name;
+		definition.from_world = passage.from_world;
+		definition.to_world = passage.to_world;
+		definition.x = passage.x;
+		definition.y = passage.y;
+		definitions.push_back(std::move(definition));
+	}
+	std::vector<std::string> warnings;
+	std::string error;
+	if (!vangers::uvs::ApplyPassageDefinitions(definitions, &warnings, &error)) {
+		std::cerr << "live passage definitions failed: " << error << '\n';
+		return false;
+	}
+	for (const std::string &warning : warnings) {
+		std::cerr << "live content passage skipped: " << warning << '\n';
+	}
+	return true;
+}
+
 bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *lines) {
 	if (lines == nullptr) {
 		return false;
