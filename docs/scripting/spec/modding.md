@@ -118,6 +118,10 @@ max_energy = 60
 name = "example:theme"
 file = "resource/music/example.ogg"
 
+[[sounds]]
+name = "example:beep"
+file = "resource/sound/example.wav"
+
 [[worlds]]
 name = "example:testworld"
 replace = "Necross"   # existing world slot; no new slot is added
@@ -139,7 +143,10 @@ is required for live items; legacy Lua `define_item` records without `status`
 remain headless only. Omitted or zero steler fields receive unused live steler
 values so they cannot alias base ActInt entries. Music names resolve through the
 sealed catalog, and `vangers.audio.play_music("example:theme")` starts the Ogg
-file in a live session. `[[worlds]]` entries replace the size powers of an
+file in a live session. `[[sounds]]` entries add data-only `.wav` effects:
+`vangers.audio.play("example:beep")` resolves the name through the sealed
+catalog, loads the file once and plays it on the live effect sink, while legacy
+effect names keep their built-in playback. `[[worlds]]` entries replace the size powers of an
 existing `worlds.prm` slot named by `replace`; adding an 11th world remains
 Phase 6 work. `[[towns]]` entries reposition an existing escave or spot by name
 without changing its world, kind or trade lists. The live adapter patches the

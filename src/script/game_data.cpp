@@ -220,6 +220,23 @@ bool SafeRelativeContentPath(const std::string &text) {
 	return true;
 }
 
+// Reduces "mod:sound/name" and "mod:name" to the stable short key used by
+// data-only sound and music catalogs.
+std::string ShortModKey(std::string_view key) {
+	const std::size_t colon = key.find(':');
+	if (colon == std::string_view::npos) {
+		return std::string(key);
+	}
+	std::string_view leaf = key.substr(colon + 1);
+	const std::size_t slash = leaf.rfind('/');
+	if (slash != std::string_view::npos) {
+		leaf = leaf.substr(slash + 1);
+	}
+	std::string result(key.substr(0, colon + 1));
+	result.append(leaf);
+	return result;
+}
+
 bool ParseNumericKey(std::string_view key, int *value) {
 	int parsed = 0;
 	const char *begin = key.data();
@@ -931,6 +948,7 @@ bool GameData::LoadContentPacks(
 	content_pack_warnings_.clear();
 	loaded_content_packs_.clear();
 	mod_capabilities_.clear();
+	mod_sounds_.clear();
 	mod_worlds_.clear();
 	mod_towns_.clear();
 	if (warnings != nullptr) {
@@ -1159,6 +1177,7 @@ bool GameData::LoadContentPacks(
 		std::vector<ItemDefinition> pack_items;
 		std::vector<MechDefinition> pack_mechs;
 		std::vector<MusicDefinition> pack_music;
+		std::vector<SoundDefinition> pack_sounds;
 		std::vector<WorldDefinition> pack_worlds;
 		std::vector<TownDefinition> pack_towns;
 		for (const std::string &relative : manifest.content_paths) {
@@ -1379,6 +1398,47 @@ bool GameData::LoadContentPacks(
 							music.file = file;
 						}
 						pack_music.push_back(std::move(music));
+					}
+					if (category == TypeCategory::Sound) {
+						SoundDefinition sound;
+						sound.name = ShortModKey(record.name);
+						const auto file_entry = fields.find("file");
+						if (file_entry == fields.end() ||
+							!file_entry->second.is_string() ||
+							file_entry->second.as_string().empty()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": sound file must be a non-empty string"
+							);
+							return false;
+						}
+						const std::string file = file_entry->second.as_string();
+						if (!SafeRelativeContentPath(file)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": unsafe sound file " + file
+							);
+							return false;
+						}
+						std::string extension =
+							std::filesystem::path(file).extension().generic_string();
+						std::transform(
+							extension.begin(),
+							extension.end(),
+							extension.begin(),
+							[](unsigned char character) {
+								return static_cast<char>(std::tolower(character));
+							}
+						);
+						if (extension != ".wav") {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": sound file must be a .wav: " + file
+							);
+							return false;
+						}
+						sound.file = file;
+						pack_sounds.push_back(std::move(sound));
 					}
 					if (category == TypeCategory::World) {
 						WorldDefinition world;
@@ -1620,6 +1680,7 @@ bool GameData::LoadContentPacks(
 		const auto saved_mod_items = mod_items_;
 		const auto saved_mod_mechs = mod_mechs_;
 		const auto saved_mod_music = mod_music_;
+		const auto saved_mod_sounds = mod_sounds_;
 		const auto saved_worlds = worlds_;
 		const auto saved_mod_worlds = mod_worlds_;
 		const auto saved_towns = towns_;
@@ -1653,6 +1714,23 @@ bool GameData::LoadContentPacks(
 			}
 			mod_music_[music.name] = music;
 		}
+		for (const SoundDefinition &sound : pack_sounds) {
+			if (FindSound(sound.name) != nullptr) {
+				add_warning(
+					"type pack " + manifest.name + ": sound already exists: " + sound.name
+				);
+				mod_items_ = saved_mod_items;
+				mod_mechs_ = saved_mod_mechs;
+				mod_music_ = saved_mod_music;
+				mod_sounds_ = saved_mod_sounds;
+				worlds_ = saved_worlds;
+				mod_worlds_ = saved_mod_worlds;
+				towns_ = saved_towns;
+				mod_towns_ = saved_mod_towns;
+				return false;
+			}
+			mod_sounds_[sound.name] = sound;
+		}
 		for (const WorldDefinition &world : pack_worlds) {
 			const auto index = world_names_.find(world.name);
 			if (index == world_names_.end()) {
@@ -1662,6 +1740,7 @@ bool GameData::LoadContentPacks(
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
+				mod_sounds_ = saved_mod_sounds;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1691,6 +1770,7 @@ bool GameData::LoadContentPacks(
 					mod_items_ = saved_mod_items;
 					mod_mechs_ = saved_mod_mechs;
 					mod_music_ = saved_mod_music;
+					mod_sounds_ = saved_mod_sounds;
 					worlds_ = saved_worlds;
 					mod_worlds_ = saved_mod_worlds;
 					towns_ = saved_towns;
@@ -1711,6 +1791,7 @@ bool GameData::LoadContentPacks(
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
+				mod_sounds_ = saved_mod_sounds;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -1728,6 +1809,7 @@ bool GameData::LoadContentPacks(
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
+				mod_sounds_ = saved_mod_sounds;
 				worlds_ = saved_worlds;
 				mod_worlds_ = saved_mod_worlds;
 				towns_ = saved_towns;
@@ -2538,6 +2620,22 @@ std::vector<WorldDefinition> GameData::ModWorlds() const {
 	return result;
 }
 
+std::vector<SoundDefinition> GameData::ModSounds() const {
+	std::vector<SoundDefinition> result;
+	result.reserve(mod_sounds_.size());
+	for (const auto &entry : mod_sounds_) {
+		result.push_back(entry.second);
+	}
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const SoundDefinition &left, const SoundDefinition &right) {
+			return left.name < right.name;
+		}
+	);
+	return result;
+}
+
 std::vector<TownDefinition> GameData::ModTowns() const {
 	std::vector<TownDefinition> result;
 	result.reserve(mod_towns_.size());
@@ -2591,6 +2689,15 @@ const MusicDefinition *GameData::FindMusic(std::string_view key) const {
 		if (short_mod != mod_music_.end()) {
 			return &short_mod->second;
 		}
+	}
+	return nullptr;
+}
+
+const SoundDefinition *GameData::FindSound(std::string_view key) const {
+	const std::string short_key = ShortModKey(key);
+	const auto found = mod_sounds_.find(short_key);
+	if (found != mod_sounds_.end()) {
+		return &found->second;
 	}
 	return nullptr;
 }
@@ -2677,6 +2784,7 @@ void GameData::Clear() {
 	mod_items_.clear();
 	mod_mechs_.clear();
 	mod_music_.clear();
+	mod_sounds_.clear();
 	mod_worlds_.clear();
 	mod_towns_.clear();
 	mod_capabilities_.clear();

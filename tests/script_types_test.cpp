@@ -209,6 +209,7 @@ int main() {
 	Check(traversal_warning, "path traversal is rejected");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
 	Check(packed.Types().Count(TypeCategory::Music) == 11, "pack music count");
+	Check(packed.Types().Count(TypeCategory::Sound) == 1, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
 	Check(packed.Types().Count(TypeCategory::Town) == 3, "pack town count");
 	Check(
@@ -242,6 +243,24 @@ int main() {
 	);
 	Check(packed.FindMusic("base:music/ST_INTRO") != nullptr, "base music canonical lookup");
 	Check(packed.FindMusic("2") != nullptr, "base music track lookup");
+	Check(
+		packed.Types().Find(TypeCategory::Sound, "example:beep") != nullptr,
+		"find packed sound"
+	);
+	Check(
+		packed.FindSound("example:beep") != nullptr &&
+			packed.FindSound("example:beep")->file == "resource/sound/example.wav",
+		"packed sound file"
+	);
+	Check(
+		packed.FindSound("example:sound/beep") != nullptr,
+		"packed sound canonical lookup"
+	);
+	const std::vector<SoundDefinition> sound_mods = packed.ModSounds();
+	Check(
+		sound_mods.size() == 1 && sound_mods[0].name == "example:beep",
+		"packed sound is exposed for live adapters"
+	);
 	Check(
 		packed.Types().Find(TypeCategory::World, "example:testworld") != nullptr,
 		"find packed world"
@@ -346,6 +365,7 @@ int main() {
 	Check(has_warning("status is out of range"), "bad item status is reported");
 	Check(has_warning("size must be 0..3"), "bad item size is reported");
 	Check(has_warning("music file must be an .ogg"), "bad music file is reported");
+	Check(has_warning("sound file must be a .wav"), "bad sound file is reported");
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");

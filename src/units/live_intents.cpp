@@ -21,6 +21,8 @@
 #include "effect.h"
 #include "live_intents.h"
 
+#include <unordered_map>
+
 bool LiveCreateExplosion(int x, int y, int effect_id, int power, std::string *error) {
 	if (effect_id < 0 || effect_id > 255) {
 		if (error != nullptr) {
@@ -77,5 +79,42 @@ bool LivePlayMusicFile(const std::string &file, std::string *error) {
 		return false;
 	}
 	xsPlayMusicFile(file.c_str());
+	return true;
+}
+
+namespace {
+
+std::unordered_map<std::string, void *> g_live_sound_files;
+int g_live_sound_channel = 24;
+
+} // namespace
+
+bool LivePlaySoundFile(const std::string &file, std::string *error) {
+	if (file.empty()) {
+		if (error != nullptr) {
+			*error = "live sound file is empty";
+		}
+		return false;
+	}
+
+	void *sample = nullptr;
+	const auto found = g_live_sound_files.find(file);
+	if (found != g_live_sound_files.end()) {
+		sample = found->second;
+	} else {
+		std::string path = file;
+		SoundLoad(path.data(), &sample);
+		if (sample == nullptr) {
+			if (error != nullptr) {
+				*error = "cannot load live sound file: " + file;
+			}
+			return false;
+		}
+		g_live_sound_files[file] = sample;
+	}
+
+	const int channel = 24 + ((g_live_sound_channel++) & 7);
+	SoundStop(channel);
+	SoundPlay(sample, channel, 3, 0, 0);
 	return true;
 }

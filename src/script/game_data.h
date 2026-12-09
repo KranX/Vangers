@@ -36,6 +36,11 @@ struct MusicDefinition {
 	int legacy_id = -1;
 };
 
+struct SoundDefinition {
+	std::string name;
+	std::string file;
+};
+
 struct MechDefinition {
 	std::string name;
 	std::string model;
@@ -116,6 +121,7 @@ class GameData {
 	// this to append entries without depending on unordered_map iteration.
 	std::vector<ItemDefinition> ModItems() const;
 	std::vector<MechDefinition> ModMechs() const;
+	std::vector<SoundDefinition> ModSounds() const;
 	// Data-only world replacements in deterministic (target-name) order. Each
 	// entry keeps the legacy world name in `name`; live adapters patch the
 	// existing uvs world slot instead of adding a new one.
@@ -171,6 +177,7 @@ class GameData {
 		return music_;
 	}
 	const MusicDefinition *FindMusic(std::string_view key) const;
+	const SoundDefinition *FindSound(std::string_view key) const;
 	const std::vector<MechDefinition> &Mechs() const noexcept {
 		return mechs_;
 	}
@@ -222,6 +229,7 @@ class GameData {
 	std::unordered_map<std::string, ItemDefinition> mod_items_;
 	std::unordered_map<std::string, MechDefinition> mod_mechs_;
 	std::unordered_map<std::string, MusicDefinition> mod_music_;
+	std::unordered_map<std::string, SoundDefinition> mod_sounds_;
 	std::unordered_map<std::string, WorldDefinition> mod_worlds_;
 	std::unordered_map<std::string, TownDefinition> mod_towns_;
 	TypeRegistry types_;

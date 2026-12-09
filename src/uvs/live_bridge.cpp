@@ -448,6 +448,13 @@ class GameAudioSink: public vangers::script::LiveAudioSink {
 			}
 			return LivePlayMusicFile(music->file, error);
 		}
+		if (session != nullptr && session->IsInitialized()) {
+			const vangers::script::SoundDefinition *sound =
+				session->Data().FindSound(request.name);
+			if (sound != nullptr) {
+				return LivePlaySoundFile(sound->file, error);
+			}
+		}
 		return LivePlayEffect(request.name, error);
 	}
 };

@@ -7,6 +7,10 @@ driver = "scripted_static"
 name = "example:theme"
 file = "resource/music/example.ogg"
 
+[[sounds]]
+name = "example:beep"
+file = "resource/sound/example.wav"
+
 [[worlds]]
 name = "example:testworld"
 replace = "TestWorld"
