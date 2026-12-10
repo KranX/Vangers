@@ -55,7 +55,7 @@ Current inventory (2026-12-10):
 - 41 layout files in `scripts/ui/layouts`;
 - 40 action modules in `scripts/ui/screens`;
 - 332 text keys in `scripts/ui/text.lua` plus the pause catalog keys;
-- 31 layouts already have no `legacy_*` bindings;
+- 32 layouts already have no `legacy_*` bindings;
 - 9 layouts are transitional;
 - 166 `legacy_*` occurrences in total:
   - 82 `legacy_object`;
