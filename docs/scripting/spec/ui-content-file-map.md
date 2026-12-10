@@ -1,0 +1,101 @@
+# Legacy UI source to new content map
+
+Status: tracking document for UI-14 / LEG-07. Updated 2026-12-10.
+
+The old `.scr`/`.inc` sources are the source of truth. They were deleted from
+the working tree by `9f37f69d`; use `git show 9f37f69d^:data/...` to read the
+baseline copies. `vangers/bin/actint/*` is a local, untracked runtime copy and
+must not be treated as the repository source.
+
+A file is **migrated** when its content can be authored and loaded from
+`scripts/ui` or `scripts/data` without reading the legacy DSL. The compiled
+`.uib` container can still be present because native drawing or object
+construction has not been replaced yet. A file is **partial** when the new
+surfaces/tables exist but part of the source graph still comes from `.uib`. A
+file is **pending** when no canonical Lua/TOML replacement exists yet.
+
+## iScreen
+
+| Legacy sources | New canonical content | Status |
+| --- | --- | --- |
+| `data/iscreen/oftr.scr`, `data/iscreen/oftr2.scr`, `data/iscreen/scripts/mainmenu.scr`, `mainmenu.inc`, `mmenu1.inc`, `mmenu2.inc`, `main.inc` | `scripts/ui/layouts/main_menu.lua`, `options.lua`, `graphics.lua`, `sound.lua`, `controls*.lua`, `intro.lua`, `load_menu.lua`; action modules in `scripts/ui/screens`; labels in `scripts/data/text.lua` | Migrated as content. `oftr.uib`/`oftr2.uib` still draw the native pages |
+| `data/iscreen/scripts/cr_main1.inc`, `cr_main2.inc`, `cr0.inc`..`cr4.inc` | `scripts/ui/layouts/credits.lua`, `credits0.lua`..`credits8.lua` | Migrated |
+| `data/iscreen/scripts/bugs.inc` | `scripts/ui/layouts/menu_decorations.lua` | Migrated; native `Bug*` copies are no longer drawn |
+| `data/iscreen/scripts/buttons.inc`, `btn00.inc`..`btn07.inc`, `pnl00.inc`..`pnl07.inc` | Shared button/panel widgets across `main_menu`, `options`, `load_menu` and related layouts | Migrated as shared layout fragments; there is no 1:1 file |
+| `data/iscreen/scripts/l0.inc`..`l7.inc`, `escave/bt00.inc`..`bt15.inc`, `escave/escave00.inc`..`escave03.inc` | `scripts/ui/layouts/escave.lua`, `escave_chrome.lua`, `escave_shop_chrome.lua`, `shop.lua`, `shop_actint.lua` | Migrated as content; native iScreen still draws part of the objects |
+| `data/iscreen/scripts/gamescr.inc`, `i_chat.inc` | `scripts/ui/layouts/server_game_params.lua`, `server_chat.lua` | Migrated |
+| `data/iscreen/scripts/strings.inc`, `strings1.inc`, `strings2.inc` | `scripts/data/text.lua`, API in `scripts/ui/text.lua` | Migrated |
+| `data/iscreen/scripts/vkeys.inc` | C++ key-name table (`iGetKeyNameText`) plus labels in the controls layouts | Stays C++; this is not a content file |
+| `data/iscreen/temp.scr` | None | Generated test concatenation, not a source |
+
+The network flow defined in `mainmenu.scr` is covered by `lan.lua`,
+`server.lua`, `server_create.lua`, `server_search.lua`, `server_isearch.lua`,
+`server_searching.lua`, `server_player.lua`, `server_failed.lua`,
+`server_register.lua`, `server_config_failed.lua`, `server_info.lua`,
+`server_chat.lua`, `server_select_game.lua`, `server_hall_of_fame.lua`,
+`server_game_params.lua`, `server_host.lua`, `server_port.lua`,
+`identification.lua`, `results_chrome.lua` and `results_detail.lua`.
+
+## ACS
+
+| Legacy sources | New canonical content | Status |
+| --- | --- | --- |
+| `data/actint/acs_low.scr`, `acs_low2.scr`, `acs_main.inc`, `acs_str.inc`, `acs_str1.inc`, `acs_str2.inc`, `pause.inc`, `save_scr.inc` | `scripts/ui/layouts/pause.lua`, `pause_game.lua`, `save.lua`, `save_scr01.lua`, `save_scr02.lua`; `src/ui/acs_source_screens.cpp`; `script_ui_acs_parity`, `ui_escave_pause`, `ui_game_pause`, `ui_save` | Migrated. `acs_low*.uib` removed |
+
+## ML datasets
+
+| Legacy sources | New canonical content | Status |
+| --- | --- | --- |
+| `data/actint/aci_ml.scr`, `aci_ml.inc`, `ml_data0.inc`..`ml_data6.inc` | `scripts/data/ml/escaves.lua`; `src/ui/ml_source.*`, `src/ui/embedded_source.*`; `scripts/tests/122_ui_ml_source.lua`; `ui_hud` reports `ml_source=source` and `ml_parity=ok` | Migrated. Compiled `ml_data_set` remains as the runtime fallback until the `.uib` ML block is deleted |
+
+## ActInt
+
+| Legacy sources | New canonical content | Status |
+| --- | --- | --- |
+| `data/actint/tutorial.inc` | `scripts/ui/panels/tutorial_prompts.lua` plus `tutorial.*` keys in `scripts/data/text.lua` | Migrated; compiled strings remain the scripting-off fallback |
+| `data/actint/a_str.inc`, `a_str1.inc`, `a_str2.inc` | `scripts/data/text.lua`, `scripts/ui/text.lua`; HUD function-menu labels are already there | Partial: not every ActInt string, item name or mech name is in the catalog yet |
+| `data/actint/main_l.inc`, `main_h.inc` | `scripts/ui/layouts/hud.lua`, `inventory.lua`, `shop_actint.lua`, `dialog_actint.lua`, `parameters.lua`; panels `shop_list`, `shop_price`, `shop_info`, `inventory_info`, `inventory_pickup`, `dialog_answers`, `time_info`; draw bodies in `src/ui/actint_menu_draw.cpp`, `src/ui/actint_panel_draw.cpp` | Partial: surface geometry, menus and panel rows are layout-owned; `invItem`/`invMatrix`/InfoPanel/counter/indicator objects still come from `.uib` |
+| `data/actint/actint.inc` | The same HUD/inventory/shop/dialog layouts and panels; function menus in `hud.lua` (`actint_menu`) | Partial: color schemes, button/menu object definitions and bindings are still native |
+| `data/actint/aci_iscr.inc` | `inventory.lua`, `shop_actint.lua`, `dialog_actint.lua`, `hud.lua` and the item/mech panels | Partial: the full iscreen-mode ActInt object graph is still built from `.uib` |
+| `data/actint/item_prm.inc` | Future item parameter table under `scripts/data` | Pending |
+| `data/actint/mech_prm.inc` | Future mech parameter table under `scripts/data` | Pending |
+| `data/actint/items.inc` | Future shared item name/metadata table | Pending |
+| `data/actint/escaves.inc` | Future location/world table | Pending |
+| Remaining `main_l.inc`/`main_h.inc` object tables | Future item/mech/matrix/InfoPanel/counter/indicator source model or data tables | Pending |
+| Remaining `actint.inc` object definitions and color schemes | Layout/TOML data or C++ constants, depending on ownership | Pending |
+| `data/actint/aci_low.scr`, `aci_low2.scr`, `aci_hi.scr`, `aci_hi2.scr` | Entry include files, not a second content source | Pending; they disappear after all includes are covered |
+| `data/actint/aci_ev.inc`, `a_consts.h`, `aci_evnt.h`, `acsconst.h`, `mlconsts.h` | C++ constants/headers | Stay C++; not content |
+
+`data/actint/aci_low.scb` is an old compiled artifact and is not a source.
+
+## Remaining `.uib` containers
+
+| File | Why it is still needed |
+| --- | --- |
+| `resource/iscreen/oftr.uib`, `oftr2.uib` | Native iScreen still draws the layout-mapped pages |
+| `resource/actint/aci_low.uib`, `aci_low2.uib` | ActInt objects, tables and drawing for the 640x480 interface |
+| `resource/actint/aci_hi.uib`, `aci_hi2.uib` | ActInt objects, tables and drawing for the 800x600 interface |
+
+`resource/actint/acs_low.uib` and `acs_low2.uib` are already removed.
+
+## Follow-up tasks
+
+### ML-01: split the escave ML datasets into per-escave files
+
+Status: deferred (recorded 2026-12-10; do not change the current single file
+yet).
+
+Today all eight datasets are embedded in one generated file,
+`scripts/data/ml/escaves.lua`. Prefer one file per escave (the seven escaves
+plus the empty Spobs set), with a shared schema and a loader that reads and
+aggregates every per-escave file. The generator
+(`vangers_ui_content_ir --emit-lua ml`) and `122_ui_ml_source.lua` need to
+iterate the split files, while `ui_hud` must keep reporting `ml_source=source`
+and `ml_parity=ok`. Keep the dataset IDs and the generated values unchanged so
+this is a file-layout refactor, not a data change.
+
+### ML-02: retire the compiled ML fallback
+
+After the ActInt `.uib` ML block is removed, delete the compiled
+`ml_data_set` loading path and `repair_bzone_speech_unlocks()` from
+`src/actint/actintml.cpp`, and make the source-first loader mandatory.

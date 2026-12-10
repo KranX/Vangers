@@ -9,6 +9,8 @@ Related documents:
 - `docs/scripting/spec/migration.md` — phase 6 (UI and legacy DSL)
 - `docs/scripting/spec/ui-content-conversion-plan.md` — converting the legacy
   DSL sources into the existing layout/TOML/Lua content
+- `docs/scripting/spec/ui-content-file-map.md` — old source files to new
+  layouts/data, with migrated/partial/pending status and follow-up tasks
 - `scripts/ui/content.toml` — the current list of remaining `.uib` files
 
 ## Goal
@@ -271,7 +273,9 @@ dump records `ml_source=source` when the source-first data is active and
 was active before the replacement (commands are compared in execution order,
 because the legacy B-Zone repair appends the two unlock commands at the end of
 the list). The compiled fallback keeps `repair_bzone_speech_unlocks()` until the
-`.uib` ML block is deleted.
+`.uib` ML block is deleted. The eight datasets currently live in one generated
+file; the per-escave split is tracked as `ML-01` in
+`docs/scripting/spec/ui-content-file-map.md` and is intentionally deferred.
 
 ## Phase 5 — remove the binary path
 

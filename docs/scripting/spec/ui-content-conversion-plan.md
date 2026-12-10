@@ -6,6 +6,8 @@ Related documents:
 
 - `docs/scripting/spec/ui-uib-removal-plan.md` — removing the binary `.uib`
   container and native loaders
+- `docs/scripting/spec/ui-content-file-map.md` — old source files to new
+  layouts/data, with migrated/partial/pending status and follow-up tasks
 - `docs/scripting/spec/checklist.md` — UI-14, LEG-07, LEG-08
 - `docs/scripting/ui.md` — layout renderer, native widgets and known gaps
 - `scripts/ui/content.toml` — the remaining `.uib` resources
@@ -207,6 +209,9 @@ oracle**, not a new runtime format.
   name, save and cancel paths.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
+- Deferred: split the single generated ML source
+  (`scripts/data/ml/escaves.lua`) into per-escave files (`ML-01` in
+  `ui-content-file-map.md`); keep the current file until that task starts.
 
 ## Baseline: known-good sources and parser
 

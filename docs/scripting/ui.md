@@ -560,7 +560,9 @@ cancel-timing regression test.
 `ui_content_manifest` checks that every listed file exists and that no
 `data/resource/**/*.uib` file is missing from the list. CI runtime artifacts
 copy `data/resource` into the game directory. The removal plan is
-[`spec/ui-uib-removal-plan.md`](spec/ui-uib-removal-plan.md).
+[`spec/ui-uib-removal-plan.md`](spec/ui-uib-removal-plan.md); the old-to-new
+file map and the deferred per-escave ML split are in
+[`spec/ui-content-file-map.md`](spec/ui-content-file-map.md).
 
 Runtime events no longer carry raw callback numbers. `src/actint/action.h`
 defines the typed `ActIntAction`, its stable names and the one-time
