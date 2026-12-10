@@ -219,6 +219,43 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetString(state, index, "file", &widget->file)) {
 		widget->file.clear();
 	}
+	widget->variants.clear();
+	lua_getfield(state, index, "variants");
+	if (lua_istable(state, -1)) {
+		const int variants = lua_absindex(state, -1);
+		const std::size_t count = lua_rawlen(state, variants);
+		widget->variants.reserve(count);
+		for (std::size_t i = 1; i <= count; ++i) {
+			lua_rawgeti(state, variants, static_cast<lua_Integer>(i));
+			if (!lua_istable(state, -1)) {
+				lua_pop(state, 2);
+				if (error != nullptr) {
+					*error = "layout widget variant is not a table";
+				}
+				return false;
+			}
+			const int variant_index = lua_absindex(state, -1);
+			UiWidgetVariant variant;
+			if (!GetInteger(state, variant_index, "location", &variant.location) ||
+				!GetInteger(state, variant_index, "x", &variant.x) ||
+				!GetInteger(state, variant_index, "y", &variant.y) ||
+				!GetInteger(state, variant_index, "w", &variant.w) ||
+				!GetInteger(state, variant_index, "h", &variant.h) ||
+				!GetString(state, variant_index, "file", &variant.file)) {
+				lua_pop(state, 2);
+				if (error != nullptr) {
+					*error = "layout widget variant is missing geometry or art";
+				}
+				return false;
+			}
+			GetInteger(state, variant_index, "level", &variant.level);
+			GetInteger(state, variant_index, "bmp_level", &variant.bmp_level);
+			widget->variants.push_back(std::move(variant));
+			lua_pop(state, 1);
+		}
+	} else {
+		lua_pop(state, 1);
+	}
 	if (!GetString(state, index, "legacy_object", &widget->legacy_object)) {
 		widget->legacy_object.clear();
 	}
@@ -413,6 +450,37 @@ const UiWidgetModel *UiScreenModel::Find(std::string_view id) const {
 		}
 	}
 	return nullptr;
+}
+
+void ApplyUiWidgetVariants(UiScreenModel *screen, int location) {
+	if (screen == nullptr) {
+		return;
+	}
+	for (UiWidgetModel &widget : screen->widgets) {
+		if (widget.variants.empty()) {
+			continue;
+		}
+		const UiWidgetVariant *match = nullptr;
+		for (const UiWidgetVariant &variant : widget.variants) {
+			if (variant.location == location) {
+				match = &variant;
+			}
+		}
+		if (match == nullptr) {
+			// The source screen omits this object in the current location (the
+			// shop's mechos sign exists only in l0/l2/l5).
+			widget.visible = false;
+			continue;
+		}
+		widget.x = match->x;
+		widget.y = match->y;
+		widget.w = match->w;
+		widget.h = match->h;
+		widget.level = match->level;
+		widget.bmp_level = match->bmp_level;
+		widget.file = match->file;
+		widget.visible = true;
+	}
 }
 
 bool StartUiScreen(

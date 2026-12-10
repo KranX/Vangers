@@ -159,15 +159,15 @@ legacy_resources = []
 
 [[screens]]
 id = "escave_chrome"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/escave_chrome"
-legacy_resources = ["iscreen_en", "iscreen_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "escave_shop_chrome"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/escave_shop_chrome"
-legacy_resources = ["iscreen_en", "iscreen_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "pause"

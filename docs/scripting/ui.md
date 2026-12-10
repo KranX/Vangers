@@ -119,24 +119,29 @@ the original C++ rows.
 
 The escave location chrome is `scripts/ui/layouts/escave_chrome.lua` plus
 `scripts/ui/screens/escave_chrome.lua`. It describes the six original bitmap
-buttons (save, leave, next phrase, quests, shop, ask) in the 800×600 page. The
-runtime hydrates each widget from its `legacy_object` (`Button00`..`Button05`)
-so every location keeps its own `resource/iscreen/ldata/l*/buttons` art,
-geometry and null levels; the TOML values remain l0 fallbacks. A click first
-runs the named action through the Lua validator and then forwards the original
-mouse code to the legacy object, so selection, press/smooth animation and the
-ten-frame shop transition remain exactly the original event. `iQuantSecond`
-keeps advancing those events; `LayoutUiRenderer` only restores the clean
-location map and draws the layout chrome over it. While a legacy button event
-runs, the resting layout bitmap is skipped so the original animation is
-visible. Entering the shop stops the layout; the `LocScreen*Shop` page is still
-legacy, and the layout starts again after the back slide returns to offset 0.
+buttons (save, leave, next phrase, quests, shop, ask) in the 800×600 page. Each
+button carries its l0..l6 geometry, `resource/iscreen/ldata/l*/buttons` art and
+null levels in `[[widgets.variants]]`; `LayoutUiRenderer::SetLocation` receives
+`curLocData->ID` and selects the matching variant, so no `.uib` object is
+copied. A click first runs the named action through the Lua validator and then
+forwards the original mouse code to the native iscreen object, so selection,
+press/smooth animation and the ten-frame shop transition remain exactly the
+original event. `iQuantSecond` keeps advancing those events;
+`LayoutUiRenderer` only restores the clean location map and draws the layout
+chrome over it. While a legacy button event runs, the resting layout bitmap is
+skipped so the original animation is visible. Entering the shop stops the
+layout; the `LocScreen*Shop` page keeps its native drawing, and the layout
+starts again after the back slide returns to offset 0.
 
 The shop page has its own `scripts/ui/layouts/escave_shop_chrome.lua` and
 `scripts/ui/screens/escave_shop_chrome.lua` for the ten shop buttons
 (weapons/mechos/items, leave, prev/menu/next, cancel/auto/buy). Shop widgets
-keep absolute canvas coordinates (`x + 800`); hit testing adds the current
-`ScreenOffs`, while the legacy renderer still scrolls the page. The shop is
+keep absolute canvas coordinates (the source local x plus 800 for
+Button06..Button12); hit testing adds the current `ScreenOffs`, while the legacy
+renderer still scrolls the page. The buttons carry the l0..l6 variants,
+including the source's already-absolute lower row. The shop's mechos sign
+exists only in l0/l2/l5; the other locations omitted the source object, so the
+widget has no variant there and the renderer hides it. The shop is
 overlay-only: ActInt keeps drawing its AVI preview, matrices and item list
 chrome, and the layout only intercepts clicks that land on its buttons; empty
 space and item interactions stay with ActInt. While any legacy button event

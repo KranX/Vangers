@@ -476,11 +476,9 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateEscaveWidgets(error)) {
-		engine_ = nullptr;
-		screen_ = script::UiScreenModel{};
-		return false;
-	}
+	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
+	escave_offset_ = escave_screen_->ScreenOffs;
+	script::ApplyUiWidgetVariants(&screen_, location_);
 	if (ivMap != nullptr && escave_screen_->ScreenOffs == 0) {
 		// The location page is fully repainted from the map each frame. The
 		// shop keeps the live ActInt frame (AVI/matrices), so its background is
@@ -1403,53 +1401,6 @@ void LayoutUiRenderer::SaveTextForTest(std::string_view text) {
 	}
 }
 
-bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
-	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
-	escave_offset_ = escave_screen_->ScreenOffs;
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.legacy_object.empty()) {
-			continue;
-		}
-		auto *object =
-			static_cast<iScreenObject *>(escave_screen_->get_object(widget.legacy_object.c_str()));
-		if (object == nullptr) {
-			if (error != nullptr) {
-				*error = "escave object not found: " + widget.legacy_object;
-			}
-			return false;
-		}
-		widget.x = object->PosX;
-		widget.y = object->PosY;
-		widget.w = object->SizeX;
-		widget.h = object->SizeY;
-		auto *element = static_cast<iScreenElement *>(object->ElementList->last);
-		if (element != nullptr && element->type == I_BITMAP_ELEM) {
-			auto *bitmap = static_cast<iBitmapElement *>(element);
-			if (bitmap->fname != nullptr) {
-				widget.file = bitmap->fname;
-			}
-			widget.terrain = bitmap->terrainNum;
-			widget.level = bitmap->null_level;
-			widget.bmp_level = bitmap->bmp_null_level;
-		}
-		if (widget.file.empty()) {
-			if (error != nullptr) {
-				*error = "escave object has no bitmap: " + widget.legacy_object;
-			}
-			return false;
-		}
-		hydrated = true;
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "escave layout has no legacy objects";
-		}
-		return false;
-	}
-	return true;
-}
-
 void LayoutUiRenderer::QuantEscave() {
 	if (!EscaveActive()) {
 		return;
@@ -1473,7 +1424,7 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 		return false;
 	}
 	const script::UiWidgetModel *hit = HitTest(x, y);
-	if (hit == nullptr || hit->kind != "image" || hit->legacy_object.empty()) {
+	if (hit == nullptr || hit->kind != "image") {
 		// Matrix/item interactions and empty space stay with ActInt.
 		return false;
 	}
@@ -2042,7 +1993,7 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (escave_mode_) {
-		if (widget != nullptr && widget->kind == "image" && !widget->legacy_object.empty()) {
+		if (widget != nullptr && widget->kind == "image") {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
 			iMouseX = logical_x;
 			iMouseY = logical_y;
@@ -2115,7 +2066,7 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (widget == nullptr) {
 		return;
 	}
-	if (escave_mode_ && widget->kind == "image" && !widget->legacy_object.empty()) {
+	if (escave_mode_ && widget->kind == "image") {
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
 		ActivateAction(widget->action, script::UiActionPayload{}, false);

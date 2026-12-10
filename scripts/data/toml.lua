@@ -143,6 +143,45 @@ local function require_table(parent, key, line)
 	return value
 end
 
+-- Standard TOML allows dotted array-of-tables names such as
+-- `[[widgets.variants]]`. Resolve every parent segment, descending into the
+-- last entry of an existing array-of-tables, then append to the final array.
+local function table_array(root, name, line)
+	local segments = {}
+	for segment in name:gmatch("[^%.]+") do
+		segments[#segments + 1] = segment
+	end
+	if #segments == 0 then
+		error("empty TOML table array name", 3)
+	end
+	local current = root
+	for index = 1, #segments - 1 do
+		local key = segments[index]
+		local value = current[key]
+		if value == nil then
+			value = {}
+			current[key] = value
+		elseif type(value) ~= "table" then
+			error("TOML key '" .. key .. "' is not a table in line: " .. line, 4)
+		end
+		if #value > 0 and type(value[#value]) == "table" then
+			value = value[#value]
+		end
+		current = value
+	end
+	local key = segments[#segments]
+	local list = current[key]
+	if list == nil then
+		list = {}
+		current[key] = list
+	elseif type(list) ~= "table" then
+		error("TOML key '" .. key .. "' is not a table in line: " .. line, 4)
+	end
+	local entry = {}
+	list[#list + 1] = entry
+	return entry
+end
+
 function toml.parse(text)
 	assert(type(text) == "string", "TOML text must be a string")
 	local root = {}
@@ -158,10 +197,7 @@ function toml.parse(text)
 				if name == "" then
 					error("empty TOML table array name", 3)
 				end
-				local list = require_table(root, name, line)
-				local entry = {}
-				list[#list + 1] = entry
-				current = entry
+				current = table_array(root, name, line)
 				current_name = name
 			else
 				local section_name = line:match("^%[(.-)%]$")

@@ -1,6 +1,5 @@
--- Live escave chrome: six original bitmap buttons, named actions and hit
--- boxes. Geometry/art are hydrated from the location screen at runtime; the
--- layout keeps the l0 fallbacks so the model is still self-contained.
+-- Live escave chrome: six source-first bitmap buttons with l0..l6 variants and
+-- named actions. The native iscreen object still runs the button events.
 vangers.require("data/toml")
 vangers.require("ui/layout")
 vangers.require("ui/screen")
@@ -15,12 +14,12 @@ local function allowed_actions()
 end
 
 local expected = {
-	{ id = "save", action = "save", object = "Button00" },
-	{ id = "leave", action = "leave", object = "Button01" },
-	{ id = "next_phrase", action = "next_phrase", object = "Button02" },
-	{ id = "quests", action = "quests", object = "Button03" },
-	{ id = "shop", action = "shop", object = "Button04" },
-	{ id = "ask", action = "ask", object = "Button05" },
+	{ id = "save", action = "save" },
+	{ id = "leave", action = "leave" },
+	{ id = "next_phrase", action = "next_phrase" },
+	{ id = "quests", action = "quests" },
+	{ id = "shop", action = "shop" },
+	{ id = "ask", action = "ask" },
 }
 
 test("escave chrome layout maps every location button", function()
@@ -34,10 +33,25 @@ test("escave chrome layout maps every location button", function()
 		expect_equal(widget.id, entry.id)
 		expect_equal(widget.kind, "image")
 		expect_equal(widget.action, entry.action)
-		expect_equal(widget.legacy_object, entry.object)
 		expect_true(widget.focusable == false, entry.id .. " is not focusable")
 		expect_true(widget.file ~= nil and #widget.file > 0, entry.id .. " has art")
+		expect_equal(#widget.variants, 7)
 	end
+end)
+
+test("escave chrome variants keep the location-specific geometry", function()
+	local model = assert(vangers.ui.layout.load("ui/layouts/escave_chrome", allowed_actions()))
+	local save = vangers.ui.layout.find(model, "save")
+	expect_equal(save.variants[1].location, 0)
+	expect_equal(save.variants[2].location, 1)
+	expect_equal(save.variants[2].x, 37)
+	expect_equal(save.variants[2].y, 383)
+	expect_equal(save.variants[2].w, 58)
+	expect_equal(save.variants[2].h, 57)
+	expect_equal(save.variants[2].file, "resource/iscreen/ldata/l1/buttons/bt00.bmp")
+	expect_equal(save.variants[7].location, 6)
+	expect_equal(save.variants[7].x, 161)
+	expect_equal(save.variants[7].y, 439)
 end)
 
 test("escave chrome hit boxes keep the original button geometry", function()

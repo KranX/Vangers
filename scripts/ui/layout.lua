@@ -146,6 +146,38 @@ function layout.validate(screen, allowed_actions)
 			if (widget.kind == "text" or widget.kind == "image") then
 				check_string(widget.file, label .. ".file")
 			end
+			if widget.variants ~= nil then
+				if type(widget.variants) ~= "table" then
+					fail(label .. ".variants must be an array")
+				end
+				local seen_locations = {}
+				for variant_index, variant in ipairs(widget.variants) do
+					local vlabel = label .. ".variants[" .. variant_index .. "]"
+					if type(variant) ~= "table" then
+						fail(vlabel .. " must be a table")
+					end
+					check_integer(variant.location, vlabel .. ".location", 0, 63)
+					if seen_locations[variant.location] ~= nil then
+						fail("duplicate location variant: " .. variant.location)
+					end
+					seen_locations[variant.location] = true
+					check_integer(variant.x, vlabel .. ".x", 0, screen.width)
+					check_integer(variant.y, vlabel .. ".y", 0, screen.height)
+					check_integer(variant.w, vlabel .. ".w", 1, screen.width)
+					check_integer(variant.h, vlabel .. ".h", 1, screen.height)
+					if variant.x + variant.w > screen.width or
+						variant.y + variant.h > screen.height then
+						fail(vlabel .. " falls outside the screen bounds")
+					end
+					check_string(variant.file, vlabel .. ".file")
+					if variant.level ~= nil then
+						check_integer(variant.level, vlabel .. ".level", 0, 255)
+					end
+					if variant.bmp_level ~= nil then
+						check_integer(variant.bmp_level, vlabel .. ".bmp_level", 0, 255)
+					end
+				end
+			end
 			if widget.legacy_object ~= nil then
 				check_string(widget.legacy_object, label .. ".legacy_object")
 			end

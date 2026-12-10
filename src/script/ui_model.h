@@ -9,6 +9,21 @@
 
 namespace vangers::script {
 
+// One per-location override for a widget whose source geometry/art depends on
+// the active escave. The live escave screen keeps its native iScreen objects,
+// so the C++ renderer uses the variant only for drawing and hit boxes; the
+// native object still runs the button events.
+struct UiWidgetVariant {
+	int location = 0;
+	int x = 0;
+	int y = 0;
+	int w = 0;
+	int h = 0;
+	int level = -1;
+	int bmp_level = -1;
+	std::string file;
+};
+
 struct UiWidgetModel {
 	std::string id;
 	std::string kind;
@@ -35,6 +50,10 @@ struct UiWidgetModel {
 	// localized text file or a raw indexed BMP path; `bmp_level` is the bitmap
 	// null level added to every non-zero pixel.
 	std::string file;
+	// Per-location overrides for native screens whose geometry/art changes
+	// with the location (for example the l0..l6 escave chrome). A widget with
+	// variants but no match for the active location is hidden.
+	std::vector<UiWidgetVariant> variants;
 	// In-game screens keep their original iscreen object while the chrome is
 	// being migrated: the layout names the object, C++ copies its dynamic
 	// geometry/bitmap so the live ESCAVE entry uses the location-specific art.
@@ -159,6 +178,12 @@ bool LoadUiScreen(
 	UiScreenModel *screen,
 	std::string *error = nullptr
 );
+
+// Applies the per-location variants of an already loaded screen. Widgets that
+// carry variants but no entry for `location` become hidden, so location-only
+// buttons (for example the shop's mechos sign) disappear exactly like the
+// original screen.
+void ApplyUiWidgetVariants(UiScreenModel *screen, int location);
 
 // Calls `vangers.ui.renderer.set_language(code)` and invalidates the resolved
 // screen models so the next screen load picks up the new catalog.

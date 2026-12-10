@@ -1,5 +1,5 @@
--- Live escave shop chrome: ten absolute-canvas bitmap buttons on the
--- 800-offset shop page. Item/matrix/AVI contents remain ActInt.
+-- Live escave shop chrome: ten source-first bitmap buttons with l0..l6
+-- variants on the 800-offset shop page. Item/matrix/AVI contents remain ActInt.
 vangers.require("data/toml")
 vangers.require("ui/layout")
 vangers.require("ui/screen")
@@ -14,16 +14,16 @@ local function allowed_actions()
 end
 
 local expected = {
-	{ id = "weapons", action = "weapons", object = "Button06", x = 886 },
-	{ id = "mechos", action = "mechos", object = "Button07", x = 974 },
-	{ id = "items", action = "items", object = "Button08", x = 1087 },
-	{ id = "leave", action = "leave", object = "Button09", x = 860 },
-	{ id = "prev", action = "prev", object = "Button10", x = 934 },
-	{ id = "menu", action = "menu", object = "Button11", x = 1004 },
-	{ id = "next", action = "next", object = "Button12", x = 1066 },
-	{ id = "cancel", action = "cancel", object = "Button13", x = 911 },
-	{ id = "auto", action = "auto", object = "Button14", x = 1022 },
-	{ id = "buy", action = "buy", object = "Button15", x = 1132 },
+	{ id = "weapons", action = "weapons", x = 886 },
+	{ id = "mechos", action = "mechos", x = 974 },
+	{ id = "items", action = "items", x = 1087 },
+	{ id = "leave", action = "leave", x = 860 },
+	{ id = "prev", action = "prev", x = 934 },
+	{ id = "menu", action = "menu", x = 1004 },
+	{ id = "next", action = "next", x = 1066 },
+	{ id = "cancel", action = "cancel", x = 911 },
+	{ id = "auto", action = "auto", x = 1022 },
+	{ id = "buy", action = "buy", x = 1132 },
 }
 
 test("escave shop chrome maps every shop button", function()
@@ -40,11 +40,37 @@ test("escave shop chrome maps every shop button", function()
 		expect_equal(widget.id, entry.id)
 		expect_equal(widget.kind, "image")
 		expect_equal(widget.action, entry.action)
-		expect_equal(widget.legacy_object, entry.object)
 		expect_equal(widget.x, entry.x)
 		expect_true(widget.focusable == false, entry.id .. " is not focusable")
 		expect_true(widget.file ~= nil and #widget.file > 0, entry.id .. " has art")
 	end
+end)
+
+test("escave shop chrome variants follow the location buttons", function()
+	local model = assert(vangers.ui.layout.load(
+		"ui/layouts/escave_shop_chrome",
+		allowed_actions()
+	))
+	local weapons = vangers.ui.layout.find(model, "weapons")
+	expect_equal(#weapons.variants, 7)
+	expect_equal(weapons.variants[2].location, 1)
+	expect_equal(weapons.variants[2].x, 886)
+	expect_equal(weapons.variants[2].y, 47)
+	expect_equal(weapons.variants[2].w, 74)
+	expect_equal(weapons.variants[2].h, 75)
+
+	-- The mechos sign exists only in l0/l2/l5; the other locations have no
+	-- object at all, so the renderer hides the widget when no variant matches.
+	local mechos = vangers.ui.layout.find(model, "mechos")
+	expect_equal(#mechos.variants, 3)
+	expect_equal(mechos.variants[1].location, 0)
+	expect_equal(mechos.variants[2].location, 2)
+	expect_equal(mechos.variants[2].x, 975)
+	expect_equal(mechos.variants[3].location, 5)
+	expect_equal(mechos.variants[3].x, 974)
+
+	local cancel = vangers.ui.layout.find(model, "cancel")
+	expect_equal(cancel.variants[3].x, 911)
 end)
 
 test("escave shop chrome hit boxes use the absolute 800-offset canvas", function()

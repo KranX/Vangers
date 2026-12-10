@@ -47,6 +47,11 @@ class LayoutUiRenderer {
 	// The legacy buttons keep their event/animation code; the layout owns the
 	// structure, named actions and hit boxes.
 	bool StartEscave(std::string_view screen_name, std::string *error = nullptr);
+	// Selects the escave location (0..6) whose geometry/art variants the next
+	// StartEscave applies. Called with the live `curLocData->ID`.
+	void SetLocation(int location) noexcept {
+		location_ = location;
+	}
 	// Starts the ActInt pause overlay through the `pause` layout. The native
 	// ACS objects keep drawing; the layout owns hit boxes and named actions.
 	bool StartPause(std::string *error = nullptr);
@@ -166,7 +171,6 @@ class LayoutUiRenderer {
 	struct LegacyWidgetState;
 
 	bool LoadScreen(std::string_view name, std::string *error);
-	bool HydrateEscaveWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
 	void LoadSliders();
 	void BuildLegacyWidgets();
@@ -266,6 +270,7 @@ class LayoutUiRenderer {
 	bool escave_mode_ = false;
 	iScreen *escave_screen_ = nullptr;
 	int escave_offset_ = 0;
+	int location_ = 0;
 	bool pause_mode_ = false;
 	aciScreen *pause_screen_ = nullptr;
 	aciScreen *pause_previous_screen_ = nullptr;

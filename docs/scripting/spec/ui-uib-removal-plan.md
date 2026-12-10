@@ -46,8 +46,7 @@ The repository still contains eight compiled resources:
 referenced by the layouts and native widgets. Those assets are not the target
 of this plan; only the `.uib` container and the native widget graph are.
 
-Screens already driven by layouts (but still binding native widgets through
-`legacy_*`):
+Screens already driven by layouts (native widgets still draw or run events):
 
 - main menu, options, graphics, sound, controls;
 - credits and intro;
@@ -67,13 +66,19 @@ Remaining native-only screens:
 - tutorial;
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
 - main-menu global decorations (logo, bug objects);
-- parts of HUD/InfoPanel drawing that layouts only hydrate.
+- parts of HUD/InfoPanel drawing that layouts only check or delegate.
 
 Current layout bindings that must reach zero:
 
 | Binding | Count |
 | --- | --- |
-| `legacy_object` | 17 |
+| `legacy_object` | 0 |
+
+The escave chrome and shop chrome reached zero through explicit
+`[[widgets.variants]]` for l0..l6: the layouts now carry the source geometry,
+bitmap paths and null levels, and `LayoutUiRenderer::SetLocation` applies the
+variant selected by `curLocData->ID`. The native iscreen objects still run the
+events, but no layout property is copied from them.
 
 `legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
 are built from source-first ACS content. `acs_runtime` is the temporary owner
@@ -169,9 +174,10 @@ into the game or shipped in runtime artifacts.
 
 Order by dependency and risk:
 
-1. `escave_chrome` / `escave_shop_chrome` `legacy_object` buttons: move the
-   location-specific geometry and bitmap paths into TOML and delete the native
-   object copies.
+1. `escave_chrome` / `escave_shop_chrome`: done through explicit
+   `[[widgets.variants]]`, `LayoutUiRenderer::SetLocation` and
+   `ApplyUiWidgetVariants`; the layouts carry the l0..l6 geometry/art and no
+   `legacy_object` remains.
 2. Pause screens (`ACS_PAUSE_SCREEN1/2`): done through the source-first
    `acs_input`/`acs_scroller` content and `BuildAcsScreen`; the pause `.uib`
    screens are no longer read. Save screens (`ACS_SAVE_SCREEN0..2`): done

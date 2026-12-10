@@ -382,6 +382,9 @@ void StartEscaveLayoutUI() {
 	}
 	const char *layout_name =
 		iScrDisp->curScr->ScreenOffs == 0 ? "escave_chrome" : "escave_shop_chrome";
+	if (aScrDisp != nullptr && aScrDisp->curLocData != nullptr) {
+		layout_ui->SetLocation(aScrDisp->curLocData->ID);
+	}
 	std::string error;
 	if (!layout_ui->StartEscave(layout_name, &error)) {
 		std::cerr << "escave layout disabled: " << error << '\n';

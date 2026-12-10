@@ -322,12 +322,27 @@ int main() {
 	UiScreenModel escave;
 	Check(StartUiScreen(engine, "escave_chrome", &escave, &error), "start escave chrome", error);
 	Check(escave.widgets.size() == 6, "escave chrome widget count");
+	const auto *save_button = Find(escave, "save");
+	if (save_button != nullptr) {
+		Check(save_button->kind == "image", "escave save kind", save_button->kind);
+		Check(save_button->action == "save", "escave save action", save_button->action);
+		Check(save_button->variants.size() == 7, "escave save variant count");
+		Check(save_button->x == 22 && save_button->y == 204, "escave save l0 geometry");
+	}
 	const auto *shop = Find(escave, "shop");
 	if (shop != nullptr) {
 		Check(shop->kind == "image", "escave shop kind", shop->kind);
 		Check(shop->action == "shop", "escave shop action", shop->action);
-		Check(shop->legacy_object == "Button04", "escave shop legacy object", shop->legacy_object);
-		Check(shop->x == 688 && shop->y == 400, "escave shop fallback geometry");
+		Check(shop->x == 688 && shop->y == 400, "escave shop l0 geometry");
+	}
+	ApplyUiWidgetVariants(&escave, 1);
+	if (save_button != nullptr) {
+		Check(save_button->x == 37 && save_button->y == 383, "escave save l1 geometry");
+		Check(
+			save_button->file.find("/l1/") != std::string::npos,
+			"escave save l1 art",
+			save_button->file
+		);
 	}
 	payload = UiActionPayload{};
 	Check(
@@ -346,8 +361,26 @@ int main() {
 	const auto *buy = Find(shop_chrome, "buy");
 	if (buy != nullptr) {
 		Check(buy->kind == "image", "escave buy kind", buy->kind);
-		Check(buy->legacy_object == "Button15", "escave buy legacy object", buy->legacy_object);
-		Check(buy->x == 1132 && buy->y == 496, "escave buy fallback geometry");
+		Check(buy->variants.size() == 7, "escave buy variant count");
+		Check(buy->x == 1132 && buy->y == 496, "escave buy l0 geometry");
+	}
+	const auto *mechos = Find(shop_chrome, "mechos");
+	if (mechos != nullptr) {
+		Check(mechos->variants.size() == 3, "escave mechos variant count");
+		Check(mechos->x == 974 && mechos->w == 92, "escave mechos l0 geometry");
+	}
+	ApplyUiWidgetVariants(&shop_chrome, 1);
+	if (mechos != nullptr) {
+		Check(!mechos->visible, "escave mechos hidden in l1");
+	}
+	ApplyUiWidgetVariants(&shop_chrome, 2);
+	if (mechos != nullptr) {
+		Check(mechos->visible, "escave mechos visible in l2");
+		Check(mechos->x == 975 && mechos->w == 91, "escave mechos l2 geometry");
+	}
+	ApplyUiWidgetVariants(&shop_chrome, 3);
+	if (mechos != nullptr) {
+		Check(!mechos->visible, "escave mechos hidden in l3");
 	}
 	payload = UiActionPayload{};
 	Check(

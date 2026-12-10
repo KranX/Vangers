@@ -55,17 +55,16 @@ Current inventory (2026-12-10):
 - 44 layout files in `scripts/ui/layouts`;
 - 43 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- 42 layouts already have no `legacy_*` bindings;
-- 2 layouts are transitional;
-- 17 `legacy_*` occurrences in total:
-  - 17 `legacy_object`.
+- all 44 layouts have no `legacy_*` bindings;
+- 0 transitional layouts;
+- 0 `legacy_*` occurrences.
 
-Transitional layouts:
-
-| Layout | Legacy bindings |
-| --- | --- |
-| `escave_shop_chrome.lua` | 10 |
-| `escave_chrome.lua` | 7 |
+The escave chrome and shop chrome are layout-owned through explicit
+`[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
+bitmap path and palette levels, `LayoutUiRenderer::SetLocation` selects the
+variant from `curLocData->ID`, and the native iScreen object still runs the
+button events. The shop's mechos sign has variants only for l0/l2/l5; the
+other locations omit the source object, so the widget is hidden.
 
 The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
@@ -146,7 +145,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`17` legacy bindings, `2` transitional screens, `4` legacy screens).
+  (`0` legacy bindings, `0` transitional screens, `4` legacy screens).
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`
