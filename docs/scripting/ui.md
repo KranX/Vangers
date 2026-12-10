@@ -270,6 +270,15 @@ Screens that are not ported yet are opened through the legacy objects:
 | --- | --- |
 | `multiplayer` | `Multiplayer screen` |
 
+The identification screens (`Identification screen` and
+`Identification screen2`) have a layout-owned row map in
+`scripts/ui/layouts/identification.lua`. The native iScreen still draws the
+title, name, color, password and OK/Back rows and runs the text input, color
+trigger and connect/back events; the layout owns the CFG rows
+(`110 + 40*n`), named actions and hit boxes and forwards the original click to
+the native object. `MainMenuRTO::Quant` starts it when either native screen is
+current, so returning to the Main Screen keeps the normal layout handoff.
+
 Multiplayer itself stays out of scope with the network work. The per-player
 results pages have layouts (`results_chrome`/`results_detail`),
 but their end-to-end behavior is verified only when a canonical network

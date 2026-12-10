@@ -52,12 +52,13 @@ its drawing and part of its behaviour.
 
 Current inventory (2026-12-10):
 
-- 44 layout files in `scripts/ui/layouts`;
-- 43 action modules in `scripts/ui/screens`;
+- 45 layout files in `scripts/ui/layouts`;
+- 44 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- all 44 layouts have no `legacy_*` bindings;
+- all 45 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
-- 0 `legacy_*` occurrences.
+- 0 `legacy_*` occurrences;
+- 2 legacy screens and 2 runtime screens in the ownership registry.
 
 The escave chrome and shop chrome are layout-owned through explicit
 `[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
@@ -65,6 +66,13 @@ bitmap path and palette levels, `LayoutUiRenderer::SetLocation` selects the
 variant from `curLocData->ID`, and the native iScreen object still runs the
 button events. The shop's mechos sign has variants only for l0/l2/l5; the
 other locations omit the source object, so the widget is hidden.
+
+The identification screens (both the single-player and multiplayer variants)
+use `ui/layouts/identification` as an interactive row map: the native iScreen
+still draws the title/name/color/password rows and runs the text input, color
+trigger and connect/back event lines, while the layout owns the CFG rows and
+named actions and forwards the original click to the native object. The layout
+starts from `MainMenuRTO::Quant` when either native screen is current.
 
 The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
@@ -78,15 +86,16 @@ object graph. `acs_runtime` is the temporary owner of the compiled ACS
 container until the native loader is switched off.
 
 Fully layout-owned today include main menu, options, graphics, sound,
-controls, credits, intro, load menu, escave, dialog, shop, parameters,
-settings, quests, results, both pause screens and the three save screens.
+controls, credits, intro, load menu, identification, escave, dialog, shop,
+parameters, settings, quests, results, both pause screens and the three save
+screens.
 
 Screens that still have no layout (legacy or native-only) include LAN/server,
-identification, `fncMenu` chrome and the main menu decorations. The ActInt
-tutorial prompt texts are already source-first through
-`ui/panels/tutorial_prompts` + the shared catalog; the compiled ActInt container
-remains runtime-owned for the other native overlays. These screens get new
-layout files; they must not get a second `content/<screen>.toml`.
+`fncMenu` chrome and the main menu decorations. The ActInt tutorial prompt texts
+are already source-first through `ui/panels/tutorial_prompts` + the shared
+catalog; the compiled ActInt container remains runtime-owned for the other
+native overlays. These screens get new layout files; they must not get a second
+`content/<screen>.toml`.
 
 That creates a real duplication risk:
 
@@ -148,7 +157,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`0` legacy bindings, `0` transitional screens, `3` legacy screens).
+  (`0` legacy bindings, `0` transitional screens, `2` legacy screens).
 - Done: the ActInt tutorial prompt texts come from
   `ui/panels/tutorial_prompts` and the shared text catalog when scripting is
   on; the compiled ActInt strings stay as the scripting-off fallback and the
@@ -444,7 +453,8 @@ Examples:
 
 1. ACS pause/save (smallest, already has live pause goldens).
 2. iScreen main menu, options, graphics, sound, controls.
-3. iScreen LAN/server/identification, credits, intro.
+3. iScreen LAN/server; the identification screens are already mapped through
+   `ui/layouts/identification`.
 4. ActInt parameters, HUD; the tutorial prompt texts are already migrated
    through `ui/panels/tutorial_prompts`.
 5. ActInt escave, shop, inventory, dialog.

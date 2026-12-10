@@ -363,9 +363,14 @@ std::unique_ptr<vangers::ui::LayoutUiRenderer> dialog_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> world_message_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> hud_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> results_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> identification_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
-	return layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y);
+	if (layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y)) {
+		return true;
+	}
+	return identification_layout_ui != nullptr &&
+		   identification_layout_ui->HandleLiveInput(code, x, y);
 }
 
 void StartEscaveLayoutUI() {
@@ -394,6 +399,21 @@ void StartEscaveLayoutUI() {
 void TickShopActIntLayoutUI();
 void TickDialogActIntLayoutUI();
 
+iScreen *CurrentIdentificationScreen() {
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return nullptr;
+	}
+	iScreen *first = (iScreen *)iScrDisp->get_object("Identification screen");
+	if (iScrDisp->curScr == first) {
+		return first;
+	}
+	iScreen *second = (iScreen *)iScrDisp->get_object("Identification screen2");
+	if (iScrDisp->curScr == second) {
+		return second;
+	}
+	return nullptr;
+}
+
 void TickEscaveLayoutUI() {
 	if (iPause) {
 		// The pause screen is an ActInt overlay; do not paint the layout over it.
@@ -406,6 +426,22 @@ void TickEscaveLayoutUI() {
 	}
 	if (layout_ui->EscaveActive()) {
 		layout_ui->QuantEscave();
+		return;
+	}
+	const bool identification = CurrentIdentificationScreen() != nullptr;
+	if (identification) {
+		// The native identification screen keeps drawing and running its text
+		// input; the layout only provides the interactive rows. Wait until the
+		// slide/event finishes before swapping in the layout.
+		if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+			return;
+		}
+		std::string error;
+		if (!layout_ui->StartEscave("identification", &error)) {
+			std::cerr << "identification layout disabled: " << error << '\n';
+		} else {
+			layout_ui->QuantEscave();
+		}
 		return;
 	}
 	StartEscaveLayoutUI();
@@ -571,6 +607,40 @@ void TickResultsLayoutUI() {
 	if (!results_layout_ui->StartResults(layout_name, &error)) {
 		std::cerr << "results layout disabled: " << error << '\n';
 	}
+}
+
+// Identification screen (network setup): the native iscreen keeps drawing and
+// running the text input/color/connect events; this renderer only supplies the
+// interactive rows and forwards clicks to the native objects.
+void TickIdentificationLayoutUI() {
+	if (!uvsLiveUiRendererEnabled()) {
+		if (identification_layout_ui && identification_layout_ui->EscaveActive()) {
+			identification_layout_ui->Stop();
+		}
+		return;
+	}
+	iScreen *current = CurrentIdentificationScreen();
+	if (identification_layout_ui == nullptr) {
+		identification_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (identification_layout_ui->EscaveActive()) {
+		identification_layout_ui->QuantEscave();
+		if (identification_layout_ui->EscaveActive()) {
+			return;
+		}
+	}
+	if (current == nullptr) {
+		return;
+	}
+	if (current->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	std::string error;
+	if (!identification_layout_ui->StartEscave("identification", &error)) {
+		std::cerr << "identification layout disabled: " << error << '\n';
+		return;
+	}
+	identification_layout_ui->QuantEscave();
 }
 
 // In-game ActInt inventory overlay: the layout owns the interactive widgets
@@ -1863,6 +1933,7 @@ int MainMenuRTO::Quant(void) {
 	MainMenuSoundQuant();
 #	ifdef VANGERS_SCRIPTING
 	TickResultsLayoutUI();
+	TickIdentificationLayoutUI();
 	if (layout_ui && layout_ui->Active() && results_layout_ui &&
 		results_layout_ui->ResultsActive()) {
 		// The results screen is current: the legacy iscreen draws and handles
@@ -1955,6 +2026,10 @@ void MainMenuRTO::Finit(void) {
 	if (results_layout_ui) {
 		results_layout_ui->Stop();
 		results_layout_ui.reset();
+	}
+	if (identification_layout_ui) {
+		identification_layout_ui->Stop();
+		identification_layout_ui.reset();
 	}
 #endif
 #ifdef ISCREEN

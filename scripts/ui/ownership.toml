@@ -297,9 +297,9 @@ legacy_resources = ["iscreen_en", "iscreen_ru"]
 
 [[screens]]
 id = "identification"
-owner = "legacy"
-layout = ""
-legacy_resources = ["iscreen_en", "iscreen_ru"]
+owner = "layout"
+layout = "ui/layouts/identification"
+legacy_resources = []
 
 [[screens]]
 id = "tutorial"
