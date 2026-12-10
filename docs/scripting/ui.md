@@ -412,6 +412,16 @@ native page drawing.
   fields in place before ActInt init; values, colors and value pointers stay
   runtime state. The `ui_hud` dump reports `indicator_source=source` and
   `indicator_parity=ok`.
+- `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` — generated static
+  `CounterPanel` fields for the inventory credits counter; produced by
+  `vangers_ui_content_ir --emit-lua counters` from the pinned
+  `main_l.inc`/`main_h.inc` sources. `scripts/tests/126_ui_actint_hud_counters.lua`
+  pins the list/id/type, per-resolution geometry, font, max length and IBS name.
+  `vangers::ui::LoadSourceActIntCounters`
+  (`src/ui/actint_counter_source.cpp`) compares and swaps only the static fields
+  in place before ActInt init; values, value pointers and the IBS object stay
+  runtime state. The `ui_inventory` dump reports `counter_source=source` and
+  `counter_parity=ok`.
 
 ## Live harness (TEST-13)
 

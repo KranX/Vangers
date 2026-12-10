@@ -225,6 +225,11 @@ oracle**, not a new runtime format.
   compared and swapped in place before ActInt init; values/colors/value pointers
   stay runtime state. `ui_hud` reports `indicator_source=source` plus
   `indicator_parity=ok`.
+- Done: the inventory credits counter is source-first. The generated
+  `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` static fields are
+  compared and swapped in place before ActInt init; values/value pointers and
+  the IBS object stay runtime state. `ui_inventory` reports
+  `counter_source=source` plus `counter_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

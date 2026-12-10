@@ -23,6 +23,7 @@
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
 #include "../ui/acs_source_screens.h"
+#include "../ui/actint_counter_source.h"
 #include "../ui/actint_indicator_source.h"
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_prm_source.h"
@@ -667,6 +668,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntIndicatorsParityReport() != "ok") {
 		std::cerr << "source ActInt indicators parity mismatch: "
 				  << vangers::ui::SourceActIntIndicatorsParityReport() << '\n';
+	}
+	std::string counter_error;
+	if (!vangers::ui::LoadSourceActIntCounters(russian, actintLowResFlag != 0, &counter_error)) {
+		// The compiled counter fields stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt counters disabled: " << counter_error << '\n';
+	} else if (vangers::ui::SourceActIntCountersParityReport() != "ok") {
+		std::cerr << "source ActInt counters parity mismatch: "
+				  << vangers::ui::SourceActIntCountersParityReport() << '\n';
 	}
 	std::string ml_error;
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {

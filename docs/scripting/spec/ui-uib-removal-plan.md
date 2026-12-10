@@ -80,8 +80,8 @@ Remaining native-only screens:
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the source construction of the remaining HUD objects (`invItem`/`invMatrix`,
-  InfoPanel and counter) and the map tables.
+  the source construction of the remaining HUD objects (`invItem`/`invMatrix`
+  and InfoPanel) and the map tables.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -109,6 +109,12 @@ Remaining native-only screens:
   pointers stay runtime state. `ui_hud` records `indicator_source=source` and
   `indicator_parity=ok`; the compiled indicator fields stay as the fallback
   until Phase 5.
+- The inventory credits counter is source-first: the generated
+  `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` static
+  `CounterPanel` fields are compared and swapped in place before ActInt init;
+  values, value pointers and the IBS object stay runtime state. `ui_inventory`
+  records `counter_source=source` and `counter_parity=ok`; the compiled counter
+  fields stay as the fallback until Phase 5.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

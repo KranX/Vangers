@@ -62,6 +62,7 @@ int RunUiContentIr(int argc, char **argv);
 #endif
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
+#	include "ui/actint_counter_source.h"
 #	include "ui/actint_indicator_source.h"
 #	include "ui/actint_menu_source.h"
 #	include "ui/actint_prm_source.h"
@@ -1195,6 +1196,9 @@ void InventoryTestWrite(const char *suffix) {
 	stream << "layout="
 		   << (layout_ui != nullptr && layout_ui->InventoryActive() ? "active" : "inactive")
 		   << '\n';
+	stream << "counter_source=" << (vangers::ui::SourceActIntCountersActive() ? "source" : "native")
+		   << '\n';
+	stream << "counter_parity=" << vangers::ui::SourceActIntCountersParityReport() << '\n';
 	DumpInventoryButtons(stream, "int_button", aScrDisp->intButtons);
 	DumpInventoryButtons(stream, "inv_button", aScrDisp->invButtons);
 	DumpInventoryButtons(stream, "inf_button", aScrDisp->infButtons);
