@@ -142,6 +142,18 @@ oracle**, not a new runtime format.
 - Ownership, deduplication and legacy budgets are enforced by tests, not by
   convention.
 
+## Implementation status
+
+- Done: `scripts/ui/content.toml` and the artifact checks.
+- Done: `scripts/ui/ownership.toml` with one record per logical screen
+  (`layout`, `transitional`, `legacy`, `panel`, `flow`).
+- Done: `scripts/ui/legacy_budget.toml` with the current maxima
+  (`192` legacy bindings, `10` transitional screens, `5` legacy screens).
+- Done: `ui_screen_ownership`, `ui_legacy_budget` and
+  `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
+- Next: pin the ActInt baseline, add `--emit-ir`, then convert ACS
+  pause/save and the already-migrated iScreen screens as patches.
+
 ## Baseline: known-good sources and parser
 
 The current `9f37f69d^` tree is already proven for iScreen and ACS: the

@@ -216,6 +216,22 @@ TARGET_LINK_LIBRARIES(ui_content_manifest_test PRIVATE
 
 ADD_TEST(NAME ui_content_manifest COMMAND ui_content_manifest_test)
 
+ADD_EXECUTABLE(ui_content_guard_test
+	ui_content_guard_test.cpp
+)
+
+TARGET_COMPILE_DEFINITIONS(ui_content_guard_test PRIVATE
+	TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+)
+
+TARGET_LINK_LIBRARIES(ui_content_guard_test PRIVATE
+	toml11::toml11
+)
+
+ADD_TEST(NAME ui_screen_ownership COMMAND ui_content_guard_test ownership)
+ADD_TEST(NAME ui_legacy_budget COMMAND ui_content_guard_test budget)
+ADD_TEST(NAME ui_no_duplicate_definitions COMMAND ui_content_guard_test duplicates)
+
 ADD_EXECUTABLE(text_encoding_test
 	text_encoding_test.cpp
 )

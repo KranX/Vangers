@@ -1,0 +1,306 @@
+# Single-owner registry for the logical UI screens.
+#
+# owner = "layout"       fully described by scripts/ui/layouts/<layout>.lua
+# owner = "transitional" layout exists but still uses legacy_* bindings
+# owner = "legacy"       only the native .uib object exists
+# owner = "panel"        a sub-layout loaded by another screen
+# owner = "flow"         a flow state without its own UI content
+#
+# `ui_screen_ownership` validates this file. `ui_legacy_budget` validates the
+# legacy_* counts. A screen must never be described by both a layout and a
+# generated content file.
+version = 1
+
+[[screens]]
+id = "main_menu"
+owner = "layout"
+layout = "ui/layouts/main_menu"
+legacy_resources = []
+
+[[screens]]
+id = "load_menu"
+owner = "layout"
+layout = "ui/layouts/load_menu"
+legacy_resources = []
+
+[[screens]]
+id = "options"
+owner = "layout"
+layout = "ui/layouts/options"
+legacy_resources = []
+
+[[screens]]
+id = "graphics"
+owner = "layout"
+layout = "ui/layouts/graphics"
+legacy_resources = []
+
+[[screens]]
+id = "sound"
+owner = "layout"
+layout = "ui/layouts/sound"
+legacy_resources = []
+
+[[screens]]
+id = "controls"
+owner = "layout"
+layout = "ui/layouts/controls"
+legacy_resources = []
+
+[[screens]]
+id = "controls_movement"
+owner = "layout"
+layout = "ui/layouts/controls_movement"
+legacy_resources = []
+
+[[screens]]
+id = "controls_utility"
+owner = "layout"
+layout = "ui/layouts/controls_utility"
+legacy_resources = []
+
+[[screens]]
+id = "controls_combat"
+owner = "layout"
+layout = "ui/layouts/controls_combat"
+legacy_resources = []
+
+[[screens]]
+id = "controls_camera"
+owner = "layout"
+layout = "ui/layouts/controls_camera"
+legacy_resources = []
+
+[[screens]]
+id = "controls_misc"
+owner = "layout"
+layout = "ui/layouts/controls_misc"
+legacy_resources = []
+
+[[screens]]
+id = "credits"
+owner = "layout"
+layout = "ui/layouts/credits"
+legacy_resources = []
+
+[[screens]]
+id = "credits0"
+owner = "layout"
+layout = "ui/layouts/credits0"
+legacy_resources = []
+
+[[screens]]
+id = "credits1"
+owner = "layout"
+layout = "ui/layouts/credits1"
+legacy_resources = []
+
+[[screens]]
+id = "credits2"
+owner = "layout"
+layout = "ui/layouts/credits2"
+legacy_resources = []
+
+[[screens]]
+id = "credits3"
+owner = "layout"
+layout = "ui/layouts/credits3"
+legacy_resources = []
+
+[[screens]]
+id = "credits4"
+owner = "layout"
+layout = "ui/layouts/credits4"
+legacy_resources = []
+
+[[screens]]
+id = "credits5"
+owner = "layout"
+layout = "ui/layouts/credits5"
+legacy_resources = []
+
+[[screens]]
+id = "credits6"
+owner = "layout"
+layout = "ui/layouts/credits6"
+legacy_resources = []
+
+[[screens]]
+id = "credits7"
+owner = "layout"
+layout = "ui/layouts/credits7"
+legacy_resources = []
+
+[[screens]]
+id = "credits8"
+owner = "layout"
+layout = "ui/layouts/credits8"
+legacy_resources = []
+
+[[screens]]
+id = "intro"
+owner = "layout"
+layout = "ui/layouts/intro"
+legacy_resources = []
+
+[[screens]]
+id = "settings"
+owner = "layout"
+layout = "ui/layouts/settings"
+legacy_resources = []
+
+[[screens]]
+id = "escave"
+owner = "layout"
+layout = "ui/layouts/escave"
+legacy_resources = []
+
+[[screens]]
+id = "escave_chrome"
+owner = "transitional"
+layout = "ui/layouts/escave_chrome"
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "escave_shop_chrome"
+owner = "transitional"
+layout = "ui/layouts/escave_shop_chrome"
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "pause"
+owner = "transitional"
+layout = "ui/layouts/pause"
+legacy_resources = ["acs_en", "acs_ru"]
+
+[[screens]]
+id = "shop"
+owner = "layout"
+layout = "ui/layouts/shop"
+legacy_resources = []
+
+[[screens]]
+id = "shop_actint"
+owner = "transitional"
+layout = "ui/layouts/shop_actint"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "inventory"
+owner = "transitional"
+layout = "ui/layouts/inventory"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "parameters"
+owner = "layout"
+layout = "ui/layouts/parameters"
+legacy_resources = []
+
+[[screens]]
+id = "parameters_panel"
+owner = "panel"
+layout = "ui/layouts/parameters_panel"
+legacy_resources = []
+
+[[screens]]
+id = "dialog"
+owner = "layout"
+layout = "ui/layouts/dialog"
+legacy_resources = []
+
+[[screens]]
+id = "dialog_actint"
+owner = "transitional"
+layout = "ui/layouts/dialog_actint"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "world_message"
+owner = "transitional"
+layout = "ui/layouts/world_message"
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "hud"
+owner = "transitional"
+layout = "ui/layouts/hud"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "results"
+owner = "layout"
+layout = "ui/layouts/results"
+legacy_resources = []
+
+[[screens]]
+id = "results_chrome"
+owner = "transitional"
+layout = "ui/layouts/results_chrome"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "results_detail"
+owner = "transitional"
+layout = "ui/layouts/results_detail"
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "quests"
+owner = "layout"
+layout = "ui/layouts/quests"
+legacy_resources = []
+
+[[screens]]
+id = "new_game"
+owner = "flow"
+layout = ""
+legacy_resources = []
+
+[[screens]]
+id = "game"
+owner = "flow"
+layout = ""
+legacy_resources = []
+
+[[screens]]
+id = "death"
+owner = "flow"
+layout = ""
+legacy_resources = []
+
+[[screens]]
+id = "quit"
+owner = "flow"
+layout = ""
+legacy_resources = []
+
+[[screens]]
+id = "lan"
+owner = "legacy"
+layout = ""
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "server"
+owner = "legacy"
+layout = ""
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "identification"
+owner = "legacy"
+layout = ""
+legacy_resources = ["iscreen_en", "iscreen_ru"]
+
+[[screens]]
+id = "tutorial"
+owner = "legacy"
+layout = ""
+legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+
+[[screens]]
+id = "save"
+owner = "legacy"
+layout = ""
+legacy_resources = ["acs_en", "acs_ru"]

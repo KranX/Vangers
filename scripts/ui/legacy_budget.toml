@@ -1,0 +1,9 @@
+# Legacy migration budget. The values must only decrease.
+#
+# `ui_legacy_budget` counts `legacy_*` occurrences in scripts/ui/layouts and
+# the number of screens with owner = "transitional" in scripts/ui/ownership.toml.
+version = 1
+
+max_legacy_bindings = 192
+max_transitional_screens = 10
+max_legacy_screens = 5
