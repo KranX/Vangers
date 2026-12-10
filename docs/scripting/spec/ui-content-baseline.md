@@ -13,7 +13,7 @@ conversion plan.
 | --- | --- | --- | --- | --- |
 | iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_iscreen_compiler` | `oftr.scr`/`oftr2.scr` byte-identical to `oftr.uib`/`oftr2.uib` |
 | ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_iscreen_compiler` + `--compile-acs` | `acs_low.scr`/`acs_low2.scr` byte-identical to `acs_low.uib`/`acs_low2.uib` |
-| ActInt | candidate `20572143` | parser before `3cf449e9` | `vangers_iscreen_compiler` + `--compile-actint` | to verify against all four ActInt `.uib` token streams |
+| ActInt | no matching source found yet | `9f37f69d^` parser plus a dev-only quote-aware preprocess | `vangers_iscreen_compiler` + `--compile-actint` | lengths match, bytes differ; see the mismatch section below |
 
 Verified file hashes:
 
@@ -36,6 +36,35 @@ ActInt resources are not yet reproduced from the current sources:
 The historical `data/actint/aci_low.scb` at `9f37f69d^` is 8 851 bytes and does
 not match the current `.uib` data; it cannot be used as the ActInt baseline.
 
+## ActInt source mismatch (2026-12-10)
+
+The current ActInt sources compile only after a dev-only preprocess that keeps
+quoted strings in one token: `items.inc` contains CP866 prompt strings wrapped
+across source lines. With that fix all four ActInt scripts compile, but the
+token stream still does not match the current `.uib`:
+
+- `mode_key`: the source has `VK_F1 = 0x3A`; the `.uib` payload has `0x70`;
+- paths: the source has `resource/actint/640x480/...`; the `.uib` payload has
+  `RESOURCE\ACTINT\640X480\...` (upper case, backslashes);
+- multi-line strings: the `.uib` payload preserves the original `CRLF` inside
+  the string; the current parser splits the line.
+
+The payload lengths match for all four files, but the bytes differ. This means
+the current `.inc` files are not the exact source of the ActInt `.uib`. The
+`.uib` is most likely the original game binary data, or it was produced by a
+different toolchain that normalised paths and key codes.
+
+Consequences:
+
+- iScreen and ACS remain source-first: their compiler output is byte-identical.
+- ActInt `.uib` is the runtime authority until the original source/toolchain is
+  found. Do not claim ActInt parity or delete those resources yet.
+- The conversion must reconcile the `.inc` object graph with the `.uib`
+  differences (key codes, path normalisation, CRLF in strings), or keep ActInt
+  on the legacy path longer.
+- The dev compiler must preserve `CRLF` inside quoted strings. Replacing line
+  breaks with spaces changes the payload and is not acceptable.
+
 ## Environment rules
 
 - Reproduce the original line endings and encoding. Do not normalise files
@@ -48,15 +77,20 @@ not match the current `.uib` data; it cannot be used as the ActInt baseline.
 
 ## ActInt verification procedure
 
-1. Check out the candidate source revision and the parser before
-   `3cf449e9` in a dev worktree.
-2. Build `vangers_iscreen_compiler` and compile all four ActInt scripts.
-3. Decompress `aci_low.uib` and compare the token stream with the compiler
-   output; compare the other three directly.
-4. If they differ, bisect `20572143..9f37f69d^` over commits touching
-   `data/actint/**` and `src/actint/{ascript,sscript}.cpp`.
+1. Check out `9f37f69d^` and build the compiler with the post-`3cf449e9`
+   parser. The pre-fix parser is CRLF-only and cannot handle the mixed
+   LF/CRLF include tree.
+2. Add a dev-only quote-aware preprocess that keeps a quoted string in one
+   token and preserves embedded `CRLF`. Several `items.inc` strings span
+   source lines.
+3. Compile all four ActInt scripts and compare the payload with the `.uib`
+   data; decompress `aci_low.uib` with raw deflate first.
+4. If bytes differ, classify each diff as source data (key code, path, text)
+   or toolchain transform (path normalisation, line endings). Search the
+   original game data or an older source/toolchain for the matching values.
 5. Record the first matching source/parser pair here, including the compiler
-   command and SHA-256 of the outputs.
+   command and SHA-256 of the outputs. Until then, do not delete the ActInt
+   `.uib` resources.
 
 ## Post-baseline changes
 

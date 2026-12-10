@@ -158,9 +158,20 @@ oracle**, not a new runtime format.
 
 The current `9f37f69d^` tree is already proven for iScreen and ACS: the
 compiler reproduces `oftr.uib`, `oftr2.uib`, `acs_low.uib` and `acs_low2.uib`
-byte for byte. ActInt is not reproducible from the current tree: the parser
-changed in `3cf449e9` (line-ending handling) and the ActInt `.inc` sources were
-edited after the last generated `.scb`.
+byte for byte. ActInt is not reproducible from the current tree. The parser
+changed in `3cf449e9` (line-ending handling), `items.inc` contains multi-line
+CP866 strings that need a quote-aware preprocess, and even after compiling the
+ActInt payload differs from the `.uib`:
+
+- `mode_key` is `0x3A` in the source but `0x70` in the `.uib`;
+- paths are lower-case forward-slash in the source but upper-case
+  backslash in the `.uib`;
+- the `.uib` preserves `CRLF` inside multi-line strings.
+
+The current `.inc` files are therefore not the exact source of the ActInt
+`.uib`. The `.uib` is the runtime authority until the original source or
+toolchain is found. See
+[`ui-content-baseline.md`](ui-content-baseline.md#actint-source-mismatch-2026-12-10).
 
 The baseline must be pinned before conversion:
 
@@ -168,19 +179,21 @@ The baseline must be pinned before conversion:
 | --- | --- | --- | --- |
 | iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `oftr`/`oftr2` byte-identical to `.uib` (verified) |
 | ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `acs_low`/`acs_low2` byte-identical to `.uib` (verified) |
-| ActInt | `20572143` candidate | parser before `3cf449e9` | compile all four ActInt scripts, decompress `aci_low.uib`, compare token streams; if not equal, bisect `20572143..9f37f69d^` |
+| ActInt | no matching source found yet | `9f37f69d^` plus a dev-only quote-aware preprocess | payload lengths match, bytes differ; `.uib` remains the runtime authority |
 
 Rules:
 
 - Do not normalise line endings before compiling. Reproduce the original
   environment (CRLF/CP936/CP866 as applicable).
+- Keep quoted strings in one token and preserve embedded `CRLF`; replacing
+  line breaks with spaces changes the payload.
 - Pin the exact commits in `docs/scripting/spec/ui-content-baseline.md`:
   source SHA, parser SHA, compiler command, expected file hashes.
 - The compiler and parser are development tools only. They are not linked
   into the game or shipped in runtime artifacts.
-- If the ActInt baseline cannot be reproduced, use the last commit that
-  reproduces the current `.uib` token streams and record the delta. The
-  current `.uib` remains the parity oracle, not the content source.
+- Do not claim ActInt parity or delete ActInt `.uib` resources until the
+  payload matches. Reconcile the `.inc` object graph with the `.uib`
+  differences or keep ActInt on the legacy path longer.
 
 ### Post-freeze changes
 
