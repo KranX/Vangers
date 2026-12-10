@@ -271,11 +271,12 @@ void RunOwnership(const std::filesystem::path &scripts_dir) {
 		const bool is_layout = screen.owner == "layout";
 		const bool is_transitional = screen.owner == "transitional";
 		const bool is_legacy = screen.owner == "legacy";
+		const bool is_runtime = screen.owner == "runtime";
 		const bool is_panel = screen.owner == "panel";
 		const bool is_flow = screen.owner == "flow";
 		Check(
-			is_layout || is_transitional || is_legacy || is_panel || is_flow,
-			"screen owner must be layout, transitional, legacy, panel or flow",
+			is_layout || is_transitional || is_legacy || is_runtime || is_panel || is_flow,
+			"screen owner must be layout, transitional, legacy, runtime, panel or flow",
 			screen.id + ": " + screen.owner
 		);
 
@@ -319,7 +320,7 @@ void RunOwnership(const std::filesystem::path &scripts_dir) {
 		if (is_transitional) {
 			Check(screen.legacy_bindings > 0, "transitional screen must use legacy bindings", screen.id);
 		}
-		if (is_legacy || is_flow) {
+		if (is_legacy || is_runtime || is_flow) {
 			Check(screen.legacy_bindings == 0, "screen without layout must not load a layout", screen.id);
 		}
 

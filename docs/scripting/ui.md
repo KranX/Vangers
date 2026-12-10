@@ -402,6 +402,19 @@ Resume or Abort and writes the exit marker. The script compares the goldens;
 use `-UpdateGolden` to refresh them. `ui_escave_pause` and `ui_game_pause` run
 the initial/action comparisons and both exit paths.
 
+The save screens use the same source-first path:
+`tests/ui/run_save_harness.ps1` opens the escave and sets
+`VANGERS_UI_TEST_SAVE=1`; `ui/layouts/save` (`ACS_SAVE_SCREEN0`),
+`save_scr01` (`ACS_SAVE_SCREEN1`) and `save_scr02` (`ACS_SAVE_SCREEN2`) carry
+the title, eight slot fields and the OK/Cancel base objects with their frame
+sequences. `LayoutUiRenderer::StartSave`/`QuantSave` build the native objects,
+reuse `acsPrepareSlotName`/`PrepareInput` for slot names and typed text, and
+call the original `ACS_SAVE_GAME` handler on OK. The harness captures the
+initial frame and a named edit, then confirms or cancels: the save path must
+write `save01.dat` with the typed name, the cancel path must not. The native
+object dump matches the compiled screen; `VANGERS_UI_TEST_SAVE_NATIVE=1` keeps
+the native screen as the comparison oracle.
+
 The in-game inventory has its own live baseline:
 `tests/ui/run_inventory_harness.ps1` loads the same escave fixture,
 `VANGERS_UI_TEST_INVENTORY=1` leaves the escave, waits for the settled surface

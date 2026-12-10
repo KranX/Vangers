@@ -40,6 +40,29 @@ aciScreenResourceBMO *make_build_background(int id, int x, int y, int w, int h) 
 	return resource;
 }
 
+int resource_type_for_path(const std::string &path) {
+	const auto dot = path.find_last_of('.');
+	if (dot == std::string::npos) {
+		return ACS_BMO;
+	}
+	std::string extension = path.substr(dot);
+	for (char &ch : extension) {
+		if (ch >= 'A' && ch <= 'Z') {
+			ch = static_cast<char>(ch - 'A' + 'a');
+		}
+	}
+	if (extension == ".bmp") {
+		return ACS_BMP;
+	}
+	if (extension == ".bml") {
+		return ACS_BML;
+	}
+	if (extension == ".xbm") {
+		return ACS_XBM;
+	}
+	return ACS_BMO;
+}
+
 aciScreenResource *find_asset(
 	aciScreen *screen,
 	std::map<std::string, aciScreenResource *> &assets,
@@ -93,7 +116,7 @@ bool BuildAcsScreen(
 			built.get(),
 			assets,
 			model.acs_background,
-			ACS_BMO,
+			resource_type_for_path(model.acs_background),
 			&next_asset_id,
 			model.acs_background_id
 		);
@@ -231,7 +254,12 @@ bool BuildAcsScreen(
 			base->SizeX = widget.w;
 			base->SizeY = widget.h;
 			aciScreenResource *resource = find_asset(
-				built.get(), assets, widget.acs_resource, ACS_BMO, &next_asset_id
+				built.get(),
+				assets,
+				widget.acs_resource,
+				resource_type_for_path(widget.acs_resource),
+				&next_asset_id,
+				widget.acs_id
 			);
 			if (resource == nullptr) {
 				acsFreeObject(base);
@@ -246,6 +274,17 @@ bool BuildAcsScreen(
 		}
 
 		object->activeSeq = nullptr;
+		if (widget.kind == "acs_base" && widget.acs_sequence > 0) {
+			auto *sequence = new aciScreenFrameSequence;
+			sequence->ID = widget.acs_sequence;
+			sequence->ResourceID = object->ResID;
+			sequence->StartFrame = widget.acs_frame_start;
+			sequence->EndFrame = widget.acs_frame_end;
+			sequence->CurFrame =
+				widget.acs_frame_start >= 0 ? widget.acs_frame_start : 0;
+			sequence->FrameDelta = widget.acs_frame_delta;
+			object->AddSeq(sequence);
+		}
 		built->AddObject(object);
 	}
 

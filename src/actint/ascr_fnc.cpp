@@ -5397,6 +5397,9 @@ void acsDumpScreenState(const char *path) {
 			out << ",state=" << field->get_state() << ",string=";
 			if (field->string != nullptr)
 				out << field->string;
+			out << ",color0=" << field->Color0
+				<< ",color1=" << field->Color1
+				<< ",color2=" << field->Color2;
 		}
 		out << '\n';
 	}

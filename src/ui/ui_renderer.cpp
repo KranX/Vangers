@@ -38,6 +38,9 @@ extern actIntDispatcher *aScrDisp;
 extern int aciMouseFlagL;
 extern int aciMouseFlagR;
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
+void acsPrepareSlotName(int id, int slot_num);
+void acsPrepareSlotNameInput(int id, int slot_num);
+void acsBlinkInput();
 void iPutStr(
 	int x,
 	int y,
@@ -668,6 +671,123 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 	acsHandleExtEvent(ACS_INIT_MUSIC_VOLUME);
 
 	pause_mode_ = true;
+	active_ = true;
+	return true;
+}
+
+bool LayoutUiRenderer::StartSave(std::string *error) {
+	Stop();
+	script::LiveScriptSession *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		if (error != nullptr) {
+			*error = "live scripting session is not running";
+		}
+		return false;
+	}
+	if (acsScrD == nullptr) {
+		if (error != nullptr) {
+			*error = "ActInt save screen is not ready";
+		}
+		return false;
+	}
+	engine_ = &session->Engine();
+	const char *language = lang() == RUSSIAN ? "ru" : "en";
+	std::string language_error;
+	script::SelectUiLanguage(*engine_, language, &language_error);
+	LoadDynamicLabels();
+
+	const int save_screen_id = acsScrD->curScrID != 0
+		? acsScrD->curScrID
+		: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+	const char *layout_name = save_screen_id == 4
+		? "save_scr01"
+		: (save_screen_id == 5 ? "save_scr02" : "save");
+	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
+		engine_ = nullptr;
+		return false;
+	}
+	if (!BuildAcsScreen(screen_, &save_screen_, error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	}
+	if (aScrDisp != nullptr && (aScrDisp->flags & AS_ISCREEN) == 0) {
+		const int dx = (XGR_MAXX - 640) / 2;
+		const int dy = (XGR_MAXY - 480) / 2;
+		save_screen_->ChangeCoords(dx, dy);
+		for (auto *object = static_cast<aciScreenObject *>(save_screen_->objList->fPtr);
+			 object != nullptr;
+			 object = static_cast<aciScreenObject *>(object->next)) {
+			object->PosX += dx;
+			object->PosY += dy;
+		}
+	}
+	save_previous_screen_ = acsScrD->curScr;
+	acsScrD->curScr = save_screen_;
+	save_mode_ = true;
+
+	auto fail = [&](const std::string &message) {
+		if (error != nullptr) {
+			*error = message;
+		}
+		save_mode_ = false;
+		if (acsScrD != nullptr) {
+			if (acsScrD->activeInput != nullptr && acsScrD->curScr == save_screen_) {
+				acsScrD->CancelInput();
+			}
+			if (acsScrD->curScr == save_screen_) {
+				acsScrD->curScr = save_previous_screen_;
+			}
+		}
+		FreeAcsScreen(save_screen_);
+		save_screen_ = nullptr;
+		save_previous_screen_ = nullptr;
+		save_objects_.clear();
+		save_slots_.clear();
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	};
+
+	// Resolve -1 frame limits now that the built screen is the current one:
+	// aciScreenObject::prepare asks the dispatcher for the resource.
+	for (auto *object = static_cast<aciScreenObject *>(save_screen_->objList->fPtr);
+		 object != nullptr;
+		 object = static_cast<aciScreenObject *>(object->next)) {
+		object->init();
+		object->prepare();
+	}
+
+	save_objects_.clear();
+	save_slots_.clear();
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (!IsAcsWidget(widget)) {
+			continue;
+		}
+		aciScreenObject *object = save_screen_->GetObject(widget.acs_id);
+		if (object == nullptr) {
+			return fail("save ACS object not found: " + std::to_string(widget.acs_id));
+		}
+		widget.x = object->PosX;
+		widget.y = object->PosY;
+		widget.w = object->SizeX;
+		widget.h = object->SizeY;
+		save_objects_[widget.id] = object;
+		if (widget.acs_slot >= 0) {
+			save_slots_[widget.acs_slot] = object;
+		}
+	}
+	if (save_objects_.empty()) {
+		return fail("save layout has no ACS objects");
+	}
+
+	// Startup events of the original screen load each slot name from
+	// savegame/saveNN.dat; the first quant then starts editing slot 0.
+	for (int slot = 0; slot < ACS_NUM_SLOTS; ++slot) {
+		acsPrepareSlotName(ACS_SAVE_SLOT0 + slot, slot);
+	}
+	BeginSaveSlot(0);
+	save_capture_pending_ = true;
 	active_ = true;
 	return true;
 }
@@ -1556,6 +1676,196 @@ void LayoutUiRenderer::ActivatePauseScroller(
 	ActivateAction(widget.action, payload, false);
 }
 
+bool LayoutUiRenderer::QuantSave(std::string *command) {
+	if (!save_mode_ || save_screen_ == nullptr) {
+		return false;
+	}
+	acsBlinkInput();
+	PollSaveInput();
+	if (!save_command_.empty()) {
+		if (command != nullptr) {
+			*command = save_command_;
+		}
+		save_command_.clear();
+		return true;
+	}
+	DrawSave();
+	return false;
+}
+
+void LayoutUiRenderer::DrawSave() {
+	if (save_screen_ == nullptr) {
+		return;
+	}
+	if (save_screen_->backRes != nullptr) {
+		save_screen_->backRes->redraw(-1, -1, 0, XGR_HIDDEN_FON);
+	}
+	if (save_capture_pending_) {
+		for (auto *resource = static_cast<aciScreenResource *>(save_screen_->resources->fPtr);
+			 resource != nullptr;
+			 resource = static_cast<aciScreenResource *>(resource->next)) {
+			if ((resource->flags & ACS_BUILD_RESOURCE) != 0) {
+				resource->free();
+				resource->load();
+			}
+		}
+		save_capture_pending_ = false;
+	}
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (!IsAcsWidget(widget)) {
+			continue;
+		}
+		const auto object = save_objects_.find(widget.id);
+		if (object != save_objects_.end() && object->second != nullptr) {
+			object->second->Quant();
+			object->second->redraw();
+		}
+	}
+	if (acsScrD != nullptr) {
+		acsScrD->flush();
+	}
+}
+
+void LayoutUiRenderer::PollSaveInput() {
+	while (KeyBuf != nullptr && KeyBuf->size > 0) {
+		SDL_Event *event = KeyBuf->get();
+		if (event == nullptr) {
+			break;
+		}
+		if (event->type == SDL_EVENT_KEY_DOWN) {
+			if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
+				acsScrD->InputQuant(event);
+			}
+			if (event->key.repeat == 0) {
+				HandleSaveKey(static_cast<int>(event->key.scancode));
+			}
+		} else if (event->type == SDL_EVENT_TEXT_INPUT) {
+			if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
+				acsScrD->InputQuant(event);
+			}
+		}
+	}
+	if (aScrDisp == nullptr) {
+		return;
+	}
+
+	const int flags = aScrDisp->flags;
+	const int x = iMouseX;
+	const int y = iMouseY;
+	if ((flags & aMS_LEFT_PRESS) != 0) {
+		aScrDisp->flags &= ~aMS_LEFT_PRESS;
+		HandleSaveClick(x, y);
+	}
+	if ((flags & aMS_RIGHT_PRESS) != 0) {
+		aScrDisp->flags &= ~aMS_RIGHT_PRESS;
+		HandleSaveClick(x, y);
+	}
+}
+
+void LayoutUiRenderer::HandleSaveKey(int scancode) {
+	switch (scancode) {
+	case SDL_SCANCODE_RETURN:
+	case SDL_SCANCODE_KP_ENTER:
+		ActivateAction("save_ok", script::UiActionPayload{}, false);
+		break;
+	case SDL_SCANCODE_ESCAPE:
+		ActivateAction("save_cancel", script::UiActionPayload{}, false);
+		break;
+	default:
+		break;
+	}
+}
+
+bool LayoutUiRenderer::HandleSaveClick(int x, int y) {
+	for (auto widget = screen_.widgets.rbegin();
+		 widget != screen_.widgets.rend();
+		 ++widget) {
+		if (!IsAcsWidget(*widget)) {
+			continue;
+		}
+		const auto object = save_objects_.find(widget->id);
+		if (object == save_objects_.end() || object->second == nullptr) {
+			continue;
+		}
+		if (!object->second->CheckXY(x, y)) {
+			continue;
+		}
+		if (widget->acs_slot >= 0) {
+			script::UiActionPayload payload;
+			payload.has_slot = true;
+			payload.slot = widget->acs_slot;
+			const std::string action = widget->action.empty() ? "save_slot" : widget->action;
+			ActivateAction(action, payload, false);
+		} else if (!widget->action.empty()) {
+			ActivateAction(widget->action, script::UiActionPayload{}, false);
+		}
+		return true;
+	}
+	return false;
+}
+
+void LayoutUiRenderer::BeginSaveSlot(int slot) {
+	if (!save_mode_ || acsScrD == nullptr || slot < 0 || slot >= ACS_NUM_SLOTS) {
+		return;
+	}
+	const auto found = save_slots_.find(slot);
+	if (found == save_slots_.end() || found->second == nullptr) {
+		return;
+	}
+	// The native helper cancels the previous edit and restores its backup,
+	// exactly like the original PrepareInput-on-click path.
+	acsPrepareSlotNameInput(found->second->ID, slot);
+	acsScrD->PrepareInput(found->second->ID);
+}
+
+void LayoutUiRenderer::SaveKeyForTest(int scancode) {
+	if (save_mode_) {
+		HandleSaveKey(scancode);
+	}
+}
+
+void LayoutUiRenderer::SaveClickForTest(int x, int y) {
+	if (save_mode_) {
+		HandleSaveClick(x, y);
+	}
+}
+
+void LayoutUiRenderer::SaveActivateForTest(std::string_view action) {
+	if (!save_mode_) {
+		return;
+	}
+	ActivateAction(action, script::UiActionPayload{}, false);
+}
+
+void LayoutUiRenderer::SaveTextForTest(std::string_view text) {
+	if (!save_mode_ || acsScrD == nullptr || acsScrD->activeInput == nullptr) {
+		return;
+	}
+	// SDL text events carry one glyph each; feed the same shape so the native
+	// input helper appends every character instead of only the first one.
+	std::size_t index = 0;
+	while (index < text.size()) {
+		const unsigned char lead = static_cast<unsigned char>(text[index]);
+		std::size_t length = 1;
+		if ((lead & 0xE0) == 0xC0) {
+			length = 2;
+		} else if ((lead & 0xF0) == 0xE0) {
+			length = 3;
+		} else if ((lead & 0xF8) == 0xF0) {
+			length = 4;
+		}
+		if (index + length > text.size()) {
+			length = 1;
+		}
+		const std::string glyph(text.substr(index, length));
+		index += length;
+		SDL_Event event{};
+		event.type = SDL_EVENT_TEXT_INPUT;
+		event.text.text = glyph.c_str();
+		acsScrD->InputQuant(&event);
+	}
+}
+
 bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
 	escave_offset_ = escave_screen_->ScreenOffs;
@@ -1735,6 +2045,23 @@ void LayoutUiRenderer::Stop() {
 	results_mode_ = false;
 	results_screen_ = nullptr;
 	results_offset_ = 0;
+	save_mode_ = false;
+	if (save_screen_ != nullptr) {
+		if (acsScrD != nullptr && acsScrD->activeInput != nullptr &&
+			acsScrD->curScr == save_screen_) {
+			acsScrD->CancelInput();
+		}
+		if (acsScrD != nullptr && acsScrD->curScr == save_screen_) {
+			acsScrD->curScr = save_previous_screen_;
+		}
+		FreeAcsScreen(save_screen_);
+	}
+	save_screen_ = nullptr;
+	save_previous_screen_ = nullptr;
+	save_capture_pending_ = false;
+	save_objects_.clear();
+	save_slots_.clear();
+	save_command_.clear();
 	pause_mode_ = false;
 	if (pause_screen_ != nullptr) {
 		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {
@@ -2666,6 +2993,14 @@ void LayoutUiRenderer::ActivateAction(
 		acsHandleExtEvent(ACS_SET_SOUND_VOLUME);
 	} else if (action == "pause_music_volume") {
 		acsHandleExtEvent(ACS_SET_MUSIC_VOLUME);
+	} else if (action == "save_slot") {
+		BeginSaveSlot(payload.slot);
+	} else if (action == "save_ok") {
+		// acsSaveData() commits an active string itself, then writes the file.
+		acsHandleExtEvent(ACS_SAVE_GAME);
+		save_command_ = "saved";
+	} else if (action == "save_cancel") {
+		save_command_ = "cancel";
 	}
 	if (screen_.name == "intro") {
 		if (action == "next" && !AdvanceTextReader(1)) {

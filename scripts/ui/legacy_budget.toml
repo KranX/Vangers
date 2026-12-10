@@ -6,4 +6,4 @@ version = 1
 
 max_legacy_bindings = 166
 max_transitional_screens = 9
-max_legacy_screens = 5
+max_legacy_screens = 4

@@ -53,6 +53,18 @@ class LayoutUiRenderer {
 	bool PauseActive() const noexcept {
 		return active_ && pause_mode_;
 	}
+	// Starts the in-game save overlay through the `save`, `save_scr01` or
+	// `save_scr02` layout, selected by the current ACS screen id. The native
+	// slot-name/input helpers and save file IO keep running.
+	bool StartSave(std::string *error = nullptr);
+	bool SaveActive() const noexcept {
+		return active_ && save_mode_;
+	}
+	bool QuantSave(std::string *command);
+	void SaveKeyForTest(int scancode);
+	void SaveClickForTest(int x, int y);
+	void SaveActivateForTest(std::string_view action);
+	void SaveTextForTest(std::string_view text);
 	// Starts the in-game ActInt inventory overlay through the `inventory`
 	// layout. ActInt keeps drawing its native background/matrix/panels; the
 	// layout owns the interactive structure and named actions.
@@ -183,12 +195,17 @@ class LayoutUiRenderer {
 	const script::UiWidgetModel *HitTest(int x, int y) const;
 	void PollInput();
 	void PollPauseInput();
+	void PollSaveInput();
 	void HandleKey(int scancode);
 	void HandlePauseKey(int scancode);
+	void HandleSaveKey(int scancode);
 	void HandleClick(int x, int y);
 	bool HandlePauseClick(int x, int y);
+	bool HandleSaveClick(int x, int y);
+	void BeginSaveSlot(int slot);
 	void ActivatePauseScroller(const script::UiWidgetModel &widget, int x);
 	void DrawPause();
+	void DrawSave();
 	void HandleRightClick(int x, int y);
 	void Hover(int x, int y);
 	void BeginKeyCapture(const script::UiWidgetModel &widget);
@@ -255,6 +272,13 @@ class LayoutUiRenderer {
 	std::map<std::string, aciScreenObject *> pause_objects_;
 	int pause_active_scroller_ = 0;
 	std::string pause_command_;
+	bool save_mode_ = false;
+	aciScreen *save_screen_ = nullptr;
+	aciScreen *save_previous_screen_ = nullptr;
+	bool save_capture_pending_ = false;
+	std::map<std::string, aciScreenObject *> save_objects_;
+	std::map<int, aciScreenObject *> save_slots_;
+	std::string save_command_;
 	bool inventory_mode_ = false;
 	std::map<std::string, aButton *> inventory_buttons_;
 	std::map<std::string, invMatrix *> inventory_matrices_;

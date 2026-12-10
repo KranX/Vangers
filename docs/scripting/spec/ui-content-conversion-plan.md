@@ -52,10 +52,10 @@ its drawing and part of its behaviour.
 
 Current inventory (2026-12-10):
 
-- 41 layout files in `scripts/ui/layouts`;
-- 40 action modules in `scripts/ui/screens`;
-- 332 text keys in `scripts/ui/text.lua` plus the pause catalog keys;
-- 32 layouts already have no `legacy_*` bindings;
+- 44 layout files in `scripts/ui/layouts`;
+- 43 action modules in `scripts/ui/screens`;
+- 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
+- 35 layouts already have no `legacy_*` bindings;
 - 9 layouts are transitional;
 - 166 `legacy_*` occurrences in total:
   - 82 `legacy_object`;
@@ -85,16 +85,20 @@ The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
 (`ACS_PAUSE_SCREEN1`). Both declare the complete ACS object graph and C++ builds
 the native objects from it; the compiled pause `.uib` screens are no longer
-read. Save screens (`ACS_SAVE_SCREEN0..2`) are the next ACS target.
+read. The three save screens (`ACS_SAVE_SCREEN0..2`) are also source-first:
+`save.lua`, `save_scr01.lua` and `save_scr02.lua` carry the title, eight slot
+fields and the OK/Cancel base objects with their frame sequences. The native
+slot-name/input helpers and save-file IO stay in C++; the layout owns the
+object graph. `acs_runtime` is the temporary owner of the compiled ACS
+container until the native loader is switched off.
 
 Fully layout-owned today include main menu, options, graphics, sound,
 controls, credits, intro, load menu, escave, dialog, shop, parameters,
-settings, quests, results and both pause screens.
+settings, quests, results, both pause screens and the three save screens.
 
 Screens that still have no layout (legacy or native-only) include LAN/server,
-identification, tutorial, in-game save slots, `fncMenu` chrome and the main
-menu decorations. These get new layout files; they must not get a second
-`content/<screen>.toml`.
+identification, tutorial, `fncMenu` chrome and the main menu decorations. These
+get new layout files; they must not get a second `content/<screen>.toml`.
 
 That creates a real duplication risk:
 
@@ -154,9 +158,9 @@ oracle**, not a new runtime format.
 
 - Done: `scripts/ui/content.toml` and the artifact checks.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
-  (`layout`, `transitional`, `legacy`, `panel`, `flow`).
+  (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`166` legacy bindings, `9` transitional screens, `5` legacy screens).
+  (`166` legacy bindings, `9` transitional screens, `4` legacy screens).
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`
@@ -166,8 +170,12 @@ oracle**, not a new runtime format.
   (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` (`ACS_PAUSE_SCREEN1`) carry the
   complete ACS object graph; `BuildAcsScreen` constructs the native objects and
   the `ui_escave_pause`/`ui_game_pause` goldens pass. `legacy_acs` is removed.
-- Next: convert the three save screens (`ACS_SAVE_SCREEN0..2`), then the
-  remaining iScreen/ActInt screens and the source-graph parity tests.
+- Done: `save.lua`/`save_scr01.lua`/`save_scr02.lua` carry the complete
+  `ACS_SAVE_SCREEN0..2` object graph; `StartSave`/`QuantSave` reuse the native
+  slot-name/input/save helpers, and `ui_save` covers the initial frame, edited
+  name, save and cancel paths.
+- Next: convert the remaining iScreen/ActInt screens and add the source-graph
+  parity tests.
 
 ## Baseline: known-good sources and parser
 
@@ -326,7 +334,7 @@ version = 1
 
 [[screens]]
 id = "main_menu"
-owner = "layout"          # legacy | transitional | layout
+owner = "layout"          # legacy | runtime | transitional | layout
 layout = "ui/layouts/main_menu"
 legacy_resource = ""
 status = "migrated"
@@ -344,10 +352,12 @@ Rules enforced by tests:
 - every logical screen has exactly one record;
 - `owner = "layout"` has a layout and no `legacy_*` widgets;
 - `owner = "legacy"` has a `legacy_resource` and no layout;
+- `owner = "runtime"` names a compiled resource still loaded by a native
+  subsystem but has no layout or user-facing screen;
 - `owner = "transitional"` has both, is explicitly listed, and its count only
   decreases;
 - a `.uib` resource is listed only while at least one of its screens is
-  `legacy` or `transitional`;
+  `legacy`, `runtime` or `transitional`;
 - no screen is defined by both a layout and a generated content file.
 
 `ui_content_manifest` continues to validate the `.uib` file list.

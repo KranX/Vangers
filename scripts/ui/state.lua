@@ -35,6 +35,9 @@ ui.screens = {
 	escave_shop_chrome = "escave_shop_chrome",
 	pause = "pause",
 	pause_game = "pause_game",
+	save = "save",
+	save_scr01 = "save_scr01",
+	save_scr02 = "save_scr02",
 	shop = "shop",
 	shop_actint = "shop_actint",
 	inventory = "inventory",
@@ -115,7 +118,10 @@ ui.transitions = {
 		"death",
 		"main_menu",
 		"pause",
-		"pause_game"
+		"pause_game",
+		"save",
+		"save_scr01",
+		"save_scr02"
 	),
 	escave = screen_set(
 		"game",
@@ -125,10 +131,16 @@ ui.transitions = {
 		"death",
 		"main_menu",
 		"pause",
-		"pause_game"
+		"pause_game",
+		"save",
+		"save_scr01",
+		"save_scr02"
 	),
 	pause = screen_set("game", "escave", "main_menu"),
 	pause_game = screen_set("game", "escave", "main_menu"),
+	save = screen_set("game", "escave", "main_menu"),
+	save_scr01 = screen_set("game", "escave", "main_menu"),
+	save_scr02 = screen_set("game", "escave", "main_menu"),
 	shop = screen_set("game", "escave", "main_menu"),
 	shop_actint = screen_set("shop", "game", "escave"),
 	inventory = screen_set("game", "escave"),

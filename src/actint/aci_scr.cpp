@@ -1660,6 +1660,29 @@ int acsStrLen(int fnt, unsigned char *str, int space) {
 	return len;
 }
 
+void acsBlinkInput(void) {
+	if (acsScrD == nullptr || acsScrD->activeInput == nullptr) {
+		return;
+	}
+	acsInputTimer++;
+	if (acsInputTimer >= acs_timer_ticks(ACS_INPUT_TIMER)) {
+		acsInputTimer = 0;
+		acsInputFlag = 1;
+	}
+	if (acsInputFlag) {
+		const int sz = strlen(acsScrD->activeInput->string);
+		if (sz > 0) {
+			if (acsScrD->activeInput->string[sz - 1] == '_') {
+				acsScrD->activeInput->string[sz - 1] = ' ';
+			} else {
+				acsScrD->activeInput->string[sz - 1] = '_';
+			}
+			acsScrD->activeInput->flags |= ACS_REDRAW_OBJECT;
+		}
+		acsInputFlag = 0;
+	}
+}
+
 void aciScreenDispatcher::CancelInput(void) {
 	strcpy(activeInput->string, acsBackupStr);
 	activeInput->flags |= ACS_REDRAW_OBJECT;

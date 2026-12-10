@@ -435,6 +435,104 @@ int main() {
 			"pause_game volume geometry");
 	}
 
+	UiScreenModel save;
+	Check(StartUiScreen(engine, "save", &save, &error), "start save", error);
+	Check(save.width == 800 && save.height == 600, "save resolution");
+	Check(save.acs_screen_id == 3, "save screen id");
+	Check(save.acs_background_id == 15, "save background id");
+	Check(save.acs_background == "resource/actint/iscreen/save/scr00/back.bmp",
+		"save background", save.acs_background);
+	Check(save.widgets.size() == 11, "save widget count");
+	const auto *save_title = Find(save, "save_title");
+	if (save_title != nullptr) {
+		Check(save_title->kind == "acs_input", "save title kind", save_title->kind);
+		Check(save_title->acs_id == 36, "save title id");
+		Check(save_title->x == 250 && save_title->y == 40, "save title geometry");
+		Check(save_title->label == "SAVE GAME", "save title label", save_title->label);
+	}
+	const auto *save_slot0 = Find(save, "save_slot_0");
+	if (save_slot0 != nullptr) {
+		Check(save_slot0->kind == "acs_input", "save slot kind", save_slot0->kind);
+		Check(save_slot0->acs_id == 16 && save_slot0->acs_slot == 0, "save slot id");
+		Check(save_slot0->x == 225 && save_slot0->y == 140, "save slot geometry");
+		Check(save_slot0->acs_string_len == 15, "save slot string length");
+		Check(save_slot0->acs_colors[0] == 304 && save_slot0->acs_colors[1] == 320 &&
+				save_slot0->acs_colors[2] == 352,
+			"save slot colors");
+	}
+	const auto *save_slot7 = Find(save, "save_slot_7");
+	if (save_slot7 != nullptr) {
+		Check(save_slot7->acs_id == 23 && save_slot7->acs_slot == 7, "save last slot id");
+		Check(save_slot7->y == 476, "save last slot geometry");
+	}
+	const auto *save_ok = Find(save, "save_ok");
+	if (save_ok != nullptr) {
+		Check(save_ok->kind == "acs_base", "save ok kind", save_ok->kind);
+		Check(save_ok->acs_id == 24, "save ok id");
+		Check(save_ok->x == 640 && save_ok->y == 332 && save_ok->w == 66 && save_ok->h == 106,
+			"save ok geometry");
+		Check(save_ok->acs_sequence == 1 && save_ok->acs_frame_end == -1,
+			"save ok frame sequence");
+	}
+	const auto *save_cancel = Find(save, "save_cancel");
+	if (save_cancel != nullptr) {
+		Check(save_cancel->acs_id == 25, "save cancel id");
+		Check(save_cancel->x == 92 && save_cancel->y == 361, "save cancel geometry");
+	}
+
+	payload = UiActionPayload{};
+	payload.has_slot = true;
+	payload.slot = 3;
+	Check(
+		ActivateUiAction(engine, "save", "save_slot", payload, &result, &error),
+		"activate save slot",
+		error
+	);
+	Check(
+		ActivateUiAction(engine, "save", "save_cancel", payload, &result, &error),
+		"activate save cancel",
+		error
+	);
+
+	UiScreenModel save_scr01;
+	Check(LoadUiScreen(engine, "save_scr01", &save_scr01, &error), "load save_scr01", error);
+	Check(save_scr01.acs_screen_id == 4, "save_scr01 screen id");
+	Check(save_scr01.acs_background == "resource/actint/iscreen/save/scr01/back.bmp",
+		"save_scr01 background", save_scr01.acs_background);
+	const auto *scr01_slot0 = Find(save_scr01, "save_slot_0");
+	if (scr01_slot0 != nullptr) {
+		Check(scr01_slot0->x == 215 && scr01_slot0->y == 155, "save_scr01 slot geometry");
+	}
+	const auto *scr01_ok = Find(save_scr01, "save_ok");
+	if (scr01_ok != nullptr) {
+		Check(scr01_ok->x == 621 && scr01_ok->y == 375, "save_scr01 ok geometry");
+	}
+
+	UiScreenModel save_scr02;
+	Check(LoadUiScreen(engine, "save_scr02", &save_scr02, &error), "load save_scr02", error);
+	Check(save_scr02.acs_screen_id == 5, "save_scr02 screen id");
+	Check(save_scr02.acs_background == "resource/actint/iscreen/save/scr02/back.bmp",
+		"save_scr02 background", save_scr02.acs_background);
+	const auto *scr02_title = Find(save_scr02, "save_title");
+	if (scr02_title != nullptr) {
+		Check(scr02_title->x == 220, "save_scr02 title geometry");
+	}
+	const auto *scr02_slot0 = Find(save_scr02, "save_slot_0");
+	if (scr02_slot0 != nullptr) {
+		Check(scr02_slot0->x == 200 && scr02_slot0->y == 145, "save_scr02 slot geometry");
+	}
+
+	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for save", error);
+	UiScreenModel ru_save;
+	Check(LoadUiScreen(engine, "save", &ru_save, &error), "load Russian save", error);
+	const auto *ru_save_title = Find(ru_save, "save_title");
+	if (ru_save_title != nullptr) {
+		Check(ru_save_title->label == "СОХРАНИТЬ ИГРУ",
+			"Russian save title", ru_save_title->label);
+		Check(ru_save_title->x == 250, "Russian save title geometry");
+	}
+	Check(SelectUiLanguage(engine, "en", &error), "restore English after save", error);
+
 	engine.Shutdown();
 	if (failures != 0) {
 		std::cerr << failures << " failures\n";

@@ -1653,6 +1653,15 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		)
 		SET_TESTS_PROPERTIES(ui_game_pause PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
 		ADD_TEST(
+			NAME ui_save
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_save_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-save-test"
+		)
+		SET_TESTS_PROPERTIES(ui_save PROPERTIES TIMEOUT 150 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
 			NAME ui_inventory
 			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
 				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_inventory_harness.ps1"

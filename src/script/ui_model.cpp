@@ -254,6 +254,13 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetBoolean(state, index, "acs_background", &widget->acs_background)) {
 		widget->acs_background = false;
 	}
+	if (!GetInteger(state, index, "acs_slot", &widget->acs_slot)) {
+		widget->acs_slot = -1;
+	}
+	GetInteger(state, index, "acs_sequence", &widget->acs_sequence);
+	GetInteger(state, index, "acs_frame_start", &widget->acs_frame_start);
+	GetInteger(state, index, "acs_frame_end", &widget->acs_frame_end);
+	GetInteger(state, index, "acs_frame_delta", &widget->acs_frame_delta);
 	GetInteger(state, index, "legacy_actint_button", &widget->legacy_actint_button);
 	GetInteger(state, index, "legacy_actint_matrix", &widget->legacy_actint_matrix);
 	GetInteger(state, index, "legacy_actint_counter", &widget->legacy_actint_counter);

@@ -53,7 +53,6 @@ Screens already driven by layouts (but still binding native widgets through
 - credits and intro;
 - load menu;
 - escave chrome and escave shop chrome;
-- pause;
 - inventory;
 - shop / shop ActInt;
 - dialog / dialog ActInt;
@@ -66,7 +65,6 @@ Remaining native-only screens:
 
 - LAN / Server / Identification;
 - tutorial;
-- in-game save screens (`ACS_SAVE_SCREEN0/1/2`);
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
 - main-menu global decorations (logo, bug objects);
 - parts of HUD/InfoPanel drawing that layouts only hydrate.
@@ -84,8 +82,10 @@ Current layout bindings that must reach zero:
 | `legacy_actint_ibs`, `legacy_actint_matrix` | 4 |
 | `legacy_actint_avi`, `prompt`, `quest_menu`, `counter`, `info_panel` | 5 |
 
-`legacy_acs`/`legacy_acs_object` are already gone: the pause screens are built
-from source-first ACS content.
+`legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
+are built from source-first ACS content. `acs_runtime` is the temporary owner
+of the compiled `acs_en`/`acs_ru` container; it disappears when the native
+loader no longer reads the `.uib` at startup.
 
 ## Strategy
 
@@ -99,8 +99,9 @@ reviewable, but keeps the native widget code. Layer 2 closes UI-14.
 
 Layer 1 must reuse the existing `scripts/ui/layouts` and `scripts/ui/screens`
 files, not create a second screen tree. Each logical screen has exactly one
-owner: `legacy` (`.uib`), `transitional` (layout with `legacy_*` bindings) or
-`layout` (fully converted). The conversion plan in
+owner: `legacy` (`.uib`), `transitional` (layout with `legacy_*` bindings),
+`layout` (fully converted) or `runtime` (compiled resource still loaded by a
+native subsystem). The conversion plan in
 [`ui-content-conversion-plan.md`](ui-content-conversion-plan.md) defines the
 ownership registry, the deduplication rules and the tests that keep the two
 systems from diverging.
@@ -148,7 +149,8 @@ The short version:
 5. Merge the result into the existing `scripts/ui/layouts` and
    `scripts/ui/screens` files for screens that already have layouts; create
    layouts only for screens that do not.
-6. Add a single-owner registry (`legacy` / `transitional` / `layout`) and make
+6. Add a single-owner registry (`legacy` / `runtime` / `transitional` /
+   `layout`) and make
    sure no screen is defined twice and no new `legacy_*` binding is added.
 7. Apply post-baseline data fixes (B-Zone ML, item/mech/map/text changes)
    after the main conversion; do not port parser-only changes.
@@ -179,8 +181,10 @@ Order by dependency and risk:
    object copies.
 2. Pause screens (`ACS_PAUSE_SCREEN1/2`): done through the source-first
    `acs_input`/`acs_scroller` content and `BuildAcsScreen`; the pause `.uib`
-   screens are no longer read. Save screens (`ACS_SAVE_SCREEN0..2`) are next:
-   add layout content, the slot input/state actions and the same builder path.
+   screens are no longer read. Save screens (`ACS_SAVE_SCREEN0..2`): done
+   through `save`/`save_scr01`/`save_scr02`, `StartSave`/`QuantSave` and the
+   native slot-name/input/save helpers; `ui_save` covers the initial frame, an
+   edited slot name and both exit paths.
 3. HUD/InfoPanel/indicator widgets: add layout kinds for indicators, matrices,
    counters, AVI, prompt and `fncMenu`; remove `legacy_actint_*` bindings.
 4. Shop/inventory/dialog native drawing: move the remaining `legacy_actint`

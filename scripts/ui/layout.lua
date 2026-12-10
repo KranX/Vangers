@@ -194,6 +194,24 @@ function layout.validate(screen, allowed_actions)
 				end
 				if widget.kind == "acs_base" then
 					check_string(widget.acs_resource, label .. ".acs_resource")
+					if widget.acs_sequence ~= nil then
+						check_integer(widget.acs_sequence, label .. ".acs_sequence", 1, 65535)
+						if widget.acs_frame_start == nil then
+							widget.acs_frame_start = 0
+						end
+						if widget.acs_frame_end == nil then
+							widget.acs_frame_end = -1
+						end
+						if widget.acs_frame_delta == nil then
+							widget.acs_frame_delta = 1
+						end
+						check_integer(widget.acs_frame_start, label .. ".acs_frame_start", -1, 65535)
+						check_integer(widget.acs_frame_end, label .. ".acs_frame_end", -1, 65535)
+						check_integer(widget.acs_frame_delta, label .. ".acs_frame_delta", -255, 255)
+					end
+				end
+				if widget.acs_slot ~= nil then
+					check_integer(widget.acs_slot, label .. ".acs_slot", 0, 255)
 				end
 			end
 			if widget.kind == "legacy_actint" then

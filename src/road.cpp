@@ -661,6 +661,62 @@ void iStopPauseLayoutUI() {
 	}
 }
 
+bool iStartSaveLayoutUI() {
+	// Migration parity hook: keep the native save screen as the oracle.
+	if (std::getenv("VANGERS_UI_TEST_SAVE_NATIVE") != nullptr) {
+		return false;
+	}
+	if (pause_layout_ui == nullptr) {
+		pause_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	std::string error;
+	if (!pause_layout_ui->StartSave(&error)) {
+		std::cerr << "save layout disabled: " << error << '\n';
+		pause_layout_ui.reset();
+		return false;
+	}
+	return true;
+}
+
+int iQuantSaveLayoutUI() {
+	if (pause_layout_ui == nullptr) {
+		return 0;
+	}
+	std::string command;
+	if (!pause_layout_ui->QuantSave(&command)) {
+		return 0;
+	}
+	if (command == "saved") {
+		return 1;
+	}
+	if (command == "cancel") {
+		return 2;
+	}
+	return 0;
+}
+
+void iStopSaveLayoutUI() {
+	iStopPauseLayoutUI();
+}
+
+void iSaveTestClick(int x, int y) {
+	if (pause_layout_ui != nullptr) {
+		pause_layout_ui->SaveClickForTest(x, y);
+	}
+}
+
+void iSaveTestText(const char *text) {
+	if (pause_layout_ui != nullptr && text != nullptr) {
+		pause_layout_ui->SaveTextForTest(text);
+	}
+}
+
+void iSaveTestKey(int scancode) {
+	if (pause_layout_ui != nullptr) {
+		pause_layout_ui->SaveKeyForTest(scancode);
+	}
+}
+
 void iRestartEscaveLayoutUI() {
 	StopEscaveLayoutUI();
 }

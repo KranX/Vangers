@@ -1,7 +1,7 @@
 # UI content baseline
 
 Status: pinned for iScreen/ACS; ActInt baseline still to be verified. The ACS
-pause screens are converted; save screens are next.
+pause and save screens are converted.
 
 This document records the exact legacy sources and parser used to convert the
 old UI DSL into the new layout/TOML/Lua content. See
@@ -57,6 +57,14 @@ The converted pause layouts were derived from this IR, not from the `.uib`
 bytes. `scripts/ui/layouts/pause.lua` is `ACS_PAUSE_SCREEN2` (800x600 escave)
 and `pause_game.lua` is `ACS_PAUSE_SCREEN1` (640x480 in-game). The
 `ui_escave_pause` and `ui_game_pause` goldens verify the converted screens.
+
+The save layouts use the same IR: `save.lua` is `ACS_SAVE_SCREEN0` (scr00),
+`save_scr01.lua` is `ACS_SAVE_SCREEN1` and `save_scr02.lua` is
+`ACS_SAVE_SCREEN2`. They share the `save_scr.inc` object graph (title, eight
+slot fields, OK/Cancel frame sequences) and differ only in the background
+asset and offsets. `ui_save` verifies the initial frame, an edited slot name,
+the save path and the cancel path. The native object dump
+(`acsDumpScreenState`) matches between the layout and the compiled screen.
 
 ActInt resources are not yet reproduced from the current sources:
 

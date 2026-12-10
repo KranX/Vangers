@@ -143,9 +143,15 @@ void acsClosePauseScreen(void);
 bool iStartPauseLayoutUI();
 int iQuantPauseLayoutUI();
 void iStopPauseLayoutUI();
+bool iStartSaveLayoutUI();
+int iQuantSaveLayoutUI();
+void iStopSaveLayoutUI();
 void iRestartEscaveLayoutUI();
 void iPauseTestKey(int scancode);
 void iPauseTestClick(int x, int y);
+void iSaveTestKey(int scancode);
+void iSaveTestClick(int x, int y);
+void iSaveTestText(const char *text);
 #endif
 void iGetIP(void);
 
@@ -803,6 +809,7 @@ bool escave_pause_test_captured = false;
 bool escave_pause_exit_requested = false;
 bool escave_pause_layout_tried = false;
 bool escave_pause_layout_active = false;
+bool escave_save_layout_active = false;
 
 bool EscavePauseTestEnabled() {
 	static const bool enabled =
@@ -1597,7 +1604,119 @@ void EscavePauseTestFinishIfReady() {
 	std::ofstream stream(path, std::ios::binary);
 	if (stream)
 		stream << "exit=" << exit_mode << '\n';
+	stream.close();
 	std::cout << "pause " << exit_mode << " path completed" << std::endl;
+	std::exit(0);
+}
+
+// ---------------------------------------------------------------------------
+// Save-screen baseline helper.
+//
+// The save screens are reached from the escave. This helper opens the
+// location's SaveScreenID, lets the layout editor run, optionally edits an
+// empty slot and confirms/cancels with the same native helpers as the game.
+// ---------------------------------------------------------------------------
+
+int escave_save_test_frames = -1;
+bool escave_save_test_captured = false;
+bool escave_save_test_exit_requested = false;
+
+bool EscaveSaveTestEnabled() {
+	static const bool enabled =
+		std::getenv("VANGERS_UI_TEST_SAVE") != nullptr;
+	return enabled;
+}
+
+void EscaveSaveTestBegin() {
+	if (!EscaveSaveTestEnabled() || escave_save_test_frames >= 0)
+		return;
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
+		iScrDisp->ActiveEv != nullptr)
+		return;
+
+	iPause = 1;
+	acsScreenID = aScrDisp->curLocData->SaveScreenID;
+	XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+	escave_save_test_frames = 0;
+}
+
+void EscaveSaveTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "save snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(
+			base + "/save_screen" + suffix_text + ".bmp",
+			&error
+		)) {
+		std::cerr << "save snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	acsDumpScreenState(
+		(base + "/save_screen" + suffix_text + ".txt").c_str()
+	);
+}
+
+void EscaveSaveTestCapture() {
+	if (escave_save_test_frames < 0 || escave_save_test_captured)
+		return;
+	escave_save_test_frames++;
+
+	const bool actions =
+		std::getenv("VANGERS_UI_TEST_SAVE_ACTIONS") != nullptr;
+	if (escave_save_test_frames == 16) {
+		EscaveSaveTestWrite("");
+		if (!actions) {
+			escave_save_test_captured = true;
+			std::cout << "save snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions)
+		return;
+
+	if (escave_save_test_frames == 17) {
+		// Move from slot 0 to the first empty slot.
+		iSaveTestClick(400, 208);
+	} else if (escave_save_test_frames == 18) {
+		iSaveTestText("MY SAVE");
+	} else if (escave_save_test_frames == 20) {
+		EscaveSaveTestWrite("_named");
+		const char *exit_mode = std::getenv("VANGERS_UI_TEST_SAVE_EXIT");
+		if (exit_mode != nullptr && std::strcmp(exit_mode, "cancel") == 0) {
+			iSaveTestKey(SDL_SCANCODE_ESCAPE);
+		} else {
+			iSaveTestKey(SDL_SCANCODE_RETURN);
+		}
+		escave_save_test_exit_requested = true;
+	}
+}
+
+void EscaveSaveTestFinishIfReady() {
+	if (!escave_save_test_exit_requested || iPause)
+		return;
+
+	const char *exit_mode = std::getenv("VANGERS_UI_TEST_SAVE_EXIT");
+	if (exit_mode == nullptr)
+		return;
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr)
+		return;
+	const std::string path = std::string(output) + "/save_exit.txt";
+	std::ofstream stream(path, std::ios::binary);
+	if (stream)
+		stream << "exit=" << exit_mode << '\n';
+	stream.close();
+	std::cout << "save " << exit_mode << " path completed" << std::endl;
 	std::exit(0);
 }
 
@@ -1612,12 +1731,15 @@ int iQuantSecond(void) {
 			iStopPauseLayoutUI();
 		}
 		escave_pause_layout_active = false;
+		escave_save_layout_active = false;
 		escave_pause_layout_tried = false;
 	}
 	EscaveGamePauseTestBegin();
 	EscaveInventoryTestBegin();
 	EscavePauseTestBegin();
+	EscaveSaveTestBegin();
 	EscavePauseTestFinishIfReady();
+	EscaveSaveTestFinishIfReady();
 #endif
 #ifdef _LEGACY_VS_DEBUG
 	int cr;
@@ -1823,11 +1945,17 @@ int iQuantSecond(void) {
 			ipal_iter(0);
 #ifdef VANGERS_SCRIPTING
 		if (escave_pause_layout_active) {
-			const int command = iQuantPauseLayoutUI();
+			const bool save_layout = escave_save_layout_active;
+			const int command = save_layout ? iQuantSaveLayoutUI() : iQuantPauseLayoutUI();
 			if (command != 0) {
-				iStopPauseLayoutUI();
+				if (save_layout) {
+					iStopSaveLayoutUI();
+				} else {
+					iStopPauseLayoutUI();
+				}
 				escave_pause_layout_active = false;
-				if (command == 2)
+				escave_save_layout_active = false;
+				if (!save_layout && command == 2)
 					acsHandleExtEvent(ACS_GLOBAL_EXIT);
 				else
 					iRestartEscaveLayoutUI();
@@ -1838,6 +1966,7 @@ int iQuantSecond(void) {
 				return 0;
 			}
 			EscavePauseTestCapture();
+			EscaveSaveTestCapture();
 			return 0;
 		}
 #endif
@@ -1856,11 +1985,19 @@ int iQuantSecond(void) {
 		else {
 			if (!escave_pause_layout_tried) {
 				escave_pause_layout_tried = true;
-				if (iStartPauseLayoutUI())
+				if (acsScrD->curScrID >= 3) {
+					if (iStartSaveLayoutUI()) {
+						escave_pause_layout_active = true;
+						escave_save_layout_active = true;
+					}
+				} else if (iStartPauseLayoutUI()) {
 					escave_pause_layout_active = true;
+				}
 			}
-			if (!escave_pause_layout_active)
+			if (!escave_pause_layout_active) {
 				EscavePauseTestCapture();
+				EscaveSaveTestCapture();
+			}
 		}
 #endif
 		return 0;

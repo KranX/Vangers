@@ -54,6 +54,16 @@ struct UiWidgetModel {
 	int acs_active_w = 0;
 	int acs_active_h = 0;
 	bool acs_background = false;
+	// Save screens number their input fields by the original slot index. The
+	// renderer uses it for slot-name/input helpers; other ACS screens leave it
+	// at -1.
+	int acs_slot = -1;
+	// Optional frame sequence for base objects. Start/end -1 resolve to the
+	// resource's last frame in the native object model.
+	int acs_sequence = 0;
+	int acs_frame_start = 0;
+	int acs_frame_end = -1;
+	int acs_frame_delta = 1;
 	// Live ActInt overlay widgets bind by native object identity: aButton IDs,
 	// invMatrix type, CounterPanel ID, the active InfoPanel or an IBS
 	// background. The layout owns order/actions; ActInt keeps drawing.

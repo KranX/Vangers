@@ -3,6 +3,8 @@
 # owner = "layout"       fully described by scripts/ui/layouts/<layout>.lua
 # owner = "transitional" layout exists but still uses legacy_* bindings
 # owner = "legacy"       only the native .uib object exists
+# owner = "runtime"      compiled resource is still loaded by a native
+#                        subsystem but is not a user-facing screen
 # owner = "panel"        a sub-layout loaded by another screen
 # owner = "flow"         a flow state without its own UI content
 #
@@ -307,6 +309,24 @@ legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi
 
 [[screens]]
 id = "save"
-owner = "legacy"
+owner = "layout"
+layout = "ui/layouts/save"
+legacy_resources = []
+
+[[screens]]
+id = "save_scr01"
+owner = "layout"
+layout = "ui/layouts/save_scr01"
+legacy_resources = []
+
+[[screens]]
+id = "save_scr02"
+owner = "layout"
+layout = "ui/layouts/save_scr02"
+legacy_resources = []
+
+[[screens]]
+id = "acs_runtime"
+owner = "runtime"
 layout = ""
 legacy_resources = ["acs_en", "acs_ru"]

@@ -39,7 +39,8 @@ local en = {
 	["pause.autorun"] = "AUTO ACC.",
 	["pause.resume_game"] = "RESUME GAME",
 	["pause.abort_game"] = "ABORT GAME",
-	["pause.save_game"] = "SAVE GAME",
+
+	["save.title"] = "SAVE GAME",
 
 	["load.title"] = "LOAD GAME",
 	["load.slots"] = "Slots",
@@ -232,7 +233,8 @@ local ru = {
 	["pause.autorun"] = "АВТОУСКОРЕНИЕ",
 	["pause.resume_game"] = "ПРОДОЛЖИТЬ ИГРУ",
 	["pause.abort_game"] = "ПРЕРВАТЬ ИГРУ",
-	["pause.save_game"] = "СОХРАНИТЬ ИГРУ",
+
+	["save.title"] = "СОХРАНИТЬ ИГРУ",
 
 	["load.title"] = "ПРОДОЛЖИТЬ ИГРУ",
 	["load.slots"] = "Слоты",
