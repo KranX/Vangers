@@ -1,6 +1,7 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 #include "script/ui_model.h"
+#include "ui/layout_source.h"
 
 #include <toml.hpp>
 
@@ -175,6 +176,23 @@ int main() {
 			std::cerr << "FAIL: acs source graph " << *language << "/" << *layout << '\n';
 			std::cerr << "  expected: " << *expected << '\n';
 			std::cerr << "  actual:   " << actual << '\n';
+			++failures;
+		}
+
+		UiScreenModel source_screen;
+		const std::string source_path =
+			std::string(TEST_SCRIPTS_DIR) + "/ui/layouts/" + *layout + ".lua";
+		if (!vangers::ui::LoadLayoutSource(
+				source_path, *language == "ru", &source_screen, &error
+			)) {
+			Check(false, "load acs layout source " + *layout, error);
+			continue;
+		}
+		const std::string source_actual = BuildSignature(source_screen);
+		if (source_actual != actual) {
+			std::cerr << "FAIL: scripting-off source graph " << *language << "/" << *layout << '\n';
+			std::cerr << "  lua: " << actual << '\n';
+			std::cerr << "  cpp: " << source_actual << '\n';
 			++failures;
 		}
 		++compared;

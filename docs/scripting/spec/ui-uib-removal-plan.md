@@ -94,9 +94,14 @@ variant selected by `curLocData->ID`. The native iscreen objects still run the
 events, but no layout property is copied from them.
 
 `legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
-are built from source-first ACS content. `acs_runtime` is the temporary owner
-of the compiled `acs_en`/`acs_ru` container; it disappears when the native
-loader no longer reads the `.uib` at startup.
+are built from source-first ACS content. The runtime `--scripting=off` path no
+longer needs the compiled container: `ui/layout_source.cpp` reads the same
+TOML with toml11, and `script_ui_acs_parity` checks the C++ and Lua models
+match for all five screens in EN/RU. `acs_runtime` remains the owner of the
+compiled `acs_en`/`acs_ru` container only for the compile-time
+`VANGERS_SCRIPTING=OFF` build, which has no `UiScreenModel`/layout renderer;
+removing that last consumer (or porting the loader to the OFF build) lets the
+two `acs_low*.uib` files go.
 
 ## Strategy
 

@@ -426,7 +426,10 @@ selects the layout from `acsScrD->curScrID`, builds the native objects through
 `BuildAcsScreen` instead of reading the compiled `.uib` screen, applies the
 window offset and swaps the screen into `acsScrD` for the shared state/volume
 helpers. `QuantPause` draws the original background/objects and routes named
-actions through Lua. After sixteen frames the hooks write the BMP, raw indexed
+actions through Lua. When the live session is off (`--scripting=off`), the C++
+fallback reads the same TOML source directly with `ui/layout_source.cpp`
+(toml11), resolves the small pause/save label set from the source-first
+`text.lua` values and routes the C++ pause/save actions without Lua. After sixteen frames the hooks write the BMP, raw indexed
 buffer and textual dump (screen ID, background resource, every ACS object's
 ID/type/position/size/resource/frame and the scroller/input-field state). With
 `VANGERS_UI_TEST_PAUSE_ACTIONS=1` they then toggle sound, move the sound
@@ -448,7 +451,8 @@ write `save01.dat` with the typed name, the cancel path must not. The native
 object dump matches the compiled screen; `VANGERS_UI_TEST_SAVE_NATIVE=1` keeps
 the native screen as the comparison oracle. `script_ui_acs_parity` compares all
 EN/RU pause and save layout models against the compact source-graph fixture in
-`tests/fixtures/acs/parity.toml`.
+`tests/fixtures/acs/parity.toml`, and also against the C++ toml11 loader so the
+scripting-off fallback stays byte-identical to the Lua model.
 
 The in-game inventory has its own live baseline:
 `tests/ui/run_inventory_harness.ps1` loads the same escave fixture,

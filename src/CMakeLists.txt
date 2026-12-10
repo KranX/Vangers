@@ -83,6 +83,7 @@ SET(vangers_SRCS
 	terra/splay.cpp
 	terra/vmap.cpp #ASM
 	ui/acs_content.cpp
+	ui/layout_source.cpp
 	ui/native_actint_loader.cpp
 	ui/native_actint_screens.cpp
 	ui/native_screen_loader.cpp

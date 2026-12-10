@@ -1,6 +1,7 @@
 #include "ui_renderer.h"
 
 #include "acs_content.h"
+#include "layout_source.h"
 
 #include "global.h"
 #include "lang.h"
@@ -551,31 +552,35 @@ void LayoutUiRenderer::QuantResults(iScreen *current) {
 bool LayoutUiRenderer::StartPause(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr) {
-		if (error != nullptr) {
-			*error = "live scripting session is not running";
-		}
-		return false;
-	}
 	if (acsScrD == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt pause screen is not ready";
 		}
 		return false;
 	}
-	engine_ = &session->Engine();
-	const char *language = lang() == RUSSIAN ? "ru" : "en";
-	std::string language_error;
-	script::SelectUiLanguage(*engine_, language, &language_error);
-	LoadDynamicLabels();
 
 	const int pause_screen_id = acsScrD->curScrID != 0
 									? acsScrD->curScrID
 									: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
 	const char *layout_name = pause_screen_id == 1 ? "pause_game" : "pause";
-	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
+	if (session != nullptr) {
+		engine_ = &session->Engine();
+		const char *language = lang() == RUSSIAN ? "ru" : "en";
+		std::string language_error;
+		script::SelectUiLanguage(*engine_, language, &language_error);
+		LoadDynamicLabels();
+		if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
+			engine_ = nullptr;
+			return false;
+		}
+	} else {
+		// Scripting-off fallback: read the same layout source without Lua.
 		engine_ = nullptr;
-		return false;
+		LoadDynamicLabels();
+		const std::string path = uvsLiveScriptRoot() + "/ui/layouts/" + layout_name + ".lua";
+		if (!LoadLayoutSource(path, lang() == RUSSIAN, &screen_, error)) {
+			return false;
+		}
 	}
 
 	if (!BuildAcsScreen(screen_, &pause_screen_, error)) {
@@ -653,32 +658,36 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 bool LayoutUiRenderer::StartSave(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr) {
-		if (error != nullptr) {
-			*error = "live scripting session is not running";
-		}
-		return false;
-	}
 	if (acsScrD == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt save screen is not ready";
 		}
 		return false;
 	}
-	engine_ = &session->Engine();
-	const char *language = lang() == RUSSIAN ? "ru" : "en";
-	std::string language_error;
-	script::SelectUiLanguage(*engine_, language, &language_error);
-	LoadDynamicLabels();
 
 	const int save_screen_id = acsScrD->curScrID != 0
 								   ? acsScrD->curScrID
 								   : (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
 	const char *layout_name =
 		save_screen_id == 4 ? "save_scr01" : (save_screen_id == 5 ? "save_scr02" : "save");
-	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
+	if (session != nullptr) {
+		engine_ = &session->Engine();
+		const char *language = lang() == RUSSIAN ? "ru" : "en";
+		std::string language_error;
+		script::SelectUiLanguage(*engine_, language, &language_error);
+		LoadDynamicLabels();
+		if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
+			engine_ = nullptr;
+			return false;
+		}
+	} else {
+		// Scripting-off fallback: read the same layout source without Lua.
 		engine_ = nullptr;
-		return false;
+		LoadDynamicLabels();
+		const std::string path = uvsLiveScriptRoot() + "/ui/layouts/" + layout_name + ".lua";
+		if (!LoadLayoutSource(path, lang() == RUSSIAN, &screen_, error)) {
+			return false;
+		}
 	}
 	if (!BuildAcsScreen(screen_, &save_screen_, error)) {
 		engine_ = nullptr;
@@ -2302,18 +2311,19 @@ void LayoutUiRenderer::ActivateAction(
 	const script::UiActionPayload &payload,
 	bool play_sound
 ) {
-	if (engine_ == nullptr) {
-		return;
-	}
 	if (play_sound) {
 		PlaySelectSound();
 	}
 	script::UiActionResult result;
-	std::string error;
-	if (!script::ActivateUiAction(*engine_, screen_.name, action, payload, &result, &error)) {
-		SetStatus(error);
-		return;
+	if (engine_ != nullptr) {
+		std::string error;
+		if (!script::ActivateUiAction(*engine_, screen_.name, action, payload, &result, &error)) {
+			SetStatus(error);
+			return;
+		}
 	}
+	// Without a live Lua session the C++ action mapping below still runs for
+	// the source-first pause/save fallback; unknown actions are no-ops.
 	if (action == "set_volume") {
 		const bool music = payload.channel == "music";
 		iSetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR, payload.value);
@@ -2744,6 +2754,28 @@ void LayoutUiRenderer::UpdatePendingCommand(std::string command) {
 
 void LayoutUiRenderer::LoadDynamicLabels() {
 	if (engine_ == nullptr) {
+		// Scripting-off fallback: the pause/save screens still need their
+		// catalog labels even when the live Lua session is unavailable.
+		const bool russian = lang() == RUSSIAN;
+		std::string text;
+		if (LookupAcsFallbackText("load.empty", russian, &text)) {
+			empty_slot_label_ = settings::utf8_to_cp866(text);
+		}
+		if (LookupAcsFallbackText("load.unnamed", russian, &text)) {
+			unnamed_save_label_ = settings::utf8_to_cp866(text);
+		}
+		if (LookupAcsFallbackText("graphics.on", russian, &text)) {
+			on_label_ = settings::utf8_to_cp866(text);
+		}
+		if (LookupAcsFallbackText("graphics.off", russian, &text)) {
+			off_label_ = settings::utf8_to_cp866(text);
+		}
+		if (LookupAcsFallbackText("controls.on", russian, &text)) {
+			controls_on_label_ = settings::utf8_to_cp866(text);
+		}
+		if (LookupAcsFallbackText("controls.off", russian, &text)) {
+			controls_off_label_ = settings::utf8_to_cp866(text);
+		}
 		return;
 	}
 	std::string text;

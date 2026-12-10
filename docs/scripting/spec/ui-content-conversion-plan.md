@@ -190,6 +190,11 @@ oracle**, not a new runtime format.
   (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` (`ACS_PAUSE_SCREEN1`) carry the
   complete ACS object graph; `BuildAcsScreen` constructs the native objects and
   the `ui_escave_pause`/`ui_game_pause` goldens pass. `legacy_acs` is removed.
+- Done: the runtime `--scripting=off` fallback reads the same pause/save TOML
+  with `ui/layout_source.cpp` (toml11) and routes the C++ pause/save actions
+  without Lua. `script_ui_acs_parity` now compares the Lua and C++ models for
+  all five screens in EN/RU. The compiled `acs_low*.uib` remains only for the
+  compile-time `VANGERS_SCRIPTING=OFF` build.
 - Done: `save.lua`/`save_scr01.lua`/`save_scr02.lua` carry the complete
   `ACS_SAVE_SCREEN0..2` object graph; `StartSave`/`QuantSave` reuse the native
   slot-name/input/save helpers, and `ui_save` covers the initial frame, edited

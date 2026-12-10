@@ -1334,6 +1334,11 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
 }
 
+std::string uvsLiveScriptRoot() {
+	static const std::string root = ResolveLiveScriptRoot();
+	return root;
+}
+
 bool uvsLiveApplyItemDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;

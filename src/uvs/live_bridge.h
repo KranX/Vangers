@@ -96,6 +96,11 @@ void uvsLiveScriptedWorldReset();
 // higher-level hooks above.
 vangers::script::LiveScriptSession *uvsLiveScriptingSession();
 
+// Resolved scripts root (the directory that contains live/init.lua). The
+// source-first scripting-off fallback reads the same layout files without a
+// live session.
+std::string uvsLiveScriptRoot();
+
 // True when the live session is running, scripting is in On mode and the
 // layout UI renderer is enabled. The menu falls back to legacy otherwise.
 bool uvsLiveUiRendererEnabled();
