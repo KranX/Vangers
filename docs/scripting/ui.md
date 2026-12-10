@@ -660,9 +660,11 @@ dispatch remains.
   visible rows and row labels) are layout-driven through `ui/layouts/hud`
   `actint_menu` widgets, and the draw implementation is renderer-owned
   (`ui/actint_menu_draw.cpp`); the live native menu objects still supply the
-  rows and the call site. The validator checks the rows the live menu exposes;
-  the shipped compiled resource can omit a source row until the `.uib` is
-  regenerated.
+  rows and the call site. The `InfoPanel` draw body is renderer-owned too
+  (`ui/actint_panel_draw.cpp`); the live native panel rows keep their pixels
+  while the implementation is out of `actint.cpp`. The validator checks the
+  rows the live menu exposes; the shipped compiled resource can omit a source
+  row until the `.uib` is regenerated.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

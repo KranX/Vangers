@@ -73,7 +73,10 @@ Remaining native-only screens:
   delegates to it, so the renderer layer owns the pixels; the live native menu
   objects still own the call site and supply the rows until the menus are
   constructed from the layout;
-- parts of HUD/InfoPanel drawing that layouts only check or delegate.
+- HUD/InfoPanel drawing: the `InfoPanel::redraw` body now lives in
+  `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
+  native panels still supply the rows. Remaining pieces are the source
+  construction of HUD objects and the button/counter/indicator primitives.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

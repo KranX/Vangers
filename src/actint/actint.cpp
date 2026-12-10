@@ -27,6 +27,7 @@
 #include "../settings/text_encoding.h"
 #include "../sound/hsound.h"
 #include "../ui/actint_menu_draw.h"
+#include "../ui/actint_panel_draw.h"
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
@@ -4624,109 +4625,9 @@ void fncMenu::redraw(void) {
 }
 
 void InfoPanel::redraw(void) {
-	int i, x, y, fnt, col, col1 = 0, col_sz, tmp1, tmp2;
-	unsigned char *buf;
-	iScreenObject *obj;
-	InfoPanelItem *p = (InfoPanelItem *)items->first;
-
-	if (!iScreenOwner) {
-		buf = new unsigned char[SizeX * SizeY];
-	} else {
-		if (!(iScreenOwner->flags & EL_DATA_LOADED))
-			return;
-		obj = (iScreenObject *)iScreenOwner->owner;
-		obj->flags |= OBJ_MUST_REDRAW;
-		if (!bCol)
-			obj->flags |= OBJ_CLEAR_FON;
-		buf = (unsigned char *)iScreenOwner->fdata;
-	}
-
-	int b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
-	memset(buf, b_col, SizeX * SizeY);
-
-	if (!(flags & IP_RANGE_FONT))
-		y = OffsY + ((SizeY - items->Size * (aScrFonts[font]->SizeY + vSpace)) >> 1);
-	else
-		y = OffsY + ((SizeY - items->Size * (aScrFonts32[font]->SizeY + vSpace)) >> 1);
-
-	for (i = 0; i < items->Size; i++) {
-		if (p->font == -1)
-			fnt = font;
-		else
-			fnt = p->font;
-
-#ifdef _ACI_BML_FONTS_
-		col1 = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
-		if (p->color == -1) {
-			if (!(flags & IP_RANGE_FONT)) {
-				col = (aciCurColorScheme[FM_UNSELECT_BORDER_COL] << 8) |
-					  aciCurColorScheme[FM_UNSELECT_COL];
-				col |= (col1 << 16);
-			} else {
-				col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-					  aciCurColorScheme[FM_UNSELECT_START];
-				col_sz =
-					(aciCurColorScheme[FM_SELECT_SIZE] << 16) | aciCurColorScheme[FM_UNSELECT_SIZE];
-			}
-		} else {
-			if (!(flags & IP_RANGE_FONT)) {
-				col = col1;
-			} else {
-				if (p->color & (~0xFFFF)) {
-					tmp1 = p->color & 0xFF;
-					tmp2 = (p->color >> 8) & 0xFF;
-					col = (tmp2 << 16) | tmp1;
-
-					tmp1 = (p->color >> 16) & 0xFF;
-					tmp2 = (p->color >> 24) & 0xFF;
-					col_sz = (tmp2 << 16) | tmp1;
-				} else {
-					col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-						  aciCurColorScheme[FM_SELECT_START];
-					col_sz = (aciCurColorScheme[FM_SELECT_SIZE] << 16) |
-							 aciCurColorScheme[FM_SELECT_SIZE];
-				}
-			}
-		}
-#else
-		if (p->color == -1)
-			col = aciCurColorScheme[FM_UNSELECT_COL];
-		else
-			col = aciCurColorScheme[FM_SELECT_COL];
-#endif
-
-		if (flags & IP_NO_ALIGN) {
-			x = OffsX;
-		} else {
-			if (!(flags & IP_RANGE_FONT))
-				x = OffsX +
-					((SizeX - aStrLen((unsigned char *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
-			else
-				x = OffsX + ((SizeX - aStrLen32((void *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
-		}
-		if (y < 0)
-			ErrH.Abort("InfoPanel overflow...");
-		if (!(flags & IP_RANGE_FONT)) {
-			aPutStr(x, y, fnt, col, (unsigned char *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
-		} else {
-			aPutStr32(x, y, fnt, col, col_sz, (void *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
-		}
-
-		if (!(flags & IP_RANGE_FONT))
-			y += aScrFonts[font]->SizeY + vSpace;
-		else
-			y += aScrFonts32[font]->SizeY + vSpace;
-
-		p = (InfoPanelItem *)p->next;
-	}
-	if (!iScreenOwner) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-		delete[] buf;
-	}
-
-	if (ibs)
-		ibs->show();
-	flags &= ~IP_REDRAW;
+	// The drawing body lives in the layout/renderer layer now; the native
+	// panel object still owns the rows and the call site.
+	vangers::ui::DrawActIntInfoPanel(this);
 }
 
 void fncMenu::flush(void) {
