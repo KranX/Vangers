@@ -1507,6 +1507,27 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 
 	ADD_TEST(NAME script_ui_renderer COMMAND script_ui_renderer_test)
 
+	ADD_EXECUTABLE(script_ui_acs_parity_test
+		script_ui_acs_parity_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_ui_acs_parity_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_ui_acs_parity_test PRIVATE
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+		TEST_ACS_PARITY_FILE="${CMAKE_CURRENT_LIST_DIR}/fixtures/acs/parity.toml"
+	)
+
+	TARGET_LINK_LIBRARIES(script_ui_acs_parity_test PRIVATE
+		vangers_script
+		vangers_lua
+		toml11::toml11
+	)
+
+	ADD_TEST(NAME script_ui_acs_parity COMMAND script_ui_acs_parity_test)
+
 	ADD_EXECUTABLE(script_net_desync_test
 		script_net_desync_test.cpp
 	)

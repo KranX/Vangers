@@ -166,6 +166,8 @@ oracle**, not a new runtime format.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`
   walks the old ACS object graph and emits the source IDs, geometry, resources,
   text, colors, events and commands.
+- Done: `script_ui_acs_parity` compares the EN/RU layout models for all five
+  ACS screens against a compact fixture generated from that IR.
 - Done: the pause screens are source-first. `scripts/ui/layouts/pause.lua`
   (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` (`ACS_PAUSE_SCREEN1`) carry the
   complete ACS object graph; `BuildAcsScreen` constructs the native objects and

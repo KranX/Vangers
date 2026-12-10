@@ -40,7 +40,6 @@ extern int aciMouseFlagR;
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 void acsPrepareSlotName(int id, int slot_num);
 void acsPrepareSlotNameInput(int id, int slot_num);
-void acsBlinkInput();
 void iPutStr(
 	int x,
 	int y,
@@ -788,6 +787,7 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 	}
 	BeginSaveSlot(0);
 	save_capture_pending_ = true;
+	save_caret_timer_ = 0;
 	active_ = true;
 	return true;
 }
@@ -1680,7 +1680,24 @@ bool LayoutUiRenderer::QuantSave(std::string *command) {
 	if (!save_mode_ || save_screen_ == nullptr) {
 		return false;
 	}
-	acsBlinkInput();
+	// The legacy dispatcher blinks the active input caret every three ticks.
+	// The layout path does not run aciScreenDispatcher::Quant, so reproduce
+	// that small piece of state here.
+	if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
+		++save_caret_timer_;
+		if (save_caret_timer_ >= 3) {
+			save_caret_timer_ = 0;
+			char *text = acsScrD->activeInput->string;
+			const std::size_t length = text != nullptr ? std::strlen(text) : 0;
+			if (length > 0) {
+				char &last = text[length - 1];
+				last = last == '_' ? ' ' : '_';
+				acsScrD->activeInput->flags |= ACS_REDRAW_OBJECT;
+			}
+		}
+	} else {
+		save_caret_timer_ = 0;
+	}
 	PollSaveInput();
 	if (!save_command_.empty()) {
 		if (command != nullptr) {
@@ -2062,6 +2079,7 @@ void LayoutUiRenderer::Stop() {
 	save_objects_.clear();
 	save_slots_.clear();
 	save_command_.clear();
+	save_caret_timer_ = 0;
 	pause_mode_ = false;
 	if (pause_screen_ != nullptr) {
 		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {

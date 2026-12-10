@@ -279,6 +279,7 @@ class LayoutUiRenderer {
 	std::map<std::string, aciScreenObject *> save_objects_;
 	std::map<int, aciScreenObject *> save_slots_;
 	std::string save_command_;
+	int save_caret_timer_ = 0;
 	bool inventory_mode_ = false;
 	std::map<std::string, aButton *> inventory_buttons_;
 	std::map<std::string, invMatrix *> inventory_matrices_;

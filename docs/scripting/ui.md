@@ -413,7 +413,9 @@ call the original `ACS_SAVE_GAME` handler on OK. The harness captures the
 initial frame and a named edit, then confirms or cancels: the save path must
 write `save01.dat` with the typed name, the cancel path must not. The native
 object dump matches the compiled screen; `VANGERS_UI_TEST_SAVE_NATIVE=1` keeps
-the native screen as the comparison oracle.
+the native screen as the comparison oracle. `script_ui_acs_parity` compares all
+EN/RU pause and save layout models against the compact source-graph fixture in
+`tests/fixtures/acs/parity.toml`.
 
 The in-game inventory has its own live baseline:
 `tests/ui/run_inventory_harness.ps1` loads the same escave fixture,

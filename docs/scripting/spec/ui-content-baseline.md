@@ -65,6 +65,8 @@ slot fields, OK/Cancel frame sequences) and differ only in the background
 asset and offsets. `ui_save` verifies the initial frame, an edited slot name,
 the save path and the cancel path. The native object dump
 (`acsDumpScreenState`) matches between the layout and the compiled screen.
+`script_ui_acs_parity` compares every EN/RU pause and save layout against
+`tests/fixtures/acs/parity.toml`, a compact signature generated from the IR.
 
 ActInt resources are not yet reproduced from the current sources:
 
