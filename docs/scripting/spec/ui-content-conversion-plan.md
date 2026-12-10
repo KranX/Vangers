@@ -247,6 +247,12 @@ oracle**, not a new runtime format.
   and cell grids are compared and swapped in place before ActInt init; placed
   items, parameter data and live UVS pointers stay runtime state. `ui_hud` and
   `ui_inventory` report `matrix_source=source` plus `matrix_parity=ok`.
+- Done: the 78 game and 78 iScreen `invItem` prototypes are source-first. The
+  generated `scripts/data/actint/items/{low,high}_{en,ru}.lua` static fields are
+  compared and swapped in place before ActInt init; live item state, placed
+  matrix items, parameter data, menu links, loaded frames and UVS pointers stay
+  runtime state. `ui_hud` and `ui_inventory` report `item_source=source` plus
+  `item_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

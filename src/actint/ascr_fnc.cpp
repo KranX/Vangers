@@ -26,6 +26,7 @@
 #include "../ui/actint_button_source.h"
 #include "../ui/actint_counter_source.h"
 #include "../ui/actint_indicator_source.h"
+#include "../ui/actint_item_source.h"
 #include "../ui/actint_matrix_source.h"
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_panel_source.h"
@@ -703,6 +704,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntMatricesParityReport() != "ok") {
 		std::cerr << "source ActInt matrices parity mismatch: "
 				  << vangers::ui::SourceActIntMatricesParityReport() << '\n';
+	}
+	std::string item_error;
+	if (!vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error)) {
+		// The compiled item prototypes stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt items disabled: " << item_error << '\n';
+	} else if (vangers::ui::SourceActIntItemsParityReport() != "ok") {
+		std::cerr << "source ActInt items parity mismatch: "
+				  << vangers::ui::SourceActIntItemsParityReport() << '\n';
 	}
 	std::string ml_error;
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {

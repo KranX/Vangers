@@ -456,6 +456,18 @@ native page drawing.
   and the cell grid in place before ActInt init; placed items, parameter data
   and live UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory`
   dumps report `matrix_source=source` and `matrix_parity=ok`.
+- `scripts/data/actint/items/{low,high}_{en,ru}.lua` — generated static
+  `invItem` prototype fields for the 78 game and 78 iScreen items; produced by
+  `vangers_ui_content_ir --emit-lua items` from the pinned
+  `actint.inc`/`items.inc`/`main_l.inc`/`main_h.inc`/`aci_iscr.inc` sources.
+  `scripts/tests/130_ui_actint_items.lua` pins the list order, ids, names,
+  classes, flags, slot types, shapes, actions, number indices, comments, prompts,
+  templates, frame names, AVI ids and mech part data.
+  `vangers::ui::LoadSourceActIntItems` (`src/ui/actint_item_source.cpp`)
+  compares and swaps only the static fields in place before ActInt init; live
+  item state, placed matrix items, parameter data, menu links, loaded frames and
+  UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory` dumps
+  report `item_source=source` and `item_parity=ok`.
 
 ## Live harness (TEST-13)
 
