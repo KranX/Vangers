@@ -233,10 +233,14 @@ keeps drawing the typed prompt and running its line timer.
 The in-game surface HUD is `scripts/ui/layouts/hud.lua` plus
 `scripts/ui/screens/hud.lua`. It owns the optional `aIndData` indicator
 surfaces (IDs 0..7), the info-mode menu surfaces, the two surface buttons, the
-time/parameters panel surfaces and the IBS backdrop. `StartHud`/`QuantHud` only
-check that `AS_INFO_MODE` is active; ActInt keeps drawing the gauges, menus, map
-window,
-buttons and panels, and the inventory/pause transitions stop the HUD layout.
+time/parameters panel surfaces and the IBS backdrop. The three function menus
+are `kind = "actint_menu"` widgets: they carry the native menu type, the
+`.bmo`/IBS chrome paths, the visible-row count, the range-font mode and the
+source rows. `StartHud` validates the live native menus (type, geometry,
+visible rows, font mode, chrome assets and every row label the menu exposes)
+and then checks that `AS_INFO_MODE` is active; ActInt keeps drawing the
+gauges, menus, map window, buttons and panels, and the inventory/pause
+transitions stop the HUD layout.
 
 The multiplayer results pages use `scripts/ui/layouts/results_chrome.lua` and
 `results_detail.lua` plus matching `scripts/ui/screens` modules. They own the
@@ -642,8 +646,11 @@ dispatch remains.
   selected/formatted by
   `ui/panels/shop_list.lua`/`shop_price.lua`/`shop_info.lua`/`inventory_info.lua`/`inventory_pickup.lua`/`dialog_answers.lua`/`time_info.lua`/`world_messages.lua`
   but ActInt still draws the menus and panels. The escave PARAMETERS overlay
-  content is already layout-driven but the surrounding function-menu chrome
-  remains legacy.
+  content and the function-menu source model (menu type, chrome assets,
+  visible rows and row labels) are layout-driven through `ui/layouts/hud`
+  `actint_menu` widgets, but ActInt still draws the `fncMenu` chrome. The
+  validator checks the rows the live menu exposes; the shipped compiled
+  resource can omit a source row until the `.uib` is regenerated.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

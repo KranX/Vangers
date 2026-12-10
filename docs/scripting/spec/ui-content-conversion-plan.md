@@ -109,8 +109,11 @@ server search/create/config/info/chat flow, the global menu decorations,
 escave, dialog, shop, parameters, settings, quests, results, both pause screens
 and the three save screens.
 
-Screens that still have no layout (native-only) are the `fncMenu` chrome and
-the remaining ActInt overlays. The ActInt tutorial prompt texts
+Screens that still have no layout (native-only) are the remaining ActInt
+overlays. The fixed function-menu chrome is already described by
+`ui/layouts/hud` (`kind = "actint_menu"`: native menu type, `.bmo`/IBS assets,
+visible rows and row labels) and validated against the live menus, but ActInt
+still draws it. The ActInt tutorial prompt texts
 are already source-first through `ui/panels/tutorial_prompts` + the shared
 catalog; the compiled ActInt container remains runtime-owned for the other
 native overlays. These screens get new layout files; they must not get a second

@@ -163,6 +163,13 @@ local en = {
 	["tutorial.spiral"] = "Spiral Energy",
 	["time.day"] = "Day",
 
+	["function_menu.off"] = "OFF",
+	["function_menu.map"] = "MAP",
+	["function_menu.world_map"] = "THE CHAIN",
+	["function_menu.compass"] = "COMPASS",
+	["function_menu.camera"] = "CAMERA",
+	["function_menu.parameters"] = "PARAMETERS",
+
 	["parameters.title"] = "Parameters",
 	["parameters.luck"] = "LUCK",
 	["parameters.dominance"] = "DOMINANCE",
@@ -364,6 +371,13 @@ local ru = {
 	["tutorial.device"] = "Ресурс прибора",
 	["tutorial.spiral"] = "Заряд Спирали",
 	["time.day"] = "День",
+
+	["function_menu.off"] = "Выкл.",
+	["function_menu.map"] = "КАРТА",
+	["function_menu.world_map"] = "ЦЕПЬ МИРОВ",
+	["function_menu.compass"] = "КОМПАС",
+	["function_menu.camera"] = "КАМЕРА",
+	["function_menu.parameters"] = "ПАРАМЕТРЫ",
 
 	["parameters.title"] = "Параметры",
 	["parameters.luck"] = "УДАЧА",

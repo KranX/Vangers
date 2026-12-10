@@ -22,3 +22,19 @@ inf_button=0,id=5,control=13,type=2,x=634,y=530,sx=64,sy=67,frames=4,frame=0,fla
 panel=0,type=4,interf=3,x=622,y=7,sx=146,sy=45,maxstr=3,rows=2,flags=20
 panel_row=0,0,text=Day,font=-1,color=-1
 panel_row=0,1,text=  8 08:10:59,font=-1,color=23396
+layout_menu=0,type=1,x=606,y=64,sx=179,sy=234,vitems=6,range_font=1,rows=6
+layout_menu_row=0,0,fnc=0,text=OFF
+layout_menu_row=0,1,fnc=1,text=MAP
+layout_menu_row=0,2,fnc=2,text=THE CHAIN
+layout_menu_row=0,3,fnc=3,text=COMPASS
+layout_menu_row=0,4,fnc=4,text=CAMERA
+layout_menu_row=0,5,fnc=6,text=PARAMETERS
+layout_menu=1,type=10,x=606,y=64,sx=179,sy=234,vitems=5,range_font=1,rows=1
+layout_menu_row=1,0,fnc=0,text=OFF
+layout_menu=2,type=2,x=617,y=310,sx=177,sy=222,vitems=6,range_font=1,rows=6
+layout_menu_row=2,0,fnc=0,text=OFF
+layout_menu_row=2,1,fnc=1,text=MAP
+layout_menu_row=2,2,fnc=2,text=THE CHAIN
+layout_menu_row=2,3,fnc=3,text=COMPASS
+layout_menu_row=2,4,fnc=4,text=CAMERA
+layout_menu_row=2,5,fnc=6,text=PARAMETERS

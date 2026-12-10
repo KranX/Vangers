@@ -1,8 +1,10 @@
 -- Live in-game surface HUD. The native ActInt dispatcher keeps drawing the
 -- indicators, menus, buttons, counters, InfoPanels and IBS backdrop; this
--- layout owns their surface geometry and optional indicator set. Absent
--- indicators are still listed as 1x1 panels; C++ only checks the native
--- info-mode state.
+-- layout owns their surface geometry, the optional indicator set, and the
+-- source model of the three function menus (type, chrome bitmap, visible
+-- rows, row labels/functions). ActInt still draws and runs the menus; C++
+-- validates the live menus against these actint_menu widgets. Absent
+-- indicators are still listed as 1x1 panels.
 return [=[
 name = "hud"
 width = 800
@@ -91,30 +93,95 @@ focusable = false
 
 [[widgets]]
 id = "category_menu"
-kind = "panel"
+kind = "actint_menu"
+menu_type = 1
 x = 606
 y = 64
 w = 179
 h = 234
+visible_items = 6
+range_font = true
+bml = "resource/actint/800x600/fncmenu/w01.bmo"
+ibs = "resource/actint/800x600/fncmenu/w01"
 focusable = false
+
+[[widgets.rows]]
+text = "function_menu.off"
+function = 0
+
+[[widgets.rows]]
+text = "function_menu.map"
+function = 1
+
+[[widgets.rows]]
+text = "function_menu.world_map"
+function = 2
+
+[[widgets.rows]]
+text = "function_menu.compass"
+function = 3
+
+[[widgets.rows]]
+text = "function_menu.camera"
+function = 4
+
+[[widgets.rows]]
+text = "function_menu.parameters"
+function = 6
 
 [[widgets]]
 id = "world_menu"
-kind = "panel"
+kind = "actint_menu"
+menu_type = 10
 x = 606
 y = 64
 w = 179
 h = 234
+visible_items = 5
+range_font = true
 focusable = false
+
+[[widgets.rows]]
+text = "function_menu.off"
+function = 0
 
 [[widgets]]
 id = "function_menu"
-kind = "panel"
+kind = "actint_menu"
+menu_type = 2
 x = 617
 y = 310
 w = 177
 h = 222
+visible_items = 6
+range_font = true
+bml = "resource/actint/800x600/fncmenu/w02.bmo"
+ibs = "resource/actint/800x600/fncmenu/w02"
 focusable = false
+
+[[widgets.rows]]
+text = "function_menu.off"
+function = 0
+
+[[widgets.rows]]
+text = "function_menu.map"
+function = 1
+
+[[widgets.rows]]
+text = "function_menu.world_map"
+function = 2
+
+[[widgets.rows]]
+text = "function_menu.compass"
+function = 3
+
+[[widgets.rows]]
+text = "function_menu.camera"
+function = 4
+
+[[widgets.rows]]
+text = "function_menu.parameters"
+function = 6
 
 [[widgets]]
 id = "weapons_menu"

@@ -1458,6 +1458,9 @@ void HudTestWrite() {
 	DumpHudCounters(stream, "int_counter", aScrDisp->intCounters);
 	DumpHudCounters(stream, "inf_counter", aScrDisp->infCounters);
 	DumpHudPanels(stream);
+	if (hud_layout_ui != nullptr && hud_layout_ui->HudActive()) {
+		stream << hud_layout_ui->HudMenusForTest();
+	}
 	stream.flush();
 	std::cout << "hud snapshot written" << std::endl;
 	std::exit(0);

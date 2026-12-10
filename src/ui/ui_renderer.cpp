@@ -895,6 +895,31 @@ InfoPanel *FindActIntInfoPanel(int type) {
 	return scan(aScrDisp->infoPanels);
 }
 
+// ActInt keeps two menu lists: the surface menus and the iscreen-owner menus.
+// The layout describes the menu by its native type, so look in both lists.
+fncMenu *FindActIntMenu(int type) {
+	if (aScrDisp == nullptr) {
+		return nullptr;
+	}
+	auto scan = [type](iList *list) -> fncMenu * {
+		if (list == nullptr) {
+			return nullptr;
+		}
+		fncMenu *menu = static_cast<fncMenu *>(list->last);
+		while (menu != nullptr) {
+			if (menu->type == type) {
+				return menu;
+			}
+			menu = static_cast<fncMenu *>(menu->prev);
+		}
+		return nullptr;
+	};
+	if (fncMenu *menu = scan(aScrDisp->menuList)) {
+		return menu;
+	}
+	return scan(aScrDisp->i_menuList);
+}
+
 } // namespace
 
 bool LayoutUiRenderer::StartShopActInt(std::string *error) {
@@ -1020,6 +1045,66 @@ void LayoutUiRenderer::QuantWorldMessage() {
 	}
 }
 
+bool LayoutUiRenderer::ValidateHudMenus(std::string *error) {
+	const auto fail = [error](std::string message) {
+		if (error != nullptr) {
+			*error = std::move(message);
+		}
+		return false;
+	};
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "actint_menu") {
+			continue;
+		}
+		const std::string menu_name = "ActInt menu " + std::to_string(widget.menu_type);
+		fncMenu *menu = FindActIntMenu(widget.menu_type);
+		if (menu == nullptr) {
+			return fail(menu_name + " is not available");
+		}
+		if (menu->PosX != widget.x || menu->PosY != widget.y || menu->SizeX != widget.w ||
+			menu->SizeY != widget.h) {
+			return fail(menu_name + " geometry differs from the layout");
+		}
+		if (widget.menu_visible_items > 0 && menu->VItems != widget.menu_visible_items) {
+			return fail(menu_name + " visible-item count differs from the layout");
+		}
+		if (((menu->flags & FM_RANGE_FONT) != 0) != widget.menu_range_font) {
+			return fail(menu_name + " font mode differs from the layout");
+		}
+		if (!widget.menu_bitmap.empty() &&
+			(menu->bml_name == nullptr || widget.menu_bitmap != menu->bml_name)) {
+			return fail(menu_name + " bitmap chrome differs from the layout");
+		}
+		if (!widget.menu_ibs.empty() &&
+			(menu->ibs_name == nullptr || widget.menu_ibs != menu->ibs_name)) {
+			return fail(menu_name + " IBS chrome differs from the layout");
+		}
+		for (const script::UiWidgetMenuRow &row : widget.rows) {
+			// The shipped compiled resource can omit a source row for a game
+			// mode or predate a source change (the .uib is generated). Validate
+			// the label of every row the live menu exposes; presence itself is
+			// owned by the ActInt game state.
+			bool checked = false;
+			bool matched = row.label.empty();
+			fncMenuItem *item =
+				menu->items != nullptr ? static_cast<fncMenuItem *>(menu->items->last) : nullptr;
+			while (item != nullptr) {
+				if (item->fnc_code == row.function_code) {
+					checked = true;
+					if (item->name != nullptr && row.label == item->name) {
+						matched = true;
+					}
+				}
+				item = static_cast<fncMenuItem *>(item->prev);
+			}
+			if (checked && !matched) {
+				return fail(menu_name + " " + row.text + " label differs from the layout");
+			}
+		}
+	}
+	return true;
+}
+
 bool LayoutUiRenderer::StartHud(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
@@ -1046,6 +1131,11 @@ bool LayoutUiRenderer::StartHud(std::string *error) {
 		screen_ = script::UiScreenModel{};
 		return false;
 	}
+	if (!ValidateHudMenus(error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	}
 	hud_mode_ = true;
 	active_ = true;
 	return true;
@@ -1058,6 +1148,28 @@ void LayoutUiRenderer::QuantHud() {
 	if (aScrDisp->curMode != AS_INFO_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
 		Stop();
 	}
+}
+
+std::string LayoutUiRenderer::HudMenusForTest() const {
+	std::ostringstream out;
+	int index = 0;
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.kind != "actint_menu") {
+			continue;
+		}
+		out << "layout_menu=" << index << ",type=" << widget.menu_type << ",x=" << widget.x
+			<< ",y=" << widget.y << ",sx=" << widget.w << ",sy=" << widget.h
+			<< ",vitems=" << widget.menu_visible_items
+			<< ",range_font=" << (widget.menu_range_font ? 1 : 0) << ",rows=" << widget.rows.size()
+			<< '\n';
+		for (std::size_t row = 0; row < widget.rows.size(); ++row) {
+			const script::UiWidgetMenuRow &entry = widget.rows[row];
+			out << "layout_menu_row=" << index << "," << row << ",fnc=" << entry.function_code
+				<< ",text=" << entry.label << '\n';
+		}
+		index++;
+	}
+	return out.str();
 }
 
 bool LayoutUiRenderer::QuantPause(std::string *command) {
@@ -1566,6 +1678,13 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		}
 		if (!widget.alt_label.empty()) {
 			widget.alt_label = settings::utf8_to_cp866(widget.alt_label);
+		}
+		// fncMenu row names are compared with the CP866 names stored in the
+		// native ActInt menu, so convert the resolved catalog labels once here.
+		for (script::UiWidgetMenuRow &row : widget.rows) {
+			if (!row.label.empty()) {
+				row.label = settings::utf8_to_cp866(row.label);
+			}
 		}
 	}
 	list_index_ = 0;

@@ -87,6 +87,21 @@ int main() {
 			ru_controls_title->label
 		);
 	}
+	UiScreenModel ru_hud;
+	Check(LoadUiScreen(engine, "hud", &ru_hud, &error), "load Russian hud", error);
+	const auto *ru_category_menu = Find(ru_hud, "category_menu");
+	if (ru_category_menu != nullptr && ru_category_menu->rows.size() == 6) {
+		Check(
+			ru_category_menu->rows[0].label == "Выкл.",
+			"Russian function-menu off",
+			ru_category_menu->rows[0].label
+		);
+		Check(
+			ru_category_menu->rows[2].label == "ЦЕПЬ МИРОВ",
+			"Russian function-menu world map",
+			ru_category_menu->rows[2].label
+		);
+	}
 	Check(SelectUiLanguage(engine, "en", &error), "select English", error);
 	UiScreenModel en_sound;
 	Check(LoadUiScreen(engine, "sound", &en_sound, &error), "load English sound", error);
@@ -98,6 +113,54 @@ int main() {
 		LookupUiText(engine, "load.empty", &dynamic_text, &error), "lookup English load text", error
 	);
 	Check(dynamic_text == "Empty slot", "English empty-slot label", dynamic_text);
+
+	UiScreenModel hud;
+	Check(LoadUiScreen(engine, "hud", &hud, &error), "load hud", error);
+	const auto *category_menu = Find(hud, "category_menu");
+	if (category_menu != nullptr) {
+		Check(category_menu->kind == "actint_menu", "hud menu kind", category_menu->kind);
+		Check(
+			category_menu->menu_type == 1, "hud menu type", std::to_string(category_menu->menu_type)
+		);
+		Check(category_menu->menu_visible_items == 6, "hud menu visible items");
+		Check(
+			category_menu->menu_bitmap == "resource/actint/800x600/fncmenu/w01.bmo",
+			"hud menu bitmap",
+			category_menu->menu_bitmap
+		);
+		Check(category_menu->menu_range_font, "hud menu range font");
+		Check(category_menu->rows.size() == 6, "hud menu row count");
+		if (category_menu->rows.size() == 6) {
+			Check(
+				category_menu->rows[0].label == "OFF",
+				"hud menu first row",
+				category_menu->rows[0].label
+			);
+			Check(category_menu->rows[0].function_code == 0, "hud menu first function");
+			Check(
+				category_menu->rows[5].label == "PARAMETERS",
+				"hud menu last row",
+				category_menu->rows[5].label
+			);
+			Check(category_menu->rows[5].function_code == 6, "hud menu last function");
+		}
+	}
+	const auto *targets_menu = Find(hud, "world_menu");
+	if (targets_menu != nullptr) {
+		Check(targets_menu->menu_type == 10, "hud targets menu type");
+		Check(targets_menu->menu_visible_items == 5, "hud targets visible items");
+		Check(targets_menu->rows.size() == 1, "hud targets row count");
+	}
+	const auto *surface_menu = Find(hud, "function_menu");
+	if (surface_menu != nullptr) {
+		Check(surface_menu->menu_type == 2, "hud function menu type");
+		Check(surface_menu->menu_visible_items == 6, "hud function menu visible items");
+		Check(
+			surface_menu->menu_ibs == "resource/actint/800x600/fncmenu/w02",
+			"hud function menu ibs",
+			surface_menu->menu_ibs
+		);
+	}
 
 	UiActionPayload payload;
 	UiActionResult result;

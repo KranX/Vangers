@@ -51,6 +51,31 @@ test("layout pipeline loads every headless screen", function()
 	end
 end)
 
+test("hud owns the function menu chrome", function()
+	local screen = layout.load("ui/layouts/hud", {})
+	local category = layout.find(screen, "category_menu")
+	expect_equal(category.kind, "actint_menu")
+	expect_equal(category.menu_type, 1)
+	expect_equal(category.visible_items, 6)
+	expect_equal(category.range_font, true)
+	expect_equal(category.bml, "resource/actint/800x600/fncmenu/w01.bmo")
+	expect_equal(#category.rows, 6)
+	expect_equal(category.rows[1].text, "function_menu.off")
+	expect_equal(category.rows[1]["function"], 0)
+	expect_equal(category.rows[6]["function"], 6)
+
+	local targets = layout.find(screen, "world_menu")
+	expect_equal(targets.menu_type, 10)
+	expect_equal(targets.visible_items, 5)
+	expect_equal(#targets.rows, 1)
+
+	local function_menu = layout.find(screen, "function_menu")
+	expect_equal(function_menu.menu_type, 2)
+	expect_equal(function_menu.x, 617)
+	expect_equal(function_menu.visible_items, 6)
+	expect_equal(function_menu.ibs, "resource/actint/800x600/fncmenu/w02")
+end)
+
 test("layout focus order follows y, then x, then id", function()
 	local screen = layout.load("ui/layouts/main_menu", {
 		new_game = true,
@@ -142,4 +167,22 @@ text = "b"
 	valid, err = layout.validate(duplicate)
 	expect_nil(valid)
 	expect_true(err:find("duplicate widget") ~= nil, err)
+
+	local menu = layout.parse([=[
+name = "bad_menu"
+width = 100
+height = 100
+[[widgets]]
+id = "menu"
+kind = "actint_menu"
+menu_type = 1
+x = 1
+y = 1
+w = 10
+h = 10
+visible_items = 1
+]=])
+	valid, err = layout.validate(menu)
+	expect_nil(valid)
+	expect_true(err:find("rows") ~= nil, err)
 end)

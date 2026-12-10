@@ -24,6 +24,17 @@ struct UiWidgetVariant {
 	std::string file;
 };
 
+// One source row of a native ActInt fncMenu. `label` is the resolved catalog
+// text; the C++ renderer converts it to CP866 before comparing it with the
+// live menu item name.
+struct UiWidgetMenuRow {
+	std::string text;
+	std::string label;
+	int function_code = -1;
+	int submenu = 0;
+	int bitmap_submenu = 0;
+};
+
 struct UiWidgetModel {
 	std::string id;
 	std::string kind;
@@ -112,6 +123,15 @@ struct UiWidgetModel {
 	int legacy_actint_prompt = 0;
 	// Surface HUD indicators use their native aIndData ID (0 is a valid ID).
 	int legacy_actint_indicator = -1;
+	// Source model of a native ActInt fncMenu. The layout names the menu type,
+	// visible row count, chrome bitmap assets and source rows; C++ validates the
+	// live native menu against them while ActInt keeps drawing and running it.
+	int menu_type = 0;
+	int menu_visible_items = 0;
+	bool menu_range_font = false;
+	std::string menu_bitmap;
+	std::string menu_ibs;
+	std::vector<UiWidgetMenuRow> rows;
 	std::string align_y = "top";
 	int bmp_level = -1;
 	// The intro reader loops over one or more text files, `page_lines` lines

@@ -117,6 +117,9 @@ class LayoutUiRenderer {
 		return active_ && hud_mode_;
 	}
 	void QuantHud();
+	// Deterministic dump of the layout-owned function-menu model, used by the
+	// live HUD golden alongside the native menu dump.
+	std::string HudMenusForTest() const;
 	// Binds the multiplayer results page ("MultiGame Results screen" or
 	// "... screen 2"). The native iscreen keeps drawing the columns and running
 	// the row/back events; the layout hydrates the live row geometry and text.
@@ -178,6 +181,7 @@ class LayoutUiRenderer {
 
 	bool LoadScreen(std::string_view name, std::string *error);
 	bool HandleInventoryClick(int x, int y);
+	bool ValidateHudMenus(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	bool EnsureMenuDecorations(std::string *error);

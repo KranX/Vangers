@@ -66,7 +66,10 @@ Screens already driven by layouts (native widgets still draw or run events):
 
 Remaining native-only screens:
 
-- `fncMenu` chrome around the escave parameters/shop/dialog overlays;
+- `fncMenu` drawing: the function-menu chrome (menu type, geometry, `.bmo`/IBS
+  assets, visible rows and row labels) is described and validated by
+  `ui/layouts/hud` through `kind = "actint_menu"` widgets, but ActInt still
+  draws and runs the menus;
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
 
 The identification screens already use a layout-owned interactive row map
@@ -281,8 +284,12 @@ channels, timers, speech keys and lock/unlock sequences.
   byte-identical.
 - **Save/load state**: save screens depend on runtime slot state; use the
   existing headless save fixtures.
-- **`fncMenu` conditions**: function-menu availability depends on game state;
-  the Lua schema needs explicit conditions and validation.
+- **`fncMenu` conditions**: the layout names each function menu's native type,
+  chrome assets and source rows, and validates every row the live menu
+  exposes. Availability still depends on game state (for example the
+  Parameters row is removed in network games), and a stale shipped `.uib` can
+  omit a source row; regenerate the compiled resource before switching the
+  drawing.
 - **Artifact packaging**: `.uib` must stay in artifacts until Phase 5; the
   manifest and CI checks are the guardrail.
 

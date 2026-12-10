@@ -21,6 +21,10 @@ layout.kind = {
 	slider = "slider",
 	key = "key",
 	info_panel = "info_panel",
+	-- Source model of a native ActInt fncMenu: the layout names the menu type,
+	-- chrome assets and rows; C++ validates the live menu and ActInt keeps
+	-- drawing and running it.
+	actint_menu = "actint_menu",
 	acs_input = "acs_input",
 	acs_scroller = "acs_scroller",
 	acs_base = "acs_base",
@@ -40,6 +44,7 @@ local valid_kinds = {
 	key = true,
 	info_panel = true,
 	legacy_actint = true,
+	actint_menu = true,
 	acs_input = true,
 	acs_scroller = true,
 	acs_base = true,
@@ -143,6 +148,38 @@ function layout.validate(screen, allowed_actions)
 			local ru_h = widget.h_ru or widget.h
 			if ru_x + ru_w > screen.width or ru_y + ru_h > screen.height then
 				fail(label .. " falls outside the screen bounds in the RU layout")
+			end
+			if widget.kind == "actint_menu" then
+				check_integer(widget.menu_type, label .. ".menu_type", 1, 65535)
+				check_integer(widget.visible_items, label .. ".visible_items", 1, 64)
+				if widget.range_font ~= nil and type(widget.range_font) ~= "boolean" then
+					fail(label .. ".range_font must be a boolean")
+				end
+				if widget.bml ~= nil then
+					check_string(widget.bml, label .. ".bml")
+				end
+				if widget.ibs ~= nil then
+					check_string(widget.ibs, label .. ".ibs")
+				end
+				if type(widget.rows) ~= "table" or #widget.rows == 0 then
+					fail(label .. ".rows must describe the function-menu content")
+				end
+				for row_index, row in ipairs(widget.rows) do
+					local row_label = label .. ".rows[" .. row_index .. "]"
+					if type(row) ~= "table" then
+						fail(row_label .. " must be a table")
+					end
+					check_string(row.text, row_label .. ".text")
+					check_integer(row["function"], row_label .. ".function", 0, 65535)
+					if row.submenu ~= nil then
+						check_integer(row.submenu, row_label .. ".submenu", 1, 65535)
+					end
+					if row.bitmap_submenu ~= nil then
+						check_integer(row.bitmap_submenu, row_label .. ".bitmap_submenu", 1, 65535)
+					end
+				end
+			elseif widget.rows ~= nil then
+				fail(label .. ".rows requires an actint_menu widget")
 			end
 			if widget.kind == "label" or widget.kind == "button" then
 				check_string(widget.text, label .. ".text")

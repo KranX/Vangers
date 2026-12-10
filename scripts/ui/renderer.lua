@@ -197,6 +197,18 @@ local function screen_model(name)
 			w = widget.w_ru or w
 			h = widget.h_ru or h
 		end
+		-- ActInt fncMenu source rows. The C++ renderer validates the live menu
+		-- against these labels/functions; the native menu keeps drawing.
+		local rows = {}
+		for _, row in ipairs(widget.rows or {}) do
+			rows[#rows + 1] = {
+				text = row.text,
+				label = text_api.require(text, row.text),
+				["function"] = row["function"],
+				submenu = row.submenu,
+				bitmap_submenu = row.bitmap_submenu,
+			}
+		end
 		widgets[#widgets + 1] = {
 			id = widget.id,
 			kind = widget.kind,
@@ -206,6 +218,12 @@ local function screen_model(name)
 			h = h,
 			label = label,
 			alt_label = alt_label,
+			menu_type = widget.menu_type,
+			visible_items = widget.visible_items,
+			menu_range_font = widget.range_font or false,
+			menu_bitmap = widget.bml or "",
+			menu_ibs = widget.ibs or "",
+			rows = rows,
 			text = widget.text,
 			action = widget.action or "",
 			font = widget.font,

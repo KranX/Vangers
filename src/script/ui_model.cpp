@@ -307,6 +307,50 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "legacy_actint_quest_menu", &widget->legacy_actint_quest_menu);
 	GetInteger(state, index, "legacy_actint_prompt", &widget->legacy_actint_prompt);
 	GetInteger(state, index, "legacy_actint_indicator", &widget->legacy_actint_indicator);
+	GetInteger(state, index, "menu_type", &widget->menu_type);
+	GetInteger(state, index, "visible_items", &widget->menu_visible_items);
+	if (!GetBoolean(state, index, "menu_range_font", &widget->menu_range_font)) {
+		widget->menu_range_font = false;
+	}
+	if (!GetString(state, index, "menu_bitmap", &widget->menu_bitmap)) {
+		widget->menu_bitmap.clear();
+	}
+	if (!GetString(state, index, "menu_ibs", &widget->menu_ibs)) {
+		widget->menu_ibs.clear();
+	}
+	widget->rows.clear();
+	lua_getfield(state, index, "rows");
+	if (lua_istable(state, -1)) {
+		const int rows = lua_absindex(state, -1);
+		const std::size_t count = lua_rawlen(state, rows);
+		widget->rows.reserve(count);
+		for (std::size_t i = 1; i <= count; ++i) {
+			lua_rawgeti(state, rows, static_cast<lua_Integer>(i));
+			if (!lua_istable(state, -1)) {
+				lua_pop(state, 2);
+				if (error != nullptr) {
+					*error = "layout menu row is not a table";
+				}
+				return false;
+			}
+			const int row_index = lua_absindex(state, -1);
+			UiWidgetMenuRow row;
+			if (!GetString(state, row_index, "text", &row.text) ||
+				!GetString(state, row_index, "label", &row.label) ||
+				!GetInteger(state, row_index, "function", &row.function_code)) {
+				lua_pop(state, 2);
+				if (error != nullptr) {
+					*error = "layout menu row is missing text or function";
+				}
+				return false;
+			}
+			GetInteger(state, row_index, "submenu", &row.submenu);
+			GetInteger(state, row_index, "bitmap_submenu", &row.bitmap_submenu);
+			widget->rows.push_back(std::move(row));
+			lua_pop(state, 1);
+		}
+	}
+	lua_pop(state, 1);
 	if (!GetString(state, index, "align_y", &widget->align_y)) {
 		widget->align_y = "top";
 	}
