@@ -189,9 +189,9 @@ legacy_resources = []
 
 [[screens]]
 id = "shop_actint"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/shop_actint"
-legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "inventory"

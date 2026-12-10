@@ -1114,102 +1114,17 @@ bool LayoutUiRenderer::StartShopActInt(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateShopActIntWidgets(error)) {
+	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 ||
+		iScrDisp->curScr == nullptr || iScrDisp->curScr->ScreenOffs != 800) {
+		if (error != nullptr) {
+			*error = "ActInt shop overlay is not ready";
+		}
 		engine_ = nullptr;
 		screen_ = script::UiScreenModel{};
-		shop_matrices_.clear();
-		shop_menus_.clear();
-		shop_panels_.clear();
-		shop_avis_.clear();
 		return false;
 	}
 	shop_actint_mode_ = true;
 	active_ = true;
-	return true;
-}
-
-bool LayoutUiRenderer::HydrateShopActIntWidgets(std::string *error) {
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_actint") {
-			continue;
-		}
-		if (widget.legacy_actint_matrix != 0) {
-			invMatrix *matrix =
-				FindActIntMatrix(widget.legacy_actint_matrix);
-			if (matrix == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt shop matrix not found: " +
-						std::to_string(widget.legacy_actint_matrix);
-				}
-				return false;
-			}
-			widget.x = matrix->ScreenX;
-			widget.y = matrix->ScreenY;
-			widget.w = matrix->ScreenSizeX;
-			widget.h = matrix->ScreenSizeY;
-			shop_matrices_[widget.id] = matrix;
-			hydrated = true;
-		}
-		if (widget.legacy_actint_menu != 0) {
-			fncMenu *menu = FindActIntMenu(widget.legacy_actint_menu);
-			if (menu == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt shop menu not found: " +
-						std::to_string(widget.legacy_actint_menu);
-				}
-				return false;
-			}
-			widget.x = menu->PosX;
-			widget.y = menu->PosY;
-			widget.w = menu->SizeX;
-			widget.h = menu->SizeY;
-			shop_menus_[widget.id] = menu;
-			hydrated = true;
-		}
-		if (widget.legacy_actint_panel_type != 0) {
-			InfoPanel *panel =
-				FindActIntInfoPanel(widget.legacy_actint_panel_type);
-			if (panel == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt shop panel not found: " +
-						std::to_string(widget.legacy_actint_panel_type);
-				}
-				return false;
-			}
-			widget.x = panel->PosX;
-			widget.y = panel->PosY;
-			widget.w = panel->SizeX;
-			widget.h = panel->SizeY;
-			shop_panels_[widget.id] = panel;
-			hydrated = true;
-		}
-		if (widget.legacy_actint_avi != 0) {
-			iScreenObject *object = iScrDisp->curScr != nullptr
-				? static_cast<iScreenObject *>(
-					  iScrDisp->curScr->get_object("Avi00")
-				  )
-				: nullptr;
-			if (object == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt shop Avi00 object not found";
-				}
-				return false;
-			}
-			widget.x = object->PosX - iScrDisp->curScr->ScreenOffs;
-			widget.y = object->PosY;
-			widget.w = object->SizeX;
-			widget.h = object->SizeY;
-			shop_avis_[widget.id] = object;
-			hydrated = true;
-		}
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "shop ActInt layout has no native bindings";
-		}
-		return false;
-	}
 	return true;
 }
 
@@ -2015,10 +1930,6 @@ void LayoutUiRenderer::Stop() {
 	inventory_counters_.clear();
 	inventory_panels_.clear();
 	shop_actint_mode_ = false;
-	shop_matrices_.clear();
-	shop_menus_.clear();
-	shop_panels_.clear();
-	shop_avis_.clear();
 	dialog_actint_mode_ = false;
 	world_message_mode_ = false;
 	hud_mode_ = false;

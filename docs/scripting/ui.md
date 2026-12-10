@@ -168,13 +168,10 @@ the fallback when live scripting is off or the Lua call fails; ActInt keeps
 drawing the menu and the AVI preview.
 
 The shop ActInt overlay is `scripts/ui/layouts/shop_actint.lua` plus
-`scripts/ui/screens/shop_actint.lua`. It mirrors the native objects while the
-`LocScreen*Shop` page is active in `AS_ISCREEN_INV_MODE`: the owned-item
-matrix (type 11), the category/mech/weapon/item list `fncMenu` types, the
-Price/Info/message `InfoPanel` types and the native `Avi00` iscreen object.
-`LayoutUiRenderer::StartShopActInt`/`QuantShopActInt` hydrate their live
-geometry; the layout owns the structure while ActInt keeps drawing and running
-all list selection, AVI playback and buy/sell events. The test-only shop
+`scripts/ui/screens/shop_actint.lua`. It owns the owned-item matrix, the
+category/list menu surfaces, the Price/Info panel surfaces and the Avi00
+preview while the `LocScreen*Shop` page is active in `AS_ISCREEN_INV_MODE`;
+ActInt keeps drawing and running selection/AVI/buy/sell events. The test-only shop
 baseline in `tests/ui/run_shop_harness.ps1` enters the page through the original
 `Button04` event, dumps the matrix/menus/panels/AVI state, switches the items
 category through `Button08`, then leaves through `Button09` and checks that the
@@ -545,9 +542,9 @@ dispatch remains.
   InfoPanel and IBS background, validates pickup/toggle actions through Lua and
   forwards the click to the original `KeyQuant` event. The shop ActInt overlay
   uses `ui/layouts/shop_actint` + `StartShopActInt`/`QuantShopActInt`: the
-  layout hydrates the owned matrix, category/list menus, Price/Info panels and
-  the `Avi00` hit box, while ActInt keeps drawing them and running selection,
-  AVI playback and buy/sell events. The escave dialog uses
+  layout owns the matrix/menu/panel/AVI surfaces, C++ checks the native shop
+  mode, while ActInt keeps drawing them and running selection, AVI playback and
+  buy/sell events. The escave dialog uses
   `ui/layouts/dialog_actint` + `StartDialogActInt`/`QuantDialogActInt`: the
   layout owns the phrase and answer surfaces while C++ checks the native
   InfoPanel/qMenu readiness and ActInt keeps drawing the phrase, menu rows and

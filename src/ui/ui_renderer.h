@@ -169,7 +169,6 @@ class LayoutUiRenderer {
 	bool HydrateEscaveWidgets(std::string *error);
 	bool HydrateInventoryWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
-	bool HydrateShopActIntWidgets(std::string *error);
 	bool HydrateHudWidgets(std::string *error);
 	bool HydrateResultsWidgets(std::string *error);
 	void LoadSliders();
@@ -284,10 +283,6 @@ class LayoutUiRenderer {
 	std::map<std::string, CounterPanel *> inventory_counters_;
 	std::map<std::string, InfoPanel *> inventory_panels_;
 	bool shop_actint_mode_ = false;
-	std::map<std::string, invMatrix *> shop_matrices_;
-	std::map<std::string, fncMenu *> shop_menus_;
-	std::map<std::string, InfoPanel *> shop_panels_;
-	std::map<std::string, iScreenObject *> shop_avis_;
 	bool dialog_actint_mode_ = false;
 	bool world_message_mode_ = false;
 	bool hud_mode_ = false;
