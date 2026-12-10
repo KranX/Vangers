@@ -48,16 +48,3 @@ kind = "actint"
 locale = "ru"
 resolution = "800x600"
 
-[[resources]]
-id = "acs_en"
-path = "resource/actint/acs_low.uib"
-kind = "acs"
-locale = "en"
-resolution = "all"
-
-[[resources]]
-id = "acs_ru"
-path = "resource/actint/acs_low2.uib"
-kind = "acs"
-locale = "ru"
-resolution = "all"

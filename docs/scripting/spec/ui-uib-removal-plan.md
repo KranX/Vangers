@@ -29,7 +29,7 @@ tables.
 
 ## Current state
 
-The repository still contains eight compiled resources:
+The repository still contains six compiled resources:
 
 | File | Contents |
 | --- | --- |
@@ -39,8 +39,9 @@ The repository still contains eight compiled resources:
 | `resource/actint/aci_low2.uib` | the same, RU |
 | `resource/actint/aci_hi.uib` | ActInt 800x600 (EN) |
 | `resource/actint/aci_hi2.uib` | ActInt 800x600 (RU) |
-| `resource/actint/acs_low.uib` | pause and save screens (EN) |
-| `resource/actint/acs_low2.uib` | pause and save screens (RU) |
+
+The two `acs_low*.uib` pause/save containers are removed: the source-first
+loader builds all five screens from the layout TOML at startup.
 
 `data/resource` also contains 88 tracked BMP/BMO/SVS/TXT assets that are
 referenced by the layouts and native widgets. Those assets are not the target
@@ -94,14 +95,13 @@ variant selected by `curLocData->ID`. The native iscreen objects still run the
 events, but no layout property is copied from them.
 
 `legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
-are built from source-first ACS content. The runtime `--scripting=off` path no
-longer needs the compiled container: `ui/layout_source.cpp` reads the same
-TOML with toml11, and `script_ui_acs_parity` checks the C++ and Lua models
-match for all five screens in EN/RU. `acs_runtime` remains the owner of the
-compiled `acs_en`/`acs_ru` container only for the compile-time
-`VANGERS_SCRIPTING=OFF` build, which has no `UiScreenModel`/layout renderer;
-removing that last consumer (or porting the loader to the OFF build) lets the
-two `acs_low*.uib` files go.
+are built from source-first ACS content. `ui/layout_source.cpp` reads the same
+TOML with toml11, `script_ui_acs_parity` checks the C++ and Lua models match
+for all five screens in EN/RU, and `ui/acs_source_screens.cpp` builds the five
+dispatcher screens at startup without reading `acs_low*.uib`. The
+`acs_runtime` ownership record and the `acs_en`/`acs_ru` manifest entries are
+removed with the files. The runtime `--scripting=off` fallback uses the same
+source path.
 
 ## Strategy
 

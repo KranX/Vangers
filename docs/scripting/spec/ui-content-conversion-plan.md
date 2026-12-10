@@ -58,7 +58,8 @@ Current inventory (2026-12-10):
 - all 47 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
 - 0 `legacy_*` occurrences;
-- 1 legacy screen (`server_flow`) and 2 runtime screens in the ownership registry.
+- 1 legacy screen (`server_flow`) and 1 runtime screen (`tutorial`) in the
+  ownership registry.
 
 The escave chrome and shop chrome are layout-owned through explicit
 `[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
@@ -98,8 +99,9 @@ read. The three save screens (`ACS_SAVE_SCREEN0..2`) are also source-first:
 `save.lua`, `save_scr01.lua` and `save_scr02.lua` carry the title, eight slot
 fields and the OK/Cancel base objects with their frame sequences. The native
 slot-name/input helpers and save-file IO stay in C++; the layout owns the
-object graph. `acs_runtime` is the temporary owner of the compiled ACS
-container until the native loader is switched off.
+object graph. `ui/acs_source_screens.cpp` builds all five screens at startup,
+so the compiled `acs_low*.uib` container and the `acs_runtime` ownership record
+are gone.
 
 Fully layout-owned today include main menu, options, graphics, sound,
 controls, credits, intro, load menu, identification, lan, server, escave,
@@ -192,9 +194,10 @@ oracle**, not a new runtime format.
   the `ui_escave_pause`/`ui_game_pause` goldens pass. `legacy_acs` is removed.
 - Done: the runtime `--scripting=off` fallback reads the same pause/save TOML
   with `ui/layout_source.cpp` (toml11) and routes the C++ pause/save actions
-  without Lua. `script_ui_acs_parity` now compares the Lua and C++ models for
-  all five screens in EN/RU. The compiled `acs_low*.uib` remains only for the
-  compile-time `VANGERS_SCRIPTING=OFF` build.
+  without Lua. `script_ui_acs_parity` compares the Lua and C++ models for all
+  five screens in EN/RU, and `ui/acs_source_screens.cpp` builds the startup
+  dispatcher from the same sources. The compiled `acs_low*.uib` files are
+  removed.
 - Done: `save.lua`/`save_scr01.lua`/`save_scr02.lua` carry the complete
   `ACS_SAVE_SCREEN0..2` object graph; `StartSave`/`QuantSave` reuse the native
   slot-name/input/save helpers, and `ui_save` covers the initial frame, edited

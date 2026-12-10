@@ -7,6 +7,10 @@
 
 namespace vangers::ui {
 
+// Resolves the scripts directory that contains ui/layouts. Shared by the
+// scripting-off fallback and the source-first ACS screen loader.
+std::string LayoutSourceRoot();
+
 // Loads the TOML embedded in a `scripts/ui/layouts/<name>.lua` source file
 // without starting the Lua engine. This is the scripting-off fallback for the
 // ACS pause/save screens: the layout file stays the source of truth, while the

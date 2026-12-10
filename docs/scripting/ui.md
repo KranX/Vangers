@@ -429,7 +429,9 @@ helpers. `QuantPause` draws the original background/objects and routes named
 actions through Lua. When the live session is off (`--scripting=off`), the C++
 fallback reads the same TOML source directly with `ui/layout_source.cpp`
 (toml11), resolves the small pause/save label set from the source-first
-`text.lua` values and routes the C++ pause/save actions without Lua. After sixteen frames the hooks write the BMP, raw indexed
+`text.lua` values and routes the C++ pause/save actions without Lua.
+`ui/acs_source_screens.cpp` builds the startup dispatcher from the same five
+sources; the compiled `acs_low*.uib` container is no longer read or shipped. After sixteen frames the hooks write the BMP, raw indexed
 buffer and textual dump (screen ID, background resource, every ACS object's
 ID/type/position/size/resource/frame and the scroller/input-field state). With
 `VANGERS_UI_TEST_PAUSE_ACTIONS=1` they then toggle sound, move the sound

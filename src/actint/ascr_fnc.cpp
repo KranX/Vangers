@@ -5,6 +5,7 @@
 #include <zlib.h>
 
 #include <fstream>
+#include <iostream>
 
 #if defined(__APPLE__) || (defined(__GNUC__) && __GNUC__ < 9)
 #	include <sys/stat.h>
@@ -21,6 +22,7 @@
 #include "../iscreen/hfont.h"
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
+#include "../ui/acs_source_screens.h"
 #include "../ui/native_ui_stream.h"
 #include "../ui/ui_content.h"
 
@@ -292,7 +294,6 @@ void mem_rectangle(
 	void *buf
 );
 void LoadNativeActInt(const char *fname, const char *bname = NULL);
-void LoadNativeAcsScreens(const char *fname, const char *bname = NULL);
 
 void aciChangeWorld(int w_id);
 void aciInitWorldIDs(void);
@@ -636,11 +637,12 @@ void aInit(void) {
 		actintLowResFlag
 			? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
 			: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
-	const std::string acs_id = russian ? "acs_ru" : "acs_en";
-	const std::string acs_fallback =
-		russian ? "resource/actint/acs_low2.uib" : "resource/actint/acs_low.uib";
 	LoadNativeActInt(vangers::ui::UiContentPath(actint_id, actint_fallback).c_str());
-	LoadNativeAcsScreens(vangers::ui::UiContentPath(acs_id, acs_fallback).c_str());
+	std::string acs_error;
+	if (!vangers::ui::LoadSourceAcsScreens(&acs_error)) {
+		std::cerr << "source ACS screens failed: " << acs_error << '\n';
+		ErrH.Abort("source ACS screens failed");
+	}
 	a_calc_tables();
 
 	if (!NetworkON) {

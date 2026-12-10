@@ -577,7 +577,7 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 		// Scripting-off fallback: read the same layout source without Lua.
 		engine_ = nullptr;
 		LoadDynamicLabels();
-		const std::string path = uvsLiveScriptRoot() + "/ui/layouts/" + layout_name + ".lua";
+		const std::string path = LayoutSourceRoot() + "/ui/layouts/" + layout_name + ".lua";
 		if (!LoadLayoutSource(path, lang() == RUSSIAN, &screen_, error)) {
 			return false;
 		}
@@ -684,7 +684,7 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 		// Scripting-off fallback: read the same layout source without Lua.
 		engine_ = nullptr;
 		LoadDynamicLabels();
-		const std::string path = uvsLiveScriptRoot() + "/ui/layouts/" + layout_name + ".lua";
+		const std::string path = LayoutSourceRoot() + "/ui/layouts/" + layout_name + ".lua";
 		if (!LoadLayoutSource(path, lang() == RUSSIAN, &screen_, error)) {
 			return false;
 		}

@@ -1,5 +1,7 @@
 #include "ui/layout_source.h"
 
+#include "core/script_paths.h"
+
 #include <toml.hpp>
 
 #include <array>
@@ -181,6 +183,11 @@ bool LoadWidget(
 }
 
 } // namespace
+
+std::string LayoutSourceRoot() {
+	static const std::string root = vangers::core::ResolveScriptsRoot("ui/layouts/main_menu.lua");
+	return root;
+}
 
 bool LookupAcsFallbackText(const std::string &key, bool russian, std::string *text) {
 	struct Entry {

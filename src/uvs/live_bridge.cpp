@@ -5,6 +5,7 @@
 #include "live_bridge.h"
 
 #include "../actint/credits.h"
+#include "../core/script_paths.h"
 #include "../core/scripting_config.h"
 #include "../core/tabutask_names.h"
 #include "../script/live_save.h"
@@ -765,40 +766,8 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 
 GamePhysicalSink game_physical_sink;
 
-bool HasLiveScripts(const std::filesystem::path &directory) {
-	std::error_code ec;
-	return std::filesystem::is_regular_file(directory / "live" / "init.lua", ec);
-}
-
 std::string ResolveLiveScriptRoot() {
-	const char *configured = std::getenv("VANGERS_LIVE_SCRIPT_ROOT");
-	if (configured != nullptr && configured[0] != '\0') {
-		return configured;
-	}
-
-	std::vector<std::filesystem::path> candidates;
-	candidates.emplace_back("scripts");
-	// The checkout keeps the Lua modules in <root>/scripts while the game is
-	// normally launched from <root>/vangers/bin or <root>/build/src.
-	candidates.emplace_back("../../scripts");
-	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
-		__internal_argv[0][0] != '\0') {
-		std::error_code ec;
-		const std::filesystem::path executable = std::filesystem::absolute(__internal_argv[0], ec);
-		if (!ec) {
-			const std::filesystem::path directory = executable.parent_path();
-			candidates.push_back(directory / "scripts");
-			candidates.push_back(directory / ".." / ".." / "scripts");
-			// macOS app bundle: Contents/MacOS -> bin/scripts next to the app.
-			candidates.push_back(directory / ".." / ".." / ".." / "scripts");
-		}
-	}
-	for (const std::filesystem::path &candidate : candidates) {
-		if (HasLiveScripts(candidate)) {
-			return candidate.string();
-		}
-	}
-	return "scripts";
+	return vangers::core::ResolveScriptsRoot("live/init.lua");
 }
 
 bool HasGamePrmData(const std::filesystem::path &directory) {
@@ -1332,11 +1301,6 @@ bool uvsLiveScriptingStart() {
 
 vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
-}
-
-std::string uvsLiveScriptRoot() {
-	static const std::string root = ResolveLiveScriptRoot();
-	return root;
 }
 
 bool uvsLiveApplyItemDefinitions() {

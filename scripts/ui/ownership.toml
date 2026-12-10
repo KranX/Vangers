@@ -334,8 +334,3 @@ owner = "layout"
 layout = "ui/layouts/save_scr02"
 legacy_resources = []
 
-[[screens]]
-id = "acs_runtime"
-owner = "runtime"
-layout = ""
-legacy_resources = ["acs_en", "acs_ru"]
