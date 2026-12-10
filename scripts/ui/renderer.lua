@@ -188,16 +188,22 @@ local function screen_model(name)
 		-- and localized menus (PosX1/PosX2). A layout keeps the English
 		-- geometry as its base and may override individual columns with x_ru.
 		local x = widget.x
-		if text.language == "ru" and widget.x_ru ~= nil then
-			x = widget.x_ru
+		local y = widget.y
+		local w = widget.w
+		local h = widget.h
+		if text.language == "ru" then
+			x = widget.x_ru or x
+			y = widget.y_ru or y
+			w = widget.w_ru or w
+			h = widget.h_ru or h
 		end
 		widgets[#widgets + 1] = {
 			id = widget.id,
 			kind = widget.kind,
 			x = x,
-			y = widget.y,
-			w = widget.w,
-			h = widget.h,
+			y = y,
+			w = w,
+			h = h,
 			label = label,
 			alt_label = alt_label,
 			text = widget.text,
@@ -212,7 +218,18 @@ local function screen_model(name)
 			space = widget.space,
 			file = widget.file,
 			legacy_object = widget.legacy_object,
-			legacy_acs_object = widget.legacy_acs_object,
+			acs_id = widget.acs_id,
+			acs_font = widget.acs_font,
+			acs_iscreen_font = widget.acs_iscreen_font,
+			acs_string_len = widget.acs_string_len,
+			acs_space = widget.acs_space,
+			acs_align = widget.acs_align,
+			acs_colors = widget.acs_colors,
+			acs_resource = widget.acs_resource,
+			acs_secondary_resource = widget.acs_secondary_resource,
+			acs_active_w = widget.acs_active_w,
+			acs_active_h = widget.acs_active_h,
+			acs_background = widget.acs_background,
 			legacy_actint_button = widget.legacy_actint_button,
 			legacy_actint_matrix = widget.legacy_actint_matrix,
 			legacy_actint_counter = widget.legacy_actint_counter,
@@ -242,6 +259,9 @@ local function screen_model(name)
 		name = name,
 		width = loaded.width,
 		height = loaded.height,
+		acs_screen_id = loaded.acs_screen_id,
+		acs_background_id = loaded.acs_background_id,
+		acs_background = loaded.acs_background,
 		widgets = widgets,
 	}
 	model_cache[name] = model

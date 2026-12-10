@@ -378,18 +378,23 @@ test keeps rendering into the software surfaces without mapping a window,
 stealing focus or playing the real audio device. The BMP/raw screenshots read
 the software buffers directly and are unaffected.
 
-The pause screens have live baselines and are now layout-driven:
+The pause screens have live baselines and are now source-first:
 `tests/ui/run_pause_harness.ps1` loads
 `tests/fixtures/escave_pause/savegame/save00.dat`. The default mode opens the
 800x600 escave overlay through `VANGERS_UI_TEST_PAUSE=1`; `-GamePause` first
 leaves the escave, waits sixty game frames for the surface palette to settle,
 then opens the 640x480 `ACS_PAUSE_SCREEN1` through
-`VANGERS_UI_TEST_GAME_PAUSE=1`. `ui/layouts/pause` declares the 13
-`legacy_acs` widgets bound to the native object IDs;
-`LayoutUiRenderer::StartPause` hydrates their geometry and `QuantPause` draws
-the original background/objects while routing named actions through Lua. After
-sixteen frames the hooks write the BMP, raw indexed buffer and textual dump
-(screen ID, background resource, every ACS object's
+`VANGERS_UI_TEST_GAME_PAUSE=1`. The two logical screens are
+`ui/layouts/pause` (`ACS_PAUSE_SCREEN2`, 800x600) and
+`ui/layouts/pause_game` (`ACS_PAUSE_SCREEN1`, 640x480). Each layout carries the
+complete ACS object graph: background asset, 13 input fields/scrollers, fonts,
+palette colors, EN/RU geometry and named actions. `LayoutUiRenderer::StartPause`
+selects the layout from `acsScrD->curScrID`, builds the native objects through
+`BuildAcsScreen` instead of reading the compiled `.uib` screen, applies the
+window offset and swaps the screen into `acsScrD` for the shared state/volume
+helpers. `QuantPause` draws the original background/objects and routes named
+actions through Lua. After sixteen frames the hooks write the BMP, raw indexed
+buffer and textual dump (screen ID, background resource, every ACS object's
 ID/type/position/size/resource/frame and the scroller/input-field state). With
 `VANGERS_UI_TEST_PAUSE_ACTIONS=1` they then toggle sound, move the sound
 scroller and press S, writing the action snapshots; the exit pass activates
@@ -513,13 +518,13 @@ dispatch remains.
   save-slot list, the escave pause overlay, the in-game inventory overlay, the
   escave shop ActInt overlay, the escave dialog overlay, the in-game world
   message, the surface HUD and the multiplayer main/detail results pages
-  consume live layouts. The escave pause screen uses `ui/layouts/pause` +
-  `LayoutUiRenderer::StartPause`/`QuantPause`: the layout owns widget order, hit
-  boxes and named actions while the native ACS background/objects keep their
-  original drawing. This covers both the 800x600 escave overlay
-  (`ACS_PAUSE_SCREEN2`) and the 640x480 in-game pause (`ACS_PAUSE_SCREEN1`); the
-  shared layout hydrates the final object geometry, so the original constants
-  and screen offsets stay authoritative. The in-game inventory uses
+  consume live layouts. The pause screens use `ui/layouts/pause` and
+  `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
+  layouts own the complete ACS object graph (background, input fields,
+  scrollers, fonts, palette colors, EN/RU geometry) and C++ builds the native
+  objects with `BuildAcsScreen`, so the pause `.uib` screens are no longer read.
+  This covers both the 800x600 escave overlay (`ACS_PAUSE_SCREEN2`) and the
+  640x480 in-game pause (`ACS_PAUSE_SCREEN1`). The in-game inventory uses
   `ui/layouts/inventory` + `StartInventory`/`QuantInventory`: the layout
   hydrates the native ActInt pickup/inventory buttons, matrix, counter,
   InfoPanel and IBS background, validates pickup/toggle actions through Lua and

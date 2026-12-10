@@ -1,6 +1,7 @@
 # UI content baseline
 
-Status: pinned for iScreen/ACS; ActInt baseline still to be verified.
+Status: pinned for iScreen/ACS; ActInt baseline still to be verified. The ACS
+pause screens are converted; save screens are next.
 
 This document records the exact legacy sources and parser used to convert the
 old UI DSL into the new layout/TOML/Lua content. See
@@ -12,7 +13,7 @@ conversion plan.
 | Dialect | Source revision | Parser revision | Compiler | Verification |
 | --- | --- | --- | --- | --- |
 | iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_iscreen_compiler` | `oftr.scr`/`oftr2.scr` byte-identical to `oftr.uib`/`oftr2.uib` |
-| ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_iscreen_compiler` + `--compile-acs` | `acs_low.scr`/`acs_low2.scr` byte-identical to `acs_low.uib`/`acs_low2.uib` |
+| ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_ui_content_ir --emit-ir acs` | parsed object graph; `acs_low.scr`/`acs_low2.scr` byte-identical to `.uib` as a pipeline sanity check |
 | ActInt | `source/master` / `9f37f69d^` (unchanged by porting) | `9f37f69d^` plus a dev-only quote-aware preprocess | `vangers_iscreen_compiler` + `--compile-actint` | old parser object graph; `.uib` is a porting artifact, not a parity target |
 
 Verified file hashes:
@@ -26,6 +27,36 @@ Verified file hashes:
 
 These matches are pipeline sanity checks. The old scripts remain the source of
 truth; the `.uib` files are generated porting artifacts.
+
+## Source IR tool
+
+The main tree keeps a development-only target `vangers_ui_content_ir`
+(`EXCLUDE_FROM_ALL`). It links the same sources as the game but compiles the
+retained text parser path instead of `_BINARY_SCRIPT_`. The old `.scr`/`.inc`
+sources were deleted by `9f37f69d`; check them out in a separate worktree and
+run the tool from that worktree's `data/` directory because includes and assets
+are relative to it:
+
+```text
+git worktree add ../Vangers-old-sources 9f37f69d^
+cmake --build build-nobinary --target vangers_ui_content_ir
+cd ../Vangers-old-sources/data
+../../Vangers/build-nobinary/src/vangers_ui_content_ir \
+  --emit-ir acs actint/acs_low.scr out/acs_low.json
+```
+
+For ACS, `LoadNativeAcsScreens` parses the `.scr`/`.inc` sources into the same
+`aciScreen` graph the runtime uses. The emitter resolves the startup
+`set_resource` commands into effective object/background geometry and prints
+resource IDs, object IDs/types, input strings/colors/fonts, scroller art,
+frame sequences, events and commands. Multi-line quoted strings keep their
+authored line breaks through the dev parser via marker bytes; the JSON output
+restores them. The tool is not linked into the game or shipped in artifacts.
+
+The converted pause layouts were derived from this IR, not from the `.uib`
+bytes. `scripts/ui/layouts/pause.lua` is `ACS_PAUSE_SCREEN2` (800x600 escave)
+and `pause_game.lua` is `ACS_PAUSE_SCREEN1` (640x480 in-game). The
+`ui_escave_pause` and `ui_game_pause` goldens verify the converted screens.
 
 ActInt resources are not yet reproduced from the current sources:
 

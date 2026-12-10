@@ -428,7 +428,7 @@ void LoadNativeIScreen(const char *fname, const char *bname, bool initialize_obj
 	_sALLOC_HEAP_(iSCRIPT_HEAP_SIZE, char);
 #endif
 	script = new ScriptFile;
-#ifndef _BINARY_SCRIPT_
+#if defined(_SAVE_BINARY_SCRIPT_) && !defined(_BINARY_SCRIPT_)
 	script->set_bscript_name(bname);
 #endif
 	script->load(fname);

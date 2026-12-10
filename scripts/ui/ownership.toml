@@ -169,9 +169,15 @@ legacy_resources = ["iscreen_en", "iscreen_ru"]
 
 [[screens]]
 id = "pause"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/pause"
-legacy_resources = ["acs_en", "acs_ru"]
+legacy_resources = []
+
+[[screens]]
+id = "pause_game"
+owner = "layout"
+layout = "ui/layouts/pause_game"
+legacy_resources = []
 
 [[screens]]
 id = "shop"

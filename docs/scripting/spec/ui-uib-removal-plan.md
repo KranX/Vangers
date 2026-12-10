@@ -78,12 +78,14 @@ Current layout bindings that must reach zero:
 | `legacy_object` | 82 |
 | `legacy_actint` | 42 |
 | `legacy_actint_menu` | 14 |
-| `legacy_acs` + `legacy_acs_object` | 26 |
 | `legacy_actint_indicator` | 8 |
 | `legacy_actint_panel_type` | 6 |
 | `legacy_actint_button` | 5 |
 | `legacy_actint_ibs`, `legacy_actint_matrix` | 4 |
 | `legacy_actint_avi`, `prompt`, `quest_menu`, `counter`, `info_panel` | 5 |
+
+`legacy_acs`/`legacy_acs_object` are already gone: the pause screens are built
+from source-first ACS content.
 
 ## Strategy
 
@@ -175,9 +177,10 @@ Order by dependency and risk:
 1. `escave_chrome` / `escave_shop_chrome` `legacy_object` buttons: move the
    location-specific geometry and bitmap paths into TOML and delete the native
    object copies.
-2. Pause and save screens (`acs_low*`): replace `legacy_acs`/`legacy_acs_object`
-   with layout widgets (`label`, `image`, `button`, `slider`, `list`) and add
-   save-slot state to the Lua flow.
+2. Pause screens (`ACS_PAUSE_SCREEN1/2`): done through the source-first
+   `acs_input`/`acs_scroller` content and `BuildAcsScreen`; the pause `.uib`
+   screens are no longer read. Save screens (`ACS_SAVE_SCREEN0..2`) are next:
+   add layout content, the slot input/state actions and the same builder path.
 3. HUD/InfoPanel/indicator widgets: add layout kinds for indicators, matrices,
    counters, AVI, prompt and `fncMenu`; remove `legacy_actint_*` bindings.
 4. Shop/inventory/dialog native drawing: move the remaining `legacy_actint`

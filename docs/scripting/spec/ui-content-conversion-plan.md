@@ -52,16 +52,15 @@ its drawing and part of its behaviour.
 
 Current inventory (2026-12-10):
 
-- 40 layout files in `scripts/ui/layouts`;
-- 39 action modules in `scripts/ui/screens`;
-- 332 text keys in `scripts/ui/text.lua`;
-- 30 layouts already have no `legacy_*` bindings;
-- 10 layouts are transitional;
-- 192 `legacy_*` occurrences in total:
+- 41 layout files in `scripts/ui/layouts`;
+- 40 action modules in `scripts/ui/screens`;
+- 332 text keys in `scripts/ui/text.lua` plus the pause catalog keys;
+- 31 layouts already have no `legacy_*` bindings;
+- 9 layouts are transitional;
+- 166 `legacy_*` occurrences in total:
   - 82 `legacy_object`;
   - 42 `legacy_actint`;
   - 14 `legacy_actint_menu`;
-  - 13 `legacy_acs` + 13 `legacy_acs_object`;
   - 8 `legacy_actint_indicator`;
   - 6 `legacy_actint_panel_type`;
   - 5 `legacy_actint_button`;
@@ -75,7 +74,6 @@ Transitional layouts:
 | `hud.lua` | 40 |
 | `results_chrome.lua` | 33 |
 | `results_detail.lua` | 32 |
-| `pause.lua` | 26 |
 | `shop_actint.lua` | 24 |
 | `inventory.lua` | 14 |
 | `escave_shop_chrome.lua` | 10 |
@@ -83,9 +81,15 @@ Transitional layouts:
 | `dialog_actint.lua` | 4 |
 | `world_message.lua` | 2 |
 
+The pause screens are fully source-first: `pause.lua` is the 800x600 escave
+overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
+(`ACS_PAUSE_SCREEN1`). Both declare the complete ACS object graph and C++ builds
+the native objects from it; the compiled pause `.uib` screens are no longer
+read. Save screens (`ACS_SAVE_SCREEN0..2`) are the next ACS target.
+
 Fully layout-owned today include main menu, options, graphics, sound,
 controls, credits, intro, load menu, escave, dialog, shop, parameters,
-settings, quests and results.
+settings, quests, results and both pause screens.
 
 Screens that still have no layout (legacy or native-only) include LAN/server,
 identification, tutorial, in-game save slots, `fncMenu` chrome and the main
@@ -152,11 +156,18 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`192` legacy bindings, `10` transitional screens, `5` legacy screens).
+  (`166` legacy bindings, `9` transitional screens, `5` legacy screens).
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
-- Next: pin the ActInt baseline, add `--emit-ir`, then convert ACS
-  pause/save and the already-migrated iScreen screens as patches.
+- Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`
+  walks the old ACS object graph and emits the source IDs, geometry, resources,
+  text, colors, events and commands.
+- Done: the pause screens are source-first. `scripts/ui/layouts/pause.lua`
+  (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` (`ACS_PAUSE_SCREEN1`) carry the
+  complete ACS object graph; `BuildAcsScreen` constructs the native objects and
+  the `ui_escave_pause`/`ui_game_pause` goldens pass. `legacy_acs` is removed.
+- Next: convert the three save screens (`ACS_SAVE_SCREEN0..2`), then the
+  remaining iScreen/ActInt screens and the source-graph parity tests.
 
 ## Baseline: known-good sources and parser
 

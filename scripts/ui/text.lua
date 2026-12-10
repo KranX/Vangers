@@ -32,6 +32,15 @@ local en = {
 	["intro.genesis"] = "Genesis",
 	["intro.present"] = "Present",
 
+	["pause.game_paused"] = "GAME PAUSED",
+	["pause.sound"] = "SOUND",
+	["pause.music"] = "MUSIC",
+	["pause.tips"] = "TIPS",
+	["pause.autorun"] = "AUTO ACC.",
+	["pause.resume_game"] = "RESUME GAME",
+	["pause.abort_game"] = "ABORT GAME",
+	["pause.save_game"] = "SAVE GAME",
+
 	["load.title"] = "LOAD GAME",
 	["load.slots"] = "Slots",
 	["load.empty"] = "Empty slot",
@@ -215,6 +224,15 @@ local ru = {
 	["intro.prehistory"] = "Предыстория...",
 	["intro.genesis"] = "Бытие",
 	["intro.present"] = "Настоящее",
+
+	["pause.game_paused"] = "ПАУЗА",
+	["pause.sound"] = "ЗВУК",
+	["pause.music"] = "МУЗЫКА",
+	["pause.tips"] = "ПОДСКАЗКИ",
+	["pause.autorun"] = "АВТОУСКОРЕНИЕ",
+	["pause.resume_game"] = "ПРОДОЛЖИТЬ ИГРУ",
+	["pause.abort_game"] = "ПРЕРВАТЬ ИГРУ",
+	["pause.save_game"] = "СОХРАНИТЬ ИГРУ",
 
 	["load.title"] = "ПРОДОЛЖИТЬ ИГРУ",
 	["load.slots"] = "Слоты",

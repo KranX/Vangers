@@ -382,6 +382,59 @@ int main() {
 		error
 	);
 
+	UiScreenModel pause;
+	Check(LoadUiScreen(engine, "pause", &pause, &error), "load pause", error);
+	Check(pause.width == 800 && pause.height == 600, "pause resolution");
+	Check(pause.acs_screen_id == 2, "pause screen id");
+	Check(pause.acs_background_id == 26, "pause background id");
+	Check(pause.widgets.size() == 13, "pause widget count");
+	const auto *pause_sound = Find(pause, "sound_label");
+	if (pause_sound != nullptr) {
+		Check(pause_sound->kind == "acs_input", "pause sound kind", pause_sound->kind);
+		Check(pause_sound->acs_id == 29, "pause sound id");
+		Check(pause_sound->x == 260 && pause_sound->w == 90, "pause sound geometry");
+		Check(pause_sound->label == "SOUND", "pause sound label", pause_sound->label);
+	}
+	const auto *pause_volume = Find(pause, "sound_volume");
+	if (pause_volume != nullptr) {
+		Check(pause_volume->kind == "acs_scroller", "pause volume kind", pause_volume->kind);
+		Check(pause_volume->acs_id == 12, "pause volume id");
+		Check(pause_volume->x == 430 && pause_volume->max_value == 256, "pause volume geometry");
+		Check(pause_volume->acs_colors[0] == 103 && pause_volume->acs_colors[1] == 80,
+			"pause volume colors");
+		Check(pause_volume->acs_active_w == 90 && pause_volume->acs_active_h == 20,
+			"pause volume active size");
+	}
+
+	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for pause", error);
+	UiScreenModel ru_pause;
+	Check(LoadUiScreen(engine, "pause", &ru_pause, &error), "load Russian pause", error);
+	const auto *ru_pause_sound = Find(ru_pause, "sound_label");
+	if (ru_pause_sound != nullptr) {
+		Check(ru_pause_sound->x == 250 && ru_pause_sound->w == 100,
+			"Russian pause sound geometry");
+	}
+	Check(SelectUiLanguage(engine, "en", &error), "restore English after pause", error);
+
+	UiScreenModel pause_game;
+	Check(LoadUiScreen(engine, "pause_game", &pause_game, &error), "load pause_game", error);
+	Check(pause_game.width == 640 && pause_game.height == 480, "pause_game resolution");
+	Check(pause_game.acs_screen_id == 1, "pause_game screen id");
+	Check(pause_game.acs_background_id == 14, "pause_game background id");
+	Check(pause_game.widgets.size() == 13, "pause_game widget count");
+	const auto *game_sound = Find(pause_game, "sound_label");
+	if (game_sound != nullptr) {
+		Check(game_sound->kind == "acs_input", "pause_game sound kind", game_sound->kind);
+		Check(game_sound->x == 185 && game_sound->w == 90, "pause_game sound geometry");
+	}
+	const auto *game_volume = Find(pause_game, "music_volume");
+	if (game_volume != nullptr) {
+		Check(game_volume->kind == "acs_scroller", "pause_game volume kind", game_volume->kind);
+		Check(game_volume->acs_id == 11, "pause_game volume id");
+		Check(game_volume->x == 355 && game_volume->max_value == 256,
+			"pause_game volume geometry");
+	}
+
 	engine.Shutdown();
 	if (failures != 0) {
 		std::cerr << failures << " failures\n";

@@ -54,6 +54,12 @@ void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
 #include "uvs/diagen.h"
 #include "uvs/screen.h"
 #include "uvs/univang.h"
+
+#ifdef VANGERS_UI_CONTENT_IR
+extern int __internal_argc;
+extern char **__internal_argv;
+int RunUiContentIr(int argc, char **argv);
+#endif
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
 #	include "ui/screen_capture.h"
@@ -1512,6 +1518,9 @@ void showModal(char *fname, float reelW, float reelH, float screenW, float scree
 }
 
 int xtInitApplication(void) {
+#ifdef VANGERS_UI_CONTENT_IR
+	return RunUiContentIr(__internal_argc, __internal_argv);
+#endif
 	XGraphWndID = "VANGERS";
 	char *tmp;
 

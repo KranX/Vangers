@@ -18,6 +18,9 @@ layout.kind = {
 	slider = "slider",
 	key = "key",
 	info_panel = "info_panel",
+	acs_input = "acs_input",
+	acs_scroller = "acs_scroller",
+	acs_base = "acs_base",
 }
 
 local valid_kinds = {
@@ -32,8 +35,10 @@ local valid_kinds = {
 	slider = true,
 	key = true,
 	info_panel = true,
-	legacy_acs = true,
 	legacy_actint = true,
+	acs_input = true,
+	acs_scroller = true,
+	acs_base = true,
 }
 
 local function fail(message)
@@ -74,6 +79,15 @@ function layout.validate(screen, allowed_actions)
 		check_string(screen.name, "layout.name")
 		check_integer(screen.width, "layout.width", 1, 8192)
 		check_integer(screen.height, "layout.height", 1, 8192)
+		if screen.acs_screen_id ~= nil then
+			check_integer(screen.acs_screen_id, "layout.acs_screen_id", 0, 65535)
+		end
+		if screen.acs_background_id ~= nil then
+			check_integer(screen.acs_background_id, "layout.acs_background_id", 1, 65535)
+		end
+		if screen.acs_background ~= nil then
+			check_string(screen.acs_background, "layout.acs_background")
+		end
 		if screen.widgets == nil then
 			fail("layout.widgets must be an array")
 		end
@@ -81,6 +95,7 @@ function layout.validate(screen, allowed_actions)
 			fail("layout.widgets must be an array")
 		end
 		local ids = {}
+		local acs_ids = {}
 		local has_info_panel = false
 		for index, widget in ipairs(screen.widgets) do
 			local label = "layout.widgets[" .. index .. "]"
@@ -108,9 +123,22 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.x_ru ~= nil then
 				check_integer(widget.x_ru, label .. ".x_ru", 0, screen.width)
-				if widget.x_ru + widget.w > screen.width then
-					fail(label .. " falls outside the screen bounds in the RU layout")
-				end
+			end
+			if widget.y_ru ~= nil then
+				check_integer(widget.y_ru, label .. ".y_ru", 0, screen.height)
+			end
+			if widget.w_ru ~= nil then
+				check_integer(widget.w_ru, label .. ".w_ru", 1, screen.width)
+			end
+			if widget.h_ru ~= nil then
+				check_integer(widget.h_ru, label .. ".h_ru", 1, screen.height)
+			end
+			local ru_x = widget.x_ru or widget.x
+			local ru_y = widget.y_ru or widget.y
+			local ru_w = widget.w_ru or widget.w
+			local ru_h = widget.h_ru or widget.h
+			if ru_x + ru_w > screen.width or ru_y + ru_h > screen.height then
+				fail(label .. " falls outside the screen bounds in the RU layout")
 			end
 			if widget.kind == "label" or widget.kind == "button" then
 				check_string(widget.text, label .. ".text")
@@ -121,8 +149,52 @@ function layout.validate(screen, allowed_actions)
 			if widget.legacy_object ~= nil then
 				check_string(widget.legacy_object, label .. ".legacy_object")
 			end
-			if widget.kind == "legacy_acs" then
-				check_integer(widget.legacy_acs_object, label .. ".legacy_acs_object", 1, 9999)
+			if widget.kind == "acs_input" or widget.kind == "acs_scroller" or
+				widget.kind == "acs_base" then
+				check_integer(widget.acs_id, label .. ".acs_id", 1, 65535)
+				if acs_ids[widget.acs_id] ~= nil then
+					fail("duplicate acs_id: " .. widget.acs_id)
+				end
+				acs_ids[widget.acs_id] = true
+				if widget.kind == "acs_input" then
+					check_integer(widget.acs_font, label .. ".acs_font", 0, 7)
+					check_integer(widget.acs_string_len, label .. ".acs_string_len", 1, 255)
+					check_integer(widget.acs_space, label .. ".acs_space", 0, 32)
+					if widget.acs_align == nil then
+						widget.acs_align = "center"
+					end
+					if widget.acs_align ~= "left" and widget.acs_align ~= "center" then
+						fail(label .. ".acs_align must be left or center")
+					end
+					if type(widget.acs_colors) ~= "table" or #widget.acs_colors ~= 3 then
+						fail(label .. ".acs_colors must have three entries")
+					end
+					for index, color in ipairs(widget.acs_colors) do
+						check_integer(color, label .. ".acs_colors[" .. index .. "]", -1, 65535)
+					end
+				end
+				if widget.kind == "acs_scroller" then
+					check_string(widget.acs_resource, label .. ".acs_resource")
+					if widget.acs_secondary_resource ~= nil then
+						check_string(widget.acs_secondary_resource,
+							label .. ".acs_secondary_resource")
+					end
+					check_integer(widget.max_value, label .. ".max_value", 1, 65535)
+					check_integer(widget.acs_active_w, label .. ".acs_active_w", 0, 8192)
+					check_integer(widget.acs_active_h, label .. ".acs_active_h", 0, 8192)
+					if type(widget.acs_colors) ~= "table" or #widget.acs_colors ~= 2 then
+						fail(label .. ".acs_colors must have two entries")
+					end
+					check_integer(widget.acs_colors[1], label .. ".acs_colors[1]", -1, 65535)
+					check_integer(widget.acs_colors[2], label .. ".acs_colors[2]", -1, 65535)
+					if widget.acs_background ~= nil and
+						type(widget.acs_background) ~= "boolean" then
+						fail(label .. ".acs_background must be a boolean")
+					end
+				end
+				if widget.kind == "acs_base" then
+					check_string(widget.acs_resource, label .. ".acs_resource")
+				end
 			end
 			if widget.kind == "legacy_actint" then
 				local bindings = 0
@@ -244,7 +316,8 @@ function layout.validate(screen, allowed_actions)
 				check_integer(widget.scale, label .. ".scale", 1, 1024)
 			end
 			if widget.max_value ~= nil then
-				check_integer(widget.max_value, label .. ".max_value", 1, 255)
+				local max_value_limit = widget.kind == "acs_scroller" and 65535 or 255
+				check_integer(widget.max_value, label .. ".max_value", 1, max_value_limit)
 			end
 			if widget.space ~= nil then
 				check_integer(widget.space, label .. ".space", 0, 32)

@@ -250,6 +250,8 @@ class LayoutUiRenderer {
 	int escave_offset_ = 0;
 	bool pause_mode_ = false;
 	aciScreen *pause_screen_ = nullptr;
+	aciScreen *pause_previous_screen_ = nullptr;
+	bool pause_capture_pending_ = false;
 	std::map<std::string, aciScreenObject *> pause_objects_;
 	int pause_active_scroller_ = 0;
 	std::string pause_command_;

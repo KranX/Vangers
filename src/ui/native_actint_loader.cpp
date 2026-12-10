@@ -607,7 +607,7 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 	_sALLOC_HEAP_(3000000, char);
 #endif
 	script = new ScriptFile;
-#ifndef _BINARY_SCRIPT_
+#if defined(_SAVE_BINARY_SCRIPT_) && !defined(_BINARY_SCRIPT_)
 	script->set_bscript_name(bname);
 #endif
 	script->load(fname);

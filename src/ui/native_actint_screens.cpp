@@ -176,7 +176,7 @@ void LoadNativeAcsScreens(const char *fname, const char *bname) {
 	_sALLOC_HEAP_(ACS_SCRIPT_SIZE, char);
 #endif
 	script = new ScriptFile;
-#ifndef _BINARY_SCRIPT_
+#if defined(_SAVE_BINARY_SCRIPT_) && !defined(_BINARY_SCRIPT_)
 	script->set_bscript_name(bname);
 #endif
 	script->load(fname);

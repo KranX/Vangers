@@ -1,5 +1,7 @@
 #include "ui_renderer.h"
 
+#include "acs_content.h"
+
 #include "global.h"
 #include "lang.h"
 #include "xtcore.h"
@@ -153,11 +155,16 @@ int LegacyAlignX(const std::string &align) {
 // Only widgets that can receive input participate in hit testing. Legacy
 // labels/panels/text blocks have no events, so they must not block the
 // selectable row underneath them.
+bool IsAcsWidget(const script::UiWidgetModel &widget) {
+	return widget.kind == "acs_input" || widget.kind == "acs_scroller" ||
+		widget.kind == "acs_base";
+}
+
 bool IsInteractiveWidget(const script::UiWidgetModel &widget) {
 	return widget.kind == "button" || widget.kind == "list" ||
 		widget.kind == "slider" || widget.kind == "key" ||
 		widget.kind == "image" || widget.kind == "input" ||
-		widget.kind == "legacy_acs";
+		IsAcsWidget(widget);
 }
 
 // The main-menu bugs are global legacy objects. Only these decorative objects
@@ -569,7 +576,7 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 		}
 		return false;
 	}
-	if (acsScrD == nullptr || acsScrD->curScr == nullptr) {
+	if (acsScrD == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt pause screen is not ready";
 		}
@@ -580,28 +587,64 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 	std::string language_error;
 	script::SelectUiLanguage(*engine_, language, &language_error);
 	LoadDynamicLabels();
-	if (!script::StartUiScreen(*engine_, "pause", &screen_, error)) {
+
+	const int pause_screen_id = acsScrD->curScrID != 0
+		? acsScrD->curScrID
+		: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+	const char *layout_name = pause_screen_id == 1 ? "pause_game" : "pause";
+	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
 		engine_ = nullptr;
 		return false;
 	}
 
-	pause_screen_ = acsScrD->curScr;
+	if (!BuildAcsScreen(screen_, &pause_screen_, error)) {
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	}
+	// The in-game 640x480 pause is centered in the window by the legacy ACS
+	// path. Reproduce that offset for both the resources and the objects.
+	if (pause_screen_id == 1 && aScrDisp != nullptr &&
+		(aScrDisp->flags & AS_ISCREEN) == 0) {
+		const int dx = (XGR_MAXX - 640) / 2;
+		const int dy = (XGR_MAXY - 480) / 2;
+		pause_screen_->ChangeCoords(dx, dy);
+		for (auto *object = static_cast<aciScreenObject *>(pause_screen_->objList->fPtr);
+			 object != nullptr;
+			 object = static_cast<aciScreenObject *>(object->next)) {
+			object->PosX += dx;
+			object->PosY += dy;
+		}
+	}
+	pause_previous_screen_ = acsScrD->curScr;
+	acsScrD->curScr = pause_screen_;
+	pause_objects_.clear();
+
+	auto fail = [&](const std::string &message) {
+		if (error != nullptr) {
+			*error = message;
+		}
+		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {
+			acsScrD->curScr = pause_previous_screen_;
+		}
+		FreeAcsScreen(pause_screen_);
+		pause_screen_ = nullptr;
+		pause_previous_screen_ = nullptr;
+		pause_objects_.clear();
+		engine_ = nullptr;
+		screen_ = script::UiScreenModel{};
+		return false;
+	};
+
 	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_acs") {
+		if (!IsAcsWidget(widget)) {
 			continue;
 		}
-		aciScreenObject *object =
-			pause_screen_->GetObject(widget.legacy_acs_object);
+		aciScreenObject *object = pause_screen_->GetObject(widget.acs_id);
 		if (object == nullptr) {
-			if (error != nullptr) {
-				*error = "pause ACS object not found: " +
-					std::to_string(widget.legacy_acs_object);
-			}
-			engine_ = nullptr;
-			screen_ = script::UiScreenModel{};
-			pause_screen_ = nullptr;
-			pause_objects_.clear();
-			return false;
+			return fail(
+				"pause ACS object not found: " + std::to_string(widget.acs_id)
+			);
 		}
 		widget.x = object->PosX;
 		widget.y = object->PosY;
@@ -610,14 +653,9 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 		pause_objects_[widget.id] = object;
 	}
 	if (pause_objects_.empty()) {
-		if (error != nullptr) {
-			*error = "pause layout has no legacy ACS objects";
-		}
-		engine_ = nullptr;
-		screen_ = script::UiScreenModel{};
-		pause_screen_ = nullptr;
-		return false;
+		return fail("pause layout has no ACS objects");
 	}
+	pause_capture_pending_ = true;
 
 	// The native pause screen initializes some state from a delayed startup
 	// event (music volume starts at timer tick 1). The layout path does not run
@@ -1382,12 +1420,26 @@ void LayoutUiRenderer::DrawPause() {
 	if (pause_screen_->backRes != nullptr) {
 		pause_screen_->backRes->redraw(-1, -1, 0, XGR_HIDDEN_FON);
 	}
+	if (pause_capture_pending_) {
+		// Build resources capture the freshly drawn background the first time,
+		// exactly like aciScreen::redraw's first-redraw pass.
+		for (auto *resource = static_cast<aciScreenResource *>(pause_screen_->resources->fPtr);
+			 resource != nullptr;
+			 resource = static_cast<aciScreenResource *>(resource->next)) {
+			if ((resource->flags & ACS_BUILD_RESOURCE) != 0) {
+				resource->free();
+				resource->load();
+			}
+		}
+		pause_capture_pending_ = false;
+	}
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_acs") {
+		if (!IsAcsWidget(widget)) {
 			continue;
 		}
 		const auto object = pause_objects_.find(widget.id);
 		if (object != pause_objects_.end() && object->second != nullptr) {
+			object->second->Quant();
 			object->second->redraw();
 		}
 	}
@@ -1419,7 +1471,7 @@ void LayoutUiRenderer::PollPauseInput() {
 		if (pause_active_scroller_ != 0 &&
 			(aciMouseFlagL != 0 || aciMouseFlagR != 0)) {
 			for (const script::UiWidgetModel &widget : screen_.widgets) {
-				if (widget.legacy_acs_object == pause_active_scroller_) {
+				if (widget.acs_id == pause_active_scroller_) {
 					ActivatePauseScroller(widget, x);
 					break;
 				}
@@ -1464,7 +1516,7 @@ bool LayoutUiRenderer::HandlePauseClick(int x, int y) {
 	for (auto widget = screen_.widgets.rbegin();
 		 widget != screen_.widgets.rend();
 		 ++widget) {
-		if (widget->kind != "legacy_acs") {
+		if (!IsAcsWidget(*widget)) {
 			continue;
 		}
 		const auto object = pause_objects_.find(widget->id);
@@ -1479,7 +1531,7 @@ bool LayoutUiRenderer::HandlePauseClick(int x, int y) {
 		}
 		if (object->second->type == ACS_SCROLLER_OBJ) {
 			ActivatePauseScroller(*widget, x);
-			pause_active_scroller_ = widget->legacy_acs_object;
+			pause_active_scroller_ = widget->acs_id;
 		} else {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
 		}
@@ -1684,7 +1736,15 @@ void LayoutUiRenderer::Stop() {
 	results_screen_ = nullptr;
 	results_offset_ = 0;
 	pause_mode_ = false;
+	if (pause_screen_ != nullptr) {
+		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {
+			acsScrD->curScr = pause_previous_screen_;
+		}
+		FreeAcsScreen(pause_screen_);
+	}
 	pause_screen_ = nullptr;
+	pause_previous_screen_ = nullptr;
+	pause_capture_pending_ = false;
 	pause_objects_.clear();
 	pause_active_scroller_ = 0;
 	pause_command_.clear();

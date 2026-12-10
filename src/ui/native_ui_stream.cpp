@@ -356,6 +356,33 @@ void ScriptFile::prepare(void) {
 	ScriptLine *line, *l;
 
 	strip_comments();
+
+	// The legacy sources contain quoted strings that span source lines (item
+	// comments). The line tokenizer treats '\n' as a separator, so keep those
+	// breaks inside the token as marker bytes; the IR emitter restores them.
+	// This path is development-only; the runtime reads compiled resources.
+	{
+		bool in_quote = false;
+		for (int k = 0; k < Size; k++) {
+			char &c = buffer[k];
+			if (c == '\"') {
+				in_quote = !in_quote;
+				continue;
+			}
+			if (!in_quote)
+				continue;
+			if (c == '\r' && k + 1 < Size && buffer[k + 1] == '\n') {
+				c = 0x1f;
+				buffer[k + 1] = 0x1e;
+				k++;
+			} else if (c == '\r') {
+				c = 0x1f;
+			} else if (c == '\n') {
+				c = 0x1e;
+			}
+		}
+	}
+
 	for (i = 0; i < Size; i++) {
 		if (*cur_ptr == '\"') {
 			cur_ptr++;

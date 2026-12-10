@@ -39,9 +39,21 @@ struct UiWidgetModel {
 	// being migrated: the layout names the object, C++ copies its dynamic
 	// geometry/bitmap so the live ESCAVE entry uses the location-specific art.
 	std::string legacy_object;
-	// ActInt ACS widgets use numeric object IDs from the loaded native screen.
-	// The layout owns the action/order; C++ keeps the original ACS drawing.
-	int legacy_acs_object = 0;
+	// Source-first ACS content. The layout also carries the object ID and the
+	// native drawing parameters so C++ can build the original ACS object from
+	// TOML instead of reading a compiled .uib screen.
+	int acs_id = 0;
+	int acs_font = 0;
+	bool acs_iscreen_font = true;
+	int acs_string_len = 0;
+	int acs_space = 1;
+	std::string acs_align = "center";
+	int acs_colors[3] = {-1, -1, -1};
+	std::string acs_resource;
+	std::string acs_secondary_resource;
+	int acs_active_w = 0;
+	int acs_active_h = 0;
+	bool acs_background = false;
 	// Live ActInt overlay widgets bind by native object identity: aButton IDs,
 	// invMatrix type, CounterPanel ID, the active InfoPanel or an IBS
 	// background. The layout owns order/actions; ActInt keeps drawing.
@@ -83,6 +95,11 @@ struct UiScreenModel {
 	std::string name;
 	int width = 0;
 	int height = 0;
+	// Source-first ACS screen content: the original background asset and
+	// screen id. ACS widgets carry the rest of the object graph.
+	int acs_screen_id = 0;
+	int acs_background_id = 0;
+	std::string acs_background;
 	std::vector<UiWidgetModel> widgets;
 
 	const UiWidgetModel *Find(std::string_view id) const;

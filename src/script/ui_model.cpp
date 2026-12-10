@@ -126,6 +126,39 @@ bool GetStringArray(
 	return true;
 }
 
+bool GetIntegerArray(
+	lua_State *state,
+	int index,
+	const char *field,
+	int *values,
+	std::size_t capacity,
+	std::size_t *count
+) {
+	lua_getfield(state, index, field);
+	if (!lua_istable(state, -1)) {
+		lua_pop(state, 1);
+		return false;
+	}
+	const int table = lua_absindex(state, -1);
+	const std::size_t size = lua_rawlen(state, table);
+	if (size > capacity) {
+		lua_pop(state, 1);
+		return false;
+	}
+	for (std::size_t i = 0; i < size; ++i) {
+		lua_rawgeti(state, table, static_cast<lua_Integer>(i + 1));
+		if (!lua_isinteger(state, -1)) {
+			lua_pop(state, 2);
+			return false;
+		}
+		values[i] = static_cast<int>(lua_tointeger(state, -1));
+		lua_pop(state, 1);
+	}
+	*count = size;
+	lua_pop(state, 1);
+	return true;
+}
+
 bool GetBoolean(lua_State *state, int index, const char *field, bool *value) {
 	lua_getfield(state, index, field);
 	if (!lua_isboolean(state, -1)) {
@@ -194,7 +227,33 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetString(state, index, "legacy_object", &widget->legacy_object)) {
 		widget->legacy_object.clear();
 	}
-	GetInteger(state, index, "legacy_acs_object", &widget->legacy_acs_object);
+	GetInteger(state, index, "acs_id", &widget->acs_id);
+	GetInteger(state, index, "acs_font", &widget->acs_font);
+	if (!GetBoolean(state, index, "acs_iscreen_font", &widget->acs_iscreen_font)) {
+		widget->acs_iscreen_font = true;
+	}
+	GetInteger(state, index, "acs_string_len", &widget->acs_string_len);
+	GetInteger(state, index, "acs_space", &widget->acs_space);
+	if (!GetString(state, index, "acs_align", &widget->acs_align)) {
+		widget->acs_align = "center";
+	}
+	std::size_t acs_color_count = 0;
+	if (GetIntegerArray(state, index, "acs_colors", widget->acs_colors, 3, &acs_color_count)) {
+		for (std::size_t i = acs_color_count; i < 3; ++i) {
+			widget->acs_colors[i] = -1;
+		}
+	}
+	if (!GetString(state, index, "acs_resource", &widget->acs_resource)) {
+		widget->acs_resource.clear();
+	}
+	if (!GetString(state, index, "acs_secondary_resource", &widget->acs_secondary_resource)) {
+		widget->acs_secondary_resource.clear();
+	}
+	GetInteger(state, index, "acs_active_w", &widget->acs_active_w);
+	GetInteger(state, index, "acs_active_h", &widget->acs_active_h);
+	if (!GetBoolean(state, index, "acs_background", &widget->acs_background)) {
+		widget->acs_background = false;
+	}
 	GetInteger(state, index, "legacy_actint_button", &widget->legacy_actint_button);
 	GetInteger(state, index, "legacy_actint_matrix", &widget->legacy_actint_matrix);
 	GetInteger(state, index, "legacy_actint_counter", &widget->legacy_actint_counter);
@@ -240,6 +299,11 @@ bool ReadScreen(lua_State *state, int index, UiScreenModel *screen, std::string 
 			*error = "renderer screen is missing name or size";
 		}
 		return false;
+	}
+	GetInteger(state, index, "acs_screen_id", &screen->acs_screen_id);
+	GetInteger(state, index, "acs_background_id", &screen->acs_background_id);
+	if (!GetString(state, index, "acs_background", &screen->acs_background)) {
+		screen->acs_background.clear();
 	}
 	lua_getfield(state, index, "widgets");
 	if (!lua_istable(state, -1)) {
@@ -320,16 +384,22 @@ bool CallModelFunction(
 		return false;
 	}
 	lua_pushlstring(state, name.data(), name.size());
-	if (!engine.CallWithBudget(1, 1, error)) {
+	if (!engine.CallWithBudget(1, 2, error)) {
 		return false;
 	}
-	if (lua_isnil(state, -1)) {
+	if (lua_isnil(state, -2)) {
 		if (error != nullptr) {
-			*error = "renderer returned no screen";
+			if (lua_isstring(state, -1)) {
+				std::size_t size = 0;
+				const char *message = lua_tolstring(state, -1, &size);
+				error->assign(message, size);
+			} else {
+				*error = "renderer returned no screen";
+			}
 		}
 		return false;
 	}
-	return ReadScreen(state, -1, screen, error);
+	return ReadScreen(state, -2, screen, error);
 }
 
 } // namespace
