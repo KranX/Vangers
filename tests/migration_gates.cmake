@@ -1,7 +1,10 @@
 # Migration process gates. The baseline is the last commit before the final
 # headless-domain batch; update it only when a reviewed binding/system change
-# is intentionally merged.
-set(GATE_BASELINE "e7f792c92d0ff871cb3e88e958214cede2d70fab")
+# is intentionally merged. The current baseline sits after the repository-wide
+# clang-format pass and its gameplay-header follow-up: the format commit is
+# verified by the dedicated clang-format workflow, so its mechanical changes
+# are not treated as new gameplay logic here.
+set(GATE_BASELINE "dc7a2568f5810fe139f5715daf5f11f79b5dee1b")
 set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 
 execute_process(
