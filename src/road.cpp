@@ -364,13 +364,17 @@ std::unique_ptr<vangers::ui::LayoutUiRenderer> world_message_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> hud_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> results_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> identification_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> lan_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	if (layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y)) {
 		return true;
 	}
-	return identification_layout_ui != nullptr &&
-		   identification_layout_ui->HandleLiveInput(code, x, y);
+	if (identification_layout_ui != nullptr &&
+		identification_layout_ui->HandleLiveInput(code, x, y)) {
+		return true;
+	}
+	return lan_layout_ui != nullptr && lan_layout_ui->HandleLiveInput(code, x, y);
 }
 
 void StartEscaveLayoutUI() {
@@ -641,6 +645,56 @@ void TickIdentificationLayoutUI() {
 		return;
 	}
 	identification_layout_ui->QuantEscave();
+}
+
+// The multiplayer entry page is the 800-offset "Multiplayer screen". The
+// native iscreen keeps drawing the title/options and running the legacy
+// row/back events; the layout owns the original CFG rows and named actions and
+// forwards the click to the native screen.
+iScreen *CurrentLanScreen() {
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return nullptr;
+	}
+	iScreen *screen = (iScreen *)iScrDisp->get_object("Multiplayer screen");
+	return iScrDisp->curScr == screen ? screen : nullptr;
+}
+
+void TickLanLayoutUI() {
+	if (!uvsLiveUiRendererEnabled()) {
+		if (lan_layout_ui && lan_layout_ui->EscaveActive()) {
+			lan_layout_ui->Stop();
+		}
+		return;
+	}
+	iScreen *current = CurrentLanScreen();
+	if (lan_layout_ui == nullptr) {
+		lan_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	}
+	if (lan_layout_ui->EscaveActive()) {
+		lan_layout_ui->QuantEscave();
+		if (lan_layout_ui->EscaveActive()) {
+			return;
+		}
+	}
+	if (current == nullptr) {
+		return;
+	}
+	// Wait for the page slide/event to finish: the layout stays on the 800
+	// page offset that the native screen uses.
+	if (current->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	// The native page owns this frame; never let the main-menu layout paint
+	// over it if a handoff left both renderers alive.
+	if (layout_ui && layout_ui->Active()) {
+		layout_ui->Stop();
+	}
+	std::string error;
+	if (!lan_layout_ui->StartEscave("lan", &error)) {
+		std::cerr << "lan layout disabled: " << error << '\n';
+		return;
+	}
+	lan_layout_ui->QuantEscave();
 }
 
 // In-game ActInt inventory overlay: the layout owns the interactive widgets
@@ -1879,6 +1933,10 @@ void MainMenuRTO::Init(int id) {
 	if (results_layout_ui) {
 		results_layout_ui->Stop();
 	}
+	if (lan_layout_ui) {
+		lan_layout_ui->Stop();
+		lan_layout_ui.reset();
+	}
 	// A completed multiplayer game enters this RTO with the results screen
 	// already current. That page has its own binding; starting the main-menu
 	// layout here would paint the menu over the native results frame.
@@ -1934,6 +1992,7 @@ int MainMenuRTO::Quant(void) {
 #	ifdef VANGERS_SCRIPTING
 	TickResultsLayoutUI();
 	TickIdentificationLayoutUI();
+	TickLanLayoutUI();
 	if (layout_ui && layout_ui->Active() && results_layout_ui &&
 		results_layout_ui->ResultsActive()) {
 		// The results screen is current: the legacy iscreen draws and handles
@@ -1944,8 +2003,11 @@ int MainMenuRTO::Quant(void) {
 	if (flags & RTO_QUANT_FLAG) {
 #	ifdef VANGERS_SCRIPTING
 		// Returning from a legacy sub-screen: the main screen is current again,
-		// so hand the menu back to the Lua/TOML layout.
-		if (layout_ui && !layout_ui->Active() && iScrDisp != nullptr) {
+		// so hand the menu back to the Lua/TOML layout. Wait for the page slide
+		// to finish first; the network pages live at the 800 offset and jumping
+		// to the layout mid-slide would snap the transition.
+		if (layout_ui && !layout_ui->Active() && iScrDisp != nullptr &&
+			iScrDisp->curScr->ScreenOffs == iScreenOffs && iScrDisp->ActiveEv == nullptr) {
 			iScreen *main_screen = (iScreen *)iScrDisp->get_object("Main Screen");
 			if (main_screen != nullptr && iScrDisp->curScr == main_screen) {
 				std::string ui_error;
@@ -2030,6 +2092,10 @@ void MainMenuRTO::Finit(void) {
 	if (identification_layout_ui) {
 		identification_layout_ui->Stop();
 		identification_layout_ui.reset();
+	}
+	if (lan_layout_ui) {
+		lan_layout_ui->Stop();
+		lan_layout_ui.reset();
 	}
 #endif
 #ifdef ISCREEN

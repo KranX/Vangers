@@ -49,6 +49,8 @@ ui.screens = {
 	results = "results",
 	results_chrome = "results_chrome",
 	results_detail = "results_detail",
+	identification = "identification",
+	lan = "lan",
 	death = "death",
 	quit = "quit",
 }
@@ -147,6 +149,8 @@ ui.transitions = {
 	parameters = screen_set("game", "escave"),
 	dialog = screen_set("game"),
 	results = screen_set("main_menu", "game"),
+	identification = {},
+	lan = {},
 	death = screen_set("main_menu", "load_menu"),
 	quit = {},
 }

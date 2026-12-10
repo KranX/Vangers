@@ -162,8 +162,8 @@ bool IsAcsWidget(const script::UiWidgetModel &widget) {
 
 bool IsInteractiveWidget(const script::UiWidgetModel &widget) {
 	return widget.kind == "button" || widget.kind == "list" || widget.kind == "slider" ||
-		   widget.kind == "key" || widget.kind == "image" || widget.kind == "input" ||
-		   IsAcsWidget(widget);
+		   widget.kind == "key" || widget.kind == "image" || widget.kind == "hitbox" ||
+		   widget.kind == "input" || IsAcsWidget(widget);
 }
 
 // The main-menu bugs are global legacy objects. Only these decorative objects
@@ -463,8 +463,7 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 		return false;
 	}
 	engine_ = &session->Engine();
-	iScreenOffs = 0;
-	iScreenOffsDelta = 0;
+	escave_shop_page_ = screen_name == "escave_shop_chrome";
 	if (iScrDisp->ActiveEv != nullptr) {
 		iScrDisp->end_event();
 	}
@@ -478,11 +477,15 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 	}
 	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
 	escave_offset_ = escave_screen_->ScreenOffs;
+	// Keep the page's world offset: the native screen objects and hit testing
+	// both use it. Identification is at 0, the network/server pages are at the
+	// 800 page offset, and the in-world shop likewise lives at 800.
+	iScreenOffs = escave_offset_;
+	iScreenOffsDelta = 0;
 	script::ApplyUiWidgetVariants(&screen_, location_);
-	if (ivMap != nullptr && escave_screen_->ScreenOffs == 0) {
-		// The location page is fully repainted from the map each frame. The
-		// shop keeps the live ActInt frame (AVI/matrices), so its background is
-		// not captured.
+	if (ivMap != nullptr && !escave_shop_page_) {
+		// Full pages are repainted from the map each frame. The shop keeps the
+		// live ActInt frame (AVI/matrices), so its background is not captured.
 		ivMap->accept(0, 599);
 		CaptureBackground();
 	}
@@ -1424,7 +1427,7 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 		return false;
 	}
 	const script::UiWidgetModel *hit = HitTest(x, y);
-	if (hit == nullptr || hit->kind != "image") {
+	if (hit == nullptr || (hit->kind != "image" && hit->kind != "hitbox")) {
 		// Matrix/item interactions and empty space stay with ActInt.
 		return false;
 	}
@@ -1477,6 +1480,7 @@ void LayoutUiRenderer::Stop() {
 	background_colors_.clear();
 	has_background_ = false;
 	escave_mode_ = false;
+	escave_shop_page_ = false;
 	escave_screen_ = nullptr;
 	escave_offset_ = 0;
 	results_mode_ = false;
@@ -1993,7 +1997,7 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (escave_mode_) {
-		if (widget != nullptr && widget->kind == "image") {
+		if (widget != nullptr && (widget->kind == "image" || widget->kind == "hitbox")) {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
 			iMouseX = logical_x;
 			iMouseY = logical_y;
@@ -2066,7 +2070,7 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (widget == nullptr) {
 		return;
 	}
-	if (escave_mode_ && widget->kind == "image") {
+	if (escave_mode_ && (widget->kind == "image" || widget->kind == "hitbox")) {
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
 		ActivateAction(widget->action, script::UiActionPayload{}, false);
@@ -3127,7 +3131,7 @@ void LayoutUiRenderer::RenderEscave() {
 	if (iScrDisp == nullptr || escave_screen_ == nullptr) {
 		return;
 	}
-	if (escave_screen_->ScreenOffs != 0) {
+	if (escave_shop_page_) {
 		// The shop keeps ActInt's AVI preview and item matrices on screen. Do
 		// not restore/repaint the map here: the legacy frame is already drawn
 		// by iQuantSecond, so only the resting layout buttons are overlaid.

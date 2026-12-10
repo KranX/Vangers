@@ -14,6 +14,9 @@ layout.kind = {
 	text = "text",
 	text_reader = "text_reader",
 	image = "image",
+	-- An invisible interactive rectangle: the native screen keeps drawing its
+	-- own text/art, while the layout owns the click geometry and action name.
+	hitbox = "hitbox",
 	input = "input",
 	slider = "slider",
 	key = "key",
@@ -31,6 +34,7 @@ local valid_kinds = {
 	text = true,
 	text_reader = true,
 	image = true,
+	hitbox = true,
 	input = true,
 	slider = true,
 	key = true,

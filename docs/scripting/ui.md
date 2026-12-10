@@ -264,11 +264,12 @@ catalog does not match the legacy `aiNumMessage`, the `game.lst` text remains
 the fallback. Regenerate `scripts/data/world_messages.lua` when the legacy
 `NumMessage` block changes.
 
-Screens that are not ported yet are opened through the legacy objects:
+The `multiplayer` action still hands the frame to the native
+`Multiplayer screen`:
 
-| Action | Legacy screen |
-| --- | --- |
-| `multiplayer` | `Multiplayer screen` |
+| Action | Native screen | Layout |
+| --- | --- | --- |
+| `multiplayer` | `Multiplayer screen` | `ui/layouts/lan` row map |
 
 The identification screens (`Identification screen` and
 `Identification screen2`) have a layout-owned row map in
@@ -279,14 +280,25 @@ trigger and connect/back events; the layout owns the CFG rows
 the native object. `MainMenuRTO::Quant` starts it when either native screen is
 current, so returning to the Main Screen keeps the normal layout handoff.
 
-Multiplayer itself stays out of scope with the network work. The per-player
-results pages have layouts (`results_chrome`/`results_detail`),
-but their end-to-end behavior is verified only when a canonical network
-fixture exists. The headless `results` model is not a single-player screen: the
-single-player ending still uses the legacy game-over text sequence.
+The multiplayer entry page has the same row map in `scripts/ui/layouts/lan.lua`.
+It is the 800-offset iscreen, so the hit boxes keep absolute canvas coordinates
+and the renderer preserves `iScreenOffs = 800` while the layout is active. The
+native page still draws Join/Create/Port/Main Menu and runs the original row,
+press and screen-transition events; the layout names the four actions and
+forwards the click. `TickLanLayoutUI` starts it after the page slide and stops
+it when another screen becomes current.
 
-Returning to `Main Screen` re-enables the layout renderer. This handoff keeps
-the original art and behavior until the corresponding layout is migrated.
+The server/search/config/info/chat pages and the network flow itself stay out
+of scope with the network work. The per-player results pages have layouts
+(`results_chrome`/`results_detail`), but their end-to-end behavior is verified
+only when a canonical network fixture exists. The headless `results` model is
+not a single-player screen: the single-player ending still uses the legacy
+game-over text sequence.
+
+Returning to `Main Screen` re-enables the layout renderer after the native page
+slide finishes, so the 800-offset network/escave pages do not snap. This
+handoff keeps the original art and behavior until the corresponding layout is
+migrated.
 
 ## Text and language
 

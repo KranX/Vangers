@@ -268,6 +268,10 @@ class LayoutUiRenderer {
 	bool active_ = false;
 	bool test_mode_ = false;
 	bool escave_mode_ = false;
+	// The in-world shop page shares the 800 page offset with the network
+	// screens, but it must keep the live ActInt frame instead of repainting the
+	// map background.
+	bool escave_shop_page_ = false;
 	iScreen *escave_screen_ = nullptr;
 	int escave_offset_ = 0;
 	int location_ = 0;

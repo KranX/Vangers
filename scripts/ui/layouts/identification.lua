@@ -10,56 +10,51 @@ height = 600
 
 [[widgets]]
 id = "back"
-kind = "image"
+kind = "hitbox"
 x = 0
 y = 390
 w = 800
 h = 32
-file = "resource/iscreen/ldata/l0/buttons/bt00.bmp"
 action = "back"
 focusable = false
 
 [[widgets]]
 id = "player_name"
-kind = "image"
+kind = "hitbox"
 x = 0
 y = 150
 w = 800
 h = 32
-file = "resource/iscreen/ldata/l0/buttons/bt00.bmp"
 action = "edit_name"
 focusable = false
 
 [[widgets]]
 id = "color"
-kind = "image"
+kind = "hitbox"
 x = 0
 y = 230
 w = 800
 h = 32
-file = "resource/iscreen/ldata/l0/buttons/bt00.bmp"
 action = "color"
 focusable = false
 
 [[widgets]]
 id = "password"
-kind = "image"
+kind = "hitbox"
 x = 0
 y = 310
 w = 800
 h = 32
-file = "resource/iscreen/ldata/l0/buttons/bt00.bmp"
 action = "edit_password"
 focusable = false
 
 [[widgets]]
 id = "ok"
-kind = "image"
+kind = "hitbox"
 x = 0
 y = 350
 w = 800
 h = 32
-file = "resource/iscreen/ldata/l0/buttons/bt00.bmp"
 action = "ok"
 focusable = false
 ]=]

@@ -389,6 +389,37 @@ int main() {
 		error
 	);
 
+	UiScreenModel identification;
+	Check(
+		StartUiScreen(engine, "identification", &identification, &error),
+		"start identification",
+		error
+	);
+	Check(identification.widgets.size() == 5, "identification widget count");
+	const auto *identification_ok = Find(identification, "ok");
+	if (identification_ok != nullptr) {
+		Check(
+			identification_ok->kind == "hitbox", "identification ok kind", identification_ok->kind
+		);
+	}
+
+	UiScreenModel lan;
+	Check(StartUiScreen(engine, "lan", &lan, &error), "start lan", error);
+	Check(lan.width == 1600 && lan.height == 600, "lan resolution");
+	Check(lan.widgets.size() == 4, "lan widget count");
+	const auto *join = Find(lan, "join");
+	if (join != nullptr) {
+		Check(join->kind == "hitbox", "lan join kind", join->kind);
+		Check(join->x == 800 && join->y == 150 && join->w == 800, "lan join geometry");
+		Check(join->action == "join", "lan join action", join->action);
+	}
+	payload = UiActionPayload{};
+	Check(
+		ActivateUiAction(engine, "lan", "port", payload, &result, &error),
+		"activate lan port",
+		error
+	);
+
 	UiScreenModel pause;
 	Check(LoadUiScreen(engine, "pause", &pause, &error), "load pause", error);
 	Check(pause.width == 800 && pause.height == 600, "pause resolution");

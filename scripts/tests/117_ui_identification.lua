@@ -31,7 +31,7 @@ test("identification layout maps the original CFG rows", function()
 	for index, entry in ipairs(expected) do
 		local widget = model.widgets[index]
 		expect_equal(widget.id, entry.id)
-		expect_equal(widget.kind, "image")
+		expect_equal(widget.kind, "hitbox")
 		expect_equal(widget.action, entry.action)
 		expect_equal(widget.y, entry.y)
 		expect_equal(widget.h, 32)

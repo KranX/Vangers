@@ -52,13 +52,13 @@ its drawing and part of its behaviour.
 
 Current inventory (2026-12-10):
 
-- 45 layout files in `scripts/ui/layouts`;
-- 44 action modules in `scripts/ui/screens`;
+- 46 layout files in `scripts/ui/layouts`;
+- 45 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- all 45 layouts have no `legacy_*` bindings;
+- all 46 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
 - 0 `legacy_*` occurrences;
-- 2 legacy screens and 2 runtime screens in the ownership registry.
+- 1 legacy screen and 2 runtime screens in the ownership registry.
 
 The escave chrome and shop chrome are layout-owned through explicit
 `[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
@@ -74,6 +74,15 @@ trigger and connect/back event lines, while the layout owns the CFG rows and
 named actions and forwards the original click to the native object. The layout
 starts from `MainMenuRTO::Quant` when either native screen is current.
 
+The multiplayer entry page ("Multiplayer screen") follows the same pattern:
+`ui/layouts/lan` owns the original Join/Create/Port/Main Menu rows
+(150/230/310/430) as invisible hit boxes with named actions. The page is the
+800-offset iscreen, so the layout uses absolute canvas coordinates and the
+renderer keeps `iScreenOffs` at 800 while the layout is active; clicks are
+forwarded to the native screen, which keeps the row selection, press animation
+and server/identification transitions. `MainMenuRTO::Quant` starts it through
+`TickLanLayoutUI` and stops it as soon as another native page becomes current.
+
 The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
 (`ACS_PAUSE_SCREEN1`). Both declare the complete ACS object graph and C++ builds
@@ -86,11 +95,11 @@ object graph. `acs_runtime` is the temporary owner of the compiled ACS
 container until the native loader is switched off.
 
 Fully layout-owned today include main menu, options, graphics, sound,
-controls, credits, intro, load menu, identification, escave, dialog, shop,
+controls, credits, intro, load menu, identification, lan, escave, dialog, shop,
 parameters, settings, quests, results, both pause screens and the three save
 screens.
 
-Screens that still have no layout (legacy or native-only) include LAN/server,
+Screens that still have no layout (legacy or native-only) include server,
 `fncMenu` chrome and the main menu decorations. The ActInt tutorial prompt texts
 are already source-first through `ui/panels/tutorial_prompts` + the shared
 catalog; the compiled ActInt container remains runtime-owned for the other
@@ -157,7 +166,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`0` legacy bindings, `0` transitional screens, `2` legacy screens).
+  (`0` legacy bindings, `0` transitional screens, `1` legacy screen).
 - Done: the ActInt tutorial prompt texts come from
   `ui/panels/tutorial_prompts` and the shared text catalog when scripting is
   on; the compiled ActInt strings stay as the scripting-off fallback and the
@@ -343,7 +352,7 @@ legacy_resource = ""
 status = "migrated"
 
 [[screens]]
-id = "lan"
+id = "server"
 owner = "legacy"
 layout = ""
 legacy_resource = "iscreen_en"
@@ -453,8 +462,8 @@ Examples:
 
 1. ACS pause/save (smallest, already has live pause goldens).
 2. iScreen main menu, options, graphics, sound, controls.
-3. iScreen LAN/server; the identification screens are already mapped through
-   `ui/layouts/identification`.
+3. iScreen server; the identification and multiplayer entry screens are
+   already mapped through `ui/layouts/identification` and `ui/layouts/lan`.
 4. ActInt parameters, HUD; the tutorial prompt texts are already migrated
    through `ui/panels/tutorial_prompts`.
 5. ActInt escave, shop, inventory, dialog.
