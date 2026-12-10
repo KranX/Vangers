@@ -99,7 +99,7 @@ Remaining native-only screens:
   layout pass, so every existing pointer stays valid. `ui_hud` records
   `menu_source=source` and `menu_parity=ok`; the compiled menu blocks stay as the
   fallback until Phase 5. The remaining HUD work is the `invItem`/`invMatrix`/
-  InfoPanel/counter object graph.
+  InfoPanel object graph.
 - The four HUD indicators (`IND_LOAD`, `IND_SPIRAL`, `IND_DVC`, `IND_NRG`) are
   source-first: `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` is
   generated from the pinned `main_l.inc`/`main_h.inc` sources with
@@ -115,6 +115,14 @@ Remaining native-only screens:
   values, value pointers and the IBS object stay runtime state. `ui_inventory`
   records `counter_source=source` and `counter_parity=ok`; the compiled counter
   fields stay as the fallback until Phase 5.
+- The four top-level HUD buttons (`INT_BUTTON`, the two inventory pickup
+  buttons and `INF_BUTTON`) are source-first: the generated
+  `scripts/data/actint/hud_buttons/{low,high}_{en,ru}.lua` static `aButton`
+  fields and BML frame headers are compared and swapped in place before ActInt
+  init; frame buffers, scan keys and the pressed/animation counters stay
+  runtime state. `ui_hud` and `ui_inventory` record `button_source=source` and
+  `button_parity=ok`; the compiled button fields stay as the fallback until
+  Phase 5.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

@@ -230,6 +230,12 @@ oracle**, not a new runtime format.
   compared and swapped in place before ActInt init; values/value pointers and
   the IBS object stay runtime state. `ui_inventory` reports
   `counter_source=source` plus `counter_parity=ok`.
+- Done: the four top-level HUD buttons are source-first. The generated
+  `scripts/data/actint/hud_buttons/{low,high}_{en,ru}.lua` static `aButton`
+  fields and BML frame headers are compared and swapped in place before ActInt
+  init; frame buffers, scan keys and the pressed/animation counters stay
+  runtime state. `ui_hud` and `ui_inventory` report `button_source=source` plus
+  `button_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

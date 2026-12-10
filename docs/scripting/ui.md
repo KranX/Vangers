@@ -422,6 +422,17 @@ native page drawing.
   in place before ActInt init; values, value pointers and the IBS object stay
   runtime state. The `ui_inventory` dump reports `counter_source=source` and
   `counter_parity=ok`.
+- `scripts/data/actint/hud_buttons/{low,high}_{en,ru}.lua` — generated static
+  `aButton` fields and BML frame headers for the four top-level HUD buttons
+  (`INT_BUTTON`, the two inventory pickup buttons and `INF_BUTTON`); produced by
+  `vangers_ui_content_ir --emit-lua buttons` from the pinned
+  `main_l.inc`/`main_h.inc` sources. `scripts/tests/127_ui_actint_hud_buttons.lua`
+  pins geometry, anchor, control id, flags, action, event, prompt, frame
+  sequence name and the BML header. `vangers::ui::LoadSourceActIntButtons`
+  (`src/ui/actint_button_source.cpp`) compares and swaps only the static fields
+  in place before ActInt `init()`; frame buffers, scan keys and the
+  pressed/animation counters stay runtime state. Both the `ui_hud` and
+  `ui_inventory` dumps report `button_source=source` and `button_parity=ok`.
 
 ## Live harness (TEST-13)
 

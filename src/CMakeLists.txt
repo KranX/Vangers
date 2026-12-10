@@ -84,6 +84,7 @@ SET(vangers_SRCS
 	terra/vmap.cpp #ASM
 	ui/acs_content.cpp
 	ui/acs_source_screens.cpp
+	ui/actint_button_source.cpp
 	ui/actint_counter_source.cpp
 	ui/actint_indicator_source.cpp
 	ui/actint_menu_draw.cpp
