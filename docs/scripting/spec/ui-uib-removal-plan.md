@@ -80,8 +80,7 @@ Remaining native-only screens:
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the source construction of the `invItem`/`invMatrix` graph and the map
-  tables.
+  the source construction of the `invItem` graph and the map tables.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -130,6 +129,12 @@ Remaining native-only screens:
   panels keep runtime geometry. `ui_hud` and `ui_inventory` record
   `panel_source=source` and `panel_parity=ok`; the compiled panel fields stay
   as the fallback until Phase 5.
+- The game and iScreen `invMatrix` prototypes are source-first: the generated
+  `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` static fields and cell
+  grids are compared and swapped in place before ActInt init; placed items,
+  parameter data and live UVS pointers stay runtime state. `ui_hud` and
+  `ui_inventory` record `matrix_source=source` and `matrix_parity=ok`; the
+  compiled matrix fields stay as the fallback until Phase 5.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

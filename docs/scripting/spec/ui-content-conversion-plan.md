@@ -242,6 +242,11 @@ oracle**, not a new runtime format.
   rows, the BML/IBS objects and the iScreen owner stay runtime state. Hidden
   panels keep runtime geometry. `ui_hud` and `ui_inventory` report
   `panel_source=source` plus `panel_parity=ok`.
+- Done: the game and iScreen `invMatrix` prototypes are source-first. The
+  generated `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` static fields
+  and cell grids are compared and swapped in place before ActInt init; placed
+  items, parameter data and live UVS pointers stay runtime state. `ui_hud` and
+  `ui_inventory` report `matrix_source=source` plus `matrix_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

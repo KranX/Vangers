@@ -445,6 +445,17 @@ native page drawing.
   rows, the BML/IBS objects and the iScreen owner stay runtime state. Both the
   `ui_hud` and `ui_inventory` dumps report `panel_source=source` and
   `panel_parity=ok`.
+- `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` — generated static
+  `invMatrix` fields and cell grids for the game (`matrix`) and iScreen
+  (`imatrix`) prototypes; produced by `vangers_ui_content_ir --emit-lua
+  matrices` from the pinned `actint.inc`/`main_l.inc`/`main_h.inc`/`aci_iscr.inc`
+  sources. `scripts/tests/129_ui_actint_matrices.lua` pins the list order,
+  internal ids, geometry, anchors, max load, mech names, back BML names, AVI ids
+  and the cell type/slot arrays. `vangers::ui::LoadSourceActIntMatrices`
+  (`src/ui/actint_matrix_source.cpp`) compares and swaps only the static fields
+  and the cell grid in place before ActInt init; placed items, parameter data
+  and live UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory`
+  dumps report `matrix_source=source` and `matrix_parity=ok`.
 
 ## Live harness (TEST-13)
 
