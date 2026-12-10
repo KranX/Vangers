@@ -1,0 +1,509 @@
+# Converting the legacy UI scripts to TOML/Lua
+
+Status: active migration plan (UI-14 / LEG-07)
+
+Related documents:
+
+- `docs/scripting/spec/ui-uib-removal-plan.md` — removing the binary `.uib`
+  container and native loaders
+- `docs/scripting/spec/checklist.md` — UI-14, LEG-07, LEG-08
+- `docs/scripting/ui.md` — layout renderer, native widgets and known gaps
+- `scripts/ui/content.toml` — the remaining `.uib` resources
+- `scripts/ui/layouts/*.lua` — the canonical screen format
+
+## Goal
+
+Replace the three legacy UI DSLs (iScreen, ActInt, ACS) with TOML/Lua content
+that the existing layout pipeline can load:
+
+- the old `.scr`/`.inc` sources are converted once, from a known-good source
+  and parser revision;
+- the result is merged into the existing `scripts/ui/layouts` and shared data
+  tables, not into a second parallel UI tree;
+- every screen has exactly one owner (`layout` or `legacy`), never both;
+- `legacy_*` bindings and `.uib` dependencies are removed screen by screen;
+- C++ keeps rendering, input, focus, scrolling, animation, AVI, palettes,
+  fonts, physics, network and save/load. TOML/Lua owns content, geometry,
+  labels, assets, navigation, event/command declarations and validation.
+
+## Non-goals
+
+- No binary `.uib` dumping as the migration mechanism. `.uib` is only a parity
+  oracle and a temporary runtime resource.
+- No second screen schema next to `scripts/ui/layouts`.
+- No reimplementation of C++ behaviour in Lua.
+- No rewrite of gameplay systems that are outside the UI content boundary.
+
+## Current state and the duplication risk
+
+A significant part of the UI is already layout-driven:
+
+- `scripts/ui/layouts/*.lua` defines main menu, options, graphics, sound,
+  controls, credits, intro, load menu, escave chrome, pause, inventory, shop,
+  dialog, world message, HUD, results and parameters;
+- `scripts/ui/screens/*.lua` defines named actions and their validation;
+- `scripts/ui/text.lua` is the text catalog;
+- `scripts/ui/state.lua` and `scripts/ui/flow.lua` define transitions;
+- `scripts/ui/renderer.lua` loads layouts and drives the screen stack.
+
+Many of those layouts still use `legacy_*` widgets to bind native iScreen,
+ActInt or ACS objects. The old `.uib` file still supplies the native object,
+its drawing and part of its behaviour.
+
+Current inventory (2026-12-10):
+
+- 40 layout files in `scripts/ui/layouts`;
+- 39 action modules in `scripts/ui/screens`;
+- 332 text keys in `scripts/ui/text.lua`;
+- 30 layouts already have no `legacy_*` bindings;
+- 10 layouts are transitional;
+- 192 `legacy_*` occurrences in total:
+  - 82 `legacy_object`;
+  - 42 `legacy_actint`;
+  - 14 `legacy_actint_menu`;
+  - 13 `legacy_acs` + 13 `legacy_acs_object`;
+  - 8 `legacy_actint_indicator`;
+  - 6 `legacy_actint_panel_type`;
+  - 5 `legacy_actint_button`;
+  - 2 `legacy_actint_ibs`, 2 `legacy_actint_matrix`;
+  - 5 other ActInt bindings.
+
+Transitional layouts:
+
+| Layout | Legacy bindings |
+| --- | --- |
+| `hud.lua` | 40 |
+| `results_chrome.lua` | 33 |
+| `results_detail.lua` | 32 |
+| `pause.lua` | 26 |
+| `shop_actint.lua` | 24 |
+| `inventory.lua` | 14 |
+| `escave_shop_chrome.lua` | 10 |
+| `escave_chrome.lua` | 7 |
+| `dialog_actint.lua` | 4 |
+| `world_message.lua` | 2 |
+
+Fully layout-owned today include main menu, options, graphics, sound,
+controls, credits, intro, load menu, escave, dialog, shop, parameters,
+settings, quests and results.
+
+Screens that still have no layout (legacy or native-only) include LAN/server,
+identification, tutorial, in-game save slots, `fncMenu` chrome and the main
+menu decorations. These get new layout files; they must not get a second
+`content/<screen>.toml`.
+
+That creates a real duplication risk:
+
+| Risk | Example |
+| --- | --- |
+| Two screen definitions | `ui/layouts/main_menu.lua` and a new `ui/content/main_menu.toml` both describe the main menu |
+| Two text catalogs | `ui/text.lua` and a generated `strings.toml` with the same keys |
+| Two item/mech tables | old `.uib` data copied into TOML while C++ still uses its own table |
+| `legacy_*` creep | a layout starts using both native widgets and newly generated widgets for the same element |
+
+The conversion must not produce a second content system. The existing layout
+files are the target format. The old DSL is a **source** and a **parity
+oracle**, not a new runtime format.
+
+## Core principles
+
+1. **One owner per screen.** A logical screen is either `legacy` (native
+   widgets from `.uib`), `transitional` (layout exists but still uses
+   `legacy_*`), or `layout` (no `legacy_*`). Exactly one state at a time.
+2. **One definition per entity.** Text keys, assets, item/mech/map entries,
+   ML datasets and templates live in one canonical table and are referenced by
+   ID. The converter never copies the same definition into several screens.
+3. **Convert semantics, not text.** Parse the old DSL into the object graph,
+   then emit layout/data records. `#include`, `#define` and `$macros` do not
+   survive into the final content.
+4. **No new `legacy_*`.** Existing bindings are removed as screens are ported.
+   A budget test makes the count go down only.
+5. **C++ executes, content declares.** Commands, conditions, rendering and
+   game state stay in C++; TOML/Lua supplies named commands, arguments,
+   predicates and content.
+6. **Parity before deletion.** A `.uib` file or a `legacy_*` binding is
+   removed only after graph parity and render goldens pass.
+
+## Recorded decisions
+
+- Use the legacy sources and parser from the revision where they still
+  compiled cleanly. Do not bend the current parser or current `.inc` files to
+  reproduce `.uib`.
+- Apply later edits (including the B-Zone ML fix and any data changes) after
+  the main conversion, as a separate step. Parser-only changes are not ported.
+- Do not dump the binary `.uib` stream. Parse the source and emit content from
+  the object graph. `.uib` is only a parity oracle while it still exists.
+- Convert the scripts themselves to TOML/Lua; do not just rename the binary
+  container.
+- Includes are a source-time mechanism. The final content must not repeat the
+  same definition because of an include.
+- The existing `scripts/ui/layouts` are the target. The old DSL does not get a
+  parallel content tree.
+- Ownership, deduplication and legacy budgets are enforced by tests, not by
+  convention.
+
+## Baseline: known-good sources and parser
+
+The current `9f37f69d^` tree is already proven for iScreen and ACS: the
+compiler reproduces `oftr.uib`, `oftr2.uib`, `acs_low.uib` and `acs_low2.uib`
+byte for byte. ActInt is not reproducible from the current tree: the parser
+changed in `3cf449e9` (line-ending handling) and the ActInt `.inc` sources were
+edited after the last generated `.scb`.
+
+The baseline must be pinned before conversion:
+
+| Dialect | Baseline source | Baseline parser | Verification |
+| --- | --- | --- | --- |
+| iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `oftr`/`oftr2` byte-identical to `.uib` (verified) |
+| ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `acs_low`/`acs_low2` byte-identical to `.uib` (verified) |
+| ActInt | `20572143` candidate | parser before `3cf449e9` | compile all four ActInt scripts, decompress `aci_low.uib`, compare token streams; if not equal, bisect `20572143..9f37f69d^` |
+
+Rules:
+
+- Do not normalise line endings before compiling. Reproduce the original
+  environment (CRLF/CP936/CP866 as applicable).
+- Pin the exact commits in `docs/scripting/spec/ui-content-baseline.md`:
+  source SHA, parser SHA, compiler command, expected file hashes.
+- The compiler and parser are development tools only. They are not linked
+  into the game or shipped in runtime artifacts.
+- If the ActInt baseline cannot be reproduced, use the last commit that
+  reproduces the current `.uib` token streams and record the delta. The
+  current `.uib` remains the parity oracle, not the content source.
+
+### Post-freeze changes
+
+After the baseline is pinned, list every commit that touched UI data or UI
+parser sources after it:
+
+```text
+git log --oneline <baseline>..9f37f69d^ -- data/iscreen data/actint src/iscreen src/actint
+```
+
+Classify each change:
+
+| Change | Action |
+| --- | --- |
+| Text, geometry, item/mech/map tables, ML data | Port to the new TOML/Lua content after the main conversion |
+| Parser, tokenizer, line endings, include handling | Do not port; the new loader replaces the parser |
+| Gameplay or C++ behaviour | Keep in C++; do not duplicate in Lua |
+| B-Zone `ml_data6.inc` speech unlock fix | Port to `scripts/ui/ml/bzone.toml`; remove the runtime `repair_bzone_speech_unlocks()` workaround once parity passes |
+
+The post-freeze list is part of the plan. The main conversion uses the frozen
+baseline, then the data fixes are applied on top with regression tests.
+
+## Conversion pipeline
+
+### 1. Semantic extraction
+
+Add a development-only mode to the baseline compiler/parser:
+
+```text
+--emit-ir <source.scr> <output.toml|json>
+```
+
+It walks the already-built object graph after a successful parse:
+
+- iScreen: `iScrDisp`;
+- ActInt: `aScrDisp` and `aciML_D`;
+- ACS: the pause/save object model.
+
+The IR contains:
+
+- screens, objects, elements, events, commands;
+- resolved values after includes, macros and math;
+- strings, asset paths, palettes, fonts, timings;
+- ML datasets: events, channels, timers, speech keys, lock/unlock sequences;
+- item/mech/map tables;
+- provenance: source file, line and macro, for review.
+
+The IR is a working artefact. It is not committed as a second screen format.
+
+### 2. Normalisation and deduplication
+
+The converter builds a symbol table from the IR:
+
+- keys and scancodes → `scripts/ui/keys.toml` (or the existing key table);
+- text → the existing `scripts/ui/text.lua` catalog;
+- assets → one asset table, referenced by ID;
+- item/mech/map data → one entry per entity, referenced by ID;
+- ML datasets → one entry per dataset, referenced by ID;
+- repeated object fragments → a template in `scripts/ui/templates`;
+- screens → a layout module or a patch to an existing layout.
+
+Deduplication rules:
+
+- identical text keys are merged, not copied per screen;
+- identical asset paths are stored once;
+- macro fragments used with parameters become one template plus instances;
+- macro fragments used without parameters become one shared definition plus
+  references;
+- a template instance keeps a unique ID and its overrides;
+- the final content has no `#include`, `#define` or `$macro` syntax.
+
+### 3. Merge into the existing layout system
+
+This is the key rule against duplication.
+
+For every logical screen:
+
+1. If a `scripts/ui/layouts/<screen>.lua` already exists:
+   - compare the old object graph with the layout model;
+   - produce a **patch/diff** for the existing layout, not a new file;
+   - fill only missing geometry, labels, assets, actions and events;
+   - replace `legacy_*` widgets with layout-native widgets when the renderer
+     supports them;
+   - keep the old binding only until graph parity and goldens pass.
+2. If no layout exists:
+   - create `scripts/ui/layouts/<screen>.lua` in the existing schema;
+   - add a matching `scripts/ui/screens/<screen>.lua` action definition;
+   - add text keys to the existing catalog.
+3. If the screen is native-only (LAN, tutorial, save slots):
+   - create a layout and a transitional native binding only if the renderer
+     cannot draw it yet;
+   - mark it `transitional` in the ownership registry;
+   - remove the binding in the same series that adds a native widget kind.
+
+The converter output is therefore:
+
+- a layout patch for migrated screens;
+- a new layout for unmigrated screens;
+- shared data tables;
+- a report of fields already present, fields missing and fields that would be
+  duplicated.
+
+The report is reviewed before anything is committed.
+
+### 4. Ownership registry
+
+Add `scripts/ui/ownership.toml` (or extend `scripts/ui/content.toml`) with one
+record per logical screen:
+
+```toml
+version = 1
+
+[[screens]]
+id = "main_menu"
+owner = "layout"          # legacy | transitional | layout
+layout = "ui/layouts/main_menu"
+legacy_resource = ""
+status = "migrated"
+
+[[screens]]
+id = "lan"
+owner = "legacy"
+layout = ""
+legacy_resource = "iscreen_en"
+status = "pending"
+```
+
+Rules enforced by tests:
+
+- every logical screen has exactly one record;
+- `owner = "layout"` has a layout and no `legacy_*` widgets;
+- `owner = "legacy"` has a `legacy_resource` and no layout;
+- `owner = "transitional"` has both, is explicitly listed, and its count only
+  decreases;
+- a `.uib` resource is listed only while at least one of its screens is
+  `legacy` or `transitional`;
+- no screen is defined by both a layout and a generated content file.
+
+`ui_content_manifest` continues to validate the `.uib` file list.
+`ui_screen_ownership` validates the logical screen list.
+`ui_legacy_budget` fails when the number of `legacy_*` bindings or transitional
+screens grows above the recorded budget.
+
+### 5. Content schema
+
+The existing layout schema stays canonical. `scripts/ui/layouts/*.lua` are Lua
+modules returning TOML strings; `layout.lua` parses and validates them.
+
+Shared content lives next to it:
+
+```text
+scripts/ui/
+  layouts/          # existing canonical screen format
+  screens/          # existing named actions
+  text.lua          # canonical text catalog
+  state.lua         # transitions
+  renderer.lua      # layout loader
+  keys.toml         # shared key table (if not already in data/)
+  data/
+    items.toml
+    mechs.toml
+    maps.toml
+  ml/
+    bzone.toml
+    ...
+  templates/
+    buttons.toml
+    objects.toml
+```
+
+TOML is used for static data and screen records. Lua is used only for:
+
+- computed values that depend on runtime state;
+- conditions that cannot be expressed declaratively;
+- templates that need parameterisation beyond TOML merging;
+- validation and migration hooks.
+
+A static screen must load without Lua beyond the existing `layout.lua` and
+`text.lua` modules.
+
+### 6. C++ / TOML / Lua boundary
+
+| Layer | Responsibility |
+| --- | --- |
+| C++ | rendering, layout, hit-testing, focus, scrolling, animation, AVI, palettes, fonts, text encoding, input |
+| C++ | game state: credits, inventory, slots, network, save/load, ML playback |
+| C++ | command executor: `scale_obj`, `move2screen`, `lock_obj`, `play_avi`, `send2actint`, `ml_event`, … |
+| TOML | screens, geometry, assets, text references, event and command sequences, item/mech/map/ML tables |
+| Lua | content composition, computed values, predicates, validation, quest hooks |
+
+Rules:
+
+1. One owner per behaviour. A command is either a C++ executor or a Lua
+   function, never both.
+2. C++ does not hardcode content: labels, geometry and lists come from
+   TOML/Lua.
+3. Lua does not draw and does not receive raw C++ pointers. It returns a model,
+   a command or a boolean through a bounded API.
+4. Parser logic from the old DSL (`fncMenu`, `invMatrix`, slot tables, ML
+   loading) moves to the new C++ `UiContentLoader`, not to Lua.
+5. Conditions use a declarative predicate table where possible:
+   `when = { selected = true, credits_gte = 100 }`.
+   Complex conditions use a named Lua predicate that calls `ui.*`/`game.*`
+   and returns a boolean.
+6. A schema validation test rejects unknown commands, predicates and
+   references at load time.
+7. A boundary test rejects direct game-state access from Lua content outside
+   the approved API.
+
+Examples:
+
+- **Button press:** TOML `{ kind = "scale_obj", target = "play", value = 128,
+  time = 10 }`; C++ `UiCommandExecutor` applies the scale.
+- **Save screen:** TOML declares slots, labels and buttons; C++ owns file IO
+  and slot state.
+- **LAN screen:** TOML declares layout and labels; C++ owns network state and
+  actions.
+- **ML dialog:** TOML declares the dataset, events, channels and timers; C++
+  plays animation/audio; Lua holds quest conditions and unlock hooks.
+- **HUD:** TOML declares widgets and bindings (`player.credits`); C++ updates
+  and draws them.
+- **Inventory:** TOML references `data/items.toml`; C++ owns inventory state
+  and item actions.
+
+### 7. Conversion order
+
+1. ACS pause/save (smallest, already has live pause goldens).
+2. iScreen main menu, options, graphics, sound, controls.
+3. iScreen LAN/server/identification, credits, intro.
+4. ActInt parameters, tutorial, HUD.
+5. ActInt escave, shop, inventory, dialog.
+6. ActInt item/mech/map tables.
+7. ML datasets.
+8. Remaining native-only screens and main-menu decorations.
+
+For each step:
+
+- merge into the existing layout or create one;
+- add shared data only if absent;
+- remove the corresponding `legacy_*` binding;
+- keep the `.uib` resource until all its screens are migrated;
+- run graph parity, EN/RU goldens and the UI harness.
+
+### 8. Parity and runtime loader
+
+- `UiContentLoader` builds the same native widget graph from layouts/data as
+  the `.uib` loader.
+- Tests:
+  - **token parity** for iScreen/ACS: baseline compiler output equals the
+    decompressed `.uib` token stream;
+  - **graph parity** for every screen: old parser graph vs new layout model,
+    comparing IDs, order, geometry, text keys, asset paths, events, commands
+    and timings;
+  - **render parity**: EN/RU goldens at 800x600 and 1280x720;
+  - **ML parity**: events, channels, timers and speech keys;
+  - **ownership parity**: every screen has one owner and no duplicate
+    definitions.
+- Runtime switch:
+  ```text
+  --ui-content=uib|lua
+  VANGERS_UI_CONTENT=uib|lua
+  ```
+  Default stays `uib` until all screens pass. Then default becomes `lua`, and
+  `.uib` remains a fallback for one release cycle.
+- The old parser and compiler are not part of the runtime.
+
+### 9. Post-freeze data changes
+
+After the baseline conversion:
+
+1. Apply each classified data change to the new content.
+2. Do not port parser/line-ending changes.
+3. Port text, geometry, item/mech/map and ML fixes.
+4. For B-Zone, put the corrected speech unlocks into `scripts/ui/ml/bzone.toml`
+   and remove `repair_bzone_speech_unlocks()` once the ML parity test passes.
+5. Add a regression test for every ported fix.
+6. Keep `docs/scripting/spec/ui-content-baseline.md` up to date with commit,
+   file, change type and status.
+
+### 10. Removing the old path
+
+A `.uib` file is removed only when all screens it contains are owned by
+layouts and the graph/render parity is green. Then:
+
+1. Delete the `.uib` file and its `scripts/ui/content.toml` record.
+2. Delete the corresponding `legacy_*` bindings.
+3. Delete `native_ui_stream.*` and `native_*_loader.cpp` when no `.uib`
+   remains.
+4. Remove `_BINARY_SCRIPT_` and the `BINARY_SCRIPT` CMake option.
+5. Remove the old parser/compiler sources from the game build; keep them only
+   in the dev conversion tool or history.
+6. Extend `tests/migration_gates.cmake` to reject `*.uib`, `BIN_SCR`,
+   `_BINARY_SCRIPT_` and `LoadNative*`.
+7. Mark UI-14 `[x]`, update `docs/scripting/ui.md` and the manual.
+
+## Acceptance criteria
+
+- Every logical screen has one owner and is defined once.
+- No new `legacy_*` bindings; the legacy budget only decreases.
+- `scripts/ui/text.lua` is the only text catalog; no duplicate keys.
+- Item/mech/map/ML data has one canonical table.
+- All eight `.uib` resources have a converted layout/data equivalent.
+- Graph parity and render goldens pass for EN/RU.
+- ML event/timer parity passes.
+- `ui_content_manifest`, `ui_screen_ownership`, `ui_legacy_budget`,
+  `ui_no_duplicate_definitions` and `ui_content_parity` pass.
+- A clean checkout builds and runs without the old compiler.
+- Runtime artifacts no longer require `.uib`.
+
+## Risks
+
+- **Duplication** — the main risk. Mitigation: single-owner registry, merge
+  patches instead of parallel files, shared data tables, duplicate tests.
+- **Baseline ambiguity** — ActInt parser/source mismatch. Mitigation: pin
+  commits, reproduce the original environment, bisect if needed, keep `.uib`
+  as the parity oracle.
+- **`legacy_*` creep** — budget test and review rule: no new bindings.
+- **Text/data duplication** — one canonical catalog/table; the converter
+  reports duplicates.
+- **C++/Lua boundary leakage** — ownership rules and a boundary test.
+- **ML timing** — frame/event/timer parity and dedicated fixtures.
+- **Localisation** — EN/RU separated at the catalog level, CP866 conversion
+  covered by goldens.
+- **Save/load state** — existing headless save fixtures.
+
+## First tasks
+
+1. Pin the baseline in `docs/scripting/spec/ui-content-baseline.md`.
+2. Build the baseline compiler and verify all eight `.uib` token streams.
+3. Add `--emit-ir` and a duplicate/ownership report to the converter.
+4. Convert ACS pause/save first; merge into the existing `pause.lua`.
+5. Add `ui_screen_ownership`, `ui_legacy_budget` and
+   `ui_no_duplicate_definitions`.
+6. Convert iScreen screens that already have layouts as patches, then the
+   remaining iScreen screens.
+7. Convert ActInt and ML datasets.
+8. Apply post-freeze data changes.
+9. Remove `.uib`, native loaders and the old parser.

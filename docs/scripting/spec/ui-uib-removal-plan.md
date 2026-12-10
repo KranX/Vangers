@@ -7,6 +7,8 @@ Related documents:
 - `docs/scripting/ui.md` — layout renderer, native widgets and known gaps
 - `docs/scripting/spec/checklist.md` — UI-14, LEG-07, LEG-08
 - `docs/scripting/spec/migration.md` — phase 6 (UI and legacy DSL)
+- `docs/scripting/spec/ui-content-conversion-plan.md` — converting the legacy
+  DSL sources into the existing layout/TOML/Lua content
 - `scripts/ui/content.toml` — the current list of remaining `.uib` files
 
 ## Goal
@@ -93,6 +95,14 @@ Treat the migration as two layers:
 Layer 1 can land first. It removes the binary container and makes the data
 reviewable, but keeps the native widget code. Layer 2 closes UI-14.
 
+Layer 1 must reuse the existing `scripts/ui/layouts` and `scripts/ui/screens`
+files, not create a second screen tree. Each logical screen has exactly one
+owner: `legacy` (`.uib`), `transitional` (layout with `legacy_*` bindings) or
+`layout` (fully converted). The conversion plan in
+[`ui-content-conversion-plan.md`](ui-content-conversion-plan.md) defines the
+ownership registry, the deduplication rules and the tests that keep the two
+systems from diverging.
+
 Do not remove the `.uib` fallback until both layers pass the parity and golden
 tests for every screen and locale.
 
@@ -114,26 +124,35 @@ tests for every screen and locale.
 This makes the dependency explicit and prevents “the game requires `.uib` but
 the artifact does not contain it” regressions.
 
-## Phase 1 — recover the generator and emit Lua/TOML
+## Phase 1 — convert the legacy DSL sources to the existing layout/TOML/Lua content
 
-The `.uib` files were produced by the old screen compiler before commit
-`9f37f69d` removed it. Do not reverse-engineer the binary stream first.
+The full conversion plan is
+[`ui-content-conversion-plan.md`](ui-content-conversion-plan.md). It replaces
+the earlier "recover the generator and emit Lua/TOML" idea with a source-first
+conversion into the existing `scripts/ui/layouts` schema.
 
-1. Create a dev-only worktree at `9f37f69d^`.
-2. Build the old `vangers_iscreen_compiler` target.
-3. Add an `--emit-toml` / `--emit-lua` backend to the compiler:
-   - reuse the existing DSL parser (includes, macros, math, nesting);
-   - write named records instead of `write_idata`/`write_pdata` tokens;
-   - preserve object order, IDs, geometry, strings, palette paths and timings.
-4. Generate the new content into `scripts/ui/content/` (or a similar
-   migration directory).
-5. Add a parity test:
-   - load the `.uib` and the generated Lua/TOML into the same widget graph;
-   - compare object IDs, order, geometry, text keys, asset paths and timings;
-   - run the existing UI goldens.
+The short version:
 
-The compiler is a development tool only. It must not be linked into the game
-or shipped in runtime artifacts.
+1. Pin the last known-good source/parser baseline for iScreen, ActInt and ACS.
+   iScreen and ACS are already verified on `9f37f69d^`; ActInt needs the
+   pre-`3cf449e9` parser and a verified baseline commit.
+2. Build the baseline compiler as a development-only tool.
+3. Add `--emit-ir` to walk the parsed object graph. Do not dump the binary
+   `.uib` stream.
+4. Normalise and deduplicate includes/macros: one text catalog, one asset
+   table, one item/mech/map/ML entry, one template per shared fragment.
+5. Merge the result into the existing `scripts/ui/layouts` and
+   `scripts/ui/screens` files for screens that already have layouts; create
+   layouts only for screens that do not.
+6. Add a single-owner registry (`legacy` / `transitional` / `layout`) and make
+   sure no screen is defined twice and no new `legacy_*` binding is added.
+7. Apply post-baseline data fixes (B-Zone ML, item/mech/map/text changes)
+   after the main conversion; do not port parser-only changes.
+8. Remove `.uib`, `legacy_*` and the native loaders only after graph parity and
+   EN/RU goldens pass.
+
+The compiler and parser are development tools only. They must not be linked
+into the game or shipped in runtime artifacts.
 
 ## Phase 2 — Lua/TOML content loader
 
@@ -243,9 +262,12 @@ channels, timers, speech keys and lock/unlock sequences.
 ## First tasks
 
 1. Keep the Phase 0 manifest and artifact checks green.
-2. Build the old compiler in a dev worktree and add the TOML/Lua emitter.
-3. Generate and parity-test the `acs` pause/save data first; it is the
-   smallest dataset and already has live pause goldens.
-4. Move the `escave_chrome`/`escave_shop_chrome` `legacy_object` buttons to
-   TOML.
-5. Continue with HUD/inventory/shop/dialog widgets, then LAN/tutorial, then ML.
+2. Pin the known-good source/parser baseline and build the baseline compiler.
+3. Add `--emit-ir` and the duplicate/ownership report to the converter.
+4. Convert the ACS pause/save data first; it is the smallest dataset and
+   already has live pause goldens. Merge it into the existing `pause.lua`.
+5. Add `ui_screen_ownership`, `ui_legacy_budget` and
+   `ui_no_duplicate_definitions`.
+6. Convert iScreen screens that already have layouts as patches, then the
+   remaining iScreen screens.
+7. Continue with HUD/inventory/shop/dialog widgets, then ActInt, then ML.
