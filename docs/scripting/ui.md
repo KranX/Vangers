@@ -380,7 +380,9 @@ native page drawing.
   counts and the B-Zone speech-unlock fix. `vangers::ui::LoadSourceMlDatasets`
   (`src/ui/ml_source.cpp`) reads the same file with toml11 at ActInt startup,
   builds the native `aciML_*` graph and replaces the compiled block; the
-  `ui_hud` dump reports `ml_source=source` when this path is active.
+  `ui_hud` dump reports `ml_source=source` and `ml_parity=ok` (a field-by-field
+  comparison with the compiled fallback, using the runtime command execution
+  order).
 
 ## Live harness (TEST-13)
 

@@ -643,6 +643,8 @@ void aInit(void) {
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {
 		// The compiled datasets stay active as the fallback until Phase 5.
 		std::cerr << "source ML datasets disabled: " << ml_error << '\n';
+	} else if (vangers::ui::SourceMlParityReport() != "ok") {
+		std::cerr << "source ML parity mismatch: " << vangers::ui::SourceMlParityReport() << '\n';
 	}
 	std::string acs_error;
 	if (!vangers::ui::LoadSourceAcsScreens(&acs_error)) {

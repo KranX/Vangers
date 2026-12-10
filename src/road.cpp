@@ -1446,6 +1446,7 @@ void HudTestWrite() {
 	stream << "cur_mode=" << aScrDisp->curMode << '\n';
 	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive") << '\n';
 	stream << "ml_source=" << (vangers::ui::SourceMlDatasetsActive() ? "source" : "native") << '\n';
+	stream << "ml_parity=" << vangers::ui::SourceMlParityReport() << '\n';
 	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
 	if (aScrDisp->curIbs != nullptr) {
 		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY

@@ -9,16 +9,17 @@
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <optional>
 #include <string_view>
 #include <vector>
-
 namespace vangers::ui {
 namespace {
 
 bool g_source_ml_active = false;
+std::string g_parity_report = "not checked";
 
 using TomlValue = toml::ordered_value;
 using TomlTable = toml::ordered_table;
@@ -310,6 +311,322 @@ bool BuildDataset(
 	return true;
 }
 
+template<typename T> T *NextItem(T *item) {
+	return static_cast<T *>(item->next);
+}
+
+bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
+	if (source == compiled) {
+		return true;
+	}
+	*report =
+		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
+	return false;
+}
+
+bool CheckString(
+	const std::string &path,
+	const char *source,
+	const char *compiled,
+	std::string *report
+) {
+	const std::string source_text = source != nullptr ? source : "";
+	const std::string compiled_text = compiled != nullptr ? compiled : "";
+	if (source_text == compiled_text) {
+		return true;
+	}
+	*report = path + ": source \"" + source_text + "\" != compiled \"" + compiled_text + "\"";
+	return false;
+}
+
+bool CheckIntArray(
+	const std::string &path,
+	const int *source,
+	const int *compiled,
+	int count,
+	std::string *report
+) {
+	for (int index = 0; index < count; ++index) {
+		if (!CheckInt(
+				path + "[" + std::to_string(index) + "]", source[index], compiled[index], report
+			)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool CompareKeys(const std::string &path, aKeyObj *source, aKeyObj *compiled, std::string *report) {
+	if (!CheckInt(path + ".size", source->codes->Size, compiled->codes->Size, report)) {
+		return false;
+	}
+	iScanCode *source_key = static_cast<iScanCode *>(source->codes->first);
+	iScanCode *compiled_key = static_cast<iScanCode *>(compiled->codes->first);
+	for (int index = 0; index < source->codes->Size; ++index) {
+		if (!CheckInt(
+				path + "[" + std::to_string(index) + "]",
+				source_key->code,
+				compiled_key->code,
+				report
+			)) {
+			return false;
+		}
+		source_key = NextItem(source_key);
+		compiled_key = NextItem(compiled_key);
+	}
+	return true;
+}
+
+struct CommandExecutionEntry {
+	int start_timer;
+	int code;
+	int data0;
+	int data1;
+	std::size_t index;
+};
+
+std::vector<CommandExecutionEntry> CommandExecutionOrder(aciML_Event *event) {
+	std::vector<CommandExecutionEntry> commands;
+	commands.reserve(static_cast<std::size_t>(event->commands->Size));
+	int remaining = event->commands->Size;
+	std::size_t index = 0;
+	for (auto *command = static_cast<aciML_EventCommand *>(event->commands->first);
+		command != nullptr && remaining > 0;
+		command = NextItem(command), --remaining, ++index) {
+		commands.push_back(
+			{command->start_timer, command->code, command->data0, command->data1, index}
+		);
+	}
+	// aciML_Event::quant walks the list backwards and runs every command whose
+	// timer matches the current tick: timer groups execute in ascending order,
+	// while commands inside one group run in reverse list order.
+	std::stable_sort(
+		commands.begin(),
+		commands.end(),
+		[](const CommandExecutionEntry &left, const CommandExecutionEntry &right) {
+			if (left.start_timer != right.start_timer) {
+				return left.start_timer < right.start_timer;
+			}
+			return left.index > right.index;
+		}
+	);
+	return commands;
+}
+
+bool CompareCommand(
+	const std::string &path,
+	const CommandExecutionEntry &source,
+	const CommandExecutionEntry &compiled,
+	std::string *report
+) {
+	return CheckInt(path + ".code", source.code, compiled.code, report) &&
+		   CheckInt(path + ".data0", source.data0, compiled.data0, report) &&
+		   CheckInt(path + ".data1", source.data1, compiled.data1, report) &&
+		   CheckInt(path + ".start_time", source.start_timer, compiled.start_timer, report);
+}
+
+bool CompareEvent(
+	const std::string &path,
+	aciML_Event *source,
+	aciML_Event *compiled,
+	std::string *report
+) {
+	if (!CheckInt(path + ".startup", source->startupType, compiled->startupType, report) ||
+		!CheckInt(path + ".data", source->data, compiled->data, report) ||
+		!CheckInt(path + ".rnd_value", source->rndValue, compiled->rndValue, report) ||
+		!CheckInt(path + ".channel", source->ChannelID, compiled->ChannelID, report) ||
+		!CheckInt(path + ".priority", source->priority, compiled->priority, report) ||
+		!CheckInt(path + ".active_time", source->active_time, compiled->active_time, report) ||
+		!CheckInt(path + ".flags", source->flags, compiled->flags, report) ||
+		!CompareKeys(path + ".keys", source->keys, compiled->keys, report)) {
+		return false;
+	}
+	const std::vector<CommandExecutionEntry> source_commands = CommandExecutionOrder(source);
+	const std::vector<CommandExecutionEntry> compiled_commands = CommandExecutionOrder(compiled);
+	if (!CheckInt(
+			path + ".commands.size",
+			static_cast<int>(source_commands.size()),
+			static_cast<int>(compiled_commands.size()),
+			report
+		)) {
+		return false;
+	}
+	for (std::size_t index = 0; index < source_commands.size(); ++index) {
+		if (!CompareCommand(
+				path + ".commands[" + std::to_string(index) + "]",
+				source_commands[index],
+				compiled_commands[index],
+				report
+			)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool CompareData(
+	const std::string &path,
+	aciML_Data *source,
+	aciML_Data *compiled,
+	std::string *report
+) {
+	if (!CheckInt(path + ".id", source->ID, compiled->ID, report) ||
+		!CheckInt(path + ".channel", source->ChannelID, compiled->ChannelID, report) ||
+		!CheckInt(path + ".flags", source->flags, compiled->flags, report) ||
+		!CheckString(path + ".name", source->name, compiled->name, report)) {
+		return false;
+	}
+	if (!CheckInt(
+			path + ".events.size", source->event_list->Size, compiled->event_list->Size, report
+		)) {
+		return false;
+	}
+	aciML_Event *source_event = static_cast<aciML_Event *>(source->event_list->first);
+	aciML_Event *compiled_event = static_cast<aciML_Event *>(compiled->event_list->first);
+	for (int index = 0; index < source->event_list->Size; ++index) {
+		if (!CompareEvent(
+				path + ".events[" + std::to_string(index) + "]",
+				source_event,
+				compiled_event,
+				report
+			)) {
+			return false;
+		}
+		source_event = NextItem(source_event);
+		compiled_event = NextItem(compiled_event);
+	}
+	return true;
+}
+
+bool CompareItem(
+	const std::string &path,
+	aciML_ItemData *source,
+	aciML_ItemData *compiled,
+	std::string *report
+) {
+	return CheckInt(path + ".item", source->ItemID, compiled->ItemID, report) &&
+		   CheckInt(path + ".null_level", source->NullLevel, compiled->NullLevel, report) &&
+		   CheckString(path + ".frame", source->frameName, compiled->frameName, report);
+}
+
+bool CompareSequence(
+	const std::string &path,
+	aciML_EventSeq *source,
+	aciML_EventSeq *compiled,
+	std::string *report
+) {
+	if (!CheckInt(path + ".id", source->ID, compiled->ID, report) ||
+		!CheckInt(path + ".channel", source->ChannelID, compiled->ChannelID, report) ||
+		!CheckInt(path + ".size", source->size, compiled->size, report) ||
+		!CheckIntArray(
+			path + ".drop_level", source->dropLevel, compiled->dropLevel, AML_MAX_DROP_EVENT, report
+		) ||
+		!CompareKeys(path + ".members", source->listID, compiled->listID, report) ||
+		!CheckIntArray(path + ".ids", source->SeqIDs, compiled->SeqIDs, source->size, report) ||
+		!CheckIntArray(
+			path + ".modes", source->SeqModes, compiled->SeqModes, source->size, report
+		)) {
+		return false;
+	}
+	return true;
+}
+
+bool CompareDataset(
+	const std::string &path,
+	aciML_DataSet *source,
+	aciML_DataSet *compiled,
+	std::string *report
+) {
+	if (!CheckInt(path + ".id", source->ID, compiled->ID, report) ||
+		!CheckInt(
+			path + ".speech_channel", source->SpeechChannel, compiled->SpeechChannel, report
+		) ||
+		!CheckIntArray(
+			path + ".speech_priority",
+			source->SpeechPriority,
+			compiled->SpeechPriority,
+			AML_MAX_SPEECH_MODE,
+			report
+		)) {
+		return false;
+	}
+	if (!CheckInt(path + ".data.size", source->ml_data->Size, compiled->ml_data->Size, report)) {
+		return false;
+	}
+	aciML_Data *source_data = static_cast<aciML_Data *>(source->ml_data->first);
+	aciML_Data *compiled_data = static_cast<aciML_Data *>(compiled->ml_data->first);
+	for (int index = 0; index < source->ml_data->Size; ++index) {
+		if (!CompareData(
+				path + ".data[" + std::to_string(index) + "]", source_data, compiled_data, report
+			)) {
+			return false;
+		}
+		source_data = NextItem(source_data);
+		compiled_data = NextItem(compiled_data);
+	}
+
+	if (!CheckInt(path + ".items.size", source->items->Size, compiled->items->Size, report)) {
+		return false;
+	}
+	aciML_ItemData *source_item = static_cast<aciML_ItemData *>(source->items->first);
+	aciML_ItemData *compiled_item = static_cast<aciML_ItemData *>(compiled->items->first);
+	for (int index = 0; index < source->items->Size; ++index) {
+		if (!CompareItem(
+				path + ".items[" + std::to_string(index) + "]", source_item, compiled_item, report
+			)) {
+			return false;
+		}
+		source_item = NextItem(source_item);
+		compiled_item = NextItem(compiled_item);
+	}
+
+	if (!CheckInt(
+			path + ".sequences.size", source->seq_list->Size, compiled->seq_list->Size, report
+		)) {
+		return false;
+	}
+	aciML_EventSeq *source_sequence = static_cast<aciML_EventSeq *>(source->seq_list->first);
+	aciML_EventSeq *compiled_sequence = static_cast<aciML_EventSeq *>(compiled->seq_list->first);
+	for (int index = 0; index < source->seq_list->Size; ++index) {
+		if (!CompareSequence(
+				path + ".sequences[" + std::to_string(index) + "]",
+				source_sequence,
+				compiled_sequence,
+				report
+			)) {
+			return false;
+		}
+		source_sequence = NextItem(source_sequence);
+		compiled_sequence = NextItem(compiled_sequence);
+	}
+	return true;
+}
+
+std::string
+CompareDatasets(const std::vector<aciML_DataSet *> &source, int startup_time, int shutdown_time) {
+	std::string report;
+	if (aciML_D == nullptr || aciML_D->ml_data_sets == nullptr) {
+		return "compiled datasets unavailable";
+	}
+	if (!CheckInt("startup_time", startup_time, aciML_D->startup_timer, &report) ||
+		!CheckInt("shutdown_time", shutdown_time, aciML_D->shutdown_timer, &report) ||
+		!CheckInt(
+			"datasets", static_cast<int>(source.size()), aciML_D->ml_data_sets->Size, &report
+		)) {
+		return report;
+	}
+	aciML_DataSet *compiled = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->first);
+	for (std::size_t index = 0; index < source.size(); ++index) {
+		if (!CompareDataset(
+				"datasets[" + std::to_string(index) + "]", source[index], compiled, &report
+			)) {
+			return report;
+		}
+		compiled = NextItem(compiled);
+	}
+	return "ok";
+}
+
 bool ReplaceDatasets(const TomlTable &root, std::string *error) {
 	const auto *records = GetTableArray(root, "datasets");
 	if (records == nullptr) {
@@ -349,6 +666,7 @@ bool ReplaceDatasets(const TomlTable &root, std::string *error) {
 		}
 		return Fail(error, "ActInt ML dispatcher is not initialized");
 	}
+	g_parity_report = CompareDatasets(datasets, *startup_time, *shutdown_time);
 	while (aciML_D->ml_data_sets->last != nullptr) {
 		auto *old = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->last);
 		aciML_D->ml_data_sets->dconnect(old);
@@ -389,6 +707,10 @@ bool LoadSourceMlDatasets(std::string *error) {
 
 bool SourceMlDatasetsActive() {
 	return g_source_ml_active;
+}
+
+std::string SourceMlParityReport() {
+	return g_parity_report;
 }
 
 } // namespace vangers::ui

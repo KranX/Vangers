@@ -260,9 +260,12 @@ B-Zone unlocks. `vangers::ui::LoadSourceMlDatasets` loads the same file with
 toml11 at ActInt startup (scripting off included), validates every field and
 replaces the compiled `ml_data_set` blocks as one step; a bad file leaves the
 compiled fallback active and logs `source ML datasets disabled`. The `ui_hud`
-dump records `ml_source=source` when the source-first data is active. The
-compiled fallback keeps `repair_bzone_speech_unlocks()` until the `.uib` ML
-block is deleted.
+dump records `ml_source=source` when the source-first data is active and
+`ml_parity=ok` after a field-by-field comparison with the compiled fallback that
+was active before the replacement (commands are compared in execution order,
+because the legacy B-Zone repair appends the two unlock commands at the end of
+the list). The compiled fallback keeps `repair_bzone_speech_unlocks()` until the
+`.uib` ML block is deleted.
 
 ## Phase 5 — remove the binary path
 
