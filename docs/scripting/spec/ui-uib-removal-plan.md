@@ -77,8 +77,9 @@ Remaining native-only screens:
   constructed from the layout;
 - HUD/InfoPanel drawing: the `InfoPanel::redraw` body now lives in
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
-  native panels still supply the rows. Remaining pieces are the source
-  construction of HUD objects and the button/counter/indicator primitives.
+  native panels still supply the rows. The button, counter and indicator draw
+  bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
+  the source construction of HUD objects and the item/mech/map tables.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

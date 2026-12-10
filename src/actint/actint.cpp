@@ -28,6 +28,7 @@
 #include "../sound/hsound.h"
 #include "../ui/actint_menu_draw.h"
 #include "../ui/actint_panel_draw.h"
+#include "../ui/actint_widget_draw.h"
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
@@ -1808,85 +1809,9 @@ void invItem::finit(void) {
 
 // TODO need fast malloc
 void CounterPanel::redraw(void) {
-	int i, x, y, digits, ox, dx = aCellSize + 1, v = *value_ptr, col,
-							 bcol = aciCurColorScheme[ACI_BACK_COL], col_sz = 0;
-	char *ptr;
-	unsigned char *buf = NULL, *p = NULL;
-	iScreenObject *obj;
-
-	if (ID == CREDITS_COUNTER)
-		v = aciGetCurCredits();
-
-#ifdef _ACI_BML_FONTS_
-	if (flags & CP_RANGE_FONT) {
-		col = aciCurColorScheme[FM_SELECT_START];
-		col_sz = aciCurColorScheme[FM_SELECT_SIZE];
-	} else {
-		col = (aciCurColorScheme[COUNTER_BORDER_COL] << 8) | aciCurColorScheme[COUNTER_COL];
-	}
-#else
-	col = aciCurColorScheme[COUNTER_COL];
-#endif
-
-	unsigned char *frm = aCellFrame;
-
-	last_value = v;
-
-	if (flags & CP_RANGE_FONT) {
-		y = (dx - aScrFonts32[font]->SizeY) >> 1;
-		ox = (dx - aScrFonts32[font]->SizeX) >> 1;
-	} else {
-		y = (dx - aScrFonts[font]->SizeY) >> 1;
-		ox = (dx - aScrFonts[font]->SizeX) >> 1;
-	}
-
-	if (!iScreenOwner) {
-		buf = new unsigned char[SizeX * SizeY];
-	} else {
-		if (!(iScreenOwner->flags & EL_DATA_LOADED))
-			return;
-		obj = (iScreenObject *)iScreenOwner->owner;
-		obj->flags |= OBJ_MUST_REDRAW;
-		buf = (unsigned char *)iScreenOwner->fdata;
-	}
-	p = new unsigned char[dx * dx];
-
-	memset(buf, 0, SizeX * SizeY);
-	memcpy(p, frm, dx * dx);
-
-	xconv->init();
-	*xconv <= v;
-
-	ptr = xconv->address();
-	digits = strlen(ptr);
-
-	x = 0;
-	swap_buf_col(1, bcol, dx, dx, p);
-	swap_buf_col(2, bcol, dx, dx, p);
-	for (i = 0; i < MaxLen; i++) {
-		mem_putspr(x, 0, dx, dx, SizeX, SizeY, p, buf);
-		x += dx - 1;
-	}
-
-	x = (MaxLen - digits) * dx;
-	for (i = 0; i < digits; i++) {
-		if (flags & CP_RANGE_FONT)
-			aPutChar32(x + ox, y, font, col, col_sz, ptr[i], SizeX, buf);
-		else
-			aPutChar(x + ox, y, font, col, ptr[i], SizeX, SizeY, buf);
-		x += dx - 1;
-	}
-	if (!iScreenOwner) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_HIDDEN_FON);
-		if (ibs)
-			ibs->show();
-	}
-
-	flags &= ~CP_REDRAW;
-	if (!iScreenOwner) {
-		delete[] buf;
-	}
-	delete[] p;
+	// The drawing body lives in the UI layer now; the native counter keeps
+	// its state, value pointer and call site.
+	vangers::ui::DrawActIntCounter(this);
 }
 
 void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
@@ -3289,11 +3214,7 @@ void invMatrix::init(void) {
 }
 
 void aButton::redraw(void) {
-	int index = cur_frame * SizeX * SizeY;
-	char *ptr = frameSeq + index;
-
-	XGR_PutSpr(PosX, PosY, SizeX, SizeY, ptr, XGR_HIDDEN_FON);
-	flags &= ~B_REDRAW;
+	vangers::ui::DrawActIntButton(this);
 }
 
 void actIntDispatcher::ind_redraw(void) {
@@ -6937,38 +6858,9 @@ void aIndData::build_pict(void) {
 }
 
 void aIndData::redraw(int dx, int dy) {
-	int i, x, y;
-	for (i = 0; i < NumVals; i++) {
-		if (*value_ptr[i] != value[i]) {
-			build_pict();
-			i = NumVals;
-		}
-	}
-	if (dx == -1) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, pict_buf, XGR_HIDDEN_FON);
-		if (bml)
-			bml->show();
-	} else {
-		switch (CornerNum) {
-		case IND_UP_LEFT:
-			x = dx;
-			y = dy;
-			break;
-		case IND_UP_RIGHT:
-			x = XGR_MAXX - dx - SizeX;
-			y = dy;
-			break;
-		case IND_DN_RIGHT:
-			x = XGR_MAXX - dx - SizeX;
-			y = XGR_MAXY - dy - SizeY;
-			break;
-		case IND_DN_LEFT:
-			x = dx;
-			y = XGR_MAXY - dy - SizeY;
-			break;
-		}
-		XGR_PutSpr(x, y, SizeX, SizeY, pict_buf, XGR_HIDDEN_FON);
-	}
+	// The drawing body lives in the UI layer now; the native indicator keeps
+	// its values and call site.
+	vangers::ui::DrawActIntIndicator(this, dx, dy);
 }
 
 void actIntDispatcher::init_inds(void) {
