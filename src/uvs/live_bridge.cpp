@@ -1185,6 +1185,26 @@ bool uvsLiveInventoryPickup(const std::string &kind, bool current, bool *enabled
 	return true;
 }
 
+bool uvsLiveActIntPrompt(int id, std::string *text) {
+	if (text == nullptr || session == nullptr || !session->IsInitialized()) {
+		return false;
+	}
+	using vangers::script::DecisionValue;
+	using vangers::script::DecisionValueKind;
+	std::vector<DecisionValue> arguments{DecisionValue::Number(id)};
+	std::vector<DecisionValue> results;
+	std::string error;
+	if (!session->Engine().CallDecision(
+			"vangers.ui.tutorial_prompts.key", arguments, &results, &error
+		)) {
+		return false;
+	}
+	if (results.size() != 1 || results[0].kind != DecisionValueKind::String) {
+		return false;
+	}
+	return vangers::script::LookupUiText(session->Engine(), results[0].text, text, &error);
+}
+
 bool uvsLiveTimePanelLines(
 	int day,
 	int hour,

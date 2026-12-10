@@ -303,7 +303,7 @@ legacy_resources = ["iscreen_en", "iscreen_ru"]
 
 [[screens]]
 id = "tutorial"
-owner = "legacy"
+owner = "runtime"
 layout = ""
 legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
 

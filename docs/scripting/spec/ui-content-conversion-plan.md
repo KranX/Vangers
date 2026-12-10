@@ -82,8 +82,11 @@ controls, credits, intro, load menu, escave, dialog, shop, parameters,
 settings, quests, results, both pause screens and the three save screens.
 
 Screens that still have no layout (legacy or native-only) include LAN/server,
-identification, tutorial, `fncMenu` chrome and the main menu decorations. These
-get new layout files; they must not get a second `content/<screen>.toml`.
+identification, `fncMenu` chrome and the main menu decorations. The ActInt
+tutorial prompt texts are already source-first through
+`ui/panels/tutorial_prompts` + the shared catalog; the compiled ActInt container
+remains runtime-owned for the other native overlays. These screens get new
+layout files; they must not get a second `content/<screen>.toml`.
 
 That creates a real duplication risk:
 
@@ -145,7 +148,11 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`0` legacy bindings, `0` transitional screens, `4` legacy screens).
+  (`0` legacy bindings, `0` transitional screens, `3` legacy screens).
+- Done: the ActInt tutorial prompt texts come from
+  `ui/panels/tutorial_prompts` and the shared text catalog when scripting is
+  on; the compiled ActInt strings stay as the scripting-off fallback and the
+  container remains `runtime`-owned for the other native overlays.
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`
@@ -438,7 +445,8 @@ Examples:
 1. ACS pause/save (smallest, already has live pause goldens).
 2. iScreen main menu, options, graphics, sound, controls.
 3. iScreen LAN/server/identification, credits, intro.
-4. ActInt parameters, tutorial, HUD.
+4. ActInt parameters, HUD; the tutorial prompt texts are already migrated
+   through `ui/panels/tutorial_prompts`.
 5. ActInt escave, shop, inventory, dialog.
 6. ActInt item/mech/map tables.
 7. ML datasets.

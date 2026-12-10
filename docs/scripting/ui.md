@@ -172,6 +172,14 @@ preserved. Names make the CP866→UTF-8→CP866 round-trip. The legacy loops rem
 the fallback when live scripting is off or the Lua call fails; ActInt keeps
 drawing the menu and the AVI preview.
 
+The ActInt tutorial/prompt texts come from
+`scripts/ui/panels/tutorial_prompts.lua` plus the shared catalog. The panel maps
+the original native button/indicator IDs (`B_MODE`, `B_INF0`, the two pickup
+buttons and the four inventory indicators) to `tutorial.*` keys;
+`uvsLiveActIntPrompt` resolves the key through the live renderer, and
+`init_prompt` converts the UTF-8 text to CP866 before handing it to the native
+prompt objects. The compiled `.uib` strings remain the scripting-off fallback.
+
 The shop ActInt overlay is `scripts/ui/layouts/shop_actint.lua` plus
 `scripts/ui/screens/shop_actint.lua`. It owns the owned-item matrix, the
 category/list menu surfaces, the Price/Info panel surfaces and the Avi00

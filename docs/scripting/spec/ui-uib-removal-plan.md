@@ -63,10 +63,15 @@ Screens already driven by layouts (native widgets still draw or run events):
 Remaining native-only screens:
 
 - LAN / Server / Identification;
-- tutorial;
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
 - main-menu global decorations (logo, bug objects);
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
+
+The ActInt tutorial prompt texts are no longer screen content: they resolve
+from `ui/panels/tutorial_prompts` and the shared catalog when scripting is on,
+with the compiled strings kept only as the scripting-off fallback. The
+`actint_*` containers stay `runtime`-owned because the other native overlays
+still draw from them.
 
 Current layout bindings that must reach zero:
 

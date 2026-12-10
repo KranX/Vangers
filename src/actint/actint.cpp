@@ -29,6 +29,7 @@
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
+#	include <unordered_map>
 #	include <vector>
 
 #	include "../uvs/live_bridge.h"
@@ -9650,6 +9651,26 @@ void aciWorldMap::show_jump_count(void) {
 	}
 }
 
+namespace {
+// The tutorial texts were originally compiled into the ActInt .uib prompt
+// fields. When live scripting is on, prefer the same text from the UI catalog
+// (keyed by the native button/indicator id) and keep the native string only as
+// the scripting-off fallback. The cache keeps the CP866 string alive because
+// XGR_MousePromptData::set_text only stores the pointer.
+const char *ResolveActIntPrompt(int id, const char *fallback) {
+#ifdef VANGERS_SCRIPTING
+	static std::unordered_map<int, std::string> cache;
+	std::string text;
+	if (uvsLiveActIntPrompt(id, &text)) {
+		std::string &stored = cache[id];
+		stored = vangers::settings::utf8_to_cp866(text);
+		return stored.c_str();
+	}
+#endif
+	return fallback;
+}
+} // namespace
+
 void actIntDispatcher::init_prompt(void) {
 	aButton *b;
 	aIndData *ind;
@@ -9661,13 +9682,13 @@ void actIntDispatcher::init_prompt(void) {
 		if (ind->promptData) {
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			p->set_text(ResolveActIntPrompt(ind->ID, ind->promptData));
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			p->set_text(ResolveActIntPrompt(ind->ID, ind->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9678,12 +9699,12 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9694,7 +9715,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			switch (b->ID) {
 			case ACI_WPN_PICKUP_BUTTON:
@@ -9714,7 +9735,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}

@@ -228,6 +228,11 @@ bool uvsLiveDialogMenuRows(
 // "weapons".
 bool uvsLiveInventoryPickup(const std::string &kind, bool current, bool *enabled);
 
+// Returns the localized tutorial/prompt text for a native ActInt button or
+// indicator ID. The result is UTF-8; the native prompt path converts it to
+// CP866. Returns false when scripting is off or the ID has no catalog entry.
+bool uvsLiveActIntPrompt(int id, std::string *text);
+
 // Returns the two rows of the game time InfoPanel. Text is UTF-8; the caller
 // keeps the legacy special color for the time row.
 bool uvsLiveTimePanelLines(

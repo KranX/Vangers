@@ -184,6 +184,12 @@ domains = ["ui"]
 name = "ui/renderer"
 domains = ["ui"]
 
+# Native ActInt tutorial prompts: the module maps button/indicator IDs to the
+# shared text catalog keys.
+[[modules]]
+name = "ui/panels/tutorial_prompts"
+domains = ["ui"]
+
 # In-game overlay content that is driven by the live state but rendered by the
 # legacy actint widgets (the escave PARAMETERS InfoPanel today).
 [[modules]]
