@@ -4,6 +4,6 @@
 # the number of screens with owner = "transitional" in scripts/ui/ownership.toml.
 version = 1
 
-max_legacy_bindings = 166
-max_transitional_screens = 9
+max_legacy_bindings = 164
+max_transitional_screens = 8
 max_legacy_screens = 4

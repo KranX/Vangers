@@ -211,9 +211,9 @@ owns the phrase/menu structure while ActInt keeps drawing the phrase, the
 prefix/answer/postfix rows and the selection. `StartDialogActInt` /
 `QuantDialogActInt` start when the question menu is built and stop when it is
 cleared. The in-game world message uses `scripts/ui/layouts/world_message.lua`
-plus `scripts/ui/screens/world_message.lua`: the layout binds the native
-`aciPromptData` block (`legacy_actint_prompt`), while ActInt keeps drawing the
-typed prompt and running its line timer.
+plus `scripts/ui/screens/world_message.lua`: the layout owns the message
+surface and C++ only checks that `aScrDisp->curPrompt` is visible, while ActInt
+keeps drawing the typed prompt and running its line timer.
 
 The in-game surface HUD is `scripts/ui/layouts/hud.lua` plus
 `scripts/ui/screens/hud.lua`. It binds the native `aIndData` indicators by ID
@@ -552,8 +552,9 @@ dispatch remains.
   layout binds the native answer InfoPanel and qMenu, while ActInt keeps
   drawing the phrase, menu rows and selection and running `next_phrase`/
   `ask_quest`. The in-game world message uses `ui/layouts/world_message` +
-  `StartWorldMessage`/`QuantWorldMessage`: the layout binds the native
-  `aciPromptData` block, while ActInt keeps the typed text and line timer. The
+  `StartWorldMessage`/`QuantWorldMessage`: the layout owns the message surface
+  and C++ only checks the native prompt visibility, while ActInt keeps the typed
+  text and line timer. The
   surface HUD uses `ui/layouts/hud` + `StartHud`/`QuantHud`: the layout binds
   the native indicators, info-mode menus, surface buttons, time/parameters
   panels and IBS backdrop, while ActInt keeps drawing them. The results pages

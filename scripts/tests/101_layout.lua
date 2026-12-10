@@ -46,7 +46,7 @@ test("layout pipeline loads every headless screen", function()
 		local screen, err = layout.load(entry[1], entry[2])
 		expect_true(screen ~= nil, entry[1] .. ": " .. tostring(err))
 		expect_equal(screen.name, entry[1]:match("([^/]+)$"))
-		expect_true(#screen.widgets >= 2, entry[1] .. " widget count")
+		expect_true(#screen.widgets >= 1, entry[1] .. " widget count")
 		expect_true(layout.describe(screen):find(screen.name) ~= nil, "description")
 	end
 end)

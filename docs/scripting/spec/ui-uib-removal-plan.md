@@ -74,13 +74,13 @@ Current layout bindings that must reach zero:
 | Binding | Count |
 | --- | --- |
 | `legacy_object` | 82 |
-| `legacy_actint` | 42 |
+| `legacy_actint` | 41 |
 | `legacy_actint_menu` | 14 |
 | `legacy_actint_indicator` | 8 |
 | `legacy_actint_panel_type` | 6 |
 | `legacy_actint_button` | 5 |
 | `legacy_actint_ibs`, `legacy_actint_matrix` | 4 |
-| `legacy_actint_avi`, `prompt`, `quest_menu`, `counter`, `info_panel` | 5 |
+| `legacy_actint_avi`, `quest_menu`, `counter`, `info_panel` | 4 |
 
 `legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
 are built from source-first ACS content. `acs_runtime` is the temporary owner

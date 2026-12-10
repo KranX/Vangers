@@ -1330,54 +1330,16 @@ bool LayoutUiRenderer::StartWorldMessage(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateWorldMessageWidgets(error)) {
+	if (aScrDisp->curPrompt == nullptr || aScrDisp->curPrompt->NumStr == 0) {
+		if (error != nullptr) {
+			*error = "ActInt world prompt is not visible";
+		}
 		engine_ = nullptr;
 		screen_ = script::UiScreenModel{};
-		world_prompts_.clear();
 		return false;
 	}
 	world_message_mode_ = true;
 	active_ = true;
-	return true;
-}
-
-bool LayoutUiRenderer::HydrateWorldMessageWidgets(std::string *error) {
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_actint") {
-			continue;
-		}
-		if (widget.legacy_actint_prompt != 0) {
-			aciPromptData *prompt = aScrDisp->curPrompt;
-			if (prompt == nullptr || prompt->NumStr == 0) {
-				if (error != nullptr) {
-					*error = "ActInt world prompt is not visible";
-				}
-				return false;
-			}
-			if ((aScrDisp->flags & AS_FULLSCR) == 0 && aScrDisp->curIbs != nullptr) {
-				const int offset_x =
-					(XGR_MAXX - aScrDisp->curIbs->bSizeX) / 2;
-				widget.x = aScrDisp->curIbs->PosX + offset_x;
-				widget.y = aScrDisp->curIbs->PosY;
-				widget.w = aScrDisp->curIbs->SizeX;
-				widget.h = aScrDisp->curIbs->SizeY;
-			} else {
-				widget.x = 0;
-				widget.y = 0;
-				widget.w = XGR_MAXX;
-				widget.h = XGR_MAXY;
-			}
-			world_prompts_[widget.id] = prompt;
-			hydrated = true;
-		}
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "world message layout has no native bindings";
-		}
-		return false;
-	}
 	return true;
 }
 
@@ -2107,7 +2069,6 @@ void LayoutUiRenderer::Stop() {
 	dialog_panels_.clear();
 	dialog_menus_.clear();
 	world_message_mode_ = false;
-	world_prompts_.clear();
 	hud_mode_ = false;
 	hud_indicators_.clear();
 	hud_menus_.clear();

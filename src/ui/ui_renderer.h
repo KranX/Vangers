@@ -171,7 +171,6 @@ class LayoutUiRenderer {
 	bool HandleInventoryClick(int x, int y);
 	bool HydrateShopActIntWidgets(std::string *error);
 	bool HydrateDialogActIntWidgets(std::string *error);
-	bool HydrateWorldMessageWidgets(std::string *error);
 	bool HydrateHudWidgets(std::string *error);
 	bool HydrateResultsWidgets(std::string *error);
 	void LoadSliders();
@@ -294,7 +293,6 @@ class LayoutUiRenderer {
 	std::map<std::string, InfoPanel *> dialog_panels_;
 	std::map<std::string, fncMenuSet *> dialog_menus_;
 	bool world_message_mode_ = false;
-	std::map<std::string, aciPromptData *> world_prompts_;
 	bool hud_mode_ = false;
 	bool results_mode_ = false;
 	iScreen *results_screen_ = nullptr;
