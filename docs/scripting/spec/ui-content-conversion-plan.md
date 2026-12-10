@@ -220,6 +220,11 @@ oracle**, not a new runtime format.
   native menu graph, compares it with the compiled menus and swaps the contents
   in place before the layout pass. `ui_hud` reports `menu_source=source` plus
   `menu_parity=ok`.
+- Done: the four HUD indicators are source-first. The generated
+  `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` static fields are
+  compared and swapped in place before ActInt init; values/colors/value pointers
+  stay runtime state. `ui_hud` reports `indicator_source=source` plus
+  `indicator_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

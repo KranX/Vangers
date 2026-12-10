@@ -62,6 +62,7 @@ int RunUiContentIr(int argc, char **argv);
 #endif
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
+#	include "ui/actint_indicator_source.h"
 #	include "ui/actint_menu_source.h"
 #	include "ui/actint_prm_source.h"
 #	include "ui/ml_source.h"
@@ -1455,6 +1456,9 @@ void HudTestWrite() {
 	stream << "menu_source=" << (vangers::ui::SourceActIntMenusActive() ? "source" : "native")
 		   << '\n';
 	stream << "menu_parity=" << vangers::ui::SourceActIntMenusParityReport() << '\n';
+	stream << "indicator_source="
+		   << (vangers::ui::SourceActIntIndicatorsActive() ? "source" : "native") << '\n';
+	stream << "indicator_parity=" << vangers::ui::SourceActIntIndicatorsParityReport() << '\n';
 	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
 	if (aScrDisp->curIbs != nullptr) {
 		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY
