@@ -545,13 +545,8 @@ bool LayoutUiRenderer::StartResults(
 	}
 	results_screen_ = iScrDisp->curScr;
 	results_offset_ = results_screen_->ScreenOffs;
-	if (!HydrateResultsWidgets(error)) {
-		engine_ = nullptr;
-		screen_ = script::UiScreenModel{};
-		results_screen_ = nullptr;
-		results_offset_ = 0;
-		return false;
-	}
+	// The native iscreen still paints the results columns; the layout only
+	// records the row/title/back surfaces and named actions.
 	// The original iscreen draws the results page and owns the row/back
 	// events. The layout only records the live structure, so it must not
 	// repaint over the native frame.
@@ -1493,56 +1488,6 @@ bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 	if (!hydrated) {
 		if (error != nullptr) {
 			*error = "escave layout has no legacy objects";
-		}
-		return false;
-	}
-	return true;
-}
-
-bool LayoutUiRenderer::HydrateResultsWidgets(std::string *error) {
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.legacy_object.empty()) {
-			continue;
-		}
-		auto *object = static_cast<iScreenObject *>(
-			results_screen_->get_object(widget.legacy_object.c_str())
-		);
-		if (object == nullptr) {
-			if (error != nullptr) {
-				*error = "results object not found: " + widget.legacy_object;
-			}
-			return false;
-		}
-		widget.x = object->PosX + results_offset_;
-		widget.y = object->PosY;
-		widget.w = object->SizeX;
-		widget.h = object->SizeY;
-		auto *element = static_cast<iScreenElement *>(object->ElementList->last);
-		if (element != nullptr && element->type == I_STRING_ELEM) {
-			auto *string = static_cast<iStringElement *>(element);
-			widget.font = string->font;
-			widget.space = string->space;
-			widget.terrain = element->terrainNum;
-			widget.level = element->null_level;
-			if (string->string != nullptr) {
-				widget.label = string->string;
-			}
-		} else if (element != nullptr && element->type == I_S_STRING_ELEM) {
-			auto *string = static_cast<iS_StringElement *>(element);
-			widget.font = string->font;
-			widget.space = string->space;
-			widget.terrain = element->terrainNum;
-			widget.level = element->null_level;
-			if (string->string != nullptr) {
-				widget.label = string->string;
-			}
-		}
-		hydrated = true;
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "results layout has no legacy objects";
 		}
 		return false;
 	}

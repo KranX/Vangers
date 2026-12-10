@@ -55,17 +55,15 @@ Current inventory (2026-12-10):
 - 44 layout files in `scripts/ui/layouts`;
 - 43 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- 40 layouts already have no `legacy_*` bindings;
-- 4 layouts are transitional;
-- 82 `legacy_*` occurrences in total:
-  - 82 `legacy_object`.
+- 42 layouts already have no `legacy_*` bindings;
+- 2 layouts are transitional;
+- 17 `legacy_*` occurrences in total:
+  - 17 `legacy_object`.
 
 Transitional layouts:
 
 | Layout | Legacy bindings |
 | --- | --- |
-| `results_chrome.lua` | 33 |
-| `results_detail.lua` | 32 |
 | `escave_shop_chrome.lua` | 10 |
 | `escave_chrome.lua` | 7 |
 
@@ -148,7 +146,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`82` legacy bindings, `4` transitional screens, `4` legacy screens).
+  (`17` legacy bindings, `2` transitional screens, `4` legacy screens).
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`

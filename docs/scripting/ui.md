@@ -218,16 +218,14 @@ window,
 buttons and panels, and the inventory/pause transitions stop the HUD layout.
 
 The multiplayer results pages use `scripts/ui/layouts/results_chrome.lua` and
-`results_detail.lua` plus matching `scripts/ui/screens` modules. They bind the
-native `MultiGame Results screen` / `MultiGame Results screen 2` objects
-(`Place0`..`Place9`, `Prm0`..`Prm9`, `PrmNum0`..`PrmNum9`, `TitleStr`,
-`Back Option`) through `legacy_object`; `StartResults`/`QuantResults` hydrate
-the live row geometry, font/palette levels and CP866 player text while the
-original iscreen keeps drawing the columns and running the row/back
-press and smooth events. The first page validates `details` and `back`, the
-second page validates `back` and keeps its rows non-selectable. Results only
-appear after a network game, so this binding has static layout tests but no
-live golden.
+`results_detail.lua` plus matching `scripts/ui/screens` modules. They own the
+`MultiGame Results screen` / `MultiGame Results screen 2` row, title and Back
+Option surfaces with explicit geometry; `StartResults`/`QuantResults` track
+the live native page while the original iscreen keeps drawing the columns and
+running the row/back press and smooth events. The first page validates
+`details` and `back`, the second page validates `back` and keeps its rows
+non-selectable. Results only appear after a network game, so this has static
+layout tests but no live golden.
 
 The escave dialog answer menu content comes from
 `scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
@@ -260,7 +258,7 @@ Screens that are not ported yet are opened through the legacy objects:
 | `multiplayer` | `Multiplayer screen` |
 
 Multiplayer itself stays out of scope with the network work. The per-player
-results pages have live layout bindings (`results_chrome`/`results_detail`),
+results pages have layouts (`results_chrome`/`results_detail`),
 but their end-to-end behavior is verified only when a canonical network
 fixture exists. The headless `results` model is not a single-player screen: the
 single-player ending still uses the legacy game-over text sequence.
@@ -553,9 +551,9 @@ dispatch remains.
   the indicator/menu/button/panel/IBS surfaces, C++ checks the native info mode,
   while ActInt keeps drawing them. The results pages
   use `ui/layouts/results_chrome`/`results_detail` + `StartResults`/
-  `QuantResults`: the layouts bind the ten Place/Prm/NumStr rows, title and Back
-  Option, while the native iscreen keeps drawing them and running the row/back
-  events. The escave location page and the shop page now consume
+  `QuantResults`: the layouts own the ten Place/Prm/NumStr row surfaces, title and
+  Back Option, while the native iscreen keeps drawing them and running the
+  row/back events. The escave location page and the shop page now consume
   `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
   actions, but still draw them through the matching legacy `iScreenObject`
   events/pixels. The shop item list chrome, the escave information panels,

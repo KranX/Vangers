@@ -168,7 +168,6 @@ class LayoutUiRenderer {
 	bool LoadScreen(std::string_view name, std::string *error);
 	bool HydrateEscaveWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
-	bool HydrateResultsWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();

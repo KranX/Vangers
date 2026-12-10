@@ -73,7 +73,7 @@ Current layout bindings that must reach zero:
 
 | Binding | Count |
 | --- | --- |
-| `legacy_object` | 82 |
+| `legacy_object` | 17 |
 
 `legacy_acs`/`legacy_acs_object` are already gone: the pause and save screens
 are built from source-first ACS content. `acs_runtime` is the temporary owner
