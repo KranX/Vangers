@@ -1,13 +1,12 @@
 #include "ui/layout_source.h"
 
 #include "core/script_paths.h"
+#include "ui/embedded_source.h"
 
 #include <toml.hpp>
 
 #include <array>
-#include <fstream>
 #include <optional>
-#include <sstream>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -75,35 +74,6 @@ bool Fail(std::string *error, std::string message) {
 		*error = std::move(message);
 	}
 	return false;
-}
-
-std::optional<std::string> ExtractEmbeddedToml(const std::string &source, std::string *error) {
-	const std::size_t return_pos = source.rfind("return");
-	if (return_pos == std::string::npos) {
-		Fail(error, "layout source has no return statement");
-		return std::nullopt;
-	}
-	const std::size_t open = source.find('[', return_pos);
-	if (open == std::string::npos) {
-		Fail(error, "layout source has no long-string opener");
-		return std::nullopt;
-	}
-	std::size_t equals = 0;
-	while (open + 1 + equals < source.size() && source[open + 1 + equals] == '=') {
-		++equals;
-	}
-	if (open + 1 + equals >= source.size() || source[open + 1 + equals] != '[') {
-		Fail(error, "layout source does not use a long string");
-		return std::nullopt;
-	}
-	const std::string closer = "]" + std::string(equals, '=') + "]";
-	const std::size_t start = open + 2 + equals;
-	const std::size_t end = source.find(closer, start);
-	if (end == std::string::npos) {
-		Fail(error, "layout source long string is not closed");
-		return std::nullopt;
-	}
-	return source.substr(start, end - start);
 }
 
 void ApplyLanguageOverrides(script::UiWidgetModel *widget, const TomlTable &record, bool russian) {
@@ -231,19 +201,11 @@ bool LoadLayoutSource(
 	if (screen == nullptr) {
 		return Fail(error, "layout source output is null");
 	}
-	std::ifstream stream(path, std::ios::binary);
-	if (!stream) {
-		return Fail(error, "cannot open layout source: " + path);
-	}
-	std::ostringstream buffer;
-	buffer << stream.rdbuf();
-	const std::string source = buffer.str();
-
-	const auto toml_text = ExtractEmbeddedToml(source, error);
-	if (!toml_text.has_value()) {
+	std::string toml_text;
+	if (!ReadEmbeddedTomlSource(path, &toml_text, error)) {
 		return false;
 	}
-	auto parsed = toml::try_parse_str<toml::ordered_type_config>(*toml_text);
+	auto parsed = toml::try_parse_str<toml::ordered_type_config>(toml_text);
 	if (parsed.is_err()) {
 		return Fail(
 			error, "cannot parse layout source " + path + ": " + FormatErrors(parsed.unwrap_err())

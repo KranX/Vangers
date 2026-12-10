@@ -1790,47 +1790,28 @@ start_time = 2
 item = 43
 null_level = 10
 frame = "resource/iscreen/ldata/l0/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 43
 null_level = 10
 frame = "resource/iscreen/ldata/l0/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 43
 null_level = 10
 frame = "resource/iscreen/ldata/l0/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 43
 null_level = 10
 frame = "resource/iscreen/ldata/l0/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -1839,6 +1820,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8005]
 ids = [2010]
 modes = [0]
 
@@ -1847,6 +1829,7 @@ id = 8006
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8007]
 ids = [2016]
 modes = [0]
 
@@ -1855,6 +1838,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -1863,6 +1847,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -1871,6 +1856,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -1879,6 +1865,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -1887,6 +1874,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8013]
 ids = [2012]
 modes = [0]
 
@@ -1895,6 +1883,7 @@ id = 8014
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2018]
 modes = [0]
 
@@ -1903,6 +1892,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -3597,47 +3587,28 @@ start_time = 5
 item = 65
 null_level = 38
 frame = "resource/iscreen/ldata/l1/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 65
 null_level = 38
 frame = "resource/iscreen/ldata/l1/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 65
 null_level = 38
 frame = "resource/iscreen/ldata/l1/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 65
 null_level = 38
 frame = "resource/iscreen/ldata/l1/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -3646,6 +3617,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8005, 8022, 8023]
 ids = [2010]
 modes = [0]
 
@@ -3654,6 +3626,7 @@ id = 8006
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8007]
 ids = [2016]
 modes = [0]
 
@@ -3662,6 +3635,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -3670,6 +3644,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -3678,6 +3653,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -3686,6 +3662,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -3694,6 +3671,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8013, 8026]
 ids = [2012]
 modes = [0]
 
@@ -3702,6 +3680,7 @@ id = 8014
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2018]
 modes = [0]
 
@@ -3710,6 +3689,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -8076,37 +8056,23 @@ start_time = 2
 item = 68
 null_level = 5
 frame = "resource/iscreen/ldata/l2/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 68
 null_level = 5
 frame = "resource/iscreen/ldata/l2/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 68
 null_level = 5
 frame = "resource/iscreen/ldata/l2/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -8115,6 +8081,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8005, 8022, 8023]
 ids = [2010]
 modes = [0]
 
@@ -8123,6 +8090,7 @@ id = 8006
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8007]
 ids = [2016]
 modes = [0]
 
@@ -8131,6 +8099,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -8139,6 +8108,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -8147,6 +8117,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -8155,6 +8126,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -8163,6 +8135,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8013, 8026]
 ids = [2012]
 modes = [0]
 
@@ -8171,6 +8144,7 @@ id = 8014
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2018]
 modes = [0]
 
@@ -8179,6 +8153,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -11213,127 +11188,68 @@ start_time = 0
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm04.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm05.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm06.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm07.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm08.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm09.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm10.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 67
 null_level = 5
 frame = "resource/iscreen/ldata/l3/items/itm11.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8002]
 ids = [2022]
 modes = [0]
 
@@ -11342,6 +11258,7 @@ id = 8001
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [3012]
 modes = [0]
 
@@ -11350,6 +11267,7 @@ id = 8003
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [3013]
 modes = [0]
 
@@ -11358,6 +11276,7 @@ id = 8021
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8023]
 ids = [3011]
 modes = [0]
 
@@ -11366,6 +11285,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8005, 8006, 8007]
 ids = [2010]
 modes = [0]
 
@@ -11374,6 +11294,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -11382,6 +11303,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -11390,6 +11312,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -11398,6 +11321,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -11406,6 +11330,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8013, 8014]
 ids = [2012]
 modes = [0]
 
@@ -11414,6 +11339,7 @@ id = 8025
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [3014]
 modes = [0]
 
@@ -11422,6 +11348,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -13070,147 +12997,78 @@ start_time = 1
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm04.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm05.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 45
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm06.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm07.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm08.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm09.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm10.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm11.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm12.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 66
 null_level = 5
 frame = "resource/iscreen/ldata/l4/items/itm13.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -13219,6 +13077,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2010]
 modes = [0]
 
@@ -13227,6 +13086,7 @@ id = 8005
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8022, 8023]
 ids = [2013]
 modes = [0]
 
@@ -13235,6 +13095,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -13243,6 +13104,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -13251,6 +13113,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -13259,6 +13122,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -13267,6 +13131,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2012]
 modes = [0]
 
@@ -13275,6 +13140,7 @@ id = 8013
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8014]
 ids = [2015]
 modes = [0]
 
@@ -13283,6 +13149,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -15171,77 +15038,43 @@ start_time = 0
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm04.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm05.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 69
 null_level = 1
 frame = "resource/iscreen/ldata/l5/items/itm06.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -15250,6 +15083,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8005, 8022, 8023]
 ids = [2010]
 modes = [0]
 
@@ -15258,6 +15092,7 @@ id = 8006
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = [8007]
 ids = [2016]
 modes = [0]
 
@@ -15266,6 +15101,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -15274,6 +15110,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -15282,6 +15119,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -15290,6 +15128,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -15298,6 +15137,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8013, 8026]
 ids = [2012]
 modes = [0]
 
@@ -15306,6 +15146,7 @@ id = 8014
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2018]
 modes = [0]
 
@@ -15314,6 +15155,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 
@@ -16566,137 +16408,73 @@ start_time = 1
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm00.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm01.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm02.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm03.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm04.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm05.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm06.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm07.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm08.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm09.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm10.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm11.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.items]]
 item = 70
 null_level = 1
 frame = "resource/iscreen/ldata/l6/items/itm12.bmo"
-x = 0
-y = 0
-w = 0
-h = 0
-empty_terrain = -1
 
 [[datasets.sequences]]
 id = 8000
 channel = 0
 size = 1
 drop_level = [4, 0, 0, 0, 0, 0, 0, 0]
+members = [8001, 8002, 8003]
 ids = [2022]
 modes = [0]
 
@@ -16705,6 +16483,7 @@ id = 8004
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8021, 8022, 8023]
 ids = [2010]
 modes = [0]
 
@@ -16713,6 +16492,7 @@ id = 8005
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2013]
 modes = [0]
 
@@ -16721,6 +16501,7 @@ id = 8006
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = [8007]
 ids = [2016]
 modes = [0]
 
@@ -16729,6 +16510,7 @@ id = 8008
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2011]
 modes = [0]
 
@@ -16737,6 +16519,7 @@ id = 8009
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2014]
 modes = [0]
 
@@ -16745,6 +16528,7 @@ id = 8010
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2017]
 modes = [0]
 
@@ -16753,6 +16537,7 @@ id = 8011
 channel = 0
 size = 1
 drop_level = [0, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2020]
 modes = [0]
 
@@ -16761,6 +16546,7 @@ id = 8012
 channel = 0
 size = 1
 drop_level = [1, 0, 0, 0, 0, 0, 0, 0]
+members = [8025, 8026]
 ids = [2012]
 modes = [0]
 
@@ -16769,6 +16555,7 @@ id = 8013
 channel = 0
 size = 1
 drop_level = [2, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2015]
 modes = [0]
 
@@ -16777,6 +16564,7 @@ id = 8014
 channel = 0
 size = 1
 drop_level = [3, 0, 0, 0, 0, 0, 0, 0]
+members = []
 ids = [2018]
 modes = [0]
 
@@ -16785,6 +16573,7 @@ id = 8016
 channel = 0
 size = 1
 drop_level = [4, 0, 0, 0, 0, 0, 0, 0]
+members = [8017, 8018]
 ids = [2023]
 modes = [0]
 

@@ -1509,6 +1509,7 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 
 	ADD_EXECUTABLE(script_ui_acs_parity_test
 		script_ui_acs_parity_test.cpp
+		../src/ui/embedded_source.cpp
 		../src/ui/layout_source.cpp
 	)
 

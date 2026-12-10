@@ -489,6 +489,19 @@ void write_json_int_array(std::ostringstream &json, const int *values, int count
 	json << "]";
 }
 
+std::vector<int> collect_key_codes(const aKeyObj *keys) {
+	std::vector<int> codes;
+	if (keys == nullptr || keys->codes == nullptr) {
+		return codes;
+	}
+	int remaining = keys->codes->Size;
+	for (auto *key = static_cast<iScanCode *>(keys->codes->first); key != nullptr && remaining > 0;
+		key = next_item(key), --remaining) {
+		codes.push_back(key->code);
+	}
+	return codes;
+}
+
 void write_ml_commands(std::ostringstream &json, aciML_Event *event) {
 	json << "[";
 	bool first = true;
@@ -573,9 +586,7 @@ void write_ml_dataset(std::ostringstream &json, aciML_DataSet *dataset, int inde
 		first_item = false;
 		json << "\n"
 			 << pad << "    {\"item\":" << item->ItemID << ",\"null_level\":" << item->NullLevel
-			 << ",\"frame\":" << json_string(item->frameName) << ",\"x\":" << item->PosX
-			 << ",\"y\":" << item->PosY << ",\"w\":" << item->SizeX << ",\"h\":" << item->SizeY
-			 << ",\"empty_terrain\":" << item->EmptyTerrain << "}";
+			 << ",\"frame\":" << json_string(item->frameName) << "}";
 	}
 	if (!first_item)
 		json << "\n" << pad << "  ";
@@ -592,6 +603,9 @@ void write_ml_dataset(std::ostringstream &json, aciML_DataSet *dataset, int inde
 			 << pad << "    {\"id\":" << sequence->ID << ",\"channel\":" << sequence->ChannelID
 			 << ",\"size\":" << sequence->size << ",\"drop_level\":";
 		write_json_int_array(json, sequence->dropLevel, AML_MAX_DROP_EVENT);
+		const std::vector<int> members = collect_key_codes(sequence->listID);
+		json << ",\"members\":";
+		write_json_int_array(json, members.data(), static_cast<int>(members.size()));
 		json << ",\"ids\":";
 		write_json_int_array(json, sequence->SeqIDs, sequence->size);
 		json << ",\"modes\":";
@@ -685,11 +699,6 @@ void write_ml_toml(std::ostringstream &out, const char *source) {
 			out << "item = " << item->ItemID << "\n";
 			out << "null_level = " << item->NullLevel << "\n";
 			out << "frame = " << json_string(item->frameName) << "\n";
-			out << "x = " << item->PosX << "\n";
-			out << "y = " << item->PosY << "\n";
-			out << "w = " << item->SizeX << "\n";
-			out << "h = " << item->SizeY << "\n";
-			out << "empty_terrain = " << item->EmptyTerrain << "\n";
 		}
 
 		int remaining_sequences = dataset->seq_list->Size;
@@ -702,6 +711,9 @@ void write_ml_toml(std::ostringstream &out, const char *source) {
 			out << "size = " << sequence->size << "\n";
 			out << "drop_level = ";
 			write_toml_int_array(out, sequence->dropLevel, AML_MAX_DROP_EVENT);
+			const std::vector<int> members = collect_key_codes(sequence->listID);
+			out << "\nmembers = ";
+			write_toml_int_array(out, members.data(), static_cast<int>(members.size()));
 			out << "\nids = ";
 			write_toml_int_array(out, sequence->SeqIDs, sequence->size);
 			out << "\nmodes = ";

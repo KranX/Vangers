@@ -72,6 +72,24 @@ expect_true(unlocks[0] == true, "B-Zone N1 unlock")
 expect_true(unlocks[1] == true, "B-Zone N2 unlock")
 expect_true(unlocks[16] == true, "B-Zone R2 unlock")
 
+-- Sequence membership and the referenced event/mode are part of the schema.
+local unlock_sequence = nil
+for _, sequence in ipairs(data.datasets[1].sequences or {}) do
+	if sequence.id == 8000 then
+		unlock_sequence = sequence
+	end
+end
+expect_true(unlock_sequence ~= nil, "Podish unlock sequence")
+expect_equal(unlock_sequence.size, 1)
+expect_equal(unlock_sequence.channel, 0)
+expect_equal(unlock_sequence.drop_level[1], 3)
+expect_equal(#unlock_sequence.members, 3)
+expect_equal(unlock_sequence.members[1], 8001)
+expect_equal(unlock_sequence.members[2], 8002)
+expect_equal(unlock_sequence.members[3], 8003)
+expect_equal(unlock_sequence.ids[1], 2022)
+expect_equal(unlock_sequence.modes[1], 0)
+
 -- Spobs is intentionally empty but still present for the dispatcher.
 local spobs = data.datasets[8]
 expect_equal(spobs.id, 7)

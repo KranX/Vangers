@@ -377,7 +377,10 @@ native page drawing.
   TOML) for the seven escaves plus the empty Spobs set; produced by
   `vangers_ui_content_ir --emit-lua ml` from `actint/aci_ml.scr` and the
   `ml_data*.inc` sources. `scripts/tests/122_ui_ml_source.lua` pins the schema,
-  counts and the B-Zone speech-unlock fix.
+  counts and the B-Zone speech-unlock fix. `vangers::ui::LoadSourceMlDatasets`
+  (`src/ui/ml_source.cpp`) reads the same file with toml11 at ActInt startup,
+  builds the native `aciML_*` graph and replaces the compiled block; the
+  `ui_hud` dump reports `ml_source=source` when this path is active.
 
 ## Live harness (TEST-13)
 

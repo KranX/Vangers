@@ -23,6 +23,7 @@
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
 #include "../ui/acs_source_screens.h"
+#include "../ui/ml_source.h"
 #include "../ui/native_ui_stream.h"
 #include "../ui/ui_content.h"
 
@@ -638,6 +639,11 @@ void aInit(void) {
 			? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
 			: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
 	LoadNativeActInt(vangers::ui::UiContentPath(actint_id, actint_fallback).c_str());
+	std::string ml_error;
+	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {
+		// The compiled datasets stay active as the fallback until Phase 5.
+		std::cerr << "source ML datasets disabled: " << ml_error << '\n';
+	}
 	std::string acs_error;
 	if (!vangers::ui::LoadSourceAcsScreens(&acs_error)) {
 		std::cerr << "source ACS screens failed: " << acs_error << '\n';
