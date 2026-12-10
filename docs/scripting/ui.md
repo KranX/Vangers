@@ -433,6 +433,18 @@ native page drawing.
   in place before ActInt `init()`; frame buffers, scan keys and the
   pressed/animation counters stay runtime state. Both the `ui_hud` and
   `ui_inventory` dumps report `button_source=source` and `button_parity=ok`.
+- `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua` — generated static
+  `InfoPanel` fields for the three ActInt panels (inventory info, time and
+  parameters); produced by `vangers_ui_content_ir --emit-lua panels` from the
+  pinned `actint.inc`/`main_l.inc`/`main_h.inc` sources.
+  `scripts/tests/128_ui_actint_info_panels.lua` pins geometry, anchors, offsets,
+  sizes, flags, fonts, spacing and the IBS names; the parameters panel omits
+  x/y because its position is assigned when its mode opens.
+  `vangers::ui::LoadSourceActIntPanels` (`src/ui/actint_panel_source.cpp`)
+  compares and swaps only the static fields in place before ActInt init; text
+  rows, the BML/IBS objects and the iScreen owner stay runtime state. Both the
+  `ui_hud` and `ui_inventory` dumps report `panel_source=source` and
+  `panel_parity=ok`.
 
 ## Live harness (TEST-13)
 

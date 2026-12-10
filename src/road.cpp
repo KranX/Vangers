@@ -66,6 +66,7 @@ int RunUiContentIr(int argc, char **argv);
 #	include "ui/actint_counter_source.h"
 #	include "ui/actint_indicator_source.h"
 #	include "ui/actint_menu_source.h"
+#	include "ui/actint_panel_source.h"
 #	include "ui/actint_prm_source.h"
 #	include "ui/ml_source.h"
 #	include "ui/screen_capture.h"
@@ -1203,6 +1204,9 @@ void InventoryTestWrite(const char *suffix) {
 	stream << "button_source=" << (vangers::ui::SourceActIntButtonsActive() ? "source" : "native")
 		   << '\n';
 	stream << "button_parity=" << vangers::ui::SourceActIntButtonsParityReport() << '\n';
+	stream << "panel_source=" << (vangers::ui::SourceActIntPanelsActive() ? "source" : "native")
+		   << '\n';
+	stream << "panel_parity=" << vangers::ui::SourceActIntPanelsParityReport() << '\n';
 	DumpInventoryButtons(stream, "int_button", aScrDisp->intButtons);
 	DumpInventoryButtons(stream, "inv_button", aScrDisp->invButtons);
 	DumpInventoryButtons(stream, "inf_button", aScrDisp->infButtons);
@@ -1470,6 +1474,9 @@ void HudTestWrite() {
 	stream << "button_source=" << (vangers::ui::SourceActIntButtonsActive() ? "source" : "native")
 		   << '\n';
 	stream << "button_parity=" << vangers::ui::SourceActIntButtonsParityReport() << '\n';
+	stream << "panel_source=" << (vangers::ui::SourceActIntPanelsActive() ? "source" : "native")
+		   << '\n';
+	stream << "panel_parity=" << vangers::ui::SourceActIntPanelsParityReport() << '\n';
 	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
 	if (aScrDisp->curIbs != nullptr) {
 		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY

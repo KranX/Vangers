@@ -10,6 +10,8 @@ counter_source=source
 counter_parity=ok
 button_source=source
 button_parity=ok
+panel_source=source
+panel_parity=ok
 int_button=0,id=3,control=12,type=0,x=726,y=533,sx=74,sy=67,frames=4,frame=0,flags=96,active=0,count=0,action=change_mode,event=0
 inv_button=0,id=2002,control=0,type=1,x=706,y=18,sx=56,sy=54,frames=4,frame=0,flags=64,active=0,count=0,action=set_item_pickup,event=0
 inv_button=1,id=2001,control=0,type=1,x=413,y=4,sx=53,sy=62,frames=4,frame=0,flags=64,active=0,count=0,action=set_weapon_pickup,event=0

@@ -27,6 +27,7 @@
 #include "../ui/actint_counter_source.h"
 #include "../ui/actint_indicator_source.h"
 #include "../ui/actint_menu_source.h"
+#include "../ui/actint_panel_source.h"
 #include "../ui/actint_prm_source.h"
 #include "../ui/ml_source.h"
 #include "../ui/native_ui_stream.h"
@@ -685,6 +686,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntButtonsParityReport() != "ok") {
 		std::cerr << "source ActInt buttons parity mismatch: "
 				  << vangers::ui::SourceActIntButtonsParityReport() << '\n';
+	}
+	std::string panel_error;
+	if (!vangers::ui::LoadSourceActIntPanels(russian, actintLowResFlag != 0, &panel_error)) {
+		// The compiled panel fields stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt panels disabled: " << panel_error << '\n';
+	} else if (vangers::ui::SourceActIntPanelsParityReport() != "ok") {
+		std::cerr << "source ActInt panels parity mismatch: "
+				  << vangers::ui::SourceActIntPanelsParityReport() << '\n';
 	}
 	std::string ml_error;
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {

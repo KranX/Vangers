@@ -90,6 +90,7 @@ SET(vangers_SRCS
 	ui/actint_menu_draw.cpp
 	ui/actint_menu_source.cpp
 	ui/actint_panel_draw.cpp
+	ui/actint_panel_source.cpp
 	ui/actint_prm_source.cpp
 	ui/actint_widget_draw.cpp
 	ui/embedded_source.cpp
