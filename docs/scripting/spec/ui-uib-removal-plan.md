@@ -73,8 +73,9 @@ Remaining native-only screens:
   `ui/layouts/hud` through `kind = "actint_menu"` widgets. The draw
   implementation now lives in `ui/actint_menu_draw.cpp` and `fncMenu::redraw`
   delegates to it, so the renderer layer owns the pixels; the live native menu
-  objects still own the call site and supply the rows until the menus are
-  constructed from the layout;
+  objects still own the call site, but their three surface definitions (types 1,
+  2 and 10) are now rebuilt from generated source data and swapped in place
+  before the layout pass, so their rows and geometry are source-first too.
 - HUD/InfoPanel drawing: the `InfoPanel::redraw` body now lives in
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
@@ -88,6 +89,16 @@ Remaining native-only screens:
   startup. `ui_hud` records `prm_source=source` and `prm_parity=ok`; the
   compiled `.uib` tables stay as the fallback until Phase 5. The remaining
   ActInt data work is the map tables and the object graph itself.
+- The three surface HUD `fncMenu` definitions (types 1, 2 and 10) are source-first:
+  `scripts/data/actint/hud_menus/{low,high}_{en,ru}.lua` is generated from the
+  pinned `main_l.inc`/`main_h.inc` sources with
+  `vangers_ui_content_ir --emit-lua menus <source.scr> <output.lua>`;
+  `vangers::ui::LoadSourceActIntMenus` builds the native `fncMenu` graph,
+  compares it with the compiled menus and swaps the contents in place before the
+  layout pass, so every existing pointer stays valid. `ui_hud` records
+  `menu_source=source` and `menu_parity=ok`; the compiled menu blocks stay as the
+  fallback until Phase 5. The remaining HUD work is the `invItem`/`invMatrix`/
+  InfoPanel/counter/indicator object graph.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

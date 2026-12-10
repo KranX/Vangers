@@ -23,6 +23,7 @@
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
 #include "../ui/acs_source_screens.h"
+#include "../ui/actint_menu_source.h"
 #include "../ui/actint_prm_source.h"
 #include "../ui/ml_source.h"
 #include "../ui/native_ui_stream.h"
@@ -647,6 +648,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntParametersParityReport() != "ok") {
 		std::cerr << "source ActInt parameters parity mismatch: "
 				  << vangers::ui::SourceActIntParametersParityReport() << '\n';
+	}
+	std::string menu_error;
+	if (!vangers::ui::LoadSourceActIntMenus(russian, actintLowResFlag != 0, &menu_error)) {
+		// The compiled menu contents stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt menus disabled: " << menu_error << '\n';
+	} else if (vangers::ui::SourceActIntMenusParityReport() != "ok") {
+		std::cerr << "source ActInt menus parity mismatch: "
+				  << vangers::ui::SourceActIntMenusParityReport() << '\n';
 	}
 	std::string ml_error;
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {

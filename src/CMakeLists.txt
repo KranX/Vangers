@@ -85,6 +85,7 @@ SET(vangers_SRCS
 	ui/acs_content.cpp
 	ui/acs_source_screens.cpp
 	ui/actint_menu_draw.cpp
+	ui/actint_menu_source.cpp
 	ui/actint_panel_draw.cpp
 	ui/actint_prm_source.cpp
 	ui/actint_widget_draw.cpp

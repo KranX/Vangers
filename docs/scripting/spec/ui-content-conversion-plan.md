@@ -213,6 +213,13 @@ oracle**, not a new runtime format.
   from `item_prm.inc`/`mech_prm.inc`; `LoadSourceActIntParameters` validates,
   compares and applies the fixed `pData` slots, and `ui_hud` reports
   `prm_source=source` plus `prm_parity=ok`.
+- Done: the three surface HUD `fncMenu` definitions (types 1, 2 and 10) are
+  source-first. `scripts/data/actint/hud_menus/{low,high}_{en,ru}.lua` is
+  generated from the pinned `main_l.inc`/`main_h.inc` sources with
+  `vangers_ui_content_ir --emit-lua menus`; `LoadSourceActIntMenus` builds the
+  native menu graph, compares it with the compiled menus and swaps the contents
+  in place before the layout pass. `ui_hud` reports `menu_source=source` plus
+  `menu_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

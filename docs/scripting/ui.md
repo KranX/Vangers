@@ -392,6 +392,16 @@ native page drawing.
   reads the same file with toml11 at ActInt startup, validates and compares the
   slots with the compiled tables, then applies the source values; the `ui_hud`
   dump reports `prm_source=source` and `prm_parity=ok`.
+- `scripts/data/actint/hud_menus/{low,high}_{en,ru}.lua` — generated source-first
+  definitions of the three surface HUD `fncMenu` objects (types 1, 2 and 10);
+  produced by `vangers_ui_content_ir --emit-lua menus` from the pinned
+  `main_l.inc`/`main_h.inc` sources. `scripts/tests/124_ui_actint_hud_menus.lua`
+  pins the three menus per variant, the raw anchor geometry, visible rows and
+  localized labels. `vangers::ui::LoadSourceActIntMenus`
+  (`src/ui/actint_menu_source.cpp`) builds the native `fncMenu` graph, compares
+  it field by field with the compiled menus and swaps the contents in place
+  before `actIntDispatcher::init` runs the layout pass; the `ui_hud` dump reports
+  `menu_source=source` and `menu_parity=ok`.
 
 ## Live harness (TEST-13)
 
