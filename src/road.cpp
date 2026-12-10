@@ -445,7 +445,7 @@ void TickEscaveLayoutUI() {
 			return;
 		}
 		std::string error;
-		if (!layout_ui->StartEscave("identification", &error)) {
+		if (!layout_ui->StartEscave("identification", &error, true)) {
 			std::cerr << "identification layout disabled: " << error << '\n';
 		} else {
 			layout_ui->QuantEscave();
@@ -644,7 +644,7 @@ void TickIdentificationLayoutUI() {
 		return;
 	}
 	std::string error;
-	if (!identification_layout_ui->StartEscave("identification", &error)) {
+	if (!identification_layout_ui->StartEscave("identification", &error, true)) {
 		std::cerr << "identification layout disabled: " << error << '\n';
 		return;
 	}
@@ -698,7 +698,7 @@ void TickNativeMapLayoutUI(
 		layout_ui->Stop();
 	}
 	std::string error;
-	if (!renderer->StartEscave(layout_name, &error)) {
+	if (!renderer->StartEscave(layout_name, &error, true)) {
 		std::cerr << layout_name << " layout disabled: " << error << '\n';
 		return;
 	}

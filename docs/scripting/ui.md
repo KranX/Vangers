@@ -627,6 +627,9 @@ dispatch remains.
   resources before changing the layout.
 - Decorative global-object input is routed only for the menu `Bug*` objects;
   other legacy global objects keep their drawing but are not layout targets.
+  The menu `Bug*` objects are redrawn on every native-menu subpage
+  (identification, LAN, join-server) with that page's world offset, so the
+  restored map does not erase them.
 - Key capture blinks the appended underscore every eight frames instead of
   following the legacy text-input frame flag, and it only edits the two mixed
   keyboard/gamepad slots that the original controls screen exposed.

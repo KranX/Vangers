@@ -45,8 +45,14 @@ class LayoutUiRenderer {
 	bool Start(std::string *error = nullptr);
 	// Starts the in-game escave chrome over the already drawn location map.
 	// The legacy buttons keep their event/animation code; the layout owns the
-	// structure, named actions and hit boxes.
-	bool StartEscave(std::string_view screen_name, std::string *error = nullptr);
+	// structure, named actions and hit boxes. Menu pages pass
+	// `draw_global_objects` so the main-menu decorations stay visible while the
+	// native page keeps drawing its own content.
+	bool StartEscave(
+		std::string_view screen_name,
+		std::string *error = nullptr,
+		bool draw_global_objects = false
+	);
 	// Selects the escave location (0..6) whose geometry/art variants the next
 	// StartEscave applies. Called with the live `curLocData->ID`.
 	void SetLocation(int location) noexcept {
@@ -174,6 +180,7 @@ class LayoutUiRenderer {
 	bool HandleInventoryClick(int x, int y);
 	void LoadSliders();
 	void BuildLegacyWidgets();
+	void DrawGlobalObjects();
 	void DrawLegacyImages();
 	void DrawLegacyText();
 	void StartLegacyAnimation(const script::UiWidgetModel &widget, bool smooth_only = false);
@@ -272,6 +279,7 @@ class LayoutUiRenderer {
 	// screens, but it must keep the live ActInt frame instead of repainting the
 	// map background.
 	bool escave_shop_page_ = false;
+	bool escave_draw_globals_ = false;
 	iScreen *escave_screen_ = nullptr;
 	int escave_offset_ = 0;
 	int location_ = 0;

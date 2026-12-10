@@ -447,7 +447,11 @@ bool LayoutUiRenderer::Start(std::string *error) {
 	return true;
 }
 
-bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *error) {
+bool LayoutUiRenderer::StartEscave(
+	std::string_view screen_name,
+	std::string *error,
+	bool draw_global_objects
+) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
 	if (session == nullptr) {
@@ -464,6 +468,7 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 	}
 	engine_ = &session->Engine();
 	escave_shop_page_ = screen_name == "escave_shop_chrome";
+	escave_draw_globals_ = draw_global_objects;
 	if (iScrDisp->ActiveEv != nullptr) {
 		iScrDisp->end_event();
 	}
@@ -1481,6 +1486,7 @@ void LayoutUiRenderer::Stop() {
 	has_background_ = false;
 	escave_mode_ = false;
 	escave_shop_page_ = false;
+	escave_draw_globals_ = false;
 	escave_screen_ = nullptr;
 	escave_offset_ = 0;
 	results_mode_ = false;
@@ -2959,6 +2965,20 @@ void LayoutUiRenderer::RestoreBackground() {
 	}
 }
 
+void LayoutUiRenderer::DrawGlobalObjects() {
+	// Global objects (menu bugs/logos) belong to the legacy renderer, not to a
+	// screen definition. They are drawn over the restored map before the
+	// screen's own objects, matching iScreenDispatcher::redraw order.
+	if (iScrDisp == nullptr || iScrDisp->ObjHeap == nullptr) {
+		return;
+	}
+	iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
+	while (object != nullptr) {
+		object->redraw();
+		object = (iScreenObject *)object->prev;
+	}
+}
+
 void LayoutUiRenderer::Render() {
 	if (capturing_) {
 		++capture_frame_;
@@ -2978,16 +2998,7 @@ void LayoutUiRenderer::Render() {
 	iScreenOffsDelta = 0;
 	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
 
-	// Global objects (logos/animated overlays) belong to the legacy renderer,
-	// not to the screen definition. Draw them over the restored map so the
-	// layout widgets do not remove existing art.
-	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
-		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
-		while (object != nullptr) {
-			object->redraw();
-			object = (iScreenObject *)object->prev;
-		}
-	}
+	DrawGlobalObjects();
 
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (!widget.visible) {
@@ -3145,6 +3156,11 @@ void LayoutUiRenderer::RenderEscave() {
 	iScreenOffs = escave_screen_->ScreenOffs;
 	iScreenOffsDelta = 0;
 	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	if (escave_draw_globals_) {
+		// Menu subpages still show the global bugs/logos. They are drawn
+		// before the page objects, matching the native dispatcher order.
+		DrawGlobalObjects();
+	}
 	escave_screen_->redraw(0);
 	// The layout bitmaps are the resting chrome. During a legacy button event
 	// DrawLegacyImages keeps them hidden so the original animation is visible.
