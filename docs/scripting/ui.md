@@ -288,8 +288,15 @@ press and screen-transition events; the layout names the four actions and
 forwards the click. `TickLanLayoutUI` starts it after the page slide and stops
 it when another screen becomes current.
 
-The server/search/config/info/chat pages and the network flow itself stay out
-of scope with the network work. The per-player results pages have layouts
+The join-server page ("Server screen") maps its Back/LAN/Internet rows through
+`scripts/ui/layouts/server.lua`. It is the offset-0 page; the Back option has
+different source positions in the English and localized builds, so the layout
+keeps the English `20,20` as its base and declares `x_ru = 330, y_ru = 393`.
+The native page still runs the server-list search and INet-host transitions.
+
+The server search/create/config/info/chat flow (`server_flow`) and the network
+work itself stay out of scope until a canonical network fixture exists. The
+per-player results pages have layouts
 (`results_chrome`/`results_detail`), but their end-to-end behavior is verified
 only when a canonical network fixture exists. The headless `results` model is
 not a single-player screen: the single-player ending still uses the legacy

@@ -420,6 +420,23 @@ int main() {
 		error
 	);
 
+	UiScreenModel server;
+	Check(StartUiScreen(engine, "server", &server, &error), "start server", error);
+	Check(server.widgets.size() == 3, "server widget count");
+	const auto *server_back = Find(server, "back");
+	if (server_back != nullptr) {
+		Check(server_back->kind == "hitbox", "server back kind", server_back->kind);
+		Check(server_back->x == 20 && server_back->y == 20, "server back EN geometry");
+	}
+	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for server", error);
+	UiScreenModel server_ru;
+	Check(StartUiScreen(engine, "server", &server_ru, &error), "start Russian server", error);
+	const auto *server_back_ru = Find(server_ru, "back");
+	if (server_back_ru != nullptr) {
+		Check(server_back_ru->x == 330 && server_back_ru->y == 393, "server back RU geometry");
+	}
+	Check(SelectUiLanguage(engine, "en", &error), "restore English after server", error);
+
 	UiScreenModel pause;
 	Check(LoadUiScreen(engine, "pause", &pause, &error), "load pause", error);
 	Check(pause.width == 800 && pause.height == 600, "pause resolution");

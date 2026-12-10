@@ -62,7 +62,7 @@ Screens already driven by layouts (native widgets still draw or run events):
 
 Remaining native-only screens:
 
-- Server (search/create/config/info/chat);
+- Server search/create/config/info/chat flow (`server_flow`);
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
 - main-menu global decorations (logo, bug objects);
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
@@ -73,7 +73,9 @@ text input/connect events, while the layout owns the CFG rows and named
 actions. The multiplayer entry page uses the same pattern in
 `ui/layouts/lan`: the native 800-offset page keeps drawing and running the
 Join/Create/Port/Main Menu events, while the layout owns the invisible row hit
-boxes and named actions. The ActInt tutorial prompt texts are no longer screen content: they
+boxes and named actions. The join-server page uses `ui/layouts/server` for its
+Back/LAN/Internet rows, with the localized Back geometry in `x_ru`/`y_ru`.
+The ActInt tutorial prompt texts are no longer screen content: they
 resolve from `ui/panels/tutorial_prompts` and the shared catalog when scripting
 is on, with the compiled strings kept only as the scripting-off fallback. The
 `actint_*` containers stay `runtime`-owned because the other native overlays
@@ -200,8 +202,8 @@ Order by dependency and risk:
 4. Shop/inventory/dialog native drawing: move the remaining `legacy_actint`
    bindings to layout-rendered widgets while keeping the existing C++ drawing
    primitives where they are still needed.
-5. Server: add layouts, actions and navigation (identification and the
-   multiplayer entry page are already mapped).
+5. Server flow: add layouts, actions and navigation (identification, the
+   multiplayer entry and the join-server pages are already mapped).
 6. Tutorial: add a layout and headless action tests.
 7. Main-menu global decorations: move logo/bug objects to layout images or a
    small dedicated layout widget; remove the native `iScreenObject` copies.

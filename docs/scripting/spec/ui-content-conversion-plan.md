@@ -52,13 +52,13 @@ its drawing and part of its behaviour.
 
 Current inventory (2026-12-10):
 
-- 46 layout files in `scripts/ui/layouts`;
-- 45 action modules in `scripts/ui/screens`;
+- 47 layout files in `scripts/ui/layouts`;
+- 46 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- all 46 layouts have no `legacy_*` bindings;
+- all 47 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
 - 0 `legacy_*` occurrences;
-- 1 legacy screen and 2 runtime screens in the ownership registry.
+- 1 legacy screen (`server_flow`) and 2 runtime screens in the ownership registry.
 
 The escave chrome and shop chrome are layout-owned through explicit
 `[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
@@ -81,7 +81,14 @@ The multiplayer entry page ("Multiplayer screen") follows the same pattern:
 renderer keeps `iScreenOffs` at 800 while the layout is active; clicks are
 forwarded to the native screen, which keeps the row selection, press animation
 and server/identification transitions. `MainMenuRTO::Quant` starts it through
-`TickLanLayoutUI` and stops it as soon as another native page becomes current.
+`TickNativeMapLayoutUI` and stops it as soon as another native page becomes
+current.
+
+The join-server page ("Server screen") uses `ui/layouts/server` for the
+Back/LAN/Internet rows. It is the offset-0 page; Back is at 20,20 in the
+English build and at 330,393 in the localized build, so the layout keeps the
+English geometry and declares `x_ru`/`y_ru`. The native page still runs the
+server-list search and INet-host transitions.
 
 The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
@@ -95,12 +102,13 @@ object graph. `acs_runtime` is the temporary owner of the compiled ACS
 container until the native loader is switched off.
 
 Fully layout-owned today include main menu, options, graphics, sound,
-controls, credits, intro, load menu, identification, lan, escave, dialog, shop,
-parameters, settings, quests, results, both pause screens and the three save
-screens.
+controls, credits, intro, load menu, identification, lan, server, escave,
+dialog, shop, parameters, settings, quests, results, both pause screens and the
+three save screens.
 
-Screens that still have no layout (legacy or native-only) include server,
-`fncMenu` chrome and the main menu decorations. The ActInt tutorial prompt texts
+Screens that still have no layout (legacy or native-only) include the
+`server_flow` search/create/config/info/chat pages, `fncMenu` chrome and the
+main menu decorations. The ActInt tutorial prompt texts
 are already source-first through `ui/panels/tutorial_prompts` + the shared
 catalog; the compiled ActInt container remains runtime-owned for the other
 native overlays. These screens get new layout files; they must not get a second
@@ -352,7 +360,7 @@ legacy_resource = ""
 status = "migrated"
 
 [[screens]]
-id = "server"
+id = "server_flow"
 owner = "legacy"
 layout = ""
 legacy_resource = "iscreen_en"
@@ -462,8 +470,9 @@ Examples:
 
 1. ACS pause/save (smallest, already has live pause goldens).
 2. iScreen main menu, options, graphics, sound, controls.
-3. iScreen server; the identification and multiplayer entry screens are
-   already mapped through `ui/layouts/identification` and `ui/layouts/lan`.
+3. iScreen server flow; the identification, multiplayer entry and join-server
+   pages are already mapped through `ui/layouts/identification`,
+   `ui/layouts/lan` and `ui/layouts/server`.
 4. ActInt parameters, HUD; the tutorial prompt texts are already migrated
    through `ui/panels/tutorial_prompts`.
 5. ActInt escave, shop, inventory, dialog.

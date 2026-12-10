@@ -51,6 +51,7 @@ ui.screens = {
 	results_detail = "results_detail",
 	identification = "identification",
 	lan = "lan",
+	server = "server",
 	death = "death",
 	quit = "quit",
 }
@@ -151,6 +152,7 @@ ui.transitions = {
 	results = screen_set("main_menu", "game"),
 	identification = {},
 	lan = {},
+	server = {},
 	death = screen_set("main_menu", "load_menu"),
 	quit = {},
 }

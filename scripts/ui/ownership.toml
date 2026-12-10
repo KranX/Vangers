@@ -291,6 +291,15 @@ legacy_resources = []
 
 [[screens]]
 id = "server"
+owner = "layout"
+layout = "ui/layouts/server"
+legacy_resources = []
+
+# Search/create/config/info/chat and the INet host pages still load the native
+# iscreen objects. They keep the last legacy record until each page gets a
+# source-first map.
+[[screens]]
+id = "server_flow"
 owner = "legacy"
 layout = ""
 legacy_resources = ["iscreen_en", "iscreen_ru"]

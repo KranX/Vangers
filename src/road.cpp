@@ -365,6 +365,7 @@ std::unique_ptr<vangers::ui::LayoutUiRenderer> hud_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> results_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> identification_layout_ui;
 std::unique_ptr<vangers::ui::LayoutUiRenderer> lan_layout_ui;
+std::unique_ptr<vangers::ui::LayoutUiRenderer> server_layout_ui;
 
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	if (layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y)) {
@@ -374,7 +375,10 @@ bool LayoutEscaveInputHook(int code, int x, int y) {
 		identification_layout_ui->HandleLiveInput(code, x, y)) {
 		return true;
 	}
-	return lan_layout_ui != nullptr && lan_layout_ui->HandleLiveInput(code, x, y);
+	if (lan_layout_ui != nullptr && lan_layout_ui->HandleLiveInput(code, x, y)) {
+		return true;
+	}
+	return server_layout_ui != nullptr && server_layout_ui->HandleLiveInput(code, x, y);
 }
 
 void StartEscaveLayoutUI() {
@@ -647,40 +651,44 @@ void TickIdentificationLayoutUI() {
 	identification_layout_ui->QuantEscave();
 }
 
-// The multiplayer entry page is the 800-offset "Multiplayer screen". The
-// native iscreen keeps drawing the title/options and running the legacy
-// row/back events; the layout owns the original CFG rows and named actions and
-// forwards the click to the native screen.
-iScreen *CurrentLanScreen() {
+// The multiplayer entry and join-server pages are native iscreens whose rows
+// are mapped by a layout. The native screen keeps drawing the title/options and
+// running the original row/back/network events; the layout owns the source
+// rows and named actions and forwards the click.
+iScreen *CurrentNativeScreen(const char *name) {
 	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
 		return nullptr;
 	}
-	iScreen *screen = (iScreen *)iScrDisp->get_object("Multiplayer screen");
+	iScreen *screen = (iScreen *)iScrDisp->get_object(name);
 	return iScrDisp->curScr == screen ? screen : nullptr;
 }
 
-void TickLanLayoutUI() {
+void TickNativeMapLayoutUI(
+	std::unique_ptr<vangers::ui::LayoutUiRenderer> &renderer,
+	const char *native_screen,
+	const char *layout_name
+) {
 	if (!uvsLiveUiRendererEnabled()) {
-		if (lan_layout_ui && lan_layout_ui->EscaveActive()) {
-			lan_layout_ui->Stop();
+		if (renderer && renderer->EscaveActive()) {
+			renderer->Stop();
 		}
 		return;
 	}
-	iScreen *current = CurrentLanScreen();
-	if (lan_layout_ui == nullptr) {
-		lan_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
+	iScreen *current = CurrentNativeScreen(native_screen);
+	if (renderer == nullptr) {
+		renderer = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
-	if (lan_layout_ui->EscaveActive()) {
-		lan_layout_ui->QuantEscave();
-		if (lan_layout_ui->EscaveActive()) {
+	if (renderer->EscaveActive()) {
+		renderer->QuantEscave();
+		if (renderer->EscaveActive()) {
 			return;
 		}
 	}
 	if (current == nullptr) {
 		return;
 	}
-	// Wait for the page slide/event to finish: the layout stays on the 800
-	// page offset that the native screen uses.
+	// Wait for the page slide/event to finish: the layout keeps the page's
+	// world offset (0 for the server pages, 800 for the multiplayer entry).
 	if (current->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
 		return;
 	}
@@ -690,11 +698,19 @@ void TickLanLayoutUI() {
 		layout_ui->Stop();
 	}
 	std::string error;
-	if (!lan_layout_ui->StartEscave("lan", &error)) {
-		std::cerr << "lan layout disabled: " << error << '\n';
+	if (!renderer->StartEscave(layout_name, &error)) {
+		std::cerr << layout_name << " layout disabled: " << error << '\n';
 		return;
 	}
-	lan_layout_ui->QuantEscave();
+	renderer->QuantEscave();
+}
+
+void TickLanLayoutUI() {
+	TickNativeMapLayoutUI(lan_layout_ui, "Multiplayer screen", "lan");
+}
+
+void TickServerLayoutUI() {
+	TickNativeMapLayoutUI(server_layout_ui, "Server screen", "server");
 }
 
 // In-game ActInt inventory overlay: the layout owns the interactive widgets
@@ -1937,6 +1953,10 @@ void MainMenuRTO::Init(int id) {
 		lan_layout_ui->Stop();
 		lan_layout_ui.reset();
 	}
+	if (server_layout_ui) {
+		server_layout_ui->Stop();
+		server_layout_ui.reset();
+	}
 	// A completed multiplayer game enters this RTO with the results screen
 	// already current. That page has its own binding; starting the main-menu
 	// layout here would paint the menu over the native results frame.
@@ -1993,6 +2013,7 @@ int MainMenuRTO::Quant(void) {
 	TickResultsLayoutUI();
 	TickIdentificationLayoutUI();
 	TickLanLayoutUI();
+	TickServerLayoutUI();
 	if (layout_ui && layout_ui->Active() && results_layout_ui &&
 		results_layout_ui->ResultsActive()) {
 		// The results screen is current: the legacy iscreen draws and handles
@@ -2096,6 +2117,10 @@ void MainMenuRTO::Finit(void) {
 	if (lan_layout_ui) {
 		lan_layout_ui->Stop();
 		lan_layout_ui.reset();
+	}
+	if (server_layout_ui) {
+		server_layout_ui->Stop();
+		server_layout_ui.reset();
 	}
 #endif
 #ifdef ISCREEN
