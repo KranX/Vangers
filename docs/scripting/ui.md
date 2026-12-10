@@ -383,6 +383,15 @@ native page drawing.
   `ui_hud` dump reports `ml_source=source` and `ml_parity=ok` (a field-by-field
   comparison with the compiled fallback, using the runtime command execution
   order).
+- `scripts/data/actint/parameters.lua` — generated source-first ActInt item and
+  mech parameter tables (embedded TOML); produced by
+  `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr` from the
+  `item_prm.inc`/`mech_prm.inc` sources. `scripts/tests/123_ui_actint_parameters.lua`
+  pins the 16 item ids and 24 matrix types with their fixed `pData` slots.
+  `vangers::ui::LoadSourceActIntParameters` (`src/ui/actint_prm_source.cpp`)
+  reads the same file with toml11 at ActInt startup, validates and compares the
+  slots with the compiled tables, then applies the source values; the `ui_hud`
+  dump reports `prm_source=source` and `prm_parity=ok`.
 
 ## Live harness (TEST-13)
 

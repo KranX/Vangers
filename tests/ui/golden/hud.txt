@@ -4,6 +4,8 @@ cur_mode=1
 layout=active
 ml_source=source
 ml_parity=ok
+prm_source=source
+prm_parity=ok
 cur_ibs=1
 ibs=x=4,y=7,bsx=800,bsy=600,sx=592,sy=585
 indicator=0,id=2,type=1,x=17,y=8,sx=48,sy=48,flags=0,values=2,200,0

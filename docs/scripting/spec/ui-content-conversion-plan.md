@@ -207,6 +207,12 @@ oracle**, not a new runtime format.
   `ACS_SAVE_SCREEN0..2` object graph; `StartSave`/`QuantSave` reuse the native
   slot-name/input/save helpers, and `ui_save` covers the initial frame, edited
   name, save and cancel paths.
+- Done: the ActInt item/mech parameter tables are source-first.
+  `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr
+  scripts/data/actint/parameters.lua` emits the 16 items and 24 matrix types
+  from `item_prm.inc`/`mech_prm.inc`; `LoadSourceActIntParameters` validates,
+  compares and applies the fixed `pData` slots, and `ui_hud` reports
+  `prm_source=source` plus `prm_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

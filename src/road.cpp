@@ -62,6 +62,7 @@ int RunUiContentIr(int argc, char **argv);
 #endif
 #ifdef VANGERS_SCRIPTING
 #	include "ui/ui_renderer.h"
+#	include "ui/actint_prm_source.h"
 #	include "ui/ml_source.h"
 #	include "ui/screen_capture.h"
 #	include "ui/ui_test.h"
@@ -1447,6 +1448,9 @@ void HudTestWrite() {
 	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive") << '\n';
 	stream << "ml_source=" << (vangers::ui::SourceMlDatasetsActive() ? "source" : "native") << '\n';
 	stream << "ml_parity=" << vangers::ui::SourceMlParityReport() << '\n';
+	stream << "prm_source=" << (vangers::ui::SourceActIntParametersActive() ? "source" : "native")
+		   << '\n';
+	stream << "prm_parity=" << vangers::ui::SourceActIntParametersParityReport() << '\n';
 	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
 	if (aScrDisp->curIbs != nullptr) {
 		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY
