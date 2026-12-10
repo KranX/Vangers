@@ -479,6 +479,16 @@ int main() {
 		Check(save_cancel->acs_id == 25, "save cancel id");
 		Check(save_cancel->x == 92 && save_cancel->y == 361, "save cancel geometry");
 	}
+	for (int slot = 0; slot < 8; ++slot) {
+		const auto *widget = Find(save, "save_slot_" + std::to_string(slot));
+		if (widget == nullptr) {
+			continue;
+		}
+		Check(widget->acs_id == 16 + slot, "save slot id", widget->id);
+		Check(widget->acs_slot == slot, "save slot index", widget->id);
+		Check(widget->x == 225 && widget->y == 140 + 48 * slot,
+			"save slot geometry", widget->id);
+	}
 
 	payload = UiActionPayload{};
 	payload.has_slot = true;
@@ -507,6 +517,20 @@ int main() {
 	if (scr01_ok != nullptr) {
 		Check(scr01_ok->x == 621 && scr01_ok->y == 375, "save_scr01 ok geometry");
 	}
+	const auto *scr01_cancel = Find(save_scr01, "save_cancel");
+	if (scr01_cancel != nullptr) {
+		Check(scr01_cancel->x == 87 && scr01_cancel->y == 391 &&
+				scr01_cancel->w == 93 && scr01_cancel->h == 69,
+			"save_scr01 cancel geometry");
+	}
+	for (int slot = 0; slot < 8; ++slot) {
+		const auto *widget = Find(save_scr01, "save_slot_" + std::to_string(slot));
+		if (widget == nullptr) {
+			continue;
+		}
+		Check(widget->x == 215 && widget->y == 155 + 48 * slot,
+			"save_scr01 slot geometry", widget->id);
+	}
 
 	UiScreenModel save_scr02;
 	Check(LoadUiScreen(engine, "save_scr02", &save_scr02, &error), "load save_scr02", error);
@@ -520,6 +544,26 @@ int main() {
 	const auto *scr02_slot0 = Find(save_scr02, "save_slot_0");
 	if (scr02_slot0 != nullptr) {
 		Check(scr02_slot0->x == 200 && scr02_slot0->y == 145, "save_scr02 slot geometry");
+	}
+	const auto *scr02_ok = Find(save_scr02, "save_ok");
+	if (scr02_ok != nullptr) {
+		Check(scr02_ok->x == 632 && scr02_ok->y == 352 && scr02_ok->w == 75 &&
+				scr02_ok->h == 101,
+			"save_scr02 ok geometry");
+	}
+	const auto *scr02_cancel = Find(save_scr02, "save_cancel");
+	if (scr02_cancel != nullptr) {
+		Check(scr02_cancel->x == 74 && scr02_cancel->y == 344 &&
+				scr02_cancel->w == 90 && scr02_cancel->h == 72,
+			"save_scr02 cancel geometry");
+	}
+	for (int slot = 0; slot < 8; ++slot) {
+		const auto *widget = Find(save_scr02, "save_slot_" + std::to_string(slot));
+		if (widget == nullptr) {
+			continue;
+		}
+		Check(widget->x == 200 && widget->y == 145 + 48 * slot,
+			"save_scr02 slot geometry", widget->id);
 	}
 
 	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for save", error);
