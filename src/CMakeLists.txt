@@ -180,9 +180,11 @@ TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)
 # Development-only legacy content importer. It links the same sources as the
 # game but compiles the retained text parser path (no _BINARY_SCRIPT_); the
 # runtime target never links this executable.
-ADD_EXECUTABLE(vangers_ui_content_ir EXCLUDE_FROM_ALL
-	${vangers_SRCS}
-	ui/ui_content_ir.cpp
-)
-TARGET_COMPILE_DEFINITIONS(vangers_ui_content_ir PRIVATE VANGERS_UI_CONTENT_IR)
-CONFIGURE_VANGERS_TARGET(vangers_ui_content_ir)
+if (NOT ANDROID AND NOT EMSCRIPTEN)
+	ADD_EXECUTABLE(vangers_ui_content_ir EXCLUDE_FROM_ALL
+		${vangers_SRCS}
+		ui/ui_content_ir.cpp
+	)
+	TARGET_COMPILE_DEFINITIONS(vangers_ui_content_ir PRIVATE VANGERS_UI_CONTENT_IR)
+	CONFIGURE_VANGERS_TARGET(vangers_ui_content_ir)
+endif()
