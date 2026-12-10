@@ -210,11 +210,11 @@ surface and C++ only checks that `aScrDisp->curPrompt` is visible, while ActInt
 keeps drawing the typed prompt and running its line timer.
 
 The in-game surface HUD is `scripts/ui/layouts/hud.lua` plus
-`scripts/ui/screens/hud.lua`. It binds the native `aIndData` indicators by ID
-(`legacy_actint_indicator`, IDs 0..7), the info-mode `fncMenu` types, the two
-surface buttons, the time/parameters `InfoPanel` types and the IBS backdrop
-(`legacy_actint_ibs = 1`). `StartHud`/`QuantHud` hydrate the live geometry while
-`AS_INFO_MODE` is active; ActInt keeps drawing the gauges, menus, map window,
+`scripts/ui/screens/hud.lua`. It owns the optional `aIndData` indicator
+surfaces (IDs 0..7), the info-mode menu surfaces, the two surface buttons, the
+time/parameters panel surfaces and the IBS backdrop. `StartHud`/`QuantHud` only
+check that `AS_INFO_MODE` is active; ActInt keeps drawing the gauges, menus, map
+window,
 buttons and panels, and the inventory/pause transitions stop the HUD layout.
 
 The multiplayer results pages use `scripts/ui/layouts/results_chrome.lua` and
@@ -549,9 +549,9 @@ dispatch remains.
   `StartWorldMessage`/`QuantWorldMessage`: the layout owns the message surface
   and C++ only checks the native prompt visibility, while ActInt keeps the typed
   text and line timer. The
-  surface HUD uses `ui/layouts/hud` + `StartHud`/`QuantHud`: the layout binds
-  the native indicators, info-mode menus, surface buttons, time/parameters
-  panels and IBS backdrop, while ActInt keeps drawing them. The results pages
+  surface HUD uses `ui/layouts/hud` + `StartHud`/`QuantHud`: the layout owns
+  the indicator/menu/button/panel/IBS surfaces, C++ checks the native info mode,
+  while ActInt keeps drawing them. The results pages
   use `ui/layouts/results_chrome`/`results_detail` + `StartResults`/
   `QuantResults`: the layouts bind the ten Place/Prm/NumStr rows, title and Back
   Option, while the native iscreen keeps drawing them and running the row/back

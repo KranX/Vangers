@@ -794,62 +794,6 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 
 namespace {
 
-aButton *FindActIntButton(int id) {
-	if (aScrDisp == nullptr) {
-		return nullptr;
-	}
-	auto scan = [id](iList *list) -> aButton * {
-		if (list == nullptr) {
-			return nullptr;
-		}
-		aButton *button = static_cast<aButton *>(list->last);
-		while (button != nullptr) {
-			if (button->ID == id) {
-				return button;
-			}
-			button = static_cast<aButton *>(button->prev);
-		}
-		return nullptr;
-	};
-	if (aButton *button = scan(aScrDisp->invButtons)) {
-		return button;
-	}
-	if (aButton *button = scan(aScrDisp->intButtons)) {
-		return button;
-	}
-	return scan(aScrDisp->infButtons);
-}
-
-aIndData *FindActIntIndicator(int id) {
-	return aScrDisp != nullptr ? aScrDisp->get_ind(id) : nullptr;
-}
-
-CounterPanel *FindActIntCounter(int id) {
-	if (aScrDisp == nullptr) {
-		return nullptr;
-	}
-	auto scan = [id](iList *list) -> CounterPanel * {
-		if (list == nullptr) {
-			return nullptr;
-		}
-		CounterPanel *counter = static_cast<CounterPanel *>(list->last);
-		while (counter != nullptr) {
-			if (counter->ID == id) {
-				return counter;
-			}
-			counter = static_cast<CounterPanel *>(counter->prev);
-		}
-		return nullptr;
-	};
-	if (CounterPanel *counter = scan(aScrDisp->invCounters)) {
-		return counter;
-	}
-	if (CounterPanel *counter = scan(aScrDisp->intCounters)) {
-		return counter;
-	}
-	return scan(aScrDisp->infCounters);
-}
-
 } // namespace
 
 bool LayoutUiRenderer::StartInventory(std::string *error) {
@@ -945,29 +889,6 @@ void LayoutUiRenderer::InventoryClickForTest(int x, int y) {
 }
 
 namespace {
-
-fncMenu *FindActIntMenu(int type) {
-	if (aScrDisp == nullptr) {
-		return nullptr;
-	}
-	auto scan = [type](iList *list) -> fncMenu * {
-		if (list == nullptr) {
-			return nullptr;
-		}
-		fncMenu *menu = static_cast<fncMenu *>(list->last);
-		while (menu != nullptr) {
-			if (menu->type == type) {
-				return menu;
-			}
-			menu = static_cast<fncMenu *>(menu->prev);
-		}
-		return nullptr;
-	};
-	if (fncMenu *menu = scan(aScrDisp->i_menuList)) {
-		return menu;
-	}
-	return scan(aScrDisp->menuList);
-}
 
 InfoPanel *FindActIntInfoPanel(int type) {
 	if (aScrDisp == nullptr) {
@@ -1137,99 +1058,17 @@ bool LayoutUiRenderer::StartHud(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateHudWidgets(error)) {
+	if (aScrDisp->curMode != AS_INFO_MODE ||
+		(aScrDisp->flags & AS_ISCREEN) != 0) {
+		if (error != nullptr) {
+			*error = "ActInt HUD mode is not active";
+		}
 		engine_ = nullptr;
 		screen_ = script::UiScreenModel{};
-		hud_indicators_.clear();
-		hud_menus_.clear();
-		hud_buttons_.clear();
-		hud_counters_.clear();
-		hud_panels_.clear();
 		return false;
 	}
 	hud_mode_ = true;
 	active_ = true;
-	return true;
-}
-
-bool LayoutUiRenderer::HydrateHudWidgets(std::string *error) {
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_actint") {
-			continue;
-		}
-		if (widget.legacy_actint_indicator >= 0) {
-			aIndData *indicator = FindActIntIndicator(widget.legacy_actint_indicator);
-			if (indicator != nullptr) {
-				widget.x = indicator->PosX;
-				widget.y = indicator->PosY;
-				widget.w = indicator->SizeX;
-				widget.h = indicator->SizeY;
-				hud_indicators_[widget.id] = indicator;
-				hydrated = true;
-			}
-		}
-		if (widget.legacy_actint_menu != 0) {
-			fncMenu *menu = FindActIntMenu(widget.legacy_actint_menu);
-			if (menu != nullptr) {
-				widget.x = menu->PosX;
-				widget.y = menu->PosY;
-				widget.w = menu->SizeX;
-				widget.h = menu->SizeY;
-				hud_menus_[widget.id] = menu;
-				hydrated = true;
-			}
-		}
-		if (widget.legacy_actint_button != 0) {
-			aButton *button = FindActIntButton(widget.legacy_actint_button);
-			if (button != nullptr) {
-				widget.x = button->PosX;
-				widget.y = button->PosY;
-				widget.w = button->SizeX;
-				widget.h = button->SizeY;
-				hud_buttons_[widget.id] = button;
-				hydrated = true;
-			}
-		}
-		if (widget.legacy_actint_counter != 0) {
-			CounterPanel *counter = FindActIntCounter(widget.legacy_actint_counter);
-			if (counter != nullptr) {
-				widget.x = counter->PosX;
-				widget.y = counter->PosY;
-				widget.w = counter->SizeX;
-				widget.h = counter->SizeY;
-				hud_counters_[widget.id] = counter;
-				hydrated = true;
-			}
-		}
-		if (widget.legacy_actint_panel_type != 0) {
-			InfoPanel *panel = FindActIntInfoPanel(widget.legacy_actint_panel_type);
-			if (panel != nullptr) {
-				widget.x = panel->PosX;
-				widget.y = panel->PosY;
-				widget.w = panel->SizeX;
-				widget.h = panel->SizeY;
-				hud_panels_[widget.id] = panel;
-				hydrated = true;
-			}
-		}
-		if (widget.legacy_actint_ibs != 0) {
-			ibsObject *ibs = aScrDisp->get_ibs(widget.legacy_actint_ibs);
-			if (ibs != nullptr) {
-				widget.x = ibs->PosX;
-				widget.y = ibs->PosY;
-				widget.w = ibs->SizeX;
-				widget.h = ibs->SizeY;
-				hydrated = true;
-			}
-		}
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "HUD layout has no native bindings";
-		}
-		return false;
-	}
 	return true;
 }
 
@@ -1827,11 +1666,6 @@ void LayoutUiRenderer::Stop() {
 	dialog_actint_mode_ = false;
 	world_message_mode_ = false;
 	hud_mode_ = false;
-	hud_indicators_.clear();
-	hud_menus_.clear();
-	hud_buttons_.clear();
-	hud_counters_.clear();
-	hud_panels_.clear();
 }
 
 bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {

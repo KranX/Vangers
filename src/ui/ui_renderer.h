@@ -168,7 +168,6 @@ class LayoutUiRenderer {
 	bool LoadScreen(std::string_view name, std::string *error);
 	bool HydrateEscaveWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
-	bool HydrateHudWidgets(std::string *error);
 	bool HydrateResultsWidgets(std::string *error);
 	void LoadSliders();
 	void BuildLegacyWidgets();
@@ -284,11 +283,6 @@ class LayoutUiRenderer {
 	bool results_mode_ = false;
 	iScreen *results_screen_ = nullptr;
 	int results_offset_ = 0;
-	std::map<std::string, aIndData *> hud_indicators_;
-	std::map<std::string, fncMenu *> hud_menus_;
-	std::map<std::string, aButton *> hud_buttons_;
-	std::map<std::string, CounterPanel *> hud_counters_;
-	std::map<std::string, InfoPanel *> hud_panels_;
 	std::map<std::string, int> button_scales_;
 	std::map<std::string, int> button_smooth_;
 	std::string press_id_;
