@@ -188,18 +188,15 @@ testing, while their item/weapon on-off action comes from
 `scripts/ui/panels/inventory_pickup.lua`.
 
 The in-game inventory overlay is `scripts/ui/layouts/inventory.lua` plus
-`scripts/ui/screens/inventory.lua`. The layout binds the native ActInt widgets
-by identity (`legacy_actint_button = 2001/2002/3`,
-`legacy_actint_matrix = 11`, `legacy_actint_counter = 1`,
-`legacy_actint_info_panel`, `legacy_actint_ibs = 2`), so the two pickup toggles,
-the inventory-mode button, the mech matrix, its Inventory Charge counter and
-the selected-item InfoPanel keep their native art, geometry and drawing. The
-runtime hydrates each widget from `aScrDisp` when the mode opens, validates the
-named action (`pickup_weapons`, `pickup_items`, `toggle_inventory`) through
-Lua, and then lets the original `KeyQuant` press/smooth event run, exactly like
-the escave chrome. Matrix drag/drop, item use and the shop list remain ActInt's
-native behaviour. The shared `actIntDispatcher::EventQuant` now dispatches
-every queued event; the layout does not need a private mode transition.
+`scripts/ui/screens/inventory.lua`. The layout owns the two pickup toggles, the
+inventory-mode button, the mech matrix, its Inventory Charge counter and the
+selected-item InfoPanel surfaces with their 800×600 geometry; ActInt keeps
+drawing the native widgets. The runtime validates the named action
+(`pickup_weapons`, `pickup_items`, `toggle_inventory`) through Lua, then lets
+the original `KeyQuant` press/smooth event run, exactly like the escave chrome.
+Matrix drag/drop, item use and the shop list remain ActInt's native behaviour.
+The shared `actIntDispatcher::EventQuant` now dispatches every queued event; the
+layout does not need a private mode transition.
 
 The escave dialog overlay is `scripts/ui/layouts/dialog_actint.lua` plus
 `scripts/ui/screens/dialog_actint.lua`. It owns the phrase and answer surfaces;
@@ -537,10 +534,10 @@ dispatch remains.
   objects with `BuildAcsScreen`, so the pause `.uib` screens are no longer read.
   This covers both the 800x600 escave overlay (`ACS_PAUSE_SCREEN2`) and the
   640x480 in-game pause (`ACS_PAUSE_SCREEN1`). The in-game inventory uses
-  `ui/layouts/inventory` + `StartInventory`/`QuantInventory`: the layout
-  hydrates the native ActInt pickup/inventory buttons, matrix, counter,
-  InfoPanel and IBS background, validates pickup/toggle actions through Lua and
-  forwards the click to the original `KeyQuant` event. The shop ActInt overlay
+  `ui/layouts/inventory` + `StartInventory`/`QuantInventory`: the layout owns
+  the pickup/inventory buttons, matrix, counter, InfoPanel and IBS surfaces,
+  validates pickup/toggle actions through Lua and forwards the click to the
+  original `KeyQuant` event. The shop ActInt overlay
   uses `ui/layouts/shop_actint` + `StartShopActInt`/`QuantShopActInt`: the
   layout owns the matrix/menu/panel/AVI surfaces, C++ checks the native shop
   mode, while ActInt keeps drawing them and running selection, AVI playback and

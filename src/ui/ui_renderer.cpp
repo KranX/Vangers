@@ -820,16 +820,6 @@ aButton *FindActIntButton(int id) {
 	return scan(aScrDisp->infButtons);
 }
 
-invMatrix *FindActIntMatrix(int type) {
-	if (aScrDisp == nullptr) {
-		return nullptr;
-	}
-	if (invMatrix *matrix = aScrDisp->get_matrix(type)) {
-		return matrix;
-	}
-	return aScrDisp->get_imatrix(type);
-}
-
 aIndData *FindActIntIndicator(int id) {
 	return aScrDisp != nullptr ? aScrDisp->get_ind(id) : nullptr;
 }
@@ -880,13 +870,12 @@ bool LayoutUiRenderer::StartInventory(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateInventoryWidgets(error)) {
+	if (aScrDisp->curMode != AS_INV_MODE) {
+		if (error != nullptr) {
+			*error = "ActInt inventory mode is not active";
+		}
 		engine_ = nullptr;
 		screen_ = script::UiScreenModel{};
-		inventory_buttons_.clear();
-		inventory_matrices_.clear();
-		inventory_counters_.clear();
-		inventory_panels_.clear();
 		return false;
 	}
 	inventory_mode_ = true;
@@ -894,102 +883,15 @@ bool LayoutUiRenderer::StartInventory(std::string *error) {
 	return true;
 }
 
-bool LayoutUiRenderer::HydrateInventoryWidgets(std::string *error) {
-	bool has_button = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_actint") {
-			continue;
-		}
-		if (widget.legacy_actint_button != 0) {
-			aButton *button = FindActIntButton(widget.legacy_actint_button);
-			if (button == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt button not found: " +
-						std::to_string(widget.legacy_actint_button);
-				}
-				return false;
-			}
-			widget.x = button->PosX;
-			widget.y = button->PosY;
-			widget.w = button->SizeX;
-			widget.h = button->SizeY;
-			inventory_buttons_[widget.id] = button;
-			has_button = true;
-		}
-		if (widget.legacy_actint_matrix != 0) {
-			invMatrix *matrix =
-				FindActIntMatrix(widget.legacy_actint_matrix);
-			if (matrix == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt matrix not found: " +
-						std::to_string(widget.legacy_actint_matrix);
-				}
-				return false;
-			}
-			widget.x = matrix->ScreenX;
-			widget.y = matrix->ScreenY;
-			widget.w = matrix->ScreenSizeX;
-			widget.h = matrix->ScreenSizeY;
-			inventory_matrices_[widget.id] = matrix;
-		}
-		if (widget.legacy_actint_counter != 0) {
-			CounterPanel *counter =
-				FindActIntCounter(widget.legacy_actint_counter);
-			if (counter == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt counter not found: " +
-						std::to_string(widget.legacy_actint_counter);
-				}
-				return false;
-			}
-			widget.x = counter->PosX;
-			widget.y = counter->PosY;
-			widget.w = counter->SizeX;
-			widget.h = counter->SizeY;
-			inventory_counters_[widget.id] = counter;
-		}
-		if (widget.legacy_actint_info_panel != 0) {
-			InfoPanel *panel = aScrDisp->iP;
-			if (panel == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt inventory InfoPanel is not ready";
-				}
-				return false;
-			}
-			widget.x = panel->PosX;
-			widget.y = panel->PosY;
-			widget.w = panel->SizeX;
-			widget.h = panel->SizeY;
-			inventory_panels_[widget.id] = panel;
-		}
-		if (widget.legacy_actint_ibs != 0 &&
-			aScrDisp->get_ibs(widget.legacy_actint_ibs) == nullptr) {
-			if (error != nullptr) {
-				*error = "ActInt IBS background not found: " +
-					std::to_string(widget.legacy_actint_ibs);
-			}
-			return false;
-		}
-	}
-	if (!has_button) {
-		if (error != nullptr) {
-			*error = "inventory layout has no ActInt buttons";
-		}
-		return false;
-	}
-	return true;
-}
-
 bool LayoutUiRenderer::HandleInventoryClick(int x, int y) {
 	for (auto widget = screen_.widgets.rbegin();
 		 widget != screen_.widgets.rend();
 		 ++widget) {
-		if (widget->kind != "legacy_actint" || widget->action.empty()) {
+		if (widget->kind != "panel" || widget->action.empty()) {
 			continue;
 		}
-		const auto button = inventory_buttons_.find(widget->id);
-		if (button == inventory_buttons_.end() || button->second == nullptr ||
-			!button->second->check_xy(x, y)) {
+		if (x < widget->x || y < widget->y ||
+			x >= widget->x + widget->w || y >= widget->y + widget->h) {
 			continue;
 		}
 		// The layout validates the named action; KeyQuant still runs the
@@ -1025,13 +927,9 @@ void LayoutUiRenderer::InventoryActivateForTest(std::string_view id) {
 		if (!widget.action.empty()) {
 			ActivateAction(widget.action, script::UiActionPayload{}, false);
 		}
-		const auto button = inventory_buttons_.find(widget.id);
-		if (button != inventory_buttons_.end() && button->second != nullptr) {
-			const aButton *native = button->second;
-			iMouseX = native->PosX + native->SizeX / 2;
-			iMouseY = native->PosY + native->SizeY / 2;
-			aScrDisp->flags |= aMS_LEFT_PRESS;
-		}
+		iMouseX = widget.x + widget.w / 2;
+		iMouseY = widget.y + widget.h / 2;
+		aScrDisp->flags |= aMS_LEFT_PRESS;
 		return;
 	}
 }
@@ -1925,10 +1823,6 @@ void LayoutUiRenderer::Stop() {
 	pause_active_scroller_ = 0;
 	pause_command_.clear();
 	inventory_mode_ = false;
-	inventory_buttons_.clear();
-	inventory_matrices_.clear();
-	inventory_counters_.clear();
-	inventory_panels_.clear();
 	shop_actint_mode_ = false;
 	dialog_actint_mode_ = false;
 	world_message_mode_ = false;

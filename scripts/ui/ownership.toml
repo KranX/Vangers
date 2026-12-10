@@ -195,9 +195,9 @@ legacy_resources = []
 
 [[screens]]
 id = "inventory"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/inventory"
-legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "parameters"

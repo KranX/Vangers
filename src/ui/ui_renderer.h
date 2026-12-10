@@ -167,7 +167,6 @@ class LayoutUiRenderer {
 
 	bool LoadScreen(std::string_view name, std::string *error);
 	bool HydrateEscaveWidgets(std::string *error);
-	bool HydrateInventoryWidgets(std::string *error);
 	bool HandleInventoryClick(int x, int y);
 	bool HydrateHudWidgets(std::string *error);
 	bool HydrateResultsWidgets(std::string *error);
@@ -278,10 +277,6 @@ class LayoutUiRenderer {
 	std::string save_command_;
 	int save_caret_timer_ = 0;
 	bool inventory_mode_ = false;
-	std::map<std::string, aButton *> inventory_buttons_;
-	std::map<std::string, invMatrix *> inventory_matrices_;
-	std::map<std::string, CounterPanel *> inventory_counters_;
-	std::map<std::string, InfoPanel *> inventory_panels_;
 	bool shop_actint_mode_ = false;
 	bool dialog_actint_mode_ = false;
 	bool world_message_mode_ = false;
