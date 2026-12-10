@@ -437,6 +437,105 @@ int main() {
 	}
 	Check(SelectUiLanguage(engine, "en", &error), "restore English after server", error);
 
+	UiScreenModel server_search;
+	Check(
+		StartUiScreen(engine, "server_search", &server_search, &error), "start server search", error
+	);
+	Check(server_search.width == 1600 && server_search.height == 600, "server search resolution");
+	Check(server_search.widgets.size() == 9, "server search widget count");
+	const auto *search_back = Find(server_search, "back");
+	if (search_back != nullptr) {
+		Check(search_back->x == 840 && search_back->y == 20, "server search back EN geometry");
+	}
+	const auto *search_list4 = Find(server_search, "list4");
+	if (search_list4 != nullptr) {
+		Check(search_list4->x == 800 && search_list4->y == 300, "server search list4 geometry");
+	}
+	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for server search", error);
+	UiScreenModel server_search_ru;
+	Check(
+		StartUiScreen(engine, "server_search", &server_search_ru, &error),
+		"start Russian server search",
+		error
+	);
+	const auto *search_back_ru = Find(server_search_ru, "back");
+	if (search_back_ru != nullptr) {
+		Check(
+			search_back_ru->x == 1120 && search_back_ru->y == 450, "server search back RU geometry"
+		);
+	}
+	Check(SelectUiLanguage(engine, "en", &error), "restore English after server search", error);
+
+	UiScreenModel server_info;
+	Check(StartUiScreen(engine, "server_info", &server_info, &error), "start server info", error);
+	Check(server_info.widgets.size() == 7, "server info widget count");
+	const auto *info_chat = Find(server_info, "chat");
+	if (info_chat != nullptr) {
+		Check(
+			info_chat->x == 840 && info_chat->y == 358 && info_chat->w == 220,
+			"server info chat geometry"
+		);
+	}
+	const auto *info_start = Find(server_info, "start_game");
+	if (info_start != nullptr) {
+		Check(info_start->x == 1340 && info_start->w == 260, "server info start geometry");
+	}
+	const auto *info_back = Find(server_info, "back");
+	if (info_back != nullptr) {
+		Check(info_back->y == 454, "server info back geometry");
+	}
+
+	UiScreenModel server_searching;
+	Check(
+		StartUiScreen(engine, "server_searching", &server_searching, &error),
+		"start server searching",
+		error
+	);
+	Check(server_searching.widgets.empty(), "server searching has no rows");
+
+	UiScreenModel server_game_params;
+	Check(
+		StartUiScreen(engine, "server_game_params", &server_game_params, &error),
+		"start server game params",
+		error
+	);
+	Check(server_game_params.widgets.size() == 10, "server game params widget count");
+	const auto *param3 = Find(server_game_params, "param3");
+	if (param3 != nullptr) {
+		Check(param3->x == 800 && param3->y == 200, "server game params row geometry");
+	}
+	const auto *params_cancel = Find(server_game_params, "cancel");
+	if (params_cancel != nullptr) {
+		Check(
+			params_cancel->x == 1110 && params_cancel->y == 410,
+			"server game params cancel geometry"
+		);
+	}
+
+	UiScreenModel server_host;
+	Check(StartUiScreen(engine, "server_host", &server_host, &error), "start server host", error);
+	Check(server_host.widgets.size() == 4, "server host widget count");
+	const auto *host_ok = Find(server_host, "ok");
+	if (host_ok != nullptr) {
+		Check(host_ok->x == 140 && host_ok->y == 400, "server host ok geometry");
+	}
+	const auto *host_back = Find(server_host, "back");
+	if (host_back != nullptr) {
+		Check(host_back->x == 340 && host_back->w == 220, "server host back geometry");
+	}
+
+	UiScreenModel server_port;
+	Check(StartUiScreen(engine, "server_port", &server_port, &error), "start server port", error);
+	Check(server_port.widgets.size() == 3, "server port widget count");
+	const auto *port = Find(server_port, "port");
+	if (port != nullptr) {
+		Check(port->y == 189, "server port input geometry");
+	}
+	const auto *port_default = Find(server_port, "default");
+	if (port_default != nullptr) {
+		Check(port_default->x == 40 && port_default->y == 290, "server port default geometry");
+	}
+
 	UiScreenModel pause;
 	Check(LoadUiScreen(engine, "pause", &pause, &error), "load pause", error);
 	Check(pause.width == 800 && pause.height == 600, "pause resolution");

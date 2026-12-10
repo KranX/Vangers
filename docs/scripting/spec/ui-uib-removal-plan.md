@@ -59,11 +59,13 @@ Screens already driven by layouts (native widgets still draw or run events):
 - world message;
 - surface HUD;
 - multiplayer results;
-- parameters panel.
+- parameters panel;
+- server search/create/config/info/chat flow (search, iSearch, create,
+  configuration, failed/config-failed, server config/info, chat, select game,
+  game parameters, Hall of Fame, INet host and port).
 
 Remaining native-only screens:
 
-- Server search/create/config/info/chat flow (`server_flow`);
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
 - main-menu global decorations (logo, bug objects);
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
@@ -76,6 +78,18 @@ actions. The multiplayer entry page uses the same pattern in
 Join/Create/Port/Main Menu events, while the layout owns the invisible row hit
 boxes and named actions. The join-server page uses `ui/layouts/server` for its
 Back/LAN/Internet rows, with the localized Back geometry in `x_ru`/`y_ru`.
+The rest of the network flow uses one row map per native page:
+`server_create`, `server_search`, `server_isearch`, `server_searching`,
+`server_player`, `server_failed`, `server_register`, `server_config_failed`,
+`server_info`, `server_chat`, `server_select_game`, `server_hall_of_fame`,
+`server_game_params`, `server_host` and `server_port`. The native iScreen keeps
+drawing the pages and running the list/input/trigger/back/network events; the
+layouts own the source rows, the language-specific Back/OK positions and the
+named actions, and forward the click. `MainMenuRTO` drives them through the
+`NativeMapPage` table. The compiled iScreen container is therefore
+`runtime`-owned (`iscreen_runtime`) rather than a user-facing `server_flow`
+screen.
+
 The ActInt tutorial prompt texts are no longer screen content: they
 resolve from `ui/panels/tutorial_prompts` and the shared catalog when scripting
 is on, with the compiled strings kept only as the scripting-off fallback. The

@@ -285,8 +285,8 @@ It is the 800-offset iscreen, so the hit boxes keep absolute canvas coordinates
 and the renderer preserves `iScreenOffs = 800` while the layout is active. The
 native page still draws Join/Create/Port/Main Menu and runs the original row,
 press and screen-transition events; the layout names the four actions and
-forwards the click. `TickLanLayoutUI` starts it after the page slide and stops
-it when another screen becomes current.
+forwards the click. `TickNativeMapLayoutUIs` starts it after the page slide and
+stops it when another screen becomes current.
 
 The join-server page ("Server screen") maps its Back/LAN/Internet rows through
 `scripts/ui/layouts/server.lua`. It is the offset-0 page; the Back option has
@@ -294,10 +294,21 @@ different source positions in the English and localized builds, so the layout
 keeps the English `20,20` as its base and declares `x_ru = 330, y_ru = 393`.
 The native page still runs the server-list search and INet-host transitions.
 
-The server search/create/config/info/chat flow (`server_flow`) and the network
-work itself stay out of scope until a canonical network fixture exists. The
-per-player results pages have layouts
-(`results_chrome`/`results_detail`), but their end-to-end behavior is verified
+The rest of the network flow uses the same native row-map pattern, one layout
+per page or page family: `server_create` (create), `server_search` and
+`server_isearch` (LAN/Internet lists), `server_searching` (empty map; the
+native ESC cancel lives in C++), `server_player` (both configuration pages),
+`server_failed`, `server_register` (host configuration), `server_config_failed`,
+`server_info`, `server_chat`, `server_select_game` (Select Game and
+Select Game2), `server_hall_of_fame`, `server_game_params` (all five parameter
+variants share the `80 + 40*n` rows), `server_host` and `server_port`. The
+native pages keep drawing and running the list, input, trigger, back and
+network events; the layouts own the source rows, the language-specific
+Back/OK positions and the named actions. `MainMenuRTO` walks a `NativeMapPage`
+table that maps each native screen name to its layout, and forwards only clicks
+that hit a mapped row. The compiled iScreen container is therefore a
+`runtime` record (`iscreen_runtime`); no user-facing screen is native-only.
+The network work itself and the per-player results pages are still verified
 only when a canonical network fixture exists. The headless `results` model is
 not a single-player screen: the single-player ending still uses the legacy
 game-over text sequence.
@@ -571,8 +582,9 @@ dispatch remains.
 - Only the main menu, options, graphics, sound, controls, credits, intro,
   save-slot list, the escave pause overlay, the in-game inventory overlay, the
   escave shop ActInt overlay, the escave dialog overlay, the in-game world
-  message, the surface HUD and the multiplayer main/detail results pages
-  consume live layouts. The pause screens use `ui/layouts/pause` and
+  message, the surface HUD, the multiplayer main/detail results pages and the
+  server search/create/config/info/chat flow consume live layouts. The pause
+  screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,
   scrollers, fonts, palette colors, EN/RU geometry) and C++ builds the native

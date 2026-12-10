@@ -1,0 +1,377 @@
+-- Server setup flow ("server_flow"): search/create/config/info/chat pages.
+-- The native iscreen keeps drawing the page and running the original
+-- list/input/trigger/back/network events; every layout maps the source rows as
+-- invisible hit boxes and names the action before the click is forwarded.
+vangers.require("data/toml")
+vangers.require("ui/layout")
+vangers.require("ui/screen")
+
+local screens = {
+	server_create = "server_create",
+	server_search = "server_search",
+	server_isearch = "server_isearch",
+	server_searching = "server_searching",
+	server_player = "server_player",
+	server_failed = "server_failed",
+	server_register = "server_register",
+	server_config_failed = "server_config_failed",
+	server_info = "server_info",
+	server_chat = "server_chat",
+	server_select_game = "server_select_game",
+	server_hall_of_fame = "server_hall_of_fame",
+	server_game_params = "server_game_params",
+	server_host = "server_host",
+	server_port = "server_port",
+}
+
+local definitions = {}
+for id, module in pairs(screens) do
+	definitions[id] = vangers.require("ui/screens/" .. module)
+end
+
+local function allowed_actions(id)
+	local set = {}
+	for action in pairs(definitions[id].actions) do
+		set[action] = true
+	end
+	return set
+end
+
+local function load(id)
+	return assert(
+		vangers.ui.layout.load("ui/layouts/" .. id, allowed_actions(id)),
+		id .. " layout must load"
+	)
+end
+
+local function check_widget(widget, expected)
+	expect_equal(widget.id, expected.id)
+	expect_equal(widget.kind, "hitbox")
+	expect_equal(widget.action, expected.action or expected.id)
+	expect_equal(widget.x, expected.x or 0)
+	expect_equal(widget.y, expected.y)
+	expect_equal(widget.w, expected.w or 800)
+	expect_equal(widget.h, expected.h or 32)
+	expect_true(widget.focusable == false, widget.id .. " is not focusable")
+end
+
+local function check_actions(id, actions)
+	for _, action in ipairs(actions) do
+		local fields, error_message = vangers.ui.screen.validate(
+			definitions[id], action, {}
+		)
+		expect_true(fields ~= nil, action .. ": " .. tostring(error_message))
+	end
+	local fields = vangers.ui.screen.validate(definitions[id], "unknown", {})
+	expect_nil(fields)
+end
+
+local function check_focus(id)
+	expect_equal(#vangers.ui.layout.focus_order(load(id)), 0)
+end
+
+test("server_create maps the Back option", function()
+	local model = load("server_create")
+	expect_equal(model.name, "server_create")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 1)
+	check_widget(model.widgets[1], { id = "back", x = 20, y = 20, w = 300 })
+	expect_equal(vangers.ui.layout.hit_test(model, 40, 30).id, "back")
+	expect_nil(vangers.ui.layout.hit_test(model, 400, 30))
+	check_actions("server_create", { "back" })
+	check_focus("server_create")
+end)
+
+test("server_search maps the LAN list and controls", function()
+	local model = load("server_search")
+	expect_equal(model.name, "server_search")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 9)
+
+	local back = model.widgets[1]
+	check_widget(back, { id = "back", x = 840, y = 20, w = 300 })
+	expect_equal(back.x_ru, 1120)
+	expect_equal(back.y_ru, 450)
+
+	for index = 0, 4 do
+		check_widget(model.widgets[2 + index], {
+			id = "list" .. index,
+			x = 800,
+			y = 100 + 50 * index,
+			w = 800,
+		})
+	end
+	check_widget(model.widgets[7], { id = "up", x = 800, y = 400, w = 250 })
+	check_widget(model.widgets[8], { id = "update", x = 1050, y = 400, w = 300 })
+	check_widget(model.widgets[9], { id = "down", x = 1350, y = 400, w = 250 })
+
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 30).id, "back")
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 110).id, "list0")
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 310).id, "list4")
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 410).id, "up")
+	expect_equal(vangers.ui.layout.hit_test(model, 1100, 410).id, "update")
+	expect_equal(vangers.ui.layout.hit_test(model, 1500, 410).id, "down")
+	-- The page is the 800-offset iscreen, so local screen x alone must not hit.
+	expect_nil(vangers.ui.layout.hit_test(model, 40, 30))
+
+	check_actions("server_search", {
+		"back",
+		"list0",
+		"list1",
+		"list2",
+		"list3",
+		"list4",
+		"up",
+		"update",
+		"down",
+	})
+	check_focus("server_search")
+end)
+
+test("server_isearch maps the Internet list and controls", function()
+	local model = load("server_isearch")
+	expect_equal(model.name, "server_isearch")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 9)
+	check_widget(model.widgets[1], { id = "back", x = 1144, y = 451, w = 200 })
+	for index = 0, 4 do
+		check_widget(model.widgets[2 + index], {
+			id = "list" .. index,
+			x = 800,
+			y = 100 + 50 * index,
+			w = 800,
+		})
+	end
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 460).id, "back")
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 210).id, "list2")
+	expect_equal(vangers.ui.layout.hit_test(model, 1100, 410).id, "update")
+	check_actions("server_isearch", {
+		"back",
+		"list0",
+		"list1",
+		"list2",
+		"list3",
+		"list4",
+		"up",
+		"update",
+		"down",
+	})
+	check_focus("server_isearch")
+end)
+
+test("server_searching has no interactive rows", function()
+	local model = load("server_searching")
+	expect_equal(model.name, "server_searching")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 0)
+	expect_nil(vangers.ui.layout.hit_test(model, 400, 300))
+	check_actions("server_searching", {})
+	check_focus("server_searching")
+end)
+
+test("server_player maps the player settings rows", function()
+	local model = load("server_player")
+	expect_equal(model.name, "server_player")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 3)
+	check_widget(model.widgets[1], { id = "player_name", y = 150, action = "edit_name" })
+	check_widget(model.widgets[2], { id = "color", y = 230 })
+	check_widget(model.widgets[3], { id = "back", y = 400 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 160).id, "player_name")
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 240).id, "color")
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 410).id, "back")
+	check_actions("server_player", { "back", "edit_name", "color" })
+	check_focus("server_player")
+end)
+
+test("server_failed maps the OK row", function()
+	local model = load("server_failed")
+	expect_equal(#model.widgets, 1)
+	check_widget(model.widgets[1], { id = "back", y = 260 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 270).id, "back")
+	check_actions("server_failed", { "back" })
+	check_focus("server_failed")
+end)
+
+test("server_register maps the host configuration rows", function()
+	local model = load("server_register")
+	expect_equal(model.name, "server_register")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 4)
+	check_widget(model.widgets[1], { id = "server_name", x = 800, y = 118, action = "edit_name" })
+	check_widget(model.widgets[2], { id = "game", x = 800, y = 214 })
+	check_widget(model.widgets[3], { id = "ok", x = 800, y = 310 })
+	check_widget(model.widgets[4], { id = "back", x = 800, y = 358 })
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 130).id, "server_name")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 230).id, "game")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 320).id, "ok")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 370).id, "back")
+	expect_nil(vangers.ui.layout.hit_test(model, 400, 130))
+	check_actions("server_register", { "back", "edit_name", "game", "ok" })
+	check_focus("server_register")
+end)
+
+test("server_config_failed maps the Back row", function()
+	local model = load("server_config_failed")
+	expect_equal(#model.widgets, 1)
+	check_widget(model.widgets[1], { id = "back", y = 380 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 390).id, "back")
+	check_actions("server_config_failed", { "back" })
+	check_focus("server_config_failed")
+end)
+
+test("server_info maps the server info rows", function()
+	local model = load("server_info")
+	expect_equal(model.name, "server_info")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 7)
+	check_widget(model.widgets[1], { id = "game_name", x = 800, y = 214, action = "game" })
+	check_widget(model.widgets[2], { id = "hall_of_fame", x = 800, y = 310 })
+	check_widget(model.widgets[3], { id = "chat", x = 840, y = 358, w = 220 })
+	check_widget(model.widgets[4], { id = "player", x = 1060, y = 358, w = 280 })
+	check_widget(model.widgets[5], { id = "start_game", x = 1340, y = 358, w = 260 })
+	check_widget(model.widgets[6], { id = "game_info", x = 800, y = 406 })
+	check_widget(model.widgets[7], { id = "back", x = 800, y = 454 })
+	expect_equal(vangers.ui.layout.hit_test(model, 900, 370).id, "chat")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 370).id, "player")
+	expect_equal(vangers.ui.layout.hit_test(model, 1500, 370).id, "start_game")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 420).id, "game_info")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 460).id, "back")
+	check_actions("server_info", {
+		"back",
+		"game",
+		"hall_of_fame",
+		"chat",
+		"start_game",
+		"player",
+		"game_info",
+	})
+	check_focus("server_info")
+end)
+
+test("server_chat maps the chat options", function()
+	local model = load("server_chat")
+	expect_equal(model.name, "server_chat")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 2)
+	check_widget(model.widgets[1], { id = "server_info", x = 20, y = 540, w = 300, action = "back" })
+	check_widget(model.widgets[2], { id = "start_game", x = 360, y = 540, w = 300 })
+	expect_equal(vangers.ui.layout.hit_test(model, 100, 550).id, "server_info")
+	expect_equal(vangers.ui.layout.hit_test(model, 500, 550).id, "start_game")
+	check_actions("server_chat", { "back", "start_game" })
+	check_focus("server_chat")
+end)
+
+test("server_select_game maps the game rows and Back", function()
+	local model = load("server_select_game")
+	expect_equal(model.name, "server_select_game")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 4)
+	local back = model.widgets[1]
+	check_widget(back, { id = "back", x = 20, y = 20, w = 300 })
+	expect_equal(back.x_ru, 330)
+	expect_equal(back.y_ru, 411)
+	check_widget(model.widgets[2], { id = "van_war", y = 170 })
+	check_widget(model.widgets[3], { id = "mechosoma", y = 220 })
+	check_widget(model.widgets[4], { id = "passembloss", y = 270 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 180).id, "van_war")
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 230).id, "mechosoma")
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 280).id, "passembloss")
+	check_actions("server_select_game", { "back", "van_war", "mechosoma", "passembloss" })
+	check_focus("server_select_game")
+end)
+
+test("server_hall_of_fame maps the game rows and Back", function()
+	local model = load("server_hall_of_fame")
+	expect_equal(model.name, "server_hall_of_fame")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 4)
+	check_widget(model.widgets[1], { id = "van_war", x = 800, y = 170 })
+	check_widget(model.widgets[2], { id = "mechosoma", x = 800, y = 220 })
+	check_widget(model.widgets[3], { id = "passembloss", x = 800, y = 270 })
+	check_widget(model.widgets[4], { id = "back", x = 1180, y = 539, w = 160 })
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 280).id, "passembloss")
+	expect_equal(vangers.ui.layout.hit_test(model, 1260, 550).id, "back")
+	expect_nil(vangers.ui.layout.hit_test(model, 400, 280))
+	check_actions("server_hall_of_fame", { "back", "van_war", "mechosoma", "passembloss" })
+	check_focus("server_hall_of_fame")
+end)
+
+test("server_game_params maps the shared parameter rows", function()
+	local model = load("server_game_params")
+	expect_equal(model.name, "server_game_params")
+	expect_equal(model.width, 1600)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 10)
+	for index = 0, 7 do
+		check_widget(model.widgets[1 + index], {
+			id = "param" .. index,
+			x = 800,
+			y = 80 + 40 * index,
+			w = 800,
+		})
+	end
+	check_widget(model.widgets[9], { id = "ok", x = 940, y = 410, w = 170 })
+	check_widget(model.widgets[10], { id = "cancel", x = 1110, y = 410, w = 280 })
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 210).id, "param3")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 370).id, "param7")
+	expect_equal(vangers.ui.layout.hit_test(model, 1050, 420).id, "ok")
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 420).id, "cancel")
+	expect_nil(vangers.ui.layout.hit_test(model, 400, 210))
+	check_actions("server_game_params", {
+		"ok",
+		"cancel",
+		"param0",
+		"param1",
+		"param2",
+		"param3",
+		"param4",
+		"param5",
+		"param6",
+		"param7",
+	})
+	check_focus("server_game_params")
+end)
+
+test("server_host maps the host setup rows", function()
+	local model = load("server_host")
+	expect_equal(model.name, "server_host")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 4)
+	check_widget(model.widgets[1], { id = "host_name", y = 150, action = "edit_host" })
+	check_widget(model.widgets[2], { id = "proxy", y = 250 })
+	check_widget(model.widgets[3], { id = "ok", x = 140, y = 400, w = 200 })
+	check_widget(model.widgets[4], { id = "back", x = 340, y = 400, w = 220 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 260).id, "proxy")
+	expect_equal(vangers.ui.layout.hit_test(model, 250, 410).id, "ok")
+	expect_equal(vangers.ui.layout.hit_test(model, 450, 410).id, "back")
+	check_actions("server_host", { "back", "edit_host", "proxy", "ok" })
+	check_focus("server_host")
+end)
+
+test("server_port maps the port setup rows", function()
+	local model = load("server_port")
+	expect_equal(model.name, "server_port")
+	expect_equal(model.width, 800)
+	expect_equal(model.height, 600)
+	expect_equal(#model.widgets, 3)
+	check_widget(model.widgets[1], { id = "port", y = 189, action = "edit_port" })
+	check_widget(model.widgets[2], { id = "default", x = 40, y = 290, w = 260 })
+	check_widget(model.widgets[3], { id = "back", x = 380, y = 290, w = 340 })
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 200).id, "port")
+	expect_equal(vangers.ui.layout.hit_test(model, 150, 300).id, "default")
+	expect_equal(vangers.ui.layout.hit_test(model, 500, 300).id, "back")
+	check_actions("server_port", { "back", "edit_port", "default" })
+	check_focus("server_port")
+end)

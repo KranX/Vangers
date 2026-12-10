@@ -46,20 +46,20 @@ A significant part of the UI is already layout-driven:
 - `scripts/ui/state.lua` and `scripts/ui/flow.lua` define transitions;
 - `scripts/ui/renderer.lua` loads layouts and drives the screen stack.
 
-Many of those layouts still use `legacy_*` widgets to bind native iScreen,
-ActInt or ACS objects. The old `.uib` file still supplies the native object,
-its drawing and part of its behaviour.
+None of those layouts uses `legacy_*` widgets any more. The old `.uib` file
+still supplies the native object, its drawing and part of its behaviour for the
+remaining native-only chrome.
 
 Current inventory (2026-12-10):
 
-- 47 layout files in `scripts/ui/layouts`;
-- 46 action modules in `scripts/ui/screens`;
+- 62 layout files in `scripts/ui/layouts`;
+- 61 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- all 47 layouts have no `legacy_*` bindings;
+- all 62 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
 - 0 `legacy_*` occurrences;
-- 1 legacy screen (`server_flow`) and 1 runtime screen (`tutorial`) in the
-  ownership registry.
+- 0 legacy screens and 2 runtime records (`iscreen_runtime`, `tutorial`) in
+  the ownership registry.
 
 The escave chrome and shop chrome are layout-owned through explicit
 `[[widgets.variants]]`: each of the 17 buttons carries its l0..l6 geometry,
@@ -104,13 +104,12 @@ so the compiled `acs_low*.uib` container and the `acs_runtime` ownership record
 are gone.
 
 Fully layout-owned today include main menu, options, graphics, sound,
-controls, credits, intro, load menu, identification, lan, server, escave,
-dialog, shop, parameters, settings, quests, results, both pause screens and the
-three save screens.
+controls, credits, intro, load menu, identification, lan, server, the complete
+server search/create/config/info/chat flow, escave, dialog, shop, parameters,
+settings, quests, results, both pause screens and the three save screens.
 
-Screens that still have no layout (legacy or native-only) include the
-`server_flow` search/create/config/info/chat pages, `fncMenu` chrome and the
-main menu decorations. The ActInt tutorial prompt texts
+Screens that still have no layout (native-only) include the `fncMenu` chrome
+and the main menu decorations. The ActInt tutorial prompt texts
 are already source-first through `ui/panels/tutorial_prompts` + the shared
 catalog; the compiled ActInt container remains runtime-owned for the other
 native overlays. These screens get new layout files; they must not get a second
@@ -176,7 +175,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`0` legacy bindings, `0` transitional screens, `1` legacy screen).
+  (`0` legacy bindings, `0` transitional screens, `0` legacy screens).
 - Done: the ActInt tutorial prompt texts come from
   `ui/panels/tutorial_prompts` and the shared text catalog when scripting is
   on; the compiled ActInt strings stay as the scripting-off fallback and the
@@ -368,11 +367,18 @@ legacy_resource = ""
 status = "migrated"
 
 [[screens]]
-id = "server_flow"
-owner = "legacy"
+id = "server_info"
+owner = "layout"
+layout = "ui/layouts/server_info"
+legacy_resource = ""
+status = "migrated"
+
+[[screens]]
+id = "iscreen_runtime"
+owner = "runtime"
 layout = ""
 legacy_resource = "iscreen_en"
-status = "pending"
+status = "runtime"
 ```
 
 Rules enforced by tests:
@@ -478,9 +484,10 @@ Examples:
 
 1. ACS pause/save (smallest, already has live pause goldens).
 2. iScreen main menu, options, graphics, sound, controls.
-3. iScreen server flow; the identification, multiplayer entry and join-server
-   pages are already mapped through `ui/layouts/identification`,
-   `ui/layouts/lan` and `ui/layouts/server`.
+3. iScreen server flow; the search/create/config/info/chat pages are mapped
+   through `ui/layouts/server_*`, and the identification, multiplayer entry
+   and join-server pages through `ui/layouts/identification`, `ui/layouts/lan`
+   and `ui/layouts/server`.
 4. ActInt parameters, HUD; the tutorial prompt texts are already migrated
    through `ui/panels/tutorial_prompts`.
 5. ActInt escave, shop, inventory, dialog.

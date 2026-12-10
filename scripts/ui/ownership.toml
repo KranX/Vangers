@@ -299,8 +299,101 @@ legacy_resources = []
 # iscreen objects. They keep the last legacy record until each page gets a
 # source-first map.
 [[screens]]
-id = "server_flow"
-owner = "legacy"
+id = "server_create"
+owner = "layout"
+layout = "ui/layouts/server_create"
+legacy_resources = []
+
+[[screens]]
+id = "server_search"
+owner = "layout"
+layout = "ui/layouts/server_search"
+legacy_resources = []
+
+[[screens]]
+id = "server_isearch"
+owner = "layout"
+layout = "ui/layouts/server_isearch"
+legacy_resources = []
+
+[[screens]]
+id = "server_searching"
+owner = "layout"
+layout = "ui/layouts/server_searching"
+legacy_resources = []
+
+[[screens]]
+id = "server_player"
+owner = "layout"
+layout = "ui/layouts/server_player"
+legacy_resources = []
+
+[[screens]]
+id = "server_failed"
+owner = "layout"
+layout = "ui/layouts/server_failed"
+legacy_resources = []
+
+[[screens]]
+id = "server_register"
+owner = "layout"
+layout = "ui/layouts/server_register"
+legacy_resources = []
+
+[[screens]]
+id = "server_config_failed"
+owner = "layout"
+layout = "ui/layouts/server_config_failed"
+legacy_resources = []
+
+[[screens]]
+id = "server_info"
+owner = "layout"
+layout = "ui/layouts/server_info"
+legacy_resources = []
+
+[[screens]]
+id = "server_chat"
+owner = "layout"
+layout = "ui/layouts/server_chat"
+legacy_resources = []
+
+[[screens]]
+id = "server_select_game"
+owner = "layout"
+layout = "ui/layouts/server_select_game"
+legacy_resources = []
+
+[[screens]]
+id = "server_hall_of_fame"
+owner = "layout"
+layout = "ui/layouts/server_hall_of_fame"
+legacy_resources = []
+
+[[screens]]
+id = "server_game_params"
+owner = "layout"
+layout = "ui/layouts/server_game_params"
+legacy_resources = []
+
+[[screens]]
+id = "server_host"
+owner = "layout"
+layout = "ui/layouts/server_host"
+legacy_resources = []
+
+[[screens]]
+id = "server_port"
+owner = "layout"
+layout = "ui/layouts/server_port"
+legacy_resources = []
+
+# The compiled iScreen container is still loaded by the native iscreen
+# subsystem for drawing the layout-mapped menu pages. It is no longer a
+# user-facing screen of its own.
+[[screens]]
+id = "iscreen_runtime"
+owner = "runtime"
 layout = ""
 legacy_resources = ["iscreen_en", "iscreen_ru"]
 
