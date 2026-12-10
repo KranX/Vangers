@@ -26,7 +26,10 @@ Verified file hashes:
 | `resource/actint/acs_low2.uib` | 18 906 | compiler output identical |
 
 These matches are pipeline sanity checks. The old scripts remain the source of
-truth; the `.uib` files are generated porting artifacts.
+truth; the `.uib` files are generated porting artifacts. The two
+`acs_low*.uib` hashes above record the now-removed pause/save containers;
+their parity is checked by `script_ui_acs_parity` against the layout TOML and
+the source IR.
 
 ## Source IR tool
 
