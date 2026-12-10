@@ -180,7 +180,11 @@ class LayoutUiRenderer {
 	bool HandleInventoryClick(int x, int y);
 	void LoadSliders();
 	void BuildLegacyWidgets();
+	bool EnsureMenuDecorations(std::string *error);
+	void MergeMenuDecorations();
+	const script::UiWidgetModel *DecorationAt(int x, int y) const;
 	void DrawGlobalObjects();
+	void DrawMenuDecorationImages();
 	void DrawLegacyImages();
 	void DrawLegacyText();
 	void StartLegacyAnimation(const script::UiWidgetModel &widget, bool smooth_only = false);
@@ -252,6 +256,10 @@ class LayoutUiRenderer {
 
 	script::ScriptEngine *engine_ = nullptr;
 	script::UiScreenModel screen_;
+	// The global menu Bug* objects, merged into every menu page as image
+	// widgets. Empty when the renderer is not on a menu screen.
+	std::vector<script::UiWidgetModel> menu_decorations_;
+	bool decorations_loaded_ = false;
 	std::vector<std::string> focus_order_;
 	std::string focused_;
 	int list_index_ = 0;

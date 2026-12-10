@@ -203,6 +203,9 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "max_value", &widget->max_value);
 	GetInteger(state, index, "control", &widget->control);
 	GetInteger(state, index, "control_slot", &widget->control_slot);
+	GetInteger(state, index, "obj_x", &widget->obj_x);
+	GetInteger(state, index, "obj_y", &widget->obj_y);
+	GetInteger(state, index, "shadow_size", &widget->shadow_size);
 	GetInteger(state, index, "space", &widget->space);
 	GetInteger(state, index, "bmp_level", &widget->bmp_level);
 	GetInteger(state, index, "page_lines", &widget->page_lines);

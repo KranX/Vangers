@@ -35,6 +35,15 @@ struct UiWidgetModel {
 	int y = 0;
 	int w = 0;
 	int h = 0;
+	// Optional native-object position for image widgets whose hit box differs
+	// from the source object position (the main-menu bugs auto-size to the left
+	// by their shadow, while the hit box keeps the full visual span).
+	int obj_x = -1;
+	int obj_y = -1;
+	// Native bitmap objects keep a shadow margin that expands the auto-sized
+	// hit box to the left; the menu Bug* objects use 15 instead of the iscreen
+	// default 20.
+	int shadow_size = -1;
 	int font = -1;
 	int terrain = -1;
 	int level = -1;

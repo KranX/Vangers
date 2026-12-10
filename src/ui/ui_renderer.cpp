@@ -481,6 +481,9 @@ bool LayoutUiRenderer::StartEscave(
 		engine_ = nullptr;
 		return false;
 	}
+	if (draw_global_objects) {
+		MergeMenuDecorations();
+	}
 	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
 	escave_offset_ = escave_screen_->ScreenOffs;
 	// Keep the page's world offset: the native screen objects and hit testing
@@ -1553,6 +1556,7 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		return false;
 	}
 	screen_ = std::move(screen);
+	MergeMenuDecorations();
 	// Lua catalogs are UTF-8; iscreen fonts and iStrLen work with the legacy
 	// single-byte CP866 encoding. Convert catalog labels once per screen load;
 	// slot names added below already come from CP866 save files.
@@ -1857,7 +1861,7 @@ void LayoutUiRenderer::PollInput() {
 	}
 	if ((iScrDisp->flags & MS_LEFT_PRESS) != 0) {
 		iScrDisp->flags &= ~MS_LEFT_PRESS;
-		if (screen_.name == "main_menu" &&
+		if (!decorations_loaded_ && screen_.name == "main_menu" &&
 			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
 			iScreenOffs = 0;
 			iMouseX = XGR_MouseObj.PosX;
@@ -1871,7 +1875,7 @@ void LayoutUiRenderer::PollInput() {
 	}
 	if ((iScrDisp->flags & MS_RIGHT_PRESS) != 0) {
 		iScrDisp->flags &= ~MS_RIGHT_PRESS;
-		if (screen_.name == "main_menu" &&
+		if (!decorations_loaded_ && screen_.name == "main_menu" &&
 			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
 			iScreenOffs = 0;
 			iMouseX = XGR_MouseObj.PosX;
@@ -2008,6 +2012,12 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	if (!press_id_.empty()) {
 		return;
 	}
+	if (const script::UiWidgetModel *decoration = DecorationAt(x, y)) {
+		// Global menu bugs answer either mouse button with the original
+		// smooth pulse; they sit above the page rows like the native objects.
+		StartLegacyAnimation(*decoration, screen_.name != "intro");
+		return;
+	}
 	const int logical_x = LogicalX(x);
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
@@ -2077,6 +2087,12 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 
 void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (!press_id_.empty()) {
+		return;
+	}
+	if (const script::UiWidgetModel *decoration = DecorationAt(x, y)) {
+		// The native global Bug* objects consumed the click before the page
+		// widgets; keep that priority and run the same scale/smooth pulse.
+		StartLegacyAnimation(*decoration);
 		return;
 	}
 	const int logical_x = LogicalX(x);
@@ -2467,6 +2483,62 @@ void LayoutUiRenderer::LoadSliders() {
 	}
 }
 
+bool LayoutUiRenderer::EnsureMenuDecorations(std::string *error) {
+	if (decorations_loaded_) {
+		return true;
+	}
+	if (engine_ == nullptr) {
+		if (error != nullptr) {
+			*error = "UI renderer has no script engine";
+		}
+		return false;
+	}
+	script::UiScreenModel decorations;
+	if (!script::LoadUiScreen(*engine_, "menu_decorations", &decorations, error)) {
+		return false;
+	}
+	menu_decorations_ = std::move(decorations.widgets);
+	decorations_loaded_ = true;
+	return true;
+}
+
+void LayoutUiRenderer::MergeMenuDecorations() {
+	std::string error;
+	if (!EnsureMenuDecorations(&error)) {
+		SetStatus("menu decorations: " + error);
+		return;
+	}
+	screen_.widgets.insert(
+		screen_.widgets.begin(), menu_decorations_.begin(), menu_decorations_.end()
+	);
+	if (screen_.name != "main_menu") {
+		// The native global objects are clickable only on the Main Screen; on
+		// subpages they are decorative and page rows keep the input. Keep the
+		// image objects drawing (BuildLegacyWidgets ignores `visible` for
+		// images) but hide the mixed-in widgets from hit testing.
+		for (std::size_t index = 0; index < menu_decorations_.size(); ++index) {
+			screen_.widgets[index].visible = false;
+		}
+	}
+}
+
+const script::UiWidgetModel *LayoutUiRenderer::DecorationAt(int x, int y) const {
+	if (!decorations_loaded_ || screen_.name != "main_menu") {
+		return nullptr;
+	}
+	const int logical_x = x + (escave_mode_ ? escave_offset_ : 0);
+	for (auto widget = menu_decorations_.rbegin(); widget != menu_decorations_.rend(); ++widget) {
+		if (!widget->visible) {
+			continue;
+		}
+		if (logical_x >= widget->x && y >= widget->y && logical_x < widget->x + widget->w &&
+			y < widget->y + widget->h) {
+			return &*widget;
+		}
+	}
+	return nullptr;
+}
+
 void LayoutUiRenderer::BuildLegacyWidgets() {
 	legacy_widgets_.clear();
 	if (engine_ == nullptr) {
@@ -2566,8 +2638,11 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 		state->action = widget.action;
 		auto object = std::make_unique<iScreenObject>();
 		object->ID = static_cast<short>(next_id++);
-		object->PosX = widget.x;
-		object->PosY = widget.y;
+		object->PosX = widget.obj_x >= 0 ? widget.obj_x : widget.x;
+		object->PosY = widget.obj_y >= 0 ? widget.obj_y : widget.y;
+		if (widget.shadow_size >= 0) {
+			object->ShadowSize = widget.shadow_size;
+		}
 		auto *element = new iBitmapElement;
 		element->terrainNum = widget.terrain;
 		element->bmp_null_level = widget.bmp_level >= 0 ? widget.bmp_level : HFONT_NULL_LEVEL;
@@ -2592,6 +2667,10 @@ void LayoutUiRenderer::DrawLegacyImages() {
 	}
 	for (auto &state : legacy_widgets_) {
 		if (!state->text && state->object != nullptr) {
+			if (decorations_loaded_ && state->id.rfind("Bug", 0) == 0) {
+				// Menu decorations draw as a bottom layer before the page text.
+				continue;
+			}
 			state->object->redraw();
 		}
 	}
@@ -2997,8 +3076,20 @@ void LayoutUiRenderer::RestoreBackground() {
 	}
 }
 
-void LayoutUiRenderer::DrawGlobalObjects() {
-	// Global objects (menu bugs/logos) belong to the legacy renderer, not to a
+void LayoutUiRenderer::DrawMenuDecorationImages() {
+	if (!decorations_loaded_) {
+		return;
+	}
+	for (const auto &state : legacy_widgets_) {
+		if (state->text || state->object == nullptr || state->id.rfind("Bug", 0) != 0) {
+			continue;
+		}
+		state->object->redraw();
+	}
+}
+
+void LayoutUiRenderer::DrawGlobalObjects() { // Global objects (menu bugs/logos) belong to the
+											 // legacy renderer, not to a
 	// screen definition. They are drawn over the restored map before the
 	// screen's own objects, matching iScreenDispatcher::redraw order.
 	if (iScrDisp == nullptr || iScrDisp->ObjHeap == nullptr) {
@@ -3006,7 +3097,11 @@ void LayoutUiRenderer::DrawGlobalObjects() {
 	}
 	iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
 	while (object != nullptr) {
-		object->redraw();
+		// The menu decorations are layout-owned now; don't draw the native
+		// copies over the image widgets.
+		if (!decorations_loaded_ || object->ID_ptr.rfind("Bug", 0) != 0) {
+			object->redraw();
+		}
 		object = (iScreenObject *)object->prev;
 	}
 }
@@ -3031,6 +3126,7 @@ void LayoutUiRenderer::Render() {
 	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
 
 	DrawGlobalObjects();
+	DrawMenuDecorationImages();
 
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (!widget.visible) {
@@ -3192,6 +3288,7 @@ void LayoutUiRenderer::RenderEscave() {
 		// Menu subpages still show the global bugs/logos. They are drawn
 		// before the page objects, matching the native dispatcher order.
 		DrawGlobalObjects();
+		DrawMenuDecorationImages();
 	}
 	escave_screen_->redraw(0);
 	// The layout bitmaps are the resting chrome. During a legacy button event
@@ -3330,7 +3427,7 @@ void LayoutUiRenderer::HoverForTest(int x, int y) {
 void LayoutUiRenderer::ClickForTest(int x, int y) {
 	const int window_x = WindowX(x);
 	const int window_y = WindowY(y);
-	if (screen_.name == "main_menu" && iScrDisp != nullptr &&
+	if (!decorations_loaded_ && screen_.name == "main_menu" && iScrDisp != nullptr &&
 		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
 		iScreenOffs = 0;
 		iMouseX = window_x;
@@ -3346,7 +3443,7 @@ void LayoutUiRenderer::ClickForTest(int x, int y) {
 void LayoutUiRenderer::RightClickForTest(int x, int y) {
 	const int window_x = WindowX(x);
 	const int window_y = WindowY(y);
-	if (screen_.name == "main_menu" && iScrDisp != nullptr &&
+	if (!decorations_loaded_ && screen_.name == "main_menu" && iScrDisp != nullptr &&
 		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
 		iScreenOffs = 0;
 		iMouseX = window_x;
@@ -3493,12 +3590,23 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
 		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
 		while (object != nullptr) {
-			if (object->ID_ptr.rfind("Bug", 0) == 0) {
+			if (!decorations_loaded_ && object->ID_ptr.rfind("Bug", 0) == 0) {
 				out << "global=" << object->ID_ptr << ',' << object->PosX << ',' << object->PosY
 					<< ",scale=" << object->curHeightScale << ",smooth=" << object->SmoothLevel
 					<< '\n';
 			}
 			object = (iScreenObject *)object->prev;
+		}
+	}
+	if (decorations_loaded_) {
+		for (auto state = legacy_widgets_.rbegin(); state != legacy_widgets_.rend(); ++state) {
+			if ((*state)->text || (*state)->object == nullptr ||
+				(*state)->id.rfind("Bug", 0) != 0) {
+				continue;
+			}
+			const iScreenObject *object = (*state)->object.get();
+			out << "global=" << (*state)->id << ',' << object->PosX << ',' << object->PosY
+				<< ",scale=" << object->curHeightScale << ",smooth=" << object->SmoothLevel << '\n';
 		}
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {

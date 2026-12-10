@@ -388,6 +388,14 @@ owner = "layout"
 layout = "ui/layouts/server_port"
 legacy_resources = []
 
+# The global menu Bug* objects are a shared decoration panel merged into every
+# menu page; they are not a user-facing screen of their own.
+[[screens]]
+id = "menu_decorations"
+owner = "panel"
+layout = "ui/layouts/menu_decorations"
+legacy_resources = []
+
 # The compiled iScreen container is still loaded by the native iscreen
 # subsystem for drawing the layout-mapped menu pages. It is no longer a
 # user-facing screen of its own.

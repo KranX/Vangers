@@ -301,6 +301,12 @@ void RunOwnership(const std::filesystem::path &scripts_dir) {
 			);
 			covered_screen_modules.insert(screen.id);
 		}
+		if (is_panel && screen_modules.count(screen.id) != 0) {
+			// Panels may be loaded through the same layout model API as screens
+			// (for example the shared menu decorations); their empty action
+			// module is owned by the panel record.
+			covered_screen_modules.insert(screen.id);
+		}
 
 		if (is_panel) {
 			Check(screen.legacy_bindings == 0, "panel must not use legacy bindings", screen.id);

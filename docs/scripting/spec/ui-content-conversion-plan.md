@@ -52,10 +52,10 @@ remaining native-only chrome.
 
 Current inventory (2026-12-10):
 
-- 62 layout files in `scripts/ui/layouts`;
-- 61 action modules in `scripts/ui/screens`;
+- 63 layout files in `scripts/ui/layouts`;
+- 62 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- all 62 layouts have no `legacy_*` bindings;
+- all 63 layouts have no `legacy_*` bindings;
 - 0 transitional layouts;
 - 0 `legacy_*` occurrences;
 - 0 legacy screens and 2 runtime records (`iscreen_runtime`, `tutorial`) in
@@ -105,11 +105,12 @@ are gone.
 
 Fully layout-owned today include main menu, options, graphics, sound,
 controls, credits, intro, load menu, identification, lan, server, the complete
-server search/create/config/info/chat flow, escave, dialog, shop, parameters,
-settings, quests, results, both pause screens and the three save screens.
+server search/create/config/info/chat flow, the global menu decorations,
+escave, dialog, shop, parameters, settings, quests, results, both pause screens
+and the three save screens.
 
-Screens that still have no layout (native-only) include the `fncMenu` chrome
-and the main menu decorations. The ActInt tutorial prompt texts
+Screens that still have no layout (native-only) are the `fncMenu` chrome and
+the remaining ActInt overlays. The ActInt tutorial prompt texts
 are already source-first through `ui/panels/tutorial_prompts` + the shared
 catalog; the compiled ActInt container remains runtime-owned for the other
 native overlays. These screens get new layout files; they must not get a second
@@ -493,7 +494,7 @@ Examples:
 5. ActInt escave, shop, inventory, dialog.
 6. ActInt item/mech/map tables.
 7. ML datasets.
-8. Remaining native-only screens and main-menu decorations.
+8. Remaining native-only screens and ActInt chrome.
 
 For each step:
 

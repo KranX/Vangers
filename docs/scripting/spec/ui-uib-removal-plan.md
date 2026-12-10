@@ -67,7 +67,6 @@ Screens already driven by layouts (native widgets still draw or run events):
 Remaining native-only screens:
 
 - `fncMenu` chrome around the escave parameters/shop/dialog overlays;
-- main-menu global decorations (logo, bug objects);
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
 
 The identification screens already use a layout-owned interactive row map
@@ -224,8 +223,11 @@ Order by dependency and risk:
 5. Server flow: add layouts, actions and navigation (identification, the
    multiplayer entry and the join-server pages are already mapped).
 6. Tutorial: add a layout and headless action tests.
-7. Main-menu global decorations: move logo/bug objects to layout images or a
-   small dedicated layout widget; remove the native `iScreenObject` copies.
+7. Main-menu global decorations: done through the shared
+   `ui/layouts/menu_decorations` panel merged into every menu page; the eleven
+   `Bug*` objects are image widgets with their original geometry/bitmaps and
+   click animation, and the native copies are no longer drawn. The logo
+   objects on the credits pages are already layout images.
 
 Acceptance for this phase:
 

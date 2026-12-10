@@ -322,6 +322,15 @@ function layout.validate(screen, allowed_actions)
 			if widget.press_scale ~= nil then
 				check_integer(widget.press_scale, label .. ".press_scale", -255, 0)
 			end
+			if widget.obj_x ~= nil then
+				check_integer(widget.obj_x, label .. ".obj_x", 0, screen.width)
+			end
+			if widget.obj_y ~= nil then
+				check_integer(widget.obj_y, label .. ".obj_y", 0, screen.height)
+			end
+			if widget.shadow_size ~= nil then
+				check_integer(widget.shadow_size, label .. ".shadow_size", 0, 255)
+			end
 			if widget.bmp_level ~= nil then
 				check_integer(widget.bmp_level, label .. ".bmp_level", 0, 255)
 			end

@@ -26,10 +26,11 @@ original 800×600 coordinates and uses:
 - `terrain = 2`, `level = 150` — the original terrain-text colors;
 - actions registered in `scripts/ui/screens/main_menu.lua`.
 
-`LayoutUiRenderer` restores the heightmap with `put_map`, draws legacy global
-objects, then draws each label/button with `i_terrPutStr`. That keeps the menu
-visually identical to the old one while its geometry and named actions come
-from TOML/Lua. Selectable buttons rest at the legacy `I_UNSELECT_SCALE` (-255)
+`LayoutUiRenderer` restores the heightmap with `put_map`, keeps the shared menu
+decorations as layout image widgets, and draws each label/button with
+`i_terrPutStr`. That keeps the menu visually identical to the old one while its
+geometry and named actions come from TOML/Lua. Selectable buttons rest at the
+legacy `I_UNSELECT_SCALE` (-255)
 and animate to 256 over seven frames when focused, matching the old
 `low_obj`/`rise_obj` height-scale change; labels always stay at full height.
 Focus changes play the original `SOUND_SELECT` effect. A left click on a
@@ -47,9 +48,16 @@ wider layout boxes as click targets. `XGR_MouseFnc` converts scaled-window
 coordinates into the 800x600 iscreen space once, so the drawn legacy cursor,
 hit testing and every legacy object share the same coordinates; layout hit
 testing itself is therefore a clamped identity in that space.
-The menu also routes clicks on the legacy global bug objects through
-`iScreenDispatcher`; `EventQuant` advances their original scale/smooth events,
-and layout input waits until the decoration finishes. Layout screens force
+The eleven global menu `Bug*` objects are a shared layout panel
+(`scripts/ui/layouts/menu_decorations.lua`) merged into every menu page as
+`image` widgets. The panel keeps the original 1600×600 coordinates, bitmap
+paths, null levels and the 15 px shadow-expanded hit span (`obj_x` keeps the
+source object position separate from the hit box, `shadow_size = 15` keeps the
+native auto-size). Their clicks run the same
+layout image scale/smooth animation as the original global objects; the native
+copies are no longer drawn or used for input. `DumpForTest` reports them as
+`global=Bug00,...`, so the live harness keeps checking the original animation
+and restores the exact `40,402` position. Layout screens force
 `iScreenOffs`/`iScreenOffsDelta` to zero so a stale legacy screen offset cannot
 shift the menu horizontally.
 
@@ -313,10 +321,20 @@ only when a canonical network fixture exists. The headless `results` model is
 not a single-player screen: the single-player ending still uses the legacy
 game-over text sequence.
 
+The menu decorations are a shared panel, not a screen:
+`scripts/ui/layouts/menu_decorations.lua` carries the eleven `Bug00..Bug10`
+image widgets. `LoadScreen` and `StartEscave(..., draw_global_objects = true)`
+merge the panel into the page model at the front, so the widgets draw under the
+page rows but still win the decoration hit test, matching the native global
+objects' click priority. `DrawGlobalObjects` skips the native `Bug*` copies
+once the panel is loaded, while the layout image objects run the original
+scale/smooth animation. `DumpForTest` keeps the `global=Bug00,...` lines, and
+`ui_harness` still checks that the bug animates and restores to `40,402`.
+
 Returning to `Main Screen` re-enables the layout renderer after the native page
 slide finishes, so the 800-offset network/escave pages do not snap. This
-handoff keeps the original art and behavior until the corresponding layout is
-migrated.
+handoff keeps the original art and behavior until the renderer replaces the
+native page drawing.
 
 ## Text and language
 
@@ -643,11 +661,12 @@ dispatch remains.
   another, as if two sources disagree (legacy iscreen geometry versus the
   layout). It may be a resource/data mismatch; reproduce with canonical game
   resources before changing the layout.
-- Decorative global-object input is routed only for the menu `Bug*` objects;
-  other legacy global objects keep their drawing but are not layout targets.
-  The menu `Bug*` objects are redrawn on every native-menu subpage
-  (identification, LAN, join-server) with that page's world offset, so the
-  restored map does not erase them.
+- Decorative global-object input is layout-owned for the menu `Bug*` objects:
+  the shared `menu_decorations` panel is merged into every menu page and gives
+  them the original click priority, animation and world-offset drawing. Other
+  legacy global objects keep their native drawing but are not layout targets.
+  The native `Bug*` copies are skipped by `DrawGlobalObjects` and by the input
+  fallback while the decorations panel is loaded.
 - Key capture blinks the appended underscore every eight frames instead of
   following the legacy text-input frame flag, and it only edits the two mixed
   keyboard/gamepad slots that the original controls screen exposed.

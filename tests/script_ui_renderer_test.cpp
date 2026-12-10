@@ -536,6 +536,31 @@ int main() {
 		Check(port_default->x == 40 && port_default->y == 290, "server port default geometry");
 	}
 
+	UiScreenModel menu_decorations;
+	Check(
+		LoadUiScreen(engine, "menu_decorations", &menu_decorations, &error),
+		"load menu decorations",
+		error
+	);
+	Check(menu_decorations.widgets.size() == 11, "menu decorations widget count");
+	const auto *bug00 = Find(menu_decorations, "Bug00");
+	if (bug00 != nullptr) {
+		Check(bug00->kind == "image", "menu decorations bug kind", bug00->kind);
+		Check(bug00->x == 40 && bug00->y == 402, "menu decorations bug hit box");
+		Check(bug00->obj_x == 55, "menu decorations bug object x");
+		Check(bug00->shadow_size == 15, "menu decorations bug shadow");
+		Check(
+			bug00->file == "resource/iscreen/bitmap/bug00.bmp",
+			"menu decorations bug file",
+			bug00->file
+		);
+		Check(bug00->bmp_level == 0 && bug00->level == 128, "menu decorations bug levels");
+	}
+	const auto *bug10 = Find(menu_decorations, "Bug10");
+	if (bug10 != nullptr) {
+		Check(bug10->x == 1432 && bug10->obj_x == 1447, "menu decorations second-page bug");
+	}
+
 	UiScreenModel pause;
 	Check(LoadUiScreen(engine, "pause", &pause, &error), "load pause", error);
 	Check(pause.width == 800 && pause.height == 600, "pause resolution");
