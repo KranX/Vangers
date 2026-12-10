@@ -110,6 +110,9 @@ std::string BuildSignature(const vangers::script::UiScreenModel &screen) {
 			if (!widget->text.empty()) {
 				out << ",text=" << widget->label;
 			}
+			if (widget->acs_slot >= 0) {
+				out << ",slot=" << widget->acs_slot;
+			}
 		} else if (widget->kind == "acs_scroller") {
 			out << ",scroller," << widget->x << ',' << widget->y << ','
 				<< widget->w << ',' << widget->h
