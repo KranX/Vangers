@@ -1242,63 +1242,17 @@ bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (!HydrateDialogActIntWidgets(error)) {
+	if (aScrDisp->qMenu == nullptr || aScrDisp->qMenu->data == nullptr ||
+		FindActIntInfoPanel(2) == nullptr) {
+		if (error != nullptr) {
+			*error = "ActInt dialog panel or qMenu is not ready";
+		}
 		engine_ = nullptr;
 		screen_ = script::UiScreenModel{};
-		dialog_panels_.clear();
-		dialog_menus_.clear();
 		return false;
 	}
 	dialog_actint_mode_ = true;
 	active_ = true;
-	return true;
-}
-
-bool LayoutUiRenderer::HydrateDialogActIntWidgets(std::string *error) {
-	bool hydrated = false;
-	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "legacy_actint") {
-			continue;
-		}
-		if (widget.legacy_actint_panel_type != 0) {
-			InfoPanel *panel =
-				FindActIntInfoPanel(widget.legacy_actint_panel_type);
-			if (panel == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt dialog panel not found: " +
-						std::to_string(widget.legacy_actint_panel_type);
-				}
-				return false;
-			}
-			widget.x = panel->PosX;
-			widget.y = panel->PosY;
-			widget.w = panel->SizeX;
-			widget.h = panel->SizeY;
-			dialog_panels_[widget.id] = panel;
-			hydrated = true;
-		}
-		if (widget.legacy_actint_quest_menu != 0) {
-			fncMenuSet *menu = aScrDisp->qMenu;
-			if (menu == nullptr || menu->data == nullptr) {
-				if (error != nullptr) {
-					*error = "ActInt dialog qMenu is not ready";
-				}
-				return false;
-			}
-			widget.x = menu->ScreenX;
-			widget.y = menu->ScreenY;
-			widget.w = menu->ScreenSizeX;
-			widget.h = menu->ScreenSizeY;
-			dialog_menus_[widget.id] = menu;
-			hydrated = true;
-		}
-	}
-	if (!hydrated) {
-		if (error != nullptr) {
-			*error = "dialog ActInt layout has no native bindings";
-		}
-		return false;
-	}
 	return true;
 }
 
@@ -2066,8 +2020,6 @@ void LayoutUiRenderer::Stop() {
 	shop_panels_.clear();
 	shop_avis_.clear();
 	dialog_actint_mode_ = false;
-	dialog_panels_.clear();
-	dialog_menus_.clear();
 	world_message_mode_ = false;
 	hud_mode_ = false;
 	hud_indicators_.clear();

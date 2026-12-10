@@ -55,17 +55,17 @@ Current inventory (2026-12-10):
 - 44 layout files in `scripts/ui/layouts`;
 - 43 action modules in `scripts/ui/screens`;
 - 348 text keys in `scripts/ui/text.lua` plus the pause/save catalog keys;
-- 36 layouts already have no `legacy_*` bindings;
-- 8 layouts are transitional;
-- 164 `legacy_*` occurrences in total:
+- 37 layouts already have no `legacy_*` bindings;
+- 7 layouts are transitional;
+- 160 `legacy_*` occurrences in total:
   - 82 `legacy_object`;
-  - 41 `legacy_actint`;
+  - 39 `legacy_actint`;
   - 14 `legacy_actint_menu`;
   - 8 `legacy_actint_indicator`;
-  - 6 `legacy_actint_panel_type`;
+  - 5 `legacy_actint_panel_type`;
   - 5 `legacy_actint_button`;
   - 2 `legacy_actint_ibs`, 2 `legacy_actint_matrix`;
-  - 4 other ActInt bindings.
+  - 3 other ActInt bindings.
 
 Transitional layouts:
 
@@ -78,7 +78,6 @@ Transitional layouts:
 | `inventory.lua` | 14 |
 | `escave_shop_chrome.lua` | 10 |
 | `escave_chrome.lua` | 7 |
-| `dialog_actint.lua` | 4 |
 
 The pause screens are fully source-first: `pause.lua` is the 800x600 escave
 overlay (`ACS_PAUSE_SCREEN2`) and `pause_game.lua` is the 640x480 in-game pause
@@ -159,7 +158,7 @@ oracle**, not a new runtime format.
 - Done: `scripts/ui/ownership.toml` with one record per logical screen
   (`layout`, `transitional`, `legacy`, `runtime`, `panel`, `flow`).
 - Done: `scripts/ui/legacy_budget.toml` with the current maxima
-  (`164` legacy bindings, `8` transitional screens, `4` legacy screens).
+  (`160` legacy bindings, `7` transitional screens, `4` legacy screens).
 - Done: `ui_screen_ownership`, `ui_legacy_budget` and
   `ui_no_duplicate_definitions` in `tests/ui_content_guard_test.cpp`.
 - Done: development-only `vangers_ui_content_ir --emit-ir acs <source> <json>`

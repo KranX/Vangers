@@ -219,9 +219,9 @@ legacy_resources = []
 
 [[screens]]
 id = "dialog_actint"
-owner = "transitional"
+owner = "layout"
 layout = "ui/layouts/dialog_actint"
-legacy_resources = ["actint_low_en", "actint_low_ru", "actint_hi_en", "actint_hi_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "world_message"

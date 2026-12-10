@@ -205,9 +205,9 @@ native behaviour. The shared `actIntDispatcher::EventQuant` now dispatches
 every queued event; the layout does not need a private mode transition.
 
 The escave dialog overlay is `scripts/ui/layouts/dialog_actint.lua` plus
-`scripts/ui/screens/dialog_actint.lua`. It binds the native answer `InfoPanel`
-(type 2) and the live `fncMenuSet` (`legacy_actint_quest_menu`), so the layout
-owns the phrase/menu structure while ActInt keeps drawing the phrase, the
+`scripts/ui/screens/dialog_actint.lua`. It owns the phrase and answer surfaces;
+C++ only checks that the native answer `InfoPanel` (type 2) and the live
+`fncMenuSet` are ready, while ActInt keeps drawing the phrase, the
 prefix/answer/postfix rows and the selection. `StartDialogActInt` /
 `QuantDialogActInt` start when the question menu is built and stop when it is
 cleared. The in-game world message uses `scripts/ui/layouts/world_message.lua`
@@ -549,9 +549,9 @@ dispatch remains.
   the `Avi00` hit box, while ActInt keeps drawing them and running selection,
   AVI playback and buy/sell events. The escave dialog uses
   `ui/layouts/dialog_actint` + `StartDialogActInt`/`QuantDialogActInt`: the
-  layout binds the native answer InfoPanel and qMenu, while ActInt keeps
-  drawing the phrase, menu rows and selection and running `next_phrase`/
-  `ask_quest`. The in-game world message uses `ui/layouts/world_message` +
+  layout owns the phrase and answer surfaces while C++ checks the native
+  InfoPanel/qMenu readiness and ActInt keeps drawing the phrase, menu rows and
+  selection and running `next_phrase`/`ask_quest`. The in-game world message uses `ui/layouts/world_message` +
   `StartWorldMessage`/`QuantWorldMessage`: the layout owns the message surface
   and C++ only checks the native prompt visibility, while ActInt keeps the typed
   text and line timer. The
