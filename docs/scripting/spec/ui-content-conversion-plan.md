@@ -253,6 +253,11 @@ oracle**, not a new runtime format.
   matrix items, parameter data, menu links, loaded frames and UVS pointers stay
   runtime state. `ui_hud` and `ui_inventory` report `item_source=source` plus
   `item_parity=ok`.
+- Done: the world map, map name table and world nodes are source-first. The
+  generated `scripts/data/actint/world/{low,high}_{en,ru}.lua` static fields are
+  compared and applied in place before ActInt init; runtime world ids, UVS ids,
+  loaded shapes and the redraw buffer stay runtime state. `ui_hud` and
+  `ui_inventory` report `world_source=source` plus `world_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

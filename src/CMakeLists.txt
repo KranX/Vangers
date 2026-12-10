@@ -95,6 +95,7 @@ SET(vangers_SRCS
 	ui/actint_panel_source.cpp
 	ui/actint_prm_source.cpp
 	ui/actint_widget_draw.cpp
+	ui/actint_world_source.cpp
 	ui/embedded_source.cpp
 	ui/layout_source.cpp
 	ui/ml_source.cpp

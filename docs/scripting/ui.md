@@ -468,6 +468,17 @@ native page drawing.
   item state, placed matrix items, parameter data, menu links, loaded frames and
   UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory` dumps
   report `item_source=source` and `item_parity=ok`.
+- `scripts/data/actint/world/{low,high}_{en,ru}.lua` — generated static world
+  map and world node fields; produced by `vangers_ui_content_ir --emit-lua
+  world` from the pinned `main_l.inc`/`main_h.inc` sources.
+  `scripts/tests/131_ui_actint_world.lua` pins the cell size, current IBS id,
+  map name table, world-map geometry, shape files/offsets and the 10 world
+  nodes with their positions, letters, shapes, fonts, names and links.
+  `vangers::ui::LoadSourceActIntWorld` (`src/ui/actint_world_source.cpp`)
+  compares and applies the static fields in place before ActInt init; runtime
+  world ids, UVS ids, loaded shapes and the redraw buffer stay runtime state.
+  Both the `ui_hud` and `ui_inventory` dumps report `world_source=source` and
+  `world_parity=ok`.
 
 ## Live harness (TEST-13)
 
