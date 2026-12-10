@@ -133,9 +133,11 @@ conversion into the existing `scripts/ui/layouts` schema.
 
 The short version:
 
-1. Pin the last known-good source/parser baseline for iScreen, ActInt and ACS.
-   iScreen and ACS are already verified on `9f37f69d^`; ActInt needs the
-   pre-`3cf449e9` parser and a verified baseline commit.
+1. Pin the source/parser baseline for iScreen, ActInt and ACS. The old
+   `.scr`/`.inc` files are the source of truth. iScreen and ACS happen to
+   compile byte-identically to the current `.uib`; ActInt needs the
+   post-`3cf449e9` parser plus a quote-aware preprocess and is verified
+   against the old parser object graph, not the `.uib`.
 2. Build the baseline compiler as a development-only tool.
 3. Add `--emit-ir` to walk the parsed object graph. Do not dump the binary
    `.uib` stream.
@@ -148,8 +150,8 @@ The short version:
    sure no screen is defined twice and no new `legacy_*` binding is added.
 7. Apply post-baseline data fixes (B-Zone ML, item/mech/map/text changes)
    after the main conversion; do not port parser-only changes.
-8. Remove `.uib`, `legacy_*` and the native loaders only after graph parity and
-   EN/RU goldens pass.
+8. Remove `.uib`, `legacy_*` and the native loaders only after source-graph
+   parity and EN/RU goldens pass.
 
 The compiler and parser are development tools only. They must not be linked
 into the game or shipped in runtime artifacts.

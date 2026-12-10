@@ -131,8 +131,12 @@ oracle**, not a new runtime format.
   reproduce `.uib`.
 - Apply later edits (including the B-Zone ML fix and any data changes) after
   the main conversion, as a separate step. Parser-only changes are not ported.
-- Do not dump the binary `.uib` stream. Parse the source and emit content from
-  the object graph. `.uib` is only a parity oracle while it still exists.
+- Do not dump the binary `.uib` stream. Parse the old scripts and emit content
+  from their object graph. The `.uib` is a generated porting artifact, not a
+  content source or a parity target.
+- The old `.scr`/`.inc` sources are the source of truth. They are unchanged
+  from upstream; the porting-period `.uib` may differ and must not be used to
+  correct the content.
 - Convert the scripts themselves to TOML/Lua; do not just rename the binary
   container.
 - Includes are a source-time mechanism. The final content must not repeat the
@@ -156,44 +160,47 @@ oracle**, not a new runtime format.
 
 ## Baseline: known-good sources and parser
 
-The current `9f37f69d^` tree is already proven for iScreen and ACS: the
-compiler reproduces `oftr.uib`, `oftr2.uib`, `acs_low.uib` and `acs_low2.uib`
-byte for byte. ActInt is not reproducible from the current tree. The parser
-changed in `3cf449e9` (line-ending handling), `items.inc` contains multi-line
-CP866 strings that need a quote-aware preprocess, and even after compiling the
-ActInt payload differs from the `.uib`:
+The old scripts are the source of truth. `source/master` and `9f37f69d^` have
+no diff for `items.inc`, `vkeys.inc` or `actint.inc`; the Lua port did not
+change their content. The current `.uib` files were generated during the port
+and are **not** authoritative: they may differ from the scripts for any
+reason.
+
+iScreen and ACS happen to match a fresh compile of the scripts byte for byte.
+That is a useful pipeline sanity check, not the definition of truth. ActInt
+does not match:
 
 - `mode_key` is `0x3A` in the source but `0x70` in the `.uib`;
 - paths are lower-case forward-slash in the source but upper-case
   backslash in the `.uib`;
 - the `.uib` preserves `CRLF` inside multi-line strings.
 
-The current `.inc` files are therefore not the exact source of the ActInt
-`.uib`. The `.uib` is the runtime authority until the original source or
-toolchain is found. See
-[`ui-content-baseline.md`](ui-content-baseline.md#actint-source-mismatch-2026-12-10).
+These are porting artifacts. The converted content must use the script values,
+not the `.uib` values. See
+[`ui-content-baseline.md`](ui-content-baseline.md#actint-the-old-scripts-are-the-source-of-truth).
 
 The baseline must be pinned before conversion:
 
 | Dialect | Baseline source | Baseline parser | Verification |
 | --- | --- | --- | --- |
-| iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `oftr`/`oftr2` byte-identical to `.uib` (verified) |
-| ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | `acs_low`/`acs_low2` byte-identical to `.uib` (verified) |
-| ActInt | no matching source found yet | `9f37f69d^` plus a dev-only quote-aware preprocess | payload lengths match, bytes differ; `.uib` remains the runtime authority |
+| iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | old parser object graph; `.uib` byte match is a sanity check |
+| ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` | old parser object graph; `.uib` byte match is a sanity check |
+| ActInt | `source/master` / `9f37f69d^` (unchanged by porting) | `9f37f69d^` plus a dev-only quote-aware preprocess | old parser object graph; `.uib` is a porting artifact, not a parity target |
 
 Rules:
 
+- The old `.scr`/`.inc` sources are the content source of truth. `.uib` is a
+  generated runtime artifact from the porting period and must never be used to
+  derive or correct content.
 - Do not normalise line endings before compiling. Reproduce the original
   environment (CRLF/CP936/CP866 as applicable).
-- Keep quoted strings in one token and preserve embedded `CRLF`; replacing
-  line breaks with spaces changes the payload.
-- Pin the exact commits in `docs/scripting/spec/ui-content-baseline.md`:
-  source SHA, parser SHA, compiler command, expected file hashes.
+- Keep quoted strings in one token; the dev preprocess must preserve the
+  authored text. Do not copy the `.uib` byte representation.
+- Pin the exact commits in `docs/scripting/spec/ui-content-baseline.md`.
 - The compiler and parser are development tools only. They are not linked
   into the game or shipped in runtime artifacts.
-- Do not claim ActInt parity or delete ActInt `.uib` resources until the
-  payload matches. Reconcile the `.inc` object graph with the `.uib`
-  differences or keep ActInt on the legacy path longer.
+- Do not claim ActInt parity against `.uib`. Verify against the old parser
+  object graph and keep the `.uib` only as a temporary runtime fallback.
 
 ### Post-freeze changes
 
@@ -439,25 +446,32 @@ For each step:
 
 ### 8. Parity and runtime loader
 
-- `UiContentLoader` builds the same native widget graph from layouts/data as
-  the `.uib` loader.
+- `UiContentLoader` builds the same widget graph from layouts/data as the old
+  parser builds from `.scr`.
+- The old `.scr`/`.inc` object graph is the primary parity target. The `.uib`
+  files are generated porting artifacts and are not a source of truth.
 - Tests:
-  - **token parity** for iScreen/ACS: baseline compiler output equals the
-    decompressed `.uib` token stream;
-  - **graph parity** for every screen: old parser graph vs new layout model,
-    comparing IDs, order, geometry, text keys, asset paths, events, commands
-    and timings;
-  - **render parity**: EN/RU goldens at 800x600 and 1280x720;
+  - **source graph parity** for every screen: old parser graph vs new layout
+    model, comparing IDs, order, geometry, text keys, asset paths, events,
+    commands and timings;
+  - **token parity** for iScreen/ACS only: baseline compiler output equals the
+    decompressed `.uib` token stream; this is a pipeline sanity check, not the
+    definition of truth;
+  - **render parity**: EN/RU goldens at 800x600 and 1280x720; the expected
+    behaviour is the one defined by the old scripts;
   - **ML parity**: events, channels, timers and speech keys;
   - **ownership parity**: every screen has one owner and no duplicate
     definitions.
+- Do not require `.uib` byte parity for ActInt. The current ActInt `.uib` was
+  generated during the port and may contain different key codes, paths or
+  string encodings; the converted content must follow the scripts.
 - Runtime switch:
   ```text
   --ui-content=uib|lua
   VANGERS_UI_CONTENT=uib|lua
   ```
   Default stays `uib` until all screens pass. Then default becomes `lua`, and
-  `.uib` remains a fallback for one release cycle.
+  `.uib` remains a temporary fallback for one release cycle.
 - The old parser and compiler are not part of the runtime.
 
 ### 9. Post-freeze data changes
@@ -507,9 +521,9 @@ layouts and the graph/render parity is green. Then:
 
 - **Duplication** — the main risk. Mitigation: single-owner registry, merge
   patches instead of parallel files, shared data tables, duplicate tests.
-- **Baseline ambiguity** — ActInt parser/source mismatch. Mitigation: pin
-  commits, reproduce the original environment, bisect if needed, keep `.uib`
-  as the parity oracle.
+- **Baseline ambiguity** — ActInt porting artifacts. Mitigation: use the old
+  `.scr`/`.inc` files as the source of truth, pin the commits, verify against
+  the old parser object graph, and never use `.uib` as a content oracle.
 - **`legacy_*` creep** — budget test and review rule: no new bindings.
 - **Text/data duplication** — one canonical catalog/table; the converter
   reports duplicates.
