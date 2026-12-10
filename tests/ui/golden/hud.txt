@@ -24,6 +24,7 @@ inf_button=0,id=5,control=13,type=2,x=634,y=530,sx=64,sy=67,frames=4,frame=0,fla
 panel=0,type=4,interf=3,x=622,y=7,sx=146,sy=45,maxstr=3,rows=2,flags=20
 panel_row=0,0,text=Day,font=-1,color=-1
 panel_row=0,1,text=  8 08:10:59,font=-1,color=23396
+menu_draw=layout
 layout_menu=0,type=1,x=606,y=64,sx=179,sy=234,vitems=6,range_font=1,rows=6
 layout_menu_row=0,0,fnc=0,text=OFF
 layout_menu_row=0,1,fnc=1,text=MAP

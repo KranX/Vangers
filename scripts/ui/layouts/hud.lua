@@ -1,10 +1,11 @@
 -- Live in-game surface HUD. The native ActInt dispatcher keeps drawing the
--- indicators, menus, buttons, counters, InfoPanels and IBS backdrop; this
--- layout owns their surface geometry, the optional indicator set, and the
--- source model of the three function menus (type, chrome bitmap, visible
--- rows, row labels/functions). ActInt still draws and runs the menus; C++
--- validates the live menus against these actint_menu widgets. Absent
--- indicators are still listed as 1x1 panels.
+-- indicators, buttons, counters, InfoPanels and IBS backdrop; this layout owns
+-- their surface geometry, the optional indicator set, and the source model of
+-- the three function menus (type, chrome bitmap, visible rows, row
+-- labels/functions). The function-menu draw implementation is renderer-owned
+-- (`ui/actint_menu_draw.cpp`): the live native menu object still supplies the
+-- rows and calls it. C++ validates the live menus against these actint_menu
+-- widgets. Absent indicators are still listed as 1x1 panels.
 return [=[
 name = "hud"
 width = 800

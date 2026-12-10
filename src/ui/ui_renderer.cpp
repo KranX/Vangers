@@ -1152,6 +1152,7 @@ void LayoutUiRenderer::QuantHud() {
 
 std::string LayoutUiRenderer::HudMenusForTest() const {
 	std::ostringstream out;
+	out << "menu_draw=layout\n";
 	int index = 0;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (widget.kind != "actint_menu") {

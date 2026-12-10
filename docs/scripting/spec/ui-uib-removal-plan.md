@@ -68,8 +68,11 @@ Remaining native-only screens:
 
 - `fncMenu` drawing: the function-menu chrome (menu type, geometry, `.bmo`/IBS
   assets, visible rows and row labels) is described and validated by
-  `ui/layouts/hud` through `kind = "actint_menu"` widgets, but ActInt still
-  draws and runs the menus;
+  `ui/layouts/hud` through `kind = "actint_menu"` widgets. The draw
+  implementation now lives in `ui/actint_menu_draw.cpp` and `fncMenu::redraw`
+  delegates to it, so the renderer layer owns the pixels; the live native menu
+  objects still own the call site and supply the rows until the menus are
+  constructed from the layout;
 - parts of HUD/InfoPanel drawing that layouts only check or delegate.
 
 The identification screens already use a layout-owned interactive row map

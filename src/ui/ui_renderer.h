@@ -111,7 +111,8 @@ class LayoutUiRenderer {
 	}
 	void QuantWorldMessage();
 	// Binds the in-game surface HUD (indicators, menus, buttons, counters,
-	// InfoPanels and the IBS backdrop). ActInt keeps drawing the HUD.
+	// InfoPanels and the IBS backdrop). The function-menu draw implementation
+	// is renderer-owned; ActInt still calls it from the native menu objects.
 	bool StartHud(std::string *error = nullptr);
 	bool HudActive() const noexcept {
 		return active_ && hud_mode_;

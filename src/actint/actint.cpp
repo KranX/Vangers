@@ -26,6 +26,7 @@
 
 #include "../settings/text_encoding.h"
 #include "../sound/hsound.h"
+#include "../ui/actint_menu_draw.h"
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
@@ -4616,109 +4617,10 @@ void fncMenuItem::redraw_str(
 }
 
 void fncMenu::redraw(void) {
-	int i, b_col, sx, sy;
-	unsigned char *buf;
-	fncMenuItem *p = firstItem;
-	iScreenObject *obj;
-
-	flags &= ~FM_REDRAW;
-	if (!(flags & FM_ACTIVE)) {
-		if (!curFunction && bml) {
-			bml->show();
-		} else
-			redraw_fnc(PosX, PosY, SizeX, SizeY, curFunction);
-	} else {
-		init_redraw();
-
-		if (!iScreenOwner) {
-			buf = new unsigned char[SizeX * SizeY];
-		} else {
-			if (!(iScreenOwner->flags & EL_DATA_LOADED))
-				return;
-			obj = (iScreenObject *)iScreenOwner->owner;
-			obj->flags |= OBJ_MUST_REDRAW;
-			if (!bCol)
-				obj->flags |= OBJ_CLEAR_FON;
-			buf = (unsigned char *)iScreenOwner->fdata;
-
-			sx = iScreenOwner->SizeX;
-			sy = iScreenOwner->SizeY;
-		}
-
-		if (!(flags & FM_NO_ALIGN)) {
-			b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
-			memset(buf, b_col, SizeX * SizeY);
-		}
-
-		if (items->Size) {
-			if (prefix) {
-				curItem->redraw_str(SizeX, SizeY, buf, PrefixX, PrefixY, prefix);
-				if (postfix)
-					curItem->redraw_str(
-						SizeX,
-						SizeY,
-						buf,
-						PrefixX + PrefixSX + curItem->SizeX + FM_PREFIX_DELTA * 2,
-						PrefixY,
-						postfix
-					);
-			}
-			if (VItems < items->Size) {
-				if (flags & FM_RANGE_FONT) {
-					up_obj->flags |= FM_RANGE_FONT;
-					down_obj->flags |= FM_RANGE_FONT;
-				}
-				if (!(flags & FM_NO_ALIGN)) {
-					up_obj->redraw(SizeX, SizeY, buf, up_obj->PosX + PrefixDelta, up_obj->PosY);
-					down_obj->redraw(
-						SizeX, SizeY, buf, down_obj->PosX + PrefixDelta, down_obj->PosY
-					);
-				} else {
-					up_obj->redraw(
-						sx, sy, buf, up_obj->PosX + PrefixDelta + PosX, up_obj->PosY + PosY
-					);
-					down_obj->redraw(
-						sx, sy, buf, down_obj->PosX + PrefixDelta + PosX, down_obj->PosY + PosY
-					);
-				}
-			}
-			if (!(flags & FM_NO_ALIGN)) {
-				for (i = 0; i < VItems; i++) {
-					if (p == curItem)
-						p->flags |= FM_SELECTED;
-					else
-						p->flags &= ~FM_SELECTED;
-
-					p->redraw(SizeX, SizeY, buf, p->PosX + PrefixDelta, p->PosY);
-					p = (fncMenuItem *)p->next;
-					if (p == firstItem)
-						i = VItems;
-				}
-			} else {
-				for (i = 0; i < VItems; i++) {
-					if (p == curItem)
-						p->flags |= FM_SELECTED;
-					else
-						p->flags &= ~FM_SELECTED;
-
-					p->redraw(sx, sy, buf, p->PosX + PrefixDelta + PosX, p->PosY + PosY);
-					p = (fncMenuItem *)p->next;
-					if (p == firstItem)
-						i = VItems;
-				}
-			}
-			if (!iScreenOwner) {
-				XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-				delete[] buf;
-			}
-		}
-	}
-	if (ibs)
-		ibs->show();
-
-	if (flags & FM_OFF) {
-		flags &= ~(FM_ACTIVE | FM_OFF);
-	}
+	// The drawing body lives in the layout/renderer layer now. Until the
+	// function menus are constructed from the layout model, the native menu
+	// object still owns the call site.
+	vangers::ui::DrawActIntMenu(this);
 }
 
 void InfoPanel::redraw(void) {
