@@ -15,8 +15,12 @@
 
 #include "units/compas.h"
 #include "units/hobj.h"
-#include "units/mechos.h"
+
+// uvsapi.h defines the uvsKernel base that mechos.h derives from; the blank
+// line keeps clang-format from sorting it back after mechos.h.
 #include "units/uvsapi.h"
+
+#include "units/mechos.h"
 #include "univang.h"
 
 #include <iostream>
