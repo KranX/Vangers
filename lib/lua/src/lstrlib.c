@@ -647,7 +647,8 @@ init:					  /* using goto to optimize tail recursion */
 				}
 				case '+': /* 1 or more repetitions */
 					s++;  /* 1 match already done */
-						  /* FALLTHROUGH */
+
+					/* FALLTHROUGH */
 				case '*': /* 0 or more repetitions */
 					s = max_expand(ms, s, p, ep);
 					break;
