@@ -52,16 +52,11 @@ int main() {
 	// Legacy shop call-order helpers must match the extracted C++ formulas.
 	double helper_value = 0;
 	Check(
-		engine.EvaluateNumber(
-			"vangers.rules.trade.price_word(2, 1)", &helper_value, &error
-		),
+		engine.EvaluateNumber("vangers.rules.trade.price_word(2, 1)", &helper_value, &error),
 		"lua price word",
 		error
 	);
-	Check(
-		NearlyEqual(helper_value, vangers::core::MakePriceWord(2, 1)),
-		"price word shadow"
-	);
+	Check(NearlyEqual(helper_value, vangers::core::MakePriceWord(2, 1)), "price word shadow");
 
 	std::uint32_t price_state = vangers::core::LegacySeedForName("shop.price.shadow");
 	const int expected_price_word = vangers::core::RollPriceWord(price_state);
@@ -80,36 +75,23 @@ int main() {
 		"lua price word stream value",
 		error
 	);
+	Check(NearlyEqual(helper_value, expected_price_word), "price word stream shadow");
 	Check(
-		NearlyEqual(helper_value, expected_price_word),
-		"price word stream shadow"
-	);
-	Check(
-		engine.EvaluateNumber(
-			"vangers.rules.trade.stock_quantity(3)", &helper_value, &error
-		),
+		engine.EvaluateNumber("vangers.rules.trade.stock_quantity(3)", &helper_value, &error),
 		"lua stock quantity",
 		error
 	);
-	Check(
-		NearlyEqual(helper_value, vangers::core::StockQuantity(3)),
-		"stock quantity shadow"
-	);
+	Check(NearlyEqual(helper_value, vangers::core::StockQuantity(3)), "stock quantity shadow");
 
 	for (int high = -1; high <= 3; ++high) {
 		for (int low = -1; low <= 2; ++low) {
 			const int word = vangers::core::MakePriceWord(high, low);
 			for (int stage = -4; stage <= 5; ++stage) {
 				const int expected = vangers::core::TradeCoef(word, stage);
-				const std::string expression = "vangers.rules.trade.coef(" +
-											   std::to_string(word) + ", " +
-											   std::to_string(stage) + ")";
+				const std::string expression = "vangers.rules.trade.coef(" + std::to_string(word) +
+											   ", " + std::to_string(stage) + ")";
 				double actual = 0;
-				Check(
-					engine.EvaluateNumber(expression, &actual, &error),
-					"lua trade coef",
-					error
-				);
+				Check(engine.EvaluateNumber(expression, &actual, &error), "lua trade coef", error);
 				Check(
 					NearlyEqual(actual, expected),
 					"trade coef shadow: " + expression,
@@ -125,14 +107,9 @@ int main() {
 		for (int coef : sell_coefs) {
 			const int expected = vangers::core::SellPrice(base, coef);
 			const std::string expression = "vangers.rules.trade.sell_price_coef(" +
-										   std::to_string(base) + ", " +
-										   std::to_string(coef) + ")";
+										   std::to_string(base) + ", " + std::to_string(coef) + ")";
 			double actual = 0;
-			Check(
-				engine.EvaluateNumber(expression, &actual, &error),
-				"lua sell price",
-				error
-			);
+			Check(engine.EvaluateNumber(expression, &actual, &error), "lua sell price", error);
 			Check(
 				NearlyEqual(actual, expected),
 				"sell price shadow: " + expression,

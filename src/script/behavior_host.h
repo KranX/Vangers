@@ -54,10 +54,7 @@ class BehaviorHost {
 	// bullet/device) with a non-empty `behavior` module. Errors are reported per
 	// type without unloading previously registered behaviors. Returns the
 	// number registered.
-	std::size_t RegisterFromRegistry(
-		const TypeRegistry &registry,
-		std::string *error = nullptr
-	);
+	std::size_t RegisterFromRegistry(const TypeRegistry &registry, std::string *error = nullptr);
 
 	bool Spawn(const BehaviorContext &context, std::string *error = nullptr);
 	bool Tick(const BehaviorContext &context, std::string *error = nullptr);

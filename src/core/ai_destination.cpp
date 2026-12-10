@@ -19,9 +19,8 @@ AiDestination ChooseAiDestination(
 	}
 	if (roll < 60 && !town_targets.empty()) {
 		result.kind = AiDestination::Kind::EnterTown;
-		result.target = town_targets[static_cast<std::size_t>(rnd(
-			static_cast<int>(town_targets.size())
-		))];
+		result.target =
+			town_targets[static_cast<std::size_t>(rnd(static_cast<int>(town_targets.size())))];
 		return result;
 	}
 
@@ -33,9 +32,8 @@ AiDestination ChooseAiDestination(
 	}
 	if (!world_targets.empty()) {
 		result.kind = AiDestination::Kind::Travel;
-		result.target = world_targets[static_cast<std::size_t>(rnd(
-			static_cast<int>(world_targets.size())
-		))];
+		result.target =
+			world_targets[static_cast<std::size_t>(rnd(static_cast<int>(world_targets.size())))];
 		return result;
 	}
 	return result;

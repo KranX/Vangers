@@ -75,8 +75,8 @@ int main() {
 			for (int scale : scales) {
 				const int expected = core::ScaleBulletPower(power, original, scale);
 				const std::string call = "weapons_scaled(" + std::to_string(power) + ", " +
-										 std::to_string(original) + ", " +
-										 std::to_string(scale) + ")";
+										 std::to_string(original) + ", " + std::to_string(scale) +
+										 ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -104,12 +104,7 @@ int main() {
 						for (int clamp = 0; clamp < 2; ++clamp) {
 							const bool clamp_armor = clamp != 0;
 							const core::DamageResult expected = core::ApplyBulletDamage(
-								armor,
-								energy,
-								damage,
-								original,
-								scale,
-								clamp_armor
+								armor, energy, damage, original, scale, clamp_armor
 							);
 							const std::string call =
 								"weapons_bullet(" + std::to_string(armor) + ", " +
@@ -129,14 +124,14 @@ int main() {
 							Check(
 								actual_armor == static_cast<double>(expected.armor),
 								name + " armor",
-								std::to_string(actual_armor) + " != " +
-									std::to_string(expected.armor)
+								std::to_string(actual_armor) +
+									" != " + std::to_string(expected.armor)
 							);
 							Check(
 								actual_energy == static_cast<double>(expected.energy),
 								name + " energy",
-								std::to_string(actual_energy) + " != " +
-									std::to_string(expected.energy)
+								std::to_string(actual_energy) +
+									" != " + std::to_string(expected.energy)
 							);
 						}
 					}
@@ -149,8 +144,7 @@ int main() {
 		for (int damage : damages) {
 			const int expected = core::ApplyCollisionDamage(armor, damage);
 			const std::string call =
-				"weapons_collision(" + std::to_string(armor) + ", " + std::to_string(damage) +
-				")";
+				"weapons_collision(" + std::to_string(armor) + ", " + std::to_string(damage) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -180,12 +174,12 @@ int main() {
 								weapon_delta,
 								target_rate
 							);
-							const std::string call = "weapons_allert(" +
-								std::to_string(armor) + ", " + std::to_string(energy) +
-								", " + std::to_string(target_armor) + ", " +
-								std::to_string(target_energy) + ", " +
-								std::to_string(weapon_delta) + ", " +
-								std::to_string(target_rate) + ")";
+							const std::string call = "weapons_allert(" + std::to_string(armor) +
+													 ", " + std::to_string(energy) + ", " +
+													 std::to_string(target_armor) + ", " +
+													 std::to_string(target_energy) + ", " +
+													 std::to_string(weapon_delta) + ", " +
+													 std::to_string(target_rate) + ")";
 							if (!Call(engine, call, &error)) {
 								continue;
 							}
@@ -236,8 +230,8 @@ int main() {
 	for (int gold = 0; gold < 2; ++gold) {
 		for (int middle = 0; middle < 2; ++middle) {
 			const int expected = core::PlanInsectType(gold, middle);
-			const std::string call = "weapons_insect_type(" +
-				std::to_string(gold) + ", " + std::to_string(middle) + ")";
+			const std::string call =
+				"weapons_insect_type(" + std::to_string(gold) + ", " + std::to_string(middle) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -254,8 +248,8 @@ int main() {
 				const core::InsectTouchPlan expected =
 					core::PlanInsectTouch(active != 0, beeb, price);
 				const std::string call = "weapons_insect_touch(" +
-					std::string(active ? "true" : "false") + ", " +
-					std::to_string(beeb) + ", " + std::to_string(price) + ")";
+										 std::string(active ? "true" : "false") + ", " +
+										 std::to_string(beeb) + ", " + std::to_string(price) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -270,8 +264,7 @@ int main() {
 					continue;
 				}
 				Check(
-					delta == expected.hot_bug_delta &&
-						(reward != 0.0) == expected.reward &&
+					delta == expected.hot_bug_delta && (reward != 0.0) == expected.reward &&
 						(gold != 0.0) == expected.gold_event &&
 						(common != 0.0) == expected.beeb_event,
 					"insect touch shadow " + call
@@ -281,10 +274,8 @@ int main() {
 	}
 
 	for (int phase = 0; phase <= 30; ++phase) {
-		const core::WaterDestroyEffectPlan expected =
-			core::PlanWaterDestroyEffect(phase);
-		const std::string call =
-			"weapons_water_destroy(" + std::to_string(phase) + ")";
+		const core::WaterDestroyEffectPlan expected = core::PlanWaterDestroyEffect(phase);
+		const std::string call = "weapons_water_destroy(" + std::to_string(phase) + ")";
 		if (!Call(engine, call, &error)) {
 			continue;
 		}
@@ -292,30 +283,23 @@ int main() {
 		if (!Eval(engine, "weapons_bits", &actual, &error)) {
 			continue;
 		}
-		const int expected_bits = (expected.particles ? 1 : 0) |
-			(expected.deform ? 2 : 0) | (expected.explosion ? 4 : 0) |
-			(expected.environment ? 8 : 0);
-		Check(
-			static_cast<int>(actual) == expected_bits,
-			"water destroy shadow " + call
-		);
+		const int expected_bits = (expected.particles ? 1 : 0) | (expected.deform ? 2 : 0) |
+								  (expected.explosion ? 4 : 0) | (expected.environment ? 8 : 0);
+		Check(static_cast<int>(actual) == expected_bits, "water destroy shadow " + call);
 	}
 
 	for (int ground = 0; ground < 2; ++ground) {
 		for (int roll : {0, 4, 5, 14}) {
 			const bool expected = core::WaterDestroyCrater(ground != 0, roll);
 			const std::string call = "weapons_water_crater(" +
-				std::string(ground ? "true" : "false") + ", " +
-				std::to_string(roll) + ")";
+									 std::string(ground ? "true" : "false") + ", " +
+									 std::to_string(roll) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
 			double actual = 0;
 			if (Eval(engine, "weapons_value", &actual, &error)) {
-				Check(
-					(actual != 0.0) == expected,
-					"water crater shadow " + call
-				);
+				Check((actual != 0.0) == expected, "water crater shadow " + call);
 			}
 		}
 	}
@@ -324,18 +308,14 @@ int main() {
 		for (int network = 0; network < 2; ++network) {
 			for (int active = 0; active < 2; ++active) {
 				for (int beeb = 0; beeb < 2; ++beeb) {
-					const core::VangerCollisionPlan expected =
-						core::PlanVangerCollision(
-							target != 0,
-							network != 0,
-							active != 0,
-							beeb != 0
-						);
+					const core::VangerCollisionPlan expected = core::PlanVangerCollision(
+						target != 0, network != 0, active != 0, beeb != 0
+					);
 					const std::string call = "weapons_collision_plan(" +
-						std::string(target ? "true" : "false") + ", " +
-						std::string(network ? "true" : "false") + ", " +
-						std::string(active ? "true" : "false") + ", " +
-						std::string(beeb ? "true" : "false") + ")";
+											 std::string(target ? "true" : "false") + ", " +
+											 std::string(network ? "true" : "false") + ", " +
+											 std::string(active ? "true" : "false") + ", " +
+											 std::string(beeb ? "true" : "false") + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -346,8 +326,7 @@ int main() {
 						continue;
 					}
 					Check(
-						(event != 0.0) == expected.event &&
-							(kill != 0.0) == expected.beeb_kill,
+						(event != 0.0) == expected.event && (kill != 0.0) == expected.beeb_kill,
 						"vanger collision shadow " + call
 					);
 				}

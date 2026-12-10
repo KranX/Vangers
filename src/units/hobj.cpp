@@ -511,13 +511,10 @@ void GeneralSystemInit(void) {
 				for (int line = 0; line < aiMessageData[i].Num; line++) {
 					aiMessageData[i].Time[line] = live.lines[line].time;
 					aiMessageData[i].Color[line] = live.lines[line].color;
-					const std::string encoded = vangers::settings::utf8_to_cp866(
-						live.lines[line].text
-					);
+					const std::string encoded =
+						vangers::settings::utf8_to_cp866(live.lines[line].text);
 					std::strncpy(
-						aiMessageData[i].Data[line],
-						encoded.c_str(),
-						AI_MESSAGE_LEN_STRING - 1
+						aiMessageData[i].Data[line], encoded.c_str(), AI_MESSAGE_LEN_STRING - 1
 					);
 					aiMessageData[i].Data[line][AI_MESSAGE_LEN_STRING - 1] = '\0';
 				}
@@ -2731,35 +2728,14 @@ int CurrentWorldLightParam;
 int DeltaWorldLightParam;
 
 void uvsCopyWorldColorTables(int from, int to) {
-	if (from < 0 || from >= WORLD_MAX || to < 0 || to >= WORLD_MAX ||
-		from == to) {
+	if (from < 0 || from >= WORLD_MAX || to < 0 || to >= WORLD_MAX || from == to) {
 		return;
 	}
-	memcpy(
-		FirstColorPlace[to],
-		FirstColorPlace[from],
-		sizeof(FirstColorPlace[to])
-	);
-	memcpy(
-		LastColorPlace[to],
-		LastColorPlace[from],
-		sizeof(LastColorPlace[to])
-	);
-	memcpy(
-		DecColorPlace[to],
-		DecColorPlace[from],
-		sizeof(DecColorPlace[to])
-	);
-	memcpy(
-		GrayColorCycle[to],
-		GrayColorCycle[from],
-		sizeof(GrayColorCycle[to])
-	);
-	memcpy(
-		WorldLightParam[to],
-		WorldLightParam[from],
-		sizeof(WorldLightParam[to])
-	);
+	memcpy(FirstColorPlace[to], FirstColorPlace[from], sizeof(FirstColorPlace[to]));
+	memcpy(LastColorPlace[to], LastColorPlace[from], sizeof(LastColorPlace[to]));
+	memcpy(DecColorPlace[to], DecColorPlace[from], sizeof(DecColorPlace[to]));
+	memcpy(GrayColorCycle[to], GrayColorCycle[from], sizeof(GrayColorCycle[to]));
+	memcpy(WorldLightParam[to], WorldLightParam[from], sizeof(WorldLightParam[to]));
 }
 
 void uvsSetWorldLightParam(int world, int first, int second, int third) {

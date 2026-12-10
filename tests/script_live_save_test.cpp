@@ -51,21 +51,13 @@ int main() {
 
 	std::string version_one = blob;
 	SetVersion(version_one, 1);
-	Check(
-		DecodeLiveSaveBlob(version_one, &decoded, &error),
-		"decode v1 live save",
-		error
-	);
+	Check(DecodeLiveSaveBlob(version_one, &decoded, &error), "decode v1 live save", error);
 	Check(decoded == state, "v1 decoded state matches");
 
 	std::string future = blob;
 	SetVersion(future, 3);
 	Check(!DecodeLiveSaveBlob(future, &decoded, &error), "future version fails");
-	Check(
-		error.find("unsupported") != std::string::npos,
-		"future version message",
-		error
-	);
+	Check(error.find("unsupported") != std::string::npos, "future version message", error);
 
 	std::string unknown = blob;
 	unknown[0] = 'X';
@@ -79,10 +71,7 @@ int main() {
 		"truncated payload fails"
 	);
 	error.clear();
-	Check(
-		!DecodeLiveSaveBlob(blob + "x", &decoded, &error),
-		"trailing data fails"
-	);
+	Check(!DecodeLiveSaveBlob(blob + "x", &decoded, &error), "trailing data fails");
 
 	// An oversized declared size is rejected before allocating.
 	std::string oversized = blob;
@@ -94,11 +83,7 @@ int main() {
 	Check(!DecodeLiveSaveBlob(oversized, &decoded, &error), "oversized state fails");
 
 	Check(
-		!EncodeLiveSaveBlob(
-			std::string(kMaxLiveSaveState + 1, 'x'),
-			&blob,
-			&error
-		),
+		!EncodeLiveSaveBlob(std::string(kMaxLiveSaveState + 1, 'x'), &blob, &error),
 		"oversized encode fails"
 	);
 
@@ -120,11 +105,7 @@ int main() {
 	bool present = false;
 	LiveSaveFooter read_footer;
 	error.clear();
-	Check(
-		ReadLiveSaveFooter(with_footer, &read_footer, &present, &error),
-		"read footer",
-		error
-	);
+	Check(ReadLiveSaveFooter(with_footer, &read_footer, &present, &error), "read footer", error);
 	Check(present, "footer is detected");
 	Check(read_footer.sim_hash == footer.sim_hash, "footer sim hash");
 	Check(read_footer.content_hash == footer.content_hash, "footer content hash");
@@ -132,11 +113,7 @@ int main() {
 	Check(read_footer.pack_hash == footer.pack_hash, "footer pack hash");
 
 	present = true;
-	Check(
-		ReadLiveSaveFooter(blob, &read_footer, &present, &error),
-		"read legacy blob",
-		error
-	);
+	Check(ReadLiveSaveFooter(blob, &read_footer, &present, &error), "read legacy blob", error);
 	Check(!present, "legacy blob has no footer");
 
 	std::string bad_version = footer_data;
@@ -146,17 +123,10 @@ int main() {
 		!ReadLiveSaveFooter(bad_version, &read_footer, &present, &error),
 		"footer version is validated"
 	);
-	Check(
-		error.find("unsupported") != std::string::npos,
-		"footer version message",
-		error
-	);
+	Check(error.find("unsupported") != std::string::npos, "footer version message", error);
 
 	std::vector<std::string> reordered{"beta", "alpha"};
-	Check(
-		PackListHash(reordered) != PackListHash(packs),
-		"pack hash is order sensitive"
-	);
+	Check(PackListHash(reordered) != PackListHash(packs), "pack hash is order sensitive");
 
 	return failures == 0 ? 0 : 1;
 }

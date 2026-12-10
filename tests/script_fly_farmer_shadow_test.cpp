@@ -77,23 +77,14 @@ int main() {
 					for (int sy : {-1, 0, 4}) {
 						for (int timer : {199, 200, 5399, 5400, 5401}) {
 							for (bool corn : {false, true}) {
-								const core::FlyFarmerStep expected =
-									core::AdvanceFlyFarmer(
-										x,
-										y,
-										sx,
-										sy,
-										world_size,
-										world_size,
-										timer,
-										corn
-									);
-								const std::string call = "fly_advance(" +
-									std::to_string(x) + ", " + std::to_string(y) + ", " +
-									std::to_string(sx) + ", " + std::to_string(sy) + ", " +
-									std::to_string(world_size) + ", " +
-									std::to_string(world_size) + ", " +
-									std::to_string(timer) + ", " +
+								const core::FlyFarmerStep expected = core::AdvanceFlyFarmer(
+									x, y, sx, sy, world_size, world_size, timer, corn
+								);
+								const std::string call =
+									"fly_advance(" + std::to_string(x) + ", " + std::to_string(y) +
+									", " + std::to_string(sx) + ", " + std::to_string(sy) + ", " +
+									std::to_string(world_size) + ", " + std::to_string(world_size) +
+									", " + std::to_string(timer) + ", " +
 									(corn ? "true" : "false") + ")";
 								if (!engine.LoadString(call, "fly advance", &error)) {
 									Check(false, "call " + call, error);
@@ -109,7 +100,9 @@ int main() {
 									!Eval(engine, "fly_y", &actual_y, &eval_error) ||
 									!Eval(engine, "fly_timer", &actual_timer, &eval_error) ||
 									!Eval(engine, "fly_corn_check", &actual_corn, &eval_error) ||
-									!Eval(engine, "fly_remove_check", &actual_remove, &eval_error)) {
+									!Eval(
+										engine, "fly_remove_check", &actual_remove, &eval_error
+									)) {
 									Check(false, "evaluate " + call, eval_error);
 									continue;
 								}
@@ -131,8 +124,8 @@ int main() {
 	for (int current = 0; current <= 10; ++current) {
 		for (int roll = 0; roll <= 4; ++roll) {
 			const int expected = core::CornStackAmount(current, roll);
-			const std::string call = "fly_stack(" + std::to_string(current) + ", " +
-				std::to_string(roll) + ")";
+			const std::string call =
+				"fly_stack(" + std::to_string(current) + ", " + std::to_string(roll) + ")";
 			if (!engine.LoadString(call, "fly stack", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -141,10 +134,7 @@ int main() {
 			if (!Eval(engine, "fly_stack_value", &actual, &error)) {
 				continue;
 			}
-			Check(
-				actual == static_cast<double>(expected),
-				"corn stack shadow " + call
-			);
+			Check(actual == static_cast<double>(expected), "corn stack shadow " + call);
 		}
 	}
 
@@ -160,21 +150,13 @@ int main() {
 			(mask & 128) != 0,
 		};
 		const bool expected = core::FlyFarmerCanReceiveCorn(
-			values[0],
-			values[1],
-			values[2],
-			values[3],
-			values[4],
-			values[5],
-			values[6],
-			values[7]
+			values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7]
 		);
-		const std::string call = "fly_receive(" +
-			std::string(values[0] ? "true" : "false") + ", " +
-			(values[1] ? "true" : "false") + ", " + (values[2] ? "true" : "false") +
-			", " + (values[3] ? "true" : "false") + ", " +
-			(values[4] ? "true" : "false") + ", " + (values[5] ? "true" : "false") +
-			", " + (values[6] ? "true" : "false") + ", " +
+		const std::string call =
+			"fly_receive(" + std::string(values[0] ? "true" : "false") + ", " +
+			(values[1] ? "true" : "false") + ", " + (values[2] ? "true" : "false") + ", " +
+			(values[3] ? "true" : "false") + ", " + (values[4] ? "true" : "false") + ", " +
+			(values[5] ? "true" : "false") + ", " + (values[6] ? "true" : "false") + ", " +
 			(values[7] ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "fly receive", &error)) {
 			Check(false, "call " + call, error);
@@ -184,10 +166,7 @@ int main() {
 		if (!Eval(engine, "fly_receive_value", &actual, &error)) {
 			continue;
 		}
-		Check(
-			(actual != 0.0) == expected,
-			"fly farmer receive shadow " + call
-		);
+		Check((actual != 0.0) == expected, "fly farmer receive shadow " + call);
 	}
 
 	for (int mask = 0; mask < 32; ++mask) {
@@ -197,18 +176,13 @@ int main() {
 		const bool grow_roll_zero = (mask & 4) != 0;
 		const bool remove_roll_zero = (mask & 8) != 0;
 		const bool speed_roll_zero = (mask & 16) != 0;
-		const core::FlyFarmerQuantDecision expected = core::DecideFlyFarmerQuant(
-			step,
-			grow_roll_zero,
-			remove_roll_zero,
-			speed_roll_zero
-		);
-		const std::string call = "fly_quant(" +
-			std::string(step.corn_check ? "true" : "false") + ", " +
-			(step.remove_check ? "true" : "false") + ", " +
-			(grow_roll_zero ? "true" : "false") + ", " +
-			(remove_roll_zero ? "true" : "false") + ", " +
-			(speed_roll_zero ? "true" : "false") + ")";
+		const core::FlyFarmerQuantDecision expected =
+			core::DecideFlyFarmerQuant(step, grow_roll_zero, remove_roll_zero, speed_roll_zero);
+		const std::string call = "fly_quant(" + std::string(step.corn_check ? "true" : "false") +
+								 ", " + (step.remove_check ? "true" : "false") + ", " +
+								 (grow_roll_zero ? "true" : "false") + ", " +
+								 (remove_roll_zero ? "true" : "false") + ", " +
+								 (speed_roll_zero ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "fly quant", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -217,13 +191,12 @@ int main() {
 		if (!Eval(engine, "fly_quant_bits", &actual, &error)) {
 			continue;
 		}
-		const int expected_bits = (expected.grow_corn ? 1 : 0) |
-			(expected.remove_target ? 2 : 0) | (expected.change_speed ? 4 : 0);
+		const int expected_bits = (expected.grow_corn ? 1 : 0) | (expected.remove_target ? 2 : 0) |
+								  (expected.change_speed ? 4 : 0);
 		Check(
 			static_cast<int>(actual) == expected_bits,
 			"fly farmer quant shadow " + call,
-			std::to_string(static_cast<int>(actual)) + " != " +
-				std::to_string(expected_bits)
+			std::to_string(static_cast<int>(actual)) + " != " + std::to_string(expected_bits)
 		);
 	}
 

@@ -128,12 +128,8 @@ enum class CaravanSpotAction {
 	GoFromSpot,
 };
 
-CaravanSpotAction DecideCaravanSpot(
-	bool thief_shape,
-	bool game_soon,
-	bool game_now,
-	bool thief_roll_zero
-);
+CaravanSpotAction
+DecideCaravanSpot(bool thief_shape, bool game_soon, bool game_now, bool thief_roll_zero);
 
 // Tabutask sleeping: spots always leave, escaves pick GO_FROM_ESCAVE on
 // RND(2)==0 and GO_NEW_ESCAVE otherwise.
@@ -210,7 +206,7 @@ struct EmuPosition {
 // uvsVanger::emuStep. Moves one off-screen step toward the target. The caller
 // supplies the legacy RND stream: RND(2) then RND(5) are only requested when
 // the target row differs.
-template <typename Roll>
+template<typename Roll>
 EmuPosition AdvanceEmuStep(int x, int y, int target_x, int target_y, int speed, Roll roll) {
 	if (target_y > y) {
 		const int dy = speed + roll(2);
@@ -321,11 +317,7 @@ struct JumpCyclePlan {
 	bool world_unable = false;
 };
 
-JumpCyclePlan PlanJumpCycle(
-	bool has_escaves,
-	int current_stage,
-	bool bunch_unable
-);
+JumpCyclePlan PlanJumpCycle(bool has_escaves, int current_stage, bool bunch_unable);
 
 // makeJump speed roll: every shape except the thief gets 3 + RND(V_SPEED_MAX);
 // the thief keeps speed 3.
@@ -340,19 +332,11 @@ enum class ExitDestination {
 
 // go_from_escave destination order: no trade name picks a random spot; a trade
 // name prefers a spot, then an escave.
-ExitDestination PlanEscaveExit(
-	bool has_trade_name,
-	bool spot_found,
-	bool escave_found
-);
+ExitDestination PlanEscaveExit(bool has_trade_name, bool spot_found, bool escave_found);
 
 // go_from_spot destination order: no trade name picks the world's first escave;
 // a trade name prefers a spot, then an escave.
-ExitDestination PlanSpotExit(
-	bool has_trade_name,
-	bool spot_found,
-	bool escave_found
-);
+ExitDestination PlanSpotExit(bool has_trade_name, bool spot_found, bool escave_found);
 
 // The gamer buys the trade item from an escave/spot unless they are a thief.
 bool ExitBuysTradeItem(bool has_trade, bool is_thief);
@@ -428,23 +412,15 @@ struct SpotDeparturePlan {
 };
 
 // uvsSpot::may_go_away: a missing mech aborts, locked towns block departure.
-SpotDeparturePlan PlanSpotDeparture(
-	bool has_mech,
-	bool locked,
-	bool world_locked
-);
+SpotDeparturePlan PlanSpotDeparture(bool has_mech, bool locked, bool world_locked);
 
 // uvsEscave/uvsSpot::real_hunter_now lock gate.
 bool CanOfferRealHunter(bool escave_locked, bool world_locked);
 
 // uvsVanger::emuQuant: off-screen tabs/slaves/rangers/thieves/caravans/killers
 // step while awake; free movement skips the tick when RND(3) is nonzero.
-EmuQuantAction PlanEmuQuant(
-	bool emu_shape,
-	bool active_status,
-	bool free_movement,
-	bool roll_nonzero
-);
+EmuQuantAction
+PlanEmuQuant(bool emu_shape, bool active_status, bool free_movement, bool roll_nonzero);
 
 } // namespace vangers::core
 

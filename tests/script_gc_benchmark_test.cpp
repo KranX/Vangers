@@ -31,9 +31,8 @@ double Percentile(std::vector<double> values, double fraction) {
 		return 0.0;
 	}
 	std::sort(values.begin(), values.end());
-	const std::size_t index = static_cast<std::size_t>(
-		fraction * static_cast<double>(values.size() - 1)
-	);
+	const std::size_t index =
+		static_cast<std::size_t>(fraction * static_cast<double>(values.size() - 1));
 	return values[index];
 }
 
@@ -72,16 +71,10 @@ int main() {
 		const auto start = std::chrono::steady_clock::now();
 		lua_gc(engine.LuaState(), LUA_GCCOLLECT, 0);
 		const auto end = std::chrono::steady_clock::now();
-		gc_ms.push_back(
-			std::chrono::duration<double, std::milli>(end - start).count()
-		);
+		gc_ms.push_back(std::chrono::duration<double, std::milli>(end - start).count());
 	}
 
-	Check(
-		engine.LoadString("chunks = nil", "release", &error),
-		"release benchmark memory",
-		error
-	);
+	Check(engine.LoadString("chunks = nil", "release", &error), "release benchmark memory", error);
 	lua_gc(engine.LuaState(), LUA_GCCOLLECT, 0);
 	const std::size_t released = engine.Stats().memory_used;
 	Check(released < loaded, "released state lowers memory", std::to_string(released));
@@ -95,8 +88,11 @@ int main() {
 			  << "ms used=" << released << "B peak=" << stats.memory_peak << "B\n";
 
 	Check(p99 < 50.0, "GC p99 budget", std::to_string(p99) + "ms");
-	Check(stats.memory_peak < 64u * 1024u * 1024u, "memory peak budget",
-		std::to_string(stats.memory_peak));
+	Check(
+		stats.memory_peak < 64u * 1024u * 1024u,
+		"memory peak budget",
+		std::to_string(stats.memory_peak)
+	);
 	Check(released < stats.memory_peak, "released memory below peak");
 
 	engine.Shutdown();

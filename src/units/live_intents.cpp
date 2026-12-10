@@ -1,5 +1,5 @@
-#include "../global.h"
 #include "../common.h"
+#include "../global.h"
 #include "lang.h"
 
 #include "../core/effect_names.h"
@@ -18,8 +18,8 @@
 #include "../particle/particle.h"
 #include "../particle/partmap.h"
 
-#include "../sound/hsound.h"
 #include "../sound/hmusic.h"
+#include "../sound/hsound.h"
 #include "effect.h"
 #include "live_intents.h"
 
@@ -46,15 +46,15 @@ namespace {
 
 constexpr bool NamedEffectsMatchEnum() {
 	return vangers::core::kNamedEffectCount == 9 &&
-		vangers::core::kNamedEffects[0].legacy_id == EFF_CRUSTER_EXPLOSION &&
-		vangers::core::kNamedEffects[1].legacy_id == EFF_MECHOS_EXPLOSION &&
-		vangers::core::kNamedEffects[2].legacy_id == EFF_MECHOS_COLLISION &&
-		vangers::core::kNamedEffects[3].legacy_id == EFF_SHOT_0 &&
-		vangers::core::kNamedEffects[4].legacy_id == EFF_PICK &&
-		vangers::core::kNamedEffects[5].legacy_id == EFF_DROP &&
-		vangers::core::kNamedEffects[6].legacy_id == EFF_CRASH &&
-		vangers::core::kNamedEffects[7].legacy_id == EFF_THUNDER &&
-		vangers::core::kNamedEffects[8].legacy_id == EFF_CHECKPOINT;
+		   vangers::core::kNamedEffects[0].legacy_id == EFF_CRUSTER_EXPLOSION &&
+		   vangers::core::kNamedEffects[1].legacy_id == EFF_MECHOS_EXPLOSION &&
+		   vangers::core::kNamedEffects[2].legacy_id == EFF_MECHOS_COLLISION &&
+		   vangers::core::kNamedEffects[3].legacy_id == EFF_SHOT_0 &&
+		   vangers::core::kNamedEffects[4].legacy_id == EFF_PICK &&
+		   vangers::core::kNamedEffects[5].legacy_id == EFF_DROP &&
+		   vangers::core::kNamedEffects[6].legacy_id == EFF_CRASH &&
+		   vangers::core::kNamedEffects[7].legacy_id == EFF_THUNDER &&
+		   vangers::core::kNamedEffects[8].legacy_id == EFF_CHECKPOINT;
 }
 
 static_assert(NamedEffectsMatchEnum(), "named effect table drifted from EFFECT_VALUE");

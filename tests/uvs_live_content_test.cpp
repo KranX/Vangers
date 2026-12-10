@@ -63,11 +63,7 @@ uvsWorld *MakeWorld(const char *name, int x_power, int y_power) {
 	return world;
 }
 
-vangers::uvs::LiveMechDefinition MechDefinition(
-	const char *name,
-	int type,
-	int category
-) {
+vangers::uvs::LiveMechDefinition MechDefinition(const char *name, int type, int category) {
 	vangers::uvs::LiveMechDefinition definition;
 	definition.name = name;
 	definition.model = "MODEL";
@@ -139,8 +135,7 @@ bool uvsAppendWorld(uvsWorld *world) {
 void uvsCopyWorldColorTables(int, int) {}
 void uvsSetWorldLightParam(int, int, int, int) {}
 bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town) {
-	if (town == nullptr || template_town == nullptr ||
-		template_town->Pbunch == nullptr) {
+	if (town == nullptr || template_town == nullptr || template_town->Pbunch == nullptr) {
 		return false;
 	}
 	town->Pbunch = template_town->Pbunch;
@@ -204,10 +199,14 @@ int main() {
 	Check(MAX_ITEM_TYPE == 4, "append grows the table");
 	Check(uvsItemTable[0] == base_goods, "base item 0 keeps its slot");
 	Check(uvsItemTable[1] == base_weapon, "base item 1 keeps its slot");
-	Check(uvsItemTable[2] != nullptr && std::strcmp(uvsItemTable[2]->name, "MOD_GOODS") == 0,
-		  "first mod item name");
-	Check(uvsItemTable[2] != nullptr && uvsItemTable[2]->type == UVS_ITEM_STATUS::GOODS,
-		  "first mod item status");
+	Check(
+		uvsItemTable[2] != nullptr && std::strcmp(uvsItemTable[2]->name, "MOD_GOODS") == 0,
+		"first mod item name"
+	);
+	Check(
+		uvsItemTable[2] != nullptr && uvsItemTable[2]->type == UVS_ITEM_STATUS::GOODS,
+		"first mod item status"
+	);
 	Check(uvsItemTable[2] != nullptr && uvsItemTable[2]->size == 2, "first mod item size");
 	Check(uvsItemTable[2] != nullptr && uvsItemTable[2]->param1 == 7, "first mod item param1");
 	Check(
@@ -216,10 +215,14 @@ int main() {
 			uvsItemTable[2]->SteelerTypeFull != uvsItemTable[2]->SteelerTypeEmpty,
 		"default steeler types are assigned uniquely"
 	);
-	Check(uvsItemTable[3] != nullptr && std::strcmp(uvsItemTable[3]->name, "MOD_WEAPON") == 0,
-		  "second mod item name");
-	Check(uvsItemTable[3] != nullptr && uvsItemTable[3]->SteelerTypeFull == 101,
-		  "second mod item steeler type");
+	Check(
+		uvsItemTable[3] != nullptr && std::strcmp(uvsItemTable[3]->name, "MOD_WEAPON") == 0,
+		"second mod item name"
+	);
+	Check(
+		uvsItemTable[3] != nullptr && uvsItemTable[3]->SteelerTypeFull == 101,
+		"second mod item steeler type"
+	);
 
 	// Duplicates and invalid entries are skipped independently.
 	warnings.clear();
@@ -234,8 +237,10 @@ int main() {
 	Check(AppendItemDefinitions(definitions, &warnings, &error), "mixed items are reported", error);
 	Check(warnings.size() == 5, "five entries are skipped");
 	Check(MAX_ITEM_TYPE == 5, "one valid entry is appended");
-	Check(uvsItemTable[4] != nullptr && std::strcmp(uvsItemTable[4]->name, "MOD_NEW") == 0,
-		  "appended item name");
+	Check(
+		uvsItemTable[4] != nullptr && std::strcmp(uvsItemTable[4]->name, "MOD_NEW") == 0,
+		"appended item name"
+	);
 
 	// Nothing valid means no table change.
 	const int before = MAX_ITEM_TYPE;
@@ -244,7 +249,9 @@ int main() {
 		Definition("BAD_ONE", 0, 1, 1),
 		Definition("BAD_TWO", UVS_ITEM_STATUS::GOODS, -1, 1),
 	};
-	Check(AppendItemDefinitions(definitions, &warnings, &error), "invalid-only batch succeeds", error);
+	Check(
+		AppendItemDefinitions(definitions, &warnings, &error), "invalid-only batch succeeds", error
+	);
 	Check(warnings.size() == 2, "invalid-only batch reports entries");
 	Check(MAX_ITEM_TYPE == before, "invalid-only batch leaves the table unchanged");
 
@@ -261,27 +268,16 @@ int main() {
 	shop_town->Pshop->Price = new int[MAX_ITEM_TYPE * 3]();
 	shop_town->Pshop->ItemHere = new char[MAX_ITEM_TYPE]();
 	shop_town->link(EscaveTail);
-	LiveItemDefinition priced =
-		Definition("MOD_SHOP", UVS_ITEM_STATUS::DEVICE, 0, 1, 77, 78);
+	LiveItemDefinition priced = Definition("MOD_SHOP", UVS_ITEM_STATUS::DEVICE, 0, 1, 77, 78);
 	priced.shop = "TEST_TOWN";
 	priced.price = 250;
 	priced.sell_price = 100;
 	warnings.clear();
-	Check(
-		AppendItemDefinitions({priced}, &warnings, &error),
-		"append shop item",
-		error
-	);
+	Check(AppendItemDefinitions({priced}, &warnings, &error), "append shop item", error);
 	Check(MAX_ITEM_TYPE == before + 1, "shop item grows the table");
 	const int shop_index = MAX_ITEM_TYPE - 1;
-	Check(
-		shop_town->Pshop->Price[MAX_ITEM_TYPE + shop_index] == 100,
-		"shop item sell price"
-	);
-	Check(
-		shop_town->Pshop->Price[MAX_ITEM_TYPE * 2 + shop_index] == 250,
-		"shop item buy price"
-	);
+	Check(shop_town->Pshop->Price[MAX_ITEM_TYPE + shop_index] == 100, "shop item sell price");
+	Check(shop_town->Pshop->Price[MAX_ITEM_TYPE * 2 + shop_index] == 250, "shop item buy price");
 	Check(shop_town->Pshop->ItemHere[shop_index] == 1, "shop item availability");
 	bool shop_item_found = false;
 	for (listElem *entry = shop_town->Pshop->Pitem; entry != nullptr; entry = entry->next) {
@@ -328,8 +324,7 @@ int main() {
 		"world replacement patches the existing slot"
 	);
 	Check(
-		WorldTable[1] != nullptr && WorldTable[1]->x_size == 2 &&
-			WorldTable[1]->y_size == 4,
+		WorldTable[1] != nullptr && WorldTable[1]->x_size == 2 && WorldTable[1]->y_size == 4,
 		"first world replacement wins"
 	);
 	Check(WorldTable[2] == nullptr, "world replacement never adds a slot");
@@ -364,16 +359,13 @@ int main() {
 	world_warnings.clear();
 	error.clear();
 	Check(
-		ApplyWorldAdditions({added_world}, &world_warnings, &error),
-		"apply world addition",
-		error
+		ApplyWorldAdditions({added_world}, &world_warnings, &error), "apply world addition", error
 	);
 	Check(world_warnings.empty(), "valid world addition produces no warnings");
 	Check(
 		WorldTable[2] != nullptr && WorldTable[2]->name != nullptr &&
-			std::strcmp(WorldTable[2]->name, "MOD_WORLD") == 0 &&
-			WorldTable[2]->gIndex == 2 && WorldTable[2]->x_size == 16 &&
-			WorldTable[2]->y_size == 32,
+			std::strcmp(WorldTable[2]->name, "MOD_WORLD") == 0 && WorldTable[2]->gIndex == 2 &&
+			WorldTable[2]->x_size == 16 && WorldTable[2]->y_size == 32,
 		"world addition is appended"
 	);
 	world_warnings.clear();
@@ -424,8 +416,7 @@ int main() {
 	);
 	Check(world_warnings.size() == 1, "missing world template produces a warning");
 	Check(
-		WorldTable[3] != nullptr && WorldTable[3]->gIndex == 3,
-		"second world addition is appended"
+		WorldTable[3] != nullptr && WorldTable[3]->gIndex == 3, "second world addition is appended"
 	);
 
 	// Town replacements reposition existing escaves/spots in linked arrays.
@@ -448,10 +439,7 @@ int main() {
 	error.clear();
 	Check(ApplyTownDefinitions(towns, &town_warnings, &error), "apply valid towns", error);
 	Check(town_warnings.size() == 2, "unknown and duplicate towns are skipped");
-	Check(
-		town->pos_x == 100 && town->pos_y == 200,
-		"town replacement patches the existing spot"
-	);
+	Check(town->pos_x == 100 && town->pos_y == 200, "town replacement patches the existing spot");
 
 	town_warnings.clear();
 	towns = {{"BASE_TOWN", "", 5000, 1}};
@@ -487,32 +475,25 @@ int main() {
 	};
 	error.clear();
 	Check(
-		ApplyPassageDefinitions(passages, &passage_warnings, &error),
-		"apply valid passages",
-		error
+		ApplyPassageDefinitions(passages, &passage_warnings, &error), "apply valid passages", error
 	);
 	Check(passage_warnings.size() == 3, "invalid passages are skipped");
 	Check(PassageTail != nullptr, "passage is linked");
 	if (PassageTail != nullptr) {
 		uvsPassage *passage = static_cast<uvsPassage *>(PassageTail);
 		Check(
-			passage->name != nullptr &&
-				std::strcmp(passage->name, "MOD_PASSAGE") == 0,
+			passage->name != nullptr && std::strcmp(passage->name, "MOD_PASSAGE") == 0,
 			"passage name"
 		);
 		Check(
-			passage->Pworld == WorldTable[0] && passage->Poutput == WorldTable[1],
-			"passage worlds"
+			passage->Pworld == WorldTable[0] && passage->Poutput == WorldTable[1], "passage worlds"
 		);
 		Check(passage->pos_x == 1 && passage->pos_y == 2, "passage position");
 	}
 	Check(WorldTable[0]->pssTmax == 2, "passage world count grows");
 
 	passage_warnings.clear();
-	Check(
-		ApplyPassageDefinitions({}, &passage_warnings, &error),
-		"empty passage batch succeeds"
-	);
+	Check(ApplyPassageDefinitions({}, &passage_warnings, &error), "empty passage batch succeeds");
 	Check(passage_warnings.empty(), "empty passage batch produces no warnings");
 
 	// Mech insertion keeps the main/raffa/constructor group boundaries.
@@ -535,15 +516,11 @@ int main() {
 	mechs[0].sell_price = 40;
 	mechs[0].box[0] = 2;
 	error.clear();
-	Check(
-		AppendMechDefinitions(mechs, &mech_warnings, &error),
-		"append valid mechs",
-		error
-	);
+	Check(AppendMechDefinitions(mechs, &mech_warnings, &error), "append valid mechs", error);
 	Check(mech_warnings.empty(), "valid mechs produce no warnings");
 	Check(
-		MAX_MECHOS_MAIN == 3 && MAX_MECHOS_RAFFA == 2 &&
-			MAX_MECHOS_CONSTRACTOR == 2 && MAX_MECHOS_TYPE == 7,
+		MAX_MECHOS_MAIN == 3 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_CONSTRACTOR == 2 &&
+			MAX_MECHOS_TYPE == 7,
 		"mech group counts"
 	);
 	Check(
@@ -551,14 +528,12 @@ int main() {
 		"base main mechs keep their slots"
 	);
 	Check(
-		uvsMechosTable[2] != nullptr &&
-			std::strcmp(uvsMechosTable[2]->name, "MOD_MAIN") == 0,
+		uvsMechosTable[2] != nullptr && std::strcmp(uvsMechosTable[2]->name, "MOD_MAIN") == 0,
 		"mod main mech index"
 	);
 	Check(uvsMechosTable[3] == base_raffa, "base raffa mech shifted");
 	Check(
-		uvsMechosTable[4] != nullptr &&
-			std::strcmp(uvsMechosTable[4]->name, "MOD_RAFFA") == 0,
+		uvsMechosTable[4] != nullptr && std::strcmp(uvsMechosTable[4]->name, "MOD_RAFFA") == 0,
 		"mod raffa mech index"
 	);
 	Check(uvsMechosTable[5] == base_constructor, "base constructor mech shifted");
@@ -569,10 +544,7 @@ int main() {
 	);
 	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->price == 100, "mech price");
 	Check(uvsMechosTable[2] != nullptr && uvsMechosTable[2]->box[0] == 2, "mech box");
-	Check(
-		std::strcmp(vangers::uvs::LiveMechModelName(2), "MODEL") == 0,
-		"mech model override"
-	);
+	Check(std::strcmp(vangers::uvs::LiveMechModelName(2), "MODEL") == 0, "mech model override");
 	Check(
 		std::strcmp(vangers::uvs::LiveMechModelName(6), "MODEL") == 0,
 		"constructor mech model override"
@@ -592,13 +564,12 @@ int main() {
 	Check(AppendMechDefinitions(mechs, &mech_warnings, &error), "mixed mechs", error);
 	Check(mech_warnings.size() == 3, "three mech entries are skipped");
 	Check(
-		MAX_MECHOS_MAIN == 4 && MAX_MECHOS_RAFFA == 2 &&
-			MAX_MECHOS_CONSTRACTOR == 2 && MAX_MECHOS_TYPE == 8,
+		MAX_MECHOS_MAIN == 4 && MAX_MECHOS_RAFFA == 2 && MAX_MECHOS_CONSTRACTOR == 2 &&
+			MAX_MECHOS_TYPE == 8,
 		"one mech is inserted"
 	);
 	Check(
-		uvsMechosTable[3] != nullptr &&
-			std::strcmp(uvsMechosTable[3]->name, "MOD_OTHER") == 0,
+		uvsMechosTable[3] != nullptr && std::strcmp(uvsMechosTable[3]->name, "MOD_OTHER") == 0,
 		"second mod main mech index"
 	);
 	Check(uvsMechosTable[4] == base_raffa, "raffa mech shifted again");
@@ -650,11 +621,7 @@ int main() {
 	std::vector<std::string> task_warnings;
 	error.clear();
 	Check(
-		ApplyTabutaskDefinitions(
-			{item_offer, town_offer},
-			&task_warnings,
-			&error
-		),
+		ApplyTabutaskDefinitions({item_offer, town_offer}, &task_warnings, &error),
 		"apply tabutask offers",
 		error
 	);
@@ -666,20 +633,17 @@ int main() {
 			static_cast<uvsTabuTaskType *>(TabuTaskTypeTail) == base_task,
 		"base task keeps its id"
 	);
-	uvsTabuTaskType *item_task =
-		static_cast<uvsTabuTaskType *>(base_task->next);
+	uvsTabuTaskType *item_task = static_cast<uvsTabuTaskType *>(base_task->next);
 	Check(
 		item_task != nullptr && item_task->cash == 100 &&
 			item_task->work_on_target == UVS_TABUTASK_WORK::DELIVER &&
-			item_task->item_number == 1 && item_task->item[0] == 0 &&
-			item_task->item_count[0] == 2,
+			item_task->item_number == 1 && item_task->item[0] == 0 && item_task->item_count[0] == 2,
 		"item offer fields"
 	);
 	uvsTabuTaskType *town_task =
 		item_task != nullptr ? static_cast<uvsTabuTaskType *>(item_task->next) : nullptr;
 	Check(
-		town_task != nullptr &&
-			town_task->Ptarget == static_cast<uvsTarget *>(task_town),
+		town_task != nullptr && town_task->Ptarget == static_cast<uvsTarget *>(task_town),
 		"town offer target"
 	);
 
@@ -710,12 +674,8 @@ int main() {
 	Check(task_warnings.empty(), "mid-list offer produces no warnings");
 	Check(MAX_TABUTASK == 5, "mid-list offer grows the table");
 	Check(task_town->TabuTaskCount == 4, "first town range grows");
-	Check(
-		second_task_town->TabuTaskID == 4,
-		"later task town id shifts by the inserted count"
-	);
-	uvsTabuTaskType *mid_task =
-		static_cast<uvsTabuTaskType *>(town_task->next);
+	Check(second_task_town->TabuTaskID == 4, "later task town id shifts by the inserted count");
+	uvsTabuTaskType *mid_task = static_cast<uvsTabuTaskType *>(town_task->next);
 	Check(
 		mid_task != nullptr && mid_task->work_on_target == 20,
 		"custom work id is stored on the task"
@@ -782,17 +742,15 @@ int main() {
 	std::vector<std::string> town_add_warnings;
 	error.clear();
 	Check(
-		ApplyTownAdditions({town_add}, &town_add_warnings, &error),
-		"add town from template",
-		error
+		ApplyTownAdditions({town_add}, &town_add_warnings, &error), "add town from template", error
 	);
 	Check(town_add_warnings.empty(), "valid town addition produces no warnings");
 	uvsEscave *added_town = static_cast<uvsEscave *>(
 		EscaveTail != nullptr ? EscaveTail->seekName("MOD_TOWN") : nullptr
 	);
 	Check(
-		added_town != nullptr && added_town->Pworld == WorldTable[0] &&
-			added_town->pos_x == 10 && added_town->pos_y == 20,
+		added_town != nullptr && added_town->Pworld == WorldTable[0] && added_town->pos_x == 10 &&
+			added_town->pos_y == 20,
 		"added town fields"
 	);
 	Check(
@@ -817,10 +775,7 @@ int main() {
 		error
 	);
 	Check(town_add_warnings.size() == 1, "unknown town template produces a warning");
-	Check(
-		EscaveTail->seekName("MOD_TOWN_2") == nullptr,
-		"unknown template adds no town"
-	);
+	Check(EscaveTail->seekName("MOD_TOWN_2") == nullptr, "unknown template adds no town");
 	uvsMechosType **saved_mech_table = uvsMechosTable;
 	const int saved_mech_count = MAX_MECHOS_TYPE;
 	uvsMechosTable = nullptr;

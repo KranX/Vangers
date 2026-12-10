@@ -36,21 +36,9 @@ int main() {
 	std::string error;
 
 	TypeRegistry registry;
-	Check(
-		registry.AddBase(TypeCategory::Item, "TEST_GUN", 2, &error),
-		"add base item",
-		error
-	);
-	Check(
-		registry.AddBase(TypeCategory::Mech, "TestMech", 1, &error),
-		"add base mech",
-		error
-	);
-	Check(
-		registry.AddBase(TypeCategory::World, "TestWorld", 1, &error),
-		"add base world",
-		error
-	);
+	Check(registry.AddBase(TypeCategory::Item, "TEST_GUN", 2, &error), "add base item", error);
+	Check(registry.AddBase(TypeCategory::Mech, "TestMech", 1, &error), "add base mech", error);
+	Check(registry.AddBase(TypeCategory::World, "TestWorld", 1, &error), "add base world", error);
 
 	TypeRecord beacon;
 	beacon.category = TypeCategory::Object;
@@ -78,21 +66,14 @@ int main() {
 		registry.Find(TypeCategory::Item, "base:item/TEST_GUN") == gun,
 		"find base item by canonical name"
 	);
-	Check(
-		registry.Find(TypeCategory::Item, 2) == gun,
-		"find base item by runtime id"
-	);
-	Check(
-		registry.Find(TypeCategory::Mech, "TEST_GUN") == nullptr,
-		"category lookup is isolated"
-	);
+	Check(registry.Find(TypeCategory::Item, 2) == gun, "find base item by runtime id");
+	Check(registry.Find(TypeCategory::Mech, "TEST_GUN") == nullptr, "category lookup is isolated");
 	Check(registry.LegacyId(TypeCategory::Item, "TEST_GUN") == 2, "legacy id lookup");
 
 	const TypeRecord *alpha_record = registry.Find(TypeCategory::Object, "example:alpha");
 	Check(alpha_record != nullptr, "find scripted type by namespace alias");
 	Check(
-		alpha_record != nullptr && alpha_record->runtime_id == 0x10000,
-		"first scripted runtime id"
+		alpha_record != nullptr && alpha_record->runtime_id == 0x10000, "first scripted runtime id"
 	);
 	const TypeRecord *beacon_record = registry.Find(TypeCategory::Object, "example:object/beacon");
 	Check(beacon_record != nullptr, "find scripted type by canonical name");
@@ -166,7 +147,9 @@ int main() {
 	GameData data;
 	const std::string directory = std::string(TEST_DATA_DIR) + "/game_data";
 	Check(data.LoadDirectory(directory, &error), "load synthetic game data", error);
-	Check(data.TypeCatalogError().empty(), "base type catalog has no error", data.TypeCatalogError());
+	Check(
+		data.TypeCatalogError().empty(), "base type catalog has no error", data.TypeCatalogError()
+	);
 	Check(data.SealTypes(&error), "seal game data base catalog", error);
 	const TypeRegistry &types = data.Types();
 	Check(types.IsSealed(), "game data base catalog is sealed");
@@ -191,8 +174,7 @@ int main() {
 	);
 	Check(types.Count(TypeCategory::Model) == 4, "base model count");
 	Check(
-		types.Find(TypeCategory::Model, "base:model/Bug") != nullptr,
-		"base model canonical lookup"
+		types.Find(TypeCategory::Model, "base:model/Bug") != nullptr, "base model canonical lookup"
 	);
 	Check(
 		data.FindModel("Ctor") != nullptr && data.FindModel("Ctor")->model_id == 2,
@@ -203,14 +185,12 @@ int main() {
 		"base model lookup by id"
 	);
 	Check(
-		data.FindSound("explosion") != nullptr &&
-			data.FindSound("explosion")->legacy_id == 7 &&
+		data.FindSound("explosion") != nullptr && data.FindSound("explosion")->legacy_id == 7 &&
 			data.FindSound("explosion")->file.empty(),
 		"base sound catalog"
 	);
 	Check(
-		data.FindEffect("explosion") != nullptr &&
-			data.FindEffect("explosion")->effect_id == 7,
+		data.FindEffect("explosion") != nullptr && data.FindEffect("explosion")->effect_id == 7,
 		"base effect catalog"
 	);
 	Check(
@@ -223,8 +203,7 @@ int main() {
 		"base music catalog"
 	);
 	Check(
-		types.Find(TypeCategory::Item, "base:item/TEST_GUN") != nullptr,
-		"base catalog item lookup"
+		types.Find(TypeCategory::Item, "base:item/TEST_GUN") != nullptr, "base catalog item lookup"
 	);
 
 	GameData packed;
@@ -232,19 +211,16 @@ int main() {
 	std::vector<std::string> warnings;
 	const std::string mods_directory = std::string(TEST_DATA_DIR) + "/type_packs/mods";
 	Check(
-		packed.LoadContentPacks(mods_directory, &warnings, &error),
-		"load type content packs",
-		error
+		packed.LoadContentPacks(mods_directory, &warnings, &error), "load type content packs", error
 	);
 	Check(!warnings.empty(), "bad type packs are reported");
 	bool bad_pack_warning = false;
 	bool traversal_warning = false;
 	for (const std::string &warning : warnings) {
-		bad_pack_warning = bad_pack_warning ||
-			warning.find("bad") != std::string::npos ||
-			warning.find("example:beacon") != std::string::npos;
-		traversal_warning = traversal_warning ||
-			warning.find("unsafe content path") != std::string::npos;
+		bad_pack_warning = bad_pack_warning || warning.find("bad") != std::string::npos ||
+						   warning.find("example:beacon") != std::string::npos;
+		traversal_warning =
+			traversal_warning || warning.find("unsafe content path") != std::string::npos;
 	}
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
@@ -256,24 +232,16 @@ int main() {
 	Check(packed.Types().Count(TypeCategory::Sound) == 10, "pack sound count");
 	Check(packed.Types().Count(TypeCategory::Message) == 1, "pack message count");
 	Check(packed.Types().Count(TypeCategory::World) == 3, "pack world count");
-	Check(
-		packed.Types().Count(TypeCategory::Tabutask) == 22,
-		"pack tabutask count"
-	);
-	const std::vector<TabutaskOfferDefinition> offers =
-		packed.ModTabutaskOffers();
-	const auto scan_offer = std::find_if(
-		offers.begin(),
-		offers.end(),
-		[](const TabutaskOfferDefinition &offer) {
+	Check(packed.Types().Count(TypeCategory::Tabutask) == 22, "pack tabutask count");
+	const std::vector<TabutaskOfferDefinition> offers = packed.ModTabutaskOffers();
+	const auto scan_offer =
+		std::find_if(offers.begin(), offers.end(), [](const TabutaskOfferDefinition &offer) {
 			return offer.name == "example:tabutask/scan";
-		}
-	);
+		});
 	Check(
 		offers.size() == 2 && offers[0].name == "example:tabutask/courier" &&
 			offers[0].cash == 250 && offers[0].items.size() == 1 &&
-			offers[0].items[0] == "TEST_GUN" &&
-			scan_offer != offers.end() &&
+			offers[0].items[0] == "TEST_GUN" && scan_offer != offers.end() &&
 			scan_offer->work == "example:tabutask_work/scan",
 		"pack tabutask offers are defined"
 	);
@@ -282,8 +250,7 @@ int main() {
 		packed.LoadedContentPacks() == std::vector<std::string>{"example"},
 		"loaded content packs are reported"
 	);
-	const TypeRecord *packed_beacon =
-		packed.Types().Find(TypeCategory::Object, "example:beacon");
+	const TypeRecord *packed_beacon = packed.Types().Find(TypeCategory::Object, "example:beacon");
 	Check(packed_beacon != nullptr, "find packed object");
 	Check(
 		packed_beacon != nullptr && packed_beacon->name == "example:object/beacon",
@@ -291,55 +258,35 @@ int main() {
 	);
 	Check(packed_beacon != nullptr && packed_beacon->version == 2, "packed object version");
 	Check(
-		packed_beacon != nullptr && packed_beacon->source_mod == "example",
-		"packed object source"
+		packed_beacon != nullptr && packed_beacon->source_mod == "example", "packed object source"
 	);
 	Check(
-		packed.Types().Find(TypeCategory::Music, "example:theme") != nullptr,
-		"find packed music"
+		packed.Types().Find(TypeCategory::Music, "example:theme") != nullptr, "find packed music"
 	);
 	Check(
 		packed.FindMusic("example:theme") != nullptr &&
 			packed.FindMusic("example:theme")->file == "resource/music/example.ogg",
 		"packed music file"
 	);
-	Check(
-		packed.FindMusic("example:music/theme") != nullptr,
-		"packed music canonical lookup"
-	);
+	Check(packed.FindMusic("example:music/theme") != nullptr, "packed music canonical lookup");
 	Check(packed.FindMusic("base:music/ST_INTRO") != nullptr, "base music canonical lookup");
 	Check(packed.FindMusic("2") != nullptr, "base music track lookup");
-	Check(
-		packed.Types().Find(TypeCategory::Sound, "example:beep") != nullptr,
-		"find packed sound"
-	);
+	Check(packed.Types().Find(TypeCategory::Sound, "example:beep") != nullptr, "find packed sound");
 	Check(
 		packed.FindSound("example:beep") != nullptr &&
 			packed.FindSound("example:beep")->file == "resource/sound/example.wav",
 		"packed sound file"
 	);
-	Check(
-		packed.FindSound("example:sound/beep") != nullptr,
-		"packed sound canonical lookup"
-	);
-	Check(
-		packed.FindSound("base:sound/explosion") != nullptr,
-		"base sound canonical lookup"
-	);
+	Check(packed.FindSound("example:sound/beep") != nullptr, "packed sound canonical lookup");
+	Check(packed.FindSound("base:sound/explosion") != nullptr, "base sound canonical lookup");
 	const std::vector<SoundDefinition> sound_mods = packed.ModSounds();
 	Check(
 		sound_mods.size() == 1 && sound_mods[0].name == "example:beep",
 		"packed sound is exposed for live adapters"
 	);
 	const EffectDefinition *example_effect = packed.FindEffect("example:spark");
-	Check(
-		example_effect != nullptr && example_effect->effect_id == 5,
-		"packed effect is defined"
-	);
-	Check(
-		packed.FindEffect("example:effect/spark") != nullptr,
-		"packed effect canonical lookup"
-	);
+	Check(example_effect != nullptr && example_effect->effect_id == 5, "packed effect is defined");
+	Check(packed.FindEffect("example:effect/spark") != nullptr, "packed effect canonical lookup");
 	const std::vector<EffectDefinition> effect_mods = packed.ModEffects();
 	Check(
 		effect_mods.size() == 1 && effect_mods[0].name == "example:spark",
@@ -348,8 +295,7 @@ int main() {
 	const MessageDefinition *example_message = packed.FindMessage("example:warning");
 	Check(
 		example_message != nullptr && example_message->type == 7 &&
-			example_message->lines.size() == 1 &&
-			example_message->lines[0].time == 60 &&
+			example_message->lines.size() == 1 && example_message->lines[0].time == 60 &&
 			example_message->lines[0].color == 175 &&
 			example_message->lines[0].en == "Example warning",
 		"packed message is defined"
@@ -361,13 +307,12 @@ int main() {
 	);
 	const ItemDefinition *example_item = packed.FindItem("example:corn");
 	Check(
-		example_item != nullptr && example_item->status == 5 &&
-			example_item->size == 1 && example_item->shop == "TestTown" &&
-			example_item->price == 120 && example_item->sell_price == 40,
+		example_item != nullptr && example_item->status == 5 && example_item->size == 1 &&
+			example_item->shop == "TestTown" && example_item->price == 120 &&
+			example_item->sell_price == 40,
 		"packed item is defined with shop pricing"
 	);
-	const TypeRecord *example_gate =
-		packed.Types().Find(TypeCategory::Engine, "example:gate");
+	const TypeRecord *example_gate = packed.Types().Find(TypeCategory::Engine, "example:gate");
 	Check(
 		example_gate != nullptr && example_gate->model == "vxod10" &&
 			example_gate->engine_mode == 1 && example_gate->open_time == 2 &&
@@ -376,14 +321,11 @@ int main() {
 			example_gate->lock_flag == 2,
 		"packed engine state fields are defined"
 	);
-	const TypeRecord *example_tool =
-		packed.Types().Find(TypeCategory::Device, "example:tool");
+	const TypeRecord *example_tool = packed.Types().Find(TypeCategory::Device, "example:tool");
 	Check(
 		example_tool != nullptr && example_tool->template_name == "CRUSTEST_CANNON" &&
-			example_tool->item_name == "example:corn" &&
-			example_tool->device_energy == 5 &&
-			example_tool->device_cooldown == 2 &&
-			example_tool->device_ammo == 10,
+			example_tool->item_name == "example:corn" && example_tool->device_energy == 5 &&
+			example_tool->device_cooldown == 2 && example_tool->device_ammo == 10,
 		"packed device rules are defined"
 	);
 	const MechDefinition *example_mech = packed.FindMech("example:runner");
@@ -394,8 +336,7 @@ int main() {
 	);
 	const MechDefinition *example_builder = packed.FindMech("example:builder");
 	Check(
-		example_builder != nullptr && example_builder->category == 2 &&
-			example_builder->type == 4,
+		example_builder != nullptr && example_builder->category == 2 && example_builder->type == 4,
 		"packed constructor mech is defined"
 	);
 	Check(
@@ -404,8 +345,7 @@ int main() {
 	);
 	const WorldDefinition *replaced_world = packed.FindWorld("TestWorld");
 	Check(
-		replaced_world != nullptr && replaced_world->x_power == 4 &&
-			replaced_world->y_power == 5,
+		replaced_world != nullptr && replaced_world->x_power == 4 && replaced_world->y_power == 5,
 		"packed world replaces the base sizes"
 	);
 	const std::vector<WorldDefinition> world_mods = packed.ModWorlds();
@@ -414,8 +354,7 @@ int main() {
 		"packed world is exposed for live adapters"
 	);
 	Check(
-		packed.Types().Find(TypeCategory::Town, "example:capital") != nullptr,
-		"find packed town"
+		packed.Types().Find(TypeCategory::Town, "example:capital") != nullptr, "find packed town"
 	);
 	const TownDefinition *replaced_town = packed.FindTown("TestTown");
 	Check(
@@ -433,10 +372,7 @@ int main() {
 		passage_mods.size() == 1 && passage_mods[0].name == "example:loop",
 		"packed passage is exposed for live adapters"
 	);
-	Check(
-		packed.FindPassage("TestWorld", "TestWorld") != nullptr,
-		"packed passage route lookup"
-	);
+	Check(packed.FindPassage("TestWorld", "TestWorld") != nullptr, "packed passage route lookup");
 	Check(packed.SealTypes(&error), "seal packed types", error);
 	Check(
 		packed.FindTabutaskWorkId("example:tabutask_work/scan") ==
@@ -444,20 +380,14 @@ int main() {
 		"pack tabutask work gets a deterministic id"
 	);
 	Check(
-		packed.FindTabutaskWorkName(
-			static_cast<int>(vangers::core::kNamedTabutaskCount)
-		) != nullptr &&
+		packed.FindTabutaskWorkName(static_cast<int>(vangers::core::kNamedTabutaskCount)) !=
+				nullptr &&
 			std::string(
-				packed.FindTabutaskWorkName(
-					static_cast<int>(vangers::core::kNamedTabutaskCount)
-				)
+				packed.FindTabutaskWorkName(static_cast<int>(vangers::core::kNamedTabutaskCount))
 			) == "example:tabutask_work/scan",
 		"pack tabutask work name round-trips"
 	);
-	Check(
-		packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000,
-		"packed runtime id"
-	);
+	Check(packed_beacon != nullptr && packed_beacon->runtime_id >= 0x10000, "packed runtime id");
 	error.clear();
 	Check(
 		!packed.LoadContentPacks(mods_directory, nullptr, &error),
@@ -470,17 +400,14 @@ int main() {
 	std::vector<std::string> dependency_warnings;
 	Check(
 		dependency.LoadContentPacks(
-			std::string(TEST_DATA_DIR) + "/type_packs/dependency/mods",
-			&dependency_warnings,
-			&error
+			std::string(TEST_DATA_DIR) + "/type_packs/dependency/mods", &dependency_warnings, &error
 		),
 		"load dependency packs",
 		error
 	);
 	Check(dependency_warnings.empty(), "dependency packs load cleanly");
 	Check(
-		dependency.LoadedContentPacks() ==
-			std::vector<std::string>{"z_base", "a_dependent"},
+		dependency.LoadedContentPacks() == std::vector<std::string>{"z_base", "a_dependent"},
 		"dependencies load before dependents"
 	);
 	Check(
@@ -498,18 +425,14 @@ int main() {
 	std::vector<std::string> broken_warnings;
 	Check(
 		broken.LoadContentPacks(
-			std::string(TEST_DATA_DIR) + "/type_packs/broken/mods",
-			&broken_warnings,
-			&error
+			std::string(TEST_DATA_DIR) + "/type_packs/broken/mods", &broken_warnings, &error
 		),
 		"broken packs do not fail startup",
 		error
 	);
 	auto has_warning = [&](const char *needle) {
 		return std::any_of(
-			broken_warnings.begin(),
-			broken_warnings.end(),
-			[&](const std::string &warning) {
+			broken_warnings.begin(), broken_warnings.end(), [&](const std::string &warning) {
 				return warning.find(needle) != std::string::npos;
 			}
 		);
@@ -536,25 +459,15 @@ int main() {
 	Check(has_warning("type is out of range"), "bad mech type is reported");
 	Check(has_warning("unknown replacement world"), "bad world replacement is reported");
 	Check(has_warning("unknown replacement town"), "bad town replacement is reported");
-	Check(
-		broken.ModItems().empty(),
-		"failed item pack leaves no definitions"
-	);
-	Check(
-		broken.ModMechs().empty(),
-		"failed mech pack leaves no definitions"
-	);
-	Check(
-		broken.Types().Count(TypeCategory::Object) == 2,
-		"object.spawn packs load"
-	);
+	Check(broken.ModItems().empty(), "failed item pack leaves no definitions");
+	Check(broken.ModMechs().empty(), "failed mech pack leaves no definitions");
+	Check(broken.Types().Count(TypeCategory::Object) == 2, "object.spawn packs load");
 	Check(
 		broken.Types().Find(TypeCategory::Object, "m_ok:ok") != nullptr,
 		"unrelated pack still loads"
 	);
 	Check(
-		broken.LoadedContentPacks() ==
-			std::vector<std::string>{"e_object_spawn", "m_ok"},
+		broken.LoadedContentPacks() == std::vector<std::string>{"e_object_spawn", "m_ok"},
 		"object.spawn and unrelated packs are listed"
 	);
 
@@ -563,9 +476,7 @@ int main() {
 	std::vector<std::string> item_warnings;
 	Check(
 		item_packs.LoadContentPacks(
-			std::string(TEST_DATA_DIR) + "/type_packs/items/mods",
-			&item_warnings,
-			&error
+			std::string(TEST_DATA_DIR) + "/type_packs/items/mods", &item_warnings, &error
 		),
 		"load item packs",
 		error
@@ -595,22 +506,16 @@ int main() {
 	const MechDefinition *packed_mech = item_packs.FindMech("itemmod:runner");
 	Check(packed_mech != nullptr, "find packed mech");
 	Check(
-		packed_mech != nullptr && packed_mech->type == 1 &&
-			packed_mech->category == 0,
+		packed_mech != nullptr && packed_mech->type == 1 && packed_mech->category == 0,
 		"packed mech type/category"
 	);
+	Check(packed_mech != nullptr && packed_mech->model == "OxidizeMonk", "packed mech model");
 	Check(
-		packed_mech != nullptr && packed_mech->model == "OxidizeMonk",
-		"packed mech model"
-	);
-	Check(
-		packed_mech != nullptr && packed_mech->price == 1200 &&
-			packed_mech->sell_price == 400,
+		packed_mech != nullptr && packed_mech->price == 1200 && packed_mech->sell_price == 400,
 		"packed mech prices"
 	);
 	Check(
-		packed_mech != nullptr && packed_mech->box[0] == 1 &&
-			packed_mech->box[3] == 4,
+		packed_mech != nullptr && packed_mech->box[0] == 1 && packed_mech->box[3] == 4,
 		"packed mech box"
 	);
 	const std::vector<MechDefinition> mech_mods = item_packs.ModMechs();
@@ -625,9 +530,7 @@ int main() {
 	const std::filesystem::path fuzz_root =
 		std::filesystem::temp_directory_path() /
 		("vangers_type_fuzz_" +
-		 std::to_string(
-			 std::chrono::steady_clock::now().time_since_epoch().count()
-		 ));
+			std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	const std::filesystem::path fuzz_mod = fuzz_root / "mods" / "fuzz";
 	const std::filesystem::path fuzz_pack = fuzz_mod / "content" / "types.toml";
 	std::error_code fuzz_ec;
@@ -640,10 +543,9 @@ int main() {
 					  "capabilities = [\"content\"]\n"
 					  "content = [\"content/types.toml\"]\n";
 		}
-		const std::string valid_pack =
-			"[[objects]]\n"
-			"name = \"fuzz:beacon\"\n"
-			"version = 1\n";
+		const std::string valid_pack = "[[objects]]\n"
+									   "name = \"fuzz:beacon\"\n"
+									   "version = 1\n";
 		std::vector<std::string> mutations = {
 			"",
 			std::string("\x00\x01\xff", 3),
@@ -672,22 +574,18 @@ int main() {
 			"x_power = 99\ny_power = 1\n",
 			"[[towns]]\nname = \"fuzz:town\"\nreplace = \"TestTown\"\n"
 			"x = 999999\ny = 0\n",
-			"[[objects]]\nname = \"fuzz:beacon\"\n# " +
-				std::string(2048, 'x') + "\n",
+			"[[objects]]\nname = \"fuzz:beacon\"\n# " + std::string(2048, 'x') + "\n",
 		};
 		for (std::size_t cut = 0; cut < valid_pack.size(); cut += 5) {
 			mutations.push_back(valid_pack.substr(0, cut));
 		}
-		mutations.push_back(
-			valid_pack + "[[objects]]\nname = \"fuzz:beacon\"\n"
-		);
+		mutations.push_back(valid_pack + "[[objects]]\nname = \"fuzz:beacon\"\n");
 
 		std::size_t fuzz_failures = 0;
 		for (std::size_t index = 0; index < mutations.size(); ++index) {
 			std::ofstream output(fuzz_pack, std::ios::binary | std::ios::trunc);
 			output.write(
-				mutations[index].data(),
-				static_cast<std::streamsize>(mutations[index].size())
+				mutations[index].data(), static_cast<std::streamsize>(mutations[index].size())
 			);
 			output.close();
 
@@ -699,9 +597,7 @@ int main() {
 			}
 			std::vector<std::string> fuzz_warnings;
 			if (!fuzz.LoadContentPacks(
-					(fuzz_root / "mods").string(),
-					&fuzz_warnings,
-					&fuzz_error
+					(fuzz_root / "mods").string(), &fuzz_warnings, &fuzz_error
 				)) {
 				++fuzz_failures;
 			}
@@ -722,8 +618,7 @@ int main() {
 			const std::filesystem::path dir = limits_root / "oversize_manifest";
 			std::filesystem::create_directories(dir, fuzz_ec);
 			std::ofstream output(dir / "mod.toml", std::ios::binary);
-			output << "name = \"oversize_manifest\"\n# "
-				   << std::string(300 * 1024, 'x') << "\n";
+			output << "name = \"oversize_manifest\"\n# " << std::string(300 * 1024, 'x') << "\n";
 		}
 		{
 			write_limits_manifest(
@@ -756,12 +651,10 @@ int main() {
 				"content = [\"content/types.toml\"]\n"
 			);
 			std::ofstream output(
-				limits_root / "many_definitions" / "content" / "types.toml",
-				std::ios::binary
+				limits_root / "many_definitions" / "content" / "types.toml", std::ios::binary
 			);
 			for (int index = 0; index < 4097; ++index) {
-				output << "[[objects]]\nname = \"many_definitions:object/"
-					   << index << "\"\n";
+				output << "[[objects]]\nname = \"many_definitions:object/" << index << "\"\n";
 			}
 		}
 		{
@@ -774,7 +667,9 @@ int main() {
 
 		GameData limited;
 		std::string limit_error;
-		Check(limited.LoadDirectory(directory, &limit_error), "load limited base data", limit_error);
+		Check(
+			limited.LoadDirectory(directory, &limit_error), "load limited base data", limit_error
+		);
 		std::vector<std::string> limit_warnings;
 		Check(
 			limited.LoadContentPacks(limits_root.string(), &limit_warnings, &limit_error),
@@ -793,16 +688,33 @@ int main() {
 		for (const std::string &warning : limit_warnings) {
 			limit_details += warning + "\n";
 		}
-		Check(has_limit_warning("manifest is too large"), "oversized manifest is skipped", limit_details);
-		Check(has_limit_warning("content file is too large"), "oversized content is skipped", limit_details);
-		Check(has_limit_warning("content list is too long"), "long content list is skipped", limit_details);
-		Check(has_limit_warning("too many definitions"), "definition cap is enforced", limit_details);
-		Check(has_limit_warning("unsafe content path"), "unsafe content path is skipped", limit_details);
+		Check(
+			has_limit_warning("manifest is too large"),
+			"oversized manifest is skipped",
+			limit_details
+		);
+		Check(
+			has_limit_warning("content file is too large"),
+			"oversized content is skipped",
+			limit_details
+		);
+		Check(
+			has_limit_warning("content list is too long"),
+			"long content list is skipped",
+			limit_details
+		);
+		Check(
+			has_limit_warning("too many definitions"), "definition cap is enforced", limit_details
+		);
+		Check(
+			has_limit_warning("unsafe content path"),
+			"unsafe content path is skipped",
+			limit_details
+		);
 		Check(limited.ModItems().empty(), "limited packs add no items");
 		Check(limited.ModMechs().empty(), "limited packs add no mechs");
 		Check(
-			limited.Types().Count(TypeCategory::Object) == 0,
-			"limited packs leave no partial types"
+			limited.Types().Count(TypeCategory::Object) == 0, "limited packs leave no partial types"
 		);
 		Check(limited.Items().size() == 2, "limited packs keep base data");
 
@@ -879,8 +791,7 @@ int main() {
 		error
 	);
 	Check(lua_pending.SealTypes(&error), "seal Lua pending types", error);
-	const TypeRecord *lua_beacon =
-		lua_pending.Types().Find(TypeCategory::Object, "lua:beacon");
+	const TypeRecord *lua_beacon = lua_pending.Types().Find(TypeCategory::Object, "lua:beacon");
 	Check(lua_beacon != nullptr, "find Lua-registered type");
 	Check(
 		lua_beacon != nullptr && lua_beacon->name == "lua:object/beacon",
@@ -896,9 +807,7 @@ int main() {
 	Check(off.RegisterLua(off_engine, &error), "register opt-out data", error);
 	Check(
 		off_engine.LoadString(
-			"assert(vangers.types == nil, 'types are off by default')",
-			"types opt-out",
-			&error
+			"assert(vangers.types == nil, 'types are off by default')", "types opt-out", &error
 		),
 		"types are opt-in",
 		error

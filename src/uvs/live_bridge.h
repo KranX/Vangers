@@ -151,10 +151,7 @@ struct uvsLiveShopPriceData {
 };
 
 // Expands the shop PricePanel rows from ui/panels/shop_price.lua.
-bool uvsLiveShopPriceLines(
-	const uvsLiveShopPriceData &data,
-	std::vector<uvsLiveUiLine> *lines
-);
+bool uvsLiveShopPriceLines(const uvsLiveShopPriceData &data, std::vector<uvsLiveUiLine> *lines);
 
 // Expands the right shop InfoPanel (owned mech name + sell price) from
 // ui/panels/shop_info.lua.
@@ -257,9 +254,6 @@ struct uvsLiveWorldMessage {
 
 // Loads the full world message catalog for `language` ("en" or "ru") from
 // ui/panels/world_messages.lua.
-bool uvsLiveWorldMessages(
-	const std::string &language,
-	std::vector<uvsLiveWorldMessage> *messages
-);
+bool uvsLiveWorldMessages(const std::string &language, std::vector<uvsLiveWorldMessage> *messages);
 
 #endif // VANGERS_UVS_LIVE_BRIDGE_H

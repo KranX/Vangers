@@ -30,11 +30,8 @@ std::string FormatErrors(const std::vector<toml::error_info> &errors) {
 	return message;
 }
 
-std::string ReadString(
-	const toml::ordered_table &table,
-	const char *key,
-	const std::string &resource_id
-) {
+std::string
+ReadString(const toml::ordered_table &table, const char *key, const std::string &resource_id) {
 	const auto found = table.find(key);
 	if (found == table.end() || !found->second.is_string()) {
 		Check(false, "resource " + resource_id + "." + key + " must be a string");
@@ -105,7 +102,9 @@ int main() {
 			"resource kind must be iscreen, actint or acs",
 			id + ": " + kind
 		);
-		Check(locale == "en" || locale == "ru", "resource locale must be en or ru", id + ": " + locale);
+		Check(
+			locale == "en" || locale == "ru", "resource locale must be en or ru", id + ": " + locale
+		);
 		Check(!resolution.empty(), "resource resolution must not be empty", id);
 
 		if (path.empty()) {
@@ -126,8 +125,7 @@ int main() {
 			if (!entry.is_regular_file() || entry.path().extension() != ".uib") {
 				continue;
 			}
-			const std::string relative =
-				fs::relative(entry.path(), data_root).generic_string();
+			const std::string relative = fs::relative(entry.path(), data_root).generic_string();
 			Check(
 				listed_paths.count(relative) != 0,
 				"every compiled UI resource must be listed",
@@ -138,7 +136,6 @@ int main() {
 
 	Check(!listed_paths.empty(), "manifest must list at least one compiled UI resource");
 
-	std::cout << "ui content manifest: " << listed_paths.size()
-			  << " compiled resources listed\n";
+	std::cout << "ui content manifest: " << listed_paths.size() << " compiled resources listed\n";
 	return failures == 0 ? 0 : 1;
 }

@@ -84,16 +84,8 @@ int main() {
 	);
 
 	Check(
-		NumberIs(
-			engine,
-			"vangers.rules.economy.treasure.in_shop",
-			core::TreasureInShop
-		) &&
-			NumberIs(
-				engine,
-				"vangers.rules.economy.treasure.in_gamer",
-				core::TreasureInGamer
-			) &&
+		NumberIs(engine, "vangers.rules.economy.treasure.in_shop", core::TreasureInShop) &&
+			NumberIs(engine, "vangers.rules.economy.treasure.in_gamer", core::TreasureInGamer) &&
 			NumberIs(engine, "vangers.rules.economy.treasure.none", core::TreasureNone),
 		"treasure constants"
 	);
@@ -108,8 +100,8 @@ int main() {
 							Integer(add_luck) + ", " + Integer(roll) + ") and 1 or 0",
 						core::LuckRollSucceeds(luck, add_luck, roll) ? 1 : 0
 					),
-					"luck roll shadow " + Integer(luck) + "/" + Integer(add_luck) +
-						"/" + Integer(roll)
+					"luck roll shadow " + Integer(luck) + "/" + Integer(add_luck) + "/" +
+						Integer(roll)
 				);
 			}
 		}
@@ -122,9 +114,8 @@ int main() {
 				Check(
 					NumberIs(
 						engine,
-						"vangers.rules.economy.rubbox_eligible(" + Integer(count) +
-							", " + Integer(status) + ", " + Boolean(is_ogorod) +
-							") and 1 or 0",
+						"vangers.rules.economy.rubbox_eligible(" + Integer(count) + ", " +
+							Integer(status) + ", " + Boolean(is_ogorod) + ") and 1 or 0",
 						core::RubboxEligible(count, status, is_ogorod) ? 1 : 0
 					),
 					"rubbox shadow " + Integer(count) + "/" + Integer(status) + "/" +
@@ -138,8 +129,7 @@ int main() {
 		Check(
 			NumberIs(
 				engine,
-				"vangers.rules.economy.treasure_stolen(" + Integer(state) +
-					") and 1 or 0",
+				"vangers.rules.economy.treasure_stolen(" + Integer(state) + ") and 1 or 0",
 				core::TreasureWasStolen(state) ? 1 : 0
 			),
 			"treasure stolen shadow " + Integer(state)
@@ -161,15 +151,12 @@ int main() {
 				Check(
 					NumberIs(
 						engine,
-						"vangers.rules.economy.spot_treasure_deliverable(" +
-							Boolean(present) + ", " + Boolean(is_nobool) + ", " +
-							Boolean(is_pipka) + ") and 1 or 0",
-						core::SpotTreasureDeliverable(present, is_nobool, is_pipka)
-							? 1
-							: 0
+						"vangers.rules.economy.spot_treasure_deliverable(" + Boolean(present) +
+							", " + Boolean(is_nobool) + ", " + Boolean(is_pipka) + ") and 1 or 0",
+						core::SpotTreasureDeliverable(present, is_nobool, is_pipka) ? 1 : 0
 					),
-					"spot deliverable shadow " + Boolean(present) + "/" +
-						Boolean(is_nobool) + "/" + Boolean(is_pipka)
+					"spot deliverable shadow " + Boolean(present) + "/" + Boolean(is_nobool) + "/" +
+						Boolean(is_pipka)
 				);
 			}
 		}
@@ -201,19 +188,16 @@ int main() {
 					NumberIs(
 						engine,
 						"vangers.rules.economy.passenger_sale_revenge(" +
-							Boolean(destination_is_current) + ", " +
-							Boolean(roll_zero) + ", " + Boolean(source_is_current) +
-							") and 1 or 0",
+							Boolean(destination_is_current) + ", " + Boolean(roll_zero) + ", " +
+							Boolean(source_is_current) + ") and 1 or 0",
 						core::PassengerSaleRevenge(
-							destination_is_current,
-							roll_zero,
-							source_is_current
+							destination_is_current, roll_zero, source_is_current
 						)
 							? 1
 							: 0
 					),
-					"passenger revenge shadow " + Boolean(destination_is_current) +
-						"/" + Boolean(roll_zero) + "/" + Boolean(source_is_current)
+					"passenger revenge shadow " + Boolean(destination_is_current) + "/" +
+						Boolean(roll_zero) + "/" + Boolean(source_is_current)
 				);
 			}
 		}
@@ -224,13 +208,11 @@ int main() {
 			Check(
 				NumberIs(
 					engine,
-					"(vangers.rules.economy.arrest_succeeds(" +
-						Boolean(has_escave_item) + ", " + Boolean(has_matching_item) +
-						") and 1 or 0)",
+					"(vangers.rules.economy.arrest_succeeds(" + Boolean(has_escave_item) + ", " +
+						Boolean(has_matching_item) + ") and 1 or 0)",
 					core::ArrestSucceeds(has_escave_item, has_matching_item) ? 1 : 0
 				),
-				"arrest shadow " + Boolean(has_escave_item) + "/" +
-					Boolean(has_matching_item)
+				"arrest shadow " + Boolean(has_escave_item) + "/" + Boolean(has_matching_item)
 			);
 		}
 	}
@@ -242,22 +224,15 @@ int main() {
 					Check(
 						NumberIs(
 							engine,
-							"(vangers.rules.economy.thief_source_eligible(" +
-								Boolean(is_caravan) + ", " + Boolean(has_item) + ", " +
-								Boolean(item_marked) + ", " + Boolean(is_glorx) +
-								") and 1 or 0)",
-							core::ThiefSourceEligible(
-								is_caravan,
-								has_item,
-								item_marked,
-								is_glorx
-							)
+							"(vangers.rules.economy.thief_source_eligible(" + Boolean(is_caravan) +
+								", " + Boolean(has_item) + ", " + Boolean(item_marked) + ", " +
+								Boolean(is_glorx) + ") and 1 or 0)",
+							core::ThiefSourceEligible(is_caravan, has_item, item_marked, is_glorx)
 								? 1
 								: 0
 						),
-						"thief source shadow " + Boolean(is_caravan) + "/" +
-							Boolean(has_item) + "/" + Boolean(item_marked) + "/" +
-							Boolean(is_glorx)
+						"thief source shadow " + Boolean(is_caravan) + "/" + Boolean(has_item) +
+							"/" + Boolean(item_marked) + "/" + Boolean(is_glorx)
 					);
 				}
 			}
@@ -271,8 +246,8 @@ int main() {
 				NumberIs(
 					engine,
 					"(vangers.rules.economy.plan_sell_treasure(" + Boolean(locked) + ", " +
-						Boolean(has_treasure) + ") == '" +
-						std::string(SellTreasureName(expected)) + "' and 1 or 0)",
+						Boolean(has_treasure) + ") == '" + std::string(SellTreasureName(expected)) +
+						"' and 1 or 0)",
 					1
 				),
 				"sell treasure shadow " + Boolean(locked) + "/" + Boolean(has_treasure)
@@ -289,13 +264,13 @@ int main() {
 					NumberIs(
 						engine,
 						"(vangers.rules.economy.choose_sell_move_source(" +
-							Boolean(prefer_mech_part) + ", " + Boolean(has_mech_part) +
-							", " + Boolean(has_artifact) + ") == '" +
-							std::string(SellMoveName(expected)) + "' and 1 or 0)",
+							Boolean(prefer_mech_part) + ", " + Boolean(has_mech_part) + ", " +
+							Boolean(has_artifact) + ") == '" + std::string(SellMoveName(expected)) +
+							"' and 1 or 0)",
 						1
 					),
-					"sell move shadow " + Boolean(prefer_mech_part) + "/" +
-						Boolean(has_mech_part) + "/" + Boolean(has_artifact)
+					"sell move shadow " + Boolean(prefer_mech_part) + "/" + Boolean(has_mech_part) +
+						"/" + Boolean(has_artifact)
 				);
 			}
 		}

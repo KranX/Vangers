@@ -223,10 +223,8 @@ bool SafeModelName(std::string_view name) {
 	if (name.empty() || name.size() > 64) {
 		return false;
 	}
-	if (name.find('\0') != std::string_view::npos ||
-		name.find("..") != std::string_view::npos ||
-		name.find('/') != std::string_view::npos ||
-		name.find('\\') != std::string_view::npos ||
+	if (name.find('\0') != std::string_view::npos || name.find("..") != std::string_view::npos ||
+		name.find('/') != std::string_view::npos || name.find('\\') != std::string_view::npos ||
 		name.find(':') != std::string_view::npos) {
 		return false;
 	}
@@ -237,8 +235,7 @@ bool SafeRelativeContentPath(const std::string &text) {
 	if (text.empty()) {
 		return false;
 	}
-	if (text.find('\0') != std::string::npos ||
-		text.find('\\') != std::string::npos ||
+	if (text.find('\0') != std::string::npos || text.find('\\') != std::string::npos ||
 		text.find(':') != std::string::npos) {
 		return false;
 	}
@@ -562,8 +559,7 @@ int LuaTypesRegister(lua_State *L) {
 				lua_pop(L, 1);
 				return luaL_error(L, "type registration template must be a safe name");
 			}
-			if (category == TypeCategory::Bullet &&
-				data->FindBullet(base_name) == nullptr) {
+			if (category == TypeCategory::Bullet && data->FindBullet(base_name) == nullptr) {
 				lua_pop(L, 1);
 				return luaL_error(L, "type registration bullet template is unknown");
 			}
@@ -1034,17 +1030,15 @@ struct ContentPackManifest {
 };
 
 bool KnownContentCapability(std::string_view capability) {
-	return capability == "content" || capability == "rules" ||
-		capability == "events" || capability == "timers" ||
-		capability == "object.spawn" || capability == "effect.spawn" ||
-		capability == "audio";
+	return capability == "content" || capability == "rules" || capability == "events" ||
+		   capability == "timers" || capability == "object.spawn" || capability == "effect.spawn" ||
+		   capability == "audio";
 }
 
 bool SupportedContentCapability(std::string_view capability) {
-	return capability == "content" || capability == "rules" ||
-		capability == "events" || capability == "timers" ||
-		capability == "audio" || capability == "object.spawn" ||
-		capability == "effect.spawn";
+	return capability == "content" || capability == "rules" || capability == "events" ||
+		   capability == "timers" || capability == "audio" || capability == "object.spawn" ||
+		   capability == "effect.spawn";
 }
 
 bool ReadContentStringList(
@@ -1090,8 +1084,7 @@ bool ReadPackString(
 	std::string *error
 ) {
 	const auto entry = fields.find(field);
-	if (entry == fields.end() || !entry->second.is_string() ||
-		entry->second.as_string().empty()) {
+	if (entry == fields.end() || !entry->second.is_string() || entry->second.as_string().empty()) {
 		*error = std::string(field) + " must be a non-empty string";
 		return false;
 	}
@@ -1124,8 +1117,7 @@ bool NormalizeTabutaskWorkName(
 	}
 	const std::string prefix = std::string(mod_name) + ":";
 	if (work.size() <= prefix.size() || work.compare(0, prefix.size(), prefix) != 0) {
-		*error = "work must be a base work name or " + prefix +
-			"tabutask_work/<name>";
+		*error = "work must be a base work name or " + prefix + "tabutask_work/<name>";
 		return false;
 	}
 	std::string_view rest = work.substr(prefix.size());
@@ -1156,8 +1148,7 @@ bool ReadPackStringArray(
 		return false;
 	}
 	for (const toml::value &value : entry->second.as_array()) {
-		if (!value.is_string() || value.as_string().empty() ||
-			value.as_string().size() > 96 ||
+		if (!value.is_string() || value.as_string().empty() || value.as_string().size() > 96 ||
 			value.as_string().find('\0') != std::string::npos) {
 			*error = std::string(field) + " entries must be 1..96 byte strings";
 			return false;
@@ -1184,8 +1175,7 @@ bool ReadPackIntArray(
 		return false;
 	}
 	for (const toml::value &value : entry->second.as_array()) {
-		if (!value.is_integer() || value.as_integer() < minimum ||
-			value.as_integer() > maximum) {
+		if (!value.is_integer() || value.as_integer() < minimum || value.as_integer() > maximum) {
 			*error = std::string(field) + " entries are out of range";
 			return false;
 		}
@@ -1316,15 +1306,9 @@ bool GameData::LoadContentPacks(
 		const std::string directory_name = directory.filename().generic_string();
 
 		std::error_code size_ec;
-		const std::uintmax_t manifest_size = std::filesystem::file_size(
-			manifest_path,
-			size_ec
-		);
+		const std::uintmax_t manifest_size = std::filesystem::file_size(manifest_path, size_ec);
 		if (size_ec || manifest_size > kMaxManifestBytes) {
-			add_warning(
-				"type pack " + manifest_path.generic_string() +
-				": manifest is too large"
-			);
+			add_warning("type pack " + manifest_path.generic_string() + ": manifest is too large");
 			continue;
 		}
 
@@ -1332,9 +1316,7 @@ bool GameData::LoadContentPacks(
 		try {
 			document = toml::parse(manifest_path.string());
 		} catch (const std::exception &exception) {
-			add_warning(
-				"type pack " + manifest_path.generic_string() + ": " + exception.what()
-			);
+			add_warning("type pack " + manifest_path.generic_string() + ": " + exception.what());
 			continue;
 		}
 		if (!document.is_table()) {
@@ -1373,12 +1355,7 @@ bool GameData::LoadContentPacks(
 			add_warning("type pack " + manifest.name + ": " + field_error);
 			manifest_ok = false;
 		}
-		if (!ReadContentStringList(
-				table,
-				"capabilities",
-				&manifest.capabilities,
-				&field_error
-			)) {
+		if (!ReadContentStringList(table, "capabilities", &manifest.capabilities, &field_error)) {
 			add_warning("type pack " + manifest.name + ": " + field_error);
 			manifest_ok = false;
 		}
@@ -1416,16 +1393,12 @@ bool GameData::LoadContentPacks(
 						break;
 					}
 					if (manifest.content_paths.size() >= kMaxManifestListEntries) {
-						add_warning(
-							"type pack " + manifest.name + ": content list is too long"
-						);
+						add_warning("type pack " + manifest.name + ": content list is too long");
 						manifest_ok = false;
 						break;
 					}
 					if (value.as_string().size() > kMaxManifestStringBytes) {
-						add_warning(
-							"type pack " + manifest.name + ": content path is too long"
-						);
+						add_warning("type pack " + manifest.name + ": content path is too long");
 						manifest_ok = false;
 						break;
 					}
@@ -1478,8 +1451,7 @@ bool GameData::LoadContentPacks(
 			}
 			if (manifest_ok && !manifest.content_paths.empty() && !has_content_capability) {
 				add_warning(
-					"type pack " + manifest.name +
-					": content packs require the content capability"
+					"type pack " + manifest.name + ": content packs require the content capability"
 				);
 				manifest_ok = false;
 			}
@@ -1502,8 +1474,7 @@ bool GameData::LoadContentPacks(
 		std::vector<MessageDefinition> pack_messages;
 		std::vector<PassageDefinition> pack_passages;
 		std::vector<WorldDefinition> pack_worlds;
-		auto find_pack_world =
-			[&pack_worlds](const std::string &name) -> const WorldDefinition * {
+		auto find_pack_world = [&pack_worlds](const std::string &name) -> const WorldDefinition * {
 			for (const WorldDefinition &world : pack_worlds) {
 				if (world.add && world.name == name) {
 					return &world;
@@ -1523,14 +1494,11 @@ bool GameData::LoadContentPacks(
 				return false;
 			}
 			std::error_code size_ec;
-			const std::uintmax_t pack_size = std::filesystem::file_size(
-				pack_path,
-				size_ec
-			);
+			const std::uintmax_t pack_size = std::filesystem::file_size(pack_path, size_ec);
 			if (size_ec || pack_size > kMaxContentFileBytes) {
 				add_warning(
-					"type pack " + manifest.name + ": content file is too large: " +
-					pack_path.generic_string()
+					"type pack " + manifest.name +
+					": content file is too large: " + pack_path.generic_string()
 				);
 				return false;
 			}
@@ -1538,15 +1506,11 @@ bool GameData::LoadContentPacks(
 			try {
 				pack_document = toml::parse(pack_path.string());
 			} catch (const std::exception &exception) {
-				add_warning(
-					"type pack " + pack_path.generic_string() + ": " + exception.what()
-				);
+				add_warning("type pack " + pack_path.generic_string() + ": " + exception.what());
 				return false;
 			}
 			if (!pack_document.is_table()) {
-				add_warning(
-					"type pack " + pack_path.generic_string() + ": expected a table"
-				);
+				add_warning("type pack " + pack_path.generic_string() + ": expected a table");
 				return false;
 			}
 			const toml::table &pack_sections = pack_document.as_table();
@@ -1595,12 +1559,10 @@ bool GameData::LoadContentPacks(
 			for (const std::string &section_name : section_order) {
 				const toml::value &section_value = pack_sections.at(section_name);
 				if (section_name == "api_version") {
-					if (!section_value.is_integer() ||
-						section_value.as_integer() < 1 ||
+					if (!section_value.is_integer() || section_value.as_integer() < 1 ||
 						section_value.as_integer() > ScriptEngine::kApiVersion) {
 						add_warning(
-							"type pack " + pack_path.generic_string() +
-							": unsupported api_version"
+							"type pack " + pack_path.generic_string() + ": unsupported api_version"
 						);
 						return false;
 					}
@@ -1616,16 +1578,14 @@ bool GameData::LoadContentPacks(
 				}
 				if (!section_value.is_array()) {
 					add_warning(
-						"type pack " + pack_path.generic_string() + ": section " +
-						section_name + " must be an array"
+						"type pack " + pack_path.generic_string() + ": section " + section_name +
+						" must be an array"
 					);
 					return false;
 				}
 				for (const toml::value &entry : section_value.as_array()) {
 					if (++definition_count > kMaxPackDefinitions) {
-						add_warning(
-							"type pack " + manifest.name + ": too many definitions"
-						);
+						add_warning("type pack " + manifest.name + ": too many definitions");
 						return false;
 					}
 					if (!entry.is_table()) {
@@ -1678,10 +1638,9 @@ bool GameData::LoadContentPacks(
 					if (IsScriptedTypeCategory(category)) {
 						const auto behavior_entry = fields.find("behavior");
 						if (behavior_entry != fields.end()) {
-							const std::string behavior =
-								behavior_entry->second.is_string()
-								? behavior_entry->second.as_string()
-								: std::string();
+							const std::string behavior = behavior_entry->second.is_string()
+															 ? behavior_entry->second.as_string()
+															 : std::string();
 							if (behavior.empty() || behavior.size() > 96 ||
 								behavior.find("..") != std::string::npos ||
 								behavior.front() == '/' ||
@@ -1696,15 +1655,13 @@ bool GameData::LoadContentPacks(
 							record.behavior = behavior_entry->second.as_string();
 						}
 					}
-					if (category == TypeCategory::Object ||
-						category == TypeCategory::Engine ||
+					if (category == TypeCategory::Object || category == TypeCategory::Engine ||
 						category == TypeCategory::Device) {
 						const auto model_entry = fields.find("model");
 						if (model_entry != fields.end()) {
-							const std::string model =
-								model_entry->second.is_string()
-								? model_entry->second.as_string()
-								: std::string();
+							const std::string model = model_entry->second.is_string()
+														  ? model_entry->second.as_string()
+														  : std::string();
 							if (!SafeModelName(model)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": " +
@@ -1716,14 +1673,12 @@ bool GameData::LoadContentPacks(
 							record.model = model;
 						}
 					}
-					if (category == TypeCategory::Bullet ||
-						category == TypeCategory::Device) {
+					if (category == TypeCategory::Bullet || category == TypeCategory::Device) {
 						const auto template_entry = fields.find("template");
 						if (template_entry != fields.end()) {
-							const std::string base_name =
-								template_entry->second.is_string()
-								? template_entry->second.as_string()
-								: std::string();
+							const std::string base_name = template_entry->second.is_string()
+															  ? template_entry->second.as_string()
+															  : std::string();
 							if (!SafeModelName(base_name)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": " +
@@ -1746,18 +1701,16 @@ bool GameData::LoadContentPacks(
 					if (category == TypeCategory::Device) {
 						const auto item_entry = fields.find("item");
 						if (item_entry != fields.end()) {
-							const std::string item_name =
-								item_entry->second.is_string()
-								? item_entry->second.as_string()
-								: std::string();
+							const std::string item_name = item_entry->second.is_string()
+															  ? item_entry->second.as_string()
+															  : std::string();
 							if (item_name.empty() || item_name.size() > 96 ||
 								item_name.find('\0') != std::string::npos ||
 								item_name.find("..") != std::string::npos ||
 								item_name.find('\\') != std::string::npos) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": device " +
-									record.name +
-									": item must be a safe 1..96 byte item name"
+									record.name + ": item must be a safe 1..96 byte item name"
 								);
 								return false;
 							}
@@ -1769,14 +1722,7 @@ bool GameData::LoadContentPacks(
 							if (fields.find(field) == fields.end()) {
 								return true;
 							}
-							if (!ReadPackInteger(
-									fields,
-									field,
-									0,
-									maximum,
-									&value,
-									&field_error
-								)) {
+							if (!ReadPackInteger(fields, field, 0, maximum, &value, &field_error)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": device " +
 									record.name + ": " + field_error
@@ -1792,19 +1738,11 @@ bool GameData::LoadContentPacks(
 							return false;
 						}
 					}
-					if (category == TypeCategory::Sensor ||
-						category == TypeCategory::Engine) {
+					if (category == TypeCategory::Sensor || category == TypeCategory::Engine) {
 						std::int64_t value = 0;
 						std::string field_error;
 						if (fields.find("radius") != fields.end()) {
-							if (!ReadPackInteger(
-									fields,
-									"radius",
-									1,
-									512,
-									&value,
-									&field_error
-								)) {
+							if (!ReadPackInteger(fields, "radius", 1, 512, &value, &field_error)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": " +
 									std::string(TypeCategorySlug(category)) + " " + record.name +
@@ -1815,14 +1753,7 @@ bool GameData::LoadContentPacks(
 							record.radius = static_cast<int>(value);
 						}
 						if (fields.find("height") != fields.end()) {
-							if (!ReadPackInteger(
-									fields,
-									"height",
-									1,
-									2048,
-									&value,
-									&field_error
-								)) {
+							if (!ReadPackInteger(fields, "height", 1, 2048, &value, &field_error)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": " +
 									std::string(TypeCategorySlug(category)) + " " + record.name +
@@ -1835,10 +1766,9 @@ bool GameData::LoadContentPacks(
 						if (category == TypeCategory::Engine) {
 							const auto mode_entry = fields.find("mode");
 							if (mode_entry != fields.end()) {
-								const std::string mode =
-									mode_entry->second.is_string()
-									? mode_entry->second.as_string()
-									: std::string();
+								const std::string mode = mode_entry->second.is_string()
+															 ? mode_entry->second.as_string()
+															 : std::string();
 								if (mode == "door") {
 									record.engine_mode = 0;
 								} else if (mode == "cyclic") {
@@ -1847,34 +1777,30 @@ bool GameData::LoadContentPacks(
 									record.engine_mode = 2;
 								} else {
 									add_warning(
-										"type pack " + pack_path.generic_string() +
-										": engine " + record.name +
+										"type pack " + pack_path.generic_string() + ": engine " +
+										record.name +
 										": mode must be \"door\", \"cyclic\" or \"elevator\""
 									);
 									return false;
 								}
 							}
-							auto optional = [&](const char *field, int minimum, int maximum, int *target) {
-								if (fields.find(field) == fields.end()) {
+							auto optional =
+								[&](const char *field, int minimum, int maximum, int *target) {
+									if (fields.find(field) == fields.end()) {
+										return true;
+									}
+									if (!ReadPackInteger(
+											fields, field, minimum, maximum, &value, &field_error
+										)) {
+										add_warning(
+											"type pack " + pack_path.generic_string() +
+											": engine " + record.name + ": " + field_error
+										);
+										return false;
+									}
+									*target = static_cast<int>(value);
 									return true;
-								}
-								if (!ReadPackInteger(
-										fields,
-										field,
-										minimum,
-										maximum,
-										&value,
-										&field_error
-									)) {
-									add_warning(
-										"type pack " + pack_path.generic_string() +
-										": engine " + record.name + ": " + field_error
-									);
-									return false;
-								}
-								*target = static_cast<int>(value);
-								return true;
-							};
+								};
 							if (!optional("open_time", 0, 60, &record.open_time) ||
 								!optional("close_time", 0, 60, &record.close_time) ||
 								!optional("active_phase", 0, 3, &record.active_phase) ||
@@ -1885,19 +1811,17 @@ bool GameData::LoadContentPacks(
 							}
 							const auto town_entry = fields.find("town");
 							if (town_entry != fields.end()) {
-								const std::string town =
-									town_entry->second.is_string()
-									? town_entry->second.as_string()
-									: std::string();
+								const std::string town = town_entry->second.is_string()
+															 ? town_entry->second.as_string()
+															 : std::string();
 								if (town.empty() || town.size() > 96 ||
 									town.find('\0') != std::string::npos ||
 									town.find("..") != std::string::npos ||
 									town.find('/') != std::string::npos ||
 									town.find('\\') != std::string::npos) {
 									add_warning(
-										"type pack " + pack_path.generic_string() +
-										": engine " + record.name +
-										": town must be a safe 1..96 byte name"
+										"type pack " + pack_path.generic_string() + ": engine " +
+										record.name + ": town must be a safe 1..96 byte name"
 									);
 									return false;
 								}
@@ -1905,9 +1829,8 @@ bool GameData::LoadContentPacks(
 							}
 							if (record.engine_mode == 2 && record.town.empty()) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": engine " + record.name +
-									": elevator mode requires a town"
+									"type pack " + pack_path.generic_string() + ": engine " +
+									record.name + ": elevator mode requires a town"
 								);
 								return false;
 							}
@@ -1920,16 +1843,16 @@ bool GameData::LoadContentPacks(
 						std::string item_error;
 						if (!ReadPackInteger(fields, "type", 0, 1000000, &value, &item_error)) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": item " +
-								item.name + ": " + item_error
+								"type pack " + pack_path.generic_string() + ": item " + item.name +
+								": " + item_error
 							);
 							return false;
 						}
 						item.type = static_cast<int>(value);
 						if (!ReadPackInteger(fields, "status", 1, 8, &value, &item_error)) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": item " +
-								item.name + ": " + item_error
+								"type pack " + pack_path.generic_string() + ": item " + item.name +
+								": " + item_error
 							);
 							return false;
 						}
@@ -1940,12 +1863,7 @@ bool GameData::LoadContentPacks(
 							}
 							std::int64_t parsed = 0;
 							if (!ReadPackInteger(
-									fields,
-									field,
-									minimum,
-									1000000,
-									&parsed,
-									&item_error
+									fields, field, minimum, 1000000, &parsed, &item_error
 								)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": item " +
@@ -1968,10 +1886,9 @@ bool GameData::LoadContentPacks(
 						}
 						const auto shop_entry = fields.find("shop");
 						if (shop_entry != fields.end()) {
-							const std::string shop =
-								shop_entry->second.is_string()
-								? shop_entry->second.as_string()
-								: std::string();
+							const std::string shop = shop_entry->second.is_string()
+														 ? shop_entry->second.as_string()
+														 : std::string();
 							if (shop.empty() || shop.size() > 96 ||
 								shop.find('\0') != std::string::npos ||
 								shop.find("..") != std::string::npos ||
@@ -1987,8 +1904,8 @@ bool GameData::LoadContentPacks(
 						}
 						if (item.size > 3) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": item " +
-								item.name + ": size must be 0..3"
+								"type pack " + pack_path.generic_string() + ": item " + item.name +
+								": size must be 0..3"
 							);
 							return false;
 						}
@@ -2040,8 +1957,7 @@ bool GameData::LoadContentPacks(
 						SoundDefinition sound;
 						sound.name = ShortModKey(record.name);
 						const auto file_entry = fields.find("file");
-						if (file_entry == fields.end() ||
-							!file_entry->second.is_string() ||
+						if (file_entry == fields.end() || !file_entry->second.is_string() ||
 							file_entry->second.as_string().empty()) {
 							add_warning(
 								"type pack " + pack_path.generic_string() +
@@ -2052,8 +1968,8 @@ bool GameData::LoadContentPacks(
 						const std::string file = file_entry->second.as_string();
 						if (!SafeRelativeContentPath(file)) {
 							add_warning(
-								"type pack " + pack_path.generic_string() +
-								": unsafe sound file " + file
+								"type pack " + pack_path.generic_string() + ": unsafe sound file " +
+								file
 							);
 							return false;
 						}
@@ -2084,12 +2000,7 @@ bool GameData::LoadContentPacks(
 							std::int64_t effect_id = 0;
 							std::string effect_error;
 							if (!ReadPackInteger(
-									fields,
-									"effect_id",
-									0,
-									255,
-									&effect_id,
-									&effect_error
+									fields, "effect_id", 0, 255, &effect_id, &effect_error
 								)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": effect " +
@@ -2106,14 +2017,7 @@ bool GameData::LoadContentPacks(
 						message.name = ShortModKey(record.name);
 						std::int64_t value = 0;
 						std::string message_error;
-						if (!ReadPackInteger(
-								fields,
-								"type",
-								0,
-								1000,
-								&value,
-								&message_error
-							)) {
+						if (!ReadPackInteger(fields, "type", 0, 1000, &value, &message_error)) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": message " +
 								message.name + ": " + message_error
@@ -2122,8 +2026,7 @@ bool GameData::LoadContentPacks(
 						}
 						message.type = static_cast<int>(value);
 						const auto lines_entry = fields.find("lines");
-						if (lines_entry == fields.end() ||
-							!lines_entry->second.is_array() ||
+						if (lines_entry == fields.end() || !lines_entry->second.is_array() ||
 							lines_entry->second.as_array().empty() ||
 							lines_entry->second.as_array().size() > 8) {
 							add_warning(
@@ -2143,59 +2046,50 @@ bool GameData::LoadContentPacks(
 							const toml::table &line_fields = line_value.as_table();
 							MessageLineDefinition line;
 							if (!ReadPackInteger(
-									line_fields,
-									"time",
-									0,
-									100000,
-									&value,
-									&message_error
+									line_fields, "time", 0, 100000, &value, &message_error
 								)) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": message " + message.name + ": " + message_error
+									"type pack " + pack_path.generic_string() + ": message " +
+									message.name + ": " + message_error
 								);
 								return false;
 							}
 							line.time = static_cast<int>(value);
 							if (!ReadPackInteger(
-									line_fields,
-									"color",
-									0,
-									255,
-									&value,
-									&message_error
+									line_fields, "color", 0, 255, &value, &message_error
 								)) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": message " + message.name + ": " + message_error
+									"type pack " + pack_path.generic_string() + ": message " +
+									message.name + ": " + message_error
 								);
 								return false;
 							}
 							line.color = static_cast<int>(value);
-							auto read_text = [&](const char *field, bool required, std::string *target) {
-								const auto entry = line_fields.find(field);
-								if (entry == line_fields.end()) {
-									if (!required) {
-										return true;
+							auto read_text =
+								[&](const char *field, bool required, std::string *target) {
+									const auto entry = line_fields.find(field);
+									if (entry == line_fields.end()) {
+										if (!required) {
+											return true;
+										}
+										message_error = std::string(field) + " is required";
+										return false;
 									}
-									message_error = std::string(field) + " is required";
-									return false;
-								}
-								if (!entry->second.is_string() ||
-									entry->second.as_string().empty() ||
-									entry->second.as_string().size() > 512) {
-									message_error =
-										std::string(field) + " must be a 1..512 byte string";
-									return false;
-								}
-								*target = entry->second.as_string();
-								return true;
-							};
+									if (!entry->second.is_string() ||
+										entry->second.as_string().empty() ||
+										entry->second.as_string().size() > 512) {
+										message_error =
+											std::string(field) + " must be a 1..512 byte string";
+										return false;
+									}
+									*target = entry->second.as_string();
+									return true;
+								};
 							if (!read_text("en", true, &line.en) ||
 								!read_text("ru", false, &line.ru)) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": message " + message.name + ": " + message_error
+									"type pack " + pack_path.generic_string() + ": message " +
+									message.name + ": " + message_error
 								);
 								return false;
 							}
@@ -2219,9 +2113,8 @@ bool GameData::LoadContentPacks(
 								entry->second.as_string().empty() ||
 								entry->second.as_string().size() > 64) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": passage " + passage.name + ": " + field +
-									" must be a 1..64 byte world name"
+									"type pack " + pack_path.generic_string() + ": passage " +
+									passage.name + ": " + field + " must be a 1..64 byte world name"
 								);
 								return false;
 							}
@@ -2229,9 +2122,8 @@ bool GameData::LoadContentPacks(
 							if (FindWorld(*target) == nullptr &&
 								find_pack_world(*target) == nullptr) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": passage " + passage.name +
-									": unknown world " + *target
+									"type pack " + pack_path.generic_string() + ": passage " +
+									passage.name + ": unknown world " + *target
 								);
 								return false;
 							}
@@ -2267,8 +2159,7 @@ bool GameData::LoadContentPacks(
 						if (to == nullptr) {
 							to = find_pack_world(passage.to_world);
 						}
-						if (from == nullptr || to == nullptr ||
-							passage.x >= (1 << from->x_power) ||
+						if (from == nullptr || to == nullptr || passage.x >= (1 << from->x_power) ||
 							passage.y >= (1 << from->y_power)) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": passage " +
@@ -2314,8 +2205,8 @@ bool GameData::LoadContentPacks(
 						WorldDefinition world;
 						const auto add_entry = fields.find("add");
 						const bool add = add_entry != fields.end() &&
-							add_entry->second.is_boolean() &&
-							add_entry->second.as_boolean();
+										 add_entry->second.is_boolean() &&
+										 add_entry->second.as_boolean();
 						const auto replace_entry = fields.find("replace");
 						const auto template_entry = fields.find("template");
 						if (add && replace_entry != fields.end()) {
@@ -2332,12 +2223,11 @@ bool GameData::LoadContentPacks(
 							if (colon != std::string::npos &&
 								world.name.find('/') == std::string::npos) {
 								world.name = world.name.substr(0, colon + 1) + "world/" +
-									world.name.substr(colon + 1);
+											 world.name.substr(colon + 1);
 							}
 							const std::string prefix = manifest.name + ":";
 							if (world.name.rfind(prefix, 0) != 0 ||
-								world.name.size() <= prefix.size() ||
-								world.name.size() > 64 ||
+								world.name.size() <= prefix.size() || world.name.size() > 64 ||
 								world.name.find('\0') != std::string::npos) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": world " +
@@ -2381,12 +2271,7 @@ bool GameData::LoadContentPacks(
 							std::string world_error;
 							if (fields.find("x_power") != fields.end()) {
 								if (!ReadPackInteger(
-										fields,
-										"x_power",
-										1,
-										16,
-										&value,
-										&world_error
+										fields, "x_power", 1, 16, &value, &world_error
 									)) {
 									add_warning(
 										"type pack " + pack_path.generic_string() + ": world " +
@@ -2406,12 +2291,7 @@ bool GameData::LoadContentPacks(
 							}
 							if (fields.find("y_power") != fields.end()) {
 								if (!ReadPackInteger(
-										fields,
-										"y_power",
-										1,
-										16,
-										&value,
-										&world_error
+										fields, "y_power", 1, 16, &value, &world_error
 									)) {
 									add_warning(
 										"type pack " + pack_path.generic_string() + ": world " +
@@ -2432,12 +2312,7 @@ bool GameData::LoadContentPacks(
 							if (fields.find("light") != fields.end()) {
 								std::vector<int> light;
 								if (!ReadPackIntArray(
-										fields,
-										"light",
-										0,
-										256,
-										&light,
-										&world_error
+										fields, "light", 0, 256, &light, &world_error
 									) ||
 									light.size() != 3) {
 									add_warning(
@@ -2461,14 +2336,12 @@ bool GameData::LoadContentPacks(
 							pack_worlds.push_back(world);
 							continue;
 						}
-						if (replace_entry == fields.end() ||
-							!replace_entry->second.is_string() ||
+						if (replace_entry == fields.end() || !replace_entry->second.is_string() ||
 							replace_entry->second.as_string().empty() ||
 							replace_entry->second.as_string().size() > 64) {
 							add_warning(
-								"type pack " + pack_path.generic_string() +
-								": world " + record.name +
-								": replace must name an existing 1..64 byte world"
+								"type pack " + pack_path.generic_string() + ": world " +
+								record.name + ": replace must name an existing 1..64 byte world"
 							);
 							return false;
 						}
@@ -2533,8 +2406,7 @@ bool GameData::LoadContentPacks(
 								replace_entry->second.as_string().size() > 64) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": town " +
-									record.name +
-									": replace must name an existing 1..64 byte town"
+									record.name + ": replace must name an existing 1..64 byte town"
 								);
 								return false;
 							}
@@ -2562,8 +2434,7 @@ bool GameData::LoadContentPacks(
 								template_entry->second.as_string().size() > 64) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": town " +
-									record.name +
-									": template must name an existing 1..64 byte town"
+									record.name + ": template must name an existing 1..64 byte town"
 								);
 								return false;
 							}
@@ -2572,15 +2443,14 @@ bool GameData::LoadContentPacks(
 							if (colon != std::string::npos &&
 								town.name.find('/') == std::string::npos) {
 								town.name = town.name.substr(0, colon + 1) + "town/" +
-									town.name.substr(colon + 1);
+											town.name.substr(colon + 1);
 							}
 							town.template_name = template_entry->second.as_string();
 							const auto base = town_names_.find(town.template_name);
 							if (base == town_names_.end()) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": town " +
-									record.name + ": unknown template town " +
-									town.template_name
+									record.name + ": unknown template town " + town.template_name
 								);
 								return false;
 							}
@@ -2593,9 +2463,8 @@ bool GameData::LoadContentPacks(
 								if (!ReadPackString(fields, "world", &world, &town_field_error) ||
 									FindWorld(world) == nullptr) {
 									add_warning(
-										"type pack " + pack_path.generic_string() +
-										": town " + record.name +
-										": world must name an existing world"
+										"type pack " + pack_path.generic_string() + ": town " +
+										record.name + ": world must name an existing world"
 									);
 									return false;
 								}
@@ -2658,21 +2527,20 @@ bool GameData::LoadContentPacks(
 						MechDefinition mech;
 						mech.name = record.name;
 						const auto model_entry = fields.find("model");
-						if (model_entry == fields.end() ||
-							!model_entry->second.is_string() ||
+						if (model_entry == fields.end() || !model_entry->second.is_string() ||
 							model_entry->second.as_string().empty() ||
 							model_entry->second.as_string().size() > 64) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": mech " +
-								mech.name + ": model must be a 1..64 byte string"
+								"type pack " + pack_path.generic_string() + ": mech " + mech.name +
+								": model must be a 1..64 byte string"
 							);
 							return false;
 						}
 						mech.model = model_entry->second.as_string();
 						if (!SafeModelName(mech.model)) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": mech " +
-								mech.name + ": model must be a safe name"
+								"type pack " + pack_path.generic_string() + ": mech " + mech.name +
+								": model must be a safe name"
 							);
 							return false;
 						}
@@ -2680,21 +2548,14 @@ bool GameData::LoadContentPacks(
 						std::string mech_error;
 						if (!ReadPackInteger(fields, "type", 0, 5, &value, &mech_error)) {
 							add_warning(
-								"type pack " + pack_path.generic_string() + ": mech " +
-								mech.name + ": " + mech_error
+								"type pack " + pack_path.generic_string() + ": mech " + mech.name +
+								": " + mech_error
 							);
 							return false;
 						}
 						mech.type = static_cast<int>(value);
 						if (fields.find("category") != fields.end()) {
-							if (!ReadPackInteger(
-									fields,
-									"category",
-									0,
-									2,
-									&value,
-									&mech_error
-								)) {
+							if (!ReadPackInteger(fields, "category", 0, 2, &value, &mech_error)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": mech " +
 									mech.name + ": " + mech_error
@@ -2709,12 +2570,7 @@ bool GameData::LoadContentPacks(
 							}
 							std::int64_t parsed = 0;
 							if (!ReadPackInteger(
-									fields,
-									field,
-									minimum,
-									1000000,
-									&parsed,
-									&mech_error
+									fields, field, minimum, 1000000, &parsed, &mech_error
 								)) {
 								add_warning(
 									"type pack " + pack_path.generic_string() + ": mech " +
@@ -2752,14 +2608,12 @@ bool GameData::LoadContentPacks(
 								return false;
 							}
 							for (std::size_t index = 0; index < 4; ++index) {
-								const toml::value &box_value =
-									box_entry->second.as_array()[index];
-								if (!box_value.is_integer() ||
-									box_value.as_integer() < 0 ||
+								const toml::value &box_value = box_entry->second.as_array()[index];
+								if (!box_value.is_integer() || box_value.as_integer() < 0 ||
 									box_value.as_integer() > 1000000) {
 									add_warning(
-										"type pack " + pack_path.generic_string() +
-										": mech " + mech.name + ": box values must be 0..1000000"
+										"type pack " + pack_path.generic_string() + ": mech " +
+										mech.name + ": box values must be 0..1000000"
 									);
 									return false;
 								}
@@ -2775,7 +2629,7 @@ bool GameData::LoadContentPacks(
 						if (colon != std::string::npos &&
 							offer.name.find('/') == std::string::npos) {
 							offer.name = offer.name.substr(0, colon + 1) + "tabutask/" +
-								offer.name.substr(colon + 1);
+										 offer.name.substr(colon + 1);
 						}
 						std::string offer_error;
 						if (!ReadPackString(fields, "town", &offer.town, &offer_error) ||
@@ -2790,10 +2644,7 @@ bool GameData::LoadContentPacks(
 						const auto target_id = vangers::core::TabutaskTargetId(offer.target);
 						std::string canonical_work;
 						if (!NormalizeTabutaskWorkName(
-								manifest.name,
-								offer.work,
-								&canonical_work,
-								&offer_error
+								manifest.name, offer.work, &canonical_work, &offer_error
 							)) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": tabutask " +
@@ -2835,58 +2686,46 @@ bool GameData::LoadContentPacks(
 						}
 						if (target_id == 1 || target_id == 2) {
 							if (!ReadPackString(
-									fields,
-									"target_town",
-									&offer.target_town,
-									&offer_error
+									fields, "target_town", &offer.target_town, &offer_error
 								) ||
 								FindTown(offer.target_town) == nullptr) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": tabutask " + offer.name +
-									": target_town must name an existing town"
+									"type pack " + pack_path.generic_string() + ": tabutask " +
+									offer.name + ": target_town must name an existing town"
 								);
 								return false;
 							}
 						}
 						if (fields.find("race_mech") != fields.end()) {
 							if (!ReadPackString(
-									fields,
-									"race_mech",
-									&offer.race_mech,
-									&offer_error
+									fields, "race_mech", &offer.race_mech, &offer_error
 								) ||
 								FindMech(offer.race_mech) == nullptr) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": tabutask " + offer.name +
-									": race_mech must name an existing mech"
+									"type pack " + pack_path.generic_string() + ": tabutask " +
+									offer.name + ": race_mech must name an existing mech"
 								);
 								return false;
 							}
 						}
-						auto optional_int = [&](const char *field, int minimum, int maximum, int *out) {
-							if (fields.find(field) == fields.end()) {
+						auto optional_int =
+							[&](const char *field, int minimum, int maximum, int *out) {
+								if (fields.find(field) == fields.end()) {
+									return true;
+								}
+								std::int64_t value = 0;
+								if (!ReadPackInteger(
+										fields, field, minimum, maximum, &value, &offer_error
+									)) {
+									add_warning(
+										"type pack " + pack_path.generic_string() + ": tabutask " +
+										offer.name + ": " + offer_error
+									);
+									return false;
+								}
+								*out = static_cast<int>(value);
 								return true;
-							}
-							std::int64_t value = 0;
-							if (!ReadPackInteger(
-									fields,
-									field,
-									minimum,
-									maximum,
-									&value,
-									&offer_error
-								)) {
-								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": tabutask " + offer.name + ": " + offer_error
-								);
-								return false;
-							}
-							*out = static_cast<int>(value);
-							return true;
-						};
+							};
 						if (!optional_int("cash", 0, 1000000, &offer.cash) ||
 							!optional_int("luck", -1000, 1000, &offer.luck) ||
 							!optional_int("cycle", 0, 1000000, &offer.cycle) ||
@@ -2895,27 +2734,12 @@ bool GameData::LoadContentPacks(
 							!optional_int("race_start", 0, 1000000, &offer.race_start)) {
 							return false;
 						}
-						if (!ReadPackStringArray(
-								fields,
-								"items",
-								&offer.items,
-								&offer_error
+						if (!ReadPackStringArray(fields, "items", &offer.items, &offer_error) ||
+							!ReadPackIntArray(
+								fields, "counts", 0, 1000000, &offer.counts, &offer_error
 							) ||
 							!ReadPackIntArray(
-								fields,
-								"counts",
-								0,
-								1000000,
-								&offer.counts,
-								&offer_error
-							) ||
-							!ReadPackIntArray(
-								fields,
-								"flags",
-								0,
-								0x7fffffff,
-								&offer.flags,
-								&offer_error
+								fields, "flags", 0, 0x7fffffff, &offer.flags, &offer_error
 							)) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": tabutask " +
@@ -2924,13 +2748,11 @@ bool GameData::LoadContentPacks(
 							return false;
 						}
 						const bool vangers_target = target_id == 13;
-						const std::size_t item_count = vangers_target
-							? offer.flags.size()
-							: offer.items.size();
+						const std::size_t item_count =
+							vangers_target ? offer.flags.size() : offer.items.size();
 						if (offer.counts.size() != item_count ||
 							(!vangers_target && !offer.flags.empty()) ||
-							(vangers_target && !offer.items.empty()) ||
-							item_count > 16) {
+							(vangers_target && !offer.items.empty()) || item_count > 16) {
 							add_warning(
 								"type pack " + pack_path.generic_string() + ": tabutask " +
 								offer.name +
@@ -2941,8 +2763,8 @@ bool GameData::LoadContentPacks(
 						for (const std::string &item : offer.items) {
 							if (FindItem(item) == nullptr) {
 								add_warning(
-									"type pack " + pack_path.generic_string() +
-									": tabutask " + offer.name + ": unknown item " + item
+									"type pack " + pack_path.generic_string() + ": tabutask " +
+									offer.name + ": unknown item " + item
 								);
 								return false;
 							}
@@ -2952,8 +2774,7 @@ bool GameData::LoadContentPacks(
 					std::string register_error;
 					if (!candidate.Register(record, &register_error)) {
 						add_warning(
-							"type pack " + pack_path.generic_string() + ": " +
-							register_error
+							"type pack " + pack_path.generic_string() + ": " + register_error
 						);
 						return false;
 					}
@@ -3005,9 +2826,7 @@ bool GameData::LoadContentPacks(
 		}
 		for (const MusicDefinition &music : pack_music) {
 			if (FindMusic(music.name) != nullptr) {
-				add_warning(
-					"type pack " + manifest.name + ": music already exists: " + music.name
-				);
+				add_warning("type pack " + manifest.name + ": music already exists: " + music.name);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
@@ -3017,9 +2836,7 @@ bool GameData::LoadContentPacks(
 		}
 		for (const SoundDefinition &sound : pack_sounds) {
 			if (FindSound(sound.name) != nullptr) {
-				add_warning(
-					"type pack " + manifest.name + ": sound already exists: " + sound.name
-				);
+				add_warning("type pack " + manifest.name + ": sound already exists: " + sound.name);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
@@ -3038,8 +2855,7 @@ bool GameData::LoadContentPacks(
 		for (const EffectDefinition &effect : pack_effects) {
 			if (FindEffect(effect.name) != nullptr) {
 				add_warning(
-					"type pack " + manifest.name + ": effect already exists: " +
-					effect.name
+					"type pack " + manifest.name + ": effect already exists: " + effect.name
 				);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
@@ -3059,8 +2875,7 @@ bool GameData::LoadContentPacks(
 		for (const MessageDefinition &message : pack_messages) {
 			if (FindMessage(message.name) != nullptr) {
 				add_warning(
-					"type pack " + manifest.name + ": message already exists: " +
-					message.name
+					"type pack " + manifest.name + ": message already exists: " + message.name
 				);
 				rollback();
 				return false;
@@ -3071,8 +2886,7 @@ bool GameData::LoadContentPacks(
 			if (world.add) {
 				if (mod_worlds_.find(world.name) != mod_worlds_.end()) {
 					add_warning(
-						"type pack " + manifest.name + ": world already exists: " +
-						world.name
+						"type pack " + manifest.name + ": world already exists: " + world.name
 					);
 					rollback();
 					return false;
@@ -3082,9 +2896,7 @@ bool GameData::LoadContentPacks(
 			}
 			const auto index = world_names_.find(world.name);
 			if (index == world_names_.end()) {
-				add_warning(
-					"type pack " + manifest.name + ": unknown world: " + world.name
-				);
+				add_warning("type pack " + manifest.name + ": unknown world: " + world.name);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
@@ -3143,9 +2955,7 @@ bool GameData::LoadContentPacks(
 			}
 			const auto index = town_names_.find(town.name);
 			if (index == town_names_.end()) {
-				add_warning(
-					"type pack " + manifest.name + ": unknown town: " + town.name
-				);
+				add_warning("type pack " + manifest.name + ": unknown town: " + town.name);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
 				mod_music_ = saved_mod_music;
@@ -3161,11 +2971,11 @@ bool GameData::LoadContentPacks(
 			}
 			TownDefinition &target = towns_[index->second];
 			const WorldDefinition *world = FindWorld(target.world);
-			if (world == nullptr || town.x < 0 || town.x >= (1 << world->x_power) ||
-				town.y < 0 || town.y >= (1 << world->y_power)) {
+			if (world == nullptr || town.x < 0 || town.x >= (1 << world->x_power) || town.y < 0 ||
+				town.y >= (1 << world->y_power)) {
 				add_warning(
-					"type pack " + manifest.name + ": town " + town.name +
-					" is outside world " + target.world
+					"type pack " + manifest.name + ": town " + town.name + " is outside world " +
+					target.world
 				);
 				mod_items_ = saved_mod_items;
 				mod_mechs_ = saved_mod_mechs;
@@ -3188,8 +2998,7 @@ bool GameData::LoadContentPacks(
 			if (FindPassage(passage.from_world, passage.to_world) != nullptr ||
 				mod_passages_.find(passage.name) != mod_passages_.end()) {
 				add_warning(
-					"type pack " + manifest.name + ": passage already exists: " +
-					passage.name
+					"type pack " + manifest.name + ": passage already exists: " + passage.name
 				);
 				rollback();
 				return false;
@@ -3199,8 +3008,7 @@ bool GameData::LoadContentPacks(
 		for (const TabutaskOfferDefinition &offer : pack_tabutask_offers) {
 			if (mod_tabutask_offers_.find(offer.name) != mod_tabutask_offers_.end()) {
 				add_warning(
-					"type pack " + manifest.name + ": tabutask already exists: " +
-					offer.name
+					"type pack " + manifest.name + ": tabutask already exists: " + offer.name
 				);
 				rollback();
 				return false;
@@ -3248,14 +3056,10 @@ bool GameData::LoadContentPacks(
 				cycle_key += member;
 				cycle_key += '\n';
 			}
-			if (std::find(
-					reported_cycles.begin(),
-					reported_cycles.end(),
-					cycle_key
-				) == reported_cycles.end()) {
+			if (std::find(reported_cycles.begin(), reported_cycles.end(), cycle_key) ==
+				reported_cycles.end()) {
 				reported_cycles.push_back(cycle_key);
-				std::string message =
-					"type pack " + manifests[index].name + ": dependency cycle: ";
+				std::string message = "type pack " + manifests[index].name + ": dependency cycle: ";
 				for (auto it = start; it != stack.end(); ++it) {
 					message += manifests[*it].name;
 					message += " -> ";
@@ -3278,17 +3082,14 @@ bool GameData::LoadContentPacks(
 		for (const std::string &dependency : manifest.dependencies) {
 			const auto found = index_by_name.find(dependency);
 			if (found == index_by_name.end()) {
-				add_warning(
-					"type pack " + manifest.name + ": unknown dependency " + dependency
-				);
+				add_warning("type pack " + manifest.name + ": unknown dependency " + dependency);
 				dependencies_ok = false;
 				continue;
 			}
 			const std::size_t dependency_index = found->second;
 			if (!manifests[dependency_index].enabled) {
 				add_warning(
-					"type pack " + manifest.name + ": dependency " + dependency +
-					" is disabled"
+					"type pack " + manifest.name + ": dependency " + dependency + " is disabled"
 				);
 				dependencies_ok = false;
 				continue;
@@ -3296,8 +3097,7 @@ bool GameData::LoadContentPacks(
 			self(self, dependency_index);
 			if (!pack_ok[dependency_index]) {
 				add_warning(
-					"type pack " + manifest.name + ": dependency " + dependency +
-					" failed"
+					"type pack " + manifest.name + ": dependency " + dependency + " failed"
 				);
 				dependencies_ok = false;
 			}
@@ -3363,8 +3163,7 @@ const char *GameData::FindTabutaskWorkName(int id) const {
 	if (base != nullptr) {
 		return base;
 	}
-	const std::size_t index =
-		static_cast<std::size_t>(id) - vangers::core::kNamedTabutaskCount;
+	const std::size_t index = static_cast<std::size_t>(id) - vangers::core::kNamedTabutaskCount;
 	if (index >= mod_tabutask_work_names_.size()) {
 		return nullptr;
 	}
@@ -3376,8 +3175,7 @@ bool GameData::ModHasCapability(std::string_view mod, std::string_view capabilit
 	if (found == mod_capabilities_.end()) {
 		return false;
 	}
-	return std::find(found->second.begin(), found->second.end(), capability) !=
-		found->second.end();
+	return std::find(found->second.begin(), found->second.end(), capability) != found->second.end();
 }
 
 bool GameData::RegisterType(const TypeRecord &record, std::string *error) {
@@ -3509,8 +3307,8 @@ bool GameData::LoadBaseModels(const std::string &path, std::string *error) {
 		if (key == "NumModel") {
 			std::string value;
 			int count = 0;
-			if (!(words >> value) || !ParseInt(value, &count, path, error) ||
-				count < 0 || count > kMaxModels) {
+			if (!(words >> value) || !ParseInt(value, &count, path, error) || count < 0 ||
+				count > kMaxModels) {
 				if (error != nullptr && error->empty()) {
 					*error = "invalid model count in " + path;
 				}
@@ -3522,8 +3320,8 @@ bool GameData::LoadBaseModels(const std::string &path, std::string *error) {
 		if (key == "ModelNum") {
 			std::string value;
 			int id = 0;
-			if (pending_id >= 0 || !(words >> value) ||
-				!ParseInt(value, &id, path, error) || id < 0 || id > kMaxModels) {
+			if (pending_id >= 0 || !(words >> value) || !ParseInt(value, &id, path, error) ||
+				id < 0 || id > kMaxModels) {
 				if (error != nullptr && error->empty()) {
 					*error = "invalid model id in " + path;
 				}
@@ -4136,9 +3934,7 @@ std::vector<ItemDefinition> GameData::ModItems() const {
 		result.push_back(entry.second);
 	}
 	std::sort(
-		result.begin(),
-		result.end(),
-		[](const ItemDefinition &left, const ItemDefinition &right) {
+		result.begin(), result.end(), [](const ItemDefinition &left, const ItemDefinition &right) {
 			return left.name < right.name;
 		}
 	);
@@ -4207,9 +4003,7 @@ std::vector<MechDefinition> GameData::ModMechs() const {
 		result.push_back(entry.second);
 	}
 	std::sort(
-		result.begin(),
-		result.end(),
-		[](const MechDefinition &left, const MechDefinition &right) {
+		result.begin(), result.end(), [](const MechDefinition &left, const MechDefinition &right) {
 			return left.name < right.name;
 		}
 	);
@@ -4319,9 +4113,7 @@ std::vector<TownDefinition> GameData::ModTowns() const {
 		result.push_back(entry.second);
 	}
 	std::sort(
-		result.begin(),
-		result.end(),
-		[](const TownDefinition &left, const TownDefinition &right) {
+		result.begin(), result.end(), [](const TownDefinition &left, const TownDefinition &right) {
 			return left.name < right.name;
 		}
 	);
@@ -4511,10 +4303,8 @@ const PassageDefinition *GameData::FindPassage(std::string_view from, std::strin
 	return nullptr;
 }
 
-std::vector<std::string> GameData::FindWorldRoute(
-	std::string_view from,
-	std::string_view to
-) const {
+std::vector<std::string>
+GameData::FindWorldRoute(std::string_view from, std::string_view to) const {
 	std::vector<std::string> route;
 	if (FindWorld(from) == nullptr || FindWorld(to) == nullptr) {
 		return route;
@@ -4540,8 +4330,7 @@ std::vector<std::string> GameData::FindWorldRoute(
 	for (auto &entry : graph) {
 		std::sort(entry.second.begin(), entry.second.end());
 		entry.second.erase(
-			std::unique(entry.second.begin(), entry.second.end()),
-			entry.second.end()
+			std::unique(entry.second.begin(), entry.second.end()), entry.second.end()
 		);
 	}
 	std::deque<std::string> queue;
@@ -4585,8 +4374,7 @@ const TownDefinition *GameData::FindMainTown(std::string_view world) const {
 		}
 	}
 	for (const auto &entry : mod_towns_) {
-		if (entry.second.world == world &&
-			entry.second.kind == TownKind::Escave) {
+		if (entry.second.world == world && entry.second.kind == TownKind::Escave) {
 			return &entry.second;
 		}
 	}
@@ -4617,7 +4405,8 @@ void GameData::Clear() {
 	mod_tabutask_offers_.clear();
 	mod_tabutask_work_names_.clear();
 	mod_tabutask_work_ids_.clear();
-	mechs_.clear();	worlds_.clear();
+	mechs_.clear();
+	worlds_.clear();
 	towns_.clear();
 	passages_.clear();
 	item_names_.clear();

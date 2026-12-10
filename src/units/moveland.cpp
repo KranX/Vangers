@@ -101,8 +101,7 @@ MobileLocation *MLobjBug[8];
 MobileLocation *MLobjExp[4];
 MobileLocation *MLTnt[2];
 
-const char *MLTntName[WORLD_MAX][2] = {
-	{"fgrib0", "fgrib1"},
+const char *MLTntName[WORLD_MAX][2] = {{"fgrib0", "fgrib1"},
 	{"ggrib0", "ggrib1"},
 	{"None", "ngrib1"},
 	{"None", "None"},

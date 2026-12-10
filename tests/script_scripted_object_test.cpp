@@ -33,11 +33,7 @@ int main() {
 	ScriptHost host(engine, TEST_DATA_DIR);
 	BehaviorHost behaviors(engine, host);
 	Check(
-		behaviors.Register(
-			"example:object/beacon",
-			"behaviors/test_behavior",
-			&error
-		),
+		behaviors.Register("example:object/beacon", "behaviors/test_behavior", &error),
 		"register behavior",
 		error
 	);
@@ -49,8 +45,8 @@ int main() {
 	Check(objects.Count() == 1, "first scripted object count");
 	const ScriptedObject *beacon = objects.Get(first);
 	Check(
-		beacon != nullptr && beacon->type == "example:object/beacon" &&
-			beacon->x == 10 && beacon->y == 20 && beacon->z == 30,
+		beacon != nullptr && beacon->type == "example:object/beacon" && beacon->x == 10 &&
+			beacon->y == 20 && beacon->z == 30,
 		"scripted object fields"
 	);
 
@@ -100,11 +96,7 @@ int main() {
 
 	// A failing spawn hook must not insert an instance.
 	Check(
-		behaviors.Register(
-			"example:object/spawn_error",
-			"behaviors/error_behavior",
-			&error
-		),
+		behaviors.Register("example:object/spawn_error", "behaviors/error_behavior", &error),
 		"register spawn error behavior",
 		error
 	);
@@ -113,20 +105,12 @@ int main() {
 		objects.Spawn("example:object/spawn_error", "Broken", 0, 0, 0, &error) == 0,
 		"failing spawn hook fails"
 	);
-	Check(
-		error.find("behavior boom") != std::string::npos,
-		"spawn hook error message",
-		error
-	);
+	Check(error.find("behavior boom") != std::string::npos, "spawn hook error message", error);
 	Check(objects.Count() == 1, "failed spawn hook leaves no instance");
 
 	// Tick errors are reported but other objects still tick.
 	Check(
-		behaviors.Register(
-			"example:object/tick_error",
-			"behaviors/error_tick",
-			&error
-		),
+		behaviors.Register("example:object/tick_error", "behaviors/error_tick", &error),
 		"register tick error behavior",
 		error
 	);
@@ -138,11 +122,7 @@ int main() {
 	Check(broken != 0, "spawn tick error object", error);
 	error.clear();
 	Check(!objects.Tick(8, &error), "tick error is reported");
-	Check(
-		error.find("tick boom") != std::string::npos,
-		"tick hook error message",
-		error
-	);
+	Check(error.find("tick boom") != std::string::npos, "tick hook error message", error);
 	Check(objects.Count() == 3, "objects remain after a tick error");
 
 	// Limit enforcement.
@@ -182,12 +162,7 @@ int main() {
 	ScriptedLoadReport report;
 	error.clear();
 	Check(
-		recovered.Load(
-			"VSO2\n1\t1\tmissing:object/x\tX\t0\t0\t0\n",
-			&error,
-			true,
-			&report
-		),
+		recovered.Load("VSO2\n1\t1\tmissing:object/x\tX\t0\t0\t0\n", &error, true, &report),
 		"recovery drops an unknown type",
 		error
 	);
@@ -198,27 +173,18 @@ int main() {
 	report = {};
 	error.clear();
 	Check(
-		recovered.Load(
-			"VSO2\n2\t1\texample:object/beacon\tOld\t0\t0\t0\n",
-			&error,
-			true,
-			&report
-		),
+		recovered.Load("VSO2\n2\t1\texample:object/beacon\tOld\t0\t0\t0\n", &error, true, &report),
 		"recovery migrates a type version",
 		error
 	);
 	Check(
-		recovered.Count() == 1 && report.migrated == 1 &&
-			recovered.Get(2) != nullptr &&
+		recovered.Count() == 1 && report.migrated == 1 && recovered.Get(2) != nullptr &&
 			recovered.Get(2)->version == 2,
 		"version change is migrated to the current record"
 	);
 	error.clear();
 	Check(
-		!recovered.Load(
-			"VSO2\n3\t1\texample:object/beacon\tNew\t0\t0\t0\n",
-			&error
-		),
+		!recovered.Load("VSO2\n3\t1\texample:object/beacon\tNew\t0\t0\t0\n", &error),
 		"strict load still rejects a version mismatch"
 	);
 	Check(recovered.Count() == 1, "failed strict load keeps the store");

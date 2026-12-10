@@ -91,8 +91,7 @@ int main() {
 			for (int first : firsts) {
 				const int expected = core::ApplyLuckWin(luck, total, first);
 				const std::string call = "reward_luck_win(" + std::to_string(luck) + ", " +
-										 std::to_string(total) + ", " +
-										 std::to_string(first) + ")";
+										 std::to_string(total) + ", " + std::to_string(first) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -110,8 +109,8 @@ int main() {
 
 		for (int amount : {0, 1, 5, 10, 200}) {
 			const int expected = core::ApplyLuckPenalty(luck, amount);
-			const std::string call = "reward_luck_loss(" + std::to_string(luck) + ", " +
-									 std::to_string(amount) + ")";
+			const std::string call =
+				"reward_luck_loss(" + std::to_string(luck) + ", " + std::to_string(amount) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -151,8 +150,8 @@ int main() {
 	for (int total : {0, 1, 19, 20, 21, 39, 40, 100}) {
 		for (int bonus : {0, 1, 2, 3}) {
 			const int expected = core::NextGoodsBonus(total, bonus);
-			const std::string call = "reward_goods(" + std::to_string(total) + ", " +
-									 std::to_string(bonus) + ")";
+			const std::string call =
+				"reward_goods(" + std::to_string(total) + ", " + std::to_string(bonus) + ")";
 			if (Call(engine, call, &error)) {
 				double actual = 0;
 				if (Eval(engine, "reward_value", &actual, &error)) {
@@ -165,8 +164,8 @@ int main() {
 			}
 
 			const bool ready = core::GoodsBonusReady(total, bonus);
-			const std::string ready_call = "reward_goods_ready(" + std::to_string(total) +
-										   ", " + std::to_string(bonus) + ")";
+			const std::string ready_call =
+				"reward_goods_ready(" + std::to_string(total) + ", " + std::to_string(bonus) + ")";
 			if (Call(engine, ready_call, &error)) {
 				double actual = 0;
 				if (Eval(engine, "reward_value", &actual, &error)) {
@@ -193,14 +192,10 @@ int main() {
 		for (int index = 0; index < static_cast<int>(scores.size()); ++index) {
 			for (int score : player_scores) {
 				const int expected = core::HarvestPlace(
-					scores.data(),
-					static_cast<int>(scores.size()),
-					index,
-					score
+					scores.data(), static_cast<int>(scores.size()), index, score
 				);
-				const std::string call = "reward_place(" + table + ", " +
-										 std::to_string(index) + ", " +
-										 std::to_string(score) + ")";
+				const std::string call = "reward_place(" + table + ", " + std::to_string(index) +
+										 ", " + std::to_string(score) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}

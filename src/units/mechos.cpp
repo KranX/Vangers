@@ -31,11 +31,11 @@
 #include "../core/vanger_rules.h"
 #include "../network.h"
 #include "../xgamepad.h"
-#include "uvsapi.h"
 #include "scripted_world_object.h"
+#include "uvsapi.h"
 
-#include "../uvs/univang.h"
 #include "../uvs/live_content.h"
+#include "../uvs/univang.h"
 
 #include "../dast/poly3d.h"
 
@@ -978,12 +978,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 	int pa = Armor;
 	int s;
 	const vangers::core::DamageResult damage = vangers::core::ApplyBulletDamage(
-		Armor,
-		Energy,
-		pow,
-		original_scale_size,
-		scale_size,
-		(Status & SOBJ_ACTIVE) != 0
+		Armor, Energy, pow, original_scale_size, scale_size, (Status & SOBJ_ACTIVE) != 0
 	);
 	Armor = damage.armor;
 	Energy = damage.energy;
@@ -1188,8 +1183,7 @@ void VangerUnit::Destroy(void) {
 					if (!destroy_effect.explosion)
 						return;
 					Vector pos = R_curr;
-					if (destroy_effect.placement ==
-						vangers::core::DestroyEffectPlacement::Up)
+					if (destroy_effect.placement == vangers::core::DestroyEffectPlacement::Up)
 						pos = R_curr + vUp;
 					else if (destroy_effect.placement ==
 							 vangers::core::DestroyEffectPlacement::Down)
@@ -3948,12 +3942,9 @@ void InsectUnit::CreateInsect(void) {
 	Target = R_curr +
 			 Vector(INSECT_RADIUS - RND(INSECT_RADIUS2), INSECT_RADIUS - RND(INSECT_RADIUS2), 0);
 	const unsigned gold_roll = RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]);
-	const unsigned middle_roll =
-		gold_roll ? RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
-	BeebType = vangers::core::PlanInsectType(
-		static_cast<int>(gold_roll),
-		static_cast<int>(middle_roll)
-	);
+	const unsigned middle_roll = gold_roll ? RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
+	BeebType =
+		vangers::core::PlanInsectType(static_cast<int>(gold_roll), static_cast<int>(middle_roll));
 	InsectD.NumInsect[BeebType]++;
 	switch (BeebType) {
 	case 0:
@@ -4096,12 +4087,9 @@ void InsectUnit::InitEnvironment(void) {
 void InsectUnit::Touch(GeneralObject *p) {
 	switch (p->ID) {
 	case ID_VANGER: {
-		const vangers::core::InsectTouchPlan touch =
-			vangers::core::PlanInsectTouch(
-				(p->Status & SOBJ_ACTIVE) != 0,
-				BeebType,
-				INSECT_PRICE_DATA[BeebType]
-			);
+		const vangers::core::InsectTouchPlan touch = vangers::core::PlanInsectTouch(
+			(p->Status & SOBJ_ACTIVE) != 0, BeebType, INSECT_PRICE_DATA[BeebType]
+		);
 		if (touch.reward) {
 			SOUND_BEEB_DEATH(getDistX(ActD.Active->R_curr.x, R_curr.x));
 			aiPutHotBug(aiGetHotBug() + touch.hot_bug_delta);
@@ -4430,14 +4418,9 @@ void VangerUnit::MapQuant(void) {
 	}
 
 	const bool sensor_restart = LastMole == 256 && mole_on != 256;
-	const vangers::core::MoleSensorPlan sensor =
-		vangers::core::PlanMoleSensor(
-			mole_on,
-			LastMole,
-			SensorEnable,
-			sensor_restart ? sensor_enable_ticks() : 0,
-			radius
-		);
+	const vangers::core::MoleSensorPlan sensor = vangers::core::PlanMoleSensor(
+		mole_on, LastMole, SensorEnable, sensor_restart ? sensor_enable_ticks() : 0, radius
+	);
 	if (sensor.set_point2)
 		MolePoint2->set(R_curr, 40, sensor.point2_radius);
 	SensorEnable = sensor.sensor_enable;
@@ -4972,12 +4955,7 @@ void VangerUnit::ShellUpdate(void) {
 	NetFunction = (ActD.NetFunctionProtractor | ActD.NetFunctionMessiah);
 	NETWORK_OUT_STREAM < (unsigned char)(NetFunction);
 
-	t = (unsigned char)vangers::core::PackVangerShellStatus(
-		Energy,
-		MaxEnergy,
-		Armor,
-		MaxArmor
-	);
+	t = (unsigned char)vangers::core::PackVangerShellStatus(Energy, MaxEnergy, Armor, MaxArmor);
 
 	NETWORK_OUT_STREAM < (unsigned char)(t);
 	NETWORK_OUT_STREAM < (unsigned char)(NetDestroyID);
@@ -4995,32 +4973,31 @@ void VangerUnit::TerrainQuant(void) {
 	int l;
 
 	if (vangers::core::ShouldScanTerrainBarrels(
-			CurrentWorld,
-			CurrentWorld == 2 && check_terrain_type(7)
+			CurrentWorld, CurrentWorld == 2 && check_terrain_type(7)
 		)) {
-			y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
-			y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
-			i = FindFirstStatic(y0, y1, (StaticObject **)TntSortedData, TntTableSize);
+		y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
+		y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
+		i = FindFirstStatic(y0, y1, (StaticObject **)TntSortedData, TntTableSize);
 
-			if (i > -1) {
-				do {
-					st = TntSortedData[i];
-					if (st->Enable) {
-						vCheck.x = getDistX(st->R_curr.x, R_curr.x);
-						//						l = radius + st->radius;
-						l = radius + st->radius;
-						if (abs(vCheck.x) < l) {
-							vCheck.y = getDistY(st->R_curr.y, R_curr.y);
-							vCheck.z = st->R_curr.z - R_curr.z;
-							if (vCheck.abs2() < l * l) {
-								st->Touch(this);
-								Touch(st);
-							};
+		if (i > -1) {
+			do {
+				st = TntSortedData[i];
+				if (st->Enable) {
+					vCheck.x = getDistX(st->R_curr.x, R_curr.x);
+					//						l = radius + st->radius;
+					l = radius + st->radius;
+					if (abs(vCheck.x) < l) {
+						vCheck.y = getDistY(st->R_curr.y, R_curr.y);
+						vCheck.z = st->R_curr.z - R_curr.z;
+						if (vCheck.abs2() < l * l) {
+							st->Touch(this);
+							Touch(st);
 						};
 					};
-					i++;
-				} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
-			};
+				};
+				i++;
+			} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
+		};
 	};
 };
 
@@ -5665,13 +5642,9 @@ void VangerUnit::StopTouchSensor(SensorDataType *p) {
 };
 
 void VangerUnit::Touch(GeneralObject *p) {
-	const vangers::core::VangerCollisionPlan collision =
-		vangers::core::PlanVangerCollision(
-			p->ID == ID_VANGER,
-			NetworkON != 0,
-			(Status & SOBJ_ACTIVE) != 0,
-			BeebonationFlag != 0
-		);
+	const vangers::core::VangerCollisionPlan collision = vangers::core::PlanVangerCollision(
+		p->ID == ID_VANGER, NetworkON != 0, (Status & SOBJ_ACTIVE) != 0, BeebonationFlag != 0
+	);
 	if (collision.event)
 		PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_VANGER, p, this);
 	if (collision.beeb_kill) {
@@ -5742,9 +5715,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 			UpdateStationActive = 1;
 			r_log = 0;
 			while (!r_log) {
-				switch (vangers::core::PlanSensorRandomize(
-					static_cast<int>(RND(6))
-				)) {
+				switch (vangers::core::PlanSensorRandomize(static_cast<int>(RND(6)))) {
 				case vangers::core::SensorRandomizeAction::ChargeWeapons:
 					s = ChargeWeapon(this, ACI_GHORB_GEAR_LIGHT, 1);
 					s += ChargeWeapon(this, ACI_GHORB_GEAR_HEAVY, 1);
@@ -5853,14 +5824,9 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 			if (p->Owner) {
 				if (p->Owner->Type == EngineTypeList::DOOR) {
 					d = (DoorEngine *)(p->Owner);
-					const int roll =
-						d->Luck > 0 ? static_cast<int>(RND(d->Luck)) : 0;
+					const int roll = d->Luck > 0 ? static_cast<int>(RND(d->Luck)) : 0;
 					switch (vangers::core::PlanSensorLuck(
-						false,
-						d->Luck,
-						roll,
-						aiCutLuck,
-						d->Mode == EngineModeList::OPEN
+						false, d->Luck, roll, aiCutLuck, d->Mode == EngineModeList::OPEN
 					)) {
 					case vangers::core::SensorLuckOutcome::ToggleDoor:
 						DoorFlag = 0;
@@ -5880,14 +5846,9 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 					if (p->Owner->Type == EngineTypeList::TIRISTOR) {
 						DoorFlag = 0;
 						t = (TiristorEngine *)(p->Owner);
-						const int roll =
-							t->Luck > 0 ? static_cast<int>(RND(t->Luck)) : 0;
+						const int roll = t->Luck > 0 ? static_cast<int>(RND(t->Luck)) : 0;
 						switch (vangers::core::PlanSensorLuck(
-							true,
-							t->Luck,
-							roll,
-							aiCutLuck,
-							t->Mode == EngineModeList::OPEN
+							true, t->Luck, roll, aiCutLuck, t->Mode == EngineModeList::OPEN
 						)) {
 						case vangers::core::SensorLuckOutcome::OpenTiristor:
 							if (t->Mode != EngineModeList::OPEN)
@@ -8504,8 +8465,8 @@ char VangerUnit::CheckInDevice(StuffObject *p) {
 	vangers::core::DeviceInstallState state;
 	state.is_protractor = p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR;
 	state.threall_destroy = ActD.ThreallDestroy;
-	state.is_seed_device = p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO ||
-						   p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA;
+	state.is_seed_device =
+		p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO || p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA;
 	state.armor = Armor;
 	state.energy = Energy;
 	state.drop_energy = DropEnergy;
@@ -8530,8 +8491,7 @@ char VangerUnit::CheckInDevice(StuffObject *p) {
 		state.ai_stuff_resolved = resolved != nullptr;
 	};
 
-	const vangers::core::DeviceCheck preconditions =
-		vangers::core::CheckDevicePreconditions(state);
+	const vangers::core::DeviceCheck preconditions = vangers::core::CheckDevicePreconditions(state);
 	if (preconditions == vangers::core::DeviceCheck::Add) {
 		return CHECK_DEVICE_ADD;
 	};
@@ -8625,8 +8585,7 @@ void VangerUnit::CheckOutDevice(StuffObject *p) {
 	case vangers::core::DeviceDetachEffect::KillLiveWeezyks:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_WEEZYK &&
-				!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
+			if (n->ActIntBuffer.type == ACI_WEEZYK && !uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
 				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
 				n->ActIntBuffer.type =
 					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
@@ -8650,8 +8609,7 @@ void VangerUnit::CheckOutDevice(StuffObject *p) {
 	case vangers::core::DeviceDetachEffect::KillLiveEleechs:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_ELEECH &&
-				!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
+			if (n->ActIntBuffer.type == ACI_ELEECH && !uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
 				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
 				n->ActIntBuffer.type =
 					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
@@ -8720,17 +8678,16 @@ void VangerUnit::ItemQuant(void) {
 				Destroy();
 			} else {
 				const int regen = (int)round(dEnergy * XTCORE_FRAME_NORMAL);
-				const vangers::core::EnergyRegenPlan energy_plan =
-					vangers::core::PlanEnergyRegen(
-						Energy,
-						MaxEnergy,
-						regen,
-						DropEnergy,
-						DropTime,
-						DelayDrop,
-						DeviceData != NULL,
-						(Status & SOBJ_ACTIVE) != 0
-					);
+				const vangers::core::EnergyRegenPlan energy_plan = vangers::core::PlanEnergyRegen(
+					Energy,
+					MaxEnergy,
+					regen,
+					DropEnergy,
+					DropTime,
+					DelayDrop,
+					DeviceData != NULL,
+					(Status & SOBJ_ACTIVE) != 0
+				);
 				Energy = energy_plan.energy;
 				DropTime = energy_plan.drop_time;
 				if (energy_plan.discharge) {
@@ -8776,8 +8733,7 @@ void VangerUnit::ItemQuant(void) {
 							p->DeviceQuant();
 #ifdef VANGERS_SCRIPTING
 							vangers::uvs::ScriptedWorldDeviceEvent(
-								p,
-								vangers::uvs::ScriptedDeviceEvent::Quant
+								p, vangers::uvs::ScriptedDeviceEvent::Quant
 							);
 #endif
 							break;
@@ -8793,8 +8749,7 @@ void VangerUnit::ItemQuant(void) {
 					p->DeviceQuant();
 #ifdef VANGERS_SCRIPTING
 					vangers::uvs::ScriptedWorldDeviceEvent(
-						p,
-						vangers::uvs::ScriptedDeviceEvent::Quant
+						p, vangers::uvs::ScriptedDeviceEvent::Quant
 					);
 #endif
 					p = pp;
@@ -8822,8 +8777,7 @@ void VangerUnit::ItemQuant(void) {
 					p->DeviceQuant();
 #ifdef VANGERS_SCRIPTING
 					vangers::uvs::ScriptedWorldDeviceEvent(
-						p,
-						vangers::uvs::ScriptedDeviceEvent::Quant
+						p, vangers::uvs::ScriptedDeviceEvent::Quant
 					);
 #endif
 					break;
@@ -10174,16 +10128,10 @@ void VangerUnit::MoleProcessQuant(void) {
 	const bool moved_from_prev =
 		sqrt((double)(sqr(R_curr.x - R_prev.x) + sqr(R_curr.y - R_prev.y))) > 2;
 	const bool moved_from_trail_prev =
-		sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) +
-					  sqr(R_curr.y - MoleTrailPrev.y))) > 2;
-	const vangers::core::MoleTrailPlan trail =
-		vangers::core::PlanMoleTrail(
-			MoleTrailValid != 0,
-			MoleTrailStep,
-			trail_ticks,
-			moved_from_prev,
-			moved_from_trail_prev
-		);
+		sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) + sqr(R_curr.y - MoleTrailPrev.y))) > 2;
+	const vangers::core::MoleTrailPlan trail = vangers::core::PlanMoleTrail(
+		MoleTrailValid != 0, MoleTrailStep, trail_ticks, moved_from_prev, moved_from_trail_prev
+	);
 	if (!trail.immediate) {
 		if (trail.set_prev_prev)
 			MoleTrailPrev = R_prev;
@@ -10389,20 +10337,18 @@ void VangerFunctionType::Quant(void) {
 	Time--;
 	SoundQuant();
 	if (Time <= 0) {
-		const bool scale =
-			ID == PROTRACTOR_SCALE_DOWN || ID == PROTRACTOR_SCALE_UP;
-		const vangers::core::FunctionExpiryPlan plan =
-			vangers::core::PlanFunctionExpiry(
-				ID == PROTRACTOR_PALLADIUM,
-				ID == PROTRACTOR_MOLERIZATOR,
-				scale,
-				ID == MECHANIC_UNVISIBLE,
-				ID == PROTRACTOR_PREPASSAGE,
-				ID == MECHANIC_BEEB_NATION,
-				ID == PROTRACTOR_BEEBOS_DANCE,
-				ID == PROTRACTOR_OPEN_SPODS,
-				ID == MECHANIC_ITEM_FALL
-			);
+		const bool scale = ID == PROTRACTOR_SCALE_DOWN || ID == PROTRACTOR_SCALE_UP;
+		const vangers::core::FunctionExpiryPlan plan = vangers::core::PlanFunctionExpiry(
+			ID == PROTRACTOR_PALLADIUM,
+			ID == PROTRACTOR_MOLERIZATOR,
+			scale,
+			ID == MECHANIC_UNVISIBLE,
+			ID == PROTRACTOR_PREPASSAGE,
+			ID == MECHANIC_BEEB_NATION,
+			ID == PROTRACTOR_BEEBOS_DANCE,
+			ID == PROTRACTOR_OPEN_SPODS,
+			ID == MECHANIC_ITEM_FALL
+		);
 		if (plan.stop_barrier) {
 			SOUND_PR_BARRIER();
 			SkyQuakeEnable3 = 0;
@@ -10481,8 +10427,7 @@ void VangerFunctionType::Quant(void) {
 	} else {
 		const int signator_at = LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF);
 		const int sky_quake_at = LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF);
-		const int sky_quake_delay_at =
-			LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF);
+		const int sky_quake_delay_at = LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF);
 		const bool after_signator = Time < signator_at;
 		const bool at_signator = Time == signator_at;
 		const bool at_sky_quake = Time == sky_quake_at;
@@ -10499,10 +10444,9 @@ void VangerFunctionType::Quant(void) {
 		const bool unvisible = ID == MECHANIC_UNVISIBLE;
 		const bool fire_garden = ID == MECHANIC_FIRE_GARDEN;
 		const bool palladium = ID == PROTRACTOR_PALLADIUM;
-		const bool fire_garden_step =
-			fire_garden && ActD.mfActive && !before_sky_quake_delay
-			? fire_garden_spawn_legacy_step(Time)
-			: false;
+		const bool fire_garden_step = fire_garden && ActD.mfActive && !before_sky_quake_delay
+										  ? fire_garden_spawn_legacy_step(Time)
+										  : false;
 		const vangers::core::FunctionActiveMotionPlan motion =
 			vangers::core::PlanFunctionActiveMotion(
 				jesteroid,
@@ -10631,21 +10575,17 @@ void VangerFunctionType::Quant(void) {
 						->convert_to_beeb(&(ModelD.ActiveModel(ModelD.FindModel("Bug"))));
 					vangers::core::BeebBodyColor beeb_color;
 					if (vangers::core::BeebBodyColorFromMechos(
-							((VangerUnit *)(ActD.mfActive))->uvsPoint->Pmechos->color,
-							&beeb_color
+							((VangerUnit *)(ActD.mfActive))->uvsPoint->Pmechos->color, &beeb_color
 						)) {
 						switch (beeb_color) {
 						case vangers::core::BeebBodyColor::Green:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::BODY_GREEN);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GREEN);
 							break;
 						case vangers::core::BeebBodyColor::Red:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::BODY_RED);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_RED);
 							break;
 						case vangers::core::BeebBodyColor::Blue:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::BODY_BLUE);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_BLUE);
 							break;
 						case vangers::core::BeebBodyColor::Yellow:
 							((VangerUnit *)(ActD.mfActive))
@@ -10656,24 +10596,20 @@ void VangerFunctionType::Quant(void) {
 								->set_body_color(COLORS_IDS::BODY_CRIMSON);
 							break;
 						case vangers::core::BeebBodyColor::Gray:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::BODY_GRAY);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GRAY);
 							break;
 						case vangers::core::BeebBodyColor::Rotten:
 							((VangerUnit *)(ActD.mfActive))
 								->set_body_color(COLORS_IDS::ROTTEN_ITEM);
 							break;
 						case vangers::core::BeebBodyColor::Material3:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::MATERIAL_3);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_3);
 							break;
 						case vangers::core::BeebBodyColor::Material1:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::MATERIAL_1);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_1);
 							break;
 						case vangers::core::BeebBodyColor::Material0:
-							((VangerUnit *)(ActD.mfActive))
-								->set_body_color(COLORS_IDS::MATERIAL_0);
+							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_0);
 							break;
 						};
 					};
@@ -10696,9 +10632,7 @@ void VangerFunctionType::Quant(void) {
 		case MECHANIC_FIRE_GARDEN:
 			if (ActD.mfActive) {
 				if (mechanics.fire_garden_quake) {
-					SkyQuake2.set(
-						ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA
-					);
+					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 					SkyQuakeEnable2 = 1;
 				};
 				if (mechanics.fire_garden_spawn) {
@@ -11476,15 +11410,14 @@ static GeneralObject *SelectGunTarget(GeneralObject *owner) {
 		p = (GeneralObject *)(p->NextTypeList);
 	}
 
-	const vangers::core::TargetChoice choice =
-		vangers::core::SelectNearestVisibleTarget(
-			owner->R_curr.x,
-			owner->R_curr.y,
-			static_cast<double>(H_SIZE),
-			static_cast<double>(V_SIZE),
-			candidates.data(),
-			static_cast<int>(candidates.size())
-		);
+	const vangers::core::TargetChoice choice = vangers::core::SelectNearestVisibleTarget(
+		owner->R_curr.x,
+		owner->R_curr.y,
+		static_cast<double>(H_SIZE),
+		static_cast<double>(V_SIZE),
+		candidates.data(),
+		static_cast<int>(candidates.size())
+	);
 	return choice.index >= 0 ? objects[static_cast<std::size_t>(choice.index)] : NULL;
 }
 
@@ -11492,9 +11425,7 @@ void GunSlot::Fire(void) {
 	StuffObject *l;
 
 	if (!vangers::core::CanStartGunFire(
-			GunStatus == GUN_READY,
-			Owner->BeebonationFlag != 0,
-			Owner->ExternalDraw != 0
+			GunStatus == GUN_READY, Owner->BeebonationFlag != 0, Owner->ExternalDraw != 0
 		))
 		return;
 
@@ -11543,11 +11474,8 @@ void GunSlot::Fire(void) {
 				has_secondary = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0) != NULL;
 			}
 		}
-		const vangers::core::GunAmmoAction ammo_action = vangers::core::DecideGunAmmo(
-			ItemData->ActIntBuffer.data1,
-			has_primary,
-			has_secondary
-		);
+		const vangers::core::GunAmmoAction ammo_action =
+			vangers::core::DecideGunAmmo(ItemData->ActIntBuffer.data1, has_primary, has_secondary);
 		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			if (ControlFlag)
 				TargetObject = SelectGunTarget(Owner);
@@ -11601,12 +11529,9 @@ void GunSlot::Fire(void) {
 	}
 	case ACI_CRUSTEST_CANNON: {
 		const bool has_primary = ItemData->ActIntBuffer.data1 <= 0 &&
-			GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO) != NULL;
-		const vangers::core::GunAmmoAction ammo_action = vangers::core::DecideGunAmmo(
-			ItemData->ActIntBuffer.data1,
-			has_primary,
-			false
-		);
+								 GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO) != NULL;
+		const vangers::core::GunAmmoAction ammo_action =
+			vangers::core::DecideGunAmmo(ItemData->ActIntBuffer.data1, has_primary, false);
 		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
@@ -11649,10 +11574,7 @@ void GunSlot::Fire(void) {
 				};
 
 				const vangers::core::TerminatorAmmoOutcome outcome =
-					vangers::core::PlanTerminatorAmmoOut(
-						ItemData->ActIntBuffer.data1,
-						l != NULL
-					);
+					vangers::core::PlanTerminatorAmmoOut(ItemData->ActIntBuffer.data1, l != NULL);
 				if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 					ObjectDestroy(l);
 					ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
@@ -11691,10 +11613,7 @@ void GunSlot::Fire(void) {
 			};
 
 			const vangers::core::TerminatorAmmoOutcome outcome =
-				vangers::core::PlanTerminatorAmmoOut(
-					ItemData->ActIntBuffer.data1,
-					l != NULL
-				);
+				vangers::core::PlanTerminatorAmmoOut(ItemData->ActIntBuffer.data1, l != NULL);
 			if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 				ObjectDestroy(l);
 				ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
@@ -11741,9 +11660,7 @@ const int HYPNOTISE_WEAPON_RADIUS = 100;
 
 void GunSlot::RemoteFire(void) {
 	if (!vangers::core::CanStartGunFire(
-			GunStatus == GUN_READY,
-			Owner->BeebonationFlag != 0,
-			Owner->ExternalDraw != 0
+			GunStatus == GUN_READY, Owner->BeebonationFlag != 0, Owner->ExternalDraw != 0
 		))
 		return;
 	FireCount++;
@@ -11910,8 +11827,7 @@ void GunSlot::Quant(void) {
 			cycleTor(vFire.x, vFire.y);
 			GunStatus = GUN_WAIT;
 			const int count = vangers::core::PlanGunTapeCount(
-				pData->TargetMode == BULLET_TARGET_MODE::CONTROL,
-				pData->TapeSize
+				pData->TargetMode == BULLET_TARGET_MODE::CONTROL, pData->TapeSize
 			);
 			for (i = 0; i < count; i++) {
 				g = JumpD.CreateBall();
@@ -12182,15 +12098,9 @@ void VangerUnit::ResolveGenerator(void) {
 			};
 		};
 
-		const vangers::core::FarmerSeedPlan seed_plan =
-			vangers::core::PlanFarmerSeed(
-				SeedNum,
-				FarmerD.Num == 0,
-				ActD.WorldSeedNum,
-				MaxSeed,
-				q,
-				uvsCurrentCycle != 0
-			);
+		const vangers::core::FarmerSeedPlan seed_plan = vangers::core::PlanFarmerSeed(
+			SeedNum, FarmerD.Num == 0, ActD.WorldSeedNum, MaxSeed, q, uvsCurrentCycle != 0
+		);
 		SeedNum = seed_plan.seed;
 
 		if (seed_plan.stop_harvest) { // 0 - Progress
@@ -13084,18 +12994,15 @@ void VangerUnit::WeaponGenerator(void) {
 			while (p) {
 				if (p->StuffType == DEVICE_ID_GUN && p->ActIntBuffer.slot == -1 &&
 					p->ActIntBuffer.data1 > 0) {
-					candidates.push_back(vangers::core::WeaponCandidate{
-						p->SizeID,
-						((GunDevice *)(p))->pData->Power
-					});
+					candidates.push_back(
+						vangers::core::WeaponCandidate{p->SizeID, ((GunDevice *)(p))->pData->Power}
+					);
 					devices.push_back((GunDevice *)(p));
 				};
 				p = p->NextDeviceList;
 			};
 			const int selected = vangers::core::SelectWeapon(
-				s,
-				candidates.data(),
-				static_cast<int>(candidates.size())
+				s, candidates.data(), static_cast<int>(candidates.size())
 			);
 			if (selected >= 0) {
 				pp = devices[selected];
@@ -13104,9 +13011,7 @@ void VangerUnit::WeaponGenerator(void) {
 				GunSlotData[ItemMatrix->nSlot[i]].OpenGun(pp);
 				WeaponDelta += vangers::core::WeaponRate(pp->pData->Power, pp->pData->WaitTime);
 				d = vangers::core::WeaponAttackRange(
-					pp->pData->LifeTime,
-					XTCORE_FRAME_NORMAL,
-					pp->pData->Speed
+					pp->pData->LifeTime, XTCORE_FRAME_NORMAL, pp->pData->Speed
 				);
 				if (d < AttackRadius)
 					AttackRadius = d;
@@ -13438,21 +13343,15 @@ void VangerUnit::InitAI(void) {
 	const bool raffa_gun = (PowerFlag & VANGER_POWER_RUFFA_GUN) != 0;
 	const bool glorx_cycle =
 		CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
-	const bool special_shape =
-		uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
-		uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
-		uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
-		uvsPoint->shape == UVS_VANGER_SHAPE::THIEF;
+	const bool special_shape = uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::THIEF;
 	const bool farmer_candidate =
 		!special_shape && !raffa_gun && ai_status == core::AiStatus::Other && glorx_cycle;
 	const bool farmer_roll_zero = farmer_candidate ? (RND(3) == 0) : false;
 	const core::AiProfile ai_profile = core::ChooseAiProfile(
-		uvsPoint->shape,
-		raffa_gun,
-		ai_status,
-		glorx_cycle,
-		uvsCurrentCycle == 1,
-		farmer_roll_zero
+		uvsPoint->shape, raffa_gun, ai_status, glorx_cycle, uvsCurrentCycle == 1, farmer_roll_zero
 	);
 
 	aiVangerRadius = ai_profile.vanger_radius;

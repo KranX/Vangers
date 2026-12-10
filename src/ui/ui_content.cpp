@@ -52,8 +52,7 @@ void load_manifest() {
 		if (!id->second.is_string() || !path->second.is_string()) {
 			continue;
 		}
-		resource_paths()[id->second.as_string(std::nothrow)] =
-			path->second.as_string(std::nothrow);
+		resource_paths()[id->second.as_string(std::nothrow)] = path->second.as_string(std::nothrow);
 	}
 }
 

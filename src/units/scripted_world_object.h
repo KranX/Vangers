@@ -45,14 +45,8 @@ enum class ScriptedVolumeKind {
 	Engine = 1,
 };
 
-using ScriptedWorldTouchFn = void (*)(
-	int kind,
-	std::uint32_t id,
-	int object_id,
-	int x,
-	int y,
-	int z
-);
+using ScriptedWorldTouchFn =
+	void (*)(int kind, std::uint32_t id, int object_id, int x, int y, int z);
 void ScriptedWorldSetTouchCallback(ScriptedWorldTouchFn callback);
 
 // Physical engine mode values used by ScriptedVolumeSpawnRequest.
@@ -83,15 +77,8 @@ struct ScriptedVolumeSpawnRequest {
 	std::string town;
 };
 
-bool ScriptedVolumeSpawn(
-	const ScriptedVolumeSpawnRequest &request,
-	std::string *error = nullptr
-);
-bool ScriptedVolumeDespawn(
-	std::uint32_t id,
-	ScriptedVolumeKind kind,
-	std::string *error = nullptr
-);
+bool ScriptedVolumeSpawn(const ScriptedVolumeSpawnRequest &request, std::string *error = nullptr);
+bool ScriptedVolumeDespawn(std::uint32_t id, ScriptedVolumeKind kind, std::string *error = nullptr);
 void ScriptedWorldVolumesReset();
 // Removes only rich engine drivers and their mobile locations. Called before
 // the legacy location/ML tables are released.
@@ -113,10 +100,7 @@ struct ScriptedBulletSpawnRequest {
 	int z = 0;
 };
 
-bool ScriptedBulletSpawn(
-	const ScriptedBulletSpawnRequest &request,
-	std::string *error = nullptr
-);
+bool ScriptedBulletSpawn(const ScriptedBulletSpawnRequest &request, std::string *error = nullptr);
 bool ScriptedBulletDespawn(std::uint32_t id, std::string *error = nullptr);
 void ScriptedWorldBulletsReset();
 
@@ -141,10 +125,7 @@ struct ScriptedDeviceSpawnRequest {
 	int z = 0;
 };
 
-bool ScriptedDeviceSpawn(
-	const ScriptedDeviceSpawnRequest &request,
-	std::string *error = nullptr
-);
+bool ScriptedDeviceSpawn(const ScriptedDeviceSpawnRequest &request, std::string *error = nullptr);
 bool ScriptedDeviceDespawn(std::uint32_t id, std::string *error = nullptr);
 void ScriptedWorldDevicesReset();
 

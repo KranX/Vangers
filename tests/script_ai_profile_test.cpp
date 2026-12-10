@@ -71,16 +71,12 @@ int main() {
 					for (bool one : {false, true}) {
 						for (bool roll : {false, true}) {
 							const core::AiProfile expected = core::ChooseAiProfile(
-								shape,
-								raffa,
-								static_cast<core::AiStatus>(status),
-								glorx,
-								one,
-								roll
+								shape, raffa, static_cast<core::AiStatus>(status), glorx, one, roll
 							);
-							const std::string call = "ai_profile(" + std::to_string(shape) +
-								", " + Bool(raffa) + ", " + std::to_string(status) + ", " +
-								Bool(glorx) + ", " + Bool(one) + ", " + Bool(roll) + ")";
+							const std::string call = "ai_profile(" + std::to_string(shape) + ", " +
+													 Bool(raffa) + ", " + std::to_string(status) +
+													 ", " + Bool(glorx) + ", " + Bool(one) + ", " +
+													 Bool(roll) + ")";
 							if (!engine.LoadString(call, "ai profile", &error)) {
 								Check(false, "call " + call, error);
 								continue;
@@ -101,13 +97,12 @@ int main() {
 								continue;
 							}
 
-							bool ok =
-								vanger_radius == expected.vanger_radius &&
-								item_radius == expected.item_radius &&
-								action == static_cast<int>(expected.action) &&
-								first_item == static_cast<int>(expected.first_item) &&
-								second_item == static_cast<int>(expected.second_item) &&
-								factor_count == expected.factor_count;
+							bool ok = vanger_radius == expected.vanger_radius &&
+									  item_radius == expected.item_radius &&
+									  action == static_cast<int>(expected.action) &&
+									  first_item == static_cast<int>(expected.first_item) &&
+									  second_item == static_cast<int>(expected.second_item) &&
+									  factor_count == expected.factor_count;
 							for (int i = 0; i < expected.factor_count && ok; ++i) {
 								double factor = 0;
 								if (!Eval(

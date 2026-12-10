@@ -35,16 +35,11 @@ bool Eval(
 }
 
 int PlanBits(const vangers::core::BulletImpactPlan &plan) {
-	return (plan.water_deform ? 1 : 0) |
-		(plan.water_particles ? 2 : 0) |
-		(plan.dust_particles ? 4 : 0) |
-		(plan.touch_particles ? 8 : 0) |
-		(plan.timed_dust_particles ? 16 : 0) |
-		(plan.crater ? 32 : 0) |
-		(plan.fireball_destroy ? 64 : 0) |
-		(plan.fireball_linger ? 128 : 0) |
-		(plan.fireball ? 256 : 0) |
-		(plan.explosion ? 512 : 0);
+	return (plan.water_deform ? 1 : 0) | (plan.water_particles ? 2 : 0) |
+		   (plan.dust_particles ? 4 : 0) | (plan.touch_particles ? 8 : 0) |
+		   (plan.timed_dust_particles ? 16 : 0) | (plan.crater ? 32 : 0) |
+		   (plan.fireball_destroy ? 64 : 0) | (plan.fireball_linger ? 128 : 0) |
+		   (plan.fireball ? 256 : 0) | (plan.explosion ? 512 : 0);
 }
 
 std::string Bool(bool value) {
@@ -53,12 +48,11 @@ std::string Bool(bool value) {
 
 std::string LuaContext(const vangers::core::BulletImpactContext &context) {
 	return "{map_destruction_mode=" + Bool(context.map_destruction_mode) +
-		",terrain_present=" + Bool(context.terrain_present) +
-		",water=" + Bool(context.water) +
-		",tnt_enabled=" + Bool(context.tnt_enabled) +
-		",crater_available=" + Bool(context.crater_available) +
-		",rnd_zero=" + Bool(context.rnd_zero) +
-		",world_glorx=" + Bool(context.world_glorx) + "}";
+		   ",terrain_present=" + Bool(context.terrain_present) + ",water=" + Bool(context.water) +
+		   ",tnt_enabled=" + Bool(context.tnt_enabled) +
+		   ",crater_available=" + Bool(context.crater_available) +
+		   ",rnd_zero=" + Bool(context.rnd_zero) + ",world_glorx=" + Bool(context.world_glorx) +
+		   "}";
 }
 
 } // namespace
@@ -141,7 +135,7 @@ int main() {
 					context
 				);
 				const std::string call = "bullet_impact(" + std::to_string(event) + ", " +
-					std::to_string(show) + ", " + LuaContext(context) + ")";
+										 std::to_string(show) + ", " + LuaContext(context) + ")";
 				if (!engine.LoadString(call, "bullet decision", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -154,18 +148,16 @@ int main() {
 				Check(
 					static_cast<int>(actual) == expected_bits,
 					"bullet impact shadow " + call,
-					std::to_string(static_cast<int>(actual)) + " != " +
-						std::to_string(expected_bits)
+					std::to_string(static_cast<int>(actual)) +
+						" != " + std::to_string(expected_bits)
 				);
 			}
 		}
 	}
 
 	for (int control = 0; control < 2; ++control) {
-		const core::JumpBallImpactPlan expected =
-			core::PlanJumpBallImpact(control != 0);
-		const std::string call =
-			"bullet_jumpball(" + std::string(control ? "true" : "false") + ")";
+		const core::JumpBallImpactPlan expected = core::PlanJumpBallImpact(control != 0);
+		const std::string call = "bullet_jumpball(" + std::string(control ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "bullet jumpball", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -191,8 +183,7 @@ int main() {
 		}
 		Check(
 			crater_ok == 1.0 && (water != 0.0) == expected.water_only &&
-				(explosion != 0.0) == expected.explosion &&
-				(fireball != 0.0) == expected.fireball,
+				(explosion != 0.0) == expected.explosion && (fireball != 0.0) == expected.fireball,
 			"jumpball impact shadow " + call
 		);
 	}
@@ -212,10 +203,9 @@ int main() {
 			for (int power : impulse_powers) {
 				const core::BulletImpulsePlan expected =
 					core::PlanBulletImpulse(mode != 0, crater != 0, power);
-				const std::string call = "bullet_impulse_plan(" +
-					std::string(mode ? "true" : "false") + ", " +
-					std::string(crater ? "true" : "false") + ", " +
-					std::to_string(power) + ")";
+				const std::string call =
+					"bullet_impulse_plan(" + std::string(mode ? "true" : "false") + ", " +
+					std::string(crater ? "true" : "false") + ", " + std::to_string(power) + ")";
 				if (!engine.LoadString(call, "bullet impulse plan", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -233,8 +223,7 @@ int main() {
 				Check(
 					(apply != 0.0) == expected.apply &&
 						(crater_delta != 0.0) == expected.crater_delta &&
-						actual_power == expected.power &&
-						actual_arm == expected.arm,
+						actual_power == expected.power && actual_arm == expected.arm,
 					"bullet impulse shadow " + call
 				);
 			}
@@ -247,8 +236,8 @@ int main() {
 				const core::JumpBallQuantPlan expected =
 					core::PlanJumpBallQuant(visible != 0, power, delta);
 				const std::string call = "bullet_jump_quant(" +
-					std::string(visible ? "true" : "false") + ", " +
-					std::to_string(power) + ", " + std::to_string(delta) + ")";
+										 std::string(visible ? "true" : "false") + ", " +
+										 std::to_string(power) + ", " + std::to_string(delta) + ")";
 				if (!engine.LoadString(call, "bullet jump quant", &error)) {
 					continue;
 				}
@@ -259,8 +248,7 @@ int main() {
 					continue;
 				}
 				Check(
-					actual_power == expected.power &&
-						(disconnect != 0.0) == expected.disconnect,
+					actual_power == expected.power && (disconnect != 0.0) == expected.disconnect,
 					"jump ball quant shadow " + call
 				);
 			}
@@ -273,16 +261,11 @@ int main() {
 		const bool crater = (mask & 4) != 0;
 		const bool active = (mask & 8) != 0;
 		const bool untouch = (mask & 16) != 0;
-		const core::BulletTouchPlan expected = core::PlanBulletVangerTouch(
-			beebonation,
-			has_owner,
-			crater,
-			active,
-			untouch
-		);
-		const std::string call = "bullet_touch_gate(" + Bool(beebonation) + ", " +
-			Bool(has_owner) + ", " + Bool(crater) + ", " + Bool(active) + ", " +
-			Bool(untouch) + ")";
+		const core::BulletTouchPlan expected =
+			core::PlanBulletVangerTouch(beebonation, has_owner, crater, active, untouch);
+		const std::string call = "bullet_touch_gate(" + Bool(beebonation) + ", " + Bool(has_owner) +
+								 ", " + Bool(crater) + ", " + Bool(active) + ", " + Bool(untouch) +
+								 ")";
 		if (!engine.LoadString(call, "bullet touch gate", &error)) {
 			continue;
 		}
@@ -291,19 +274,16 @@ int main() {
 		double camera = 0;
 		double collision = 0;
 		double touch = 0;
-		if (!Eval(engine, "bullet_hit", &hit, &error) ||
-			!Eval(engine, "bullet_ai", &ai, &error) ||
+		if (!Eval(engine, "bullet_hit", &hit, &error) || !Eval(engine, "bullet_ai", &ai, &error) ||
 			!Eval(engine, "bullet_camera", &camera, &error) ||
 			!Eval(engine, "bullet_collision", &collision, &error) ||
 			!Eval(engine, "bullet_touch_event", &touch, &error)) {
 			continue;
 		}
 		Check(
-			(hit != 0.0) == expected.hit &&
-				(ai != 0.0) == expected.ai_event &&
+			(hit != 0.0) == expected.hit && (ai != 0.0) == expected.ai_event &&
 				(camera != 0.0) == expected.camera_impulse &&
-				(collision != 0.0) == expected.collision &&
-				(touch != 0.0) == expected.touch_event,
+				(collision != 0.0) == expected.collision && (touch != 0.0) == expected.touch_event,
 			"bullet touch gate shadow " + call
 		);
 	}
@@ -312,9 +292,8 @@ int main() {
 		for (int control = 0; control < 2; ++control) {
 			const core::JumpBallTouchPlan expected =
 				core::PlanJumpBallTouch(beeb != 0, control != 0);
-			const std::string call = "bullet_jump_touch(" +
-				std::string(beeb ? "true" : "false") + ", " +
-				std::string(control ? "true" : "false") + ")";
+			const std::string call = "bullet_jump_touch(" + std::string(beeb ? "true" : "false") +
+									 ", " + std::string(control ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "bullet jump touch", &error)) {
 				continue;
 			}
@@ -327,8 +306,7 @@ int main() {
 				continue;
 			}
 			Check(
-				(hit != 0.0) == expected.hit &&
-					(actual_control != 0.0) == expected.control &&
+				(hit != 0.0) == expected.hit && (actual_control != 0.0) == expected.control &&
 					(impulse != 0.0) == expected.impulse,
 				"jump ball touch shadow " + call
 			);
@@ -338,8 +316,8 @@ int main() {
 	for (int radius : {0, 1, 64, 512}) {
 		for (int distance : {-10, 0, 1, 64, 512}) {
 			const int expected = core::PalladiumImpulse(radius, distance);
-			const std::string call = "bullet_palladium(" +
-				std::to_string(radius) + ", " + std::to_string(distance) + ")";
+			const std::string call = "bullet_palladium(" + std::to_string(radius) + ", " +
+									 std::to_string(distance) + ")";
 			if (!engine.LoadString(call, "bullet palladium", &error)) {
 				Check(false, "call " + call, error);
 				continue;

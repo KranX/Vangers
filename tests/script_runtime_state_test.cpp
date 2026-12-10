@@ -161,7 +161,11 @@ int main() {
 	Check(Load(empty, "vangers.timer.after(1, function() end)", "unnamed timer"), "unnamed timer");
 	std::string empty_state;
 	Check(empty.SaveRuntimeState(&empty_state, &error), "save unnamed runtime", error);
-	Check(empty_state.size() == 24, "unnamed runtime has header only", std::to_string(empty_state.size()));
+	Check(
+		empty_state.size() == 24,
+		"unnamed runtime has header only",
+		std::to_string(empty_state.size())
+	);
 	Check(empty.LoadRuntimeState(empty_state, &error), "load unnamed runtime", error);
 
 	restored.Shutdown();

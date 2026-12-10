@@ -47,7 +47,7 @@ bool CanStartCultGame(
 // uvsBunch::game_soon scans forward from current+1 up to cycle_count-1 without
 // wrapping back to the current stage, skipping unavailable dollying stages.
 // Returns -1 when no later stage is available.
-template <typename IsUnavailable>
+template<typename IsUnavailable>
 int NextGameStage(int current_stage, int cycle_count, IsUnavailable is_unavailable) {
 	if (cycle_count <= 0) {
 		return -1;
@@ -96,11 +96,7 @@ RealHunterDecision DecideRealHunter(
 // town-begin name match, harvests match immediately. Returns -1 when no stage
 // matches. `unavailable`, `has_game`, `is_race` and `town_matches` are stage
 // callbacks.
-template <
-	typename DollyUnavailable,
-	typename HasGame,
-	typename GameIsRace,
-	typename TownMatches>
+template<typename DollyUnavailable, typename HasGame, typename GameIsRace, typename TownMatches>
 int SelectGameExitStage(
 	int current_stage,
 	int cycle_count,
@@ -132,7 +128,7 @@ int SelectGameExitStage(
 
 // uvsBunch::game_wait_end. A harvest on a ready dolly in the first four
 // worlds advances to the next cycle; everything else returns -1.
-template <typename NextCycle>
+template<typename NextCycle>
 int SelectGameWaitEndStage(
 	bool has_game,
 	bool is_harvest,
@@ -167,20 +163,11 @@ enum class RaceStartBranch {
 	GamerGoods,
 };
 
-RaceStartBranch PlanRaceStartBranch(
-	bool no_goods_type,
-	bool location_matches,
-	bool gamer_in_shop
-);
+RaceStartBranch PlanRaceStartBranch(bool no_goods_type, bool location_matches, bool gamer_in_shop);
 
 int RaceStartGoodsCount(bool no_goods_type, int configured_count);
 
-bool RaceStartLotteryWins(
-	int luck,
-	int add_luck,
-	int roll100,
-	bool has_goods
-);
+bool RaceStartLotteryWins(int luck, int add_luck, int roll100, bool has_goods);
 
 struct RaceJoinPlan {
 	bool join = false;
@@ -192,12 +179,7 @@ struct RaceJoinPlan {
 
 // uvsVanger::add_to_race: race-marked mechs join while below the race vanger
 // limit; one configured start type selects the hunter status.
-RaceJoinPlan PlanRaceJoin(
-	bool race_mech,
-	int total,
-	int goods_count,
-	bool one_goods_type
-);
+RaceJoinPlan PlanRaceJoin(bool race_mech, int total, int goods_count, bool one_goods_type);
 
 // uvsVanger::addGOODS: a vanger at the start town takes one configured good
 // while any remain.
@@ -243,7 +225,7 @@ bool ValidateBunchDollyIndices(int bios_index, int cycle_count, const int *dolly
 // Legacy bunch stage advance: start after the current stage, wrap at
 // `cycle_count`, skip unavailable dollying stages, and report -1 when every
 // stage is unavailable (after one extra probe, matching the original loop).
-template <typename IsUnavailable>
+template<typename IsUnavailable>
 int NextAvailableStage(int current_stage, int cycle_count, IsUnavailable is_unavailable) {
 	if (cycle_count <= 0) {
 		return -1;
@@ -280,16 +262,11 @@ struct CirtDelivery {
 
 // uvsVanger::sellCirt/_sellCirt_: a delivered container adds its strength to
 // the stage queue and the gamer total; reaching cirtMAX fires END_CYCLE.
-CirtDelivery ApplyCirtDelivery(
-	int cirt_q,
-	int cirt_max,
-	int gamer_cirt,
-	int strength
-);
+CirtDelivery ApplyCirtDelivery(int cirt_q, int cirt_max, int gamer_cirt, int strength);
 
 // Legacy getPreviousCycle: start at cycle-1 (wrapping once), then walk
 // backwards through unavailable stages and report -1 after one extra probe.
-template <typename IsUnavailable>
+template<typename IsUnavailable>
 int PreviousAvailableStage(int cycle, int cycle_count, IsUnavailable is_unavailable) {
 	if (cycle_count <= 0) {
 		return -1;
@@ -325,11 +302,7 @@ enum class HarvestFarmerSpawn {
 
 // uvsBunch::begin_harvest farmer spawning: network games skip, a current-world
 // Kron game uses the patrol farmer, everything else adds a world fly farmer.
-HarvestFarmerSpawn PlanHarvestFarmerSpawn(
-	bool network,
-	bool current_world,
-	bool kron_active
-);
+HarvestFarmerSpawn PlanHarvestFarmerSpawn(bool network, bool current_world, bool kron_active);
 
 } // namespace vangers::core
 

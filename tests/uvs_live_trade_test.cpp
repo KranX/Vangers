@@ -192,10 +192,7 @@ int main() {
 	Check(Count(player_mechs) == 1 && player_mechs->type == 0, "mech becomes current");
 
 	error.clear();
-	Check(
-		!BuyMech(shop_mechs, player_mechs, 99, 5000, &result, &error),
-		"buy unknown mech"
-	);
+	Check(!BuyMech(shop_mechs, player_mechs, 99, 5000, &result, &error), "buy unknown mech");
 	Check(Count(player_mechs) == 1 && player_mechs->type == 0, "unknown mech keeps current");
 	error.clear();
 	Check(!BuyMech(shop_mechs, player_mechs, 0, 5000, &result, &error), "buy missing mech");
@@ -220,14 +217,12 @@ int main() {
 
 	error.clear();
 	Check(
-		!SellMech(shop_mechs, player_mechs, 1, 2, 3500, &result, &error),
-		"sell current mech only"
+		!SellMech(shop_mechs, player_mechs, 1, 2, 3500, &result, &error), "sell current mech only"
 	);
 	Check(Count(player_mechs) == 1 && player_mechs->type == 2, "failed sell keeps raffa");
 	error.clear();
 	Check(
-		!SellMech(shop_mechs, player_mechs, 2, -1, 3500, &result, &error),
-		"sell needs replacement"
+		!SellMech(shop_mechs, player_mechs, 2, -1, 3500, &result, &error), "sell needs replacement"
 	);
 	Check(Count(player_mechs) == 1 && player_mechs->type == 2, "missing replacement keeps raffa");
 
@@ -258,8 +253,7 @@ int main() {
 	Check(restock.stock_after == 3, "restock final stock");
 	Check(Count(shop) == 3, "restock adds entries");
 	int restocked = 0;
-	for (uvsActInt *entry = shop; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+	for (uvsActInt *entry = shop; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
 		if (entry->type == 100 && entry->price == 120 && entry->sell_price == 45 &&
 			entry->param1 == 7 && entry->param2 == 9) {
 			++restocked;
@@ -282,15 +276,13 @@ int main() {
 	Clear(player);
 	error.clear();
 	Check(
-		CreateShopItems(shop, 0, 100, 2, 150, 60, 7, 9, &restock, &error),
-		"create assortment item"
+		CreateShopItems(shop, 0, 100, 2, 150, 60, 7, 9, &restock, &error), "create assortment item"
 	);
 	Check(restock.stock_before == 0, "assortment initial stock");
 	Check(restock.stock_after == 2, "assortment final stock");
 	Check(Count(shop) == 2, "assortment adds entries");
 	int assorted = 0;
-	for (uvsActInt *entry = shop; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+	for (uvsActInt *entry = shop; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
 		if (entry->type == 100 && entry->price == 150 && entry->sell_price == 60 &&
 			entry->param1 == 7 && entry->param2 == 9) {
 			++assorted;
@@ -335,7 +327,7 @@ int main() {
 	Check(Count(shop_mechs) == 3, "restock mech adds entries");
 	int restocked_mechs = 0;
 	for (uvsActInt *entry = shop_mechs; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+		entry = static_cast<uvsActInt *>(entry->next)) {
 		if (entry->type == 1 && entry->price == 2000 && entry->sell_price == 500 &&
 			entry->param1 == 7 && entry->param2 == 8) {
 			++restocked_mechs;

@@ -25,8 +25,7 @@ inline constexpr NamedEffect kNamedEffects[] = {
 	{"checkpoint", 60},
 };
 
-inline constexpr std::size_t kNamedEffectCount =
-	sizeof(kNamedEffects) / sizeof(kNamedEffects[0]);
+inline constexpr std::size_t kNamedEffectCount = sizeof(kNamedEffects) / sizeof(kNamedEffects[0]);
 
 } // namespace vangers::core
 

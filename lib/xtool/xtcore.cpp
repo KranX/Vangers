@@ -305,11 +305,7 @@ int xtCallXKey(SDL_Event *m) {
 	switch (m->type) {
 	case SDL_EVENT_KEY_DOWN:
 		if (key_event_handler != nullptr) {
-			key_event_handler(
-				static_cast<int>(m->key.scancode),
-				true,
-				m->key.repeat != 0
-			);
+			key_event_handler(static_cast<int>(m->key.scancode), true, m->key.repeat != 0);
 		}
 		if (press_handler) {
 			(*press_handler)(m);

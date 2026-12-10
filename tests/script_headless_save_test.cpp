@@ -38,8 +38,7 @@ std::uint32_t ReadU32(const std::string &data, std::size_t *offset) {
 std::string WithVersion(const std::string &bundle, std::uint32_t version) {
 	std::string copy = bundle;
 	for (int i = 0; i < 4; ++i) {
-		copy[4 + static_cast<std::size_t>(i)] =
-			static_cast<char>((version >> (8 * i)) & 0xFFu);
+		copy[4 + static_cast<std::size_t>(i)] = static_cast<char>((version >> (8 * i)) & 0xFFu);
 	}
 	return copy;
 }
@@ -131,9 +130,7 @@ int main() {
 	ScriptEngine engine_c;
 	HeadlessWorld world_c(data);
 	Check(engine_c.Initialize(&error), "initialize restored engine", error);
-	Check(
-		LoadHeadlessState(world_c, engine_c, bundle_a, &error), "load restored bundle", error
-	);
+	Check(LoadHeadlessState(world_c, engine_c, bundle_a, &error), "load restored bundle", error);
 	Check(data.RegisterLua(engine_c, &error), "register restored data", error);
 	Check(world_c.RegisterLua(engine_c, &error), "register restored simulation", error);
 	ScriptHost host_c(engine_c, TEST_SCRIPTS_DIR);
@@ -149,8 +146,7 @@ int main() {
 	Check(SaveHeadlessState(world_b, engine_b, &bundle_b_end, &error), "save bundle b end", error);
 	Check(SaveHeadlessState(world_c, engine_c, &bundle_c_end, &error), "save bundle c end", error);
 	Check(
-		bundle_b_end == bundle_c_end,
-		"restored bundle continues rng and world deterministically"
+		bundle_b_end == bundle_c_end, "restored bundle continues rng and world deterministically"
 	);
 
 	const HeadlessEntity *courier_c = world_c.Get(courier_a);
@@ -185,14 +181,9 @@ int main() {
 	// Old v1 bundles without the optional runtime/replay sections still load.
 	error.clear();
 	const std::string legacy_bundle = StripOptionalSections(bundle_a);
+	Check(legacy_bundle.size() < bundle_a.size(), "legacy bundle omits optional sections");
 	Check(
-		legacy_bundle.size() < bundle_a.size(),
-		"legacy bundle omits optional sections"
-	);
-	Check(
-		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error),
-		"legacy v1 bundle loads",
-		error
+		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error), "legacy v1 bundle loads", error
 	);
 
 	error.clear();
@@ -200,21 +191,13 @@ int main() {
 		!LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 2), &error),
 		"future bundle version fails"
 	);
-	Check(
-		error.find("unsupported version") != std::string::npos,
-		"future version error",
-		error
-	);
+	Check(error.find("unsupported version") != std::string::npos, "future version error", error);
 	error.clear();
 	Check(
 		!LoadHeadlessState(world_c, engine_c, WithMagic(bundle_a, "XHLS"), &error),
 		"unknown magic fails"
 	);
-	Check(
-		error.find("unknown magic") != std::string::npos,
-		"unknown magic error",
-		error
-	);
+	Check(error.find("unknown magic") != std::string::npos, "unknown magic error", error);
 
 	delete hooks_a;
 	delete host_a;

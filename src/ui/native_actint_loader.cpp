@@ -2,12 +2,12 @@
 
 #include "../global.h"
 
-#include "../iscreen/hfont.h"
-#include "../iscreen/iscreen.h"
-#include "../iscreen/s_mem.h"
 #include "../actint/a_consts.h"
 #include "../actint/actint.h"
 #include "../actint/item_api.h"
+#include "../iscreen/hfont.h"
+#include "../iscreen/iscreen.h"
+#include "../iscreen/s_mem.h"
 
 #include "native_ui_stream.h"
 

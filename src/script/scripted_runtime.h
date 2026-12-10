@@ -45,11 +45,7 @@ class ScriptedObjectRuntime {
 	);
 	bool Despawn(std::uint32_t id, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
-	bool Touch(
-		std::uint32_t id,
-		const ScriptedObject &other,
-		std::string *error = nullptr
-	);
+	bool Touch(std::uint32_t id, const ScriptedObject &other, std::string *error = nullptr);
 
 	BehaviorHost &Behaviors() noexcept {
 		return behaviors_;

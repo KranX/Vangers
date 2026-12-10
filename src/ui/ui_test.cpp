@@ -28,8 +28,7 @@ std::vector<std::string> Tokenize(const std::string &line) {
 	std::vector<std::string> tokens;
 	std::size_t index = 0;
 	while (index < line.size()) {
-		while (index < line.size() &&
-			   std::isspace(static_cast<unsigned char>(line[index])) != 0) {
+		while (index < line.size() && std::isspace(static_cast<unsigned char>(line[index])) != 0) {
 			++index;
 		}
 		if (index >= line.size()) {
@@ -45,8 +44,8 @@ std::vector<std::string> Tokenize(const std::string &line) {
 				++index;
 			}
 		} else {
-			while (index < line.size() &&
-				   std::isspace(static_cast<unsigned char>(line[index])) == 0) {
+			while (
+				index < line.size() && std::isspace(static_cast<unsigned char>(line[index])) == 0) {
 				token.push_back(line[index++]);
 			}
 		}
@@ -156,9 +155,7 @@ bool WriteDump(const std::string &path, const std::string &text, std::string *er
 
 std::string ScenarioPath() {
 	for (int i = 1; i < __internal_argc; ++i) {
-		const std::string argument = __internal_argv[i] != nullptr
-			? __internal_argv[i]
-			: "";
+		const std::string argument = __internal_argv[i] != nullptr ? __internal_argv[i] : "";
 		const std::string prefix = "--ui-test=";
 		if (argument.compare(0, prefix.size(), prefix) == 0) {
 			return argument.substr(prefix.size());
@@ -225,8 +222,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 		if (command == "focus") {
 			if (tokens.size() != 2) {
 				if (error != nullptr) {
-					*error = "focus requires one delta at line " +
-						std::to_string(line_number);
+					*error = "focus requires one delta at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -234,8 +230,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 				renderer.FocusForTest(std::stoi(tokens[1]));
 			} catch (const std::exception &) {
 				if (error != nullptr) {
-					*error = "invalid focus delta at line " +
-						std::to_string(line_number);
+					*error = "invalid focus delta at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -244,8 +239,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 		if (command == "hover" || command == "click" || command == "rclick") {
 			if (tokens.size() != 3) {
 				if (error != nullptr) {
-					*error = command + " requires x and y at line " +
-						std::to_string(line_number);
+					*error = command + " requires x and y at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -262,7 +256,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 			} catch (const std::exception &) {
 				if (error != nullptr) {
 					*error = "invalid " + command + " coordinates at line " +
-						std::to_string(line_number);
+							 std::to_string(line_number);
 				}
 				return false;
 			}
@@ -272,39 +266,33 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 		if (command == "mouseprobe") {
 			if (tokens.size() != 3) {
 				if (error != nullptr) {
-					*error = "mouseprobe requires layout x and y at line " +
-						std::to_string(line_number);
+					*error =
+						"mouseprobe requires layout x and y at line " + std::to_string(line_number);
 				}
 				return false;
 			}
 			const int layout_x = std::stoi(tokens[1]);
 			const int layout_y = std::stoi(tokens[2]);
-			const float scale = XGR_Obj.get_is_scaled_renderer()
-				? XGR_Obj.get_screen_scale_y()
-				: 1.0f;
+			const float scale =
+				XGR_Obj.get_is_scaled_renderer() ? XGR_Obj.get_screen_scale_y() : 1.0f;
 			const int presented = static_cast<int>(800.0f * scale + 0.5f);
 			const int offset = (XGR_MAXX - presented) / 2;
 			SDL_Event event{};
 			event.type = SDL_EVENT_MOUSE_MOTION;
 			event.motion.windowID = SDL_GetWindowID(XGR_Obj.get_window());
-			event.motion.x = static_cast<float>(
-				offset + static_cast<int>(layout_x * scale + 0.5f)
-			);
-			event.motion.y = static_cast<float>(
-				static_cast<int>(layout_y * scale + 0.5f)
-			);
+			event.motion.x = static_cast<float>(offset + static_cast<int>(layout_x * scale + 0.5f));
+			event.motion.y = static_cast<float>(static_cast<int>(layout_y * scale + 0.5f));
 			XGR_MouseFnc(&event);
 			std::cout << "mouseprobe layout=" << layout_x << ',' << layout_y
-				<< " window=" << event.motion.x << ',' << event.motion.y
-				<< " pos=" << XGR_MouseObj.PosX + XGR_MouseObj.SpotX << ','
-				<< XGR_MouseObj.PosY + XGR_MouseObj.SpotY << std::endl;
+					  << " window=" << event.motion.x << ',' << event.motion.y
+					  << " pos=" << XGR_MouseObj.PosX + XGR_MouseObj.SpotX << ','
+					  << XGR_MouseObj.PosY + XGR_MouseObj.SpotY << std::endl;
 			continue;
 		}
 		if (command == "key") {
 			if (tokens.size() != 2) {
 				if (error != nullptr) {
-					*error = "key requires one name at line " +
-						std::to_string(line_number);
+					*error = "key requires one name at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -321,16 +309,15 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 				// Binding tests need ordinary keys too. SDL owns the canonical
 				// name-to-scancode table, so accept any name it knows ("w",
 				// "tab", "f1", ...) after the menu aliases above.
-				const SDL_Scancode parsed =
-					SDL_GetScancodeFromName(tokens[1].c_str());
+				const SDL_Scancode parsed = SDL_GetScancodeFromName(tokens[1].c_str());
 				if (parsed != SDL_SCANCODE_UNKNOWN) {
 					scancode = parsed;
 				}
 			}
 			if (scancode < 0) {
 				if (error != nullptr) {
-					*error = "unknown key at line " + std::to_string(line_number) +
-						": " + tokens[1];
+					*error =
+						"unknown key at line " + std::to_string(line_number) + ": " + tokens[1];
 				}
 				return false;
 			}
@@ -341,8 +328,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 		if (command == "screenshot" || command == "dump") {
 			if (tokens.size() != 2) {
 				if (error != nullptr) {
-					*error = command + " requires one path at line " +
-						std::to_string(line_number);
+					*error = command + " requires one path at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -360,8 +346,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 		if (command == "activate") {
 			if (tokens.size() < 2) {
 				if (error != nullptr) {
-					*error = "activate requires an action at line " +
-						std::to_string(line_number);
+					*error = "activate requires an action at line " + std::to_string(line_number);
 				}
 				return false;
 			}
@@ -370,8 +355,7 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 			for (std::size_t i = 2; i < tokens.size(); ++i) {
 				if (!ApplyPayloadToken(&payload, tokens[i], &payload_error)) {
 					if (error != nullptr) {
-						*error = "line " + std::to_string(line_number) + ": " +
-							payload_error;
+						*error = "line " + std::to_string(line_number) + ": " + payload_error;
 					}
 					return false;
 				}
@@ -382,16 +366,14 @@ bool UiTestHarness::Run(LayoutUiRenderer &renderer, std::string *error) {
 			}
 			if (session_command.rfind("legacy:", 0) == 0) {
 				if (error != nullptr) {
-					*error = "legacy handoff is not supported in the harness: " +
-						session_command;
+					*error = "legacy handoff is not supported in the harness: " + session_command;
 				}
 				return false;
 			}
 			continue;
 		}
 		if (error != nullptr) {
-			*error = "unknown command at line " + std::to_string(line_number) +
-				": " + command;
+			*error = "unknown command at line " + std::to_string(line_number) + ": " + command;
 		}
 		return false;
 	}

@@ -67,10 +67,7 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 		std::int64_t z = 0;
 	};
 
-	bool Spawn(
-		const vangers::script::LivePhysicalSpawn &spawn,
-		std::string *error
-	) override {
+	bool Spawn(const vangers::script::LivePhysicalSpawn &spawn, std::string *error) override {
 		if (reject) {
 			if (error != nullptr) {
 				*error = "rejected by test physical sink";
@@ -88,11 +85,8 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 		return true;
 	}
 
-	bool Despawn(
-		vangers::script::TypeCategory category,
-		std::uint32_t id,
-		std::string *error
-	) override {
+	bool
+	Despawn(vangers::script::TypeCategory category, std::uint32_t id, std::string *error) override {
 		(void)error;
 		(void)category;
 		despawns.push_back(id);
@@ -139,9 +133,7 @@ bool Load(
 std::uint32_t ReadLE32(const std::string &data, std::size_t offset) {
 	std::uint32_t value = 0;
 	for (int i = 0; i < 4; ++i) {
-		value |= static_cast<std::uint32_t>(
-					 static_cast<unsigned char>(data[offset + i])
-				 )
+		value |= static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset + i]))
 				 << (8 * i);
 	}
 	return value;
@@ -289,17 +281,20 @@ int main() {
 	Check(NumberIs(engine, "vangers.game.shop().items[1].price", 100), "shop item price");
 	Check(NumberIs(engine, "vangers.game.shop().items[1].param2", 9), "shop item params");
 	Check(NumberIs(engine, "#vangers.game.shop().mechs", 1), "shop mech count");
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].name == 'TEST_MECH' and 1 or 0", 1),
-		  "shop mech name");
+	Check(
+		NumberIs(engine, "vangers.game.shop().mechs[1].name == 'TEST_MECH' and 1 or 0", 1),
+		"shop mech name"
+	);
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].price", 1000), "shop mech price");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].sell_price", 400), "shop mech sell price");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].variant", 0), "shop mech variant");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].slot", 0), "shop mech slot");
 	Check(NumberIs(engine, "vangers.game.shop().mechs[1].stock", 2), "shop mech stock");
-	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
-		  "owned mech current");
-	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].stock", 1),
-		  "owned mech stock");
+	Check(
+		NumberIs(engine, "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
+		"owned mech current"
+	);
+	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].stock", 1), "owned mech stock");
 
 	RecordingSink sink;
 	session.SetCommandSink(&sink);
@@ -486,14 +481,8 @@ int main() {
 		Check(travel.command.target == "Second", "travel command target");
 	}
 	Check(sink.commands.size() == 11, "sink saw movement commands");
-	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].x", 100),
-		"lua move result x"
-	);
-	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].y", 200),
-		"lua move result y"
-	);
+	Check(NumberIs(engine, "vangers.game.command.results()[1].x", 100), "lua move result x");
+	Check(NumberIs(engine, "vangers.game.command.results()[1].y", 200), "lua move result y");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[2].target == 'TestTown' and 1 or 0", 1),
 		"lua enter town result target"
@@ -538,8 +527,7 @@ int main() {
 		const auto &restock_mech = session.CommandResults()[2];
 		Check(restock_mech.applied, "restock mech command applied", restock_mech.error);
 		Check(
-			restock_mech.command.type == LiveCommandType::RestockMech,
-			"restock mech command type"
+			restock_mech.command.type == LiveCommandType::RestockMech, "restock mech command type"
 		);
 		Check(restock_mech.command.mech == "TEST_MECH", "restock mech command name");
 		Check(restock_mech.command.count == 2, "restock mech command count");
@@ -577,23 +565,18 @@ int main() {
 			"universe enter town type"
 		);
 		Check(
-			session.CommandResults()[0].command.target == "TestTown",
-			"universe enter town target"
+			session.CommandResults()[0].command.target == "TestTown", "universe enter town target"
 		);
 		Check(
 			session.CommandResults()[1].command.type == LiveCommandType::UniverseTravel,
 			"universe travel type"
 		);
-		Check(
-			session.CommandResults()[1].command.target == "Second", "universe travel target"
-		);
+		Check(session.CommandResults()[1].command.target == "Second", "universe travel target");
 	}
 	Check(sink.commands.size() == 16, "sink saw universe commands");
 	Check(
 		NumberIs(
-			engine,
-			"vangers.game.command.results()[1].type == 'universe_enter_town' and 1 or 0",
-			1
+			engine, "vangers.game.command.results()[1].type == 'universe_enter_town' and 1 or 0", 1
 		),
 		"lua universe result type"
 	);
@@ -671,9 +654,7 @@ int main() {
 	Check(!error.empty(), "command queue limit error", error);
 
 	// The live script registry survives a game save/load through a fresh VM.
-	Check(
-		NumberIs(engine, "vangers.save.get('live_actors')", 1), "pre-save live actor count"
-	);
+	Check(NumberIs(engine, "vangers.save.get('live_actors')", 1), "pre-save live actor count");
 	Check(
 		Load(
 			engine,
@@ -698,10 +679,7 @@ int main() {
 	Check(session.SaveScriptState(&script_state, &error), "save live script state", error);
 	Check(!script_state.empty(), "live script state is not empty");
 	Check(script_state.find("VRM1") != std::string::npos, "live state includes replay metadata");
-	Check(
-		script_state.find("VSH1") == std::string::npos,
-		"base live state has no type header"
-	);
+	Check(script_state.find("VSH1") == std::string::npos, "base live state has no type header");
 
 	LiveScriptSession restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(restored.Initialize(&error), "initialize restored live session", error);
@@ -737,10 +715,7 @@ int main() {
 		NumberIs(restored.Engine(), "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
 		"restored live shop owned mech"
 	);
-	Check(
-		NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20),
-		"restored live tick"
-	);
+	Check(NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20), "restored live tick");
 	Check(
 		NumberIs(restored.Engine(), "vangers.save.get('live_actors')", 1),
 		"restored live actor count"
@@ -750,9 +725,7 @@ int main() {
 		"restored modern rng state"
 	);
 	Check(
-		NumberIs(
-			restored.Engine(), "vangers.rng.legacy_get_state('live_persist.legacy')", 456
-		),
+		NumberIs(restored.Engine(), "vangers.rng.legacy_get_state('live_persist.legacy')", 456),
 		"restored legacy rng state"
 	);
 	double original_next = 0;
@@ -776,10 +749,7 @@ int main() {
 	);
 
 	Check(restored.Tick(24, &error), "restored tick 24", error);
-	Check(
-		NumberIs(restored.Engine(), "persisted_timer_ticks", 0),
-		"restored live timer waits"
-	);
+	Check(NumberIs(restored.Engine(), "persisted_timer_ticks", 0), "restored live timer waits");
 	Check(restored.Tick(25, &error), "restored tick 25", error);
 	Check(
 		NumberIs(restored.Engine(), "persisted_timer_ticks", 1),
@@ -791,9 +761,7 @@ int main() {
 	LiveScriptSession legacy_shape(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(legacy_shape.Initialize(&error), "initialize legacy-shape session", error);
 	Check(
-		legacy_shape.LoadScriptState(
-			StripLastSection(StripSaveHeader(script_state)), &error
-		),
+		legacy_shape.LoadScriptState(StripLastSection(StripSaveHeader(script_state)), &error),
 		"load pre-shop live state",
 		error
 	);
@@ -896,10 +864,7 @@ int main() {
 	same_point.id = 15;
 	same_point.name = "SamePoint";
 	Check(
-		neighbors_session.SetActors(
-			{n1, n2, n3, other_world, far, same_point},
-			&error
-		),
+		neighbors_session.SetActors({n1, n2, n3, other_world, far, same_point}, &error),
 		"set neighbor actors",
 		error
 	);
@@ -922,8 +887,7 @@ int main() {
 		"neighbor distance field"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[2].id", 11),
-		"neighbor second id"
+		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[2].id", 11), "neighbor second id"
 	);
 	Check(
 		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[3].id", 12),
@@ -934,11 +898,7 @@ int main() {
 		"neighbor unknown source"
 	);
 	Check(
-		NumberIs(
-			neighbor_engine,
-			"(pcall(vangers.game.neighbors, 10, -1) and 1 or 0)",
-			0
-		),
+		NumberIs(neighbor_engine, "(pcall(vangers.game.neighbors, 10, -1) and 1 or 0)", 0),
 		"neighbor negative radius"
 	);
 	Check(
@@ -948,17 +908,13 @@ int main() {
 
 	// General query layer: exact filters, optional radius and limit.
 	Check(NumberIs(neighbor_engine, "#vangers.game.find()", 6), "find all actors");
-	Check(
-		NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'player' })", 1),
-		"find by kind"
-	);
+	Check(NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'player' })", 1), "find by kind");
 	Check(
 		NumberIs(neighbor_engine, "vangers.game.find({ kind = 'player' })[1].id", 11),
 		"find player id"
 	);
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.find({ world = 'TestWorld' })", 5),
-		"find by world"
+		NumberIs(neighbor_engine, "#vangers.game.find({ world = 'TestWorld' })", 5), "find by world"
 	);
 	Check(
 		NumberIs(
@@ -976,10 +932,7 @@ int main() {
 		),
 		"find radius excludes boundary"
 	);
-	Check(
-		NumberIs(neighbor_engine, "#vangers.game.find({ limit = 2 })", 2),
-		"find limit"
-	);
+	Check(NumberIs(neighbor_engine, "#vangers.game.find({ limit = 2 })", 2), "find limit");
 	Check(
 		NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'missing' })", 0),
 		"find empty result"
@@ -993,27 +946,15 @@ int main() {
 		"player snapshot"
 	);
 	Check(
-		NumberIs(
-			neighbor_engine,
-			"(pcall(vangers.game.find, { kindd = 'x' }) and 1 or 0)",
-			0
-		),
+		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { kindd = 'x' }) and 1 or 0)", 0),
 		"find rejects unknown filter keys"
 	);
 	Check(
-		NumberIs(
-			neighbor_engine,
-			"(pcall(vangers.game.find, { x = 1, y = 2 }) and 1 or 0)",
-			0
-		),
+		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { x = 1, y = 2 }) and 1 or 0)", 0),
 		"find rejects incomplete radius"
 	);
 	Check(
-		NumberIs(
-			neighbor_engine,
-			"(pcall(vangers.game.find, { limit = -1 }) and 1 or 0)",
-			0
-		),
+		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { limit = -1 }) and 1 or 0)", 0),
 		"find rejects negative limit"
 	);
 	neighbors_session.Shutdown();
@@ -1030,11 +971,7 @@ int main() {
 		actor.world = "TestWorld";
 		actor.has_unit = true;
 		actor.mech_type = 3;
-		Check(
-			actor.inventory.Add("TEST_GUN", 2, &error),
-			"lifecycle inventory",
-			error
-		);
+		Check(actor.inventory.Add("TEST_GUN", 2, &error), "lifecycle inventory", error);
 		lifecycle_actors.push_back(actor);
 		Check(lifecycle.SetActors(lifecycle_actors, &error), "lifecycle actors", error);
 		RecordingSink lifecycle_sink;
@@ -1062,22 +999,14 @@ int main() {
 				lifecycle.CommandResults()[0].command.type == LiveCommandType::DropItem,
 				"drop command type"
 			);
+			Check(lifecycle.CommandResults()[0].command.count == 1, "drop command count");
 			Check(
-				lifecycle.CommandResults()[0].command.count == 1,
-				"drop command count"
-			);
-			Check(
-				lifecycle.CommandResults()[1].command.type ==
-					LiveCommandType::AttachDevice,
+				lifecycle.CommandResults()[1].command.type == LiveCommandType::AttachDevice,
 				"attach command type"
 			);
+			Check(lifecycle.CommandResults()[1].command.slot == 0, "attach command slot");
 			Check(
-				lifecycle.CommandResults()[1].command.slot == 0,
-				"attach command slot"
-			);
-			Check(
-				lifecycle.CommandResults()[2].command.type ==
-					LiveCommandType::DetachDevice,
+				lifecycle.CommandResults()[2].command.type == LiveCommandType::DetachDevice,
 				"detach command type"
 			);
 			Check(
@@ -1085,24 +1014,18 @@ int main() {
 				"use command type"
 			);
 			Check(
-				lifecycle.CommandResults()[4].command.type ==
-					LiveCommandType::FireWeapon,
+				lifecycle.CommandResults()[4].command.type == LiveCommandType::FireWeapon,
 				"fire command type"
 			);
 			Check(
-				lifecycle.CommandResults()[5].command.type ==
-					LiveCommandType::ReloadWeapon,
+				lifecycle.CommandResults()[5].command.type == LiveCommandType::ReloadWeapon,
 				"reload command type"
 			);
 			Check(
-				lifecycle.CommandResults()[6].command.type ==
-					LiveCommandType::SetWeaponMode,
+				lifecycle.CommandResults()[6].command.type == LiveCommandType::SetWeaponMode,
 				"weapon mode command type"
 			);
-			Check(
-				lifecycle.CommandResults()[6].command.count == 1,
-				"weapon mode value"
-			);
+			Check(lifecycle.CommandResults()[6].command.count == 1, "weapon mode value");
 		}
 		Check(lifecycle_sink.commands.size() == 7, "lifecycle sink count");
 		Check(
@@ -1115,9 +1038,7 @@ int main() {
 		);
 		Check(
 			NumberIs(
-				lifecycle.Engine(),
-				"vangers.game.command.results()[2].slot == 0 and 1 or 0",
-				1
+				lifecycle.Engine(), "vangers.game.command.results()[2].slot == 0 and 1 or 0", 1
 			),
 			"lua attach result slot"
 		);
@@ -1136,11 +1057,7 @@ int main() {
 		actor.x = 10;
 		actor.y = 20;
 		actor.angle = 1234;
-		Check(
-			input_session.SetActors({actor}, &error),
-			"set input session actor",
-			error
-		);
+		Check(input_session.SetActors({actor}, &error), "set input session actor", error);
 		double ignored = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
@@ -1162,18 +1079,14 @@ int main() {
 		double value = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
-				"vangers.save.get('input_key') == 'X:true:false' and 1 or 0",
-				&value,
-				&error
+				"vangers.save.get('input_key') == 'X:true:false' and 1 or 0", &value, &error
 			) && value == 1,
 			"input.key event payload"
 		);
 		value = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
-				"vangers.game.player() and vangers.game.player().angle or -1",
-				&value,
-				&error
+				"vangers.game.player() and vangers.game.player().angle or -1", &value, &error
 			) && value == 1234,
 			"player facing angle"
 		);
@@ -1182,17 +1095,14 @@ int main() {
 		value = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
-				"vangers.game.command.teleport(1, 'B-Zone') and 1 or 0",
-				&value,
-				&error
+				"vangers.game.command.teleport(1, 'B-Zone') and 1 or 0", &value, &error
 			) && value == 1,
 			"queue teleport command"
 		);
 		Check(input_session.Tick(2, &error), "tick teleport command", error);
 		Check(
 			teleport_sink.commands.size() == 1 &&
-				teleport_sink.commands[0].type ==
-					vangers::script::LiveCommandType::Teleport &&
+				teleport_sink.commands[0].type == vangers::script::LiveCommandType::Teleport &&
 				teleport_sink.commands[0].target == "B-Zone",
 			"teleport command reaches the sink"
 		);
@@ -1210,18 +1120,9 @@ int main() {
 	Check(parity_ext.Tick(1, &error), "tick parity ext session", error);
 	std::string parity_base_state;
 	std::string parity_ext_state;
-	Check(
-		parity_base.SaveScriptState(&parity_base_state, &error),
-		"save parity base state",
-		error
-	);
-	Check(
-		parity_ext.SaveScriptState(&parity_ext_state, &error),
-		"save parity ext state",
-		error
-	);
-	const std::string parity_stripped =
-		StripLastSection(StripSaveHeader(parity_ext_state));
+	Check(parity_base.SaveScriptState(&parity_base_state, &error), "save parity base state", error);
+	Check(parity_ext.SaveScriptState(&parity_ext_state, &error), "save parity ext state", error);
+	const std::string parity_stripped = StripLastSection(StripSaveHeader(parity_ext_state));
 	Check(
 		WithoutSection(parity_stripped, 3) == WithoutSection(parity_base_state, 3),
 		"ext catalog leaves the base live state byte-identical"
@@ -1241,20 +1142,15 @@ int main() {
 	);
 	if (types_session.ScriptedObjects() != nullptr) {
 		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 0,
-			"scripted runtime starts empty"
+			types_session.ScriptedObjects()->Objects().Count() == 0, "scripted runtime starts empty"
 		);
 		Check(
-			types_session.ScriptedObjects()->Behaviors().Has(
-				"behaviorpack:object/beacon"
-			),
+			types_session.ScriptedObjects()->Behaviors().Has("behaviorpack:object/beacon"),
 			"live scripted behavior is registered from the pack"
 		);
-		const vangers::script::TypeRecord *beacon_record =
-			types_session.Data().Types().Find(
-				vangers::script::TypeCategory::Object,
-				"behaviorpack:beacon"
-			);
+		const vangers::script::TypeRecord *beacon_record = types_session.Data().Types().Find(
+			vangers::script::TypeCategory::Object, "behaviorpack:beacon"
+		);
 		Check(
 			beacon_record != nullptr && beacon_record->model == "Bug",
 			"live pack object model is defined"
@@ -1268,24 +1164,17 @@ int main() {
 			"vangers.types exposes the object model",
 			error
 		);
-		const vangers::script::TypeRecord *sensor_record =
-			types_session.Data().Types().Find(
-				vangers::script::TypeCategory::Sensor,
-				"behaviorpack:sensor"
-			);
-		const vangers::script::TypeRecord *bullet_record =
-			types_session.Data().Types().Find(
-				vangers::script::TypeCategory::Bullet,
-				"behaviorpack:bullet"
-			);
-		const vangers::script::TypeRecord *device_record =
-			types_session.Data().Types().Find(
-				vangers::script::TypeCategory::Device,
-				"behaviorpack:device"
-			);
+		const vangers::script::TypeRecord *sensor_record = types_session.Data().Types().Find(
+			vangers::script::TypeCategory::Sensor, "behaviorpack:sensor"
+		);
+		const vangers::script::TypeRecord *bullet_record = types_session.Data().Types().Find(
+			vangers::script::TypeCategory::Bullet, "behaviorpack:bullet"
+		);
+		const vangers::script::TypeRecord *device_record = types_session.Data().Types().Find(
+			vangers::script::TypeCategory::Device, "behaviorpack:device"
+		);
 		Check(
-			sensor_record != nullptr && sensor_record->radius == 48 &&
-				sensor_record->height == 96,
+			sensor_record != nullptr && sensor_record->radius == 48 && sensor_record->height == 96,
 			"live pack sensor volume is defined"
 		);
 		Check(
@@ -1306,10 +1195,8 @@ int main() {
 		const std::vector<vangers::script::MechDefinition> pack_mechs =
 			types_session.Data().ModMechs();
 		Check(
-			pack_mechs.size() == 2 &&
-				pack_mechs[0].name == "behaviorpack:builder" &&
-				pack_mechs[0].category == 2 &&
-				pack_mechs[1].name == "behaviorpack:runner",
+			pack_mechs.size() == 2 && pack_mechs[0].name == "behaviorpack:builder" &&
+				pack_mechs[0].category == 2 && pack_mechs[1].name == "behaviorpack:runner",
 			"live pack mechs are defined"
 		);
 		const std::vector<vangers::script::TabutaskOfferDefinition> pack_tasks =
@@ -1317,8 +1204,8 @@ int main() {
 		bool found_courier = false;
 		bool found_scan = false;
 		for (const vangers::script::TabutaskOfferDefinition &task : pack_tasks) {
-			if (task.name == "behaviorpack:tabutask/courier" &&
-				task.town == "TestTown" && task.cash == 150) {
+			if (task.name == "behaviorpack:tabutask/courier" && task.town == "TestTown" &&
+				task.cash == 150) {
 				found_courier = true;
 			}
 			if (task.name == "behaviorpack:tabutask/scan" &&
@@ -1333,12 +1220,10 @@ int main() {
 		const int custom_work_id =
 			types_session.Data().FindTabutaskWorkId("behaviorpack:tabutask_work/scan");
 		Check(
-			custom_work_id ==
-					static_cast<int>(vangers::core::kNamedTabutaskCount) &&
+			custom_work_id == static_cast<int>(vangers::core::kNamedTabutaskCount) &&
 				types_session.Data().FindTabutaskWorkName(custom_work_id) != nullptr &&
-				std::string(
-					types_session.Data().FindTabutaskWorkName(custom_work_id)
-				) == "behaviorpack:tabutask_work/scan",
+				std::string(types_session.Data().FindTabutaskWorkName(custom_work_id)) ==
+					"behaviorpack:tabutask_work/scan",
 			"live pack custom tabutask work id is deterministic"
 		);
 		Check(
@@ -1351,10 +1236,7 @@ int main() {
 			"custom tabutask work hook registers",
 			error
 		);
-		Check(
-			types_session.TabutaskHandlerCount() == 1,
-			"custom tabutask work hook count"
-		);
+		Check(types_session.TabutaskHandlerCount() == 1, "custom tabutask work hook count");
 		Check(
 			!types_session.Engine().LoadString(
 				"vangers.tabutask.on('resolve',\n"
@@ -1376,7 +1258,8 @@ int main() {
 				"assert(worlds[3].main_town == nil)\n"
 				"local route = vangers.worlds.route('TestWorld', 'Second')\n"
 				"assert(#route == 2 and route[1] == 'TestWorld' and route[2] == 'Second')\n"
-				"local pack_route = vangers.worlds.route('TestWorld', 'behaviorpack:world/neworld')\n"
+				"local pack_route = vangers.worlds.route('TestWorld', "
+				"'behaviorpack:world/neworld')\n"
 				"assert(#pack_route == 2 and pack_route[2] == 'behaviorpack:world/neworld')\n"
 				"assert(vangers.worlds.route('TestWorld', 'Missing') == nil)\n"
 				"local passages = vangers.worlds.passages('TestWorld')\n"
@@ -1404,8 +1287,8 @@ int main() {
 				found_world_replacement = true;
 			}
 			if (world.name == "behaviorpack:world/neworld" && world.add &&
-				world.template_name == "TestWorld" && world.x_power == 3 &&
-				world.y_power == 4 && world.light[0] == 210) {
+				world.template_name == "TestWorld" && world.x_power == 3 && world.y_power == 4 &&
+				world.light[0] == 210) {
 				found_world_addition = true;
 			}
 		}
@@ -1469,11 +1352,7 @@ int main() {
 			"live pack message is defined"
 		);
 		Check(
-			NumberIs(
-				types_session.Engine(),
-				"#vangers.data.mod_messages()",
-				1
-			),
+			NumberIs(types_session.Engine(), "#vangers.data.mod_messages()", 1),
 			"live data exposes pack messages"
 		);
 		Check(
@@ -1486,40 +1365,26 @@ int main() {
 			error
 		);
 		Check(types_session.Tick(1, &error), "tick spawned object", error);
-		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 1,
-			"live spawn applies"
-		);
-		Check(
-			types_session.ScriptedObjects()->Objects().Get(1) != nullptr,
-			"live spawn id"
-		);
+		Check(types_session.ScriptedObjects()->Objects().Count() == 1, "live spawn applies");
+		Check(types_session.ScriptedObjects()->Objects().Get(1) != nullptr, "live spawn id");
 		Check(
 			types_physical.spawns.size() == 1 &&
 				types_physical.spawns[0].type == "behaviorpack:object/beacon" &&
-				types_physical.spawns[0].id == 1 &&
-				types_physical.spawns[0].x == 1 &&
-				types_physical.spawns[0].y == 2 &&
-				types_physical.spawns[0].z == 3,
+				types_physical.spawns[0].id == 1 && types_physical.spawns[0].x == 1 &&
+				types_physical.spawns[0].y == 2 && types_physical.spawns[0].z == 3,
 			"live spawn reaches the physical sink"
 		);
 		std::string saved_state;
 		Check(
-			types_session.SaveScriptState(&saved_state, &error),
-			"save scripted object state",
-			error
+			types_session.SaveScriptState(&saved_state, &error), "save scripted object state", error
 		);
 		Check(
-			saved_state.find("VSH1") != std::string::npos,
-			"ext live state includes a type header"
+			saved_state.find("VSH1") != std::string::npos, "ext live state includes a type header"
 		);
 		LiveScriptSession base_loader(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		Check(base_loader.Initialize(&error), "initialize base save loader", error);
 		error.clear();
-		Check(
-			!base_loader.LoadScriptState(saved_state, &error),
-			"ext save requires ext types"
-		);
+		Check(!base_loader.LoadScriptState(saved_state, &error), "ext save requires ext types");
 		Check(
 			error.find("--ext-types=on") != std::string::npos,
 			"ext save reports the missing flag",
@@ -1534,16 +1399,9 @@ int main() {
 		}
 		LiveScriptSession tampered_types(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		tampered_types.SetExtTypesEnabled(true);
-		Check(
-			tampered_types.Initialize(&error),
-			"initialize tampered ext session",
-			error
-		);
+		Check(tampered_types.Initialize(&error), "initialize tampered ext session", error);
 		error.clear();
-		Check(
-			!tampered_types.LoadScriptState(tampered, &error),
-			"tampered type hash is rejected"
-		);
+		Check(!tampered_types.LoadScriptState(tampered, &error), "tampered type hash is rejected");
 		Check(
 			error.find("catalog mismatch") != std::string::npos,
 			"tampered type hash reports a catalog mismatch",
@@ -1556,17 +1414,12 @@ int main() {
 		const std::size_t pack_header = pack_tampered.rfind("VSH1");
 		// Header layout: magic(4), version(4), sim(8), content(8), count(4),
 		// first pack name length(4), then the name bytes.
-		if (pack_header != std::string::npos &&
-			pack_header + 33 <= pack_tampered.size()) {
+		if (pack_header != std::string::npos && pack_header + 33 <= pack_tampered.size()) {
 			pack_tampered[pack_header + 32] ^= 0x01;
 		}
 		LiveScriptSession pack_mismatch(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		pack_mismatch.SetExtTypesEnabled(true);
-		Check(
-			pack_mismatch.Initialize(&error),
-			"initialize pack-mismatch session",
-			error
-		);
+		Check(pack_mismatch.Initialize(&error), "initialize pack-mismatch session", error);
 		error.clear();
 		Check(
 			!pack_mismatch.LoadScriptState(pack_tampered, &error),
@@ -1585,24 +1438,14 @@ int main() {
 		LiveScriptSession recover_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 		recover_session.SetExtTypesEnabled(true);
 		recover_session.SetSaveRecoveryEnabled(true);
-		Check(
-			recover_session.Initialize(&error),
-			"initialize recovery session",
-			error
-		);
-		Check(
-			recover_session.SaveRecoveryEnabled(),
-			"save recovery is enabled"
-		);
+		Check(recover_session.Initialize(&error), "initialize recovery session", error);
+		Check(recover_session.SaveRecoveryEnabled(), "save recovery is enabled");
 		Check(
 			recover_session.LoadScriptState(tampered, &error),
 			"recovery accepts a catalog mismatch",
 			error
 		);
-		Check(
-			!recover_session.LastSaveWarnings().empty(),
-			"catalog recovery reports a warning"
-		);
+		Check(!recover_session.LastSaveWarnings().empty(), "catalog recovery reports a warning");
 		Check(
 			recover_session.ScriptedObjects() != nullptr &&
 				recover_session.ScriptedObjects()->Objects().Get(1) != nullptr,
@@ -1613,10 +1456,7 @@ int main() {
 			"recovery accepts a pack-list mismatch",
 			error
 		);
-		Check(
-			!recover_session.LastSaveWarnings().empty(),
-			"pack recovery reports a warning"
-		);
+		Check(!recover_session.LastSaveWarnings().empty(), "pack recovery reports a warning");
 		recover_session.Shutdown();
 		error.clear();
 
@@ -1624,15 +1464,9 @@ int main() {
 		RecordingPhysicalSink restored_physical;
 		restored_types.SetExtTypesEnabled(true);
 		restored_types.SetPhysicalSink(&restored_physical);
+		Check(restored_types.Initialize(&error), "initialize restored ext session", error);
 		Check(
-			restored_types.Initialize(&error),
-			"initialize restored ext session",
-			error
-		);
-		Check(
-			restored_types.LoadScriptState(saved_state, &error),
-			"load scripted object state",
-			error
+			restored_types.LoadScriptState(saved_state, &error), "load scripted object state", error
 		);
 		Check(
 			restored_types.ScriptedObjects() != nullptr &&
@@ -1640,36 +1474,28 @@ int main() {
 			"scripted object survives save/load"
 		);
 		Check(
-			restored_physical.resets == 1 &&
-				restored_physical.spawns.size() == 1 &&
+			restored_physical.resets == 1 && restored_physical.spawns.size() == 1 &&
 				restored_physical.spawns[0].type == "behaviorpack:object/beacon" &&
 				restored_physical.spawns[0].id == 1,
 			"save/load restores the physical object",
 			"resets=" + std::to_string(restored_physical.resets) +
-				" spawns=" + std::to_string(restored_physical.spawns.size()) +
-				" type=" +
+				" spawns=" + std::to_string(restored_physical.spawns.size()) + " type=" +
 				(restored_physical.spawns.empty() ? std::string()
 												  : restored_physical.spawns[0].type) +
 				" id=" +
-				(restored_physical.spawns.empty()
-					 ? std::string()
-					 : std::to_string(restored_physical.spawns[0].id))
+				(restored_physical.spawns.empty() ? std::string()
+												  : std::to_string(restored_physical.spawns[0].id))
 		);
 		restored_types.Shutdown();
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.despawn_object(1))",
-				"despawn object command",
-				&error
+				"assert(vangers.game.command.despawn_object(1))", "despawn object command", &error
 			),
 			"queue despawn object",
 			error
 		);
 		Check(types_session.Tick(2, &error), "tick despawned object", error);
-		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 0,
-			"live despawn applies"
-		);
+		Check(types_session.ScriptedObjects()->Objects().Count() == 0, "live despawn applies");
 		Check(
 			types_physical.despawns.size() == 1 && types_physical.despawns[0] == 1,
 			"live despawn reaches the physical sink"
@@ -1718,17 +1544,14 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.despawn_effect(1))",
-				"despawn effect command",
-				&error
+				"assert(vangers.game.command.despawn_effect(1))", "despawn effect command", &error
 			),
 			"queue despawn effect",
 			error
 		);
 		Check(types_session.Tick(4, &error), "tick despawned effect", error);
 		Check(
-			types_session.ScriptedEffects()->Objects().Count() == 0,
-			"live effect despawn applies"
+			types_session.ScriptedEffects()->Objects().Count() == 0, "live effect despawn applies"
 		);
 		Check(
 			types_session.Data().ModHasCapability("behaviorpack", "object.spawn"),
@@ -1790,10 +1613,14 @@ int main() {
 	Check(multi_session.Initialize(&error), "initialize multi-runtime session", error);
 	Check(
 		multi_session.Engine().LoadString(
-			"assert(vangers.game.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, 3))\n"
-			"assert(vangers.game.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, 6))\n"
-			"assert(vangers.game.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, 9))\n"
-			"assert(vangers.game.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, 12))\n",
+			"assert(vangers.game.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, "
+			"3))\n"
+			"assert(vangers.game.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, "
+			"6))\n"
+			"assert(vangers.game.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, "
+			"9))\n"
+			"assert(vangers.game.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, "
+			"12))\n",
 			"multi-runtime spawn commands",
 			&error
 		),
@@ -1811,14 +1638,10 @@ int main() {
 		ScriptedObjectRuntime *runtime = multi_session.ScriptedRuntime(category);
 		Check(runtime != nullptr, "multi-runtime category exists");
 		Check(
-			runtime != nullptr && runtime->Objects().Count() == 1,
-			"multi-runtime object spawned"
+			runtime != nullptr && runtime->Objects().Count() == 1, "multi-runtime object spawned"
 		);
 	}
-	Check(
-		multi_physical.spawns.size() == 4,
-		"multi-runtime physical spawns reach the sink"
-	);
+	Check(multi_physical.spawns.size() == 4, "multi-runtime physical spawns reach the sink");
 	for (TypeCategory category : categories) {
 		bool found = false;
 		for (const RecordingPhysicalSink::SpawnCall &spawn : multi_physical.spawns) {
@@ -1830,44 +1653,26 @@ int main() {
 	}
 	multi_physical.state = "VSE1physical";
 	std::string multi_state;
-	Check(
-		multi_session.SaveScriptState(&multi_state, &error),
-		"save multi-runtime state",
-		error
-	);
-	Check(
-		multi_state.find("VPH1") != std::string::npos,
-		"physical state section is saved"
-	);
+	Check(multi_session.SaveScriptState(&multi_state, &error), "save multi-runtime state", error);
+	Check(multi_state.find("VPH1") != std::string::npos, "physical state section is saved");
 	LiveScriptSession multi_restored(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	RecordingPhysicalSink multi_restored_physical;
 	multi_restored.SetExtTypesEnabled(true);
 	multi_restored.SetPhysicalSink(&multi_restored_physical);
-	Check(
-		multi_restored.Initialize(&error),
-		"initialize restored multi-runtime session",
-		error
-	);
-	Check(
-		multi_restored.LoadScriptState(multi_state, &error),
-		"load multi-runtime state",
-		error
-	);
+	Check(multi_restored.Initialize(&error), "initialize restored multi-runtime session", error);
+	Check(multi_restored.LoadScriptState(multi_state, &error), "load multi-runtime state", error);
 	for (TypeCategory category : categories) {
 		ScriptedObjectRuntime *runtime = multi_restored.ScriptedRuntime(category);
 		Check(
-			runtime != nullptr && runtime->Objects().Count() == 1,
-			"multi-runtime object restored"
+			runtime != nullptr && runtime->Objects().Count() == 1, "multi-runtime object restored"
 		);
 	}
 	Check(
-		multi_restored_physical.resets == 1 &&
-			multi_restored_physical.spawns.size() == 4,
+		multi_restored_physical.resets == 1 && multi_restored_physical.spawns.size() == 4,
 		"multi-runtime physical objects restore"
 	);
 	Check(
-		multi_restored_physical.loaded_state == "VSE1physical",
-		"physical state section is restored"
+		multi_restored_physical.loaded_state == "VSE1physical", "physical state section is restored"
 	);
 	Check(
 		multi_restored.Engine().LoadString(
@@ -1885,8 +1690,7 @@ int main() {
 		"multi-runtime object despawned"
 	);
 	Check(
-		multi_restored_physical.despawns.size() == 1 &&
-			multi_restored_physical.despawns[0] == 1,
+		multi_restored_physical.despawns.size() == 1 && multi_restored_physical.despawns[0] == 1,
 		"multi-runtime physical despawn reaches the sink"
 	);
 	multi_restored.Shutdown();

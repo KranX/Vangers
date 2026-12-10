@@ -255,19 +255,15 @@ int main() {
 	Check(restored.EnterTown(pilot, "TestTown", &error), "pilot enters town", error);
 	const std::string pilot_id = std::to_string(pilot.index);
 	const std::string pilot_generation = std::to_string(pilot.generation);
-	const std::string buy_mech_lua =
-		"assert(vangers.sim.buy_mech(" + pilot_id + ", " + pilot_generation +
-		", 'TestTown', 'TestMech'))";
-	Check(
-		restored_engine.LoadString(buy_mech_lua, "lua buy mech", &error),
-		"lua buy mech",
-		error
-	);
+	const std::string buy_mech_lua = "assert(vangers.sim.buy_mech(" + pilot_id + ", " +
+									 pilot_generation + ", 'TestTown', 'TestMech'))";
+	Check(restored_engine.LoadString(buy_mech_lua, "lua buy mech", &error), "lua buy mech", error);
 	Check(restored.Apply(&error), "apply lua buy mech", error);
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").mech == 'TestMech' "
-			"and 1 or 0",
+			"vangers.sim.get(" + pilot_id + ", " + pilot_generation +
+				").mech == 'TestMech' "
+				"and 1 or 0",
 			&value,
 			&error
 		),
@@ -277,9 +273,7 @@ int main() {
 	Check(value == 1.0, "lua pilot mech is TestMech");
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits",
-			&value,
-			&error
+			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
 		),
 		"lua pilot credits",
 		error
@@ -287,8 +281,7 @@ int main() {
 	Check(value == 4000.0, "lua pilot credits after mech buy", std::to_string(value));
 	const HeadlessEntity *pilot_state = restored.Get(pilot);
 	Check(
-		pilot_state != nullptr && pilot_state->mech == "TestMech" &&
-			pilot_state->credits == 4000,
+		pilot_state != nullptr && pilot_state->mech == "TestMech" && pilot_state->credits == 4000,
 		"pilot mech state"
 	);
 	Check(
@@ -307,8 +300,7 @@ int main() {
 	Check(mech_restored.Load(mech_save, &error), "load mech world", error);
 	const HeadlessEntity *mech_pilot = mech_restored.Get(pilot);
 	Check(
-		mech_pilot != nullptr && mech_pilot->mech == "TestMech" &&
-			mech_pilot->credits == 4000,
+		mech_pilot != nullptr && mech_pilot->mech == "TestMech" && mech_pilot->credits == 4000,
 		"restored mech state"
 	);
 	Check(
@@ -321,9 +313,7 @@ int main() {
 	const std::string sell_mech_lua =
 		"assert(vangers.sim.sell_mech(" + pilot_id + ", " + pilot_generation + ", 'TestMech'))";
 	Check(
-		restored_engine.LoadString(sell_mech_lua, "lua sell mech", &error),
-		"lua sell mech",
-		error
+		restored_engine.LoadString(sell_mech_lua, "lua sell mech", &error), "lua sell mech", error
 	);
 	Check(restored.Apply(&error), "apply lua sell mech", error);
 	Check(
@@ -338,9 +328,7 @@ int main() {
 	Check(value == 1.0, "lua sold mech is empty");
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits",
-			&value,
-			&error
+			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
 		),
 		"lua sold credits",
 		error

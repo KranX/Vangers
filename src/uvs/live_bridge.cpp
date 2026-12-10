@@ -44,14 +44,7 @@ extern int __internal_argc;
 extern char **__internal_argv;
 int ActInt_to_Item(int type);
 void uvsChangeTabuTask(int type, int status);
-void uvsLiveScriptedWorldTouch(
-	int kind,
-	std::uint32_t id,
-	int object_id,
-	int x,
-	int y,
-	int z
-);
+void uvsLiveScriptedWorldTouch(int kind, std::uint32_t id, int object_id, int x, int y, int z);
 void uvsLiveScriptedDeviceEvent(
 	int event,
 	const char *type,
@@ -94,8 +87,7 @@ std::size_t dropped_tabutask_events = 0;
 vangers::script::TabutaskState SnapshotTabutask(int index) {
 	using vangers::script::TabutaskState;
 	TabutaskState state;
-	if (TabuTable == nullptr || index < 0 || index >= MAX_TABUTASK ||
-		TabuTable[index] == nullptr) {
+	if (TabuTable == nullptr || index < 0 || index >= MAX_TABUTASK || TabuTable[index] == nullptr) {
 		return state;
 	}
 	const uvsTabuTaskType *task = TabuTable[index];
@@ -107,8 +99,7 @@ vangers::script::TabutaskState SnapshotTabutask(int index) {
 		state.work = "base:tabutask/";
 		state.work += state.work_name;
 	} else if (session != nullptr) {
-		const char *custom_work =
-			session->Data().FindTabutaskWorkName(task->work_on_target);
+		const char *custom_work = session->Data().FindTabutaskWorkName(task->work_on_target);
 		if (custom_work != nullptr) {
 			state.work = custom_work;
 			const std::string_view canonical(custom_work);
@@ -213,10 +204,7 @@ const vangers::core::ScriptingConfig &ScriptingConfig() {
 		loaded = true;
 		std::string error;
 		if (!vangers::core::LoadScriptingConfig(
-				__internal_argc,
-				__internal_argv,
-				&config,
-				&error
+				__internal_argc, __internal_argv, &config, &error
 			)) {
 			std::cerr << "scripting config error: " << error << '\n';
 			config.mode = vangers::core::ScriptingMode::Off;
@@ -396,8 +384,7 @@ vangers::script::LiveShop CollectShop() {
 	} else if (Gamer->Pspot != nullptr && Gamer->Pspot->name != nullptr) {
 		shop.town = Gamer->Pspot->name;
 		if (Gamer->Pspot->Pworld != nullptr && Gamer->Pspot->Pworld->escTmax > 0 &&
-			Gamer->Pspot->Pworld->escT != nullptr &&
-			Gamer->Pspot->Pworld->escT[0] != nullptr &&
+			Gamer->Pspot->Pworld->escT != nullptr && Gamer->Pspot->Pworld->escT[0] != nullptr &&
 			Gamer->Pspot->Pworld->escT[0]->Pbunch != nullptr) {
 			shop.stage = Gamer->Pspot->Pworld->escT[0]->Pbunch->currentStage;
 		}
@@ -577,13 +564,7 @@ class GameEffectSink: public vangers::script::LiveEffectSink {
 					effect_id = effect->effect_id;
 				}
 			}
-			return LiveCreateExplosion(
-				request.x,
-				request.y,
-				effect_id,
-				request.power,
-				error
-			);
+			return LiveCreateExplosion(request.x, request.y, effect_id, request.power, error);
 		}
 		if (error != nullptr) {
 			*error = "unsupported live effect kind: " + request.kind;
@@ -602,8 +583,7 @@ class GameAudioSink: public vangers::script::LiveAudioSink {
 				}
 				return false;
 			}
-			const vangers::script::MusicDefinition *music =
-				session->Data().FindMusic(request.name);
+			const vangers::script::MusicDefinition *music = session->Data().FindMusic(request.name);
 			if (music == nullptr || music->file.empty()) {
 				if (error != nullptr) {
 					*error = "unknown live music track: " + request.name;
@@ -620,8 +600,7 @@ class GameAudioSink: public vangers::script::LiveAudioSink {
 			return LivePlayMusicFile(music->file, error);
 		}
 		if (session != nullptr && session->IsInitialized()) {
-			const vangers::script::SoundDefinition *sound =
-				session->Data().FindSound(request.name);
+			const vangers::script::SoundDefinition *sound = session->Data().FindSound(request.name);
 			if (sound != nullptr && !sound->file.empty()) {
 				return LivePlaySoundFile(sound->file, error);
 			}
@@ -635,10 +614,7 @@ GameAudioSink game_audio_sink;
 
 class GamePhysicalSink: public vangers::script::LivePhysicalSink {
   public:
-	bool Spawn(
-		const vangers::script::LivePhysicalSpawn &spawn,
-		std::string *error
-	) override {
+	bool Spawn(const vangers::script::LivePhysicalSpawn &spawn, std::string *error) override {
 		if (session == nullptr || !session->IsInitialized()) {
 			if (error != nullptr) {
 				*error = "live scripted session is unavailable";
@@ -671,8 +647,8 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			vangers::uvs::ScriptedVolumeSpawnRequest request;
 			request.id = spawn.id;
 			request.kind = spawn.category == vangers::script::TypeCategory::Sensor
-				? vangers::uvs::ScriptedVolumeKind::Sensor
-				: vangers::uvs::ScriptedVolumeKind::Engine;
+							   ? vangers::uvs::ScriptedVolumeKind::Sensor
+							   : vangers::uvs::ScriptedVolumeKind::Engine;
 			request.x = static_cast<int>(spawn.x);
 			request.y = static_cast<int>(spawn.y);
 			request.z = static_cast<int>(spawn.z);
@@ -751,11 +727,8 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 		}
 	}
 
-	bool Despawn(
-		vangers::script::TypeCategory category,
-		std::uint32_t id,
-		std::string *error
-	) override {
+	bool
+	Despawn(vangers::script::TypeCategory category, std::uint32_t id, std::string *error) override {
 		switch (category) {
 		case vangers::script::TypeCategory::Object:
 			return vangers::uvs::ScriptedWorldDespawn(id, error);
@@ -811,8 +784,7 @@ std::string ResolveLiveScriptRoot() {
 	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
 		__internal_argv[0][0] != '\0') {
 		std::error_code ec;
-		const std::filesystem::path executable =
-			std::filesystem::absolute(__internal_argv[0], ec);
+		const std::filesystem::path executable = std::filesystem::absolute(__internal_argv[0], ec);
 		if (!ec) {
 			const std::filesystem::path directory = executable.parent_path();
 			candidates.push_back(directory / "scripts");
@@ -832,8 +804,8 @@ std::string ResolveLiveScriptRoot() {
 bool HasGamePrmData(const std::filesystem::path &directory) {
 	std::error_code ec;
 	return std::filesystem::is_regular_file(directory / "worlds.prm", ec) &&
-		std::filesystem::is_regular_file(directory / "car.prm", ec) &&
-		std::filesystem::is_regular_file(directory / "price.prm", ec);
+		   std::filesystem::is_regular_file(directory / "car.prm", ec) &&
+		   std::filesystem::is_regular_file(directory / "price.prm", ec);
 }
 
 std::string ResolveLiveDataRoot() {
@@ -853,8 +825,7 @@ std::string ResolveLiveDataRoot() {
 	if (__internal_argv != nullptr && __internal_argv[0] != nullptr &&
 		__internal_argv[0][0] != '\0') {
 		std::error_code ec;
-		const std::filesystem::path executable =
-			std::filesystem::absolute(__internal_argv[0], ec);
+		const std::filesystem::path executable = std::filesystem::absolute(__internal_argv[0], ec);
 		if (!ec) {
 			const std::filesystem::path directory = executable.parent_path();
 			candidates.push_back(directory);
@@ -893,8 +864,7 @@ bool StartSession() {
 	}
 	for (const auto &module : session->Modules()) {
 		if (module.status == vangers::script::LiveModuleStatus::Failed) {
-			std::cerr << "live module failed: " << module.name << ": " << module.detail
-					  << '\n';
+			std::cerr << "live module failed: " << module.name << ": " << module.detail << '\n';
 		}
 	}
 	session->SetCommandSink(&command_sink);
@@ -930,10 +900,7 @@ void uvsLiveNotifyTabutaskEvent(int kind, int index, int resolution) {
 	QueueTabutaskEvent(kind, index, resolution);
 }
 
-bool uvsLiveShopPriceLines(
-	const uvsLiveShopPriceData &data,
-	std::vector<uvsLiveUiLine> *lines
-) {
+bool uvsLiveShopPriceLines(const uvsLiveShopPriceData &data, std::vector<uvsLiveUiLine> *lines) {
 	if (lines == nullptr) {
 		return false;
 	}
@@ -970,10 +937,7 @@ bool uvsLiveShopPriceLines(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.shop_price.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.shop_price.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1020,10 +984,7 @@ bool uvsLiveShopInfoLines(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.shop_info.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.shop_info.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1072,10 +1033,7 @@ bool uvsLiveShopListRows(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.shop_list.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.shop_list.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1125,10 +1083,7 @@ bool uvsLiveInventoryInfoLines(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.inventory_info.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.inventory_info.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1180,10 +1135,7 @@ bool uvsLiveDialogMenuRows(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.dialog_answers.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.dialog_answers.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1222,10 +1174,7 @@ bool uvsLiveInventoryPickup(const std::string &kind, bool current, bool *enabled
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.inventory_pickup.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.inventory_pickup.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1261,10 +1210,7 @@ bool uvsLiveTimePanelLines(
 	std::vector<DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.time_info.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.time_info.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1277,10 +1223,7 @@ bool uvsLiveTimePanelLines(
 	return true;
 }
 
-bool uvsLiveWorldMessages(
-	const std::string &language,
-	std::vector<uvsLiveWorldMessage> *messages
-) {
+bool uvsLiveWorldMessages(const std::string &language, std::vector<uvsLiveWorldMessage> *messages) {
 	if (messages == nullptr) {
 		return false;
 	}
@@ -1293,10 +1236,7 @@ bool uvsLiveWorldMessages(
 	std::string error;
 	std::vector<DecisionValue> count_result;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.world_messages.count",
-			{},
-			&count_result,
-			&error
+			"vangers.ui.world_messages.count", {}, &count_result, &error
 		) ||
 		count_result.size() != 1 || count_result[0].kind != DecisionValueKind::Number) {
 		return false;
@@ -1328,8 +1268,7 @@ bool uvsLiveWorldMessages(
 		uvsLiveWorldMessage message;
 		message.type = results[0].AsInt();
 		const int line_count = results[1].AsInt();
-		if (line_count < 0 ||
-			results.size() != 2 + static_cast<std::size_t>(line_count) * 3) {
+		if (line_count < 0 || results.size() != 2 + static_cast<std::size_t>(line_count) * 3) {
 			messages->clear();
 			return false;
 		}
@@ -1422,10 +1361,9 @@ bool uvsLiveRegisterScriptedDeviceTypes() {
 		return true;
 	}
 	std::vector<vangers::uvs::ScriptedDeviceTypeDefinition> definitions;
-	for (const vangers::script::TypeRecord &record :
-		 session->Data().Types().Records()) {
-		if (record.category != vangers::script::TypeCategory::Device ||
-			record.item_name.empty() || record.template_name.empty()) {
+	for (const vangers::script::TypeRecord &record : session->Data().Types().Records()) {
+		if (record.category != vangers::script::TypeCategory::Device || record.item_name.empty() ||
+			record.template_name.empty()) {
 			continue;
 		}
 		vangers::uvs::ScriptedDeviceTypeDefinition definition;
@@ -1434,18 +1372,13 @@ bool uvsLiveRegisterScriptedDeviceTypes() {
 		definition.energy = record.device_energy;
 		definition.cooldown = record.device_cooldown;
 		definition.ammo = record.device_ammo;
-		const vangers::script::ItemDefinition *item =
-			session->Data().FindItem(record.item_name);
+		const vangers::script::ItemDefinition *item = session->Data().FindItem(record.item_name);
 		definition.item_name = item != nullptr ? item->name : record.item_name;
 		definitions.push_back(std::move(definition));
 	}
 	std::vector<std::string> warnings;
 	std::string error;
-	if (!vangers::uvs::ScriptedWorldRegisterDeviceTypes(
-			definitions,
-			&warnings,
-			&error
-		)) {
+	if (!vangers::uvs::ScriptedWorldRegisterDeviceTypes(definitions, &warnings, &error)) {
 		std::cerr << "scripted device registration failed: " << error << '\n';
 		return false;
 	}
@@ -1506,8 +1439,7 @@ bool uvsLiveApplyWorldDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
-	const std::vector<vangers::script::WorldDefinition> mod_worlds =
-		session->Data().ModWorlds();
+	const std::vector<vangers::script::WorldDefinition> mod_worlds = session->Data().ModWorlds();
 	if (mod_worlds.empty()) {
 		return true;
 	}
@@ -1541,8 +1473,7 @@ bool uvsLiveApplyWorldAdditions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
-	const std::vector<vangers::script::WorldDefinition> mod_worlds =
-		session->Data().ModWorlds();
+	const std::vector<vangers::script::WorldDefinition> mod_worlds = session->Data().ModWorlds();
 	if (mod_worlds.empty()) {
 		return true;
 	}
@@ -1579,8 +1510,7 @@ bool uvsLiveApplyTownDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
-	const std::vector<vangers::script::TownDefinition> mod_towns =
-		session->Data().ModTowns();
+	const std::vector<vangers::script::TownDefinition> mod_towns = session->Data().ModTowns();
 	if (mod_towns.empty()) {
 		return true;
 	}
@@ -1613,8 +1543,7 @@ bool uvsLiveApplyTownAdditions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
-	const std::vector<vangers::script::TownDefinition> mod_towns =
-		session->Data().ModTowns();
+	const std::vector<vangers::script::TownDefinition> mod_towns = session->Data().ModTowns();
 	if (mod_towns.empty()) {
 		return true;
 	}
@@ -1653,28 +1582,24 @@ bool uvsLiveApplyTownBunches() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
 	}
-	const std::vector<vangers::script::TownDefinition> mod_towns =
-		session->Data().ModTowns();
+	const std::vector<vangers::script::TownDefinition> mod_towns = session->Data().ModTowns();
 	for (const vangers::script::TownDefinition &definition : mod_towns) {
-		if (!definition.add ||
-			definition.kind != vangers::script::TownKind::Escave) {
+		if (!definition.add || definition.kind != vangers::script::TownKind::Escave) {
 			continue;
 		}
-		uvsEscave *town = EscaveTail != nullptr
-			? static_cast<uvsEscave *>(EscaveTail->seekName(definition.name.c_str()))
-			: nullptr;
+		uvsEscave *town =
+			EscaveTail != nullptr
+				? static_cast<uvsEscave *>(EscaveTail->seekName(definition.name.c_str()))
+				: nullptr;
 		if (town == nullptr || town->Pbunch != nullptr) {
 			continue;
 		}
-		uvsEscave *template_town = EscaveTail != nullptr
-			? static_cast<uvsEscave *>(
-				  EscaveTail->seekName(definition.template_name.c_str())
-			  )
-			: nullptr;
-		if (template_town == nullptr ||
-			!uvsCloneBunchForTown(town, template_town)) {
-			std::cerr << "live content town bunch skipped: " << definition.name
-					  << '\n';
+		uvsEscave *template_town =
+			EscaveTail != nullptr
+				? static_cast<uvsEscave *>(EscaveTail->seekName(definition.template_name.c_str()))
+				: nullptr;
+		if (template_town == nullptr || !uvsCloneBunchForTown(town, template_town)) {
+			std::cerr << "live content town bunch skipped: " << definition.name << '\n';
 		}
 	}
 	return true;
@@ -1771,10 +1696,7 @@ bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *
 	std::vector<vangers::script::DecisionValue> results;
 	std::string error;
 	if (!session->Engine().CallDecision(
-			"vangers.ui.parameters.decision",
-			arguments,
-			&results,
-			&error
+			"vangers.ui.parameters.decision", arguments, &results, &error
 		)) {
 		return false;
 	}
@@ -1812,7 +1734,7 @@ bool uvsLiveParameterLines(int luck, int dominance, std::vector<uvsLiveUiLine> *
 
 bool uvsLiveUiRendererEnabled() {
 	return !disabled && session != nullptr && ScriptingConfig().ui_renderer &&
-		ScriptingConfig().mode == vangers::core::ScriptingMode::On;
+		   ScriptingConfig().mode == vangers::core::ScriptingMode::On;
 }
 
 void uvsLiveScriptedWorldQuant() {
@@ -1826,23 +1748,15 @@ void uvsLiveScriptedWorldReset() {
 	vangers::uvs::ScriptedWorldReset();
 }
 
-void uvsLiveScriptedWorldTouch(
-	int kind,
-	std::uint32_t id,
-	int object_id,
-	int x,
-	int y,
-	int z
-) {
+void uvsLiveScriptedWorldTouch(int kind, std::uint32_t id, int object_id, int x, int y, int z) {
 	if (session == nullptr || !session->IsInitialized()) {
 		return;
 	}
 	const vangers::script::TypeCategory category =
 		kind == static_cast<int>(vangers::uvs::ScriptedVolumeKind::Engine)
-		? vangers::script::TypeCategory::Engine
-		: vangers::script::TypeCategory::Sensor;
-	vangers::script::ScriptedObjectRuntime *runtime =
-		session->ScriptedRuntime(category);
+			? vangers::script::TypeCategory::Engine
+			: vangers::script::TypeCategory::Sensor;
+	vangers::script::ScriptedObjectRuntime *runtime = session->ScriptedRuntime(category);
 	if (runtime == nullptr) {
 		return;
 	}
@@ -1869,8 +1783,7 @@ void uvsLiveScriptedDeviceEvent(
 	int ammo,
 	int cooldown
 ) {
-	if (session == nullptr || !session->IsInitialized() || type == nullptr ||
-		type[0] == '\0') {
+	if (session == nullptr || !session->IsInitialized() || type == nullptr || type[0] == '\0') {
 		return;
 	}
 	vangers::script::ScriptedObjectRuntime *runtime =
@@ -1910,8 +1823,7 @@ void uvsLiveScriptedDeviceEvent(
 	extra.ammo = ammo;
 	extra.cooldown = cooldown;
 	std::string error;
-	if (!runtime->Behaviors().CallHook(type, hook, extra, &error) &&
-		command_error_count < 20) {
+	if (!runtime->Behaviors().CallHook(type, hook, extra, &error) && command_error_count < 20) {
 		std::cerr << "scripted device " << hook << " failed: " << error << '\n';
 		++command_error_count;
 	}
@@ -1951,17 +1863,13 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 	}
 	session->SetTabutasks(std::move(tasks));
 	if (dropped_tabutask_events > 0 && tabutask_error_count < 20) {
-		std::cerr << "tabutask event queue dropped " << dropped_tabutask_events
-				  << " events\n";
+		std::cerr << "tabutask event queue dropped " << dropped_tabutask_events << " events\n";
 		dropped_tabutask_events = 0;
 		++tabutask_error_count;
 	}
 	if (!pending_tabutask_events.empty()) {
 		std::string tabutask_error;
-		if (!session->DispatchTabutaskEvents(
-				pending_tabutask_events,
-				&tabutask_error
-			) &&
+		if (!session->DispatchTabutaskEvents(pending_tabutask_events, &tabutask_error) &&
 			tabutask_error_count < 20) {
 			std::cerr << "tabutask hook failed: " << tabutask_error << '\n';
 			++tabutask_error_count;
@@ -2021,10 +1929,7 @@ void uvsLiveScriptingSave(XStream &stream) {
 			std::cerr << "live scripting save footer failed: " << error << '\n';
 			return;
 		}
-		stream.write(
-			footer_data.data(),
-			static_cast<unsigned long>(footer_data.size())
-		);
+		stream.write(footer_data.data(), static_cast<unsigned long>(footer_data.size()));
 	}
 }
 
@@ -2042,10 +1947,8 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 	const long position = stream.tell();
 	stream.seek(size - static_cast<long>(vangers::script::kLiveSaveFooterSize), XS_BEG);
 	std::string footer_data(vangers::script::kLiveSaveFooterSize, '\0');
-	const unsigned long read = stream.read(
-		footer_data.data(),
-		static_cast<unsigned long>(footer_data.size())
-	);
+	const unsigned long read =
+		stream.read(footer_data.data(), static_cast<unsigned long>(footer_data.size()));
 	stream.seek(position, XS_BEG);
 	if (read != footer_data.size()) {
 		return true;
@@ -2054,12 +1957,7 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 	bool present = false;
 	vangers::script::LiveSaveFooter footer;
 	std::string read_error;
-	if (!vangers::script::ReadLiveSaveFooter(
-			footer_data,
-			&footer,
-			&present,
-			&read_error
-		)) {
+	if (!vangers::script::ReadLiveSaveFooter(footer_data, &footer, &present, &read_error)) {
 		if (error != nullptr) {
 			*error = read_error;
 		}
@@ -2071,9 +1969,8 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 		// unreadable, so reject it before uniVangLoad mutates the tables.
 		if (!session->Data().ModItems().empty()) {
 			if (error != nullptr) {
-				*error =
-					"save was created without the loaded item mods; start a new game "
-					"or remove item-adding mods";
+				*error = "save was created without the loaded item mods; start a new game "
+						 "or remove item-adding mods";
 			}
 			return false;
 		}
@@ -2091,8 +1988,7 @@ bool uvsLivePreflightSave(XStream &stream, std::string *error) {
 		footer.pack_count != packs.size() ||
 		footer.pack_hash != vangers::script::PackListHash(packs)) {
 		if (session->SaveRecoveryEnabled()) {
-			std::cerr
-				<< "live scripting save catalog differs; loading with recovery\n";
+			std::cerr << "live scripting save catalog differs; loading with recovery\n";
 			return true;
 		}
 		if (error != nullptr) {
@@ -2111,11 +2007,10 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	}
 
 	const long remaining = stream.size() - stream.tell();
-	if (remaining <= 0 ||
-		remaining > static_cast<long>(
-						vangers::script::kMaxLiveSaveState + 12 +
-						vangers::script::kLiveSaveFooterSize
-					)) {
+	if (remaining <= 0 || remaining > static_cast<long>(
+										  vangers::script::kMaxLiveSaveState + 12 +
+										  vangers::script::kLiveSaveFooterSize
+									  )) {
 		return;
 	}
 	std::string blob(static_cast<std::size_t>(remaining), '\0');
@@ -2127,12 +2022,7 @@ void uvsLiveScriptingLoad(XStream &stream) {
 	bool has_footer = false;
 	vangers::script::LiveSaveFooter footer;
 	std::string footer_error;
-	if (!vangers::script::ReadLiveSaveFooter(
-			blob,
-			&footer,
-			&has_footer,
-			&footer_error
-		)) {
+	if (!vangers::script::ReadLiveSaveFooter(blob, &footer, &has_footer, &footer_error)) {
 		std::cerr << "live scripting save footer failed: " << footer_error << '\n';
 		return;
 	}

@@ -75,7 +75,9 @@ int main() {
 	for (const LiveModuleInfo &module : session.Modules()) {
 		if (module.name == "live/decisions") {
 			found = true;
-			Check(module.status == LiveModuleStatus::Loaded, "decisions module loaded", module.detail);
+			Check(
+				module.status == LiveModuleStatus::Loaded, "decisions module loaded", module.detail
+			);
 		}
 	}
 	Check(found, "decisions module is in the live plan");
@@ -101,16 +103,14 @@ int main() {
 	if (parameter_lines.size() == 10) {
 		Check(parameter_lines[0].text == "LUCK", "parameters luck label", parameter_lines[0].text);
 		Check(
-			parameter_lines[2].kind == DecisionValueKind::Number &&
-				parameter_lines[2].number == 42,
+			parameter_lines[2].kind == DecisionValueKind::Number && parameter_lines[2].number == 42,
 			"parameters luck value",
 			std::to_string(parameter_lines[2].number)
 		);
 		Check(!parameter_lines[1].boolean, "parameters luck not highlighted");
 		Check(parameter_lines[6].text == "DOMINANCE", "parameters dominance label");
 		Check(
-			parameter_lines[8].kind == DecisionValueKind::Number &&
-				parameter_lines[8].number == 7,
+			parameter_lines[8].kind == DecisionValueKind::Number && parameter_lines[8].number == 7,
 			"parameters dominance value",
 			std::to_string(parameter_lines[8].number)
 		);
@@ -152,11 +152,7 @@ int main() {
 		"shop price panel decision",
 		error
 	);
-	Check(
-		price_lines.size() == 12,
-		"shop price panel rows",
-		std::to_string(price_lines.size())
-	);
+	Check(price_lines.size() == 12, "shop price panel rows", std::to_string(price_lines.size()));
 	if (price_lines.size() == 12) {
 		Check(price_lines[0].text == "Gun", "shop price name", price_lines[0].text);
 		Check(price_lines[2].text == "Cost: 10 $", "shop price cost", price_lines[2].text);
@@ -181,11 +177,7 @@ int main() {
 		"shop info panel decision",
 		error
 	);
-	Check(
-		info_lines.size() == 4,
-		"shop info panel rows",
-		std::to_string(info_lines.size())
-	);
+	Check(info_lines.size() == 4, "shop info panel rows", std::to_string(info_lines.size()));
 	if (info_lines.size() == 4) {
 		Check(info_lines[0].text == "Mech", "shop info name", info_lines[0].text);
 		Check(info_lines[2].text == "Cost: 42 $", "shop info cost", info_lines[2].text);
@@ -222,11 +214,7 @@ int main() {
 		"shop list menu decision",
 		error
 	);
-	Check(
-		list_rows.size() == 2,
-		"shop list menu rows",
-		std::to_string(list_rows.size())
-	);
+	Check(list_rows.size() == 2, "shop list menu rows", std::to_string(list_rows.size()));
 	if (list_rows.size() == 2) {
 		Check(list_rows[0].text == "Item A", "shop list item name", list_rows[0].text);
 		Check(
@@ -268,9 +256,7 @@ int main() {
 		Check(inventory_lines[0].text == "RUBBOX", "inventory info name", inventory_lines[0].text);
 		Check(inventory_lines[6].text == "Load: 3", "inventory info load", inventory_lines[6].text);
 		Check(
-			inventory_lines[8].text == "Cost: 42 $",
-			"inventory info price",
-			inventory_lines[8].text
+			inventory_lines[8].text == "Cost: 42 $", "inventory info price", inventory_lines[8].text
 		);
 	}
 
@@ -295,11 +281,7 @@ int main() {
 		"dialog answer menu decision",
 		error
 	);
-	Check(
-		dialog_rows.size() == 12,
-		"dialog answer menu rows",
-		std::to_string(dialog_rows.size())
-	);
+	Check(dialog_rows.size() == 12, "dialog answer menu rows", std::to_string(dialog_rows.size()));
 	if (dialog_rows.size() == 12) {
 		Check(dialog_rows[0].AsInt() == 0, "dialog prefix kind");
 		Check(dialog_rows[1].text == "Choose:", "dialog prefix text", dialog_rows[1].text);
@@ -343,11 +325,7 @@ int main() {
 		"time panel decision",
 		error
 	);
-	Check(
-		time_rows.size() == 2,
-		"time panel rows",
-		std::to_string(time_rows.size())
-	);
+	Check(time_rows.size() == 2, "time panel rows", std::to_string(time_rows.size()));
 	if (time_rows.size() == 2) {
 		Check(time_rows[0].text == "Day", "time panel label", time_rows[0].text);
 		Check(time_rows[1].text == "  5 03:04:09", "time panel time", time_rows[1].text);
@@ -356,10 +334,7 @@ int main() {
 	std::vector<DecisionValue> world_message_count;
 	Check(
 		session.Engine().CallDecision(
-			"vangers.ui.world_messages.count",
-			{},
-			&world_message_count,
-			&error
+			"vangers.ui.world_messages.count", {}, &world_message_count, &error
 		),
 		"world message count decision",
 		error
@@ -382,11 +357,7 @@ int main() {
 		"world message decision",
 		error
 	);
-	Check(
-		world_message.size() == 11,
-		"world message fields",
-		std::to_string(world_message.size())
-	);
+	Check(world_message.size() == 11, "world message fields", std::to_string(world_message.size()));
 	if (world_message.size() == 11) {
 		Check(world_message[0].AsInt() == 0, "world message type");
 		Check(world_message[1].AsInt() == 3, "world message line count");
@@ -429,12 +400,10 @@ int main() {
 	// Overriding the Lua function proves the core call site goes through Lua,
 	// not just through the matching C++ fallback.
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.live.decisions.vanger_event = function() "
 			"return 'destroy', 'unchanged', 'unchanged', true end",
-			"override vanger decision"
-		),
+			"override vanger decision"),
 		"override vanger decision"
 	);
 	const VangerEventDecision overridden = DecideVangerEvent(VangerEvent::Thief, true);
@@ -465,36 +434,26 @@ int main() {
 		"Lua dialog phrase"
 	);
 	Check(PlanEmuQuant(true, true, false, false) == EmuQuantAction::Step, "Lua emu quant");
-	Check(
-		PlanEscaveExit(true, true, false) == ExitDestination::Spot,
-		"Lua escave exit"
-	);
-	Check(
-		PlanSpotExit(false, false, false) == ExitDestination::Escave,
-		"Lua spot exit"
-	);
+	Check(PlanEscaveExit(true, true, false) == ExitDestination::Spot, "Lua escave exit");
+	Check(PlanSpotExit(false, false, false) == ExitDestination::Escave, "Lua spot exit");
 	Check(!CanShiftVangerOrders(true, false), "Lua shift orders");
 
 	Check(PlanMainMenuExit(true) == MainMenuAction::Quit, "Lua main menu quit");
 	Check(PlanMainMenuExit(false) == MainMenuAction::NewGame, "Lua main menu new game");
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.live.decisions.main_menu = function(quit) "
 			"return quit and 'new_game' or 'quit' end",
-			"override main menu decision"
-		),
+			"override main menu decision"),
 		"override main menu decision"
 	);
 	Check(PlanMainMenuExit(true) == MainMenuAction::NewGame, "Lua main menu override");
 
 	// A throwing Lua rule must fall back to C++ and be reported.
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.live.decisions.bullet_damage = function() error('decision boom') end",
-			"break bullet decision"
-		),
+			"break bullet decision"),
 		"break bullet decision"
 	);
 	const DamageResult fallback = ApplyBulletDamage(100, 50, 20, 10, 10, true);
@@ -512,16 +471,14 @@ int main() {
 	session.SetEffectSink(&effects);
 	session.SetAudioSink(&audio);
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.fx.request('deform', 'destroy_deform', { x = 1, y = 2 }) "
 			"vangers.fx.request('effect', 'explosion') "
 			"vangers.fx.request('crater', 'water_particles') "
 			"vangers.audio.request('explosion_cruster', 128) "
 			"vangers.audio.request('collision') "
 			"vangers.audio.play_music('ST_INTRO')",
-			"queue intents"
-		),
+			"queue intents"),
 		"queue intents"
 	);
 	Check(session.Engine().EffectRequests().size() == 3, "effect queue before tick");
@@ -530,8 +487,7 @@ int main() {
 	Check(effects.requests.size() == 3, "effect sink count");
 	Check(audio.requests.size() == 3, "audio sink count");
 	Check(
-		audio.requests.size() == 3 &&
-			audio.requests[2].kind == AudioRequestKind::Music &&
+		audio.requests.size() == 3 && audio.requests[2].kind == AudioRequestKind::Music &&
 			audio.requests[2].name == "ST_INTRO",
 		"music intent sink"
 	);
@@ -544,13 +500,11 @@ int main() {
 
 	// Per-tick rate limit keeps the host queue bounded.
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"for i = 1, 20 do "
 			"  assert(vangers.fx.request('effect', 'explosion', { power = i })) "
 			"end",
-			"queue many effects"
-		),
+			"queue many effects"),
 		"queue many effects"
 	);
 	const std::uint64_t dropped_before = session.IntentRequestsDropped();
@@ -562,42 +516,34 @@ int main() {
 	// survives SaveScriptState/LoadScriptState, including values written by a
 	// reloaded module.
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.save.set('decision_module_state', 42) "
 			"vangers.timer.after(5, function() end, 'decision_module_timer')",
-			"write module state"
-		),
+			"write module state"),
 		"write module state"
 	);
 	std::string script_state;
 	Check(session.SaveScriptState(&script_state, &error), "save module state", error);
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.save.set('decision_module_state', 99)",
-			"mutate module state"
-		),
+			"mutate module state"),
 		"mutate module state"
 	);
 	Check(session.LoadScriptState(script_state, &error), "load module state", error);
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"assert(vangers.save.get('decision_module_state') == 42, 'module state restored')",
-			"verify module state"
-		),
+			"verify module state"),
 		"verify module state"
 	);
 
 	// Live text catalogs feed the same provider used by the legacy .text loader.
 	Check(
-		Run(
-			session.Engine(),
+		Run(session.Engine(),
 			"vangers.live.text.add(vangers.text.new('en', "
 			"{ ['data/test.text'] = 'hello\\0world' }))",
-			"register text catalog"
-		),
+			"register text catalog"),
 		"register text catalog"
 	);
 	const TextBridge *text_bridge = CurrentTextBridge();

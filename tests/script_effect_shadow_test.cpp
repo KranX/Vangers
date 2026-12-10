@@ -92,14 +92,11 @@ int main() {
 	for (int phase = -1; phase <= 28; ++phase) {
 		for (int destroy_class = -1; destroy_class <= 4; ++destroy_class) {
 			for (int ground = 0; ground < 2; ++ground) {
-				const core::DestroyEffectPlan expected = core::PlanDestroyEffect(
-					phase,
-					destroy_class,
-					ground != 0
-				);
-				const std::string call = "effect_destroy(" +
-					std::to_string(phase) + ", " + std::to_string(destroy_class) +
-					", " + (ground ? "true" : "false") + ")";
+				const core::DestroyEffectPlan expected =
+					core::PlanDestroyEffect(phase, destroy_class, ground != 0);
+				const std::string call = "effect_destroy(" + std::to_string(phase) + ", " +
+										 std::to_string(destroy_class) + ", " +
+										 (ground ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "effect destroy", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -123,18 +120,17 @@ int main() {
 				}
 
 				Check(
-					(boom != 0.0) == expected.explosion &&
-						kind == expected.effect && power == expected.power &&
-						deform == expected.deform &&
+					(boom != 0.0) == expected.explosion && kind == expected.effect &&
+						power == expected.power && deform == expected.deform &&
 						(environment != 0.0) == expected.environment &&
 						(model != 0.0) == expected.model_explosion &&
 						(crater != 0.0) == expected.crater,
 					"destroy effect shadow " + call
 				);
 
-				const std::string placement_call =
-					"(effect_place == '" +
-					std::string(PlacementName(expected.placement)) + "' and 1 or 0)";
+				const std::string placement_call = "(effect_place == '" +
+												   std::string(PlacementName(expected.placement)) +
+												   "' and 1 or 0)";
 				double placement_ok = 0;
 				if (!Eval(engine, placement_call, &placement_ok, &error)) {
 					continue;
@@ -150,19 +146,13 @@ int main() {
 		const bool explosion = (mask & 4) != 0;
 		const bool fireball = (mask & 8) != 0;
 		const bool crater = (mask & 16) != 0;
-		const core::DestroyEffectMediaPlan expected = core::PlanDestroyEffectMedia(
-			water,
-			deform,
-			explosion,
-			fireball,
-			crater
-		);
-		const std::string call = "effect_media(" +
-			std::string(water ? "true" : "false") + ", " +
-			std::string(deform ? "true" : "false") + ", " +
-			std::string(explosion ? "true" : "false") + ", " +
-			std::string(fireball ? "true" : "false") + ", " +
-			std::string(crater ? "true" : "false") + ")";
+		const core::DestroyEffectMediaPlan expected =
+			core::PlanDestroyEffectMedia(water, deform, explosion, fireball, crater);
+		const std::string call = "effect_media(" + std::string(water ? "true" : "false") + ", " +
+								 std::string(deform ? "true" : "false") + ", " +
+								 std::string(explosion ? "true" : "false") + ", " +
+								 std::string(fireball ? "true" : "false") + ", " +
+								 std::string(crater ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "effect media", &error)) {
 			continue;
 		}

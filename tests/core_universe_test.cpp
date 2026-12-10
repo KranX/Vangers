@@ -110,8 +110,7 @@ int main() {
 	Check(universe.AdvanceOrders(&error), "advance enter town second leg", error);
 	const core::ActorState *town_second = universe.FindActor(7);
 	Check(
-		town_second != nullptr && town_second->world == "Alpha" &&
-			town_second->town == "AlphaTown",
+		town_second != nullptr && town_second->world == "Alpha" && town_second->town == "AlphaTown",
 		"enter town final leg"
 	);
 	Check(universe.Orders().empty(), "enter town completed");
@@ -162,8 +161,7 @@ int main() {
 	add_actor(5, "Beta", 100, 100);
 	add_actor(6, "Alpha", 200, 200);
 
-	const std::vector<core::ActorNeighbor> neighbors =
-		core::FindNeighbors(neighbor_actors, 1, 10);
+	const std::vector<core::ActorNeighbor> neighbors = core::FindNeighbors(neighbor_actors, 1, 10);
 	Check(neighbors.size() == 3, "neighbor count");
 	if (neighbors.size() == 3) {
 		Check(neighbors[0].id == 4 && neighbors[0].distance == 0, "nearest same point");

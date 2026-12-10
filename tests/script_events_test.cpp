@@ -173,18 +173,13 @@ int main() {
 		"event order add"
 	);
 	Check(
-		NumberIs(session.Engine(), "event_log[2].type == 'buy' and 1 or 0", 1),
-		"event order buy"
+		NumberIs(session.Engine(), "event_log[2].type == 'buy' and 1 or 0", 1), "event order buy"
 	);
 	Check(NumberIs(session.Engine(), "event_log[2].count", 2), "event payload count");
 	Check(
-		NumberIs(session.Engine(), "event_log[2].applied and 1 or 0", 1),
-		"event payload applied"
+		NumberIs(session.Engine(), "event_log[2].applied and 1 or 0", 1), "event payload applied"
 	);
-	Check(
-		NumberIs(session.Engine(), "trade_item == 'TEST_GUN' and 1 or 0", 1),
-		"trade event item"
-	);
+	Check(NumberIs(session.Engine(), "trade_item == 'TEST_GUN' and 1 or 0", 1), "trade event item");
 	Check(NumberIs(session.Engine(), "trade_count_value", 2), "trade event count");
 
 	sink.reject = true;
@@ -199,11 +194,7 @@ int main() {
 	Check(NumberIs(session.Engine(), "trade_count", 1), "rejected sell has no trade event");
 	Check(NumberIs(session.Engine(), "rejected_count", 1), "command rejected event");
 	Check(
-		NumberIs(
-			session.Engine(),
-			"rejected_error:find('rejected by test sink') and 1 or 0",
-			1
-		),
+		NumberIs(session.Engine(), "rejected_error:find('rejected by test sink') and 1 or 0", 1),
 		"rejected event error"
 	);
 

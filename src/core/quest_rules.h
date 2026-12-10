@@ -49,12 +49,7 @@ int MarkTabuTask(int param2, int status);
 
 // uvsBunch::end_harvest applies the placement update only for a scored gamer
 // result of the pipetka/kernoboo types.
-bool ShouldApplyHarvestFinish(
-	int result,
-	int game_result,
-	bool pipetka,
-	bool kernoboo
-);
+bool ShouldApplyHarvestFinish(int result, int game_result, bool pipetka, bool kernoboo);
 
 // uvsVanger::get_list_from_ActInt treasure import: rubox entries are dropped
 // from the treasure list and decrement the global rubox counter.
@@ -74,11 +69,8 @@ struct TreasureImportFinalizePlan {
 // After the rubox pass any remaining treasure clears the stored treasure
 // parameter. Without treasure, a stolen escave/spot item triggers the bunch
 // kill flag and the dominance penalty, then points back at the gamer.
-TreasureImportFinalizePlan PlanTreasureImportFinalize(
-	bool has_treasure,
-	bool has_item,
-	bool treasure_was_stolen
-);
+TreasureImportFinalizePlan
+PlanTreasureImportFinalize(bool has_treasure, bool has_item, bool treasure_was_stolen);
 
 // uvsBunch::end_harvest removes fly-farmer world objects and resets farmer AI
 // units to their main order.
@@ -100,12 +92,7 @@ struct RaceEndPenaltyPlan {
 
 // uvsBunch::end_race destroyed-goods / gamer-eleech penalty: -10 luck clamped
 // at zero, one all/sucks count, and the dead eleech/weezyk flag.
-RaceEndPenaltyPlan PlanRaceEndPenalty(
-	bool destroyed,
-	bool get_eleech,
-	bool eleech_goods,
-	int luck
-);
+RaceEndPenaltyPlan PlanRaceEndPenalty(bool destroyed, bool get_eleech, bool eleech_goods, int luck);
 
 // uvsEscave::arrest moves every non-matching treasure into the shop.
 bool ArrestTreasureToShop(int treasure_type, int escave_type);
@@ -124,24 +111,14 @@ struct PassengerBountyPlan {
 
 // ActInt passenger export: a matching undelivered passenger is removed for a
 // fixed bounty (6000 eleepod, 2000 beeboorat, 5000 zeex).
-PassengerBountyPlan PlanPassengerBounty(
-	PassengerBountyKind kind,
-	bool abort,
-	int task_id,
-	int param_high
-);
+PassengerBountyPlan
+PlanPassengerBounty(PassengerBountyKind kind, bool abort, int task_id, int param_high);
 
 // ActInt goods export: eleech/weezyk sell price scales by min(param1 low
 // word + 1, 3); a matching GOOD tabutask sells for its task cash.
 int GoodPriceCoefficient(int param_low);
 
-bool TabutaskCashEligible(
-	int id,
-	int task_id,
-	int task_count,
-	int actint_type,
-	int good_type
-);
+bool TabutaskCashEligible(int id, int task_id, int task_count, int actint_type, int good_type);
 
 struct TabutaskItemScan {
 	bool activate = false;
@@ -150,11 +127,7 @@ struct TabutaskItemScan {
 
 // ActInt inventory import: a TABUTASK item with an empty status word activates
 // its task; only an unstarted task becomes the pending map marker.
-TabutaskItemScan PlanTabutaskItemScan(
-	bool is_tabutask,
-	bool high_word_zero,
-	bool status_zero
-);
+TabutaskItemScan PlanTabutaskItemScan(bool is_tabutask, bool high_word_zero, bool status_zero);
 
 struct HarvestDeliveryPlan {
 	bool accept = false;
@@ -173,12 +146,8 @@ struct RaceDeliveryPlan {
 
 // uvsBunch::bring_race_GOODS: every accepted delivery increments the result;
 // the refund branch additionally needs a remaining end-goods item.
-RaceDeliveryPlan PlanRaceDelivery(
-	bool town_matches,
-	bool has_goods,
-	int goods_end_count,
-	bool item_after_scan
-);
+RaceDeliveryPlan
+PlanRaceDelivery(bool town_matches, bool has_goods, int goods_end_count, bool item_after_scan);
 
 // Harvest delivery counts the base goods plus five points per matching
 // special item.
@@ -281,11 +250,8 @@ struct TabutaskVangerDecision {
 	bool bunch_slave = false;
 };
 
-TabutaskVangerDecision DecideTabutaskVangerWork(
-	TabutaskVangerWork work,
-	TabutaskHow how,
-	bool target_matches
-);
+TabutaskVangerDecision
+DecideTabutaskVangerWork(TabutaskVangerWork work, TabutaskHow how, bool target_matches);
 
 enum class TabutaskEraseTarget {
 	Passage,
@@ -334,11 +300,8 @@ struct TabutaskErasePlan {
 
 // uvsTabuTaskType::Erase: active tasks resolve GOOD/BAD by target/work; the
 // VANGER good branch demotes a tabutask target to a bunch slave.
-TabutaskErasePlan PlanTabutaskErase(
-	bool active,
-	TabutaskEraseTarget target,
-	TabutaskEraseWork work
-);
+TabutaskErasePlan
+PlanTabutaskErase(bool active, TabutaskEraseTarget target, TabutaskEraseWork work);
 
 struct TabutaskCyclePlan {
 	bool triggers = false;
@@ -369,10 +332,7 @@ struct TabutaskActivationPlan {
 
 // uvsTabuTaskType::activateVANGER for GO_OUT/KILL/DEFENSE. `in_escave` selects
 // the current town side for KILL.
-TabutaskActivationPlan PlanTabutaskActivation(
-	TabutaskEraseWork work,
-	bool in_escave
-);
+TabutaskActivationPlan PlanTabutaskActivation(TabutaskEraseWork work, bool in_escave);
 
 // uvsTabuTaskType::checkCycleEvent: an active task past its cycle resolves
 // GOOD/BAD by target/work; in-water dolly completion is the only good dolly
@@ -386,7 +346,8 @@ TabutaskCyclePlan PlanTabutaskCycle(
 	bool in_water
 );
 
-// SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero mech/origin groups in the requirement accept any value.
+// SHOT tabutask matching. The low nibble is the weapon/ammo group and must// match exactly; zero
+// mech/origin groups in the requirement accept any value.
 bool ShotFlagsMatch(int need_flags, int kron_flags);
 
 // RACE END_RACE tabutask matching before the mech/raffa parameter check.

@@ -86,11 +86,7 @@ int main() {
 	Check(world.Tick(hooks, 1, &error), "tick 1", error);
 
 	Check(
-		NumberIs(
-			engine,
-			"phase_log == 'pre:1;entity:0;world:1;post:1;' and 1 or 0",
-			1
-		),
+		NumberIs(engine, "phase_log == 'pre:1;entity:0;world:1;post:1;' and 1 or 0", 1),
 		"phase order"
 	);
 	Check(NumberIs(engine, "entity_x_at_event", 0), "entity event sees pre-command state");

@@ -12,11 +12,8 @@ ScriptedObjectRuntime::ScriptedObjectRuntime(
 	GameData &data,
 	TypeCategory category
 )
-	: engine_(engine)
-	, host_(host)
-	, data_(data)
-	, behaviors_(engine, host)
-	, objects_(behaviors_, 256, category) {}
+	: engine_(engine), host_(host), data_(data), behaviors_(engine, host),
+	  objects_(behaviors_, 256, category) {}
 
 bool ScriptedObjectRuntime::Initialize(std::string *error) {
 	if (initialized_) {

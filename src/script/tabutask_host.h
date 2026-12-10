@@ -27,7 +27,7 @@ bool ParseTabutaskEvent(std::string_view name, TabutaskEventType *type);
 // live game objects; the legacy tabutask driver remains the owner of task state.
 struct TabutaskState {
 	int id = -1;
-	std::string work;	  // canonical name, e.g. base:tabutask/kill
+	std::string work;	   // canonical name, e.g. base:tabutask/kill
 	std::string work_name; // short name, e.g. kill
 	int work_id = -1;
 	std::string target; // short UI/target name, e.g. vangers
@@ -71,11 +71,7 @@ class TabutaskHost {
 
 	// Completion condition: fn(task) -> boolean. True marks an active task for
 	// the legacy GOOD resolution. `work` follows the same naming rules.
-	bool RegisterCondition(
-		std::string_view work,
-		lua_State *L,
-		std::string *error = nullptr
-	);
+	bool RegisterCondition(std::string_view work, lua_State *L, std::string *error = nullptr);
 
 	// Runs every matching notification in registration order. Handler errors
 	// are reported but do not stop later handlers.
@@ -128,11 +124,7 @@ class TabutaskHost {
 		bool *result,
 		std::string *error
 	);
-	void PushContext(
-		lua_State *L,
-		const TabutaskState &task,
-		const char *resolution
-	) const;
+	void PushContext(lua_State *L, const TabutaskState &task, const char *resolution) const;
 
 	ScriptEngine &engine_;
 	const GameData *data_ = nullptr;

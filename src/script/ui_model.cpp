@@ -14,10 +14,7 @@ namespace {
 
 class StackGuard {
   public:
-	explicit StackGuard(lua_State *state)
-		: state_(state)
-		, top_(lua_gettop(state)) {
-	}
+	explicit StackGuard(lua_State *state): state_(state), top_(lua_gettop(state)) {}
 	~StackGuard() {
 		lua_settop(state_, top_);
 	}
@@ -180,10 +177,8 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	index = lua_absindex(state, index);
 	if (!GetString(state, index, "id", &widget->id) ||
 		!GetString(state, index, "kind", &widget->kind) ||
-		!GetInteger(state, index, "x", &widget->x) ||
-		!GetInteger(state, index, "y", &widget->y) ||
-		!GetInteger(state, index, "w", &widget->w) ||
-		!GetInteger(state, index, "h", &widget->h)) {
+		!GetInteger(state, index, "x", &widget->x) || !GetInteger(state, index, "y", &widget->y) ||
+		!GetInteger(state, index, "w", &widget->w) || !GetInteger(state, index, "h", &widget->h)) {
 		if (error != nullptr) {
 			*error = "layout widget is missing geometry or identity";
 		}
@@ -281,8 +276,8 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	GetInteger(state, index, "align_offs", &widget->align_offs);
 	GetInteger(state, index, "row_height", &widget->row_height);
 	if (!GetBoolean(state, index, "focusable", &widget->focusable)) {
-		widget->focusable = widget->kind == "button" || widget->kind == "list" ||
-			widget->kind == "input";
+		widget->focusable =
+			widget->kind == "button" || widget->kind == "list" || widget->kind == "input";
 	}
 	if (!GetBoolean(state, index, "visible", &widget->visible)) {
 		widget->visible = true;
@@ -300,8 +295,8 @@ bool ReadScreen(lua_State *state, int index, UiScreenModel *screen, std::string 
 	index = lua_absindex(state, index);
 	if (!GetString(state, index, "name", &screen->name) ||
 		!GetInteger(state, index, "width", &screen->width) ||
-		!GetInteger(state, index, "height", &screen->height) ||
-		screen->width <= 0 || screen->height <= 0) {
+		!GetInteger(state, index, "height", &screen->height) || screen->width <= 0 ||
+		screen->height <= 0) {
 		if (error != nullptr) {
 			*error = "renderer screen is missing name or size";
 		}
@@ -450,11 +445,7 @@ bool LoadUiScreen(
 	return CallModelFunction(engine, "model", name, screen, error);
 }
 
-bool SelectUiLanguage(
-	ScriptEngine &engine,
-	std::string_view language,
-	std::string *error
-) {
+bool SelectUiLanguage(ScriptEngine &engine, std::string_view language, std::string *error) {
 	lua_State *state = engine.LuaState();
 	if (state == nullptr) {
 		if (error != nullptr) {

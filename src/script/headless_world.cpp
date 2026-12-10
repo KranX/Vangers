@@ -517,11 +517,7 @@ bool HeadlessWorld::BuildUniverse(std::string *error) {
 			}
 			std::string mech_error;
 			if (!shop_entry.second.AddMech(
-					mech.name,
-					core::ShopPrice{mech.price, mech.sell_price},
-					-1,
-					0,
-					&mech_error
+					mech.name, core::ShopPrice{mech.price, mech.sell_price}, -1, 0, &mech_error
 				)) {
 				if (error != nullptr) {
 					*error = shop_entry.first + ": " + mech_error;
@@ -931,8 +927,8 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 		output << handle.index << ' ' << handle.generation << ' ' << std::quoted(entity->name)
 			   << ' ' << std::quoted(entity->kind) << ' ' << std::quoted(entity->world) << ' '
 			   << std::quoted(entity->town) << ' ' << entity->x << ' ' << entity->y << ' '
-			   << entity->armor << ' ' << entity->credits << ' ' << std::quoted(entity->mech)
-			   << ' ' << entity->inventory.Items().size() << '\n';
+			   << entity->armor << ' ' << entity->credits << ' ' << std::quoted(entity->mech) << ' '
+			   << entity->inventory.Items().size() << '\n';
 		for (const auto &entry : entity->inventory.Items()) {
 			output << std::quoted(entry.first) << ' ' << entry.second << ' ';
 		}
@@ -999,8 +995,8 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 			parsed = static_cast<bool>(
 				input >> index >> generation >> std::quoted(entity.name) >>
 				std::quoted(entity.kind) >> std::quoted(entity.world) >> std::quoted(entity.town) >>
-				entity.x >> entity.y >> entity.armor >> entity.credits >> std::quoted(entity.mech) >>
-				inventory_count
+				entity.x >> entity.y >> entity.armor >> entity.credits >>
+				std::quoted(entity.mech) >> inventory_count
 			);
 		} else if (version >= 4) {
 			parsed = static_cast<bool>(
@@ -1135,9 +1131,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 				}
 				const core::ShopMech *existing = shop->FindMech(mech);
 				if (existing == nullptr) {
-					if (!shop->AddMech(
-							mech, core::ShopPrice{buy, sell}, stock, variant, error
-						)) {
+					if (!shop->AddMech(mech, core::ShopPrice{buy, sell}, stock, variant, error)) {
 						return false;
 					}
 				} else {

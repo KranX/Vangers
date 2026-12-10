@@ -56,9 +56,7 @@ int main() {
 	GameData data;
 	std::string error;
 	Check(
-		data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error),
-		"load data",
-		error
+		data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error), "load data", error
 	);
 
 	ScriptEngine engine;
@@ -78,10 +76,7 @@ int main() {
 
 	Check(
 		Eval(
-			engine,
-			"#" + std::string("vangers.sim.neighbors(") + args_a + ", 10)",
-			&value,
-			&error
+			engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 10)", &value, &error
 		),
 		"neighbors radius",
 		error
@@ -89,26 +84,21 @@ int main() {
 	Check(value == 1.0, "only same-world in radius", std::to_string(value));
 
 	Check(
-		Run(
-			engine,
-			"local n = vangers.sim.neighbors(" + args_a + ", 10); "
-			"assert(n[1].name == 'b', n[1].name); "
-			"assert(n[1].distance == 5, n[1].distance); "
-			"assert(n[1].index ~= " + std::to_string(a.index) + ", 'source included')",
+		Run(engine,
+			"local n = vangers.sim.neighbors(" + args_a +
+				", 10); "
+				"assert(n[1].name == 'b', n[1].name); "
+				"assert(n[1].distance == 5, n[1].distance); "
+				"assert(n[1].index ~= " +
+				std::to_string(a.index) + ", 'source included')",
 			"neighbor fields",
-			&error
-		),
+			&error),
 		"neighbor fields",
 		error
 	);
 
 	Check(
-		Eval(
-			engine,
-			"#" + std::string("vangers.sim.neighbors(") + args_a + ", 0)",
-			&value,
-			&error
-		),
+		Eval(engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 0)", &value, &error),
 		"zero radius",
 		error
 	);
@@ -116,47 +106,36 @@ int main() {
 
 	Check(
 		Eval(
-			engine,
-			"#" + std::string("vangers.sim.neighbors(") + args_a + ", 200)",
-			&value,
-			&error
+			engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 200)", &value, &error
 		),
 		"wide radius",
 		error
 	);
 	Check(value == 2.0, "wide radius includes b and d", std::to_string(value));
 	Check(
-		Run(
-			engine,
-			"local n = vangers.sim.neighbors(" + args_a + ", 200); "
-			"assert(n[1].name == 'b' and n[2].name == 'd', n[1].name .. ',' .. n[2].name)",
+		Run(engine,
+			"local n = vangers.sim.neighbors(" + args_a +
+				", 200); "
+				"assert(n[1].name == 'b' and n[2].name == 'd', n[1].name .. ',' .. n[2].name)",
 			"neighbor order",
-			&error
-		),
+			&error),
 		"neighbors sorted by distance",
 		error
 	);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local n = vangers.sim.neighbors(999999, 0, 10); "
 			"assert(n == nil, 'invalid handle must return nil')",
 			"invalid neighbor source",
-			&error
-		),
+			&error),
 		"invalid source returns nil",
 		error
 	);
 
 	// Same position, different world: still not a neighbor.
 	Check(
-		Eval(
-			engine,
-			"#" + std::string("vangers.sim.neighbors(") + args_a + ", 1)",
-			&value,
-			&error
-		),
+		Eval(engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 1)", &value, &error),
 		"world filter",
 		error
 	);

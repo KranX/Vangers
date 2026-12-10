@@ -25,13 +25,8 @@ struct CyclicTransition {
 
 // Advances the cyclic sensor mode machine by one finished-animation tick.
 // Geometry/frozen checks stay in the caller.
-CyclicTransition TickCyclic(
-	int mode,
-	int time,
-	int deactive_time,
-	int active_time,
-	double time_coefficient
-);
+CyclicTransition
+TickCyclic(int mode, int time, int deactive_time, int active_time, double time_coefficient);
 
 enum class ElevatorAction {
 	None,
@@ -51,12 +46,7 @@ ElevatorAction TickElevator(
 );
 
 // Escave center logic. `last_open` is the Active() latch cleared each tick.
-ElevatorAction TickEscave(
-	bool use_flag,
-	bool door_processing,
-	int door_mode,
-	bool last_open
-);
+ElevatorAction TickEscave(bool use_flag, bool door_processing, int door_mode, bool last_open);
 
 // Legacy cyclic sensor delay in game ticks: round((delay + 1) * coefficient),
 // at least one tick.
@@ -83,13 +73,8 @@ struct TiristorTransition {
 
 // Advances the tiristor latch. `go_finish` is MLLink->isGoFinish(); network
 // synchronization stays in the caller.
-TiristorTransition TickTiristor(
-	bool frozen,
-	bool go_finish,
-	int mode,
-	int lock_flags,
-	int touch_count
-);
+TiristorTransition
+TickTiristor(bool frozen, bool go_finish, int mode, int lock_flags, int touch_count);
 
 struct DoorTransition {
 	int mode = kDoorModeWait;
@@ -130,20 +115,10 @@ struct ImpulseTransition {
 };
 
 // Impulse escave/spot latch. `door_processing` is DoorLink->ProcessFlag != 0.
-ImpulseTransition TickImpulseEscave(
-	bool frozen,
-	int use_flag,
-	bool action_flag,
-	bool door_processing,
-	int door_mode
-);
+ImpulseTransition
+TickImpulseEscave(bool frozen, int use_flag, bool action_flag, bool door_processing, int door_mode);
 
-ImpulseTransition TickImpulseSpot(
-	bool frozen,
-	int use_flag,
-	bool door_processing,
-	int door_mode
-);
+ImpulseTransition TickImpulseSpot(bool frozen, int use_flag, bool door_processing, int door_mode);
 
 struct SignPlayTransition {
 	int mode = kDoorModeWait;
@@ -189,13 +164,8 @@ enum class SensorLuckOutcome {
 
 // Door/tiristor luck check used by the SENSOR touch branch. `roll` is RND(luck)
 // when luck is positive and zero otherwise; `door_open` is the current mode.
-SensorLuckOutcome PlanSensorLuck(
-	bool tiristor,
-	int luck,
-	int roll,
-	int ai_cut_luck,
-	bool door_open
-);
+SensorLuckOutcome
+PlanSensorLuck(bool tiristor, int luck, int roll, int ai_cut_luck, bool door_open);
 
 // OXIGEN_UPDATE checkpoint gate.
 bool OxygenCheckpointReady(int checkpoint_data, int checkpoint_count);

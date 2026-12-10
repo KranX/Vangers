@@ -39,10 +39,8 @@ bool NumberIs(
 	return ok;
 }
 
-const vangers::script::LiveModuleInfo *Find(
-	const vangers::script::LiveScriptSession &session,
-	const std::string &name
-) {
+const vangers::script::LiveModuleInfo *
+Find(const vangers::script::LiveScriptSession &session, const std::string &name) {
 	for (const auto &module : session.Modules()) {
 		if (module.name == name) {
 			return &module;
@@ -98,12 +96,10 @@ int main() {
 		broken != nullptr ? broken->detail : std::string()
 	);
 	Check(
-		session.FailedModules().count("bootstrap/broken") == 1,
-		"broken module is cached as failed"
+		session.FailedModules().count("bootstrap/broken") == 1, "broken module is cached as failed"
 	);
 	Check(
-		session.FailedModules().count("bootstrap/disabled") == 0,
-		"disabled module is not a failure"
+		session.FailedModules().count("bootstrap/disabled") == 0, "disabled module is not a failure"
 	);
 	Check(
 		session.FailedModules().count("bootstrap/combat") == 0,
@@ -115,14 +111,22 @@ int main() {
 
 	Check(session.Tick(1, &error), "tick initialized session", error);
 	Check(NumberIs(session, "vangers.save.get('bootstrap_init')", 1), "init callback ran");
-	Check(NumberIs(session, "vangers.save.get('bootstrap_good')", 1), "healthy module callback ran");
+	Check(
+		NumberIs(session, "vangers.save.get('bootstrap_good')", 1), "healthy module callback ran"
+	);
 	Check(session.Tick(2, &error), "tick again", error);
-	Check(NumberIs(session, "vangers.save.get('bootstrap_good')", 2), "healthy module callback once per tick");
+	Check(
+		NumberIs(session, "vangers.save.get('bootstrap_good')", 2),
+		"healthy module callback once per tick"
+	);
 
 	// Reload re-executes the loaded modules and keeps a single callback.
 	Check(session.Reload(&error), "reload with failed module present", error);
 	Check(session.Tick(3, &error), "tick after reload", error);
-	Check(NumberIs(session, "vangers.save.get('bootstrap_good')", 3), "reload does not duplicate callbacks");
+	Check(
+		NumberIs(session, "vangers.save.get('bootstrap_good')", 3),
+		"reload does not duplicate callbacks"
+	);
 
 	// No domain filter: every enabled module loads, including the broken one,
 	// which stays isolated.
@@ -157,8 +161,8 @@ int main() {
 		for (const auto &module : production.Modules()) {
 			if (module.status == LiveModuleStatus::Failed) {
 				++failed_modules;
-				std::cerr << "production module failed: " << module.name << ": "
-						  << module.detail << '\n';
+				std::cerr << "production module failed: " << module.name << ": " << module.detail
+						  << '\n';
 			}
 		}
 		Check(failed_modules == 0, "production module plan has no load failures");

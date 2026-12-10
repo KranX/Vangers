@@ -29,47 +29,27 @@ class LiveOrderController {
 
 	// Enters a town in the current world. A town in another world starts the
 	// same multi-world route as Travel() and enters it after arrival.
-	bool EnterTown(
-		uvsVanger *vanger,
-		std::uint32_t actor_id,
-		std::string_view town,
-		std::string *error
-	);
+	bool
+	EnterTown(uvsVanger *vanger, std::uint32_t actor_id, std::string_view town, std::string *error);
 
 	// Travels to the named world. A world that is already current is accepted
 	// as a no-op so scripts can poll it.
-	bool Travel(
-		uvsVanger *vanger,
-		std::uint32_t actor_id,
-		std::string_view world,
-		std::string *error
-	);
+	bool
+	Travel(uvsVanger *vanger, std::uint32_t actor_id, std::string_view world, std::string *error);
 
 	// Instantly moves the player actor into the named escave or spot. A target
 	// in another world uses the legacy GO_NEW_WORLD transition: the universe
 	// quant changes the world and recreates the live unit from the vanger's
 	// mech, then Advance() opens the normal arrival UI. Only the player is
 	// allowed; the target must have a loaded shop.
-	bool Teleport(
-		uvsVanger *vanger,
-		std::uint32_t actor_id,
-		std::string_view town,
-		std::string *error
-	);
+	bool
+	Teleport(uvsVanger *vanger, std::uint32_t actor_id, std::string_view town, std::string *error);
 
 	// Starts a legacy universe-level route for an off-screen NPC without a
 	// live VangerUnit. The normal uvsVanger movement/arrival code drives the
 	// route; scripts do not write positions or world pointers.
-	bool UniverseEnterTown(
-		uvsVanger *vanger,
-		std::string_view town,
-		std::string *error
-	);
-	bool UniverseTravel(
-		uvsVanger *vanger,
-		std::string_view world,
-		std::string *error
-	);
+	bool UniverseEnterTown(uvsVanger *vanger, std::string_view town, std::string *error);
+	bool UniverseTravel(uvsVanger *vanger, std::string_view world, std::string *error);
 
 	// Continues pending routes. Must run on the game thread after the live
 	// command apply phase, using the current stable actor id map.

@@ -99,11 +99,7 @@ int main() {
 	);
 
 	Check(
-		NumberIs(
-			engine,
-			"vangers.universe.quests.kron.elerec",
-			core::KronElerec
-		) &&
+		NumberIs(engine, "vangers.universe.quests.kron.elerec", core::KronElerec) &&
 			NumberIs(engine, "vangers.universe.quests.kron.kern", core::KronKern) &&
 			NumberIs(engine, "vangers.universe.quests.kron.zeexl", core::KronZeexL),
 		"kron flag constants"
@@ -139,10 +135,10 @@ int main() {
 			for (int color : colors) {
 				for (int world : worlds) {
 					for (int cycle : cycles) {
-						const std::string expression =
-							"vangers.universe.quests.kill_flag_mask(" + Boolean(race) +
-							", " + Boolean(race_hunter) + ", " + Integer(color) + ", " +
-							Integer(world) + ", " + Integer(cycle) + ")";
+						const std::string expression = "vangers.universe.quests.kill_flag_mask(" +
+													   Boolean(race) + ", " + Boolean(race_hunter) +
+													   ", " + Integer(color) + ", " +
+													   Integer(world) + ", " + Integer(cycle) + ")";
 						Check(
 							NumberIs(
 								engine,
@@ -184,20 +180,15 @@ int main() {
 		core::KronZeexL | core::KronZeex,
 		core::KronPip | core::KronBeebo,
 		core::KronKern | core::KronZeex,
-		core::KronElerec | core::KronPip | core::KronKern | core::KronZeexL |
-			core::KronElipod | core::KronBeebo | core::KronZeex,
+		core::KronElerec | core::KronPip | core::KronKern | core::KronZeexL | core::KronElipod |
+			core::KronBeebo | core::KronZeex,
 	};
 	for (int need : need_flags) {
 		for (int mask : masks) {
-			const std::string expression =
-				"vangers.universe.quests.kill_flags_match(" + Integer(need) + ", " +
-				Integer(mask) + ") and 1 or 0";
+			const std::string expression = "vangers.universe.quests.kill_flags_match(" +
+										   Integer(need) + ", " + Integer(mask) + ") and 1 or 0";
 			Check(
-				NumberIs(
-					engine,
-					expression,
-					core::KillFlagsMatch(need, mask) ? 1 : 0
-				),
+				NumberIs(engine, expression, core::KillFlagsMatch(need, mask) ? 1 : 0),
 				"kill flags shadow " + Integer(need) + "/" + Integer(mask)
 			);
 		}
@@ -208,9 +199,8 @@ int main() {
 			for (int delta = -2; delta <= 4; ++delta) {
 				bool completed = false;
 				const int expected = core::AdvanceTabuTask(real, item, delta, &completed);
-				const std::string call =
-					"vangers.universe.quests.advance(" + Integer(real) + ", " +
-					Integer(item) + ", " + Integer(delta) + ")";
+				const std::string call = "vangers.universe.quests.advance(" + Integer(real) + ", " +
+										 Integer(item) + ", " + Integer(delta) + ")";
 				const std::string detail =
 					Integer(real) + "/" + Integer(item) + "/" + Integer(delta);
 				Check(
@@ -218,11 +208,7 @@ int main() {
 					"advance count shadow " + detail
 				);
 				Check(
-					NumberIs(
-						engine,
-						"(select(2, " + call + ") and 1 or 0)",
-						completed ? 1 : 0
-					),
+					NumberIs(engine, "(select(2, " + call + ") and 1 or 0)", completed ? 1 : 0),
 					"advance completion shadow " + detail
 				);
 			}
@@ -232,15 +218,11 @@ int main() {
 	for (int luck = -10; luck <= 110; luck += 5) {
 		for (int task_luck = -5; task_luck <= 30; task_luck += 5) {
 			for (bool good : booleans) {
-				const std::string expression =
-					"vangers.universe.quests.tabu_luck(" + Integer(luck) + ", " +
-					Integer(task_luck) + ", " + Boolean(good) + ")";
+				const std::string expression = "vangers.universe.quests.tabu_luck(" +
+											   Integer(luck) + ", " + Integer(task_luck) + ", " +
+											   Boolean(good) + ")";
 				Check(
-					NumberIs(
-						engine,
-						expression,
-						core::AdjustTabuTaskLuck(luck, task_luck, good)
-					),
+					NumberIs(engine, expression, core::AdjustTabuTaskLuck(luck, task_luck, good)),
 					"tabu luck shadow " + expression
 				);
 			}
@@ -254,8 +236,8 @@ int main() {
 			Check(
 				NumberIs(
 					engine,
-					"vangers.universe.quests.mark(" + Integer(param2) + ", " +
-						Integer(status) + ")",
+					"vangers.universe.quests.mark(" + Integer(param2) + ", " + Integer(status) +
+						")",
 					core::MarkTabuTask(param2, status)
 				),
 				"mark shadow " + Integer(param2) + "/" + Integer(status)
@@ -346,17 +328,11 @@ int main() {
 								NumberIs(
 									engine,
 									"(vangers.universe.quests.race_task_matches(" +
-										Integer(kron_count) + ", " + Integer(item_count) +
-										", " + Integer(my_result) + ", " +
-										Integer(real_count) + ", " + Integer(my_item) +
-										", " + Integer(item) + ") and 1 or 0)",
+										Integer(kron_count) + ", " + Integer(item_count) + ", " +
+										Integer(my_result) + ", " + Integer(real_count) + ", " +
+										Integer(my_item) + ", " + Integer(item) + ") and 1 or 0)",
 									core::RaceTaskMatches(
-										kron_count,
-										item_count,
-										my_result,
-										real_count,
-										my_item,
-										item
+										kron_count, item_count, my_result, real_count, my_item, item
 									)
 										? 1
 										: 0
@@ -381,14 +357,11 @@ int main() {
 						NumberIs(
 							engine,
 							"(vangers.universe.quests.race_task_mech_allowed(" +
-								Boolean(raffa_required) + ", " + Integer(task_param) +
-								", " + Integer(gamer_mech_type) + ", " +
-								Boolean(gamer_is_raffa) + ") and 1 or 0)",
+								Boolean(raffa_required) + ", " + Integer(task_param) + ", " +
+								Integer(gamer_mech_type) + ", " + Boolean(gamer_is_raffa) +
+								") and 1 or 0)",
 							core::RaceTaskMechAllowed(
-								raffa_required,
-								task_param,
-								gamer_mech_type,
-								gamer_is_raffa
+								raffa_required, task_param, gamer_mech_type, gamer_is_raffa
 							)
 								? 1
 								: 0
@@ -424,20 +397,13 @@ int main() {
 					for (int all : {0, 1}) {
 						for (bool is_lampasso : {false, true}) {
 							for (bool is_ogorod : {false, true}) {
-								const core::HarvestFinishUpdate expected =
-									core::ApplyHarvestFinish(
-										place,
-										total,
-										first,
-										luck,
-										all,
-										is_lampasso,
-										is_ogorod
-									);
-								const std::string call = "quest_harvest_finish(" +
-									Integer(place) + ", " + Integer(total) + ", " +
-									Integer(first) + ", " + Integer(luck) + ", " +
-									Integer(all) + ", " + Boolean(is_lampasso) + ", " +
+								const core::HarvestFinishUpdate expected = core::ApplyHarvestFinish(
+									place, total, first, luck, all, is_lampasso, is_ogorod
+								);
+								const std::string call =
+									"quest_harvest_finish(" + Integer(place) + ", " +
+									Integer(total) + ", " + Integer(first) + ", " + Integer(luck) +
+									", " + Integer(all) + ", " + Boolean(is_lampasso) + ", " +
 									Boolean(is_ogorod) + ")";
 								if (!engine.LoadString(call, "harvest finish", &error)) {
 									Check(false, "call " + call, error);
@@ -451,24 +417,26 @@ int main() {
 								double actual_game_type = 0;
 								double actual_message = 0;
 								std::string eval_error;
-								if (!engine.EvaluateNumber("harvest_total", &actual_total, &eval_error) ||
-									!engine.EvaluateNumber("harvest_first", &actual_first, &eval_error) ||
-									!engine.EvaluateNumber("harvest_luck", &actual_luck, &eval_error) ||
-									!engine.EvaluateNumber("harvest_all", &actual_all, &eval_error) ||
-									!engine.EvaluateNumber(
-										"harvest_counted",
-										&actual_counted,
-										&eval_error
+								if (!engine.EvaluateNumber(
+										"harvest_total", &actual_total, &eval_error
 									) ||
 									!engine.EvaluateNumber(
-										"harvest_game_type",
-										&actual_game_type,
-										&eval_error
+										"harvest_first", &actual_first, &eval_error
 									) ||
 									!engine.EvaluateNumber(
-										"harvest_luck_message",
-										&actual_message,
-										&eval_error
+										"harvest_luck", &actual_luck, &eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_all", &actual_all, &eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_counted", &actual_counted, &eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_game_type", &actual_game_type, &eval_error
+									) ||
+									!engine.EvaluateNumber(
+										"harvest_luck_message", &actual_message, &eval_error
 									)) {
 									Check(false, "evaluate " + call, eval_error);
 									continue;
@@ -531,15 +499,13 @@ int main() {
 												luck,
 												0
 											);
-										const std::string call = "quest_race_finish(" +
-											Boolean(has_goods) + ", " +
-											Boolean(bzone_no_goods) + ", " +
-											Boolean(is_podish) + ", " +
-											Boolean(is_bzone) + ", " +
+										const std::string call =
+											"quest_race_finish(" + Boolean(has_goods) + ", " +
+											Boolean(bzone_no_goods) + ", " + Boolean(is_podish) +
+											", " + Boolean(is_bzone) + ", " +
 											Boolean(get_eleech_goods) + ", " +
-											Integer(race_result) + ", " + Integer(total) +
-											", " + Integer(first) + ", " + Integer(luck) +
-											", 0)";
+											Integer(race_result) + ", " + Integer(total) + ", " +
+											Integer(first) + ", " + Integer(luck) + ", 0)";
 										if (!engine.LoadString(call, "race finish", &error)) {
 											Check(false, "call " + call, error);
 											continue;
@@ -556,54 +522,34 @@ int main() {
 										double actual_message = 0;
 										std::string eval_error;
 										if (!engine.EvaluateNumber(
-												"race_result",
-												&actual_result,
-												&eval_error
+												"race_result", &actual_result, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_total",
-												&actual_total,
-												&eval_error
+												"race_total", &actual_total, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_first",
-												&actual_first,
-												&eval_error
+												"race_first", &actual_first, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_luck",
-												&actual_luck,
-												&eval_error
+												"race_luck", &actual_luck, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_all",
-												&actual_all,
-												&eval_error
+												"race_all", &actual_all, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_accepted",
-												&actual_accepted,
-												&eval_error
+												"race_accepted", &actual_accepted, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_counted",
-												&actual_counted,
-												&eval_error
+												"race_counted", &actual_counted, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_game_type",
-												&actual_game_type,
-												&eval_error
+												"race_game_type", &actual_game_type, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_clear_eleech",
-												&actual_clear,
-												&eval_error
+												"race_clear_eleech", &actual_clear, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"race_message",
-												&actual_message,
-												&eval_error
+												"race_message", &actual_message, &eval_error
 											)) {
 											Check(false, "evaluate " + call, eval_error);
 											continue;
@@ -615,10 +561,8 @@ int main() {
 												actual_luck == expected.luck &&
 												actual_all == expected.all &&
 												(actual_accepted != 0.0) == expected.accepted &&
-												(actual_counted != 0.0) ==
-													expected.counted_total &&
-												actual_game_type ==
-													expected.last_game_type &&
+												(actual_counted != 0.0) == expected.counted_total &&
+												actual_game_type == expected.last_game_type &&
 												(actual_clear != 0.0) ==
 													expected.clear_get_eleech &&
 												actual_message == expected.luck_message,
@@ -667,15 +611,10 @@ int main() {
 			for (bool any : {false, true}) {
 				const core::TabuDeliveryMode mode =
 					any ? core::TabuDeliveryMode::Any : core::TabuDeliveryMode::All;
-				const bool expected = core::TabuDeliveryComplete(
-					mode,
-					real.data(),
-					required.data(),
-					count
-				);
-				const std::string call = "quest_delivery(" +
-					std::string(any ? "'any'" : "'all'") + ", " + LuaCounts(real) +
-					", " + LuaCounts(required) + ")";
+				const bool expected =
+					core::TabuDeliveryComplete(mode, real.data(), required.data(), count);
+				const std::string call = "quest_delivery(" + std::string(any ? "'any'" : "'all'") +
+										 ", " + LuaCounts(real) + ", " + LuaCounts(required) + ")";
 				if (!engine.LoadString(call, "delivery", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -686,10 +625,7 @@ int main() {
 					Check(false, "evaluate " + call, eval_error);
 					continue;
 				}
-				Check(
-					(actual != 0.0) == expected,
-					"delivery completion shadow " + call
-				);
+				Check((actual != 0.0) == expected, "delivery completion shadow " + call);
 			}
 		}
 	}
@@ -708,14 +644,13 @@ int main() {
 	for (int work = 0; work <= 2; ++work) {
 		for (int how = 0; how <= 2; ++how) {
 			for (bool matches : booleans) {
-				const core::TabutaskVangerDecision expected =
-					core::DecideTabutaskVangerWork(
-						static_cast<core::TabutaskVangerWork>(work),
-						static_cast<core::TabutaskHow>(how),
-						matches
-					);
-				const std::string call = "quest_vanger(" + Integer(work) + ", " +
-					Integer(how) + ", " + (matches ? "true" : "false") + ")";
+				const core::TabutaskVangerDecision expected = core::DecideTabutaskVangerWork(
+					static_cast<core::TabutaskVangerWork>(work),
+					static_cast<core::TabutaskHow>(how),
+					matches
+				);
+				const std::string call = "quest_vanger(" + Integer(work) + ", " + Integer(how) +
+										 ", " + (matches ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "quest vanger", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -827,9 +762,24 @@ int main() {
 	);
 
 	const char *targets[] = {
-		"passage", "race", "vangers", "escave", "spot", "dolly", "vanger",
-		"item", "fly_farmer", "sheild", "swamp", "whirlpool", "beeb", "grib",
-		"hive", "crypt", "raffa", "none",
+		"passage",
+		"race",
+		"vangers",
+		"escave",
+		"spot",
+		"dolly",
+		"vanger",
+		"item",
+		"fly_farmer",
+		"sheild",
+		"swamp",
+		"whirlpool",
+		"beeb",
+		"grib",
+		"hive",
+		"crypt",
+		"raffa",
+		"none",
 	};
 	const core::TabutaskEraseTarget core_targets[] = {
 		core::TabutaskEraseTarget::Passage,
@@ -852,8 +802,15 @@ int main() {
 		core::TabutaskEraseTarget::None,
 	};
 	const char *works[] = {
-		"go_out", "kill", "defense", "deliver", "deliver_one", "deliver_or",
-		"end_cycle_in_water", "change_cycle", "none",
+		"go_out",
+		"kill",
+		"defense",
+		"deliver",
+		"deliver_one",
+		"deliver_or",
+		"end_cycle_in_water",
+		"change_cycle",
+		"none",
 	};
 	const core::TabutaskEraseWork core_works[] = {
 		core::TabutaskEraseWork::GoOut,
@@ -880,14 +837,10 @@ int main() {
 	for (int active = 0; active < 2; ++active) {
 		for (std::size_t t = 0; t < std::size(targets); ++t) {
 			for (std::size_t w = 0; w < std::size(works); ++w) {
-				const core::TabutaskErasePlan expected = core::PlanTabutaskErase(
-					active != 0,
-					core_targets[t],
-					core_works[w]
-				);
-				const std::string call = "quest_erase(" +
-					std::string(active ? "true" : "false") + ", '" +
-					targets[t] + "', '" + works[w] + "')";
+				const core::TabutaskErasePlan expected =
+					core::PlanTabutaskErase(active != 0, core_targets[t], core_works[w]);
+				const std::string call = "quest_erase(" + std::string(active ? "true" : "false") +
+										 ", '" + targets[t] + "', '" + works[w] + "')";
 				if (!engine.LoadString(call, "quest erase", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -900,16 +853,14 @@ int main() {
 					!Eval(
 						engine,
 						"(quest_resolution == '" +
-							std::string(resolution_name(expected.resolution)) +
-							"' and 1 or 0)",
+							std::string(resolution_name(expected.resolution)) + "' and 1 or 0)",
 						&resolution_ok,
 						&error
 					)) {
 					continue;
 				}
 				Check(
-					(actual_active != 0.0) == expected.active &&
-						resolution_ok == 1.0 &&
+					(actual_active != 0.0) == expected.active && resolution_ok == 1.0 &&
 						(demote != 0.0) == expected.demote_target,
 					"tabutask erase shadow " + call
 				);
@@ -923,21 +874,20 @@ int main() {
 				for (std::size_t t = 0; t < std::size(targets); ++t) {
 					for (std::size_t w = 0; w < std::size(works); ++w) {
 						for (int water = 0; water < 2; ++water) {
-							const core::TabutaskCyclePlan expected =
-								core::PlanTabutaskCycle(
-									param1,
-									cycle,
-									active != 0,
-									core_targets[t],
-									core_works[w],
-									water != 0
-								);
-							const std::string call = "quest_cycle(" +
-								std::to_string(param1) + ", " +
-								std::to_string(cycle) + ", " +
-								std::string(active ? "true" : "false") + ", '" +
-								targets[t] + "', '" + works[w] + "', " +
-								std::string(water ? "true" : "false") + ")";
+							const core::TabutaskCyclePlan expected = core::PlanTabutaskCycle(
+								param1,
+								cycle,
+								active != 0,
+								core_targets[t],
+								core_works[w],
+								water != 0
+							);
+							const std::string call = "quest_cycle(" + std::to_string(param1) +
+													 ", " + std::to_string(cycle) + ", " +
+													 std::string(active ? "true" : "false") +
+													 ", '" + targets[t] + "', '" + works[w] +
+													 "', " + std::string(water ? "true" : "false") +
+													 ")";
 							if (!engine.LoadString(call, "quest cycle", &error)) {
 								continue;
 							}
@@ -957,8 +907,7 @@ int main() {
 								continue;
 							}
 							Check(
-								(triggers != 0.0) == expected.triggers &&
-									resolution_ok == 1.0 &&
+								(triggers != 0.0) == expected.triggers && resolution_ok == 1.0 &&
 									(demote != 0.0) == expected.demote_target,
 								"tabutask cycle shadow " + call
 							);
@@ -982,24 +931,23 @@ int main() {
 		}
 		return "?";
 	};
-	const auto activation_position_name =
-		[](core::TabutaskActivationPosition position) {
-			switch (position) {
-			case core::TabutaskActivationPosition::None:
-				return "none";
-			case core::TabutaskActivationPosition::CurrentTown:
-				return "current_town";
-			case core::TabutaskActivationPosition::FirstPassage:
-				return "first_passage";
-			}
-			return "?";
-		};
+	const auto activation_position_name = [](core::TabutaskActivationPosition position) {
+		switch (position) {
+		case core::TabutaskActivationPosition::None:
+			return "none";
+		case core::TabutaskActivationPosition::CurrentTown:
+			return "current_town";
+		case core::TabutaskActivationPosition::FirstPassage:
+			return "first_passage";
+		}
+		return "?";
+	};
 	for (std::size_t w = 0; w < std::size(works); ++w) {
 		for (int in_escave = 0; in_escave < 2; ++in_escave) {
 			const core::TabutaskActivationPlan expected =
 				core::PlanTabutaskActivation(core_works[w], in_escave != 0);
-			const std::string call = "quest_activation('" + std::string(works[w]) +
-				"', " + std::string(in_escave ? "true" : "false") + ")";
+			const std::string call = "quest_activation('" + std::string(works[w]) + "', " +
+									 std::string(in_escave ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "quest activation", &error)) {
 				continue;
 			}
@@ -1013,8 +961,7 @@ int main() {
 				!Eval(engine, "quest_free", &free_movement, &error) ||
 				!Eval(
 					engine,
-					"(quest_target == '" +
-						std::string(activation_target_name(expected.target)) +
+					"(quest_target == '" + std::string(activation_target_name(expected.target)) +
 						"' and 1 or 0)",
 					&target_ok,
 					&error
@@ -1022,8 +969,7 @@ int main() {
 				!Eval(
 					engine,
 					"(quest_position == '" +
-						std::string(activation_position_name(expected.position)) +
-						"' and 1 or 0)",
+						std::string(activation_position_name(expected.position)) + "' and 1 or 0)",
 					&position_ok,
 					&error
 				)) {
@@ -1032,8 +978,8 @@ int main() {
 			Check(
 				(go_new != 0.0) == expected.go_new_escave &&
 					(inventory != 0.0) == expected.add_inventory &&
-					(free_movement != 0.0) == expected.free_movement &&
-					target_ok == 1.0 && position_ok == 1.0,
+					(free_movement != 0.0) == expected.free_movement && target_ok == 1.0 &&
+					position_ok == 1.0,
 				"tabutask activation shadow " + call
 			);
 		}
@@ -1042,15 +988,12 @@ int main() {
 	for (int is_task = 0; is_task < 2; ++is_task) {
 		for (int high = 0; high < 2; ++high) {
 			for (int status = 0; status < 2; ++status) {
-				const core::TabutaskItemScan expected = core::PlanTabutaskItemScan(
-					is_task != 0,
-					high != 0,
-					status != 0
-				);
+				const core::TabutaskItemScan expected =
+					core::PlanTabutaskItemScan(is_task != 0, high != 0, status != 0);
 				const std::string call = "quest_tabutask_item(" +
-					std::string(is_task ? "true" : "false") + ", " +
-					std::string(high ? "true" : "false") + ", " +
-					std::string(status ? "true" : "false") + ")";
+										 std::string(is_task ? "true" : "false") + ", " +
+										 std::string(high ? "true" : "false") + ", " +
+										 std::string(status ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "quest tabutask item", &error)) {
 					continue;
 				}
@@ -1061,8 +1004,7 @@ int main() {
 					continue;
 				}
 				Check(
-					(activate != 0.0) == expected.activate &&
-						(pending != 0.0) == expected.pending,
+					(activate != 0.0) == expected.activate && (pending != 0.0) == expected.pending,
 					"tabutask item shadow " + call
 				);
 			}
@@ -1085,24 +1027,16 @@ int main() {
 			for (int count : {0, 2, 5}) {
 				for (int atype : {0, 1}) {
 					for (int good : {0, 1}) {
-						const bool expected = core::TabutaskCashEligible(
-							id,
-							task_id,
-							count,
-							atype,
-							good
-						);
-						const std::string call = "quest_cash(" + std::to_string(id) +
-							", " + std::to_string(task_id) + ", " +
-							std::to_string(count) + ", " + std::to_string(atype) + ", " +
+						const bool expected =
+							core::TabutaskCashEligible(id, task_id, count, atype, good);
+						const std::string call =
+							"quest_cash(" + std::to_string(id) + ", " + std::to_string(task_id) +
+							", " + std::to_string(count) + ", " + std::to_string(atype) + ", " +
 							std::to_string(good) + ")";
 						if (engine.LoadString(call, "quest cash", &error)) {
 							double actual = 0;
 							if (Eval(engine, "quest_flag", &actual, &error)) {
-								Check(
-									(actual != 0.0) == expected,
-									"tabutask cash shadow " + call
-								);
+								Check((actual != 0.0) == expected, "tabutask cash shadow " + call);
 							}
 						}
 					}
@@ -1114,8 +1048,8 @@ int main() {
 	for (int item : {-1, 0, 5}) {
 		for (int goods : {-1, 0, 5}) {
 			const bool expected = core::RaceEndClearsStartItem(item, goods);
-			const std::string call = "quest_clear_start(" + std::to_string(item) +
-				", " + std::to_string(goods) + ")";
+			const std::string call =
+				"quest_clear_start(" + std::to_string(item) + ", " + std::to_string(goods) + ")";
 			if (engine.LoadString(call, "quest clear start", &error)) {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
@@ -1128,8 +1062,8 @@ int main() {
 	for (int treasure : {-1, 0, 5}) {
 		for (int escave : {-1, 0, 5}) {
 			const bool expected = core::ArrestTreasureToShop(treasure, escave);
-			const std::string call = "quest_arrest_treasure(" +
-				std::to_string(treasure) + ", " + std::to_string(escave) + ")";
+			const std::string call = "quest_arrest_treasure(" + std::to_string(treasure) + ", " +
+									 std::to_string(escave) + ")";
 			if (engine.LoadString(call, "quest arrest treasure", &error)) {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
@@ -1140,22 +1074,17 @@ int main() {
 	}
 
 	for (int rubox = 0; rubox < 2; ++rubox) {
-		const core::TreasureImportItemAction expected =
-			core::PlanTreasureImportItem(rubox != 0);
+		const core::TreasureImportItemAction expected = core::PlanTreasureImportItem(rubox != 0);
 		const std::string call =
 			"quest_treasure_item(" + std::string(rubox ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "quest treasure item", &error)) {
 			continue;
 		}
 		const char *expected_name =
-			expected == core::TreasureImportItemAction::RemoveRubox
-			? "remove_rubox"
-			: "keep";
+			expected == core::TreasureImportItemAction::RemoveRubox ? "remove_rubox" : "keep";
 		Check(
 			NumberIs(
-				engine,
-				"(quest_action == '" + std::string(expected_name) + "' and 1 or 0)",
-				1.0
+				engine, "(quest_action == '" + std::string(expected_name) + "' and 1 or 0)", 1.0
 			),
 			"treasure import item shadow " + call
 		);
@@ -1165,15 +1094,11 @@ int main() {
 		for (int has_item = 0; has_item < 2; ++has_item) {
 			for (int stolen = 0; stolen < 2; ++stolen) {
 				const core::TreasureImportFinalizePlan expected =
-					core::PlanTreasureImportFinalize(
-						has_treasure != 0,
-						has_item != 0,
-						stolen != 0
-					);
+					core::PlanTreasureImportFinalize(has_treasure != 0, has_item != 0, stolen != 0);
 				const std::string call = "quest_treasure_finalize(" +
-					std::string(has_treasure ? "true" : "false") + ", " +
-					std::string(has_item ? "true" : "false") + ", " +
-					std::string(stolen ? "true" : "false") + ")";
+										 std::string(has_treasure ? "true" : "false") + ", " +
+										 std::string(has_item ? "true" : "false") + ", " +
+										 std::string(stolen ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "quest treasure finalize", &error)) {
 					continue;
 				}
@@ -1199,18 +1124,13 @@ int main() {
 		for (int get_eleech = 0; get_eleech < 2; ++get_eleech) {
 			for (int eleech = 0; eleech < 2; ++eleech) {
 				for (int luck : {0, 5, 15}) {
-					const core::RaceEndPenaltyPlan expected =
-						core::PlanRaceEndPenalty(
-							destroyed != 0,
-							get_eleech != 0,
-							eleech != 0,
-							luck
-						);
-					const std::string call = "quest_race_penalty(" +
-						std::string(destroyed ? "true" : "false") + ", " +
+					const core::RaceEndPenaltyPlan expected = core::PlanRaceEndPenalty(
+						destroyed != 0, get_eleech != 0, eleech != 0, luck
+					);
+					const std::string call =
+						"quest_race_penalty(" + std::string(destroyed ? "true" : "false") + ", " +
 						std::string(get_eleech ? "true" : "false") + ", " +
-						std::string(eleech ? "true" : "false") + ", " +
-						std::to_string(luck) + ")";
+						std::string(eleech ? "true" : "false") + ", " + std::to_string(luck) + ")";
 					if (!engine.LoadString(call, "quest race penalty", &error)) {
 						continue;
 					}
@@ -1231,8 +1151,7 @@ int main() {
 						continue;
 					}
 					Check(
-						(apply != 0.0) == expected.apply &&
-							actual_luck == expected.luck &&
+						(apply != 0.0) == expected.apply && actual_luck == expected.luck &&
 							message == expected.luck_message &&
 							(all != 0.0) == expected.count_all &&
 							(sucks != 0.0) == expected.count_sucks &&
@@ -1257,16 +1176,11 @@ int main() {
 			for (int task : {1, 5}) {
 				for (int high : {1, 5}) {
 					const core::PassengerBountyPlan expected =
-						core::PlanPassengerBounty(
-							core_bounties[k],
-							abort != 0,
-							task,
-							high
-						);
-					const std::string call = "quest_bounty('" +
-						std::string(bounty_kinds[k]) + "', " +
-						std::string(abort ? "true" : "false") + ", " +
-						std::to_string(task) + ", " + std::to_string(high) + ")";
+						core::PlanPassengerBounty(core_bounties[k], abort != 0, task, high);
+					const std::string call = "quest_bounty('" + std::string(bounty_kinds[k]) +
+											 "', " + std::string(abort ? "true" : "false") + ", " +
+											 std::to_string(task) + ", " + std::to_string(high) +
+											 ")";
 					if (!engine.LoadString(call, "quest bounty", &error)) {
 						continue;
 					}
@@ -1277,8 +1191,7 @@ int main() {
 						continue;
 					}
 					Check(
-						(delivered != 0.0) == expected.delivered &&
-							credits == expected.credits,
+						(delivered != 0.0) == expected.delivered && credits == expected.credits,
 						"passenger bounty shadow " + call
 					);
 				}
@@ -1290,23 +1203,16 @@ int main() {
 		for (int game : {-1, 0, 1}) {
 			for (int pipetka = 0; pipetka < 2; ++pipetka) {
 				for (int kernoboo = 0; kernoboo < 2; ++kernoboo) {
-					const bool expected = core::ShouldApplyHarvestFinish(
-						result,
-						game,
-						pipetka != 0,
-						kernoboo != 0
-					);
-					const std::string call = "quest_harvest_finish(" +
-						std::to_string(result) + ", " + std::to_string(game) + ", " +
-						std::string(pipetka ? "true" : "false") + ", " +
-						std::string(kernoboo ? "true" : "false") + ")";
+					const bool expected =
+						core::ShouldApplyHarvestFinish(result, game, pipetka != 0, kernoboo != 0);
+					const std::string call = "quest_harvest_finish(" + std::to_string(result) +
+											 ", " + std::to_string(game) + ", " +
+											 std::string(pipetka ? "true" : "false") + ", " +
+											 std::string(kernoboo ? "true" : "false") + ")";
 					if (engine.LoadString(call, "quest harvest finish", &error)) {
 						double actual = 0;
 						if (Eval(engine, "quest_flag", &actual, &error)) {
-							Check(
-								(actual != 0.0) == expected,
-								"harvest finish shadow " + call
-							);
+							Check((actual != 0.0) == expected, "harvest finish shadow " + call);
 						}
 					}
 				}
@@ -1316,17 +1222,13 @@ int main() {
 
 	for (int object_type : {-1, 0, 5}) {
 		for (int fly_type : {-1, 0, 5}) {
-			const bool expected =
-				core::HarvestEndRemovesFlyFarmer(object_type, fly_type);
-			const std::string call = "quest_harvest_flyfarmer(" +
-				std::to_string(object_type) + ", " + std::to_string(fly_type) + ")";
+			const bool expected = core::HarvestEndRemovesFlyFarmer(object_type, fly_type);
+			const std::string call = "quest_harvest_flyfarmer(" + std::to_string(object_type) +
+									 ", " + std::to_string(fly_type) + ")";
 			if (engine.LoadString(call, "quest harvest flyfarmer", &error)) {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
-					Check(
-						(actual != 0.0) == expected,
-						"harvest fly farmer shadow " + call
-					);
+					Check((actual != 0.0) == expected, "harvest fly farmer shadow " + call);
 				}
 			}
 		}
@@ -1334,18 +1236,13 @@ int main() {
 
 	for (int ai_action : {-1, 0, 5}) {
 		for (int farmer_action : {-1, 0, 5}) {
-			const bool expected =
-				core::HarvestEndResetsFarmer(ai_action, farmer_action);
-			const std::string call = "quest_harvest_farmer(" +
-				std::to_string(ai_action) + ", " +
-				std::to_string(farmer_action) + ")";
+			const bool expected = core::HarvestEndResetsFarmer(ai_action, farmer_action);
+			const std::string call = "quest_harvest_farmer(" + std::to_string(ai_action) + ", " +
+									 std::to_string(farmer_action) + ")";
 			if (engine.LoadString(call, "quest harvest farmer", &error)) {
 				double actual = 0;
 				if (Eval(engine, "quest_flag", &actual, &error)) {
-					Check(
-						(actual != 0.0) == expected,
-						"harvest farmer reset shadow " + call
-					);
+					Check((actual != 0.0) == expected, "harvest farmer reset shadow " + call);
 				}
 			}
 		}

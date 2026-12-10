@@ -9,13 +9,8 @@ int CyclicDelayTicks(int legacy_delay, double time_coefficient) {
 	return ticks > 0 ? ticks : 1;
 }
 
-CyclicTransition TickCyclic(
-	int mode,
-	int time,
-	int deactive_time,
-	int active_time,
-	double time_coefficient
-) {
+CyclicTransition
+TickCyclic(int mode, int time, int deactive_time, int active_time, double time_coefficient) {
 	CyclicTransition result;
 	result.mode = mode;
 	result.time = time;
@@ -69,12 +64,7 @@ ElevatorAction TickElevator(
 	return door_has_touch ? ElevatorAction::Lock : ElevatorAction::None;
 }
 
-ElevatorAction TickEscave(
-	bool use_flag,
-	bool door_processing,
-	int door_mode,
-	bool last_open
-) {
+ElevatorAction TickEscave(bool use_flag, bool door_processing, int door_mode, bool last_open) {
 	if (use_flag) {
 		if (door_mode == kDoorModeWait && !door_processing && !last_open) {
 			return ElevatorAction::Release;
@@ -96,13 +86,8 @@ bool TiristorCanOpen(int mode, int lock_flags, int touch_count) {
 	return touch_count != 0 && DoorCanOpen(mode, lock_flags);
 }
 
-TiristorTransition TickTiristor(
-	bool frozen,
-	bool go_finish,
-	int mode,
-	int lock_flags,
-	int touch_count
-) {
+TiristorTransition
+TickTiristor(bool frozen, bool go_finish, int mode, int lock_flags, int touch_count) {
 	TiristorTransition result;
 	result.mode = mode;
 	if (frozen) {
@@ -226,12 +211,7 @@ ImpulseTransition TickImpulseEscave(
 	return result;
 }
 
-ImpulseTransition TickImpulseSpot(
-	bool frozen,
-	int use_flag,
-	bool door_processing,
-	int door_mode
-) {
+ImpulseTransition TickImpulseSpot(bool frozen, int use_flag, bool door_processing, int door_mode) {
 	ImpulseTransition result;
 	result.use_flag = use_flag;
 	if (frozen) {
@@ -333,24 +313,17 @@ SensorRandomizeAction PlanSensorRandomize(int roll6) {
 	}
 }
 
-SensorLuckOutcome PlanSensorLuck(
-	bool tiristor,
-	int luck,
-	int roll,
-	int ai_cut_luck,
-	bool door_open
-) {
+SensorLuckOutcome
+PlanSensorLuck(bool tiristor, int luck, int roll, int ai_cut_luck, bool door_open) {
 	if (luck > 0) {
 		if (roll <= ai_cut_luck) {
-			return tiristor ? SensorLuckOutcome::OpenTiristor
-							: SensorLuckOutcome::ToggleDoor;
+			return tiristor ? SensorLuckOutcome::OpenTiristor : SensorLuckOutcome::ToggleDoor;
 		}
 		return SensorLuckOutcome::DisableSensors;
 	}
 	if (luck >= -ai_cut_luck) {
 		if (tiristor) {
-			return door_open ? SensorLuckOutcome::None
-							 : SensorLuckOutcome::OpenTiristor;
+			return door_open ? SensorLuckOutcome::None : SensorLuckOutcome::OpenTiristor;
 		}
 		return SensorLuckOutcome::ToggleDoor;
 	}

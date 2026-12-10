@@ -62,20 +62,15 @@ int main() {
 		for (bool is_ammo : booleans) {
 			for (bool is_weapon : booleans) {
 				for (int base_count = -2; base_count <= 24; ++base_count) {
-					const std::string expression =
-						"vangers.universe.world_items.resolve_count(" +
-						Boolean(is_treasure) + ", " + Boolean(is_ammo) + ", " +
-						Boolean(is_weapon) + ", " + Integer(base_count) + ")";
+					const std::string expression = "vangers.universe.world_items.resolve_count(" +
+												   Boolean(is_treasure) + ", " + Boolean(is_ammo) +
+												   ", " + Boolean(is_weapon) + ", " +
+												   Integer(base_count) + ")";
 					Check(
 						NumberIs(
 							engine,
 							expression,
-							core::ResolveWorldItemCount(
-								is_treasure,
-								is_ammo,
-								is_weapon,
-								base_count
-							)
+							core::ResolveWorldItemCount(is_treasure, is_ammo, is_weapon, base_count)
 						),
 						"world item count shadow " + expression
 					);
@@ -86,15 +81,10 @@ int main() {
 
 	for (int count = -2; count <= 20; ++count) {
 		for (int index = -2; index <= count + 2; ++index) {
-			const std::string expression =
-				"vangers.universe.world_items.at_escave(" + Integer(index) + ", " +
-				Integer(count) + ") and 1 or 0";
+			const std::string expression = "vangers.universe.world_items.at_escave(" +
+										   Integer(index) + ", " + Integer(count) + ") and 1 or 0";
 			Check(
-				NumberIs(
-					engine,
-					expression,
-					core::WorldItemAtEscave(index, count) ? 1 : 0
-				),
+				NumberIs(engine, expression, core::WorldItemAtEscave(index, count) ? 1 : 0),
 				"world item placement shadow " + Integer(index) + "/" + Integer(count)
 			);
 		}

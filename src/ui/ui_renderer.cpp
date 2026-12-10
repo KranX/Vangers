@@ -4,9 +4,13 @@
 
 #include "global.h"
 #include "lang.h"
-#include "xtcore.h"
 #include "xgraph.h"
+#include "xtcore.h"
 
+#include "actint/aci_evnt.h"
+#include "actint/aci_scr.h"
+#include "actint/acsconst.h"
+#include "actint/actint.h"
 #include "iscreen/controls.h"
 #include "iscreen/ext_evnt.h"
 #include "iscreen/ikeys.h"
@@ -14,10 +18,6 @@
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
 #include "iscreen/iworld.h"
-#include "actint/aci_evnt.h"
-#include "actint/aci_scr.h"
-#include "actint/acsconst.h"
-#include "actint/actint.h"
 #include "script/live_session.h"
 #include "settings/text_encoding.h"
 #include "sound/hsound.h"
@@ -140,8 +140,7 @@ std::string LocalizedTextPath(const std::string &path) {
 	if (path.rfind(prefix_text, 0) != 0) {
 		return path;
 	}
-	return prefix_text + (lang() == RUSSIAN ? "rus/" : "eng/") +
-		path.substr(prefix_text.size());
+	return prefix_text + (lang() == RUSSIAN ? "rus/" : "eng/") + path.substr(prefix_text.size());
 }
 
 int LegacyAlignX(const std::string &align) {
@@ -158,15 +157,13 @@ int LegacyAlignX(const std::string &align) {
 // labels/panels/text blocks have no events, so they must not block the
 // selectable row underneath them.
 bool IsAcsWidget(const script::UiWidgetModel &widget) {
-	return widget.kind == "acs_input" || widget.kind == "acs_scroller" ||
-		widget.kind == "acs_base";
+	return widget.kind == "acs_input" || widget.kind == "acs_scroller" || widget.kind == "acs_base";
 }
 
 bool IsInteractiveWidget(const script::UiWidgetModel &widget) {
-	return widget.kind == "button" || widget.kind == "list" ||
-		widget.kind == "slider" || widget.kind == "key" ||
-		widget.kind == "image" || widget.kind == "input" ||
-		IsAcsWidget(widget);
+	return widget.kind == "button" || widget.kind == "list" || widget.kind == "slider" ||
+		   widget.kind == "key" || widget.kind == "image" || widget.kind == "input" ||
+		   IsAcsWidget(widget);
 }
 
 // The main-menu bugs are global legacy objects. Only these decorative objects
@@ -190,13 +187,7 @@ bool DecorativeObjectAt(iScreenDispatcher *dispatcher, int x, int y) {
 // height, not the nominal layout box. Expand small boxes to the measured text
 // so hover/click work over the whole word (and keep wider layout boxes, which
 // the option pages use as comfortable targets).
-bool TextWidgetRect(
-	const script::UiWidgetModel &widget,
-	int *x,
-	int *y,
-	int *w,
-	int *h
-) {
+bool TextWidgetRect(const script::UiWidgetModel &widget, int *x, int *y, int *w, int *h) {
 	if (widget.kind != "button" && widget.kind != "key" && widget.kind != "label") {
 		return false;
 	}
@@ -207,9 +198,7 @@ bool TextWidgetRect(
 	const int space = widget.space >= 0 ? widget.space : 5;
 	const auto measure = [font, space](const std::string &text) {
 		return iStrLen(
-			reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())),
-			font,
-			space
+			reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())), font, space
 		);
 	};
 	int span = std::max(widget.w, measure(widget.label));
@@ -372,19 +361,12 @@ void PutSmoothTerrainStr(
 		return;
 	}
 	HFont *font_data = HFntTable[font];
-	const int width = std::max(1, iStrLen(
-		reinterpret_cast<unsigned char *>(
-			const_cast<char *>(text.c_str())
-		),
-		font,
-		space
-	));
+	const int width = std::max(
+		1, iStrLen(reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())), font, space)
+	);
 	const int height = std::max(1, static_cast<int>(font_data->SizeY));
 	const int size = width * height;
-	std::vector<unsigned char> buffer(
-		static_cast<std::size_t>(size),
-		HFONT_NULL_LEVEL
-	);
+	std::vector<unsigned char> buffer(static_cast<std::size_t>(size), HFONT_NULL_LEVEL);
 	std::vector<unsigned char> scaled(static_cast<std::size_t>(size));
 	std::vector<unsigned char> blurred(static_cast<std::size_t>(size));
 	iPutStr2buf(
@@ -411,9 +393,8 @@ void PutSmoothTerrainStr(
 				continue;
 			}
 			const int xx = iXCYCL(x + column);
-			const int value = static_cast<int>(
-				blurred[static_cast<std::size_t>(index)]
-			) - HFONT_NULL_LEVEL + level;
+			const int value = static_cast<int>(blurred[static_cast<std::size_t>(index)]) -
+							  HFONT_NULL_LEVEL + level;
 			lines[yy][xx] = static_cast<unsigned char>(std::max(0, value));
 			SET_TERRAIN(lines[yy][xx + H_SIZE], terrain << TERRAIN_OFFSET);
 		}
@@ -516,10 +497,7 @@ bool LayoutUiRenderer::StartEscave(std::string_view screen_name, std::string *er
 	return true;
 }
 
-bool LayoutUiRenderer::StartResults(
-	std::string_view screen_name,
-	std::string *error
-) {
+bool LayoutUiRenderer::StartResults(std::string_view screen_name, std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
 	if (session == nullptr) {
@@ -586,8 +564,8 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 	LoadDynamicLabels();
 
 	const int pause_screen_id = acsScrD->curScrID != 0
-		? acsScrD->curScrID
-		: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+									? acsScrD->curScrID
+									: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
 	const char *layout_name = pause_screen_id == 1 ? "pause_game" : "pause";
 	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
 		engine_ = nullptr;
@@ -601,14 +579,13 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 	}
 	// The in-game 640x480 pause is centered in the window by the legacy ACS
 	// path. Reproduce that offset for both the resources and the objects.
-	if (pause_screen_id == 1 && aScrDisp != nullptr &&
-		(aScrDisp->flags & AS_ISCREEN) == 0) {
+	if (pause_screen_id == 1 && aScrDisp != nullptr && (aScrDisp->flags & AS_ISCREEN) == 0) {
 		const int dx = (XGR_MAXX - 640) / 2;
 		const int dy = (XGR_MAXY - 480) / 2;
 		pause_screen_->ChangeCoords(dx, dy);
 		for (auto *object = static_cast<aciScreenObject *>(pause_screen_->objList->fPtr);
-			 object != nullptr;
-			 object = static_cast<aciScreenObject *>(object->next)) {
+			object != nullptr;
+			object = static_cast<aciScreenObject *>(object->next)) {
 			object->PosX += dx;
 			object->PosY += dy;
 		}
@@ -639,9 +616,7 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 		}
 		aciScreenObject *object = pause_screen_->GetObject(widget.acs_id);
 		if (object == nullptr) {
-			return fail(
-				"pause ACS object not found: " + std::to_string(widget.acs_id)
-			);
+			return fail("pause ACS object not found: " + std::to_string(widget.acs_id));
 		}
 		widget.x = object->PosX;
 		widget.y = object->PosY;
@@ -691,11 +666,10 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 	LoadDynamicLabels();
 
 	const int save_screen_id = acsScrD->curScrID != 0
-		? acsScrD->curScrID
-		: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
-	const char *layout_name = save_screen_id == 4
-		? "save_scr01"
-		: (save_screen_id == 5 ? "save_scr02" : "save");
+								   ? acsScrD->curScrID
+								   : (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+	const char *layout_name =
+		save_screen_id == 4 ? "save_scr01" : (save_screen_id == 5 ? "save_scr02" : "save");
 	if (!script::StartUiScreen(*engine_, layout_name, &screen_, error)) {
 		engine_ = nullptr;
 		return false;
@@ -710,8 +684,8 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 		const int dy = (XGR_MAXY - 480) / 2;
 		save_screen_->ChangeCoords(dx, dy);
 		for (auto *object = static_cast<aciScreenObject *>(save_screen_->objList->fPtr);
-			 object != nullptr;
-			 object = static_cast<aciScreenObject *>(object->next)) {
+			object != nullptr;
+			object = static_cast<aciScreenObject *>(object->next)) {
 			object->PosX += dx;
 			object->PosY += dy;
 		}
@@ -746,8 +720,8 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 	// Resolve -1 frame limits now that the built screen is the current one:
 	// aciScreenObject::prepare asks the dispatcher for the resource.
 	for (auto *object = static_cast<aciScreenObject *>(save_screen_->objList->fPtr);
-		 object != nullptr;
-		 object = static_cast<aciScreenObject *>(object->next)) {
+		object != nullptr;
+		object = static_cast<aciScreenObject *>(object->next)) {
 		object->init();
 		object->prepare();
 	}
@@ -787,9 +761,7 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 	return true;
 }
 
-namespace {
-
-} // namespace
+namespace {} // namespace
 
 bool LayoutUiRenderer::StartInventory(std::string *error) {
 	Stop();
@@ -823,14 +795,12 @@ bool LayoutUiRenderer::StartInventory(std::string *error) {
 }
 
 bool LayoutUiRenderer::HandleInventoryClick(int x, int y) {
-	for (auto widget = screen_.widgets.rbegin();
-		 widget != screen_.widgets.rend();
-		 ++widget) {
+	for (auto widget = screen_.widgets.rbegin(); widget != screen_.widgets.rend(); ++widget) {
 		if (widget->kind != "panel" || widget->action.empty()) {
 			continue;
 		}
-		if (x < widget->x || y < widget->y ||
-			x >= widget->x + widget->w || y >= widget->y + widget->h) {
+		if (x < widget->x || y < widget->y || x >= widget->x + widget->w ||
+			y >= widget->y + widget->h) {
 			continue;
 		}
 		// The layout validates the named action; KeyQuant still runs the
@@ -845,8 +815,7 @@ void LayoutUiRenderer::QuantInventory() {
 	if (!inventory_mode_ || aScrDisp == nullptr) {
 		return;
 	}
-	if (aScrDisp->curMode != AS_INV_MODE ||
-		(aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (aScrDisp->curMode != AS_INV_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
 		Stop();
 		return;
 	}
@@ -928,8 +897,8 @@ bool LayoutUiRenderer::StartShopActInt(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 ||
-		iScrDisp->curScr == nullptr || iScrDisp->curScr->ScreenOffs != 800) {
+	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 || iScrDisp->curScr == nullptr ||
+		iScrDisp->curScr->ScreenOffs != 800) {
 		if (error != nullptr) {
 			*error = "ActInt shop overlay is not ready";
 		}
@@ -946,8 +915,7 @@ void LayoutUiRenderer::QuantShopActInt() {
 	if (!shop_actint_mode_ || aScrDisp == nullptr || iScrDisp == nullptr) {
 		return;
 	}
-	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 ||
-		iScrDisp->curScr == nullptr ||
+	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 || iScrDisp->curScr == nullptr ||
 		iScrDisp->curScr->ScreenOffs != 800) {
 		Stop();
 	}
@@ -989,8 +957,7 @@ void LayoutUiRenderer::QuantDialogActInt() {
 	if (!dialog_actint_mode_ || aScrDisp == nullptr) {
 		return;
 	}
-	if (aScrDisp->qMenu == nullptr ||
-		(aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0) {
+	if (aScrDisp->qMenu == nullptr || (aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0) {
 		Stop();
 	}
 }
@@ -1053,8 +1020,7 @@ bool LayoutUiRenderer::StartHud(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (aScrDisp->curMode != AS_INFO_MODE ||
-		(aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (aScrDisp->curMode != AS_INFO_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
 		if (error != nullptr) {
 			*error = "ActInt HUD mode is not active";
 		}
@@ -1071,8 +1037,7 @@ void LayoutUiRenderer::QuantHud() {
 	if (!hud_mode_ || aScrDisp == nullptr) {
 		return;
 	}
-	if (aScrDisp->curMode != AS_INFO_MODE ||
-		(aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (aScrDisp->curMode != AS_INFO_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
 		Stop();
 	}
 }
@@ -1107,8 +1072,8 @@ void LayoutUiRenderer::DrawPause() {
 		// Build resources capture the freshly drawn background the first time,
 		// exactly like aciScreen::redraw's first-redraw pass.
 		for (auto *resource = static_cast<aciScreenResource *>(pause_screen_->resources->fPtr);
-			 resource != nullptr;
-			 resource = static_cast<aciScreenResource *>(resource->next)) {
+			resource != nullptr;
+			resource = static_cast<aciScreenResource *>(resource->next)) {
 			if ((resource->flags & ACS_BUILD_RESOURCE) != 0) {
 				resource->free();
 				resource->load();
@@ -1151,8 +1116,7 @@ void LayoutUiRenderer::PollPauseInput() {
 
 	if ((flags & aMS_MOVED) != 0) {
 		aScrDisp->flags &= ~aMS_MOVED;
-		if (pause_active_scroller_ != 0 &&
-			(aciMouseFlagL != 0 || aciMouseFlagR != 0)) {
+		if (pause_active_scroller_ != 0 && (aciMouseFlagL != 0 || aciMouseFlagR != 0)) {
 			for (const script::UiWidgetModel &widget : screen_.widgets) {
 				if (widget.acs_id == pause_active_scroller_) {
 					ActivatePauseScroller(widget, x);
@@ -1196,9 +1160,7 @@ void LayoutUiRenderer::HandlePauseKey(int scancode) {
 }
 
 bool LayoutUiRenderer::HandlePauseClick(int x, int y) {
-	for (auto widget = screen_.widgets.rbegin();
-		 widget != screen_.widgets.rend();
-		 ++widget) {
+	for (auto widget = screen_.widgets.rbegin(); widget != screen_.widgets.rend(); ++widget) {
 		if (!IsAcsWidget(*widget)) {
 			continue;
 		}
@@ -1223,10 +1185,7 @@ bool LayoutUiRenderer::HandlePauseClick(int x, int y) {
 	return false;
 }
 
-void LayoutUiRenderer::ActivatePauseScroller(
-	const script::UiWidgetModel &widget,
-	int x
-) {
+void LayoutUiRenderer::ActivatePauseScroller(const script::UiWidgetModel &widget, int x) {
 	const auto object = pause_objects_.find(widget.id);
 	if (object == pause_objects_.end() || object->second == nullptr) {
 		return;
@@ -1282,8 +1241,8 @@ void LayoutUiRenderer::DrawSave() {
 	}
 	if (save_capture_pending_) {
 		for (auto *resource = static_cast<aciScreenResource *>(save_screen_->resources->fPtr);
-			 resource != nullptr;
-			 resource = static_cast<aciScreenResource *>(resource->next)) {
+			resource != nullptr;
+			resource = static_cast<aciScreenResource *>(resource->next)) {
 			if ((resource->flags & ACS_BUILD_RESOURCE) != 0) {
 				resource->free();
 				resource->load();
@@ -1357,9 +1316,7 @@ void LayoutUiRenderer::HandleSaveKey(int scancode) {
 }
 
 bool LayoutUiRenderer::HandleSaveClick(int x, int y) {
-	for (auto widget = screen_.widgets.rbegin();
-		 widget != screen_.widgets.rend();
-		 ++widget) {
+	for (auto widget = screen_.widgets.rbegin(); widget != screen_.widgets.rend(); ++widget) {
 		if (!IsAcsWidget(*widget)) {
 			continue;
 		}
@@ -1454,9 +1411,8 @@ bool LayoutUiRenderer::HydrateEscaveWidgets(std::string *error) {
 		if (widget.legacy_object.empty()) {
 			continue;
 		}
-		auto *object = static_cast<iScreenObject *>(
-			escave_screen_->get_object(widget.legacy_object.c_str())
-		);
+		auto *object =
+			static_cast<iScreenObject *>(escave_screen_->get_object(widget.legacy_object.c_str()));
 		if (object == nullptr) {
 			if (error != nullptr) {
 				*error = "escave object not found: " + widget.legacy_object;
@@ -1621,9 +1577,8 @@ bool LayoutUiRenderer::LoadScreen(std::string_view name, std::string *error) {
 		return false;
 	}
 	script::UiScreenModel screen;
-	const bool loaded = name == "main_menu"
-		? script::StartUiScreen(*engine_, name, &screen, error)
-		: script::LoadUiScreen(*engine_, name, &screen, error);
+	const bool loaded = name == "main_menu" ? script::StartUiScreen(*engine_, name, &screen, error)
+											: script::LoadUiScreen(*engine_, name, &screen, error);
 	if (!loaded) {
 		return false;
 	}
@@ -1721,8 +1676,8 @@ void LayoutUiRenderer::FocusNext(int delta) {
 	}
 	auto current = std::find(focus_order_.begin(), focus_order_.end(), focused_);
 	int index = current == focus_order_.end()
-		? 0
-		: static_cast<int>(std::distance(focus_order_.begin(), current));
+					? 0
+					: static_cast<int>(std::distance(focus_order_.begin(), current));
 	const int count = static_cast<int>(focus_order_.size());
 	index = ((index + delta) % count + count) % count;
 	SetFocus(focus_order_[static_cast<std::size_t>(index)]);
@@ -1914,9 +1869,7 @@ void LayoutUiRenderer::PollInput() {
 		} else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && capturing_) {
 			// The legacy input_string also accepted controller buttons; they
 			// are stored with the same mask as controls.dat.
-			AssignCapturedKey(
-				static_cast<int>(event->gbutton.button) | SDLK_GAMEPAD_BUTTON_MASK
-			);
+			AssignCapturedKey(static_cast<int>(event->gbutton.button) | SDLK_GAMEPAD_BUTTON_MASK);
 		}
 	}
 	if (iScrDisp == nullptr) {
@@ -2074,8 +2027,7 @@ void LayoutUiRenderer::Hover(int x, int y) {
 	if (widget == nullptr) {
 		return;
 	}
-	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
-		focus_order_.end()) {
+	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) != focus_order_.end()) {
 		SetFocus(widget->id);
 	}
 }
@@ -2090,8 +2042,7 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const int logical_y = LogicalY(y);
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (escave_mode_) {
-		if (widget != nullptr && widget->kind == "image" &&
-			!widget->legacy_object.empty()) {
+		if (widget != nullptr && widget->kind == "image" && !widget->legacy_object.empty()) {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
 			iMouseX = logical_x;
 			iMouseY = logical_y;
@@ -2126,8 +2077,7 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	}
 	// The legacy non-selectable pages react to either mouse button: sound and
 	// graphics triggers toggle and scrollers jump to the clicked step.
-	if (widget != nullptr &&
-		(screen_.name == "sound" || screen_.name == "graphics")) {
+	if (widget != nullptr && (screen_.name == "sound" || screen_.name == "graphics")) {
 		if (widget->kind == "slider") {
 			ActivateSlider(*widget, logical_x);
 		} else {
@@ -2140,8 +2090,7 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 		return;
 	}
 	if (widget != nullptr && widget->kind == "button" && !widget->action.empty() &&
-		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
-			focus_order_.end()) {
+		std::find(focus_order_.begin(), focus_order_.end(), widget->id) != focus_order_.end()) {
 		// Legacy right click on a non-selected row rises it for seven frames,
 		// then runs smooth_obj 4 and the eight-frame hide event.
 		const bool already_focused = focused_ == widget->id;
@@ -2166,22 +2115,19 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (widget == nullptr) {
 		return;
 	}
-	if (escave_mode_ && widget->kind == "image" &&
-		!widget->legacy_object.empty()) {
+	if (escave_mode_ && widget->kind == "image" && !widget->legacy_object.empty()) {
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
 		ActivateAction(widget->action, script::UiActionPayload{}, false);
 		iMouseX = logical_x;
 		iMouseY = logical_y;
-		if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
-			iScrDisp->ActiveEv == nullptr) {
+		if (iScrDisp != nullptr && iScrDisp->curScr != nullptr && iScrDisp->ActiveEv == nullptr) {
 			iScrDisp->curScr->CheckScanCode(-1);
 		}
 		return;
 	}
 	const bool was_focused = focused_ == widget->id;
-	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
-		focus_order_.end()) {
+	if (std::find(focus_order_.begin(), focus_order_.end(), widget->id) != focus_order_.end()) {
 		SetFocus(widget->id);
 	}
 	if (widget->kind == "key") {
@@ -2210,8 +2156,7 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 		return;
 	}
 	if (widget->kind == "button" && !widget->action.empty() &&
-		std::find(focus_order_.begin(), focus_order_.end(), widget->id) !=
-			focus_order_.end()) {
+		std::find(focus_order_.begin(), focus_order_.end(), widget->id) != focus_order_.end()) {
 		// A left click on a resting row only selects it (EV_CHANGE_OBJ); the
 		// second click on the selected row runs low_obj and the action.
 		if (!was_focused) {
@@ -2230,10 +2175,8 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 	script::UiActionPayload payload;
 	if (widget.action == "set_volume") {
 		const bool music = widget.id == "music";
-		const int maximum = std::max(
-			1,
-			iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
-		);
+		const int maximum =
+			std::max(1, iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX));
 		const int current = iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
 		const int step = std::max(1, maximum / 4);
 		int next = current + step;
@@ -2256,10 +2199,7 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 	ActivateAction(widget.action, payload);
 }
 
-void LayoutUiRenderer::ActivateSlider(
-	const script::UiWidgetModel &widget,
-	int x
-) {
+void LayoutUiRenderer::ActivateSlider(const script::UiWidgetModel &widget, int x) {
 	const auto slider = sliders_.find(widget.id);
 	if (slider == sliders_.end()) {
 		return;
@@ -2267,8 +2207,7 @@ void LayoutUiRenderer::ActivateSlider(
 	const iScrollerElement &art = slider->second->art;
 	const int step = std::max(1, static_cast<int>(art.bSizeX) + art.space);
 	const int maximum = widget.max_value > 0 ? widget.max_value : art.maxValue;
-	const int value =
-		std::min(maximum, std::max(0, (x - widget.x) / step));
+	const int value = std::min(maximum, std::max(0, (x - widget.x) / step));
 	script::UiActionPayload payload;
 	payload.has_channel = true;
 	payload.channel = widget.id == "music_volume" ? "music" : "sound";
@@ -2380,8 +2319,7 @@ void LayoutUiRenderer::BeginPress(
 
 void LayoutUiRenderer::RefreshKeyLabels() {
 	for (script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.kind != "key" || widget.control <= 0 ||
-			widget.control >= iKEY_MAX_ID) {
+		if (widget.kind != "key" || widget.control <= 0 || widget.control >= iKEY_MAX_ID) {
 			continue;
 		}
 		const int key = iGetControlCode(widget.control, widget.control_slot);
@@ -2417,10 +2355,7 @@ void LayoutUiRenderer::ActivateAction(
 	}
 	if (action == "set_volume") {
 		const bool music = payload.channel == "music";
-		iSetOptionValue(
-			music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR,
-			payload.value
-		);
+		iSetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR, payload.value);
 		iHandleExtEvent(music ? iEXT_UPDATE_MUSIC_VOLUME : iEXT_UPDATE_SOUND_VOLUME);
 		DecorateLabels();
 	} else if (action == "set_fullscreen") {
@@ -2432,8 +2367,7 @@ void LayoutUiRenderer::ActivateAction(
 		iHandleExtEvent(iEXT_UPDATE_TUTORIAL_MODE);
 		DecorateLabels();
 	} else if (action == "cycle_resolution") {
-		const int value =
-			iGetOptionValue(iSCREEN_RESOLUTION) == 0 ? 1 : 0;
+		const int value = iGetOptionValue(iSCREEN_RESOLUTION) == 0 ? 1 : 0;
 		iSetOptionValue(iSCREEN_RESOLUTION, value);
 		iSetResolution(value);
 		DecorateLabels();
@@ -2479,10 +2413,7 @@ void LayoutUiRenderer::ActivateAction(
 		RefreshKeyLabels();
 		DecorateLabels();
 	} else if (action == "toggle_auto_acceleration") {
-		iSetOptionValue(
-			iAUTO_ACCELERATION,
-			iGetOptionValue(iAUTO_ACCELERATION) == 0 ? 1 : 0
-		);
+		iSetOptionValue(iAUTO_ACCELERATION, iGetOptionValue(iAUTO_ACCELERATION) == 0 ? 1 : 0);
 		// The original trigger also refreshed the keep-terrain option state.
 		iHandleExtEvent(iEXT_INIT_KEEP_OPTIONS);
 		DecorateLabels();
@@ -2555,8 +2486,7 @@ void LayoutUiRenderer::LoadSliders() {
 		scroller.scale_delta = 0;
 		scroller.maxValue = widget.max_value > 0 ? widget.max_value : 26;
 		const bool music = widget.id == "music_volume";
-		const int current =
-			iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+		const int current = iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
 		scroller.Value = std::min(scroller.maxValue, std::max(0, current));
 		scroller.prevValue = scroller.Value;
 		scroller.init_name("resource/iscreen/bitmap/snd_shp.bmp");
@@ -2704,10 +2634,7 @@ void LayoutUiRenderer::DrawLegacyText() {
 	}
 }
 
-void LayoutUiRenderer::StartLegacyAnimation(
-	const script::UiWidgetModel &widget,
-	bool smooth_only
-) {
+void LayoutUiRenderer::StartLegacyAnimation(const script::UiWidgetModel &widget, bool smooth_only) {
 	for (auto &state : legacy_widgets_) {
 		if (state->id != widget.id || state->text || state->object == nullptr) {
 			continue;
@@ -2742,11 +2669,7 @@ void LayoutUiRenderer::ActivateImage(std::string_view id) {
 	}
 }
 
-bool LayoutUiRenderer::LoadTextReader(
-	LegacyWidgetState &state,
-	int text_index,
-	int page
-) {
+bool LayoutUiRenderer::LoadTextReader(LegacyWidgetState &state, int text_index, int page) {
 	if (text_index < 0 || text_index >= static_cast<int>(state.files.size())) {
 		return false;
 	}
@@ -2759,8 +2682,7 @@ bool LayoutUiRenderer::LoadTextReader(
 	state.lines = std::move(lines);
 	state.text_index = text_index;
 	const int pages = std::max(
-		1,
-		(static_cast<int>(state.lines.size()) + state.page_lines - 1) / state.page_lines
+		1, (static_cast<int>(state.lines.size()) + state.page_lines - 1) / state.page_lines
 	);
 	if (page < 0) {
 		page = pages - 1;
@@ -2813,9 +2735,7 @@ bool LayoutUiRenderer::AdvanceTextReader(int delta) {
 			continue;
 		}
 		const int pages = std::max(
-			1,
-			(static_cast<int>(state->lines.size()) + state->page_lines - 1) /
-				state->page_lines
+			1, (static_cast<int>(state->lines.size()) + state->page_lines - 1) / state->page_lines
 		);
 		if (delta > 0) {
 			if (state->page + 1 < pages) {
@@ -2909,8 +2829,7 @@ void LayoutUiRenderer::RefreshSlots() {
 		}
 		const int name_length = header & 0xFF;
 		const int time_length = (header >> 16) & 0xFF;
-		if (name_length <= 0 || name_length > 255 || time_length < 0 ||
-			time_length > 255) {
+		if (name_length <= 0 || name_length > 255 || time_length < 0 || time_length > 255) {
 			continue;
 		}
 		std::string name(static_cast<std::size_t>(name_length), '\0');
@@ -2955,8 +2874,7 @@ void LayoutUiRenderer::DecorateLabels() {
 				option = iBACK_SOUND;
 			}
 			if (option >= 0) {
-				widget.label =
-					iGetOptionValue(option) == 0 ? on_label_ : off_label_;
+				widget.label = iGetOptionValue(option) == 0 ? on_label_ : off_label_;
 			}
 		}
 		return;
@@ -2968,14 +2886,10 @@ void LayoutUiRenderer::DecorateLabels() {
 			}
 			if (widget.id == "music" || widget.id == "sound") {
 				const bool music = widget.id == "music";
-				const int maximum = std::max(
-					1,
-					iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX)
-				);
-				const int current =
-					iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
-				const int percent =
-					std::min(100, std::max(0, current * 100 / maximum));
+				const int maximum =
+					std::max(1, iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX));
+				const int current = iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
+				const int percent = std::min(100, std::max(0, current * 100 / maximum));
 				widget.label += ": " + std::to_string(percent) + "%";
 			} else if (widget.id == "fullscreen") {
 				widget.label += iGetOptionValue(iFULLSCREEN) != 0 ? ": On" : ": Off";
@@ -2986,9 +2900,8 @@ void LayoutUiRenderer::DecorateLabels() {
 	if (IsControlsPage()) {
 		for (script::UiWidgetModel &widget : screen_.widgets) {
 			if (widget.id == "auto_acceleration") {
-				widget.label = iGetOptionValue(iAUTO_ACCELERATION) != 0
-					? controls_on_label_
-					: controls_off_label_;
+				widget.label = iGetOptionValue(iAUTO_ACCELERATION) != 0 ? controls_on_label_
+																		: controls_off_label_;
 			}
 		}
 		return;
@@ -2998,12 +2911,9 @@ void LayoutUiRenderer::DecorateLabels() {
 			if (widget.id == "tutorial") {
 				widget.label = iGetOptionValue(iTUTORIAL_ON) != 0 ? on_label_ : off_label_;
 			} else if (widget.id == "resolution") {
-				widget.label = iGetOptionValue(iSCREEN_RESOLUTION) != 0
-					? "1280x720"
-					: "800x600";
+				widget.label = iGetOptionValue(iSCREEN_RESOLUTION) != 0 ? "1280x720" : "800x600";
 			} else if (widget.id == "fps") {
-				widget.label =
-					iGetOptionValue(iFPS_60) != 0 ? "60" : "20";
+				widget.label = iGetOptionValue(iFPS_60) != 0 ? "60" : "20";
 			} else if (widget.id == "deform") {
 				widget.label = iGetOptionValue(iDESTR_MODE) != 0 ? on_label_ : off_label_;
 			} else if (widget.id == "keep") {
@@ -3146,8 +3056,7 @@ void LayoutUiRenderer::Render() {
 			continue;
 		}
 		std::string label = widget.label;
-		if (capturing_ && capture_id_ == widget.id &&
-			((capture_frame_ / 8) & 1) == 0) {
+		if (capturing_ && capture_id_ == widget.id && ((capture_frame_ / 8) & 1) == 0) {
 			// The legacy input_string shows the old key name with a blinking
 			// underscore until the next key arrives.
 			label += "_";
@@ -3182,11 +3091,7 @@ void LayoutUiRenderer::Render() {
 		}
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int text_width = iStrLen(
-			reinterpret_cast<unsigned char *>(
-				const_cast<char *>(label.c_str())
-			),
-			font,
-			space
+			reinterpret_cast<unsigned char *>(const_cast<char *>(label.c_str())), font, space
 		);
 		int text_x = x + widget.align_offs;
 		if (widget.align == "center") {
@@ -3198,9 +3103,7 @@ void LayoutUiRenderer::Render() {
 			// The original trigger object is as wide as its widest state and
 			// centers the active state inside it.
 			const int alt_width = iStrLen(
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(widget.alt_label.c_str())
-				),
+				reinterpret_cast<unsigned char *>(const_cast<char *>(widget.alt_label.c_str())),
 				font,
 				space
 			);
@@ -3210,25 +3113,13 @@ void LayoutUiRenderer::Render() {
 		}
 		if (terrain >= 0) {
 			if (smooth > 0) {
-				PutSmoothTerrainStr(
-					text_x,
-					y,
-					font,
-					label,
-					scale,
-					space,
-					level,
-					terrain,
-					smooth
-				);
+				PutSmoothTerrainStr(text_x, y, font, label, scale, space, level, terrain, smooth);
 			} else {
 				i_terrPutStr(
 					text_x,
 					y,
 					font,
-					reinterpret_cast<unsigned char *>(
-						const_cast<char *>(label.c_str())
-					),
+					reinterpret_cast<unsigned char *>(const_cast<char *>(label.c_str())),
 					0,
 					scale,
 					space,
@@ -3242,9 +3133,7 @@ void LayoutUiRenderer::Render() {
 				text_x,
 				y,
 				font,
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(label.c_str())
-				),
+				reinterpret_cast<unsigned char *>(const_cast<char *>(label.c_str())),
 				0,
 				scale,
 				space,
@@ -3310,22 +3199,14 @@ void LayoutUiRenderer::RenderEscave() {
 	DrawLegacyText();
 }
 
-void LayoutUiRenderer::RenderList(
-	const script::UiWidgetModel &widget,
-	int x,
-	int y,
-	int w,
-	int h
-) {
+void LayoutUiRenderer::RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h) {
 	if (widget.id != "slots") {
 		if (!widget.label.empty()) {
 			iPutStr(
 				x,
 				y,
 				widget.font >= 0 ? widget.font : 1,
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(widget.label.c_str())
-				),
+				reinterpret_cast<unsigned char *>(const_cast<char *>(widget.label.c_str())),
 				0,
 				widget.scale > 0 ? widget.scale : 256,
 				widget.space >= 0 ? widget.space : 5,
@@ -3336,9 +3217,8 @@ void LayoutUiRenderer::RenderList(
 		return;
 	}
 	const int rows = static_cast<int>(slots_.size());
-	const int row_height = widget.row_height > 0
-		? ScaleY(widget.row_height)
-		: h / std::max(1, rows);
+	const int row_height =
+		widget.row_height > 0 ? ScaleY(widget.row_height) : h / std::max(1, rows);
 	const int font = widget.font >= 0 ? widget.font : 1;
 	const int space = widget.space >= 0 ? widget.space : 5;
 	const int level = widget.level >= 0 ? widget.level : 150;
@@ -3348,16 +3228,13 @@ void LayoutUiRenderer::RenderList(
 		const int row_y = y + row * row_height;
 		const bool selected = row == list_index_;
 		const UiSaveSlot &slot = slots_[static_cast<std::size_t>(row)];
-		const int scale =
-			selected ? 288 : (widget.scale > 0 ? widget.scale : 256);
+		const int scale = selected ? 288 : (widget.scale > 0 ? widget.scale : 256);
 		// The legacy Loading screen has two independently centred columns:
 		// the save name (or EMPTY SLOT) at -190 and its time at +180.
 		const std::string left = slot.present ? slot.label : empty_slot_label_;
 		const std::string right = slot.present ? slot.time : std::string();
 		const int left_width = iStrLen(
-			reinterpret_cast<unsigned char *>(const_cast<char *>(left.c_str())),
-			font,
-			space
+			reinterpret_cast<unsigned char *>(const_cast<char *>(left.c_str())), font, space
 		);
 		i_terrPutStr(
 			center_x + widget.align_offs - left_width / 2,
@@ -3373,19 +3250,13 @@ void LayoutUiRenderer::RenderList(
 		);
 		if (!right.empty()) {
 			const int right_width = iStrLen(
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(right.c_str())
-				),
-				font,
-				space
+				reinterpret_cast<unsigned char *>(const_cast<char *>(right.c_str())), font, space
 			);
 			i_terrPutStr(
 				center_x + 180 - right_width / 2,
 				row_y,
 				font,
-				reinterpret_cast<unsigned char *>(
-					const_cast<char *>(right.c_str())
-				),
+				reinterpret_cast<unsigned char *>(const_cast<char *>(right.c_str())),
 				0,
 				scale,
 				space,
@@ -3397,11 +3268,7 @@ void LayoutUiRenderer::RenderList(
 	}
 }
 
-void LayoutUiRenderer::RenderSlider(
-	const script::UiWidgetModel &widget,
-	int x,
-	int y
-) {
+void LayoutUiRenderer::RenderSlider(const script::UiWidgetModel &widget, int x, int y) {
 	const auto slider = sliders_.find(widget.id);
 	if (slider == sliders_.end()) {
 		return;
@@ -3409,9 +3276,7 @@ void LayoutUiRenderer::RenderSlider(
 	iScrollerElement &art = slider->second->art;
 	const bool music = widget.id == "music_volume";
 	const int maximum = widget.max_value > 0 ? widget.max_value : art.maxValue;
-	const int current = iGetOptionValue(
-		music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR
-	);
+	const int current = iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR);
 	art.maxValue = maximum;
 	art.Value = std::min(maximum, std::max(0, current));
 	art.prevValue = art.Value;
@@ -3527,10 +3392,7 @@ void LayoutUiRenderer::PauseActivateForTest(std::string_view id) {
 	}
 }
 
-void LayoutUiRenderer::PauseSetScrollerForTest(
-	std::string_view id,
-	int value
-) {
+void LayoutUiRenderer::PauseSetScrollerForTest(std::string_view id, int value) {
 	if (!pause_mode_) {
 		return;
 	}
@@ -3544,8 +3406,7 @@ void LayoutUiRenderer::PauseSetScrollerForTest(
 			return;
 		}
 		auto *scroller = static_cast<aciScreenScroller *>(object->second);
-		scroller->CurValue =
-			std::min(scroller->MaxValue, std::max(0, value));
+		scroller->CurValue = std::min(scroller->MaxValue, std::max(0, value));
 		scroller->flags |= ACS_REDRAW_OBJECT;
 		script::UiActionPayload payload;
 		payload.has_value = true;
@@ -3575,11 +3436,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int width = iStrLen(
-			reinterpret_cast<unsigned char *>(
-				const_cast<char *>(widget.label.c_str())
-			),
-			font,
-			space
+			reinterpret_cast<unsigned char *>(const_cast<char *>(widget.label.c_str())), font, space
 		);
 		int scale = widget.scale > 0 ? widget.scale : 256;
 		if (widget.kind == "button") {
@@ -3590,22 +3447,20 @@ std::string LayoutUiRenderer::DumpForTest() const {
 		}
 		const int alt_space = widget.space >= 0 ? widget.space : 5;
 		const int alt_width = widget.alt_label.empty()
-			? 0
-			: iStrLen(
-				  reinterpret_cast<unsigned char *>(
-					  const_cast<char *>(widget.alt_label.c_str())
-				  ),
-				  font,
-				  alt_space
-			  );
-		out << "widget=" << widget.id << ',' << widget.kind << ',' << widget.x
-			<< ',' << widget.y << ',' << widget.w << ',' << widget.h << ','
-			<< widget.label << ',' << widget.action << ",font=" << font
-			<< ",width=" << width << ",scale=" << scale;
+								  ? 0
+								  : iStrLen(
+										reinterpret_cast<unsigned char *>(
+											const_cast<char *>(widget.alt_label.c_str())
+										),
+										font,
+										alt_space
+									);
+		out << "widget=" << widget.id << ',' << widget.kind << ',' << widget.x << ',' << widget.y
+			<< ',' << widget.w << ',' << widget.h << ',' << widget.label << ',' << widget.action
+			<< ",font=" << font << ",width=" << width << ",scale=" << scale;
 		if (widget.kind == "button") {
 			const auto dissolve = button_smooth_.find(widget.id);
-			out << ",smooth="
-				<< (dissolve != button_smooth_.end() ? dissolve->second : 0);
+			out << ",smooth=" << (dissolve != button_smooth_.end() ? dissolve->second : 0);
 		}
 		if (alt_width > 0) {
 			out << ",alt_width=" << alt_width;
@@ -3620,13 +3475,7 @@ std::string LayoutUiRenderer::DumpForTest() const {
 			const bool music = widget.id == "music_volume";
 			const int maximum = widget.max_value > 0 ? widget.max_value : 26;
 			const int value = std::min(
-				maximum,
-				std::max(
-					0,
-					iGetOptionValue(
-						music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR
-					)
-				)
+				maximum, std::max(0, iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR))
 			);
 			out << ",value=" << value << ",max=" << maximum;
 		}
@@ -3635,25 +3484,23 @@ std::string LayoutUiRenderer::DumpForTest() const {
 	for (const auto &state : legacy_widgets_) {
 		if (state->reader) {
 			out << "reader=" << state->id << ",text=" << state->text_index
-				<< ",page=" << state->page << ",lines=" << state->lines.size()
-				<< '\n';
+				<< ",page=" << state->page << ",lines=" << state->lines.size() << '\n';
 		}
 	}
 	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
 		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
 		while (object != nullptr) {
 			if (object->ID_ptr.rfind("Bug", 0) == 0) {
-				out << "global=" << object->ID_ptr << ',' << object->PosX << ','
-					<< object->PosY << ",scale=" << object->curHeightScale
-					<< ",smooth=" << object->SmoothLevel << '\n';
+				out << "global=" << object->ID_ptr << ',' << object->PosX << ',' << object->PosY
+					<< ",scale=" << object->curHeightScale << ",smooth=" << object->SmoothLevel
+					<< '\n';
 			}
 			object = (iScreenObject *)object->prev;
 		}
 	}
 	for (std::size_t index = 0; index < slots_.size(); ++index) {
-		out << "slot=" << index << ','
-			<< (slots_[index].present ? 1 : 0) << ',' << slots_[index].label
-			<< ',' << slots_[index].time << '\n';
+		out << "slot=" << index << ',' << (slots_[index].present ? 1 : 0) << ','
+			<< slots_[index].label << ',' << slots_[index].time << '\n';
 	}
 	return out.str();
 }

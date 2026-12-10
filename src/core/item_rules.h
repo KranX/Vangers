@@ -38,11 +38,7 @@ enum class GunTargetSource {
 
 // GunSlot::Quant rocket-like target choice: the active gamer uses the locator,
 // remote/AI owners use their AI target.
-GunTargetSource SelectGunTargetSource(
-	bool active,
-	bool locator_present,
-	bool ai_target_present
-);
+GunTargetSource SelectGunTargetSource(bool active, bool locator_present, bool ai_target_present);
 
 // GunSlot::Quant jump-ball tape: control mode spawns TapeSize balls, other
 // modes spawn one.
@@ -56,12 +52,7 @@ struct GunSlotTickPlan {
 
 // GunSlot::Quant fire/wait phase: a firing slot consumes the shot and resets
 // its timer; a waiting slot advances and becomes ready past WaitTime.
-GunSlotTickPlan PlanGunSlotTick(
-	bool fire_status,
-	bool wait_status,
-	int time,
-	int wait_time
-);
+GunSlotTickPlan PlanGunSlotTick(bool fire_status, bool wait_status, int time, int wait_time);
 
 enum class GunAmmoAction {
 	None,
@@ -105,11 +96,7 @@ enum class GunDeviceTimerAction {
 
 // GunDevice::Quant: an expired charged device becomes empty; an empty device
 // recharges while its timer runs.
-GunDeviceTimerAction PlanGunDeviceTimer(
-	bool expired,
-	bool charged_device,
-	bool empty_device
-);
+GunDeviceTimerAction PlanGunDeviceTimer(bool expired, bool charged_device, bool empty_device);
 
 // uvsVanger::addInventory: raffa mechs get no starting inventory; radar is
 // granted to killer/caravan/ranger/thief, and the copte rig only when its
@@ -136,13 +123,8 @@ struct MoleSensorPlan {
 
 // VangerUnit::MapQuant mole sensor refresh: when the mole leaves the "off"
 // state, the sensor point is refreshed and the enable timer restarted.
-MoleSensorPlan PlanMoleSensor(
-	int mole_on,
-	int last_mole,
-	int sensor_enable,
-	int enable_ticks,
-	int radius
-);
+MoleSensorPlan
+PlanMoleSensor(int mole_on, int last_mole, int sensor_enable, int enable_ticks, int radius);
 
 struct MoleTrailPlan {
 	bool immediate = false;
@@ -166,7 +148,7 @@ MoleTrailPlan PlanMoleTrail(
 
 // Legacy rejection sampler: draw an index until the shop stocks that type.
 // `next_index` returns 0..count-1; `is_stocked` tests the type.
-template <typename NextIndex, typename IsStocked>
+template<typename NextIndex, typename IsStocked>
 int SelectStockedSlot(NextIndex next_index, int count, IsStocked is_stocked) {
 	if (count <= 0) {
 		return -1;
@@ -197,11 +179,7 @@ struct HypnotiseDevicePlan {
 
 // GunDevice::DeviceQuant HYPNOTISE branch: amputator holds traction, degradator
 // halves scale every tick; expiry deforms, restores and discharges the device.
-HypnotiseDevicePlan PlanHypnotiseDevice(
-	bool amputator,
-	bool degradator,
-	bool expired
-);
+HypnotiseDevicePlan PlanHypnotiseDevice(bool amputator, bool degradator, bool expired);
 
 struct FunctionActiveMotionPlan {
 	bool jesteroid_impulse = false;
@@ -331,11 +309,7 @@ struct GunDeviceOutPlan {
 
 // GunDevice::DeviceOut while its timer runs: amputator creates a deform;
 // degradator first restores the owner scale, then creates the deform.
-GunDeviceOutPlan PlanGunDeviceOut(
-	bool timer_active,
-	bool amputator,
-	bool degradator
-);
+GunDeviceOutPlan PlanGunDeviceOut(bool timer_active, bool amputator, bool degradator);
 
 // StuffObject presence visuals: kernoboo/pipetka use archimedean 255, the
 // passenger goods enable device modulation, and protractor-family devices

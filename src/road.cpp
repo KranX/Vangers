@@ -377,13 +377,11 @@ void StartEscaveLayoutUI() {
 	}
 	// Wait for the horizontal move to finish: the location page is offset 0,
 	// its shop page is offset 800.
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs ||
-		iScrDisp->ActiveEv != nullptr) {
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
 		return;
 	}
-	const char *layout_name = iScrDisp->curScr->ScreenOffs == 0
-		? "escave_chrome"
-		: "escave_shop_chrome";
+	const char *layout_name =
+		iScrDisp->curScr->ScreenOffs == 0 ? "escave_chrome" : "escave_shop_chrome";
 	std::string error;
 	if (!layout_ui->StartEscave(layout_name, &error)) {
 		std::cerr << "escave layout disabled: " << error << '\n';
@@ -415,7 +413,7 @@ void TickShopActIntLayoutUI() {
 		return;
 	}
 	const bool active = (aScrDisp->flags & AS_ISCREEN_INV_MODE) != 0 &&
-		iScrDisp->curScr != nullptr && iScrDisp->curScr->ScreenOffs == 800;
+						iScrDisp->curScr != nullptr && iScrDisp->curScr->ScreenOffs == 800;
 	if (shop_layout_ui == nullptr) {
 		shop_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -441,8 +439,8 @@ void TickDialogActIntLayoutUI() {
 		return;
 	}
 	const bool active = aScrDisp->qMenu != nullptr &&
-		(aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0 &&
-		(aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0;
+						(aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0 &&
+						(aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0;
 	if (dialog_layout_ui == nullptr) {
 		dialog_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -467,8 +465,8 @@ void TickHudLayoutUI() {
 	if (aScrDisp == nullptr) {
 		return;
 	}
-	const bool active = aScrDisp->curMode == AS_INFO_MODE &&
-		(aScrDisp->flags & AS_ISCREEN) == 0 && Pause == 0;
+	const bool active =
+		aScrDisp->curMode == AS_INFO_MODE && (aScrDisp->flags & AS_ISCREEN) == 0 && Pause == 0;
 	if (hud_layout_ui == nullptr) {
 		hud_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -493,11 +491,9 @@ void TickWorldMessageLayoutUI() {
 	if (aScrDisp == nullptr) {
 		return;
 	}
-	const bool active = aScrDisp->curPrompt != nullptr &&
-		aScrDisp->curPrompt->NumStr > 0;
+	const bool active = aScrDisp->curPrompt != nullptr && aScrDisp->curPrompt->NumStr > 0;
 	if (world_message_layout_ui == nullptr) {
-		world_message_layout_ui =
-			std::make_unique<vangers::ui::LayoutUiRenderer>();
+		world_message_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
 	if (world_message_layout_ui->WorldMessageActive()) {
 		if (!active) {
@@ -532,13 +528,11 @@ iScreen *CurrentResultsScreen() {
 	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
 		return nullptr;
 	}
-	iScreen *first =
-		(iScreen *)iScrDisp->get_object("MultiGame Results screen");
+	iScreen *first = (iScreen *)iScrDisp->get_object("MultiGame Results screen");
 	if (iScrDisp->curScr == first) {
 		return first;
 	}
-	iScreen *second =
-		(iScreen *)iScrDisp->get_object("MultiGame Results screen 2");
+	iScreen *second = (iScreen *)iScrDisp->get_object("MultiGame Results screen 2");
 	if (iScrDisp->curScr == second) {
 		return second;
 	}
@@ -569,8 +563,7 @@ void TickResultsLayoutUI() {
 	if (current == nullptr) {
 		return;
 	}
-	const char *layout_name =
-		current->ScreenOffs == 0 ? "results_chrome" : "results_detail";
+	const char *layout_name = current->ScreenOffs == 0 ? "results_chrome" : "results_detail";
 	std::string error;
 	if (!results_layout_ui->StartResults(layout_name, &error)) {
 		std::cerr << "results layout disabled: " << error << '\n';
@@ -584,8 +577,8 @@ void TickInventoryLayoutUI() {
 	if (aScrDisp == nullptr) {
 		return;
 	}
-	const bool is_inventory = aScrDisp->curMode == AS_INV_MODE &&
-		(aScrDisp->flags & AS_ISCREEN) == 0;
+	const bool is_inventory =
+		aScrDisp->curMode == AS_INV_MODE && (aScrDisp->flags & AS_ISCREEN) == 0;
 	if (layout_ui == nullptr) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -616,8 +609,7 @@ bool iDialogActIntLayoutActive() {
 }
 
 bool iWorldMessageLayoutActive() {
-	return world_message_layout_ui != nullptr &&
-		world_message_layout_ui->WorldMessageActive();
+	return world_message_layout_ui != nullptr && world_message_layout_ui->WorldMessageActive();
 }
 
 bool iHudLayoutActive() {
@@ -743,8 +735,7 @@ bool game_pause_layout_tried = false;
 bool game_pause_layout_active = false;
 
 bool GamePauseTestEnabled() {
-	static const bool enabled =
-		std::getenv("VANGERS_UI_TEST_GAME_PAUSE") != nullptr;
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_GAME_PAUSE") != nullptr;
 	return enabled;
 }
 
@@ -757,23 +748,15 @@ void GamePauseTestWrite(const char *suffix) {
 	const std::string base(output);
 	const std::string suffix_text = suffix != nullptr ? suffix : "";
 	std::string error;
-	if (!vangers::ui::SaveScreenBmp(
-			base + "/game_pause" + suffix_text + ".bmp",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenBmp(base + "/game_pause" + suffix_text + ".bmp", &error)) {
 		std::cerr << "game pause snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	if (!vangers::ui::SaveScreenIndexed(
-			base + "/game_pause" + suffix_text + ".raw",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenIndexed(base + "/game_pause" + suffix_text + ".raw", &error)) {
 		std::cerr << "game pause snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	acsDumpScreenState(
-		(base + "/game_pause" + suffix_text + ".txt").c_str()
-	);
+	acsDumpScreenState((base + "/game_pause" + suffix_text + ".txt").c_str());
 }
 
 void GamePauseTestExit(const char *mode) {
@@ -781,10 +764,7 @@ void GamePauseTestExit(const char *mode) {
 	if (output == nullptr) {
 		std::exit(1);
 	}
-	std::ofstream stream(
-		std::string(output) + "/game_pause_exit.txt",
-		std::ios::binary
-	);
+	std::ofstream stream(std::string(output) + "/game_pause_exit.txt", std::ios::binary);
 	if (stream) {
 		stream << "exit=" << mode << '\n';
 		stream.flush();
@@ -798,8 +778,7 @@ void GamePauseTestCapture() {
 		return;
 	}
 	game_pause_test_frames++;
-	const bool actions =
-		std::getenv("VANGERS_UI_TEST_PAUSE_ACTIONS") != nullptr;
+	const bool actions = std::getenv("VANGERS_UI_TEST_PAUSE_ACTIONS") != nullptr;
 	if (game_pause_test_frames == 16) {
 		GamePauseTestWrite("");
 		if (!actions) {
@@ -871,66 +850,48 @@ int inventory_test_wait_frames = 0;
 bool inventory_test_started = false;
 
 bool InventoryTestEnabled() {
-	static const bool enabled =
-		std::getenv("VANGERS_UI_TEST_INVENTORY") != nullptr;
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_INVENTORY") != nullptr;
 	return enabled;
 }
 
-void DumpInventoryInfoPanel(
-	std::ofstream &stream,
-	const char *kind,
-	InfoPanel *panel
-) {
+void DumpInventoryInfoPanel(std::ofstream &stream, const char *kind, InfoPanel *panel) {
 	if (panel == nullptr) {
 		return;
 	}
-	stream << kind << "=type=" << panel->type
-		   << ",interf=" << panel->interf_type
-		   << ",x=" << panel->PosX << ",y=" << panel->PosY
-		   << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
-		   << ",offsx=" << panel->OffsX << ",offsy=" << panel->OffsY
+	stream << kind << "=type=" << panel->type << ",interf=" << panel->interf_type
+		   << ",x=" << panel->PosX << ",y=" << panel->PosY << ",sx=" << panel->SizeX
+		   << ",sy=" << panel->SizeY << ",offsx=" << panel->OffsX << ",offsy=" << panel->OffsY
 		   << ",maxstr=" << panel->MaxStr << '\n';
-	const int row_count = panel->items->Size >= 0 && panel->items->Size < 512
-		? panel->items->Size
-		: 512;
+	const int row_count =
+		panel->items->Size >= 0 && panel->items->Size < 512 ? panel->items->Size : 512;
 	int index = 0;
 	InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
 	while (item != nullptr && index < row_count) {
-		stream << kind << "_row=" << index << ",text=" << item->ID_ptr
-			   << ",font=" << item->font << ",color=" << item->color << '\n';
+		stream << kind << "_row=" << index << ",text=" << item->ID_ptr << ",font=" << item->font
+			   << ",color=" << item->color << '\n';
 		item = (InfoPanelItem *)item->next;
 		index++;
 	}
 }
 
-void DumpInventoryCounters(
-	std::ofstream &stream,
-	const char *kind,
-	iList *counters
-) {
+void DumpInventoryCounters(std::ofstream &stream, const char *kind, iList *counters) {
 	if (counters == nullptr) {
 		return;
 	}
 	int index = 0;
 	CounterPanel *counter = (CounterPanel *)counters->last;
 	while (counter != nullptr) {
-		stream << kind << "=" << index << ",id=" << counter->ID
-			   << ",type=" << counter->type << ",x=" << counter->PosX
-			   << ",y=" << counter->PosY << ",sx=" << counter->SizeX
+		stream << kind << "=" << index << ",id=" << counter->ID << ",type=" << counter->type
+			   << ",x=" << counter->PosX << ",y=" << counter->PosY << ",sx=" << counter->SizeX
 			   << ",sy=" << counter->SizeY << ",maxlen=" << counter->MaxLen
 			   << ",value=" << (counter->value_ptr != nullptr ? *counter->value_ptr : -1)
-			   << ",last=" << counter->last_value
-			   << ",flags=" << counter->flags << '\n';
+			   << ",last=" << counter->last_value << ",flags=" << counter->flags << '\n';
 		counter = (CounterPanel *)counter->prev;
 		index++;
 	}
 }
 
-void DumpInventoryButtons(
-	std::ofstream &stream,
-	const char *kind,
-	iList *buttons
-) {
+void DumpInventoryButtons(std::ofstream &stream, const char *kind, iList *buttons) {
 	if (buttons == nullptr) {
 		return;
 	}
@@ -938,13 +899,11 @@ void DumpInventoryButtons(
 	aButton *button = (aButton *)buttons->last;
 	while (button != nullptr) {
 		const char *action = ActIntActionName(button->action);
-		stream << kind << "=" << index << ",id=" << button->ID
-			   << ",control=" << button->ControlID << ",type=" << button->type
-			   << ",x=" << button->PosX << ",y=" << button->PosY
+		stream << kind << "=" << index << ",id=" << button->ID << ",control=" << button->ControlID
+			   << ",type=" << button->type << ",x=" << button->PosX << ",y=" << button->PosY
 			   << ",sx=" << button->SizeX << ",sy=" << button->SizeY
 			   << ",frames=" << button->numFrames << ",frame=" << button->cur_frame
-			   << ",flags=" << button->flags
-			   << ",active=" << button->activeCount
+			   << ",flags=" << button->flags << ",active=" << button->activeCount
 			   << ",count=" << button->curCount
 			   << ",action=" << (action != nullptr ? action : "none")
 			   << ",event=" << button->eventData << '\n';
@@ -960,15 +919,11 @@ void DumpInventoryInds(std::ofstream &stream, iList *inds) {
 	int index = 0;
 	aIndData *ind = (aIndData *)inds->last;
 	while (ind != nullptr) {
-		stream << "indicator=" << index << ",id=" << ind->ID
-			   << ",type=" << ind->type << ",x=" << ind->PosX
-			   << ",y=" << ind->PosY << ",sx=" << ind->SizeX
-			   << ",sy=" << ind->SizeY << ",flags=" << ind->flags
-			   << ",values=" << ind->NumVals;
+		stream << "indicator=" << index << ",id=" << ind->ID << ",type=" << ind->type
+			   << ",x=" << ind->PosX << ",y=" << ind->PosY << ",sx=" << ind->SizeX
+			   << ",sy=" << ind->SizeY << ",flags=" << ind->flags << ",values=" << ind->NumVals;
 		for (int i = 0; i < ind->NumVals; i++) {
-			stream << "," << (ind->value_ptr[i] != nullptr
-					? *ind->value_ptr[i]
-					: -1);
+			stream << "," << (ind->value_ptr[i] != nullptr ? *ind->value_ptr[i] : -1);
 		}
 		stream << '\n';
 		ind = (aIndData *)ind->prev;
@@ -981,12 +936,10 @@ void DumpInventoryMatrix(std::ofstream &stream, const char *kind, invMatrix *mat
 		stream << kind << "=none\n";
 		return;
 	}
-	stream << kind << "=type=" << matrix->type
-		   << ",x=" << matrix->ScreenX << ",y=" << matrix->ScreenY
-		   << ",sx=" << matrix->ScreenSizeX << ",sy=" << matrix->ScreenSizeY
-		   << ",cells=" << matrix->SizeX << "x" << matrix->SizeY
-		   << ",flags=" << matrix->flags
-		   << ",maxload=" << matrix->maxLoad << '\n';
+	stream << kind << "=type=" << matrix->type << ",x=" << matrix->ScreenX
+		   << ",y=" << matrix->ScreenY << ",sx=" << matrix->ScreenSizeX
+		   << ",sy=" << matrix->ScreenSizeY << ",cells=" << matrix->SizeX << "x" << matrix->SizeY
+		   << ",flags=" << matrix->flags << ",maxload=" << matrix->maxLoad << '\n';
 	for (int y = 0; y < matrix->SizeY; y++) {
 		for (int x = 0; x < matrix->SizeX; x++) {
 			invMatrixCell *cell = matrix->matrix[x + y * matrix->SizeX];
@@ -996,10 +949,8 @@ void DumpInventoryMatrix(std::ofstream &stream, const char *kind, invMatrix *mat
 				   << ",slot=" << (cell != nullptr ? cell->slotNumber : -1)
 				   << ",flags=" << (cell != nullptr ? cell->flags : -1);
 			if (cell != nullptr && cell->item != nullptr) {
-				stream << ",item=" << cell->item->ID
-					   << ",name=" << cell->item->ID_ptr
-					   << ",class=" << cell->item->classID
-					   << ",item_flags=" << cell->item->flags;
+				stream << ",item=" << cell->item->ID << ",name=" << cell->item->ID_ptr
+					   << ",class=" << cell->item->classID << ",item_flags=" << cell->item->flags;
 			}
 			stream << '\n';
 		}
@@ -1030,41 +981,30 @@ void InventoryTestWrite(const char *suffix) {
 	const std::string base(output);
 	const std::string suffix_text = suffix != nullptr ? suffix : "";
 	std::string error;
-	if (!vangers::ui::SaveScreenBmp(
-			base + "/inventory" + suffix_text + ".bmp",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenBmp(base + "/inventory" + suffix_text + ".bmp", &error)) {
 		std::cerr << "inventory snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	if (!vangers::ui::SaveScreenIndexed(
-			base + "/inventory" + suffix_text + ".raw",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenIndexed(base + "/inventory" + suffix_text + ".raw", &error)) {
 		std::cerr << "inventory snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	std::ofstream stream(
-		base + "/inventory" + suffix_text + ".txt",
-		std::ios::binary
-	);
+	std::ofstream stream(base + "/inventory" + suffix_text + ".txt", std::ios::binary);
 	if (!stream) {
 		std::cerr << "inventory snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->curMode == AS_INV_MODE ? "inventory" : "info")
-		   << '\n';
+	stream << "mode=" << (aScrDisp->curMode == AS_INV_MODE ? "inventory" : "info") << '\n';
 	stream << "flags=" << aScrDisp->flags << '\n';
 	stream << "cur_mode=" << aScrDisp->curMode << '\n';
-	stream << "cur_screen=" << aScrDisp->curScrMode
-		   << ",prev_screen=" << aScrDisp->prevScrMode << '\n';
-	stream << "cur_item=" << (aScrDisp->curItem != nullptr ? aScrDisp->curItem->ID : -1)
+	stream << "cur_screen=" << aScrDisp->curScrMode << ",prev_screen=" << aScrDisp->prevScrMode
 		   << '\n';
+	stream << "cur_item=" << (aScrDisp->curItem != nullptr ? aScrDisp->curItem->ID : -1) << '\n';
 	stream << "pickup_items=" << aciPickupItems << '\n';
 	stream << "pickup_devices=" << aciPickupDevices << '\n';
-	stream << "layout=" << (layout_ui != nullptr && layout_ui->InventoryActive()
-			? "active"
-			: "inactive") << '\n';
+	stream << "layout="
+		   << (layout_ui != nullptr && layout_ui->InventoryActive() ? "active" : "inactive")
+		   << '\n';
 	DumpInventoryButtons(stream, "int_button", aScrDisp->intButtons);
 	DumpInventoryButtons(stream, "inv_button", aScrDisp->invButtons);
 	DumpInventoryButtons(stream, "inf_button", aScrDisp->infButtons);
@@ -1112,10 +1052,7 @@ void InventoryTestExit(const char *mode) {
 		std::cerr << "inventory close path did not leave AS_INV_MODE\n";
 		std::exit(1);
 	}
-	std::ofstream stream(
-		std::string(output) + "/inventory_exit.txt",
-		std::ios::binary
-	);
+	std::ofstream stream(std::string(output) + "/inventory_exit.txt", std::ios::binary);
 	if (stream) {
 		stream << "exit=" << mode << '\n';
 		stream.flush();
@@ -1125,13 +1062,11 @@ void InventoryTestExit(const char *mode) {
 }
 
 void InventoryTestCapture() {
-	if (!InventoryTestEnabled() || !inventory_test_started ||
-		inventory_test_frames < 0) {
+	if (!InventoryTestEnabled() || !inventory_test_started || inventory_test_frames < 0) {
 		return;
 	}
 	inventory_test_frames++;
-	const bool actions =
-		std::getenv("VANGERS_UI_TEST_INVENTORY_ACTIONS") != nullptr;
+	const bool actions = std::getenv("VANGERS_UI_TEST_INVENTORY_ACTIONS") != nullptr;
 	if (inventory_test_frames == 16) {
 		InventoryTestWrite("");
 		if (!actions) {
@@ -1191,16 +1126,13 @@ void DumpHudIndicators(std::ofstream &stream) {
 	int index = 0;
 	aIndData *indicator = (aIndData *)aScrDisp->indList->last;
 	while (indicator != nullptr && index < 128) {
-		stream << "indicator=" << index << ",id=" << indicator->ID
-			   << ",type=" << indicator->type << ",x=" << indicator->PosX
-			   << ",y=" << indicator->PosY << ",sx=" << indicator->SizeX
+		stream << "indicator=" << index << ",id=" << indicator->ID << ",type=" << indicator->type
+			   << ",x=" << indicator->PosX << ",y=" << indicator->PosY << ",sx=" << indicator->SizeX
 			   << ",sy=" << indicator->SizeY << ",flags=" << indicator->flags
 			   << ",values=" << indicator->NumVals;
 		for (int value = 0; value < indicator->NumVals; value++) {
 			stream << ","
-				   << (indicator->value_ptr[value] != nullptr
-						   ? *indicator->value_ptr[value]
-						   : -1);
+				   << (indicator->value_ptr[value] != nullptr ? *indicator->value_ptr[value] : -1);
 		}
 		stream << '\n';
 		indicator = (aIndData *)indicator->prev;
@@ -1215,16 +1147,13 @@ void DumpHudMenus(std::ofstream &stream, const char *kind, iList *menus) {
 	int index = 0;
 	fncMenu *menu = (fncMenu *)menus->last;
 	while (menu != nullptr && index < 64) {
-		stream << kind << "=" << index << ",type=" << menu->type
-			   << ",fnc=" << menu->curFunction << ",x=" << menu->PosX
-			   << ",y=" << menu->PosY << ",sx=" << menu->SizeX
+		stream << kind << "=" << index << ",type=" << menu->type << ",fnc=" << menu->curFunction
+			   << ",x=" << menu->PosX << ",y=" << menu->PosY << ",sx=" << menu->SizeX
 			   << ",sy=" << menu->SizeY << ",items=" << menu->items->Size
 			   << ",vitems=" << menu->VItems << ",flags=" << menu->flags
-			   << ",active=" << ((menu->flags & FM_ACTIVE) != 0)
-			   << ",selected="
-			   << (menu->curItem != nullptr && menu->curItem->name != nullptr
-					   ? menu->curItem->name
-					   : "")
+			   << ",active=" << ((menu->flags & FM_ACTIVE) != 0) << ",selected="
+			   << (menu->curItem != nullptr && menu->curItem->name != nullptr ? menu->curItem->name
+																			  : "")
 			   << '\n';
 		menu = (fncMenu *)menu->prev;
 		index++;
@@ -1238,13 +1167,11 @@ void DumpHudButtons(std::ofstream &stream, const char *kind, iList *buttons) {
 	int index = 0;
 	aButton *button = (aButton *)buttons->last;
 	while (button != nullptr && index < 128) {
-		stream << kind << "=" << index << ",id=" << button->ID
-			   << ",control=" << button->ControlID << ",type=" << button->type
-			   << ",x=" << button->PosX << ",y=" << button->PosY
+		stream << kind << "=" << index << ",id=" << button->ID << ",control=" << button->ControlID
+			   << ",type=" << button->type << ",x=" << button->PosX << ",y=" << button->PosY
 			   << ",sx=" << button->SizeX << ",sy=" << button->SizeY
 			   << ",frames=" << button->numFrames << ",frame=" << button->cur_frame
-			   << ",flags=" << button->flags
-			   << ",active=" << button->activeCount
+			   << ",flags=" << button->flags << ",active=" << button->activeCount
 			   << ",count=" << button->curCount << '\n';
 		button = (aButton *)button->prev;
 		index++;
@@ -1258,14 +1185,11 @@ void DumpHudCounters(std::ofstream &stream, const char *kind, iList *counters) {
 	int index = 0;
 	CounterPanel *counter = (CounterPanel *)counters->last;
 	while (counter != nullptr && index < 64) {
-		stream << kind << "=" << index << ",id=" << counter->ID
-			   << ",type=" << counter->type << ",x=" << counter->PosX
-			   << ",y=" << counter->PosY << ",sx=" << counter->SizeX
+		stream << kind << "=" << index << ",id=" << counter->ID << ",type=" << counter->type
+			   << ",x=" << counter->PosX << ",y=" << counter->PosY << ",sx=" << counter->SizeX
 			   << ",sy=" << counter->SizeY << ",maxlen=" << counter->MaxLen
-			   << ",value="
-			   << (counter->value_ptr != nullptr ? *counter->value_ptr : -1)
-			   << ",last=" << counter->last_value
-			   << ",flags=" << counter->flags << '\n';
+			   << ",value=" << (counter->value_ptr != nullptr ? *counter->value_ptr : -1)
+			   << ",last=" << counter->last_value << ",flags=" << counter->flags << '\n';
 		counter = (CounterPanel *)counter->prev;
 		index++;
 	}
@@ -1284,25 +1208,20 @@ void DumpHudPanels(std::ofstream &stream) {
 			index++;
 			continue;
 		}
-		stream << "panel=" << index << ",type=" << panel->type
-			   << ",interf=" << panel->interf_type
-			   << ",x=" << panel->PosX << ",y=" << panel->PosY
-			   << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
-			   << ",maxstr=" << panel->MaxStr
+		stream << "panel=" << index << ",type=" << panel->type << ",interf=" << panel->interf_type
+			   << ",x=" << panel->PosX << ",y=" << panel->PosY << ",sx=" << panel->SizeX
+			   << ",sy=" << panel->SizeY << ",maxstr=" << panel->MaxStr
 			   << ",rows=" << (panel->items != nullptr ? panel->items->Size : -1)
 			   << ",flags=" << panel->flags << '\n';
 		const int limit =
-			panel->items != nullptr && panel->items->Size >= 0 &&
-					panel->items->Size <= 64
+			panel->items != nullptr && panel->items->Size >= 0 && panel->items->Size <= 64
 				? panel->items->Size
 				: 0;
 		InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
 		int row = 0;
 		while (item != nullptr && row < limit) {
-			stream << "panel_row=" << index << "," << row
-				   << ",text=" << item->ID_ptr
-				   << ",font=" << item->font
-				   << ",color=" << item->color << '\n';
+			stream << "panel_row=" << index << "," << row << ",text=" << item->ID_ptr
+				   << ",font=" << item->font << ",color=" << item->color << '\n';
 			item = (InfoPanelItem *)item->next;
 			row++;
 		}
@@ -1335,20 +1254,15 @@ void HudTestWrite() {
 		std::cerr << "hud snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->curMode == AS_INFO_MODE ? "info" : "other")
-		   << '\n';
+	stream << "mode=" << (aScrDisp->curMode == AS_INFO_MODE ? "info" : "other") << '\n';
 	stream << "flags=" << aScrDisp->flags << '\n';
 	stream << "cur_mode=" << aScrDisp->curMode << '\n';
-	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive")
-		   << '\n';
+	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive") << '\n';
 	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
 	if (aScrDisp->curIbs != nullptr) {
-		stream << "ibs=x=" << aScrDisp->curIbs->PosX
-			   << ",y=" << aScrDisp->curIbs->PosY
-			   << ",bsx=" << aScrDisp->curIbs->bSizeX
-			   << ",bsy=" << aScrDisp->curIbs->bSizeY
-			   << ",sx=" << aScrDisp->curIbs->SizeX
-			   << ",sy=" << aScrDisp->curIbs->SizeY << '\n';
+		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY
+			   << ",bsx=" << aScrDisp->curIbs->bSizeX << ",bsy=" << aScrDisp->curIbs->bSizeY
+			   << ",sx=" << aScrDisp->curIbs->SizeX << ",sy=" << aScrDisp->curIbs->SizeY << '\n';
 	}
 	DumpHudIndicators(stream);
 	DumpHudMenus(stream, "menu", aScrDisp->menuList);
@@ -1399,8 +1313,7 @@ int world_message_test_wait_frames = 0;
 bool world_message_test_started = false;
 
 bool WorldMessageTestEnabled() {
-	static const bool enabled =
-		std::getenv("VANGERS_UI_TEST_DIALOG_WORLD") != nullptr;
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_DIALOG_WORLD") != nullptr;
 	return enabled;
 }
 
@@ -1412,17 +1325,11 @@ void WorldMessageTestWrite() {
 	}
 	const std::string base(output);
 	std::string error;
-	if (!vangers::ui::SaveScreenBmp(
-			base + "/world_message.bmp",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenBmp(base + "/world_message.bmp", &error)) {
 		std::cerr << "world message snapshot: " << error << '\n';
 		std::exit(1);
 	}
-	if (!vangers::ui::SaveScreenIndexed(
-			base + "/world_message.raw",
-			&error
-		)) {
+	if (!vangers::ui::SaveScreenIndexed(base + "/world_message.raw", &error)) {
 		std::cerr << "world message snapshot: " << error << '\n';
 		std::exit(1);
 	}
@@ -1431,23 +1338,19 @@ void WorldMessageTestWrite() {
 		std::cerr << "world message snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "layout=" << (iWorldMessageLayoutActive() ? "active" : "inactive")
-		   << '\n';
+	stream << "layout=" << (iWorldMessageLayoutActive() ? "active" : "inactive") << '\n';
 	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
 	if (prompt == nullptr) {
 		stream << "prompt=none\n";
 	} else {
-		stream << "prompt=num=" << prompt->NumStr
-			   << ",align=" << prompt->align_type
+		stream << "prompt=num=" << prompt->NumStr << ",align=" << prompt->align_type
 			   << ",font=" << prompt->fontID << '\n';
 		for (int i = 0; i < prompt->NumStr; i++) {
 			if (prompt->StrBuf[i] == nullptr) {
 				continue;
 			}
-			stream << "prompt_line=" << i
-				   << ",text=" << (const char *)prompt->StrBuf[i]
-				   << ",time=" << prompt->TimeBuf[i]
-				   << ",color=" << (int)prompt->ColBuf[i] << '\n';
+			stream << "prompt_line=" << i << ",text=" << (const char *)prompt->StrBuf[i]
+				   << ",time=" << prompt->TimeBuf[i] << ",color=" << (int)prompt->ColBuf[i] << '\n';
 		}
 	}
 	std::ofstream exit_stream(base + "/dialog_exit.txt", std::ios::binary);
@@ -1480,9 +1383,9 @@ void WorldMessageTestCapture() {
 	}
 	world_message_test_frames++;
 	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
-	bool ours = prompt != nullptr && prompt->NumStr == 2 &&
-		prompt->StrBuf != nullptr && prompt->StrBuf[0] != nullptr &&
-		std::strcmp((const char *)prompt->StrBuf[0], "You have a") == 0;
+	bool ours = prompt != nullptr && prompt->NumStr == 2 && prompt->StrBuf != nullptr &&
+				prompt->StrBuf[0] != nullptr &&
+				std::strcmp((const char *)prompt->StrBuf[0], "You have a") == 0;
 	if (world_message_test_frames == 2 || !ours) {
 		// The exit from the escave can queue a nearby-entrance prompt. Re-assert
 		// the known incoming message until it owns the prompt block.
@@ -1923,13 +1826,13 @@ void MainMenuRTO::Init(int id) {
 							 "(check --scripting=off/--ui-renderer=off)\n";
 				std::exit(1);
 			}
-#ifdef ISCREEN
+#	ifdef ISCREEN
 			// The harness runs before the palette-transform RTO; apply the
 			// menu palette now so screenshots are not captured mid-fade.
 			if (iscrPal != nullptr) {
 				XGR_SetPal(iscrPal, 0, 255);
 			}
-#endif
+#	endif
 			std::string test_error;
 			if (!harness.Run(*layout_ui, &test_error)) {
 				std::cerr << "UI test failed: " << test_error << '\n';
@@ -1955,7 +1858,7 @@ int MainMenuRTO::Quant(void) {
 	//	ShowImageRTO* p;
 
 	MainMenuSoundQuant();
-#ifdef VANGERS_SCRIPTING
+#	ifdef VANGERS_SCRIPTING
 	TickResultsLayoutUI();
 	if (layout_ui && layout_ui->Active() && results_layout_ui &&
 		results_layout_ui->ResultsActive()) {
@@ -1963,9 +1866,9 @@ int MainMenuRTO::Quant(void) {
 		// it, so the main-menu layout must hand over instead of overlaying it.
 		layout_ui->Stop();
 	}
-#endif
+#	endif
 	if (flags & RTO_QUANT_FLAG) {
-#ifdef VANGERS_SCRIPTING
+#	ifdef VANGERS_SCRIPTING
 		// Returning from a legacy sub-screen: the main screen is current again,
 		// so hand the menu back to the Lua/TOML layout.
 		if (layout_ui && !layout_ui->Active() && iScrDisp != nullptr) {
@@ -1985,8 +1888,7 @@ int MainMenuRTO::Quant(void) {
 			}
 			if (command.rfind("legacy:", 0) == 0) {
 				const std::string screen_name = command.substr(7);
-				iScreen *target =
-					(iScreen *)iScrDisp->get_object(screen_name.c_str());
+				iScreen *target = (iScreen *)iScrDisp->get_object(screen_name.c_str());
 				if (target != nullptr) {
 					iKeyClear();
 					iScrDisp->move2screen(target, 10);
@@ -1995,8 +1897,7 @@ int MainMenuRTO::Quant(void) {
 				}
 			}
 			const bool quit = command == "quit";
-			if (vangers::core::PlanMainMenuExit(quit) ==
-				vangers::core::MainMenuAction::Quit) {
+			if (vangers::core::PlanMainMenuExit(quit) == vangers::core::MainMenuAction::Quit) {
 				pal = new char[768];
 				i_slake_pal((unsigned char *)pal, 32);
 				delete[] pal;
@@ -2004,9 +1905,9 @@ int MainMenuRTO::Quant(void) {
 				aciPrepareEndImage();
 				return RTO_SHOW_IMAGE_ID;
 			}
-#ifdef ACTINT
+#		ifdef ACTINT
 			aciLoadLog = command == "load" ? 1 : 0;
-#endif
+#		endif
 			if (command == "load") {
 				iSlotNumber = layout_ui->LoadSlot();
 			}
@@ -2014,7 +1915,7 @@ int MainMenuRTO::Quant(void) {
 			rtoSetNextID(RTO_LOADING1_ID, RTO_FIRST_ESCAVE_ID);
 			return RTO_LOADING1_ID;
 		}
-#endif
+#	endif
 		code = iQuantSecond();
 		if (code) {
 			if (vangers::core::PlanMainMenuExit(!iScrExitCode) ==
@@ -2516,13 +2417,10 @@ int GameQuantRTO::Quant(void) {
 				acsClosePauseScreen();
 				Pause = 0;
 				if (GamePauseTestEnabled()) {
-					const char *exit_mode =
-						std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+					const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
 					GamePauseTestExit(
-						exit_mode != nullptr &&
-								std::strcmp(exit_mode, "abort") == 0
-							? "abort"
-							: "resume"
+						exit_mode != nullptr && std::strcmp(exit_mode, "abort") == 0 ? "abort"
+																					 : "resume"
 					);
 				}
 				ret = GameQuantReturnValue;
@@ -3565,9 +3463,8 @@ void iGameMap::draw(int self) {
 #ifdef ACTINT
 		XGR_Obj.set_2d_render_buffer();
 		// XGR_Obj.fill(2);
-#ifdef VANGERS_SCRIPTING
-		if (HudTestEnabled() && aScrDisp != nullptr &&
-			aScrDisp->curMode == AS_INFO_MODE) {
+#	ifdef VANGERS_SCRIPTING
+		if (HudTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INFO_MODE) {
 			// The surface HUD sits over an animated world and contains
 			// time/gauge readouts. Use the same deterministic backdrop as the
 			// inventory baseline and pin every dynamic HUD value.
@@ -3602,8 +3499,7 @@ void iGameMap::draw(int self) {
 					if (indicator->value_ptr[value] == nullptr)
 						continue;
 					if (indicator->max_value[value] != nullptr)
-						*indicator->value_ptr[value] =
-							*indicator->max_value[value] / 2;
+						*indicator->value_ptr[value] = *indicator->max_value[value] / 2;
 					else
 						*indicator->value_ptr[value] = 0;
 				}
@@ -3615,8 +3511,7 @@ void iGameMap::draw(int self) {
 			}
 			aScrDisp->flags &= ~AS_FULL_REDRAW;
 		}
-		if (InventoryTestEnabled() && aScrDisp != nullptr &&
-			aScrDisp->curMode == AS_INV_MODE) {
+		if (InventoryTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INV_MODE) {
 			// The world behind the inventory is animated. A test baseline needs
 			// the ActInt overlay over a deterministic backdrop, so clear both
 			// the world and 2D surfaces and force the full background pass
@@ -3641,29 +3536,28 @@ void iGameMap::draw(int self) {
 			}
 			aScrDisp->flags &= ~AS_FULL_REDRAW;
 		}
-#endif
+#	endif
 		if (GeneralSystemSkip) {
 			aScrDisp->redraw();
 		}
 		aScrDisp->flush();
 		// aScrDisp->pal_flush();
 		XGR_Obj.set_default_render_buffer();
-#ifdef VANGERS_SCRIPTING
+#	ifdef VANGERS_SCRIPTING
 		if (WorldMessageTestEnabled()) {
 			// The world behind the AI prompt is animated; keep the backdrop
 			// black so the world-message golden only measures the prompt.
 			XGR_Obj.fill(0);
 		}
-#endif
+#	endif
 		aScrDisp->text_redraw();
-#ifdef VANGERS_SCRIPTING
-		if (InventoryTestEnabled() && aScrDisp != nullptr &&
-			aScrDisp->curMode == AS_INV_MODE) {
+#	ifdef VANGERS_SCRIPTING
+		if (InventoryTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INV_MODE) {
 			// World messages/typewriter prompts are time-based; keep the test
 			// backdrop black so only the ActInt inventory overlay is measured.
 			XGR_Obj.fill(0);
 		}
-#endif
+#	endif
 #endif
 	};
 }

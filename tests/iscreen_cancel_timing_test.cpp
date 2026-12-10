@@ -256,10 +256,7 @@ int main() {
 		return 1;
 
 	std::map<std::string, int> macros;
-	if (!check(
-			load_macros(data_dir + "/oftr.inc", macros),
-			"unable to read script timing macros"
-		))
+	if (!check(load_macros(data_dir + "/oftr.inc", macros), "unable to read script timing macros"))
 		return 1;
 
 	std::vector<std::string> lines;

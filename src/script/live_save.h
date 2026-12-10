@@ -48,17 +48,9 @@ bool ReadLiveSaveFooter(
 	std::string *error = nullptr
 );
 
-bool EncodeLiveSaveBlob(
-	std::string_view state,
-	std::string *blob,
-	std::string *error = nullptr
-);
+bool EncodeLiveSaveBlob(std::string_view state, std::string *blob, std::string *error = nullptr);
 
-bool DecodeLiveSaveBlob(
-	std::string_view blob,
-	std::string *state,
-	std::string *error = nullptr
-);
+bool DecodeLiveSaveBlob(std::string_view blob, std::string *state, std::string *error = nullptr);
 
 } // namespace vangers::script
 

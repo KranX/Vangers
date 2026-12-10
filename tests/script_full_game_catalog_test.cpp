@@ -32,8 +32,7 @@ int main() {
 	const std::string item_path = std::string(TEST_FULL_GAME_DIR) + "/item.prm";
 	std::ifstream item_file(item_path, std::ios::binary);
 	if (!item_file) {
-		std::cout << "SKIP: full game data not available at " << TEST_FULL_GAME_DIR
-				  << '\n';
+		std::cout << "SKIP: full game data not available at " << TEST_FULL_GAME_DIR << '\n';
 		return 77;
 	}
 	item_file.close();
@@ -57,28 +56,17 @@ int main() {
 	Check(data.Types().Count(TypeCategory::Music) == 10, "full game music count");
 	Check(data.Types().Count(TypeCategory::Sound) == 9, "full game sound count");
 	Check(data.Types().Count(TypeCategory::Effect) == 9, "full game effect count");
-	Check(
-		data.Types().Count(TypeCategory::Tabutask) == 20,
-		"full game tabutask count"
-	);
+	Check(data.Types().Count(TypeCategory::Tabutask) == 20, "full game tabutask count");
 	Check(data.Types().SimHash() != 0, "full game sim hash");
 	Check(data.Types().ContentHash() != 0, "full game content hash");
-	Check(
-		data.Types().SimHash() == 0x5dd856dec779c995ull,
-		"full game sim hash golden"
-	);
-	Check(
-		data.Types().ContentHash() == 0xfbe29554aaf226d5ull,
-		"full game content hash golden"
-	);
+	Check(data.Types().SimHash() == 0x5dd856dec779c995ull, "full game sim hash golden");
+	Check(data.Types().ContentHash() == 0xfbe29554aaf226d5ull, "full game content hash golden");
 
 	std::cout << "full game catalog: items=" << data.Items().size()
-			  << " mechs=" << data.Mechs().size()
-			  << " worlds=" << data.Worlds().size()
-			  << " towns=" << data.Towns().size()
-			  << " passages=" << data.Passages().size()
-			  << " models=" << data.Types().Count(TypeCategory::Model)
-			  << " sim=" << std::hex << data.Types().SimHash()
-			  << " content=" << data.Types().ContentHash() << std::dec << '\n';
+			  << " mechs=" << data.Mechs().size() << " worlds=" << data.Worlds().size()
+			  << " towns=" << data.Towns().size() << " passages=" << data.Passages().size()
+			  << " models=" << data.Types().Count(TypeCategory::Model) << " sim=" << std::hex
+			  << data.Types().SimHash() << " content=" << data.Types().ContentHash() << std::dec
+			  << '\n';
 	return failures == 0 ? 0 : 1;
 }

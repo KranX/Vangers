@@ -13,10 +13,10 @@
 #include "../core/shop_rules.h"
 #include "../network.h"
 
-#include "units/uvsapi.h"
 #include "units/compas.h"
 #include "units/hobj.h"
 #include "units/mechos.h"
+#include "units/uvsapi.h"
 #include "univang.h"
 
 #include <iostream>
@@ -248,7 +248,7 @@ uvsItem *FindItemInstance(uvsVanger *vanger, int type) noexcept {
 
 StuffObject *FindDeviceInstance(VangerUnit *unit, int type) noexcept {
 	for (StuffObject *device = unit->DeviceData; device != nullptr;
-		 device = device->NextDeviceList) {
+		device = device->NextDeviceList) {
 		if (device->uvsDeviceType == type) {
 			return device;
 		}
@@ -610,8 +610,7 @@ uvsActInt *FindPreparedMech(uvsActInt *head, std::string_view name) noexcept {
 	if (name.empty()) {
 		return nullptr;
 	}
-	for (uvsActInt *entry = head; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
 		const char *entry_name = PreparedMechName(entry->type);
 		if (entry_name != nullptr && name == entry_name) {
 			return entry;
@@ -746,9 +745,8 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 		}
 		return false;
 	}
-	if (MAX_MECHOS_RAFFA <= 0 || MAX_MECHOS_MAIN <= 0 ||
-		MAX_MECHOS_MAIN >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
-		uvsMechosTable[MAX_MECHOS_MAIN] == nullptr) {
+	if (MAX_MECHOS_RAFFA <= 0 || MAX_MECHOS_MAIN <= 0 || MAX_MECHOS_MAIN >= MAX_MECHOS_TYPE ||
+		uvsMechosTable == nullptr || uvsMechosTable[MAX_MECHOS_MAIN] == nullptr) {
 		if (error != nullptr) {
 			*error = "no free raffa mech is available";
 		}
@@ -771,12 +769,7 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 	return true;
 }
 
-bool RestockShopItem(
-	uvsVanger *vanger,
-	std::string_view item,
-	int count,
-	std::string *error
-) {
+bool RestockShopItem(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
@@ -805,12 +798,7 @@ bool RestockShopItem(
 	return RestockItems(GItem, type, count, &ignored, error);
 }
 
-bool AssortShopItem(
-	uvsVanger *vanger,
-	std::string_view item,
-	int count,
-	std::string *error
-) {
+bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
@@ -851,8 +839,7 @@ bool AssortShopItem(
 	}
 
 	const uvsItemType *item_type = uvsItemTable[type];
-	const bool dead_world =
-		Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+	const bool dead_world = Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
 	int cq = 1;
 	int mq = 1;
 	if (WorldTable[CurrentWorld]->escTmax) {
@@ -869,8 +856,7 @@ bool AssortShopItem(
 
 	// The legacy prepare pass rolls the goods coefficient once per shop visit.
 	// A scripted entry only needs it for GOODS items.
-	const int goods_coefficient =
-		item_type->type == UVS_ITEM_STATUS::GOODS ? RND(11) : 0;
+	const int goods_coefficient = item_type->type == UVS_ITEM_STATUS::GOODS ? RND(11) : 0;
 
 	vangers::core::ShopItemPriceInput price_input;
 	price_input.base_buy = base_buy;
@@ -886,8 +872,7 @@ bool AssortShopItem(
 	price_input.goods_coefficient = goods_coefficient;
 	price_input.dominance = GamerResult.dominance;
 	price_input.add_dominance = GamerResult.add_dominance;
-	const vangers::core::ShopItemPrice price =
-		vangers::core::ComputeShopItemPrice(price_input);
+	const vangers::core::ShopItemPrice price = vangers::core::ComputeShopItemPrice(price_input);
 
 	RestockResult ignored;
 	return CreateShopItems(
@@ -904,12 +889,7 @@ bool AssortShopItem(
 	);
 }
 
-bool RestockShopMech(
-	uvsVanger *vanger,
-	std::string_view mech,
-	int count,
-	std::string *error
-) {
+bool RestockShopMech(uvsVanger *vanger, std::string_view mech, int count, std::string *error) {
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}

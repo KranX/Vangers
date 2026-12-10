@@ -27,8 +27,7 @@ bool NormalizeWork(
 	int *work_id,
 	std::string *error
 ) {
-	if (work.empty() || work.size() > kMaxNameLength ||
-		work.find('\0') != std::string_view::npos) {
+	if (work.empty() || work.size() > kMaxNameLength || work.find('\0') != std::string_view::npos) {
 		if (error != nullptr) {
 			*error = "tabutask work must be 1..96 bytes";
 		}
@@ -62,9 +61,7 @@ bool NormalizeWork(
 			}
 			if (short_name != nullptr) {
 				const std::size_t slash = work.find_last_of('/');
-				short_name->assign(
-					slash == std::string_view::npos ? work : work.substr(slash + 1)
-				);
+				short_name->assign(slash == std::string_view::npos ? work : work.substr(slash + 1));
 			}
 			if (work_id != nullptr) {
 				*work_id = id;
@@ -195,11 +192,7 @@ bool TabutaskHost::Register(
 	return true;
 }
 
-bool TabutaskHost::RegisterCondition(
-	std::string_view work,
-	lua_State *L,
-	std::string *error
-) {
+bool TabutaskHost::RegisterCondition(std::string_view work, lua_State *L, std::string *error) {
 	if (L == nullptr || L != engine_.LuaState()) {
 		if (error != nullptr) {
 			*error = "tabutask host Lua state is unavailable";
@@ -258,14 +251,7 @@ bool TabutaskHost::Notify(const TabutaskEvent &event, std::string *error) {
 			continue;
 		}
 		std::string call_error;
-		if (!CallHandler(
-				notification.ref,
-				event.task,
-				resolution,
-				false,
-				nullptr,
-				&call_error
-			) &&
+		if (!CallHandler(notification.ref, event.task, resolution, false, nullptr, &call_error) &&
 			first_error.empty()) {
 			first_error = std::move(call_error);
 		}
@@ -309,14 +295,7 @@ bool TabutaskHost::EvaluateConditions(
 			++calls;
 			bool result = false;
 			std::string call_error;
-			if (!CallHandler(
-					condition.ref,
-					task,
-					nullptr,
-					true,
-					&result,
-					&call_error
-				)) {
+			if (!CallHandler(condition.ref, task, nullptr, true, &result, &call_error)) {
 				if (first_error.empty()) {
 					first_error = std::move(call_error);
 				}
@@ -328,8 +307,7 @@ bool TabutaskHost::EvaluateConditions(
 			}
 		}
 		if (completed && complete != nullptr) {
-			if (std::find(complete->begin(), complete->end(), task.id) ==
-				complete->end()) {
+			if (std::find(complete->begin(), complete->end(), task.id) == complete->end()) {
 				complete->push_back(task.id);
 			}
 		}
@@ -459,27 +437,18 @@ void TabutaskHost::PushContext(
 	}
 	lua_setfield(L, -2, "resolution");
 	lua_pushinteger(
-		L,
-		resolution == nullptr ? 0 : (std::string_view(resolution) == "good" ? 1 : -1)
+		L, resolution == nullptr ? 0 : (std::string_view(resolution) == "good" ? 1 : -1)
 	);
 	lua_setfield(L, -2, "resolution_value");
 
-	lua_createtable(
-		L,
-		static_cast<int>(task.real_counts.size()),
-		0
-	);
+	lua_createtable(L, static_cast<int>(task.real_counts.size()), 0);
 	for (std::size_t index = 0; index < task.real_counts.size(); ++index) {
 		lua_pushinteger(L, static_cast<lua_Integer>(task.real_counts[index]));
 		lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
 	}
 	lua_setfield(L, -2, "real");
 
-	lua_createtable(
-		L,
-		static_cast<int>(task.required_counts.size()),
-		0
-	);
+	lua_createtable(L, static_cast<int>(task.required_counts.size()), 0);
 	for (std::size_t index = 0; index < task.required_counts.size(); ++index) {
 		lua_pushinteger(L, static_cast<lua_Integer>(task.required_counts[index]));
 		lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));

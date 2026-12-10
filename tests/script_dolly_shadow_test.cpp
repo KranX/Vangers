@@ -87,22 +87,14 @@ int main() {
 						for (int tail_index : {0, 1, 9}) {
 							for (int tail_counter : {0, 1, 19, 20}) {
 								const core::DollyStep expected = core::AdvanceDolly(
-									x,
-									y,
-									sx,
-									sy,
-									world_size,
-									world_size,
-									tail_index,
-									tail_counter
+									x, y, sx, sy, world_size, world_size, tail_index, tail_counter
 								);
-								const std::string call = "dolly_advance(" +
-									std::to_string(x) + ", " + std::to_string(y) + ", " +
-									std::to_string(sx) + ", " + std::to_string(sy) + ", " +
-									std::to_string(world_size) + ", " +
-									std::to_string(world_size) + ", " +
-									std::to_string(tail_index) + ", " +
-									std::to_string(tail_counter) + ")";
+								const std::string call =
+									"dolly_advance(" + std::to_string(x) + ", " +
+									std::to_string(y) + ", " + std::to_string(sx) + ", " +
+									std::to_string(sy) + ", " + std::to_string(world_size) + ", " +
+									std::to_string(world_size) + ", " + std::to_string(tail_index) +
+									", " + std::to_string(tail_counter) + ")";
 								if (!engine.LoadString(call, "dolly advance", &error)) {
 									Check(false, "call " + call, error);
 									continue;
@@ -152,16 +144,11 @@ int main() {
 			for (int y : {0, 50}) {
 				for (int index : {0, 1, 3}) {
 					const int expected = core::DollyCirtStrength(
-						tail_x.data(),
-						tail_y.data(),
-						static_cast<int>(tail_x.size()),
-						x,
-						y,
-						index
+						tail_x.data(), tail_y.data(), static_cast<int>(tail_x.size()), x, y, index
 					);
 					const std::string call = "dolly_cirt(" + LuaArray(tail_x) + ", " +
-						LuaArray(tail_y) + ", " + std::to_string(x) + ", " +
-						std::to_string(y) + ", " + std::to_string(index) + ")";
+											 LuaArray(tail_y) + ", " + std::to_string(x) + ", " +
+											 std::to_string(y) + ", " + std::to_string(index) + ")";
 					if (!engine.LoadString(call, "dolly cirt", &error)) {
 						Check(false, "call " + call, error);
 						continue;
@@ -217,7 +204,8 @@ int main() {
 					expected_name = "catch";
 				}
 				const std::string call = "dolly_target(" + std::string(found ? "true" : "false") +
-					", " + std::to_string(distance) + ", " + std::to_string(radius) + ")";
+										 ", " + std::to_string(distance) + ", " +
+										 std::to_string(radius) + ")";
 				if (!engine.LoadString(call, "dolly target", &error)) {
 					Check(false, "call " + call, error);
 					continue;

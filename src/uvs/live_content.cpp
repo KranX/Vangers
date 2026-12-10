@@ -2,15 +2,15 @@
 
 #include <iostream>
 
-#include "univang.h"
 #include "core/tabutask_names.h"
+#include "univang.h"
 
 extern int MAX_MECHOS_MAIN;
 extern int MAX_MECHOS_RAFFA;
 extern int MAX_MECHOS_CONSTRACTOR;
 
-#include <cstring>
 #include <algorithm>
+#include <cstring>
 #include <string_view>
 #include <unordered_map>
 
@@ -46,8 +46,7 @@ bool ValidateDefinition(const LiveItemDefinition &definition, std::string *reaso
 		*reason = "item size must be 0..3";
 		return false;
 	}
-	if (definition.count < 0 || definition.steeler_full < 0 ||
-		definition.steeler_empty < 0) {
+	if (definition.count < 0 || definition.steeler_full < 0 || definition.steeler_empty < 0) {
 		*reason = "item count/steeler fields must be non-negative";
 		return false;
 	}
@@ -55,8 +54,7 @@ bool ValidateDefinition(const LiveItemDefinition &definition, std::string *reaso
 		*reason = "item price/sell values must be non-negative";
 		return false;
 	}
-	if (definition.shop.size() > 96 ||
-		definition.shop.find('\0') != std::string::npos ||
+	if (definition.shop.size() > 96 || definition.shop.find('\0') != std::string::npos ||
 		definition.shop.find("..") != std::string::npos ||
 		definition.shop.find('/') != std::string::npos ||
 		definition.shop.find('\\') != std::string::npos) {
@@ -73,8 +71,7 @@ struct CreatedItem {
 
 bool HasName(const std::vector<CreatedItem> &items, std::string_view name) {
 	for (const CreatedItem &entry : items) {
-		if (entry.item != nullptr && entry.item->name != nullptr &&
-			name == entry.item->name) {
+		if (entry.item != nullptr && entry.item->name != nullptr && name == entry.item->name) {
 			return true;
 		}
 	}
@@ -93,10 +90,7 @@ bool ShopHasItem(uvsShop *shop, int type) {
 	return false;
 }
 
-bool ValidateMechDefinition(
-	const LiveMechDefinition &definition,
-	std::string *reason
-) {
+bool ValidateMechDefinition(const LiveMechDefinition &definition, std::string *reason) {
 	if (definition.name.empty() || definition.name.size() > 64) {
 		*reason = "mech name must be 1..64 bytes";
 		return false;
@@ -113,8 +107,7 @@ bool ValidateMechDefinition(
 		*reason = "mech model must not contain NUL";
 		return false;
 	}
-	if (definition.type < UVS_CAR_TYPE::RAFFA ||
-		definition.type > UVS_CAR_TYPE::SPECIAL) {
+	if (definition.type < UVS_CAR_TYPE::RAFFA || definition.type > UVS_CAR_TYPE::SPECIAL) {
 		*reason = "mech type must be 0..5";
 		return false;
 	}
@@ -240,20 +233,14 @@ bool AppendItemDefinitions(
 		if (shop->Price != nullptr) {
 			int *prices = new int[MAX_ITEM_TYPE * 3]();
 			std::memcpy(
-				prices,
-				shop->Price,
-				sizeof(int) * static_cast<std::size_t>(base_count) * 3
+				prices, shop->Price, sizeof(int) * static_cast<std::size_t>(base_count) * 3
 			);
 			delete[] shop->Price;
 			shop->Price = prices;
 		}
 		if (shop->ItemHere != nullptr) {
 			char *item_here = new char[MAX_ITEM_TYPE]();
-			std::memcpy(
-				item_here,
-				shop->ItemHere,
-				static_cast<std::size_t>(base_count)
-			);
+			std::memcpy(item_here, shop->ItemHere, static_cast<std::size_t>(base_count));
 			delete[] shop->ItemHere;
 			shop->ItemHere = item_here;
 		}
@@ -290,9 +277,7 @@ bool AppendItemDefinitions(
 		for (std::size_t index = 0; index < created.size(); ++index) {
 			const LiveItemDefinition &definition = *created[index].definition;
 			if (!definition.shop.empty() && !shop_matched[index]) {
-				warnings->push_back(
-					definition.name + ": shop town not found: " + definition.shop
-				);
+				warnings->push_back(definition.name + ": shop town not found: " + definition.shop);
 			}
 		}
 	}
@@ -367,11 +352,10 @@ bool AppendMechDefinitions(
 		mech->MaxTeleport = definition.max_teleport;
 		mech->constractor = 0;
 
-		const int insert_at = definition.category == 0
-			? MAX_MECHOS_MAIN
-			: (definition.category == 1
-				   ? MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA
-				   : MAX_MECHOS_TYPE);
+		const int insert_at =
+			definition.category == 0
+				? MAX_MECHOS_MAIN
+				: (definition.category == 1 ? MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA : MAX_MECHOS_TYPE);
 		const int base_count = MAX_MECHOS_TYPE;
 		uvsMechosType **table = new uvsMechosType *[base_count + 1];
 		for (int index = 0; index < insert_at; ++index) {
@@ -443,8 +427,8 @@ bool ApplyWorldDefinitions(
 			reason = "world name must be 1..64 bytes";
 		} else if (definition.name.find('\0') != std::string::npos) {
 			reason = "world name must not contain NUL";
-		} else if (definition.x_power < 1 || definition.x_power > 16 ||
-				   definition.y_power < 1 || definition.y_power > 16) {
+		} else if (definition.x_power < 1 || definition.x_power > 16 || definition.y_power < 1 ||
+				   definition.y_power > 16) {
 			reason = "world size powers must be 1..16";
 		}
 		if (!reason.empty()) {
@@ -566,9 +550,7 @@ bool ApplyTownDefinitions(
 		}
 		if (definition.x >= owner->x_size || definition.y >= owner->y_size) {
 			if (warnings != nullptr) {
-				warnings->push_back(
-					"town position is outside world " + definition.name
-				);
+				warnings->push_back("town position is outside world " + definition.name);
 			}
 			continue;
 		}
@@ -611,8 +593,8 @@ bool ApplyWorldAdditions(
 		if (definition.name.empty() || definition.name.size() > 64 ||
 			definition.name.find('\0') != std::string::npos) {
 			reason = "world name must be 1..64 bytes";
-		} else if (definition.x_power < 1 || definition.x_power > 16 ||
-				   definition.y_power < 1 || definition.y_power > 16) {
+		} else if (definition.x_power < 1 || definition.x_power > 16 || definition.y_power < 1 ||
+				   definition.y_power > 16) {
 			reason = "world size powers must be 1..16";
 		}
 		if (!reason.empty()) {
@@ -630,8 +612,8 @@ bool ApplyWorldAdditions(
 			template_world = find_world(definition.template_name);
 			if (template_world == nullptr && warnings != nullptr) {
 				warnings->push_back(
-					definition.name + ": unknown template world " +
-					definition.template_name + "; using world 0 tables"
+					definition.name + ": unknown template world " + definition.template_name +
+					"; using world 0 tables"
 				);
 			}
 		}
@@ -644,21 +626,16 @@ bool ApplyWorldAdditions(
 		if (!uvsAppendWorld(world)) {
 			if (warnings != nullptr) {
 				warnings->push_back(
-					definition.name + ": world limit reached (" +
-					std::to_string(WORLD_MAX) + ")"
+					definition.name + ": world limit reached (" + std::to_string(WORLD_MAX) + ")"
 				);
 			}
 			delete world;
 			continue;
 		}
-		const int template_index =
-			template_world != nullptr ? template_world->gIndex : 0;
+		const int template_index = template_world != nullptr ? template_world->gIndex : 0;
 		uvsCopyWorldColorTables(template_index, world->gIndex);
 		uvsSetWorldLightParam(
-			world->gIndex,
-			definition.light[0],
-			definition.light[1],
-			definition.light[2]
+			world->gIndex, definition.light[0], definition.light[1], definition.light[2]
 		);
 	}
 	return true;
@@ -736,14 +713,13 @@ bool ApplyPassageDefinitions(
 			continue;
 		}
 		bool duplicate = false;
-		for (listElem *entry = PassageTail; entry != nullptr && !duplicate;
-			 entry = entry->next) {
+		for (listElem *entry = PassageTail; entry != nullptr && !duplicate; entry = entry->next) {
 			uvsPassage *existing = static_cast<uvsPassage *>(entry);
 			if (existing->name == nullptr) {
 				continue;
 			}
 			duplicate = definition.name == existing->name ||
-				(existing->Pworld == from && existing->Poutput == to);
+						(existing->Pworld == from && existing->Poutput == to);
 		}
 		if (duplicate) {
 			if (warnings != nullptr) {
@@ -787,8 +763,7 @@ bool ApplyTabutaskDefinitions(
 		}
 		return false;
 	}
-	if (MAX_TABUTASK + static_cast<int>(definitions.size()) >
-		MAX_TABUTASK_RESERVED) {
+	if (MAX_TABUTASK + static_cast<int>(definitions.size()) > MAX_TABUTASK_RESERVED) {
 		if (error != nullptr) {
 			*error = "live tabutask offers exceed the reserved task range";
 		}
@@ -814,12 +789,10 @@ bool ApplyTabutaskDefinitions(
 		}
 	}
 	auto town_id = [](const TownRef &town) {
-		return town.escave != nullptr ? town.escave->TabuTaskID
-									  : town.spot->TabuTaskID;
+		return town.escave != nullptr ? town.escave->TabuTaskID : town.spot->TabuTaskID;
 	};
 	auto town_count = [](const TownRef &town) {
-		return town.escave != nullptr ? town.escave->TabuTaskCount
-									  : town.spot->TabuTaskCount;
+		return town.escave != nullptr ? town.escave->TabuTaskCount : town.spot->TabuTaskCount;
 	};
 	auto set_town_id = [](TownRef &town, int id) {
 		if (town.escave != nullptr) {
@@ -860,8 +833,7 @@ bool ApplyTabutaskDefinitions(
 	};
 	auto find_mech = [](const std::string &name) {
 		for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
-			if (uvsMechosTable[index] != nullptr &&
-				uvsMechosTable[index]->name != nullptr &&
+			if (uvsMechosTable[index] != nullptr && uvsMechosTable[index]->name != nullptr &&
 				name == uvsMechosTable[index]->name) {
 				return index;
 			}
@@ -880,20 +852,18 @@ bool ApplyTabutaskDefinitions(
 
 	for (const LiveTabutaskOfferDefinition &definition : definitions) {
 		TownRef *offer_town = find_town(definition.town);
-		if (offer_town == nullptr || town_id(*offer_town) < 0 ||
-			town_count(*offer_town) <= 0) {
+		if (offer_town == nullptr || town_id(*offer_town) < 0 || town_count(*offer_town) <= 0) {
 			if (warnings != nullptr) {
 				warnings->push_back(
-					definition.name +
-					": only a town with a base task group can receive pack offers"
+					definition.name + ": only a town with a base task group can receive pack offers"
 				);
 			}
 			continue;
 		}
 		const int target_id = vangers::core::TabutaskTargetId(definition.target);
 		const int work_id = definition.work_id >= 0
-			? definition.work_id
-			: vangers::core::TabutaskWorkId(definition.work);
+								? definition.work_id
+								: vangers::core::TabutaskWorkId(definition.work);
 		if (target_id < 0 || work_id < 0) {
 			if (warnings != nullptr) {
 				warnings->push_back(definition.name + ": unknown target or work");
@@ -903,24 +873,20 @@ bool ApplyTabutaskDefinitions(
 		uvsWorld *world = find_world(definition.world);
 		if (world == nullptr) {
 			if (warnings != nullptr) {
-				warnings->push_back(
-					definition.name + ": unknown world " + definition.world
-				);
+				warnings->push_back(definition.name + ": unknown world " + definition.world);
 			}
 			continue;
 		}
 		uvsTarget *target = nullptr;
 		if (target_id == UVS_TARGET::ESCAVE && EscaveTail != nullptr) {
-			uvsEscave *town = static_cast<uvsEscave *>(
-				EscaveTail->seekName(definition.target_town.c_str())
-			);
+			uvsEscave *town =
+				static_cast<uvsEscave *>(EscaveTail->seekName(definition.target_town.c_str()));
 			if (town != nullptr) {
 				target = static_cast<uvsTarget *>(town);
 			}
 		} else if (target_id == UVS_TARGET::SPOT && SpotTail != nullptr) {
-			uvsSpot *town = static_cast<uvsSpot *>(
-				SpotTail->seekName(definition.target_town.c_str())
-			);
+			uvsSpot *town =
+				static_cast<uvsSpot *>(SpotTail->seekName(definition.target_town.c_str()));
 			if (town != nullptr) {
 				target = static_cast<uvsTarget *>(town);
 			}
@@ -929,17 +895,15 @@ bool ApplyTabutaskDefinitions(
 			target == nullptr) {
 			if (warnings != nullptr) {
 				warnings->push_back(
-					definition.name + ": unknown target town " +
-					definition.target_town
+					definition.name + ": unknown target town " + definition.target_town
 				);
 			}
 			continue;
 		}
 
 		const bool vangers_target = target_id == UVS_TARGET::VANGERS;
-		const std::size_t item_count = vangers_target
-			? definition.flags.size()
-			: definition.items.size();
+		const std::size_t item_count =
+			vangers_target ? definition.flags.size() : definition.items.size();
 		std::vector<int> item_values;
 		item_values.reserve(item_count);
 		bool items_ok = true;
@@ -1026,15 +990,12 @@ bool ApplyTabutaskDefinitions(
 		const int inserted = static_cast<int>(group.tasks.size());
 		const int insert_pos = town_id(*group.town) + town_count(*group.town);
 		std::vector<listElem *> order;
-		for (listElem *entry = TabuTaskTypeTail; entry != nullptr;
-			 entry = entry->next) {
+		for (listElem *entry = TabuTaskTypeTail; entry != nullptr; entry = entry->next) {
 			order.push_back(entry);
 		}
 		if (insert_pos < 0 || insert_pos > static_cast<int>(order.size())) {
 			if (warnings != nullptr) {
-				warnings->push_back(
-					group.town->name + ": base task range is inconsistent"
-				);
+				warnings->push_back(group.town->name + ": base task range is inconsistent");
 			}
 			for (uvsTabuTaskType *task : group.tasks) {
 				delete task;
@@ -1043,8 +1004,7 @@ bool ApplyTabutaskDefinitions(
 		}
 		order.insert(order.begin() + insert_pos, group.tasks.begin(), group.tasks.end());
 		for (std::size_t index = 0; index < order.size(); ++index) {
-			order[index]->next =
-				index + 1 < order.size() ? order[index + 1] : nullptr;
+			order[index]->next = index + 1 < order.size() ? order[index + 1] : nullptr;
 			order[index]->prev = index > 0 ? order[index - 1] : order.back();
 		}
 		TabuTaskTypeTail = order.front();
@@ -1068,18 +1028,12 @@ uvsShop *CloneShop(const uvsShop *source) {
 	if (source->Price != nullptr) {
 		shop->Price = new int[MAX_ITEM_TYPE * 3];
 		std::memcpy(
-			shop->Price,
-			source->Price,
-			sizeof(int) * static_cast<std::size_t>(MAX_ITEM_TYPE) * 3
+			shop->Price, source->Price, sizeof(int) * static_cast<std::size_t>(MAX_ITEM_TYPE) * 3
 		);
 	}
 	if (source->ItemHere != nullptr) {
 		shop->ItemHere = new char[MAX_ITEM_TYPE];
-		std::memcpy(
-			shop->ItemHere,
-			source->ItemHere,
-			static_cast<std::size_t>(MAX_ITEM_TYPE)
-		);
+		std::memcpy(shop->ItemHere, source->ItemHere, static_cast<std::size_t>(MAX_ITEM_TYPE));
 	}
 	for (listElem *entry = source->Pmechos; entry != nullptr; entry = entry->next) {
 		const uvsMechos *mech = static_cast<const uvsMechos *>(entry);
@@ -1222,8 +1176,7 @@ bool ApplyTownAdditions(
 			if (source == nullptr) {
 				if (warnings != nullptr) {
 					warnings->push_back(
-						definition.name + ": unknown escave template " +
-						definition.template_name
+						definition.name + ": unknown escave template " + definition.template_name
 					);
 				}
 				continue;
@@ -1250,15 +1203,13 @@ bool ApplyTownAdditions(
 		} else {
 			uvsSpot *source = nullptr;
 			if (SpotTail != nullptr) {
-				source = static_cast<uvsSpot *>(
-					SpotTail->seekName(definition.template_name.c_str())
-				);
+				source =
+					static_cast<uvsSpot *>(SpotTail->seekName(definition.template_name.c_str()));
 			}
 			if (source == nullptr) {
 				if (warnings != nullptr) {
 					warnings->push_back(
-						definition.name + ": unknown spot template " +
-						definition.template_name
+						definition.name + ": unknown spot template " + definition.template_name
 					);
 				}
 				continue;

@@ -400,19 +400,18 @@ int main() {
 
 	for (int event_code = 1; event_code <= 19; ++event_code) {
 		for (bool gamer : {false, true}) {
-			const core::VangerEventDecision expected = core::DecideVangerEvent(
-				static_cast<core::VangerEvent>(event_code),
-				gamer
-			);
+			const core::VangerEventDecision expected =
+				core::DecideVangerEvent(static_cast<core::VangerEvent>(event_code), gamer);
 			const std::string call = "vanger_decide(" + std::to_string(event_code) + ", " +
-				(gamer ? "true" : "false") + ")";
+									 (gamer ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger decision", &error)) {
 				Check(false, "call " + call, error);
 				continue;
 			}
 
-			const std::string expression = "vanger_matches('" + std::string(ActionName(expected.action)) +
-				"', '" + StatusName(expected.status) + "', '" + TimerName(expected.timer) + "', " +
+			const std::string expression =
+				"vanger_matches('" + std::string(ActionName(expected.action)) + "', '" +
+				StatusName(expected.status) + "', '" + TimerName(expected.timer) + "', " +
 				(expected.shift_orders ? "true" : "false") + ")";
 			double actual = 0;
 			if (!Eval(engine, expression, &actual, &error)) {
@@ -422,8 +421,7 @@ int main() {
 				actual == 1.0,
 				"vanger event shadow " + call,
 				"action=" + std::string(ActionName(expected.action)) +
-					" status=" + StatusName(expected.status) +
-					" timer=" + TimerName(expected.timer)
+					" status=" + StatusName(expected.status) + " timer=" + TimerName(expected.timer)
 			);
 		}
 	}
@@ -436,11 +434,10 @@ int main() {
 		const bool out_roll = (mask & 16) != 0;
 		const core::BunchSlaveEscaveAction expected =
 			core::DecideBunchSlaveEscave(killer, soon, soon_roll, now, out_roll);
-		const std::string call = "vanger_escave(" +
-			std::string(killer ? "true" : "false") + ", " +
-			(soon ? "true" : "false") + ", " + (soon_roll ? "true" : "false") +
-			", " + (now ? "true" : "false") + ", " +
-			(out_roll ? "true" : "false") + ")";
+		const std::string call = "vanger_escave(" + std::string(killer ? "true" : "false") + ", " +
+								 (soon ? "true" : "false") + ", " + (soon_roll ? "true" : "false") +
+								 ", " + (now ? "true" : "false") + ", " +
+								 (out_roll ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "vanger escave", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -464,9 +461,9 @@ int main() {
 		const bool now = (mask & 4) != 0;
 		const core::BunchSlaveSpotAction expected =
 			core::DecideBunchSlaveSpot(soon, wait_roll, now);
-		const std::string call = "vanger_spot(" +
-			std::string(soon ? "true" : "false") + ", " +
-			(wait_roll ? "true" : "false") + ", " + (now ? "true" : "false") + ")";
+		const std::string call = "vanger_spot(" + std::string(soon ? "true" : "false") + ", " +
+								 (wait_roll ? "true" : "false") + ", " + (now ? "true" : "false") +
+								 ")";
 		if (!engine.LoadString(call, "vanger spot", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -474,8 +471,7 @@ int main() {
 		double actual = 0;
 		if (!Eval(
 				engine,
-				"(vanger_sleep_mode == '" + std::string(SpotActionName(expected)) +
-					"' and 1 or 0)",
+				"(vanger_sleep_mode == '" + std::string(SpotActionName(expected)) + "' and 1 or 0)",
 				&actual,
 				&error
 			)) {
@@ -491,20 +487,13 @@ int main() {
 		const bool thief_roll = (mask & 8) != 0;
 		const bool shop_roll = (mask & 16) != 0;
 		const bool out_roll = (mask & 32) != 0;
-		const core::CaravanEscaveAction expected = core::DecideCaravanEscave(
-			thief,
-			soon,
-			now,
-			thief_roll,
-			shop_roll,
-			out_roll
-		);
-		const std::string call = "vanger_caravan_escave(" +
-			std::string(thief ? "true" : "false") + ", " +
-			(soon ? "true" : "false") + ", " + (now ? "true" : "false") + ", " +
-			(thief_roll ? "true" : "false") + ", " +
-			(shop_roll ? "true" : "false") + ", " +
-			(out_roll ? "true" : "false") + ")";
+		const core::CaravanEscaveAction expected =
+			core::DecideCaravanEscave(thief, soon, now, thief_roll, shop_roll, out_roll);
+		const std::string call = "vanger_caravan_escave(" + std::string(thief ? "true" : "false") +
+								 ", " + (soon ? "true" : "false") + ", " +
+								 (now ? "true" : "false") + ", " + (thief_roll ? "true" : "false") +
+								 ", " + (shop_roll ? "true" : "false") + ", " +
+								 (out_roll ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "vanger caravan escave", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -529,10 +518,10 @@ int main() {
 		const bool thief_roll = (mask & 8) != 0;
 		const core::CaravanSpotAction expected =
 			core::DecideCaravanSpot(thief, soon, now, thief_roll);
-		const std::string call = "vanger_caravan_spot(" +
-			std::string(thief ? "true" : "false") + ", " +
-			(soon ? "true" : "false") + ", " + (now ? "true" : "false") + ", " +
-			(thief_roll ? "true" : "false") + ")";
+		const std::string call = "vanger_caravan_spot(" + std::string(thief ? "true" : "false") +
+								 ", " + (soon ? "true" : "false") + ", " +
+								 (now ? "true" : "false") + ", " + (thief_roll ? "true" : "false") +
+								 ")";
 		if (!engine.LoadString(call, "vanger caravan spot", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -554,9 +543,8 @@ int main() {
 		for (bool roll_zero : {false, true}) {
 			const core::TabutaskSleepAction expected =
 				core::DecideTabutaskSleep(at_spot, roll_zero);
-			const std::string call = "vanger_tabutask(" +
-				std::string(at_spot ? "true" : "false") + ", " +
-				(roll_zero ? "true" : "false") + ")";
+			const std::string call = "vanger_tabutask(" + std::string(at_spot ? "true" : "false") +
+									 ", " + (roll_zero ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger tabutask", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -581,7 +569,8 @@ int main() {
 				const core::JumpColorDecision expected =
 					core::DecideJumpColor(color, unable, shape);
 				const std::string call = "vanger_jump(" + std::to_string(color) + ", " +
-					(unable ? "true" : "false") + ", " + std::to_string(shape) + ")";
+										 (unable ? "true" : "false") + ", " +
+										 std::to_string(shape) + ")";
 				if (!engine.LoadString(call, "vanger jump", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -605,10 +594,9 @@ int main() {
 
 	for (int shape = -1; shape <= 11; ++shape) {
 		for (bool first_visit : {false, true}) {
-			const core::SpotArrivalPlan expected =
-				core::PlanSpotArrival(shape, first_visit);
-			const std::string call = "vanger_spot_arrival(" + std::to_string(shape) +
-				", " + (first_visit ? "true" : "false") + ")";
+			const core::SpotArrivalPlan expected = core::PlanSpotArrival(shape, first_visit);
+			const std::string call = "vanger_spot_arrival(" + std::to_string(shape) + ", " +
+									 (first_visit ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger spot arrival", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -632,16 +620,15 @@ int main() {
 			double action = 0;
 			if (!Eval(
 					engine,
-					"(vanger_arrival_action == '" +
-						std::string(SpotArrivalName(expected.action)) + "' and 1 or 0)",
+					"(vanger_arrival_action == '" + std::string(SpotArrivalName(expected.action)) +
+						"' and 1 or 0)",
 					&action,
 					&error
 				)) {
 				continue;
 			}
 			Check(
-				action == 1.0 &&
-					(bring != 0.0) == expected.bring_goods &&
+				action == 1.0 && (bring != 0.0) == expected.bring_goods &&
 					(free_items != 0.0) == expected.free_items &&
 					(update != 0.0) == expected.update_list_always &&
 					(roll_update != 0.0) == expected.roll_update_list &&
@@ -681,8 +668,8 @@ int main() {
 			const core::KillerApproach expected =
 				core::DecideKillerApproach(same_world, main_world);
 			const std::string call = "vanger_killer_approach(" +
-				std::string(same_world ? "true" : "false") + ", " +
-				(main_world ? "true" : "false") + ")";
+									 std::string(same_world ? "true" : "false") + ", " +
+									 (main_world ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger killer approach", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -690,8 +677,8 @@ int main() {
 			double actual = 0;
 			if (!Eval(
 					engine,
-					"(vanger_approach == '" +
-						std::string(KillerApproachName(expected)) + "' and 1 or 0)",
+					"(vanger_approach == '" + std::string(KillerApproachName(expected)) +
+						"' and 1 or 0)",
 					&actual,
 					&error
 				)) {
@@ -708,8 +695,8 @@ int main() {
 			const bool u2 = (mask & 4) != 0;
 			const int expected = core::ChooseRespawnWorld(roll3, u0, u1, u2);
 			const std::string call = "vanger_respawn(" + std::to_string(roll3) + ", " +
-				(u0 ? "true" : "false") + ", " + (u1 ? "true" : "false") + ", " +
-				(u2 ? "true" : "false") + ")";
+									 (u0 ? "true" : "false") + ", " + (u1 ? "true" : "false") +
+									 ", " + (u2 ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger respawn", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -721,8 +708,7 @@ int main() {
 			Check(
 				actual == static_cast<double>(expected),
 				"respawn world shadow " + call,
-				std::to_string(static_cast<int>(actual)) + " != " +
-					std::to_string(expected)
+				std::to_string(static_cast<int>(actual)) + " != " + std::to_string(expected)
 			);
 		}
 	}
@@ -743,16 +729,15 @@ int main() {
 							speed,
 							[&log, &roll_index, &emu_rolls](int n) {
 								log += std::to_string(n) + ",";
-								const int value =
-									roll_index < 2 ? emu_rolls[roll_index] : 0;
+								const int value = roll_index < 2 ? emu_rolls[roll_index] : 0;
 								++roll_index;
 								return value;
 							}
 						);
-						const std::string call = "vanger_emu_step(" + std::to_string(x) +
-							", " + std::to_string(y) + ", " + std::to_string(target_x) +
-							", " + std::to_string(target_y) + ", " + std::to_string(speed) +
-							", {1,3}, \"" + log + "\")";
+						const std::string call =
+							"vanger_emu_step(" + std::to_string(x) + ", " + std::to_string(y) +
+							", " + std::to_string(target_x) + ", " + std::to_string(target_y) +
+							", " + std::to_string(speed) + ", {1,3}, \"" + log + "\")";
 						if (!engine.LoadString(call, "vanger emu step", &error)) {
 							Check(false, "call " + call, error);
 							continue;
@@ -766,13 +751,11 @@ int main() {
 							continue;
 						}
 						Check(
-							actual_x == expected.x && actual_y == expected.y &&
-								roll_ok != 0.0,
+							actual_x == expected.x && actual_y == expected.y && roll_ok != 0.0,
 							"emu step shadow " + call,
 							std::to_string(static_cast<int>(actual_x)) + "," +
 								std::to_string(static_cast<int>(actual_y)) + " != " +
-								std::to_string(expected.x) + "," +
-								std::to_string(expected.y)
+								std::to_string(expected.x) + "," + std::to_string(expected.y)
 						);
 					}
 				}
@@ -797,21 +780,15 @@ int main() {
 						for (int speed_max = 1; speed_max <= 2; ++speed_max) {
 							for (int cirt_radius : {4, 6}) {
 								const core::EmuArrival expected = core::CheckEmuArrival(
-									x,
-									y,
-									target_x,
-									target_y,
-									event,
-									speed_max,
-									cirt_radius
+									x, y, target_x, target_y, event, speed_max, cirt_radius
 								);
-								const std::string call = "vanger_emu_arrival(" +
-									std::to_string(x) + ", " + std::to_string(y) + ", " +
-									std::to_string(target_x) + ", " +
-									std::to_string(target_y) + ", '" +
-									std::string(EmuEventName(event)) + "', " +
-									std::to_string(speed_max) + ", " +
-									std::to_string(cirt_radius) + ")";
+								const std::string call = "vanger_emu_arrival(" + std::to_string(x) +
+														 ", " + std::to_string(y) + ", " +
+														 std::to_string(target_x) + ", " +
+														 std::to_string(target_y) + ", '" +
+														 std::string(EmuEventName(event)) + "', " +
+														 std::to_string(speed_max) + ", " +
+														 std::to_string(cirt_radius) + ")";
 								if (!engine.LoadString(call, "vanger emu arrival", &error)) {
 									Check(false, "call " + call, error);
 									continue;
@@ -832,8 +809,7 @@ int main() {
 									continue;
 								}
 								Check(
-									kind == 1.0 && actual_x == expected.x &&
-										actual_y == expected.y,
+									kind == 1.0 && actual_x == expected.x && actual_y == expected.y,
 									"emu arrival shadow " + call
 								);
 							}
@@ -846,10 +822,9 @@ int main() {
 
 	for (int dominance : {0, 50, 95, 99, 100, 120}) {
 		for (int gamer_kill = 0; gamer_kill <= 7; ++gamer_kill) {
-			const core::KillStaticResult expected =
-				core::ApplyKillStatic(dominance, gamer_kill);
-			const std::string call = "vanger_kill_static(" + std::to_string(dominance) +
-				", " + std::to_string(gamer_kill) + ")";
+			const core::KillStaticResult expected = core::ApplyKillStatic(dominance, gamer_kill);
+			const std::string call = "vanger_kill_static(" + std::to_string(dominance) + ", " +
+									 std::to_string(gamer_kill) + ")";
 			if (!engine.LoadString(call, "vanger kill static", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -877,10 +852,10 @@ int main() {
 		const bool goods_is_weezyk = (mask & 8) != 0;
 		const core::StartRacePlan expected =
 			core::PlanStartRace(is_race, started, has_weezyk, goods_is_weezyk);
-		const std::string call = "vanger_start_race(" +
-			std::string(is_race ? "true" : "false") + ", " +
-			(started ? "true" : "false") + ", " + (has_weezyk ? "true" : "false") +
-			", " + (goods_is_weezyk ? "true" : "false") + ")";
+		const std::string call = "vanger_start_race(" + std::string(is_race ? "true" : "false") +
+								 ", " + (started ? "true" : "false") + ", " +
+								 (has_weezyk ? "true" : "false") + ", " +
+								 (goods_is_weezyk ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "vanger start race", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -900,11 +875,10 @@ int main() {
 
 	for (int passage = 0; passage < 2; ++passage) {
 		for (int world = 0; world < 2; ++world) {
-			const bool expected =
-				core::CanEnterJumpTarget(passage != 0, world != 0);
+			const bool expected = core::CanEnterJumpTarget(passage != 0, world != 0);
 			const std::string call = "vanger_jump_target(" +
-				std::string(passage ? "true" : "false") + ", " +
-				(std::string(world ? "true" : "false")) + ")";
+									 std::string(passage ? "true" : "false") + ", " +
+									 (std::string(world ? "true" : "false")) + ")";
 			if (!engine.LoadString(call, "vanger jump target", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -919,10 +893,9 @@ int main() {
 
 	for (int visit_before = -2; visit_before <= 2; ++visit_before) {
 		for (int dominance : {-5, 0, 90, 95, 100, 105}) {
-			const core::WorldVisitPlan expected =
-				core::PlanWorldVisit(visit_before, dominance);
-			const std::string call = "vanger_world_visit(" +
-				std::to_string(visit_before) + ", " + std::to_string(dominance) + ")";
+			const core::WorldVisitPlan expected = core::PlanWorldVisit(visit_before, dominance);
+			const std::string call = "vanger_world_visit(" + std::to_string(visit_before) + ", " +
+									 std::to_string(dominance) + ")";
 			if (!engine.LoadString(call, "vanger world visit", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -938,8 +911,7 @@ int main() {
 				continue;
 			}
 			Check(
-				after == expected.visit_after &&
-					(first != 0.0) == expected.first_visit &&
+				after == expected.visit_after && (first != 0.0) == expected.first_visit &&
 					(show != 0.0) == expected.show_dominance &&
 					dominance_after == expected.dominance_after,
 				"world visit shadow " + call
@@ -950,15 +922,11 @@ int main() {
 	for (int has_escaves = 0; has_escaves < 2; ++has_escaves) {
 		for (int stage : {-1, 0, 2}) {
 			for (int unable = 0; unable < 2; ++unable) {
-				const core::JumpCyclePlan expected = core::PlanJumpCycle(
-					has_escaves != 0,
-					stage,
-					unable != 0
-				);
-				const std::string call = "vanger_jump_cycle(" +
-					std::string(has_escaves ? "true" : "false") + ", " +
-					std::to_string(stage) + ", " +
-					std::string(unable ? "true" : "false") + ")";
+				const core::JumpCyclePlan expected =
+					core::PlanJumpCycle(has_escaves != 0, stage, unable != 0);
+				const std::string call =
+					"vanger_jump_cycle(" + std::string(has_escaves ? "true" : "false") + ", " +
+					std::to_string(stage) + ", " + std::string(unable ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "vanger jump cycle", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -970,8 +938,7 @@ int main() {
 					continue;
 				}
 				Check(
-					cycle == expected.cycle &&
-						(unable_flag != 0.0) == expected.world_unable,
+					cycle == expected.cycle && (unable_flag != 0.0) == expected.world_unable,
 					"jump cycle shadow " + call
 				);
 			}
@@ -980,8 +947,7 @@ int main() {
 
 	for (int thief = 0; thief < 2; ++thief) {
 		const bool expected = core::JumpRollsSpeed(thief != 0);
-		const std::string call =
-			"vanger_jump_speed(" + std::string(thief ? "true" : "false") + ")";
+		const std::string call = "vanger_jump_speed(" + std::string(thief ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "vanger jump speed", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -1009,28 +975,20 @@ int main() {
 	for (int has_name = 0; has_name < 2; ++has_name) {
 		for (int spot = 0; spot < 2; ++spot) {
 			for (int escave = 0; escave < 2; ++escave) {
-				const auto expected_escave = core::PlanEscaveExit(
-					has_name != 0,
-					spot != 0,
-					escave != 0
-				);
-				const std::string args = "(" +
-					std::string(has_name ? "true" : "false") + ", " +
-					std::string(spot ? "true" : "false") + ", " +
-					std::string(escave ? "true" : "false") + ")";
-				if (!engine.LoadString(
-						"vanger_escave_exit" + args,
-						"vanger escave exit",
-						&error
-					)) {
+				const auto expected_escave =
+					core::PlanEscaveExit(has_name != 0, spot != 0, escave != 0);
+				const std::string args = "(" + std::string(has_name ? "true" : "false") + ", " +
+										 std::string(spot ? "true" : "false") + ", " +
+										 std::string(escave ? "true" : "false") + ")";
+				if (!engine.LoadString("vanger_escave_exit" + args, "vanger escave exit", &error)) {
 					Check(false, "escave exit call " + args, error);
 					continue;
 				}
 				double ok = 0;
 				if (!Eval(
 						engine,
-						"(vanger_exit_destination == '" +
-							std::string(exit_name(expected_escave)) + "' and 1 or 0)",
+						"(vanger_exit_destination == '" + std::string(exit_name(expected_escave)) +
+							"' and 1 or 0)",
 						&ok,
 						&error
 					)) {
@@ -1040,18 +998,14 @@ int main() {
 
 				const auto expected_spot =
 					core::PlanSpotExit(has_name != 0, spot != 0, escave != 0);
-				if (!engine.LoadString(
-						"vanger_spot_exit" + args,
-						"vanger spot exit",
-						&error
-					)) {
+				if (!engine.LoadString("vanger_spot_exit" + args, "vanger spot exit", &error)) {
 					Check(false, "spot exit call " + args, error);
 					continue;
 				}
 				if (!Eval(
 						engine,
-						"(vanger_exit_destination == '" +
-							std::string(exit_name(expected_spot)) + "' and 1 or 0)",
+						"(vanger_exit_destination == '" + std::string(exit_name(expected_spot)) +
+							"' and 1 or 0)",
 						&ok,
 						&error
 					)) {
@@ -1064,11 +1018,10 @@ int main() {
 
 	for (int has_trade = 0; has_trade < 2; ++has_trade) {
 		for (int thief = 0; thief < 2; ++thief) {
-			const bool expected =
-				core::ExitBuysTradeItem(has_trade != 0, thief != 0);
+			const bool expected = core::ExitBuysTradeItem(has_trade != 0, thief != 0);
 			const std::string call = "vanger_exit_buys(" +
-				std::string(has_trade ? "true" : "false") + ", " +
-				std::string(thief ? "true" : "false") + ")";
+									 std::string(has_trade ? "true" : "false") + ", " +
+									 std::string(thief ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger exit buys", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -1085,17 +1038,13 @@ int main() {
 		for (int active = 0; active < 2; ++active) {
 			for (int free = 0; free < 2; ++free) {
 				for (int roll = 0; roll < 2; ++roll) {
-					const core::EmuQuantAction expected = core::PlanEmuQuant(
-						emu_shape != 0,
-						active != 0,
-						free != 0,
-						roll != 0
-					);
+					const core::EmuQuantAction expected =
+						core::PlanEmuQuant(emu_shape != 0, active != 0, free != 0, roll != 0);
 					const std::string call = "vanger_emu(" +
-						std::string(emu_shape ? "true" : "false") + ", " +
-						std::string(active ? "true" : "false") + ", " +
-						std::string(free ? "true" : "false") + ", " +
-						std::string(roll ? "true" : "false") + ")";
+											 std::string(emu_shape ? "true" : "false") + ", " +
+											 std::string(active ? "true" : "false") + ", " +
+											 std::string(free ? "true" : "false") + ", " +
+											 std::string(roll ? "true" : "false") + ")";
 					if (!engine.LoadString(call, "vanger emu", &error)) {
 						Check(false, "call " + call, error);
 						continue;
@@ -1105,9 +1054,7 @@ int main() {
 							engine,
 							"(vanger_emu_action == '" +
 								std::string(
-									expected == core::EmuQuantAction::Step
-										? "step"
-										: "none"
+									expected == core::EmuQuantAction::Step ? "step" : "none"
 								) +
 								"' and 1 or 0)",
 							&ok,
@@ -1124,9 +1071,8 @@ int main() {
 	for (int gamer = 0; gamer < 2; ++gamer) {
 		for (int network = 0; network < 2; ++network) {
 			const bool expected = core::CanShiftVangerOrders(gamer != 0, network != 0);
-			const std::string call = "vanger_shift(" +
-				std::string(gamer ? "true" : "false") + ", " +
-				std::string(network ? "true" : "false") + ")";
+			const std::string call = "vanger_shift(" + std::string(gamer ? "true" : "false") +
+									 ", " + std::string(network ? "true" : "false") + ")";
 			if (engine.LoadString(call, "vanger shift", &error)) {
 				double actual = 0;
 				if (Eval(engine, "vanger_shift_ok", &actual, &error)) {
@@ -1138,8 +1084,7 @@ int main() {
 
 	for (int same = 0; same < 2; ++same) {
 		const bool expected = core::ShouldRefreshShopGoods(same != 0);
-		const std::string call =
-			"vanger_goods(" + std::string(same ? "true" : "false") + ")";
+		const std::string call = "vanger_goods(" + std::string(same ? "true" : "false") + ")";
 		if (engine.LoadString(call, "vanger goods", &error)) {
 			double actual = 0;
 			if (Eval(engine, "vanger_goods_ok", &actual, &error)) {
@@ -1151,9 +1096,8 @@ int main() {
 	for (int escave = 0; escave < 2; ++escave) {
 		for (int world = 0; world < 2; ++world) {
 			const bool expected = core::CanOfferRealHunter(escave != 0, world != 0);
-			const std::string call = "vanger_hunter(" +
-				std::string(escave ? "true" : "false") + ", " +
-				std::string(world ? "true" : "false") + ")";
+			const std::string call = "vanger_hunter(" + std::string(escave ? "true" : "false") +
+									 ", " + std::string(world ? "true" : "false") + ")";
 			if (engine.LoadString(call, "vanger hunter", &error)) {
 				double actual = 0;
 				if (Eval(engine, "vanger_hunter_ok", &actual, &error)) {
@@ -1165,10 +1109,9 @@ int main() {
 
 	for (int bios : {1, 5}) {
 		for (int speed : {1, 20}) {
-			const core::VangerRespawnPlan expected =
-				core::PlanVangerRespawn(bios, speed);
-			const std::string call = "vanger_respawn_plan(" + std::to_string(bios) +
-				", " + std::to_string(speed) + ")";
+			const core::VangerRespawnPlan expected = core::PlanVangerRespawn(bios, speed);
+			const std::string call =
+				"vanger_respawn_plan(" + std::to_string(bios) + ", " + std::to_string(speed) + ")";
 			if (!engine.LoadString(call, "vanger respawn", &error)) {
 				continue;
 			}
@@ -1191,9 +1134,8 @@ int main() {
 				continue;
 			}
 			Check(
-				rating == expected.rating && status == expected.status &&
-					shape == expected.shape && bios_max == expected.bios_max &&
-					speed_base == expected.speed_base &&
+				rating == expected.rating && status == expected.status && shape == expected.shape &&
+					bios_max == expected.bios_max && speed_base == expected.speed_base &&
 					speed_range == expected.speed_range &&
 					(clear != 0.0) == expected.clear_inventory &&
 					(orders != 0.0) == expected.reset_orders,
@@ -1219,17 +1161,11 @@ int main() {
 			for (int sleeping = 0; sleeping < 2; ++sleeping) {
 				for (int mech = 0; mech < 2; ++mech) {
 					const core::KillerPreparationPlan expected =
-						core::PlanKillerPreparation(
-							bunch != 0,
-							now,
-							sleeping != 0,
-							mech != 0
-						);
-					const std::string call = "vanger_killer_prep(" +
-						std::string(bunch ? "true" : "false") + ", " +
-						std::to_string(now) + ", " +
-						std::string(sleeping ? "true" : "false") + ", " +
-						std::string(mech ? "true" : "false") + ")";
+						core::PlanKillerPreparation(bunch != 0, now, sleeping != 0, mech != 0);
+					const std::string call =
+						"vanger_killer_prep(" + std::string(bunch ? "true" : "false") + ", " +
+						std::to_string(now) + ", " + std::string(sleeping ? "true" : "false") +
+						", " + std::string(mech ? "true" : "false") + ")";
 					if (!engine.LoadString(call, "vanger killer prep", &error)) {
 						continue;
 					}
@@ -1276,19 +1212,13 @@ int main() {
 				for (int previous : {0, 4, 5}) {
 					for (int progress = 0; progress < 2; ++progress) {
 						const core::FarmerSeedPlan expected = core::PlanFarmerSeed(
-							seed_sum,
-							no_farmers != 0,
-							world_seed,
-							5,
-							previous,
-							progress != 0
+							seed_sum, no_farmers != 0, world_seed, 5, previous, progress != 0
 						);
-						const std::string call = "vanger_farmer_seed(" +
-							std::to_string(seed_sum) + ", " +
-							std::string(no_farmers ? "true" : "false") + ", " +
-							std::to_string(world_seed) + ", 5, " +
-							std::to_string(previous) + ", " +
-							std::string(progress ? "true" : "false") + ")";
+						const std::string call = "vanger_farmer_seed(" + std::to_string(seed_sum) +
+												 ", " + std::string(no_farmers ? "true" : "false") +
+												 ", " + std::to_string(world_seed) + ", 5, " +
+												 std::to_string(previous) + ", " +
+												 std::string(progress ? "true" : "false") + ")";
 						if (!engine.LoadString(call, "vanger farmer seed", &error)) {
 							continue;
 						}
@@ -1299,8 +1229,7 @@ int main() {
 							continue;
 						}
 						Check(
-							actual_seed == expected.seed &&
-								(stop != 0.0) == expected.stop_harvest,
+							actual_seed == expected.seed && (stop != 0.0) == expected.stop_harvest,
 							"farmer seed shadow " + call
 						);
 					}
@@ -1313,15 +1242,11 @@ int main() {
 		for (int locked = 0; locked < 2; ++locked) {
 			for (int world = 0; world < 2; ++world) {
 				const core::SpotDeparturePlan expected =
-					core::PlanSpotDeparture(
-						has_mech != 0,
-						locked != 0,
-						world != 0
-					);
+					core::PlanSpotDeparture(has_mech != 0, locked != 0, world != 0);
 				const std::string call = "vanger_spot_departure(" +
-					std::string(has_mech ? "true" : "false") + ", " +
-					std::string(locked ? "true" : "false") + ", " +
-					std::string(world ? "true" : "false") + ")";
+										 std::string(has_mech ? "true" : "false") + ", " +
+										 std::string(locked ? "true" : "false") + ", " +
+										 std::string(world ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "vanger spot departure", &error)) {
 					continue;
 				}
@@ -1343,8 +1268,8 @@ int main() {
 	for (int world : {0, 1, 2, 3}) {
 		for (int seven = 0; seven < 2; ++seven) {
 			const bool expected = core::ShouldScanTerrainBarrels(world, seven != 0);
-			const std::string call = "vanger_terrain(" + std::to_string(world) +
-				", " + std::string(seven ? "true" : "false") + ")";
+			const std::string call = "vanger_terrain(" + std::to_string(world) + ", " +
+									 std::string(seven ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "vanger terrain", &error)) {
 				continue;
 			}

@@ -38,22 +38,18 @@ ShopItemPrice ComputeShopItemPrice(const ShopItemPriceInput &input) {
 			result.buy *= input.param2;
 			result.sell *= input.param2;
 		}
-		result.buy = static_cast<int>(
-			(result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq
-		);
-		result.sell = static_cast<int>(
-			(result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq
-		);
+		result.buy =
+			static_cast<int>((result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq);
+		result.sell =
+			static_cast<int>((result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq);
 		break;
 	case ShopItemAmmo:
 		result.buy *= input.param2;
 		result.sell *= input.param2;
-		result.buy = static_cast<int>(
-			(result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq
-		);
-		result.sell = static_cast<int>(
-			(result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq
-		);
+		result.buy =
+			static_cast<int>((result.buy * 1.5 * input.cq + result.buy * (mq - input.cq)) / mq);
+		result.sell =
+			static_cast<int>((result.sell * input.cq + result.sell * 0.5 * (mq - input.cq)) / mq);
 		break;
 	case ShopItemGoods:
 		result.buy = result.buy * (100 + input.goods_coefficient - 5) / 100;
@@ -158,12 +154,8 @@ ExportPrice ApplyCycleBracket(int buy, int sell, int cq, int mq) {
 	if (mq == 0) {
 		return price;
 	}
-	price.buy = static_cast<int>(
-		(price.buy * 1.5 * cq + price.buy * (mq - cq)) / mq
-	);
-	price.sell = static_cast<int>(
-		(price.sell * cq + price.sell * 0.5 * (mq - cq)) / mq
-	);
+	price.buy = static_cast<int>((price.buy * 1.5 * cq + price.buy * (mq - cq)) / mq);
+	price.sell = static_cast<int>((price.sell * cq + price.sell * 0.5 * (mq - cq)) / mq);
 	return price;
 }
 
@@ -195,14 +187,8 @@ ExportPrice AdjustDeviceExportPrice(
 	return price;
 }
 
-ExportPrice AdjustAmmoExportPrice(
-	int buy,
-	int sell,
-	int param2,
-	bool network,
-	int cirt_q,
-	int cirt_max
-) {
+ExportPrice
+AdjustAmmoExportPrice(int buy, int sell, int param2, bool network, int cirt_q, int cirt_max) {
 	ExportPrice price;
 	price.buy = buy * param2;
 	price.sell = sell * param2;
@@ -268,12 +254,8 @@ MechosConstructorDecode DecodeMechosConstructor(int type, int first_constructor)
 	return decode;
 }
 
-ShopImportDecision PlanShopImport(
-	bool goods,
-	bool conlarver,
-	bool dead_world,
-	bool passenger_good
-) {
+ShopImportDecision
+PlanShopImport(bool goods, bool conlarver, bool dead_world, bool passenger_good) {
 	ShopImportDecision decision;
 	decision.create_item = !goods;
 	decision.copy_params = !goods && (conlarver || dead_world);

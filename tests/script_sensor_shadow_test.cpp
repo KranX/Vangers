@@ -151,8 +151,8 @@ int main() {
 	for (int distance : distances) {
 		for (int radius : radii) {
 			const bool expected = core::TrapTriggers(distance, radius);
-			const std::string call = "devices_trap(" + std::to_string(distance) + ", " +
-									 std::to_string(radius) + ")";
+			const std::string call =
+				"devices_trap(" + std::to_string(distance) + ", " + std::to_string(radius) + ")";
 			if (Call(engine, call, &error)) {
 				double actual = 0;
 				if (Eval(engine, "devices_flag", &actual, &error)) {
@@ -166,9 +166,8 @@ int main() {
 
 			for (int base : {0, 1, 50, 1000}) {
 				const int expected_impulse = core::TrapImpulse(distance, radius, base);
-				const std::string impulse_call = "devices_impulse(" +
-												 std::to_string(distance) + ", " +
-												 std::to_string(radius) + ", " +
+				const std::string impulse_call = "devices_impulse(" + std::to_string(distance) +
+												 ", " + std::to_string(radius) + ", " +
 												 std::to_string(base) + ")";
 				if (!Call(engine, impulse_call, &error)) {
 					continue;
@@ -215,8 +214,7 @@ int main() {
 				double actual = 0;
 				if (Eval(engine, "devices_flag", &actual, &error)) {
 					Check(
-						(actual != 0.0) == core::DoorCanOpen(mode, lock),
-						"door open " + open_call
+						(actual != 0.0) == core::DoorCanOpen(mode, lock), "door open " + open_call
 					);
 				}
 			}
@@ -232,9 +230,9 @@ int main() {
 				}
 			}
 			for (int touch = -1; touch <= 2; ++touch) {
-				const std::string tiristor_call = "devices_tiristor(" +
-					std::to_string(mode) + ", " + std::to_string(lock) + ", " +
-					std::to_string(touch) + ")";
+				const std::string tiristor_call = "devices_tiristor(" + std::to_string(mode) +
+												  ", " + std::to_string(lock) + ", " +
+												  std::to_string(touch) + ")";
 				if (!Call(engine, tiristor_call, &error)) {
 					continue;
 				}
@@ -259,9 +257,8 @@ int main() {
 							core::TickCyclic(mode, time, deactive, active, coefficient);
 						const std::string call =
 							"devices_cyclic_tick(" + std::to_string(mode) + ", " +
-							std::to_string(time) + ", " + std::to_string(deactive) +
-							", " + std::to_string(active) + ", " +
-							std::to_string(coefficient) + ")";
+							std::to_string(time) + ", " + std::to_string(deactive) + ", " +
+							std::to_string(active) + ", " + std::to_string(coefficient) + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -297,11 +294,11 @@ int main() {
 				for (bool door_processing : elevator_flags) {
 					for (int mode = 0; mode <= 8; ++mode) {
 						const std::string call = "devices_elevator(" +
-							std::string(use_flag ? "true" : "false") + ", " +
-							(action_flag ? "true" : "false") + ", " +
-							(door_touch ? "true" : "false") + ", " +
-							(door_processing ? "true" : "false") + ", " +
-							std::to_string(mode) + ")";
+												 std::string(use_flag ? "true" : "false") + ", " +
+												 (action_flag ? "true" : "false") + ", " +
+												 (door_touch ? "true" : "false") + ", " +
+												 (door_processing ? "true" : "false") + ", " +
+												 std::to_string(mode) + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -310,15 +307,12 @@ int main() {
 							continue;
 						}
 						Check(
-							actual == static_cast<double>(ActionCode(
-										  core::TickElevator(
-											  use_flag,
-											  action_flag,
-											  door_touch,
-											  door_processing,
-											  mode
-										  )
-									  )),
+							actual ==
+								static_cast<double>(ActionCode(
+									core::TickElevator(
+										use_flag, action_flag, door_touch, door_processing, mode
+									)
+								)),
 							"elevator action " + call
 						);
 					}
@@ -331,10 +325,9 @@ int main() {
 		for (bool door_processing : elevator_flags) {
 			for (bool last_open : elevator_flags) {
 				for (int mode = 0; mode <= 8; ++mode) {
-					const std::string call = "devices_escave(" +
-						std::string(use_flag ? "true" : "false") + ", " +
-						(door_processing ? "true" : "false") + ", " +
-						std::to_string(mode) + ", " +
+					const std::string call =
+						"devices_escave(" + std::string(use_flag ? "true" : "false") + ", " +
+						(door_processing ? "true" : "false") + ", " + std::to_string(mode) + ", " +
 						(last_open ? "true" : "false") + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
@@ -345,12 +338,7 @@ int main() {
 					}
 					Check(
 						actual == static_cast<double>(ActionCode(
-									  core::TickEscave(
-										  use_flag,
-										  door_processing,
-										  mode,
-										  last_open
-									  )
+									  core::TickEscave(use_flag, door_processing, mode, last_open)
 								  )),
 						"escave action " + call
 					);
@@ -366,11 +354,10 @@ int main() {
 					for (int touch = -1; touch <= 2; ++touch) {
 						const core::TiristorTransition expected =
 							core::TickTiristor(frozen, go_finish, mode, lock, touch);
-						const std::string call = "devices_tiristor_tick(" +
-							std::string(frozen ? "true" : "false") + ", " +
-							(go_finish ? "true" : "false") + ", " +
-							std::to_string(mode) + ", " + std::to_string(lock) + ", " +
-							std::to_string(touch) + ")";
+						const std::string call =
+							"devices_tiristor_tick(" + std::string(frozen ? "true" : "false") +
+							", " + (go_finish ? "true" : "false") + ", " + std::to_string(mode) +
+							", " + std::to_string(lock) + ", " + std::to_string(touch) + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -421,13 +408,14 @@ int main() {
 										touch,
 										hold_open
 									);
-									const std::string call = "devices_door_tick(" +
+									const std::string call =
+										"devices_door_tick(" +
 										std::string(frozen ? "true" : "false") + ", " +
 										(go_finish ? "true" : "false") + ", " +
 										std::to_string(mode) + ", " + std::to_string(lock) + ", " +
-										std::to_string(time) + ", " +
-										std::to_string(process) + ", " + std::to_string(touch) +
-										", " + (hold_open ? "true" : "false") + ")";
+										std::to_string(time) + ", " + std::to_string(process) +
+										", " + std::to_string(touch) + ", " +
+										(hold_open ? "true" : "false") + ")";
 									if (!Call(engine, call, &error)) {
 										continue;
 									}
@@ -446,13 +434,17 @@ int main() {
 										!Eval(engine, "devices_process", &actual_process, &error) ||
 										!Eval(engine, "devices_touch", &actual_touch, &error) ||
 										!Eval(engine, "devices_hide", &actual_hide, &error) ||
-										!Eval(engine, "devices_activate", &actual_activate, &error) ||
+										!Eval(
+											engine, "devices_activate", &actual_activate, &error
+										) ||
 										!Eval(
 											engine, "devices_deactivate", &actual_deactivate, &error
 										) ||
 										!Eval(engine, "devices_reset", &actual_reset, &error) ||
 										!Eval(engine, "devices_sound", &actual_sound, &error) ||
-										!Eval(engine, "devices_clear_touch", &actual_clear, &error)) {
+										!Eval(
+											engine, "devices_clear_touch", &actual_clear, &error
+										)) {
 										continue;
 									}
 									Check(
@@ -484,12 +476,11 @@ int main() {
 					for (int mode = 0; mode <= 8; ++mode) {
 						const core::ImpulseTransition expected =
 							core::TickImpulseEscave(frozen, use, action, processing, mode);
-						const std::string call = "devices_impulse_escave_tick(" +
-							std::string(frozen ? "true" : "false") + ", " +
-							std::to_string(use) + ", " +
-							(action ? "true" : "false") + ", " +
-							(processing ? "true" : "false") + ", " +
-							std::to_string(mode) + ")";
+						const std::string call =
+							"devices_impulse_escave_tick(" +
+							std::string(frozen ? "true" : "false") + ", " + std::to_string(use) +
+							", " + (action ? "true" : "false") + ", " +
+							(processing ? "true" : "false") + ", " + std::to_string(mode) + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -536,9 +527,9 @@ int main() {
 				for (int mode = 0; mode <= 8; ++mode) {
 					const core::ImpulseTransition expected =
 						core::TickImpulseSpot(frozen, use, processing, mode);
-					const std::string call = "devices_impulse_spot_tick(" +
-						std::string(frozen ? "true" : "false") + ", " +
-						std::to_string(use) + ", " + (processing ? "true" : "false") + ", " +
+					const std::string call =
+						"devices_impulse_spot_tick(" + std::string(frozen ? "true" : "false") +
+						", " + std::to_string(use) + ", " + (processing ? "true" : "false") + ", " +
 						std::to_string(mode) + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
@@ -583,24 +574,23 @@ int main() {
 						for (int num_replay = 0; num_replay <= 2; ++num_replay) {
 							for (int active = 0; active <= 2; ++active) {
 								for (int deactive = 0; deactive <= 2; ++deactive) {
-									const core::SignPlayTransition expected =
-										core::TickSignPlay(
-											frozen,
-											go_finish,
-											mode,
-											time,
-											replay,
-											num_replay,
-											active,
-											deactive
-										);
-									const std::string call = "devices_sign_play_tick(" +
+									const core::SignPlayTransition expected = core::TickSignPlay(
+										frozen,
+										go_finish,
+										mode,
+										time,
+										replay,
+										num_replay,
+										active,
+										deactive
+									);
+									const std::string call =
+										"devices_sign_play_tick(" +
 										std::string(frozen ? "true" : "false") + ", " +
 										(go_finish ? "true" : "false") + ", " +
-										std::to_string(mode) + ", " + std::to_string(time) +
-										", " + std::to_string(replay) + ", " +
-										std::to_string(num_replay) + ", " +
-										std::to_string(active) + ", " +
+										std::to_string(mode) + ", " + std::to_string(time) + ", " +
+										std::to_string(replay) + ", " + std::to_string(num_replay) +
+										", " + std::to_string(active) + ", " +
 										std::to_string(deactive) + ")";
 									if (!Call(engine, call, &error)) {
 										continue;
@@ -615,7 +605,9 @@ int main() {
 									if (!Eval(engine, "devices_mode", &actual_mode, &error) ||
 										!Eval(engine, "devices_time", &actual_time, &error) ||
 										!Eval(engine, "devices_replay", &actual_replay, &error) ||
-										!Eval(engine, "devices_activate", &actual_activate, &error) ||
+										!Eval(
+											engine, "devices_activate", &actual_activate, &error
+										) ||
 										!Eval(
 											engine, "devices_deactivate", &actual_deactivate, &error
 										) ||
@@ -663,24 +655,23 @@ int main() {
 	);
 
 	const char *randomize_names[] = {
-		"charge_weapons", "discharge_weapons", "fill_energy",
-		"empty_energy", "charge_rigs", "discharge_rigs",
+		"charge_weapons",
+		"discharge_weapons",
+		"fill_energy",
+		"empty_energy",
+		"charge_rigs",
+		"discharge_rigs",
 	};
 	for (int roll = 0; roll < 7; ++roll) {
-		const core::SensorRandomizeAction expected =
-			core::PlanSensorRandomize(roll);
-		const std::string call =
-			"sensor_randomize(" + std::to_string(roll) + ")";
+		const core::SensorRandomizeAction expected = core::PlanSensorRandomize(roll);
+		const std::string call = "sensor_randomize(" + std::to_string(roll) + ")";
 		if (!Call(engine, call, &error)) {
 			continue;
 		}
 		const char *name = randomize_names[static_cast<int>(expected)];
 		double actual = 0;
 		if (Eval(
-				engine,
-				"(sensor_action == '" + std::string(name) + "' and 1 or 0)",
-				&actual,
-				&error
+				engine, "(sensor_action == '" + std::string(name) + "' and 1 or 0)", &actual, &error
 			)) {
 			Check(actual == 1.0, "sensor randomize shadow " + call);
 		}
@@ -692,18 +683,12 @@ int main() {
 			for (int roll = 0; roll < 6; ++roll) {
 				for (int cut : {0, 2}) {
 					for (int open = 0; open < 2; ++open) {
-						const core::SensorLuckOutcome expected = core::PlanSensorLuck(
-							tir != 0,
-							luck,
-							roll,
-							cut,
-							open != 0
-						);
-						const std::string call = "sensor_luck(" +
-							std::string(tir ? "true" : "false") + ", " +
-							std::to_string(luck) + ", " + std::to_string(roll) +
-							", " + std::to_string(cut) + ", " +
-							std::string(open ? "true" : "false") + ")";
+						const core::SensorLuckOutcome expected =
+							core::PlanSensorLuck(tir != 0, luck, roll, cut, open != 0);
+						const std::string call =
+							"sensor_luck(" + std::string(tir ? "true" : "false") + ", " +
+							std::to_string(luck) + ", " + std::to_string(roll) + ", " +
+							std::to_string(cut) + ", " + std::string(open ? "true" : "false") + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -711,8 +696,7 @@ int main() {
 						double actual = 0;
 						if (Eval(
 								engine,
-								"(sensor_action == '" + std::string(name) +
-									"' and 1 or 0)",
+								"(sensor_action == '" + std::string(name) + "' and 1 or 0)",
 								&actual,
 								&error
 							)) {
@@ -727,8 +711,8 @@ int main() {
 	for (int data : {-1, 0, 3}) {
 		for (int count : {-1, 0, 3}) {
 			const bool expected = core::OxygenCheckpointReady(data, count);
-			const std::string call = "sensor_oxygen(" +
-				std::to_string(data) + ", " + std::to_string(count) + ")";
+			const std::string call =
+				"sensor_oxygen(" + std::to_string(data) + ", " + std::to_string(count) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -742,17 +726,14 @@ int main() {
 	for (int armor : {-1, 0, 5, 10}) {
 		for (int max_armor : {0, 10}) {
 			const bool expected = core::ArmorSensorRestoreNeeded(armor, max_armor);
-			const std::string call = "sensor_armor(" +
-				std::to_string(armor) + ", " + std::to_string(max_armor) + ")";
+			const std::string call =
+				"sensor_armor(" + std::to_string(armor) + ", " + std::to_string(max_armor) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
 			double actual = 0;
 			if (Eval(engine, "sensor_flag", &actual, &error)) {
-				Check(
-					(actual != 0.0) == expected,
-					"armor sensor shadow " + call
-				);
+				Check((actual != 0.0) == expected, "armor sensor shadow " + call);
 			}
 		}
 	}

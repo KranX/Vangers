@@ -207,14 +207,12 @@ int main() {
 
 		for (int current = -1; current <= cycle_count + 1; ++current) {
 			for (const std::vector<bool> &flags : patterns) {
-				const int expected = core::NextAvailableStage(
-					current, cycle_count, [&flags](int stage) {
+				const int expected =
+					core::NextAvailableStage(current, cycle_count, [&flags](int stage) {
 						return flags[static_cast<std::size_t>(stage)];
-					}
-				);
+					});
 				const std::string call = "bunch_next(" + std::to_string(current) + ", " +
-										 std::to_string(cycle_count) + ", " +
-										 LuaFlags(flags) + ")";
+										 std::to_string(cycle_count) + ", " + LuaFlags(flags) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -232,14 +230,12 @@ int main() {
 
 		for (int cycle = -1; cycle <= cycle_count + 1; ++cycle) {
 			for (const std::vector<bool> &flags : patterns) {
-				const int expected = core::PreviousAvailableStage(
-					cycle, cycle_count, [&flags](int stage) {
+				const int expected =
+					core::PreviousAvailableStage(cycle, cycle_count, [&flags](int stage) {
 						return flags[static_cast<std::size_t>(stage)];
-					}
-				);
-				const std::string call = "bunch_previous(" + std::to_string(cycle) +
-										 ", " + std::to_string(cycle_count) + ", " +
-										 LuaFlags(flags) + ")";
+					});
+				const std::string call = "bunch_previous(" + std::to_string(cycle) + ", " +
+										 std::to_string(cycle_count) + ", " + LuaFlags(flags) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -257,14 +253,11 @@ int main() {
 
 		for (int current = -1; current <= cycle_count + 1; ++current) {
 			for (const std::vector<bool> &flags : patterns) {
-				const int expected = core::NextGameStage(
-					current, cycle_count, [&flags](int stage) {
-						return flags[static_cast<std::size_t>(stage)];
-					}
-				);
-				const std::string call = "bunch_game_stage(" + std::to_string(current) +
-										 ", " + std::to_string(cycle_count) + ", " +
-										 LuaFlags(flags) + ")";
+				const int expected = core::NextGameStage(current, cycle_count, [&flags](int stage) {
+					return flags[static_cast<std::size_t>(stage)];
+				});
+				const std::string call = "bunch_game_stage(" + std::to_string(current) + ", " +
+										 std::to_string(cycle_count) + ", " + LuaFlags(flags) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -339,9 +332,9 @@ int main() {
 														!network;
 												}
 											}
-											const std::string call = "bunch_tick(false, " +
-												std::to_string(resource) + ", " +
-												std::to_string(cirt_q) + ", " +
+											const std::string call =
+												"bunch_tick(false, " + std::to_string(resource) +
+												", " + std::to_string(cirt_q) + ", " +
 												std::to_string(cirt_max) + ", " +
 												(dolly ? "true" : "false") + ", " +
 												(has_game ? "true" : "false") + ", " +
@@ -369,7 +362,9 @@ int main() {
 													&actual_resource,
 													&error
 												) ||
-												!Eval(engine, "bunch_reroll", &actual_reroll, &error) ||
+												!Eval(
+													engine, "bunch_reroll", &actual_reroll, &error
+												) ||
 												!Eval(engine, "bunch_q", &actual_q, &error) ||
 												!Eval(
 													engine,
@@ -377,7 +372,9 @@ int main() {
 													&actual_complete,
 													&error
 												) ||
-												!Eval(engine, "bunch_update", &actual_update, &error) ||
+												!Eval(
+													engine, "bunch_update", &actual_update, &error
+												) ||
 												!Eval(engine, "bunch_end", &actual_end, &error) ||
 												!Eval(
 													engine,
@@ -385,10 +382,18 @@ int main() {
 													&actual_next_stage,
 													&error
 												) ||
-												!Eval(engine, "bunch_stage", &actual_stage, &error) ||
-												!Eval(engine, "bunch_unable", &actual_unable, &error) ||
-												!Eval(engine, "bunch_goods", &actual_goods, &error) ||
-												!Eval(engine, "bunch_begin", &actual_begin, &error)) {
+												!Eval(
+													engine, "bunch_stage", &actual_stage, &error
+												) ||
+												!Eval(
+													engine, "bunch_unable", &actual_unable, &error
+												) ||
+												!Eval(
+													engine, "bunch_goods", &actual_goods, &error
+												) ||
+												!Eval(
+													engine, "bunch_begin", &actual_begin, &error
+												)) {
 												continue;
 											}
 											Check(
@@ -426,7 +431,8 @@ int main() {
 			const core::BunchCycleTransition cycle =
 				core::TickBunchCycle(true, resource, cirt_q, 2, false, true, false);
 			const std::string call = "bunch_tick(true, " + std::to_string(resource) + ", " +
-				std::to_string(cirt_q) + ", 2, false, true, false, 1, 1, {}, {})";
+									 std::to_string(cirt_q) +
+									 ", 2, false, true, false, 1, 1, {}, {})";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -442,8 +448,7 @@ int main() {
 			}
 			Check(
 				actual_resource == cycle.resource &&
-					(actual_reroll != 0.0) == cycle.reroll_resource &&
-					actual_q == cycle.cirt_q &&
+					(actual_reroll != 0.0) == cycle.reroll_resource && actual_q == cycle.cirt_q &&
 					(actual_complete != 0.0) == cycle.cycle_complete,
 				"bunch unable tick " + call
 			);
@@ -455,9 +460,9 @@ int main() {
 			for (int time : {0, 1, 2, 3, 5, 10, 20}) {
 				for (bool current : {false, true}) {
 					const int expected = core::BunchCirtDecay(q, current, counter, time);
-					const std::string call = "bunch_decay(" + std::to_string(q) + ", " +
-						(current ? "true" : "false") + ", " + std::to_string(counter) +
-						", " + std::to_string(time) + ")";
+					const std::string call =
+						"bunch_decay(" + std::to_string(q) + ", " + (current ? "true" : "false") +
+						", " + std::to_string(counter) + ", " + std::to_string(time) + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -500,20 +505,19 @@ int main() {
 				for (int param2 = 0; param2 < 16; ++param2) {
 					for (int param1 : param1_values) {
 						for (bool abort : {false, true}) {
-							const core::CirtContainerScore expected =
-								core::ScoreCirtContainer(
-									param1,
-									param2,
-									stages.data(),
-									static_cast<int>(stages.size()),
-									current,
-									count,
-									abort
-								);
-							const std::string call = "bunch_score(" +
-								std::to_string(param1) + ", " + std::to_string(param2) +
-								", " + LuaInts(stages) + ", " + std::to_string(current) +
-								", " + std::to_string(count) + ", " +
+							const core::CirtContainerScore expected = core::ScoreCirtContainer(
+								param1,
+								param2,
+								stages.data(),
+								static_cast<int>(stages.size()),
+								current,
+								count,
+								abort
+							);
+							const std::string call =
+								"bunch_score(" + std::to_string(param1) + ", " +
+								std::to_string(param2) + ", " + LuaInts(stages) + ", " +
+								std::to_string(current) + ", " + std::to_string(count) + ", " +
 								(abort ? "true" : "false") + ")";
 							if (!Call(engine, call, &error)) {
 								continue;
@@ -531,8 +535,7 @@ int main() {
 								continue;
 							}
 							Check(
-								actual_good == expected.good &&
-									actual_bad == expected.bad &&
+								actual_good == expected.good && actual_bad == expected.bad &&
 									actual_cool == expected.cool_index &&
 									actual_strength == expected.strength &&
 									(actual_accepted != 0.0) == expected.accepted,
@@ -552,17 +555,12 @@ int main() {
 					for (bool is_race : {false, true}) {
 						for (bool town_match : {false, true}) {
 							const bool expected = core::CanStartCultGame(
-								has_game,
-								goods_end,
-								goods_beg,
-								total,
-								is_race,
-								town_match
+								has_game, goods_end, goods_beg, total, is_race, town_match
 							);
-							const std::string call = "bunch_can_start(" +
-								std::string(has_game ? "true" : "false") + ", " +
-								std::to_string(goods_end) + ", " + std::to_string(goods_beg) +
-								", " + std::to_string(total) + ", " +
+							const std::string call =
+								"bunch_can_start(" + std::string(has_game ? "true" : "false") +
+								", " + std::to_string(goods_end) + ", " +
+								std::to_string(goods_beg) + ", " + std::to_string(total) + ", " +
 								(is_race ? "true" : "false") + ", " +
 								(town_match ? "true" : "false") + ")";
 							if (!Call(engine, call, &error)) {
@@ -572,10 +570,7 @@ int main() {
 							if (!Eval(engine, "bunch_start", &actual, &error)) {
 								continue;
 							}
-							Check(
-								(actual != 0.0) == expected,
-								"can start cult game " + call
-							);
+							Check((actual != 0.0) == expected, "can start cult game " + call);
 						}
 					}
 				}
@@ -591,11 +586,10 @@ int main() {
 		const bool goods = (mask & 16) != 0;
 		const core::RealHunterDecision expected =
 			core::DecideRealHunter(dolly, has_game, is_race, started, goods);
-		const std::string call = "bunch_hunter(" +
-			std::string(dolly ? "true" : "false") + ", " +
-			(has_game ? "true" : "false") + ", " + (is_race ? "true" : "false") +
-			", " + (started ? "true" : "false") + ", " +
-			(goods ? "true" : "false") + ")";
+		const std::string call =
+			"bunch_hunter(" + std::string(dolly ? "true" : "false") + ", " +
+			(has_game ? "true" : "false") + ", " + (is_race ? "true" : "false") + ", " +
+			(started ? "true" : "false") + ", " + (goods ? "true" : "false") + ")";
 		if (!Call(engine, call, &error)) {
 			continue;
 		}
@@ -641,8 +635,9 @@ int main() {
 						static_cast<int>(stages.size()),
 						expected_q.data()
 					);
-					const std::string call = "bunch_add(" + std::to_string(param1) +
-						", " + std::to_string(param2) + ", " + LuaInts(stages) + ", " +
+					const std::string call =
+						"bunch_add(" + std::to_string(param1) + ", " + std::to_string(param2) +
+						", " + LuaInts(stages) + ", " +
 						LuaInts(std::vector<int>(values.begin(), values.begin() + stages.size())) +
 						")";
 					if (!Call(engine, call, &error)) {
@@ -656,10 +651,7 @@ int main() {
 					for (std::size_t i = 0; i < stages.size() && q_ok; ++i) {
 						double actual_q = 0;
 						if (!Eval(
-								engine,
-								"bunch_q[" + std::to_string(i + 1) + "]",
-								&actual_q,
-								&error
+								engine, "bunch_q[" + std::to_string(i + 1) + "]", &actual_q, &error
 							)) {
 							q_ok = false;
 							break;
@@ -705,11 +697,11 @@ int main() {
 				[&is_race](int stage) { return is_race[stage]; },
 				[&town_match](int stage) { return town_match[stage]; }
 			);
-			const std::string call = "bunch_exit(" + std::to_string(current) + ", " +
-				std::to_string(count) + ", " + (dolly_unavailable ? "true" : "false") + ", " +
-				std::to_string(world) + ", " + LuaFlags(unavailable) + ", " +
-				LuaFlags(has_game) + ", " + LuaFlags(is_race) + ", " +
-				LuaFlags(town_match) + ")";
+			const std::string call =
+				"bunch_exit(" + std::to_string(current) + ", " + std::to_string(count) + ", " +
+				(dolly_unavailable ? "true" : "false") + ", " + std::to_string(world) + ", " +
+				LuaFlags(unavailable) + ", " + LuaFlags(has_game) + ", " + LuaFlags(is_race) +
+				", " + LuaFlags(town_match) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -738,11 +730,11 @@ int main() {
 							world,
 							[next_stage]() { return next_stage; }
 						);
-						const std::string call = "bunch_wait_end(" +
-							std::string(has_game ? "true" : "false") + ", " +
+						const std::string call =
+							"bunch_wait_end(" + std::string(has_game ? "true" : "false") + ", " +
 							(is_harvest ? "true" : "false") + ", " +
-							(dolly_available ? "true" : "false") + ", " +
-							std::to_string(world) + ", " + std::to_string(next_stage) + ")";
+							(dolly_available ? "true" : "false") + ", " + std::to_string(world) +
+							", " + std::to_string(next_stage) + ")";
 						if (!Call(engine, call, &error)) {
 							continue;
 						}
@@ -766,17 +758,12 @@ int main() {
 		const bool town_is_escave = (mask & 2) != 0;
 		const bool escave_matches = (mask & 4) != 0;
 		const bool spot_matches = (mask & 8) != 0;
-		const bool expected = core::CultTownMatches(
-			is_race,
-			town_is_escave,
-			escave_matches,
-			spot_matches
-		);
-		const std::string call = "bunch_town_match(" +
-			std::string(is_race ? "true" : "false") + ", " +
-			(town_is_escave ? "true" : "false") + ", " +
-			(escave_matches ? "true" : "false") + ", " +
-			(spot_matches ? "true" : "false") + ")";
+		const bool expected =
+			core::CultTownMatches(is_race, town_is_escave, escave_matches, spot_matches);
+		const std::string call = "bunch_town_match(" + std::string(is_race ? "true" : "false") +
+								 ", " + (town_is_escave ? "true" : "false") + ", " +
+								 (escave_matches ? "true" : "false") + ", " +
+								 (spot_matches ? "true" : "false") + ")";
 		if (!Call(engine, call, &error)) {
 			continue;
 		}
@@ -793,19 +780,12 @@ int main() {
 		const bool town_is_escave = (mask & 4) != 0;
 		const bool escave_matches = (mask & 8) != 0;
 		const bool spot_matches = (mask & 16) != 0;
-		const bool expected = core::GameSoonMatches(
-			has_game,
-			is_race,
-			town_is_escave,
-			escave_matches,
-			spot_matches
-		);
-		const std::string call = "bunch_game_soon(" +
-			std::string(has_game ? "true" : "false") + ", " +
-			(is_race ? "true" : "false") + ", " +
-			(town_is_escave ? "true" : "false") + ", " +
-			(escave_matches ? "true" : "false") + ", " +
-			(spot_matches ? "true" : "false") + ")";
+		const bool expected =
+			core::GameSoonMatches(has_game, is_race, town_is_escave, escave_matches, spot_matches);
+		const std::string call =
+			"bunch_game_soon(" + std::string(has_game ? "true" : "false") + ", " +
+			(is_race ? "true" : "false") + ", " + (town_is_escave ? "true" : "false") + ", " +
+			(escave_matches ? "true" : "false") + ", " + (spot_matches ? "true" : "false") + ")";
 		if (!Call(engine, call, &error)) {
 			continue;
 		}
@@ -829,13 +809,9 @@ int main() {
 				patterns.push_back(broken);
 			}
 			for (const std::vector<int> &indices : patterns) {
-				const bool expected = core::ValidateBunchDollyIndices(
-					bios,
-					count,
-					indices.data()
-				);
-				const std::string call = "bunch_dolly(" + std::to_string(bios) + ", " +
-					LuaInts(indices) + ")";
+				const bool expected = core::ValidateBunchDollyIndices(bios, count, indices.data());
+				const std::string call =
+					"bunch_dolly(" + std::to_string(bios) + ", " + LuaInts(indices) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -854,9 +830,9 @@ int main() {
 				for (int strength : {0, 1, 5, 12}) {
 					const core::CirtDelivery expected =
 						core::ApplyCirtDelivery(q, max_q, gamer, strength);
-					const std::string call = "bunch_delivery(" +
-						std::to_string(q) + ", " + std::to_string(max_q) + ", " +
-						std::to_string(gamer) + ", " + std::to_string(strength) + ")";
+					const std::string call = "bunch_delivery(" + std::to_string(q) + ", " +
+											 std::to_string(max_q) + ", " + std::to_string(gamer) +
+											 ", " + std::to_string(strength) + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -869,8 +845,7 @@ int main() {
 						continue;
 					}
 					Check(
-						actual_q == expected.cirt_q &&
-							actual_gamer == expected.gamer_cirt &&
+						actual_q == expected.cirt_q && actual_gamer == expected.gamer_cirt &&
 							(actual_end != 0.0) == expected.end_cycle,
 						"cirt delivery shadow " + call
 					);
@@ -881,11 +856,9 @@ int main() {
 
 	for (int wait = 0; wait < 2; ++wait) {
 		for (int ended = 0; ended < 2; ++ended) {
-			const core::HarvestStartPlan expected =
-				core::PlanHarvestStart(wait != 0, ended != 0);
-			const std::string call = "bunch_harvest_start(" +
-				std::string(wait ? "true" : "false") + ", " +
-				std::string(ended ? "true" : "false") + ")";
+			const core::HarvestStartPlan expected = core::PlanHarvestStart(wait != 0, ended != 0);
+			const std::string call = "bunch_harvest_start(" + std::string(wait ? "true" : "false") +
+									 ", " + std::string(ended ? "true" : "false") + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -898,8 +871,8 @@ int main() {
 				continue;
 			}
 			Check(
-				(end != 0.0) == expected.end_harvest &&
-					base == expected.score_base && range == expected.score_range,
+				(end != 0.0) == expected.end_harvest && base == expected.score_base &&
+					range == expected.score_range,
 				"harvest start shadow " + call
 			);
 		}
@@ -919,23 +892,20 @@ int main() {
 	for (int no_goods = 0; no_goods < 2; ++no_goods) {
 		for (int location = 0; location < 2; ++location) {
 			for (int shop = 0; shop < 2; ++shop) {
-				const core::RaceStartBranch expected = core::PlanRaceStartBranch(
-					no_goods != 0,
-					location != 0,
-					shop != 0
-				);
+				const core::RaceStartBranch expected =
+					core::PlanRaceStartBranch(no_goods != 0, location != 0, shop != 0);
 				const std::string call = "bunch_race_branch(" +
-					std::string(no_goods ? "true" : "false") + ", " +
-					std::string(location ? "true" : "false") + ", " +
-					std::string(shop ? "true" : "false") + ")";
+										 std::string(no_goods ? "true" : "false") + ", " +
+										 std::string(location ? "true" : "false") + ", " +
+										 std::string(shop ? "true" : "false") + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
 				double ok = 0;
 				if (!Eval(
 						engine,
-						"(bunch_race_branch_value == '" +
-							std::string(branch_name(expected)) + "' and 1 or 0)",
+						"(bunch_race_branch_value == '" + std::string(branch_name(expected)) +
+							"' and 1 or 0)",
 						&ok,
 						&error
 					)) {
@@ -943,10 +913,9 @@ int main() {
 				}
 				Check(ok == 1.0, "race start branch shadow " + call);
 
-				const int count =
-					core::RaceStartGoodsCount(no_goods != 0, 4);
-				const std::string count_call = "bunch_race_count(" +
-					std::string(no_goods ? "true" : "false") + ", 4)";
+				const int count = core::RaceStartGoodsCount(no_goods != 0, 4);
+				const std::string count_call =
+					"bunch_race_count(" + std::string(no_goods ? "true" : "false") + ", 4)";
 				if (Call(engine, count_call, &error)) {
 					double actual = 0;
 					if (Eval(engine, "bunch_race_count_value", &actual, &error)) {
@@ -961,12 +930,10 @@ int main() {
 		for (int add : {0, 5}) {
 			for (int roll : {0, 50, 100}) {
 				for (int goods = 0; goods < 2; ++goods) {
-					const bool expected =
-						core::RaceStartLotteryWins(luck, add, roll, goods != 0);
-					const std::string call = "bunch_race_lottery(" +
-						std::to_string(luck) + ", " + std::to_string(add) + ", " +
-						std::to_string(roll) + ", " +
-						std::string(goods ? "true" : "false") + ")";
+					const bool expected = core::RaceStartLotteryWins(luck, add, roll, goods != 0);
+					const std::string call = "bunch_race_lottery(" + std::to_string(luck) + ", " +
+											 std::to_string(add) + ", " + std::to_string(roll) +
+											 ", " + std::string(goods ? "true" : "false") + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -981,11 +948,9 @@ int main() {
 
 	for (int escave = 0; escave < 2; ++escave) {
 		for (int spot = 0; spot < 2; ++spot) {
-			const bool expected =
-				core::CanReceiveCultGoods(escave != 0, spot != 0);
-			const std::string call = "bunch_cult_wait(" +
-				std::string(escave ? "true" : "false") + ", " +
-				std::string(spot ? "true" : "false") + ")";
+			const bool expected = core::CanReceiveCultGoods(escave != 0, spot != 0);
+			const std::string call = "bunch_cult_wait(" + std::string(escave ? "true" : "false") +
+									 ", " + std::string(spot ? "true" : "false") + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -1001,8 +966,8 @@ int main() {
 			const core::HarvestDeliveryPlan expected =
 				core::PlanHarvestDelivery(matches != 0, count);
 			const std::string call = "bunch_harvest_delivery(" +
-				std::string(matches ? "true" : "false") + ", " +
-				std::to_string(count) + ")";
+									 std::string(matches ? "true" : "false") + ", " +
+									 std::to_string(count) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -1023,17 +988,12 @@ int main() {
 		for (int goods = 0; goods < 2; ++goods) {
 			for (int end_count : {0, 1, 3}) {
 				for (int after = 0; after < 2; ++after) {
-					const core::RaceDeliveryPlan expected = core::PlanRaceDelivery(
-						matches != 0,
-						goods != 0,
-						end_count,
-						after != 0
-					);
-					const std::string call = "bunch_race_delivery(" +
-						std::string(matches ? "true" : "false") + ", " +
-						std::string(goods ? "true" : "false") + ", " +
-						std::to_string(end_count) + ", " +
-						std::string(after ? "true" : "false") + ")";
+					const core::RaceDeliveryPlan expected =
+						core::PlanRaceDelivery(matches != 0, goods != 0, end_count, after != 0);
+					const std::string call =
+						"bunch_race_delivery(" + std::string(matches ? "true" : "false") + ", " +
+						std::string(goods ? "true" : "false") + ", " + std::to_string(end_count) +
+						", " + std::string(after ? "true" : "false") + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -1047,8 +1007,7 @@ int main() {
 					}
 					Check(
 						(counted != 0.0) == expected.counted &&
-							(refund != 0.0) == expected.refund &&
-							reward == expected.reward,
+							(refund != 0.0) == expected.refund && reward == expected.reward,
 						"race delivery shadow " + call
 					);
 				}
@@ -1060,16 +1019,12 @@ int main() {
 		for (int total : {-1, 0, 5, 6}) {
 			for (int goods : {-1, 0, 2}) {
 				for (int one_type = 0; one_type < 2; ++one_type) {
-					const core::RaceJoinPlan expected = core::PlanRaceJoin(
-						mech != 0,
-						total,
-						goods,
-						one_type != 0
-					);
+					const core::RaceJoinPlan expected =
+						core::PlanRaceJoin(mech != 0, total, goods, one_type != 0);
 					const std::string call = "bunch_race_join(" +
-						std::string(mech ? "true" : "false") + ", " +
-						std::to_string(total) + ", " + std::to_string(goods) + ", " +
-						std::string(one_type ? "true" : "false") + ")";
+											 std::string(mech ? "true" : "false") + ", " +
+											 std::to_string(total) + ", " + std::to_string(goods) +
+											 ", " + std::string(one_type ? "true" : "false") + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -1086,8 +1041,7 @@ int main() {
 						continue;
 					}
 					Check(
-						(join != 0.0) == expected.join &&
-							(take != 0.0) == expected.take_goods &&
+						(join != 0.0) == expected.join && (take != 0.0) == expected.take_goods &&
 							(hunter != 0.0) == expected.hunter &&
 							goods_after == expected.goods_after &&
 							total_after == expected.total_after,
@@ -1101,9 +1055,8 @@ int main() {
 	for (int matches = 0; matches < 2; ++matches) {
 		for (int goods : {-1, 0, 1}) {
 			const bool expected = core::CanTakeStartGoods(matches != 0, goods);
-			const std::string call = "bunch_take_goods(" +
-				std::string(matches ? "true" : "false") + ", " +
-				std::to_string(goods) + ")";
+			const std::string call = "bunch_take_goods(" + std::string(matches ? "true" : "false") +
+									 ", " + std::to_string(goods) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -1120,18 +1073,13 @@ int main() {
 				for (int index : {0, 3}) {
 					for (int current : {0, 2}) {
 						for (int dolly : {0, 1, 2}) {
-							const core::CirtGatherResult expected = core::ApplyCirtGather(
-								flags,
-								mask,
-								cirt,
-								index,
-								current,
-								dolly
-							);
-							const std::string call = "bunch_gather(" +
-								std::to_string(flags) + ", " + std::to_string(mask) + ", " +
-								std::to_string(cirt) + ", " + std::to_string(index) + ", " +
-								std::to_string(current) + ", " + std::to_string(dolly) + ")";
+							const core::CirtGatherResult expected =
+								core::ApplyCirtGather(flags, mask, cirt, index, current, dolly);
+							const std::string call =
+								"bunch_gather(" + std::to_string(flags) + ", " +
+								std::to_string(mask) + ", " + std::to_string(cirt) + ", " +
+								std::to_string(index) + ", " + std::to_string(current) + ", " +
+								std::to_string(dolly) + ")";
 							if (!Call(engine, call, &error)) {
 								continue;
 							}
@@ -1169,8 +1117,8 @@ int main() {
 	for (int base : {0, 300}) {
 		for (int dominance : {-150, -50, 0, 50, 150}) {
 			const int expected = core::RaceWaitTicks(base, dominance);
-			const std::string call = "bunch_race_wait(" +
-				std::to_string(base) + ", " + std::to_string(dominance) + ")";
+			const std::string call =
+				"bunch_race_wait(" + std::to_string(base) + ", " + std::to_string(dominance) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -1186,15 +1134,11 @@ int main() {
 		for (int current = 0; current < 2; ++current) {
 			for (int kron = 0; kron < 2; ++kron) {
 				const core::HarvestFarmerSpawn expected =
-					core::PlanHarvestFarmerSpawn(
-						network != 0,
-						current != 0,
-						kron != 0
-					);
+					core::PlanHarvestFarmerSpawn(network != 0, current != 0, kron != 0);
 				const std::string call = "bunch_farmer_spawn(" +
-					std::string(network ? "true" : "false") + ", " +
-					std::string(current ? "true" : "false") + ", " +
-					std::string(kron ? "true" : "false") + ")";
+										 std::string(network ? "true" : "false") + ", " +
+										 std::string(current ? "true" : "false") + ", " +
+										 std::string(kron ? "true" : "false") + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}

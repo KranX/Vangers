@@ -72,22 +72,16 @@ int main() {
 		error
 	);
 	Check(value > 0, "stats report instruction budget", std::to_string(value));
-	Check(
-		Eval(engine, "#vangers.diagnostics.report()", &value, &error),
-		"empty report",
-		error
-	);
+	Check(Eval(engine, "#vangers.diagnostics.report()", &value, &error), "empty report", error);
 	Check(value == 0, "empty report size", std::to_string(value));
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local function work(n) local sum = 0 "
 			"for i = 1, n do sum = sum + i end return sum end; "
 			"diagnostics_sum = vangers.diagnostics.profile('work', work, 10000)",
 			"profile work",
-			&error
-		),
+			&error),
 		"profile work",
 		error
 	);
@@ -105,61 +99,48 @@ int main() {
 		error
 	);
 	Check(value > 0, "profile counted instructions", std::to_string(value));
-	Check(
-		Eval(engine, "#vangers.diagnostics.report()", &value, &error),
-		"report size",
-		error
-	);
+	Check(Eval(engine, "#vangers.diagnostics.report()", &value, &error), "report size", error);
 	Check(value == 1.0, "report has one row", std::to_string(value));
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"assert(vangers.diagnostics.report()[1].name == 'work', 'report name')",
 			"report name assert",
-			&error
-		),
+			&error),
 		"report name is work",
 		error
 	);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local ok = pcall(function() "
 			"vangers.diagnostics.profile('bad', function() error('boom') end) end); "
 			"assert(not ok, 'profile error must propagate')",
 			"profile error",
-			&error
-		),
+			&error),
 		"profile error propagates",
 		error
 	);
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local bad; for _, row in ipairs(vangers.diagnostics.report()) do "
 			"if row.name == 'bad' then bad = row end end; "
 			"assert(bad and bad.errors == 1, 'error counter')",
 			"profile error counter",
-			&error
-		),
+			&error),
 		"profile error counted",
 		error
 	);
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"assert(vangers.diagnostics.report()[1].name == 'bad', 'sorted report')",
 			"sorted report",
-			&error
-		),
+			&error),
 		"sorted report starts with bad",
 		error
 	);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"vangers.diagnostics.counter('kills'); "
 			"vangers.diagnostics.counter('kills', 2); "
 			"vangers.diagnostics.metric('armor', 42); "
@@ -167,41 +148,35 @@ int main() {
 			"assert(snap.counters.kills == 3, 'counter') "
 			"assert(snap.metrics.armor == 42, 'metric')",
 			"counters and metrics",
-			&error
-		),
+			&error),
 		"counters and metrics",
 		error
 	);
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"vangers.diagnostics.reset(); "
 			"assert(#vangers.diagnostics.report() == 0, 'reset profiles') "
 			"assert(next(vangers.diagnostics.counters) == nil, 'reset counters') "
 			"assert(next(vangers.diagnostics.metrics) == nil, 'reset metrics')",
 			"reset diagnostics",
-			&error
-		),
+			&error),
 		"reset diagnostics",
 		error
 	);
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"vangers.diagnostics.trace('diagnostics test', 1); "
 			"assert(vangers.diagnostics.console('return 2 + 3') == 5, 'console value'); "
 			"local ok = pcall(vangers.diagnostics.console, 'error(\"console failure\")'); "
 			"assert(not ok, 'console error must propagate')",
 			"trace and console",
-			&error
-		),
+			&error),
 		"trace and console do not fail",
 		error
 	);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"assert(vangers.deprecated('old_shop', 'vangers.game.shop')) "
 			"assert(not vangers.deprecated('old_shop', 'vangers.game.shop')) "
 			"assert(vangers.diagnostics.deprecations.old_shop == 'vangers.game.shop') "
@@ -210,8 +185,7 @@ int main() {
 			"vangers.diagnostics.reset() "
 			"assert(next(vangers.diagnostics.deprecations) == nil)",
 			"deprecation policy",
-			&error
-		),
+			&error),
 		"deprecation policy",
 		error
 	);

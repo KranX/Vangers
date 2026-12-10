@@ -48,11 +48,8 @@ struct BulletImpactPlan {
 	bool explosion = false;
 };
 
-BulletImpactPlan PlanBulletImpact(
-	BulletEvent event,
-	BulletShowType show,
-	const BulletImpactContext &context
-);
+BulletImpactPlan
+PlanBulletImpact(BulletEvent event, BulletShowType show, const BulletImpactContext &context);
 
 enum class JumpBallCrater {
 	Crater03,
@@ -83,11 +80,7 @@ struct BulletImpulsePlan {
 
 // BulletObject::Touch impulse mode: the tail delta carries power/(9<<14) and
 // power/(5<<16); crater bullets push straight up with four times the impulse.
-BulletImpulsePlan PlanBulletImpulse(
-	bool impulse_mode,
-	bool crater_show,
-	int power
-);
+BulletImpulsePlan PlanBulletImpulse(bool impulse_mode, bool crater_show, int power);
 
 struct JumpBallQuantPlan {
 	int power = 0;
@@ -96,11 +89,7 @@ struct JumpBallQuantPlan {
 
 // JumpBallObject::Quant: power decays by DeltaPower while positive; an
 // invisible ball disconnects.
-JumpBallQuantPlan PlanJumpBallQuant(
-	bool visible,
-	int power,
-	int delta_power
-);
+JumpBallQuantPlan PlanJumpBallQuant(bool visible, int power, int delta_power);
 
 struct JumpBallTouchPlan {
 	bool hit = false;

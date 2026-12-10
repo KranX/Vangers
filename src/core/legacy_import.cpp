@@ -21,8 +21,7 @@ std::string_view Trim(std::string_view text) {
 
 bool IsIdentifier(std::string_view text) {
 	if (text.empty() ||
-		(std::isalpha(static_cast<unsigned char>(text.front())) == 0 &&
-		 text.front() != '_')) {
+		(std::isalpha(static_cast<unsigned char>(text.front())) == 0 && text.front() != '_')) {
 		return false;
 	}
 	for (char character : text) {
@@ -150,14 +149,13 @@ bool ImportLegacyDefines(std::string_view text, std::string *lua, std::string *e
 	int line_number = 0;
 	while (offset <= text.size()) {
 		const std::size_t end = text.find('\n', offset);
-		std::string_view line = end == std::string_view::npos
-			? text.substr(offset)
-			: text.substr(offset, end - offset);
+		std::string_view line =
+			end == std::string_view::npos ? text.substr(offset) : text.substr(offset, end - offset);
 		offset = end == std::string_view::npos ? text.size() + 1 : end + 1;
 		++line_number;
 		line = Trim(line);
-		if (line.empty() || line.substr(0, 2) == "//" ||
-			line.substr(0, 2) == "/*" || line.substr(0, 1) == "*") {
+		if (line.empty() || line.substr(0, 2) == "//" || line.substr(0, 2) == "/*" ||
+			line.substr(0, 1) == "*") {
 			continue;
 		}
 		constexpr std::string_view kDefine = "#define";
@@ -191,8 +189,8 @@ bool ImportLegacyDefines(std::string_view text, std::string *lua, std::string *e
 			std::string string_value;
 			if (!ParseString(value, &string_value)) {
 				if (error != nullptr) {
-					*error = "malformed legacy string on line " +
-							 std::to_string(line_number) + ": " + std::string(name);
+					*error = "malformed legacy string on line " + std::to_string(line_number) +
+							 ": " + std::string(name);
 				}
 				return false;
 			}
@@ -202,8 +200,8 @@ bool ImportLegacyDefines(std::string_view text, std::string *lua, std::string *e
 		}
 		if (defines.find(std::string(name)) != defines.end()) {
 			if (error != nullptr) {
-				*error = "duplicate legacy define on line " +
-						 std::to_string(line_number) + ": " + std::string(name);
+				*error = "duplicate legacy define on line " + std::to_string(line_number) + ": " +
+						 std::string(name);
 			}
 			return false;
 		}

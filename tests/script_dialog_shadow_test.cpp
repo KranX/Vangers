@@ -71,8 +71,7 @@ int main() {
 		core::CompareOp::Equal,
 		core::CompareOp::GreaterEqual,
 	};
-	const int operator_count =
-		static_cast<int>(sizeof(operators) / sizeof(operators[0]));
+	const int operator_count = static_cast<int>(sizeof(operators) / sizeof(operators[0]));
 	for (int op_index = 0; op_index < operator_count; ++op_index) {
 		core::CompareOp parsed;
 		Check(
@@ -83,9 +82,8 @@ int main() {
 		for (int a = -2; a <= 2; ++a) {
 			for (int b = -2; b <= 2; ++b) {
 				const bool expected = core::CompareInts(expected_ops[op_index], a, b);
-				const std::string call = "dialog_compare('" +
-					std::string(operators[op_index]) + "', " + std::to_string(a) +
-					", " + std::to_string(b) + ")";
+				const std::string call = "dialog_compare('" + std::string(operators[op_index]) +
+										 "', " + std::to_string(a) + ", " + std::to_string(b) + ")";
 				if (!engine.LoadString(call, "dialog compare", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -94,10 +92,7 @@ int main() {
 				if (!Eval(engine, "dialog_result", &actual, &error)) {
 					continue;
 				}
-				Check(
-					(actual != 0.0) == expected,
-					"dialog compare shadow " + call
-				);
+				Check((actual != 0.0) == expected, "dialog compare shadow " + call);
 			}
 		}
 	}
@@ -105,8 +100,8 @@ int main() {
 	for (int roll = 0; roll <= 100; ++roll) {
 		for (int luck : {-1, 0, 1, 17, 50, 60, 99, 100, 101}) {
 			const bool expected = core::DialogSuccessValue(roll, luck);
-			const std::string call = "dialog_success(" + std::to_string(roll) + ", " +
-				std::to_string(luck) + ")";
+			const std::string call =
+				"dialog_success(" + std::to_string(roll) + ", " + std::to_string(luck) + ")";
 			double actual = 0;
 			if (!Eval(engine, call, &actual, &error)) {
 				continue;
@@ -118,8 +113,8 @@ int main() {
 	for (int roll = 0; roll <= 60; ++roll) {
 		for (int luck : {-1, 0, 1, 17, 50, 60, 99, 100, 101}) {
 			const bool expected = core::DialogFiascoValue(roll, luck);
-			const std::string call = "dialog_fiasco(" + std::to_string(roll) + ", " +
-				std::to_string(luck) + ")";
+			const std::string call =
+				"dialog_fiasco(" + std::to_string(roll) + ", " + std::to_string(luck) + ")";
 			double actual = 0;
 			if (!Eval(engine, call, &actual, &error)) {
 				continue;
@@ -136,13 +131,10 @@ int main() {
 
 	const char *invalid[] = {"=", "=>", "", "!="};
 	for (const char *op : invalid) {
-		const std::string call = "(pcall(vangers.dialogs.condition.compare, '" +
-			std::string(op) + "', 1, 2) and 1 or 0)";
+		const std::string call = "(pcall(vangers.dialogs.condition.compare, '" + std::string(op) +
+								 "', 1, 2) and 1 or 0)";
 		double actual = 0;
-		Check(
-			Eval(engine, call, &actual, &error),
-			"evaluate invalid operator " + std::string(op)
-		);
+		Check(Eval(engine, call, &actual, &error), "evaluate invalid operator " + std::string(op));
 		Check(actual == 0.0, "invalid operator rejects " + std::string(op));
 	}
 

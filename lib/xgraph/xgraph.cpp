@@ -6,8 +6,8 @@
 #include "xbmp.h"
 #include "xside.h"
 
-#include <assert.h>
 #include <algorithm>
+#include <assert.h>
 #include <cmath>
 #include <cstdlib>
 
@@ -378,18 +378,14 @@ float ScaledRendererScale() {
 }
 
 int ScaledRendererOffset(float scale) {
-	const int presented = static_cast<int>(
-		XGR_SCALED_RENDER_SOURCE_X * scale + 0.5f
-	);
+	const int presented = static_cast<int>(XGR_SCALED_RENDER_SOURCE_X * scale + 0.5f);
 	return (XGR_MAXX - presented) / 2;
 }
 
 int MouseSourceX(int x) {
 	const float scale = ScaledRendererScale();
 	const int offset = ScaledRendererOffset(scale);
-	int source = static_cast<int>(
-		std::lround((static_cast<float>(x) - offset) / scale)
-	);
+	int source = static_cast<int>(std::lround((static_cast<float>(x) - offset) / scale));
 	return std::max(0, std::min(XGR_SCALED_RENDER_SOURCE_X - 1, source));
 }
 
@@ -402,9 +398,7 @@ int MouseSourceY(int y) {
 int MouseWindowX(int x) {
 	const float scale = ScaledRendererScale();
 	const int offset = ScaledRendererOffset(scale);
-	int window = static_cast<int>(
-		std::lround(offset + static_cast<float>(x) * scale)
-	);
+	int window = static_cast<int>(std::lround(offset + static_cast<float>(x) * scale));
 	return std::max(0, std::min(XGR_MAXX - 1, window));
 }
 

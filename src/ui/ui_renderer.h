@@ -172,10 +172,7 @@ class LayoutUiRenderer {
 	void BuildLegacyWidgets();
 	void DrawLegacyImages();
 	void DrawLegacyText();
-	void StartLegacyAnimation(
-		const script::UiWidgetModel &widget,
-		bool smooth_only = false
-	);
+	void StartLegacyAnimation(const script::UiWidgetModel &widget, bool smooth_only = false);
 	void ActivateImage(std::string_view id);
 	bool AdvanceTextReader(int delta);
 	bool LoadTextReader(LegacyWidgetState &state, int text_index, int page);
@@ -205,13 +202,23 @@ class LayoutUiRenderer {
 	void BeginKeyCapture(const script::UiWidgetModel &widget);
 	void AssignCapturedKey(int scancode);
 	void DeleteBinding(const script::UiWidgetModel &widget);
-	void BeginPress(const script::UiWidgetModel &widget, int target, int step, bool smooth = false, bool already_focused = false);
+	void BeginPress(
+		const script::UiWidgetModel &widget,
+		int target,
+		int step,
+		bool smooth = false,
+		bool already_focused = false
+	);
 	void RefreshKeyLabels();
 	bool IsControlsMenu() const;
 	bool IsControlsPage() const;
 	void ActivateWidget(const script::UiWidgetModel &widget);
 	void ActivateSlider(const script::UiWidgetModel &widget, int x);
-	void ActivateAction(std::string_view action, const script::UiActionPayload &payload, bool play_sound = true);
+	void ActivateAction(
+		std::string_view action,
+		const script::UiActionPayload &payload,
+		bool play_sound = true
+	);
 	void ChangeListSelection(int delta);
 	void RefreshSlots();
 	void LoadDynamicLabels();

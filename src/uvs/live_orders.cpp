@@ -10,10 +10,10 @@
 #include "../network.h"
 
 #include "live_commands.h"
-#include "units/uvsapi.h"
 #include "units/compas.h"
 #include "units/hobj.h"
 #include "units/mechos.h"
+#include "units/uvsapi.h"
 #include "univang.h"
 
 #include <queue>
@@ -465,14 +465,7 @@ bool LiveOrderController::EnterTown(
 		return false;
 	}
 	PrepareCompass(unit, vanger->pos_x, vanger->pos_y);
-	return StartRoute(
-		vanger,
-		unit,
-		actor_id,
-		target.world->gIndex,
-		std::string(town),
-		error
-	);
+	return StartRoute(vanger, unit, actor_id, target.world->gIndex, std::string(town), error);
 }
 
 bool LiveOrderController::Travel(
@@ -530,8 +523,7 @@ bool LiveOrderController::Teleport(
 		return false;
 	}
 	TownTarget target;
-	if (!FindTown(town, &target) || target.world == nullptr ||
-		target.target == nullptr) {
+	if (!FindTown(town, &target) || target.world == nullptr || target.target == nullptr) {
 		if (error != nullptr) {
 			*error = "unknown live town or spot: " + std::string(town);
 		}
@@ -667,7 +659,10 @@ bool LiveOrderController::UniverseTravel(
 		return false;
 	}
 	SetUniverseOrder(
-		vanger, offset, UVS_EVENT::GO_ESCAVE, UVS_TARGET::ESCAVE,
+		vanger,
+		offset,
+		UVS_EVENT::GO_ESCAVE,
+		UVS_TARGET::ESCAVE,
 		static_cast<uvsTarget *>(target->escT[0])
 	);
 	return true;
@@ -779,8 +774,7 @@ void LiveOrderController::Advance(const std::unordered_map<std::uint32_t, uvsVan
 		}
 
 		if (request.kind == Kind::Teleport) {
-			if (vanger->Pworld == nullptr ||
-				vanger->Pworld->gIndex != request.world_index) {
+			if (vanger->Pworld == nullptr || vanger->Pworld->gIndex != request.world_index) {
 				it = requests_.erase(it);
 				continue;
 			}

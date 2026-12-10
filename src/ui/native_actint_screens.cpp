@@ -3,8 +3,8 @@
 
 #include "../global.h"
 
-#include "native_ui_stream.h"
 #include "../iscreen/s_mem.h"
+#include "native_ui_stream.h"
 
 #include "../actint/aci_evnt.h"
 #include "../actint/aci_scr.h"

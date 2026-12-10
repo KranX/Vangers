@@ -16,13 +16,7 @@ MechTradePrice AdjustMechTradePrice(
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->adjust_mech_trade_price) {
 		if (const auto price = decisions->adjust_mech_trade_price(
-				base_buy,
-				base_sell,
-				cirt_q,
-				cirt_max,
-				dominance,
-				apply_cycle,
-				integer_dt
+				base_buy, base_sell, cirt_q, cirt_max, dominance, apply_cycle, integer_dt
 			)) {
 			return *price;
 		}
@@ -58,12 +52,8 @@ MechTradePrice AdjustMechTradePrice(
 	return price;
 }
 
-MechConstructorEncode EncodeMechosConstructor(
-	int type,
-	int first_constructor,
-	int constructor,
-	int base_price
-) {
+MechConstructorEncode
+EncodeMechosConstructor(int type, int first_constructor, int constructor, int base_price) {
 	MechConstructorEncode encode;
 	encode.type = type;
 	encode.price = base_price;

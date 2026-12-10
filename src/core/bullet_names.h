@@ -24,8 +24,7 @@ inline constexpr NamedBullet kNamedBullets[] = {
 	{"hypnotise", 7},
 };
 
-inline constexpr std::size_t kNamedBulletCount =
-	sizeof(kNamedBullets) / sizeof(kNamedBullets[0]);
+inline constexpr std::size_t kNamedBulletCount = sizeof(kNamedBullets) / sizeof(kNamedBullets[0]);
 
 } // namespace vangers::core
 

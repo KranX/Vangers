@@ -66,10 +66,9 @@ std::string CandidateTable(const std::vector<vangers::core::TargetCandidate> &ca
 		if (i != 0) {
 			text += ",";
 		}
-		text += "{x=" + std::to_string(candidates[i].x) +
-			",y=" + std::to_string(candidates[i].y) +
-			",visible=" + (candidates[i].visible ? "true" : "false") +
-			",is_owner=" + (candidates[i].is_owner ? "true" : "false") + "}";
+		text += "{x=" + std::to_string(candidates[i].x) + ",y=" + std::to_string(candidates[i].y) +
+				",visible=" + (candidates[i].visible ? "true" : "false") +
+				",is_owner=" + (candidates[i].is_owner ? "true" : "false") + "}";
 	}
 	text += "}";
 	return text;
@@ -127,7 +126,7 @@ std::string LuaCandidates(const std::vector<vangers::core::WeaponCandidate> &can
 			text += ",";
 		}
 		text += "{size_id=" + std::to_string(candidates[i].size_id) +
-			",power=" + std::to_string(candidates[i].power) + "}";
+				",power=" + std::to_string(candidates[i].power) + "}";
 	}
 	text += "}";
 	return text;
@@ -192,7 +191,8 @@ int main() {
 			"(r.molerizator_place and 8 or 0) + (r.molerizator_start and 16 or 0) + "
 			"(r.scale_up and 32 or 0) + (r.scale_down and 64 or 0) + "
 			"(r.beebos_target and 128 or 0) + (r.prepassage_start and 256 or 0) end; "
-			"function items_active_mech(fall, nation, unvis, garden, pall, a, gamer, quake, delay, before, start, step) "
+			"function items_active_mech(fall, nation, unvis, garden, pall, a, gamer, quake, delay, "
+			"before, start, step) "
 			"local r = vangers.rules.items.plan_function_active_mechanics("
 			"fall, nation, unvis, garden, pall, a, gamer, quake, delay, before, start, step) "
 			"items_bits = (r.item_fall_quake and 1 or 0) + "
@@ -332,10 +332,11 @@ int main() {
 	};
 	for (int slot_size = 0; slot_size <= 4; ++slot_size) {
 		for (const std::vector<core::WeaponCandidate> &candidates : weapon_sets) {
-			const int expected =
-				core::SelectWeapon(slot_size, candidates.data(), static_cast<int>(candidates.size()));
+			const int expected = core::SelectWeapon(
+				slot_size, candidates.data(), static_cast<int>(candidates.size())
+			);
 			const std::string call = "items_weapon(" + std::to_string(slot_size) + ", " +
-				LuaCandidates(candidates) + ")";
+									 LuaCandidates(candidates) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -356,7 +357,7 @@ int main() {
 		for (int wait_time : {0, 1, 2, 3, 7, 100}) {
 			const int expected = core::WeaponRate(power, wait_time);
 			const std::string call = "items_weapon_rate(" + std::to_string(power) + ", " +
-				std::to_string(wait_time) + ")";
+									 std::to_string(wait_time) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -376,7 +377,7 @@ int main() {
 		for (int occupied_slots = 0; occupied_slots <= 5; ++occupied_slots) {
 			const bool expected = core::AllGunsEmpty(empty_slots, occupied_slots);
 			const std::string call = "items_all_empty(" + std::to_string(empty_slots) + ", " +
-				std::to_string(occupied_slots) + ")";
+									 std::to_string(occupied_slots) + ")";
 			if (!Call(engine, call, &error)) {
 				continue;
 			}
@@ -397,10 +398,9 @@ int main() {
 		const bool beebonation = (mask & 2) != 0;
 		const bool external_draw = (mask & 4) != 0;
 		const bool expected = core::CanStartGunFire(ready, beebonation, external_draw);
-		const std::string call = "items_can_fire(" +
-			std::string(ready ? "true" : "false") + ", " +
-			(beebonation ? "true" : "false") + ", " +
-			(external_draw ? "true" : "false") + ")";
+		const std::string call = "items_can_fire(" + std::string(ready ? "true" : "false") + ", " +
+								 (beebonation ? "true" : "false") + ", " +
+								 (external_draw ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "items can fire", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -418,8 +418,8 @@ int main() {
 				const core::GunAmmoAction expected =
 					core::DecideGunAmmo(ammo, primary != 0, secondary != 0);
 				const std::string call = "items_ammo(" + std::to_string(ammo) + ", " +
-					(primary ? "true" : "false") + ", " +
-					(secondary ? "true" : "false") + ")";
+										 (primary ? "true" : "false") + ", " +
+										 (secondary ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "items ammo", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -427,8 +427,7 @@ int main() {
 				double actual = 0;
 				if (!Eval(
 						engine,
-						"(items_action == '" + std::string(GunAmmoName(expected)) +
-							"' and 1 or 0)",
+						"(items_action == '" + std::string(GunAmmoName(expected)) + "' and 1 or 0)",
 						&actual,
 						&error
 					)) {
@@ -458,8 +457,8 @@ int main() {
 		for (int spare = 0; spare < 2; ++spare) {
 			const core::TerminatorAmmoOutcome expected =
 				core::PlanTerminatorAmmoOut(ammo, spare != 0);
-			const std::string call = "items_terminator_ammo(" +
-				std::to_string(ammo) + ", " + (spare ? "true" : "false") + ")";
+			const std::string call = "items_terminator_ammo(" + std::to_string(ammo) + ", " +
+									 (spare ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "items terminator ammo", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -467,8 +466,8 @@ int main() {
 			double actual = 0;
 			if (!Eval(
 					engine,
-					"(items_action == '" +
-						std::string(TerminatorAmmoName(expected)) + "' and 1 or 0)",
+					"(items_action == '" + std::string(TerminatorAmmoName(expected)) +
+						"' and 1 or 0)",
 					&actual,
 					&error
 				)) {
@@ -480,11 +479,9 @@ int main() {
 
 	for (int active = 0; active < 2; ++active) {
 		for (int bugs : {-1, 0, 5, 6, 10}) {
-			const core::BeebbanozaShot expected =
-				core::PlanBeebbanozaShot(active != 0, bugs);
-			const std::string call = "items_beebbanoza(" +
-				std::string(active ? "true" : "false") + ", " +
-				std::to_string(bugs) + ")";
+			const core::BeebbanozaShot expected = core::PlanBeebbanozaShot(active != 0, bugs);
+			const std::string call = "items_beebbanoza(" + std::string(active ? "true" : "false") +
+									 ", " + std::to_string(bugs) + ")";
 			if (!engine.LoadString(call, "items beebbanoza", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -492,8 +489,7 @@ int main() {
 			double actual = 0;
 			if (!Eval(
 					engine,
-					"(items_action == '" + std::string(BeebbanozaName(expected)) +
-						"' and 1 or 0)",
+					"(items_action == '" + std::string(BeebbanozaName(expected)) + "' and 1 or 0)",
 					&actual,
 					&error
 				)) {
@@ -509,9 +505,9 @@ int main() {
 				const core::GunDeviceTimerAction expected =
 					core::PlanGunDeviceTimer(expired != 0, charged != 0, empty != 0);
 				const std::string call = "items_device_timer(" +
-					std::string(expired ? "true" : "false") + ", " +
-					std::string(charged ? "true" : "false") + ", " +
-					std::string(empty ? "true" : "false") + ")";
+										 std::string(expired ? "true" : "false") + ", " +
+										 std::string(charged ? "true" : "false") + ", " +
+										 std::string(empty ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "items device timer", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -519,8 +515,8 @@ int main() {
 				double actual = 0;
 				if (!Eval(
 						engine,
-						"(items_action == '" +
-							std::string(GunDeviceTimerName(expected)) + "' and 1 or 0)",
+						"(items_action == '" + std::string(GunDeviceTimerName(expected)) +
+							"' and 1 or 0)",
 						&actual,
 						&error
 					)) {
@@ -552,15 +548,10 @@ int main() {
 	}
 	for (const std::vector<core::TargetCandidate> &candidates : target_cases) {
 		const core::TargetChoice expected = core::SelectNearestVisibleTarget(
-			0.0,
-			0.0,
-			4096.0,
-			4096.0,
-			candidates.data(),
-			static_cast<int>(candidates.size())
+			0.0, 0.0, 4096.0, 4096.0, candidates.data(), static_cast<int>(candidates.size())
 		);
-		const std::string call = "weapons_nearest(0, 0, 4096, 4096, " +
-			CandidateTable(candidates) + ")";
+		const std::string call =
+			"weapons_nearest(0, 0, 4096, 4096, " + CandidateTable(candidates) + ")";
 		if (!engine.LoadString(call, "weapons nearest", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -579,8 +570,7 @@ int main() {
 
 	for (int raffa = 0; raffa < 2; ++raffa) {
 		const bool expected = core::InventoryGrantAllowed(raffa != 0);
-		const std::string call =
-			"items_grant(" + std::string(raffa ? "true" : "false") + ")";
+		const std::string call = "items_grant(" + std::string(raffa ? "true" : "false") + ")";
 		if (engine.LoadString(call, "items grant", &error)) {
 			double actual = 0;
 			if (Eval(engine, "items_value", &actual, &error)) {
@@ -594,13 +584,11 @@ int main() {
 		const bool caravan = (mask & 2) != 0;
 		const bool ranger = (mask & 4) != 0;
 		const bool thief = (mask & 8) != 0;
-		const bool expected =
-			core::InventoryGrantsRadar(killer, caravan, ranger, thief);
-		const std::string call = "items_radar(" +
-			std::string(killer ? "true" : "false") + ", " +
-			std::string(caravan ? "true" : "false") + ", " +
-			std::string(ranger ? "true" : "false") + ", " +
-			std::string(thief ? "true" : "false") + ")";
+		const bool expected = core::InventoryGrantsRadar(killer, caravan, ranger, thief);
+		const std::string call = "items_radar(" + std::string(killer ? "true" : "false") + ", " +
+								 std::string(caravan ? "true" : "false") + ", " +
+								 std::string(ranger ? "true" : "false") + ", " +
+								 std::string(thief ? "true" : "false") + ")";
 		if (engine.LoadString(call, "items radar", &error)) {
 			double actual = 0;
 			if (Eval(engine, "items_value", &actual, &error)) {
@@ -611,11 +599,9 @@ int main() {
 
 	for (int roll = 0; roll < 2; ++roll) {
 		for (int here = 0; here < 2; ++here) {
-			const bool expected =
-				core::InventoryGrantsCopte(roll != 0, here != 0);
-			const std::string call = "items_copte(" +
-				std::string(roll ? "true" : "false") + ", " +
-				std::string(here ? "true" : "false") + ")";
+			const bool expected = core::InventoryGrantsCopte(roll != 0, here != 0);
+			const std::string call = "items_copte(" + std::string(roll ? "true" : "false") + ", " +
+									 std::string(here ? "true" : "false") + ")";
 			if (engine.LoadString(call, "items copte", &error)) {
 				double actual = 0;
 				if (Eval(engine, "items_value", &actual, &error)) {
@@ -627,8 +613,7 @@ int main() {
 
 	for (int kernoboo = 0; kernoboo < 2; ++kernoboo) {
 		const int expected = core::DeviceArchimedean(kernoboo != 0);
-		const std::string call =
-			"items_arch(" + std::string(kernoboo ? "true" : "false") + ")";
+		const std::string call = "items_arch(" + std::string(kernoboo ? "true" : "false") + ")";
 		if (engine.LoadString(call, "items arch", &error)) {
 			double actual = 0;
 			if (Eval(engine, "items_count", &actual, &error)) {
@@ -639,8 +624,7 @@ int main() {
 
 	for (int flag = 0; flag < 2; ++flag) {
 		const bool expected = core::DeviceModulationForPassenger(flag != 0);
-		const std::string call =
-			"items_modulation(" + std::string(flag ? "true" : "false") + ")";
+		const std::string call = "items_modulation(" + std::string(flag ? "true" : "false") + ")";
 		if (engine.LoadString(call, "items modulation", &error)) {
 			double actual = 0;
 			if (Eval(engine, "items_value", &actual, &error)) {
@@ -653,10 +637,7 @@ int main() {
 		if (engine.LoadString(artefact_call, "items artefact", &error)) {
 			double actual = 0;
 			if (Eval(engine, "items_value", &actual, &error)) {
-				Check(
-					(actual != 0.0) == artefact,
-					"device artefact shadow " + artefact_call
-				);
+				Check((actual != 0.0) == artefact, "device artefact shadow " + artefact_call);
 			}
 		}
 	}
@@ -668,8 +649,8 @@ int main() {
 	};
 	for (const std::vector<bool> &stocked : stocked_cases) {
 		for (int first : {0, 1, 2}) {
-			const std::string call = "items_stocked(" + BoolTable(stocked) + ", {" +
-				std::to_string(first) + ",0,1,2})";
+			const std::string call =
+				"items_stocked(" + BoolTable(stocked) + ", {" + std::to_string(first) + ",0,1,2})";
 			std::vector<int> rolls = {first, 0, 1, 2};
 			std::size_t step = 0;
 			const int expected = core::SelectStockedSlot(
@@ -693,15 +674,12 @@ int main() {
 	for (int amputator = 0; amputator < 2; ++amputator) {
 		for (int degradator = 0; degradator < 2; ++degradator) {
 			for (int expired = 0; expired < 2; ++expired) {
-				const core::HypnotiseDevicePlan expected = core::PlanHypnotiseDevice(
-					amputator != 0,
-					degradator != 0,
-					expired != 0
-				);
+				const core::HypnotiseDevicePlan expected =
+					core::PlanHypnotiseDevice(amputator != 0, degradator != 0, expired != 0);
 				const std::string call = "items_hypnotise(" +
-					std::string(amputator ? "true" : "false") + ", " +
-					std::string(degradator ? "true" : "false") + ", " +
-					std::string(expired ? "true" : "false") + ")";
+										 std::string(amputator ? "true" : "false") + ", " +
+										 std::string(degradator ? "true" : "false") + ", " +
+										 std::string(expired ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "items hypnotise", &error)) {
 					continue;
 				}
@@ -718,8 +696,7 @@ int main() {
 					continue;
 				}
 				Check(
-					(hold != 0.0) == expected.hold &&
-						(deform != 0.0) == expected.deform &&
+					(hold != 0.0) == expected.hold && (deform != 0.0) == expected.deform &&
 						(scale != 0.0) == expected.reset_scale &&
 						(control != 0.0) == expected.release_control &&
 						(discharge != 0.0) == expected.discharge,
@@ -732,11 +709,8 @@ int main() {
 	for (int active = 0; active < 2; ++active) {
 		for (int locator = 0; locator < 2; ++locator) {
 			for (int ai = 0; ai < 2; ++ai) {
-				const core::GunTargetSource expected = core::SelectGunTargetSource(
-					active != 0,
-					locator != 0,
-					ai != 0
-				);
+				const core::GunTargetSource expected =
+					core::SelectGunTargetSource(active != 0, locator != 0, ai != 0);
 				const char *expected_name = "none";
 				if (expected == core::GunTargetSource::Locator) {
 					expected_name = "locator";
@@ -744,24 +718,20 @@ int main() {
 					expected_name = "ai";
 				}
 				const std::string call = "items_gun_target(" +
-					std::string(active ? "true" : "false") + ", " +
-					std::string(locator ? "true" : "false") + ", " +
-					std::string(ai ? "true" : "false") + ")";
+										 std::string(active ? "true" : "false") + ", " +
+										 std::string(locator ? "true" : "false") + ", " +
+										 std::string(ai ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "items gun target", &error)) {
 					continue;
 				}
 				double actual = 0;
 				if (Eval(
 						engine,
-						"(items_action == '" + std::string(expected_name) +
-							"' and 1 or 0)",
+						"(items_action == '" + std::string(expected_name) + "' and 1 or 0)",
 						&actual,
 						&error
 					)) {
-					Check(
-						actual == 1.0,
-						"gun target source shadow " + call
-					);
+					Check(actual == 1.0, "gun target source shadow " + call);
 				}
 			}
 		}
@@ -770,9 +740,8 @@ int main() {
 	for (int control = 0; control < 2; ++control) {
 		for (int size : {0, 1, 3, 8}) {
 			const int expected = core::PlanGunTapeCount(control != 0, size);
-			const std::string call = "items_gun_tape(" +
-				std::string(control ? "true" : "false") + ", " +
-				std::to_string(size) + ")";
+			const std::string call = "items_gun_tape(" + std::string(control ? "true" : "false") +
+									 ", " + std::to_string(size) + ")";
 			if (!engine.LoadString(call, "items gun tape", &error)) {
 				continue;
 			}
@@ -787,16 +756,12 @@ int main() {
 		for (int wait = 0; wait < 2; ++wait) {
 			for (int time : {0, 2, 5}) {
 				for (int wait_time : {0, 3}) {
-					const core::GunSlotTickPlan expected = core::PlanGunSlotTick(
-						fire != 0,
-						wait != 0,
-						time,
-						wait_time
-					);
-					const std::string call = "items_gun_tick(" +
-						std::string(fire ? "true" : "false") + ", " +
-						std::string(wait ? "true" : "false") + ", " +
-						std::to_string(time) + ", " + std::to_string(wait_time) + ")";
+					const core::GunSlotTickPlan expected =
+						core::PlanGunSlotTick(fire != 0, wait != 0, time, wait_time);
+					const std::string call =
+						"items_gun_tick(" + std::string(fire ? "true" : "false") + ", " +
+						std::string(wait ? "true" : "false") + ", " + std::to_string(time) + ", " +
+						std::to_string(wait_time) + ")";
 					if (!engine.LoadString(call, "items gun tick", &error)) {
 						continue;
 					}
@@ -809,8 +774,7 @@ int main() {
 						continue;
 					}
 					Check(
-						(actual_fire != 0.0) == expected.fire &&
-							actual_time == expected.time &&
+						(actual_fire != 0.0) == expected.fire && actual_time == expected.time &&
 							(ready != 0.0) == expected.ready,
 						"gun slot tick shadow " + call
 					);
@@ -825,15 +789,12 @@ int main() {
 				if (amputator && degradator) {
 					continue;
 				}
-				const core::GunDeviceOutPlan expected = core::PlanGunDeviceOut(
-					active != 0,
-					amputator != 0,
-					degradator != 0
-				);
+				const core::GunDeviceOutPlan expected =
+					core::PlanGunDeviceOut(active != 0, amputator != 0, degradator != 0);
 				const std::string call = "items_device_out(" +
-					std::string(active ? "true" : "false") + ", " +
-					std::string(amputator ? "true" : "false") + ", " +
-					std::string(degradator ? "true" : "false") + ")";
+										 std::string(active ? "true" : "false") + ", " +
+										 std::string(amputator ? "true" : "false") + ", " +
+										 std::string(degradator ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "items device out", &error)) {
 					continue;
 				}
@@ -865,22 +826,24 @@ int main() {
 			(mask & 256) != 0,
 		};
 		const char *names[9] = {
-			"palladium", "molerizator", "scale", "unvisible", "prepassage",
-			"beeb_nation", "beebos_dance", "open_spods", "item_fall",
+			"palladium",
+			"molerizator",
+			"scale",
+			"unvisible",
+			"prepassage",
+			"beeb_nation",
+			"beebos_dance",
+			"open_spods",
+			"item_fall",
 		};
 		const core::FunctionExpiryPlan expected = core::PlanFunctionExpiry(
-			flags[0], flags[1], flags[2], flags[3], flags[4], flags[5], flags[6],
-			flags[7], flags[8]
+			flags[0], flags[1], flags[2], flags[3], flags[4], flags[5], flags[6], flags[7], flags[8]
 		);
 		const int expected_bits =
-			(expected.stop_barrier ? 1 : 0) |
-			(expected.clear_molerizator ? 2 : 0) |
-			(expected.restore_scale ? 4 : 0) |
-			(expected.normal_draw ? 8 : 0) |
-			(expected.restore_external_draw ? 16 : 0) |
-			(expected.unconvert_beeb ? 32 : 0) |
-			(expected.clear_insect_target ? 64 : 0) |
-			(expected.enable_xplo ? 128 : 0) |
+			(expected.stop_barrier ? 1 : 0) | (expected.clear_molerizator ? 2 : 0) |
+			(expected.restore_scale ? 4 : 0) | (expected.normal_draw ? 8 : 0) |
+			(expected.restore_external_draw ? 16 : 0) | (expected.unconvert_beeb ? 32 : 0) |
+			(expected.clear_insect_target ? 64 : 0) | (expected.enable_xplo ? 128 : 0) |
 			(expected.drop_devices ? 256 : 0);
 		std::string call = "items_function_expiry(";
 		for (int i = 0; i < 9; ++i) {
@@ -905,7 +868,12 @@ int main() {
 	}
 
 	const char *motion_names[6] = {
-		"jesteroid", "molerizator", "scale_up", "scale_down", "beebos", "prepassage",
+		"jesteroid",
+		"molerizator",
+		"scale_up",
+		"scale_down",
+		"beebos",
+		"prepassage",
 	};
 	for (int kind = 0; kind < 7; ++kind) {
 		for (int active = 0; active < 2; ++active) {
@@ -929,16 +897,15 @@ int main() {
 										mole != 0,
 										z
 									);
-								const int expected_bits =
-									(expected.jesteroid_impulse ? 1 : 0) |
-									(expected.jesteroid_upward ? 2 : 0) |
-									(expected.molerizator_hold ? 4 : 0) |
-									(expected.molerizator_place ? 8 : 0) |
-									(expected.molerizator_start ? 16 : 0) |
-									(expected.scale_up ? 32 : 0) |
-									(expected.scale_down ? 64 : 0) |
-									(expected.beebos_target ? 128 : 0) |
-									(expected.prepassage_start ? 256 : 0);
+								const int expected_bits = (expected.jesteroid_impulse ? 1 : 0) |
+														  (expected.jesteroid_upward ? 2 : 0) |
+														  (expected.molerizator_hold ? 4 : 0) |
+														  (expected.molerizator_place ? 8 : 0) |
+														  (expected.molerizator_start ? 16 : 0) |
+														  (expected.scale_up ? 32 : 0) |
+														  (expected.scale_down ? 64 : 0) |
+														  (expected.beebos_target ? 128 : 0) |
+														  (expected.prepassage_start ? 256 : 0);
 								std::string call = "items_active_motion(";
 								call += std::string(kind == 0 ? "true" : "false") + ", ";
 								call += std::string(kind == 1 ? "true" : "false") + ", ";
@@ -972,7 +939,11 @@ int main() {
 	}
 
 	const char *mech_names[5] = {
-		"item_fall", "beeb_nation", "unvisible", "fire_garden", "palladium",
+		"item_fall",
+		"beeb_nation",
+		"unvisible",
+		"fire_garden",
+		"palladium",
 	};
 	for (int kind = 0; kind < 6; ++kind) {
 		for (int active = 0; active < 2; ++active) {
@@ -1040,37 +1011,35 @@ int main() {
 	}
 
 	const char *beeb_color_names[] = {
-		"green", "red", "blue", "yellow", "crimson",
-		"gray", "rotten", "material3", "material1", "material0",
+		"green",
+		"red",
+		"blue",
+		"yellow",
+		"crimson",
+		"gray",
+		"rotten",
+		"material3",
+		"material1",
+		"material0",
 	};
 	for (int color = 0; color <= 10; ++color) {
 		core::BeebBodyColor expected;
 		const bool ok = core::BeebBodyColorFromMechos(color, &expected);
-		const std::string call =
-			"items_beeb_color(" + std::to_string(color) + ")";
+		const std::string call = "items_beeb_color(" + std::to_string(color) + ")";
 		if (!engine.LoadString(call, "items beeb color", &error)) {
 			continue;
 		}
 		if (!ok) {
 			double actual = 0;
-			if (Eval(
-					engine,
-					"(items_value == -1 and 1 or 0)",
-					&actual,
-					&error
-				)) {
+			if (Eval(engine, "(items_value == -1 and 1 or 0)", &actual, &error)) {
 				Check(actual == 1.0, "beeb color unknown shadow " + call);
 			}
 			continue;
 		}
-		const char *name =
-			beeb_color_names[static_cast<int>(expected)];
+		const char *name = beeb_color_names[static_cast<int>(expected)];
 		double actual = 0;
 		if (Eval(
-				engine,
-				"(items_value == '" + std::string(name) + "' and 1 or 0)",
-				&actual,
-				&error
+				engine, "(items_value == '" + std::string(name) + "' and 1 or 0)", &actual, &error
 			)) {
 			Check(actual == 1.0, "beeb color shadow " + call);
 		}
@@ -1082,21 +1051,12 @@ int main() {
 				for (int drop_time : {-1, 0, 2}) {
 					for (int devices = 0; devices < 2; ++devices) {
 						for (int active = 0; active < 2; ++active) {
-							const core::EnergyRegenPlan expected =
-								core::PlanEnergyRegen(
-									energy,
-									10,
-									regen,
-									drop,
-									drop_time,
-									3,
-									devices != 0,
-									active != 0
-								);
-							const std::string call = "items_energy(" +
-								std::to_string(energy) + ", 10, " +
-								std::to_string(regen) + ", " +
-								std::to_string(drop) + ", " +
+							const core::EnergyRegenPlan expected = core::PlanEnergyRegen(
+								energy, 10, regen, drop, drop_time, 3, devices != 0, active != 0
+							);
+							const std::string call =
+								"items_energy(" + std::to_string(energy) + ", 10, " +
+								std::to_string(regen) + ", " + std::to_string(drop) + ", " +
 								std::to_string(drop_time) + ", 3, " +
 								std::string(devices ? "true" : "false") + ", " +
 								std::string(active ? "true" : "false") + ")";
@@ -1130,8 +1090,8 @@ int main() {
 	for (int armor = 0; armor <= 10; ++armor) {
 		for (int max_armor : {0, 10}) {
 			const bool expected = core::ShouldUseGluek(armor, max_armor);
-			const std::string call = "items_gluek(" +
-				std::to_string(armor) + ", " + std::to_string(max_armor) + ")";
+			const std::string call =
+				"items_gluek(" + std::to_string(armor) + ", " + std::to_string(max_armor) + ")";
 			if (!engine.LoadString(call, "items gluek", &error)) {
 				continue;
 			}
@@ -1146,18 +1106,14 @@ int main() {
 		for (double frame : {0.0, 0.5, 1.0}) {
 			for (int speed : {-2, 0, 4}) {
 				const int expected = core::WeaponAttackRange(lifetime, frame, speed);
-				const std::string call = "items_attack_range(" +
-					std::to_string(lifetime) + ", " +
-					std::to_string(frame) + ", " + std::to_string(speed) + ")";
+				const std::string call = "items_attack_range(" + std::to_string(lifetime) + ", " +
+										 std::to_string(frame) + ", " + std::to_string(speed) + ")";
 				if (!engine.LoadString(call, "items attack range", &error)) {
 					continue;
 				}
 				double actual = 0;
 				if (Eval(engine, "items_value", &actual, &error)) {
-					Check(
-						actual == expected,
-						"weapon attack range shadow " + call
-					);
+					Check(actual == expected, "weapon attack range shadow " + call);
 				}
 			}
 		}
@@ -1166,8 +1122,8 @@ int main() {
 	for (int energy : {0, 5, 10}) {
 		for (int armor : {0, 5, 10}) {
 			const int expected = core::PackVangerShellStatus(energy, 10, armor, 10);
-			const std::string call = "items_shell(" + std::to_string(energy) +
-				", 10, " + std::to_string(armor) + ", 10)";
+			const std::string call = "items_shell(" + std::to_string(energy) + ", 10, " +
+									 std::to_string(armor) + ", 10)";
 			if (!engine.LoadString(call, "items shell", &error)) {
 				continue;
 			}
@@ -1182,16 +1138,11 @@ int main() {
 		for (int last : {0, 7, 256}) {
 			for (int enable : {-1, 0, 3}) {
 				for (int radius : {0, 20, 80}) {
-					const core::MoleSensorPlan expected = core::PlanMoleSensor(
-						mole,
-						last,
-						enable,
-						5,
-						radius
-					);
-					const std::string call = "items_mole_sensor(" +
-						std::to_string(mole) + ", " + std::to_string(last) + ", " +
-						std::to_string(enable) + ", 5, " + std::to_string(radius) + ")";
+					const core::MoleSensorPlan expected =
+						core::PlanMoleSensor(mole, last, enable, 5, radius);
+					const std::string call = "items_mole_sensor(" + std::to_string(mole) + ", " +
+											 std::to_string(last) + ", " + std::to_string(enable) +
+											 ", 5, " + std::to_string(radius) + ")";
 					if (!engine.LoadString(call, "items mole sensor", &error)) {
 						continue;
 					}
@@ -1223,14 +1174,10 @@ int main() {
 				for (int moved = 0; moved < 2; ++moved) {
 					for (int moved_trail = 0; moved_trail < 2; ++moved_trail) {
 						const core::MoleTrailPlan expected = core::PlanMoleTrail(
-							valid != 0,
-							step,
-							ticks,
-							moved != 0,
-							moved_trail != 0
+							valid != 0, step, ticks, moved != 0, moved_trail != 0
 						);
-						const std::string call = "items_mole_trail(" +
-							std::string(valid ? "true" : "false") + ", " +
+						const std::string call =
+							"items_mole_trail(" + std::string(valid ? "true" : "false") + ", " +
 							std::to_string(step) + ", " + std::to_string(ticks) + ", " +
 							std::string(moved ? "true" : "false") + ", " +
 							std::string(moved_trail ? "true" : "false") + ")";
@@ -1244,15 +1191,11 @@ int main() {
 							continue;
 						}
 						const int expected_bits =
-							(expected.immediate ? 1 : 0) |
-							(expected.early_return ? 2 : 0) |
-							(expected.make_mole ? 4 : 0) |
-							(expected.set_prev_prev ? 8 : 0) |
-							(expected.set_prev_current ? 16 : 0) |
-							(expected.valid ? 32 : 0);
+							(expected.immediate ? 1 : 0) | (expected.early_return ? 2 : 0) |
+							(expected.make_mole ? 4 : 0) | (expected.set_prev_prev ? 8 : 0) |
+							(expected.set_prev_current ? 16 : 0) | (expected.valid ? 32 : 0);
 						Check(
-							static_cast<int>(bits) == expected_bits &&
-								actual_step == expected.step,
+							static_cast<int>(bits) == expected_bits && actual_step == expected.step,
 							"mole trail shadow " + call
 						);
 					}

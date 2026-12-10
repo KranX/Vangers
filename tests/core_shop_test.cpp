@@ -37,10 +37,7 @@ int main() {
 	std::uint32_t reference_state = roll_state;
 	const int roll_high = static_cast<int>(LegacyRandom(reference_state, 3));
 	const int roll_low = static_cast<int>(LegacyRandom(reference_state, 2));
-	Check(
-		RollPriceWord(roll_state) == MakePriceWord(roll_high, roll_low),
-		"roll price word"
-	);
+	Check(RollPriceWord(roll_state) == MakePriceWord(roll_high, roll_low), "roll price word");
 	Check(roll_state == reference_state, "roll price word advances twice");
 
 	Check(TradeCoef(MakePriceWord(0, 0), 0) == 1, "coef row0 stage0");
@@ -112,14 +109,9 @@ int main() {
 	// current mech; buying replaces it and selling clears it.
 	Shop mech_shop("MechTown");
 	Check(
-		mech_shop.AddMech("TEST_MECH", ShopPrice{1000, 400}, 2, 0, &error),
-		"add shop mech",
-		error
+		mech_shop.AddMech("TEST_MECH", ShopPrice{1000, 400}, 2, 0, &error), "add shop mech", error
 	);
-	Check(
-		!mech_shop.AddMech("TEST_MECH", ShopPrice{1, 1}, 1, 0, &error),
-		"duplicate shop mech"
-	);
+	Check(!mech_shop.AddMech("TEST_MECH", ShopPrice{1, 1}, 1, 0, &error), "duplicate shop mech");
 	std::string current_mech;
 	credits = 1500;
 	error.clear();
@@ -130,8 +122,7 @@ int main() {
 
 	error.clear();
 	Check(
-		!mech_shop.BuyMech("TEST_MECH", &credits, &current_mech, &error),
-		"mech buy needs credits"
+		!mech_shop.BuyMech("TEST_MECH", &credits, &current_mech, &error), "mech buy needs credits"
 	);
 	Check(credits == 500, "failed mech buy keeps credits");
 	Check(current_mech == "TEST_MECH", "failed mech buy keeps current mech");
@@ -152,10 +143,7 @@ int main() {
 	Check(credits == 900, "failed mech sell keeps credits");
 	error.clear();
 	current_mech = "OTHER_MECH";
-	Check(
-		!mech_shop.SellMech("TEST_MECH", &credits, &current_mech, &error),
-		"sell wrong mech"
-	);
+	Check(!mech_shop.SellMech("TEST_MECH", &credits, &current_mech, &error), "sell wrong mech");
 	Check(current_mech == "OTHER_MECH", "failed wrong-mech sell keeps mech");
 	error.clear();
 	Check(!mech_shop.BuyMech("MISSING", &credits, &current_mech, &error), "unknown mech buy");
@@ -166,16 +154,11 @@ int main() {
 	Check(!mech_shop.SetMechStock("MISSING", 1, &error), "unknown mech stock");
 
 	Shop limited_mech("LimitedMech");
-	Check(
-		limited_mech.AddMech("ONLY", ShopPrice{10, 5}, 0, 1, &error), "zero stock mech", error
-	);
+	Check(limited_mech.AddMech("ONLY", ShopPrice{10, 5}, 0, 1, &error), "zero stock mech", error);
 	current_mech.clear();
 	credits = 100;
 	error.clear();
-	Check(
-		!limited_mech.BuyMech("ONLY", &credits, &current_mech, &error),
-		"mech out of stock"
-	);
+	Check(!limited_mech.BuyMech("ONLY", &credits, &current_mech, &error), "mech out of stock");
 	Check(credits == 100, "out of stock keeps credits");
 	Check(current_mech.empty(), "out of stock keeps current mech");
 

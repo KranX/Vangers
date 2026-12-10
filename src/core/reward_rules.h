@@ -95,13 +95,8 @@ struct EscaveDeparturePlan {
 
 // uvsEscave::may_go_away: locked towns block departure; bunch slaves sell the
 // mech, and a changed mech uses the bunch color (rangers use color 3).
-EscaveDeparturePlan PlanEscaveDeparture(
-	bool locked,
-	bool world_locked,
-	bool bunch_slave,
-	bool ranger,
-	int bunch_color
-);
+EscaveDeparturePlan
+PlanEscaveDeparture(bool locked, bool world_locked, bool bunch_slave, bool ranger, int bunch_color);
 
 // First visit to a town adds 2 dominance, capped at 100.
 int VisitDominance(int dominance);
@@ -136,12 +131,7 @@ GameReward GameResultReward(int game_kind, int result);
 //   for i >= player_index: score[i] > player_score -> count++
 // `player_index` is the zero-based slot of the player in `scores`.
 int HarvestPlace(const int *scores, int total, int player_index, int player_score);
-int HarvestPlace(
-	const unsigned char *scores,
-	int total,
-	int player_index,
-	int player_score
-);
+int HarvestPlace(const unsigned char *scores, int total, int player_index, int player_score);
 
 } // namespace vangers::core
 

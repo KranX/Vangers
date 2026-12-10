@@ -146,10 +146,10 @@ int main() {
 								const int expected =
 									static_cast<int>(core::CheckDevicePreconditions(state));
 								const std::string call =
-									"devices_pre(" + BoolArg(protractor) + ", " +
-									BoolArg(threall) + ", " + BoolArg(seed) + ", " +
-									BoolArg(stack) + ", " + std::to_string(armor) + ", " +
-									std::to_string(energy) + ", " + std::to_string(drop) + ")";
+									"devices_pre(" + BoolArg(protractor) + ", " + BoolArg(threall) +
+									", " + BoolArg(seed) + ", " + BoolArg(stack) + ", " +
+									std::to_string(armor) + ", " + std::to_string(energy) + ", " +
+									std::to_string(drop) + ")";
 								if (!Call(engine, call, &error)) {
 									continue;
 								}
@@ -198,28 +198,27 @@ int main() {
 													core::CheckDeviceInstall(state)
 												);
 												const std::string call =
-													"devices_full(" + BoolArg(protractor) +
-													", " + BoolArg(threall) + ", " +
-													BoolArg(seed) + ", " + BoolArg(stack) +
-													", " + std::to_string(armor) + ", " +
-													std::to_string(energy) + ", " +
-													std::to_string(drop) + ", " +
-													BoolArg(active) + ", " +
-													BoolArg(resolved) + ", " +
-													BoolArg(utility) + ", " +
-													BoolArg(pickup) + ")";
+													"devices_full(" + BoolArg(protractor) + ", " +
+													BoolArg(threall) + ", " + BoolArg(seed) + ", " +
+													BoolArg(stack) + ", " + std::to_string(armor) +
+													", " + std::to_string(energy) + ", " +
+													std::to_string(drop) + ", " + BoolArg(active) +
+													", " + BoolArg(resolved) + ", " +
+													BoolArg(utility) + ", " + BoolArg(pickup) + ")";
 												if (!Call(engine, call, &error)) {
 													continue;
 												}
 												double actual = 0;
-												if (!Eval(engine, "devices_result", &actual, &error)) {
+												if (!Eval(
+														engine, "devices_result", &actual, &error
+													)) {
 													continue;
 												}
 												Check(
 													actual == static_cast<double>(expected),
 													"install " + call,
-													std::to_string(actual) + " != " +
-														std::to_string(expected)
+													std::to_string(actual) +
+														" != " + std::to_string(expected)
 												);
 											}
 										}
@@ -251,8 +250,7 @@ int main() {
 						core::PlanDeviceDetach(kind, active != 0, automat != 0, below != 0);
 					const std::string call =
 						"devices_detach('" + std::string(DetachKindName(kind)) + "', " +
-						BoolArg(active) + ", " + BoolArg(automat) + ", " + BoolArg(below) +
-						")";
+						BoolArg(active) + ", " + BoolArg(automat) + ", " + BoolArg(below) + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}

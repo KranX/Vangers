@@ -57,11 +57,7 @@ bool CanStartGunFire(bool ready, bool beebonation, bool external_draw) {
 	return ready && !beebonation && external_draw;
 }
 
-GunTargetSource SelectGunTargetSource(
-	bool active,
-	bool locator_present,
-	bool ai_target_present
-) {
+GunTargetSource SelectGunTargetSource(bool active, bool locator_present, bool ai_target_present) {
 	if (active) {
 		return locator_present ? GunTargetSource::Locator : GunTargetSource::None;
 	}
@@ -72,12 +68,7 @@ int PlanGunTapeCount(bool control_mode, int tape_size) {
 	return control_mode ? tape_size : 1;
 }
 
-GunSlotTickPlan PlanGunSlotTick(
-	bool fire_status,
-	bool wait_status,
-	int time,
-	int wait_time
-) {
+GunSlotTickPlan PlanGunSlotTick(bool fire_status, bool wait_status, int time, int wait_time) {
 	GunSlotTickPlan plan;
 	if (fire_status) {
 		plan.fire = true;
@@ -114,8 +105,7 @@ TerminatorAmmoOutcome PlanTerminatorAmmoOut(int ammo, bool has_spare) {
 	if (ammo > 0) {
 		return TerminatorAmmoOutcome::None;
 	}
-	return has_spare ? TerminatorAmmoOutcome::ReplaceSpare
-					 : TerminatorAmmoOutcome::Close;
+	return has_spare ? TerminatorAmmoOutcome::ReplaceSpare : TerminatorAmmoOutcome::Close;
 }
 
 BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs) {
@@ -125,11 +115,7 @@ BeebbanozaShot PlanBeebbanozaShot(bool active_gamer, int hot_bugs) {
 	return hot_bugs > 5 ? BeebbanozaShot::SpendFiveAndFire : BeebbanozaShot::None;
 }
 
-GunDeviceTimerAction PlanGunDeviceTimer(
-	bool expired,
-	bool charged_device,
-	bool empty_device
-) {
+GunDeviceTimerAction PlanGunDeviceTimer(bool expired, bool charged_device, bool empty_device) {
 	if (expired && charged_device) {
 		return GunDeviceTimerAction::Discharge;
 	}
@@ -154,13 +140,8 @@ int PackVangerShellStatus(int energy, int max_energy, int armor, int max_armor) 
 	return status;
 }
 
-MoleSensorPlan PlanMoleSensor(
-	int mole_on,
-	int last_mole,
-	int sensor_enable,
-	int enable_ticks,
-	int radius
-) {
+MoleSensorPlan
+PlanMoleSensor(int mole_on, int last_mole, int sensor_enable, int enable_ticks, int radius) {
 	MoleSensorPlan plan;
 	plan.sensor_enable = sensor_enable;
 	if (last_mole == 256 && mole_on != 256) {
@@ -225,11 +206,7 @@ bool InventoryGrantsCopte(bool roll_zero, bool item_here) {
 	return roll_zero && item_here;
 }
 
-HypnotiseDevicePlan PlanHypnotiseDevice(
-	bool amputator,
-	bool degradator,
-	bool expired
-) {
+HypnotiseDevicePlan PlanHypnotiseDevice(bool amputator, bool degradator, bool expired) {
 	HypnotiseDevicePlan plan;
 	plan.hold = amputator || degradator;
 	if (!plan.hold || !expired) {
@@ -424,11 +401,7 @@ FunctionExpiryPlan PlanFunctionExpiry(
 	return plan;
 }
 
-GunDeviceOutPlan PlanGunDeviceOut(
-	bool timer_active,
-	bool amputator,
-	bool degradator
-) {
+GunDeviceOutPlan PlanGunDeviceOut(bool timer_active, bool amputator, bool degradator) {
 	GunDeviceOutPlan plan;
 	plan.create_deform = timer_active && (amputator || degradator);
 	plan.restore_scale = plan.create_deform && degradator;

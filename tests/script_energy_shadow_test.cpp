@@ -34,11 +34,7 @@ bool Eval(
 	return true;
 }
 
-bool Call(
-	vangers::script::ScriptEngine &engine,
-	const std::string &call,
-	std::string *error
-) {
+bool Call(vangers::script::ScriptEngine &engine, const std::string &call, std::string *error) {
 	return engine.LoadString(call, "energy shadow", error);
 }
 
@@ -85,10 +81,9 @@ int main() {
 							expected_resource += 10;
 						}
 					}
-					const std::string call = "energy_add(" + std::to_string(resource) + ", " +
-											 std::to_string(maximum) + ", " +
-											 std::to_string(quant) + ", " +
-											 std::to_string(coeff) + ")";
+					const std::string call =
+						"energy_add(" + std::to_string(resource) + ", " + std::to_string(maximum) +
+						", " + std::to_string(quant) + ", " + std::to_string(coeff) + ")";
 					if (!Call(engine, call, &error)) {
 						continue;
 					}
@@ -102,8 +97,7 @@ int main() {
 					Check(
 						actual_resource == expected_resource,
 						name + " resource",
-						std::to_string(actual_resource) + " != " +
-							std::to_string(expected_resource)
+						std::to_string(actual_resource) + " != " + std::to_string(expected_resource)
 					);
 					Check(
 						actual_quant == expected_quant,
@@ -130,8 +124,7 @@ int main() {
 					}
 				}
 				const std::string call = "energy_use(" + std::to_string(resource) + ", " +
-										 std::to_string(quant) + ", " +
-										 std::to_string(coeff) + ")";
+										 std::to_string(quant) + ", " + std::to_string(coeff) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -167,8 +160,8 @@ int main() {
 					}
 				}
 				const std::string call = "energy_damage(" + std::to_string(armor) + ", " +
-										 std::to_string(energy) + ", " +
-										 std::to_string(damage) + ")";
+										 std::to_string(energy) + ", " + std::to_string(damage) +
+										 ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}
@@ -197,8 +190,7 @@ int main() {
 				}
 				const std::string call = "energy_regen = vangers.rules.energy.regen(" +
 										 std::to_string(energy) + ", 100, " +
-										 std::to_string(delta) + ", " +
-										 std::to_string(frame) + ")";
+										 std::to_string(delta) + ", " + std::to_string(frame) + ")";
 				if (!Call(engine, call, &error)) {
 					continue;
 				}

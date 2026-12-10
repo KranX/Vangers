@@ -202,12 +202,7 @@ int HarvestPlace(const int *scores, int total, int player_index, int player_scor
 	return count;
 }
 
-int HarvestPlace(
-	const unsigned char *scores,
-	int total,
-	int player_index,
-	int player_score
-) {
+int HarvestPlace(const unsigned char *scores, int total, int player_index, int player_score) {
 	if (scores == nullptr || total <= 0) {
 		return 1;
 	}

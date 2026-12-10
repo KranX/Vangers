@@ -106,7 +106,8 @@ int main() {
 			"test_calls = {}\n"
 			"local backend = {\n"
 			"  add_item = function(actor_id, item, count)\n"
-			"    test_calls[#test_calls + 1] = 'add_item:' .. actor_id .. ':' .. item .. ':' .. count\n"
+			"    test_calls[#test_calls + 1] = 'add_item:' .. actor_id .. ':' .. item .. ':' .. "
+			"count\n"
 			"    if item == 'REJECT' then return false, 'denied' end\n"
 			"    return true\n"
 			"  end,\n"
@@ -292,24 +293,20 @@ int main() {
 	if (session.CommandResults().size() == 2) {
 		Check(session.CommandResults()[0].applied, "live add applied");
 		Check(
-			session.CommandResults()[0].command.type == LiveCommandType::AddItem,
-			"live add type"
+			session.CommandResults()[0].command.type == LiveCommandType::AddItem, "live add type"
 		);
 		Check(session.CommandResults()[1].applied, "live move applied");
-		Check(
-			session.CommandResults()[1].command.type == LiveCommandType::Move,
-			"live move type"
-		);
+		Check(session.CommandResults()[1].command.type == LiveCommandType::Move, "live move type");
 	}
 	Check(
 		NumberIs(
-			session.Engine(),
-			"vangers.game.command.results()[1].type == 'add_item' and 1 or 0",
-			1
+			session.Engine(), "vangers.game.command.results()[1].type == 'add_item' and 1 or 0", 1
 		),
 		"live command results exposed"
 	);
-	Check(NumberIs(session.Engine(), "vangers.commands.DEFAULT_LIMIT", 64), "commands api persisted");
+	Check(
+		NumberIs(session.Engine(), "vangers.commands.DEFAULT_LIMIT", 64), "commands api persisted"
+	);
 
 	session.Shutdown();
 	engine.Shutdown();

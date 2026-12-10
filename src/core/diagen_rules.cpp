@@ -87,8 +87,7 @@ int DialogLevelForBios(int bios) {
 	return bios >= 0 && bios <= 3 ? bios : -1;
 }
 
-DialogSessionStart
-PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick) {
+DialogSessionStart PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick) {
 	DialogSessionStart plan;
 	plan.level = DialogLevelForBios(bios);
 	plan.solid_query = bios == 1;
@@ -112,8 +111,7 @@ bool EvaluateDialogAccessSub(
 	// a parenthesis or operator; analyzeACCESS reports it as an unknown query
 	// and evaluates it as false.
 	const DialogAccessToken &first = tokens[index];
-	int value =
-		first.kind == DialogAccessKind::Value && first.value ? 1 : 0;
+	int value = first.kind == DialogAccessKind::Value && first.value ? 1 : 0;
 	++index;
 	bool logic_and = true;
 	while (index < tokens.size()) {
@@ -148,10 +146,7 @@ bool EvaluateDialogAccessSub(
 
 } // namespace
 
-int EvaluateDialogAccess(
-	const std::vector<DialogAccessToken> &tokens,
-	std::string *error
-) {
+int EvaluateDialogAccess(const std::vector<DialogAccessToken> &tokens, std::string *error) {
 	if (error) {
 		error->clear();
 	}

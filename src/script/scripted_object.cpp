@@ -17,11 +17,9 @@ bool ValidCoordinate(std::int64_t value) {
 }
 
 bool ValidName(std::string_view name) {
-	return !name.empty() && name.size() <= 96 &&
-		name.find('\0') == std::string_view::npos &&
-		name.find('\t') == std::string_view::npos &&
-		name.find('\r') == std::string_view::npos &&
-		name.find('\n') == std::string_view::npos;
+	return !name.empty() && name.size() <= 96 && name.find('\0') == std::string_view::npos &&
+		   name.find('\t') == std::string_view::npos && name.find('\r') == std::string_view::npos &&
+		   name.find('\n') == std::string_view::npos;
 }
 
 } // namespace
@@ -47,8 +45,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 		}
 		return 0;
 	}
-	if (type.find('\t') != std::string_view::npos ||
-		type.find('\r') != std::string_view::npos ||
+	if (type.find('\t') != std::string_view::npos || type.find('\r') != std::string_view::npos ||
 		type.find('\n') != std::string_view::npos) {
 		if (error != nullptr) {
 			*error = "scripted object type contains unsupported characters";
@@ -87,9 +84,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 			return 0;
 		}
 	}
-	const TypeRecord *record = registry_ != nullptr
-		? registry_->Find(category_, type)
-		: nullptr;
+	const TypeRecord *record = registry_ != nullptr ? registry_->Find(category_, type) : nullptr;
 	const std::string canonical_type = record != nullptr ? record->name : std::string(type);
 	if (!behaviors_.Has(canonical_type)) {
 		if (error != nullptr) {
@@ -126,11 +121,10 @@ std::uint32_t ScriptedObjectStore::Spawn(
 }
 
 bool ScriptedObjectStore::Despawn(std::uint32_t id, std::string *error) {
-	const auto found = std::find_if(
-		objects_.begin(),
-		objects_.end(),
-		[&](const ScriptedObject &object) { return object.id == id; }
-	);
+	const auto found =
+		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+			return object.id == id;
+		});
 	if (found == objects_.end()) {
 		if (error != nullptr) {
 			*error = "unknown scripted object id";
@@ -163,11 +157,7 @@ bool ScriptedObjectStore::Tick(std::uint64_t tick, std::string *error) {
 	return ok;
 }
 
-bool ScriptedObjectStore::Touch(
-	std::uint32_t id,
-	const ScriptedObject &other,
-	std::string *error
-) {
+bool ScriptedObjectStore::Touch(std::uint32_t id, const ScriptedObject &other, std::string *error) {
 	const ScriptedObject *object = Find(id);
 	if (object == nullptr) {
 		if (error != nullptr) {
@@ -270,7 +260,9 @@ bool ScriptedObjectStore::Load(
 		std::size_t start = 0;
 		while (true) {
 			const std::size_t tab = line.find('\t', start);
-			fields.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+			fields.push_back(
+				line.substr(start, tab == std::string::npos ? std::string::npos : tab - start)
+			);
 			if (tab == std::string::npos) {
 				break;
 			}
@@ -293,17 +285,22 @@ bool ScriptedObjectStore::Load(
 		std::int64_t x = 0;
 		std::int64_t y = 0;
 		std::int64_t z = 0;
-		const auto parse_id = std::from_chars(fields[0].data(), fields[0].data() + fields[0].size(), id);
-		const auto parse_version = versioned
-			? std::from_chars(
-				  fields[1].data(),
-				  fields[1].data() + fields[1].size(),
-				  saved_version
-			  )
-			: std::from_chars(fields[0].data(), fields[0].data(), saved_version);
-		const auto parse_x = std::from_chars(fields[x_index].data(), fields[x_index].data() + fields[x_index].size(), x);
-		const auto parse_y = std::from_chars(fields[y_index].data(), fields[y_index].data() + fields[y_index].size(), y);
-		const auto parse_z = std::from_chars(fields[z_index].data(), fields[z_index].data() + fields[z_index].size(), z);
+		const auto parse_id =
+			std::from_chars(fields[0].data(), fields[0].data() + fields[0].size(), id);
+		const auto parse_version =
+			versioned ? std::from_chars(
+							fields[1].data(), fields[1].data() + fields[1].size(), saved_version
+						)
+					  : std::from_chars(fields[0].data(), fields[0].data(), saved_version);
+		const auto parse_x = std::from_chars(
+			fields[x_index].data(), fields[x_index].data() + fields[x_index].size(), x
+		);
+		const auto parse_y = std::from_chars(
+			fields[y_index].data(), fields[y_index].data() + fields[y_index].size(), y
+		);
+		const auto parse_z = std::from_chars(
+			fields[z_index].data(), fields[z_index].data() + fields[z_index].size(), z
+		);
 		bool duplicate = false;
 		for (const ScriptedObject &existing : next) {
 			if (existing.id == id) {
@@ -311,16 +308,17 @@ bool ScriptedObjectStore::Load(
 				break;
 			}
 		}
-		const bool version_parsed = !versioned ||
-			(parse_version.ec == std::errc() &&
-			 parse_version.ptr == fields[1].data() + fields[1].size());
+		const bool version_parsed =
+			!versioned || (parse_version.ec == std::errc() &&
+							  parse_version.ptr == fields[1].data() + fields[1].size());
 		if (parse_id.ec != std::errc() || parse_id.ptr != fields[0].data() + fields[0].size() ||
-			!version_parsed ||
-			parse_x.ec != std::errc() || parse_x.ptr != fields[x_index].data() + fields[x_index].size() ||
-			parse_y.ec != std::errc() || parse_y.ptr != fields[y_index].data() + fields[y_index].size() ||
-			parse_z.ec != std::errc() || parse_z.ptr != fields[z_index].data() + fields[z_index].size() ||
-			id == 0 || duplicate || !ValidName(fields[type_index]) ||
-			!ValidName(fields[name_index]) ||
+			!version_parsed || parse_x.ec != std::errc() ||
+			parse_x.ptr != fields[x_index].data() + fields[x_index].size() ||
+			parse_y.ec != std::errc() ||
+			parse_y.ptr != fields[y_index].data() + fields[y_index].size() ||
+			parse_z.ec != std::errc() ||
+			parse_z.ptr != fields[z_index].data() + fields[z_index].size() || id == 0 ||
+			duplicate || !ValidName(fields[type_index]) || !ValidName(fields[name_index]) ||
 			!ValidCoordinate(x) || !ValidCoordinate(y) || !ValidCoordinate(z)) {
 			if (error != nullptr) {
 				*error = "invalid scripted object snapshot row";
@@ -358,8 +356,7 @@ bool ScriptedObjectStore::Load(
 				continue;
 			}
 		}
-		const std::string type_name =
-			record != nullptr ? record->name : fields[type_index];
+		const std::string type_name = record != nullptr ? record->name : fields[type_index];
 		if (record != nullptr && saved_version != 0 && saved_version != record->version) {
 			if (!recover) {
 				if (error != nullptr) {
@@ -370,8 +367,7 @@ bool ScriptedObjectStore::Load(
 			if (report != nullptr) {
 				report->warnings.push_back(
 					"migrated scripted object type " + type_name + " from version " +
-					std::to_string(saved_version) + " to " +
-					std::to_string(record->version)
+					std::to_string(saved_version) + " to " + std::to_string(record->version)
 				);
 				++report->migrated;
 			}
@@ -424,27 +420,22 @@ bool ScriptedObjectStore::Load(
 }
 
 ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) {
-	const auto found = std::find_if(
-		objects_.begin(),
-		objects_.end(),
-		[&](const ScriptedObject &object) { return object.id == id; }
-	);
+	const auto found =
+		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+			return object.id == id;
+		});
 	return found == objects_.end() ? nullptr : &*found;
 }
 
 const ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) const {
-	const auto found = std::find_if(
-		objects_.begin(),
-		objects_.end(),
-		[&](const ScriptedObject &object) { return object.id == id; }
-	);
+	const auto found =
+		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+			return object.id == id;
+		});
 	return found == objects_.end() ? nullptr : &*found;
 }
 
-BehaviorContext ScriptedObjectStore::MakeContext(
-	const ScriptedObject &object,
-	std::uint64_t tick
-) {
+BehaviorContext ScriptedObjectStore::MakeContext(const ScriptedObject &object, std::uint64_t tick) {
 	BehaviorContext context;
 	context.id = object.id;
 	context.type = object.type;

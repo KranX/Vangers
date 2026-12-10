@@ -108,49 +108,37 @@ end
 		error
 	);
 
-	auto run_case = [&](
-						 const core::AiDestinationActor &actor,
-						 const std::vector<std::string> &worlds,
-						 const std::vector<std::string> &towns,
-						 const std::vector<int> &rolls,
-						 const std::string &label
-					 ) {
+	auto run_case = [&](const core::AiDestinationActor &actor,
+						const std::vector<std::string> &worlds,
+						const std::vector<std::string> &towns,
+						const std::vector<int> &rolls,
+						const std::string &label) {
 		std::size_t index = 0;
-		const core::AiDestination expected = core::ChooseAiDestination(
-			actor,
-			worlds,
-			towns,
-			[&](int maximum) {
+		const core::AiDestination expected =
+			core::ChooseAiDestination(actor, worlds, towns, [&](int maximum) {
 				if (index >= rolls.size()) {
 					Check(false, "C++ destination rolls exhausted", label);
 					return 0;
 				}
 				const int value = rolls[index++];
-				Check(
-					value >= 0 && value < maximum,
-					"C++ destination roll out of range",
-					label
-				);
+				Check(value >= 0 && value < maximum, "C++ destination roll out of range", label);
 				return value;
-			}
-		);
+			});
 
-		const std::string chunk =
-			"ai_choose('" + actor.world + "', '" + actor.town + "', " +
-			LuaArray(worlds) + ", " + LuaTownArray(towns) + ", " +
-			LuaRolls(rolls) + ")";
+		const std::string chunk = "ai_choose('" + actor.world + "', '" + actor.town + "', " +
+								  LuaArray(worlds) + ", " + LuaTownArray(towns) + ", " +
+								  LuaRolls(rolls) + ")";
 		if (!engine.LoadString(chunk, "ai destination case", &error)) {
 			Check(false, "run ai destination " + label, error);
 			return;
 		}
 		double action_ok = 0;
 		double target_ok = 0;
-		const std::string target_expression = expected.target.empty()
-			? "ai_plan_target == nil and 1 or 0"
-			: "ai_plan_target == '" + expected.target + "' and 1 or 0";
+		const std::string target_expression =
+			expected.target.empty() ? "ai_plan_target == nil and 1 or 0"
+									: "ai_plan_target == '" + expected.target + "' and 1 or 0";
 		if (!engine.EvaluateNumber(
-				"ai_plan_action == '" + std::string(KindName(expected.kind)) +
-					"' and 1 or 0",
+				"ai_plan_action == '" + std::string(KindName(expected.kind)) + "' and 1 or 0",
 				&action_ok,
 				&error
 			) ||

@@ -9,7 +9,8 @@ namespace vangers::core {
 namespace {
 
 VangerEventDecision Noop() {
-	return {VangerEventAction::None, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+	return {
+		VangerEventAction::None, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
 }
 
 } // namespace
@@ -23,23 +24,47 @@ VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer) {
 	}
 	switch (event) {
 	case VangerEvent::Thief:
-		return {VangerEventAction::ThiefEscave, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::ThiefEscave,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::ThiefFromShop:
-		return {VangerEventAction::ThiefShop, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::ThiefShop,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::GoFromEscave:
-		return {VangerEventAction::GoFromEscave, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::GoFromEscave,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::GoFromSpot:
-		return {VangerEventAction::GoFromSpot, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::GoFromSpot,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::GoCirt:
-		return {VangerEventAction::GoCirt, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::GoCirt,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::GoNewEscave:
 		if (is_gamer) {
-			return {VangerEventAction::None, VangerEventStatus::GoNewEscave, VangerEventTimer::Unchanged, false};
+			return {VangerEventAction::None,
+				VangerEventStatus::GoNewEscave,
+				VangerEventTimer::Unchanged,
+				false};
 		}
-		return {VangerEventAction::GoNewEscave, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::GoNewEscave,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::SpotArrival:
 		if (is_gamer) {
-			return {VangerEventAction::SpotArrival, VangerEventStatus::Shopping, VangerEventTimer::Loc, false};
+			return {VangerEventAction::SpotArrival,
+				VangerEventStatus::Shopping,
+				VangerEventTimer::Loc,
+				false};
 		}
 		return {
 			VangerEventAction::SpotArrival,
@@ -49,7 +74,10 @@ VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer) {
 		};
 	case VangerEvent::EscaveArrival:
 		if (is_gamer) {
-			return {VangerEventAction::EscaveArrival, VangerEventStatus::Shopping, VangerEventTimer::Loc, false};
+			return {VangerEventAction::EscaveArrival,
+				VangerEventStatus::Shopping,
+				VangerEventTimer::Loc,
+				false};
 		}
 		return {
 			VangerEventAction::EscaveArrival,
@@ -65,11 +93,20 @@ VangerEventDecision DecideVangerEvent(VangerEvent event, bool is_gamer) {
 			!is_gamer,
 		};
 	case VangerEvent::AimArrival:
-		return {VangerEventAction::AimArrival, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::AimArrival,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::GoNewWorld:
-		return {VangerEventAction::None, VangerEventStatus::GoNewWorld, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::None,
+			VangerEventStatus::GoNewWorld,
+			VangerEventTimer::Unchanged,
+			false};
 	case VangerEvent::Fatality:
-		return {VangerEventAction::Destroy, VangerEventStatus::Unchanged, VangerEventTimer::Unchanged, false};
+		return {VangerEventAction::Destroy,
+			VangerEventStatus::Unchanged,
+			VangerEventTimer::Unchanged,
+			false};
 	default:
 		return Noop();
 	}
@@ -133,12 +170,8 @@ CaravanEscaveAction DecideCaravanEscave(
 	return CaravanEscaveAction::GoNewEscave;
 }
 
-CaravanSpotAction DecideCaravanSpot(
-	bool thief_shape,
-	bool game_soon,
-	bool game_now,
-	bool thief_roll_zero
-) {
+CaravanSpotAction
+DecideCaravanSpot(bool thief_shape, bool game_soon, bool game_now, bool thief_roll_zero) {
 	if (game_soon) {
 		return CaravanSpotAction::Wait;
 	}
@@ -328,11 +361,7 @@ WorldVisitPlan PlanWorldVisit(int visit_before, int dominance) {
 	return plan;
 }
 
-JumpCyclePlan PlanJumpCycle(
-	bool has_escaves,
-	int current_stage,
-	bool bunch_unable
-) {
+JumpCyclePlan PlanJumpCycle(bool has_escaves, int current_stage, bool bunch_unable) {
 	JumpCyclePlan plan;
 	if (has_escaves) {
 		plan.cycle = current_stage;
@@ -345,11 +374,7 @@ bool JumpRollsSpeed(bool is_thief) {
 	return !is_thief;
 }
 
-ExitDestination PlanEscaveExit(
-	bool has_trade_name,
-	bool spot_found,
-	bool escave_found
-) {
+ExitDestination PlanEscaveExit(bool has_trade_name, bool spot_found, bool escave_found) {
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->plan_escave_exit) {
 		if (const auto decision =
@@ -369,11 +394,7 @@ ExitDestination PlanEscaveExit(
 	return ExitDestination::None;
 }
 
-ExitDestination PlanSpotExit(
-	bool has_trade_name,
-	bool spot_found,
-	bool escave_found
-) {
+ExitDestination PlanSpotExit(bool has_trade_name, bool spot_found, bool escave_found) {
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->plan_spot_exit) {
 		if (const auto decision =
@@ -401,11 +422,7 @@ bool ShouldScanTerrainBarrels(int world, bool terrain_type_seven) {
 	return world == 2 && terrain_type_seven;
 }
 
-SpotDeparturePlan PlanSpotDeparture(
-	bool has_mech,
-	bool locked,
-	bool world_locked
-) {
+SpotDeparturePlan PlanSpotDeparture(bool has_mech, bool locked, bool world_locked) {
 	SpotDeparturePlan plan;
 	plan.missing_mech = !has_mech;
 	plan.can_leave = has_mech && !locked && !world_locked;
@@ -425,8 +442,7 @@ FarmerSeedPlan PlanFarmerSeed(
 	if (no_farmers && world_seed <= max_seed) {
 		plan.seed = max_seed;
 	}
-	plan.stop_harvest =
-		plan.seed >= max_seed && previous_seed < max_seed && cycle_progress;
+	plan.stop_harvest = plan.seed >= max_seed && previous_seed < max_seed && cycle_progress;
 	return plan;
 }
 
@@ -471,12 +487,8 @@ bool CanOfferRealHunter(bool escave_locked, bool world_locked) {
 	return !escave_locked && !world_locked;
 }
 
-EmuQuantAction PlanEmuQuant(
-	bool emu_shape,
-	bool active_status,
-	bool free_movement,
-	bool roll_nonzero
-) {
+EmuQuantAction
+PlanEmuQuant(bool emu_shape, bool active_status, bool free_movement, bool roll_nonzero) {
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->plan_emu_quant) {
 		if (const auto decision =

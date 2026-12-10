@@ -7,6 +7,7 @@
 #include "hobj.h"
 #include "items.h"
 #include "track.h"
+#include "uvsapi.h"
 // #define TEST_TRACK
 
 /*

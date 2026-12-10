@@ -99,11 +99,8 @@ class ScriptHost {
   private:
 	static std::string NormalizeModuleName(std::string_view raw_name);
 	bool Resolve(std::string_view relative_path, std::string *resolved, std::string *error) const;
-	bool ResolveModulePath(
-		std::string_view name,
-		std::string *relative_path,
-		std::string *error
-	) const;
+	bool
+	ResolveModulePath(std::string_view name, std::string *relative_path, std::string *error) const;
 
 	ScriptEngine &engine_;
 	std::string root_;

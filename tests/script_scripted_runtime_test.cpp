@@ -57,8 +57,7 @@ int main() {
 	Check(runtime.Initialize(&error), "initialize runtime", error);
 	Check(runtime.Behaviors().Has("example:object/runtime"), "runtime behavior");
 
-	const std::uint32_t id =
-		runtime.Spawn("example:object/runtime", "Runtime", 3, 4, 5, &error);
+	const std::uint32_t id = runtime.Spawn("example:object/runtime", "Runtime", 3, 4, 5, &error);
 	Check(id == 1, "runtime spawn id", error);
 	Check(runtime.Tick(9, &error), "runtime tick", error);
 	const std::string snapshot = runtime.Save();
@@ -78,20 +77,9 @@ int main() {
 	Check(sensor_id == 1, "sensor spawn id", error);
 	const std::string sensor_snapshot = sensors.Save();
 	ScriptedObjectRuntime sensors_restored(engine, host, data, TypeCategory::Sensor);
-	Check(
-		sensors_restored.Initialize(&error),
-		"initialize restored sensor runtime",
-		error
-	);
-	Check(
-		sensors_restored.Load(sensor_snapshot, &error),
-		"restore sensor snapshot",
-		error
-	);
-	Check(
-		sensors_restored.Objects().Count() == 1,
-		"sensor snapshot round-trip"
-	);
+	Check(sensors_restored.Initialize(&error), "initialize restored sensor runtime", error);
+	Check(sensors_restored.Load(sensor_snapshot, &error), "restore sensor snapshot", error);
+	Check(sensors_restored.Objects().Count() == 1, "sensor snapshot round-trip");
 
 	// An unsealed catalog must not initialize the factory.
 	GameData unsealed;

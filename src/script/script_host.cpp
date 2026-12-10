@@ -317,15 +317,15 @@ bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error
 		ManifestEntry entry;
 		if (!(parser >> entry.name >> entry.path)) {
 			if (error != nullptr) {
-				*error = "manifest line " + std::to_string(line_number) +
-						 ": expected name and path";
+				*error =
+					"manifest line " + std::to_string(line_number) + ": expected name and path";
 			}
 			return false;
 		}
 		if (!names.insert(entry.name).second) {
 			if (error != nullptr) {
-				*error = "manifest line " + std::to_string(line_number) +
-						 ": duplicate module " + entry.name;
+				*error = "manifest line " + std::to_string(line_number) + ": duplicate module " +
+						 entry.name;
 			}
 			return false;
 		}
@@ -374,8 +374,7 @@ bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error
 		for (const std::string &dependency : entry.dependencies) {
 			if (names.find(dependency) == names.end()) {
 				if (error != nullptr) {
-					*error = "manifest module " + entry.name + ": unknown dependency " +
-							 dependency;
+					*error = "manifest module " + entry.name + ": unknown dependency " + dependency;
 				}
 				return false;
 			}
@@ -551,9 +550,8 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			const std::int64_t api_value = api_entry->second.as_integer();
 			if (api_value < 1 || api_value > ScriptEngine::kApiVersion) {
 				if (error != nullptr) {
-					*error = "mod " + info.name + " requires API " +
-							 std::to_string(api_value) + ", host has " +
-							 std::to_string(ScriptEngine::kApiVersion);
+					*error = "mod " + info.name + " requires API " + std::to_string(api_value) +
+							 ", host has " + std::to_string(ScriptEngine::kApiVersion);
 				}
 				return false;
 			}
@@ -590,19 +588,17 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			for (const toml::value &dependency : depends_entry->second.as_array()) {
 				if (!dependency.is_string() || dependency.as_string().empty()) {
 					if (error != nullptr) {
-						*error = "mod " + info.name + ": dependency names must be non-empty strings";
+						*error =
+							"mod " + info.name + ": dependency names must be non-empty strings";
 					}
 					return false;
 				}
 				const std::string dependency_name = dependency.as_string();
 				if (std::find(
-						info.dependencies.begin(),
-						info.dependencies.end(),
-						dependency_name
+						info.dependencies.begin(), info.dependencies.end(), dependency_name
 					) != info.dependencies.end()) {
 					if (error != nullptr) {
-						*error = "mod " + info.name + ": duplicate dependency " +
-								 dependency_name;
+						*error = "mod " + info.name + ": duplicate dependency " + dependency_name;
 					}
 					return false;
 				}
@@ -704,14 +700,13 @@ bool ScriptHost::ReloadAll(std::string *error) {
 	engine_.ClearTimers();
 
 	for (const std::string &path : loaded_) {
-		const auto module = std::find_if(
-			module_files_.begin(),
-			module_files_.end(),
-			[&](const auto &entry) { return entry.second == path; }
-		);
+		const auto module =
+			std::find_if(module_files_.begin(), module_files_.end(), [&](const auto &entry) {
+				return entry.second == path;
+			});
 		const bool loaded = module != module_files_.end()
-			? engine_.ExecuteFileIsolated(path, module->first, error)
-			: engine_.LoadFile(path, error);
+								? engine_.ExecuteFileIsolated(path, module->first, error)
+								: engine_.LoadFile(path, error);
 		if (!loaded) {
 			return false;
 		}
@@ -720,8 +715,7 @@ bool ScriptHost::ReloadAll(std::string *error) {
 }
 
 bool ScriptHost::Tick(std::uint64_t tick, std::string *error) {
-	if (!engine_.UpdateTimers(tick, error) ||
-		!engine_.Emit("pre_tick", tick, error) ||
+	if (!engine_.UpdateTimers(tick, error) || !engine_.Emit("pre_tick", tick, error) ||
 		!engine_.Emit("world.tick", tick, error)) {
 		return false;
 	}

@@ -61,9 +61,7 @@ bool ReadU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
 	}
 	std::uint32_t result = 0;
 	for (int i = 0; i < 4; ++i) {
-		result |= static_cast<std::uint32_t>(
-					  static_cast<unsigned char>(data[*offset + i])
-				  )
+		result |= static_cast<std::uint32_t>(static_cast<unsigned char>(data[*offset + i]))
 				  << (8 * i);
 	}
 	*offset += 4;
@@ -83,9 +81,7 @@ bool ReadU64(std::string_view data, std::size_t *offset, std::uint64_t *value) {
 	}
 	std::uint64_t result = 0;
 	for (int i = 0; i < 8; ++i) {
-		result |= static_cast<std::uint64_t>(
-					  static_cast<unsigned char>(data[*offset + i])
-				  )
+		result |= static_cast<std::uint64_t>(static_cast<unsigned char>(data[*offset + i]))
 				  << (8 * i);
 	}
 	*offset += 8;
@@ -138,16 +134,11 @@ void AppendShopMech(std::string &data, const LiveShopMech &mech) {
 
 bool ReadShopMech(std::string_view data, std::size_t *offset, LiveShopMech *mech) {
 	std::uint32_t current = 0;
-	if (!ReadString(data, offset, &mech->name) ||
-		!ReadI32(data, offset, &mech->type) ||
-		!ReadI32(data, offset, &mech->price) ||
-		!ReadI32(data, offset, &mech->sell_price) ||
-		!ReadI32(data, offset, &mech->variant) ||
-		!ReadI32(data, offset, &mech->param1) ||
-		!ReadI32(data, offset, &mech->param2) ||
-		!ReadU32(data, offset, &current) || current > 1 ||
-		!ReadI32(data, offset, &mech->slot) ||
-		!ReadI32(data, offset, &mech->stock)) {
+	if (!ReadString(data, offset, &mech->name) || !ReadI32(data, offset, &mech->type) ||
+		!ReadI32(data, offset, &mech->price) || !ReadI32(data, offset, &mech->sell_price) ||
+		!ReadI32(data, offset, &mech->variant) || !ReadI32(data, offset, &mech->param1) ||
+		!ReadI32(data, offset, &mech->param2) || !ReadU32(data, offset, &current) || current > 1 ||
+		!ReadI32(data, offset, &mech->slot) || !ReadI32(data, offset, &mech->stock)) {
 		return false;
 	}
 	mech->current = current != 0;
@@ -196,12 +187,9 @@ bool ReadShop(std::string_view data, std::size_t *offset, LiveShop *shop) {
 	shop->items.reserve(item_count);
 	for (std::uint32_t i = 0; i < item_count; ++i) {
 		LiveShopItem item;
-		if (!ReadString(data, offset, &item.name) ||
-			!ReadI32(data, offset, &item.price) ||
-			!ReadI32(data, offset, &item.sell_price) ||
-			!ReadI32(data, offset, &item.param1) ||
-			!ReadI32(data, offset, &item.param2) ||
-			!ReadI32(data, offset, &item.stock)) {
+		if (!ReadString(data, offset, &item.name) || !ReadI32(data, offset, &item.price) ||
+			!ReadI32(data, offset, &item.sell_price) || !ReadI32(data, offset, &item.param1) ||
+			!ReadI32(data, offset, &item.param2) || !ReadI32(data, offset, &item.stock)) {
 			return false;
 		}
 		shop->items.push_back(std::move(item));
@@ -509,8 +497,9 @@ int LuaGameNeighbors(lua_State *L) {
 		return luaL_error(L, "neighbor radius must be 0..2^31-1");
 	}
 
-	const std::vector<core::ActorNeighbor> neighbors =
-		core::FindNeighbors(session->Actors(), static_cast<std::uint32_t>(id), static_cast<int>(radius));
+	const std::vector<core::ActorNeighbor> neighbors = core::FindNeighbors(
+		session->Actors(), static_cast<std::uint32_t>(id), static_cast<int>(radius)
+	);
 	lua_newtable(L);
 	lua_Integer position = 1;
 	for (const core::ActorNeighbor &neighbor : neighbors) {
@@ -643,8 +632,7 @@ int LuaWorldsRoute(lua_State *L) {
 	}
 	const char *from = luaL_checkstring(L, 1);
 	const char *to = luaL_checkstring(L, 2);
-	const std::vector<std::string> route =
-		session->Data().FindWorldRoute(from, to);
+	const std::vector<std::string> route = session->Data().FindWorldRoute(from, to);
 	if (route.empty()) {
 		lua_pushnil(L);
 		return 1;
@@ -966,8 +954,7 @@ int LuaGameCommandSpawn(lua_State *L) {
 	const lua_Integer x = luaL_checkinteger(L, 2);
 	const lua_Integer y = luaL_checkinteger(L, 3);
 	const lua_Integer z = lua_gettop(L) >= 4 ? luaL_checkinteger(L, 4) : 0;
-	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 ||
-		z > 1000000) {
+	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 || z > 1000000) {
 		return PushCommandResult(L, false, "scripted object coordinates are out of range");
 	}
 	LiveCommand command;
@@ -1015,8 +1002,7 @@ int LuaGameCommandSpawnEffect(lua_State *L) {
 	const lua_Integer x = luaL_checkinteger(L, 2);
 	const lua_Integer y = luaL_checkinteger(L, 3);
 	const lua_Integer z = lua_gettop(L) >= 4 ? luaL_checkinteger(L, 4) : 0;
-	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 ||
-		z > 1000000) {
+	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 || z > 1000000) {
 		return PushCommandResult(L, false, "scripted effect coordinates are out of range");
 	}
 	LiveCommand command;
@@ -1099,7 +1085,8 @@ int LuaGameCommandDespawnScripted(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
-int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {	LiveScriptSession *session = SessionFromUpvalue(L);
+int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.game is unavailable");
 	}
@@ -1293,13 +1280,9 @@ int LuaGameCommandResults(lua_State *L) {
 		lua_setfield(L, -2, "y");
 		lua_pushinteger(L, result.command.slot);
 		lua_setfield(L, -2, "slot");
-		lua_pushlstring(
-			L, result.command.target.data(), result.command.target.size()
-		);
+		lua_pushlstring(L, result.command.target.data(), result.command.target.size());
 		lua_setfield(L, -2, "target");
-		lua_pushlstring(
-			L, result.command.category.data(), result.command.category.size()
-		);
+		lua_pushlstring(L, result.command.category.data(), result.command.category.size());
 		lua_setfield(L, -2, "category");
 		lua_pushboolean(L, result.applied ? 1 : 0);
 		lua_setfield(L, -2, "applied");
@@ -1433,19 +1416,12 @@ int LuaTabutaskOn(lua_State *L) {
 	const char *work = luaL_checklstring(L, 2, &work_length);
 	luaL_checktype(L, 3, LUA_TFUNCTION);
 	TabutaskEventType type;
-	if (!ParseTabutaskEvent(
-			std::string_view(event, event_length),
-			&type
-		)) {
+	if (!ParseTabutaskEvent(std::string_view(event, event_length), &type)) {
 		return luaL_error(L, "unknown tabutask event: %s", event);
 	}
 	lua_pushvalue(L, 3);
 	std::string error;
-	if (!session->RegisterTabutaskHook(
-			type,
-			std::string_view(work, work_length),
-			&error
-		)) {
+	if (!session->RegisterTabutaskHook(type, std::string_view(work, work_length), &error)) {
 		return luaL_error(L, "%s", error.c_str());
 	}
 	lua_pushboolean(L, 1);
@@ -1462,10 +1438,7 @@ int LuaTabutaskCondition(lua_State *L) {
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	lua_pushvalue(L, 2);
 	std::string error;
-	if (!session->RegisterTabutaskCondition(
-			std::string_view(work, work_length),
-			&error
-		)) {
+	if (!session->RegisterTabutaskCondition(std::string_view(work, work_length), &error)) {
 		return luaL_error(L, "%s", error.c_str());
 	}
 	lua_pushboolean(L, 1);
@@ -1551,70 +1524,110 @@ bool DomainListEnabled(
 }
 
 std::optional<VangerEventAction> VangerActionFromString(std::string_view value) {
-	if (value == "none") return VangerEventAction::None;
-	if (value == "thief_escave") return VangerEventAction::ThiefEscave;
-	if (value == "thief_shop") return VangerEventAction::ThiefShop;
-	if (value == "go_from_escave") return VangerEventAction::GoFromEscave;
-	if (value == "go_from_spot") return VangerEventAction::GoFromSpot;
-	if (value == "go_cirt") return VangerEventAction::GoCirt;
-	if (value == "go_new_escave") return VangerEventAction::GoNewEscave;
-	if (value == "spot_arrival") return VangerEventAction::SpotArrival;
-	if (value == "escave_arrival") return VangerEventAction::EscaveArrival;
-	if (value == "aim_arrival") return VangerEventAction::AimArrival;
-	if (value == "destroy") return VangerEventAction::Destroy;
+	if (value == "none")
+		return VangerEventAction::None;
+	if (value == "thief_escave")
+		return VangerEventAction::ThiefEscave;
+	if (value == "thief_shop")
+		return VangerEventAction::ThiefShop;
+	if (value == "go_from_escave")
+		return VangerEventAction::GoFromEscave;
+	if (value == "go_from_spot")
+		return VangerEventAction::GoFromSpot;
+	if (value == "go_cirt")
+		return VangerEventAction::GoCirt;
+	if (value == "go_new_escave")
+		return VangerEventAction::GoNewEscave;
+	if (value == "spot_arrival")
+		return VangerEventAction::SpotArrival;
+	if (value == "escave_arrival")
+		return VangerEventAction::EscaveArrival;
+	if (value == "aim_arrival")
+		return VangerEventAction::AimArrival;
+	if (value == "destroy")
+		return VangerEventAction::Destroy;
 	return std::nullopt;
 }
 
 std::optional<VangerEventStatus> VangerStatusFromString(std::string_view value) {
-	if (value == "unchanged") return VangerEventStatus::Unchanged;
-	if (value == "go_new_escave") return VangerEventStatus::GoNewEscave;
-	if (value == "spot_sleeping") return VangerEventStatus::SpotSleeping;
-	if (value == "shopping") return VangerEventStatus::Shopping;
-	if (value == "escave_sleeping") return VangerEventStatus::EscaveSleeping;
-	if (value == "passage_gap") return VangerEventStatus::PassageGap;
-	if (value == "go_new_world") return VangerEventStatus::GoNewWorld;
+	if (value == "unchanged")
+		return VangerEventStatus::Unchanged;
+	if (value == "go_new_escave")
+		return VangerEventStatus::GoNewEscave;
+	if (value == "spot_sleeping")
+		return VangerEventStatus::SpotSleeping;
+	if (value == "shopping")
+		return VangerEventStatus::Shopping;
+	if (value == "escave_sleeping")
+		return VangerEventStatus::EscaveSleeping;
+	if (value == "passage_gap")
+		return VangerEventStatus::PassageGap;
+	if (value == "go_new_world")
+		return VangerEventStatus::GoNewWorld;
 	return std::nullopt;
 }
 
 std::optional<VangerEventTimer> VangerTimerFromString(std::string_view value) {
-	if (value == "unchanged") return VangerEventTimer::Unchanged;
-	if (value == "loc") return VangerEventTimer::Loc;
-	if (value == "one") return VangerEventTimer::One;
-	if (value == "passage_gap") return VangerEventTimer::PassageGap;
+	if (value == "unchanged")
+		return VangerEventTimer::Unchanged;
+	if (value == "loc")
+		return VangerEventTimer::Loc;
+	if (value == "one")
+		return VangerEventTimer::One;
+	if (value == "passage_gap")
+		return VangerEventTimer::PassageGap;
 	return std::nullopt;
 }
 
 std::optional<DialogSpecialPhrase> DialogPhraseFromString(std::string_view value) {
-	if (value == "none") return DialogSpecialPhrase::None;
-	if (value == "prefix") return DialogSpecialPhrase::Prefix;
-	if (value == "postfix") return DialogSpecialPhrase::Postfix;
-	if (value == "empty") return DialogSpecialPhrase::Empty;
-	if (value == "end") return DialogSpecialPhrase::End;
-	if (value == "end_empty") return DialogSpecialPhrase::EndEmpty;
-	if (value == "block") return DialogSpecialPhrase::Block;
-	if (value == "out") return DialogSpecialPhrase::Out;
-	if (value == "dead") return DialogSpecialPhrase::Dead;
-	if (value == "last_letter") return DialogSpecialPhrase::LastLetter;
+	if (value == "none")
+		return DialogSpecialPhrase::None;
+	if (value == "prefix")
+		return DialogSpecialPhrase::Prefix;
+	if (value == "postfix")
+		return DialogSpecialPhrase::Postfix;
+	if (value == "empty")
+		return DialogSpecialPhrase::Empty;
+	if (value == "end")
+		return DialogSpecialPhrase::End;
+	if (value == "end_empty")
+		return DialogSpecialPhrase::EndEmpty;
+	if (value == "block")
+		return DialogSpecialPhrase::Block;
+	if (value == "out")
+		return DialogSpecialPhrase::Out;
+	if (value == "dead")
+		return DialogSpecialPhrase::Dead;
+	if (value == "last_letter")
+		return DialogSpecialPhrase::LastLetter;
 	return std::nullopt;
 }
 
 std::optional<EmuQuantAction> EmuQuantFromString(std::string_view value) {
-	if (value == "none") return EmuQuantAction::None;
-	if (value == "step") return EmuQuantAction::Step;
+	if (value == "none")
+		return EmuQuantAction::None;
+	if (value == "step")
+		return EmuQuantAction::Step;
 	return std::nullopt;
 }
 
 std::optional<ExitDestination> ExitDestinationFromString(std::string_view value) {
-	if (value == "none") return ExitDestination::None;
-	if (value == "random_spot") return ExitDestination::RandomSpot;
-	if (value == "spot") return ExitDestination::Spot;
-	if (value == "escave") return ExitDestination::Escave;
+	if (value == "none")
+		return ExitDestination::None;
+	if (value == "random_spot")
+		return ExitDestination::RandomSpot;
+	if (value == "spot")
+		return ExitDestination::Spot;
+	if (value == "escave")
+		return ExitDestination::Escave;
 	return std::nullopt;
 }
 
 std::optional<MainMenuAction> MainMenuActionFromString(std::string_view value) {
-	if (value == "quit") return MainMenuAction::Quit;
-	if (value == "new_game") return MainMenuAction::NewGame;
+	if (value == "quit")
+		return MainMenuAction::Quit;
+	if (value == "new_game")
+		return MainMenuAction::NewGame;
 	return std::nullopt;
 }
 
@@ -1702,8 +1715,8 @@ LiveScriptSession::~LiveScriptSession() {
 	Shutdown();
 }
 
-const std::unordered_map<std::string, std::string> &LiveScriptSession::FailedModules(
-) const noexcept {
+const std::unordered_map<std::string, std::string> &
+LiveScriptSession::FailedModules() const noexcept {
 	static const std::unordered_map<std::string, std::string> empty;
 	return host_ ? host_->FailedModules() : empty;
 }
@@ -1901,10 +1914,7 @@ bool LiveScriptSession::CallLiveDecision(
 ) {
 	std::string error;
 	if (engine_.CallDecision(
-			function_name,
-			std::vector<DecisionValue>(arguments),
-			results,
-			&error
+			function_name, std::vector<DecisionValue>(arguments), results, &error
 		)) {
 		return true;
 	}
@@ -1928,9 +1938,7 @@ void LiveScriptSession::InstallTextBridge() {
 	text_bridge_.load = [this](std::string_view path) -> std::optional<std::string> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
-				"vangers.live.text.load",
-				{DecisionValue::String(std::string(path))},
-				&result
+				"vangers.live.text.load", {DecisionValue::String(std::string(path))}, &result
 			) ||
 			result.empty() || result[0].kind != DecisionValueKind::String) {
 			return std::nullopt;
@@ -1966,15 +1974,12 @@ void LiveScriptSession::ClearDecisions() {
 bool LiveScriptSession::InstallDecisions() {
 	ClearDecisions();
 
-	decisions_.decide_vanger_event = [this](
-										  VangerEvent event,
-										  bool is_gamer
-									  ) -> std::optional<VangerEventDecision> {
+	decisions_.decide_vanger_event =
+		[this](VangerEvent event, bool is_gamer) -> std::optional<VangerEventDecision> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.vanger_event",
-				{DecisionValue::Number(static_cast<int>(event)),
-				 DecisionValue::Boolean(is_gamer)},
+				{DecisionValue::Number(static_cast<int>(event)), DecisionValue::Boolean(is_gamer)},
 				&result
 			) ||
 			result.size() < 4) {
@@ -2005,12 +2010,12 @@ bool LiveScriptSession::InstallDecisions() {
 		if (!CallLiveDecision(
 				"vangers.live.decisions.bunch_tick",
 				{DecisionValue::Boolean(unable),
-				 DecisionValue::Number(resource),
-				 DecisionValue::Number(cirt_q),
-				 DecisionValue::Number(cirt_max),
-				 DecisionValue::Boolean(dolly_unavailable),
-				 DecisionValue::Boolean(has_game),
-				 DecisionValue::Boolean(network)},
+					DecisionValue::Number(resource),
+					DecisionValue::Number(cirt_q),
+					DecisionValue::Number(cirt_max),
+					DecisionValue::Boolean(dolly_unavailable),
+					DecisionValue::Boolean(has_game),
+					DecisionValue::Boolean(network)},
 				&result
 			) ||
 			result.size() < 6) {
@@ -2026,15 +2031,12 @@ bool LiveScriptSession::InstallDecisions() {
 		return transition;
 	};
 
-	decisions_.can_receive_cult_goods = [this](
-											bool awaiting_escave,
-											bool awaiting_spot
-										) -> std::optional<bool> {
+	decisions_.can_receive_cult_goods =
+		[this](bool awaiting_escave, bool awaiting_spot) -> std::optional<bool> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.can_receive_cult_goods",
-				{DecisionValue::Boolean(awaiting_escave),
-				 DecisionValue::Boolean(awaiting_spot)},
+				{DecisionValue::Boolean(awaiting_escave), DecisionValue::Boolean(awaiting_spot)},
 				&result
 			) ||
 			result.empty()) {
@@ -2043,17 +2045,14 @@ bool LiveScriptSession::InstallDecisions() {
 		return result[0].AsBool();
 	};
 
-	decisions_.advance_tabu_task = [this](
-									   int real_count,
-									   int item_count,
-									   int delta
-								   ) -> std::optional<TabuTaskAdvance> {
+	decisions_.advance_tabu_task =
+		[this](int real_count, int item_count, int delta) -> std::optional<TabuTaskAdvance> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.advance_tabu_task",
 				{DecisionValue::Number(real_count),
-				 DecisionValue::Number(item_count),
-				 DecisionValue::Number(delta)},
+					DecisionValue::Number(item_count),
+					DecisionValue::Number(delta)},
 				&result
 			) ||
 			result.size() < 2) {
@@ -2077,11 +2076,11 @@ bool LiveScriptSession::InstallDecisions() {
 		if (!CallLiveDecision(
 				"vangers.live.decisions.bullet_damage",
 				{DecisionValue::Number(armor),
-				 DecisionValue::Number(energy),
-				 DecisionValue::Number(power),
-				 DecisionValue::Number(original_scale_size),
-				 DecisionValue::Number(scale_size),
-				 DecisionValue::Boolean(clamp_armor)},
+					DecisionValue::Number(energy),
+					DecisionValue::Number(power),
+					DecisionValue::Number(original_scale_size),
+					DecisionValue::Number(scale_size),
+					DecisionValue::Boolean(clamp_armor)},
 				&result
 			) ||
 			result.size() < 2) {
@@ -2093,10 +2092,7 @@ bool LiveScriptSession::InstallDecisions() {
 		return damage;
 	};
 
-	decisions_.apply_collision_damage = [this](
-											int armor,
-											int damage
-										) -> std::optional<int> {
+	decisions_.apply_collision_damage = [this](int armor, int damage) -> std::optional<int> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.collision_damage",
@@ -2122,12 +2118,12 @@ bool LiveScriptSession::InstallDecisions() {
 		if (!CallLiveDecision(
 				"vangers.live.decisions.mech_trade_price",
 				{DecisionValue::Number(base_buy),
-				 DecisionValue::Number(base_sell),
-				 DecisionValue::Number(cirt_q),
-				 DecisionValue::Number(cirt_max),
-				 DecisionValue::Number(dominance),
-				 DecisionValue::Boolean(apply_cycle),
-				 DecisionValue::Boolean(integer_dt)},
+					DecisionValue::Number(base_sell),
+					DecisionValue::Number(cirt_q),
+					DecisionValue::Number(cirt_max),
+					DecisionValue::Number(dominance),
+					DecisionValue::Boolean(apply_cycle),
+					DecisionValue::Boolean(integer_dt)},
 				&result
 			) ||
 			result.size() < 2) {
@@ -2139,17 +2135,14 @@ bool LiveScriptSession::InstallDecisions() {
 		return price;
 	};
 
-	decisions_.clamp_mech_trade_price = [this](
-											int buy,
-											int sell,
-											bool dead_world
-										) -> std::optional<MechTradePrice> {
+	decisions_.clamp_mech_trade_price =
+		[this](int buy, int sell, bool dead_world) -> std::optional<MechTradePrice> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.clamp_mech_trade_price",
 				{DecisionValue::Number(buy),
-				 DecisionValue::Number(sell),
-				 DecisionValue::Boolean(dead_world)},
+					DecisionValue::Number(sell),
+					DecisionValue::Boolean(dead_world)},
 				&result
 			) ||
 			result.size() < 2) {
@@ -2169,11 +2162,11 @@ bool LiveScriptSession::InstallDecisions() {
 		if (!CallLiveDecision(
 				"vangers.live.decisions.dialog_special_phrase",
 				{DecisionValue::Number(static_cast<int>(request)),
-				 DecisionValue::Boolean(view.has_room),
-				 DecisionValue::Boolean(view.has_variant),
-				 DecisionValue::Boolean(view.clear_status),
-				 DecisionValue::Boolean(view.room_prefix_p),
-				 DecisionValue::Boolean(view.spummy_death)},
+					DecisionValue::Boolean(view.has_room),
+					DecisionValue::Boolean(view.has_variant),
+					DecisionValue::Boolean(view.clear_status),
+					DecisionValue::Boolean(view.room_prefix_p),
+					DecisionValue::Boolean(view.spummy_death)},
 				&result
 			) ||
 			result.empty()) {
@@ -2189,19 +2182,17 @@ bool LiveScriptSession::InstallDecisions() {
 		return phrase;
 	};
 
-	decisions_.plan_emu_quant = [this](
-									bool emu_shape,
-									bool active_status,
-									bool free_movement,
-									bool roll_nonzero
-								) -> std::optional<EmuQuantAction> {
+	decisions_.plan_emu_quant =
+		[this](
+			bool emu_shape, bool active_status, bool free_movement, bool roll_nonzero
+		) -> std::optional<EmuQuantAction> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.emu_quant",
 				{DecisionValue::Boolean(emu_shape),
-				 DecisionValue::Boolean(active_status),
-				 DecisionValue::Boolean(free_movement),
-				 DecisionValue::Boolean(roll_nonzero)},
+					DecisionValue::Boolean(active_status),
+					DecisionValue::Boolean(free_movement),
+					DecisionValue::Boolean(roll_nonzero)},
 				&result
 			) ||
 			result.empty()) {
@@ -2209,25 +2200,21 @@ bool LiveScriptSession::InstallDecisions() {
 		}
 		const auto action = EmuQuantFromString(result[0].text);
 		if (!action) {
-			RecordDecisionError(
-				"vangers.live.decisions.emu_quant returned an unknown action"
-			);
+			RecordDecisionError("vangers.live.decisions.emu_quant returned an unknown action");
 			return std::nullopt;
 		}
 		return action;
 	};
 
 	decisions_.plan_escave_exit = [this](
-									  bool has_trade_name,
-									  bool spot_found,
-									  bool escave_found
+									  bool has_trade_name, bool spot_found, bool escave_found
 								  ) -> std::optional<ExitDestination> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.escave_exit",
 				{DecisionValue::Boolean(has_trade_name),
-				 DecisionValue::Boolean(spot_found),
-				 DecisionValue::Boolean(escave_found)},
+					DecisionValue::Boolean(spot_found),
+					DecisionValue::Boolean(escave_found)},
 				&result
 			) ||
 			result.empty()) {
@@ -2244,16 +2231,14 @@ bool LiveScriptSession::InstallDecisions() {
 	};
 
 	decisions_.plan_spot_exit = [this](
-									bool has_trade_name,
-									bool spot_found,
-									bool escave_found
+									bool has_trade_name, bool spot_found, bool escave_found
 								) -> std::optional<ExitDestination> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.spot_exit",
 				{DecisionValue::Boolean(has_trade_name),
-				 DecisionValue::Boolean(spot_found),
-				 DecisionValue::Boolean(escave_found)},
+					DecisionValue::Boolean(spot_found),
+					DecisionValue::Boolean(escave_found)},
 				&result
 			) ||
 			result.empty()) {
@@ -2261,18 +2246,13 @@ bool LiveScriptSession::InstallDecisions() {
 		}
 		const auto destination = ExitDestinationFromString(result[0].text);
 		if (!destination) {
-			RecordDecisionError(
-				"vangers.live.decisions.spot_exit returned an unknown destination"
-			);
+			RecordDecisionError("vangers.live.decisions.spot_exit returned an unknown destination");
 			return std::nullopt;
 		}
 		return destination;
 	};
 
-	decisions_.can_shift_vanger_orders = [this](
-											 bool gamer,
-											 bool network
-										 ) -> std::optional<bool> {
+	decisions_.can_shift_vanger_orders = [this](bool gamer, bool network) -> std::optional<bool> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
 				"vangers.live.decisions.can_shift_vanger_orders",
@@ -2288,18 +2268,14 @@ bool LiveScriptSession::InstallDecisions() {
 	decisions_.plan_main_menu_exit = [this](bool quit) -> std::optional<MainMenuAction> {
 		std::vector<DecisionValue> result;
 		if (!CallLiveDecision(
-				"vangers.live.decisions.main_menu",
-				{DecisionValue::Boolean(quit)},
-				&result
+				"vangers.live.decisions.main_menu", {DecisionValue::Boolean(quit)}, &result
 			) ||
 			result.empty()) {
 			return std::nullopt;
 		}
 		const auto action = MainMenuActionFromString(result[0].text);
 		if (!action) {
-			RecordDecisionError(
-				"vangers.live.decisions.main_menu returned an unknown action"
-			);
+			RecordDecisionError("vangers.live.decisions.main_menu returned an unknown action");
 			return std::nullopt;
 		}
 		return action;
@@ -2348,10 +2324,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		return false;
 	}
 	std::error_code mods_ec;
-	if (std::filesystem::is_directory(
-			std::filesystem::path(scripts_root_) / "mods",
-			mods_ec
-		)) {
+	if (std::filesystem::is_directory(std::filesystem::path(scripts_root_) / "mods", mods_ec)) {
 		std::string mod_error;
 		if (!host_->LoadMods("mods", &mod_error)) {
 			// A bad mod must not stop the game or the rest of the live session.
@@ -2359,8 +2332,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		}
 	}
 	if (ext_types_enabled_ && !data_root_.empty()) {
-		const std::filesystem::path mods_root =
-			std::filesystem::path(scripts_root_) / "mods";
+		const std::filesystem::path mods_root = std::filesystem::path(scripts_root_) / "mods";
 		std::vector<std::string> warnings;
 		std::error_code mods_ec;
 		if (std::filesystem::is_directory(mods_root, mods_ec)) {
@@ -2386,12 +2358,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	if (data_.Types().IsSealed()) {
 		auto create_runtime = [&](TypeCategory category,
 								  std::unique_ptr<ScriptedObjectRuntime> *target) {
-			*target = std::make_unique<ScriptedObjectRuntime>(
-				engine_,
-				*host_,
-				data_,
-				category
-			);
+			*target = std::make_unique<ScriptedObjectRuntime>(engine_, *host_, data_, category);
 			std::string runtime_error;
 			if (!(*target)->Initialize(&runtime_error)) {
 				// A missing or broken behavior module must not stop the game.
@@ -2506,12 +2473,7 @@ bool LiveScriptSession::SetActors(std::vector<core::ActorState> actors, std::str
 	return true;
 }
 
-void LiveScriptSession::QueueInputKey(
-	int scancode,
-	std::string name,
-	bool down,
-	bool repeat
-) {
+void LiveScriptSession::QueueInputKey(int scancode, std::string name, bool down, bool repeat) {
 	constexpr std::size_t kMaxInputEvents = 64;
 	if (input_events_.size() >= kMaxInputEvents) {
 		input_events_.erase(input_events_.begin());
@@ -2571,14 +2533,9 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		!hooks_->OnGameEvent("post_tick", tick, error)) {
 		return false;
 	}
-	if (tabutask_ != nullptr && tabutask_->ConditionCount() > 0 &&
-		command_application_enabled_) {
+	if (tabutask_ != nullptr && tabutask_->ConditionCount() > 0 && command_application_enabled_) {
 		std::string tabutask_error;
-		if (!tabutask_->EvaluateConditions(
-				tabutasks_,
-				&completed_tabutasks_,
-				&tabutask_error
-			)) {
+		if (!tabutask_->EvaluateConditions(tabutasks_, &completed_tabutasks_, &tabutask_error)) {
 			RecordTabutaskError(std::move(tabutask_error));
 		}
 	}
@@ -2658,10 +2615,7 @@ bool LiveScriptSession::RegisterTabutaskHook(
 	return tabutask_->Register(event, work, engine_.LuaState(), error);
 }
 
-bool LiveScriptSession::RegisterTabutaskCondition(
-	std::string_view work,
-	std::string *error
-) {
+bool LiveScriptSession::RegisterTabutaskCondition(std::string_view work, std::string *error) {
 	if (!ext_types_enabled_) {
 		if (error != nullptr) {
 			*error = "tabutask hooks require --ext-types=on";
@@ -2856,12 +2810,7 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 
 bool LiveScriptSession::LoadScriptState(std::string_view data, std::string *error) {
 	last_save_warnings_.clear();
-	const bool ok = LoadScriptStateImpl(
-		data,
-		error,
-		save_recovery_enabled_,
-		&last_save_warnings_
-	);
+	const bool ok = LoadScriptStateImpl(data, error, save_recovery_enabled_, &last_save_warnings_);
 	return ok;
 }
 
@@ -2905,8 +2854,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 		std::uint32_t version = 0;
 		std::uint64_t sim_hash = 0;
 		std::uint64_t content_hash = 0;
-		if (!ReadU32(data, &offset, &version) ||
-			!ReadU64(data, &offset, &sim_hash) ||
+		if (!ReadU32(data, &offset, &version) || !ReadU64(data, &offset, &sim_hash) ||
 			!ReadU64(data, &offset, &content_hash)) {
 			if (error != nullptr) {
 				*error = "live save header is truncated";
@@ -2950,8 +2898,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 			}
 			return false;
 		}
-		if (sim_hash != data_.Types().SimHash() ||
-			content_hash != data_.Types().ContentHash()) {
+		if (sim_hash != data_.Types().SimHash() || content_hash != data_.Types().ContentHash()) {
 			if (!recover) {
 				if (error != nullptr) {
 					*error = "live save type catalog mismatch";
@@ -2969,17 +2916,14 @@ bool LiveScriptSession::LoadScriptStateImpl(
 				}
 				return false;
 			}
-			add_warning(
-				"live save content pack list differs; loading with unknown-type recovery"
-			);
+			add_warning("live save content pack list differs; loading with unknown-type recovery");
 		}
 		return true;
 	};
 
 	std::uint32_t values_size = 0;
 	std::uint32_t streams_size = 0;
-	if (!ReadU32(data, &offset, &values_size) ||
-		values_size > data.size() - offset) {
+	if (!ReadU32(data, &offset, &values_size) || values_size > data.size() - offset) {
 		if (error != nullptr) {
 			*error = "live script state is truncated";
 		}
@@ -2987,8 +2931,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	}
 	const std::string_view values = data.substr(offset, values_size);
 	offset += values_size;
-	if (!ReadU32(data, &offset, &streams_size) ||
-		streams_size > data.size() - offset) {
+	if (!ReadU32(data, &offset, &streams_size) || streams_size > data.size() - offset) {
 		if (error != nullptr) {
 			*error = "live script state is truncated";
 		}
@@ -3000,8 +2943,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	std::string_view runtime;
 	if (offset < data.size()) {
 		std::uint32_t runtime_size = 0;
-		if (!ReadU32(data, &offset, &runtime_size) ||
-			runtime_size > data.size() - offset) {
+		if (!ReadU32(data, &offset, &runtime_size) || runtime_size > data.size() - offset) {
 			if (error != nullptr) {
 				*error = "live script state is truncated";
 			}
@@ -3013,8 +2955,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	std::string_view metadata;
 	if (offset < data.size()) {
 		std::uint32_t metadata_size = 0;
-		if (!ReadU32(data, &offset, &metadata_size) ||
-			metadata_size > data.size() - offset) {
+		if (!ReadU32(data, &offset, &metadata_size) || metadata_size > data.size() - offset) {
 			if (error != nullptr) {
 				*error = "live script state is truncated";
 			}
@@ -3036,8 +2977,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 		const std::string_view shop_data = data.substr(offset, shop_size);
 		offset += shop_size;
 		std::size_t shop_offset = 0;
-		if (!ReadShop(shop_data, &shop_offset, &saved_shop) ||
-			shop_offset != shop_data.size()) {
+		if (!ReadShop(shop_data, &shop_offset, &saved_shop) || shop_offset != shop_data.size()) {
 			if (error != nullptr) {
 				*error = "live shop state is invalid";
 			}
@@ -3048,8 +2988,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	if (offset < data.size() && data.substr(offset, 4) != "VSH1" &&
 		data.substr(offset, 4) != "VSM1") {
 		std::uint32_t scripted_size = 0;
-		if (!ReadU32(data, &offset, &scripted_size) ||
-			scripted_size > data.size() - offset) {
+		if (!ReadU32(data, &offset, &scripted_size) || scripted_size > data.size() - offset) {
 			if (error != nullptr) {
 				*error = "live script state is truncated";
 			}
@@ -3165,8 +3104,8 @@ bool LiveScriptSession::LoadScriptStateImpl(
 				std::string physical_error;
 				if (!physical_sink_->Spawn(spawn, &physical_error)) {
 					add_warning(
-						"physical " + std::string(TypeCategorySlug(category)) + " skipped: " +
-						object.type + ": " + physical_error
+						"physical " + std::string(TypeCategorySlug(category)) +
+						" skipped: " + object.type + ": " + physical_error
 					);
 				}
 			}
@@ -3476,18 +3415,16 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		result.command = command;
 		if (!command_application_enabled_) {
 			result.error = "live commands are disabled in shadow mode";
-		} else if (
-			command.type == LiveCommandType::SpawnObject ||
-			command.type == LiveCommandType::DespawnObject ||
-			command.type == LiveCommandType::SpawnEffect ||
-			command.type == LiveCommandType::DespawnEffect ||
-			command.type == LiveCommandType::SpawnScripted ||
-			command.type == LiveCommandType::DespawnScripted
-		) {
+		} else if (command.type == LiveCommandType::SpawnObject ||
+				   command.type == LiveCommandType::DespawnObject ||
+				   command.type == LiveCommandType::SpawnEffect ||
+				   command.type == LiveCommandType::DespawnEffect ||
+				   command.type == LiveCommandType::SpawnScripted ||
+				   command.type == LiveCommandType::DespawnScripted) {
 			const bool effect = command.type == LiveCommandType::SpawnEffect ||
-				command.type == LiveCommandType::DespawnEffect;
+								command.type == LiveCommandType::DespawnEffect;
 			const bool generic = command.type == LiveCommandType::SpawnScripted ||
-				command.type == LiveCommandType::DespawnScripted;
+								 command.type == LiveCommandType::DespawnScripted;
 			TypeCategory category = effect ? TypeCategory::Effect : TypeCategory::Object;
 			if (generic) {
 				ParseScriptedCategory(command.category, &category);
@@ -3497,17 +3434,14 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 				result.error = generic ? "scripted runtime is unavailable"
 									   : (effect ? "scripted effect runtime is unavailable"
 												 : "scripted object runtime is unavailable");
-			} else if (
-				command.type == LiveCommandType::SpawnObject ||
-				command.type == LiveCommandType::SpawnEffect ||
-				command.type == LiveCommandType::SpawnScripted
-			) {
+			} else if (command.type == LiveCommandType::SpawnObject ||
+					   command.type == LiveCommandType::SpawnEffect ||
+					   command.type == LiveCommandType::SpawnScripted) {
 				const char *capability = effect ? "effect.spawn" : "object.spawn";
 				const TypeRecord *record = data_.Types().Find(category, command.target);
 				if (record != nullptr && record->source_mod != "base" &&
 					!data_.ModHasCapability(record->source_mod, capability)) {
-					result.error = "mod lacks the " + std::string(capability) +
-						" capability";
+					result.error = "mod lacks the " + std::string(capability) + " capability";
 				} else {
 					const std::uint32_t id = runtime->Spawn(
 						command.target,
@@ -3521,8 +3455,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 					result.object_id = id;
 					result.has_object_id = id != 0;
 					if (id != 0 && effect && effect_sink_ != nullptr) {
-						const EffectDefinition *definition =
-							data_.FindEffect(command.target);
+						const EffectDefinition *definition = data_.FindEffect(command.target);
 						if (definition != nullptr && definition->effect_id >= 0) {
 							EffectRequest request;
 							request.kind = "effect";
@@ -3541,8 +3474,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 							}
 						}
 					}
-					if (id != 0 && category != TypeCategory::Effect &&
-						physical_sink_ != nullptr) {
+					if (id != 0 && category != TypeCategory::Effect && physical_sink_ != nullptr) {
 						LivePhysicalSpawn spawn;
 						spawn.category = category;
 						spawn.type = record != nullptr ? record->name : command.target;

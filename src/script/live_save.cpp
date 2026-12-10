@@ -21,9 +21,7 @@ bool ReadU32(std::string_view data, std::size_t offset, std::uint32_t *value) {
 	}
 	std::uint32_t result = 0;
 	for (int i = 0; i < 4; ++i) {
-		result |= static_cast<std::uint32_t>(
-					  static_cast<unsigned char>(data[offset + i])
-				  )
+		result |= static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset + i]))
 				  << (8 * i);
 	}
 	*value = result;
@@ -36,9 +34,7 @@ bool ReadU64(std::string_view data, std::size_t offset, std::uint64_t *value) {
 	}
 	std::uint64_t result = 0;
 	for (int i = 0; i < 8; ++i) {
-		result |= static_cast<std::uint64_t>(
-					  static_cast<unsigned char>(data[offset + i])
-				  )
+		result |= static_cast<std::uint64_t>(static_cast<unsigned char>(data[offset + i]))
 				  << (8 * i);
 	}
 	*value = result;
@@ -69,11 +65,7 @@ std::uint32_t PackListHash(const std::vector<std::string> &packs) {
 	return hash;
 }
 
-bool AppendLiveSaveFooter(
-	const LiveSaveFooter &footer,
-	std::string *data,
-	std::string *error
-) {
+bool AppendLiveSaveFooter(const LiveSaveFooter &footer, std::string *data, std::string *error) {
 	if (data == nullptr) {
 		if (error != nullptr) {
 			*error = "live save footer output is null";
@@ -112,11 +104,9 @@ bool ReadLiveSaveFooter(
 	std::uint32_t version = 0;
 	std::uint32_t pack_count = 0;
 	std::uint32_t pack_hash = 0;
-	if (!ReadU32(data, offset + 4, &version) ||
-		!ReadU64(data, offset + 8, &footer->sim_hash) ||
+	if (!ReadU32(data, offset + 4, &version) || !ReadU64(data, offset + 8, &footer->sim_hash) ||
 		!ReadU64(data, offset + 16, &footer->content_hash) ||
-		!ReadU32(data, offset + 24, &pack_count) ||
-		!ReadU32(data, offset + 28, &pack_hash)) {
+		!ReadU32(data, offset + 24, &pack_count) || !ReadU32(data, offset + 28, &pack_hash)) {
 		if (error != nullptr) {
 			*error = "live save footer is truncated";
 		}
@@ -134,11 +124,7 @@ bool ReadLiveSaveFooter(
 	return true;
 }
 
-bool EncodeLiveSaveBlob(
-	std::string_view state,
-	std::string *blob,
-	std::string *error
-) {
+bool EncodeLiveSaveBlob(std::string_view state, std::string *blob, std::string *error) {
 	if (blob == nullptr) {
 		if (error != nullptr) {
 			*error = "live save output is null";
@@ -160,11 +146,7 @@ bool EncodeLiveSaveBlob(
 	return true;
 }
 
-bool DecodeLiveSaveBlob(
-	std::string_view blob,
-	std::string *state,
-	std::string *error
-) {
+bool DecodeLiveSaveBlob(std::string_view blob, std::string *state, std::string *error) {
 	if (state == nullptr) {
 		if (error != nullptr) {
 			*error = "live save state output is null";

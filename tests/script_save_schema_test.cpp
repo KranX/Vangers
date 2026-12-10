@@ -54,13 +54,11 @@ int main() {
 	Check(writer.Initialize(&error), "initialize writer", error);
 	Check(LoadSchema(writer, &error), "load schema script", error);
 	Check(
-		Run(
-			writer,
+		Run(writer,
 			"vangers.save.schema('inventory', 1); " + migrations +
 				"vangers.save.set_versioned('inventory', 1, { count = 4 })",
 			"write versioned state",
-			&error
-		),
+			&error),
 		"write versioned state",
 		error
 	);
@@ -73,26 +71,22 @@ int main() {
 	Check(reader.Initialize(&error), "initialize reader", error);
 	Check(LoadSchema(reader, &error), "load reader schema script", error);
 	Check(
-		Run(
-			reader,
+		Run(reader,
 			"vangers.save.schema('inventory', 3); " + migrations,
 			"register reader schema",
-			&error
-		),
+			&error),
 		"register reader schema",
 		error
 	);
 	Check(reader.LoadState(saved_state, &error), "load versioned state", error);
 	Check(
-		Run(
-			reader,
+		Run(reader,
 			"local data, version = vangers.save.get_versioned('inventory', 3); "
 			"assert(version == 3, version); "
 			"assert(data.count == 5, data.count); "
 			"assert(data.name == 'legacy', data.name)",
 			"migrate inventory",
-			&error
-		),
+			&error),
 		"migrations run in order",
 		error
 	);
@@ -101,33 +95,28 @@ int main() {
 	Check(missing.Initialize(&error), "initialize missing-migration engine", error);
 	Check(LoadSchema(missing, &error), "load missing schema script", error);
 	Check(
-		Run(
-			missing,
+		Run(missing,
 			"vangers.save.schema('inventory', 3); "
 			"vangers.save.migrate('inventory', 1, function(data) return data end)",
 			"register partial schema",
-			&error
-		),
+			&error),
 		"register partial schema",
 		error
 	);
 	Check(missing.LoadState(saved_state, &error), "load partial state", error);
 	Check(
-		Run(
-			missing,
+		Run(missing,
 			"local ok, message = pcall(vangers.save.get_versioned, 'inventory', 3); "
 			"assert(not ok, 'missing migration must fail'); "
 			"assert(tostring(message):find('no migration') ~= nil, tostring(message))",
 			"missing migration",
-			&error
-		),
+			&error),
 		"missing migration is reported",
 		error
 	);
 
 	Check(
-		Run(
-			reader,
+		Run(reader,
 			"assert(vangers.save.version('inventory') == 1, 'stored version'); "
 			"assert(vangers.save.schema('downgrade', 2) == 2, 'schema set'); "
 			"local ok = pcall(vangers.save.schema, 'downgrade', 1); "
@@ -142,8 +131,7 @@ int main() {
 			"local newer_ok = pcall(vangers.save.get_versioned, 'newer', 3); "
 			"assert(not newer_ok, 'newer version must fail')",
 			"schema edge cases",
-			&error
-		),
+			&error),
 		"schema edge cases",
 		error
 	);

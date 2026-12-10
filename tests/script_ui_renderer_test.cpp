@@ -21,10 +21,8 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	std::cerr << '\n';
 }
 
-const vangers::script::UiWidgetModel *Find(
-	const vangers::script::UiScreenModel &screen,
-	std::string_view id
-) {
+const vangers::script::UiWidgetModel *
+Find(const vangers::script::UiScreenModel &screen, std::string_view id) {
 	const auto *widget = screen.Find(id);
 	Check(widget != nullptr, "widget exists: " + std::string(id));
 	return widget;
@@ -58,17 +56,11 @@ int main() {
 	Check(StartUiScreen(engine, "main_menu", &ru_menu, &error), "start Russian menu", error);
 	const auto *ru_new_game = Find(ru_menu, "new_game");
 	if (ru_new_game != nullptr) {
-		Check(
-			ru_new_game->label == "НОВАЯ ИГРА",
-			"Russian new-game label",
-			ru_new_game->label
-		);
+		Check(ru_new_game->label == "НОВАЯ ИГРА", "Russian new-game label", ru_new_game->label);
 	}
 	std::string dynamic_text;
 	Check(
-		LookupUiText(engine, "load.empty", &dynamic_text, &error),
-		"lookup Russian load text",
-		error
+		LookupUiText(engine, "load.empty", &dynamic_text, &error), "lookup Russian load text", error
 	);
 	Check(dynamic_text == "Пустой слот", "Russian empty-slot label", dynamic_text);
 	UiScreenModel ru_sound;
@@ -103,9 +95,7 @@ int main() {
 		Check(en_effects->x == 130, "English sound geometry", std::to_string(en_effects->x));
 	}
 	Check(
-		LookupUiText(engine, "load.empty", &dynamic_text, &error),
-		"lookup English load text",
-		error
+		LookupUiText(engine, "load.empty", &dynamic_text, &error), "lookup English load text", error
 	);
 	Check(dynamic_text == "Empty slot", "English empty-slot label", dynamic_text);
 
@@ -124,9 +114,7 @@ int main() {
 	);
 	Check(result.command == "new_game", "new_game command", result.command);
 	Check(
-		ActivateUiAction(engine, "intro", "back", payload, &result, &error),
-		"leave intro",
-		error
+		ActivateUiAction(engine, "intro", "back", payload, &result, &error), "leave intro", error
 	);
 	Check(result.screen == "main_menu", "intro back screen", result.screen);
 
@@ -166,9 +154,7 @@ int main() {
 
 	payload = UiActionPayload{};
 	Check(
-		ActivateUiAction(engine, "options", "sound", payload, &result, &error),
-		"open sound",
-		error
+		ActivateUiAction(engine, "options", "sound", payload, &result, &error), "open sound", error
 	);
 	Check(result.screen == "sound", "sound screen", result.screen);
 	UiScreenModel sound;
@@ -179,9 +165,7 @@ int main() {
 		Check(!sound_effects->focusable, "sound effects are not selectable");
 		Check(sound_effects->label == "ON", "sound effects label", sound_effects->label);
 		Check(
-			sound_effects->alt_label == "OFF",
-			"sound effects alt label",
-			sound_effects->alt_label
+			sound_effects->alt_label == "OFF", "sound effects alt label", sound_effects->alt_label
 		);
 	}
 	const auto *sound_volume = Find(sound, "sound_volume");
@@ -205,11 +189,7 @@ int main() {
 		"toggle sound",
 		error
 	);
-	Check(
-		ActivateUiAction(engine, "sound", "back", payload, &result, &error),
-		"sound back",
-		error
-	);
+	Check(ActivateUiAction(engine, "sound", "back", payload, &result, &error), "sound back", error);
 	Check(result.screen == "options", "sound back screen", result.screen);
 
 	payload = UiActionPayload{};
@@ -273,9 +253,7 @@ int main() {
 
 	payload = UiActionPayload{};
 	Check(
-		ActivateUiAction(engine, "options", "back", payload, &result, &error),
-		"options back",
-		error
+		ActivateUiAction(engine, "options", "back", payload, &result, &error), "options back", error
 	);
 	Check(result.screen == "main_menu", "options back screen", result.screen);
 
@@ -342,11 +320,7 @@ int main() {
 	Check(error.find("unknown screen action") != std::string::npos, "unknown detail", error);
 
 	UiScreenModel escave;
-	Check(
-		StartUiScreen(engine, "escave_chrome", &escave, &error),
-		"start escave chrome",
-		error
-	);
+	Check(StartUiScreen(engine, "escave_chrome", &escave, &error), "start escave chrome", error);
 	Check(escave.widgets.size() == 6, "escave chrome widget count");
 	const auto *shop = Find(escave, "shop");
 	if (shop != nullptr) {
@@ -400,10 +374,14 @@ int main() {
 		Check(pause_volume->kind == "acs_scroller", "pause volume kind", pause_volume->kind);
 		Check(pause_volume->acs_id == 12, "pause volume id");
 		Check(pause_volume->x == 430 && pause_volume->max_value == 256, "pause volume geometry");
-		Check(pause_volume->acs_colors[0] == 103 && pause_volume->acs_colors[1] == 80,
-			"pause volume colors");
-		Check(pause_volume->acs_active_w == 90 && pause_volume->acs_active_h == 20,
-			"pause volume active size");
+		Check(
+			pause_volume->acs_colors[0] == 103 && pause_volume->acs_colors[1] == 80,
+			"pause volume colors"
+		);
+		Check(
+			pause_volume->acs_active_w == 90 && pause_volume->acs_active_h == 20,
+			"pause volume active size"
+		);
 	}
 
 	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for pause", error);
@@ -411,8 +389,7 @@ int main() {
 	Check(LoadUiScreen(engine, "pause", &ru_pause, &error), "load Russian pause", error);
 	const auto *ru_pause_sound = Find(ru_pause, "sound_label");
 	if (ru_pause_sound != nullptr) {
-		Check(ru_pause_sound->x == 250 && ru_pause_sound->w == 100,
-			"Russian pause sound geometry");
+		Check(ru_pause_sound->x == 250 && ru_pause_sound->w == 100, "Russian pause sound geometry");
 	}
 	Check(SelectUiLanguage(engine, "en", &error), "restore English after pause", error);
 
@@ -431,8 +408,7 @@ int main() {
 	if (game_volume != nullptr) {
 		Check(game_volume->kind == "acs_scroller", "pause_game volume kind", game_volume->kind);
 		Check(game_volume->acs_id == 11, "pause_game volume id");
-		Check(game_volume->x == 355 && game_volume->max_value == 256,
-			"pause_game volume geometry");
+		Check(game_volume->x == 355 && game_volume->max_value == 256, "pause_game volume geometry");
 	}
 
 	UiScreenModel save;
@@ -440,8 +416,11 @@ int main() {
 	Check(save.width == 800 && save.height == 600, "save resolution");
 	Check(save.acs_screen_id == 3, "save screen id");
 	Check(save.acs_background_id == 15, "save background id");
-	Check(save.acs_background == "resource/actint/iscreen/save/scr00/back.bmp",
-		"save background", save.acs_background);
+	Check(
+		save.acs_background == "resource/actint/iscreen/save/scr00/back.bmp",
+		"save background",
+		save.acs_background
+	);
 	Check(save.widgets.size() == 11, "save widget count");
 	const auto *save_title = Find(save, "save_title");
 	if (save_title != nullptr) {
@@ -456,9 +435,11 @@ int main() {
 		Check(save_slot0->acs_id == 16 && save_slot0->acs_slot == 0, "save slot id");
 		Check(save_slot0->x == 225 && save_slot0->y == 140, "save slot geometry");
 		Check(save_slot0->acs_string_len == 15, "save slot string length");
-		Check(save_slot0->acs_colors[0] == 304 && save_slot0->acs_colors[1] == 320 &&
+		Check(
+			save_slot0->acs_colors[0] == 304 && save_slot0->acs_colors[1] == 320 &&
 				save_slot0->acs_colors[2] == 352,
-			"save slot colors");
+			"save slot colors"
+		);
 	}
 	const auto *save_slot7 = Find(save, "save_slot_7");
 	if (save_slot7 != nullptr) {
@@ -469,10 +450,11 @@ int main() {
 	if (save_ok != nullptr) {
 		Check(save_ok->kind == "acs_base", "save ok kind", save_ok->kind);
 		Check(save_ok->acs_id == 24, "save ok id");
-		Check(save_ok->x == 640 && save_ok->y == 332 && save_ok->w == 66 && save_ok->h == 106,
-			"save ok geometry");
-		Check(save_ok->acs_sequence == 1 && save_ok->acs_frame_end == -1,
-			"save ok frame sequence");
+		Check(
+			save_ok->x == 640 && save_ok->y == 332 && save_ok->w == 66 && save_ok->h == 106,
+			"save ok geometry"
+		);
+		Check(save_ok->acs_sequence == 1 && save_ok->acs_frame_end == -1, "save ok frame sequence");
 	}
 	const auto *save_cancel = Find(save, "save_cancel");
 	if (save_cancel != nullptr) {
@@ -486,8 +468,7 @@ int main() {
 		}
 		Check(widget->acs_id == 16 + slot, "save slot id", widget->id);
 		Check(widget->acs_slot == slot, "save slot index", widget->id);
-		Check(widget->x == 225 && widget->y == 140 + 48 * slot,
-			"save slot geometry", widget->id);
+		Check(widget->x == 225 && widget->y == 140 + 48 * slot, "save slot geometry", widget->id);
 	}
 
 	payload = UiActionPayload{};
@@ -507,8 +488,11 @@ int main() {
 	UiScreenModel save_scr01;
 	Check(LoadUiScreen(engine, "save_scr01", &save_scr01, &error), "load save_scr01", error);
 	Check(save_scr01.acs_screen_id == 4, "save_scr01 screen id");
-	Check(save_scr01.acs_background == "resource/actint/iscreen/save/scr01/back.bmp",
-		"save_scr01 background", save_scr01.acs_background);
+	Check(
+		save_scr01.acs_background == "resource/actint/iscreen/save/scr01/back.bmp",
+		"save_scr01 background",
+		save_scr01.acs_background
+	);
 	const auto *scr01_slot0 = Find(save_scr01, "save_slot_0");
 	if (scr01_slot0 != nullptr) {
 		Check(scr01_slot0->x == 215 && scr01_slot0->y == 155, "save_scr01 slot geometry");
@@ -519,24 +503,30 @@ int main() {
 	}
 	const auto *scr01_cancel = Find(save_scr01, "save_cancel");
 	if (scr01_cancel != nullptr) {
-		Check(scr01_cancel->x == 87 && scr01_cancel->y == 391 &&
-				scr01_cancel->w == 93 && scr01_cancel->h == 69,
-			"save_scr01 cancel geometry");
+		Check(
+			scr01_cancel->x == 87 && scr01_cancel->y == 391 && scr01_cancel->w == 93 &&
+				scr01_cancel->h == 69,
+			"save_scr01 cancel geometry"
+		);
 	}
 	for (int slot = 0; slot < 8; ++slot) {
 		const auto *widget = Find(save_scr01, "save_slot_" + std::to_string(slot));
 		if (widget == nullptr) {
 			continue;
 		}
-		Check(widget->x == 215 && widget->y == 155 + 48 * slot,
-			"save_scr01 slot geometry", widget->id);
+		Check(
+			widget->x == 215 && widget->y == 155 + 48 * slot, "save_scr01 slot geometry", widget->id
+		);
 	}
 
 	UiScreenModel save_scr02;
 	Check(LoadUiScreen(engine, "save_scr02", &save_scr02, &error), "load save_scr02", error);
 	Check(save_scr02.acs_screen_id == 5, "save_scr02 screen id");
-	Check(save_scr02.acs_background == "resource/actint/iscreen/save/scr02/back.bmp",
-		"save_scr02 background", save_scr02.acs_background);
+	Check(
+		save_scr02.acs_background == "resource/actint/iscreen/save/scr02/back.bmp",
+		"save_scr02 background",
+		save_scr02.acs_background
+	);
 	const auto *scr02_title = Find(save_scr02, "save_title");
 	if (scr02_title != nullptr) {
 		Check(scr02_title->x == 220, "save_scr02 title geometry");
@@ -547,23 +537,27 @@ int main() {
 	}
 	const auto *scr02_ok = Find(save_scr02, "save_ok");
 	if (scr02_ok != nullptr) {
-		Check(scr02_ok->x == 632 && scr02_ok->y == 352 && scr02_ok->w == 75 &&
-				scr02_ok->h == 101,
-			"save_scr02 ok geometry");
+		Check(
+			scr02_ok->x == 632 && scr02_ok->y == 352 && scr02_ok->w == 75 && scr02_ok->h == 101,
+			"save_scr02 ok geometry"
+		);
 	}
 	const auto *scr02_cancel = Find(save_scr02, "save_cancel");
 	if (scr02_cancel != nullptr) {
-		Check(scr02_cancel->x == 74 && scr02_cancel->y == 344 &&
-				scr02_cancel->w == 90 && scr02_cancel->h == 72,
-			"save_scr02 cancel geometry");
+		Check(
+			scr02_cancel->x == 74 && scr02_cancel->y == 344 && scr02_cancel->w == 90 &&
+				scr02_cancel->h == 72,
+			"save_scr02 cancel geometry"
+		);
 	}
 	for (int slot = 0; slot < 8; ++slot) {
 		const auto *widget = Find(save_scr02, "save_slot_" + std::to_string(slot));
 		if (widget == nullptr) {
 			continue;
 		}
-		Check(widget->x == 200 && widget->y == 145 + 48 * slot,
-			"save_scr02 slot geometry", widget->id);
+		Check(
+			widget->x == 200 && widget->y == 145 + 48 * slot, "save_scr02 slot geometry", widget->id
+		);
 	}
 
 	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for save", error);
@@ -571,8 +565,7 @@ int main() {
 	Check(LoadUiScreen(engine, "save", &ru_save, &error), "load Russian save", error);
 	const auto *ru_save_title = Find(ru_save, "save_title");
 	if (ru_save_title != nullptr) {
-		Check(ru_save_title->label == "СОХРАНИТЬ ИГРУ",
-			"Russian save title", ru_save_title->label);
+		Check(ru_save_title->label == "СОХРАНИТЬ ИГРУ", "Russian save title", ru_save_title->label);
 		Check(ru_save_title->x == 250, "Russian save title geometry");
 	}
 	Check(SelectUiLanguage(engine, "en", &error), "restore English after save", error);

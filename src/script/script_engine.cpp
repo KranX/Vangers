@@ -164,8 +164,7 @@ void InstructionHook(lua_State *L, lua_Debug *debug) {
 	if (state == nullptr || !state->executing) {
 		return;
 	}
-	if (state->wall_clock_active &&
-		std::chrono::steady_clock::now() > state->call_deadline) {
+	if (state->wall_clock_active && std::chrono::steady_clock::now() > state->call_deadline) {
 		luaL_error(L, "script wall-clock budget exceeded");
 	}
 	if (state->limits.instruction_budget == 0) {
@@ -261,9 +260,7 @@ int EventOn(lua_State *L) {
 			for (const EngineState::Subscription &subscription : entry.second) {
 				if (subscription.name.size() == subscription_name_length &&
 					std::memcmp(
-						subscription.name.data(),
-						raw_subscription_name,
-						subscription_name_length
+						subscription.name.data(), raw_subscription_name, subscription_name_length
 					) == 0) {
 					duplicate = true;
 					break;
@@ -286,9 +283,7 @@ int EventOn(lua_State *L) {
 		subscription_name.assign(raw_subscription_name, subscription_name_length);
 	}
 	state->subscriptions[std::string(name, length)].push_back(
-		EngineState::Subscription{
-			reference, std::move(subscription_name), state->current_owner
-		}
+		EngineState::Subscription{reference, std::move(subscription_name), state->current_owner}
 	);
 	return 0;
 }
@@ -344,11 +339,7 @@ int AddTimer(lua_State *L, bool repeating) {
 		bool duplicate = false;
 		for (const auto &entry : state->timers) {
 			if (entry.second.name.size() == timer_name_length &&
-				std::memcmp(
-					entry.second.name.data(),
-					raw_timer_name,
-					timer_name_length
-				) == 0) {
+				std::memcmp(entry.second.name.data(), raw_timer_name, timer_name_length) == 0) {
 				duplicate = true;
 				break;
 			}
@@ -428,8 +419,8 @@ bool IsEffectKind(std::string_view kind) {
 }
 
 bool IsEffectPlacement(std::string_view placement) {
-	return placement.empty() || placement == "none" || placement == "center" ||
-		   placement == "up" || placement == "down";
+	return placement.empty() || placement == "none" || placement == "center" || placement == "up" ||
+		   placement == "down";
 }
 
 int LuaFxRequest(lua_State *L) {
@@ -661,10 +652,7 @@ int LuaAudioPending(lua_State *L) {
 		lua_setfield(L, -2, "name");
 		lua_pushinteger(L, request.distance);
 		lua_setfield(L, -2, "distance");
-		lua_pushstring(
-			L,
-			request.kind == AudioRequestKind::Music ? "music" : "effect"
-		);
+		lua_pushstring(L, request.kind == AudioRequestKind::Music ? "music" : "effect");
 		lua_setfield(L, -2, "kind");
 		lua_seti(L, -2, position++);
 	}
@@ -684,9 +672,8 @@ std::uint32_t &RandomStream(EngineState *state, const char *name, std::size_t le
 	const std::string key(name, length);
 	auto found = state->rng_streams.find(key);
 	if (found == state->rng_streams.end()) {
-		const auto inserted = state->rng_streams.emplace(
-			key, vangers::core::RandomSeedForName(key)
-		);
+		const auto inserted =
+			state->rng_streams.emplace(key, vangers::core::RandomSeedForName(key));
 		found = inserted.first;
 	}
 	return found->second;
@@ -878,9 +865,8 @@ std::uint32_t &LegacyRandomStream(EngineState *state, const char *name, std::siz
 	const std::string key(name, length);
 	auto found = state->legacy_rng_streams.find(key);
 	if (found == state->legacy_rng_streams.end()) {
-		const auto inserted = state->legacy_rng_streams.emplace(
-			key, vangers::core::LegacySeedForName(key)
-		);
+		const auto inserted =
+			state->legacy_rng_streams.emplace(key, vangers::core::LegacySeedForName(key));
 		found = inserted.first;
 	}
 	return found->second;
@@ -2168,9 +2154,7 @@ bool ScriptEngine::SaveRandomStreams(std::string *data, std::string *error) cons
 	for (const auto &entry : impl_->legacy_rng_streams) {
 		legacy.push_back(entry);
 	}
-	auto by_name = [](const auto &left, const auto &right) {
-		return left.first < right.first;
-	};
+	auto by_name = [](const auto &left, const auto &right) { return left.first < right.first; };
 	std::sort(modern.begin(), modern.end(), by_name);
 	std::sort(legacy.begin(), legacy.end(), by_name);
 
@@ -2299,8 +2283,7 @@ bool ScriptEngine::SaveRuntimeState(std::string *data, std::string *error) const
 		subscriptions.begin(),
 		subscriptions.end(),
 		[](const NamedSubscription &left, const NamedSubscription &right) {
-			return left.name == right.name ? left.event < right.event
-										   : left.name < right.name;
+			return left.name == right.name ? left.event < right.event : left.name < right.name;
 		}
 	);
 
@@ -2376,9 +2359,8 @@ bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
 		std::uint64_t interval = 0;
 		std::uint64_t remaining = 0;
 		if (!reader.ReadString(&name) || name.empty() || name.size() > 64 ||
-			!reader.ReadByte(&repeating) || repeating > 1 ||
-			!reader.ReadU64(&interval) || !reader.ReadU64(&remaining) ||
-			!timer_names.insert(name).second) {
+			!reader.ReadByte(&repeating) || repeating > 1 || !reader.ReadU64(&interval) ||
+			!reader.ReadU64(&remaining) || !timer_names.insert(name).second) {
 			if (error != nullptr) {
 				*error = "runtime state is malformed";
 			}
@@ -2410,8 +2392,7 @@ bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
 	}
 
 	std::uint32_t subscription_count = 0;
-	if (!reader.ReadU32(&subscription_count) ||
-		subscription_count > kMaxRuntimeRecords) {
+	if (!reader.ReadU32(&subscription_count) || subscription_count > kMaxRuntimeRecords) {
 		if (error != nullptr) {
 			*error = "runtime state is malformed";
 		}
@@ -2421,9 +2402,8 @@ bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
 	for (std::uint32_t i = 0; i < subscription_count; ++i) {
 		std::string event;
 		std::string name;
-		if (!reader.ReadString(&event) || event.empty() ||
-			!reader.ReadString(&name) || name.empty() || name.size() > 64 ||
-			!subscription_names.insert(name).second) {
+		if (!reader.ReadString(&event) || event.empty() || !reader.ReadString(&name) ||
+			name.empty() || name.size() > 64 || !subscription_names.insert(name).second) {
 			if (error != nullptr) {
 				*error = "runtime state is malformed";
 			}
@@ -2505,9 +2485,8 @@ bool ScriptEngine::LoadReplayMetadata(
 	std::uint32_t api_version = 0;
 	std::uint64_t source_hash = 0;
 	std::uint64_t tick = 0;
-	if (!reader.ReadU32(&version) || version != 1 ||
-		!reader.ReadU32(&api_version) || !reader.ReadU64(&source_hash) ||
-		!reader.ReadU64(&tick) || reader.offset != data.size()) {
+	if (!reader.ReadU32(&version) || version != 1 || !reader.ReadU32(&api_version) ||
+		!reader.ReadU64(&source_hash) || !reader.ReadU64(&tick) || reader.offset != data.size()) {
 		if (error != nullptr) {
 			*error = "replay metadata is malformed";
 		}
@@ -2728,8 +2707,7 @@ bool ScriptEngine::CallDecision(
 		case DecisionValueKind::Number: {
 			const double value = argument.number;
 			if (value >= static_cast<double>(LUA_MININTEGER) &&
-				value <= static_cast<double>(LUA_MAXINTEGER) &&
-				std::floor(value) == value) {
+				value <= static_cast<double>(LUA_MAXINTEGER) && std::floor(value) == value) {
 				lua_pushinteger(L, static_cast<lua_Integer>(value));
 			} else {
 				lua_pushnumber(L, value);
@@ -2861,13 +2839,10 @@ bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 		impl_->wall_clock_active = impl_->limits.wall_clock_budget_ms > 0;
 		if (impl_->wall_clock_active) {
 			impl_->call_deadline = std::chrono::steady_clock::now() +
-				std::chrono::milliseconds(impl_->limits.wall_clock_budget_ms);
+								   std::chrono::milliseconds(impl_->limits.wall_clock_budget_ms);
 		}
 		lua_sethook(
-			L,
-			InstructionHook,
-			LUA_MASKCOUNT,
-			std::max(1, impl_->limits.instruction_check_interval)
+			L, InstructionHook, LUA_MASKCOUNT, std::max(1, impl_->limits.instruction_check_interval)
 		);
 	}
 

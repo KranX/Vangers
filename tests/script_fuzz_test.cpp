@@ -60,7 +60,6 @@ void FuzzHandles() {
 			all.clear();
 			Check(registry.AliveCount() == 0, "handle clear empties registry");
 		}
-
 	}
 
 	const vangers::script::EntityHandle invalid;
@@ -148,7 +147,9 @@ void FuzzSaveState() {
 		if (loaded) {
 			std::string resaved;
 			std::string resave_error;
-			Check(probe.SaveState(&resaved, &resave_error), "mutated save can resave", resave_error);
+			Check(
+				probe.SaveState(&resaved, &resave_error), "mutated save can resave", resave_error
+			);
 			Check(!resaved.empty(), "mutated save resave is not empty");
 		} else {
 			Check(!probe_error.empty(), "mutated save reports an error");

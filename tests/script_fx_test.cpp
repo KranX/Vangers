@@ -45,8 +45,7 @@ int main() {
 	Check(host.Load("rules/effects.lua", &error), "load effects", error);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local requests = vangers.rules.effects.collect_destroy_requests("
 			"{ deform = true, water_particles = true, crater = true }, "
 			"{ x = 3, y = 4 }) "
@@ -64,8 +63,7 @@ int main() {
 			"pending[1].name = 'mutated' "
 			"assert(vangers.fx.pending()[1].name == 'destroy_deform', 'copy isolation')",
 			"fx requests from plans",
-			&error
-		),
+			&error),
 		"effect requests from plans",
 		error
 	);
@@ -77,8 +75,7 @@ int main() {
 	}
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local id, err = vangers.fx.request('bad', 'explosion') "
 			"assert(id == nil and type(err) == 'string', 'bad kind') "
 			"id, err = vangers.fx.request('effect', '') "
@@ -92,16 +89,14 @@ int main() {
 			"id, err = vangers.fx.request('effect', 'explosion', { power = -1 }) "
 			"assert(id == nil and type(err) == 'string', 'power')",
 			"fx validation",
-			&error
-		),
+			&error),
 		"effect request validation",
 		error
 	);
 	Check(engine.EffectRequests().size() == 3, "validation leaves queue unchanged");
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"vangers.fx.clear() "
 			"assert(#vangers.fx.pending() == 0, 'clear') "
 			"for i = 1, 64 do "
@@ -111,15 +106,13 @@ int main() {
 			"assert(id == nil and type(err) == 'string', 'queue cap') "
 			"vangers.fx.clear()",
 			"fx queue cap",
-			&error
-		),
+			&error),
 		"effect queue cap",
 		error
 	);
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"local id = vangers.audio.request('explosion_cruster', 128) "
 			"assert(id == 1) "
 			"id = vangers.audio.request('collision') "
@@ -135,16 +128,14 @@ int main() {
 			"vangers.audio.clear() "
 			"assert(#vangers.audio.pending() == 0)",
 			"audio requests",
-			&error
-		),
+			&error),
 		"audio request queue",
 		error
 	);
 	Check(engine.AudioRequests().empty(), "C++ audio queue cleared");
 
 	Check(
-		Run(
-			engine,
+		Run(engine,
 			"for i = 1, 32 do "
 			"  assert(vangers.audio.request('collision', i)) "
 			"end "
@@ -152,8 +143,7 @@ int main() {
 			"assert(id == nil and type(err) == 'string', 'audio cap') "
 			"vangers.audio.clear()",
 			"audio queue cap",
-			&error
-		),
+			&error),
 		"audio queue cap",
 		error
 	);

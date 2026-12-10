@@ -38,12 +38,8 @@ InsectTouchPlan PlanInsectTouch(bool active, int beeb_type, int price) {
 	return plan;
 }
 
-VangerCollisionPlan PlanVangerCollision(
-	bool target_is_vanger,
-	bool network,
-	bool active,
-	bool beebonation
-) {
+VangerCollisionPlan
+PlanVangerCollision(bool target_is_vanger, bool network, bool active, bool beebonation) {
 	VangerCollisionPlan plan;
 	if (!target_is_vanger || (network && !active)) {
 		return plan;
@@ -80,12 +76,7 @@ DamageResult ApplyBulletDamage(
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->apply_bullet_damage) {
 		if (const auto damage = decisions->apply_bullet_damage(
-				armor,
-				energy,
-				power,
-				original_scale_size,
-				scale_size,
-				clamp_armor
+				armor, energy, power, original_scale_size, scale_size, clamp_armor
 			)) {
 			return *damage;
 		}
@@ -131,8 +122,7 @@ int WeaponAllert(
 		if (s == 0) {
 			s = 1;
 		} else {
-			s = ((armor + energy) / s) -
-				((target_armor + target_energy) / weapon_delta);
+			s = ((armor + energy) / s) - ((target_armor + target_energy) / weapon_delta);
 		}
 	} else {
 		if (s != 0) {
@@ -144,24 +134,16 @@ int WeaponAllert(
 	return s;
 }
 
-DestroyEffectPlan PlanDestroyEffect(
-	int phase,
-	int destroy_class,
-	bool ground_contact
-) {
+DestroyEffectPlan PlanDestroyEffect(int phase, int destroy_class, bool ground_contact) {
 	DestroyEffectPlan plan;
-	const auto explosion = [&plan](
-		int effect,
-		DestroyEffectPlacement placement,
-		int power,
-		int deform
-	) {
-		plan.explosion = true;
-		plan.effect = effect;
-		plan.placement = placement;
-		plan.power = power;
-		plan.deform = deform;
-	};
+	const auto explosion =
+		[&plan](int effect, DestroyEffectPlacement placement, int power, int deform) {
+			plan.explosion = true;
+			plan.effect = effect;
+			plan.placement = placement;
+			plan.power = power;
+			plan.deform = deform;
+		};
 
 	switch (phase) {
 	case 0:

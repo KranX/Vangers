@@ -37,10 +37,7 @@ std::string FormatErrors(const std::vector<toml::error_info> &errors) {
 	return message;
 }
 
-std::optional<std::string> FindString(
-	const toml::ordered_table &table,
-	const char *key
-) {
+std::optional<std::string> FindString(const toml::ordered_table &table, const char *key) {
 	const auto found = table.find(key);
 	if (found == table.end() || !found->second.is_string()) {
 		return std::nullopt;
@@ -48,10 +45,7 @@ std::optional<std::string> FindString(
 	return found->second.as_string(std::nothrow);
 }
 
-std::optional<long long> FindInteger(
-	const toml::ordered_table &table,
-	const char *key
-) {
+std::optional<long long> FindInteger(const toml::ordered_table &table, const char *key) {
 	const auto found = table.find(key);
 	if (found == table.end() || !found->second.is_integer()) {
 		return std::nullopt;
@@ -135,10 +129,7 @@ std::optional<std::string> ReadFile(const std::filesystem::path &path) {
 	if (!stream) {
 		return std::nullopt;
 	}
-	return std::string(
-		std::istreambuf_iterator<char>(stream),
-		std::istreambuf_iterator<char>()
-	);
+	return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 }
 
 std::map<std::string, std::filesystem::path> ListLuaFiles(const std::filesystem::path &directory) {
@@ -315,13 +306,23 @@ void RunOwnership(const std::filesystem::path &scripts_dir) {
 			Check(screen.legacy_bindings == 0, "panel must not use legacy bindings", screen.id);
 		}
 		if (is_layout) {
-			Check(screen.legacy_bindings == 0, "layout screen must not use legacy bindings", screen.id);
+			Check(
+				screen.legacy_bindings == 0, "layout screen must not use legacy bindings", screen.id
+			);
 		}
 		if (is_transitional) {
-			Check(screen.legacy_bindings > 0, "transitional screen must use legacy bindings", screen.id);
+			Check(
+				screen.legacy_bindings > 0,
+				"transitional screen must use legacy bindings",
+				screen.id
+			);
 		}
 		if (is_legacy || is_runtime || is_flow) {
-			Check(screen.legacy_bindings == 0, "screen without layout must not load a layout", screen.id);
+			Check(
+				screen.legacy_bindings == 0,
+				"screen without layout must not load a layout",
+				screen.id
+			);
 		}
 
 		if (is_layout || is_panel || is_flow) {
@@ -384,7 +385,10 @@ void RunBudget(const std::filesystem::path &scripts_dir) {
 	const auto max_transitional = FindInteger(root, "max_transitional_screens");
 	const auto max_legacy = FindInteger(root, "max_legacy_screens");
 	Check(max_bindings.has_value(), "legacy_budget.toml max_legacy_bindings must be an integer");
-	Check(max_transitional.has_value(), "legacy_budget.toml max_transitional_screens must be an integer");
+	Check(
+		max_transitional.has_value(),
+		"legacy_budget.toml max_transitional_screens must be an integer"
+	);
 	Check(max_legacy.has_value(), "legacy_budget.toml max_legacy_screens must be an integer");
 	if (!max_bindings.has_value() || !max_transitional.has_value() || !max_legacy.has_value()) {
 		return;
@@ -415,8 +419,8 @@ void RunBudget(const std::filesystem::path &scripts_dir) {
 	}
 
 	std::cout << "ui legacy budget: bindings " << actual_bindings << "/" << *max_bindings
-			  << ", transitional " << transitional << "/" << *max_transitional
-			  << ", legacy " << legacy << "/" << *max_legacy << '\n';
+			  << ", transitional " << transitional << "/" << *max_transitional << ", legacy "
+			  << legacy << "/" << *max_legacy << '\n';
 
 	Check(
 		actual_bindings <= static_cast<std::size_t>(*max_bindings),
@@ -464,12 +468,16 @@ void RunDuplicates(const std::filesystem::path &scripts_dir) {
 	for (const ScreenRecord &screen : ownership->screens) {
 		Check(ids.insert(screen.id).second, "duplicate screen id", screen.id);
 		if (!screen.layout.empty()) {
-			Check(layouts.insert(screen.layout).second, "duplicate screen layout", screen.id + ": " + screen.layout);
+			Check(
+				layouts.insert(screen.layout).second,
+				"duplicate screen layout",
+				screen.id + ": " + screen.layout
+			);
 		}
 	}
 
-	std::cout << "ui duplicate definitions: " << ownership->screens.size()
-			  << " screens, " << layouts.size() << " layouts\n";
+	std::cout << "ui duplicate definitions: " << ownership->screens.size() << " screens, "
+			  << layouts.size() << " layouts\n";
 }
 
 } // namespace

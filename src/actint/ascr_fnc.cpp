@@ -28,9 +28,9 @@
 #include "../units/uvsapi.h"
 #include "item_api.h"
 
+#include "../settings/text_encoding.h"
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
-#include "../settings/text_encoding.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
 #	include <utility>
@@ -630,12 +630,12 @@ void aInit(void) {
 	}
 
 	const bool russian = lang() == RUSSIAN;
-	const std::string actint_id = actintLowResFlag
-		? (russian ? "actint_low_ru" : "actint_low_en")
-		: (russian ? "actint_hi_ru" : "actint_hi_en");
-	const std::string actint_fallback = actintLowResFlag
-		? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
-		: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
+	const std::string actint_id = actintLowResFlag ? (russian ? "actint_low_ru" : "actint_low_en")
+												   : (russian ? "actint_hi_ru" : "actint_hi_en");
+	const std::string actint_fallback =
+		actintLowResFlag
+			? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
+			: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
 	const std::string acs_id = russian ? "acs_ru" : "acs_en";
 	const std::string acs_fallback =
 		russian ? "resource/actint/acs_low2.uib" : "resource/actint/acs_low.uib";
@@ -4744,12 +4744,10 @@ void aciInitMechosInfo(invMatrix *p, InfoPanel *ip) {
 	if (p) {
 #ifdef VANGERS_SCRIPTING
 		const std::string name = p->mech_name != nullptr
-			? vangers::settings::cp866_to_utf8(p->mech_name)
-			: std::string();
+									 ? vangers::settings::cp866_to_utf8(p->mech_name)
+									 : std::string();
 		const bool has_data = p->uvsDataPtr != nullptr;
-		const int sell_price = has_data
-			? ((uvsActInt *)p->uvsDataPtr)->sell_price
-			: 0;
+		const int sell_price = has_data ? ((uvsActInt *)p->uvsDataPtr)->sell_price : 0;
 		std::vector<uvsLiveUiLine> live_lines;
 		if (uvsLiveShopInfoLines(
 				name,
@@ -5377,46 +5375,41 @@ void acsDumpScreenState(const char *path) {
 	out << "background=" << screen->backResID << '\n';
 
 	int index = 0;
-	for (aciScreenObject *object = (aciScreenObject *)screen->objList->fPtr;
-		 object != nullptr;
-		 object = (aciScreenObject *)object->next) {
-		out << "object=" << index++ << ",id=" << object->ID
-			<< ",type=" << object->type << ",x=" << object->PosX
-			<< ",y=" << object->PosY << ",sx=" << object->SizeX
-			<< ",sy=" << object->SizeY << ",res=" << object->ResID
-			<< ",frame=" << object->curFrame << ",seq="
-			<< (object->activeSeq != nullptr ? object->activeSeq->ID : -1)
+	for (aciScreenObject *object = (aciScreenObject *)screen->objList->fPtr; object != nullptr;
+		object = (aciScreenObject *)object->next) {
+		out << "object=" << index++ << ",id=" << object->ID << ",type=" << object->type
+			<< ",x=" << object->PosX << ",y=" << object->PosY << ",sx=" << object->SizeX
+			<< ",sy=" << object->SizeY << ",res=" << object->ResID << ",frame=" << object->curFrame
+			<< ",seq=" << (object->activeSeq != nullptr ? object->activeSeq->ID : -1)
 			<< ",flags=" << object->flags;
 
 		if (object->type == ACS_SCROLLER_OBJ) {
 			aciScreenScroller *scroller = (aciScreenScroller *)object;
-			out << ",value=" << scroller->CurValue
-				<< ",max=" << scroller->MaxValue;
+			out << ",value=" << scroller->CurValue << ",max=" << scroller->MaxValue;
 		} else if (object->type == ACS_INPUT_FIELD_OBJ) {
 			aciScreenInputField *field = (aciScreenInputField *)object;
 			out << ",state=" << field->get_state() << ",string=";
 			if (field->string != nullptr)
 				out << field->string;
-			out << ",color0=" << field->Color0
-				<< ",color1=" << field->Color1
+			out << ",color0=" << field->Color0 << ",color1=" << field->Color1
 				<< ",color2=" << field->Color2;
 		}
 		out << '\n';
 	}
 
 	int event_index = 0;
-	for (aciScreenEvent *event = (aciScreenEvent *)screen->events->fPtr;
-		 event != nullptr;
-		 event = (aciScreenEvent *)event->next) {
-		out << "event=" << event_index++ << ",active="
-			<< ((event->flags & ACS_EVENT_ACTIVE) != 0 ? 1 : 0)
+	for (aciScreenEvent *event = (aciScreenEvent *)screen->events->fPtr; event != nullptr;
+		event = (aciScreenEvent *)event->next) {
+		out << "event=" << event_index++
+			<< ",active=" << ((event->flags & ACS_EVENT_ACTIVE) != 0 ? 1 : 0)
 			<< ",max=" << event->MaxTimer << '\n';
 	}
 	out.flush();
 }
 
 int acsQuant(void) {
-	int ret, k, firstQuant = 0;	if (!acsAllocFlag) {
+	int ret, k, firstQuant = 0;
+	if (!acsAllocFlag) {
 		acsAllocFlag = 1;
 		if (NetworkON)
 			aciKeyboardLocked = 1;
@@ -6377,11 +6370,7 @@ void aciRedrawParamsPanel(int x, int y, int sx, int sy) {
 		if (uvsLiveParameterLines(aciCurLuck, aciCurDominance, &live_lines)) {
 			for (const uvsLiveUiLine &line : live_lines) {
 				const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
-				pl->add_item(
-					encoded.c_str(),
-					-1,
-					line.highlight ? (col0 | (col1 << 16)) : -1
-				);
+				pl->add_item(encoded.c_str(), -1, line.highlight ? (col0 | (col1 << 16)) : -1);
 			}
 			built = true;
 		}

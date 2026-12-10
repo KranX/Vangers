@@ -106,8 +106,8 @@ int main() {
 								(apply_cycle ? "true" : "false") + ", " +
 								(use_integer_dt ? "true" : "false");
 							const std::string chunk =
-								"economy_result = vangers.rules.economy.mech_trade_price(" +
-								args + ")";
+								"economy_result = vangers.rules.economy.mech_trade_price(" + args +
+								")";
 
 							if (!engine.LoadString(chunk, "economy shadow", &error)) {
 								Check(false, "call economy rule", error);
@@ -140,8 +140,7 @@ int main() {
 	}
 
 	// cirt_max <= 0 must skip the bracket rather than divide by zero.
-	const core::MechTradePrice no_cycle =
-		core::AdjustMechTradePrice(1000, 400, 0, 0, 0, true);
+	const core::MechTradePrice no_cycle = core::AdjustMechTradePrice(1000, 400, 0, 0, 0, true);
 	double buy = 0;
 	double sell = 0;
 	Check(
@@ -165,12 +164,7 @@ int main() {
 		"ranger threshold constant"
 	);
 	Check(
-		Evaluate(
-			engine,
-			"vangers.rules.economy.shape.bunch_slave",
-			&number,
-			&error
-		) &&
+		Evaluate(engine, "vangers.rules.economy.shape.bunch_slave", &number, &error) &&
 			number == static_cast<double>(core::VangerShapeBunchSlave),
 		"bunch slave shape constant"
 	);
@@ -180,45 +174,28 @@ int main() {
 		for (int delta = -5; delta <= 20; delta += 5) {
 			for (int raffa = 0; raffa < 2; ++raffa) {
 				for (int shape : shapes) {
-					const core::RatingResult expected = core::AdvanceRating(
-						rating,
-						delta,
-						raffa != 0,
-						shape
-					);
-					const std::string call =
-						"vangers.rules.economy.advance_rating(" +
-						std::to_string(rating) + ", " + std::to_string(delta) + ", " +
-						(raffa != 0 ? "true" : "false") + ", " +
-						std::to_string(shape) + ")";
+					const core::RatingResult expected =
+						core::AdvanceRating(rating, delta, raffa != 0, shape);
+					const std::string call = "vangers.rules.economy.advance_rating(" +
+											 std::to_string(rating) + ", " + std::to_string(delta) +
+											 ", " + (raffa != 0 ? "true" : "false") + ", " +
+											 std::to_string(shape) + ")";
 					double actual_rating = 0;
 					double actual_shape = 0;
-					if (!Evaluate(
-							engine,
-							"select(1, " + call + ")",
-							&actual_rating,
-							&error
-						) ||
-						!Evaluate(
-							engine,
-							"select(2, " + call + ")",
-							&actual_shape,
-							&error
-						)) {
+					if (!Evaluate(engine, "select(1, " + call + ")", &actual_rating, &error) ||
+						!Evaluate(engine, "select(2, " + call + ")", &actual_shape, &error)) {
 						continue;
 					}
 					const std::string case_name = "rating " + call;
 					Check(
 						actual_rating == static_cast<double>(expected.rating),
 						case_name + " value",
-						std::to_string(actual_rating) + " != " +
-							std::to_string(expected.rating)
+						std::to_string(actual_rating) + " != " + std::to_string(expected.rating)
 					);
 					Check(
 						actual_shape == static_cast<double>(expected.shape),
 						case_name + " shape",
-						std::to_string(actual_shape) + " != " +
-							std::to_string(expected.shape)
+						std::to_string(actual_shape) + " != " + std::to_string(expected.shape)
 					);
 				}
 			}
@@ -232,33 +209,30 @@ int main() {
 			Check(
 				NumberIs(
 					engine,
-					"vangers.rules.economy.home_arrival_bonus(" + Integer(shape) +
-						", " + Boolean(has_goods) + ")",
+					"vangers.rules.economy.home_arrival_bonus(" + Integer(shape) + ", " +
+						Boolean(has_goods) + ")",
 					core::HomeArrivalBonus(shape, has_goods)
 				),
-				"home arrival bonus shadow " + Integer(shape) + "/" +
-					Boolean(has_goods)
+				"home arrival bonus shadow " + Integer(shape) + "/" + Boolean(has_goods)
 			);
 			for (bool roll_true : bools) {
 				Check(
 					NumberIs(
 						engine,
-						"vangers.rules.economy.home_arrival_updates_list(" +
-							Integer(shape) + ", " + Boolean(roll_true) + ") and 1 or 0",
+						"vangers.rules.economy.home_arrival_updates_list(" + Integer(shape) + ", " +
+							Boolean(roll_true) + ") and 1 or 0",
 						core::HomeArrivalUpdatesList(shape, roll_true) ? 1 : 0
 					),
-					"home arrival list shadow " + Integer(shape) + "/" +
-						Boolean(roll_true)
+					"home arrival list shadow " + Integer(shape) + "/" + Boolean(roll_true)
 				);
 				Check(
 					NumberIs(
 						engine,
-						"vangers.rules.economy.home_arrival_sells(" +
-							Integer(shape) + ", " + Boolean(roll_true) + ") and 1 or 0",
+						"vangers.rules.economy.home_arrival_sells(" + Integer(shape) + ", " +
+							Boolean(roll_true) + ") and 1 or 0",
 						core::HomeArrivalSellsItem(shape, roll_true) ? 1 : 0
 					),
-					"home arrival sell shadow " + Integer(shape) + "/" +
-						Boolean(roll_true)
+					"home arrival sell shadow " + Integer(shape) + "/" + Boolean(roll_true)
 				);
 			}
 		}
@@ -269,15 +243,11 @@ int main() {
 			Check(
 				NumberIs(
 					engine,
-					"vangers.rules.economy.ranger_home_outcome(" +
-						Boolean(first_zero) + ", " + Boolean(second_zero) + ")",
-					static_cast<int>(core::RangerHomeOutcomeForRolls(
-						first_zero,
-						second_zero
-					))
+					"vangers.rules.economy.ranger_home_outcome(" + Boolean(first_zero) + ", " +
+						Boolean(second_zero) + ")",
+					static_cast<int>(core::RangerHomeOutcomeForRolls(first_zero, second_zero))
 				),
-				"ranger home outcome shadow " + Boolean(first_zero) + "/" +
-					Boolean(second_zero)
+				"ranger home outcome shadow " + Boolean(first_zero) + "/" + Boolean(second_zero)
 			);
 		}
 	}
@@ -307,8 +277,8 @@ int main() {
 	for (int kind = -1; kind <= 5; ++kind) {
 		for (int result = -1; result <= 8; ++result) {
 			const core::GameReward expected = core::GameResultReward(kind, result);
-			const std::string call = "economy_game_reward(" + Integer(kind) + ", " +
-				Integer(result) + ")";
+			const std::string call =
+				"economy_game_reward(" + Integer(kind) + ", " + Integer(result) + ")";
 			if (!engine.LoadString(call, "game reward", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -324,9 +294,8 @@ int main() {
 			Check(
 				actual_rating == expected.rating && actual_credits == expected.credits,
 				"game reward shadow " + call,
-				std::to_string(actual_rating) + "/" + std::to_string(actual_credits) +
-					" != " + std::to_string(expected.rating) + "/" +
-					std::to_string(expected.credits)
+				std::to_string(actual_rating) + "/" + std::to_string(actual_credits) + " != " +
+					std::to_string(expected.rating) + "/" + std::to_string(expected.credits)
 			);
 		}
 	}
@@ -401,8 +370,8 @@ int main() {
 				(free_items != 0.0) == expected.free_items &&
 				(move != 0.0) == expected.sell_move_roll &&
 				(treasure != 0.0) == expected.sell_treasure_roll &&
-				(arrest != 0.0) == expected.arrest &&
-				(ranger != 0.0) == expected.ranger_outcome && list_ok == 1.0,
+				(arrest != 0.0) == expected.arrest && (ranger != 0.0) == expected.ranger_outcome &&
+				list_ok == 1.0,
 			"home arrival plan shadow " + call
 		);
 	}
@@ -413,9 +382,9 @@ int main() {
 				for (int previous : {-1, 0, 3}) {
 					const core::SneakLoss expected =
 						core::ApplySneakLoss(sneak, lost, current, previous);
-					const std::string call = "econ_sneak(" + std::to_string(sneak) +
-						", " + std::to_string(lost) + ", " + std::to_string(current) +
-						", " + std::to_string(previous) + ")";
+					const std::string call = "econ_sneak(" + std::to_string(sneak) + ", " +
+											 std::to_string(lost) + ", " + std::to_string(current) +
+											 ", " + std::to_string(previous) + ")";
 					if (!engine.LoadString(call, "econ sneak", &error)) {
 						continue;
 					}
@@ -470,10 +439,9 @@ int main() {
 			if (i != 0) {
 				table += ",";
 			}
-			table += "{constructor=" +
-				std::string(candidates[i].constructor ? "true" : "false") +
-				",price=" + std::to_string(candidates[i].price) + ",matches=" +
-				std::string(candidates[i].matches ? "true" : "false") + "}";
+			table += "{constructor=" + std::string(candidates[i].constructor ? "true" : "false") +
+					 ",price=" + std::to_string(candidates[i].price) +
+					 ",matches=" + std::string(candidates[i].matches ? "true" : "false") + "}";
 		}
 		table += "}";
 		const int expected = core::SelectStatusMechForSale(
@@ -497,20 +465,15 @@ int main() {
 			for (int bunch = 0; bunch < 2; ++bunch) {
 				for (int ranger = 0; ranger < 2; ++ranger) {
 					for (int color : {-1, 0, 5}) {
-						const core::EscaveDeparturePlan expected =
-							core::PlanEscaveDeparture(
-								locked != 0,
-								world != 0,
-								bunch != 0,
-								ranger != 0,
-								color
-							);
+						const core::EscaveDeparturePlan expected = core::PlanEscaveDeparture(
+							locked != 0, world != 0, bunch != 0, ranger != 0, color
+						);
 						const std::string call = "econ_departure(" +
-							std::string(locked ? "true" : "false") + ", " +
-							std::string(world ? "true" : "false") + ", " +
-							std::string(bunch ? "true" : "false") + ", " +
-							std::string(ranger ? "true" : "false") + ", " +
-							std::to_string(color) + ")";
+												 std::string(locked ? "true" : "false") + ", " +
+												 std::string(world ? "true" : "false") + ", " +
+												 std::string(bunch ? "true" : "false") + ", " +
+												 std::string(ranger ? "true" : "false") + ", " +
+												 std::to_string(color) + ")";
 						if (!engine.LoadString(call, "econ departure", &error)) {
 							continue;
 						}

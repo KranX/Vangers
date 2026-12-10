@@ -24,9 +24,9 @@
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
 
+#include "../settings/text_encoding.h"
 #include "../sound/hsound.h"
 #include "layout.h"
-#include "../settings/text_encoding.h"
 #ifdef VANGERS_SCRIPTING
 #	include <string>
 #	include <vector>
@@ -35,22 +35,38 @@
 #endif
 
 // The named action values must stay in lockstep with the legacy runtime enum.
-static_assert(static_cast<int>(ActIntAction::put_item) == ACI_PUT_ITEM,
-	"item action numbering changed");
-static_assert(static_cast<int>(ActIntAction::drop_confirm) == ACI_DROP_CONFIRM,
-	"item action numbering changed");
-static_assert(static_cast<int>(ActIntAction::change_mode) == EV_CHANGE_MODE,
-	"interface action numbering changed");
-static_assert(static_cast<int>(ActIntAction::show_text) == ACI_SHOW_TEXT,
-	"text action numbering changed");
-static_assert(static_cast<int>(ActIntAction::hide_text) == ACI_HIDE_TEXT,
-	"text action numbering changed");
-static_assert(static_cast<int>(ActIntAction::enter_text_mode) == EV_ENTER_TEXT_MODE,
-	"text action numbering changed");
-static_assert(static_cast<int>(ActIntAction::leave_text_mode) == EV_LEAVE_TEXT_MODE,
-	"text action numbering changed");
-static_assert(static_cast<int>(ActIntAction::init_avi_object) == EV_INIT_AVI_OBJECT,
-	"interface action numbering changed");
+static_assert(
+	static_cast<int>(ActIntAction::put_item) == ACI_PUT_ITEM,
+	"item action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::drop_confirm) == ACI_DROP_CONFIRM,
+	"item action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::change_mode) == EV_CHANGE_MODE,
+	"interface action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::show_text) == ACI_SHOW_TEXT,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::hide_text) == ACI_HIDE_TEXT,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::enter_text_mode) == EV_ENTER_TEXT_MODE,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::leave_text_mode) == EV_LEAVE_TEXT_MODE,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::init_avi_object) == EV_INIT_AVI_OBJECT,
+	"interface action numbering changed"
+);
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
@@ -531,9 +547,8 @@ static void set_inventory_item_info(
 		data.load = vangers::settings::cp866_to_utf8(aciGetItemLoad(value_item, load_mode));
 	data.has_price = with_price && value_item != nullptr && !uvsCurrentWorldUnable;
 	if (data.has_price) {
-		uvsActInt *value = value_item->uvsDataPtr != nullptr
-			? (uvsActInt *)value_item->uvsDataPtr
-			: nullptr;
+		uvsActInt *value =
+			value_item->uvsDataPtr != nullptr ? (uvsActInt *)value_item->uvsDataPtr : nullptr;
 		data.price_defined = value != nullptr;
 		if (value != nullptr)
 			data.price = value->sell_price;
@@ -550,9 +565,7 @@ static void set_inventory_item_info(
 		return;
 	}
 #endif
-	panel->add_item(
-		name_item->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]
-	);
+	panel->add_item(name_item->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
 	panel->add_items(name_item->numComments, name_item->comments);
 	if (with_load && name_item->pTemplate != nullptr && value_item != nullptr)
 		panel->add_item(aciGetItemLoad(value_item, load_mode));
@@ -5682,7 +5695,6 @@ void dispatch_actint_action(actIntDispatcher *dispatcher, actEvent *event) {
 
 } // namespace
 
-
 void actIntDispatcher::EventQuant(void) {
 	actEvent *p;
 	calc_load();
@@ -6731,8 +6743,7 @@ void actIntDispatcher::set_move_item(int index, int sflag) {
 	}
 	if (iP) {
 		set_inventory_item_info(
-			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0,
-			(flags & AS_ISCREEN) != 0
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0, (flags & AS_ISCREEN) != 0
 		);
 	}
 	flags |= AS_INV_MOVE_ITEM;
@@ -6805,8 +6816,7 @@ void actIntDispatcher::change_items(int x, int y, int sflag) {
 
 	if (iP) {
 		set_inventory_item_info(
-			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0,
-			(flags & AS_ISCREEN) != 0
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0, (flags & AS_ISCREEN) != 0
 		);
 	}
 

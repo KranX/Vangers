@@ -227,10 +227,8 @@ bool ResumeFromState(
 	return true;
 }
 
-std::size_t FirstMismatch(
-	const std::vector<std::uint64_t> &left,
-	const std::vector<std::uint64_t> &right
-) {
+std::size_t
+FirstMismatch(const std::vector<std::uint64_t> &left, const std::vector<std::uint64_t> &right) {
 	const std::size_t count = std::min(left.size(), right.size());
 	for (std::size_t index = 0; index < count; ++index) {
 		if (left[index] != right[index]) {
@@ -247,20 +245,12 @@ int main() {
 
 	NetRun reference;
 	std::string error;
-	Check(
-		RunTicks(&reference, 1, 12, 0, 6, &error),
-		"reference desync run",
-		error
-	);
+	Check(RunTicks(&reference, 1, 12, 0, 6, &error), "reference desync run", error);
 	Check(reference.hashes.size() == 12, "reference tick count");
 
 	NetRun divergent;
 	error.clear();
-	Check(
-		RunTicks(&divergent, 1, 12, 6, 0, &error),
-		"divergent desync run",
-		error
-	);
+	Check(RunTicks(&divergent, 1, 12, 6, 0, &error), "divergent desync run", error);
 	Check(
 		FirstMismatch(reference.hashes, divergent.hashes) == 6,
 		"desync is detected on the first divergent tick",
@@ -270,19 +260,11 @@ int main() {
 	NetRun resumed;
 	error.clear();
 	Check(
-		ResumeFromState(&resumed, reference, 7, 12, &error),
-		"resume from reference state",
-		error
+		ResumeFromState(&resumed, reference, 7, 12, &error), "resume from reference state", error
 	);
 	Check(resumed.hashes.size() == 6, "resumed tick count");
-	std::vector<std::uint64_t> reference_tail(
-		reference.hashes.begin() + 6,
-		reference.hashes.end()
-	);
-	Check(
-		resumed.hashes == reference_tail,
-		"restored peer reconverges without a desync"
-	);
+	std::vector<std::uint64_t> reference_tail(reference.hashes.begin() + 6, reference.hashes.end());
+	Check(resumed.hashes == reference_tail, "restored peer reconverges without a desync");
 
 	Check(!reference.state_at_six.empty(), "reference state is saved");
 

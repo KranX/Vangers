@@ -20,11 +20,8 @@ BulletImpactPlan WaterOrDust(const BulletImpactContext &context, bool timed) {
 
 } // namespace
 
-BulletImpactPlan PlanBulletImpact(
-	BulletEvent event,
-	BulletShowType show,
-	const BulletImpactContext &context
-) {
+BulletImpactPlan
+PlanBulletImpact(BulletEvent event, BulletShowType show, const BulletImpactContext &context) {
 	BulletImpactPlan plan;
 	switch (event) {
 	case BulletEvent::MapDestroy:
@@ -97,11 +94,7 @@ JumpBallImpactPlan PlanJumpBallImpact(bool control_mode) {
 	return plan;
 }
 
-BulletImpulsePlan PlanBulletImpulse(
-	bool impulse_mode,
-	bool crater_show,
-	int power
-) {
+BulletImpulsePlan PlanBulletImpulse(bool impulse_mode, bool crater_show, int power) {
 	BulletImpulsePlan plan;
 	if (!impulse_mode) {
 		return plan;
@@ -118,11 +111,7 @@ BulletImpulsePlan PlanBulletImpulse(
 	return plan;
 }
 
-JumpBallQuantPlan PlanJumpBallQuant(
-	bool visible,
-	int power,
-	int delta_power
-) {
+JumpBallQuantPlan PlanJumpBallQuant(bool visible, int power, int delta_power) {
 	JumpBallQuantPlan plan;
 	plan.power = power;
 	if (plan.power > delta_power) {

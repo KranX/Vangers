@@ -236,7 +236,8 @@ end)
 		if (tick == 10 || tick == 40) {
 			const std::string expected = HashToHex(session.StateHash());
 			if (!session.Engine().LoadString(
-					"assert(vangers.game.state_hash() == '" + expected + "', 'state hash mismatch')",
+					"assert(vangers.game.state_hash() == '" + expected +
+						"', 'state hash mismatch')",
 					"live state hash",
 					&error
 				)) {
@@ -293,8 +294,8 @@ int main() {
 		"live replay command counts are identical"
 	);
 	Check(
-		first.adds > 0 && first.removes > 0 && first.moves > 0 &&
-			first.energy_sets > 0 && first.oxygen_sets > 0,
+		first.adds > 0 && first.removes > 0 && first.moves > 0 && first.energy_sets > 0 &&
+			first.oxygen_sets > 0,
 		"live replay exercised commands"
 	);
 

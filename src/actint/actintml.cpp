@@ -464,11 +464,11 @@ void aciML_Dispatcher::event_quant(void) {
 			break;
 		case AML_EXIT:
 			flags |= AML_PAUSE;
-#ifdef VANGERS_SCRIPTING
+#	ifdef VANGERS_SCRIPTING
 			if (aciDialogTestSuppressMlExit) {
 				break;
 			}
-#endif
+#	endif
 			aciExitShop();
 			break;
 		case AML_DISABLE_ML:

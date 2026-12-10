@@ -85,8 +85,7 @@ int main() {
 	Check(!test_files.empty(), "Lua test files exist");
 
 	for (const std::filesystem::path &path : test_files) {
-		const std::string relative =
-			"tests/" + path.filename().generic_string();
+		const std::string relative = "tests/" + path.filename().generic_string();
 		Check(host.Load(relative, &error), "load " + relative, error);
 	}
 

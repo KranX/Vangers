@@ -21,9 +21,7 @@ bool ReadU32(std::string_view data, std::size_t *offset, std::uint32_t *value) {
 	}
 	std::uint32_t result = 0;
 	for (int i = 0; i < 4; ++i) {
-		result |= static_cast<std::uint32_t>(
-					  static_cast<unsigned char>(data[*offset + i])
-				  )
+		result |= static_cast<std::uint32_t>(static_cast<unsigned char>(data[*offset + i]))
 				  << (8 * i);
 	}
 	*offset += 4;

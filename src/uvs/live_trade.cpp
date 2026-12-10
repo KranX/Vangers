@@ -279,7 +279,7 @@ bool RestockItems(
 	uvsActInt *source = nullptr;
 	int stock = 0;
 	for (uvsActInt *entry = shop_items; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+		entry = static_cast<uvsActInt *>(entry->next)) {
 		if (ActInt_to_Item(entry->type) == item_type) {
 			if (source == nullptr) {
 				source = entry;
@@ -353,7 +353,7 @@ bool CreateShopItems(
 
 	int stock = 0;
 	for (uvsActInt *entry = shop_items; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+		entry = static_cast<uvsActInt *>(entry->next)) {
 		if (ActInt_to_Item(entry->type) == item_type) {
 			++stock;
 		}
@@ -408,7 +408,7 @@ bool RestockMechs(
 	uvsActInt *source = nullptr;
 	int stock = 0;
 	for (uvsActInt *entry = shop_mechs; entry != nullptr;
-		 entry = static_cast<uvsActInt *>(entry->next)) {
+		entry = static_cast<uvsActInt *>(entry->next)) {
 		if (entry->type == mech_type) {
 			if (source == nullptr) {
 				source = entry;

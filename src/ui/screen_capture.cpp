@@ -21,12 +21,10 @@ bool SaveScreenBmp(const std::string &path, std::string *error) {
 	// previous frame (or black), which makes golden images useless.
 	constexpr int width = 800;
 	constexpr int height = 600;
-	SDL_Surface *surface =
-		SDL_CreateSurface(width, height, SDL_PIXELFORMAT_XRGB8888);
+	SDL_Surface *surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_XRGB8888);
 	if (surface == nullptr) {
 		if (error != nullptr) {
-			*error = std::string("cannot create screenshot surface: ") +
-				SDL_GetError();
+			*error = std::string("cannot create screenshot surface: ") + SDL_GetError();
 		}
 		return false;
 	}
@@ -43,18 +41,16 @@ bool SaveScreenBmp(const std::string &path, std::string *error) {
 			const unsigned char r = palette[index * 3] << 2;
 			const unsigned char g = palette[index * 3 + 1] << 2;
 			const unsigned char b = palette[index * 3 + 2] << 2;
-			pixels[y * pitch + x] =
-				(static_cast<std::uint32_t>(r) << 16) |
-				(static_cast<std::uint32_t>(g) << 8) |
-				static_cast<std::uint32_t>(b);
+			pixels[y * pitch + x] = (static_cast<std::uint32_t>(r) << 16) |
+									(static_cast<std::uint32_t>(g) << 8) |
+									static_cast<std::uint32_t>(b);
 		}
 	}
 	const bool saved = SDL_SaveBMP(surface, path.c_str());
 	SDL_DestroySurface(surface);
 	if (!saved) {
 		if (error != nullptr) {
-			*error = std::string("cannot save screenshot '") + path + "': " +
-				SDL_GetError();
+			*error = std::string("cannot save screenshot '") + path + "': " + SDL_GetError();
 		}
 		return false;
 	}
@@ -77,10 +73,7 @@ bool SaveScreenIndexed(const std::string &path, std::string *error) {
 	constexpr int width = 800;
 	constexpr int height = 600;
 	for (int y = 0; y < height; ++y) {
-		stream.write(
-			reinterpret_cast<const char *>(XGR_GetVideoLine(y)),
-			width
-		);
+		stream.write(reinterpret_cast<const char *>(XGR_GetVideoLine(y)), width);
 	}
 	if (!stream) {
 		if (error != nullptr) {

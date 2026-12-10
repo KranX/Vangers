@@ -155,8 +155,7 @@ const char *key_name(int code) {
 	}
 }
 
-template <typename T>
-T *next_item(T *item) {
+template<typename T> T *next_item(T *item) {
 	return static_cast<T *>(item->next);
 }
 
@@ -172,14 +171,14 @@ struct EffectiveGeometry {
 
 aciScreenResource *find_resource(aciScreen *screen, int id) {
 	for (auto *resource = static_cast<aciScreenResource *>(screen->resources->fPtr);
-		 resource != nullptr;
-		 resource = next_item(resource)) {
+		resource != nullptr;
+		resource = next_item(resource)) {
 		if (resource->ID == id)
 			return resource;
 	}
 	for (auto *resource = static_cast<aciScreenResource *>(acsScrD->resources->fPtr);
-		 resource != nullptr;
-		 resource = next_item(resource)) {
+		resource != nullptr;
+		resource = next_item(resource)) {
 		if (resource->ID == id)
 			return resource;
 	}
@@ -199,10 +198,10 @@ EffectiveGeometry resolve_geometry(aciScreen *screen, aciScreenObject *object) {
 	result.frame = object->curFrame;
 
 	for (auto *event = static_cast<aciScreenEvent *>(object->events->fPtr); event != nullptr;
-		 event = next_item(event)) {
+		event = next_item(event)) {
 		bool startup = false;
 		for (auto *key = static_cast<aciScreenKey *>(event->keyObj->codes->fPtr); key != nullptr;
-			 key = next_item(key)) {
+			key = next_item(key)) {
 			if (key->code == ACS_STARTUP_KEY) {
 				startup = true;
 				break;
@@ -210,10 +209,9 @@ EffectiveGeometry resolve_geometry(aciScreen *screen, aciScreenObject *object) {
 		}
 		if (!startup)
 			continue;
-		for (auto *command =
-				 static_cast<aciScreenEventCommand *>(event->commSeq->fPtr);
-			 command != nullptr;
-			 command = next_item(command)) {
+		for (auto *command = static_cast<aciScreenEventCommand *>(event->commSeq->fPtr);
+			command != nullptr;
+			command = next_item(command)) {
 			if (command->code != ACS_SET_RESOURCE || command->data[0] != object->ID)
 				continue;
 			aciScreenResource *resource = find_resource(screen, command->data[1]);
@@ -263,7 +261,7 @@ void write_events(std::ostringstream &out, XList *events, int indent) {
 	out << "[";
 	bool first_event = true;
 	for (auto *event = static_cast<aciScreenEvent *>(events->fPtr); event != nullptr;
-		 event = next_item(event)) {
+		event = next_item(event)) {
 		if (!first_event)
 			out << ",";
 		first_event = false;
@@ -272,7 +270,7 @@ void write_events(std::ostringstream &out, XList *events, int indent) {
 		out << pad2 << "  \"keys\": [";
 		bool first_key = true;
 		for (auto *key = static_cast<aciScreenKey *>(event->keyObj->codes->fPtr); key != nullptr;
-			 key = next_item(key)) {
+			key = next_item(key)) {
 			if (!first_key)
 				out << ", ";
 			first_key = false;
@@ -284,8 +282,8 @@ void write_events(std::ostringstream &out, XList *events, int indent) {
 		out << pad2 << "  \"commands\": [";
 		bool first_command = true;
 		for (auto *command = static_cast<aciScreenEventCommand *>(event->commSeq->fPtr);
-			 command != nullptr;
-			 command = next_item(command)) {
+			command != nullptr;
+			command = next_item(command)) {
 			if (!first_command)
 				out << ",";
 			first_command = false;
@@ -315,7 +313,7 @@ void write_resources(std::ostringstream &out, XList *resources, int indent) {
 	out << "[";
 	bool first = true;
 	for (auto *resource = static_cast<aciScreenResource *>(resources->fPtr); resource != nullptr;
-		 resource = next_item(resource)) {
+		resource = next_item(resource)) {
 		if (!first)
 			out << ",";
 		first = false;
@@ -344,13 +342,13 @@ void write_sequences(std::ostringstream &out, XList *sequences, int indent) {
 	out << "[";
 	bool first = true;
 	for (auto *sequence = static_cast<aciScreenFrameSequence *>(sequences->fPtr);
-		 sequence != nullptr;
-		 sequence = next_item(sequence)) {
+		sequence != nullptr;
+		sequence = next_item(sequence)) {
 		if (!first)
 			out << ",";
 		first = false;
-		out << "\n" << pad2 << "{\"id\": " << sequence->ID
-			<< ", \"resource\": " << sequence->ResourceID
+		out << "\n"
+			<< pad2 << "{\"id\": " << sequence->ID << ", \"resource\": " << sequence->ResourceID
 			<< ", \"start\": " << sequence->StartFrame << ", \"end\": " << sequence->EndFrame
 			<< ", \"delta\": " << sequence->FrameDelta << "}";
 	}
@@ -365,7 +363,7 @@ void write_objects(std::ostringstream &out, aciScreen *screen, int indent) {
 	out << "[";
 	bool first = true;
 	for (auto *object = static_cast<aciScreenObject *>(screen->objList->fPtr); object != nullptr;
-		 object = next_item(object)) {
+		object = next_item(object)) {
 		if (!first)
 			out << ",";
 		first = false;
@@ -379,28 +377,29 @@ void write_objects(std::ostringstream &out, aciScreen *screen, int indent) {
 			<< ", \"w\": " << geometry.w << ", \"h\": " << geometry.h << ",\n";
 		out << pad2 << "  \"declared\": {\"x\": " << object->PosX << ", \"y\": " << object->PosY
 			<< ", \"w\": " << object->SizeX << ", \"h\": " << object->SizeY << "},\n";
-		out << pad2 << "  \"flags\": " << object->flags << ", \"resource\": "
-			<< geometry.resource << ", \"frame\": " << geometry.frame << ",\n";
+		out << pad2 << "  \"flags\": " << object->flags << ", \"resource\": " << geometry.resource
+			<< ", \"frame\": " << geometry.frame << ",\n";
 
 		if (object->type == ACS_INPUT_FIELD_OBJ) {
 			const auto *field = static_cast<const aciScreenInputField *>(object);
 			out << pad2 << "  \"input\": {";
-			out << "\"font\": " << field->font << ", \"iscreen_font\": "
-				<< (field->flags & ACS_ISCREEN_FONT ? "true" : "false")
-				<< ", \"string_len\": " << field->MaxStrLen << ", \"space\": "
-				<< field->Space << ", \"align\": \""
-				<< ((field->flags & ACS_ALIGN_CENTER) != 0 ? "center" : "left") << "\", "
+			out << "\"font\": " << field->font
+				<< ", \"iscreen_font\": " << (field->flags & ACS_ISCREEN_FONT ? "true" : "false")
+				<< ", \"string_len\": " << field->MaxStrLen << ", \"space\": " << field->Space
+				<< ", \"align\": \"" << ((field->flags & ACS_ALIGN_CENTER) != 0 ? "center" : "left")
+				<< "\", "
 				<< "\"colors\": [" << field->Color0 << ", " << field->Color1 << ", "
 				<< field->Color2 << "], \"string\": " << json_string(field->string) << "},\n";
 		} else if (object->type == ACS_SCROLLER_OBJ) {
 			const auto *scroller = static_cast<const aciScreenScroller *>(object);
 			out << pad2 << "  \"scroller\": {";
-			out << "\"max_value\": " << scroller->MaxValue << ", \"colors\": ["
-				<< scroller->Color << ", " << scroller->BackColor << "], \"resource\": "
-				<< scroller->ScrResID << ", \"secondary_resource\": " << scroller->sResID
-				<< ", \"active_w\": " << scroller->ActiveSX << ", \"active_h\": "
-				<< scroller->ActiveSY << ", \"background\": "
-				<< (scroller->flags & ACS_BACK_RES ? "true" : "false") << "},\n";
+			out << "\"max_value\": " << scroller->MaxValue << ", \"colors\": [" << scroller->Color
+				<< ", " << scroller->BackColor << "], \"resource\": " << scroller->ScrResID
+				<< ", \"secondary_resource\": " << scroller->sResID
+				<< ", \"active_w\": " << scroller->ActiveSX
+				<< ", \"active_h\": " << scroller->ActiveSY
+				<< ", \"background\": " << (scroller->flags & ACS_BACK_RES ? "true" : "false")
+				<< "},\n";
 		}
 
 		out << pad2 << "  \"sequences\": ";
@@ -450,7 +449,7 @@ bool emit_acs_ir(const char *source, const char *output) {
 	json << "  \"screens\": [";
 	bool first = true;
 	for (auto *screen = static_cast<aciScreen *>(acsScrD->scrList->fPtr); screen != nullptr;
-		 screen = next_item(screen)) {
+		screen = next_item(screen)) {
 		if (!first)
 			json << ",";
 		first = false;

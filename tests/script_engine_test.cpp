@@ -367,11 +367,7 @@ int main() {
 	double legacy_stream_low = 0;
 	double legacy_zero_state = 1;
 	double legacy_zero_draw = 1;
-	Check(
-		engine.EvaluateNumber("script_legacy_high", &legacy_high, &error),
-		"legacy high",
-		error
-	);
+	Check(engine.EvaluateNumber("script_legacy_high", &legacy_high, &error), "legacy high", error);
 	Check(engine.EvaluateNumber("script_legacy_low", &legacy_low, &error), "legacy low", error);
 	Check(engine.EvaluateNumber("script_legacy_word", &legacy_word, &error), "legacy word", error);
 	Check(
@@ -477,9 +473,7 @@ int main() {
 	const std::uint32_t expected_price_low = vangers::core::LegacyRandom(price_state, 2);
 	const std::uint32_t expected_stock = vangers::core::LegacyRandom(stock_state, 5);
 	const std::uint32_t expected_stock_two = vangers::core::LegacyRandom(stock_state, 3);
-	Check(
-		NearlyEqual(interleave_price_high, expected_price_high), "interleave price high match"
-	);
+	Check(NearlyEqual(interleave_price_high, expected_price_high), "interleave price high match");
 	Check(NearlyEqual(interleave_price_low, expected_price_low), "interleave price low match");
 	Check(NearlyEqual(interleave_stock, expected_stock), "interleave stock match");
 	Check(NearlyEqual(interleave_stock_two, expected_stock_two), "interleave stock two match");
@@ -510,9 +504,7 @@ int main() {
 		error
 	);
 	Check(
-		engine.EvaluateNumber(
-			"vangers.rng.legacy_get_state('shop.price')", &legacy_before, &error
-		),
+		engine.EvaluateNumber("vangers.rng.legacy_get_state('shop.price')", &legacy_before, &error),
 		"legacy state before rng save",
 		error
 	);
@@ -523,9 +515,7 @@ int main() {
 	double modern_after = 0;
 	double legacy_after = 0;
 	Check(
-		rng_restored.EvaluateNumber(
-			"vangers.rng.get_state('script')", &modern_after, &error
-		),
+		rng_restored.EvaluateNumber("vangers.rng.get_state('script')", &modern_after, &error),
 		"modern state after rng load",
 		error
 	);
@@ -569,9 +559,7 @@ int main() {
 	Check(NearlyEqual(next_before, next_after), "legacy rng sequence continues");
 
 	error.clear();
-	Check(
-		!rng_restored.LoadRandomStreams("not rng state", &error), "malformed rng state fails"
-	);
+	Check(!rng_restored.LoadRandomStreams("not rng state", &error), "malformed rng state fails");
 	Check(!error.empty(), "malformed rng state error", error);
 	rng_restored.Shutdown();
 

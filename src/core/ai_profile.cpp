@@ -8,11 +8,7 @@ namespace vangers::core {
 
 namespace {
 
-AiProfile MakeProfile(
-	AiAction action,
-	AiItem first_item,
-	std::initializer_list<AiFactor> factors
-) {
+AiProfile MakeProfile(AiAction action, AiItem first_item, std::initializer_list<AiFactor> factors) {
 	AiProfile profile;
 	profile.action = action;
 	profile.first_item = first_item;

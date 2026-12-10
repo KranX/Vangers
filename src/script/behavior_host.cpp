@@ -127,10 +127,7 @@ bool BehaviorHost::Register(
 	return true;
 }
 
-std::size_t BehaviorHost::RegisterFromRegistry(
-	const TypeRegistry &registry,
-	std::string *error
-) {
+std::size_t BehaviorHost::RegisterFromRegistry(const TypeRegistry &registry, std::string *error) {
 	if (!registry.IsSealed()) {
 		if (error != nullptr) {
 			*error = "type registry must be sealed before behavior registration";
@@ -153,12 +150,7 @@ std::size_t BehaviorHost::RegisterFromRegistry(
 				continue;
 			}
 			std::string register_error;
-			if (Register(
-					record.name,
-					record.behavior,
-					&register_error,
-					record.category
-				)) {
+			if (Register(record.name, record.behavior, &register_error, record.category)) {
 				++registered;
 			} else if (first_error.empty()) {
 				first_error = register_error;

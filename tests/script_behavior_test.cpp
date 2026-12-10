@@ -36,11 +36,7 @@ int main() {
 	BehaviorHost behaviors(engine, host);
 
 	Check(
-		behaviors.Register(
-			"example:object/beacon",
-			"behaviors/test_behavior",
-			&error
-		),
+		behaviors.Register("example:object/beacon", "behaviors/test_behavior", &error),
 		"register behavior",
 		error
 	);
@@ -49,11 +45,7 @@ int main() {
 
 	error.clear();
 	Check(
-		!behaviors.Register(
-			"example:object/beacon",
-			"behaviors/test_behavior",
-			&error
-		),
+		!behaviors.Register("example:object/beacon", "behaviors/test_behavior", &error),
 		"duplicate behavior is rejected"
 	);
 	Check(!error.empty(), "duplicate behavior error");
@@ -125,11 +117,7 @@ int main() {
 	Check(!error.empty(), "unknown behavior error");
 
 	Check(
-		behaviors.Register(
-			"example:object/error",
-			"behaviors/error_behavior",
-			&error
-		),
+		behaviors.Register("example:object/error", "behaviors/error_behavior", &error),
 		"register error behavior",
 		error
 	);
@@ -137,21 +125,13 @@ int main() {
 	error_context.type = "example:object/error";
 	error.clear();
 	Check(!behaviors.Spawn(error_context, &error), "behavior error is reported");
-	Check(
-		error.find("behavior boom") != std::string::npos,
-		"behavior error message",
-		error
-	);
+	Check(error.find("behavior boom") != std::string::npos, "behavior error message", error);
 
 	// Other behaviors still run after an isolated Lua error.
 	Check(behaviors.Tick(context, &error), "valid behavior after error", error);
 
 	Check(
-		behaviors.Register(
-			"example:object/loop",
-			"behaviors/loop_tick",
-			&error
-		),
+		behaviors.Register("example:object/loop", "behaviors/loop_tick", &error),
 		"register loop behavior",
 		error
 	);
@@ -178,8 +158,7 @@ int main() {
 	);
 	error.clear();
 	Check(
-		!engine.CallDecision("loop_decision", {}, nullptr, &error),
-		"runaway decision is stopped"
+		!engine.CallDecision("loop_decision", {}, nullptr, &error), "runaway decision is stopped"
 	);
 	Check(
 		error.find("instruction budget") != std::string::npos,
@@ -199,10 +178,7 @@ int main() {
 
 	Check(
 		behaviors.Register(
-			"example:device/tool",
-			"behaviors/device_behavior",
-			&error,
-			TypeCategory::Device
+			"example:device/tool", "behaviors/device_behavior", &error, TypeCategory::Device
 		),
 		"register device behavior",
 		error
@@ -325,20 +301,14 @@ int main() {
 	ScriptEngine timed(timed_limits);
 	Check(timed.Initialize(&error), "initialize timed engine", error);
 	Check(
-		timed.LoadString(
-			"function spin() while true do end end",
-			"timed spin function",
-			&error
-		),
+		timed.LoadString("function spin() while true do end end", "timed spin function", &error),
 		"load timed spin function",
 		error
 	);
 	error.clear();
 	Check(!timed.CallDecision("spin", {}, nullptr, &error), "wall-clock spin is stopped");
 	Check(
-		error.find("wall-clock") != std::string::npos,
-		"wall-clock spin reports the budget",
-		error
+		error.find("wall-clock") != std::string::npos, "wall-clock spin reports the budget", error
 	);
 	timed.Shutdown();
 

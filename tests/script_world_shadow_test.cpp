@@ -79,8 +79,8 @@ int main() {
 	for (unsigned int linkage : linkages) {
 		for (int index = -1; index <= 9; ++index) {
 			const int expected = core::WorldRouteHop(linkage, index);
-			const std::string call = "world_hop(" + std::to_string(linkage) + ", " +
-				std::to_string(index) + ")";
+			const std::string call =
+				"world_hop(" + std::to_string(linkage) + ", " + std::to_string(index) + ")";
 			if (!engine.LoadString(call, "world hop", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -89,10 +89,7 @@ int main() {
 			if (!Eval(engine, "world_hop_value", &actual, &error)) {
 				continue;
 			}
-			Check(
-				actual == static_cast<double>(expected),
-				"world route hop shadow " + call
-			);
+			Check(actual == static_cast<double>(expected), "world route hop shadow " + call);
 		}
 	}
 
@@ -101,13 +98,8 @@ int main() {
 			for (bool caught : {false, true}) {
 				for (int killers = 0; killers <= 3; ++killers) {
 					for (bool roll_zero : {false, true}) {
-						const core::CirtChaseOutcome expected = core::DecideCirtChase(
-							harvest,
-							dolly_world,
-							caught,
-							killers,
-							roll_zero
-						);
+						const core::CirtChaseOutcome expected =
+							core::DecideCirtChase(harvest, dolly_world, caught, killers, roll_zero);
 						const char *expected_name = "blocked";
 						if (expected == core::CirtChaseOutcome::Chase) {
 							expected_name = "chase";
@@ -116,12 +108,11 @@ int main() {
 						} else if (expected == core::CirtChaseOutcome::Retreat) {
 							expected_name = "retreat";
 						}
-						const std::string call = "world_cirt(" +
-							std::string(harvest ? "true" : "false") + ", " +
-							std::to_string(dolly_world) + ", " +
-							(caught ? "true" : "false") + ", " +
-							std::to_string(killers) + ", " +
-							(roll_zero ? "true" : "false") + ")";
+						const std::string call =
+							"world_cirt(" + std::string(harvest ? "true" : "false") + ", " +
+							std::to_string(dolly_world) + ", " + (caught ? "true" : "false") +
+							", " + std::to_string(killers) + ", " + (roll_zero ? "true" : "false") +
+							")";
 						if (!engine.LoadString(call, "world cirt", &error)) {
 							Check(false, "call " + call, error);
 							continue;
@@ -146,17 +137,15 @@ int main() {
 	for (int wait = -2; wait <= 8; ++wait) {
 		for (bool roll5 : {false, true}) {
 			for (bool roll3 : {false, true}) {
-				const int expected = core::AdvancePassengerWait(
-					wait,
-					[&](int sides) {
-						if (sides == 5) {
-							return roll5 ? 0 : 1;
-						}
-						return roll3 ? 0 : 1;
+				const int expected = core::AdvancePassengerWait(wait, [&](int sides) {
+					if (sides == 5) {
+						return roll5 ? 0 : 1;
 					}
-				);
+					return roll3 ? 0 : 1;
+				});
 				const std::string call = "world_wait(" + std::to_string(wait) + ", " +
-					(roll5 ? "true" : "false") + ", " + (roll3 ? "true" : "false") + ")";
+										 (roll5 ? "true" : "false") + ", " +
+										 (roll3 ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "world wait", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -179,7 +168,8 @@ int main() {
 			for (int half : {0, 2, 5}) {
 				const bool expected = core::MechUsableForQuest(mech_type, counter, half);
 				const std::string call = "world_mech(" + std::to_string(mech_type) + ", " +
-					std::to_string(counter) + ", " + std::to_string(half) + ")";
+										 std::to_string(counter) + ", " + std::to_string(half) +
+										 ")";
 				if (!engine.LoadString(call, "world mech", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -196,11 +186,10 @@ int main() {
 	for (int world_index = -1; world_index <= 3; ++world_index) {
 		for (int param : {-1, 0, 1, 2, 3}) {
 			for (int in_wait : {0, 2}) {
-				const bool expected =
-					core::ShouldReleaseBoorawchick(world_index, param, in_wait);
-				const std::string call = "world_boorawchick(" +
-					std::to_string(world_index) + ", " + std::to_string(param) + ", " +
-					std::to_string(in_wait) + ")";
+				const bool expected = core::ShouldReleaseBoorawchick(world_index, param, in_wait);
+				const std::string call = "world_boorawchick(" + std::to_string(world_index) + ", " +
+										 std::to_string(param) + ", " + std::to_string(in_wait) +
+										 ")";
 				if (!engine.LoadString(call, "world boorawchick", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -221,24 +210,16 @@ int main() {
 					for (int first_hop : {0, 1}) {
 						int route[8] = {};
 						const int count = core::PlanWorldRoute(
-							linkage,
-							from_world,
-							to_world,
-							world_count,
-							first_hop,
-							route,
-							8
+							linkage, from_world, to_world, world_count, first_hop, route, 8
 						);
 						unsigned long long code = 0;
 						for (int i = 0; i < count; ++i) {
 							code |= static_cast<unsigned long long>(route[i]) << (4 * i);
 						}
-						const std::string call = "world_route(" +
-							std::to_string(linkage) + ", " +
-							std::to_string(from_world) + ", " +
-							std::to_string(to_world) + ", " +
-							std::to_string(world_count) + ", " +
-							std::to_string(first_hop) + ")";
+						const std::string call =
+							"world_route(" + std::to_string(linkage) + ", " +
+							std::to_string(from_world) + ", " + std::to_string(to_world) + ", " +
+							std::to_string(world_count) + ", " + std::to_string(first_hop) + ")";
 						if (!engine.LoadString(call, "world route", &error)) {
 							Check(false, "call " + call, error);
 							continue;

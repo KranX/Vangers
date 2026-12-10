@@ -51,9 +51,7 @@ std::vector<ActorNeighbor> FindNeighbors(
 	}
 
 	std::sort(
-		result.begin(),
-		result.end(),
-		[](const ActorNeighbor &left, const ActorNeighbor &right) {
+		result.begin(), result.end(), [](const ActorNeighbor &left, const ActorNeighbor &right) {
 			if (left.distance != right.distance) {
 				return left.distance < right.distance;
 			}
@@ -67,12 +65,8 @@ bool KillerEligible(bool bunch_kill_flag, int killer_count, bool sleeping) {
 	return bunch_kill_flag && killer_count < 2 && sleeping;
 }
 
-CaravanCargo ChooseCaravanCargo(
-	bool caravan_mech,
-	bool bunch_unable,
-	bool has_artifact,
-	bool has_part
-) {
+CaravanCargo
+ChooseCaravanCargo(bool caravan_mech, bool bunch_unable, bool has_artifact, bool has_part) {
 	if (!caravan_mech || bunch_unable) {
 		return CaravanCargo::None;
 	}
@@ -151,8 +145,7 @@ int DollyCirtStrength(
 		for (int i = 0; i < count; ++i) {
 			const long long dx = static_cast<long long>(tail_x[i]) - x;
 			const long long dy = static_cast<long long>(tail_y[i]) - y;
-			const int length =
-				static_cast<int>(std::sqrt(static_cast<double>(dx * dx + dy * dy)));
+			const int length = static_cast<int>(std::sqrt(static_cast<double>(dx * dx + dy * dy)));
 			if (length < range) {
 				range = length;
 			}
@@ -231,8 +224,7 @@ CirtContainerScore ScoreCirtContainer(
 	if (best_good >= best_bad && best_good > 0) {
 		score.cool_index = cool_index;
 		score.strength = (param1 >> (cool_index * 3)) & 7;
-		score.good =
-			cool_index == current_dolly_index ? 2 * score.strength : score.strength;
+		score.good = cool_index == current_dolly_index ? 2 * score.strength : score.strength;
 		score.accepted = true;
 		return score;
 	}
@@ -594,11 +586,7 @@ bool Universe::OrderMove(std::uint32_t actor_id, int x, int y, std::string *erro
 	return true;
 }
 
-bool Universe::OrderEnterTown(
-	std::uint32_t actor_id,
-	std::string_view town,
-	std::string *error
-) {
+bool Universe::OrderEnterTown(std::uint32_t actor_id, std::string_view town, std::string *error) {
 	ActorState *actor = FindActor(actor_id);
 	if (actor == nullptr) {
 		return Fail(error, "unknown actor");
@@ -700,10 +688,7 @@ bool Universe::AdvanceOrders(std::string *error) {
 		const std::string next_world = order.route.front();
 		const UniversePassage *passage = FindPassage(actor->world, next_world);
 		if (passage == nullptr) {
-			return Fail(
-				error,
-				"order has no passage from " + actor->world + " to " + next_world
-			);
+			return Fail(error, "order has no passage from " + actor->world + " to " + next_world);
 		}
 		actor->world = next_world;
 		actor->town.clear();

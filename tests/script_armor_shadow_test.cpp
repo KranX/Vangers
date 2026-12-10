@@ -88,8 +88,8 @@ int main() {
 	for (int armor : armors) {
 		for (int maximum : maximums) {
 			const bool expected = core::IsLowArmor(armor, maximum);
-			const std::string call = "armor_low(" + std::to_string(armor) + ", " +
-									 std::to_string(maximum) + ")";
+			const std::string call =
+				"armor_low(" + std::to_string(armor) + ", " + std::to_string(maximum) + ")";
 			if (Call(engine, call, &error)) {
 				double actual = 0;
 				if (Eval(engine, "armor_value", &actual, &error)) {

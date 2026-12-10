@@ -58,7 +58,11 @@ RunResult Run(int seed_offset) {
 	core::Universe universe;
 	std::string error;
 	for (int i = 0; i < kWorldCount; ++i) {
-		Check(universe.AddWorld(core::UniverseWorld{WorldName(i), i + 1, i + 2}, &error), "add world", error);
+		Check(
+			universe.AddWorld(core::UniverseWorld{WorldName(i), i + 1, i + 2}, &error),
+			"add world",
+			error
+		);
 	}
 	for (int i = 0; i < kWorldCount; ++i) {
 		core::UniverseTown town;
@@ -72,12 +76,16 @@ RunResult Run(int seed_offset) {
 	for (int i = 0; i < kWorldCount; ++i) {
 		const int next = (i + 1) % kWorldCount;
 		Check(
-			universe.AddPassage(core::UniversePassage{WorldName(i), WorldName(next), i * 10, i * 20}, &error),
+			universe.AddPassage(
+				core::UniversePassage{WorldName(i), WorldName(next), i * 10, i * 20}, &error
+			),
 			"add passage",
 			error
 		);
 		Check(
-			universe.AddPassage(core::UniversePassage{WorldName(next), WorldName(i), next * 10, next * 20}, &error),
+			universe.AddPassage(
+				core::UniversePassage{WorldName(next), WorldName(i), next * 10, next * 20}, &error
+			),
 			"add reverse passage",
 			error
 		);
@@ -174,9 +182,8 @@ double Percentile(std::vector<double> values, double fraction) {
 		return 0.0;
 	}
 	std::sort(values.begin(), values.end());
-	const std::size_t index = static_cast<std::size_t>(
-		std::ceil(fraction * static_cast<double>(values.size())) - 1.0
-	);
+	const std::size_t index =
+		static_cast<std::size_t>(std::ceil(fraction * static_cast<double>(values.size())) - 1.0);
 	return values[std::min(index, values.size() - 1)];
 }
 
@@ -188,7 +195,10 @@ int main() {
 
 	const auto first = Run(0);
 	const auto second = Run(0);
-	Check(!first.hashes.empty() && first.hashes.size() == static_cast<std::size_t>(kTicks), "first run ticks");
+	Check(
+		!first.hashes.empty() && first.hashes.size() == static_cast<std::size_t>(kTicks),
+		"first run ticks"
+	);
 	Check(first.hashes == second.hashes, "1000-NPC replay hashes are identical");
 	Check(first.final_hash == second.final_hash, "1000-NPC final state hash is identical");
 	Check(first.worlds == second.worlds, "1000-NPC final worlds are identical");

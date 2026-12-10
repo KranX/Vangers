@@ -41,8 +41,8 @@ bool CompareStep(
 	std::string *error
 ) {
 	const std::string call = "clock_tick(" + std::to_string(before.counter) + ", " +
-		std::to_string(before.sec) + ", " + std::to_string(before.min) + ", " +
-		std::to_string(before.hour) + ", " + std::to_string(before.day) + ")";
+							 std::to_string(before.sec) + ", " + std::to_string(before.min) + ", " +
+							 std::to_string(before.hour) + ", " + std::to_string(before.day) + ")";
 	if (!engine.LoadString(call, "clock tick", error)) {
 		Check(false, "call " + call, *error);
 		return false;
@@ -143,26 +143,13 @@ int main() {
 		error
 	);
 
+	Check(RunSequence(engine, core::ClockState{0, 0, 0, 0, 0}, 200, &error), "clock from zero");
 	Check(
-		RunSequence(engine, core::ClockState{0, 0, 0, 0, 0}, 200, &error),
-		"clock from zero"
+		RunSequence(engine, core::ClockState{0, 59, 59, 22, 3}, 5, &error), "clock hour 22 boundary"
 	);
-	Check(
-		RunSequence(engine, core::ClockState{0, 59, 59, 22, 3}, 5, &error),
-		"clock hour 22 boundary"
-	);
-	Check(
-		RunSequence(engine, core::ClockState{0, 59, 59, 23, 3}, 5, &error),
-		"clock day boundary"
-	);
-	Check(
-		RunSequence(engine, core::ClockState{0, 59, 59, 23, 999}, 5, &error),
-		"clock day wrap"
-	);
-	Check(
-		RunSequence(engine, core::ClockState{0, 58, 59, 1, 0}, 5, &error),
-		"clock odd hour"
-	);
+	Check(RunSequence(engine, core::ClockState{0, 59, 59, 23, 3}, 5, &error), "clock day boundary");
+	Check(RunSequence(engine, core::ClockState{0, 59, 59, 23, 999}, 5, &error), "clock day wrap");
+	Check(RunSequence(engine, core::ClockState{0, 58, 59, 1, 0}, 5, &error), "clock odd hour");
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;

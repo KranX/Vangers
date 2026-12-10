@@ -71,17 +71,13 @@ long long PlanHash(const std::vector<vangers::core::ShopStockEntry> &plan) {
 
 std::string PlanHashExpression(const std::string &requests) {
 	return "(function() local requests = " + requests +
-		" local plan = vangers.universe.shop.build_stock_plan(requests, %WORLD%, "
-		"%MAX%, %ID%) local h = #plan for i = 1, #plan do h = (h * 131 + "
-		"plan[i].type) % 1000000007 h = (h * 131 + plan[i].param1) % 1000000007 "
-		"h = (h * 131 + plan[i].param2) % 1000000007 end return h end)()";
+		   " local plan = vangers.universe.shop.build_stock_plan(requests, %WORLD%, "
+		   "%MAX%, %ID%) local h = #plan for i = 1, #plan do h = (h * 131 + "
+		   "plan[i].type) % 1000000007 h = (h * 131 + plan[i].param1) % 1000000007 "
+		   "h = (h * 131 + plan[i].param2) % 1000000007 end return h end)()";
 }
 
-std::string ReplaceToken(
-	std::string text,
-	const std::string &token,
-	const std::string &value
-) {
+std::string ReplaceToken(std::string text, const std::string &token, const std::string &value) {
 	const std::size_t position = text.find(token);
 	if (position != std::string::npos) {
 		text.replace(position, token.size(), value);
@@ -194,13 +190,12 @@ int main() {
 										input.add_dominance = 0;
 										const core::ShopItemPrice expected =
 											core::ComputeShopItemPrice(input);
-										const std::string call = "shop_price(" +
-											Integer(base_buy) + ", " + Integer(base_sell) +
-											", " + Integer(status) + ", " +
-											Integer(param2) + ", " + Boolean(terminator) +
-											", " + Boolean(dead_world) + ", " +
-											Boolean(network) + ", 2, 2, " +
-											Integer(coefficient) + ", " +
+										const std::string call =
+											"shop_price(" + Integer(base_buy) + ", " +
+											Integer(base_sell) + ", " + Integer(status) + ", " +
+											Integer(param2) + ", " + Boolean(terminator) + ", " +
+											Boolean(dead_world) + ", " + Boolean(network) +
+											", 2, 2, " + Integer(coefficient) + ", " +
 											Integer(dominance) + ", 0)";
 										if (!engine.LoadString(call, "shop price", &error)) {
 											Check(false, "call " + call, error);
@@ -210,14 +205,10 @@ int main() {
 										double actual_sell = 0;
 										std::string eval_error;
 										if (!engine.EvaluateNumber(
-												"shop_buy",
-												&actual_buy,
-												&eval_error
+												"shop_buy", &actual_buy, &eval_error
 											) ||
 											!engine.EvaluateNumber(
-												"shop_sell",
-												&actual_sell,
-												&eval_error
+												"shop_sell", &actual_sell, &eval_error
 											)) {
 											Check(false, "evaluate " + call, eval_error);
 											continue;
@@ -227,8 +218,8 @@ int main() {
 												actual_sell == expected.sell,
 											"shop item price " + call,
 											std::to_string(actual_buy) + "/" +
-												std::to_string(actual_sell) + " != " +
-												std::to_string(expected.buy) + "/" +
+												std::to_string(actual_sell) +
+												" != " + std::to_string(expected.buy) + "/" +
 												std::to_string(expected.sell)
 										);
 									}
@@ -245,8 +236,7 @@ int main() {
 		Check(
 			NumberIs(
 				engine,
-				"vangers.universe.shop.stock_quantity(" +
-					std::to_string(random_offset) + ")",
+				"vangers.universe.shop.stock_quantity(" + std::to_string(random_offset) + ")",
 				core::StockQuantity(random_offset)
 			),
 			"stock quantity shadow " + std::to_string(random_offset)
@@ -257,8 +247,7 @@ int main() {
 		Check(
 			NumberIs(
 				engine,
-				"vangers.universe.shop.poponka_quantity(" + std::to_string(maximum) +
-					")",
+				"vangers.universe.shop.poponka_quantity(" + std::to_string(maximum) + ")",
 				core::PoponkaQuantity(maximum)
 			),
 			"poponka quantity shadow " + std::to_string(maximum)
@@ -290,12 +279,11 @@ int main() {
 				for (bool all_items : flags) {
 					for (bool network : flags) {
 						const std::string expression =
-							"vangers.universe.shop.may_tabu(" +
-							Integer(world) + ", " + Integer(nymbos) + ", " +
-							Integer(phlegma) + ", " + Integer(heroin) + ", " +
-							Integer(shrub) + ", " + Integer(poponka) + ", " +
-							Integer(toxick) + ", " + Boolean(all_items) + ", " +
-							Boolean(network) + ") and 1 or 0";
+							"vangers.universe.shop.may_tabu(" + Integer(world) + ", " +
+							Integer(nymbos) + ", " + Integer(phlegma) + ", " + Integer(heroin) +
+							", " + Integer(shrub) + ", " + Integer(poponka) + ", " +
+							Integer(toxick) + ", " + Boolean(all_items) + ", " + Boolean(network) +
+							") and 1 or 0";
 						Check(
 							NumberIs(
 								engine,
@@ -331,8 +319,7 @@ int main() {
 					auto available = [&](int index) {
 						return index >= 0 && index < 8 && (mask & (1 << index)) != 0;
 					};
-					const int expected =
-						core::FindTabuTask(task_id, task_count, roll, available);
+					const int expected = core::FindTabuTask(task_id, task_count, roll, available);
 					std::string table = "({";
 					for (int index = 0; index < 8; ++index) {
 						if ((mask & (1 << index)) != 0) {
@@ -340,16 +327,14 @@ int main() {
 						}
 					}
 					table += "})";
-					const std::string expression =
-						"(vangers.universe.shop.find_tabu_task(" +
-						Integer(task_id) + ", " + Integer(task_count) + ", " +
-						Integer(roll) + ", function(i) return " + table +
-						"[i] end) or -999)";
+					const std::string expression = "(vangers.universe.shop.find_tabu_task(" +
+												   Integer(task_id) + ", " + Integer(task_count) +
+												   ", " + Integer(roll) + ", function(i) return " +
+												   table + "[i] end) or -999)";
 					Check(
 						NumberIs(engine, expression, expected < 0 ? -999 : expected),
-						"find tabu task shadow " + Integer(task_id) + "/" +
-							Integer(task_count) + "/" + Integer(roll) + "/" +
-							Integer(mask)
+						"find tabu task shadow " + Integer(task_id) + "/" + Integer(task_count) +
+							"/" + Integer(roll) + "/" + Integer(mask)
 					);
 				}
 			}
@@ -359,17 +344,14 @@ int main() {
 	for (bool all_items : flags) {
 		for (int tabu_good = -1; tabu_good <= 2; ++tabu_good) {
 			for (bool passenger_wait : flags) {
-				const std::string expression =
-					"vangers.universe.shop.may_passenger(" +
-					Boolean(all_items) + ", " + Integer(tabu_good) + ", " +
-					Boolean(passenger_wait) + ") and 1 or 0";
+				const std::string expression = "vangers.universe.shop.may_passenger(" +
+											   Boolean(all_items) + ", " + Integer(tabu_good) +
+											   ", " + Boolean(passenger_wait) + ") and 1 or 0";
 				Check(
 					NumberIs(
 						engine,
 						expression,
-						core::MayOfferPassenger(all_items, tabu_good, passenger_wait)
-							? 1
-							: 0
+						core::MayOfferPassenger(all_items, tabu_good, passenger_wait) ? 1 : 0
 					),
 					"may passenger shadow " + expression
 				);
@@ -381,8 +363,7 @@ int main() {
 		Check(
 			NumberIs(
 				engine,
-				"vangers.universe.shop.passenger_item_for_world(" + Integer(world) +
-					")",
+				"vangers.universe.shop.passenger_item_for_world(" + Integer(world) + ")",
 				core::PassengerItemForWorld(world)
 			),
 			"passenger world item shadow " + Integer(world)
@@ -403,37 +384,22 @@ int main() {
 							const std::vector<core::ShopStockRequest> requests = {
 								core::ShopStockRequest{type, count, poponka},
 							};
-							const auto expected = core::BuildShopStockPlan(
-								requests,
-								world,
-								maximum,
-								id
-							);
+							const auto expected =
+								core::BuildShopStockPlan(requests, world, maximum, id);
 							std::string expression = PlanHashExpression(
-								std::string("{{type=") + Integer(type) + ",count=" +
-								Integer(count) + ",poponka=" + Boolean(poponka) + "}}"
+								std::string("{{type=") + Integer(type) +
+								",count=" + Integer(count) + ",poponka=" + Boolean(poponka) + "}}"
 							);
-							expression = ReplaceToken(
-								expression,
-								"%WORLD%",
-								Integer(world)
-							);
-							expression = ReplaceToken(
-								expression,
-								"%MAX%",
-								Integer(maximum)
-							);
+							expression = ReplaceToken(expression, "%WORLD%", Integer(world));
+							expression = ReplaceToken(expression, "%MAX%", Integer(maximum));
 							expression = ReplaceToken(expression, "%ID%", Integer(id));
 							Check(
 								NumberIs(
-									engine,
-									expression,
-									static_cast<double>(PlanHash(expected))
+									engine, expression, static_cast<double>(PlanHash(expected))
 								),
-								"shop stock plan shadow " + Integer(type) + "/" +
-									Integer(count) + "/" + Boolean(poponka) + "/" +
-									Integer(world) + "/" + Integer(maximum) + "/" +
-									Integer(id)
+								"shop stock plan shadow " + Integer(type) + "/" + Integer(count) +
+									"/" + Boolean(poponka) + "/" + Integer(world) + "/" +
+									Integer(maximum) + "/" + Integer(id)
 							);
 						}
 					}
@@ -464,15 +430,14 @@ int main() {
 	for (int maximum : maxima) {
 		for (int index = -2; index <= maximum + 2; ++index) {
 			for (int skip = -2; skip <= maximum + 2; ++skip) {
-				const std::string expression =
-					"vangers.universe.shop.next_poponka_index(" +
-					std::to_string(index) + ", " + std::to_string(skip) + ", " +
-					std::to_string(maximum) + ")";
+				const std::string expression = "vangers.universe.shop.next_poponka_index(" +
+											   std::to_string(index) + ", " + std::to_string(skip) +
+											   ", " + std::to_string(maximum) + ")";
 				const int expected = core::NextPoponkaIndex(index, skip, maximum);
 				Check(
 					NumberIs(engine, expression, expected),
-					"poponka index shadow " + std::to_string(index) + "/" +
-						std::to_string(skip) + "/" + std::to_string(maximum)
+					"poponka index shadow " + std::to_string(index) + "/" + std::to_string(skip) +
+						"/" + std::to_string(maximum)
 				);
 			}
 		}
@@ -483,9 +448,9 @@ int main() {
 		const bool item_here = (mask & 2) != 0;
 		const bool roll3 = (mask & 4) != 0;
 		const bool expected = core::ShopWeaponRestock(missing, item_here, roll3);
-		const std::string call = "shop_weapon(" + std::string(missing ? "true" : "false") +
-			", " + (item_here ? "true" : "false") + ", " +
-			(roll3 ? "true" : "false") + ")";
+		const std::string call = "shop_weapon(" + std::string(missing ? "true" : "false") + ", " +
+								 (item_here ? "true" : "false") + ", " +
+								 (roll3 ? "true" : "false") + ")";
 		if (!engine.LoadString(call, "shop weapon", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -531,16 +496,13 @@ int main() {
 		return "?";
 	};
 	for (int world = -1; world <= 3; ++world) {
-		const core::PassengerTargetKind expected =
-			core::PassengerTargetKindForWorld(world);
-		const std::string call =
-			"shop_passenger_target(" + std::to_string(world) + ")";
+		const core::PassengerTargetKind expected = core::PassengerTargetKindForWorld(world);
+		const std::string call = "shop_passenger_target(" + std::to_string(world) + ")";
 		if (engine.LoadString(call, "shop passenger target", &error)) {
 			double ok = 0;
 			if (Eval(
 					engine,
-					"(shop_target_kind == '" + std::string(target_name(expected)) +
-						"' and 1 or 0)",
+					"(shop_target_kind == '" + std::string(target_name(expected)) + "' and 1 or 0)",
 					&ok,
 					&error
 				)) {
@@ -551,11 +513,9 @@ int main() {
 
 	for (int world_id = 0; world_id <= 3; ++world_id) {
 		for (int second = 0; second < 2; ++second) {
-			const bool expected =
-				core::PassengerTargetPrefersEscave(world_id, second != 0);
-			const std::string call = "shop_passenger_escave(" +
-				std::to_string(world_id) + ", " +
-				std::string(second ? "true" : "false") + ")";
+			const bool expected = core::PassengerTargetPrefersEscave(world_id, second != 0);
+			const std::string call = "shop_passenger_escave(" + std::to_string(world_id) + ", " +
+									 std::string(second ? "true" : "false") + ")";
 			if (engine.LoadString(call, "shop passenger escave", &error)) {
 				double actual = 0;
 				if (Eval(engine, "shop_flag", &actual, &error)) {
@@ -569,8 +529,8 @@ int main() {
 		for (int type = -1; type <= first + 12; ++type) {
 			const core::MechosConstructorDecode expected =
 				core::DecodeMechosConstructor(type, first);
-			const std::string call = "shop_constructor(" + std::to_string(type) +
-				", " + std::to_string(first) + ")";
+			const std::string call =
+				"shop_constructor(" + std::to_string(type) + ", " + std::to_string(first) + ")";
 			if (!engine.LoadString(call, "shop constructor", &error)) {
 				continue;
 			}
@@ -583,8 +543,7 @@ int main() {
 				continue;
 			}
 			Check(
-				actual_type == expected.type &&
-					constructor == expected.constructor &&
+				actual_type == expected.type && constructor == expected.constructor &&
 					(is_constructor != 0.0) == expected.is_constructor,
 				"constructor decode shadow " + call
 			);
@@ -595,17 +554,13 @@ int main() {
 		for (int conlarver = 0; conlarver < 2; ++conlarver) {
 			for (int dead = 0; dead < 2; ++dead) {
 				for (int passenger = 0; passenger < 2; ++passenger) {
-					const core::ShopImportDecision expected = core::PlanShopImport(
-						goods != 0,
-						conlarver != 0,
-						dead != 0,
-						passenger != 0
-					);
+					const core::ShopImportDecision expected =
+						core::PlanShopImport(goods != 0, conlarver != 0, dead != 0, passenger != 0);
 					const std::string call = "shop_import(" +
-						std::string(goods ? "true" : "false") + ", " +
-						std::string(conlarver ? "true" : "false") + ", " +
-						std::string(dead ? "true" : "false") + ", " +
-						std::string(passenger ? "true" : "false") + ")";
+											 std::string(goods ? "true" : "false") + ", " +
+											 std::string(conlarver ? "true" : "false") + ", " +
+											 std::string(dead ? "true" : "false") + ", " +
+											 std::string(passenger ? "true" : "false") + ")";
 					if (!engine.LoadString(call, "shop import", &error)) {
 						continue;
 					}
@@ -634,10 +589,9 @@ int main() {
 				for (int price : {0, 1, 100}) {
 					const core::MechConstructorEncode expected =
 						core::EncodeMechosConstructor(type, first, constructor, price);
-					const std::string call = "shop_encode_mech(" +
-						std::to_string(type) + ", " + std::to_string(first) + ", " +
-						std::to_string(constructor) + ", " + std::to_string(price) +
-						")";
+					const std::string call =
+						"shop_encode_mech(" + std::to_string(type) + ", " + std::to_string(first) +
+						", " + std::to_string(constructor) + ", " + std::to_string(price) + ")";
 					if (!engine.LoadString(call, "shop encode mech", &error)) {
 						continue;
 					}
@@ -661,9 +615,9 @@ int main() {
 			for (int dead = 0; dead < 2; ++dead) {
 				const core::MechTradePrice expected =
 					core::ClampMechTradePrice(buy, sell, dead != 0);
-				const std::string call = "shop_clamp_mech(" + std::to_string(buy) +
-					", " + std::to_string(sell) + ", " +
-					std::string(dead ? "true" : "false") + ")";
+				const std::string call = "shop_clamp_mech(" + std::to_string(buy) + ", " +
+										 std::to_string(sell) + ", " +
+										 std::string(dead ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "shop clamp mech", &error)) {
 					continue;
 				}
@@ -684,8 +638,8 @@ int main() {
 	for (int sell : {-100, 0, 1, 100, 1000}) {
 		for (int coef : {0, 1, 2, 3}) {
 			const int expected = core::ApplyExportTradeCoefficient(sell, coef);
-			const std::string call = "shop_export_coef(" + std::to_string(sell) +
-				", " + std::to_string(coef) + ")";
+			const std::string call =
+				"shop_export_coef(" + std::to_string(sell) + ", " + std::to_string(coef) + ")";
 			if (!engine.LoadString(call, "shop export coef", &error)) {
 				continue;
 			}
@@ -702,22 +656,14 @@ int main() {
 				for (int def : {0, 4}) {
 					for (int term = 0; term < 2; ++term) {
 						for (int net = 0; net < 2; ++net) {
-							const core::ExportPrice expected =
-								core::AdjustDeviceExportPrice(
-									buy,
-									sell,
-									param2,
-									def,
-									term != 0,
-									net != 0,
-									2,
-									5
-								);
-							const std::string call = "shop_device_export(" +
-								std::to_string(buy) + ", " + std::to_string(sell) + ", " +
-								std::to_string(param2) + ", " + std::to_string(def) + ", " +
-								std::string(term ? "true" : "false") + ", " +
-								std::string(net ? "true" : "false") + ", 2, 5)";
+							const core::ExportPrice expected = core::AdjustDeviceExportPrice(
+								buy, sell, param2, def, term != 0, net != 0, 2, 5
+							);
+							const std::string call =
+								"shop_device_export(" + std::to_string(buy) + ", " +
+								std::to_string(sell) + ", " + std::to_string(param2) + ", " +
+								std::to_string(def) + ", " + std::string(term ? "true" : "false") +
+								", " + std::string(net ? "true" : "false") + ", 2, 5)";
 							if (!engine.LoadString(call, "shop device export", &error)) {
 								continue;
 							}
@@ -726,8 +672,7 @@ int main() {
 							if (Eval(engine, "shop_buy", &actual_buy, &error) &&
 								Eval(engine, "shop_sell", &actual_sell, &error)) {
 								Check(
-									actual_buy == expected.buy &&
-										actual_sell == expected.sell,
+									actual_buy == expected.buy && actual_sell == expected.sell,
 									"device export shadow " + call
 								);
 							}
@@ -742,18 +687,11 @@ int main() {
 		for (int sell : {0, 3}) {
 			for (int param2 : {0, 2}) {
 				for (int net = 0; net < 2; ++net) {
-					const core::ExportPrice expected = core::AdjustAmmoExportPrice(
-						buy,
-						sell,
-						param2,
-						net != 0,
-						2,
-						5
-					);
-					const std::string call = "shop_ammo_export(" +
-						std::to_string(buy) + ", " + std::to_string(sell) + ", " +
-						std::to_string(param2) + ", " +
-						std::string(net ? "true" : "false") + ", 2, 5)";
+					const core::ExportPrice expected =
+						core::AdjustAmmoExportPrice(buy, sell, param2, net != 0, 2, 5);
+					const std::string call = "shop_ammo_export(" + std::to_string(buy) + ", " +
+											 std::to_string(sell) + ", " + std::to_string(param2) +
+											 ", " + std::string(net ? "true" : "false") + ", 2, 5)";
 					if (!engine.LoadString(call, "shop ammo export", &error)) {
 						continue;
 					}
@@ -776,9 +714,9 @@ int main() {
 			for (int dominance : {-150, -50, 0, 50, 150}) {
 				const core::ExportPrice expected =
 					core::AdjustExportDominance(buy, sell, dominance);
-				const std::string call = "shop_export_dom(" + std::to_string(buy) +
-					", " + std::to_string(sell) + ", " +
-					std::to_string(dominance) + ")";
+				const std::string call = "shop_export_dom(" + std::to_string(buy) + ", " +
+										 std::to_string(sell) + ", " + std::to_string(dominance) +
+										 ")";
 				if (!engine.LoadString(call, "shop export dom", &error)) {
 					continue;
 				}
@@ -797,10 +735,10 @@ int main() {
 				for (int dead = 0; dead < 2; ++dead) {
 					const core::ExportPrice expected =
 						core::FinalizeExportPrice(buy, sell, rotten != 0, dead != 0);
-					const std::string call = "shop_export_final(" +
-						std::to_string(buy) + ", " + std::to_string(sell) + ", " +
-						std::string(rotten ? "true" : "false") + ", " +
-						std::string(dead ? "true" : "false") + ")";
+					const std::string call = "shop_export_final(" + std::to_string(buy) + ", " +
+											 std::to_string(sell) + ", " +
+											 std::string(rotten ? "true" : "false") + ", " +
+											 std::string(dead ? "true" : "false") + ")";
 					if (!engine.LoadString(call, "shop export final", &error)) {
 						continue;
 					}
@@ -858,8 +796,8 @@ int main() {
 				table += std::to_string(rolls[i]);
 			}
 			table += "}";
-			const std::string call = "shop_random_poponka(" + table + ", " +
-				std::to_string(skip) + ")";
+			const std::string call =
+				"shop_random_poponka(" + table + ", " + std::to_string(skip) + ")";
 			if (!engine.LoadString(call, "shop poponka", &error)) {
 				continue;
 			}
@@ -873,11 +811,10 @@ int main() {
 	for (int buy : {-5, 0, 3, 10}) {
 		for (int count : {-2, 0, 4}) {
 			for (int quantity : {0, 5}) {
-				const int expected =
-					core::ClampBuyCounter(buy, count, quantity);
-				const std::string call = "shop_buy_counter(" +
-					std::to_string(buy) + ", " + std::to_string(count) + ", " +
-					std::to_string(quantity) + ")";
+				const int expected = core::ClampBuyCounter(buy, count, quantity);
+				const std::string call = "shop_buy_counter(" + std::to_string(buy) + ", " +
+										 std::to_string(count) + ", " + std::to_string(quantity) +
+										 ")";
 				if (!engine.LoadString(call, "shop buy counter", &error)) {
 					continue;
 				}

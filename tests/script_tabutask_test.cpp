@@ -1,8 +1,8 @@
+#include "core/tabutask_names.h"
 #include "script/live_session.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 #include "script/tabutask_host.h"
-#include "core/tabutask_names.h"
 
 #include <iostream>
 #include <string>
@@ -83,14 +83,10 @@ vangers::script::TabutaskState MakeTask(int id, const char *work) {
 int main() {
 	using namespace vangers::script;
 
-	Check(
-		std::string(vangers::core::TabutaskWorkName(3)) == "deliver",
-		"base work name lookup"
-	);
+	Check(std::string(vangers::core::TabutaskWorkName(3)) == "deliver", "base work name lookup");
 	Check(vangers::core::TabutaskWorkId("deliver") == 3, "base work id lookup");
 	Check(
-		std::string(vangers::core::TabutaskTargetName(13)) == "vangers",
-		"base target name lookup"
+		std::string(vangers::core::TabutaskTargetName(13)) == "vangers", "base target name lookup"
 	);
 	Check(vangers::core::TabutaskTargetId("shield") == 17, "base target id lookup");
 
@@ -138,11 +134,7 @@ int main() {
 		),
 		"unknown work is rejected"
 	);
-	Check(
-		error.find("unknown tabutask work") != std::string::npos,
-		"unknown work error",
-		error
-	);
+	Check(error.find("unknown tabutask work") != std::string::npos, "unknown work error", error);
 
 	error.clear();
 	Check(
@@ -152,24 +144,14 @@ int main() {
 
 	Check(
 		RegisterFunction(
-			engine,
-			host,
-			TabutaskEventType::Activate,
-			"base:tabutask/kill",
-			"on_activate",
-			&error
+			engine, host, TabutaskEventType::Activate, "base:tabutask/kill", "on_activate", &error
 		),
 		"register activate hook",
 		error
 	);
 	Check(
 		RegisterFunction(
-			engine,
-			host,
-			TabutaskEventType::Resolve,
-			"base:tabutask/kill",
-			"on_resolve",
-			&error
+			engine, host, TabutaskEventType::Resolve, "base:tabutask/kill", "on_resolve", &error
 		),
 		"register resolve hook",
 		error
@@ -238,21 +220,12 @@ int main() {
 	TabutaskState deliver = MakeTask(7, "base:tabutask/deliver");
 	deliver.real_counts = {4};
 	std::vector<int> complete;
-	Check(
-		host.EvaluateConditions({deliver}, &complete, &error),
-		"evaluate true condition",
-		error
-	);
-	Check(
-		complete.size() == 1 && complete[0] == 7,
-		"condition completes the task"
-	);
+	Check(host.EvaluateConditions({deliver}, &complete, &error), "evaluate true condition", error);
+	Check(complete.size() == 1 && complete[0] == 7, "condition completes the task");
 
 	complete.clear();
 	Check(
-		host.EvaluateConditions({kill}, &complete, &error),
-		"unmatched condition is skipped",
-		error
+		host.EvaluateConditions({kill}, &complete, &error), "unmatched condition is skipped", error
 	);
 	Check(complete.empty(), "unmatched task is not completed");
 
@@ -271,15 +244,8 @@ int main() {
 	);
 	complete.clear();
 	error.clear();
-	Check(
-		!host.EvaluateConditions({deliver}, &complete, &error),
-		"failing condition is reported"
-	);
-	Check(
-		error.find("condition boom") != std::string::npos,
-		"condition error text",
-		error
-	);
+	Check(!host.EvaluateConditions({deliver}, &complete, &error), "failing condition is reported");
+	Check(error.find("condition boom") != std::string::npos, "condition error text", error);
 	Check(complete.empty(), "failing condition does not complete");
 
 	host.Clear();
@@ -291,8 +257,7 @@ int main() {
 	complete.clear();
 	error.clear();
 	Check(
-		!host.EvaluateConditions({deliver}, &complete, &error),
-		"non-boolean condition is reported"
+		!host.EvaluateConditions({deliver}, &complete, &error), "non-boolean condition is reported"
 	);
 	Check(
 		error.find("must return a boolean") != std::string::npos,
@@ -308,10 +273,7 @@ int main() {
 	);
 	complete.clear();
 	error.clear();
-	Check(
-		!host.EvaluateConditions({deliver}, &complete, &error),
-		"runaway condition is stopped"
-	);
+	Check(!host.EvaluateConditions({deliver}, &complete, &error), "runaway condition is stopped");
 	Check(
 		error.find("instruction budget") != std::string::npos,
 		"runaway condition budget error",
@@ -328,9 +290,7 @@ int main() {
 	}
 	complete.clear();
 	Check(
-		host.EvaluateConditions({deliver}, &complete, &error),
-		"evaluate bounded conditions",
-		error
+		host.EvaluateConditions({deliver}, &complete, &error), "evaluate bounded conditions", error
 	);
 	Check(complete.empty(), "bounded conditions do not complete");
 	Check(host.DroppedConditionCalls() == 8, "condition call cap");
@@ -349,11 +309,7 @@ int main() {
 			),
 			"ext off rejects tabutask hooks"
 		);
-		Check(
-			error.find("--ext-types=on") != std::string::npos,
-			"ext off hook error",
-			error
-		);
+		Check(error.find("--ext-types=on") != std::string::npos, "ext off hook error", error);
 		base_session.Shutdown();
 	}
 
@@ -392,8 +348,7 @@ int main() {
 	session.SetTabutasks({deliver});
 	Check(session.Tick(1, &error), "live tabutask tick", error);
 	Check(
-		session.CompletedTabutasks().size() == 1 &&
-			session.CompletedTabutasks()[0] == 7,
+		session.CompletedTabutasks().size() == 1 && session.CompletedTabutasks()[0] == 7,
 		"live condition completion"
 	);
 	Check(
@@ -414,9 +369,7 @@ int main() {
 	live_event.task = kill;
 	live_event.resolution = 1;
 	Check(
-		session.DispatchTabutaskEvents({live_event}, &error),
-		"dispatch live tabutask event",
-		error
+		session.DispatchTabutaskEvents({live_event}, &error), "dispatch live tabutask event", error
 	);
 	double seen = 0;
 	Check(
@@ -428,10 +381,7 @@ int main() {
 	session.SetCommandApplicationEnabled(false);
 	session.SetTabutasks({deliver});
 	Check(session.Tick(2, &error), "shadow tabutask tick", error);
-	Check(
-		session.CompletedTabutasks().empty(),
-		"shadow mode suppresses completions"
-	);
+	Check(session.CompletedTabutasks().empty(), "shadow mode suppresses completions");
 	session.SetCommandApplicationEnabled(true);
 
 	Check(

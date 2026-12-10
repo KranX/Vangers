@@ -233,9 +233,8 @@ void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
 
 	const float seconds = static_cast<float>(std::min<Uint64>(elapsed, 100)) / 1000.0f;
 	const bool scaled = XGR_Obj.get_is_scaled_renderer();
-	const float resolution_scale = scaled
-		? 1.0f
-		: std::max(1.0f, static_cast<float>(XGR_MAXX) / 800.0f);
+	const float resolution_scale =
+		scaled ? 1.0f : std::max(1.0f, static_cast<float>(XGR_MAXX) / 800.0f);
 	const int cursor_max_x = scaled ? 799 : XGR_MAXX - 1;
 	const int cursor_max_y = scaled ? 599 : XGR_MAXY - 1;
 	const float speed = CURSOR_PIXELS_PER_SECOND *

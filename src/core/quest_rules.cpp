@@ -230,11 +230,8 @@ int TabuTaskSaleLuck(int luck) {
 	return luck < 0 ? 0 : luck;
 }
 
-TabutaskVangerDecision DecideTabutaskVangerWork(
-	TabutaskVangerWork work,
-	TabutaskHow how,
-	bool target_matches
-) {
+TabutaskVangerDecision
+DecideTabutaskVangerWork(TabutaskVangerWork work, TabutaskHow how, bool target_matches) {
 	TabutaskVangerDecision decision;
 	if (!target_matches) {
 		return decision;
@@ -316,11 +313,8 @@ bool RaceTaskMechAllowed(
 	return task_param == -1 || (gamer_mech_type >= 0 && gamer_mech_type == task_param);
 }
 
-TabutaskErasePlan PlanTabutaskErase(
-	bool active,
-	TabutaskEraseTarget target,
-	TabutaskEraseWork work
-) {
+TabutaskErasePlan
+PlanTabutaskErase(bool active, TabutaskEraseTarget target, TabutaskEraseWork work) {
 	TabutaskErasePlan plan;
 	plan.active = active;
 	if (!active) {
@@ -345,16 +339,14 @@ TabutaskErasePlan PlanTabutaskErase(
 		plan.resolution = TabutaskResolution::Bad;
 		break;
 	case TabutaskEraseTarget::Vanger:
-		if (work == TabutaskEraseWork::GoOut ||
-			work == TabutaskEraseWork::Kill ||
+		if (work == TabutaskEraseWork::GoOut || work == TabutaskEraseWork::Kill ||
 			work == TabutaskEraseWork::Defense) {
 			plan.resolution = TabutaskResolution::Good;
 			plan.demote_target = true;
 		}
 		break;
 	case TabutaskEraseTarget::Item:
-		if (work == TabutaskEraseWork::Deliver ||
-			work == TabutaskEraseWork::DeliverOne ||
+		if (work == TabutaskEraseWork::Deliver || work == TabutaskEraseWork::DeliverOne ||
 			work == TabutaskEraseWork::DeliverOr) {
 			plan.resolution = TabutaskResolution::Bad;
 		}
@@ -370,15 +362,10 @@ bool ArrestTreasureToShop(int treasure_type, int escave_type) {
 	return treasure_type != escave_type;
 }
 
-PassengerBountyPlan PlanPassengerBounty(
-	PassengerBountyKind kind,
-	bool abort,
-	int task_id,
-	int param_high
-) {
+PassengerBountyPlan
+PlanPassengerBounty(PassengerBountyKind kind, bool abort, int task_id, int param_high) {
 	PassengerBountyPlan plan;
-	plan.delivered = !abort && kind != PassengerBountyKind::None &&
-		task_id == param_high;
+	plan.delivered = !abort && kind != PassengerBountyKind::None && task_id == param_high;
 	if (!plan.delivered) {
 		return plan;
 	}
@@ -398,25 +385,16 @@ PassengerBountyPlan PlanPassengerBounty(
 	return plan;
 }
 
-bool ShouldApplyHarvestFinish(
-	int result,
-	int game_result,
-	bool pipetka,
-	bool kernoboo
-) {
+bool ShouldApplyHarvestFinish(int result, int game_result, bool pipetka, bool kernoboo) {
 	return result != 0 && game_result != 0 && (pipetka || kernoboo);
 }
 
 TreasureImportItemAction PlanTreasureImportItem(bool rubox) {
-	return rubox ? TreasureImportItemAction::RemoveRubox
-				 : TreasureImportItemAction::Keep;
+	return rubox ? TreasureImportItemAction::RemoveRubox : TreasureImportItemAction::Keep;
 }
 
-TreasureImportFinalizePlan PlanTreasureImportFinalize(
-	bool has_treasure,
-	bool has_item,
-	bool treasure_was_stolen
-) {
+TreasureImportFinalizePlan
+PlanTreasureImportFinalize(bool has_treasure, bool has_item, bool treasure_was_stolen) {
 	TreasureImportFinalizePlan plan;
 	if (has_treasure) {
 		plan.clear_import = true;
@@ -439,12 +417,8 @@ bool RaceEndClearsStartItem(int item_type, int goods_type) {
 	return item_type == goods_type;
 }
 
-RaceEndPenaltyPlan PlanRaceEndPenalty(
-	bool destroyed,
-	bool get_eleech,
-	bool eleech_goods,
-	int luck
-) {
+RaceEndPenaltyPlan
+PlanRaceEndPenalty(bool destroyed, bool get_eleech, bool eleech_goods, int luck) {
 	RaceEndPenaltyPlan plan;
 	plan.apply = destroyed || (get_eleech && eleech_goods);
 	if (!plan.apply) {
@@ -468,21 +442,11 @@ int GoodPriceCoefficient(int param_low) {
 	return coefficient > 3 ? 3 : coefficient;
 }
 
-bool TabutaskCashEligible(
-	int id,
-	int task_id,
-	int task_count,
-	int actint_type,
-	int good_type
-) {
+bool TabutaskCashEligible(int id, int task_id, int task_count, int actint_type, int good_type) {
 	return id >= task_id && id < task_id + task_count && actint_type == good_type;
 }
 
-TabutaskItemScan PlanTabutaskItemScan(
-	bool is_tabutask,
-	bool high_word_zero,
-	bool status_zero
-) {
+TabutaskItemScan PlanTabutaskItemScan(bool is_tabutask, bool high_word_zero, bool status_zero) {
 	TabutaskItemScan scan;
 	scan.activate = is_tabutask && high_word_zero;
 	scan.pending = scan.activate && status_zero;
@@ -498,12 +462,8 @@ HarvestDeliveryPlan PlanHarvestDelivery(bool town_matches, int goods_count) {
 	return plan;
 }
 
-RaceDeliveryPlan PlanRaceDelivery(
-	bool town_matches,
-	bool has_goods,
-	int goods_end_count,
-	bool item_after_scan
-) {
+RaceDeliveryPlan
+PlanRaceDelivery(bool town_matches, bool has_goods, int goods_end_count, bool item_after_scan) {
 	RaceDeliveryPlan plan;
 	plan.counted = town_matches && has_goods;
 	plan.refund = town_matches && goods_end_count != 0 && item_after_scan;
@@ -513,10 +473,7 @@ RaceDeliveryPlan PlanRaceDelivery(
 	return plan;
 }
 
-TabutaskActivationPlan PlanTabutaskActivation(
-	TabutaskEraseWork work,
-	bool in_escave
-) {
+TabutaskActivationPlan PlanTabutaskActivation(TabutaskEraseWork work, bool in_escave) {
 	TabutaskActivationPlan plan;
 	switch (work) {
 	case TabutaskEraseWork::GoOut:
@@ -525,8 +482,8 @@ TabutaskActivationPlan PlanTabutaskActivation(
 		plan.free_movement = true;
 		break;
 	case TabutaskEraseWork::Kill:
-		plan.target = in_escave ? TabutaskActivationTarget::FirstSpot
-								: TabutaskActivationTarget::FirstEscave;
+		plan.target =
+			in_escave ? TabutaskActivationTarget::FirstSpot : TabutaskActivationTarget::FirstEscave;
 		plan.position = TabutaskActivationPosition::CurrentTown;
 		plan.add_inventory = true;
 		plan.free_movement = true;
@@ -581,8 +538,7 @@ TabutaskCyclePlan PlanTabutaskCycle(
 		}
 		break;
 	case TabutaskEraseTarget::Vanger:
-		if (work == TabutaskEraseWork::GoOut ||
-			work == TabutaskEraseWork::Defense) {
+		if (work == TabutaskEraseWork::GoOut || work == TabutaskEraseWork::Defense) {
 			plan.resolution = TabutaskResolution::Good;
 			plan.demote_target = true;
 		} else if (work == TabutaskEraseWork::Kill) {
@@ -591,8 +547,7 @@ TabutaskCyclePlan PlanTabutaskCycle(
 		}
 		break;
 	case TabutaskEraseTarget::Item:
-		if (work == TabutaskEraseWork::Deliver ||
-			work == TabutaskEraseWork::DeliverOne ||
+		if (work == TabutaskEraseWork::Deliver || work == TabutaskEraseWork::DeliverOne ||
 			work == TabutaskEraseWork::DeliverOr) {
 			plan.resolution = TabutaskResolution::Bad;
 		}

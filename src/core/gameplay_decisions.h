@@ -30,16 +30,13 @@ struct GameplayDecisions {
 		tick_bunch_cycle;
 	std::function<std::optional<bool>(bool, bool)> can_receive_cult_goods;
 	std::function<std::optional<TabuTaskAdvance>(int, int, int)> advance_tabu_task;
-	std::function<std::optional<DamageResult>(int, int, int, int, int, bool)>
-		apply_bullet_damage;
+	std::function<std::optional<DamageResult>(int, int, int, int, int, bool)> apply_bullet_damage;
 	std::function<std::optional<int>(int, int)> apply_collision_damage;
 	std::function<std::optional<MechTradePrice>(int, int, int, int, int, bool, bool)>
 		adjust_mech_trade_price;
 	std::function<std::optional<MechTradePrice>(int, int, bool)> clamp_mech_trade_price;
-	std::function<std::optional<DialogSpecialPhrase>(
-		DialogSpecialRequest,
-		const DialogSpecialView &
-	)>
+	std::function<
+		std::optional<DialogSpecialPhrase>(DialogSpecialRequest, const DialogSpecialView &)>
 		select_dialog_special_phrase;
 	std::function<std::optional<EmuQuantAction>(bool, bool, bool, bool)> plan_emu_quant;
 	std::function<std::optional<ExitDestination>(bool, bool, bool)> plan_escave_exit;

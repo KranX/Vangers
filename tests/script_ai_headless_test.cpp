@@ -170,25 +170,21 @@ int main() {
 	for (bool bunch_kill_flag : {false, true}) {
 		for (int killer_count = 0; killer_count <= 3; ++killer_count) {
 			for (bool sleeping : {false, true}) {
-				const bool expected =
-					core::KillerEligible(bunch_kill_flag, killer_count, sleeping);
+				const bool expected = core::KillerEligible(bunch_kill_flag, killer_count, sleeping);
 				double actual = 0;
 				Check(
 					engine_a.EvaluateNumber(
 						std::string("(vangers.ai.universe.killer_eligible(") +
 							(bunch_kill_flag ? "true" : "false") + ", " +
-							std::to_string(killer_count) + ", " +
-							(sleeping ? "true" : "false") + ") and 1 or 0)",
+							std::to_string(killer_count) + ", " + (sleeping ? "true" : "false") +
+							") and 1 or 0)",
 						&actual,
 						&error
 					),
 					"killer eligibility evaluate",
 					error
 				);
-				Check(
-					(actual != 0.0) == expected,
-					"killer eligibility shadow"
-				);
+				Check((actual != 0.0) == expected, "killer eligibility shadow");
 			}
 		}
 	}
@@ -197,13 +193,9 @@ int main() {
 		for (bool bunch_unable : {false, true}) {
 			for (bool has_artifact : {false, true}) {
 				for (bool has_part : {false, true}) {
-					const core::CaravanCargo expected =
-						core::ChooseCaravanCargo(
-							caravan_mech,
-							bunch_unable,
-							has_artifact,
-							has_part
-						);
+					const core::CaravanCargo expected = core::ChooseCaravanCargo(
+						caravan_mech, bunch_unable, has_artifact, has_part
+					);
 					const char *expected_name = "none";
 					if (expected == core::CaravanCargo::Artifact) {
 						expected_name = "artifact";
@@ -217,8 +209,8 @@ int main() {
 								(caravan_mech ? "true" : "false") + ", " +
 								(bunch_unable ? "true" : "false") + ", " +
 								(has_artifact ? "true" : "false") + ", " +
-								(has_part ? "true" : "false") + ") == '" +
-								expected_name + "' and 1 or 0)",
+								(has_part ? "true" : "false") + ") == '" + expected_name +
+								"' and 1 or 0)",
 							&actual,
 							&error
 						),

@@ -45,7 +45,7 @@ int FindDialogVariantCode(
 // caller runs the cell command and sets the final repeatable/exploded status.
 // Returns -1 when no cell is active. `is_accessible` is only called for
 // waiting cells, `is_empty` only for opened candidates.
-template <typename GetStatus, typename IsAccessible, typename IsEmpty, typename SetStatus>
+template<typename GetStatus, typename IsAccessible, typename IsEmpty, typename SetStatus>
 int LocateActiveDialogCell(
 	int count,
 	GetStatus get_status,
@@ -75,7 +75,7 @@ int LocateActiveDialogCell(
 
 // dgRoom::isEmptySession: whether any waiting accessible or opened non-empty
 // cell is present. `is_accessible` is only called for waiting cells.
-template <typename GetStatus, typename IsAccessible, typename IsEmpty>
+template<typename GetStatus, typename IsAccessible, typename IsEmpty>
 bool HasActiveDialogCell(
 	int count,
 	GetStatus get_status,
@@ -101,7 +101,7 @@ bool HasActiveDialogCell(
 
 // dgRoom::nextState. A dormant cell becomes waiting; unless it waits for a
 // command, its four orthogonally adjacent cells are activated recursively.
-template <typename GetStatus, typename SetStatus, typename IsWaiting>
+template<typename GetStatus, typename SetStatus, typename IsWaiting>
 void ActivateDialogCell(
 	int x,
 	int y,
@@ -130,7 +130,7 @@ void ActivateDialogCell(
 // dgRoom::endSession grid sweep. Opened/exploded cells become waiting again
 // when looping, otherwise they activate their neighbours and become used;
 // half-life cells become waiting. Other statuses are left unchanged.
-template <typename GetStatus, typename SetStatus, typename IsLooping, typename IsWaiting>
+template<typename GetStatus, typename SetStatus, typename IsLooping, typename IsWaiting>
 void FinishDialogRoom(
 	int width,
 	int height,
@@ -172,7 +172,7 @@ struct DialogPhraseExpansion {
 	bool too_long = false;
 };
 
-template <typename Lookup>
+template<typename Lookup>
 DialogPhraseExpansion ExpandDialogPhrase(const std::string &phrase, Lookup lookup) {
 	DialogPhraseExpansion result;
 	result.text = phrase;
@@ -255,8 +255,7 @@ struct DialogSessionStart {
 
 // dgRoom::startSession: solid queries for bios 1, and V-rooms are empty unless
 // the Boorawchick flag is set.
-DialogSessionStart
-PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick);
+DialogSessionStart PlanDialogSessionStart(int bios, bool room_starts_v, bool has_boorawchick);
 
 enum class DialogAccessKind {
 	Value,
@@ -274,10 +273,7 @@ struct DialogAccessToken {
 // dgCell::isACCESS/expressACCESS boolean composition. Atoms are evaluated by
 // the caller before this function; `error` is set for malformed expressions.
 // Returns -1 for an empty program and 0/1 otherwise.
-int EvaluateDialogAccess(
-	const std::vector<DialogAccessToken> &tokens,
-	std::string *error
-);
+int EvaluateDialogAccess(const std::vector<DialogAccessToken> &tokens, std::string *error);
 
 // Dialog CYCLE_EXIST: a known world needs escaves and an available stage.
 bool DialogCycleExists(bool has_escaves, bool stage_unavailable);

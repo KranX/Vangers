@@ -186,8 +186,7 @@ constexpr ActIntActionInfo ACTINT_ACTIONS[] = {
 	{ActIntAction::init_avi_object, "init_avi_object"},
 };
 
-constexpr int ACTINT_ACTION_COUNT =
-	sizeof(ACTINT_ACTIONS) / sizeof(ACTINT_ACTIONS[0]);
+constexpr int ACTINT_ACTION_COUNT = sizeof(ACTINT_ACTIONS) / sizeof(ACTINT_ACTIONS[0]);
 
 constexpr bool ActIntActionIsValid(ActIntAction action) {
 	for (int i = 0; i < ACTINT_ACTION_COUNT; i++) {

@@ -34,9 +34,8 @@ double Percentile(std::vector<double> values, double fraction) {
 		return 0.0;
 	}
 	std::sort(values.begin(), values.end());
-	const std::size_t index = static_cast<std::size_t>(
-		fraction * static_cast<double>(values.size() - 1)
-	);
+	const std::size_t index =
+		static_cast<std::size_t>(fraction * static_cast<double>(values.size() - 1));
 	return values[index];
 }
 
@@ -100,16 +99,13 @@ end
 			return false;
 		}
 		const auto finished = std::chrono::steady_clock::now();
-		frame_ms.push_back(
-			std::chrono::duration<double, std::milli>(finished - started).count()
-		);
+		frame_ms.push_back(std::chrono::duration<double, std::milli>(finished - started).count());
 	}
 	engine.Shutdown();
 
 	const double p50 = Percentile(frame_ms, 0.50);
 	const double p99 = Percentile(frame_ms, 0.99);
-	std::cout << "ui frame hooks (120 actions): p50=" << p50 << "ms p99=" << p99
-			  << "ms\n";
+	std::cout << "ui frame hooks (120 actions): p50=" << p50 << "ms p99=" << p99 << "ms\n";
 	Check(p99 <= 1.0, "GATE-05 UI frame hook p99", std::to_string(p99) + "ms");
 	return true;
 }

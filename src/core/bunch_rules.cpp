@@ -16,13 +16,7 @@ BunchCycleTransition TickBunchCycle(
 	if (const GameplayDecisions *decisions = CurrentGameplayDecisions();
 		decisions != nullptr && decisions->tick_bunch_cycle) {
 		if (const auto transition = decisions->tick_bunch_cycle(
-				unable,
-				resource,
-				cirt_q,
-				cirt_max,
-				dolly_unavailable,
-				has_game,
-				network
+				unable, resource, cirt_q, cirt_max, dolly_unavailable, has_game, network
 			)) {
 			return *transition;
 		}
@@ -89,8 +83,7 @@ bool GameSoonMatches(
 	bool escave_matches,
 	bool spot_matches
 ) {
-	return has_game &&
-		CultTownMatches(is_race, town_is_escave, escave_matches, spot_matches);
+	return has_game && CultTownMatches(is_race, town_is_escave, escave_matches, spot_matches);
 }
 
 bool ValidateBunchDollyIndices(int bios_index, int cycle_count, const int *dolly_indices) {
@@ -177,37 +170,22 @@ HarvestStartPlan PlanHarvestStart(bool gamer_wait_game, bool already_end) {
 	return plan;
 }
 
-RaceStartBranch PlanRaceStartBranch(
-	bool no_goods_type,
-	bool location_matches,
-	bool gamer_in_shop
-) {
+RaceStartBranch PlanRaceStartBranch(bool no_goods_type, bool location_matches, bool gamer_in_shop) {
 	if (!location_matches || !gamer_in_shop) {
 		return RaceStartBranch::None;
 	}
-	return no_goods_type ? RaceStartBranch::StartGoods
-						 : RaceStartBranch::GamerGoods;
+	return no_goods_type ? RaceStartBranch::StartGoods : RaceStartBranch::GamerGoods;
 }
 
 int RaceStartGoodsCount(bool no_goods_type, int configured_count) {
 	return no_goods_type ? kRaceStartGoods : configured_count;
 }
 
-bool RaceStartLotteryWins(
-	int luck,
-	int add_luck,
-	int roll100,
-	bool has_goods
-) {
+bool RaceStartLotteryWins(int luck, int add_luck, int roll100, bool has_goods) {
 	return (luck + add_luck > roll100) && has_goods;
 }
 
-RaceJoinPlan PlanRaceJoin(
-	bool race_mech,
-	int total,
-	int goods_count,
-	bool one_goods_type
-) {
+RaceJoinPlan PlanRaceJoin(bool race_mech, int total, int goods_count, bool one_goods_type) {
 	RaceJoinPlan plan;
 	plan.join = race_mech && total < kRaceStartGoods;
 	plan.goods_after = goods_count;
@@ -230,11 +208,7 @@ int RaceWaitTicks(int base_wait, int dominance) {
 	return base_wait + (base_wait * dominance) / 100;
 }
 
-HarvestFarmerSpawn PlanHarvestFarmerSpawn(
-	bool network,
-	bool current_world,
-	bool kron_active
-) {
+HarvestFarmerSpawn PlanHarvestFarmerSpawn(bool network, bool current_world, bool kron_active) {
 	if (network) {
 		return HarvestFarmerSpawn::NetworkSkip;
 	}
@@ -244,12 +218,7 @@ HarvestFarmerSpawn PlanHarvestFarmerSpawn(
 	return HarvestFarmerSpawn::WorldFlyFarmer;
 }
 
-CirtDelivery ApplyCirtDelivery(
-	int cirt_q,
-	int cirt_max,
-	int gamer_cirt,
-	int strength
-) {
+CirtDelivery ApplyCirtDelivery(int cirt_q, int cirt_max, int gamer_cirt, int strength) {
 	CirtDelivery delivery;
 	delivery.cirt_q = cirt_q + strength;
 	delivery.gamer_cirt = gamer_cirt + strength;

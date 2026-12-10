@@ -119,12 +119,8 @@ enum class CaravanCargo {
 
 // Caravan cargo preference: only caravan mechs in a live bunch take cargo, and
 // artifacts win over mech parts.
-CaravanCargo ChooseCaravanCargo(
-	bool caravan_mech,
-	bool bunch_unable,
-	bool has_artifact,
-	bool has_part
-);
+CaravanCargo
+ChooseCaravanCargo(bool caravan_mech, bool bunch_unable, bool has_artifact, bool has_part);
 
 constexpr int kDollyTailLen = 10;
 constexpr int kDollyTailPeriod = 20;
@@ -249,8 +245,7 @@ FlyFarmerQuantDecision DecideFlyFarmerQuant(
 // Town passenger wait: increment while non-zero, then apply the RND(5) and
 // RND(3) resets and the final >3 reset. The callback is only invoked when the
 // legacy short-circuit reaches the corresponding RND.
-template <typename Roll>
-int AdvancePassengerWait(int wait, Roll roll) {
+template<typename Roll> int AdvancePassengerWait(int wait, Roll roll) {
 	if (wait) {
 		++wait;
 	}
@@ -367,17 +362,9 @@ class Universe {
 	// Queues an off-screen order. Move applies on the next AdvanceOrders call;
 	// EnterTown and Travel move one passage leg per advance. A target that is
 	// already current is accepted as a no-op and does not queue an order.
-	bool OrderMove(
-		std::uint32_t actor_id,
-		int x,
-		int y,
-		std::string *error = nullptr
-	);
-	bool OrderEnterTown(
-		std::uint32_t actor_id,
-		std::string_view town,
-		std::string *error = nullptr
-	);
+	bool OrderMove(std::uint32_t actor_id, int x, int y, std::string *error = nullptr);
+	bool
+	OrderEnterTown(std::uint32_t actor_id, std::string_view town, std::string *error = nullptr);
 	bool OrderTravel(
 		std::uint32_t actor_id,
 		std::string_view target_world,
@@ -398,11 +385,8 @@ class Universe {
 	std::uint64_t StateHash() const noexcept;
 
   private:
-	bool FindRoute(
-		std::string_view from,
-		std::string_view to,
-		std::vector<std::string> *route
-	) const;
+	bool
+	FindRoute(std::string_view from, std::string_view to, std::vector<std::string> *route) const;
 
 	std::vector<UniverseWorld> worlds_;
 	std::vector<UniverseTown> towns_;

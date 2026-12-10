@@ -227,7 +227,7 @@ bool ParseTypeCategory(std::string_view text, TypeCategory *category) {
 	for (TypeCategory candidate : categories) {
 		const std::string_view name = TypeCategoryName(candidate);
 		const bool plural = text.size() == name.size() + 1 && text.back() == 's' &&
-			text.substr(0, name.size()) == name;
+							text.substr(0, name.size()) == name;
 		if (text == name || plural) {
 			*category = candidate;
 			return true;
@@ -308,8 +308,8 @@ bool TypeRegistry::Register(TypeRecord record, std::string *error) {
 			Fail(error, "type name must be <namespace>:<category>/<name>");
 			return false;
 		}
-		record.name = record.name.substr(0, colon + 1) + TypeCategorySlug(record.category) +
-			"/" + std::string(rest);
+		record.name = record.name.substr(0, colon + 1) + TypeCategorySlug(record.category) + "/" +
+					  std::string(rest);
 	}
 	if (record.name.find(':') == std::string::npos) {
 		Fail(error, "type name must be <namespace>:<category>/<name>");
@@ -376,10 +376,7 @@ bool TypeRegistry::Insert(TypeRecord record, std::string *error) {
 	const std::size_t index = records_.size();
 	by_name_.emplace(record.name, index);
 	if (record.source_mod == "base") {
-		by_runtime_.emplace(
-			RuntimeKey(record.category, record.runtime_id),
-			index
-		);
+		by_runtime_.emplace(RuntimeKey(record.category, record.runtime_id), index);
 	}
 	records_.push_back(std::move(record));
 	RecomputeHashes();
@@ -397,13 +394,9 @@ bool TypeRegistry::Seal(std::string *error) {
 			scripted.push_back(index);
 		}
 	}
-	std::sort(
-		scripted.begin(),
-		scripted.end(),
-		[this](std::size_t left, std::size_t right) {
-			return records_[left].name < records_[right].name;
-		}
-	);
+	std::sort(scripted.begin(), scripted.end(), [this](std::size_t left, std::size_t right) {
+		return records_[left].name < records_[right].name;
+	});
 
 	std::uint32_t next_id = kFirstScriptedRuntimeId;
 	for (std::size_t index : scripted) {
@@ -416,10 +409,7 @@ bool TypeRegistry::Seal(std::string *error) {
 			++next_id;
 		}
 		record.runtime_id = next_id++;
-		by_runtime_.emplace(
-			RuntimeKey(record.category, record.runtime_id),
-			index
-		);
+		by_runtime_.emplace(RuntimeKey(record.category, record.runtime_id), index);
 	}
 
 	sealed_ = true;
@@ -444,13 +434,9 @@ void TypeRegistry::RecomputeHashes() {
 	for (const TypeRecord &record : records_) {
 		sorted.push_back(&record);
 	}
-	std::sort(
-		sorted.begin(),
-		sorted.end(),
-		[](const TypeRecord *left, const TypeRecord *right) {
-			return left->name < right->name;
-		}
-	);
+	std::sort(sorted.begin(), sorted.end(), [](const TypeRecord *left, const TypeRecord *right) {
+		return left->name < right->name;
+	});
 	for (const TypeRecord *record : sorted) {
 		sim_hash_ = HashInteger(sim_hash_, record->sim_hash);
 		content_hash_ = HashInteger(content_hash_, record->content_hash);
@@ -496,10 +482,7 @@ const TypeRecord *TypeRegistry::Find(TypeCategory category, std::string_view nam
 	return nullptr;
 }
 
-const TypeRecord *TypeRegistry::Find(
-	TypeCategory category,
-	std::uint32_t runtime_id
-) const {
+const TypeRecord *TypeRegistry::Find(TypeCategory category, std::uint32_t runtime_id) const {
 	const auto found = by_runtime_.find(RuntimeKey(category, runtime_id));
 	if (found == by_runtime_.end()) {
 		return nullptr;
@@ -514,13 +497,9 @@ std::vector<TypeRecord> TypeRegistry::List(TypeCategory category) const {
 			result.push_back(record);
 		}
 	}
-	std::sort(
-		result.begin(),
-		result.end(),
-		[](const TypeRecord &left, const TypeRecord &right) {
-			return left.name < right.name;
-		}
-	);
+	std::sort(result.begin(), result.end(), [](const TypeRecord &left, const TypeRecord &right) {
+		return left.name < right.name;
+	});
 	return result;
 }
 
@@ -534,19 +513,12 @@ std::size_t TypeRegistry::Count(TypeCategory category) const {
 	return count;
 }
 
-std::int32_t TypeRegistry::LegacyId(
-	TypeCategory category,
-	std::string_view name
-) const {
+std::int32_t TypeRegistry::LegacyId(TypeCategory category, std::string_view name) const {
 	const TypeRecord *record = Find(category, name);
 	return record != nullptr ? record->legacy_id : -1;
 }
 
-bool BuildBaseTypeCatalog(
-	const GameData &data,
-	TypeRegistry &registry,
-	std::string *error
-) {
+bool BuildBaseTypeCatalog(const GameData &data, TypeRegistry &registry, std::string *error) {
 	registry.Reset();
 	for (std::size_t index = 0; index < data.Items().size(); ++index) {
 		if (!registry.AddBase(
@@ -613,67 +585,37 @@ bool BuildBaseTypeCatalog(
 	}
 
 	for (const MusicDefinition &music : data.Music()) {
-		if (!registry.AddBase(
-				TypeCategory::Music,
-				music.name,
-				music.legacy_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Music, music.name, music.legacy_id, error)) {
 			return false;
 		}
 	}
 
 	for (const EffectDefinition &effect : data.BaseEffects()) {
-		if (!registry.AddBase(
-				TypeCategory::Effect,
-				effect.name,
-				effect.effect_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Effect, effect.name, effect.effect_id, error)) {
 			return false;
 		}
 	}
 
 	for (const SoundDefinition &sound : data.BaseSounds()) {
-		if (!registry.AddBase(
-				TypeCategory::Sound,
-				sound.name,
-				sound.legacy_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Sound, sound.name, sound.legacy_id, error)) {
 			return false;
 		}
 	}
 
 	for (const BulletDefinition &bullet : data.BaseBullets()) {
-		if (!registry.AddBase(
-				TypeCategory::Bullet,
-				bullet.name,
-				bullet.bullet_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Bullet, bullet.name, bullet.bullet_id, error)) {
 			return false;
 		}
 	}
 
 	for (const TabutaskDefinition &task : data.BaseTabutasks()) {
-		if (!registry.AddBase(
-				TypeCategory::Tabutask,
-				task.name,
-				task.work_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Tabutask, task.name, task.work_id, error)) {
 			return false;
 		}
 	}
 
 	for (const ModelDefinition &model : data.BaseModels()) {
-		if (!registry.AddBase(
-				TypeCategory::Model,
-				model.name,
-				model.model_id,
-				error
-			)) {
+		if (!registry.AddBase(TypeCategory::Model, model.name, model.model_id, error)) {
 			return false;
 		}
 	}

@@ -41,11 +41,7 @@ int DeliveryDominanceBonus(int dominance) {
 	return dominance;
 }
 
-bool PassengerSaleRevenge(
-	bool destination_is_current,
-	bool roll_zero,
-	bool source_is_current
-) {
+bool PassengerSaleRevenge(bool destination_is_current, bool roll_zero, bool source_is_current) {
 	return !destination_is_current && roll_zero && !source_is_current;
 }
 
@@ -53,12 +49,7 @@ bool ArrestSucceeds(bool has_escave_item, bool has_matching_item) {
 	return has_escave_item && has_matching_item;
 }
 
-bool ThiefSourceEligible(
-	bool is_caravan,
-	bool has_item,
-	bool item_marked,
-	bool is_glorx
-) {
+bool ThiefSourceEligible(bool is_caravan, bool has_item, bool item_marked, bool is_glorx) {
 	return is_caravan && has_item && !item_marked && !is_glorx;
 }
 
@@ -69,8 +60,7 @@ SellTreasureOutcome PlanSellTreasure(bool shop_locked, bool has_treasure) {
 	return has_treasure ? SellTreasureOutcome::Sell : SellTreasureOutcome::Promote;
 }
 
-SellMoveSource
-ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact) {
+SellMoveSource ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact) {
 	if (prefer_mech_part && has_mech_part) {
 		return SellMoveSource::MechPart;
 	}

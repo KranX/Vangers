@@ -96,7 +96,9 @@ int main() {
 
 	core::Shop oracle("TestTown");
 	Check(
-		oracle.AddItem("TEST_GUN", core::ShopPrice{item_price, live.items[0].sell_price}, -1, -1, &error),
+		oracle.AddItem(
+			"TEST_GUN", core::ShopPrice{item_price, live.items[0].sell_price}, -1, -1, &error
+		),
 		"oracle item",
 		error
 	);
@@ -116,8 +118,8 @@ int main() {
 	Check(
 		NumberIs(
 			session.Engine(),
-			"vangers.rules.trade.live_coef(vangers.game.shop(), " +
-				std::to_string(stage_word) + ")",
+			"vangers.rules.trade.live_coef(vangers.game.shop(), " + std::to_string(stage_word) +
+				")",
 			stage_coef
 		),
 		"live stage coef shadow"
@@ -158,11 +160,12 @@ int main() {
 	);
 
 	// Snapshot values used by the rules match the C++ actor state verbatim.
-	Check(NumberIs(session.Engine(), "vangers.game.get(1).credits", player.credits), "live credits");
+	Check(
+		NumberIs(session.Engine(), "vangers.game.get(1).credits", player.credits), "live credits"
+	);
 	Check(NumberIs(session.Engine(), "vangers.game.get(1).armor", player.armor), "live armor");
 	Check(
-		NumberIs(session.Engine(), "vangers.game.get(1).inventory.TEST_GUN", 2),
-		"live inventory"
+		NumberIs(session.Engine(), "vangers.game.get(1).inventory.TEST_GUN", 2), "live inventory"
 	);
 
 	// The data-based rule still agrees with the fixture price table.
@@ -182,9 +185,7 @@ int main() {
 	double revision_same = 0;
 	double revision_after = 0;
 	Check(
-		session.Engine().EvaluateNumber(
-			"vangers.game.shop().revision", &revision_before, &error
-		),
+		session.Engine().EvaluateNumber("vangers.game.shop().revision", &revision_before, &error),
 		"shop revision",
 		error
 	);
@@ -192,9 +193,7 @@ int main() {
 	LiveShop unchanged = session.Shop();
 	session.SetShop(unchanged);
 	Check(
-		session.Engine().EvaluateNumber(
-			"vangers.game.shop().revision", &revision_same, &error
-		),
+		session.Engine().EvaluateNumber("vangers.game.shop().revision", &revision_same, &error),
 		"shop revision same",
 		error
 	);
@@ -203,9 +202,7 @@ int main() {
 	changed.items[0].price += 1;
 	session.SetShop(changed);
 	Check(
-		session.Engine().EvaluateNumber(
-			"vangers.game.shop().revision", &revision_after, &error
-		),
+		session.Engine().EvaluateNumber("vangers.game.shop().revision", &revision_after, &error),
 		"shop revision changed",
 		error
 	);

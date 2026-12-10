@@ -1,7 +1,7 @@
 #include "scripting_config.h"
 
-#include <cstdlib>
 #include <cctype>
+#include <cstdlib>
 
 namespace vangers::core {
 namespace {
@@ -114,8 +114,8 @@ bool ParseScriptingDomains(
 	while (start <= text.size()) {
 		const std::size_t comma = text.find(',', start);
 		const std::string_view raw = comma == std::string_view::npos
-			? text.substr(start)
-			: text.substr(start, comma - start);
+										 ? text.substr(start)
+										 : text.substr(start, comma - start);
 		const std::string_view domain = Trim(raw);
 		if (domain.empty()) {
 			if (error != nullptr) {
@@ -215,12 +215,7 @@ bool ApplyScriptingArgument(
 	return true;
 }
 
-bool LoadScriptingConfig(
-	int argc,
-	char **argv,
-	ScriptingConfig *config,
-	std::string *error
-) {
+bool LoadScriptingConfig(int argc, char **argv, ScriptingConfig *config, std::string *error) {
 	if (config == nullptr) {
 		if (error != nullptr) {
 			*error = "scripting config output is null";

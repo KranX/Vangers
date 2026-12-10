@@ -29,9 +29,7 @@ int main() {
 	GameData data;
 	std::string error;
 	Check(
-		data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error),
-		"load data",
-		error
+		data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error), "load data", error
 	);
 
 	ScriptEngine engine;
@@ -40,10 +38,7 @@ int main() {
 
 	ScriptHost host(engine, TEST_MODULE_DIR);
 	Check(host.LoadMods("mods_data", &error), "load data mod", error);
-	Check(
-		host.Mods().size() == 1 && host.Mods()[0].name == "example",
-		"data mod registered"
-	);
+	Check(host.Mods().size() == 1 && host.Mods()[0].name == "example", "data mod registered");
 
 	const ItemDefinition *item = data.FindItem("MOD_CORN");
 	Check(item != nullptr, "mod item exists");
@@ -53,11 +48,7 @@ int main() {
 
 	double lua_item = 0;
 	Check(
-		engine.EvaluateNumber(
-			"vangers.data.item('MOD_CORN') and 1 or 0",
-			&lua_item,
-			&error
-		),
+		engine.EvaluateNumber("vangers.data.item('MOD_CORN') and 1 or 0", &lua_item, &error),
 		"lua mod item lookup",
 		error
 	);

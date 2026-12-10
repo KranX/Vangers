@@ -28,12 +28,12 @@
 #include "../particle/particle.h"
 #include "../particle/partmap.h"
 
+#include "../uvs/univang.h"
 #include "hobj.h"
 #include "items.h"
 #include "mechos.h"
 #include "moveland.h"
 #include "sensor.h"
-#include "../uvs/univang.h"
 
 #include <cmath>
 #include <cstring>
@@ -88,8 +88,7 @@ bool FindModel(const std::string &name, int *model_id, std::string *error) {
 		return false;
 	}
 	for (int index = 0; index < ModelD.MaxModel; ++index) {
-		if (ModelD.NameData[index] != nullptr &&
-			name == ModelD.NameData[index]) {
+		if (ModelD.NameData[index] != nullptr && name == ModelD.NameData[index]) {
 			*model_id = index;
 			return true;
 		}
@@ -149,24 +148,16 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	object->PrevBaseList = nullptr;
 	object->NextViewList = nullptr;
 	object->PrevViewList = nullptr;
-	*static_cast<Object *>(object) =
-		ModelD.ActiveModel(static_cast<char>(model_id));
+	*static_cast<Object *>(object) = ModelD.ActiveModel(static_cast<char>(model_id));
 	object->ID = ID_STATIC;
 	object->Status = 0;
 	object->script_id = spawn.request.id;
 	object->world = spawn.world;
-	object->R_curr =
-		Vector(spawn.request.x, spawn.request.y, spawn.request.z);
+	object->R_curr = Vector(spawn.request.x, spawn.request.y, spawn.request.z);
 	cycleTor(object->R_curr.x, object->R_curr.y);
 	object->set_active(0);
 	object->set_3D(
-		SET_3D_DIRECT_PLACE,
-		object->R_curr.x,
-		object->R_curr.y,
-		object->R_curr.z,
-		0,
-		0,
-		0
+		SET_3D_DIRECT_PLACE, object->R_curr.x, object->R_curr.y, object->R_curr.z, 0, 0, 0
 	);
 	object->GetVisible();
 	object->update_coord();
@@ -259,14 +250,7 @@ struct ScriptedSensorOwner: LocationEngine {
 	void Touch(GeneralObject *obj, SensorDataType *p) override {
 		(void)p;
 		if (touch_callback != nullptr && obj != nullptr) {
-			touch_callback(
-				kind,
-				script_id,
-				obj->ID,
-				obj->R_curr.x,
-				obj->R_curr.y,
-				obj->R_curr.z
-			);
+			touch_callback(kind, script_id, obj->ID, obj->R_curr.x, obj->R_curr.y, obj->R_curr.z);
 		}
 	}
 
@@ -316,13 +300,7 @@ void ScriptedEngine::Quant(void) {
 			return;
 		}
 		const vangers::core::CyclicTransition transition =
-			vangers::core::TickCyclic(
-				Mode,
-				Time,
-				DeactiveTime,
-				ActiveTime,
-				GAME_TIME_COEFF
-			);
+			vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, GAME_TIME_COEFF);
 		Mode = transition.mode;
 		Time = transition.time;
 		if (transition.activate) {
@@ -481,21 +459,13 @@ int ScriptedEngineTicks(int seconds) {
 	return ticks > 0 ? ticks : 1;
 }
 
-MobileLocation *CreateEngineModel(
-	const std::string &name,
-	int x,
-	int y,
-	std::uint32_t id,
-	std::string *error
-) {
+MobileLocation *
+CreateEngineModel(const std::string &name, int x, int y, std::uint32_t id, std::string *error) {
 	MobileLocation *base = FindMobileLocation(const_cast<char *>(name.c_str()));
 	if (base != nullptr) {
 		const std::string clone_name = "SE" + std::to_string(id);
-		MobileLocation *clone = base->cloning(
-			getDistX(x, base->x0),
-			getDistY(y, base->y0),
-			clone_name.c_str()
-		);
+		MobileLocation *clone =
+			base->cloning(getDistX(x, base->x0), getDistY(y, base->y0), clone_name.c_str());
 		if (clone == nullptr && error != nullptr) {
 			*error = "failed to clone engine model: " + name;
 		}
@@ -599,10 +569,8 @@ void RemoveLocationEngine(LocationEngine *engine) {
 	}
 }
 
-SensorDataType *CreateTouchSensor(
-	const ScriptedVolumeSpawnRequest &request,
-	LocationEngine *owner
-) {
+SensorDataType *
+CreateTouchSensor(const ScriptedVolumeSpawnRequest &request, LocationEngine *owner) {
 	SensorDataType *sensor = new SensorDataType;
 	sensor->GeneralObject::Init();
 	sensor->R_curr = Vector(request.x, request.y, request.z);
@@ -638,8 +606,7 @@ SensorDataType *CreateTouchSensor(
 }
 
 void DestroyTouchSensor(SensorDataType *sensor) {
-	SensorDataType **data =
-		new SensorDataType *[SnsTableSize > 0 ? SnsTableSize - 1 : 0];
+	SensorDataType **data = new SensorDataType *[SnsTableSize > 0 ? SnsTableSize - 1 : 0];
 	int target = 0;
 	for (int source = 0; source < SnsTableSize; ++source) {
 		if (SensorObjectData[source] != sensor) {
@@ -743,10 +710,7 @@ void DetachScriptedElevator(EnterCenter *center, ScriptedElevator *engine) {
 	center->NumEnter = new_num > 0 ? new_num : 0;
 }
 
-bool SpawnScriptedElevator(
-	const ScriptedVolumeSpawnRequest &request,
-	std::string *error
-) {
+bool SpawnScriptedElevator(const ScriptedVolumeSpawnRequest &request, std::string *error) {
 	if (request.town.empty()) {
 		if (error != nullptr) {
 			*error = "scripted elevator town is empty";
@@ -781,14 +745,12 @@ bool SpawnScriptedElevator(
 	if ((escave != nullptr && escave->Pworld != current_world) ||
 		(spot != nullptr && spot->Pworld != current_world)) {
 		if (error != nullptr) {
-			*error = "scripted elevator town is not in the current world: " +
-				request.town;
+			*error = "scripted elevator town is not in the current world: " + request.town;
 		}
 		return false;
 	}
-	uvsTarget *target = escave != nullptr
-		? static_cast<uvsTarget *>(escave)
-		: static_cast<uvsTarget *>(spot);
+	uvsTarget *target =
+		escave != nullptr ? static_cast<uvsTarget *>(escave) : static_cast<uvsTarget *>(spot);
 	EnterCenter *center = target->unitPtr.EnterT;
 	if (center == nullptr) {
 		if (error != nullptr) {
@@ -799,13 +761,7 @@ bool SpawnScriptedElevator(
 
 	MobileLocation *ml = nullptr;
 	if (!request.model.empty()) {
-		ml = CreateEngineModel(
-			request.model,
-			request.x,
-			request.y,
-			request.id,
-			error
-		);
+		ml = CreateEngineModel(request.model, request.x, request.y, request.id, error);
 		if (ml == nullptr) {
 			return false;
 		}
@@ -815,9 +771,8 @@ bool SpawnScriptedElevator(
 
 	ScriptedElevator *engine = new ScriptedElevator;
 	engine->script_id = request.id;
-	engine->scripted_sensor_type = escave != nullptr
-		? SensorTypeList::ESCAVE
-		: SensorTypeList::SPOT;
+	engine->scripted_sensor_type =
+		escave != nullptr ? SensorTypeList::ESCAVE : SensorTypeList::SPOT;
 	engine->scripted_time = 0;
 	engine->NetID = 0;
 	engine->Type = EngineTypeList::ELEVATOR;
@@ -885,10 +840,7 @@ void DestroyScriptedElevator(ScriptedVolumeRecord &record) {
 	record.ml = nullptr;
 }
 
-bool SpawnRichEngine(
-	const ScriptedVolumeSpawnRequest &request,
-	std::string *error
-) {
+bool SpawnRichEngine(const ScriptedVolumeSpawnRequest &request, std::string *error) {
 	if (request.engine_mode != kScriptedEngineModeDoor &&
 		request.engine_mode != kScriptedEngineModeCyclic) {
 		if (error != nullptr) {
@@ -896,35 +848,29 @@ bool SpawnRichEngine(
 		}
 		return false;
 	}
-	if (request.active_phase < 0 || request.active_phase > 3 ||
-		request.deactive_phase < 0 || request.deactive_phase > 3) {
+	if (request.active_phase < 0 || request.active_phase > 3 || request.deactive_phase < 0 ||
+		request.deactive_phase > 3) {
 		if (error != nullptr) {
 			*error = "scripted engine phase is out of range";
 		}
 		return false;
 	}
-	if (request.open_time < 0 || request.open_time > 60 ||
-		request.close_time < 0 || request.close_time > 60) {
+	if (request.open_time < 0 || request.open_time > 60 || request.close_time < 0 ||
+		request.close_time > 60) {
 		if (error != nullptr) {
 			*error = "scripted engine time is out of range";
 		}
 		return false;
 	}
-	if (request.sound_id < 0 || request.sound_id > 7 ||
-		request.lock_flag < 0 || request.lock_flag > 3) {
+	if (request.sound_id < 0 || request.sound_id > 7 || request.lock_flag < 0 ||
+		request.lock_flag > 3) {
 		if (error != nullptr) {
 			*error = "scripted engine sound or lock is out of range";
 		}
 		return false;
 	}
 
-	MobileLocation *ml = CreateEngineModel(
-		request.model,
-		request.x,
-		request.y,
-		request.id,
-		error
-	);
+	MobileLocation *ml = CreateEngineModel(request.model, request.x, request.y, request.id, error);
 	if (ml == nullptr) {
 		return false;
 	}
@@ -935,12 +881,10 @@ bool SpawnRichEngine(
 	engine->script_id = request.id;
 	engine->scripted_mode = request.engine_mode;
 	engine->NetID = 0;
-	engine->Type = request.engine_mode == kScriptedEngineModeCyclic
-		? EngineTypeList::CYCLIC
-		: EngineTypeList::DOOR;
-	engine->Mode = request.engine_mode == kScriptedEngineModeCyclic
-		? EngineModeList::SEND_PROCESS
-		: EngineModeList::WAIT;
+	engine->Type = request.engine_mode == kScriptedEngineModeCyclic ? EngineTypeList::CYCLIC
+																	: EngineTypeList::DOOR;
+	engine->Mode = request.engine_mode == kScriptedEngineModeCyclic ? EngineModeList::SEND_PROCESS
+																	: EngineModeList::WAIT;
 	engine->NetMode = engine->Mode;
 	engine->MLLink = ml;
 	engine->ActivePhase = request.active_phase;
@@ -1018,12 +962,8 @@ void ScriptedWorldSetTouchCallback(ScriptedWorldTouchFn callback) {
 	touch_callback = callback;
 }
 
-bool ScriptedVolumeSpawn(
-	const ScriptedVolumeSpawnRequest &request,
-	std::string *error
-) {
-	if (request.radius < 1 || request.radius > 512 || request.height < 1 ||
-		request.height > 2048) {
+bool ScriptedVolumeSpawn(const ScriptedVolumeSpawnRequest &request, std::string *error) {
+	if (request.radius < 1 || request.radius > 512 || request.height < 1 || request.height > 2048) {
 		if (error != nullptr) {
 			*error = "scripted volume radius or height is out of range";
 		}
@@ -1081,11 +1021,7 @@ bool ScriptedVolumeSpawn(
 	return true;
 }
 
-bool ScriptedVolumeDespawn(
-	std::uint32_t id,
-	ScriptedVolumeKind kind,
-	std::string *error
-) {
+bool ScriptedVolumeDespawn(std::uint32_t id, ScriptedVolumeKind kind, std::string *error) {
 	(void)error;
 	for (std::size_t index = 0; index < volumes.size(); ++index) {
 		if (volumes[index].id != id || volumes[index].kind != kind) {
@@ -1096,8 +1032,7 @@ bool ScriptedVolumeDespawn(
 		} else if (volumes[index].engine != nullptr) {
 			DestroyRichEngine(volumes[index]);
 		} else {
-			ScriptedSensorOwner *owner =
-				static_cast<ScriptedSensorOwner *>(volumes[index].owner);
+			ScriptedSensorOwner *owner = static_cast<ScriptedSensorOwner *>(volumes[index].owner);
 			DestroyTouchSensor(volumes[index].sensor);
 			delete owner;
 		}
@@ -1109,11 +1044,7 @@ bool ScriptedVolumeDespawn(
 
 void ScriptedWorldVolumesReset() {
 	while (!volumes.empty()) {
-		ScriptedVolumeDespawn(
-			volumes.back().id,
-			volumes.back().kind,
-			nullptr
-		);
+		ScriptedVolumeDespawn(volumes.back().id, volumes.back().kind, nullptr);
 	}
 }
 
@@ -1169,10 +1100,7 @@ bool ScriptedWorldSaveEngineState(std::string *data, std::string *error) {
 			const ScriptedElevator *elevator = record.elevator;
 			AppendEngineU8(data, 1);
 			AppendEngineU32(data, record.id);
-			AppendEngineU8(
-				data,
-				static_cast<std::uint8_t>(elevator->scripted_sensor_type)
-			);
+			AppendEngineU8(data, static_cast<std::uint8_t>(elevator->scripted_sensor_type));
 			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->UseFlag));
 			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->ActionFlag));
 			AppendEngineU32(data, static_cast<std::uint32_t>(elevator->scripted_time));
@@ -1203,8 +1131,7 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 	std::size_t offset = 4;
 	std::uint32_t version = 0;
 	std::uint32_t count = 0;
-	if (!ReadEngineU32(data, &offset, &version) ||
-		(version != 1 && version != 2) ||
+	if (!ReadEngineU32(data, &offset, &version) || (version != 1 && version != 2) ||
 		!ReadEngineU32(data, &offset, &count) || count > kMaxScriptedVolumes) {
 		if (error != nullptr) {
 			*error = "engine state header is invalid";
@@ -1229,8 +1156,7 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 			std::uint8_t process_flag = 0;
 			std::uint32_t active_time = 0;
 			std::uint32_t deactive_time = 0;
-			if (!ReadEngineU32(data, &offset, &id) ||
-				!ReadEngineU8(data, &offset, &mode) ||
+			if (!ReadEngineU32(data, &offset, &id) || !ReadEngineU8(data, &offset, &mode) ||
 				!ReadEngineU32(data, &offset, &engine_mode) ||
 				!ReadEngineU32(data, &offset, &time) ||
 				!ReadEngineU32(data, &offset, &touch_flag) ||
@@ -1243,14 +1169,12 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 				}
 				return false;
 			}
-			if (mode > kScriptedEngineModeCyclic ||
-				engine_mode > EngineModeList::OPEN || lock_flag > 3 ||
-				time > 1000000 || active_time > 1000000 ||
+			if (mode > kScriptedEngineModeCyclic || engine_mode > EngineModeList::OPEN ||
+				lock_flag > 3 || time > 1000000 || active_time > 1000000 ||
 				deactive_time > 1000000) {
 				continue;
 			}
-			ScriptedVolumeRecord *record =
-				FindVolume(id, ScriptedVolumeKind::Engine);
+			ScriptedVolumeRecord *record = FindVolume(id, ScriptedVolumeKind::Engine);
 			if (record == nullptr || record->engine == nullptr) {
 				continue;
 			}
@@ -1265,12 +1189,9 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 			engine->DeactiveTime = static_cast<int>(deactive_time);
 			if (engine->MLLink != nullptr) {
 				const bool active = engine->scripted_mode == kScriptedEngineModeCyclic
-					? engine->Mode != EngineModeList::SEND_PROCESS
-					: engine->Mode == EngineModeList::OPEN;
-				engine->MLLink->setPhase(
-					active ? engine->ActivePhase : engine->DeactivePhase,
-					0
-				);
+										? engine->Mode != EngineModeList::SEND_PROCESS
+										: engine->Mode == EngineModeList::OPEN;
+				engine->MLLink->setPhase(active ? engine->ActivePhase : engine->DeactivePhase, 0);
 			}
 			continue;
 		}
@@ -1289,13 +1210,10 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 		std::uint32_t mode = 0;
 		std::uint32_t active_time = 0;
 		std::uint32_t deactive_time = 0;
-		if (!ReadEngineU32(data, &offset, &id) ||
-			!ReadEngineU8(data, &offset, &sensor_type) ||
+		if (!ReadEngineU32(data, &offset, &id) || !ReadEngineU8(data, &offset, &sensor_type) ||
 			!ReadEngineU32(data, &offset, &use_flag) ||
-			!ReadEngineU32(data, &offset, &action_flag) ||
-			!ReadEngineU32(data, &offset, &time) ||
-			!ReadEngineU8(data, &offset, &action_enable) ||
-			!ReadEngineU32(data, &offset, &mode) ||
+			!ReadEngineU32(data, &offset, &action_flag) || !ReadEngineU32(data, &offset, &time) ||
+			!ReadEngineU8(data, &offset, &action_enable) || !ReadEngineU32(data, &offset, &mode) ||
 			!ReadEngineU32(data, &offset, &active_time) ||
 			!ReadEngineU32(data, &offset, &deactive_time)) {
 			if (error != nullptr) {
@@ -1303,16 +1221,14 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 			}
 			return false;
 		}
-		if (sensor_type != SensorTypeList::ESCAVE &&
-			sensor_type != SensorTypeList::SPOT) {
+		if (sensor_type != SensorTypeList::ESCAVE && sensor_type != SensorTypeList::SPOT) {
 			continue;
 		}
-		if (time > 1000000 || mode > EngineModeList::OPEN ||
-			active_time > 1000000 || deactive_time > 1000000) {
+		if (time > 1000000 || mode > EngineModeList::OPEN || active_time > 1000000 ||
+			deactive_time > 1000000) {
 			continue;
 		}
-		ScriptedVolumeRecord *record =
-			FindVolume(id, ScriptedVolumeKind::Engine);
+		ScriptedVolumeRecord *record = FindVolume(id, ScriptedVolumeKind::Engine);
 		if (record == nullptr || record->elevator == nullptr) {
 			continue;
 		}
@@ -1339,18 +1255,14 @@ bool ScriptedWorldLoadEngineState(std::string_view data, std::string *error) {
 		}
 		if (elevator->MLLink != nullptr) {
 			elevator->MLLink->setPhase(
-				elevator->UseFlag != 0 ? elevator->ActivePhase : elevator->DeactivePhase,
-				0
+				elevator->UseFlag != 0 ? elevator->ActivePhase : elevator->DeactivePhase, 0
 			);
 		}
 	}
 	return true;
 }
 
-bool ScriptedBulletSpawn(
-	const ScriptedBulletSpawnRequest &request,
-	std::string *error
-) {
+bool ScriptedBulletSpawn(const ScriptedBulletSpawnRequest &request, std::string *error) {
 	if (GameBulletData == nullptr || GameBulletNum <= 0) {
 		if (error != nullptr) {
 			*error = "game bullet catalog is not loaded";
@@ -1385,22 +1297,14 @@ bool ScriptedBulletSpawn(
 	if (getDistX(target.x, from.x) == 0 && getDistY(target.y, from.y) == 0) {
 		target.x = XCYCL(from.x + 512);
 	}
-	bullet->CreateBullet(
-		from,
-		target,
-		nullptr,
-		&GameBulletData[template_index],
-		nullptr,
-		512
-	);
+	bullet->CreateBullet(from, target, nullptr, &GameBulletData[template_index], nullptr, 512);
 	bullet->ScriptedID = static_cast<int>(request.id);
 	return true;
 }
 
 bool ScriptedBulletDespawn(std::uint32_t id, std::string *error) {
 	(void)error;
-	for (GeneralObject *object = BulletD.Tail; object != nullptr;
-		 object = object->NextTypeList) {
+	for (GeneralObject *object = BulletD.Tail; object != nullptr; object = object->NextTypeList) {
 		BulletObject *bullet = static_cast<BulletObject *>(object);
 		if (bullet->ScriptedID == static_cast<int>(id)) {
 			bullet->Status |= SOBJ_DISCONNECT;
@@ -1410,8 +1314,7 @@ bool ScriptedBulletDespawn(std::uint32_t id, std::string *error) {
 }
 
 void ScriptedWorldBulletsReset() {
-	for (GeneralObject *object = BulletD.Tail; object != nullptr;
-		 object = object->NextTypeList) {
+	for (GeneralObject *object = BulletD.Tail; object != nullptr; object = object->NextTypeList) {
 		BulletObject *bullet = static_cast<BulletObject *>(object);
 		if (bullet->ScriptedID != 0) {
 			bullet->Status |= SOBJ_DISCONNECT;
@@ -1439,8 +1342,7 @@ int ScriptedDeviceTicks(int seconds) {
 }
 
 StuffObject *FindBaseDeviceTemplate(const std::string &name) {
-	if (ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr ||
-		uvsItemTable == nullptr) {
+	if (ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr || uvsItemTable == nullptr) {
 		return nullptr;
 	}
 	for (int index = 0; index < ItemD.NumDeviceType; ++index) {
@@ -1522,8 +1424,7 @@ void ScriptedWorldSetDeviceEventCallback(ScriptedDeviceEventFn callback) {
 }
 
 bool ScriptedWorldDeviceCatalogReady() {
-	return ItemD.NumDeviceType > 0 && ItemD.DeviceTypeData != nullptr &&
-		uvsItemTable != nullptr;
+	return ItemD.NumDeviceType > 0 && ItemD.DeviceTypeData != nullptr && uvsItemTable != nullptr;
 }
 
 bool ScriptedWorldRegisterDeviceTypes(
@@ -1545,9 +1446,7 @@ bool ScriptedWorldRegisterDeviceTypes(
 		if (definition.type.empty() || definition.item_name.empty() ||
 			definition.template_name.empty()) {
 			if (warnings != nullptr) {
-				warnings->push_back(
-					definition.type + ": type, item and template are required"
-				);
+				warnings->push_back(definition.type + ": type, item and template are required");
 			}
 			continue;
 		}
@@ -1555,8 +1454,7 @@ bool ScriptedWorldRegisterDeviceTypes(
 		if (base == nullptr) {
 			if (warnings != nullptr) {
 				warnings->push_back(
-					definition.type + ": unknown base device template " +
-					definition.template_name
+					definition.type + ": unknown base device template " + definition.template_name
 				);
 			}
 			continue;
@@ -1564,15 +1462,12 @@ bool ScriptedWorldRegisterDeviceTypes(
 		const int item_type = FindItemTypeByName(definition.item_name);
 		if (item_type < 0) {
 			if (warnings != nullptr) {
-				warnings->push_back(
-					definition.type + ": unknown item " + definition.item_name
-				);
+				warnings->push_back(definition.type + ": unknown item " + definition.item_name);
 			}
 			continue;
 		}
-		if (definition.energy < 0 || definition.energy > 1000 ||
-			definition.cooldown < 0 || definition.cooldown > 60 ||
-			definition.ammo < 0 || definition.ammo > 1000000) {
+		if (definition.energy < 0 || definition.energy > 1000 || definition.cooldown < 0 ||
+			definition.cooldown > 60 || definition.ammo < 0 || definition.ammo > 1000000) {
 			if (warnings != nullptr) {
 				warnings->push_back(definition.type + ": device rules are out of range");
 			}
@@ -1675,20 +1570,15 @@ void ScriptedWorldDeviceEvent(StuffObject *device, ScriptedDeviceEvent event) {
 	}
 }
 
-bool ScriptedDeviceSpawn(
-	const ScriptedDeviceSpawnRequest &request,
-	std::string *error
-) {
-	if (uvsItemTable == nullptr || ItemD.NumDeviceType <= 0 ||
-		ItemD.DeviceTypeData == nullptr) {
+bool ScriptedDeviceSpawn(const ScriptedDeviceSpawnRequest &request, std::string *error) {
+	if (uvsItemTable == nullptr || ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr) {
 		if (error != nullptr) {
 			*error = "game device catalog is not loaded";
 		}
 		return false;
 	}
-	StuffObject *base = request.item_type >= 0
-		? FindScriptedDevicePrototype(request.item_type)
-		: nullptr;
+	StuffObject *base =
+		request.item_type >= 0 ? FindScriptedDevicePrototype(request.item_type) : nullptr;
 	if (base == nullptr) {
 		base = FindBaseDeviceTemplate(request.template_name);
 	}
@@ -1699,10 +1589,9 @@ bool ScriptedDeviceSpawn(
 		return false;
 	}
 	const int storage = base->StuffType == DEVICE_ID_GUN
-		? ITEM_GUN_DEVICE
-		: (base->StuffType == DEVICE_ID_CHANGER ? ITEM_CHANGER : ITEM_OTHER);
-	StuffObject *item =
-		static_cast<StuffObject *>(ItemD.GetObject(storage));
+							? ITEM_GUN_DEVICE
+							: (base->StuffType == DEVICE_ID_CHANGER ? ITEM_CHANGER : ITEM_OTHER);
+	StuffObject *item = static_cast<StuffObject *>(ItemD.GetObject(storage));
 	if (item == nullptr) {
 		if (error != nullptr) {
 			*error = "device pool is exhausted";
@@ -1710,8 +1599,7 @@ bool ScriptedDeviceSpawn(
 		return false;
 	}
 	int model_id = -1;
-	if (!request.model.empty() &&
-		!FindModel(request.model, &model_id, error)) {
+	if (!request.model.empty() && !FindModel(request.model, &model_id, error)) {
 		return false;
 	}
 	if (request.item_type >= 0 && request.item_type < MAX_ITEM_TYPE &&
@@ -1726,11 +1614,7 @@ bool ScriptedDeviceSpawn(
 	if (model_id >= 0) {
 		base->ModelID = model_id;
 	}
-	item->CreateStuff(
-		Vector(request.x, request.y, request.z),
-		base,
-		STUFF_CREATE_NONE
-	);
+	item->CreateStuff(Vector(request.x, request.y, request.z), base, STUFF_CREATE_NONE);
 	base->ModelID = prototype_model;
 	if (model_id >= 0) {
 		item->ModelID = model_id;
@@ -1741,8 +1625,7 @@ bool ScriptedDeviceSpawn(
 
 bool ScriptedDeviceDespawn(std::uint32_t id, std::string *error) {
 	(void)error;
-	for (GeneralObject *object = ItemD.Tail; object != nullptr;
-		 object = object->NextTypeList) {
+	for (GeneralObject *object = ItemD.Tail; object != nullptr; object = object->NextTypeList) {
 		StuffObject *item = static_cast<StuffObject *>(object);
 		if (item->ScriptedID == static_cast<int>(id)) {
 			item->Status |= SOBJ_DISCONNECT;
@@ -1752,8 +1635,7 @@ bool ScriptedDeviceDespawn(std::uint32_t id, std::string *error) {
 }
 
 void ScriptedWorldDevicesReset() {
-	for (GeneralObject *object = ItemD.Tail; object != nullptr;
-		 object = object->NextTypeList) {
+	for (GeneralObject *object = ItemD.Tail; object != nullptr; object = object->NextTypeList) {
 		StuffObject *item = static_cast<StuffObject *>(object);
 		if (item->ScriptedID != 0) {
 			item->Status |= SOBJ_DISCONNECT;

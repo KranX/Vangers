@@ -2,8 +2,8 @@
 #include "../global.h"
 #include <zlib.h>
 
-#include "native_ui_stream.h"
 #include "../iscreen/s_mem.h"
+#include "native_ui_stream.h"
 
 #if defined(_BINARY_SCRIPT_) || defined(_SAVE_BINARY_SCRIPT_)
 #	include "../iscreen/zip.h"

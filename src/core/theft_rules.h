@@ -36,23 +36,14 @@ int DeliveryDominanceBonus(int dominance);
 // not the current town, the source is not the current town, and the legacy
 // RND(2) roll returned zero. The caller must only roll RND(2) after the
 // destination check, matching the legacy short-circuit.
-bool PassengerSaleRevenge(
-	bool destination_is_current,
-	bool roll_zero,
-	bool source_is_current
-);
+bool PassengerSaleRevenge(bool destination_is_current, bool roll_zero, bool source_is_current);
 
 // uvsEscave::arrest needs the escave item and a matching item in the vanger.
 bool ArrestSucceeds(bool has_escave_item, bool has_matching_item);
 
 // Shared thief guard: caravan mech, an unmarked source item, and (escave only)
 // a world other than Glorx. Spot callers pass is_glorx=false.
-bool ThiefSourceEligible(
-	bool is_caravan,
-	bool has_item,
-	bool item_marked,
-	bool is_glorx
-);
+bool ThiefSourceEligible(bool is_caravan, bool has_item, bool item_marked, bool is_glorx);
 
 enum class SellTreasureOutcome {
 	Blocked,
@@ -72,8 +63,7 @@ enum class SellMoveSource {
 
 // uvsVanger::sell_move_Item selection: `prefer_mech_part` is the legacy
 // `where` flag; artifacts are the fallback, then mech parts again.
-SellMoveSource
-ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact);
+SellMoveSource ChooseSellMoveSource(bool prefer_mech_part, bool has_mech_part, bool has_artifact);
 
 } // namespace vangers::core
 

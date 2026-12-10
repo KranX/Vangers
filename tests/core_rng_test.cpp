@@ -79,11 +79,7 @@ int main() {
 	legacy = 42;
 	const std::uint32_t legacy_values[] = {239u, 346u, 951u, 578u, 87u, 906u};
 	for (std::uint32_t value : legacy_values) {
-		Check(
-			LegacyRandom(legacy, 1000) == value,
-			"legacy modulo vector",
-			std::to_string(value)
-		);
+		Check(LegacyRandom(legacy, 1000) == value, "legacy modulo vector", std::to_string(value));
 	}
 
 	legacy = 42;

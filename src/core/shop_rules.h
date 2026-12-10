@@ -15,8 +15,7 @@ int NextPoponkaIndex(int index, int skip, int poponka_max);
 
 // Draws a random bottle id, re-rolling while it equals the reserved `skip` id.
 // `next_roll(max)` must return 0..max-1 and `max` must be positive.
-template <typename NextRoll>
-int SelectRandomPoponkaIndex(NextRoll next_roll, int skip, int max) {
+template<typename NextRoll> int SelectRandomPoponkaIndex(NextRoll next_roll, int skip, int max) {
 	int index = next_roll(max);
 	while (index == skip) {
 		index = next_roll(max);
@@ -45,7 +44,7 @@ bool MayOfferTabuTask(
 
 // First pass starts at `task_id + roll`, then the whole range is retried.
 // Returns the task index or -1. `roll` is the legacy RND(task_count) value.
-template <typename IsAvailable>
+template<typename IsAvailable>
 int FindTabuTask(int task_id, int task_count, int roll, IsAvailable is_available) {
 	if (task_count <= 0) {
 		return -1;
@@ -112,12 +111,7 @@ struct ShopImportDecision {
 	bool reset_passenger_wait = false;
 };
 
-ShopImportDecision PlanShopImport(
-	bool goods,
-	bool conlarver,
-	bool dead_world,
-	bool passenger_good
-);
+ShopImportDecision PlanShopImport(bool goods, bool conlarver, bool dead_world, bool passenger_good);
 
 // ActInt item export trade coefficient: nonzero coef halves the sell price per
 // step; zero doubles it.
@@ -143,14 +137,8 @@ ExportPrice AdjustDeviceExportPrice(
 );
 
 // ActInt ammo export: prepared count scale and the same optional cycle bracket.
-ExportPrice AdjustAmmoExportPrice(
-	int buy,
-	int sell,
-	int param2,
-	bool network,
-	int cirt_q,
-	int cirt_max
-);
+ExportPrice
+AdjustAmmoExportPrice(int buy, int sell, int param2, bool network, int cirt_q, int cirt_max);
 
 // Single-player dominance adjustment for exported items, followed by legacy
 // zero clamps, rotten/dead zeroing and the dead-world zero.

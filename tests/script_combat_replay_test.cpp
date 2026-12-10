@@ -45,20 +45,10 @@ struct Fighter {
 
 void Tick(Fighter &a, Fighter &b) {
 	const vangers::core::DamageResult damage_to_b = vangers::core::ApplyBulletDamage(
-		b.armor,
-		b.energy,
-		a.power,
-		a.original_scale,
-		a.scale,
-		true
+		b.armor, b.energy, a.power, a.original_scale, a.scale, true
 	);
 	const vangers::core::DamageResult damage_to_a = vangers::core::ApplyBulletDamage(
-		a.armor,
-		a.energy,
-		b.power,
-		b.original_scale,
-		b.scale,
-		true
+		a.armor, a.energy, b.power, b.original_scale, b.scale, true
 	);
 	a.armor = damage_to_a.armor;
 	a.energy = damage_to_a.energy;
@@ -89,7 +79,12 @@ std::uint64_t RunCpp(Fighter a, Fighter b, int ticks) {
 	return hash;
 }
 
-bool ReadLuaFighter(vangers::script::ScriptEngine &engine, Fighter *a, Fighter *b, std::string *error) {
+bool ReadLuaFighter(
+	vangers::script::ScriptEngine &engine,
+	Fighter *a,
+	Fighter *b,
+	std::string *error
+) {
 	double aa = 0;
 	double ae = 0;
 	double ba = 0;
@@ -153,21 +148,13 @@ int main() {
 	Fighter lua_a = initial_a;
 	Fighter lua_b = initial_b;
 
-	Check(
-		engine.LoadString("combat_reset()", "combat reset", &error),
-		"reset lua combat",
-		error
-	);
+	Check(engine.LoadString("combat_reset()", "combat reset", &error), "reset lua combat", error);
 
 	for (int tick = 0; tick < 8; ++tick) {
 		Tick(cpp_a, cpp_b);
 		cpp_hash = HashState(cpp_hash, cpp_a, cpp_b);
 
-		Check(
-			engine.LoadString("combat_tick()", "combat tick", &error),
-			"lua combat tick",
-			error
-		);
+		Check(engine.LoadString("combat_tick()", "combat tick", &error), "lua combat tick", error);
 		if (!ReadLuaFighter(engine, &lua_a, &lua_b, &error)) {
 			break;
 		}

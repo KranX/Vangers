@@ -61,9 +61,7 @@ std::string BoolTable(const std::vector<bool> &values) {
 	return text;
 }
 
-std::string AccessTokensLua(
-	const std::vector<vangers::core::DialogAccessToken> &tokens
-) {
+std::string AccessTokensLua(const std::vector<vangers::core::DialogAccessToken> &tokens) {
 	using vangers::core::DialogAccessKind;
 	std::string text = "{";
 	for (std::size_t i = 0; i < tokens.size(); ++i) {
@@ -72,8 +70,7 @@ std::string AccessTokensLua(
 		}
 		switch (tokens[i].kind) {
 		case DialogAccessKind::Value:
-			text += std::string("{kind=\"value\",value=") +
-				(tokens[i].value ? "true}" : "false}");
+			text += std::string("{kind=\"value\",value=") + (tokens[i].value ? "true}" : "false}");
 			break;
 		case DialogAccessKind::Open:
 			text += "{kind=\"open\"}";
@@ -164,11 +161,7 @@ void CheckFlowStatuses(
 		if (!Eval(engine, "diagen_status[" + std::to_string(i + 1) + "]", &status, error)) {
 			return;
 		}
-		Check(
-			status == cells[i].status,
-			"diagen flow status " + call,
-			"cell " + std::to_string(i)
-		);
+		Check(status == cells[i].status, "diagen flow status " + call, "cell " + std::to_string(i));
 	}
 }
 
@@ -196,10 +189,8 @@ std::string LuaValues(const std::vector<std::pair<std::string, std::string>> &va
 	return text;
 }
 
-const char *FindValue(
-	const std::vector<std::pair<std::string, std::string>> &values,
-	const std::string &name
-) {
+const char *
+FindValue(const std::vector<std::pair<std::string, std::string>> &values, const std::string &name) {
 	for (const auto &entry : values) {
 		if (entry.first == name) {
 			return entry.second.c_str();
@@ -214,12 +205,11 @@ void CheckExpansion(
 	const std::vector<std::pair<std::string, std::string>> &values,
 	std::string *error
 ) {
-	const vangers::core::DialogPhraseExpansion expected =
-		vangers::core::ExpandDialogPhrase(phrase, [&values](const std::string &name) {
-			return FindValue(values, name);
-		});
-	const std::string call = "diagen_expand(" + LuaQuote(phrase) + ", " +
-		LuaValues(values) + ", " + LuaQuote(expected.text) + ")";
+	const vangers::core::DialogPhraseExpansion expected = vangers::core::ExpandDialogPhrase(
+		phrase, [&values](const std::string &name) { return FindValue(values, name); }
+	);
+	const std::string call = "diagen_expand(" + LuaQuote(phrase) + ", " + LuaValues(values) + ", " +
+							 LuaQuote(expected.text) + ")";
 	if (!engine.LoadString(call, "diagen expand", error)) {
 		Check(false, "call " + call, *error);
 		return;
@@ -319,7 +309,8 @@ int main() {
 			"function diagen_make_flow(statuses, waiting, looping) "
 			"diagen_cells = {} "
 			"for i = 1, #statuses do "
-			"diagen_cells[i] = { status = statuses[i], waiting = waiting[i], looping = looping[i] } "
+			"diagen_cells[i] = { status = statuses[i], waiting = waiting[i], looping = looping[i] "
+			"} "
 			"end end "
 			"function diagen_activate(width, height, x, y) "
 			"vangers.dialogs.diagen.activate_cell(diagen_cells, width, height, x, y) "
@@ -401,15 +392,12 @@ int main() {
 				for (int lindex = 0; lindex <= nanswer + 1; ++lindex) {
 					for (int level = 0; level <= 3; ++level) {
 						const int expected = core::SelectDialogAnswerIndex(
-							solid != 0,
-							levels.data(),
-							nanswer,
-							level,
-							lindex
+							solid != 0, levels.data(), nanswer, level, lindex
 						);
 						const std::string call = "diagen_answer(" +
-							std::string(solid ? "true" : "false") + ", " + IntTable(levels) +
-							", " + std::to_string(lindex) + ", " + std::to_string(level) + ")";
+												 std::string(solid ? "true" : "false") + ", " +
+												 IntTable(levels) + ", " + std::to_string(lindex) +
+												 ", " + std::to_string(level) + ")";
 						if (!engine.LoadString(call, "diagen answer", &error)) {
 							Check(false, "call " + call, error);
 							continue;
@@ -421,8 +409,8 @@ int main() {
 						Check(
 							actual == expected,
 							"diagen answer shadow " + call,
-							std::to_string(static_cast<int>(actual)) + " != " +
-								std::to_string(expected)
+							std::to_string(static_cast<int>(actual)) +
+								" != " + std::to_string(expected)
 						);
 					}
 				}
@@ -451,8 +439,8 @@ int main() {
 	};
 	for (const VariantCase &test : variant_cases) {
 		const std::string call = "diagen_variant(\"" + std::string(test.subject) + "\", " +
-			test.variants + ", " + test.comments + ", " + test.codes + ", " +
-			test.expected_comment + ")";
+								 test.variants + ", " + test.comments + ", " + test.codes + ", " +
+								 test.expected_comment + ")";
 		if (!engine.LoadString(call, "diagen variant", &error)) {
 			Check(false, "call " + call, error);
 			continue;
@@ -485,16 +473,17 @@ int main() {
 						std::vector<Cell> expected_cells = cells;
 						const int expected = Locate(expected_cells, clear != 0);
 
-						const std::string statuses = "{" + std::to_string(first) + "," +
-							std::to_string(second) + "}";
-						const std::string accessible = "{" +
-							std::string(cells[0].accessible ? "true" : "false") + "," +
+						const std::string statuses =
+							"{" + std::to_string(first) + "," + std::to_string(second) + "}";
+						const std::string accessible =
+							"{" + std::string(cells[0].accessible ? "true" : "false") + "," +
 							std::string(cells[1].accessible ? "true" : "false") + "}";
-						const std::string empty = "{" +
-							std::string(cells[0].empty ? "true" : "false") + "," +
+						const std::string empty =
+							"{" + std::string(cells[0].empty ? "true" : "false") + "," +
 							std::string(cells[1].empty ? "true" : "false") + "}";
 						const std::string call = "diagen_locate(" + statuses + ", " + accessible +
-							", " + empty + ", " + (clear ? "true" : "false") + ")";
+												 ", " + empty + ", " + (clear ? "true" : "false") +
+												 ")";
 						if (!engine.LoadString(call, "diagen locate", &error)) {
 							Check(false, "call " + call, error);
 							continue;
@@ -542,9 +531,9 @@ int main() {
 						cells[1].empty = (empty_mask & 2) != 0;
 
 						const bool expected = HasActive(cells, clear != 0);
-						const std::string call = "diagen_has({" + std::to_string(first) +
-							"," + std::to_string(second) + "}, {" +
-							std::string(cells[0].accessible ? "true" : "false") + "," +
+						const std::string call =
+							"diagen_has({" + std::to_string(first) + "," + std::to_string(second) +
+							"}, {" + std::string(cells[0].accessible ? "true" : "false") + "," +
 							std::string(cells[1].accessible ? "true" : "false") + "}, {" +
 							std::string(cells[0].empty ? "true" : "false") + "," +
 							std::string(cells[1].empty ? "true" : "false") + "}, " +
@@ -591,13 +580,13 @@ int main() {
 		const int x = static_cast<int>(next_random() % static_cast<unsigned>(width + 2)) - 1;
 		const int y = static_cast<int>(next_random() % static_cast<unsigned>(height + 2)) - 1;
 		const std::string prefix = "diagen_make_flow(" + IntTable(statuses) + ", " +
-			BoolTable(waiting) + ", " + BoolTable(looping) + ") ";
+								   BoolTable(waiting) + ", " + BoolTable(looping) + ") ";
 
 		std::vector<FlowCell> expected = cells;
 		ActivateCore(expected, width, height, x, y);
-		const std::string activate_call = prefix + "diagen_activate(" +
-			std::to_string(width) + ", " + std::to_string(height) + ", " +
-			std::to_string(x + 1) + ", " + std::to_string(y + 1) + ")";
+		const std::string activate_call =
+			prefix + "diagen_activate(" + std::to_string(width) + ", " + std::to_string(height) +
+			", " + std::to_string(x + 1) + ", " + std::to_string(y + 1) + ")";
 		if (!engine.LoadString(activate_call, "diagen activate", &error)) {
 			Check(false, "call " + activate_call, error);
 			continue;
@@ -606,8 +595,8 @@ int main() {
 
 		std::vector<FlowCell> finish_expected = cells;
 		FinishCore(finish_expected, width, height);
-		const std::string finish_call = prefix + "diagen_finish(" +
-			std::to_string(width) + ", " + std::to_string(height) + ")";
+		const std::string finish_call =
+			prefix + "diagen_finish(" + std::to_string(width) + ", " + std::to_string(height) + ")";
 		if (!engine.LoadString(finish_call, "diagen finish", &error)) {
 			Check(false, "call " + finish_call, error);
 			continue;
@@ -643,10 +632,7 @@ int main() {
 	long_values[0].second = "abcd";
 	CheckExpansion(engine, "$(Var0)", long_values, &error);
 	CheckExpansion(
-		engine,
-		"$(A)",
-		std::vector<std::pair<std::string, std::string>>{{"A", ""}},
-		&error
+		engine, "$(A)", std::vector<std::pair<std::string, std::string>>{{"A", ""}}, &error
 	);
 
 	const char *tokens[] = {
@@ -690,13 +676,13 @@ int main() {
 							view.spummy_death = spummy_death != 0;
 							const core::DialogSpecialPhrase expected =
 								core::SelectDialogSpecialPhrase(request, view);
-							const std::string call =
-								"diagen_special('" + std::string(SpecialRequestName(request)) +
-								"', " + (has_room ? "true" : "false") + ", " +
-								(has_variant ? "true" : "false") + ", " +
-								(clear_status ? "true" : "false") + ", " +
-								(room_prefix_p ? "true" : "false") + ", " +
-								(spummy_death ? "true" : "false") + ")";
+							const std::string call = "diagen_special('" +
+													 std::string(SpecialRequestName(request)) +
+													 "', " + (has_room ? "true" : "false") + ", " +
+													 (has_variant ? "true" : "false") + ", " +
+													 (clear_status ? "true" : "false") + ", " +
+													 (room_prefix_p ? "true" : "false") + ", " +
+													 (spummy_death ? "true" : "false") + ")";
 							if (!engine.LoadString(call, "diagen special", &error)) {
 								Check(false, "call " + call, error);
 								continue;
@@ -705,8 +691,7 @@ int main() {
 							if (!Eval(
 									engine,
 									"(diagen_special_phrase == '" +
-										std::string(SpecialPhraseName(expected)) +
-										"' and 1 or 0)",
+										std::string(SpecialPhraseName(expected)) + "' and 1 or 0)",
 									&actual,
 									&error
 								)) {
@@ -726,7 +711,8 @@ int main() {
 				const core::DialogSessionStart expected =
 					core::PlanDialogSessionStart(bios, room_v, boora);
 				const std::string call = "diagen_session(" + std::to_string(bios) + ", " +
-					(room_v ? "true" : "false") + ", " + (boora ? "true" : "false") + ")";
+										 (room_v ? "true" : "false") + ", " +
+										 (boora ? "true" : "false") + ")";
 				if (!engine.LoadString(call, "diagen session", &error)) {
 					Check(false, "call " + call, error);
 					continue;
@@ -740,8 +726,7 @@ int main() {
 					continue;
 				}
 				Check(
-					level == expected.level &&
-						(solid != 0.0) == expected.solid_query &&
+					level == expected.level && (solid != 0.0) == expected.solid_query &&
 						(empty != 0.0) == expected.escave_empty,
 					"diagen session shadow " + call
 				);
@@ -769,27 +754,36 @@ int main() {
 		{value(false)},
 		{value(true), op(DialogAccessKind::And), value(false)},
 		{value(true), op(DialogAccessKind::Or), value(false)},
-		{value(false), op(DialogAccessKind::And), value(true),
-		 op(DialogAccessKind::Or), value(true)},
-		{op(DialogAccessKind::Open), value(true), op(DialogAccessKind::Or),
-		 value(false), op(DialogAccessKind::Close), op(DialogAccessKind::And),
-		 value(false)},
-		{op(DialogAccessKind::Open), op(DialogAccessKind::Open), value(true),
-		 op(DialogAccessKind::And), value(false), op(DialogAccessKind::Close),
-		 op(DialogAccessKind::Or), value(true), op(DialogAccessKind::Close)},
+		{value(false),
+			op(DialogAccessKind::And),
+			value(true),
+			op(DialogAccessKind::Or),
+			value(true)},
+		{op(DialogAccessKind::Open),
+			value(true),
+			op(DialogAccessKind::Or),
+			value(false),
+			op(DialogAccessKind::Close),
+			op(DialogAccessKind::And),
+			value(false)},
+		{op(DialogAccessKind::Open),
+			op(DialogAccessKind::Open),
+			value(true),
+			op(DialogAccessKind::And),
+			value(false),
+			op(DialogAccessKind::Close),
+			op(DialogAccessKind::Or),
+			value(true),
+			op(DialogAccessKind::Close)},
 	};
 	for (int mask = 0; mask < 8; ++mask) {
 		for (int first_op = 0; first_op < 2; ++first_op) {
 			for (int second_op = 0; second_op < 2; ++second_op) {
 				std::vector<core::DialogAccessToken> tokens;
 				tokens.push_back(value((mask & 1) != 0));
-				tokens.push_back(op(
-					first_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or
-				));
+				tokens.push_back(op(first_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or));
 				tokens.push_back(value((mask & 2) != 0));
-				tokens.push_back(op(
-					second_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or
-				));
+				tokens.push_back(op(second_op == 0 ? DialogAccessKind::And : DialogAccessKind::Or));
 				tokens.push_back(value((mask & 4) != 0));
 				access_cases.push_back(tokens);
 			}
@@ -824,8 +818,11 @@ int main() {
 
 	const std::vector<std::vector<core::DialogAccessToken>> malformed = {
 		{op(DialogAccessKind::Open), value(true)},
-		{op(DialogAccessKind::Open), value(true), op(DialogAccessKind::Open),
-		 value(false), op(DialogAccessKind::Close)},
+		{op(DialogAccessKind::Open),
+			value(true),
+			op(DialogAccessKind::Open),
+			value(false),
+			op(DialogAccessKind::Close)},
 	};
 	for (const std::vector<core::DialogAccessToken> &tokens : malformed) {
 		std::string access_error;
@@ -845,11 +842,9 @@ int main() {
 
 	for (int has_escaves = 0; has_escaves < 2; ++has_escaves) {
 		for (int unavailable = 0; unavailable < 2; ++unavailable) {
-			const bool expected =
-				core::DialogCycleExists(has_escaves != 0, unavailable != 0);
-			const std::string call = "diagen_cycle(" +
-				std::string(has_escaves ? "true" : "false") + ", " +
-				std::string(unavailable ? "true" : "false") + ")";
+			const bool expected = core::DialogCycleExists(has_escaves != 0, unavailable != 0);
+			const std::string call = "diagen_cycle(" + std::string(has_escaves ? "true" : "false") +
+									 ", " + std::string(unavailable ? "true" : "false") + ")";
 			if (!engine.LoadString(call, "diagen cycle", &error)) {
 				Check(false, "call " + call, error);
 				continue;
@@ -865,10 +860,8 @@ int main() {
 	for (int status : {-1, 0, 1, 3, 5}) {
 		const int promoted = core::PromoteDialogStatus(status);
 		const core::DialogDegrade degraded = core::DegradeDialogStatus(status);
-		const std::string promote_call =
-			"diagen_promote(" + std::to_string(status) + ")";
-		const std::string degrade_call =
-			"diagen_degrade(" + std::to_string(status) + ")";
+		const std::string promote_call = "diagen_promote(" + std::to_string(status) + ")";
+		const std::string degrade_call = "diagen_degrade(" + std::to_string(status) + ")";
 		double actual_status = 0;
 		double actual_luck = 0;
 		double actual_reset = 0;
@@ -881,8 +874,7 @@ int main() {
 			Eval(engine, "diagen_effect_luck", &actual_luck, &error) &&
 			Eval(engine, "diagen_effect_reset", &actual_reset, &error)) {
 			Check(
-				actual_status == degraded.status &&
-					actual_luck == degraded.luck_delta &&
+				actual_status == degraded.status && actual_luck == degraded.luck_delta &&
 					(actual_reset != 0.0) == degraded.reset_game_results,
 				"dialog degrade shadow " + degrade_call
 			);
@@ -891,8 +883,7 @@ int main() {
 
 	for (int make = 0; make < 2; ++make) {
 		const int expected = core::DialogWeezykStatus(make != 0);
-		const std::string call =
-			"diagen_weezyk(" + std::string(make ? "true" : "false") + ")";
+		const std::string call = "diagen_weezyk(" + std::string(make ? "true" : "false") + ")";
 		if (engine.LoadString(call, "diagen weezyk", &error)) {
 			double actual = 0;
 			if (Eval(engine, "diagen_effect_status", &actual, &error)) {
@@ -915,8 +906,8 @@ int main() {
 	for (int credits : {-100, 0, 600, 5000}) {
 		for (int delta : {-10000, -1000, 0, 3000, 5000}) {
 			const int expected = core::ApplyDialogCreditDelta(credits, delta);
-			const std::string call = "diagen_credit(" + std::to_string(credits) +
-				", " + std::to_string(delta) + ")";
+			const std::string call =
+				"diagen_credit(" + std::to_string(credits) + ", " + std::to_string(delta) + ")";
 			if (engine.LoadString(call, "diagen credit", &error)) {
 				double actual = 0;
 				if (Eval(engine, "diagen_effect_status", &actual, &error)) {
@@ -925,8 +916,7 @@ int main() {
 			}
 		}
 		const int capped = core::CapDialogCredits(credits, 600);
-		const std::string cap_call =
-			"diagen_cap(" + std::to_string(credits) + ", 600)";
+		const std::string cap_call = "diagen_cap(" + std::to_string(credits) + ", 600)";
 		if (engine.LoadString(cap_call, "diagen cap", &error)) {
 			double actual = 0;
 			if (Eval(engine, "diagen_effect_status", &actual, &error)) {
@@ -937,11 +927,10 @@ int main() {
 
 	for (int level : {-1, 0, 1, 5}) {
 		for (int increase = 0; increase < 2; ++increase) {
-			const int expected = increase != 0
-				? core::IncreaseFuryLevel(level)
-				: core::DecreaseFuryLevel(level);
-			const std::string call = "diagen_fury(" + std::to_string(level) +
-				", " + (increase ? "true" : "false") + ")";
+			const int expected =
+				increase != 0 ? core::IncreaseFuryLevel(level) : core::DecreaseFuryLevel(level);
+			const std::string call =
+				"diagen_fury(" + std::to_string(level) + ", " + (increase ? "true" : "false") + ")";
 			if (engine.LoadString(call, "diagen fury", &error)) {
 				double actual = 0;
 				if (Eval(engine, "diagen_effect_status", &actual, &error)) {
@@ -979,30 +968,26 @@ int main() {
 
 	const char *promotions[] = {"ePromotion", "bPromotion", "sPromotion"};
 	for (int index = 0; index < 3; ++index) {
-		const std::string call = "diagen_apply('" + std::string(promotions[index]) +
-			"', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)";
+		const std::string call =
+			"diagen_apply('" + std::string(promotions[index]) + "', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)";
 		if (!engine.LoadString(call, "diagen promotion", &error)) {
 			continue;
 		}
 		double e = 0;
 		double b = 0;
 		double s = 0;
-		if (!Eval(engine, "diagen_e", &e, &error) ||
-			!Eval(engine, "diagen_b", &b, &error) ||
+		if (!Eval(engine, "diagen_e", &e, &error) || !Eval(engine, "diagen_b", &b, &error) ||
 			!Eval(engine, "diagen_s", &s, &error)) {
 			continue;
 		}
 		const int expected = core::PromoteDialogStatus(index + 1);
-		Check(
-			(index == 0 ? e : index == 1 ? b : s) == expected,
-			"dialog promotion effect " + call
-		);
+		Check((index == 0 ? e : index == 1 ? b : s) == expected, "dialog promotion effect " + call);
 	}
 
 	for (int status : {-1, 0, 1, 5}) {
 		const core::DialogDegrade expected = core::DegradeDialogStatus(status);
-		const std::string call = "diagen_apply('bDegradation', 0, " +
-			std::to_string(status) + ", 0, 0, 7, 100, 3, 300, 8, 9)";
+		const std::string call = "diagen_apply('bDegradation', 0, " + std::to_string(status) +
+								 ", 0, 0, 7, 100, 3, 300, 8, 9)";
 		if (!engine.LoadString(call, "diagen degrade", &error)) {
 			continue;
 		}
@@ -1010,8 +995,7 @@ int main() {
 		double luck = 0;
 		double ker = 0;
 		double pip = 0;
-		if (!Eval(engine, "diagen_b", &b, &error) ||
-			!Eval(engine, "diagen_luck", &luck, &error) ||
+		if (!Eval(engine, "diagen_b", &b, &error) || !Eval(engine, "diagen_luck", &luck, &error) ||
 			!Eval(engine, "diagen_ker", &ker, &error) ||
 			!Eval(engine, "diagen_pip", &pip, &error)) {
 			continue;
@@ -1029,26 +1013,26 @@ int main() {
 		double expected;
 	};
 	const StatusCase status_cases[] = {
-		{"diagen_apply('makeWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", "diagen_z",
-		 static_cast<double>(core::DialogWeezykStatus(true))},
-		{"diagen_apply('registerWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", "diagen_z",
-		 static_cast<double>(core::DialogWeezykStatus(false))},
+		{"diagen_apply('makeWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)",
+			"diagen_z",
+			static_cast<double>(core::DialogWeezykStatus(true))},
+		{"diagen_apply('registerWeezyk', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)",
+			"diagen_z",
+			static_cast<double>(core::DialogWeezykStatus(false))},
 		{"diagen_apply('elr_waiting_decrease', 0, 0, 0, 0, 0, 0, 0, 300, 0, 0)",
-		 "diagen_wait", static_cast<double>(core::ScaleDialogRaceWait(300))},
-		{"diagen_apply('elp_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)",
-		 "diagen_credits", 3010},
-		{"diagen_apply('bbr_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)",
-		 "diagen_credits", 5010},
-		{"diagen_apply('penalty1000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)",
-		 "diagen_credits", 0},
-		{"diagen_apply('penalty10000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)",
-		 "diagen_credits", 0},
-		{"diagen_apply('zeroCash', 0, 0, 0, 0, 0, 900, 0, 0, 0, 0)",
-		 "diagen_credits", 600},
+			"diagen_wait",
+			static_cast<double>(core::ScaleDialogRaceWait(300))},
+		{"diagen_apply('elp_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)", "diagen_credits", 3010},
+		{"diagen_apply('bbr_prize_gift', 0, 0, 0, 0, 0, 10, 0, 0, 0, 0)", "diagen_credits", 5010},
+		{"diagen_apply('penalty1000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)", "diagen_credits", 0},
+		{"diagen_apply('penalty10000', 0, 0, 0, 0, 0, 500, 0, 0, 0, 0)", "diagen_credits", 0},
+		{"diagen_apply('zeroCash', 0, 0, 0, 0, 0, 900, 0, 0, 0, 0)", "diagen_credits", 600},
 		{"diagen_apply('fury_level_increase', 0, 0, 0, 0, 0, 0, 3, 0, 0, 0)",
-		 "diagen_fury", static_cast<double>(core::IncreaseFuryLevel(3))},
+			"diagen_fury",
+			static_cast<double>(core::IncreaseFuryLevel(3))},
 		{"diagen_apply('fury_level_decrease', 0, 0, 0, 0, 0, 0, 3, 0, 0, 0)",
-		 "diagen_fury", static_cast<double>(core::DecreaseFuryLevel(3))},
+			"diagen_fury",
+			static_cast<double>(core::DecreaseFuryLevel(3))},
 	};
 	for (const StatusCase &entry : status_cases) {
 		if (!engine.LoadString(entry.call, "diagen status", &error)) {
@@ -1070,8 +1054,8 @@ int main() {
 		{"transition2V", "transition:VigBoo"},
 	};
 	for (const auto &entry : action_calls) {
-		const std::string call = "diagen_apply('" + std::string(entry[0]) +
-			"', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)";
+		const std::string call =
+			"diagen_apply('" + std::string(entry[0]) + "', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)";
 		if (!engine.LoadString(call, "diagen action", &error)) {
 			continue;
 		}
@@ -1091,9 +1075,7 @@ int main() {
 
 	Check(
 		engine.LoadString(
-			"diagen_apply('unknownCommand', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)",
-			"diagen unknown",
-			&error
+			"diagen_apply('unknownCommand', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", "diagen unknown", &error
 		),
 		"run unknown dialog command",
 		error
@@ -1104,11 +1086,9 @@ int main() {
 	}
 
 	auto check_turn = [&](const vangers::core::DialogTurnInput &input, const std::string &label) {
-		const vangers::core::DialogTurnPlan expected =
-			vangers::core::PlanDialogTurn(input);
-		std::string chunk =
-			"diagen_turn_plan = vangers.dialogs.diagen.plan_turn({ event_out=" +
-			std::string(input.event_out ? "true" : "false") + ", molecules={";
+		const vangers::core::DialogTurnPlan expected = vangers::core::PlanDialogTurn(input);
+		std::string chunk = "diagen_turn_plan = vangers.dialogs.diagen.plan_turn({ event_out=" +
+							std::string(input.event_out ? "true" : "false") + ", molecules={";
 		for (const vangers::core::DialogMoleculeState &molecule : input.molecules) {
 			chunk += "{ phrase=";
 			chunk += molecule.has_phrase ? "'" + molecule.phrase + "'" : "nil";
@@ -1129,12 +1109,7 @@ int main() {
 		double end_session = 0;
 		double next_index = 0;
 		if (!Eval(engine, "diagen_turn_plan.has_phrase and 1 or 0", &has_phrase, &error) ||
-			!Eval(
-				engine,
-				"diagen_turn_plan.end_session and 1 or 0",
-				&end_session,
-				&error
-			) ||
+			!Eval(engine, "diagen_turn_plan.end_session and 1 or 0", &end_session, &error) ||
 			!Eval(engine, "diagen_turn_plan.next_index", &next_index, &error)) {
 			return;
 		}
@@ -1152,12 +1127,7 @@ int main() {
 					&error
 				) ||
 				!Eval(engine, "diagen_turn_plan.mood", &mood, &error) ||
-				!Eval(
-					engine,
-					"diagen_turn_plan.has_variants and 1 or 0",
-					&variants,
-					&error
-				)) {
+				!Eval(engine, "diagen_turn_plan.has_variants and 1 or 0", &variants, &error)) {
 				return;
 			}
 			matches = matches && phrase_ok == 1.0 && mood == expected.mood &&

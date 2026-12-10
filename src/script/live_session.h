@@ -382,15 +382,10 @@ class LiveScriptSession {
 		std::string_view work,
 		std::string *error = nullptr
 	);
-	bool RegisterTabutaskCondition(
-		std::string_view work,
-		std::string *error = nullptr
-	);
+	bool RegisterTabutaskCondition(std::string_view work, std::string *error = nullptr);
 	// Delivers queued legacy task events (activate/resolve/erase/cycle) to Lua.
-	bool DispatchTabutaskEvents(
-		const std::vector<TabutaskEvent> &events,
-		std::string *error = nullptr
-	);
+	bool
+	DispatchTabutaskEvents(const std::vector<TabutaskEvent> &events, std::string *error = nullptr);
 	// Snapshot of the legacy active tasks published before Tick.
 	void SetTabutasks(std::vector<TabutaskState> tasks);
 	const std::vector<TabutaskState> &Tabutasks() const noexcept {

@@ -94,11 +94,7 @@ aciScreenResource *find_asset(
 
 } // namespace
 
-bool BuildAcsScreen(
-	const script::UiScreenModel &model,
-	aciScreen **screen,
-	std::string *error
-) {
+bool BuildAcsScreen(const script::UiScreenModel &model, aciScreen **screen, std::string *error) {
 	if (screen == nullptr) {
 		return false;
 	}
@@ -167,15 +163,13 @@ bool BuildAcsScreen(
 				acsFreeObject(field);
 				return set_error(error, widget_error(widget, "cannot allocate input string"));
 			}
-			const std::string text = utf8_to_cp866(
-				widget.label.empty() ? std::string("OFF") : widget.label
-			);
+			const std::string text =
+				utf8_to_cp866(widget.label.empty() ? std::string("OFF") : widget.label);
 			std::strncpy(field->string, text.c_str(), static_cast<std::size_t>(field->MaxStrLen));
 			field->string[field->MaxStrLen] = '\0';
 
-			auto *background = make_build_background(
-				widget.acs_id, widget.x, widget.y, widget.w, widget.h
-			);
+			auto *background =
+				make_build_background(widget.acs_id, widget.x, widget.y, widget.w, widget.h);
 			background->flags |= ACS_NO_FLUSH;
 			built->AddResource(background);
 			field->ResID = background->ID;
@@ -197,13 +191,13 @@ bool BuildAcsScreen(
 				scroller->flags |= ACS_BACK_RES;
 			}
 
-			aciScreenResource *thumb = find_asset(
-				built.get(), assets, widget.acs_resource, ACS_BMP, &next_asset_id
-			);
+			aciScreenResource *thumb =
+				find_asset(built.get(), assets, widget.acs_resource, ACS_BMP, &next_asset_id);
 			if (thumb == nullptr) {
 				acsFreeObject(scroller);
 				return set_error(
-					error, widget_error(widget, "cannot load scroller resource: " + widget.acs_resource)
+					error,
+					widget_error(widget, "cannot load scroller resource: " + widget.acs_resource)
 				);
 			}
 			scroller->ScrResID = thumb->ID;
@@ -214,11 +208,7 @@ bool BuildAcsScreen(
 
 			if (!widget.acs_secondary_resource.empty()) {
 				aciScreenResource *secondary = find_asset(
-					built.get(),
-					assets,
-					widget.acs_secondary_resource,
-					ACS_BMP,
-					&next_asset_id
+					built.get(), assets, widget.acs_secondary_resource, ACS_BMP, &next_asset_id
 				);
 				if (secondary == nullptr) {
 					acsFreeObject(scroller);
@@ -232,15 +222,13 @@ bool BuildAcsScreen(
 				}
 				scroller->sResID = secondary->ID;
 				scroller->sRes = secondary;
-				const auto *secondary_bmp =
-					static_cast<const aciScreenResourceBMP *>(secondary);
+				const auto *secondary_bmp = static_cast<const aciScreenResourceBMP *>(secondary);
 				scroller->sResSX = secondary_bmp->SizeX;
 				scroller->sResSY = secondary_bmp->SizeY;
 			}
 
-			auto *background = make_build_background(
-				widget.acs_id, widget.x, widget.y, widget.w, widget.h
-			);
+			auto *background =
+				make_build_background(widget.acs_id, widget.x, widget.y, widget.w, widget.h);
 			background->flags |= ACS_NO_FLUSH;
 			built->AddResource(background);
 			scroller->ResID = background->ID;
@@ -280,8 +268,7 @@ bool BuildAcsScreen(
 			sequence->ResourceID = object->ResID;
 			sequence->StartFrame = widget.acs_frame_start;
 			sequence->EndFrame = widget.acs_frame_end;
-			sequence->CurFrame =
-				widget.acs_frame_start >= 0 ? widget.acs_frame_start : 0;
+			sequence->CurFrame = widget.acs_frame_start >= 0 ? widget.acs_frame_start : 0;
 			sequence->FrameDelta = widget.acs_frame_delta;
 			object->AddSeq(sequence);
 		}

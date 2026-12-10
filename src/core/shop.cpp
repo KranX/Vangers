@@ -50,13 +50,7 @@ bool Shop::AddItem(
 	return true;
 }
 
-bool Shop::AddMech(
-	std::string mech,
-	ShopPrice price,
-	int stock,
-	int variant,
-	std::string *error
-) {
+bool Shop::AddMech(std::string mech, ShopPrice price, int stock, int variant, std::string *error) {
 	if (mech.empty()) {
 		return Fail(error, "shop mech name is empty");
 	}

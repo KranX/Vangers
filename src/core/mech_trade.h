@@ -37,12 +37,8 @@ struct MechConstructorEncode {
 
 // ActInt mech export packs the constructor index above the base type. Only
 // constructor 3 keeps the base price; other constructors export price 1.
-MechConstructorEncode EncodeMechosConstructor(
-	int type,
-	int first_constructor,
-	int constructor,
-	int base_price
-);
+MechConstructorEncode
+EncodeMechosConstructor(int type, int first_constructor, int constructor, int base_price);
 
 // Legacy mech export: sell is capped by buy, and a dead world zeroes both.
 MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world);
@@ -50,10 +46,7 @@ MechTradePrice ClampMechTradePrice(int buy, int sell, bool dead_world);
 // uvsShop::sellMechos status-mask branch: start at the first regular candidate
 // whose status matches, then pick the highest-priced regular mech from that
 // point to the end of the list. Returns -1 when nothing matches.
-template <
-	typename IsConstructor,
-	typename Price,
-	typename MatchesStatus>
+template<typename IsConstructor, typename Price, typename MatchesStatus>
 int SelectStatusMechForSale(
 	int count,
 	IsConstructor is_constructor,

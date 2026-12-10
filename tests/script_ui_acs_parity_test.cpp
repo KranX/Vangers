@@ -37,10 +37,7 @@ std::string FormatErrors(const std::vector<toml::error_info> &errors) {
 	return message;
 }
 
-std::optional<toml::ordered_value> LoadToml(
-	const std::filesystem::path &path,
-	const char *name
-) {
+std::optional<toml::ordered_value> LoadToml(const std::filesystem::path &path, const char *name) {
 	if (!std::filesystem::is_regular_file(path)) {
 		Check(false, std::string(name) + " exists", path.string());
 		return std::nullopt;
@@ -53,10 +50,7 @@ std::optional<toml::ordered_value> LoadToml(
 	return parsed.unwrap();
 }
 
-std::optional<std::string> FindString(
-	const toml::ordered_table &table,
-	const char *key
-) {
+std::optional<std::string> FindString(const toml::ordered_table &table, const char *key) {
 	const auto found = table.find(key);
 	if (found == table.end() || !found->second.is_string()) {
 		return std::nullopt;
@@ -64,10 +58,7 @@ std::optional<std::string> FindString(
 	return found->second.as_string(std::nothrow);
 }
 
-std::optional<long long> FindInteger(
-	const toml::ordered_table &table,
-	const char *key
-) {
+std::optional<long long> FindInteger(const toml::ordered_table &table, const char *key) {
 	const auto found = table.find(key);
 	if (found == table.end() || !found->second.is_integer()) {
 		return std::nullopt;
@@ -76,8 +67,7 @@ std::optional<long long> FindInteger(
 }
 
 bool IsAcsWidget(const vangers::script::UiWidgetModel &widget) {
-	return widget.kind == "acs_input" || widget.kind == "acs_scroller" ||
-		widget.kind == "acs_base";
+	return widget.kind == "acs_input" || widget.kind == "acs_scroller" || widget.kind == "acs_base";
 }
 
 std::string BuildSignature(const vangers::script::UiScreenModel &screen) {
@@ -98,14 +88,11 @@ std::string BuildSignature(const vangers::script::UiScreenModel &screen) {
 	for (const auto *widget : widgets) {
 		out << "|obj=" << widget->acs_id;
 		if (widget->kind == "acs_input") {
-			out << ",input," << widget->x << ',' << widget->y << ','
-				<< widget->w << ',' << widget->h
-				<< ",font=" << widget->acs_font
+			out << ",input," << widget->x << ',' << widget->y << ',' << widget->w << ','
+				<< widget->h << ",font=" << widget->acs_font
 				<< ",iscreen=" << (widget->acs_iscreen_font ? 1 : 0)
-				<< ",len=" << widget->acs_string_len
-				<< ",space=" << widget->acs_space
-				<< ",align=" << widget->acs_align
-				<< ",colors=" << widget->acs_colors[0] << ','
+				<< ",len=" << widget->acs_string_len << ",space=" << widget->acs_space
+				<< ",align=" << widget->acs_align << ",colors=" << widget->acs_colors[0] << ','
 				<< widget->acs_colors[1] << ',' << widget->acs_colors[2];
 			if (!widget->text.empty()) {
 				out << ",text=" << widget->label;
@@ -114,25 +101,17 @@ std::string BuildSignature(const vangers::script::UiScreenModel &screen) {
 				out << ",slot=" << widget->acs_slot;
 			}
 		} else if (widget->kind == "acs_scroller") {
-			out << ",scroller," << widget->x << ',' << widget->y << ','
-				<< widget->w << ',' << widget->h
-				<< ",max=" << widget->max_value
-				<< ",colors=" << widget->acs_colors[0] << ','
-				<< widget->acs_colors[1]
-				<< ",res=" << widget->acs_resource
-				<< ",res2=" << widget->acs_secondary_resource
-				<< ",active=" << widget->acs_active_w << ','
-				<< widget->acs_active_h
-				<< ",bg=" << (widget->acs_background ? 1 : 0);
+			out << ",scroller," << widget->x << ',' << widget->y << ',' << widget->w << ','
+				<< widget->h << ",max=" << widget->max_value << ",colors=" << widget->acs_colors[0]
+				<< ',' << widget->acs_colors[1] << ",res=" << widget->acs_resource
+				<< ",res2=" << widget->acs_secondary_resource << ",active=" << widget->acs_active_w
+				<< ',' << widget->acs_active_h << ",bg=" << (widget->acs_background ? 1 : 0);
 		} else {
-			out << ",base," << widget->x << ',' << widget->y << ','
-				<< widget->w << ',' << widget->h
+			out << ",base," << widget->x << ',' << widget->y << ',' << widget->w << ',' << widget->h
 				<< ",res=" << widget->acs_resource;
 			if (widget->acs_sequence > 0) {
-				out << ",seq=" << widget->acs_sequence << ':'
-					<< widget->acs_frame_start << ':'
-					<< widget->acs_frame_end << ':'
-					<< widget->acs_frame_delta;
+				out << ",seq=" << widget->acs_sequence << ':' << widget->acs_frame_start << ':'
+					<< widget->acs_frame_end << ':' << widget->acs_frame_delta;
 			}
 		}
 	}
