@@ -373,6 +373,11 @@ native page drawing.
   contracts, including EN/RU key parity.
 - `scripts/tests/103_ui_parameters.lua` — PARAMETERS layout, live values,
   highlight threshold, localization and decision flattening.
+- `scripts/data/ml/escaves.lua` — generated source-first ML datasets (embedded
+  TOML) for the seven escaves plus the empty Spobs set; produced by
+  `vangers_ui_content_ir --emit-lua ml` from `actint/aci_ml.scr` and the
+  `ml_data*.inc` sources. `scripts/tests/122_ui_ml_source.lua` pins the schema,
+  counts and the B-Zone speech-unlock fix.
 
 ## Live harness (TEST-13)
 

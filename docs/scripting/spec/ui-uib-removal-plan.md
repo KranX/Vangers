@@ -250,6 +250,15 @@ channels, timers, speech keys and lock/unlock sequences.
 4. Remove `repair_bzone_speech_unlocks()` once the B-Zone dataset is correct in
    the new source.
 
+Progress: the schema and the source-first data are generated into
+`scripts/data/ml/escaves.lua` (eight datasets; 401 events, 1785 commands, 67
+items and 74 sequences). `vangers_ui_content_ir --emit-lua ml
+actint/aci_ml.scr scripts/data/ml/escaves.lua` emits the embedded TOML from the
+pinned `.scr`/`.inc` sources, including the upstream `a58af3ac` B-Zone unlock
+fix. `scripts/tests/122_ui_ml_source.lua` pins the schema, counts and the
+B-Zone unlocks. The C++ source-first loader and the runtime parity/removal of
+the repair are still pending.
+
 ## Phase 5 — remove the binary path
 
 1. Delete `data/resource/**/*.uib`.

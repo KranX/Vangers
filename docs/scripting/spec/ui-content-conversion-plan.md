@@ -268,7 +268,7 @@ Classify each change:
 | Text, geometry, item/mech/map tables, ML data | Port to the new TOML/Lua content after the main conversion |
 | Parser, tokenizer, line endings, include handling | Do not port; the new loader replaces the parser |
 | Gameplay or C++ behaviour | Keep in C++; do not duplicate in Lua |
-| B-Zone `ml_data6.inc` speech unlock fix | Port to `scripts/ui/ml/bzone.toml`; remove the runtime `repair_bzone_speech_unlocks()` workaround once parity passes |
+| B-Zone `ml_data6.inc` speech unlock fix | Port to `scripts/data/ml/escaves.lua` (generated ML datasets); remove the runtime `repair_bzone_speech_unlocks()` workaround once the source-first loader replaces the `.uib` block |
 
 The post-freeze list is part of the plan. The main conversion uses the frozen
 baseline, then the data fixes are applied on top with regression tests.
@@ -544,8 +544,9 @@ After the baseline conversion:
 1. Apply each classified data change to the new content.
 2. Do not port parser/line-ending changes.
 3. Port text, geometry, item/mech/map and ML fixes.
-4. For B-Zone, put the corrected speech unlocks into `scripts/ui/ml/bzone.toml`
-   and remove `repair_bzone_speech_unlocks()` once the ML parity test passes.
+4. For B-Zone, the corrected speech unlocks are part of the generated
+   `scripts/data/ml/escaves.lua`; remove `repair_bzone_speech_unlocks()` once
+   the source-first ML loader and its parity test pass.
 5. Add a regression test for every ported fix.
 6. Keep `docs/scripting/spec/ui-content-baseline.md` up to date with commit,
    file, change type and status.

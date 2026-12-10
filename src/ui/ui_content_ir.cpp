@@ -7,11 +7,17 @@
 //
 // Usage (run from `data/`, include paths are resolved there):
 //   vangers_ui_content_ir --emit-ir acs actint/acs_low.scr out/acs_low.json
+//   vangers_ui_content_ir --emit-ir ml actint/aci_ml.scr out/aci_ml.json
+//   vangers_ui_content_ir --emit-toml ml actint/aci_ml.scr out/aci_ml.toml
+//   vangers_ui_content_ir --emit-lua ml actint/aci_ml.scr out/aci_ml.lua
 
 #include "../global.h"
 
 #include "../actint/aci_evnt.h"
 #include "../actint/aci_scr.h"
+#include "../actint/actint.h"
+#include "../actint/mlstruct.h"
+#include "../iscreen/iscreen.h"
 #include "../settings/text_encoding.h"
 
 #include <cstdlib>
@@ -21,9 +27,11 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 extern aciScreenDispatcher *acsScrD;
 void LoadNativeAcsScreens(const char *fname, const char *bname);
+void LoadNativeActInt(const char *fname, const char *bname);
 
 namespace {
 
@@ -471,20 +479,347 @@ bool emit_acs_ir(const char *source, const char *output) {
 	return file.good();
 }
 
+void write_json_int_array(std::ostringstream &json, const int *values, int count) {
+	json << "[";
+	for (int index = 0; index < count; ++index) {
+		if (index != 0)
+			json << ",";
+		json << values[index];
+	}
+	json << "]";
+}
+
+void write_ml_commands(std::ostringstream &json, aciML_Event *event) {
+	json << "[";
+	bool first = true;
+	int remaining = event->commands->Size;
+	for (auto *command = static_cast<aciML_EventCommand *>(event->commands->first);
+		command != nullptr && remaining > 0;
+		command = next_item(command), --remaining) {
+		if (!first)
+			json << ",";
+		first = false;
+		json << "{\"code\":" << command->code << ",\"data0\":" << command->data0
+			 << ",\"data1\":" << command->data1 << ",\"start_time\":" << command->start_timer
+			 << "}";
+	}
+	json << "]";
+}
+
+void write_ml_events(std::ostringstream &json, aciML_Data *data) {
+	json << "[";
+	bool first = true;
+	int remaining_events = data->event_list->Size;
+	for (auto *event = static_cast<aciML_Event *>(data->event_list->first);
+		event != nullptr && remaining_events > 0;
+		event = next_item(event), --remaining_events) {
+		if (!first)
+			json << ",";
+		first = false;
+		json << "\n          {\"startup\":" << event->startupType << ",\"data\":" << event->data
+			 << ",\"rnd_value\":" << event->rndValue << ",\"channel\":" << event->ChannelID
+			 << ",\"priority\":" << event->priority << ",\"active_time\":" << event->active_time
+			 << ",\"flags\":" << event->flags << ",\"keys\":[";
+		bool first_key = true;
+		int remaining_keys = event->keys->codes->Size;
+		for (auto *key = static_cast<iScanCode *>(event->keys->codes->first);
+			key != nullptr && remaining_keys > 0;
+			key = next_item(key), --remaining_keys) {
+			if (!first_key)
+				json << ",";
+			first_key = false;
+			json << key->code;
+		}
+		json << "],\"commands\":";
+		write_ml_commands(json, event);
+		json << "}";
+	}
+	json << "]";
+}
+
+void write_ml_dataset(std::ostringstream &json, aciML_DataSet *dataset, int indent) {
+	const std::string pad(static_cast<std::size_t>(indent), ' ');
+	json << "{\n"
+		 << pad << "  \"id\": " << dataset->ID << ",\n"
+		 << pad << "  \"speech_channel\": " << dataset->SpeechChannel << ",\n"
+		 << pad << "  \"speech_priority\": ";
+	write_json_int_array(json, dataset->SpeechPriority, AML_MAX_SPEECH_MODE);
+	json << ",\n" << pad << "  \"data\": [";
+	bool first_data = true;
+	int remaining_data = dataset->ml_data->Size;
+	for (auto *data = static_cast<aciML_Data *>(dataset->ml_data->first);
+		data != nullptr && remaining_data > 0;
+		data = next_item(data), --remaining_data) {
+		if (!first_data)
+			json << ",";
+		first_data = false;
+		json << "\n"
+			 << pad << "    {\"id\":" << data->ID << ",\"channel\":" << data->ChannelID
+			 << ",\"flags\":" << data->flags << ",\"name\":" << json_string(data->name)
+			 << ",\"events\":";
+		write_ml_events(json, data);
+		json << "}";
+	}
+	if (!first_data)
+		json << "\n" << pad << "  ";
+	json << "],\n" << pad << "  \"items\": [";
+	bool first_item = true;
+	int remaining_items = dataset->items->Size;
+	for (auto *item = static_cast<aciML_ItemData *>(dataset->items->first);
+		item != nullptr && remaining_items > 0;
+		item = next_item(item), --remaining_items) {
+		if (!first_item)
+			json << ",";
+		first_item = false;
+		json << "\n"
+			 << pad << "    {\"item\":" << item->ItemID << ",\"null_level\":" << item->NullLevel
+			 << ",\"frame\":" << json_string(item->frameName) << ",\"x\":" << item->PosX
+			 << ",\"y\":" << item->PosY << ",\"w\":" << item->SizeX << ",\"h\":" << item->SizeY
+			 << ",\"empty_terrain\":" << item->EmptyTerrain << "}";
+	}
+	if (!first_item)
+		json << "\n" << pad << "  ";
+	json << "],\n" << pad << "  \"sequences\": [";
+	bool first_sequence = true;
+	int remaining_sequences = dataset->seq_list->Size;
+	for (auto *sequence = static_cast<aciML_EventSeq *>(dataset->seq_list->first);
+		sequence != nullptr && remaining_sequences > 0;
+		sequence = next_item(sequence), --remaining_sequences) {
+		if (!first_sequence)
+			json << ",";
+		first_sequence = false;
+		json << "\n"
+			 << pad << "    {\"id\":" << sequence->ID << ",\"channel\":" << sequence->ChannelID
+			 << ",\"size\":" << sequence->size << ",\"drop_level\":";
+		write_json_int_array(json, sequence->dropLevel, AML_MAX_DROP_EVENT);
+		json << ",\"ids\":";
+		write_json_int_array(json, sequence->SeqIDs, sequence->size);
+		json << ",\"modes\":";
+		write_json_int_array(json, sequence->SeqModes, sequence->size);
+		json << "}";
+	}
+	if (!first_sequence)
+		json << "\n" << pad << "  ";
+	json << "]\n" << pad << "}";
+}
+
+void write_toml_int_array(std::ostringstream &out, const int *values, int count) {
+	out << "[";
+	for (int index = 0; index < count; ++index) {
+		if (index != 0) {
+			out << ", ";
+		}
+		out << values[index];
+	}
+	out << "]";
+}
+
+void write_ml_toml(std::ostringstream &out, const char *source) {
+	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
+	out << "# Do not edit by hand; regenerate after changing the legacy ML sources.\n\n";
+	out << "startup_time = " << aciML_D->startup_timer << "\n";
+	out << "shutdown_time = " << aciML_D->shutdown_timer << "\n";
+
+	int remaining_sets = aciML_D->ml_data_sets->Size;
+	for (auto *dataset = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->first);
+		dataset != nullptr && remaining_sets > 0;
+		dataset = next_item(dataset), --remaining_sets) {
+		out << "\n[[datasets]]\n";
+		out << "id = " << dataset->ID << "\n";
+		out << "speech_channel = " << dataset->SpeechChannel << "\n";
+		out << "speech_priority = ";
+		write_toml_int_array(out, dataset->SpeechPriority, AML_MAX_SPEECH_MODE);
+		out << "\n";
+
+		int remaining_data = dataset->ml_data->Size;
+		for (auto *data = static_cast<aciML_Data *>(dataset->ml_data->first);
+			data != nullptr && remaining_data > 0;
+			data = next_item(data), --remaining_data) {
+			out << "\n[[datasets.data]]\n";
+			out << "id = " << data->ID << "\n";
+			out << "channel = " << data->ChannelID << "\n";
+			out << "flags = " << data->flags << "\n";
+			out << "name = " << json_string(data->name) << "\n";
+
+			int remaining_events = data->event_list->Size;
+			for (auto *event = static_cast<aciML_Event *>(data->event_list->first);
+				event != nullptr && remaining_events > 0;
+				event = next_item(event), --remaining_events) {
+				out << "\n[[datasets.data.events]]\n";
+				out << "startup = " << event->startupType << "\n";
+				out << "data = " << event->data << "\n";
+				out << "rnd_value = " << event->rndValue << "\n";
+				out << "channel = " << event->ChannelID << "\n";
+				out << "priority = " << event->priority << "\n";
+				out << "active_time = " << event->active_time << "\n";
+				out << "flags = " << event->flags << "\n";
+				out << "keys = ";
+				std::vector<int> keys;
+				int remaining_keys = event->keys->codes->Size;
+				for (auto *key = static_cast<iScanCode *>(event->keys->codes->first);
+					key != nullptr && remaining_keys > 0;
+					key = next_item(key), --remaining_keys) {
+					keys.push_back(key->code);
+				}
+				write_toml_int_array(out, keys.data(), static_cast<int>(keys.size()));
+				out << "\n";
+
+				int remaining_commands = event->commands->Size;
+				for (auto *command = static_cast<aciML_EventCommand *>(event->commands->first);
+					command != nullptr && remaining_commands > 0;
+					command = next_item(command), --remaining_commands) {
+					out << "\n[[datasets.data.events.commands]]\n";
+					out << "code = " << command->code << "\n";
+					out << "data0 = " << command->data0 << "\n";
+					out << "data1 = " << command->data1 << "\n";
+					out << "start_time = " << command->start_timer << "\n";
+				}
+			}
+		}
+
+		int remaining_items = dataset->items->Size;
+		for (auto *item = static_cast<aciML_ItemData *>(dataset->items->first);
+			item != nullptr && remaining_items > 0;
+			item = next_item(item), --remaining_items) {
+			out << "\n[[datasets.items]]\n";
+			out << "item = " << item->ItemID << "\n";
+			out << "null_level = " << item->NullLevel << "\n";
+			out << "frame = " << json_string(item->frameName) << "\n";
+			out << "x = " << item->PosX << "\n";
+			out << "y = " << item->PosY << "\n";
+			out << "w = " << item->SizeX << "\n";
+			out << "h = " << item->SizeY << "\n";
+			out << "empty_terrain = " << item->EmptyTerrain << "\n";
+		}
+
+		int remaining_sequences = dataset->seq_list->Size;
+		for (auto *sequence = static_cast<aciML_EventSeq *>(dataset->seq_list->first);
+			sequence != nullptr && remaining_sequences > 0;
+			sequence = next_item(sequence), --remaining_sequences) {
+			out << "\n[[datasets.sequences]]\n";
+			out << "id = " << sequence->ID << "\n";
+			out << "channel = " << sequence->ChannelID << "\n";
+			out << "size = " << sequence->size << "\n";
+			out << "drop_level = ";
+			write_toml_int_array(out, sequence->dropLevel, AML_MAX_DROP_EVENT);
+			out << "\nids = ";
+			write_toml_int_array(out, sequence->SeqIDs, sequence->size);
+			out << "\nmodes = ";
+			write_toml_int_array(out, sequence->SeqModes, sequence->size);
+			out << "\n";
+		}
+	}
+}
+
+bool emit_ml_toml(const char *source, const char *output) {
+	LoadNativeActInt(source, nullptr);
+	if (aciML_D == nullptr) {
+		std::cerr << "failed to parse ActInt source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream toml;
+	write_ml_toml(toml, source);
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
+bool emit_ml_lua(const char *source, const char *output) {
+	LoadNativeActInt(source, nullptr);
+	if (aciML_D == nullptr) {
+		std::cerr << "failed to parse ActInt source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream toml;
+	write_ml_toml(toml, source);
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	file << "-- Generated by vangers_ui_content_ir --emit-lua ml from " << source << ".\n";
+	file << "-- Do not edit by hand; regenerate after changing the legacy ML sources.\n";
+	file << "return [=[\n";
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	file << "]=]\n";
+	return file.good();
+}
+
+bool emit_ml_ir(const char *source, const char *output) {
+	LoadNativeActInt(source, nullptr);
+	if (aciML_D == nullptr) {
+		std::cerr << "failed to parse ActInt source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream json;
+	json << "{\n";
+	json << "  \"dialect\": \"ml\",\n";
+	json << "  \"source\": " << json_string(source) << ",\n";
+	json << "  \"startup_time\": " << aciML_D->startup_timer << ",\n";
+	json << "  \"shutdown_time\": " << aciML_D->shutdown_timer << ",\n";
+	json << "  \"datasets\": [";
+	bool first = true;
+	int remaining_sets = aciML_D->ml_data_sets->Size;
+	for (auto *dataset = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->first);
+		dataset != nullptr && remaining_sets > 0;
+		dataset = next_item(dataset), --remaining_sets) {
+		if (!first)
+			json << ",";
+		first = false;
+		json << "\n    ";
+		write_ml_dataset(json, dataset, 4);
+	}
+	if (!first)
+		json << "\n  ";
+	json << "]\n";
+	json << "}\n";
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	const std::string text = json.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
 void print_usage() {
 	std::cerr << "usage: vangers_ui_content_ir --emit-ir acs <source.scr> <output.json>"
+			  << std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-ir ml <source.scr> <output.json>"
+			  << std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-toml ml <source.scr> <output.toml>"
+			  << std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-lua ml <source.scr> <output.lua>"
 			  << std::endl;
 }
 
 } // namespace
 
 int RunUiContentIr(int argc, char **argv) {
-	if (argc != 5 || std::string_view(argv[1]) != "--emit-ir") {
+	const std::string_view mode = argc >= 2 ? argv[1] : "";
+	const bool emit_ir = mode == "--emit-ir";
+	const bool emit_toml = mode == "--emit-toml";
+	const bool emit_lua = mode == "--emit-lua";
+	if (argc != 5 || (!emit_ir && !emit_toml && !emit_lua)) {
 		print_usage();
 		return 2;
 	}
 	const std::string_view dialect = argv[2];
-	if (dialect != "acs") {
+	if ((emit_ir && dialect != "acs" && dialect != "ml") ||
+		((emit_toml || emit_lua) && dialect != "ml")) {
 		std::cerr << "unsupported dialect: " << dialect << std::endl;
 		print_usage();
 		return 2;
@@ -492,5 +827,13 @@ int RunUiContentIr(int argc, char **argv) {
 	// The tool reuses the game entry point, which would otherwise run the
 	// normal application shutdown path (server/socket cleanup) before the
 	// process exits. This is a one-shot parser, so terminate right here.
-	std::exit(emit_acs_ir(argv[3], argv[4]) ? 0 : 1);
+	bool emitted = false;
+	if (emit_ir) {
+		emitted = dialect == "acs" ? emit_acs_ir(argv[3], argv[4]) : emit_ml_ir(argv[3], argv[4]);
+	} else if (emit_toml) {
+		emitted = emit_ml_toml(argv[3], argv[4]);
+	} else {
+		emitted = emit_ml_lua(argv[3], argv[4]);
+	}
+	std::exit(emitted ? 0 : 1);
 }
