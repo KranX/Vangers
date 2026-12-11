@@ -59,6 +59,15 @@ local en = {
 
 	["hall_of_fame.title"] = "HALL OF FAME",
 
+	["server_host.title"] = "INTERNET",
+	["server_host.host_name"] = "HOST NAME:",
+	["server_host.ip"] = "Your IP:",
+	["server_host.proxy"] = "SOCKS5 Proxy:",
+	["server_host.server"] = "Server:",
+	["server_host.port"] = "Port:",
+	["server_host.ok"] = "OK",
+	["server_host.cancel"] = "CANCEL",
+
 	["params.title"] = "GAME PARAMETERS",
 	["params.ok"] = "OK",
 	["params.cancel"] = "CANCEL",
@@ -362,6 +371,15 @@ local ru = {
 	["server_chat.start"] = "ВПЕРЁД!",
 
 	["hall_of_fame.title"] = "ТАБЛИЦА РЕКОРДОВ",
+
+	["server_host.title"] = "ИНТЕРНЕТ",
+	["server_host.host_name"] = "ИМЯ СЕРВЕРА:",
+	["server_host.ip"] = "Ваш IP:",
+	["server_host.proxy"] = "SOCKS5 Прокси:",
+	["server_host.server"] = "Сервер:",
+	["server_host.port"] = "Порт:",
+	["server_host.ok"] = "ОК",
+	["server_host.cancel"] = "ОТМЕНА",
 
 	["params.title"] = "ПАРАМЕТРЫ ИГРЫ",
 	["params.ok"] = "ОК",

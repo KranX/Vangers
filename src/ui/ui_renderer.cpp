@@ -1953,7 +1953,7 @@ const script::UiWidgetModel *LayoutUiRenderer::HitTest(int x, int y) const {
 	}
 	const script::UiWidgetModel *hit = nullptr;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (!widget.visible || !NativeWidgetVisible(widget) || !IsInteractiveWidget(widget)) {
+		if (!widget.visible || !IsInteractiveWidget(widget)) {
 			continue;
 		}
 		int left = widget.x;
@@ -3319,14 +3319,29 @@ bool LayoutUiRenderer::NativeWidgetState(
 	return true;
 }
 
-bool LayoutUiRenderer::NativeWidgetVisible(const script::UiWidgetModel &widget) const {
-	if (!widget.native_visible || widget.native_object.empty() || escave_screen_ == nullptr) {
-		return true;
+bool LayoutUiRenderer::NativeWidgetTerrain(
+	const script::UiWidgetModel &widget,
+	int *terrain
+) const {
+	if (!widget.native_terrain || widget.native_object.empty() || escave_screen_ == nullptr) {
+		return false;
 	}
-	// A shared layout covers several native pages. The page's own object list
-	// decides which rows exist; absent objects are not drawn and do not take
-	// clicks.
-	return escave_screen_->get_object(widget.native_object.c_str()) != nullptr;
+	iScreenObject *object =
+		static_cast<iScreenObject *>(escave_screen_->get_object(widget.native_object.c_str()));
+	if (object == nullptr) {
+		return false;
+	}
+	iScreenElement *element = (iScreenElement *)object->ElementList->last;
+	while (element != nullptr) {
+		if (element->type == I_STRING_ELEM && (element->flags & EL_NO_REDRAW) == 0) {
+			// The host proxy rows disable themselves by clearing the element
+			// terrain; the native draw then falls back to palette text.
+			*terrain = element->terrainNum;
+			return true;
+		}
+		element = (iScreenElement *)element->prev;
+	}
+	return false;
 }
 
 bool LayoutUiRenderer::NativeWidgetTextX(const script::UiWidgetModel &widget, int *x) const {
@@ -3381,7 +3396,7 @@ bool LayoutUiRenderer::NativeWidgetText(
 
 void LayoutUiRenderer::DrawScreenWidgets() {
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (!widget.visible || !NativeWidgetVisible(widget)) {
+		if (!widget.visible) {
 			continue;
 		}
 		const int x = escave_mode_ ? widget.x : ScaleX(widget.x);
@@ -3416,7 +3431,11 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 		}
 		const bool focused = widget.id == focused_ && widget.kind == "button";
 		const int font = widget.font >= 0 ? widget.font : 1;
-		const int terrain = widget.terrain >= 0 ? widget.terrain : -1;
+		int terrain = widget.terrain >= 0 ? widget.terrain : -1;
+		int native_terrain = 0;
+		if (NativeWidgetTerrain(widget, &native_terrain)) {
+			terrain = native_terrain;
+		}
 		const int level = widget.level >= 0 ? widget.level : 150;
 		int text_y = y;
 		if (escave_mode_ && widget.align_y != "top") {

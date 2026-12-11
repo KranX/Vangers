@@ -232,14 +232,14 @@ function layout.validate(screen, allowed_actions)
 					fail(label .. ".native_text must be a boolean")
 				end
 			end
-			if widget.native_visible ~= nil then
-				if type(widget.native_visible) ~= "boolean" then
-					fail(label .. ".native_visible must be a boolean")
-				end
-			end
 			if widget.native_center ~= nil then
 				if type(widget.native_center) ~= "boolean" then
 					fail(label .. ".native_center must be a boolean")
+				end
+			end
+			if widget.native_terrain ~= nil then
+				if type(widget.native_terrain) ~= "boolean" then
+					fail(label .. ".native_terrain must be a boolean")
 				end
 			end
 			if widget.kind == "acs_input" or widget.kind == "acs_scroller" or

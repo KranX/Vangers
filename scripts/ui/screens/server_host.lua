@@ -12,6 +12,12 @@ return screen.new("server_host", {
 	proxy = function()
 		return {}
 	end,
+	proxy_server = function()
+		return {}
+	end,
+	proxy_port = function()
+		return {}
+	end,
 	ok = function()
 		return {}
 	end,

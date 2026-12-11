@@ -660,14 +660,18 @@ int main() {
 
 	UiScreenModel server_host;
 	Check(StartUiScreen(engine, "server_host", &server_host, &error), "start server host", error);
-	Check(server_host.widgets.size() == 4, "server host widget count");
+	Check(server_host.widgets.size() == 13, "server host widget count");
 	const auto *host_ok = Find(server_host, "ok");
 	if (host_ok != nullptr) {
-		Check(host_ok->x == 140 && host_ok->y == 400, "server host ok geometry");
+		Check(host_ok->x == 294 && host_ok->y == 400, "server host ok geometry");
 	}
 	const auto *host_back = Find(server_host, "back");
 	if (host_back != nullptr) {
-		Check(host_back->x == 340 && host_back->w == 220, "server host back geometry");
+		Check(host_back->x == 400 && host_back->w == 160, "server host back geometry");
+	}
+	const auto *host_proxy = Find(server_host, "proxy_server");
+	if (host_proxy != nullptr) {
+		Check(host_proxy->native_terrain, "server host proxy terrain binding");
 	}
 
 	UiScreenModel server_port;

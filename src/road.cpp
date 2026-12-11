@@ -415,7 +415,7 @@ NativeMapPage native_map_pages[] = {
 	{{}, "Game Params 2", "server_game_params2", true},
 	{{}, "Game Params 3", "server_game_params3", true},
 	{{}, "Game Params 4", "server_game_params4", true},
-	{{}, "INet Host screen", "server_host"},
+	{{}, "INet Host screen", "server_host", true},
 	{{}, "Port screen", "server_port", true},
 };
 

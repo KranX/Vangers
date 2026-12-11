@@ -360,14 +360,19 @@ rows from `ui/layouts/server_select_game` with the localized Back position.
 The Hall of Fame page draws its title and ten place/name/rating rows from
 `ui/layouts/server_hall_of_fame`; every cell uses `native_text` and
 `native_center`, and the overlapping placeholder columns keep the native
-front-to-back order. `native_visible` lets a shared layout hide rows whose
-native object is absent from the current page (used by pages that collapse
-optional rows).
+front-to-back order.
 
-The remaining list pages (`server_search` and `server_isearch`) and
-`server_host` use the native row-map pattern. The native pages keep drawing and
-running the list, input, trigger, back and network events; the layouts own the
-source rows, the language-specific positions and the named actions.
+The Internet host page (`INet Host screen`) draws its title, host-name label,
+IP, proxy and OK/Cancel rows from `ui/layouts/server_host`. The host name, IP
+and proxy values use `native_text`; the proxy trigger uses `native_center`. The
+proxy server/port rows use `native_terrain` so they switch between terrain text
+and the native palette fallback when the proxy trigger is NO. The native page
+keeps the host-name input, proxy/resolve and OK/back events.
+
+The remaining list pages (`server_search` and `server_isearch`) use the native
+row-map pattern. The native pages keep drawing and running the list, input,
+trigger, back and network events; the layouts own the source rows, the
+language-specific positions and the named actions.
 `MainMenuRTO` walks a `NativeMapPage` table that maps each native screen name to
 its layout; `layout_drawn` marks the pages whose text drawing has moved to the
 layout. The native iScreen graph is built from the generated
@@ -833,10 +838,12 @@ dispatch remains.
   select-game and Hall of Fame draw their text from layouts too; they name
   their native iScreen objects in `native_object` so live selection and press
   state stay native, and the player name/color, port, identification and
-  parameter inputs use `native_text` for the live strings. Triggers and the
-  Hall of Fame cells use `native_center` so the live string keeps the native
-  element X. The remaining LAN/Internet list pages and INet host page are still
-  native row maps whose text is drawn by `src/ui/iscreen_draw.cpp`. The pause
+  parameter inputs use `native_text` for the live strings. Triggers, the Hall
+  of Fame cells and the INet host proxy trigger use `native_center` so the live
+  string keeps the native element X; the host proxy rows use `native_terrain`
+  to follow the native palette/terrain switch. The remaining LAN/Internet list
+  pages are still native row maps whose text is drawn by
+  `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,

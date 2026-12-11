@@ -16,10 +16,19 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=host_name,hitbox,0,150,800,32,,edit_host,font=1,width=0,scale=256
-widget=proxy,hitbox,0,250,800,32,,proxy,font=1,width=0,scale=256
-widget=ok,hitbox,140,400,200,32,,ok,font=1,width=0,scale=256
-widget=back,hitbox,340,400,220,32,,back,font=1,width=0,scale=256
+widget=title,label,0,20,800,32,INTERNET,,font=0,width=204,scale=256,native=256,native_smooth=0
+widget=host_name_label,label,0,100,800,32,HOST NAME:,,font=0,width=246,scale=256,native=256,native_smooth=0
+widget=host_name,hitbox,0,150,800,32,,edit_host,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=ip_label,label,270,200,120,32,Your IP:,,font=3,width=119,scale=256,native=256,native_smooth=0
+widget=ip_value,label,420,200,200,32,,,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=proxy_label,label,242,250,180,32,SOCKS5 Proxy:,,font=3,width=197,scale=256,native=256,native_smooth=0
+widget=proxy,hitbox,470,250,120,32,,proxy,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=proxy_server_label,label,160,300,140,32,Server:,,font=3,width=94,scale=256,native=256,native_smooth=0
+widget=proxy_server,hitbox,300,300,220,32,,proxy_server,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=proxy_port_label,label,181,350,140,32,Port:,,font=3,width=72,scale=256,native=256,native_smooth=0
+widget=proxy_port,hitbox,300,350,150,32,,proxy_port,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=ok,hitbox,294,400,100,32,OK,ok,font=0,width=53,scale=256,native=256,native_smooth=0
+widget=back,hitbox,400,400,160,32,CANCEL,back,font=0,width=172,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

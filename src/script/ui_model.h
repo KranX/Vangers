@@ -87,14 +87,14 @@ struct UiWidgetModel {
 	// layout label. Used for text inputs and trigger states whose content is
 	// owned by the native screen while the layout owns the position/style.
 	bool native_text = false;
-	// Shared layouts can describe the union of several native pages. When the
-	// bound object is absent from the current page, the widget is not drawn and
-	// does not take clicks; the native page keeps deciding which rows exist.
-	bool native_visible = false;
 	// Place the live text at the bound native element's x instead of the layout
 	// box. Trigger states are centered inside the widest state by the native
 	// object; using its live element x reproduces that offset exactly.
 	bool native_center = false;
+	// Read the live element terrain instead of the layout value. The INet host
+	// proxy rows switch between terrain text and palette text when the proxy
+	// trigger changes; terrain -1 means the palette fallback.
+	bool native_terrain = false;
 	// Source-first ACS content. The layout also carries the object ID and the
 	// native drawing parameters so C++ can build the original ACS object from
 	// TOML instead of reading a compiled .uib screen.
