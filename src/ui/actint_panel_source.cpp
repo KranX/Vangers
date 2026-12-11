@@ -129,7 +129,7 @@ bool BuildPanelSource(
 		!max_str || !bcol || !flags || !font || !vspace || !hspace) {
 		return Fail(error, "InfoPanel " + std::to_string(index) + " is missing a field");
 	}
-	if (*list != "main" && *list != "info") {
+	if (*list != "main" && *list != "info" && *list != "iscr_main" && *list != "iscreen") {
 		return Fail(error, "InfoPanel " + std::to_string(index) + " has an unknown list");
 	}
 	panel->list = *list;
@@ -265,24 +265,40 @@ bool FindCompiledPanel(
 	InfoPanel **panel,
 	std::string *error
 ) {
+	InfoPanel *single = nullptr;
+	iList *list = nullptr;
 	if (list_name == "main") {
-		if (aScrDisp->iP == nullptr) {
-			return Fail(error, "compiled main InfoPanel is missing");
+		single = aScrDisp->iP;
+	} else if (list_name == "iscr_main") {
+		single = aScrDisp->iscr_iP;
+	} else if (list_name == "info") {
+		list = aScrDisp->infoPanels;
+	} else if (list_name == "iscreen") {
+		list = aScrDisp->i_infoPanels;
+	} else {
+		return Fail(error, "unknown InfoPanel list " + list_name);
+	}
+	if (list_name == "main" || list_name == "iscr_main") {
+		if (single == nullptr) {
+			return Fail(error, "compiled " + list_name + " InfoPanel is missing");
 		}
-		if (aScrDisp->iP->type != type) {
+		if (single->type != type) {
 			return Fail(
 				error,
-				"compiled main InfoPanel type is " + std::to_string(aScrDisp->iP->type) +
+				"compiled " + list_name + " InfoPanel type is " + std::to_string(single->type) +
 					", expected " + std::to_string(type)
 			);
 		}
-		*panel = aScrDisp->iP;
+		*panel = single;
 		return true;
+	}
+	if (list == nullptr) {
+		return Fail(error, "compiled InfoPanel list " + list_name + " is missing");
 	}
 	InfoPanel *found = nullptr;
 	int count = 0;
-	int remaining = aScrDisp->infoPanels->Size;
-	for (auto *candidate = static_cast<InfoPanel *>(aScrDisp->infoPanels->first);
+	int remaining = list->Size;
+	for (auto *candidate = static_cast<InfoPanel *>(list->first);
 		candidate != nullptr && remaining > 0;
 		candidate = static_cast<InfoPanel *>(candidate->next), --remaining) {
 		if (candidate->type != type) {
@@ -294,7 +310,8 @@ bool FindCompiledPanel(
 	if (count != 1) {
 		return Fail(
 			error,
-			"compiled InfoPanel type " + std::to_string(type) + " count is " + std::to_string(count)
+			"compiled InfoPanel " + list_name + " type " + std::to_string(type) + " count is " +
+				std::to_string(count)
 		);
 	}
 	*panel = found;
@@ -302,10 +319,13 @@ bool FindCompiledPanel(
 }
 
 bool ReplacePanels(const std::vector<PanelSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->infoPanels == nullptr) {
+	if (aScrDisp == nullptr || aScrDisp->infoPanels == nullptr ||
+		aScrDisp->i_infoPanels == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
-	const int compiled_count = aScrDisp->infoPanels->Size + (aScrDisp->iP != nullptr ? 1 : 0);
+	const int compiled_count = aScrDisp->infoPanels->Size + (aScrDisp->iP != nullptr ? 1 : 0) +
+							   aScrDisp->i_infoPanels->Size +
+							   (aScrDisp->iscr_iP != nullptr ? 1 : 0);
 	if (static_cast<int>(sources.size()) != compiled_count) {
 		return Fail(
 			error,

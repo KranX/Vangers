@@ -230,12 +230,19 @@ oracle**, not a new runtime format.
   size/state data, loaded pixels, camera option states and the submenu owner
   stay runtime state. `ui_hud` reports `bitmap_source=source` plus
   `bitmap_parity=ok`.
+- Done: the eight iScreen escave locations are source-first. The generated
+  `scripts/data/actint/locations/{low,high}_{en,ru}.lua` static fields
+  (localized names, map/palette/screen/sound paths, exclusion lists, save screen
+  and world ids, location index bytes, object-id maps and gate/matrix shutter
+  definitions) are compared and swapped in place before ActInt init; resolved
+  object pointers, loaded shutter pixels and map data stay runtime state.
+  `ui_hud` reports `location_source=source` plus `location_parity=ok`.
 - Done: the four HUD indicators are source-first. The generated
   `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` static fields are
   compared and swapped in place before ActInt init; values/colors/value pointers
   stay runtime state. `ui_hud` reports `indicator_source=source` plus
   `indicator_parity=ok`.
-- Done: the inventory credits counter is source-first. The generated
+- Done: the inventory and iScreen credits counters are source-first. The generated
   `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` static fields are
   compared and swapped in place before ActInt init; values/value pointers and
   the IBS object stay runtime state. `ui_inventory` reports
@@ -246,12 +253,13 @@ oracle**, not a new runtime format.
   init; frame buffers, scan keys and the pressed/animation counters stay
   runtime state. `ui_hud` and `ui_inventory` report `button_source=source` plus
   `button_parity=ok`.
-- Done: the three ActInt InfoPanels (inventory info, time and parameters) are
-  source-first. The generated `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua`
-  static fields are compared and swapped in place before ActInt init; text
-  rows, the BML/IBS objects and the iScreen owner stay runtime state. Hidden
-  panels keep runtime geometry. `ui_hud` and `ui_inventory` report
-  `panel_source=source` plus `panel_parity=ok`.
+- Done: the seven ActInt InfoPanels (main HUD, inventory info, time, parameters
+  and the iScreen main, answer and shop time/price panels) are source-first. The
+  generated `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua` static
+  fields are compared and swapped in place before ActInt init; text rows, the
+  BML/IBS objects and the iScreen owner stay runtime state. Hidden panels keep
+  runtime geometry. `ui_hud` and `ui_inventory` report `panel_source=source` plus
+  `panel_parity=ok`.
 - Done: the game and iScreen `invMatrix` prototypes are source-first. The
   generated `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` static fields
   and cell grids are compared and swapped in place before ActInt init; placed

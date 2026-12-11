@@ -16,6 +16,8 @@
 //   vangers_ui_content_ir --emit-lua menus actint/aci_low.scr out/menus.lua
 //   vangers_ui_content_ir --emit-toml bitmaps actint/aci_low.scr out/bitmaps.toml
 //   vangers_ui_content_ir --emit-lua bitmaps actint/aci_low.scr out/bitmaps.lua
+//   vangers_ui_content_ir --emit-toml locations actint/aci_low.scr out/locations.toml
+//   vangers_ui_content_ir --emit-lua locations actint/aci_low.scr out/locations.lua
 //   vangers_ui_content_ir --emit-toml indicators actint/aci_low.scr out/indicators.toml
 //   vangers_ui_content_ir --emit-lua indicators actint/aci_low.scr out/indicators.lua
 //   vangers_ui_content_ir --emit-toml counters actint/aci_low.scr out/counters.toml
@@ -1145,6 +1147,197 @@ bool emit_bitmap_menus_lua(const char *source, const char *output) {
 	return file.good();
 }
 
+void write_shutter_toml(
+	std::ostringstream &out,
+	const char *list,
+	int index,
+	const aciLocationShutterInfo *shutter
+) {
+	out << "\n[[" << list << "]]\n";
+	out << "index = " << index << "\n";
+	out << "positions = [";
+	for (int pos = 0; pos < 4; ++pos) {
+		if (pos != 0) {
+			out << ", ";
+		}
+		out << shutter->Pos[pos].X << ", " << shutter->Pos[pos].Y;
+	}
+	out << "]\n";
+	out << "delta = [" << shutter->Delta.X << ", " << shutter->Delta.Y << "]\n";
+	if (shutter->name != nullptr) {
+		out << "name = " << json_string(shutter->name) << "\n";
+	}
+}
+
+void write_shutter_array_toml(
+	std::ostringstream &out,
+	const char *list,
+	aciLocationShutterInfo **shutters,
+	int count
+) {
+	for (int index = 0; index < count; ++index) {
+		if (shutters[index] != nullptr) {
+			write_shutter_toml(out, list, index, shutters[index]);
+		}
+	}
+}
+
+void write_locations_toml(std::ostringstream &out, const char *source) {
+	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
+	out << "# Do not edit by hand; regenerate after changing the legacy iScreen location "
+		   "sources.\n";
+	out << "# Only the static aciLocationInfo fields, shutters and object id maps are\n";
+	out << "# emitted; resolved object pointers, loaded shutter pixels and map data stay\n";
+	out << "# runtime state.\n";
+
+	int remaining_locations = aScrDisp->locationList->Size;
+	for (auto *location = static_cast<aciLocationInfo *>(aScrDisp->locationList->first);
+		location != nullptr && remaining_locations > 0;
+		location = next_item(location), --remaining_locations) {
+		out << "\n[[locations]]\n";
+		out << "id = " << location->ID << "\n";
+		if (location->nameID != nullptr) {
+			out << "name = " << json_string(location->nameID) << "\n";
+		}
+		if (location->nameID2 != nullptr) {
+			out << "name2 = " << json_string(location->nameID2) << "\n";
+		}
+		out << "color_scheme = " << location->numColorScheme << "\n";
+		if (location->mapName != nullptr) {
+			out << "map_name = " << json_string(location->mapName) << "\n";
+		}
+		if (location->palName != nullptr) {
+			out << "palette = " << json_string(location->palName) << "\n";
+		}
+		if (location->screenID != nullptr) {
+			out << "screen_id = " << json_string(location->screenID) << "\n";
+		}
+		if (location->soundResPath != nullptr) {
+			out << "sound = " << json_string(location->soundResPath) << "\n";
+		}
+		out << "save_screen = " << location->SaveScreenID << "\n";
+		out << "world = " << location->WorldID << "\n";
+		out << "gate_shutters_count = " << location->numGateShutters << "\n";
+		out << "matrix_shutters1_count = " << location->numMatrixShutters1 << "\n";
+		out << "matrix_shutters2_count = " << location->numMatrixShutters2 << "\n";
+		out << "num_index = [";
+		for (int index = 0; index < ACI_LOCATION_INDEX_SIZE; ++index) {
+			if (index != 0) {
+				out << ", ";
+			}
+			out << static_cast<int>(location->numIndex[index]);
+		}
+		out << "]\n";
+		out << "exclude_items = [";
+		bool first_exclude = true;
+		for (int index = 0; index < ACI_MAX_TYPE; ++index) {
+			if (!location->ExcludeItems[index]) {
+				continue;
+			}
+			if (!first_exclude) {
+				out << ", ";
+			}
+			first_exclude = false;
+			out << index;
+		}
+		out << "]\n";
+		out << "object_ids = [";
+		for (int index = 0; index < ACI_NUM_OBJECTS; ++index) {
+			if (index != 0) {
+				out << ", ";
+			}
+			const char *id = location->objIDs[index];
+			out << json_string(id);
+		}
+		out << "]\n";
+		out << "s_object_ids = [";
+		for (int index = 0; index < ACI_NUM_S_OBJECTS; ++index) {
+			if (index != 0) {
+				out << ", ";
+			}
+			const char *id = location->s_objIDs[index];
+			out << json_string(id);
+		}
+		out << "]\n";
+
+		if (location->mapData->Size > 0) {
+			out << "map_data = [";
+			bool first_map = true;
+			int remaining_maps = location->mapData->Size;
+			for (auto *entry = static_cast<iListElement *>(location->mapData->first);
+				entry != nullptr && remaining_maps > 0;
+				entry = next_item(entry), --remaining_maps) {
+				if (!first_map) {
+					out << ", ";
+				}
+				first_map = false;
+				out << json_string(entry->ID_ptr.c_str());
+			}
+			out << "]\n";
+		}
+
+		write_shutter_array_toml(
+			out, "locations.gate_shutters", location->GateShutters, location->numGateShutters
+		);
+		write_shutter_array_toml(
+			out,
+			"locations.matrix_shutters1",
+			location->MatrixShutters1,
+			location->numMatrixShutters1
+		);
+		write_shutter_array_toml(
+			out,
+			"locations.matrix_shutters2",
+			location->MatrixShutters2,
+			location->numMatrixShutters2
+		);
+	}
+}
+
+bool emit_locations_toml(const char *source, const char *output) {
+	LoadNativeActInt(source, nullptr);
+	if (aScrDisp == nullptr) {
+		std::cerr << "failed to parse ActInt source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream toml;
+	write_locations_toml(toml, source);
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
+bool emit_locations_lua(const char *source, const char *output) {
+	LoadNativeActInt(source, nullptr);
+	if (aScrDisp == nullptr) {
+		std::cerr << "failed to parse ActInt source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream toml;
+	write_locations_toml(toml, source);
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	file << "-- Generated by vangers_ui_content_ir --emit-lua locations from " << source << ".\n";
+	file << "-- Do not edit by hand; regenerate after changing the legacy location sources.\n";
+	file << "return [=[\n";
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	file << "]=]\n";
+	return file.good();
+}
+
 void write_indicators_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy indicator sources.\n";
@@ -1245,6 +1438,7 @@ void write_counters_toml(std::ostringstream &out, const char *source) {
 	write_counter_list(out, "int", aScrDisp->intCounters);
 	write_counter_list(out, "inf", aScrDisp->infCounters);
 	write_counter_list(out, "inv", aScrDisp->invCounters);
+	write_counter_list(out, "i", aScrDisp->i_Counters);
 }
 
 bool emit_counters_toml(const char *source, const char *output) {
@@ -1450,6 +1644,15 @@ void write_panels_toml(std::ostringstream &out, const char *source) {
 		panel != nullptr && remaining > 0;
 		panel = next_item(panel), --remaining) {
 		write_panel(out, "info", panel);
+	}
+	if (aScrDisp->iscr_iP != nullptr) {
+		write_panel(out, "iscr_main", aScrDisp->iscr_iP);
+	}
+	int remaining_iscreen = aScrDisp->i_infoPanels->Size;
+	for (auto *panel = static_cast<InfoPanel *>(aScrDisp->i_infoPanels->first);
+		panel != nullptr && remaining_iscreen > 0;
+		panel = next_item(panel), --remaining_iscreen) {
+		write_panel(out, "iscreen", panel);
 	}
 }
 
@@ -2016,16 +2219,16 @@ void print_usage() {
 			  << std::endl;
 	std::cerr << "       vangers_ui_content_ir --emit-ir ml <source.scr> <output.json>"
 			  << std::endl;
-	std::cerr
-		<< "       vangers_ui_content_ir --emit-toml "
-		   "ml|prm|menus|bitmaps|indicators|counters|buttons|panels|matrices|items|world|surfaces "
-		   "<source.scr> <output.toml>"
-		<< std::endl;
-	std::cerr
-		<< "       vangers_ui_content_ir --emit-lua "
-		   "ml|prm|menus|bitmaps|indicators|counters|buttons|panels|matrices|items|world|surfaces "
-		   "<source.scr> <output.lua>"
-		<< std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-toml "
+				 "ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|matrices|items|"
+				 "world|surfaces "
+				 "<source.scr> <output.toml>"
+			  << std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-lua "
+				 "ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|matrices|items|"
+				 "world|surfaces "
+				 "<source.scr> <output.lua>"
+			  << std::endl;
 }
 
 } // namespace
@@ -2042,9 +2245,10 @@ int RunUiContentIr(int argc, char **argv) {
 	const std::string_view dialect = argv[2];
 	if ((emit_ir && dialect != "acs" && dialect != "ml") ||
 		((emit_toml || emit_lua) && dialect != "ml" && dialect != "prm" && dialect != "menus" &&
-			dialect != "bitmaps" && dialect != "indicators" && dialect != "counters" &&
-			dialect != "buttons" && dialect != "panels" && dialect != "matrices" &&
-			dialect != "items" && dialect != "world" && dialect != "surfaces")) {
+			dialect != "bitmaps" && dialect != "locations" && dialect != "indicators" &&
+			dialect != "counters" && dialect != "buttons" && dialect != "panels" &&
+			dialect != "matrices" && dialect != "items" && dialect != "world" &&
+			dialect != "surfaces")) {
 		std::cerr << "unsupported dialect: " << dialect << std::endl;
 		print_usage();
 		return 2;
@@ -2062,6 +2266,8 @@ int RunUiContentIr(int argc, char **argv) {
 			emitted = emit_menus_toml(argv[3], argv[4]);
 		} else if (dialect == "bitmaps") {
 			emitted = emit_bitmap_menus_toml(argv[3], argv[4]);
+		} else if (dialect == "locations") {
+			emitted = emit_locations_toml(argv[3], argv[4]);
 		} else if (dialect == "indicators") {
 			emitted = emit_indicators_toml(argv[3], argv[4]);
 		} else if (dialect == "counters") {
@@ -2088,6 +2294,8 @@ int RunUiContentIr(int argc, char **argv) {
 			emitted = emit_menus_lua(argv[3], argv[4]);
 		} else if (dialect == "bitmaps") {
 			emitted = emit_bitmap_menus_lua(argv[3], argv[4]);
+		} else if (dialect == "locations") {
+			emitted = emit_locations_lua(argv[3], argv[4]);
 		} else if (dialect == "indicators") {
 			emitted = emit_indicators_lua(argv[3], argv[4]);
 		} else if (dialect == "counters") {

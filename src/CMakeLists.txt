@@ -89,6 +89,7 @@ SET(vangers_SRCS
 	ui/actint_counter_source.cpp
 	ui/actint_indicator_source.cpp
 	ui/actint_item_source.cpp
+	ui/actint_location_source.cpp
 	ui/actint_matrix_source.cpp
 	ui/actint_menu_draw.cpp
 	ui/actint_menu_source.cpp

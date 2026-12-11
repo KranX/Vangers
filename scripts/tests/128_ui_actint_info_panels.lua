@@ -11,7 +11,7 @@ local function load_variant(name)
 	local source = vangers.require("data/actint/info_panels/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
 	local data = vangers.toml.parse(source)
-	expect_equal(#data.panels, 3, name .. " panel count")
+	expect_equal(#data.panels, 7, name .. " panel count")
 
 	local by_key = {}
 	for _, panel in ipairs(data.panels) do
@@ -91,8 +91,60 @@ expect_equal(time_high.ibs, "resource/actint/800x600/time_pl")
 expect_nil(high_en["info:5"].x)
 expect_nil(high_en["info:5"].y)
 
+-- The iScreen shop panels use the same static fields at both resolutions.
+local iscr_main = low_en["iscr_main:0"]
+expect_equal(iscr_main.x, 460)
+expect_equal(iscr_main.y, 465)
+expect_equal(iscr_main.size_x, 332)
+expect_equal(iscr_main.size_y, 112)
+expect_equal(iscr_main.flags, 16)
+expect_equal(iscr_main.font, 1)
+expect_equal(iscr_main.vspace, 2)
+expect_equal(iscr_main.hspace, 2)
+
+local answer = low_en["iscreen:2"]
+expect_equal(answer.size_x, 0)
+expect_equal(answer.size_y, 0)
+expect_equal(answer.bcol, 0)
+expect_equal(answer.flags, 16)
+expect_equal(answer.font, 0)
+expect_equal(answer.vspace, -2)
+expect_equal(answer.hspace, 1)
+expect_nil(answer.x)
+expect_nil(answer.y)
+
+local shop_time = low_en["iscreen:4"]
+expect_equal(shop_time.bcol, 0)
+expect_equal(shop_time.flags, 20)
+expect_equal(shop_time.font, 1)
+expect_equal(shop_time.vspace, 10)
+expect_equal(shop_time.hspace, 2)
+
+local price = low_en["iscreen:3"]
+expect_equal(price.bcol, -1)
+expect_equal(price.flags, 16)
+expect_equal(price.font, 1)
+expect_equal(price.vspace, -1)
+expect_equal(price.hspace, 1)
+
+for _, variant in ipairs({ high_en, high_ru }) do
+	expect_equal(variant["iscr_main:0"].x, 460)
+	expect_equal(variant["iscr_main:0"].y, 465)
+	expect_equal(variant["iscreen:2"].vspace, -2)
+	expect_equal(variant["iscreen:4"].vspace, 10)
+	expect_equal(variant["iscreen:3"].vspace, -1)
+end
+
 -- Geometry and static fields are locale-independent.
-for _, key in ipairs({ "main:0", "info:4", "info:5" }) do
+for _, key in ipairs({
+	"main:0",
+	"info:4",
+	"info:5",
+	"iscr_main:0",
+	"iscreen:2",
+	"iscreen:3",
+	"iscreen:4",
+}) do
 	for _, field in ipairs({
 		"type",
 		"interf",

@@ -67,6 +67,7 @@ int RunUiContentIr(int argc, char **argv);
 #	include "ui/actint_counter_source.h"
 #	include "ui/actint_indicator_source.h"
 #	include "ui/actint_item_source.h"
+#	include "ui/actint_location_source.h"
 #	include "ui/actint_matrix_source.h"
 #	include "ui/actint_menu_source.h"
 #	include "ui/actint_panel_source.h"
@@ -1488,6 +1489,9 @@ void HudTestWrite() {
 	stream << "bitmap_source="
 		   << (vangers::ui::SourceActIntBitmapMenusActive() ? "source" : "native") << '\n';
 	stream << "bitmap_parity=" << vangers::ui::SourceActIntBitmapMenusParityReport() << '\n';
+	stream << "location_source="
+		   << (vangers::ui::SourceActIntLocationsActive() ? "source" : "native") << '\n';
+	stream << "location_parity=" << vangers::ui::SourceActIntLocationsParityReport() << '\n';
 	stream << "indicator_source="
 		   << (vangers::ui::SourceActIntIndicatorsActive() ? "source" : "native") << '\n';
 	stream << "indicator_parity=" << vangers::ui::SourceActIntIndicatorsParityReport() << '\n';

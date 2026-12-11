@@ -28,6 +28,7 @@
 #include "../ui/actint_counter_source.h"
 #include "../ui/actint_indicator_source.h"
 #include "../ui/actint_item_source.h"
+#include "../ui/actint_location_source.h"
 #include "../ui/actint_matrix_source.h"
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_panel_source.h"
@@ -673,6 +674,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntBitmapMenusParityReport() != "ok") {
 		std::cerr << "source ActInt bitmap menus parity mismatch: "
 				  << vangers::ui::SourceActIntBitmapMenusParityReport() << '\n';
+	}
+	std::string location_error;
+	if (!vangers::ui::LoadSourceActIntLocations(russian, actintLowResFlag != 0, &location_error)) {
+		// The compiled location contents stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt locations disabled: " << location_error << '\n';
+	} else if (vangers::ui::SourceActIntLocationsParityReport() != "ok") {
+		std::cerr << "source ActInt locations parity mismatch: "
+				  << vangers::ui::SourceActIntLocationsParityReport() << '\n';
 	}
 	std::string indicator_error;
 	if (!vangers::ui::LoadSourceActIntIndicators(

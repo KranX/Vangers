@@ -58,4 +58,70 @@ font = 1
 vspace = 4
 hspace = 1
 ibs = "resource/actint/640x480/time_pl"
+
+[[panels]]
+list = "iscr_main"
+type = 0
+interf = 3
+x = 460
+y = 465
+anchor = 0
+offs_x = 0
+offs_y = 0
+size_x = 332
+size_y = 112
+max_str = 3
+bcol = -1
+flags = 16
+font = 1
+vspace = 2
+hspace = 2
+
+[[panels]]
+list = "iscreen"
+type = 2
+interf = 3
+anchor = 0
+offs_x = 0
+offs_y = 0
+size_x = 0
+size_y = 0
+max_str = 5
+bcol = 0
+flags = 16
+font = 0
+vspace = -2
+hspace = 1
+
+[[panels]]
+list = "iscreen"
+type = 4
+interf = 3
+anchor = 0
+offs_x = 5
+offs_y = 10
+size_x = 0
+size_y = 0
+max_str = 3
+bcol = 0
+flags = 20
+font = 1
+vspace = 10
+hspace = 2
+
+[[panels]]
+list = "iscreen"
+type = 3
+interf = 3
+anchor = 0
+offs_x = 0
+offs_y = 0
+size_x = 0
+size_y = 0
+max_str = 3
+bcol = -1
+flags = 16
+font = 1
+vspace = -1
+hspace = 1
 ]=]

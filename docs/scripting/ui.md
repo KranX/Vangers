@@ -427,9 +427,9 @@ native page drawing.
   runtime state. The `ui_hud` dump reports `indicator_source=source` and
   `indicator_parity=ok`.
 - `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` — generated static
-  `CounterPanel` fields for the inventory credits counter; produced by
-  `vangers_ui_content_ir --emit-lua counters` from the pinned
-  `main_l.inc`/`main_h.inc` sources. `scripts/tests/126_ui_actint_hud_counters.lua`
+  `CounterPanel` fields for the inventory credits counter and the iScreen shop
+  credits counter; produced by `vangers_ui_content_ir --emit-lua counters` from
+  the pinned `main_l.inc`/`main_h.inc` state. `scripts/tests/126_ui_actint_hud_counters.lua`
   pins the list/id/type, per-resolution geometry, font, max length and IBS name.
   `vangers::ui::LoadSourceActIntCounters`
   (`src/ui/actint_counter_source.cpp`) compares and swaps only the static fields
@@ -448,9 +448,10 @@ native page drawing.
   pressed/animation counters stay runtime state. Both the `ui_hud` and
   `ui_inventory` dumps report `button_source=source` and `button_parity=ok`.
 - `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua` — generated static
-  `InfoPanel` fields for the three ActInt panels (inventory info, time and
-  parameters); produced by `vangers_ui_content_ir --emit-lua panels` from the
-  pinned `actint.inc`/`main_l.inc`/`main_h.inc` sources.
+  `InfoPanel` fields for the seven ActInt panels (the main HUD panel, inventory
+  info, time, parameters, the iScreen main panel, the answer panel and the shop
+  time/price panels); produced by `vangers_ui_content_ir --emit-lua panels` from
+  the pinned `actint.inc`/`main_l.inc`/`main_h.inc`/`aci_iscr.inc` sources.
   `scripts/tests/128_ui_actint_info_panels.lua` pins geometry, anchors, offsets,
   sizes, flags, fonts, spacing and the IBS names; the parameters panel omits
   x/y because its position is assigned when its mode opens.
@@ -459,6 +460,16 @@ native page drawing.
   rows, the BML/IBS objects and the iScreen owner stay runtime state. Both the
   `ui_hud` and `ui_inventory` dumps report `panel_source=source` and
   `panel_parity=ok`.
+- `scripts/data/actint/locations/{low,high}_{en,ru}.lua` — generated static
+  fields for the eight iScreen escave locations (`aciLocationInfo`); produced by
+  `vangers_ui_content_ir --emit-lua locations` from the pinned `aci_iscr.inc`
+  sources. `scripts/tests/134_ui_actint_locations.lua` pins the localized names,
+  map/palette/screen/sound paths, exclusion lists, save screen and world ids,
+  location index bytes, object-id maps and gate/matrix shutter definitions.
+  `vangers::ui::LoadSourceActIntLocations` (`src/ui/actint_location_source.cpp`)
+  compares and swaps the static fields in place before ActInt init; resolved
+  object pointers, loaded shutter pixels and map data stay runtime state. The
+  `ui_hud` dump reports `location_source=source` and `location_parity=ok`.
 - `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` — generated static
   `invMatrix` fields and cell grids for the game (`matrix`) and iScreen
   (`imatrix`) prototypes; produced by `vangers_ui_content_ir --emit-lua

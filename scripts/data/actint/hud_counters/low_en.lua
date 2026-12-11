@@ -18,4 +18,17 @@ font = 0
 color = 30
 hspace = 2
 ibs = "resource/actint/640x480/credits"
+
+[[counters]]
+list = "i"
+id = 1
+type = 2
+x = 476
+y = 16
+anchor = 0
+max_len = 6
+flags = 4
+font = 2
+color = 30
+hspace = 2
 ]=]

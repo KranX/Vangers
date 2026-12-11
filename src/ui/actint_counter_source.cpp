@@ -116,7 +116,7 @@ bool BuildCounterSource(
 		!hspace) {
 		return Fail(error, "HUD counter " + std::to_string(index) + " is missing a field");
 	}
-	if (*list != "int" && *list != "inf" && *list != "inv") {
+	if (*list != "int" && *list != "inf" && *list != "inv" && *list != "i") {
 		return Fail(error, "HUD counter " + std::to_string(index) + " has an unknown list");
 	}
 	if (*max_len < 1 || *max_len > 32) {
@@ -145,6 +145,9 @@ iList *CounterList(const std::string &name) {
 	}
 	if (name == "inf") {
 		return aScrDisp->infCounters;
+	}
+	if (name == "i") {
+		return aScrDisp->i_Counters;
 	}
 	return aScrDisp->invCounters;
 }
@@ -241,11 +244,12 @@ bool FindCompiledCounter(
 
 bool ReplaceCounters(const std::vector<CounterSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->intCounters == nullptr ||
-		aScrDisp->infCounters == nullptr || aScrDisp->invCounters == nullptr) {
+		aScrDisp->infCounters == nullptr || aScrDisp->invCounters == nullptr ||
+		aScrDisp->i_Counters == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
-	const int compiled_count =
-		aScrDisp->intCounters->Size + aScrDisp->infCounters->Size + aScrDisp->invCounters->Size;
+	const int compiled_count = aScrDisp->intCounters->Size + aScrDisp->infCounters->Size +
+							   aScrDisp->invCounters->Size + aScrDisp->i_Counters->Size;
 	if (static_cast<int>(sources.size()) != compiled_count) {
 		return Fail(
 			error,

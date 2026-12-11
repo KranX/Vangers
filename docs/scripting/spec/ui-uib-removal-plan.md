@@ -73,22 +73,27 @@ Remaining native-only screens:
   `ui/layouts/hud` through `kind = "actint_menu"` widgets. The draw
   implementation now lives in `ui/actint_menu_draw.cpp` and `fncMenu::redraw`
   delegates to it, so the renderer layer owns the pixels; the live native menu
-  objects still own the call site, but their three surface definitions (types 1,
-  2 and 10) are now rebuilt from generated source data and swapped in place
-  before the layout pass, so their rows and geometry are source-first too.
+  objects still own the call site, but the whole `fncMenu` graph is now rebuilt
+  from generated source data and swapped in place before the layout pass, so
+  their rows and geometry are source-first too.
 - HUD/InfoPanel drawing: the `InfoPanel::redraw` body now lives in
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
-  bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the iScreen location tables.
+  bodies live in `ui/actint_widget_draw.cpp` the same way.
+- ActInt data blocks: every compiled ActInt table is now source-first. The
+  `fncMenu` graph, the camera bitmap menus, the game/iScreen items, matrices,
+  panels, counters, buttons, indicators, world data, BML/IBS surfaces, color
+  schemes and the eight iScreen escave locations (`scripts/data/actint/locations/`)
+  are rebuilt in place before ActInt init and report `*_source=source` plus
+  `*_parity=ok`. The compiled `.uib` blocks remain only as the fallback until
+  Phase 5; the native iScreen scene is still loaded from `oftr.uib`.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
   and `vangers::ui::LoadSourceActIntParameters` validates the fixed `pData` slots,
   compares them with the compiled tables and applies the source values at
   startup. `ui_hud` records `prm_source=source` and `prm_parity=ok`; the
-  compiled `.uib` tables stay as the fallback until Phase 5. The remaining
-  ActInt data work is the map tables and the object graph itself.
+  compiled `.uib` tables stay as the fallback until Phase 5.
 - The ActInt `fncMenu` graph is source-first: the generated
   `scripts/data/actint/menus/{low,high}_{en,ru}.lua` covers all game `menuList`
   entries (the three surface menus and the Protractor, Mechanic Messiah, worlds
@@ -105,7 +110,15 @@ Remaining native-only screens:
   init; BML size/state data, loaded pixels, camera option states and the
   submenu owner stay runtime state. `ui_hud` records `bitmap_source=source` and
   `bitmap_parity=ok`; the compiled bitmap menu blocks stay as the fallback until
-  Phase 5. The remaining ActInt data work is the iScreen location tables.
+  Phase 5.
+- The eight iScreen escave locations are source-first: the generated
+  `scripts/data/actint/locations/{low,high}_{en,ru}.lua` fields (localized names,
+  map/palette/screen/sound paths, exclusion lists, save screen and world ids,
+  location index bytes, object-id maps and the gate/matrix shutter definitions)
+  are compared and swapped in place before ActInt init; resolved object
+  pointers, loaded shutter pixels and map data stay runtime state. `ui_hud`
+  records `location_source=source` and `location_parity=ok`; the compiled
+  location blocks stay as the fallback until Phase 5.
 - The four HUD indicators (`IND_LOAD`, `IND_SPIRAL`, `IND_DVC`, `IND_NRG`) are
   source-first: `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` is
   generated from the pinned `main_l.inc`/`main_h.inc` sources with
