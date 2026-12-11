@@ -32,6 +32,62 @@ their parity is checked by `script_ui_acs_parity` against the layout TOML and
 the source IR. The iScreen `.uib` hashes are kept only as the historical
 compiler baseline; the game now reads `scripts/data/iscreen/oftr_{en,ru}.lua`.
 
+## iScreen source closure and EN/RU delta
+
+`scripts/data/iscreen/oftr_en.lua` is generated from
+`data/iscreen/oftr.scr`; `oftr_ru.lua` is generated from
+`data/iscreen/oftr2.scr`. Both are pinned to `9f37f69d^` (`47c0c555`). The
+generated graph is **not** reconstructed from `oftr*.uib`, and
+`data/iscreen/temp.scr` is a generated test concatenation, not an input.
+
+Includes resolve from the `data/` root (`#include "iscreen/..."` and
+`#include "actint/..."`). The full closure is:
+
+| Entry | Files | Source bytes | Source lines |
+| --- | ---: | ---: | ---: |
+| `iscreen/oftr.scr` (EN) | 68 | 434,230 | 21,420 |
+| `iscreen/oftr2.scr` (RU) | 68 | 434,233 | 21,422 |
+
+Sixty-four files are shared and byte-identical. The four locale-specific pairs
+are:
+
+| EN | RU |
+| --- | --- |
+| `iscreen/oftr.scr` | `iscreen/oftr2.scr` |
+| `iscreen/scripts/strings1.inc` | `iscreen/scripts/strings2.inc` |
+| `iscreen/scripts/mmenu1.inc` | `iscreen/scripts/mmenu2.inc` |
+| `iscreen/scripts/cr_main1.inc` | `iscreen/scripts/cr_main2.inc` |
+
+`iscreen/scripts/strings.inc` is the shared base string table; `strings1.inc`
+and `strings2.inc` add the EN/RU strings. `iscreen/scripts/mainmenu.scr` is in
+the closure through `main.inc`; `mainmenu.inc` is the screen template around
+it.
+
+The ActInt inputs are compile-time headers only:
+`actint/aci_ev.inc` (ActInt event command codes), `actint/a_consts.h` (server,
+button, matrix and color-scheme constants), `actint/mlconsts.h` (ML event
+startup types and IDs), and `actint/aci_ml.inc` (ML names and macros). The
+iScreen side also includes `iscreen/ext_evnt.h` (external event codes).
+`iscreen/scripts/vkeys.inc` is included for key names but is not UI content;
+the runtime key-name table stays in C++.
+
+Generated output for the same revision:
+
+| File | Bytes | Lines |
+| --- | ---: | ---: |
+| `scripts/data/iscreen/oftr_en.lua` | 1,189,283 | 87,182 |
+| `scripts/data/iscreen/oftr_ru.lua` | 1,202,008 | 87,336 |
+
+The RU graph is 13,725 bytes / 154 lines larger. The difference is dominated by
+the localized strings; object/event structure is generated from the same
+templates and the shared source files.
+
+To reproduce the closure manually, check out `9f37f69d^` in a separate
+worktree and follow every `#include "..."` from the entry file relative to
+`data/`; add the file to the set and repeat. The development target
+`vangers_ui_content_ir` does not currently expose a `--list-inputs` mode, so
+the closure above is the documented input list.
+
 ## Source IR tool
 
 The main tree keeps a development-only target `vangers_ui_content_ir`
