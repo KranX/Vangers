@@ -1,7 +1,7 @@
 
-// Runtime screen data is a compiled native resource. The text parser and
-// compiler are development-only and are not part of the game build.
-// _BINARY_SCRIPT_ is provided by the game target.
+// Development-only parser used by vangers_ui_content_ir to read the pinned
+// legacy .scr/.inc sources. The game target does not compile the binary or text
+// script reader; the generated TOML is loaded by the source-first loaders.
 
 const int iSCRIPT_INCLUDE_MAX = 10;
 const int iSCRIPT_EOF = 8383;

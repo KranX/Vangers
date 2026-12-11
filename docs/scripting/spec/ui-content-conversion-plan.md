@@ -10,7 +10,7 @@ Related documents:
   layouts/data, with migrated/partial/pending status and follow-up tasks
 - `docs/scripting/spec/checklist.md` — UI-14, LEG-07, LEG-08
 - `docs/scripting/ui.md` — layout renderer, native widgets and known gaps
-- `scripts/ui/content.toml` — the remaining `.uib` resources
+- `scripts/ui/content.toml` - the empty guard against compiled UI content
 - `scripts/ui/layouts/*.lua` — the canonical screen format
 
 ## Goal
@@ -48,9 +48,9 @@ A significant part of the UI is already layout-driven:
 - `scripts/ui/state.lua` and `scripts/ui/flow.lua` define transitions;
 - `scripts/ui/renderer.lua` loads layouts and drives the screen stack.
 
-None of those layouts uses `legacy_*` widgets any more. The old `.uib` file
-still supplies the native object, its drawing and part of its behaviour for the
-remaining native-only chrome.
+None of those layouts uses `legacy_*` widgets any more. The native object graphs
+are built from generated source data; the remaining native work is drawing and
+behavior ownership, not content loading.
 
 Current inventory (2026-12-10):
 
@@ -284,10 +284,13 @@ oracle**, not a new runtime format.
 - Done: the game builds the complete ActInt object graph from the generated
   `scripts/data/actint` TOML files; the four ActInt `.uib` containers are
   removed and `native_actint_loader.cpp` is compiled only into the dev-only
-  `vangers_ui_content_ir` tool. `scripts/ui/content.toml` lists only the two
-  iScreen containers.
-- Next: port the remaining iScreen pages off `oftr.uib` and add their
-  source-graph tests.
+  `vangers_ui_content_ir` tool.
+- Done: the native iScreen graph is generated into
+  `scripts/data/iscreen/oftr_{en,ru}.lua` and built by `LoadSourceIScreen`;
+  `oftr.uib`/`oftr2.uib` are removed and `native_screen_loader.cpp` /
+  `native_ui_stream.cpp` are dev-tool-only. `scripts/ui/content.toml` is empty.
+- Next: retire the remaining native widget drawing code; it no longer blocks
+  `.uib` or content loading.
 - Deferred: split the single generated ML source
   (`scripts/data/ml/escaves.lua`) into per-escave files (`ML-01` in
   `ui-content-file-map.md`); keep the current file until that task starts.
@@ -474,8 +477,8 @@ Rules enforced by tests:
 - every logical screen has exactly one record;
 - `owner = "layout"` has a layout and no `legacy_*` widgets;
 - `owner = "legacy"` has a `legacy_resource` and no layout;
-- `owner = "runtime"` names a compiled resource still loaded by a native
-  subsystem but has no layout or user-facing screen;
+- `owner = "runtime"` has no layout or user-facing screen and either names a
+  compiled resource or builds a source-first native compatibility graph;
 - `owner = "transitional"` has both, is explicitly listed, and its count only
   decreases;
 - a `.uib` resource is listed only while at least one of its screens is

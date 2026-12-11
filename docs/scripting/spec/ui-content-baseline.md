@@ -12,7 +12,7 @@ conversion plan.
 
 | Dialect | Source revision | Parser revision | Compiler | Verification |
 | --- | --- | --- | --- | --- |
-| iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_iscreen_compiler` | `oftr.scr`/`oftr2.scr` byte-identical to `oftr.uib`/`oftr2.uib` |
+| iScreen | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_ui_content_ir --emit-lua iscreen` | generated graph round-trip; `ui_harness` plus the UI suite pass without `.uib` |
 | ACS | `9f37f69d^` (`47c0c555`) | `9f37f69d^` (`47c0c555`) | `vangers_ui_content_ir --emit-ir acs` | parsed object graph; `acs_low.scr`/`acs_low2.scr` byte-identical to `.uib` as a pipeline sanity check |
 | ActInt | `source/master` / `9f37f69d^` (unchanged by porting) | `9f37f69d^` plus a dev-only quote-aware preprocess | `vangers_iscreen_compiler` + `--compile-actint` | old parser object graph; `.uib` is a porting artifact, not a parity target |
 
@@ -20,22 +20,24 @@ Verified file hashes:
 
 | File | Size | Result |
 | --- | ---: | --- |
-| `resource/iscreen/oftr.uib` | 258 702 | compiler output identical |
-| `resource/iscreen/oftr2.uib` | 259 490 | compiler output identical |
-| `resource/actint/acs_low.uib` | 18 871 | compiler output identical |
-| `resource/actint/acs_low2.uib` | 18 906 | compiler output identical |
+| `resource/iscreen/oftr.uib` | 258 702 | removed; baseline for the generated iScreen TOML |
+| `resource/iscreen/oftr2.uib` | 259 490 | removed; baseline for the generated iScreen TOML |
+| `resource/actint/acs_low.uib` | 18 871 | removed; baseline for the source-first ACS screens |
+| `resource/actint/acs_low2.uib` | 18 906 | removed; baseline for the source-first ACS screens |
 
-These matches are pipeline sanity checks. The old scripts remain the source of
-truth; the `.uib` files are generated porting artifacts. The two
-`acs_low*.uib` hashes above record the now-removed pause/save containers;
+These matches were pipeline sanity checks. The old scripts remain the source of
+truth; the `.uib` files were generated porting artifacts and are now removed.
+The two `acs_low*.uib` hashes above record the removed pause/save containers;
 their parity is checked by `script_ui_acs_parity` against the layout TOML and
-the source IR.
+the source IR. The iScreen `.uib` hashes are kept only as the historical
+compiler baseline; the game now reads `scripts/data/iscreen/oftr_{en,ru}.lua`.
 
 ## Source IR tool
 
 The main tree keeps a development-only target `vangers_ui_content_ir`
-(`EXCLUDE_FROM_ALL`). It links the same sources as the game but compiles the
-retained text parser path instead of `_BINARY_SCRIPT_`. The old `.scr`/`.inc`
+(`EXCLUDE_FROM_ALL`). It links the same sources as the game plus the retained
+text parser and native graph loaders; the game target has no binary-script or
+text-parser path. The old `.scr`/`.inc`
 sources were deleted by `9f37f69d`; check them out in a separate worktree and
 run the tool from that worktree's `data/` directory because includes and assets
 are relative to it:
@@ -113,8 +115,8 @@ Consequences:
 - The dev compiler needs a quote-aware preprocess for the multi-line CP866
   strings; it should preserve the authored string content, not copy the
   `.uib` encoding.
-- The current ActInt `.uib` can stay as a temporary runtime fallback until the
-  converted content is ready, but it is never used to derive content.
+- The generated TOML is the only runtime source; no `.uib` fallback remains.
+  The removed containers are kept only as historical compiler baselines.
 
 ## Environment rules
 

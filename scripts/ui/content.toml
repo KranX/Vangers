@@ -1,23 +1,11 @@
-# Compiled UI resources still required by the native iScreen widgets.
+# Compiled UI resources still required by the game.
 #
-# This manifest is the single place that lists the remaining `.uib` files.
+# This manifest is the single place that lists remaining `.uib` files.
 # `ui_content_manifest` checks that every listed file exists and that every
-# `data/resource/**/*.uib` file is listed. The ActInt containers are gone; the
-# two iScreen containers remain until their widgets are fully layout-driven.
+# `data/resource/**/*.uib` file is listed. The ActInt, ACS and iScreen
+# containers are all source-first now, so the list is intentionally empty; the
+# manifest stays as the guard against reintroducing compiled UI content.
 # See docs/scripting/spec/ui-uib-removal-plan.md.
 version = 1
 
-[[resources]]
-id = "iscreen_en"
-path = "resource/iscreen/oftr.uib"
-kind = "iscreen"
-locale = "en"
-resolution = "800x600"
-
-[[resources]]
-id = "iscreen_ru"
-path = "resource/iscreen/oftr2.uib"
-kind = "iscreen"
-locale = "ru"
-resolution = "800x600"
-
+resources = []

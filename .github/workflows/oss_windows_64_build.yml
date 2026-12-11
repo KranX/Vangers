@@ -133,7 +133,9 @@ jobs:
             done
           done
 
-          test -n "$(find artifacts/resource -name '*.uib' -print -quit)"
+          test -f artifacts/scripts/data/iscreen/oftr_en.lua
+          test -f artifacts/scripts/data/iscreen/oftr_ru.lua
+          test -z "$(find artifacts/resource -name '*.uib' -print -quit)"
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7

@@ -36,7 +36,6 @@
 #include "../ui/actint_surface_source.h"
 #include "../ui/actint_world_source.h"
 #include "../ui/ml_source.h"
-#include "../ui/native_ui_stream.h"
 #include "../ui/ui_content.h"
 
 #include "../units/magnum.h"

@@ -886,7 +886,7 @@ dialog/damage/quest event payloads, and full ordering guarantees.
 | `actint` DSL (`ascript`, `ascr_fnc`, `data/actint/*.inc`) | matrices, items, menus, event codes | data conversion + Lua behavior; delete DSL | data conversion + named bridge done; DSL sources removed |
 | `actint` runtime (`actint.cpp`, `aci_scr.cpp`) | UI rendering and event flow | rendering stays C++; event flow moves to Lua | named Lua flow done; C++ routing pending |
 | `diagen` | dialog generation | Lua logic; texts remain data | done for logic; legacy text files remain C++ |
-| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | closed by `LEG-08`: typed `ActIntAction` registry; numeric only in compiled `.uib` tokens and the legacy item API boundary |
+| Numeric `fncCode`/`eventCode` callbacks | implicit old API | named Lua functions/events | closed by `LEG-08`: typed `ActIntAction` registry; numeric only in generated data and the legacy item API boundary |
 | `*.scr`, `*.scb`, old `.inc` | legacy scripts/data | converted data; legacy removed after acceptance | removed; read-only fixture in `tests/fixtures/legacy_iscreen` |
 
 Policy: freeze the old DSL, convert data and screens one at a time, keep a

@@ -1,6 +1,6 @@
 # Captures the source-first ActInt save screen (ACS_SAVE_SCREEN0) from the
 # escave fixture, edits the first empty slot and confirms/cancels the save.
-# The object dump is compared with the native `.uib` screen during conversion;
+# The object dump is compared with the source-first ACS screen during conversion;
 # the golden below is the layout baseline.
 param(
     [string]$Exe = '',

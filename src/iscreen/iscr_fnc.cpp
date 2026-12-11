@@ -18,7 +18,7 @@
 #include "iworld.h"
 
 #include "../settings/text_encoding.h"
-#include "../ui/native_ui_stream.h"
+#include "../ui/iscreen_source.h"
 #include "../ui/screen_capture.h"
 #include "../ui/ui_content.h"
 #include "hfont.h"
@@ -541,11 +541,11 @@ void iInit(void) {
 	}
 
 	if (!iFirstInit) {
-		const std::string screen_path = vangers::ui::UiContentPath(
-			lang() == RUSSIAN ? "iscreen_ru" : "iscreen_en",
-			lang() == RUSSIAN ? "resource/iscreen/oftr2.uib" : "resource/iscreen/oftr.uib"
-		);
-		LoadNativeIScreen(screen_path.c_str());
+		std::string source_error;
+		if (!vangers::ui::LoadSourceIScreen(lang() == RUSSIAN, &source_error)) {
+			std::cerr << "source iScreen failed: " << source_error << '\n';
+			ErrH.Abort("source iScreen failed");
+		}
 	}
 
 	if (iFirstInit) {

@@ -9,7 +9,6 @@ data/resource/*
 !data/resource/actint/
 data/resource/iscreen/*
 data/resource/actint/*
-!data/resource/iscreen/*.uib
 !data/resource/actint/hd
 !data/thechain/
 data/thechain/*

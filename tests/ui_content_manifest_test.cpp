@@ -134,8 +134,6 @@ int main() {
 		}
 	}
 
-	Check(!listed_paths.empty(), "manifest must list at least one compiled UI resource");
-
 	std::cout << "ui content manifest: " << listed_paths.size() << " compiled resources listed\n";
 	return failures == 0 ? 0 : 1;
 }

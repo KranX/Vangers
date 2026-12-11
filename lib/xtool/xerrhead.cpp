@@ -79,7 +79,8 @@ void XErrorHandler::Abort(const char *message, int code, int val, const char *su
 	log_file << str;
 	log_file.close();
 
-	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Vangers error", str.c_str(), NULL);
+	if (show_message_box)
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Vangers error", str.c_str(), NULL);
 	// MessageBox(NULL,outmsg,prefix,attr | MB_TOPMOST | MB_SYSTEMMODAL);
 	exit(code);
 }

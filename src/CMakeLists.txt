@@ -100,10 +100,9 @@ SET(vangers_SRCS
 	ui/actint_widget_draw.cpp
 	ui/actint_world_source.cpp
 	ui/embedded_source.cpp
+	ui/iscreen_source.cpp
 	ui/layout_source.cpp
 	ui/ml_source.cpp
-	ui/native_screen_loader.cpp
-	ui/native_ui_stream.cpp
 	ui/screen_capture.cpp
 	ui/ui_content.cpp
 	ui/ui_renderer.cpp
@@ -156,10 +155,6 @@ else()
 
 endif(ANDROID)
 
-IF(BINARY_SCRIPT)
-	TARGET_COMPILE_DEFINITIONS(vangers PRIVATE _BINARY_SCRIPT_)
-ENDIF()
-
 function(CONFIGURE_VANGERS_TARGET target_name)
 	TARGET_LINK_LIBRARIES(${target_name} PRIVATE
 		vangers_core
@@ -195,13 +190,15 @@ CONFIGURE_VANGERS_TARGET(vangers)
 TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)
 
 # Development-only legacy content importer. It links the same sources as the
-# game but compiles the retained text parser path (no _BINARY_SCRIPT_); the
-# runtime target never links this executable.
+# game plus the retained text parser and native graph loaders; the runtime
+# target never links this executable.
 if (NOT ANDROID AND NOT EMSCRIPTEN)
 	ADD_EXECUTABLE(vangers_ui_content_ir EXCLUDE_FROM_ALL
 		${vangers_SRCS}
 		ui/native_actint_loader.cpp
 		ui/native_actint_screens.cpp
+		ui/native_screen_loader.cpp
+		ui/native_ui_stream.cpp
 		ui/ui_content_ir.cpp
 	)
 	TARGET_COMPILE_DEFINITIONS(vangers_ui_content_ir PRIVATE VANGERS_UI_CONTENT_IR)

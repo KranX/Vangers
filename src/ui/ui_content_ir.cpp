@@ -1,13 +1,15 @@
 // Development-only legacy UI content importer.
 //
-// Parses the original ACS `.scr` sources with the retained text parser and
-// emits a normalized JSON description of the screen object graph. The game
-// build never compiles this file or the text parser path: it reads the
-// compiled resources instead.
+// Parses the original ACS/ActInt/iScreen `.scr` sources with the retained text
+// parser and emits normalized JSON/TOML/Lua descriptions of the screen object
+// graphs. The game build never compiles this file or the text parser path: it
+// reads the generated scripts/data TOML/Lua instead.
 //
 // Usage (run from `data/`, include paths are resolved there):
 //   vangers_ui_content_ir --emit-ir acs actint/acs_low.scr out/acs_low.json
 //   vangers_ui_content_ir --emit-ir ml actint/aci_ml.scr out/aci_ml.json
+//   vangers_ui_content_ir --emit-ir iscreen iscreen/oftr.scr out/oftr.json
+//   vangers_ui_content_ir --emit-lua iscreen iscreen/oftr.scr scripts/data/iscreen/oftr_en.lua
 //   vangers_ui_content_ir --emit-toml ml actint/aci_ml.scr out/aci_ml.toml
 //   vangers_ui_content_ir --emit-lua ml actint/aci_ml.scr out/aci_ml.lua
 //   vangers_ui_content_ir --emit-toml prm actint/aci_low.scr out/parameters.toml
@@ -49,6 +51,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -63,6 +66,7 @@ extern int aciNumColSchemes;
 extern unsigned char **aciColorSchemes;
 void LoadNativeAcsScreens(const char *fname, const char *bname);
 void LoadNativeActInt(const char *fname, const char *bname);
+void InitScreenFonts(void);
 
 namespace {
 
@@ -507,6 +511,421 @@ bool emit_acs_ir(const char *source, const char *output) {
 	}
 	const std::string text = json.str();
 	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
+bool emit_iscreen_ir(const char *source, const char *output) {
+	InitScreenFonts();
+	LoadNativeIScreen(source, nullptr, false);
+	if (iScrDisp == nullptr) {
+		std::cerr << "failed to parse iScreen source: " << source << std::endl;
+		return false;
+	}
+
+	std::ostringstream json;
+	json << "{\n";
+	json << "  \"dialect\": \"iscreen\",\n";
+	json << "  \"source\": " << json_string(source) << ",\n";
+	json << "  \"screens\": [";
+	bool first = true;
+	int remaining_screens = iScrDisp->Size;
+	for (auto *screen = static_cast<iScreen *>(iScrDisp->first);
+		screen != nullptr && remaining_screens > 0;
+		screen = next_item(screen), --remaining_screens) {
+		if (!first)
+			json << ",";
+		first = false;
+		int objects = 0;
+		int remaining_objects = screen->objList->Size;
+		for (auto *object = static_cast<iScreenObject *>(screen->objList->first);
+			object != nullptr && remaining_objects > 0;
+			object = next_item(object), --remaining_objects) {
+			++objects;
+		}
+		int events = 0;
+		int remaining_events = screen->EventList->Size;
+		for (auto *event = static_cast<iScreenEvent *>(screen->EventList->first);
+			event != nullptr && remaining_events > 0;
+			event = next_item(event), --remaining_events) {
+			++events;
+		}
+		json << "\n    {\"id\": " << json_string(screen->ID_ptr.c_str())
+			 << ", \"offs\": " << screen->ScreenOffs << ", \"flags\": " << screen->flags
+			 << ", \"objects\": " << objects << ", \"events\": " << events << "}";
+	}
+	if (!first)
+		json << "\n  ";
+	json << "]\n";
+	json << "}\n";
+
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	const std::string text = json.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
+const char *iscreen_element_type(int type) {
+	switch (type) {
+	case I_STRING_ELEM:
+		return "string";
+	case I_BITMAP_ELEM:
+		return "bitmap";
+	case I_SCROLLER_ELEM:
+		return "scroller";
+	case I_TERRAIN_ELEM:
+		return "terrain";
+	case I_S_STRING_ELEM:
+		return "s_string";
+	case I_AVI_ELEM:
+		return "avi";
+	case I_AVI_BORDER_ELEM:
+		return "avi_border";
+	default:
+		return "unknown";
+	}
+}
+
+void write_iscreen_string(std::ostringstream &out, const char *value) {
+	out << (value != nullptr ? json_string(value) : "\"\"");
+}
+
+void write_iscreen_string_list(std::ostringstream &out, iList *list) {
+	out << "[";
+	int remaining = list->Size;
+	bool first = true;
+	for (auto *item = static_cast<iListElement *>(list->first); item != nullptr && remaining > 0;
+		item = next_item(item), --remaining) {
+		if (!first)
+			out << ", ";
+		first = false;
+		out << json_string(item->ID_ptr.c_str());
+	}
+	out << "]";
+}
+void write_iscreen_event(std::ostringstream &out, iScreenEvent *event, const std::string &path) {
+	out << "\n[[" << path << "]]\n";
+	out << "flags = " << event->flags << "\n";
+	out << "time = " << event->time << "\n";
+	out << "codes = [";
+	int remaining = event->codes->Size;
+	bool first = true;
+	for (auto *code = static_cast<iScanCode *>(event->codes->first);
+		code != nullptr && remaining > 0;
+		code = next_item(code), --remaining) {
+		if (!first)
+			out << ", ";
+		first = false;
+		out << code->code;
+	}
+	out << "]\n";
+	remaining = event->CommSeq->Size;
+	for (auto *command = static_cast<iScreenEventCommand *>(event->CommSeq->first);
+		command != nullptr && remaining > 0;
+		command = next_item(command), --remaining) {
+		out << "\n[[" << path << ".commands]]\n";
+		out << "obj_type = " << command->objType << "\n";
+		out << "obj_id = ";
+		write_iscreen_string(out, command->tmp_objID);
+		out << "\n";
+		out << "ev_type = " << command->EvType << "\n";
+		out << "flags = " << command->flags << "\n";
+		out << "value = " << command->value << "\n";
+		out << "data0 = " << command->data0 << "\n";
+		out << "data1 = " << command->data1 << "\n";
+		out << "pvalue = ";
+		write_iscreen_string(out, command->pvalue);
+		out << "\n";
+		out << "time = " << command->time << "\n";
+		out << "start_time = " << command->start_time << "\n";
+		out << "line_id = " << command->LineID << "\n";
+	}
+}
+
+void write_iscreen_element(std::ostringstream &out, iScreenElement *element, int state_index) {
+	out << "\n[[screens.objects.elements]]\n";
+	out << "type = \"" << iscreen_element_type(element->type) << "\"\n";
+	out << "id = " << element->ID << "\n";
+	out << "name = ";
+	write_iscreen_string(out, element->ID_ptr.c_str());
+	out << "\n";
+	out << "x = " << element->lX << "\n";
+	out << "y = " << element->lY << "\n";
+	out << "size_x = " << element->SizeX << "\n";
+	out << "size_y = " << element->SizeY << "\n";
+	out << "scale = " << element->scale << "\n";
+	out << "scale_delta = " << element->scale_delta << "\n";
+	out << "terrain_num = " << element->terrainNum << "\n";
+	out << "align_x = " << element->align_x << "\n";
+	out << "align_y = " << element->align_y << "\n";
+	out << "align_offs_x = " << element->align_x_offs << "\n";
+	out << "align_offs_y = " << element->align_y_offs << "\n";
+	out << "flags = " << element->flags << "\n";
+	out << "null_level = " << element->null_level << "\n";
+	out << "state_index = " << state_index << "\n";
+
+	switch (element->type) {
+	case I_STRING_ELEM: {
+		const auto *text = static_cast<iStringElement *>(element);
+		out << "font = " << text->font << "\n";
+		out << "space = " << text->space << "\n";
+		out << "text = ";
+		write_iscreen_string(out, text->string);
+		out << "\n";
+		break;
+	}
+	case I_S_STRING_ELEM: {
+		const auto *text = static_cast<iS_StringElement *>(element);
+		out << "font = " << text->font << "\n";
+		out << "space = " << text->space << "\n";
+		out << "text = ";
+		write_iscreen_string(out, text->string);
+		out << "\n";
+		break;
+	}
+	case I_BITMAP_ELEM:
+	case I_SCROLLER_ELEM: {
+		const auto *bitmap = static_cast<iBitmapElement *>(element);
+		out << "bmp_size_x = " << bitmap->bSizeX << "\n";
+		out << "bmp_size_y = " << bitmap->bSizeY << "\n";
+		out << "bmp_null_level = " << bitmap->bmp_null_level << "\n";
+		out << "bmp_files = ";
+		write_iscreen_string_list(out, bitmap->bmp_names);
+		out << "\n";
+		out << "pal_files = ";
+		write_iscreen_string_list(out, bitmap->pal_names);
+		out << "\n";
+		out << "file = ";
+		write_iscreen_string(out, bitmap->fname);
+		out << "\n";
+		out << "palette = ";
+		write_iscreen_string(out, bitmap->palname);
+		out << "\n";
+		out << "border_shape_file = ";
+		write_iscreen_string(out, bitmap->border_shape_file);
+		out << "\n";
+		out << "shape_size_x = " << bitmap->ShSizeX << "\n";
+		out << "shape_size_y = " << bitmap->ShSizeY << "\n";
+		out << "ibs = ";
+		write_iscreen_string(out, bitmap->ibs != nullptr ? bitmap->ibs->name : nullptr);
+		out << "\n";
+		if (element->type == I_SCROLLER_ELEM) {
+			const auto *scroller = static_cast<iScrollerElement *>(element);
+			out << "dir = " << scroller->dir << "\n";
+			out << "value = " << scroller->Value << "\n";
+			out << "max_value = " << scroller->maxValue << "\n";
+			out << "keyboard_delta = " << scroller->keyboard_delta << "\n";
+		}
+		break;
+	}
+	case I_TERRAIN_ELEM: {
+		const auto *terrain = static_cast<iTerrainElement *>(element);
+		out << "scale_strength = " << terrain->scale_strength << "\n";
+		out << "default_null_level = " << terrain->def_null_level << "\n";
+		out << "level_delta = " << terrain->level_delta << "\n";
+		out << "pixel_x = " << terrain->pX << "\n";
+		out << "pixel_y = " << terrain->pY << "\n";
+		break;
+	}
+	case I_AVI_ELEM: {
+		const auto *avi = static_cast<iAVIElement *>(element);
+		out << "avi_files = ";
+		write_iscreen_string_list(out, avi->avi_ids);
+		out << "\n";
+		out << "file = ";
+		write_iscreen_string(out, avi->avi_name);
+		out << "\n";
+		out << "border_type = " << avi->border_type << "\n";
+		out << "border_size = " << avi->border_size << "\n";
+		out << "border_level = " << avi->border_level << "\n";
+		out << "border_null_level = " << avi->border_null_level << "\n";
+		out << "border_shape_file = ";
+		write_iscreen_string(out, avi->border_shape_file);
+		out << "\n";
+		out << "shape_size_x = " << avi->ShSizeX << "\n";
+		out << "shape_size_y = " << avi->ShSizeY << "\n";
+		out << "ibs = ";
+		write_iscreen_string(out, avi->ibs != nullptr ? avi->ibs->name : nullptr);
+		out << "\n";
+		break;
+	}
+	case I_AVI_BORDER_ELEM: {
+		const auto *border = static_cast<iAVIBorderElement *>(element);
+		out << "border_type = " << border->border_type << "\n";
+		out << "border_size = " << border->border_size << "\n";
+		out << "border_level = " << border->border_level << "\n";
+		out << "border_null_level = " << border->border_null_level << "\n";
+		out << "dir = " << border->dir << "\n";
+		out << "shape_file = ";
+		write_iscreen_string(out, border->border_shape_file);
+		out << "\n";
+		out << "shape_x = " << border->ShapeX << "\n";
+		out << "shape_y = " << border->ShapeY << "\n";
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void write_iscreen_object(std::ostringstream &out, iScreenObject *object, const char *path) {
+	out << "\n[[" << path << "]]\n";
+	out << "id = ";
+	out << object->ID << "\n";
+	out << "name = ";
+	write_iscreen_string(out, object->ID_ptr.c_str());
+	out << "\n";
+	out << "x = " << object->PosX << "\n";
+	out << "y = " << object->PosY << "\n";
+	out << "size_x = " << object->SizeX << "\n";
+	out << "size_y = " << object->SizeY << "\n";
+	out << "shadow_size = " << object->ShadowSize << "\n";
+	out << "flags = " << object->flags << "\n";
+	out << "align_x = " << object->align_x << "\n";
+	out << "align_y = " << object->align_y << "\n";
+	out << "align_offs_x = " << object->align_x_offs << "\n";
+	out << "align_offs_y = " << object->align_y_offs << "\n";
+	out << "prompt_id = " << object->promptID << "\n";
+	out << "prompt_text = ";
+	write_iscreen_string(out, object->promptData);
+	out << "\n";
+	out << "height_scale = " << object->curHeightScale << "\n";
+	out << "height_scale_delta = " << object->HeightScaleDelta << "\n";
+	out << "smooth_level = " << object->SmoothLevel << "\n";
+	out << "smooth_delta = " << object->SmoothDelta << "\n";
+	out << "smooth_time = " << object->SmoothTime << "\n";
+	out << "smooth_count = " << object->SmoothCount << "\n";
+	const bool trigger = (object->flags & OBJ_TRIGGER) != 0;
+	out << "trigger = " << (trigger ? "true" : "false") << "\n";
+	std::map<iScreenElement *, int> state_indices;
+	if (trigger) {
+		const auto *trig = static_cast<iTriggerObject *>(object);
+		out << "num_state = " << trig->num_state << "\n";
+		out << "state = " << trig->state << "\n";
+		for (int index = 0; index < trig->num_state; ++index) {
+			if (trig->StateElem != nullptr && trig->StateElem[index] != nullptr) {
+				state_indices[static_cast<iScreenElement *>(trig->StateElem[index])] = index;
+			}
+		}
+	}
+
+	int remaining = object->ElementList->Size;
+	for (auto *element = static_cast<iScreenElement *>(object->ElementList->first);
+		element != nullptr && remaining > 0;
+		element = next_item(element), --remaining) {
+		const auto found = state_indices.find(element);
+		write_iscreen_element(out, element, found != state_indices.end() ? found->second : -1);
+	}
+	remaining = object->EventList->Size;
+	for (auto *event = static_cast<iScreenEvent *>(object->EventList->first);
+		event != nullptr && remaining > 0;
+		event = next_item(event), --remaining) {
+		write_iscreen_event(out, event, std::string(path) + ".events");
+	}
+}
+
+void write_iscreen_toml(std::ostringstream &out, const char *source) {
+	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
+	out << "# Native iScreen compatibility graph; do not edit by hand.\n";
+	out << "num_fonts = " << iNumFonts << "\n";
+	out << "default_screen = ";
+	write_iscreen_string(out, iScrDisp->t_scrID);
+	out << "\n";
+
+	int remaining = iScrDisp->texts->Size;
+	for (auto *text = static_cast<iTextData *>(iScrDisp->texts->first);
+		text != nullptr && remaining > 0;
+		text = next_item(text), --remaining) {
+		out << "\n[[texts]]\n";
+		out << "id = " << text->ID << "\n";
+		out << "file = ";
+		write_iscreen_string(out, text->fname);
+		out << "\n";
+		out << "object = ";
+		write_iscreen_string(out, text->objName);
+		out << "\n";
+	}
+
+	remaining = iScrDisp->Size;
+	for (auto *screen = static_cast<iScreen *>(iScrDisp->first); screen != nullptr && remaining > 0;
+		screen = next_item(screen), --remaining) {
+		out << "\n[[screens]]\n";
+		out << "id = " << screen->ID << "\n";
+		out << "name = ";
+		write_iscreen_string(out, screen->ID_ptr.c_str());
+		out << "\n";
+		out << "offs = " << screen->ScreenOffs << "\n";
+		out << "flags = " << screen->flags << "\n";
+		out << "palette = ";
+		write_iscreen_string(out, screen->pal_name);
+		out << "\n";
+		out << "default_object = ";
+		write_iscreen_string(out, screen->t_objID);
+		out << "\n";
+
+		int object_remaining = screen->objList->Size;
+		for (auto *object = static_cast<iScreenObject *>(screen->objList->first);
+			object != nullptr && object_remaining > 0;
+			object = next_item(object), --object_remaining) {
+			write_iscreen_object(out, object, "screens.objects");
+		}
+		object_remaining = screen->TerrainList->Size;
+		for (auto *object = static_cast<iScreenObject *>(screen->TerrainList->first);
+			object != nullptr && object_remaining > 0;
+			object = next_item(object), --object_remaining) {
+			write_iscreen_object(out, object, "screens.terrain_objects");
+		}
+		object_remaining = screen->EventList->Size;
+		for (auto *event = static_cast<iScreenEvent *>(screen->EventList->first);
+			event != nullptr && object_remaining > 0;
+			event = next_item(event), --object_remaining) {
+			write_iscreen_event(out, event, "screens.events");
+		}
+	}
+}
+
+bool emit_iscreen_toml(const char *source, const char *output) {
+	InitScreenFonts();
+	LoadNativeIScreen(source, nullptr, false);
+	if (iScrDisp == nullptr) {
+		std::cerr << "failed to parse iScreen source: " << source << std::endl;
+		return false;
+	}
+	std::ostringstream toml;
+	write_iscreen_toml(toml, source);
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	return file.good();
+}
+
+bool emit_iscreen_lua(const char *source, const char *output) {
+	InitScreenFonts();
+	LoadNativeIScreen(source, nullptr, false);
+	if (iScrDisp == nullptr) {
+		std::cerr << "failed to parse iScreen source: " << source << std::endl;
+		return false;
+	}
+	std::ostringstream toml;
+	write_iscreen_toml(toml, source);
+	std::ofstream file(output, std::ios::binary);
+	if (!file) {
+		std::cerr << "cannot write " << output << std::endl;
+		return false;
+	}
+	file << "-- Generated by vangers_ui_content_ir --emit-lua iscreen from " << source << ".\n";
+	file << "-- Do not edit by hand; regenerate after changing the legacy iScreen sources.\n";
+	file << "return [=[\n";
+	const std::string text = toml.str();
+	file.write(text.data(), static_cast<std::streamsize>(text.size()));
+	file << "]=]\n";
 	return file.good();
 }
 
@@ -2223,13 +2642,17 @@ void print_usage() {
 			  << std::endl;
 	std::cerr << "       vangers_ui_content_ir --emit-ir ml <source.scr> <output.json>"
 			  << std::endl;
+	std::cerr << "       vangers_ui_content_ir --emit-ir iscreen <source.scr> <output.json>"
+			  << std::endl;
 	std::cerr << "       vangers_ui_content_ir --emit-toml "
-				 "ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|matrices|items|"
+				 "iscreen|ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|"
+				 "matrices|items|"
 				 "world|surfaces "
 				 "<source.scr> <output.toml>"
 			  << std::endl;
 	std::cerr << "       vangers_ui_content_ir --emit-lua "
-				 "ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|matrices|items|"
+				 "iscreen|ml|prm|menus|bitmaps|locations|indicators|counters|buttons|panels|"
+				 "matrices|items|"
 				 "world|surfaces "
 				 "<source.scr> <output.lua>"
 			  << std::endl;
@@ -2238,6 +2661,7 @@ void print_usage() {
 } // namespace
 
 int RunUiContentIr(int argc, char **argv) {
+	ErrH.show_message_box = false;
 	const std::string_view mode = argc >= 2 ? argv[1] : "";
 	const bool emit_ir = mode == "--emit-ir";
 	const bool emit_toml = mode == "--emit-toml";
@@ -2247,12 +2671,12 @@ int RunUiContentIr(int argc, char **argv) {
 		return 2;
 	}
 	const std::string_view dialect = argv[2];
-	if ((emit_ir && dialect != "acs" && dialect != "ml") ||
-		((emit_toml || emit_lua) && dialect != "ml" && dialect != "prm" && dialect != "menus" &&
-			dialect != "bitmaps" && dialect != "locations" && dialect != "indicators" &&
-			dialect != "counters" && dialect != "buttons" && dialect != "panels" &&
-			dialect != "matrices" && dialect != "items" && dialect != "world" &&
-			dialect != "surfaces")) {
+	if ((emit_ir && dialect != "acs" && dialect != "ml" && dialect != "iscreen") ||
+		((emit_toml || emit_lua) && dialect != "iscreen" && dialect != "ml" && dialect != "prm" &&
+			dialect != "menus" && dialect != "bitmaps" && dialect != "locations" &&
+			dialect != "indicators" && dialect != "counters" && dialect != "buttons" &&
+			dialect != "panels" && dialect != "matrices" && dialect != "items" &&
+			dialect != "world" && dialect != "surfaces")) {
 		std::cerr << "unsupported dialect: " << dialect << std::endl;
 		print_usage();
 		return 2;
@@ -2262,9 +2686,13 @@ int RunUiContentIr(int argc, char **argv) {
 	// process exits. This is a one-shot parser, so terminate right here.
 	bool emitted = false;
 	if (emit_ir) {
-		emitted = dialect == "acs" ? emit_acs_ir(argv[3], argv[4]) : emit_ml_ir(argv[3], argv[4]);
+		emitted = dialect == "acs"	? emit_acs_ir(argv[3], argv[4])
+				  : dialect == "ml" ? emit_ml_ir(argv[3], argv[4])
+									: emit_iscreen_ir(argv[3], argv[4]);
 	} else if (emit_toml) {
-		if (dialect == "prm") {
+		if (dialect == "iscreen") {
+			emitted = emit_iscreen_toml(argv[3], argv[4]);
+		} else if (dialect == "prm") {
 			emitted = emit_prm_toml(argv[3], argv[4]);
 		} else if (dialect == "menus") {
 			emitted = emit_menus_toml(argv[3], argv[4]);
@@ -2292,7 +2720,9 @@ int RunUiContentIr(int argc, char **argv) {
 			emitted = emit_ml_toml(argv[3], argv[4]);
 		}
 	} else {
-		if (dialect == "prm") {
+		if (dialect == "iscreen") {
+			emitted = emit_iscreen_lua(argv[3], argv[4]);
+		} else if (dialect == "prm") {
 			emitted = emit_prm_lua(argv[3], argv[4]);
 		} else if (dialect == "menus") {
 			emitted = emit_menus_lua(argv[3], argv[4]);

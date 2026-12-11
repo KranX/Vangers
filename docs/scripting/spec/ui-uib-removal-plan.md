@@ -1,6 +1,6 @@
 # Removing the compiled `.uib` UI resources
 
-Status: active migration plan (UI-14 / LEG-07)
+Status: completed for the `.uib` removal (UI-14); kept as the migration record.
 
 Related documents:
 
@@ -11,7 +11,7 @@ Related documents:
   DSL sources into the existing layout/TOML/Lua content
 - `docs/scripting/spec/ui-content-file-map.md` — old source files to new
   layouts/data, with migrated/partial/pending status and follow-up tasks
-- `scripts/ui/content.toml` — the current list of remaining `.uib` files
+- `scripts/ui/content.toml` - the empty guard against compiled UI content
 
 ## Goal
 
@@ -19,7 +19,8 @@ Make Lua/TOML the only authored source of UI content and behavior:
 
 - no `*.uib` files;
 - no `BIN_SCR_1_00` reader;
-- no `native_*_loader.cpp` / `native_ui_stream.*`;
+- no `native_*_loader.cpp` / `native_ui_stream.*` in the game build (they stay
+  in the dev-only `vangers_ui_content_ir` importer);
 - no `_BINARY_SCRIPT_` / `BINARY_SCRIPT` build path;
 - every screen and widget drawn through `LayoutUiRenderer`, with no
   `legacy_*` bindings left.
@@ -31,21 +32,12 @@ tables.
 
 ## Current state
 
-The repository contains two compiled resources:
-
-| File | Contents |
-| --- | --- |
-| `resource/iscreen/oftr.uib` | main menu, options, graphics, sound, controls, LAN/server/identification, credits, intro (EN) |
-| `resource/iscreen/oftr2.uib` | the same, RU |
-
-The four ActInt containers (`aci_low.uib`, `aci_low2.uib`, `aci_hi.uib`,
-`aci_hi2.uib`) are removed: the game builds the complete ActInt object graph
-from the generated `scripts/data/actint` TOML files. `native_actint_loader.cpp`
-is now compiled only into the dev-only `vangers_ui_content_ir` tool, where it
-parses the legacy text sources; the game target does not link it.
-
-The two `acs_low*.uib` pause/save containers are removed: the source-first
-loader builds all five screens from the layout TOML at startup.
+No compiled `.uib` resources remain. The native iScreen dispatcher graph is built
+at startup from the generated `scripts/data/iscreen/oftr_en.lua` and
+`oftr_ru.lua` TOML (produced from the pinned `data/iscreen/oftr*.scr` sources at
+`9f37f69d^`), the four ActInt containers are replaced by the generated
+`scripts/data/actint` TOML, and the two `acs_low*.uib` pause/save containers are
+replaced by the source-first ACS loader.
 
 `data/resource` also contains 88 tracked BMP/BMO/SVS/TXT assets that are
 referenced by the layouts and native widgets. Those assets are not the target
@@ -90,7 +82,8 @@ Remaining native-only screens:
   copied from compiled tables. The loaders report `*_source=source` and
   `*_parity=ok` (the parity field is a fixed success marker now that the
   compiled comparison scaffolding is gone). The four ActInt `.uib` containers
-  are removed; the native iScreen scene is still loaded from `oftr.uib`.
+  are removed; the native iScreen graph is built from
+`scripts/data/iscreen/oftr_{en,ru}.lua`.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -114,7 +107,7 @@ The rest of the network flow uses one row map per native page:
 drawing the pages and running the list/input/trigger/back/network events; the
 layouts own the source rows, the language-specific Back/OK positions and the
 named actions, and forward the click. `MainMenuRTO` drives them through the
-`NativeMapPage` table. The compiled iScreen container is therefore
+`NativeMapPage` table. The native iScreen compatibility graph is therefore
 `runtime`-owned (`iscreen_runtime`) rather than a user-facing `server_flow`
 screen.
 
@@ -158,8 +151,8 @@ reviewable, but keeps the native widget code. Layer 2 closes UI-14.
 Layer 1 must reuse the existing `scripts/ui/layouts` and `scripts/ui/screens`
 files, not create a second screen tree. Each logical screen has exactly one
 owner: `legacy` (`.uib`), `transitional` (layout with `legacy_*` bindings),
-`layout` (fully converted) or `runtime` (compiled resource still loaded by a
-native subsystem). The conversion plan in
+`layout` (fully converted) or `runtime` (source-built native graph or a
+compiled resource loaded by a native subsystem). The conversion plan in
 [`ui-content-conversion-plan.md`](ui-content-conversion-plan.md) defines the
 ownership registry, the deduplication rules and the tests that keep the two
 systems from diverging.
@@ -173,17 +166,16 @@ tests for every screen and locale.
   (`artifacts/bin/resource` on Linux/macOS, `artifacts/resource` on Windows).
 - `packaging/msys2/run-msys2.sh` and `packaging/msvc/run-msvc.ps1` copy the
   tracked native UI resources for local staging.
-- `scripts/ui/content.toml` lists every remaining `.uib` file, its locale and
-  resolution.
+- `scripts/ui/content.toml` is the empty guard against compiled UI content.
 - `tests/ui_content_manifest_test.cpp` (`ui_content_manifest`) fails when:
   - a listed file is missing;
   - a `.uib` file exists under `data/resource` but is not listed;
   - a record has an unknown kind/locale or an empty path.
-- Workflows verify that the uploaded artifact contains at least one `.uib`
-  file.
+- Workflows verify that the uploaded artifact contains the generated iScreen TOML
+  and no `.uib` files.
 
-This makes the dependency explicit and prevents “the game requires `.uib` but
-the artifact does not contain it” regressions.
+This makes the absence of compiled UI content explicit and prevents “the game
+requires `.uib` but the artifact does not contain it” regressions.
 
 ## Phase 1 — convert the legacy DSL sources to the existing layout/TOML/Lua content
 
@@ -292,24 +284,22 @@ ML block remains. The eight datasets currently live in one generated file; the
 per-escave split is tracked as `ML-01` in
 `docs/scripting/spec/ui-content-file-map.md` and is intentionally deferred.
 
-## Phase 5 — remove the binary path
+## Phase 5 — remove the binary path (completed)
 
-1. Delete the remaining `resource/iscreen/oftr.uib`/`oftr2.uib` after the
-   native iScreen pages are fully layout-driven.
-2. Move the last legacy text parsing helpers out of the game build:
-   `native_actint_loader.cpp` is already dev-tool-only, and
-   `native_screen_loader.cpp`/`native_ui_stream.*` go away with the iScreen
-   port.
-3. Remove `_BINARY_SCRIPT_` and the `BINARY_SCRIPT` CMake option after the dev
-   tool no longer needs the binary reader.
-4. Delete the `.gitignore` exceptions for `.uib`.
-5. Extend `tests/migration_gates.cmake` to reject:
-   - `*.uib`;
-   - `BIN_SCR`;
-   - `_BINARY_SCRIPT_`;
-   - `LoadNativeIScreen`, `LoadNativeActInt`, `LoadNativeAcsScreens`.
-6. Mark UI-14 `[x]` in `docs/scripting/spec/checklist.md` and update the manual
-   and `docs/scripting/ui.md`.
+- `resource/iscreen/oftr.uib`/`oftr2.uib` are deleted; the native iScreen graph
+  is built from `scripts/data/iscreen/oftr_{en,ru}.lua`.
+- `vangers_ui_content_ir --emit-lua iscreen <source.scr> <output.lua>` parses the
+  pinned `data/iscreen/oftr*.scr` sources from `9f37f69d^`; run it from a parse
+  root that also contains `data/actint` headers and `resource/iscreen/fonts`.
+  The text parser and
+  `native_screen_loader.cpp`/`native_ui_stream.*` are compiled only into that
+  development tool, never into the game.
+- The `BINARY_SCRIPT` CMake option and `_BINARY_SCRIPT_` definition are removed.
+- The `.gitignore` exception for `.uib` is removed.
+- `content.toml` is empty; `ui_content_manifest` and `ui_screen_ownership` guard
+  the empty list and the source-built `iscreen_runtime` graph.
+- UI-14 is marked `[x]` in `docs/scripting/spec/checklist.md`, and the manual
+  and `docs/scripting/ui.md` describe the generated data.
 
 ## Acceptance criteria
 
@@ -337,19 +327,20 @@ per-escave split is tracked as `ML-01` in
   Parameters row is removed in network games), and a stale shipped `.uib` can
   omit a source row; regenerate the compiled resource before switching the
   drawing.
-- **Artifact packaging**: the two iScreen `.uib` files must stay in artifacts
-  until their pages are ported; the ActInt containers are already removed. The
-  manifest and CI checks are the guardrail.
+- **Artifact packaging**: no `.uib` files remain; CI checks that the generated
+  iScreen TOML ships in the artifact and that the resource tree contains no
+  compiled UI container.
 
 ## File map
 
 | Area | Files |
 | --- | --- |
-| `.uib` reader | `src/ui/native_ui_stream.cpp/.h` |
-| `.uib` consumers | `src/ui/native_screen_loader.cpp` (game); `native_actint_loader.cpp`/`native_actint_screens.cpp` are dev-only `vangers_ui_content_ir` sources |
-| entry points | `src/iscreen/iscr_fnc.cpp`, `src/actint/ascr_fnc.cpp` |
-| build flag | `CMakeLists.txt`, `src/CMakeLists.txt` (`BINARY_SCRIPT`, `_BINARY_SCRIPT_`) |
-| manifest | `scripts/ui/content.toml` |
+| `.uib` reader | none in the game; `src/ui/native_ui_stream.cpp/.h` is dev-tool-only |
+| `.uib` consumers | none in the game; `native_screen_loader.cpp`, `native_actint_loader.cpp` and `native_actint_screens.cpp` are dev-only `vangers_ui_content_ir` sources |
+| entry points | `src/ui/iscreen_source.cpp`, `src/ui/acs_source_screens.cpp`, `src/actint/ascr_fnc.cpp` |
+| generated data | `scripts/data/iscreen/`, `scripts/data/actint/`, `scripts/data/ml/` |
+| build flag | removed; `BINARY_SCRIPT`/`_BINARY_SCRIPT_` no longer exist |
+| manifest | `scripts/ui/content.toml` (empty guard) |
 | manifest test | `tests/ui_content_manifest_test.cpp` |
 | layouts | `scripts/ui/layouts/*.lua` |
 | screens/actions | `scripts/ui/screens/*.lua`, `scripts/ui/state.lua`, `scripts/ui/flow.lua` |

@@ -151,8 +151,13 @@ jobs:
           Copy-Item clunk-install/bin/*.dll artifacts/
           Copy-Item ffmpeg/bin/*.dll artifacts/
           Get-ChildItem artifacts | Select-Object Name, Length
-          if (-not (Get-ChildItem artifacts/resource -Filter *.uib -Recurse | Select-Object -First 1)) {
-            throw "runtime artifact has no .uib files"
+          foreach ($script in @('artifacts/scripts/data/iscreen/oftr_en.lua', 'artifacts/scripts/data/iscreen/oftr_ru.lua')) {
+            if (-not (Test-Path $script)) {
+              throw "runtime artifact has no $script"
+            }
+          }
+          if (Get-ChildItem artifacts/resource -Filter *.uib -Recurse | Select-Object -First 1) {
+            throw "runtime artifact still contains .uib files"
           }
 
       - name: Upload runtime artifact

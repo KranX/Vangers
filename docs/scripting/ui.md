@@ -319,8 +319,10 @@ native pages keep drawing and running the list, input, trigger, back and
 network events; the layouts own the source rows, the language-specific
 Back/OK positions and the named actions. `MainMenuRTO` walks a `NativeMapPage`
 table that maps each native screen name to its layout, and forwards only clicks
-that hit a mapped row. The compiled iScreen container is therefore a
-`runtime` record (`iscreen_runtime`); no user-facing screen is native-only.
+that hit a mapped row. The native iScreen graph is built from the generated
+`scripts/data/iscreen/oftr_{en,ru}.lua` TOML, so it is a `runtime` record
+(`iscreen_runtime`); no user-facing screen is native-only and no `.uib` file is
+loaded.
 The network work itself and the per-player results pages are still verified
 only when a canonical network fixture exists. The headless `results` model is
 not a single-player screen: the single-player ending still uses the legacy
@@ -470,6 +472,12 @@ native page drawing.
   `actIntDispatcher`/`aciML_Dispatcher` and calls the source loaders, the four
   ActInt `.uib` containers are removed, and `native_actint_loader.cpp` is
   compiled only into the dev-only `vangers_ui_content_ir` importer.
+- `scripts/data/iscreen/oftr_{en,ru}.lua` — generated native iScreen
+  compatibility graph (screens, objects, elements, events, text table and font
+  count) for the menu, options, network and escave pages. It is produced by
+  `vangers_ui_content_ir --emit-lua iscreen` from the pinned
+  `data/iscreen/oftr*.scr` sources at `9f37f69d^`; the game builds the native
+  `iScreen` objects from it with toml11 instead of reading a `.uib` container.
 - `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` — generated static
   `invMatrix` fields and cell grids for the game (`matrix`) and iScreen
   (`imatrix`) prototypes; produced by `vangers_ui_content_ir --emit-lua
@@ -674,23 +682,23 @@ surface button and InfoPanel row) plus the 800x600 BMP/raw frame and exits.
 ## Compiled native UI resources
 
 The text screen parser and the `.scr`/`.inc` compiler are no longer part of
-the game. The screens that still use `iScreen`/ActInt widgets are loaded from
-the compiled native resources `data/resource/iscreen/*.uib` and
-`data/resource/actint/*.uib` by `LoadNativeIScreen`, `LoadNativeActInt` and
-`LoadNativeAcsScreens`. A `.uib` file is a compact token resource for the
-existing C++ widget constructors; it is not a script language and cannot be
-authored as source. The loader keeps the original object order, IDs, geometry,
-palette and event timing, so the in-game screens remain 1:1.
+the game. The native iScreen dispatcher graph is built from the generated
+`scripts/data/iscreen/oftr_{en,ru}.lua` TOML by `LoadSourceIScreen`; the ActInt
+graph and the ACS pause/save screens are source-built the same way. The text
+parser and `LoadNativeIScreen`-style loaders are compiled only into the
+dev-only `vangers_ui_content_ir` importer. A generated file keeps the original
+object order, IDs, geometry, palette and event timing, so the in-game screens
+remain 1:1.
 
 `vangers_iscreen_compiler`, `compile_iscreen_scripts`, `iscript.*`,
 `ascript.cpp`, `sscript.cpp` and every `.scr`/`.scb`/`.inc` UI source are
-removed. `tests/fixtures/legacy_iscreen` keeps a read-only fixture for the
-cancel-timing regression test.
+removed from the game. `tests/fixtures/legacy_iscreen` keeps a read-only
+fixture for the cancel-timing regression test.
 
-`scripts/ui/content.toml` is the single list of the remaining `.uib` files;
-`ui_content_manifest` checks that every listed file exists and that no
-`data/resource/**/*.uib` file is missing from the list. CI runtime artifacts
-copy `data/resource` into the game directory. The removal plan is
+`scripts/ui/content.toml` is the empty guard against compiled UI content;
+`ui_content_manifest` checks that no `data/resource/**/*.uib` file exists.
+CI runtime artifacts copy `data/resource` and verify the generated iScreen TOML
+is present. The removal plan is
 [`spec/ui-uib-removal-plan.md`](spec/ui-uib-removal-plan.md); the old-to-new
 file map and the deferred per-escave ML split are in
 [`spec/ui-content-file-map.md`](spec/ui-content-file-map.md).
@@ -719,11 +727,11 @@ below; it no longer requires a script parser, a compiler or numeric callbacks.
 2. Replace numeric `fncCode`/`eventCode` callbacks with named actions and a
    registry that dispatches them through the same handlers; Lua validates the
    action and payload. This is implemented by `src/actint/action.h` and
-   `kActIntActionBindings` in `actint.cpp`; only the compiled `.uib` token
-   stream and the legacy item API still cross the numeric boundary.
-3. Delete the parser/compiler, `.scr`/`.scb`/`.inc` UI sources, CMake compiler
-   target and `_BINARY_SCRIPT_` build paths, then add migration gates that keep
-   them out.
+   `kActIntActionBindings` in `actint.cpp`; only the legacy item API still
+   crosses the numeric boundary.
+3. Removed: the parser/compiler, `.scr`/`.scb`/`.inc` game sources, the CMake
+   compiler target and the `_BINARY_SCRIPT_` build path are gone; the dev
+   importer and the generated `scripts/data/*` TOML are the migration record.
 
 The visual contract is strict 1:1: the replacement must reuse the original
 bitmaps, AVI, palettes, fonts, spacing, anchors, coordinates, `ScreenOffs`,
@@ -797,8 +805,8 @@ dispatch remains.
   (`ui/actint_panel_draw.cpp`); the live native panel rows keep their pixels
   while the implementation is out of `actint.cpp`. The button, counter and
   indicator draw bodies are renderer-owned in `ui/actint_widget_draw.cpp`.
-  The validator checks the rows the live menu exposes; the shipped compiled
-  resource can omit a source row until the `.uib` is regenerated.
+  The validator checks the rows the live menu exposes; a stale generated menu
+  source can omit a source row until it is regenerated from the pinned sources.
 - Layout screens keep the press/hide duration and a ten-frame finished-state
   hold, but the legacy `move2screen` horizontal slide itself is not animated.
   The hold currently feels too long after the animation stops; it is recorded

@@ -8,21 +8,21 @@ baseline copies. `vangers/bin/actint/*` is a local, untracked runtime copy and
 must not be treated as the repository source.
 
 A file is **migrated** when its content can be authored and loaded from
-`scripts/ui` or `scripts/data` without reading the legacy DSL. The compiled
-`.uib` container can still be present because native drawing or object
-construction has not been replaced yet. A file is **partial** when the new
-surfaces/tables exist but part of the source graph still comes from `.uib`. A
-file is **pending** when no canonical Lua/TOML replacement exists yet.
+`scripts/ui` or `scripts/data` without reading the legacy DSL. All `.uib`
+containers are removed; the remaining partial entries describe native drawing
+ownership, not missing source data. A file is **partial** when the new
+surfaces/tables exist but part of the native widget drawing still lives in C++.
+A file is **pending** when no canonical Lua/TOML replacement exists yet.
 
 ## iScreen
 
 | Legacy sources | New canonical content | Status |
 | --- | --- | --- |
-| `data/iscreen/oftr.scr`, `data/iscreen/oftr2.scr`, `data/iscreen/scripts/mainmenu.scr`, `mainmenu.inc`, `mmenu1.inc`, `mmenu2.inc`, `main.inc` | `scripts/ui/layouts/main_menu.lua`, `options.lua`, `graphics.lua`, `sound.lua`, `controls*.lua`, `intro.lua`, `load_menu.lua`; action modules in `scripts/ui/screens`; labels in `scripts/data/text.lua` | Migrated as content. `oftr.uib`/`oftr2.uib` still draw the native pages |
+| `data/iscreen/oftr.scr`, `data/iscreen/oftr2.scr`, `data/iscreen/scripts/mainmenu.scr`, `mainmenu.inc`, `mmenu1.inc`, `mmenu2.inc`, `main.inc` | `scripts/ui/layouts/main_menu.lua`, `options.lua`, `graphics.lua`, `sound.lua`, `controls*.lua`, `intro.lua`, `load_menu.lua`; action modules in `scripts/ui/screens`; labels in `scripts/data/text.lua`; native graph in `scripts/data/iscreen/oftr_{en,ru}.lua` | Migrated as content and source-built native graph; `oftr.uib`/`oftr2.uib` are removed |
 | `data/iscreen/scripts/cr_main1.inc`, `cr_main2.inc`, `cr0.inc`..`cr4.inc` | `scripts/ui/layouts/credits.lua`, `credits0.lua`..`credits8.lua` | Migrated |
 | `data/iscreen/scripts/bugs.inc` | `scripts/ui/layouts/menu_decorations.lua` | Migrated; native `Bug*` copies are no longer drawn |
 | `data/iscreen/scripts/buttons.inc`, `btn00.inc`..`btn07.inc`, `pnl00.inc`..`pnl07.inc` | Shared button/panel widgets across `main_menu`, `options`, `load_menu` and related layouts | Migrated as shared layout fragments; there is no 1:1 file |
-| `data/iscreen/scripts/l0.inc`..`l7.inc`, `escave/bt00.inc`..`bt15.inc`, `escave/escave00.inc`..`escave03.inc` | `scripts/ui/layouts/escave.lua`, `escave_chrome.lua`, `escave_shop_chrome.lua`, `shop.lua`, `shop_actint.lua` | Migrated as content; native iScreen still draws part of the objects |
+| `data/iscreen/scripts/l0.inc`..`l7.inc`, `escave/bt00.inc`..`bt15.inc`, `escave/escave00.inc`..`escave03.inc` | `scripts/ui/layouts/escave.lua`, `escave_chrome.lua`, `escave_shop_chrome.lua`, `shop.lua`, `shop_actint.lua` | Migrated as content; the native iScreen graph is source-built |
 | `data/iscreen/scripts/gamescr.inc`, `i_chat.inc` | `scripts/ui/layouts/server_game_params.lua`, `server_chat.lua` | Migrated |
 | `data/iscreen/scripts/strings.inc`, `strings1.inc`, `strings2.inc` | `scripts/data/text.lua`, API in `scripts/ui/text.lua` | Migrated |
 | `data/iscreen/scripts/vkeys.inc` | C++ key-name table (`iGetKeyNameText`) plus labels in the controls layouts | Stays C++; this is not a content file |
@@ -67,18 +67,16 @@ The network flow defined in `mainmenu.scr` is covered by `lan.lua`,
 
 `data/actint/aci_low.scb` is an old compiled artifact and is not a source.
 
-## Remaining `.uib` containers
+## Compiled `.uib` containers
 
-| File | Why it is still needed |
-| --- | --- |
-| `resource/iscreen/oftr.uib`, `oftr2.uib` | Native iScreen still draws the layout-mapped pages |
-
-The ActInt containers (`aci_low.uib`, `aci_low2.uib`, `aci_hi.uib`,
-`aci_hi2.uib`) are removed: the game now builds the complete ActInt object graph
-from the generated `scripts/data/actint` TOML files and the dev-only
-`vangers_ui_content_ir` keeps `native_actint_loader.cpp` for parsing the legacy
-text sources. `resource/actint/acs_low.uib` and `acs_low2.uib` were removed
-earlier.
+None remain. `resource/iscreen/oftr.uib`/`oftr2.uib` are removed: the native
+iScreen graph is generated into `scripts/data/iscreen/oftr_{en,ru}.lua` from the
+pinned `data/iscreen/oftr*.scr` sources (`9f37f69d^`). The ActInt containers
+(`aci_low.uib`, `aci_low2.uib`, `aci_hi.uib`, `aci_hi2.uib`) and the
+`acs_low*.uib` pause/save containers were removed earlier. The dev-only
+`vangers_ui_content_ir` keeps `native_actint_loader.cpp`,
+`native_actint_screens.cpp`, `native_screen_loader.cpp` and `native_ui_stream.*`
+for parsing those pinned legacy sources.
 
 ## Follow-up tasks
 

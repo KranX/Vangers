@@ -331,7 +331,7 @@ void RunOwnership(const std::filesystem::path &scripts_dir) {
 			);
 		}
 
-		if (is_layout || is_panel || is_flow) {
+		if (is_layout || is_panel || is_flow || (is_runtime && screen.legacy_resources.empty())) {
 			Check(
 				screen.legacy_resources.empty(),
 				"screen must not reference a legacy resource",

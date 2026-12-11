@@ -10,7 +10,6 @@ INCLUDE(CTest)
 SET(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 # options
-OPTION(BINARY_SCRIPT "Use binary script for interface" ON)
 OPTION(DIAGEN_TEST "Dialog generator and test subsystem" OFF)
 OPTION(VANGERS_SCRIPTING "Enable embedded Lua gameplay scripting" ON)
 

@@ -4,7 +4,8 @@
 # owner = "transitional" layout exists but still uses legacy_* bindings
 # owner = "legacy"       only the native .uib object exists
 # owner = "runtime"      compiled resource is still loaded by a native
-#                        subsystem but is not a user-facing screen
+#                        subsystem, or a source-built native compatibility
+#                        graph with no owned layout; not a user-facing screen
 # owner = "panel"        a sub-layout loaded by another screen
 # owner = "flow"         a flow state without its own UI content
 #
@@ -403,7 +404,7 @@ legacy_resources = []
 id = "iscreen_runtime"
 owner = "runtime"
 layout = ""
-legacy_resources = ["iscreen_en", "iscreen_ru"]
+legacy_resources = []
 
 [[screens]]
 id = "identification"
