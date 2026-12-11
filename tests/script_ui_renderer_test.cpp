@@ -491,11 +491,17 @@ int main() {
 
 	UiScreenModel server;
 	Check(StartUiScreen(engine, "server", &server, &error), "start server", error);
-	Check(server.widgets.size() == 3, "server widget count");
+	Check(server.widgets.size() == 4, "server widget count");
+	const auto *server_title = Find(server, "title");
+	if (server_title != nullptr) {
+		Check(server_title->kind == "label", "server title kind", server_title->kind);
+		Check(server_title->native_object == "TitleStr", "server title native binding");
+	}
 	const auto *server_back = Find(server, "back");
 	if (server_back != nullptr) {
 		Check(server_back->kind == "hitbox", "server back kind", server_back->kind);
 		Check(server_back->x == 20 && server_back->y == 20, "server back EN geometry");
+		Check(server_back->native_object == "Back Option", "server back native binding");
 	}
 	Check(SelectUiLanguage(engine, "ru", &error), "select Russian for server", error);
 	UiScreenModel server_ru;
@@ -505,6 +511,35 @@ int main() {
 		Check(server_back_ru->x == 330 && server_back_ru->y == 393, "server back RU geometry");
 	}
 	Check(SelectUiLanguage(engine, "en", &error), "restore English after server", error);
+
+	UiScreenModel server_player;
+	Check(
+		StartUiScreen(engine, "server_player", &server_player, &error), "start server player", error
+	);
+	Check(server_player.widgets.size() == 6, "server player widget count");
+	const auto *player_name = Find(server_player, "player_name");
+	if (player_name != nullptr) {
+		Check(player_name->native_object == "PlayerStr", "server player name native binding");
+		Check(player_name->native_text, "server player name native text");
+	}
+	const auto *player_color = Find(server_player, "color");
+	if (player_color != nullptr) {
+		Check(player_color->native_object == "ColorTrig", "server player color native binding");
+		Check(player_color->native_text, "server player color native text");
+	}
+
+	UiScreenModel server_player2;
+	Check(
+		StartUiScreen(engine, "server_player2", &server_player2, &error),
+		"start server player 2",
+		error
+	);
+	Check(server_player2.widgets.size() == 6, "server player 2 widget count");
+	const auto *player2_name = Find(server_player2, "name_label");
+	if (player2_name != nullptr) {
+		Check(player2_name->font == 3, "server player 2 name font");
+		Check(player2_name->space == 2, "server player 2 name space");
+	}
 
 	UiScreenModel server_search;
 	Check(

@@ -106,16 +106,18 @@ text input/connect events, while the layout owns the CFG rows and named
 actions. The multiplayer entry page is layout-drawn in `ui/layouts/lan`: the
 layout owns the title and row text, each row binds to its native object for the
 live selection/press state, and the native 800-offset page still runs the
-Join/Create/Port/Main Menu events. The static searching/failed/config-failed
-pages use the same `native_object` binding and draw their text from
-`server_searching`, `server_failed` and `server_config_failed`. The join-server
-page uses `ui/layouts/server` for its Back/LAN/Internet rows, with the localized
-Back geometry in `x_ru`/`y_ru`.
+Join/Create/Port/Main Menu events. The join-server page owns its title and
+Back/LAN/Internet text in `ui/layouts/server`, with the localized Back geometry
+in `x_ru`/`y_ru`. The static `server_create`, `server_searching`,
+`server_failed` and `server_config_failed` pages use the same `native_object`
+binding and draw their text from their layouts. The two player-settings pages
+draw their title/labels from `server_player`/`server_player2`; the name input
+and color trigger use `native_text` to read the live native string, and the
+second page keeps the small HD font.
 The rest of the network flow uses one row map per native page:
-`server_create`, `server_search`, `server_isearch`,
-`server_player`, `server_register`, `server_info`, `server_chat`,
-`server_select_game`, `server_hall_of_fame`, `server_game_params`,
-`server_host` and `server_port`. The native iScreen keeps
+`server_search`, `server_isearch`, `server_register`, `server_info`,
+`server_chat`, `server_select_game`, `server_hall_of_fame`,
+`server_game_params`, `server_host` and `server_port`. The native iScreen keeps
 drawing these dynamic pages and running the list/input/trigger/back/network
 events; the layouts own the source rows, the language-specific Back/OK
 positions and the named actions, and forward the click. `MainMenuRTO` drives

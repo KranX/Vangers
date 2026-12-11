@@ -225,6 +225,11 @@ function layout.validate(screen, allowed_actions)
 			if widget.native_object ~= nil then
 				check_string(widget.native_object, label .. ".native_object")
 			end
+			if widget.native_text ~= nil then
+				if type(widget.native_text) ~= "boolean" then
+					fail(label .. ".native_text must be a boolean")
+				end
+			end
 			if widget.kind == "acs_input" or widget.kind == "acs_scroller" or
 				widget.kind == "acs_base" then
 				check_integer(widget.acs_id, label .. ".acs_id", 1, 65535)
@@ -433,6 +438,9 @@ function layout.validate(screen, allowed_actions)
 			end
 			if widget.align_offs ~= nil then
 				check_integer(widget.align_offs, label .. ".align_offs", -2048, 2048)
+			end
+			if widget.align_offs_y ~= nil then
+				check_integer(widget.align_offs_y, label .. ".align_offs_y", -2048, 2048)
 			end
 			if widget.row_height ~= nil then
 				check_integer(widget.row_height, label .. ".row_height", 1, 512)

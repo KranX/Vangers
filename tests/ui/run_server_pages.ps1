@@ -20,6 +20,7 @@ $pages = @(
     @{ Page = 'iSearch server screen'; Name = 'server_isearch' },
     @{ Page = 'Searching screen'; Name = 'server_searching' },
     @{ Page = 'Configuration screen'; Name = 'server_player' },
+    @{ Page = 'Configuration screen 2'; Name = 'server_player2' },
     @{ Page = 'Failed screen'; Name = 'server_failed' },
     @{ Page = 'Config Failed screen'; Name = 'server_config_failed' },
     @{ Page = 'Game Params 0'; Name = 'server_game_params' },

@@ -252,6 +252,7 @@ class LayoutUiRenderer {
 	void RenderEscave();
 	void DrawScreenWidgets();
 	bool NativeWidgetState(const script::UiWidgetModel &widget, int *scale, int *smooth) const;
+	bool NativeWidgetText(const script::UiWidgetModel &widget, std::string *text) const;
 	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
 	void RenderSlider(const script::UiWidgetModel &widget, int x, int y);
 	int ScaleX(int value) const;

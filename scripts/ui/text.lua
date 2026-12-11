@@ -24,6 +24,17 @@ local en = {
 	["lan.port"] = "SET SERVER PORT",
 	["lan.back"] = "MAIN MENU",
 
+	["server.title"] = "Join Server",
+	["server.back"] = "BACK",
+	["server.lan"] = "LAN",
+	["server.inet"] = "INTERNET",
+
+	["create_failed.title"] = "Can't create server...",
+
+	["player.title"] = "Player Settings",
+	["player.name"] = "NAME",
+	["player.color"] = "COLOR",
+
 	["searching.title"] = "Searching Servers",
 	["searching.wait"] = "Please wait",
 	["searching.cancel"] = "ESC - CANCEL",
@@ -247,6 +258,17 @@ local ru = {
 	["lan.create"] = "СОЗДАТЬ СЕРВЕР",
 	["lan.port"] = "ПОРТ СЕРВЕРА",
 	["lan.back"] = "ГЛАВНОЕ МЕНЮ",
+
+	["server.title"] = "Где искать сервер?",
+	["server.back"] = "НАЗАД",
+	["server.lan"] = "ЛОКАЛЬНАЯ СЕТЬ",
+	["server.inet"] = "ИНТЕРНЕТ",
+
+	["create_failed.title"] = "Невозможно создать сервер...",
+
+	["player.title"] = "Настройки Игрока",
+	["player.name"] = "ИМЯ",
+	["player.color"] = "ЦВЕТ",
 
 	["searching.title"] = "Поиск Серверов",
 	["searching.wait"] = "Ждите",

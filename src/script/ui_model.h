@@ -83,6 +83,10 @@ struct UiWidgetModel {
 	// scale and smooth level so selection and press animation stay identical.
 	// The binding disappears once the page events move to named actions.
 	std::string native_object;
+	// Read the displayed string from the bound native object instead of the
+	// layout label. Used for text inputs and trigger states whose content is
+	// owned by the native screen while the layout owns the position/style.
+	bool native_text = false;
 	// Source-first ACS content. The layout also carries the object ID and the
 	// native drawing parameters so C++ can build the original ACS object from
 	// TOML instead of reading a compiled .uib screen.
@@ -149,6 +153,7 @@ struct UiWidgetModel {
 	int press_scale = 0;
 	std::string align = "left";
 	int align_offs = 0;
+	int align_offs_y = 0;
 	int row_height = 0;
 	bool focusable = true;
 	bool visible = true;

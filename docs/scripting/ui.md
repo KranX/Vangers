@@ -301,29 +301,37 @@ owns the title, Join/Create/Port/Main Menu text and the source rows
 `native_object`; the renderer reads that object's live height scale and smooth
 level, so selection, keyboard navigation and the original press animation stay
 identical. The native page still runs the row, press and screen-transition
-events; a click hit a layout row and is forwarded to the native screen. While
+events; a click hits a layout row and is forwarded to the native screen. While
 a native event is active the native objects draw the frame, so the
 press/smooth/hold timing is unchanged; resting frames are drawn from the
 layout. `TickNativeMapLayoutUIs` starts it after the page slide and stops it
 when another screen becomes current.
 
-The join-server page ("Server screen") is still a native row map: its layout
-maps the Back/LAN/Internet rows through `scripts/ui/layouts/server.lua`. It is
-the offset-0 page; the Back option has different source positions in the
+The join-server page ("Server screen") is layout-drawn: its layout owns the
+title and the Back/LAN/Internet text through `scripts/ui/layouts/server.lua`.
+It is the offset-0 page; the Back option has different source positions in the
 English and localized builds, so the layout keeps the English `20,20` as its
-base and declares `x_ru = 330, y_ru = 393`. The native page still draws the
-lists and runs the server-list search and INet-host transitions.
+base and declares `x_ru = 330, y_ru = 393`. The native page still runs the
+server-list search and INet-host transitions.
 
-The three static server pages are layout-drawn: `server_searching`,
-`server_failed` and `server_config_failed` carry their source strings and
-`native_object` bindings. The native pages keep the search timer, ESC cancel
-and OK/Back events; the layouts own the text and hit rows, and the renderer
-switches to native drawing while a native event is active.
+The static server pages are layout-drawn: `server_create` (`Can't create
+server...`), `server_searching`, `server_failed` and `server_config_failed`
+carry their source strings and `native_object` bindings. The native pages keep
+the search timer, ESC cancel and OK/Back events; the layouts own the text and
+hit rows, and the renderer switches to native drawing while a native event is
+active.
+
+The two player-settings pages (`Configuration screen` and
+`Configuration screen 2`) are layout-drawn too. They own the title, NAME/COLOR
+labels and rows; the name input and the color trigger use `native_text`, which
+reads the live visible string from the bound native object. The second page has
+its own `server_player2` layout because its name/color block uses the small HD
+font (font 3, space 2). The native pages still own the text input and trigger
+events.
 
 The rest of the network flow uses the same native row-map pattern, one layout
-per page or page family: `server_create` (create), `server_search` and
-`server_isearch` (LAN/Internet lists), `server_player` (both configuration
-pages), `server_register` (host configuration), `server_info`, `server_chat`,
+per page: `server_search` and `server_isearch` (LAN/Internet lists),
+`server_register` (host configuration), `server_info`, `server_chat`,
 `server_select_game` (Select Game and Select Game2), `server_hall_of_fame`,
 `server_game_params` (all five parameter variants share the `80 + 40*n` rows),
 `server_host` and `server_port`. The native pages keep drawing and running the
@@ -788,9 +796,11 @@ dispatch remains.
   escave shop ActInt overlay, the escave dialog overlay, the in-game world
   message, the surface HUD, the multiplayer main/detail results pages and the
   server search/create/config/info/chat flow consume live layouts. The
-  multiplayer entry page and the static searching/failed/config-failed pages
-  draw their text from layouts too; they name their native iScreen objects in
+  multiplayer entry page, the join-server page, the create/searching/failed/
+  config-failed pages and both player-settings pages draw their text from
+  layouts too; they name their native iScreen objects in
   `native_object` so live selection and press state stay native, and the
+  player name/color rows use `native_text` for the live strings. The
   remaining network pages are still native row maps whose text is drawn by
   `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and

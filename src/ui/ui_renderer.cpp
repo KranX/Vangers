@@ -3308,6 +3308,33 @@ bool LayoutUiRenderer::NativeWidgetState(
 	return true;
 }
 
+bool LayoutUiRenderer::NativeWidgetText(
+	const script::UiWidgetModel &widget,
+	std::string *text
+) const {
+	if (!widget.native_text || widget.native_object.empty() || escave_screen_ == nullptr) {
+		return false;
+	}
+	iScreenObject *object =
+		static_cast<iScreenObject *>(escave_screen_->get_object(widget.native_object.c_str()));
+	if (object == nullptr) {
+		return false;
+	}
+	// Trigger objects keep one state element visible and mark the rest with
+	// EL_NO_REDRAW; inputs keep a single live string. Read the element that the
+	// native object would draw this frame so the layout shows the same text.
+	iScreenElement *element = (iScreenElement *)object->ElementList->last;
+	while (element != nullptr) {
+		if (element->type == I_STRING_ELEM && (element->flags & EL_NO_REDRAW) == 0) {
+			const char *string = ((iStringElement *)element)->string;
+			*text = string != nullptr ? string : "";
+			return true;
+		}
+		element = (iScreenElement *)element->prev;
+	}
+	return false;
+}
+
 void LayoutUiRenderer::DrawScreenWidgets() {
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (!widget.visible) {
@@ -3331,6 +3358,10 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 			continue;
 		}
 		std::string label = widget.label;
+		std::string native_label;
+		if (NativeWidgetText(widget, &native_label)) {
+			label = std::move(native_label);
+		}
 		if (capturing_ && capture_id_ == widget.id && ((capture_frame_ / 8) & 1) == 0) {
 			// The legacy input_string shows the old key name with a blinking
 			// underscore until the next key arrives.
@@ -3343,6 +3374,13 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 		const int font = widget.font >= 0 ? widget.font : 1;
 		const int terrain = widget.terrain >= 0 ? widget.terrain : -1;
 		const int level = widget.level >= 0 ? widget.level : 150;
+		int text_y = y;
+		if (escave_mode_ && widget.align_y != "top") {
+			const int font_height =
+				HFntTable != nullptr && HFntTable[font] != nullptr ? HFntTable[font]->SizeY : 0;
+			text_y = widget.align_y == "bottom" ? I_RES_Y - font_height + widget.align_offs_y
+												: (I_RES_Y - font_height) / 2 + widget.align_offs_y;
+		}
 		int scale = widget.scale > 0 ? widget.scale : 256;
 		int smooth = 0;
 		if (widget.kind == "button") {
@@ -3394,11 +3432,13 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 		}
 		if (terrain >= 0) {
 			if (smooth > 0) {
-				PutSmoothTerrainStr(text_x, y, font, label, scale, space, level, terrain, smooth);
+				PutSmoothTerrainStr(
+					text_x, text_y, font, label, scale, space, level, terrain, smooth
+				);
 			} else {
 				i_terrPutStr(
 					text_x,
-					y,
+					text_y,
 					font,
 					reinterpret_cast<unsigned char *>(const_cast<char *>(label.c_str())),
 					0,
@@ -3412,7 +3452,7 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 		} else {
 			iPutStr(
 				text_x,
-				y,
+				text_y,
 				font,
 				reinterpret_cast<unsigned char *>(const_cast<char *>(label.c_str())),
 				0,

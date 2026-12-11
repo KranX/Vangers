@@ -330,6 +330,12 @@ layout = "ui/layouts/server_player"
 legacy_resources = []
 
 [[screens]]
+id = "server_player2"
+owner = "layout"
+layout = "ui/layouts/server_player2"
+legacy_resources = []
+
+[[screens]]
 id = "server_failed"
 owner = "layout"
 layout = "ui/layouts/server_failed"

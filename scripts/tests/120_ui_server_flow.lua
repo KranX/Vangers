@@ -71,15 +71,22 @@ local function check_focus(id)
 	expect_equal(#vangers.ui.layout.focus_order(load(id)), 0)
 end
 
-test("server_create maps the Back option", function()
+test("server_create maps the title and Back option", function()
 	local model = load("server_create")
 	expect_equal(model.name, "server_create")
 	expect_equal(model.width, 800)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 1)
-	check_widget(model.widgets[1], { id = "back", x = 20, y = 20, w = 300 })
+	expect_equal(#model.widgets, 2)
+	local title = model.widgets[1]
+	expect_equal(title.id, "title")
+	expect_equal(title.kind, "label")
+	expect_equal(title.text, "create_failed.title")
+	expect_equal(title.native_object, "TitleStr")
+	check_widget(model.widgets[2], { id = "back", x = 20, y = 20, w = 300 })
+	expect_equal(model.widgets[2].text, "server.back")
+	expect_equal(model.widgets[2].native_object, "Back Option")
 	expect_equal(vangers.ui.layout.hit_test(model, 40, 30).id, "back")
-	expect_nil(vangers.ui.layout.hit_test(model, 400, 30))
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 30).id, "title")
 	check_actions("server_create", { "back" })
 	check_focus("server_create")
 end)
@@ -196,15 +203,52 @@ test("server_player maps the player settings rows", function()
 	expect_equal(model.name, "server_player")
 	expect_equal(model.width, 800)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 3)
-	check_widget(model.widgets[1], { id = "player_name", y = 150, action = "edit_name" })
-	check_widget(model.widgets[2], { id = "color", y = 230 })
-	check_widget(model.widgets[3], { id = "back", y = 400 })
+	expect_equal(#model.widgets, 6)
+	local expected = {
+		{ id = "title", kind = "label", y = 60, native = "TitleStr" },
+		{ id = "name_label", kind = "label", y = 110, native = "NameStr" },
+		{
+			id = "player_name",
+			kind = "hitbox",
+			y = 150,
+			action = "edit_name",
+			native = "PlayerStr",
+			native_text = true,
+		},
+		{ id = "color_label", kind = "label", y = 190, native = "ColorStr" },
+		{ id = "color", kind = "hitbox", y = 230, action = "color", native = "ColorTrig", native_text = true },
+		{ id = "back", kind = "hitbox", y = 400, action = "back", native = "Back Option" },
+	}
+	for index, entry in ipairs(expected) do
+		local widget = model.widgets[index]
+		expect_equal(widget.id, entry.id)
+		expect_equal(widget.kind, entry.kind)
+		expect_equal(widget.y, entry.y)
+		expect_equal(widget.native_object, entry.native)
+		expect_equal(widget.native_text or false, entry.native_text or false)
+	end
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 160).id, "player_name")
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 240).id, "color")
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 410).id, "back")
 	check_actions("server_player", { "back", "edit_name", "color" })
 	check_focus("server_player")
+end)
+
+test("server_player2 keeps the small font for the player block", function()
+	local model = assert(
+		vangers.ui.layout.load("ui/layouts/server_player2", allowed_actions("server_player"))
+	)
+	expect_equal(model.name, "server_player2")
+	expect_equal(#model.widgets, 6)
+	local player = model.widgets[3]
+	expect_equal(player.id, "player_name")
+	expect_equal(player.font, 3)
+	expect_equal(player.space, 2)
+	expect_equal(player.native_object, "PlayerStr")
+	expect_equal(player.native_text, true)
+	expect_equal(model.widgets[6].id, "back")
+	expect_equal(model.widgets[6].font, 0)
+	expect_equal(model.widgets[6].space or 5, 5)
 end)
 
 test("server_failed maps the OK row and message", function()

@@ -395,13 +395,13 @@ struct NativeMapPage {
 
 NativeMapPage native_map_pages[] = {
 	{{}, "Multiplayer screen", "lan", true},
-	{{}, "Server screen", "server"},
-	{{}, "Create server screen", "server_create"},
+	{{}, "Server screen", "server", true},
+	{{}, "Create server screen", "server_create", true},
 	{{}, "Search server screen", "server_search"},
 	{{}, "iSearch server screen", "server_isearch"},
 	{{}, "Searching screen", "server_searching", true},
-	{{}, "Configuration screen", "server_player"},
-	{{}, "Configuration screen 2", "server_player"},
+	{{}, "Configuration screen", "server_player", true},
+	{{}, "Configuration screen 2", "server_player2", true},
 	{{}, "Failed screen", "server_failed", true},
 	{{}, "Server Config screen", "server_register"},
 	{{}, "Config Failed screen", "server_config_failed", true},
