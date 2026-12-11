@@ -585,6 +585,13 @@ effects by left and right click and clicks the sound bar. Pass
 references. The `ui_harness` CTest is registered on Windows when the runtime
 resource directory is present.
 
+`tests/ui/run_page_harness.ps1` covers the native row-map pages with the same
+scenario runner. `VANGERS_UI_TEST_PAGE` selects one native screen in
+`MainMenuRTO::Init`, and `MainMenuRTO::Quant` runs the scenario against its
+`NativeMapPage` renderer once the page is current. `ui_lan_page` and
+`ui_identification_page` compare `tests/ui/golden/page/*.png` plus their text
+dumps; the hook is also the basis for the remaining server pages.
+
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run
 `tests/ui/start_game_scenario.txt`: it opens the load menu, selects slot 0 and

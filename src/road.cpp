@@ -415,6 +415,30 @@ NativeMapPage native_map_pages[] = {
 	{{}, "Port screen", "server_port"},
 };
 
+// TEST-13 page harness: `VANGERS_UI_TEST_PAGE` selects one native page so the
+// shared scenario runner can drive its `NativeMapPage` renderer without a
+// network game. The main-menu harness is skipped in that mode.
+const char *UiTestPageName() {
+	const char *name = std::getenv("VANGERS_UI_TEST_PAGE");
+	return name != nullptr && *name != '\0' ? name : nullptr;
+}
+
+vangers::ui::LayoutUiRenderer *NativePageRendererFor(const char *screen) {
+	if (screen == nullptr) {
+		return nullptr;
+	}
+	if (std::string_view(screen) == "Identification screen" ||
+		std::string_view(screen) == "Identification screen2") {
+		return identification_layout_ui.get();
+	}
+	for (NativeMapPage &page : native_map_pages) {
+		if (std::string_view(page.screen) == screen) {
+			return page.renderer.get();
+		}
+	}
+	return nullptr;
+}
+
 bool LayoutEscaveInputHook(int code, int x, int y) {
 	if (layout_ui != nullptr && layout_ui->HandleLiveInput(code, x, y)) {
 		return true;
@@ -2034,6 +2058,20 @@ void MainMenuRTO::Init(int id) {
 
 		iQuantFirst();
 		iQuantPrepare();
+#	ifdef VANGERS_SCRIPTING
+		if (const char *test_page = UiTestPageName()) {
+			iScreen *target = (iScreen *)iScrDisp->get_object(test_page);
+			if (target == nullptr) {
+				std::cerr << "UI page test: unknown native screen: " << test_page << '\n';
+				std::exit(1);
+			}
+			iKeyClear();
+			iScrDisp->curScr = target;
+			iScreenOffs = target->ScreenOffs;
+			iScreenOffsDelta = 0;
+			target->getfon();
+		}
+#	endif
 		_MEM_STATISTIC_("AFTER IQUANTFIRST INIT -> ");
 
 		// XGR_Flush(0,0,I_RES_X,I_RES_Y);
@@ -2060,6 +2098,7 @@ void MainMenuRTO::Init(int id) {
 	XGR_Obj.set_fullscreen(iGetOptionValue(iFULLSCREEN));
 	iSetResolution(iGetOptionValue(iSCREEN_RESOLUTION));
 #ifdef VANGERS_SCRIPTING
+	const char *test_page = UiTestPageName();
 	layout_ui.reset();
 	if (results_layout_ui) {
 		results_layout_ui->Stop();
@@ -2068,7 +2107,7 @@ void MainMenuRTO::Init(int id) {
 	// A completed multiplayer game enters this RTO with the results screen
 	// already current. That page has its own binding; starting the main-menu
 	// layout here would paint the menu over the native results frame.
-	if (uvsLiveUiRendererEnabled() && CurrentResultsScreen() == nullptr) {
+	if (test_page == nullptr && uvsLiveUiRendererEnabled() && CurrentResultsScreen() == nullptr) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 		iLayoutEscaveInputHook = LayoutEscaveInputHook;
 		std::string ui_error;
@@ -2079,7 +2118,7 @@ void MainMenuRTO::Init(int id) {
 	}
 	{
 		vangers::ui::UiTestHarness harness;
-		if (harness.Enabled()) {
+		if (test_page == nullptr && harness.Enabled()) {
 			if (!layout_ui) {
 				std::cerr << "UI test requires scripting and a working layout UI "
 							 "(check --scripting=off/--ui-renderer=off)\n";
@@ -2121,6 +2160,28 @@ int MainMenuRTO::Quant(void) {
 	TickResultsLayoutUI();
 	TickIdentificationLayoutUI();
 	TickNativeMapLayoutUIs();
+	{
+		static bool page_test_ran = false;
+		if (!page_test_ran) {
+			if (const char *test_page = UiTestPageName()) {
+				vangers::ui::LayoutUiRenderer *renderer = NativePageRendererFor(test_page);
+				if (renderer != nullptr && renderer->EscaveActive()) {
+					vangers::ui::UiTestHarness harness;
+					if (harness.Enabled()) {
+						page_test_ran = true;
+						std::string test_error;
+						if (!harness.Run(*renderer, &test_error)) {
+							std::cerr << "UI page test failed: " << test_error << '\n';
+							std::exit(1);
+						}
+						if (std::getenv("VANGERS_UI_TEST_KEEP_RUNNING") == nullptr) {
+							std::exit(0);
+						}
+					}
+				}
+			}
+		}
+	}
 	if (layout_ui && layout_ui->Active() && results_layout_ui &&
 		results_layout_ui->ResultsActive()) {
 		// The results screen is current: the legacy iscreen draws and handles
