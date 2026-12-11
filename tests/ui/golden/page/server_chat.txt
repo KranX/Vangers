@@ -16,8 +16,9 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=server_info,hitbox,20,540,300,32,,back,font=1,width=0,scale=256
-widget=start_game,hitbox,360,540,300,32,,start_game,font=1,width=0,scale=256
+widget=title,label,0,20,800,32,Chat Room,,font=0,width=228,scale=256,native=256,native_smooth=0
+widget=server_info,hitbox,104,556,300,32,SERVER INFO,back,font=3,width=195,scale=256,native=256,native_smooth=0
+widget=start_game,hitbox,504,553,250,32,START!,start_game,font=3,width=106,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

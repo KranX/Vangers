@@ -41,6 +41,24 @@ local en = {
 	["register.ok"] = "OK",
 	["register.disconnect"] = "DISCONNECT",
 
+	["select_game.title"] = "SELECT GAME",
+
+	["server_info.title"] = "Server Info",
+	["server_info.name"] = "NAME:",
+	["server_info.game"] = "GAME:",
+	["server_info.hall_of_fame"] = "HALL OF FAME",
+	["server_info.player"] = "PLAYER SETUP",
+	["server_info.chat"] = "CHAT",
+	["server_info.start"] = "START!",
+	["server_info.current_game"] = "CURRENT GAME",
+	["server_info.disconnect"] = "DISCONNECT",
+
+	["server_chat.title"] = "Chat Room",
+	["server_chat.server_info"] = "SERVER INFO",
+	["server_chat.start"] = "START!",
+
+	["hall_of_fame.title"] = "HALL OF FAME",
+
 	["params.title"] = "GAME PARAMETERS",
 	["params.ok"] = "OK",
 	["params.cancel"] = "CANCEL",
@@ -326,6 +344,24 @@ local ru = {
 	["register.game"] = "ИГРА:",
 	["register.ok"] = "ОК",
 	["register.disconnect"] = "ОТСОЕДИНИТЬСЯ",
+
+	["select_game.title"] = "Список Доступных Игр",
+
+	["server_info.title"] = "Текущая Игра",
+	["server_info.name"] = "ИМЯ:",
+	["server_info.game"] = "ИГРА:",
+	["server_info.hall_of_fame"] = "ТАБЛИЦА РЕКОРДОВ",
+	["server_info.player"] = "НАСТРОИТЬ ИГРОКА",
+	["server_info.chat"] = "ЧАТ",
+	["server_info.start"] = "ВПЕРЁД!",
+	["server_info.current_game"] = "ТЕКУЩАЯ ИГРА",
+	["server_info.disconnect"] = "ОТСОЕДИНИТЬСЯ",
+
+	["server_chat.title"] = "Чат",
+	["server_chat.server_info"] = "ТЕКУЩАЯ ИГРА",
+	["server_chat.start"] = "ВПЕРЁД!",
+
+	["hall_of_fame.title"] = "ТАБЛИЦА РЕКОРДОВ",
 
 	["params.title"] = "ПАРАМЕТРЫ ИГРЫ",
 	["params.ok"] = "ОК",

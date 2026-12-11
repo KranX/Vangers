@@ -123,13 +123,18 @@ has its own layout (`server_game_params`, `server_game_params1`..
 `server_game_params4`) with the English `x`/`y` and localized `x_ru`/`y_ru`
 columns; the trigger/number fields use `native_text`, triggers also use
 `native_center`, and the native page keeps the trigger/input/OK/Cancel events.
-The rest of the network flow uses one row map per native page:
-`server_search`, `server_isearch`, `server_info`,
-`server_chat`, `server_select_game`, `server_hall_of_fame` and `server_host`.
-The native iScreen keeps drawing these dynamic pages and running the
-list/input/trigger/back/network events; the layouts own the source rows, the
-language-specific Back/OK positions and the named actions, and forward the
-click. `MainMenuRTO` drives them through the `NativeMapPage` table. The native iScreen compatibility graph
+The server-info, chat, select-game and Hall of Fame pages are layout-drawn too:
+`server_info` owns its labels and live server/game rows, `server_chat` owns the
+title and the localized option positions, `server_select_game` owns the title
+and three live game rows, and `server_hall_of_fame` owns the title and the ten
+place/name/rating rows (`native_text` + `native_center` for each cell, with the
+native front-to-back order kept for the overlapping placeholder columns). The
+remaining dynamic list pages (`server_search`, `server_isearch`) and
+`server_host` use one row map per native page. The native iScreen keeps drawing
+those pages and running the list/input/trigger/back/network events; the layouts
+own the source rows, the language-specific Back/OK positions and the named
+actions, and forward the click. `MainMenuRTO` drives them through the
+`NativeMapPage` table. The native iScreen compatibility graph
 is therefore `runtime`-owned (`iscreen_runtime`) rather than a user-facing
 `server_flow` screen.
 

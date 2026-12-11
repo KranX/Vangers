@@ -16,13 +16,17 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=game_name,hitbox,800,214,800,32,,game,font=1,width=0,scale=256
-widget=hall_of_fame,hitbox,800,310,800,32,,hall_of_fame,font=1,width=0,scale=256
-widget=chat,hitbox,840,358,220,32,,chat,font=1,width=0,scale=256
-widget=player,hitbox,1060,358,280,32,,player,font=1,width=0,scale=256
-widget=start_game,hitbox,1340,358,260,32,,start_game,font=1,width=0,scale=256
-widget=game_info,hitbox,800,406,800,32,,game_info,font=1,width=0,scale=256
-widget=back,hitbox,800,454,800,32,,back,font=1,width=0,scale=256
+widget=title,label,800,20,800,32,’¥ªγι ο £ΰ ,,font=0,width=286,scale=256,native=256,native_smooth=0
+widget=name_label,label,800,70,800,32,:,,font=3,width=71,scale=256,native=256,native_smooth=0
+widget=server_name,label,800,118,800,32,,,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=game_label,label,800,166,800,32,ƒ€:,,font=3,width=88,scale=256,native=256,native_smooth=0
+widget=game_name,hitbox,800,214,800,32,,game,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=hall_of_fame,hitbox,800,310,800,32,’€‹–€ …„‚,hall_of_fame,font=3,width=309,scale=256,native=256,native_smooth=0
+widget=player,hitbox,1060,358,280,32,€‘’’ ƒ€,player,font=3,width=302,scale=256,native=256,native_smooth=0
+widget=chat,hitbox,910,358,220,32,—€’,chat,font=3,width=59,scale=256,native=256,native_smooth=0
+widget=start_game,hitbox,1416,358,180,32,‚…π„!,start_game,font=3,width=132,scale=256,native=256,native_smooth=0
+widget=game_info,hitbox,800,406,800,32,’…“™€ ƒ€,game_info,font=3,width=229,scale=256,native=256,native_smooth=0
+widget=back,hitbox,800,454,800,32,’‘…„’‘,back,font=3,width=257,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

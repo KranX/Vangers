@@ -350,14 +350,24 @@ read their live value with `native_text`; triggers use `native_center` so each
 active state keeps the native center inside the widest state. The native page
 keeps the trigger, number-input and OK/Cancel events.
 
-The rest of the network flow uses the same native row-map pattern, one layout
-per page: `server_search` and `server_isearch` (LAN/Internet lists),
-`server_info`, `server_chat`, `server_select_game` (Select Game and
-Select Game2), `server_hall_of_fame` and `server_host`. The native pages keep
-drawing and running the list, input, trigger, back and network events; the
-layouts own the source rows, the language-specific positions and the named
-actions. `native_visible` lets a shared layout hide rows whose native object is
-absent from the current page (used by pages that collapse optional rows).
+The server-info page (`Server Info screen`) draws its title, NAME/GAME labels,
+live server/game values and the Hall of Fame/player/chat/start/current
+game/disconnect rows from `ui/layouts/server_info`. The game value keeps its
+native edit event, the chat page (`Chat screen`) draws its title and the two
+source options from `ui/layouts/server_chat` with the localized positions, and
+select-game (`Select Game`/`Select Game2`) draws the title and three live game
+rows from `ui/layouts/server_select_game` with the localized Back position.
+The Hall of Fame page draws its title and ten place/name/rating rows from
+`ui/layouts/server_hall_of_fame`; every cell uses `native_text` and
+`native_center`, and the overlapping placeholder columns keep the native
+front-to-back order. `native_visible` lets a shared layout hide rows whose
+native object is absent from the current page (used by pages that collapse
+optional rows).
+
+The remaining list pages (`server_search` and `server_isearch`) and
+`server_host` use the native row-map pattern. The native pages keep drawing and
+running the list, input, trigger, back and network events; the layouts own the
+source rows, the language-specific positions and the named actions.
 `MainMenuRTO` walks a `NativeMapPage` table that maps each native screen name to
 its layout; `layout_drawn` marks the pages whose text drawing has moved to the
 layout. The native iScreen graph is built from the generated
@@ -819,14 +829,14 @@ dispatch remains.
   server search/create/config/info/chat flow consume live layouts. The
   multiplayer entry page, the join-server page, the create/searching/failed/
   config-failed/port/register pages, both player-settings pages, the five
-  game-parameter variants and the identification pages draw their text from
-  layouts too; they name their native iScreen objects in `native_object` so
-  live selection and press state stay native, and the player name/color, port,
-  identification and parameter inputs use `native_text` for the live strings.
-  Triggers use `native_center` so the active state keeps the native element X
-  inside the widest state. The
-  remaining list/info/chat pages are still native row maps whose text is drawn
-  by `src/ui/iscreen_draw.cpp`. The pause
+  game-parameter variants, the identification pages, server info, chat,
+  select-game and Hall of Fame draw their text from layouts too; they name
+  their native iScreen objects in `native_object` so live selection and press
+  state stay native, and the player name/color, port, identification and
+  parameter inputs use `native_text` for the live strings. Triggers and the
+  Hall of Fame cells use `native_center` so the live string keeps the native
+  element X. The remaining LAN/Internet list pages and INet host page are still
+  native row maps whose text is drawn by `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,

@@ -582,17 +582,17 @@ int main() {
 
 	UiScreenModel server_info;
 	Check(StartUiScreen(engine, "server_info", &server_info, &error), "start server info", error);
-	Check(server_info.widgets.size() == 7, "server info widget count");
+	Check(server_info.widgets.size() == 11, "server info widget count");
 	const auto *info_chat = Find(server_info, "chat");
 	if (info_chat != nullptr) {
 		Check(
-			info_chat->x == 840 && info_chat->y == 358 && info_chat->w == 220,
+			info_chat->x == 910 && info_chat->y == 358 && info_chat->w == 220,
 			"server info chat geometry"
 		);
 	}
 	const auto *info_start = Find(server_info, "start_game");
 	if (info_start != nullptr) {
-		Check(info_start->x == 1340 && info_start->w == 260, "server info start geometry");
+		Check(info_start->x == 1416 && info_start->w == 180, "server info start geometry");
 	}
 	const auto *info_back = Find(server_info, "back");
 	if (info_back != nullptr) {

@@ -97,8 +97,10 @@ configuration page (`server_register`) and all five game-parameter variants
 (`server_game_params`, `server_game_params1`..`server_game_params4`) are
 layout-drawn with the English `x`/`y` and localized `x_ru`/`y_ru` columns; their
 inputs/triggers read `native_text` and the triggers use `native_center`. The
-remaining dynamic list pages (`server_search`, `server_isearch`, `server_info`,
-`server_chat`, `server_select_game`, `server_hall_of_fame`, `server_host`) still
+server-info, chat, select-game and Hall of Fame pages are layout-drawn too; the
+Hall of Fame cells use `native_text` + `native_center` and keep the native
+front-to-back order for the overlapping placeholder columns. The remaining
+dynamic list pages (`server_search`, `server_isearch`, `server_host`) still
 draw natively.
 
 The join-server page ("Server screen") draws its title and Back/LAN/Internet
