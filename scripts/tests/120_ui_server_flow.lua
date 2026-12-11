@@ -21,6 +21,10 @@ local screens = {
 	server_select_game = "server_select_game",
 	server_hall_of_fame = "server_hall_of_fame",
 	server_game_params = "server_game_params",
+	server_game_params1 = "server_game_params1",
+	server_game_params2 = "server_game_params2",
+	server_game_params3 = "server_game_params3",
+	server_game_params4 = "server_game_params4",
 	server_host = "server_host",
 	server_port = "server_port",
 }
@@ -273,11 +277,18 @@ test("server_register maps the host configuration rows", function()
 	expect_equal(model.name, "server_register")
 	expect_equal(model.width, 1600)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 4)
-	check_widget(model.widgets[1], { id = "server_name", x = 800, y = 118, action = "edit_name" })
-	check_widget(model.widgets[2], { id = "game", x = 800, y = 214 })
-	check_widget(model.widgets[3], { id = "ok", x = 800, y = 310 })
-	check_widget(model.widgets[4], { id = "back", x = 800, y = 358 })
+	expect_equal(#model.widgets, 7)
+	expect_equal(model.widgets[1].id, "title")
+	expect_equal(model.widgets[1].kind, "label")
+	expect_equal(model.widgets[1].text, "register.title")
+	expect_equal(model.widgets[2].id, "name_label")
+	expect_equal(model.widgets[2].y, 70)
+	check_widget(model.widgets[3], { id = "server_name", x = 800, y = 118, action = "edit_name" })
+	expect_equal(model.widgets[4].id, "game_label")
+	expect_equal(model.widgets[4].y, 166)
+	check_widget(model.widgets[5], { id = "game", x = 800, y = 214 })
+	check_widget(model.widgets[6], { id = "ok", x = 800, y = 310 })
+	check_widget(model.widgets[7], { id = "back", x = 800, y = 358 })
 	expect_equal(vangers.ui.layout.hit_test(model, 1200, 130).id, "server_name")
 	expect_equal(vangers.ui.layout.hit_test(model, 1200, 230).id, "game")
 	expect_equal(vangers.ui.layout.hit_test(model, 1200, 320).id, "ok")
@@ -397,35 +408,102 @@ test("server_game_params maps the shared parameter rows", function()
 	expect_equal(model.name, "server_game_params")
 	expect_equal(model.width, 1600)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 10)
-	for index = 0, 7 do
-		check_widget(model.widgets[1 + index], {
-			id = "param" .. index,
-			x = 800,
-			y = 80 + 40 * index,
-			w = 800,
-		})
-	end
-	check_widget(model.widgets[9], { id = "ok", x = 940, y = 410, w = 170 })
-	check_widget(model.widgets[10], { id = "cancel", x = 1110, y = 410, w = 280 })
-	expect_equal(vangers.ui.layout.hit_test(model, 1200, 210).id, "param3")
-	expect_equal(vangers.ui.layout.hit_test(model, 1200, 370).id, "param7")
-	expect_equal(vangers.ui.layout.hit_test(model, 1050, 420).id, "ok")
-	expect_equal(vangers.ui.layout.hit_test(model, 1200, 420).id, "cancel")
+	expect_equal(#model.widgets, 22)
+	expect_equal(model.widgets[1].id, "title")
+	expect_equal(model.widgets[1].kind, "label")
+	expect_equal(model.widgets[1].x, 800)
+	expect_equal(model.widgets[1].y, 20)
+	expect_equal(model.widgets[1].w, 800)
+	check_widget(model.widgets[4], {
+		id = "beebos_value",
+		x = 1191,
+		y = 80,
+		w = 140,
+		action = "beebos",
+	})
+	expect_equal(model.widgets[4].native_object, "BeebosNumberStr")
+	check_widget(model.widgets[6], {
+		id = "artefacts_value",
+		x = 1280,
+		y = 120,
+		w = 140,
+		action = "artefacts",
+	})
+	expect_equal(model.widgets[6].native_center, true)
+	check_widget(model.widgets[13], {
+		id = "team_value",
+		x = 1245,
+		y = 240,
+		w = 120,
+		action = "team",
+	})
+	expect_equal(model.widgets[13].native_center, true)
+	check_widget(model.widgets[21], { id = "ok", x = 1049, y = 410, w = 200 })
+	check_widget(model.widgets[22], { id = "cancel", x = 1167, y = 410, w = 200 })
+	expect_equal(vangers.ui.layout.hit_test(model, 1200, 90).id, "beebos_value")
+	expect_equal(vangers.ui.layout.hit_test(model, 1300, 130).id, "artefacts_value")
+	expect_equal(vangers.ui.layout.hit_test(model, 1260, 250).id, "team_value")
+	expect_equal(vangers.ui.layout.hit_test(model, 1100, 420).id, "ok")
+	expect_equal(vangers.ui.layout.hit_test(model, 1300, 420).id, "cancel")
 	expect_nil(vangers.ui.layout.hit_test(model, 400, 210))
 	check_actions("server_game_params", {
 		"ok",
 		"cancel",
-		"param0",
-		"param1",
-		"param2",
-		"param3",
-		"param4",
-		"param5",
-		"param6",
-		"param7",
+		"beebos",
+		"artefacts",
+		"time",
+		"nascency",
+		"team",
+		"access",
+		"max_kills",
+		"max_time",
+		"world",
+		"item1",
+		"item2",
+		"item_count1",
+		"item_count2",
+		"one_time",
+		"checks",
+		"escave",
+		"mechos",
 	})
 	check_focus("server_game_params")
+end)
+
+test("server_game_params variants keep their own rows", function()
+	local variant1 = load("server_game_params1")
+	expect_equal(variant1.name, "server_game_params1")
+	check_widget(variant1.widgets[11], {
+		id = "world_value",
+		x = 1205,
+		y = 200,
+		w = 160,
+		action = "world",
+	})
+	expect_equal(variant1.widgets[11].native_object, "WorldTrig")
+	local variant2 = load("server_game_params2")
+	expect_equal(variant2.name, "server_game_params2")
+	check_widget(variant2.widgets[11], {
+		id = "checkpoints_value",
+		x = 1370,
+		y = 240,
+		w = 120,
+		action = "checks",
+	})
+	expect_equal(variant2.widgets[10].id, "checkpoints_label")
+	local variant3 = load("server_game_params3")
+	expect_equal(variant3.name, "server_game_params3")
+	expect_equal(#variant3.widgets, 11)
+	local variant4 = load("server_game_params4")
+	expect_equal(variant4.name, "server_game_params4")
+	check_widget(variant4.widgets[11], {
+		id = "mechos_value",
+		x = 1230,
+		y = 200,
+		w = 200,
+		action = "mechos",
+	})
+	expect_equal(variant4.widgets[11].native_object, "MechosTrig")
 end)
 
 test("server_host maps the host setup rows", function()

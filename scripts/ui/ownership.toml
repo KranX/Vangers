@@ -384,6 +384,30 @@ layout = "ui/layouts/server_game_params"
 legacy_resources = []
 
 [[screens]]
+id = "server_game_params1"
+owner = "layout"
+layout = "ui/layouts/server_game_params1"
+legacy_resources = []
+
+[[screens]]
+id = "server_game_params2"
+owner = "layout"
+layout = "ui/layouts/server_game_params2"
+legacy_resources = []
+
+[[screens]]
+id = "server_game_params3"
+owner = "layout"
+layout = "ui/layouts/server_game_params3"
+legacy_resources = []
+
+[[screens]]
+id = "server_game_params4"
+owner = "layout"
+layout = "ui/layouts/server_game_params4"
+legacy_resources = []
+
+[[screens]]
 id = "server_host"
 owner = "layout"
 layout = "ui/layouts/server_host"

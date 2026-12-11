@@ -289,11 +289,13 @@ The identification screens (`Identification screen` and
 `scripts/ui/layouts/identification.lua`. The layout owns the title,
 NAME/COLOR/PASSWORD labels, OK/Back prompts and the cancel hint; the name and
 password inputs plus the color trigger use `native_text` to read the live
-visible string from the bound native object. The native iScreen still runs the
-text input, color trigger and connect/back events; a click hits a layout row
-and is forwarded to the native object. `MainMenuRTO::Quant` starts it when
-either native screen is current, so returning to the Main Screen keeps the
-normal layout handoff.
+visible string from the bound native object. The color trigger also sets
+`native_center`, so its text uses the native element X (the trigger centers each
+state inside the widest state) instead of re-centering the active string in the
+layout box. The native iScreen still runs the text input, color trigger and
+connect/back events; a click hits a layout row and is forwarded to the native
+object. `MainMenuRTO::Quant` starts it when either native screen is current, so
+returning to the Main Screen keeps the normal layout handoff.
 
 The multiplayer entry page is the first fully layout-drawn row-map page. It is
 the 800-offset iscreen, so the widgets keep absolute canvas coordinates and the
@@ -327,22 +329,38 @@ renderer switches to native drawing while a native event is active.
 The two player-settings pages (`Configuration screen` and
 `Configuration screen 2`) are layout-drawn too. They own the title, NAME/COLOR
 labels and rows; the name input and the color trigger use `native_text`, which
-reads the live visible string from the bound native object. The second page has
+reads the live visible string from the bound native object, and the color
+trigger uses `native_center` for the exact native element X. The second page has
 its own `server_player2` layout because its name/color block uses the small HD
 font (font 3, space 2). The native pages still own the text input and trigger
 events.
 
+The host-configuration page (`Server Config screen`) draws its title,
+NAME/GAME labels, name/game values, OK and DISCONNECT rows from
+`ui/layouts/server_register`. The name and game fields use `native_text` for
+the live strings; the native page keeps the text input, game list and
+OK/disconnect events.
+
+The five game-parameter variants (`Game Params 0`..`Game Params 4`) each have
+their own layout: `server_game_params` and `server_game_params1`..
+`server_game_params4`. They carry the exact English `x`/`y` and localized
+`x_ru`/`y_ru` columns for the cash, artefacts, time, world, item, checkpoint,
+nascency, team, access, kill/time and mechos rows. Trigger and number fields
+read their live value with `native_text`; triggers use `native_center` so each
+active state keeps the native center inside the widest state. The native page
+keeps the trigger, number-input and OK/Cancel events.
+
 The rest of the network flow uses the same native row-map pattern, one layout
 per page: `server_search` and `server_isearch` (LAN/Internet lists),
-`server_register` (host configuration), `server_info`, `server_chat`,
-`server_select_game` (Select Game and Select Game2), `server_hall_of_fame`,
-`server_game_params` (all five parameter variants share the `80 + 40*n` rows)
-and `server_host`. The native pages keep drawing and running the list, input,
-trigger, back and network events; the layouts own the source rows, the
-language-specific Back/OK positions and the named actions. `MainMenuRTO`
-walks a `NativeMapPage` table that maps each native screen name to its layout;
-`layout_drawn` marks the pages whose text drawing has moved to the layout. The
-native iScreen graph is built from the generated
+`server_info`, `server_chat`, `server_select_game` (Select Game and
+Select Game2), `server_hall_of_fame` and `server_host`. The native pages keep
+drawing and running the list, input, trigger, back and network events; the
+layouts own the source rows, the language-specific positions and the named
+actions. `native_visible` lets a shared layout hide rows whose native object is
+absent from the current page (used by pages that collapse optional rows).
+`MainMenuRTO` walks a `NativeMapPage` table that maps each native screen name to
+its layout; `layout_drawn` marks the pages whose text drawing has moved to the
+layout. The native iScreen graph is built from the generated
 `scripts/data/iscreen/oftr_{en,ru}.lua` TOML, so it is a `runtime` record
 (`iscreen_runtime`); no user-facing screen is native-only and no `.uib` file is
 loaded.
@@ -800,13 +818,15 @@ dispatch remains.
   message, the surface HUD, the multiplayer main/detail results pages and the
   server search/create/config/info/chat flow consume live layouts. The
   multiplayer entry page, the join-server page, the create/searching/failed/
-  config-failed/port pages, both player-settings pages and the identification
-  pages draw their text from layouts too; they name their native iScreen
-  objects in `native_object` so live selection and press state stay native, and
-  the player name/color, port and identification inputs use `native_text` for
-  the live strings. The
-  remaining network pages are still native row maps whose text is drawn by
-  `src/ui/iscreen_draw.cpp`. The pause
+  config-failed/port/register pages, both player-settings pages, the five
+  game-parameter variants and the identification pages draw their text from
+  layouts too; they name their native iScreen objects in `native_object` so
+  live selection and press state stay native, and the player name/color, port,
+  identification and parameter inputs use `native_text` for the live strings.
+  Triggers use `native_center` so the active state keeps the native element X
+  inside the widest state. The
+  remaining list/info/chat pages are still native row maps whose text is drawn
+  by `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,

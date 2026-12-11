@@ -5,6 +5,7 @@ param(
     [string]$Exe = '',
     [string]$Bin = '',
     [string]$Out = '',
+    [switch]$Russian,
     [switch]$UpdateGolden
 )
 
@@ -24,6 +25,10 @@ $pages = @(
     @{ Page = 'Failed screen'; Name = 'server_failed' },
     @{ Page = 'Config Failed screen'; Name = 'server_config_failed' },
     @{ Page = 'Game Params 0'; Name = 'server_game_params' },
+    @{ Page = 'Game Params 1'; Name = 'server_game_params1' },
+    @{ Page = 'Game Params 2'; Name = 'server_game_params2' },
+    @{ Page = 'Game Params 3'; Name = 'server_game_params3' },
+    @{ Page = 'Game Params 4'; Name = 'server_game_params4' },
     @{ Page = 'Server Info screen'; Name = 'server_info' },
     @{ Page = 'Chat screen'; Name = 'server_chat' },
     @{ Page = 'Create server screen'; Name = 'server_create' },
@@ -39,21 +44,27 @@ New-Item -ItemType Directory -Path $Out | Out-Null
 
 foreach ($entry in $pages) {
     $name = $entry.Name
+    $golden = if ($Russian) { "${name}_ru" } else { $name }
     $scenario = Join-Path $Out "$name.scenario.txt"
     @"
 wait 2
-dump `${OUT}/$name.txt
-screenshot `${OUT}/$name.bmp
+dump `${OUT}/$golden.txt
+screenshot `${OUT}/$golden.bmp
 quit
 "@ | Set-Content -LiteralPath $scenario -Encoding ascii
-    Write-Output "page $($entry.Page) -> $name"
+    $extra = @{}
+    if ($Russian) {
+        $extra.ExtraArgs = @('-russian')
+    }
+    Write-Output "page $($entry.Page) -> $golden"
     & (Join-Path $PSScriptRoot 'run_page_harness.ps1') `
         -Exe $Exe `
         -Bin $Bin `
-        -Out (Join-Path $Out $name) `
+        -Out (Join-Path $Out "$name$(if ($Russian) { '-ru' })") `
         -Page $entry.Page `
         -Scenario $scenario `
-        -Name $name `
+        -Name $golden `
+        @extra `
         -UpdateGolden:$UpdateGolden
 }
 

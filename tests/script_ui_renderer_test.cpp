@@ -620,18 +620,43 @@ int main() {
 		"start server game params",
 		error
 	);
-	Check(server_game_params.widgets.size() == 10, "server game params widget count");
-	const auto *param3 = Find(server_game_params, "param3");
-	if (param3 != nullptr) {
-		Check(param3->x == 800 && param3->y == 200, "server game params row geometry");
+	Check(server_game_params.widgets.size() == 22, "server game params widget count");
+	const auto *params_artefacts = Find(server_game_params, "artefacts_value");
+	if (params_artefacts != nullptr) {
+		Check(
+			params_artefacts->x == 1280 && params_artefacts->y == 120,
+			"server game params artefacts geometry"
+		);
+		Check(params_artefacts->native_center, "server game params artefacts centering");
 	}
 	const auto *params_cancel = Find(server_game_params, "cancel");
 	if (params_cancel != nullptr) {
 		Check(
-			params_cancel->x == 1110 && params_cancel->y == 410,
+			params_cancel->x == 1167 && params_cancel->y == 410,
 			"server game params cancel geometry"
 		);
 	}
+
+	UiScreenModel server_game_params1;
+	Check(
+		StartUiScreen(engine, "server_game_params1", &server_game_params1, &error),
+		"start server game params 1",
+		error
+	);
+	const auto *params_world = Find(server_game_params1, "world_value");
+	if (params_world != nullptr) {
+		Check(
+			params_world->x == 1205 && params_world->y == 200, "server game params 1 world geometry"
+		);
+	}
+
+	UiScreenModel server_game_params3;
+	Check(
+		StartUiScreen(engine, "server_game_params3", &server_game_params3, &error),
+		"start server game params 3",
+		error
+	);
+	Check(server_game_params3.widgets.size() == 11, "server game params 3 widget count");
 
 	UiScreenModel server_host;
 	Check(StartUiScreen(engine, "server_host", &server_host, &error), "start server host", error);

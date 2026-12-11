@@ -91,8 +91,15 @@ current. The static `server_create`, `server_searching`, `server_failed`,
 their text from their layouts; the port input value uses `native_text`. The two
 player-settings pages draw their titles/labels from
 `server_player`/`server_player2`; the name input and color trigger use
-`native_text` to read the live native string, and the second page keeps the
-small HD font. The remaining dynamic network pages still draw natively.
+`native_text` to read the live native string, the trigger uses `native_center`
+for the native element X, and the second page keeps the small HD font. The host
+configuration page (`server_register`) and all five game-parameter variants
+(`server_game_params`, `server_game_params1`..`server_game_params4`) are
+layout-drawn with the English `x`/`y` and localized `x_ru`/`y_ru` columns; their
+inputs/triggers read `native_text` and the triggers use `native_center`. The
+remaining dynamic list pages (`server_search`, `server_isearch`, `server_info`,
+`server_chat`, `server_select_game`, `server_hall_of_fame`, `server_host`) still
+draw natively.
 
 The join-server page ("Server screen") draws its title and Back/LAN/Internet
 text from `ui/layouts/server`. It is the offset-0 page; Back is at 20,20 in the

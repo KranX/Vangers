@@ -1733,6 +1733,19 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		)
 		SET_TESTS_PROPERTIES(ui_lan_page PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
 		ADD_TEST(
+			NAME ui_lan_page_ru
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_page_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-lan-page-ru-test"
+				-Page "Multiplayer screen"
+				-Scenario "${CMAKE_CURRENT_LIST_DIR}/ui/lan_page_ru.txt"
+				-Name lan_ru
+				-ExtraArgs "-russian"
+		)
+		SET_TESTS_PROPERTIES(ui_lan_page_ru PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
 			NAME ui_identification_page
 			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
 				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_page_harness.ps1"
@@ -1745,6 +1758,19 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		)
 		SET_TESTS_PROPERTIES(ui_identification_page PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
 		ADD_TEST(
+			NAME ui_identification_page_ru
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_page_harness.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-identification-page-ru-test"
+				-Page "Identification screen"
+				-Scenario "${CMAKE_CURRENT_LIST_DIR}/ui/identification_page_ru.txt"
+				-Name identification_ru
+				-ExtraArgs "-russian"
+		)
+		SET_TESTS_PROPERTIES(ui_identification_page_ru PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
 			NAME ui_server_pages
 			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
 				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_server_pages.ps1"
@@ -1753,5 +1779,15 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-server-pages-test"
 		)
 		SET_TESTS_PROPERTIES(ui_server_pages PROPERTIES TIMEOUT 300 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
+			NAME ui_server_pages_ru
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_server_pages.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-server-pages-ru-test"
+				-Russian
+		)
+		SET_TESTS_PROPERTIES(ui_server_pages_ru PROPERTIES TIMEOUT 300 RESOURCE_LOCK ui_bin)
 	ENDIF()
 ENDIF()

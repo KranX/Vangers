@@ -268,6 +268,12 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetBoolean(state, index, "native_text", &widget->native_text)) {
 		widget->native_text = false;
 	}
+	if (!GetBoolean(state, index, "native_visible", &widget->native_visible)) {
+		widget->native_visible = false;
+	}
+	if (!GetBoolean(state, index, "native_center", &widget->native_center)) {
+		widget->native_center = false;
+	}
 	GetInteger(state, index, "acs_id", &widget->acs_id);
 	GetInteger(state, index, "acs_font", &widget->acs_font);
 	if (!GetBoolean(state, index, "acs_iscreen_font", &widget->acs_iscreen_font)) {

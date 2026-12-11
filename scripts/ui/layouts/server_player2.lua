@@ -85,6 +85,7 @@ level = 150
 align = "center"
 native_object = "ColorTrig"
 native_text = true
+native_center = true
 focusable = false
 
 [[widgets]]

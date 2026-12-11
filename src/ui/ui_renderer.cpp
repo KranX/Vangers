@@ -483,6 +483,17 @@ bool LayoutUiRenderer::StartEscave(
 		engine_ = nullptr;
 		return false;
 	}
+	// Lua catalogs are UTF-8; the iscreen font/measure helpers take CP866.
+	// Menu screens pass through LoadScreen(), but the escave pages load their
+	// model directly so the conversion has to happen here as well.
+	for (script::UiWidgetModel &widget : screen_.widgets) {
+		if (!widget.label.empty()) {
+			widget.label = settings::utf8_to_cp866(widget.label);
+		}
+		if (!widget.alt_label.empty()) {
+			widget.alt_label = settings::utf8_to_cp866(widget.alt_label);
+		}
+	}
 	if (draw_global_objects) {
 		MergeMenuDecorations();
 	}
@@ -1942,7 +1953,7 @@ const script::UiWidgetModel *LayoutUiRenderer::HitTest(int x, int y) const {
 	}
 	const script::UiWidgetModel *hit = nullptr;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (!widget.visible || !IsInteractiveWidget(widget)) {
+		if (!widget.visible || !NativeWidgetVisible(widget) || !IsInteractiveWidget(widget)) {
 			continue;
 		}
 		int left = widget.x;
@@ -3308,6 +3319,39 @@ bool LayoutUiRenderer::NativeWidgetState(
 	return true;
 }
 
+bool LayoutUiRenderer::NativeWidgetVisible(const script::UiWidgetModel &widget) const {
+	if (!widget.native_visible || widget.native_object.empty() || escave_screen_ == nullptr) {
+		return true;
+	}
+	// A shared layout covers several native pages. The page's own object list
+	// decides which rows exist; absent objects are not drawn and do not take
+	// clicks.
+	return escave_screen_->get_object(widget.native_object.c_str()) != nullptr;
+}
+
+bool LayoutUiRenderer::NativeWidgetTextX(const script::UiWidgetModel &widget, int *x) const {
+	if (!widget.native_center || widget.native_object.empty() || escave_screen_ == nullptr) {
+		return false;
+	}
+	iScreenObject *object =
+		static_cast<iScreenObject *>(escave_screen_->get_object(widget.native_object.c_str()));
+	if (object == nullptr) {
+		return false;
+	}
+	iScreenElement *element = (iScreenElement *)object->ElementList->last;
+	while (element != nullptr) {
+		if (element->type == I_STRING_ELEM && (element->flags & EL_NO_REDRAW) == 0) {
+			// The native draw places the visible string at PosX + element lX.
+			// Trigger states center themselves inside the widest state, so the
+			// element x already contains the language/state-dependent offset.
+			*x = object->PosX + element->lX;
+			return true;
+		}
+		element = (iScreenElement *)element->prev;
+	}
+	return false;
+}
+
 bool LayoutUiRenderer::NativeWidgetText(
 	const script::UiWidgetModel &widget,
 	std::string *text
@@ -3337,7 +3381,7 @@ bool LayoutUiRenderer::NativeWidgetText(
 
 void LayoutUiRenderer::DrawScreenWidgets() {
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (!widget.visible) {
+		if (!widget.visible || !NativeWidgetVisible(widget)) {
 			continue;
 		}
 		const int x = escave_mode_ ? widget.x : ScaleX(widget.x);
@@ -3429,6 +3473,10 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 			if (alt_width > text_width) {
 				text_x += (alt_width - text_width) / 2;
 			}
+		}
+		int native_text_x = 0;
+		if (NativeWidgetTextX(widget, &native_text_x)) {
+			text_x = native_text_x;
 		}
 		if (terrain >= 0) {
 			if (smooth > 0) {

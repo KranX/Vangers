@@ -114,16 +114,22 @@ in `x_ru`/`y_ru`. The static `server_create`, `server_searching`,
 binding and draw their text from their layouts; the port page also reads its
 live input value with `native_text`. The two player-settings pages
 draw their title/labels from `server_player`/`server_player2`; the name input
-and color trigger use `native_text` to read the live native string, and the
-second page keeps the small HD font.
+and color trigger use `native_text` to read the live native string, the trigger
+uses `native_center` for the native element X, and the second page keeps the
+small HD font. The host-configuration page (`server_register`) owns its
+title/labels and the live name/game strings; the native page keeps the input,
+game list and OK/disconnect events. Each of the five game-parameter variants
+has its own layout (`server_game_params`, `server_game_params1`..
+`server_game_params4`) with the English `x`/`y` and localized `x_ru`/`y_ru`
+columns; the trigger/number fields use `native_text`, triggers also use
+`native_center`, and the native page keeps the trigger/input/OK/Cancel events.
 The rest of the network flow uses one row map per native page:
-`server_search`, `server_isearch`, `server_register`, `server_info`,
-`server_chat`, `server_select_game`, `server_hall_of_fame`,
-`server_game_params` and `server_host`. The native iScreen keeps
-drawing these dynamic pages and running the list/input/trigger/back/network
-events; the layouts own the source rows, the language-specific Back/OK
-positions and the named actions, and forward the click. `MainMenuRTO` drives
-them through the `NativeMapPage` table. The native iScreen compatibility graph
+`server_search`, `server_isearch`, `server_info`,
+`server_chat`, `server_select_game`, `server_hall_of_fame` and `server_host`.
+The native iScreen keeps drawing these dynamic pages and running the
+list/input/trigger/back/network events; the layouts own the source rows, the
+language-specific Back/OK positions and the named actions, and forward the
+click. `MainMenuRTO` drives them through the `NativeMapPage` table. The native iScreen compatibility graph
 is therefore `runtime`-owned (`iscreen_runtime`) rather than a user-facing
 `server_flow` screen.
 

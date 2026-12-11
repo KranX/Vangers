@@ -17,6 +17,7 @@ param(
     [string]$Scenario,
     [Parameter(Mandatory = $true)]
     [string]$Name,
+    [string[]]$ExtraArgs = @(),
     [switch]$UpdateGolden
 )
 
@@ -185,7 +186,7 @@ player_password = "SOME UNIQUE STRING"
     $stderr = Join-Path $Out 'stderr.log'
     $arguments = @(
         '-skipintro', '--scripting=on', '--ui-renderer=on', "--ui-test=$Scenario"
-    )
+    ) + $ExtraArgs
     $process = Start-Process -FilePath $Exe `
         -WorkingDirectory $Bin `
         -WindowStyle Hidden `
