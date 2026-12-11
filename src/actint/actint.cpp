@@ -40,6 +40,7 @@
 
 actIntDispatcher *aScrDisp = nullptr;
 int aciCurCredits03 = 0;
+int aciCurCredits05 = 0;
 
 // The named action values must stay in lockstep with the legacy runtime enum.
 static_assert(

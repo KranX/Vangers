@@ -158,8 +158,6 @@ static const char *acsOptIDs[MAX_OPTION] = {"}",
 int acsScriptMode = ACS_NONE;
 int acsEndBlockMode = ACS_NONE;
 
-int aciCurCredits05 = 0;
-
 aciScreenResource *acsRes;
 aciScreenEventCommand *acsEvComm;
 aciScreenEvent *acsEv;
