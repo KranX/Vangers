@@ -86,9 +86,10 @@ renderer keeps `iScreenOffs` at 800 while the layout is active; clicks are
 forwarded to the native screen, which keeps the row selection, press animation
 and server/identification transitions. `MainMenuRTO::Quant` starts it through
 `TickNativeMapLayoutUI` and stops it as soon as another native page becomes
-current. The static `server_create`, `server_searching`, `server_failed` and
-`server_config_failed` pages use the same binding and draw their text from
-their layouts. The two player-settings pages draw their titles/labels from
+current. The static `server_create`, `server_searching`, `server_failed`,
+`server_config_failed` and `server_port` pages use the same binding and draw
+their text from their layouts; the port input value uses `native_text`. The two
+player-settings pages draw their titles/labels from
 `server_player`/`server_player2`; the name input and color trigger use
 `native_text` to read the live native string, and the second page keeps the
 small HD font. The remaining dynamic network pages still draw natively.

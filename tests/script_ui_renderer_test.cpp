@@ -637,10 +637,15 @@ int main() {
 
 	UiScreenModel server_port;
 	Check(StartUiScreen(engine, "server_port", &server_port, &error), "start server port", error);
-	Check(server_port.widgets.size() == 3, "server port widget count");
+	Check(server_port.widgets.size() == 7, "server port widget count");
 	const auto *port = Find(server_port, "port");
 	if (port != nullptr) {
 		Check(port->y == 189, "server port input geometry");
+	}
+	const auto *port_text = Find(server_port, "port_text");
+	if (port_text != nullptr) {
+		Check(port_text->native_object == "PortStr", "server port native binding");
+		Check(port_text->native_text, "server port native text");
 	}
 	const auto *port_default = Find(server_port, "default");
 	if (port_default != nullptr) {

@@ -416,7 +416,7 @@ NativeMapPage native_map_pages[] = {
 	{{}, "Game Params 3", "server_game_params"},
 	{{}, "Game Params 4", "server_game_params"},
 	{{}, "INet Host screen", "server_host"},
-	{{}, "Port screen", "server_port"},
+	{{}, "Port screen", "server_port", true},
 };
 
 // TEST-13 page harness: `VANGERS_UI_TEST_PAGE` selects one native page so the

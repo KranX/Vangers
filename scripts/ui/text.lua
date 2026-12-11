@@ -35,6 +35,9 @@ local en = {
 	["player.name"] = "NAME",
 	["player.color"] = "COLOR",
 
+	["port.title"] = "Server Port:",
+	["port.default"] = "RESTORE",
+
 	["searching.title"] = "Searching Servers",
 	["searching.wait"] = "Please wait",
 	["searching.cancel"] = "ESC - CANCEL",
@@ -269,6 +272,9 @@ local ru = {
 	["player.title"] = "Настройки Игрока",
 	["player.name"] = "ИМЯ",
 	["player.color"] = "ЦВЕТ",
+
+	["port.title"] = "Порт сервера:",
+	["port.default"] = "ВОСТАНОВИТЬ",
 
 	["searching.title"] = "Поиск Серверов",
 	["searching.wait"] = "Ждите",

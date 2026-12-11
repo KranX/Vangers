@@ -182,7 +182,9 @@ function layout.validate(screen, allowed_actions)
 				fail(label .. ".rows requires an actint_menu widget")
 			end
 			if widget.kind == "label" or widget.kind == "button" then
-				check_string(widget.text, label .. ".text")
+				if widget.native_text ~= true then
+					check_string(widget.text, label .. ".text")
+				end
 			end
 			if (widget.kind == "text" or widget.kind == "image") then
 				check_string(widget.file, label .. ".file")

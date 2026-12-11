@@ -450,10 +450,31 @@ test("server_port maps the port setup rows", function()
 	expect_equal(model.name, "server_port")
 	expect_equal(model.width, 800)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 3)
-	check_widget(model.widgets[1], { id = "port", y = 189, action = "edit_port" })
-	check_widget(model.widgets[2], { id = "default", x = 40, y = 290, w = 260 })
-	check_widget(model.widgets[3], { id = "back", x = 380, y = 290, w = 340 })
+	expect_equal(#model.widgets, 7)
+	local expected = {
+		{ id = "title", kind = "label", native = "TitleStr", x = 200, y = 188 },
+		{ id = "port_text", kind = "label", native = "PortStr", x = 502, y = 188, native_text = true },
+		{
+			id = "default_text",
+			kind = "label",
+			native = "Default Option",
+			x = 210,
+			y = 290,
+		},
+		{ id = "back_text", kind = "label", native = "Back Option", x = 460, y = 290 },
+	}
+	for index, entry in ipairs(expected) do
+		local widget = model.widgets[index]
+		expect_equal(widget.id, entry.id)
+		expect_equal(widget.kind, entry.kind)
+		expect_equal(widget.native_object, entry.native)
+		expect_equal(widget.x, entry.x)
+		expect_equal(widget.y, entry.y)
+		expect_equal(widget.native_text or false, entry.native_text or false)
+	end
+	check_widget(model.widgets[5], { id = "port", y = 189, action = "edit_port" })
+	check_widget(model.widgets[6], { id = "default", x = 40, y = 290, w = 260 })
+	check_widget(model.widgets[7], { id = "back", x = 380, y = 290, w = 340 })
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 200).id, "port")
 	expect_equal(vangers.ui.layout.hit_test(model, 150, 300).id, "default")
 	expect_equal(vangers.ui.layout.hit_test(model, 500, 300).id, "back")

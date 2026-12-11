@@ -16,6 +16,10 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
+widget=title,label,200,188,600,32,Server Port:,,font=0,width=260,scale=256,native=256,native_smooth=0
+widget=port_text,label,502,188,298,32,,,font=0,width=0,scale=256,native=256,native_smooth=0
+widget=default_text,label,210,290,240,32,RESTORE,,font=0,width=166,scale=256,native=256,native_smooth=0
+widget=back_text,label,460,290,200,32,BACK,,font=0,width=116,scale=256,native=256,native_smooth=0
 widget=port,hitbox,0,189,800,32,,edit_port,font=1,width=0,scale=256
 widget=default,hitbox,40,290,260,32,,default,font=1,width=0,scale=256
 widget=back,hitbox,380,290,340,32,,back,font=1,width=0,scale=256

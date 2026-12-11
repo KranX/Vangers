@@ -315,11 +315,12 @@ base and declares `x_ru = 330, y_ru = 393`. The native page still runs the
 server-list search and INet-host transitions.
 
 The static server pages are layout-drawn: `server_create` (`Can't create
-server...`), `server_searching`, `server_failed` and `server_config_failed`
-carry their source strings and `native_object` bindings. The native pages keep
-the search timer, ESC cancel and OK/Back events; the layouts own the text and
-hit rows, and the renderer switches to native drawing while a native event is
-active.
+server...`), `server_searching`, `server_failed`, `server_config_failed` and
+`server_port` carry their source strings and `native_object` bindings. The port
+input uses `native_text` for the live value while the wider hit boxes stay at
+the original click targets. The native pages keep the search timer, ESC cancel,
+port input and OK/Back events; the layouts own the text and hit rows, and the
+renderer switches to native drawing while a native event is active.
 
 The two player-settings pages (`Configuration screen` and
 `Configuration screen 2`) are layout-drawn too. They own the title, NAME/COLOR
@@ -333,10 +334,10 @@ The rest of the network flow uses the same native row-map pattern, one layout
 per page: `server_search` and `server_isearch` (LAN/Internet lists),
 `server_register` (host configuration), `server_info`, `server_chat`,
 `server_select_game` (Select Game and Select Game2), `server_hall_of_fame`,
-`server_game_params` (all five parameter variants share the `80 + 40*n` rows),
-`server_host` and `server_port`. The native pages keep drawing and running the
-list, input, trigger, back and network events; the layouts own the source rows,
-the language-specific Back/OK positions and the named actions. `MainMenuRTO`
+`server_game_params` (all five parameter variants share the `80 + 40*n` rows)
+and `server_host`. The native pages keep drawing and running the list, input,
+trigger, back and network events; the layouts own the source rows, the
+language-specific Back/OK positions and the named actions. `MainMenuRTO`
 walks a `NativeMapPage` table that maps each native screen name to its layout;
 `layout_drawn` marks the pages whose text drawing has moved to the layout. The
 native iScreen graph is built from the generated
@@ -797,10 +798,10 @@ dispatch remains.
   message, the surface HUD, the multiplayer main/detail results pages and the
   server search/create/config/info/chat flow consume live layouts. The
   multiplayer entry page, the join-server page, the create/searching/failed/
-  config-failed pages and both player-settings pages draw their text from
+  config-failed/port pages and both player-settings pages draw their text from
   layouts too; they name their native iScreen objects in
   `native_object` so live selection and press state stay native, and the
-  player name/color rows use `native_text` for the live strings. The
+  player name/color and port rows use `native_text` for the live strings. The
   remaining network pages are still native row maps whose text is drawn by
   `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and
