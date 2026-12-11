@@ -6,6 +6,7 @@
 
 #include "actint/actint.h"
 #include "settings/text_encoding.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -218,6 +219,18 @@ bool FindCompiledIndicator(int id, aIndData **indicator, std::string *error) {
 	return true;
 }
 
+bool CreateIndicators(const std::vector<IndicatorSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	for (const IndicatorSource &source : sources) {
+		aScrDisp->indList->connect(BuildIndicator(source));
+	}
+	g_indicators_parity_report = "ok";
+	g_source_indicators_active = true;
+	return true;
+}
+
 bool ReplaceIndicators(const std::vector<IndicatorSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -320,6 +333,9 @@ bool LoadSourceActIntIndicators(bool russian, bool low_res, std::string *error) 
 			return Fail(error, "HUD indicator id is duplicated: " + path);
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateIndicators(sources, error);
 	}
 	return ReplaceIndicators(sources, error);
 }

@@ -57,6 +57,7 @@
 extern aciScreenDispatcher *acsScrD;
 extern actIntDispatcher *aScrDisp;
 extern int aCellSize;
+extern int iCellSize;
 extern int aciColSchemeLen;
 extern int aciNumColSchemes;
 extern unsigned char **aciColorSchemes;
@@ -1419,6 +1420,8 @@ void write_counter_list(std::ostringstream &out, const char *list_name, iList *c
 		out << "type = " << counter->type << "\n";
 		out << "x = " << counter->PosX << "\n";
 		out << "y = " << counter->PosY << "\n";
+		out << "size_x = " << counter->SizeX << "\n";
+		out << "size_y = " << counter->SizeY << "\n";
 		out << "anchor = " << counter->anchor << "\n";
 		out << "max_len = " << counter->MaxLen << "\n";
 		out << "flags = " << counter->flags << "\n";
@@ -1981,6 +1984,7 @@ void write_world_toml(std::ostringstream &out, const char *source) {
 	out << "# Only the static world map, map names and world node fields are emitted.\n";
 	out << "\n[[world_maps]]\n";
 	out << "cell_size = " << aCellSize << "\n";
+	out << "i_cell_size = " << iCellSize << "\n";
 	out << "cur_ibs = " << aScrDisp->curIbsID << "\n";
 	out << "map_names = [";
 	for (int index = 0; index < MAX_NUM_MAP; ++index) {

@@ -6,6 +6,7 @@
 
 #include "actint/actint.h"
 #include "actint/layout.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -312,6 +313,24 @@ bool FindCompiledButton(
 	return true;
 }
 
+bool CreateButtons(const std::vector<ButtonSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	std::set<std::pair<std::string, int>> keys;
+	for (const ButtonSource &source : sources) {
+		if (!keys.insert({source.list, source.id}).second) {
+			return Fail(
+				error, "button " + source.list + "[" + std::to_string(source.id) + "] is duplicated"
+			);
+		}
+		ButtonList(source.list)->connect(BuildButton(source));
+	}
+	g_buttons_parity_report = "ok";
+	g_source_buttons_active = true;
+	return true;
+}
+
 bool ReplaceButtons(const std::vector<ButtonSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->intButtons == nullptr || aScrDisp->invButtons == nullptr ||
 		aScrDisp->infButtons == nullptr) {
@@ -434,6 +453,9 @@ bool LoadSourceActIntButtons(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateButtons(sources, error);
 	}
 	return ReplaceButtons(sources, error);
 }

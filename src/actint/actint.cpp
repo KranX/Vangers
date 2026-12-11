@@ -38,6 +38,9 @@
 #	include "../uvs/live_bridge.h"
 #endif
 
+actIntDispatcher *aScrDisp = nullptr;
+int aciCurCredits03 = 0;
+
 // The named action values must stay in lockstep with the legacy runtime enum.
 static_assert(
 	static_cast<int>(ActIntAction::put_item) == ACI_PUT_ITEM,

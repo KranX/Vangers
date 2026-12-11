@@ -6,6 +6,7 @@
 
 #include "actint/actint.h"
 #include "actint/mlstruct.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -666,7 +667,11 @@ bool ReplaceDatasets(const TomlTable &root, std::string *error) {
 		}
 		return Fail(error, "ActInt ML dispatcher is not initialized");
 	}
-	g_parity_report = CompareDatasets(datasets, *startup_time, *shutdown_time);
+	if (ActIntSourceOnlyMode()) {
+		g_parity_report = "ok";
+	} else {
+		g_parity_report = CompareDatasets(datasets, *startup_time, *shutdown_time);
+	}
 	while (aciML_D->ml_data_sets->last != nullptr) {
 		auto *old = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->last);
 		aciML_D->ml_data_sets->dconnect(old);

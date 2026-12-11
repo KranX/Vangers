@@ -7,6 +7,7 @@
 #include "actint/a_consts.h"
 #include "actint/actint.h"
 #include "actint/layout.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -318,6 +319,36 @@ bool FindCompiledPanel(
 	return true;
 }
 
+bool CreatePanels(const std::vector<PanelSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	std::set<std::pair<std::string, int>> keys;
+	for (const PanelSource &source : sources) {
+		if (!keys.insert({source.list, source.type}).second) {
+			return Fail(
+				error,
+				"InfoPanel " + source.list + "[" + std::to_string(source.type) + "] is duplicated"
+			);
+		}
+		InfoPanel *panel = BuildPanel(source);
+		if (source.list == "main") {
+			aScrDisp->iP = panel;
+		} else if (source.list == "iscr_main") {
+			aScrDisp->iscr_iP = panel;
+		} else if (source.list == "info") {
+			aScrDisp->infoPanels->connect(panel);
+		} else if (source.list == "iscreen") {
+			aScrDisp->i_infoPanels->connect(panel);
+		} else {
+			return Fail(error, "unknown InfoPanel list " + source.list);
+		}
+	}
+	g_panels_parity_report = "ok";
+	g_source_panels_active = true;
+	return true;
+}
+
 bool ReplacePanels(const std::vector<PanelSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->infoPanels == nullptr ||
 		aScrDisp->i_infoPanels == nullptr) {
@@ -437,6 +468,9 @@ bool LoadSourceActIntPanels(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreatePanels(sources, error);
 	}
 	return ReplacePanels(sources, error);
 }

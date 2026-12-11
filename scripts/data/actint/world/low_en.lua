@@ -7,6 +7,7 @@ return [=[
 
 [[world_maps]]
 cell_size = 28
+i_cell_size = 36
 cur_ibs = 1
 map_names = ["resource/actint/640x480/bitmap/map_g.bmp", "resource/actint/640x480/bitmap/map_f.bmp", "resource/actint/640x480/bitmap/map_n.bmp", "resource/actint/640x480/bitmap/map_x.bmp", "resource/actint/640x480/bitmap/map_b.bmp", "", "resource/actint/640x480/bitmap/map_k.bmp", "resource/actint/640x480/bitmap/map_t.bmp", "resource/actint/640x480/bitmap/map_h.bmp", "", "", "resource/actint/640x480/bitmap/map_w.bmp", "resource/actint/640x480/bitmap/map_a.bmp"]
 size_x = 148

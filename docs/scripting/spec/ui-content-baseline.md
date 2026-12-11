@@ -71,7 +71,8 @@ the save path and the cancel path. The native object dump
 `script_ui_acs_parity` compares every EN/RU pause and save layout against
 `tests/fixtures/acs/parity.toml`, a compact signature generated from the IR.
 
-ActInt resources are not yet reproduced from the current sources:
+The four ActInt `.uib` resources were removed after every data block became
+source-first. Their historical baseline was:
 
 | File | Size | Compression |
 | --- | ---: | --- |

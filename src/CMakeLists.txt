@@ -96,13 +96,13 @@ SET(vangers_SRCS
 	ui/actint_panel_draw.cpp
 	ui/actint_panel_source.cpp
 	ui/actint_prm_source.cpp
+	ui/actint_source_mode.cpp
 	ui/actint_surface_source.cpp
 	ui/actint_widget_draw.cpp
 	ui/actint_world_source.cpp
 	ui/embedded_source.cpp
 	ui/layout_source.cpp
 	ui/ml_source.cpp
-	ui/native_actint_loader.cpp
 	ui/native_actint_screens.cpp
 	ui/native_screen_loader.cpp
 	ui/native_ui_stream.cpp
@@ -202,6 +202,7 @@ TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)
 if (NOT ANDROID AND NOT EMSCRIPTEN)
 	ADD_EXECUTABLE(vangers_ui_content_ir EXCLUDE_FROM_ALL
 		${vangers_SRCS}
+		ui/native_actint_loader.cpp
 		ui/ui_content_ir.cpp
 	)
 	TARGET_COMPILE_DEFINITIONS(vangers_ui_content_ir PRIVATE VANGERS_UI_CONTENT_IR)

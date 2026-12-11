@@ -6,6 +6,7 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -429,6 +430,39 @@ bool FindCompiledItem(const std::string &list_name, int index, invItem **item, s
 	return true;
 }
 
+bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->itemList == nullptr || aScrDisp->i_itemList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	int game_index = 0;
+	int iscreen_index = 0;
+	for (const ItemSource &source : sources) {
+		int *expected = nullptr;
+		iList *list = nullptr;
+		if (source.list == "item") {
+			expected = &game_index;
+			list = aScrDisp->itemList;
+		} else if (source.list == "iitem") {
+			expected = &iscreen_index;
+			list = aScrDisp->i_itemList;
+		} else {
+			return Fail(error, "invItem " + std::to_string(source.index) + " has an unknown list");
+		}
+		if (source.index != *expected) {
+			return Fail(
+				error,
+				"item list order is not contiguous at " + source.list + "[" +
+					std::to_string(source.index) + "]"
+			);
+		}
+		list->connect(BuildItem(source));
+		++*expected;
+	}
+	g_items_parity_report = "ok";
+	g_source_items_active = true;
+	return true;
+}
+
 bool ReplaceItems(const std::vector<ItemSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->itemList == nullptr || aScrDisp->i_itemList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -539,6 +573,9 @@ bool LoadSourceActIntItems(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateItems(sources, error);
 	}
 	return ReplaceItems(sources, error);
 }

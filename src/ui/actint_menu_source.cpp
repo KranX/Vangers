@@ -7,6 +7,7 @@
 #include "actint/a_consts.h"
 #include "actint/actint.h"
 #include "settings/text_encoding.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -112,6 +113,7 @@ struct MenuItemSource {
 
 struct MenuSource {
 	int type = 0;
+	int index = 0;
 	int x = 0;
 	int y = 0;
 	int size_x = 0;
@@ -189,6 +191,7 @@ bool BuildMenuSource(
 	std::string *error
 ) {
 	const auto type = GetInteger(record, "type");
+	const auto record_index = GetInteger(record, "index");
 	const auto x = GetInteger(record, "x");
 	const auto y = GetInteger(record, "y");
 	const auto size_x = GetInteger(record, "size_x");
@@ -205,15 +208,16 @@ bool BuildMenuSource(
 	const auto keys = GetIntegerArray(record, "keys");
 	const auto up_keys = GetIntegerArray(record, "up_keys");
 	const auto down_keys = GetIntegerArray(record, "down_keys");
-	if (!type || !x || !y || !size_x || !size_y || !visible_items || !item_y || !active_time ||
-		!cur_function || !flags || !vspace || !bcol || !anchor || !trigger_code || !keys ||
-		!up_keys || !down_keys) {
+	if (!type || !record_index || !x || !y || !size_x || !size_y || !visible_items || !item_y ||
+		!active_time || !cur_function || !flags || !vspace || !bcol || !anchor || !trigger_code ||
+		!keys || !up_keys || !down_keys) {
 		return Fail(error, "menu " + std::to_string(index) + " is missing a field");
 	}
-	if (*type <= 0) {
+	if (*type <= 0 || *record_index < 0) {
 		return Fail(error, "menu " + std::to_string(index) + " has an unexpected type");
 	}
 	menu->type = *type;
+	menu->index = *record_index;
 	menu->x = *x;
 	menu->y = *y;
 	menu->size_x = *size_x;
@@ -647,6 +651,86 @@ bool CheckMenuCount(
 	);
 }
 
+invItem *FindSourceItem(iList *list, int id) {
+	int remaining = list->Size;
+	for (auto *item = static_cast<invItem *>(list->first); item != nullptr && remaining > 0;
+		item = static_cast<invItem *>(item->next), --remaining) {
+		if (item->ID == id) {
+			return item;
+		}
+	}
+	return nullptr;
+}
+
+bool CreateMenus(
+	const std::vector<MenuSource> &game_sources,
+	const std::vector<MenuSource> &iscreen_sources,
+	const std::vector<MenuSource> &iscreen_item_sources,
+	std::string *error
+) {
+	if (aScrDisp == nullptr || aScrDisp->menuList == nullptr || aScrDisp->i_menuList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	int index = 0;
+	for (const MenuSource &source : game_sources) {
+		if (source.index != index) {
+			return Fail(
+				error,
+				"game menu list order is not contiguous at index " + std::to_string(source.index)
+			);
+		}
+		fncMenu *menu = BuildMenu(source);
+		aScrDisp->menuList->connect(menu);
+		if (source.owner_item >= 0) {
+			invItem *owner = FindSourceItem(aScrDisp->itemList, source.owner_item);
+			if (owner == nullptr) {
+				return Fail(
+					error, "game item " + std::to_string(source.owner_item) + " does not exist"
+				);
+			}
+			owner->menu = menu;
+		}
+		++index;
+	}
+	index = 0;
+	for (const MenuSource &source : iscreen_sources) {
+		if (source.index != index) {
+			return Fail(
+				error,
+				"iScreen menu list order is not contiguous at index " + std::to_string(source.index)
+			);
+		}
+		aScrDisp->i_menuList->connect(BuildMenu(source));
+		++index;
+	}
+	std::set<int> item_ids;
+	for (const MenuSource &source : iscreen_item_sources) {
+		if (source.owner_item < 0) {
+			return Fail(error, "iScreen item menu is missing its item id");
+		}
+		if (!item_ids.insert(source.owner_item).second) {
+			return Fail(
+				error, "iScreen item " + std::to_string(source.owner_item) + " has two menus"
+			);
+		}
+		invItem *owner = FindSourceItem(aScrDisp->i_itemList, source.owner_item);
+		if (owner == nullptr) {
+			return Fail(
+				error, "iScreen item " + std::to_string(source.owner_item) + " does not exist"
+			);
+		}
+		if (owner->menu != nullptr) {
+			return Fail(
+				error, "iScreen item " + std::to_string(source.owner_item) + " already has a menu"
+			);
+		}
+		owner->menu = BuildMenu(source);
+	}
+	g_menus_parity_report = "ok";
+	g_source_menus_active = true;
+	return true;
+}
+
 bool ReplaceMenus(
 	const std::vector<MenuSource> &game_sources,
 	const std::vector<MenuSource> &iscreen_sources,
@@ -826,6 +910,9 @@ bool LoadSourceActIntMenus(bool russian, bool low_res, std::string *error) {
 		if (source.owner_item < 0) {
 			return Fail(error, "ActInt iScreen item menu is missing item_id: " + path);
 		}
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateMenus(game_sources, iscreen_sources, iscreen_item_sources, error);
 	}
 	return ReplaceMenus(game_sources, iscreen_sources, iscreen_item_sources, error);
 }

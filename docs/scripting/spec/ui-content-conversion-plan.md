@@ -115,11 +115,10 @@ Screens that still have no layout (native-only) are the remaining ActInt
 overlays. The fixed function-menu chrome is already described by
 `ui/layouts/hud` (`kind = "actint_menu"`: native menu type, `.bmo`/IBS assets,
 visible rows and row labels) and validated against the live menus, but ActInt
-still draws it. The ActInt tutorial prompt texts
-are already source-first through `ui/panels/tutorial_prompts` + the shared
-catalog; the compiled ActInt container remains runtime-owned for the other
-native overlays. These screens get new layout files; they must not get a second
-`content/<screen>.toml`.
+still draws it. The ActInt tutorial prompt texts and the complete ActInt object
+graph are source-first through the generated `scripts/data/actint` TOML files;
+the compiled ActInt containers are removed. These screens get new layout files;
+they must not get a second `content/<screen>.toml`.
 
 That creates a real duplication risk:
 
@@ -282,8 +281,13 @@ oracle**, not a new runtime format.
   XBM images, resolved background pointers and runtime geometry stay runtime
   state. `ui_hud` and `ui_inventory` report `surface_source=source` plus
   `surface_parity=ok`.
-- Next: convert the remaining iScreen/ActInt screens and add the source-graph
-  parity tests.
+- Done: the game builds the complete ActInt object graph from the generated
+  `scripts/data/actint` TOML files; the four ActInt `.uib` containers are
+  removed and `native_actint_loader.cpp` is compiled only into the dev-only
+  `vangers_ui_content_ir` tool. `scripts/ui/content.toml` lists only the two
+  iScreen containers.
+- Next: port the remaining iScreen pages off `oftr.uib` and add their
+  source-graph tests.
 - Deferred: split the single generated ML source
   (`scripts/data/ml/escaves.lua`) into per-escave files (`ML-01` in
   `ui-content-file-map.md`); keep the current file until that task starts.

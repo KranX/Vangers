@@ -6,6 +6,7 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -20,6 +21,7 @@
 
 extern actIntDispatcher *aScrDisp;
 extern int aCellSize;
+extern int iCellSize;
 
 namespace vangers::ui {
 namespace {
@@ -132,6 +134,7 @@ struct WorldNodeSource {
 
 struct WorldSource {
 	int cell_size = 0;
+	int i_cell_size = 0;
 	int cur_ibs = 0;
 	std::vector<std::string> map_names;
 	int size_x = 0;
@@ -180,11 +183,12 @@ bool BuildNodeSource(
 
 bool BuildWorldSource(const TomlTable &record, WorldSource *world, std::string *error) {
 	const auto cell_size = GetInteger(record, "cell_size");
+	const auto i_cell_size = GetInteger(record, "i_cell_size");
 	const auto cur_ibs = GetInteger(record, "cur_ibs");
 	const auto size_x = GetInteger(record, "size_x");
 	const auto size_y = GetInteger(record, "size_y");
 	const auto flags = GetInteger(record, "flags");
-	if (!cell_size || !cur_ibs || !size_x || !size_y || !flags) {
+	if (!cell_size || !i_cell_size || !cur_ibs || !size_x || !size_y || !flags) {
 		return Fail(error, "world map is missing a field");
 	}
 	world->map_names = GetStringArray(record, "map_names");
@@ -200,6 +204,7 @@ bool BuildWorldSource(const TomlTable &record, WorldSource *world, std::string *
 		return Fail(error, "world map has an invalid shape table");
 	}
 	world->cell_size = *cell_size;
+	world->i_cell_size = *i_cell_size;
 	world->cur_ibs = *cur_ibs;
 	world->size_x = *size_x;
 	world->size_y = *size_y;
@@ -271,6 +276,54 @@ bool CompareNode(const WorldNodeSource &source, const aciWorldInfo *compiled, st
 	return true;
 }
 
+bool CreateWorld(const WorldSource &source, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->map_names == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	if (aScrDisp->wMap != nullptr) {
+		return Fail(error, "ActInt world map already exists");
+	}
+	aCellSize = source.cell_size;
+	iCellSize = source.i_cell_size;
+	aScrDisp->curIbsID = source.cur_ibs;
+	for (int index = 0; index < MAX_NUM_MAP; ++index) {
+		aScrDisp->map_names[index] =
+			source.map_names[index].empty() ? nullptr : CopyString(source.map_names[index]);
+	}
+	auto *map = new aciWorldMap;
+	map->SizeX = source.size_x;
+	map->SizeY = source.size_y;
+	map->flags = source.flags;
+	for (int index = 0; index < AS_NUM_WORLD_SHAPES; ++index) {
+		map->shape_files[index] =
+			source.shape_files[index].empty() ? nullptr : CopyString(source.shape_files[index]);
+		map->ShapeOffsX[index] = static_cast<short>(source.shape_offs_x[index]);
+		map->ShapeOffsY[index] = static_cast<short>(source.shape_offs_y[index]);
+	}
+	for (std::size_t index = 0; index < source.nodes.size(); ++index) {
+		const WorldNodeSource &node_source = source.nodes[index];
+		auto *node = new aciWorldInfo;
+		node->ID = node_source.id;
+		node->flags = node_source.flags;
+		node->PosX = node_source.x;
+		node->PosY = node_source.y;
+		node->letter = node_source.letter;
+		node->shape_id = node_source.shape_id;
+		node->font = node_source.font;
+		if (node_source.name) {
+			node->name = CopyString(*node_source.name);
+		}
+		for (int link = 0; link < AS_MAX_WORLD; ++link) {
+			node->links[link] = static_cast<char>(node_source.links[link]);
+		}
+		map->world_list->connect(node);
+	}
+	aScrDisp->wMap = map;
+	g_world_parity_report = "ok";
+	g_source_world_active = true;
+	return true;
+}
+
 bool ReplaceWorld(
 	const WorldSource &source,
 	const std::vector<aciWorldInfo *> &targets,
@@ -289,6 +342,7 @@ bool ReplaceWorld(
 
 	std::string parity = "ok";
 	if (!CheckInt("world.cell_size", source.cell_size, aCellSize, &parity) ||
+		!CheckInt("world.i_cell_size", source.i_cell_size, iCellSize, &parity) ||
 		!CheckInt("world.cur_ibs", source.cur_ibs, aScrDisp->curIbsID, &parity) ||
 		!CheckInt("world.size_x", source.size_x, map->SizeX, &parity) ||
 		!CheckInt("world.size_y", source.size_y, map->SizeY, &parity) ||
@@ -333,6 +387,7 @@ bool ReplaceWorld(
 	}
 
 	aCellSize = source.cell_size;
+	iCellSize = source.i_cell_size;
 	aScrDisp->curIbsID = source.cur_ibs;
 	for (int index = 0; index < MAX_NUM_MAP; ++index) {
 		delete[] aScrDisp->map_names[index];
@@ -374,7 +429,7 @@ bool ReplaceWorld(
 } // namespace
 
 bool LoadSourceActIntWorld(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->wMap == nullptr) {
+	if (aScrDisp == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");
@@ -421,6 +476,10 @@ bool LoadSourceActIntWorld(bool russian, bool low_res, std::string *error) {
 		nodes.push_back(std::move(node));
 	}
 	world.nodes = std::move(nodes);
+
+	if (ActIntSourceOnlyMode()) {
+		return CreateWorld(world, error);
+	}
 
 	std::vector<aciWorldInfo *> targets;
 	targets.reserve(world.nodes.size());

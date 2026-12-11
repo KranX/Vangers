@@ -22,7 +22,9 @@ local high_map_ru, high_nodes_ru = load_variant("high_ru")
 
 -- The cell size drives the item matrix step and differs by resolution.
 expect_equal(low_map.cell_size, 28)
+expect_equal(low_map.i_cell_size, 36)
 expect_equal(high_map.cell_size, 34)
+expect_equal(high_map.i_cell_size, 36)
 expect_equal(low_map.cur_ibs, 1)
 expect_equal(high_map.cur_ibs, 1)
 expect_equal(low_map.size_x, 148)

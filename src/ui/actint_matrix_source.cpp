@@ -6,6 +6,7 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -379,6 +380,40 @@ bool FindCompiledMatrix(
 	return true;
 }
 
+bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->matrixList == nullptr ||
+		aScrDisp->i_matrixList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	int game_index = 0;
+	int iscreen_index = 0;
+	for (const MatrixSource &source : sources) {
+		int *expected = nullptr;
+		iList *list = nullptr;
+		if (source.list == "matrix") {
+			expected = &game_index;
+			list = aScrDisp->matrixList;
+		} else if (source.list == "imatrix") {
+			expected = &iscreen_index;
+			list = aScrDisp->i_matrixList;
+		} else {
+			return Fail(error, "matrix " + std::to_string(source.index) + " has an unknown list");
+		}
+		if (source.index != *expected) {
+			return Fail(
+				error,
+				"matrix list order is not contiguous at " + source.list + "[" +
+					std::to_string(source.index) + "]"
+			);
+		}
+		list->connect(BuildMatrix(source));
+		++*expected;
+	}
+	g_matrices_parity_report = "ok";
+	g_source_matrices_active = true;
+	return true;
+}
+
 bool ReplaceMatrices(const std::vector<MatrixSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->matrixList == nullptr ||
 		aScrDisp->i_matrixList == nullptr) {
@@ -490,6 +525,9 @@ bool LoadSourceActIntMatrices(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateMatrices(sources, error);
 	}
 	return ReplaceMatrices(sources, error);
 }

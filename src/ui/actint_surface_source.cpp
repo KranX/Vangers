@@ -5,6 +5,7 @@
 #include "global.h"
 
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -142,6 +143,58 @@ bool CheckOptionalString(
 	}
 	*report = path + ": source \"" + source_text + "\" != compiled \"" + compiled_text + "\"";
 	return false;
+}
+
+bool CreateSurfaces(
+	const std::vector<BmlSource> &bmls,
+	const std::vector<IbsSource> &ibss,
+	int color_count,
+	int color_len,
+	const std::vector<ColorSchemeSource> &colors,
+	std::string *error
+) {
+	if (aScrDisp == nullptr || aScrDisp->backList == nullptr || aScrDisp->ibsList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	if (color_count != static_cast<int>(colors.size()) || color_count < 1 || color_len < 1) {
+		return Fail(error, "source color scheme meta is invalid");
+	}
+	if (aciColorSchemes != nullptr) {
+		return Fail(error, "ActInt color schemes already exist");
+	}
+	for (const BmlSource &source : bmls) {
+		auto *back = new bmlObject;
+		back->ID = source.id;
+		back->flags = source.flags;
+		back->anchor = static_cast<unsigned int>(source.anchor);
+		back->name = source.name ? CopyString(*source.name) : nullptr;
+		aScrDisp->backList->connect(back);
+	}
+	for (const IbsSource &source : ibss) {
+		auto *ibs = new ibsObject;
+		ibs->ID = source.id;
+		ibs->fontID = source.font;
+		ibs->name = source.name ? CopyString(*source.name) : nullptr;
+		for (int position = 0; position < 4; ++position) {
+			ibs->indPosX[position] = source.ind_pos_x[position];
+			ibs->indPosY[position] = source.ind_pos_y[position];
+		}
+		ibs->backObjIDs.assign(source.back_ids.begin(), source.back_ids.end());
+		aScrDisp->ibsList->connect(ibs);
+	}
+	aciNumColSchemes = color_count;
+	aciColSchemeLen = color_len;
+	aciColorSchemes = new unsigned char *[color_count];
+	for (int scheme = 0; scheme < color_count; ++scheme) {
+		aciColorSchemes[scheme] = new unsigned char[color_len];
+		for (int color = 0; color < color_len; ++color) {
+			aciColorSchemes[scheme][color] =
+				static_cast<unsigned char>(colors[scheme].colors[color]);
+		}
+	}
+	g_surfaces_parity_report = "ok";
+	g_source_surfaces_active = true;
+	return true;
 }
 
 bool ReplaceSurfaces(
@@ -402,6 +455,9 @@ bool LoadSourceActIntSurfaces(bool russian, bool low_res, std::string *error) {
 			return Fail(error, "color scheme " + std::to_string(*scheme_index) + " has no colors");
 		}
 		colors.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateSurfaces(bmls, ibss, *color_count, *color_len, colors, error);
 	}
 	return ReplaceSurfaces(bmls, ibss, *color_count, *color_len, colors, error);
 }

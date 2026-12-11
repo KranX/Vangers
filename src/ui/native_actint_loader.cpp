@@ -577,10 +577,9 @@ aciLocationShutterInfo *locSh;
 aciWorldMap *wMap;
 aciWorldInfo *wData;
 
-actIntDispatcher *aScrDisp;
+extern actIntDispatcher *aScrDisp;
 
-int aciCurCredits03 = 0;
-
+extern int aciCurCredits03;
 aciML_EventCommand *mlEvComm;
 aciML_Event *mlEv;
 aciML_Data *mlData;

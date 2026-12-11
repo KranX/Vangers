@@ -37,13 +37,18 @@ local high_ru = load_variant("high_ru")
 -- 640x480 keeps absolute coordinates and the small font.
 expect_equal(low_en.inv.x, 388)
 expect_equal(low_en.inv.y, 18)
+expect_equal(low_en.inv.size_x, 100)
+expect_equal(low_en.inv.size_y, 30)
 expect_equal(low_en.inv.anchor, 0)
 expect_equal(low_en.inv.font, 0)
 expect_equal(low_en.inv.ibs, "resource/actint/640x480/credits")
 
--- 800x600 uses the right-anchor offset and font 2.
+-- 800x600 uses the right-anchor offset and font 2. The pre-init size drives
+-- the anchored x position; init() later recomputes the drawn size.
 expect_equal(high_en.inv.x, 103)
 expect_equal(high_en.inv.y, 21)
+expect_equal(high_en.inv.size_x, 213)
+expect_equal(high_en.inv.size_y, 38)
 expect_equal(high_en.inv.anchor, 1)
 expect_equal(high_en.inv.font, 2)
 expect_equal(high_en.inv.ibs, "resource/actint/800x600/credits")
@@ -52,13 +57,26 @@ expect_equal(high_en.inv.ibs, "resource/actint/800x600/credits")
 for _, variant in ipairs({ low_en, low_ru, high_en, high_ru }) do
 	expect_equal(variant.i.x, 476)
 	expect_equal(variant.i.y, 16)
+	expect_equal(variant.i.size_x, 100)
+	expect_equal(variant.i.size_y, 40)
 	expect_equal(variant.i.anchor, 0)
 	expect_equal(variant.i.font, 2)
 	expect_nil(variant.i.ibs)
 end
 
 -- The counters have no localized text; both locale files share the same data.
-for _, field in ipairs({ "x", "y", "anchor", "font", "max_len", "flags", "color", "hspace" }) do
+for _, field in ipairs({
+	"x",
+	"y",
+	"size_x",
+	"size_y",
+	"anchor",
+	"font",
+	"max_len",
+	"flags",
+	"color",
+	"hspace",
+}) do
 	expect_equal(low_en.inv[field], low_ru.inv[field], "low inv " .. field)
 	expect_equal(high_en.inv[field], high_ru.inv[field], "high inv " .. field)
 	expect_equal(low_en.i[field], low_ru.i[field], "low i " .. field)

@@ -5,6 +5,7 @@
 #include "global.h"
 
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -86,6 +87,8 @@ struct CounterSource {
 	int type = 0;
 	int x = 0;
 	int y = 0;
+	int size_x = 0;
+	int size_y = 0;
 	int anchor = 0;
 	int max_len = 6;
 	int flags = 0;
@@ -106,14 +109,16 @@ bool BuildCounterSource(
 	const auto type = GetInteger(record, "type");
 	const auto x = GetInteger(record, "x");
 	const auto y = GetInteger(record, "y");
+	const auto size_x = GetInteger(record, "size_x");
+	const auto size_y = GetInteger(record, "size_y");
 	const auto anchor = GetInteger(record, "anchor");
 	const auto max_len = GetInteger(record, "max_len");
 	const auto flags = GetInteger(record, "flags");
 	const auto font = GetInteger(record, "font");
 	const auto color = GetInteger(record, "color");
 	const auto hspace = GetInteger(record, "hspace");
-	if (!list || !id || !type || !x || !y || !anchor || !max_len || !flags || !font || !color ||
-		!hspace) {
+	if (!list || !id || !type || !x || !y || !size_x || !size_y || !anchor || !max_len || !flags ||
+		!font || !color || !hspace) {
 		return Fail(error, "HUD counter " + std::to_string(index) + " is missing a field");
 	}
 	if (*list != "int" && *list != "inf" && *list != "inv" && *list != "i") {
@@ -127,6 +132,8 @@ bool BuildCounterSource(
 	counter->type = *type;
 	counter->x = *x;
 	counter->y = *y;
+	counter->size_x = *size_x;
+	counter->size_y = *size_y;
 	counter->anchor = *anchor;
 	counter->max_len = *max_len;
 	counter->flags = *flags;
@@ -158,6 +165,8 @@ CounterPanel *BuildCounter(const CounterSource &source) {
 	counter->type = source.type;
 	counter->PosX = source.x;
 	counter->PosY = source.y;
+	counter->SizeX = source.size_x;
+	counter->SizeY = source.size_y;
 	counter->anchor = static_cast<unsigned int>(source.anchor);
 	counter->MaxLen = source.max_len;
 	counter->flags = source.flags;
@@ -203,6 +212,8 @@ bool CompareCounter(
 		   CheckInt(path + ".type", source.type, compiled->type, report) &&
 		   CheckInt(path + ".x", source.x, compiled->PosX, report) &&
 		   CheckInt(path + ".y", source.y, compiled->PosY, report) &&
+		   CheckInt(path + ".size_x", source.size_x, compiled->SizeX, report) &&
+		   CheckInt(path + ".size_y", source.size_y, compiled->SizeY, report) &&
 		   CheckInt(path + ".anchor", source.anchor, static_cast<int>(compiled->anchor), report) &&
 		   CheckInt(path + ".max_len", source.max_len, compiled->MaxLen, report) &&
 		   CheckInt(path + ".flags", source.flags, compiled->flags, report) &&
@@ -239,6 +250,25 @@ bool FindCompiledCounter(
 		);
 	}
 	*counter = found;
+	return true;
+}
+
+bool CreateCounters(const std::vector<CounterSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	std::set<std::pair<std::string, int>> keys;
+	for (const CounterSource &source : sources) {
+		if (!keys.insert({source.list, source.id}).second) {
+			return Fail(
+				error,
+				"counter " + source.list + "[" + std::to_string(source.id) + "] is duplicated"
+			);
+		}
+		CounterList(source.list)->connect(BuildCounter(source));
+	}
+	g_counters_parity_report = "ok";
+	g_source_counters_active = true;
 	return true;
 }
 
@@ -355,6 +385,9 @@ bool LoadSourceActIntCounters(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateCounters(sources, error);
 	}
 	return ReplaceCounters(sources, error);
 }

@@ -1,9 +1,10 @@
-# Compiled UI resources still required by the native iScreen/ActInt widgets.
+# Compiled UI resources still required by the native iScreen widgets.
 #
 # This manifest is the single place that lists the remaining `.uib` files.
 # `ui_content_manifest` checks that every listed file exists and that every
-# `data/resource/**/*.uib` file is listed. The long-term migration removes the
-# entries one by one; see docs/scripting/spec/ui-uib-removal-plan.md.
+# `data/resource/**/*.uib` file is listed. The ActInt containers are gone; the
+# two iScreen containers remain until their widgets are fully layout-driven.
+# See docs/scripting/spec/ui-uib-removal-plan.md.
 version = 1
 
 [[resources]]
@@ -17,34 +18,6 @@ resolution = "800x600"
 id = "iscreen_ru"
 path = "resource/iscreen/oftr2.uib"
 kind = "iscreen"
-locale = "ru"
-resolution = "800x600"
-
-[[resources]]
-id = "actint_low_en"
-path = "resource/actint/aci_low.uib"
-kind = "actint"
-locale = "en"
-resolution = "640x480"
-
-[[resources]]
-id = "actint_low_ru"
-path = "resource/actint/aci_low2.uib"
-kind = "actint"
-locale = "ru"
-resolution = "640x480"
-
-[[resources]]
-id = "actint_hi_en"
-path = "resource/actint/aci_hi.uib"
-kind = "actint"
-locale = "en"
-resolution = "800x600"
-
-[[resources]]
-id = "actint_hi_ru"
-path = "resource/actint/aci_hi2.uib"
-kind = "actint"
 locale = "ru"
 resolution = "800x600"
 

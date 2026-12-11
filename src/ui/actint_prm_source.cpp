@@ -5,6 +5,7 @@
 #include "global.h"
 
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -250,6 +251,37 @@ void ApplyMech(invMatrix *matrix, const ParameterRecord &record) {
 	}
 }
 
+bool ApplyParameters(
+	const std::vector<ParameterRecord> &items,
+	const std::vector<ParameterRecord> &mechs,
+	std::string *error
+) {
+	if (aScrDisp == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	for (const ParameterRecord &record : items) {
+		invItem *item = aScrDisp->get_iitem(record.key);
+		if (item == nullptr) {
+			return Fail(
+				error, "source item " + std::to_string(record.key) + " does not exist in ActInt"
+			);
+		}
+		ApplyItem(item, record);
+	}
+	for (const ParameterRecord &record : mechs) {
+		invMatrix *matrix = aScrDisp->get_imatrix(record.key);
+		if (matrix == nullptr) {
+			return Fail(
+				error, "source matrix " + std::to_string(record.key) + " does not exist in ActInt"
+			);
+		}
+		ApplyMech(matrix, record);
+	}
+	g_prm_parity_report = "ok";
+	g_source_prm_active = true;
+	return true;
+}
+
 bool ReplaceParameters(
 	const std::vector<ParameterRecord> &items,
 	const std::vector<ParameterRecord> &mechs,
@@ -376,6 +408,9 @@ bool LoadSourceActIntParameters(std::string *error) {
 			document.as_table(std::nothrow), "mechs", "type", IM_NUM_PARAMS, &mechs, error
 		)) {
 		return false;
+	}
+	if (ActIntSourceOnlyMode()) {
+		return ApplyParameters(items, mechs, error);
 	}
 	return ReplaceParameters(items, mechs, error);
 }

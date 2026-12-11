@@ -5,6 +5,7 @@
 #include "global.h"
 
 #include "actint/actint.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -287,6 +288,18 @@ bool FindCompiledMenu(int id, aciBitmapMenu **menu, std::string *error) {
 	return true;
 }
 
+bool CreateMenus(const std::vector<BitmapMenuSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->b_menuList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	for (const BitmapMenuSource &source : sources) {
+		aScrDisp->b_menuList->connect(BuildMenu(source));
+	}
+	g_bitmap_menus_parity_report = "ok";
+	g_source_bitmap_menus_active = true;
+	return true;
+}
+
 bool ReplaceMenus(const std::vector<BitmapMenuSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->b_menuList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -372,6 +385,9 @@ bool LoadSourceActIntBitmapMenus(bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateMenus(sources, error);
 	}
 	return ReplaceMenus(sources, error);
 }

@@ -7,6 +7,7 @@
 #include "actint/a_consts.h"
 #include "actint/actint.h"
 #include "settings/text_encoding.h"
+#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
@@ -629,6 +630,22 @@ bool FindCompiledLocation(int id, aciLocationInfo **location, std::string *error
 	return true;
 }
 
+bool CreateLocations(const std::vector<LocationSource> &sources, std::string *error) {
+	if (aScrDisp == nullptr || aScrDisp->locationList == nullptr) {
+		return Fail(error, "ActInt dispatcher is not initialized");
+	}
+	std::set<int> ids;
+	for (const LocationSource &source : sources) {
+		if (!ids.insert(source.id).second) {
+			return Fail(error, "location id is duplicated: " + std::to_string(source.id));
+		}
+		aScrDisp->locationList->connect(BuildLocation(source));
+	}
+	g_locations_parity_report = "ok";
+	g_source_locations_active = true;
+	return true;
+}
+
 bool ReplaceLocations(const std::vector<LocationSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->locationList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -710,6 +727,9 @@ bool LoadSourceActIntLocations(bool russian, bool low_res, std::string *error) {
 			return false;
 		}
 		sources.push_back(std::move(source));
+	}
+	if (ActIntSourceOnlyMode()) {
+		return CreateLocations(sources, error);
 	}
 	return ReplaceLocations(sources, error);
 }

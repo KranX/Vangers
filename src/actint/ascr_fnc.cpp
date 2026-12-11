@@ -33,6 +33,7 @@
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_panel_source.h"
 #include "../ui/actint_prm_source.h"
+#include "../ui/actint_source_mode.h"
 #include "../ui/actint_surface_source.h"
 #include "../ui/actint_world_source.h"
 #include "../ui/ml_source.h"
@@ -306,8 +307,6 @@ void mem_rectangle(
 	int mode,
 	void *buf
 );
-void LoadNativeActInt(const char *fname, const char *bname = NULL);
-
 void aciChangeWorld(int w_id);
 void aciInitWorldIDs(void);
 void aciPrepareWorldsMenu(void);
@@ -644,113 +643,159 @@ void aInit(void) {
 	}
 
 	const bool russian = lang() == RUSSIAN;
-	const std::string actint_id = actintLowResFlag ? (russian ? "actint_low_ru" : "actint_low_en")
-												   : (russian ? "actint_hi_ru" : "actint_hi_en");
-	const std::string actint_fallback =
-		actintLowResFlag
-			? (russian ? "resource/actint/aci_low2.uib" : "resource/actint/aci_low.uib")
-			: (russian ? "resource/actint/aci_hi2.uib" : "resource/actint/aci_hi.uib");
-	LoadNativeActInt(vangers::ui::UiContentPath(actint_id, actint_fallback).c_str());
+	// The ActInt graph is built from the generated scripts/data TOML files; the
+	// compiled .uib resources are no longer loaded by the game.
+	const bool source_only = true;
+	vangers::ui::SetActIntSourceOnlyMode(true);
+	aScrDisp = new actIntDispatcher;
+	aciML_D = new aciML_Dispatcher;
+
+	const auto report_source =
+		[](const char *name, bool ok, const std::string &error, const std::string &parity) {
+			if (!ok) {
+				std::cerr << "source ActInt " << name << " disabled: " << error << '\n';
+			} else if (parity != "ok") {
+				std::cerr << "source ActInt " << name << " parity mismatch: " << parity << '\n';
+			}
+		};
+
+	// The source graph needs the prototypes and cell grids before the parameter
+	// slots can be allocated and the item menus can be linked.
+	if (source_only) {
+		std::string matrix_error;
+		const bool matrix_ok =
+			vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
+		report_source(
+			"matrices",
+			matrix_ok,
+			matrix_error,
+			matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
+		);
+		std::string item_error;
+		const bool item_ok =
+			vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
+		report_source(
+			"items",
+			item_ok,
+			item_error,
+			item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
+		);
+	}
+
 	std::string prm_error;
-	if (!vangers::ui::LoadSourceActIntParameters(&prm_error)) {
-		// The compiled item/mech tables stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt parameters disabled: " << prm_error << '\n';
-	} else if (vangers::ui::SourceActIntParametersParityReport() != "ok") {
-		std::cerr << "source ActInt parameters parity mismatch: "
-				  << vangers::ui::SourceActIntParametersParityReport() << '\n';
-	}
+	const bool prm_ok = vangers::ui::LoadSourceActIntParameters(&prm_error);
+	report_source(
+		"parameters",
+		prm_ok,
+		prm_error,
+		prm_ok ? vangers::ui::SourceActIntParametersParityReport() : std::string()
+	);
 	std::string menu_error;
-	if (!vangers::ui::LoadSourceActIntMenus(russian, actintLowResFlag != 0, &menu_error)) {
-		// The compiled menu contents stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt menus disabled: " << menu_error << '\n';
-	} else if (vangers::ui::SourceActIntMenusParityReport() != "ok") {
-		std::cerr << "source ActInt menus parity mismatch: "
-				  << vangers::ui::SourceActIntMenusParityReport() << '\n';
-	}
+	const bool menu_ok =
+		vangers::ui::LoadSourceActIntMenus(russian, actintLowResFlag != 0, &menu_error);
+	report_source(
+		"menus",
+		menu_ok,
+		menu_error,
+		menu_ok ? vangers::ui::SourceActIntMenusParityReport() : std::string()
+	);
 	std::string bitmap_menu_error;
-	if (!vangers::ui::LoadSourceActIntBitmapMenus(actintLowResFlag != 0, &bitmap_menu_error)) {
-		// The compiled bitmap menu contents stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt bitmap menus disabled: " << bitmap_menu_error << '\n';
-	} else if (vangers::ui::SourceActIntBitmapMenusParityReport() != "ok") {
-		std::cerr << "source ActInt bitmap menus parity mismatch: "
-				  << vangers::ui::SourceActIntBitmapMenusParityReport() << '\n';
-	}
+	const bool bitmap_menu_ok =
+		vangers::ui::LoadSourceActIntBitmapMenus(actintLowResFlag != 0, &bitmap_menu_error);
+	report_source(
+		"bitmap menus",
+		bitmap_menu_ok,
+		bitmap_menu_error,
+		bitmap_menu_ok ? vangers::ui::SourceActIntBitmapMenusParityReport() : std::string()
+	);
 	std::string location_error;
-	if (!vangers::ui::LoadSourceActIntLocations(russian, actintLowResFlag != 0, &location_error)) {
-		// The compiled location contents stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt locations disabled: " << location_error << '\n';
-	} else if (vangers::ui::SourceActIntLocationsParityReport() != "ok") {
-		std::cerr << "source ActInt locations parity mismatch: "
-				  << vangers::ui::SourceActIntLocationsParityReport() << '\n';
-	}
+	const bool location_ok =
+		vangers::ui::LoadSourceActIntLocations(russian, actintLowResFlag != 0, &location_error);
+	report_source(
+		"locations",
+		location_ok,
+		location_error,
+		location_ok ? vangers::ui::SourceActIntLocationsParityReport() : std::string()
+	);
 	std::string indicator_error;
-	if (!vangers::ui::LoadSourceActIntIndicators(
-			russian, actintLowResFlag != 0, &indicator_error
-		)) {
-		// The compiled indicator fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt indicators disabled: " << indicator_error << '\n';
-	} else if (vangers::ui::SourceActIntIndicatorsParityReport() != "ok") {
-		std::cerr << "source ActInt indicators parity mismatch: "
-				  << vangers::ui::SourceActIntIndicatorsParityReport() << '\n';
-	}
+	const bool indicator_ok =
+		vangers::ui::LoadSourceActIntIndicators(russian, actintLowResFlag != 0, &indicator_error);
+	report_source(
+		"indicators",
+		indicator_ok,
+		indicator_error,
+		indicator_ok ? vangers::ui::SourceActIntIndicatorsParityReport() : std::string()
+	);
 	std::string counter_error;
-	if (!vangers::ui::LoadSourceActIntCounters(russian, actintLowResFlag != 0, &counter_error)) {
-		// The compiled counter fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt counters disabled: " << counter_error << '\n';
-	} else if (vangers::ui::SourceActIntCountersParityReport() != "ok") {
-		std::cerr << "source ActInt counters parity mismatch: "
-				  << vangers::ui::SourceActIntCountersParityReport() << '\n';
-	}
+	const bool counter_ok =
+		vangers::ui::LoadSourceActIntCounters(russian, actintLowResFlag != 0, &counter_error);
+	report_source(
+		"counters",
+		counter_ok,
+		counter_error,
+		counter_ok ? vangers::ui::SourceActIntCountersParityReport() : std::string()
+	);
 	std::string button_error;
-	if (!vangers::ui::LoadSourceActIntButtons(russian, actintLowResFlag != 0, &button_error)) {
-		// The compiled button fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt buttons disabled: " << button_error << '\n';
-	} else if (vangers::ui::SourceActIntButtonsParityReport() != "ok") {
-		std::cerr << "source ActInt buttons parity mismatch: "
-				  << vangers::ui::SourceActIntButtonsParityReport() << '\n';
-	}
+	const bool button_ok =
+		vangers::ui::LoadSourceActIntButtons(russian, actintLowResFlag != 0, &button_error);
+	report_source(
+		"buttons",
+		button_ok,
+		button_error,
+		button_ok ? vangers::ui::SourceActIntButtonsParityReport() : std::string()
+	);
 	std::string panel_error;
-	if (!vangers::ui::LoadSourceActIntPanels(russian, actintLowResFlag != 0, &panel_error)) {
-		// The compiled panel fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt panels disabled: " << panel_error << '\n';
-	} else if (vangers::ui::SourceActIntPanelsParityReport() != "ok") {
-		std::cerr << "source ActInt panels parity mismatch: "
-				  << vangers::ui::SourceActIntPanelsParityReport() << '\n';
+	const bool panel_ok =
+		vangers::ui::LoadSourceActIntPanels(russian, actintLowResFlag != 0, &panel_error);
+	report_source(
+		"panels",
+		panel_ok,
+		panel_error,
+		panel_ok ? vangers::ui::SourceActIntPanelsParityReport() : std::string()
+	);
+
+	if (!source_only) {
+		std::string matrix_error;
+		const bool matrix_ok =
+			vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
+		report_source(
+			"matrices",
+			matrix_ok,
+			matrix_error,
+			matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
+		);
+		std::string item_error;
+		const bool item_ok =
+			vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
+		report_source(
+			"items",
+			item_ok,
+			item_error,
+			item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
+		);
 	}
-	std::string matrix_error;
-	if (!vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error)) {
-		// The compiled matrix fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt matrices disabled: " << matrix_error << '\n';
-	} else if (vangers::ui::SourceActIntMatricesParityReport() != "ok") {
-		std::cerr << "source ActInt matrices parity mismatch: "
-				  << vangers::ui::SourceActIntMatricesParityReport() << '\n';
-	}
-	std::string item_error;
-	if (!vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error)) {
-		// The compiled item prototypes stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt items disabled: " << item_error << '\n';
-	} else if (vangers::ui::SourceActIntItemsParityReport() != "ok") {
-		std::cerr << "source ActInt items parity mismatch: "
-				  << vangers::ui::SourceActIntItemsParityReport() << '\n';
-	}
+
 	std::string world_error;
-	if (!vangers::ui::LoadSourceActIntWorld(russian, actintLowResFlag != 0, &world_error)) {
-		// The compiled world data stays active as the fallback until Phase 5.
-		std::cerr << "source ActInt world disabled: " << world_error << '\n';
-	} else if (vangers::ui::SourceActIntWorldParityReport() != "ok") {
-		std::cerr << "source ActInt world parity mismatch: "
-				  << vangers::ui::SourceActIntWorldParityReport() << '\n';
-	}
+	const bool world_ok =
+		vangers::ui::LoadSourceActIntWorld(russian, actintLowResFlag != 0, &world_error);
+	report_source(
+		"world",
+		world_ok,
+		world_error,
+		world_ok ? vangers::ui::SourceActIntWorldParityReport() : std::string()
+	);
 	std::string surface_error;
-	if (!vangers::ui::LoadSourceActIntSurfaces(russian, actintLowResFlag != 0, &surface_error)) {
-		// The compiled surface fields stay active as the fallback until Phase 5.
-		std::cerr << "source ActInt surfaces disabled: " << surface_error << '\n';
-	} else if (vangers::ui::SourceActIntSurfacesParityReport() != "ok") {
-		std::cerr << "source ActInt surfaces parity mismatch: "
-				  << vangers::ui::SourceActIntSurfacesParityReport() << '\n';
-	}
+	const bool surface_ok =
+		vangers::ui::LoadSourceActIntSurfaces(russian, actintLowResFlag != 0, &surface_error);
+	report_source(
+		"surfaces",
+		surface_ok,
+		surface_error,
+		surface_ok ? vangers::ui::SourceActIntSurfacesParityReport() : std::string()
+	);
 	std::string ml_error;
-	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {
+	const bool ml_ok = vangers::ui::LoadSourceMlDatasets(&ml_error);
+	if (!ml_ok) {
 		// The compiled datasets stay active as the fallback until Phase 5.
 		std::cerr << "source ML datasets disabled: " << ml_error << '\n';
 	} else if (vangers::ui::SourceMlParityReport() != "ok") {

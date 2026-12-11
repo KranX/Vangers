@@ -186,7 +186,8 @@ the original native button/indicator IDs (`B_MODE`, `B_INF0`, the two pickup
 buttons and the four inventory indicators) to `tutorial.*` keys;
 `uvsLiveActIntPrompt` resolves the key through the live renderer, and
 `init_prompt` converts the UTF-8 text to CP866 before handing it to the native
-prompt objects. The compiled `.uib` strings remain the scripting-off fallback.
+prompt objects. With scripting off the prompt falls back to the same text built
+from the source ActInt data.
 
 The shop ActInt overlay is `scripts/ui/layouts/shop_actint.lua` plus
 `scripts/ui/screens/shop_actint.lua`. It owns the owned-item matrix, the
@@ -470,6 +471,10 @@ native page drawing.
   compares and swaps the static fields in place before ActInt init; resolved
   object pointers, loaded shutter pixels and map data stay runtime state. The
   `ui_hud` dump reports `location_source=source` and `location_parity=ok`.
+- The game now uses these generated ActInt files exclusively: `aInit` allocates
+  `actIntDispatcher`/`aciML_Dispatcher` and calls the source loaders, the four
+  ActInt `.uib` containers are removed, and `native_actint_loader.cpp` is
+  compiled only into the dev-only `vangers_ui_content_ir` importer.
 - `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` — generated static
   `invMatrix` fields and cell grids for the game (`matrix`) and iScreen
   (`imatrix`) prototypes; produced by `vangers_ui_content_ir --emit-lua
