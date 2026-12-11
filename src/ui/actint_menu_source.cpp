@@ -105,6 +105,9 @@ struct MenuItemSource {
 	int flags = 0;
 	int submenu_id = -1;
 	std::vector<int> keys;
+	bool has_event = false;
+	ActIntAction event_action = ActIntAction::none;
+	int event_data = 0;
 };
 
 struct MenuSource {
@@ -122,11 +125,14 @@ struct MenuSource {
 	int bcol = -1;
 	int anchor = 0;
 	int trigger_code = -1;
+	int owner_item = -1;
 	std::string bml;
 	std::string ibs;
 	std::vector<int> keys;
 	std::vector<int> up_keys;
 	std::vector<int> down_keys;
+	bool has_up_menu_item = false;
+	MenuItemSource up_menu_item;
 	std::vector<MenuItemSource> items;
 };
 
@@ -144,7 +150,7 @@ bool BuildItemSource(
 	const auto submenu_id = GetInteger(record, "submenu_id");
 	const auto keys = GetIntegerArray(record, "keys");
 	if (!name || !function || !font || !space || !flags || !submenu_id || !keys) {
-		return Fail(error, "HUD menu item " + std::to_string(index) + " is missing a field");
+		return Fail(error, "menu item " + std::to_string(index) + " is missing a field");
 	}
 	item->name = *name;
 	item->function = *function;
@@ -153,6 +159,26 @@ bool BuildItemSource(
 	item->flags = *flags;
 	item->submenu_id = *submenu_id;
 	item->keys = *keys;
+
+	const TomlValue *event_action = Find(record, "event_action");
+	const TomlValue *event_data = Find(record, "event_data");
+	if (event_action != nullptr || event_data != nullptr) {
+		if (event_action == nullptr || !event_action->is_string() || event_data == nullptr ||
+			!event_data->is_integer()) {
+			return Fail(error, "menu item " + std::to_string(index) + " has a bad event");
+		}
+		const std::string action_name = event_action->as_string(std::nothrow);
+		ActIntAction action;
+		if (!ActIntActionFromName(action_name.c_str(), &action)) {
+			return Fail(
+				error,
+				"menu item " + std::to_string(index) + " has unknown event action " + action_name
+			);
+		}
+		item->has_event = true;
+		item->event_action = action;
+		item->event_data = static_cast<int>(event_data->as_integer(std::nothrow));
+	}
 	return true;
 }
 
@@ -182,10 +208,10 @@ bool BuildMenuSource(
 	if (!type || !x || !y || !size_x || !size_y || !visible_items || !item_y || !active_time ||
 		!cur_function || !flags || !vspace || !bcol || !anchor || !trigger_code || !keys ||
 		!up_keys || !down_keys) {
-		return Fail(error, "HUD menu " + std::to_string(index) + " is missing a field");
+		return Fail(error, "menu " + std::to_string(index) + " is missing a field");
 	}
-	if (*type != 1 && *type != 2 && *type != FMENU_TARGETS_MENU) {
-		return Fail(error, "HUD menu " + std::to_string(index) + " has an unexpected type");
+	if (*type <= 0) {
+		return Fail(error, "menu " + std::to_string(index) + " has an unexpected type");
 	}
 	menu->type = *type;
 	menu->x = *x;
@@ -204,6 +230,12 @@ bool BuildMenuSource(
 	menu->keys = *keys;
 	menu->up_keys = *up_keys;
 	menu->down_keys = *down_keys;
+	if (const auto owner = GetInteger(record, "owner_item")) {
+		menu->owner_item = *owner;
+	}
+	if (const auto item_id = GetInteger(record, "item_id")) {
+		menu->owner_item = *item_id;
+	}
 	if (const auto bml = GetString(record, "bml")) {
 		menu->bml = *bml;
 	}
@@ -211,23 +243,53 @@ bool BuildMenuSource(
 		menu->ibs = *ibs;
 	}
 
-	const auto *items = GetTableArray(record, "items");
-	if (items == nullptr || items->empty()) {
-		return Fail(error, "HUD menu " + std::to_string(*type) + " has no items");
-	}
-	menu->items.reserve(items->size());
-	for (std::size_t item_index = 0; item_index < items->size(); ++item_index) {
-		const TomlValue &entry = (*items)[item_index];
-		if (!entry.is_table()) {
-			return Fail(error, "HUD menu item is not a table");
+	if (const auto *up = GetTableArray(record, "up_menu_item")) {
+		if (up->size() != 1 || !(*up)[0].is_table()) {
+			return Fail(error, "menu " + std::to_string(index) + " has a bad up menu item");
 		}
-		MenuItemSource item;
-		if (!BuildItemSource(entry.as_table(std::nothrow), item_index, &item, error)) {
+		if (!BuildItemSource((*up)[0].as_table(std::nothrow), 0, &menu->up_menu_item, error)) {
 			return false;
 		}
-		menu->items.push_back(std::move(item));
+		menu->has_up_menu_item = true;
+	}
+
+	const auto *items = GetTableArray(record, "items");
+	if (items != nullptr) {
+		menu->items.reserve(items->size());
+		for (std::size_t item_index = 0; item_index < items->size(); ++item_index) {
+			const TomlValue &entry = (*items)[item_index];
+			if (!entry.is_table()) {
+				return Fail(error, "menu item is not a table");
+			}
+			MenuItemSource item;
+			if (!BuildItemSource(entry.as_table(std::nothrow), item_index, &item, error)) {
+				return false;
+			}
+			menu->items.push_back(std::move(item));
+		}
 	}
 	return true;
+}
+
+fncMenuItem *BuildMenuItem(const MenuItemSource &source) {
+	auto *item = new fncMenuItem;
+	item->fnc_code = source.function;
+	item->font = source.font;
+	item->space = source.space;
+	item->flags = source.flags;
+	item->submenuID = source.submenu_id;
+	const std::string name = vangers::settings::utf8_to_cp866(source.name);
+	item->init_name(name.c_str());
+	for (const int key : source.keys) {
+		item->add_key(key);
+	}
+	if (source.has_event) {
+		item->eventPtr = new actEvent;
+		item->eventPtr->action = source.event_action;
+		item->eventPtr->data = source.event_data;
+		item->eventPtr->ptr = nullptr;
+	}
+	return item;
 }
 
 fncMenu *BuildMenu(const MenuSource &source) {
@@ -263,20 +325,12 @@ fncMenu *BuildMenu(const MenuSource &source) {
 	for (const int key : source.down_keys) {
 		menu->down_key->add_key(key);
 	}
+	if (source.has_up_menu_item) {
+		menu->upMenuItem = BuildMenuItem(source.up_menu_item);
+	}
 
 	for (const MenuItemSource &item_source : source.items) {
-		auto *item = new fncMenuItem;
-		item->fnc_code = item_source.function;
-		item->font = item_source.font;
-		item->space = item_source.space;
-		item->flags = item_source.flags;
-		item->submenuID = item_source.submenu_id;
-		const std::string name = vangers::settings::utf8_to_cp866(item_source.name);
-		item->init_name(name.c_str());
-		for (const int key : item_source.keys) {
-			item->add_key(key);
-		}
-		menu->add_item(item);
+		menu->add_item(BuildMenuItem(item_source));
 	}
 	return menu;
 }
@@ -347,13 +401,36 @@ bool CompareItem(
 	std::string *report
 ) {
 	const std::string name = vangers::settings::utf8_to_cp866(source.name);
-	return CheckString(path + ".name", name, compiled->name, report) &&
-		   CheckInt(path + ".function", source.function, compiled->fnc_code, report) &&
-		   CheckInt(path + ".font", source.font, compiled->font, report) &&
-		   CheckInt(path + ".space", source.space, compiled->space, report) &&
-		   CheckInt(path + ".flags", source.flags, compiled->flags, report) &&
-		   CheckInt(path + ".submenu_id", source.submenu_id, compiled->submenuID, report) &&
-		   CheckKeys(path + ".keys", source.keys, compiled->scankey, report);
+	if (!CheckString(path + ".name", name, compiled->name, report) ||
+		!CheckInt(path + ".function", source.function, compiled->fnc_code, report) ||
+		!CheckInt(path + ".font", source.font, compiled->font, report) ||
+		!CheckInt(path + ".space", source.space, compiled->space, report) ||
+		!CheckInt(path + ".flags", source.flags, compiled->flags, report) ||
+		!CheckInt(path + ".submenu_id", source.submenu_id, compiled->submenuID, report) ||
+		!CheckKeys(path + ".keys", source.keys, compiled->scankey, report)) {
+		return false;
+	}
+	if (source.has_event) {
+		if (compiled->eventPtr == nullptr) {
+			*report = path + ": source has an event but compiled has none";
+			return false;
+		}
+		if (!CheckInt(
+				path + ".event_action",
+				static_cast<int>(source.event_action),
+				static_cast<int>(compiled->eventPtr->action),
+				report
+			) ||
+			!CheckInt(path + ".event_data", source.event_data, compiled->eventPtr->data, report)) {
+			return false;
+		}
+		return true;
+	}
+	if (compiled->eventPtr != nullptr) {
+		*report = path + ": compiled has an event but source has none";
+		return false;
+	}
+	return true;
 }
 
 bool CompareMenu(const MenuSource &source, const fncMenu *compiled, std::string *report) {
@@ -381,8 +458,23 @@ bool CompareMenu(const MenuSource &source, const fncMenu *compiled, std::string 
 		return false;
 	}
 	if (compiled->prefix != nullptr || compiled->postfix != nullptr ||
-		compiled->upMenuItem != nullptr) {
-		*report = path + ": unexpected prompt or up-menu data";
+		compiled->upMenu != nullptr || compiled->subMenu != nullptr ||
+		compiled->iScreenOwner != nullptr) {
+		*report = path + ": unexpected runtime menu data";
+		return false;
+	}
+	if (source.has_up_menu_item) {
+		if (compiled->upMenuItem == nullptr) {
+			*report = path + ": source has an up menu item but compiled has none";
+			return false;
+		}
+		if (!CompareItem(
+				path + ".up_menu_item", source.up_menu_item, compiled->upMenuItem, report
+			)) {
+			return false;
+		}
+	} else if (compiled->upMenuItem != nullptr) {
+		*report = path + ": compiled has an up menu item but source has none";
 		return false;
 	}
 	if (source.items.size() != static_cast<std::size_t>(compiled->items->Size)) {
@@ -447,14 +539,23 @@ void SwapMenu(fncMenu *menu, fncMenu *source) {
 	swap(menu->iScreenOwner, source->iScreenOwner);
 }
 
-bool FindCompiledMenu(int type, fncMenu **menu, std::string *error) {
+bool FindCompiledMenuInList(
+	iList *list,
+	int type,
+	bool item_menu,
+	fncMenu **menu,
+	std::string *error
+) {
 	fncMenu *found = nullptr;
 	int count = 0;
-	int remaining = aScrDisp->menuList->Size;
-	for (auto *candidate = static_cast<fncMenu *>(aScrDisp->menuList->first);
+	int remaining = list->Size;
+	for (auto *candidate = static_cast<fncMenu *>(list->first);
 		candidate != nullptr && remaining > 0;
 		candidate = static_cast<fncMenu *>(candidate->next), --remaining) {
-		if (candidate->type != type || (candidate->flags & FM_ITEM_MENU)) {
+		if (candidate->type != type) {
+			continue;
+		}
+		if (((candidate->flags & FM_ITEM_MENU) != 0) != item_menu) {
 			continue;
 		}
 		found = candidate;
@@ -463,36 +564,190 @@ bool FindCompiledMenu(int type, fncMenu **menu, std::string *error) {
 	if (count != 1) {
 		return Fail(
 			error,
-			"compiled HUD menu " + std::to_string(type) + " count is " + std::to_string(count)
+			std::string("compiled menu ") + std::to_string(type) + " count is " +
+				std::to_string(count)
 		);
 	}
 	*menu = found;
 	return true;
 }
 
-bool ReplaceMenus(const std::vector<MenuSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->menuList == nullptr) {
+bool FindCompiledItemMenu(int item_id, bool iscreen, fncMenu **menu, std::string *error) {
+	iList *list = iscreen ? aScrDisp->i_itemList : aScrDisp->itemList;
+	invItem *found = nullptr;
+	int count = 0;
+	int remaining = list->Size;
+	for (auto *item = static_cast<invItem *>(list->first); item != nullptr && remaining > 0;
+		item = static_cast<invItem *>(item->next), --remaining) {
+		if (item->ID != item_id) {
+			continue;
+		}
+		found = item;
+		++count;
+	}
+	if (count != 1) {
+		return Fail(
+			error,
+			std::string("compiled ") + (iscreen ? "iScreen" : "game") + " item " +
+				std::to_string(item_id) + " count is " + std::to_string(count)
+		);
+	}
+	if (found->menu == nullptr) {
+		return Fail(
+			error,
+			std::string("compiled ") + (iscreen ? "iScreen" : "game") + " item " +
+				std::to_string(item_id) + " has no menu"
+		);
+	}
+	*menu = static_cast<fncMenu *>(found->menu);
+	return true;
+}
+
+int CountItemMenus(iList *list) {
+	int count = 0;
+	int remaining = list->Size;
+	for (auto *item = static_cast<invItem *>(list->first); item != nullptr && remaining > 0;
+		item = static_cast<invItem *>(item->next), --remaining) {
+		if (item->menu != nullptr) {
+			++count;
+		}
+	}
+	return count;
+}
+
+bool CheckMenuCoverage(
+	iList *list,
+	std::size_t source_count,
+	const char *list_name,
+	std::string *error
+) {
+	if (list->Size == static_cast<int>(source_count)) {
+		return true;
+	}
+	return Fail(
+		error,
+		std::string(list_name) + ": source " + std::to_string(source_count) + " != compiled " +
+			std::to_string(list->Size)
+	);
+}
+
+bool CheckMenuCount(
+	std::size_t source_count,
+	int compiled_count,
+	const char *list_name,
+	std::string *error
+) {
+	if (compiled_count == static_cast<int>(source_count)) {
+		return true;
+	}
+	return Fail(
+		error,
+		std::string(list_name) + ": source " + std::to_string(source_count) + " != compiled " +
+			std::to_string(compiled_count)
+	);
+}
+
+bool ReplaceMenus(
+	const std::vector<MenuSource> &game_sources,
+	const std::vector<MenuSource> &iscreen_sources,
+	const std::vector<MenuSource> &iscreen_item_sources,
+	std::string *error
+) {
+	if (aScrDisp == nullptr || aScrDisp->menuList == nullptr || aScrDisp->i_menuList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
-	std::vector<std::unique_ptr<fncMenu>> built;
-	built.reserve(sources.size());
+	std::vector<const MenuSource *> sources;
 	std::vector<fncMenu *> targets;
-	targets.reserve(sources.size());
-	for (const MenuSource &source : sources) {
+	sources.reserve(game_sources.size() + iscreen_sources.size() + iscreen_item_sources.size());
+	targets.reserve(sources.capacity());
+	std::set<int> game_types;
+	std::set<int> iscreen_types;
+
+	for (const MenuSource &source : game_sources) {
+		if (!game_types.insert(source.type).second) {
+			return Fail(error, "game menu type is duplicated: " + std::to_string(source.type));
+		}
 		fncMenu *menu = nullptr;
-		if (!FindCompiledMenu(source.type, &menu, error)) {
+		if (!FindCompiledMenuInList(
+				aScrDisp->menuList, source.type, source.owner_item >= 0, &menu, error
+			)) {
 			return false;
 		}
-		if (menu->bml != nullptr || menu->ibs != nullptr) {
-			return Fail(error, "HUD menus must be replaced before ActInt init");
+		if (source.owner_item >= 0) {
+			invItem *owner = nullptr;
+			int remaining = aScrDisp->itemList->Size;
+			for (auto *item = static_cast<invItem *>(aScrDisp->itemList->first);
+				item != nullptr && remaining > 0;
+				item = static_cast<invItem *>(item->next), --remaining) {
+				if (item->ID == source.owner_item) {
+					owner = item;
+					break;
+				}
+			}
+			if (owner == nullptr || owner->menu != static_cast<iListElement *>(menu)) {
+				return Fail(
+					error,
+					"game item " + std::to_string(source.owner_item) + " does not own menu " +
+						std::to_string(source.type)
+				);
+			}
 		}
+		sources.push_back(&source);
 		targets.push_back(menu);
-		built.emplace_back(BuildMenu(source));
+	}
+
+	for (const MenuSource &source : iscreen_sources) {
+		if (!iscreen_types.insert(source.type).second) {
+			return Fail(error, "iScreen menu type is duplicated: " + std::to_string(source.type));
+		}
+		fncMenu *menu = nullptr;
+		if (!FindCompiledMenuInList(aScrDisp->i_menuList, source.type, false, &menu, error)) {
+			return false;
+		}
+		sources.push_back(&source);
+		targets.push_back(menu);
+	}
+
+	for (const MenuSource &source : iscreen_item_sources) {
+		fncMenu *menu = nullptr;
+		if (!FindCompiledItemMenu(source.owner_item, true, &menu, error)) {
+			return false;
+		}
+		if (menu->type != source.type) {
+			return Fail(
+				error,
+				"iScreen item " + std::to_string(source.owner_item) + " menu type " +
+					std::to_string(menu->type) + " != source " + std::to_string(source.type)
+			);
+		}
+		sources.push_back(&source);
+		targets.push_back(menu);
+	}
+
+	if (!CheckMenuCoverage(aScrDisp->menuList, game_sources.size(), "game menus", error) ||
+		!CheckMenuCoverage(aScrDisp->i_menuList, iscreen_sources.size(), "iScreen menus", error) ||
+		!CheckMenuCount(
+			iscreen_item_sources.size(),
+			CountItemMenus(aScrDisp->i_itemList),
+			"iScreen item menus",
+			error
+		)) {
+		return false;
+	}
+
+	std::vector<std::unique_ptr<fncMenu>> built;
+	built.reserve(sources.size());
+	for (const MenuSource *source : sources) {
+		fncMenu *menu = targets[built.size()];
+		if (menu->bml != nullptr || menu->ibs != nullptr) {
+			return Fail(error, "menus must be replaced before ActInt init");
+		}
+		built.emplace_back(BuildMenu(*source));
 	}
 
 	std::string parity = "ok";
 	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareMenu(sources[index], targets[index], &parity);
+		CompareMenu(*sources[index], targets[index], &parity);
 	}
 
 	for (std::size_t index = 0; index < sources.size(); ++index) {
@@ -511,7 +766,7 @@ bool LoadSourceActIntMenus(bool russian, bool low_res, std::string *error) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");
-	const std::string path = LayoutSourceRoot() + "/data/actint/hud_menus/" + variant + ".lua";
+	const std::string path = LayoutSourceRoot() + "/data/actint/menus/" + variant + ".lua";
 	std::string toml_text;
 	if (!ReadEmbeddedTomlSource(path, &toml_text, error)) {
 		return false;
@@ -519,38 +774,60 @@ bool LoadSourceActIntMenus(bool russian, bool low_res, std::string *error) {
 	auto parsed = toml::try_parse_str<toml::ordered_type_config>(toml_text);
 	if (parsed.is_err()) {
 		return Fail(
-			error, "cannot parse HUD menu source " + path + ": " + FormatErrors(parsed.unwrap_err())
+			error,
+			"cannot parse ActInt menu source " + path + ": " + FormatErrors(parsed.unwrap_err())
 		);
 	}
 	const TomlValue document = parsed.unwrap();
 	if (!document.is_table()) {
-		return Fail(error, "HUD menu source root is not a table: " + path);
+		return Fail(error, "ActInt menu source root is not a table: " + path);
 	}
-	const auto *records = GetTableArray(document.as_table(std::nothrow), "menus");
-	if (records == nullptr || records->size() != 3) {
-		return Fail(error, "HUD menu source must contain exactly three menus: " + path);
-	}
-	std::vector<MenuSource> sources;
-	sources.reserve(records->size());
-	std::set<int> types;
-	for (std::size_t index = 0; index < records->size(); ++index) {
-		const TomlValue &entry = (*records)[index];
-		if (!entry.is_table()) {
-			return Fail(error, "HUD menu entry is not a table: " + path);
+	const TomlTable &root = document.as_table(std::nothrow);
+	auto read_array = [&](std::string_view key, std::vector<MenuSource> *out) -> bool {
+		const auto *records = GetTableArray(root, key);
+		if (records == nullptr) {
+			return Fail(error, "ActInt menu source is missing " + std::string(key) + ": " + path);
 		}
-		MenuSource source;
-		if (!BuildMenuSource(entry.as_table(std::nothrow), index, &source, error)) {
-			return false;
+		out->reserve(records->size());
+		for (std::size_t index = 0; index < records->size(); ++index) {
+			const TomlValue &entry = (*records)[index];
+			if (!entry.is_table()) {
+				return Fail(
+					error, "ActInt menu entry is not a table in " + std::string(key) + ": " + path
+				);
+			}
+			MenuSource source;
+			if (!BuildMenuSource(entry.as_table(std::nothrow), index, &source, error)) {
+				return false;
+			}
+			out->push_back(std::move(source));
 		}
-		if (!types.insert(source.type).second) {
-			return Fail(error, "HUD menu type is duplicated: " + path);
+		return true;
+	};
+
+	std::vector<MenuSource> game_sources;
+	std::vector<MenuSource> iscreen_sources;
+	std::vector<MenuSource> iscreen_item_sources;
+	if (!read_array("game_menus", &game_sources) ||
+		!read_array("iscreen_menus", &iscreen_sources) ||
+		!read_array("iscreen_item_menus", &iscreen_item_sources)) {
+		return false;
+	}
+
+	std::set<int> game_types;
+	for (const MenuSource &source : game_sources) {
+		game_types.insert(source.type);
+	}
+	if (game_types.count(1) == 0 || game_types.count(2) == 0 ||
+		game_types.count(FMENU_TARGETS_MENU) == 0) {
+		return Fail(error, "ActInt menu source is missing a required menu type: " + path);
+	}
+	for (const MenuSource &source : iscreen_item_sources) {
+		if (source.owner_item < 0) {
+			return Fail(error, "ActInt iScreen item menu is missing item_id: " + path);
 		}
-		sources.push_back(std::move(source));
 	}
-	if (types.count(1) == 0 || types.count(2) == 0 || types.count(FMENU_TARGETS_MENU) == 0) {
-		return Fail(error, "HUD menu source is missing a required menu type: " + path);
-	}
-	return ReplaceMenus(sources, error);
+	return ReplaceMenus(game_sources, iscreen_sources, iscreen_item_sources, error);
 }
 
 bool SourceActIntMenusActive() {

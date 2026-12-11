@@ -80,7 +80,7 @@ Remaining native-only screens:
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the bitmap/item/main menu data and the iScreen location/menu tables.
+  the bitmap menus and the iScreen location tables.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -89,16 +89,17 @@ Remaining native-only screens:
   startup. `ui_hud` records `prm_source=source` and `prm_parity=ok`; the
   compiled `.uib` tables stay as the fallback until Phase 5. The remaining
   ActInt data work is the map tables and the object graph itself.
-- The three surface HUD `fncMenu` definitions (types 1, 2 and 10) are source-first:
-  `scripts/data/actint/hud_menus/{low,high}_{en,ru}.lua` is generated from the
-  pinned `main_l.inc`/`main_h.inc` sources with
-  `vangers_ui_content_ir --emit-lua menus <source.scr> <output.lua>`;
-  `vangers::ui::LoadSourceActIntMenus` builds the native `fncMenu` graph,
-  compares it with the compiled menus and swaps the contents in place before the
-  layout pass, so every existing pointer stays valid. `ui_hud` records
-  `menu_source=source` and `menu_parity=ok`; the compiled menu blocks stay as the
-  fallback until Phase 5. The remaining HUD work is the `invItem`/`invMatrix`/
-  InfoPanel object graph.
+- The ActInt `fncMenu` graph is source-first: the generated
+  `scripts/data/actint/menus/{low,high}_{en,ru}.lua` covers all game `menuList`
+  entries (the three surface menus and the Protractor, Mechanic Messiah, worlds
+  and Boot Sector item submenus with their up-menu items and events), the two
+  iScreen `i_menuList` menus (shop and quest/location) and the four menus
+  attached to iScreen item prototypes. `vangers::ui::LoadSourceActIntMenus`
+  builds the native `fncMenu` graph, compares it with the compiled menus and
+  swaps the contents in place before the layout pass, so every existing pointer
+  stays valid. `ui_hud` records `menu_source=source` and `menu_parity=ok`; the
+  compiled menu blocks stay as the fallback until Phase 5. Remaining menu work
+  is the bitmap menus.
 - The four HUD indicators (`IND_LOAD`, `IND_SPIRAL`, `IND_DVC`, `IND_NRG`) are
   source-first: `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` is
   generated from the pinned `main_l.inc`/`main_h.inc` sources with

@@ -5,12 +5,14 @@
 
 namespace vangers::ui {
 
-// Rebuilds the three surface HUD function menus (types 1, 2 and 10) from the
-// generated source data in scripts/data/actint/hud_menus/<variant>.lua. The
-// native menus created by the compiled .uib loader are used as the fallback
-// and as the parity oracle: their content is compared field by field and then
-// swapped in place so every existing pointer keeps pointing at the same menu.
-// On a parse or validation failure the compiled menus stay untouched.
+// Rebuilds the ActInt function menus from the generated source data in
+// scripts/data/actint/menus/<variant>.lua: the game menuList entries (including
+// the item/teleport submenus), the iScreen i_menuList entries and the menus
+// attached to iScreen item prototypes. The native menus created by the compiled
+// .uib loader are used as the fallback and as the parity oracle: their content is
+// compared field by field and then swapped in place so every existing pointer
+// keeps pointing at the same menu. On a parse or validation failure the compiled
+// menus stay untouched.
 bool LoadSourceActIntMenus(bool russian, bool low_res, std::string *error);
 
 // True after the source-built menus replaced the compiled menu contents.

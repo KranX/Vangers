@@ -12,8 +12,8 @@
 //   vangers_ui_content_ir --emit-lua ml actint/aci_ml.scr out/aci_ml.lua
 //   vangers_ui_content_ir --emit-toml prm actint/aci_low.scr out/parameters.toml
 //   vangers_ui_content_ir --emit-lua prm actint/aci_low.scr out/parameters.lua
-//   vangers_ui_content_ir --emit-toml menus actint/aci_low.scr out/hud_menus.toml
-//   vangers_ui_content_ir --emit-lua menus actint/aci_low.scr out/hud_menus.lua
+//   vangers_ui_content_ir --emit-toml menus actint/aci_low.scr out/menus.toml
+//   vangers_ui_content_ir --emit-lua menus actint/aci_low.scr out/menus.lua
 //   vangers_ui_content_ir --emit-toml indicators actint/aci_low.scr out/indicators.toml
 //   vangers_ui_content_ir --emit-lua indicators actint/aci_low.scr out/indicators.lua
 //   vangers_ui_content_ir --emit-toml counters actint/aci_low.scr out/counters.toml
@@ -897,10 +897,6 @@ bool emit_prm_lua(const char *source, const char *output) {
 	return file.good();
 }
 
-bool is_hud_menu(const fncMenu *menu) {
-	return menu->type == 1 || menu->type == 2 || menu->type == FMENU_TARGETS_MENU;
-}
-
 void write_menu_keys(std::ostringstream &out, const char *key, const aKeyObj *keys) {
 	out << key << " = ";
 	const std::vector<int> codes = collect_key_codes(keys);
@@ -908,56 +904,121 @@ void write_menu_keys(std::ostringstream &out, const char *key, const aKeyObj *ke
 	out << "\n";
 }
 
+void write_menu_item_fields(std::ostringstream &out, const fncMenuItem *item) {
+	out << "name = " << json_string(item->name) << "\n";
+	out << "function = " << item->fnc_code << "\n";
+	out << "font = " << item->font << "\n";
+	out << "space = " << item->space << "\n";
+	out << "flags = " << item->flags << "\n";
+	out << "submenu_id = " << item->submenuID << "\n";
+	write_menu_keys(out, "keys", item->scankey);
+	if (item->eventPtr != nullptr) {
+		const char *action = ActIntActionName(item->eventPtr->action);
+		out << "event_action = " << json_string(action != nullptr ? action : "") << "\n";
+		out << "event_data = " << item->eventPtr->data << "\n";
+	}
+}
+
+void write_menu_body(
+	std::ostringstream &out,
+	const char *list,
+	int index,
+	const fncMenu *menu,
+	const char *owner_key,
+	int owner_id
+) {
+	out << "\n[[" << list << "]]\n";
+	out << "index = " << index << "\n";
+	if (owner_key != nullptr) {
+		out << owner_key << " = " << owner_id << "\n";
+	}
+	out << "type = " << menu->type << "\n";
+	out << "x = " << menu->PosX << "\n";
+	out << "y = " << menu->PosY << "\n";
+	out << "size_x = " << menu->SizeX << "\n";
+	out << "size_y = " << menu->SizeY << "\n";
+	out << "visible_items = " << menu->VItems << "\n";
+	out << "item_y = " << menu->itemY << "\n";
+	out << "active_time = " << menu->activeCount << "\n";
+	out << "cur_function = " << menu->curFunction << "\n";
+	out << "flags = " << menu->flags << "\n";
+	out << "vspace = " << menu->vSpace << "\n";
+	out << "bcol = " << menu->bCol << "\n";
+	out << "anchor = " << menu->anchor << "\n";
+	out << "trigger_code = " << menu->trigger_code << "\n";
+	if (menu->bml_name != nullptr) {
+		out << "bml = " << json_string(menu->bml_name) << "\n";
+	}
+	if (menu->ibs_name != nullptr) {
+		out << "ibs = " << json_string(menu->ibs_name) << "\n";
+	}
+	write_menu_keys(out, "keys", menu->scankey);
+	write_menu_keys(out, "up_keys", menu->up_key);
+	write_menu_keys(out, "down_keys", menu->down_key);
+
+	if (menu->upMenuItem != nullptr) {
+		out << "\n[[" << list << ".up_menu_item]]\n";
+		write_menu_item_fields(out, menu->upMenuItem);
+	}
+
+	int remaining_items = menu->items->Size;
+	for (auto *item = static_cast<fncMenuItem *>(menu->items->first);
+		item != nullptr && remaining_items > 0;
+		item = next_item(item), --remaining_items) {
+		out << "\n[[" << list << ".items]]\n";
+		write_menu_item_fields(out, item);
+	}
+}
+
+int find_menu_owner_item(const fncMenu *menu) {
+	int remaining = aScrDisp->itemList->Size;
+	for (auto *item = static_cast<invItem *>(aScrDisp->itemList->first);
+		item != nullptr && remaining > 0;
+		item = next_item(item), --remaining) {
+		if (item->menu == static_cast<const iListElement *>(menu)) {
+			return item->ID;
+		}
+	}
+	return -1;
+}
+
 void write_menus_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
-	out << "# Do not edit by hand; regenerate after changing the legacy HUD menu sources.\n";
-	out << "# Only the three surface HUD function menus (types 1, 2 and 10) are emitted.\n";
+	out << "# Do not edit by hand; regenerate after changing the legacy ActInt menu sources.\n";
+	out << "# Game menuList menus, iScreen i_menuList menus and the menus attached to\n";
+	out << "# iScreen item prototypes are emitted with their final pre-init fields.\n";
 
 	int remaining_menus = aScrDisp->menuList->Size;
+	int index = 0;
 	for (auto *menu = static_cast<fncMenu *>(aScrDisp->menuList->first);
 		menu != nullptr && remaining_menus > 0;
 		menu = next_item(menu), --remaining_menus) {
-		if (!is_hud_menu(menu)) {
+		const bool item_menu = (menu->flags & FM_ITEM_MENU) != 0;
+		const int owner = item_menu ? find_menu_owner_item(menu) : -1;
+		write_menu_body(out, "game_menus", index, menu, item_menu ? "owner_item" : nullptr, owner);
+		++index;
+	}
+
+	int remaining_iscreen_menus = aScrDisp->i_menuList->Size;
+	index = 0;
+	for (auto *menu = static_cast<fncMenu *>(aScrDisp->i_menuList->first);
+		menu != nullptr && remaining_iscreen_menus > 0;
+		menu = next_item(menu), --remaining_iscreen_menus) {
+		write_menu_body(out, "iscreen_menus", index, menu, nullptr, -1);
+		++index;
+	}
+
+	int remaining_items = aScrDisp->i_itemList->Size;
+	index = 0;
+	for (auto *item = static_cast<invItem *>(aScrDisp->i_itemList->first);
+		item != nullptr && remaining_items > 0;
+		item = next_item(item), --remaining_items) {
+		if (item->menu == nullptr) {
 			continue;
 		}
-		out << "\n[[menus]]\n";
-		out << "type = " << menu->type << "\n";
-		out << "x = " << menu->PosX << "\n";
-		out << "y = " << menu->PosY << "\n";
-		out << "size_x = " << menu->SizeX << "\n";
-		out << "size_y = " << menu->SizeY << "\n";
-		out << "visible_items = " << menu->VItems << "\n";
-		out << "item_y = " << menu->itemY << "\n";
-		out << "active_time = " << menu->activeCount << "\n";
-		out << "cur_function = " << menu->curFunction << "\n";
-		out << "flags = " << menu->flags << "\n";
-		out << "vspace = " << menu->vSpace << "\n";
-		out << "bcol = " << menu->bCol << "\n";
-		out << "anchor = " << menu->anchor << "\n";
-		out << "trigger_code = " << menu->trigger_code << "\n";
-		if (menu->bml_name != nullptr) {
-			out << "bml = " << json_string(menu->bml_name) << "\n";
-		}
-		if (menu->ibs_name != nullptr) {
-			out << "ibs = " << json_string(menu->ibs_name) << "\n";
-		}
-		write_menu_keys(out, "keys", menu->scankey);
-		write_menu_keys(out, "up_keys", menu->up_key);
-		write_menu_keys(out, "down_keys", menu->down_key);
-
-		int remaining_items = menu->items->Size;
-		for (auto *item = static_cast<fncMenuItem *>(menu->items->first);
-			item != nullptr && remaining_items > 0;
-			item = next_item(item), --remaining_items) {
-			out << "\n[[menus.items]]\n";
-			out << "name = " << json_string(item->name) << "\n";
-			out << "function = " << item->fnc_code << "\n";
-			out << "font = " << item->font << "\n";
-			out << "space = " << item->space << "\n";
-			out << "flags = " << item->flags << "\n";
-			out << "submenu_id = " << item->submenuID << "\n";
-			write_menu_keys(out, "keys", item->scankey);
-		}
+		auto *menu = static_cast<fncMenu *>(item->menu);
+		write_menu_body(out, "iscreen_item_menus", index, menu, "item_id", item->ID);
+		++index;
 	}
 }
 
@@ -997,7 +1058,7 @@ bool emit_menus_lua(const char *source, const char *output) {
 		return false;
 	}
 	file << "-- Generated by vangers_ui_content_ir --emit-lua menus from " << source << ".\n";
-	file << "-- Do not edit by hand; regenerate after changing the legacy HUD menu sources.\n";
+	file << "-- Do not edit by hand; regenerate after changing the legacy ActInt menu sources.\n";
 	file << "return [=[\n";
 	const std::string text = toml.str();
 	file.write(text.data(), static_cast<std::streamsize>(text.size()));

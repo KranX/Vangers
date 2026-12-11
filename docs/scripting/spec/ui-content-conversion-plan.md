@@ -213,13 +213,16 @@ oracle**, not a new runtime format.
   from `item_prm.inc`/`mech_prm.inc`; `LoadSourceActIntParameters` validates,
   compares and applies the fixed `pData` slots, and `ui_hud` reports
   `prm_source=source` plus `prm_parity=ok`.
-- Done: the three surface HUD `fncMenu` definitions (types 1, 2 and 10) are
-  source-first. `scripts/data/actint/hud_menus/{low,high}_{en,ru}.lua` is
-  generated from the pinned `main_l.inc`/`main_h.inc` sources with
-  `vangers_ui_content_ir --emit-lua menus`; `LoadSourceActIntMenus` builds the
-  native menu graph, compares it with the compiled menus and swaps the contents
-  in place before the layout pass. `ui_hud` reports `menu_source=source` plus
-  `menu_parity=ok`.
+- Done: the whole ActInt `fncMenu` graph is source-first.
+  `scripts/data/actint/menus/{low,high}_{en,ru}.lua` is generated from the
+  pinned `main_l.inc`/`main_h.inc`, `actint.inc` and `aci_iscr.inc` sources with
+  `vangers_ui_content_ir --emit-lua menus`; it covers the seven game `menuList`
+  entries (three surface menus and the Protractor, Mechanic Messiah, worlds and
+  Boot Sector item submenus with their up-menu items and events), the two iScreen
+  `i_menuList` menus (shop and quest/location) and the four menus attached to
+  iScreen item prototypes. `LoadSourceActIntMenus` builds the native menu graph,
+  compares it with the compiled menus and swaps the contents in place before the
+  layout pass. `ui_hud` reports `menu_source=source` plus `menu_parity=ok`.
 - Done: the four HUD indicators are source-first. The generated
   `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` static fields are
   compared and swapped in place before ActInt init; values/colors/value pointers
