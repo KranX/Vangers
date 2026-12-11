@@ -1744,5 +1744,14 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 				-Name identification
 		)
 		SET_TESTS_PROPERTIES(ui_identification_page PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
+			NAME ui_server_pages
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_server_pages.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-server-pages-test"
+		)
+		SET_TESTS_PROPERTIES(ui_server_pages PROPERTIES TIMEOUT 300 RESOURCE_LOCK ui_bin)
 	ENDIF()
 ENDIF()
