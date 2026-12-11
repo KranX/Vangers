@@ -80,7 +80,7 @@ Remaining native-only screens:
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the bitmap menus and the iScreen location tables.
+  the iScreen location tables.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -98,8 +98,14 @@ Remaining native-only screens:
   builds the native `fncMenu` graph, compares it with the compiled menus and
   swaps the contents in place before the layout pass, so every existing pointer
   stays valid. `ui_hud` records `menu_source=source` and `menu_parity=ok`; the
-  compiled menu blocks stay as the fallback until Phase 5. Remaining menu work
-  is the bitmap menus.
+  compiled menu blocks stay as the fallback until Phase 5.
+- The camera bitmap menus are source-first: the generated
+  `scripts/data/actint/bitmaps/{low,high}.lua` static `aciBitmapMenu` and
+  `aciBitmapMenuItem` fields are compared and swapped in place before ActInt
+  init; BML size/state data, loaded pixels, camera option states and the
+  submenu owner stay runtime state. `ui_hud` records `bitmap_source=source` and
+  `bitmap_parity=ok`; the compiled bitmap menu blocks stay as the fallback until
+  Phase 5. The remaining ActInt data work is the iScreen location tables.
 - The four HUD indicators (`IND_LOAD`, `IND_SPIRAL`, `IND_DVC`, `IND_NRG`) are
   source-first: `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` is
   generated from the pinned `main_l.inc`/`main_h.inc` sources with

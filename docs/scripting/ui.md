@@ -406,6 +406,16 @@ native page drawing.
   it field by field with the compiled menus and swaps the contents in place
   before `actIntDispatcher::init` runs the layout pass; the `ui_hud` dump reports
   `menu_source=source` and `menu_parity=ok`.
+- `scripts/data/actint/bitmaps/{low,high}.lua` — generated static fields of the
+  camera `aciBitmapMenu` (id, size, active time, flags) and its three
+  `aciBitmapMenuItem` entries (id, source position, BML file name); produced by
+  `vangers_ui_content_ir --emit-lua bitmaps` from the pinned
+  `main_l.inc`/`main_h.inc` sources. `scripts/tests/133_ui_actint_bitmap_menus.lua`
+  pins both variants. `vangers::ui::LoadSourceActIntBitmapMenus`
+  (`src/ui/actint_bitmap_source.cpp`) compares and swaps the static fields in
+  place before ActInt init; BML size/state data, loaded pixels, camera option
+  states and the submenu owner stay runtime state. The `ui_hud` dump reports
+  `bitmap_source=source` and `bitmap_parity=ok`.
 - `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` — generated static
   `aIndData` fields for the four HUD indicators (LOAD, SPIRAL, DVC, NRG);
   produced by `vangers_ui_content_ir --emit-lua indicators` from the pinned

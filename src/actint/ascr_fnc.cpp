@@ -23,6 +23,7 @@
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
 #include "../ui/acs_source_screens.h"
+#include "../ui/actint_bitmap_source.h"
 #include "../ui/actint_button_source.h"
 #include "../ui/actint_counter_source.h"
 #include "../ui/actint_indicator_source.h"
@@ -664,6 +665,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntMenusParityReport() != "ok") {
 		std::cerr << "source ActInt menus parity mismatch: "
 				  << vangers::ui::SourceActIntMenusParityReport() << '\n';
+	}
+	std::string bitmap_menu_error;
+	if (!vangers::ui::LoadSourceActIntBitmapMenus(actintLowResFlag != 0, &bitmap_menu_error)) {
+		// The compiled bitmap menu contents stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt bitmap menus disabled: " << bitmap_menu_error << '\n';
+	} else if (vangers::ui::SourceActIntBitmapMenusParityReport() != "ok") {
+		std::cerr << "source ActInt bitmap menus parity mismatch: "
+				  << vangers::ui::SourceActIntBitmapMenusParityReport() << '\n';
 	}
 	std::string indicator_error;
 	if (!vangers::ui::LoadSourceActIntIndicators(

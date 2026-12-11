@@ -223,6 +223,13 @@ oracle**, not a new runtime format.
   iScreen item prototypes. `LoadSourceActIntMenus` builds the native menu graph,
   compares it with the compiled menus and swaps the contents in place before the
   layout pass. `ui_hud` reports `menu_source=source` plus `menu_parity=ok`.
+- Done: the camera bitmap menus are source-first. The generated
+  `scripts/data/actint/bitmaps/{low,high}.lua` static `aciBitmapMenu` and
+  `aciBitmapMenuItem` fields (id, size, active time, flags, source position and
+  BML name) are compared and swapped in place before ActInt init; BML
+  size/state data, loaded pixels, camera option states and the submenu owner
+  stay runtime state. `ui_hud` reports `bitmap_source=source` plus
+  `bitmap_parity=ok`.
 - Done: the four HUD indicators are source-first. The generated
   `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` static fields are
   compared and swapped in place before ActInt init; values/colors/value pointers
