@@ -5,13 +5,11 @@
 #include "global.h"
 
 #include "actint/actint.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -179,80 +177,6 @@ CounterPanel *BuildCounter(const CounterSource &source) {
 	return counter;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CompareCounter(
-	const CounterSource &source,
-	const CounterPanel *compiled,
-	std::string *report
-) {
-	const std::string path = "counters." + source.list + "[" + std::to_string(source.id) + "]";
-	return CheckInt(path + ".id", source.id, compiled->ID, report) &&
-		   CheckInt(path + ".type", source.type, compiled->type, report) &&
-		   CheckInt(path + ".x", source.x, compiled->PosX, report) &&
-		   CheckInt(path + ".y", source.y, compiled->PosY, report) &&
-		   CheckInt(path + ".size_x", source.size_x, compiled->SizeX, report) &&
-		   CheckInt(path + ".size_y", source.size_y, compiled->SizeY, report) &&
-		   CheckInt(path + ".anchor", source.anchor, static_cast<int>(compiled->anchor), report) &&
-		   CheckInt(path + ".max_len", source.max_len, compiled->MaxLen, report) &&
-		   CheckInt(path + ".flags", source.flags, compiled->flags, report) &&
-		   CheckInt(path + ".font", source.font, compiled->font, report) &&
-		   CheckInt(path + ".color", source.color, compiled->color, report) &&
-		   CheckInt(path + ".hspace", source.hspace, compiled->hSpace, report) &&
-		   CheckString(path + ".ibs", source.ibs, compiled->ibs_name, report);
-}
-
-bool FindCompiledCounter(
-	const std::string &list_name,
-	int id,
-	CounterPanel **counter,
-	std::string *error
-) {
-	CounterPanel *found = nullptr;
-	int count = 0;
-	iList *list = CounterList(list_name);
-	int remaining = list->Size;
-	for (auto *candidate = static_cast<CounterPanel *>(list->first);
-		candidate != nullptr && remaining > 0;
-		candidate = static_cast<CounterPanel *>(candidate->next), --remaining) {
-		if (candidate->ID != id) {
-			continue;
-		}
-		found = candidate;
-		++count;
-	}
-	if (count != 1) {
-		return Fail(
-			error,
-			"compiled HUD " + list_name + " counter " + std::to_string(id) + " count is " +
-				std::to_string(count)
-		);
-	}
-	*counter = found;
-	return true;
-}
-
 bool CreateCounters(const std::vector<CounterSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -268,80 +192,6 @@ bool CreateCounters(const std::vector<CounterSource> &sources, std::string *erro
 		CounterList(source.list)->connect(BuildCounter(source));
 	}
 	g_counters_parity_report = "ok";
-	g_source_counters_active = true;
-	return true;
-}
-
-bool ReplaceCounters(const std::vector<CounterSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->intCounters == nullptr ||
-		aScrDisp->infCounters == nullptr || aScrDisp->invCounters == nullptr ||
-		aScrDisp->i_Counters == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	const int compiled_count = aScrDisp->intCounters->Size + aScrDisp->infCounters->Size +
-							   aScrDisp->invCounters->Size + aScrDisp->i_Counters->Size;
-	if (static_cast<int>(sources.size()) != compiled_count) {
-		return Fail(
-			error,
-			"source counter count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(compiled_count)
-		);
-	}
-	std::vector<std::unique_ptr<CounterPanel>> built;
-	built.reserve(sources.size());
-	std::vector<CounterPanel *> targets;
-	targets.reserve(sources.size());
-	std::set<const CounterPanel *> covered;
-	std::set<std::pair<std::string, int>> keys;
-	for (const CounterSource &source : sources) {
-		if (!keys.insert({source.list, source.id}).second) {
-			return Fail(
-				error,
-				"HUD counter " + source.list + "[" + std::to_string(source.id) + "] is duplicated"
-			);
-		}
-		CounterPanel *counter = nullptr;
-		if (!FindCompiledCounter(source.list, source.id, &counter, error)) {
-			return false;
-		}
-		if (counter->ibs != nullptr) {
-			return Fail(error, "HUD counters must be replaced before ActInt init");
-		}
-		if (counter->MaxLen != source.max_len) {
-			return Fail(
-				error,
-				"HUD counter " + std::to_string(source.id) +
-					" max_len must match the compiled allocation"
-			);
-		}
-		covered.insert(counter);
-		targets.push_back(counter);
-		built.emplace_back(BuildCounter(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareCounter(sources[index], targets[index], &parity);
-	}
-
-	using std::swap;
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		CounterPanel *counter = targets[index];
-		CounterPanel *source = built[index].get();
-		swap(counter->ID, source->ID);
-		swap(counter->type, source->type);
-		swap(counter->PosX, source->PosX);
-		swap(counter->PosY, source->PosY);
-		swap(counter->anchor, source->anchor);
-		swap(counter->MaxLen, source->MaxLen);
-		swap(counter->flags, source->flags);
-		swap(counter->font, source->font);
-		swap(counter->color, source->color);
-		swap(counter->hSpace, source->hSpace);
-		swap(counter->ibs_name, source->ibs_name);
-	}
-	built.clear();
-	g_counters_parity_report = parity;
 	g_source_counters_active = true;
 	return true;
 }
@@ -386,10 +236,7 @@ bool LoadSourceActIntCounters(bool russian, bool low_res, std::string *error) {
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateCounters(sources, error);
-	}
-	return ReplaceCounters(sources, error);
+	return CreateCounters(sources, error);
 }
 
 bool SourceActIntCountersActive() {

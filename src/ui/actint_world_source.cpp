@@ -6,14 +6,12 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -212,70 +210,6 @@ bool BuildWorldSource(const TomlTable &record, WorldSource *world, std::string *
 	return true;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CheckOptionalString(
-	const std::string &path,
-	const std::optional<std::string> &source,
-	const char *compiled,
-	std::string *report
-) {
-	if (!source) {
-		if (compiled == nullptr) {
-			return true;
-		}
-		*report = path + ": source has no value but compiled is \"" + std::string(compiled) + "\"";
-		return false;
-	}
-	return CheckString(path, *source, compiled, report);
-}
-
-bool CompareNode(const WorldNodeSource &source, const aciWorldInfo *compiled, std::string *report) {
-	const std::string path = "world_data[" + std::to_string(source.index) + "]";
-	if (!CheckInt(path + ".id", source.id, compiled->ID, report) ||
-		!CheckInt(path + ".flags", source.flags, compiled->flags & ~WORLD_RUNTIME_FLAGS, report) ||
-		!CheckInt(path + ".x", source.x, compiled->PosX, report) ||
-		!CheckInt(path + ".y", source.y, compiled->PosY, report) ||
-		!CheckInt(path + ".letter", source.letter, compiled->letter, report) ||
-		!CheckInt(path + ".shape_id", source.shape_id, compiled->shape_id, report) ||
-		!CheckInt(path + ".font", source.font, compiled->font, report) ||
-		!CheckOptionalString(path + ".name", source.name, compiled->name, report)) {
-		return false;
-	}
-	for (int link = 0; link < AS_MAX_WORLD; ++link) {
-		if (!CheckInt(
-				path + ".links[" + std::to_string(link) + "]",
-				source.links[link],
-				compiled->links[link] != 0 ? 1 : 0,
-				report
-			)) {
-			return false;
-		}
-	}
-	return true;
-}
-
 bool CreateWorld(const WorldSource &source, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->map_names == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -320,108 +254,6 @@ bool CreateWorld(const WorldSource &source, std::string *error) {
 	}
 	aScrDisp->wMap = map;
 	g_world_parity_report = "ok";
-	g_source_world_active = true;
-	return true;
-}
-
-bool ReplaceWorld(
-	const WorldSource &source,
-	const std::vector<aciWorldInfo *> &targets,
-	std::string *error
-) {
-	if (aScrDisp == nullptr || aScrDisp->wMap == nullptr || aScrDisp->map_names == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	aciWorldMap *map = aScrDisp->wMap;
-	if (map->shapes != nullptr || map->ShapeSizeX != nullptr) {
-		return Fail(error, "ActInt world map must be replaced before init");
-	}
-	if (static_cast<int>(targets.size()) != map->world_list->Size) {
-		return Fail(error, "compiled world node count differs from the source");
-	}
-
-	std::string parity = "ok";
-	if (!CheckInt("world.cell_size", source.cell_size, aCellSize, &parity) ||
-		!CheckInt("world.i_cell_size", source.i_cell_size, iCellSize, &parity) ||
-		!CheckInt("world.cur_ibs", source.cur_ibs, aScrDisp->curIbsID, &parity) ||
-		!CheckInt("world.size_x", source.size_x, map->SizeX, &parity) ||
-		!CheckInt("world.size_y", source.size_y, map->SizeY, &parity) ||
-		!CheckInt("world.flags", source.flags, map->flags, &parity)) {
-		// Keep the first difference as the report.
-	} else {
-		for (int index = 0; index < MAX_NUM_MAP && parity == "ok"; ++index) {
-			CheckString(
-				"world.map_names[" + std::to_string(index) + "]",
-				source.map_names[index],
-				aScrDisp->map_names[index],
-				&parity
-			);
-		}
-		for (int index = 0; index < AS_NUM_WORLD_SHAPES && parity == "ok"; ++index) {
-			CheckString(
-				"world.shape_files[" + std::to_string(index) + "]",
-				source.shape_files[index],
-				map->shape_files[index],
-				&parity
-			);
-			CheckInt(
-				"world.shape_offs_x[" + std::to_string(index) + "]",
-				source.shape_offs_x[index],
-				map->ShapeOffsX[index],
-				&parity
-			);
-			CheckInt(
-				"world.shape_offs_y[" + std::to_string(index) + "]",
-				source.shape_offs_y[index],
-				map->ShapeOffsY[index],
-				&parity
-			);
-		}
-		for (std::size_t index = 0; index < source.nodes.size() && parity == "ok"; ++index) {
-			if (source.nodes[index].index != static_cast<int>(index)) {
-				parity = "world_data: source order is not contiguous";
-			} else {
-				CompareNode(source.nodes[index], targets[index], &parity);
-			}
-		}
-	}
-
-	aCellSize = source.cell_size;
-	iCellSize = source.i_cell_size;
-	aScrDisp->curIbsID = source.cur_ibs;
-	for (int index = 0; index < MAX_NUM_MAP; ++index) {
-		delete[] aScrDisp->map_names[index];
-		aScrDisp->map_names[index] =
-			source.map_names[index].empty() ? nullptr : CopyString(source.map_names[index]);
-	}
-	map->SizeX = source.size_x;
-	map->SizeY = source.size_y;
-	map->flags = source.flags;
-	for (int index = 0; index < AS_NUM_WORLD_SHAPES; ++index) {
-		delete[] map->shape_files[index];
-		map->shape_files[index] =
-			source.shape_files[index].empty() ? nullptr : CopyString(source.shape_files[index]);
-		map->ShapeOffsX[index] = static_cast<short>(source.shape_offs_x[index]);
-		map->ShapeOffsY[index] = static_cast<short>(source.shape_offs_y[index]);
-	}
-	for (std::size_t index = 0; index < source.nodes.size(); ++index) {
-		const WorldNodeSource &node_source = source.nodes[index];
-		aciWorldInfo *node = targets[index];
-		node->ID = node_source.id;
-		const int runtime_flags = node->flags & WORLD_RUNTIME_FLAGS;
-		node->flags = node_source.flags | runtime_flags;
-		node->PosX = node_source.x;
-		node->PosY = node_source.y;
-		node->letter = node_source.letter;
-		node->shape_id = node_source.shape_id;
-		node->font = node_source.font;
-		delete[] node->name;
-		node->name = node_source.name ? CopyString(*node_source.name) : nullptr;
-		for (int link = 0; link < AS_MAX_WORLD; ++link) {
-			node->links[link] = static_cast<char>(node_source.links[link]);
-		}
-	}
-	g_world_parity_report = parity;
 	g_source_world_active = true;
 	return true;
 }
@@ -477,22 +309,7 @@ bool LoadSourceActIntWorld(bool russian, bool low_res, std::string *error) {
 	}
 	world.nodes = std::move(nodes);
 
-	if (ActIntSourceOnlyMode()) {
-		return CreateWorld(world, error);
-	}
-
-	std::vector<aciWorldInfo *> targets;
-	targets.reserve(world.nodes.size());
-	int remaining = aScrDisp->wMap->world_list->Size;
-	for (auto *node = static_cast<aciWorldInfo *>(aScrDisp->wMap->world_list->first);
-		node != nullptr && remaining > 0;
-		node = static_cast<aciWorldInfo *>(node->next), --remaining) {
-		targets.push_back(node);
-	}
-	if (targets.size() != world.nodes.size()) {
-		return Fail(error, "source world node count does not match the compiled count");
-	}
-	return ReplaceWorld(world, targets, error);
+	return CreateWorld(world, error);
 }
 
 bool SourceActIntWorldActive() {

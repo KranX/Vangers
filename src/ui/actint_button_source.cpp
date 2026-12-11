@@ -6,13 +6,11 @@
 
 #include "actint/actint.h"
 #include "actint/layout.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -80,31 +78,6 @@ char *CopyString(std::string_view text) {
 	std::memcpy(copy, text.data(), text.size());
 	copy[text.size()] = '\0';
 	return copy;
-}
-
-struct BmlHeader {
-	int sx = 0;
-	int sy = 0;
-	int frames = 0;
-};
-
-bool ReadBmlHeader(const std::string &name, BmlHeader *header, std::string *error) {
-	XStream stream(0);
-	if (!stream.open(name.c_str(), XS_IN)) {
-		return Fail(error, "cannot open HUD button frame sequence " + name);
-	}
-	short sx = 0;
-	short sy = 0;
-	short frames = 0;
-	stream > sx > sy > frames;
-	stream.close();
-	if (sx <= 0 || sy <= 0 || frames <= 0) {
-		return Fail(error, "invalid HUD button frame sequence header: " + name);
-	}
-	header->sx = sx;
-	header->sy = sy;
-	header->frames = frames;
-	return true;
 }
 
 struct ButtonSource {
@@ -214,105 +187,6 @@ aButton *BuildButton(const ButtonSource &source) {
 	return button;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckAction(
-	const std::string &path,
-	ActIntAction source,
-	ActIntAction compiled,
-	std::string *report
-) {
-	if (source == compiled) {
-		return true;
-	}
-	*report = path + ": source " + ActIntActionName(source) + " != compiled " +
-			  ActIntActionName(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CheckOptionalString(
-	const std::string &path,
-	const std::optional<std::string> &source,
-	const char *compiled,
-	std::string *report
-) {
-	if (!source) {
-		if (compiled == nullptr) {
-			return true;
-		}
-		*report = path + ": source has no value but compiled is \"" + std::string(compiled) + "\"";
-		return false;
-	}
-	return CheckString(path, *source, compiled, report);
-}
-
-bool CompareButton(const ButtonSource &source, const aButton *compiled, std::string *report) {
-	const std::string path = "buttons." + source.list + "[" + std::to_string(source.id) + "]";
-	return CheckInt(path + ".id", source.id, compiled->ID, report) &&
-		   CheckInt(path + ".type", source.type, compiled->type, report) &&
-		   CheckInt(path + ".x", source.x, compiled->PosX, report) &&
-		   CheckInt(path + ".y", source.y, compiled->PosY, report) &&
-		   CheckInt(path + ".anchor", source.anchor, static_cast<int>(compiled->anchor), report) &&
-		   CheckInt(path + ".control", source.control, compiled->ControlID, report) &&
-		   CheckInt(path + ".flags", source.flags, compiled->flags, report) &&
-		   CheckAction(path + ".action", source.action, compiled->action, report) &&
-		   CheckInt(path + ".event", source.event, compiled->eventData, report) &&
-		   CheckInt(path + ".active", source.active, compiled->activeCount, report) &&
-		   CheckOptionalString(path + ".prompt", source.prompt, compiled->promptData, report) &&
-		   CheckString(path + ".fname", source.fname, compiled->fname, report);
-}
-
-bool FindCompiledButton(
-	const std::string &list_name,
-	int id,
-	aButton **button,
-	std::string *error
-) {
-	aButton *found = nullptr;
-	int count = 0;
-	iList *list = ButtonList(list_name);
-	int remaining = list->Size;
-	for (auto *candidate = static_cast<aButton *>(list->first);
-		candidate != nullptr && remaining > 0;
-		candidate = static_cast<aButton *>(candidate->next), --remaining) {
-		if (candidate->ID != id) {
-			continue;
-		}
-		found = candidate;
-		++count;
-	}
-	if (count != 1) {
-		return Fail(
-			error,
-			"compiled HUD " + list_name + " button " + std::to_string(id) + " count is " +
-				std::to_string(count)
-		);
-	}
-	*button = found;
-	return true;
-}
-
 bool CreateButtons(const std::vector<ButtonSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -327,89 +201,6 @@ bool CreateButtons(const std::vector<ButtonSource> &sources, std::string *error)
 		ButtonList(source.list)->connect(BuildButton(source));
 	}
 	g_buttons_parity_report = "ok";
-	g_source_buttons_active = true;
-	return true;
-}
-
-bool ReplaceButtons(const std::vector<ButtonSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->intButtons == nullptr || aScrDisp->invButtons == nullptr ||
-		aScrDisp->infButtons == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	const int compiled_count =
-		aScrDisp->intButtons->Size + aScrDisp->invButtons->Size + aScrDisp->infButtons->Size;
-	if (static_cast<int>(sources.size()) != compiled_count) {
-		return Fail(
-			error,
-			"source button count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(compiled_count)
-		);
-	}
-	std::vector<std::unique_ptr<aButton>> built;
-	built.reserve(sources.size());
-	std::vector<aButton *> targets;
-	targets.reserve(sources.size());
-	std::set<const aButton *> covered;
-	std::set<std::pair<std::string, int>> keys;
-	for (const ButtonSource &source : sources) {
-		if (!keys.insert({source.list, source.id}).second) {
-			return Fail(
-				error,
-				"HUD button " + source.list + "[" + std::to_string(source.id) + "] is duplicated"
-			);
-		}
-		aButton *button = nullptr;
-		if (!FindCompiledButton(source.list, source.id, &button, error)) {
-			return false;
-		}
-		if ((button->flags & (B_FRAMES_LOADED | B_ACTIVE | B_PRESSED)) != 0 ||
-			button->frameSeq != nullptr || button->numFrames != 0) {
-			return Fail(error, "HUD buttons must be replaced before ActInt init");
-		}
-		if ((button->anchor & WIDGET_ANCHOR_INITIALIZED) != 0) {
-			return Fail(error, "HUD buttons must be replaced before the layout pass");
-		}
-		BmlHeader header;
-		if (!ReadBmlHeader(source.fname, &header, error)) {
-			return false;
-		}
-		if (header.sx != source.frame_w || header.sy != source.frame_h ||
-			header.frames != source.frames) {
-			return Fail(
-				error,
-				"HUD button " + std::to_string(source.id) +
-					" frame sequence header does not match the source data"
-			);
-		}
-		covered.insert(button);
-		targets.push_back(button);
-		built.emplace_back(BuildButton(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareButton(sources[index], targets[index], &parity);
-	}
-
-	using std::swap;
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		aButton *button = targets[index];
-		aButton *source = built[index].get();
-		swap(button->ID, source->ID);
-		swap(button->ControlID, source->ControlID);
-		swap(button->PosX, source->PosX);
-		swap(button->PosY, source->PosY);
-		swap(button->anchor, source->anchor);
-		swap(button->type, source->type);
-		swap(button->flags, source->flags);
-		swap(button->activeCount, source->activeCount);
-		swap(button->action, source->action);
-		swap(button->eventData, source->eventData);
-		swap(button->fname, source->fname);
-		swap(button->promptData, source->promptData);
-	}
-	built.clear();
-	g_buttons_parity_report = parity;
 	g_source_buttons_active = true;
 	return true;
 }
@@ -454,10 +245,7 @@ bool LoadSourceActIntButtons(bool russian, bool low_res, std::string *error) {
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateButtons(sources, error);
-	}
-	return ReplaceButtons(sources, error);
+	return CreateButtons(sources, error);
 }
 
 bool SourceActIntButtonsActive() {

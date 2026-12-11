@@ -7,14 +7,11 @@
 #include "actint/a_consts.h"
 #include "actint/actint.h"
 #include "settings/text_encoding.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <map>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -400,236 +397,6 @@ aciLocationInfo *BuildLocation(const LocationSource &source) {
 	return location;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	const std::string source_text = ToCp866(source);
-	if (source_text == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source_text + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CompareShutter(
-	const std::string &path,
-	const ShutterSource &source,
-	const aciLocationShutterInfo *compiled,
-	std::string *report
-) {
-	for (int pos = 0; pos < 4; ++pos) {
-		if (!CheckInt(
-				path + ".pos[" + std::to_string(pos) + "].x",
-				source.positions[pos * 2],
-				compiled->Pos[pos].X,
-				report
-			) ||
-			!CheckInt(
-				path + ".pos[" + std::to_string(pos) + "].y",
-				source.positions[pos * 2 + 1],
-				compiled->Pos[pos].Y,
-				report
-			)) {
-			return false;
-		}
-	}
-	return CheckInt(path + ".delta.x", source.delta_x, compiled->Delta.X, report) &&
-		   CheckInt(path + ".delta.y", source.delta_y, compiled->Delta.Y, report) &&
-		   CheckString(path + ".name", source.name, compiled->name, report);
-}
-
-bool CompareShutterArray(
-	const std::string &path,
-	const std::vector<ShutterSource> &sources,
-	aciLocationShutterInfo **compiled,
-	int count,
-	std::string *report
-) {
-	if (!CheckInt(path + ".count", static_cast<int>(sources.size()), count, report)) {
-		return false;
-	}
-	std::map<int, const ShutterSource *> by_index;
-	for (const ShutterSource &source : sources) {
-		by_index[source.index] = &source;
-	}
-	for (int index = 0; index < count; ++index) {
-		const auto found = by_index.find(index);
-		const bool has_source = found != by_index.end();
-		if (has_source != (compiled[index] != nullptr)) {
-			*report = path + "[" + std::to_string(index) +
-					  "]: source and compiled shutter presence differs";
-			return false;
-		}
-		if (has_source &&
-			!CompareShutter(
-				path + "[" + std::to_string(index) + "]", *found->second, compiled[index], report
-			)) {
-			return false;
-		}
-	}
-	return true;
-}
-
-bool CompareLocation(
-	const LocationSource &source,
-	const aciLocationInfo *compiled,
-	std::string *report
-) {
-	const std::string path = "locations[" + std::to_string(source.id) + "]";
-	if (!CheckInt(path + ".id", source.id, compiled->ID, report) ||
-		!CheckString(path + ".name", source.name, compiled->nameID, report) ||
-		!CheckString(path + ".name2", source.name2, compiled->nameID2, report) ||
-		!CheckInt(path + ".color_scheme", source.color_scheme, compiled->numColorScheme, report) ||
-		!CheckString(path + ".map_name", source.map_name, compiled->mapName, report) ||
-		!CheckString(path + ".palette", source.palette, compiled->palName, report) ||
-		!CheckString(path + ".screen_id", source.screen_id, compiled->screenID, report) ||
-		!CheckString(path + ".sound", source.sound, compiled->soundResPath, report) ||
-		!CheckInt(path + ".save_screen", source.save_screen, compiled->SaveScreenID, report) ||
-		!CheckInt(path + ".world", source.world, compiled->WorldID, report)) {
-		return false;
-	}
-	for (int index = 0; index < ACI_LOCATION_INDEX_SIZE; ++index) {
-		if (!CheckInt(
-				path + ".num_index[" + std::to_string(index) + "]",
-				source.num_index[index],
-				static_cast<int>(compiled->numIndex[index]),
-				report
-			)) {
-			return false;
-		}
-	}
-	for (int index = 0; index < ACI_MAX_TYPE; ++index) {
-		const bool source_excluded = source.exclude_items.count(index) != 0;
-		const bool compiled_excluded = compiled->ExcludeItems[index] != 0;
-		if (source_excluded != compiled_excluded) {
-			*report = path + ".exclude_items[" + std::to_string(index) +
-					  "]: source and compiled exclusion differ";
-			return false;
-		}
-	}
-	for (int index = 0; index < ACI_NUM_OBJECTS; ++index) {
-		if (!CheckString(
-				path + ".object_ids[" + std::to_string(index) + "]",
-				source.object_ids[index],
-				compiled->objIDs[index],
-				report
-			)) {
-			return false;
-		}
-	}
-	for (int index = 0; index < ACI_NUM_S_OBJECTS; ++index) {
-		if (!CheckString(
-				path + ".s_object_ids[" + std::to_string(index) + "]",
-				source.s_object_ids[index],
-				compiled->s_objIDs[index],
-				report
-			)) {
-			return false;
-		}
-	}
-	if (!CheckInt(
-			path + ".map_data.size",
-			static_cast<int>(source.map_data.size()),
-			compiled->mapData->Size,
-			report
-		)) {
-		return false;
-	}
-	const iListElement *map = static_cast<const iListElement *>(compiled->mapData->first);
-	for (std::size_t index = 0; index < source.map_data.size(); ++index) {
-		if (!CheckString(
-				path + ".map_data[" + std::to_string(index) + "]",
-				source.map_data[index],
-				map != nullptr ? map->ID_ptr.c_str() : nullptr,
-				report
-			)) {
-			return false;
-		}
-		map = static_cast<const iListElement *>(map->next);
-	}
-	return CompareShutterArray(
-			   path + ".gate_shutters",
-			   source.gate_shutters,
-			   compiled->GateShutters,
-			   compiled->numGateShutters,
-			   report
-		   ) &&
-		   CompareShutterArray(
-			   path + ".matrix_shutters1",
-			   source.matrix_shutters1,
-			   compiled->MatrixShutters1,
-			   compiled->numMatrixShutters1,
-			   report
-		   ) &&
-		   CompareShutterArray(
-			   path + ".matrix_shutters2",
-			   source.matrix_shutters2,
-			   compiled->MatrixShutters2,
-			   compiled->numMatrixShutters2,
-			   report
-		   );
-}
-
-void SwapLocation(aciLocationInfo *location, aciLocationInfo *source) {
-	using std::swap;
-	swap(location->ID, source->ID);
-	swap(location->nameID, source->nameID);
-	swap(location->nameID2, source->nameID2);
-	swap(location->numColorScheme, source->numColorScheme);
-	swap(location->mapName, source->mapName);
-	swap(location->palName, source->palName);
-	swap(location->screenID, source->screenID);
-	swap(location->soundResPath, source->soundResPath);
-	swap(location->ExcludeItems, source->ExcludeItems);
-	swap(location->SaveScreenID, source->SaveScreenID);
-	swap(location->numGateShutters, source->numGateShutters);
-	swap(location->GateShutters, source->GateShutters);
-	swap(location->numMatrixShutters1, source->numMatrixShutters1);
-	swap(location->MatrixShutters1, source->MatrixShutters1);
-	swap(location->numMatrixShutters2, source->numMatrixShutters2);
-	swap(location->MatrixShutters2, source->MatrixShutters2);
-	swap(location->WorldID, source->WorldID);
-	swap(location->numIndex, source->numIndex);
-	swap(location->objIDs, source->objIDs);
-	swap(location->s_objIDs, source->s_objIDs);
-	swap(location->mapData, source->mapData);
-}
-
-bool FindCompiledLocation(int id, aciLocationInfo **location, std::string *error) {
-	aciLocationInfo *found = nullptr;
-	int count = 0;
-	int remaining = aScrDisp->locationList->Size;
-	for (auto *candidate = static_cast<aciLocationInfo *>(aScrDisp->locationList->first);
-		candidate != nullptr && remaining > 0;
-		candidate = static_cast<aciLocationInfo *>(candidate->next), --remaining) {
-		if (candidate->ID != id) {
-			continue;
-		}
-		found = candidate;
-		++count;
-	}
-	if (count != 1) {
-		return Fail(
-			error, "compiled location " + std::to_string(id) + " count is " + std::to_string(count)
-		);
-	}
-	*location = found;
-	return true;
-}
-
 bool CreateLocations(const std::vector<LocationSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->locationList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -642,48 +409,6 @@ bool CreateLocations(const std::vector<LocationSource> &sources, std::string *er
 		aScrDisp->locationList->connect(BuildLocation(source));
 	}
 	g_locations_parity_report = "ok";
-	g_source_locations_active = true;
-	return true;
-}
-
-bool ReplaceLocations(const std::vector<LocationSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->locationList == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	if (aScrDisp->locationList->Size != static_cast<int>(sources.size())) {
-		return Fail(
-			error,
-			"source location count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(aScrDisp->locationList->Size)
-		);
-	}
-	std::vector<std::unique_ptr<aciLocationInfo>> built;
-	built.reserve(sources.size());
-	std::vector<aciLocationInfo *> targets;
-	targets.reserve(sources.size());
-	std::set<int> ids;
-	for (const LocationSource &source : sources) {
-		if (!ids.insert(source.id).second) {
-			return Fail(error, "location id is duplicated: " + std::to_string(source.id));
-		}
-		aciLocationInfo *location = nullptr;
-		if (!FindCompiledLocation(source.id, &location, error)) {
-			return false;
-		}
-		targets.push_back(location);
-		built.emplace_back(BuildLocation(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareLocation(sources[index], targets[index], &parity);
-	}
-
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		SwapLocation(targets[index], built[index].get());
-	}
-	built.clear();
-	g_locations_parity_report = parity;
 	g_source_locations_active = true;
 	return true;
 }
@@ -728,10 +453,7 @@ bool LoadSourceActIntLocations(bool russian, bool low_res, std::string *error) {
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateLocations(sources, error);
-	}
-	return ReplaceLocations(sources, error);
+	return CreateLocations(sources, error);
 }
 
 bool SourceActIntLocationsActive() {

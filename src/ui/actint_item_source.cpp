@@ -6,15 +6,12 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -262,174 +259,6 @@ invItem *BuildItem(const ItemSource &source) {
 	return item;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CheckOptionalString(
-	const std::string &path,
-	const std::optional<std::string> &source,
-	const char *compiled,
-	std::string *report
-) {
-	if (!source) {
-		if (compiled == nullptr) {
-			return true;
-		}
-		*report = path + ": source has no value but compiled is \"" + std::string(compiled) + "\"";
-		return false;
-	}
-	return CheckString(path, *source, compiled, report);
-}
-
-bool CheckAction(
-	const std::string &path,
-	ActIntAction source,
-	ActIntAction compiled,
-	std::string *report
-) {
-	if (source == compiled) {
-		return true;
-	}
-	*report = path + ": source " + ActIntActionName(source) + " != compiled " +
-			  ActIntActionName(compiled);
-	return false;
-}
-
-bool CompareItem(const ItemSource &source, const invItem *compiled, std::string *report) {
-	const std::string path = "items." + source.list + "[" + std::to_string(source.index) + "]";
-	if (!CheckInt(path + ".id", source.id, compiled->ID, report) ||
-		!CheckString(path + ".name", source.name, compiled->ID_ptr.c_str(), report) ||
-		!CheckInt(path + ".class_id", source.class_id, compiled->classID, report) ||
-		!CheckInt(path + ".flags", source.flags, compiled->flags & ~ITEM_RUNTIME_FLAGS, report) ||
-		!CheckInt(path + ".slot_type", source.slot_type, compiled->slotType, report) ||
-		!CheckInt(path + ".shape_len", source.shape_len, compiled->ShapeLen, report) ||
-		!CheckAction(path + ".action", source.action, compiled->evAction, report) ||
-		!CheckInt(path + ".num_index", source.num_index, compiled->NumIndex, report) ||
-		!CheckOptionalString(path + ".prompt", source.prompt, compiled->promptData, report) ||
-		!CheckOptionalString(
-			path + ".template", source.template_name, compiled->pTemplate, report
-		) ||
-		!CheckOptionalString(path + ".fname", source.fname, compiled->fname, report)) {
-		return false;
-	}
-	if (source.shape_len > 0) {
-		for (int index = 0; index < source.shape_len; ++index) {
-			if (!CheckInt(
-					path + ".shape_x[" + std::to_string(index) + "]",
-					source.shape_x[index],
-					compiled->ShapeX[index],
-					report
-				) ||
-				!CheckInt(
-					path + ".shape_y[" + std::to_string(index) + "]",
-					source.shape_y[index],
-					compiled->ShapeY[index],
-					report
-				)) {
-				return false;
-			}
-		}
-	}
-	if (source.comments.size() != static_cast<std::size_t>(compiled->numComments)) {
-		*report = path + ".comments: source count does not match the compiled item";
-		return false;
-	}
-	for (std::size_t index = 0; index < source.comments.size(); ++index) {
-		if (!CheckString(
-				path + ".comments[" + std::to_string(index) + "]",
-				source.comments[index],
-				compiled->comments[index],
-				report
-			)) {
-			return false;
-		}
-	}
-	if (source.avi_ids.size() != static_cast<std::size_t>(compiled->numAviIDs)) {
-		*report = path + ".avi_ids: source count does not match the compiled item";
-		return false;
-	}
-	for (std::size_t index = 0; index < source.avi_ids.size(); ++index) {
-		const std::string expected = source.avi_ids[index];
-		const std::string actual =
-			compiled->avi_ids[index] != nullptr ? compiled->avi_ids[index] : "";
-		if (expected != actual) {
-			*report = path + ".avi_ids[" + std::to_string(index) + "]: source \"" + expected +
-					  "\" != compiled \"" + actual + "\"";
-			return false;
-		}
-	}
-	if (source.part_data.empty()) {
-		if (compiled->partData != nullptr) {
-			*report = path + ".part_data: source has no value but compiled is set";
-			return false;
-		}
-		return true;
-	}
-	if (compiled->partData == nullptr) {
-		*report = path + ".part_data: source is set but compiled has no value";
-		return false;
-	}
-	return CheckInt(
-			   path + ".part_data.base0", source.part_data[0], compiled->partData->baseID[0], report
-		   ) &&
-		   CheckInt(
-			   path + ".part_data.target0",
-			   source.part_data[1],
-			   compiled->partData->targetID[0],
-			   report
-		   ) &&
-		   CheckInt(
-			   path + ".part_data.base1", source.part_data[2], compiled->partData->baseID[1], report
-		   ) &&
-		   CheckInt(
-			   path + ".part_data.target1",
-			   source.part_data[3],
-			   compiled->partData->targetID[1],
-			   report
-		   );
-}
-
-bool FindCompiledItem(const std::string &list_name, int index, invItem **item, std::string *error) {
-	iList *list = ItemList(list_name);
-	if (index < 0 || index >= list->Size) {
-		return Fail(
-			error,
-			"compiled " + list_name + " item index " + std::to_string(index) + " is out of range"
-		);
-	}
-	invItem *candidate = static_cast<invItem *>(list->first);
-	for (int current = 0; current < index && candidate != nullptr; ++current) {
-		candidate = static_cast<invItem *>(candidate->next);
-	}
-	if (candidate == nullptr) {
-		return Fail(
-			error, "compiled " + list_name + " item index " + std::to_string(index) + " is null"
-		);
-	}
-	*item = candidate;
-	return true;
-}
-
 bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->itemList == nullptr || aScrDisp->i_itemList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -459,77 +288,6 @@ bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
 		++*expected;
 	}
 	g_items_parity_report = "ok";
-	g_source_items_active = true;
-	return true;
-}
-
-bool ReplaceItems(const std::vector<ItemSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->itemList == nullptr || aScrDisp->i_itemList == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	const int compiled_count = aScrDisp->itemList->Size + aScrDisp->i_itemList->Size;
-	if (static_cast<int>(sources.size()) != compiled_count) {
-		return Fail(
-			error,
-			"source item count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(compiled_count)
-		);
-	}
-	std::vector<std::unique_ptr<invItem>> built;
-	built.reserve(sources.size());
-	std::vector<invItem *> targets;
-	targets.reserve(sources.size());
-	std::set<std::pair<std::string, int>> keys;
-	for (const ItemSource &source : sources) {
-		if (!keys.insert({source.list, source.index}).second) {
-			return Fail(
-				error,
-				"invItem " + source.list + "[" + std::to_string(source.index) + "] is duplicated"
-			);
-		}
-		invItem *item = nullptr;
-		if (!FindCompiledItem(source.list, source.index, &item, error)) {
-			return false;
-		}
-		if ((item->flags & (AS_ITEM_DATA_LOADED | INV_CLONE)) != 0) {
-			return Fail(error, "invItem prototypes must be replaced before init");
-		}
-		targets.push_back(item);
-		built.emplace_back(BuildItem(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareItem(sources[index], targets[index], &parity);
-	}
-
-	using std::swap;
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		invItem *item = targets[index];
-		invItem *source = built[index].get();
-		swap(item->ID_ptr, source->ID_ptr);
-		swap(item->ID, source->ID);
-		swap(item->classID, source->classID);
-		const int runtime_flags = item->flags & ITEM_RUNTIME_FLAGS;
-		item->flags = source->flags | runtime_flags;
-		source->flags = runtime_flags;
-		swap(item->slotType, source->slotType);
-		swap(item->ShapeLen, source->ShapeLen);
-		swap(item->ShapeX, source->ShapeX);
-		swap(item->ShapeY, source->ShapeY);
-		swap(item->evAction, source->evAction);
-		swap(item->NumIndex, source->NumIndex);
-		swap(item->numComments, source->numComments);
-		swap(item->comments, source->comments);
-		swap(item->promptData, source->promptData);
-		swap(item->pTemplate, source->pTemplate);
-		swap(item->fname, source->fname);
-		swap(item->numAviIDs, source->numAviIDs);
-		swap(item->avi_ids, source->avi_ids);
-		swap(item->partData, source->partData);
-	}
-	built.clear();
-	g_items_parity_report = parity;
 	g_source_items_active = true;
 	return true;
 }
@@ -574,10 +332,7 @@ bool LoadSourceActIntItems(bool russian, bool low_res, std::string *error) {
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateItems(sources, error);
-	}
-	return ReplaceItems(sources, error);
+	return CreateItems(sources, error);
 }
 
 bool SourceActIntItemsActive() {

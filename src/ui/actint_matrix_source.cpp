@@ -6,15 +6,12 @@
 
 #include "actint/a_consts.h"
 #include "actint/actint.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -247,139 +244,6 @@ invMatrix *BuildMatrix(const MatrixSource &source) {
 	return matrix;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CheckOptionalString(
-	const std::string &path,
-	const std::optional<std::string> &source,
-	const char *compiled,
-	std::string *report
-) {
-	if (!source) {
-		if (compiled == nullptr) {
-			return true;
-		}
-		*report = path + ": source has no value but compiled is \"" + std::string(compiled) + "\"";
-		return false;
-	}
-	return CheckString(path, *source, compiled, report);
-}
-
-bool CompareMatrix(const MatrixSource &source, const invMatrix *compiled, std::string *report) {
-	const std::string path = "matrices." + source.list + "[" + std::to_string(source.index) + "]";
-	if (!CheckInt(path + ".internal_id", source.internal_id, compiled->internalID, report) ||
-		!CheckInt(path + ".type", source.type, compiled->type, report) ||
-		!CheckInt(path + ".flags", source.flags, compiled->flags, report) ||
-		!CheckInt(path + ".size_x", source.size_x, compiled->SizeX, report) ||
-		!CheckInt(path + ".size_y", source.size_y, compiled->SizeY, report) ||
-		!CheckInt(path + ".screen_x", source.screen_x, compiled->ScreenX, report) ||
-		!CheckInt(path + ".screen_y", source.screen_y, compiled->ScreenY, report) ||
-		!CheckInt(path + ".anchor", source.anchor, static_cast<int>(compiled->anchor), report) ||
-		!CheckInt(path + ".screen_size_x", source.screen_size_x, compiled->ScreenSizeX, report) ||
-		!CheckInt(path + ".screen_size_y", source.screen_size_y, compiled->ScreenSizeY, report) ||
-		!CheckInt(path + ".max_load", source.max_load, compiled->maxLoad, report) ||
-		!CheckOptionalString(path + ".mech_name", source.mech_name, compiled->mech_name, report) ||
-		!CheckOptionalString(
-			path + ".back_bml",
-			source.back_bml,
-			compiled->back != nullptr ? compiled->back->name : nullptr,
-			report
-		)) {
-		return false;
-	}
-	if (source.avi_ids.size() != static_cast<std::size_t>(compiled->numAviIDs)) {
-		*report = path + ".avi_ids: source count does not match the compiled matrix";
-		return false;
-	}
-	for (std::size_t index = 0; index < source.avi_ids.size(); ++index) {
-		if (!CheckString(
-				path + ".avi_ids[" + std::to_string(index) + "]",
-				source.avi_ids[index],
-				compiled->avi_ids[index],
-				report
-			)) {
-			return false;
-		}
-	}
-	const int cell_count = source.size_x * source.size_y;
-	if (compiled->SizeX != source.size_x || compiled->SizeY != source.size_y ||
-		compiled->matrix == nullptr) {
-		*report = path + ".cells: compiled matrix size differs from the source";
-		return false;
-	}
-	for (int index = 0; index < cell_count; ++index) {
-		const invMatrixCell *cell = compiled->matrix[index];
-		if (!CheckInt(
-				path + ".cell_types[" + std::to_string(index) + "]",
-				source.cell_types[index],
-				cell->type,
-				report
-			) ||
-			!CheckInt(
-				path + ".slot_types[" + std::to_string(index) + "]",
-				source.slot_types[index],
-				cell->slotType,
-				report
-			) ||
-			!CheckInt(
-				path + ".slot_numbers[" + std::to_string(index) + "]",
-				source.slot_numbers[index],
-				cell->slotNumber,
-				report
-			)) {
-			return false;
-		}
-	}
-	return true;
-}
-
-bool FindCompiledMatrix(
-	const std::string &list_name,
-	int index,
-	invMatrix **matrix,
-	std::string *error
-) {
-	iList *list = MatrixList(list_name);
-	if (index < 0 || index >= list->Size) {
-		return Fail(
-			error,
-			"compiled " + list_name + " matrix index " + std::to_string(index) + " is out of range"
-		);
-	}
-	invMatrix *candidate = static_cast<invMatrix *>(list->first);
-	for (int current = 0; current < index && candidate != nullptr; ++current) {
-		candidate = static_cast<invMatrix *>(candidate->next);
-	}
-	if (candidate == nullptr) {
-		return Fail(
-			error, "compiled " + list_name + " matrix index " + std::to_string(index) + " is null"
-		);
-	}
-	*matrix = candidate;
-	return true;
-}
-
 bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->matrixList == nullptr ||
 		aScrDisp->i_matrixList == nullptr) {
@@ -410,78 +274,6 @@ bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error
 		++*expected;
 	}
 	g_matrices_parity_report = "ok";
-	g_source_matrices_active = true;
-	return true;
-}
-
-bool ReplaceMatrices(const std::vector<MatrixSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->matrixList == nullptr ||
-		aScrDisp->i_matrixList == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	const int compiled_count = aScrDisp->matrixList->Size + aScrDisp->i_matrixList->Size;
-	if (static_cast<int>(sources.size()) != compiled_count) {
-		return Fail(
-			error,
-			"source matrix count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(compiled_count)
-		);
-	}
-	std::vector<std::unique_ptr<invMatrix>> built;
-	built.reserve(sources.size());
-	std::vector<invMatrix *> targets;
-	targets.reserve(sources.size());
-	std::set<std::pair<std::string, int>> keys;
-	for (const MatrixSource &source : sources) {
-		if (!keys.insert({source.list, source.index}).second) {
-			return Fail(
-				error,
-				"invMatrix " + source.list + "[" + std::to_string(source.index) + "] is duplicated"
-			);
-		}
-		invMatrix *matrix = nullptr;
-		if (!FindCompiledMatrix(source.list, source.index, &matrix, error)) {
-			return false;
-		}
-		if (matrix->back != nullptr && matrix->back->frames != nullptr) {
-			return Fail(error, "ActInt matrices must be replaced before init");
-		}
-		if (matrix->items != nullptr && matrix->items->Size != 0) {
-			return Fail(error, "ActInt matrix prototypes must be empty before init");
-		}
-		targets.push_back(matrix);
-		built.emplace_back(BuildMatrix(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareMatrix(sources[index], targets[index], &parity);
-	}
-
-	using std::swap;
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		invMatrix *matrix = targets[index];
-		invMatrix *source = built[index].get();
-		swap(matrix->internalID, source->internalID);
-		swap(matrix->type, source->type);
-		swap(matrix->flags, source->flags);
-		swap(matrix->SizeX, source->SizeX);
-		swap(matrix->SizeY, source->SizeY);
-		swap(matrix->ScreenX, source->ScreenX);
-		swap(matrix->ScreenY, source->ScreenY);
-		swap(matrix->anchor, source->anchor);
-		swap(matrix->ScreenSizeX, source->ScreenSizeX);
-		swap(matrix->ScreenSizeY, source->ScreenSizeY);
-		swap(matrix->maxLoad, source->maxLoad);
-		swap(matrix->mech_name, source->mech_name);
-		swap(matrix->back, source->back);
-		swap(matrix->numAviIDs, source->numAviIDs);
-		swap(matrix->avi_ids, source->avi_ids);
-		swap(matrix->matrix, source->matrix);
-		swap(matrix->matrix_heap, source->matrix_heap);
-	}
-	built.clear();
-	g_matrices_parity_report = parity;
 	g_source_matrices_active = true;
 	return true;
 }
@@ -526,10 +318,7 @@ bool LoadSourceActIntMatrices(bool russian, bool low_res, std::string *error) {
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateMatrices(sources, error);
-	}
-	return ReplaceMatrices(sources, error);
+	return CreateMatrices(sources, error);
 }
 
 bool SourceActIntMatricesActive() {

@@ -75,101 +75,28 @@ Remaining native-only screens:
   `ui/layouts/hud` through `kind = "actint_menu"` widgets. The draw
   implementation now lives in `ui/actint_menu_draw.cpp` and `fncMenu::redraw`
   delegates to it, so the renderer layer owns the pixels; the live native menu
-  objects still own the call site, but the whole `fncMenu` graph is now rebuilt
-  from generated source data and swapped in place before the layout pass, so
-  their rows and geometry are source-first too.
+  objects still own the call site, but the whole `fncMenu` graph is now built
+  from generated source data before the layout pass, so their rows and geometry
+  are source-first too.
 - HUD/InfoPanel drawing: the `InfoPanel::redraw` body now lives in
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way.
 - ActInt data blocks: every compiled ActInt table is now source-first. The
-  `fncMenu` graph, the camera bitmap menus, the game/iScreen items, matrices,
-  panels, counters, buttons, indicators, world data, BML/IBS surfaces, color
-  schemes and the eight iScreen escave locations (`scripts/data/actint/locations/`)
-  are rebuilt in place before ActInt init and report `*_source=source` plus
-  `*_parity=ok`. The four ActInt `.uib` containers are removed; the native iScreen scene is still loaded from `oftr.uib`.
+  `fncMenu` graph, camera bitmap menus, game/iScreen items, matrices, panels,
+  counters, buttons, indicators, world data, BML/IBS surfaces, color schemes and
+  the eight iScreen escave locations (`scripts/data/actint/...`) are built from
+  the generated TOML sources before ActInt init; nothing is compared with or
+  copied from compiled tables. The loaders report `*_source=source` and
+  `*_parity=ok` (the parity field is a fixed success marker now that the
+  compiled comparison scaffolding is gone). The four ActInt `.uib` containers
+  are removed; the native iScreen scene is still loaded from `oftr.uib`.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
-  and `vangers::ui::LoadSourceActIntParameters` validates the fixed `pData` slots,
-  validates and applies the source values at
-  startup. `ui_hud` records `prm_source=source` and `prm_parity=ok`; the
-  compiled `.uib` tables are removed.
-- The ActInt `fncMenu` graph is source-first: the generated
-  `scripts/data/actint/menus/{low,high}_{en,ru}.lua` covers all game `menuList`
-  entries (the three surface menus and the Protractor, Mechanic Messiah, worlds
-  and Boot Sector item submenus with their up-menu items and events), the two
-  iScreen `i_menuList` menus (shop and quest/location) and the four menus
-  attached to iScreen item prototypes. `vangers::ui::LoadSourceActIntMenus`
-  builds the native `fncMenu` graph, compares it with the compiled menus and
-  swaps the contents in place before the layout pass, so every existing pointer
-  stays valid. `ui_hud` records `menu_source=source` and `menu_parity=ok`; the
-  compiled menu blocks are removed.
-- The camera bitmap menus are source-first: the generated
-  `scripts/data/actint/bitmaps/{low,high}.lua` static `aciBitmapMenu` and
-  `aciBitmapMenuItem` fields are compared and swapped in place before ActInt
-  init; BML size/state data, loaded pixels, camera option states and the
-  submenu owner stay runtime state. `ui_hud` records `bitmap_source=source` and
-  `bitmap_parity=ok`; the compiled bitmap menu blocks are removed.
-- The eight iScreen escave locations are source-first: the generated
-  `scripts/data/actint/locations/{low,high}_{en,ru}.lua` fields (localized names,
-  map/palette/screen/sound paths, exclusion lists, save screen and world ids,
-  location index bytes, object-id maps and the gate/matrix shutter definitions)
-  are compared and swapped in place before ActInt init; resolved object
-  pointers, loaded shutter pixels and map data stay runtime state. `ui_hud`
-  records `location_source=source` and `location_parity=ok`; the compiled
-  location blocks are removed.
-- The four HUD indicators (`IND_LOAD`, `IND_SPIRAL`, `IND_DVC`, `IND_NRG`) are
-  source-first: `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` is
-  generated from the pinned `main_l.inc`/`main_h.inc` sources with
-  `vangers_ui_content_ir --emit-lua indicators <source.scr> <output.lua>`;
-  `vangers::ui::LoadSourceActIntIndicators` compares and swaps the static
-  `aIndData` fields in place before ActInt init. Values, colors and value
-  pointers stay runtime state. `ui_hud` records `indicator_source=source` and
-  `indicator_parity=ok`; the compiled indicator fields are removed.
-- The inventory credits counter is source-first: the generated
-  `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` static
-  `CounterPanel` fields are compared and swapped in place before ActInt init;
-  values, value pointers and the IBS object stay runtime state. `ui_inventory`
-  records `counter_source=source` and `counter_parity=ok`; the compiled counter
-  fields are removed.
-- The four top-level HUD buttons (`INT_BUTTON`, the two inventory pickup
-  buttons and `INF_BUTTON`) are source-first: the generated
-  `scripts/data/actint/hud_buttons/{low,high}_{en,ru}.lua` static `aButton`
-  fields and BML frame headers are compared and swapped in place before ActInt
-  init; frame buffers, scan keys and the pressed/animation counters stay
-  runtime state. `ui_hud` and `ui_inventory` record `button_source=source` and
-  `button_parity=ok`; the compiled button fields are removed.
-- The three ActInt InfoPanels (inventory info, time and parameters) are
-  source-first: the generated `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua`
-  static fields are compared and swapped in place before ActInt init; text
-  rows, the BML/IBS objects and the iScreen owner stay runtime state. Hidden
-  panels keep runtime geometry. `ui_hud` and `ui_inventory` record
-  `panel_source=source` and `panel_parity=ok`; the compiled panel fields are removed.
-- The game and iScreen `invMatrix` prototypes are source-first: the generated
-  `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` static fields and cell
-  grids are compared and swapped in place before ActInt init; placed items,
-  parameter data and live UVS pointers stay runtime state. `ui_hud` and
-  `ui_inventory` record `matrix_source=source` and `matrix_parity=ok`; the
-  compiled matrix fields are removed.
-- The 78 game and 78 iScreen `invItem` prototypes are source-first: the
-  generated `scripts/data/actint/items/{low,high}_{en,ru}.lua` static fields
-  are compared and swapped in place before ActInt init; live item state, placed
-  matrix items, parameter data, menu links, loaded frames and UVS pointers stay
-  runtime state. `ui_hud` and `ui_inventory` record `item_source=source` and
-  `item_parity=ok`; the compiled item fields are removed.
-- The world map, map name table and world nodes are source-first: the generated
-  `scripts/data/actint/world/{low,high}_{en,ru}.lua` static fields are compared
-  and applied in place before ActInt init; runtime world ids, UVS ids, loaded
-  shapes and the redraw buffer stay runtime state. `ui_hud` and `ui_inventory`
-  record `world_source=source` and `world_parity=ok`; the compiled world data
-  is removed.
-- The BML/IBS surfaces and the two ActInt color schemes are source-first: the
-  generated `scripts/data/actint/surfaces/{low,high}_{en,ru}.lua` static fields
-  are compared and applied in place before ActInt init; loaded frames, XBM
-  images, resolved background pointers and runtime geometry stay runtime state.
-  `ui_hud` and `ui_inventory` record `surface_source=source` and
-  `surface_parity=ok`; the compiled surface fields are removed.
+  and `vangers::ui::LoadSourceActIntParameters` validates the fixed `pData` slots
+  and applies the source values at startup. `ui_hud` records `prm_source=source`
+  and `prm_parity=ok`; the compiled `.uib` tables are removed.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the
@@ -357,15 +284,12 @@ pinned `.scr`/`.inc` sources, including the upstream `a58af3ac` B-Zone unlock
 fix. `scripts/tests/122_ui_ml_source.lua` pins the schema, counts and the
 B-Zone unlocks. `vangers::ui::LoadSourceMlDatasets` loads the same file with
 toml11 at ActInt startup (scripting off included), validates every field and
-replaces the compiled `ml_data_set` blocks as one step; a bad file leaves the
-compiled fallback active and logs `source ML datasets disabled`. The `ui_hud`
-dump records `ml_source=source` when the source-first data is active and
-`ml_parity=ok` after a field-by-field comparison with the compiled fallback that
-was active before the replacement (commands are compared in execution order,
-because the legacy B-Zone repair appends the two unlock commands at the end of
-the list). The compiled fallback keeps `repair_bzone_speech_unlocks()` until the
-`.uib` ML block is deleted. The eight datasets currently live in one generated
-file; the per-escave split is tracked as `ML-01` in
+replaces the active `ml_data_set` graph as one step; a bad file leaves the
+previous graph active and logs `source ML datasets failed`. The `ui_hud` dump
+records `ml_source=source` when the source-first data is active and
+`ml_parity=ok`; the compiled comparison scaffolding is gone now that no compiled
+ML block remains. The eight datasets currently live in one generated file; the
+per-escave split is tracked as `ML-01` in
 `docs/scripting/spec/ui-content-file-map.md` and is intentionally deferred.
 
 ## Phase 5 — remove the binary path

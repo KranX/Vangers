@@ -380,19 +380,17 @@ native page drawing.
   `ml_data*.inc` sources. `scripts/tests/122_ui_ml_source.lua` pins the schema,
   counts and the B-Zone speech-unlock fix. `vangers::ui::LoadSourceMlDatasets`
   (`src/ui/ml_source.cpp`) reads the same file with toml11 at ActInt startup,
-  builds the native `aciML_*` graph and replaces the compiled block; the
-  `ui_hud` dump reports `ml_source=source` and `ml_parity=ok` (a field-by-field
-  comparison with the compiled fallback, using the runtime command execution
-  order).
+  builds the native `aciML_*` graph and installs it; the `ui_hud` dump reports
+  `ml_source=source` and `ml_parity=ok`.
 - `scripts/data/actint/parameters.lua` — generated source-first ActInt item and
   mech parameter tables (embedded TOML); produced by
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr` from the
   `item_prm.inc`/`mech_prm.inc` sources. `scripts/tests/123_ui_actint_parameters.lua`
   pins the 16 item ids and 24 matrix types with their fixed `pData` slots.
   `vangers::ui::LoadSourceActIntParameters` (`src/ui/actint_prm_source.cpp`)
-  reads the same file with toml11 at ActInt startup, validates and compares the
-  slots with the compiled tables, then applies the source values; the `ui_hud`
-  dump reports `prm_source=source` and `prm_parity=ok`.
+  reads the same file with toml11 at ActInt startup, validates the fixed `pData`
+  slots and applies the source values; the `ui_hud` dump reports
+  `prm_source=source` and `prm_parity=ok`.
 - `scripts/data/actint/menus/{low,high}_{en,ru}.lua` — generated source-first
   definitions of every ActInt `fncMenu`: the game `menuList` entries (the three
   surface menus plus the Protractor, Mechanic Messiah, worlds and Boot Sector
@@ -403,9 +401,8 @@ native page drawing.
   sources. `scripts/tests/124_ui_actint_menus.lua` pins the 7+2+4 menus per
   variant, the raw anchor geometry, visible rows, item ownership, event
   actions/data and localized labels. `vangers::ui::LoadSourceActIntMenus`
-  (`src/ui/actint_menu_source.cpp`) builds the native `fncMenu` graph, compares
-  it field by field with the compiled menus and swaps the contents in place
-  before `actIntDispatcher::init` runs the layout pass; the `ui_hud` dump reports
+  (`src/ui/actint_menu_source.cpp`) builds the native `fncMenu` graph before
+  `actIntDispatcher::init` runs the layout pass; the `ui_hud` dump reports
   `menu_source=source` and `menu_parity=ok`.
 - `scripts/data/actint/bitmaps/{low,high}.lua` — generated static fields of the
   camera `aciBitmapMenu` (id, size, active time, flags) and its three
@@ -413,9 +410,9 @@ native page drawing.
   `vangers_ui_content_ir --emit-lua bitmaps` from the pinned
   `main_l.inc`/`main_h.inc` sources. `scripts/tests/133_ui_actint_bitmap_menus.lua`
   pins both variants. `vangers::ui::LoadSourceActIntBitmapMenus`
-  (`src/ui/actint_bitmap_source.cpp`) compares and swaps the static fields in
-  place before ActInt init; BML size/state data, loaded pixels, camera option
-  states and the submenu owner stay runtime state. The `ui_hud` dump reports
+  (`src/ui/actint_bitmap_source.cpp`) builds the static fields from source before
+  ActInt init; BML size/state data, loaded pixels, camera option states and the
+  submenu owner stay runtime state. The `ui_hud` dump reports
   `bitmap_source=source` and `bitmap_parity=ok`.
 - `scripts/data/actint/hud_indicators/{low,high}_{en,ru}.lua` — generated static
   `aIndData` fields for the four HUD indicators (LOAD, SPIRAL, DVC, NRG);
@@ -423,18 +420,16 @@ native page drawing.
   `main_l.inc`/`main_h.inc` sources. `scripts/tests/125_ui_actint_hud_indicators.lua`
   pins the ids, types, corners, per-resolution offsets and localized prompts.
   `vangers::ui::LoadSourceActIntIndicators`
-  (`src/ui/actint_indicator_source.cpp`) compares and swaps only the static
-  fields in place before ActInt init; values, colors and value pointers stay
-  runtime state. The `ui_hud` dump reports `indicator_source=source` and
-  `indicator_parity=ok`.
+  (`src/ui/actint_indicator_source.cpp`) builds the static fields from source
+  before ActInt init; values, colors and value pointers stay runtime state. The
+  `ui_hud` dump reports `indicator_source=source` and `indicator_parity=ok`.
 - `scripts/data/actint/hud_counters/{low,high}_{en,ru}.lua` — generated static
   `CounterPanel` fields for the inventory credits counter and the iScreen shop
   credits counter; produced by `vangers_ui_content_ir --emit-lua counters` from
   the pinned `main_l.inc`/`main_h.inc` state. `scripts/tests/126_ui_actint_hud_counters.lua`
   pins the list/id/type, per-resolution geometry, font, max length and IBS name.
   `vangers::ui::LoadSourceActIntCounters`
-  (`src/ui/actint_counter_source.cpp`) compares and swaps only the static fields
-  in place before ActInt init; values, value pointers and the IBS object stay
+  (`src/ui/actint_counter_source.cpp`) builds the static fields from source before ActInt init; values, value pointers and the IBS object stay
   runtime state. The `ui_inventory` dump reports `counter_source=source` and
   `counter_parity=ok`.
 - `scripts/data/actint/hud_buttons/{low,high}_{en,ru}.lua` — generated static
@@ -444,8 +439,8 @@ native page drawing.
   `main_l.inc`/`main_h.inc` sources. `scripts/tests/127_ui_actint_hud_buttons.lua`
   pins geometry, anchor, control id, flags, action, event, prompt, frame
   sequence name and the BML header. `vangers::ui::LoadSourceActIntButtons`
-  (`src/ui/actint_button_source.cpp`) compares and swaps only the static fields
-  in place before ActInt `init()`; frame buffers, scan keys and the
+  (`src/ui/actint_button_source.cpp`) builds the static fields from source
+  before ActInt `init()`; frame buffers, scan keys and the
   pressed/animation counters stay runtime state. Both the `ui_hud` and
   `ui_inventory` dumps report `button_source=source` and `button_parity=ok`.
 - `scripts/data/actint/info_panels/{low,high}_{en,ru}.lua` — generated static
@@ -457,7 +452,7 @@ native page drawing.
   sizes, flags, fonts, spacing and the IBS names; the parameters panel omits
   x/y because its position is assigned when its mode opens.
   `vangers::ui::LoadSourceActIntPanels` (`src/ui/actint_panel_source.cpp`)
-  compares and swaps only the static fields in place before ActInt init; text
+  builds the static fields from source before ActInt init; text
   rows, the BML/IBS objects and the iScreen owner stay runtime state. Both the
   `ui_hud` and `ui_inventory` dumps report `panel_source=source` and
   `panel_parity=ok`.
@@ -468,7 +463,7 @@ native page drawing.
   map/palette/screen/sound paths, exclusion lists, save screen and world ids,
   location index bytes, object-id maps and gate/matrix shutter definitions.
   `vangers::ui::LoadSourceActIntLocations` (`src/ui/actint_location_source.cpp`)
-  compares and swaps the static fields in place before ActInt init; resolved
+  builds the static fields from source before ActInt init; resolved
   object pointers, loaded shutter pixels and map data stay runtime state. The
   `ui_hud` dump reports `location_source=source` and `location_parity=ok`.
 - The game now uses these generated ActInt files exclusively: `aInit` allocates
@@ -482,9 +477,9 @@ native page drawing.
   sources. `scripts/tests/129_ui_actint_matrices.lua` pins the list order,
   internal ids, geometry, anchors, max load, mech names, back BML names, AVI ids
   and the cell type/slot arrays. `vangers::ui::LoadSourceActIntMatrices`
-  (`src/ui/actint_matrix_source.cpp`) compares and swaps only the static fields
-  and the cell grid in place before ActInt init; placed items, parameter data
-  and live UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory`
+  (`src/ui/actint_matrix_source.cpp`) builds the static fields and the cell grid
+  from source before ActInt init; placed items, parameter data and live UVS
+  pointers stay runtime state. Both the `ui_hud` and `ui_inventory`
   dumps report `matrix_source=source` and `matrix_parity=ok`.
 - `scripts/data/actint/items/{low,high}_{en,ru}.lua` — generated static
   `invItem` prototype fields for the 78 game and 78 iScreen items; produced by
@@ -494,7 +489,7 @@ native page drawing.
   classes, flags, slot types, shapes, actions, number indices, comments, prompts,
   templates, frame names, AVI ids and mech part data.
   `vangers::ui::LoadSourceActIntItems` (`src/ui/actint_item_source.cpp`)
-  compares and swaps only the static fields in place before ActInt init; live
+  builds the static fields from source before ActInt init; live
   item state, placed matrix items, parameter data, menu links, loaded frames and
   UVS pointers stay runtime state. Both the `ui_hud` and `ui_inventory` dumps
   report `item_source=source` and `item_parity=ok`.
@@ -505,7 +500,7 @@ native page drawing.
   map name table, world-map geometry, shape files/offsets and the 10 world
   nodes with their positions, letters, shapes, fonts, names and links.
   `vangers::ui::LoadSourceActIntWorld` (`src/ui/actint_world_source.cpp`)
-  compares and applies the static fields in place before ActInt init; runtime
+  builds the static fields from source before ActInt init; runtime
   world ids, UVS ids, loaded shapes and the redraw buffer stay runtime state.
   Both the `ui_hud` and `ui_inventory` dumps report `world_source=source` and
   `world_parity=ok`.
@@ -516,8 +511,7 @@ native page drawing.
   `scripts/tests/132_ui_actint_surfaces.lua` pins the BML ids/flags/anchors and
   file names, the IBS fonts, XBM names, indicator offsets and background ids,
   and the two 60-entry color schemes. `vangers::ui::LoadSourceActIntSurfaces`
-  (`src/ui/actint_surface_source.cpp`) compares and applies the static fields
-  in place before ActInt init; loaded frames, XBM images, resolved background
+  (`src/ui/actint_surface_source.cpp`) builds the static fields from source before ActInt init; loaded frames, XBM images, resolved background
   pointers and runtime geometry stay runtime state. Both the `ui_hud` and
   `ui_inventory` dumps report `surface_source=source` and `surface_parity=ok`.
 

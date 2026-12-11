@@ -33,7 +33,6 @@
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_panel_source.h"
 #include "../ui/actint_prm_source.h"
-#include "../ui/actint_source_mode.h"
 #include "../ui/actint_surface_source.h"
 #include "../ui/actint_world_source.h"
 #include "../ui/ml_source.h"
@@ -643,10 +642,7 @@ void aInit(void) {
 	}
 
 	const bool russian = lang() == RUSSIAN;
-	// The ActInt graph is built from the generated scripts/data TOML files; the
-	// compiled .uib resources are no longer loaded by the game.
-	const bool source_only = true;
-	vangers::ui::SetActIntSourceOnlyMode(true);
+	// The ActInt graph is built from the generated scripts/data TOML files.
 	aScrDisp = new actIntDispatcher;
 	aciML_D = new aciML_Dispatcher;
 
@@ -661,26 +657,24 @@ void aInit(void) {
 
 	// The source graph needs the prototypes and cell grids before the parameter
 	// slots can be allocated and the item menus can be linked.
-	if (source_only) {
-		std::string matrix_error;
-		const bool matrix_ok =
-			vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
-		report_source(
-			"matrices",
-			matrix_ok,
-			matrix_error,
-			matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
-		);
-		std::string item_error;
-		const bool item_ok =
-			vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
-		report_source(
-			"items",
-			item_ok,
-			item_error,
-			item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
-		);
-	}
+	std::string matrix_error;
+	const bool matrix_ok =
+		vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
+	report_source(
+		"matrices",
+		matrix_ok,
+		matrix_error,
+		matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
+	);
+	std::string item_error;
+	const bool item_ok =
+		vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
+	report_source(
+		"items",
+		item_ok,
+		item_error,
+		item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
+	);
 
 	std::string prm_error;
 	const bool prm_ok = vangers::ui::LoadSourceActIntParameters(&prm_error);
@@ -754,27 +748,6 @@ void aInit(void) {
 		panel_ok ? vangers::ui::SourceActIntPanelsParityReport() : std::string()
 	);
 
-	if (!source_only) {
-		std::string matrix_error;
-		const bool matrix_ok =
-			vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
-		report_source(
-			"matrices",
-			matrix_ok,
-			matrix_error,
-			matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
-		);
-		std::string item_error;
-		const bool item_ok =
-			vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
-		report_source(
-			"items",
-			item_ok,
-			item_error,
-			item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
-		);
-	}
-
 	std::string world_error;
 	const bool world_ok =
 		vangers::ui::LoadSourceActIntWorld(russian, actintLowResFlag != 0, &world_error);
@@ -796,8 +769,7 @@ void aInit(void) {
 	std::string ml_error;
 	const bool ml_ok = vangers::ui::LoadSourceMlDatasets(&ml_error);
 	if (!ml_ok) {
-		// The compiled datasets stay active as the fallback until Phase 5.
-		std::cerr << "source ML datasets disabled: " << ml_error << '\n';
+		std::cerr << "source ML datasets failed: " << ml_error << '\n';
 	} else if (vangers::ui::SourceMlParityReport() != "ok") {
 		std::cerr << "source ML parity mismatch: " << vangers::ui::SourceMlParityReport() << '\n';
 	}

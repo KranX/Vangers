@@ -5,14 +5,12 @@
 #include "global.h"
 
 #include "actint/actint.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -121,30 +119,6 @@ struct ColorSchemeSource {
 	std::vector<int> colors;
 };
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckOptionalString(
-	const std::string &path,
-	const std::optional<std::string> &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	const std::string source_text = source ? *source : "";
-	if (source_text == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source_text + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
 bool CreateSurfaces(
 	const std::vector<BmlSource> &bmls,
 	const std::vector<IbsSource> &ibss,
@@ -193,151 +167,6 @@ bool CreateSurfaces(
 		}
 	}
 	g_surfaces_parity_report = "ok";
-	g_source_surfaces_active = true;
-	return true;
-}
-
-bool ReplaceSurfaces(
-	const std::vector<BmlSource> &bmls,
-	const std::vector<IbsSource> &ibss,
-	int color_count,
-	int color_len,
-	const std::vector<ColorSchemeSource> &colors,
-	std::string *error
-) {
-	if (aScrDisp == nullptr || aScrDisp->backList == nullptr || aScrDisp->ibsList == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	if (aScrDisp->backList->Size != static_cast<int>(bmls.size()) ||
-		aScrDisp->ibsList->Size != static_cast<int>(ibss.size())) {
-		return Fail(error, "source surface count does not match the compiled count");
-	}
-	if (color_count != aciNumColSchemes || color_len != aciColSchemeLen ||
-		color_count != static_cast<int>(colors.size())) {
-		return Fail(error, "source color scheme meta does not match the compiled data");
-	}
-	std::vector<bmlObject *> bml_targets;
-	std::vector<ibsObject *> ibs_targets;
-	bml_targets.reserve(bmls.size());
-	ibs_targets.reserve(ibss.size());
-	int remaining = aScrDisp->backList->Size;
-	for (auto *back = static_cast<bmlObject *>(aScrDisp->backList->first);
-		back != nullptr && remaining > 0;
-		back = static_cast<bmlObject *>(back->next), --remaining) {
-		if (back->frames != nullptr) {
-			return Fail(error, "ActInt BML surfaces must be replaced before init");
-		}
-		bml_targets.push_back(back);
-	}
-	remaining = aScrDisp->ibsList->Size;
-	for (auto *ibs = static_cast<ibsObject *>(aScrDisp->ibsList->first);
-		ibs != nullptr && remaining > 0;
-		ibs = static_cast<ibsObject *>(ibs->next), --remaining) {
-		if (ibs->image != nullptr || !ibs->backs.empty()) {
-			return Fail(error, "ActInt IBS surfaces must be replaced before init");
-		}
-		ibs_targets.push_back(ibs);
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < bmls.size() && parity == "ok"; ++index) {
-		const std::string path = "bml_objects[" + std::to_string(index) + "]";
-		if (!CheckInt(path + ".id", bmls[index].id, bml_targets[index]->ID, &parity) ||
-			!CheckInt(path + ".flags", bmls[index].flags, bml_targets[index]->flags, &parity) ||
-			!CheckInt(
-				path + ".anchor",
-				bmls[index].anchor,
-				static_cast<int>(bml_targets[index]->anchor),
-				&parity
-			) ||
-			!CheckOptionalString(
-				path + ".name", bmls[index].name, bml_targets[index]->name, &parity
-			)) {
-			break;
-		}
-	}
-	for (std::size_t index = 0; index < ibss.size() && parity == "ok"; ++index) {
-		const std::string path = "ibs_objects[" + std::to_string(index) + "]";
-		if (!CheckInt(path + ".id", ibss[index].id, ibs_targets[index]->ID, &parity) ||
-			!CheckInt(path + ".font", ibss[index].font, ibs_targets[index]->fontID, &parity) ||
-			!CheckOptionalString(
-				path + ".name", ibss[index].name, ibs_targets[index]->name, &parity
-			)) {
-			break;
-		}
-		for (int position = 0; position < 4 && parity == "ok"; ++position) {
-			if (!CheckInt(
-					path + ".ind_pos_x[" + std::to_string(position) + "]",
-					ibss[index].ind_pos_x[position],
-					ibs_targets[index]->indPosX[position],
-					&parity
-				) ||
-				!CheckInt(
-					path + ".ind_pos_y[" + std::to_string(position) + "]",
-					ibss[index].ind_pos_y[position],
-					ibs_targets[index]->indPosY[position],
-					&parity
-				)) {
-				break;
-			}
-		}
-		if (parity == "ok" &&
-			ibss[index].back_ids.size() != ibs_targets[index]->backObjIDs.size()) {
-			parity = path + ".back_ids: source count does not match";
-		}
-		for (std::size_t back = 0; back < ibss[index].back_ids.size() && parity == "ok" &&
-								   back < ibs_targets[index]->backObjIDs.size();
-			++back) {
-			CheckInt(
-				path + ".back_ids[" + std::to_string(back) + "]",
-				ibss[index].back_ids[back],
-				ibs_targets[index]->backObjIDs[back],
-				&parity
-			);
-		}
-	}
-	for (int scheme = 0; scheme < color_count && parity == "ok"; ++scheme) {
-		if (colors[scheme].index != scheme) {
-			parity = "color_schemes: source order is not contiguous";
-			break;
-		}
-		for (int color = 0; color < color_len && parity == "ok"; ++color) {
-			CheckInt(
-				"color_schemes[" + std::to_string(scheme) + "][" + std::to_string(color) + "]",
-				colors[scheme].colors[color],
-				aciColorSchemes[scheme][color],
-				&parity
-			);
-		}
-	}
-
-	for (std::size_t index = 0; index < bmls.size(); ++index) {
-		bmlObject *back = bml_targets[index];
-		back->ID = bmls[index].id;
-		back->flags = bmls[index].flags;
-		back->anchor = static_cast<unsigned int>(bmls[index].anchor);
-		delete[] back->name;
-		back->name = bmls[index].name ? CopyString(*bmls[index].name) : nullptr;
-	}
-	for (std::size_t index = 0; index < ibss.size(); ++index) {
-		ibsObject *ibs = ibs_targets[index];
-		ibs->ID = ibss[index].id;
-		ibs->fontID = ibss[index].font;
-		delete[] ibs->name;
-		ibs->name = ibss[index].name ? CopyString(*ibss[index].name) : nullptr;
-		for (int position = 0; position < 4; ++position) {
-			ibs->indPosX[position] = ibss[index].ind_pos_x[position];
-			ibs->indPosY[position] = ibss[index].ind_pos_y[position];
-		}
-		ibs->backObjIDs.assign(ibss[index].back_ids.begin(), ibss[index].back_ids.end());
-	}
-	for (int scheme = 0; scheme < color_count; ++scheme) {
-		for (int color = 0; color < color_len; ++color) {
-			aciColorSchemes[scheme][color] =
-				static_cast<unsigned char>(colors[scheme].colors[color]);
-		}
-	}
-	g_surfaces_parity_report = parity;
 	g_source_surfaces_active = true;
 	return true;
 }
@@ -456,10 +285,7 @@ bool LoadSourceActIntSurfaces(bool russian, bool low_res, std::string *error) {
 		}
 		colors.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateSurfaces(bmls, ibss, *color_count, *color_len, colors, error);
-	}
-	return ReplaceSurfaces(bmls, ibss, *color_count, *color_len, colors, error);
+	return CreateSurfaces(bmls, ibss, *color_count, *color_len, colors, error);
 }
 
 bool SourceActIntSurfacesActive() {

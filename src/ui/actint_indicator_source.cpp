@@ -6,13 +6,11 @@
 
 #include "actint/actint.h"
 #include "settings/text_encoding.h"
-#include "ui/actint_source_mode.h"
 #include "ui/embedded_source.h"
 #include "ui/layout_source.h"
 
 #include <cstddef>
 #include <cstring>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -153,72 +151,6 @@ aIndData *BuildIndicator(const IndicatorSource &source) {
 	return indicator;
 }
 
-bool CheckInt(const std::string &path, int source, int compiled, std::string *report) {
-	if (source == compiled) {
-		return true;
-	}
-	*report =
-		path + ": source " + std::to_string(source) + " != compiled " + std::to_string(compiled);
-	return false;
-}
-
-bool CheckString(
-	const std::string &path,
-	const std::string &source,
-	const char *compiled,
-	std::string *report
-) {
-	const std::string compiled_text = compiled != nullptr ? compiled : "";
-	if (source == compiled_text) {
-		return true;
-	}
-	*report = path + ": source \"" + source + "\" != compiled \"" + compiled_text + "\"";
-	return false;
-}
-
-bool CompareIndicator(
-	const IndicatorSource &source,
-	const aIndData *compiled,
-	std::string *report
-) {
-	const std::string path = "indicators[" + std::to_string(source.id) + "]";
-	const std::string prompt = vangers::settings::utf8_to_cp866(source.prompt);
-	const std::string bml =
-		compiled->bml != nullptr && compiled->bml->name != nullptr ? compiled->bml->name : "";
-	return CheckInt(path + ".id", source.id, compiled->ID, report) &&
-		   CheckInt(path + ".type", source.type, compiled->type, report) &&
-		   CheckInt(path + ".num_values", source.num_values, compiled->NumVals, report) &&
-		   CheckInt(path + ".x", source.x, compiled->PosX, report) &&
-		   CheckInt(path + ".y", source.y, compiled->PosY, report) &&
-		   CheckInt(path + ".flags", source.flags, compiled->flags, report) &&
-		   CheckInt(path + ".corner", source.corner, compiled->CornerNum, report) &&
-		   CheckString(path + ".prompt", prompt, compiled->promptData, report) &&
-		   CheckString(path + ".bml", source.bml, bml.c_str(), report);
-}
-
-bool FindCompiledIndicator(int id, aIndData **indicator, std::string *error) {
-	aIndData *found = nullptr;
-	int count = 0;
-	int remaining = aScrDisp->indList->Size;
-	for (auto *candidate = static_cast<aIndData *>(aScrDisp->indList->first);
-		candidate != nullptr && remaining > 0;
-		candidate = static_cast<aIndData *>(candidate->next), --remaining) {
-		if (candidate->ID != id) {
-			continue;
-		}
-		found = candidate;
-		++count;
-	}
-	if (count != 1) {
-		return Fail(
-			error,
-			"compiled HUD indicator " + std::to_string(id) + " count is " + std::to_string(count)
-		);
-	}
-	*indicator = found;
-	return true;
-}
-
 bool CreateIndicators(const std::vector<IndicatorSource> &sources, std::string *error) {
 	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
@@ -227,65 +159,6 @@ bool CreateIndicators(const std::vector<IndicatorSource> &sources, std::string *
 		aScrDisp->indList->connect(BuildIndicator(source));
 	}
 	g_indicators_parity_report = "ok";
-	g_source_indicators_active = true;
-	return true;
-}
-
-bool ReplaceIndicators(const std::vector<IndicatorSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
-		return Fail(error, "ActInt dispatcher is not initialized");
-	}
-	if (static_cast<int>(sources.size()) != aScrDisp->indList->Size) {
-		return Fail(
-			error,
-			"source indicator count " + std::to_string(sources.size()) +
-				" does not match the compiled count " + std::to_string(aScrDisp->indList->Size)
-		);
-	}
-	std::vector<std::unique_ptr<aIndData>> built;
-	built.reserve(sources.size());
-	std::vector<aIndData *> targets;
-	targets.reserve(sources.size());
-	for (const IndicatorSource &source : sources) {
-		aIndData *indicator = nullptr;
-		if (!FindCompiledIndicator(source.id, &indicator, error)) {
-			return false;
-		}
-		if (indicator->pict_buf != nullptr || indicator->SizeX != 0 || indicator->SizeY != 0) {
-			return Fail(error, "HUD indicators must be replaced before ActInt init");
-		}
-		if (indicator->NumVals != source.num_values) {
-			return Fail(
-				error,
-				"HUD indicator " + std::to_string(source.id) +
-					" num_values must match the compiled allocation"
-			);
-		}
-		targets.push_back(indicator);
-		built.emplace_back(BuildIndicator(source));
-	}
-
-	std::string parity = "ok";
-	for (std::size_t index = 0; index < sources.size() && parity == "ok"; ++index) {
-		CompareIndicator(sources[index], targets[index], &parity);
-	}
-
-	using std::swap;
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		aIndData *indicator = targets[index];
-		aIndData *source = built[index].get();
-		swap(indicator->ID, source->ID);
-		swap(indicator->type, source->type);
-		swap(indicator->NumVals, source->NumVals);
-		swap(indicator->PosX, source->PosX);
-		swap(indicator->PosY, source->PosY);
-		swap(indicator->flags, source->flags);
-		swap(indicator->CornerNum, source->CornerNum);
-		swap(indicator->promptData, source->promptData);
-		swap(indicator->bml, source->bml);
-	}
-	built.clear();
-	g_indicators_parity_report = parity;
 	g_source_indicators_active = true;
 	return true;
 }
@@ -334,10 +207,7 @@ bool LoadSourceActIntIndicators(bool russian, bool low_res, std::string *error) 
 		}
 		sources.push_back(std::move(source));
 	}
-	if (ActIntSourceOnlyMode()) {
-		return CreateIndicators(sources, error);
-	}
-	return ReplaceIndicators(sources, error);
+	return CreateIndicators(sources, error);
 }
 
 bool SourceActIntIndicatorsActive() {
