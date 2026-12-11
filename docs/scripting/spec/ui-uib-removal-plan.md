@@ -422,7 +422,7 @@ file; the per-escave split is tracked as `ML-01` in
 | Area | Files |
 | --- | --- |
 | `.uib` reader | `src/ui/native_ui_stream.cpp/.h` |
-| `.uib` consumers | `src/ui/native_screen_loader.cpp`, `native_actint_loader.cpp`, `native_actint_screens.cpp` |
+| `.uib` consumers | `src/ui/native_screen_loader.cpp` (game); `native_actint_loader.cpp`/`native_actint_screens.cpp` are dev-only `vangers_ui_content_ir` sources |
 | entry points | `src/iscreen/iscr_fnc.cpp`, `src/actint/ascr_fnc.cpp` |
 | build flag | `CMakeLists.txt`, `src/CMakeLists.txt` (`BINARY_SCRIPT`, `_BINARY_SCRIPT_`) |
 | manifest | `scripts/ui/content.toml` |
