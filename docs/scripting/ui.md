@@ -590,9 +590,10 @@ scenario runner. `VANGERS_UI_TEST_PAGE` selects one native screen in
 `MainMenuRTO::Init`, and `MainMenuRTO::Quant` runs the scenario against its
 `NativeMapPage` renderer once the page is current. `ui_lan_page` and
 `ui_identification_page` compare `tests/ui/golden/page/*.png` plus their text
-dumps; `ui_server_pages` covers the join, list, game-parameter, info, chat,
-create, register, select-game and Hall-of-Fame server chrome. Dynamic server
-lists and the results pages still need a canonical network fixture.
+dumps; `ui_server_pages` covers the join, LAN/Internet search and searching,
+configuration, failed/config-failed, game-parameter, info, chat, create,
+register, select-game, Hall-of-Fame, host and port server chrome. Dynamic
+server lists and the results pages still need a canonical network fixture.
 
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run

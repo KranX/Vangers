@@ -17,13 +17,20 @@ if ($Out -eq '') { $Out = Join-Path $root 'build\ui-server-pages-test' }
 $pages = @(
     @{ Page = 'Server screen'; Name = 'server' },
     @{ Page = 'Search server screen'; Name = 'server_search' },
+    @{ Page = 'iSearch server screen'; Name = 'server_isearch' },
+    @{ Page = 'Searching screen'; Name = 'server_searching' },
+    @{ Page = 'Configuration screen'; Name = 'server_player' },
+    @{ Page = 'Failed screen'; Name = 'server_failed' },
+    @{ Page = 'Config Failed screen'; Name = 'server_config_failed' },
     @{ Page = 'Game Params 0'; Name = 'server_game_params' },
     @{ Page = 'Server Info screen'; Name = 'server_info' },
     @{ Page = 'Chat screen'; Name = 'server_chat' },
     @{ Page = 'Create server screen'; Name = 'server_create' },
     @{ Page = 'Server Config screen'; Name = 'server_register' },
     @{ Page = 'Select Game'; Name = 'server_select_game' },
-    @{ Page = 'HallOfFame screen'; Name = 'server_hall_of_fame' }
+    @{ Page = 'HallOfFame screen'; Name = 'server_hall_of_fame' },
+    @{ Page = 'INet Host screen'; Name = 'server_host' },
+    @{ Page = 'Port screen'; Name = 'server_port' }
 )
 
 if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
