@@ -478,6 +478,10 @@ native page drawing.
   `vangers_ui_content_ir --emit-lua iscreen` from the pinned
   `data/iscreen/oftr*.scr` sources at `9f37f69d^`; the game builds the native
   `iScreen` objects from it with toml11 instead of reading a `.uib` container.
+  The `iScreenElement`/`iScreenObject`/`iScreen`/`iScreenDispatcher` `redraw`
+  bodies live in `src/ui/iscreen_draw.cpp`; the native classes keep parsing,
+  layout, state and event handling, and the layout renderer calls the moved
+  drawing code for the row-map pages.
 - `scripts/data/actint/matrices/{low,high}_{en,ru}.lua` — generated static
   `invMatrix` fields and cell grids for the game (`matrix`) and iScreen
   (`imatrix`) prototypes; produced by `vangers_ui_content_ir --emit-lua

@@ -43,6 +43,13 @@ replaced by the source-first ACS loader.
 referenced by the layouts and native widgets. Those assets are not the target
 of this plan; only the `.uib` container and the native widget graph are.
 
+The iScreen drawing ownership is split the same way as the ActInt widgets: the
+`iScreenElement`, `iScreenObject`, `iScreen` and `iScreenDispatcher` `redraw`
+bodies live in `src/ui/iscreen_draw.cpp`, while the native classes keep parsing,
+layout, state and event handling. The row-map pages still call those bodies
+through the native screen; replacing those call sites with layout-owned widget
+drawing is the remaining INT-09/MIG-01 work.
+
 Screens already driven by layouts (native widgets still draw or run events):
 
 - main menu, options, graphics, sound, controls;
