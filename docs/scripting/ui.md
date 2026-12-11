@@ -282,7 +282,7 @@ The `multiplayer` action still hands the frame to the native
 
 | Action | Native screen | Layout |
 | --- | --- | --- |
-| `multiplayer` | `Multiplayer screen` | `ui/layouts/lan` row map |
+| `multiplayer` | `Multiplayer screen` | `ui/layouts/lan` |
 
 The identification screens (`Identification screen` and
 `Identification screen2`) have a layout-owned row map in
@@ -293,33 +293,45 @@ trigger and connect/back events; the layout owns the CFG rows
 the native object. `MainMenuRTO::Quant` starts it when either native screen is
 current, so returning to the Main Screen keeps the normal layout handoff.
 
-The multiplayer entry page has the same row map in `scripts/ui/layouts/lan.lua`.
-It is the 800-offset iscreen, so the hit boxes keep absolute canvas coordinates
-and the renderer preserves `iScreenOffs = 800` while the layout is active. The
-native page still draws Join/Create/Port/Main Menu and runs the original row,
-press and screen-transition events; the layout names the four actions and
-forwards the click. `TickNativeMapLayoutUIs` starts it after the page slide and
-stops it when another screen becomes current.
+The multiplayer entry page is the first fully layout-drawn row-map page. It is
+the 800-offset iscreen, so the widgets keep absolute canvas coordinates and the
+renderer preserves `iScreenOffs = 800` while the layout is active. The layout
+owns the title, Join/Create/Port/Main Menu text and the source rows
+(150/230/310/430). Each row names its native iScreen object in
+`native_object`; the renderer reads that object's live height scale and smooth
+level, so selection, keyboard navigation and the original press animation stay
+identical. The native page still runs the row, press and screen-transition
+events; a click hit a layout row and is forwarded to the native screen. While
+a native event is active the native objects draw the frame, so the
+press/smooth/hold timing is unchanged; resting frames are drawn from the
+layout. `TickNativeMapLayoutUIs` starts it after the page slide and stops it
+when another screen becomes current.
 
-The join-server page ("Server screen") maps its Back/LAN/Internet rows through
-`scripts/ui/layouts/server.lua`. It is the offset-0 page; the Back option has
-different source positions in the English and localized builds, so the layout
-keeps the English `20,20` as its base and declares `x_ru = 330, y_ru = 393`.
-The native page still runs the server-list search and INet-host transitions.
+The join-server page ("Server screen") is still a native row map: its layout
+maps the Back/LAN/Internet rows through `scripts/ui/layouts/server.lua`. It is
+the offset-0 page; the Back option has different source positions in the
+English and localized builds, so the layout keeps the English `20,20` as its
+base and declares `x_ru = 330, y_ru = 393`. The native page still draws the
+lists and runs the server-list search and INet-host transitions.
+
+The three static server pages are layout-drawn: `server_searching`,
+`server_failed` and `server_config_failed` carry their source strings and
+`native_object` bindings. The native pages keep the search timer, ESC cancel
+and OK/Back events; the layouts own the text and hit rows, and the renderer
+switches to native drawing while a native event is active.
 
 The rest of the network flow uses the same native row-map pattern, one layout
 per page or page family: `server_create` (create), `server_search` and
-`server_isearch` (LAN/Internet lists), `server_searching` (empty map; the
-native ESC cancel lives in C++), `server_player` (both configuration pages),
-`server_failed`, `server_register` (host configuration), `server_config_failed`,
-`server_info`, `server_chat`, `server_select_game` (Select Game and
-Select Game2), `server_hall_of_fame`, `server_game_params` (all five parameter
-variants share the `80 + 40*n` rows), `server_host` and `server_port`. The
-native pages keep drawing and running the list, input, trigger, back and
-network events; the layouts own the source rows, the language-specific
-Back/OK positions and the named actions. `MainMenuRTO` walks a `NativeMapPage`
-table that maps each native screen name to its layout, and forwards only clicks
-that hit a mapped row. The native iScreen graph is built from the generated
+`server_isearch` (LAN/Internet lists), `server_player` (both configuration
+pages), `server_register` (host configuration), `server_info`, `server_chat`,
+`server_select_game` (Select Game and Select Game2), `server_hall_of_fame`,
+`server_game_params` (all five parameter variants share the `80 + 40*n` rows),
+`server_host` and `server_port`. The native pages keep drawing and running the
+list, input, trigger, back and network events; the layouts own the source rows,
+the language-specific Back/OK positions and the named actions. `MainMenuRTO`
+walks a `NativeMapPage` table that maps each native screen name to its layout;
+`layout_drawn` marks the pages whose text drawing has moved to the layout. The
+native iScreen graph is built from the generated
 `scripts/data/iscreen/oftr_{en,ru}.lua` TOML, so it is a `runtime` record
 (`iscreen_runtime`); no user-facing screen is native-only and no `.uib` file is
 loaded.
@@ -585,15 +597,20 @@ effects by left and right click and clicks the sound bar. Pass
 references. The `ui_harness` CTest is registered on Windows when the runtime
 resource directory is present.
 
-`tests/ui/run_page_harness.ps1` covers the native row-map pages with the same
-scenario runner. `VANGERS_UI_TEST_PAGE` selects one native screen in
-`MainMenuRTO::Init`, and `MainMenuRTO::Quant` runs the scenario against its
-`NativeMapPage` renderer once the page is current. `ui_lan_page` and
-`ui_identification_page` compare `tests/ui/golden/page/*.png` plus their text
-dumps; `ui_server_pages` covers the join, LAN/Internet search and searching,
-configuration, failed/config-failed, game-parameter, info, chat, create,
-register, select-game, Hall-of-Fame, host and port server chrome. Dynamic
-server lists and the results pages still need a canonical network fixture.
+`tests/ui/run_page_harness.ps1` covers the native pages with the same scenario
+runner. `VANGERS_UI_TEST_PAGE` selects one native screen in
+`MainMenuRTO::Init`; the test setup calls `prepare()` like a normal
+`show_screen()` and `StartEscave` recaptures the object backgrounds after
+`ivMap->accept`, so the goldens show the real selected/engraved rows instead of
+the hidden scales and stale background of a non-current screen.
+`VANGERS_UI_TEST_NATIVE_PAGE=1` forces the old native drawing path for an A/B
+comparison; the converted pages must match it pixel for pixel.
+`ui_lan_page` and `ui_identification_page` compare
+`tests/ui/golden/page/*.png` plus their text dumps; `ui_server_pages` covers the
+join, LAN/Internet search and searching, configuration, failed/config-failed,
+game-parameter, info, chat, create, register, select-game, Hall-of-Fame, host
+and port server chrome. Dynamic server lists and the results pages still need a
+canonical network fixture.
 
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run
@@ -770,7 +787,12 @@ dispatch remains.
   save-slot list, the escave pause overlay, the in-game inventory overlay, the
   escave shop ActInt overlay, the escave dialog overlay, the in-game world
   message, the surface HUD, the multiplayer main/detail results pages and the
-  server search/create/config/info/chat flow consume live layouts. The pause
+  server search/create/config/info/chat flow consume live layouts. The
+  multiplayer entry page and the static searching/failed/config-failed pages
+  draw their text from layouts too; they name their native iScreen objects in
+  `native_object` so live selection and press state stay native, and the
+  remaining network pages are still native row maps whose text is drawn by
+  `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,

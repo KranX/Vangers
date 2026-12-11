@@ -77,15 +77,18 @@ trigger and connect/back event lines, while the layout owns the CFG rows and
 named actions and forwards the original click to the native object. The layout
 starts from `MainMenuRTO::Quant` when either native screen is current.
 
-The multiplayer entry page ("Multiplayer screen") follows the same pattern:
-`ui/layouts/lan` owns the original Join/Create/Port/Main Menu rows
-(150/230/310/430) as invisible hit boxes with named actions. The page is the
+The multiplayer entry page ("Multiplayer screen") draws from
+`ui/layouts/lan`: the layout owns the title and Join/Create/Port/Main Menu rows
+(150/230/310/430), and each row names its native object in `native_object` so
+the renderer reads the live height scale and smooth level. The page is the
 800-offset iscreen, so the layout uses absolute canvas coordinates and the
 renderer keeps `iScreenOffs` at 800 while the layout is active; clicks are
 forwarded to the native screen, which keeps the row selection, press animation
 and server/identification transitions. `MainMenuRTO::Quant` starts it through
 `TickNativeMapLayoutUI` and stops it as soon as another native page becomes
-current.
+current. The three static searching/failed/config-failed server pages use the
+same binding and draw their text from their layouts; the remaining dynamic
+network pages still draw natively.
 
 The join-server page ("Server screen") uses `ui/layouts/server` for the
 Back/LAN/Internet rows. It is the offset-0 page; Back is at 20,20 in the

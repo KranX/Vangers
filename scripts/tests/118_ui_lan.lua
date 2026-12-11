@@ -16,10 +16,39 @@ local function allowed_actions()
 end
 
 local expected = {
-	{ id = "join", action = "join", y = 150 },
-	{ id = "create", action = "create", y = 230 },
-	{ id = "port", action = "port", y = 310 },
-	{ id = "back", action = "back", y = 430 },
+	{ id = "title", kind = "label", y = 20, text = "lan.title", native = "TitleStr" },
+	{
+		id = "join",
+		kind = "hitbox",
+		action = "join",
+		y = 150,
+		text = "lan.join",
+		native = "Join Option",
+	},
+	{
+		id = "create",
+		kind = "hitbox",
+		action = "create",
+		y = 230,
+		text = "lan.create",
+		native = "Create Option",
+	},
+	{
+		id = "port",
+		kind = "hitbox",
+		action = "port",
+		y = 310,
+		text = "lan.port",
+		native = "Port Option",
+	},
+	{
+		id = "back",
+		kind = "hitbox",
+		action = "back",
+		y = 430,
+		text = "lan.back",
+		native = "Main Menu Option",
+	},
 }
 
 test("lan layout maps the original multiplayer rows", function()
@@ -31,12 +60,14 @@ test("lan layout maps the original multiplayer rows", function()
 	for index, entry in ipairs(expected) do
 		local widget = model.widgets[index]
 		expect_equal(widget.id, entry.id)
-		expect_equal(widget.kind, "hitbox")
+		expect_equal(widget.kind, entry.kind)
 		expect_equal(widget.action, entry.action)
 		expect_equal(widget.x, 800)
 		expect_equal(widget.w, 800)
 		expect_equal(widget.y, entry.y)
 		expect_equal(widget.h, 32)
+		expect_equal(widget.text, entry.text)
+		expect_equal(widget.native_object, entry.native)
 		expect_true(widget.focusable == false, entry.id .. " is not focusable")
 	end
 end)
@@ -53,9 +84,11 @@ end)
 
 test("lan validates every named action", function()
 	for _, entry in ipairs(expected) do
-		local fields, error_message =
-			vangers.ui.screen.validate(definition, entry.action, {})
-		expect_true(fields ~= nil, entry.action .. ": " .. tostring(error_message))
+		if entry.action ~= nil then
+			local fields, error_message =
+				vangers.ui.screen.validate(definition, entry.action, {})
+			expect_true(fields ~= nil, entry.action .. ": " .. tostring(error_message))
+		end
 	end
 	local fields = vangers.ui.screen.validate(definition, "unknown", {})
 	expect_nil(fields)

@@ -16,10 +16,11 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=join,hitbox,800,150,800,32,,join,font=1,width=0,scale=256
-widget=create,hitbox,800,230,800,32,,create,font=1,width=0,scale=256
-widget=port,hitbox,800,310,800,32,,port,font=1,width=0,scale=256
-widget=back,hitbox,800,430,800,32,,back,font=1,width=0,scale=256
+widget=title,label,800,20,800,32,Multiplayer,,font=0,width=240,scale=256,native=256,native_smooth=0
+widget=join,hitbox,800,150,800,32,JOIN SERVER,join,font=1,width=474,scale=256,native=256,native_smooth=0
+widget=create,hitbox,800,230,800,32,CREATE SERVER,create,font=1,width=601,scale=256,native=-255,native_smooth=0
+widget=port,hitbox,800,310,800,32,SET SERVER PORT,port,font=1,width=667,scale=256,native=-255,native_smooth=0
+widget=back,hitbox,800,430,800,32,MAIN MENU,back,font=0,width=231,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

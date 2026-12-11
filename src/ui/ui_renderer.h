@@ -47,11 +47,14 @@ class LayoutUiRenderer {
 	// The legacy buttons keep their event/animation code; the layout owns the
 	// structure, named actions and hit boxes. Menu pages pass
 	// `draw_global_objects` so the main-menu decorations stay visible while the
-	// native page keeps drawing its own content.
+	// native page keeps drawing its own content. `native_page` switches a
+	// converted row-map page to layout-owned text drawing while the native
+	// iScreen keeps running its selection/press events.
 	bool StartEscave(
 		std::string_view screen_name,
 		std::string *error = nullptr,
-		bool draw_global_objects = false
+		bool draw_global_objects = false,
+		bool native_page = false
 	);
 	// Selects the escave location (0..6) whose geometry/art variants the next
 	// StartEscave applies. Called with the live `curLocData->ID`.
@@ -247,6 +250,8 @@ class LayoutUiRenderer {
 	void RestoreBackground();
 	void Render();
 	void RenderEscave();
+	void DrawScreenWidgets();
+	bool NativeWidgetState(const script::UiWidgetModel &widget, int *scale, int *smooth) const;
 	void RenderList(const script::UiWidgetModel &widget, int x, int y, int w, int h);
 	void RenderSlider(const script::UiWidgetModel &widget, int x, int y);
 	int ScaleX(int value) const;
@@ -293,6 +298,7 @@ class LayoutUiRenderer {
 	// map background.
 	bool escave_shop_page_ = false;
 	bool escave_draw_globals_ = false;
+	bool native_page_ = false;
 	iScreen *escave_screen_ = nullptr;
 	int escave_offset_ = 0;
 	int location_ = 0;

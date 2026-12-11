@@ -46,9 +46,11 @@ of this plan; only the `.uib` container and the native widget graph are.
 The iScreen drawing ownership is split the same way as the ActInt widgets: the
 `iScreenElement`, `iScreenObject`, `iScreen` and `iScreenDispatcher` `redraw`
 bodies live in `src/ui/iscreen_draw.cpp`, while the native classes keep parsing,
-layout, state and event handling. The row-map pages still call those bodies
-through the native screen; replacing those call sites with layout-owned widget
-drawing is the remaining INT-09/MIG-01 work.
+layout, state and event handling. The multiplayer entry page and the static
+searching/failed/config-failed server pages now draw their text from layouts;
+the identification and the remaining network row-map pages still call the
+native redraw through their page renderer. Replacing those call sites with
+layout-owned widget drawing is the remaining INT-09/MIG-01 work.
 
 Screens already driven by layouts (native widgets still draw or run events):
 
@@ -101,22 +103,25 @@ Remaining native-only screens:
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the
 text input/connect events, while the layout owns the CFG rows and named
-actions. The multiplayer entry page uses the same pattern in
-`ui/layouts/lan`: the native 800-offset page keeps drawing and running the
-Join/Create/Port/Main Menu events, while the layout owns the invisible row hit
-boxes and named actions. The join-server page uses `ui/layouts/server` for its
-Back/LAN/Internet rows, with the localized Back geometry in `x_ru`/`y_ru`.
+actions. The multiplayer entry page is layout-drawn in `ui/layouts/lan`: the
+layout owns the title and row text, each row binds to its native object for the
+live selection/press state, and the native 800-offset page still runs the
+Join/Create/Port/Main Menu events. The static searching/failed/config-failed
+pages use the same `native_object` binding and draw their text from
+`server_searching`, `server_failed` and `server_config_failed`. The join-server
+page uses `ui/layouts/server` for its Back/LAN/Internet rows, with the localized
+Back geometry in `x_ru`/`y_ru`.
 The rest of the network flow uses one row map per native page:
-`server_create`, `server_search`, `server_isearch`, `server_searching`,
-`server_player`, `server_failed`, `server_register`, `server_config_failed`,
-`server_info`, `server_chat`, `server_select_game`, `server_hall_of_fame`,
-`server_game_params`, `server_host` and `server_port`. The native iScreen keeps
-drawing the pages and running the list/input/trigger/back/network events; the
-layouts own the source rows, the language-specific Back/OK positions and the
-named actions, and forward the click. `MainMenuRTO` drives them through the
-`NativeMapPage` table. The native iScreen compatibility graph is therefore
-`runtime`-owned (`iscreen_runtime`) rather than a user-facing `server_flow`
-screen.
+`server_create`, `server_search`, `server_isearch`,
+`server_player`, `server_register`, `server_info`, `server_chat`,
+`server_select_game`, `server_hall_of_fame`, `server_game_params`,
+`server_host` and `server_port`. The native iScreen keeps
+drawing these dynamic pages and running the list/input/trigger/back/network
+events; the layouts own the source rows, the language-specific Back/OK
+positions and the named actions, and forward the click. `MainMenuRTO` drives
+them through the `NativeMapPage` table. The native iScreen compatibility graph
+is therefore `runtime`-owned (`iscreen_runtime`) rather than a user-facing
+`server_flow` screen.
 
 The ActInt tutorial prompt texts are no longer screen content: they
 resolve from `ui/panels/tutorial_prompts` and the shared catalog when scripting

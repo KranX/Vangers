@@ -78,6 +78,11 @@ struct UiWidgetModel {
 	// being migrated: the layout names the object, C++ copies its dynamic
 	// geometry/bitmap so the live ESCAVE entry uses the location-specific art.
 	std::string legacy_object;
+	// Native-page rows whose events still live in the iScreen graph. The layout
+	// owns the text and geometry; the renderer reads the live object's height
+	// scale and smooth level so selection and press animation stay identical.
+	// The binding disappears once the page events move to named actions.
+	std::string native_object;
 	// Source-first ACS content. The layout also carries the object ID and the
 	// native drawing parameters so C++ can build the original ACS object from
 	// TOML instead of reading a compiled .uib screen.

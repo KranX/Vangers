@@ -222,6 +222,9 @@ function layout.validate(screen, allowed_actions)
 			if widget.legacy_object ~= nil then
 				check_string(widget.legacy_object, label .. ".legacy_object")
 			end
+			if widget.native_object ~= nil then
+				check_string(widget.native_object, label .. ".native_object")
+			end
 			if widget.kind == "acs_input" or widget.kind == "acs_scroller" or
 				widget.kind == "acs_base" then
 				check_integer(widget.acs_id, label .. ".acs_id", 1, 65535)

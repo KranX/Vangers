@@ -451,7 +451,8 @@ bool LayoutUiRenderer::Start(std::string *error) {
 bool LayoutUiRenderer::StartEscave(
 	std::string_view screen_name,
 	std::string *error,
-	bool draw_global_objects
+	bool draw_global_objects,
+	bool native_page
 ) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
@@ -470,6 +471,7 @@ bool LayoutUiRenderer::StartEscave(
 	engine_ = &session->Engine();
 	escave_shop_page_ = screen_name == "escave_shop_chrome";
 	escave_draw_globals_ = draw_global_objects;
+	native_page_ = native_page;
 	if (iScrDisp->ActiveEv != nullptr) {
 		iScrDisp->end_event();
 	}
@@ -497,6 +499,11 @@ bool LayoutUiRenderer::StartEscave(
 		// live ActInt frame (AVI/matrices), so its background is not captured.
 		ivMap->accept(0, 599);
 		CaptureBackground();
+		// The native objects also keep their own background copies for putfon.
+		// Capture them from the same clean map; otherwise a page opened from a
+		// different screen would restore the previous screen's text inside its
+		// own bounding boxes.
+		escave_screen_->getfon();
 	}
 	BuildLegacyWidgets();
 	LoadSliders();
@@ -1612,6 +1619,7 @@ void LayoutUiRenderer::Stop() {
 	escave_mode_ = false;
 	escave_shop_page_ = false;
 	escave_draw_globals_ = false;
+	native_page_ = false;
 	escave_screen_ = nullptr;
 	escave_offset_ = 0;
 	results_mode_ = false;
@@ -3247,15 +3255,68 @@ void LayoutUiRenderer::Render() {
 
 	DrawGlobalObjects();
 	DrawMenuDecorationImages();
+	DrawScreenWidgets();
 
+	// Terrain bitmaps write heights, exactly like the legacy bitmap elements,
+	// so they belong before the color pass below.
+	DrawLegacyImages();
+
+	// i_terrPutStr writes heights into ivMap->lineT. Rebuild the color lines for
+	// the whole visible map and copy them to the 8-bit screen buffer, so this
+	// frame shows the new labels instead of the previous screen.
+	iregRender(0, 0, I_RES_X, I_RES_Y);
+	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+
+	// S-string text writes palette colors directly (put_buf2col), so the
+	// legacy text blocks must draw after the full color pass.
+	DrawLegacyText();
+
+	if (!status_.empty()) {
+		iPutStr(
+			ScaleX(24),
+			ScaleY(screen_.height - 24),
+			0,
+			reinterpret_cast<unsigned char *>(const_cast<char *>(status_.c_str())),
+			0,
+			256,
+			5,
+			255,
+			0
+		);
+	}
+}
+
+bool LayoutUiRenderer::NativeWidgetState(
+	const script::UiWidgetModel &widget,
+	int *scale,
+	int *smooth
+) const {
+	if (widget.native_object.empty() || escave_screen_ == nullptr) {
+		return false;
+	}
+	// The converted page keeps the native iScreen object for selection,
+	// keyboard navigation and the original press events. Only the pixels move
+	// to the layout: read the live height scale and dissolve level so the text
+	// follows the same animation state as the native object.
+	iScreenObject *object =
+		static_cast<iScreenObject *>(escave_screen_->get_object(widget.native_object.c_str()));
+	if (object == nullptr) {
+		return false;
+	}
+	*scale = object->curHeightScale;
+	*smooth = object->SmoothLevel;
+	return true;
+}
+
+void LayoutUiRenderer::DrawScreenWidgets() {
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
 		if (!widget.visible) {
 			continue;
 		}
-		const int x = ScaleX(widget.x);
-		const int y = ScaleY(widget.y);
-		const int w = ScaleX(widget.x + widget.w) - x;
-		const int h = ScaleY(widget.y + widget.h) - y;
+		const int x = escave_mode_ ? widget.x : ScaleX(widget.x);
+		const int y = escave_mode_ ? widget.y : ScaleY(widget.y);
+		const int w = escave_mode_ ? widget.w : ScaleX(widget.x + widget.w) - x;
+		const int h = escave_mode_ ? widget.h : ScaleY(widget.y + widget.h) - y;
 		if (widget.kind == "list") {
 			RenderList(widget, x, y, w, h);
 			continue;
@@ -3302,6 +3363,12 @@ void LayoutUiRenderer::Render() {
 			if (press_smooth_ && press_id_ == widget.id && scale <= 0) {
 				continue;
 			}
+		}
+		int native_scale = 0;
+		int native_smooth = 0;
+		if (NativeWidgetState(widget, &native_scale, &native_smooth)) {
+			scale = native_scale;
+			smooth = native_smooth;
 		}
 		const int space = widget.space >= 0 ? widget.space : 5;
 		const int text_width = iStrLen(
@@ -3356,34 +3423,6 @@ void LayoutUiRenderer::Render() {
 			);
 		}
 	}
-
-	// Terrain bitmaps write heights, exactly like the legacy bitmap elements,
-	// so they belong before the color pass below.
-	DrawLegacyImages();
-
-	// i_terrPutStr writes heights into ivMap->lineT. Rebuild the color lines for
-	// the whole visible map and copy them to the 8-bit screen buffer, so this
-	// frame shows the new labels instead of the previous screen.
-	iregRender(0, 0, I_RES_X, I_RES_Y);
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
-
-	// S-string text writes palette colors directly (put_buf2col), so the
-	// legacy text blocks must draw after the full color pass.
-	DrawLegacyText();
-
-	if (!status_.empty()) {
-		iPutStr(
-			ScaleX(24),
-			ScaleY(screen_.height - 24),
-			0,
-			reinterpret_cast<unsigned char *>(const_cast<char *>(status_.c_str())),
-			0,
-			256,
-			5,
-			255,
-			0
-		);
-	}
 }
 
 void LayoutUiRenderer::RenderEscave() {
@@ -3409,6 +3448,23 @@ void LayoutUiRenderer::RenderEscave() {
 		// before the page objects, matching the native dispatcher order.
 		DrawGlobalObjects();
 		DrawMenuDecorationImages();
+	}
+	if (native_page_) {
+		// The native page still runs the original selection/press/transition
+		// events. While one of those events owns the frame, draw the native
+		// objects so the scale/smooth/hold animation is exactly the original.
+		// Resting frames are layout widgets; their live height/smooth values
+		// come from the native object bound to each row.
+		if (iScrDisp->ActiveEv != nullptr || (iScrDisp->flags & SD_INPUT_STRING) != 0) {
+			escave_screen_->redraw(0);
+		} else {
+			DrawScreenWidgets();
+			DrawLegacyImages();
+		}
+		iregRender(iScreenOffs, 0, iScreenOffs + I_RES_X, I_RES_Y);
+		put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+		DrawLegacyText();
+		return;
 	}
 	escave_screen_->redraw(0);
 	// The layout bitmaps are the resting chrome. During a legacy button event
@@ -3698,6 +3754,13 @@ std::string LayoutUiRenderer::DumpForTest() const {
 				maximum, std::max(0, iGetOptionValue(music ? iMUSIC_VOLUME_CUR : iSOUND_VOLUME_CUR))
 			);
 			out << ",value=" << value << ",max=" << maximum;
+		}
+		if (!widget.native_object.empty()) {
+			int native_scale = 0;
+			int native_smooth = 0;
+			if (NativeWidgetState(widget, &native_scale, &native_smooth)) {
+				out << ",native=" << native_scale << ",native_smooth=" << native_smooth;
+			}
 		}
 		out << '\n';
 	}

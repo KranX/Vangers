@@ -262,6 +262,9 @@ bool ReadWidget(lua_State *state, int index, UiWidgetModel *widget, std::string 
 	if (!GetString(state, index, "legacy_object", &widget->legacy_object)) {
 		widget->legacy_object.clear();
 	}
+	if (!GetString(state, index, "native_object", &widget->native_object)) {
+		widget->native_object.clear();
+	}
 	GetInteger(state, index, "acs_id", &widget->acs_id);
 	GetInteger(state, index, "acs_font", &widget->acs_font);
 	if (!GetBoolean(state, index, "acs_iscreen_font", &widget->acs_iscreen_font)) {

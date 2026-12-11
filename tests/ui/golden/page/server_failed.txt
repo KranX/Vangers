@@ -16,7 +16,8 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=back,hitbox,0,260,800,32,,back,font=1,width=0,scale=256
+widget=message,label,0,200,800,32,Connection failed,,font=0,width=379,scale=256,native=256,native_smooth=0
+widget=back,hitbox,0,260,800,32,OK,back,font=0,width=53,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

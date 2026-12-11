@@ -237,6 +237,7 @@ local function screen_model(name)
 			file = widget.file,
 			variants = widget.variants,
 			legacy_object = widget.legacy_object,
+			native_object = widget.native_object,
 			acs_id = widget.acs_id,
 			acs_font = widget.acs_font,
 			acs_iscreen_font = widget.acs_iscreen_font,

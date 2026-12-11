@@ -469,12 +469,18 @@ int main() {
 	UiScreenModel lan;
 	Check(StartUiScreen(engine, "lan", &lan, &error), "start lan", error);
 	Check(lan.width == 1600 && lan.height == 600, "lan resolution");
-	Check(lan.widgets.size() == 4, "lan widget count");
+	Check(lan.widgets.size() == 5, "lan widget count");
+	const auto *lan_title = Find(lan, "title");
+	if (lan_title != nullptr) {
+		Check(lan_title->kind == "label", "lan title kind", lan_title->kind);
+		Check(lan_title->native_object == "TitleStr", "lan title native binding");
+	}
 	const auto *join = Find(lan, "join");
 	if (join != nullptr) {
 		Check(join->kind == "hitbox", "lan join kind", join->kind);
 		Check(join->x == 800 && join->y == 150 && join->w == 800, "lan join geometry");
 		Check(join->action == "join", "lan join action", join->action);
+		Check(join->native_object == "Join Option", "lan join native binding");
 	}
 	payload = UiActionPayload{};
 	Check(
@@ -554,7 +560,14 @@ int main() {
 		"start server searching",
 		error
 	);
-	Check(server_searching.widgets.empty(), "server searching has no rows");
+	Check(server_searching.widgets.size() == 3, "server searching text count");
+	const auto *searching_title = Find(server_searching, "search");
+	if (searching_title != nullptr) {
+		Check(searching_title->kind == "label", "server searching title kind");
+		Check(
+			searching_title->native_object == "SearchStr", "server searching title native binding"
+		);
+	}
 
 	UiScreenModel server_game_params;
 	Check(

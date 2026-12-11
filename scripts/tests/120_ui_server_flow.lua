@@ -1,7 +1,8 @@
 -- Server setup flow ("server_flow"): search/create/config/info/chat pages.
--- The native iscreen keeps drawing the page and running the original
--- list/input/trigger/back/network events; every layout maps the source rows as
--- invisible hit boxes and names the action before the click is forwarded.
+-- The native iscreen keeps running the original list/input/trigger/back/network
+-- events. Dynamic pages map their source rows as hit boxes; the static
+-- searching/failed/config-failed pages carry their text and bind to the native
+-- object state in `native_object`.
 vangers.require("data/toml")
 vangers.require("ui/layout")
 vangers.require("ui/screen")
@@ -162,13 +163,30 @@ test("server_isearch maps the Internet list and controls", function()
 	check_focus("server_isearch")
 end)
 
-test("server_searching has no interactive rows", function()
+test("server_searching maps the three source strings", function()
 	local model = load("server_searching")
 	expect_equal(model.name, "server_searching")
 	expect_equal(model.width, 800)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 0)
-	expect_nil(vangers.ui.layout.hit_test(model, 400, 300))
+	expect_equal(#model.widgets, 3)
+	local expected = {
+		{ id = "search", native = "SearchStr", y = 200, text = "searching.title" },
+		{ id = "wait", native = "WaitStr", y = 250, text = "searching.wait" },
+		{ id = "cancel", native = "CancelHint", y = 300, text = "searching.cancel" },
+	}
+	for index, entry in ipairs(expected) do
+		local widget = model.widgets[index]
+		expect_equal(widget.id, entry.id)
+		expect_equal(widget.kind, "label")
+		expect_equal(widget.native_object, entry.native)
+		expect_equal(widget.y, entry.y)
+		expect_equal(widget.text, entry.text)
+		expect_equal(widget.x, 0)
+		expect_equal(widget.w, 800)
+		expect_true(widget.focusable == false, entry.id .. " is not focusable")
+	end
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 210).id, "search")
+	expect_equal(vangers.ui.layout.hit_test(model, 400, 300).id, "cancel")
 	check_actions("server_searching", {})
 	check_focus("server_searching")
 end)
@@ -189,10 +207,18 @@ test("server_player maps the player settings rows", function()
 	check_focus("server_player")
 end)
 
-test("server_failed maps the OK row", function()
+test("server_failed maps the OK row and message", function()
 	local model = load("server_failed")
-	expect_equal(#model.widgets, 1)
-	check_widget(model.widgets[1], { id = "back", y = 260 })
+	expect_equal(#model.widgets, 2)
+	local message = model.widgets[1]
+	expect_equal(message.id, "message")
+	expect_equal(message.kind, "label")
+	expect_equal(message.native_object, "ConnectStr")
+	expect_equal(message.y, 200)
+	expect_equal(message.text, "failed.connect")
+	check_widget(model.widgets[2], { id = "back", y = 260 })
+	expect_equal(model.widgets[2].text, "failed.ok")
+	expect_equal(model.widgets[2].native_object, "Back Option")
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 270).id, "back")
 	check_actions("server_failed", { "back" })
 	check_focus("server_failed")
@@ -217,10 +243,25 @@ test("server_register maps the host configuration rows", function()
 	check_focus("server_register")
 end)
 
-test("server_config_failed maps the Back row", function()
+test("server_config_failed maps the message rows and Back", function()
 	local model = load("server_config_failed")
-	expect_equal(#model.widgets, 1)
-	check_widget(model.widgets[1], { id = "back", y = 380 })
+	expect_equal(#model.widgets, 4)
+	local expected = {
+		{ id = "line0", native = "Str0", y = 130, text = "config_failed.line0" },
+		{ id = "line1", native = "Str1", y = 180, text = "config_failed.line1" },
+		{ id = "line2", native = "Str2", y = 230, text = "config_failed.line2" },
+	}
+	for index, entry in ipairs(expected) do
+		local widget = model.widgets[index]
+		expect_equal(widget.id, entry.id)
+		expect_equal(widget.kind, "label")
+		expect_equal(widget.native_object, entry.native)
+		expect_equal(widget.y, entry.y)
+		expect_equal(widget.text, entry.text)
+	end
+	check_widget(model.widgets[4], { id = "back", y = 380 })
+	expect_equal(model.widgets[4].text, "failed.ok")
+	expect_equal(model.widgets[4].native_object, "Back Option")
 	expect_equal(vangers.ui.layout.hit_test(model, 400, 390).id, "back")
 	check_actions("server_config_failed", { "back" })
 	check_focus("server_config_failed")

@@ -18,6 +18,21 @@ local en = {
 	["menu.credits"] = "CREDITS",
 	["menu.quit"] = "EXIT",
 
+	["lan.title"] = "Multiplayer",
+	["lan.join"] = "JOIN SERVER",
+	["lan.create"] = "CREATE SERVER",
+	["lan.port"] = "SET SERVER PORT",
+	["lan.back"] = "MAIN MENU",
+
+	["searching.title"] = "Searching Servers",
+	["searching.wait"] = "Please wait",
+	["searching.cancel"] = "ESC - CANCEL",
+	["failed.connect"] = "Connection failed",
+	["failed.ok"] = "OK",
+	["config_failed.line0"] = "THE SERVER HAS ALREADY",
+	["config_failed.line1"] = "BEEN CONFIGURED BY",
+	["config_failed.line2"] = "ANOTHER PLAYER!",
+
 	["credits.title"] = "Credits",
 	["credits.original"] = "Original, 1998",
 	["credits.community"] = " Community,",
@@ -226,6 +241,21 @@ local ru = {
 	["menu.multiplayer"] = "СЕТЕВАЯ ИГРА",
 	["menu.credits"] = "АВТОРЫ",
 	["menu.quit"] = "ВЫХОД",
+
+	["lan.title"] = "Сетевая игра",
+	["lan.join"] = "НАЙТИ СЕРВЕР",
+	["lan.create"] = "СОЗДАТЬ СЕРВЕР",
+	["lan.port"] = "ПОРТ СЕРВЕРА",
+	["lan.back"] = "ГЛАВНОЕ МЕНЮ",
+
+	["searching.title"] = "Поиск Серверов",
+	["searching.wait"] = "Ждите",
+	["searching.cancel"] = "ESC - CANCEL",
+	["failed.connect"] = "Сбой подключения",
+	["failed.ok"] = "ОК",
+	["config_failed.line0"] = "ПРОСТИТЕ, НО СЕРВЕР",
+	["config_failed.line1"] = "УЖЕ СКОНФИГУРИРОВАН",
+	["config_failed.line2"] = "ДРУГИМ ИГРОКОМ!",
 
 	["credits.title"] = "О созвездиях",
 	["credits.original"] = "Оригинал, 1998",

@@ -387,20 +387,24 @@ struct NativeMapPage {
 	std::unique_ptr<vangers::ui::LayoutUiRenderer> renderer;
 	const char *screen;
 	const char *layout;
+	// The page text/geometry is already in the layout; the native screen keeps
+	// only its selection/press events. Pages that still need the native bitmap
+	// or dynamic text drawing leave this false.
+	bool layout_drawn = false;
 };
 
 NativeMapPage native_map_pages[] = {
-	{{}, "Multiplayer screen", "lan"},
+	{{}, "Multiplayer screen", "lan", true},
 	{{}, "Server screen", "server"},
 	{{}, "Create server screen", "server_create"},
 	{{}, "Search server screen", "server_search"},
 	{{}, "iSearch server screen", "server_isearch"},
-	{{}, "Searching screen", "server_searching"},
+	{{}, "Searching screen", "server_searching", true},
 	{{}, "Configuration screen", "server_player"},
 	{{}, "Configuration screen 2", "server_player"},
-	{{}, "Failed screen", "server_failed"},
+	{{}, "Failed screen", "server_failed", true},
 	{{}, "Server Config screen", "server_register"},
-	{{}, "Config Failed screen", "server_config_failed"},
+	{{}, "Config Failed screen", "server_config_failed", true},
 	{{}, "Server Info screen", "server_info"},
 	{{}, "Chat screen", "server_chat"},
 	{{}, "Select Game", "server_select_game"},
@@ -770,8 +774,12 @@ void TickNativeMapLayoutUI(NativeMapPage &page) {
 	if (layout_ui && layout_ui->Active()) {
 		layout_ui->Stop();
 	}
+	// TEST-13 A/B hook: force the native drawing path even for a converted
+	// page so the live goldens can be compared pixel for pixel.
+	const bool layout_drawn =
+		page.layout_drawn && std::getenv("VANGERS_UI_TEST_NATIVE_PAGE") == nullptr;
 	std::string error;
-	if (!page.renderer->StartEscave(page.layout, &error, true)) {
+	if (!page.renderer->StartEscave(page.layout, &error, true, layout_drawn)) {
 		std::cerr << page.layout << " layout disabled: " << error << '\n';
 		return;
 	}
@@ -2069,6 +2077,11 @@ void MainMenuRTO::Init(int id) {
 			iScrDisp->curScr = target;
 			iScreenOffs = target->ScreenOffs;
 			iScreenOffsDelta = 0;
+			// Normal navigation calls show_screen(), which prepares the target
+			// before the first frame. Without it every object stays at the
+			// hidden scale the dispatcher assigned to non-current screens, so
+			// the golden would not exercise the real selected/engraved rows.
+			target->prepare();
 			target->getfon();
 		}
 #	endif

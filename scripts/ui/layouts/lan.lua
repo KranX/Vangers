@@ -1,16 +1,30 @@
 -- Multiplayer entry page ("Multiplayer screen", the 800-offset page). The
--- native iscreen still draws the title and the Join/Create/Port/Main Menu
--- options and runs the original row events; this layout keeps the source CFG
--- rows (150/230/310/430) as invisible hit boxes with named actions. Clicks are
--- forwarded to the native screen, so the row selection, press animation and
--- screen transitions keep their original behavior.
+-- native iscreen still runs the Join/Create/Port/Main Menu selection, press
+-- animation and screen-transition events; this layout owns the visible text and
+-- the source rows (150/230/310/430). Each row binds to its native object so the
+-- renderer reads the live height scale and smooth level while drawing.
 --
--- The page lives at the 800 iscreen offset, so the hit boxes use absolute
--- canvas coordinates (local x + 800) exactly like the escave shop page.
+-- The page lives at the 800 iscreen offset, so the widgets use absolute canvas
+-- coordinates (local x + 800) exactly like the escave shop page.
 return [=[
 name = "lan"
 width = 1600
 height = 600
+
+[[widgets]]
+id = "title"
+kind = "label"
+x = 800
+y = 20
+w = 800
+h = 32
+text = "lan.title"
+font = 0
+terrain = 4
+level = 150
+align = "center"
+native_object = "TitleStr"
+focusable = false
 
 [[widgets]]
 id = "join"
@@ -19,7 +33,13 @@ x = 800
 y = 150
 w = 800
 h = 32
+text = "lan.join"
 action = "join"
+font = 1
+terrain = 2
+level = 150
+align = "center"
+native_object = "Join Option"
 focusable = false
 
 [[widgets]]
@@ -29,7 +49,13 @@ x = 800
 y = 230
 w = 800
 h = 32
+text = "lan.create"
 action = "create"
+font = 1
+terrain = 2
+level = 150
+align = "center"
+native_object = "Create Option"
 focusable = false
 
 [[widgets]]
@@ -39,7 +65,13 @@ x = 800
 y = 310
 w = 800
 h = 32
+text = "lan.port"
 action = "port"
+font = 1
+terrain = 2
+level = 150
+align = "center"
+native_object = "Port Option"
 focusable = false
 
 [[widgets]]
@@ -49,6 +81,12 @@ x = 800
 y = 430
 w = 800
 h = 32
+text = "lan.back"
 action = "back"
+font = 0
+terrain = 2
+level = 150
+align = "center"
+native_object = "Main Menu Option"
 focusable = false
 ]=]

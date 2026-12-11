@@ -1,9 +1,12 @@
 # Runs the deterministic live UI harness against one native menu page.
 #
 # `VANGERS_UI_TEST_PAGE` makes MainMenuRTO select the named native screen and
-# hand its NativeMapPage renderer to the shared scenario runner. This covers the
-# pages that are still row maps (LAN, identification, server flow) without a
-# network fixture. Goldens live in tests/ui/golden/page.
+# hand its NativeMapPage renderer to the shared scenario runner. The setup calls
+# prepare() and the page renderer recaptures the object backgrounds, so the
+# golden shows the page as a normal show_screen() would. Set
+# `VANGERS_UI_TEST_NATIVE_PAGE=1` to force the old native drawing path for an
+# A/B pixel check of a converted layout.
+# Goldens live in tests/ui/golden/page.
 param(
     [string]$Exe = '',
     [string]$Bin = '',
