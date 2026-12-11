@@ -258,6 +258,12 @@ oracle**, not a new runtime format.
   compared and applied in place before ActInt init; runtime world ids, UVS ids,
   loaded shapes and the redraw buffer stay runtime state. `ui_hud` and
   `ui_inventory` report `world_source=source` plus `world_parity=ok`.
+- Done: the BML/IBS surfaces and the two ActInt color schemes are source-first.
+  The generated `scripts/data/actint/surfaces/{low,high}_{en,ru}.lua` static
+  fields are compared and applied in place before ActInt init; loaded frames,
+  XBM images, resolved background pointers and runtime geometry stay runtime
+  state. `ui_hud` and `ui_inventory` report `surface_source=source` plus
+  `surface_parity=ok`.
 - Next: convert the remaining iScreen/ActInt screens and add the source-graph
   parity tests.
 - Deferred: split the single generated ML source

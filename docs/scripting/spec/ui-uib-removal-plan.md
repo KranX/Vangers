@@ -80,7 +80,7 @@ Remaining native-only screens:
   `ui/actint_panel_draw.cpp` and the renderer layer owns its pixels; the live
   native panels still supply the rows. The button, counter and indicator draw
   bodies live in `ui/actint_widget_draw.cpp` the same way. Remaining pieces are
-  the BML/IBS backgrounds, color schemes and remaining runtime menu data.
+  the bitmap/item/main menu data and the iScreen location/menu tables.
 - ActInt item/mech parameters are source-first: `scripts/data/actint/parameters.lua`
   is generated from the legacy `item_prm.inc`/`mech_prm.inc` sources with
   `vangers_ui_content_ir --emit-lua prm actint/aci_low.scr scripts/data/actint/parameters.lua`,
@@ -147,6 +147,13 @@ Remaining native-only screens:
   shapes and the redraw buffer stay runtime state. `ui_hud` and `ui_inventory`
   record `world_source=source` and `world_parity=ok`; the compiled world data
   stays as the fallback until Phase 5.
+- The BML/IBS surfaces and the two ActInt color schemes are source-first: the
+  generated `scripts/data/actint/surfaces/{low,high}_{en,ru}.lua` static fields
+  are compared and applied in place before ActInt init; loaded frames, XBM
+  images, resolved background pointers and runtime geometry stay runtime state.
+  `ui_hud` and `ui_inventory` record `surface_source=source` and
+  `surface_parity=ok`; the compiled surface fields stay as the fallback until
+  Phase 5.
 
 The identification screens already use a layout-owned interactive row map
 (`ui/layouts/identification`): the native iScreen keeps drawing and running the

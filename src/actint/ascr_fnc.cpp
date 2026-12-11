@@ -31,6 +31,7 @@
 #include "../ui/actint_menu_source.h"
 #include "../ui/actint_panel_source.h"
 #include "../ui/actint_prm_source.h"
+#include "../ui/actint_surface_source.h"
 #include "../ui/actint_world_source.h"
 #include "../ui/ml_source.h"
 #include "../ui/native_ui_stream.h"
@@ -721,6 +722,14 @@ void aInit(void) {
 	} else if (vangers::ui::SourceActIntWorldParityReport() != "ok") {
 		std::cerr << "source ActInt world parity mismatch: "
 				  << vangers::ui::SourceActIntWorldParityReport() << '\n';
+	}
+	std::string surface_error;
+	if (!vangers::ui::LoadSourceActIntSurfaces(russian, actintLowResFlag != 0, &surface_error)) {
+		// The compiled surface fields stay active as the fallback until Phase 5.
+		std::cerr << "source ActInt surfaces disabled: " << surface_error << '\n';
+	} else if (vangers::ui::SourceActIntSurfacesParityReport() != "ok") {
+		std::cerr << "source ActInt surfaces parity mismatch: "
+				  << vangers::ui::SourceActIntSurfacesParityReport() << '\n';
 	}
 	std::string ml_error;
 	if (!vangers::ui::LoadSourceMlDatasets(&ml_error)) {

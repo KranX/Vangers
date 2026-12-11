@@ -479,6 +479,17 @@ native page drawing.
   world ids, UVS ids, loaded shapes and the redraw buffer stay runtime state.
   Both the `ui_hud` and `ui_inventory` dumps report `world_source=source` and
   `world_parity=ok`.
+- `scripts/data/actint/surfaces/{low,high}_{en,ru}.lua` — generated static BML
+  background objects, IBS objects and ActInt color schemes; produced by
+  `vangers_ui_content_ir --emit-lua surfaces` from the pinned
+  `actint.inc`/`main_l.inc`/`main_h.inc` sources.
+  `scripts/tests/132_ui_actint_surfaces.lua` pins the BML ids/flags/anchors and
+  file names, the IBS fonts, XBM names, indicator offsets and background ids,
+  and the two 60-entry color schemes. `vangers::ui::LoadSourceActIntSurfaces`
+  (`src/ui/actint_surface_source.cpp`) compares and applies the static fields
+  in place before ActInt init; loaded frames, XBM images, resolved background
+  pointers and runtime geometry stay runtime state. Both the `ui_hud` and
+  `ui_inventory` dumps report `surface_source=source` and `surface_parity=ok`.
 
 ## Live harness (TEST-13)
 
