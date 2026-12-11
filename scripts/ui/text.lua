@@ -38,6 +38,9 @@ local en = {
 	["port.title"] = "Server Port:",
 	["port.default"] = "RESTORE",
 
+	["identification.title"] = "IDENTIFICATION",
+	["identification.password"] = "PASSWORD",
+
 	["searching.title"] = "Searching Servers",
 	["searching.wait"] = "Please wait",
 	["searching.cancel"] = "ESC - CANCEL",
@@ -275,6 +278,9 @@ local ru = {
 
 	["port.title"] = "Порт сервера:",
 	["port.default"] = "ВОСТАНОВИТЬ",
+
+	["identification.title"] = "ИНДЕНТИФИКАЦИЯ",
+	["identification.password"] = "ПАРОЛЬ",
 
 	["searching.title"] = "Поиск Серверов",
 	["searching.wait"] = "Ждите",

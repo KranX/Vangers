@@ -71,11 +71,11 @@ button events. The shop's mechos sign has variants only for l0/l2/l5; the
 other locations omit the source object, so the widget is hidden.
 
 The identification screens (both the single-player and multiplayer variants)
-use `ui/layouts/identification` as an interactive row map: the native iScreen
-still draws the title/name/color/password rows and runs the text input, color
-trigger and connect/back event lines, while the layout owns the CFG rows and
-named actions and forwards the original click to the native object. The layout
-starts from `MainMenuRTO::Quant` when either native screen is current.
+draw from `ui/layouts/identification`: the layout owns the title, labels and
+prompt rows; the name/password inputs and color trigger use `native_text` to
+read the live native string, while the native iScreen runs the text input,
+color trigger and connect/back event lines. The layout starts from
+`MainMenuRTO::Quant` when either native screen is current.
 
 The multiplayer entry page ("Multiplayer screen") draws from
 `ui/layouts/lan`: the layout owns the title and Join/Create/Port/Main Menu rows

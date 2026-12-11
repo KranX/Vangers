@@ -16,11 +16,16 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=back,hitbox,0,390,800,32,,back,font=1,width=0,scale=256
-widget=player_name,hitbox,0,150,800,32,,edit_name,font=1,width=0,scale=256
-widget=color,hitbox,0,230,800,32,,color,font=1,width=0,scale=256
-widget=password,hitbox,0,310,800,32,,edit_password,font=1,width=0,scale=256
-widget=ok,hitbox,0,350,800,32,,ok,font=1,width=0,scale=256
+widget=title,label,0,30,800,32,IDENTIFICATION,,font=0,width=342,scale=256,native=256,native_smooth=0
+widget=name_label,label,0,110,800,32,NAME,,font=3,width=81,scale=256,native=256,native_smooth=0
+widget=player_name,hitbox,0,150,800,32,,edit_name,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=color_label,label,0,190,800,32,COLOR,,font=3,width=105,scale=256,native=256,native_smooth=0
+widget=color,hitbox,0,230,800,32,,color,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=password_label,label,0,270,800,32,PASSWORD,,font=3,width=158,scale=256,native=256,native_smooth=0
+widget=password,hitbox,0,310,800,32,,edit_password,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=ok,hitbox,0,350,800,32,OK,ok,font=3,width=38,scale=256,native=256,native_smooth=0
+widget=back,hitbox,0,390,800,32,BACK,back,font=3,width=82,scale=256,native=256,native_smooth=0
+widget=cancel,label,0,430,800,32,ESC - CANCEL,,font=0,width=309,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

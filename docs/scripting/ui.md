@@ -285,13 +285,15 @@ The `multiplayer` action still hands the frame to the native
 | `multiplayer` | `Multiplayer screen` | `ui/layouts/lan` |
 
 The identification screens (`Identification screen` and
-`Identification screen2`) have a layout-owned row map in
-`scripts/ui/layouts/identification.lua`. The native iScreen still draws the
-title, name, color, password and OK/Back rows and runs the text input, color
-trigger and connect/back events; the layout owns the CFG rows
-(`110 + 40*n`), named actions and hit boxes and forwards the original click to
-the native object. `MainMenuRTO::Quant` starts it when either native screen is
-current, so returning to the Main Screen keeps the normal layout handoff.
+`Identification screen2`) are layout-drawn through
+`scripts/ui/layouts/identification.lua`. The layout owns the title,
+NAME/COLOR/PASSWORD labels, OK/Back prompts and the cancel hint; the name and
+password inputs plus the color trigger use `native_text` to read the live
+visible string from the bound native object. The native iScreen still runs the
+text input, color trigger and connect/back events; a click hits a layout row
+and is forwarded to the native object. `MainMenuRTO::Quant` starts it when
+either native screen is current, so returning to the Main Screen keeps the
+normal layout handoff.
 
 The multiplayer entry page is the first fully layout-drawn row-map page. It is
 the 800-offset iscreen, so the widgets keep absolute canvas coordinates and the
@@ -798,10 +800,11 @@ dispatch remains.
   message, the surface HUD, the multiplayer main/detail results pages and the
   server search/create/config/info/chat flow consume live layouts. The
   multiplayer entry page, the join-server page, the create/searching/failed/
-  config-failed/port pages and both player-settings pages draw their text from
-  layouts too; they name their native iScreen objects in
-  `native_object` so live selection and press state stay native, and the
-  player name/color and port rows use `native_text` for the live strings. The
+  config-failed/port pages, both player-settings pages and the identification
+  pages draw their text from layouts too; they name their native iScreen
+  objects in `native_object` so live selection and press state stay native, and
+  the player name/color, port and identification inputs use `native_text` for
+  the live strings. The
   remaining network pages are still native row maps whose text is drawn by
   `src/ui/iscreen_draw.cpp`. The pause
   screens use `ui/layouts/pause` and

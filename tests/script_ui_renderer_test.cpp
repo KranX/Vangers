@@ -458,7 +458,17 @@ int main() {
 		"start identification",
 		error
 	);
-	Check(identification.widgets.size() == 5, "identification widget count");
+	Check(identification.widgets.size() == 10, "identification widget count");
+	const auto *identification_title = Find(identification, "title");
+	if (identification_title != nullptr) {
+		Check(
+			identification_title->native_object == "TitleStr", "identification title native binding"
+		);
+	}
+	const auto *identification_name = Find(identification, "player_name");
+	if (identification_name != nullptr) {
+		Check(identification_name->native_text, "identification name native text");
+	}
 	const auto *identification_ok = Find(identification, "ok");
 	if (identification_ok != nullptr) {
 		Check(

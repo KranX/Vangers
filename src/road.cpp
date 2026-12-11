@@ -523,7 +523,8 @@ void TickEscaveLayoutUI() {
 			return;
 		}
 		std::string error;
-		if (!layout_ui->StartEscave("identification", &error, true)) {
+		const bool layout_drawn = std::getenv("VANGERS_UI_TEST_NATIVE_PAGE") == nullptr;
+		if (!layout_ui->StartEscave("identification", &error, true, layout_drawn)) {
 			std::cerr << "identification layout disabled: " << error << '\n';
 		} else {
 			layout_ui->QuantEscave();
@@ -722,7 +723,8 @@ void TickIdentificationLayoutUI() {
 		return;
 	}
 	std::string error;
-	if (!identification_layout_ui->StartEscave("identification", &error, true)) {
+	const bool layout_drawn = std::getenv("VANGERS_UI_TEST_NATIVE_PAGE") == nullptr;
+	if (!identification_layout_ui->StartEscave("identification", &error, true, layout_drawn)) {
 		std::cerr << "identification layout disabled: " << error << '\n';
 		return;
 	}

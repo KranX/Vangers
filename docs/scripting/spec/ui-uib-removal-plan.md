@@ -100,10 +100,11 @@ Remaining native-only screens:
   and applies the source values at startup. `ui_hud` records `prm_source=source`
   and `prm_parity=ok`; the compiled `.uib` tables are removed.
 
-The identification screens already use a layout-owned interactive row map
-(`ui/layouts/identification`): the native iScreen keeps drawing and running the
-text input/connect events, while the layout owns the CFG rows and named
-actions. The multiplayer entry page is layout-drawn in `ui/layouts/lan`: the
+The identification screens are layout-drawn in `ui/layouts/identification`:
+the layout owns the title, labels and prompt rows; the name/password inputs
+and color trigger read their live visible string from the native object with
+`native_text`, while the native iScreen keeps running the text input/connect
+events. The multiplayer entry page is layout-drawn in `ui/layouts/lan`: the
 layout owns the title and row text, each row binds to its native object for the
 live selection/press state, and the native 800-offset page still runs the
 Join/Create/Port/Main Menu events. The join-server page owns its title and
