@@ -235,6 +235,11 @@ game_config {
 }
 ```
 
+Progress (2026-12-13): the typed `game_config` model, legacy `ServerData`
+adapter, `VANGERS-GAMECONFIG/1` query/response and a cross-language C++/Rust
+hash golden are implemented. Mod-declared mode schemas and mod-supplied
+parameters remain open.
+
 Rules:
 
 - the mode definition and its parameter schema are content, not C++ `switch`
