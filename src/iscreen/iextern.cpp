@@ -1454,6 +1454,23 @@ void iInitMultiGames(void) {
 	}
 }
 
+static int iMultiGameIndexForGameType(int game_type) {
+	switch (game_type) {
+	case VAN_WAR:
+		return iMP_VAN_WAR;
+	case MECHOSOMA:
+		return iMP_MECHOSOMA;
+	case PASSEMBLOSS:
+		return iMP_PASSEMBLOSS;
+	case HUNTAGE:
+		return iMP_HUNTAGE;
+	case MUSTODONT:
+		return iMP_MUSTODONT;
+	default:
+		return game_type;
+	}
+}
+
 void iGetMultiGameParameters(void) {
 	int value;
 	time_t tm;
@@ -1554,12 +1571,26 @@ void iGetMultiGameParameters(void) {
 		my_server_data.Mustodont.TeamMode = value;
 		break;
 	}
+
+	// A mod mode reuses a base parameter screen but keeps its real legacy game
+	// type in the wire config (HUNTAGE/MUSTODONT differ from their UI index).
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		const int base = network_game_mode_base_game_type(mod_mode);
+		if (base >= 0) {
+			my_server_data.GameType = base;
+		}
+	}
 }
 
 void iSetMultiGameParameters(void) {
 	int value = 0;
 
 	iCurMultiGame = my_server_data.GameType;
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		iCurMultiGame = iMultiGameIndexForGameType(my_server_data.GameType);
+	}
 
 	switch (iCurMultiGame) {
 	case iMP_VAN_WAR:

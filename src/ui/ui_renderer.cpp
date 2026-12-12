@@ -2731,7 +2731,11 @@ void LayoutUiRenderer::ActivateAction(
 		};
 		network_set_game_mode(payload.name.c_str());
 		int base = network_game_mode_base_game_type(payload.name.c_str());
-		if (base < 0) {
+		if (base == HUNTAGE) {
+			base = 3; // iMP_HUNTAGE parameter page
+		} else if (base == MUSTODONT) {
+			base = 4; // iMP_MUSTODONT parameter page
+		} else if (base < 0 || base > 4) {
 			base = 2; // PASSEMBLOSS
 		}
 		open_game_params(base);
