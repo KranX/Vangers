@@ -238,7 +238,9 @@ game_config {
 Progress (2026-12-13): the typed `game_config` model, legacy `ServerData`
 adapter, `VANGERS-GAMECONFIG/1` query/response and a cross-language C++/Rust
 hash golden are implemented. Mod-declared mode schemas and mod-supplied
-parameters remain open.
+parameters remain open. The generic mod-entity foundation now has sealed type
+symbols, server-assigned ids with generations, typed state, world snapshots and
+owner cleanup; entity wire handlers and client replication remain.
 
 Rules:
 
