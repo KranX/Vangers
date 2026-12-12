@@ -1868,6 +1868,15 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		)
 		SET_TESTS_PROPERTIES(ui_server_pages_ru PROPERTIES TIMEOUT 300 RESOURCE_LOCK ui_bin)
 		ADD_TEST(
+			NAME ui_mod_mode_menu
+			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_mod_mode_menu.ps1"
+				-Exe "$<TARGET_FILE:vangers>"
+				-Bin "${PROJECT_SOURCE_DIR}/vangers/bin"
+				-Out "${CMAKE_CURRENT_BINARY_DIR}/ui-mod-mode-test"
+		)
+		SET_TESTS_PROPERTIES(ui_mod_mode_menu PROPERTIES TIMEOUT 120 RESOURCE_LOCK ui_bin)
+		ADD_TEST(
 			NAME ui_page_ab
 			COMMAND powershell -NoProfile -ExecutionPolicy Bypass
 				-File "${CMAKE_CURRENT_LIST_DIR}/ui/run_page_ab.ps1"
