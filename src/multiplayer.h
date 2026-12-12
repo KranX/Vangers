@@ -44,11 +44,16 @@ const int ITEM_TRANSFER =
 	0x96; // TransferType(1), OldID(4), OldTime(4), DeleteBody(1), NewCreateObjectBody
 const int MOD_MANIFEST = 0x97; // Version(2), Game(4), Count(2), Hash(8), Entries
 const int GAME_CONFIG_QUERY = 0x98;
+const int ENTITY_TYPES = 0x99;
+const int ENTITY_CREATE = 0x9A;
+const int ENTITY_UPDATE = 0x9B;
+const int ENTITY_DELETE = 0x9C;
 
 const char MOD_MANIFEST_CAPABILITY[] = "VANGERS-MODS/1";
 const char GAME_CONFIG_CAPABILITY[] = "VANGERS-GAMECONFIG/1";
+const char ENTITY_CAPABILITY[] = "VANGERS-ENTITIES/1";
 const char NETWORK_CAPABILITIES[] =
-	"VANGERS-MODS/1,VANGERS-GAMECONFIG/1";
+	"VANGERS-MODS/1,VANGERS-GAMECONFIG/1,VANGERS-ENTITIES/1";
 
 // Служебные получаемые
 const int GAMES_LIST_RESPONSE = 0xC1; // Number(1),{ game_ID(1), game_Name(str) }
@@ -80,6 +85,11 @@ const int ITEM_STATE = 0xD8;		   // ItemState(1), PreviousID(4), NewUpdateObject
 const int ITEM_REMOVED = 0xD9;		   // ItemID(4), PairedID(4), Reason(1)
 const int MOD_MANIFEST_ACK = 0xDA;	   // Status(1), Game(4), ExpectedHash(8), Reason(1)
 const int GAME_CONFIG_RESPONSE = 0xDB; // typed game_config payload
+const int ENTITY_TYPES_ACK = 0xDC;	   // Status(1), Count(2), Hash(8)
+const int ENTITY_CREATED = 0xDD;	   // full entity record
+const int ENTITY_UPDATED = 0xDE;	   // full entity record
+const int ENTITY_REMOVED = 0xDF;	   // Entity ID(8)
+const int ENTITY_SNAPSHOT = 0xE0;	   // full entity record
 
 const int ITEM_TRANSFER_PICKUP = 1;	   // STUFF -> DEVICE
 const int ITEM_TRANSFER_DROP = 2;	   // DEVICE -> STUFF

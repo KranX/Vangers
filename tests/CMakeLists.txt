@@ -168,6 +168,18 @@ TARGET_INCLUDE_DIRECTORIES(network_entity_test PRIVATE
 
 ADD_TEST(NAME network_entity COMMAND network_entity_test)
 
+ADD_EXECUTABLE(network_entity_store_test
+	network_entity_store_test.cpp
+	../src/network_entity.cpp
+	../src/network_entity_store.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(network_entity_store_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME network_entity_store COMMAND network_entity_store_test)
+
 ADD_EXECUTABLE(iscreen_cancel_timing_test
 	iscreen_cancel_timing_test.cpp
 )
