@@ -157,6 +157,17 @@ TARGET_INCLUDE_DIRECTORIES(network_game_config_test PRIVATE
 
 ADD_TEST(NAME network_game_config COMMAND network_game_config_test)
 
+ADD_EXECUTABLE(network_entity_test
+	network_entity_test.cpp
+	../src/network_entity.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(network_entity_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME network_entity COMMAND network_entity_test)
+
 ADD_EXECUTABLE(iscreen_cancel_timing_test
 	iscreen_cancel_timing_test.cpp
 )
