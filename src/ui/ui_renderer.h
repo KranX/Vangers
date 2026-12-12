@@ -125,8 +125,8 @@ class LayoutUiRenderer {
 	// live HUD golden alongside the native menu dump.
 	std::string HudMenusForTest() const;
 	// Binds the multiplayer results page ("MultiGame Results screen" or
-	// "... screen 2"). The native iscreen keeps drawing the columns and running
-	// the row/back events; the layout hydrates the live row geometry and text.
+	// "... screen 2"). The layout draws the live row/title/back text at rest;
+	// the native iscreen keeps running the row/back events.
 	bool StartResults(std::string_view screen_name, std::string *error = nullptr);
 	bool ResultsActive() const noexcept {
 		return active_ && results_mode_;

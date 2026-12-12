@@ -526,38 +526,16 @@ bool LayoutUiRenderer::StartEscave(
 }
 
 bool LayoutUiRenderer::StartResults(std::string_view screen_name, std::string *error) {
-	Stop();
-	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr) {
-		if (error != nullptr) {
-			*error = "live scripting session is not running";
-		}
+	// The results pages are ordinary iscreen pages with live row strings, so
+	// they use the same background capture/resting-layout/native-event path as
+	// the network row maps.
+	const bool layout_drawn = std::getenv("VANGERS_UI_TEST_NATIVE_PAGE") == nullptr;
+	if (!StartEscave(screen_name, error, false, layout_drawn)) {
 		return false;
 	}
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
-		if (error != nullptr) {
-			*error = "results screen is not ready";
-		}
-		return false;
-	}
-	engine_ = &session->Engine();
-	const char *language = lang() == RUSSIAN ? "ru" : "en";
-	std::string language_error;
-	script::SelectUiLanguage(*engine_, language, &language_error);
-	LoadDynamicLabels();
-	if (!script::StartUiScreen(*engine_, screen_name, &screen_, error)) {
-		engine_ = nullptr;
-		return false;
-	}
-	results_screen_ = iScrDisp->curScr;
-	results_offset_ = results_screen_->ScreenOffs;
-	// The native iscreen still paints the results columns; the layout only
-	// records the row/title/back surfaces and named actions.
-	// The original iscreen draws the results page and owns the row/back
-	// events. The layout only records the live structure, so it must not
-	// repaint over the native frame.
 	results_mode_ = true;
-	active_ = true;
+	results_screen_ = escave_screen_;
+	results_offset_ = escave_offset_;
 	return true;
 }
 
@@ -567,7 +545,9 @@ void LayoutUiRenderer::QuantResults(iScreen *current) {
 	}
 	if (current == nullptr || current != results_screen_) {
 		Stop();
+		return;
 	}
+	QuantEscave();
 }
 
 bool LayoutUiRenderer::StartPause(std::string *error) {

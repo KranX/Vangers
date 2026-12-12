@@ -31,6 +31,28 @@ $pages = @(
         Page = 'iSearch server screen'
         Name = 'server_isearch_servers'
         Env = @{ VANGERS_UI_TEST_SERVERS = '1' }
+    },
+    @{
+        Page = 'MultiGame Results screen'
+        Name = 'results_chrome'
+        Env = @{ VANGERS_UI_TEST_RESULTS = '1' }
+    },
+    @{
+        Page = 'MultiGame Results screen 2'
+        Name = 'results_detail'
+        Env = @{ VANGERS_UI_TEST_RESULTS = '1' }
+    },
+    @{
+        Page = 'MultiGame Results screen'
+        Name = 'results_chrome_ru'
+        Args = @('-russian')
+        Env = @{ VANGERS_UI_TEST_RESULTS = '1' }
+    },
+    @{
+        Page = 'MultiGame Results screen 2'
+        Name = 'results_detail_ru'
+        Args = @('-russian')
+        Env = @{ VANGERS_UI_TEST_RESULTS = '1' }
     }
 )
 
@@ -65,6 +87,10 @@ foreach ($entry in $pages) {
                 [System.Environment]::SetEnvironmentVariable($key, $entry.Env[$key])
             }
         }
+        $harnessArgs = @{}
+        if ($entry.ContainsKey('Args')) {
+            $harnessArgs.ExtraArgs = $entry.Args
+        }
         try {
             & (Join-Path $PSScriptRoot 'run_page_harness.ps1') `
                 -Exe $Exe `
@@ -72,7 +98,8 @@ foreach ($entry in $pages) {
                 -Out $target `
                 -Page $entry.Page `
                 -Scenario $scenario `
-                -Name $name
+                -Name $name `
+                @harnessArgs
         } finally {
             Remove-Item Env:\VANGERS_UI_TEST_NATIVE_PAGE -ErrorAction SilentlyContinue
             foreach ($key in $saved_env.Keys) {

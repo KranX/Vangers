@@ -1777,6 +1777,57 @@ void iPrepareResults(void) {
 	}
 }
 
+// TEST-13 results fixture: fill both results screens with deterministic rows
+// so the page harness/screenshot A/B sees live Place/Prm/NumStr text without a
+// network game. The normal game data path still goes through iPrepareResults.
+void iPrepareTestResults(void) {
+	int i;
+	char place[32];
+	char name[64];
+	char number[32];
+
+	if (iPlaces == nullptr) {
+		iPlaces = new iMultiResultString *[iMP_MAX_PLACE];
+		for (i = 0; i < iMP_MAX_PLACE; i++) {
+			iPlaces[i] = new iMultiResultString;
+			char placeName[32];
+			char strName[32];
+			char numName[32];
+			snprintf(placeName, sizeof(placeName), "PlaceStr%d", i);
+			snprintf(strName, sizeof(strName), "PrmStr%d", i);
+			snprintf(numName, sizeof(numName), "NumStr%d", i);
+			iPlaces[i]->init("MultiGame Results screen", placeName, strName, numName);
+		}
+	}
+	if (iResults == nullptr) {
+		iResults = new iMultiResultString *[iMP_MAX_RESULT];
+		for (i = 0; i < iMP_MAX_RESULT; i++) {
+			iResults[i] = new iMultiResultString;
+			char placeName[32];
+			char strName[32];
+			char numName[32];
+			snprintf(placeName, sizeof(placeName), "PlaceStr%d", i);
+			snprintf(strName, sizeof(strName), "PrmStr%d", i);
+			snprintf(numName, sizeof(numName), "NumStr%d", i);
+			iResults[i]->init("MultiGame Results screen 2", placeName, strName, numName);
+		}
+	}
+
+	for (i = 0; i < iMP_MAX_PLACE; i++) {
+		snprintf(place, sizeof(place), "%d.", i + 1);
+		snprintf(name, sizeof(name), "Player %d", i + 1);
+		snprintf(number, sizeof(number), "%d", (i + 1) * 123);
+		iPlaces[i]->set_data(place, name, number);
+		iPlaces[i]->redraw();
+	}
+	for (i = 0; i < iMP_MAX_RESULT; i++) {
+		snprintf(place, sizeof(place), "Stat %d", i + 1);
+		snprintf(number, sizeof(number), "%d", (i + 1) * 11);
+		iResults[i]->set_data("", place, number);
+		iResults[i]->redraw();
+	}
+}
+
 void iSortPlayers(int mode) {
 	int i, flag = 1, num;
 	double tmp;

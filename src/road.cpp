@@ -435,6 +435,10 @@ vangers::ui::LayoutUiRenderer *NativePageRendererFor(const char *screen) {
 		std::string_view(screen) == "Identification screen2") {
 		return identification_layout_ui.get();
 	}
+	if (std::string_view(screen) == "MultiGame Results screen" ||
+		std::string_view(screen) == "MultiGame Results screen 2") {
+		return results_layout_ui.get();
+	}
 	for (NativeMapPage &page : native_map_pages) {
 		if (std::string_view(page.screen) == screen) {
 			return page.renderer.get();
@@ -455,6 +459,9 @@ bool LayoutEscaveInputHook(int code, int x, int y) {
 		if (page.renderer != nullptr && page.renderer->HandleLiveInput(code, x, y)) {
 			return true;
 		}
+	}
+	if (results_layout_ui != nullptr && results_layout_ui->HandleLiveInput(code, x, y)) {
+		return true;
 	}
 	return false;
 }
@@ -665,10 +672,9 @@ iScreen *CurrentResultsScreen() {
 	return nullptr;
 }
 
-// The legacy results screen already draws itself and runs its row/back
-// events. The layout binding only records the live row geometry/actions; it
-// must not call Render() or consume input. Results only exist after a network
-// game, so this path intentionally has no live test fixture.
+// The results screens draw their title/rows from the layouts at rest and hand
+// the frame back to the native objects while a row/back event is active. Clicks
+// on the layout row boxes are forwarded to the original iscreen event.
 void TickResultsLayoutUI() {
 	if (!uvsLiveUiRendererEnabled()) {
 		if (results_layout_ui && results_layout_ui->ResultsActive()) {
@@ -2088,6 +2094,14 @@ void MainMenuRTO::Init(int id) {
 			// TEST-13 network-list fixture: seed the Internet list with
 			// deterministic names so the page harness exercises the live row
 			// text instead of only the source placeholders.
+			if (std::getenv("VANGERS_UI_TEST_RESULTS") != nullptr &&
+				(std::string_view(test_page) == "MultiGame Results screen" ||
+					std::string_view(test_page) == "MultiGame Results screen 2")) {
+				extern void iPrepareTestResults(void);
+				iPrepareTestResults();
+				target->prepare();
+				target->getfon();
+			}
 			if (std::getenv("VANGERS_UI_TEST_SERVERS") != nullptr &&
 				std::string_view(test_page) == "iSearch server screen") {
 				avaible_servers.delete_all();

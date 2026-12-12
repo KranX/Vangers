@@ -47,7 +47,7 @@ test("renderer models every layout with resolved text", function()
 		expect_true(#model.widgets >= 2, name .. " widget count")
 		for _, widget in ipairs(model.widgets) do
 			expect_true(type(widget.label) == "string", name .. "." .. widget.id .. " label")
-			if widget.kind == "label" or widget.kind == "button" then
+			if (widget.kind == "label" or widget.kind == "button") and not widget.native_text then
 				expect_true(#widget.label > 0, name .. "." .. widget.id .. " empty label")
 			end
 		end

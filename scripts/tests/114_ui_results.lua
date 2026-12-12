@@ -1,6 +1,8 @@
 -- Static validation for the multiplayer results layouts. Results only appear
--- after a network game, so there is no canonical live fixture: the rows, hit
--- boxes and named actions are checked against the original iscreen objects.
+-- after a network game; the page harness seeds deterministic rows with
+-- VANGERS_UI_TEST_RESULTS for the live screenshot A/B, while this test checks
+-- the row geometry, native bindings and named actions against the original
+-- iscreen objects.
 
 vangers.require("data/toml")
 vangers.require("ui/layout")
@@ -23,7 +25,8 @@ test("results main page owns the ten rows", function()
 	expect_equal(#screen.widgets, 32)
 
 	local title = layout.find(screen, "title")
-	expect_equal(title.text, "results.title")
+	expect_equal(title.text, "results.game_title")
+	expect_equal(title.native_object, "TitleStr")
 
 	for index = 0, 9 do
 		local y = 80 + index * 40
@@ -31,21 +34,28 @@ test("results main page owns the ten rows", function()
 		expect_equal(place.kind, "label")
 		expect_equal(place.x, 20)
 		expect_equal(place.y, y)
+		expect_equal(place.native_object, "Place" .. index)
+		expect_equal(place.native_text, true)
+		expect_equal(place.native_center, true)
 
 		local name = layout.find(screen, "name" .. index)
-		expect_equal(name.kind, "button")
+		expect_equal(name.kind, "hitbox")
 		expect_equal(name.action, "details")
 		expect_equal(name.x, 100)
 		expect_equal(name.y, y)
+		expect_equal(name.native_object, "Prm" .. index)
 
 		local score = layout.find(screen, "score" .. index)
 		expect_equal(score.kind, "label")
 		expect_equal(score.x, 600)
 		expect_equal(score.y, y)
+		expect_equal(score.native_object, "PrmNum" .. index)
 	end
 
 	local back = layout.find(screen, "back")
 	expect_equal(back.action, "back")
+	expect_equal(back.x, 481)
+	expect_equal(back.text, "results.ok")
 
 	local hit = layout.hit_test(screen, 150, 80)
 	expect_true(hit ~= nil)
@@ -71,5 +81,7 @@ test("results detail page keeps the offset rows non-selectable", function()
 
 	local back = layout.find(screen, "back")
 	expect_equal(back.action, "back")
-	expect_equal(back.x, 820)
+	expect_equal(back.x, 1261)
+	expect_equal(layout.find(screen, "title").x, 800)
+	expect_equal(layout.find(screen, "name0").native_text, true)
 end)

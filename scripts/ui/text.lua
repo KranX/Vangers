@@ -307,6 +307,8 @@ local en = {
 	["results.player"] = "Player",
 	["results.rating"] = "Rating",
 	["results.back"] = "BACK",
+	["results.game_title"] = "Game Results",
+	["results.ok"] = "OK",
 
 	["shop.title"] = "Shop",
 	["shop.goods"] = "Goods",
@@ -630,6 +632,8 @@ local ru = {
 	["results.player"] = "Игрок",
 	["results.rating"] = "Рейтинг",
 	["results.back"] = "НАЗАД",
+	["results.game_title"] = "Результаты Игры",
+	["results.ok"] = "ОК",
 
 	["shop.title"] = "Магазин",
 	["shop.goods"] = "Товары",

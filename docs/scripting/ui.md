@@ -245,13 +245,14 @@ transitions stop the HUD layout.
 
 The multiplayer results pages use `scripts/ui/layouts/results_chrome.lua` and
 `results_detail.lua` plus matching `scripts/ui/screens` modules. They own the
-`MultiGame Results screen` / `MultiGame Results screen 2` row, title and Back
-Option surfaces with explicit geometry; `StartResults`/`QuantResults` track
-the live native page while the original iscreen keeps drawing the columns and
-running the row/back press and smooth events. The first page validates
-`details` and `back`, the second page validates `back` and keeps its rows
-non-selectable. Results only appear after a network game, so this has static
-layout tests but no live golden.
+`MultiGame Results screen` / `MultiGame Results screen 2` title, the ten
+Place/Prm/NumStr rows and the OK/Back row. Every cell uses `native_text` and
+`native_center`; the native iscreen keeps the row/back press and smooth events,
+and `StartResults` uses the same background-capture/resting-layout path as the
+network pages. The first page validates `details` and `back`; the second page
+validates `back` and keeps its rows non-selectable. `VANGERS_UI_TEST_RESULTS=1`
+seeds deterministic player/stat rows, so EN/RU A/B goldens cover both pages
+without a live network game.
 
 The escave dialog answer menu content comes from
 `scripts/ui/panels/dialog_answers.lua`: the optional prefix menu, the
@@ -382,10 +383,11 @@ layout. The native iScreen graph is built from the generated
 `scripts/data/iscreen/oftr_{en,ru}.lua` TOML, so it is a `runtime` record
 (`iscreen_runtime`); no user-facing screen is native-only and no `.uib` file is
 loaded.
-The network work itself and the per-player results pages are still verified
-only when a canonical network fixture exists. The headless `results` model is
-not a single-player screen: the single-player ending still uses the legacy
-game-over text sequence.
+The live network data flow (join/create/connect and real server lists) is still
+verified only when a canonical network fixture exists; the page rendering itself
+is covered by the synthetic server-list and results fixtures. The headless
+`results` model is not a single-player screen: the single-player ending still
+uses the legacy game-over text sequence.
 
 The menu decorations are a shared panel, not a screen:
 `scripts/ui/layouts/menu_decorations.lua` carries the eleven `Bug00..Bug10`
@@ -661,8 +663,10 @@ with `-russian` and compare the `_ru` goldens. `ui_page_ab` runs representative
 pages through both drawing paths (`VANGERS_UI_TEST_NATIVE_PAGE=1` and the
 layout) and checks the screenshots and dumps match. `VANGERS_UI_TEST_SERVERS=1`
 seeds the Internet list with five deterministic fixture servers, so the live
-`ServerStr0`..`ServerStr4` rows are covered by the A/B run. The results pages
-still need a real network fixture.
+`ServerStr0`..`ServerStr4` rows are covered by the A/B run.
+`VANGERS_UI_TEST_RESULTS=1` seeds both results pages with deterministic rows
+and `ui_page_ab` covers them in EN and RU. The live network data flow still
+needs a real network fixture.
 
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run
@@ -878,9 +882,9 @@ dispatch remains.
   the indicator/menu/button/panel/IBS surfaces, C++ checks the native info mode,
   while ActInt keeps drawing them. The results pages
   use `ui/layouts/results_chrome`/`results_detail` + `StartResults`/
-  `QuantResults`: the layouts own the ten Place/Prm/NumStr row surfaces, title and
-  Back Option, while the native iscreen keeps drawing them and running the
-  row/back events. The escave location page and the shop page now consume
+  `QuantResults`: the layouts draw the ten Place/Prm/NumStr rows, title and
+  OK/Back row with `native_text` + `native_center`, while the native iscreen
+  keeps running the row/back events. The escave location page and the shop page now consume
   `ui/layouts/escave_chrome`/`escave_shop_chrome` for their bitmap buttons and
   actions, but still draw them through the matching legacy `iScreenObject`
   events/pixels. The shop item list chrome, the escave information panels,
