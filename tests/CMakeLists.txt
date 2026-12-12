@@ -615,6 +615,27 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_types COMMAND script_types_test)
 
+	ADD_EXECUTABLE(script_game_mode_test
+		script_game_mode_test.cpp
+		../src/network_game_config.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_game_mode_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_game_mode_test PRIVATE
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+		TEST_GAME_MODES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_modes"
+		TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+	)
+
+	TARGET_LINK_LIBRARIES(script_game_mode_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_game_mode COMMAND script_game_mode_test)
+
 ADD_EXECUTABLE(script_full_game_catalog_test
 script_full_game_catalog_test.cpp
 )

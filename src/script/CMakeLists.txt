@@ -2,6 +2,7 @@ ADD_LIBRARY(vangers_script STATIC
 	behavior_host.cpp
 	entity_handle.cpp
 	game_data.cpp
+	game_mode.cpp
 	gameplay_hooks.cpp
 	headless_save.cpp
 	headless_world.cpp

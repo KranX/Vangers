@@ -1,0 +1,408 @@
+#include "game_mode.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <limits>
+#include <set>
+
+namespace vangers::script {
+
+namespace {
+
+constexpr std::size_t kMaxModeNameBytes = 64;
+constexpr std::size_t kMaxFieldNameBytes = 64;
+constexpr std::size_t kMaxTextBytes = 256;
+constexpr std::size_t kMaxFields = 64;
+constexpr std::size_t kMaxCheckpoints = 256;
+constexpr int kMaxCoordinate = 1'000'000;
+constexpr int kMaxSpawnRadius = 1'000'000;
+constexpr std::uint16_t kMaxVersion = 0xffff;
+
+constexpr std::uint64_t kFnvOffset = 0xcbf29ce484222325ull;
+constexpr std::uint64_t kFnvPrime = 0x100000001b3ull;
+
+void HashBytes(std::uint64_t *hash, const void *data, std::size_t size) {
+	const auto *bytes = static_cast<const std::uint8_t *>(data);
+	for (std::size_t i = 0; i < size; ++i) {
+		*hash ^= static_cast<std::uint64_t>(bytes[i]);
+		*hash *= kFnvPrime;
+	}
+}
+
+void HashU8(std::uint64_t *hash, std::uint8_t value) {
+	HashBytes(hash, &value, 1);
+}
+
+void HashU16(std::uint64_t *hash, std::uint16_t value) {
+	const std::uint8_t bytes[2] = {
+		static_cast<std::uint8_t>(value & 0xff),
+		static_cast<std::uint8_t>((value >> 8) & 0xff),
+	};
+	HashBytes(hash, bytes, sizeof(bytes));
+}
+
+void HashU64(std::uint64_t *hash, std::uint64_t value) {
+	std::uint8_t bytes[8];
+	for (int i = 0; i < 8; ++i) {
+		bytes[i] = static_cast<std::uint8_t>((value >> (i * 8)) & 0xff);
+	}
+	HashBytes(hash, bytes, sizeof(bytes));
+}
+
+void HashString(std::uint64_t *hash, const std::string &value) {
+	HashU16(hash, static_cast<std::uint16_t>(value.size()));
+	HashBytes(hash, value.data(), value.size());
+}
+
+bool IsSafeIdentifier(std::string_view text) {
+	if (text.empty() || text.size() > kMaxFieldNameBytes) {
+		return false;
+	}
+	for (unsigned char character : text) {
+		if (!std::isalnum(character) && character != '_') {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool IsSafeModeName(std::string_view text) {
+	if (text.empty() || text.size() > kMaxModeNameBytes) {
+		return false;
+	}
+	const std::size_t colon = text.find(':');
+	if (colon == std::string_view::npos || colon == 0 || colon + 1 >= text.size()) {
+		return false;
+	}
+	const std::string_view namespace_part = text.substr(0, colon);
+	const std::string_view leaf = text.substr(colon + 1);
+	if (!IsSafeIdentifier(namespace_part) || leaf.empty()) {
+		return false;
+	}
+	for (unsigned char character : leaf) {
+		if (!std::isalnum(character) && character != '_' && character != '-' &&
+			character != '.') {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool IsSafeModel(std::string_view text) {
+	if (text.empty() || text.size() > 64) {
+		return false;
+	}
+	for (unsigned char character : text) {
+		if (!std::isalnum(character) && character != '_' && character != '-') {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ValidateCheckpoints(const std::vector<GameModeCheckpoint> &checkpoints, std::string *error) {
+	if (checkpoints.size() > kMaxCheckpoints) {
+		if (error != nullptr) {
+			*error = "game mode declares too many checkpoints";
+		}
+		return false;
+	}
+	std::set<int> indices;
+	for (const GameModeCheckpoint &checkpoint : checkpoints) {
+		if (checkpoint.index < 0 ||
+			static_cast<std::size_t>(checkpoint.index) >= kMaxCheckpoints) {
+			if (error != nullptr) {
+				*error = "checkpoint index is out of range";
+			}
+			return false;
+		}
+		if (!indices.insert(checkpoint.index).second) {
+			if (error != nullptr) {
+				*error = "duplicate checkpoint index";
+			}
+			return false;
+		}
+		if (checkpoint.x < -kMaxCoordinate || checkpoint.x > kMaxCoordinate ||
+			checkpoint.y < -kMaxCoordinate || checkpoint.y > kMaxCoordinate) {
+			if (error != nullptr) {
+				*error = "checkpoint position is out of range";
+			}
+			return false;
+		}
+		if (checkpoint.next < -1 ||
+			checkpoint.next >= static_cast<int>(kMaxCheckpoints)) {
+			if (error != nullptr) {
+				*error = "checkpoint next index is out of range";
+			}
+			return false;
+		}
+	}
+	if (checkpoints.empty()) {
+		return true;
+	}
+	if (indices.count(0) == 0) {
+		if (error != nullptr) {
+			*error = "checkpoint chain must start at index 0";
+		}
+		return false;
+	}
+
+	std::set<int> visited;
+	int current = 0;
+	while (current != -1) {
+		if (!visited.insert(current).second) {
+			if (error != nullptr) {
+				*error = "checkpoint chain contains a cycle";
+			}
+			return false;
+		}
+		const auto found = std::find_if(
+			checkpoints.begin(),
+			checkpoints.end(),
+			[current](const GameModeCheckpoint &checkpoint) {
+				return checkpoint.index == current;
+			}
+		);
+		if (found == checkpoints.end()) {
+			if (error != nullptr) {
+				*error = "checkpoint chain references a missing index";
+			}
+			return false;
+		}
+		current = found->next;
+	}
+	if (visited.size() != checkpoints.size()) {
+		if (error != nullptr) {
+			*error = "checkpoint chain does not visit every checkpoint";
+		}
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
+const char *GameModeFieldTypeName(GameModeFieldType type) {
+	switch (type) {
+	case GameModeFieldType::Int:
+		return "int";
+	case GameModeFieldType::Bool:
+		return "bool";
+	case GameModeFieldType::Text:
+		return "text";
+	}
+	return "int";
+}
+
+bool ParseGameModeFieldType(std::string_view text, GameModeFieldType *type) {
+	if (type == nullptr) {
+		return false;
+	}
+	if (text == "int") {
+		*type = GameModeFieldType::Int;
+		return true;
+	}
+	if (text == "bool") {
+		*type = GameModeFieldType::Bool;
+		return true;
+	}
+	if (text == "text") {
+		*type = GameModeFieldType::Text;
+		return true;
+	}
+	return false;
+}
+
+bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
+	if (!IsSafeModeName(mode.name)) {
+		if (error != nullptr) {
+			*error = "game mode name must be a safe <namespace>:<name>";
+		}
+		return false;
+	}
+	if (mode.version == 0 || mode.version > kMaxVersion) {
+		if (error != nullptr) {
+			*error = "game mode version is out of range";
+		}
+		return false;
+	}
+	if (!mode.base.empty() && !IsSafeIdentifier(mode.base)) {
+		if (error != nullptr) {
+			*error = "game mode base must be a safe identifier";
+		}
+		return false;
+	}
+	if (!mode.checkpoint_model.empty() && !IsSafeModel(mode.checkpoint_model)) {
+		if (error != nullptr) {
+			*error = "game mode checkpoint model must be a safe model name";
+		}
+		return false;
+	}
+	if (mode.checkpoint_type.size() > 96 ||
+		mode.checkpoint_type.find('\0') != std::string::npos ||
+		mode.checkpoint_type.find(' ') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "game mode checkpoint type must be a safe type name";
+		}
+		return false;
+	}
+	if (!mode.checkpoints.empty() && mode.checkpoint_type.empty()) {
+		if (error != nullptr) {
+			*error = "game mode with checkpoints needs a checkpoint type";
+		}
+		return false;
+	}
+	if (mode.label_prefix.size() > 32 ||
+		mode.label_prefix.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "game mode label prefix is too long";
+		}
+		return false;
+	}
+	if (mode.spawn_radius < 0 || mode.spawn_radius > kMaxSpawnRadius) {
+		if (error != nullptr) {
+			*error = "game mode spawn radius is out of range";
+		}
+		return false;
+	}
+	if (mode.spawn_ring_slots < 1 || mode.spawn_ring_slots > 64) {
+		if (error != nullptr) {
+			*error = "game mode spawn ring slots are out of range";
+		}
+		return false;
+	}
+	if (mode.fields.size() > kMaxFields) {
+		if (error != nullptr) {
+			*error = "game mode declares too many fields";
+		}
+		return false;
+	}
+	std::set<std::string> names;
+	for (const GameModeField &field : mode.fields) {
+		if (!IsSafeIdentifier(field.name)) {
+			if (error != nullptr) {
+				*error = "game mode field name must be a safe identifier";
+			}
+			return false;
+		}
+		if (field.name == "mode_schema_hash") {
+			if (error != nullptr) {
+				*error = "game mode field name is reserved";
+			}
+			return false;
+		}
+		if (!names.insert(field.name).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode field name: " + field.name;
+			}
+			return false;
+		}
+		if (field.type == GameModeFieldType::Bool &&
+			field.int_value != 0 && field.int_value != 1) {
+			if (error != nullptr) {
+				*error = "boolean game mode field must be 0 or 1";
+			}
+			return false;
+		}
+		if (field.text_value.size() > kMaxTextBytes ||
+			field.text_value.find('\0') != std::string::npos) {
+			if (error != nullptr) {
+				*error = "game mode text field is too long";
+			}
+			return false;
+		}
+	}
+	return ValidateCheckpoints(mode.checkpoints, error);
+}
+
+std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
+	std::uint64_t hash = kFnvOffset;
+	HashString(&hash, mode.name);
+	HashU16(&hash, mode.version);
+	HashString(&hash, mode.base);
+	HashString(&hash, mode.checkpoint_model);
+	HashString(&hash, mode.checkpoint_type);
+	HashString(&hash, mode.label_prefix);
+	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_radius)));
+	HashU64(
+		&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_ring_slots))
+	);
+	HashU16(&hash, static_cast<std::uint16_t>(mode.fields.size()));
+	for (const GameModeField &field : mode.fields) {
+		HashString(&hash, field.name);
+		HashU8(&hash, static_cast<std::uint8_t>(field.type));
+		HashU64(&hash, static_cast<std::uint64_t>(field.int_value));
+		HashString(&hash, field.text_value);
+	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.checkpoints.size()));
+	for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.index)));
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.x)));
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.y)));
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.next)));
+	}
+	return hash == 0 ? 1 : hash;
+}
+
+GameModeSpawnPoint GameModeRingSpawn(const GameModeDefinition &mode, int slot) {
+	constexpr double kPi = 3.14159265358979323846;
+	GameModeSpawnPoint point;
+	if (mode.spawn_radius <= 0 || mode.spawn_ring_slots <= 0) {
+		return point;
+	}
+	const int normalized = ((slot % mode.spawn_ring_slots) + mode.spawn_ring_slots) %
+						   mode.spawn_ring_slots;
+	const double angle =
+		2.0 * kPi * static_cast<double>(normalized) / static_cast<double>(mode.spawn_ring_slots);
+	point.x = static_cast<int>(std::lround(std::cos(angle) * mode.spawn_radius));
+	point.y = static_cast<int>(std::lround(std::sin(angle) * mode.spawn_radius));
+	return point;
+}
+
+bool GameModeRegistry::Add(GameModeDefinition mode, std::string *error) {
+	if (!ValidateGameMode(mode, error)) {
+		return false;
+	}
+	if (modes_.find(mode.name) != modes_.end()) {
+		if (error != nullptr) {
+			*error = "game mode already exists: " + mode.name;
+		}
+		return false;
+	}
+	mode.schema_hash = ComputeGameModeSchemaHash(mode);
+	modes_.emplace(mode.name, std::move(mode));
+	return true;
+}
+
+void GameModeRegistry::Clear() {
+	modes_.clear();
+}
+
+const GameModeDefinition *GameModeRegistry::Find(std::string_view name) const {
+	const auto found = modes_.find(std::string(name));
+	return found == modes_.end() ? nullptr : &found->second;
+}
+
+std::vector<GameModeDefinition> GameModeRegistry::Modes() const {
+	std::vector<GameModeDefinition> result;
+	result.reserve(modes_.size());
+	for (const auto &[name, mode] : modes_) {
+		(void)name;
+		result.push_back(mode);
+	}
+	return result;
+}
+
+std::uint64_t GameModeRegistry::CatalogHash() const {
+	std::uint64_t hash = kFnvOffset;
+	HashU16(&hash, static_cast<std::uint16_t>(modes_.size()));
+	for (const auto &[name, mode] : modes_) {
+		(void)name;
+		HashString(&hash, mode.name);
+		HashU64(&hash, mode.schema_hash);
+	}
+	return hash == 0 ? 1 : hash;
+}
+
+} // namespace vangers::script

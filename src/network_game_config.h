@@ -6,6 +6,10 @@
 #include <string>
 #include <vector>
 
+namespace vangers::script {
+struct GameModeDefinition;
+}
+
 namespace vangers::network {
 
 inline constexpr std::uint16_t kGameConfigVersion = 1;
@@ -57,6 +61,21 @@ struct NetworkGameConfigSource {
 };
 
 NetworkGameConfig BuildNetworkGameConfig(const NetworkGameConfigSource &source);
+
+// Reserved field that carries the mod mode schema hash. Clients rebuild the
+// configuration from their local schema and the server values; a missing,
+// extra or differently typed field changes the hash and rejects the join.
+inline constexpr const char kGameModeSchemaHashField[] = "mode_schema_hash";
+
+// Builds a typed configuration for a mod-defined mode from its schema defaults
+// and optional caller overrides. Overrides must match a declared field name and
+// type. Returns a config with an empty mode_name on error.
+NetworkGameConfig BuildNetworkGameConfig(
+	const script::GameModeDefinition &mode,
+	std::uint64_t rng_seed,
+	const std::vector<NetworkGameConfigField> &overrides,
+	std::string *error = nullptr
+);
 
 } // namespace vangers::network
 

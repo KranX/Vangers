@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_GAME_DATA_H
 
 #include "core/world_types.h"
+#include "script/game_mode.h"
 #include "script/type_registry.h"
 
 #include <cstddef>
@@ -252,6 +253,14 @@ class GameData {
 	const TypeRegistry &Types() const noexcept {
 		return types_;
 	}
+	// Mod-declared game modes from content packs. The registry is filled
+	// together with the type catalog and carries no Lua behavior.
+	const GameModeRegistry &GameModes() const noexcept {
+		return game_modes_;
+	}
+	const GameModeDefinition *FindGameMode(std::string_view name) const {
+		return game_modes_.Find(name);
+	}
 	const std::string &TypeCatalogError() const noexcept {
 		return type_catalog_error_;
 	}
@@ -354,6 +363,7 @@ class GameData {
 	std::unordered_map<std::string, TownDefinition> mod_towns_;
 	std::unordered_map<std::string, PassageDefinition> mod_passages_;
 	TypeRegistry types_;
+	GameModeRegistry game_modes_;
 	std::string type_catalog_error_;
 	std::vector<std::string> content_pack_warnings_;
 	std::vector<std::string> loaded_content_packs_;

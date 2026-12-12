@@ -1,6 +1,7 @@
 #include "network_game_config.h"
 
 #include "multiplayer.h"
+#include "script/game_mode.h"
 
 #include <algorithm>
 
@@ -220,6 +221,73 @@ NetworkGameConfig BuildNetworkGameConfig(const NetworkGameConfigSource &source) 
 	config.fields.push_back(IntField("initial_cash", source.initial_cash));
 	config.fields.push_back(IntField("artefacts_using", source.artefacts_using));
 	AddModeFields(source, &config);
+	FinalizeNetworkGameConfig(&config);
+	return config;
+}
+
+NetworkGameConfig BuildNetworkGameConfig(
+	const script::GameModeDefinition &mode,
+	std::uint64_t rng_seed,
+	const std::vector<NetworkGameConfigField> &overrides,
+	std::string *error
+) {
+	NetworkGameConfig config;
+	config.mode_name = mode.name;
+	config.mode_version = mode.version;
+	config.rng_seed = rng_seed;
+
+	for (const script::GameModeField &schema : mode.fields) {
+		NetworkGameConfigField field;
+		field.name = schema.name;
+		field.type = static_cast<std::uint8_t>(schema.type);
+		field.int_value = schema.int_value;
+		field.text_value = schema.text_value;
+		config.fields.push_back(std::move(field));
+	}
+
+	for (const NetworkGameConfigField &override_value : overrides) {
+		const auto found = std::find_if(
+			config.fields.begin(),
+			config.fields.end(),
+			[&](const NetworkGameConfigField &field) {
+				return field.name == override_value.name;
+			}
+		);
+		if (found == config.fields.end()) {
+			if (error != nullptr) {
+				*error = "game mode " + mode.name + " has no field " + override_value.name;
+			}
+			return NetworkGameConfig{};
+		}
+		if (found->type != override_value.type) {
+			if (error != nullptr) {
+				*error = "game mode field " + override_value.name + " has a different type";
+			}
+			return NetworkGameConfig{};
+		}
+		NetworkGameConfigField value = override_value;
+		if (value.type == 2) {
+			value.int_value = value.int_value != 0 ? 1 : 0;
+		}
+		if (value.type == 3) {
+			value.int_value = 0;
+		} else {
+			value.text_value.clear();
+		}
+		*found = std::move(value);
+	}
+
+	if (mode.schema_hash == 0) {
+		if (error != nullptr) {
+			*error = "game mode schema was not validated";
+		}
+		return NetworkGameConfig{};
+	}
+	NetworkGameConfigField schema_hash;
+	schema_hash.name = kGameModeSchemaHashField;
+	schema_hash.type = 1;
+	schema_hash.int_value = static_cast<std::int64_t>(mode.schema_hash);
+	config.fields.push_back(std::move(schema_hash));
 	FinalizeNetworkGameConfig(&config);
 	return config;
 }

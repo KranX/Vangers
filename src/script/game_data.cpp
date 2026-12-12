@@ -1210,6 +1210,190 @@ bool ReadPackInteger(
 	return true;
 }
 
+// Parses one [[game_modes]] entry. The schema is content, so the parser only
+// enforces structural limits and a safe namespace; gameplay semantics stay in
+// the mode's Lua/client logic.
+bool ParseGameModeDefinition(
+	const toml::table &fields,
+	std::string_view mod_name,
+	std::string *error,
+	GameModeDefinition *mode
+) {
+	const auto name_entry = fields.find("name");
+	if (name_entry == fields.end() || !name_entry->second.is_string()) {
+		*error = "game mode name must be a string";
+		return false;
+	}
+	mode->name = name_entry->second.as_string();
+	const std::string prefix = std::string(mod_name) + ":";
+	if (mode->name.size() <= prefix.size() || mode->name.compare(0, prefix.size(), prefix) != 0) {
+		*error = "game mode name must start with " + prefix;
+		return false;
+	}
+
+	const auto version_entry = fields.find("version");
+	if (version_entry != fields.end()) {
+		if (!version_entry->second.is_integer() || version_entry->second.as_integer() < 1 ||
+			version_entry->second.as_integer() > 0xffff) {
+			*error = "game mode version must be an integer 1..65535";
+			return false;
+		}
+		mode->version = static_cast<std::uint16_t>(version_entry->second.as_integer());
+	}
+
+	auto read_optional_string = [&](const char *field, std::string *target) {
+		const auto entry = fields.find(field);
+		if (entry == fields.end()) {
+			return true;
+		}
+		if (!entry->second.is_string()) {
+			*error = std::string(field) + " must be a string";
+			return false;
+		}
+		*target = entry->second.as_string();
+		if (target->size() > 256 || target->find('\0') != std::string::npos) {
+			*error = std::string(field) + " is too long or contains NUL";
+			return false;
+		}
+		return true;
+	};
+	if (!read_optional_string("base", &mode->base) ||
+		!read_optional_string("checkpoint_model", &mode->checkpoint_model) ||
+		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
+		return false;
+	}
+	const auto prefix_entry = fields.find("label_prefix");
+	if (prefix_entry != fields.end()) {
+		if (!prefix_entry->second.is_string()) {
+			*error = "label_prefix must be a string";
+			return false;
+		}
+		mode->label_prefix = prefix_entry->second.as_string();
+	}
+	std::int64_t integer = 0;
+	if (fields.find("spawn_radius") != fields.end()) {
+		if (!ReadPackInteger(fields, "spawn_radius", 0, 1000000, &integer, error)) {
+			return false;
+		}
+		mode->spawn_radius = static_cast<int>(integer);
+	}
+	if (fields.find("spawn_ring_slots") != fields.end()) {
+		if (!ReadPackInteger(fields, "spawn_ring_slots", 1, 64, &integer, error)) {
+			return false;
+		}
+		mode->spawn_ring_slots = static_cast<int>(integer);
+	}
+
+	const auto fields_entry = fields.find("fields");
+	if (fields_entry != fields.end()) {
+		if (!fields_entry->second.is_array()) {
+			*error = "game mode fields must be an array";
+			return false;
+		}
+		if (fields_entry->second.as_array().size() > 64) {
+			*error = "game mode declares too many fields";
+			return false;
+		}
+		for (const toml::value &field_value : fields_entry->second.as_array()) {
+			if (!field_value.is_table()) {
+				*error = "game mode field entries must be tables";
+				return false;
+			}
+			const toml::table &field_table = field_value.as_table();
+			GameModeField field;
+			const auto field_name = field_table.find("name");
+			if (field_name == field_table.end() || !field_name->second.is_string() ||
+				field_name->second.as_string().empty()) {
+				*error = "game mode field name must be a non-empty string";
+				return false;
+			}
+			field.name = field_name->second.as_string();
+			const auto type_entry = field_table.find("type");
+			if (type_entry == field_table.end() || !type_entry->second.is_string() ||
+				!ParseGameModeFieldType(type_entry->second.as_string(), &field.type)) {
+				*error = "game mode field " + field.name +
+						 ": type must be int, bool or text";
+				return false;
+			}
+			const auto default_entry = field_table.find("default");
+			if (default_entry != field_table.end()) {
+				switch (field.type) {
+				case GameModeFieldType::Int:
+					if (!default_entry->second.is_integer()) {
+						*error = "game mode field " + field.name + ": default must be an integer";
+						return false;
+					}
+					field.int_value = default_entry->second.as_integer();
+					break;
+				case GameModeFieldType::Bool:
+					if (default_entry->second.is_boolean()) {
+						field.int_value = default_entry->second.as_boolean() ? 1 : 0;
+					} else if (default_entry->second.is_integer() &&
+							   (default_entry->second.as_integer() == 0 ||
+								default_entry->second.as_integer() == 1)) {
+						field.int_value = default_entry->second.as_integer();
+					} else {
+						*error = "game mode field " + field.name + ": default must be a boolean";
+						return false;
+					}
+					break;
+				case GameModeFieldType::Text:
+					if (!default_entry->second.is_string()) {
+						*error = "game mode field " + field.name + ": default must be a string";
+						return false;
+					}
+					field.text_value = default_entry->second.as_string();
+					break;
+				}
+			}
+			mode->fields.push_back(std::move(field));
+		}
+	}
+
+	const auto checkpoints_entry = fields.find("checkpoints");
+	if (checkpoints_entry != fields.end()) {
+		if (!checkpoints_entry->second.is_array()) {
+			*error = "game mode checkpoints must be an array";
+			return false;
+		}
+		if (checkpoints_entry->second.as_array().size() > 256) {
+			*error = "game mode declares too many checkpoints";
+			return false;
+		}
+		for (const toml::value &checkpoint_value : checkpoints_entry->second.as_array()) {
+			if (!checkpoint_value.is_table()) {
+				*error = "game mode checkpoint entries must be tables";
+				return false;
+			}
+			const toml::table &checkpoint_table = checkpoint_value.as_table();
+			GameModeCheckpoint checkpoint;
+			auto read_checkpoint_int = [&](const char *field, std::int64_t minimum,
+										   std::int64_t maximum, int *target) {
+				if (!ReadPackInteger(checkpoint_table, field, minimum, maximum, &integer, error)) {
+					return false;
+				}
+				*target = static_cast<int>(integer);
+				return true;
+			};
+			if (!read_checkpoint_int("index", 0, 255, &checkpoint.index) ||
+				!read_checkpoint_int("x", -1000000, 1000000, &checkpoint.x) ||
+				!read_checkpoint_int("y", -1000000, 1000000, &checkpoint.y) ||
+				!read_checkpoint_int("next", -1, 255, &checkpoint.next)) {
+				return false;
+			}
+			mode->checkpoints.push_back(checkpoint);
+		}
+	}
+
+	std::string validation_error;
+	if (!ValidateGameMode(*mode, &validation_error)) {
+		*error = validation_error;
+		return false;
+	}
+	mode->schema_hash = ComputeGameModeSchemaHash(*mode);
+	return true;
+}
+
 } // namespace
 
 bool GameData::LoadContentPacks(
@@ -1226,6 +1410,7 @@ bool GameData::LoadContentPacks(
 	mod_worlds_.clear();
 	mod_passages_.clear();
 	mod_towns_.clear();
+	game_modes_.Clear();
 	if (warnings != nullptr) {
 		warnings->clear();
 	}
@@ -1465,6 +1650,7 @@ bool GameData::LoadContentPacks(
 	// failed pack never leaves partial types behind.
 	auto load_pack = [&](const ContentPackManifest &manifest) {
 		TypeRegistry candidate = types_;
+		GameModeRegistry candidate_modes = game_modes_;
 		std::vector<ItemDefinition> pack_items;
 		std::vector<MechDefinition> pack_mechs;
 		std::vector<TabutaskOfferDefinition> pack_tabutask_offers;
@@ -1565,6 +1751,43 @@ bool GameData::LoadContentPacks(
 							"type pack " + pack_path.generic_string() + ": unsupported api_version"
 						);
 						return false;
+					}
+					continue;
+				}
+				if (section_name == "game_modes") {
+					if (!section_value.is_array() ||
+						section_value.as_array().size() > 64) {
+						add_warning(
+							"type pack " + pack_path.generic_string() +
+							": section game_modes must be an array"
+						);
+						return false;
+					}
+					for (const toml::value &entry : section_value.as_array()) {
+						if (!entry.is_table()) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": game mode entries must be tables"
+							);
+							return false;
+						}
+						GameModeDefinition mode;
+						std::string mode_error;
+						if (!ParseGameModeDefinition(
+								entry.as_table(), manifest.name, &mode_error, &mode
+							)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() +
+								": game mode " + mode.name + ": " + mode_error
+							);
+							return false;
+						}
+						if (!candidate_modes.Add(mode, &mode_error)) {
+							add_warning(
+								"type pack " + pack_path.generic_string() + ": " + mode_error
+							);
+							return false;
+						}
 					}
 					continue;
 				}
@@ -3016,6 +3239,7 @@ bool GameData::LoadContentPacks(
 			mod_tabutask_offers_[offer.name] = offer;
 		}
 		types_ = std::move(candidate);
+		game_modes_ = std::move(candidate_modes);
 		mod_capabilities_[manifest.name] = manifest.capabilities;
 		if (!manifest.content_paths.empty()) {
 			loaded_content_packs_.push_back(manifest.name);
@@ -4426,6 +4650,7 @@ void GameData::Clear() {
 	mod_towns_.clear();
 	mod_capabilities_.clear();
 	types_.Reset();
+	game_modes_.Clear();
 	type_catalog_error_.clear();
 	content_pack_warnings_.clear();
 	loaded_ = false;
