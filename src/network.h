@@ -353,6 +353,12 @@ const char *network_get_game_mode();
 void NetworkGameModeQuant();
 int NetworkGameModeExpectedCheckpoint();
 bool NetworkGameModePassCheckpoint(int checkpoint_index);
+// Returns the legacy game type a mod mode reuses (VAN_WAR..MUSTODONT), or -1.
+int network_game_mode_base_game_type(const char *mode_name);
+const char *network_game_mode_title(const char *mode_name);
+// Applies the mode's circular spawn ring when the player unit is created.
+// Returns true when x/y were replaced. Safe to call outside a modded game.
+bool NetworkGameModeSpawnPoint(int *x, int *y);
 int restore_connection();
 void disconnect_from_server();
 // Closes a connection left behind by a cancelled connect/configuration stage.

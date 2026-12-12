@@ -345,6 +345,7 @@ Vector vInsectTarget;
 extern int aciProtractorEvent;
 extern int aciMechMessiahEvent;
 extern int uvsKronActive;
+extern uvsVanger *Gamer;
 
 extern int MAX_TABUTASK;
 
@@ -7056,6 +7057,13 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 	if (!Human)
 		return NULL;
 #endif
+
+	// A mod mode may place the local player on its spawn ring. This runs before
+	// the unit is created, so the normal track placement still finds the road
+	// under the ring point.
+	if (Human && p == Gamer) {
+		NetworkGameModeSpawnPoint(&x, &y);
+	}
 
 	//	if(p->Pworld->gIndex != CurrentWorld)
 	//		ErrH.Abort("Bad AddFree");
