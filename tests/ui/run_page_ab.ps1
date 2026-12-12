@@ -1,0 +1,75 @@
+# Live A/B check for converted native pages: runs the same page twice through
+# the shared harness, once with the layout drawing path and once with
+# VANGERS_UI_TEST_NATIVE_PAGE=1 forcing the native draw. Both runs compare
+# against the same page golden; this script also compares the two BMP/dump
+# outputs directly so a golden updated from the wrong path is caught.
+param(
+    [string]$Exe = '',
+    [string]$Bin = '',
+    [string]$Out = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if ($Exe -eq '') { $Exe = Join-Path $root 'build\src\vangers.exe' }
+if ($Bin -eq '') { $Bin = Join-Path $root 'vangers\bin' }
+if ($Out -eq '') { $Out = Join-Path $root 'build\ui-page-ab-test' }
+
+$pages = @(
+    @{ Page = 'Multiplayer screen'; Name = 'lan' },
+    @{ Page = 'Identification screen'; Name = 'identification' },
+    @{ Page = 'Port screen'; Name = 'server_port' },
+    @{ Page = 'Server Config screen'; Name = 'server_register' },
+    @{ Page = 'Game Params 0'; Name = 'server_game_params' },
+    @{ Page = 'INet Host screen'; Name = 'server_host' }
+)
+
+if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
+New-Item -ItemType Directory -Path $Out | Out-Null
+
+foreach ($entry in $pages) {
+    $name = $entry.Name
+    $scenario = Join-Path $Out "$name.scenario.txt"
+    @"
+wait 2
+dump `${OUT}/$name.txt
+screenshot `${OUT}/$name.bmp
+quit
+"@ | Set-Content -LiteralPath $scenario -Encoding ascii
+
+    foreach ($mode in @('layout', 'native')) {
+        $target = Join-Path $Out "$name-$mode"
+        if ($mode -eq 'native') {
+            $env:VANGERS_UI_TEST_NATIVE_PAGE = '1'
+        } else {
+            Remove-Item Env:\VANGERS_UI_TEST_NATIVE_PAGE -ErrorAction SilentlyContinue
+        }
+        try {
+            & (Join-Path $PSScriptRoot 'run_page_harness.ps1') `
+                -Exe $Exe `
+                -Bin $Bin `
+                -Out $target `
+                -Page $entry.Page `
+                -Scenario $scenario `
+                -Name $name
+        } finally {
+            Remove-Item Env:\VANGERS_UI_TEST_NATIVE_PAGE -ErrorAction SilentlyContinue
+        }
+    }
+
+    $layoutBmp = Join-Path (Join-Path $Out "$name-layout") "$name.bmp"
+    $nativeBmp = Join-Path (Join-Path $Out "$name-native") "$name.bmp"
+    $layoutDump = Join-Path (Join-Path $Out "$name-layout") "$name.txt"
+    $nativeDump = Join-Path (Join-Path $Out "$name-native") "$name.txt"
+    $layoutHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $layoutBmp).Hash
+    $nativeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $nativeBmp).Hash
+    if ($layoutHash -ne $nativeHash) {
+        throw "$name layout/native screenshots differ"
+    }
+    if ((Get-Content -Raw -LiteralPath $layoutDump) -ne (Get-Content -Raw -LiteralPath $nativeDump)) {
+        throw "$name layout/native dumps differ"
+    }
+    Write-Output "$name layout/native A/B ok"
+}
+
+Write-Output "page A/B artifacts: $Out"

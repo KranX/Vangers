@@ -655,9 +655,12 @@ comparison; the converted pages must match it pixel for pixel.
 `ui_lan_page` and `ui_identification_page` compare
 `tests/ui/golden/page/*.png` plus their text dumps; `ui_server_pages` covers the
 join, LAN/Internet search and searching, configuration, failed/config-failed,
-game-parameter, info, chat, create, register, select-game, Hall-of-Fame, host
-and port server chrome. Dynamic server lists and the results pages still need a
-canonical network fixture.
+all five game-parameter variants, info, chat, create, register, select-game,
+Hall-of-Fame, host and port server chrome. The `*_ru` tests run the same pages
+with `-russian` and compare the `_ru` goldens. `ui_page_ab` runs representative
+pages through both drawing paths (`VANGERS_UI_TEST_NATIVE_PAGE=1` and the
+layout) and checks the screenshots and dumps match. Dynamic server-list
+contents and the results pages still need a canonical network fixture.
 
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run
