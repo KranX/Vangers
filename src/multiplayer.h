@@ -232,6 +232,10 @@ struct ServerData {
 	ServerData();
 };
 
+// Protocol 6 freezes this wire size. The server uses the same 44-byte offset
+// when a capability-gated typed game config is appended after ServerData.
+static_assert(sizeof(ServerData) == 44, "ServerData wire size must stay 44 bytes");
+
 // zmod fixed.
 struct zServerData {
 	int mod_id;
