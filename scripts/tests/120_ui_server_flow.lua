@@ -100,24 +100,28 @@ test("server_search maps the LAN list and controls", function()
 	expect_equal(model.name, "server_search")
 	expect_equal(model.width, 1600)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 9)
+	expect_equal(#model.widgets, 10)
+	expect_equal(model.widgets[1].id, "title")
+	expect_equal(model.widgets[1].kind, "label")
+	expect_equal(model.widgets[1].text, "server_search.title")
 
-	local back = model.widgets[1]
-	check_widget(back, { id = "back", x = 840, y = 20, w = 300 })
+	local back = model.widgets[2]
+	check_widget(back, { id = "back", x = 840, y = 20, w = 250 })
 	expect_equal(back.x_ru, 1120)
 	expect_equal(back.y_ru, 450)
 
 	for index = 0, 4 do
-		check_widget(model.widgets[2 + index], {
+		check_widget(model.widgets[3 + index], {
 			id = "list" .. index,
 			x = 800,
 			y = 100 + 50 * index,
 			w = 800,
 		})
+		expect_equal(model.widgets[3 + index].native_center, true)
 	end
-	check_widget(model.widgets[7], { id = "up", x = 800, y = 400, w = 250 })
-	check_widget(model.widgets[8], { id = "update", x = 1050, y = 400, w = 300 })
-	check_widget(model.widgets[9], { id = "down", x = 1350, y = 400, w = 250 })
+	check_widget(model.widgets[8], { id = "update", x = 800, y = 400, w = 800 })
+	check_widget(model.widgets[9], { id = "up", x = 830, y = 400, w = 200 })
+	check_widget(model.widgets[10], { id = "down", x = 1460, y = 400, w = 140 })
 
 	expect_equal(vangers.ui.layout.hit_test(model, 850, 30).id, "back")
 	expect_equal(vangers.ui.layout.hit_test(model, 850, 110).id, "list0")
@@ -147,19 +151,28 @@ test("server_isearch maps the Internet list and controls", function()
 	expect_equal(model.name, "server_isearch")
 	expect_equal(model.width, 1600)
 	expect_equal(model.height, 600)
-	expect_equal(#model.widgets, 9)
-	check_widget(model.widgets[1], { id = "back", x = 1144, y = 451, w = 200 })
+	expect_equal(#model.widgets, 10)
+	expect_equal(model.widgets[1].id, "title")
+	expect_equal(model.widgets[1].kind, "label")
+	expect_equal(model.widgets[1].text, "server_isearch.title")
+	check_widget(model.widgets[2], { id = "back", x = 1144, y = 451, w = 200 })
 	for index = 0, 4 do
-		check_widget(model.widgets[2 + index], {
+		check_widget(model.widgets[3 + index], {
 			id = "list" .. index,
 			x = 800,
 			y = 100 + 50 * index,
 			w = 800,
 		})
+		expect_equal(model.widgets[3 + index].native_center, true)
 	end
+	check_widget(model.widgets[8], { id = "update", x = 800, y = 400, w = 800 })
+	check_widget(model.widgets[9], { id = "up", x = 830, y = 400, w = 200 })
+	check_widget(model.widgets[10], { id = "down", x = 1460, y = 400, w = 140 })
 	expect_equal(vangers.ui.layout.hit_test(model, 1200, 460).id, "back")
 	expect_equal(vangers.ui.layout.hit_test(model, 850, 210).id, "list2")
 	expect_equal(vangers.ui.layout.hit_test(model, 1100, 410).id, "update")
+	expect_equal(vangers.ui.layout.hit_test(model, 850, 410).id, "up")
+	expect_equal(vangers.ui.layout.hit_test(model, 1500, 410).id, "down")
 	check_actions("server_isearch", {
 		"back",
 		"list0",

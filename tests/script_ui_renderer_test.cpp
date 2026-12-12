@@ -556,7 +556,7 @@ int main() {
 		StartUiScreen(engine, "server_search", &server_search, &error), "start server search", error
 	);
 	Check(server_search.width == 1600 && server_search.height == 600, "server search resolution");
-	Check(server_search.widgets.size() == 9, "server search widget count");
+	Check(server_search.widgets.size() == 10, "server search widget count");
 	const auto *search_back = Find(server_search, "back");
 	if (search_back != nullptr) {
 		Check(search_back->x == 840 && search_back->y == 20, "server search back EN geometry");

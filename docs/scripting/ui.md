@@ -369,10 +369,13 @@ proxy server/port rows use `native_terrain` so they switch between terrain text
 and the native palette fallback when the proxy trigger is NO. The native page
 keeps the host-name input, proxy/resolve and OK/back events.
 
-The remaining list pages (`server_search` and `server_isearch`) use the native
-row-map pattern. The native pages keep drawing and running the list, input,
-trigger, back and network events; the layouts own the source rows, the
-language-specific positions and the named actions.
+The LAN and Internet list pages (`Search server screen` and
+`iSearch server screen`) draw their title, Back, Up/Update/Down controls and
+five server rows from `server_search`/`server_isearch`. The rows bind to the
+native `List00`..`List04` objects whose `ServerStr0`..`ServerStr4` elements are
+updated by `iInitServersList`; `native_text` reads the live name and
+`native_center` keeps the element X. The native pages keep running the
+list/back/update/search events.
 `MainMenuRTO` walks a `NativeMapPage` table that maps each native screen name to
 its layout; `layout_drawn` marks the pages whose text drawing has moved to the
 layout. The native iScreen graph is built from the generated
@@ -841,9 +844,9 @@ dispatch remains.
   parameter inputs use `native_text` for the live strings. Triggers, the Hall
   of Fame cells and the INet host proxy trigger use `native_center` so the live
   string keeps the native element X; the host proxy rows use `native_terrain`
-  to follow the native palette/terrain switch. The remaining LAN/Internet list
-  pages are still native row maps whose text is drawn by
-  `src/ui/iscreen_draw.cpp`. The pause
+  to follow the native palette/terrain switch. All user-facing network pages
+  now draw their text from layouts; the native iScreen keeps the events and
+  the live list/input states. The pause
   screens use `ui/layouts/pause` and
   `ui/layouts/pause_game` + `LayoutUiRenderer::StartPause`/`QuantPause`: the
   layouts own the complete ACS object graph (background, input fields,

@@ -131,10 +131,11 @@ place/name/rating rows (`native_text` + `native_center` for each cell, with the
 native front-to-back order kept for the overlapping placeholder columns). The
 Internet host page (`server_host`) owns its title/labels and live host/IP/proxy
 values; the proxy server/port rows read the live element terrain so the proxy
-trigger switch between terrain and palette text stays native. The remaining
-dynamic list pages (`server_search`, `server_isearch`) use one row map per
-native page. The native iScreen keeps drawing those pages and running the
-list/input/trigger/back/network events; the layouts
+trigger switch between terrain and palette text stays native. The LAN/Internet
+list pages (`server_search`, `server_isearch`) own their title and controls and
+bind the five live rows to `List00`..`List04` (`native_text` +
+`native_center`). The native iScreen keeps running the list/input/trigger/back/
+network events; the layouts
 own the source rows, the language-specific Back/OK positions and the named
 actions, and forward the click. `MainMenuRTO` drives them through the
 `NativeMapPage` table. The native iScreen compatibility graph

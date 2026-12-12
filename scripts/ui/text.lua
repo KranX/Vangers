@@ -68,6 +68,16 @@ local en = {
 	["server_host.ok"] = "OK",
 	["server_host.cancel"] = "CANCEL",
 
+	["server_search.title"] = "LAN Servers",
+	["server_search.up"] = "UP",
+	["server_search.down"] = "DOWN",
+	["server_search.update"] = "Update List",
+
+	["server_isearch.title"] = "Internet Servers",
+	["server_isearch.up"] = "UP",
+	["server_isearch.down"] = "DOWN",
+	["server_isearch.update"] = "Update List",
+
 	["params.title"] = "GAME PARAMETERS",
 	["params.ok"] = "OK",
 	["params.cancel"] = "CANCEL",
@@ -380,6 +390,16 @@ local ru = {
 	["server_host.port"] = "Порт:",
 	["server_host.ok"] = "ОК",
 	["server_host.cancel"] = "ОТМЕНА",
+
+	["server_search.title"] = "Локальные сервера",
+	["server_search.up"] = "ВВЕРХ",
+	["server_search.down"] = "ВНИЗ",
+	["server_search.update"] = "Обновить Список",
+
+	["server_isearch.title"] = "Серверы Интернет",
+	["server_isearch.up"] = "ВВЕРХ",
+	["server_isearch.down"] = "ВНИЗ",
+	["server_isearch.update"] = "Обновить Список",
 
 	["params.title"] = "ПАРАМЕТРЫ ИГРЫ",
 	["params.ok"] = "ОК",

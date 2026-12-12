@@ -16,15 +16,16 @@ widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscree
 widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
 widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
 widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
-widget=back,hitbox,1144,451,200,32,,back,font=1,width=0,scale=256
-widget=list0,hitbox,800,100,800,32,,list0,font=1,width=0,scale=256
-widget=list1,hitbox,800,150,800,32,,list1,font=1,width=0,scale=256
-widget=list2,hitbox,800,200,800,32,,list2,font=1,width=0,scale=256
-widget=list3,hitbox,800,250,800,32,,list3,font=1,width=0,scale=256
-widget=list4,hitbox,800,300,800,32,,list4,font=1,width=0,scale=256
-widget=up,hitbox,800,400,250,32,,up,font=1,width=0,scale=256
-widget=update,hitbox,1050,400,300,32,,update,font=1,width=0,scale=256
-widget=down,hitbox,1350,400,250,32,,down,font=1,width=0,scale=256
+widget=title,label,800,20,800,32,Серверы Интернет,,font=0,width=397,scale=256,native=256,native_smooth=0
+widget=back,hitbox,1144,451,200,32,НАЗАД,back,font=0,width=144,scale=256,native=256,native_smooth=0
+widget=list0,hitbox,800,100,800,32,,list0,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=list1,hitbox,800,150,800,32,,list1,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=list2,hitbox,800,200,800,32,,list2,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=list3,hitbox,800,250,800,32,,list3,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=list4,hitbox,800,300,800,32,,list4,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=update,hitbox,800,400,800,32,Обновить Список,update,font=0,width=364,scale=256,native=256,native_smooth=0
+widget=up,hitbox,855,400,200,32,ВВЕРХ,up,font=0,width=142,scale=256,native=256,native_smooth=0
+widget=down,hitbox,1417,400,140,32,ВНИЗ,down,font=0,width=106,scale=256,native=256,native_smooth=0
 global=Bug10,1432,478,scale=256,smooth=0
 global=Bug09,1359,481,scale=256,smooth=0
 global=Bug08,1139,538,scale=256,smooth=0

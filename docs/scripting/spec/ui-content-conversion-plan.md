@@ -101,8 +101,9 @@ server-info, chat, select-game and Hall of Fame pages are layout-drawn too; the
 Hall of Fame cells use `native_text` + `native_center` and keep the native
 front-to-back order for the overlapping placeholder columns. The Internet host
 page is layout-drawn with `native_text` values and `native_terrain` on the proxy
-server/port rows. The remaining dynamic list pages (`server_search`,
-`server_isearch`) still draw natively.
+server/port rows. The LAN/Internet list pages are layout-drawn too: the five
+server rows bind to `List00`..`List04` with `native_text` + `native_center`, so
+the live `ServerStr0`..`ServerStr4` names update in place.
 
 The join-server page ("Server screen") draws its title and Back/LAN/Internet
 text from `ui/layouts/server`. It is the offset-0 page; Back is at 20,20 in the
