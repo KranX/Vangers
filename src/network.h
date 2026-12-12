@@ -344,6 +344,15 @@ void destroy_server();
 } // namespace KDWIN
 
 int connect_to_server(ServerFindChain *p);
+// Selects a mod-declared game mode (for example "example:snake") for games
+// created by this client. An empty name restores the legacy mode.
+void network_set_game_mode(const char *name);
+const char *network_get_game_mode();
+// Mod-mode relay hooks. The host creates the shared checkpoint entities; every
+// client creates a private progress entity and advances it in snake order.
+void NetworkGameModeQuant();
+int NetworkGameModeExpectedCheckpoint();
+bool NetworkGameModePassCheckpoint(int checkpoint_index);
 int restore_connection();
 void disconnect_from_server();
 // Closes a connection left behind by a cancelled connect/configuration stage.
