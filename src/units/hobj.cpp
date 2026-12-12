@@ -13,6 +13,7 @@
 
 #include "../actint/item_api.h"
 #include "../network.h"
+#include "../network_entity_world.h"
 #include "uvsapi.h"
 
 #include "../terra/render.h"
@@ -1305,6 +1306,7 @@ void GameObjectDispatcher::Quant(void) {
 	// Project rendered scripted objects before the common visibility sort.
 	uvsLiveScriptedWorldQuant();
 #endif
+	vangers::network::NetworkEntityWorldQuant(CurrentWorld);
 
 	// znfo ai quant
 	aiMessageQueue.Quant();

@@ -1727,9 +1727,8 @@ bool uvsLiveUiRendererEnabled() {
 }
 
 void uvsLiveScriptedWorldQuant() {
-	if (disabled || session == nullptr || !session->IsInitialized()) {
-		return;
-	}
+	// Network-owned entities also use the scripted-world renderer, so world
+	// switches must be processed even while Lua itself is disabled.
 	vangers::uvs::ScriptedWorldQuant();
 }
 

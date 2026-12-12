@@ -62,6 +62,7 @@ SET(vangers_SRCS
 	network_cancel.cpp
 	network_entity.cpp
 	network_entity_store.cpp
+	network_entity_world.cpp
 	network_game_config.cpp
 	network_mod_manifest.cpp
 	palette.cpp

@@ -50,6 +50,7 @@ namespace {
 struct ScriptedWorldObject: Object {
 	std::uint32_t script_id = 0;
 	int world = 0;
+	std::string label;
 
 	void Quant(void) override {
 		GetVisible();
@@ -60,7 +61,12 @@ struct ScriptedWorldObject: Object {
 
 	void DrawQuant(void) override {
 		draw();
+		if (Visibility == VISIBLE) {
+			DrawLabel();
+		}
 	}
+
+	void DrawLabel(void) const;
 };
 
 struct PendingSpawn {
@@ -73,6 +79,72 @@ std::vector<ScriptedWorldObject *> active;
 int current_world = 0;
 
 constexpr std::size_t kMaxScriptedWorldObjects = 64;
+
+struct LabelGlyph {
+	char character;
+	unsigned char rows[5];
+};
+
+// Minimal 3x5 pixel font for checkpoint numbers. Keeping it in code avoids a
+// dependency on the actint UI font while the relay/entity path is validated.
+const LabelGlyph kLabelGlyphs[] = {
+	{'0', {0b111, 0b101, 0b101, 0b101, 0b111}},
+	{'1', {0b010, 0b110, 0b010, 0b010, 0b111}},
+	{'2', {0b111, 0b001, 0b111, 0b100, 0b111}},
+	{'3', {0b111, 0b001, 0b111, 0b001, 0b111}},
+	{'4', {0b101, 0b101, 0b111, 0b001, 0b001}},
+	{'5', {0b111, 0b100, 0b111, 0b001, 0b111}},
+	{'6', {0b111, 0b100, 0b111, 0b101, 0b111}},
+	{'7', {0b111, 0b001, 0b001, 0b001, 0b001}},
+	{'8', {0b111, 0b101, 0b111, 0b101, 0b111}},
+	{'9', {0b111, 0b101, 0b111, 0b001, 0b111}},
+	{'#', {0b101, 0b111, 0b101, 0b111, 0b101}},
+	{'-', {0b000, 0b000, 0b111, 0b000, 0b000}},
+	{':', {0b000, 0b010, 0b000, 0b010, 0b000}},
+};
+
+const LabelGlyph *FindLabelGlyph(char character) {
+	for (const LabelGlyph &glyph : kLabelGlyphs) {
+		if (glyph.character == character) {
+			return &glyph;
+		}
+	}
+	return nullptr;
+}
+
+void PutLabelPixel(int x, int y, unsigned char color) {
+	if (x < 0 || y < 0 || x >= XGR_MAXX || y >= XGR_MAXY) {
+		return;
+	}
+	*(XGR_GetVideoLine(y) + x) = color;
+}
+
+void DrawLabelText(const std::string &text, int x, int y) {
+	constexpr int scale = 2;
+	constexpr int advance = 4 * scale;
+	for (char character : text) {
+		if (character == '\n') {
+			break;
+		}
+		const LabelGlyph *glyph = FindLabelGlyph(character);
+		if (glyph == nullptr) {
+			x += advance;
+			continue;
+		}
+		for (int row = 0; row < 5; ++row) {
+			for (int column = 0; column < 3; ++column) {
+				if ((glyph->rows[row] & (1 << (2 - column))) == 0) {
+					continue;
+				}
+				const int px = x + column * scale;
+				const int py = y + row * scale;
+				PutLabelPixel(px + 1, py + 1, 0);
+				PutLabelPixel(px, py, 255);
+			}
+		}
+		x += advance;
+	}
+}
 
 bool FindModel(const std::string &name, int *model_id, std::string *error) {
 	if (ModelD.MaxModel <= 0 || ModelD.NameData == nullptr) {
@@ -153,6 +225,7 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	object->Status = 0;
 	object->script_id = spawn.request.id;
 	object->world = spawn.world;
+	object->label = spawn.request.label;
 	object->R_curr = Vector(spawn.request.x, spawn.request.y, spawn.request.z);
 	cycleTor(object->R_curr.x, object->R_curr.y);
 	object->set_active(0);
@@ -164,6 +237,13 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	GameD.ConnectBaseList(object);
 	active.push_back(object);
 	return true;
+}
+
+void ScriptedWorldObject::DrawLabel(void) const {
+	if (label.empty()) {
+		return;
+	}
+	DrawLabelText(label, R_scr.x + 8, R_scr.y - 28);
 }
 
 void RestoreCurrentWorld() {

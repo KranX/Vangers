@@ -20,6 +20,9 @@ struct ScriptedWorldSpawnRequest {
 	int x = 0;
 	int y = 0;
 	int z = 0;
+	// Optional short screen-space label drawn next to the object. Digits and a
+	// few symbols are rendered by the built-in pixel font.
+	std::string label;
 };
 
 // Creates a rendered object for the current world. Returns false without
