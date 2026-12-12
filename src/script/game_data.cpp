@@ -1258,6 +1258,7 @@ bool ParseGameModeDefinition(
 		return true;
 	};
 	if (!read_optional_string("base", &mode->base) ||
+		!read_optional_string("title", &mode->title) ||
 		!read_optional_string("checkpoint_model", &mode->checkpoint_model) ||
 		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
 		return false;

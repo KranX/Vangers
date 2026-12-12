@@ -5,6 +5,7 @@ model = "vxod10"
 
 [[game_modes]]
 name = "example:snake"
+title = "Snake"
 version = 1
 base = "passembloss"
 checkpoint_model = "vxod10"

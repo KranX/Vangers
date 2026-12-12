@@ -221,6 +221,12 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
+	if (mode.title.size() > 64 || mode.title.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "game mode title must be 0..64 bytes without NUL";
+		}
+		return false;
+	}
 	if (mode.version == 0 || mode.version > kMaxVersion) {
 		if (error != nullptr) {
 			*error = "game mode version is out of range";
@@ -319,6 +325,7 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	std::uint64_t hash = kFnvOffset;
 	HashString(&hash, mode.name);
+	HashString(&hash, mode.title);
 	HashU16(&hash, mode.version);
 	HashString(&hash, mode.base);
 	HashString(&hash, mode.checkpoint_model);

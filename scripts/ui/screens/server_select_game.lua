@@ -15,4 +15,14 @@ return screen.new("server_select_game", {
 	passembloss = function()
 		return {}
 	end,
+	select_mode = function(payload)
+		local name, error_message = screen.name(payload.name, "mode")
+		if not name then
+			return nil, error_message
+		end
+		return { name = name }
+	end,
+	select_mode_page = function()
+		return {}
+	end,
 })

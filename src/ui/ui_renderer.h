@@ -31,6 +31,14 @@ struct UiSaveSlot {
 	std::string time;
 };
 
+// One dynamically injected row of the game-mode select page. Base modes stay
+// on their native rows; mod modes are appended by name/title from the content
+// registry, so no fixed mode count is compiled in.
+struct LayoutGameModeRow {
+	std::string name;
+	std::string title;
+};
+
 // C++ widget renderer for the Lua/TOML screens. Lua owns the layout model,
 // text catalog and named-action validation; this class owns pixels, focus,
 // mouse/keyboard input and the mapping from named actions to game options.
@@ -56,6 +64,10 @@ class LayoutUiRenderer {
 		bool draw_global_objects = false,
 		bool native_page = false
 	);
+	// Replaces the mod-mode rows on the "Select Game" page. Called from the
+	// native-page tick; repeated calls with the same list are no-ops so paging
+	// and focus survive.
+	void SetGameModeRows(std::vector<LayoutGameModeRow> rows);
 	// Selects the escave location (0..6) whose geometry/art variants the next
 	// StartEscave applies. Called with the live `curLocData->ID`.
 	void SetLocation(int location) noexcept {
@@ -202,6 +214,8 @@ class LayoutUiRenderer {
 	void UpdateTextReaderPage(LegacyWidgetState &state);
 	void UpdateTextReaderTitle(LegacyWidgetState &state);
 	void RebuildFocus();
+	void RebuildGameModeWidgets();
+	void FocusGameMode(int delta);
 	void SetFocus(std::string id);
 	void FocusNext(int delta);
 	void AdvanceAnimations();
@@ -269,6 +283,9 @@ class LayoutUiRenderer {
 
 	script::ScriptEngine *engine_ = nullptr;
 	script::UiScreenModel screen_;
+	std::vector<LayoutGameModeRow> game_mode_rows_;
+	int game_mode_page_ = 0;
+	std::string game_mode_focus_;
 	// The global menu Bug* objects, merged into every menu page as image
 	// widgets. Empty when the renderer is not on a menu screen.
 	std::vector<script::UiWidgetModel> menu_decorations_;

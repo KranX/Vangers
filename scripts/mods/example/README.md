@@ -9,6 +9,11 @@ Content-only example used by the modded multiplayer acceptance path.
 - `spawn_radius`/`spawn_ring_slots` describe the circular spawn ring around the
   checkpoint cluster.
 
-Launch the game with `VANGERS_GAME_MODE=example:snake` to create or join this
-mode. The in-game mode selection UI is still a separate follow-up; the mod's
-content schema is what the server stores and all clients verify.
+The mode appears automatically under **Select Game → Snake** on the server
+configuration screen; the list is built from every registered `[[game_modes]]`
+entry, paginates with `More...`, and does not replace the base modes. Clients
+that create a game keep the selected mode for the typed game config.
+
+`VANGERS_GAME_MODE=example:snake` remains available as a headless/testing
+fallback. All clients still verify the mode schema, checkpoint layout and
+`mode_schema_hash` before entering the world.

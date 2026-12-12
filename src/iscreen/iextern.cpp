@@ -1657,6 +1657,14 @@ void iSetMultiGameParameters(void) {
 
 void iUpdateMultiGameName(void) {
 	char *name = NULL;
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		const char *title = network_game_mode_title(mod_mode);
+		if (title != NULL && title[0] != '\0') {
+			iSetOptionValueCHR(iCUR_MPGAME_ID, const_cast<char *>(title));
+			return;
+		}
+	}
 	switch (iCurMultiGame) {
 	case 0:
 		name = iGetOptionValueCHR(iMPGAME0_ID);

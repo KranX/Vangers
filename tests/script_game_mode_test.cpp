@@ -74,6 +74,7 @@ int main() {
 	if (snake == nullptr) {
 		return 1;
 	}
+	Check(snake->title == "Snake", "snake title");
 	Check(snake->version == 1, "snake version");
 	Check(snake->base == "passembloss", "snake base flow");
 	Check(snake->checkpoint_model == "vxod10", "snake checkpoint model");
@@ -208,6 +209,7 @@ int main() {
 	);
 	const GameModeDefinition *shipped_snake = shipped.FindGameMode("example:snake");
 	Check(shipped_snake != nullptr, "shipped snake mode exists");
+	Check(shipped_snake != nullptr && shipped_snake->title == "Snake", "shipped snake title");
 	Check(
 		shipped_snake != nullptr && shipped_snake->checkpoints.size() == 9,
 		"shipped snake checkpoint count"

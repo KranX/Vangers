@@ -18,6 +18,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Name,
     [string[]]$ExtraArgs = @(),
+    [switch]$IncludeModRows,
     [switch]$UpdateGolden
 )
 
@@ -179,6 +180,9 @@ player_password = "SOME UNIQUE STRING"
 
     $env:VANGERS_UI_TEST_PAGE = $Page
     $env:VANGERS_UI_TEST_OUT = $Out
+    if (-not $IncludeModRows) {
+        $env:VANGERS_UI_TEST_NO_MOD_ROWS = '1'
+    }
     $env:VANGERS_TEST_HEADLESS = '1'
     $env:SDL_AUDIODRIVER = 'dummy'
     $env:PATH = "$Bin;C:\msys64\ucrt64\bin;$env:PATH"
@@ -206,6 +210,7 @@ player_password = "SOME UNIQUE STRING"
     $ran = $true
 } finally {
     Remove-Item Env:\VANGERS_UI_TEST_PAGE -ErrorAction SilentlyContinue
+    Remove-Item Env:\VANGERS_UI_TEST_NO_MOD_ROWS -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_UI_TEST_OUT -ErrorAction SilentlyContinue
     Remove-Item Env:\VANGERS_TEST_HEADLESS -ErrorAction SilentlyContinue
     Remove-Item Env:\SDL_AUDIODRIVER -ErrorAction SilentlyContinue

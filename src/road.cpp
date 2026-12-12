@@ -80,6 +80,7 @@ int RunUiContentIr(int argc, char **argv);
 #	include "actint/acsconst.h"
 #	include "actint/aci_evnt.h"
 #	include "uvs/live_bridge.h"
+#	include "script/live_session.h"
 #endif
 
 #include "dast/poly3d.h"
@@ -426,6 +427,25 @@ NativeMapPage native_map_pages[] = {
 const char *UiTestPageName() {
 	const char *name = std::getenv("VANGERS_UI_TEST_PAGE");
 	return name != nullptr && *name != '\0' ? name : nullptr;
+}
+
+std::vector<vangers::ui::LayoutGameModeRow> BuildModGameModeRows() {
+	std::vector<vangers::ui::LayoutGameModeRow> rows;
+	// Page goldens are captured with the vanilla mode list so installed test
+	// mods cannot change their pixels.
+	if (std::getenv("VANGERS_UI_TEST_NO_MOD_ROWS") != nullptr) {
+		return rows;
+	}
+	if (auto *session = uvsLiveScriptingSession()) {
+		for (const vangers::script::GameModeDefinition &mode :
+			 session->Data().GameModes().Modes()) {
+			vangers::ui::LayoutGameModeRow row;
+			row.name = mode.name;
+			row.title = mode.title.empty() ? mode.name : mode.title;
+			rows.push_back(std::move(row));
+		}
+	}
+	return rows;
 }
 
 vangers::ui::LayoutUiRenderer *NativePageRendererFor(const char *screen) {
@@ -799,6 +819,10 @@ void TickNativeMapLayoutUI(NativeMapPage &page) {
 	if (!page.renderer->StartEscave(page.layout, &error, true, layout_drawn)) {
 		std::cerr << page.layout << " layout disabled: " << error << '\n';
 		return;
+	}
+	if (std::string_view(page.screen) == "Select Game" ||
+		std::string_view(page.screen) == "Select Game2") {
+		page.renderer->SetGameModeRows(BuildModGameModeRows());
 	}
 	page.renderer->QuantEscave();
 }

@@ -17,6 +17,7 @@
 #include "iscreen/ext_evnt.h"
 #include "iscreen/ikeys.h"
 #include "iscreen/iscreen.h"
+#include "network.h"
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
 #include "iscreen/iworld.h"
@@ -526,6 +527,127 @@ bool LayoutUiRenderer::StartEscave(
 	escave_mode_ = true;
 	active_ = true;
 	return true;
+}
+
+void LayoutUiRenderer::SetGameModeRows(std::vector<LayoutGameModeRow> rows) {
+	bool same = rows.size() == game_mode_rows_.size();
+	if (same) {
+		for (std::size_t index = 0; index < rows.size(); ++index) {
+			if (rows[index].name != game_mode_rows_[index].name ||
+				rows[index].title != game_mode_rows_[index].title) {
+				same = false;
+				break;
+			}
+		}
+	}
+	if (same) {
+		return;
+	}
+	game_mode_rows_ = std::move(rows);
+	game_mode_page_ = 0;
+	game_mode_focus_.clear();
+	RebuildGameModeWidgets();
+	if (!game_mode_rows_.empty()) {
+		game_mode_focus_ = "mod_mode_" + game_mode_rows_.front().name;
+	}
+}
+
+void LayoutUiRenderer::RebuildGameModeWidgets() {
+	constexpr int kPageSize = 4;
+	constexpr int kFirstY = 320;
+	constexpr int kRowHeight = 50;
+
+	screen_.widgets.erase(
+		std::remove_if(
+			screen_.widgets.begin(),
+			screen_.widgets.end(),
+			[](const script::UiWidgetModel &widget) {
+				return widget.id.rfind("mod_mode_", 0) == 0;
+			}
+		),
+		screen_.widgets.end()
+	);
+	if (game_mode_rows_.empty()) {
+		game_mode_page_ = 0;
+		return;
+	}
+	const int pages = (static_cast<int>(game_mode_rows_.size()) + kPageSize - 1) /
+					  kPageSize;
+	game_mode_page_ = ((game_mode_page_ % pages) + pages) % pages;
+	const int start = game_mode_page_ * kPageSize;
+	const int end = std::min<int>(
+		static_cast<int>(game_mode_rows_.size()), start + kPageSize
+	);
+	for (int index = start; index < end; ++index) {
+		const LayoutGameModeRow &row = game_mode_rows_[static_cast<std::size_t>(index)];
+		script::UiWidgetModel widget;
+		widget.id = "mod_mode_" + row.name;
+		widget.kind = "hitbox";
+		widget.x = 0;
+		widget.y = kFirstY + (index - start) * kRowHeight;
+		widget.w = 800;
+		widget.h = 32;
+		widget.label = settings::utf8_to_cp866(row.title.empty() ? row.name : row.title);
+		widget.text = widget.label;
+		widget.action = "select_mode:" + row.name;
+		widget.font = 0;
+		widget.terrain = 2;
+		widget.level = 150;
+		widget.align = "center";
+		widget.focusable = false;
+		screen_.widgets.push_back(std::move(widget));
+	}
+	bool focus_visible = false;
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (widget.id == game_mode_focus_) {
+			focus_visible = true;
+			break;
+		}
+	}
+	if (!focus_visible && !game_mode_rows_.empty()) {
+		game_mode_focus_ =
+			"mod_mode_" + game_mode_rows_[static_cast<std::size_t>(start)].name;
+	}
+	if (pages > 1) {
+		script::UiWidgetModel more;
+		more.id = "mod_mode_more";
+		more.kind = "hitbox";
+		more.x = 0;
+		more.y = kFirstY + kPageSize * kRowHeight;
+		more.w = 800;
+		more.h = 32;
+		more.label = "More...";
+		more.text = more.label;
+		more.action = "select_mode_page";
+		more.font = 0;
+		more.terrain = 2;
+		more.level = 150;
+		more.align = "center";
+		more.focusable = false;
+		screen_.widgets.push_back(std::move(more));
+	}
+}
+
+void LayoutUiRenderer::FocusGameMode(int delta) {
+	if (game_mode_rows_.empty() || delta == 0) {
+		return;
+	}
+	const int count = static_cast<int>(game_mode_rows_.size());
+	int current = -1;
+	for (int index = 0; index < count; ++index) {
+		if (game_mode_focus_ == "mod_mode_" + game_mode_rows_[index].name) {
+			current = index;
+			break;
+		}
+	}
+	if (current < 0) {
+		current = delta > 0 ? -1 : 0;
+	}
+	current = (current + delta + count) % count;
+	game_mode_page_ = current / 4;
+	RebuildGameModeWidgets();
+	game_mode_focus_ = "mod_mode_" + game_mode_rows_[current].name;
+	RebuildFocus();
 }
 
 bool LayoutUiRenderer::StartResults(std::string_view screen_name, std::string *error) {
@@ -1572,6 +1694,27 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 		return false;
 	}
 	if (code != -1 && code != -2) {
+		if (screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
+			if (code == SDL_SCANCODE_UP) {
+				FocusGameMode(-1);
+				return true;
+			}
+			if (code == SDL_SCANCODE_DOWN) {
+				FocusGameMode(1);
+				return true;
+			}
+			if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER) {
+				constexpr std::string_view prefix = "mod_mode_";
+				if (game_mode_focus_.rfind(prefix, 0) == 0) {
+					ActivateAction(
+						"select_mode:" +
+							game_mode_focus_.substr(std::strlen("mod_mode_")),
+						script::UiActionPayload{}
+					);
+				}
+				return true;
+			}
+		}
 		// Movement must still reach the legacy prompt handler; keyboard
 		// shortcuts keep driving the original button events.
 		return false;
@@ -1639,6 +1782,9 @@ void LayoutUiRenderer::Stop() {
 	results_screen_ = nullptr;
 	results_offset_ = 0;
 	save_mode_ = false;
+	game_mode_rows_.clear();
+	game_mode_page_ = 0;
+	game_mode_focus_.clear();
 	if (save_screen_ != nullptr) {
 		if (acsScrD != nullptr && acsScrD->activeInput != nullptr &&
 			acsScrD->curScr == save_screen_) {
@@ -2165,6 +2311,10 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	if (escave_mode_) {
 		if (widget != nullptr && (widget->kind == "image" || widget->kind == "hitbox")) {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
+			if (widget->action.rfind("select_mode:", 0) == 0 ||
+				widget->action == "select_mode_page") {
+				return;
+			}
 			iMouseX = logical_x;
 			iMouseY = logical_y;
 			if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
@@ -2243,6 +2393,13 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 		return;
 	}
 	if (escave_mode_ && (widget->kind == "image" || widget->kind == "hitbox")) {
+		if (widget->action.rfind("select_mode:", 0) == 0 ||
+			widget->action == "select_mode_page") {
+			// Dynamically injected mode rows have no native object to forward
+			// the click to; the C++ action performs the page transition.
+			ActivateAction(widget->action, script::UiActionPayload{}, false);
+			return;
+		}
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
 		ActivateAction(widget->action, script::UiActionPayload{}, false);
@@ -2300,7 +2457,13 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 		return;
 	}
 	script::UiActionPayload payload;
-	if (widget.action == "set_volume") {
+	std::string action = widget.action;
+	if (action.rfind("select_mode:", 0) == 0) {
+		payload.has_name = true;
+		payload.name = action.substr(std::strlen("select_mode:"));
+		action = "select_mode";
+	}
+	if (action == "set_volume") {
 		const bool music = widget.id == "music";
 		const int maximum =
 			std::max(1, iGetOptionValue(music ? iMUSIC_VOLUME_MAX : iSOUND_VOLUME_MAX));
@@ -2314,16 +2477,16 @@ void LayoutUiRenderer::ActivateWidget(const script::UiWidgetModel &widget) {
 		payload.channel = music ? "music" : "sound";
 		payload.has_value = true;
 		payload.value = std::min(maximum, std::max(0, next));
-	} else if (widget.action == "set_fullscreen") {
+	} else if (action == "set_fullscreen") {
 		payload.has_enabled = true;
 		payload.enabled = iGetOptionValue(iFULLSCREEN) == 0;
-	} else if (widget.action == "select") {
+	} else if (action == "select") {
 		payload.has_slot = true;
 		payload.slot = list_index_;
 		payload.has_has_save = true;
 		payload.has_save = slots_[static_cast<std::size_t>(list_index_)].present;
 	}
-	ActivateAction(widget.action, payload);
+	ActivateAction(action, payload);
 }
 
 void LayoutUiRenderer::ActivateSlider(const script::UiWidgetModel &widget, int x) {
@@ -2464,10 +2627,18 @@ bool LayoutUiRenderer::IsControlsPage() const {
 }
 
 void LayoutUiRenderer::ActivateAction(
-	std::string_view action,
-	const script::UiActionPayload &payload,
+	std::string_view raw_action,
+	const script::UiActionPayload &raw_payload,
 	bool play_sound
 ) {
+	std::string action_storage(raw_action);
+	script::UiActionPayload payload = raw_payload;
+	if (action_storage.rfind("select_mode:", 0) == 0) {
+		payload.has_name = true;
+		payload.name = action_storage.substr(std::strlen("select_mode:"));
+		action_storage = "select_mode";
+	}
+	const std::string_view action = action_storage;
 	if (play_sound) {
 		PlaySelectSound();
 	}
@@ -2545,6 +2716,33 @@ void LayoutUiRenderer::ActivateAction(
 		// The original trigger also refreshed the keep-terrain option state.
 		iHandleExtEvent(iEXT_INIT_KEEP_OPTIONS);
 		DecorateLabels();
+	} else if (action == "select_mode") {
+		auto open_game_params = [](int base) {
+			iHandleExtEvent(iEXT_SELECT_GAME, base);
+			if (iScrDisp == nullptr) {
+				return;
+			}
+			const std::string screen_name = "Game Params " + std::to_string(base);
+			auto *target =
+				static_cast<iScreen *>(iScrDisp->get_object(screen_name.c_str()));
+			if (target != nullptr) {
+				iScrDisp->move2screen(target, 10);
+			}
+		};
+		network_set_game_mode(payload.name.c_str());
+		int base = network_game_mode_base_game_type(payload.name.c_str());
+		if (base < 0) {
+			base = 2; // PASSEMBLOSS
+		}
+		open_game_params(base);
+	} else if (action == "select_mode_page") {
+		++game_mode_page_;
+		RebuildGameModeWidgets();
+		return;
+	} else if (action == "van_war" || action == "mechosoma" || action == "passembloss") {
+		// The native Select Game row still runs its own event transition; only
+		// clear the mod override so the base flow builds a legacy config.
+		network_set_game_mode("");
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
 			SetStatus(empty_slot_label_);
@@ -3432,13 +3630,20 @@ void LayoutUiRenderer::DrawScreenWidgets() {
 			continue;
 		}
 		const bool focused = widget.id == focused_ && widget.kind == "button";
+		const bool mode_focused = !game_mode_focus_.empty() && widget.id == game_mode_focus_;
 		const int font = widget.font >= 0 ? widget.font : 1;
 		int terrain = widget.terrain >= 0 ? widget.terrain : -1;
 		int native_terrain = 0;
 		if (NativeWidgetTerrain(widget, &native_terrain)) {
 			terrain = native_terrain;
 		}
-		const int level = widget.level >= 0 ? widget.level : 150;
+		if (mode_focused) {
+			terrain = 4;
+		}
+		int level = widget.level >= 0 ? widget.level : 150;
+		if (mode_focused) {
+			level = 220;
+		}
 		int text_y = y;
 		if (escave_mode_ && widget.align_y != "top") {
 			const int font_height =

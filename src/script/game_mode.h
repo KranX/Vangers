@@ -41,6 +41,8 @@ struct GameModeCheckpoint {
 
 struct GameModeDefinition {
 	std::string name;
+	// Optional player-facing name for the mode menu. Empty falls back to name.
+	std::string title;
 	std::uint16_t version = 1;
 	// Optional legacy flow this mode reuses, for example "passembloss".
 	std::string base;
