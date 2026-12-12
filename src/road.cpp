@@ -2085,6 +2085,24 @@ void MainMenuRTO::Init(int id) {
 			// the golden would not exercise the real selected/engraved rows.
 			target->prepare();
 			target->getfon();
+			// TEST-13 network-list fixture: seed the Internet list with
+			// deterministic names so the page harness exercises the live row
+			// text instead of only the source placeholders.
+			if (std::getenv("VANGERS_UI_TEST_SERVERS") != nullptr &&
+				std::string_view(test_page) == "iSearch server screen") {
+				avaible_servers.delete_all();
+				for (int index = 0; index < 5; ++index) {
+					char name[64];
+					snprintf(name, sizeof(name), "Fixture Server %d", index + 1);
+					avaible_servers.insert(new ServerFindChain(0, 2197, nullptr, 1, name));
+				}
+				extern ServerFindChain *iFirstServerPtr;
+				extern void iInitServersList();
+				iFirstServerPtr = avaible_servers.first();
+				iInitServersList();
+				target->prepare();
+				target->getfon();
+			}
 		}
 #	endif
 		_MEM_STATISTIC_("AFTER IQUANTFIRST INIT -> ");

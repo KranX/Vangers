@@ -26,6 +26,11 @@ $pages = @(
         Page = 'INet Host screen'
         Name = 'server_host_proxy'
         Commands = @('click 480 255')
+    },
+    @{
+        Page = 'iSearch server screen'
+        Name = 'server_isearch_servers'
+        Env = @{ VANGERS_UI_TEST_SERVERS = '1' }
     }
 )
 
@@ -53,6 +58,13 @@ foreach ($entry in $pages) {
         } else {
             Remove-Item Env:\VANGERS_UI_TEST_NATIVE_PAGE -ErrorAction SilentlyContinue
         }
+        $saved_env = @{}
+        if ($entry.ContainsKey('Env')) {
+            foreach ($key in $entry.Env.Keys) {
+                $saved_env[$key] = [System.Environment]::GetEnvironmentVariable($key)
+                [System.Environment]::SetEnvironmentVariable($key, $entry.Env[$key])
+            }
+        }
         try {
             & (Join-Path $PSScriptRoot 'run_page_harness.ps1') `
                 -Exe $Exe `
@@ -63,6 +75,9 @@ foreach ($entry in $pages) {
                 -Name $name
         } finally {
             Remove-Item Env:\VANGERS_UI_TEST_NATIVE_PAGE -ErrorAction SilentlyContinue
+            foreach ($key in $saved_env.Keys) {
+                [System.Environment]::SetEnvironmentVariable($key, $saved_env[$key])
+            }
         }
     }
 

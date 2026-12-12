@@ -659,8 +659,10 @@ all five game-parameter variants, info, chat, create, register, select-game,
 Hall-of-Fame, host and port server chrome. The `*_ru` tests run the same pages
 with `-russian` and compare the `_ru` goldens. `ui_page_ab` runs representative
 pages through both drawing paths (`VANGERS_UI_TEST_NATIVE_PAGE=1` and the
-layout) and checks the screenshots and dumps match. Dynamic server-list
-contents and the results pages still need a canonical network fixture.
+layout) and checks the screenshots and dumps match. `VANGERS_UI_TEST_SERVERS=1`
+seeds the Internet list with five deterministic fixture servers, so the live
+`ServerStr0`..`ServerStr4` rows are covered by the A/B run. The results pages
+still need a real network fixture.
 
 For manual start-game/crash diagnostics without touching the real mouse set
 `VANGERS_UI_TEST_KEEP_RUNNING=1` and run
