@@ -1,0 +1,4 @@
+name = "v_bad_sound"
+entry = "mods/v_bad_sound/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

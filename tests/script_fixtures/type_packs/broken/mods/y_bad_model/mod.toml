@@ -1,0 +1,4 @@
+name = "y_bad_model"
+entry = "mods/y_bad_model/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

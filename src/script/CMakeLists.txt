@@ -1,0 +1,27 @@
+ADD_LIBRARY(vangers_script STATIC
+	behavior_host.cpp
+	entity_handle.cpp
+	game_data.cpp
+	gameplay_hooks.cpp
+	headless_save.cpp
+	headless_world.cpp
+	live_save.cpp
+	live_session.cpp
+	script_engine.cpp
+	script_host.cpp
+	scripted_object.cpp
+	scripted_runtime.cpp
+	tabutask_host.cpp
+	type_registry.cpp
+	ui_model.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(vangers_script PUBLIC
+	"${PROJECT_SOURCE_DIR}/src"
+)
+
+TARGET_LINK_LIBRARIES(vangers_script PUBLIC
+	vangers_core
+	vangers_lua
+	toml11::toml11
+)

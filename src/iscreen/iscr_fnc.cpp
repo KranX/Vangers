@@ -4,6 +4,12 @@
 #include "../settings/settings.h"
 #include "../sound/hsound.h"
 
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <string>
+
 #include "../network.h"
 #include "../xgamepad.h"
 
@@ -12,11 +18,13 @@
 #include "iworld.h"
 
 #include "../settings/text_encoding.h"
+#include "../ui/iscreen_source.h"
+#include "../ui/screen_capture.h"
+#include "../ui/ui_content.h"
 #include "hfont.h"
 #include "i_mem.h"
 #include "ikeys.h"
 #include "iscreen.h"
-#include "iscript.h"
 #include "settings_adapter.h"
 
 #include "controls.h"
@@ -33,6 +41,8 @@
 #include "../actint/aci_evnt.h"
 #include "../actint/aci_scr.h"
 #include "../actint/acsconst.h"
+
+#include "../uvs/diagen.h"
 
 #include "../sound/hmusic.h"
 #include "../sound/hsound.h"
@@ -86,6 +96,10 @@ extern int actIntLog;
 extern char *aci_iScreenID;
 extern unsigned char *actIntPal;
 extern actIntDispatcher *aScrDisp;
+extern iListElement *iShopItem;
+bool iShopActIntLayoutActive();
+bool iDialogActIntLayoutActive();
+extern bool aciDialogTestSuppressMlExit;
 
 extern int iScreenLastInput;
 
@@ -123,7 +137,22 @@ iListElement *iGetObject(const char *scr, const char *obj);
 void aciAutoSave(void);
 
 void shotFlush(void);
-
+void acsDumpScreenState(const char *path);
+void acsClosePauseScreen(void);
+#ifdef VANGERS_SCRIPTING
+bool iStartPauseLayoutUI();
+int iQuantPauseLayoutUI();
+void iStopPauseLayoutUI();
+bool iStartSaveLayoutUI();
+int iQuantSaveLayoutUI();
+void iStopSaveLayoutUI();
+void iRestartEscaveLayoutUI();
+void iPauseTestKey(int scancode);
+void iPauseTestClick(int x, int y);
+void iSaveTestKey(int scancode);
+void iSaveTestClick(int x, int y);
+void iSaveTestText(const char *text);
+#endif
 void iGetIP(void);
 
 void iInitStrings(void);
@@ -511,21 +540,13 @@ void iInit(void) {
 		iInitStrings();
 	}
 
-#ifdef _BINARY_SCRIPT_
 	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			ParseScript("resource/iscreen/oftr2.scb");
-		else
-			ParseScript("resource/iscreen/oftr.scb");
+		std::string source_error;
+		if (!vangers::ui::LoadSourceIScreen(lang() == RUSSIAN, &source_error)) {
+			std::cerr << "source iScreen failed: " << source_error << '\n';
+			ErrH.Abort("source iScreen failed");
+		}
 	}
-#else
-	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			ParseScript("iscreen/oftr2.scr", "resource/iscreen/oftr2.scb");
-		else
-			ParseScript("iscreen/oftr.scr", "resource/iscreen/oftr.scb");
-	}
-#endif
 
 	if (iFirstInit) {
 		iScrDisp->flags &= ~SD_EXIT;
@@ -780,8 +801,842 @@ void iQuantPrepare(void) {
 	}
 }
 
+#ifdef VANGERS_SCRIPTING
+namespace {
+
+int escave_pause_test_frames = -1;
+bool escave_pause_test_captured = false;
+bool escave_pause_exit_requested = false;
+bool escave_pause_layout_tried = false;
+bool escave_pause_layout_active = false;
+bool escave_save_layout_active = false;
+
+bool EscavePauseTestEnabled() {
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_PAUSE") != nullptr;
+	return enabled;
+}
+
+bool escave_game_pause_test_requested = false;
+bool escave_inventory_test_requested = false;
+
+void EscaveGamePauseTestBegin() {
+	if (std::getenv("VANGERS_UI_TEST_GAME_PAUSE") == nullptr || escave_game_pause_test_requested) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+		return;
+
+	escave_game_pause_test_requested = true;
+	iScrDisp->flags |= SD_EXIT;
+	iScrDisp->ret_val = 1;
+}
+
+void EscaveInventoryTestBegin() {
+	if (std::getenv("VANGERS_UI_TEST_INVENTORY") == nullptr || escave_inventory_test_requested) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+		return;
+
+	escave_inventory_test_requested = true;
+	iScrDisp->flags |= SD_EXIT;
+	iScrDisp->ret_val = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Shop baseline helper (TEST-13/UI-14).
+//
+// The shop page is the iscreen page at ScreenOffs 800. Its ten bitmap buttons
+// already come from ui/layouts/escave_shop_chrome; the ActInt overlay still
+// owns the AVI preview, the item/mech matrices, the shop list and the
+// Price/InfoPanels. This helper enters the shop through the original Button04
+// event, enables the iscreen inventory mode and dumps the native overlay.
+// ---------------------------------------------------------------------------
+
+int shop_test_phase = 0;
+int shop_test_frames = 0;
+
+bool ShopTestEnabled() {
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_SHOP") != nullptr;
+	return enabled;
+}
+
+void DumpShopMatrix(std::ofstream &stream, const char *kind, invMatrix *matrix) {
+	if (matrix == nullptr) {
+		stream << kind << "=none\n";
+		return;
+	}
+	stream << kind << "=type=" << matrix->type << ",x=" << matrix->ScreenX
+		   << ",y=" << matrix->ScreenY << ",sx=" << matrix->ScreenSizeX
+		   << ",sy=" << matrix->ScreenSizeY << ",cells=" << matrix->SizeX << "x" << matrix->SizeY
+		   << ",flags=" << matrix->flags << ",maxload=" << matrix->maxLoad << '\n';
+	for (int y = 0; y < matrix->SizeY; y++) {
+		for (int x = 0; x < matrix->SizeX; x++) {
+			invMatrixCell *cell = matrix->matrix[x + y * matrix->SizeX];
+			stream << kind << "_cell=" << x << "," << y
+				   << ",type=" << (cell != nullptr ? cell->type : -1)
+				   << ",slot_type=" << (cell != nullptr ? cell->slotType : -1)
+				   << ",slot=" << (cell != nullptr ? cell->slotNumber : -1)
+				   << ",flags=" << (cell != nullptr ? cell->flags : -1);
+			if (cell != nullptr && cell->item != nullptr) {
+				stream << ",item=" << cell->item->ID << ",name=" << cell->item->ID_ptr
+					   << ",class=" << cell->item->classID << ",item_flags=" << cell->item->flags;
+			}
+			stream << '\n';
+		}
+	}
+}
+
+void DumpShopMenus(std::ofstream &stream, iList *menus) {
+	if (menus == nullptr) {
+		return;
+	}
+	int index = 0;
+	fncMenu *menu = (fncMenu *)menus->last;
+	while (menu != nullptr) {
+		stream << "menu=" << index << ",type=" << menu->type << ",fnc=" << menu->fncCode
+			   << ",x=" << menu->PosX << ",y=" << menu->PosY << ",sx=" << menu->SizeX
+			   << ",sy=" << menu->SizeY << ",items=" << menu->items->Size
+			   << ",vitems=" << menu->VItems << ",cur_function=" << menu->curFunction
+			   << ",flags=" << menu->flags << ",cur_item="
+			   << (menu->curItem != nullptr && !menu->curItem->ID_ptr.empty()
+						  ? menu->curItem->ID_ptr
+						  : std::string("none"))
+			   << '\n';
+		fncMenuItem *item = (fncMenuItem *)menu->items->first;
+		int row = 0;
+		while (item != nullptr && row < 256) {
+			stream << "menu_row=" << index << "," << row
+				   << ",name=" << (item->name != nullptr ? item->name : "")
+				   << ",fnc=" << item->fnc_code << ",flags=" << item->flags << '\n';
+			item = (fncMenuItem *)item->next;
+			row++;
+		}
+		menu = (fncMenu *)menu->prev;
+		index++;
+	}
+}
+
+void DumpShopPanels(std::ofstream &stream, iList *panels, const char *kind) {
+	if (panels == nullptr) {
+		return;
+	}
+	int index = 0;
+	InfoPanel *panel = (InfoPanel *)panels->last;
+	while (panel != nullptr) {
+		// Some per-screen panels are never initialized in this mode; skip the
+		// uninitialized entries so the dump is stable.
+		if (panel->SizeX > 0 && panel->SizeY > 0 && panel->PosX >= 0 && panel->PosX <= 2000 &&
+			panel->PosY >= 0 && panel->PosY <= 1000) {
+			stream << kind << "=" << index << ",type=" << panel->type
+				   << ",interf=" << panel->interf_type << ",x=" << panel->PosX
+				   << ",y=" << panel->PosY << ",sx=" << panel->SizeX << ",sy=" << panel->SizeY
+				   << ",maxstr=" << panel->MaxStr << ",flags=" << panel->flags << '\n';
+			InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+			int row = 0;
+			while (item != nullptr && row < 256) {
+				stream << kind << "_row=" << index << "," << row << ",text=" << item->ID_ptr
+					   << ",font=" << item->font << ",color=" << item->color << '\n';
+				item = (InfoPanelItem *)item->next;
+				row++;
+			}
+		}
+		panel = (InfoPanel *)panel->prev;
+		index++;
+	}
+}
+
+void DumpShopAvi(std::ofstream &stream) {
+	iScreenObject *object = nullptr;
+	if (iScrDisp != nullptr && iScrDisp->curScr != nullptr) {
+		object = (iScreenObject *)iScrDisp->curScr->get_object("Avi00");
+	}
+	if (object == nullptr) {
+		stream << "avi=none\n";
+		return;
+	}
+	stream << "avi=x=" << object->PosX << ",y=" << object->PosY << ",sx=" << object->SizeX
+		   << ",sy=" << object->SizeY << ",flags=" << object->flags;
+	iScreenElement *element = (iScreenElement *)object->ElementList->last;
+	if (element != nullptr) {
+		stream << ",element=" << element->type;
+		if (element->type == I_AVI_ELEM) {
+			iAVIElement *avi = (iAVIElement *)element;
+			stream << ",name=" << (avi->avi_name != nullptr ? avi->avi_name : "")
+				   << ",ids=" << avi->avi_ids->Size;
+		}
+	}
+	stream << '\n';
+}
+
+void ShopTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "shop snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/shop" + suffix_text + ".bmp", &error)) {
+		std::cerr << "shop snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(base + "/shop" + suffix_text + ".raw", &error)) {
+		std::cerr << "shop snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(base + "/shop" + suffix_text + ".txt", std::ios::binary);
+	if (!stream) {
+		std::cerr << "shop snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "mode=" << (aScrDisp->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
+	stream << "flags=" << aScrDisp->flags << '\n';
+	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "cur_screen=" << aScrDisp->curScrMode << ",prev_screen=" << aScrDisp->prevScrMode
+		   << '\n';
+	stream << "screen_offs=" << iScreenOffs
+		   << ",page_offs=" << (iScrDisp->curScr != nullptr ? iScrDisp->curScr->ScreenOffs : -1)
+		   << '\n';
+	stream << "shop_item=" << (iShopItem != nullptr ? "present" : "none") << '\n';
+	stream << "layout=" << (iShopActIntLayoutActive() ? "active" : "inactive") << '\n';
+	DumpShopMatrix(stream, "cur_matrix", aScrDisp->i_curMatrix);
+	DumpShopMatrix(stream, "second_matrix", aScrDisp->secondMatrix);
+	invMatrix *matrix = (invMatrix *)aScrDisp->i_matrixList->last;
+	int matrix_index = 0;
+	while (matrix != nullptr) {
+		const std::string kind = "matrix" + std::to_string(matrix_index);
+		DumpShopMatrix(stream, kind.c_str(), matrix);
+		matrix = (invMatrix *)matrix->prev;
+		matrix_index++;
+	}
+	DumpShopMenus(stream, aScrDisp->i_menuList);
+	DumpShopMenus(stream, aScrDisp->menuList);
+	DumpShopPanels(stream, aScrDisp->i_infoPanels, "i_panel");
+	DumpShopPanels(stream, aScrDisp->infoPanels, "panel");
+	if (aScrDisp->iP != nullptr) {
+		InfoPanel *panel = aScrDisp->iP;
+		stream << "active_panel=type=" << panel->type << ",interf=" << panel->interf_type
+			   << ",x=" << panel->PosX << ",y=" << panel->PosY << ",sx=" << panel->SizeX
+			   << ",sy=" << panel->SizeY << ",maxstr=" << panel->MaxStr << ",flags=" << panel->flags
+			   << '\n';
+		InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+		int row = 0;
+		while (item != nullptr && row < 256) {
+			stream << "active_panel_row=" << row << ",text=" << item->ID_ptr
+				   << ",font=" << item->font << ",color=" << item->color << '\n';
+			item = (InfoPanelItem *)item->next;
+			row++;
+		}
+	}
+	DumpShopAvi(stream);
+}
+
+// ---------------------------------------------------------------------------
+// Dialog baseline helper (TEST-13/UI-14).
+//
+// The escave dialog is the native ActInt answer InfoPanel plus the qMenu
+// fncMenuSet. The phrase text and the prefix/answer/postfix grouping already
+// come from ui/panels/dialog_answers through the live bridge. This helper
+// advances the first phrase until a question menu is populated, dumps the
+// native panel/menu state plus the 800x600 BMP/raw frame, selects another
+// answer, asks it, advances to the next phrase and leaves the escave so the
+// same run can capture an in-game world message.
+// ---------------------------------------------------------------------------
+
+int dialog_test_phase = 0;
+int dialog_test_frames = 0;
+int dialog_test_clicks = 0;
+
+bool DialogTestEnabled() {
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_DIALOG") != nullptr;
+	return enabled;
+}
+
+void DialogTestSendAction(ActIntAction action) {
+	if (aScrDisp == nullptr) {
+		return;
+	}
+	aScrDisp->send_event(action);
+}
+
+void DumpDialogPanel(std::ofstream &stream, const char *kind, InfoPanel *panel) {
+	if (panel == nullptr) {
+		stream << kind << "=none\n";
+		return;
+	}
+	stream << kind << "=type=" << panel->type << ",interf=" << panel->interf_type
+		   << ",x=" << panel->PosX << ",y=" << panel->PosY << ",sx=" << panel->SizeX
+		   << ",sy=" << panel->SizeY << ",maxstr=" << panel->MaxStr
+		   << ",rows=" << (panel->items != nullptr ? panel->items->Size : -1)
+		   << ",flags=" << panel->flags << '\n';
+	// The panel keeps a bounded MaxStr; stale next pointers can survive
+	// free_list(), so walk only the current row count.
+	int limit = panel->items != nullptr ? panel->items->Size : 0;
+	if (limit < 0 || limit > 64) {
+		limit = panel->MaxStr > 0 && panel->MaxStr <= 64 ? panel->MaxStr : 16;
+	}
+	InfoPanelItem *item = (InfoPanelItem *)panel->items->first;
+	int row = 0;
+	while (item != nullptr && row < limit) {
+		stream << kind << "_row=" << row << ",text=" << item->ID_ptr << ",font=" << item->font
+			   << ",color=" << item->color << '\n';
+		item = (InfoPanelItem *)item->next;
+		row++;
+	}
+}
+
+void DumpDialogMenu(std::ofstream &stream, fncMenuSet *set) {
+	if (set == nullptr) {
+		stream << "menu=none\n";
+		return;
+	}
+	stream << "menu=x=" << set->ScreenX << ",y=" << set->ScreenY << ",sx=" << set->ScreenSizeX
+		   << ",sy=" << set->ScreenSizeY << ",posx=" << set->PosX
+		   << ",data_init=" << ((set->flags & FMC_DATA_INIT) != 0) << '\n';
+	// The fncMenu rows are only valid after init()/build(); the initial
+	// f1init state can still hold stale owner pointers.
+	if ((set->flags & FMC_DATA_INIT) == 0 || set->items == nullptr) {
+		return;
+	}
+	stream << "menu_selected="
+		   << (set->qMenu != nullptr && set->qMenu->curItem != nullptr &&
+						  set->qMenu->curItem->name != nullptr
+					  ? set->qMenu->curItem->name
+					  : "")
+		   << '\n';
+	const int group_count = set->items->Size >= 0 && set->items->Size <= 8 ? set->items->Size : 0;
+	stream << "menu_groups=" << group_count << '\n';
+	int group_index = 0;
+	fncMenu *group = (fncMenu *)set->items->first;
+	while (group != nullptr && group_index < group_count) {
+		stream << "menu_group=" << group_index << ",x=" << group->PosX << ",y=" << group->PosY
+			   << ",sx=" << group->SizeX << ",sy=" << group->SizeY
+			   << ",items=" << group->items->Size << ",vitems=" << group->VItems
+			   << ",fnc=" << group->curFunction << ",flags=" << group->flags << ",selected="
+			   << (group->curItem != nullptr && group->curItem->name != nullptr
+						  ? group->curItem->name
+						  : "")
+			   << '\n';
+		const int row_count =
+			group->items->Size >= 0 && group->items->Size <= 32 ? group->items->Size : 0;
+		fncMenuItem *item = (fncMenuItem *)group->items->first;
+		int row = 0;
+		while (item != nullptr && row < row_count) {
+			stream << "menu_row=" << group_index << "," << row
+				   << ",name=" << (item->name != nullptr ? item->name : "")
+				   << ",fnc=" << item->fnc_code << ",x=" << item->PosX << ",y=" << item->PosY
+				   << ",sx=" << item->SizeX << ",sy=" << item->SizeY << ",flags=" << item->flags
+				   << '\n';
+			item = (fncMenuItem *)item->next;
+			row++;
+		}
+		group = (fncMenu *)group->next;
+		group_index++;
+	}
+}
+
+void DialogTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "dialog snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/dialog" + suffix_text + ".bmp", &error)) {
+		std::cerr << "dialog snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	if (!vangers::ui::SaveScreenIndexed(base + "/dialog" + suffix_text + ".raw", &error)) {
+		std::cerr << "dialog snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	std::ofstream stream(base + "/dialog" + suffix_text + ".txt", std::ios::binary);
+	if (!stream) {
+		std::cerr << "dialog snapshot: cannot write dump\n";
+		std::exit(1);
+	}
+	stream << "mode=" << (aScrDisp->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
+	stream << "flags=" << aScrDisp->flags << '\n';
+	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "screen_offs=" << iScreenOffs << '\n';
+	stream << "layout=" << (iDialogActIntLayoutActive() ? "active" : "inactive") << '\n';
+	stream << "question="
+		   << (aScrDisp->qMenu != nullptr && (aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0
+					  ? "open"
+					  : "closed")
+		   << '\n';
+	DumpDialogPanel(stream, "answer_panel", aScrDisp->get_info_panel(ACI_ANSWER_PANEL));
+	DumpDialogMenu(stream, aScrDisp->qMenu);
+}
+
+void DialogTestForceQuestionRoom() {
+	static bool forced = false;
+	if (forced || dgD == nullptr) {
+		return;
+	}
+	forced = true;
+	// The escave_pause fixture is the completed Podish introduction, which has
+	// no answer variants left. Use the real Lampasso `Kernowar Waiting?`
+	// molecule (the same compound question used in VigBoo) so the test
+	// exercises the native qMenu and the @? answer variants without adding
+	// synthetic menu rows. The Lua prefix/answer/postfix grouping itself is
+	// covered by the ui/panels/dialog_answers unit tests. Only the dialog dispatcher
+	// pointer/molecule are switched; do not call startSession(), because ending
+	// the saved Podish session could run its queued cell commands and abort the
+	// escave. The iscreen location art/panels stay the fixture's Podish.
+	dgRoom *room = dgD->seekR("Lampasso");
+	if (room == nullptr) {
+		return;
+	}
+	dgMolecule *molecule = room->seekM("Kernowar Waiting?");
+	if (molecule == nullptr) {
+		return;
+	}
+	dgD->currentR = room;
+	dgD->endSessionLog = 0;
+	dgD->varAtom = nullptr;
+	room->currentM = molecule;
+	molecule->reset();
+	aciDialogTestSuppressMlExit = true;
+}
+
+void DialogTestSelectAnswer() {
+	fncMenuSet *set = aScrDisp != nullptr ? aScrDisp->qMenu : nullptr;
+	if (set == nullptr || set->qMenu == nullptr || set->qMenu->items == nullptr) {
+		return;
+	}
+	fncMenu *answers = set->qMenu;
+	// Prefer the last answer so the selection moves away from the default
+	// first row regardless of the dialog's group layout.
+	fncMenuItem *item = (fncMenuItem *)answers->items->first;
+	if (item != nullptr) {
+		int rows = 0;
+		while (item->next != nullptr && rows < 255) {
+			item = (fncMenuItem *)item->next;
+			rows++;
+		}
+		const int x = set->ScreenX + set->PosX + answers->PosX + item->PosX + item->SizeX / 2;
+		const int y = set->ScreenY + answers->PosY + item->PosY + item->SizeY / 2;
+		set->key_trap(x, y);
+	}
+}
+
+void EscaveHudTestBegin() {
+	static int frames = 0;
+	static bool requested = false;
+	if (std::getenv("VANGERS_UI_TEST_HUD") == nullptr || requested) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return;
+	}
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	if (++frames < 30) {
+		return;
+	}
+	requested = true;
+	iScrDisp->flags |= SD_EXIT;
+	iScrDisp->ret_val = 1;
+}
+
+void EscaveDialogTestBegin() {
+	if (!DialogTestEnabled()) {
+		return;
+	}
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+		return;
+	}
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	if (dialog_test_phase == 0) {
+		DialogTestForceQuestionRoom();
+		dialog_test_phase = 1;
+		dialog_test_frames = 0;
+		return;
+	}
+	if (dialog_test_phase == 1) {
+		if (aScrDisp->qMenu != nullptr && (aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0) {
+			dialog_test_phase = 2;
+			dialog_test_frames = 0;
+			return;
+		}
+		if (++dialog_test_frames < 30) {
+			return;
+		}
+		dialog_test_frames = 0;
+		if (++dialog_test_clicks > 8) {
+			InfoPanel *panel = aScrDisp->get_info_panel(ACI_ANSWER_PANEL);
+			std::cerr << "dialog snapshot: question menu did not open"
+					  << " offs=" << iScrDisp->curScr->ScreenOffs << " iscreen_offs=" << iScreenOffs
+					  << " location="
+					  << (aScrDisp->curLocData != nullptr &&
+									 aScrDisp->curLocData->nameID2 != nullptr
+								 ? aScrDisp->curLocData->nameID2
+								 : "?")
+					  << " room="
+					  << (dgD != nullptr && dgD->currentR != nullptr &&
+									 dgD->currentR->roomName != nullptr
+								 ? dgD->currentR->roomName
+								 : "?")
+					  << " qmenu=" << (aScrDisp->qMenu != nullptr)
+					  << " qflags=" << (aScrDisp->qMenu != nullptr ? aScrDisp->qMenu->flags : -1)
+					  << " panel_rows=" << (panel != nullptr ? panel->items->Size : -1) << '\n';
+			DialogTestWrite("_debug");
+			std::exit(1);
+		}
+		DialogTestSendAction(ActIntAction::next_phrase);
+		return;
+	}
+	if (dialog_test_phase == 2) {
+		if (++dialog_test_frames < 16) {
+			return;
+		}
+		DialogTestWrite("");
+		const bool actions = std::getenv("VANGERS_UI_TEST_DIALOG_ACTIONS") != nullptr;
+		if (!actions) {
+			std::cout << "dialog snapshot written" << std::endl;
+			std::exit(0);
+		}
+		dialog_test_phase = 3;
+		dialog_test_frames = 0;
+		return;
+	}
+	if (dialog_test_phase == 3) {
+		dialog_test_frames++;
+		if (dialog_test_frames == 1) {
+			DialogTestSelectAnswer();
+		} else if (dialog_test_frames == 2) {
+			DialogTestWrite("_actions");
+		} else if (dialog_test_frames == 8) {
+			DialogTestSendAction(ActIntAction::ask_quest);
+		} else if (dialog_test_frames == 18) {
+			DialogTestSendAction(ActIntAction::next_phrase);
+		} else if (dialog_test_frames == 30) {
+			DialogTestWrite("_advance");
+			if (std::getenv("VANGERS_UI_TEST_DIALOG_EXIT") == nullptr) {
+				std::cout << "dialog action snapshots written" << std::endl;
+				std::exit(0);
+			}
+			// Close the escave through the same SD_EXIT path the pause/inventory
+			// fixtures use; the RTO transition then starts the world message part.
+			iScrDisp->flags |= SD_EXIT;
+			iScrDisp->ret_val = 1;
+			dialog_test_phase = 5;
+		}
+	}
+}
+
+void EscaveShopTestBegin() {
+	if (!ShopTestEnabled()) {
+		return;
+	}
+	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr || !actIntLog) {
+		return;
+	}
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		return;
+	}
+	if (shop_test_phase == 0) {
+		iScreenObject *shop = (iScreenObject *)iScrDisp->curScr->get_object("Button04");
+		if (shop == nullptr) {
+			return;
+		}
+		iMouseX = shop->PosX + shop->SizeX / 2;
+		iMouseY = shop->PosY + shop->SizeY / 2;
+		iScrDisp->curScr->CheckScanCode(-1);
+		shop_test_phase = 1;
+	} else if (shop_test_phase == 1 && iScrDisp->curScr->ScreenOffs == 800) {
+		if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0) {
+			aScrDisp->send_event(ActIntAction::activate_iinv);
+		} else {
+			shop_test_phase = 2;
+			shop_test_frames = 0;
+		}
+	} else if (shop_test_phase == 2) {
+		shop_test_frames++;
+		const bool actions = std::getenv("VANGERS_UI_TEST_SHOP_ACTIONS") != nullptr;
+		if (shop_test_frames == 16) {
+			ShopTestWrite("");
+			if (!actions) {
+				std::cout << "shop snapshot written" << std::endl;
+				std::exit(0);
+			}
+			return;
+		}
+		if (!actions) {
+			return;
+		}
+		if (shop_test_frames == 17) {
+			iScreenObject *items = (iScreenObject *)iScrDisp->curScr->get_object("Button08");
+			if (items != nullptr) {
+				iMouseX = items->PosX - iScreenOffs + items->SizeX / 2;
+				iMouseY = items->PosY + items->SizeY / 2;
+				iScrDisp->curScr->CheckScanCode(-1);
+			}
+		} else if (shop_test_frames == 30) {
+			ShopTestWrite("_actions");
+			if (std::getenv("VANGERS_UI_TEST_SHOP_EXIT") == nullptr) {
+				std::cout << "shop action snapshot written" << std::endl;
+				std::exit(0);
+			}
+		} else if (shop_test_frames == 31) {
+			iScreenObject *leave = (iScreenObject *)iScrDisp->curScr->get_object("Button09");
+			if (leave != nullptr) {
+				iMouseX = leave->PosX - iScreenOffs + leave->SizeX / 2;
+				iMouseY = leave->PosY + leave->SizeY / 2;
+				iScrDisp->curScr->CheckScanCode(-1);
+			}
+		} else if (shop_test_frames == 45) {
+			const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+			if (output == nullptr || iScreenOffs != 0) {
+				std::cerr << "shop leave path did not return to offset 0\n";
+				std::exit(1);
+			}
+			std::ofstream stream(std::string(output) + "/shop_exit.txt", std::ios::binary);
+			if (stream) {
+				stream << "exit=leave\n";
+			}
+			std::cout << "shop leave path completed" << std::endl;
+			std::exit(0);
+		}
+	}
+}
+
+void EscavePauseTestBegin() {
+	if (!EscavePauseTestEnabled() || escave_pause_test_frames >= 0)
+		return;
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+		return;
+
+	iPause = 1;
+	acsScreenID = ACS_PAUSE_SCREEN2;
+	XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+	escave_pause_test_frames = 0;
+}
+
+void EscavePauseTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "pause snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/escave_pause" + suffix_text + ".bmp", &error)) {
+		std::cerr << "pause snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	acsDumpScreenState((base + "/escave_pause" + suffix_text + ".txt").c_str());
+}
+
+void EscavePauseTestCapture() {
+	if (escave_pause_test_frames < 0 || escave_pause_test_captured)
+		return;
+	escave_pause_test_frames++;
+
+	const bool actions = std::getenv("VANGERS_UI_TEST_PAUSE_ACTIONS") != nullptr;
+	if (escave_pause_test_frames == 16) {
+		EscavePauseTestWrite("");
+		if (!actions) {
+			escave_pause_test_captured = true;
+			std::cout << "pause snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions)
+		return;
+
+	// Exercise the layout actions after the initial golden frame: toggle the
+	// sound mode, move the sound scroller, then press S (all four toggles).
+	if (escave_pause_test_frames == 17) {
+		iPauseTestClick(380, 250);
+	} else if (escave_pause_test_frames == 18) {
+		iPauseTestClick(450, 250);
+	} else if (escave_pause_test_frames == 19) {
+		iPauseTestKey(SDL_SCANCODE_S);
+	} else if (escave_pause_test_frames == 24) {
+		EscavePauseTestWrite("_actions");
+		const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+		if (exit_mode == nullptr) {
+			escave_pause_test_captured = true;
+			std::cout << "pause action snapshot written" << std::endl;
+			std::exit(0);
+		}
+	} else if (escave_pause_test_frames == 25) {
+		const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+		if (exit_mode != nullptr && std::strcmp(exit_mode, "abort") == 0) {
+			iPauseTestClick(400, 405);
+		} else if (exit_mode != nullptr) {
+			iPauseTestClick(400, 230);
+		}
+		escave_pause_exit_requested = true;
+	}
+}
+
+void EscavePauseTestFinishIfReady() {
+	if (!escave_pause_exit_requested || iPause)
+		return;
+
+	const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
+	if (exit_mode == nullptr)
+		return;
+	if (std::strcmp(exit_mode, "abort") == 0 &&
+		(iScrDisp == nullptr || (iScrDisp->flags & SD_EXIT) == 0))
+		return;
+
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr)
+		return;
+	const std::string path = std::string(output) + "/escave_pause_exit.txt";
+	std::ofstream stream(path, std::ios::binary);
+	if (stream)
+		stream << "exit=" << exit_mode << '\n';
+	stream.close();
+	std::cout << "pause " << exit_mode << " path completed" << std::endl;
+	std::exit(0);
+}
+
+// ---------------------------------------------------------------------------
+// Save-screen baseline helper.
+//
+// The save screens are reached from the escave. This helper opens the
+// location's SaveScreenID, lets the layout editor run, optionally edits an
+// empty slot and confirms/cancels with the same native helpers as the game.
+// ---------------------------------------------------------------------------
+
+int escave_save_test_frames = -1;
+bool escave_save_test_captured = false;
+bool escave_save_test_exit_requested = false;
+
+bool EscaveSaveTestEnabled() {
+	static const bool enabled = std::getenv("VANGERS_UI_TEST_SAVE") != nullptr;
+	return enabled;
+}
+
+void EscaveSaveTestBegin() {
+	if (!EscaveSaveTestEnabled() || escave_save_test_frames >= 0)
+		return;
+	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+		return;
+	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+		return;
+
+	iPause = 1;
+	acsScreenID = aScrDisp->curLocData->SaveScreenID;
+	XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+	escave_save_test_frames = 0;
+}
+
+void EscaveSaveTestWrite(const char *suffix) {
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr) {
+		std::cerr << "save snapshot: VANGERS_UI_TEST_OUT is not set\n";
+		std::exit(1);
+	}
+
+	const std::string base(output);
+	const std::string suffix_text = suffix != nullptr ? suffix : "";
+	std::string error;
+	if (!vangers::ui::SaveScreenBmp(base + "/save_screen" + suffix_text + ".bmp", &error)) {
+		std::cerr << "save snapshot: " << error << '\n';
+		std::exit(1);
+	}
+	acsDumpScreenState((base + "/save_screen" + suffix_text + ".txt").c_str());
+}
+
+void EscaveSaveTestCapture() {
+	if (escave_save_test_frames < 0 || escave_save_test_captured)
+		return;
+	escave_save_test_frames++;
+
+	const bool actions = std::getenv("VANGERS_UI_TEST_SAVE_ACTIONS") != nullptr;
+	if (escave_save_test_frames == 16) {
+		EscaveSaveTestWrite("");
+		if (!actions) {
+			escave_save_test_captured = true;
+			std::cout << "save snapshot written" << std::endl;
+			std::exit(0);
+		}
+		return;
+	}
+	if (!actions)
+		return;
+
+	if (escave_save_test_frames == 17) {
+		// Move from slot 0 to the first empty slot.
+		iSaveTestClick(400, 208);
+	} else if (escave_save_test_frames == 18) {
+		iSaveTestText("MY SAVE");
+	} else if (escave_save_test_frames == 20) {
+		EscaveSaveTestWrite("_named");
+		const char *exit_mode = std::getenv("VANGERS_UI_TEST_SAVE_EXIT");
+		if (exit_mode != nullptr && std::strcmp(exit_mode, "cancel") == 0) {
+			iSaveTestKey(SDL_SCANCODE_ESCAPE);
+		} else {
+			iSaveTestKey(SDL_SCANCODE_RETURN);
+		}
+		escave_save_test_exit_requested = true;
+	}
+}
+
+void EscaveSaveTestFinishIfReady() {
+	if (!escave_save_test_exit_requested || iPause)
+		return;
+
+	const char *exit_mode = std::getenv("VANGERS_UI_TEST_SAVE_EXIT");
+	if (exit_mode == nullptr)
+		return;
+	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
+	if (output == nullptr)
+		return;
+	const std::string path = std::string(output) + "/save_exit.txt";
+	std::ofstream stream(path, std::ios::binary);
+	if (stream)
+		stream << "exit=" << exit_mode << '\n';
+	stream.close();
+	std::cout << "save " << exit_mode << " path completed" << std::endl;
+	std::exit(0);
+}
+
+} // namespace
+#endif
+
 int iQuantSecond(void) {
 	SDL_Event *k;
+#ifdef VANGERS_SCRIPTING
+	if (!iPause) {
+		if (escave_pause_layout_active) {
+			iStopPauseLayoutUI();
+		}
+		escave_pause_layout_active = false;
+		escave_save_layout_active = false;
+		escave_pause_layout_tried = false;
+	}
+	EscaveGamePauseTestBegin();
+	EscaveInventoryTestBegin();
+	EscavePauseTestBegin();
+	EscaveSaveTestBegin();
+	EscavePauseTestFinishIfReady();
+	EscaveSaveTestFinishIfReady();
+#endif
 #ifdef _LEGACY_VS_DEBUG
 	int cr;
 	int count = 0;
@@ -967,6 +1822,11 @@ int iQuantSecond(void) {
 				if (iChatON)
 					iChatQuant(1);
 			}
+#ifdef VANGERS_SCRIPTING
+			EscaveShopTestBegin();
+			EscaveDialogTestBegin();
+			EscaveHudTestBegin();
+#endif
 			return 0;
 		}
 		if (iScrDisp->ret_val == ACI_LOAD_CODE)
@@ -979,6 +1839,33 @@ int iQuantSecond(void) {
 	} else {
 		if (actIntLog && !iScreenOffs && acsScrD->curScrID >= 3)
 			ipal_iter(0);
+#ifdef VANGERS_SCRIPTING
+		if (escave_pause_layout_active) {
+			const bool save_layout = escave_save_layout_active;
+			const int command = save_layout ? iQuantSaveLayoutUI() : iQuantPauseLayoutUI();
+			if (command != 0) {
+				if (save_layout) {
+					iStopSaveLayoutUI();
+				} else {
+					iStopPauseLayoutUI();
+				}
+				escave_pause_layout_active = false;
+				escave_save_layout_active = false;
+				if (!save_layout && command == 2)
+					acsHandleExtEvent(ACS_GLOBAL_EXIT);
+				else
+					iRestartEscaveLayoutUI();
+				acsClosePauseScreen();
+				iPause = 0;
+				put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
+				return 0;
+			}
+			EscavePauseTestCapture();
+			EscaveSaveTestCapture();
+			return 0;
+		}
+#endif
 		if (acsQuant()) {
 			iPause = 0;
 			if (acsScrD->curScrID >= 3) {
@@ -990,6 +1877,25 @@ int iQuantSecond(void) {
 			} else
 				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		}
+#ifdef VANGERS_SCRIPTING
+		else {
+			if (!escave_pause_layout_tried) {
+				escave_pause_layout_tried = true;
+				if (acsScrD->curScrID >= 3) {
+					if (iStartSaveLayoutUI()) {
+						escave_pause_layout_active = true;
+						escave_save_layout_active = true;
+					}
+				} else if (iStartPauseLayoutUI()) {
+					escave_pause_layout_active = true;
+				}
+			}
+			if (!escave_pause_layout_active) {
+				EscavePauseTestCapture();
+				EscaveSaveTestCapture();
+			}
+		}
+#endif
 		return 0;
 	}
 }
@@ -2219,8 +3125,12 @@ void iKeyTrap(int k) {
 				aScrDisp->iKeyTrap(k);
 			}
 
-			if (!(iScrDisp->flags & SD_LOCK_EVENTS))
-				iScrDisp->curScr->CheckScanCode(k);
+			if (!(iScrDisp->flags & SD_LOCK_EVENTS)) {
+				if (iLayoutEscaveInputHook == nullptr ||
+					!iLayoutEscaveInputHook(k, iMouseX, iMouseY)) {
+					iScrDisp->curScr->CheckScanCode(k);
+				}
+			}
 		}
 	}
 }

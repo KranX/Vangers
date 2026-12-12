@@ -21,6 +21,7 @@
 #include "../terra/vmap.h"
 #include "../terra/world.h"
 
+#include "../uvs/live_bridge.h"
 #include "../uvs/univang.h"
 
 #include "../particle/df.h"
@@ -35,11 +36,15 @@
 #include "items.h"
 #include "mechos.h"
 #include "moveland.h"
+#include "scripted_world_object.h"
 #include "sensor.h"
 #include "track.h"
 
 #include "../sound/hsound.h"
 #include "magnum.h"
+
+#include "../core/bullet_rules.h"
+#include "../core/item_rules.h"
 
 #include <cstdio>
 
@@ -457,10 +462,16 @@ void ItemsDispatcher::Init(Parser &in) {
 		};
 		DeviceTypeData[i]->DeviceLoad(dp);
 	};
+#ifdef VANGERS_SCRIPTING
+	uvsLiveRegisterScriptedDeviceTypes();
+#endif
 };
 
 void ItemsDispatcher::Free(void) {
 	int i;
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldClearDeviceTypes();
+#endif
 	for (i = 0; i < NumDeviceType; i++)
 		delete DeviceTypeData[i];
 	delete[] DeviceTypeData;
@@ -802,6 +813,7 @@ void StuffObject::Init(StorageType *s) {
 	Status = SOBJ_DISCONNECT;
 	Owner = NULL;
 	CreateMode = STUFF_CREATE_NONE;
+	ScriptedID = 0;
 	ActIntBuffer.flags = 0;
 	ActIntBuffer.slot = -1;
 	ActIntBuffer.actintOwner = NULL;
@@ -1042,27 +1054,18 @@ void StuffObject::CreateStuff(const Vector &_v, StuffObject *p, int cMode) {
 
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
-		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	const bool kernoboo = ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	const bool protractor_family =
+		ActIntBuffer.type == ACI_PROTRACTOR || ActIntBuffer.type == ACI_MECHANIC_MESSIAH ||
+		ActIntBuffer.type == ACI_FUNCTION83 || ActIntBuffer.type == ACI_SPUMMY;
+	archimedean = vangers::core::DeviceArchimedean(kernoboo);
+	if (vangers::core::DeviceModulationForPassenger(passenger_good))
 		device_modulation = 1;
-		break;
-	case ACI_PROTRACTOR:
-	case ACI_MECHANIC_MESSIAH:
-	case ACI_FUNCTION83:
-	case ACI_SPUMMY:
+	if (vangers::core::DeviceCreatesArtefactTarget(protractor_family))
 		CreateArtefactTarget(this);
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	OutFlag = 0;
 	NetOwner = 0;
@@ -1124,6 +1127,9 @@ void StuffObject::CreateDevice(Vector v, VangerUnit *own, StuffObject *p) {
 		NETWORK_OUT_STREAM.end_body();
 	};
 	NetworkLogStuffObject("StuffObject::CreateDevice", this, "phase=after_create");
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(this, vangers::uvs::ScriptedDeviceEvent::In);
+#endif
 };
 
 void StuffObject::DeviceIn(void) {
@@ -1131,6 +1137,9 @@ void StuffObject::DeviceIn(void) {
 	ItemD.DisconnectTypeList(this);
 	Owner->AddDevice(this);
 	Status = 0;
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(this, vangers::uvs::ScriptedDeviceEvent::In);
+#endif
 
 	if (LightData) {
 		LightData->Destroy();
@@ -1244,23 +1253,24 @@ void GunDevice::DeviceIn(void) {
 
 void GunDevice::Quant(void) {
 	if (Time > 0) {
-		Time--;
-		if (Time == 0 &&
-			(ActIntBuffer.type == ACI_AMPUTATOR || ActIntBuffer.type == ACI_DEGRADATOR ||
-				ActIntBuffer.type == ACI_MECHOSCOPE)) {
+		const bool charged = ActIntBuffer.type == ACI_AMPUTATOR ||
+							 ActIntBuffer.type == ACI_DEGRADATOR ||
+							 ActIntBuffer.type == ACI_MECHOSCOPE;
+		const bool empty = ActIntBuffer.type == ACI_EMPTY_AMPUTATOR ||
+						   ActIntBuffer.type == ACI_EMPTY_DEGRADATOR ||
+						   ActIntBuffer.type == ACI_EMPTY_MECHOSCOPE;
+		const vangers::core::GunDeviceTimerAction action =
+			vangers::core::PlanGunDeviceTimer(vangers::core::TickItemTimer(Time), charged, empty);
+		if (action == vangers::core::GunDeviceTimerAction::Discharge) {
 			ActIntBuffer.data1 = 0;
 			ActIntBuffer.type =
 				uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
 			set_body_color(COLORS_IDS::BODY_GRAY);
-		} else {
-			if (ActIntBuffer.type == ACI_EMPTY_AMPUTATOR ||
-				ActIntBuffer.type == ACI_EMPTY_DEGRADATOR ||
-				ActIntBuffer.type == ACI_EMPTY_MECHOSCOPE) {
-				ActIntBuffer.data1 = 1;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::YELLOW_CHARGED);
-			};
+		} else if (action == vangers::core::GunDeviceTimerAction::Charge) {
+			ActIntBuffer.data1 = 1;
+			ActIntBuffer.type =
+				uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
+			set_body_color(COLORS_IDS::YELLOW_CHARGED);
 		};
 	};
 	StuffObject::Quant();
@@ -1268,53 +1278,45 @@ void GunDevice::Quant(void) {
 
 void GunDevice::DeviceQuant(void) {
 	if (pData->BulletID == BULLET_TYPE_ID::HYPNOTISE) {
-		switch (ActIntBuffer.type) {
-		case ACI_AMPUTATOR:
-			//				Owner->disable_control = 1;
-			Owner->traction = 0;
-			Time--;
-			if (Time <= 0) {
+		const bool amputator = ActIntBuffer.type == ACI_AMPUTATOR;
+		const bool degradator = ActIntBuffer.type == ACI_DEGRADATOR;
+		if (amputator || degradator) {
+			const vangers::core::HypnotiseDevicePlan plan = vangers::core::PlanHypnotiseDevice(
+				amputator, degradator, vangers::core::TickItemTimer(Time)
+			);
+			if (plan.hold) {
+				if (degradator)
+					Owner->scale_size = vangers::core::HalveScale(Owner->original_scale_size);
+				else
+					Owner->traction = 0;
+			}
+			if (plan.deform) {
 				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-				Owner->disable_control = 0;
-				ActIntBuffer.data1 = 0;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::BODY_GRAY);
-				if (Owner->Status & SOBJ_ACTIVE)
-					aciChangeItem(&ActIntBuffer);
-			};
-			break;
-		case ACI_DEGRADATOR:
-			Owner->scale_size = Owner->original_scale_size / 2;
-			Time--;
-			if (Time <= 0) {
-				EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-				Owner->scale_size = Owner->original_scale_size;
-				ActIntBuffer.data1 = 0;
-				ActIntBuffer.type =
-					uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
-				set_body_color(COLORS_IDS::BODY_GRAY);
-				if (Owner->Status & SOBJ_ACTIVE)
-					aciChangeItem(&ActIntBuffer);
-			};
-			break;
-		};
+				if (plan.reset_scale)
+					Owner->scale_size = Owner->original_scale_size;
+				if (plan.release_control)
+					Owner->disable_control = 0;
+				if (plan.discharge) {
+					ActIntBuffer.data1 = 0;
+					ActIntBuffer.type =
+						uvsSetItemType(uvsDeviceType, ActIntBuffer.data0, ActIntBuffer.data1);
+					set_body_color(COLORS_IDS::BODY_GRAY);
+					if (Owner->Status & SOBJ_ACTIVE)
+						aciChangeItem(&ActIntBuffer);
+				}
+			}
+		}
 	};
 };
 
 void GunDevice::DeviceOut(Vector v1, int flag, Vector v2) {
-	if (Time) {
-		switch (ActIntBuffer.type) {
-		case ACI_AMPUTATOR:
-			//				Owner->disable_control = 0;
-			EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-			break;
-		case ACI_DEGRADATOR:
-			Owner->scale_size = Owner->original_scale_size;
-			EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
-			break;
-		};
-	};
+	const vangers::core::GunDeviceOutPlan out = vangers::core::PlanGunDeviceOut(
+		Time != 0, ActIntBuffer.type == ACI_AMPUTATOR, ActIntBuffer.type == ACI_DEGRADATOR
+	);
+	if (out.restore_scale)
+		Owner->scale_size = Owner->original_scale_size;
+	if (out.create_deform)
+		EffD.CreateDeform(Owner->R_curr, DEFORM_ALL, PASSING_WAVE_PROCESS);
 	PrevOwner = Owner;
 	StuffObject::DeviceOut(v1, flag, v2);
 };
@@ -1338,21 +1340,14 @@ void StuffObject::ImpulseAction(Vector v1, int flag, Vector v2) {
 	switch_analysis(0);
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
+	const bool kernoboo = ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	if (vangers::core::DeviceArchimedean(kernoboo))
 		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	if (vangers::core::DeviceModulationForPassenger(passenger_good))
 		device_modulation = 1;
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	if (flag) {
 		if (ActIntBuffer.type == ACI_EMPTY_CONLARVER) {
@@ -1368,6 +1363,9 @@ void StuffObject::ImpulseAction(Vector v1, int flag, Vector v2) {
 void StuffObject::DeviceOut(Vector v1, int flag, Vector v2) {
 	int d;
 
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(this, vangers::uvs::ScriptedDeviceEvent::Out);
+#endif
 	if (LightData) {
 		LightData->Destroy();
 		LightData = NULL;
@@ -1390,27 +1388,19 @@ void StuffObject::DeviceOut(Vector v1, int flag, Vector v2) {
 	switch_analysis(0);
 	SetStuffColor();
 
-	switch (ActIntBuffer.type) {
-	case ACI_KERNOBOO:
-	case ACI_PIPETKA:
+	const bool kernoboo_out = ActIntBuffer.type == ACI_KERNOBOO || ActIntBuffer.type == ACI_PIPETKA;
+	const bool passenger_good_out =
+		ActIntBuffer.type == ACI_ELEEPOD || ActIntBuffer.type == ACI_BEEBOORAT ||
+		ActIntBuffer.type == ACI_ZEEX || ActIntBuffer.type == ACI_BOORAWCHIK;
+	const bool protractor_family_out =
+		ActIntBuffer.type == ACI_PROTRACTOR || ActIntBuffer.type == ACI_MECHANIC_MESSIAH ||
+		ActIntBuffer.type == ACI_FUNCTION83 || ActIntBuffer.type == ACI_SPUMMY;
+	if (vangers::core::DeviceArchimedean(kernoboo_out))
 		archimedean = 255;
-		break;
-	case ACI_ELEEPOD:
-	case ACI_BEEBOORAT:
-	case ACI_ZEEX:
-	case ACI_BOORAWCHIK:
+	if (vangers::core::DeviceModulationForPassenger(passenger_good_out))
 		device_modulation = 1;
-		break;
-	case ACI_PROTRACTOR:
-	case ACI_MECHANIC_MESSIAH:
-	case ACI_FUNCTION83:
-	case ACI_SPUMMY:
+	if (vangers::core::DeviceCreatesArtefactTarget(protractor_family_out))
 		CreateArtefactTarget(this);
-		break;
-	default:
-		archimedean = 0;
-		break;
-	};
 
 	if (!NetworkON || (Owner->Status & SOBJ_ACTIVE)) {
 		if (flag) {
@@ -1522,8 +1512,18 @@ void StuffObject::Touch(GeneralObject *p) {
 	};
 };
 
-void StuffObject::Active(void) {};
-void StuffObject::Deactive(void) {};
+void StuffObject::Active(void) {
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(this, vangers::uvs::ScriptedDeviceEvent::Active);
+#endif
+};
+
+void StuffObject::Deactive(void) {
+#ifdef VANGERS_SCRIPTING
+	vangers::uvs::ScriptedWorldDeviceEvent(this, vangers::uvs::ScriptedDeviceEvent::Deactive);
+#endif
+};
+
 void StuffObject::DeviceQuant(void) {};
 
 void StuffObject::DeviceLoad(Parser &in) {
@@ -1548,6 +1548,13 @@ void StuffObject::GetDevice(StuffObject *p) {
 	ActIntBuffer.actintOwner = NULL;
 	ActIntBuffer.stuffOwner = (void *)(this);
 	SizeID = p->SizeID;
+	ScriptedType = p->ScriptedType;
+	ScriptedEnergy = p->ScriptedEnergy;
+	ScriptedCooldown = p->ScriptedCooldown;
+	ScriptedCooldownMax = p->ScriptedCooldownMax;
+	ScriptedAmmo = p->ScriptedAmmo;
+	ScriptedAmmoMax = p->ScriptedAmmoMax;
+	ScriptedEmpty = p->ScriptedEmpty;
 };
 
 void BulletObject::Init(void) {
@@ -1556,6 +1563,7 @@ void BulletObject::Init(void) {
 	ID = ID_BULLET;
 	Status = SOBJ_DISCONNECT;
 	radius = 1;
+	ScriptedID = 0;
 	TargetSteerDelay = 0;
 	LegacyLaserDraw = 0;
 	LegacyLaserDrawDelay = 0;
@@ -1723,6 +1731,80 @@ void BulletObject::Event(int type) {
 
 	int TntEnable;
 
+	auto waterContext = [&](bool map_mode, bool tnt, bool crater_available) {
+		vangers::core::BulletImpactContext context;
+		context.map_destruction_mode = map_mode;
+		context.tnt_enabled = tnt;
+		context.crater_available = crater_available;
+		context.world_glorx = CurrentWorld == WORLD_GLORX;
+		tp = vMap->lineT[R_curr.y];
+		if (tp) {
+			tp += R_curr.x + H_SIZE;
+			context.terrain_present = true;
+			context.water = GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
+							FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z;
+			if (context.water) {
+				context.rnd_zero = RND(2) == 0;
+			}
+		}
+		return context;
+	};
+
+	auto applyImpact = [&](const vangers::core::BulletImpactPlan &plan) {
+		if (plan.water_deform) {
+			EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
+		}
+		if (plan.water_particles) {
+			wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
+			if (wp) {
+				wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
+				EffD.ConnectObject(wp);
+			}
+		}
+		if (plan.dust_particles || plan.timed_dust_particles) {
+			for (i = 0; i < 6; i++) {
+				vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
+				vCheck += R_curr;
+				vCheck.x = XCYCL(vCheck.x);
+				vCheck.y = YCYCL(vCheck.y);
+				if (plan.timed_dust_particles) {
+					EffD.CreateParticleTime(ExtShowType, R_curr, vCheck, ShowType, 15);
+				} else {
+					EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
+				}
+			}
+		}
+		if (plan.touch_particles) {
+			R_prev = R_curr - vDelta * XTCORE_FRAME_NORMAL;
+			R_prev.x = XCYCL(R_prev.x);
+			R_prev.y = YCYCL(R_prev.y);
+			for (i = 0; i < 6; i++) {
+				vCheck = Vector(25 - RND(50), 25 - RND(50), 25 - RND(50));
+				vCheck += R_prev;
+				vCheck.x = XCYCL(vCheck.x);
+				vCheck.y = YCYCL(vCheck.y);
+				EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
+			}
+		}
+		if (plan.crater) {
+			MapD.CreateCrater(R_curr, CraterType);
+		}
+		if (plan.fireball_destroy) {
+			CreateDestroyEffect(
+				R_curr, CraterType, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
+			);
+		}
+		if (plan.fireball_linger) {
+			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02, NULL, 1 << 8, 0);
+		}
+		if (plan.fireball) {
+			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02);
+		}
+		if (plan.explosion) {
+			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION05);
+		}
+	};
+
 	Status |= SOBJ_DISCONNECT;
 
 	switch (type) {
@@ -1757,113 +1839,50 @@ void BulletObject::Event(int type) {
 		};
 
 		if (!TntEnable) {
-			switch (ShowID) {
-			case BULLET_SHOW_TYPE_ID::PARTICLE:
-				tp = vMap->lineT[R_curr.y];
-				if (tp) {
-					tp += R_curr.x + H_SIZE;
-					if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
-						FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z) {
-						if (!RND(2) || CurrentWorld != WORLD_GLORX)
-							EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
-						wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
-						if (wp) {
-							wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
-							EffD.ConnectObject(wp);
-						};
-					} else {
-						for (i = 0; i < 6; i++) {
-							vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
-							vCheck += R_curr;
-							vCheck.x = XCYCL(vCheck.x);
-							vCheck.y = YCYCL(vCheck.y);
-							EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
-							//									EffD.CreateParticleTime(ExtShowType,R_curr,vCheck,ShowType,10);
-						};
-					};
-					if (CraterType >= 0)
-						MapD.CreateCrater(R_curr, CraterType);
-				};
-				break;
-			case BULLET_SHOW_TYPE_ID::FIREBALL:
-				CreateDestroyEffect(
-					R_curr, CraterType, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
-				);
-				break;
-			case BULLET_SHOW_TYPE_ID::LASER:
-				if (CraterType >= 0)
-					MapD.CreateCrater(R_curr, CraterType);
-				break;
-			};
-		};
-		break;
-	case BULLET_EVENT_ID::LIFE_TIME_DESTROY:
-		if (BulletMode & BULLET_CONTROL_MODE::MAP_DESTRUCTION) {
+			vangers::core::BulletImpactContext context;
+			context.crater_available = CraterType >= 0;
+			context.world_glorx = CurrentWorld == WORLD_GLORX;
 			if (ShowID == BULLET_SHOW_TYPE_ID::PARTICLE) {
-				tp = vMap->lineT[R_curr.y];
-				if (tp) {
-					tp += R_curr.x + H_SIZE;
-					if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN &&
-						FloodLvl[R_curr.y >> WPART_POWER] >= R_curr.z) {
-						if (!RND(2) || CurrentWorld != WORLD_GLORX)
-							EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, DT_DEFORM02);
-						wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
-						if (wp) {
-							wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, R_curr);
-							EffD.ConnectObject(wp);
-						};
-					} else {
-						for (i = 0; i < 6; i++) {
-							vCheck = Vector(20, 0, 30) * DBM((int)RND(PI * 2), Z_AXIS);
-							vCheck += R_curr;
-							vCheck.x = XCYCL(vCheck.x);
-							vCheck.y = YCYCL(vCheck.y);
-							//							EffD.CreateParticle(ExtShowType,R_curr,vCheck,ShowType);
-							EffD.CreateParticleTime(ExtShowType, R_curr, vCheck, ShowType, 15);
-						};
-					};
-				};
-			};
-			if (CraterType >= 0)
-				MapD.CreateCrater(R_curr, CraterType);
-		} else {
-			if (ShowID == BULLET_SHOW_TYPE_ID::FIREBALL)
-				EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02, NULL, 1 << 8, 0);
+				context = waterContext(false, false, CraterType >= 0);
+			}
+			applyImpact(
+				vangers::core::PlanBulletImpact(
+					vangers::core::BulletEvent::MapDestroy,
+					static_cast<vangers::core::BulletShowType>(ShowID),
+					context
+				)
+			);
 		};
 		break;
-	case BULLET_EVENT_ID::TOUCH:
-		switch (ShowID) {
-		case BULLET_SHOW_TYPE_ID::PARTICLE:
-			R_prev = R_curr - vDelta * XTCORE_FRAME_NORMAL;
-			R_prev.x = XCYCL(R_prev.x);
-			R_prev.y = YCYCL(R_prev.y);
-			for (i = 0; i < 6; i++) {
-				vCheck = Vector(25 - RND(50), 25 - RND(50), 25 - RND(50));
-				vCheck += R_prev;
-				vCheck.x = XCYCL(vCheck.x);
-				vCheck.y = YCYCL(vCheck.y);
-				EffD.CreateParticle(ExtShowType, R_curr, vCheck, ShowType);
-			};
-			break;
-		case BULLET_SHOW_TYPE_ID::FIREBALL:
-			EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL02);
-			break;
-		case BULLET_SHOW_TYPE_ID::LASER:
-			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION05);
-			break;
-		case BULLET_SHOW_TYPE_ID::CRATER:
-			//					EffD.CreateDeform(R_curr + Vector(16 - RND(32),16 -
-			// RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			// EffD.CreateDeform(R_curr + Vector(16 - RND(32),16 -
-			// RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS); EffD.CreateDeform(R_curr + Vector(16 -
-			// RND(32),16 - RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			// EffD.CreateDeform(R_curr +
-			// Vector(16 - RND(32),16 - RND(32),0),DEFORM_ALL,PASSING_WAVE_PROCESS);
-			if (CraterType >= 0)
-				MapD.CreateCrater(R_curr, CraterType);
-			break;
-		};
+	case BULLET_EVENT_ID::LIFE_TIME_DESTROY: {
+		vangers::core::BulletImpactContext context;
+		context.map_destruction_mode = (BulletMode & BULLET_CONTROL_MODE::MAP_DESTRUCTION) != 0;
+		context.crater_available = CraterType >= 0;
+		context.world_glorx = CurrentWorld == WORLD_GLORX;
+		if (context.map_destruction_mode && ShowID == BULLET_SHOW_TYPE_ID::PARTICLE) {
+			context = waterContext(true, false, CraterType >= 0);
+		}
+		applyImpact(
+			vangers::core::PlanBulletImpact(
+				vangers::core::BulletEvent::LifeTimeDestroy,
+				static_cast<vangers::core::BulletShowType>(ShowID),
+				context
+			)
+		);
 		break;
+	}
+	case BULLET_EVENT_ID::TOUCH: {
+		vangers::core::BulletImpactContext context;
+		context.crater_available = CraterType >= 0;
+		applyImpact(
+			vangers::core::PlanBulletImpact(
+				vangers::core::BulletEvent::Touch,
+				static_cast<vangers::core::BulletShowType>(ShowID),
+				context
+			)
+		);
+		break;
+	}
 	};
 };
 
@@ -2018,44 +2037,43 @@ void BulletObject::Quant(void) {
 	};
 };
 
-const int BULLET_IMPULSE_POWER = 9 << 14;
-const int BULLET_IMPULSE_ARM = 5 << 16;
-
 void camera_impulse(int amplitude_8);
 
 void BulletObject::Touch(GeneralObject *p) {
 	if (p == Owner)
 		return;
 	if (p->ID == ID_VANGER) {
-		if (((VangerUnit *)(p))->BeebonationFlag)
+		const vangers::core::BulletTouchPlan touch = vangers::core::PlanBulletVangerTouch(
+			((VangerUnit *)(p))->BeebonationFlag != 0,
+			Owner != NULL,
+			ShowID == BULLET_SHOW_TYPE_ID::CRATER,
+			(p->Status & SOBJ_ACTIVE) != 0,
+			(BulletMode & BULLET_CONTROL_MODE::UNTOUCH) != 0
+		);
+		if (!touch.hit)
 			return;
-		if (Owner)
+		if (touch.ai_event)
 			PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_BULLET, Owner, (VangerUnit *)(p));
 
-		if (BulletMode & BULLET_CONTROL_MODE::IMPULSE) {
-			if (/*(BulletMode & BULLET_CONTROL_MODE::FLY) && */ (
-				ShowID != BULLET_SHOW_TYPE_ID::CRATER
-			))
-				((VangerUnit *)(p))
-					->instant_impulse(
-						vDelta, Power / BULLET_IMPULSE_POWER, Power / BULLET_IMPULSE_ARM
-					);
-			else {
-				((VangerUnit *)(p))
-					->instant_impulse(
-						Vector(0, 0, 64),
-						4 * Power / BULLET_IMPULSE_POWER,
-						4 * Power / BULLET_IMPULSE_ARM
-					);
-			};
+		const vangers::core::BulletImpulsePlan impulse = vangers::core::PlanBulletImpulse(
+			(BulletMode & BULLET_CONTROL_MODE::IMPULSE) != 0,
+			ShowID == BULLET_SHOW_TYPE_ID::CRATER,
+			Power
+		);
+		if (impulse.apply) {
+			if (impulse.crater_delta)
+				((VangerUnit *)(p))->instant_impulse(Vector(0, 0, 64), impulse.power, impulse.arm);
+			else
+				((VangerUnit *)(p))->instant_impulse(vDelta, impulse.power, impulse.arm);
 		};
 
-		if ((ShowID == BULLET_SHOW_TYPE_ID::CRATER) && (p->Status & SOBJ_ACTIVE))
+		if (touch.camera_impulse)
 			camera_impulse(256);
 
-		((VangerUnit *)(p))->BulletCollision(Power, Owner);
+		if (touch.collision)
+			((VangerUnit *)(p))->BulletCollision(Power, Owner);
 
-		if (!(BulletMode & BULLET_CONTROL_MODE::UNTOUCH))
+		if (touch.touch_event)
 			Event(BULLET_EVENT_ID::TOUCH);
 	};
 	R_prev = vTail;
@@ -2226,6 +2244,14 @@ StuffObject *addDevice(
 	int t;
 
 	n = ItemD.StuffItemLink[device_type];
+#ifdef VANGERS_SCRIPTING
+	if (n == nullptr || n == (StuffObject *)0x83838383) {
+		n = vangers::uvs::FindScriptedDevicePrototype(device_type);
+	}
+#endif
+	if (n == nullptr || n == (StuffObject *)0x83838383) {
+		return nullptr;
+	}
 	p = (StuffObject *)(ItemD.GetObject(DevicetStorageID[n->StuffType]));
 
 	if (!p && Owner) {
@@ -2309,19 +2335,22 @@ void JumpBallObject::CreateBullet(GunSlot *p, WorldBulletTemplate *n) {
 };
 
 void JumpBallObject::Quant(void) {
-	char t;
 	int y0, y1, i, l;
 	Vector vCheck;
 	StaticObject *st;
 	VangerFunctionType *g;
 
-	t = Visibility;
 	GetVisible();
 
-	if (Power > DeltaPower)
-		Power -= DeltaPower;
+	const vangers::core::JumpBallQuantPlan quant =
+		vangers::core::PlanJumpBallQuant(Visibility == VISIBLE, Power, DeltaPower);
+	Power = quant.power;
+	if (quant.disconnect) {
+		Status |= SOBJ_DISCONNECT;
+		return;
+	}
 
-	if (Visibility == VISIBLE) {
+	{
 		g = ActD.fTail;
 		while (g) {
 			if (g->ID == PROTRACTOR_PALLADIUM) {
@@ -2330,7 +2359,9 @@ void JumpBallObject::Quant(void) {
 				);
 				l = vCheck.vabs();
 				if (l < PALLADIUM_RADIUS)
-					continuous_impulse(vCheck, 30 * (PALLADIUM_RADIUS - l) / PALLADIUM_RADIUS, 0);
+					continuous_impulse(
+						vCheck, vangers::core::PalladiumImpulse(PALLADIUM_RADIUS, l), 0
+					);
 				break;
 			};
 			g = g->Next;
@@ -2364,19 +2395,21 @@ void JumpBallObject::Quant(void) {
 				} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
 			};
 			Status |= SOBJ_DISCONNECT;
-			if (Mode == BULLET_TARGET_MODE::CONTROL)
-				CreateDestroyEffect(
-					R_curr, MAP_POINT_CRATER03, DT_DEFORM02, DEFORM_WATER_ONLY, -1, DT_FIRE_BALL02
-				);
-			else
-				CreateDestroyEffect(
-					R_curr, MAP_POINT_CRATER10, DT_DEFORM02, DEFORM_WATER_ONLY, EFF_EXPLOSION03, -1
-				);
+			const vangers::core::JumpBallImpactPlan impact =
+				vangers::core::PlanJumpBallImpact(Mode == BULLET_TARGET_MODE::CONTROL);
+			CreateDestroyEffect(
+				R_curr,
+				impact.crater == vangers::core::JumpBallCrater::Crater03 ? MAP_POINT_CRATER03
+																		 : MAP_POINT_CRATER10,
+				DT_DEFORM02,
+				DEFORM_WATER_ONLY,
+				impact.explosion ? EFF_EXPLOSION03 : -1,
+				impact.fireball ? DT_FIRE_BALL02 : -1
+			);
 			if (ActD.Active)
 				SOUND_EXPLOSION_CRUSTER(getDistX(ActD.Active->R_curr.x, R_curr.x));
 		};
-	} else
-		Status |= SOBJ_DISCONNECT;
+	}
 };
 
 void JumpBallObject::DrawQuant(void) {
@@ -2385,16 +2418,20 @@ void JumpBallObject::DrawQuant(void) {
 
 void JumpBallObject::Touch(GeneralObject *p) {
 	if (p->ID == ID_VANGER) {
-		if (((VangerUnit *)(p))->BeebonationFlag)
+		const vangers::core::JumpBallTouchPlan touch = vangers::core::PlanJumpBallTouch(
+			((VangerUnit *)(p))->BeebonationFlag != 0, Mode == BULLET_TARGET_MODE::CONTROL
+		);
+		if (!touch.hit)
 			return;
 		((VangerUnit *)(p))->BulletCollision(Power, Owner);
 		Status |= SOBJ_DISCONNECT;
 		if (ActD.Active)
 			SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x))
-		if (Mode == BULLET_TARGET_MODE::CONTROL) {
+		if (touch.control) {
 			EffD.CreateExplosion(R_curr + Vector(0, 0, 20), EFF_EXPLOSION02);
-			((VangerUnit *)(p))
-				->instant_impulse(Vector(32 - RND(64), 32 - RND(64), RND(64)), 8 + RND(15), 20);
+			if (touch.impulse)
+				((VangerUnit *)(p))
+					->instant_impulse(Vector(32 - RND(64), 32 - RND(64), RND(64)), 8 + RND(15), 20);
 			if (ActD.Active)
 				SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x))
 		} else {
@@ -2421,21 +2458,26 @@ void CreateDestroyEffect(
 	else
 		return;
 
-	if (GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN && FloodLvl[v.y >> WPART_POWER] >= v.z) {
-		if (def_id >= 0)
-			EffD.CreateDeform(v, def_flag, def_id);
+	const bool water =
+		GET_TERRAIN_TYPE(*tp) == WATER_TERRAIN && FloodLvl[v.y >> WPART_POWER] >= v.z;
+	const vangers::core::DestroyEffectMediaPlan media = vangers::core::PlanDestroyEffectMedia(
+		water, def_id >= 0, expl_id >= 0, fire_id >= 0, crat_id >= 0
+	);
+
+	if (media.deform)
+		EffD.CreateDeform(v, def_flag, def_id);
+	if (media.water_particles) {
 		wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
 		if (wp) {
 			wp->CreateParticle(30, 5, 1 << 8, 5, 5, 28, 5, v);
 			EffD.ConnectObject(wp);
 		};
-	} else {
-		if (expl_id >= 0)
-			EffD.CreateExplosion(v, expl_id);
-		else if (fire_id >= 0)
-			EffD.CreateFireBall(v, fire_id);
-	};
-	if (crat_id >= 0)
+	} else if (media.explosion) {
+		EffD.CreateExplosion(v, expl_id);
+	} else if (media.fireball) {
+		EffD.CreateFireBall(v, fire_id);
+	}
+	if (media.crater)
 		MapD.CreateCrater(v, crat_id);
 };
 
@@ -4668,6 +4710,10 @@ void GloryPlace::Init(int ind) {
 	Status = 0;
 	LightData = NULL;
 	Index = ind;
+	const int world_count = uvsWorldTableCount();
+	if (world_count <= 0) {
+		return;
+	}
 
 	// zMod fixed
 
@@ -4776,15 +4822,15 @@ void GloryPlace::Init(int ind) {
 		World = GloryRnd.aiRnd(3); // НЕ МЕНЯТЬ !!! Связано с багом вылета клиента при смерти в
 								   // пассе. если чек не на трех мирах.
 	} else {
-		World = GloryRnd.aiRnd(WORLD_MAX);
+		World = GloryRnd.aiRnd(world_count);
 
 		while (World == WORLD_HMOK)
-			World = GloryRnd.aiRnd(WORLD_MAX);
+			World = GloryRnd.aiRnd(world_count);
 
 		if (z_my_server_data.mod_id == Z_MODS_RAFARUN_ID) // tarakan'i bega/ excludes hmok &&
 														  // threall
 			while (World == WORLD_HMOK || World == WORLD_THREALL)
-				World = GloryRnd.aiRnd(WORLD_MAX);
+				World = GloryRnd.aiRnd(world_count);
 	};
 	R_curr.x = GloryRnd.aiRnd(WorldTable[World]->x_size);
 	if (World < MAIN_WORLD_MAX - 1)

@@ -45,9 +45,9 @@ it is not present, updates it, and installs the required packages plus the pinne
 clunk and toml11; use -Msys2Root, -NoInstallMsys2, -ClunkRepo, -ClunkCommit,
 -Msys2Version, -Msys2InstallerUrl, -Msys2Sha256 and -NoUpdate to override the
 defaults. build-msys2.ps1 only configures, builds and tests Vangers (use
--BuildType, -BuildDir and -SkipTests). run-msys2.ps1 copies the built binaries and
-their MSYS2 runtime DLLs into <game-dir> and launches the game (add -NoRun to copy
-only).
+-BuildType, -BuildDir and -SkipTests). run-msys2.ps1 copies the built binaries,
+their MSYS2 runtime DLLs and the gameplay scripts into <game-dir> and launches
+the game (add -NoRun to copy only).
 
 The underlying .sh scripts can also be run directly from an MSYS2 UCRT64 shell.
 install-msys2.sh requires a completed full update: either run it as
@@ -115,8 +115,9 @@ e. Configure and build Vangers:
    and install trees (build-msvc-debug, external\clunk-install-debug) so it never
    mixes with the release DLLs; install and build both take -BuildType Debug.
    Visual Studio and vcpkg must be installed beforehand.
-   run-msvc.ps1 copies the built game and its runtime DLLs into <game-dir> and
-   launches it (add -NoRun to copy without launching). install-msvc.ps1 accepts
+   run-msvc.ps1 copies the built game, its runtime DLLs and the gameplay scripts
+   into <game-dir> and launches it (add -NoRun to copy without launching).
+   install-msvc.ps1 accepts
    -VcpkgRoot, -ClunkSrc, -ClunkRoot, -FfmpegRoot, -ClunkRepo, -ClunkCommit and
    -BuildType; build-msvc.ps1 accepts -VcpkgRoot, -ClunkRoot, -FfmpegRoot,
    -BuildDir and -BuildType; run-msvc.ps1 takes -BuildType to pick the DLLs.

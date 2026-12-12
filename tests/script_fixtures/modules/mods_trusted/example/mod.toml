@@ -1,0 +1,4 @@
+name = "example"
+entry = "mods_trusted/example/init.lua"
+api = 1
+trusted = true

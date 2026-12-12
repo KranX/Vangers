@@ -3,6 +3,8 @@
 
 #include "../3d/3dgraph.h"
 
+#include <string>
+
 const int ITEM_GUN_DEVICE = 0;
 const int ITEM_CHANGER = 1;
 const int ITEM_OTHER = 2;
@@ -57,6 +59,16 @@ struct StuffObject: Object {
 	int CreateMode;
 	int DataID;
 	int SizeID;
+	int ScriptedID = 0;
+	// Scripted device identity and bounded use rules. Empty ScriptedType means
+	// a legacy device; the prototype copies these fields in GetDevice().
+	std::string ScriptedType;
+	int ScriptedEnergy = 0;
+	int ScriptedCooldown = 0;
+	int ScriptedCooldownMax = 0;
+	int ScriptedAmmo = 0;
+	int ScriptedAmmoMax = 0;
+	int ScriptedEmpty = 0;
 
 	StuffObject *NextDeviceList;
 	StuffObject *PrevDeviceList;
@@ -188,6 +200,7 @@ struct BulletObject: BaseObject, BulletControlType {
 	LightPoint *LightData;
 	Vector vWallTarget;
 	int DataID;
+	int ScriptedID = 0;
 
 	void Init(void);
 	void Quant(void);

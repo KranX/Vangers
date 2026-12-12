@@ -10,8 +10,8 @@ INCLUDE(CTest)
 SET(CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 # options
-OPTION(BINARY_SCRIPT "Use binary script for interface" ON)
 OPTION(DIAGEN_TEST "Dialog generator and test subsystem" OFF)
+OPTION(VANGERS_SCRIPTING "Enable embedded Lua gameplay scripting" ON)
 
 # hide optons
 OPTION(ACTINT "Actint user interface in road game" ON) 
@@ -134,6 +134,9 @@ IF(NOT($ENV{GITHUB_SHA}))
 ENDIF()
 
 # subdirs
+IF(VANGERS_SCRIPTING)
+	ADD_SUBDIRECTORY("lib/lua")
+ENDIF()
 ADD_SUBDIRECTORY("src")
 ADD_SUBDIRECTORY("lib/xgraph")
 ADD_SUBDIRECTORY("lib/xsound")
@@ -145,4 +148,9 @@ if(NOT ANDROID)
 	IF(BUILD_TESTING)
 		ADD_SUBDIRECTORY("tests")
 	ENDIF()
+endif()
+
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+	ADD_EXECUTABLE(legacy_script_import tools/legacy_script_import.cpp)
+	TARGET_LINK_LIBRARIES(legacy_script_import PRIVATE vangers_core)
 endif()

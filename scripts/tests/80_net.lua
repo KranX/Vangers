@@ -1,0 +1,60 @@
+-- High-level network action intents.
+
+vangers.require("net/actions")
+
+local net = vangers.net
+
+test("net action queue validates and returns ids", function()
+	local queue = net.new()
+	local id = assert(net.request(queue, "chat", { text = "hello" }))
+	expect_equal(id, 1)
+	id = assert(net.request(queue, "respawn", { checkpoint = 2 }))
+	expect_equal(id, 2)
+	id = assert(net.request(queue, "request_sync"))
+	expect_equal(id, 3)
+	id = assert(net.request(queue, "team", { team = 4 }))
+	expect_equal(id, 4)
+	local pending = net.pending(queue)
+	expect_equal(#pending, 4)
+	expect_equal(pending[1].action, "chat")
+	expect_equal(pending[2].checkpoint, 2)
+	expect_equal(pending[4].team, 4)
+	net.clear(queue)
+	expect_equal(#net.pending(queue), 0)
+end)
+
+test("net action queue rejects invalid payloads", function()
+	local queue = net.new()
+	local id, error_message = net.request(queue, "chat", { text = "" })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = net.request(queue, "respawn", { checkpoint = -1 })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = net.request(queue, "team", { team = 99 })
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	id, error_message = net.request(queue, "missing")
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	expect_equal(#net.pending(queue), 0)
+end)
+
+test("net action queue is bounded", function()
+	local queue = net.new()
+	for i = 1, 16 do
+		assert(net.request(queue, "request_sync"))
+	end
+	local id, error_message = net.request(queue, "request_sync")
+	expect_nil(id)
+	expect_true(type(error_message) == "string")
+	net.clear(queue)
+end)
+
+test("net pending returns copies", function()
+	local queue = net.new()
+	assert(net.request(queue, "chat", { text = "hello" }))
+	local pending = net.pending(queue)
+	pending[1].text = "mutated"
+	expect_equal(net.pending(queue)[1].text, "hello")
+end)

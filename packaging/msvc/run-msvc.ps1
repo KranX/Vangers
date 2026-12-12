@@ -1,7 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Copy the built game and its runtime DLLs into a game directory, then run it.
+    Copy the built game, its runtime DLLs and the gameplay scripts into a game
+    directory, then run it.
 
 .EXAMPLE
     .\run-msvc.ps1 ..\..\vangers\bin
@@ -72,6 +73,33 @@ foreach ($dir in $dllDirs) {
     if (Test-Path $dir) {
         Get-ChildItem -Path $dir -Filter *.dll -File |
             ForEach-Object { Copy-Item $_.FullName $GameDir -Force }
+    }
+}
+
+# --- gameplay scripts -------------------------------------------------------
+$scriptsSource = Join-Path $repo 'scripts'
+$scriptsTarget = Join-Path $GameDir 'scripts'
+if (Test-Path $scriptsSource) {
+    $targetItem = Get-Item $scriptsTarget -ErrorAction SilentlyContinue
+    $isLink = $null -ne $targetItem -and
+        (($targetItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+    if ($isLink) {
+        Write-Host "Gameplay scripts are already linked at '$scriptsTarget'."
+    } else {
+        New-Item -ItemType Directory -Force -Path $scriptsTarget | Out-Null
+        Get-ChildItem -Path $scriptsSource -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $scriptsTarget -Recurse -Force
+        }
+    }
+}
+
+# --- native UI resources ----------------------------------------------------
+$resourceSource = Join-Path $repo 'data\resource'
+$resourceTarget = Join-Path $GameDir 'resource'
+if (Test-Path $resourceSource) {
+    New-Item -ItemType Directory -Force -Path $resourceTarget | Out-Null
+    Get-ChildItem -Path $resourceSource -Force | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $resourceTarget -Recurse -Force
     }
 }
 

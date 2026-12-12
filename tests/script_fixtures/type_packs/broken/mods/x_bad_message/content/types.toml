@@ -1,0 +1,6 @@
+[[messages]]
+name = "x_bad_message:warning"
+type = 7
+lines = [
+  { time = 60, color = 300, en = "Bad" },
+]

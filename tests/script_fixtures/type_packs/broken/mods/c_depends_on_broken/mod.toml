@@ -1,0 +1,5 @@
+name = "c_depends_on_broken"
+entry = "mods/c_depends_on_broken/init.lua"
+depends = ["bad_pack"]
+capabilities = ["content"]
+content = ["content/types.toml"]

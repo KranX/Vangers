@@ -1,0 +1,5 @@
+[[worlds]]
+name = "s_bad_world:missing"
+replace = "MissingWorld"
+x_power = 4
+y_power = 4

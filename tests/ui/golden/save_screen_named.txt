@@ -1,0 +1,14 @@
+screen=3
+screen_id=3
+background=15
+object=0,id=36,type=2,x=250,y=40,sx=300,sy=50,res=36,frame=0,seq=-1,flags=6,state=1,string=SAVE GAME,color0=304,color1=-1,color2=-1
+object=1,id=24,type=1,x=640,y=332,sx=66,sy=106,res=24,frame=0,seq=-1,flags=0
+object=2,id=25,type=1,x=92,y=361,sx=84,sy=76,res=25,frame=0,seq=-1,flags=0
+object=3,id=16,type=2,x=225,y=140,sx=360,sy=40,res=16,frame=0,seq=-1,flags=6,state=1,string=1,color0=304,color1=320,color2=352
+object=4,id=17,type=2,x=225,y=188,sx=360,sy=40,res=17,frame=0,seq=-1,flags=14,state=1,string=MY SAVE_,color0=304,color1=320,color2=352
+object=5,id=18,type=2,x=225,y=236,sx=360,sy=40,res=18,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352
+object=6,id=19,type=2,x=225,y=284,sx=360,sy=40,res=19,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352
+object=7,id=20,type=2,x=225,y=332,sx=360,sy=40,res=20,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352
+object=8,id=21,type=2,x=225,y=380,sx=360,sy=40,res=21,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352
+object=9,id=22,type=2,x=225,y=428,sx=360,sy=40,res=22,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352
+object=10,id=23,type=2,x=225,y=476,sx=360,sy=40,res=23,frame=0,seq=-1,flags=6,state=1,string=EMPTY SLOT,color0=304,color1=320,color2=352

@@ -20,10 +20,15 @@
 #define CIRT_FOR_CONLARVER 16
 #define CASH_FOR_DOLLY 20000
 
-#define MAX_TABUTASK_RESERVED 100
-
 #include "../common.h"
 #include "../network.h"
+
+#include <vector>
+
+#include "core/bunch_rules.h"
+#include "core/clock_rules.h"
+#include "core/shop_rules.h"
+#include "core/universe.h"
 // #include "..\win32f.h"
 
 #include "../actint/credits.h"
@@ -40,10 +45,61 @@
 #include "../3d/3d_math.h"
 #include "../3d/3dobject.h"
 #include "../3d/parser.h"
+#include "../core/bunch_rules.h"
+#include "../core/diagen_rules.h"
+#include "../core/item_rules.h"
+#include "../core/mech_trade.h"
+#include "../core/quest_rules.h"
+#include "../core/reward_rules.h"
+#include "../core/theft_rules.h"
+#include "../core/trade_rules.h"
+#include "../core/vanger_rules.h"
+#include "../core/world_generation.h"
+#include "../core/world_item_rules.h"
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
 #include "diagen.h"
 #include "univang.h"
+
+#ifdef VANGERS_SCRIPTING
+#	include "live_bridge.h"
+#endif
+
+static_assert(
+	static_cast<int>(vangers::core::KronSpetle) == static_cast<int>(UVS_KRON_FLAG::SPETLE) &&
+		static_cast<int>(vangers::core::KronFly) == static_cast<int>(UVS_KRON_FLAG::FLY) &&
+		static_cast<int>(vangers::core::KronRitual) == static_cast<int>(UVS_KRON_FLAG::RITUAL) &&
+		static_cast<int>(vangers::core::KronRaffa) == static_cast<int>(UVS_KRON_FLAG::RAFFA) &&
+		static_cast<int>(vangers::core::KronElipod) == static_cast<int>(UVS_KRON_FLAG::ELIPOD) &&
+		static_cast<int>(vangers::core::KronBeebo) == static_cast<int>(UVS_KRON_FLAG::BEEBO) &&
+		static_cast<int>(vangers::core::KronZeex) == static_cast<int>(UVS_KRON_FLAG::ZEEX) &&
+		static_cast<int>(vangers::core::KronAlien) == static_cast<int>(UVS_KRON_FLAG::ALIEN) &&
+		static_cast<int>(vangers::core::KronElerec) == static_cast<int>(UVS_KRON_FLAG::ELEREC) &&
+		static_cast<int>(vangers::core::KronPip) == static_cast<int>(UVS_KRON_FLAG::PIP) &&
+		static_cast<int>(vangers::core::KronKern) == static_cast<int>(UVS_KRON_FLAG::KERN) &&
+		static_cast<int>(vangers::core::KronZeexL) == static_cast<int>(UVS_KRON_FLAG::ZEEXL),
+	"core KronFlag values must match UVS_KRON_FLAG"
+);
+
+static_assert(
+	static_cast<int>(vangers::core::TreasureInShop) == static_cast<int>(uvsTreasureInShop) &&
+		static_cast<int>(vangers::core::TreasureInGamer) == static_cast<int>(uvsTreasureInGamer),
+	"core TreasureState values must match uvsTreasure*"
+);
+
+static_assert(
+	static_cast<int>(vangers::core::VangerShapeBunchSlave) ==
+			static_cast<int>(UVS_VANGER_SHAPE::BUNCH_SLAVE) &&
+		static_cast<int>(vangers::core::VangerShapeRanger) ==
+			static_cast<int>(UVS_VANGER_SHAPE::RANGER) &&
+		static_cast<int>(vangers::core::VangerShapeThief) ==
+			static_cast<int>(UVS_VANGER_SHAPE::THIEF) &&
+		static_cast<int>(vangers::core::VangerShapeCaravan) ==
+			static_cast<int>(UVS_VANGER_SHAPE::CARAVAN),
+	"core VangerShape values must match UVS_VANGER_SHAPE"
+);
+
+static_assert(vangers::core::kRangerMax == V_RANGER_MAX, "ranger threshold must match");
 
 const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
 const int TABUTASK_GOOD = ACI_TABUTASK_SUCCESSFUL;
@@ -52,6 +108,8 @@ int RACE_WAIT = 300;
 int uvsKronActive = 0;
 int uvsVersion = 14;
 int uvsLoadVersion = 0;
+int BaseWorldCount = LEGACY_WORLD_MAX;
+int BaseBunchCount = 0;
 int uvsCurrentWorldUnable = 0;
 int uvsCurrentWorldUnableBefore = 0;
 int uvsEndHarvest = 0;
@@ -153,7 +211,6 @@ static uvsSpot *_ps_ = NULL;
 static const char *uvsLastEscaveName = "";
 static int uvsGoodsON = 0;
 
-static int GAME_RAITING[V_RACE_VANGER + 1] = {100, 50, 30, 10, 5, 1, 0};
 // static int BONUS[V_RACE_VANGER] = {1130, 410, 310, 110, 30, 20};
 
 static const char *PrmGameName[GAME_MAX] = {
@@ -233,7 +290,7 @@ listElem *EscaveTail = NULL;
 listElem *SpotTail = NULL;
 listElem *PassageTail = NULL;
 static listElem *BunchTail = NULL;
-static listElem *TabuTaskTypeTail = NULL;
+listElem *TabuTaskTypeTail = NULL;
 uvsTabuTaskType **TabuTable;
 
 listElem *DollyTail = NULL;
@@ -258,6 +315,51 @@ extern int CurrentWorld;
 #else
 static int CurrentWorld;
 #endif
+
+int uvsSaveWorldCount(void) {
+	return uvsVersion >= 15 ? WORLD_MAX : LEGACY_WORLD_MAX;
+}
+
+int uvsLoadWorldCount(void) {
+	return uvsLoadVersion >= 15 ? WORLD_MAX : LEGACY_WORLD_MAX;
+}
+
+void uvsReadPassagerStatistic(XStream &pfile, int *statistic) {
+	const int count = uvsLoadWorldCount();
+	for (int index = 0; index < count; ++index) {
+		pfile > statistic[index];
+	}
+	for (int index = count; index < WORLD_MAX; ++index) {
+		statistic[index] = 0;
+	}
+}
+
+void uvsWritePassagerStatistic(XStream &pfile, const int *statistic) {
+	const int count = uvsSaveWorldCount();
+	for (int index = 0; index < count; ++index) {
+		pfile < statistic[index];
+	}
+}
+
+bool uvsAppendWorld(uvsWorld *world) {
+	if (world == nullptr || CurrentWorld < 0 || CurrentWorld >= WORLD_MAX) {
+		return false;
+	}
+	world->gIndex = CurrentWorld;
+	WorldTable[CurrentWorld++] = world;
+	world->link(WorldTail);
+	return true;
+}
+
+int uvsWorldTableCount(void) {
+	int count = 0;
+	for (int index = 0; index < WORLD_MAX; ++index) {
+		if (WorldTable[index] != nullptr) {
+			count = index + 1;
+		}
+	}
+	return count;
+}
 
 static int currentVanger = 1;
 static int DollyIndex = 1;
@@ -284,8 +386,6 @@ static unsigned int ChainMap[MAIN_WORLD_MAX * MAIN_WORLD_MAX] = {0xFFFFFFFF,
 	0xFFFFFFFF,
 	0xFFFFFFF1,
 	0xFFFFFFFF};
-
-static int uvsPriceList[2][3] = {{1, 2, 3}, {1, 3, 2}};
 
 uvsContimer ConTimer; // глобальное время
 
@@ -493,9 +593,20 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[0]);
 	uvsWorld *pw;
-	while ((atom = pfile.getAtom()) != NULL)
+	BaseWorldCount = 0;
+	while ((atom = pfile.getAtom()) != NULL) {
 		(pw = new uvsWorld(&pfile, atom))->link(WorldTail);
+		++BaseWorldCount;
+	}
 	pfile.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Replace existing world size powers before towns validate their positions
+	// against the world bounds, then append pack worlds so towns, passages and
+	// the compass graph see them.
+	uvsLiveApplyWorldDefinitions();
+	uvsLiveApplyWorldAdditions();
+#endif
 
 	// escaves initing
 	pfile.init(PrmFileName[1]);
@@ -514,6 +625,11 @@ void uniVangPrepare(void) {
 		(ps = new uvsSpot(&pfile, atom))->link(SpotTail);
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Add pack towns before the per-world stationary arrays are linked.
+	uvsLiveApplyTownAdditions();
+#endif
+
 	// passages initing
 	pfile.init(PrmFileName[3]);
 	if (strcmp(PrmSignature, pfile.getAtom()))
@@ -522,6 +638,11 @@ void uniVangPrepare(void) {
 	while ((atom = pfile.getAtom()) != NULL)
 		(pp = new uvsPassage(&pfile, atom))->link(PassageTail);
 	pfile.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Add pack passages before the per-world passage arrays are linked below.
+	uvsLiveApplyPassageDefinitions();
+#endif
 
 	// mechos initing
 	pfile.init(PrmFileName[7]);
@@ -539,6 +660,13 @@ void uniVangPrepare(void) {
 	} //  end for i
 	pfile.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Insert data-only mod mechs before the shop distribution pass. Main and
+	// raffa groups keep their boundaries; models are resolved through
+	// LiveMechModelName() so a mod can reuse an existing model.
+	uvsLiveApplyMechDefinitions();
+#endif
+
 	// TabuTask Initing
 	MAX_TABUTASK = 0;
 	pfile.init(PrmFileName[10]);
@@ -553,6 +681,12 @@ void uniVangPrepare(void) {
 		_pe_->TabuTaskCount = MAX_TABUTASK - _pe_->TabuTaskID;
 	if (_ps_)
 		_ps_->TabuTaskCount = MAX_TABUTASK - _ps_->TabuTaskID;
+
+#ifdef VANGERS_SCRIPTING
+	// Append pack task offers to the last base task town before TabuTable is
+	// built; base task ids never move.
+	uvsLiveApplyTabutaskDefinitions();
+#endif
 
 	_ps_ = NULL;
 	_pe_ = NULL;
@@ -617,44 +751,65 @@ void uniVangPrepare(void) {
 		pw = (uvsWorld *)pw->next;
 	}
 
+#ifdef VANGERS_SCRIPTING
+	// Reposition existing escaves/spots after their per-world arrays are built.
+	// Town ownership and trade lists stay untouched.
+	uvsLiveApplyTownDefinitions();
+#endif
+
 	// znfo генерация итемов в мире
 	for (i = 0; i < MAX_ITEM_TYPE; i++) {
+		vangers::core::ItemGenerationClass item_class = vangers::core::ItemGenerationClass::Other;
+		int special_world = -2;
+		bool all_items = false;
+#ifdef ALL_ITEM_IN_SHOP
+		all_items = true;
+#endif
 		if (uvsItemTable[i]->type == UVS_ITEM_STATUS::WEAPON) {
-#ifdef ALL_ITEM_IN_SHOP
-			if (1)
-#else
-			if (i == UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT ||
-				i == UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT || i == UVS_ITEM_TYPE::GHORB_GEAR_LIGHT)
-#endif
-				for (int j = 0; j < MAIN_WORLD_MAX; j++)
-					WorldTable[j]->generate_item(i);
-			else
-				WorldTable[RND(3)]->generate_item(i);
-
+			if (!all_items) {
+				item_class = (i == UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT ||
+								 i == UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT ||
+								 i == UVS_ITEM_TYPE::GHORB_GEAR_LIGHT)
+								 ? vangers::core::ItemGenerationClass::LightWeapon
+								 : vangers::core::ItemGenerationClass::HeavyWeapon;
+			}
 		} else if (uvsItemTable[i]->type == UVS_ITEM_STATUS::DEVICE) {
-#ifdef ALL_ITEM_IN_SHOP
-			for (int j = 0; j < MAIN_WORLD_MAX; j++)
-				WorldTable[j]->generate_item(i);
-#else
-
-			switch (i) {
-			case UVS_ITEM_TYPE::COPTE_RIG:
-				WorldTable[2]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::CROT_RIG:
-				WorldTable[0]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::CUTTE_RIG:
-				WorldTable[1]->generate_item(i);
-				break;
-			case UVS_ITEM_TYPE::RADAR_DEVICE:
-				WorldTable[RND(3)]->generate_item(i);
-				break;
-			} //  end switch
-#endif
-		} else
-			for (int j = 0; j < MAIN_WORLD_MAX; j++)
-				WorldTable[j]->generate_item(i);
+			item_class = vangers::core::ItemGenerationClass::Device;
+			if (all_items) {
+				special_world = 0;
+			} else {
+				switch (i) {
+				case UVS_ITEM_TYPE::COPTE_RIG:
+					special_world = 2;
+					break;
+				case UVS_ITEM_TYPE::CROT_RIG:
+					special_world = 0;
+					break;
+				case UVS_ITEM_TYPE::CUTTE_RIG:
+					special_world = 1;
+					break;
+				case UVS_ITEM_TYPE::RADAR_DEVICE:
+					special_world = -1;
+					break;
+				default:
+					special_world = -2;
+					break;
+				}
+			}
+		}
+		const bool needs_roll =
+			!all_items &&
+			(item_class == vangers::core::ItemGenerationClass::HeavyWeapon ||
+				(item_class == vangers::core::ItemGenerationClass::Device && special_world == -1));
+		const int roll = needs_roll ? RND(3) : 0;
+		const std::vector<int> worlds = vangers::core::PlanItemWorlds(
+			item_class, all_items, special_world, roll, MAIN_WORLD_MAX
+		);
+		for (int world : worlds) {
+			if (world >= 0 && world < MAIN_WORLD_MAX && WorldTable[world] != nullptr) {
+				WorldTable[world]->generate_item(i);
+			}
+		}
 	} //  end for i
 
 	// bunches initing
@@ -662,9 +817,17 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[4]);
 	uvsBunch *pb;
-	while ((atom = pfile.getAtom()) != NULL)
+	BaseBunchCount = 0;
+	while ((atom = pfile.getAtom()) != NULL) {
 		(pb = new uvsBunch(&pfile, atom))->link(BunchTail);
+		++BaseBunchCount;
+	}
 	pfile.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Base bunches are linked now; give pack towns their independent clone.
+	uvsLiveApplyTownBunches();
+#endif
 
 	currentVanger = 1;
 	// vangers initing
@@ -889,6 +1052,13 @@ void uniVangPrepare(void) {
 
 	ConTimer.Start();
 	GamerResult.Init();
+
+#ifdef VANGERS_SCRIPTING
+	// Append data-only mod items after the base tables and world generation are
+	// complete. Base indices stay untouched; the live commands resolve the new
+	// names through MAX_ITEM_TYPE.
+	uvsLiveApplyItemDefinitions();
+#endif
 }
 
 void GeneralSystemInit(void);
@@ -1052,54 +1222,57 @@ void uvsBunchCheck(char *subj) {
 }
 
 void uvsBunch::Check(char *subj) {
-	int i;
-	for (i = 0; i < cycleN; i++) {
-		if (cycleTable[i].Pdolly->gIndex != (biosNindex * 3 + i + 1))
-			ErrH.Abort("Bunch Dolly incorrect", XERR_USER, -1, subj);
-	}
+	std::vector<int> dolly_indices(static_cast<std::size_t>(cycleN));
+	for (int i = 0; i < cycleN; ++i)
+		dolly_indices[static_cast<std::size_t>(i)] = cycleTable[i].Pdolly->gIndex;
+
+	if (!vangers::core::ValidateBunchDollyIndices(biosNindex, cycleN, dolly_indices.data()))
+		ErrH.Abort("Bunch Dolly incorrect", XERR_USER, -1, subj);
 }
 
 void uvsContimer::Quant(void) {
-	counter++;
-	if (++sec == 60) {
-		sec = 0;
+	vangers::core::ClockState state;
+	state.counter = counter;
+	state.sec = sec;
+	state.min = min;
+	state.hour = hour;
+	state.day = day;
+
+	const vangers::core::ClockStep step = vangers::core::AdvanceClock(state);
+	counter = step.state.counter;
+	sec = step.state.sec;
+	min = step.state.min;
+	hour = step.state.hour;
+	day = step.state.day;
+
+	if (step.events.cirt_tick) {
 		listElem *l = BunchTail;
 		while (l) {
 			((uvsBunch *)l)->QuantCirt(counter);
 			l = l->next;
 		}
+	}
 
-		if (++min == 60) {
-			min = 0;
+	if (step.events.dominance_decay) {
+		GamerResult.dominance--;
+		ShowDominanceMessage(-1);
+		if (GamerResult.dominance < -100)
+			GamerResult.dominance = -100;
+	}
 
-			if (hour & 0x00000001) {
-				GamerResult.dominance--;
-				ShowDominanceMessage(-1);
-				if (GamerResult.dominance < -100)
-					GamerResult.dominance = -100;
-			}
+	if (step.events.update_resources && NetworkON)
+		Gamer->Pworld->updateResource();
 
-			if (NetworkON)
-				Gamer->Pworld->updateResource();
-
-			l = EscaveTail;
-			while (l) {
-				((uvsEscave *)l)->QuantChange(hour);
-				l = l->next;
-			}
-
-			if (++hour == 24) {
-				hour = 0;
-				++day;
-
-				if (day == 1000)
-					day = 0;
-
-				if ((day & 3) == 0)
-					uvsRestoreTabuTask();
-			}
+	if (step.events.mech_change) {
+		listElem *l = EscaveTail;
+		while (l) {
+			((uvsEscave *)l)->QuantChange(step.events.mech_change_hour);
+			l = l->next;
 		}
 	}
+
+	if (step.events.restore_tabutasks)
+		uvsRestoreTabuTask();
 }
 
 char *uvsContimer::GetTime(void) {
@@ -1373,7 +1546,7 @@ uvsEscave::uvsEscave(PrmFile *pfile, char *atom) {
 	lastTabuTaskGood = 0;
 
 	for (int i = 0; i < MAX_ITEM_TYPE; i++)
-		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(RNDVAL);
 
 	pos_x = atoi(pfile->getAtom());
 	pos_y = atoi(pfile->getAtom());
@@ -1478,7 +1651,7 @@ uvsSpot::uvsSpot(PrmFile *pfile, char *atom) {
 		Pshop->ItemHere[0] = 1;
 
 		for (int i = 0; i < MAX_ITEM_TYPE; i++)
-			Pshop->Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+			Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(RNDVAL);
 	} else
 		Pshop = NULL;
 
@@ -1570,7 +1743,7 @@ int uvsEscave::ItemCoef(int type) {
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
 			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
-			return uvsPriceList[price & 0x0000FFFF][((Pbunch->currentStage + (price >> 16)) % 3)];
+			return vangers::core::TradeCoef(price, Pbunch->currentStage);
 		}
 		pt = pt->next;
 	} //  end while
@@ -1583,8 +1756,7 @@ int uvsSpot::ItemCoef(int type) {
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
 			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
-			return uvsPriceList[price & 0x0000FFFF]
-							   [((Pworld->escT[0]->Pbunch->currentStage + (price >> 16)) % 3)];
+			return vangers::core::TradeCoef(price, Pworld->escT[0]->Pbunch->currentStage);
 		}
 		pt = pt->next;
 	} //  end while
@@ -1634,32 +1806,30 @@ uvsSpot::~uvsSpot(void) {
 
 int uvsEscave::may_go_away(uvsMechos *&Pm, int shape) {
 	uvsMechos *_m = Pm;
-	if (locked || Pworld->locked)
+	const vangers::core::EscaveDeparturePlan plan = vangers::core::PlanEscaveDeparture(
+		locked != 0,
+		Pworld->locked != 0,
+		shape == UVS_VANGER_SHAPE::BUNCH_SLAVE,
+		shape == UVS_VANGER_SHAPE::RANGER,
+		Pbunch->biosNindex
+	);
+	if (!plan.can_leave)
 		return 0;
 
-	// if ( shape == UVS_VANGER_SHAPE::RANGER || shape == UVS_VANGER_SHAPE::BUNCH_SLAVE) Pshop ->
-	// sellMechos(Pm);
-	if (shape == UVS_VANGER_SHAPE::BUNCH_SLAVE)
+	if (plan.sell_mech)
 		Pshop->sellMechos(Pm);
-	if (Pm) {
-		if (Pm != _m) {
-			Pm->color = Pbunch->biosNindex;
-			if (shape == UVS_VANGER_SHAPE::RANGER)
-				Pm->color = 3;
-		}
-		return 1;
-	} else
-		return 0;
+	if (Pm && Pm != _m)
+		Pm->color = plan.color;
+	return Pm ? 1 : 0;
 }
 
 int uvsSpot::may_go_away(uvsMechos *&Pm) {
-	if (!Pm)
+	const vangers::core::SpotDeparturePlan plan =
+		vangers::core::PlanSpotDeparture(Pm != NULL, locked != 0, Pworld->locked != 0);
+	if (plan.missing_mech)
 		ErrH.Abort("uvsSpot::may_go_away - no mechos");
 
-	if (locked || Pworld->locked)
-		return 0;
-	else
-		return 1;
+	return plan.can_leave ? 1 : 0;
 }
 
 uvsEscave::uvsEscave(XStream &pfile) {
@@ -1725,9 +1895,7 @@ uvsEscave::uvsEscave(XStream &pfile) {
 		pt->town_name = get_string(pfile);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile > PassagerStatistic[i];
-	}
+	uvsReadPassagerStatistic(pfile, PassagerStatistic);
 
 	if (uvsLoadVersion > 7)
 		pfile > PassagerFrom;
@@ -1795,9 +1963,7 @@ uvsSpot::uvsSpot(XStream &pfile) {
 		pt->town_name = get_string(pfile);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile > PassagerStatistic[i];
-	}
+	uvsReadPassagerStatistic(pfile, PassagerStatistic);
 
 	if (uvsLoadVersion > 7)
 		pfile > PassagerFrom;
@@ -1849,9 +2015,7 @@ void uvsEscave::save(XStream &pfile) {
 		pt = (uvsTradeItem *)(pt->next);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile < PassagerStatistic[i];
-	}
+	uvsWritePassagerStatistic(pfile, PassagerStatistic);
 
 	pfile < PassagerFrom;
 	pfile < PassagerWait;
@@ -1896,9 +2060,7 @@ void uvsSpot::save(XStream &pfile) {
 		pt = (uvsTradeItem *)(pt->next);
 	}
 
-	for (i = 0; i < WORLD_MAX; i++) {
-		pfile < PassagerStatistic[i];
-	}
+	uvsWritePassagerStatistic(pfile, PassagerStatistic);
 	pfile < PassagerFrom;
 	pfile < PassagerWait;
 }
@@ -1937,11 +2099,11 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
 	pa = Mechos;
 	while (pa) {
-		if (Mechos->type >= first_constr) {
-			int _type = Mechos->type - first_constr;
-			Mechos->type = first_constr + (_type >> 2);
-			_type &= 3;
-			uvsMechosTable[Mechos->type]->constractor = _type;
+		const vangers::core::MechosConstructorDecode decoded =
+			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
+		Mechos->type = decoded.type;
+		if (decoded.is_constructor) {
+			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
 		}
 		(new uvsMechos(Mechos->type))->link(Pmechos);
 		Mechos = (uvsActInt *)Mechos->next;
@@ -1953,22 +2115,28 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 	pa = Item;
 	while (pa) {
 		int tmp_type = ActInt_to_Item(Item->type);
+		const bool passenger_good = tmp_type == UVS_ITEM_TYPE::ELEEPOD ||
+									tmp_type == UVS_ITEM_TYPE::BEEBOORAT ||
+									tmp_type == UVS_ITEM_TYPE::ZEEX;
+		const vangers::core::ShopImportDecision decision = vangers::core::PlanShopImport(
+			uvsItemTable[tmp_type]->type == UVS_ITEM_STATUS::GOODS,
+			tmp_type == UVS_ITEM_TYPE::CONLARVER,
+			dead_world != 0,
+			passenger_good
+		);
 
-		if (uvsItemTable[tmp_type]->type != UVS_ITEM_STATUS::GOODS) {
+		if (decision.create_item) {
 			(pl = new uvsItem(tmp_type))->link(Pitem);
 
-			if (pl->type == UVS_ITEM_TYPE::CONLARVER || dead_world) {
+			if (decision.copy_params) {
 				pl->param1 = Item->param1;
 				pl->param2 = Item->param2;
 			}
-		} else {
-			if (tmp_type == UVS_ITEM_TYPE::ELEEPOD || tmp_type == UVS_ITEM_TYPE::BEEBOORAT ||
-				tmp_type == UVS_ITEM_TYPE::ZEEX) {
-				if (Gamer->Pescave)
-					Gamer->Pescave->PassagerWait = 0;
-				else
-					Gamer->Pspot->PassagerWait = 0;
-			} //  end if
+		} else if (decision.reset_passenger_wait) {
+			if (Gamer->Pescave)
+				Gamer->Pescave->PassagerWait = 0;
+			else
+				Gamer->Pspot->PassagerWait = 0;
 		} //  end if
 
 		Item = (uvsActInt *)Item->next;
@@ -1990,32 +2158,33 @@ void uvsVanger::addInventory(void) {
 	else
 		ItemHere = Pspot->Pshop->ItemHere;
 
-	if (uvsMechosTable[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA))
+	if (!vangers::core::InventoryGrantAllowed(
+			uvsMechosTable[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA)
+		))
 		return;
 
 	if (shape == UVS_VANGER_SHAPE::KILLER) {
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_HEAVY);
-		if (!addItem(pi))
-			delete pi;
-
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
-		if (!addItem(pi))
-			delete pi;
-
-		pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
-		if (!addItem(pi))
-			delete pi;
-
-		for (int i = 0; i < 10; i++) {
+		for (int i = 0; i < vangers::core::kKillerLoadout.heavy; ++i) {
+			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_HEAVY);
+			if (!addItem(pi))
+				delete pi;
+		}
+		for (int i = 0; i < vangers::core::kKillerLoadout.light; ++i) {
+			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT);
+			if (!addItem(pi))
+				delete pi;
+		}
+		for (int i = 0; i < vangers::core::kKillerLoadout.ammo; ++i) {
 			pi = new uvsItem(UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO1);
 			addItem(pi, 1);
 		}
 	}
 
-	i = RND(6);
-	while (!ItemHere[i]) {
-		i = RND(6);
-	}
+	i = vangers::core::SelectStockedSlot(
+		[](int count) { return RND(count); },
+		6,
+		[ItemHere](int index) { return ItemHere[index] != 0; }
+	);
 	pi = new uvsItem(i);
 
 	if (!addItem(pi)) {
@@ -2025,10 +2194,11 @@ void uvsVanger::addInventory(void) {
 	}
 
 	if (!ItemHere[UVS_ITEM_TYPE::TERMINATOR]) {
-		i = RND(6);
-		while (!ItemHere[i]) {
-			i = RND(6);
-		}
+		i = vangers::core::SelectStockedSlot(
+			[](int count) { return RND(count); },
+			6,
+			[ItemHere](int index) { return ItemHere[index] != 0; }
+		);
 		pi = new uvsItem(i);
 	} else {
 		pi = new uvsItem(UVS_ITEM_TYPE::TERMINATOR);
@@ -2037,14 +2207,18 @@ void uvsVanger::addInventory(void) {
 	if (!addItem(pi))
 		delete (uvsItem *)pi;
 
-	if (!RND(3) && ItemHere[UVS_ITEM_TYPE::COPTE_RIG]) {
+	if (vangers::core::InventoryGrantsCopte(!RND(3), ItemHere[UVS_ITEM_TYPE::COPTE_RIG] != 0)) {
 		pi = new uvsItem(UVS_ITEM_TYPE::COPTE_RIG);
 		if (!addItem(pi))
 			delete (uvsItem *)pi;
 	}
 
-	if ((shape == UVS_VANGER_SHAPE::KILLER || shape == UVS_VANGER_SHAPE::CARAVAN ||
-			shape == UVS_VANGER_SHAPE::RANGER || shape == UVS_VANGER_SHAPE::THIEF) &&
+	if (vangers::core::InventoryGrantsRadar(
+			shape == UVS_VANGER_SHAPE::KILLER,
+			shape == UVS_VANGER_SHAPE::CARAVAN,
+			shape == UVS_VANGER_SHAPE::RANGER,
+			shape == UVS_VANGER_SHAPE::THIEF
+		) &&
 		(ItemHere[UVS_ITEM_TYPE::RADAR_DEVICE])) {
 		pi = new uvsItem(UVS_ITEM_TYPE::RADAR_DEVICE);
 
@@ -2054,55 +2228,69 @@ void uvsVanger::addInventory(void) {
 	//	DBGCHECK;
 }
 
+static vangers::core::TabutaskEraseTarget mapTabutaskTarget(int target);
+static vangers::core::TabutaskEraseWork mapTabutaskWork(int work);
+
+#ifdef VANGERS_SCRIPTING
+static int uvsLiveTabutaskIndex(const uvsTabuTaskType *task) {
+	if (task == nullptr || TabuTable == nullptr) {
+		return -1;
+	}
+	for (int index = 0; index < MAX_TABUTASK; ++index) {
+		if (TabuTable[index] == task) {
+			return index;
+		}
+	}
+	return -1;
+}
+#endif
+
 void uvsTabuTaskType::activateVANGER(void) {
 	uvsVanger *pv = FindFreeVanger();
 
-	switch (work_on_target) {
-	case UVS_TABUTASK_WORK::GO_OUT:
+	const vangers::core::TabutaskActivationPlan plan =
+		vangers::core::PlanTabutaskActivation(mapTabutaskWork(work_on_target), pv->Pescave != NULL);
+	if (plan.target == vangers::core::TabutaskActivationTarget::None && !plan.go_new_escave)
+		return;
+
+	if (plan.go_new_escave)
 		pv->goNewEscave();
 
-		if (pv->Pescave) {
-			pv->pos_x = pv->Pescave->pos_x + 1024;
-			pv->pos_y = pv->Pescave->pos_y;
-		} else {
-			pv->pos_x = pv->Pspot->pos_x + 1024;
-			pv->pos_y = pv->Pspot->pos_y;
-		}
-
-		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
+	switch (plan.target) {
+	case vangers::core::TabutaskActivationTarget::FirstSpot:
+		pv->set_target(pv->Pworld->sptT[0], UVS_TARGET::SPOT);
 		break;
-	case UVS_TABUTASK_WORK::KILL:
-		if (pv->Pescave) {
-			pv->set_target(pv->Pworld->sptT[0], UVS_TARGET::SPOT);
-
-			pv->pos_x = pv->Pescave->pos_x + 1024;
-			pv->pos_y = pv->Pescave->pos_y;
-
-		} else {
-			pv->set_target(pv->Pworld->escT[0], UVS_TARGET::ESCAVE);
-			pv->pos_x = pv->Pspot->pos_x + 1024;
-			pv->pos_y = pv->Pspot->pos_y;
-		}
-
-		pv->addInventory();
-		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
+	case vangers::core::TabutaskActivationTarget::FirstEscave:
+		pv->set_target(pv->Pworld->escT[0], UVS_TARGET::ESCAVE);
 		break;
-	case UVS_TABUTASK_WORK::DEFENSE:
+	case vangers::core::TabutaskActivationTarget::CurrentTown:
 		if (pv->Pescave)
 			pv->set_target(pv->Pescave, UVS_TARGET::ESCAVE);
 		else
 			pv->set_target(pv->Pspot, UVS_TARGET::SPOT);
+		break;
+	case vangers::core::TabutaskActivationTarget::None:
+		break;
+	}
 
+	if (plan.position == vangers::core::TabutaskActivationPosition::CurrentTown) {
+		if (pv->Pescave) {
+			pv->pos_x = pv->Pescave->pos_x + 1024;
+			pv->pos_y = pv->Pescave->pos_y;
+		} else {
+			pv->pos_x = pv->Pspot->pos_x + 1024;
+			pv->pos_y = pv->Pspot->pos_y;
+		}
+	} else if (plan.position == vangers::core::TabutaskActivationPosition::FirstPassage) {
 		pv->pos_x = pv->Pworld->pssT[0]->pos_x + 1024;
 		pv->pos_y = pv->Pworld->pssT[0]->pos_y;
+	}
 
+	if (plan.add_inventory)
 		pv->addInventory();
+	if (plan.free_movement)
 		pv->status = UVS_VANGER_STATUS::FREE_MOVEMENT;
-		Ptarget = (uvsTarget *)pv;
-		break;
-	};
+	Ptarget = (uvsTarget *)pv;
 }
 
 void uvsTabuTaskType::activateDOLLY(void) {
@@ -2113,185 +2301,155 @@ void uvsTabuTaskType::activateDOLLY(void) {
 	};
 }
 
+static vangers::core::TabutaskEraseTarget mapTabutaskTarget(int target) {
+	using Target = vangers::core::TabutaskEraseTarget;
+	switch (target) {
+	case UVS_TARGET::PASSAGE:
+		return Target::Passage;
+	case UVS_TARGET::RACE:
+		return Target::Race;
+	case UVS_TARGET::VANGERS:
+		return Target::Vangers;
+	case UVS_TARGET::ESCAVE:
+		return Target::Escave;
+	case UVS_TARGET::SPOT:
+		return Target::Spot;
+	case UVS_TARGET::DOLLY:
+		return Target::Dolly;
+	case UVS_TARGET::VANGER:
+		return Target::Vanger;
+	case UVS_TARGET::ITEM:
+		return Target::Item;
+	case UVS_TARGET::FLY_FARMER:
+		return Target::FlyFarmer;
+	case UVS_TARGET::SHEILD:
+		return Target::Sheild;
+	case UVS_TARGET::SWAMP:
+		return Target::Swamp;
+	case UVS_TARGET::WHIRLPOOL:
+		return Target::Whirlpool;
+	case UVS_TARGET::BEEB:
+		return Target::Beeb;
+	case UVS_TARGET::GRIB:
+		return Target::Grib;
+	case UVS_TARGET::HIVE:
+		return Target::Hive;
+	case UVS_TARGET::CRYPT:
+		return Target::Crypt;
+	case UVS_TARGET::RAFFA:
+		return Target::Raffa;
+	default:
+		return Target::None;
+	}
+}
+
+static vangers::core::TabutaskEraseWork mapTabutaskWork(int work) {
+	using Work = vangers::core::TabutaskEraseWork;
+	switch (work) {
+	case UVS_TABUTASK_WORK::GO_OUT:
+		return Work::GoOut;
+	case UVS_TABUTASK_WORK::KILL:
+		return Work::Kill;
+	case UVS_TABUTASK_WORK::DEFENSE:
+		return Work::Defense;
+	case UVS_TABUTASK_WORK::DELIVER:
+		return Work::Deliver;
+	case UVS_TABUTASK_WORK::DELIVER_ONE:
+		return Work::DeliverOne;
+	case UVS_TABUTASK_WORK::DELIVER_OR:
+		return Work::DeliverOr;
+	case UVS_TABUTASK_WORK::END_CYCLE_IN_WATER:
+		return Work::EndCycleInWater;
+	case UVS_TABUTASK_WORK::CHANGE_CYCLE:
+		return Work::ChangeCycle;
+	default:
+		return Work::None;
+	}
+}
+
 int uvsTabuTaskType::Erase(int param1, int &param2) {
-	if (status == UVS_TABUTASK_STATUS::ACTIVE) {
-		switch (target) {
-		case UVS_TARGET::PASSAGE:
-		case UVS_TARGET::RACE:
-		case UVS_TARGET::VANGERS:
-		case UVS_TARGET::ESCAVE:
-		case UVS_TARGET::SPOT:
-		case UVS_TARGET::DOLLY:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	const vangers::core::TabutaskErasePlan plan = vangers::core::PlanTabutaskErase(
+		status == UVS_TABUTASK_STATUS::ACTIVE,
+		mapTabutaskTarget(target),
+		mapTabutaskWork(work_on_target)
+	);
+	if (!plan.active) {
+		return 0;
+	}
 
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			break;
-		case UVS_TARGET::VANGER:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::GO_OUT:
-			case UVS_TABUTASK_WORK::KILL:
-			case UVS_TABUTASK_WORK::DEFENSE:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
+	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
 
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
+		if (plan.demote_target && ((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
+			((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
+	}
 
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			};
-			break;
-		case UVS_TARGET::ITEM:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::DELIVER:
-			case UVS_TABUTASK_WORK::DELIVER_ONE:
-			case UVS_TABUTASK_WORK::DELIVER_OR:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				break;
-			}; //  end switch
-			break;
-		case UVS_TARGET::FLY_FARMER:
-			break;
-		case UVS_TARGET::SHEILD:
-		case UVS_TARGET::SWAMP:
-		case UVS_TARGET::WHIRLPOOL:
-		case UVS_TARGET::BEEB:
-		case UVS_TARGET::GRIB:
-		case UVS_TARGET::HIVE:
-		case UVS_TARGET::CRYPT:
-		case UVS_TARGET::RAFFA:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			break;
-		case UVS_TARGET::NONE:
-			break;
-		};
-		status = UVS_TABUTASK_STATUS::SLEEP;
-		return 1;
-	} //  end if
-	return 0;
+	status = UVS_TABUTASK_STATUS::SLEEP;
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(
+		UVS_LIVE_TABUTASK_ERASE,
+		uvsLiveTabutaskIndex(this),
+		plan.resolution == vangers::core::TabutaskResolution::Good
+			? 1
+			: (plan.resolution == vangers::core::TabutaskResolution::Bad ? -1 : 0)
+	);
+#endif
+	return 1;
 }
 
 int uvsTabuTaskType::checkCycleEvent(int param1, int &param2) {
-	if ((param1 > cycle) && (status == UVS_TABUTASK_STATUS::ACTIVE)) {
-		switch (target) {
-		case UVS_TARGET::PASSAGE:
-		case UVS_TARGET::SPOT:
-		case UVS_TARGET::ESCAVE:
-		case UVS_TARGET::RACE:
-		case UVS_TARGET::VANGERS:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	const vangers::core::TabutaskCyclePlan plan = vangers::core::PlanTabutaskCycle(
+		param1,
+		cycle,
+		status == UVS_TABUTASK_STATUS::ACTIVE,
+		mapTabutaskTarget(target),
+		mapTabutaskWork(work_on_target),
+		FuckOFFinWater() != 0
+	);
+	if (!plan.triggers) {
+		return 0;
+	}
 
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			status = UVS_TABUTASK_STATUS::SLEEP;
-			break;
-		case UVS_TARGET::DOLLY:
-			if (work_on_target == UVS_TABUTASK_WORK::END_CYCLE_IN_WATER && FuckOFFinWater()) {
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
-				uvsChangeTownTabuTask(param2 & 0x0000FFFF);
+	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+		ShowTaskMessage(-luck);
+		GamerResult.luck -= luck;
+		if (GamerResult.luck < 0)
+			GamerResult.luck = 0;
+		status = UVS_TABUTASK_STATUS::SLEEP;
+	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
+		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
+		uvsChangeTownTabuTask(param2 & 0x0000FFFF);
+		ShowTaskMessage(luck);
+		GamerResult.luck += luck;
+		if (GamerResult.luck > 100)
+			GamerResult.luck = 100;
+		status = UVS_TABUTASK_STATUS::OK;
+	}
 
-				ShowTaskMessage(luck);
-				GamerResult.luck += luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-				status = UVS_TABUTASK_STATUS::OK;
-			} else {
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
+	if (plan.demote_target && ((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
+		((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
 
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-			}
-			break;
-		case UVS_TARGET::VANGER:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::GO_OUT:
-			case UVS_TABUTASK_WORK::DEFENSE:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
-				uvsChangeTownTabuTask(param2 & 0x0000FFFF);
-
-				ShowTaskMessage(luck);
-				GamerResult.luck += luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-				status = UVS_TABUTASK_STATUS::OK;
-
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			case UVS_TABUTASK_WORK::KILL:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-
-				if (((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
-					((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-				break;
-			};
-			break;
-		case UVS_TARGET::ITEM:
-			switch (work_on_target) {
-			case UVS_TABUTASK_WORK::DELIVER:
-			case UVS_TABUTASK_WORK::DELIVER_ONE:
-			case UVS_TABUTASK_WORK::DELIVER_OR:
-				param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-				ShowTaskMessage(-luck);
-				GamerResult.luck -= luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-				status = UVS_TABUTASK_STATUS::SLEEP;
-				break;
-			}; //  end switch
-			break;
-		case UVS_TARGET::FLY_FARMER:
-			break;
-		case UVS_TARGET::BEEB:
-		case UVS_TARGET::GRIB:
-		case UVS_TARGET::HIVE:
-		case UVS_TARGET::CRYPT:
-		case UVS_TARGET::WHIRLPOOL:
-		case UVS_TARGET::SWAMP:
-		case UVS_TARGET::SHEILD:
-		case UVS_TARGET::RAFFA:
-			param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
-
-			ShowTaskMessage(-luck);
-			GamerResult.luck -= luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-			status = UVS_TABUTASK_STATUS::SLEEP;
-			break;
-		case UVS_TARGET::NONE:
-			break;
-		};
-		//		status = UVS_TABUTASK_STATUS::SLEEP;
-		return 1;
-	} //  end if
-	return 0;
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(
+		UVS_LIVE_TABUTASK_CYCLE,
+		uvsLiveTabutaskIndex(this),
+		plan.resolution == vangers::core::TabutaskResolution::Good
+			? 1
+			: (plan.resolution == vangers::core::TabutaskResolution::Bad ? -1 : 0)
+	);
+#endif
+	return 1;
 }
 
 void uvsTabuTaskType::activate(void) {
@@ -2333,6 +2491,10 @@ void uvsTabuTaskType::activate(void) {
 	case UVS_TARGET::NONE:
 		break;
 	};
+
+#ifdef VANGERS_SCRIPTING
+	uvsLiveNotifyTabutaskEvent(UVS_LIVE_TABUTASK_ACTIVATE, uvsLiveTabutaskIndex(this), 0);
+#endif
 }
 
 void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
@@ -2373,16 +2535,13 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 	Item = NULL;
 
 	if (Mechos) {
-		int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
-		if (Mechos->type >= first_constr) {
-			int _type = Mechos->type - first_constr;
-			Mechos->type = first_constr + (_type >> 2);
-			_type &= 3;
-			Pmechos = new uvsMechos(Mechos->type);
-			uvsMechosTable[Mechos->type]->constractor = _type;
-		} else {
-			Pmechos = new uvsMechos(Mechos->type);
-		}
+		const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		const vangers::core::MechosConstructorDecode decoded =
+			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
+		Mechos->type = decoded.type;
+		Pmechos = new uvsMechos(Mechos->type);
+		if (decoded.is_constructor)
+			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
 
 		SetMotorFile(uvsMechosTable[Pmechos->type]->type);
 #ifndef _DEMO_
@@ -2401,8 +2560,13 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 
 	uvsTabuTaskFlag = 0;
 	while (pi) {
-		if ((pi->type == UVS_ITEM_TYPE::TABUTASK) && ((pi->param2 & 0xFFFF0000) == 0)) {
-			if (!TabuTable[pi->param2]->status) {
+		const bool is_tabutask = pi->type == UVS_ITEM_TYPE::TABUTASK;
+		const bool high_word_zero = (pi->param2 & 0xFFFF0000) == 0;
+		const bool status_zero = is_tabutask && high_word_zero && !TabuTable[pi->param2]->status;
+		const vangers::core::TabutaskItemScan scan =
+			vangers::core::PlanTabutaskItemScan(is_tabutask, high_word_zero, status_zero);
+		if (scan.activate) {
+			if (scan.pending) {
 				uvsTabuTaskX = pi->pos_x;
 				uvsTabuTaskY = pi->pos_y;
 				uvsTabuTaskFlag = 1;
@@ -2420,48 +2584,34 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 		uvsActInt *pl = pa;
 		pa = (uvsActInt *)pa->next;
 
-		if (pl->type == ACI_RUBOX) {
+		if (vangers::core::PlanTreasureImportItem(pl->type == ACI_RUBOX) ==
+			vangers::core::TreasureImportItemAction::RemoveRubox) {
 			GamerResult.rubbox_count--;
 			pl->delink(GTreasureItem);
 			delete pl;
 		}
 	} //  end while
 
-	if (GTreasureItem) {
-		if (Pescave) {
-			((uvsItem *)Pescave->Pitem)->param1 = 0;
-		} else {
-			((uvsItem *)Pspot->Pitem)->param1 = 0;
-		}
+	uvsItem *const town_item = Pescave ? (uvsItem *)Pescave->Pitem : (uvsItem *)Pspot->Pitem;
+	const bool has_item = town_item != NULL;
+	const bool stolen = has_item && vangers::core::TreasureWasStolen(town_item->param1);
+	const vangers::core::TreasureImportFinalizePlan treasure_import =
+		vangers::core::PlanTreasureImportFinalize(GTreasureItem != NULL, has_item, stolen);
+
+	if (treasure_import.clear_import) {
+		if (town_item)
+			town_item->param1 = 0;
 		delete (uvsActInt *)GTreasureItem;
 		GTreasureItem = NULL;
 
-	} else {
-		if (Pescave) {
-			if (((uvsItem *)Pescave->Pitem) &&
-				(((uvsItem *)Pescave->Pitem)->param1 == uvsTreasureInShop)) {
-				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+	} else if (treasure_import.stolen_penalty) {
+		Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
-				ShowDominanceMessage(-15);
-				GamerResult.dominance -= 15;
-				if (GamerResult.dominance < 0)
-					GamerResult.dominance = 0;
+		ShowDominanceMessage(-15);
+		GamerResult.dominance = vangers::core::TheftDominancePenalty(GamerResult.dominance);
 
-				((uvsItem *)Pescave->Pitem)->param1 = uvsTreasureInGamer;
-			}
-		} else {
-			if (((uvsItem *)Pspot->Pitem) &&
-				(((uvsItem *)Pspot->Pitem)->param1 == uvsTreasureInShop)) {
-				Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
-
-				ShowDominanceMessage(-15);
-				GamerResult.dominance -= 15;
-				if (GamerResult.dominance < 0)
-					GamerResult.dominance = 0;
-
-				((uvsItem *)Pspot->Pitem)->param1 = uvsTreasureInGamer;
-			}
-		}
+		if (treasure_import.reset_to_gamer)
+			town_item->param1 = vangers::core::TreasureInGamer;
 	}
 }
 
@@ -2540,31 +2690,16 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 				}
 
 				if (((uvsActInt *)pn)->price != 1 && !NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-
-					double t =
-						((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-					if (t > 1.0)
-						t = 1.0;
-					if (t < -1.0)
-						t = -1.0;
-
-					if (t > 0.0) {
-						double dt =
-							(((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2.0;
-						((uvsActInt *)pn)->price -= t * dt;
-						((uvsActInt *)pn)->sell_price += t * dt;
-					} else {
-						((uvsActInt *)pn)->price *= (1.0 - t);
-						((uvsActInt *)pn)->sell_price *= (1.0 + t);
-					}
+					vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+						((uvsActInt *)pn)->price,
+						((uvsActInt *)pn)->sell_price,
+						cq,
+						mq,
+						GamerResult.dominance + GamerResult.add_dominance,
+						true
+					);
+					((uvsActInt *)pn)->price = adjusted.buy;
+					((uvsActInt *)pn)->sell_price = adjusted.sell;
 
 					if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
 						((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
@@ -2612,34 +2747,24 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 #endif
 
 		if (!NetworkON) {
-			((uvsActInt *)pn)->price =
-				(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) / mq;
-			((uvsActInt *)pn)->sell_price = (((uvsActInt *)pn)->sell_price * cq +
-												((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-											mq;
-
-			double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-			if (t > 1.0)
-				t = 1.0;
-			if (t < -1.0)
-				t = -1.0;
-
-			if (t > 0.0) {
-				double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-				((uvsActInt *)pn)->price -= t * dt;
-				((uvsActInt *)pn)->sell_price += t * dt;
-			} else {
-				((uvsActInt *)pn)->price *= (1.0 - t);
-				((uvsActInt *)pn)->sell_price *= (1.0 + t);
-			}
+			vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				cq,
+				mq,
+				GamerResult.dominance + GamerResult.add_dominance,
+				true,
+				true
+			);
+			((uvsActInt *)pn)->price = adjusted.buy;
+			((uvsActInt *)pn)->sell_price = adjusted.sell;
 		} //  end if
 
-		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-		if (dead_world)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+		const vangers::core::MechTradePrice clamp = vangers::core::ClampMechTradePrice(
+			((uvsActInt *)pn)->price, ((uvsActInt *)pn)->sell_price, dead_world != 0
+		);
+		((uvsActInt *)pn)->price = clamp.buy;
+		((uvsActInt *)pn)->sell_price = clamp.sell;
 
 		pn->link(pb);
 	}
@@ -2688,92 +2813,46 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		// ConTimer.day) || item_on) ){
 		if (!item_on) {
 			pn = new uvsActInt;
-			((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
-			((uvsActInt *)pn)->price = Price[(((uvsItem *)pe)->type)];
-
-			((uvsActInt *)pn)->param1 = ((uvsItem *)pe)->param1;
-			((uvsActInt *)pn)->param2 = ((uvsItem *)pe)->param2;
-
-			((uvsActInt *)pn)->sell_price = Price[(((uvsItem *)pe)->type) + MAX_ITEM_TYPE];
-
-			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
+			uvsActInt *entry = (uvsActInt *)pn;
+			uvsItem *item = (uvsItem *)pe;
+			const uvsItemType *item_type = uvsItemTable[item->type];
+			entry->type = item->ActIntType();
+			entry->param1 = item->param1;
+			entry->param2 = item->param2;
+			switch (item_type->type) {
 			case UVS_ITEM_STATUS::DEVICE:
 			case UVS_ITEM_STATUS::WEAPON:
 				if (!dead_world) {
-					((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-					((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
+					entry->param1 = item_type->param1;
+					entry->param2 = item_type->param2;
 				}
-
-				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
-					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2) {
-					((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-					((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-				}
-
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
 				break;
 			case UVS_ITEM_STATUS::AMMO:
-				((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-				((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
-
-				((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-				((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
+				entry->param1 = item_type->param1;
+				entry->param2 = item_type->param2;
 				break;
-			case UVS_ITEM_STATUS::ARTIFACT:
-				break;
-			case UVS_ITEM_STATUS::GOODS:
-				((uvsActInt *)pn)->price = ((uvsActInt *)pn)->price * (100 + _coef_ - 5) / 100;
-				((uvsActInt *)pn)->sell_price =
-					((uvsActInt *)pn)->sell_price * (100 + _coef_ - 5) / 100;
-				break;
-			case UVS_ITEM_STATUS::THING:
-			case UVS_ITEM_STATUS::TREASURE:
-			case UVS_ITEM_STATUS::MECHOS_PART:
+			default:
 				break;
 			};
 
-			if (!NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
-
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
-
-				if (((uvsActInt *)pn)->sell_price == 0)
-					((uvsActInt *)pn)->sell_price = 1;
-				if (((uvsActInt *)pn)->price == 0)
-					((uvsActInt *)pn)->price = 1;
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-				if (dead_world)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
-			} //  end if
+			vangers::core::ShopItemPriceInput price_input;
+			price_input.base_buy = Price[item->type];
+			price_input.base_sell = Price[item->type + MAX_ITEM_TYPE];
+			price_input.status = item_type->type;
+			price_input.param2 = entry->param2;
+			price_input.terminator =
+				item->type == UVS_ITEM_TYPE::TERMINATOR || item->type == UVS_ITEM_TYPE::TERMINATOR2;
+			price_input.dead_world = dead_world != 0;
+			price_input.network = NetworkON != 0;
+			price_input.cq = cq;
+			price_input.mq = mq;
+			price_input.goods_coefficient = _coef_;
+			price_input.dominance = GamerResult.dominance;
+			price_input.add_dominance = GamerResult.add_dominance;
+			const vangers::core::ShopItemPrice item_price =
+				vangers::core::ComputeShopItemPrice(price_input);
+			entry->price = item_price.buy;
+			entry->sell_price = item_price.sell;
 
 			if (uvsItemTable[(((uvsItem *)pe)->type)]->type != UVS_ITEM_STATUS::WEAPON ||
 				!li[((uvsItem *)pe)->type] || dead_world) {
@@ -2814,7 +2893,8 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		ErrH.Abort("uvsShop::prepare_list_for_ActInt - unresolved treasure");
 
 	pb = NULL;
-	if (pe && !((uvsItem *)pe)->param1 && (GamerResult.luck + GamerResult.add_luck > RND(100))) {
+	if (pe && !((uvsItem *)pe)->param1 &&
+		vangers::core::LuckRollSucceeds(GamerResult.luck, GamerResult.add_luck, RND(100))) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
 		((uvsActInt *)pn)->param1 = 0;
@@ -2830,9 +2910,11 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 
 	//	if (GamerResult.rubbox_count < 2 && !where && (!strcmp(Gamer ->Pspot -> name, "Ogorod")) &&
 	//(GamerResult.luck + GamerResult.add_luck > RND(30)) ){
-	if (((GamerResult.rubbox_count < 1) || (GamerResult.rubbox_count < 2 && dgD->bStatus >= 1)) &&
-		!where && (!strcmp(Gamer->Pspot->name, "Ogorod")) &&
-		(GamerResult.luck + GamerResult.add_luck > RND(30))) {
+	if (!where &&
+		vangers::core::RubboxEligible(
+			GamerResult.rubbox_count, dgD->bStatus, !strcmp(Gamer->Pspot->name, "Ogorod")
+		) &&
+		vangers::core::LuckRollSucceeds(GamerResult.luck, GamerResult.add_luck, RND(30))) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = ACI_RUBOX;
 		((uvsActInt *)pn)->param1 = uvsItemTable[UVS_ITEM_TYPE::RUBBOX]->param1;
@@ -2900,53 +2982,30 @@ void uvsVanger::prepare_list_for_ActInt(
 		pn = new uvsActInt;
 		int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
 
-		if (Pmechos->type >= first_constr) {
-			int _type = Pmechos->type - first_constr;
-			((uvsActInt *)pn)->type =
-				first_constr + (_type << 2) + uvsMechosTable[Pmechos->type]->constractor;
-
-			if (uvsMechosTable[Pmechos->type]->constractor == 3)
-				((uvsActInt *)pn)->price = uvsMechosTable[Pmechos->type]->price;
-			else
-				((uvsActInt *)pn)->price = 1;
-
-			((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
-			((uvsActInt *)pn)->param1 = Pmechos->color;
-			((uvsActInt *)pn)->param2 = Pmechos->teleport;
-		} else {
-			((uvsActInt *)pn)->type = Pmechos->type;
-			((uvsActInt *)pn)->price = uvsMechosTable[Pmechos->type]->price;
-			((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
-			((uvsActInt *)pn)->param1 = Pmechos->color;
-			((uvsActInt *)pn)->param2 = Pmechos->teleport;
-		}
+		const vangers::core::MechConstructorEncode encoded = vangers::core::EncodeMechosConstructor(
+			Pmechos->type,
+			first_constr,
+			uvsMechosTable[Pmechos->type]->constractor,
+			uvsMechosTable[Pmechos->type]->price
+		);
+		((uvsActInt *)pn)->type = encoded.type;
+		((uvsActInt *)pn)->price = encoded.price;
+		((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
+		((uvsActInt *)pn)->param1 = Pmechos->color;
+		((uvsActInt *)pn)->param2 = Pmechos->teleport;
 
 		if (!NetworkON) {
-			if (WorldTable[CurrentWorld]->escTmax) {
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
-			}
-
-			double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-			if (t > 1.0)
-				t = 1.0;
-			if (t < -1.0)
-				t = -1.0;
-
-			if (t > 0.0) {
-				double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-				((uvsActInt *)pn)->price -= t * dt;
-				((uvsActInt *)pn)->sell_price += t * dt;
-			} else {
-				((uvsActInt *)pn)->price *= (1.0 - t);
-				((uvsActInt *)pn)->sell_price *= (1.0 + t);
-			}
+			vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+				((uvsActInt *)pn)->price,
+				((uvsActInt *)pn)->sell_price,
+				cq,
+				mq,
+				GamerResult.dominance + GamerResult.add_dominance,
+				WorldTable[CurrentWorld]->escTmax != 0,
+				true
+			);
+			((uvsActInt *)pn)->price = adjusted.buy;
+			((uvsActInt *)pn)->sell_price = adjusted.sell;
 		} //  end if
 
 		if (ChangeArmor != -1) {
@@ -2956,11 +3015,11 @@ void uvsVanger::prepare_list_for_ActInt(
 						   double(uvsMechosTable[Pmechos->type]->MaxArmor * 2.0)));
 		}
 
-		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-		if (dead_world)
-			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+		const vangers::core::MechTradePrice clamp = vangers::core::ClampMechTradePrice(
+			((uvsActInt *)pn)->price, ((uvsActInt *)pn)->sell_price, dead_world != 0
+		);
+		((uvsActInt *)pn)->price = clamp.buy;
+		((uvsActInt *)pn)->sell_price = clamp.sell;
 
 		pn->link(pb);
 	}
@@ -2984,103 +3043,81 @@ void uvsVanger::prepare_list_for_ActInt(
 
 			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
 			case UVS_ITEM_STATUS::DEVICE:
-			case UVS_ITEM_STATUS::WEAPON:
-				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
-					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2) {
-					((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-					((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-				} else {
-					if (uvsItemTable[(((uvsItem *)pe)->type)]->param2) {
-						((uvsActInt *)pn)->price -=
-							((uvsItemTable[((uvsItem *)pe)->type]->param2 -
-								 ((uvsActInt *)pn)->param2) *
-								(((uvsActInt *)pn)->price)) /
-							(uvsItemTable[((uvsItem *)pe)->type]->param2 * 2);
-						((uvsActInt *)pn)->sell_price -=
-							((uvsItemTable[(((uvsItem *)pe)->type)]->param2 -
-								 ((uvsActInt *)pn)->param2) *
-								(((uvsActInt *)pn)->sell_price)) /
-							(uvsItemTable[((uvsItem *)pe)->type]->param2 * 2);
-					}
-				}
-
-				if (!NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-				}
+			case UVS_ITEM_STATUS::WEAPON: {
+				const bool terminator = ((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
+										((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2;
+				const vangers::core::ExportPrice adjusted = vangers::core::AdjustDeviceExportPrice(
+					((uvsActInt *)pn)->price,
+					((uvsActInt *)pn)->sell_price,
+					((uvsActInt *)pn)->param2,
+					uvsItemTable[((uvsItem *)pe)->type]->param2,
+					terminator,
+					NetworkON != 0,
+					cq,
+					mq
+				);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 				break;
-			case UVS_ITEM_STATUS::AMMO:
-				((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-				((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
-
-				if (!NetworkON) {
-					((uvsActInt *)pn)->price = (((uvsActInt *)pn)->price * 1.5 * cq +
-												   ((uvsActInt *)pn)->price * (mq - cq)) /
-											   mq;
-					((uvsActInt *)pn)->sell_price =
-						(((uvsActInt *)pn)->sell_price * cq +
-							((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-						mq;
-				}
+			}
+			case UVS_ITEM_STATUS::AMMO: {
+				const vangers::core::ExportPrice adjusted = vangers::core::AdjustAmmoExportPrice(
+					((uvsActInt *)pn)->price,
+					((uvsActInt *)pn)->sell_price,
+					((uvsActInt *)pn)->param2,
+					NetworkON != 0,
+					cq,
+					mq
+				);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 				break;
+			}
 			case UVS_ITEM_STATUS::ARTIFACT:
 				break;
 			case UVS_ITEM_STATUS::GOODS:
 				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEECH ||
 					((uvsItem *)pe)->type == UVS_ITEM_TYPE::WEEZYK) {
-					int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF) + 1;
-					if (coef > 3)
-						coef = 3;
-
-					((uvsActInt *)pn)->sell_price *= coef;
+					((uvsActInt *)pn)->sell_price *=
+						vangers::core::GoodPriceCoefficient(((uvsItem *)pe)->param1);
 				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TABUTASK) {
 					int _ID_ = ((uvsItem *)pe)->param2 & 0x0000FFFF;
 					((uvsActInt *)pn)->sell_price = 0;
 
-					if ((_ID_ >= _tabu_taskID_) && (_ID_ < _tabu_taskID_ + _tabu_taskCOUNT_) &&
-						(((uvsActInt *)pn)->type == TABUTASK_GOOD)) {
+					if (vangers::core::TabutaskCashEligible(
+							_ID_,
+							_tabu_taskID_,
+							_tabu_taskCOUNT_,
+							((uvsActInt *)pn)->type,
+							TABUTASK_GOOD
+						)) {
 						((uvsActInt *)pn)->sell_price = TabuTable[_ID_]->cash;
 					}
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
+				} else if (!dgAbortStatus &&
+						   (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD ||
+							   ((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT ||
+							   ((uvsItem *)pe)->type == UVS_ITEM_TYPE::ZEEX)) {
+					const vangers::core::PassengerBountyKind bounty_kind =
+						((uvsItem *)pe)->type == UVS_ITEM_TYPE::ELEEPOD
+							? vangers::core::PassengerBountyKind::Eleepod
+						: ((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT
+							? vangers::core::PassengerBountyKind::Beeboorat
+							: vangers::core::PassengerBountyKind::Zeex;
+					const vangers::core::PassengerBountyPlan bounty =
+						vangers::core::PlanPassengerBounty(
+							bounty_kind,
+							dgAbortStatus != 0,
+							_tabu_taskID_,
+							((uvsItem *)pe)->param2 >> 16
+						);
+					if (bounty.delivered) {
 						uvs_aciKillOneItem(
 							((uvsActInt *)pn)->type,
 							((uvsActInt *)pn)->pos_x,
 							((uvsActInt *)pn)->pos_y
 						);
 
-						aciUpdateCurCredits(aciGetCurCredits() + 6000);
-						delete (uvsActInt *)pn;
-						pn = NULL;
-					}
-					break;
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::BEEBOORAT && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
-						uvs_aciKillOneItem(
-							((uvsActInt *)pn)->type,
-							((uvsActInt *)pn)->pos_x,
-							((uvsActInt *)pn)->pos_y
-						);
-
-						aciUpdateCurCredits(aciGetCurCredits() + 2000);
-						delete (uvsActInt *)pn;
-						pn = NULL;
-					}
-					break;
-				} else if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::ZEEX && !dgAbortStatus) {
-					if (_tabu_taskID_ == (((uvsItem *)pe)->param2 >> 16)) {
-						uvs_aciKillOneItem(
-							((uvsActInt *)pn)->type,
-							((uvsActInt *)pn)->pos_x,
-							((uvsActInt *)pn)->pos_y
-						);
-
-						aciUpdateCurCredits(aciGetCurCredits() + 5000);
+						aciUpdateCurCredits(aciGetCurCredits() + bounty.credits);
 						delete (uvsActInt *)pn;
 						pn = NULL;
 					}
@@ -3089,12 +3126,11 @@ void uvsVanger::prepare_list_for_ActInt(
 					uvsTradeItem *pl = (uvsTradeItem *)pg;
 					while (pl) {
 						if (pl->type == ((uvsItem *)pe)->type) {
-							int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF);
-
-							if (coef)
-								((uvsActInt *)pn)->sell_price /= (1 << (coef - 1));
-							else
-								((uvsActInt *)pn)->sell_price *= 2;
+							const int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF);
+							((uvsActInt *)pn)->sell_price =
+								vangers::core::ApplyExportTradeCoefficient(
+									((uvsActInt *)pn)->sell_price, coef
+								);
 							break;
 						} //  end if
 						pl = (uvsTradeItem *)pl->next;
@@ -3106,8 +3142,8 @@ void uvsVanger::prepare_list_for_ActInt(
 						if (coef < 0)
 							ErrH.Abort("uvsItem :: dont have town");
 
-						((uvsActInt *)pn)->sell_price *= coef;
-						((uvsActInt *)pn)->sell_price /= 2;
+						((uvsActInt *)pn)->sell_price =
+							vangers::core::SellPrice(((uvsActInt *)pn)->sell_price, coef);
 					} //  end  if
 
 					if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::KERNOBOO ||
@@ -3130,41 +3166,24 @@ void uvsVanger::prepare_list_for_ActInt(
 
 		if (pn) {
 			if (((uvsItem *)pe)->type != UVS_ITEM_TYPE::TABUTASK && !NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
-
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
+				const vangers::core::ExportPrice adjusted = vangers::core::AdjustExportDominance(
+					((uvsActInt *)pn)->price,
+					((uvsActInt *)pn)->sell_price,
+					GamerResult.dominance + GamerResult.add_dominance
+				);
+				((uvsActInt *)pn)->price = adjusted.buy;
+				((uvsActInt *)pn)->sell_price = adjusted.sell;
 			}
 
-			if (((uvsActInt *)pn)->sell_price == 0)
-				((uvsActInt *)pn)->sell_price = 1;
-			if (((uvsActInt *)pn)->price == 0)
-				((uvsActInt *)pn)->price = 1;
-
-			if (((uvsActInt *)pn)->type == ACI_DEAD_ELEECH ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_KERNOBOO ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_PIPETKA ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_WEEZYK) {
-				((uvsActInt *)pn)->sell_price = 0;
-				((uvsActInt *)pn)->price = 0;
-			}
-
-			if (dead_world)
-				((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
+			const bool rotten = ((uvsActInt *)pn)->type == ACI_DEAD_ELEECH ||
+								((uvsActInt *)pn)->type == ACI_ROTTEN_KERNOBOO ||
+								((uvsActInt *)pn)->type == ACI_ROTTEN_PIPETKA ||
+								((uvsActInt *)pn)->type == ACI_ROTTEN_WEEZYK;
+			const vangers::core::ExportPrice finalized = vangers::core::FinalizeExportPrice(
+				((uvsActInt *)pn)->price, ((uvsActInt *)pn)->sell_price, rotten, dead_world != 0
+			);
+			((uvsActInt *)pn)->price = finalized.buy;
+			((uvsActInt *)pn)->sell_price = finalized.sell;
 
 			pn->link(pb);
 		}
@@ -3241,20 +3260,16 @@ void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 	}
 
 	if (last_type) {
-		Pm = (uvsMechos *)Pmechos;
-
-		while (Pm && ((Pm->type >= first_constr) || ((Pm->status & type) == 0))) {
-			Pm = (uvsMechos *)Pm->next;
-		}
-
-		uvsMechos *_pm_ = Pm;
-		while (Pm) {
-			if ((uvsMechosTable[Pm->type]->price > uvsMechosTable[_pm_->type]->price) &&
-				(Pm->type < first_constr))
-				_pm_ = Pm;
-			Pm = (uvsMechos *)Pm->next;
-		}
-		Pm = _pm_;
+		std::vector<uvsMechos *> mechos;
+		for (uvsMechos *p = (uvsMechos *)Pmechos; p; p = (uvsMechos *)p->next)
+			mechos.push_back(p);
+		const int choice = vangers::core::SelectStatusMechForSale(
+			static_cast<int>(mechos.size()),
+			[&](int i) { return mechos[i]->type >= first_constr; },
+			[&](int i) { return uvsMechosTable[mechos[i]->type]->price; },
+			[&](int i) { return (mechos[i]->status & type) != 0; }
+		);
+		Pm = choice >= 0 ? mechos[choice] : NULL;
 	} else {
 		char *MechosHere = new char[first_constr];
 		memset(MechosHere, 0, first_constr);
@@ -3266,9 +3281,11 @@ void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 			_pm_ = (uvsMechos *)_pm_->next;
 		} //  end while
 
-		int _i_ = RND(first_constr);
-		while (!MechosHere[_i_])
-			_i_ = RND(first_constr);
+		const int _i_ = vangers::core::SelectStockedSlot(
+			[](int n) { return static_cast<int>(RND(n)); },
+			first_constr,
+			[&](int type) { return MechosHere[type] != 0; }
+		);
 
 		_pm_ = (uvsMechos *)Pmechos;
 		while (_pm_) {
@@ -3638,6 +3655,12 @@ uvsBunch::uvsBunch(XStream &pf, PrmFile *pfile, char *atom) {
 			cycleTable[i].Pgame = NULL;
 	}
 
+	loadState(pf);
+	randVRes();
+}
+
+void uvsBunch::loadState(XStream &pf) {
+	int i, j;
 	for (i = 0; i < cycleN; i++) {
 		pf > cycleTable[i].cirtQ;
 		pf > cycleTable[i].GamerCirt;
@@ -3680,7 +3703,6 @@ uvsBunch::uvsBunch(XStream &pf, PrmFile *pfile, char *atom) {
 	pf > currentStage;
 	pf > vngResource;
 	pf > status;
-	randVRes();
 }
 
 void uvsBunch::save(XStream &pfile) {
@@ -3713,6 +3735,125 @@ void uvsBunch::save(XStream &pfile) {
 	pfile < status;
 }
 
+namespace {
+
+uvsBunch *FindBunchByTown(const char *name) {
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (listElem *entry = BunchTail; entry != nullptr; entry = entry->next) {
+		uvsBunch *bunch = static_cast<uvsBunch *>(entry);
+		if (bunch->Pescave != nullptr && bunch->Pescave->name != nullptr &&
+			std::strcmp(bunch->Pescave->name, name) == 0) {
+			return bunch;
+		}
+	}
+	return nullptr;
+}
+
+uvsDolly *FindDollyForWorld(uvsWorld *world, int bios) {
+	if (world == nullptr) {
+		return nullptr;
+	}
+	for (listElem *entry = DollyTail; entry != nullptr; entry = entry->next) {
+		uvsDolly *dolly = static_cast<uvsDolly *>(entry);
+		if (dolly->Pworld == world && dolly->biosNindex == bios) {
+			return dolly;
+		}
+	}
+	return nullptr;
+}
+
+uvsCultGame *
+CloneCultGame(const uvsCultGame *source, const uvsEscave *template_town, uvsEscave *town) {
+	if (source == nullptr) {
+		return nullptr;
+	}
+	uvsCultGame *copy = new uvsCultGame;
+	copy->GameType = source->GameType;
+	copy->typeTownBeg = source->typeTownBeg;
+	copy->typeTownEnd = source->typeTownEnd;
+	copy->townBeg = source->townBeg;
+	copy->townEnd = source->townEnd;
+	if (copy->townBeg == static_cast<const listElem *>(template_town)) {
+		copy->townBeg = town;
+	}
+	if (copy->townEnd == static_cast<const listElem *>(template_town)) {
+		copy->townEnd = town;
+	}
+	copy->GoodsTypeBeg = source->GoodsTypeBeg;
+	copy->GoodsTypeEnd = source->GoodsTypeEnd;
+	copy->GoodsTypeLast = source->GoodsTypeLast;
+	copy->GoodsTypeBegCount = source->GoodsTypeBegCount;
+	copy->GoodsTypeEndCount = source->GoodsTypeEndCount;
+	copy->GoodsBegCount = source->GoodsBegCount;
+	copy->GoodsEndCount = source->GoodsEndCount;
+	copy->start = source->start;
+	copy->result = source->result;
+	copy->total = source->total;
+	copy->flag = source->flag;
+	copy->first = source->first;
+	copy->all = source->all;
+	copy->sucks = source->sucks;
+	if (source->score != nullptr) {
+		copy->score = new uchar[V_MAX_VANGER];
+		std::memcpy(copy->score, source->score, V_MAX_VANGER);
+	}
+	return copy;
+}
+
+} // namespace
+
+bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town) {
+	if (town == nullptr || template_town == nullptr || template_town->Pbunch == nullptr) {
+		return false;
+	}
+	uvsBunch *source = template_town->Pbunch;
+	uvsBunch *clone = new uvsBunch;
+	clone->Pescave = town;
+	clone->biosNindex = source->biosNindex;
+	clone->cycleN = source->cycleN;
+	clone->cycleTable = new uvsCultStage[source->cycleN];
+	for (int index = 0; index < source->cycleN; ++index) {
+		const uvsCultStage &stage = source->cycleTable[index];
+		uvsCultStage &copy = clone->cycleTable[index];
+		if (stage.name != nullptr) {
+			copy.name = new char[std::strlen(stage.name) + 1];
+			std::strcpy(copy.name, stage.name);
+		}
+		if (stage.pal_name != nullptr) {
+			copy.pal_name = new char[std::strlen(stage.pal_name) + 1];
+			std::strcpy(copy.pal_name, stage.pal_name);
+		}
+		copy.time = stage.time;
+		copy.cirtMAX = stage.cirtMAX;
+		copy.cirtQ = stage.cirtQ;
+		copy.priceQ = stage.priceQ;
+		copy.GamerCirt = stage.GamerCirt;
+		copy.Pgame = CloneCultGame(stage.Pgame, template_town, town);
+		copy.Pdolly = FindDollyForWorld(town->Pworld, source->biosNindex);
+		if (copy.Pdolly == nullptr && town->Pworld != nullptr) {
+			copy.Pdolly = town->Pworld->generateDolly(source->biosNindex);
+		}
+		if (copy.Pdolly == nullptr && town->Pworld != nullptr) {
+			copy.Pdolly = new uvsDolly(town->Pworld, source->biosNindex);
+			copy.Pdolly->link(DollyTail);
+		}
+	}
+	clone->currentStage = source->currentStage;
+	clone->vngResource = source->vngResource;
+	clone->status = source->status;
+	int next_id = 1;
+	for (listElem *entry = BunchTail; entry != nullptr; entry = entry->next) {
+		next_id = std::max(next_id, static_cast<uvsBunch *>(entry)->id + 1);
+	}
+	clone->id = next_id;
+	clone->template_name = template_town->name != nullptr ? template_town->name : "";
+	town->Pbunch = clone;
+	clone->link(BunchTail);
+	return true;
+}
+
 void uvsWorld::updateResource(void) {
 	int i;
 
@@ -3720,8 +3861,9 @@ void uvsWorld::updateResource(void) {
 		return;
 
 	if (gIndex == 1) {
-		if (((uvsItem *)escT[0]->Pitem)->param1 == uvsTreasureInWait) {
-			((uvsItem *)escT[0]->Pitem)->param1 = 0;
+		uvsItem *item = (uvsItem *)escT[0]->Pitem;
+		if (vangers::core::ShouldReleaseBoorawchick(gIndex, item->param1, uvsTreasureInWait)) {
+			item->param1 = 0;
 			GamerResult.BoorawchickGoHimself = 1;
 		} //  end if
 	} //  end if
@@ -3729,33 +3871,17 @@ void uvsWorld::updateResource(void) {
 	for (i = 0; i < escTmax; i++) {
 		escT[i]->Pshop->updateResource();
 
-		if (escT[i]->PassagerWait)
-			escT[i]->PassagerWait++;
-
-		if (escT[i]->PassagerWait > 1 && !RND(5))
-			escT[i]->PassagerWait = 0;
-
-		if (escT[i]->PassagerWait > 2 && !RND(3))
-			escT[i]->PassagerWait = 0;
-
-		if (escT[i]->PassagerWait > 3)
-			escT[i]->PassagerWait = 0;
+		escT[i]->PassagerWait = vangers::core::AdvancePassengerWait(
+			escT[i]->PassagerWait, [](int n) { return RND(n); }
+		);
 	}
 
 	for (i = 0; i < sptTmax; i++) {
 		sptT[i]->Pshop->updateResource();
 
-		if (sptT[i]->PassagerWait)
-			sptT[i]->PassagerWait++;
-
-		if (sptT[i]->PassagerWait > 1 && !RND(5))
-			sptT[i]->PassagerWait = 0;
-
-		if (sptT[i]->PassagerWait > 2 && !RND(3))
-			sptT[i]->PassagerWait = 0;
-
-		if (sptT[i]->PassagerWait > 3)
-			sptT[i]->PassagerWait = 0;
+		sptT[i]->PassagerWait = vangers::core::AdvancePassengerWait(
+			sptT[i]->PassagerWait, [](int n) { return RND(n); }
+		);
 	}
 }
 
@@ -3775,15 +3901,11 @@ void uvsWorld::ChangeTabuTaskInList(int type, int status) {
 
 	while (pi) {
 		if (((uvsItem *)pi)->type == UVS_ITEM_TYPE::TABUTASK && (((uvsItem *)pi)->param2 == type)) {
-			if (status == UVS_TABUTASK_STATUS::BAD) {
-				GamerResult.luck -= TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck;
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-			} else {
-				GamerResult.luck += TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck;
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-			}
+			GamerResult.luck = vangers::core::ApplyTabutaskLuck(
+				GamerResult.luck,
+				TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck,
+				status == UVS_TABUTASK_STATUS::BAD
+			);
 			((uvsItem *)pi)->param2 |= (status << 16);
 		}
 		pi = pi->next;
@@ -3795,12 +3917,16 @@ void uvsShop::updateResource(void) {
 	uvsItem *pi;
 
 	for (i = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT; i <= UVS_ITEM_TYPE::CRUSTEST_CANNON; i++) {
-		if (GetItem(Pitem, i, 0) == NULL && !RND(3) && ItemHere[i]) {
+		const bool missing = GetItem(Pitem, i, 0) == NULL;
+		const bool roll3_zero = missing ? (RND(3) == 0) : false;
+		if (vangers::core::ShopWeaponRestock(missing, ItemHere[i] != 0, roll3_zero)) {
 			addItem(pi = new uvsItem(i));
 		}
 	}
 	for (i = UVS_ITEM_TYPE::TERMINATOR; i <= UVS_ITEM_TYPE::TERMINATOR2; i++) {
-		if (GetItem(Pitem, i, 0) == NULL && !RND(3) && ItemHere[i]) {
+		const bool missing = GetItem(Pitem, i, 0) == NULL;
+		const bool roll3_zero = missing ? (RND(3) == 0) : false;
+		if (vangers::core::ShopWeaponRestock(missing, ItemHere[i] != 0, roll3_zero)) {
 			addItem(pi = new uvsItem(i));
 		}
 	}
@@ -3815,11 +3941,13 @@ void uvsShop::updateResource(void) {
 #ifdef _DEMO_
 		if (i != UVS_ITEM_TYPE::CRUSTEST_CANNON_AMMO)
 #endif
-			if (GetItem(Pitem, i, 0) == NULL)
-				for (j = 0; j < 4 + RND(10); j++) {
+			if (GetItem(Pitem, i, 0) == NULL) {
+				const int count = vangers::core::ShopAmmoRestockCount(RND(10));
+				for (j = 0; j < count; j++) {
 					addItem(pi = new uvsItem(i));
 					// pi -> param2 = uvsItemTable[pi -> type] -> count;
 				}
+			}
 	}
 
 	if (GetItem(Pitem, UVS_ITEM_TYPE::CIRTAINER, 0) == NULL)
@@ -3827,19 +3955,19 @@ void uvsShop::updateResource(void) {
 }
 
 void uvsBunch::QuantCirt(int counter) {
-	int i;
-	for (i = 0; i < cycleN; i++) {
-		if (i != currentStage && (counter % cycleTable[i].time == 0)) {
-			cycleTable[i].cirtQ >>= 1;
-		}
+	for (int i = 0; i < cycleN; i++) {
+		cycleTable[i].cirtQ = vangers::core::BunchCirtDecay(
+			cycleTable[i].cirtQ, i == currentStage, counter, cycleTable[i].time
+		);
 	}
 }
 
 void uvsEscave::QuantChange(int counter) {
 	listElem *pm = Pshop->Pmechos;
+	const int main_half = MAX_MECHOS_MAIN / 2;
 
 	while (pm) {
-		if (((uvsMechos *)pm)->type <= ((MAX_MECHOS_MAIN) / 2 + counter))
+		if (vangers::core::MechUsableForQuest(((uvsMechos *)pm)->type, counter, main_half))
 			((uvsMechos *)pm)->status |= UVS_MECHOS_USED::USES;
 		pm = pm->next;
 	}
@@ -3862,8 +3990,10 @@ int uvsBunch::addGOODS_any(uvsCultGame *pg) {
 	uvsElement *e = ETail;
 	while (e) {
 		if (((uvsVanger *)e)->type == UVS_OBJECT::VANGER &&
-			(((uvsVanger *)e)->status == UVS_VANGER_STATUS::ESCAVE_WAITING ||
-				((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING)) {
+			vangers::core::CanReceiveCultGoods(
+				((uvsVanger *)e)->status == UVS_VANGER_STATUS::ESCAVE_WAITING,
+				((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING
+			)) {
 #ifdef _ROAD_
 			if (((uvsVanger *)e)->shape != UVS_VANGER_SHAPE::GAMER) {
 #endif
@@ -3892,20 +4022,23 @@ void uvsBunch::begin_race(void) {
 	stand < "\nRace begin in " < name < "\n\n";
 #endif
 
-	pg->GoodsBegCount = pg->GoodsTypeBegCount;
+	pg->GoodsBegCount =
+		vangers::core::RaceStartGoodsCount(pg->GoodsTypeBegCount == 0, pg->GoodsTypeBegCount);
 	pg->GoodsEndCount = pg->GoodsTypeEndCount;
 	pg->result = 0;
 	pg->start = 1;
 	pg->total = 0;
 	pg->flag = 0;
 
-	if (!pg->GoodsTypeBegCount)
-		pg->GoodsBegCount = V_RACE_VANGER;
-	else
-		pg->GoodsBegCount = pg->GoodsTypeBegCount;
+	// Gamer is created after the bunches in uniVangPrepare, so it is still
+	// null while the initial race state is generated.
+	const vangers::core::RaceStartBranch race_branch = vangers::core::PlanRaceStartBranch(
+		pg->GoodsTypeBegCount == 0,
+		!strcmp(aci_curLocationName, name),
+		Gamer != nullptr && Gamer->status == UVS_VANGER_STATUS::IN_SHOP
+	);
 
-	if ((!pg->GoodsTypeBegCount) &&
-		(!strcmp(aci_curLocationName, name) && Gamer->status == UVS_VANGER_STATUS::IN_SHOP)) {
+	if (race_branch == vangers::core::RaceStartBranch::StartGoods) {
 		uvsEndHarvest = 1;
 
 		if (GCharItem)
@@ -3930,8 +4063,7 @@ void uvsBunch::begin_race(void) {
 			//			((uvsSpot*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 			// GoodsTypeBeg));
 		}
-	} else if ((!strcmp(aci_curLocationName, name)) &&
-			   Gamer->status == UVS_VANGER_STATUS::IN_SHOP) {
+	} else if (race_branch == vangers::core::RaceStartBranch::GamerGoods) {
 		uvsEndHarvest = 1;
 
 		if (GCharItem)
@@ -3940,7 +4072,9 @@ void uvsBunch::begin_race(void) {
 		GamerResult.get_weezyk = 1;
 		pg->flag = 1;
 
-		if ((GamerResult.luck + GamerResult.add_luck > RND(100)) && pg->GoodsBegCount) {
+		if (vangers::core::RaceStartLotteryWins(
+				GamerResult.luck, GamerResult.add_luck, RND(100), pg->GoodsBegCount != 0
+			)) {
 			pg->GoodsBegCount--;
 			GamerResult.get_weezyk = 2;
 			pg->flag = 2;
@@ -3986,8 +4120,9 @@ void uvsBunch::begin_race(void) {
 		}
 
 		v->add_to_game(pg);
-		v->locTimer =
-			RACE_WAIT + (RACE_WAIT * (GamerResult.dominance + GamerResult.add_dominance)) / 100;
+		v->locTimer = vangers::core::RaceWaitTicks(
+			RACE_WAIT, GamerResult.dominance + GamerResult.add_dominance
+		);
 	}
 
 	uvsElement *e = ETail;
@@ -3999,9 +4134,9 @@ void uvsBunch::begin_race(void) {
 			if (((uvsVanger *)e)->shape != UVS_VANGER_SHAPE::GAMER) {
 #endif
 				if (((uvsVanger *)e)->add_to_game(pg))
-					((uvsVanger *)e)->locTimer =
-						RACE_WAIT +
-						(RACE_WAIT * (GamerResult.dominance + GamerResult.add_dominance)) / 100;
+					((uvsVanger *)e)->locTimer = vangers::core::RaceWaitTicks(
+						RACE_WAIT, GamerResult.dominance + GamerResult.add_dominance
+					);
 				else if (((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING)
 					((uvsVanger *)e)->status = UVS_VANGER_STATUS::SPOT_SLEEPING;
 				else
@@ -4024,7 +4159,9 @@ void uvsBunch::begin_harvest(void) {
 	stand < "\nHarvest begin on " < pw->name < "\n\n";
 #endif
 
-	if (uvsGamerWaitGame && !uvsEndHarvest) {
+	const vangers::core::HarvestStartPlan harvest_start =
+		vangers::core::PlanHarvestStart(uvsGamerWaitGame != 0, uvsEndHarvest != 0);
+	if (harvest_start.end_harvest) {
 		uvsEndHarvest = 1;
 	}
 
@@ -4036,15 +4173,18 @@ void uvsBunch::begin_harvest(void) {
 	if (!pg->score)
 		pg->score = new uchar[V_MAX_VANGER];
 
-	pg->score[pg->total++] = 3 + RND(5);
+	pg->score[pg->total++] = harvest_start.score_base + RND(harvest_start.score_range);
 
 	// if ( pw -> gIndex == CurrentWorld ) return;
 
 	// вызвать процедуру KRONa
 
-	if (!NetworkON) { // znfo farmer adding
+	const vangers::core::HarvestFarmerSpawn farmer_spawn = vangers::core::PlanHarvestFarmerSpawn(
+		NetworkON != 0, pw->gIndex == CurrentWorld, uvsKronActive != 0
+	);
+	if (farmer_spawn != vangers::core::HarvestFarmerSpawn::NetworkSkip) {
 		for (i = 0; i < pg->GoodsTypeBegCount /* + RND(3)*/; i++) {
-			if ((pw->gIndex == CurrentWorld) && uvsKronActive)
+			if (farmer_spawn == vangers::core::HarvestFarmerSpawn::KronPatrol)
 				addFarmer(
 					RND(pw->x_size),
 					RND(pw->y_size),
@@ -4061,51 +4201,43 @@ void uvsBunch::begin_harvest(void) {
 }
 
 int uvsBunch::game_exit(void) {
-	int i;
-
-	if (cycleTable[currentStage].Pdolly->status ||
-		cycleTable[currentStage].Pdolly->Pworld->gIndex > 3)
-		return 0;
-
-	for (i = 1; i <= cycleN; i++) {
-		int stage = (i + currentStage) % cycleN;
-		uvsCultGame *pg = cycleTable[stage].Pgame;
-		if (cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-			continue;
-
-		if (pg) {
-			char *name;
-			switch (pg->GameType) {
-			case UVS_GAME_TYPE::RACE:
-				if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
-					name = ((uvsEscave *)(pg->townBeg))->name;
-				else
-					name = ((uvsSpot *)(pg->townBeg))->name;
-
+	uvsCultStage &current = cycleTable[currentStage];
+	return vangers::core::SelectGameExitStage(
+		currentStage,
+		cycleN,
+		current.Pdolly->status != 0,
+		current.Pdolly->Pworld->gIndex,
+		[this](int stage) { return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE; },
+		[this](int stage) { return cycleTable[stage].Pgame != NULL; },
+		[this](int stage) { return cycleTable[stage].Pgame->GameType == UVS_GAME_TYPE::RACE; },
+		[this](int stage) {
 #ifdef _ROAD_
-				if (!strcmp(aci_curLocationName, name))
-					return stage;
+			uvsCultGame *pg = cycleTable[stage].Pgame;
+			char *name;
+			if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
+				name = ((uvsEscave *)(pg->townBeg))->name;
+			else
+				name = ((uvsSpot *)(pg->townBeg))->name;
+			return !strcmp(aci_curLocationName, name);
+#else
+			(void)stage;
+			return false;
 #endif
-				break;
-			case UVS_GAME_TYPE::HARVEST:
-				return stage;
-				break;
-			} //  end switch
-		} //  end if
-	} //  end for
-	return -1;
+		}
+	);
 }
 
 int uvsBunch::game_wait_end(void) {
-	int i;
-	uvsCultGame *pg = cycleTable[currentStage].Pgame;
+	uvsCultStage &current = cycleTable[currentStage];
+	uvsCultGame *pg = current.Pgame;
 
-	if (pg && pg->GameType == UVS_GAME_TYPE::HARVEST && !cycleTable[currentStage].Pdolly->status &&
-		cycleTable[currentStage].Pdolly->Pworld->gIndex < 4) {
-		i = nextCycle();
-		return i;
-	}
-	return -1;
+	return vangers::core::SelectGameWaitEndStage(
+		pg != NULL,
+		pg != NULL && pg->GameType == UVS_GAME_TYPE::HARVEST,
+		current.Pdolly->status == 0,
+		current.Pdolly->Pworld->gIndex,
+		[this]() { return nextCycle(); }
+	);
 }
 
 void uvsBunch::end_game(void) {
@@ -4127,51 +4259,48 @@ void uvsBunch::end_race(void) {
 
 #ifdef _ROAD_
 	// if ( CurrentWorld != -1 ){
+	const bool eleech_goods = pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH;
+	vangers::core::RaceEndPenaltyPlan penalty;
 	if (uvsKronActive) {
-		if (uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast) ||
-			(GamerResult.get_eleech && pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)) {
-			GamerResult.luck -= 10;
-			ShowLuckMessage(-10);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-
-			pg->all++;
-			pg->sucks++;
-			if (pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)
-				GamerResult.dead_eleech = 1;
-			else
-				GamerResult.dead_weezyk = 1;
-#	ifdef STAND_REPORT
-			stand < "\n" < "GAMER NOT FINISHED\n";
-#	endif
-		}
+		penalty = vangers::core::PlanRaceEndPenalty(
+			uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast),
+			GamerResult.get_eleech != 0,
+			eleech_goods,
+			GamerResult.luck
+		);
 	} else {
 #	ifdef _ROAD_
-		if (uvs_aciKillItem(
+		penalty = vangers::core::PlanRaceEndPenalty(
+			uvs_aciKillItem(
 				uvsSetItemType(pg->GoodsTypeBeg, 0, -1), uvsSetItemType(pg->GoodsTypeLast, 0, -1)
-			) ||
-			(GamerResult.get_eleech && pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)) {
-			GamerResult.luck -= 10;
-			ShowLuckMessage(-10);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+			),
+			GamerResult.get_eleech != 0,
+			eleech_goods,
+			GamerResult.luck
+		);
+#	endif
+	}
+	if (penalty.apply) {
+		GamerResult.luck = penalty.luck;
+		ShowLuckMessage(penalty.luck_message);
 
+		if (penalty.count_all)
 			pg->all++;
+		if (penalty.count_sucks)
 			pg->sucks++;
-			if (pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH)
-				GamerResult.dead_eleech = 1;
-			else
-				GamerResult.dead_weezyk = 1;
-
-#		ifdef STAND_REPORT
-			stand < "\n" < "GAMER NOT FINISHED\n";
-#		endif
-		}
+		if (penalty.dead_eleech)
+			GamerResult.dead_eleech = 1;
+		if (penalty.dead_weezyk)
+			GamerResult.dead_weezyk = 1;
+#	ifdef STAND_REPORT
+		stand < "\n" < "GAMER NOT FINISHED\n";
 #	endif
 	}
 #endif
 
-	if (GCharItem && GCharItem->type == uvsSetItemType(pg->GoodsTypeBeg, 0, 0)) {
+	if (GCharItem && vangers::core::RaceEndClearsStartItem(
+						 GCharItem->type, uvsSetItemType(pg->GoodsTypeBeg, 0, 0)
+					 )) {
 		delete GCharItem;
 		GCharItem = NULL;
 	}
@@ -4197,6 +4326,9 @@ void uvsBunch::end_race(void) {
 		}*/
 
 	for (int i = 0; i < WORLD_MAX; i++) {
+		if (WorldTable[i] == nullptr) {
+			continue;
+		}
 		listElem *&Item = WorldTable[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
@@ -4233,61 +4365,42 @@ void uvsBunch::end_harvest(void) {
 	uvsElement *pe;
 	int i, count;
 
-	if (pg->result && GamerResult.game_result &&
-		(GamerResult.last_game_type == UVS_GAME_ID::PIPETKA ||
-			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO)) {
+	if (vangers::core::ShouldApplyHarvestFinish(
+			pg->result,
+			GamerResult.game_result,
+			GamerResult.last_game_type == UVS_GAME_ID::PIPETKA,
+			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO
+		)) {
 		uvsEndHarvest = 1;
 		count = 1;
-		pg->result--;
-
-		for (i = 0; i < pg->result; i++)
-			if (pg->score[i] >= GamerResult.game_result)
-				count++;
-
-		for (i = pg->result; i < pg->total; i++)
-			if (pg->score[i] > GamerResult.game_result)
-				count++;
-
-		pg->result = count;
+		pg->result = vangers::core::HarvestPlace(
+			pg->score, pg->total, pg->result - 1, GamerResult.game_result
+		);
 		count = GamerResult.game_result;
 		GamerResult.game_result = pg->result;
 
 		uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeBeg);
 
-		if (pg->result == 1) {
-			if ((pg->total > 0) && (pg->total - pg->first > 0)) {
-				GamerResult.luck += pg->total - pg->first;
-				ShowLuckMessage(pg->total - pg->first);
-				if (GamerResult.luck > 100)
-					GamerResult.luck = 100;
-			}
-
-			pg->first++;
+		const bool end_is_spot = pg->typeTownEnd == UVS_TOWN::SPOT;
+		const char *end_name = end_is_spot ? ((uvsSpot *)(pg->townEnd))->name : "";
+		const bool is_lampasso = end_is_spot && !strcmp(end_name, "Lampasso");
+		const bool is_ogorod = end_is_spot && !strcmp(end_name, "Ogorod");
+		const vangers::core::HarvestFinishUpdate finish = vangers::core::ApplyHarvestFinish(
+			pg->result, pg->total, pg->first, GamerResult.luck, pg->all, is_lampasso, is_ogorod
+		);
+		pg->total = finish.total;
+		pg->first = finish.first;
+		pg->all = finish.all;
+		GamerResult.luck = finish.luck;
+		if (finish.counted_total) {
+			GamerResult.game_total = finish.total;
 		}
-
-		if (pg->result <= V_RACE_VANGER) {
-#ifdef _ROAD_
-			// aciCurCredits += BONUS[pg -> result-1];
-#endif
-
-			GamerResult.game_total = ++pg->total;
-
-			if (GamerResult.game_total > 1) {
-				if (!strcmp(((uvsSpot *)(pg->townEnd))->name, "Lampasso"))
-					GamerResult.last_game_type = UVS_GAME_ID::KERNOBOO;
-				// GamerResult.game_ker_result += GAME_RAITING[ pg -> result-1];
-				else if (!strcmp(((uvsSpot *)(pg->townEnd))->name, "Ogorod"))
-					GamerResult.last_game_type = UVS_GAME_ID::PIPETKA;
-				// GamerResult.game_pip_result += GAME_RAITING[ pg -> result-1];
-			}
+		if (finish.last_game_type != 0) {
+			GamerResult.last_game_type = finish.last_game_type;
 		}
-		if (pg->total <= pg->result && pg->result > 1) {
-			GamerResult.luck -= 5;
-			ShowLuckMessage(-5);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+		if (finish.luck_message != 0) {
+			ShowLuckMessage(finish.luck_message);
 		}
-		pg->all++;
 	}
 
 #ifdef _ROAD_
@@ -4314,7 +4427,7 @@ void uvsBunch::end_harvest(void) {
 	while (Panymal) {
 		pe = Panymal;
 		Panymal = Panymal->enext;
-		if (pe->type == UVS_OBJECT::FLY_FARMER) {
+		if (vangers::core::HarvestEndRemovesFlyFarmer(pe->type, UVS_OBJECT::FLY_FARMER)) {
 			Pescave->Pworld->remove_target(
 				(uvsTarget *)((uvsFlyFarmer *)pe), UVS_TARGET::FLY_FARMER
 			);
@@ -4325,6 +4438,9 @@ void uvsBunch::end_harvest(void) {
 	Panymal = NULL;
 
 	for (i = 0; i < WORLD_MAX; i++) {
+		if (WorldTable[i] == nullptr) {
+			continue;
+		}
 		listElem *&Item = WorldTable[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
@@ -4349,7 +4465,7 @@ void uvsBunch::end_harvest(void) {
 
 	VangerUnit *vanger_unit = (VangerUnit *)(ActD.Tail);
 	while (vanger_unit) {
-		if (vanger_unit->aiActionID == AI_ACTION_FARMER) {
+		if (vangers::core::HarvestEndResetsFarmer(vanger_unit->aiActionID, AI_ACTION_FARMER)) {
 			vanger_unit->aiResolveFind.ClearResolve();
 			vanger_unit->uvsPoint->break_harvest();
 			vanger_unit->MainOrderInit();
@@ -4385,36 +4501,38 @@ void uvsBunch::end_harvest(void) {
 
 int uvsVanger::addGOODS(uvsCultGame *pg) {
 	uvsItem *pi;
-	if ((pg->typeTownBeg == UVS_TOWN::ESCAVE && ((uvsEscave *)(pg->townBeg)) == Pescave) ||
-		(pg->typeTownBeg == UVS_TOWN::SPOT && ((uvsSpot *)(pg->townBeg)) == Pspot)) {
-		if (pg->GoodsBegCount > 0) {
-			pi = new uvsItem(pg->GoodsTypeBeg);
-			pi->param1 = Pworld->gIndex << 16;
-			if (!addItem(pi)) {
-				delete pi;
-				return 0;
-			}
-			pg->GoodsBegCount--;
-			return 1;
-		} else
+	const bool town_matches =
+		(pg->typeTownBeg == UVS_TOWN::ESCAVE && ((uvsEscave *)(pg->townBeg)) == Pescave) ||
+		(pg->typeTownBeg == UVS_TOWN::SPOT && ((uvsSpot *)(pg->townBeg)) == Pspot);
+	if (vangers::core::CanTakeStartGoods(town_matches, pg->GoodsBegCount)) {
+		pi = new uvsItem(pg->GoodsTypeBeg);
+		pi->param1 = Pworld->gIndex << 16;
+		if (!addItem(pi)) {
+			delete pi;
 			return 0;
+		}
+		pg->GoodsBegCount--;
+		return 1;
 	}
 	return 0;
 }
 
 int uvsVanger::add_to_race(uvsCultGame *pg) {
-	if (!(Pmechos->status & UVS_MECHOS_USED::RACE))
+	const vangers::core::RaceJoinPlan join = vangers::core::PlanRaceJoin(
+		(Pmechos->status & UVS_MECHOS_USED::RACE) != 0,
+		pg->total,
+		pg->GoodsBegCount,
+		pg->GoodsTypeBegCount == 1
+	);
+	if (!join.join)
 		return 0;
 
-	if (pg->total >= V_RACE_VANGER)
-		return 0;
-
-	if (pg->GoodsBegCount > 0) {
+	if (join.take_goods) {
 		addItem(new uvsItem(pg->GoodsTypeBeg), 1);
-		pg->GoodsBegCount--;
+		pg->GoodsBegCount = join.goods_after;
 	}
 
-	pg->total++;
+	pg->total = join.total_after;
 #ifdef STAND_REPORT
 	stand < ConTimer.GetTime();
 	stand < "\t add to race -> Vanger::";
@@ -4440,7 +4558,7 @@ int uvsVanger::add_to_race(uvsCultGame *pg) {
 
 	addInventory();
 
-	if (pg->GoodsTypeBegCount == 1) {
+	if (join.hunter) {
 		if (pg->typeTownBeg == UVS_TOWN::ESCAVE)
 			status = UVS_VANGER_STATUS::GAME_HUNTER_BEGIN_ESCAVE;
 		else
@@ -4487,100 +4605,89 @@ int uvsVanger::add_to_game(uvsCultGame *pg) {
 }
 
 void uvsBunch::Quant(void) {
-	if (status == UVS_BUNCH_STATUS::UNABLE)
-		return;
-
-	if (--vngResource < 0)
+	const vangers::core::BunchCycleTransition transition = vangers::core::TickBunchCycle(
+		status == UVS_BUNCH_STATUS::UNABLE,
+		vngResource,
+		cycleTable[currentStage].cirtQ,
+		cycleTable[currentStage].cirtMAX,
+		cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE,
+		cycleTable[currentStage].Pgame != NULL,
+		NetworkON != 0
+	);
+	if (transition.reroll_resource) {
 		randVRes();
-	;
-	int &cv = cycleTable[currentStage].cirtQ;
-	int mv = cycleTable[currentStage].cirtMAX;
+	} else {
+		vngResource = transition.resource;
+	}
+	cycleTable[currentStage].cirtQ = transition.cirt_q;
+	if (!transition.cycle_complete) {
+		return;
+	}
 
-	if (cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-		cv = mv + 1;
+	uvsWorld *pw = Pescave->Pworld;
+	pw->updateResource();
+	if (transition.end_game) {
+		end_game();
+	}
 
-	if (cv >= mv) {
-		int _i = 0;
-		uvsWorld *pw = Pescave->Pworld;
-		pw->updateResource();
-		cv -= mv;
-
-		if (cycleTable[currentStage].Pgame && !NetworkON)
-			end_game();
-
-		if (++currentStage == cycleN)
-			currentStage = 0;
-
-		while (cycleTable[currentStage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-			if (++currentStage == cycleN)
-				currentStage = 0;
-
-			_i++;
-			if (_i > cycleN) {
-				status = UVS_BUNCH_STATUS::UNABLE;
-				currentStage = 0;
-				// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
-				if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-					uvsCurrentCycle = 0;
-					uvsCurrentWorldUnable = 1;
-				}
-
-#ifdef STAND_REPORT
-				stand < ConTimer.GetTime();
-				stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
-#endif
-				return;
-			}
-		}
-
-		uvsChangeGoodsInList(Pescave->Pworld->gIndex);
-
+	const int next = vangers::core::NextAvailableStage(currentStage, cycleN, [this](int stage) {
+		return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+	});
+	if (next < 0) {
+		status = UVS_BUNCH_STATUS::UNABLE;
+		currentStage = 0;
+		// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
 		if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-			uvsCurrentCycle = currentStage;
-			SOUND_CYCLE();
+			uvsCurrentCycle = 0;
+			uvsCurrentWorldUnable = 1;
 		}
+
 #ifdef STAND_REPORT
-		stand < ConTimer.GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
-			cycleTable[currentStage].name < "\n\n";
+		stand < ConTimer.GetTime();
+		stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
+#endif
+		return;
+	}
+	currentStage = next;
+
+	uvsChangeGoodsInList(Pescave->Pworld->gIndex);
+
+	if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
+		uvsCurrentCycle = currentStage;
+		SOUND_CYCLE();
+	}
+#ifdef STAND_REPORT
+	stand < ConTimer.GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
+		cycleTable[currentStage].name < "\n\n";
 #endif
 
 #ifdef _ROAD_
-		if (pw->gIndex == CurrentWorld) {
-			BunchEvent(BUNCH_CHANGE_CYCLE);
-		}
+	if (pw->gIndex == CurrentWorld) {
+		BunchEvent(BUNCH_CHANGE_CYCLE);
+	}
 #endif
 
-		if (cycleTable[currentStage].Pgame && !NetworkON)
-			begin_game();
-	}
-}
+	if (cycleTable[currentStage].Pgame && !NetworkON)
+		begin_game();
+};
 
 int uvsBunch::nextCycle(void) {
-	int i = currentStage + 1;
-	int _i = 0;
-
 	if (status == UVS_BUNCH_STATUS::UNABLE)
 		return -1;
 
-	if (i == cycleN)
-		i = 0;
-
-	while (cycleTable[i].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		if (++i == cycleN)
-			i = 0;
-
-		_i++;
-		if (_i > cycleN) {
-			status = UVS_BUNCH_STATUS::UNABLE;
-			currentStage = 0;
-			if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 1;
-			}
-			return -1;
+	const int next = vangers::core::NextAvailableStage(currentStage, cycleN, [this](int stage) {
+		return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+	});
+	if (next < 0) {
+		status = UVS_BUNCH_STATUS::UNABLE;
+		currentStage = 0;
+		if (Pescave->Pworld->gIndex == Gamer->Pworld->gIndex) {
+			uvsCurrentCycle = 0;
+			uvsCurrentWorldUnable = 1;
 		}
-	} //  end while
-	return i;
+		return -1;
+	}
+	return next;
 }
 
 uvsDolly::uvsDolly(uvsWorld *pw, int biosInd) {
@@ -4660,25 +4767,28 @@ void uvsDolly::setSpeed(void) {
 }
 
 void uvsDolly::Quant(void) {
-	if (status == UVS_DOLLY_STATUS::UNABLE || status == UVS_DOLLY_STATUS::CATCH)
+	const vangers::core::DollyQuantMode quant_mode = vangers::core::DecideDollyQuant(status);
+	if (quant_mode == vangers::core::DollyQuantMode::Idle) {
 		return;
-
-	if (status)
+	}
+	if (quant_mode == vangers::core::DollyQuantMode::Abort) {
 		ErrH.Abort("uvsDolly::DAST IN MEMORY...");
+	}
 
 	if ((Pworld->gIndex == CurrentWorld) && uvsKronActive) {
 		ActiveQuant();
 	} else {
-		pos_x = (pos_x + x_speed) & (Pworld->x_size - 1);
-		pos_y = (pos_y + y_speed) & (Pworld->y_size - 1);
-
-		if (!tail_counter) {
-			tail_x[tail_cInd] = pos_x;
-			tail_y[tail_cInd] = pos_y;
-			tail_cInd = (tail_cInd + 1) % DOLLY_TAIL_LEN;
-			tail_counter++;
-		} else if (++tail_counter == DOLLY_TAIL_PERIOD)
-			tail_counter = 0;
+		const vangers::core::DollyStep step = vangers::core::AdvanceDolly(
+			pos_x, pos_y, x_speed, y_speed, Pworld->x_size, Pworld->y_size, tail_cInd, tail_counter
+		);
+		pos_x = step.x;
+		pos_y = step.y;
+		if (step.tail_marked) {
+			tail_x[step.tail_slot] = pos_x;
+			tail_y[step.tail_slot] = pos_y;
+		}
+		tail_cInd = step.tail_index;
+		tail_counter = step.tail_counter;
 
 		if (!RND(128))
 			setSpeed();
@@ -4722,21 +4832,31 @@ void uvsFlyFarmer::Quant(void) {
 	if ((Pworld->gIndex == CurrentWorld) && uvsKronActive)
 		return;
 
-	pos_x = (pos_x + x_speed) & (Pworld->x_size - 1);
-	pos_y = (pos_y + y_speed) & (Pworld->y_size - 1);
+	const vangers::core::FlyFarmerStep step = vangers::core::AdvanceFlyFarmer(
+		pos_x, pos_y, x_speed, y_speed, Pworld->x_size, Pworld->y_size, timer, corn != 0
+	);
+	pos_x = step.x;
+	pos_y = step.y;
+	timer = step.timer;
 
-	if (++timer > FLY_FARMER_FIRST_TIME) {
-		if (corn && !RND(144)) {
-			GrowCorn();
-		}
+	const bool grow_roll_zero = step.corn_check ? (RND(144) == 0) : false;
+	const bool remove_roll_zero = step.remove_check ? (RND(10) == 0) : false;
+	const bool speed_roll_zero = RND(256) == 0;
+	const vangers::core::FlyFarmerQuantDecision decision = vangers::core::DecideFlyFarmerQuant(
+		step, grow_roll_zero, remove_roll_zero, speed_roll_zero
+	);
+
+	if (decision.grow_corn) {
+		GrowCorn();
 	}
 
-	if (timer > FLY_FARMER_LIVE || !RND(10)) {
+	if (decision.remove_target) {
 		Pworld->remove_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
 	}
 
-	if (!RND(256))
+	if (decision.change_speed) {
 		setSpeed();
+	}
 }
 
 void uvsWorld::remove_target(uvsTarget *Pt, int _type) {
@@ -4790,32 +4910,37 @@ void uvsFlyFarmer::GrowCorn(void) {
 	uvsElement *pv = ETail;
 
 	pi = new uvsItem(corn_type);
-	pi->param2 = RND(5) + 1;
+	pi->param2 = vangers::core::CornStackAmount(0, RND(5));
 	pi->pos_x = pos_x;
 	pi->pos_y = pos_y;
 	corn--;
 
 	while (pv) {
-		if (pv->type == UVS_OBJECT::VANGER && ((uvsVanger *)pv)->Pworld == Pworld &&
-			UVS_VANGER_SHAPE::GAMER != ((uvsVanger *)pv)->shape &&
-			UVS_VANGER_SHAPE::GAMER_SLAVE != ((uvsVanger *)pv)->shape &&
-			((uvsVanger *)pv)->status == UVS_VANGER_STATUS::MOVEMENT &&
-			(UVS_VANGER_SHAPE::BUNCH_SLAVE != ((uvsVanger *)pv)->shape ||
-				((uvsVanger *)pv)->Pmechos->color == 1)) {
-			if (abs(((uvsVanger *)pv)->pos_y - pos_y) < FLY_CORN_DELTA &&
-				abs(((uvsVanger *)pv)->pos_x - pos_x) < FLY_CORN_DELTA) {
-				_pi = GetItem(((uvsVanger *)pv)->Pitem, corn_type, 0);
-				if (_pi) {
-					_pi->param2 += RND(5) + 1;
-
-					if (_pi->param2 > 10)
-						_pi->param2 = 10;
-					delete pi;
-				} else if (!((uvsVanger *)pv)->addItem(pi, 1))
-					ErrH.Abort("uvsFlyFarmer::GrowCorn : don't add CORN");
-				((uvsVanger *)pv)->set_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
-				return;
-			}
+		if (pv->type != UVS_OBJECT::VANGER) {
+			pv = pv->enext;
+			continue;
+		}
+		uvsVanger *vanger = (uvsVanger *)pv;
+		const bool nearby = abs(vanger->pos_y - pos_y) < vangers::core::kFlyCornDelta &&
+							abs(vanger->pos_x - pos_x) < vangers::core::kFlyCornDelta;
+		if (vangers::core::FlyFarmerCanReceiveCorn(
+				true,
+				vanger->Pworld == Pworld,
+				vanger->shape == UVS_VANGER_SHAPE::GAMER,
+				vanger->shape == UVS_VANGER_SHAPE::GAMER_SLAVE,
+				vanger->status == UVS_VANGER_STATUS::MOVEMENT,
+				vanger->shape == UVS_VANGER_SHAPE::BUNCH_SLAVE,
+				vanger->Pmechos != NULL && vanger->Pmechos->color == 1,
+				nearby
+			)) {
+			_pi = GetItem(vanger->Pitem, corn_type, 0);
+			if (_pi) {
+				_pi->param2 = vangers::core::CornStackAmount(_pi->param2, RND(5));
+				delete pi;
+			} else if (!vanger->addItem(pi, 1))
+				ErrH.Abort("uvsFlyFarmer::GrowCorn : don't add CORN");
+			vanger->set_target((uvsTarget *)this, UVS_TARGET::FLY_FARMER);
+			return;
 		}
 		pv = pv->enext;
 	}
@@ -4981,7 +5106,10 @@ uvsVanger::uvsVanger(XStream &pfile) {
 	pfile > status; // состояние движения
 	pfile > shape;	// принадлежность "души"
 	pfile > i;
-	Pworld = WorldTable[i];
+	Pworld = (i >= 0 && i < WORLD_MAX) ? WorldTable[i] : nullptr;
+	if (Pworld == nullptr) {
+		Pworld = WorldTable[0];
+	}
 
 	pfile > is;
 	if (is)
@@ -5328,14 +5456,14 @@ int uvsEscave::game_soon(void) {
 }
 
 int uvsEscave::real_hunter_now(uvsVanger *pv) {
-	if (locked || Pworld->locked)
+	if (!vangers::core::CanOfferRealHunter(locked != 0, Pworld->locked != 0))
 		return 0;
 
 	return Pbunch->real_hunter_now(pv);
 }
 
 int uvsSpot::real_hunter_now(uvsVanger *pv) {
-	if (locked || Pworld->locked)
+	if (!vangers::core::CanOfferRealHunter(locked != 0, Pworld->locked != 0))
 		return 0;
 
 	return Pworld->escT[0]->Pbunch->real_hunter_now(pv);
@@ -5350,57 +5478,60 @@ int uvsEscave::bring_game_GOODS(listElem *&pi) {
 }
 
 int uvsBunch::game_soon(char *Pname) {
-	int i = 1;
-
 	if (cycleTable[currentStage].Pdolly->status ||
 		cycleTable[currentStage].Pdolly->Pworld->gIndex > 3)
 		return 0;
 
-	while (cycleTable[(currentStage + i) % cycleN].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		i++;
-		if (i >= cycleN)
-			return 0;
-	}
+	const int next = vangers::core::NextGameStage(currentStage, cycleN, [this](int stage) {
+		return cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+	});
+	if (next < 0)
+		return 0;
 
-	uvsCultGame *pg = cycleTable[(currentStage + i) % cycleN].Pgame;
+	uvsCultGame *pg = cycleTable[next].Pgame;
 
 	if (!pg)
 		return 0;
 
-	switch (pg->GameType) {
-	case UVS_GAME_TYPE::RACE:
-		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
-			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
-			return 1;
-		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
-			return 1;
-		break;
+	const bool is_race = pg->GameType == UVS_GAME_TYPE::RACE;
+	const bool town_is_escave = pg->typeTownBeg == UVS_TOWN::ESCAVE;
+	bool escave_matches = false;
+	bool spot_matches = false;
+	// HARVEST games have no starting town (townBeg is NULL/typeTownBeg -1);
+	// only a race compares its starting point with the escave/spot name.
+	if (is_race && pg->townBeg != nullptr) {
+		if (town_is_escave)
+			escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
+		else if (pg->typeTownBeg == UVS_TOWN::SPOT)
+			spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
 	}
-	return 0;
+
+	return vangers::core::GameSoonMatches(
+			   true, is_race, town_is_escave, escave_matches, spot_matches
+		   )
+			   ? 1
+			   : 0;
 }
 
 int uvsBunch::real_hunter_now(uvsVanger *pv) {
 	uvsCultStage &pc = cycleTable[currentStage];
 	uvsCultGame *pg = pc.Pgame;
 
-	if (pc.Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
+	const bool has_game = pg != NULL;
+	const bool is_race = has_game && pg->GameType == UVS_GAME_TYPE::RACE;
+	const bool started = is_race && pg->start;
+	const bool has_start_goods = is_race && pg->GoodsBegCount > 0;
+	const vangers::core::RealHunterDecision decision = vangers::core::DecideRealHunter(
+		pc.Pdolly->status == UVS_DOLLY_STATUS::UNABLE, has_game, is_race, started, has_start_goods
+	);
+	if (!decision.active) {
 		return 0;
-
-	if (!pg)
-		return 0;
-
-	if (pg->GameType == UVS_GAME_TYPE::RACE) {
-		if (pg->start) {
-			if (pg->GoodsBegCount > 0) {
-				pv->addItem(new uvsItem(pg->GoodsTypeBeg), 1);
-				pg->GoodsBegCount--;
-			}
-			return 1;
-		} //  end if pg -> start
-		return 0;
-	} //  end if pg -> GameType
-
-	return 0;
+	}
+	if (decision.give_start_goods) {
+		pv->addItem(new uvsItem(pg->GoodsTypeBeg), 1);
+		pg->GoodsBegCount--;
+	}
+	return 1;
 }
 
 int uvsVanger::game_result(const char *name) {
@@ -5440,10 +5571,11 @@ int uvsVanger::harvest_result(uvsCultGame *pg, const char *name) {
 		count = ItemCount(Pitem, GoodsType, 1);
 
 		if (GoodsType == UVS_ITEM_TYPE::PIPETKA) {
-			count += 5 * ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA);
+			count = vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA));
 			GamerResult.last_game_type = UVS_GAME_ID::PIPETKA;
 		} else if (GoodsType == UVS_ITEM_TYPE::KERNOBOO) {
-			count += 5 * ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL);
+			count =
+				vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL));
 			GamerResult.last_game_type = UVS_GAME_ID::KERNOBOO;
 		}
 
@@ -5502,14 +5634,18 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			if (pg->typeTownEnd == UVS_TOWN::ESCAVE)
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
-					(count - 1) *
+					vangers::core::RaceCreditsRefund(
+						count,
 						((uvsEscave *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+					)
 				);
 			else
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
-					(count - 1) *
+					vangers::core::RaceCreditsRefund(
+						count,
 						((uvsSpot *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+					)
 				);
 
 			uvsActInt *pa = GGamer;
@@ -5536,7 +5672,37 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 			(uvsItemTable[pg -> GoodsTypeEnd] -> sell_price*((uvsSpot*)(pg -> townEnd)) -> Pshop ->
 			Price[pg -> GoodsTypeEnd])/100;*/
 #endif
-			pg->result++;
+			const bool is_podish = !strcmp(nn, "Podish");
+			const bool is_bzone = !strcmp(nn, "B-Zone");
+			const vangers::core::RaceFinishUpdate finish = vangers::core::ApplyRaceFinish(
+				true,
+				false,
+				is_podish,
+				is_bzone,
+				GamerResult.get_eleech != 0,
+				pg->result,
+				pg->total,
+				pg->first,
+				GamerResult.luck,
+				pg->all
+			);
+			pg->result = finish.result;
+			pg->total = finish.total;
+			pg->first = finish.first;
+			pg->all = finish.all;
+			GamerResult.luck = finish.luck;
+			if (finish.last_game_type != 0) {
+				GamerResult.last_game_type = finish.last_game_type;
+			}
+			if (finish.clear_get_eleech) {
+				GamerResult.get_eleech = 0;
+			}
+			if (finish.counted_total) {
+				GamerResult.game_total = finish.total;
+			}
+			if (finish.luck_message != 0) {
+				ShowLuckMessage(finish.luck_message);
+			}
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\t in " < nn < " with result " <= pg->result < " <- GAMER FINISH   from " <=
@@ -5546,44 +5712,28 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 				UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeEnd
 			);
 
-			if (pg->result == 1) {
-				if ((pg->total > 0) && (pg->total - pg->first > 0)) {
-					GamerResult.luck += pg->total - pg->first;
-					ShowLuckMessage(pg->total - pg->first);
-					if (GamerResult.luck > 100)
-						GamerResult.luck = 100;
-				}
-
-				pg->first++;
-			}
-
-			if (pg->result <= V_RACE_VANGER) {
-#ifdef _ROAD_
-				// aciCurCredits += BONUS[pg -> result-1];
-#endif
-				if (!strcmp(nn, "Podish") && GamerResult.get_eleech) {
-					GamerResult.last_game_type = UVS_GAME_ID::ELEECH;
-					// GamerResult.game_elr_result += GAME_RAITING[ pg -> result-1];
-					GamerResult.get_eleech = 0;
-				} else if (!strcmp(nn, "B-Zone"))
-					GamerResult.last_game_type = UVS_GAME_ID::WEEZYK;
-				// GamerResult.game_zyk_result += GAME_RAITING[ pg -> result-1];
-
-				GamerResult.game_total = ++pg->total;
-			} //  end if
-
-			pg->all++;
-
-			if (pg->total <= pg->result && pg->result > 1) {
-				GamerResult.luck -= 5;
-				ShowLuckMessage(-5);
-				if (GamerResult.luck < 0)
-					GamerResult.luck = 0;
-			}
 			return (pg->result);
 		} else if (!strcmp(nn, "B-Zone") && pg->flag) {
-			GamerResult.last_game_type = UVS_GAME_ID::WEEZYK;
-			GamerResult.game_total = ++pg->total;
+			const vangers::core::RaceFinishUpdate finish = vangers::core::ApplyRaceFinish(
+				false,
+				true,
+				false,
+				true,
+				false,
+				pg->result,
+				pg->total,
+				pg->first,
+				GamerResult.luck,
+				pg->all
+			);
+			pg->total = finish.total;
+			pg->first = finish.first;
+			pg->all = finish.all;
+			GamerResult.luck = finish.luck;
+			GamerResult.last_game_type = finish.last_game_type;
+			if (finish.counted_total) {
+				GamerResult.game_total = finish.total;
+			}
 			return (pg->result);
 		} //  end if (pi)
 	} //  end if (pi)
@@ -5634,14 +5784,16 @@ int uvsBunch::bring_harvest_GOODS(char *Pname, listElem *&pe) {
 		}
 
 		//  поставить обработчик присвоения места
-		if (count) {
+		const vangers::core::HarvestDeliveryPlan delivery =
+			vangers::core::PlanHarvestDelivery(GoodsType != -1, count);
+		if (delivery.accept) {
 			pg->score[pg->total++] = count;
 
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\t in " < nn < " finished with " <= count < " corns  <- any vanger \n";
 #endif
-			return (V_RACE_SCORE * (count));
+			return delivery.reward;
 		}
 	}
 	return 0;
@@ -5652,14 +5804,19 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 	uvsCultGame *pg = cycleTable[currentStage].Pgame;
 	uvsItem *pi;
 
-	if ((pg->typeTownEnd == UVS_TOWN::ESCAVE &&
-			!strcmp(nn = ((uvsEscave *)(pg->townEnd))->name, Pname)) ||
-		(pg->typeTownEnd == UVS_TOWN::SPOT &&
-			!strcmp(nn = ((uvsSpot *)(pg->townEnd))->name, Pname))) {
+	const bool town_matches = (pg->typeTownEnd == UVS_TOWN::ESCAVE &&
+								  !strcmp(nn = ((uvsEscave *)(pg->townEnd))->name, Pname)) ||
+							  (pg->typeTownEnd == UVS_TOWN::SPOT &&
+								  !strcmp(nn = ((uvsSpot *)(pg->townEnd))->name, Pname));
+	if (town_matches) {
 		pi = GetItem(pe, pg->GoodsTypeEnd, 0);
+		const bool has_goods = pi != NULL;
 
-		if (pi) {
-			pg->result++;
+		if (has_goods) {
+			const vangers::core::RaceDeliveryPlan plan =
+				vangers::core::PlanRaceDelivery(town_matches, has_goods, pg->GoodsEndCount, false);
+			if (plan.counted)
+				pg->result++;
 
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
@@ -5673,9 +5830,11 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 			pi = GetItem(pe, pg->GoodsTypeEnd, 0);
 		}
 
-		if (pg->GoodsEndCount && pi) {
+		const vangers::core::RaceDeliveryPlan plan =
+			vangers::core::PlanRaceDelivery(town_matches, has_goods, pg->GoodsEndCount, pi != NULL);
+		if (plan.refund) {
 			pg->GoodsEndCount--;
-			return (V_RACE_SCORE * (pg->GoodsEndCount + 1));
+			return plan.reward;
 		}
 #ifdef STAND_REPORT
 		else if (pi)
@@ -5711,9 +5870,9 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 		GamerResult.toxick_buy *= (int)(GamerResult.toxick_buy < 0);
 	}
 
-	while (pt) {
-		int k = 0;
+	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
+	while (pt) {
 		if (NetworkON) {
 			n = uvsQuantity;
 
@@ -5735,31 +5894,26 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 				break;
 			}
 		} else {
-			n = 4 + RND(5) + 4;
-
-			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
-				n = DG_POPONKA_MAX - 1;
-		}
-
-		for (i = 0; i < n; i++, k++) {
-			if (k == uvsPoponkaID)
-				k++;
-			if (k == DG_POPONKA_MAX)
-				k = 0;
-
-			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
-			pi->param1 = Pworld->gIndex << 16;
+			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA)
-				pi->param2 = k;
-
-			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
-							pi -> param2 = RND(DG_POPONKA_MAX);
-							while(pi -> param2 == uvsPoponkaID)
-								pi -> param2 = RND(DG_POPONKA_MAX);
-						}*/
+				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
+
+		stock_requests.push_back(
+			vangers::core::ShopStockRequest{pt->type, n, pt->type == UVS_ITEM_TYPE::POPONKA}
+		);
 		pt = (uvsTradeItem *)(pt->next);
+	}
+
+	const std::vector<vangers::core::ShopStockEntry> stock_plan = vangers::core::BuildShopStockPlan(
+		stock_requests, Pworld->gIndex, DG_POPONKA_MAX, uvsPoponkaID
+	);
+	for (const vangers::core::ShopStockEntry &entry : stock_plan) {
+		(pi = new uvsItem(entry.type))->link(Pshop->Pitem);
+		pi->param1 = entry.param1;
+		if (entry.param2 >= 0)
+			pi->param2 = entry.param2;
 	}
 #ifdef ALL_ITEM_IN_SHOP
 	if (1) {
@@ -5774,76 +5928,70 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 	}
 
 #ifdef ALL_ITEM_IN_SHOP
-	int may_tabu = 2;
+	const bool all_items = true;
 #else
-	int may_tabu = 0;
+	const bool all_items = false;
 #endif
 
-	switch (Gamer->Pworld->gIndex) {
-	case 0:
-		may_tabu += GamerResult.nymbos_total + GamerResult.phlegma_total;
-		break;
-	case 1:
-		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
-		break;
-	case 2:
-		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;
-		break;
-	} //  end switch
-
-	int tabu_on = 0;
-	if (!NetworkON && (may_tabu > 1 /*|| GamerResult.luck >= 70*/)) {
-		for (i = TabuTaskID + RND(TabuTaskCount); i < TabuTaskID + TabuTaskCount; i++)
-			if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-				(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = i;
-				tabu_on = 1;
-				break;
+	if (vangers::core::MayOfferTabuTask(
+			Gamer->Pworld->gIndex,
+			GamerResult.nymbos_total,
+			GamerResult.phlegma_total,
+			GamerResult.heroin_total,
+			GamerResult.shrub_total,
+			GamerResult.poponka_total,
+			GamerResult.toxick_total,
+			all_items,
+			NetworkON != 0
+		)) {
+		const int task = vangers::core::FindTabuTask(
+			TabuTaskID, TabuTaskCount, RND(TabuTaskCount), [](int index) {
+				return !TabuTable[index]->status && TabuTable[index]->is_able();
 			}
+		);
+		if (task >= 0) {
+			(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
+			pi->param1 = Pworld->gIndex << 16;
+			pi->param2 = task;
+		}
 
-		if (!tabu_on)
-			for (i = TabuTaskID; i < TabuTaskID + TabuTaskCount; i++)
-				if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-					(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-					pi->param1 = Pworld->gIndex << 16;
-					pi->param2 = i;
-					tabu_on = 1;
+		if (vangers::core::MayOfferPassenger(all_items, TabuTaskGood, PassagerWait != 0)) {
+			PassagerWait = 1;
+			const int passenger_item = vangers::core::PassengerItemForWorld(Pworld->gIndex);
+			if (passenger_item != vangers::core::PassengerItemNone) {
+				const int passenger_type = passenger_item == vangers::core::PassengerItemEleepod
+											   ? UVS_ITEM_TYPE::ELEEPOD
+										   : passenger_item == vangers::core::PassengerItemBeeboorat
+											   ? UVS_ITEM_TYPE::BEEBOORAT
+											   : UVS_ITEM_TYPE::ZEEX;
+				(pi = new uvsItem(passenger_type))->link(Pshop->Pitem);
+				pi->param1 = Pworld->gIndex << 16;
+
+				switch (vangers::core::PassengerTargetKindForWorld(Pworld->gIndex)) {
+				case vangers::core::PassengerTargetKind::FirstSpot:
+					pi->param2 = TabuTaskID | (Pworld->sptT[0]->TabuTaskID << 16);
+					break;
+				case vangers::core::PassengerTargetKind::RandomSpot:
+					pi->param2 =
+						TabuTaskID | (Pworld->sptT[RND(Pworld->sptTmax)]->TabuTaskID << 16);
+					break;
+				case vangers::core::PassengerTargetKind::EscaveOrSpot: {
+					int WorldID = RND(3);
+					const bool second_roll = RND(2) != 0;
+
+					if (vangers::core::PassengerTargetPrefersEscave(WorldID, second_roll))
+						pi->param2 = TabuTaskID | (WorldTable[WorldID]->escT[0]->TabuTaskID << 16);
+					else
+						pi->param2 = TabuTaskID | (WorldTable[WorldID]
+														  ->sptT[RND(WorldTable[WorldID]->sptTmax)]
+														  ->TabuTaskID
+													  << 16);
 					break;
 				}
-
-#ifdef ALL_ITEM_IN_SHOP
-		if (!PassagerWait) {
-#else
-		if (TabuTaskGood > 0 && !PassagerWait) {
-#endif
-			PassagerWait = 1;
-			switch (Pworld->gIndex) {
-			case 0:
-				(pi = new uvsItem(UVS_ITEM_TYPE::ELEEPOD))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = TabuTaskID | (Pworld->sptT[0]->TabuTaskID << 16);
-				break;
-			case 1:
-				(pi = new uvsItem(UVS_ITEM_TYPE::BEEBOORAT))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = TabuTaskID | (Pworld->sptT[RND(Pworld->sptTmax)]->TabuTaskID << 16);
-				break;
-			case 2: {
-				(pi = new uvsItem(UVS_ITEM_TYPE::ZEEX))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-
-				int WorldID = RND(3);
-
-				if (RND(2) && WorldID != 2)
-					pi->param2 = TabuTaskID | (WorldTable[WorldID]->escT[0]->TabuTaskID << 16);
-				else
-					pi->param2 =
-						TabuTaskID |
-						(WorldTable[WorldID]->sptT[RND(WorldTable[WorldID]->sptTmax)]->TabuTaskID
-							<< 16);
-			} break;
-			} //  end switch
+				case vangers::core::PassengerTargetKind::None:
+					break;
+				} //  end switch
+			}
 		} //  end if
 	} //  end if
 }
@@ -5863,9 +6011,9 @@ void uvsSpot::add_goods_to_shop(void) {
 		GamerResult.poponka_buy *= (int)(GamerResult.poponka_buy < 0);
 	}
 
-	while (pt) {
-		int k = 0;
+	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
+	while (pt) {
 		if (NetworkON) {
 			n = uvsQuantity;
 			if (n > 32)
@@ -5880,77 +6028,57 @@ void uvsSpot::add_goods_to_shop(void) {
 				break;
 			}
 		} else {
-			n = 4 + RND(5) + 4;
-
-			if (pt->type == UVS_ITEM_TYPE::POPONKA && !NetworkON)
-				n = DG_POPONKA_MAX - 1;
-		}
-
-		for (i = 0; i < n; i++, k++) {
-			if (k == uvsPoponkaID)
-				k++;
-			if (k == DG_POPONKA_MAX)
-				k = 0;
-
-			(pi = new uvsItem(pt->type))->link(Pshop->Pitem);
-			pi->param1 = Pworld->gIndex << 16;
+			n = vangers::core::StockQuantity(RND(5));
 
 			if (pt->type == UVS_ITEM_TYPE::POPONKA)
-				pi->param2 = k;
-
-			/*			if (pt -> type == UVS_ITEM_TYPE::POPONKA){
-							pi -> param2 = RND(DG_POPONKA_MAX);
-							while(pi -> param2 == uvsPoponkaID)
-								pi -> param2 = RND(DG_POPONKA_MAX);
-						}*/
+				n = vangers::core::PoponkaQuantity(DG_POPONKA_MAX);
 		}
+
+		stock_requests.push_back(
+			vangers::core::ShopStockRequest{pt->type, n, pt->type == UVS_ITEM_TYPE::POPONKA}
+		);
 		pt = (uvsTradeItem *)(pt->next);
 	} //  end while
 
+	const std::vector<vangers::core::ShopStockEntry> stock_plan = vangers::core::BuildShopStockPlan(
+		stock_requests, Pworld->gIndex, DG_POPONKA_MAX, uvsPoponkaID
+	);
+	for (const vangers::core::ShopStockEntry &entry : stock_plan) {
+		(pi = new uvsItem(entry.type))->link(Pshop->Pitem);
+		pi->param1 = entry.param1;
+		if (entry.param2 >= 0)
+			pi->param2 = entry.param2;
+	}
+
 #ifdef ALL_ITEM_IN_SHOP
-	int may_tabu = 2;
+	const bool all_items = true;
 #else
-	int may_tabu = 0;
+	const bool all_items = false;
 #endif
 
-	switch (Gamer->Pworld->gIndex) {
-	case 0:
-		may_tabu += GamerResult.nymbos_total + GamerResult.phlegma_total;
-		break;
-	case 1:
-		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
-		break;
-	case 2:
-		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;
-		break;
-	} //  end switch
-
-	int tabu_on = 0;
-	if (!NetworkON && (may_tabu > 1 /*|| GamerResult.luck >= 70*/)) {
-		for (i = TabuTaskID + RND(TabuTaskCount); i < TabuTaskID + TabuTaskCount; i++)
-			if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-				(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-				pi->param1 = Pworld->gIndex << 16;
-				pi->param2 = i;
-				tabu_on = 1;
-				break;
+	if (vangers::core::MayOfferTabuTask(
+			Gamer->Pworld->gIndex,
+			GamerResult.nymbos_total,
+			GamerResult.phlegma_total,
+			GamerResult.heroin_total,
+			GamerResult.shrub_total,
+			GamerResult.poponka_total,
+			GamerResult.toxick_total,
+			all_items,
+			NetworkON != 0
+		)) {
+		const int task = vangers::core::FindTabuTask(
+			TabuTaskID, TabuTaskCount, RND(TabuTaskCount), [](int index) {
+				return !TabuTable[index]->status && TabuTable[index]->is_able();
 			}
+		);
+		if (task >= 0) {
+			(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
+			pi->param1 = Pworld->gIndex << 16;
+			pi->param2 = task;
+		}
 
-		if (!tabu_on)
-			for (i = TabuTaskID; i < TabuTaskID + TabuTaskCount; i++)
-				if (!TabuTable[i]->status && TabuTable[i]->is_able()) {
-					(pi = new uvsItem(UVS_ITEM_TYPE::TABUTASK))->link(Pshop->Pitem);
-					pi->param1 = Pworld->gIndex << 16;
-					pi->param2 = i;
-					tabu_on = 1;
-					break;
-				}
-
-#ifdef ALL_ITEM_IN_SHOP
-		if (!PassagerWait) {
-#else
-		if (TabuTaskGood > 0 && !PassagerWait) {
-#endif
+		if (vangers::core::MayOfferPassenger(all_items, TabuTaskGood, PassagerWait != 0)) {
 			PassagerWait = 1;
 			switch (Pworld->gIndex) {
 			case 0:
@@ -6001,21 +6129,28 @@ int uvsBunch::game_now(char *Pname, uvsCultGame *&Pg) {
 
 	if (!pg)
 		return 0;
-	// if ( (!pg -> GoodsEndCount || (!pg -> GoodsBegCount) && pg -> total > 6 )) return 0;
-	if ((!pg->GoodsEndCount) || (!pg->GoodsBegCount) || (pg->total > V_RACE_VANGER))
+
+	const bool is_race = pg->GameType == UVS_GAME_TYPE::RACE;
+	bool town_match = false;
+	if (is_race) {
+		const bool town_is_escave = pg->typeTownBeg == UVS_TOWN::ESCAVE;
+		bool escave_matches = false;
+		bool spot_matches = false;
+		if (town_is_escave)
+			escave_matches = !strcmp(((uvsEscave *)(pg->townBeg))->name, Pname);
+		else
+			spot_matches = !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname);
+		town_match =
+			vangers::core::CultTownMatches(true, town_is_escave, escave_matches, spot_matches);
+	}
+
+	if (!vangers::core::CanStartCultGame(
+			true, pg->GoodsEndCount, pg->GoodsBegCount, pg->total, is_race, town_match
+		))
 		return 0;
 
 	Pg = pg;
-	switch (pg->GameType) {
-	case UVS_GAME_TYPE::RACE:
-		if (pg->typeTownBeg == UVS_TOWN::ESCAVE &&
-			!strcmp(((uvsEscave *)(pg->townBeg))->name, Pname))
-			return 1;
-		if (pg->typeTownBeg == UVS_TOWN::SPOT && !strcmp(((uvsSpot *)(pg->townBeg))->name, Pname))
-			return 1;
-		break;
-	}
-	return 0;
+	return 1;
 }
 
 void uvsVanger::Quant(void) {
@@ -6064,17 +6199,37 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
 			if (isBunchReady() && (Pescave->may_go_away(Pmechos, shape))) {
-				if (prepare_killer()) {
-					go_to_GAMER();
-				} else if (Pescave->game_soon() && RND(2)) {
+				const bool killer_ready = prepare_killer();
+				const bool game_soon = killer_ready ? false : Pescave->game_soon();
+				const bool game_soon_roll_nonzero = game_soon ? (RND(2) != 0) : false;
+				const bool wait = game_soon && game_soon_roll_nonzero;
+				const bool game_now = (!killer_ready && !wait) ? Pescave->game_now(pg) : false;
+				const bool go_out_roll_zero =
+					(!killer_ready && !wait && !game_now) ? (RND(2) == 0) : false;
+				const vangers::core::BunchSlaveEscaveAction action =
+					vangers::core::DecideBunchSlaveEscave(
+						killer_ready, game_soon, game_soon_roll_nonzero, game_now, go_out_roll_zero
+					);
+				if (action == vangers::core::BunchSlaveEscaveAction::Wait) {
 					status = UVS_VANGER_STATUS::ESCAVE_WAITING;
 					break;
-				} else if (Pescave->game_now(pg)) {
+				}
+				switch (action) {
+				case vangers::core::BunchSlaveEscaveAction::GoToGamer:
+					go_to_GAMER();
+					break;
+				case vangers::core::BunchSlaveEscaveAction::AddToGame:
 					add_to_game(pg);
-				} else if (!RND(2)) {
+					break;
+				case vangers::core::BunchSlaveEscaveAction::GoFromEscave:
 					Event(UVS_EVENT::GO_FROM_ESCAVE);
-				} else {
+					break;
+				case vangers::core::BunchSlaveEscaveAction::GoCirt:
 					Event(UVS_EVENT::GO_CIRT);
+					break;
+				case vangers::core::BunchSlaveEscaveAction::Wait:
+				case vangers::core::BunchSlaveEscaveAction::None:
+					break;
 				}
 
 				if (status != UVS_VANGER_STATUS::ESCAVE_SLEEPING)
@@ -6087,13 +6242,21 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::SPOT_SLEEPING:
 			if (isBunchReady() && (!Pspot->locked)) {
-				if (Pspot->game_soon() && !RND(3)) {
+				const bool game_soon = Pspot->game_soon();
+				const bool wait_roll_zero = game_soon ? (RND(3) == 0) : false;
+				const bool wait = game_soon && wait_roll_zero;
+				const bool game_now = (!wait) ? Pspot->game_now(pg) : false;
+				const vangers::core::BunchSlaveSpotAction action =
+					vangers::core::DecideBunchSlaveSpot(game_soon, wait_roll_zero, game_now);
+				if (action == vangers::core::BunchSlaveSpotAction::Wait) {
 					status = UVS_VANGER_STATUS::SPOT_WAITING;
 					break;
-				} else if (Pspot->game_now(pg))
+				}
+				if (action == vangers::core::BunchSlaveSpotAction::AddToGame) {
 					add_to_game(pg);
-				else
+				} else if (action == vangers::core::BunchSlaveSpotAction::GoFromSpot) {
 					Event(UVS_EVENT::GO_FROM_SPOT);
+				}
 				if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 					owner->randVRes();
 #ifdef _ROAD_
@@ -6174,21 +6337,48 @@ void uvsVanger::Quant(void) {
 
 		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
 			if (isBunchReady() && (Pescave->may_go_away(Pmechos, shape))) {
-				//					if(Pescave -> may_go_away(Pmechos, shape)){
-				if (Pescave->game_soon()) {
+				const bool thief_shape = shape == UVS_VANGER_SHAPE::THIEF;
+				const bool game_soon = Pescave->game_soon();
+				const bool game_now = game_soon ? false : Pescave->game_now(pg);
+				const bool can_thief = !game_soon && !game_now && !thief_shape;
+				const bool thief_roll_zero = can_thief ? (RND(48) == 0) : false;
+				const bool shop_roll_zero = (can_thief && !thief_roll_zero) ? (RND(5) == 0) : false;
+				const bool go_out_roll_zero =
+					(!game_soon && !game_now && !thief_roll_zero && !shop_roll_zero) ? (RND(2) == 0)
+																					 : false;
+				const vangers::core::CaravanEscaveAction action =
+					vangers::core::DecideCaravanEscave(
+						thief_shape,
+						game_soon,
+						game_now,
+						thief_roll_zero,
+						shop_roll_zero,
+						go_out_roll_zero
+					);
+				if (action == vangers::core::CaravanEscaveAction::Wait) {
 					status = UVS_VANGER_STATUS::ESCAVE_WAITING;
 					break;
-				} else if (Pescave->game_now(pg))
+				}
+				switch (action) {
+				case vangers::core::CaravanEscaveAction::AddToGame:
 					add_to_game(pg);
-				else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(48)) {
-					//						else if (shape !=  UVS_VANGER_SHAPE::THIEF && !RND(2)){
+					break;
+				case vangers::core::CaravanEscaveAction::Thief:
 					Event(UVS_EVENT::THIEF);
-				} else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(5))
+					break;
+				case vangers::core::CaravanEscaveAction::ThiefShop:
 					Event(UVS_EVENT::THIEF_FROM_SHOP);
-				else if (!RND(2))
+					break;
+				case vangers::core::CaravanEscaveAction::GoFromEscave:
 					Event(UVS_EVENT::GO_FROM_ESCAVE);
-				else
+					break;
+				case vangers::core::CaravanEscaveAction::GoNewEscave:
 					Event(UVS_EVENT::GO_NEW_ESCAVE);
+					break;
+				case vangers::core::CaravanEscaveAction::Wait:
+				case vangers::core::CaravanEscaveAction::None:
+					break;
+				}
 				if (status != UVS_VANGER_STATUS::ESCAVE_SLEEPING)
 					owner->randVRes();
 #ifdef _ROAD_
@@ -6199,17 +6389,25 @@ void uvsVanger::Quant(void) {
 			break;
 		case UVS_VANGER_STATUS::SPOT_SLEEPING:
 			if (isBunchReady() && (!Pspot->locked)) {
-				//					if(!Pspot -> locked){
-				if (Pspot->game_soon()) {
+				const bool thief_shape = shape == UVS_VANGER_SHAPE::THIEF;
+				const bool game_soon = Pspot->game_soon();
+				const bool game_now = game_soon ? false : Pspot->game_now(pg);
+				const bool thief_roll_zero =
+					(!game_soon && !game_now && !thief_shape) ? (RND(48) == 0) : false;
+				const vangers::core::CaravanSpotAction action = vangers::core::DecideCaravanSpot(
+					thief_shape, game_soon, game_now, thief_roll_zero
+				);
+				if (action == vangers::core::CaravanSpotAction::Wait) {
 					status = UVS_VANGER_STATUS::SPOT_WAITING;
 					break;
-				} else if (Pspot->game_now(pg))
+				}
+				if (action == vangers::core::CaravanSpotAction::AddToGame) {
 					add_to_game(pg);
-				else if (shape != UVS_VANGER_SHAPE::THIEF && !RND(48)) {
-					//						else if (shape !=  UVS_VANGER_SHAPE::THIEF && !RND(2)){
+				} else if (action == vangers::core::CaravanSpotAction::ThiefFromSpot) {
 					thief_from_spot(Pspot);
-				} else
+				} else if (action == vangers::core::CaravanSpotAction::GoFromSpot) {
 					Event(UVS_EVENT::GO_FROM_SPOT);
+				}
 
 				if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 					owner->randVRes();
@@ -6242,8 +6440,11 @@ void uvsVanger::Quant(void) {
 		break;
 	case UVS_VANGER_SHAPE::TABUTASK:
 		switch (status) {
-		case UVS_VANGER_STATUS::SPOT_SLEEPING:
-			Event(UVS_EVENT::GO_FROM_SPOT);
+		case UVS_VANGER_STATUS::SPOT_SLEEPING: {
+			const vangers::core::TabutaskSleepAction action =
+				vangers::core::DecideTabutaskSleep(true, false);
+			if (action == vangers::core::TabutaskSleepAction::GoFromSpot)
+				Event(UVS_EVENT::GO_FROM_SPOT);
 
 			if (status != UVS_VANGER_STATUS::SPOT_SLEEPING)
 				owner->randVRes();
@@ -6252,8 +6453,11 @@ void uvsVanger::Quant(void) {
 				addVanger(this, Pspot);
 #endif
 			break;
-		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
-			if (!RND(2))
+		}
+		case UVS_VANGER_STATUS::ESCAVE_SLEEPING: {
+			const vangers::core::TabutaskSleepAction action =
+				vangers::core::DecideTabutaskSleep(false, RND(2) == 0);
+			if (action == vangers::core::TabutaskSleepAction::GoFromEscave)
 				Event(UVS_EVENT::GO_FROM_ESCAVE);
 			else
 				Event(UVS_EVENT::GO_NEW_ESCAVE);
@@ -6265,6 +6469,7 @@ void uvsVanger::Quant(void) {
 				addVanger(this, Pescave);
 #endif
 			break;
+		}
 		case UVS_VANGER_STATUS::MOVEMENT:
 		case UVS_VANGER_STATUS::FREE_MOVEMENT:
 			break;
@@ -6351,27 +6556,24 @@ void uvsVanger::Quant(void) {
 			status = UVS_VANGER_STATUS::MOVEMENT;
 			break;
 #endif
-		case UVS_VANGER_STATUS::GO_NEW_ESCAVE:
-			Pworld->GamerVisit++;
+		case UVS_VANGER_STATUS::GO_NEW_ESCAVE: {
+			const vangers::core::WorldVisitPlan visit =
+				vangers::core::PlanWorldVisit(Pworld->GamerVisit, GamerResult.dominance);
+			Pworld->GamerVisit = visit.visit_after;
 
-			if (WorldTable[Pworld->gIndex]->escTmax) {
-				uvsCurrentCycle = WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage;
-				if (Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-					uvsCurrentWorldUnable = 1;
-				else
-					uvsCurrentWorldUnable = 0;
-			} else {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 0;
-			}
+			const bool has_escaves = WorldTable[Pworld->gIndex]->escTmax != 0;
+			const vangers::core::JumpCyclePlan cycle = vangers::core::PlanJumpCycle(
+				has_escaves,
+				has_escaves ? WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage : 0,
+				has_escaves && Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
+			);
+			uvsCurrentCycle = cycle.cycle;
+			uvsCurrentWorldUnable = cycle.world_unable ? 1 : 0;
 
 			ChangeWorld(Pworld->gIndex, 0); // смена мира
-			if (!Pworld->GamerVisit) {
+			if (visit.show_dominance)
 				ShowDominanceMessage(10);
-				GamerResult.dominance += 10;
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
-			}
+			GamerResult.dominance = visit.dominance_after;
 #ifdef STAND_REPORT
 			stand < ConTimer.GetTime();
 			stand < "\nTeleport on the World  " < Pworld->name < "  visit " <= Pworld->GamerVisit <
@@ -6380,6 +6582,7 @@ void uvsVanger::Quant(void) {
 			status = UVS_VANGER_STATUS::SHOPPING;
 			locTimer = 1;
 			break;
+		}
 		case UVS_VANGER_STATUS::MOVE_TO_MECHOS:
 			ChangeVanger();
 			addVanger(this, pos_x, pos_y, 1); // человек
@@ -6407,64 +6610,85 @@ void uvsVanger::Quant(void) {
 
 // znfo event (for bots?)
 void uvsVanger::Event(UvsEventType ev) {
-	switch (ev) {
-	case UVS_EVENT::THIEF:
+	const vangers::core::VangerEventDecision decision = vangers::core::DecideVangerEvent(
+		static_cast<vangers::core::VangerEvent>(ev), shape == UVS_VANGER_SHAPE::GAMER
+	);
+
+	switch (decision.action) {
+	case vangers::core::VangerEventAction::ThiefEscave:
 		thief_from_escave(Pescave);
 		break;
-	case UVS_EVENT::THIEF_FROM_SHOP:
+	case vangers::core::VangerEventAction::ThiefShop:
 		thief_from_shop(Pescave->Pshop);
 		break;
-	case UVS_EVENT::GO_FROM_ESCAVE:
+	case vangers::core::VangerEventAction::GoFromEscave:
 		go_from_escave();
 		break;
-	case UVS_EVENT::GO_FROM_SPOT:
+	case vangers::core::VangerEventAction::GoFromSpot:
 		go_from_spot();
 		break;
-	case UVS_EVENT::GO_CIRT:
+	case vangers::core::VangerEventAction::GoCirt:
 		goCirt();
 		break;
-	case UVS_EVENT::GO_NEW_ESCAVE:
-		if (shape == UVS_VANGER_SHAPE::GAMER)
-			status = UVS_VANGER_STATUS::GO_NEW_ESCAVE;
-		else
-			goNewEscave();
+	case vangers::core::VangerEventAction::GoNewEscave:
+		goNewEscave();
 		break;
-	case UVS_EVENT::SPOT_ARRIVAL:
+	case vangers::core::VangerEventAction::SpotArrival:
 		spotArrival();
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			status = UVS_VANGER_STATUS::SPOT_SLEEPING;
-		} else {
-			status = UVS_VANGER_STATUS::SHOPPING;
-			locTimer = LOC_TIME;
-		}
 		break;
-	case UVS_EVENT::ESCAVE_ARRIVAL:
+	case vangers::core::VangerEventAction::EscaveArrival:
 		homeArrival();
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			status = UVS_VANGER_STATUS::ESCAVE_SLEEPING;
-		} else {
-			status = UVS_VANGER_STATUS::SHOPPING;
-			locTimer = LOC_TIME;
-		}
 		break;
-	case UVS_EVENT::PASSAGE_ARRIVAL:
-		status = UVS_VANGER_STATUS::PASSAGE_GAP;
-		if (shape != UVS_VANGER_SHAPE::GAMER) {
-			shiftOrders();
-		}
-		locTimer = shape == UVS_VANGER_SHAPE::GAMER ? 1 : V_PGAP_TIME;
-		break;
-	case UVS_EVENT::AIM_ARRIVAL:
+	case vangers::core::VangerEventAction::AimArrival:
 		aimHandle();
 		break;
-	case UVS_EVENT::FATALITY:
+	case vangers::core::VangerEventAction::Destroy:
 		destroy();
 		break;
-	case UVS_EVENT::GO_NEW_WORLD:
-		status = UVS_VANGER_STATUS::GO_NEW_WORLD;
-
+	case vangers::core::VangerEventAction::None:
 		break;
-	};
+	}
+
+	switch (decision.status) {
+	case vangers::core::VangerEventStatus::GoNewEscave:
+		status = UVS_VANGER_STATUS::GO_NEW_ESCAVE;
+		break;
+	case vangers::core::VangerEventStatus::SpotSleeping:
+		status = UVS_VANGER_STATUS::SPOT_SLEEPING;
+		break;
+	case vangers::core::VangerEventStatus::Shopping:
+		status = UVS_VANGER_STATUS::SHOPPING;
+		break;
+	case vangers::core::VangerEventStatus::EscaveSleeping:
+		status = UVS_VANGER_STATUS::ESCAVE_SLEEPING;
+		break;
+	case vangers::core::VangerEventStatus::PassageGap:
+		status = UVS_VANGER_STATUS::PASSAGE_GAP;
+		break;
+	case vangers::core::VangerEventStatus::GoNewWorld:
+		status = UVS_VANGER_STATUS::GO_NEW_WORLD;
+		break;
+	case vangers::core::VangerEventStatus::Unchanged:
+		break;
+	}
+
+	if (decision.shift_orders) {
+		shiftOrders();
+	}
+
+	switch (decision.timer) {
+	case vangers::core::VangerEventTimer::Loc:
+		locTimer = LOC_TIME;
+		break;
+	case vangers::core::VangerEventTimer::One:
+		locTimer = 1;
+		break;
+	case vangers::core::VangerEventTimer::PassageGap:
+		locTimer = V_PGAP_TIME;
+		break;
+	case vangers::core::VangerEventTimer::Unchanged:
+		break;
+	}
 }
 
 void uvsVanger::go_from_escave(void) {
@@ -6481,22 +6705,26 @@ void uvsVanger::go_from_escave(void) {
 		for (int i = 0; i < n; i++)
 			pl = pl->next;
 
-		if (shape != UVS_VANGER_SHAPE::THIEF) {
+		if (vangers::core::ExitBuysTradeItem(
+				Pescave->TradeCount > 0, shape == UVS_VANGER_SHAPE::THIEF
+			)) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
-				pi->param2 = RND(DG_POPONKA_MAX);
-				while (pi->param2 == uvsPoponkaID)
-					pi->param2 = RND(DG_POPONKA_MAX);
+				pi->param2 = vangers::core::SelectRandomPoponkaIndex(
+					[](int n) { return static_cast<int>(RND(n)); }, uvsPoponkaID, DG_POPONKA_MAX
+				);
 			}
 			addItem(pi, 1);
 			pi->param1 = Pworld->gIndex << 16;
 		}
 		name = ((uvsTradeItem *)pl)->town_name;
 	}
-	uvsEscave *pe;
+	ps = name != NULL ? (uvsSpot *)SpotTail->seekName(name) : NULL;
+	uvsEscave *pe = name != NULL && ps == NULL ? (uvsEscave *)EscaveTail->seekName(name) : NULL;
 
-	if (name == NULL) {
+	switch (vangers::core::PlanEscaveExit(name != NULL, ps != NULL, pe != NULL)) {
+	case vangers::core::ExitDestination::RandomSpot: {
 		ps = Pworld->getRandSpot();
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
@@ -6504,36 +6732,42 @@ void uvsVanger::go_from_escave(void) {
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
 		Pspot = ps;
-	} else if ((ps = (uvsSpot *)SpotTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Spot: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_SPOT;
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
 		Pspot = ps;
-	} else if ((pe = (uvsEscave *)EscaveTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Escave: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_ESCAVE;
 		ord->target = UVS_TARGET::ESCAVE;
 		ord->Ptarget = (uvsTarget *)pe;
-	} else
+		break;
+	}
+	case vangers::core::ExitDestination::None:
 		ErrH.Abort("uvsVanger::go_from_escave - go nothing");
+	}
 
 	status = UVS_VANGER_STATUS::MOVEMENT;
 }
 
 void uvsVanger::thief_from_escave(uvsEscave *pe) {
-	uvsItem *pi;
+	uvsItem *pi = (uvsItem *)(pe->Pitem);
 
-	if (!strcmp(pe->Pworld->name, "Glorx"))
-		return;
-	if (!(Pmechos->status & UVS_MECHOS_USED::CARAVAN))
-		return;
-
-	pi = (uvsItem *)(pe->Pitem);
-
-	if (!pi || pi->param1)
+	const bool is_glorx = !strcmp(pe->Pworld->name, "Glorx");
+	if (!vangers::core::ThiefSourceEligible(
+			(Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0,
+			pi != NULL,
+			pi != NULL && pi->param1 != 0,
+			is_glorx
+		))
 		return;
 
 	pi->param1 = uvsTreasureThief;
@@ -6552,14 +6786,14 @@ void uvsVanger::thief_from_escave(uvsEscave *pe) {
 }
 
 void uvsVanger::thief_from_spot(uvsSpot *ps) {
-	uvsItem *pi;
+	uvsItem *pi = (uvsItem *)(ps->Pitem);
 
-	if (!(Pmechos->status & UVS_MECHOS_USED::CARAVAN))
-		return;
-
-	pi = (uvsItem *)(ps->Pitem);
-
-	if (!pi || pi->param1)
+	if (!vangers::core::ThiefSourceEligible(
+			(Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0,
+			pi != NULL,
+			pi != NULL && pi->param1 != 0,
+			false
+		))
 		return;
 
 	pi->param1 = uvsTreasureThief;
@@ -6615,13 +6849,15 @@ void uvsVanger::go_from_spot(void) {
 		for (i = 0; i < n; i++)
 			pl = pl->next;
 
-		if (shape != UVS_VANGER_SHAPE::THIEF) {
+		if (vangers::core::ExitBuysTradeItem(
+				Pspot->TradeCount > 0, shape == UVS_VANGER_SHAPE::THIEF
+			)) {
 			pi = new uvsItem(((uvsTradeItem *)pl)->type);
 
 			if (pi->type == UVS_ITEM_TYPE::POPONKA) {
-				pi->param2 = RND(DG_POPONKA_MAX);
-				while (pi->param2 == uvsPoponkaID)
-					pi->param2 = RND(DG_POPONKA_MAX);
+				pi->param2 = vangers::core::SelectRandomPoponkaIndex(
+					[](int n) { return static_cast<int>(RND(n)); }, uvsPoponkaID, DG_POPONKA_MAX
+				);
 			}
 
 			pi->param1 = Pworld->gIndex << 16;
@@ -6629,32 +6865,33 @@ void uvsVanger::go_from_spot(void) {
 		}
 		name = ((uvsTradeItem *)pl)->town_name;
 	}
-	uvsSpot *ps;
-	uvsEscave *pe;
+	uvsSpot *ps = name != NULL ? (uvsSpot *)SpotTail->seekName(name) : NULL;
+	uvsEscave *pe = name != NULL && ps == NULL ? (uvsEscave *)EscaveTail->seekName(name) : NULL;
 
-	if (name == NULL) {
-		pe = Pworld->escT[0];
+	switch (vangers::core::PlanSpotExit(name != NULL, ps != NULL, pe != NULL)) {
+	case vangers::core::ExitDestination::Escave: {
+		if (name == NULL)
+			pe = Pworld->escT[0];
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_ESCAVE;
 		ord->target = UVS_TARGET::ESCAVE;
 		ord->Ptarget = (uvsTarget *)pe;
 		Pescave = pe;
-	} else if ((ps = (uvsSpot *)SpotTail->seekName(name))) {
+		break;
+	}
+	case vangers::core::ExitDestination::Spot: {
 		uvsOrder *ord = orderT; // первый элемент
 		ord->type = UVS_ORDER::MOVING;
 		ord->event = UVS_EVENT::GO_SPOT;
 		ord->target = UVS_TARGET::SPOT;
 		ord->Ptarget = (uvsTarget *)ps;
-	} else if ((pe = (uvsEscave *)EscaveTail->seekName(name))) {
-		uvsOrder *ord = orderT; // первый элемент
-		ord->type = UVS_ORDER::MOVING;
-		ord->event = UVS_EVENT::GO_ESCAVE;
-		ord->target = UVS_TARGET::ESCAVE;
-		ord->Ptarget = (uvsTarget *)pe;
-		Pescave = pe;
-	} else
+		break;
+	}
+	case vangers::core::ExitDestination::None:
+	case vangers::core::ExitDestination::RandomSpot:
 		ErrH.Abort("uvsVanger::go_from_spot - go nothing");
+	}
 	status = UVS_VANGER_STATUS::MOVEMENT;
 }
 
@@ -6682,17 +6919,20 @@ int uvsVanger::buildWay(uvsWorld *fromW, uvsWorld *toW) {
 		toW = toW->pssT[0]->Poutput;
 	}
 
-	unsigned int linkage = ChainMap[toW->gIndex + fromW->gIndex * MAIN_WORLD_MAX], mI;
+	unsigned int linkage = ChainMap[toW->gIndex + fromW->gIndex * MAIN_WORLD_MAX];
 
 	if (fromW == toW)
 		return 0;
 
-	for (; i < 8; i++) {
-		mI = (linkage & (0x0000000F << 4 * i)) >> 4 * i;
-		nextW = getWorld(mI);
+	int world_count = 0;
+	for (listElem *pw = WorldTail; pw; pw = pw->next)
+		++world_count;
 
-		if (!nextW)
-			nextW = toW;
+	int hops[8] = {};
+	const int hop_count =
+		vangers::core::PlanWorldRoute(linkage, fromW->gIndex, toW->gIndex, world_count, i, hops, 8);
+	for (int hop = 0; hop < hop_count; ++hop) {
+		nextW = getWorld(hops[hop]);
 		pp = fromW->getPassage(nextW);
 
 		if (!pp)
@@ -6704,9 +6944,7 @@ int uvsVanger::buildWay(uvsWorld *fromW, uvsWorld *toW) {
 		ord->target = UVS_TARGET::PASSAGE;
 		ord->Ptarget = (uvsTarget *)pp;
 		fromW = nextW;
-
-		if (fromW == toW)
-			break;
+		++i;
 	}
 
 	i++;
@@ -6727,20 +6965,30 @@ void uvsVanger::goCirt(void) {
 	uvsItem *pi;
 	uvsDolly *pdl = owner->cycleTable[owner->currentStage].Pdolly;
 
-	if (!(Pmechos->status & UVS_MECHOS_USED::HARVEST))
+	const bool caught = pdl->status == UVS_DOLLY_STATUS::CATCH;
+	const bool roll_zero = caught ? !RND(10) : false;
+	const vangers::core::CirtChaseOutcome outcome = vangers::core::DecideCirtChase(
+		(Pmechos->status & UVS_MECHOS_USED::HARVEST) != 0,
+		pdl->Pworld->gIndex,
+		caught,
+		uvsKillerNow(),
+		roll_zero
+	);
+	if (outcome == vangers::core::CirtChaseOutcome::Blocked) {
 		return;
-
-	if (pdl->Pworld->gIndex > 3)
-		return;
+	}
 
 	addInventory();
 
-	if (pdl->status == UVS_DOLLY_STATUS::CATCH) {
-		if (!RND(10) && uvsKillerNow() < 2)
-			go_to_GAMER();
-		else
-			return;
-	} else {
+	if (outcome == vangers::core::CirtChaseOutcome::Capture) {
+		go_to_GAMER();
+		return;
+	}
+	if (outcome == vangers::core::CirtChaseOutcome::Retreat) {
+		return;
+	}
+
+	{
 		pi = new uvsItem(UVS_ITEM_TYPE::CIRTAINER);
 		if (!addItem(pi, 0)) {
 			delete pi;
@@ -6786,23 +7034,28 @@ void uvsVanger::goHome(void) {
 }
 
 int uvsVanger::prepare_killer(void) {
-	if (!(Pescave->Pbunch->status & ((int)(UVS_BUNCH_STATUS::KILL_GAMER))))
+	const bool bunch_kill_flag =
+		(Pescave->Pbunch->status & ((int)(UVS_BUNCH_STATUS::KILL_GAMER))) != 0;
+	const bool mech_killer_status = (Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) != 0;
+	const vangers::core::KillerPreparationPlan preparation = vangers::core::PlanKillerPreparation(
+		bunch_kill_flag,
+		uvsKillerNow(),
+		status == UVS_VANGER_STATUS::ESCAVE_SLEEPING,
+		mech_killer_status
+	);
+	if (!preparation.eligible) {
 		return 0;
+	}
 
-	if (uvsKillerNow() >= 2)
-		return 0;
+	Pescave->Pshop->sellMechos(Pmechos, (int)(UVS_MECHOS_USED::KILLER));
+	Pmechos->color = Pescave->Pbunch->biosNindex;
 
-	if (status == UVS_VANGER_STATUS::ESCAVE_SLEEPING) {
-		Pescave->Pshop->sellMechos(Pmechos, (int)(UVS_MECHOS_USED::KILLER));
-		Pmechos->color = Pescave->Pbunch->biosNindex;
-
-		if (Pmechos->status & ((int)UVS_MECHOS_USED::KILLER)) {
-			shape = UVS_VANGER_SHAPE::KILLER;
-			Pescave->Pbunch->status ^= (int)(UVS_BUNCH_STATUS::KILL_GAMER);
-			addInventory();
-			go_to_GAMER();
-			return 1;
-		}
+	if (preparation.activate) {
+		shape = UVS_VANGER_SHAPE::KILLER;
+		Pescave->Pbunch->status ^= (int)(UVS_BUNCH_STATUS::KILL_GAMER);
+		addInventory();
+		go_to_GAMER();
+		return 1;
 	}
 	return 0;
 }
@@ -6817,27 +7070,50 @@ void uvsVanger::prepare_caravan(void) {
 		ps = Pspot->Pshop;
 	}
 
-	if ((Pmechos->status & UVS_MECHOS_USED::CARAVAN) &&
-		(Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE)) {
-		if ((pi = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::ARTIFACT)) != NULL) {
-			((uvsItem *)pi)->delink(ps->Pitem);
-			addItem(pi, 1);
-			shape = UVS_VANGER_SHAPE::CARAVAN;
-		} else if ((pi = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::MECHOS_PART)) != NULL) {
-			((uvsItem *)pi)->delink(ps->Pitem);
-			addItem(pi, 1);
-			shape = UVS_VANGER_SHAPE::CARAVAN;
+	const bool caravan_mech = (Pmechos->status & UVS_MECHOS_USED::CARAVAN) != 0;
+	const bool bunch_unable = Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+
+	uvsItem *artifact = NULL;
+	uvsItem *part = NULL;
+	if (caravan_mech && !bunch_unable) {
+		artifact = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::ARTIFACT);
+		if (!artifact) {
+			part = GetItem_as_type(ps->Pitem, UVS_ITEM_STATUS::MECHOS_PART);
 		}
 	}
+
+	switch (vangers::core::ChooseCaravanCargo(
+		caravan_mech, bunch_unable, artifact != NULL, part != NULL
+	)) {
+	case vangers::core::CaravanCargo::Artifact:
+		pi = artifact;
+		((uvsItem *)pi)->delink(ps->Pitem);
+		addItem(pi, 1);
+		shape = UVS_VANGER_SHAPE::CARAVAN;
+		break;
+	case vangers::core::CaravanCargo::MechosPart:
+		pi = part;
+		((uvsItem *)pi)->delink(ps->Pitem);
+		addItem(pi, 1);
+		shape = UVS_VANGER_SHAPE::CARAVAN;
+		break;
+	case vangers::core::CaravanCargo::None:
+		break;
+	}
+
 	addInventory();
 }
 
 void uvsVanger::goNewEscave(void) {
-	if (shape != UVS_VANGER_SHAPE::THIEF && shape != UVS_VANGER_SHAPE::TABUTASK) {
-		if (!prepare_killer() && !RND(10))
-			prepare_caravan();
-	} else {
+	const vangers::core::NewEscavePlan plan = vangers::core::PlanNewEscave(shape);
+	if (plan.add_inventory) {
 		addInventory();
+	}
+	if (plan.try_killer) {
+		const bool killer = prepare_killer() != 0;
+		if (!killer && plan.try_caravan_on_killer_failure && !RND(10)) {
+			prepare_caravan();
+		}
 	}
 
 	if (shape == UVS_VANGER_SHAPE::KILLER)
@@ -6939,16 +7215,18 @@ int uvsVanger::makeJump(void) {
 
 		uvsPassage *pp = aim->getPassage(Pworld);
 
-		if (pp->locked || aim->locked)
+		if (!vangers::core::CanEnterJumpTarget(pp->locked != 0, aim->locked != 0))
 			return 0;
 		uvsCheckVangerTabuTask(this, uvsVANGER_ARRIVAL);
 
-		if (Pmechos->color < 3 &&
-			WorldTable[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE &&
-			shape != UVS_VANGER_SHAPE::GAMER_SLAVE) {
-			Pmechos->color = 3;
-			if (shape == UVS_VANGER_SHAPE::BUNCH_SLAVE)
-				shape = UVS_VANGER_SHAPE::RANGER;
+		const bool color_world_unable =
+			Pmechos->color < 3 &&
+			WorldTable[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+		const vangers::core::JumpColorDecision jump_color =
+			vangers::core::DecideJumpColor(Pmechos->color, color_world_unable, shape);
+		if (jump_color.reassign) {
+			Pmechos->color = jump_color.color;
+			shape = jump_color.shape;
 		}
 
 		Pworld = aim;
@@ -6977,7 +7255,7 @@ int uvsVanger::makeJump(void) {
 			break;
 		}
 		speed = 3;
-		if (shape != UVS_VANGER_SHAPE::THIEF)
+		if (vangers::core::JumpRollsSpeed(shape == UVS_VANGER_SHAPE::THIEF))
 			speed += RND(V_SPEED_MAX);
 	}
 	return 1;
@@ -7013,10 +7291,16 @@ void uvsVanger::gatherCirt(int x, int y, int &p1, int &p2) {
 	p1 = p2 = 0;
 
 	while (pe) {
-		if (((uvsDolly *)pe)->Pworld->gIndex == CurrentWorld) {
-			p1 |= ((uvsDolly *)pe)->getCirt(x, y);
-			p2 |= 1 << (((uvsDolly *)pe)->gIndex);
-		}
+		const vangers::core::CirtGatherResult gathered = vangers::core::ApplyCirtGather(
+			p1,
+			p2,
+			((uvsDolly *)pe)->getCirt(x, y),
+			((uvsDolly *)pe)->gIndex,
+			CurrentWorld,
+			((uvsDolly *)pe)->Pworld->gIndex
+		);
+		p1 = gathered.flags;
+		p2 = gathered.mask;
 		pe = pe->next;
 	} //  end while
 
@@ -7029,14 +7313,10 @@ void uvsVanger::gatherCirt(int x, int y, int &p1, int &p2) {
 int uvsVanger::sellCirt(void) {
 	int i = 0;
 	int have_full = 0;
-	int tmp_good = 0;
-	int tmp_bad = 0;
 
 	int tmp_total_good = 0;
 	int tmp_total_bad = 0;
 
-	int last_param2;
-	int cool_index = 0;
 	uvsActInt *pa = GGamer;
 
 	uvsItem *pi;
@@ -7046,63 +7326,47 @@ int uvsVanger::sellCirt(void) {
 	GamerResult.cirt_bad = -1;
 	GamerResult.cirt_good = -1;
 
-	while (pi) {
-		tmp_good = 0;
-		tmp_bad = 0;
-		last_param2 = pi->param2;
+	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(pb->cycleN));
+	for (int stage = 0; stage < pb->cycleN; ++stage) {
+		stage_dolly_indices[static_cast<std::size_t>(stage)] = pb->cycleTable[stage].Pdolly->gIndex;
+	}
+	const int current_dolly_index = pb->cycleTable[pb->currentStage].Pdolly->gIndex;
 
+	while (pi) {
 		if (pi->param2) {
 			have_full = 1;
 
-			for (i = 0; i < pb->cycleN; i++) {
-				// if( ((1 << (pb -> cycleTable[i].Pdolly -> gIndex)) & pi -> param2) && ((pi ->
-				// param1 >> (pb -> cycleTable[i].Pdolly -> gIndex*2)) & 3)) {
-				if (((1 << (pb->cycleTable[i].Pdolly->gIndex)) & last_param2)) {
-					if (tmp_good < ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7)) {
-						tmp_good = ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7);
-						cool_index = pb->cycleTable[i].Pdolly->gIndex;
-					}
-					last_param2 ^= (1 << (pb->cycleTable[i].Pdolly->gIndex));
-				}
-			} //  end for j
+			const vangers::core::CirtContainerScore score = vangers::core::ScoreCirtContainer(
+				pi->param1,
+				pi->param2,
+				stage_dolly_indices.data(),
+				pb->cycleN,
+				current_dolly_index,
+				DollyIndex,
+				dgAbortStatus != 0
+			);
 
-			if (last_param2)
-				for (i = 1; i < DollyIndex; i++) {
-					if ((1 << i) & last_param2) {
-						if (tmp_bad < ((pi->param1 >> (i * 3)) & 7))
-							tmp_bad = ((pi->param1 >> (i * 3)) & 7);
-					}
-				}
-
-			if (dgAbortStatus && tmp_good >= tmp_bad && tmp_good > 0) {
-				tmp_good = 0;
-				tmp_bad = 0;
-			}
-
-			if (tmp_good >= tmp_bad && tmp_good > 0) {
-				tmp_good = 0;
-
-				//			if(cool_index == -1) ErrH.Abort("uvsVanger::sellCirt - good cirt not
-				// found but it have");
-
-				if (cool_index == pb->cycleTable[pb->currentStage].Pdolly->gIndex) {
-					tmp_good += 2 * ((pi->param1 >> (cool_index * 3)) & 7);
-				} else {
-					tmp_good += ((pi->param1 >> (cool_index * 3)) & 7);
-				}
-
+			if (score.accepted) {
 				for (i = 0; i < pb->cycleN; i++)
-					if (cool_index == pb->cycleTable[i].Pdolly->gIndex)
+					if (score.cool_index == pb->cycleTable[i].Pdolly->gIndex)
 						break;
 
-				pb->cycleTable[i].cirtQ += (((pi->param1 >> (cool_index * 3)) & 7));
+				if (i < pb->cycleN) {
+					const vangers::core::CirtDelivery delivery = vangers::core::ApplyCirtDelivery(
+						pb->cycleTable[i].cirtQ,
+						pb->cycleTable[i].cirtMAX,
+						pb->cycleTable[i].GamerCirt,
+						score.strength
+					);
+					pb->cycleTable[i].cirtQ = delivery.cirt_q;
 
-				if (pb->cycleTable[i].cirtQ >= pb->cycleTable[i].cirtMAX) {
-					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_CYCLE, i + 1);
+					if (delivery.end_cycle) {
+						uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_CYCLE, i + 1);
+					}
+
+					pb->cycleTable[i].GamerCirt = delivery.gamer_cirt;
 				}
-
-				pb->cycleTable[i].GamerCirt += (((pi->param1 >> (cool_index * 3)) & 7));
-				tmp_total_good += tmp_good;
+				tmp_total_good += score.good;
 
 				uvs_aciChangeOneItem(
 					uvsItemTable[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeFull,
@@ -7124,10 +7388,10 @@ int uvsVanger::sellCirt(void) {
 				pi->param1 = 0;
 				pi->param2 = 0;
 			} else {
-				tmp_total_bad += tmp_bad;
+				tmp_total_bad += score.bad;
 
-				if (tmp_bad > 0)
-					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, tmp_bad);
+				if (score.bad > 0)
+					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, score.bad);
 			}
 		}
 
@@ -7151,16 +7415,11 @@ int uvsVanger::sellCirt(void) {
 }
 
 void uvsVanger::_sellCirt_(void) {
-	int i = 0;
 	int have_full = 0;
-	int tmp_good = 0;
-	int tmp_bad = 0;
 
 	int tmp_total_good = 0;
 	int tmp_total_bad = 0;
 
-	int last_param2;
-	int cool_index = 0;
 	uvsActInt *pa = GGamer;
 
 	uvsItem *pi;
@@ -7174,52 +7433,33 @@ void uvsVanger::_sellCirt_(void) {
 	GamerResult.cirt_bad = -1;
 	GamerResult.cirt_good = -1;
 
-	while (pi) {
-		tmp_good = 0;
-		tmp_bad = 0;
-		last_param2 = pi->param2;
+	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(pb->cycleN));
+	for (int stage = 0; stage < pb->cycleN; ++stage) {
+		stage_dolly_indices[static_cast<std::size_t>(stage)] = pb->cycleTable[stage].Pdolly->gIndex;
+	}
+	const int current_dolly_index = pb->cycleTable[pb->currentStage].Pdolly->gIndex;
 
+	while (pi) {
 		if (pi->param2) {
 			have_full = 1;
 
-			for (i = 0; i < pb->cycleN; i++) {
-				// if( ((1 << (pb -> cycleTable[i].Pdolly -> gIndex)) & pi -> param2) && ((pi ->
-				// param1 >> (pb -> cycleTable[i].Pdolly -> gIndex*2)) & 3)) {
-				if (((1 << (pb->cycleTable[i].Pdolly->gIndex)) & last_param2)) {
-					if (tmp_good < ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7)) {
-						tmp_good = ((pi->param1 >> (pb->cycleTable[i].Pdolly->gIndex * 3)) & 7);
-						cool_index = pb->cycleTable[i].Pdolly->gIndex;
-					}
-					last_param2 ^= (1 << (pb->cycleTable[i].Pdolly->gIndex));
-				}
-			} //  end for j
+			const vangers::core::CirtContainerScore score = vangers::core::ScoreCirtContainer(
+				pi->param1,
+				pi->param2,
+				stage_dolly_indices.data(),
+				pb->cycleN,
+				current_dolly_index,
+				DollyIndex,
+				false
+			);
 
-			if (last_param2)
-				for (i = 1; i < DollyIndex; i++) {
-					if ((1 << i) & last_param2) {
-						if (tmp_bad < ((pi->param1 >> (i * 3)) & 7))
-							tmp_bad = ((pi->param1 >> (i * 3)) & 7);
-					}
-				}
-
-			if (tmp_good >= tmp_bad && tmp_good > 0) {
-				tmp_good = 0;
-
-				//			if(cool_index == -1) ErrH.Abort("uvsVanger::sellCirt - good cirt not
-				// found but it have");
-
-				if (cool_index == pb->cycleTable[pb->currentStage].Pdolly->gIndex) {
-					tmp_good += 2 * ((pi->param1 >> (cool_index * 3)) & 7);
-				} else {
-					tmp_good += ((pi->param1 >> (cool_index * 3)) & 7);
-				}
-
-				tmp_total_good += tmp_good;
+			if (score.accepted) {
+				tmp_total_good += score.good;
 			} else {
-				tmp_total_bad += tmp_bad;
+				tmp_total_bad += score.bad;
 
-				//				if (tmp_bad > 0)
-				//					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, tmp_bad);
+				//				if (score.bad > 0)
+				//					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BAD_CIRT, score.bad);
 			}
 		}
 
@@ -7244,10 +7484,11 @@ int uvsVanger::checkCycle(int stage) {
 
 	uvsBunch *pb = Pworld->escT[0]->Pbunch;
 
-	if (pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-		return 0;
-	else
-		return 1;
+	return vangers::core::DialogCycleExists(
+			   true, pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE
+		   )
+			   ? 1
+			   : 0;
 }
 
 // ec - первый символ имени мира; если ec = 0 то проверять текущий мир как
@@ -7270,32 +7511,20 @@ int isCycleExist(int cycle, char ew) {
 
 		uvsBunch *pb = pw->escT[0]->Pbunch;
 
-		if (pb->cycleTable[cycle].Pdolly->status == UVS_DOLLY_STATUS::UNABLE)
-			return 0;
-		else
-			return 1;
+		return vangers::core::DialogCycleExists(
+				   true, pb->cycleTable[cycle].Pdolly->status == UVS_DOLLY_STATUS::UNABLE
+			   )
+				   ? 1
+				   : 0;
 	}
 }
 
 int getPreviousCycle(int cycle) {
 	uvsBunch *pb = Gamer->Pworld->escT[0]->Pbunch;
 
-	int i = cycle - 1;
-	int _i = 0;
-
-	if (i < 0)
-		i = pb->cycleN - 1;
-
-	while (pb->cycleTable[i].Pdolly->status == UVS_DOLLY_STATUS::UNABLE) {
-		if (--i < 0)
-			i = pb->cycleN - 1;
-
-		_i++;
-		if (_i > pb->cycleN) {
-			return -1;
-		}
-	} //  end while
-	return i;
+	return vangers::core::PreviousAvailableStage(cycle, pb->cycleN, [pb](int stage) {
+		return pb->cycleTable[stage].Pdolly->status == UVS_DOLLY_STATUS::UNABLE;
+	});
 }
 
 // znfo larva aka dolly
@@ -7388,46 +7617,10 @@ void uvsVanger::_checkDolly_(void) {
 }
 
 int uvsDolly::getCirt(int x, int y) {
-	int i;
-	int Range = 32000;
-	int RangeL;
-	int tmp;
-
 	if (status)
 		return 0;
 
-#ifdef STAND_REPORT
-	stand < "dolly  index" <= gIndex < "\n";
-	stand < "dolly  bois" <= biosNindex < "\n\n";
-#endif
-	for (i = 0; i < DOLLY_TAIL_LEN; i++) {
-		RangeL = int(
-			sqrt(double((tail_x[i] - x) * (tail_x[i] - x) + (tail_y[i] - y) * (tail_y[i] - y)))
-		);
-
-		if (RangeL < Range) {
-			Range = RangeL;
-		}
-	}
-
-	if (Range >= V_CIRT_R) //  4096
-		tmp = 0;
-	else if (Range >= V_CIRT_R / 2) // 2048
-		tmp = 1;
-	else if (Range >= V_CIRT_R / 4) //  1024
-		tmp = 2;
-	else if (Range >= V_CIRT_R / 6) // 700
-		tmp = 3;
-	else if (Range >= V_CIRT_R / 8) //  512
-		tmp = 4;
-	else if (Range >= V_CIRT_R / 16) // 256
-		tmp = 5;
-	else if (Range >= V_CIRT_R / 40) // 100
-		tmp = 6;
-	else
-		tmp = 7;
-
-	return (tmp << (gIndex * 3));
+	return vangers::core::DollyCirtStrength(tail_x, tail_y, DOLLY_TAIL_LEN, x, y, gIndex);
 }
 
 int uvsVanger::emptyContainer(uvsEscave *pe) {
@@ -7453,16 +7646,19 @@ int uvsVanger::emptyContainer(uvsEscave *pe) {
 }
 
 int uvsBunch::addCirt(uvsItem *pi) {
-	int i = 0;
-	int tmp = 0;
-
-	for (i = 0; i < cycleN; i++) {
-		if ((1 << cycleTable[i].Pdolly->gIndex) & pi->param2) {
-			tmp += ((pi->param1 >> (cycleTable[i].Pdolly->gIndex * 3)) & 7);
-			cycleTable[i].cirtQ += ((pi->param1 >> (cycleTable[i].Pdolly->gIndex * 3)) & 7);
-		}
-	} //  end for j
-	return tmp;
+	std::vector<int> cirt_q(static_cast<std::size_t>(cycleN));
+	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(cycleN));
+	for (int i = 0; i < cycleN; ++i) {
+		cirt_q[static_cast<std::size_t>(i)] = cycleTable[i].cirtQ;
+		stage_dolly_indices[static_cast<std::size_t>(i)] = cycleTable[i].Pdolly->gIndex;
+	}
+	const int total = vangers::core::AddCirtToStages(
+		pi->param1, pi->param2, stage_dolly_indices.data(), cycleN, cirt_q.data()
+	);
+	for (int i = 0; i < cycleN; ++i) {
+		cycleTable[i].cirtQ = cirt_q[static_cast<std::size_t>(i)];
+	}
+	return total;
 }
 
 void uvsActInt::delink(uvsActInt *&pe) {
@@ -7585,6 +7781,8 @@ void uvsVanger::homeArrival() {
 
 	Pspot = NULL;
 
+	const vangers::core::HomeArrivalPlan home = vangers::core::PlanHomeArrival(shape);
+
 	switch (shape) {
 	case UVS_VANGER_SHAPE::TABUTASK:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7593,8 +7791,10 @@ void uvsVanger::homeArrival() {
 			stand < " race finish tabutask\n";
 		}
 #endif
-		Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
+		if (home.list_update == vangers::core::HomeListUpdate::Always)
+			Pescave->Pshop->updateList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 		break;
 	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7605,14 +7805,13 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
-
-		if (!emptyContainer(Pescave))
-			changeRating(V_CIRTDELIVERY_SCORE);
-		else
-			changeRating(V_LOCTRIP_SCORE);
-		if (RND(2))
+		if (home.rating_bonus) {
+			changeRating(vangers::core::HomeArrivalBonus(shape, !emptyContainer(Pescave)));
+		}
+		if (vangers::core::HomeArrivalUpdatesList(shape, RND(2) != 0))
 			Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 		break;
 	case UVS_VANGER_SHAPE::CARAVAN:
 		tmp = Pescave->bring_game_GOODS(Pitem);
@@ -7623,11 +7822,9 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
+		changeRating(vangers::core::HomeArrivalBonus(shape, !emptyContainer(Pescave)));
 
-		if (!emptyContainer(Pescave))
-			changeRating(V_LONGTRIP_SCORE);
-
-		if (!RND(3)) {
+		if (home.sell_move_roll && vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 			sell_move_Item(Pescave->Pshop, 0);
 		}
 		break;
@@ -7640,20 +7837,30 @@ void uvsVanger::homeArrival() {
 #endif
 		// changeRating( Pescave -> bring_GOODS(Pitem) );
 		changeRating(tmp);
+		changeRating(vangers::core::HomeArrivalBonus(shape, !emptyContainer(Pescave)));
+		if (home.list_update == vangers::core::HomeListUpdate::Always)
+			Pescave->Pshop->updateList(Pitem);
+		if (home.free_items)
+			FreeList(Pitem);
 
-		if (!emptyContainer(Pescave))
-			changeRating(V_LONGTRIP_SCORE);
-		Pescave->Pshop->updateList(Pitem);
-		FreeList(Pitem);
-
-		if (!RND(2)) {
-			// становиться рабом
-			shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-			owner = Pworld->escT[0]->Pbunch;
-			if (Pmechos)
-				Pmechos->color = Pworld->escT[0]->Pbunch->biosNindex;
-		} else if (!RND(2))
-			Event(UVS_EVENT::FATALITY);
+		if (home.ranger_outcome) {
+			const bool first_zero = RND(2) == 0;
+			const bool second_zero = first_zero ? false : RND(2) == 0;
+			switch (vangers::core::RangerHomeOutcomeForRolls(first_zero, second_zero)) {
+			case vangers::core::RangerHomeOutcome::BunchSlave:
+				// становиться рабом
+				shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
+				owner = Pworld->escT[0]->Pbunch;
+				if (Pmechos)
+					Pmechos->color = Pworld->escT[0]->Pbunch->biosNindex;
+				break;
+			case vangers::core::RangerHomeOutcome::Fatality:
+				Event(UVS_EVENT::FATALITY);
+				break;
+			case vangers::core::RangerHomeOutcome::None:
+				break;
+			}
+		}
 		break;
 	case UVS_VANGER_SHAPE::THIEF:
 		if (!Pescave->arrest(this)) {
@@ -7665,11 +7872,10 @@ void uvsVanger::homeArrival() {
 #endif
 			// changeRating( Pescave -> bring_GOODS(Pitem) );
 			changeRating(tmp);
+			changeRating(vangers::core::HomeArrivalBonus(shape, !emptyContainer(Pescave)));
 
-			if (!emptyContainer(Pescave))
-				changeRating(V_LONGTRIP_SCORE);
-
-			if (!RND(3)) {
+			if (home.sell_treasure_roll &&
+				vangers::core::HomeArrivalSellsItem(shape, RND(3) == 0)) {
 				sell_treasure_Item(Pescave->Pshop);
 			}
 		}
@@ -7680,10 +7886,8 @@ void uvsVanger::homeArrival() {
 		locTimer = LOC_TIME;
 
 		if (!Pescave->GamerVisit) {
-			GamerResult.dominance += 2;
+			GamerResult.dominance = vangers::core::VisitDominance(GamerResult.dominance);
 			ShowDominanceMessage(2);
-			if (GamerResult.dominance > 100)
-				GamerResult.dominance = 100;
 		}
 		Pescave->GamerVisit++;
 #endif
@@ -7696,7 +7900,8 @@ void uvsVanger::sell_treasure_Item(uvsShop *ps) {
 		return;
 
 	uvsItem *pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::TREASURE);
-	if (!pi) {
+	if (vangers::core::PlanSellTreasure(false, pi != NULL) ==
+		vangers::core::SellTreasureOutcome::Promote) {
 		shape = UVS_VANGER_SHAPE::RANGER;
 		return;
 	}
@@ -7709,21 +7914,23 @@ void uvsVanger::sell_treasure_Item(uvsShop *ps) {
 }
 
 void uvsVanger::sell_move_Item(uvsShop *ps, int where) {
-	uvsItem *pi = NULL;
 	if (ps->locked)
 		return;
 
-	if (where)
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART);
+	const bool has_mech_part = GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART) != NULL;
+	const bool has_artifact = GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT) != NULL;
+	const vangers::core::SellMoveSource source =
+		vangers::core::ChooseSellMoveSource(where != 0, has_mech_part, has_artifact);
+	if (source == vangers::core::SellMoveSource::None) {
+		shape = UVS_VANGER_SHAPE::RANGER;
+		return;
+	}
 
-	if (!pi)
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT);
-
+	uvsItem *pi = source == vangers::core::SellMoveSource::MechPart
+					  ? GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART)
+					  : GetItem_as_type(Pitem, UVS_ITEM_STATUS::ARTIFACT);
 	if (!pi) {
-		pi = GetItem_as_type(Pitem, UVS_ITEM_STATUS::MECHOS_PART);
-
-		if (!pi)
-			shape = UVS_VANGER_SHAPE::RANGER;
+		shape = UVS_VANGER_SHAPE::RANGER;
 		return;
 	}
 
@@ -7739,25 +7946,23 @@ void uvsVanger::sell_move_Item(uvsShop *ps, int where) {
 }
 
 int uvsEscave::arrest(uvsVanger *pv) {
-	if (!Pitem)
+	uvsItem *escave_item = (uvsItem *)Pitem;
+	uvsItem *matching = escave_item ? GetItem(pv->Pitem, escave_item->type, 0) : NULL;
+	if (!vangers::core::ArrestSucceeds(escave_item != NULL, matching != NULL)) {
 		return 0;
-
-	uvsItem *pi = GetItem(pv->Pitem, ((uvsItem *)Pitem)->type, 0);
-
-	if (!pi)
-		return 0;
+	}
 
 	pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
 	pv->owner = this->Pbunch;
 
-	((uvsItem *)Pitem)->param1 = 0;
+	escave_item->param1 = 0;
 
-	pi = GetItem_as_type(pv->Pitem, UVS_ITEM_STATUS::TREASURE);
+	uvsItem *pi = GetItem_as_type(pv->Pitem, UVS_ITEM_STATUS::TREASURE);
 	while (pi) {
 		listElem *tmp = (listElem *)pv->Pitem;
 		pi->delink(tmp);
 
-		if (pi->type != ((uvsItem *)Pitem)->type)
+		if (vangers::core::ArrestTreasureToShop(pi->type, escave_item->type))
 			((listElem *)pi)->link(Pshop->Pitem);
 
 		pi = GetItem_as_type(pi->next, UVS_ITEM_STATUS::TREASURE);
@@ -7772,41 +7977,35 @@ void uvsVanger::spotArrival() {
 
 	Pescave = NULL;
 
-	switch (shape) {
-	case UVS_VANGER_SHAPE::TABUTASK:
+	const vangers::core::SpotArrivalPlan plan =
+		vangers::core::PlanSpotArrival(shape, Pspot->GamerVisit == 0);
+
+	switch (plan.action) {
+	case vangers::core::SpotArrivalAction::FreeItems:
 		FreeList(Pitem);
 		break;
-	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
+	case vangers::core::SpotArrivalAction::BringGoods:
 		changeRating(Pspot->bring_game_GOODS(Pitem));
-		if (RND(2))
+
+		if (plan.update_list_always || (plan.roll_update_list && RND(2))) {
 			Pspot->Pshop->updateList(Pitem);
-		FreeList(Pitem);
-		break;
-	case UVS_VANGER_SHAPE::CARAVAN:
-
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-
-		if (!RND(10)) {
+		}
+		if (plan.roll_sell_move && !RND(10)) {
 			sell_move_Item(Pspot->Pshop, 1);
 		}
-		break;
-	case UVS_VANGER_SHAPE::RANGER:
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-		Pspot->Pshop->updateList(Pitem);
-		FreeList(Pitem);
-		break;
-	case UVS_VANGER_SHAPE::THIEF:
-		changeRating(Pspot->bring_game_GOODS(Pitem));
-		if (!RND(10)) {
+		if (plan.roll_sell_treasure && !RND(10)) {
 			sell_treasure_Item(Pspot->Pshop);
 		}
+		if (plan.free_items) {
+			FreeList(Pitem);
+		}
 		break;
-	case UVS_VANGER_SHAPE::GAMER:
+	case vangers::core::SpotArrivalAction::Gamer:
 #ifdef _ROAD_
 		status = UVS_VANGER_STATUS::SHOPPING;
 		locTimer = LOC_TIME;
 
-		if (!Pspot->GamerVisit) {
+		if (plan.gamer_first_visit) {
 			GamerResult.dominance += 2;
 			ShowDominanceMessage(2);
 			if (GamerResult.dominance > 100)
@@ -7815,26 +8014,17 @@ void uvsVanger::spotArrival() {
 		Pspot->GamerVisit++;
 #endif
 		break;
+	case vangers::core::SpotArrivalAction::None:
+		break;
 	}
 }
 
 void uvsVanger::changeRating(int val) {
-	rating += val;
-
-	if (uvsMechosTable[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA) {
-		rating = 0;
-		shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-		return;
-	}
-
-	if (shape == UVS_VANGER_SHAPE::THIEF || shape == UVS_VANGER_SHAPE::CARAVAN)
-		return;
-
-	if (rating >= V_RANGER_MAX) {
-		rating -= V_RANGER_MAX;
-		shape = UVS_VANGER_SHAPE::RANGER;
-		//		Pmechos -> color = 3;
-	}
+	const bool is_raffa = uvsMechosTable[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA;
+	const vangers::core::RatingResult result =
+		vangers::core::AdvanceRating(rating, val, is_raffa, shape);
+	rating = result.rating;
+	shape = result.shape;
 }
 
 void uvsVanger::update(int x, int y) {
@@ -7843,7 +8033,7 @@ void uvsVanger::update(int x, int y) {
 }
 
 void uvsVanger::shiftOrders(void) {
-	if (shape == UVS_VANGER_SHAPE::GAMER || NetworkON)
+	if (!vangers::core::CanShiftVangerOrders(shape == UVS_VANGER_SHAPE::GAMER, NetworkON != 0))
 		return;
 
 	uvsOrder *ord = orderT;
@@ -7887,37 +8077,21 @@ void uvsVanger::emuQuant(void) {
 		return;
 #endif
 
-	switch (shape) {
-	case UVS_VANGER_SHAPE::TABUTASK:
-	case UVS_VANGER_SHAPE::BUNCH_SLAVE:
-	case UVS_VANGER_SHAPE::RANGER:
-	case UVS_VANGER_SHAPE::THIEF:
-	case UVS_VANGER_SHAPE::CARAVAN:
-	case UVS_VANGER_SHAPE::KILLER:
-		switch (status) {
-		case UVS_VANGER_STATUS::ESCAVE_SLEEPING:
-			break;
-		case UVS_VANGER_STATUS::SPOT_SLEEPING:
-			break;
-		case UVS_VANGER_STATUS::MOVEMENT:
-		case UVS_VANGER_STATUS::FREE_MOVEMENT:
-		case UVS_VANGER_STATUS::RACE:
-		case UVS_VANGER_STATUS::RACE_HUNTER:
-		case UVS_VANGER_STATUS::GATHERING:
-		case UVS_VANGER_STATUS::WAIT_GAMER:
+	const bool emu_shape = shape == UVS_VANGER_SHAPE::TABUTASK ||
+						   shape == UVS_VANGER_SHAPE::BUNCH_SLAVE ||
+						   shape == UVS_VANGER_SHAPE::RANGER || shape == UVS_VANGER_SHAPE::THIEF ||
+						   shape == UVS_VANGER_SHAPE::CARAVAN || shape == UVS_VANGER_SHAPE::KILLER;
+	const bool active_status =
+		status == UVS_VANGER_STATUS::MOVEMENT || status == UVS_VANGER_STATUS::FREE_MOVEMENT ||
+		status == UVS_VANGER_STATUS::RACE || status == UVS_VANGER_STATUS::RACE_HUNTER ||
+		status == UVS_VANGER_STATUS::GATHERING || status == UVS_VANGER_STATUS::WAIT_GAMER;
+	const bool free_movement = status == UVS_VANGER_STATUS::FREE_MOVEMENT;
+	const bool roll_nonzero = free_movement ? (RND(3) != 0) : false;
 
-			//					if (UVS_VANGER_STATUS::FREE_MOVEMENT == status ) break;
-			if (UVS_VANGER_STATUS::FREE_MOVEMENT == status && RND(3))
-				break;
-
-			emuStep();
-			emuCheck();
-			break;
-		}
-		break;
-	case UVS_VANGER_SHAPE::GAMER:
-	case UVS_VANGER_SHAPE::GAMER_SLAVE:
-		break;
+	if (vangers::core::PlanEmuQuant(emu_shape, active_status, free_movement, roll_nonzero) ==
+		vangers::core::EmuQuantAction::Step) {
+		emuStep();
+		emuCheck();
 	}
 }
 
@@ -7925,17 +8099,12 @@ void uvsVanger::KillStatic(void) {
 	if (shape == UVS_VANGER_SHAPE::GAMER_SLAVE)
 		return;
 
-	if (uvsMechosTable[Pmechos->type]->gamer_kill < 5) {
-		GamerResult.dominance += 5 - uvsMechosTable[Pmechos->type]->gamer_kill;
-		ShowDominanceMessage(5 - uvsMechosTable[Pmechos->type]->gamer_kill);
-	} else {
-		GamerResult.dominance++;
-		ShowDominanceMessage(1);
-	}
-
-	if (GamerResult.dominance > 100)
-		GamerResult.dominance = 100;
-	uvsMechosTable[Pmechos->type]->gamer_kill++;
+	const vangers::core::KillStaticResult result = vangers::core::ApplyKillStatic(
+		GamerResult.dominance, uvsMechosTable[Pmechos->type]->gamer_kill
+	);
+	GamerResult.dominance = result.dominance;
+	ShowDominanceMessage(result.delta);
+	uvsMechosTable[Pmechos->type]->gamer_kill = result.gamer_kill;
 }
 
 void uvsVanger::destroy(int how) {
@@ -7950,25 +8119,24 @@ void uvsVanger::destroy(int how) {
 
 	type = UVS_OBJECT::VANGER; // common uvsElement type
 
-	if (how)
+	if (vangers::core::DestroyCountsAsKill(how))
 		uvsCheckVangerTabuTask(this, uvsVANGER_KILLED);
 	else
 		uvsCheckVangerTabuTask(this, uvsVANGER_FAILED);
 
-	rating = 1;									 // minimal
+	const vangers::core::VangerRespawnPlan respawn =
+		vangers::core::PlanVangerRespawn(BIOS_MAX, V_SPEED_MAX);
+	rating = respawn.rating;
 	status = UVS_VANGER_STATUS::ESCAVE_SLEEPING; // состояние движения
 	shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;		 // принадлежность "души"
 
-	Pworld = WorldTable[RND(3)];
-
-	if (Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE) {
-		for (i = 0; i < 3; i++) {
-			if (WorldTable[i]->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) {
-				Pworld = WorldTable[i];
-				break;
-			} //  end if
-		} //  end for
-	} //  end if
+	const int respawn_roll = RND(3);
+	Pworld = WorldTable[vangers::core::ChooseRespawnWorld(
+		respawn_roll,
+		WorldTable[0]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		WorldTable[1]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		WorldTable[2]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
+	)];
 
 	Pescave = Pworld->escT[0];
 	Pmechos->color = Pescave->Pbunch->biosNindex;
@@ -7983,14 +8151,14 @@ void uvsVanger::destroy(int how) {
 	pos_x = Pescave->pos_x;
 	pos_y = Pescave->pos_y;
 
-	biosNindex = RND(BIOS_MAX); // bios случайный
+	biosNindex = RND(respawn.bios_max); // bios случайный
 	// orderT = new uvsOrder[ORDER_V_MAX];
 	for (i = 0; i < ORDER_V_MAX; i++) {
 		orderT[i].type = UVS_ORDER::NONE;
 		orderT[i].target = UVS_TARGET::NONE;
 		orderT[i].Ptarget = NULL;
 	}
-	speed = 3 + RND(V_SPEED_MAX);
+	speed = respawn.speed_base + RND(respawn.speed_range);
 	locTimer = 0;
 
 	// eunlink(ETail);
@@ -8003,22 +8171,21 @@ void uvsVanger::emuStep(void) {
 	if (!speed)
 		ErrH.Abort("emuStep dont have speed");
 
-	if (ord->Ptarget->pos_y > pos_y) {
-		pos_y += speed + RND(2);
-		pos_x += RND(5) - 2;
-	} else if (ord->Ptarget->pos_y < pos_y) {
-		pos_y -= speed + RND(2);
-		pos_x += RND(5) - 2;
-	} else if (ord->Ptarget->pos_x > pos_x)
-		pos_x++;
-	else if (ord->Ptarget->pos_x < pos_x)
-		pos_x--;
+	const vangers::core::EmuPosition position = vangers::core::AdvanceEmuStep(
+		pos_x, pos_y, ord->Ptarget->pos_x, ord->Ptarget->pos_y, speed, [](int n) { return RND(n); }
+	);
+	pos_x = position.x;
+	pos_y = position.y;
 }
 
 void uvsVanger::go_to_GAMER(void) {
 	shape = UVS_VANGER_SHAPE::KILLER;
 
-	if (Pworld == Gamer->Pworld) {
+	uvsWorld *toW = Gamer->Pworld;
+	const vangers::core::KillerApproach approach =
+		vangers::core::DecideKillerApproach(Pworld == toW, toW->gIndex < MAIN_WORLD_MAX);
+
+	if (approach == vangers::core::KillerApproach::SameWorld) {
 		uvsOrder *ord;
 		ord = orderT;
 		ord->type = UVS_ORDER::MOVING;
@@ -8026,32 +8193,46 @@ void uvsVanger::go_to_GAMER(void) {
 		ord->target = UVS_TARGET::VANGER;
 		ord->Ptarget = (uvsTarget *)(Gamer);
 		status = UVS_VANGER_STATUS::MOVEMENT;
-	} else {
+	} else if (approach == vangers::core::KillerApproach::Route) {
 		uvsWorld *fromW = Pworld;
-		uvsWorld *toW = Gamer->Pworld;
 		int offset;
 		uvsOrder *ord;
 
-		if (toW->gIndex < MAIN_WORLD_MAX) {
-			offset = buildWay(fromW, toW);
+		offset = buildWay(fromW, toW);
 
-			ord = orderT + offset;
-			ord->type = UVS_ORDER::MOVING;
-			ord->event = UVS_EVENT::GO_KILL;
-			ord->target = UVS_TARGET::VANGER;
-			ord->Ptarget = (uvsTarget *)(Gamer);
-			status = UVS_VANGER_STATUS::MOVEMENT;
-		} else {
-			ord = orderT;
-			ord->type = UVS_ORDER::MOVING;
-			ord->event = UVS_EVENT::GO_KILL;
-			ord->target = UVS_TARGET::VANGER;
-			ord->Ptarget = (uvsTarget *)(Gamer);
-			status = UVS_VANGER_STATUS::WAIT_GAMER;
-		}
-		// if ( !toW -> escT[0] )
-		//	ErrH.Abort("");
+		ord = orderT + offset;
+		ord->type = UVS_ORDER::MOVING;
+		ord->event = UVS_EVENT::GO_KILL;
+		ord->target = UVS_TARGET::VANGER;
+		ord->Ptarget = (uvsTarget *)(Gamer);
+		status = UVS_VANGER_STATUS::MOVEMENT;
+	} else {
+		uvsOrder *ord = orderT;
+		ord->type = UVS_ORDER::MOVING;
+		ord->event = UVS_EVENT::GO_KILL;
+		ord->target = UVS_TARGET::VANGER;
+		ord->Ptarget = (uvsTarget *)(Gamer);
+		status = UVS_VANGER_STATUS::WAIT_GAMER;
 	}
+}
+
+static vangers::core::EmuOrderEvent MapEmuEvent(int event) {
+	using vangers::core::EmuOrderEvent;
+	switch (event) {
+	case UVS_EVENT::GO_SPOT:
+		return EmuOrderEvent::GoSpot;
+	case UVS_EVENT::GO_ESCAVE:
+		return EmuOrderEvent::GoEscave;
+	case UVS_EVENT::GO_PASSAGE:
+		return EmuOrderEvent::GoPassage;
+	case UVS_EVENT::GO_CORN:
+		return EmuOrderEvent::GoCorn;
+	case UVS_EVENT::GO_KILL:
+		return EmuOrderEvent::GoKill;
+	case UVS_EVENT::GO_CIRT:
+		return EmuOrderEvent::GoCirt;
+	}
+	return EmuOrderEvent::Other;
 }
 
 void uvsVanger::emuCheck(void) {
@@ -8061,38 +8242,42 @@ void uvsVanger::emuCheck(void) {
 		go_to_GAMER();
 	}
 
-	if (abs(ord->Ptarget->pos_y - pos_y) <= V_SPEED_MAX) {
-		pos_y = ord->Ptarget->pos_y;
+	const vangers::core::EmuArrival arrival = vangers::core::CheckEmuArrival(
+		pos_x,
+		pos_y,
+		ord->Ptarget->pos_x,
+		ord->Ptarget->pos_y,
+		MapEmuEvent(ord->event),
+		V_SPEED_MAX,
+		V_CIRT_R
+	);
+	pos_x = arrival.x;
+	pos_y = arrival.y;
 
-		if ((ord->event == UVS_EVENT::GO_CIRT) &&
-			(abs(ord->Ptarget->pos_x - pos_x) <= V_CIRT_R / 2)) {
-			Event(UVS_EVENT::AIM_ARRIVAL);
-		} else if (abs(ord->Ptarget->pos_x - pos_x) <= V_SPEED_MAX) {
-			pos_x = ord->Ptarget->pos_x;
-			pos_y = ord->Ptarget->pos_y;
-			switch (ord->event) {
-			case UVS_EVENT::GO_SPOT:
-				Pspot = (uvsSpot *)(orderT->Ptarget);
-				Event(UVS_EVENT::SPOT_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_ESCAVE:
-				Pescave = (uvsEscave *)(orderT->Ptarget);
-				Event(UVS_EVENT::ESCAVE_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_PASSAGE:
-				// Ppassage = (uvsPassage*)( orderT -> Ptarget);
-				Event(UVS_EVENT::PASSAGE_ARRIVAL);
-				break;
-			case UVS_EVENT::GO_CORN:
-				break;
-			case UVS_EVENT::GO_KILL:
-				break;
-			default:
-				ErrH.Abort("emuCheck arrival to never.");
-				break;
-			} //  end switch
-		} //  end if
-	} //  end if
+	switch (arrival.kind) {
+	case vangers::core::EmuArrivalKind::None:
+		break;
+	case vangers::core::EmuArrivalKind::CirtAim:
+		Event(UVS_EVENT::AIM_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Spot:
+		Pspot = (uvsSpot *)(orderT->Ptarget);
+		Event(UVS_EVENT::SPOT_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Escave:
+		Pescave = (uvsEscave *)(orderT->Ptarget);
+		Event(UVS_EVENT::ESCAVE_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Passage:
+		Event(UVS_EVENT::PASSAGE_ARRIVAL);
+		break;
+	case vangers::core::EmuArrivalKind::Corn:
+	case vangers::core::EmuArrivalKind::Kill:
+		break;
+	case vangers::core::EmuArrivalKind::Invalid:
+		ErrH.Abort("emuCheck arrival to never.");
+		break;
+	}
 }
 
 int lastMechos;
@@ -8101,18 +8286,24 @@ char *aci_curLocationName = "";
 #endif
 
 void uvsVanger::start_race(void) {
-	if (Pworld->escTmax) {
-		uvsBunch *pb = Pworld->escT[0]->Pbunch;
-		uvsCultGame *pg = pb->cycleTable[pb->currentStage].Pgame;
+	if (!Pworld->escTmax)
+		return;
 
-		if (pg) {
-			if (pg->GameType == UVS_GAME_TYPE::RACE && !pg->start) {
-				if (!GamerResult.get_weezyk && pg->GoodsTypeBeg == UVS_ITEM_TYPE::WEEZYK)
-					pg->GoodsBegCount = 1;
-				pg->start = 1;
-			}
-		} //  end if pg
-	} //  end if Pworld
+	uvsBunch *pb = Pworld->escT[0]->Pbunch;
+	uvsCultGame *pg = pb->cycleTable[pb->currentStage].Pgame;
+	if (!pg)
+		return;
+
+	const vangers::core::StartRacePlan plan = vangers::core::PlanStartRace(
+		pg->GameType == UVS_GAME_TYPE::RACE,
+		pg->start != 0,
+		GamerResult.get_weezyk != 0,
+		pg->GoodsTypeBeg == UVS_ITEM_TYPE::WEEZYK
+	);
+	if (plan.set_goods_one)
+		pg->GoodsBegCount = 1;
+	if (plan.set_start)
+		pg->start = 1;
 }
 
 void uvsVanger::prepare_diagen_statistic(void) {
@@ -8151,35 +8342,22 @@ void uvsVanger::prepare_diagen_statistic(void) {
 	GamerResult.unik_poponka = uvsPoponkaIDON(Pitem);
 
 	if (NetworkON && my_server_data.GameType == MECHOSOMA) {
-		if (GamerResult.nymbos > nymbos)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.nymbos - nymbos;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.nymbos - nymbos;
-
-		if (GamerResult.phlegma > phlegma)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.phlegma - phlegma;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.phlegma - phlegma;
-
-		if (GamerResult.heroin > heroin)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.heroin - heroin;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.heroin - heroin;
-
-		if (GamerResult.shrub > shrub)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.shrub - shrub;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.shrub - shrub;
-
-		if (GamerResult.poponka > poponka)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.poponka - poponka;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.poponka - poponka;
-
-		if (GamerResult.toxick > toxick)
-			my_player_body.MechosomaStat.SneakCount += GamerResult.toxick - toxick;
-		else
-			my_player_body.MechosomaStat.LostCount -= GamerResult.toxick - toxick;
+		const auto apply_sneak = [](int current, int previous) {
+			const vangers::core::SneakLoss result = vangers::core::ApplySneakLoss(
+				my_player_body.MechosomaStat.SneakCount,
+				my_player_body.MechosomaStat.LostCount,
+				current,
+				previous
+			);
+			my_player_body.MechosomaStat.SneakCount = result.sneak;
+			my_player_body.MechosomaStat.LostCount = result.lost;
+		};
+		apply_sneak(GamerResult.nymbos, nymbos);
+		apply_sneak(GamerResult.phlegma, phlegma);
+		apply_sneak(GamerResult.heroin, heroin);
+		apply_sneak(GamerResult.shrub, shrub);
+		apply_sneak(GamerResult.poponka, poponka);
+		apply_sneak(GamerResult.toxick, toxick);
 
 		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
 		send_player_body(my_player_body);
@@ -8244,10 +8422,9 @@ void uvsVanger::prepare_shop(int how) {
 	} else
 		aci_curLocationName = Pspot->name;
 
-	if (strcmp(uvsLastEscaveName, aci_curLocationName))
-		uvsGoodsON = 1;
-	else
-		uvsGoodsON = 0;
+	uvsGoodsON =
+		vangers::core::ShouldRefreshShopGoods(!strcmp(uvsLastEscaveName, aci_curLocationName)) ? 1
+																							   : 0;
 
 	uvsLastEscaveName = aci_curLocationName;
 
@@ -8273,23 +8450,22 @@ void uvsVanger::prepare_shop(int how) {
 		uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pescave->Pitem)->type, 0);
 
 		if (pi && (Pescave->Pbunch->status != UVS_BUNCH_STATUS::UNABLE)) {
-			if (((uvsItem *)Pescave->Pitem)->param1 != uvsTreasureInGamer) {
+			if (vangers::core::TreasureDeliveryRewarded(((uvsItem *)Pescave->Pitem)->param1)) {
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
 					Pescave->Pshop->Price[((uvsItem *)Pescave->Pitem)->type + MAX_ITEM_TYPE]
 				);
 
 				ShowDominanceMessage(5);
-				GamerResult.dominance += 5;
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				GamerResult.dominance =
+					vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
 			}
 
 			uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
 			pi->delink(Pitem);
 			delete pi;
 
-			((uvsItem *)Pescave->Pitem)->param1 = 0;
+			((uvsItem *)Pescave->Pitem)->param1 = vangers::core::TreasureNone;
 		}
 //			GamerResult.beeb = aciCurCredits;
 #endif
@@ -8309,25 +8485,28 @@ void uvsVanger::prepare_shop(int how) {
 
 			uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pspot->Pitem)->type, 0);
 
-			if ((Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) && pi &&
-				(pi->type != UVS_ITEM_TYPE::NOBOOL) && (pi->type != UVS_ITEM_TYPE::PIPKA)) {
-				if (((uvsItem *)Pspot->Pitem)->param1 != uvsTreasureInGamer) {
+			if ((Pworld->escT[0]->Pbunch->status != UVS_BUNCH_STATUS::UNABLE) &&
+				vangers::core::SpotTreasureDeliverable(
+					pi != nullptr,
+					pi != nullptr && pi->type == UVS_ITEM_TYPE::NOBOOL,
+					pi != nullptr && pi->type == UVS_ITEM_TYPE::PIPKA
+				)) {
+				if (vangers::core::TreasureDeliveryRewarded(((uvsItem *)Pspot->Pitem)->param1)) {
 					aciUpdateCurCredits(
 						aciGetCurCredits() +
 						Pspot->Pshop->Price[((uvsItem *)Pspot->Pitem)->type + MAX_ITEM_TYPE]
 					);
 
 					ShowDominanceMessage(5);
-					GamerResult.dominance += 5;
-					if (GamerResult.dominance > 100)
-						GamerResult.dominance = 100;
+					GamerResult.dominance =
+						vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
 				}
 
 				uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
 				pi->delink(Pitem);
 				delete pi;
 
-				((uvsItem *)Pspot->Pitem)->param1 = 0;
+				((uvsItem *)Pspot->Pitem)->param1 = vangers::core::TreasureNone;
 			}
 		}
 		prepare_list_for_ActInt(GGamer, GGamerMechos, Pspot->Pshop, 0);
@@ -8472,18 +8651,17 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "Podish") == 0) {
-		if (GamerResult.nymbos_buy - count > uvsQuantity)
-			GamerResult.nymbos_buy = uvsQuantity;
-		else
-			GamerResult.nymbos_buy -= count;
+		GamerResult.nymbos_buy =
+			vangers::core::ClampBuyCounter(GamerResult.nymbos_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::NYMBOS) {
 				GamerResult.nymbos_total += count;
-				if (GamerResult.nymbos_total >= GamerResult.nymbos_bonus * 20)
-					GamerResult.nymbos_bonus++;
+				GamerResult.nymbos_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.nymbos_total, GamerResult.nymbos_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8500,18 +8678,17 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "Incubator") == 0) {
-		if (GamerResult.phlegma_buy - count > uvsQuantity)
-			GamerResult.phlegma_buy = uvsQuantity;
-		else
-			GamerResult.phlegma_buy -= count;
+		GamerResult.phlegma_buy =
+			vangers::core::ClampBuyCounter(GamerResult.phlegma_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::PHLEGMA) {
 				GamerResult.phlegma_total += count;
-				if (GamerResult.phlegma_total >= GamerResult.phlegma_bonus * 20)
-					GamerResult.phlegma_bonus++;
+				GamerResult.phlegma_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.phlegma_total, GamerResult.phlegma_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8527,18 +8704,17 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		if (GamerResult.heroin_buy - count > uvsQuantity)
-			GamerResult.heroin_buy = uvsQuantity;
-		else
-			GamerResult.heroin_buy -= count;
+		GamerResult.heroin_buy =
+			vangers::core::ClampBuyCounter(GamerResult.heroin_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::HEROIN) {
 				GamerResult.heroin_total += count;
-				if (GamerResult.heroin_total >= GamerResult.heroin_bonus * 20)
-					GamerResult.heroin_bonus++;
+				GamerResult.heroin_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.heroin_total, GamerResult.heroin_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8554,18 +8730,16 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		if (GamerResult.shrub_buy - count > uvsQuantity)
-			GamerResult.shrub_buy = uvsQuantity;
-		else
-			GamerResult.shrub_buy -= count;
+		GamerResult.shrub_buy =
+			vangers::core::ClampBuyCounter(GamerResult.shrub_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::SHRUB) {
 				GamerResult.shrub_total += count;
-				if (GamerResult.shrub_total >= GamerResult.shrub_bonus * 20)
-					GamerResult.shrub_bonus++;
+				GamerResult.shrub_bonus =
+					vangers::core::NextGoodsBonus(GamerResult.shrub_total, GamerResult.shrub_bonus);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8581,18 +8755,17 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "ZeePa") == 0) {
-		if (GamerResult.poponka_buy - count > uvsQuantity)
-			GamerResult.poponka_buy = uvsQuantity;
-		else
-			GamerResult.poponka_buy -= count;
+		GamerResult.poponka_buy =
+			vangers::core::ClampBuyCounter(GamerResult.poponka_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::POPONKA) {
 				GamerResult.poponka_total += count;
-				if (GamerResult.poponka_total >= GamerResult.poponka_bonus * 20)
-					GamerResult.poponka_bonus++;
+				GamerResult.poponka_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.poponka_total, GamerResult.poponka_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8608,18 +8781,17 @@ void uvsVanger::get_shop(int how) {
 	GamerResult.toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
 	if (NetworkON && my_server_data.GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "B-Zone") == 0) {
-		if (GamerResult.toxick_buy - count > uvsQuantity)
-			GamerResult.toxick_buy = uvsQuantity;
-		else
-			GamerResult.toxick_buy -= count;
+		GamerResult.toxick_buy =
+			vangers::core::ClampBuyCounter(GamerResult.toxick_buy, count, uvsQuantity);
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::TOXICK) {
 				GamerResult.toxick_total += count;
-				if (GamerResult.toxick_total >= GamerResult.toxick_bonus * 20)
-					GamerResult.toxick_bonus++;
+				GamerResult.toxick_bonus = vangers::core::NextGoodsBonus(
+					GamerResult.toxick_total, GamerResult.toxick_bonus
+				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
@@ -8935,15 +9107,23 @@ void uniVangSave(XStream &pfile) {
 	int count, i;
 	// worlds initing
 	//	pfile.open("save", XS_OUT);
-	pfile < uvsVersion;
-	pfile < uvsGamerWaitGame;
-
 	count = 0;
 	listElem *p = WorldTail;
 	while (p) {
 		count++;
 		p = p->next;
 	}
+	// Keep the legacy byte shape when no pack worlds/bunches were added. Extra
+	// worlds or pack-town bunches switch the town/crypt arrays and bunch names
+	// to the wider serialized form.
+	int bunch_count = 0;
+	for (listElem *bunch = BunchTail; bunch != nullptr; bunch = bunch->next) {
+		++bunch_count;
+	}
+	uvsVersion = (count > BaseWorldCount || bunch_count > BaseBunchCount) ? 15 : 14;
+	pfile < uvsVersion;
+	pfile < uvsGamerWaitGame;
+
 	pfile < count;
 
 	p = WorldTail;
@@ -9018,7 +9198,16 @@ void uniVangSave(XStream &pfile) {
 	pfile < count;
 	p = BunchTail;
 	for (i = 0; i < count; i++) {
-		((uvsBunch *)p)->save(pfile);
+		uvsBunch *bunch = (uvsBunch *)p;
+		if (uvsVersion >= 15) {
+			put_string(pfile, bunch->Pescave->name);
+			put_string(
+				pfile,
+				bunch->template_name.empty() ? bunch->Pescave->name
+											 : const_cast<char *>(bunch->template_name.c_str())
+			);
+		}
+		bunch->save(pfile);
 		p = p->next;
 	}
 
@@ -9093,6 +9282,12 @@ void uniVangLoad(XStream &pfile) {
 		uvsItemTable[i] = new uvsItemType(&pf);
 	pf.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Re-apply data-only pack items before saved inventories are read so pack
+	// item indices match the table used when the save was written.
+	uvsLiveApplyItemDefinitions();
+#endif
+
 	// mechos initing
 	pf.init(PrmFileName[7]);
 	if (strcmp(PrmSignature, pf.getAtom()))
@@ -9110,14 +9305,47 @@ void uniVangLoad(XStream &pfile) {
 
 	pf.finit();
 
+#ifdef VANGERS_SCRIPTING
+	// Rebuild the same pack mech order before uvsMechosLoad reads the saved
+	// constructor/use counters.
+	uvsLiveApplyMechDefinitions();
+#endif
+
 	// worlds initing
 	//	pfile.open("save", XS_IN);
+	{
+		PrmFile base_worlds;
+		base_worlds.init(PrmFileName[0]);
+		base_worlds.getAtom();
+		BaseWorldCount = 0;
+		while (base_worlds.getAtom() != NULL) {
+			++BaseWorldCount;
+		}
+		base_worlds.finit();
+	}
 	pfile > count;
 
 	WorldTail = NULL;
 	uvsWorld *pw;
 	for (i = 0; i < count; i++)
 		(pw = new uvsWorld(pfile))->link(WorldTail);
+
+	// Pack additions need the next free slot; saved worlds already carry their
+	// original gIndex, so derive the counter from the table instead of count.
+	CurrentWorld = 0;
+	for (i = 0; i < WORLD_MAX; ++i) {
+		if (WorldTable[i] != nullptr) {
+			CurrentWorld = i + 1;
+		}
+	}
+
+#ifdef VANGERS_SCRIPTING
+	// Saved worlds already carry pack sizes; reapply before saved towns load so
+	// the bounds checks see the same world table as the writer. Additions are
+	// skipped when the saved world already exists.
+	uvsLiveApplyWorldDefinitions();
+	uvsLiveApplyWorldAdditions();
+#endif
 
 	DollyTail = NULL;
 	// dolly initing
@@ -9138,11 +9366,22 @@ void uniVangLoad(XStream &pfile) {
 	for (i = 0; i < count; i++)
 		(ps = new uvsSpot(pfile))->link(SpotTail);
 
+#ifdef VANGERS_SCRIPTING
+	// Add pack towns before the per-world stationary arrays are linked.
+	uvsLiveApplyTownAdditions();
+#endif
+
 	// passages initing
 	pfile > count;
 	uvsPassage *pp;
 	for (i = 0; i < count; i++)
 		(pp = new uvsPassage(pfile))->link(PassageTail);
+
+#ifdef VANGERS_SCRIPTING
+	// Saved passages already include pack routes; existing routes are skipped
+	// and missing ones are inserted before the per-world arrays are linked.
+	uvsLiveApplyPassageDefinitions();
+#endif
 
 	// bunches initing
 	pfile > count;
@@ -9150,9 +9389,54 @@ void uniVangLoad(XStream &pfile) {
 	pf.init(PrmFileName[4]);
 	if (strcmp(PrmSignature, pf.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[4]);
-	for (i = 0; i < count; i++)
-		(pb = new uvsBunch(pfile, &pf, pf.getAtom()))->link(BunchTail);
+	{
+		PrmFile base_bunches;
+		base_bunches.init(PrmFileName[4]);
+		base_bunches.getAtom();
+		BaseBunchCount = 0;
+		while (base_bunches.getAtom() != NULL) {
+			++BaseBunchCount;
+		}
+		base_bunches.finit();
+	}
+	if (uvsLoadVersion >= 15) {
+		for (i = 0; i < count; i++) {
+			char *saved_town = get_string(pfile);
+			char *saved_template = get_string(pfile);
+			if (saved_town == nullptr || saved_template == nullptr) {
+				ErrH.Abort("Bad bunch save", XERR_USER, -1, "bunch names");
+			}
+			if (strcmp(saved_town, saved_template) == 0) {
+				char *pf_town = pf.getAtom();
+				if (pf_town == nullptr || strcmp(pf_town, saved_town) != 0) {
+					ErrH.Abort("Bad bunch save", XERR_USER, -1, "bunch order");
+				}
+				(pb = new uvsBunch(pfile, &pf, saved_town))->link(BunchTail);
+			} else {
+				uvsBunch *template_bunch = FindBunchByTown(saved_template);
+				uvsEscave *town = EscaveTail != nullptr
+									  ? static_cast<uvsEscave *>(EscaveTail->seekName(saved_town))
+									  : nullptr;
+				if (template_bunch == nullptr || town == nullptr ||
+					!uvsCloneBunchForTown(town, template_bunch->Pescave)) {
+					ErrH.Abort("Bad pack bunch", XERR_USER, -1, saved_town);
+				}
+				town->Pbunch->loadState(pfile);
+			}
+			delete[] saved_town;
+			delete[] saved_template;
+		}
+	} else {
+		for (i = 0; i < count; i++)
+			(pb = new uvsBunch(pfile, &pf, pf.getAtom()))->link(BunchTail);
+	}
 	pf.finit();
+
+#ifdef VANGERS_SCRIPTING
+	// Old saves may not carry pack bunches; clone any still-missing town bunch
+	// after the base bunches are linked.
+	uvsLiveApplyTownBunches();
+#endif
 
 	// TabuTask Initing
 	MAX_TABUTASK = 0;
@@ -9169,6 +9453,11 @@ void uniVangLoad(XStream &pfile) {
 		_pe_->TabuTaskCount = MAX_TABUTASK - _pe_->TabuTaskID;
 	if (_ps_)
 		_ps_->TabuTaskCount = MAX_TABUTASK - _ps_->TabuTaskID;
+
+#ifdef VANGERS_SCRIPTING
+	// Rebuild the same appended pack offers before saved task state is read.
+	uvsLiveApplyTabutaskDefinitions();
+#endif
 
 	_ps_ = NULL;
 	_pe_ = NULL;
@@ -9216,6 +9505,11 @@ void uniVangLoad(XStream &pfile) {
 		}
 		pw = (uvsWorld *)pw->next;
 	}
+
+#ifdef VANGERS_SCRIPTING
+	// Reapply pack town positions now that the per-world town arrays exist.
+	uvsLiveApplyTownDefinitions();
+#endif
 
 	// vangers initing
 	pfile > cVngNumber;
@@ -9397,6 +9691,9 @@ void uniVangDelete(void) {
 	}
 
 	WorldTail = NULL;
+	for (i = 0; i < WORLD_MAX; ++i) {
+		WorldTable[i] = nullptr;
+	}
 
 	DollyTail = NULL;
 
@@ -9471,7 +9768,7 @@ uvsShop::uvsShop(XStream &pfile) {
 	} else {
 		int i;
 		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			Price[MAX_ITEM_TYPE * 2 + i] = (RND(3) << 16) + RND(2);
+			Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(RNDVAL);
 
 		for (i = 0; i < 64; i++)
 			pfile > Price[MAX_ITEM_TYPE * 2 + i];
@@ -9628,7 +9925,7 @@ int uvsItem::GetCoef(void) {
 	}
 
 	//	return -1;
-	return 2;
+	return vangers::core::kDefaultTradeCoef;
 };
 
 void uvsWorld::generate_item(int n) {
@@ -9638,37 +9935,32 @@ void uvsWorld::generate_item(int n) {
 	if (!escTmax)
 		return;
 
-	if (uvsItemTable[n]->type != UVS_ITEM_STATUS::TREASURE) {
-		int count = uvsItemTable[n]->count;
+	const int count = vangers::core::ResolveWorldItemCount(
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::TREASURE,
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::AMMO,
+		uvsItemTable[n]->type == UVS_ITEM_STATUS::WEAPON,
+		uvsItemTable[n]->count
+	);
+	if (count <= 0)
+		return;
 
-		//		if ( n == UVS_ITEM_TYPE::FUNCTION83 && NetworkON) count = 2;
-
-		if (count <= 0)
-			return;
-		//		if (count == 0) count = 2;
-		if (uvsItemTable[n]->type == UVS_ITEM_STATUS::AMMO)
-			count = 20;
-		if (uvsItemTable[n]->type == UVS_ITEM_STATUS::WEAPON)
-			count = 1;
-
-		for (i = 0; i < count; i++) {
-			if (i >= (count / 2)) {
-				int _i_ = RND(escTmax);
-				escT[_i_]->Pshop->ItemHere[n] = 1;
-				(pi = new uvsItem(n))->link(escT[_i_]->Pshop->Pitem);
-			} else {
-				int _i_ = RND(sptTmax);
-				sptT[_i_]->Pshop->ItemHere[n] = 1;
-				(pi = new uvsItem(n))->link(sptT[_i_]->Pshop->Pitem);
-			}
-#ifdef _ROAD_
-			/*if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::DEVICE ) pi -> param1 =
-			UVS_DEVICE_POWER; if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::AMMO ) pi ->
-			param2 = uvsItemTable[pi -> type] -> count; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR
-			) pi -> param2 = UVS_TERMINATOR_POWER; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR2 )
-			pi -> param2 = UVS_TERMINATOR_POWER;*/
-#endif
+	for (i = 0; i < count; i++) {
+		if (vangers::core::WorldItemAtEscave(i, count)) {
+			int _i_ = RND(escTmax);
+			escT[_i_]->Pshop->ItemHere[n] = 1;
+			(pi = new uvsItem(n))->link(escT[_i_]->Pshop->Pitem);
+		} else {
+			int _i_ = RND(sptTmax);
+			sptT[_i_]->Pshop->ItemHere[n] = 1;
+			(pi = new uvsItem(n))->link(sptT[_i_]->Pshop->Pitem);
 		}
+#ifdef _ROAD_
+		/*if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::DEVICE ) pi -> param1 =
+		UVS_DEVICE_POWER; if( uvsItemTable[pi -> type] -> type == UVS_ITEM_STATUS::AMMO ) pi ->
+		param2 = uvsItemTable[pi -> type] -> count; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR
+		) pi -> param2 = UVS_TERMINATOR_POWER; if ( pi -> type == UVS_ITEM_TYPE::TERMINATOR2 )
+		pi -> param2 = UVS_TERMINATOR_POWER;*/
+#endif
 	}
 }
 
@@ -9822,22 +10114,11 @@ int uvsChangeGoodsParam(int type, int &param1, int &param2, int world) {
 
 int uvsChangeTabuTask(int &param1, int &param2, int type, int status) {
 	if (param2 == type) {
-		if (status == UVS_TABUTASK_STATUS::BAD) {
-			//			ShowTaskMessage(-TabuTable[ param2 & 0x0000FFFF] -> luck);
-
-			GamerResult.luck -= TabuTable[param2 & 0x0000FFFF]->luck;
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
-		} else {
-			//			ShowTaskMessage(TabuTable[ param2 & 0x0000FFFF] -> luck);
-
-			GamerResult.luck += TabuTable[param2 & 0x0000FFFF]->luck;
-			if (GamerResult.luck > 100)
-				GamerResult.luck = 100;
-		}
-
-		param2 |= (status << 16);
-		return param2;
+		const bool good = status != UVS_TABUTASK_STATUS::BAD;
+		GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
+			GamerResult.luck, TabuTable[param2 & 0x0000FFFF]->luck, good
+		);
+		return vangers::core::MarkTabuTask(param2, status);
 	}
 	return 0;
 }
@@ -10762,22 +11043,22 @@ int uvsgetDGdata(int code) {
 		return (GamerResult.toxick_total);
 		break;
 	case DG_EXTERNS::NYMBOS_BONUS:
-		return (GamerResult.nymbos_total >= GamerResult.nymbos_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.nymbos_total, GamerResult.nymbos_bonus);
 		break;
 	case DG_EXTERNS::PHLEGMA_BONUS:
-		return (GamerResult.phlegma_total >= GamerResult.phlegma_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.phlegma_total, GamerResult.phlegma_bonus);
 		break;
 	case DG_EXTERNS::HEROIN_BONUS:
-		return (GamerResult.heroin_total >= GamerResult.heroin_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.heroin_total, GamerResult.heroin_bonus);
 		break;
 	case DG_EXTERNS::SHRUB_BONUS:
-		return (GamerResult.shrub_total >= GamerResult.shrub_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.shrub_total, GamerResult.shrub_bonus);
 		break;
 	case DG_EXTERNS::POPONKA_BONUS:
-		return (GamerResult.poponka_total >= GamerResult.poponka_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.poponka_total, GamerResult.poponka_bonus);
 		break;
 	case DG_EXTERNS::TOXICK_BONUS:
-		return (GamerResult.toxick_total >= GamerResult.toxick_bonus * 20);
+		return vangers::core::GoodsBonusReady(GamerResult.toxick_total, GamerResult.toxick_bonus);
 		break;
 	case DG_EXTERNS::CYCLE:
 		return (uvsCurrentCycle);
@@ -11093,45 +11374,27 @@ link(pb);
 }
 */
 
-const int ELEECH[5] = {2000, 1000, 300, 100, 50};
-const int PIPETKA[3] = {1500, 1000, 500};
-const int KERNOBOO[3] = {3000, 1000, 300};
-const int WEEZYK[1] = {5000};
-
 void uvsChangeRaiting(void) {
-	if (GamerResult.game_result < 1)
-		return;
+	const vangers::core::GameReward reward =
+		vangers::core::GameResultReward(GamerResult.last_game_type, GamerResult.game_result);
 
 	switch (GamerResult.last_game_type) {
 	case UVS_GAME_ID::ELEECH:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_elr_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 5)
-			aciUpdateCurCredits(aciGetCurCredits() + ELEECH[GamerResult.game_result - 1]);
+		GamerResult.game_elr_result += reward.rating;
 		break;
 	case UVS_GAME_ID::PIPETKA:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_pip_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 3)
-			aciUpdateCurCredits(aciGetCurCredits() + PIPETKA[GamerResult.game_result - 1]);
+		GamerResult.game_pip_result += reward.rating;
 		break;
 	case UVS_GAME_ID::KERNOBOO:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_ker_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 3)
-			aciUpdateCurCredits(aciGetCurCredits() + KERNOBOO[GamerResult.game_result - 1]);
+		GamerResult.game_ker_result += reward.rating;
 		break;
 	case UVS_GAME_ID::WEEZYK:
-		if (V_RACE_VANGER >= GamerResult.game_result)
-			GamerResult.game_zyk_result += GAME_RAITING[GamerResult.game_result - 1];
-
-		if ((GamerResult.game_result - 1) < 1)
-			aciUpdateCurCredits(aciGetCurCredits() + WEEZYK[GamerResult.game_result - 1]);
+		GamerResult.game_zyk_result += reward.rating;
 		break;
-	} //  end switch
+	}
+	if (reward.credits != 0) {
+		aciUpdateCurCredits(aciGetCurCredits() + reward.credits);
+	}
 }
 
 void uvsSetTownName(const char *_name_) {
@@ -11139,56 +11402,42 @@ void uvsSetTownName(const char *_name_) {
 }
 
 int uvsGenerateItemForCrypt(int type) {
-	int itype, icount, _type_;
+	int itype, icount;
+
+	auto size_of = [](int item_type) {
+		if (item_type < 0 || item_type >= MAX_ITEM_TYPE || uvsItemTable == nullptr ||
+			uvsItemTable[item_type] == nullptr) {
+			return 0;
+		}
+		return static_cast<int>(uvsItemTable[item_type]->size);
+	};
+	auto next_roll = [&icount]() { return static_cast<int>(RND(icount)); };
 
 	switch (type) {
 	case UVS_CRYPT::DEVICE:
 		itype = UVS_ITEM_TYPE::AMPUTATOR;
 		icount = UVS_ITEM_TYPE::MECHOSCOPE + 1 - itype;
-		//		icount = 0;
-		return (itype + RND(icount));
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::Device, itype, icount, size_of, next_roll
+		);
 	case UVS_CRYPT::ARMO_LIGHT:
 		itype = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT;
 		icount = UVS_ITEM_TYPE::TERMINATOR2 + 1 - itype;
-
-		_type_ = RND(icount);
-		while( !uvsItemTable[itype + _type_]->size
-#ifdef _DEMO_
-			|| !uvsItemTable[itype + _type_]->count
-#endif
-			)
-			_type_ = RND(icount);
-
-		return (itype + _type_);
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::ArmoLight, itype, icount, size_of, next_roll
+		);
 	case UVS_CRYPT::ARMO_HEAVY:
 		itype = UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT;
 		icount = UVS_ITEM_TYPE::TERMINATOR2 + 1 - itype;
-
-		_type_ = RND(icount);
-		while( uvsItemTable[itype + _type_]->size
-#ifdef _DEMO_
-			|| !uvsItemTable[itype + _type_]->count
-#endif
-			)
-			_type_ = RND(icount);
-
-		return (itype + _type_);
-		// pi -> param2 = 8;
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::ArmoHeavy, itype, icount, size_of, next_roll
+		);
 	case UVS_CRYPT::AMMO:
 		itype = UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO0;
 		icount = UVS_ITEM_TYPE::GLUEK + 1 - UVS_ITEM_TYPE::SPEETLE_SYSTEM_AMMO0;
-
-		_type_ = RND(icount);
-#ifdef _DEMO_
-		if (type + _type_ == UVS_ITEM_TYPE::CRUSTEST_CANNON_AMMO)
-			_type_++;
-#endif
-
-		return (itype + _type_);
-		break;
+		return vangers::core::SelectCryptItem(
+			vangers::core::CryptItemCategory::Ammo, itype, icount, size_of, next_roll
+		);
 	}
 	return -1;
 }
@@ -11607,86 +11856,55 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 	for (i = 0; i < MAX_TABUTASK; i++) {
 		if (TabuTable[i]->status == UVS_TABUTASK_STATUS::ACTIVE) {
 			switch (TabuTable[i]->target) {
-			case UVS_TARGET::VANGER:
-				if (TabuTable[i]->Ptarget == ((uvsTarget *)pv)) {
-					switch (TabuTable[i]->work_on_target) {
-					case UVS_TABUTASK_WORK::GO_OUT:
-						if (how == uvsVANGER_ARRIVAL) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
-						} else {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
+			case UVS_TARGET::VANGER: {
+				const vangers::core::TabutaskVangerDecision decision =
+					vangers::core::DecideTabutaskVangerWork(
+						static_cast<vangers::core::TabutaskVangerWork>(
+							TabuTable[i]->work_on_target
+						),
+						static_cast<vangers::core::TabutaskHow>(how),
+						TabuTable[i]->Ptarget == ((uvsTarget *)pv)
+					);
+				if (decision.matched) {
+					if (decision.bad)
+						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
+					if (decision.good)
+						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
+					if (decision.sleep)
+						TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
+					if (decision.ok)
+						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
+					if (decision.update_town)
+						uvsChangeTownTabuTask(i);
+					if (decision.bunch_slave)
 						pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-						//						TabuTable[i]  -> status =
-						// UVS_TABUTASK_STATUS::SLEEP;
-						break;
-					case UVS_TABUTASK_WORK::KILL:
-						if (how == uvsVANGER_FAILED || how == uvsVANGER_KILLED) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
-						break;
-					case UVS_TABUTASK_WORK::DEFENSE:
-						if (how == uvsVANGER_ARRIVAL) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::BAD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::SLEEP;
-						} else {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							uvsChangeTownTabuTask(i);
-						}
-						pv->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
-						//						TabuTable[i]  -> status =
-						// UVS_TABUTASK_STATUS::SLEEP;
-						break;
-					} //  end switch
-				} //  end if
+				}
 				break;
+			}
 			case UVS_TARGET::VANGERS:
 				if (how == uvsVANGER_KILLED) {
 					switch (TabuTable[i]->work_on_target) {
 					case UVS_TABUTASK_WORK::KILL:
 						int NEEDFlag = *TabuTable[i]->item;
-						int Mask = 0;
+						const int Mask = vangers::core::BuildKillMask(
+							pv->status == UVS_VANGER_STATUS::RACE,
+							pv->status == UVS_VANGER_STATUS::RACE_HUNTER,
+							pv->Pmechos->color,
+							CurrentWorld,
+							uvsCurrentCycle
+						);
 
-						if (pv->status == UVS_VANGER_STATUS::RACE)
-							Mask |= UVS_KRON_FLAG::ELEREC;
-						else if (pv->status == UVS_VANGER_STATUS::RACE_HUNTER)
-							Mask |= UVS_KRON_FLAG::ZEEXL;
-						else if (CurrentWorld == 1 && uvsCurrentCycle == 1)
-							Mask |= UVS_KRON_FLAG::PIP;
-						else if (CurrentWorld == 1 && uvsCurrentCycle == 2)
-							Mask |= UVS_KRON_FLAG::KERN;
+						if (vangers::core::KillFlagsMatch(NEEDFlag, Mask)) {
+							bool completed = false;
+							*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+								*TabuTable[i]->real_count, *TabuTable[i]->item_count, 1, &completed
+							);
 
-						switch (pv->Pmechos->color) {
-						case 0:
-							Mask |= UVS_KRON_FLAG::ELIPOD;
-							break;
-						case 1:
-							Mask |= UVS_KRON_FLAG::BEEBO;
-							break;
-						case 2:
-							Mask |= UVS_KRON_FLAG::ZEEX;
-							break;
-						} //  end switch
-
-						int KronFlag = Mask & NEEDFlag;
-
-						if (((NEEDFlag & 0x000000F0) == 0 || (KronFlag & 0x000000F0)) &&
-							((NEEDFlag & 0x00000F00) == 0 || (KronFlag & 0x00000F00))) {
-							(*TabuTable[i]->real_count)++;
-
-							if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+							if (completed) {
 								uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 								uvsChangeTownTabuTask(i);
 								TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-								*TabuTable[i]->real_count = 0;
-							} //  end if
+							}
 						};
 						break;
 					} //  ens switch
@@ -11695,13 +11913,15 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 			case UVS_TARGET::RAFFA:
 				if (uvsMechosTable[pv->Pmechos->type]->type == UVS_CAR_TYPE::RAFFA &&
 					how == uvsVANGER_KILLED) {
-					(*TabuTable[i]->real_count)++;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, 1, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					} //  end if
 
 				} //  end if
@@ -11753,26 +11973,36 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				switch (KronType) {
 				case UVS_KRON_EVENT::BEEB:
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_BEEB) {
-						(*TabuTable[i]->real_count) += KronCount;
+						bool completed = false;
+						*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+							*TabuTable[i]->real_count,
+							*TabuTable[i]->item_count,
+							KronCount,
+							&completed
+						);
 
-						if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+						if (completed) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 							uvsChangeTownTabuTask(i);
 							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							*TabuTable[i]->real_count = 0;
 						}
 					}
 					break;
 				case UVS_KRON_EVENT::GOLD_BEEB:
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_BEEB ||
 						TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::KILL_GOLD_BEEB) {
-						(*TabuTable[i]->real_count) += KronCount;
+						bool completed = false;
+						*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+							*TabuTable[i]->real_count,
+							*TabuTable[i]->item_count,
+							KronCount,
+							&completed
+						);
 
-						if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+						if (completed) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 							uvsChangeTownTabuTask(i);
 							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-							*TabuTable[i]->real_count = 0;
 						}
 					}
 					break;
@@ -11780,73 +12010,85 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				break;
 			case UVS_TARGET::GRIB:
 				if (KronType == UVS_KRON_EVENT::GRIB) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::HIVE:
 				if (KronType == UVS_KRON_EVENT::HIVE) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::CRYPT:
 				if (KronType == UVS_KRON_EVENT::CRYPT) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::WHIRLPOOL:
 				if (KronType == UVS_KRON_EVENT::WHIRLPOOL) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::SWAMP:
 				if (KronType == UVS_KRON_EVENT::SWAMP) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
 			case UVS_TARGET::SHEILD:
 				if (KronType == UVS_KRON_EVENT::RECHARGE_SHEILD) {
-					(*TabuTable[i]->real_count) += KronCount;
+					bool completed = false;
+					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
+						*TabuTable[i]->real_count, *TabuTable[i]->item_count, KronCount, &completed
+					);
 
-					if ((*TabuTable[i]->real_count) >= (*TabuTable[i]->item_count)) {
+					if (completed) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						*TabuTable[i]->real_count = 0;
 					}
 				} //  end if
 				break;
@@ -11906,11 +12148,8 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				if (KronType == UVS_KRON_EVENT::SHOT) {
 					if (TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::SHOT_ANY) {
 						int NEEDFlag = *TabuTable[i]->item;
-						int KronFlag = KronCount & NEEDFlag;
 
-						if (((KronFlag & 0x0000000F) == (NEEDFlag & 0x0000000F)) &&
-							((NEEDFlag & 0x000000F0) == 0 || (KronFlag & 0x000000F0)) &&
-							((NEEDFlag & 0x00000F00) == 0 || (KronFlag & 0x00000F00))) {
+						if (vangers::core::ShotFlagsMatch(NEEDFlag, KronCount)) {
 							(*TabuTable[i]->real_count)++;
 #ifdef TABU_REPORT
 							tabu < " count " <= (*TabuTable[i]->real_count) < " need " <=
@@ -11927,20 +12166,22 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 				} //  end if
 				break;
 			case UVS_TARGET::RACE:
-				if ((KronType == UVS_KRON_EVENT::END_RACE) &&
-					(KronCount >= *TabuTable[i]->item_count) &&
-					((MYresult == (*TabuTable[i]->real_count)) ||
-						((*TabuTable[i]->real_count) == -1)) &&
-					(MYitem == *TabuTable[i]->item)) {
-					if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::END_RACE_RAFFA) {
-						if ((TabuTable[i]->param == -1) ||
-							(gamer_mechos_type >= 0 && gamer_mechos_type == TabuTable[i]->param)) {
-							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
-							uvsChangeTownTabuTask(i);
-							TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
-						}
-					} else if (gamer_mechos_type >= 0 &&
-							   uvsMechosTable[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA) {
+				if (KronType == UVS_KRON_EVENT::END_RACE && vangers::core::RaceTaskMatches(
+																KronCount,
+																*TabuTable[i]->item_count,
+																MYresult,
+																*TabuTable[i]->real_count,
+																MYitem,
+																*TabuTable[i]->item
+															)) {
+					const bool raffa_required =
+						TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::END_RACE_RAFFA;
+					const bool gamer_is_raffa =
+						gamer_mechos_type >= 0 && uvsMechosTable[gamer_mechos_type] != NULL &&
+						uvsMechosTable[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA;
+					if (vangers::core::RaceTaskMechAllowed(
+							raffa_required, TabuTable[i]->param, gamer_mechos_type, gamer_is_raffa
+						)) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
 						uvsChangeTownTabuTask(i);
 						TabuTable[i]->status = UVS_TABUTASK_STATUS::OK;
@@ -11989,19 +12230,16 @@ void uvsCheckItemOnTabuTask(listElem *&pe, int ID, int IDcount, int what) {
 					if (!what)
 						break;
 
-					if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::DELIVER_OR) {
-						komplit = 1;
-
-						for (j = 0; j < TabuTable[i]->item_number; j++)
-							if (TabuTable[i]->real_count[j] < TabuTable[i]->item_count[j])
-								komplit = 0;
-					} else {
-						komplit = 0;
-
-						for (j = 0; j < TabuTable[i]->item_number; j++)
-							if (TabuTable[i]->real_count[j] >= TabuTable[i]->item_count[j])
-								komplit = 1;
-					}
+					komplit = vangers::core::TabuDeliveryComplete(
+								  TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::DELIVER_OR
+									  ? vangers::core::TabuDeliveryMode::Any
+									  : vangers::core::TabuDeliveryMode::All,
+								  TabuTable[i]->real_count,
+								  TabuTable[i]->item_count,
+								  TabuTable[i]->item_number
+							  )
+								  ? 1
+								  : 0;
 
 					if (komplit) {
 						uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
@@ -12055,19 +12293,16 @@ void uvsCheckItemOnTabuTask(listElem *&pe, int ID, int IDcount, int what) {
 						if (!what)
 							break;
 
-						if (TabuTable[i]->work_on_target != UVS_TABUTASK_WORK::DELIVER_OR) {
-							komplit = 1;
-
-							for (j = 0; j < TabuTable[i]->item_number; j++)
-								if (TabuTable[i]->real_count[j] < TabuTable[i]->item_count[j])
-									komplit = 0;
-						} else {
-							komplit = 0;
-
-							for (j = 0; j < TabuTable[i]->item_number; j++)
-								if (TabuTable[i]->real_count[j] >= TabuTable[i]->item_count[j])
-									komplit = 1;
-						}
+						komplit = vangers::core::TabuDeliveryComplete(
+									  TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::DELIVER_OR
+										  ? vangers::core::TabuDeliveryMode::Any
+										  : vangers::core::TabuDeliveryMode::All,
+									  TabuTable[i]->real_count,
+									  TabuTable[i]->item_count,
+									  TabuTable[i]->item_number
+								  )
+									  ? 1
+									  : 0;
 
 						if (komplit) {
 							uvsChangeTabuTask(i, UVS_TABUTASK_STATUS::GOOD);
@@ -12100,17 +12335,12 @@ void uvsChangeTabuTask(int type, int status) {
 			int _type_ = ActInt_to_Item(pa->type);
 
 			if (_type_ == UVS_ITEM_TYPE::TABUTASK && (pa->param2 == type)) {
-				pa->param2 |= (status << 16);
-
-				if (status == UVS_TABUTASK_STATUS::BAD) {
-					GamerResult.luck -= TabuTable[pa->param2 & 0x0000FFFF]->luck;
-					if (GamerResult.luck < 0)
-						GamerResult.luck = 0;
-				} else {
-					GamerResult.luck += TabuTable[pa->param2 & 0x0000FFFF]->luck;
-					if (GamerResult.luck > 100)
-						GamerResult.luck = 100;
-				}
+				pa->param2 = vangers::core::MarkTabuTask(pa->param2, status);
+				GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
+					GamerResult.luck,
+					TabuTable[pa->param2 & 0x0000FFFF]->luck,
+					status != UVS_TABUTASK_STATUS::BAD
+				);
 
 				if (status == UVS_TABUTASK_STATUS::GOOD) {
 					SOUND_SUCCESS();
@@ -12141,6 +12371,14 @@ void uvsChangeTabuTask(int type, int status) {
 		pw->ChangeTabuTaskInList(type, status);
 		pw = (uvsWorld *)pw->next;
 	}
+
+#ifdef VANGERS_SCRIPTING
+	if (status == UVS_TABUTASK_STATUS::GOOD || status == UVS_TABUTASK_STATUS::BAD) {
+		uvsLiveNotifyTabutaskEvent(
+			UVS_LIVE_TABUTASK_RESOLVE, type, status == UVS_TABUTASK_STATUS::GOOD ? 1 : -1
+		);
+	}
+#endif
 }
 
 char *uvsGetNameByID(int type, int &ID) {
@@ -12177,8 +12415,7 @@ void uvsActIntSell(uvsActInt *pa) {
 		//		GamerResult.luck -= TabuTable[pa -> param2 & 0x0000FFFF] -> luck;
 		TabuTable[pa->param2 & 0x0000FFFF]->Erase(pa->param1, pa->param2);
 
-		if (GamerResult.luck < 0)
-			GamerResult.luck = 0;
+		GamerResult.luck = vangers::core::TabuTaskSaleLuck(GamerResult.luck);
 		break;
 	case TABUTASK_GOOD:
 		//		GamerResult.luck += TabuTable[pa -> param2 & 0x0000FFFF] -> luck;
@@ -12193,12 +12430,21 @@ void uvsActIntSell(uvsActInt *pa) {
 		NameFrom = uvsGetNameByID(pa->param2 & 0x0000FFFF, ID);
 		NameTo = uvsGetNameByID(pa->param2 >> 16, ID);
 
-		if (strcmp(NameTo, aci_curLocationName) && !RND(2) &&
-			strcmp(NameFrom, aci_curLocationName)) {
-			if (ps) {
-				ps->Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
-			} else if (pe) {
-				pe->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+		const bool destination_is_current =
+			NameTo != nullptr && !strcmp(NameTo, aci_curLocationName);
+		const bool source_is_current =
+			NameFrom != nullptr && !strcmp(NameFrom, aci_curLocationName);
+
+		if (!destination_is_current) {
+			const bool roll_zero = RND(2) == 0;
+			if (vangers::core::PassengerSaleRevenge(
+					destination_is_current, roll_zero, source_is_current
+				)) {
+				if (ps) {
+					ps->Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+				} else if (pe) {
+					pe->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+				}
 			}
 		} //  end if
 
@@ -12216,27 +12462,16 @@ void uvsActIntSellMechos(uvsActInt *pn) {
 	if (((uvsActInt *)pn)->type >= first_constr && ((uvsActInt *)pn)->price == 1) {
 		((uvsActInt *)pn)->price = uvsMechosTable[(((uvsActInt *)pn)->type)]->price;
 
-		((uvsActInt *)pn)->price =
-			(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) / mq;
-		((uvsActInt *)pn)->sell_price =
-			(((uvsActInt *)pn)->sell_price * cq + ((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-			mq;
-
-		double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
-
-		if (t > 1.0)
-			t = 1.0;
-		if (t < -1.0)
-			t = -1.0;
-
-		if (t > 0.0) {
-			double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2.0;
-			((uvsActInt *)pn)->price -= t * dt;
-			((uvsActInt *)pn)->sell_price += t * dt;
-		} else {
-			((uvsActInt *)pn)->price *= (1.0 - t);
-			((uvsActInt *)pn)->sell_price *= (1.0 + t);
-		}
+		vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
+			((uvsActInt *)pn)->price,
+			((uvsActInt *)pn)->sell_price,
+			cq,
+			mq,
+			GamerResult.dominance + GamerResult.add_dominance,
+			true
+		);
+		((uvsActInt *)pn)->price = adjusted.buy;
+		((uvsActInt *)pn)->sell_price = adjusted.sell;
 
 		if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
 			((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;

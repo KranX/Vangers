@@ -4,6 +4,13 @@ include_directories(
 	"${PROJECT_SOURCE_DIR}/lib/xsound"
 )
 
+ADD_SUBDIRECTORY("core")
+
+IF(VANGERS_SCRIPTING)
+	ADD_DEFINITIONS(-DVANGERS_SCRIPTING)
+	ADD_SUBDIRECTORY("script")
+ENDIF()
+
 ADD_LIBRARY(vangers_settings STATIC
 	settings/gamepad_mapping.cpp
 	settings/input_binding.cpp
@@ -36,9 +43,7 @@ SET(vangers_SRCS
 	actint/actint.cpp
 	actint/actintml.cpp
 	actint/ascr_fnc.cpp
-	actint/ascript.cpp
 	actint/chtree.cpp
-	actint/sscript.cpp
 	backg.cpp
 	dast/poly3d.cpp
 	iscreen/controls.cpp
@@ -50,9 +55,7 @@ SET(vangers_SRCS
 	iscreen/iml.cpp
 	iscreen/iscr_fnc.cpp
 	iscreen/iscreen.cpp
-	iscreen/iscript.cpp
 	iscreen/ivmap.cpp
-	iscreen/script.cpp
 	iscreen/settings_adapter.cpp
 	iscreen/smooth.cpp
 	network.cpp
@@ -79,8 +82,35 @@ SET(vangers_SRCS
 	terra/slopskip.cpp
 	terra/splay.cpp
 	terra/vmap.cpp #ASM
+	ui/acs_content.cpp
+	ui/acs_source_screens.cpp
+	ui/actint_bitmap_source.cpp
+	ui/actint_button_source.cpp
+	ui/actint_counter_source.cpp
+	ui/actint_indicator_source.cpp
+	ui/actint_item_source.cpp
+	ui/actint_location_source.cpp
+	ui/actint_matrix_source.cpp
+	ui/actint_menu_draw.cpp
+	ui/actint_menu_source.cpp
+	ui/actint_panel_draw.cpp
+	ui/actint_panel_source.cpp
+	ui/actint_prm_source.cpp
+	ui/actint_surface_source.cpp
+	ui/actint_widget_draw.cpp
+	ui/actint_world_source.cpp
+	ui/embedded_source.cpp
+	ui/iscreen_draw.cpp
+	ui/iscreen_source.cpp
+	ui/layout_source.cpp
+	ui/ml_source.cpp
+	ui/screen_capture.cpp
+	ui/ui_content.cpp
+	ui/ui_renderer.cpp
+	ui/ui_test.cpp
 	units/effect.cpp
 	units/hobj.cpp
+	units/live_intents.cpp
 	units/items.cpp
 	units/mechos.cpp
 	units/moveland.cpp
@@ -94,6 +124,18 @@ SET(vangers_SRCS
 	zmod_client.cpp
 	${WINDOWS_RES}
         actint/layout.h)
+
+IF(VANGERS_SCRIPTING)
+	LIST(APPEND vangers_SRCS
+		units/scripted_world_object.cpp
+		uvs/live_bridge.cpp
+		uvs/live_commands.cpp
+		uvs/live_content.cpp
+		uvs/live_inventory.cpp
+		uvs/live_orders.cpp
+		uvs/live_trade.cpp
+	)
+ENDIF()
 
 if (ANDROID)
 	ADD_LIBRARY(vangers STATIC ${vangers_SRCS}
@@ -114,12 +156,9 @@ else()
 
 endif(ANDROID)
 
-IF(BINARY_SCRIPT)
-	TARGET_COMPILE_DEFINITIONS(vangers PRIVATE _BINARY_SCRIPT_)
-ENDIF()
-
 function(CONFIGURE_VANGERS_TARGET target_name)
 	TARGET_LINK_LIBRARIES(${target_name} PRIVATE
+		vangers_core
 		vangers_settings
 		SDL3::SDL3
 		SDL3_net::SDL3_net
@@ -134,6 +173,10 @@ function(CONFIGURE_VANGERS_TARGET target_name)
 		${STEAM_LIBS}
 	)
 
+	IF(VANGERS_SCRIPTING)
+		TARGET_LINK_LIBRARIES(${target_name} PRIVATE vangers_script)
+	ENDIF()
+
 	if (NOT ANDROID)
 		TARGET_LINK_LIBRARIES(${target_name} PRIVATE
 			xtool
@@ -145,24 +188,20 @@ endfunction()
 
 CONFIGURE_VANGERS_TARGET(vangers)
 
-if (NOT ANDROID)
-	ADD_EXECUTABLE(vangers_iscreen_compiler EXCLUDE_FROM_ALL
-		${vangers_SRCS}
-		iscreen/script_compiler.cpp
-	)
-	TARGET_COMPILE_DEFINITIONS(vangers_iscreen_compiler PRIVATE ISCREEN_SCRIPT_COMPILER)
-	CONFIGURE_VANGERS_TARGET(vangers_iscreen_compiler)
+TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)
 
-	ADD_CUSTOM_TARGET(compile_iscreen_scripts
-		COMMAND ${CMAKE_COMMAND} -E chdir "${PROJECT_SOURCE_DIR}/data"
-			"$<TARGET_FILE:vangers_iscreen_compiler>" --compile-iscreen
-			iscreen/oftr.scr resource/iscreen/oftr.scb
-		COMMAND ${CMAKE_COMMAND} -E chdir "${PROJECT_SOURCE_DIR}/data"
-			"$<TARGET_FILE:vangers_iscreen_compiler>" --compile-iscreen
-			iscreen/oftr2.scr resource/iscreen/oftr2.scb
-		DEPENDS vangers_iscreen_compiler
-		COMMENT "Compiling English and Russian interface scripts"
-		USES_TERMINAL
-		VERBATIM
+# Development-only legacy content importer. It links the same sources as the
+# game plus the retained text parser and native graph loaders; the runtime
+# target never links this executable.
+if (NOT ANDROID AND NOT EMSCRIPTEN)
+	ADD_EXECUTABLE(vangers_ui_content_ir EXCLUDE_FROM_ALL
+		${vangers_SRCS}
+		ui/native_actint_loader.cpp
+		ui/native_actint_screens.cpp
+		ui/native_screen_loader.cpp
+		ui/native_ui_stream.cpp
+		ui/ui_content_ir.cpp
 	)
+	TARGET_COMPILE_DEFINITIONS(vangers_ui_content_ir PRIVATE VANGERS_UI_CONTENT_IR)
+	CONFIGURE_VANGERS_TARGET(vangers_ui_content_ir)
 endif()

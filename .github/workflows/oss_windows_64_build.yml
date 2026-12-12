@@ -124,12 +124,18 @@ jobs:
           mkdir -p artifacts
           cp build/src/vangers.exe artifacts/
           cp build/surmap/surmap.exe artifacts/
+          cp -a scripts artifacts/scripts
+          cp -a data/resource artifacts/resource
 
           for exe in artifacts/*.exe; do
             ldd "$exe" | awk '/ucrt64/ { print $3 }' | sort -u | while read -r dll; do
               cp -n "$dll" artifacts/
             done
           done
+
+          test -f artifacts/scripts/data/iscreen/oftr_en.lua
+          test -f artifacts/scripts/data/iscreen/oftr_ru.lua
+          test -z "$(find artifacts/resource -name '*.uib' -print -quit)"
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7

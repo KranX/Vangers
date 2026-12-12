@@ -24,7 +24,15 @@
 #include "../particle/particle.h"
 #include "../particle/partmap.h"
 
+#include "../uvs/live_bridge.h"
 #include "../uvs/univang.h"
+#ifdef VANGERS_SCRIPTING
+#	include <cstring>
+#	include <string>
+#	include <vector>
+
+#	include "../settings/text_encoding.h"
+#endif
 
 #include "../dast/poly3d.h"
 
@@ -231,10 +239,15 @@ void InitProtoCrypt(void) {
 
 	//	XStream fout("mechos_p.lst",XS_OUT);
 
+	for (i = 0; i < WORLD_MAX; i++) {
+		ProtoCryptTableSize[i] = 0;
+		ProtoCryptTable[i] = nullptr;
+	}
+
 	n = RND(NUM_UNIQUE_ITEM);
 	l = RND(NUM_UNIQUE_ARTEFACT);
 
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < BaseWorldCount && i < WORLD_MAX; i++) {
 		xn.init();
 		xn < "resource/crypts/crypt" <= i < ".vlc";
 		ff.open(xn.GetBuf(), XS_IN);
@@ -276,12 +289,14 @@ void FreeProtoCrypt(void) {
 		for (j = 0; j < ProtoCryptTableSize[i]; j++)
 			ProtoCryptTable[i][j].Close();
 		delete[] ProtoCryptTable[i];
+		ProtoCryptTable[i] = nullptr;
+		ProtoCryptTableSize[i] = 0;
 	};
 };
 
 void SaveProtoCrypt(XStream &in) {
 	int i, j;
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < uvsSaveWorldCount(); i++) {
 		in < ProtoCryptTableSize[i];
 		for (j = 0; j < ProtoCryptTableSize[i]; j++) {
 			in < ProtoCryptTable[i][j].z0;
@@ -295,10 +310,11 @@ const int OLD_CRYPT_MAX[WORLD_MAX] = {26, 25, 19, 5, 1, 1, 4, 2, 4, 5};
 void LoadProtoCrypt(XStream &in, int v) {
 	int i, j, s, t;
 	char ch;
+	const int world_count = uvsLoadWorldCount();
 	switch (v) {
 	case 2:
 	case 1:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			in > s;
 			for (j = 0; j < s; j++) {
 				in > t;
@@ -307,7 +323,7 @@ void LoadProtoCrypt(XStream &in, int v) {
 		};
 		break;
 	case 0:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			for (j = 0; j < OLD_CRYPT_MAX[i]; j++) {
 				in > t;
 				in > ch;
@@ -315,7 +331,7 @@ void LoadProtoCrypt(XStream &in, int v) {
 		};
 		break;
 	default:
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < world_count; i++) {
 			in > s;
 			if (s == ProtoCryptTableSize[i]) {
 				for (j = 0; j < ProtoCryptTableSize[i]; j++) {
@@ -448,7 +464,7 @@ void GeneralSystemInit(void) {
 		};
 		PassageBmpPrev = -1;
 
-		for (i = 0; i < WORLD_MAX; i++) {
+		for (i = 0; i < BaseWorldCount && i < WORLD_MAX; i++) {
 			in.search_name("NumSkipML");
 			NumSkipLocation[i] = in.get_int();
 			in.search_name("RealNumLocation");
@@ -481,6 +497,30 @@ void GeneralSystemInit(void) {
 		aiMessageData = new aiMessageType[aiNumMessage];
 		for (i = 0; i < aiNumMessage; i++)
 			aiMessageData[i].Load(in);
+
+#ifdef VANGERS_SCRIPTING
+		std::vector<uvsLiveWorldMessage> live_messages;
+		if (uvsLiveWorldMessages(lang() == RUSSIAN ? "ru" : "en", &live_messages) &&
+			static_cast<int>(live_messages.size()) == aiNumMessage) {
+			for (i = 0; i < aiNumMessage; i++) {
+				const uvsLiveWorldMessage &live = live_messages[i];
+				if (live.lines.size() > AI_MESSAGE_MAX_STRING)
+					continue;
+				aiMessageData[i].Type = live.type;
+				aiMessageData[i].Num = static_cast<int>(live.lines.size());
+				for (int line = 0; line < aiMessageData[i].Num; line++) {
+					aiMessageData[i].Time[line] = live.lines[line].time;
+					aiMessageData[i].Color[line] = live.lines[line].color;
+					const std::string encoded =
+						vangers::settings::utf8_to_cp866(live.lines[line].text);
+					std::strncpy(
+						aiMessageData[i].Data[line], encoded.c_str(), AI_MESSAGE_LEN_STRING - 1
+					);
+					aiMessageData[i].Data[line][AI_MESSAGE_LEN_STRING - 1] = '\0';
+				}
+			}
+		}
+#endif
 
 		aiMessageQueue.Open();
 
@@ -1098,6 +1138,11 @@ void GameObjectDispatcher::Free(void) {
 };
 
 void GameObjectDispatcher::Open(void) {
+#ifdef VANGERS_SCRIPTING
+	// A reopened world invalidates every rendered scripted object; the headless
+	// scripted stores keep their saved state.
+	uvsLiveScriptedWorldReset();
+#endif
 	ViewTail = NULL;
 	Num = 0;
 	Tail = NULL;
@@ -1110,6 +1155,10 @@ void GameObjectDispatcher::Open(void) {
 void GeneralObject::TimeOutQuant(void) {};
 
 void GameObjectDispatcher::Close(void) {
+#ifdef VANGERS_SCRIPTING
+	// World objects and their models are about to disappear.
+	uvsLiveScriptedWorldReset();
+#endif
 	//	if(Num != 0  || Tail) ErrH.Abort("Bad Game Dispatcher Close");
 };
 
@@ -1251,6 +1300,11 @@ void GameObjectDispatcher::Quant(void) {
 	DebrisD.Quant();
 	JumpD.Quant();
 	EffD.Quant();
+
+#ifdef VANGERS_SCRIPTING
+	// Project rendered scripted objects before the common visibility sort.
+	uvsLiveScriptedWorldQuant();
+#endif
 
 	// znfo ai quant
 	aiMessageQueue.Quant();
@@ -2385,7 +2439,7 @@ int LastColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 
 	{83, 83, 83, 83, 83, 83, 83, 83, 143, 159, 175, 183, 191, 223, 239, 254}};
 
-const int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
+int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32},
 
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32},
@@ -2406,7 +2460,7 @@ const int DecColorPlace[WORLD_MAX][NUM_COLOR_PLACE] = {
 
 	{4, 15, 5, 5, 7, 3, 7, 7, 17, 15, 20, 4, 32, 32, 32, 32}};
 
-const int GrayColorCycle[WORLD_MAX][NUM_COLOR_PLACE] = {
+int GrayColorCycle[WORLD_MAX][NUM_COLOR_PLACE] = {
 	{63, 63, 63, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0},
 
 	{63, 63, 63, 0, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -2673,6 +2727,26 @@ int WorldLightParam[WORLD_MAX][3] = {{205, 256, 160},
 int CurrentWorldLightParam;
 int DeltaWorldLightParam;
 
+void uvsCopyWorldColorTables(int from, int to) {
+	if (from < 0 || from >= WORLD_MAX || to < 0 || to >= WORLD_MAX || from == to) {
+		return;
+	}
+	memcpy(FirstColorPlace[to], FirstColorPlace[from], sizeof(FirstColorPlace[to]));
+	memcpy(LastColorPlace[to], LastColorPlace[from], sizeof(LastColorPlace[to]));
+	memcpy(DecColorPlace[to], DecColorPlace[from], sizeof(DecColorPlace[to]));
+	memcpy(GrayColorCycle[to], GrayColorCycle[from], sizeof(GrayColorCycle[to]));
+	memcpy(WorldLightParam[to], WorldLightParam[from], sizeof(WorldLightParam[to]));
+}
+
+void uvsSetWorldLightParam(int world, int first, int second, int third) {
+	if (world < 0 || world >= WORLD_MAX) {
+		return;
+	}
+	WorldLightParam[world][0] = first;
+	WorldLightParam[world][1] = second;
+	WorldLightParam[world][2] = third;
+}
+
 extern int Redraw;
 
 int NewWorldX;
@@ -2929,8 +3003,14 @@ void BaseObject::GetVisible(void) {
 		Visibility = UNVISIBLE;
 };
 
+bool aciHudTestFreezeMapMarkers = false;
+
 char getObjectPosition(int &x, int &y) {
 	char c;
+
+	if (aciHudTestFreezeMapMarkers) {
+		return -1;
+	}
 
 	if (!actCurrentViewObject) {
 #ifdef _LEGACY_VS_DEBUG
@@ -3362,7 +3442,7 @@ void GeneralSystemLoad(XStream &in) {
 		break;
 	case 1:
 	case 2:
-		for (i = 0; i < 83 - WORLD_MAX; i++)
+		for (i = 0; i < 83 - LEGACY_WORLD_MAX; i++)
 			in > ver;
 		break;
 	case 3:
@@ -3376,7 +3456,7 @@ void GeneralSystemLoad(XStream &in) {
 		for (i = 0; i < NUM_CHECK_BSIGN; i++)
 			in > CHECK_BSIGN_DATA[i];
 
-		for (i = 0; i < 83 - WORLD_MAX - 3 * (int)sizeof(int) - 2 * NUM_CHECK_BSIGN; i++)
+		for (i = 0; i < 83 - LEGACY_WORLD_MAX - 3 * (int)sizeof(int) - 2 * NUM_CHECK_BSIGN; i++)
 			in > ver;
 		break;
 	case 4:
@@ -4838,3 +4918,35 @@ void IncomingChatMessage(void) {
 	if (!iChatON)
 		aiMessageQueue.Send(AI_MESSAGE_INCOMING_MESSAGE, 0, 0xff, 0);
 };
+
+#ifdef VANGERS_SCRIPTING
+void uvsLiveCollectUnitStates(std::unordered_map<const uvsVanger *, uvsLiveUnitState> *states) {
+	if (states == nullptr) {
+		return;
+	}
+	states->clear();
+
+	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
+		if (object->ID != ID_VANGER) {
+			continue;
+		}
+		VangerUnit *unit = static_cast<VangerUnit *>(object);
+		if (unit->uvsPoint == nullptr || (unit->Status & SOBJ_DISCONNECT)) {
+			continue;
+		}
+
+		uvsLiveUnitState state;
+		state.has_unit = true;
+		state.armor = unit->Armor;
+		state.max_armor = unit->MaxArmor;
+		state.energy = unit->Energy;
+		state.max_energy = unit->MaxEnergy;
+		state.oxygen = unit->OxigenResource;
+		state.max_oxygen = unit->MaxOxigenResource;
+		state.volume = unit->Volume;
+		state.max_volume = unit->MaxVolume;
+		state.angle = unit->Angle;
+		(*states)[unit->uvsPoint] = state;
+	}
+}
+#endif

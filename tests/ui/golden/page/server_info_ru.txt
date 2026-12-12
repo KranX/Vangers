@@ -1,0 +1,49 @@
+screen=server_info
+focus=
+list_index=0
+status=
+command=
+capture=
+press=,target=0
+widget=Bug00,image,40,402,71,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug00.bmp
+widget=Bug01,image,0,474,63,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug01.bmp
+widget=Bug02,image,79,496,65,52,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug02.bmp
+widget=Bug03,image,318,541,67,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug03.bmp
+widget=Bug04,image,408,532,63,50,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug04.bmp
+widget=Bug05,image,617,501,72,52,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug05.bmp
+widget=Bug06,image,696,490,70,46,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug06.bmp
+widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug07.bmp
+widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
+widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
+widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
+widget=title,label,800,20,800,32,’¥ªγι ο £ΰ ,,font=0,width=286,scale=256,native=256,native_smooth=0
+widget=name_label,label,800,70,800,32,:,,font=3,width=71,scale=256,native=256,native_smooth=0
+widget=server_name,label,800,118,800,32,,,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=game_label,label,800,166,800,32,ƒ€:,,font=3,width=88,scale=256,native=256,native_smooth=0
+widget=game_name,hitbox,800,214,800,32,,game,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=hall_of_fame,hitbox,800,310,800,32,’€‹–€ …„‚,hall_of_fame,font=3,width=309,scale=256,native=256,native_smooth=0
+widget=player,hitbox,1060,358,280,32,€‘’’ ƒ€,player,font=3,width=302,scale=256,native=256,native_smooth=0
+widget=chat,hitbox,910,358,220,32,—€’,chat,font=3,width=59,scale=256,native=256,native_smooth=0
+widget=start_game,hitbox,1416,358,180,32,‚…π„!,start_game,font=3,width=132,scale=256,native=256,native_smooth=0
+widget=game_info,hitbox,800,406,800,32,’…“™€ ƒ€,game_info,font=3,width=229,scale=256,native=256,native_smooth=0
+widget=back,hitbox,800,454,800,32,’‘…„’‘,back,font=3,width=257,scale=256,native=256,native_smooth=0
+global=Bug10,1432,478,scale=256,smooth=0
+global=Bug09,1359,481,scale=256,smooth=0
+global=Bug08,1139,538,scale=256,smooth=0
+global=Bug07,834,489,scale=256,smooth=0
+global=Bug06,696,490,scale=256,smooth=0
+global=Bug05,617,501,scale=256,smooth=0
+global=Bug04,408,532,scale=256,smooth=0
+global=Bug03,318,541,scale=256,smooth=0
+global=Bug02,79,496,scale=256,smooth=0
+global=Bug01,0,474,scale=256,smooth=0
+global=Bug00,40,402,scale=256,smooth=0
+slot=0,0,,
+slot=1,0,,
+slot=2,0,,
+slot=3,0,,
+slot=4,0,,
+slot=5,0,,
+slot=6,0,,
+slot=7,0,,
+slot=8,0,,

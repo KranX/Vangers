@@ -56,6 +56,8 @@ int iCheckKeyID(int id, int key);
 void iInitControls(void);
 void iResetControls(void);
 void iInitControlObjects(void);
+void iSaveControls(void);
+void iLoadControls(void);
 
 void iSetControlCode(int id, int key, int num = 0);
 void iResetControlCode(int id, int num = 0);

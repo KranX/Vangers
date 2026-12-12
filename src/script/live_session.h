@@ -1,0 +1,493 @@
+#ifndef VANGERS_SCRIPT_LIVE_SESSION_H
+#define VANGERS_SCRIPT_LIVE_SESSION_H
+
+#include "core/gameplay_decisions.h"
+#include "core/text_bridge.h"
+#include "core/universe.h"
+#include "game_data.h"
+#include "script_engine.h"
+#include "tabutask_host.h"
+
+#include <cstdint>
+#include <initializer_list>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace vangers::script {
+
+class LuaGameplayHooks;
+class ScriptHost;
+class ScriptedObjectRuntime;
+
+enum class LiveCommandType {
+	AddItem,
+	RemoveItem,
+	DropItem,
+	AttachDevice,
+	DetachDevice,
+	UseItem,
+	FireWeapon,
+	ReloadWeapon,
+	SetWeaponMode,
+	Buy,
+	Sell,
+	RestockItem,
+	RestockMech,
+	AssortItem,
+	BuyMech,
+	SellMech,
+	SetStage,
+	SetEnergy,
+	SetOxygen,
+	Move,
+	EnterTown,
+	Travel,
+	UniverseEnterTown,
+	UniverseTravel,
+	SpawnObject,
+	DespawnObject,
+	SpawnEffect,
+	DespawnEffect,
+	SpawnScripted,
+	DespawnScripted,
+	Teleport,
+};
+
+struct LiveCommand {
+	LiveCommandType type = LiveCommandType::AddItem;
+	std::uint32_t actor_id = 0;
+	std::string item;
+	std::string mech;
+	std::string category;
+	int count = 0;
+	int x = 0;
+	int y = 0;
+	int z = 0;
+	int slot = 0;
+	std::string target;
+};
+
+struct LiveCommandResult {
+	LiveCommand command;
+	bool applied = false;
+	std::uint32_t object_id = 0;
+	bool has_object_id = false;
+	std::string error;
+};
+
+// Buffered key transition. The live bridge queues these from the platform key
+// handler; Tick() emits them as `input.key` before pre_tick so scripts see a
+// deterministic order and cannot re-enter the VM from the event loop.
+struct LiveInputEvent {
+	int scancode = 0;
+	std::string name;
+	bool down = false;
+	bool repeat = false;
+};
+
+struct LiveShopItem {
+	std::string name;
+	int price = 0;
+	int sell_price = 0;
+	int param1 = 0;
+	int param2 = 0;
+	// Number of prepared instances with this name. The list itself stays
+	// per-instance so per-entry prices/params remain visible.
+	int stock = 1;
+};
+
+struct LiveShopMech {
+	std::string name;
+	int type = -1;
+	int price = 0;
+	int sell_price = 0;
+	int variant = 0;
+	int param1 = 0;
+	int param2 = 0;
+	bool current = false;
+	// 0-based position in the shop or owned list. Duplicate names are separate
+	// prepared entries; stock counts how many entries share the name.
+	int slot = 0;
+	int stock = 1;
+};
+
+enum class LiveModuleStatus {
+	Loaded,
+	Failed,
+	Disabled,
+	Skipped,
+};
+
+struct LiveModuleInfo {
+	std::string name;
+	std::vector<std::string> domains;
+	LiveModuleStatus status = LiveModuleStatus::Skipped;
+	std::string detail;
+};
+
+struct LiveShop {
+	bool open = false;
+	std::string town;
+	int stage = 0;
+	std::vector<LiveShopItem> items;
+	std::vector<LiveShopMech> mechs;
+	std::vector<LiveShopMech> owned_mechs;
+	// Stable hash of the item/mech lists. It changes when a manual drag or a
+	// script trade alters the prepared shop lists, so scripts can detect that a
+	// cached snapshot is stale.
+	std::uint32_t revision = 0;
+};
+
+// Applies validated live commands to the running game. The script layer owns
+// parsing and queue limits; the sink owns real uvs state checks and mutation.
+// Both run on the game thread at the end of a script tick.
+class LiveCommandSink {
+  public:
+	virtual ~LiveCommandSink() = default;
+
+	virtual bool Apply(const LiveCommand &command, std::string *error) = 0;
+};
+
+// Optional host sinks for transient vangers.fx/vangers.audio intents. The
+// bridge drains them once per tick; playback and rendering stay in C++.
+class LiveEffectSink {
+  public:
+	virtual ~LiveEffectSink() = default;
+	virtual bool Apply(const EffectRequest &request, std::string *error) = 0;
+};
+
+class LiveAudioSink {
+  public:
+	virtual ~LiveAudioSink() = default;
+	virtual bool Apply(const AudioRequest &request, std::string *error) = 0;
+};
+
+// One scripted object that should exist in the rendered/physical world. The
+// bridge resolves the type's model and creates the legacy object; the scripted
+// store remains the authority for ids and saved state.
+struct LivePhysicalSpawn {
+	TypeCategory category = TypeCategory::Object;
+	std::string type;
+	std::uint32_t id = 0;
+	std::int64_t x = 0;
+	std::int64_t y = 0;
+	std::int64_t z = 0;
+};
+
+// Optional host sink for rendered/physical scripted objects. Spawn failures
+// roll back the scripted store entry; a type without a model is accepted as a
+// headless no-op. Reset removes every physical object, e.g. before a save load
+// or a world change.
+class LivePhysicalSink {
+  public:
+	virtual ~LivePhysicalSink() = default;
+	virtual bool Spawn(const LivePhysicalSpawn &spawn, std::string *error) = 0;
+	virtual bool Despawn(TypeCategory category, std::uint32_t id, std::string *error) = 0;
+	virtual void Reset() = 0;
+	// Optional physical state owned by the driver (for example scripted engine
+	// phases and timers). The default is empty state, so headless sessions and
+	// test sinks keep the legacy save shape.
+	virtual bool SaveState(std::string *data, std::string *error) {
+		(void)error;
+		if (data != nullptr) {
+			data->clear();
+		}
+		return true;
+	}
+	virtual bool LoadState(std::string_view data, std::string *error) {
+		(void)data;
+		(void)error;
+		return true;
+	}
+};
+
+// Bridge from a running game's uvsVanger list into the scripting layer. It
+// owns the Lua VM, publishes vangers.game snapshots and emits the normal
+// entity/world tick events. Scripts may queue a bounded set of commands through
+// vangers.game.command; commands are applied after the events through the
+// registered sink.
+class LiveScriptSession {
+  public:
+	explicit LiveScriptSession(std::string scripts_root = "scripts", std::string data_root = {});
+	~LiveScriptSession();
+
+	LiveScriptSession(const LiveScriptSession &) = delete;
+	LiveScriptSession &operator=(const LiveScriptSession &) = delete;
+
+	bool Initialize(std::string *error = nullptr);
+	void Shutdown();
+	bool IsInitialized() const noexcept;
+
+	bool SetActors(std::vector<core::ActorState> actors, std::string *error = nullptr);
+	bool Tick(std::uint64_t tick, std::string *error = nullptr);
+
+	// Buffers a key transition for the next Tick(). Repeats are allowed; the
+	// queue is bounded and drops the oldest event when full.
+	void QueueInputKey(int scancode, std::string name, bool down, bool repeat);
+	void SetShop(LiveShop shop);
+
+	// Hot reload: Re-executes loaded live scripts and clears callbacks/timers.
+	// RequestReload defers this to the next Tick boundary; Reload runs now and
+	// must only be called when no Lua chunk is executing.
+	bool Reload(std::string *error = nullptr);
+	void RequestReload() noexcept {
+		reload_requested_ = true;
+	}
+
+	bool SubmitLiveCommand(const LiveCommand &command, std::string *error = nullptr);
+	void SetCommandSink(LiveCommandSink *sink) noexcept {
+		command_sink_ = sink;
+	}
+	void SetEffectSink(LiveEffectSink *sink) noexcept {
+		effect_sink_ = sink;
+	}
+	void SetAudioSink(LiveAudioSink *sink) noexcept {
+		audio_sink_ = sink;
+	}
+	void SetPhysicalSink(LivePhysicalSink *sink) noexcept {
+		physical_sink_ = sink;
+	}
+	std::uint64_t EffectRequestsApplied() const noexcept {
+		return effect_requests_applied_;
+	}
+	std::uint64_t AudioRequestsApplied() const noexcept {
+		return audio_requests_applied_;
+	}
+	std::uint64_t IntentRequestsDropped() const noexcept {
+		return intent_requests_dropped_;
+	}
+	const std::string &LastIntentError() const noexcept {
+		return last_intent_error_;
+	}
+
+	// Shadow mode keeps validating and recording commands but never sends them
+	// to the sink. The results are reported as rejected with a shadow-mode
+	// error.
+	void SetCommandApplicationEnabled(bool enabled) noexcept {
+		command_application_enabled_ = enabled;
+	}
+	bool CommandApplicationEnabled() const noexcept {
+		return command_application_enabled_;
+	}
+
+	// Empty means every command domain and every gameplay module domain is
+	// enabled. Command domains: items, trade, movement, universe, resources.
+	// Module domains are declared in live/modules.toml; a module loads when
+	// its domain list is empty or intersects this list.
+	void SetAllowedDomains(std::vector<std::string> domains) {
+		allowed_domains_ = std::move(domains);
+	}
+	void SetExtTypesEnabled(bool enabled) noexcept {
+		ext_types_enabled_ = enabled;
+	}
+	const std::vector<std::string> &AllowedDomains() const noexcept {
+		return allowed_domains_;
+	}
+
+	// Loads enabled gameplay modules from a TOML plan relative to the script
+	// root (default live/modules.toml). A missing plan is allowed and means no
+	// extra modules. Structural errors fail the call; a module that throws is
+	// cached as failed and does not stop the remaining modules or the game.
+	bool LoadModules(
+		std::string_view relative_manifest = "live/modules.toml",
+		std::string *error = nullptr
+	);
+	const std::vector<LiveModuleInfo> &Modules() const noexcept {
+		return modules_;
+	}
+	const std::unordered_map<std::string, std::string> &FailedModules() const noexcept;
+
+	// Lua-backed pure decision hooks. They are installed after the module plan
+	// loads and cleared on shutdown. A failed Lua call falls back to the C++
+	// rule and increments DecisionFailures().
+	std::uint64_t DecisionFailures() const noexcept {
+		return decision_failures_;
+	}
+	const std::string &LastDecisionError() const noexcept {
+		return last_decision_error_;
+	}
+	const std::string &ModError() const noexcept {
+		return mod_error_;
+	}
+
+	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
+		return actors_;
+	}
+	const LiveShop &Shop() const noexcept {
+		return shop_;
+	}
+	const std::vector<LiveCommandResult> &CommandResults() const noexcept {
+		return command_results_;
+	}
+	std::uint64_t CurrentTick() const noexcept {
+		return tick_;
+	}
+
+	// Deterministic hash of the published live state: tick, actors, shop,
+	// command results and the script engine's saved data/RNG streams. Replay
+	// harnesses compare it tick by tick; it is not a gameplay input.
+	std::uint64_t StateHash();
+
+	// Saves/restores the script registry (`vangers.save`) for a game save slot.
+	// Pending live commands and their results are discarded on load.
+	bool SaveScriptState(std::string *data, std::string *error = nullptr);
+	bool LoadScriptState(std::string_view data, std::string *error = nullptr);
+	// Full-game recovery mode. A save whose type catalog or pack list differs is
+	// still loaded; unknown scripted entities are dropped and type-version
+	// changes are accepted with warnings instead of failing the whole save.
+	// Strict mode remains the default for tests and explicit callers.
+	void SetSaveRecoveryEnabled(bool enabled) noexcept {
+		save_recovery_enabled_ = enabled;
+	}
+	bool SaveRecoveryEnabled() const noexcept {
+		return save_recovery_enabled_;
+	}
+	const std::vector<std::string> &LastSaveWarnings() const noexcept {
+		return last_save_warnings_;
+	}
+	bool LoadScriptStateRecovering(
+		std::string_view data,
+		std::string *error = nullptr,
+		std::vector<std::string> *warnings = nullptr
+	);
+	ScriptEngine &Engine() noexcept {
+		return engine_;
+	}
+	GameData &Data() noexcept {
+		return data_;
+	}
+	// Null when the type registry is not sealed or behavior registration failed.
+	ScriptedObjectRuntime *ScriptedObjects() noexcept {
+		return scripted_runtime_.get();
+	}
+	ScriptedObjectRuntime *ScriptedEffects() noexcept {
+		return scripted_effects_.get();
+	}
+	// Null when the category has no scripted runtime or the registry is not
+	// sealed. Categories: Object, Effect, Sensor, Engine, Bullet, Device.
+	ScriptedObjectRuntime *ScriptedRuntime(TypeCategory category) noexcept;
+	const std::string &LastScriptedError() const noexcept {
+		return last_scripted_error_;
+	}
+
+	// Registers a tabutask notification or completion condition. The Lua
+	// function must be on top of the engine stack; it is popped by the call.
+	bool RegisterTabutaskHook(
+		TabutaskEventType event,
+		std::string_view work,
+		std::string *error = nullptr
+	);
+	bool RegisterTabutaskCondition(std::string_view work, std::string *error = nullptr);
+	// Delivers queued legacy task events (activate/resolve/erase/cycle) to Lua.
+	bool
+	DispatchTabutaskEvents(const std::vector<TabutaskEvent> &events, std::string *error = nullptr);
+	// Snapshot of the legacy active tasks published before Tick.
+	void SetTabutasks(std::vector<TabutaskState> tasks);
+	const std::vector<TabutaskState> &Tabutasks() const noexcept {
+		return tabutasks_;
+	}
+	// Ids that should be resolved GOOD after the current tick. Filled only in
+	// On mode; shadow mode never returns completions.
+	const std::vector<int> &CompletedTabutasks() const noexcept {
+		return completed_tabutasks_;
+	}
+	std::uint64_t TabutaskFailures() const noexcept {
+		return tabutask_failures_;
+	}
+	const std::string &LastTabutaskError() const noexcept {
+		return last_tabutask_error_;
+	}
+	bool TabutaskHooksActive() const noexcept {
+		return tabutask_ != nullptr && tabutask_->HasHandlers();
+	}
+	std::size_t TabutaskHandlerCount() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->HandlerCount() : 0;
+	}
+	std::size_t TabutaskConditionCount() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->ConditionCount() : 0;
+	}
+	std::size_t DroppedTabutaskConditionCalls() const noexcept {
+		return tabutask_ != nullptr ? tabutask_->DroppedConditionCalls() : 0;
+	}
+
+  private:
+	bool LoadScriptStateImpl(
+		std::string_view data,
+		std::string *error,
+		bool recover,
+		std::vector<std::string> *warnings
+	);
+	bool RegisterLua(std::string *error);
+	bool InstallDecisions();
+	void ClearDecisions();
+	void InstallTextBridge();
+	void ClearTextBridge();
+	bool CallLiveDecision(
+		std::string_view function_name,
+		std::initializer_list<DecisionValue> arguments,
+		std::vector<DecisionValue> *results
+	);
+	void RecordDecisionError(std::string message);
+	void RecordTabutaskError(std::string message);
+	bool ApplyCommands(std::string *error = nullptr);
+	bool DrainIntents(std::string *error = nullptr);
+	static const char *CommandDomain(LiveCommandType type);
+	bool CommandDomainAllowed(LiveCommandType type) const;
+
+	ScriptEngine engine_;
+	GameData data_;
+	std::map<std::uint32_t, core::ActorState> actors_;
+	LiveShop shop_;
+	std::unique_ptr<LuaGameplayHooks> hooks_;
+	std::unique_ptr<ScriptHost> host_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_effects_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_sensors_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_engines_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_bullets_;
+	std::unique_ptr<ScriptedObjectRuntime> scripted_devices_;
+	std::unique_ptr<TabutaskHost> tabutask_;
+	std::vector<TabutaskState> tabutasks_;
+	std::vector<int> completed_tabutasks_;
+	std::uint64_t tabutask_failures_ = 0;
+	std::string last_tabutask_error_;
+	std::string last_scripted_error_;
+	bool save_recovery_enabled_ = false;
+	std::vector<std::string> last_save_warnings_;
+	std::vector<LiveCommand> commands_;
+	std::vector<LiveCommandResult> command_results_;
+	std::vector<LiveModuleInfo> modules_;
+	core::GameplayDecisions decisions_;
+	core::TextBridge text_bridge_;
+	std::uint64_t decision_failures_ = 0;
+	std::string last_decision_error_;
+	std::string mod_error_;
+	bool decisions_installed_ = false;
+	bool text_bridge_installed_ = false;
+	LiveCommandSink *command_sink_ = nullptr;
+	LiveEffectSink *effect_sink_ = nullptr;
+	LiveAudioSink *audio_sink_ = nullptr;
+	LivePhysicalSink *physical_sink_ = nullptr;
+	std::uint64_t effect_requests_applied_ = 0;
+	std::uint64_t audio_requests_applied_ = 0;
+	std::uint64_t intent_requests_dropped_ = 0;
+	std::string last_intent_error_;
+	std::vector<std::string> allowed_domains_;
+	bool ext_types_enabled_ = false;
+	bool command_application_enabled_ = true;
+	std::string scripts_root_;
+	std::string data_root_;
+	std::uint64_t tick_ = 0;
+	std::vector<LiveInputEvent> input_events_;
+	bool initialized_ = false;
+	bool reload_requested_ = false;
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_LIVE_SESSION_H

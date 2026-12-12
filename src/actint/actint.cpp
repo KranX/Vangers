@@ -24,8 +24,58 @@
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
 
+#include "../settings/text_encoding.h"
 #include "../sound/hsound.h"
+#include "../ui/actint_menu_draw.h"
+#include "../ui/actint_panel_draw.h"
+#include "../ui/actint_widget_draw.h"
 #include "layout.h"
+#ifdef VANGERS_SCRIPTING
+#	include <string>
+#	include <unordered_map>
+#	include <vector>
+
+#	include "../uvs/live_bridge.h"
+#endif
+
+actIntDispatcher *aScrDisp = nullptr;
+int aciCurCredits03 = 0;
+int aciCurCredits05 = 0;
+
+// The named action values must stay in lockstep with the legacy runtime enum.
+static_assert(
+	static_cast<int>(ActIntAction::put_item) == ACI_PUT_ITEM,
+	"item action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::drop_confirm) == ACI_DROP_CONFIRM,
+	"item action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::change_mode) == EV_CHANGE_MODE,
+	"interface action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::show_text) == ACI_SHOW_TEXT,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::hide_text) == ACI_HIDE_TEXT,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::enter_text_mode) == EV_ENTER_TEXT_MODE,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::leave_text_mode) == EV_LEAVE_TEXT_MODE,
+	"text action numbering changed"
+);
+static_assert(
+	static_cast<int>(ActIntAction::init_avi_object) == EV_INIT_AVI_OBJECT,
+	"interface action numbering changed"
+);
+
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
@@ -472,6 +522,64 @@ static inline int actint_menu_ticks(int legacy_ticks) {
 		return 0;
 	int ticks = (int)round(legacy_ticks * GAME_TIME_COEFF);
 	return ticks > 0 ? ticks : 1;
+}
+
+// Inventory item info panel. `name_item` supplies the name/comments and the
+// template flag; `value_item` supplies the formatted load and sell price.
+// ActInt keeps drawing the InfoPanel and converts Lua rows to CP866.
+static void set_inventory_item_info(
+	InfoPanel *panel,
+	invItem *name_item,
+	invItem *value_item,
+	bool with_load,
+	int load_mode,
+	bool with_price
+) {
+	if (panel == nullptr || name_item == nullptr)
+		return;
+	panel->free_list();
+#ifdef VANGERS_SCRIPTING
+	uvsLiveInventoryInfoData data;
+	data.name = vangers::settings::cp866_to_utf8(name_item->ID_ptr);
+	if (name_item->comments != nullptr) {
+		for (int i = 0; i < name_item->numComments; i++) {
+			data.comments.push_back(
+				name_item->comments[i] != nullptr
+					? vangers::settings::cp866_to_utf8(name_item->comments[i])
+					: std::string()
+			);
+		}
+	}
+	data.has_load = with_load && name_item->pTemplate != nullptr && value_item != nullptr;
+	if (data.has_load)
+		data.load = vangers::settings::cp866_to_utf8(aciGetItemLoad(value_item, load_mode));
+	data.has_price = with_price && value_item != nullptr && !uvsCurrentWorldUnable;
+	if (data.has_price) {
+		uvsActInt *value =
+			value_item->uvsDataPtr != nullptr ? (uvsActInt *)value_item->uvsDataPtr : nullptr;
+		data.price_defined = value != nullptr;
+		if (value != nullptr)
+			data.price = value->sell_price;
+	}
+	std::vector<uvsLiveUiLine> live_lines;
+	if (uvsLiveInventoryInfoLines(data, &live_lines)) {
+		for (const uvsLiveUiLine &line : live_lines) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+			panel->add_item(
+				encoded.c_str(), -1, line.highlight ? aciCurColorScheme[FM_SELECT_COL] : -1
+			);
+		}
+		panel->set_redraw();
+		return;
+	}
+#endif
+	panel->add_item(name_item->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
+	panel->add_items(name_item->numComments, name_item->comments);
+	if (with_load && name_item->pTemplate != nullptr && value_item != nullptr)
+		panel->add_item(aciGetItemLoad(value_item, load_mode));
+	if (with_price && !uvsCurrentWorldUnable)
+		panel->add_item(aciGetPrice((iListElement *)value_item, ITEMS_MODE, 1));
+	panel->set_redraw();
 }
 
 static inline bool actint_button_anim_legacy_step() {
@@ -1596,7 +1704,7 @@ invItem::invItem(void) {
 
 	slotType = -1;
 
-	EvCode = 0;
+	evAction = ActIntAction::none;
 
 	flags = 0;
 
@@ -1705,85 +1813,9 @@ void invItem::finit(void) {
 
 // TODO need fast malloc
 void CounterPanel::redraw(void) {
-	int i, x, y, digits, ox, dx = aCellSize + 1, v = *value_ptr, col,
-							 bcol = aciCurColorScheme[ACI_BACK_COL], col_sz = 0;
-	char *ptr;
-	unsigned char *buf = NULL, *p = NULL;
-	iScreenObject *obj;
-
-	if (ID == CREDITS_COUNTER)
-		v = aciGetCurCredits();
-
-#ifdef _ACI_BML_FONTS_
-	if (flags & CP_RANGE_FONT) {
-		col = aciCurColorScheme[FM_SELECT_START];
-		col_sz = aciCurColorScheme[FM_SELECT_SIZE];
-	} else {
-		col = (aciCurColorScheme[COUNTER_BORDER_COL] << 8) | aciCurColorScheme[COUNTER_COL];
-	}
-#else
-	col = aciCurColorScheme[COUNTER_COL];
-#endif
-
-	unsigned char *frm = aCellFrame;
-
-	last_value = v;
-
-	if (flags & CP_RANGE_FONT) {
-		y = (dx - aScrFonts32[font]->SizeY) >> 1;
-		ox = (dx - aScrFonts32[font]->SizeX) >> 1;
-	} else {
-		y = (dx - aScrFonts[font]->SizeY) >> 1;
-		ox = (dx - aScrFonts[font]->SizeX) >> 1;
-	}
-
-	if (!iScreenOwner) {
-		buf = new unsigned char[SizeX * SizeY];
-	} else {
-		if (!(iScreenOwner->flags & EL_DATA_LOADED))
-			return;
-		obj = (iScreenObject *)iScreenOwner->owner;
-		obj->flags |= OBJ_MUST_REDRAW;
-		buf = (unsigned char *)iScreenOwner->fdata;
-	}
-	p = new unsigned char[dx * dx];
-
-	memset(buf, 0, SizeX * SizeY);
-	memcpy(p, frm, dx * dx);
-
-	xconv->init();
-	*xconv <= v;
-
-	ptr = xconv->address();
-	digits = strlen(ptr);
-
-	x = 0;
-	swap_buf_col(1, bcol, dx, dx, p);
-	swap_buf_col(2, bcol, dx, dx, p);
-	for (i = 0; i < MaxLen; i++) {
-		mem_putspr(x, 0, dx, dx, SizeX, SizeY, p, buf);
-		x += dx - 1;
-	}
-
-	x = (MaxLen - digits) * dx;
-	for (i = 0; i < digits; i++) {
-		if (flags & CP_RANGE_FONT)
-			aPutChar32(x + ox, y, font, col, col_sz, ptr[i], SizeX, buf);
-		else
-			aPutChar(x + ox, y, font, col, ptr[i], SizeX, SizeY, buf);
-		x += dx - 1;
-	}
-	if (!iScreenOwner) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_HIDDEN_FON);
-		if (ibs)
-			ibs->show();
-	}
-
-	flags &= ~CP_REDRAW;
-	if (!iScreenOwner) {
-		delete[] buf;
-	}
-	delete[] p;
+	// The drawing body lives in the UI layer now; the native counter keeps
+	// its state, value pointer and call site.
+	vangers::ui::DrawActIntCounter(this);
 }
 
 void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
@@ -1908,7 +1940,7 @@ void invItem::clone(invItem *p) {
 
 	p->slotType = slotType;
 
-	p->EvCode = EvCode;
+	p->evAction = evAction;
 
 	p->flags = flags;
 
@@ -2332,7 +2364,7 @@ aButton::aButton(void) {
 
 	curCount = activeCount = 0;
 
-	eventCode = 0;
+	action = ActIntAction::none;
 	eventData = 0;
 
 	numFrames = 0;
@@ -3186,11 +3218,7 @@ void invMatrix::init(void) {
 }
 
 void aButton::redraw(void) {
-	int index = cur_frame * SizeX * SizeY;
-	char *ptr = frameSeq + index;
-
-	XGR_PutSpr(PosX, PosY, SizeX, SizeY, ptr, XGR_HIDDEN_FON);
-	flags &= ~B_REDRAW;
+	vangers::ui::DrawActIntButton(this);
 }
 
 void actIntDispatcher::ind_redraw(void) {
@@ -3699,7 +3727,7 @@ void actIntDispatcher::flush(void) {
 		if (button_anim_step && b->activeCount && b->flags & B_PRESSED) {
 			if (b->curCount >= b->activeCount) {
 				b->press();
-				send_event(b->eventCode, b->eventData);
+				send_event(b->action, b->eventData);
 			} else
 				b->curCount++;
 		}
@@ -3717,7 +3745,7 @@ void actIntDispatcher::flush(void) {
 			if (button_anim_step && b->activeCount && b->flags & B_PRESSED) {
 				if (b->curCount >= b->activeCount) {
 					b->press();
-					send_event(b->eventCode, b->eventData);
+					send_event(b->action, b->eventData);
 				} else
 					b->curCount++;
 			}
@@ -3736,7 +3764,7 @@ void actIntDispatcher::flush(void) {
 			if (button_anim_step && b->activeCount && b->flags & B_PRESSED) {
 				if (b->curCount >= b->activeCount) {
 					b->press();
-					send_event(b->eventCode, b->eventData);
+					send_event(b->action, b->eventData);
 				} else
 					b->curCount++;
 			}
@@ -4515,215 +4543,16 @@ void fncMenuItem::redraw_str(
 }
 
 void fncMenu::redraw(void) {
-	int i, b_col, sx, sy;
-	unsigned char *buf;
-	fncMenuItem *p = firstItem;
-	iScreenObject *obj;
-
-	flags &= ~FM_REDRAW;
-	if (!(flags & FM_ACTIVE)) {
-		if (!curFunction && bml) {
-			bml->show();
-		} else
-			redraw_fnc(PosX, PosY, SizeX, SizeY, curFunction);
-	} else {
-		init_redraw();
-
-		if (!iScreenOwner) {
-			buf = new unsigned char[SizeX * SizeY];
-		} else {
-			if (!(iScreenOwner->flags & EL_DATA_LOADED))
-				return;
-			obj = (iScreenObject *)iScreenOwner->owner;
-			obj->flags |= OBJ_MUST_REDRAW;
-			if (!bCol)
-				obj->flags |= OBJ_CLEAR_FON;
-			buf = (unsigned char *)iScreenOwner->fdata;
-
-			sx = iScreenOwner->SizeX;
-			sy = iScreenOwner->SizeY;
-		}
-
-		if (!(flags & FM_NO_ALIGN)) {
-			b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
-			memset(buf, b_col, SizeX * SizeY);
-		}
-
-		if (items->Size) {
-			if (prefix) {
-				curItem->redraw_str(SizeX, SizeY, buf, PrefixX, PrefixY, prefix);
-				if (postfix)
-					curItem->redraw_str(
-						SizeX,
-						SizeY,
-						buf,
-						PrefixX + PrefixSX + curItem->SizeX + FM_PREFIX_DELTA * 2,
-						PrefixY,
-						postfix
-					);
-			}
-			if (VItems < items->Size) {
-				if (flags & FM_RANGE_FONT) {
-					up_obj->flags |= FM_RANGE_FONT;
-					down_obj->flags |= FM_RANGE_FONT;
-				}
-				if (!(flags & FM_NO_ALIGN)) {
-					up_obj->redraw(SizeX, SizeY, buf, up_obj->PosX + PrefixDelta, up_obj->PosY);
-					down_obj->redraw(
-						SizeX, SizeY, buf, down_obj->PosX + PrefixDelta, down_obj->PosY
-					);
-				} else {
-					up_obj->redraw(
-						sx, sy, buf, up_obj->PosX + PrefixDelta + PosX, up_obj->PosY + PosY
-					);
-					down_obj->redraw(
-						sx, sy, buf, down_obj->PosX + PrefixDelta + PosX, down_obj->PosY + PosY
-					);
-				}
-			}
-			if (!(flags & FM_NO_ALIGN)) {
-				for (i = 0; i < VItems; i++) {
-					if (p == curItem)
-						p->flags |= FM_SELECTED;
-					else
-						p->flags &= ~FM_SELECTED;
-
-					p->redraw(SizeX, SizeY, buf, p->PosX + PrefixDelta, p->PosY);
-					p = (fncMenuItem *)p->next;
-					if (p == firstItem)
-						i = VItems;
-				}
-			} else {
-				for (i = 0; i < VItems; i++) {
-					if (p == curItem)
-						p->flags |= FM_SELECTED;
-					else
-						p->flags &= ~FM_SELECTED;
-
-					p->redraw(sx, sy, buf, p->PosX + PrefixDelta + PosX, p->PosY + PosY);
-					p = (fncMenuItem *)p->next;
-					if (p == firstItem)
-						i = VItems;
-				}
-			}
-			if (!iScreenOwner) {
-				XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-				delete[] buf;
-			}
-		}
-	}
-	if (ibs)
-		ibs->show();
-
-	if (flags & FM_OFF) {
-		flags &= ~(FM_ACTIVE | FM_OFF);
-	}
+	// The drawing body lives in the layout/renderer layer now. Until the
+	// function menus are constructed from the layout model, the native menu
+	// object still owns the call site.
+	vangers::ui::DrawActIntMenu(this);
 }
 
 void InfoPanel::redraw(void) {
-	int i, x, y, fnt, col, col1 = 0, col_sz, tmp1, tmp2;
-	unsigned char *buf;
-	iScreenObject *obj;
-	InfoPanelItem *p = (InfoPanelItem *)items->first;
-
-	if (!iScreenOwner) {
-		buf = new unsigned char[SizeX * SizeY];
-	} else {
-		if (!(iScreenOwner->flags & EL_DATA_LOADED))
-			return;
-		obj = (iScreenObject *)iScreenOwner->owner;
-		obj->flags |= OBJ_MUST_REDRAW;
-		if (!bCol)
-			obj->flags |= OBJ_CLEAR_FON;
-		buf = (unsigned char *)iScreenOwner->fdata;
-	}
-
-	int b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
-	memset(buf, b_col, SizeX * SizeY);
-
-	if (!(flags & IP_RANGE_FONT))
-		y = OffsY + ((SizeY - items->Size * (aScrFonts[font]->SizeY + vSpace)) >> 1);
-	else
-		y = OffsY + ((SizeY - items->Size * (aScrFonts32[font]->SizeY + vSpace)) >> 1);
-
-	for (i = 0; i < items->Size; i++) {
-		if (p->font == -1)
-			fnt = font;
-		else
-			fnt = p->font;
-
-#ifdef _ACI_BML_FONTS_
-		col1 = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
-		if (p->color == -1) {
-			if (!(flags & IP_RANGE_FONT)) {
-				col = (aciCurColorScheme[FM_UNSELECT_BORDER_COL] << 8) |
-					  aciCurColorScheme[FM_UNSELECT_COL];
-				col |= (col1 << 16);
-			} else {
-				col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-					  aciCurColorScheme[FM_UNSELECT_START];
-				col_sz =
-					(aciCurColorScheme[FM_SELECT_SIZE] << 16) | aciCurColorScheme[FM_UNSELECT_SIZE];
-			}
-		} else {
-			if (!(flags & IP_RANGE_FONT)) {
-				col = col1;
-			} else {
-				if (p->color & (~0xFFFF)) {
-					tmp1 = p->color & 0xFF;
-					tmp2 = (p->color >> 8) & 0xFF;
-					col = (tmp2 << 16) | tmp1;
-
-					tmp1 = (p->color >> 16) & 0xFF;
-					tmp2 = (p->color >> 24) & 0xFF;
-					col_sz = (tmp2 << 16) | tmp1;
-				} else {
-					col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-						  aciCurColorScheme[FM_SELECT_START];
-					col_sz = (aciCurColorScheme[FM_SELECT_SIZE] << 16) |
-							 aciCurColorScheme[FM_SELECT_SIZE];
-				}
-			}
-		}
-#else
-		if (p->color == -1)
-			col = aciCurColorScheme[FM_UNSELECT_COL];
-		else
-			col = aciCurColorScheme[FM_SELECT_COL];
-#endif
-
-		if (flags & IP_NO_ALIGN) {
-			x = OffsX;
-		} else {
-			if (!(flags & IP_RANGE_FONT))
-				x = OffsX +
-					((SizeX - aStrLen((unsigned char *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
-			else
-				x = OffsX + ((SizeX - aStrLen32((void *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
-		}
-		if (y < 0)
-			ErrH.Abort("InfoPanel overflow...");
-		if (!(flags & IP_RANGE_FONT)) {
-			aPutStr(x, y, fnt, col, (unsigned char *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
-		} else {
-			aPutStr32(x, y, fnt, col, col_sz, (void *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
-		}
-
-		if (!(flags & IP_RANGE_FONT))
-			y += aScrFonts[font]->SizeY + vSpace;
-		else
-			y += aScrFonts32[font]->SizeY + vSpace;
-
-		p = (InfoPanelItem *)p->next;
-	}
-	if (!iScreenOwner) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-		delete[] buf;
-	}
-
-	if (ibs)
-		ibs->show();
-	flags &= ~IP_REDRAW;
+	// The drawing body lives in the layout/renderer layer now; the native
+	// panel object still owns the rows and the call site.
+	vangers::ui::DrawActIntInfoPanel(this);
 }
 
 void fncMenu::flush(void) {
@@ -4869,7 +4698,7 @@ void actIntDispatcher::KeyQuant(void) {
 						if (bt->check_xy(iMouseX, iMouseY)) {
 							bt->press();
 							SOUND_SELECT();
-							send_event(bt->eventCode, bt->eventData);
+							send_event(bt->action, bt->eventData);
 						}
 					}
 					bt = (aButton *)bt->prev;
@@ -4884,7 +4713,7 @@ void actIntDispatcher::KeyQuant(void) {
 							if (bt->check_xy(iMouseX, iMouseY)) {
 								bt->press();
 								SOUND_SELECT();
-								send_event(bt->eventCode, bt->eventData);
+								send_event(bt->action, bt->eventData);
 							}
 						}
 						bt = (aButton *)bt->prev;
@@ -4899,7 +4728,7 @@ void actIntDispatcher::KeyQuant(void) {
 						if (bt->check_xy(iMouseX, iMouseY)) {
 							bt->press();
 							SOUND_SELECT();
-							send_event(bt->eventCode, bt->eventData);
+							send_event(bt->action, bt->eventData);
 						}
 					}
 					bt = (aButton *)bt->prev;
@@ -4960,13 +4789,13 @@ void actIntDispatcher::KeyQuant(void) {
 			if (iCheckKeyID(iKEY_SKIP_TEXT, k)) {
 				if (!ScrTextData->NextPage()) {
 					aciTextEndFlag = 1;
-					send_event(EV_LEAVE_TEXT_MODE);
+					send_event(ActIntAction::leave_text_mode);
 				}
 			}
 		}
 
 		if (iCheckKeyID(iKEY_FULLSCREEN, k)) {
-			send_event(EV_FULLSCR_CHANGE);
+			send_event(ActIntAction::fullscreen_change);
 		}
 
 		if (NetworkON) {
@@ -4974,26 +4803,26 @@ void actIntDispatcher::KeyQuant(void) {
 				aciShowFrags();
 			}
 			if (iCheckKeyID(iKEY_CHAT, k)) {
-				send_event(EV_ENTER_CHAT);
+				send_event(ActIntAction::enter_chat);
 			}
 		}
 
 		if (!(flags & AS_FULLSCR)) {
 			if (iCheckKeyID(iKEY_REDUCE_VIEW, k)) {
 				if (curMode != AS_INV_MODE) {
-					send_event(EV_CHANGE_SCREEN, 1);
+					send_event(ActIntAction::change_screen, 1);
 				}
 			}
 			if (iCheckKeyID(iKEY_ENLARGE_VIEW, k)) {
 				if (curMode != AS_INV_MODE) {
-					send_event(EV_CHANGE_SCREEN, 3);
+					send_event(ActIntAction::change_screen, 3);
 				}
 			}
 		} else {
 			if (iCheckKeyID(iKEY_INVENTORY, k)) {
 				if (curMode != AS_INV_MODE)
-					send_event(EV_SET_MODE, AS_INV_MODE);
-				send_event(EV_FULLSCR_CHANGE);
+					send_event(ActIntAction::set_mode, AS_INV_MODE);
+				send_event(ActIntAction::fullscreen_change);
 			}
 		}
 
@@ -5007,7 +4836,7 @@ void actIntDispatcher::KeyQuant(void) {
 					if (bt->scankey->check(k)) {
 						bt->press();
 						SOUND_SELECT();
-						send_event(bt->eventCode, bt->eventData);
+						send_event(bt->action, bt->eventData);
 					}
 				}
 				bt = (aButton *)bt->prev;
@@ -5020,7 +4849,7 @@ void actIntDispatcher::KeyQuant(void) {
 						if (bt->scankey->check(k)) {
 							bt->press();
 							SOUND_SELECT();
-							send_event(bt->eventCode, bt->eventData);
+							send_event(bt->action, bt->eventData);
 						}
 					}
 					bt = (aButton *)bt->prev;
@@ -5033,7 +4862,7 @@ void actIntDispatcher::KeyQuant(void) {
 						if (bt->scankey->check(k)) {
 							bt->press();
 							SOUND_SELECT();
-							send_event(bt->eventCode, bt->eventData);
+							send_event(bt->action, bt->eventData);
 						}
 					}
 					bt = (aButton *)bt->prev;
@@ -5166,14 +4995,17 @@ void actIntDispatcher::iKeyTrap(int cd) {
 	}
 }
 
-void actIntDispatcher::send_event(int cd, int dt, actintItemData *p) {
-	if (cd == EV_CHANGE_MODE || cd == EV_SET_MODE) {
+void actIntDispatcher::send_event(ActIntAction action, int dt, actintItemData *p) {
+	if (action == ActIntAction::none)
+		return;
+
+	if (action == ActIntAction::change_mode || action == ActIntAction::set_mode) {
 		if (!(flags & AS_CHANGE_MODE)) {
 			flags |= AS_CHANGE_MODE;
-			events->put(cd, dt, p);
+			events->put(action, dt, p);
 		}
 	} else
-		events->put(cd, dt, p);
+		events->put(action, dt, p);
 }
 
 static void aciResetMatrixVisualState(invMatrix *m) {
@@ -5186,9 +5018,414 @@ static void aciResetMatrixVisualState(invMatrix *m) {
 
 static const int ACI_IINV_MOVE_CLOSE_LOCK_FRAMES = 1;
 
+namespace {
+
+using ActIntActionHandler = void (*)(actIntDispatcher *dispatcher, actEvent *event);
+
+void handle_put_item(actIntDispatcher *dispatcher, actEvent *event) {
+	dispatcher->put_item(event->ptr);
+}
+
+void handle_drop_item(actIntDispatcher *dispatcher, actEvent *event) {
+	dispatcher->remove_item(event->ptr);
+}
+
+void handle_put_in_slot(actIntDispatcher *dispatcher, actEvent *event) {
+	dispatcher->put_in_slot(event->ptr);
+}
+
+void handle_next_phrase(actIntDispatcher *, actEvent *) {
+	aciNextPhrase();
+}
+
+void handle_change_mode(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->change_mode();
+}
+
+void handle_set_mode(actIntDispatcher *dispatcher, actEvent *event) {
+	if (event->data != dispatcher->curMode)
+		dispatcher->change_mode();
+}
+
+void handle_activate_menu(actIntDispatcher *dispatcher, actEvent *event) {
+	if (dispatcher->curMode != AS_INFO_MODE)
+		return;
+
+	fncMenu *menu = dispatcher->get_menu(event->data);
+	if (!menu)
+		ErrH.Abort("Bad event data...");
+
+	if (menu->trigger) {
+		if (menu->trigger->flags & B_PRESSED)
+			menu->flags &= ~FM_ACTIVE;
+		else
+			menu->flags |= FM_ACTIVE;
+	} else
+		menu->flags ^= FM_ACTIVE;
+
+	menu->curItem = menu->get_fnc_item(menu->curFunction);
+	if (menu->VItems < menu->items->Size)
+		menu->firstItem = menu->curItem;
+	else
+		menu->firstItem = (fncMenuItem *)menu->items->first;
+
+	menu->set_redraw();
+}
+
+void handle_change_screen(actIntDispatcher *dispatcher, actEvent *event) {
+	if (dispatcher->curScrMode == event->data)
+		return;
+
+	dispatcher->prevScrMode = dispatcher->curScrMode;
+	dispatcher->curScrMode = event->data;
+	change_screen(event->data);
+}
+
+void handle_fullscreen_change(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->flags ^= AS_FULLSCR;
+	if (dispatcher->flags & AS_FULLSCR) {
+		dispatcher->set_fullscreen(true);
+	} else {
+		dispatcher->flags &= ~AS_TEXT_MODE;
+		dispatcher->set_fullscreen(false);
+	}
+}
+
+void handle_activate_iinv(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->flags |= AS_ISCREEN_INV_MODE;
+}
+
+void handle_deactivate_iinv(actIntDispatcher *dispatcher, actEvent *) {
+	if ((dispatcher->flags & AS_INV_MOVE_ITEM) ||
+		aciCurFrame <= dispatcher->invMoveItemCloseLockFrame)
+		return;
+
+	aciResetMatrixVisualState(dispatcher->curMatrix);
+	aciResetMatrixVisualState(dispatcher->secondMatrix);
+	dispatcher->flags &= ~AS_ISCREEN_INV_MODE;
+	dispatcher->flags &= ~AS_FULL_REDRAW;
+	dispatcher->flags |= AS_FULL_FLUSH;
+}
+
+void handle_activate_matrix(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->secondMatrix = dispatcher->alloc_matrix(aci_SecondMatrixID, 1);
+	dispatcher->secondMatrix->ScreenX += 400;
+	if (dispatcher->curMatrix) {
+		backupMatrix = dispatcher->alloc_matrix(dispatcher->curMatrix->type, 1);
+		dispatcher->curMatrix->backup(backupMatrix);
+	}
+	aciShowScMatrix();
+}
+
+void handle_deactivate_matrix(actIntDispatcher *dispatcher, actEvent *) {
+	if (dispatcher->flags & AS_INV_MOVE_ITEM)
+		return;
+
+	aciBuyItem();
+	aciSwapMatrices();
+	aciInitShopAvi();
+}
+
+void handle_evince_palette(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->flags |= AS_EVINCE_PALETTE;
+}
+
+void handle_init_matrix_obj(actIntDispatcher *, actEvent *) {
+	aci_setMatrixBorder();
+	aci_setScMatrixBorder();
+}
+
+void handle_init_sc_matrix_obj(actIntDispatcher *, actEvent *) {
+	aci_setScMatrixBorder();
+}
+
+void handle_redraw(actIntDispatcher *dispatcher, actEvent *) {
+	dispatcher->flags &= ~AS_FULL_REDRAW;
+}
+
+void handle_cancel_matrix(actIntDispatcher *, actEvent *) {
+	aciCancelMatrix();
+}
+
+void handle_auto_move_items(actIntDispatcher *, actEvent *) {
+	aciAutoMoveItems();
+}
+
+void handle_set_mech_name(actIntDispatcher *, actEvent *) {
+	aciSetMechName();
+}
+
+void handle_next_shop_avi(actIntDispatcher *, actEvent *) {
+	aciNextShopItem();
+	aciInitShopAvi();
+}
+
+void handle_prev_shop_avi(actIntDispatcher *, actEvent *) {
+	aciPrevShopItem();
+	aciInitShopAvi();
+}
+
+void handle_change_avi_list(actIntDispatcher *, actEvent *) {
+	aciChangeList();
+	aciInitShopAvi();
+}
+
+void handle_buy_item(actIntDispatcher *, actEvent *) {
+	aciBuyItem();
+	aciInitShopAvi();
+}
+
+void handle_set_item_pickup(actIntDispatcher *, actEvent *) {
+#ifdef VANGERS_SCRIPTING
+	bool enabled = false;
+	if (uvsLiveInventoryPickup("items", aciPickupItems != 0, &enabled)) {
+		aciPickupItems = enabled ? 1 : 0;
+		return;
+	}
+#endif
+	aciPickupItems ^= 1;
+}
+
+void handle_set_weapon_pickup(actIntDispatcher *, actEvent *) {
+#ifdef VANGERS_SCRIPTING
+	bool enabled = false;
+	if (uvsLiveInventoryPickup("weapons", aciPickupDevices != 0, &enabled)) {
+		aciPickupDevices = enabled ? 1 : 0;
+		return;
+	}
+#endif
+	aciPickupDevices ^= 1;
+}
+
+void handle_activate_shop_menu(actIntDispatcher *, actEvent *) {
+	aciInitShopList();
+}
+
+void handle_choose_shop_item(actIntDispatcher *, actEvent *) {
+	aciChooseShopItem();
+}
+
+void handle_show_quests(actIntDispatcher *, actEvent *) {
+	aciBuildQuestList();
+}
+
+void handle_ask_quest(actIntDispatcher *, actEvent *) {
+	aciAskQuestion();
+}
+
+void handle_get_block_phrase(actIntDispatcher *, actEvent *) {
+	aciShowBlockPhrase();
+}
+
+void handle_try_enter(actIntDispatcher *, actEvent *) {
+	aciActionEvent();
+}
+
+void handle_get_cirt(actIntDispatcher *, actEvent *event) {
+	aciSendEvent2itmdsp(ACI_ACTIVATE_ITEM, event->ptr);
+}
+
+void handle_get_eleech(actIntDispatcher *, actEvent *) {
+	aciGetEleech();
+}
+
+void handle_get_rubox(actIntDispatcher *, actEvent *) {
+	aciGetRubox();
+}
+
+void handle_lock_iscreen(actIntDispatcher *, actEvent *) {
+	iScrDisp->lock_events();
+}
+
+void handle_unlock_iscreen(actIntDispatcher *, actEvent *) {
+	iScrDisp->unlock_events();
+}
+
+void handle_iscreen_keytrap(actIntDispatcher *, actEvent *event) {
+	iScrDisp->key_trap(event->data);
+}
+
+void handle_sell_move_item(actIntDispatcher *, actEvent *) {
+	aciSellMoveItem();
+}
+
+void handle_change_avi_index(actIntDispatcher *, actEvent *) {
+	aciChangeAviIndex();
+	aciInitShopAvi();
+}
+
+void handle_teleport(actIntDispatcher *dispatcher, actEvent *event) {
+	if (!dispatcher->wMap)
+		return;
+
+	aciWorldIndex = dispatcher->wMap->world_ptr[event->data]->uvsID;
+	aciPrevJumpCount = -1;
+	if (!(dispatcher->flags & AS_FULLSCR)) {
+		dispatcher->flags &= ~AS_TEXT_MODE;
+		dispatcher->set_fullscreen(true);
+	}
+	dispatcher->lock();
+}
+
+void handle_init_buttons(actIntDispatcher *, actEvent *) {
+	aciInitShopButtons();
+}
+
+void handle_show_text(actIntDispatcher *dispatcher, actEvent *) {
+	if (!(dispatcher->flags & AS_FULLSCR))
+		dispatcher->set_fullscreen(true);
+
+	dispatcher->ScrTextData->color = aciTEXT_COLOR;
+	dispatcher->flags |= AS_TEXT_MODE;
+}
+
+void handle_hide_text(actIntDispatcher *dispatcher, actEvent *) {
+	if (dispatcher->flags & AS_FULLSCR)
+		dispatcher->set_fullscreen(false);
+
+	dispatcher->ScrTextData->clear();
+	dispatcher->flags &= ~AS_TEXT_MODE;
+}
+
+void handle_lock_interface(actIntDispatcher *dispatcher, actEvent *) {
+	if (!(dispatcher->flags & AS_FULLSCR)) {
+		dispatcher->flags &= ~AS_TEXT_MODE;
+		dispatcher->set_fullscreen(true);
+	}
+	dispatcher->lock();
+}
+
+void handle_unlock_interface(actIntDispatcher *dispatcher, actEvent *) {
+	if (dispatcher->flags & AS_FULLSCR)
+		dispatcher->set_fullscreen(false);
+
+	dispatcher->unlock();
+}
+
+void handle_protractor_event(actIntDispatcher *, actEvent *event) {
+	aciProtractorEvent = event->data;
+}
+
+void handle_mech_messiah_event(actIntDispatcher *, actEvent *event) {
+	aciMechMessiahEvent = event->data;
+}
+
+void handle_pause_aml(actIntDispatcher *, actEvent *) {
+	aciML_Pause();
+}
+
+void handle_resume_aml(actIntDispatcher *, actEvent *) {
+	aciML_Resume();
+}
+
+void handle_enter_chat(actIntDispatcher *dispatcher, actEvent *) {
+	if (!(dispatcher->flags & AS_FULLSCR)) {
+		dispatcher->flags &= ~AS_TEXT_MODE;
+		dispatcher->set_fullscreen(true);
+	}
+	dispatcher->lock();
+	iChatInit();
+	dispatcher->flags |= AS_CHAT_MODE;
+}
+
+void handle_item_text(actIntDispatcher *, actEvent *event) {
+	aciSendEvent2itmdsp(ACI_SHOW_ITEM_TEXT, event->ptr);
+}
+
+void handle_leave_chat(actIntDispatcher *dispatcher, actEvent *) {
+	if (dispatcher->flags & AS_FULLSCR)
+		dispatcher->set_fullscreen(false);
+
+	dispatcher->unlock();
+	iChatFinit();
+	dispatcher->flags &= ~AS_CHAT_MODE;
+}
+
+void handle_init_avi_object(actIntDispatcher *, actEvent *) {
+	aciInitAviObject();
+}
+
+struct ActIntActionBinding {
+	ActIntAction action;
+	ActIntActionHandler handler;
+};
+
+const ActIntActionBinding kActIntActionBindings[] = {
+	{ActIntAction::put_item, handle_put_item},
+	{ActIntAction::drop_item, handle_drop_item},
+	{ActIntAction::put_in_slot, handle_put_in_slot},
+
+	{ActIntAction::change_mode, handle_change_mode},
+	{ActIntAction::set_mode, handle_set_mode},
+	{ActIntAction::activate_menu, handle_activate_menu},
+	{ActIntAction::change_screen, handle_change_screen},
+	{ActIntAction::fullscreen_change, handle_fullscreen_change},
+	{ActIntAction::activate_iinv, handle_activate_iinv},
+	{ActIntAction::deactivate_iinv, handle_deactivate_iinv},
+	{ActIntAction::activate_matrix, handle_activate_matrix},
+	{ActIntAction::deactivate_matrix, handle_deactivate_matrix},
+	{ActIntAction::evince_palette, handle_evince_palette},
+	{ActIntAction::init_matrix_obj, handle_init_matrix_obj},
+	{ActIntAction::init_sc_matrix_obj, handle_init_sc_matrix_obj},
+	{ActIntAction::redraw, handle_redraw},
+	{ActIntAction::cancel_matrix, handle_cancel_matrix},
+	{ActIntAction::auto_move_items, handle_auto_move_items},
+	{ActIntAction::set_mech_name, handle_set_mech_name},
+	{ActIntAction::next_shop_avi, handle_next_shop_avi},
+	{ActIntAction::prev_shop_avi, handle_prev_shop_avi},
+	{ActIntAction::change_avi_list, handle_change_avi_list},
+	{ActIntAction::buy_item, handle_buy_item},
+	{ActIntAction::set_item_pickup, handle_set_item_pickup},
+	{ActIntAction::set_weapon_pickup, handle_set_weapon_pickup},
+	{ActIntAction::activate_shop_menu, handle_activate_shop_menu},
+	{ActIntAction::choose_shop_item, handle_choose_shop_item},
+	{ActIntAction::next_phrase, handle_next_phrase},
+	{ActIntAction::show_quests, handle_show_quests},
+	{ActIntAction::ask_quest, handle_ask_quest},
+	{ActIntAction::try_enter, handle_try_enter},
+	{ActIntAction::get_cirt, handle_get_cirt},
+	{ActIntAction::get_eleech, handle_get_eleech},
+	{ActIntAction::iscreen_keytrap, handle_iscreen_keytrap},
+	{ActIntAction::lock_iscreen, handle_lock_iscreen},
+	{ActIntAction::unlock_iscreen, handle_unlock_iscreen},
+	{ActIntAction::sell_move_item, handle_sell_move_item},
+	{ActIntAction::change_avi_index, handle_change_avi_index},
+	{ActIntAction::teleport, handle_teleport},
+	{ActIntAction::init_buttons, handle_init_buttons},
+	{ActIntAction::enter_text_mode, handle_show_text},
+	{ActIntAction::show_text, handle_show_text},
+	{ActIntAction::leave_text_mode, handle_hide_text},
+	{ActIntAction::hide_text, handle_hide_text},
+	{ActIntAction::lock_interface, handle_lock_interface},
+	{ActIntAction::unlock_interface, handle_unlock_interface},
+	{ActIntAction::protractor_event, handle_protractor_event},
+	{ActIntAction::mech_messiah_event, handle_mech_messiah_event},
+	{ActIntAction::get_block_phrase, handle_get_block_phrase},
+	{ActIntAction::pause_aml, handle_pause_aml},
+	{ActIntAction::resume_aml, handle_resume_aml},
+	{ActIntAction::enter_chat, handle_enter_chat},
+	{ActIntAction::leave_chat, handle_leave_chat},
+	{ActIntAction::item_text, handle_item_text},
+	{ActIntAction::get_rubox, handle_get_rubox},
+	{ActIntAction::init_avi_object, handle_init_avi_object},
+};
+
+const int ACTINT_ACTION_BINDING_COUNT =
+	sizeof(kActIntActionBindings) / sizeof(kActIntActionBindings[0]);
+
+void dispatch_actint_action(actIntDispatcher *dispatcher, actEvent *event) {
+	for (int i = 0; i < ACTINT_ACTION_BINDING_COUNT; i++) {
+		if (kActIntActionBindings[i].action == event->action) {
+			kActIntActionBindings[i].handler(dispatcher, event);
+			return;
+		}
+	}
+}
+
+} // namespace
+
 void actIntDispatcher::EventQuant(void) {
 	actEvent *p;
-	fncMenu *m;
 	calc_load();
 	aciSetTimePanel();
 	aciCurFrame++;
@@ -5200,7 +5437,7 @@ void actIntDispatcher::EventQuant(void) {
 
 	if (iChatExit) {
 		iChatExit = 0;
-		send_event(EV_LEAVE_CHAT);
+		send_event(ActIntAction::leave_chat);
 	}
 
 	aciTextColBright += aciTextColBrightDelta;
@@ -5219,260 +5456,7 @@ void actIntDispatcher::EventQuant(void) {
 
 	while (events->size) {
 		p = events->get();
-		switch (p->code) {
-		case EV_NEXT_PHRASE:
-			aciNextPhrase();
-			break;
-		case EV_CHANGE_MODE:
-			change_mode();
-			break;
-		case EV_SET_MODE:
-			if (p->data != curMode)
-				change_mode();
-			break;
-		case EV_ACTIVATE_MENU:
-			if (curMode == AS_INFO_MODE) {
-				m = get_menu(p->data);
-				if (!m)
-					ErrH.Abort("Bad event data...");
-				if (m->trigger) {
-					if (m->trigger->flags & B_PRESSED)
-						m->flags &= ~FM_ACTIVE;
-					else
-						m->flags |= FM_ACTIVE;
-				} else
-					m->flags ^= FM_ACTIVE;
-				m->curItem = m->get_fnc_item(m->curFunction);
-				if (m->VItems < m->items->Size)
-					m->firstItem = m->curItem;
-				else
-					m->firstItem = (fncMenuItem *)m->items->first;
-
-				m->set_redraw();
-			}
-			break;
-		case ACI_PUT_ITEM:
-			put_item(p->ptr);
-			break;
-		case ACI_DROP_ITEM:
-			remove_item(p->ptr);
-			break;
-		case EV_CHANGE_SCREEN:
-			if (curScrMode != p->data) {
-				prevScrMode = curScrMode;
-				curScrMode = p->data;
-				change_screen(p->data);
-			}
-			break;
-		case EV_FULLSCR_CHANGE:
-			flags ^= AS_FULLSCR;
-			if (flags & AS_FULLSCR) {
-				set_fullscreen(true);
-			} else {
-				flags &= ~AS_TEXT_MODE;
-				set_fullscreen(false);
-			}
-			break;
-		case EV_ACTIVATE_IINV:
-			flags |= AS_ISCREEN_INV_MODE;
-			break;
-		case EV_DEACTIVATE_IINV:
-			if ((flags & AS_INV_MOVE_ITEM) || aciCurFrame <= invMoveItemCloseLockFrame)
-				break;
-			aciResetMatrixVisualState(curMatrix);
-			aciResetMatrixVisualState(secondMatrix);
-			flags &= ~AS_ISCREEN_INV_MODE;
-			flags &= ~AS_FULL_REDRAW;
-			flags |= AS_FULL_FLUSH;
-			break;
-		case EV_ACTIVATE_MATRIX:
-			secondMatrix = alloc_matrix(aci_SecondMatrixID, 1);
-			secondMatrix->ScreenX += 400;
-			if (curMatrix) {
-				backupMatrix = alloc_matrix(curMatrix->type, 1);
-				curMatrix->backup(backupMatrix);
-			}
-			aciShowScMatrix();
-			break;
-		case EV_DEACTIVATE_MATRIX:
-			if (flags & AS_INV_MOVE_ITEM)
-				break;
-			aciBuyItem();
-			aciSwapMatrices();
-			aciInitShopAvi();
-			break;
-		case EV_EVINCE_PALETTE:
-			flags |= AS_EVINCE_PALETTE;
-			break;
-		case EV_INIT_MATRIX_OBJ:
-			aci_setMatrixBorder();
-			aci_setScMatrixBorder();
-			break;
-		case EV_INIT_SC_MATRIX_OBJ:
-			aci_setScMatrixBorder();
-			break;
-		case EV_REDRAW:
-			flags &= ~AS_FULL_REDRAW;
-			break;
-		case EV_CANCEL_MATRIX:
-			aciCancelMatrix();
-			break;
-		case EV_AUTO_MOVE_ITEMS:
-			aciAutoMoveItems();
-			break;
-		case EV_SET_MECH_NAME:
-			aciSetMechName();
-			break;
-		case EV_NEXT_SHOP_AVI:
-			aciNextShopItem();
-			aciInitShopAvi();
-			break;
-		case EV_PREV_SHOP_AVI:
-			aciPrevShopItem();
-			aciInitShopAvi();
-			break;
-		case EV_CHANGE_AVI_LIST:
-			aciChangeList();
-			aciInitShopAvi();
-			break;
-		case EV_BUY_ITEM:
-			aciBuyItem();
-			aciInitShopAvi();
-			break;
-		case EV_SET_ITM_PICKUP:
-			aciPickupItems ^= 1;
-			break;
-		case EV_SET_WPN_PICKUP:
-			aciPickupDevices ^= 1;
-			break;
-		case EV_ACTIVATE_SHOP_MENU:
-			aciInitShopList();
-			break;
-		case EV_CHOOSE_SHOP_ITEM:
-			aciChooseShopItem();
-			break;
-		case EV_SHOW_QUESTS:
-			aciBuildQuestList();
-			break;
-		case EV_ASK_QUEST:
-			aciAskQuestion();
-			break;
-		case EV_GET_BLOCK_PHRASE:
-			aciShowBlockPhrase();
-			break;
-		case EV_TRY_2_ENTER:
-			aciActionEvent();
-			break;
-		case EV_GET_CIRT:
-			aciSendEvent2itmdsp(ACI_ACTIVATE_ITEM, p->ptr);
-			break;
-		case ACI_PUT_IN_SLOT:
-			put_in_slot(p->ptr);
-			break;
-		case EV_GET_ELEECH:
-			aciGetEleech();
-			break;
-		case EV_GET_RUBOX:
-			aciGetRubox();
-			break;
-		case EV_LOCK_ISCREEN:
-			iScrDisp->lock_events();
-			break;
-		case EV_UNLOCK_ISCREEN:
-			iScrDisp->unlock_events();
-			break;
-		case EV_ISCR_KEYTRAP:
-			iScrDisp->key_trap(p->data);
-			break;
-		case EV_SELL_MOVE_ITEM:
-			aciSellMoveItem();
-			break;
-		case EV_CHANGE_AVI_INDEX:
-			aciChangeAviIndex();
-			aciInitShopAvi();
-			break;
-		case EV_START_SPEECH:
-			//				  aciStartSpeech();
-			break;
-		case EV_TELEPORT:
-			if (wMap) {
-				aciWorldIndex = wMap->world_ptr[p->data]->uvsID;
-				aciPrevJumpCount = -1;
-				if (!(flags & AS_FULLSCR)) {
-					flags &= ~AS_TEXT_MODE;
-					set_fullscreen(true);
-				}
-				lock();
-			}
-			break;
-		case EV_INIT_BUTTONS:
-			aciInitShopButtons();
-			break;
-		case EV_ENTER_TEXT_MODE:
-		case ACI_SHOW_TEXT:
-			if (!(flags & AS_FULLSCR)) {
-				set_fullscreen(true);
-			}
-			ScrTextData->color = aciTEXT_COLOR;
-			flags |= AS_TEXT_MODE;
-			break;
-		case EV_LEAVE_TEXT_MODE:
-		case ACI_HIDE_TEXT:
-			if (flags & AS_FULLSCR) {
-				set_fullscreen(false);
-			}
-			ScrTextData->clear();
-			flags &= ~AS_TEXT_MODE;
-			break;
-		case ACI_LOCK_INTERFACE:
-			if (!(flags & AS_FULLSCR)) {
-				flags &= ~AS_TEXT_MODE;
-				set_fullscreen(true);
-			}
-			lock();
-			break;
-		case ACI_UNLOCK_INTERFACE:
-			if (flags & AS_FULLSCR) {
-				set_fullscreen(false);
-			}
-			unlock(); // logical, functional blocking
-			break;
-		case EV_PROTRACTOR_EVENT:
-			aciProtractorEvent = p->data;
-			break;
-		case EV_MECH_MESSIAH_EVENT:
-			aciMechMessiahEvent = p->data;
-			break;
-		case EV_PAUSE_AML:
-			aciML_Pause();
-			break;
-		case EV_RESUME_AML:
-			aciML_Resume();
-			break;
-		case EV_ENTER_CHAT:
-			if (!(flags & AS_FULLSCR)) {
-				flags &= ~AS_TEXT_MODE;
-				set_fullscreen(true);
-			}
-			lock();
-			iChatInit();
-			flags |= AS_CHAT_MODE;
-			break;
-		case EV_ITEM_TEXT:
-			aciSendEvent2itmdsp(ACI_SHOW_ITEM_TEXT, p->ptr);
-			break;
-		case EV_LEAVE_CHAT:
-			if (flags & AS_FULLSCR) {
-				set_fullscreen(false);
-			}
-			unlock();
-			iChatFinit();
-			flags &= ~AS_CHAT_MODE;
-			break;
-		case EV_INIT_AVI_OBJECT:
-			aciInitAviObject();
-			break;
-		}
+		dispatch_actint_action(this, p);
 	}
 }
 
@@ -5608,9 +5592,9 @@ actEventHeap::~actEventHeap(void) {
 	delete[] mem_heap;
 }
 
-void actEventHeap::put(int cd, int dt, actintItemData *p) {
+void actEventHeap::put(ActIntAction action, int dt, actintItemData *p) {
 	if (size < AS_MAX_EVENT) {
-		table[last_index]->code = cd;
+		table[last_index]->action = action;
 		table[last_index]->data = dt;
 		table[last_index]->ptr = p;
 
@@ -6337,8 +6321,8 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 				if (!(flags & AS_ISCREEN)) {
 					if (curMatrix->matrix[index]->flags & AS_BUSY_CELL) {
 						p = curMatrix->matrix[index]->item;
-						if (p->EvCode) {
-							send_event(p->EvCode, 0, p->item_ptr);
+						if (p->evAction != ActIntAction::none) {
+							send_event(p->evAction, 0, p->item_ptr);
 							SOUND_DROP();
 						}
 					}
@@ -6487,20 +6471,9 @@ void actIntDispatcher::set_move_item(int index, int sflag) {
 		}
 	}
 	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
+		set_inventory_item_info(
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0, (flags & AS_ISCREEN) != 0
+		);
 	}
 	flags |= AS_INV_MOVE_ITEM;
 }
@@ -6571,20 +6544,9 @@ void actIntDispatcher::change_items(int x, int y, int sflag) {
 	curItem = p;
 
 	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
+		set_inventory_item_info(
+			iP, curItem, curItem, true, (flags & AS_ISCREEN) ? 1 : 0, (flags & AS_ISCREEN) != 0
+		);
 	}
 
 	set_mouse_cursor(p->frame, p->ScreenSizeX, p->ScreenSizeY);
@@ -6900,38 +6862,9 @@ void aIndData::build_pict(void) {
 }
 
 void aIndData::redraw(int dx, int dy) {
-	int i, x, y;
-	for (i = 0; i < NumVals; i++) {
-		if (*value_ptr[i] != value[i]) {
-			build_pict();
-			i = NumVals;
-		}
-	}
-	if (dx == -1) {
-		XGR_PutSpr(PosX, PosY, SizeX, SizeY, pict_buf, XGR_HIDDEN_FON);
-		if (bml)
-			bml->show();
-	} else {
-		switch (CornerNum) {
-		case IND_UP_LEFT:
-			x = dx;
-			y = dy;
-			break;
-		case IND_UP_RIGHT:
-			x = XGR_MAXX - dx - SizeX;
-			y = dy;
-			break;
-		case IND_DN_RIGHT:
-			x = XGR_MAXX - dx - SizeX;
-			y = XGR_MAXY - dy - SizeY;
-			break;
-		case IND_DN_LEFT:
-			x = dx;
-			y = XGR_MAXY - dy - SizeY;
-			break;
-		}
-		XGR_PutSpr(x, y, SizeX, SizeY, pict_buf, XGR_HIDDEN_FON);
-	}
+	// The drawing body lives in the UI layer now; the native indicator keeps
+	// its values and call site.
+	vangers::ui::DrawActIntIndicator(this, dx, dy);
 }
 
 void actIntDispatcher::init_inds(void) {
@@ -7442,10 +7375,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			p = get_item(id);
 			if (iP) {
 				if (p) {
-					iP->free_list();
-					iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-					iP->add_items(p->numComments, p->comments);
-					iP->set_redraw();
+					set_inventory_item_info(iP, p, p, false, 0, false);
 				} else {
 					XBuf = new XBuffer;
 					*XBuf < "Undefined item, ID = " <= id;
@@ -7517,10 +7447,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 								iP->free_list();
 								iP->set_redraw();
 							}
-							iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-							iP->add_items(p->numComments, p->comments);
-							if (p->pTemplate)
-								iP->add_item(aciGetItemLoad(p, 0));
+							set_inventory_item_info(iP, p, p, true, 0, false);
 							if (p->promptData && XGR_MouseObj.promptData) {
 								if (!pr) {
 									pr = new XGR_MousePromptData;
@@ -7727,12 +7654,8 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 					}
 					if (p) {
 						p1 = get_iitem(p->ID);
-						iP->add_item(p1->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-						iP->add_items(p1->numComments, p1->comments);
-						if (p1->pTemplate)
-							iP->add_item(aciGetItemLoad(p, 1));
-						if (!uvsCurrentWorldUnable)
-							iP->add_item(aciGetPrice((iListElement *)p, ITEMS_MODE, 1));
+						if (p1)
+							set_inventory_item_info(iP, p1, p, true, 1, true);
 					}
 				}
 			}
@@ -7786,12 +7709,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 							iP->set_redraw();
 						}
 						if (p) {
-							iP->add_item(p->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-							iP->add_items(p->numComments, p->comments);
-							if (p->pTemplate)
-								iP->add_item(aciGetItemLoad(p, 1));
-							if (!uvsCurrentWorldUnable)
-								iP->add_item(aciGetPrice((iListElement *)p, ITEMS_MODE, 1));
+							set_inventory_item_info(iP, p, p, true, 1, true);
 						}
 					}
 				}
@@ -8488,14 +8406,7 @@ void actIntDispatcher::put_in_slot(actintItemData *d) {
 							SOUND_DROP();
 							curItem = dvc;
 							if (iP) {
-								iP->free_list();
-								iP->add_item(
-									curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]
-								);
-								iP->add_items(curItem->numComments, curItem->comments);
-								if (curItem->pTemplate)
-									iP->add_item(aciGetItemLoad(curItem, 0));
-								iP->set_redraw();
+								set_inventory_item_info(iP, curItem, curItem, true, 0, false);
 							}
 							set_mouse_cursor(dvc->frame, dvc->ScreenSizeX, dvc->ScreenSizeY);
 						}
@@ -9439,6 +9350,26 @@ void aciWorldMap::show_jump_count(void) {
 	}
 }
 
+namespace {
+// The tutorial texts were originally compiled into the ActInt .uib prompt
+// fields. When live scripting is on, prefer the same text from the UI catalog
+// (keyed by the native button/indicator id) and keep the native string only as
+// the scripting-off fallback. The cache keeps the CP866 string alive because
+// XGR_MousePromptData::set_text only stores the pointer.
+const char *ResolveActIntPrompt(int id, const char *fallback) {
+#ifdef VANGERS_SCRIPTING
+	static std::unordered_map<int, std::string> cache;
+	std::string text;
+	if (uvsLiveActIntPrompt(id, &text)) {
+		std::string &stored = cache[id];
+		stored = vangers::settings::utf8_to_cp866(text);
+		return stored.c_str();
+	}
+#endif
+	return fallback;
+}
+} // namespace
+
 void actIntDispatcher::init_prompt(void) {
 	aButton *b;
 	aIndData *ind;
@@ -9450,13 +9381,13 @@ void actIntDispatcher::init_prompt(void) {
 		if (ind->promptData) {
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			p->set_text(ResolveActIntPrompt(ind->ID, ind->promptData));
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			p->set_text(ResolveActIntPrompt(ind->ID, ind->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9467,12 +9398,12 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9483,7 +9414,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			switch (b->ID) {
 			case ACI_WPN_PICKUP_BUTTON:
@@ -9503,7 +9434,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			p->set_text(ResolveActIntPrompt(b->ID, b->promptData));
 
 			infPrompt->AddElement((XListElement *)p);
 		}

@@ -1,0 +1,127 @@
+[[objects]]
+name = "behaviorpack:beacon"
+model = "Bug"
+behavior = "behaviors/test_behavior"
+
+[[effects]]
+name = "behaviorpack:spark"
+effect_id = 6
+behavior = "behaviors/test_behavior"
+
+[[sensors]]
+name = "behaviorpack:sensor"
+radius = 48
+height = 96
+behavior = "behaviors/test_behavior"
+
+[[engines]]
+name = "behaviorpack:engine"
+radius = 64
+height = 128
+behavior = "behaviors/test_behavior"
+
+[[bullets]]
+name = "behaviorpack:bullet"
+template = "rocket"
+behavior = "behaviors/test_behavior"
+
+[[devices]]
+name = "behaviorpack:device"
+template = "TestDevice"
+model = "Bug"
+behavior = "behaviors/test_behavior"
+
+[[messages]]
+name = "behaviorpack:warning"
+type = 7
+lines = [
+  { time = 30, color = 175, en = "Behavior warning", ru = "Предупреждение" },
+]
+
+[[items]]
+name = "behaviorpack:corn"
+type = 600
+status = 5
+size = 1
+count = 2
+
+[[mechs]]
+name = "behaviorpack:runner"
+model = "OxidizeMonk"
+type = 1
+category = 0
+
+[[mechs]]
+name = "behaviorpack:builder"
+model = "Ctor"
+type = 4
+category = 2
+
+[[music]]
+name = "behaviorpack:theme"
+file = "resource/music/behavior.ogg"
+
+[[sounds]]
+name = "behaviorpack:beep"
+file = "resource/sound/behavior.wav"
+
+[[worlds]]
+name = "behaviorpack:testworld"
+replace = "TestWorld"
+x_power = 4
+y_power = 5
+
+[[worlds]]
+name = "behaviorpack:neworld"
+add = true
+template = "TestWorld"
+x_power = 3
+y_power = 4
+light = [210, 240, 180]
+
+[[towns]]
+name = "behaviorpack:capital"
+replace = "TestTown"
+x = 5
+y = 6
+
+[[towns]]
+name = "behaviorpack:newtown"
+template = "TestTown"
+x = 3
+y = 3
+
+[[passages]]
+name = "behaviorpack:loop"
+from = "TestWorld"
+to = "TestWorld"
+x = 1
+y = 2
+
+[[passages]]
+name = "behaviorpack:to_neworld"
+from = "TestWorld"
+to = "behaviorpack:world/neworld"
+x = 2
+y = 2
+
+[[tabutasks]]
+name = "behaviorpack:courier"
+town = "TestTown"
+target = "item"
+work = "deliver"
+cash = 150
+luck = 4
+cycle = 30
+priority = 1
+items = ["TEST_GUN"]
+counts = [1]
+
+[[tabutasks]]
+name = "behaviorpack:scan"
+town = "TestTown"
+target = "item"
+work = "behaviorpack:scan"
+cash = 20
+items = ["TEST_GUN"]
+counts = [1]

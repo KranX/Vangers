@@ -12,6 +12,7 @@
 
 #include "network.h"
 #include "network_cancel.h"
+#include "network_protocol.h"
 #include "runtime.h"
 #include "xgraph.h"
 #include <chrono>
@@ -25,8 +26,8 @@ extern XStream fout;
 extern int frame;
 extern int GlobalExit;
 
-#define CLIENT_VERSION 6
-#define SERVER_VERSION 6
+#define CLIENT_VERSION vangers::network::kProtocolVersion
+#define SERVER_VERSION vangers::network::kProtocolVersion
 
 // zmod
 int zserver_version = 0;

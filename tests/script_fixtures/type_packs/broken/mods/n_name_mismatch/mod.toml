@@ -1,0 +1,4 @@
+name = 'other'
+entry = 'mods/other/init.lua'
+capabilities = ['content']
+content = ['content/types.toml']

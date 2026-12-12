@@ -1,0 +1,7 @@
+# Network identification screen.
+# VANGERS_UI_TEST_PAGE selects the native page; the shared runner drives its
+# NativeMapPage layout renderer.
+wait 2
+dump ${OUT}/identification.txt
+screenshot ${OUT}/identification.bmp
+quit

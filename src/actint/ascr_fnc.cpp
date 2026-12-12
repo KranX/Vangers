@@ -4,6 +4,9 @@
 #include "lang.h"
 #include <zlib.h>
 
+#include <fstream>
+#include <iostream>
+
 #if defined(__APPLE__) || (defined(__GNUC__) && __GNUC__ < 9)
 #	include <sys/stat.h>
 #else
@@ -19,14 +22,36 @@
 #include "../iscreen/hfont.h"
 #include "../iscreen/iml.h"
 #include "../iscreen/iscreen.h"
-#include "../iscreen/iscript.h"
+#include "../ui/acs_source_screens.h"
+#include "../ui/actint_bitmap_source.h"
+#include "../ui/actint_button_source.h"
+#include "../ui/actint_counter_source.h"
+#include "../ui/actint_indicator_source.h"
+#include "../ui/actint_item_source.h"
+#include "../ui/actint_location_source.h"
+#include "../ui/actint_matrix_source.h"
+#include "../ui/actint_menu_source.h"
+#include "../ui/actint_panel_source.h"
+#include "../ui/actint_prm_source.h"
+#include "../ui/actint_surface_source.h"
+#include "../ui/actint_world_source.h"
+#include "../ui/ml_source.h"
+#include "../ui/ui_content.h"
 
 #include "../units/magnum.h"
 #include "../units/uvsapi.h"
 #include "item_api.h"
 
+#include "../settings/text_encoding.h"
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
+#ifdef VANGERS_SCRIPTING
+#	include <string>
+#	include <utility>
+#	include <vector>
+
+#	include "../uvs/live_bridge.h"
+#endif
 
 #include "a_consts.h"
 
@@ -280,9 +305,6 @@ void mem_rectangle(
 	int mode,
 	void *buf
 );
-void aParseScript(const char *fname, const char *bname = NULL);
-void acsParseScript(const char *fname, const char *bname = NULL);
-
 void aciChangeWorld(int w_id);
 void aciInitWorldIDs(void);
 void aciPrepareWorldsMenu(void);
@@ -618,43 +640,143 @@ void aInit(void) {
 		aciTreeData->load("resource/iscreen/ldata/l7/border.xbm");
 	}
 
-#ifdef _BINARY_SCRIPT_
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_low2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("resource/actint/aci_low.scb");
-			acsParseScript("resource/actint/acs_low.scb");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_hi2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("resource/actint/aci_hi.scb");
-			acsParseScript("resource/actint/acs_low.scb");
-		}
+	const bool russian = lang() == RUSSIAN;
+	// The ActInt graph is built from the generated scripts/data TOML files.
+	aScrDisp = new actIntDispatcher;
+	aciML_D = new aciML_Dispatcher;
+
+	const auto report_source =
+		[](const char *name, bool ok, const std::string &error, const std::string &parity) {
+			if (!ok) {
+				std::cerr << "source ActInt " << name << " disabled: " << error << '\n';
+			} else if (parity != "ok") {
+				std::cerr << "source ActInt " << name << " parity mismatch: " << parity << '\n';
+			}
+		};
+
+	// The source graph needs the prototypes and cell grids before the parameter
+	// slots can be allocated and the item menus can be linked.
+	std::string matrix_error;
+	const bool matrix_ok =
+		vangers::ui::LoadSourceActIntMatrices(russian, actintLowResFlag != 0, &matrix_error);
+	report_source(
+		"matrices",
+		matrix_ok,
+		matrix_error,
+		matrix_ok ? vangers::ui::SourceActIntMatricesParityReport() : std::string()
+	);
+	std::string item_error;
+	const bool item_ok =
+		vangers::ui::LoadSourceActIntItems(russian, actintLowResFlag != 0, &item_error);
+	report_source(
+		"items",
+		item_ok,
+		item_error,
+		item_ok ? vangers::ui::SourceActIntItemsParityReport() : std::string()
+	);
+
+	std::string prm_error;
+	const bool prm_ok = vangers::ui::LoadSourceActIntParameters(&prm_error);
+	report_source(
+		"parameters",
+		prm_ok,
+		prm_error,
+		prm_ok ? vangers::ui::SourceActIntParametersParityReport() : std::string()
+	);
+	std::string menu_error;
+	const bool menu_ok =
+		vangers::ui::LoadSourceActIntMenus(russian, actintLowResFlag != 0, &menu_error);
+	report_source(
+		"menus",
+		menu_ok,
+		menu_error,
+		menu_ok ? vangers::ui::SourceActIntMenusParityReport() : std::string()
+	);
+	std::string bitmap_menu_error;
+	const bool bitmap_menu_ok =
+		vangers::ui::LoadSourceActIntBitmapMenus(actintLowResFlag != 0, &bitmap_menu_error);
+	report_source(
+		"bitmap menus",
+		bitmap_menu_ok,
+		bitmap_menu_error,
+		bitmap_menu_ok ? vangers::ui::SourceActIntBitmapMenusParityReport() : std::string()
+	);
+	std::string location_error;
+	const bool location_ok =
+		vangers::ui::LoadSourceActIntLocations(russian, actintLowResFlag != 0, &location_error);
+	report_source(
+		"locations",
+		location_ok,
+		location_error,
+		location_ok ? vangers::ui::SourceActIntLocationsParityReport() : std::string()
+	);
+	std::string indicator_error;
+	const bool indicator_ok =
+		vangers::ui::LoadSourceActIntIndicators(russian, actintLowResFlag != 0, &indicator_error);
+	report_source(
+		"indicators",
+		indicator_ok,
+		indicator_error,
+		indicator_ok ? vangers::ui::SourceActIntIndicatorsParityReport() : std::string()
+	);
+	std::string counter_error;
+	const bool counter_ok =
+		vangers::ui::LoadSourceActIntCounters(russian, actintLowResFlag != 0, &counter_error);
+	report_source(
+		"counters",
+		counter_ok,
+		counter_error,
+		counter_ok ? vangers::ui::SourceActIntCountersParityReport() : std::string()
+	);
+	std::string button_error;
+	const bool button_ok =
+		vangers::ui::LoadSourceActIntButtons(russian, actintLowResFlag != 0, &button_error);
+	report_source(
+		"buttons",
+		button_ok,
+		button_error,
+		button_ok ? vangers::ui::SourceActIntButtonsParityReport() : std::string()
+	);
+	std::string panel_error;
+	const bool panel_ok =
+		vangers::ui::LoadSourceActIntPanels(russian, actintLowResFlag != 0, &panel_error);
+	report_source(
+		"panels",
+		panel_ok,
+		panel_error,
+		panel_ok ? vangers::ui::SourceActIntPanelsParityReport() : std::string()
+	);
+
+	std::string world_error;
+	const bool world_ok =
+		vangers::ui::LoadSourceActIntWorld(russian, actintLowResFlag != 0, &world_error);
+	report_source(
+		"world",
+		world_ok,
+		world_error,
+		world_ok ? vangers::ui::SourceActIntWorldParityReport() : std::string()
+	);
+	std::string surface_error;
+	const bool surface_ok =
+		vangers::ui::LoadSourceActIntSurfaces(russian, actintLowResFlag != 0, &surface_error);
+	report_source(
+		"surfaces",
+		surface_ok,
+		surface_error,
+		surface_ok ? vangers::ui::SourceActIntSurfacesParityReport() : std::string()
+	);
+	std::string ml_error;
+	const bool ml_ok = vangers::ui::LoadSourceMlDatasets(&ml_error);
+	if (!ml_ok) {
+		std::cerr << "source ML datasets failed: " << ml_error << '\n';
+	} else if (vangers::ui::SourceMlParityReport() != "ok") {
+		std::cerr << "source ML parity mismatch: " << vangers::ui::SourceMlParityReport() << '\n';
 	}
-#else
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_low2.scr", "resource/actint/aci_low2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_low.scr", "resource/actint/aci_low.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_hi2.scr", "resource/actint/aci_hi2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_hi.scr", "resource/actint/aci_hi.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
+	std::string acs_error;
+	if (!vangers::ui::LoadSourceAcsScreens(&acs_error)) {
+		std::cerr << "source ACS screens failed: " << acs_error << '\n';
+		ErrH.Abort("source ACS screens failed");
 	}
-#endif
 	a_calc_tables();
 
 	if (!NetworkON) {
@@ -712,7 +834,7 @@ void aInit(void) {
 		aciItmTextQueue = new invItem *[ACI_ITEM_QUEUE_MAX];
 
 #ifdef _FULLSCREEN_MODE_
-	aScrDisp->send_event(EV_FULLSCR_CHANGE);
+	aScrDisp->send_event(ActIntAction::fullscreen_change);
 #endif
 
 	/*
@@ -1752,7 +1874,7 @@ void change_screen(int mode) {
 }
 
 void aciSendEvent2actint(int code, actintItemData *p, int data) {
-	aScrDisp->send_event(code, data, p);
+	aScrDisp->send_event(ActIntActionFromEventCode(code), data, p);
 }
 
 actintItemData *aciGetLast(void) {
@@ -2028,7 +2150,7 @@ void aci_iScreenQuant(void) {
 }
 
 void aci_SendEvent(int cd, int dt) {
-	aScrDisp->send_event(cd, dt);
+	aScrDisp->send_event(ActIntActionFromEventCode(cd), dt);
 }
 
 void aci_LocationQuantPrepare(void) {
@@ -2045,7 +2167,6 @@ void aci_LocationQuantPrepare(void) {
 static void aciFinishPauseScreen(void) {
 	if (!acsAllocFlag || !acsScrD)
 		return;
-
 	acsAllocFlag = 0;
 	if (!(aScrDisp->flags & AS_ISCREEN) && acsScrD->curScr) {
 		acsScrD->curScr->ChangeCoords(-(XGR_MAXX - 640) / 2, -(XGR_MAXY - 480) / 2);
@@ -2070,6 +2191,10 @@ static void aciFinishPauseScreen(void) {
 	iSaveData();
 	if (KeyBuf)
 		KeyBuf->clear();
+}
+
+void acsClosePauseScreen(void) {
+	aciFinishPauseScreen();
 }
 
 static void aciResetLocationPauseState(void) {
@@ -2513,8 +2638,6 @@ void aciSetTimePanel(void) {
 	if (!iPl)
 		return;
 
-	ConTimer.sTime.init();
-
 	if (NetworkON) {
 		GetNetworkGameTime(d, h, m, s);
 	} else {
@@ -2523,6 +2646,25 @@ void aciSetTimePanel(void) {
 		m = ConTimer.min;
 		s = ConTimer.sec;
 	}
+
+	const int col =
+		(aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
+
+#ifdef VANGERS_SCRIPTING
+	std::string live_label, live_time;
+	if (uvsLiveTimePanelLines(d, h, m, s, &live_label, &live_time)) {
+		const std::string label = vangers::settings::utf8_to_cp866(live_label);
+		const std::string time_text = vangers::settings::utf8_to_cp866(live_time);
+		iPl->free_list();
+		iPl->add_item(label.c_str());
+		iPl->add_item(time_text.c_str(), -1, col);
+		if (aScrDisp->flags & AS_ISCREEN)
+			iPl->set_redraw();
+		return;
+	}
+#endif
+
+	ConTimer.sTime.init();
 
 	if (d < 100)
 		ConTimer.sTime < " ";
@@ -2544,9 +2686,7 @@ void aciSetTimePanel(void) {
 
 	iPl->free_list();
 	iPl->add_item(aciSTR_DAY);
-	iPl->add_item(
-		p, -1, (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL]
-	);
+	iPl->add_item(p, -1, col);
 
 	if (aScrDisp->flags & AS_ISCREEN)
 		iPl->set_redraw();
@@ -2599,8 +2739,11 @@ void aciInitWorldIDs(void) {
 
 	memset(ids, -1, AS_MAX_WORLD);
 
-	for (i = 0; i < WORLD_MAX; i++) {
+	for (i = 0; i < WORLD_MAX && i < AS_MAX_WORLD; i++) {
 		wrld = WorldTable[i];
+		if (wrld == nullptr) {
+			continue;
+		}
 		a_wrld = aScrDisp->wMap->get_world_p(wrld->name);
 		if (a_wrld) {
 			ids[i] = a_wrld->ID;
@@ -3651,10 +3794,47 @@ void aciBuildShopList(void) {
 
 	aScrDisp->clear_menu(mn);
 
+#ifdef VANGERS_SCRIPTING
+	std::vector<uvsLiveShopListEntry> live_entries;
+	auto build_live_list = [&](const char *mode) -> bool {
+		std::vector<uvsLiveShopListRow> live_rows;
+		if (!uvsLiveShopListRows(mode, live_entries, &live_rows))
+			return false;
+		for (const uvsLiveShopListRow &row : live_rows) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(row.name);
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(encoded.c_str());
+			itm->fnc_code = row.code;
+			itm->init();
+			mn->add_item(itm);
+		}
+		return true;
+	};
+#endif
+
 	switch (iEvLineID) {
 	case MECHOS_MODE:
 	case MECHOS_LIST_MODE:
 		m = (invMatrix *)aScrDisp->i_matrixList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_matrixList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = m->uvsDataPtr != nullptr;
+			entry.has_name = m->mech_name != nullptr;
+			entry.class_id = 0;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(m->mech_name);
+			entry.code = m->type;
+			live_entries.push_back(std::move(entry));
+			m = (invMatrix *)m->next;
+		}
+		if (build_live_list("mech")) {
+			mn->curFunction = ((invMatrix *)iShopItem)->type;
+			iEvLineID = MECHOS_LIST_MODE;
+			break;
+		}
+		m = (invMatrix *)aScrDisp->i_matrixList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_matrixList->Size; i++) {
 			if (m->uvsDataPtr) {
 				if (m->mech_name) {
@@ -3673,6 +3853,25 @@ void aciBuildShopList(void) {
 	case ITEMS_MODE:
 	case ITEMS_LIST_MODE:
 		p = (invItem *)aScrDisp->i_itemList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = p->uvsDataPtr != nullptr;
+			entry.has_name = !p->ID_ptr.empty();
+			entry.class_id = p->classID;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(p->ID_ptr.c_str());
+			entry.code = p->ID;
+			live_entries.push_back(std::move(entry));
+			p = (invItem *)p->next;
+		}
+		if (build_live_list("item")) {
+			mn->curFunction = ((invItem *)iShopItem)->ID;
+			iEvLineID = ITEMS_LIST_MODE;
+			break;
+		}
+		p = (invItem *)aScrDisp->i_itemList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
 			if (p->uvsDataPtr && p->classID == AS_ITEM_CLASS) {
 				if (p->ID_ptr.size()) {
@@ -3691,6 +3890,25 @@ void aciBuildShopList(void) {
 	case WEAPONS_MODE:
 	case WEAPONS_LIST_MODE:
 		p = (invItem *)aScrDisp->i_itemList->first;
+#ifdef VANGERS_SCRIPTING
+		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
+			uvsLiveShopListEntry entry;
+			entry.has_data = p->uvsDataPtr != nullptr;
+			entry.has_name = !p->ID_ptr.empty();
+			entry.class_id = p->classID;
+			if (entry.has_name)
+				entry.name = vangers::settings::cp866_to_utf8(p->ID_ptr.c_str());
+			entry.code = p->ID;
+			live_entries.push_back(std::move(entry));
+			p = (invItem *)p->next;
+		}
+		if (build_live_list("weapon")) {
+			mn->curFunction = ((invItem *)iShopItem)->ID;
+			iEvLineID = WEAPONS_LIST_MODE;
+			break;
+		}
+		p = (invItem *)aScrDisp->i_itemList->first;
+#endif
 		for (i = 0; i < aScrDisp->i_itemList->Size; i++) {
 			if (p->uvsDataPtr && p->classID == AS_WEAPON_CLASS) {
 				if (p->ID_ptr.size()) {
@@ -4088,7 +4306,6 @@ int aciGetCurMatrixPrice(void) {
 }
 
 void aciBuildQuestList(void) {
-	int cd = 0;
 	char *p;
 	if (!aScrDisp->qMenu)
 		return;
@@ -4103,64 +4320,87 @@ void aciBuildQuestList(void) {
 	if (!p)
 		return;
 
-	aScrDisp->qMenu->finit();
-	aScrDisp->qMenu->init();
+	bool has_prefix = false, has_postfix = false;
+	std::string prefix_text, postfix_text;
+	std::vector<std::string> answers;
 
 	p = dgD->getQprefix();
 	if (p) {
-		m = new fncMenu;
-		m->flags |= FM_RANGE_FONT;
-		itm = aScrDisp->alloc_menu_item();
-		itm->init_name(p);
-		itm->fnc_code = 0;
-
-		itm->font = ACI_PHRASE_FONT;
-		itm->space = 1;
-
-		itm->init();
-		m->add_item(itm);
-
-		aScrDisp->qMenu->add(m);
+		has_prefix = true;
+		prefix_text = p;
 	}
 
 	p = dgD->findQfirst();
-	if (p) {
-		m = new fncMenu;
-		m->flags |= FM_RANGE_FONT;
-		while (p) {
-			itm = aScrDisp->alloc_menu_item();
-			itm->init_name(p);
-			itm->fnc_code = cd;
-
-			itm->font = ACI_PHRASE_FONT;
-			itm->space = 1;
-
-			itm->init();
-			m->add_item(itm);
-
-			cd++;
-
-			p = dgD->findQnext();
-		}
-		aScrDisp->qMenu->add(m, 1);
+	while (p) {
+		answers.push_back(p);
+		p = dgD->findQnext();
 	}
 
 	p = dgD->getQpostfix();
 	if (p) {
+		has_postfix = true;
+		postfix_text = p;
+	}
+
+	aScrDisp->qMenu->finit();
+	aScrDisp->qMenu->init();
+
+#ifdef VANGERS_SCRIPTING
+	std::vector<uvsLiveDialogMenuRow> live_rows;
+	if (uvsLiveDialogMenuRows(
+			has_prefix, prefix_text, answers, has_postfix, postfix_text, &live_rows
+		)) {
+		int current_kind = -1;
+		m = nullptr;
+		for (const uvsLiveDialogMenuRow &row : live_rows) {
+			if (row.kind != current_kind) {
+				if (m != nullptr)
+					aScrDisp->qMenu->add(m, current_kind == 1 ? 1 : 0);
+				m = new fncMenu;
+				m->flags |= FM_RANGE_FONT;
+				current_kind = row.kind;
+			}
+			const std::string encoded = vangers::settings::utf8_to_cp866(row.text);
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(encoded.c_str());
+			itm->fnc_code = row.code;
+			itm->font = ACI_PHRASE_FONT;
+			itm->space = 1;
+			itm->init();
+			m->add_item(itm);
+		}
+		if (m != nullptr)
+			aScrDisp->qMenu->add(m, current_kind == 1 ? 1 : 0);
+		aScrDisp->qMenu->init_redraw();
+		aScrDisp->qMenu->build();
+		aScrDisp->qMenu->set_redraw();
+		return;
+	}
+#endif
+
+	auto add_group = [&](int kind, const std::vector<std::string> &texts) {
+		if (texts.empty())
+			return;
 		m = new fncMenu;
 		m->flags |= FM_RANGE_FONT;
-		itm = aScrDisp->alloc_menu_item();
-		itm->init_name(p);
-		itm->fnc_code = 0;
+		for (std::size_t index = 0; index < texts.size(); ++index) {
+			itm = aScrDisp->alloc_menu_item();
+			itm->init_name(texts[index].c_str());
+			itm->fnc_code = kind == 1 ? static_cast<int>(index) : 0;
+			itm->font = ACI_PHRASE_FONT;
+			itm->space = 1;
+			itm->init();
+			m->add_item(itm);
+		}
+		aScrDisp->qMenu->add(m, kind == 1 ? 1 : 0);
+	};
+	if (has_prefix)
+		add_group(0, {prefix_text});
+	if (!answers.empty())
+		add_group(1, answers);
+	if (has_postfix)
+		add_group(2, {postfix_text});
 
-		itm->font = ACI_PHRASE_FONT;
-		itm->space = 1;
-
-		itm->init();
-		m->add_item(itm);
-
-		aScrDisp->qMenu->add(m);
-	}
 	aScrDisp->qMenu->init_redraw();
 	aScrDisp->qMenu->build();
 	aScrDisp->qMenu->set_redraw();
@@ -4587,7 +4827,7 @@ void aciPay4Item(invItem *p) {
 
 void aciHandleSubmenuEvent(int id, fncMenuItem *p) {
 	if (p->eventPtr) {
-		aci_SendEvent(p->eventPtr->code, p->eventPtr->data);
+		aScrDisp->send_event(p->eventPtr->action, p->eventPtr->data);
 		return;
 	}
 	switch (id) {
@@ -4638,6 +4878,30 @@ void aciChangeMouseItem(void) {
 void aciInitMechosInfo(invMatrix *p, InfoPanel *ip) {
 	ip->free_list();
 	if (p) {
+#ifdef VANGERS_SCRIPTING
+		const std::string name = p->mech_name != nullptr
+									 ? vangers::settings::cp866_to_utf8(p->mech_name)
+									 : std::string();
+		const bool has_data = p->uvsDataPtr != nullptr;
+		const int sell_price = has_data ? ((uvsActInt *)p->uvsDataPtr)->sell_price : 0;
+		std::vector<uvsLiveUiLine> live_lines;
+		if (uvsLiveShopInfoLines(
+				name,
+				has_data,
+				sell_price,
+				GMechos != nullptr,
+				uvsCurrentWorldUnable != 0,
+				&live_lines
+			)) {
+			const int highlight_color = aciCurColorScheme[FM_SELECT_COL];
+			for (const uvsLiveUiLine &line : live_lines) {
+				const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+				ip->add_item(encoded.c_str(), -1, line.highlight ? highlight_color : -1);
+			}
+			ip->set_redraw();
+			return;
+		}
+#endif
 		ip->add_item(p->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
 		if (!uvsCurrentWorldUnable) {
 			if (GMechos)
@@ -5233,6 +5497,52 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 		m->set_redraw();
 }
 
+void acsDumpScreenState(const char *path) {
+	if (path == nullptr || acsScrD == nullptr || acsScrD->curScr == nullptr)
+		return;
+
+	std::ofstream out(path, std::ios::binary);
+	if (!out)
+		return;
+
+	aciScreen *screen = acsScrD->curScr;
+	out << "screen=" << acsScrD->curScrID << '\n';
+	out << "screen_id=" << screen->ID << '\n';
+	out << "background=" << screen->backResID << '\n';
+
+	int index = 0;
+	for (aciScreenObject *object = (aciScreenObject *)screen->objList->fPtr; object != nullptr;
+		object = (aciScreenObject *)object->next) {
+		out << "object=" << index++ << ",id=" << object->ID << ",type=" << object->type
+			<< ",x=" << object->PosX << ",y=" << object->PosY << ",sx=" << object->SizeX
+			<< ",sy=" << object->SizeY << ",res=" << object->ResID << ",frame=" << object->curFrame
+			<< ",seq=" << (object->activeSeq != nullptr ? object->activeSeq->ID : -1)
+			<< ",flags=" << object->flags;
+
+		if (object->type == ACS_SCROLLER_OBJ) {
+			aciScreenScroller *scroller = (aciScreenScroller *)object;
+			out << ",value=" << scroller->CurValue << ",max=" << scroller->MaxValue;
+		} else if (object->type == ACS_INPUT_FIELD_OBJ) {
+			aciScreenInputField *field = (aciScreenInputField *)object;
+			out << ",state=" << field->get_state() << ",string=";
+			if (field->string != nullptr)
+				out << field->string;
+			out << ",color0=" << field->Color0 << ",color1=" << field->Color1
+				<< ",color2=" << field->Color2;
+		}
+		out << '\n';
+	}
+
+	int event_index = 0;
+	for (aciScreenEvent *event = (aciScreenEvent *)screen->events->fPtr; event != nullptr;
+		event = (aciScreenEvent *)event->next) {
+		out << "event=" << event_index++
+			<< ",active=" << ((event->flags & ACS_EVENT_ACTIVE) != 0 ? 1 : 0)
+			<< ",max=" << event->MaxTimer << '\n';
+	}
+	out.flush();
+}
+
 int acsQuant(void) {
 	int ret, k, firstQuant = 0;
 	if (!acsAllocFlag) {
@@ -5581,6 +5891,9 @@ void acsSaveData(void) {
 
 		GeneralSystemSave(fh);
 		dgD->save(fh);
+#ifdef VANGERS_SCRIPTING
+		uvsLiveScriptingSave(fh);
+#endif
 		CurrentWorld = -1;
 		fh.close();
 
@@ -5611,6 +5924,13 @@ void acsLoadData(void) {
 		time_len = (len >> 16) & 0xFF;
 		len &= 0xFF;
 		fh.seek(len + sizeof(int) + time_len, XS_BEG);
+#ifdef VANGERS_SCRIPTING
+		std::string preflight_error;
+		if (!uvsLivePreflightSave(fh, &preflight_error)) {
+			ErrH.Abort(preflight_error.c_str());
+			return;
+		}
+#endif
 		uniVangLoad(fh);
 
 		aciLoadUVSList(fh, &GItem, 1);
@@ -5703,6 +6023,9 @@ void acsLoadData(void) {
 		}
 		GeneralSystemLoad(fh);
 		dgD->load(fh);
+#ifdef VANGERS_SCRIPTING
+		uvsLiveScriptingLoad(fh);
+#endif
 		fh.close();
 
 #ifdef _ACI_PACK_SAVES_
@@ -6173,23 +6496,40 @@ void aciRedrawParamsPanel(int x, int y, int sx, int sy) {
 	if (aciCurLuck != aciPrevLuck || aciCurDominance != aciPrevDominance) {
 		pl->free_list();
 
-		pl->add_item(aciSTR_LUCK);
-		aciXConv->init();
-		*aciXConv <= aciCurLuck;
-		if (aciCurLuck < 100)
-			pl->add_item(aciXConv->address());
-		else
-			pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+		bool built = false;
+#ifdef VANGERS_SCRIPTING
+		// The overlay rows (labels, live values, blank separator and the
+		// selected color at 100) come from ui/layouts/parameters_panel. Keep
+		// the legacy InfoPanel pixels and fall back to the C++ rows when the
+		// live module is unavailable.
+		std::vector<uvsLiveUiLine> live_lines;
+		if (uvsLiveParameterLines(aciCurLuck, aciCurDominance, &live_lines)) {
+			for (const uvsLiveUiLine &line : live_lines) {
+				const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+				pl->add_item(encoded.c_str(), -1, line.highlight ? (col0 | (col1 << 16)) : -1);
+			}
+			built = true;
+		}
+#endif
+		if (!built) {
+			pl->add_item(aciSTR_LUCK);
+			aciXConv->init();
+			*aciXConv <= aciCurLuck;
+			if (aciCurLuck < 100)
+				pl->add_item(aciXConv->address());
+			else
+				pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
 
-		pl->add_item(" ");
+			pl->add_item(" ");
 
-		pl->add_item(aciSTR_DOMINANCE);
-		aciXConv->init();
-		*aciXConv <= aciCurDominance;
-		if (aciCurDominance < 100)
-			pl->add_item(aciXConv->address());
-		else
-			pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+			pl->add_item(aciSTR_DOMINANCE);
+			aciXConv->init();
+			*aciXConv <= aciCurDominance;
+			if (aciCurDominance < 100)
+				pl->add_item(aciXConv->address());
+			else
+				pl->add_item(aciXConv->address(), -1, col0 | (col1 << 16));
+		}
 	}
 	pl->PosX = x;
 	pl->PosY = y;
@@ -6253,10 +6593,22 @@ void aciStealItem(int type) {
 	p1->uvsDataPtr = u;
 }
 
+static std::string ShopParamField(const char *data, int offset) {
+	if (data == nullptr) {
+		return {};
+	}
+	const char *field = data + offset * ACI_MAX_PRM_LEN;
+	std::size_t length = 0;
+	while (length < ACI_MAX_PRM_LEN && field[length] != '\0') {
+		++length;
+	}
+	return std::string(field, length);
+}
+
 void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) {
-	invItem *it;
-	invMatrix *m;
-	uvsActInt *u;
+	invItem *it = nullptr;
+	invMatrix *m = nullptr;
+	uvsActInt *u = nullptr;
 
 	int col = -1;
 
@@ -6265,14 +6617,82 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 	if (mode == MECHOS_MODE) {
 		m = (invMatrix *)p;
 		u = (uvsActInt *)m->uvsDataPtr;
+	} else {
+		it = (invItem *)p;
+		u = (uvsActInt *)it->uvsDataPtr;
+	}
+
+#ifdef VANGERS_SCRIPTING
+	// The row order, labels and stat selection live in ui/panels/shop_price.
+	// ActInt still draws the InfoPanel; the original C++ rows are the fallback.
+	uvsLiveShopPriceData data;
+	data.mode = mode == MECHOS_MODE ? "mech" : "item";
+	data.has_data = u != nullptr;
+	data.sell = sell_mode != 0;
+	data.world_unable = uvsCurrentWorldUnable != 0;
+	if (mode == MECHOS_MODE) {
+		data.kind = "mech";
+		data.broken = (m->flags & IM_NOT_COMPLETE) != 0;
+		if (m->mech_name != nullptr) {
+			data.name = vangers::settings::cp866_to_utf8(m->mech_name);
+		}
+		if (m->pData != nullptr) {
+			data.has_params = true;
+			data.energy_shield = ShopParamField(m->pData, ACI_MECHOS_ENERGY_SHIELD);
+			data.restoring_speed = ShopParamField(m->pData, ACI_MECHOS_RESTORING_SPEED);
+			data.mechanic_armor = ShopParamField(m->pData, ACI_MECHOS_MECHANIC_ARMOR);
+			data.velocity = ShopParamField(m->pData, ACI_MECHOS_VELOCITY);
+			data.spiral_capacity = ShopParamField(m->pData, ACI_MECHOS_SPIRAL_CAPACITY);
+			data.air_reserve = ShopParamField(m->pData, ACI_MECHOS_AIR_RESERVE);
+		}
+	} else {
+		if (it->ID_ptr.size()) {
+			data.name = vangers::settings::cp866_to_utf8(it->ID_ptr.c_str());
+		}
+		if (it->slotType == AS_WEAPON_SLOT || it->slotType == AS_TWEAPON_SLOT) {
+			data.kind = "weapon";
+		} else if (it->slotType == AS_DEVICE_SLOT) {
+			data.kind = "device";
+		} else {
+			data.kind = "ammo";
+		}
+		if (it->pData != nullptr) {
+			data.has_params = true;
+			if (data.kind == "weapon") {
+				data.damage = ShopParamField(it->pData, ACI_WEAPON_DAMAGE);
+				data.load = ShopParamField(it->pData, ACI_WEAPON_LOAD);
+				data.shots = ShopParamField(it->pData, ACI_WEAPON_SHOTS_SEC);
+				data.burst = ShopParamField(it->pData, ACI_WEAPON_RANGE);
+			} else if (data.kind == "device") {
+				data.working_time = ShopParamField(it->pData, ACI_DEVICE_WORKING_TIME);
+			} else {
+				data.damage = ShopParamField(it->pData, ACI_AMMO_DAMAGE);
+				data.in_pack = ShopParamField(it->pData, ACI_AMMO_IN_PACK);
+			}
+		}
+	}
+	if (u != nullptr) {
+		data.price = u->price;
+		data.sell_price = u->sell_price;
+	}
+	std::vector<uvsLiveUiLine> live_lines;
+	if (uvsLiveShopPriceLines(data, &live_lines)) {
+		const int highlight_color = aciCurColorScheme[FM_SELECT_COL];
+		for (const uvsLiveUiLine &line : live_lines) {
+			const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
+			ip->add_item(encoded.c_str(), -1, line.highlight ? highlight_color : col);
+		}
+		return;
+	}
+#endif
+
+	if (mode == MECHOS_MODE) {
 		if (m->mech_name)
 			ip->add_item(m->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
 
 		if (m->flags & IM_NOT_COMPLETE)
 			ip->add_item(aciSTR_BROKEN);
 	} else {
-		it = (invItem *)p;
-		u = (uvsActInt *)it->uvsDataPtr;
 		if (it->ID_ptr.size()) {
 			ip->add_item(it->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
 		}
@@ -6423,7 +6843,7 @@ void aciShowRacingPlace(void) {
 void aciPrepareText(char *ptr) {
 	int sz = strlen(ptr);
 	aScrDisp->ScrTextData->alloc(ptr, sz);
-	aScrDisp->send_event(ACI_SHOW_TEXT);
+	aScrDisp->send_event(ActIntAction::show_text);
 }
 
 void aciAutoSave(void) {
@@ -7178,8 +7598,8 @@ void aciReadItmText(void) {
 	aciItmTextQueueCur++;
 	if (aciItmTextQueueCur >= aciItmTextQueueSize)
 		aciItmTextQueueCur = aciItmTextQueueSize = 0;
-	if (p && p->EvCode)
-		aScrDisp->send_event(p->EvCode, 0, p->item_ptr);
+	if (p && p->evAction != ActIntAction::none)
+		aScrDisp->send_event(p->evAction, 0, p->item_ptr);
 }
 
 void aciInitItmTextQueue(void) {

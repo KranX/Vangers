@@ -1,0 +1,5 @@
+name = "a_missing_dependency"
+entry = "mods/a_missing_dependency/init.lua"
+depends = ["not_there"]
+capabilities = ["content"]
+content = ["content/types.toml"]

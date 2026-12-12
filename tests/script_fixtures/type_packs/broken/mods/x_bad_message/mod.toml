@@ -1,0 +1,4 @@
+name = "x_bad_message"
+entry = "mods/x_bad_message/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

@@ -23,10 +23,18 @@
 #include "../iscreen/iscreen_options.h"
 
 #include "../actint/item_api.h"
+#include "../core/ai_profile.h"
+#include "../core/item_rules.h"
+#include "../core/mech_trade.h"
+#include "../core/sensor_rules.h"
+#include "../core/universe.h"
+#include "../core/vanger_rules.h"
 #include "../network.h"
 #include "../xgamepad.h"
+#include "scripted_world_object.h"
 #include "uvsapi.h"
 
+#include "../uvs/live_content.h"
 #include "../uvs/univang.h"
 
 #include "../dast/poly3d.h"
@@ -50,8 +58,12 @@
 #include "magnum.h"
 
 #include "../actint/credits.h"
+#include "../core/armor_rules.h"
+#include "../core/combat_rules.h"
+#include "../core/device_rules.h"
 
 #include <cstdint>
+#include <vector>
 
 #define INSECTOIDS
 
@@ -965,14 +977,11 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 		return;
 	int pa = Armor;
 	int s;
-	if (original_scale_size - scale_size)
-		pow = round((double)(pow) * 2. * original_scale_size / (original_scale_size - scale_size));
-
-	Energy -= pow;
-	if (Energy < 0) {
-		Armor += Energy;
-		Energy = 0;
-	};
+	const vangers::core::DamageResult damage = vangers::core::ApplyBulletDamage(
+		Armor, Energy, pow, original_scale_size, scale_size, (Status & SOBJ_ACTIVE) != 0
+	);
+	Armor = damage.armor;
+	Energy = damage.energy;
 
 	if (pa > 0 && Armor <= 0 && p && NetworkON && p->ID == ID_VANGER) {
 		switch (my_server_data.GameType) {
@@ -993,8 +1002,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 	};
 
 	if (Status & SOBJ_ACTIVE) {
-		if (Armor < 0)
-			Armor = 0;
+		// Armor was already clamped by ApplyBulletDamage for active units.
 	} else {
 		if (p && p->ID == ID_VANGER && (p->Status & SOBJ_ACTIVE)) {
 			s = 0;
@@ -1074,8 +1082,7 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 	};
 
 	pa = Armor;
-	if ((Armor -= l_16) < 0)
-		Armor = 0;
+	Armor = vangers::core::ApplyCollisionDamage(Armor, l_16);
 
 	if (pa > 0 && Armor <= 0 && p) {
 		// NetDestroyID = GET_STATION(p->NetID);
@@ -1166,19 +1173,41 @@ void VangerUnit::Destroy(void) {
 	if (Visibility == VISIBLE) {
 		if (!BeebonationFlag) {
 			if (dynamic_state & TOUCH_OF_AIR) {
+				const vangers::core::DestroyEffectPlan destroy_effect =
+					vangers::core::PlanDestroyEffect(
+						DestroyPhase,
+						DestroyClass,
+						(dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0
+					);
+				const auto create_destroy_explosion = [&]() {
+					if (!destroy_effect.explosion)
+						return;
+					Vector pos = R_curr;
+					if (destroy_effect.placement == vangers::core::DestroyEffectPlacement::Up)
+						pos = R_curr + vUp;
+					else if (destroy_effect.placement ==
+							 vangers::core::DestroyEffectPlacement::Down)
+						pos = R_curr + vDown;
+					EffD.CreateExplosion(
+						pos,
+						destroy_effect.effect == 3 ? EFF_EXPLOSION03 : EFF_EXPLOSION01,
+						this,
+						destroy_effect.power,
+						destroy_effect.deform
+					);
+				};
 				switch (DestroyPhase) {
 				case 0:
 					if (Status & SOBJ_ACTIVE)
 						camera_impulse(128);
-					EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 3:
 					if (ActD.Active)
 						SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
 					else
 						SOUND_EXPLOSION(0)
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 4:
 					if (ActD.Active)
@@ -1187,57 +1216,42 @@ void VangerUnit::Destroy(void) {
 						SOUND_BACK_EXPLOSION(0)
 					break;
 				case 5:
-					switch (DestroyClass) {
-					case 0:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 1 << 15, 0);
-						break;
-					case 1:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 2 << 15, 0);
-						break;
-					case 2:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 2 << 15, 1 << 10);
-						break;
-					case 3:
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 3 << 15, 1 << 10);
-						break;
-					};
+					create_destroy_explosion();
 					break;
 				case 10:
-					EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 14, 0);
-					DestroyEnvironment();
+					create_destroy_explosion();
+					if (destroy_effect.environment)
+						DestroyEnvironment();
 					break;
 				case 11:
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 3 << 15, 0);
-					Explosion(64, nModel);
+					create_destroy_explosion();
+					if (destroy_effect.model_explosion)
+						Explosion(64, nModel);
 					break;
 				case 17:
-					if (DestroyClass > 0)
-						EffD.CreateExplosion(R_curr + vDown, EFF_EXPLOSION01, this, 1 << 14, 0);
+					create_destroy_explosion();
 					break;
 				case 18:
-					if (DestroyClass > 2)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 1 << 11);
+					create_destroy_explosion();
 					break;
 				case 21:
-					if (DestroyClass > 1)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 14, 0);
+					create_destroy_explosion();
 					break;
 				case 22:
-					if (DestroyClass > 0)
-						EffD.CreateExplosion(R_curr + vUp, EFF_EXPLOSION01, this, 1 << 15, 0);
+					create_destroy_explosion();
 					break;
 				case 24:
-					if (DestroyClass > 2)
-						EffD.CreateExplosion(R_curr, EFF_EXPLOSION03, this, 1 << 13, 3 << 10);
+					create_destroy_explosion();
 					break;
 				default:
-					if ((dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)))
+					if (destroy_effect.crater)
 						MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
 					break;
 				};
 			} else {
-				if (DestroyPhase & 3) {
+				const vangers::core::WaterDestroyEffectPlan water =
+					vangers::core::PlanWaterDestroyEffect(DestroyPhase);
+				if (water.particles) {
 					wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
 					if (wp) {
 						wp->CreateParticle(
@@ -1256,7 +1270,8 @@ void VangerUnit::Destroy(void) {
 						);
 						EffD.ConnectObject(wp);
 					};
-
+				}
+				if (water.deform) {
 					EffD.CreateDeform(
 						R_curr + Vector(
 									 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
@@ -1266,16 +1281,18 @@ void VangerUnit::Destroy(void) {
 						DEFORM_WATER_ONLY,
 						PASSING_WAVE_PROCESS
 					);
-					if (DestroyPhase == 11) {
-						Explosion(64, nModel);
-						DestroyEnvironment();
-						if (ActD.Active)
-							SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
-					};
-
-					if (RND(15) < 5 && (dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)))
-						MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
-				};
+				}
+				if (water.explosion)
+					Explosion(64, nModel);
+				if (water.environment)
+					DestroyEnvironment();
+				if (water.explosion && ActD.Active)
+					SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
+				if (vangers::core::WaterDestroyCrater(
+						(dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0,
+						water.particles ? static_cast<int>(RND(15)) : 0
+					))
+					MapD.CreateCrater(R_curr, MAP_POINT_CRATER09);
 			};
 		};
 	};
@@ -3924,14 +3941,10 @@ void InsectUnit::CreateInsect(void) {
 	HideMoveAccumY = 0.0;
 	Target = R_curr +
 			 Vector(INSECT_RADIUS - RND(INSECT_RADIUS2), INSECT_RADIUS - RND(INSECT_RADIUS2), 0);
-	if (!RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]))
-		BeebType = 2;
-	else {
-		if (!RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]))
-			BeebType = 1;
-		else
-			BeebType = 0;
-	};
+	const unsigned gold_roll = RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]);
+	const unsigned middle_roll = gold_roll ? RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
+	BeebType =
+		vangers::core::PlanInsectType(static_cast<int>(gold_roll), static_cast<int>(middle_roll));
 	InsectD.NumInsect[BeebType]++;
 	switch (BeebType) {
 	case 0:
@@ -4073,14 +4086,16 @@ void InsectUnit::InitEnvironment(void) {
 
 void InsectUnit::Touch(GeneralObject *p) {
 	switch (p->ID) {
-	case ID_VANGER:
-		if (p->Status & SOBJ_ACTIVE) {
+	case ID_VANGER: {
+		const vangers::core::InsectTouchPlan touch = vangers::core::PlanInsectTouch(
+			(p->Status & SOBJ_ACTIVE) != 0, BeebType, INSECT_PRICE_DATA[BeebType]
+		);
+		if (touch.reward) {
 			SOUND_BEEB_DEATH(getDistX(ActD.Active->R_curr.x, R_curr.x));
-			//				ActD.HotBug += INSECT_PRICE_DATA[BeebType];
-			aiPutHotBug(aiGetHotBug() + INSECT_PRICE_DATA[BeebType]);
-			if (BeebType == 2)
+			aiPutHotBug(aiGetHotBug() + touch.hot_bug_delta);
+			if (touch.gold_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::GOLD_BEEB, 1);
-			else
+			else if (touch.beeb_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BEEB, 1);
 			if (NetworkON) {
 				my_player_body.beebos = aiGetHotBug();
@@ -4095,6 +4110,8 @@ void InsectUnit::Touch(GeneralObject *p) {
 		HideMoveAccumY = 0.0;
 		cycleTor(R_curr.x, R_curr.y);
 		set_3D(SET_3D_CHOOSE_LEVEL, R_curr.x, R_curr.y, R_curr.z, 0, -Angle, 0);
+		// fall through to the shared bullet/jumpball relocation below
+	}
 	case ID_BULLET:
 	case ID_JUMPBALL:
 		MapD.CreateCrater(R_curr, MAP_POINT_CRATER03, Angle);
@@ -4400,13 +4417,13 @@ void VangerUnit::MapQuant(void) {
 		MoleTrailValid = 0;
 	}
 
-	if (LastMole == 256 && mole_on != 256) {
-		MolePoint2->set(R_curr, 40, radius < 40 ? radius : 40);
-		SensorEnable = sensor_enable_ticks();
-	} else {
-		if (SensorEnable > 0)
-			SensorEnable--;
-	};
+	const bool sensor_restart = LastMole == 256 && mole_on != 256;
+	const vangers::core::MoleSensorPlan sensor = vangers::core::PlanMoleSensor(
+		mole_on, LastMole, SensorEnable, sensor_restart ? sensor_enable_ticks() : 0, radius
+	);
+	if (sensor.set_point2)
+		MolePoint2->set(R_curr, 40, sensor.point2_radius);
+	SensorEnable = sensor.sensor_enable;
 	MolePoint2->make_first_mole();
 	LastMole = mole_on;
 };
@@ -4938,9 +4955,7 @@ void VangerUnit::ShellUpdate(void) {
 	NetFunction = (ActD.NetFunctionProtractor | ActD.NetFunctionMessiah);
 	NETWORK_OUT_STREAM < (unsigned char)(NetFunction);
 
-	t = (unsigned char)((15 * Energy / MaxEnergy) | ((15 * Armor / MaxArmor) << 4));
-	if (Armor > 0)
-		t |= 16;
+	t = (unsigned char)vangers::core::PackVangerShellStatus(Energy, MaxEnergy, Armor, MaxArmor);
 
 	NETWORK_OUT_STREAM < (unsigned char)(t);
 	NETWORK_OUT_STREAM < (unsigned char)(NetDestroyID);
@@ -4957,31 +4972,31 @@ void VangerUnit::TerrainQuant(void) {
 	StaticObject *st;
 	int l;
 
-	if (CurrentWorld == 2) {
-		if (check_terrain_type(7)) {
-			y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
-			y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
-			i = FindFirstStatic(y0, y1, (StaticObject **)TntSortedData, TntTableSize);
+	if (vangers::core::ShouldScanTerrainBarrels(
+			CurrentWorld, CurrentWorld == 2 && check_terrain_type(7)
+		)) {
+		y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
+		y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
+		i = FindFirstStatic(y0, y1, (StaticObject **)TntSortedData, TntTableSize);
 
-			if (i > -1) {
-				do {
-					st = TntSortedData[i];
-					if (st->Enable) {
-						vCheck.x = getDistX(st->R_curr.x, R_curr.x);
-						//						l = radius + st->radius;
-						l = radius + st->radius;
-						if (abs(vCheck.x) < l) {
-							vCheck.y = getDistY(st->R_curr.y, R_curr.y);
-							vCheck.z = st->R_curr.z - R_curr.z;
-							if (vCheck.abs2() < l * l) {
-								st->Touch(this);
-								Touch(st);
-							};
+		if (i > -1) {
+			do {
+				st = TntSortedData[i];
+				if (st->Enable) {
+					vCheck.x = getDistX(st->R_curr.x, R_curr.x);
+					//						l = radius + st->radius;
+					l = radius + st->radius;
+					if (abs(vCheck.x) < l) {
+						vCheck.y = getDistY(st->R_curr.y, R_curr.y);
+						vCheck.z = st->R_curr.z - R_curr.z;
+						if (vCheck.abs2() < l * l) {
+							st->Touch(this);
+							Touch(st);
 						};
 					};
-					i++;
-				} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
-			};
+				};
+				i++;
+			} while (i < TntTableSize && TntSortedData[i]->R_curr.y < y1);
 		};
 	};
 };
@@ -5627,13 +5642,15 @@ void VangerUnit::StopTouchSensor(SensorDataType *p) {
 };
 
 void VangerUnit::Touch(GeneralObject *p) {
-	if (p->ID == ID_VANGER && (!NetworkON || (Status & SOBJ_ACTIVE))) {
+	const vangers::core::VangerCollisionPlan collision = vangers::core::PlanVangerCollision(
+		p->ID == ID_VANGER, NetworkON != 0, (Status & SOBJ_ACTIVE) != 0, BeebonationFlag != 0
+	);
+	if (collision.event)
 		PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_VANGER, p, this);
-		if (BeebonationFlag) {
-			Energy = 0;
-			Armor = 0;
-			ExternalDraw = 0;
-		};
+	if (collision.beeb_kill) {
+		Energy = 0;
+		Armor = 0;
+		ExternalDraw = 0;
 	};
 };
 
@@ -5668,7 +5685,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 		};
 		break;
 	case SensorTypeList::ARMOR_UPDATE:
-		if (Armor < MaxArmor) {
+		if (vangers::core::ArmorSensorRestoreNeeded(Armor, MaxArmor)) {
 			Armor = MaxArmor;
 			if (Status & SOBJ_ACTIVE) {
 				ChangeArmor = Armor;
@@ -5698,20 +5715,20 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 			UpdateStationActive = 1;
 			r_log = 0;
 			while (!r_log) {
-				switch (RND(6)) {
-				case 0:
+				switch (vangers::core::PlanSensorRandomize(static_cast<int>(RND(6)))) {
+				case vangers::core::SensorRandomizeAction::ChargeWeapons:
 					s = ChargeWeapon(this, ACI_GHORB_GEAR_LIGHT, 1);
 					s += ChargeWeapon(this, ACI_GHORB_GEAR_HEAVY, 1);
 					if (s)
 						r_log = 1;
 					break;
-				case 1:
+				case vangers::core::SensorRandomizeAction::DischargeWeapons:
 					s = ChargeWeapon(this, ACI_GHORB_GEAR_LIGHT, 0);
 					s += ChargeWeapon(this, ACI_GHORB_GEAR_HEAVY, 0);
 					if (s)
 						r_log = 1;
 					break;
-				case 2:
+				case vangers::core::SensorRandomizeAction::FillEnergy:
 					if (Energy < MaxEnergy - 1) {
 						aiMessageQueue.Send(
 							AI_MESSAGE_ENERGY, Speed, 1, 0
@@ -5722,7 +5739,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 						SOUND_CHARGE_ENERGE();
 					};
 					break;
-				case 3:
+				case vangers::core::SensorRandomizeAction::EmptyEnergy:
 					if (Energy > 0) {
 						aiMessageQueue.Send(
 							AI_MESSAGE_DENERGY, Speed, 1, 0
@@ -5732,7 +5749,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 						SOUND_DISCHARGE();
 					};
 					break;
-				case 4:
+				case vangers::core::SensorRandomizeAction::ChargeRigs:
 					s = ChargeDevice(this, ACI_EMPTY_COPTE_RIG, 1);
 					s += ChargeDevice(this, ACI_EMPTY_CROT_RIG, 1);
 					s += ChargeDevice(this, ACI_EMPTY_CUTTE_RIG, 1);
@@ -5742,7 +5759,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 					if (s)
 						r_log = 1;
 					break;
-				case 5:
+				case vangers::core::SensorRandomizeAction::DischargeRigs:
 					//							s = ChargeDevice(this,ACI_EMPTY_COPTE_RIG,0);
 					//							s += ChargeDevice(this,ACI_EMPTY_CROT_RIG,0);
 					//							s += ChargeDevice(this,ACI_EMPTY_CUTTE_RIG,0);
@@ -5757,7 +5774,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 		};
 		break;
 	case SensorTypeList::OXIGEN_UPDATE:
-		if (p->data5 == CheckPointCount) {
+		if (vangers::core::OxygenCheckpointReady(p->data5, CheckPointCount)) {
 			KhoxPoison = MaxKhoxPoison;
 			p->Enable = 0;
 			MapD.CreateCrater(p->R_curr, MAP_POINT_CRATER12);
@@ -5807,47 +5824,42 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 			if (p->Owner) {
 				if (p->Owner->Type == EngineTypeList::DOOR) {
 					d = (DoorEngine *)(p->Owner);
-					if (d->Luck > 0) {
-						if ((int)(RND(d->Luck)) <= aiCutLuck) {
-							DoorFlag = 0;
-							if (d->Mode == EngineModeList::OPEN)
-								d->CloseDoor(10);
-							else
-								d->OpenDoor(10);
-						} else {
-							if (d->Luck > 0) {
-								for (i = 0; i < d->NumSensor; i++)
-									d->SensorLink[i]->Enable = 0;
-							};
-						};
-					} else {
-						if (d->Luck >= -aiCutLuck) {
-							DoorFlag = 0;
-							if (d->Mode == EngineModeList::OPEN)
-								d->CloseDoor(10);
-							else
-								d->OpenDoor(10);
-						};
+					const int roll = d->Luck > 0 ? static_cast<int>(RND(d->Luck)) : 0;
+					switch (vangers::core::PlanSensorLuck(
+						false, d->Luck, roll, aiCutLuck, d->Mode == EngineModeList::OPEN
+					)) {
+					case vangers::core::SensorLuckOutcome::ToggleDoor:
+						DoorFlag = 0;
+						if (d->Mode == EngineModeList::OPEN)
+							d->CloseDoor(10);
+						else
+							d->OpenDoor(10);
+						break;
+					case vangers::core::SensorLuckOutcome::DisableSensors:
+						for (i = 0; i < d->NumSensor; i++)
+							d->SensorLink[i]->Enable = 0;
+						break;
+					default:
+						break;
 					};
 				} else {
 					if (p->Owner->Type == EngineTypeList::TIRISTOR) {
 						DoorFlag = 0;
 						t = (TiristorEngine *)(p->Owner);
-						if (t->Luck > 0) {
-							if ((int)(RND(t->Luck)) <= aiCutLuck) {
+						const int roll = t->Luck > 0 ? static_cast<int>(RND(t->Luck)) : 0;
+						switch (vangers::core::PlanSensorLuck(
+							true, t->Luck, roll, aiCutLuck, t->Mode == EngineModeList::OPEN
+						)) {
+						case vangers::core::SensorLuckOutcome::OpenTiristor:
+							if (t->Mode != EngineModeList::OPEN)
 								t->OpenDoor();
-							} else {
-								if (t->Luck > 0) {
-									for (i = 0; i < t->NumSensor; i++)
-										t->SensorLink[i]->Enable = 0;
-								};
-							};
-						} else {
-							if (t->Luck >= -aiCutLuck) {
-								if (t->Mode != EngineModeList::OPEN) {
-									t->OpenDoor();
-								};
-							};
+							break;
+						case vangers::core::SensorLuckOutcome::DisableSensors:
+							for (i = 0; i < t->NumSensor; i++)
+								t->SensorLink[i]->Enable = 0;
+							break;
+						default:
+							break;
 						};
 					};
 				};
@@ -7070,13 +7082,13 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 			MLCheckQuant();
 
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(
 				NumHumanModel, SOBJ_ACTIVE, Vector(x, y, 128), 0, SET_3D_DIRECT_PLACE
 			);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				Vector(x, y, 128),
 				0,
@@ -7127,11 +7139,11 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 
 		if (Human) {
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -7405,11 +7417,11 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 
 		if (Human) {
 			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, ang, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				ang,
@@ -7479,12 +7491,12 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 		n->CreateUnitType(p);
 
 		if (Human) {
-			NumHumanModel = ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name);
+			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
 			ActD.CreateActive(n);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(uvsMechosTable[p->Pmechos->type]->name),
+				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -8448,158 +8460,194 @@ void uvsUnitType::CheckOutDevice(StuffObject *p) {};
 
 char VangerUnit::CheckInDevice(StuffObject *p) {
 	StuffObject *n;
-	int id;
-	aiUnitResolve *l;
+	aiUnitResolve *resolved = nullptr;
 
-	if (p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR && ActD.ThreallDestroy)
-		return CHECK_DEVICE_OUT;
+	vangers::core::DeviceInstallState state;
+	state.is_protractor = p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR;
+	state.threall_destroy = ActD.ThreallDestroy;
+	state.is_seed_device =
+		p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO || p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA;
+	state.armor = Armor;
+	state.energy = Energy;
+	state.drop_energy = DropEnergy;
+	state.active = (Status & SOBJ_ACTIVE) != 0;
+	state.utility_device = p->ActIntBuffer.type == ACI_DEGRADATOR ||
+						   p->ActIntBuffer.type == ACI_AMPUTATOR ||
+						   p->ActIntBuffer.type == ACI_MECHOSCOPE;
 
 	if (p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO || p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA) {
-		id = p->uvsDeviceType;
 		n = DeviceData;
 		while (n) {
-			if (n->uvsDeviceType == id && n->ActIntBuffer.data1 < MAX_SEED_QUANT) {
-				//				n->ActIntBuffer.data1++;
-				return CHECK_DEVICE_ADD;
+			if (n->uvsDeviceType == p->uvsDeviceType && n->ActIntBuffer.data1 < MAX_SEED_QUANT) {
+				state.seed_stack_available = true;
+				break;
 			};
 			n = n->NextDeviceList;
 		};
 	};
 
-	if (Armor <= 0 || Energy <= DropEnergy)
-		return CHECK_DEVICE_OUT;
-	if (!(Status & SOBJ_ACTIVE)) {
-		l = aiResolveFind.FindResolve(UNIT_ORDER_STUFF, UnitOrderType(p));
-		if (l) {
-			ResolveFindDestroy(l);
-			return CHECK_DEVICE_IN;
-		} else {
-			if (p->ActIntBuffer.type == ACI_DEGRADATOR || p->ActIntBuffer.type == ACI_AMPUTATOR ||
-				p->ActIntBuffer.type == ACI_MECHOSCOPE)
-				return CHECK_DEVICE_IN;
-			return CHECK_DEVICE_OUT;
-		};
+	if (!state.active) {
+		resolved = aiResolveFind.FindResolve(UNIT_ORDER_STUFF, UnitOrderType(p));
+		state.ai_stuff_resolved = resolved != nullptr;
 	};
 
-	if (aciCheckItemPickUp(&(p->ActIntBuffer))) {
-		uvsDomChangeFromItem(p->uvsDeviceType, 1, 1);
-		return CHECK_DEVICE_IN;
+	const vangers::core::DeviceCheck preconditions = vangers::core::CheckDevicePreconditions(state);
+	if (preconditions == vangers::core::DeviceCheck::Add) {
+		return CHECK_DEVICE_ADD;
 	};
-	return CHECK_DEVICE_OUT;
+	if (preconditions == vangers::core::DeviceCheck::Out) {
+		return CHECK_DEVICE_OUT;
+	};
+
+	if (state.active) {
+		state.pickup_allowed = aciCheckItemPickUp(&(p->ActIntBuffer)) != 0;
+	};
+
+	const vangers::core::DeviceCheck result = vangers::core::CheckDeviceInstall(state);
+	if (result == vangers::core::DeviceCheck::Add) {
+		return CHECK_DEVICE_ADD;
+	};
+	if (result == vangers::core::DeviceCheck::Out) {
+		return CHECK_DEVICE_OUT;
+	};
+
+	if (state.active) {
+		uvsDomChangeFromItem(p->uvsDeviceType, 1, 1);
+	} else if (resolved) {
+		ResolveFindDestroy(resolved);
+	};
+	return CHECK_DEVICE_IN;
 };
 
 int uvsCheckItemOnLive(int type);
 void uvsOnKillItem(void);
+static vangers::core::DeviceDetachKind MapDetachKind(int type) {
+	using vangers::core::DeviceDetachKind;
+	switch (type) {
+	case ACI_PHLEGMA:
+		return DeviceDetachKind::Phlegma;
+	case ACI_WEEZYK:
+		return DeviceDetachKind::Weezyk;
+	case ACI_TOXICK:
+		return DeviceDetachKind::Toxick;
+	case ACI_ELEECH:
+		return DeviceDetachKind::Eleech;
+	case ACI_PROTRACTOR:
+		return DeviceDetachKind::Protractor;
+	case ACI_MECHANIC_MESSIAH:
+		return DeviceDetachKind::Messiah;
+	case ACI_PEELOT:
+		return DeviceDetachKind::Peelot;
+	}
+	return DeviceDetachKind::Other;
+}
+
+static bool BelowSafeStuffCap(StuffObject *head, int type) {
+	int i = -1;
+	for (StuffObject *n = head; n; n = n->NextDeviceList) {
+		if (n->ActIntBuffer.type == type) {
+			i++;
+			if (i == SAFE_STUFF_MAX)
+				break;
+		}
+	}
+	return i < SAFE_STUFF_MAX;
+}
+
 void VangerUnit::CheckOutDevice(StuffObject *p) {
 	int i;
-	if (Status & SOBJ_ACTIVE)
-		uvsDomChangeFromItem(p->uvsDeviceType, 0, 1);
+	const bool active = (Status & SOBJ_ACTIVE) != 0;
+	const bool automat = (Status & SOBJ_AUTOMAT) != 0;
+	const vangers::core::DeviceDetachKind kind = MapDetachKind(p->ActIntBuffer.type);
 
-	if (!(Status & SOBJ_ACTIVE)) {
+	bool below_safe_cap = false;
+	if (kind == vangers::core::DeviceDetachKind::Phlegma) {
+		below_safe_cap = BelowSafeStuffCap(DeviceData, ACI_PHLEGMA);
+	} else if (kind == vangers::core::DeviceDetachKind::Toxick) {
+		below_safe_cap = BelowSafeStuffCap(DeviceData, ACI_TOXICK);
+	}
+
+	const vangers::core::DeviceDetachPlan plan =
+		vangers::core::PlanDeviceDetach(kind, active, automat, below_safe_cap);
+
+	if (plan.change_dominance) {
+		uvsDomChangeFromItem(p->uvsDeviceType, 0, 1);
+	}
+
+	if (plan.close_matching_gun) {
 		for (i = 0; i < MAX_ACTIVE_SLOT; i++)
 			if (GunSlotData[i].pData && GunSlotData[i].ItemData == p)
 				GunSlotData[i].CloseGun();
-	};
+	}
 
 	StuffObject *n;
-	switch (p->ActIntBuffer.type) {
-	case ACI_PHLEGMA:
-		i = -1;
+	switch (plan.effect) {
+	case vangers::core::DeviceDetachEffect::KillLiveWeezyks:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_PHLEGMA) {
-				i++;
-				if (i == SAFE_STUFF_MAX)
-					break;
-			};
+			if (n->ActIntBuffer.type == ACI_WEEZYK && !uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
+				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
+				n->ActIntBuffer.type =
+					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
+				if (active) {
+					aciChangeItem(&(n->ActIntBuffer));
+					uvsOnKillItem();
+				}
+			}
 			n = n->NextDeviceList;
-		};
-
-		if (i < SAFE_STUFF_MAX) {
-			n = DeviceData;
-			while (n) {
-				if (n->ActIntBuffer.type == ACI_WEEZYK &&
-					!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
-					n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
-					n->ActIntBuffer.type = uvsSetItemType(
-						n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
-					);
-					if (Status & SOBJ_ACTIVE) {
-						aciChangeItem(&(n->ActIntBuffer));
-						uvsOnKillItem();
-					};
-				};
-				n = n->NextDeviceList;
-			};
-		};
+		}
 		break;
-	case ACI_WEEZYK:
+	case vangers::core::DeviceDetachEffect::DeadSelfWeezyk:
 		if (!uvsCheckItemOnLive(UVS_ITEM_TYPE::WEEZYK)) {
 			p->uvsDeviceType = UVS_ITEM_TYPE::DEAD_WEEZYK;
 			p->ActIntBuffer.type =
 				uvsSetItemType(p->uvsDeviceType, p->ActIntBuffer.data0, p->ActIntBuffer.data1);
-			if (Status & SOBJ_ACTIVE)
+			if (active)
 				uvsOnKillItem();
-		};
+		}
 		break;
-	case ACI_TOXICK:
-		i = -1;
+	case vangers::core::DeviceDetachEffect::KillLiveEleechs:
 		n = DeviceData;
 		while (n) {
-			if (n->ActIntBuffer.type == ACI_TOXICK) {
-				i++;
-				if (i == SAFE_STUFF_MAX)
-					break;
-			};
+			if (n->ActIntBuffer.type == ACI_ELEECH && !uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
+				n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
+				n->ActIntBuffer.type =
+					uvsSetItemType(n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1);
+				if (active) {
+					aciChangeItem(&(n->ActIntBuffer));
+					uvsOnKillItem();
+				}
+			}
 			n = n->NextDeviceList;
-		};
-
-		if (i < SAFE_STUFF_MAX) {
-			n = DeviceData;
-			while (n) {
-				if (n->ActIntBuffer.type == ACI_ELEECH &&
-					!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
-					n->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
-					n->ActIntBuffer.type = uvsSetItemType(
-						n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
-					);
-					if (Status & SOBJ_ACTIVE) {
-						aciChangeItem(&(n->ActIntBuffer));
-						uvsOnKillItem();
-					};
-				};
-				n = n->NextDeviceList;
-			};
-		};
+		}
 		break;
-	case ACI_ELEECH:
+	case vangers::core::DeviceDetachEffect::DeadSelfEleech:
 		if (!uvsCheckItemOnLive(UVS_ITEM_TYPE::ELEECH)) {
 			p->uvsDeviceType = UVS_ITEM_TYPE::DEAD_ELEECH;
 			p->ActIntBuffer.type =
 				uvsSetItemType(p->uvsDeviceType, p->ActIntBuffer.data0, p->ActIntBuffer.data1);
-			if (Status & SOBJ_ACTIVE)
+			if (active)
 				uvsOnKillItem();
-		};
+		}
 		break;
-	case ACI_PROTRACTOR:
+	case vangers::core::DeviceDetachEffect::ClearProtractor:
 		ActD.ClearProtractor();
 		break;
-	case ACI_MECHANIC_MESSIAH:
+	case vangers::core::DeviceDetachEffect::ClearMessiah:
 		ActD.ClearMessiah();
 		break;
-	case ACI_PEELOT:
-		if ((Status & SOBJ_ACTIVE) && (Status & SOBJ_AUTOMAT)) {
-			Status &= ~SOBJ_AUTOMAT;
-			aiMessageQueue.Send(AI_MESSAGE_AUTOMATIC_OFF, 0, 0xff, 0);
-		};
+	case vangers::core::DeviceDetachEffect::DisableAutomatics:
+		Status &= ~SOBJ_AUTOMAT;
+		aiMessageQueue.Send(AI_MESSAGE_AUTOMATIC_OFF, 0, 0xff, 0);
 		break;
-	};
-};
+	case vangers::core::DeviceDetachEffect::None:
+		break;
+	}
+}
 
 void VangerUnit::RestoreGluekArmor(void) {
 	// Armor is 16.16 fixed-point. Widen before adding so the cap cannot overflow.
-	const std::int64_t healed = static_cast<std::int64_t>(Armor) + (10 << 16);
-	Armor = healed > MaxArmor ? MaxArmor : static_cast<int>(healed);
+	Armor = vangers::core::RepairGluekArmor(Armor, MaxArmor);
 }
 
 void VangerUnit::ItemQuant(void) {
@@ -8629,29 +8677,29 @@ void VangerUnit::ItemQuant(void) {
 				};
 				Destroy();
 			} else {
-				if (Energy < MaxEnergy) {
-					Energy += (int)round(dEnergy * XTCORE_FRAME_NORMAL);
-					if (Energy >= MaxEnergy)
-						Energy = MaxEnergy;
-					else {
-						DropTime--;
-						if (Energy < DropEnergy) {
-							if (DropTime <= 0) {
-								DropTime = DelayDrop;
-								if (DeviceData) {
-									if (Status & SOBJ_ACTIVE) {
-										n = aciGetLast();
-										p = resolve_stuff_owner(this, n);
-										if (p)
-											DischargeItem(p);
-									} else
-										DischargeItem(DeviceData);
-								};
-							};
-						};
-					};
-				} else
-					Energy = MaxEnergy;
+				const int regen = (int)round(dEnergy * XTCORE_FRAME_NORMAL);
+				const vangers::core::EnergyRegenPlan energy_plan = vangers::core::PlanEnergyRegen(
+					Energy,
+					MaxEnergy,
+					regen,
+					DropEnergy,
+					DropTime,
+					DelayDrop,
+					DeviceData != NULL,
+					(Status & SOBJ_ACTIVE) != 0
+				);
+				Energy = energy_plan.energy;
+				DropTime = energy_plan.drop_time;
+				if (energy_plan.discharge) {
+					if (energy_plan.use_last_device) {
+						n = aciGetLast();
+						p = resolve_stuff_owner(this, n);
+						if (p)
+							DischargeItem(p);
+					} else {
+						DischargeItem(DeviceData);
+					}
+				};
 
 				for (i = 0; i < MAX_ACTIVE_SLOT; i++)
 					if (GunSlotData[i].pData)
@@ -8669,7 +8717,7 @@ void VangerUnit::ItemQuant(void) {
 					else {
 						switch (p->ActIntBuffer.type) {
 						case ACI_GLUEK:
-							if (Armor < MaxArmor / 2) {
+							if (vangers::core::ShouldUseGluek(Armor, MaxArmor)) {
 								RestoreGluekArmor();
 								ObjectDestroy(p);
 								if (Status & SOBJ_ACTIVE) {
@@ -8683,6 +8731,11 @@ void VangerUnit::ItemQuant(void) {
 							break;
 						default:
 							p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+							vangers::uvs::ScriptedWorldDeviceEvent(
+								p, vangers::uvs::ScriptedDeviceEvent::Quant
+							);
+#endif
 							break;
 						};
 						p = pp;
@@ -8694,6 +8747,11 @@ void VangerUnit::ItemQuant(void) {
 					if (p->Status & SOBJ_WAIT_CONFIRMATION)
 						p->NetOwnerQuant();
 					p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+					vangers::uvs::ScriptedWorldDeviceEvent(
+						p, vangers::uvs::ScriptedDeviceEvent::Quant
+					);
+#endif
 					p = pp;
 				};
 			};
@@ -8703,7 +8761,7 @@ void VangerUnit::ItemQuant(void) {
 				pp = p->NextDeviceList;
 				switch (p->ActIntBuffer.type) {
 				case ACI_GLUEK:
-					if (Armor < MaxArmor / 2) {
+					if (vangers::core::ShouldUseGluek(Armor, MaxArmor)) {
 						RestoreGluekArmor();
 						ObjectDestroy(p);
 						if (Status & SOBJ_ACTIVE) {
@@ -8717,6 +8775,11 @@ void VangerUnit::ItemQuant(void) {
 					break;
 				default:
 					p->DeviceQuant();
+#ifdef VANGERS_SCRIPTING
+					vangers::uvs::ScriptedWorldDeviceEvent(
+						p, vangers::uvs::ScriptedDeviceEvent::Quant
+					);
+#endif
 					break;
 				};
 				p = pp;
@@ -9171,6 +9234,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 
 void ActionDispatcher::SlotIn(int n, StuffObject *p) {
 	Slot[n] = p;
+	p->Active();
 	switch (p->StuffType) {
 	case DEVICE_ID_GUN:
 		Active->GunSlotData[n].OpenGun((GunDevice *)(p));
@@ -10061,31 +10125,28 @@ void VangerUnit::MoleProcessQuant(void) {
 	double dx = xmax_real;
 	Vector delta(round(A_l2g[0] * dx), round(A_l2g[1] * dx), round(A_l2g[2] * dx));
 	const int trail_ticks = mole_trail_ticks();
-	if (trail_ticks <= 1) {
-		if (sqrt((double)(sqr(R_curr.x - R_prev.x) + sqr(R_curr.y - R_prev.y))) > 2) {
-			MoleTool->set(R_curr - delta, R_curr + delta, Vector(0, 0, 0));
-			MoleTool->make_mole();
-		}
-		return;
+	const bool moved_from_prev =
+		sqrt((double)(sqr(R_curr.x - R_prev.x) + sqr(R_curr.y - R_prev.y))) > 2;
+	const bool moved_from_trail_prev =
+		sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) + sqr(R_curr.y - MoleTrailPrev.y))) > 2;
+	const vangers::core::MoleTrailPlan trail = vangers::core::PlanMoleTrail(
+		MoleTrailValid != 0, MoleTrailStep, trail_ticks, moved_from_prev, moved_from_trail_prev
+	);
+	if (!trail.immediate) {
+		if (trail.set_prev_prev)
+			MoleTrailPrev = R_prev;
+		if (trail.valid)
+			MoleTrailValid = 1;
+		MoleTrailStep = trail.step;
 	}
-
-	if (!MoleTrailValid) {
-		MoleTrailPrev = R_prev;
-		MoleTrailStep = 1;
-		MoleTrailValid = 1;
-		if (MoleTrailStep < trail_ticks)
-			return;
-	} else {
-		if (++MoleTrailStep < trail_ticks)
-			return;
-	}
-	MoleTrailStep = 0;
-
-	if (sqrt((double)(sqr(R_curr.x - MoleTrailPrev.x) + sqr(R_curr.y - MoleTrailPrev.y))) > 2) {
+	if (trail.make_mole) {
 		MoleTool->set(R_curr - delta, R_curr + delta, Vector(0, 0, 0));
 		MoleTool->make_mole();
 	}
-	MoleTrailPrev = R_curr;
+	if (trail.set_prev_current)
+		MoleTrailPrev = R_curr;
+	if (trail.early_return)
+		return;
 };
 
 void ActionDispatcher::AddFunction(VangerFunctionType *p) {
@@ -10276,96 +10337,150 @@ void VangerFunctionType::Quant(void) {
 	Time--;
 	SoundQuant();
 	if (Time <= 0) {
-		switch (ID) {
-		case PROTRACTOR_PALLADIUM:
+		const bool scale = ID == PROTRACTOR_SCALE_DOWN || ID == PROTRACTOR_SCALE_UP;
+		const vangers::core::FunctionExpiryPlan plan = vangers::core::PlanFunctionExpiry(
+			ID == PROTRACTOR_PALLADIUM,
+			ID == PROTRACTOR_MOLERIZATOR,
+			scale,
+			ID == MECHANIC_UNVISIBLE,
+			ID == PROTRACTOR_PREPASSAGE,
+			ID == MECHANIC_BEEB_NATION,
+			ID == PROTRACTOR_BEEBOS_DANCE,
+			ID == PROTRACTOR_OPEN_SPODS,
+			ID == MECHANIC_ITEM_FALL
+		);
+		if (plan.stop_barrier) {
 			SOUND_PR_BARRIER();
 			SkyQuakeEnable3 = 0;
-			break;
-		case PROTRACTOR_MOLERIZATOR:
-			if (ActD.pfActive) {
-				ActD.pfActive->Molerizator = 0;
-				ActD.pfActive->LastMole = 256;
-			};
-			break;
-		case PROTRACTOR_SCALE_DOWN:
-		case PROTRACTOR_SCALE_UP:
+		}
+		if (plan.clear_molerizator && ActD.pfActive) {
+			ActD.pfActive->Molerizator = 0;
+			ActD.pfActive->LastMole = 256;
+		}
+		if (plan.restore_scale) {
 			if (ActD.pfActive)
 				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size;
 			SOUND_PR_RESIZE();
-			break;
-		case MECHANIC_UNVISIBLE:
+		}
+		if (plan.normal_draw) {
 			if (ActD.mfActive)
 				((VangerUnit *)(ActD.mfActive))->set_draw_mode(NORMAL_DRAW_MODE);
 			SOUND_MES_CLOAK();
-			break;
-		case PROTRACTOR_PREPASSAGE:
+		}
+		if (plan.restore_external_draw) {
 			SOUND_PR_FUNCTION_STOP();
 			if (ActD.pfActive) {
 				((VangerUnit *)(ActD.pfActive))->ExternalDraw = 1;
 				ActD.pfActive->switch_analysis(0);
 			};
-			break;
-		case MECHANIC_BEEB_NATION:
+		}
+		if (plan.unconvert_beeb) {
 			if (ActD.mfActive) {
 				((VangerUnit *)(ActD.mfActive))->convert_to_beeb(NULL);
 				ActD.mfActive->BeebonationFlag = 0;
 			};
 			SOUND_MES_BEEBSOSPY();
-			break;
-		case PROTRACTOR_BEEBOS_DANCE:
+		}
+		if (plan.clear_insect_target)
 			vInsectTarget = Vector(-1, -1, -1);
-			break;
-		case PROTRACTOR_OPEN_SPODS:
-			if (!ActD.SpobsDestroy)
-				ActD.XploKeyEnable = 1;
-			break;
-		case MECHANIC_ITEM_FALL:
-			if (ActD.mfActive) {
-				if (NetworkON) {
-					g = (VangerUnit *)(ActD.Tail);
-					while (g) {
-						if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
-							(g->Status & SOBJ_ACTIVE)) {
-							l = g->DeviceData;
-							while (l) {
-								ll = (StuffObject *)(l->NextDeviceList);
-								g->CheckOutDevice(l);
+		if (plan.enable_xplo && !ActD.SpobsDestroy)
+			ActD.XploKeyEnable = 1;
+		if (plan.drop_devices && ActD.mfActive) {
+			if (NetworkON) {
+				g = (VangerUnit *)(ActD.Tail);
+				while (g) {
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
+						(g->Status & SOBJ_ACTIVE)) {
+						l = g->DeviceData;
+						while (l) {
+							ll = (StuffObject *)(l->NextDeviceList);
+							g->CheckOutDevice(l);
+							ActD.CheckDevice(l);
+							aciRemoveItem(&(l->ActIntBuffer));
+							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
+							l = ll;
+						};
+					};
+					g = (VangerUnit *)(g->NextTypeList);
+				};
+			} else {
+				g = (VangerUnit *)(ActD.Tail);
+				while (g) {
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive) {
+						l = g->DeviceData;
+						while (l) {
+							ll = (StuffObject *)(l->NextDeviceList);
+							g->CheckOutDevice(l);
+							if (g->Status & SOBJ_ACTIVE) {
 								ActD.CheckDevice(l);
 								aciRemoveItem(&(l->ActIntBuffer));
-								l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
-								l = ll;
 							};
+							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
+							l = ll;
 						};
-						g = (VangerUnit *)(g->NextTypeList);
 					};
-				} else {
-					g = (VangerUnit *)(ActD.Tail);
-					while (g) {
-						if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive) {
-							l = g->DeviceData;
-							while (l) {
-								ll = (StuffObject *)(l->NextDeviceList);
-								g->CheckOutDevice(l);
-								if (g->Status & SOBJ_ACTIVE) {
-									ActD.CheckDevice(l);
-									aciRemoveItem(&(l->ActIntBuffer));
-								};
-								l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
-								l = ll;
-							};
-						};
-						g = (VangerUnit *)(g->NextTypeList);
-					};
+					g = (VangerUnit *)(g->NextTypeList);
 				};
 			};
-			break;
 		};
 		ID = FUNCTION_OFF;
 	} else {
+		const int signator_at = LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF);
+		const int sky_quake_at = LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF);
+		const int sky_quake_delay_at = LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF);
+		const bool after_signator = Time < signator_at;
+		const bool at_signator = Time == signator_at;
+		const bool at_sky_quake = Time == sky_quake_at;
+		const bool at_sky_quake_delay = Time == sky_quake_delay_at;
+		const bool before_sky_quake_delay = Time > sky_quake_delay_at;
+		const bool jesteroid = ID == PROTRACTOR_JESTEROID;
+		const bool molerizator = ID == PROTRACTOR_MOLERIZATOR;
+		const bool scale_up_id = ID == PROTRACTOR_SCALE_UP;
+		const bool scale_down_id = ID == PROTRACTOR_SCALE_DOWN;
+		const bool beebos_dance = ID == PROTRACTOR_BEEBOS_DANCE;
+		const bool prepassage = ID == PROTRACTOR_PREPASSAGE;
+		const bool item_fall = ID == MECHANIC_ITEM_FALL;
+		const bool beeb_nation = ID == MECHANIC_BEEB_NATION;
+		const bool unvisible = ID == MECHANIC_UNVISIBLE;
+		const bool fire_garden = ID == MECHANIC_FIRE_GARDEN;
+		const bool palladium = ID == PROTRACTOR_PALLADIUM;
+		const bool fire_garden_step = fire_garden && ActD.mfActive && !before_sky_quake_delay
+										  ? fire_garden_spawn_legacy_step(Time)
+										  : false;
+		const vangers::core::FunctionActiveMotionPlan motion =
+			vangers::core::PlanFunctionActiveMotion(
+				jesteroid,
+				molerizator,
+				scale_up_id,
+				scale_down_id,
+				beebos_dance,
+				prepassage,
+				ActD.pfActive != NULL,
+				after_signator,
+				at_signator,
+				Time < LifeTime - (2 * GAME_TIME_COEFF),
+				ActD.pfActive != NULL && ActD.pfActive->mole_on,
+				ActD.pfActive ? ActD.pfActive->R_curr.z : 0
+			);
+		const vangers::core::FunctionActiveMechanicsPlan mechanics =
+			vangers::core::PlanFunctionActiveMechanics(
+				item_fall,
+				beeb_nation,
+				unvisible,
+				fire_garden,
+				palladium,
+				ActD.mfActive != NULL || ActD.pfActive != NULL,
+				ActD.mfActive == ActD.Active,
+				at_sky_quake,
+				at_sky_quake_delay,
+				before_sky_quake_delay,
+				at_signator,
+				fire_garden_step
+			);
 		switch (ID) {
 		case PROTRACTOR_JESTEROID:
-			if (ActD.pfActive && Time < LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
-				if (ActD.pfActive->R_curr.z < 400)
+			if (motion.jesteroid_impulse && ActD.pfActive) {
+				if (motion.jesteroid_upward)
 					ActD.pfActive->continuous_impulse(Vector(0, 0, 64), RND(25), 0);
 				else
 					ActD.pfActive->continuous_impulse(Vector(0, 0, 0), 1, RND(50));
@@ -10374,24 +10489,9 @@ void VangerFunctionType::Quant(void) {
 			break;
 		case PROTRACTOR_MOLERIZATOR:
 			if (ActD.pfActive) {
-				if (Time < LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
-					if (!(ActD.pfActive->mole_on)) {
-						ActD.pfActive->Molerizator = 1;
-						if (Time < LifeTime - (2 * GAME_TIME_COEFF)) {
-							ActD.pfActive->set_3D(
-								SET_3D_DIRECT_PLACE,
-								vR.x,
-								vR.y,
-								-32,
-								0,
-								-((VangerUnit *)(ActD.pfActive))->Angle,
-								0
-							);
-							SoundFlag |= SoundCrotrig;
-						};
-					};
-				} else {
-					if (Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+				if (motion.molerizator_hold) {
+					ActD.pfActive->Molerizator = 1;
+					if (motion.molerizator_place) {
 						ActD.pfActive->set_3D(
 							SET_3D_DIRECT_PLACE,
 							vR.x,
@@ -10401,39 +10501,51 @@ void VangerFunctionType::Quant(void) {
 							-((VangerUnit *)(ActD.pfActive))->Angle,
 							0
 						);
-						for (i = 0; i < MOLERIZATOR_NUM; i++)
-							MapD.CreateDust(
-								Vector(
-									XCYCL(vR.x + MOLERIZATOR_RADIUS - RND(2 * MOLERIZATOR_RADIUS)),
-									YCYCL(vR.y + MOLERIZATOR_RADIUS - RND(2 * MOLERIZATOR_RADIUS)),
-									0
-								),
-								MAP_DUST_PROCESS
-							);
-						ActD.pfActive->StartMoleProcess();
-						ActD.pfActive->Molerizator = 1;
+						SoundFlag |= SoundCrotrig;
 					};
+				};
+				if (motion.molerizator_start) {
+					ActD.pfActive->set_3D(
+						SET_3D_DIRECT_PLACE,
+						vR.x,
+						vR.y,
+						-32,
+						0,
+						-((VangerUnit *)(ActD.pfActive))->Angle,
+						0
+					);
+					for (i = 0; i < MOLERIZATOR_NUM; i++)
+						MapD.CreateDust(
+							Vector(
+								XCYCL(vR.x + MOLERIZATOR_RADIUS - RND(2 * MOLERIZATOR_RADIUS)),
+								YCYCL(vR.y + MOLERIZATOR_RADIUS - RND(2 * MOLERIZATOR_RADIUS)),
+								0
+							),
+							MAP_DUST_PROCESS
+						);
+					ActD.pfActive->StartMoleProcess();
+					ActD.pfActive->Molerizator = 1;
 				};
 			};
 			break;
 		case PROTRACTOR_SCALE_UP:
-			if (ActD.pfActive && Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+			if (motion.scale_up && ActD.pfActive) {
 				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size * 2;
 				SOUND_PR_RESIZE();
 			};
 			break;
 		case PROTRACTOR_SCALE_DOWN:
-			if (ActD.pfActive && Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+			if (motion.scale_down && ActD.pfActive) {
 				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size / 2;
 				SOUND_PR_RESIZE();
 			};
 			break;
 		case PROTRACTOR_BEEBOS_DANCE:
-			if (ActD.pfActive && Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF))
+			if (motion.beebos_target && ActD.pfActive)
 				vInsectTarget = vR;
 			break;
 		case PROTRACTOR_PREPASSAGE:
-			if (ActD.pfActive && Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+			if (motion.prepassage_start && ActD.pfActive) {
 				SOUND_PR_FUNCTION_START();
 				((VangerUnit *)(ActD.pfActive))->ExternalDraw = 0;
 				ActD.pfActive->switch_analysis(1);
@@ -10445,58 +10557,58 @@ void VangerFunctionType::Quant(void) {
 			};
 			break;
 		case MECHANIC_ITEM_FALL:
-			if (ActD.mfActive && Time == LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF)) {
-				if (ActD.mfActive == ActD.Active) {
-					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
-					SkyQuakeEnable2 = 1;
-				};
+			if (mechanics.item_fall_quake && ActD.mfActive) {
+				SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+				SkyQuakeEnable2 = 1;
 			};
 			break;
 		case MECHANIC_BEEB_NATION:
 			if (ActD.mfActive) {
-				if (Time == LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF)) {
-					if (ActD.mfActive == ActD.Active) {
-						SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
-						SkyQuakeEnable2 = 1;
-					};
-				} else {
-					if (Time == LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF)) {
-						SOUND_MES_BEEBSOSPY();
-						ActD.mfActive->BeebonationFlag = 1;
-						((VangerUnit *)(ActD.mfActive))
-							->convert_to_beeb(&(ModelD.ActiveModel(ModelD.FindModel("Bug"))));
-						switch (((VangerUnit *)(ActD.mfActive))->uvsPoint->Pmechos->color) {
-						case 0:
+				if (mechanics.beeb_nation_quake) {
+					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuakeEnable2 = 1;
+				};
+				if (mechanics.beeb_nation_convert) {
+					SOUND_MES_BEEBSOSPY();
+					ActD.mfActive->BeebonationFlag = 1;
+					((VangerUnit *)(ActD.mfActive))
+						->convert_to_beeb(&(ModelD.ActiveModel(ModelD.FindModel("Bug"))));
+					vangers::core::BeebBodyColor beeb_color;
+					if (vangers::core::BeebBodyColorFromMechos(
+							((VangerUnit *)(ActD.mfActive))->uvsPoint->Pmechos->color, &beeb_color
+						)) {
+						switch (beeb_color) {
+						case vangers::core::BeebBodyColor::Green:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GREEN);
 							break;
-						case 1:
+						case vangers::core::BeebBodyColor::Red:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_RED);
 							break;
-						case 2:
+						case vangers::core::BeebBodyColor::Blue:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_BLUE);
 							break;
-						case 3:
+						case vangers::core::BeebBodyColor::Yellow:
 							((VangerUnit *)(ActD.mfActive))
 								->set_body_color(COLORS_IDS::BODY_YELLOW);
 							break;
-						case 4:
+						case vangers::core::BeebBodyColor::Crimson:
 							((VangerUnit *)(ActD.mfActive))
 								->set_body_color(COLORS_IDS::BODY_CRIMSON);
 							break;
-						case 5:
+						case vangers::core::BeebBodyColor::Gray:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GRAY);
 							break;
-						case 6:
+						case vangers::core::BeebBodyColor::Rotten:
 							((VangerUnit *)(ActD.mfActive))
 								->set_body_color(COLORS_IDS::ROTTEN_ITEM);
 							break;
-						case 7:
+						case vangers::core::BeebBodyColor::Material3:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_3);
 							break;
-						case 8:
+						case vangers::core::BeebBodyColor::Material1:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_1);
 							break;
-						case 9:
+						case vangers::core::BeebBodyColor::Material0:
 							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_0);
 							break;
 						};
@@ -10506,57 +10618,46 @@ void VangerFunctionType::Quant(void) {
 			break;
 		case MECHANIC_UNVISIBLE:
 			if (ActD.mfActive) {
-				if (Time == LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF)) {
-					if (ActD.mfActive == ActD.Active) {
-						SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
-						SkyQuakeEnable2 = 1;
-					};
-				} else {
-					if (Time == LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF)) {
-						SOUND_MES_CLOAK();
-						((VangerUnit *)(ActD.mfActive))->set_draw_mode(TRANSPARENCY_DRAW_MODE);
-						ObjectDestroy(ActD.mfActive, 0);
-					};
+				if (mechanics.unvisible_quake) {
+					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuakeEnable2 = 1;
+				};
+				if (mechanics.unvisible_cloak) {
+					SOUND_MES_CLOAK();
+					((VangerUnit *)(ActD.mfActive))->set_draw_mode(TRANSPARENCY_DRAW_MODE);
+					ObjectDestroy(ActD.mfActive, 0);
 				};
 			};
 			break;
 		case MECHANIC_FIRE_GARDEN:
 			if (ActD.mfActive) {
-				if (Time > LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF)) {
-					if (Time == LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF)) {
-						if (ActD.mfActive == ActD.Active) {
-							SkyQuake2.set(
-								ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA
-							);
-							SkyQuakeEnable2 = 1;
-						};
-					};
-				} else {
-					if (fire_garden_spawn_legacy_step(Time)) {
-						SOUND_MES_FIRE();
-						a = 2 * PI * Time / (LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF));
-						n = BulletD.CreateBullet();
-						vCheck = Vector(ActD.mfActive->radius * 4, 0, 0) * DBM(a, Z_AXIS);
-						vCheck += ActD.mfActive->R_curr;
-						cycleTor(vCheck.x, vCheck.y);
+				if (mechanics.fire_garden_quake) {
+					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuakeEnable2 = 1;
+				};
+				if (mechanics.fire_garden_spawn) {
+					SOUND_MES_FIRE();
+					a = 2 * PI * Time / (LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF));
+					n = BulletD.CreateBullet();
+					vCheck = Vector(ActD.mfActive->radius * 4, 0, 0) * DBM(a, Z_AXIS);
+					vCheck += ActD.mfActive->R_curr;
+					cycleTor(vCheck.x, vCheck.y);
 
-						vTrack = Vector(ActD.mfActive->radius * 3, 0, 0) * DBM(a, Z_AXIS);
-						vTrack += ActD.mfActive->R_curr;
-						cycleTor(vTrack.x, vTrack.y);
-						n->CreateBullet(
-							vTrack, vCheck, NULL, &GameBulletData[WD_BULLET_FIRE_GARDEN], NULL
-						);
-					};
+					vTrack = Vector(ActD.mfActive->radius * 3, 0, 0) * DBM(a, Z_AXIS);
+					vTrack += ActD.mfActive->R_curr;
+					cycleTor(vTrack.x, vTrack.y);
+					n->CreateBullet(
+						vTrack, vCheck, NULL, &GameBulletData[WD_BULLET_FIRE_GARDEN], NULL
+					);
 				};
 			};
 			break;
 		case PROTRACTOR_PALLADIUM:
 			if (ActD.pfActive) {
 				vR = ActD.pfActive->R_curr;
-				if (Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+				if (mechanics.palladium_start) {
 					SOUND_PR_BARRIER();
 					if (ActD.pfActive == ActD.Active) {
-						//							SkyQuake3.set(ScreenCX,ScreenCY,PALLADIUM_RADIUS,PALLADIUM_RADIUS);
 						SkyQuakeEnable3 = 1;
 					};
 				};
@@ -10859,10 +10960,12 @@ void uvsDolly::ActiveQuant(void) {
 		p = (BaseObject *)(p->NextTypeList);
 	};
 
-	if (n && dm < 80) {
+	const vangers::core::DollyTargetMode target_mode =
+		vangers::core::DecideDollyTarget(n != NULL, dm, n ? n->radius : 0);
+	if (target_mode != vangers::core::DollyTargetMode::Wander) {
 		vCheck = Vector(getDistX(n->R_curr.x, pos_x), getDistY(n->R_curr.y, pos_y), 0);
 		vCheck = 2 * vCheck * V_SPEED_DOLLY / dm;
-		if (dm < n->radius * 2) {
+		if (target_mode == vangers::core::DollyTargetMode::Catch) {
 			n->ActIntBuffer.data0 = uvsCatchDolly(this);
 			n->ActIntBuffer.type = ACI_CONLARVER;
 			n->set_body_color(COLORS_IDS::YELLOW_CHARGED);
@@ -11291,14 +11394,39 @@ void GunSlot::NetUpdate(void) {
 	NETWORK_OUT_STREAM.end_body();
 };
 
+static GeneralObject *SelectGunTarget(GeneralObject *owner) {
+	std::vector<GeneralObject *> objects;
+	std::vector<vangers::core::TargetCandidate> candidates;
+
+	GeneralObject *p = ActD.Tail;
+	while (p) {
+		objects.push_back(p);
+		vangers::core::TargetCandidate candidate;
+		candidate.x = p->R_curr.x;
+		candidate.y = p->R_curr.y;
+		candidate.visible = ((BaseObject *)(p))->Visibility == VISIBLE;
+		candidate.is_owner = p == owner;
+		candidates.push_back(candidate);
+		p = (GeneralObject *)(p->NextTypeList);
+	}
+
+	const vangers::core::TargetChoice choice = vangers::core::SelectNearestVisibleTarget(
+		owner->R_curr.x,
+		owner->R_curr.y,
+		static_cast<double>(H_SIZE),
+		static_cast<double>(V_SIZE),
+		candidates.data(),
+		static_cast<int>(candidates.size())
+	);
+	return choice.index >= 0 ? objects[static_cast<std::size_t>(choice.index)] : NULL;
+}
+
 void GunSlot::Fire(void) {
-	GeneralObject *p;
-	int mlen, len;
-	int dx, dy;
-	int rx, ry;
 	StuffObject *l;
 
-	if (GunStatus != GUN_READY || Owner->BeebonationFlag || !(Owner->ExternalDraw))
+	if (!vangers::core::CanStartGunFire(
+			GunStatus == GUN_READY, Owner->BeebonationFlag != 0, Owner->ExternalDraw != 0
+		))
 		return;
 
 	TargetObject = NULL;
@@ -11337,26 +11465,20 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	case ACI_SPEETLE_SYSTEM_LIGHT:
-	case ACI_SPEETLE_SYSTEM_HEAVY:
-		if (ItemData->ActIntBuffer.data1 > 0) {
-			if (ControlFlag) {
-				p = ActD.Tail;
-				mlen = -1;
-				rx = Owner->R_curr.x;
-				ry = Owner->R_curr.y;
-				while (p) {
-					if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-						dx = getDistX(p->R_curr.x, rx);
-						dy = getDistY(p->R_curr.y, ry);
-						len = dx * dx + dy * dy;
-						if (len < mlen || mlen == -1) {
-							TargetObject = p;
-							mlen = len;
-						};
-					};
-					p = (Object *)(p->NextTypeList);
-				};
-			};
+	case ACI_SPEETLE_SYSTEM_HEAVY: {
+		bool has_primary = false;
+		bool has_secondary = false;
+		if (ItemData->ActIntBuffer.data1 <= 0) {
+			has_primary = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1) != NULL;
+			if (!has_primary) {
+				has_secondary = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0) != NULL;
+			}
+		}
+		const vangers::core::GunAmmoAction ammo_action =
+			vangers::core::DecideGunAmmo(ItemData->ActIntBuffer.data1, has_primary, has_secondary);
+		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
+			if (ControlFlag)
+				TargetObject = SelectGunTarget(Owner);
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
 			if (NetworkON)
@@ -11364,12 +11486,15 @@ void GunSlot::Fire(void) {
 			if (ActD.Active)
 				SOUND_SPEETLE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		} else {
-			l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1);
-			if (!l) {
-				ControlFlag = 0;
-				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0);
-			} else
+			ControlFlag = 0;
+			if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
 				ControlFlag = 1;
+				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO1);
+			} else if (ammo_action == vangers::core::GunAmmoAction::ReloadSecondary) {
+				l = GetStuffObject(Owner, ACI_SPEETLE_SYSTEM_AMMO0);
+			} else {
+				l = NULL;
+			}
 			if (l) {
 				ObjectDestroy(l);
 				ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11380,34 +11505,41 @@ void GunSlot::Fire(void) {
 			};
 		};
 		break;
-	case ACI_BEEBBANOZA_BLOCKADE:
-		if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE)) {
-			if (aiGetHotBug() > 5) {
-				aiPutHotBug(aiGetHotBug() - 5);
-				GunStatus = GUN_FIRE;
-				if (NetworkON) {
-					NetUpdate();
-					my_player_body.beebos = aiGetHotBug();
-					send_player_body(my_player_body);
-				};
-				if (ActD.Active)
-					SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+	}
+	case ACI_BEEBBANOZA_BLOCKADE: {
+		const bool active_gamer = Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE);
+		const vangers::core::BeebbanozaShot shot =
+			vangers::core::PlanBeebbanozaShot(active_gamer, aiGetHotBug());
+		if (shot == vangers::core::BeebbanozaShot::None)
+			break;
+		if (shot == vangers::core::BeebbanozaShot::SpendFiveAndFire) {
+			aiPutHotBug(aiGetHotBug() - 5);
+			GunStatus = GUN_FIRE;
+			if (NetworkON) {
+				NetUpdate();
+				my_player_body.beebos = aiGetHotBug();
+				send_player_body(my_player_body);
 			};
 		} else {
 			GunStatus = GUN_FIRE;
-			if (ActD.Active)
-				SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
-		};
+		}
+		if (ActD.Active)
+			SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		break;
-	case ACI_CRUSTEST_CANNON:
-		if (ItemData->ActIntBuffer.data1 > 0) {
+	}
+	case ACI_CRUSTEST_CANNON: {
+		const bool has_primary = ItemData->ActIntBuffer.data1 <= 0 &&
+								 GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO) != NULL;
+		const vangers::core::GunAmmoAction ammo_action =
+			vangers::core::DecideGunAmmo(ItemData->ActIntBuffer.data1, has_primary, false);
+		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
 			if (NetworkON)
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_CRUSTEST_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
-		} else {
+		} else if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
 			l = GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO);
 			if (l) {
 				ObjectDestroy(l);
@@ -11419,24 +11551,12 @@ void GunSlot::Fire(void) {
 			};
 		};
 		break;
+	}
 	case ACI_TERMINATOR:
-		if (Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) {
-			p = ActD.Tail;
-			mlen = -1;
-			rx = Owner->R_curr.x;
-			ry = Owner->R_curr.y;
-			while (p) {
-				if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-					dx = getDistX(p->R_curr.x, rx);
-					dy = getDistY(p->R_curr.y, ry);
-					len = dx * dx + dy * dy;
-					if (len < mlen || mlen == -1) {
-						TargetObject = p;
-						mlen = len;
-					};
-				};
-				p = (Object *)(p->NextTypeList);
-			};
+		if (vangers::core::CanTerminatorFire(
+				(Owner->dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0
+			)) {
+			TargetObject = SelectGunTarget(Owner);
 
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
@@ -11453,7 +11573,9 @@ void GunSlot::Fire(void) {
 					l = l->NextDeviceList;
 				};
 
-				if (l) {
+				const vangers::core::TerminatorAmmoOutcome outcome =
+					vangers::core::PlanTerminatorAmmoOut(ItemData->ActIntBuffer.data1, l != NULL);
+				if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 					ObjectDestroy(l);
 					ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
 					ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11461,7 +11583,7 @@ void GunSlot::Fire(void) {
 						aciSendEvent2actint(ACI_DROP_ITEM, &(l->ActIntBuffer));
 					l->Storage->Deactive(l);
 					Owner->DelDevice(l);
-				} else {
+				} else if (outcome == vangers::core::TerminatorAmmoOutcome::Close) {
 					ObjectDestroy(ItemData);
 					if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE))
 						aciSendEvent2actint(ACI_DROP_ITEM, &(ItemData->ActIntBuffer));
@@ -11473,22 +11595,7 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	case ACI_TERMINATOR2:
-		p = ActD.Tail;
-		mlen = -1;
-		rx = Owner->R_curr.x;
-		ry = Owner->R_curr.y;
-		while (p) {
-			if (((BaseObject *)(p))->Visibility == VISIBLE && p != Owner) {
-				dx = getDistX(p->R_curr.x, rx);
-				dy = getDistY(p->R_curr.y, ry);
-				len = dx * dx + dy * dy;
-				if (len < mlen || mlen == -1) {
-					TargetObject = p;
-					mlen = len;
-				};
-			};
-			p = (Object *)(p->NextTypeList);
-		};
+		TargetObject = SelectGunTarget(Owner);
 		GunStatus = GUN_FIRE;
 		ItemData->ActIntBuffer.data1--;
 		if (NetworkON)
@@ -11505,7 +11612,9 @@ void GunSlot::Fire(void) {
 				l = l->NextDeviceList;
 			};
 
-			if (l) {
+			const vangers::core::TerminatorAmmoOutcome outcome =
+				vangers::core::PlanTerminatorAmmoOut(ItemData->ActIntBuffer.data1, l != NULL);
+			if (outcome == vangers::core::TerminatorAmmoOutcome::ReplaceSpare) {
 				ObjectDestroy(l);
 				ItemData->ActIntBuffer.data0 = l->ActIntBuffer.data0;
 				ItemData->ActIntBuffer.data1 = l->ActIntBuffer.data1;
@@ -11513,7 +11622,7 @@ void GunSlot::Fire(void) {
 					aciSendEvent2actint(ACI_DROP_ITEM, &(l->ActIntBuffer));
 				l->Storage->Deactive(l);
 				Owner->DelDevice(l);
-			} else {
+			} else if (outcome == vangers::core::TerminatorAmmoOutcome::Close) {
 				ObjectDestroy(ItemData);
 				if (Owner->ID == ID_VANGER && (Owner->Status & SOBJ_ACTIVE))
 					aciSendEvent2actint(ACI_DROP_ITEM, &(ItemData->ActIntBuffer));
@@ -11550,7 +11659,9 @@ void GunSlot::Fire(void) {
 const int HYPNOTISE_WEAPON_RADIUS = 100;
 
 void GunSlot::RemoteFire(void) {
-	if (GunStatus != GUN_READY || Owner->BeebonationFlag || !(Owner->ExternalDraw))
+	if (!vangers::core::CanStartGunFire(
+			GunStatus == GUN_READY, Owner->BeebonationFlag != 0, Owner->ExternalDraw != 0
+		))
 		return;
 	FireCount++;
 	TargetObject = NULL;
@@ -11615,14 +11726,20 @@ void GunSlot::Quant(void) {
 	case BULLET_TYPE_ID::TERMINATOR:
 		switch (GunStatus) {
 		case GUN_FIRE:
-			if (Owner->Status & SOBJ_ACTIVE) {
-				if (ActD.LocatorPoint)
-					TargetObject = ActD.LocatorPoint;
-			} else {
-				if (aiTargetObject)
-					TargetObject = aiTargetObject;
-				else
-					TargetObject = NULL;
+			switch (vangers::core::SelectGunTargetSource(
+				(Owner->Status & SOBJ_ACTIVE) != 0,
+				ActD.LocatorPoint != NULL,
+				aiTargetObject != NULL
+			)) {
+			case vangers::core::GunTargetSource::Locator:
+				TargetObject = ActD.LocatorPoint;
+				break;
+			case vangers::core::GunTargetSource::Ai:
+				TargetObject = aiTargetObject;
+				break;
+			case vangers::core::GunTargetSource::None:
+				TargetObject = NULL;
+				break;
 			};
 			b = BulletD.CreateBullet();
 			Time = 0;
@@ -11640,11 +11757,14 @@ void GunSlot::Quant(void) {
 			b->CreateBullet(this, pData);
 			GunStatus = GUN_WAIT;
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::LASER:
@@ -11668,11 +11788,14 @@ void GunSlot::Quant(void) {
 				b->CreateBullet(this, pData);
 			};
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::HORDE:
@@ -11685,36 +11808,41 @@ void GunSlot::Quant(void) {
 			GunStatus = GUN_WAIT;
 			(HordeD.CreateHorde())->CreateHorde(vFire, 20, 240, 400, Owner);
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	case BULLET_TYPE_ID::JUMPBALL:
 		switch (GunStatus) {
-		case GUN_FIRE:
+		case GUN_FIRE: {
 			Time = 0;
 			mFire = Owner->RotMat;
 			vFire = Owner->R_curr + Vector(0, 0, Owner->radius * 2);
 			cycleTor(vFire.x, vFire.y);
 			GunStatus = GUN_WAIT;
-			if (pData->TargetMode == BULLET_TARGET_MODE::CONTROL) {
-				for (i = 0; i < pData->TapeSize; i++) {
-					g = JumpD.CreateBall();
-					g->CreateBullet(this, pData);
-				};
-			} else {
+			const int count = vangers::core::PlanGunTapeCount(
+				pData->TargetMode == BULLET_TARGET_MODE::CONTROL, pData->TapeSize
+			);
+			for (i = 0; i < count; i++) {
 				g = JumpD.CreateBall();
 				g->CreateBullet(this, pData);
 			};
 			break;
-		case GUN_WAIT:
-			Time++;
-			if (Time > pData->WaitTime)
+		}
+		case GUN_WAIT: {
+			const vangers::core::GunSlotTickPlan tick =
+				vangers::core::PlanGunSlotTick(false, true, Time, pData->WaitTime);
+			Time = tick.time;
+			if (tick.ready)
 				GunStatus = GUN_READY;
 			break;
+		}
 		};
 		break;
 	};
@@ -11970,10 +12098,12 @@ void VangerUnit::ResolveGenerator(void) {
 			};
 		};
 
-		if (FarmerD.Num == 0 && ActD.WorldSeedNum <= MaxSeed)
-			SeedNum = MaxSeed;
+		const vangers::core::FarmerSeedPlan seed_plan = vangers::core::PlanFarmerSeed(
+			SeedNum, FarmerD.Num == 0, ActD.WorldSeedNum, MaxSeed, q, uvsCurrentCycle != 0
+		);
+		SeedNum = seed_plan.seed;
 
-		if (SeedNum >= MaxSeed && q < MaxSeed && uvsCurrentCycle != 0) { // 0 - Progress
+		if (seed_plan.stop_harvest) { // 0 - Progress
 			aiResolveFind.ClearResolve();
 			uvsPoint->break_harvest();
 			MainOrderInit();
@@ -12834,7 +12964,7 @@ void VangerUnit::CheckAmmo(void) {
 		};
 	};
 
-	if (s1 == s2)
+	if (vangers::core::AllGunsEmpty(s1, s2))
 		LowAmmo = 1;
 };
 
@@ -12842,7 +12972,7 @@ void VangerUnit::WeaponGenerator(void) {
 	int i;
 	StuffObject *p;
 	GunDevice *pp;
-	int ms, s, mp, d;
+	int s, d;
 	GunSlot *gs;
 
 	WeaponDelta = 0;
@@ -12857,37 +12987,32 @@ void VangerUnit::WeaponGenerator(void) {
 	for (i = 0; i < ItemMatrix->NumSlot; i++) {
 		if (!GunSlotData[ItemMatrix->nSlot[i]].pData) {
 			s = ItemMatrix->SlotSize[i];
-			ms = 0;
-			mp = 0;
 			pp = NULL;
+			std::vector<vangers::core::WeaponCandidate> candidates;
+			std::vector<GunDevice *> devices;
 			p = DeviceData;
 			while (p) {
 				if (p->StuffType == DEVICE_ID_GUN && p->ActIntBuffer.slot == -1 &&
-					p->ActIntBuffer.data1 > 0 && p->SizeID >= ms &&
-					((GunDevice *)(p))->pData->Power >= mp) {
-					if (p->SizeID > 0) {
-						if (p->SizeID <= s) {
-							ms = p->SizeID;
-							pp = (GunDevice *)(p);
-							mp = pp->pData->Power;
-						};
-					} else {
-						if (p->SizeID == 0 && s == 0) {
-							ms = p->SizeID;
-							pp = (GunDevice *)(p);
-							mp = pp->pData->Power;
-						};
-					};
+					p->ActIntBuffer.data1 > 0) {
+					candidates.push_back(
+						vangers::core::WeaponCandidate{p->SizeID, ((GunDevice *)(p))->pData->Power}
+					);
+					devices.push_back((GunDevice *)(p));
 				};
 				p = p->NextDeviceList;
 			};
+			const int selected = vangers::core::SelectWeapon(
+				s, candidates.data(), static_cast<int>(candidates.size())
+			);
+			if (selected >= 0) {
+				pp = devices[selected];
+			}
 			if (pp) {
 				GunSlotData[ItemMatrix->nSlot[i]].OpenGun(pp);
-				if (pp->pData->WaitTime)
-					WeaponDelta += pp->pData->Power / pp->pData->WaitTime;
-				else
-					WeaponDelta += pp->pData->Power;
-				d = (int)round(pp->pData->LifeTime * XTCORE_FRAME_NORMAL * pp->pData->Speed);
+				WeaponDelta += vangers::core::WeaponRate(pp->pData->Power, pp->pData->WaitTime);
+				d = vangers::core::WeaponAttackRange(
+					pp->pData->LifeTime, XTCORE_FRAME_NORMAL, pp->pData->Speed
+				);
 				if (d < AttackRadius)
 					AttackRadius = d;
 			};
@@ -13099,25 +13224,11 @@ int VangerUnit::GetAllert(VangerUnit *p) {
 	for (i = 0; i < p->ItemMatrix->NumSlot; i++) {
 		gs = &(p->GunSlotData[p->ItemMatrix->nSlot[i]]);
 		if (gs->pData) {
-			if (gs->pData->WaitTime)
-				s += gs->pData->Power / gs->pData->WaitTime;
-			else
-				s += gs->pData->Power;
+			s += vangers::core::WeaponRate(gs->pData->Power, gs->pData->WaitTime);
 		};
 	};
 
-	if (WeaponDelta) {
-		if (s == 0)
-			s = 1;
-		else
-			s = ((Armor + Energy) / s) - ((p->Armor + p->Energy) / WeaponDelta);
-	} else {
-		if (s)
-			s = -(Armor + Energy) / s;
-		else
-			s = Armor - p->Armor;
-	};
-	return s;
+	return vangers::core::WeaponAllert(Armor, Energy, p->Armor, p->Energy, WeaponDelta, s);
 };
 
 void VangerUnit::GetWeaponDelta(void) {
@@ -13128,10 +13239,7 @@ void VangerUnit::GetWeaponDelta(void) {
 	for (i = 0; i < ItemMatrix->NumSlot; i++) {
 		gs = &(GunSlotData[ItemMatrix->nSlot[i]]);
 		if (gs->pData) {
-			if (gs->pData->WaitTime)
-				s += gs->pData->Power / gs->pData->WaitTime;
-			else
-				s += gs->pData->Power;
+			s += vangers::core::WeaponRate(gs->pData->Power, gs->pData->WaitTime);
 		};
 	};
 	WeaponDelta = s;
@@ -13211,7 +13319,7 @@ void VangerUnit::InitAI(void) {
 
 	BeebonationFlag = 0;
 
-	ArmorAlarm = 2 * MaxArmor / 3;
+	ArmorAlarm = vangers::core::ArmorAlarmThreshold(MaxArmor);
 
 	if ((Status & SOBJ_AUTOMAT) && !NetworkON)
 		WeaponGenerator();
@@ -13225,154 +13333,74 @@ void VangerUnit::InitAI(void) {
 	aiRelaxTimeMax = 4 * aiRealxRadius / uvsMaxSpeed;
 	aiRelaxData = R_curr;
 
-	switch (uvsPoint->shape) {
-	case UVS_VANGER_SHAPE::GAMER_SLAVE:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
+	namespace core = vangers::core;
+	core::AiStatus ai_status = core::AiStatus::Other;
+	if (uvsPoint->status == UVS_VANGER_STATUS::RACE)
+		ai_status = core::AiStatus::Race;
+	else if (uvsPoint->status == UVS_VANGER_STATUS::RACE_HUNTER)
+		ai_status = core::AiStatus::RaceHunter;
 
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-		aiActionID = AI_ACTION_BRAKE;
+	const bool raffa_gun = (PowerFlag & VANGER_POWER_RUFFA_GUN) != 0;
+	const bool glorx_cycle =
+		CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
+	const bool special_shape = uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
+							   uvsPoint->shape == UVS_VANGER_SHAPE::THIEF;
+	const bool farmer_candidate =
+		!special_shape && !raffa_gun && ai_status == core::AiStatus::Other && glorx_cycle;
+	const bool farmer_roll_zero = farmer_candidate ? (RND(3) == 0) : false;
+	const core::AiProfile ai_profile = core::ChooseAiProfile(
+		uvsPoint->shape, raffa_gun, ai_status, glorx_cycle, uvsCurrentCycle == 1, farmer_roll_zero
+	);
 
-		FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	case UVS_VANGER_SHAPE::GAMER:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-
-		aiActionID = AI_ACTION_AUTO;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_KILLER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_GAMER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER_GAMER]);
-		break;
-	case UVS_VANGER_SHAPE::KILLER:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-
-		aiActionID = AI_ACTION_RANGER;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_KILLER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FREEZER]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	case UVS_VANGER_SHAPE::THIEF:
-		aiVangerRadius = 400;
-		aiItemRadius = 400;
-
-		aiFirstItem = -1;
-		aiSecondItem = -1;
-		aiActionID = AI_ACTION_THIEF;
-
-		FactorOpen(&aiFactorData[AI_FACTOR_THIEF]);
-		FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FUNK]);
-		FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-		FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		break;
-	default:
-		if (PowerFlag & VANGER_POWER_RUFFA_GUN) {
-			aiVangerRadius = 400;
-			aiItemRadius = 400;
-
-			aiFirstItem = -1;
-			aiSecondItem = -1;
-
-			aiActionID = AI_ACTION_RACER;
-
-			FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-			FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FUNK]);
-			FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-			FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-		} else {
-			switch (uvsPoint->status) {
-			case UVS_VANGER_STATUS::RACE:
-				aiVangerRadius = 400;
-				aiItemRadius = 400;
-
-				aiFirstItem = ACI_ELEECH;
-				aiSecondItem = -1;
-
-				aiActionID = AI_ACTION_RACER;
-
-				FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-				FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-				FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-				FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				break;
-			case UVS_VANGER_STATUS::RACE_HUNTER:
-				aiVangerRadius = 400;
-				aiItemRadius = 400;
-
-				aiFirstItem = ACI_WEEZYK;
-				aiSecondItem = -1;
-				aiActionID = AI_ACTION_RACER;
-
-				FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-				FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-				FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-				FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				break;
-			default:
-				if (CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2) &&
-					!RND(3)) {
-					aiVangerRadius = 400;
-					aiItemRadius = 400;
-
-					if (uvsCurrentCycle == 1)
-						aiFirstItem = ACI_PIPETKA;
-					else
-						aiFirstItem = ACI_KERNOBOO;
-					aiSecondItem = -1;
-					aiActionID = AI_ACTION_FARMER;
-
-					FactorOpen(&aiFactorData[AI_FACTOR_RACER]);
-					FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-					FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-					FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-				} else {
-					if (uvsPoint->shape == UVS_VANGER_SHAPE::RANGER) {
-						aiVangerRadius = 400;
-						aiItemRadius = 400;
-
-						aiFirstItem = -1;
-						aiSecondItem = -1;
-
-						aiActionID = AI_ACTION_RANGER;
-
-						FactorOpen(&aiFactorData[AI_FACTOR_RANGER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_ALARM_FREEZER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_TARGET_FREEZER]);
-						FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-					} else {
-						aiVangerRadius = 400;
-						aiItemRadius = 400;
-
-						aiFirstItem = -1;
-						aiSecondItem = -1;
-
-						aiActionID = AI_ACTION_SLAVE;
-						FactorOpen(&aiFactorData[AI_FACTOR_TRANSPORT]);
-						FactorOpen(&aiFactorData[AI_FACTOR_ALARM_NORMAL]);
-						FactorOpen(&aiFactorData[AI_FACTOR_TARGET_MONO]);
-						FactorOpen(&aiFactorData[AI_FACTOR_OTHER]);
-					};
-				};
-				break;
-			};
-		};
-		break;
+	aiVangerRadius = ai_profile.vanger_radius;
+	aiItemRadius = ai_profile.item_radius;
+	auto map_item = [](core::AiItem item) -> int {
+		switch (item) {
+		case core::AiItem::Eleech:
+			return ACI_ELEECH;
+		case core::AiItem::Kernoboo:
+			return ACI_KERNOBOO;
+		case core::AiItem::Pipetka:
+			return ACI_PIPETKA;
+		case core::AiItem::Weezyk:
+			return ACI_WEEZYK;
+		case core::AiItem::None:
+			return -1;
+		}
+		return -1;
 	};
+	aiFirstItem = map_item(ai_profile.first_item);
+	aiSecondItem = map_item(ai_profile.second_item);
+
+	switch (ai_profile.action) {
+	case core::AiAction::Brake:
+		aiActionID = AI_ACTION_BRAKE;
+		break;
+	case core::AiAction::Auto:
+		aiActionID = AI_ACTION_AUTO;
+		break;
+	case core::AiAction::Slave:
+		aiActionID = AI_ACTION_SLAVE;
+		break;
+	case core::AiAction::Racer:
+		aiActionID = AI_ACTION_RACER;
+		break;
+	case core::AiAction::Farmer:
+		aiActionID = AI_ACTION_FARMER;
+		break;
+	case core::AiAction::Ranger:
+		aiActionID = AI_ACTION_RANGER;
+		break;
+	case core::AiAction::Thief:
+		aiActionID = AI_ACTION_THIEF;
+		break;
+	}
+
+	for (int factor = 0; factor < ai_profile.factor_count; ++factor) {
+		FactorOpen(&aiFactorData[static_cast<int>(ai_profile.factors[factor])]);
+	}
 	Molerizator = 0;
 	MoleTrailPrev = Vector(0, 0, 0);
 	MoleTrailStep = 0;
@@ -15601,7 +15629,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 		Angle = VangerChangerAngle;
 	};
 
-	nModel = ModelD.FindModel(uvsMechosTable[uvsPoint->Pmechos->type]->name);
+	nModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(uvsPoint->Pmechos->type));
 	Object::operator=(ModelD.ActiveModel(nModel));
 	if (Status & SOBJ_ACTIVE)
 		set_active(1);

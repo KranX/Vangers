@@ -10,6 +10,7 @@
 
 #include "../backg.h"
 #include "../common.h"
+#include "../core/sensor_rules.h"
 #include "../sqexp.h"
 
 #include "../sound/hsound.h"
@@ -37,7 +38,28 @@
 #include "mechos.h"
 #include "moveland.h"
 #include "sensor.h"
+#ifdef VANGERS_SCRIPTING
+#	include "scripted_world_object.h"
+#endif
 #include "track.h"
+
+static_assert(
+	vangers::core::kDoorModeWait == EngineModeList::WAIT &&
+		vangers::core::kDoorModeOpen == EngineModeList::OPEN,
+	"core door modes must match EngineModeList"
+);
+static_assert(
+	vangers::core::kDoorOpenLock == DOOR_OPEN_LOCK &&
+		vangers::core::kDoorCloseLock == DOOR_CLOSE_LOCK,
+	"core door lock bits must match sensor constants"
+);
+static_assert(
+	vangers::core::kCyclicAcceptProcess == EngineModeList::ACCEPT_PROCESS &&
+		vangers::core::kCyclicAcceptDelay == EngineModeList::ACCEPT_DELAY &&
+		vangers::core::kCyclicAcceptProcessEnd == EngineModeList::ACCEPT_PROCESS_END &&
+		vangers::core::kCyclicSendProcess == EngineModeList::SEND_PROCESS,
+	"core cyclic modes must match EngineModeList"
+);
 
 // #define SAVE_TNT_DATA
 
@@ -329,6 +351,11 @@ void StaticOpen(void) {
 };
 
 void ValocTableFree(void) {
+#ifdef VANGERS_SCRIPTING
+	// Scripted volumes live in SensorObjectData; remove them before the legacy
+	// arrays are released.
+	vangers::uvs::ScriptedWorldVolumesReset();
+#endif
 	int i;
 	if (TntTableSize) {
 		for (i = 0; i < TntTableSize; i++)
@@ -356,6 +383,12 @@ void ValocTableFree(void) {
 
 void StaticClose(void) {
 	int i;
+
+#ifdef VANGERS_SCRIPTING
+	// Rich scripted engines own entries in LocationData and MLTable. Remove
+	// them before the legacy arrays are released.
+	vangers::uvs::ScriptedWorldEnginesReset();
+#endif
 
 	if (NumKeySensor) {
 		delete[] KeySensorSorted;
@@ -869,11 +902,6 @@ void CyclicEngine::Open(Parser &in) {
 	MLLink->goKeyPhase(DeactivePhase);
 };
 
-static inline int cyclic_delay_ticks(int legacy_delay) {
-	int ticks = (int)round((legacy_delay + 1) * GAME_TIME_COEFF);
-	return ticks > 0 ? ticks : 1;
-}
-
 void CyclicEngine::Quant(void) {
 	int i;
 	if (!MLLink)
@@ -889,30 +917,16 @@ void CyclicEngine::Quant(void) {
 					ViewX
 				)) > (TurnSideX + MLLink->table[MLLink->cFrame].sx))
 				return;
-			switch (Mode) {
-			case EngineModeList::ACCEPT_PROCESS:
-				if (++Time >= cyclic_delay_ticks(DeactiveTime)) {
-					MLLink->goKeyPhase(ActivePhase);
-					SoundEvent();
-					Time = 0;
-					Mode = EngineModeList::ACCEPT_DELAY;
-				};
-				break;
-			case EngineModeList::ACCEPT_DELAY:
-				Mode = EngineModeList::ACCEPT_PROCESS_END;
-				break;
-			case EngineModeList::ACCEPT_PROCESS_END:
-				if (++Time >= cyclic_delay_ticks(ActiveTime)) {
-					MLLink->goKeyPhase(DeactivePhase);
-					SoundEvent();
-					Time = 0;
-					Mode = EngineModeList::SEND_PROCESS;
-				};
-				break;
-			case EngineModeList::SEND_PROCESS:
-				Mode = EngineModeList::ACCEPT_PROCESS;
-				break;
-			};
+			const vangers::core::CyclicTransition transition =
+				vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, GAME_TIME_COEFF);
+			Mode = transition.mode;
+			Time = transition.time;
+			if (transition.activate)
+				MLLink->goKeyPhase(ActivePhase);
+			if (transition.deactivate)
+				MLLink->goKeyPhase(DeactivePhase);
+			if (transition.sound)
+				SoundEvent();
 		};
 
 		if (ActionLink) {
@@ -1023,7 +1037,6 @@ void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 
 void DoorEngine::Quant(void) // Animation frame for threall connection point and all doors/elevators
 {
-	char *ThreallText;
 	if (!MLLink)
 		return;
 	if (!MLLink->frozen) {
@@ -1078,43 +1091,43 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 				};
 			};
 
-			if (Time) {
-				Time--;
-			} else {
-				if (TouchFlag) {
-					if (Mode != EngineModeList::OPEN && !(LockFlag & DOOR_OPEN_LOCK)) {
-						if (CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM")) {
-							//							aciSendEvent2actint(ACI_SHOW_TEXT,NULL);
-							dgInThreall();
-							ThreallText = dgGetThreallPhrase();
-							if (ThreallText)
-								aciPrepareText(ThreallText);
-							ThreallMessageProcess = 1;
-						};
-						Mode = EngineModeList::OPEN;
-						RemoteOpen = (NetworkON && !LocalTouchFlag) ? 1 : 0;
-						RemoteOpenOwner =
-							(RemoteOpen && NetMode == EngineModeList::OPEN) ? NetCreator : 0;
-						MLLink->goKeyPhase(ActivePhase);
-						ProcessFlag = 1;
-						SoundEvent();
-					};
-				} else {
-					const bool hold_remote_open =
-						NetworkON && RemoteOpen && NetMode == EngineModeList::OPEN &&
-						is_remote_player_in_current_world(RemoteOpenOwner);
-					if (Mode != EngineModeList::WAIT && !(LockFlag & DOOR_CLOSE_LOCK) &&
-						!hold_remote_open) {
-						finish_threall_dialogue_if_active(MLLink);
-						Mode = EngineModeList::WAIT;
-						RemoteOpen = 0;
-						RemoteOpenOwner = 0;
-						MLLink->goKeyPhase(DeactivePhase);
-						ProcessFlag = 1;
-						SoundEvent();
-					};
+			const bool hold_remote_open = NetworkON && RemoteOpen &&
+										  NetMode == EngineModeList::OPEN &&
+										  is_remote_player_in_current_world(RemoteOpenOwner);
+			const vangers::core::DoorTransition transition = vangers::core::TickDoor(
+				false, true, Mode, LockFlag, Time, ProcessFlag != 0, TouchFlag, hold_remote_open
+			);
+			const bool threall = CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM");
+			Mode = transition.mode;
+			Time = transition.time;
+			ProcessFlag = transition.process_flag ? 1 : 0;
+			NumTouchObject = transition.num_touch_objects;
+			HideFlag = transition.hide ? 1 : 0;
+			if (transition.activate) {
+				if (threall) {
+					//							aciSendEvent2actint(ACI_SHOW_TEXT,NULL);
+					dgInThreall();
+					char *ThreallText = dgGetThreallPhrase();
+					if (ThreallText)
+						aciPrepareText(ThreallText);
+					ThreallMessageProcess = 1;
 				};
+				RemoteOpen = (NetworkON && !LocalTouchFlag) ? 1 : 0;
+				RemoteOpenOwner = (RemoteOpen && NetMode == EngineModeList::OPEN) ? NetCreator : 0;
+				MLLink->goKeyPhase(ActivePhase);
+			} else if (transition.deactivate) {
+				finish_threall_dialogue_if_active(MLLink);
+				RemoteOpen = 0;
+				RemoteOpenOwner = 0;
+				MLLink->goKeyPhase(DeactivePhase);
+			} else if (transition.reset) {
+				finish_threall_dialogue_if_active(MLLink);
+				RemoteOpen = 0;
+				RemoteOpenOwner = 0;
+				MLLink->goKeyPhase(DeactivePhase);
 			};
+			if (transition.sound)
+				SoundEvent();
 			TouchFlag = 0;
 			LocalTouchFlag = 0;
 		};
@@ -1337,15 +1350,14 @@ void TiristorEngine::Quant(void) {
 				};
 			};
 
-			ProcessFlag = 0;
-			if (TouchFlag) {
-				if (Mode != EngineModeList::OPEN && !(LockFlag & DOOR_OPEN_LOCK)) {
-					Mode = EngineModeList::OPEN;
-					MLLink->goKeyPhase(ActivePhase);
-					SoundEvent();
-					ProcessFlag = 1;
-				};
-			};
+			const vangers::core::TiristorTransition transition =
+				vangers::core::TickTiristor(false, true, Mode, LockFlag, TouchFlag);
+			Mode = transition.mode;
+			ProcessFlag = transition.process_flag ? 1 : 0;
+			if (transition.activate)
+				MLLink->goKeyPhase(ActivePhase);
+			if (transition.sound)
+				SoundEvent();
 			TouchFlag = 0;
 		};
 	} else {
@@ -1357,10 +1369,12 @@ void TiristorEngine::Quant(void) {
 			NETWORK_OUT_STREAM < (char)(NetMode);
 			NETWORK_OUT_STREAM.end_body();
 		}
-		if (Mode != EngineModeList::WAIT)
+		const vangers::core::TiristorTransition transition =
+			vangers::core::TickTiristor(true, false, Mode, LockFlag, TouchFlag);
+		Mode = transition.mode;
+		ProcessFlag = transition.process_flag ? 1 : 0;
+		if (transition.deactivate)
 			MLLink->goKeyPhase(DeactivePhase);
-		Mode = EngineModeList::WAIT;
-		ProcessFlag = 0;
 		NumTouchObject = 0;
 		TouchFlag = 0;
 		HideFlag = 1;
@@ -1546,24 +1560,23 @@ void ElevatorEngine::Close(void) {
 
 void ElevatorEngine::Quant(void) {
 	if (MLLink && !MLLink->frozen) {
-		if (UseFlag) {
-			if (!(DoorLink->NumTouchObject)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-			} else {
-				//				if(!(DoorLink->ProcessFlag) && DoorLink->Mode ==
-				// EngineModeList::OPEN)
-				if (ActionFlag && !(DoorLink->ProcessFlag) &&
-					DoorLink->Mode == EngineModeList::OPEN)
-					DoorLink->CloseDoor(0);
-			};
-			ActionFlag = 0;
-		} else {
-			if (DoorLink->NumTouchObject) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-			};
-		};
+		const vangers::core::ElevatorAction action = vangers::core::TickElevator(
+			UseFlag != 0,
+			ActionFlag != 0,
+			DoorLink->NumTouchObject != 0,
+			DoorLink->ProcessFlag != 0,
+			DoorLink->Mode
+		);
+		if (action == vangers::core::ElevatorAction::Release) {
+			Owner->PutCenter(this);
+			UseFlag = 0;
+		} else if (action == vangers::core::ElevatorAction::CloseDoor) {
+			DoorLink->CloseDoor(0);
+		} else if (action == vangers::core::ElevatorAction::Lock) {
+			Owner->LockedCenter(this);
+			UseFlag = 1;
+		}
+		ActionFlag = 0;
 	} else {
 		if (UseFlag) {
 			Owner->PutCenter(this);
@@ -1599,19 +1612,18 @@ void EscaveEngine::Open(Parser &in) {
 
 void EscaveEngine::Quant(void) {
 	if (MLLink && !MLLink->frozen) {
-		if (UseFlag) {
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag) && !LastOpen) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ActionLink->Enable = 1;
-			};
-		} else {
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-				ActionLink->Enable = 0;
-			};
-		};
+		const vangers::core::ElevatorAction action = vangers::core::TickEscave(
+			UseFlag != 0, DoorLink->ProcessFlag != 0, DoorLink->Mode, LastOpen != 0
+		);
+		if (action == vangers::core::ElevatorAction::Release) {
+			Owner->PutCenter(this);
+			UseFlag = 0;
+			ActionLink->Enable = 1;
+		} else if (action == vangers::core::ElevatorAction::Lock) {
+			Owner->LockedCenter(this);
+			UseFlag = 1;
+			ActionLink->Enable = 0;
+		}
 	} else {
 		if (UseFlag) {
 			Owner->PutCenter(this);
@@ -1644,61 +1656,20 @@ void ImpulseEscave::Open(Parser &in) {
 };
 
 void ImpulseEscave::Quant(void) {
-	if (MLLink && !MLLink->frozen) {
-		switch (UseFlag) {
-		case 0:
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-			};
-			break;
-		case 1:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-			} else {
-				if (ActionFlag && !(DoorLink->ProcessFlag) &&
-					DoorLink->Mode == EngineModeList::OPEN)
-					DoorLink->CloseDoor(0);
-			};
-			ActionFlag = 0;
-			break;
-		case 2:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-			};
-			ActionFlag = 0;
-			break;
-		};
-
-		/*		if(UseFlag){
-					if(DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)){
-						Owner->PutCenter(this);
-						UseFlag = 0;
-						ImpulseLink->Enable = 0;
-					}else{
-						if(ActionFlag && !(DoorLink->ProcessFlag) && DoorLink->Mode ==
-		   EngineModeList::OPEN) DoorLink->CloseDoor(0);
-					};
-					ActionFlag = 0;
-				}else{
-					if(DoorLink->Mode != EngineModeList::WAIT){
-						Owner->LockedCenter(this);
-						UseFlag = 1;
-					 };
-				};*/
-
-	} else {
-		if (UseFlag) {
-			Owner->PutCenter(this);
-			UseFlag = 0;
-			ImpulseLink->Enable = 0;
-			ActionFlag = 0;
-		};
-	};
+	const bool frozen = !MLLink || MLLink->frozen;
+	const vangers::core::ImpulseTransition transition = vangers::core::TickImpulseEscave(
+		frozen, UseFlag, ActionFlag != 0, DoorLink->ProcessFlag != 0, DoorLink->Mode
+	);
+	if (transition.release)
+		Owner->PutCenter(this);
+	if (transition.lock)
+		Owner->LockedCenter(this);
+	if (transition.close_door)
+		DoorLink->CloseDoor(0);
+	if (transition.disable_impulse)
+		ImpulseLink->Enable = 0;
+	UseFlag = transition.use_flag;
+	ActionFlag = transition.action_flag ? 1 : 0;
 };
 
 void ImpulseEscave::Active(void) {
@@ -1715,39 +1686,20 @@ void ImpulseSpot::Open(Parser &in) {
 };
 
 void ImpulseSpot::Quant(void) {
-	if (MLLink && !MLLink->frozen) {
-		switch (UseFlag) {
-		case 0:
-			if (DoorLink->Mode != EngineModeList::WAIT) {
-				Owner->LockedCenter(this);
-				UseFlag = 1;
-				ActionLink->Enable = 0;
-			};
-			break;
-		case 1:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ActionLink->Enable = 1;
-			};
-			break;
-		case 2:
-			if (DoorLink->Mode == EngineModeList::WAIT && !(DoorLink->ProcessFlag)) {
-				Owner->PutCenter(this);
-				UseFlag = 0;
-				ImpulseLink->Enable = 0;
-				ActionLink->Enable = 1;
-			};
-			break;
-		};
-	} else {
-		if (UseFlag) {
-			Owner->PutCenter(this);
-			UseFlag = 0;
-			ImpulseLink->Enable = 0;
-			ActionLink->Enable = 1;
-		};
-	};
+	const bool frozen = !MLLink || MLLink->frozen;
+	const vangers::core::ImpulseTransition transition =
+		vangers::core::TickImpulseSpot(frozen, UseFlag, DoorLink->ProcessFlag != 0, DoorLink->Mode);
+	if (transition.release)
+		Owner->PutCenter(this);
+	if (transition.lock)
+		Owner->LockedCenter(this);
+	if (transition.disable_impulse)
+		ImpulseLink->Enable = 0;
+	if (transition.enable_action)
+		ActionLink->Enable = 1;
+	if (transition.disable_action)
+		ActionLink->Enable = 0;
+	UseFlag = transition.use_flag;
 };
 
 void ImpulseSpot::Active(void) {
@@ -2567,9 +2519,11 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2606,9 +2560,11 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2645,9 +2601,11 @@ void TntCreature::Destroy(void) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2908,9 +2866,11 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < 2 * TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, 2 * TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS * 2 - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, 2 * TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2947,9 +2907,11 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -2986,9 +2948,11 @@ void TntCreature::NetDestroy(int fl) {
 						p->R_curr.z - R_curr.z
 					);
 					d = vCheck.vabs();
-					if (d < TNT_POWER_RADIUS && d > 0) {
+					if (vangers::core::TrapTriggers(d, TNT_POWER_RADIUS)) {
 						p->instant_impulse(
-							vCheck, TNT_POWER_IMPULSE * (TNT_POWER_RADIUS - d) / d, 0
+							vCheck,
+							vangers::core::TrapImpulse(d, TNT_POWER_RADIUS, TNT_POWER_IMPULSE),
+							0
 						);
 						if (p->ID == ID_VANGER)
 							((VangerUnit *)(p))->BulletCollision(TNT_POWER_DAMAGE, NULL);
@@ -3296,33 +3260,25 @@ void SignPlayEngine::Open(Parser &in) {
 void SignPlayEngine::Quant(void) {
 	if (!MLLink)
 		return;
-	if (!MLLink->frozen) {
-		if (Mode == EngineModeList::OPEN && MLLink->isGoFinish()) {
-			if (ReplayCount >= NumReplay)
-				Mode = EngineModeList::WAIT;
-			else {
-				if (Time > 0)
-					Time--;
-				else {
-					if (ReplayCount & 1) {
-						MLLink->goKeyPhase(ActivePhase);
-						Time = sign_play_delay_ticks(ActiveTime);
-						SoundEvent();
-					} else {
-						MLLink->goKeyPhase(DeactivePhase);
-						Time = sign_play_delay_ticks(DeactiveTime);
-						SoundEvent();
-					};
-					ReplayCount++;
-				};
-			};
-		};
-	} else {
-		if (Mode != EngineModeList::WAIT)
-			MLLink->goKeyPhase(DeactivePhase);
-		Mode = EngineModeList::WAIT;
-		Time = 0;
-	};
+	const vangers::core::SignPlayTransition transition = vangers::core::TickSignPlay(
+		MLLink->frozen != 0,
+		MLLink->isGoFinish() != 0,
+		Mode,
+		Time,
+		ReplayCount,
+		NumReplay,
+		sign_play_delay_ticks(ActiveTime),
+		sign_play_delay_ticks(DeactiveTime)
+	);
+	if (transition.activate)
+		MLLink->goKeyPhase(ActivePhase);
+	else if (transition.deactivate || transition.reset)
+		MLLink->goKeyPhase(DeactivePhase);
+	Mode = transition.mode;
+	Time = transition.time;
+	ReplayCount = transition.replay_count;
+	if (transition.sound)
+		SoundEvent();
 };
 
 void SignPlayEngine::Close(void) {
@@ -3460,8 +3416,10 @@ void NetCheckRemoveLocationOwner(int client_id) {
 			continue;
 		if (LocationData[i]->NetCreator == client_id)
 			LocationData[i]->NetCreator = 0;
-		if (LocationData[i]->Type == EngineTypeList::DOOR) {
-			DoorEngine *d = (DoorEngine *)(LocationData[i]);
+		// Scripted engines can also use EngineTypeList::DOOR, so only touch
+		// DoorEngine-specific state after a checked downcast.
+		DoorEngine *d = dynamic_cast<DoorEngine *>(LocationData[i]);
+		if (d != nullptr) {
 			if (d->RemoteOpenOwner == client_id) {
 				if (d->NetMode == EngineModeList::OPEN && d->NetCreator > 0) {
 					d->RemoteOpenOwner = d->NetCreator;

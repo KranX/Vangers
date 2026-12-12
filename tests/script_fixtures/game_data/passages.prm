@@ -1,0 +1,7 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic passage fixture for the scripting tests.
+	format: <name> <from world> <to world> <x> <y>
+*/
+T2S TestWorld Second 0 0
+S2T Second TestWorld 1 1

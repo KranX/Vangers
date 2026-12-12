@@ -3,6 +3,12 @@ data/*
 !data/iscreen
 !data/actint
 !data/data
+!data/resource/
+data/resource/*
+!data/resource/iscreen/
+!data/resource/actint/
+data/resource/iscreen/*
+data/resource/actint/*
 !data/resource/actint/hd
 !data/thechain/
 data/thechain/*

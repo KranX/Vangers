@@ -1,0 +1,829 @@
+#include "script_host.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include <toml.hpp>
+
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+}
+
+namespace vangers::script {
+namespace {
+
+int HostRequire(lua_State *L) {
+	auto *host = static_cast<ScriptHost *>(lua_touserdata(L, lua_upvalueindex(1)));
+	if (host == nullptr) {
+		return luaL_error(L, "script host is unavailable");
+	}
+
+	std::size_t length = 0;
+	const char *name = luaL_checklstring(L, 1, &length);
+	std::string error;
+	if (!host->RequireModule(std::string_view(name, length), &error)) {
+		lua_pushlstring(L, error.data(), error.size());
+		return lua_error(L);
+	}
+	if (host->PushModuleValue(std::string_view(name, length))) {
+		return 1;
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+std::string Trim(std::string line) {
+	while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r')) {
+		line.pop_back();
+	}
+	const std::size_t begin = line.find_first_not_of(" \t");
+	if (begin == std::string::npos) {
+		return {};
+	}
+	if (begin > 0) {
+		line.erase(0, begin);
+	}
+	return line;
+}
+
+} // namespace
+
+ScriptHost::ScriptHost(ScriptEngine &engine, std::string scripts_root)
+	: engine_(engine), root_(std::move(scripts_root)) {
+	std::replace(root_.begin(), root_.end(), '\\', '/');
+	while (root_.size() > 1 && root_.back() == '/') {
+		root_.pop_back();
+	}
+}
+
+ScriptHost::~ScriptHost() {
+	if (!require_installed_) {
+		return;
+	}
+	lua_State *L = engine_.LuaState();
+	if (L == nullptr) {
+		return;
+	}
+
+	lua_getglobal(L, "vangers");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		return;
+	}
+	lua_getfield(L, -1, "require");
+	if (lua_iscfunction(L, -1) && lua_touserdata(L, lua_upvalueindex(1)) == this) {
+		lua_pushnil(L);
+		lua_setfield(L, -3, "require");
+	}
+	lua_pop(L, 2);
+}
+
+bool ScriptHost::Load(std::string_view relative_path, std::string *error) {
+	if (!require_installed_ && !InstallRequire(error)) {
+		return false;
+	}
+
+	std::string resolved;
+	if (!Resolve(relative_path, &resolved, error)) {
+		return false;
+	}
+
+	if (!engine_.LoadFile(resolved, error)) {
+		return false;
+	}
+
+	if (std::find(loaded_.begin(), loaded_.end(), resolved) == loaded_.end()) {
+		loaded_.push_back(resolved);
+	}
+	return true;
+}
+
+bool ScriptHost::InstallRequire(std::string *error) {
+	if (require_installed_) {
+		return true;
+	}
+
+	lua_State *L = engine_.LuaState();
+	if (L == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+
+	lua_getglobal(L, "vangers");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		if (error != nullptr) {
+			*error = "vangers host table is missing";
+		}
+		return false;
+	}
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, HostRequire, 1);
+	lua_setfield(L, -2, "require");
+	lua_pop(L, 1);
+
+	require_installed_ = true;
+	return true;
+}
+
+bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
+	if (!require_installed_ && !InstallRequire(error)) {
+		return false;
+	}
+
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+
+	if (disabled_modules_.find(name) != disabled_modules_.end()) {
+		if (error != nullptr) {
+			*error = "module is disabled: " + name;
+		}
+		return false;
+	}
+	const auto failed = failed_modules_.find(name);
+	if (failed != failed_modules_.end()) {
+		if (error != nullptr) {
+			*error = failed->second;
+		}
+		return false;
+	}
+
+	if (std::find(loaded_modules_.begin(), loaded_modules_.end(), name) != loaded_modules_.end()) {
+		return true;
+	}
+
+	const auto cycle = std::find(loading_modules_.begin(), loading_modules_.end(), name);
+	if (cycle != loading_modules_.end()) {
+		std::string message = "module cycle: ";
+		for (auto it = cycle; it != loading_modules_.end(); ++it) {
+			message += *it;
+			message += " -> ";
+		}
+		message += name;
+		if (error != nullptr) {
+			*error = message;
+		}
+		return false;
+	}
+
+	std::string relative_path;
+	if (!ResolveModulePath(name, &relative_path, error)) {
+		return false;
+	}
+
+	std::string resolved;
+	if (!Resolve(relative_path, &resolved, error)) {
+		return false;
+	}
+
+	loading_modules_.push_back(name);
+	std::string load_error;
+	const bool loaded = engine_.ExecuteFileIsolated(resolved, name, &load_error);
+	loading_modules_.pop_back();
+
+	if (!loaded) {
+		std::string message = "module " + name + ": " + load_error;
+		failed_modules_[name] = message;
+		if (error != nullptr) {
+			*error = message;
+		}
+		return false;
+	}
+
+	failed_modules_.erase(name);
+	loaded_modules_.push_back(name);
+	module_files_[name] = resolved;
+	if (std::find(loaded_.begin(), loaded_.end(), resolved) == loaded_.end()) {
+		loaded_.push_back(resolved);
+	}
+	return true;
+}
+
+std::string ScriptHost::NormalizeModuleName(std::string_view raw_name) {
+	std::string name = Trim(std::string(raw_name));
+	if (name.size() > 4 && name.compare(name.size() - 4, 4, ".lua") == 0) {
+		name.resize(name.size() - 4);
+	}
+	return name;
+}
+
+bool ScriptHost::DisableModule(std::string_view raw_name, std::string *error) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+
+	const auto loaded = std::find(loaded_modules_.begin(), loaded_modules_.end(), name);
+	if (loaded != loaded_modules_.end()) {
+		engine_.ClearModuleRuntime(name);
+		loaded_modules_.erase(loaded);
+		const auto file = module_files_.find(name);
+		if (file != module_files_.end()) {
+			const auto path = std::find(loaded_.begin(), loaded_.end(), file->second);
+			if (path != loaded_.end()) {
+				loaded_.erase(path);
+			}
+			module_files_.erase(file);
+		}
+	}
+
+	failed_modules_.erase(name);
+	disabled_modules_[name] = true;
+	return true;
+}
+
+bool ScriptHost::EnableModule(std::string_view raw_name, std::string *error) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		if (error != nullptr) {
+			*error = "module name is empty";
+		}
+		return false;
+	}
+	disabled_modules_.erase(name);
+	failed_modules_.erase(name);
+	return true;
+}
+
+bool ScriptHost::PushModuleValue(std::string_view raw_name) {
+	const std::string name = NormalizeModuleName(raw_name);
+	if (name.empty()) {
+		return false;
+	}
+	return engine_.PushModuleValue(name);
+}
+
+bool ScriptHost::LoadManifest(std::string_view relative_path, std::string *error) {
+	if (!require_installed_ && !InstallRequire(error)) {
+		return false;
+	}
+
+	std::string resolved;
+	if (!Resolve(relative_path, &resolved, error)) {
+		return false;
+	}
+
+	std::ifstream input(resolved, std::ios::binary);
+	if (!input) {
+		if (error != nullptr) {
+			*error = "cannot open manifest: " + resolved;
+		}
+		return false;
+	}
+
+	struct ManifestEntry {
+		std::string name;
+		std::string path;
+		std::vector<std::string> dependencies;
+		int api_version = 0;
+	};
+
+	std::vector<ManifestEntry> entries;
+	std::unordered_set<std::string> names;
+	std::string line;
+	int line_number = 0;
+	while (std::getline(input, line)) {
+		++line_number;
+		line = Trim(std::move(line));
+		if (line.empty() || line.front() == '#') {
+			continue;
+		}
+		const std::size_t comment = line.find('#');
+		if (comment != std::string::npos) {
+			line = Trim(line.substr(0, comment));
+			if (line.empty()) {
+				continue;
+			}
+		}
+
+		std::istringstream parser(line);
+		ManifestEntry entry;
+		if (!(parser >> entry.name >> entry.path)) {
+			if (error != nullptr) {
+				*error =
+					"manifest line " + std::to_string(line_number) + ": expected name and path";
+			}
+			return false;
+		}
+		if (!names.insert(entry.name).second) {
+			if (error != nullptr) {
+				*error = "manifest line " + std::to_string(line_number) + ": duplicate module " +
+						 entry.name;
+			}
+			return false;
+		}
+		std::string dependency;
+		while (parser >> dependency) {
+			if (dependency.compare(0, 4, "api=") == 0) {
+				try {
+					entry.api_version = std::stoi(dependency.substr(4));
+				} catch (...) {
+					entry.api_version = -1;
+				}
+				if (entry.api_version < 0) {
+					if (error != nullptr) {
+						*error = "manifest line " + std::to_string(line_number) +
+								 ": invalid API version";
+					}
+					return false;
+				}
+				continue;
+			}
+			entry.dependencies.push_back(dependency);
+		}
+		if (entry.api_version > ScriptEngine::kApiVersion) {
+			if (error != nullptr) {
+				*error = "manifest module " + entry.name + " requires API " +
+						 std::to_string(entry.api_version) + ", host has " +
+						 std::to_string(ScriptEngine::kApiVersion);
+			}
+			return false;
+		}
+		entries.push_back(std::move(entry));
+	}
+	if (input.bad()) {
+		if (error != nullptr) {
+			*error = "cannot read manifest: " + resolved;
+		}
+		return false;
+	}
+
+	std::unordered_map<std::string, const ManifestEntry *> by_name;
+	by_name.reserve(entries.size());
+	for (const ManifestEntry &entry : entries) {
+		by_name[entry.name] = &entry;
+	}
+	for (const ManifestEntry &entry : entries) {
+		for (const std::string &dependency : entry.dependencies) {
+			if (names.find(dependency) == names.end()) {
+				if (error != nullptr) {
+					*error = "manifest module " + entry.name + ": unknown dependency " + dependency;
+				}
+				return false;
+			}
+		}
+	}
+
+	for (const ManifestEntry &entry : entries) {
+		module_paths_[entry.name] = entry.path;
+	}
+
+	std::unordered_map<std::string, int> state;
+	std::vector<std::string> stack;
+	auto visit = [&](auto &&self, const std::string &name) -> bool {
+		int &current = state[name];
+		if (current == 2) {
+			return true;
+		}
+		if (current == 1) {
+			std::string message = "module cycle: ";
+			const auto start = std::find(stack.begin(), stack.end(), name);
+			for (auto it = start; it != stack.end(); ++it) {
+				message += *it;
+				message += " -> ";
+			}
+			message += name;
+			if (error != nullptr) {
+				*error = message;
+			}
+			return false;
+		}
+
+		current = 1;
+		stack.push_back(name);
+		const auto entry = by_name.find(name);
+		if (entry != by_name.end()) {
+			for (const std::string &dependency : entry->second->dependencies) {
+				if (!self(self, dependency)) {
+					return false;
+				}
+			}
+		}
+		stack.pop_back();
+		current = 2;
+		return RequireModule(name, error);
+	};
+
+	for (const ManifestEntry &entry : entries) {
+		if (!visit(visit, entry.name)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *error) {
+	if (!require_installed_ && !InstallRequire(error)) {
+		return false;
+	}
+
+	std::string resolved;
+	if (!Resolve(relative_directory, &resolved, error)) {
+		return false;
+	}
+
+	std::error_code ec;
+	const std::filesystem::path mods_root(resolved);
+	if (!std::filesystem::is_directory(mods_root, ec)) {
+		if (error != nullptr) {
+			*error = "mod directory does not exist: " + resolved;
+		}
+		return false;
+	}
+
+	std::vector<std::filesystem::path> directories;
+	for (const auto &entry : std::filesystem::directory_iterator(mods_root, ec)) {
+		if (entry.is_directory()) {
+			directories.push_back(entry.path());
+		}
+	}
+	if (ec) {
+		if (error != nullptr) {
+			*error = "cannot read mod directory: " + ec.message();
+		}
+		return false;
+	}
+	std::sort(
+		directories.begin(),
+		directories.end(),
+		[](const std::filesystem::path &left, const std::filesystem::path &right) {
+			return left.filename().generic_string() < right.filename().generic_string();
+		}
+	);
+
+	struct ParsedMod {
+		ScriptModInfo info;
+		std::filesystem::path manifest;
+	};
+	std::vector<ParsedMod> parsed;
+	std::unordered_set<std::string> names;
+	for (const auto &directory : directories) {
+		const std::filesystem::path manifest = directory / "mod.toml";
+		if (!std::filesystem::is_regular_file(manifest, ec)) {
+			continue;
+		}
+
+		toml::value document;
+		try {
+			document = toml::parse(manifest.string());
+		} catch (const std::exception &exception) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": " + exception.what();
+			}
+			return false;
+		}
+		if (!document.is_table()) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": expected a table";
+			}
+			return false;
+		}
+		const toml::table &table = document.as_table();
+
+		const auto name_entry = table.find("name");
+		if (name_entry == table.end() || !name_entry->second.is_string() ||
+			name_entry->second.as_string().empty()) {
+			if (error != nullptr) {
+				*error = "mod manifest " + manifest.generic_string() + ": missing name";
+			}
+			return false;
+		}
+		const std::string name = name_entry->second.as_string();
+		const std::string directory_name = directory.filename().generic_string();
+		if (name != directory_name) {
+			if (error != nullptr) {
+				*error = "mod " + name + ": name must match directory " + directory_name;
+			}
+			return false;
+		}
+		if (!names.insert(name).second ||
+			std::any_of(mods_.begin(), mods_.end(), [&](const ScriptModInfo &mod) {
+				return mod.name == name;
+			})) {
+			if (error != nullptr) {
+				*error = "duplicate mod: " + name;
+			}
+			return false;
+		}
+
+		const auto entry_entry = table.find("entry");
+		if (entry_entry == table.end() || !entry_entry->second.is_string() ||
+			entry_entry->second.as_string().empty()) {
+			if (error != nullptr) {
+				*error = "mod " + name + ": missing entry";
+			}
+			return false;
+		}
+		std::string entry_resolved;
+		if (!Resolve(entry_entry->second.as_string(), &entry_resolved, error)) {
+			return false;
+		}
+
+		ScriptModInfo info;
+		info.name = name;
+		info.entry = entry_entry->second.as_string();
+		const auto api_entry = table.find("api");
+		if (api_entry != table.end()) {
+			if (!api_entry->second.is_integer()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": api must be an integer";
+				}
+				return false;
+			}
+			const std::int64_t api_value = api_entry->second.as_integer();
+			if (api_value < 1 || api_value > ScriptEngine::kApiVersion) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + " requires API " + std::to_string(api_value) +
+							 ", host has " + std::to_string(ScriptEngine::kApiVersion);
+				}
+				return false;
+			}
+			info.api_version = static_cast<int>(api_value);
+		}
+		const auto enabled_entry = table.find("enabled");
+		if (enabled_entry != table.end()) {
+			if (!enabled_entry->second.is_boolean()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": enabled must be a boolean";
+				}
+				return false;
+			}
+			info.enabled = enabled_entry->second.as_boolean();
+		}
+		const auto trusted_entry = table.find("trusted");
+		if (trusted_entry != table.end()) {
+			if (!trusted_entry->second.is_boolean()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": trusted must be a boolean";
+				}
+				return false;
+			}
+			info.trusted = trusted_entry->second.as_boolean();
+		}
+		const auto depends_entry = table.find("depends");
+		if (depends_entry != table.end()) {
+			if (!depends_entry->second.is_array()) {
+				if (error != nullptr) {
+					*error = "mod " + info.name + ": depends must be an array";
+				}
+				return false;
+			}
+			for (const toml::value &dependency : depends_entry->second.as_array()) {
+				if (!dependency.is_string() || dependency.as_string().empty()) {
+					if (error != nullptr) {
+						*error =
+							"mod " + info.name + ": dependency names must be non-empty strings";
+					}
+					return false;
+				}
+				const std::string dependency_name = dependency.as_string();
+				if (std::find(
+						info.dependencies.begin(), info.dependencies.end(), dependency_name
+					) != info.dependencies.end()) {
+					if (error != nullptr) {
+						*error = "mod " + info.name + ": duplicate dependency " + dependency_name;
+					}
+					return false;
+				}
+				info.dependencies.push_back(dependency_name);
+			}
+		}
+		parsed.push_back(ParsedMod{std::move(info), manifest});
+	}
+
+	std::unordered_map<std::string, const ScriptModInfo *> by_name;
+	for (const ParsedMod &mod : parsed) {
+		by_name[mod.info.name] = &mod.info;
+	}
+	for (const ParsedMod &mod : parsed) {
+		for (const std::string &dependency : mod.info.dependencies) {
+			if (by_name.find(dependency) == by_name.end()) {
+				if (error != nullptr) {
+					*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
+				}
+				return false;
+			}
+		}
+	}
+
+	if (require_trusted_mods_) {
+		for (const ParsedMod &mod : parsed) {
+			if (mod.info.enabled && !mod.info.trusted) {
+				if (error != nullptr) {
+					*error = "mod is not trusted: " + mod.info.name;
+				}
+				return false;
+			}
+		}
+	}
+
+	for (const ParsedMod &mod : parsed) {
+		if (mod.info.enabled) {
+			module_paths_[mod.info.name] = mod.info.entry;
+		}
+		mods_.push_back(mod.info);
+	}
+
+	std::unordered_map<std::string, int> state;
+	std::vector<std::string> stack;
+	std::string first_error;
+	bool failed = false;
+	auto visit = [&](auto &&self, const std::string &name) -> void {
+		const auto info = by_name.find(name);
+		if (info == by_name.end() || !info->second->enabled) {
+			return;
+		}
+		int &current = state[name];
+		if (current == 2) {
+			return;
+		}
+		if (current == 1) {
+			std::string message = "mod dependency cycle: ";
+			const auto start = std::find(stack.begin(), stack.end(), name);
+			for (auto it = start; it != stack.end(); ++it) {
+				message += *it;
+				message += " -> ";
+			}
+			message += name;
+			first_error = message;
+			failed = true;
+			return;
+		}
+		current = 1;
+		stack.push_back(name);
+		for (const std::string &dependency : info->second->dependencies) {
+			self(self, dependency);
+		}
+		stack.pop_back();
+		current = 2;
+		std::string module_error;
+		if (!RequireModule(name, &module_error) && first_error.empty()) {
+			first_error = module_error;
+			failed = true;
+		}
+	};
+	for (const ParsedMod &mod : parsed) {
+		if (mod.info.enabled) {
+			visit(visit, mod.info.name);
+		}
+	}
+	if (failed) {
+		if (error != nullptr) {
+			*error = first_error;
+		}
+		return false;
+	}
+	return true;
+}
+
+bool ScriptHost::ReloadAll(std::string *error) {
+	// Reloading re-executes module chunks. Old callbacks/timers must not
+	// survive, otherwise a hot reload would duplicate event handlers.
+	engine_.ClearEventSubscriptions();
+	engine_.ClearTimers();
+
+	for (const std::string &path : loaded_) {
+		const auto module =
+			std::find_if(module_files_.begin(), module_files_.end(), [&](const auto &entry) {
+				return entry.second == path;
+			});
+		const bool loaded = module != module_files_.end()
+								? engine_.ExecuteFileIsolated(path, module->first, error)
+								: engine_.LoadFile(path, error);
+		if (!loaded) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ScriptHost::Tick(std::uint64_t tick, std::string *error) {
+	if (!engine_.UpdateTimers(tick, error) || !engine_.Emit("pre_tick", tick, error) ||
+		!engine_.Emit("world.tick", tick, error)) {
+		return false;
+	}
+	return engine_.Emit("post_tick", tick, error);
+}
+
+bool ScriptHost::Emit(std::string_view event, std::uint64_t tick, std::string *error) {
+	return engine_.Emit(event, tick, error);
+}
+
+const std::string &ScriptHost::Root() const noexcept {
+	return root_;
+}
+
+const std::vector<std::string> &ScriptHost::Loaded() const noexcept {
+	return loaded_;
+}
+
+const std::vector<std::string> &ScriptHost::LoadedModules() const noexcept {
+	return loaded_modules_;
+}
+
+bool ScriptHost::Resolve(
+	std::string_view relative_path,
+	std::string *resolved,
+	std::string *error
+) const {
+	std::string relative(relative_path);
+	std::replace(relative.begin(), relative.end(), '\\', '/');
+
+	if (relative.empty()) {
+		if (error != nullptr) {
+			*error = "script path is empty";
+		}
+		return false;
+	}
+	if (relative.front() == '/' || (relative.size() >= 2 && relative[1] == ':')) {
+		if (error != nullptr) {
+			*error = "script path must be relative to the script root";
+		}
+		return false;
+	}
+
+	std::size_t start = 0;
+	while (start <= relative.size()) {
+		const std::size_t end = relative.find('/', start);
+		const std::size_t length = end == std::string::npos ? relative.size() - start : end - start;
+		const std::string_view part(relative.data() + start, length);
+		if (part == "..") {
+			if (error != nullptr) {
+				*error = "script path must not escape the script root";
+			}
+			return false;
+		}
+		if (end == std::string::npos) {
+			break;
+		}
+		start = end + 1;
+	}
+
+	if (root_.empty()) {
+		*resolved = relative;
+	} else {
+		*resolved = root_ + "/" + relative;
+	}
+	return true;
+}
+
+bool ScriptHost::ResolveModulePath(
+	std::string_view name,
+	std::string *relative_path,
+	std::string *error
+) const {
+	const auto registered = module_paths_.find(std::string(name));
+	if (registered != module_paths_.end()) {
+		*relative_path = registered->second;
+		return true;
+	}
+
+	std::string path(name);
+	std::replace(path.begin(), path.end(), '.', '/');
+	path += ".lua";
+
+	// Resolve validates traversal; this check keeps the error module-specific.
+	if (path.front() == '/' || (path.size() >= 2 && path[1] == ':')) {
+		if (error != nullptr) {
+			*error = "module name must be relative to the script root";
+		}
+		return false;
+	}
+	std::size_t start = 0;
+	while (start <= path.size()) {
+		const std::size_t end = path.find('/', start);
+		const std::size_t length = end == std::string::npos ? path.size() - start : end - start;
+		if (std::string_view(path.data() + start, length) == "..") {
+			if (error != nullptr) {
+				*error = "module name must not escape the script root";
+			}
+			return false;
+		}
+		if (end == std::string::npos) {
+			break;
+		}
+		start = end + 1;
+	}
+
+	*relative_path = path;
+	return true;
+}
+
+} // namespace vangers::script

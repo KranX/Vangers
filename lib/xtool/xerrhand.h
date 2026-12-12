@@ -32,6 +32,7 @@ struct XErrorHandler {
 	const char *prefix;
 	const char *postfix;
 	std::string log_name;
+	bool show_message_box = true;
 
 	std::fstream log_file;
 	XErrorHandler();

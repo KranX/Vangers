@@ -1,0 +1,3 @@
+# Invalid on purpose: every module entry needs a name.
+[[modules]]
+domains = ["trade"]
