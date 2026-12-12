@@ -1,8 +1,10 @@
 #include "network_game_config.h"
 #include "script/game_data.h"
 #include "script/game_mode.h"
+#include "script/live_session.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -210,6 +212,25 @@ int main() {
 		shipped_snake != nullptr && shipped_snake->checkpoints.size() == 9,
 		"shipped snake checkpoint count"
 	);
+
+	// Full live-session startup validates that the shipped mod is accepted by
+	// the same loader the game uses (manifest, entry module, content pack and
+	// type sealing), not just by the content parser.
+	std::error_code ec;
+	if (std::filesystem::is_regular_file(
+			std::filesystem::path(TEST_BIN_DIR) / "worlds.prm", ec
+		)) {
+		LiveScriptSession live(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		live.SetExtTypesEnabled(true);
+		error.clear();
+		Check(live.Initialize(&error), "initialize live session", error);
+		const GameModeDefinition *live_snake = live.Data().FindGameMode("example:snake");
+		Check(live_snake != nullptr, "live snake mode exists");
+		Check(
+			live_snake != nullptr && live_snake->checkpoints.size() == 9,
+			"live snake checkpoint count"
+		);
+	}
 
 	return failures == 0 ? 0 : 1;
 }
