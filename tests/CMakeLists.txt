@@ -146,6 +146,17 @@ TARGET_INCLUDE_DIRECTORIES(network_mod_manifest_test PRIVATE
 
 ADD_TEST(NAME network_mod_manifest COMMAND network_mod_manifest_test)
 
+ADD_EXECUTABLE(network_game_config_test
+	network_game_config_test.cpp
+	../src/network_game_config.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(network_game_config_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME network_game_config COMMAND network_game_config_test)
+
 ADD_EXECUTABLE(iscreen_cancel_timing_test
 	iscreen_cancel_timing_test.cpp
 )

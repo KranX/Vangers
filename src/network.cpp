@@ -12,6 +12,7 @@
 
 #include "network.h"
 #include "network_cancel.h"
+#include "network_game_config.h"
 #include "network_mod_manifest.h"
 #include "network_protocol.h"
 #include "runtime.h"
@@ -39,6 +40,7 @@ extern int GlobalExit;
 // zmod
 int zserver_version = 0;
 int server_supports_mods = 0;
+int server_supports_game_config = 0;
 
 int NetworkON = 0;
 NetRndType NetRnd;
@@ -228,6 +230,8 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_TRANSFER";
 	case MOD_MANIFEST:
 		return "MOD_MANIFEST";
+	case GAME_CONFIG_QUERY:
+		return "GAME_CONFIG_QUERY";
 	case GAMES_LIST_RESPONSE:
 		return "GAMES_LIST_RESPONSE";
 	case TOP_LIST_RESPONSE:
@@ -270,6 +274,8 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_REMOVED";
 	case MOD_MANIFEST_ACK:
 		return "MOD_MANIFEST_ACK";
+	case GAME_CONFIG_RESPONSE:
+		return "GAME_CONFIG_RESPONSE";
 	case zSERVER_VERSION_RESPONSE:
 		return "zSERVER_VERSION_RESPONSE";
 	case zGAME_DATA_RESPONSE:
@@ -986,8 +992,130 @@ static bool SendNetworkModManifest(int game_id) {
 	return true;
 }
 
+static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
+	vangers::network::NetworkGameConfigSource source;
+	source.initial_rnd = static_cast<std::uint32_t>(my_server_data.InitialRND);
+	source.game_type = my_server_data.GameType;
+	switch (my_server_data.GameType) {
+	case VAN_WAR:
+		source.initial_cash = my_server_data.Van_War.InitialCash;
+		source.artefacts_using = my_server_data.Van_War.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Van_War.InEscaveTime;
+		source.color = my_server_data.Van_War.Color;
+		source.mode_values[0] = my_server_data.Van_War.Nascency;
+		source.mode_values[1] = my_server_data.Van_War.TeamMode;
+		source.mode_values[2] = my_server_data.Van_War.WorldAccess;
+		source.mode_values[3] = my_server_data.Van_War.MaxKills;
+		source.mode_values[4] = my_server_data.Van_War.MaxTime;
+		break;
+	case MECHOSOMA:
+		source.initial_cash = my_server_data.Mechosoma.InitialCash;
+		source.artefacts_using = my_server_data.Mechosoma.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Mechosoma.InEscaveTime;
+		source.color = my_server_data.Mechosoma.Color;
+		source.mode_values[0] = my_server_data.Mechosoma.World;
+		source.mode_values[1] = my_server_data.Mechosoma.ProductQuantity1;
+		source.mode_values[2] = my_server_data.Mechosoma.ProductQuantity2;
+		source.mode_values[3] = my_server_data.Mechosoma.One_at_a_time;
+		source.mode_values[4] = my_server_data.Mechosoma.TeamMode;
+		break;
+	case PASSEMBLOSS:
+		source.initial_cash = my_server_data.Passembloss.InitialCash;
+		source.artefacts_using = my_server_data.Passembloss.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Passembloss.InEscaveTime;
+		source.color = my_server_data.Passembloss.Color;
+		source.mode_values[0] = my_server_data.Passembloss.CheckpointsNumber;
+		source.mode_values[1] = my_server_data.Passembloss.RandomEscave;
+		break;
+	case HUNTAGE:
+		source.initial_cash = my_server_data.Huntage.InitialCash;
+		source.artefacts_using = my_server_data.Huntage.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Huntage.InEscaveTime;
+		source.color = my_server_data.Huntage.Color;
+		break;
+	case MUSTODONT:
+		source.initial_cash = my_server_data.Mustodont.InitialCash;
+		source.artefacts_using = my_server_data.Mustodont.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Mustodont.InEscaveTime;
+		source.color = my_server_data.Mustodont.Color;
+		source.mode_values[0] = my_server_data.Mustodont.UniqueMechosName;
+		source.mode_values[1] = my_server_data.Mustodont.TeamMode;
+		break;
+	default:
+		break;
+	}
+	return vangers::network::BuildNetworkGameConfig(source);
+}
+
+static void VerifyNetworkGameConfig() {
+	if (!server_supports_game_config) {
+		return;
+	}
+	events_out.begin_event(GAME_CONFIG_QUERY);
+	events_out.end_body();
+	events_out.send(1);
+
+	const int received = events_in.receive_waiting_for_event(
+		GAME_CONFIG_RESPONSE,
+		main_socket,
+		1
+	);
+	if (received != GAME_CONFIG_RESPONSE) {
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=no_response received=%s",
+			network_event_name(received)
+		);
+		return;
+	}
+
+	const unsigned int size = events_in.current_body_size();
+	std::vector<std::uint8_t> payload(size);
+	if (size != 0) {
+		events_in.read(payload.data(), size);
+	}
+	events_in.ignore_event();
+
+	vangers::network::NetworkGameConfig server_config;
+	std::string error;
+	if (!vangers::network::ParseNetworkGameConfig(
+			payload.data(),
+			payload.size(),
+			&server_config,
+			&error
+		)) {
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=invalid error=%s",
+			error.c_str()
+		);
+		return;
+	}
+
+	const vangers::network::NetworkGameConfig local_config =
+		BuildLocalNetworkGameConfig();
+	if (!vangers::network::SameNetworkGameConfig(server_config, local_config)) {
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=mismatch server_hash=%llu local_hash=%llu mode=%s",
+			static_cast<unsigned long long>(server_config.rules_hash),
+			static_cast<unsigned long long>(local_config.rules_hash),
+			server_config.mode_name.c_str()
+		);
+		return;
+	}
+	network_log_printf(
+		"GAME_CONFIG",
+		"result=matched hash=%llu mode=%s fields=%d",
+		static_cast<unsigned long long>(local_config.rules_hash),
+		local_config.mode_name.c_str(),
+		static_cast<int>(local_config.fields.size())
+	);
+}
+
 int identification(XSocket &socket) {
 	server_supports_mods = 0;
+	server_supports_game_config = 0;
 	char string[256] = "";
 	memset(string, 0, 256);
 	unsigned int len, identificated = 0;
@@ -1065,8 +1193,8 @@ int identification(XSocket &socket) {
 	// zMod fixed ---------------------------------------------------------
 
 	XBuffer zbuffer(10000);
-	const int capability_length = static_cast<int>(strlen(MOD_MANIFEST_CAPABILITY));
-	zbuffer < short(1 + capability_length) < char(SERVER_TIME_QUERY) < MOD_MANIFEST_CAPABILITY;
+	const int capability_length = static_cast<int>(strlen(NETWORK_CAPABILITIES));
+	zbuffer < short(1 + capability_length) < char(SERVER_TIME_QUERY) < NETWORK_CAPABILITIES;
 	if (!socket.send(zbuffer.GetBuf(), zbuffer.tell()))
 		return 0;
 
@@ -1097,6 +1225,8 @@ int identification(XSocket &socket) {
 			);
 			server_supports_mods =
 				capabilities.find(MOD_MANIFEST_CAPABILITY) != std::string::npos;
+			server_supports_game_config =
+				capabilities.find(GAME_CONFIG_CAPABILITY) != std::string::npos;
 		}
 	}
 
@@ -2052,6 +2182,13 @@ int InputEventBuffer::next_event() {
 			);
 			break;
 
+		case GAME_CONFIG_RESPONSE:
+			body_size = event_size - 1;
+			network_log_printf(
+				"IN", "GAME_CONFIG_RESPONSE body_size=%d", static_cast<int>(body_size)
+			);
+			break;
+
 		case DIRECT_RECEIVING:
 			*this > client_ID;
 			network_log_printf(
@@ -2590,6 +2727,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
+							VerifyNetworkGameConfig();
 							return 1;
 						}
 						events_in.ignore_event();
@@ -2597,6 +2735,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
+				VerifyNetworkGameConfig();
 				return 1;
 			}
 			events_in.ignore_event();
@@ -2632,6 +2771,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
+							VerifyNetworkGameConfig();
 							return 1;
 						}
 						events_in.ignore_event();
@@ -2639,6 +2779,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
+				VerifyNetworkGameConfig();
 				return 0; // zmod - MAYBE NOT NEEDED
 			}
 			events_in.ignore_event();
@@ -2676,6 +2817,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 		events_in.ignore_event();
 	}
 	//---------------------------zMod net packet zGAME_DATA_RESPONSE
+	VerifyNetworkGameConfig();
 	current_server_addr.configured = 1;
 	if (strcmp(name, name_tmp) || memcmp(data, &data_tmp, sizeof(ServerData))) {
 		strcpy(name, name_tmp);
