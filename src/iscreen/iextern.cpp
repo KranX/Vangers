@@ -1589,7 +1589,10 @@ void iSetMultiGameParameters(void) {
 	iCurMultiGame = my_server_data.GameType;
 	const char *mod_mode = network_get_game_mode();
 	if (mod_mode != NULL && mod_mode[0] != '\0') {
-		iCurMultiGame = iMultiGameIndexForGameType(my_server_data.GameType);
+		const int base = network_game_mode_base_game_type(mod_mode);
+		if (base >= 0) {
+			iCurMultiGame = iMultiGameIndexForGameType(base);
+		}
 	}
 
 	switch (iCurMultiGame) {
