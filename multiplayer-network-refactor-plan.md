@@ -242,15 +242,19 @@ typed fields, an ordered checkpoint chain, a checkpoint entity type/model and a
 spawn ring; clients build the typed config from schema defaults and legacy UI
 values, the reserved `mode_schema_hash` detects schema drift, and the server
 stores the typed config appended to `SET_GAME_DATA`. Joiners rebuild it from the
-local schema and reject missing or different modes; only the in-game mode
-selection UI remains. The generic mod-entity path now has sealed type symbols, a
-`VANGERS-ENTITIES/1` registry handshake, server-assigned ids with generations,
-create/update/delete/snapshot wire handlers, owner/world validation, a client
-record store, rendered checkpoint objects with pixel labels, host-created
-checkpoint entities and per-client progress entities. The `example:snake` mod
-ships in `scripts/mods/example`; a two-client server relay test covers nine
-checkpoints, snake order and progress updates. The remaining acceptance step is
-a live two-game GUI run.
+local schema and reject missing or different modes. The server configuration
+screen now appends every registered mod mode below the base rows, pages them
+with `More...` and selects without replacing a base mode; `VANGERS_GAME_MODE`
+remains a headless fallback. The generic mod-entity path now has sealed type
+symbols, a `VANGERS-ENTITIES/1` registry handshake, server-assigned ids with
+generations, create/update/delete/snapshot wire handlers, owner/world
+validation, a client record store, rendered checkpoint objects with pixel
+labels, host-created checkpoint entities and per-client progress entities. The
+local player unit is placed on the mode's deterministic spawn ring before the
+normal track placement runs. The `example:snake` mod ships in
+`scripts/mods/example`; a two-client server relay test covers nine checkpoints,
+snake order and progress updates. The remaining acceptance step is a live
+two-game GUI run.
 
 Rules:
 
