@@ -1277,6 +1277,12 @@ static bool VerifyNetworkGameConfig() {
 	}
 	active_game_config = server_config;
 	active_game_config_valid = true;
+	// Keep the displayed/selected mode in sync with the server. Base modes
+	// clear a stale mod override from an earlier server-browser session.
+	selected_mod_game_mode =
+		server_config.mode_name.find(':') != std::string::npos
+			? server_config.mode_name
+			: std::string();
 	network_log_printf(
 		"GAME_CONFIG",
 		"result=matched hash=%llu mode=%s fields=%d",

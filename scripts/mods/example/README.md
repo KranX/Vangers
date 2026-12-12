@@ -7,7 +7,8 @@ Content-only example used by the modded multiplayer acceptance path.
 - The mode is Passembloss-like but uses a compact 3×3 layout:
   `0 → 1 → 2 → 5 → 4 → 3 → 6 → 7 → 8`.
 - `spawn_radius`/`spawn_ring_slots` describe the circular spawn ring around the
-  checkpoint cluster.
+  checkpoint cluster. When the local player unit enters the checkpoint world,
+  `addVanger` asks the mode for the slot position before normal track placement.
 
 The mode appears automatically under **Select Game → Snake** on the server
 configuration screen; the list is built from every registered `[[game_modes]]`
