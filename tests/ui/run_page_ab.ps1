@@ -21,7 +21,12 @@ $pages = @(
     @{ Page = 'Port screen'; Name = 'server_port' },
     @{ Page = 'Server Config screen'; Name = 'server_register' },
     @{ Page = 'Game Params 0'; Name = 'server_game_params' },
-    @{ Page = 'INet Host screen'; Name = 'server_host' }
+    @{ Page = 'INet Host screen'; Name = 'server_host' },
+    @{
+        Page = 'INet Host screen'
+        Name = 'server_host_proxy'
+        Commands = @('click 480 255')
+    }
 )
 
 if (Test-Path $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
@@ -30,12 +35,16 @@ New-Item -ItemType Directory -Path $Out | Out-Null
 foreach ($entry in $pages) {
     $name = $entry.Name
     $scenario = Join-Path $Out "$name.scenario.txt"
-    @"
-wait 2
-dump `${OUT}/$name.txt
-screenshot `${OUT}/$name.bmp
-quit
-"@ | Set-Content -LiteralPath $scenario -Encoding ascii
+    $lines = @('wait 2')
+    if ($entry.ContainsKey('Commands')) {
+        $lines += $entry.Commands
+    }
+    $lines += @(
+        "dump `${OUT}/$name.txt",
+        "screenshot `${OUT}/$name.bmp",
+        'quit'
+    )
+    $lines -join "`r`n" | Set-Content -LiteralPath $scenario -Encoding ascii
 
     foreach ($mode in @('layout', 'native')) {
         $target = Join-Path $Out "$name-$mode"
