@@ -237,12 +237,20 @@ game_config {
 
 Progress (2026-12-13): the typed `game_config` model, legacy `ServerData`
 adapter, `VANGERS-GAMECONFIG/1` query/response and a cross-language C++/Rust
-hash golden are implemented. Mod-declared mode schemas and mod-supplied
-parameters remain open. The generic mod-entity path now has sealed type symbols,
-a `VANGERS-ENTITIES/1` registry handshake, server-assigned ids with generations,
-create/update/delete/snapshot wire handlers, owner/world validation and a
-client-side record store; rendering/gameplay consumption and the two-client
-`example:snake` run remain.
+hash golden are implemented. Content packs can declare `[[game_modes]]` with
+typed fields, an ordered checkpoint chain, a checkpoint entity type/model and a
+spawn ring; clients build the typed config from schema defaults and legacy UI
+values, the reserved `mode_schema_hash` detects schema drift, and the server
+stores the typed config appended to `SET_GAME_DATA`. Joiners rebuild it from the
+local schema and reject missing or different modes; only the in-game mode
+selection UI remains. The generic mod-entity path now has sealed type symbols, a
+`VANGERS-ENTITIES/1` registry handshake, server-assigned ids with generations,
+create/update/delete/snapshot wire handlers, owner/world validation, a client
+record store, rendered checkpoint objects with pixel labels, host-created
+checkpoint entities and per-client progress entities. The `example:snake` mod
+ships in `scripts/mods/example`; a two-client server relay test covers nine
+checkpoints, snake order and progress updates. The remaining acceptance step is
+a live two-game GUI run.
 
 Rules:
 
@@ -318,14 +326,15 @@ revision pair and multi-client results for:
 - [ ] Mixed keyboard/gamepad analog input under protocol 6.
 - [ ] Slow-recipient/queue-saturation behavior, bounded update age and reliable order.
 - [ ] Snapshot content and diagnostics for missing object classes.
-- [ ] Game configuration is a typed, versioned registry entity: the same
+- [x] Game configuration is a typed, versioned registry entity: the same
       manifest/`rules_hash` is accepted; missing, extra or different mode
       parameters are rejected before world entry; the legacy `ServerData`
       adapter still serves vanilla protocol-6 games.
-- [ ] Two-client modded-mode run `example:snake`: both clients connect through
+- [~] Two-client modded-mode run `example:snake`: both clients connect through
       one server, see the same 9 numbered checkpoints and spawn ring, and pass
       the checkpoints in snake order without desync; a client with a different
-      mod/config is rejected before world entry.
+      mod/config is rejected before world entry. The server relay test covers
+      checkpoints/snake progress; the live two-game GUI run remains.
 
 The 2026-05-17 [desync investigation](multiplayer-desync-investigation-2026-05-17.md)
 is retained as historical evidence, not as instructions to restore the old
