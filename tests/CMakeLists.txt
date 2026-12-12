@@ -135,6 +135,17 @@ TARGET_INCLUDE_DIRECTORIES(network_protocol_test PRIVATE
 
 ADD_TEST(NAME network_protocol COMMAND network_protocol_test)
 
+ADD_EXECUTABLE(network_mod_manifest_test
+	network_mod_manifest_test.cpp
+	../src/network_mod_manifest.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(network_mod_manifest_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME network_mod_manifest COMMAND network_mod_manifest_test)
+
 ADD_EXECUTABLE(iscreen_cancel_timing_test
 	iscreen_cancel_timing_test.cpp
 )

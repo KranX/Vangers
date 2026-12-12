@@ -12,14 +12,21 @@
 
 #include "network.h"
 #include "network_cancel.h"
+#include "network_mod_manifest.h"
 #include "network_protocol.h"
 #include "runtime.h"
 #include "xgraph.h"
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <vector>
+
+#ifdef VANGERS_SCRIPTING
+#	include "script/live_session.h"
+#	include "uvs/live_bridge.h"
+#endif
 
 extern int MP_GAME;
 extern XStream fout;
@@ -31,6 +38,7 @@ extern int GlobalExit;
 
 // zmod
 int zserver_version = 0;
+int server_supports_mods = 0;
 
 int NetworkON = 0;
 NetRndType NetRnd;
@@ -218,6 +226,8 @@ static const char *network_event_name(int event_ID) {
 		return "DIRECT_SENDING";
 	case ITEM_TRANSFER:
 		return "ITEM_TRANSFER";
+	case MOD_MANIFEST:
+		return "MOD_MANIFEST";
 	case GAMES_LIST_RESPONSE:
 		return "GAMES_LIST_RESPONSE";
 	case TOP_LIST_RESPONSE:
@@ -258,6 +268,8 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_STATE";
 	case ITEM_REMOVED:
 		return "ITEM_REMOVED";
+	case MOD_MANIFEST_ACK:
+		return "MOD_MANIFEST_ACK";
 	case zSERVER_VERSION_RESPONSE:
 		return "zSERVER_VERSION_RESPONSE";
 	case zGAME_DATA_RESPONSE:
@@ -847,7 +859,135 @@ void ServerFindChain::connect(XSocket &target) {
 /*****************************************************************
 				Servers List
 *****************************************************************/
+static std::vector<vangers::network::NetworkModEntry> CollectNetworkModEntries() {
+	std::vector<vangers::network::NetworkModEntry> entries;
+#ifdef VANGERS_SCRIPTING
+	if (auto *session = uvsLiveScriptingSession()) {
+		for (const vangers::script::LiveModManifestEntry &mod : session->NetworkMods()) {
+			vangers::network::NetworkModEntry entry;
+			entry.name = mod.name;
+			entry.version = mod.version;
+			entry.content_hash = mod.hash;
+			entry.flags = mod.flags;
+			entries.push_back(std::move(entry));
+		}
+	}
+#endif
+	return entries;
+}
+
+static bool SendNetworkModManifest(int game_id) {
+	std::vector<vangers::network::NetworkModEntry> entries = CollectNetworkModEntries();
+	if (!server_supports_mods) {
+		if (!entries.empty()) {
+			network_last_connect_error =
+				"The server does not support mod verification. Disable mods or use a "
+				"compatible server.";
+			network_log_printf(
+				"MOD_MANIFEST",
+				"result=server_unsupported mods=%d",
+				static_cast<int>(entries.size())
+			);
+			return false;
+		}
+		return true;
+	}
+
+	vangers::network::NetworkModManifest manifest;
+	manifest.game_id = static_cast<std::uint32_t>(game_id);
+	manifest.entries = std::move(entries);
+	vangers::network::FinalizeNetworkModManifest(&manifest);
+	const std::vector<std::uint8_t> payload =
+		vangers::network::SerializeNetworkModManifest(manifest);
+	if (payload.empty() && !manifest.entries.empty()) {
+		network_last_connect_error = "Unable to encode the local mod manifest.";
+		network_log_printf("MOD_MANIFEST", "result=encode_failed");
+		return false;
+	}
+
+	events_out.begin_event(MOD_MANIFEST);
+	if (!payload.empty()) {
+		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+	}
+	events_out.end_body();
+	events_out.send(1);
+
+	const int received = events_in.receive_waiting_for_event(MOD_MANIFEST_ACK, main_socket, 1);
+	if (received != MOD_MANIFEST_ACK) {
+		network_last_connect_error =
+			"The server did not confirm the mod manifest. Please update the server.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=no_ack received=%s",
+			network_event_name(received)
+		);
+		return false;
+	}
+	if (events_in.current_body_size() < 14) {
+		network_last_connect_error = "The server sent a malformed mod manifest reply.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=malformed_ack size=%d",
+			static_cast<int>(events_in.current_body_size())
+		);
+		return false;
+	}
+
+	std::uint8_t ack_data[14] = {};
+	events_in.read(ack_data, sizeof(ack_data));
+	events_in.ignore_event();
+
+	vangers::network::NetworkModManifestAck ack;
+	std::string ack_error;
+	if (!vangers::network::ParseNetworkModManifestAck(
+			ack_data,
+			sizeof(ack_data),
+			&ack,
+			&ack_error
+		)) {
+		network_last_connect_error = "The server sent an invalid mod manifest reply.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=invalid_ack error=%s",
+			ack_error.c_str()
+		);
+		return false;
+	}
+
+	network_log_printf(
+		"MOD_MANIFEST",
+		"result=%s game_id=%u hash=%llu expected=%llu reason=%d mods=%d",
+		ack.status == vangers::network::kModManifestStatusAccepted ? "accepted" : "rejected",
+		ack.game_id,
+		static_cast<unsigned long long>(manifest.hash),
+		static_cast<unsigned long long>(ack.expected_hash),
+		static_cast<int>(ack.reason),
+		static_cast<int>(manifest.entries.size())
+	);
+
+	if (ack.status != vangers::network::kModManifestStatusAccepted) {
+		switch (ack.reason) {
+		case vangers::network::kModManifestReasonMismatch:
+			network_last_connect_error =
+				"The server uses a different mod set. Install the same mods and try again.";
+			break;
+		case vangers::network::kModManifestReasonUnknownGame:
+			network_last_connect_error = "The selected game no longer exists.";
+			break;
+		case vangers::network::kModManifestReasonInGame:
+			network_last_connect_error = "Already attached to a game.";
+			break;
+		default:
+			network_last_connect_error = "The server rejected the mod set.";
+			break;
+		}
+		return false;
+	}
+	return true;
+}
+
 int identification(XSocket &socket) {
+	server_supports_mods = 0;
 	char string[256] = "";
 	memset(string, 0, 256);
 	unsigned int len, identificated = 0;
@@ -925,7 +1065,8 @@ int identification(XSocket &socket) {
 	// zMod fixed ---------------------------------------------------------
 
 	XBuffer zbuffer(10000);
-	zbuffer < short(1) < char(SERVER_TIME_QUERY);
+	const int capability_length = static_cast<int>(strlen(MOD_MANIFEST_CAPABILITY));
+	zbuffer < short(1 + capability_length) < char(SERVER_TIME_QUERY) < MOD_MANIFEST_CAPABILITY;
 	if (!socket.send(zbuffer.GetBuf(), zbuffer.tell()))
 		return 0;
 
@@ -946,8 +1087,18 @@ int identification(XSocket &socket) {
 	zbuffer.set(0);
 	zbuffer > zevent_size > zevent_ID > zresponse;
 
-	if (zevent_ID == SERVER_TIME)
+	if (zevent_ID == SERVER_TIME) {
 		zserver_version = 1;
+		const int extra = static_cast<int>(zevent_size) - 5;
+		if (extra > 0 && zbuffer.tell() + extra <= zbuffer.length()) {
+			const std::string capabilities(
+				reinterpret_cast<const char *>(zbuffer.GetBuf() + zbuffer.tell()),
+				static_cast<std::size_t>(extra)
+			);
+			server_supports_mods =
+				capabilities.find(MOD_MANIFEST_CAPABILITY) != std::string::npos;
+		}
+	}
 
 	// std::cout<<"Client auth: "<<(int)zevent_ID<<" "<<zSERVER_VERSION_RESPONSE<<"
 	// "<<(int)zresponse<<" "<<zCLIENT_VERSION<<std::endl;
@@ -1894,6 +2045,13 @@ int InputEventBuffer::next_event() {
 			// ignore_event();
 			break;
 
+		case MOD_MANIFEST_ACK:
+			body_size = event_size - 1;
+			network_log_printf(
+				"IN", "MOD_MANIFEST_ACK body_size=%d", static_cast<int>(body_size)
+			);
+			break;
+
 		case DIRECT_RECEIVING:
 			*this > client_ID;
 			network_log_printf(
@@ -1951,6 +2109,10 @@ int connect_to_server(ServerFindChain *p) {
 		events_out.clear();
 		events_in.reset();
 		network_snapshot_reset("connect_to_server");
+		if (!SendNetworkModManifest(current_server_addr.game_ID)) {
+			network_rollback_cancelled_connection("mod_manifest");
+			return 0;
+		}
 
 		events_out.begin_event(ATTACH_TO_GAME);
 		events_out < current_server_addr.game_ID;
@@ -2044,6 +2206,15 @@ int restore_connection() {
 	}
 	events_out.clear();
 	events_in.reset();
+	if (!SendNetworkModManifest(current_server_addr.game_ID)) {
+		main_socket.close();
+		network_log_printf(
+			"SOCKET_CLOSED",
+			"reason=reconnect_failed stage=mod_manifest"
+		);
+		network_log_printf("RECONNECT_FAIL", "stage=mod_manifest");
+		return 0;
+	}
 	events_out.begin_event(RESTORE_CONNECTION);
 	events_out < current_server_addr.game_ID < (unsigned char)GlobalStationID;
 	events_out.end_body();

@@ -130,6 +130,16 @@ struct LiveModuleInfo {
 	std::string detail;
 };
 
+// Stable, content-agnostic metadata for the network mod manifest. The hash is
+// over the mod name/entry/API/dependencies; file-content hashing is a later
+// step and must not change this wire contract silently.
+struct LiveModManifestEntry {
+	std::string name;
+	std::string version;
+	std::uint64_t hash = 0;
+	std::uint8_t flags = 0;
+};
+
 struct LiveShop {
 	bool open = false;
 	std::string town;
@@ -314,6 +324,10 @@ class LiveScriptSession {
 	const std::string &ModError() const noexcept {
 		return mod_error_;
 	}
+
+	// Enabled mod metadata for the network manifest handshake. The returned
+	// list is sorted by name; hashes cover the declared metadata only.
+	std::vector<LiveModManifestEntry> NetworkMods() const;
 
 	const std::map<std::uint32_t, core::ActorState> &Actors() const noexcept {
 		return actors_;

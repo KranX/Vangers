@@ -42,6 +42,9 @@ const int SET_PLAYER_DATA = 0x94; //  PlayerData
 const int DIRECT_SENDING = 0x95;  //  Mask(4), SendData
 const int ITEM_TRANSFER =
 	0x96; // TransferType(1), OldID(4), OldTime(4), DeleteBody(1), NewCreateObjectBody
+const int MOD_MANIFEST = 0x97; // Version(2), Game(4), Count(2), Hash(8), Entries
+
+const char MOD_MANIFEST_CAPABILITY[] = "VANGERS-MODS/1";
 
 // Служебные получаемые
 const int GAMES_LIST_RESPONSE = 0xC1; // Number(1),{ game_ID(1), game_Name(str) }
@@ -71,6 +74,7 @@ const int WORLD_SNAPSHOT_BEGIN = 0xD6; // World(1)
 const int WORLD_SNAPSHOT_END = 0xD7;   // World(1)
 const int ITEM_STATE = 0xD8;		   // ItemState(1), PreviousID(4), NewUpdateObjectData
 const int ITEM_REMOVED = 0xD9;		   // ItemID(4), PairedID(4), Reason(1)
+const int MOD_MANIFEST_ACK = 0xDA;	   // Status(1), Game(4), ExpectedHash(8), Reason(1)
 
 const int ITEM_TRANSFER_PICKUP = 1;	   // STUFF -> DEVICE
 const int ITEM_TRANSFER_DROP = 2;	   // DEVICE -> STUFF

@@ -60,6 +60,7 @@ SET(vangers_SRCS
 	iscreen/smooth.cpp
 	network.cpp
 	network_cancel.cpp
+	network_mod_manifest.cpp
 	palette.cpp
 	particle/bmp2scr.cpp
 	particle/deform.cpp

@@ -2286,6 +2286,50 @@ bool LiveScriptSession::InstallDecisions() {
 	return true;
 }
 
+std::vector<LiveModManifestEntry> LiveScriptSession::NetworkMods() const {
+	std::vector<LiveModManifestEntry> result;
+	if (!host_) {
+		return result;
+	}
+
+	for (const ScriptModInfo &mod : host_->Mods()) {
+		if (!mod.enabled) {
+			continue;
+		}
+		LiveModManifestEntry entry;
+		entry.name = mod.name;
+		entry.version = std::to_string(mod.api_version);
+		entry.flags = mod.trusted ? 1u : 0u;
+
+		std::uint64_t hash = 0xcbf29ce484222325ull;
+		auto add = [&hash](std::string_view text) {
+			for (const unsigned char byte : text) {
+				hash ^= static_cast<std::uint64_t>(byte);
+				hash *= 0x100000001b3ull;
+			}
+		};
+		add(entry.name);
+		add(mod.entry);
+		add(entry.version);
+		std::vector<std::string> dependencies = mod.dependencies;
+		std::sort(dependencies.begin(), dependencies.end());
+		for (const std::string &dependency : dependencies) {
+			add(dependency);
+		}
+		entry.hash = hash;
+		result.push_back(std::move(entry));
+	}
+
+	std::sort(
+		result.begin(),
+		result.end(),
+		[](const LiveModManifestEntry &a, const LiveModManifestEntry &b) {
+			return a.name < b.name;
+		}
+	);
+	return result;
+}
+
 bool LiveScriptSession::Initialize(std::string *error) {
 	if (initialized_) {
 		return true;
