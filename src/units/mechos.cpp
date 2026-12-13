@@ -3847,9 +3847,10 @@ void camera_quant(int X, int Y, int Turn, double V_abs) {
 }
 
 void camera_impulse(int amplitude_8) {
-	if (camera_moving_log > 0)
-		return;
-	camera_vt += (camera_turn_impulse - (int)RND(2 * camera_turn_impulse)) * amplitude_8 >> 8;
+	// Preserve the shared gameplay RNG sequence even when the camera is scripted.
+	const int impulse = camera_turn_impulse - (int)RND(2 * camera_turn_impulse);
+	if (camera_moving_log <= 0)
+		camera_vt += (impulse * amplitude_8) >> 8;
 }
 void camera_quant() {
 	int t, t2;
