@@ -6481,7 +6481,6 @@ void actIntDispatcher::set_move_item(int index, int sflag) {
 
 	m->set_redraw();
 	curItem = p;
-	set_mouse_cursor(p->frame, p->ScreenSizeX, p->ScreenSizeY);
 	if (!(flags & AS_ISCREEN)) {
 		if (p->slotType != -1)
 			aciSendEvent2itmdsp(ACI_DEACTIVATE_ITEM, p->item_ptr);
@@ -6493,23 +6492,23 @@ void actIntDispatcher::set_move_item(int index, int sflag) {
 			p->MatrixX = p->MatrixY = -1;
 		}
 	}
-	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
-	}
+	refresh_move_item();
 	flags |= AS_INV_MOVE_ITEM;
+}
+
+void actIntDispatcher::refresh_move_item() {
+	set_mouse_cursor(curItem->frame, curItem->ScreenSizeX, curItem->ScreenSizeY);
+	if (!iP)
+		return;
+
+	iP->free_list();
+	iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
+	iP->add_items(curItem->numComments, curItem->comments);
+	if (curItem->pTemplate)
+		iP->add_item(aciGetItemLoad(curItem, (flags & AS_ISCREEN) ? 1 : 0));
+	if ((flags & AS_ISCREEN) && !uvsCurrentWorldUnable)
+		iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
+	iP->set_redraw();
 }
 
 void actIntDispatcher::change_items(int x, int y, int sflag) {
@@ -6576,26 +6575,7 @@ void actIntDispatcher::change_items(int x, int y, int sflag) {
 	}
 
 	curItem = p;
-
-	if (iP) {
-		iP->free_list();
-		iP->add_item(curItem->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
-		if (!(flags & AS_ISCREEN)) {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 0));
-		} else {
-			iP->add_items(curItem->numComments, curItem->comments);
-			if (curItem->pTemplate)
-				iP->add_item(aciGetItemLoad(curItem, 1));
-			if (!uvsCurrentWorldUnable)
-				iP->add_item(aciGetPrice((iListElement *)curItem, ITEMS_MODE, 1));
-		}
-		iP->set_redraw();
-	}
-
-	set_mouse_cursor(p->frame, p->ScreenSizeX, p->ScreenSizeY);
-	//	  inv_mouse_move_quant();
+	refresh_move_item();
 }
 
 void aIndData::alloc_mem(void) {

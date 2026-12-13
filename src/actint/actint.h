@@ -1427,6 +1427,7 @@ struct actIntDispatcher {
 	void change_items(int x, int y, int sflag = 0);
 	void remove_item(actintItemData *d);
 	void set_move_item(int index, int sflag = 0);
+	void refresh_move_item();
 
 	void add_menu_item(fncMenu *p);
 	void remove_menu_item(fncMenu *p);
