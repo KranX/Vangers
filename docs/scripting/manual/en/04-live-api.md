@@ -56,6 +56,7 @@ gameplay modules. An empty list enables every domain.
 | `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
+| `combat` | `damage` |
 | `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
 | `effects` | `spawn_effect`, `despawn_effect` |
 
@@ -132,6 +133,8 @@ Consequences:
 - commands from any event are applied only after `post_tick`;
 - commands cannot mutate state halfway through event dispatch;
 - `vangers.game.tick()` returns the current tick during events;
+- `vangers.game.now_ms()` returns the monotonic host time in milliseconds, so
+  side mods can run timers without an active game-mode context;
 - `vangers.game.command.results()` during a tick returns the previous tick's
   results;
 - a travel command is applied once, but its route may continue for several
@@ -165,6 +168,7 @@ Functions:
 | `vangers.game.player()` | table or `nil` | first actor with `kind == "player"` |
 | `vangers.game.neighbors(id, radius)` | array or `nil` | same-world actors within Euclidean distance |
 | `vangers.game.tick()` | integer | current tick |
+| `vangers.game.now_ms()` | integer | monotonic host time in milliseconds |
 | `vangers.game.state_hash()` | 16-char hex string | replay diagnostic hash |
 | `vangers.game.reload()` | `true` | request reload at the next tick boundary |
 
@@ -672,6 +676,12 @@ On success, `VangerUnit::Energy` or `VangerUnit::OxigenResource` is set and
 clamped to the unit maximum. Sending a value above the maximum is not an error.
 The next snapshot and normal HUD update publish the clamped value. Actors parked
 in a town or off-screen are rejected.
+
+`vangers.game.command.damage(actor_id, amount)` is the `combat`-domain chip
+damage primitive. Amount is `1..1,000,000`; the actor needs a live unit. In a
+network game only the local player may be damaged: the affected client owns its
+armor and replicates the shell update. Damage is non-lethal and stops at one
+armor point, so mod projectiles cannot take over kill credit.
 
 ### 7.17 `move`
 

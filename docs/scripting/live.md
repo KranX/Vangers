@@ -228,6 +228,15 @@ local fired, fire_err = vangers.game.command.fire_weapon(player.id, 0)
 local reloaded, reload_err = vangers.game.command.reload_weapon(player.id, 0)
 local mode_ok, mode_err = vangers.game.command.set_weapon_mode(player.id, 0, 1)
 
+-- Chip damage for mod projectiles. In a network game only the local player may
+-- be damaged; the affected client owns its armor and the shell update
+-- replicates the result. Damage is non-lethal (armor stops at 1).
+local hurt, hurt_err = vangers.game.command.damage(player.id, 9000)
+
+-- Monotonic game time in milliseconds. Side mods use it for timers without an
+-- active game-mode context.
+local now = vangers.game.now_ms()
+
 -- Off-screen NPC fallback: legacy universe orders, no live VangerUnit needed.
 local npc_entered = vangers.game.command.universe_enter_town(npc_id, "Podish")
 local npc_travelled = vangers.game.command.universe_travel(npc_id, "Necross")
@@ -369,6 +378,11 @@ Rules mutate durable state only through replicated entities:
 
 - `vangers.net.entities(filter)`, `vangers.net.get(id)`, `create`, `update`,
   `delete` keep their existing bounded-queue semantics;
+- `vangers.net.station()`, `vangers.net.world()` and `vangers.net.map_size()`
+  expose the local network identity, so a side mod can own, filter and clean up
+  its entities without an active mode context;
+- type filters accept both the canonical `mod:category/leaf` name returned by
+  the relay and the short `mod:leaf` name used by content packs;
 - `vangers.mode.finish(reason)` queues the local finish presentation and calls
   `on_finish`;
 - `vangers.mode.set_compass(x, y, world)` feeds the legacy compass;
@@ -380,6 +394,13 @@ Rules mutate durable state only through replicated entities:
 The relay still does not run the rules. Host migration is state-driven: keep
 every durable value in replicated entities (zone, score, timer, result), not in
 Lua locals. A new host reads the entity store and resumes from it.
+
+Side mods can use the same entity channel without registering a mode. The
+`turret` mod is the reference: `world.tick` and `input.key` handlers create a
+replicated turret, the owner updates replicated fireballs, and every client
+checks its own player against them and calls `vangers.game.command.damage`.
+Because the mod declares its own content types and roles, it loads next to the
+example modes instead of replacing one.
 
 ## State hash and replay
 

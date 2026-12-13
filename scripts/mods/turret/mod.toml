@@ -1,0 +1,5 @@
+name = "turret"
+entry = "mods/turret/init.lua"
+api = 1
+capabilities = ["content", "events"]
+content = ["content/types.toml"]

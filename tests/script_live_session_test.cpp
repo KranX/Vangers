@@ -4,6 +4,7 @@
 #include "script/script_engine.h"
 #include "script/scripted_runtime.h"
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -155,6 +156,22 @@ class RecordingModeSink: public vangers::script::LiveModeSink {
 
 class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
   public:
+	int LocalStation() const override {
+		return station;
+	}
+
+	int LocalWorld() const override {
+		return world;
+	}
+
+	int MapSizeX() const override {
+		return map_size_x;
+	}
+
+	int MapSizeY() const override {
+		return map_size_y;
+	}
+
 	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
 		return entities;
 	}
@@ -168,8 +185,9 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		entity.id = next_id++;
 		entity.type = request.type;
 		entity.type_version = request.type_version;
-		entity.owner = 7;
-		entity.world = request.world;
+		entity.owner = static_cast<std::uint8_t>(station);
+		entity.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
+										 : static_cast<std::uint16_t>(world);
 		entity.x = request.x;
 		entity.y = request.y;
 		entity.radius = request.radius;
@@ -219,6 +237,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		for (auto it = entities.begin(); it != entities.end(); ++it) {
 			if (it->id == id) {
 				entities.erase(it);
+				deletes.push_back(id);
 				return true;
 			}
 		}
@@ -228,7 +247,12 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 	std::vector<vangers::script::LiveNetworkEntity> entities;
 	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
 	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
+	std::vector<std::uint64_t> deletes;
 	std::uint64_t next_id = 1;
+	int station = 7;
+	int world = 0;
+	int map_size_x = 16384;
+	int map_size_y = 16384;
 };
 
 bool Load(
@@ -710,14 +734,18 @@ int main() {
 			"local ok3, err3 = vangers.game.command.set_energy(1, -1)\n"
 			"assert(not ok3 and #err3 > 0)\n"
 			"local ok4, err4 = vangers.game.command.set_oxygen(1, 1000001)\n"
-			"assert(not ok4 and #err4 > 0)",
+			"assert(not ok4 and #err4 > 0)\n"
+			"local ok5, err5 = vangers.game.command.damage(1, 9000)\n"
+			"assert(ok5, err5)\n"
+			"local ok6, err6 = vangers.game.command.damage(1, 0)\n"
+			"assert(not ok6 and #err6 > 0)",
 			"queue resource commands"
 		),
 		"queue resource commands"
 	);
 	Check(session.Tick(19, &error), "tick 19", error);
-	Check(session.CommandResults().size() == 2, "two resource command results");
-	if (session.CommandResults().size() == 2) {
+	Check(session.CommandResults().size() == 3, "three resource command results");
+	if (session.CommandResults().size() == 3) {
 		Check(
 			session.CommandResults()[0].command.type == LiveCommandType::SetEnergy,
 			"set energy command type"
@@ -728,8 +756,13 @@ int main() {
 			"set oxygen command type"
 		);
 		Check(session.CommandResults()[1].command.count == 60, "set oxygen command value");
+		Check(
+			session.CommandResults()[2].command.type == LiveCommandType::Damage,
+			"damage command type"
+		);
+		Check(session.CommandResults()[2].command.count == 9000, "damage command value");
 	}
-	Check(sink.commands.size() == 18, "sink saw resource commands");
+	Check(sink.commands.size() == 19, "sink saw resource commands");
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[1].type == 'set_energy' and 1 or 0", 1),
 		"lua set_energy result type"
@@ -737,6 +770,10 @@ int main() {
 	Check(
 		NumberIs(engine, "vangers.game.command.results()[2].type == 'set_oxygen' and 1 or 0", 1),
 		"lua set_oxygen result type"
+	);
+	Check(
+		NumberIs(engine, "vangers.game.command.results()[3].type == 'damage' and 1 or 0", 1),
+		"lua damage result type"
 	);
 	Check(session.Tick(20, &error), "tick 20", error);
 	Check(session.CommandResults().empty(), "resource results clear");
@@ -2107,6 +2144,154 @@ vangers.mode.register("test:scripted", {
 		"hot zone finishes after the winner message"
 	);
 	scripted_session.Shutdown();
+
+	RecordingNetworkSink turret_network;
+	RecordingSink turret_commands;
+	LiveScriptSession turret_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	turret_session.SetNetworkSink(&turret_network);
+	turret_session.SetCommandSink(&turret_commands);
+	Check(turret_session.Initialize(&error), "initialize turret session", error);
+	Check(
+		turret_session.Engine().LoadFile(
+			std::string(TEST_SOURCE_SCRIPTS_DIR) + "/mods/turret/turret.lua", &error
+		),
+		"load turret script",
+		error
+	);
+
+	core::ActorState turret_player;
+	turret_player.id = 1;
+	turret_player.kind = "player";
+	turret_player.world = "TestWorld";
+	turret_player.x = 1000;
+	turret_player.y = 2000;
+	turret_player.angle = 0;
+	turret_player.has_unit = true;
+	std::vector<core::ActorState> turret_actors;
+	turret_actors.push_back(turret_player);
+	Check(turret_session.SetActors(turret_actors, &error), "turret actors", error);
+	turret_session.SetNowMs(1000);
+	Check(turret_session.Tick(1, &error), "turret idle tick", error);
+	Check(turret_network.creates.empty(), "turret idle does not create");
+
+	turret_session.QueueInputKey(28, "Y", true, false);
+	turret_session.SetNowMs(1100);
+	Check(turret_session.Tick(2, &error), "turret deploy tick", error);
+	Check(turret_network.creates.size() == 1, "turret deploy creates one entity");
+	if (turret_network.creates.size() == 1) {
+		const vangers::script::LiveNetworkCreateRequest &create = turret_network.creates[0];
+		Check(create.type == "turret:turret", "turret entity type");
+		Check(create.x == 1160 && create.y == 2000, "turret deploys in front of the mech");
+		Check(create.world == 0, "turret uses the current world");
+	}
+	Check(turret_network.entities.size() == 1, "turret entity replicated");
+	if (!turret_network.entities.empty()) {
+		// The real bridge reports canonical type names; the side mod uses the
+		// short content-pack names, so the filter must accept both.
+		turret_network.entities[0].type = "turret:object/turret";
+	}
+
+	turret_session.SetNowMs(1200);
+	Check(turret_session.Tick(3, &error), "turret discovery tick", error);
+	Check(turret_network.creates.size() == 1, "turret does not fire before the interval");
+
+	turret_session.SetNowMs(3200);
+	Check(turret_session.Tick(4, &error), "turret fire tick", error);
+	Check(turret_network.creates.size() == 9, "turret fires a radial volley");
+	int fireball_creates = 0;
+	for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
+		if (create.type == "turret:fireball") {
+			++fireball_creates;
+			Check(create.world == 0, "fireball uses the turret world");
+		}
+	}
+	Check(fireball_creates == 8, "turret fires eight fireballs");
+	Check(
+		NumberIs(
+			turret_session.Engine(),
+			"#vangers.net.entities({ type = 'turret:fireball' })",
+			8
+		),
+		"turret sees its replicated fireballs"
+	);
+	Check(
+		NumberIs(
+			turret_session.Engine(),
+			"#vangers.net.entities({ type = 'turret:turret' })",
+			1
+		),
+		"turret sees the canonical turret type"
+	);
+
+	// A fireball owned by another station still damages the local player.
+	vangers::script::LiveNetworkEntity incoming_fireball;
+	incoming_fireball.id = 100;
+	incoming_fireball.type = "turret:object/fireball";
+	incoming_fireball.type_version = 1;
+	incoming_fireball.owner = 9;
+	incoming_fireball.world = 0;
+	incoming_fireball.x = 1000;
+	incoming_fireball.y = 2000;
+	incoming_fireball.radius = 64;
+	incoming_fireball.state.push_back(text_field("role", "turret_fireball"));
+	incoming_fireball.state.push_back(text_field("visibility", "global"));
+	incoming_fireball.state.push_back(text_field("model", "Elec"));
+	incoming_fireball.state.push_back(text_field("label", " "));
+	incoming_fireball.state.push_back(int_field("z", 128));
+	incoming_fireball.state.push_back(int_field("scale_percent", 140));
+	incoming_fireball.state.push_back(int_field("angle", 0));
+	incoming_fireball.state.push_back(int_field("speed", 220));
+	incoming_fireball.state.push_back(int_field("damage", 9000));
+	turret_network.entities.push_back(incoming_fireball);
+
+	turret_session.SetNowMs(3300);
+	Check(turret_session.Tick(5, &error), "turret hit tick", error);
+	bool turret_damage = false;
+	for (const vangers::script::LiveCommand &command : turret_commands.commands) {
+		if (command.type == vangers::script::LiveCommandType::Damage &&
+			command.actor_id == 1 && command.count == 9000) {
+			turret_damage = true;
+		}
+	}
+	Check(turret_damage, "fireball applies chip damage to the local player");
+	bool remote_fireball_updated = false;
+	for (const vangers::script::LiveNetworkUpdateRequest &update : turret_network.updates) {
+		if (update.id == 100) {
+			remote_fireball_updated = true;
+		}
+	}
+	Check(!remote_fireball_updated, "non-owner fireball is not updated");
+	Check(
+		std::find(turret_network.deletes.begin(), turret_network.deletes.end(), 100) ==
+			turret_network.deletes.end(),
+		"non-owner fireball is not deleted"
+	);
+	turret_session.SetNowMs(3450);
+	Check(turret_session.Tick(6, &error), "turret movement tick", error);
+	bool owner_fireball_updated = false;
+	for (const vangers::script::LiveNetworkUpdateRequest &update : turret_network.updates) {
+		if (update.id >= 2 && update.id <= 9) {
+			owner_fireball_updated = true;
+		}
+	}
+	Check(owner_fireball_updated, "owner fireballs replicate movement");
+
+	turret_session.QueueInputKey(28, "Y", true, false);
+	turret_session.SetNowMs(4000);
+	Check(turret_session.Tick(7, &error), "turret redeploy tick", error);
+	Check(
+		std::find(turret_network.deletes.begin(), turret_network.deletes.end(), 1) !=
+			turret_network.deletes.end(),
+		"turret redeploy removes the previous turret"
+	);
+	int turret_creates = 0;
+	for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
+		if (create.type == "turret:turret") {
+			++turret_creates;
+		}
+	}
+	Check(turret_creates == 2, "turret redeploy creates a replacement");
+	turret_session.Shutdown();
 
 	return failures == 0 ? 0 : 1;
 }

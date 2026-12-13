@@ -1984,6 +1984,22 @@ bool AuthorizeLiveEntity(
 
 class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
   public:
+	int LocalStation() const override {
+		return GlobalStationID;
+	}
+
+	int LocalWorld() const override {
+		return CurrentWorld;
+	}
+
+	int MapSizeX() const override {
+		return static_cast<int>(map_size_x);
+	}
+
+	int MapSizeY() const override {
+		return static_cast<int>(map_size_y);
+	}
+
 	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
 		const vangers::network::NetworkEntityTypeRegistry registry =
 			BuildLocalNetworkEntityTypes();

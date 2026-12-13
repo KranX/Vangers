@@ -77,6 +77,21 @@ class LiveNetworkSink {
 	virtual bool SubmitCreate(const LiveNetworkCreateRequest &request, std::string *error) = 0;
 	virtual bool SubmitUpdate(const LiveNetworkUpdateRequest &request, std::string *error) = 0;
 	virtual bool SubmitDelete(std::uint64_t id, std::string *error) = 0;
+	// Local network identity. Side mods need the station and world to own,
+	// filter and clean up their replicated entities without an active game
+	// mode context. Defaults keep non-network hosts valid.
+	virtual int LocalStation() const {
+		return -1;
+	}
+	virtual int LocalWorld() const {
+		return -1;
+	}
+	virtual int MapSizeX() const {
+		return 0;
+	}
+	virtual int MapSizeY() const {
+		return 0;
+	}
 };
 
 } // namespace vangers::script

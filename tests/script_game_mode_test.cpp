@@ -52,6 +52,16 @@ int main() {
 			std::cerr << "WARN: " << warning << '\n';
 		}
 	}
+	// The turret mod is a side mod: it adds content types but no game mode, and
+	// must load alongside the example modes.
+	Check(
+		data.Types().Find(TypeCategory::Object, "turret:turret") != nullptr,
+		"turret side-mod object type"
+	);
+	Check(
+		data.Types().Find(TypeCategory::Object, "turret:fireball") != nullptr,
+		"turret side-mod fireball type"
+	);
 
 	const GameModeDefinition *snake = data.FindGameMode("example:snake");
 	Check(snake != nullptr, "snake mode exists");

@@ -527,6 +527,15 @@ int LuaGameTick(lua_State *L) {
 	return 1;
 }
 
+int LuaGameNowMs(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	lua_pushinteger(L, static_cast<lua_Integer>(session->NowMs()));
+	return 1;
+}
+
 int LuaGameReload(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -1189,6 +1198,30 @@ int LuaGameCommandSetOxygen(lua_State *L) {
 	return LuaGameCommandResource(L, LiveCommandType::SetOxygen);
 }
 
+int LuaGameCommandDamage(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.game is unavailable");
+	}
+	LiveCommand command;
+	command.type = LiveCommandType::Damage;
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id <= 0 || id > 0xffffffffLL) {
+		return PushCommandResult(L, false, "invalid live actor id");
+	}
+	command.actor_id = static_cast<std::uint32_t>(id);
+	const lua_Integer amount = luaL_checkinteger(L, 2);
+	if (amount <= 0 || amount > 1000000) {
+		return PushCommandResult(L, false, "live damage must be 1..1000000");
+	}
+	command.count = static_cast<int>(amount);
+	std::string error;
+	if (!session->SubmitLiveCommand(command, &error)) {
+		return PushCommandResult(L, false, error);
+	}
+	return PushCommandResult(L, true, {});
+}
+
 const char *CommandTypeName(LiveCommandType type) {
 	switch (type) {
 	case LiveCommandType::AddItem:
@@ -1229,6 +1262,8 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "set_energy";
 	case LiveCommandType::SetOxygen:
 		return "set_oxygen";
+	case LiveCommandType::Damage:
+		return "damage";
 	case LiveCommandType::Move:
 		return "move";
 	case LiveCommandType::EnterTown:
@@ -1686,6 +1721,8 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 	case LiveCommandType::SetEnergy:
 	case LiveCommandType::SetOxygen:
 		return "resources";
+	case LiveCommandType::Damage:
+		return "combat";
 	case LiveCommandType::SpawnObject:
 	case LiveCommandType::DespawnObject:
 	case LiveCommandType::SpawnScripted:
@@ -3461,6 +3498,14 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 			return false;
 		}
 		break;
+	case LiveCommandType::Damage:
+		if (command.count <= 0 || command.count > 1000000) {
+			if (error != nullptr) {
+				*error = "live damage must be 1..1000000";
+			}
+			return false;
+		}
+		break;
 	case LiveCommandType::Move:
 		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
 			command.y > 1000000) {
@@ -4019,6 +4064,25 @@ bool NetworkFieldMatches(const LiveNetworkField &actual, const LiveNetworkField 
 		   actual.int_value == expected.int_value && actual.text_value == expected.text_value;
 }
 
+// Replicated records carry the canonical `mod:category/leaf` type name, while
+// content packs and Lua rules usually use the short `mod:leaf` form. Accept
+// both, mirroring NetworkEntityTypeSymbol on the create path.
+bool NetworkEntityTypeMatches(const std::string &actual, const std::string &expected) {
+	if (actual == expected) {
+		return true;
+	}
+	const std::size_t colon = expected.find(':');
+	if (colon == std::string::npos || expected.find('/', colon + 1) != std::string::npos) {
+		return false;
+	}
+	if (actual.size() <= colon || actual.compare(0, colon + 1, expected, 0, colon + 1) != 0) {
+		return false;
+	}
+	const std::size_t slash = actual.find('/', colon + 1);
+	return slash != std::string::npos &&
+		   actual.compare(slash + 1, std::string::npos, expected, colon + 1, std::string::npos) == 0;
+}
+
 const LiveNetworkField *FindNetworkField(
 	const std::vector<LiveNetworkField> &state,
 	const std::string &name
@@ -4125,7 +4189,7 @@ int LuaNetEntities(lua_State *L) {
 		if (filter.has_id && entity.id != filter.id) {
 			continue;
 		}
-		if (filter.has_type && entity.type != filter.type) {
+		if (filter.has_type && !NetworkEntityTypeMatches(entity.type, filter.type)) {
 			continue;
 		}
 		if (filter.has_owner && entity.owner != filter.owner) {
@@ -4338,6 +4402,38 @@ int LuaNetDelete(lua_State *L) {
 		return 2;
 	}
 	return 1;
+}
+
+int LuaNetStation(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr || session->NetworkSink() == nullptr) {
+		lua_pushinteger(L, -1);
+		return 1;
+	}
+	lua_pushinteger(L, session->NetworkSink()->LocalStation());
+	return 1;
+}
+
+int LuaNetWorld(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr || session->NetworkSink() == nullptr) {
+		lua_pushinteger(L, -1);
+		return 1;
+	}
+	lua_pushinteger(L, session->NetworkSink()->LocalWorld());
+	return 1;
+}
+
+int LuaNetMapSize(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr || session->NetworkSink() == nullptr) {
+		lua_pushinteger(L, 0);
+		lua_pushinteger(L, 0);
+		return 2;
+	}
+	lua_pushinteger(L, session->NetworkSink()->MapSizeX());
+	lua_pushinteger(L, session->NetworkSink()->MapSizeY());
+	return 2;
 }
 
 int LiveScriptSession::LuaModeRegister(lua_State *L) {
@@ -4739,6 +4835,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "tick");
 
 	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameNowMs, 1);
+	lua_setfield(L, -2, "now_ms");
+
+	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameReload, 1);
 	lua_setfield(L, -2, "reload");
 
@@ -4828,6 +4928,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "set_oxygen");
 
 	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandDamage, 1);
+	lua_setfield(L, -2, "damage");
+
+	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandMove, 1);
 	lua_setfield(L, -2, "move");
 
@@ -4898,6 +5002,15 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaNetDelete, 1);
 	lua_setfield(L, -2, "delete");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetStation, 1);
+	lua_setfield(L, -2, "station");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetWorld, 1);
+	lua_setfield(L, -2, "world");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetMapSize, 1);
+	lua_setfield(L, -2, "map_size");
 	lua_setfield(L, -2, "net");
 
 	lua_newtable(L);

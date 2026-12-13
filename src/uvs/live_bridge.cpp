@@ -18,6 +18,7 @@
 
 #include "xtcore.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -521,6 +522,8 @@ class UvsLiveCommandSink final: public vangers::script::LiveCommandSink {
 			return vangers::uvs::SetUnitEnergy(vanger, command.count, error);
 		case vangers::script::LiveCommandType::SetOxygen:
 			return vangers::uvs::SetUnitOxygen(vanger, command.count, error);
+		case vangers::script::LiveCommandType::Damage:
+			return vangers::uvs::DamageUnit(vanger, command.count, error);
 		case vangers::script::LiveCommandType::Move:
 			return orders_.Move(vanger, command.actor_id, command.x, command.y, error);
 		case vangers::script::LiveCommandType::EnterTown:
@@ -1881,6 +1884,7 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 		pending_tabutask_events.clear();
 	}
 	NetworkGameModeSyncLiveSession(session.get(), tick);
+	session->SetNowMs(static_cast<std::int64_t>(SDL_GetTicks()));
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		game_physical_sink.Reset();

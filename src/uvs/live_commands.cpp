@@ -1004,4 +1004,34 @@ bool SetUnitOxygen(uvsVanger *vanger, int value, std::string *error) {
 	return true;
 }
 
+bool DamageUnit(uvsVanger *vanger, int amount, std::string *error) {
+	if (amount <= 0 || amount > 1000000) {
+		if (error != nullptr) {
+			*error = "live damage must be 1..1000000";
+		}
+		return false;
+	}
+	if (NetworkON && vanger != Gamer) {
+		if (error != nullptr) {
+			*error = "only the local player can be damaged in a network game";
+		}
+		return false;
+	}
+	VangerUnit *unit = FindLiveUnit(vanger);
+	if (unit == nullptr) {
+		if (error != nullptr) {
+			*error = "live actor has no unit (it is in a town or off-screen)";
+		}
+		return false;
+	}
+	// Turret/mod damage is chip damage: it may drain energy and armor but it
+	// does not take ownership of the kill. BulletCollision with a null owner
+	// keeps the legacy kill-credit path untouched.
+	unit->BulletCollision(amount, nullptr);
+	if (unit->Armor <= 0) {
+		unit->Armor = 1;
+	}
+	return true;
+}
+
 } // namespace vangers::uvs

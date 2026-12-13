@@ -47,6 +47,7 @@ enum class LiveCommandType {
 	SetStage,
 	SetEnergy,
 	SetOxygen,
+	Damage,
 	Move,
 	EnterTown,
 	Travel,
@@ -311,6 +312,14 @@ class LiveScriptSession {
 	void SetGameModeContext(LiveGameModeContext context);
 	const LiveGameModeContext &GameModeContext() const noexcept {
 		return game_mode_context_;
+	}
+	// Monotonic game time for side mods that run without an active mode
+	// context. The host sets it before Tick(); tests can drive it directly.
+	void SetNowMs(std::int64_t now_ms) noexcept {
+		now_ms_ = now_ms;
+	}
+	std::int64_t NowMs() const noexcept {
+		return now_ms_;
 	}
 	// Local presentation intents from vangers.mode.finish/set_compass/set_spawn.
 	// Null keeps the Lua API available but drops the intents.
@@ -586,6 +595,7 @@ class LiveScriptSession {
 	LiveNetworkSink *network_sink_ = nullptr;
 	LiveModeSink *mode_sink_ = nullptr;
 	LiveGameModeContext game_mode_context_;
+	std::int64_t now_ms_ = 0;
 	std::map<std::string, int> game_mode_handlers_;
 	std::string active_game_mode_name_;
 	std::string game_mode_finish_reason_;

@@ -1,0 +1,99 @@
+[[objects]]
+name = "turret:turret"
+version = 1
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+opaque = true
+
+[[objects.state]]
+name = "model"
+type = "text"
+max_length = 64
+opaque = true
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+[[objects.state]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[objects.state]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[objects]]
+name = "turret:fireball"
+version = 1
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+opaque = true
+
+[[objects.state]]
+name = "model"
+type = "text"
+max_length = 64
+opaque = true
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+[[objects.state]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[objects.state]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[objects.state]]
+name = "angle"
+type = "int"
+min = 0
+max = 4095
+
+[[objects.state]]
+name = "speed"
+type = "int"
+min = 1
+max = 1000
+
+[[objects.state]]
+name = "damage"
+type = "int"
+min = 1
+max = 1000000
