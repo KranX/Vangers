@@ -123,6 +123,13 @@ std::optional<std::vector<std::uint8_t>> read_legacy_file(
 	bool *filesystem_error
 ) {
 	std::error_code error;
+	if (!std::filesystem::is_regular_file(path, error)) {
+		if (diagnostic)
+			*diagnostic = error ? error.message() : "legacy settings path is not a regular file";
+		if (filesystem_error)
+			*filesystem_error = true;
+		return std::nullopt;
+	}
 	const std::uintmax_t file_size = std::filesystem::file_size(path, error);
 	if (error || file_size > MAX_LEGACY_FILE_SIZE) {
 		if (diagnostic)

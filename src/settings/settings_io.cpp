@@ -490,12 +490,23 @@ available_backup_path(const std::filesystem::path &settings_path, std::string *d
 
 bool inspect_path(const std::filesystem::path &path, bool &exists, std::string *diagnostic) {
 	std::error_code error;
-	exists = std::filesystem::exists(path, error);
-	if (!error)
+	const auto status = std::filesystem::status(path, error);
+	if (status.type() == std::filesystem::file_type::not_found) {
+		exists = false;
 		return true;
-	if (diagnostic)
-		*diagnostic = filesystem_failure("cannot inspect settings path", path, error);
-	return false;
+	}
+	if (error) {
+		if (diagnostic)
+			*diagnostic = filesystem_failure("cannot inspect settings path", path, error);
+		return false;
+	}
+	if (!std::filesystem::is_regular_file(status)) {
+		if (diagnostic)
+			*diagnostic = "settings path is not a regular file: " + path.string();
+		return false;
+	}
+	exists = true;
+	return true;
 }
 
 void append_diagnostic(std::string &target, const std::string &source) {
