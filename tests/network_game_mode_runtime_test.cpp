@@ -285,6 +285,7 @@ int main() {
 	);
 	Check(backend.update_calls == 1, "progress update sent");
 	Check(runtime.ExpectedCheckpoint(backend, context) == 1, "expected advanced to 1");
+	Check(runtime.PassedCheckpointCount(backend, context) == 1, "one checkpoint passed");
 
 	Check(
 		runtime.CheckPass(backend, context, 550, 450, &event),
@@ -296,6 +297,10 @@ int main() {
 		"last checkpoint passes in range"
 	);
 	Check(runtime.Finished(backend, context), "race finished after the last checkpoint");
+	Check(
+		runtime.PassedCheckpointCount(backend, context) == 3,
+		"finished race reports the full checkpoint count"
+	);
 	Check(
 		runtime.CompassTarget(
 			backend,

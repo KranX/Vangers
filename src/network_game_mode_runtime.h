@@ -72,6 +72,12 @@ class GameModeRuntime {
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
+	// Number of checkpoints passed in chain order, derived from the relayed
+	// expected checkpoint. Returns the full count when the chain is finished.
+	int PassedCheckpointCount(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context
+	) const;
 	bool Finished(
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context

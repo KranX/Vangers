@@ -365,6 +365,9 @@ int NetworkGameModeCompassTarget(
 // Relays a checkpoint pass when the local vanger is inside the expected
 // checkpoint entity. Returns true when this call advanced the progress.
 bool NetworkGameModeCheckPass(int x, int y);
+// Number of checkpoints passed in chain order, derived from the relayed
+// progress record. Equals the full count after the chain is complete.
+int NetworkGameModePassedCheckpointCount();
 // Number of checkpoints in the active mod mode, or 0 when no mod mode is
 // active. Legacy Passembloss arrays are sized from this so the compass and
 // ranking code see the same chain as the relay entities.

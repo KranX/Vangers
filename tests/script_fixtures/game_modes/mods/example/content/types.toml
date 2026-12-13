@@ -68,7 +68,7 @@ opaque = true
 [[objects.state]]
 name = "expected"
 type = "int"
-min = 0
+min = -1
 max = 63
 
 [[game_modes]]

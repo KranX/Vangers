@@ -416,6 +416,32 @@ bool GameModeRuntime::Finished(
 	return context.mode != nullptr && ExpectedCheckpoint(backend, context) < 0;
 }
 
+int GameModeRuntime::PassedCheckpointCount(
+	GameModeEntityBackend &backend,
+	const GameModeRuntimeContext &context
+) const {
+	if (context.mode == nullptr) {
+		return 0;
+	}
+	int expected = ExpectedCheckpoint(backend, context);
+	// The local store lags until the relay echoes the update. While a pass is
+	// pending, its target is the authoritative count for local statistics.
+	if (pending_progress_) {
+		expected = pending_progress_next_;
+	}
+	if (expected < 0) {
+		return static_cast<int>(context.mode->checkpoints.size());
+	}
+	std::vector<const vangers::script::GameModeCheckpoint *> order;
+	CollectCheckpointOrder(*context.mode, &order);
+	for (std::size_t i = 0; i < order.size(); ++i) {
+		if (order[i]->index == expected) {
+			return static_cast<int>(i);
+		}
+	}
+	return 0;
+}
+
 int GameModeRuntime::CompassTarget(
 	GameModeEntityBackend &backend,
 	const GameModeRuntimeContext &context,

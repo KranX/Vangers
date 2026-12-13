@@ -6457,9 +6457,12 @@ void aciShowFrags(void) {
 			p = iPlayers[i];
 			XBuf.init();
 			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
+			const int mode_checkpoints = NetworkGameModeCheckpointCount();
+			const int checkpoint_total = mode_checkpoints > 0
+											 ? mode_checkpoints
+											 : my_server_data.Passembloss.CheckpointsNumber;
 			XBuf < p->name < " (" < world_name < ") : " < aciSTR_Checkpoints < " " <=
-				p->body.PassemblossStat.CheckpointLighting < "/" <=
-				my_server_data.Passembloss.CheckpointsNumber;
+				p->body.PassemblossStat.CheckpointLighting < "/" <= checkpoint_total;
 			aScrDisp->curPrompt->add_str(i, (unsigned char *)XBuf.address());
 			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
 			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];

@@ -2779,6 +2779,33 @@ int GameQuantRTO::Quant(void) {
 #ifdef VANGERS_SCRIPTING
 		uvsLiveScriptingTick(static_cast<std::uint64_t>(frame));
 #endif
+		// Network play keeps simulating while paused, so the deep-pause branch
+		// below never runs. Quant the interactive layout pause as an overlay
+		// instead of leaving the native ACS screen as the only UI.
+#ifdef VANGERS_SCRIPTING
+		if (Pause > 1 && NetworkON) {
+			if (game_pause_layout_active) {
+				const int command = iQuantPauseLayoutUI();
+				if (command != 0) {
+					iStopPauseLayoutUI();
+					game_pause_layout_active = false;
+					if (command == 2) {
+						acsHandleExtEvent(ACS_GLOBAL_EXIT);
+					}
+					acsClosePauseScreen();
+					Pause = 0;
+				}
+			} else if (!game_pause_layout_tried) {
+				// The first native ACS frame is drawn by text_redraw. Take
+				// over on the next quant so network pause uses the layout
+				// renderer while the world keeps running.
+				game_pause_layout_tried = true;
+				if (iStartPauseLayoutUI()) {
+					game_pause_layout_active = true;
+				}
+			}
+		}
+#endif
 		//		DBGCHECK
 		frame++;
 		if (++fps_frame == RTO_GAME_QUANT_TIMER) {
@@ -2874,6 +2901,10 @@ int GameQuantRTO::Quant(void) {
 	GameQuantReturnValue = 0;
 	// XGR_Flip();
 	return ret;
+}
+
+bool NetworkPauseLayoutActive() {
+	return game_pause_layout_active;
 }
 
 void EscaveRTO::Init(int id) {

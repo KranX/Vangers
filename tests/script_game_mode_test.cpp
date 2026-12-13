@@ -116,6 +116,13 @@ int main() {
 				return field.name == "checkpoint_index";
 			}
 		);
+		const auto expected_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) {
+				return field.name == "expected";
+			}
+		);
 		Check(
 			mode_field != checkpoint_type->state_schema.end() &&
 				mode_field->type == EntityStateFieldType::Text && mode_field->required &&
@@ -127,6 +134,12 @@ int main() {
 				index_field->type == EntityStateFieldType::Int &&
 				index_field->min_value == 0 && index_field->max_value == 63,
 			"snake checkpoint index schema"
+		);
+		Check(
+			expected_field != checkpoint_type->state_schema.end() &&
+				expected_field->type == EntityStateFieldType::Int &&
+				expected_field->min_value <= -1 && expected_field->max_value >= 63,
+			"snake finished sentinel schema"
 		);
 	}
 

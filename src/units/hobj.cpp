@@ -1297,10 +1297,15 @@ void GameObjectDispatcher::Quant(void) {
 	if (NetworkON && Gamer != nullptr &&
 		NetworkGameModeCheckPass(Gamer->pos_x, Gamer->pos_y))
 	{
+		// The relayed progress record is the source of truth. Update the
+		// legacy ranking counter from it before publishing the statistics so
+		// remote clients see the same checkpoint count.
+		UsedCheckNum = NetworkGameModePassedCheckpointCount();
+		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
+		send_player_body(my_player_body);
 		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
 		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
 		SOUND_SUCCESS();
-		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
 		MapD.CreateLight(
 			effect_x,
 			effect_y,
@@ -1359,6 +1364,9 @@ void GameObjectDispatcher::Quant(void) {
 		if (mode_race_armed && !mode_finish_reported && target == 0)
 		{
 			mode_finish_reported = true;
+			UsedCheckNum = NetworkGameModeCheckpointCount();
+			NetStatisticUpdate(NET_STATISTICS_END_RACE);
+			send_player_body(my_player_body);
 			GameOverID = GAME_OVER_NETWORK;
 			GameQuantReturnValue = RTO_LOADING3_ID;
 			if (ActD.Active != nullptr)

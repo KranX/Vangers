@@ -171,6 +171,7 @@ extern int ExclusiveLog;
 extern int aciWorldIndex;
 
 extern int Pause;
+bool NetworkPauseLayoutActive();
 
 extern const char *aciSTR_OFF;
 extern const char *aciSTR_DAY;
@@ -3489,7 +3490,7 @@ void actIntDispatcher::redraw(void) {
 
 void actIntDispatcher::text_redraw() {
 	if (Pause > 1 && NetworkON) {
-		if (GameQuantReturnValue || acsQuant()) {
+		if (!NetworkPauseLayoutActive() && (GameQuantReturnValue || acsQuant())) {
 			Pause = 0;
 		}
 		flags |= AS_FULL_FLUSH;
@@ -3516,7 +3517,7 @@ void actIntDispatcher::text_redraw() {
 		}
 	}
 	if (Pause > 1 && NetworkON) {
-		if (GameQuantReturnValue || acsQuant()) {
+		if (!NetworkPauseLayoutActive() && (GameQuantReturnValue || acsQuant())) {
 			Pause = 0;
 		}
 	}
