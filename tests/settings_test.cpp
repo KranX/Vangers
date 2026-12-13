@@ -616,39 +616,43 @@ bool test_concurrent_saves_use_independent_temporary_files() {
 }
 
 bool test_filesystem_errors_are_nonfatal_and_retryable() {
-	TemporaryDirectory settings_directory;
-	SettingsPaths paths = paths_for(settings_directory.path());
-	// A directory where a regular file is required fails deterministically on
-	// every supported platform; path-length limits differ between filesystems.
-	std::filesystem::create_directory(paths.settings_file);
-	SettingsManager inaccessible_settings(paths);
-	const SettingsLoadResult settings_result = inaccessible_settings.load();
-	std::string save_diagnostic;
-	if (!check(settings_result.read_only, "settings status error was not made read-only") ||
-		!check(!inaccessible_settings.can_save(), "settings status error still permits saving") ||
-		!check(!settings_result.diagnostic.empty(), "settings status error has no diagnostic") ||
-		!check(
-			!inaccessible_settings.save(&save_diagnostic),
-			"settings status error unexpectedly allowed a save"
-		) ||
-		!check(!save_diagnostic.empty(), "read-only save has no diagnostic"))
-		return false;
+	for (const char *name : {"settings.toml", "options.dat", "controls.dat"}) {
+		TemporaryDirectory directory;
+		const SettingsPaths paths = paths_for(directory.path());
+		const auto blocked = directory.path() / name;
+		std::filesystem::create_directory(blocked);
 
-	TemporaryDirectory legacy_directory;
-	paths = paths_for(legacy_directory.path());
-	std::filesystem::create_directory(paths.legacy_options_file);
-	SettingsManager inaccessible_legacy(paths);
-	const SettingsLoadResult legacy_result = inaccessible_legacy.load();
-	return check(legacy_result.read_only, "legacy status error was not made read-only") &&
-		   check(
-			   !legacy_result.settings_file_written,
-			   "legacy status error incorrectly completed migration"
-		   ) &&
-		   check(!legacy_result.diagnostic.empty(), "legacy status error has no diagnostic") &&
-		   check(
-			   !std::filesystem::exists(paths.settings_file),
-			   "legacy status error created settings.toml"
-		   );
+		SettingsManager first(paths);
+		const SettingsLoadResult result = first.load();
+		std::string save_diagnostic;
+		if (!check(result.read_only, "settings status error was not made read-only") ||
+			!check(!first.can_save(), "settings status error still permits saving") ||
+			!check(!result.settings_file_written, "status error incorrectly completed migration") ||
+			!check(
+				result.diagnostic.find(name) != std::string::npos, "missing path in diagnostic"
+			) ||
+			!check(
+				!first.save(&save_diagnostic), "settings status error unexpectedly allowed a save"
+			) ||
+			!check(!save_diagnostic.empty(), "read-only save has no diagnostic") ||
+			!check(std::filesystem::is_directory(blocked), "settings directory was replaced") ||
+			!check(
+				blocked == paths.settings_file || !std::filesystem::exists(paths.settings_file),
+				"legacy status error created settings.toml"
+			))
+			return false;
+
+		std::filesystem::remove(blocked);
+		write_bytes(paths.legacy_options_file, legacy_options());
+		write_bytes(paths.legacy_controls_file, legacy_controls());
+		SettingsManager retry(paths);
+		const SettingsLoadResult retried = retry.load();
+		if (!check(retried.source == SettingsLoadSource::Legacy, "migration was not retried") ||
+			!check(retried.settings_file_written, "retry did not write settings.toml") ||
+			!check(retry.can_save(), "retry left settings read-only"))
+			return false;
+	}
+	return true;
 }
 
 bool test_non_finite_camera_zoom_resets_to_default() {
