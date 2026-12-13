@@ -1584,6 +1584,28 @@ const char *NetworkGameModeStartMessage() {
 	return mode != nullptr ? mode->presentation.start_message.c_str() : "";
 }
 
+const vangers::script::GameModePresentation *NetworkGameModePresentation() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	return mode != nullptr ? &mode->presentation : nullptr;
+}
+
+bool NetworkGameModePollFinish(int *passed_checkpoints) {
+	if (passed_checkpoints != nullptr) {
+		*passed_checkpoints = 0;
+	}
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(mode);
+	vangers::network::GameModeFinishEvent event;
+	if (!game_mode_runtime.PollFinish(network_game_mode_backend, context, &event)) {
+		return false;
+	}
+	if (passed_checkpoints != nullptr) {
+		*passed_checkpoints = event.passed_checkpoints;
+	}
+	return true;
+}
+
 // Returns 1 with the expected checkpoint target, 0 when the mode is finished,
 // and -1 when the active mode has no checkpoint chain yet. The legacy
 // Passembloss compass reads the target from GloryPlaceData; keeping the lookup

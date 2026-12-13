@@ -48,6 +48,8 @@ vangers::script::GameModeDefinition SnakeMode() {
 	mode.checkpoint_type = "example:snake_checkpoint";
 	mode.presentation.checkpoint_model = "Teleport";
 	mode.presentation.checkpoint_scale_percent = 250;
+	mode.presentation.finish.message = "Snake complete";
+	mode.presentation.finish.action = "network_end";
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.checkpoints = {
@@ -279,6 +281,12 @@ int main() {
 	Check(order_count == 3 && order_index == 0, "compass order position");
 	Check(target_x == 450 && target_y == 450 && target_z == 160, "compass target point");
 
+	GameModeFinishEvent finish_event;
+	Check(
+		!runtime.PollFinish(backend, context, &finish_event),
+		"race is not finished before checkpoints"
+	);
+
 	vangers::network::GameModeRuntimeContext joiner = context;
 	joiner.local_station = 2;
 	int spawn_x = 0;
@@ -317,6 +325,23 @@ int main() {
 		"last checkpoint passes in range"
 	);
 	Check(runtime.Finished(backend, context), "race finished after the last checkpoint");
+	Check(
+		runtime.PollFinish(backend, context, &finish_event),
+		"finish poll reports completion"
+	);
+	Check(
+		finish_event.finished && finish_event.passed_checkpoints == 3 &&
+			finish_event.checkpoint_count == 3,
+		"finish event carries the full checkpoint count"
+	);
+	Check(
+		finish_event.message == "Snake complete" && finish_event.action == "network_end",
+		"finish event carries the presentation descriptor"
+	);
+	Check(
+		!runtime.PollFinish(backend, context, &finish_event),
+		"finish is reported exactly once"
+	);
 	Check(
 		runtime.PassedCheckpointCount(backend, context) == 3,
 		"finished race reports the full checkpoint count"

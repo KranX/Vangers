@@ -300,7 +300,6 @@ counts = [1]
 name = "example:checkpoint_race"
 title = "Checkpoint Race"
 version = 1
-base = "passembloss"       # optional legacy UI/flow adapter
 kind = "checkpoint_race"   # declarative driver kind
 checkpoint_role = "checkpoint"
 progress_role = "progress"
@@ -308,10 +307,28 @@ progress_field = "expected"
 win_condition = "chain_complete"
 pass_radius = 48
 checkpoint_type = "example:checkpoint"
-checkpoint_model = "Teleport"
-checkpoint_scale_percent = 250
 spawn_radius = 400
 spawn_ring_slots = 8
+
+[game_modes.compat]
+legacy_base = "passembloss" # optional legacy UI/flow adapter
+
+[game_modes.presentation]
+checkpoint_model = "Teleport"
+label_prefix = ""
+checkpoint_scale_percent = 250
+start_message = "Grab the checkpoints"
+
+[game_modes.presentation.pass_effect]
+sound = "success"       # or "none"
+light_radius = 40       # 0 disables the light
+light_intensity = 32
+deform_count = 5        # 0 disables the deform bursts
+deform_radius = 40
+
+[game_modes.presentation.finish]
+message = "Race complete"
+action = "network_end"  # or "stay"
 
 [[game_modes.fields]]
 name = "checkpoints_number"
@@ -337,8 +354,19 @@ driver (only `checkpoint_race` is shipped), `checkpoint_role` and
 is the state field that stores the expected checkpoint and must be declared in
 the checkpoint type's state schema, and `pass_radius` is the world-space pass
 distance. `win_condition = "chain_complete"` finishes when the last checkpoint
-writes `-1`. All rule fields participate in `mode_schema_hash`, so clients with
-different rules cannot join the same game.
+writes `-1`. The optional `[game_modes.compat] legacy_base` adapter selects the
+legacy engine flow; it no longer implies the rules.
+
+`[game_modes.presentation]` owns the player-facing model, label, scale, start
+prompt, pass effect and finish presentation. The pass effect declares the
+success sound, a stationary light and the deform burst around the passed
+checkpoint; zero counts or radii disable an element. The finish block declares
+an optional message and the client transition: `network_end` keeps the
+historical network game-over/loading flow, while `stay` leaves the player in
+the world. `GameModeRuntime::PollFinish` reports completion once, so the world
+layer applies the descriptor without owning race state. All rule and
+presentation fields participate in `mode_schema_hash`, so clients with
+different content cannot join the same game.
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
 base `.prm` load, so base indices never move. Data-only main/raffa mechs are

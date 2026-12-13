@@ -56,10 +56,20 @@ struct GameModePassEvent {
 	int y = 0;
 };
 
+// One-shot race-finish presentation. The runtime reports the completion and
+// the descriptor values; the world layer applies the engine transition.
+struct GameModeFinishEvent {
+	bool finished = false;
+	int passed_checkpoints = 0;
+	int checkpoint_count = 0;
+	std::string message;
+	std::string action;
+};
+
 // Mode-scoped state machine for the networked checkpoint race. It owns
 // checkpoint/progress creation, expected-progress tracking, the compass target,
-// spawn ring placement and pass detection. Rendered effects and the race finish
-// presentation still live in the legacy world layer and consume this state.
+// spawn ring placement, pass detection and the one-shot finish report. The
+// world layer applies the presentation descriptor but does not own race state.
 class GameModeRuntime {
   public:
 	void Reset();
@@ -96,6 +106,13 @@ class GameModeRuntime {
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
+	// Reports the finish exactly once per race/world. Returns true on the tick
+	// that the chain becomes complete and fills the presentation event.
+	bool PollFinish(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		GameModeFinishEvent *event
+	);
 	int CompassTarget(
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context,
@@ -153,6 +170,8 @@ class GameModeRuntime {
 	std::uint64_t pending_progress_sent_ticks_ = 0;
 	int last_pass_expected_ = -1;
 	std::uint64_t last_pass_ticks_ = 0;
+	bool finish_armed_ = false;
+	bool finish_reported_ = false;
 };
 
 } // namespace vangers::network

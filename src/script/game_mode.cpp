@@ -376,6 +376,55 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
+	if (mode.presentation.pass_effect.sound != "success" &&
+		mode.presentation.pass_effect.sound != "none") {
+		if (error != nullptr) {
+			*error = "game mode pass effect sound must be success or none";
+		}
+		return false;
+	}
+	if (mode.presentation.pass_effect.light_radius < 0 ||
+		mode.presentation.pass_effect.light_radius > 2048) {
+		if (error != nullptr) {
+			*error = "game mode pass effect light radius is out of range";
+		}
+		return false;
+	}
+	if (mode.presentation.pass_effect.light_intensity < 0 ||
+		mode.presentation.pass_effect.light_intensity > 255) {
+		if (error != nullptr) {
+			*error = "game mode pass effect light intensity is out of range";
+		}
+		return false;
+	}
+	if (mode.presentation.pass_effect.deform_count < 0 ||
+		mode.presentation.pass_effect.deform_count > 64) {
+		if (error != nullptr) {
+			*error = "game mode pass effect deform count is out of range";
+		}
+		return false;
+	}
+	if (mode.presentation.pass_effect.deform_radius < 0 ||
+		mode.presentation.pass_effect.deform_radius > 2048) {
+		if (error != nullptr) {
+			*error = "game mode pass effect deform radius is out of range";
+		}
+		return false;
+	}
+	if (mode.presentation.finish.message.size() > 256 ||
+		mode.presentation.finish.message.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "game mode finish message is too long";
+		}
+		return false;
+	}
+	if (mode.presentation.finish.action != "network_end" &&
+		mode.presentation.finish.action != "stay") {
+		if (error != nullptr) {
+			*error = "game mode finish action must be network_end or stay";
+		}
+		return false;
+	}
 	if (mode.presentation.checkpoint_scale_percent < 10 ||
 		mode.presentation.checkpoint_scale_percent > 1000) {
 		if (error != nullptr) {
@@ -478,6 +527,33 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		)
 	);
 	HashString(&hash, mode.presentation.start_message);
+	HashString(&hash, mode.presentation.pass_effect.sound);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.presentation.pass_effect.light_radius)
+		)
+	);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.presentation.pass_effect.light_intensity)
+		)
+	);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.presentation.pass_effect.deform_count)
+		)
+	);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.presentation.pass_effect.deform_radius)
+		)
+	);
+	HashString(&hash, mode.presentation.finish.message);
+	HashString(&hash, mode.presentation.finish.action);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_radius)));
 	HashU64(
 		&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_ring_slots))

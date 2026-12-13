@@ -61,6 +61,27 @@ struct GameModeAuthorityRule {
 	GameModeAuthority remove = GameModeAuthority::Self;
 };
 
+// Rendered effect applied when the local player passes a checkpoint. The
+// runtime only reports the pass; the world layer applies this descriptor.
+struct GameModePassEffect {
+	// "success" plays the legacy success sound, "none" stays silent.
+	std::string sound = "success";
+	// Stationary light at the passed checkpoint. A zero radius disables it.
+	int light_radius = 40;
+	int light_intensity = 32;
+	// Deformation bursts around the checkpoint. Zero disables them.
+	int deform_count = 5;
+	int deform_radius = 40;
+};
+
+// What the client does when the race chain completes. "network_end" keeps the
+// historical network game-over/loading flow; "stay" leaves the player in the
+// world without a transition.
+struct GameModeFinishPresentation {
+	std::string message;
+	std::string action = "network_end";
+};
+
 // How the mode is presented to players. Kept separate from driver rules so a
 // rule change does not force a presentation change and vice versa.
 struct GameModePresentation {
@@ -71,6 +92,8 @@ struct GameModePresentation {
 	int checkpoint_scale_percent = 100;
 	// Optional world-enter prompt. Empty shows no prompt.
 	std::string start_message;
+	GameModePassEffect pass_effect;
+	GameModeFinishPresentation finish;
 };
 
 // Explicit adapter to a legacy flow. A mod mode owns its rules; the adapter is

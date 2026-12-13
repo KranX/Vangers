@@ -14,6 +14,7 @@
 #include "../actint/item_api.h"
 #include "../network.h"
 #include "../network_entity_world.h"
+#include "../script/game_mode.h"
 #include "uvsapi.h"
 
 #include "../terra/render.h"
@@ -1312,21 +1313,33 @@ void GameObjectDispatcher::Quant(void) {
 		);
 		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
 		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
-		SOUND_SUCCESS();
-		MapD.CreateLight(
-			effect_x,
-			effect_y,
-			255,
-			GLORY_PLACE_RADIUS,
-			32,
-			LIGHT_TYPE::STATIONARY
-		);
-		for (int i = 0; i < 5; i++)
+		const vangers::script::GameModePresentation *presentation =
+			NetworkGameModePresentation();
+		const vangers::script::GameModePassEffect *pass_effect =
+			presentation != nullptr ? &presentation->pass_effect : nullptr;
+		if (pass_effect == nullptr || pass_effect->sound == "success")
+			SOUND_SUCCESS();
+		const int light_radius =
+			pass_effect != nullptr ? pass_effect->light_radius : GLORY_PLACE_RADIUS;
+		const int light_intensity = pass_effect != nullptr ? pass_effect->light_intensity : 32;
+		if (light_radius > 0)
+			MapD.CreateLight(
+				effect_x,
+				effect_y,
+				255,
+				light_radius,
+				light_intensity,
+				LIGHT_TYPE::STATIONARY
+			);
+		const int deform_count = pass_effect != nullptr ? pass_effect->deform_count : 5;
+		const int deform_radius =
+			pass_effect != nullptr ? pass_effect->deform_radius : GLORY_PLACE_RADIUS;
+		for (int i = 0; i < deform_count; i++)
 		{
 			EffD.CreateDeform(
 				Vector(
-					XCYCL(effect_x + GLORY_PLACE_RADIUS - RND(2 * GLORY_PLACE_RADIUS)),
-					YCYCL(effect_y + GLORY_PLACE_RADIUS - RND(2 * GLORY_PLACE_RADIUS)),
+					XCYCL(effect_x + deform_radius - RND(2 * deform_radius)),
+					YCYCL(effect_y + deform_radius - RND(2 * deform_radius)),
 					255
 				),
 				DEFORM_ALL,
@@ -1357,27 +1370,26 @@ void GameObjectDispatcher::Quant(void) {
 			}
 		}
 
-		// The legacy Passembloss win condition waits for the player to enter a
-		// passage after the last checkpoint. Content modes finish immediately
-		// when the relay chain reports that no checkpoint is expected anymore.
-		static bool mode_race_armed = false;
-		static bool mode_finish_reported = false;
-		const int expected_now = NetworkGameModeExpectedCheckpoint();
-		if (expected_now >= 0)
+		// The runtime arms the race once a checkpoint is expected and reports
+		// completion exactly once. The presentation descriptor decides which
+		// engine transition and message the finish uses.
+		int finished_checkpoints = 0;
+		if (NetworkGameModePollFinish(&finished_checkpoints))
 		{
-			mode_race_armed = true;
-			mode_finish_reported = false;
-		}
-		if (mode_race_armed && !mode_finish_reported && target == 0)
-		{
-			mode_finish_reported = true;
-			UsedCheckNum = NetworkGameModeCheckpointCount();
+			const vangers::script::GameModePresentation *presentation =
+				NetworkGameModePresentation();
+			UsedCheckNum = finished_checkpoints;
 			NetStatisticUpdate(NET_STATISTICS_END_RACE);
 			send_player_body(my_player_body);
-			GameOverID = GAME_OVER_NETWORK;
-			GameQuantReturnValue = RTO_LOADING3_ID;
-			if (ActD.Active != nullptr)
-				ActD.Active->Status |= SOBJ_DISCONNECT;
+			if (presentation != nullptr && !presentation->finish.message.empty())
+				aiPromptWorldMessage(presentation->finish.message.c_str());
+			if (presentation == nullptr || presentation->finish.action != "stay")
+			{
+				GameOverID = GAME_OVER_NETWORK;
+				GameQuantReturnValue = RTO_LOADING3_ID;
+				if (ActD.Active != nullptr)
+					ActD.Active->Status |= SOBJ_DISCONNECT;
+			}
 		}
 	}
 

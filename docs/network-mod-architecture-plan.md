@@ -34,9 +34,10 @@ Implemented in the current change:
   Types without a schema keep the legacy generic limits.
 - The checkpoint race state now lives in `network_game_mode_runtime.*`:
   world-enter origin calculation, stable create sequences and retry throttles,
-  progress expectation, compass target, spawn ring and pass detection. The
-  network layer only supplies the entity backend; rendered effects and the
-  finish presentation remain in the legacy world layer.
+  progress expectation, compass target, spawn ring, pass detection and the
+  one-shot finish report. The network layer only supplies the entity backend;
+  the world layer applies the presentation descriptor (pass effect and finish
+  transition) without owning the race state.
 - `[[game_modes]]` now declares the driver rules: `kind =
   "checkpoint_race"`, checkpoint/progress roles, the progress state field,
   `win_condition = "chain_complete"` and `pass_radius`. The parser validates
@@ -134,8 +135,12 @@ items.
     finished-state queries into `network_game_mode_runtime.*` with
     `WorldEnter`, `Tick`, `PassCheckpoint`, `CheckPass` and `Finished` hooks.
     `network.cpp` supplies the entity backend and keeps transport/replication.
-  - [ ] Move rendered effects and the race-finish presentation out of
-    `hobj.cpp` into a presentation descriptor.
+  - [x] Move rendered effects and the race-finish presentation out of
+    `hobj.cpp` into the presentation descriptor. `[game_modes.presentation.
+    pass_effect]` declares the sound/light/deform burst; `[game_modes.
+    presentation.finish]` declares the message and `network_end`/`stay`
+    transition. `GameModeRuntime::PollFinish` reports completion once and the
+    world layer only applies the descriptor.
   - [x] Add an explicit relay entity event hook instead of polling snapshots
     for progress updates. `GameModeRuntime::OnEntityChanged` consumes applied
     records and clears the pending progress retry immediately.
@@ -143,8 +148,9 @@ items.
   - [x] `kind = "checkpoint_race"` with `checkpoint_role`, `progress_role`,
     `progress_field`, `pass_radius` and `win_condition = "chain_complete"`;
     parsed, validated, hashed and consumed by the runtime.
-  - [ ] Add a transition-table and presentation descriptor beyond the
-    per-checkpoint `next` chain and the existing model/scale/label fields.
+  - [ ] Add a transition-table beyond the per-checkpoint `next` chain. The
+    presentation descriptor now covers pass effects and the finish message and
+    action.
 - [x] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
@@ -163,10 +169,11 @@ items.
     authority checked again by the client bridge before they reach the wire.
     The intent queue is bounded to 32 entries per tick.
 - [x] Split rules from presentation.
-  - Model, scale, label and the world-enter message now live in
-    `[game_modes.presentation]`; the old top-level keys remain deprecated
-    aliases. The checkpoint-race compass/pass/finish logic keys off the active
-    mode, not the legacy game type.
+  - Model, scale, label, the world-enter message, the pass effect and the
+    finish message/transition now live in `[game_modes.presentation]`; the old
+    top-level keys remain deprecated aliases. The checkpoint-race
+    compass/pass/finish logic keys off the active mode, not the legacy game
+    type.
 - [x] Remove the legacy `base = "passembloss"` dependency for mod modes.
   - The legacy entry point is now the explicit `[game_modes.compat]
     legacy_base` adapter. `base` remains a content compatibility alias.

@@ -344,6 +344,11 @@ void destroy_server();
 } // namespace KDWIN
 
 int connect_to_server(ServerFindChain *p);
+
+namespace vangers::script {
+struct GameModePresentation;
+}
+
 // Selects a mod-declared game mode (for example "example:snake") for games
 // created by this client. An empty name restores the legacy mode.
 void network_set_game_mode(const char *name);
@@ -379,6 +384,12 @@ int NetworkGameModeCheckpointCount();
 bool NetworkGameModeActive();
 // Optional world-enter prompt from the active mode presentation.
 const char *NetworkGameModeStartMessage();
+// Presentation descriptor of the active mod mode, or nullptr outside a mode.
+const vangers::script::GameModePresentation *NetworkGameModePresentation();
+// One-shot race-finish report. Returns true on the tick the relayed chain
+// completes and writes the full checkpoint count. The world layer applies the
+// descriptor's finish action and message.
+bool NetworkGameModePollFinish(int *passed_checkpoints);
 // Returns the legacy game type a mod mode reuses (VAN_WAR..MUSTODONT), or -1.
 int network_game_mode_base_game_type(const char *mode_name);
 const char *network_game_mode_title(const char *mode_name);

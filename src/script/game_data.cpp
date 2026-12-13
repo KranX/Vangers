@@ -1470,6 +1470,85 @@ bool ParseGameModeDefinition(
 			}
 			mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
 		}
+
+		auto read_presentation_table_string = [&](const toml::table &table,
+												  const char *table_name,
+												  const char *key,
+												  std::size_t max_length,
+												  std::string *target) {
+			const auto entry = table.find(key);
+			if (entry == table.end()) {
+				return true;
+			}
+			if (!entry->second.is_string()) {
+				*error = std::string(table_name) + "." + key + " must be a string";
+				return false;
+			}
+			*target = entry->second.as_string();
+			if (target->size() > max_length || target->find('\0') != std::string::npos) {
+				*error = std::string(table_name) + "." + key + " is too long or contains NUL";
+				return false;
+			}
+			return true;
+		};
+
+		const auto pass_effect_entry = presentation.find("pass_effect");
+		if (pass_effect_entry != presentation.end()) {
+			if (!pass_effect_entry->second.is_table()) {
+				*error = "presentation.pass_effect must be a table";
+				return false;
+			}
+			const toml::table &effect = pass_effect_entry->second.as_table();
+			if (!read_presentation_table_string(
+					effect, "presentation.pass_effect", "sound", 16,
+					&mode->presentation.pass_effect.sound
+				)) {
+				return false;
+			}
+			if (effect.find("light_radius") != effect.end()) {
+				if (!ReadPackInteger(effect, "light_radius", 0, 2048, &integer, error)) {
+					return false;
+				}
+				mode->presentation.pass_effect.light_radius = static_cast<int>(integer);
+			}
+			if (effect.find("light_intensity") != effect.end()) {
+				if (!ReadPackInteger(effect, "light_intensity", 0, 255, &integer, error)) {
+					return false;
+				}
+				mode->presentation.pass_effect.light_intensity = static_cast<int>(integer);
+			}
+			if (effect.find("deform_count") != effect.end()) {
+				if (!ReadPackInteger(effect, "deform_count", 0, 64, &integer, error)) {
+					return false;
+				}
+				mode->presentation.pass_effect.deform_count = static_cast<int>(integer);
+			}
+			if (effect.find("deform_radius") != effect.end()) {
+				if (!ReadPackInteger(effect, "deform_radius", 0, 2048, &integer, error)) {
+					return false;
+				}
+				mode->presentation.pass_effect.deform_radius = static_cast<int>(integer);
+			}
+		}
+
+		const auto finish_entry = presentation.find("finish");
+		if (finish_entry != presentation.end()) {
+			if (!finish_entry->second.is_table()) {
+				*error = "presentation.finish must be a table";
+				return false;
+			}
+			const toml::table &finish = finish_entry->second.as_table();
+			if (!read_presentation_table_string(
+					finish, "presentation.finish", "message", 256,
+					&mode->presentation.finish.message
+				) ||
+				!read_presentation_table_string(
+					finish, "presentation.finish", "action", 16,
+					&mode->presentation.finish.action
+				)) {
+				return false;
+			}
+		}
 	}
 
 	// Explicit legacy adapter. `base` above is the compatibility alias.

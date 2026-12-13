@@ -186,6 +186,9 @@ void GameModeRuntime::EnsureOrigin(const GameModeRuntimeContext &context) {
 		return;
 	}
 	last_world_ = context.world;
+	// A new world has its own entity set, so a finished race must be re-armed.
+	finish_armed_ = false;
+	finish_reported_ = false;
 	if (context.mode == nullptr) {
 		origin_x_ = 0;
 		origin_y_ = 0;
@@ -464,6 +467,40 @@ bool GameModeRuntime::Finished(
 	const GameModeRuntimeContext &context
 ) const {
 	return context.mode != nullptr && ExpectedCheckpoint(backend, context) < 0;
+}
+
+bool GameModeRuntime::PollFinish(
+	GameModeEntityBackend &backend,
+	const GameModeRuntimeContext &context,
+	GameModeFinishEvent *event
+) {
+	if (event != nullptr) {
+		*event = GameModeFinishEvent{};
+	}
+	const vangers::script::GameModeDefinition *mode = context.mode;
+	if (mode == nullptr || mode->checkpoints.empty() || !context.network_active ||
+		context.world < 0 || !context.has_local_player) {
+		return false;
+	}
+	WorldEnter(context);
+	const int expected = ExpectedCheckpoint(backend, context);
+	if (expected >= 0) {
+		finish_armed_ = true;
+		finish_reported_ = false;
+		return false;
+	}
+	if (!finish_armed_ || finish_reported_) {
+		return false;
+	}
+	finish_reported_ = true;
+	if (event != nullptr) {
+		event->finished = true;
+		event->passed_checkpoints = static_cast<int>(mode->checkpoints.size());
+		event->checkpoint_count = event->passed_checkpoints;
+		event->message = mode->presentation.finish.message;
+		event->action = mode->presentation.finish.action;
+	}
+	return true;
 }
 
 int GameModeRuntime::PassedCheckpointCount(

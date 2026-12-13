@@ -118,6 +118,19 @@ int main() {
 		snake->presentation.start_message == "This is snake game. Grab checkpoints as zig-zag",
 		"snake start message"
 	);
+	Check(
+		snake->presentation.pass_effect.sound == "success",
+		"snake pass effect sound"
+	);
+	Check(snake->presentation.pass_effect.light_radius == 40, "snake pass light radius");
+	Check(
+		snake->presentation.pass_effect.light_intensity == 32,
+		"snake pass light intensity"
+	);
+	Check(snake->presentation.pass_effect.deform_count == 5, "snake pass deform count");
+	Check(snake->presentation.pass_effect.deform_radius == 40, "snake pass deform radius");
+	Check(snake->presentation.finish.message == "Snake complete", "snake finish message");
+	Check(snake->presentation.finish.action == "network_end", "snake finish action");
 	Check(snake->spawn_radius == 400, "snake spawn radius");
 	Check(snake->checkpoints.size() == 9, "snake checkpoint count");
 	Check(snake->fields.size() == 5, "snake field count");
@@ -278,6 +291,27 @@ int main() {
 	Check(
 		renamed_message.schema_hash != snake->schema_hash,
 		"presentation changes are part of the schema hash"
+	);
+	GameModeDefinition bad_effect_sound = *snake;
+	bad_effect_sound.presentation.pass_effect.sound = "bass";
+	error.clear();
+	Check(!ValidateGameMode(bad_effect_sound, &error), "unknown pass effect sound rejected");
+	GameModeDefinition bad_effect_radius = *snake;
+	bad_effect_radius.presentation.pass_effect.light_radius = -1;
+	error.clear();
+	Check(!ValidateGameMode(bad_effect_radius, &error), "negative pass light radius rejected");
+	GameModeDefinition bad_finish_action = *snake;
+	bad_finish_action.presentation.finish.action = "explode";
+	error.clear();
+	Check(!ValidateGameMode(bad_finish_action, &error), "unknown finish action rejected");
+	GameModeDefinition quiet_finish = *snake;
+	quiet_finish.presentation.pass_effect.sound = "none";
+	quiet_finish.presentation.pass_effect.deform_count = 0;
+	quiet_finish.presentation.finish.action = "stay";
+	quiet_finish.schema_hash = ComputeGameModeSchemaHash(quiet_finish);
+	Check(
+		quiet_finish.schema_hash != snake->schema_hash,
+		"effect and finish changes are part of the schema hash"
 	);
 	GameModeDefinition bad_model = *snake;
 	bad_model.presentation.checkpoint_model = "bad model";

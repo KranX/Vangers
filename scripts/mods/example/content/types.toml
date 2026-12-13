@@ -109,6 +109,17 @@ label_prefix = ""
 checkpoint_scale_percent = 250
 start_message = "This is snake game. Grab checkpoints as zig-zag"
 
+[game_modes.presentation.pass_effect]
+sound = "success"
+light_radius = 40
+light_intensity = 32
+deform_count = 5
+deform_radius = 40
+
+[game_modes.presentation.finish]
+message = "Snake complete"
+action = "network_end"
+
 [[game_modes.authority_rules]]
 role = "checkpoint"
 create = "host"
