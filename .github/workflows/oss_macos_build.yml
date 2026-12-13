@@ -28,7 +28,7 @@ env:
 jobs:
   build:
     if: ${{ github.repository == 'KranX/Vangers' }}
-    runs-on: macos-15-intel
+    runs-on: macos-15
 
     steps:
       - name: Checkout
@@ -57,6 +57,7 @@ jobs:
             pkgconf \
             sdl3 \
             sdl3_net
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
 
       - name: Install latest CMake 4
         run: |
@@ -85,7 +86,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: external/clunk/build
-          key: oss-macos-clunk-${{ runner.os }}-${{ steps.clunk-source.outputs.sha }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}
+          key: oss-macos-clunk-${{ runner.os }}-${{ runner.arch }}-${{ steps.clunk-source.outputs.sha }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}
 
       - name: Build Clunk
         if: steps.cache-clunk.outputs.cache-hit != 'true'
@@ -94,6 +95,7 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}"
           cmake --build external/clunk/build --parallel
 
@@ -121,6 +123,7 @@ jobs:
           cmake -S . -B build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}"
 
       - name: Build Vangers
@@ -129,10 +132,12 @@ jobs:
       - name: Test Vangers
         run: ctest --test-dir build --output-on-failure
 
-      - name: Show built binaries
+      - name: Verify arm64 binaries
         run: |
-          file build/src/vangers
-          file build/surmap/surmap
+          for binary in build/src/vangers build/surmap/surmap; do
+            file "$binary"
+            test "$(lipo -archs "$binary")" = arm64
+          done
           otool -L build/src/vangers
 
       - name: Prepare runtime artifact
@@ -176,9 +181,12 @@ jobs:
             codesign --remove-signature "$dylib" 2>/dev/null || true
             install_name_tool -id "@executable_path/../Libs/$dylib_name" "$dylib" || true
             fix_install_names "$dylib"
+            codesign --force --sign - "$dylib"
           done
 
-          codesign --force --deep --sign - "$APP"
+          codesign --force --sign - "$APP/Contents/MacOS/Vangers"
+          codesign --force --sign - "$APP"
+          codesign --verify --deep "$APP"
 
           cp build/surmap/surmap artifacts/bin/
           chmod +x artifacts/bin/surmap
@@ -188,5 +196,5 @@ jobs:
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Vangers-OSS-macos-x86_64
+          name: Vangers-OSS-macos-arm64
           path: artifacts
