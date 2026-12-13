@@ -341,6 +341,44 @@ goods units; ammo and similar stacks carry their batch size in `param2`.
 `set_stage` reuses `count` for the stage and `set_energy`/`set_oxygen` for the
 absolute resource value.
 
+## Scripted game modes (`vangers.mode`)
+
+A content mode with `kind = "scripted"` and `win_condition = "scripted"` does
+not use a C++ driver. Its rules are a Lua module registered by name:
+
+```lua
+vangers.mode.register("example:hot_zone", {
+	on_start = function(ctx) end,
+	on_host_start = function(ctx) end,
+	on_tick = function(ctx) end,
+	on_finish = function(ctx) end,
+})
+```
+
+`on_start` runs once when the mode becomes active on this client.
+`on_host_start` runs when the client is (or becomes) the host, including after
+host migration. `on_tick` runs after replicated entity events and before
+`pre_tick`. `on_finish` runs once after `vangers.mode.finish(reason)`.
+
+The context table contains `active`, `host`, `name`, `kind`, `world`,
+`world_name`, `station`, `tick`, `now_ms`, `role_field`, `finished`, `reason`
+and `config` (the typed game-config values from the mode schema).
+
+Rules mutate durable state only through replicated entities:
+
+- `vangers.net.entities(filter)`, `vangers.net.get(id)`, `create`, `update`,
+  `delete` keep their existing bounded-queue semantics;
+- `vangers.mode.finish(reason)` queues the local finish presentation and calls
+  `on_finish`;
+- `vangers.mode.set_compass(x, y, world)` feeds the legacy compass;
+- `vangers.mode.set_spawn(x, y)` feeds the spawn override;
+- `vangers.mode.config(name)` reads one typed mode field (`nil` if absent);
+- `vangers.mode.context()` returns the current context table.
+
+The relay still does not run the rules. Host migration is state-driven: keep
+every durable value in replicated entities (zone, score, timer, result), not in
+Lua locals. A new host reads the entity store and resumes from it.
+
 ## State hash and replay
 
 `vangers.game.state_hash()` returns a stable 16-character hex hash of the live

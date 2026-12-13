@@ -2525,6 +2525,7 @@ void LiveScriptSession::Shutdown() {
 	if (tabutask_ != nullptr) {
 		tabutask_.reset();
 	}
+	ClearGameModeHandlers();
 	if (engine_.IsInitialized()) {
 		engine_.Shutdown();
 	}
@@ -2540,6 +2541,10 @@ void LiveScriptSession::Shutdown() {
 	command_sink_ = nullptr;
 	effect_sink_ = nullptr;
 	audio_sink_ = nullptr;
+	mode_sink_ = nullptr;
+	game_mode_context_ = LiveGameModeContext{};
+	mode_failures_ = 0;
+	last_mode_error_.clear();
 	scripted_runtime_.reset();
 	scripted_effects_.reset();
 	scripted_sensors_.reset();
@@ -2729,6 +2734,9 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		}
 	}
 	input_events_.clear();
+	if (!DispatchGameModeHooks(error)) {
+		return false;
+	}
 	if (!hooks_->OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
@@ -2795,6 +2803,7 @@ bool LiveScriptSession::Reload(std::string *error) {
 	network_creates_.clear();
 	network_updates_.clear();
 	network_deletes_.clear();
+	ClearGameModeHandlers();
 	return host_->ReloadAll(error);
 }
 
@@ -3846,6 +3855,20 @@ bool IsSafeLuaIdentifier(const std::string &name) {
 	return true;
 }
 
+void PushLiveFieldValue(lua_State *L, const LiveNetworkField &field) {
+	switch (field.type) {
+	case LiveNetworkFieldType::Int:
+		lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
+		break;
+	case LiveNetworkFieldType::Bool:
+		lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
+		break;
+	case LiveNetworkFieldType::Text:
+		lua_pushlstring(L, field.text_value.data(), field.text_value.size());
+		break;
+	}
+}
+
 void PushNetworkEntityTable(lua_State *L, const LiveNetworkEntity &entity) {
 	lua_newtable(L);
 	lua_pushinteger(L, static_cast<lua_Integer>(entity.id));
@@ -4317,6 +4340,332 @@ int LuaNetDelete(lua_State *L) {
 	return 1;
 }
 
+int LiveScriptSession::LuaModeRegister(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	const char *name = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+	const std::string mode_name(name);
+	if (mode_name.empty() || mode_name.size() > 96) {
+		return luaL_error(L, "mode name must be 1..96 bytes");
+	}
+	lua_pushvalue(L, 2);
+	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	const auto existing = session->game_mode_handlers_.find(mode_name);
+	if (existing != session->game_mode_handlers_.end()) {
+		luaL_unref(L, LUA_REGISTRYINDEX, existing->second);
+		session->game_mode_handlers_[mode_name] = reference;
+	} else {
+		session->game_mode_handlers_.emplace(mode_name, reference);
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
+	lua_newtable(L);
+	lua_pushboolean(L, game_mode_context_.active ? 1 : 0);
+	lua_setfield(L, -2, "active");
+	lua_pushboolean(L, game_mode_context_.host ? 1 : 0);
+	lua_setfield(L, -2, "host");
+	lua_pushlstring(L, game_mode_context_.name.data(), game_mode_context_.name.size());
+	lua_setfield(L, -2, "name");
+	lua_pushlstring(L, game_mode_context_.kind.data(), game_mode_context_.kind.size());
+	lua_setfield(L, -2, "kind");
+	lua_pushinteger(L, game_mode_context_.world);
+	lua_setfield(L, -2, "world");
+	lua_pushlstring(
+		L, game_mode_context_.world_name.data(), game_mode_context_.world_name.size()
+	);
+	lua_setfield(L, -2, "world_name");
+	lua_pushinteger(L, game_mode_context_.station);
+	lua_setfield(L, -2, "station");
+	lua_pushinteger(L, static_cast<lua_Integer>(game_mode_context_.tick));
+	lua_setfield(L, -2, "tick");
+	lua_pushinteger(L, static_cast<lua_Integer>(game_mode_context_.now_ms));
+	lua_setfield(L, -2, "now_ms");
+	lua_pushlstring(
+		L, game_mode_context_.role_field.data(), game_mode_context_.role_field.size()
+	);
+	lua_setfield(L, -2, "role_field");
+	lua_pushboolean(L, finished ? 1 : 0);
+	lua_setfield(L, -2, "finished");
+	lua_pushlstring(
+		L, game_mode_finish_reason_.data(), game_mode_finish_reason_.size()
+	);
+	lua_setfield(L, -2, "reason");
+	lua_newtable(L);
+	for (const LiveNetworkField &field : game_mode_context_.fields) {
+		PushLiveFieldValue(L, field);
+		lua_setfield(L, -2, field.name.c_str());
+	}
+	lua_setfield(L, -2, "config");
+}
+
+int LiveScriptSession::LuaModeContext(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	session->PushGameModeContext(L, session->game_mode_finished_);
+	return 1;
+}
+
+int LiveScriptSession::LuaModeConfig(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	if (lua_isnoneornil(L, 1)) {
+		lua_newtable(L);
+		for (const LiveNetworkField &field : session->game_mode_context_.fields) {
+			PushLiveFieldValue(L, field);
+			lua_setfield(L, -2, field.name.c_str());
+		}
+		return 1;
+	}
+	const char *name = luaL_checkstring(L, 1);
+	for (const LiveNetworkField &field : session->game_mode_context_.fields) {
+		if (field.name == name) {
+			PushLiveFieldValue(L, field);
+			return 1;
+		}
+	}
+	lua_pushnil(L);
+	return 1;
+}
+
+int LiveScriptSession::LuaModeFinish(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	if (!session->game_mode_context_.active ||
+		session->game_mode_context_.kind != "scripted") {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "no active scripted game mode");
+		return 2;
+	}
+	if (session->game_mode_finished_ || session->game_mode_finish_requested_) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "game mode is already finished");
+		return 2;
+	}
+	std::string reason;
+	if (!lua_isnoneornil(L, 1)) {
+		const char *text = luaL_checkstring(L, 1);
+		reason = text != nullptr ? text : "";
+	}
+	if (reason.size() > 96) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "finish reason is too long");
+		return 2;
+	}
+	session->game_mode_finish_requested_ = true;
+	session->game_mode_finish_reason_ = reason;
+	if (session->mode_sink_ != nullptr) {
+		session->mode_sink_->Finish(reason);
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LiveScriptSession::LuaModeSetCompass(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	if (!session->game_mode_context_.active ||
+		session->game_mode_context_.kind != "scripted") {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "no active scripted game mode");
+		return 2;
+	}
+	const lua_Integer x = luaL_checkinteger(L, 1);
+	const lua_Integer y = luaL_checkinteger(L, 2);
+	lua_Integer world = session->game_mode_context_.world;
+	if (!lua_isnoneornil(L, 3)) {
+		world = luaL_checkinteger(L, 3);
+	}
+	constexpr lua_Integer kMinCoordinate = std::numeric_limits<std::int32_t>::min();
+	constexpr lua_Integer kMaxCoordinate = std::numeric_limits<std::int32_t>::max();
+	if (x < kMinCoordinate || x > kMaxCoordinate || y < kMinCoordinate ||
+		y > kMaxCoordinate || world < -1 || world > 65535) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "compass target is out of range");
+		return 2;
+	}
+	if (session->mode_sink_ != nullptr) {
+		session->mode_sink_->SetCompass(
+			static_cast<int>(x), static_cast<int>(y), static_cast<int>(world)
+		);
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LiveScriptSession::LuaModeSetSpawn(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	if (!session->game_mode_context_.active ||
+		session->game_mode_context_.kind != "scripted") {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "no active scripted game mode");
+		return 2;
+	}
+	const lua_Integer x = luaL_checkinteger(L, 1);
+	const lua_Integer y = luaL_checkinteger(L, 2);
+	constexpr lua_Integer kMinCoordinate = std::numeric_limits<std::int32_t>::min();
+	constexpr lua_Integer kMaxCoordinate = std::numeric_limits<std::int32_t>::max();
+	if (x < kMinCoordinate || x > kMaxCoordinate || y < kMinCoordinate ||
+		y > kMaxCoordinate) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "spawn point is out of range");
+		return 2;
+	}
+	if (session->mode_sink_ != nullptr) {
+		session->mode_sink_->SetSpawn(static_cast<int>(x), static_cast<int>(y));
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LiveScriptSession::LuaModeDispatch(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return 0;
+	}
+	const char *hook = luaL_checkstring(L, 1);
+	const bool finished = lua_toboolean(L, 2) != 0;
+	const auto handler = session->game_mode_handlers_.find(session->active_game_mode_name_);
+	if (handler == session->game_mode_handlers_.end()) {
+		return 0;
+	}
+	lua_rawgeti(L, LUA_REGISTRYINDEX, handler->second);
+	lua_getfield(L, -1, hook);
+	if (!lua_isfunction(L, -1)) {
+		lua_pop(L, 2);
+		return 0;
+	}
+	session->PushGameModeContext(L, finished);
+	lua_call(L, 1, 0);
+	lua_pop(L, 1);
+	return 0;
+}
+
+void LiveScriptSession::RecordModeError(std::string message) {
+	++mode_failures_;
+	last_mode_error_ = std::move(message);
+}
+
+bool LiveScriptSession::CallGameModeHook(
+	std::string_view hook,
+	bool finished,
+	std::string *error
+) {
+	if (game_mode_handlers_.find(active_game_mode_name_) == game_mode_handlers_.end()) {
+		return true;
+	}
+	std::vector<DecisionValue> arguments;
+	arguments.push_back(DecisionValue::String(std::string(hook)));
+	arguments.push_back(DecisionValue::Boolean(finished));
+	return engine_.CallDecision("vangers.mode.__dispatch", arguments, nullptr, error);
+}
+
+bool LiveScriptSession::DispatchGameModeHooks(std::string *error) {
+	(void)error;
+	if (game_mode_context_.active && game_mode_context_.kind != "scripted") {
+		// Built-in C++ drivers keep their own runtime; Lua mode hooks are only
+		// for the scripted kind.
+		active_game_mode_name_.clear();
+		game_mode_started_ = false;
+		game_mode_host_ = false;
+		game_mode_finished_ = false;
+		game_mode_finish_requested_ = false;
+		game_mode_finish_reason_.clear();
+		return true;
+	}
+	if (!game_mode_context_.active) {
+		active_game_mode_name_.clear();
+		game_mode_started_ = false;
+		game_mode_host_ = false;
+		game_mode_finished_ = false;
+		game_mode_finish_requested_ = false;
+		game_mode_finish_reason_.clear();
+		return true;
+	}
+	if (game_mode_context_.name != active_game_mode_name_) {
+		active_game_mode_name_ = game_mode_context_.name;
+		game_mode_started_ = false;
+		game_mode_host_ = false;
+		game_mode_finished_ = false;
+		game_mode_finish_requested_ = false;
+		game_mode_finish_reason_.clear();
+	}
+	if (game_mode_handlers_.find(active_game_mode_name_) == game_mode_handlers_.end()) {
+		if (!game_mode_started_) {
+			game_mode_started_ = true;
+			RecordModeError(
+				"scripted mode has no Lua handler: " + active_game_mode_name_
+			);
+		}
+		return true;
+	}
+
+	auto invoke = [&](const char *hook, bool finished) {
+		std::string hook_error;
+		if (!CallGameModeHook(hook, finished, &hook_error)) {
+			RecordModeError(std::string(hook) + ": " + hook_error);
+		}
+	};
+	if (!game_mode_started_) {
+		game_mode_started_ = true;
+		invoke("on_start", false);
+	}
+	if (game_mode_context_.host && !game_mode_host_) {
+		game_mode_host_ = true;
+		invoke("on_host_start", false);
+	} else if (!game_mode_context_.host) {
+		game_mode_host_ = false;
+	}
+	if (!game_mode_finished_ && game_mode_finish_requested_) {
+		game_mode_finished_ = true;
+		invoke("on_finish", true);
+	}
+	if (!game_mode_finished_) {
+		invoke("on_tick", false);
+	}
+	if (!game_mode_finished_ && game_mode_finish_requested_) {
+		game_mode_finished_ = true;
+		invoke("on_finish", true);
+	}
+	return true;
+}
+
+void LiveScriptSession::ClearGameModeHandlers() {
+	lua_State *L = engine_.LuaState();
+	if (L != nullptr) {
+		for (const auto &entry : game_mode_handlers_) {
+			luaL_unref(L, LUA_REGISTRYINDEX, entry.second);
+		}
+	}
+	game_mode_handlers_.clear();
+	active_game_mode_name_.clear();
+	game_mode_started_ = false;
+	game_mode_host_ = false;
+	game_mode_finished_ = false;
+	game_mode_finish_requested_ = false;
+	game_mode_finish_reason_.clear();
+}
+
+void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
+	game_mode_context_ = std::move(context);
+}
+
 bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_State *L = engine_.LuaState();
 	if (L == nullptr) {
@@ -4551,6 +4900,30 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushcclosure(L, LuaTabutaskActive, 1);
 	lua_setfield(L, -2, "active");
 	lua_setfield(L, -2, "tabutask");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeRegister, 1);
+	lua_setfield(L, -2, "register");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeContext, 1);
+	lua_setfield(L, -2, "context");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeConfig, 1);
+	lua_setfield(L, -2, "config");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeFinish, 1);
+	lua_setfield(L, -2, "finish");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeSetCompass, 1);
+	lua_setfield(L, -2, "set_compass");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeSetSpawn, 1);
+	lua_setfield(L, -2, "set_spawn");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeDispatch, 1);
+	lua_setfield(L, -2, "__dispatch");
+	lua_setfield(L, -2, "mode");
 
 	lua_pop(L, 1); // vangers
 	return true;

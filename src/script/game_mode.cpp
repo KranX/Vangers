@@ -441,13 +441,15 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (mode.kind != "checkpoint_race" && mode.kind != "timed_race") {
+	if (mode.kind != "checkpoint_race" && mode.kind != "timed_race" &&
+		mode.kind != "scripted") {
 		if (error != nullptr) {
 			*error = "unsupported game mode kind: " + mode.kind;
 		}
 		return false;
 	}
 	const bool timed_race = mode.kind == "timed_race";
+	const bool scripted = mode.kind == "scripted";
 	if (!IsSafeIdentifier(mode.checkpoint_role) ||
 		!IsSafeIdentifier(mode.progress_role) ||
 		!IsSafeIdentifier(mode.progress_field) ||
@@ -517,6 +519,19 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		if (mode.checkpoint_type.empty()) {
 			if (error != nullptr) {
 				*error = "timed_race needs a progress entity type";
+			}
+			return false;
+		}
+	} else if (scripted) {
+		if (mode.win_condition != "scripted") {
+			if (error != nullptr) {
+				*error = "scripted win condition must be scripted";
+			}
+			return false;
+		}
+		if (mode.time_limit_seconds != 0 || !mode.timer_type.empty()) {
+			if (error != nullptr) {
+				*error = "timer fields are only valid for timed_race";
 			}
 			return false;
 		}
@@ -698,6 +713,12 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
+	}
+	if (scripted) {
+		// A scripted mode owns its rules and may ship no checkpoints at all.
+		// Its host-side Lua module is validated when it registers and when the
+		// relay validates the entities it creates.
+		return true;
 	}
 	if (mode.stages.empty()) {
 		if (!mode.start_stage.empty() || !mode.stage_transitions.empty()) {

@@ -490,3 +490,189 @@ to = -1
 from = "stage_1"
 to = "stage_2"
 on = "route_complete"
+
+[[objects]]
+name = "example:hot_zone_zone"
+version = 1
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+required = false
+opaque = true
+
+[[objects.state]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[objects.state]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[objects.state]]
+name = "model"
+type = "text"
+max_length = 64
+opaque = true
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+[[objects]]
+name = "example:hot_zone_score"
+version = 1
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+required = false
+opaque = true
+
+[[objects.state]]
+name = "station"
+type = "int"
+min = 0
+max = 255
+
+[[objects.state]]
+name = "hold_ms"
+type = "int"
+min = 0
+max = 86400000
+
+[[objects.state]]
+name = "target_ms"
+type = "int"
+min = 0
+max = 86400000
+
+[[objects]]
+name = "example:hot_zone_result"
+version = 1
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+required = false
+opaque = true
+
+[[objects.state]]
+name = "finished"
+type = "int"
+min = 0
+max = 1
+
+[[objects.state]]
+name = "winner"
+type = "int"
+min = 0
+max = 255
+
+[[game_modes]]
+name = "example:hot_zone"
+title = "Hot Zone"
+version = 1
+kind = "scripted"
+win_condition = "scripted"
+role_field = "role"
+authority = "self"
+
+[game_modes.compat]
+legacy_base = "passembloss"
+
+[game_modes.presentation]
+start_message = "Hot Zone: hold the center to score"
+
+[game_modes.presentation.finish]
+message = "Hot Zone secured"
+action = "network_end"
+
+[[game_modes.authority_rules]]
+role = "zone"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.authority_rules]]
+role = "score"
+create = "self"
+update = "self"
+delete = "self"
+
+[[game_modes.authority_rules]]
+role = "result"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.fields]]
+name = "target_ms"
+type = "int"
+default = 30000
+
+[[game_modes.fields]]
+name = "zone_x"
+type = "int"
+default = 0
+
+[[game_modes.fields]]
+name = "zone_y"
+type = "int"
+default = 0
+
+[[game_modes.fields]]
+name = "zone_radius"
+type = "int"
+default = 200

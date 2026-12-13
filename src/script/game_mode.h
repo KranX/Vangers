@@ -137,8 +137,10 @@ struct GameModeDefinition {
 	// Explicit legacy adapter. Empty means the mode does not reuse a legacy
 	// flow. The `base` content key remains a compatibility alias.
 	GameModeCompatibility compatibility;
-	// Declarative driver kind. The C++ runtime currently ships
-	// "checkpoint_race"; content may omit it for that default.
+	// Declarative driver kind. The C++ runtime ships "checkpoint_race" and
+	// "timed_race"; content may omit it for the checkpoint default. "scripted"
+	// hands the rules to the host-side Lua mode registered with
+	// vangers.mode.register; C++ keeps only the replicated primitives.
 	std::string kind = "checkpoint_race";
 	// Role values stored in the replicated entity state.
 	std::string checkpoint_role = "checkpoint";
@@ -152,8 +154,9 @@ struct GameModeDefinition {
 	GameModeAuthority authority = GameModeAuthority::Self;
 	// Per-role create/update/delete policy. Unknown roles use the default.
 	std::vector<GameModeAuthorityRule> authority_rules;
-	// Declarative win condition. The shipped driver supports "chain_complete":
-	// the race ends when progress_field becomes -1.
+	// Declarative win condition. The C++ drivers support "chain_complete" and
+	// "time_expired"; "scripted" means the host-side Lua mode decides when to
+	// call vangers.mode.finish.
 	std::string win_condition = "chain_complete";
 	// Distance in world units at which a checkpoint counts as passed.
 	int pass_radius = 48;

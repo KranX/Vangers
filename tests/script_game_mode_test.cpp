@@ -46,8 +46,8 @@ int main() {
 		"load game modes",
 		error
 	);
-	Check(data.GameModes().Count() == 3, "three game modes registered");
-	if (data.GameModes().Count() != 3) {
+	Check(data.GameModes().Count() == 4, "four game modes registered");
+	if (data.GameModes().Count() != 4) {
 		for (const std::string &warning : warnings) {
 			std::cerr << "WARN: " << warning << '\n';
 		}
@@ -167,6 +167,43 @@ int main() {
 		Check(campaign->schema_hash != 0, "campaign schema hash");
 	}
 
+	const GameModeDefinition *hot_zone = data.FindGameMode("example:hot_zone");
+	Check(hot_zone != nullptr, "hot zone mode exists");
+	if (hot_zone != nullptr) {
+		Check(hot_zone->kind == "scripted", "hot zone rule kind");
+		Check(hot_zone->win_condition == "scripted", "hot zone win condition");
+		Check(hot_zone->checkpoints.empty(), "hot zone has no checkpoints");
+		Check(hot_zone->stages.empty(), "hot zone has no stages");
+		Check(hot_zone->checkpoint_type.empty(), "hot zone has no checkpoint type");
+		Check(hot_zone->authority_rules.size() == 3, "hot zone authority rule count");
+		Check(hot_zone->fields.size() == 4, "hot zone field count");
+		Check(hot_zone->schema_hash != 0, "hot zone schema hash");
+		const auto zone_rule = std::find_if(
+			hot_zone->authority_rules.begin(),
+			hot_zone->authority_rules.end(),
+			[](const GameModeAuthorityRule &rule) { return rule.role == "zone"; }
+		);
+		Check(
+			zone_rule != hot_zone->authority_rules.end() &&
+				zone_rule->create == GameModeAuthority::Host &&
+				zone_rule->update == GameModeAuthority::Host &&
+				zone_rule->remove == GameModeAuthority::Host,
+			"hot zone zone authority"
+		);
+		const auto score_rule = std::find_if(
+			hot_zone->authority_rules.begin(),
+			hot_zone->authority_rules.end(),
+			[](const GameModeAuthorityRule &rule) { return rule.role == "score"; }
+		);
+		Check(
+			score_rule != hot_zone->authority_rules.end() &&
+				score_rule->create == GameModeAuthority::Self &&
+				score_rule->update == GameModeAuthority::Self &&
+				score_rule->remove == GameModeAuthority::Self,
+			"hot zone score authority"
+		);
+	}
+
 	const TypeRecord *timer_type_record =
 		data.Types().Find(TypeCategory::Object, "example:race_timer");
 	Check(timer_type_record != nullptr, "timer type exists");
@@ -177,6 +214,28 @@ int main() {
 	Check(
 		timer_type_record != nullptr && timer_type_record->state_schema.size() == 5,
 		"timer state schema size"
+	);
+
+	const TypeRecord *zone_type =
+		data.Types().Find(TypeCategory::Object, "example:hot_zone_zone");
+	Check(zone_type != nullptr, "hot zone zone type exists");
+	Check(
+		zone_type != nullptr && zone_type->state_schema.size() == 7,
+		"hot zone zone state schema size"
+	);
+	const TypeRecord *score_type =
+		data.Types().Find(TypeCategory::Object, "example:hot_zone_score");
+	Check(score_type != nullptr, "hot zone score type exists");
+	Check(
+		score_type != nullptr && score_type->state_schema.size() == 6,
+		"hot zone score state schema size"
+	);
+	const TypeRecord *result_type =
+		data.Types().Find(TypeCategory::Object, "example:hot_zone_result");
+	Check(result_type != nullptr, "hot zone result type exists");
+	Check(
+		result_type != nullptr && result_type->state_schema.size() == 5,
+		"hot zone result state schema size"
 	);
 
 	const TypeRecord *checkpoint_type =

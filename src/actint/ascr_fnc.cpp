@@ -6459,9 +6459,12 @@ void aciShowFrags(void) {
 			XBuf.init();
 			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
 			const int mode_checkpoints = NetworkGameModeCheckpointCount();
-			const int checkpoint_total = mode_checkpoints > 0
-											 ? mode_checkpoints
-											 : my_server_data.Passembloss.CheckpointsNumber;
+			const int checkpoint_total =
+				mode_checkpoints > 0
+					? mode_checkpoints
+					: (NetworkGameModeActive()
+						   ? 0
+						   : my_server_data.Passembloss.CheckpointsNumber);
 			int checkpoint_done = p->body.PassemblossStat.CheckpointLighting;
 			const int relayed_done = NetworkGameModeCheckpointProgress(p->client_ID);
 			if (relayed_done > checkpoint_done) {

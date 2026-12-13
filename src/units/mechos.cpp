@@ -212,7 +212,7 @@ static inline int threall_lava_damage_tick(void) {
 static int mod_compass_world = -1;
 
 static bool mod_mode_compass_point(Vector *target) {
-	if (!NetworkON || !NetworkGameModeActive() || NetworkGameModeCheckpointCount() <= 0) {
+	if (!NetworkON || !NetworkGameModeActive()) {
 		return false;
 	}
 	int x = 0;
@@ -1345,8 +1345,7 @@ void VangerUnit::Destroy(void) {
 						ChangeWorldConstraction = my_server_data.Van_War.Nascency;
 					break;
 				case PASSEMBLOSS:
-					if (NetworkON && NetworkGameModeActive() &&
-						NetworkGameModeCheckpointCount() > 0)
+					if (NetworkON && NetworkGameModeActive())
 						ChangeWorldConstraction = CurrentWorld;
 					else if (UsedCheckNum == 0)
 						ChangeWorldConstraction = GloryPlaceData[0].World;
@@ -3007,8 +3006,7 @@ void ActionDispatcher::Quant(void) {
 				case PASSEMBLOSS: {
 					strcpy(aciCurRaceType, "PMB");
 					Vector mod_target;
-					const bool mod_race = NetworkON && NetworkGameModeActive() &&
-										  NetworkGameModeCheckpointCount() > 0;
+					const bool mod_race = NetworkON && NetworkGameModeActive();
 					const bool has_mod_target =
 						mod_race && mod_mode_compass_point(&mod_target);
 					const bool checkpoint_valid =
@@ -4857,8 +4855,9 @@ void VangerUnit::Quant(void) {
 	if (NetworkON && (Status & SOBJ_ACTIVE)) {
 		// Content modes finish the race directly from the relay chain; do not
 		// route the player through the legacy post-checkpoint passage.
-		if (my_server_data.GameType == PASSEMBLOSS && NetworkGameModeCheckpointCount() == 0 &&
-			UsedCheckNum >= GloryPlaceNum && ExternalMode == EXTERNAL_MODE_NORMAL) {
+		if (!NetworkGameModeActive() && my_server_data.GameType == PASSEMBLOSS &&
+			NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum &&
+			ExternalMode == EXTERNAL_MODE_NORMAL) {
 			ExternalLock = 1;
 			ExternalObject = NULL;
 
@@ -6473,7 +6472,8 @@ void VangerUnit::SensorQuant(void) {
 			ExternalLock = 0;
 			Go2Universe();
 
-			if (NetworkON && my_server_data.GameType == PASSEMBLOSS &&
+			if (NetworkON && !NetworkGameModeActive() &&
+				my_server_data.GameType == PASSEMBLOSS &&
 				NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum) {
 				GameOverID = GAME_OVER_NETWORK;
 				Status |= SOBJ_DISCONNECT;
@@ -9789,7 +9789,7 @@ void CreatePhantomTarget(void) {
 	Vector target;
 	int target_found = 0;
 
-	if (NetworkON && NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) {
+	if (NetworkON && NetworkGameModeActive()) {
 		if (!mod_mode_compass_point(&target)) {
 			return;
 		}
@@ -9927,7 +9927,7 @@ void CompasObject::Quant(void) {
 		R_curr.x = (CurrentTarget->Data).vT.x;
 		R_curr.y = (CurrentTarget->Data).vT.y;
 		R_curr.z = (CurrentTarget->Data).vT.z;
-		if (NetworkON && NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) {
+		if (NetworkON && NetworkGameModeActive()) {
 			// Mod checkpoints can live in another stage world; the compass
 			// routes through a passage until the player arrives.
 			if (mod_compass_world == CurrentWorld)
@@ -15937,8 +15937,9 @@ void NetCheckRemovePlayer(PlayerData *p) {
 			};
 			break;
 		case PASSEMBLOSS:
-			if (p->body.PassemblossStat.CheckpointLighting >=
-				my_server_data.Passembloss.CheckpointsNumber) {
+			if (!NetworkGameModeActive() &&
+				p->body.PassemblossStat.CheckpointLighting >=
+					my_server_data.Passembloss.CheckpointsNumber) {
 				RaceTxtBuff < p->name;
 				if (lang() == RUSSIAN)
 					RaceTxtBuff < rPlayerWinnerSecondMessage;

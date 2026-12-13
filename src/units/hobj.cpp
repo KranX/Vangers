@@ -1285,7 +1285,7 @@ void GameObjectDispatcher::Quant(void) {
 	int order_index = 0;
 	int order_count = 0;
 	int target = -1;
-	if (NetworkON && NetworkGameModeCheckpointCount() > 0)
+	if (NetworkON && NetworkGameModeActive())
 	{
 		target = NetworkGameModeCompassTarget(
 			&target_x,
@@ -1348,7 +1348,7 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && NetworkGameModeCheckpointCount() > 0)
+	if (NetworkON && NetworkGameModeActive())
 	{
 		// The relayed progress entity is the source of truth for the passed
 		// count. Content modes no longer write into the legacy GloryPlaceData
@@ -1378,8 +1378,8 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && !(NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) &&
-		GloryPlaceData != nullptr && UsedCheckNum < GloryPlaceNum)
+	if (NetworkON && !NetworkGameModeActive() && GloryPlaceData != nullptr &&
+		UsedCheckNum < GloryPlaceNum)
 		GloryPlaceData[UsedCheckNum].Quant();
 
 	StaticQuant();
@@ -4190,8 +4190,12 @@ void NetworkWorldOpen(void) {
 			// Content modes author the exact checkpoint count; sizing the
 			// legacy compass/ranking array from it keeps both systems in sync.
 			const int mode_checkpoints = NetworkGameModeCheckpointCount();
-			GloryPlaceNum = mode_checkpoints > 0 ? mode_checkpoints
-												 : my_server_data.Passembloss.CheckpointsNumber;
+			GloryPlaceNum =
+				mode_checkpoints > 0
+					? mode_checkpoints
+					: (NetworkGameModeActive()
+						   ? 0
+						   : my_server_data.Passembloss.CheckpointsNumber);
 			GloryPlaceData = new GloryPlace[GloryPlaceNum];
 			for (i = 0; i < GloryPlaceNum; i++)
 				GloryPlaceData[i].Init(i);

@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+struct lua_State;
+
 namespace vangers::script {
 
 class LuaGameplayHooks;
@@ -217,6 +219,36 @@ class LivePhysicalSink {
 	}
 };
 
+// Durable state of the active mod mode. The host-side Lua mode sees this in
+// every hook; clients get the same shape. `fields` are the typed game-config
+// values from the mode schema, so rules can stay data-driven.
+struct LiveGameModeContext {
+	bool active = false;
+	bool host = false;
+	std::string name;
+	std::string kind;
+	int world = 0;
+	std::string world_name;
+	int station = 0;
+	std::uint64_t tick = 0;
+	std::uint64_t now_ms = 0;
+	std::string role_field = "role";
+	std::vector<LiveNetworkField> fields;
+};
+
+// Presentation intents from a scripted Lua mode. They are local sinks: the
+// network layer stores them for the legacy world/compass/HUD code and never
+// relays them as gameplay state. Durable mode state still lives in replicated
+// entities.
+class LiveModeSink {
+  public:
+	virtual ~LiveModeSink() = default;
+
+	virtual void Finish(const std::string &reason) = 0;
+	virtual void SetCompass(int x, int y, int world) = 0;
+	virtual void SetSpawn(int x, int y) = 0;
+};
+
 // Bridge from a running game's uvsVanger list into the scripting layer. It
 // owns the Lua VM, publishes vangers.game snapshots and emits the normal
 // entity/world tick events. Scripts may queue a bounded set of commands through
@@ -270,6 +302,26 @@ class LiveScriptSession {
 	}
 	LiveNetworkSink *NetworkSink() const noexcept {
 		return network_sink_;
+	}
+	// Active mod-mode context, refreshed by the network layer before Tick().
+	// The session dispatches the registered Lua mode hooks from it.
+	void SetGameModeContext(LiveGameModeContext context);
+	const LiveGameModeContext &GameModeContext() const noexcept {
+		return game_mode_context_;
+	}
+	// Local presentation intents from vangers.mode.finish/set_compass/set_spawn.
+	// Null keeps the Lua API available but drops the intents.
+	void SetModeSink(LiveModeSink *sink) noexcept {
+		mode_sink_ = sink;
+	}
+	LiveModeSink *ModeSink() const noexcept {
+		return mode_sink_;
+	}
+	std::uint64_t ModeFailures() const noexcept {
+		return mode_failures_;
+	}
+	const std::string &LastModeError() const noexcept {
+		return last_mode_error_;
 	}
 	// Queues an entity lifecycle event for the next Tick(). Network parsing
 	// must not re-enter Lua, so events are buffered and delivered before
@@ -475,6 +527,18 @@ class LiveScriptSession {
 	);
 	void RecordDecisionError(std::string message);
 	void RecordTabutaskError(std::string message);
+	void RecordModeError(std::string message);
+	bool DispatchGameModeHooks(std::string *error = nullptr);
+	bool CallGameModeHook(std::string_view hook, bool finished, std::string *error = nullptr);
+	void PushGameModeContext(lua_State *L, bool finished);
+	void ClearGameModeHandlers();
+	static int LuaModeRegister(lua_State *L);
+	static int LuaModeContext(lua_State *L);
+	static int LuaModeConfig(lua_State *L);
+	static int LuaModeFinish(lua_State *L);
+	static int LuaModeSetCompass(lua_State *L);
+	static int LuaModeSetSpawn(lua_State *L);
+	static int LuaModeDispatch(lua_State *L);
 	bool ApplyCommands(std::string *error = nullptr);
 	bool DrainIntents(std::string *error = nullptr);
 	void DrainNetworkIntents();
@@ -516,6 +580,17 @@ class LiveScriptSession {
 	LiveAudioSink *audio_sink_ = nullptr;
 	LivePhysicalSink *physical_sink_ = nullptr;
 	LiveNetworkSink *network_sink_ = nullptr;
+	LiveModeSink *mode_sink_ = nullptr;
+	LiveGameModeContext game_mode_context_;
+	std::map<std::string, int> game_mode_handlers_;
+	std::string active_game_mode_name_;
+	std::string game_mode_finish_reason_;
+	bool game_mode_started_ = false;
+	bool game_mode_host_ = false;
+	bool game_mode_finished_ = false;
+	bool game_mode_finish_requested_ = false;
+	std::uint64_t mode_failures_ = 0;
+	std::string last_mode_error_;
 	std::vector<LiveNetworkCreateRequest> network_creates_;
 	std::vector<LiveNetworkUpdateRequest> network_updates_;
 	std::vector<std::uint64_t> network_deletes_;

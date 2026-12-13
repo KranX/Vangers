@@ -119,6 +119,113 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 	bool reject = false;
 };
 
+class RecordingModeSink: public vangers::script::LiveModeSink {
+  public:
+	void Finish(const std::string &reason) override {
+		finishes.push_back(reason);
+	}
+
+	void SetCompass(int x, int y, int world) override {
+		compass_calls.push_back({x, y, world});
+	}
+
+	void SetSpawn(int x, int y) override {
+		spawn_calls.push_back({x, y});
+	}
+
+	struct CompassCall {
+		int x = 0;
+		int y = 0;
+		int world = 0;
+	};
+	struct SpawnCall {
+		int x = 0;
+		int y = 0;
+	};
+
+	std::vector<std::string> finishes;
+	std::vector<CompassCall> compass_calls;
+	std::vector<SpawnCall> spawn_calls;
+};
+
+class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
+  public:
+	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+		return entities;
+	}
+
+	bool SubmitCreate(
+		const vangers::script::LiveNetworkCreateRequest &request,
+		std::string *error
+	) override {
+		(void)error;
+		vangers::script::LiveNetworkEntity entity;
+		entity.id = next_id++;
+		entity.type = request.type;
+		entity.type_version = request.type_version;
+		entity.owner = 7;
+		entity.world = request.world;
+		entity.x = request.x;
+		entity.y = request.y;
+		entity.radius = request.radius;
+		entity.state = request.state;
+		entities.push_back(entity);
+		creates.push_back(request);
+		return true;
+	}
+
+	bool SubmitUpdate(
+		const vangers::script::LiveNetworkUpdateRequest &request,
+		std::string *error
+	) override {
+		(void)error;
+		for (vangers::script::LiveNetworkEntity &entity : entities) {
+			if (entity.id != request.id) {
+				continue;
+			}
+			if (request.has_position) {
+				entity.x = request.x;
+				entity.y = request.y;
+			}
+			if (request.has_radius) {
+				entity.radius = request.radius;
+			}
+			for (const vangers::script::LiveNetworkField &field : request.state) {
+				bool replaced = false;
+				for (vangers::script::LiveNetworkField &existing : entity.state) {
+					if (existing.name == field.name) {
+						existing = field;
+						replaced = true;
+						break;
+					}
+				}
+				if (!replaced) {
+					entity.state.push_back(field);
+				}
+			}
+			updates.push_back(request);
+			return true;
+		}
+		return false;
+	}
+
+	bool SubmitDelete(std::uint64_t id, std::string *error) override {
+		(void)error;
+		for (auto it = entities.begin(); it != entities.end(); ++it) {
+			if (it->id == id) {
+				entities.erase(it);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	std::vector<vangers::script::LiveNetworkEntity> entities;
+	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
+	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
+	std::uint64_t next_id = 1;
+};
+
 bool Load(
 	vangers::script::ScriptEngine &engine,
 	const std::string &chunk,
@@ -1726,6 +1833,197 @@ int main() {
 	);
 	multi_restored.Shutdown();
 	multi_session.Shutdown();
+
+	RecordingModeSink mode_sink;
+	LiveScriptSession mode_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	mode_session.SetModeSink(&mode_sink);
+	Check(mode_session.Initialize(&error), "initialize scripted mode session", error);
+	Check(
+		mode_session.Engine().LoadString(
+			R"(
+local starts = 0
+local host_starts = 0
+local finishes = 0
+vangers.mode.register("test:scripted", {
+	on_start = function(ctx)
+		starts = starts + 1
+		mode_start_count = starts
+		mode_name_ok = (ctx.name == "test:scripted") and 1 or 0
+		mode_kind_ok = (ctx.kind == "scripted") and 1 or 0
+		mode_host_ok = ctx.host and 1 or 0
+		mode_station_ok = (ctx.station == 7) and 1 or 0
+		mode_target_ok = (vangers.mode.config("target_ms") == 45000) and 1 or 0
+	end,
+	on_host_start = function(ctx)
+		host_starts = host_starts + 1
+		mode_host_start_count = host_starts
+	end,
+	on_tick = function(ctx)
+		local current = vangers.mode.context()
+		mode_context_host = current.host and 1 or 0
+		mode_context_finished = current.finished and 1 or 0
+		vangers.mode.set_compass(123, 456, ctx.world)
+		vangers.mode.finish("score_target")
+	end,
+	on_finish = function(ctx)
+		finishes = finishes + 1
+		mode_finish_count = finishes
+		mode_finish_reason_ok = (ctx.reason == "score_target") and 1 or 0
+		mode_finished_flag_ok = ctx.finished and 1 or 0
+	end,
+})
+)",
+			"scripted_mode_test.lua",
+			&error
+		),
+		"load scripted mode handler",
+		error
+	);
+
+	LiveGameModeContext mode_context;
+	mode_context.active = true;
+	mode_context.host = true;
+	mode_context.name = "test:scripted";
+	mode_context.kind = "scripted";
+	mode_context.world = 3;
+	mode_context.world_name = "TestWorld";
+	mode_context.station = 7;
+	mode_context.now_ms = 1000;
+	LiveNetworkField target_field;
+	target_field.name = "target_ms";
+	target_field.type = LiveNetworkFieldType::Int;
+	target_field.int_value = 45000;
+	mode_context.fields.push_back(target_field);
+	mode_session.SetGameModeContext(mode_context);
+	Check(mode_session.Tick(1, &error), "scripted mode tick", error);
+	Check(NumberIs(mode_session.Engine(), "mode_start_count", 1), "scripted mode on_start");
+	Check(NumberIs(mode_session.Engine(), "mode_host_start_count", 1), "scripted mode host start");
+	Check(NumberIs(mode_session.Engine(), "mode_name_ok", 1), "scripted mode context name");
+	Check(NumberIs(mode_session.Engine(), "mode_kind_ok", 1), "scripted mode context kind");
+	Check(NumberIs(mode_session.Engine(), "mode_host_ok", 1), "scripted mode context host");
+	Check(NumberIs(mode_session.Engine(), "mode_station_ok", 1), "scripted mode context station");
+	Check(NumberIs(mode_session.Engine(), "mode_target_ok", 1), "scripted mode config field");
+	Check(NumberIs(mode_session.Engine(), "mode_context_host", 1), "scripted mode context lookup");
+	Check(
+		NumberIs(mode_session.Engine(), "mode_context_finished", 0),
+		"scripted mode context is not finished in on_tick"
+	);
+	Check(mode_sink.compass_calls.size() == 1, "scripted mode compass intent");
+	Check(
+		!mode_sink.compass_calls.empty() && mode_sink.compass_calls[0].x == 123 &&
+			mode_sink.compass_calls[0].y == 456 && mode_sink.compass_calls[0].world == 3,
+		"scripted mode compass values"
+	);
+	Check(
+		mode_sink.finishes.size() == 1 && mode_sink.finishes[0] == "score_target",
+		"scripted mode finish intent"
+	);
+	Check(NumberIs(mode_session.Engine(), "mode_finish_count", 1), "scripted mode on_finish once");
+	Check(
+		NumberIs(mode_session.Engine(), "mode_finish_reason_ok", 1),
+		"scripted mode finish reason"
+	);
+	Check(
+		NumberIs(mode_session.Engine(), "mode_finished_flag_ok", 1),
+		"scripted mode finish context"
+	);
+
+	mode_context.host = false;
+	mode_session.SetGameModeContext(mode_context);
+	Check(mode_session.Tick(2, &error), "scripted mode finished tick", error);
+	Check(NumberIs(mode_session.Engine(), "mode_start_count", 1), "scripted mode on_start once");
+	Check(NumberIs(mode_session.Engine(), "mode_finish_count", 1), "scripted mode finish once");
+	Check(mode_sink.compass_calls.size() == 1, "finished mode stops ticking");
+	mode_session.Shutdown();
+
+	RecordingNetworkSink network_sink;
+	RecordingModeSink scripted_sink;
+	LiveScriptSession scripted_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+	scripted_session.SetNetworkSink(&network_sink);
+	scripted_session.SetModeSink(&scripted_sink);
+	Check(scripted_session.Initialize(&error), "initialize hot zone session", error);
+	Check(
+		scripted_session.Engine().LoadFile(
+			std::string(TEST_SOURCE_SCRIPTS_DIR) + "/mods/example/hot_zone.lua", &error
+		),
+		"load hot zone script",
+		error
+	);
+
+	LiveGameModeContext hot_zone_context;
+	hot_zone_context.active = true;
+	hot_zone_context.host = true;
+	hot_zone_context.name = "example:hot_zone";
+	hot_zone_context.kind = "scripted";
+	hot_zone_context.world = 0;
+	hot_zone_context.world_name = "TestWorld";
+	hot_zone_context.station = 7;
+	hot_zone_context.now_ms = 1000;
+	LiveNetworkField hot_zone_target;
+	hot_zone_target.name = "target_ms";
+	hot_zone_target.type = LiveNetworkFieldType::Int;
+	hot_zone_target.int_value = 250;
+	hot_zone_context.fields.push_back(hot_zone_target);
+	LiveNetworkField hot_zone_x;
+	hot_zone_x.name = "zone_x";
+	hot_zone_x.type = LiveNetworkFieldType::Int;
+	hot_zone_x.int_value = 0;
+	hot_zone_context.fields.push_back(hot_zone_x);
+	LiveNetworkField hot_zone_y;
+	hot_zone_y.name = "zone_y";
+	hot_zone_y.type = LiveNetworkFieldType::Int;
+	hot_zone_y.int_value = 0;
+	hot_zone_context.fields.push_back(hot_zone_y);
+	LiveNetworkField hot_zone_radius;
+	hot_zone_radius.name = "zone_radius";
+	hot_zone_radius.type = LiveNetworkFieldType::Int;
+	hot_zone_radius.int_value = 200;
+	hot_zone_context.fields.push_back(hot_zone_radius);
+
+	core::ActorState hot_zone_player;
+	hot_zone_player.id = 1;
+	hot_zone_player.kind = "player";
+	hot_zone_player.world = "TestWorld";
+	hot_zone_player.x = 0;
+	hot_zone_player.y = 0;
+	hot_zone_player.has_unit = true;
+	std::vector<core::ActorState> hot_zone_actors;
+	hot_zone_actors.push_back(hot_zone_player);
+	Check(scripted_session.SetActors(hot_zone_actors, &error), "hot zone actors", error);
+	scripted_session.SetGameModeContext(hot_zone_context);
+	Check(scripted_session.Tick(1, &error), "hot zone start tick", error);
+	Check(
+		scripted_session.ModeFailures() == 0,
+		"hot zone hooks do not fail",
+		scripted_session.LastModeError()
+	);
+	Check(network_sink.creates.size() == 3, "hot zone creates zone, result and score");
+
+	hot_zone_context.now_ms = 2000;
+	scripted_session.SetGameModeContext(hot_zone_context);
+	Check(scripted_session.Tick(2, &error), "hot zone scoring tick", error);
+	Check(
+		scripted_sink.finishes.size() == 1 &&
+			scripted_sink.finishes[0] == "score_target",
+		"hot zone finishes at target"
+	);
+	Check(
+		scripted_sink.compass_calls.size() == 1 &&
+			scripted_sink.compass_calls[0].x == 0 &&
+			scripted_sink.compass_calls[0].y == 0 &&
+			scripted_sink.compass_calls[0].world == 0,
+		"hot zone compass follows the zone"
+	);
+	bool result_finished = false;
+	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
+		for (const vangers::script::LiveNetworkField &field : update.state) {
+			if (field.name == "finished" && field.int_value == 1) {
+				result_finished = true;
+			}
+		}
+	}
+	Check(result_finished, "hot zone replicates the result");
+	scripted_session.Shutdown();
 
 	return failures == 0 ? 0 : 1;
 }

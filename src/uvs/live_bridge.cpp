@@ -1305,6 +1305,14 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 	return session.get();
 }
 
+const char *uvsLiveCurrentWorldName() {
+	if (CurrentWorld < 0 || CurrentWorld >= WORLD_MAX) {
+		return "";
+	}
+	const uvsWorld *world = WorldTable[CurrentWorld];
+	return world != nullptr && world->name != nullptr ? world->name : "";
+}
+
 bool uvsLiveApplyItemDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;
@@ -1866,6 +1874,7 @@ void uvsLiveScriptingTick(std::uint64_t tick) {
 		}
 		pending_tabutask_events.clear();
 	}
+	NetworkGameModeSyncLiveSession(session.get(), tick);
 	if (!session->SetActors(CollectActors(), &error) || !session->Tick(tick, &error)) {
 		std::cerr << "live scripting tick failed: " << error << '\n';
 		game_physical_sink.Reset();

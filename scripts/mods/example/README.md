@@ -1,6 +1,25 @@
 # `example` mod
 
-Content-only example used by the modded multiplayer acceptance path.
+Example content and Lua rules used by the modded multiplayer acceptance path.
+
+## Scripted rule kind: `example:hot_zone`
+
+`hot_zone.lua` registers a non-checkpoint mode with
+`vangers.mode.register("example:hot_zone", handlers)`. The C++ runtime does not
+ship a driver for it: the host runs `on_start` / `on_host_start` / `on_tick` /
+`on_finish`, while every durable value is a replicated entity:
+
+- `example:hot_zone_zone` is a host-authority, `global`-visibility zone;
+- `example:hot_zone_score` is a self-authority, `global`-visibility per-player
+  hold timer (the host can read every player's entity);
+- `example:hot_zone_result` is a host-authority result record.
+
+The mode scores while the local player stays inside the zone, updates the
+replicated score at most twice per second, sets the compass from the zone entity
+and finishes when a score reaches `target_ms`. A new host resumes from the
+replicated zone/score/result records instead of replaying history.
+
+## Checkpoint example
 
 - `content/types.toml` declares the `example:snake` game mode and its
   `example:snake_checkpoint` object type. The mode declares

@@ -1529,6 +1529,50 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 NetworkGameModeBackend network_game_mode_backend;
 vangers::network::GameModeRuntime game_mode_runtime;
 
+#ifdef VANGERS_SCRIPTING
+// Local presentation intents of a scripted Lua mode. Durable gameplay state
+// still lives in replicated entities; this bridge only feeds the legacy
+// compass/finish/spawn hooks.
+class LiveGameModeBridge final: public vangers::script::LiveModeSink {
+  public:
+	void Finish(const std::string &reason) override {
+		finish_requested = true;
+		finish_reason = reason;
+	}
+
+	void SetCompass(int x, int y, int world) override {
+		compass_valid = true;
+		compass_x = x;
+		compass_y = y;
+		compass_z = 0;
+		compass_world = world;
+	}
+
+	void SetSpawn(int x, int y) override {
+		spawn_valid = true;
+		spawn_x = x;
+		spawn_y = y;
+	}
+
+	void Reset() {
+		*this = LiveGameModeBridge{};
+	}
+
+	bool finish_requested = false;
+	std::string finish_reason;
+	bool compass_valid = false;
+	int compass_x = 0;
+	int compass_y = 0;
+	int compass_z = 0;
+	int compass_world = -1;
+	bool spawn_valid = false;
+	int spawn_x = 0;
+	int spawn_y = 0;
+};
+
+LiveGameModeBridge live_game_mode_bridge;
+#endif
+
 vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
 	const vangers::script::GameModeDefinition *mode
 ) {
@@ -1554,6 +1598,9 @@ void ResetNetworkGameModeRuntime() {
 	network_game_is_host = false;
 	entity_client_seq = 0;
 	game_mode_runtime.Reset();
+#ifdef VANGERS_SCRIPTING
+	live_game_mode_bridge.Reset();
+#endif
 }
 
 const vangers::script::GameModeDefinition *ModeForActiveConfig() {
@@ -1571,11 +1618,19 @@ const vangers::script::GameModeDefinition *ModeForActiveConfig() {
 #endif
 }
 
+bool IsScriptedMode(const vangers::script::GameModeDefinition *mode) {
+	return mode != nullptr && mode->kind == "scripted";
+}
+
 } // namespace
 
 int NetworkGameModeCheckpointCount() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return 0;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.CheckpointCount(context);
 }
 
@@ -1598,6 +1653,22 @@ bool NetworkGameModePollFinish(int *passed_checkpoints) {
 		*passed_checkpoints = 0;
 	}
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		if (!live_game_mode_bridge.finish_requested) {
+			return false;
+		}
+		live_game_mode_bridge.finish_requested = false;
+		network_log_printf(
+			"GAME_MODE",
+			"result=scripted_finish reason=%s",
+			live_game_mode_bridge.finish_reason.c_str()
+		);
+		return true;
+#else
+		return false;
+#endif
+	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);
 	vangers::network::GameModeFinishEvent event;
@@ -1623,6 +1694,34 @@ int NetworkGameModeCompassTarget(
 	int *world
 ) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		if (!live_game_mode_bridge.compass_valid) {
+			return -1;
+		}
+		if (x != nullptr) {
+			*x = live_game_mode_bridge.compass_x;
+		}
+		if (y != nullptr) {
+			*y = live_game_mode_bridge.compass_y;
+		}
+		if (z != nullptr) {
+			*z = live_game_mode_bridge.compass_z;
+		}
+		if (order_index != nullptr) {
+			*order_index = 0;
+		}
+		if (order_count != nullptr) {
+			*order_count = 1;
+		}
+		if (world != nullptr) {
+			*world = live_game_mode_bridge.compass_world;
+		}
+		return 1;
+#else
+		return -1;
+#endif
+	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.CompassTarget(
@@ -2034,21 +2133,78 @@ void NetworkAttachLiveSession(vangers::script::LiveScriptSession *session) {
 #ifdef VANGERS_SCRIPTING
 	if (session != nullptr) {
 		session->SetNetworkSink(&live_network_bridge);
+		session->SetModeSink(&live_game_mode_bridge);
 	}
 #else
 	(void)session;
 #endif
 }
 
+void NetworkGameModeSyncLiveSession(
+	vangers::script::LiveScriptSession *session,
+	std::uint64_t tick
+) {
+#ifdef VANGERS_SCRIPTING
+	if (session == nullptr) {
+		return;
+	}
+	vangers::script::LiveGameModeContext context;
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (mode != nullptr) {
+		context.active = true;
+		context.name = mode->name;
+		context.kind = mode->kind;
+		context.host = network_game_is_host;
+		context.world = CurrentWorld;
+		context.world_name = uvsLiveCurrentWorldName();
+		context.station = GlobalStationID;
+		context.tick = tick;
+		context.now_ms = SDL_GetTicks();
+		context.role_field = mode->role_field;
+		for (const vangers::network::NetworkGameConfigField &field :
+			 active_game_config.fields) {
+			if (vangers::network::IsReservedNetworkGameConfigField(field.name)) {
+				continue;
+			}
+			vangers::script::LiveNetworkField value;
+			value.name = field.name;
+			if (field.type == 2) {
+				value.type = vangers::script::LiveNetworkFieldType::Bool;
+				value.int_value = field.int_value != 0 ? 1 : 0;
+			} else if (field.type == 3) {
+				value.type = vangers::script::LiveNetworkFieldType::Text;
+				value.text_value = field.text_value;
+			} else {
+				value.type = vangers::script::LiveNetworkFieldType::Int;
+				value.int_value = field.int_value;
+			}
+			context.fields.push_back(std::move(value));
+		}
+	}
+	session->SetGameModeContext(std::move(context));
+#else
+	(void)session;
+	(void)tick;
+#endif
+}
+
 void NetworkGameModeQuant() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	game_mode_runtime.Tick(network_game_mode_backend, context);
 }
 
 int NetworkGameModeExpectedCheckpoint() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return -1;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.ExpectedCheckpoint(network_game_mode_backend, context);
 }
 
@@ -2095,8 +2251,25 @@ const char *network_game_mode_title(const char *mode_name) {
 }
 
 bool NetworkGameModeSpawnPoint(int *x, int *y) {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		if (!live_game_mode_bridge.spawn_valid || x == nullptr || y == nullptr) {
+			return false;
+		}
+		*x = live_game_mode_bridge.spawn_x;
+		*y = live_game_mode_bridge.spawn_y;
+		if (my_player_data != nullptr) {
+			my_player_data->x = *x;
+			my_player_data->y = *y;
+		}
+		return true;
+#else
+		return false;
+#endif
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	if (!game_mode_runtime.SpawnPoint(network_game_mode_backend, context, x, y)) {
 		return false;
 	}
@@ -2108,28 +2281,44 @@ bool NetworkGameModeSpawnPoint(int *x, int *y) {
 }
 
 bool NetworkGameModePassCheckpoint(int checkpoint_index) {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return false;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.PassCheckpoint(
 		network_game_mode_backend, context, checkpoint_index
 	);
 }
 
 bool NetworkGameModeCheckPass(int x, int y) {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return false;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.CheckPass(network_game_mode_backend, context, x, y);
 }
 
 int NetworkGameModePassedCheckpointCount() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return 0;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.PassedCheckpointCount(network_game_mode_backend, context);
 }
 
 int NetworkGameModeCheckpointProgress(int station) {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	if (IsScriptedMode(mode)) {
+		return -1;
+	}
 	const vangers::network::GameModeRuntimeContext context =
-		BuildGameModeRuntimeContext(ModeForActiveConfig());
+		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.StationPassedCheckpointCount(
 		network_game_mode_backend, context, station
 	);

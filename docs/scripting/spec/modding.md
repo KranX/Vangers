@@ -355,7 +355,8 @@ to = -1
 ```
 
 `[[game_modes]]` declares a networked checkpoint race. `kind` selects the C++
-driver (only `checkpoint_race` is shipped), `checkpoint_role` and
+driver (`checkpoint_race` and `timed_race` are shipped; `scripted` delegates to
+a Lua module), `checkpoint_role` and
 `progress_role` become the replicated entity `role` values, `progress_field`
 is the state field that stores the expected checkpoint and must be declared in
 the checkpoint type's state schema, and `pass_radius` is the world-space pass
@@ -450,6 +451,25 @@ checkpoint_type = "example:snake_checkpoint"
 The host creates one timer entity with `visibility = "global"` and updates its
 remaining milliseconds; the mode finishes when the relayed value reaches zero.
 The relay stores and forwards the timer but never runs the clock.
+
+`kind = "scripted"` does not add a C++ driver. The mode declares
+`win_condition = "scripted"`, owns no checkpoint chain and registers its rules
+from Lua:
+
+```lua
+vangers.mode.register("example:hot_zone", {
+	on_start = function(ctx) end,
+	on_host_start = function(ctx) end,
+	on_tick = function(ctx) end,
+	on_finish = function(ctx) end,
+})
+```
+
+Durable state belongs in replicated entities created through `vangers.net`;
+`vangers.mode.finish`, `set_compass` and `set_spawn` only feed local
+presentation. The host runs the hooks; the relay validates and forwards the
+entities. See [live.md](../live.md#scripted-game-modes-vangersmode) for the
+context fields and host-migration contract.
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
 base `.prm` load, so base indices never move. Data-only main/raffa mechs are

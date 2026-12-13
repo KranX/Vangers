@@ -96,6 +96,11 @@ void uvsLiveScriptedWorldReset();
 // higher-level hooks above.
 vangers::script::LiveScriptSession *uvsLiveScriptingSession();
 
+// Name of the world the local player is in, or an empty string when the world
+// table is not ready. The live mode context uses it so Lua can compare actor
+// world names with replicated entity world indices.
+const char *uvsLiveCurrentWorldName();
+
 // True when the live session is running, scripting is in On mode and the
 // layout UI renderer is enabled. The menu falls back to legacy otherwise.
 bool uvsLiveUiRendererEnabled();

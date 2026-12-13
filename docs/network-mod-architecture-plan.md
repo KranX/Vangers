@@ -110,8 +110,7 @@ Implemented in the current change:
   multi-stage/world progression, the timed-race timer and a cross-language
   aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: the generic `scripted` Lua rule kind and the remaining P2 items
-(signed packs and wire-level replay).
+Still open: the remaining P2 items (signed packs and wire-level replay).
 
 ## Current gaps
 
@@ -192,7 +191,7 @@ Still open: the generic `scripted` Lua rule kind and the remaining P2 items
   - [x] Add multi-stage/multi-world rules: `[[game_modes.stages]]` with
     explicit worlds, per-stage routes, `[[game_modes.stage_transitions]]`,
     a `stage` progress field and cross-world compass routing.
-- [ ] Add a generic `scripted` rule kind.
+- [x] Add a generic `scripted` rule kind.
   - C++ keeps transport, entity identity, state validation, authority,
     replication, presentation sinks and generic primitives. New rule kinds are
     Lua mods registered with `vangers.mode.register`; they run on the host,
