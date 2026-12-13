@@ -16,7 +16,9 @@ The directory contains two layers:
   C++; its phase 1 registry is enabled by default and can be turned off with
   `--ext-types=off`.
 - the target mod format and Lua mod API are specified in
-  [`../../spec/mod-api/README.md`](../../spec/mod-api/README.md).
+  [`../../spec/mod-api/README.md`](../../spec/mod-api/README.md); the
+  engineering breakdown for that target is in
+  [`../../spec/mod-api/12-refactoring-checklist.md`](../../spec/mod-api/12-refactoring-checklist.md).
 
 The target documents are not a contract for current scripts. They exist so a
 reader can see the difference between the current API and the full migration

@@ -17,6 +17,22 @@ flake under load and pass separately.
 Snapshot: 196 done / 8 partial / 8 planned / 11 out feature rows, plus 8
 `MIG-*` inventory rows.
 
+> **Target mod API cross-reference.** This file remains the canonical
+> feature-level status of the as-built Lua migration. The target mod API
+> (revision 6) is specified in
+> [`../../spec/mod-api/README.md`](../../spec/mod-api/README.md); its
+> engineering breakdown is
+> [`../../spec/mod-api/12-refactoring-checklist.md`](../../spec/mod-api/12-refactoring-checklist.md).
+> The closest as-built rows are `MOD-*`, `NET-06`..`NET-09`, `EXT-*` and
+> `MIG-08`; P0–P3 tasks update these rows as they land.
+
+| Target area | As-built rows | Target spec | Engineering tasks |
+| --- | --- | --- | --- |
+| Manifest, loader, mod API | `MOD-01`..`MOD-06` | [01-manifest.md](../../spec/mod-api/01-manifest.md), [02-loading.md](../../spec/mod-api/02-loading.md) | P0-02..P0-04, P0-16 |
+| Mod schema and behavior | `EXT-01`..`EXT-06`, `MOD-02` | [03-mod-schema.md](../../spec/mod-api/03-mod-schema.md), [04-behavior.md](../../spec/mod-api/04-behavior.md) | P0-05..P0-15 |
+| Network objects and modes | `NET-06`..`NET-09`, `EXT-10` | [06-objects.md](../../spec/mod-api/06-objects.md), [08-multiplayer.md](../../spec/mod-api/08-multiplayer.md) | P2-01..P2-09, S-01..S-12 |
+| Namespaces and removal | `MOD-01`, `MOD-04`, `MIG-08` | [10-migration.md](../../spec/mod-api/10-migration.md), [11-global-api.md](../../spec/mod-api/11-global-api.md) | P1-01..P1-10, P3-01..P3-06 |
+
 ## How to read and update this checklist
 
 | Mark | Status | Meaning |
@@ -243,6 +259,12 @@ Rules:
 | NET-08 | Generic mod entities | `[~]` | `Game.vanjects` and opaque `Vanject` | `VANGERS-ENTITIES/3` type registry handshake carries type content hashes and declared state schemas, sealed symbols, server-assigned `entity_id` + generation, idempotent `(owner, client_seq)` create, create/update/delete/snapshot wire path, owner/world validation, state validation (types, ranges, text length, required/opaque fields) and a client-side record store; replicated records spawn rendered scripted objects, draw native labels, the checkpoint race driver (`network_game_mode_runtime`) creates host-owned checkpoint entities and a per-client progress entity advanced with `ENTITY_UPDATE` and retried until the relay record catches up; the local player unit is placed on the mode spawn ring before track placement; a real two-game GUI run remains | `network_entity`, `network_entity_store`, `script_game_mode`, Rust `mod_entity`/`snake_acceptance` tests | 8 |
 | NET-09 | Two-client modded mode `example:snake` | `[x]` | none | `scripts/mods/example` declares the fourth Passembloss-like mode with declarative `kind = "checkpoint_race"` rules (roles, progress field, pass radius, chain-complete win), 9 numbered checkpoints laid out as `1 2 3 / 6 5 4 / 7 8 9`; they are passed in numeric order (`1→…→9`), labels and `checkpoint_scale_percent` come from the mode, `spawn_radius`/`spawn_ring_slots` place both players on the ring, and world entry shows `This is snake game. Grab checkpoints as zig-zag`; the mode appears automatically in the Select Game menu (paged, no fixed mode count), the host creates checkpoints, joins get ring spawns, and a two-client server relay test advances the joiner progress entity; verified in a live two-game GUI run | `script_game_mode`, Rust `snake_acceptance` | 9 |
 
+Target artifacts and wire semantics: `VANGERS-MODS/2`,
+`VANGERS-OBJECTS/4`, `VANGERS-GAMECONFIG/4` in
+[08-multiplayer.md](../../spec/mod-api/08-multiplayer.md); engineering
+tasks P2-01..P2-09 and server tasks S-01..S-12 in
+[12-refactoring-checklist.md](../../spec/mod-api/12-refactoring-checklist.md).
+
 ## M. Persistence, replay and determinism
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
@@ -275,6 +297,12 @@ Rules:
 > and read-only `vangers.types`; the object/effect/sensor/engine/bullet/device
 > drivers and behavior hooks are implemented, while network replication remains
 > deferred.
+
+Target mod format: schema 2, `mod:init(mod_schema)` / `mod:start(ctx)`,
+`add_object` / `add_multiplayer_mode`; see
+[01-manifest.md](../../spec/mod-api/01-manifest.md) and
+[03-mod-schema.md](../../spec/mod-api/03-mod-schema.md). Engineering tasks:
+P0-02..P0-16, P1-07.
 
 ## O. Legacy DSL migration
 
@@ -391,6 +419,11 @@ and stay C++.
 The `EXT-*` rows follow [`extensibility.md`](extensibility.md) and
 [ADR 0004](../../adr/0004-extensible-type-registry.md). They are separate from
 the UI migration and are not closed by `UI-14`.
+
+Target network objects: `object`, `properties`, `visible_to`, `access`,
+`settings`; see [06-objects.md](../../spec/mod-api/06-objects.md) and
+[03-mod-schema.md](../../spec/mod-api/03-mod-schema.md). Engineering tasks:
+P0-05..P0-15, P2-01.
 
 | ID | Check | Status | Current C++ | Target Lua/API | Tests | Phase |
 | --- | --- | --- | --- | --- | --- | --- |

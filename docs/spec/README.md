@@ -4,7 +4,12 @@
 | --- | --- | --- |
 | [mod-api](mod-api/README.md) | target, ревизия 6 | формат модов, `mod:init` / `mod:start`, mod_schema/behavior API, `ctx`, сетевые объекты, multiplayer-режимы, миграция |
 
+План работ по реализации — в
+[mod-api/12-refactoring-checklist.md](mod-api/12-refactoring-checklist.md).
+
 Текущее (as-built) поведение описано в
-[`scripting/spec`](../scripting/spec/README.md).
-План перехода — в
+[`scripting/spec`](../scripting/spec/README.md);
+канонический feature-level статус — в
+[`scripting/spec/checklist.md`](../scripting/spec/checklist.md).
+Глобальный план и критерии приёмки — в
 [`api-and-mods-consistency-plan.md`](../api-and-mods-consistency-plan.md).

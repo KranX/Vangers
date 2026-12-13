@@ -8,8 +8,12 @@
 [`scripting/network-mods.md`](../../scripting/network-mods.md),
 [`scripting/live.md`](../../scripting/live.md) и
 [`scripting/spec/host-api.md`](../../scripting/spec/host-api.md).
-Мотивация и план перехода — в
+Канонический feature-level статус — в
+[`scripting/spec/checklist.md`](../../scripting/spec/checklist.md).
+Мотивация, глобальный план и критерии приёмки — в
 [`api-and-mods-consistency-plan.md`](../../api-and-mods-consistency-plan.md).
+Пошаговый инженерный чеклист — в
+[`12-refactoring-checklist.md`](12-refactoring-checklist.md).
 
 Это нормативная спецификация. Если код расходится с ней, правится код,
 а не документ.
@@ -112,6 +116,7 @@
 | [09-tooling.md](09-tooling.md) | CLI, dump, диагностика, тесты |
 | [10-migration.md](10-migration.md) | старые имена и фазы |
 | [11-global-api.md](11-global-api.md) | глобальный `vangers` и граница с модами |
+| [12-refactoring-checklist.md](12-refactoring-checklist.md) | порядок работ, P0–P3, server-задачи, критерии готовности |
 | [appendix-a-naming.md](appendix-a-naming.md) | грамматика имён и словарь |
 | [appendix-b-limits-errors.md](appendix-b-limits-errors.md) | лимиты и коды ошибок |
 | [examples/turret.md](examples/turret.md) | side-мод с объектом и `deploy` |

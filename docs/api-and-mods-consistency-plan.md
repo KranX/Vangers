@@ -9,6 +9,17 @@
 Архитектурный контекст ретранслятора — в
 [`network-mod-architecture-plan.md`](network-mod-architecture-plan.md).
 
+> **Актуальность.** Это исходный продуктовый план (ревизия 4).
+> Действующая target-спецификация — [`spec/mod-api`](spec/mod-api/README.md)
+> (ревизия 6), где `contract` стал `mod_schema`, сетевой `type` —
+> `object`, `state` — `properties`, `permission` — `access`,
+> `config` — `settings`.
+> Канонический feature-level статус — в
+> [`scripting/spec/checklist.md`](scripting/spec/checklist.md).
+> Пошаговая инженерная декомпозиция — в
+> [`spec/mod-api/12-refactoring-checklist.md`](spec/mod-api/12-refactoring-checklist.md).
+> При расхождении терминов и деталей приоритет у ревизии 6.
+
 **Ревизия 4.** Контракт типа и режима переезжает из TOML в Lua.
 Манифест остаётся минимальным TOML-файлом: имя, версии, `requires`,
 `dependencies`. Всё остальное — Lua:
@@ -1564,6 +1575,11 @@ contract sandbox без побочных эффектов, а результат
 
 ## 10. Миграция
 
+Это продуктовая разбивка по фазам. Детализация задач, файлов и
+критериев готовности — в
+[`spec/mod-api/12-refactoring-checklist.md`](spec/mod-api/12-refactoring-checklist.md).
+Порядок работ и gate'ы — там же; фазы P0–P3 совпадают по смыслу.
+
 ### P0 — контракт и документация (без ломающих изменений)
 
 - Добавить `vangers.api` с `version`, `engine_version`, `features`,
@@ -1687,6 +1703,21 @@ contract sandbox без побочных эффектов, а результат
 ---
 
 ## 11. Критерии приёмки
+
+Это критерии приёмки продуктового плана (ревизия 4). Канонический
+feature-level статус — в
+[`scripting/spec/checklist.md`](scripting/spec/checklist.md); актуальные
+формулировки — в [`spec/mod-api`](spec/mod-api/README.md); инженерные
+задачи, которые закрывают каждый раздел, — в
+[`12-refactoring-checklist.md`](spec/mod-api/12-refactoring-checklist.md).
+
+| Раздел | Актуальная спецификация | Строки глобального чеклиста | Задачи чеклиста |
+| --- | --- | --- | --- |
+| 11.1. Манифест | [01-manifest.md](spec/mod-api/01-manifest.md) | `MOD-02`..`MOD-06`, `NET-06` | P0-02, P0-03, P0-04, P1-09 |
+| 11.2. Контракт | [03-mod-schema.md](spec/mod-api/03-mod-schema.md) | `MOD-02`, `EXT-01`..`EXT-06` | P0-05–P0-10, P0-19 |
+| 11.3. Поведение | [04-behavior.md](spec/mod-api/04-behavior.md) | `EXT-05`, `EXT-06`, `MOD-02` | P0-11–P0-13, P0-16 |
+| 11.4. Сущности | [06-objects.md](spec/mod-api/06-objects.md) | `NET-08`, `EXT-10` | P0-14, P2-01 |
+| 11.5. API | [11-global-api.md](spec/mod-api/11-global-api.md) | `MOD-01`, `MOD-04`, `MIG-08` | P0-16, P1-01–P1-08 |
 
 ### 11.1. Манифест
 

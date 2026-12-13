@@ -1,0 +1,663 @@
+# 12. План рефакторинга
+
+Статус: рабочий чеклист к [спецификации, ревизия 6](README.md).
+Спецификация отвечает на вопрос «что должно получиться»; этот файл — «в
+каком порядке и какими PR это делать».
+
+## 12.0. Связь с глобальным чеклистом и планом
+
+Канонический feature-level чеклист — в
+[`docs/scripting/spec/checklist.md`](../../scripting/spec/checklist.md):
+он отвечает, что уже сделано (`MOD-*`, `NET-06`..`NET-09`, `EXT-*`,
+`MIG-08`). Продуктовая рамка и критерии приёмки — в
+[`api-and-mods-consistency-plan.md`](../../api-and-mods-consistency-plan.md),
+разделы [10 «Миграция»](../../api-and-mods-consistency-plan.md#10-миграция)
+и [11 «Критерии приёмки»](../../api-and-mods-consistency-plan.md#11-критерии-приёмки).
+Этот файл — инженерная декомпозиция target-спецификации (ревизия 6):
+что делать, в каком порядке и какими PR.
+
+| Документ | Отвечает на вопрос |
+| --- | --- |
+| [`scripting/spec/checklist.md`](../../scripting/spec/checklist.md) | что уже сделано (as-built) |
+| [README.md](README.md) | что должно быть (target) |
+| [`api-and-mods-consistency-plan.md`](../../api-and-mods-consistency-plan.md) | зачем и критерии приёмки |
+| этот файл | в каком порядке и какими PR |
+
+При расхождении терминов приоритет у спецификации ревизии 6; статус
+фич — у `scripting/spec/checklist.md`; порядок работ — у этого файла.
+
+| Глобальный чеклист | Задачи |
+| --- | --- |
+| `MOD-01`..`MOD-06` | P0-02..P0-16, P1-07, P2-03 |
+| `NET-06`..`NET-09` | P2-01..P2-09, S-01..S-12 |
+| `EXT-01`..`EXT-12` | P0-05..P0-15, P0-24, P1-01..P1-03, P2-01, P2-09 |
+| `MIG-08` | P2-04, P2-05, S-01..S-12 |
+
+| Глобальный план (rev 4) | Спецификация (rev 6) |
+| --- | --- |
+| `contract` | `mod_schema` |
+| `type` (сетевая запись) | `object` |
+| `state` | `properties` |
+| `permission` | `access` |
+| `config` | `settings` |
+| `entity` | `object` |
+| `net.entities` | `net.objects` |
+
+См. также:
+
+- [10-migration.md](10-migration.md) — старые имена, TOML → Lua и
+  [чек-лист миграции мода](10-migration.md#1010-чек-лист-миграции-мода);
+- [09-tooling.md](09-tooling.md) — CLI, dump, диагностика и тесты;
+- [appendix-b-limits-errors.md](appendix-b-limits-errors.md) — лимиты и
+  коды ошибок.
+
+## 12.1. Как пользоваться
+
+- Один пункт — один mergeable PR, если в пункте не сказано «пакет».
+- Пункт не начинается, пока не выполнены его зависимости.
+- `[x]` — код в основной ветке, тесты и документация обновлены.
+- `[ ]` — не начато; `[~]` — в работе (ставьте вручную).
+- Если пункт меняет поведение, он обновляет `docs/spec/mod-api` и
+  `docs/scripting/spec` в том же PR.
+- Перед закрытием этапа прогоняется gate из 12.3.
+
+## 12.2. Инварианты
+
+- P0 не ломает schema 1 и старые имена.
+- P1 переводит встроенные моды и примеры, но старые алиасы живы.
+- P2 меняет провод и сервер; старый клиент становится несовместим.
+- P3 удаляет алиасы не раньше чем через два релиза после P1.
+- Сервер не читает Lua и TOML ни на одном этапе.
+- `mod_schema` — данные, `mod:start` — поведение. Это разделение не
+  размывается.
+- Новый код использует `object`, `properties`, `visible_to`, `access`,
+  `settings`, `slot`, `view`, `lua`. Старые термины живут только в
+  алиасах и migration-документации.
+
+## 12.3. Этапы и gate
+
+| Этап | Что появляется | Gate |
+| --- | --- | --- |
+| P0 | schema 2, `mod:init` / `mod:start`, `mod_schema`, CLI, хеши | schema 2 мод загружается рядом со schema 1; `vangers mod schema` стабилен; примеры проходят `validate`; провод не менялся |
+| P1 | `vangers.world`, `vangers.content`, `vangers.net.objects`, `vangers.multiplayer_mode`, `requires` | встроенные моды и примеры на schema 2; старые имена — только алиасы; новых старых имён в коде нет |
+| P2 | `VANGERS-MODS/2`, `VANGERS-OBJECTS/4`, `VANGERS-GAMECONFIG/4` | клиент и сервер понимают артефакты; хеши и mismatch работают; save/replay мигрируют |
+| P3 | удаление старого | старые имена, TOML-схема и schema 1 удалены; два релиза после P1 прошли |
+
+## 12.4. P0 — фундамент
+
+### P0-A. Манифест и загрузчик
+
+- [ ] **P0-01. Инвентаризация legacy-поверхности.**
+  - Собрать список: `entry`, `capabilities`, `content`, `trusted`,
+    `mod.types`, `mod.modes`, `vangers.mode`, `vangers.net.*`,
+    `content/types.toml`, `content/modes.toml`, `entity`, `state`,
+    `permission`, `config`, `role`, `presentation`, `scripted`.
+  - Для каждого пункта указать задачу P1/P2/P3, которая его убирает.
+  - **Готово:** список полный; ни один legacy-элемент не остался без
+    задачи.
+
+- [ ] **P0-02. `ModManifest` и строгий парсер schema 2.**
+  - Новый `src/script/mod_manifest.{h,cpp}`: ключи `schema`, `name`,
+    `version`, `api`, `requires`, `dependencies`.
+  - Проверки: unknown key, semver, grammar имени, grammar зависимостей,
+    topological sort, missing/cycle/version conflict.
+  - `ScriptHost::LoadMods` читает schema 2 новым парсером, schema 1 —
+    старым.
+  - **Файлы:** `src/script/script_host.{h,cpp}`,
+    `src/script/mod_manifest.{h,cpp}`, `tests/script_host_test.cpp`.
+  - **Готово:** все `manifest_*` коды из
+    [appendix-b](appendix-b-limits-errors.md#b6-ошибки-манифеста)
+    покрыты тестами; `content/types.toml` в schema 2 даёт
+    `manifest_legacy_mod_schema_file`.
+
+- [ ] **P0-03. `ModPackage` и один загрузчик.**
+  - Один объект на мод: `root`, `manifest`, `chunk`, `mod`, `mod_schema`,
+    `behavior`, `status`, `errors`.
+  - `ScriptHost` и `GameData` не парсят `mod.toml` двумя разными
+    парсерами; `NetworkMods()` отдаёт только `loaded`.
+  - **Файлы:** `src/script/script_host.{h,cpp}`,
+    `src/script/game_data.{h,cpp}`, `src/script/script_engine.{h,cpp}`.
+  - **Готово:** один read/parse на мод; failed-мод не попадает в
+    manifest; тест на повторный parse.
+
+- [ ] **P0-04. `main.lua` и `content/` по соглашению.**
+  - В schema 2 нет `entry`; `main.lua` лежит в корне; `content/` — по
+    соглашению.
+  - `main.lua` без `return mod` — `manifest_bad_module`; мод без
+    `main.lua` и `content/` — `manifest_empty_mod`.
+  - **Файлы:** `src/script/script_host.cpp`,
+    `tests/script_module_test.cpp`.
+  - **Готово:** schema 2 мод без `entry` загружается; content-only мод
+    не требует `main.lua`.
+
+### P0-B. Схема
+
+- [ ] **P0-05. C++ модель `mod_schema`.**
+  - Новые типы: `ObjectSchema`, `PropertySchema`,
+    `MultiplayerModeSchema`, `ObjectSlot`, `AccessRule`,
+    `SettingSchema`, `CompiledModSchema`.
+  - `TypeRecord` и `GameModeDefinition` остаются внутренним
+    представлением; компилятор заполняет их.
+  - **Файлы:** новый `src/script/mod_schema.{h,cpp}`,
+    `src/script/type_registry.{h,cpp}`,
+    `src/script/game_mode.{h,cpp}`.
+  - **Готово:** модель выражает все примеры из `examples/`; в core нет
+    Lua-типов.
+
+- [ ] **P0-06. `mod_schema` userdata и `add_object` /
+  `add_multiplayer_mode`.**
+  - Lua API: `mod_schema:add_object(name, spec)` возвращает handle
+    объекта, `mod_schema:add_multiplayer_mode(name, spec)` — handle
+    режима.
+  - `version` — необязательный, default `1`; `visible_to` обязателен;
+    `team` только при `visible_to = "team"`; `properties` — таблица;
+    `objects` — слоты; `access`; `settings`.
+  - **Файлы:** новый `src/script/mod_schema_lua.{h,cpp}`,
+    `src/script/script_engine.cpp`.
+  - **Готово:** turret и control-point примеры строят схему; ошибки
+    содержат путь и строку.
+
+- [ ] **P0-07. Песочница `mod:init`.**
+  - Отдельный `lua_State` или окружение: чистый stdlib, без `vangers`,
+    `io`, `os`, `require`, `debug`, `math.random`.
+  - `mod:init` вызывается один раз; ошибка исключает мод.
+  - **Файлы:** новый `src/script/mod_sandbox.{h,cpp}`,
+    `src/script/script_engine.cpp`.
+  - **Готово:** sandbox-тесты; вычисляемые схемы (цикл `for wave = 1, 5`)
+    работают.
+
+- [ ] **P0-08. Валидация схемы.**
+  - Все `mod_schema_*` коды; порядок проверок из
+    [03-mod-schema.md, 3.8](03-mod-schema.md#38-валидация); лимиты из
+    [appendix-b](appendix-b-limits-errors.md#b2-лимиты-mod_schema).
+  - `mod_schema_frozen` после `mod:init`;
+    `mod_schema_ext_objects_disabled` при `--ext-types=off`.
+  - **Файлы:** `src/script/mod_schema_validate.{h,cpp}` или методы
+    `CompiledModSchema`.
+  - **Готово:** table-driven тест на каждый код; ошибка содержит
+    `path:line`.
+
+- [ ] **P0-09. Компилятор и нормализация.**
+  - Сортировка объектов, свойств, режимов, слотов, access и settings;
+    type tags `i` / `b` / `t`.
+  - Заполнение `TypeRegistry` и `GameModeRegistry`;
+    `mod_schema_hash`.
+  - **Файлы:** `src/script/mod_schema_compile.{h,cpp}`,
+    `src/script/type_registry.cpp`, `src/script/game_mode.cpp`.
+  - **Готово:** порядок вызовов не меняет hash; dump ↔ compiled schema.
+
+- [ ] **P0-10. Хеши загрузки.**
+  - `package_hash`, `manifest_hash`, `mod_schema_hash`,
+    `behavior_hash`, `view_hash` по
+    [08-multiplayer.md, 8.6](08-multiplayer.md#86-хеши).
+  - FNV-1a 64, lowercase hex, 16 символов; aggregate по модам.
+  - **Файлы:** новый `src/script/mod_hash.{h,cpp}`,
+    `src/script/script_host.cpp`.
+  - **Готово:** golden tests; изменение `README.md` меняет package, но
+    не behavior.
+
+### P0-C. Поведение
+
+- [ ] **P0-11. `mod:start` и `register_object`.**
+  - `mod:register_object(name)` возвращает `Object`; сеттеры
+    `set_model`, `set_height`, `set_scale`, `set_label`; callbacks
+    `on_create`, `on_tick`, `on_damage`, `on_destroy`.
+  - Регистрация только в `mod:start`; unknown/duplicate/outside —
+    ошибки.
+  - `mod:on_stop(ctx)` вызывается в обратном порядке после остановки
+    новых callbacks/таймеров и до отмены подписок; ошибка — warning.
+  - **Файлы:** `src/script/behavior_host.{h,cpp}`,
+    `src/script/scripted_object.{h,cpp}`,
+    `src/script/live_session.cpp`.
+  - **Готово:** turret example работает в single-player.
+
+- [ ] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
+  - `set_title`, `set_setting_default`, `on_start`, `on_tick`,
+    `on_finish`, `on_host_start`, `finish`,
+    `use_checkpoint_race`, `use_timed_race`.
+  - Драйверы, конфликты, обязательные default'ы.
+  - **Файлы:** `src/script/game_mode.{h,cpp}`,
+    `src/script/live_session.{h,cpp}`, новый
+    `src/script/multiplayer_mode_handle.{h,cpp}`.
+  - **Готово:** control-point и checkpoint-race примеры;
+    `behavior_*` тесты.
+
+- [ ] **P0-13. `ctx` и gating.**
+  - Core: `log`, `diagnostics`, `events`, `timer`, `rng`, `save`,
+    `mods`.
+  - Host: `content`, `world`, `net`, `multiplayer_mode`, `input`, `ui`,
+    `audio`, `fx` — только по `requires`.
+  - `ctx` read-only; `requires_missing` с подсказкой, какую capability
+    добавить.
+  - **Файлы:** новый `src/script/mod_context.{h,cpp}`,
+    `src/script/live_session.cpp`.
+  - **Готово:** negative-тесты на каждую capability.
+
+- [ ] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
+  - `create` возвращает `ObjectCreation`; `get`, `find`, `delete`,
+    `on`; `Object:get`, `set`, `set_view`, `set_visible_to`, `delete`,
+    `on`.
+  - Coalescing, revision, `created` / `rejected` в одном тике.
+  - **Файлы:** `src/script/live_session.cpp`, новый
+    `src/script/object_handle.{h,cpp}`, `src/network_entity*`.
+  - **Готово:** turret и control-point создают объекты; `on_rejected`
+    приходит; stale revision обрабатывается.
+
+- [ ] **P0-15. `ctx.multiplayer_mode` и контекст режима.**
+  - `context`, `setting`, `is_host`, `object_type`, `show_message`,
+    `set_compass`, `set_spawn`, `finish`.
+  - `ctx.settings`; обычная single-player кампания →
+    `context() == nil`.
+  - **Файлы:** `src/script/live_session.cpp`,
+    `src/script/game_mode.cpp`.
+  - **Готово:** control-point проходит; single-player не активирует
+    режим.
+
+- [ ] **P0-16. `vangers.api` и `vangers.mods`.**
+  - `api.version = 2`, `engine_version`, `features`, `require`.
+  - `vangers.mods.<name>` read-only; публичные функции мода.
+  - **Файлы:** `src/script/script_engine.cpp`,
+    `src/script/script_host.cpp`.
+  - **Готово:** core-скрипт вызывает `vangers.mods.turret.deploy`; мод
+    не видит глобальный `vangers`.
+
+### P0-D. Инструменты
+
+- [ ] **P0-17. CLI `vangers mod ...`.**
+  - `validate`, `schema`, `hash`, `list`; exit codes; stderr;
+    `--format`; `--no-behavior`; `contract` — deprecated-алиас `schema`.
+  - **Файлы:** новый `tools/vangers_mod.cpp` с `RunModTool`, target
+    `vangers_mod` в `CMakeLists.txt`; обёртка `vangers mod ...` для
+    установленного бинарника; `tests/script_mod_tool_test.cpp`.
+  - **Готово:** `vangers mod validate mods/turret` и
+    `vangers mod schema mods/turret` работают.
+
+- [ ] **P0-18. Validation ctx.**
+  - Заглушки host-пространств; мутации возвращают
+    `nil, not_available`; таймеры не тикают; регистрация записывается.
+  - **Файлы:** `src/script/mod_context.cpp`, `tools/vangers_mod.cpp`.
+  - **Готово:** `validate` работает без игры; `--no-behavior` пропускает
+    `mod:start`.
+
+- [ ] **P0-19. Dump схемы.**
+  - Стабильный TOML; сортировка; `team` только если задан;
+    `required` / `opaque` только если `true`; `--format json`.
+  - **Файлы:** `src/script/mod_schema_dump.{h,cpp}`.
+  - **Готово:** dump парсится обратно; два запуска идентичны.
+
+- [ ] **P0-20. `hash` и CI-рецепт.**
+  - Печать `name`, `version`, `package`, `manifest`, `mod_schema`,
+    `behavior`, `view`.
+  - **Файлы:** `tools/vangers_mod.cpp`, `src/script/mod_hash.cpp`.
+  - **Готово:** `vangers mod hash` стабилен; CI diff dump.
+
+### P0-E. Тесты и документация
+
+- [ ] **P0-21. Unit-тесты.**
+  - Манифест, зависимости, schema validation, sandbox, dump, hash,
+    limits.
+  - **Файлы:** `tests/script_mod_manifest_test.cpp`,
+    `tests/script_mod_schema_test.cpp`,
+    `tests/script_mod_sandbox_test.cpp`,
+    `tests/script_mod_schema_dump_test.cpp`,
+    `tests/script_mod_hash_test.cpp`.
+  - **Готово:** `ctest -R mod_` зелёный.
+
+- [ ] **P0-22. Integration-тесты.**
+  - Single-player: мод загружается, объект создаётся, view рисуется.
+  - Multiplayer: два клиента; mismatch; rejection; host migration;
+    unload.
+  - **Файлы:** `tests/script_live_session_test.cpp`,
+    `tests/script_live_network_test.cpp`,
+    `tests/script_mod_content_test.cpp`.
+  - **Готово:** acceptance из
+    [09-tooling.md, 9.6](09-tooling.md#96-тесты).
+
+- [ ] **P0-23. Determinism-тесты.**
+  - Два dump/hash идентичны; `math.random` в схеме не компилируется;
+    порядок `add_object` не влияет на hash.
+  - **Готово:** тесты в CI.
+
+- [ ] **P0-24. Примеры и as-built docs.**
+  - `examples/turret`, `control-point`, `checkpoint-race`,
+    `content-only` проходят `validate`.
+  - Обновить `docs/scripting/spec` и `docs/scripting/network-mods.md`
+    ссылками на target.
+  - **Готово:** `vangers mod validate` на всех примерах; ссылки
+    резолвятся.
+
+## 12.5. P1 — пространства и миграция
+
+- [ ] **P1-01. `vangers.world`.**
+  - `get`, `list`, `find`, `neighbors`, `local_player`,
+    `list_players`, `list_actors`, `tick`, `time_ms`, `state_hash`,
+    `reload`.
+  - `vangers.game` и `vangers.sim` — алиасы; live и headless дают одну
+    форму.
+  - **Файлы:** `src/script/live_session.cpp`,
+    `src/script/headless_world.cpp`, новый `world_api`.
+  - **Готово:** parity-тест live/headless.
+
+- [ ] **P1-02. `vangers.content`.**
+  - `data`, `types`, `packs`, `text`, `toml`; `vangers.data.*` —
+    алиасы.
+  - **Файлы:** `src/script/game_data.cpp`,
+    `src/script/script_engine.cpp`.
+  - **Готово:** content-only мод; gating по `content`.
+
+- [ ] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
+  - `net.create/update/delete` → `net.objects.*`; очередь actions.
+  - **Файлы:** `src/script/live_session.cpp`, `src/network_entity*`.
+  - **Готово:** старые имена — алиасы; новые тесты.
+
+- [ ] **P1-04. `vangers.input`.**
+  - `new_queue`, `request`, `pending`, `clear`, `actions`;
+    `vangers.player` — алиас.
+  - **Файлы:** `src/script/script_engine.cpp`,
+    `src/script/live_session.cpp`.
+  - **Готово:** input-тесты.
+
+- [ ] **P1-05. `vangers.multiplayer_mode`.**
+  - `vangers.mode` — алиас; `show_message`;
+    `context`, `setting`, `object_type`, `finish`.
+  - **Файлы:** `src/script/live_session.cpp` (`LuaMode*`).
+  - **Готово:** control-point без `vangers.mode`.
+
+- [ ] **P1-06. `vangers.world.command.*`.**
+  - `inventory.add`, `trade.buy`, `combat.damage`, `spawn.object`,
+    `travel.enter_town`, `get_results`.
+  - `vangers.game.command.*` — алиасы.
+  - **Файлы:** `src/script/live_session.cpp`, `src/uvs/live_*`.
+  - **Готово:** command-тесты; capability `inventory`, `trade`,
+    `combat`, `spawn`, `travel`.
+
+- [ ] **P1-07. Встроенные моды на schema 2.**
+  - `scripts/mods/turret` и `scripts/mods/example`: `mod:init` /
+    `mod:start`, `requires`, `add_object`, `add_multiplayer_mode`.
+  - `hot_zone` → `control_point`.
+  - **Файлы:** `scripts/mods/**`, `tests/script_fixtures/**`.
+  - **Готово:** игра запускается; `types.toml` / `modes.toml` не нужны.
+
+- [ ] **P1-08. `requires` enforcement.**
+  - `ctx` не содержит неразрешённых пространств;
+    `manifest_content_capability`; `vangers` недоступен моду.
+  - **Файлы:** `src/script/mod_context.cpp`,
+    `src/script/script_host.cpp`.
+  - **Готово:** negative-тесты по каждой capability.
+
+- [ ] **P1-09. Content TOML без legacy-секций.**
+  - Запретить `[[objects]]` и `[[game_modes]]` в `content/**/*.toml`;
+    ошибка `manifest_legacy_mod_schema_section`.
+  - **Файлы:** `src/script/game_data.cpp`.
+  - **Готово:** тест на каждый legacy-раздел.
+
+- [ ] **P1-10. P1 docs и тесты.**
+  - Обновить `docs/scripting/*`, `docs/spec/mod-api/*`, changelog.
+  - **Готово:** `ctest`; примеры; нет новых предупреждений.
+
+## 12.6. P2 — протокол и сервер
+
+- [ ] **P2-01. `VANGERS-OBJECTS/4`.**
+  - `NetworkEntity*` → `NetworkObject*` (или alias),
+    `state` → `properties`, `visible_to`, `team`, `content_hash`.
+  - `OBJECT_REJECTED`; creation/handle semantics; symbol ids.
+  - **Файлы:** `src/network_entity.{h,cpp}`,
+    `src/network_entity_store.*`, `src/network_entity_world.*`,
+    `src/network_game_mode_runtime.*`, `src/network.{h,cpp}`,
+    `src/zmod_client.*`.
+  - **Готово:** protocol-тесты; client/server interop.
+
+- [ ] **P2-02. `VANGERS-GAMECONFIG/4`.**
+  - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
+    `access`, `default_access`, `settings_schema`, `settings_values`,
+    `mod_schema_hash`, `behavior_hash`.
+  - Убрать reserved-поля `authority.*` и `mode_schema_hash`.
+  - **Файлы:** `src/network_game_config.{h,cpp}`,
+    `src/network_game_mode_runtime.*`.
+  - **Готово:** hash mismatch отклоняет join.
+
+- [ ] **P2-03. `VANGERS-MODS/2`.**
+  - `name`, `version`, `package_hash`, `flags`, `requires`,
+    `dependencies`; aggregate `manifest_hash`.
+  - **Файлы:** `src/network_mod_manifest.{h,cpp}`,
+    `src/script/script_host.cpp`.
+  - **Готово:** manifest-тесты; failed-моды исключены.
+
+- [ ] **P2-04. Контракт для серверного репозитория (внешняя
+  зависимость).**
+  - `NetworkObject`, `object_rejected`, раздельные хеши,
+    visibility/access; сервер не читает Lua и TOML.
+  - **Внешняя зависимость:** sibling server repo. В этом репозитории
+    меняется только клиент и протокол; PR для сервера не входит в этот
+    чеклист. Серверные задачи — S-01..S-12 ниже.
+  - Детали артефактов и проверок —
+    [08-multiplayer.md, 8.2–8.13](08-multiplayer.md#82-артефакты).
+  - **Готово:** interop acceptance с сервером.
+
+- [ ] **P2-05. Runtime cutover.**
+  - `ctx.net.objects` на новом проводе; `vangers.net.*` — алиасы;
+    save/replay version bump.
+  - **Файлы:** `src/script/live_session.cpp`,
+    `src/script/headless_world.cpp`, `src/script/headless_save.cpp`,
+    `src/script/live_save.cpp`.
+  - **Готово:** multiplayer acceptance; старые сейвы мигрируют.
+
+- [ ] **P2-06. Хеши и mismatch UX.**
+  - `manifest_hash` и `mod_schema_hash` на сервере; `behavior_hash` на
+    клиентах; `view_hash` — warning, `--strict-view` — gate.
+  - Понятные ошибки: какой мод, файл или объект не совпал.
+  - **Файлы:** `src/script/mod_hash.*`, `src/network_*`,
+    `src/script/live_session.cpp`.
+  - **Готово:** mismatch-тесты; сообщения.
+
+- [ ] **P2-07. Host migration.**
+  - `on_host_start`; durable state в объектах;
+    `RESTORE_CONNECTION`; `HOST_CHANGED`.
+  - **Файлы:** `src/network_game_mode_runtime.*`,
+    `src/script/live_session.cpp`.
+  - **Готово:** integration-тест.
+
+- [ ] **P2-08. Save и replay.**
+  - Версия save/replay metadata (не путать с `vangers.api.version`),
+    миграция с v1; replay metadata.
+  - **Файлы:** `src/script/headless_save.*`,
+    `src/script/live_save.*`, `tests/script_replay*`.
+  - **Готово:** старый save загружается; новый save round-trip.
+
+- [ ] **P2-09. P2 acceptance.**
+  - Два клиента с одинаковым пакетом; behavior mismatch; schema
+    mismatch; rejection; host migration; unload.
+  - **Готово:** `ctest`; server interop.
+
+### P2-S. Серверный репозиторий (внешняя зависимость)
+
+Задачи для sibling server repo (`vangers-srv`). Они не входят в PR
+этого репозитория, но P2 не закрыт, пока S-01..S-12 и interop
+acceptance не выполнены. Пути модулей — ориентиры: структура server
+repo может отличаться.
+
+- [ ] **S-01. Зафиксировать protocol/capability set.**
+  - Принимать `VANGERS-MODS/2`, `VANGERS-OBJECTS/4`,
+    `VANGERS-GAMECONFIG/4`; проверять capability string и отклонять
+    join при отсутствии нужной.
+  - Согласовать `kProtocolVersion` с клиентом; старые
+    `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3`, `VANGERS-ENTITIES/3`
+    допустимы только на время rollout и удаляются в S-11.
+  - **Готово:** handshake-тесты; target-клиент входит, старый — нет.
+
+- [ ] **S-02. `VANGERS-MODS/2`: manifest и `manifest_hash`.**
+  - Парсер entries: `name`, `version`, `package_hash`, `flags`,
+    `requires`, `dependencies`.
+  - Per-game freeze, aggregate `manifest_hash`, сравнение с клиентом,
+    исключение failed-модов; ошибки malformed/mismatch.
+  - **Модули:** `mod_manifest`, game attach/handshake.
+  - **Готово:** Rust-тесты manifest; mismatch отклоняет join.
+
+- [ ] **S-03. `VANGERS-OBJECTS/4`: registry.**
+  - Object record: `name`, `version`, `visible_to`, `team`,
+    `properties`, `content_hash`; aggregate `mod_schema_hash`.
+  - Sealed registry на игру, детерминированные symbol ids, проверка
+    `type_version`.
+  - **Модули:** `mod_entity`, registry/handshake.
+  - **Готово:** registry hash стабилен; неизвестный объект отклонён.
+
+- [ ] **S-04. Object store и wire path.**
+  - `NetworkObject`: `object_id`, `object_type`, `type_version`,
+    `station_id`, `world_id`, `x/y/radius`, `revision`, `visible_to`,
+    `team`, `properties`.
+  - Create/update/delete/snapshot; generation; idempotency
+    `(owner, client_seq)`; `OBJECT_REJECTED`.
+  - **Модули:** `mod_entity`, `server/callback/entity_*`.
+  - **Готово:** round-trip, retry и stale revision.
+
+- [ ] **S-05. Access enforcement.**
+  - `owner` / `host` / `everyone` для create/update/delete;
+    `default_access` для слотов без правила.
+  - Проверять текущий и новый слот при update; `same_world` при
+    update; delete мир не проверяет; host-only нельзя обойти сменой
+    слота.
+  - **Готово:** матрица тестов по каждому значению и операции.
+
+- [ ] **S-06. Visibility filtering.**
+  - `same_world`, `owner`, `team`, `everyone`; фильтрация broadcast и
+    snapshot; `team` без явного значения — команда owner.
+  - **Готово:** два клиента не видят чужих записей; snapshot не
+    протекает.
+
+- [ ] **S-07. Property validation.**
+  - `int`/`bool`/`text`; `min`/`max`/`max_text`; `required`;
+    `opaque`; лимиты полей и записей.
+  - **Готово:** `property_violation`, `unknown_object_type`,
+    `limit_exceeded`; `type_version` проверяется.
+
+- [ ] **S-08. `VANGERS-GAMECONFIG/4`.**
+  - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
+    `access`, `default_access`, `settings_schema`, `settings_values`,
+    `mod_schema_hash`, `behavior_hash`.
+  - Убрать reserved-поля `authority.*` и `mode_schema_hash`; сервер
+    интерпретирует только `slots`/`access`/`default_access`.
+  - **Модули:** `game_config`, `set_game_data`.
+  - **Готово:** join rebuild и hash match.
+
+- [ ] **S-09. Hash policy и mismatch UX.**
+  - `manifest_hash` и `mod_schema_hash` — gate на сервере;
+    `behavior_hash` сравнивают клиенты; `view_hash` — warning,
+    `--strict-view` — gate.
+  - Ошибки называют мод, объект или поле, а не только «mismatch».
+  - **Готово:** тесты mismatch и понятные сообщения.
+
+- [ ] **S-10. Host migration и restore.**
+  - Host — клиент, настроивший игру; 60 секунд на restore;
+    `RESTORE_CONNECTION`; `HOST_CHANGED`; snapshot новому хосту.
+  - Durable state — в replicated objects, не в Lua locals.
+  - **Готово:** two-client тест миграции и reconnect.
+
+- [ ] **S-11. Удалить legacy-протокол.**
+  - `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3`, `VANGERS-ENTITIES/3`,
+    `ENTITY_*`, `entity`/`state`/`role` в публичных именах; старые
+    парсеры и тесты.
+  - Сервер не читает Lua и TOML ни в одной фазе.
+  - **Готово:** grep по legacy пуст; target-тесты зелёные.
+
+- [ ] **S-12. Server acceptance.**
+  - Rust-тесты `mod_manifest`, `game_config`, `mod_entity`,
+    `snake_acceptance`; добавить object/access/visibility/hash/host
+    migration.
+  - Два клиента, одинаковый пакет, join/reject/reconnect.
+  - **Готово:** CI server repo; interop с P2-09.
+
+## 12.7. P3 — удаление старого
+
+- [ ] **P3-01. Удалить алиасы API.**
+  - `vangers.api_version`, `vangers.version`, `vangers.require`;
+    `vangers.game`, `vangers.sim`; `vangers.player`;
+    `vangers.data.*`; `net.create/update/delete`; `mode.message`;
+    `vangers.mode`; `mod.types`, `mod.modes`;
+    `vangers.mode.register`.
+  - **Файлы:** `src/script/script_engine.cpp`,
+    `src/script/live_session.cpp`, `src/script/game_data.cpp`.
+  - **Готово:** grep по старым именам пуст, кроме migration-документации.
+
+- [ ] **P3-02. Удалить legacy TOML.**
+  - `content/types.toml`, `content/modes.toml`, schema 1 parser,
+    legacy-поля `TypeRegistry`.
+  - **Файлы:** `src/script/game_data.cpp`,
+    `src/script/script_host.cpp`, `src/script/type_registry.*`,
+    `src/script/game_mode.*`.
+  - **Готово:** loader не содержит TOML-схему; старые тесты удалены.
+
+- [ ] **P3-03. Переименовать C++ термины.**
+  - `entity` → `object`, `state` → `properties`, `permission` →
+    `access`, `config` → `settings`, `role` → `slot`,
+    `presentation` → `view`, `scripted` → `lua` (где это публичное имя).
+  - **Файлы:** `src/network_entity*` → `src/network_object*`,
+    `src/script/*`.
+  - **Готово:** в public headers нет старых терминов; base type names
+    не тронуты.
+
+- [ ] **P3-04. Запретить запись в `vangers.*`.**
+  - Read-only metatable; sandbox; ошибка `ctx_read_only`.
+  - **Файлы:** `src/script/script_engine.cpp`,
+    `src/script/mod_context.cpp`.
+  - **Готово:** тест на запись в `vangers`, `ctx`, `vangers.mods`.
+
+- [ ] **P3-05. Удалить старые тесты и fixtures.**
+  - `tests/script_fixtures/**` schema 1; тесты `vangers.mode`; старые
+    имена.
+  - **Готово:** `ctest` зелёный; мёртвых fixtures нет.
+
+- [ ] **P3-06. Release gate.**
+  - Не раньше двух релизов после P1; changelog; migration guide;
+    предупреждение за релиз до удаления.
+  - **Готово:** release checklist.
+
+## 12.8. Сквозные задачи
+
+- [ ] **C-01. Save/replay compatibility на каждом этапе.**
+  - После P0, P1 и P2 проверить, что старый save/replay читается или
+    имеет явную миграцию.
+  - **Файлы:** `src/script/headless_save.*`, `src/script/live_save.*`.
+
+- [ ] **C-02. Docs и changelog.**
+  - `docs/spec/mod-api/*` — target; `docs/scripting/spec/*` — as-built;
+    changelog на каждый этап.
+  - **Готово:** ссылки резолвятся; нет противоречий между target и
+    as-built.
+
+- [ ] **C-03. CI.**
+  - `vangers mod validate`, `vangers mod schema` diff, `vangers mod hash`,
+    `ctest`.
+  - **Готово:** CI ловит изменение схемы и hash.
+
+- [ ] **C-04. Security и limits.**
+  - Sandbox, пути, лимиты пакета, VM budget, `limit_exceeded`.
+  - **Готово:** тесты на лимиты и бюджет из appendix B.
+
+- [ ] **C-05. Diagnostics.**
+  - `ctx.diagnostics.report()`, deprecation warning один раз на имя,
+    `path:line` в ошибках.
+  - **Готово:** тесты на warning и report.
+
+- [ ] **C-06. Performance.**
+  - Бюджет `mod:init` / `mod:start` / callbacks; отсутствие регрессии
+    на загрузке.
+  - **Готово:** perf gate в CI.
+
+## 12.9. Что не входит
+
+- Серверная реализация: отдельный репозиторий. Это не значит, что сервер
+  не меняется: P2-S (S-01..S-12) — внешние задачи, но код и PR — в
+  server repo.
+- Байт-в-байт wire format: спецификация его не фиксирует.
+- UI-панели и вёрстка.
+- Полные payload'ы `world.command.*`: здесь только имена и gating.
+- Криптографические подписи модов.
+
+## 12.10. Первые три PR
+
+1. **P0-02 + P0-03** — манифест schema 2 и один `ModPackage`.
+2. **P0-05 + P0-06 + P0-07** — модель схемы, Lua API и песочница.
+3. **P0-08 + P0-09 + P0-19** — валидация, компилятор и dump.
+
+После третьего PR уже можно прогнать `vangers mod schema` на примерах
+и увидеть, где спецификация расходится с кодом.
