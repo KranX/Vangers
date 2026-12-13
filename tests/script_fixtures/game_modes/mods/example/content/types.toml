@@ -680,4 +680,4 @@ default = 1000
 [[game_modes.fields]]
 name = "zone_radius"
 type = "int"
-default = 200
+default = 500

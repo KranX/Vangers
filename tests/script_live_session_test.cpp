@@ -1993,7 +1993,7 @@ vangers.mode.register("test:scripted", {
 	LiveNetworkField hot_zone_radius;
 	hot_zone_radius.name = "zone_radius";
 	hot_zone_radius.type = LiveNetworkFieldType::Int;
-	hot_zone_radius.int_value = 200;
+	hot_zone_radius.int_value = 500;
 	hot_zone_context.fields.push_back(hot_zone_radius);
 
 	core::ActorState hot_zone_player;
