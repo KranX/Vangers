@@ -3586,8 +3586,19 @@ void aciChangeItem(actintItemData *p) {
 		it = aScrDisp->get_iitem(p->type);
 
 	p1 = aScrDisp->resolve_item_owner(p);
-	if (!p1)
+	if (!p1) {
+		// A dragged item is temporarily outside the matrix. Match the exact device,
+		// not another copy of the same type whose effect may still be active.
+		invItem *held = aScrDisp->curItem;
+		if (!(aScrDisp->flags & AS_ISCREEN) && (aScrDisp->flags & AS_INV_MOVE_ITEM) && held &&
+			held->item_ptr == p) {
+			p->actintOwner = held;
+			it->clone(held);
+			aScrDisp->refresh_move_item();
+			aScrDisp->flags |= aMS_MOVED;
+		}
 		return;
+	}
 	it->clone(p1);
 
 	if (!(aScrDisp->flags & AS_ISCREEN) && aScrDisp->curMode == AS_INV_MODE)
