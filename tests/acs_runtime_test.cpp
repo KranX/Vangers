@@ -1,7 +1,9 @@
 #include "global.h"
 
 #include "actint/aci_scr.h"
+#include "actint/raster_text.h"
 #include "iscreen/hfont.h"
+#include "localization/catalog.h"
 #include "saves/text.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
@@ -19,11 +21,15 @@ void acsLoadFonts();
 void acsFreeFonts();
 void acsCompressData(char *);
 void acsDecompressData(char *);
+void acsPrepareSlotName(int, int);
+void acsPrepareSlotNameInput(int, int);
+void LoadingMessage(int);
+extern sqFont sysfont;
 void aciPutSpr32(int, int, int, int, void *, int, int);
 int acsStrLen(int, unsigned char *, int);
-extern char *acsBackupStr;
 extern HFont **acsFntTable;
 extern const char *aciSTR_ON, *aciSTR_OFF;
+extern const char *aciSTR_EMPTY_SLOT, *aciSTR_UNNAMED_SAVE;
 
 namespace {
 void check(bool ok, const char *message) {
@@ -313,6 +319,57 @@ void save_format() {
 		check(restored == payload, "Legacy gameplay payload changed");
 	}
 }
+void loading(bool ttf) {
+	init_video();
+	vangers::localization::request_locale("ja");
+	vangers::settings::settings_manager().get_mutable().video.ttf_text = ttf;
+	// The startup screen precedes the actint font loaders.
+	std::array<unsigned char, 16> cell{};
+	cell.fill(255);
+	std::array<void *, 256> glyphs;
+	glyphs.fill(cell.data());
+	sysfont = {256, 0, 255, 8, 16, glyphs.data()};
+	LoadingMessage(1);
+	auto *buffer = XGR_Obj.get_active_render_buffer();
+	auto *layer = xgr::text::find(buffer);
+	if (ttf) {
+		check(layer && !layer->empty(), "Startup sent Japanese text to the bitmap font");
+		std::array<SDL_Color, 256> palette{};
+		palette[255] = {255, 255, 255, 255};
+		const auto pixels = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+		const auto same_message = [&](const auto &other) {
+			return std::equal(
+				pixels.end() - 18 * XGR_MAXX, pixels.end(), other.end() - 18 * XGR_MAXX
+			);
+		};
+		LoadingMessage(0);
+		check(
+			same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
+			"Repeated loading draws accumulated coverage"
+		);
+		XGR_Fill(0);
+		check(layer->empty(), "Loading text survived a screen clear");
+		const char *label = vangers::localization::text("service.loading");
+		aOutSystemTextUtf8(8, XGR_MAXY - 20, sysfont, label, 255);
+		check(
+			same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
+			"Loading message did not use the original UTF-8"
+		);
+		XGR_Fill(0);
+		const auto lost = vangers::settings::cp866_to_utf8(vangers::settings::utf8_to_cp866(label));
+		aOutSystemTextUtf8(8, XGR_MAXY - 20, sysfont, lost.c_str(), 255);
+		check(
+			!same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
+			"Japanese loading rendered as question marks"
+		);
+	} else {
+		check(!layer && buffer[(XGR_MAXY - 20) * XGR_MAXX + 9] == 255, "Lost bitmap loading line");
+	}
+	sysfont = {};
+	XGR_Finit();
+	SDL_Quit();
+}
+
 void runtime() {
 	init_video();
 	acsScrD = new aciScreenDispatcher;
@@ -352,11 +409,14 @@ void runtime() {
 		vangers::text::pop_back(less);
 		check(std::string(field->string) == less + "_", "Backspace split a scalar");
 		key(SDLK_ESCAPE);
-		check(std::string(field->string) == full && !acsBackupStr, "Cancel lost backup");
+		check(std::string(field->string) == full && !acsScrD->activeInput, "Cancel lost backup");
 		acsScrD->PrepareInput(2);
 		field->string[std::strlen(field->string) - 1] = ' ';
 		key(SDLK_RETURN);
-		check(std::string(field->string) == full && !acsBackupStr, "Blink/commit changed input");
+		check(
+			std::string(field->string) == full && !acsScrD->activeInput,
+			"Blink/commit changed input"
+		);
 	}
 	field->MaxStrLen = 20;
 	field->alloc_str();
@@ -374,6 +434,72 @@ void runtime() {
 	check(field->get_state() == 1 && std::string(field->string) == "ВКЛ", "Toggle is not UTF-8");
 	field->change_state();
 	check(field->get_state() == 0 && std::string(field->string) == "ВЫКЛ", "Toggle failed");
+	aciSTR_ON = aciSTR_OFF = "同じ";
+	field->set_state(1);
+	check(field->get_state() == 1, "A translation collision disabled the switch");
+	field->change_state();
+	check(!field->get_state(), "A translation collision prevented toggling");
+	field->MaxStrLen = 1;
+	field->set_state(0);
+	check(!field->get_state() && std::string(field->string) == "同", "Truncated OFF changed state");
+	field->MaxStrLen = 20;
+
+	aciSTR_EMPTY_SLOT = "空き枠";
+	aciSTR_UNNAMED_SAVE = "無題";
+	std::filesystem::create_directories("savegame");
+	const auto edit = [&](int slot) {
+		acsPrepareSlotName(2, slot);
+		acsPrepareSlotNameInput(2, slot);
+		acsScrD->PrepareInput(2);
+	};
+	acsPrepareSlotName(2, 9000);
+	acsPrepareSlotNameInput(2, 9000);
+	check(
+		std::string(field->string) == aciSTR_EMPTY_SLOT,
+		"Selecting a slot cleared it before the input event"
+	);
+	// Selection and ACS_INPUT_STRING are separate events. Another slot may win the race.
+	auto *other = new aciScreenInputField;
+	other->ID = 3;
+	other->MaxStrLen = 20;
+	other->alloc_str();
+	other->set_string("二");
+	screen->AddObject(other);
+	acsPrepareSlotNameInput(3, 9002);
+	acsScrD->PrepareInput(3);
+	key(SDLK_ESCAPE);
+	check(std::string(other->string) == "二", "Cancel used the previous slot's backup");
+	acsPrepareSlotNameInput(2, 9000);
+	acsScrD->PrepareInput(2);
+	check(std::string(field->string) == "_", "Empty slot label became user input");
+	text("編集");
+	key(SDLK_ESCAPE);
+	check(std::string(field->string) == aciSTR_EMPTY_SLOT, "Cancel lost empty slot label");
+	for (const char *blank : {"", "   "}) {
+		acsScrD->PrepareInput(2);
+		text(blank);
+		key(SDLK_RETURN);
+		check(std::string(field->string) == aciSTR_EMPTY_SLOT, "Blank edit lost slot label");
+	}
+	acsScrD->PrepareInput(2);
+	text("編集");
+	key(SDLK_RETURN);
+	acsScrD->PrepareInput(2);
+	check(std::string(field->string) == "編集_", "Reopening cleared an edited slot");
+	key(SDLK_ESCAPE);
+	for (const std::string name : {aciSTR_EMPTY_SLOT, aciSTR_UNNAMED_SAVE, ""}) {
+		XStream file("savegame/save9001.dat", XS_OUT);
+		file < vangers::saves::text_header(name, "");
+		file.write(name.data(), name.size());
+		file.close();
+		edit(9001);
+		check(std::string(field->string) == name + "_", "Save title mistaken for a placeholder");
+		key(SDLK_ESCAPE);
+		check(
+			std::string(field->string) == (name.empty() ? aciSTR_UNNAMED_SAVE : name),
+			"Cancel restored the wrong save title"
+		);
+	}
 	cleanup();
 	XGR_Finit();
 	SDL_Quit();
@@ -396,6 +522,8 @@ int main(int argc, char **argv) {
 			);
 		else if (argc == 3 && std::string(argv[1]) == "--render")
 			rendering(std::string(argv[2]) == "ttf");
+		else if (argc == 3 && std::string(argv[1]) == "--loading")
+			loading(std::string(argv[2]) == "ttf");
 		else if (argc == 2 && std::string(argv[1]) == "--save")
 			save_format();
 		else if (argc == 2 && std::string(argv[1]) == "--runtime")

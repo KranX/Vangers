@@ -56,6 +56,16 @@ void init_ttf_font() {
 	}
 }
 
+vangers::actint::TextLayout
+native_layout(const char *text, const vangers::actint::FontStyle &style) {
+	try {
+		return ttf_font->layout(text, style);
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
+		return {};
+	}
+}
+
 vangers::actint::TextLayout native_layout(
 	const void *text,
 	aciFont *font,
@@ -88,19 +98,20 @@ vangers::actint::TextLayout native_layout(
 		}
 		style.icons = std::move(icons);
 	}
-	try {
-		return ttf_font->layout(static_cast<const char *>(text), style);
-	} catch (const std::exception &error) {
-		ErrH.Abort(error.what());
-		return {};
-	}
+	return native_layout(value.data(), style);
 }
 
-std::shared_ptr<const xgr::text::Image>
-native_paint(void *buffer, int x, int y, vangers::actint::TextLayout layout, bool screen = false) {
+std::shared_ptr<const xgr::text::Image> native_paint(
+	void *buffer,
+	int x,
+	int y,
+	const vangers::actint::TextLayout &layout,
+	bool screen = false
+) {
 	if (!layout.image)
 		return {};
-	auto *layer = xgr::text::find(buffer);
+	auto *layer =
+		screen ? xgr::text::prepare(buffer, XGR_MAXX, XGR_MAXY, false) : xgr::text::find(buffer);
 	if (!layer) {
 		ErrH.Abort("actint TTF: unregistered text buffer");
 		return {};
@@ -109,12 +120,11 @@ native_paint(void *buffer, int x, int y, vangers::actint::TextLayout layout, boo
 		XGR_Obj.clipTop,
 		XGR_Obj.clipRight - XGR_Obj.clipLeft,
 		XGR_Obj.clipBottom - XGR_Obj.clipTop};
-	layout.ink_bounds.x += x;
-	layout.ink_bounds.y += y;
+	auto bounds = layout.ink_bounds;
+	bounds.x += x;
+	bounds.y += y;
 	layer->paint(
-		layout.ink_bounds,
-		layout.image,
-		screen && XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr
+		bounds, layout.image, screen && XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr
 	);
 	return layout.image;
 }
@@ -163,7 +173,6 @@ extern const char *iVideoPath;
 extern int aciCurDominance;
 extern int aciPrevDominance;
 
-extern char *acsBackupStr;
 extern unsigned char *palbuf;
 
 extern int RAM16;
@@ -5618,7 +5627,7 @@ void aciFreeAll(void) {
 void acsPrepareSlotName(int id, int slot_num) {
 	XBuffer XBuf;
 
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
+	auto *p = acsScrD->GetInputField(id);
 	if (!p)
 		return;
 
@@ -5628,26 +5637,20 @@ void acsPrepareSlotName(int id, int slot_num) {
 		XBuf < "0";
 	XBuf <= slot_num < ".dat";
 
-	if (const auto text = vangers::saves::read_text(XBuf.address()))
-		p->set_string(text->name.c_str());
+	const auto text = vangers::saves::read_text(XBuf.address());
+	p->placeholder = !text || text->name.empty();
+	if (p->placeholder)
+		p->set_string(text ? aciSTR_UNNAMED_SAVE : aciSTR_EMPTY_SLOT);
 	else
-		p->set_string(aciSTR_EMPTY_SLOT);
+		p->set_string(text->name.c_str());
 }
 
 void acsPrepareSlotNameInput(int id, int slot_num) {
-	int sz;
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (!p)
+	if (!acsScrD->GetInputField(id))
 		return;
 	if (acsScrD->activeInput) {
 		acsScrD->activeInput->StopEvents();
 		acsScrD->CancelInput();
-	}
-	if (!strcmp(p->string, aciSTR_EMPTY_SLOT) || !strcmp(p->string, aciSTR_UNNAMED_SAVE)) {
-		sz = strlen(p->string) + 1;
-		acsBackupStr = new char[sz];
-		strcpy(acsBackupStr, p->string);
-		p->set_string("");
 	}
 	acsCurrentSlotID = id;
 	acsCurrentSlotNum = slot_num;
@@ -5680,22 +5683,22 @@ void createDirIfNotExist(const fs::path &dirName) {
 #endif
 
 void acsSaveData(void) {
-	int i, null_flag = 1;
-	int slot = acsCurrentSlotNum, len, time_len;
+	int slot = acsCurrentSlotNum, time_len;
 	XBuffer XBuf;
 	XStream fh;
 
 	const char *ptr = NULL;
-	aciScreenInputField *p;
-
 	if (aciAutoSaveFlag) {
 		ptr = aciSTR_AUTOSAVE;
 		slot = ACS_NUM_SLOTS;
 	} else {
 		if (acsScrD->activeInput)
 			acsScrD->DoneInput();
-		p = (aciScreenInputField *)acsScrD->GetObject(acsCurrentSlotID);
-		ptr = p->string;
+		const auto *p = acsScrD->GetInputField(acsCurrentSlotID);
+		if (!p)
+			return;
+		// Store an unnamed save as a zero-length title, never as a translated label.
+		ptr = p->placeholder || p->is_blank() ? "" : p->string;
 	}
 	createDirIfNotExist("savegame");
 	if (slot != -1 && ptr) {
@@ -5703,16 +5706,6 @@ void acsSaveData(void) {
 		if (slot < 10)
 			XBuf < "0";
 		XBuf <= slot < ".dat";
-		len = strlen(ptr);
-		for (i = 0; i < len; i++) {
-			if (ptr[i] && ptr[i] != ' ')
-				null_flag = 0;
-		}
-		if (null_flag) {
-			ptr = aciSTR_UNNAMED_SAVE;
-			len = strlen(ptr);
-		}
-
 		if (aScrDisp->flags & AS_INV_MOVE_ITEM && aScrDisp->curItem->uvsDataPtr) {
 			((uvsActInt *)aScrDisp->curItem->uvsDataPtr)->pos_x = aScrDisp->curItem->MatrixX = -1;
 			((uvsActInt *)aScrDisp->curItem->uvsDataPtr)->pos_y = aScrDisp->curItem->MatrixY = -1;
@@ -5741,7 +5734,7 @@ void acsSaveData(void) {
 		time_len = aciXConv->tell();
 		fh.open(XBuf.address(), XS_OUT);
 		fh < header;
-		fh.write(ptr, len);
+		fh.write(ptr, strlen(ptr));
 		fh.write(aciXConv->address(), time_len);
 
 		CurrentWorld = prevWorld;
@@ -6121,121 +6114,86 @@ void aciLoadUVSList(XStream &fh, uvsActInt **p, int list_type) {
 	*p = (uvsActInt *)el;
 }
 
-#define ACI_FRAG_ADDITIONAL_LINES 4
-#define ACI_FRAG_TIMER 300
-#define ACI_FRAG_FONT 0
-
-const unsigned ACI_FRAG_COL0 = (252 | (246 << 8));
-const unsigned ACI_FRAG_COL1 = (143 | (135 << 8));
-const unsigned ACI_FRAG_COL2 = (156 | (151 << 8));
-const unsigned ACI_FRAG_COL3 = (173 | (166 << 8));
-const unsigned ACI_FRAG_COL4 = (200 | (195 << 8));
-const unsigned ACI_FRAG_COL5 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL6 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL7 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL8 = (252 | (246 << 8));
-const unsigned ACI_FRAG_COL9 = (156 | (151 << 8));
-
 void aciShowFrags(void) {
-	int i, num;
-	XBuffer XBuf;
-	PlayerData *p;
-	char *world_name;
-
-	static int fragColors[10] = {ACI_FRAG_COL0,
-		ACI_FRAG_COL1,
-		ACI_FRAG_COL2,
-		ACI_FRAG_COL3,
-		ACI_FRAG_COL4,
-		ACI_FRAG_COL5,
-		ACI_FRAG_COL6,
-		ACI_FRAG_COL7,
-		ACI_FRAG_COL8,
-		ACI_FRAG_COL9};
-
 	if (!NetworkON || !players_list.size())
 		return;
-	if (aScrDisp->curPrompt->NumStr) {
-		aScrDisp->curPrompt->free_mem();
+	auto *prompt = aScrDisp->curPrompt;
+	if (prompt->NumStr) {
+		prompt->free_mem();
 		return;
 	}
+	if (iCurMultiGame != VAN_WAR && iCurMultiGame != MECHOSOMA && iCurMultiGame != PASSEMBLOSS)
+		return;
 
 	iSortPlayers(1);
+	const int header = iCurMultiGame == VAN_WAR ? 4 : 0;
+	if (!header && !iNumPlayers)
+		return;
+	prompt->alloc_mem(header + iNumPlayers);
+	prompt->CurTimer = 0;
+	prompt->fontID = 0;
 
-	num = iNumPlayers;
-	if (iCurMultiGame == 0)
-		num += ACI_FRAG_ADDITIONAL_LINES; // Van-War
+	static constexpr unsigned colors[] = {252 | (246 << 8),
+		143 | (135 << 8),
+		156 | (151 << 8),
+		173 | (166 << 8),
+		200 | (195 << 8),
+		238 | (233 << 8),
+		238 | (233 << 8),
+		238 | (233 << 8),
+		252 | (246 << 8),
+		156 | (151 << 8)};
+	const auto add = [&](int row, const std::string &text, unsigned color = 5) {
+		prompt->add_utf8_str(row, text.c_str());
+		prompt->TimeBuf[row] = 300;
+		prompt->ColBuf[row] = colors[color < std::size(colors) ? color : 5];
+	};
 
-	aScrDisp->curPrompt->alloc_mem(num);
-	aScrDisp->curPrompt->CurTimer = 0;
+	if (header) {
+		const auto &limits = my_server_data.Van_War;
+		add(0, aciSTR_RESTRICTIONS);
+		add(1,
+			std::string(aciSTR_WINS) + " " + std::to_string(limits.MaxKills) + ", " +
+				aciSTR_MINUTES + " " + std::to_string(limits.MaxTime));
+		add(2, "");
+		add(3, aciSTR_STATISTICS);
+	}
 
-	aScrDisp->curPrompt->fontID = ACI_FRAG_FONT;
-
-	switch (iCurMultiGame) {
-	case 0: // VAN-WAR...
-
-		for (i = 0; i < ACI_FRAG_ADDITIONAL_LINES; i++) {
-			XBuf.init();
-			switch (i) {
-			case 0:
-				XBuf < aciSTR_RESTRICTIONS;
-				break;
-			case 1:
-				XBuf < aciSTR_WINS < " " <= my_server_data.Van_War.MaxKills < ", " <
-					aciSTR_MINUTES < " " <= my_server_data.Van_War.MaxTime;
-				break;
-			case 2:
-				XBuf < "";
-				break;
-			case 3:
-				XBuf < aciSTR_STATISTICS;
-				break;
-			}
-
-			aScrDisp->curPrompt->add_utf8_str(i, XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[5];
+	const auto *map = aScrDisp->wMap;
+	for (int i = 0; i < iNumPlayers; ++i) {
+		const auto &player = *iPlayers[i];
+		const auto &body = player.body;
+		const int id = map && body.world < AS_MAX_WORLD ? map->world_ids[body.world] : -1;
+		const auto *world = id >= 0 && id < AS_MAX_WORLD ? map->world_ptr[id] : nullptr;
+		std::string line = player.name;
+		if (world && world->name) {
+			const auto *label =
+				vangers::localization::catalog().find_text(std::string("world.") + world->name);
+			line += " (";
+			line += label ? label->c_str() : world->name;
+			line += ')';
 		}
-
-		for (i = 0; i < num - ACI_FRAG_ADDITIONAL_LINES; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < cp866_to_utf8(p->name).c_str() < " (" < world_name < ") : " < aciSTR_WINS <
-				" " <= p->body.kills < ", " < aciSTR_LOSSES < " " <= p->body.deaths;
-			aScrDisp->curPrompt->add_utf8_str(i + ACI_FRAG_ADDITIONAL_LINES, XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i + ACI_FRAG_ADDITIONAL_LINES] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i + ACI_FRAG_ADDITIONAL_LINES] = fragColors[p->body.color];
+		line += " : ";
+		switch (iCurMultiGame) {
+		case VAN_WAR:
+			line += aciSTR_WINS;
+			line += " " + std::to_string(body.kills) + ", " + aciSTR_LOSSES + " " +
+					std::to_string(body.deaths);
+			break;
+		case MECHOSOMA:
+			line += aciSTR_Ware1;
+			line += " " + std::to_string(body.MechosomaStat.ItemCount1) + "/" +
+					std::to_string(my_server_data.Mechosoma.ProductQuantity1) + " " + aciSTR_Ware2 +
+					" " + std::to_string(body.MechosomaStat.ItemCount2) + "/" +
+					std::to_string(my_server_data.Mechosoma.ProductQuantity2);
+			break;
+		case PASSEMBLOSS:
+			line += aciSTR_Checkpoints;
+			line += " " + std::to_string(body.PassemblossStat.CheckpointLighting) + "/" +
+					std::to_string(my_server_data.Passembloss.CheckpointsNumber);
+			break;
 		}
-		break;
-	case 1: // MECHOSOMA...
-		for (i = 0; i < num; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < cp866_to_utf8(p->name).c_str() < " (" < world_name < ") : " < aciSTR_Ware1 <
-				" " <= p->body.MechosomaStat.ItemCount1 < "/" <=
-				my_server_data.Mechosoma.ProductQuantity1;
-			XBuf < " " < aciSTR_Ware2 < " " <= p->body.MechosomaStat.ItemCount2 < "/" <=
-				my_server_data.Mechosoma.ProductQuantity2;
-			aScrDisp->curPrompt->add_utf8_str(i, XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];
-		}
-		break;
-	case 2: // PASSEMBLOSS...
-		for (i = 0; i < num; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < cp866_to_utf8(p->name).c_str() < " (" < world_name < ") : " <
-				aciSTR_Checkpoints < " " <= p->body.PassemblossStat.CheckpointLighting < "/" <=
-				my_server_data.Passembloss.CheckpointsNumber;
-			aScrDisp->curPrompt->add_utf8_str(i, XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];
-		}
-		break;
+		add(header + i, line, body.color);
 	}
 }
 
@@ -7677,6 +7635,28 @@ int sdlEventToCode(SDL_Event *event) {
 
 // The model stays UTF-8. Native width/draw share one layout; only the optional
 // bitmap view is lossy for glyphs outside CP866. Legacy APIs remain unchanged.
+std::shared_ptr<const xgr::text::Image>
+aPaintScreenText(int x, int y, const vangers::actint::TextLayout &layout) {
+	return native_paint(XGR_Obj.get_active_render_buffer(), x, y, layout, true);
+}
+
+int aOutSystemTextUtf8(int x, int y, sqFont &font, const char *text, int color) {
+	init_ttf_font();
+	if (!ttf_font) {
+		auto bytes = vangers::settings::utf8_to_cp866(text);
+		font.draw(x, y, bytes.data(), color, -1);
+		return int(bytes.size()) * font.sx;
+	}
+	vangers::actint::FontStyle style;
+	style.cell_width = font.sx;
+	style.cell_height = font.sy;
+	style.colour = color;
+	style.highlight_numbers = false;
+	const auto layout = native_layout(text, style);
+	aPaintScreenText(x, y, layout);
+	return layout.width;
+}
+
 int aStrLenUtf8(const void *text, int font, int space) {
 	if (ttf_font)
 		return native_layout(text, aScrFonts[font], 0, 0, space).width;
@@ -7732,13 +7712,10 @@ void aPutStr32Utf8(
 
 std::shared_ptr<const xgr::text::Image>
 aOutStrUtf8(int x, int y, int font, int color, const void *text, int space) {
-	if (ttf_font) {
-		auto *buffer = XGR_Obj.get_active_render_buffer();
-		xgr::text::prepare(buffer, XGR_MAXX, XGR_MAXY, false);
-		return native_paint(
-			buffer, x, y, native_layout(text, aScrFonts[font], color, 0, space, 1, false), true
+	if (ttf_font)
+		return aPaintScreenText(
+			x, y, native_layout(text, aScrFonts[font], color, 0, space, 1, false)
 		);
-	}
 
 	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts[font]->Size);
 	aOutStr(x, y, font, color, (unsigned char *)raster.data(), space);
@@ -7747,16 +7724,12 @@ aOutStrUtf8(int x, int y, int font, int color, const void *text, int space) {
 
 void aOutText32Utf8(int x, int y, int color, const void *text, int font, int hspace, int vspace) {
 	if (ttf_font) {
-		auto *buffer = XGR_Obj.get_active_render_buffer();
-		xgr::text::prepare(buffer, XGR_MAXX, XGR_MAXY, false);
-		native_paint(
-			buffer,
+		aPaintScreenText(
 			x,
 			y,
 			native_layout(
 				text, aScrFonts32[font], color & 0xffff, (color >> 16) & 255, hspace, vspace, false
-			),
-			true
+			)
 		);
 		return;
 	}
