@@ -136,6 +136,23 @@ int CyclicDelta(int value, int reference, int size) {
 	return delta < 0 ? delta + size : delta - size;
 }
 
+int CheckpointCountForExpected(
+	const vangers::script::GameModeDefinition &mode,
+	int expected
+) {
+	if (expected < 0) {
+		return static_cast<int>(mode.checkpoints.size());
+	}
+	std::vector<const vangers::script::GameModeCheckpoint *> order;
+	CollectCheckpointOrder(mode, &order);
+	for (std::size_t i = 0; i < order.size(); ++i) {
+		if (order[i]->index == expected) {
+			return static_cast<int>(i);
+		}
+	}
+	return 0;
+}
+
 bool SendProgressUpdate(
 	GameModeEntityBackend &backend,
 	const NetworkEntityRecord &record,
@@ -429,17 +446,29 @@ int GameModeRuntime::PassedCheckpointCount(
 	if (pending_progress_) {
 		expected = pending_progress_next_;
 	}
-	if (expected < 0) {
-		return static_cast<int>(context.mode->checkpoints.size());
+	return CheckpointCountForExpected(*context.mode, expected);
+}
+
+int GameModeRuntime::StationPassedCheckpointCount(
+	GameModeEntityBackend &backend,
+	const GameModeRuntimeContext &context,
+	int station
+) const {
+	if (context.mode == nullptr) {
+		return -1;
 	}
-	std::vector<const vangers::script::GameModeCheckpoint *> order;
-	CollectCheckpointOrder(*context.mode, &order);
-	for (std::size_t i = 0; i < order.size(); ++i) {
-		if (order[i]->index == expected) {
-			return static_cast<int>(i);
+	const std::vector<NetworkEntityRecord> snapshot =
+		backend.Snapshot(static_cast<std::uint16_t>(context.world));
+	for (const NetworkEntityRecord &record : snapshot) {
+		if (!IsModeEntity(record, *context.mode, context.mode->progress_role) ||
+			record.owner != static_cast<std::uint8_t>(station)) {
+			continue;
 		}
+		const int expected =
+			static_cast<int>(EntityInt(record, context.mode->progress_field, 0));
+		return CheckpointCountForExpected(*context.mode, expected);
 	}
-	return 0;
+	return -1;
 }
 
 int GameModeRuntime::CompassTarget(

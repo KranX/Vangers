@@ -4,6 +4,7 @@
 #include "lang.h"
 #include <zlib.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 
@@ -6461,8 +6462,13 @@ void aciShowFrags(void) {
 			const int checkpoint_total = mode_checkpoints > 0
 											 ? mode_checkpoints
 											 : my_server_data.Passembloss.CheckpointsNumber;
+			int checkpoint_done = p->body.PassemblossStat.CheckpointLighting;
+			const int relayed_done = NetworkGameModeCheckpointProgress(p->client_ID);
+			if (relayed_done > checkpoint_done) {
+				checkpoint_done = relayed_done;
+			}
 			XBuf < p->name < " (" < world_name < ") : " < aciSTR_Checkpoints < " " <=
-				p->body.PassemblossStat.CheckpointLighting < "/" <= checkpoint_total;
+				checkpoint_done < "/" <= checkpoint_total;
 			aScrDisp->curPrompt->add_str(i, (unsigned char *)XBuf.address());
 			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
 			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];

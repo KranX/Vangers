@@ -1741,6 +1741,14 @@ int NetworkGameModePassedCheckpointCount() {
 	return game_mode_runtime.PassedCheckpointCount(network_game_mode_backend, context);
 }
 
+int NetworkGameModeCheckpointProgress(int station) {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.StationPassedCheckpointCount(
+		network_game_mode_backend, context, station
+	);
+}
+
 int identification(XSocket &socket) {
 	server_supports_mods = 0;
 	server_supports_game_config = 0;

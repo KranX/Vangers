@@ -1303,6 +1303,12 @@ void GameObjectDispatcher::Quant(void) {
 		UsedCheckNum = NetworkGameModePassedCheckpointCount();
 		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
 		send_player_body(my_player_body);
+		network_log_printf(
+			"GAME_MODE",
+			"result=checkpoint_stats passed=%d total=%d",
+			UsedCheckNum,
+			NetworkGameModeCheckpointCount()
+		);
 		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
 		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
 		SOUND_SUCCESS();

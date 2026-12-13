@@ -368,6 +368,9 @@ bool NetworkGameModeCheckPass(int x, int y);
 // Number of checkpoints passed in chain order, derived from the relayed
 // progress record. Equals the full count after the chain is complete.
 int NetworkGameModePassedCheckpointCount();
+// Passed count for any station from its replicated progress entity, or -1
+// while that entity is not available.
+int NetworkGameModeCheckpointProgress(int station);
 // Number of checkpoints in the active mod mode, or 0 when no mod mode is
 // active. Legacy Passembloss arrays are sized from this so the compass and
 // ranking code see the same chain as the relay entities.

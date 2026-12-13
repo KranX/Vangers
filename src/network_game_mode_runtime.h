@@ -78,6 +78,13 @@ class GameModeRuntime {
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
+	// Passed count for any station from its replicated progress entity, or -1
+	// when the station has no progress record yet.
+	int StationPassedCheckpointCount(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		int station
+	) const;
 	bool Finished(
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context
