@@ -20,6 +20,9 @@ local FIREBALL_LIFETIME_MS = 1800
 local FIREBALL_SPEED = 220
 local FIREBALL_UPDATE_MS = 50
 local FIREBALL_HIT_RADIUS = 64
+-- Each hit removes this percentage of the target's maximum armor. The legacy
+-- fallback is used only when the actor snapshot has no maximum armor.
+local FIREBALL_DAMAGE_PERCENT = 10
 local FIREBALL_DAMAGE = 9000
 -- The renderer keeps at most 64 scripted world objects. Leave room for
 -- turrets, mode markers and labels when several players deploy at once.
@@ -198,6 +201,7 @@ local function fire_volley(turret, now)
 				scale_percent = FIREBALL_SCALE,
 				angle = angle,
 				speed = FIREBALL_SPEED,
+				damage_percent = FIREBALL_DAMAGE_PERCENT,
 				damage = FIREBALL_DAMAGE,
 			},
 		})
@@ -240,7 +244,12 @@ local function damage_player(player, fireball)
 	if fireball.hit then
 		return
 	end
-	local damage = fireball.damage or FIREBALL_DAMAGE
+	local percent = fireball.damage_percent or FIREBALL_DAMAGE_PERCENT
+	local max_armor = player.max_armor or 0
+	local damage = math.floor(max_armor * percent / 100)
+	if damage < 1 then
+		damage = fireball.damage or FIREBALL_DAMAGE
+	end
 	local ok, err = vangers.game.command.damage(player.id, damage)
 	if ok then
 		fireball.hit = true
@@ -270,6 +279,8 @@ local function simulate_fireballs(now, delta)
 					y = entity.y,
 					vx = math.cos(radians) * speed,
 					vy = math.sin(radians) * speed,
+					damage_percent = state_of(entity, "damage_percent")
+						or FIREBALL_DAMAGE_PERCENT,
 					damage = state_of(entity, "damage") or FIREBALL_DAMAGE,
 					owner = entity.owner,
 					born = now,

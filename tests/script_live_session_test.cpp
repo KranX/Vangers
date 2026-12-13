@@ -2166,6 +2166,7 @@ vangers.mode.register("test:scripted", {
 	turret_player.x = 1000;
 	turret_player.y = 2000;
 	turret_player.angle = 0;
+	turret_player.max_armor = 100 << 16;
 	turret_player.has_unit = true;
 	std::vector<core::ActorState> turret_actors;
 	turret_actors.push_back(turret_player);
@@ -2271,6 +2272,7 @@ vangers.mode.register("test:scripted", {
 	incoming_fireball.state.push_back(int_field("angle", 0));
 	incoming_fireball.state.push_back(int_field("speed", 220));
 	incoming_fireball.state.push_back(int_field("damage", 9000));
+	incoming_fireball.state.push_back(int_field("damage_percent", 10));
 	turret_network.entities.push_back(incoming_fireball);
 
 	turret_session.SetNowMs(3300);
@@ -2278,7 +2280,7 @@ vangers.mode.register("test:scripted", {
 	bool turret_damage = false;
 	for (const vangers::script::LiveCommand &command : turret_commands.commands) {
 		if (command.type == vangers::script::LiveCommandType::Damage &&
-			command.actor_id == 1 && command.count == 9000) {
+			command.actor_id == 1 && command.count == 655360) {
 			turret_damage = true;
 		}
 	}

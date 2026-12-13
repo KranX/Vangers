@@ -678,10 +678,12 @@ The next snapshot and normal HUD update publish the clamped value. Actors parked
 in a town or off-screen are rejected.
 
 `vangers.game.command.damage(actor_id, amount)` is the `combat`-domain chip
-damage primitive. Amount is `1..1,000,000`; the actor needs a live unit. In a
-network game only the local player may be damaged: the affected client owns its
-armor and replicates the shell update. Damage is non-lethal and stops at one
-armor point, so mod projectiles cannot take over kill credit.
+damage primitive. Amount is `1..100,000,000` raw armor units; the actor needs a
+live unit. It subtracts directly from armor, bypassing the energy shield, so a
+hazard hit is visible on the armor bar. In a network game only the local player
+may be damaged: the affected client owns its armor and replicates the shell
+update. Damage is non-lethal and stops at one armor point, so mod projectiles
+cannot take over kill credit.
 
 ### 7.17 `move`
 

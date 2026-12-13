@@ -1005,9 +1005,9 @@ bool SetUnitOxygen(uvsVanger *vanger, int value, std::string *error) {
 }
 
 bool DamageUnit(uvsVanger *vanger, int amount, std::string *error) {
-	if (amount <= 0 || amount > 1000000) {
+	if (amount <= 0 || amount > 100000000) {
 		if (error != nullptr) {
-			*error = "live damage must be 1..1000000";
+			*error = "live damage must be 1..100000000";
 		}
 		return false;
 	}
@@ -1024,11 +1024,12 @@ bool DamageUnit(uvsVanger *vanger, int amount, std::string *error) {
 		}
 		return false;
 	}
-	// Turret/mod damage is chip damage: it may drain energy and armor but it
-	// does not take ownership of the kill. BulletCollision with a null owner
-	// keeps the legacy kill-credit path untouched.
-	unit->BulletCollision(amount, nullptr);
-	if (unit->Armor <= 0) {
+	// Mod damage is direct chip damage to armor. It intentionally bypasses the
+	// energy shield so a 10% hazard hit is visible on the armor bar instead of
+	// being absorbed and regenerated. Keep at least one armor point so the
+	// turret cannot take ownership of the kill.
+	unit->Armor -= amount;
+	if (unit->Armor < 1) {
 		unit->Armor = 1;
 	}
 	return true;

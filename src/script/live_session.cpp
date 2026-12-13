@@ -1211,8 +1211,8 @@ int LuaGameCommandDamage(lua_State *L) {
 	}
 	command.actor_id = static_cast<std::uint32_t>(id);
 	const lua_Integer amount = luaL_checkinteger(L, 2);
-	if (amount <= 0 || amount > 1000000) {
-		return PushCommandResult(L, false, "live damage must be 1..1000000");
+	if (amount <= 0 || amount > 100000000) {
+		return PushCommandResult(L, false, "live damage must be 1..100000000");
 	}
 	command.count = static_cast<int>(amount);
 	std::string error;
@@ -3499,9 +3499,9 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		}
 		break;
 	case LiveCommandType::Damage:
-		if (command.count <= 0 || command.count > 1000000) {
+		if (command.count <= 0 || command.count > 100000000) {
 			if (error != nullptr) {
-				*error = "live damage must be 1..1000000";
+				*error = "live damage must be 1..100000000";
 			}
 			return false;
 		}
