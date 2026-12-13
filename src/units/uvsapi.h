@@ -141,6 +141,9 @@ void ShowTaskMessage(int l);
 void aiPromptDominanceMessage(int d);
 void aiPromptLuckMessage(int d);
 void aiPromptTaskMessage(int l);
+// Shows an arbitrary one-line world prompt (ASCII/CP866) using the same
+// surface as the AI task messages.
+void aiPromptWorldMessage(const char *text);
 void NetworkGetStart(char *name, int &x, int &y);
 
 void NetStatisticUpdate(int id);

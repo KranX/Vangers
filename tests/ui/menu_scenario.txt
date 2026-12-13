@@ -1,0 +1,212 @@
+# Deterministic live UI scenario (TEST-13).
+# Paths use ${OUT}, substituted from VANGERS_UI_TEST_OUT.
+wait 2
+mouseprobe 300 65
+screenshot ${OUT}/main_menu.bmp
+dump ${OUT}/main_menu.txt
+focus 1
+wait 8
+dump ${OUT}/main_menu_focus.txt
+hover 100 110
+dump ${OUT}/main_menu_hover.txt
+hover 300 65
+dump ${OUT}/main_menu_hover_word.txt
+click 320 180
+wait 1
+dump ${OUT}/main_menu_select.txt
+click 320 180
+wait 3
+dump ${OUT}/main_menu_press.txt
+screenshot ${OUT}/main_menu_press.bmp
+wait 12
+screenshot ${OUT}/options.bmp
+dump ${OUT}/options.txt
+click 400 155
+wait 20
+screenshot ${OUT}/graphics.bmp
+dump ${OUT}/graphics.txt
+click 650 70
+wait 1
+dump ${OUT}/graphics_toggle.txt
+click 650 70
+wait 1
+dump ${OUT}/graphics_restore.txt
+key escape
+wait 1
+activate sound
+wait 1
+screenshot ${OUT}/sound.bmp
+dump ${OUT}/sound.txt
+click 550 90
+wait 1
+dump ${OUT}/sound_toggle.txt
+click 550 90
+wait 1
+dump ${OUT}/sound_restore.txt
+rclick 550 135
+wait 1
+dump ${OUT}/sound_rclick.txt
+rclick 550 135
+wait 1
+dump ${OUT}/sound_rclick_restore.txt
+click 560 315
+wait 1
+screenshot ${OUT}/sound_volume.bmp
+dump ${OUT}/sound_volume.txt
+activate back
+wait 1
+activate controls
+wait 1
+screenshot ${OUT}/controls_menu.bmp
+dump ${OUT}/controls_menu.txt
+click 400 115
+wait 1
+screenshot ${OUT}/controls_movement.bmp
+dump ${OUT}/controls_movement.txt
+click 430 75
+wait 1
+dump ${OUT}/controls_capture.txt
+key w
+wait 1
+dump ${OUT}/controls_bound.txt
+rclick 430 75
+wait 1
+dump ${OUT}/controls_deleted.txt
+activate reset
+wait 1
+dump ${OUT}/controls_reset.txt
+click 650 410
+wait 1
+screenshot ${OUT}/controls_utility.bmp
+dump ${OUT}/controls_utility.txt
+activate more
+wait 1
+dump ${OUT}/controls_combat.txt
+activate more
+wait 1
+dump ${OUT}/controls_camera.txt
+activate more
+wait 1
+dump ${OUT}/controls_misc.txt
+click 100 410
+wait 1
+dump ${OUT}/controls_back.txt
+click 400 420
+wait 1
+dump ${OUT}/controls_menu_back.txt
+key escape
+wait 1
+activate credits
+wait 2
+screenshot ${OUT}/credits.bmp
+dump ${OUT}/credits.txt
+click 200 200
+wait 16
+screenshot ${OUT}/credits0.bmp
+dump ${OUT}/credits0.txt
+activate more
+wait 1
+dump ${OUT}/credits4.txt
+activate more
+wait 1
+screenshot ${OUT}/credits3.bmp
+dump ${OUT}/credits3.txt
+activate back
+wait 1
+activate back
+wait 1
+activate back
+wait 1
+dump ${OUT}/credits_back.txt
+click 150 320
+wait 16
+screenshot ${OUT}/credits1.bmp
+dump ${OUT}/credits1.txt
+activate back
+wait 1
+click 200 410
+wait 16
+screenshot ${OUT}/credits2.bmp
+dump ${OUT}/credits2.txt
+activate back
+wait 1
+click 600 200
+wait 16
+screenshot ${OUT}/credits5.bmp
+dump ${OUT}/credits5.txt
+activate back
+wait 1
+click 600 380
+wait 16
+screenshot ${OUT}/credits6.bmp
+dump ${OUT}/credits6.txt
+activate more
+wait 1
+dump ${OUT}/credits7.txt
+activate more
+wait 1
+screenshot ${OUT}/credits8.bmp
+dump ${OUT}/credits8.txt
+activate back
+wait 1
+activate back
+wait 1
+activate back
+wait 1
+dump ${OUT}/credits6_back.txt
+activate back
+wait 1
+activate open_load
+wait 1
+screenshot ${OUT}/load_menu.bmp
+dump ${OUT}/load_menu.txt
+activate back
+wait 1
+focus 1
+rclick 320 180
+wait 3
+dump ${OUT}/main_menu_rclick_rise.txt
+wait 7
+dump ${OUT}/main_menu_rclick.txt
+screenshot ${OUT}/main_menu_rclick.bmp
+wait 5
+dump ${OUT}/main_menu_rclick_hide.txt
+wait 3
+dump ${OUT}/main_menu_rclick_gone.txt
+wait 10
+screenshot ${OUT}/options_rclick.bmp
+activate back
+wait 1
+click 80 430
+wait 3
+dump ${OUT}/main_menu_bug.txt
+wait 16
+dump ${OUT}/main_menu_bug_done.txt
+activate new_game
+wait 2
+screenshot ${OUT}/intro.bmp
+dump ${OUT}/intro.txt
+key right
+wait 16
+screenshot ${OUT}/intro_next.bmp
+dump ${OUT}/intro_next.txt
+key right
+wait 16
+dump ${OUT}/intro_next2.txt
+activate prev
+wait 1
+dump ${OUT}/intro_prev.txt
+activate next
+wait 1
+activate next
+wait 1
+activate next
+wait 1
+activate next
+wait 1
+screenshot ${OUT}/intro_genesis.bmp
+dump ${OUT}/intro_genesis.txt
+activate back
+wait 1
+activate quit
+quit

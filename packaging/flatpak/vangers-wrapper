@@ -28,4 +28,10 @@ else
   echo "Run from the game data directory or set VANGERS_DATA_DIR before flatpak run." >&2
 fi
 
+# Use scripts shipped with the Flatpak unless the data directory provides its
+# own complete script tree (for example a modded checkout).
+if [ -z "${VANGERS_LIVE_SCRIPT_ROOT:-}" ] && [ ! -f "$PWD/scripts/live/init.lua" ]; then
+  export VANGERS_LIVE_SCRIPT_ROOT="/app/lib/vangers/scripts"
+fi
+
 exec "/app/lib/vangers/bin/$program" "$@"

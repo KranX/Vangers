@@ -12,11 +12,13 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
       - windows_scripts
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:
@@ -57,6 +59,14 @@ jobs:
           $msys2Root = Join-Path $env:RUNNER_TEMP 'msys64'
           ./packaging/msys2/run-msys2.ps1 artifacts -NoRun -Msys2Root $msys2Root
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($script in @('artifacts/scripts/data/iscreen/oftr_en.lua', 'artifacts/scripts/data/iscreen/oftr_ru.lua')) {
+            if (-not (Test-Path $script)) {
+              throw "runtime artifact has no $script"
+            }
+          }
+          if (Get-ChildItem artifacts/resource -Filter *.uib -Recurse | Select-Object -First 1) {
+            throw "runtime artifact still contains .uib files"
+          }
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7

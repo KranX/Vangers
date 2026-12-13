@@ -113,6 +113,10 @@ void xtClearMessageQueue(void);
 int xtGetFrameCount(void);
 void xtSetAudioPauseHandler(void (*handler)(bool));
 
+// Receives gameplay key transitions before the legacy press handlers run.
+// `scancode` is an SDL_Scancode value; `repeat` is true for key repeats.
+void xtSetKeyEventHandler(void (*handler)(int scancode, bool down, bool repeat));
+
 int xtInitApplication(void);
 void xtDoneApplication(void);
 

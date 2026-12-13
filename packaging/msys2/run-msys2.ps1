@@ -1,8 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Copy the built Vangers binaries and their MSYS2 runtime DLLs into a game
-    directory and (optionally) launch the game.
+    Copy the built Vangers binaries, their MSYS2 runtime DLLs and the gameplay
+    scripts into a game directory and (optionally) launch the game.
 
 .EXAMPLE
     .\run-msys2.ps1 ..\..\vangers\bin

@@ -1,0 +1,7 @@
+# LAN entry page in the localized build ("Multiplayer screen", 800-offset).
+# Runs the same native page as lan_page.txt with the -russian switch so the
+# localized page geometry, catalog and native strings are covered.
+wait 2
+dump ${OUT}/lan_ru.txt
+screenshot ${OUT}/lan_ru.bmp
+quit

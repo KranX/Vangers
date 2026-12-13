@@ -5,11 +5,13 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
       - msvc
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:
@@ -143,10 +145,20 @@ jobs:
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Copy-Item build/src/vangers.exe artifacts/
           Copy-Item build/surmap/surmap.exe artifacts/
+          Copy-Item scripts artifacts/scripts -Recurse
+          Copy-Item data/resource artifacts/resource -Recurse
           Copy-Item vcpkg_installed/x64-windows/bin/*.dll artifacts/
           Copy-Item clunk-install/bin/*.dll artifacts/
           Copy-Item ffmpeg/bin/*.dll artifacts/
           Get-ChildItem artifacts | Select-Object Name, Length
+          foreach ($script in @('artifacts/scripts/data/iscreen/oftr_en.lua', 'artifacts/scripts/data/iscreen/oftr_ru.lua')) {
+            if (-not (Test-Path $script)) {
+              throw "runtime artifact has no $script"
+            }
+          }
+          if (Get-ChildItem artifacts/resource -Filter *.uib -Recurse | Select-Object -First 1) {
+            throw "runtime artifact still contains .uib files"
+          }
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7

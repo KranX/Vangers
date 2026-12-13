@@ -6,6 +6,10 @@ data/thechain/fostral/*.lst text eol=lf
 data/thechain/fostral/*.prm text eol=lf
 data/thechain/fostral/LICENSE.md text eol=lf
 data/thechain/fostral/level.lst whitespace=-blank-at-eof
+# Raw indexed UI baselines and byte-exact state dumps are binary data; keep
+# them out of text diff/whitespace checks.
+tests/ui/golden/*.raw -text -whitespace
+tests/ui/golden/*.txt -text -whitespace
 
 .gitattributes text eol=lf
 .clang-format text eol=lf

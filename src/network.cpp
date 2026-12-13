@@ -12,24 +12,47 @@
 
 #include "network.h"
 #include "network_cancel.h"
+#include "network_entity.h"
+#include "network_entity_store.h"
+#include "network_game_config.h"
+#include "network_game_mode_runtime.h"
+#include "network_mod_manifest.h"
+#include "network_protocol.h"
+#include "script/game_mode.h"
 #include "runtime.h"
+#include "terra/vmap.h"
 #include "xgraph.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <ctime>
+#include <set>
+#include <string>
 #include <vector>
+
+#ifdef VANGERS_SCRIPTING
+#	include "script/live_session.h"
+#	include "uvs/live_bridge.h"
+#endif
 
 extern int MP_GAME;
 extern XStream fout;
 extern int frame;
 extern int GlobalExit;
 
-#define CLIENT_VERSION 6
-#define SERVER_VERSION 6
+#define CLIENT_VERSION vangers::network::kProtocolVersion
+#define SERVER_VERSION vangers::network::kProtocolVersion
 
 // zmod
 int zserver_version = 0;
+int server_supports_mods = 0;
+int server_supports_game_config = 0;
+int server_supports_entities = 0;
+static vangers::network::NetworkGameConfig active_game_config;
+static bool active_game_config_valid = false;
 
 int NetworkON = 0;
 NetRndType NetRnd;
@@ -217,6 +240,18 @@ static const char *network_event_name(int event_ID) {
 		return "DIRECT_SENDING";
 	case ITEM_TRANSFER:
 		return "ITEM_TRANSFER";
+	case MOD_MANIFEST:
+		return "MOD_MANIFEST";
+	case GAME_CONFIG_QUERY:
+		return "GAME_CONFIG_QUERY";
+	case ENTITY_TYPES:
+		return "ENTITY_TYPES";
+	case ENTITY_CREATE:
+		return "ENTITY_CREATE";
+	case ENTITY_UPDATE:
+		return "ENTITY_UPDATE";
+	case ENTITY_DELETE:
+		return "ENTITY_DELETE";
 	case GAMES_LIST_RESPONSE:
 		return "GAMES_LIST_RESPONSE";
 	case TOP_LIST_RESPONSE:
@@ -257,6 +292,20 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_STATE";
 	case ITEM_REMOVED:
 		return "ITEM_REMOVED";
+	case MOD_MANIFEST_ACK:
+		return "MOD_MANIFEST_ACK";
+	case GAME_CONFIG_RESPONSE:
+		return "GAME_CONFIG_RESPONSE";
+	case ENTITY_TYPES_ACK:
+		return "ENTITY_TYPES_ACK";
+	case ENTITY_CREATED:
+		return "ENTITY_CREATED";
+	case ENTITY_UPDATED:
+		return "ENTITY_UPDATED";
+	case ENTITY_REMOVED:
+		return "ENTITY_REMOVED";
+	case ENTITY_SNAPSHOT:
+		return "ENTITY_SNAPSHOT";
 	case zSERVER_VERSION_RESPONSE:
 		return "zSERVER_VERSION_RESPONSE";
 	case zGAME_DATA_RESPONSE:
@@ -846,7 +895,850 @@ void ServerFindChain::connect(XSocket &target) {
 /*****************************************************************
 				Servers List
 *****************************************************************/
+static std::vector<vangers::network::NetworkModEntry> CollectNetworkModEntries() {
+	std::vector<vangers::network::NetworkModEntry> entries;
+#ifdef VANGERS_SCRIPTING
+	if (auto *session = uvsLiveScriptingSession()) {
+		for (const vangers::script::LiveModManifestEntry &mod : session->NetworkMods()) {
+			vangers::network::NetworkModEntry entry;
+			entry.name = mod.name;
+			entry.version = mod.version;
+			entry.content_hash = mod.hash;
+			entry.flags = mod.flags;
+			entries.push_back(std::move(entry));
+		}
+	}
+#endif
+	return entries;
+}
+
+static bool SendNetworkModManifest(int game_id) {
+	std::vector<vangers::network::NetworkModEntry> entries = CollectNetworkModEntries();
+	if (!server_supports_mods) {
+		if (!entries.empty()) {
+			network_last_connect_error =
+				"The server does not support mod verification. Disable mods or use a "
+				"compatible server.";
+			network_log_printf(
+				"MOD_MANIFEST",
+				"result=server_unsupported mods=%d",
+				static_cast<int>(entries.size())
+			);
+			return false;
+		}
+		return true;
+	}
+
+	vangers::network::NetworkModManifest manifest;
+	manifest.game_id = static_cast<std::uint32_t>(game_id);
+	manifest.entries = std::move(entries);
+	vangers::network::FinalizeNetworkModManifest(&manifest);
+	const std::vector<std::uint8_t> payload =
+		vangers::network::SerializeNetworkModManifest(manifest);
+	if (payload.empty() && !manifest.entries.empty()) {
+		network_last_connect_error = "Unable to encode the local mod manifest.";
+		network_log_printf("MOD_MANIFEST", "result=encode_failed");
+		return false;
+	}
+
+	events_out.begin_event(MOD_MANIFEST);
+	if (!payload.empty()) {
+		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+	}
+	events_out.end_body();
+	events_out.send(1);
+
+	const int received = events_in.receive_waiting_for_event(MOD_MANIFEST_ACK, main_socket, 1);
+	if (received != MOD_MANIFEST_ACK) {
+		network_last_connect_error =
+			"The server did not confirm the mod manifest. Please update the server.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=no_ack received=%s",
+			network_event_name(received)
+		);
+		return false;
+	}
+	if (events_in.current_body_size() < 14) {
+		network_last_connect_error = "The server sent a malformed mod manifest reply.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=malformed_ack size=%d",
+			static_cast<int>(events_in.current_body_size())
+		);
+		return false;
+	}
+
+	std::uint8_t ack_data[14] = {};
+	events_in.read(ack_data, sizeof(ack_data));
+	events_in.ignore_event();
+
+	vangers::network::NetworkModManifestAck ack;
+	std::string ack_error;
+	if (!vangers::network::ParseNetworkModManifestAck(
+			ack_data,
+			sizeof(ack_data),
+			&ack,
+			&ack_error
+		)) {
+		network_last_connect_error = "The server sent an invalid mod manifest reply.";
+		network_log_printf(
+			"MOD_MANIFEST",
+			"result=invalid_ack error=%s",
+			ack_error.c_str()
+		);
+		return false;
+	}
+
+	network_log_printf(
+		"MOD_MANIFEST",
+		"result=%s game_id=%u hash=%llu expected=%llu reason=%d mods=%d",
+		ack.status == vangers::network::kModManifestStatusAccepted ? "accepted" : "rejected",
+		ack.game_id,
+		static_cast<unsigned long long>(manifest.hash),
+		static_cast<unsigned long long>(ack.expected_hash),
+		static_cast<int>(ack.reason),
+		static_cast<int>(manifest.entries.size())
+	);
+
+	if (ack.status != vangers::network::kModManifestStatusAccepted) {
+		switch (ack.reason) {
+		case vangers::network::kModManifestReasonMismatch:
+			network_last_connect_error =
+				"The server uses a different mod set. Install the same mods and try again.";
+			break;
+		case vangers::network::kModManifestReasonUnknownGame:
+			network_last_connect_error = "The selected game no longer exists.";
+			break;
+		case vangers::network::kModManifestReasonInGame:
+			network_last_connect_error = "Already attached to a game.";
+			break;
+		default:
+			network_last_connect_error = "The server rejected the mod set.";
+			break;
+		}
+		return false;
+	}
+	return true;
+}
+
+static std::string selected_mod_game_mode;
+
+const char *network_get_game_mode() {
+	return selected_mod_game_mode.c_str();
+}
+
+void network_set_game_mode(const char *name) {
+	selected_mod_game_mode = name == nullptr ? "" : name;
+}
+
+static int GameTypeForModeBase(const std::string &base) {
+	if (base == "van_war") {
+		return VAN_WAR;
+	}
+	if (base == "mechosoma") {
+		return MECHOSOMA;
+	}
+	if (base == "passembloss") {
+		return PASSEMBLOSS;
+	}
+	if (base == "huntage") {
+		return HUNTAGE;
+	}
+	if (base == "mustodont") {
+		return MUSTODONT;
+	}
+	return -1;
+}
+
+static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
+#ifdef VANGERS_SCRIPTING
+	if (selected_mod_game_mode.empty()) {
+		const char *environment = std::getenv("VANGERS_GAME_MODE");
+		if (environment != nullptr && *environment != '\0') {
+			selected_mod_game_mode = environment;
+		}
+	}
+	if (selected_mod_game_mode.empty()) {
+		return nullptr;
+	}
+	auto *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		return nullptr;
+	}
+	const vangers::script::GameModeDefinition *mode =
+		session->Data().FindGameMode(selected_mod_game_mode);
+	if (mode == nullptr) {
+		return nullptr;
+	}
+	if (!mode->base.empty() && GameTypeForModeBase(mode->base) != my_server_data.GameType) {
+		return nullptr;
+	}
+	return mode;
+#else
+	return nullptr;
+#endif
+}
+
+static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig() {
+	vangers::network::NetworkGameConfigSource source;
+	source.initial_rnd = static_cast<std::uint32_t>(my_server_data.InitialRND);
+	source.game_type = my_server_data.GameType;
+	switch (my_server_data.GameType) {
+	case VAN_WAR:
+		source.initial_cash = my_server_data.Van_War.InitialCash;
+		source.artefacts_using = my_server_data.Van_War.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Van_War.InEscaveTime;
+		source.color = my_server_data.Van_War.Color;
+		source.mode_values[0] = my_server_data.Van_War.Nascency;
+		source.mode_values[1] = my_server_data.Van_War.TeamMode;
+		source.mode_values[2] = my_server_data.Van_War.WorldAccess;
+		source.mode_values[3] = my_server_data.Van_War.MaxKills;
+		source.mode_values[4] = my_server_data.Van_War.MaxTime;
+		break;
+	case MECHOSOMA:
+		source.initial_cash = my_server_data.Mechosoma.InitialCash;
+		source.artefacts_using = my_server_data.Mechosoma.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Mechosoma.InEscaveTime;
+		source.color = my_server_data.Mechosoma.Color;
+		source.mode_values[0] = my_server_data.Mechosoma.World;
+		source.mode_values[1] = my_server_data.Mechosoma.ProductQuantity1;
+		source.mode_values[2] = my_server_data.Mechosoma.ProductQuantity2;
+		source.mode_values[3] = my_server_data.Mechosoma.One_at_a_time;
+		source.mode_values[4] = my_server_data.Mechosoma.TeamMode;
+		break;
+	case PASSEMBLOSS:
+		source.initial_cash = my_server_data.Passembloss.InitialCash;
+		source.artefacts_using = my_server_data.Passembloss.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Passembloss.InEscaveTime;
+		source.color = my_server_data.Passembloss.Color;
+		source.mode_values[0] = my_server_data.Passembloss.CheckpointsNumber;
+		source.mode_values[1] = my_server_data.Passembloss.RandomEscave;
+		break;
+	case HUNTAGE:
+		source.initial_cash = my_server_data.Huntage.InitialCash;
+		source.artefacts_using = my_server_data.Huntage.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Huntage.InEscaveTime;
+		source.color = my_server_data.Huntage.Color;
+		break;
+	case MUSTODONT:
+		source.initial_cash = my_server_data.Mustodont.InitialCash;
+		source.artefacts_using = my_server_data.Mustodont.ArtefactsUsing;
+		source.in_escave_time = my_server_data.Mustodont.InEscaveTime;
+		source.color = my_server_data.Mustodont.Color;
+		source.mode_values[0] = my_server_data.Mustodont.UniqueMechosName;
+		source.mode_values[1] = my_server_data.Mustodont.TeamMode;
+		break;
+	default:
+		break;
+	}
+	return vangers::network::BuildNetworkGameConfig(source);
+}
+
+static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
+	const vangers::network::NetworkGameConfig legacy = BuildLegacyNetworkGameConfig();
+	const vangers::script::GameModeDefinition *mode = ActiveNetworkGameMode();
+	if (mode == nullptr) {
+		return legacy;
+	}
+
+	// Legacy fields keep their UI values; mode-only fields fall back to the
+	// schema defaults. Types must match so a schema change cannot silently
+	// reuse an unrelated legacy value.
+	std::vector<vangers::network::NetworkGameConfigField> overrides;
+	for (const vangers::script::GameModeField &schema_field : mode->fields) {
+		const auto found = std::find_if(
+			legacy.fields.begin(),
+			legacy.fields.end(),
+			[&](const vangers::network::NetworkGameConfigField &field) {
+				return field.name == schema_field.name &&
+					   field.type == static_cast<std::uint8_t>(schema_field.type);
+			}
+		);
+		if (found != legacy.fields.end()) {
+			overrides.push_back(*found);
+		}
+	}
+
+	std::string error;
+	vangers::network::NetworkGameConfig config =
+		vangers::network::BuildNetworkGameConfig(*mode, legacy.rng_seed, overrides, &error);
+	if (config.mode_name.empty()) {
+		network_log_printf(
+			"GAME_CONFIG", "result=build_failed mode=%s error=%s", mode->name.c_str(), error.c_str()
+		);
+		return legacy;
+	}
+	return config;
+}
+
+static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfigForServer(
+	const vangers::network::NetworkGameConfig &server_config
+) {
+#ifdef VANGERS_SCRIPTING
+	if (auto *session = uvsLiveScriptingSession()) {
+		if (const vangers::script::GameModeDefinition *mode =
+				session->Data().FindGameMode(server_config.mode_name)) {
+			std::vector<vangers::network::NetworkGameConfigField> overrides;
+			for (const vangers::network::NetworkGameConfigField &field : server_config.fields) {
+				if (field.name != vangers::network::kGameModeSchemaHashField) {
+					overrides.push_back(field);
+				}
+			}
+			std::string error;
+			vangers::network::NetworkGameConfig config =
+				vangers::network::BuildNetworkGameConfig(
+					*mode, server_config.rng_seed, overrides, &error
+				);
+			if (config.mode_name.empty()) {
+				network_log_printf(
+					"GAME_CONFIG",
+					"result=rebuild_failed mode=%s error=%s",
+					server_config.mode_name.c_str(),
+					error.c_str()
+				);
+			}
+			return config;
+		}
+	}
+#endif
+	return BuildLocalNetworkGameConfig();
+}
+
+static bool VerifyNetworkGameConfig() {
+	if (!server_supports_game_config) {
+		return true;
+	}
+	events_out.begin_event(GAME_CONFIG_QUERY);
+	events_out.end_body();
+	events_out.send(1);
+
+	const int received = events_in.receive_waiting_for_event(
+		GAME_CONFIG_RESPONSE,
+		main_socket,
+		1
+	);
+	if (received != GAME_CONFIG_RESPONSE) {
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=no_response received=%s",
+			network_event_name(received)
+		);
+		return true;
+	}
+
+	const unsigned int size = events_in.current_body_size();
+	std::vector<std::uint8_t> payload(size);
+	if (size != 0) {
+		events_in.read(payload.data(), size);
+	}
+	events_in.ignore_event();
+
+	vangers::network::NetworkGameConfig server_config;
+	std::string error;
+	if (!vangers::network::ParseNetworkGameConfig(
+			payload.data(),
+			payload.size(),
+			&server_config,
+			&error
+		)) {
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=invalid error=%s",
+			error.c_str()
+		);
+		active_game_config_valid = false;
+		return false;
+	}
+
+	const vangers::network::NetworkGameConfig local_config =
+		BuildLocalNetworkGameConfigForServer(server_config);
+	if (local_config.mode_name.empty() || !vangers::network::SameNetworkGameConfig(
+											server_config, local_config
+										)) {
+		if (local_config.mode_name != server_config.mode_name) {
+			network_log_printf(
+				"GAME_CONFIG",
+				"result=missing_mode mode=%s",
+				server_config.mode_name.c_str()
+			);
+			network_last_connect_error =
+				"The server uses a game mode that is not installed. Install the same mods.";
+		} else {
+			network_log_printf(
+				"GAME_CONFIG",
+				"result=mismatch server_hash=%llu local_hash=%llu mode=%s",
+				static_cast<unsigned long long>(server_config.rules_hash),
+				static_cast<unsigned long long>(local_config.rules_hash),
+				server_config.mode_name.c_str()
+			);
+			network_last_connect_error =
+				"The server uses a different game configuration. Check the mod versions.";
+		}
+		active_game_config_valid = false;
+		return false;
+	}
+	active_game_config = server_config;
+	active_game_config_valid = true;
+	// Keep the displayed/selected mode in sync with the server. Base modes
+	// clear a stale mod override from an earlier server-browser session.
+	selected_mod_game_mode =
+		server_config.mode_name.find(':') != std::string::npos
+			? server_config.mode_name
+			: std::string();
+	network_log_printf(
+		"GAME_CONFIG",
+		"result=matched hash=%llu mode=%s fields=%d",
+		static_cast<unsigned long long>(local_config.rules_hash),
+		local_config.mode_name.c_str(),
+		static_cast<int>(local_config.fields.size())
+	);
+	return true;
+}
+
+static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes() {
+	vangers::network::NetworkEntityTypeRegistry registry;
+#ifdef VANGERS_SCRIPTING
+	if (auto *session = uvsLiveScriptingSession()) {
+		for (const vangers::script::TypeRecord &record :
+			 session->Data().Types().Records()) {
+			if (record.source_mod == "base" ||
+				!vangers::script::IsScriptedTypeCategory(record.category) ||
+				record.version > 0xffffu) {
+				continue;
+			}
+			vangers::network::NetworkEntityType type;
+			type.name = record.name;
+			type.version = static_cast<std::uint16_t>(record.version);
+			type.flags = 0;
+			type.content_hash = record.content_hash;
+			type.state_schema.reserve(record.state_schema.size());
+			for (const vangers::script::EntityStateFieldSchema &schema :
+				 record.state_schema) {
+				vangers::network::NetworkEntityFieldSchema field;
+				field.name = schema.name;
+				switch (schema.type) {
+				case vangers::script::EntityStateFieldType::Int:
+					field.type = vangers::network::NetworkEntityFieldType::Int;
+					break;
+				case vangers::script::EntityStateFieldType::Bool:
+					field.type = vangers::network::NetworkEntityFieldType::Bool;
+					break;
+				case vangers::script::EntityStateFieldType::Text:
+					field.type = vangers::network::NetworkEntityFieldType::Text;
+					break;
+				}
+				field.min_value = schema.min_value;
+				field.max_value = schema.max_value;
+				field.max_text_bytes =
+					static_cast<std::uint16_t>(schema.max_text_bytes);
+				field.required = schema.required;
+				field.opaque = schema.opaque;
+				type.state_schema.push_back(std::move(field));
+			}
+			registry.types.push_back(std::move(type));
+		}
+	}
+#endif
+	vangers::network::SealNetworkEntityTypes(&registry);
+	return registry;
+}
+
+static bool SendNetworkEntityTypes(int game_id) {
+	const vangers::network::NetworkEntityTypeRegistry registry =
+		BuildLocalNetworkEntityTypes();
+	if (!server_supports_entities) {
+		if (!registry.types.empty()) {
+			network_last_connect_error =
+				"The server does not support mod entities. Disable the mod or use a "
+				"compatible server.";
+			network_log_printf(
+				"ENTITY_TYPES",
+				"result=server_unsupported types=%d",
+				static_cast<int>(registry.types.size())
+			);
+			return false;
+		}
+		return true;
+	}
+
+	std::vector<std::uint8_t> payload;
+	const std::uint32_t game = static_cast<std::uint32_t>(game_id);
+	for (int i = 0; i < 4; ++i) {
+		payload.push_back(static_cast<std::uint8_t>((game >> (i * 8)) & 0xff));
+	}
+	const std::vector<std::uint8_t> encoded =
+		vangers::network::SerializeNetworkEntityTypes(registry);
+	if (encoded.empty() && !registry.types.empty()) {
+		network_last_connect_error = "Unable to encode the local entity type registry.";
+		network_log_printf("ENTITY_TYPES", "result=encode_failed");
+		return false;
+	}
+	payload.insert(payload.end(), encoded.begin(), encoded.end());
+
+	events_out.begin_event(ENTITY_TYPES);
+	if (!payload.empty()) {
+		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+	}
+	events_out.end_body();
+	events_out.send(1);
+
+	const int received = events_in.receive_waiting_for_event(
+		ENTITY_TYPES_ACK,
+		main_socket,
+		1
+	);
+	if (received != ENTITY_TYPES_ACK) {
+		network_last_connect_error =
+			"The server did not confirm the entity type registry.";
+		network_log_printf(
+			"ENTITY_TYPES",
+			"result=no_ack received=%s",
+			network_event_name(received)
+		);
+		return false;
+	}
+
+	const unsigned int size = events_in.current_body_size();
+	std::vector<std::uint8_t> ack_data(size);
+	if (size != 0) {
+		events_in.read(ack_data.data(), size);
+	}
+	events_in.ignore_event();
+
+	vangers::network::NetworkEntityTypeAck ack;
+	std::string error;
+	if (!vangers::network::ParseNetworkEntityTypeAck(
+			ack_data.data(),
+			ack_data.size(),
+			&ack,
+			&error
+		)) {
+		network_last_connect_error = "The server sent an invalid entity type reply.";
+		network_log_printf("ENTITY_TYPES", "result=invalid_ack error=%s", error.c_str());
+		return false;
+	}
+	network_log_printf(
+		"ENTITY_TYPES",
+		"result=%s count=%d hash=%llu",
+		ack.status == 1 ? "accepted" : "rejected",
+		static_cast<int>(ack.count),
+		static_cast<unsigned long long>(ack.hash)
+	);
+	if (ack.status != 1) {
+		network_last_connect_error =
+			"The server uses a different entity type registry. Install the same mods.";
+		return false;
+	}
+	return true;
+}
+
+namespace {
+
+bool network_game_is_host = false;
+std::uint32_t entity_client_seq = 0;
+
+bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request);
+bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &request);
+
+class NetworkGameModeBackend final : public vangers::network::GameModeEntityBackend {
+  public:
+	std::uint32_t NextClientSequence() override {
+		return ++entity_client_seq;
+	}
+
+	bool ResolveType(
+		const std::string &name,
+		std::uint16_t *symbol,
+		std::uint16_t *version
+	) override {
+		if (symbol == nullptr || version == nullptr) {
+			return false;
+		}
+		const vangers::network::NetworkEntityTypeRegistry registry =
+			BuildLocalNetworkEntityTypes();
+		const std::uint16_t found =
+			vangers::network::NetworkEntityTypeSymbol(registry, name);
+		if (found == 0xffff) {
+			return false;
+		}
+		*symbol = found;
+		*version = registry.types[found].version;
+		return true;
+	}
+
+	bool CreateEntity(const vangers::network::NetworkEntityCreateRequest &request) override {
+		return SendEntityCreate(request);
+	}
+
+	bool UpdateEntity(const vangers::network::NetworkEntityUpdateRequest &request) override {
+		const vangers::network::NetworkEntityRecord *record =
+			vangers::network::network_entity_store.Find(request.id.ToU64());
+		if (record == nullptr) {
+			return false;
+		}
+		const vangers::network::NetworkEntityTypeRegistry registry =
+			BuildLocalNetworkEntityTypes();
+		if (record->type_symbol >= registry.types.size()) {
+			return false;
+		}
+		const vangers::network::NetworkEntityType &type =
+			registry.types[record->type_symbol];
+		if (type.version != record->type_version) {
+			return false;
+		}
+		std::string state_error;
+		if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+			network_log_printf(
+				"ENTITY_UPDATE",
+				"result=state_invalid type=%s error=%s",
+				type.name.c_str(),
+				state_error.c_str()
+			);
+			return false;
+		}
+		return SendEntityUpdate(request);
+	}
+
+	const vangers::network::NetworkEntityRecord *FindEntity(std::uint64_t id) const override {
+		return vangers::network::network_entity_store.Find(id);
+	}
+
+	std::vector<vangers::network::NetworkEntityRecord> Snapshot(std::uint16_t world) const override {
+		return vangers::network::network_entity_store.Snapshot(world);
+	}
+
+	std::uint64_t Now() const override {
+		return SDL_GetTicks();
+	}
+
+	void Log(const char *event, const std::string &message) override {
+		network_log_printf(event, "%s", message.c_str());
+	}
+};
+
+NetworkGameModeBackend network_game_mode_backend;
+vangers::network::GameModeRuntime game_mode_runtime;
+
+vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
+	const vangers::script::GameModeDefinition *mode
+) {
+	vangers::network::GameModeRuntimeContext context;
+	context.mode = mode;
+	context.network_active = NetworkON != 0;
+	context.is_host = network_game_is_host;
+	context.world = CurrentWorld;
+	context.local_station = GlobalStationID;
+	context.map_size_x = static_cast<int>(map_size_x);
+	context.map_size_y = static_cast<int>(map_size_y);
+	context.has_local_player = my_player_data != nullptr;
+	if (my_player_data != nullptr) {
+		context.local_x = my_player_data->x;
+		context.local_y = my_player_data->y;
+	}
+	return context;
+}
+
+void ResetNetworkGameModeRuntime() {
+	active_game_config = vangers::network::NetworkGameConfig{};
+	active_game_config_valid = false;
+	network_game_is_host = false;
+	entity_client_seq = 0;
+	game_mode_runtime.Reset();
+}
+
+const vangers::script::GameModeDefinition *ModeForActiveConfig() {
+#ifdef VANGERS_SCRIPTING
+	if (!active_game_config_valid) {
+		return nullptr;
+	}
+	auto *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		return nullptr;
+	}
+	return session->Data().FindGameMode(active_game_config.mode_name);
+#else
+	return nullptr;
+#endif
+}
+
+} // namespace
+
+int NetworkGameModeCheckpointCount() {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.CheckpointCount(context);
+}
+
+// Returns 1 with the expected checkpoint target, 0 when the mode is finished,
+// and -1 when the active mode has no checkpoint chain yet. The legacy
+// Passembloss compass reads the target from GloryPlaceData; keeping the lookup
+// here lets the UI-side code stay independent of the iscreen headers.
+int NetworkGameModeCompassTarget(
+	int *x,
+	int *y,
+	int *z,
+	int *order_index,
+	int *order_count
+) {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(mode);
+	return game_mode_runtime.CompassTarget(
+		network_game_mode_backend,
+		context,
+		x,
+		y,
+		z,
+		order_index,
+		order_count
+	);
+}
+
+namespace {
+
+bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request) {
+	const vangers::network::NetworkEntityTypeRegistry registry =
+		BuildLocalNetworkEntityTypes();
+	if (request.type_symbol >= registry.types.size()) {
+		network_log_printf(
+			"ENTITY_CREATE", "result=unknown_type symbol=%d", static_cast<int>(request.type_symbol)
+		);
+		return false;
+	}
+	const vangers::network::NetworkEntityType &type = registry.types[request.type_symbol];
+	if (type.version != request.type_version) {
+		network_log_printf(
+			"ENTITY_CREATE",
+			"result=type_version type=%s expected=%d actual=%d",
+			type.name.c_str(),
+			static_cast<int>(type.version),
+			static_cast<int>(request.type_version)
+		);
+		return false;
+	}
+	std::string state_error;
+	if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+		network_log_printf(
+			"ENTITY_CREATE",
+			"result=state_invalid type=%s error=%s",
+			type.name.c_str(),
+			state_error.c_str()
+		);
+		return false;
+	}
+	const std::vector<std::uint8_t> payload =
+		vangers::network::SerializeNetworkEntityCreate(request);
+	if (payload.empty()) {
+		return false;
+	}
+	events_out.begin_event(ENTITY_CREATE);
+	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+	events_out.end_body();
+	events_out.send(1);
+	return true;
+}
+
+bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &request) {
+	const std::vector<std::uint8_t> payload =
+		vangers::network::SerializeNetworkEntityUpdate(request);
+	if (payload.empty()) {
+		return false;
+	}
+	events_out.begin_event(ENTITY_UPDATE);
+	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+	events_out.end_body();
+	events_out.send(1);
+	return true;
+}
+
+} // namespace
+
+void NetworkGameModeQuant() {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	game_mode_runtime.Tick(network_game_mode_backend, context);
+}
+
+int NetworkGameModeExpectedCheckpoint() {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.ExpectedCheckpoint(network_game_mode_backend, context);
+}
+
+int network_game_mode_base_game_type(const char *mode_name) {
+#ifdef VANGERS_SCRIPTING
+	if (mode_name == nullptr || *mode_name == '\0') {
+		return -1;
+	}
+	auto *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		return -1;
+	}
+	const vangers::script::GameModeDefinition *mode =
+		session->Data().FindGameMode(mode_name);
+	if (mode == nullptr || mode->base.empty()) {
+		return -1;
+	}
+	return GameTypeForModeBase(mode->base);
+#else
+	(void)mode_name;
+	return -1;
+#endif
+}
+
+const char *network_game_mode_title(const char *mode_name) {
+#ifdef VANGERS_SCRIPTING
+	if (mode_name == nullptr || *mode_name == '\0') {
+		return nullptr;
+	}
+	auto *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		return nullptr;
+	}
+	const vangers::script::GameModeDefinition *mode =
+		session->Data().FindGameMode(mode_name);
+	if (mode == nullptr) {
+		return nullptr;
+	}
+	return mode->title.empty() ? mode->name.c_str() : mode->title.c_str();
+#else
+	(void)mode_name;
+	return nullptr;
+#endif
+}
+
+bool NetworkGameModeSpawnPoint(int *x, int *y) {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	if (!game_mode_runtime.SpawnPoint(network_game_mode_backend, context, x, y)) {
+		return false;
+	}
+	if (my_player_data != nullptr) {
+		my_player_data->x = *x;
+		my_player_data->y = *y;
+	}
+	return true;
+}
+
+bool NetworkGameModePassCheckpoint(int checkpoint_index) {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.PassCheckpoint(
+		network_game_mode_backend, context, checkpoint_index
+	);
+}
+
+bool NetworkGameModeCheckPass(int x, int y) {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.CheckPass(network_game_mode_backend, context, x, y);
+}
+
 int identification(XSocket &socket) {
+	server_supports_mods = 0;
+	server_supports_game_config = 0;
+	server_supports_entities = 0;
 	char string[256] = "";
 	memset(string, 0, 256);
 	unsigned int len, identificated = 0;
@@ -877,6 +1769,8 @@ int identification(XSocket &socket) {
 				identificated = 1;
 			break;
 		}
+		if (!socket.is_open())
+			break;
 	}
 	if (!identificated) {
 		char error_message[512];
@@ -924,7 +1818,8 @@ int identification(XSocket &socket) {
 	// zMod fixed ---------------------------------------------------------
 
 	XBuffer zbuffer(10000);
-	zbuffer < short(1) < char(SERVER_TIME_QUERY);
+	const int capability_length = static_cast<int>(strlen(NETWORK_CAPABILITIES));
+	zbuffer < short(1 + capability_length) < char(SERVER_TIME_QUERY) < NETWORK_CAPABILITIES;
 	if (!socket.send(zbuffer.GetBuf(), zbuffer.tell()))
 		return 0;
 
@@ -936,6 +1831,8 @@ int identification(XSocket &socket) {
 		}
 		if (socket.receive(zbuffer.GetBuf(), zbuffer.length(), 1000))
 			break;
+		if (!socket.is_open())
+			return 0;
 	}
 
 	unsigned char zevent_ID;
@@ -945,8 +1842,22 @@ int identification(XSocket &socket) {
 	zbuffer.set(0);
 	zbuffer > zevent_size > zevent_ID > zresponse;
 
-	if (zevent_ID == SERVER_TIME)
+	if (zevent_ID == SERVER_TIME) {
 		zserver_version = 1;
+		const int extra = static_cast<int>(zevent_size) - 5;
+		if (extra > 0 && zbuffer.tell() + extra <= zbuffer.length()) {
+			const std::string capabilities(
+				reinterpret_cast<const char *>(zbuffer.GetBuf() + zbuffer.tell()),
+				static_cast<std::size_t>(extra)
+			);
+			server_supports_mods =
+				capabilities.find(MOD_MANIFEST_CAPABILITY) != std::string::npos;
+			server_supports_game_config =
+				capabilities.find(GAME_CONFIG_CAPABILITY) != std::string::npos;
+			server_supports_entities =
+				capabilities.find(ENTITY_CAPABILITY) != std::string::npos;
+		}
+	}
 
 	// std::cout<<"Client auth: "<<(int)zevent_ID<<" "<<zSERVER_VERSION_RESPONSE<<"
 	// "<<(int)zresponse<<" "<<zCLIENT_VERSION<<std::endl;
@@ -999,6 +1910,8 @@ int ServersList::talk_to_server(int IP, int port, char *domain_name, int only_ne
 			return 0;
 		if (sock.receive(servers_buffer.GetBuf(), servers_buffer.length(), 1000))
 			break;
+		if (!sock.is_open())
+			return 0;
 	}
 
 	ServerFindChain *p;
@@ -1893,6 +2806,74 @@ int InputEventBuffer::next_event() {
 			// ignore_event();
 			break;
 
+		case MOD_MANIFEST_ACK:
+			body_size = event_size - 1;
+			network_log_printf(
+				"IN", "MOD_MANIFEST_ACK body_size=%d", static_cast<int>(body_size)
+			);
+			break;
+
+		case GAME_CONFIG_RESPONSE:
+			body_size = event_size - 1;
+			network_log_printf(
+				"IN", "GAME_CONFIG_RESPONSE body_size=%d", static_cast<int>(body_size)
+			);
+			break;
+
+		case ENTITY_TYPES_ACK:
+			body_size = event_size - 1;
+			network_log_printf(
+				"IN", "ENTITY_TYPES_ACK body_size=%d", static_cast<int>(body_size)
+			);
+			break;
+
+		case ENTITY_CREATED:
+		case ENTITY_UPDATED:
+		case ENTITY_SNAPSHOT: {
+			const unsigned int body = event_size - 1;
+			std::vector<std::uint8_t> payload(body);
+			if (body != 0) {
+				read(payload.data(), body);
+			}
+			std::string error;
+			if (!vangers::network::network_entity_store.ApplyRecord(
+					payload.data(),
+					payload.size(),
+					&error
+				)) {
+				network_log_printf(
+					"IN",
+					"ENTITY event=%s result=invalid error=%s",
+					network_event_name(event_ID),
+					error.c_str()
+				);
+			} else if (event_ID == ENTITY_SNAPSHOT) {
+				vangers::network::network_entity_store.SetSnapshotReceived(true);
+			}
+			body_size = 0;
+			break;
+		}
+
+		case ENTITY_REMOVED: {
+			const unsigned int body = event_size - 1;
+			std::vector<std::uint8_t> payload(body);
+			if (body != 0) {
+				read(payload.data(), body);
+			}
+			std::string error;
+			if (!vangers::network::network_entity_store.ApplyRemoved(
+					payload.data(),
+					payload.size(),
+					&error
+				)) {
+				network_log_printf(
+					"IN", "ENTITY_REMOVED result=invalid error=%s", error.c_str()
+				);
+			}
+			body_size = 0;
+			break;
+		}
+
 		case DIRECT_RECEIVING:
 			*this > client_ID;
 			network_log_printf(
@@ -1930,6 +2911,8 @@ void network_rollback_cancelled_connection(const char *stage) {
 	reset_network_session_state(
 		NetworkON, main_socket, events_out, events_in, players_list, my_player_data
 	);
+	vangers::network::network_entity_store.Reset();
+	ResetNetworkGameModeRuntime();
 	total_players_data_list_query_pending = 0;
 	network_log_printf("CONNECT_CANCEL", "stage=%s", stage);
 	network_log_close("connect_cancelled");
@@ -1950,6 +2933,16 @@ int connect_to_server(ServerFindChain *p) {
 		events_out.clear();
 		events_in.reset();
 		network_snapshot_reset("connect_to_server");
+		vangers::network::network_entity_store.Reset();
+		ResetNetworkGameModeRuntime();
+		if (!SendNetworkModManifest(current_server_addr.game_ID)) {
+			network_rollback_cancelled_connection("mod_manifest");
+			return 0;
+		}
+		if (!SendNetworkEntityTypes(current_server_addr.game_ID)) {
+			network_rollback_cancelled_connection("entity_types");
+			return 0;
+		}
 
 		events_out.begin_event(ATTACH_TO_GAME);
 		events_out < current_server_addr.game_ID;
@@ -2043,6 +3036,24 @@ int restore_connection() {
 	}
 	events_out.clear();
 	events_in.reset();
+	if (!SendNetworkModManifest(current_server_addr.game_ID)) {
+		main_socket.close();
+		network_log_printf(
+			"SOCKET_CLOSED",
+			"reason=reconnect_failed stage=mod_manifest"
+		);
+		network_log_printf("RECONNECT_FAIL", "stage=mod_manifest");
+		return 0;
+	}
+	if (!SendNetworkEntityTypes(current_server_addr.game_ID)) {
+		main_socket.close();
+		network_log_printf(
+			"SOCKET_CLOSED",
+			"reason=reconnect_failed stage=entity_types"
+		);
+		network_log_printf("RECONNECT_FAIL", "stage=entity_types");
+		return 0;
+	}
 	events_out.begin_event(RESTORE_CONNECTION);
 	events_out < current_server_addr.game_ID < (unsigned char)GlobalStationID;
 	events_out.end_body();
@@ -2085,6 +3096,8 @@ void disconnect_from_server() {
 	network_log_printf("SOCKET_CLOSED", "reason=disconnect_from_server");
 	events_out.clear();
 	events_in.reset();
+	vangers::network::network_entity_store.Reset();
+	ResetNetworkGameModeRuntime();
 	network_log_close("disconnect_from_server");
 }
 bool set_time_by_server(int n_measures) {
@@ -2418,6 +3431,10 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
+							if (!VerifyNetworkGameConfig()) {
+								network_rollback_cancelled_connection("game_config");
+								return -1;
+							}
 							return 1;
 						}
 						events_in.ignore_event();
@@ -2425,6 +3442,10 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
+				if (!VerifyNetworkGameConfig()) {
+					network_rollback_cancelled_connection("game_config");
+					return -1;
+				}
 				return 1;
 			}
 			events_in.ignore_event();
@@ -2436,6 +3457,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 // zmod
 int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 	MP_GAME = data->GameType;
+	network_game_is_host = false;
 	if (current_server_addr.configured) {
 		events_out.send_simple_query(GET_GAME_DATA);
 		const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
@@ -2460,6 +3482,10 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
+							if (!VerifyNetworkGameConfig()) {
+								network_rollback_cancelled_connection("game_config");
+								return -1;
+							}
 							return 1;
 						}
 						events_in.ignore_event();
@@ -2467,6 +3493,10 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
+				if (!VerifyNetworkGameConfig()) {
+					network_rollback_cancelled_connection("game_config");
+					return -1;
+				}
 				return 0; // zmod - MAYBE NOT NEEDED
 			}
 			events_in.ignore_event();
@@ -2477,6 +3507,35 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 	events_out.begin_server_data();
 	events_out < name < char(0);
 	events_out.write(data, sizeof(ServerData));
+	if (const vangers::script::GameModeDefinition *mode = ActiveNetworkGameMode()) {
+		if (!server_supports_game_config) {
+			network_last_connect_error =
+				"The server does not support mod game modes. Update the server.";
+			network_rollback_cancelled_connection("game_config_unsupported");
+			return -1;
+		}
+		const vangers::network::NetworkGameConfig config = BuildLocalNetworkGameConfig();
+		if (config.mode_name != mode->name) {
+			network_rollback_cancelled_connection("game_config_build");
+			return -1;
+		}
+		const std::vector<std::uint8_t> payload =
+			vangers::network::SerializeNetworkGameConfig(config);
+		if (payload.empty()) {
+			network_last_connect_error = "Unable to encode the game configuration.";
+			network_rollback_cancelled_connection("game_config_encode");
+			return -1;
+		}
+		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+		network_log_printf(
+			"GAME_CONFIG",
+			"result=outgoing mode=%s hash=%llu fields=%d",
+			config.mode_name.c_str(),
+			static_cast<unsigned long long>(config.rules_hash),
+			static_cast<int>(config.fields.size())
+		);
+		network_game_is_host = true;
+	}
 	events_out.end_body();
 	events_out.send_simple_query(GET_GAME_DATA);
 	const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
@@ -2504,6 +3563,10 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 		events_in.ignore_event();
 	}
 	//---------------------------zMod net packet zGAME_DATA_RESPONSE
+	if (!VerifyNetworkGameConfig()) {
+		network_rollback_cancelled_connection("game_config");
+		return -1;
+	}
 	current_server_addr.configured = 1;
 	if (strcmp(name, name_tmp) || memcmp(data, &data_tmp, sizeof(ServerData))) {
 		strcpy(name, name_tmp);

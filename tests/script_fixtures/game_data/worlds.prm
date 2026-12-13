@@ -1,0 +1,6 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic world fixture for the scripting tests.
+*/
+TestWorld	3	4
+Second	5	6

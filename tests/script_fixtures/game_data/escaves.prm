@@ -1,0 +1,10 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic escave fixture for the scripting tests.
+	format: <name> <world> <x> <y> <treasure>
+		<item> <target town> ...
+		none
+*/
+TestTown TestWorld 0 0 none
+TEST_AMMO OtherTown
+none

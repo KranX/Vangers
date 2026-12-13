@@ -1,0 +1,20 @@
+# Fixture for script_live_bootstrap_test.
+api_version = 1
+
+[[modules]]
+name = "bootstrap/good"
+
+[[modules]]
+name = "bootstrap/broken"
+
+[[modules]]
+name = "bootstrap/disabled"
+enabled = false
+
+[[modules]]
+name = "bootstrap/trade"
+domains = ["trade"]
+
+[[modules]]
+name = "bootstrap/combat"
+domains = ["combat", "items"]

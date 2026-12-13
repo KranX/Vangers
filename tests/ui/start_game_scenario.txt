@@ -1,0 +1,8 @@
+# Diagnostic scenario: open the load screen, select slot 0 and let the normal
+# game loop continue (VANGERS_UI_TEST_KEEP_RUNNING=1) to reproduce the escave
+# crash without touching the real mouse.
+wait 2
+activate open_load
+wait 1
+dump ${OUT}/load_probe.txt
+click 400 90

@@ -1454,6 +1454,23 @@ void iInitMultiGames(void) {
 	}
 }
 
+static int iMultiGameIndexForGameType(int game_type) {
+	switch (game_type) {
+	case VAN_WAR:
+		return iMP_VAN_WAR;
+	case MECHOSOMA:
+		return iMP_MECHOSOMA;
+	case PASSEMBLOSS:
+		return iMP_PASSEMBLOSS;
+	case HUNTAGE:
+		return iMP_HUNTAGE;
+	case MUSTODONT:
+		return iMP_MUSTODONT;
+	default:
+		return game_type;
+	}
+}
+
 void iGetMultiGameParameters(void) {
 	int value;
 	time_t tm;
@@ -1554,12 +1571,29 @@ void iGetMultiGameParameters(void) {
 		my_server_data.Mustodont.TeamMode = value;
 		break;
 	}
+
+	// A mod mode reuses a base parameter screen but keeps its real legacy game
+	// type in the wire config (HUNTAGE/MUSTODONT differ from their UI index).
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		const int base = network_game_mode_base_game_type(mod_mode);
+		if (base >= 0) {
+			my_server_data.GameType = base;
+		}
+	}
 }
 
 void iSetMultiGameParameters(void) {
 	int value = 0;
 
 	iCurMultiGame = my_server_data.GameType;
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		const int base = network_game_mode_base_game_type(mod_mode);
+		if (base >= 0) {
+			iCurMultiGame = iMultiGameIndexForGameType(base);
+		}
+	}
 
 	switch (iCurMultiGame) {
 	case iMP_VAN_WAR:
@@ -1657,6 +1691,14 @@ void iSetMultiGameParameters(void) {
 
 void iUpdateMultiGameName(void) {
 	char *name = NULL;
+	const char *mod_mode = network_get_game_mode();
+	if (mod_mode != NULL && mod_mode[0] != '\0') {
+		const char *title = network_game_mode_title(mod_mode);
+		if (title != NULL && title[0] != '\0') {
+			iSetOptionValueCHR(iCUR_MPGAME_ID, const_cast<char *>(title));
+			return;
+		}
+	}
 	switch (iCurMultiGame) {
 	case 0:
 		name = iGetOptionValueCHR(iMPGAME0_ID);
@@ -1774,6 +1816,57 @@ void iPrepareResults(void) {
 	for (i = num; i < iMP_MAX_PLACE; i++) {
 		iPlaces[i]->set_data("", "", "");
 		iPlaces[i]->redraw();
+	}
+}
+
+// TEST-13 results fixture: fill both results screens with deterministic rows
+// so the page harness/screenshot A/B sees live Place/Prm/NumStr text without a
+// network game. The normal game data path still goes through iPrepareResults.
+void iPrepareTestResults(void) {
+	int i;
+	char place[32];
+	char name[64];
+	char number[32];
+
+	if (iPlaces == nullptr) {
+		iPlaces = new iMultiResultString *[iMP_MAX_PLACE];
+		for (i = 0; i < iMP_MAX_PLACE; i++) {
+			iPlaces[i] = new iMultiResultString;
+			char placeName[32];
+			char strName[32];
+			char numName[32];
+			snprintf(placeName, sizeof(placeName), "PlaceStr%d", i);
+			snprintf(strName, sizeof(strName), "PrmStr%d", i);
+			snprintf(numName, sizeof(numName), "NumStr%d", i);
+			iPlaces[i]->init("MultiGame Results screen", placeName, strName, numName);
+		}
+	}
+	if (iResults == nullptr) {
+		iResults = new iMultiResultString *[iMP_MAX_RESULT];
+		for (i = 0; i < iMP_MAX_RESULT; i++) {
+			iResults[i] = new iMultiResultString;
+			char placeName[32];
+			char strName[32];
+			char numName[32];
+			snprintf(placeName, sizeof(placeName), "PlaceStr%d", i);
+			snprintf(strName, sizeof(strName), "PrmStr%d", i);
+			snprintf(numName, sizeof(numName), "NumStr%d", i);
+			iResults[i]->init("MultiGame Results screen 2", placeName, strName, numName);
+		}
+	}
+
+	for (i = 0; i < iMP_MAX_PLACE; i++) {
+		snprintf(place, sizeof(place), "%d.", i + 1);
+		snprintf(name, sizeof(name), "Player %d", i + 1);
+		snprintf(number, sizeof(number), "%d", (i + 1) * 123);
+		iPlaces[i]->set_data(place, name, number);
+		iPlaces[i]->redraw();
+	}
+	for (i = 0; i < iMP_MAX_RESULT; i++) {
+		snprintf(place, sizeof(place), "Stat %d", i + 1);
+		snprintf(number, sizeof(number), "%d", (i + 1) * 11);
+		iResults[i]->set_data("", place, number);
+		iResults[i]->redraw();
 	}
 }
 

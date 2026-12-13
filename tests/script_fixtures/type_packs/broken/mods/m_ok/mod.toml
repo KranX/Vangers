@@ -1,0 +1,4 @@
+name = "m_ok"
+entry = "mods/m_ok/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

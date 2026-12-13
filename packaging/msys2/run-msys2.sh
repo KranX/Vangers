@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Copy the built Vangers binaries and their MSYS2 runtime DLLs into a game
-# directory. Run from MSYS2 or through run-msys2.ps1.
+# Copy the built Vangers binaries, their MSYS2 runtime DLLs and the gameplay
+# scripts into a game directory. Run from MSYS2 or through run-msys2.ps1.
 #
 # Environment:
 #   GAME_DIR     target game directory (required)
@@ -67,5 +67,20 @@ for dll in libwinpthread-1.dll libstdc++-6.dll libgcc_s_seh-1.dll libgcc_s_dw2-1
 		cp -f "${MINGW_PREFIX}/bin/${dll}" "${GAME_DIR}/"
 	fi
 done
+
+echo "==> Copying gameplay scripts"
+if [ -d "${GAME_DIR}/scripts" ] &&
+	[ "$(readlink -f "${GAME_DIR}/scripts")" = "$(readlink -f "${REPO}/scripts")" ]; then
+	echo "    scripts already point at ${REPO}/scripts"
+else
+	mkdir -p "${GAME_DIR}/scripts"
+	cp -a "${REPO}/scripts/." "${GAME_DIR}/scripts/"
+fi
+
+echo "==> Copying native UI resources"
+if [ -d "${REPO}/data/resource" ]; then
+	mkdir -p "${GAME_DIR}/resource"
+	cp -a "${REPO}/data/resource/." "${GAME_DIR}/resource/"
+fi
 
 echo "==> Done: ${GAME_DIR}"

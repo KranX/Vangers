@@ -4,6 +4,7 @@
 void xsInitMusic(void);
 void xsDeInitMusic(void);
 void xsPlayMusic(int track, int min = 0, int sec = 0);
+void xsPlayMusicFile(const char *file);
 void xsPlayOneTrackMusic(int track, int min = 0, int sec = 0);
 void xsStopMusic(void);
 void xsStopMusic(int &track);

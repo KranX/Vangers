@@ -79,7 +79,8 @@ void XErrorHandler::Abort(const char *message, int code, int val, const char *su
 	log_file << str;
 	log_file.close();
 
-	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Vangers error", str.c_str(), NULL);
+	if (show_message_box)
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Vangers error", str.c_str(), NULL);
 	// MessageBox(NULL,outmsg,prefix,attr | MB_TOPMOST | MB_SYSTEMMODAL);
 	exit(code);
 }
@@ -101,6 +102,7 @@ void XErrorHandler::Exit(void) {
 #	include <stdlib.h>
 
 void windows_print_stacktrace(CONTEXT *context, std::ostringstream &error_string) {
+	SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
 	SymInitialize(GetCurrentProcess(), 0, true);
 
 	STACKFRAME frame = {0};
@@ -154,13 +156,63 @@ void windows_print_stacktrace(CONTEXT *context, std::ostringstream &error_string
 			}
 			error_string << "\n";
 		} else {
-			error_string << "[" << 0 << "???\n";
+			const DWORD64 module_base = SymGetModuleBase64(process, frame.AddrPC.Offset);
+			IMAGEHLP_MODULE64 module = {0};
+			module.SizeOfStruct = sizeof(module);
+			error_string << "[" << 0 << "??? pc=0x" << std::hex << frame.AddrPC.Offset;
+			if (module_base != 0) {
+				error_string << " base=0x" << module_base << " rva=0x"
+							 << (frame.AddrPC.Offset - module_base);
+			}
+			if (SymGetModuleInfo64(process, frame.AddrPC.Offset, &module)) {
+				error_string << " module=" << module.ImageName;
+			}
+			error_string << std::dec << "]\n";
 		}
 	}
 
 	ErrH.Abort(error_string.str().c_str());
 
 	SymCleanup(GetCurrentProcess());
+}
+
+static void write_crash_dump(EXCEPTION_POINTERS *exception_info) {
+	char path[MAX_PATH] = {0};
+	DWORD length = GetModuleFileNameA(NULL, path, MAX_PATH);
+	if (length == 0 || length >= MAX_PATH) {
+		return;
+	}
+	char *dot = strrchr(path, '.');
+	if (dot != NULL) {
+		*dot = '\0';
+	}
+	strncat(path, ".dmp", MAX_PATH - strlen(path) - 1);
+	HANDLE file = CreateFileA(
+		path,
+		GENERIC_WRITE,
+		0,
+		NULL,
+		CREATE_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL,
+		NULL
+	);
+	if (file == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	MINIDUMP_EXCEPTION_INFORMATION info;
+	info.ThreadId = GetCurrentThreadId();
+	info.ExceptionPointers = exception_info;
+	info.ClientPointers = FALSE;
+	MiniDumpWriteDump(
+		GetCurrentProcess(),
+		GetCurrentProcessId(),
+		file,
+		static_cast<MINIDUMP_TYPE>(MiniDumpWithThreadInfo | MiniDumpWithDataSegs),
+		&info,
+		NULL,
+		NULL
+	);
+	CloseHandle(file);
 }
 
 LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS *ExceptionInfo) {
@@ -230,6 +282,7 @@ LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS *ExceptionInfo) {
 		error_string << "Error: Unrecognized Exception\n";
 		break;
 	}
+	write_crash_dump(ExceptionInfo);
 	/* If this is a stack overflow then we can't walk the stack, so just show
 	  where the error happened */
 	windows_print_stacktrace(ExceptionInfo->ContextRecord, error_string);

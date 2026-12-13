@@ -1,0 +1,5 @@
+name = "a_dependent"
+entry = "mods/a_dependent/init.lua"
+depends = ["z_base"]
+capabilities = ["content"]
+content = ["content/types.toml"]

@@ -1,0 +1,5 @@
+[[mechs]]
+name = 'r_bad_mech:runner'
+model = 'OxidizeMonk'
+type = 6
+category = 0

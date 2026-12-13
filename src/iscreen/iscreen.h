@@ -889,7 +889,7 @@ iListElement *iGetOptionObj(int id);
 void i_preExtQuant(void);
 void i_postExtQuant(void);
 
-void ParseScript(const char *fname, const char *bname = NULL, bool initialize_objects = true);
+void LoadNativeIScreen(const char *fname, const char *bname = NULL, bool initialize_objects = true);
 void iInit(void);
 int iQuant(void);
 
@@ -937,6 +937,11 @@ extern int EventFlag;
 extern int iAbortGameFlag;
 extern int iAbortGameMode;
 extern iScreenDispatcher *iScrDisp;
+
+// Optional live-layout hook for the escave chrome. When set, the layout
+// renderer gets first refusal on mouse presses; returning true means it
+// already forwarded the event to the matching legacy object.
+extern bool (*iLayoutEscaveInputHook)(int code, int x, int y);
 
 #define iScrExitCode iScrDisp->ret_val
 

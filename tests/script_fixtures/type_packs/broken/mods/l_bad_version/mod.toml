@@ -1,0 +1,4 @@
+name = "l_bad_version"
+entry = "mods/l_bad_version/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

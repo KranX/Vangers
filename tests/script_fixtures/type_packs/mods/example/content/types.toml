@@ -1,0 +1,109 @@
+[[objects]]
+name = "example:beacon"
+version = 2
+driver = "scripted_static"
+
+[[effects]]
+name = "example:spark"
+effect_id = 5
+behavior = "example/spark"
+
+[[music]]
+name = "example:theme"
+file = "resource/music/example.ogg"
+
+[[sounds]]
+name = "example:beep"
+file = "resource/sound/example.wav"
+
+[[messages]]
+name = "example:warning"
+type = 7
+lines = [
+  { time = 60, color = 175, en = "Example warning", ru = "Пример" },
+]
+
+[[items]]
+name = "example:corn"
+type = 500
+status = 5
+size = 1
+count = 2
+shop = "TestTown"
+price = 120
+sell_price = 40
+
+[[engines]]
+name = "example:gate"
+model = "vxod10"
+mode = "cyclic"
+open_time = 2
+close_time = 3
+active_phase = 1
+deactive_phase = 0
+sound = 4
+lock = 2
+
+[[devices]]
+name = "example:tool"
+template = "CRUSTEST_CANNON"
+item = "example:corn"
+energy = 5
+cooldown = 2
+ammo = 10
+
+[[mechs]]
+name = "example:runner"
+model = "OxidizeMonk"
+type = 1
+category = 0
+price = 1200
+sell_price = 400
+
+[[mechs]]
+name = "example:builder"
+model = "Ctor"
+type = 4
+category = 2
+price = 3000
+sell_price = 1000
+
+[[worlds]]
+name = "example:testworld"
+replace = "TestWorld"
+x_power = 4
+y_power = 5
+
+[[towns]]
+name = "example:capital"
+replace = "TestTown"
+x = 5
+y = 6
+
+[[passages]]
+name = "example:loop"
+from = "TestWorld"
+to = "TestWorld"
+x = 1
+y = 2
+
+[[tabutasks]]
+name = "example:courier"
+town = "TestTown"
+target = "item"
+work = "deliver"
+cash = 250
+luck = 6
+cycle = 40
+priority = 1
+items = ["TEST_GUN"]
+counts = [1]
+
+[[tabutasks]]
+name = "example:scan"
+town = "TestTown"
+target = "item"
+work = "example:scan"
+cash = 50
+items = ["TEST_GUN"]
+counts = [1]

@@ -1,0 +1,7 @@
+# Network identification screen in the localized build.
+# Runs the same native page as identification_page.txt with the -russian
+# switch so the localized input labels and trigger text are covered.
+wait 2
+dump ${OUT}/identification_ru.txt
+screenshot ${OUT}/identification_ru.bmp
+quit

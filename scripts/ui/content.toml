@@ -1,0 +1,11 @@
+# Compiled UI resources still required by the game.
+#
+# This manifest is the single place that lists remaining `.uib` files.
+# `ui_content_manifest` checks that every listed file exists and that every
+# `data/resource/**/*.uib` file is listed. The ActInt, ACS and iScreen
+# containers are all source-first now, so the list is intentionally empty; the
+# manifest stays as the guard against reintroducing compiled UI content.
+# See docs/scripting/spec/ui-uib-removal-plan.md.
+version = 1
+
+resources = []

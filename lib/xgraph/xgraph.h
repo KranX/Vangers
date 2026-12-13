@@ -428,6 +428,10 @@ struct XGR_Mouse {
 	int PosY;
 	int PosZ; // Wheel
 
+	// True while PosX/PosY live in the 800x600 iscreen space used by the
+	// scaled renderer instead of the window-sized buffer.
+	bool ScaledSpace;
+
 	int OffsX;
 	int OffsY;
 
@@ -481,6 +485,7 @@ struct XGR_Mouse {
 
 	void InitPos(int x, int y);
 	void SetPos(int x, int y);
+	void SetScaledSpace(bool scaled);
 
 	void Hide(void);
 	void Show(void);

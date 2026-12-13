@@ -1,0 +1,3 @@
+name = "example"
+entry = "mods_data/example/init.lua"
+api = 1

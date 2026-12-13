@@ -1,0 +1,207 @@
+#include "script/game_data.h"
+#include "script/headless_save.h"
+#include "script/headless_world.h"
+#include "script/script_engine.h"
+#include "script/script_host.h"
+
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+std::uint32_t ReadU32(const std::string &data, std::size_t *offset) {
+	std::uint32_t value = 0;
+	for (int i = 0; i < 4; ++i) {
+		value |= static_cast<std::uint32_t>(
+					 static_cast<unsigned char>(data[*offset + static_cast<std::size_t>(i)])
+				 )
+				 << (8 * i);
+	}
+	*offset += 4;
+	return value;
+}
+
+std::string WithVersion(const std::string &bundle, std::uint32_t version) {
+	std::string copy = bundle;
+	for (int i = 0; i < 4; ++i) {
+		copy[4 + static_cast<std::size_t>(i)] = static_cast<char>((version >> (8 * i)) & 0xFFu);
+	}
+	return copy;
+}
+
+std::string WithMagic(const std::string &bundle, const char *magic) {
+	std::string copy = bundle;
+	for (int i = 0; i < 4; ++i) {
+		copy[static_cast<std::size_t>(i)] = magic[i];
+	}
+	return copy;
+}
+
+// Legacy v1 bundles may stop after the RNG section; runtime and replay
+// metadata were added later.
+std::string StripOptionalSections(const std::string &bundle) {
+	std::size_t offset = 8;
+	for (int section = 0; section < 3; ++section) {
+		const std::uint32_t size = ReadU32(bundle, &offset);
+		offset += size;
+	}
+	return bundle.substr(0, offset);
+}
+
+void RunTicks(
+	vangers::script::HeadlessWorld &world,
+	vangers::script::LuaGameplayHooks &hooks,
+	std::uint64_t from,
+	std::uint64_t to,
+	std::string *error
+) {
+	for (std::uint64_t tick = from; tick <= to; ++tick) {
+		Check(world.Tick(hooks, tick, error), "tick " + std::to_string(tick), *error);
+	}
+}
+
+bool MakeSession(
+	vangers::script::GameData &data,
+	vangers::script::ScriptEngine &engine,
+	vangers::script::HeadlessWorld &world,
+	vangers::script::ScriptHost *&host,
+	vangers::script::LuaGameplayHooks *&hooks,
+	std::string *error
+) {
+	Check(engine.Initialize(error), "initialize engine", *error);
+	Check(data.RegisterLua(engine, error), "register data", *error);
+	Check(world.RegisterLua(engine, error), "register simulation", *error);
+	host = new vangers::script::ScriptHost(engine, TEST_SCRIPTS_DIR);
+	Check(host->Load("headless/auto_rng.lua", error), "load auto rng script", *error);
+	Check(host->Load("headless/runtime_timer.lua", error), "load runtime timer script", *error);
+	hooks = new vangers::script::LuaGameplayHooks(engine);
+	return failures == 0;
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::script;
+
+	GameData data;
+	std::string error;
+	const std::string data_directory = std::string(TEST_DATA_DIR) + "/game_data";
+	Check(data.LoadDirectory(data_directory, &error), "load data", error);
+
+	ScriptEngine engine_a;
+	HeadlessWorld world_a(data);
+	ScriptHost *host_a = nullptr;
+	LuaGameplayHooks *hooks_a = nullptr;
+	MakeSession(data, engine_a, world_a, host_a, hooks_a, &error);
+	const EntityHandle courier_a = world_a.Spawn("Courier", "courier", 0, 0, 10, 0);
+	RunTicks(world_a, *hooks_a, 1, 5, &error);
+
+	std::string bundle_a;
+	Check(SaveHeadlessState(world_a, engine_a, &bundle_a, &error), "save bundle a", error);
+	Check(bundle_a.find("VRM1") != std::string::npos, "bundle includes replay metadata");
+
+	ScriptEngine engine_b;
+	HeadlessWorld world_b(data);
+	ScriptHost *host_b = nullptr;
+	LuaGameplayHooks *hooks_b = nullptr;
+	MakeSession(data, engine_b, world_b, host_b, hooks_b, &error);
+	const EntityHandle courier_b = world_b.Spawn("Courier", "courier", 0, 0, 10, 0);
+	RunTicks(world_b, *hooks_b, 1, 5, &error);
+
+	std::string bundle_b;
+	Check(SaveHeadlessState(world_b, engine_b, &bundle_b, &error), "save bundle b", error);
+	Check(bundle_a == bundle_b, "headless bundle is deterministic");
+
+	// Restore the world, script registry and RNG streams from the bundle.
+	ScriptEngine engine_c;
+	HeadlessWorld world_c(data);
+	Check(engine_c.Initialize(&error), "initialize restored engine", error);
+	Check(LoadHeadlessState(world_c, engine_c, bundle_a, &error), "load restored bundle", error);
+	Check(data.RegisterLua(engine_c, &error), "register restored data", error);
+	Check(world_c.RegisterLua(engine_c, &error), "register restored simulation", error);
+	ScriptHost host_c(engine_c, TEST_SCRIPTS_DIR);
+	Check(host_c.Load("headless/auto_rng.lua", &error), "load restored script", error);
+	Check(host_c.Load("headless/runtime_timer.lua", &error), "load restored timer script", error);
+	LuaGameplayHooks hooks_c(engine_c);
+
+	RunTicks(world_b, *hooks_b, 6, 10, &error);
+	RunTicks(world_c, hooks_c, 6, 10, &error);
+
+	std::string bundle_b_end;
+	std::string bundle_c_end;
+	Check(SaveHeadlessState(world_b, engine_b, &bundle_b_end, &error), "save bundle b end", error);
+	Check(SaveHeadlessState(world_c, engine_c, &bundle_c_end, &error), "save bundle c end", error);
+	Check(
+		bundle_b_end == bundle_c_end, "restored bundle continues rng and world deterministically"
+	);
+
+	const HeadlessEntity *courier_c = world_c.Get(courier_a);
+	Check(courier_c != nullptr, "restored courier exists");
+	Check(courier_a == courier_b, "fresh sessions use the same handle");
+	double ticks = 0;
+	Check(
+		engine_c.EvaluateNumber("vangers.save.get('auto.ticks')", &ticks, &error),
+		"restored tick count",
+		error
+	);
+	Check(ticks == 10.0, "restored script ran ten ticks", std::to_string(ticks));
+	double runtime_timer = 0;
+	Check(
+		engine_c.EvaluateNumber("vangers.save.get('runtime.timer')", &runtime_timer, &error),
+		"restored runtime timer count",
+		error
+	);
+	Check(runtime_timer == 1.0, "restored named timer fired once", std::to_string(runtime_timer));
+
+	// The restored bundle must not silently accept truncated or foreign data.
+	error.clear();
+	Check(
+		!LoadHeadlessState(world_c, engine_c, bundle_a.substr(0, bundle_a.size() - 1), &error),
+		"truncated bundle fails"
+	);
+	Check(!error.empty(), "truncated bundle error", error);
+	error.clear();
+	Check(!LoadHeadlessState(world_c, engine_c, "not a bundle", &error), "bad bundle fails");
+	Check(!error.empty(), "bad bundle error", error);
+
+	// Old v1 bundles without the optional runtime/replay sections still load.
+	error.clear();
+	const std::string legacy_bundle = StripOptionalSections(bundle_a);
+	Check(legacy_bundle.size() < bundle_a.size(), "legacy bundle omits optional sections");
+	Check(
+		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error), "legacy v1 bundle loads", error
+	);
+
+	error.clear();
+	Check(
+		!LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 2), &error),
+		"future bundle version fails"
+	);
+	Check(error.find("unsupported version") != std::string::npos, "future version error", error);
+	error.clear();
+	Check(
+		!LoadHeadlessState(world_c, engine_c, WithMagic(bundle_a, "XHLS"), &error),
+		"unknown magic fails"
+	);
+	Check(error.find("unknown magic") != std::string::npos, "unknown magic error", error);
+
+	delete hooks_a;
+	delete host_a;
+	delete hooks_b;
+	delete host_b;
+	return failures == 0 ? 0 : 1;
+}

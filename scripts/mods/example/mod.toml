@@ -1,0 +1,5 @@
+name = "example"
+entry = "mods/example/init.lua"
+api = 1
+capabilities = ["content"]
+content = ["content/types.toml"]

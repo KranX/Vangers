@@ -37,6 +37,13 @@ void aciNextPhrase(void);
 void aciClearQuestMenu(void);
 void aciExitShop(void);
 
+#ifdef VANGERS_SCRIPTING
+// Test-only dialog baseline hook: the fixture's location ML still emits the
+// Podish exit sequence after a forced question. Keep the native dialog UI alive
+// so the snapshot can cover the menu/phrase/close path.
+bool aciDialogTestSuppressMlExit = false;
+#endif
+
 void iShopForcedExit(void);
 void iLockShop(void);
 void iUnlockShop(void);
@@ -457,6 +464,11 @@ void aciML_Dispatcher::event_quant(void) {
 			break;
 		case AML_EXIT:
 			flags |= AML_PAUSE;
+#	ifdef VANGERS_SCRIPTING
+			if (aciDialogTestSuppressMlExit) {
+				break;
+			}
+#	endif
 			aciExitShop();
 			break;
 		case AML_DISABLE_ML:
@@ -732,6 +744,7 @@ void aciML_Data::add_event(aciML_Event *p) {
 	event_list->connect((iListElement *)p);
 }
 
+#ifdef VANGERS_UI_CONTENT_IR
 static aciML_Event *find_dataset_key_event(aciML_DataSet *ds, int key) {
 	if (!ds || !ds->ml_data)
 		return NULL;
@@ -759,6 +772,10 @@ static bool event_has_command(aciML_Event *ev, int code, int data0) {
 	return false;
 }
 
+// The B-Zone speech end event is missing two unlock commands in the legacy
+// source; the runtime used to patch the compiled dataset. Keep the patch in the
+// dev-only generator so regenerated scripts/data/ml/escaves.lua stays identical
+// without carrying the repair into the game.
 static void repair_bzone_speech_unlocks(aciML_DataSet *ds) {
 	constexpr int kBZoneDataSetId = 6;
 	constexpr int kBZoneN1 = 0;
@@ -799,9 +816,12 @@ static void repair_bzone_speech_unlocks(aciML_DataSet *ds) {
 		beg_ev->add_command(unlock_cmd);
 	}
 }
+#endif
 
 void aciML_Dispatcher::add_data_set(aciML_DataSet *p) {
+#ifdef VANGERS_UI_CONTENT_IR
 	repair_bzone_speech_unlocks(p);
+#endif
 	ml_data_sets->connect((iListElement *)p);
 }
 

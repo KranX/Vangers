@@ -1,0 +1,5 @@
+[[mechs]]
+name = "y_bad_model:runner"
+model = "../evil"
+type = 1
+category = 0

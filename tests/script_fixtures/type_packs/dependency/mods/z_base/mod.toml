@@ -1,0 +1,4 @@
+name = "z_base"
+entry = "mods/z_base/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

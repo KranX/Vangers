@@ -1,0 +1,7 @@
+# LAN entry page ("Multiplayer screen", the 800-offset iscreen).
+# VANGERS_UI_TEST_PAGE selects the native page; the shared runner drives its
+# NativeMapPage layout renderer.
+wait 2
+dump ${OUT}/lan.txt
+screenshot ${OUT}/lan.bmp
+quit

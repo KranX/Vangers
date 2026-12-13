@@ -1,0 +1,4 @@
+name = "r_bad_mech"
+entry = "mods/r_bad_mech/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

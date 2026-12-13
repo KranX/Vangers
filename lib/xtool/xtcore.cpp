@@ -101,6 +101,12 @@ extern bool XGR_FULL_SCREEN;
 
 int SkipIntro = 0;
 
+static void (*key_event_handler)(int scancode, bool down, bool repeat) = nullptr;
+
+void xtSetKeyEventHandler(void (*handler)(int scancode, bool down, bool repeat)) {
+	key_event_handler = handler;
+}
+
 bool autoconnect = false;
 char *autoconnectHost;
 unsigned short autoconnectPort = 2197;
@@ -298,11 +304,17 @@ void xtRegisterRuntimeObject(XRuntimeObject *p) {
 int xtCallXKey(SDL_Event *m) {
 	switch (m->type) {
 	case SDL_EVENT_KEY_DOWN:
+		if (key_event_handler != nullptr) {
+			key_event_handler(static_cast<int>(m->key.scancode), true, m->key.repeat != 0);
+		}
 		if (press_handler) {
 			(*press_handler)(m);
 		}
 		break;
 	case SDL_EVENT_KEY_UP:
+		if (key_event_handler != nullptr) {
+			key_event_handler(static_cast<int>(m->key.scancode), false, false);
+		}
 		if (unpress_handler) {
 			(*unpress_handler)(m);
 		}

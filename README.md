@@ -38,6 +38,37 @@ http://www.gog.com/game/vangers
 
 You can see the [wiki pages](https://github.com/KranX/Vangers/wiki) to learn how to build this project.
 
+## Gameplay scripting
+
+Gameplay logic is moving to an embedded Lua runtime. Lua 5.4.8 is vendored in
+[`lib/lua/`](lib/lua/) and enabled by default with `-DVANGERS_SCRIPTING=ON`;
+build with `-DVANGERS_SCRIPTING=OFF` to omit it. The script engine, sandbox,
+event bus, timers and tests live in [`src/script/`](src/script/). Run the
+scripting tests with `ctest -R "^(script_|uvs_|core_)"`.
+
+Live scripting and the extensible-type registry are also on by default at
+runtime: the game loads `scripts/live/init.lua`, the enabled gameplay modules
+and startup content packs without any extra flags. Use `--scripting=off` (or
+`VANGERS_SCRIPTING_MODE=off`) to restore the legacy no-script runtime, and
+`--ext-types=off` (or `VANGERS_EXT_TYPES=off`) to keep the legacy save byte
+shape. The live bridge auto-detects the `scripts` root and the directory with
+the `.prm` data files; `VANGERS_LIVE_SCRIPT_ROOT` and
+`VANGERS_LIVE_DATA_ROOT` override detection. CI runtime artifacts include the
+`scripts/` folder next to the runtime, so a downloaded build has the Lua
+modules, behaviors, UI layouts and example mods available without a separate
+checkout. See the
+[bilingual Lua and modding manual](docs/scripting/manual/README.md), the
+[gameplay data API](docs/scripting/data.md), the
+[extracted game core](docs/scripting/core.md),
+[the headless scripting harness](docs/scripting/headless.md),
+[the live scripting bridge](docs/scripting/live.md), the
+[script state save format](docs/scripting/state.md),
+[the full Lua scripting specification](docs/scripting/spec/README.md), the
+[global migration checklist](docs/scripting/spec/checklist.md), the
+[target scripting scope](docs/scripting/spec/scope.md), the
+[migration phases](docs/scripting/spec/migration.md) and the
+[migration plan](game-logic-scripting-plan.md).
+
 ## User settings
 
 Vangers stores user preferences and input bindings in the UTF-8
@@ -74,6 +105,9 @@ Steam Input without introducing a second device manager.
 The plans distinguish implemented features, intentional deferrals and runtime
 checks still requiring recorded results:
 
+- [Game logic scripting](game-logic-scripting-plan.md): staged migration of
+  gameplay rules, AI, economy, quests and UI flow to an embedded Lua runtime,
+  keeping physics, rendering and platform code in C++.
 - [Multiplayer refactor](multiplayer-network-refactor-plan.md): matching client
   and Rust-server revisions, completed item/snapshot/latency work and backlog.
 - [NetID and ownership architecture](multiplayer-netid-architecture-notes.md):

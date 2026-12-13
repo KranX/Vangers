@@ -1,0 +1,3 @@
+[[sounds]]
+name = "v_bad_sound:beep"
+file = "resource/sound/beep.ogg"

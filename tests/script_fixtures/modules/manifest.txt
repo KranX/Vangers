@@ -1,0 +1,3 @@
+# Deterministic module manifest for the loader test.
+manifest_root manifest_root.lua manifest_dep
+manifest_dep manifest_dep.lua

@@ -1,0 +1,4 @@
+layout=active
+prompt=num=2,align=0,font=-1
+prompt_line=0,text=You have a,time=100,color=175
+prompt_line=1,text=chat message!,time=100,color=175

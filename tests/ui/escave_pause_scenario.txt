@@ -1,0 +1,7 @@
+# Loads the real escave fixture save, then lets the in-game pause snapshot hook
+# (VANGERS_UI_TEST_PAUSE=1) open the pause screen, dump its ACS widget state and
+# save the 800x600 iscreen buffer before exiting.
+wait 2
+activate open_load
+wait 1
+click 400 90

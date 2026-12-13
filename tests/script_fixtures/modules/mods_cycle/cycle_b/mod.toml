@@ -1,0 +1,3 @@
+name = "cycle_b"
+entry = "mods_cycle/cycle_b/init.lua"
+depends = ["cycle_a"]

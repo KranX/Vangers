@@ -1,0 +1,4 @@
+name = "itemmod"
+entry = "mods/itemmod/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

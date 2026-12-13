@@ -1,0 +1,110 @@
+#ifndef VANGERS_SCRIPT_GAME_MODE_H
+#define VANGERS_SCRIPT_GAME_MODE_H
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace vangers::script {
+
+// Typed parameter declaration of a mod-defined game mode. The mode schema is
+// content: the server stores and compares it but never interprets gameplay
+// rules, and clients build the same typed game configuration from it.
+enum class GameModeFieldType {
+	Int = 1,
+	Bool = 2,
+	Text = 3,
+};
+
+const char *GameModeFieldTypeName(GameModeFieldType type);
+bool ParseGameModeFieldType(std::string_view text, GameModeFieldType *type);
+
+struct GameModeField {
+	std::string name;
+	GameModeFieldType type = GameModeFieldType::Int;
+	std::int64_t int_value = 0;
+	std::string text_value;
+};
+
+// One checkpoint declared by a mode. `next` is the index of the following
+// checkpoint, or -1 for the terminal one. Validation requires a single chain
+// that starts at index 0 and visits every checkpoint exactly once, so a
+// non-linear order (for example a snake) is data, not a C++ switch.
+struct GameModeCheckpoint {
+	int index = 0;
+	int x = 0;
+	int y = 0;
+	int next = -1;
+};
+
+struct GameModeDefinition {
+	std::string name;
+	// Optional player-facing name for the mode menu. Empty falls back to name.
+	std::string title;
+	std::uint16_t version = 1;
+	// Optional legacy flow this mode reuses, for example "passembloss".
+	std::string base;
+	// Declarative driver kind. The C++ runtime currently ships
+	// "checkpoint_race"; content may omit it for that default.
+	std::string kind = "checkpoint_race";
+	// Role values stored in the replicated entity state.
+	std::string checkpoint_role = "checkpoint";
+	std::string progress_role = "progress";
+	// Progress state field that stores the expected checkpoint index.
+	std::string progress_field = "expected";
+	// Declarative win condition. The shipped driver supports "chain_complete":
+	// the race ends when progress_field becomes -1.
+	std::string win_condition = "chain_complete";
+	// Distance in world units at which a checkpoint counts as passed.
+	int pass_radius = 48;
+	std::string checkpoint_model;
+	// Sealed entity type used for checkpoint entities, e.g.
+	// "example:snake_checkpoint".
+	std::string checkpoint_type;
+	std::string label_prefix = "#";
+	// Visual size of the checkpoint object, in percent of the model's native
+	// scale from game.lst.
+	int checkpoint_scale_percent = 100;
+	int spawn_radius = 0;
+	int spawn_ring_slots = 8;
+	std::vector<GameModeField> fields;
+	std::vector<GameModeCheckpoint> checkpoints;
+	std::uint64_t schema_hash = 0;
+};
+
+bool ValidateGameMode(const GameModeDefinition &mode, std::string *error = nullptr);
+std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode);
+
+struct GameModeSpawnPoint {
+	int x = 0;
+	int y = 0;
+};
+
+// Deterministic spawn position on the mode's ring, relative to the checkpoint
+// cluster origin. Slot order is stable so every client can reproduce it.
+GameModeSpawnPoint GameModeRingSpawn(const GameModeDefinition &mode, int slot);
+
+class GameModeRegistry {
+  public:
+	bool Add(GameModeDefinition mode, std::string *error = nullptr);
+	void Clear();
+	const GameModeDefinition *Find(std::string_view name) const;
+	// Deterministic name order.
+	std::vector<GameModeDefinition> Modes() const;
+	std::size_t Count() const noexcept {
+		return modes_.size();
+	}
+	bool Empty() const noexcept {
+		return modes_.empty();
+	}
+	std::uint64_t CatalogHash() const;
+
+  private:
+	std::map<std::string, GameModeDefinition> modes_;
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_GAME_MODE_H

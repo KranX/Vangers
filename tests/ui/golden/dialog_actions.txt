@@ -1,0 +1,16 @@
+mode=info
+flags=33409
+cur_mode=1
+screen_offs=0
+layout=active
+question=open
+answer_panel=type=2,interf=3,x=116,y=13,sx=580,sy=100,maxstr=5,rows=3,flags=18
+answer_panel_row=0,text=Commissar, you can stay here with the charming Geer'ah and listen to his wise,font=-1,color=13621
+answer_panel_row=1,text= advice to expand your mind. When the Nuclear War begins, you'll go for,font=-1,color=13621
+answer_panel_row=2,text= Nucleoboom. The more you collect, the better for you!,font=-1,color=13621
+menu=x=146,y=510,sx=509,sy=58,posx=80,data_init=1
+menu_selected={Jablees}
+menu_groups=1
+menu_group=0,x=2,y=0,sx=339,sy=58,items=2,vitems=1,fnc=1,flags=20744,selected={Jablees}
+menu_row=0,0,name=Okay, Geer'ah, I'll wait, but not for long... ,fnc=0,x=0,y=20,sx=339,sy=17,flags=16385
+menu_row=0,1,name={Jablees},fnc=1,x=133,y=20,sx=73,sy=17,flags=16387

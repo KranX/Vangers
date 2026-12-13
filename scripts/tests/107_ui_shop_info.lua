@@ -1,0 +1,42 @@
+-- Right-side shop InfoPanel: owned mech name + sell price.
+vangers.require("ui/text")
+local shop_info = vangers.require("ui/panels/shop_info")
+
+test("shop info panel formats a mech and sell price", function()
+	local rows = shop_info.lines("Mech", true, 42, true, false)
+	expect_equal(#rows, 2)
+	expect_equal(rows[1].text, "Mech")
+	expect_true(rows[1].highlight)
+	expect_equal(rows[2].text, "Cost: 42 $")
+	expect_false(rows[2].highlight)
+end)
+
+test("shop info panel hides the price without a shop or in an unable world", function()
+	expect_equal(#shop_info.lines("Mech", true, 42, false, false), 1)
+	expect_equal(#shop_info.lines("Mech", true, 42, true, true), 1)
+end)
+
+test("shop info panel shows the undefined price when data is missing", function()
+	local rows = shop_info.lines("Mech", false, 0, true, false)
+	expect_equal(#rows, 2)
+	expect_equal(rows[2].text, "Cost: UNDEFINED")
+end)
+
+test("shop info decision flattens text and highlight pairs", function()
+	local flat = { shop_info.decision("Mech", true, 42, true, false) }
+	expect_equal(#flat, 4)
+	expect_equal(flat[1], "Mech")
+	expect_true(flat[2])
+	expect_equal(flat[3], "Cost: 42 $")
+	expect_false(flat[4])
+end)
+
+test("shop info labels follow the active language", function()
+	local text = vangers.require("ui/text")
+	text.select("ru")
+	local rows = shop_info.lines("Мех", true, 42, true, false)
+	expect_equal(rows[2].text, "Цена: 42 $")
+	rows = shop_info.lines("Мех", false, 0, true, false)
+	expect_equal(rows[2].text, "Цена: НЕОПРЕДЕЛЕНА")
+	text.select("en")
+end)

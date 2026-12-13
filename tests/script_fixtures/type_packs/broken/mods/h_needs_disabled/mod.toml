@@ -1,0 +1,5 @@
+name = "h_needs_disabled"
+entry = "mods/h_needs_disabled/init.lua"
+depends = ["g_disabled"]
+capabilities = ["content"]
+content = ["content/types.toml"]

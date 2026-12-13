@@ -1,0 +1,5 @@
+name = "g_disabled"
+entry = "mods/g_disabled/init.lua"
+enabled = false
+capabilities = ["content"]
+content = ["content/types.toml"]

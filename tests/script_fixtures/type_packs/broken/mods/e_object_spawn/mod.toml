@@ -1,0 +1,4 @@
+name = "e_object_spawn"
+entry = "mods/e_object_spawn/init.lua"
+capabilities = ["content", "object.spawn"]
+content = ["content/types.toml"]

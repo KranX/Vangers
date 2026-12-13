@@ -1,0 +1,11 @@
+uniVang-ParametersFile_Ver_1
+/*
+	Synthetic price fixture for the scripting tests.
+*/
+TestTown
+TEST_GUN	100	50
+TEST_AMMO	5	2
+
+OtherTown
+TEST_GUN	120	60
+TEST_AMMO	6	3

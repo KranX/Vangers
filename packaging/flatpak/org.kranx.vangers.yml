@@ -22,9 +22,10 @@ modules:
       - install -Dm755 vangers-wrapper /app/bin/surmap
       - install -Dm755 bin/vangers /app/lib/vangers/bin/vangers
       - install -Dm755 bin/surmap /app/lib/vangers/bin/surmap
-      - mkdir -p /app/lib/vangers/lib
+      - mkdir -p /app/lib/vangers/lib /app/lib/vangers/scripts
       - cp -a lib/. /app/lib/vangers/lib/
-      - chmod -R u=rwX,go=rX /app/lib/vangers/lib
+      - cp -a bin/scripts/. /app/lib/vangers/scripts/
+      - chmod -R u=rwX,go=rX /app/lib/vangers/lib /app/lib/vangers/scripts
       - install -Dm644 org.kranx.vangers.desktop /app/share/applications/org.kranx.vangers.desktop
       - install -Dm644 org.kranx.vangers.metainfo.xml /app/share/metainfo/org.kranx.vangers.metainfo.xml
       - install -Dm644 org.kranx.vangers.png /app/share/icons/hicolor/256x256/apps/org.kranx.vangers.png

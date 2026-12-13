@@ -10,18 +10,44 @@
 #include "../common.h"
 #include "xbuffer.h"
 
+#include <cstring>
+#include <string>
+
 struct XStream;
 
 #define LOC_TIME 10
 
+struct uvsWorld;
+struct uvsEscave;
+
 // количество основных миров
 const int MAIN_WORLD_MAX = 4;
 // общее количество миров включая секретные
-const int WORLD_MAX = 10;
+const int WORLD_MAX = 32;
+// ширина старых save-файлов до появления pack-миров
+const int LEGACY_WORLD_MAX = 10;
+// количество базовых миров, загруженных из worlds.prm (без pack-добавок)
+extern int BaseWorldCount;
+// количество базовых bunches, загруженных из bunches.prm
+extern int BaseBunchCount;
+// сколько миров пишется/читается в текущем save-формате
+int uvsSaveWorldCount(void);
+int uvsLoadWorldCount(void);
+// Добавляет pack-мир в WorldTail/WorldTable и обновляет CurrentWorld.
+bool uvsAppendWorld(uvsWorld *world);
+// Клонирует bunch шаблонного города для нового pack-города. Возвращает false,
+// если у шаблона нет bunch или клон не удалось создать.
+bool uvsCloneBunchForTown(uvsEscave *town, const uvsEscave *template_town);
+// Количество реально загруженных миров (0..WORLD_MAX-1, без дыр в конце).
+int uvsWorldTableCount(void);
+// Копирует палитровые/световые таблицы шаблона в новый мир.
+void uvsCopyWorldColorTables(int from, int to);
+void uvsSetWorldLightParam(int world, int first, int second, int third);
 // количество основных биосов в Цепи
 const int BIOS_MAX = 3;
 // количество приказов в памяти с-вангеров
 const int ORDER_V_MAX = 8;
+const int MAX_TABUTASK_RESERVED = 100;
 
 const int GAME_MAX = 2;
 
@@ -630,6 +656,7 @@ struct uvsBunch: listElem {
 	int vngResource;		  // ресурс, позволяющий нанимать вангеров
 	int status;				  //  состояние по отношению к игроку
 	int id;
+	std::string template_name; // pack clone source town; empty for base bunches
 
 	// pfile - обработчик bunches.prm, atom - первая значимая строка
 	uvsBunch(void): listElem() {
@@ -644,6 +671,7 @@ struct uvsBunch: listElem {
 	~uvsBunch(void);
 
 	void save(XStream &);
+	void loadState(XStream &pf);
 	void Quant(void);
 	void QuantCirt(int);
 
@@ -973,6 +1001,13 @@ struct uvsTabuTaskType: listElem {
 	uvsTarget *Ptarget; //  текущая цель
 	uvsWorld *Pworld;	//  требуемый мир
 
+	uvsTabuTaskType(void) {
+		status = cash = luck = cycle = target = work_on_target = item_number = 0;
+		item = item_count = real_count = NULL;
+		param = priority = 0;
+		Ptarget = NULL;
+		Pworld = NULL;
+	}
 	uvsTabuTaskType(PrmFile *pfile, char *atom);
 	~uvsTabuTaskType(void);
 

@@ -5,10 +5,12 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:
@@ -27,7 +29,7 @@ env:
 
 jobs:
   build:
-    if: ${{ github.repository == 'KranX/Vangers' }}
+    if: ${{ github.repository == 'DileSoft/Vangers' }}
     runs-on: macos-15-intel
 
     steps:
@@ -182,6 +184,11 @@ jobs:
 
           cp build/surmap/surmap artifacts/bin/
           chmod +x artifacts/bin/surmap
+          cp -a scripts artifacts/bin/scripts
+          cp -a data/resource artifacts/bin/resource
+          test -f artifacts/bin/scripts/data/iscreen/oftr_en.lua
+          test -f artifacts/bin/scripts/data/iscreen/oftr_ru.lua
+          test -z "$(find artifacts/bin/resource -name '*.uib' -print -quit)"
 
           otool -L "$APP/Contents/MacOS/Vangers"
 

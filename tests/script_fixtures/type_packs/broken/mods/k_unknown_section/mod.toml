@@ -1,0 +1,4 @@
+name = "k_unknown_section"
+entry = "mods/k_unknown_section/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

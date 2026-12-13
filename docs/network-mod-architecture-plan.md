@@ -1,0 +1,141 @@
+# Network mod architecture plan
+
+Status: active. This plan turns the network-mod review into tracked work. It
+keeps the existing server contract: the server stores, validates and relays
+shared state but never runs gameplay simulation.
+
+## Goal
+
+C++ owns the framework: transport, entity identity, serialization, replication,
+lifecycle, limits and trust boundaries. Mods own content and gameplay rules:
+mode schema, checkpoints, object types, behaviour, presentation, win conditions
+and authority policy.
+
+`example:snake` is the first content example, not a C++ special case.
+
+## Implementation progress
+
+Implemented in the current change:
+
+- The mod manifest hashes the actual mod directory: sorted relative paths,
+  sizes and bytes, plus the declared metadata.
+- `VANGERS-ENTITIES/2` carries `content_hash` for every scripted entity type;
+  the C++ and Rust aggregate hashes and comparisons include it (`/3` also
+  carries the declared state schema).
+- `EntityStore` deduplicates `(owner, client_seq)` creates while the entity is
+  alive; the client keeps stable per-checkpoint create sequences, verifies that
+  every declared checkpoint exists and throttles partial retries to 5 seconds.
+- Checkpoint progress updates are retried until the relayed `expected` value
+  catches up.
+- `VANGERS-ENTITIES/3` carries a declared state schema per scripted type
+  (`int`/`bool`/`text`, inclusive ranges, text length, required and opaque
+  flags). The relay validates create/update state before storing it and
+  rejects missing required, wrong-type, out-of-range and undeclared fields.
+  Types without a schema keep the legacy generic limits.
+- The checkpoint race state now lives in `network_game_mode_runtime.*`:
+  world-enter origin calculation, stable create sequences and retry throttles,
+  progress expectation, compass target, spawn ring and pass detection. The
+  network layer only supplies the entity backend; rendered effects and the
+  finish presentation remain in the legacy world layer.
+- `[[game_modes]]` now declares the driver rules: `kind =
+  "checkpoint_race"`, checkpoint/progress roles, the progress state field,
+  `win_condition = "chain_complete"` and `pass_radius`. The parser validates
+  them, the schema hash covers them and the runtime consumes them instead of
+  hard-coded role/field names and a fixed pass radius.
+- Unit coverage covers type content hashes, schema parsing/validation,
+  idempotent creates, the live network mod manifest, the mode runtime and a
+  cross-language aggregate hash fixture; the Rust relay suite remains green.
+
+Still open: the remaining `GameModeRuntime` presentation hooks, broader rule
+kinds/transition tables, authority policy, Lua network API, multi-world stages
+and the remaining P2 items.
+
+## Current gaps
+
+1. The networked checkpoint race is implemented in `network.cpp`, `hobj.cpp`
+   and `mechos.cpp`; mods only parameterize it.
+2. Lua has no network entity API and no entity lifecycle hooks.
+3. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
+   mod modes to one hard-coded legacy path.
+
+## P0 - correctness and trust
+
+- [x] Hash actual mod files in the network mod manifest.
+  - Hash the mod directory recursively: relative path, size and bytes, plus the
+    existing name/entry/API/dependency metadata.
+  - Sort file names, cap work to regular files, keep the existing wire fields.
+  - Acceptance: changing `init.lua`, a content TOML or a Lua module changes the
+    manifest content hash.
+- [x] Carry the entity type content hash in the type handshake.
+  - Add `content_hash` to `NetworkEntityType` and the Rust `EntityType`.
+  - Extend `VANGERS-ENTITIES` (`/2`, then `/3` with the state schema) and
+    include the hash in aggregate hashes.
+  - Acceptance: changing a type model/behaviour with the same version rejects
+    the join with a type registry mismatch.
+- [x] Make entity creation idempotent.
+  - Deduplicate `(owner, client_seq)` on the server while the entity lives.
+  - Keep client checkpoint creation from retrying too aggressively.
+  - Acceptance: a repeated create with the same sequence returns the existing
+    entity and does not create a duplicate.
+- [x] Retry checkpoint progress updates.
+  - Keep the pending progress update; resend while the expected checkpoint has
+    not advanced, then clear it when the relay record catches up.
+  - Acceptance: a rejected or delayed update does not permanently stall the
+    chain.
+- [x] Declare an entity state schema.
+  - Type records declare field names, types, ranges and required/opaque flags.
+  - The server validates entity state against the sealed type schema.
+  - Acceptance: a missing required field, wrong type or out-of-range value is
+    rejected before it reaches a game.
+  - Implemented as `[[objects.state]]` in content packs, carried by
+    `VANGERS-ENTITIES/3`; an empty schema preserves the legacy generic limits.
+- [ ] Add integration coverage for the P0 paths.
+  - C++ unit tests for manifest content hashing and entity type hashes.
+  - Rust tests for idempotent create and type content mismatch.
+  - Two-client headless acceptance for retry/duplicate scenarios.
+
+## P1 - make mods own networked rules
+
+- [~] Extract a `GameModeRuntime` boundary.
+  - [x] Move checkpoint creation, progress, compass, spawn, pass detection and
+    finished-state queries into `network_game_mode_runtime.*` with
+    `WorldEnter`, `Tick`, `PassCheckpoint`, `CheckPass` and `Finished` hooks.
+    `network.cpp` supplies the entity backend and keeps transport/replication.
+  - [ ] Move rendered effects and the race-finish presentation out of
+    `hobj.cpp` into a presentation descriptor.
+  - [ ] Add an explicit relay entity event hook instead of polling snapshots
+    for progress updates.
+- [~] Add declarative rule blocks.
+  - [x] `kind = "checkpoint_race"` with `checkpoint_role`, `progress_role`,
+    `progress_field`, `pass_radius` and `win_condition = "chain_complete"`;
+    parsed, validated, hashed and consumed by the runtime.
+  - [ ] Add a transition-table and presentation descriptor beyond the
+    per-checkpoint `next` chain and the existing model/scale/label fields.
+- [ ] Declare authority per mode.
+  - `authority = "host" | "self" | "shared"` and per-role create/update policy.
+  - The server enforces the declared policy without simulating the mode.
+- [ ] Expose the network entity layer to Lua.
+  - Read-only `vangers.net.entities(filter)`.
+  - `entity_created`/`entity_updated`/`entity_removed` hooks.
+  - Queued `vangers.net.create/update/delete` intents with the declared policy.
+- [ ] Split rules from presentation.
+  - Model, scale, label and effects become a presentation descriptor; rules do
+    not mention `Teleport` or `GloryPlaceData`.
+- [ ] Remove the legacy `base = "passembloss"` dependency for mod modes.
+  - Keep it only as an explicit compatibility adapter for legacy content.
+
+## P2 - platform hardening
+
+- [ ] Multi-world and multi-stage modes with explicit transitions.
+- [ ] Per-entity visibility: world, owner or team.
+- [ ] Host migration or deterministic host replacement.
+- [ ] Cleanup of owned entities when a player leaves.
+- [ ] Signed mod packs for adversarial clients.
+- [ ] Deterministic entity event log and replay validation.
+- [ ] Automated two-client GUI or headless acceptance in CI.
+
+## Non-goals
+
+- Running mod Lua or gameplay simulation on the relay server.
+- Server-side interpolation or physics.
+- Replacing the generic entity channel with mode-specific packets.

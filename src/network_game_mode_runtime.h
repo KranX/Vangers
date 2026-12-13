@@ -1,0 +1,140 @@
+#ifndef VANGERS_NETWORK_GAME_MODE_RUNTIME_H
+#define VANGERS_NETWORK_GAME_MODE_RUNTIME_H
+
+#include "network_entity.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace vangers::script {
+struct GameModeDefinition;
+}
+
+namespace vangers::network {
+
+// World-facing context for one mode tick. The runtime is deliberately unaware
+// of global legacy state: the network layer snapshots the current world, host
+// flag and local player before calling it.
+struct GameModeRuntimeContext {
+	const vangers::script::GameModeDefinition *mode = nullptr;
+	bool network_active = false;
+	bool is_host = false;
+	int world = -1;
+	int local_station = 0;
+	int map_size_x = 0;
+	int map_size_y = 0;
+	int local_x = 0;
+	int local_y = 0;
+	bool has_local_player = false;
+};
+
+// Transport seam used by the mode driver. The server never runs this code; it
+// only exists on a client and forwards creates/updates to the relay.
+class GameModeEntityBackend {
+  public:
+	virtual ~GameModeEntityBackend() = default;
+	virtual std::uint32_t NextClientSequence() = 0;
+	virtual bool ResolveType(
+		const std::string &name,
+		std::uint16_t *symbol,
+		std::uint16_t *version
+	) = 0;
+	virtual bool CreateEntity(const NetworkEntityCreateRequest &request) = 0;
+	virtual bool UpdateEntity(const NetworkEntityUpdateRequest &request) = 0;
+	virtual const NetworkEntityRecord *FindEntity(std::uint64_t id) const = 0;
+	virtual std::vector<NetworkEntityRecord> Snapshot(std::uint16_t world) const = 0;
+	virtual std::uint64_t Now() const = 0;
+	virtual void Log(const char *event, const std::string &message) = 0;
+};
+
+struct GameModePassEvent {
+	bool passed = false;
+	int checkpoint_index = -1;
+	int next_checkpoint = -1;
+	int x = 0;
+	int y = 0;
+};
+
+// Mode-scoped state machine for the networked checkpoint race. It owns
+// checkpoint/progress creation, expected-progress tracking, the compass target,
+// spawn ring placement and pass detection. Rendered effects and the race finish
+// presentation still live in the legacy world layer and consume this state.
+class GameModeRuntime {
+  public:
+	void Reset();
+	// Recomputes the deterministic cluster origin when the world changes.
+	void WorldEnter(const GameModeRuntimeContext &context);
+	// Lifecycle tick: retries pending progress, creates missing entities and
+	// advances the expected checkpoint from the relayed progress record.
+	void Tick(GameModeEntityBackend &backend, const GameModeRuntimeContext &context);
+	int ExpectedCheckpoint(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context
+	) const;
+	bool Finished(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context
+	) const;
+	int CompassTarget(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		int *x,
+		int *y,
+		int *z,
+		int *order_index,
+		int *order_count
+	);
+	bool SpawnPoint(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		int *x,
+		int *y
+	);
+	bool PassCheckpoint(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		int checkpoint_index
+	);
+	bool CheckPass(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		int x,
+		int y,
+		GameModePassEvent *event = nullptr
+	);
+	int CheckpointCount(const GameModeRuntimeContext &context) const;
+	int OriginX() const noexcept {
+		return origin_x_;
+	}
+	int OriginY() const noexcept {
+		return origin_y_;
+	}
+
+  private:
+	void EnsureOrigin(const GameModeRuntimeContext &context);
+
+	int origin_x_ = 0;
+	int origin_y_ = 0;
+	int last_world_ = -1;
+	int checkpoint_world_ = -1;
+	std::uint32_t checkpoint_request_world_ = 0;
+	bool checkpoint_request_armed_ = false;
+	std::uint64_t checkpoint_request_ticks_ = 0;
+	std::vector<std::uint32_t> checkpoint_client_sequences_;
+	std::uint32_t progress_client_seq_ = 0;
+	std::uint32_t progress_request_world_ = 0;
+	bool progress_request_armed_ = false;
+	std::uint64_t progress_request_ticks_ = 0;
+	std::uint32_t quant_tick_ = 0;
+	bool pending_progress_ = false;
+	NetworkEntityId pending_progress_id_;
+	int pending_progress_next_ = -1;
+	std::uint64_t pending_progress_sent_ticks_ = 0;
+	int last_pass_expected_ = -1;
+	std::uint64_t last_pass_ticks_ = 0;
+};
+
+} // namespace vangers::network
+
+#endif // VANGERS_NETWORK_GAME_MODE_RUNTIME_H

@@ -1,0 +1,269 @@
+# Live gameplay module plan, loaded by the running game after live/init.lua.
+#
+# `name` is passed to vangers.require() and resolved inside the script root.
+# Optional `domains` gates the module with --script-domain=<a,b>: an empty or
+# missing list always loads; otherwise at least one listed domain must be
+# enabled. Empty --script-domain enables every module.
+#
+# Loading is isolated per module: a module that raises is cached as failed,
+# reported through LiveScriptSession::Modules() and does not stop the others.
+# The whole file is validated before any module executes.
+#
+# Keep this list free of headless/test-only modules (scripts/headless,
+# scripts/tests). Rendering, input, physics, audio playback and resource IO
+# remain C++ even when their decision modules are listed here.
+
+api_version = 1
+
+# Shared hosts on top of the engine API.
+[[modules]]
+name = "core/events"
+
+[[modules]]
+name = "core/commands"
+
+[[modules]]
+name = "core/save_schema"
+
+[[modules]]
+name = "core/domains"
+
+[[modules]]
+name = "core/diagnostics"
+
+# Content, text and the Lua TOML reader used by UI/layout code. The live game
+# still reads .prm files until INT-10/INT-11 wire the registries to startup.
+[[modules]]
+name = "data/text"
+
+[[modules]]
+name = "data/toml"
+
+[[modules]]
+name = "data/content"
+
+[[modules]]
+name = "data/world_messages"
+
+# Combat, items, trade and resource formulas.
+[[modules]]
+name = "rules/armor"
+domains = ["combat"]
+
+[[modules]]
+name = "rules/bullets"
+domains = ["combat"]
+
+[[modules]]
+name = "rules/clock"
+domains = ["movement"]
+
+[[modules]]
+name = "rules/devices"
+domains = ["items", "combat"]
+
+[[modules]]
+name = "rules/economy"
+domains = ["trade"]
+
+[[modules]]
+name = "rules/effects"
+domains = ["combat"]
+
+[[modules]]
+name = "rules/energy"
+domains = ["resources", "combat"]
+
+[[modules]]
+name = "rules/items"
+domains = ["items"]
+
+[[modules]]
+name = "rules/legacy"
+
+[[modules]]
+name = "rules/lifecycle"
+domains = ["items"]
+
+[[modules]]
+name = "rules/mechs"
+domains = ["items", "trade"]
+
+[[modules]]
+name = "rules/trade"
+domains = ["trade"]
+
+[[modules]]
+name = "rules/weapons"
+domains = ["items", "combat"]
+
+# Universe, bunch, quest and world decisions.
+[[modules]]
+name = "universe/bunch"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/dolly"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/fly_farmer"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/generation"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/quests"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/shop"
+domains = ["universe", "trade"]
+
+[[modules]]
+name = "universe/state"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/vanger"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/world"
+domains = ["universe"]
+
+[[modules]]
+name = "universe/world_items"
+domains = ["universe"]
+
+# NPC decision layers. Sensors, A*, raycast and movement stay in C++.
+[[modules]]
+name = "ai/guard"
+domains = ["ai"]
+
+[[modules]]
+name = "ai/profile"
+domains = ["ai"]
+
+[[modules]]
+name = "ai/reaction"
+domains = ["ai"]
+
+[[modules]]
+name = "ai/universe"
+domains = ["ai", "universe"]
+
+# Dialog, session and UI flows.
+[[modules]]
+name = "dialogs/condition"
+domains = ["dialogs"]
+
+[[modules]]
+name = "dialogs/diagen"
+domains = ["dialogs"]
+
+[[modules]]
+name = "dialogs/session"
+domains = ["dialogs"]
+
+[[modules]]
+name = "session/state"
+domains = ["session"]
+
+[[modules]]
+name = "ui/text"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/layout"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/renderer"
+domains = ["ui"]
+
+# Native ActInt tutorial prompts: the module maps button/indicator IDs to the
+# shared text catalog keys.
+[[modules]]
+name = "ui/panels/tutorial_prompts"
+domains = ["ui"]
+
+# In-game overlay content that is driven by the live state but rendered by the
+# legacy actint widgets (the escave PARAMETERS InfoPanel today).
+[[modules]]
+name = "ui/panels/parameters"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/shop_price"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/shop_info"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/shop_list"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/inventory_info"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/dialog_answers"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/inventory_pickup"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/time_info"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/panels/world_messages"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/screen"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/snapshot"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/state"
+domains = ["ui"]
+
+[[modules]]
+name = "ui/flow"
+domains = ["ui"]
+
+# Local player command builders.
+[[modules]]
+name = "player/commands"
+domains = ["player", "items", "movement"]
+
+[[modules]]
+name = "player/input"
+domains = ["player", "movement"]
+
+# Network intents are validated in Lua; transport stays in C++.
+[[modules]]
+name = "net/actions"
+domains = ["network"]
+
+# Scalar bridge used by the C++ live decision hooks. It requires the domain
+# modules itself, so it stays valid when --script-domain filters the plan.
+[[modules]]
+name = "live/decisions"
+
+# Optional raw text blobs for the legacy dialog file loader. Missing keys keep
+# the original data/*.text files.
+[[modules]]
+name = "live/text"

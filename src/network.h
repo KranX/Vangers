@@ -344,6 +344,37 @@ void destroy_server();
 } // namespace KDWIN
 
 int connect_to_server(ServerFindChain *p);
+// Selects a mod-declared game mode (for example "example:snake") for games
+// created by this client. An empty name restores the legacy mode.
+void network_set_game_mode(const char *name);
+const char *network_get_game_mode();
+// Mod-mode relay hooks. The host creates the shared checkpoint entities; every
+// client creates a private progress entity and advances it in snake order.
+void NetworkGameModeQuant();
+int NetworkGameModeExpectedCheckpoint();
+bool NetworkGameModePassCheckpoint(int checkpoint_index);
+// Expected mod checkpoint for the legacy Passembloss compass. Returns 1 with
+// coordinates, 0 when the chain is complete, or -1 when no mode is active.
+int NetworkGameModeCompassTarget(
+	int *x,
+	int *y,
+	int *z,
+	int *order_index,
+	int *order_count
+);
+// Relays a checkpoint pass when the local vanger is inside the expected
+// checkpoint entity. Returns true when this call advanced the progress.
+bool NetworkGameModeCheckPass(int x, int y);
+// Number of checkpoints in the active mod mode, or 0 when no mod mode is
+// active. Legacy Passembloss arrays are sized from this so the compass and
+// ranking code see the same chain as the relay entities.
+int NetworkGameModeCheckpointCount();
+// Returns the legacy game type a mod mode reuses (VAN_WAR..MUSTODONT), or -1.
+int network_game_mode_base_game_type(const char *mode_name);
+const char *network_game_mode_title(const char *mode_name);
+// Applies the mode's circular spawn ring when the player unit is created.
+// Returns true when x/y were replaced. Safe to call outside a modded game.
+bool NetworkGameModeSpawnPoint(int *x, int *y);
 int restore_connection();
 void disconnect_from_server();
 // Closes a connection left behind by a cancelled connect/configuration stage.

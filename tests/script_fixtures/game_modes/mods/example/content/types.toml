@@ -1,0 +1,169 @@
+[[objects]]
+name = "example:snake_checkpoint"
+version = 2
+model = "Teleport"
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "checkpoint_index"
+type = "int"
+min = 0
+max = 63
+
+[[objects.state]]
+name = "next"
+type = "int"
+min = -1
+max = 63
+
+[[objects.state]]
+name = "origin_x"
+type = "int"
+min = -1000000
+max = 1000000
+
+[[objects.state]]
+name = "origin_y"
+type = "int"
+min = -1000000
+max = 1000000
+
+[[objects.state]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[objects.state]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+[[objects.state]]
+name = "model"
+type = "text"
+max_length = 64
+opaque = true
+
+[[objects.state]]
+name = "expected"
+type = "int"
+min = 0
+max = 63
+
+[[game_modes]]
+name = "example:snake"
+title = "Snake"
+version = 1
+base = "passembloss"
+kind = "checkpoint_race"
+checkpoint_role = "checkpoint"
+progress_role = "progress"
+progress_field = "expected"
+win_condition = "chain_complete"
+pass_radius = 48
+checkpoint_model = "Teleport"
+checkpoint_type = "example:snake_checkpoint"
+label_prefix = ""
+checkpoint_scale_percent = 250
+spawn_radius = 400
+spawn_ring_slots = 8
+
+[[game_modes.fields]]
+name = "initial_cash"
+type = "int"
+default = 100
+
+[[game_modes.fields]]
+name = "artefacts_using"
+type = "int"
+default = 0
+
+[[game_modes.fields]]
+name = "in_escave_time"
+type = "int"
+default = 60
+
+[[game_modes.fields]]
+name = "color"
+type = "int"
+default = 2
+
+[[game_modes.fields]]
+name = "checkpoints_number"
+type = "int"
+default = 9
+
+[[game_modes.checkpoints]]
+index = 0
+x = 0
+y = 0
+next = 1
+
+[[game_modes.checkpoints]]
+index = 1
+x = 300
+y = 0
+next = 2
+
+[[game_modes.checkpoints]]
+index = 2
+x = 600
+y = 0
+next = 3
+
+[[game_modes.checkpoints]]
+index = 3
+x = 600
+y = 300
+next = 4
+
+[[game_modes.checkpoints]]
+index = 4
+x = 300
+y = 300
+next = 5
+
+[[game_modes.checkpoints]]
+index = 5
+x = 0
+y = 300
+next = 6
+
+[[game_modes.checkpoints]]
+index = 6
+x = 0
+y = 600
+next = 7
+
+[[game_modes.checkpoints]]
+index = 7
+x = 300
+y = 600
+next = 8
+
+[[game_modes.checkpoints]]
+index = 8
+x = 600
+y = 600
+next = -1

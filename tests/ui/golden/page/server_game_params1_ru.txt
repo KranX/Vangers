@@ -1,0 +1,59 @@
+screen=server_game_params1
+focus=
+list_index=0
+status=
+command=
+capture=
+press=,target=0
+widget=Bug00,image,40,402,71,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug00.bmp
+widget=Bug01,image,0,474,63,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug01.bmp
+widget=Bug02,image,79,496,65,52,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug02.bmp
+widget=Bug03,image,318,541,67,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug03.bmp
+widget=Bug04,image,408,532,63,50,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug04.bmp
+widget=Bug05,image,617,501,72,52,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug05.bmp
+widget=Bug06,image,696,490,70,46,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug06.bmp
+widget=Bug07,image,834,489,68,57,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug07.bmp
+widget=Bug08,image,1139,538,66,48,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug08.bmp
+widget=Bug09,image,1359,481,63,53,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug09.bmp
+widget=Bug10,image,1432,478,72,45,,,font=1,width=0,scale=256,file=resource/iscreen/bitmap/bug10.bmp
+widget=title,label,800,20,800,32,ПАРАМЕТРЫ ИГРЫ,,font=0,width=389,scale=256,native=256,native_smooth=0
+widget=cash_label,label,990,80,220,32,Начальный капитал:,,font=3,width=270,scale=256,native=256,native_smooth=0
+widget=beebos_label,label,1395,80,100,32,$,,font=3,width=21,scale=256,native=256,native_smooth=0
+widget=beebos_value,hitbox,1281,80,140,32,,beebos,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=artefacts_label,label,968,120,260,32,Использование Артефактов:,,font=3,width=397,scale=256,native=256,native_smooth=0
+widget=artefacts_value,hitbox,1391,120,140,32,,artefacts,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=time_value,hitbox,1335,160,100,32,,time,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=escave_time_label,label,988,160,260,32,Пребывание в эскейве:,,font=3,width=321,scale=256,native=256,native_smooth=0
+widget=min_label,label,1371,160,100,32,мин,,font=3,width=53,scale=256,native=256,native_smooth=0
+widget=world_label,label,1101,200,100,32,Мир:,,font=3,width=62,scale=256,native=256,native_smooth=0
+widget=world_value,hitbox,1201,200,160,32,,world,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=item1_value,hitbox,1020,240,120,32,,item1,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=item_count1,hitbox,1160,240,120,32,,item_count1,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=item2_value,hitbox,1220,240,120,32,,item2,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=item_count2,hitbox,1360,240,120,32,,item_count2,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=one_time_label,label,1027,280,260,32,Сколько штук за раз:,,font=3,width=294,scale=256,native=256,native_smooth=0
+widget=one_time_value,hitbox,1352,280,120,32,,one_time,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=team_label,label,1051,320,160,32,Командная Игра:,,font=3,width=229,scale=256,native=256,native_smooth=0
+widget=team_value,hitbox,1313,320,120,32,,team,font=3,width=0,scale=256,native=256,native_smooth=0
+widget=ok,hitbox,1045,410,200,32,ОК,ok,font=0,width=53,scale=256,native=256,native_smooth=0
+widget=cancel,hitbox,1223,410,200,32,ОТМЕНА,cancel,font=0,width=170,scale=256,native=256,native_smooth=0
+global=Bug10,1432,478,scale=256,smooth=0
+global=Bug09,1359,481,scale=256,smooth=0
+global=Bug08,1139,538,scale=256,smooth=0
+global=Bug07,834,489,scale=256,smooth=0
+global=Bug06,696,490,scale=256,smooth=0
+global=Bug05,617,501,scale=256,smooth=0
+global=Bug04,408,532,scale=256,smooth=0
+global=Bug03,318,541,scale=256,smooth=0
+global=Bug02,79,496,scale=256,smooth=0
+global=Bug01,0,474,scale=256,smooth=0
+global=Bug00,40,402,scale=256,smooth=0
+slot=0,0,,
+slot=1,0,,
+slot=2,0,,
+slot=3,0,,
+slot=4,0,,
+slot=5,0,,
+slot=6,0,,
+slot=7,0,,
+slot=8,0,,

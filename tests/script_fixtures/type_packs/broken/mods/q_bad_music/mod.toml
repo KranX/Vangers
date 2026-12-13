@@ -1,0 +1,4 @@
+name = "q_bad_music"
+entry = "mods/q_bad_music/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

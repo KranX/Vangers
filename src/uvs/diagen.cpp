@@ -7,7 +7,12 @@
 #include "../global.h"
 #include "lang.h"
 
+#include <string_view>
+
 #include "../common.h"
+#include "../core/diagen_rules.h"
+#include "../core/dialog_rules.h"
+#include "../core/text_bridge.h"
 #include "diagen.h"
 
 #include "../actint/credits.h"
@@ -668,36 +673,11 @@ inline void cutLink(char *&p) {
 int Comparision(char *opr, int a, int b) {
 	char mss[] = "Wrong operation";
 
-	switch (*opr) {
-	case '=':
-		switch (*(opr + 1)) {
-		case '=':
-			return a == b;
-		default:
-			ErrH.Abort(mss);
-		}
-	case '>':
-		switch (*(opr + 1)) {
-		case '=':
-			return a >= b;
-		case '\0':
-			return a > b;
-		default:
-			ErrH.Abort(mss);
-		}
-	case '<':
-		switch (*(opr + 1)) {
-		case '=':
-			return a <= b;
-		case '\0':
-			return a < b;
-		default:
-			ErrH.Abort(mss);
-		}
-	default:
+	vangers::core::CompareOp op;
+	if (!vangers::core::ParseCompareOp(opr, &op)) {
 		ErrH.Abort(mss);
 	}
-	return 0;
+	return vangers::core::CompareInts(op, a, b) ? 1 : 0;
 }
 
 void diagenPrepare(void) {
@@ -791,6 +771,21 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 	static char mss[] = "Wrong dgFile format";
 	int handle = 0;
 	if (!_len) {
+		const std::string_view path(fname != nullptr ? fname : "");
+		if (path.size() >= 5 && path.substr(path.size() - 5) == ".text") {
+			if (const auto *bridge = vangers::core::CurrentTextBridge();
+				bridge != nullptr && bridge->load) {
+				if (auto text = bridge->load(path)) {
+					external_text = std::move(*text);
+					len = static_cast<int>(external_text.size());
+					buf = external_text.data();
+					external = 1;
+					handle = 1;
+				}
+			}
+		}
+	}
+	if (!_len && !handle) {
 #ifdef DIAGEN_TEST
 		external = 0;
 		XStream ff(fname, XS_IN);
@@ -1059,12 +1054,12 @@ char *dgAtom::findQLnext(void) {
 }
 
 int dgAtom::getVcode(char *vars, char *&cs) {
-	for (int i = 0; i < nvariant; i++)
-		if (!strcmp(variants[i], vars)) {
-			cs = comments[i];
-			return vcodes[i];
-		}
-	return 0;
+	const char *comment = NULL;
+	const int code =
+		vangers::core::FindDialogVariantCode(vars, variants, comments, vcodes, nvariant, &comment);
+	if (comment)
+		cs = const_cast<char *>(comment);
+	return code;
 }
 
 // ----------------------------------- dgMolecule ------------------------------------
@@ -1134,66 +1129,35 @@ char *dgMolecule::getPhrase(int noHandle) {
 
 	if (!noHandle) {
 		static char *buf = new char[1311];
-		int log = 1;
-		//		if(strlen(ret) >= 310)
-		//			ErrH.Abort("getPhrase() too long", XERR_USER,-1,name);
-		strcpy(buf, ret);
-		while (log)
-			log = getHandledPhrase(buf);
+		const vangers::core::DialogPhraseExpansion expansion = vangers::core::ExpandDialogPhrase(
+			ret, [this](const std::string &name) { return lookupVarPhrase(name.c_str()); }
+		);
+		if (expansion.too_long)
+			ErrH.Abort("Too long VarPhrase");
+		if (expansion.malformed)
+			ErrH.Abort("Wrong VarPhrase format");
+		strcpy(buf, expansion.text.c_str());
 		return buf;
 	}
 	return ret;
 }
 
-char *dgMolecule::getVarPhrase(char *s) {
+const char *dgMolecule::lookupVarPhrase(const char *name) {
 	static char nbuf[] = "\0\0\0\0\0\0\0\0\0\0";
-	char *ret = NULL;
-	if (!strcmp(s, "World of Larva0"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(0));
-	else if (!strcmp(s, "World of Larva1"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(1));
-	else if (!strcmp(s, "World of Larva2"))
-		ret = dgD->getWorldName(uvsGetLarvaWorld(2));
-	else if (!strcmp(s, "Cirt Delivery"))
-		ret = port_itoa(uvsgetDGdata(DG_EXTERNS::CIRT_DELIVERY), nbuf, 10);
-	else if (!strcmp(s, "Cycle Name of Locked Larva"))
-		ret = dgD->CycleName[lang() == RUSSIAN ? 1 : 0][dgD->currentR->bios]
-							[uvsgetDGdata(DG_EXTERNS::LARVA_CYCLE)];
-	else if (!strcmp(s, "Boozeena Secret Code"))
-		ret = StringOfBoozeeniada();
-
-	if (!ret)
-		return s;
-	//		ErrH.Abort("Unknown VarPhrase",XERR_USER,-1,s);
-	if (strlen(ret) >= strlen(s))
-		ErrH.Abort("Too long VarPhrase");
-	return ret;
-}
-
-int dgMolecule::getHandledPhrase(char *s) {
-	static char mss[] = "Wrong VarPhrase format";
-
-	char *var = strchr(s, '$');
-	if (!var)
-		return 0;
-	char *p = var + 1;
-	if (*p != '(')
-		ErrH.Abort(mss);
-	p++;
-	while (*p != ')' && *p)
-		p++;
-	if (!*p)
-		ErrH.Abort(mss);
-	*p = '\0';
-	p++;
-	char *pp = p + strlen(p) - 1;
-	char *ns = getVarPhrase(var + 2);
-	strcpy(var, ns);
-	strcpy(var + strlen(ns), p);
-	while (*pp)
-		*pp-- = '\0';
-
-	return 1;
+	if (!strcmp(name, "World of Larva0"))
+		return dgD->getWorldName(uvsGetLarvaWorld(0));
+	if (!strcmp(name, "World of Larva1"))
+		return dgD->getWorldName(uvsGetLarvaWorld(1));
+	if (!strcmp(name, "World of Larva2"))
+		return dgD->getWorldName(uvsGetLarvaWorld(2));
+	if (!strcmp(name, "Cirt Delivery"))
+		return port_itoa(uvsgetDGdata(DG_EXTERNS::CIRT_DELIVERY), nbuf, 10);
+	if (!strcmp(name, "Cycle Name of Locked Larva"))
+		return dgD->CycleName[lang() == RUSSIAN ? 1 : 0][dgD->currentR->bios]
+							 [uvsgetDGdata(DG_EXTERNS::LARVA_CYCLE)];
+	if (!strcmp(name, "Boozeena Secret Code"))
+		return StringOfBoozeeniada();
+	return NULL;
 }
 
 // ----------------------------------- dgQuery ------------------------------------
@@ -1222,19 +1186,8 @@ dgQuery *dgQuery::delink(dgQuery *&tail) {
 }
 
 int dgQuery::getIndex(void) {
-	int n = lindex;
-	if (solidQ) {
-		for (int i = 0; i < nanswer; i++) {
-			if (levels[i] == *dgLevel) {
-				lindex = i;
-				return i;
-			}
-		}
-	} else {
-		if (n + 1 < nanswer && levels[n + 1] <= *dgLevel)
-			lindex = ++n;
-	}
-	return n;
+	lindex = vangers::core::SelectDialogAnswerIndex(solidQ != 0, levels, nanswer, *dgLevel, lindex);
+	return lindex;
 }
 
 // ----------------------------------- dgCell ------------------------------------
@@ -1690,12 +1643,20 @@ int dgCell::analyzeACCESS(char *p) {
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
 		rvalue = atoi(arg2);
-		return Comparision(opr, (int)realRND(100) < uvsgetDGdata(DG_EXTERNS::LUCK), rvalue);
+		return Comparision(
+			opr,
+			vangers::core::DialogSuccessValue((int)realRND(100), uvsgetDGdata(DG_EXTERNS::LUCK)),
+			rvalue
+		);
 	case Q::FIASCO:
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
 		rvalue = atoi(arg2);
-		return Comparision(opr, (int)realRND(60) >= uvsgetDGdata(DG_EXTERNS::LUCK), rvalue);
+		return Comparision(
+			opr,
+			vangers::core::DialogFiascoValue((int)realRND(60), uvsgetDGdata(DG_EXTERNS::LUCK)),
+			rvalue
+		);
 	case Q::SPUMMY_DEATH:
 		opr = Access.getElement(DGF_NONE);
 		arg2 = Access.getElement(DGF_NONE);
@@ -1727,66 +1688,33 @@ int dgCell::analyzeACCESS(char *p) {
 
 int dgCell::isACCESS(void) {
 	Access.reset();
-	char *p = Access.getElement(DGF_NONE);
-	int result = -1, r;
-	int logic = 1;
-	while (p) {
+
+	std::vector<vangers::core::DialogAccessToken> tokens;
+	for (;;) {
+		char *p = Access.getElement(DGF_NONE, 1);
+		if (!p)
+			break;
+
+		vangers::core::DialogAccessToken token;
 		if (!strcmp(p, "(")) {
-			r = expressACCESS(1, p, logic);
-			if (result != -1)
-				result = logic ? (result && r) : (result || r);
-			else
-				result = r;
+			token.kind = vangers::core::DialogAccessKind::Open;
+		} else if (!strcmp(p, ")")) {
+			token.kind = vangers::core::DialogAccessKind::Close;
 		} else if (!strcasecmp(p, "AND")) {
-			logic = 1;
-			p = Access.getElement(DGF_NONE);
+			token.kind = vangers::core::DialogAccessKind::And;
 		} else if (!strcasecmp(p, "OR")) {
-			logic = 0;
-			p = Access.getElement(DGF_NONE);
+			token.kind = vangers::core::DialogAccessKind::Or;
 		} else {
-			r = expressACCESS(0, p, logic);
-			if (result != -1)
-				result = logic ? (result && r) : (result || r);
-			else
-				result = r;
+			token.kind = vangers::core::DialogAccessKind::Value;
+			token.value = analyzeACCESS(p) != 0;
 		}
+		tokens.push_back(token);
 	}
 
-	return result;
-}
-
-int dgCell::expressACCESS(int endreq, char *&p, int &uplogic) {
-	if (endreq)
-		p = Access.getElement(DGF_NONE);
-	int logic = 1;
-	int result = analyzeACCESS(p), r;
-	p = Access.getElement(DGF_NONE, 1);
-	while (p) {
-		if (!strcmp(p, ")")) {
-			if (!endreq)
-				ErrH.Abort("Unexpected ')'");
-			p = Access.getElement(DGF_NONE, 1);
-			return result;
-		} else if (!strcmp(p, "(")) {
-			if (endreq)
-				ErrH.Abort("Unexpected '('");
-			p = Access.getElement(DGF_NONE);
-			uplogic = logic;
-			return result;
-		} else if (!strcasecmp(p, "AND")) {
-			logic = 1;
-			p = Access.getElement(DGF_NONE);
-		} else if (!strcasecmp(p, "OR")) {
-			logic = 0;
-			p = Access.getElement(DGF_NONE);
-		} else {
-			r = analyzeACCESS(p);
-			result = logic ? (result && r) : (result || r);
-			p = Access.getElement(DGF_NONE, 1);
-		}
-	}
-	if (endreq)
-		ErrH.Abort("Expected ')' missing");
+	std::string error;
+	const int result = vangers::core::EvaluateDialogAccess(tokens, &error);
+	if (!error.empty())
+		ErrH.Abort(error.c_str());
 	return result;
 }
 
@@ -1932,35 +1860,35 @@ int dgCell::doCMD(int startup) {
 				ClearStatus = 1;
 				break;
 			case CMD::EPROMOTION:
-				owner->owner->eStatus++;
+				owner->owner->eStatus = vangers::core::PromoteDialogStatus(owner->owner->eStatus);
 				owner->updateLevel();
 				break;
 			case CMD::BPROMOTION:
-				owner->owner->bStatus++;
+				owner->owner->bStatus = vangers::core::PromoteDialogStatus(owner->owner->bStatus);
 				owner->updateLevel();
 				break;
 			case CMD::SPROMOTION:
-				owner->owner->sStatus++;
+				owner->owner->sStatus = vangers::core::PromoteDialogStatus(owner->owner->sStatus);
 				owner->updateLevel();
 				break;
-			case CMD::BDEGRADATION:
-				if (owner->owner->bStatus) {
-					owner->owner->bStatus--;
-					// #ifndef DIAGEN_TEST
-					uvsLuckChange(-15);
-					// #endif
+			case CMD::BDEGRADATION: {
+				const vangers::core::DialogDegrade degrade =
+					vangers::core::DegradeDialogStatus(owner->owner->bStatus);
+				owner->owner->bStatus = degrade.status;
+				if (degrade.luck_delta != 0)
+					uvsLuckChange(degrade.luck_delta);
+				owner->updateLevel();
+				if (degrade.reset_game_results) {
+					GamerResult.game_ker_result = 0;
+					GamerResult.game_pip_result = 0;
 				}
-				owner->updateLevel();
-				// #ifndef DIAGEN_TEST
-				GamerResult.game_ker_result = 0;
-				GamerResult.game_pip_result = 0;
-				// #endif
 				break;
+			}
 			case CMD::MAKE_WEEZYK:
-				owner->owner->zStatus = 2;
+				owner->owner->zStatus = vangers::core::DialogWeezykStatus(true);
 				break;
 			case CMD::REGISTER_WEEZYK:
-				owner->owner->zStatus = 1;
+				owner->owner->zStatus = vangers::core::DialogWeezykStatus(false);
 				owner->updateLevel();
 				break;
 			case CMD::COMINGOZERO:
@@ -1985,36 +1913,32 @@ int dgCell::doCMD(int startup) {
 				dg_SendEvent(AML_UNBLOCK_SHOP);
 				break;
 			case CMD::FURY_LEVEL_INCREASE:
-				IncFuryFactor();
+				GlobalFuryLevel = vangers::core::IncreaseFuryLevel(GlobalFuryLevel);
 				break;
 			case CMD::FURY_LEVEL_DECREASE:
-				DecFuryFactor();
+				GlobalFuryLevel = vangers::core::DecreaseFuryLevel(GlobalFuryLevel);
 				break;
 			case CMD::ELR_WAITING_DECREASE:
-				RACE_WAIT = 5 * RACE_WAIT / 6;
+				RACE_WAIT = vangers::core::ScaleDialogRaceWait(RACE_WAIT);
 				break;
 			case CMD::ELP_PRIZE_GIFT:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits += 3000;
+				aciCurCredits = vangers::core::ApplyDialogCreditDelta(aciCurCredits, 3000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::BBR_PRIZE_GIFT:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits += 5000;
+				aciCurCredits = vangers::core::ApplyDialogCreditDelta(aciCurCredits, 5000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::PENALTY1000:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits -= 1000;
-				if (aciCurCredits < 0)
-					aciCurCredits = 0;
+				aciCurCredits = vangers::core::ApplyDialogCreditDelta(aciCurCredits, -1000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::PENALTY10000:
 				aciCurCredits = aciGetCurCredits();
-				aciCurCredits -= 10000;
-				if (aciCurCredits < 0)
-					aciCurCredits = 0;
+				aciCurCredits = vangers::core::ApplyDialogCreditDelta(aciCurCredits, -10000);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::KEY2GLORX_GIFT:
@@ -2046,8 +1970,7 @@ int dgCell::doCMD(int startup) {
 				break;
 			case CMD::ZERO_CASH:
 				aciCurCredits = aciGetCurCredits();
-				if (aciCurCredits > 600)
-					aciCurCredits = 600;
+				aciCurCredits = vangers::core::CapDialogCredits(aciCurCredits, 600);
 				aciUpdateCurCredits(aciCurCredits);
 				break;
 			case CMD::LAMPASSOTHE_END:
@@ -2303,13 +2226,17 @@ void dgRoom::explodeState(int x, int y) {
 }
 
 void dgRoom::nextState(int x, int y) {
-	if (x < 0 || x >= gridSX || y < 0 || y >= gridSY)
-		return;
-	if (getSTATUS(x, y) == DG_CELLSTATUS::DORMANT) {
-		setSTATUS(x, y, DG_CELLSTATUS::WAITING);
-		if (!getGRID(x, y)->isWaiting)
-			explodeState(x, y);
-	}
+	vangers::core::ActivateDialogCell(
+		x,
+		y,
+		gridSX,
+		gridSY,
+		[this](int cx, int cy) { return static_cast<int>(getSTATUS(cx, cy)); },
+		[this](int cx, int cy, vangers::core::DialogCellStatus s) {
+			setSTATUS(cx, cy, static_cast<uchar>(s));
+		},
+		[this](int cx, int cy) { return getGRID(cx, cy)->isWaiting != 0; }
+	);
 }
 
 static void recoverSpobsSpectorsTask(dgRoom *room) {
@@ -2339,17 +2266,20 @@ void dgRoom::startSession(void) {
 		ClearStatus = 0;
 	}
 	updateLevel();
-	solidQ = (bios == 1);
+	const vangers::core::DialogSessionStart session = vangers::core::PlanDialogSessionStart(
+		bios, *roomName == 'V', uvsgetDGdata(DG_EXTERNS::HERE_BOORAWCHICK) != 0
+	);
+	solidQ = session.solid_query;
 	// #ifndef DIAGEN_TEST
 	aciEscaveDead = uvsCurrentWorldUnableBefore;
-	aciEscaveEmpty = (*roomName == 'V' && !uvsgetDGdata(DG_EXTERNS::HERE_BOORAWCHICK));
+	aciEscaveEmpty = session.escave_empty;
 	// #endif
 	if (checkStatus)
 		backup();
 }
 
 void dgRoom::updateLevel(void) {
-	switch (bios) {
+	switch (vangers::core::DialogLevelForBios(bios)) {
 	case 0:
 		dgLevel = &owner->eStatus;
 		break;
@@ -2361,6 +2291,8 @@ void dgRoom::updateLevel(void) {
 		break;
 	case 3:
 		dgLevel = &owner->sStatus;
+		break;
+	default:
 		break;
 	}
 }
@@ -2387,71 +2319,62 @@ void dgRoom::endSession(void) {
 	}
 	currentM = NULL;
 	if (!checkStatus && !(aciEscaveEmpty || aciEscaveDead)) {
-		int i, j, ind = 0;
-		for (j = 0; j < gridSY; j++)
-			for (i = 0; i < gridSX; i++, ind++)
-				switch (getSTATUS(i, j)) {
-				case DG_CELLSTATUS::EXPLODED:
-				case DG_CELLSTATUS::OPENED:
-					if (grid[ind]->isLooping)
-						setSTATUS(i, j, DG_CELLSTATUS::WAITING);
-					else {
-						explodeState(i, j);
-						setSTATUS(i, j, DG_CELLSTATUS::USED);
-					}
-					break;
-				case DG_CELLSTATUS::HALFLIFE:
-					setSTATUS(i, j, DG_CELLSTATUS::WAITING);
-					break;
-				}
+		vangers::core::FinishDialogRoom(
+			gridSX,
+			gridSY,
+			[this](int x, int y) { return static_cast<int>(getSTATUS(x, y)); },
+			[this](int x, int y, vangers::core::DialogCellStatus s) {
+				setSTATUS(x, y, static_cast<uchar>(s));
+			},
+			[this](int index) { return grid[index]->isLooping != 0; },
+			[this](int x, int y) { return getGRID(x, y)->isWaiting != 0; }
+		);
 	}
 }
 
 int dgRoom::isEmptySession(void) {
 	if (checkStatus)
 		return 0;
-	for (int i = 0; i < gridSX * gridSY; i++)
-		switch (status[i]) {
-		case DG_CELLSTATUS::WAITING:
-			if (!grid[i]->isACCESS())
-				continue;
-		case DG_CELLSTATUS::OPENED:
-			if (!strcasecmp(grid[i]->Name, "empty") || ClearStatus)
-				continue;
-			return 0;
-		}
-	return 1;
+	const bool active = vangers::core::HasActiveDialogCell(
+		gridSX * gridSY,
+		[this](int i) { return static_cast<int>(status[i]); },
+		[this](int i) { return grid[i]->isACCESS() != 0; },
+		[this](int i) { return strcasecmp(grid[i]->Name, "empty") == 0; },
+		ClearStatus != 0
+	);
+	return active ? 0 : 1;
 }
 
 void dgRoom::locateActiveMolecule(void) {
 	owner->varAtom = NULL;
 	currentM = NULL;
-	for (cIndex = 0; cIndex < gridSX * gridSY; cIndex++)
-		switch (status[cIndex]) {
-		case DG_CELLSTATUS::WAITING:
-			if (!grid[cIndex]->isACCESS())
-				continue;
-			status[cIndex] = DG_CELLSTATUS::OPENED;
-		case DG_CELLSTATUS::OPENED:
-			if (!strcasecmp(grid[cIndex]->Name, "empty") || ClearStatus)
-				continue;
-			currentM = seekM(grid[cIndex]->Name);
-			currentM->reset();
+	const int cellCount = gridSX * gridSY;
+	const int index = vangers::core::LocateActiveDialogCell(
+		cellCount,
+		[this](int i) { return static_cast<int>(status[i]); },
+		[this](int i) { return grid[i]->isACCESS() != 0; },
+		[this](int i) { return strcasecmp(grid[i]->Name, "empty") == 0; },
+		[this](int i, vangers::core::DialogCellStatus s) { status[i] = static_cast<uchar>(s); },
+		ClearStatus != 0
+	);
+	cIndex = index >= 0 ? index : cellCount - 1;
+	if (index < 0)
+		return;
+
+	currentM = seekM(grid[index]->Name);
+	currentM->reset();
 #ifdef DIAGEN_TEST
-			if (!checkStatus)
-				std::cout << "\n   Molecule [" << currentM->name << "] involved (mood "
-						  << currentM->mood << "):" << "\n";
+	if (!checkStatus)
+		std::cout << "\n   Molecule [" << currentM->name << "] involved (mood " << currentM->mood
+				  << "):" << "\n";
 #endif
-			if (grid[cIndex]->doCMD())
-				explodeState(cIndex % gridSX, cIndex / gridSX);
+	if (grid[index]->doCMD())
+		explodeState(index % gridSX, index / gridSX);
 #ifdef DIAGEN_TEST
-			if (!checkStatus)
-				std::cout << "\n";
+	if (!checkStatus)
+		std::cout << "\n";
 #endif
-			status[cIndex] = repeatable ? DG_CELLSTATUS::HALFLIFE : DG_CELLSTATUS::EXPLODED;
-			return;
-		}
-	cIndex--;
+	status[index] = repeatable ? DG_CELLSTATUS::HALFLIFE : DG_CELLSTATUS::EXPLODED;
 }
 
 dgMolecule *dgRoom::getCurrentMolecule(void) {
@@ -2630,36 +2553,86 @@ void dgRoom::test(void) {
 #endif
 
 // ----------------------------------- DiagenDispatcher ------------------------------------
+static vangers::core::DialogSpecialView MakeSpecialView(dgRoom *room, bool has_variant) {
+	vangers::core::DialogSpecialView view;
+	view.has_room = room != NULL;
+	view.has_variant = has_variant;
+	view.clear_status = ClearStatus != 0;
+	view.room_prefix_p = room != NULL && *room->roomName == 'P';
+	return view;
+}
+
 char *DiagenDispatcher::getQprefix(void) {
-	if (!currentR)
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, varAtom != NULL);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Prefix, view
+		) != vangers::core::DialogSpecialPhrase::Prefix) {
 		return NULL;
-	return varAtom ? NULL : Convert(currentR->prefixQ);
+	}
+	return Convert(currentR->prefixQ);
 }
 char *DiagenDispatcher::getQpostfix(void) {
-	if (!currentR)
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, varAtom != NULL);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Postfix, view
+		) != vangers::core::DialogSpecialPhrase::Postfix) {
 		return NULL;
-	return varAtom ? NULL : Convert(currentR->postfixQ);
+	}
+	return Convert(currentR->postfixQ);
 }
 char *DiagenDispatcher::getQempty(void) {
-	return currentR ? Convert(currentR->seekM("Empty Question")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Empty, view
+		) != vangers::core::DialogSpecialPhrase::Empty) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Empty Question")->tail->data);
 }
 char *DiagenDispatcher::getQend(void) {
-	return currentR ? (!ClearStatus ? currentR->seekM("Empty Molecule")->tail->data : (char *)"")
-					: NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	switch (
+		vangers::core::SelectDialogSpecialPhrase(vangers::core::DialogSpecialRequest::End, view)) {
+	case vangers::core::DialogSpecialPhrase::End:
+		return currentR->seekM("Empty Molecule")->tail->data;
+	case vangers::core::DialogSpecialPhrase::EndEmpty:
+		return (char *)"";
+	default:
+		return NULL;
+	}
 }
 char *DiagenDispatcher::getQblock(void) {
-	return currentR ? Convert(currentR->seekM("Block Molecule")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(
+			vangers::core::DialogSpecialRequest::Block, view
+		) != vangers::core::DialogSpecialPhrase::Block) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Block Molecule")->tail->data);
 }
 char *DiagenDispatcher::getQout(void) {
 	dgMood = 3;
-	return currentR ? Convert(currentR->seekM("Out Molecule")->tail->data) : NULL;
+	const vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (vangers::core::SelectDialogSpecialPhrase(vangers::core::DialogSpecialRequest::Out, view) !=
+		vangers::core::DialogSpecialPhrase::Out) {
+		return NULL;
+	}
+	return Convert(currentR->seekM("Out Molecule")->tail->data);
 }
 char *DiagenDispatcher::getQdead(void) {
-	if (!currentR)
-		return NULL;
-	if (*currentR->roomName == 'P' && isSpummyDeath())
+	vangers::core::DialogSpecialView view = MakeSpecialView(currentR, false);
+	if (view.room_prefix_p) {
+		view.spummy_death = isSpummyDeath() != 0;
+	}
+	switch (
+		vangers::core::SelectDialogSpecialPhrase(vangers::core::DialogSpecialRequest::Dead, view)) {
+	case vangers::core::DialogSpecialPhrase::LastLetter:
 		return Convert(currentR->seekM("Last Letter")->tail->data);
-	return Convert(currentR->seekM("Dead Molecule")->tail->data);
+	case vangers::core::DialogSpecialPhrase::Dead:
+		return Convert(currentR->seekM("Dead Molecule")->tail->data);
+	default:
+		return NULL;
+	}
 }
 
 void DiagenDispatcher::init(void) {

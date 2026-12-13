@@ -1,0 +1,308 @@
+#include "network_game_config.h"
+#include "script/game_data.h"
+#include "script/game_mode.h"
+#include "script/live_session.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const std::string &name, const std::string &detail = {}) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ")";
+	}
+	std::cerr << '\n';
+}
+
+std::vector<int> CheckpointChain(const vangers::script::GameModeDefinition &mode) {
+	std::vector<int> order;
+	int index = 0;
+	while (index != -1) {
+		order.push_back(index);
+		const auto found = std::find_if(
+			mode.checkpoints.begin(),
+			mode.checkpoints.end(),
+			[index](const vangers::script::GameModeCheckpoint &checkpoint) {
+				return checkpoint.index == index;
+			}
+		);
+		if (found == mode.checkpoints.end()) {
+			break;
+		}
+		index = found->next;
+	}
+	return order;
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers;
+	using namespace vangers::script;
+	using namespace vangers::network;
+
+	GameData data;
+	std::string error;
+	Check(data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error), "load data", error);
+
+	std::vector<std::string> warnings;
+	Check(
+		data.LoadContentPacks(std::string(TEST_GAME_MODES_DIR) + "/mods", &warnings, &error),
+		"load game modes",
+		error
+	);
+	Check(data.GameModes().Count() == 1, "one game mode registered");
+	if (data.GameModes().Count() != 1) {
+		for (const std::string &warning : warnings) {
+			std::cerr << "WARN: " << warning << '\n';
+		}
+	}
+
+	const GameModeDefinition *snake = data.FindGameMode("example:snake");
+	Check(snake != nullptr, "snake mode exists");
+	if (snake == nullptr) {
+		return 1;
+	}
+	Check(snake->title == "Snake", "snake title");
+	Check(snake->version == 1, "snake version");
+	Check(snake->base == "passembloss", "snake base flow");
+	Check(snake->kind == "checkpoint_race", "snake rule kind");
+	Check(snake->checkpoint_role == "checkpoint", "snake checkpoint role");
+	Check(snake->progress_role == "progress", "snake progress role");
+	Check(snake->progress_field == "expected", "snake progress field");
+	Check(snake->win_condition == "chain_complete", "snake win condition");
+	Check(snake->pass_radius == 48, "snake pass radius");
+	Check(snake->checkpoint_model == "Teleport", "snake checkpoint model");
+	Check(snake->checkpoint_type == "example:snake_checkpoint", "snake checkpoint type");
+	Check(snake->label_prefix.empty(), "snake label prefix");
+	Check(snake->checkpoint_scale_percent == 250, "snake checkpoint scale");
+	Check(snake->spawn_radius == 400, "snake spawn radius");
+	Check(snake->checkpoints.size() == 9, "snake checkpoint count");
+	Check(snake->fields.size() == 5, "snake field count");
+	Check(snake->schema_hash != 0, "snake schema hash");
+
+	const TypeRecord *checkpoint_type =
+		data.Types().Find(TypeCategory::Object, "example:snake_checkpoint");
+	Check(checkpoint_type != nullptr, "snake checkpoint type exists");
+	Check(
+		checkpoint_type != nullptr && checkpoint_type->version == 2,
+		"snake checkpoint type version"
+	);
+	Check(
+		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 11,
+		"snake checkpoint state schema size"
+	);
+	if (checkpoint_type != nullptr) {
+		const auto mode_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) { return field.name == "mode"; }
+		);
+		const auto index_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) {
+				return field.name == "checkpoint_index";
+			}
+		);
+		Check(
+			mode_field != checkpoint_type->state_schema.end() &&
+				mode_field->type == EntityStateFieldType::Text && mode_field->required &&
+				mode_field->opaque,
+			"snake mode field schema"
+		);
+		Check(
+			index_field != checkpoint_type->state_schema.end() &&
+				index_field->type == EntityStateFieldType::Int &&
+				index_field->min_value == 0 && index_field->max_value == 63,
+			"snake checkpoint index schema"
+		);
+	}
+
+	const std::vector<int> chain = CheckpointChain(*snake);
+	const std::vector<int> expected = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+	Check(chain == expected, "snake checkpoint order");
+
+	Check(snake->spawn_ring_slots == 8, "snake spawn ring slots");
+	std::vector<GameModeSpawnPoint> ring;
+	for (int slot = 0; slot < snake->spawn_ring_slots; ++slot) {
+		const GameModeSpawnPoint point = GameModeRingSpawn(*snake, slot);
+		const int distance = point.x * point.x + point.y * point.y;
+		Check(
+			distance > 390 * 390 && distance < 410 * 410,
+			"spawn ring radius"
+		);
+		Check(
+			std::find_if(
+				ring.begin(),
+				ring.end(),
+				[&](const GameModeSpawnPoint &existing) {
+					return existing.x == point.x && existing.y == point.y;
+				}
+			) == ring.end(),
+			"spawn ring positions are unique"
+		);
+		ring.push_back(point);
+	}
+
+	GameModeDefinition bad_chain = *snake;
+	bad_chain.name = "example:bad_chain";
+	bad_chain.checkpoints[2].next = 0; // cycle
+	error.clear();
+	Check(!ValidateGameMode(bad_chain, &error), "cycle rejected");
+	Check(!error.empty(), "cycle error", error);
+
+	GameModeDefinition missing = *snake;
+	missing.name = "example:missing";
+	missing.checkpoints.pop_back();
+	error.clear();
+	Check(!ValidateGameMode(missing, &error), "incomplete chain rejected");
+
+	GameModeDefinition bad_kind = *snake;
+	bad_kind.kind = "deathmatch";
+	error.clear();
+	Check(!ValidateGameMode(bad_kind, &error), "unknown rule kind rejected");
+	GameModeDefinition bad_win = *snake;
+	bad_win.win_condition = "timer";
+	error.clear();
+	Check(!ValidateGameMode(bad_win, &error), "unknown win condition rejected");
+	GameModeDefinition bad_role = *snake;
+	bad_role.progress_role = "bad role";
+	error.clear();
+	Check(!ValidateGameMode(bad_role, &error), "unsafe progress role rejected");
+	GameModeDefinition bad_radius = *snake;
+	bad_radius.pass_radius = 0;
+	error.clear();
+	Check(!ValidateGameMode(bad_radius, &error), "pass radius rejected");
+
+	GameModeDefinition wider_pass = *snake;
+	wider_pass.pass_radius = 64;
+	wider_pass.schema_hash = ComputeGameModeSchemaHash(wider_pass);
+	Check(
+		wider_pass.schema_hash != snake->schema_hash,
+		"rule changes are part of the schema hash"
+	);
+
+	GameModeRegistry registry;
+	Check(registry.Add(*snake, &error), "registry add", error);
+	Check(registry.Add(*snake, &error) == false, "registry duplicate rejected");
+	Check(registry.CatalogHash() != 0, "registry catalog hash");
+
+	std::vector<NetworkGameConfigField> overrides;
+	NetworkGameConfigField cash;
+	cash.name = "initial_cash";
+	cash.type = 1;
+	cash.int_value = 500;
+	overrides.push_back(cash);
+
+	const NetworkGameConfig config =
+		BuildNetworkGameConfig(*snake, 12345, overrides, &error);
+	Check(!config.mode_name.empty(), "config built", error);
+	Check(config.mode_name == "example:snake", "config mode name");
+	Check(config.mode_version == 1, "config mode version");
+	Check(config.rng_seed == 12345, "config seed");
+	Check(config.fields.size() == 6, "config field count");
+
+	const auto cash_field = std::find_if(
+		config.fields.begin(),
+		config.fields.end(),
+		[](const NetworkGameConfigField &field) {
+			return field.name == "initial_cash";
+		}
+	);
+	Check(
+		cash_field != config.fields.end() && cash_field->int_value == 500,
+		"config override applied"
+	);
+	const auto schema_field = std::find_if(
+		config.fields.begin(),
+		config.fields.end(),
+		[](const NetworkGameConfigField &field) {
+			return field.name == kGameModeSchemaHashField;
+		}
+	);
+	Check(schema_field != config.fields.end(), "config schema hash field");
+	Check(
+		schema_field != config.fields.end() &&
+			schema_field->int_value == static_cast<std::int64_t>(snake->schema_hash),
+		"config schema hash value"
+	);
+
+	const std::vector<std::uint8_t> bytes = SerializeNetworkGameConfig(config);
+	NetworkGameConfig parsed;
+	Check(
+		ParseNetworkGameConfig(bytes.data(), bytes.size(), &parsed, &error),
+		"config roundtrip",
+		error
+	);
+	Check(SameNetworkGameConfig(config, parsed), "config content stable");
+
+	GameModeDefinition moved = *snake;
+	moved.name = "example:snake_moved";
+	moved.checkpoints[0].x = 1;
+	moved.schema_hash = ComputeGameModeSchemaHash(moved);
+	const NetworkGameConfig moved_config = BuildNetworkGameConfig(moved, 12345, {}, &error);
+	Check(!moved_config.mode_name.empty(), "moved config built", error);
+	Check(moved_config.rules_hash != config.rules_hash, "layout changes the config hash");
+
+	NetworkGameConfigField unknown;
+	unknown.name = "not_a_field";
+	unknown.type = 1;
+	error.clear();
+	Check(
+		BuildNetworkGameConfig(*snake, 1, {unknown}, &error).mode_name.empty(),
+		"unknown override rejected"
+	);
+	Check(!error.empty(), "unknown override error", error);
+
+	GameData shipped;
+	Check(
+		shipped.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error),
+		"load shipped data",
+		error
+	);
+	Check(
+		shipped.LoadContentPacks(std::string(TEST_SCRIPTS_DIR) + "/mods", &warnings, &error),
+		"load shipped example mod",
+		error
+	);
+	const GameModeDefinition *shipped_snake = shipped.FindGameMode("example:snake");
+	Check(shipped_snake != nullptr, "shipped snake mode exists");
+	Check(shipped_snake != nullptr && shipped_snake->title == "Snake", "shipped snake title");
+	Check(
+		shipped_snake != nullptr && shipped_snake->checkpoints.size() == 9,
+		"shipped snake checkpoint count"
+	);
+
+	// Full live-session startup validates that the shipped mod is accepted by
+	// the same loader the game uses (manifest, entry module, content pack and
+	// type sealing), not just by the content parser.
+	std::error_code ec;
+	if (std::filesystem::is_regular_file(
+			std::filesystem::path(TEST_BIN_DIR) / "worlds.prm", ec
+		)) {
+		LiveScriptSession live(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		live.SetExtTypesEnabled(true);
+		error.clear();
+		Check(live.Initialize(&error), "initialize live session", error);
+		const GameModeDefinition *live_snake = live.Data().FindGameMode("example:snake");
+		Check(live_snake != nullptr, "live snake mode exists");
+		Check(
+			live_snake != nullptr && live_snake->checkpoints.size() == 9,
+			"live snake checkpoint count"
+		);
+	}
+
+	return failures == 0 ? 0 : 1;
+}

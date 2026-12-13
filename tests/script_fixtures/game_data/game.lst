@@ -1,0 +1,23 @@
+NumModel	4
+MaxSize 101
+
+//Synthetic model fixture for the scripting tests.
+ModelNum 0
+Name	resource/m3d/items/i1.m3d
+Size	10
+NameID	Bug
+
+ModelNum 1
+Name	resource/m3d/items/i2.m3d
+Size	12
+NameID	Cont
+
+ModelNum 2
+Name	resource/m3d/items/i3.m3d
+Size	14
+NameID	Ctor
+
+ModelNum 3
+Name	resource/m3d/animated/a1.a3d
+Size	16
+NameID	OxidizeMonk

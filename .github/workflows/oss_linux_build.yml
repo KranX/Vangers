@@ -5,10 +5,12 @@ on:
     branches:
       - master
       - alpha
+      - refactoring
   pull_request:
     branches:
       - master
       - alpha
+      - refactoring
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.repository == 'KranX/Vangers' }}
+    if: ${{ github.repository == 'DileSoft/Vangers' }}
     runs-on: ubuntu-24.04
 
     env:
@@ -205,8 +207,11 @@ jobs:
 
           cp build/src/vangers artifacts/bin/
           cp build/surmap/surmap artifacts/bin/
+          cp -a scripts artifacts/bin/scripts
+          cp -a data/resource artifacts/bin/resource
 
           for exe in artifacts/bin/*; do
+            [ -f "$exe" ] || continue
             ldd "$exe" | awk '/=>/ { if ($3 ~ /^\//) print $3; next } $1 ~ /^\// { print $1 }'
           done | sort -u | while read -r lib; do
             [ -f "$lib" ] || continue
@@ -219,6 +224,9 @@ jobs:
           done
 
           chmod +x artifacts/bin/*
+          test -f artifacts/bin/scripts/data/iscreen/oftr_en.lua
+          test -f artifacts/bin/scripts/data/iscreen/oftr_ru.lua
+          test -z "$(find artifacts/bin/resource -name '*.uib' -print -quit)"
 
       - name: Install Flatpak runtime
         run: |

@@ -1,6 +1,8 @@
 # Multiplayer network refactor: status and remaining work
 
 Original plan: 2026-05-18. Last source audit: 2026-09-26.
+Plan update: 2026-12-12 — extensible game configuration and the modded-mode
+acceptance run.
 
 ## Audited baselines and compatibility
 
@@ -210,6 +212,98 @@ repository. Host multiplayer with the separate Rust server; see the
 [README](README.md#server) for build/run and deployment configuration.
 Removing the bundled server does not change a deployed server automatically.
 
+### 8. Extensible game configuration and mod-defined modes — open
+
+The current configuration is a fixed `ServerData` structure: `InitialRND`,
+`GameType` and a union of five hard-coded mode parameter structs. The Rust
+server parses the active mode into `Config` and stores it in `Game.config`;
+the wire format is `name\0 + raw(ServerData)` in `SET_GAME_DATA` and
+`GAME_DATA_RESPONSE`. A mod cannot add a parameter or a mode without changing
+both the client and the server.
+
+Game configuration must become a typed, versioned entity in the same content
+registry as mod objects:
+
+```text
+game_config {
+  config_version
+  mode_name          # "passembloss", "example:snake", ...
+  mode_version
+  rng_seed
+  rules_hash         # sim hash of the mode rules
+  params             # typed values from the mode schema
+}
+```
+
+Progress (2026-12-13): the typed `game_config` model, legacy `ServerData`
+adapter, `VANGERS-GAMECONFIG/1` query/response and a cross-language C++/Rust
+hash golden are implemented. Content packs can declare `[[game_modes]]` with
+typed fields, an ordered checkpoint chain, a checkpoint entity type/model and a
+spawn ring; clients build the typed config from schema defaults and legacy UI
+values, the reserved `mode_schema_hash` detects schema drift, and the server
+stores the typed config appended to `SET_GAME_DATA`. Joiners rebuild it from the
+local schema and reject missing or different modes. The server configuration
+screen now appends every registered mod mode below the base rows, pages them
+with `More...` and selects without replacing a base mode; `VANGERS_GAME_MODE`
+remains a headless fallback. The generic mod-entity path now has sealed type
+symbols, a `VANGERS-ENTITIES/1` registry handshake, server-assigned ids with
+generations, create/update/delete/snapshot wire handlers, owner/world
+validation, a client record store, rendered checkpoint objects with pixel
+labels, host-created checkpoint entities and per-client progress entities. The
+local player unit is placed on the mode's deterministic spawn ring before the
+normal track placement runs. The `example:snake` mod ships in
+`scripts/mods/example`; a two-client server relay test covers nine checkpoints,
+snake order and progress updates. The remaining acceptance step is a live
+two-game GUI run.
+
+Rules:
+
+- the mode definition and its parameter schema are content, not C++ `switch`
+  cases; the server stores and validates the schema and values but does not
+  interpret gameplay rules;
+- `rng_seed`, mode name/version and `rules_hash` are explicit and part of the
+  game fingerprint checked at join; clients with a different mode schema or
+  rules hash are rejected before world entry;
+- base modes keep a legacy `ServerData` adapter so protocol-6 clients and
+  vanilla games remain compatible;
+- modded modes require the mod manifest/registry match and a protocol-7 (or
+  capability-gated) session; the server does not need the mod's Lua code or
+  assets, only the mode schema and values;
+- the existing determinism rules apply: fixed tick, named RNG streams, no wall
+  clock, stable iteration order.
+
+Acceptance scenario: `example:snake`, a fourth selectable mode.
+
+The test mod adds a fourth game mode. It follows the Passembloss flow but
+changes checkpoint generation and presentation:
+
+- exactly 9 checkpoints on a compact 3×3 grid, placed close together;
+- checkpoints must be passed in snake order: 0→1→2, 5→4→3, 6→7→8;
+- all 9 checkpoints are visible immediately;
+- each checkpoint shows its number next to it;
+- players spawn on a circle around the checkpoint cluster.
+
+This scenario is deliberately not implementable by adding a C++ `case`: the
+mode, its parameters, checkpoint layout/order and labels must come from the
+mod/content registry. The server only stores and relays the shared
+configuration and checkpoint entities; the snake ordering rule runs in the
+shared mode logic (client-side for this relay test, server-side when
+authoritative simulation lands).
+
+Acceptance run:
+
+- two clients connect through the Rust server with the same mod manifest and
+  game-config schema;
+- client A creates the `Snake` game, client B joins;
+- both see the same 9 numbered checkpoints at the same positions and the same
+  spawn ring;
+- both can pass the checkpoints in snake order; the server relays the
+  resulting state; no desync or missing-entity errors;
+- a client with a missing/different mod or mode schema is rejected before
+  entering the world;
+- a vanilla protocol-6 client cannot see or join the modded game;
+- record client/server revisions, logs and the checkpoint hash.
+
 ## Existing tests and remaining acceptance checks
 
 The Rust server source includes tests for:
@@ -236,6 +330,15 @@ revision pair and multi-client results for:
 - [ ] Mixed keyboard/gamepad analog input under protocol 6.
 - [ ] Slow-recipient/queue-saturation behavior, bounded update age and reliable order.
 - [ ] Snapshot content and diagnostics for missing object classes.
+- [x] Game configuration is a typed, versioned registry entity: the same
+      manifest/`rules_hash` is accepted; missing, extra or different mode
+      parameters are rejected before world entry; the legacy `ServerData`
+      adapter still serves vanilla protocol-6 games.
+- [~] Two-client modded-mode run `example:snake`: both clients connect through
+      one server, see the same 9 numbered checkpoints and spawn ring, and pass
+      the checkpoints in snake order without desync; a client with a different
+      mod/config is rejected before world entry. The server relay test covers
+      checkpoints/snake progress; the live two-game GUI run remains.
 
 The 2026-05-17 [desync investigation](multiplayer-desync-investigation-2026-05-17.md)
 is retained as historical evidence, not as instructions to restore the old

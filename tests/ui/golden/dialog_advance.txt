@@ -1,0 +1,10 @@
+mode=info
+flags=33409
+cur_mode=1
+screen_offs=0
+layout=inactive
+question=closed
+answer_panel=type=2,interf=3,x=116,y=13,sx=580,sy=100,maxstr=5,rows=2,flags=18
+answer_panel_row=0,text=Give me none of your lip! Go get a basket of Nucleoboom, or I'll tell the Buro,font=-1,color=13621
+answer_panel_row=1,text= about your mischief!,font=-1,color=13621
+menu=x=146,y=510,sx=509,sy=58,posx=80,data_init=0

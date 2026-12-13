@@ -1,0 +1,4 @@
+name = "z_bad_passage"
+entry = "mods/z_bad_passage/init.lua"
+capabilities = ["content"]
+content = ["content/types.toml"]

@@ -2,6 +2,7 @@
 #define _ACI_PACK_SAVES_
 
 #include "../iscreen/iscreen.h"
+#include "action.h"
 #include "item_api.h"
 
 /* ----------------------------- Debug options ------------------------------ */
@@ -392,7 +393,7 @@ struct invItem: public iListElement {
 	int *ShapeX;
 	int *ShapeY;
 
-	int EvCode;
+	ActIntAction evAction;
 
 	int numComments;
 	char **comments;
@@ -675,7 +676,7 @@ struct aButton: public iListElement {
 	int activeCount;
 	int curCount;
 
-	int eventCode;
+	ActIntAction action;
 	int eventData;
 
 	int SizeX;
@@ -998,6 +999,7 @@ const int IP_FLUSH = 0x02;
 const int IP_NO_ALIGN = 0x04;
 const int IP_NO_REDRAW = 0x08;
 const int IP_RANGE_FONT = 0x10;
+const int IP_HIDDEN = 0x20;
 
 struct InfoPanelItem: public iListElement {
 	int color;
@@ -1134,7 +1136,7 @@ enum actEventCodes {
 };
 
 struct actEvent {
-	int code;
+	ActIntAction action;
 	int data;
 
 	actintItemData *ptr;
@@ -1152,7 +1154,7 @@ struct actEventHeap {
 	char *mem_heap;
 
 	void clear(void);
-	void put(int cd, int dt = 0, actintItemData *p = NULL);
+	void put(ActIntAction action, int dt = 0, actintItemData *p = NULL);
 	actEvent *get(void);
 
 	actEventHeap(void);
@@ -1333,7 +1335,7 @@ struct actIntDispatcher {
 	void add_locdata(aciLocationInfo *p);
 	void add_bmenu(aciBitmapMenu *p);
 
-	void send_event(int cd, int dt = 0, actintItemData *p = NULL);
+	void send_event(ActIntAction action, int dt = 0, actintItemData *p = NULL);
 
 	invMatrix *get_matrix(int tp);
 	invMatrix *get_imatrix(int tp);

@@ -1,0 +1,10 @@
+[[items]]
+name = 'p_partial_item:first'
+type = 502
+status = 5
+
+[[items]]
+name = 'p_partial_item:second'
+type = 503
+status = 5
+size = 4
