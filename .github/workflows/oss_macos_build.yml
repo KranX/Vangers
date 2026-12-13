@@ -170,8 +170,6 @@ jobs:
           codesign --force --sign - artifacts/bin/surmap
           fix_install_names "$APP/Contents/MacOS/Vangers" ../Libs
           for dylib in "$APP/Contents/Libs/"*.dylib; do
-            codesign --remove-signature "$dylib" 2>/dev/null || true
-            install_name_tool -id "@loader_path/${dylib##*/}" "$dylib"
             fix_install_names "$dylib" .
             codesign --force --sign - "$dylib"
           done
