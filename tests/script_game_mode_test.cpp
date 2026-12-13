@@ -131,8 +131,9 @@ int main() {
 		"snake checkpoint type version"
 	);
 	Check(
-		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 11,
-		"snake checkpoint state schema size"
+		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 13,
+		"snake checkpoint state schema size",
+		checkpoint_type != nullptr ? std::to_string(checkpoint_type->state_schema.size()) : "null"
 	);
 	if (checkpoint_type != nullptr) {
 		const auto mode_field = std::find_if(
@@ -154,6 +155,13 @@ int main() {
 				return field.name == "expected";
 			}
 		);
+		const auto visibility_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) {
+				return field.name == "visibility";
+			}
+		);
 		Check(
 			mode_field != checkpoint_type->state_schema.end() &&
 				mode_field->type == EntityStateFieldType::Text && mode_field->required &&
@@ -171,6 +179,11 @@ int main() {
 				expected_field->type == EntityStateFieldType::Int &&
 				expected_field->min_value <= -1 && expected_field->max_value >= 63,
 			"snake finished sentinel schema"
+		);
+		Check(
+			visibility_field != checkpoint_type->state_schema.end() &&
+				visibility_field->type == EntityStateFieldType::Text,
+			"snake visibility schema"
 		);
 	}
 

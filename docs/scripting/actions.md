@@ -73,6 +73,10 @@ The live session also exposes replicated mod entities:
   partial `state` and default `revision`/position to the stored record. The
   host bridge checks the mode authority policy and applies the queue after the
   script tick.
+- Replication visibility is read from entity state: `visibility = "world"`
+  (default), `"owner"` or `"team"`, plus an optional `team = 0..31`. A team
+  entity without an explicit `team` uses the owner's player color. The type
+  schema must declare these fields for strict validation.
 - `vangers.events.on("entity_created" | "entity_updated" | "entity_removed",
   handler)` receives `id`, `type`, `version`, `owner`, `world` and `revision`.
   Call `vangers.net.get(event.id)` for the full record.

@@ -230,6 +230,10 @@ int main() {
 		Check(backend.create_requests[0].y == 450, "checkpoint 0 y");
 		Check(backend.create_requests[1].x == 550, "checkpoint 1 x");
 		Check(backend.create_requests[2].y == 550, "checkpoint 2 y");
+		Check(
+			Text(backend.create_requests[0].state, "visibility") == "world",
+			"checkpoints are world-visible"
+		);
 		const std::uint32_t first = backend.create_requests[0].client_seq;
 		Check(first != 0, "checkpoint sequence assigned");
 		Check(
@@ -244,6 +248,10 @@ int main() {
 	const NetworkEntityRecord *progress = FindRole(backend, "progress");
 	Check(progress != nullptr, "progress entity created");
 	Check(progress != nullptr && progress->owner == 1, "progress owner is the local station");
+	Check(
+		progress != nullptr && Text(progress->state, "visibility") == "owner",
+		"progress is owner-visible"
+	);
 	Check(
 		progress != nullptr &&
 			Field(progress->state, "expected") != nullptr &&

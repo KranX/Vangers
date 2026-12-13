@@ -342,6 +342,7 @@ void GameModeRuntime::Tick(
 			request.radius = 16;
 			AddEntityText(&request.state, "mode", mode->name);
 			AddEntityText(&request.state, mode->role_field, mode->checkpoint_role);
+			AddEntityText(&request.state, "visibility", "world");
 			AddEntityInt(&request.state, "checkpoint_index", checkpoint.index);
 			AddEntityInt(&request.state, "next", checkpoint.next);
 			AddEntityInt(&request.state, "origin_x", origin_x_);
@@ -403,6 +404,7 @@ void GameModeRuntime::Tick(
 		request.radius = 1;
 		AddEntityText(&request.state, "mode", mode->name);
 		AddEntityText(&request.state, mode->role_field, mode->progress_role);
+		AddEntityText(&request.state, "visibility", "owner");
 		AddEntityInt(&request.state, mode->progress_field, 0);
 		progress_request_world_ = static_cast<std::uint32_t>(context.world);
 		progress_request_armed_ = true;

@@ -18,6 +18,19 @@ required = true
 opaque = true
 
 [[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+required = false
+opaque = true
+
+[[objects.state]]
+name = "team"
+type = "int"
+min = 0
+max = 31
+
+[[objects.state]]
 name = "checkpoint_index"
 type = "int"
 min = 0

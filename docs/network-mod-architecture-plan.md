@@ -64,6 +64,10 @@ Implemented in the current change:
   applies the same authority policy and drains the queue after the script tick.
   Entity lifecycle events also clear pending progress retries immediately
   instead of waiting for the polling tick.
+- Entity visibility is declarative state: `world` (default), `owner` or
+  `team` (optionally with an explicit `team`; otherwise the owner's color).
+  The relay filters world snapshots and entity create/update/remove packets per
+  viewer, while authority checks remain separate.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
   authority parsing/enforcement, the Lua entity API and a cross-language
@@ -169,7 +173,11 @@ items.
 ## P2 - platform hardening
 
 - [ ] Multi-world and multi-stage modes with explicit transitions.
-- [ ] Per-entity visibility: world, owner or team.
+- [x] Per-entity visibility: world, owner or team.
+  - Entity state declares `visibility = "world" | "owner" | "team"` and an
+    optional `team` value. The relay filters world snapshots and
+    create/update/remove relays per viewer; a team entity without an explicit
+    team uses the owner's player color. `world` remains the default.
 - [x] Host migration or deterministic host replacement.
   - On a full disconnect the relay promotes the first remaining player in a
     world, otherwise the first remaining player in join order, and broadcasts
