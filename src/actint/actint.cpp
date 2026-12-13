@@ -4276,6 +4276,10 @@ void actIntDispatcher::i_finit(void) {
 	invItem *itm;
 	fncMenu *m;
 
+	// A forced escave exit can bypass the shop's close event.
+	if (secondMatrix)
+		cancel_matrix();
+
 	aciBufRedrawFlag = 0;
 	aCellSize = aci_CellSize;
 	CurrentWorld = prevWorld;
@@ -5277,10 +5281,13 @@ void actIntDispatcher::EventQuant(void) {
 			flags |= AS_ISCREEN_INV_MODE;
 			break;
 		case EV_DEACTIVATE_IINV:
-			if ((flags & AS_INV_MOVE_ITEM) || aciCurFrame <= invMoveItemCloseLockFrame)
+			// Tab leaves the shop without sending EV_CANCEL_MATRIX. Restore the
+			// original cargo and its UVS coordinates before leaving the preview.
+			if (secondMatrix)
+				cancel_matrix();
+			else if ((flags & AS_INV_MOVE_ITEM) || aciCurFrame <= invMoveItemCloseLockFrame)
 				break;
 			aciResetMatrixVisualState(curMatrix);
-			aciResetMatrixVisualState(secondMatrix);
 			flags &= ~AS_ISCREEN_INV_MODE;
 			flags &= ~AS_FULL_REDRAW;
 			flags |= AS_FULL_FLUSH;
@@ -8334,6 +8341,7 @@ void actIntDispatcher::swap_matrices(void) {
 		secondMatrix->ScreenX = curMatrix->ScreenX;
 		free_matrix(curMatrix);
 		free_matrix(backupMatrix);
+		backupMatrix = NULL;
 	} else {
 		secondMatrix->ScreenX -= 400;
 	}
@@ -8349,14 +8357,16 @@ void actIntDispatcher::cancel_matrix(void) {
 		flags ^= AS_INV_MOVE_ITEM;
 		free_item(curItem);
 		restore_mouse_cursor();
-		curItem = NULL;
 	}
+	curItem = NULL;
 	free_matrix(secondMatrix);
 	if (curMatrix) {
 		backupMatrix->ScreenX = curMatrix->ScreenX;
 		free_matrix(curMatrix);
 		curMatrix = alloc_matrix(backupMatrix->type, 1);
 		backupMatrix->backup(curMatrix);
+		free_matrix(backupMatrix);
+		backupMatrix = NULL;
 		p = (invItem *)curMatrix->items->last;
 		while (p) {
 			if (p->uvsDataPtr) {
