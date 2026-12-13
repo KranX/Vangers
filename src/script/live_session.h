@@ -130,9 +130,9 @@ struct LiveModuleInfo {
 	std::string detail;
 };
 
-// Stable, content-agnostic metadata for the network mod manifest. The hash is
-// over the mod name/entry/API/dependencies; file-content hashing is a later
-// step and must not change this wire contract silently.
+// Stable metadata for the network mod manifest. The hash covers the mod
+// name/entry/API/dependencies and the actual files under the mod directory
+// (relative names, sizes and bytes).
 struct LiveModManifestEntry {
 	std::string name;
 	std::string version;

@@ -341,7 +341,13 @@ the remaining mods keep loading.
 Set `trusted = true` in `mod.toml` and call
 `ScriptHost::SetRequireTrustedMods(true)` to reject untrusted enabled mods.
 Cryptographic signing is a separate hardening step; this policy is the
-manifest trust gate used during the migration.
+manifest trust gate used during the migration. The multiplayer mod manifest
+hashes the actual mod directory (relative file names, sizes and bytes) in
+addition to the declared metadata, so changing `init.lua`, a content pack or a
+Lua module changes the manifest hash even when the mod name/version stays the
+same. Entity type entries also carry their `content_hash`; see
+`docs/network-mod-architecture-plan.md` for the remaining trust and state
+schema work.
 
 Until the content pipeline lands, modules are still addressed by dotted name
 or the explicit `entry` path from the manifest. Dotted module names map to

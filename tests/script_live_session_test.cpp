@@ -202,6 +202,13 @@ int main() {
 	std::string error;
 	Check(session.Initialize(&error), "initialize live session", error);
 
+	const std::vector<vangers::script::LiveModManifestEntry> network_mods =
+		session.NetworkMods();
+	Check(!network_mods.empty(), "network mod manifest is populated");
+	for (const auto &mod : network_mods) {
+		Check(mod.hash != 0, "network mod content hash is set");
+	}
+
 	core::ActorState alpha;
 	alpha.id = 1;
 	alpha.name = "Alpha";

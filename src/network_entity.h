@@ -10,7 +10,7 @@
 
 namespace vangers::network {
 
-inline constexpr const char *kEntityCapability = "VANGERS-ENTITIES/1";
+inline constexpr const char *kEntityCapability = "VANGERS-ENTITIES/2";
 inline constexpr std::size_t kMaxEntityTypes = 256;
 inline constexpr std::size_t kMaxEntityFields = 64;
 inline constexpr std::size_t kMaxEntityTypeNameBytes = 96;
@@ -36,6 +36,10 @@ struct NetworkEntityType {
 	std::string name;
 	std::uint16_t version = 1;
 	std::uint8_t flags = 0;
+	// Hash of the gameplay/rendering definition of the type (model, behaviour,
+	// sensors, engine parameters, ...). Name/version alone cannot prove that
+	// two clients loaded the same content.
+	std::uint64_t content_hash = 0;
 };
 
 struct NetworkEntityTypeRegistry {

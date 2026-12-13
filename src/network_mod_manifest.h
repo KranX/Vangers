@@ -10,7 +10,9 @@ namespace vangers::network {
 
 // Canonical mod-set manifest exchanged with the Rust server. The server does
 // not load mod content; it stores this declaration, freezes it into a new game
-// and compares every later client against it.
+// and compares every later client against it. `content_hash` covers the mod
+// files themselves, so a changed script or content pack cannot pass the
+// declaration check.
 inline constexpr std::uint16_t kModManifestVersion = 1;
 inline constexpr std::size_t kMaxModManifestEntries = 64;
 inline constexpr std::size_t kMaxModNameBytes = 96;

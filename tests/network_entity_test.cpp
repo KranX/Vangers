@@ -34,8 +34,8 @@ int main() {
 
 	NetworkEntityTypeRegistry registry;
 	registry.types = {
-		NetworkEntityType{"example:snake", 1, 0},
-		NetworkEntityType{"example:beacon", 1, 1},
+		NetworkEntityType{"example:snake", 1, 0, 0x1111},
+		NetworkEntityType{"example:beacon", 1, 1, 0x2222},
 	};
 	SealNetworkEntityTypes(&registry);
 	Check(registry.types[0].name == "example:beacon", "registry sorted");
@@ -46,10 +46,18 @@ int main() {
 	std::string error;
 	Check(ParseNetworkEntityTypes(type_bytes.data(), type_bytes.size(), &parsed_registry, &error), "types parse");
 	Check(SameNetworkEntityTypes(registry, parsed_registry), "types roundtrip");
+	Check(parsed_registry.types[0].content_hash == 0x2222, "type content hash");
 	Check(
 		ComputeNetworkEntityTypesHash(registry) ==
 			ComputeNetworkEntityTypesHash(parsed_registry),
 		"types hash"
+	);
+	NetworkEntityTypeRegistry changed = registry;
+	changed.types[0].content_hash = 0x3333;
+	Check(!SameNetworkEntityTypes(registry, changed), "type content hash mismatch");
+	Check(
+		ComputeNetworkEntityTypesHash(registry) != ComputeNetworkEntityTypesHash(changed),
+		"type content hash changes the aggregate"
 	);
 
 	const NetworkEntityTypeAck ack{1, 2, ComputeNetworkEntityTypesHash(registry)};

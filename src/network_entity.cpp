@@ -29,6 +29,14 @@ void HashU16(std::uint64_t *hash, std::uint16_t value) {
 	HashBytes(hash, bytes, sizeof(bytes));
 }
 
+void HashU64(std::uint64_t *hash, std::uint64_t value) {
+	std::uint8_t bytes[8];
+	for (int i = 0; i < 8; ++i) {
+		bytes[i] = static_cast<std::uint8_t>((value >> (i * 8)) & 0xff);
+	}
+	HashBytes(hash, bytes, sizeof(bytes));
+}
+
 void HashString(std::uint64_t *hash, const std::string &value) {
 	HashU16(hash, static_cast<std::uint16_t>(value.size()));
 	HashBytes(
@@ -180,6 +188,7 @@ std::uint64_t ComputeNetworkEntityTypesHash(const NetworkEntityTypeRegistry &reg
 		HashString(&hash, type.name);
 		HashU16(&hash, type.version);
 		HashU8(&hash, type.flags);
+		HashU64(&hash, type.content_hash);
 	}
 	return hash;
 }
@@ -194,7 +203,8 @@ bool SameNetworkEntityTypes(
 	for (std::size_t i = 0; i < a.types.size(); ++i) {
 		if (a.types[i].name != b.types[i].name ||
 			a.types[i].version != b.types[i].version ||
-			a.types[i].flags != b.types[i].flags) {
+			a.types[i].flags != b.types[i].flags ||
+			a.types[i].content_hash != b.types[i].content_hash) {
 			return false;
 		}
 	}
@@ -250,6 +260,7 @@ std::vector<std::uint8_t> SerializeNetworkEntityTypes(
 		AppendString(&out, type.name);
 		AppendU16(&out, type.version);
 		AppendU8(&out, type.flags);
+		AppendU64(&out, type.content_hash);
 	}
 	return out;
 }
@@ -279,7 +290,8 @@ bool ParseNetworkEntityTypes(
 	for (std::uint16_t i = 0; i < count; ++i) {
 		NetworkEntityType type;
 		if (!cursor.ReadString(kMaxEntityTypeNameBytes, &type.name) ||
-			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&type.flags)) {
+			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&type.flags) ||
+			!cursor.ReadU64(&type.content_hash)) {
 			if (error != nullptr) {
 				*error = "entity type entry is truncated";
 			}

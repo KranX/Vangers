@@ -539,6 +539,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		ScriptModInfo info;
 		info.name = name;
 		info.entry = entry_entry->second.as_string();
+		info.directory = directory.generic_string();
 		const auto api_entry = table.find("api");
 		if (api_entry != table.end()) {
 			if (!api_entry->second.is_integer()) {

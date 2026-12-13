@@ -14,6 +14,9 @@ namespace vangers::script {
 struct ScriptModInfo {
 	std::string name;
 	std::string entry;
+	// Mod root used for content hashing and diagnostics. Empty for modules
+	// loaded through the explicit text manifest.
+	std::string directory;
 	int api_version = 1;
 	bool enabled = true;
 	bool trusted = false;

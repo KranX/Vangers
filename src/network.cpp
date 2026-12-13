@@ -1309,6 +1309,7 @@ static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes(
 			type.name = record.name;
 			type.version = static_cast<std::uint16_t>(record.version);
 			type.flags = 0;
+			type.content_hash = record.content_hash;
 			registry.types.push_back(std::move(type));
 		}
 	}
@@ -1415,6 +1416,17 @@ int mode_last_world = -1;
 int mode_checkpoint_world = -1;
 std::uint32_t entity_client_seq = 0;
 int mode_quant_tick = 0;
+int mode_checkpoint_request_world = -1;
+Uint64 mode_checkpoint_request_ticks = 0;
+
+struct PendingProgressUpdate {
+	bool active = false;
+	vangers::network::NetworkEntityId id;
+	int next = -1;
+	Uint64 last_sent_ticks = 0;
+};
+
+PendingProgressUpdate pending_progress_update;
 
 const vangers::network::NetworkGameConfigField *EntityField(
 	const vangers::network::NetworkEntityRecord &record,
@@ -1479,6 +1491,9 @@ void ResetNetworkGameModeRuntime() {
 	mode_checkpoint_world = -1;
 	entity_client_seq = 0;
 	mode_quant_tick = 0;
+	mode_checkpoint_request_world = -1;
+	mode_checkpoint_request_ticks = 0;
+	pending_progress_update = PendingProgressUpdate{};
 }
 
 const vangers::script::GameModeDefinition *ModeForActiveConfig() {
@@ -1689,6 +1704,25 @@ bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &reques
 	return true;
 }
 
+bool SendProgressUpdate(
+	const vangers::network::NetworkEntityRecord &record,
+	int next_checkpoint
+) {
+	vangers::network::NetworkEntityUpdateRequest request;
+	request.id = record.id;
+	request.revision = record.revision;
+	request.x = record.x;
+	request.y = record.y;
+	request.radius = record.radius;
+	request.state = record.state;
+	for (vangers::network::NetworkGameConfigField &field : request.state) {
+		if (field.name == "expected") {
+			field.int_value = next_checkpoint;
+		}
+	}
+	return SendEntityUpdate(request);
+}
+
 } // namespace
 
 void NetworkGameModeQuant() {
@@ -1700,6 +1734,24 @@ void NetworkGameModeQuant() {
 		return;
 	}
 	EnsureModeOrigin(*mode);
+
+	if (pending_progress_update.active) {
+		const int current_expected = NetworkGameModeExpectedCheckpoint();
+		const Uint64 now = SDL_GetTicks();
+		if (current_expected == pending_progress_update.next) {
+			pending_progress_update = PendingProgressUpdate{};
+		} else if (now - pending_progress_update.last_sent_ticks >= 1500) {
+			const vangers::network::NetworkEntityRecord *record =
+				vangers::network::network_entity_store.Find(
+					pending_progress_update.id.ToU64()
+				);
+			if (record != nullptr &&
+				SendProgressUpdate(*record, pending_progress_update.next)) {
+				pending_progress_update.last_sent_ticks = now;
+			}
+		}
+	}
+
 	if (++mode_quant_tick % 30 != 0) {
 		return;
 	}
@@ -1724,7 +1776,18 @@ void NetworkGameModeQuant() {
 		}
 	}
 
+	if (has_checkpoints) {
+		mode_checkpoint_request_world = -1;
+		mode_checkpoint_request_ticks = 0;
+	}
+
 	if (network_game_is_host && !has_checkpoints) {
+		const Uint64 now = SDL_GetTicks();
+		if (mode_checkpoint_request_world == CurrentWorld &&
+			mode_checkpoint_request_ticks != 0 &&
+			now - mode_checkpoint_request_ticks < 5000) {
+			return;
+		}
 		const vangers::network::NetworkEntityTypeRegistry registry =
 			BuildLocalNetworkEntityTypes();
 		const std::uint16_t symbol = vangers::network::NetworkEntityTypeSymbol(
@@ -1774,6 +1837,8 @@ void NetworkGameModeQuant() {
 			}
 		}
 		mode_checkpoint_world = CurrentWorld;
+		mode_checkpoint_request_world = CurrentWorld;
+		mode_checkpoint_request_ticks = now;
 		network_log_printf(
 			"GAME_MODE",
 			"result=checkpoints_created mode=%s count=%d origin=%d,%d",
@@ -1958,19 +2023,11 @@ bool NetworkGameModePassCheckpoint(int checkpoint_index) {
 			record.owner != static_cast<std::uint8_t>(GlobalStationID)) {
 			continue;
 		}
-		vangers::network::NetworkEntityUpdateRequest request;
-		request.id = record.id;
-		request.revision = record.revision;
-		request.x = record.x;
-		request.y = record.y;
-		request.radius = record.radius;
-		request.state = record.state;
-		for (vangers::network::NetworkGameConfigField &field : request.state) {
-			if (field.name == "expected") {
-				field.int_value = definition->next;
-			}
-		}
-		if (SendEntityUpdate(request)) {
+		if (SendProgressUpdate(record, definition->next)) {
+			pending_progress_update.active = true;
+			pending_progress_update.id = record.id;
+			pending_progress_update.next = definition->next;
+			pending_progress_update.last_sent_ticks = SDL_GetTicks();
 			network_log_printf(
 				"GAME_MODE",
 				"result=checkpoint_passed mode=%s index=%d next=%d",

@@ -1,0 +1,123 @@
+# Network mod architecture plan
+
+Status: active. This plan turns the network-mod review into tracked work. It
+keeps the existing server contract: the server stores, validates and relays
+shared state but never runs gameplay simulation.
+
+## Goal
+
+C++ owns the framework: transport, entity identity, serialization, replication,
+lifecycle, limits and trust boundaries. Mods own content and gameplay rules:
+mode schema, checkpoints, object types, behaviour, presentation, win conditions
+and authority policy.
+
+`example:snake` is the first content example, not a C++ special case.
+
+## Implementation progress
+
+Implemented in the current change:
+
+- The mod manifest hashes the actual mod directory: sorted relative paths,
+  sizes and bytes, plus the declared metadata.
+- `VANGERS-ENTITIES/2` carries `content_hash` for every scripted entity type;
+  the C++ and Rust aggregate hashes and comparisons include it.
+- `EntityStore` deduplicates `(owner, client_seq)` creates while the entity is
+  alive, and the client no longer reissues checkpoint creation every 30 ticks.
+- Checkpoint progress updates are retried until the relayed `expected` value
+  catches up.
+- Unit coverage covers type content hashes, idempotent creates and the live
+  network mod manifest; the Rust relay suite remains green.
+
+Still open: entity state schema, `GameModeRuntime`, declarative rules, authority
+policy, Lua network API, multi-world stages and the remaining P2 items.
+
+## Current gaps
+
+1. The networked checkpoint race is implemented in `network.cpp`, `hobj.cpp`
+   and `mechos.cpp`; mods only parameterize it.
+2. The mod manifest hashes declared metadata, not the actual files. Two clients
+   can claim the same mod set with different Lua or TOML content.
+3. The entity type handshake carries name/version/flags but not the type content
+   hash, so a changed model or behaviour with the same version is not detected.
+4. Entity state is a bag of named fields; there is no declared state schema and
+   the server cannot validate field meaning.
+5. Entity creation is not idempotent: `client_seq` is on the wire but ignored,
+   so retries can duplicate checkpoints or progress entities.
+6. Checkpoint progress updates are fire-and-forget; a rejected revision can
+   stall the race.
+7. Lua has no network entity API and no entity lifecycle hooks.
+8. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
+   mod modes to one hard-coded legacy path.
+
+## P0 - correctness and trust
+
+- [x] Hash actual mod files in the network mod manifest.
+  - Hash the mod directory recursively: relative path, size and bytes, plus the
+    existing name/entry/API/dependency metadata.
+  - Sort file names, cap work to regular files, keep the existing wire fields.
+  - Acceptance: changing `init.lua`, a content TOML or a Lua module changes the
+    manifest content hash.
+- [x] Carry the entity type content hash in the type handshake.
+  - Add `content_hash` to `NetworkEntityType` and the Rust `EntityType`.
+  - Bump `VANGERS-ENTITIES` to `/2`; include the hash in aggregate hashes.
+  - Acceptance: changing a type model/behaviour with the same version rejects
+    the join with a type registry mismatch.
+- [x] Make entity creation idempotent.
+  - Deduplicate `(owner, client_seq)` on the server while the entity lives.
+  - Keep client checkpoint creation from retrying too aggressively.
+  - Acceptance: a repeated create with the same sequence returns the existing
+    entity and does not create a duplicate.
+- [x] Retry checkpoint progress updates.
+  - Keep the pending progress update; resend while the expected checkpoint has
+    not advanced, then clear it when the relay record catches up.
+  - Acceptance: a rejected or delayed update does not permanently stall the
+    chain.
+- [ ] Declare an entity state schema.
+  - Type records declare field names, types, ranges and required/opaque flags.
+  - The server validates entity state against the sealed type schema.
+  - Acceptance: a missing required field, wrong type or out-of-range value is
+    rejected before it reaches a game.
+- [ ] Add integration coverage for the P0 paths.
+  - C++ unit tests for manifest content hashing and entity type hashes.
+  - Rust tests for idempotent create and type content mismatch.
+  - Two-client headless acceptance for retry/duplicate scenarios.
+
+## P1 - make mods own networked rules
+
+- [ ] Extract a `GameModeRuntime` boundary.
+  - Move checkpoint creation, progress, compass, effects, spawn and finish out of
+    `network.cpp`/`hobj.cpp`/`mechos.cpp` into a mode driver with lifecycle
+    hooks (`world_enter`, `tick`, `entity_event`, `pass`, `finish`).
+  - Keep transport and replication in `network.cpp`.
+- [ ] Add declarative rule blocks.
+  - `kind = "checkpoint_race"` with progress field, transition table, pass
+    radius, win condition and presentation.
+  - C++ ships the driver for this kind; future kinds get their own driver.
+- [ ] Declare authority per mode.
+  - `authority = "host" | "self" | "shared"` and per-role create/update policy.
+  - The server enforces the declared policy without simulating the mode.
+- [ ] Expose the network entity layer to Lua.
+  - Read-only `vangers.net.entities(filter)`.
+  - `entity_created`/`entity_updated`/`entity_removed` hooks.
+  - Queued `vangers.net.create/update/delete` intents with the declared policy.
+- [ ] Split rules from presentation.
+  - Model, scale, label and effects become a presentation descriptor; rules do
+    not mention `Teleport` or `GloryPlaceData`.
+- [ ] Remove the legacy `base = "passembloss"` dependency for mod modes.
+  - Keep it only as an explicit compatibility adapter for legacy content.
+
+## P2 - platform hardening
+
+- [ ] Multi-world and multi-stage modes with explicit transitions.
+- [ ] Per-entity visibility: world, owner or team.
+- [ ] Host migration or deterministic host replacement.
+- [ ] Cleanup of owned entities when a player leaves.
+- [ ] Signed mod packs for adversarial clients.
+- [ ] Deterministic entity event log and replay validation.
+- [ ] Automated two-client GUI or headless acceptance in CI.
+
+## Non-goals
+
+- Running mod Lua or gameplay simulation on the relay server.
+- Server-side interpolation or physics.
+- Replacing the generic entity channel with mode-specific packets.
