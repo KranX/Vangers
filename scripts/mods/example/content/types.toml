@@ -161,52 +161,79 @@ default = 9
 index = 0
 x = 0
 y = 0
-next = 1
 
 [[game_modes.checkpoints]]
 index = 1
 x = 300
 y = 0
-next = 2
 
 [[game_modes.checkpoints]]
 index = 2
 x = 600
 y = 0
-next = 3
 
 [[game_modes.checkpoints]]
 index = 3
 x = 600
 y = 300
-next = 4
 
 [[game_modes.checkpoints]]
 index = 4
 x = 300
 y = 300
-next = 5
 
 [[game_modes.checkpoints]]
 index = 5
 x = 0
 y = 300
-next = 6
 
 [[game_modes.checkpoints]]
 index = 6
 x = 0
 y = 600
-next = 7
 
 [[game_modes.checkpoints]]
 index = 7
 x = 300
 y = 600
-next = 8
 
 [[game_modes.checkpoints]]
 index = 8
 x = 600
 y = 600
-next = -1
+
+[[game_modes.transitions]]
+from = 0
+to = 1
+
+[[game_modes.transitions]]
+from = 1
+to = 2
+
+[[game_modes.transitions]]
+from = 2
+to = 3
+
+[[game_modes.transitions]]
+from = 3
+to = 4
+
+[[game_modes.transitions]]
+from = 4
+to = 5
+
+[[game_modes.transitions]]
+from = 5
+to = 6
+
+[[game_modes.transitions]]
+from = 6
+to = 7
+
+[[game_modes.transitions]]
+from = 7
+to = 8
+
+[[game_modes.transitions]]
+from = 8
+to = -1

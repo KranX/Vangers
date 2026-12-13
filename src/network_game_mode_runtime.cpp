@@ -91,35 +91,10 @@ void CollectCheckpointOrder(
 	std::vector<const vangers::script::GameModeCheckpoint *> *order
 ) {
 	order->clear();
-	if (mode.checkpoints.empty()) {
-		return;
-	}
-	std::vector<bool> visited(mode.checkpoints.size(), false);
-	const vangers::script::GameModeCheckpoint *current = &mode.checkpoints.front();
-	while (current != nullptr && order->size() < mode.checkpoints.size()) {
-		const int index = static_cast<int>(current->index);
-		bool seen = false;
-		for (std::size_t i = 0; i < mode.checkpoints.size(); ++i) {
-			if (mode.checkpoints[i].index == index) {
-				if (visited[i]) {
-					seen = true;
-				} else {
-					visited[i] = true;
-				}
-				break;
-			}
-		}
-		if (seen) {
-			break;
-		}
-		order->push_back(current);
-		current = FindCheckpoint(mode, current->next);
-	}
-	// Keep malformed or disconnected chains visible instead of dropping rows.
-	for (std::size_t i = 0; i < mode.checkpoints.size(); ++i) {
-		if (!visited[i]) {
-			visited[i] = true;
-			order->push_back(&mode.checkpoints[i]);
+	for (int index : vangers::script::GameModeCheckpointOrder(mode)) {
+		const vangers::script::GameModeCheckpoint *checkpoint = FindCheckpoint(mode, index);
+		if (checkpoint != nullptr) {
+			order->push_back(checkpoint);
 		}
 	}
 }
@@ -142,7 +117,9 @@ int CheckpointCountForExpected(
 	int expected
 ) {
 	if (expected < 0) {
-		return static_cast<int>(mode.checkpoints.size());
+		return static_cast<int>(
+			vangers::script::GameModeCheckpointOrder(mode).size()
+		);
 	}
 	std::vector<const vangers::script::GameModeCheckpoint *> order;
 	CollectCheckpointOrder(mode, &order);
@@ -347,7 +324,11 @@ void GameModeRuntime::Tick(
 			AddEntityText(&request.state, mode->role_field, mode->checkpoint_role);
 			AddEntityText(&request.state, "visibility", "world");
 			AddEntityInt(&request.state, "checkpoint_index", checkpoint.index);
-			AddEntityInt(&request.state, "next", checkpoint.next);
+			AddEntityInt(
+				&request.state,
+				"next",
+				vangers::script::GameModeNextCheckpoint(*mode, checkpoint.index)
+			);
 			AddEntityInt(&request.state, "origin_x", origin_x_);
 			AddEntityInt(&request.state, "origin_y", origin_y_);
 			AddEntityInt(&request.state, "z", 128);
@@ -495,7 +476,7 @@ bool GameModeRuntime::PollFinish(
 	finish_reported_ = true;
 	if (event != nullptr) {
 		event->finished = true;
-		event->passed_checkpoints = static_cast<int>(mode->checkpoints.size());
+		event->passed_checkpoints = CheckpointCountForExpected(*mode, -1);
 		event->checkpoint_count = event->passed_checkpoints;
 		event->message = mode->presentation.finish.message;
 		event->action = mode->presentation.finish.action;
@@ -671,6 +652,7 @@ bool GameModeRuntime::PassCheckpoint(
 	if (definition == nullptr) {
 		return false;
 	}
+	const int next = vangers::script::GameModeNextCheckpoint(*mode, checkpoint_index);
 
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
@@ -679,16 +661,16 @@ bool GameModeRuntime::PassCheckpoint(
 			record.owner != static_cast<std::uint8_t>(context.local_station)) {
 			continue;
 		}
-		if (SendProgressUpdate(backend, record, mode->progress_field, definition->next)) {
+		if (SendProgressUpdate(backend, record, mode->progress_field, next)) {
 			pending_progress_ = true;
 			pending_progress_id_ = record.id;
-			pending_progress_next_ = definition->next;
+			pending_progress_next_ = next;
 			pending_progress_sent_ticks_ = backend.Now();
 			backend.Log(
 				"GAME_MODE",
 				"result=checkpoint_passed mode=" + mode->name +
 					" index=" + std::to_string(checkpoint_index) +
-					" next=" + std::to_string(definition->next)
+					" next=" + std::to_string(next)
 			);
 			return true;
 		}
@@ -734,11 +716,10 @@ bool GameModeRuntime::CheckPass(
 			last_pass_expected_ = expected;
 			last_pass_ticks_ = now;
 			if (event != nullptr) {
-				const vangers::script::GameModeCheckpoint *definition =
-					FindCheckpoint(*context.mode, expected);
 				event->passed = true;
 				event->checkpoint_index = expected;
-				event->next_checkpoint = definition != nullptr ? definition->next : -1;
+				event->next_checkpoint =
+					vangers::script::GameModeNextCheckpoint(*context.mode, expected);
 				event->x = record.x;
 				event->y = record.y;
 			}

@@ -339,13 +339,19 @@ default = 9
 index = 0
 x = 0
 y = 0
-next = 1
 
 [[game_modes.checkpoints]]
 index = 1
 x = 300
 y = 0
-next = -1
+
+[[game_modes.transitions]]
+from = 0
+to = 1
+
+[[game_modes.transitions]]
+from = 1
+to = -1
 ```
 
 `[[game_modes]]` declares a networked checkpoint race. `kind` selects the C++
@@ -353,9 +359,17 @@ driver (only `checkpoint_race` is shipped), `checkpoint_role` and
 `progress_role` become the replicated entity `role` values, `progress_field`
 is the state field that stores the expected checkpoint and must be declared in
 the checkpoint type's state schema, and `pass_radius` is the world-space pass
-distance. `win_condition = "chain_complete"` finishes when the last checkpoint
-writes `-1`. The optional `[game_modes.compat] legacy_base` adapter selects the
+distance. `win_condition = "chain_complete"` finishes when the route ends with
+`-1`. The optional `[game_modes.compat] legacy_base` adapter selects the
 legacy engine flow; it no longer implies the rules.
+
+`[[game_modes.transitions]]` replaces the per-checkpoint `next` chain with an
+explicit route. Every declared checkpoint has exactly one `from` edge; `to` is
+another checkpoint or `-1` to finish. A route may end before every checkpoint,
+and checkpoints outside the route from index 0 stay as world objects but never
+become expected. Content without transitions keeps the legacy `next` chain.
+Routes are validated for missing targets, duplicate sources and cycles, and
+participate in `mode_schema_hash`.
 
 `[game_modes.presentation]` owns the player-facing model, label, scale, start
 prompt, pass effect and finish presentation. The pass effect declares the

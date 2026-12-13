@@ -60,6 +60,31 @@ vangers::script::GameModeDefinition SnakeMode() {
 	return mode;
 }
 
+// A transition-table mode that ends after checkpoint 1. Checkpoint 2 is
+// declared but outside the route, so it must stay a world object without
+// becoming expected.
+vangers::script::GameModeDefinition ShortcutMode() {
+	using namespace vangers::script;
+	GameModeDefinition mode;
+	mode.name = "example:shortcut";
+	mode.title = "Shortcut";
+	mode.version = 1;
+	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.spawn_radius = 50;
+	mode.spawn_ring_slots = 4;
+	mode.checkpoints = {
+		GameModeCheckpoint{0, 0, 0},
+		GameModeCheckpoint{1, 100, 0},
+		GameModeCheckpoint{2, 200, 0},
+	};
+	mode.transitions = {
+		GameModeTransition{0, 1},
+		GameModeTransition{1, -1},
+		GameModeTransition{2, -1},
+	};
+	return mode;
+}
+
 class FakeBackend final : public vangers::network::GameModeEntityBackend {
   public:
 	std::uint32_t next_seq = 0;
@@ -364,6 +389,53 @@ int main() {
 	);
 	runtime.Tick(backend, context);
 	Check(backend.update_calls == 3, "no progress retry after the chain caught up");
+
+	// Transition tables can finish before every declared checkpoint. The
+	// off-route checkpoint still exists as a world object but is never expected.
+	const vangers::script::GameModeDefinition shortcut_mode = ShortcutMode();
+	vangers::network::GameModeRuntimeContext shortcut_context = Context(shortcut_mode);
+	GameModeRuntime shortcut_runtime;
+	FakeBackend shortcut_backend;
+	TickTimes(shortcut_runtime, shortcut_backend, shortcut_context, 30);
+	TickTimes(shortcut_runtime, shortcut_backend, shortcut_context, 30);
+	Check(shortcut_backend.records.size() == 4, "shortcut creates all checkpoints and progress");
+	Check(
+		shortcut_runtime.ExpectedCheckpoint(shortcut_backend, shortcut_context) == 0,
+		"shortcut starts at checkpoint 0"
+	);
+	GameModeFinishEvent shortcut_finish;
+	Check(
+		!shortcut_runtime.PollFinish(shortcut_backend, shortcut_context, &shortcut_finish),
+		"shortcut race is not finished before checkpoints"
+	);
+	Check(
+		shortcut_runtime.CheckPass(shortcut_backend, shortcut_context, 400, 500, &event),
+		"shortcut first checkpoint passes"
+	);
+	Check(
+		shortcut_runtime.ExpectedCheckpoint(shortcut_backend, shortcut_context) == 1,
+		"shortcut expected advances to 1"
+	);
+	Check(
+		shortcut_runtime.CheckPass(shortcut_backend, shortcut_context, 500, 500, &event),
+		"shortcut last routed checkpoint passes"
+	);
+	Check(
+		shortcut_runtime.Finished(shortcut_backend, shortcut_context),
+		"shortcut race finishes early"
+	);
+	Check(
+		shortcut_runtime.PollFinish(shortcut_backend, shortcut_context, &shortcut_finish),
+		"shortcut finish poll reports completion"
+	);
+	Check(
+		shortcut_finish.passed_checkpoints == 2 && shortcut_finish.checkpoint_count == 2,
+		"shortcut finish counts only the routed checkpoints"
+	);
+	Check(
+		shortcut_runtime.PassedCheckpointCount(shortcut_backend, shortcut_context) == 2,
+		"shortcut passed count follows the route"
+	);
 
 	// A relay event clears the pending progress immediately instead of waiting
 	// for the retry interval.

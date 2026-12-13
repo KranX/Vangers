@@ -26,23 +26,7 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 }
 
 std::vector<int> CheckpointChain(const vangers::script::GameModeDefinition &mode) {
-	std::vector<int> order;
-	int index = 0;
-	while (index != -1) {
-		order.push_back(index);
-		const auto found = std::find_if(
-			mode.checkpoints.begin(),
-			mode.checkpoints.end(),
-			[index](const vangers::script::GameModeCheckpoint &checkpoint) {
-				return checkpoint.index == index;
-			}
-		);
-		if (found == mode.checkpoints.end()) {
-			break;
-		}
-		index = found->next;
-	}
-	return order;
+	return vangers::script::GameModeCheckpointOrder(mode);
 }
 
 } // namespace
@@ -133,6 +117,11 @@ int main() {
 	Check(snake->presentation.finish.action == "network_end", "snake finish action");
 	Check(snake->spawn_radius == 400, "snake spawn radius");
 	Check(snake->checkpoints.size() == 9, "snake checkpoint count");
+	Check(snake->transitions.size() == 9, "snake transition count");
+	Check(
+		GameModeNextCheckpoint(*snake, 8) == -1,
+		"snake last transition finishes"
+	);
 	Check(snake->fields.size() == 5, "snake field count");
 	Check(snake->schema_hash != 0, "snake schema hash");
 
@@ -228,10 +217,51 @@ int main() {
 
 	GameModeDefinition bad_chain = *snake;
 	bad_chain.name = "example:bad_chain";
-	bad_chain.checkpoints[2].next = 0; // cycle
+	bad_chain.transitions[2].to = 0; // cycle
 	error.clear();
 	Check(!ValidateGameMode(bad_chain, &error), "cycle rejected");
 	Check(!error.empty(), "cycle error", error);
+
+	GameModeDefinition missing_transition = *snake;
+	missing_transition.name = "example:missing_transition";
+	missing_transition.transitions.pop_back();
+	error.clear();
+	Check(
+		!ValidateGameMode(missing_transition, &error),
+		"checkpoint without a transition rejected"
+	);
+
+	GameModeDefinition duplicate_transition = *snake;
+	duplicate_transition.name = "example:duplicate_transition";
+	duplicate_transition.transitions[1].from = 0;
+	error.clear();
+	Check(
+		!ValidateGameMode(duplicate_transition, &error),
+		"duplicate transition source rejected"
+	);
+
+	GameModeDefinition dangling_transition = *snake;
+	dangling_transition.name = "example:dangling_transition";
+	dangling_transition.transitions[0].to = 42;
+	error.clear();
+	Check(
+		!ValidateGameMode(dangling_transition, &error),
+		"transition to a missing checkpoint rejected"
+	);
+
+	GameModeDefinition shortcut = *snake;
+	shortcut.name = "example:shortcut";
+	shortcut.transitions[4].to = -1;
+	error.clear();
+	Check(ValidateGameMode(shortcut, &error), "early finish transition accepted", error);
+	const std::vector<int> shortcut_order = CheckpointChain(shortcut);
+	const std::vector<int> shortcut_expected = {0, 1, 2, 3, 4};
+	Check(shortcut_order == shortcut_expected, "early finish route order");
+	shortcut.schema_hash = ComputeGameModeSchemaHash(shortcut);
+	Check(
+		shortcut.schema_hash != snake->schema_hash,
+		"transition changes are part of the schema hash"
+	);
 
 	GameModeDefinition missing = *snake;
 	missing.name = "example:missing";

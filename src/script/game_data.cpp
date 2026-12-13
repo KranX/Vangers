@@ -1728,11 +1728,43 @@ bool ParseGameModeDefinition(
 			};
 			if (!read_checkpoint_int("index", 0, 255, &checkpoint.index) ||
 				!read_checkpoint_int("x", -1000000, 1000000, &checkpoint.x) ||
-				!read_checkpoint_int("y", -1000000, 1000000, &checkpoint.y) ||
+				!read_checkpoint_int("y", -1000000, 1000000, &checkpoint.y)) {
+				return false;
+			}
+			if (checkpoint_table.find("next") != checkpoint_table.end() &&
 				!read_checkpoint_int("next", -1, 255, &checkpoint.next)) {
 				return false;
 			}
 			mode->checkpoints.push_back(checkpoint);
+		}
+	}
+
+	const auto transitions_entry = fields.find("transitions");
+	if (transitions_entry != fields.end()) {
+		if (!transitions_entry->second.is_array()) {
+			*error = "game mode transitions must be an array";
+			return false;
+		}
+		if (transitions_entry->second.as_array().size() > 256) {
+			*error = "game mode declares too many transitions";
+			return false;
+		}
+		for (const toml::value &transition_value : transitions_entry->second.as_array()) {
+			if (!transition_value.is_table()) {
+				*error = "game mode transition entries must be tables";
+				return false;
+			}
+			const toml::table &transition_table = transition_value.as_table();
+			GameModeTransition transition;
+			std::int64_t from = 0;
+			std::int64_t to = -1;
+			if (!ReadPackInteger(transition_table, "from", 0, 255, &from, error) ||
+				!ReadPackInteger(transition_table, "to", -1, 255, &to, error)) {
+				return false;
+			}
+			transition.from = static_cast<int>(from);
+			transition.to = static_cast<int>(to);
+			mode->transitions.push_back(transition);
 		}
 	}
 

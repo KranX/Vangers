@@ -110,7 +110,11 @@ bool IsValidAuthority(GameModeAuthority authority) {
 		   authority == GameModeAuthority::Shared;
 }
 
-bool ValidateCheckpoints(const std::vector<GameModeCheckpoint> &checkpoints, std::string *error) {
+bool ValidateCheckpoints(
+	const std::vector<GameModeCheckpoint> &checkpoints,
+	const std::vector<GameModeTransition> &transitions,
+	std::string *error
+) {
 	if (checkpoints.size() > kMaxCheckpoints) {
 		if (error != nullptr) {
 			*error = "game mode declares too many checkpoints";
@@ -155,6 +159,71 @@ bool ValidateCheckpoints(const std::vector<GameModeCheckpoint> &checkpoints, std
 			*error = "checkpoint chain must start at index 0";
 		}
 		return false;
+	}
+
+	if (!transitions.empty()) {
+		if (transitions.size() > kMaxCheckpoints) {
+			if (error != nullptr) {
+				*error = "game mode declares too many transitions";
+			}
+			return false;
+		}
+		std::vector<int> next(kMaxCheckpoints, -2);
+		for (const GameModeTransition &transition : transitions) {
+			if (transition.from < 0 ||
+				static_cast<std::size_t>(transition.from) >= kMaxCheckpoints ||
+				indices.count(transition.from) == 0) {
+				if (error != nullptr) {
+					*error = "transition source is not a declared checkpoint";
+				}
+				return false;
+			}
+			if (transition.to < -1 ||
+				transition.to >= static_cast<int>(kMaxCheckpoints)) {
+				if (error != nullptr) {
+					*error = "transition target is out of range";
+				}
+				return false;
+			}
+			if (transition.to != -1 && indices.count(transition.to) == 0) {
+				if (error != nullptr) {
+					*error = "transition target is not a declared checkpoint";
+				}
+				return false;
+			}
+			int &slot = next[static_cast<std::size_t>(transition.from)];
+			if (slot != -2) {
+				if (error != nullptr) {
+					*error = "duplicate transition source";
+				}
+				return false;
+			}
+			slot = transition.to;
+		}
+		for (int index : indices) {
+			if (next[static_cast<std::size_t>(index)] == -2) {
+				if (error != nullptr) {
+					*error = "checkpoint is missing a transition";
+				}
+				return false;
+			}
+		}
+		// Every checkpoint has one outgoing edge; reject cycles in any
+		// component, including routes unreachable from checkpoint 0.
+		for (int start : indices) {
+			std::set<int> seen;
+			int current = start;
+			while (current != -1) {
+				if (!seen.insert(current).second) {
+					if (error != nullptr) {
+						*error = "checkpoint transitions contain a cycle";
+					}
+					return false;
+				}
+				current = next[static_cast<std::size_t>(current)];
+			}
+		}
+		return true;
 	}
 
 	std::set<int> visited;
@@ -493,7 +562,60 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
-	return ValidateCheckpoints(mode.checkpoints, error);
+	return ValidateCheckpoints(mode.checkpoints, mode.transitions, error);
+}
+
+int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index) {
+	if (!mode.transitions.empty()) {
+		for (const GameModeTransition &transition : mode.transitions) {
+			if (transition.from == checkpoint_index) {
+				return transition.to;
+			}
+		}
+		return -1;
+	}
+	for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {
+		if (checkpoint.index == checkpoint_index) {
+			return checkpoint.next;
+		}
+	}
+	return -1;
+}
+
+std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode) {
+	std::vector<int> order;
+	if (mode.checkpoints.empty()) {
+		return order;
+	}
+	std::set<int> visited;
+	int current = 0;
+	while (current != -1) {
+		if (!visited.insert(current).second) {
+			break;
+		}
+		const auto found = std::find_if(
+			mode.checkpoints.begin(),
+			mode.checkpoints.end(),
+			[current](const GameModeCheckpoint &checkpoint) {
+				return checkpoint.index == current;
+			}
+		);
+		if (found == mode.checkpoints.end()) {
+			break;
+		}
+		order.push_back(current);
+		current = GameModeNextCheckpoint(mode, current);
+	}
+	if (mode.transitions.empty()) {
+		// Keep malformed or disconnected legacy chains visible instead of
+		// silently dropping their rows.
+		for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {
+			if (visited.count(checkpoint.index) == 0) {
+				order.push_back(checkpoint.index);
+			}
+		}
+	}
+	return order;
 }
 
 std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
@@ -571,6 +693,11 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.x)));
 		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.y)));
 		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.next)));
+	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.transitions.size()));
+	for (const GameModeTransition &transition : mode.transitions) {
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.from)));
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.to)));
 	}
 	return hash == 0 ? 1 : hash;
 }

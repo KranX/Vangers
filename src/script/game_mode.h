@@ -39,6 +39,15 @@ struct GameModeCheckpoint {
 	int next = -1;
 };
 
+// Explicit route edge. A non-empty transition table replaces the per-checkpoint
+// `next` chain. Every checkpoint declares exactly one outgoing edge; `to = -1`
+// ends the race. Checkpoints outside the route from 0 stay as world objects but
+// never become expected, which lets a mode declare optional checkpoints.
+struct GameModeTransition {
+	int from = 0;
+	int to = -1;
+};
+
 // Who may create, update or delete a replicated entity of a declared role.
 // The relay enforces this policy; it never interprets the mode itself.
 // - Self: the entity owner is authoritative (create is always allowed and the
@@ -138,11 +147,18 @@ struct GameModeDefinition {
 	int spawn_ring_slots = 8;
 	std::vector<GameModeField> fields;
 	std::vector<GameModeCheckpoint> checkpoints;
+	std::vector<GameModeTransition> transitions;
 	std::uint64_t schema_hash = 0;
 };
 
 bool ValidateGameMode(const GameModeDefinition &mode, std::string *error = nullptr);
 std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode);
+
+// Resolves the declared route from checkpoint 0. A non-empty transition table
+// takes precedence over `next`; unreachable checkpoints are omitted.
+std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode);
+// Successor of one checkpoint, or -1 to finish. Unknown indices also return -1.
+int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index);
 
 struct GameModeSpawnPoint {
 	int x = 0;

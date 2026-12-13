@@ -72,14 +72,18 @@ Implemented in the current change:
 - The entity store keeps a deterministic mutation log: canonical create,
   update and delete events with a sequence and rolling hash. Replay rebuilds
   the live set and id generations; a divergent event stream changes the hash.
+- Modes may declare an explicit `[[game_modes.transitions]]` table instead of
+  the per-checkpoint `next` chain. Every checkpoint has one outgoing edge,
+  `to = -1` ends the race, and checkpoints outside the route from 0 remain
+  world objects but never become expected. The route order, pass successor and
+  finish count all come from the transition table.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
-  authority parsing/enforcement, the Lua entity API and a cross-language
-  aggregate hash fixture; the Rust relay suite remains green.
+  authority parsing/enforcement, the Lua entity API, transition routes and a
+  cross-language aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: broader rule kinds/transition tables, the remaining legacy
-`GloryPlaceData` passage presentation, multi-world stages and the remaining P2
-items.
+Still open: broader rule kinds, the remaining legacy `GloryPlaceData` passage
+presentation, multi-world stages and the remaining P2 items.
 
 ## Current gaps
 
@@ -144,13 +148,15 @@ items.
   - [x] Add an explicit relay entity event hook instead of polling snapshots
     for progress updates. `GameModeRuntime::OnEntityChanged` consumes applied
     records and clears the pending progress retry immediately.
-- [~] Add declarative rule blocks.
+- [x] Add declarative rule blocks.
   - [x] `kind = "checkpoint_race"` with `checkpoint_role`, `progress_role`,
     `progress_field`, `pass_radius` and `win_condition = "chain_complete"`;
     parsed, validated, hashed and consumed by the runtime.
-  - [ ] Add a transition-table beyond the per-checkpoint `next` chain. The
-    presentation descriptor now covers pass effects and the finish message and
-    action.
+  - [x] Add a transition table beyond the per-checkpoint `next` chain. A
+    `[[game_modes.transitions]]` entry declares `from`/`to`; every checkpoint
+    has one outgoing edge, `to = -1` finishes the race, and off-route
+    checkpoints stay world objects. The presentation descriptor covers pass
+    effects and the finish message and action.
 - [x] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
