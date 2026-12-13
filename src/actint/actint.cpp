@@ -8371,9 +8371,11 @@ void actIntDispatcher::cancel_matrix(void) {
 		while (p) {
 			if (p->uvsDataPtr) {
 				u = (uvsActInt *)p->uvsDataPtr;
-				// A cycle can finish a tabutask while the purchase preview is open.
-				if (p->ID == ACI_TABUTASK && u->type != p->ID)
-					get_iitem(u->type)->clone(p);
+				// Goods can spoil and tasks can end while the preview is open.
+				if (p->ID != u->type) {
+					if (invItem *item = get_iitem(u->type))
+						item->clone(p);
+				}
 				u->pos_x = p->MatrixX;
 				u->pos_y = p->MatrixY;
 			}
