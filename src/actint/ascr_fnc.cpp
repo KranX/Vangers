@@ -5288,11 +5288,20 @@ int acsQuant(void) {
 		acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
 		aScrDisp->flags ^= aMS_RIGHT_PRESS;
 	}
+
+	// The HUD is composited over the world, so draw the pause menu on top of it.
+	const bool drawOverHud = !(aScrDisp->flags & (AS_ISCREEN | AS_FULLSCR));
+	if (drawOverHud)
+		XGR_Obj.set_2d_render_buffer();
+
 	if (NetworkON) {
 		acsScrD->flags |= ACS_FORCED_REDRAW;
 		ret = acsScrD->Quant(actIntLog);
 	} else
 		ret = acsScrD->Quant();
+
+	if (drawOverHud)
+		XGR_Obj.set_default_render_buffer();
 
 	if (firstQuant) {
 		acsPrepareSlotNameInput(acsCurrentSlotID, acsCurrentSlotNum);
