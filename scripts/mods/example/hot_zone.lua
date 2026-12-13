@@ -10,6 +10,12 @@ local RESULT_TYPE = "example:hot_zone_result"
 local last_now = nil
 local last_sync = 0
 local last_ensure = 0
+local last_score_ensure = 0
+local last_message_second = -1
+local last_message_inside = false
+local last_message_at = 0
+local host_attempts = 0
+local score_attempts = 0
 local finish_seen = false
 
 local function config_int(name, fallback)
@@ -89,17 +95,22 @@ local function create_result(ctx)
 	end
 end
 
-local function ensure_host_entities(ctx)
+local function ensure_host_entities(ctx, force)
+	if not force and host_attempts >= 3 then
+		return
+	end
 	local now = ctx.now_ms or 0
 	if last_ensure ~= 0 and now - last_ensure < 1500 then
 		return
 	end
 	last_ensure = now
-	if not find_first({ type = ZONE_TYPE, role = "zone", limit = 1 }) then
+	if not find_first({ type = ZONE_TYPE, limit = 1 }) then
 		create_zone(ctx)
+		host_attempts = host_attempts + 1
 	end
-	if not find_first({ type = RESULT_TYPE, role = "result", limit = 1 }) then
+	if not find_first({ type = RESULT_TYPE, limit = 1 }) then
 		create_result(ctx)
+		host_attempts = host_attempts + 1
 	end
 end
 
@@ -124,10 +135,34 @@ end
 local function own_score(ctx)
 	return find_first({
 		type = SCORE_TYPE,
-		role = "score",
 		state = { station = ctx.station },
 		limit = 1,
 	})
+end
+
+local function show_status(hold, target, inside, now)
+	local elapsed = math.floor(hold / 1000)
+	local total = math.floor((target + 999) / 1000)
+	local changed = elapsed ~= last_message_second or inside ~= last_message_inside
+	if not changed and now - last_message_at < 2000 then
+		return
+	end
+	last_message_second = elapsed
+	last_message_inside = inside
+	last_message_at = now
+	if hold <= 0 and not inside then
+		vangers.mode.message("Hot zone: reach the marker and hold for " .. tostring(total) .. " s")
+	elseif inside then
+		vangers.mode.message("Hot zone: " .. tostring(elapsed) .. " / " .. tostring(total) .. " s")
+	else
+		vangers.mode.message(
+			"Hot zone: "
+				.. tostring(elapsed)
+				.. " / "
+				.. tostring(total)
+				.. " s - return to the marker"
+		)
+	end
 end
 
 local handlers = {}
@@ -136,15 +171,27 @@ function handlers.on_start(ctx)
 	last_now = ctx.now_ms
 	last_sync = 0
 	last_ensure = 0
+	last_score_ensure = ctx.now_ms or 0
+	last_message_second = -1
+	last_message_inside = false
+	last_message_at = 0
+	host_attempts = 0
+	score_attempts = 0
 	finish_seen = false
 	if not own_score(ctx) then
 		create_score(ctx)
 	end
+	vangers.mode.message(
+		"Hot zone: hold the marker for "
+			.. tostring(math.floor((config_int("target_ms", 30000) + 999) / 1000))
+			.. " s"
+	)
 end
 
 function handlers.on_host_start(ctx)
 	last_ensure = 0
-	ensure_host_entities(ctx)
+	host_attempts = 0
+	ensure_host_entities(ctx, true)
 end
 
 function handlers.on_tick(ctx)
@@ -156,16 +203,13 @@ function handlers.on_tick(ctx)
 	last_now = now
 
 	if ctx.host then
-		ensure_host_entities(ctx)
+		ensure_host_entities(ctx, false)
 	end
 
-	local zone = find_first({ type = ZONE_TYPE, role = "zone", limit = 1 })
-	if not zone then
-		return
-	end
-	vangers.mode.set_compass(zone.x, zone.y, zone.world)
+	local zone_x, zone_y = zone_position(ctx)
+	vangers.mode.set_compass(zone_x, zone_y, ctx.world)
 
-	local result = find_first({ type = RESULT_TYPE, role = "result", limit = 1 })
+	local result = find_first({ type = RESULT_TYPE, limit = 1 })
 	if result and state_of(result, "finished") == 1 then
 		if not finish_seen then
 			finish_seen = true
@@ -176,21 +220,28 @@ function handlers.on_tick(ctx)
 
 	local score = own_score(ctx)
 	if not score then
-		create_score(ctx)
+		if score_attempts < 3 and now - last_score_ensure >= 1500 then
+			last_score_ensure = now
+			score_attempts = score_attempts + 1
+			create_score(ctx)
+		end
+		show_status(0, config_int("target_ms", 30000), false, now)
 		return
 	end
 
 	local inside = false
 	local player = vangers.game.player()
-	if player and ctx.world == zone.world and player.world == ctx.world_name then
-		local dx = player.x - zone.x
-		local dy = player.y - zone.y
-		local radius = zone.radius or 0
+	if player and player.world == ctx.world_name then
+		local dx = player.x - zone_x
+		local dy = player.y - zone_y
+		local radius = config_int("zone_radius", 200)
 		inside = dx * dx + dy * dy <= radius * radius
 	end
 
 	local hold = state_of(score, "hold_ms") or 0
 	local target = state_of(score, "target_ms") or config_int("target_ms", 30000)
+	show_status(hold, target, inside, now)
+
 	if inside and delta > 0 and hold < target then
 		hold = math.min(target, hold + delta)
 		if now - last_sync >= 500 or hold >= target then

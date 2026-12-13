@@ -9817,41 +9817,41 @@ void CreatePhantomTarget(void) {
 				target_found = 1;
 			};
 		};
+	};
 
-		if (!target_found)
-			return;
+	if (!target_found)
+		return;
 
-		n = CompasObj.TargetData;
-		while (n) {
-			if (n->ID == CMP_OBJECT_VECTOR) {
-				(n->Data).vT.x = target.x;
-				(n->Data).vT.y = target.y;
-				(n->Data).vT.z = target.z;
-				break;
-			};
-			n = n->Next;
+	n = CompasObj.TargetData;
+	while (n) {
+		if (n->ID == CMP_OBJECT_VECTOR) {
+			(n->Data).vT.x = target.x;
+			(n->Data).vT.y = target.y;
+			(n->Data).vT.z = target.z;
+			break;
 		};
+		n = n->Next;
+	};
 
-		if (!n) {
-			if (lang() == RUSSIAN) {
-				CompasObj.AddTarget(
-					CMP_OBJECT_VECTOR,
-					UnitOrderType(target.x, target.y, target.z),
-					NULL,
-					rCheckPointCompasTarget
-				);
-				SelectCompasTarget(rCheckPointCompasTarget);
-			} else {
-				CompasObj.AddTarget(
-					CMP_OBJECT_VECTOR,
-					UnitOrderType(target.x, target.y, target.z),
-					NULL,
-					CheckPointCompasTarget
-				);
-				SelectCompasTarget(CheckPointCompasTarget);
-			};
-			aciRefreshTargetsMenu();
+	if (!n) {
+		if (lang() == RUSSIAN) {
+			CompasObj.AddTarget(
+				CMP_OBJECT_VECTOR,
+				UnitOrderType(target.x, target.y, target.z),
+				NULL,
+				rCheckPointCompasTarget
+			);
+			SelectCompasTarget(rCheckPointCompasTarget);
+		} else {
+			CompasObj.AddTarget(
+				CMP_OBJECT_VECTOR,
+				UnitOrderType(target.x, target.y, target.z),
+				NULL,
+				CheckPointCompasTarget
+			);
+			SelectCompasTarget(CheckPointCompasTarget);
 		};
+		aciRefreshTargetsMenu();
 	};
 };
 

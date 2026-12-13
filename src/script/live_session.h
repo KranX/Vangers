@@ -249,6 +249,7 @@ class LiveModeSink {
 	virtual void Finish(const std::string &reason) = 0;
 	virtual void SetCompass(int x, int y, int world) = 0;
 	virtual void SetSpawn(int x, int y) = 0;
+	virtual void Message(const std::string &text) = 0;
 };
 
 // Bridge from a running game's uvsVanger list into the scripting layer. It
@@ -540,6 +541,7 @@ class LiveScriptSession {
 	static int LuaModeFinish(lua_State *L);
 	static int LuaModeSetCompass(lua_State *L);
 	static int LuaModeSetSpawn(lua_State *L);
+	static int LuaModeMessage(lua_State *L);
 	static int LuaModeDispatch(lua_State *L);
 	bool ApplyCommands(std::string *error = nullptr);
 	bool DrainIntents(std::string *error = nullptr);

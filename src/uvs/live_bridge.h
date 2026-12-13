@@ -101,6 +101,10 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession();
 // world names with replicated entity world indices.
 const char *uvsLiveCurrentWorldName();
 
+// Shows a transient legacy world message. Scripted modes use it for compact
+// HUD status lines such as hold timers; the text is not replicated.
+void uvsLiveShowWorldMessage(const char *text);
+
 // True when the live session is running, scripting is in On mode and the
 // layout UI renderer is enabled. The menu falls back to legacy otherwise.
 bool uvsLiveUiRendererEnabled();

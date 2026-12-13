@@ -1313,6 +1313,12 @@ const char *uvsLiveCurrentWorldName() {
 	return world != nullptr && world->name != nullptr ? world->name : "";
 }
 
+void uvsLiveShowWorldMessage(const char *text) {
+	if (text != nullptr && *text != '\0') {
+		aiPromptWorldMessage(text);
+	}
+}
+
 bool uvsLiveApplyItemDefinitions() {
 	if (session == nullptr || !session->IsInitialized()) {
 		return false;

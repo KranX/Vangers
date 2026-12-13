@@ -4538,6 +4538,31 @@ int LiveScriptSession::LuaModeSetSpawn(lua_State *L) {
 	return 1;
 }
 
+int LiveScriptSession::LuaModeMessage(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.mode is unavailable");
+	}
+	if (!session->game_mode_context_.active ||
+		session->game_mode_context_.kind != "scripted") {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "no active scripted game mode");
+		return 2;
+	}
+	const char *text = luaL_checkstring(L, 1);
+	const std::string message = text != nullptr ? text : "";
+	if (message.empty() || message.size() > 256) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "mode message must be 1..256 bytes");
+		return 2;
+	}
+	if (session->mode_sink_ != nullptr) {
+		session->mode_sink_->Message(message);
+	}
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 int LiveScriptSession::LuaModeDispatch(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
@@ -4924,6 +4949,9 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeSetSpawn, 1);
 	lua_setfield(L, -2, "set_spawn");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeMessage, 1);
+	lua_setfield(L, -2, "message");
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeDispatch, 1);
 	lua_setfield(L, -2, "__dispatch");

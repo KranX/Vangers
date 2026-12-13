@@ -1554,6 +1554,10 @@ class LiveGameModeBridge final: public vangers::script::LiveModeSink {
 		spawn_y = y;
 	}
 
+	void Message(const std::string &text) override {
+		uvsLiveShowWorldMessage(text.c_str());
+	}
+
 	void Reset() {
 		*this = LiveGameModeBridge{};
 	}

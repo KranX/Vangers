@@ -373,6 +373,7 @@ Rules mutate durable state only through replicated entities:
   `on_finish`;
 - `vangers.mode.set_compass(x, y, world)` feeds the legacy compass;
 - `vangers.mode.set_spawn(x, y)` feeds the spawn override;
+- `vangers.mode.message(text)` shows a transient legacy world/HUD message;
 - `vangers.mode.config(name)` reads one typed mode field (`nil` if absent);
 - `vangers.mode.context()` returns the current context table.
 

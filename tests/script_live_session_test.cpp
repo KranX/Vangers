@@ -133,6 +133,10 @@ class RecordingModeSink: public vangers::script::LiveModeSink {
 		spawn_calls.push_back({x, y});
 	}
 
+	void Message(const std::string &text) override {
+		messages.push_back(text);
+	}
+
 	struct CompassCall {
 		int x = 0;
 		int y = 0;
@@ -146,6 +150,7 @@ class RecordingModeSink: public vangers::script::LiveModeSink {
 	std::vector<std::string> finishes;
 	std::vector<CompassCall> compass_calls;
 	std::vector<SpawnCall> spawn_calls;
+	std::vector<std::string> messages;
 };
 
 class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
@@ -1863,6 +1868,7 @@ vangers.mode.register("test:scripted", {
 		mode_context_host = current.host and 1 or 0
 		mode_context_finished = current.finished and 1 or 0
 		vangers.mode.set_compass(123, 456, ctx.world)
+		vangers.mode.message("hold 12 / 30")
 		vangers.mode.finish("score_target")
 	end,
 	on_finish = function(ctx)
@@ -1913,6 +1919,10 @@ vangers.mode.register("test:scripted", {
 		!mode_sink.compass_calls.empty() && mode_sink.compass_calls[0].x == 123 &&
 			mode_sink.compass_calls[0].y == 456 && mode_sink.compass_calls[0].world == 3,
 		"scripted mode compass values"
+	);
+	Check(
+		mode_sink.messages.size() == 1 && mode_sink.messages[0] == "hold 12 / 30",
+		"scripted mode message intent"
 	);
 	Check(
 		mode_sink.finishes.size() == 1 && mode_sink.finishes[0] == "score_target",
@@ -2014,10 +2024,10 @@ vangers.mode.register("test:scripted", {
 		"hot zone finishes at target"
 	);
 	Check(
-		scripted_sink.compass_calls.size() == 1 &&
-			scripted_sink.compass_calls[0].x == 0 &&
-			scripted_sink.compass_calls[0].y == 15384 &&
-			scripted_sink.compass_calls[0].world == 0,
+		!scripted_sink.compass_calls.empty() &&
+			scripted_sink.compass_calls.back().x == 0 &&
+			scripted_sink.compass_calls.back().y == 15384 &&
+			scripted_sink.compass_calls.back().world == 0,
 		"hot zone compass follows the zone"
 	);
 	bool result_finished = false;
@@ -2029,6 +2039,11 @@ vangers.mode.register("test:scripted", {
 		}
 	}
 	Check(result_finished, "hot zone replicates the result");
+	Check(
+		!scripted_sink.messages.empty() &&
+			scripted_sink.messages.back().find("Hot zone:") == 0,
+		"hot zone shows its HUD status"
+	);
 	scripted_session.Shutdown();
 
 	return failures == 0 ? 0 : 1;
