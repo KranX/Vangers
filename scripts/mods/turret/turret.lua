@@ -31,8 +31,11 @@ local TURRET_MODEL = "BtrEng"
 local FIREBALL_MODEL = "Elec"
 local TURRET_SCALE = 220
 local FIREBALL_SCALE = 140
-local TURRET_Z = 128
-local FIREBALL_Z = 128
+-- z is the height above the lower terrain level. Keep the turret grounded and
+-- spread the volley across the mech body instead of firing above it.
+local TURRET_Z = 0
+local FIREBALL_Z_MIN = 8
+local FIREBALL_Z_MAX = 56
 
 local station = -1
 local world = -1
@@ -171,6 +174,13 @@ local function fire_volley(turret, now)
 		local radians = angle * (2 * math.pi / 4096)
 		local x = math.floor(wrap(origin_x + math.cos(radians) * 48, width))
 		local y = math.floor(wrap(origin_y + math.sin(radians) * 48, height))
+		local z = FIREBALL_Z_MIN
+		if FIREBALL_COUNT > 1 then
+			z = math.floor(
+				FIREBALL_Z_MIN
+					+ index * (FIREBALL_Z_MAX - FIREBALL_Z_MIN) / (FIREBALL_COUNT - 1)
+			)
+		end
 		local ok, err = vangers.net.create({
 			type = FIREBALL_TYPE,
 			world = turret.world,
@@ -184,7 +194,7 @@ local function fire_volley(turret, now)
 				-- A single space suppresses the generic id label without
 				-- drawing visible text over the projectile.
 				label = " ",
-				z = FIREBALL_Z,
+				z = z,
 				scale_percent = FIREBALL_SCALE,
 				angle = angle,
 				speed = FIREBALL_SPEED,

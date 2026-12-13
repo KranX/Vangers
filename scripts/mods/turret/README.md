@@ -4,7 +4,9 @@ Press `Y` while flying to deploy a turret in front of the local mech. The turret
 fires eight replicated fireballs in a radial pattern every two seconds. Each
 fireball carries a small chip-damage value; the client whose player is hit
 applies the damage locally and the normal shell update replicates the resulting
-armor/energy change.
+armor/energy change. The turret sits on the ground and the eight fireballs are
+spread vertically from low to mech-body height, so the volley crosses the mech
+instead of flying above it.
 
 The mod is intentionally a side mod, not a game mode:
 
@@ -24,6 +26,8 @@ two minutes. The defaults live at the top of `turret.lua`:
 | fireballs per volley | `8` |
 | fireball speed | `220` units/s |
 | fireball lifetime | `1800 ms` |
+| turret height | `0` (ground level) |
+| fireball heights | `8..56` above the lower terrain |
 | hit radius | `64` units |
 | chip damage | `9000` raw armor units |
 | turret lifetime | `120 s` |

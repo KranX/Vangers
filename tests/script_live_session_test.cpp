@@ -2206,6 +2206,35 @@ vangers.mode.register("test:scripted", {
 		}
 	}
 	Check(fireball_creates == 8, "turret fires eight fireballs");
+	auto create_field = [](const vangers::script::LiveNetworkCreateRequest &create,
+						   const char *name) -> const vangers::script::LiveNetworkField * {
+		for (const vangers::script::LiveNetworkField &field : create.state) {
+			if (field.name == name) {
+				return &field;
+			}
+		}
+		return nullptr;
+	};
+	if (turret_network.creates.size() == 9) {
+		const vangers::script::LiveNetworkField *turret_z =
+			create_field(turret_network.creates[0], "z");
+		Check(turret_z != nullptr && turret_z->int_value == 0, "turret sits on the ground");
+		bool low_fireball = false;
+		bool high_fireball = false;
+		for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
+			if (create.type != "turret:fireball") {
+				continue;
+			}
+			const vangers::script::LiveNetworkField *z = create_field(create, "z");
+			if (z != nullptr && z->int_value <= 8) {
+				low_fireball = true;
+			}
+			if (z != nullptr && z->int_value >= 56) {
+				high_fireball = true;
+			}
+		}
+		Check(low_fireball && high_fireball, "fireball volley spans the mech height");
+	}
 	Check(
 		NumberIs(
 			turret_session.Engine(),
