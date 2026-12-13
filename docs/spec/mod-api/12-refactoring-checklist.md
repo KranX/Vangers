@@ -36,7 +36,8 @@
 | Глобальный план (rev 4) | Спецификация (rev 6) |
 | --- | --- |
 | `contract` | `mod_schema` |
-| `type` (сетевая запись) | `object` |
+| `type` (схема) | `object_type` |
+| `Object` (schema handle) | `ObjectType` |
 | `state` | `properties` |
 | `permission` | `access` |
 | `config` | `settings` |
@@ -70,9 +71,10 @@
 - Сервер не читает Lua и TOML ни на одном этапе.
 - `mod_schema` — данные, `mod:start` — поведение. Это разделение не
   размывается.
-- Новый код использует `object`, `properties`, `visible_to`, `access`,
-  `settings`, `slot`, `view`, `lua`. Старые термины живут только в
-  алиасах и migration-документации.
+- Новый код использует `object_type` для типа, `object` для экземпляра,
+  `properties`, `visible_to`, `access`, `settings`, `slot`, `view`,
+  `lua`. Старые термины живут только в алиасах и
+  migration-документации.
 
 ## 12.3. Этапы и gate
 
@@ -149,8 +151,8 @@
 ### P0-B. Схема
 
 - [~] **P0-05. C++ модель `mod_schema`.**
-  - Новые типы: `ObjectSchema`, `PropertySchema`,
-    `MultiplayerModeSchema`, `ObjectSlot`, `AccessRule`,
+  - Новые типы: `ObjectTypeSchema`, `PropertySchema`,
+    `MultiplayerModeSchema`, `ObjectTypeSlot`, `AccessRule`,
     `SettingSchema`, `CompiledModSchema`.
   - `TypeRecord` и `GameModeDefinition` остаются внутренним
     представлением; компилятор заполняет их.
@@ -158,25 +160,26 @@
     `src/script/type_registry.{h,cpp}`,
     `src/script/game_mode.{h,cpp}`.
   - **Сделано:** модель, `ObjectVisibility` / `ModAccess`,
-    нормализация, валидация имён/диапазонов/слотов/access/settings,
-    тесты.
+    `ObjectTypeSchema` отделён от runtime `Object`, нормализация,
+    валидация имён/диапазонов/слотов/access/settings, тесты.
   - **Осталось:** компилятор в `TypeRegistry` / `GameModeRegistry`
     (P0-09).
   - **Готово:** модель выражает все примеры из `examples/`; в core нет
     Lua-типов.
 
-- [~] **P0-06. `mod_schema` userdata и `add_object` /
+- [~] **P0-06. `mod_schema` userdata и `add_object_type` /
   `add_multiplayer_mode`.**
-  - Lua API: `mod_schema:add_object(name, spec)` возвращает handle
-    объекта, `mod_schema:add_multiplayer_mode(name, spec)` — handle
+  - Lua API: `mod_schema:add_object_type(name, spec)` возвращает handle
+    типа объекта, `mod_schema:add_multiplayer_mode(name, spec)` — handle
     режима.
   - `version` — необязательный, default `1`; `visible_to` обязателен;
     `team` только при `visible_to = "team"`; `properties` — таблица;
-    `objects` — слоты; `access`; `settings`.
+    `object_types` — слоты; `access`; `settings`.
   - **Файлы:** новый `src/script/mod_schema_lua.{h,cpp}`,
     `src/script/script_engine.cpp`.
-  - **Сделано:** userdata, object/mode handles, `add_object` /
-    `add_multiplayer_mode`, properties/access/settings, тесты.
+  - **Сделано:** userdata, object type/mode handles,
+    `add_object_type` / `add_multiplayer_mode`,
+    properties/access/settings, тесты.
   - **Осталось:** гарантированные `path:line` в диагностике; прогон
     примеров `turret` и `control-point` через sandbox.
   - **Готово:** turret и control-point примеры строят схему; ошибки
@@ -226,8 +229,8 @@
 
 ### P0-C. Поведение
 
-- [ ] **P0-11. `mod:start` и `register_object`.**
-  - `mod:register_object(name)` возвращает `Object`; сеттеры
+- [ ] **P0-11. `mod:start` и `register_object_type`.**
+  - `mod:register_object_type(name)` возвращает `ObjectType`; сеттеры
     `set_model`, `set_height`, `set_scale`, `set_label`; callbacks
     `on_create`, `on_tick`, `on_damage`, `on_destroy`.
   - Регистрация только в `mod:start`; unknown/duplicate/outside —
@@ -346,7 +349,7 @@
 
 - [ ] **P0-23. Determinism-тесты.**
   - Два dump/hash идентичны; `math.random` в схеме не компилируется;
-    порядок `add_object` не влияет на hash.
+    порядок `add_object_type` не влияет на hash.
   - **Готово:** тесты в CI.
 
 - [ ] **P0-24. Примеры и as-built docs.**
@@ -404,7 +407,7 @@
 
 - [ ] **P1-07. Встроенные моды на schema 2.**
   - `scripts/mods/turret` и `scripts/mods/example`: `mod:init` /
-    `mod:start`, `requires`, `add_object`, `add_multiplayer_mode`.
+    `mod:start`, `requires`, `add_object_type`, `add_multiplayer_mode`.
   - `hot_zone` → `control_point`.
   - **Файлы:** `scripts/mods/**`, `tests/script_fixtures/**`.
   - **Готово:** игра запускается; `types.toml` / `modes.toml` не нужны.
@@ -592,7 +595,7 @@ repo может отличаться.
 
 - [ ] **S-12. Server acceptance.**
   - Rust-тесты `mod_manifest`, `game_config`, `mod_entity`,
-    `snake_acceptance`; добавить object/access/visibility/hash/host
+    `snake_acceptance`; добавить object type/access/visibility/hash/host
     migration.
   - Два клиента, одинаковый пакет, join/reject/reconnect.
   - **Готово:** CI server repo; interop с P2-09.
@@ -618,8 +621,9 @@ repo может отличаться.
   - **Готово:** loader не содержит TOML-схему; старые тесты удалены.
 
 - [ ] **P3-03. Переименовать C++ термины.**
-  - `entity` → `object`, `state` → `properties`, `permission` →
-    `access`, `config` → `settings`, `role` → `slot`,
+  - `entity` → `object` (экземпляр), `type` → `object_type` (схема),
+    `Object` (schema handle) → `ObjectType`, `state` → `properties`,
+    `permission` → `access`, `config` → `settings`, `role` → `slot`,
     `presentation` → `view`, `scripted` → `lua` (где это публичное имя).
   - **Файлы:** `src/network_entity*` → `src/network_object*`,
     `src/script/*`.

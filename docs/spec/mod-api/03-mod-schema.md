@@ -2,17 +2,17 @@
 
 ## 3.1. Что такое `mod_schema`
 
-`mod_schema` — это **схема мода**: какие сетевые объекты и
+`mod_schema` — это **схема мода**: какие типы сетевых объектов и
 multiplayer-режимы он добавляет.
 
 Схема отвечает только на вопросы, которые можно проверить без игры:
 
-- какие сетевые объекты существуют;
-- кто их видит;
+- какие типы сетевых объектов существуют;
+- кто видит объекты этого типа;
 - какие у них свойства;
 - какие есть multiplayer-режимы;
-- какие объекты входят в режим;
-- кто может создавать, менять и удалять эти объекты;
+- какие типы объектов входят в режим;
+- кто может создавать, менять и удалять объекты этих типов;
 - какие настройки есть у режима.
 
 Схема **не содержит**:
@@ -25,9 +25,11 @@ multiplayer-режимы он добавляет.
 Схема — это данные, поэтому она задаётся таблицами. Поведение — это
 код, поэтому оно задаётся функциями в `mod:start`.
 
-## 3.2. Сетевой объект
+## 3.2. Тип сетевого объекта и экземпляр
 
-**Сетевой объект** — это запись, которую видят другие игроки:
+**Тип сетевого объекта** — это схема, которую объявляет `mod:init`:
+`visible_to`, `properties`, версия. **Сетевой объект** — это экземпляр
+этого типа, запись, которую видят другие игроки:
 
 ```text
 NetworkObject
@@ -45,14 +47,18 @@ NetworkObject
 └─ view             модель, высота, масштаб, подпись
 ```
 
+`object_type` — имя типа; `object_id` — идентификатор экземпляра.
+`add_object_type` объявляет тип, `ctx.net.objects.create(object_type, ...)`
+создаёт экземпляр.
+
 Это **не** игрок, не мир и не машина. Игрок — это `station`/`actor`,
 мир — это `world_id`, машина — это игровой актор. Сетевой объект — это
 запись, которой обмениваются клиенты через relay.
 
-## 3.3. `mod_schema:add_object(name, spec)`
+## 3.3. `mod_schema:add_object_type(name, spec)`
 
 ```lua
-local checkpoint = mod_schema:add_object("example:snake_checkpoint", {
+local checkpoint_type = mod_schema:add_object_type("example:snake_checkpoint", {
 	visible_to = "everyone",
 	properties = {
 		index = { type = "int", min = 0, max = 63, required = true },
@@ -62,21 +68,24 @@ local checkpoint = mod_schema:add_object("example:snake_checkpoint", {
 
 | Поле `spec` | Тип | Обязательно | Значение |
 | --- | --- | --- | --- |
-| `version` | integer | нет | версия схемы объекта; default `1` |
+| `version` | integer | нет | версия схемы типа объекта; default `1` |
 | `visible_to` | string | да | `same_world`, `owner`, `team`, `everyone` |
 | `team` | integer | нет | `0..31`; только при `visible_to = "team"` |
-| `properties` | table | нет | свойства объекта |
+| `properties` | table | нет | свойства типа объекта |
 
 Правила:
 
-- `name` — canonical name вида `mod:object`;
+- `name` — canonical name вида `mod:segment`, например
+  `example:snake_checkpoint`;
 - namespace должен совпадать с именем мода;
 - имя уникально в пределах `mod_schema`;
-- `version` — версия **схемы объекта**, не версия мода; в простом
+- `version` — версия **схемы типа объекта**, не версия мода; в простом
   случае её можно не писать;
-- `visible_to` обязателен: автор должен явно решить, кто видит объект;
+- `visible_to` обязателен: автор должен явно решить, кто видит объекты
+  этого типа;
 - `team` допустим только при `visible_to = "team"`;
-- `properties` может быть пустым, если объекту не нужны данные;
+- `properties` может быть пустым, если объектам этого типа не нужны
+  данные;
 - `view` в схеме не задаётся.
 
 ### `visible_to`
@@ -92,9 +101,10 @@ local checkpoint = mod_schema:add_object("example:snake_checkpoint", {
 состояние объекта на relay; relay пересылает его тем клиентам, которые
 попадают под `visible_to`.
 
-## 3.4. Свойства объекта
+## 3.4. Свойства типа объекта
 
-`properties` — это данные объекта, которые синхронизируются:
+`properties` — это схема данных, которые синхронизируются у экземпляров
+этого типа:
 
 ```lua
 properties = {
@@ -161,10 +171,10 @@ multiplayer_mode, mode
 ```lua
 local mode = mod_schema:add_multiplayer_mode("example:snake", {
 	default_access = "owner",
-	objects = {
-		-- checkpoint и progress объявлены выше
-		checkpoint = checkpoint,
-		progress = progress,
+	object_types = {
+		-- checkpoint_type и progress_type объявлены выше
+		checkpoint = checkpoint_type,
+		progress = progress_type,
 	},
 	access = {
 		checkpoint = {
@@ -192,17 +202,17 @@ local mode = mod_schema:add_multiplayer_mode("example:snake", {
 | --- | --- | --- | --- |
 | `version` | integer | нет | версия схемы режима; default `1` |
 | `default_access` | string | нет | `owner`, `host`, `everyone`; default `owner` |
-| `objects` | table | нет | слот -> объект |
+| `object_types` | table | нет | слот -> тип объекта |
 | `access` | table | нет | слот -> правила доступа |
 | `settings` | table | нет | настройки режима |
 
 Правила:
 
-- `objects` — это **именованные слоты режима**. Ключ слота — это
-  локальное имя объекта в режиме, значение — объект, объявленный в этом
-  же `mod_schema`;
-- слот уникален; один объект может быть в нескольких слотах;
-- `access` ссылается на слот из `objects`;
+- `object_types` — это **именованные слоты режима**. Ключ слота — это
+  локальное имя типа объекта в режиме, значение — тип, объявленный в
+  этом же `mod_schema`;
+- слот уникален; один тип может быть в нескольких слотах;
+- `access` ссылается на слот из `object_types`;
 - `default_access` применяется к слотам без явного `access`;
 - `settings` — типизированные настройки режима;
 - `version` — версия схемы режима, не версия мода.
@@ -259,10 +269,10 @@ settings = {
 
 Порядок:
 
-1. Проверить имена объектов и режимов.
+1. Проверить имена типов объектов и режимов.
 2. Проверить `visible_to` и `team`.
 3. Проверить свойства: имена, типы, диапазоны, reserved names.
-4. Проверить `objects`: слоты и ссылки на объекты.
+4. Проверить `object_types`: слоты и ссылки на типы.
 5. Проверить `access`: слоты и значения.
 6. Проверить `settings`: имена, типы, диапазоны.
 7. Нормализовать и посчитать `mod_schema_hash`.
@@ -271,9 +281,9 @@ settings = {
 
 | Код | Причина |
 | --- | --- |
-| `mod_schema_duplicate_object` | два объекта с одним именем |
-| `mod_schema_bad_object_name` | имя не по грамматике |
-| `mod_schema_missing_visible_to` | объект без `visible_to` |
+| `mod_schema_duplicate_object_type` | два типа объекта с одним именем |
+| `mod_schema_bad_object_type_name` | имя не по грамматике |
+| `mod_schema_missing_visible_to` | тип объекта без `visible_to` |
 | `mod_schema_bad_visible_to` | неизвестное `visible_to` |
 | `mod_schema_bad_team` | `team` без `visible_to = "team"` |
 | `mod_schema_duplicate_property` | два свойства с одним именем |
@@ -281,8 +291,8 @@ settings = {
 | `mod_schema_bad_range` | неверный диапазон |
 | `mod_schema_reserved_property` | зарезервированное имя свойства |
 | `mod_schema_duplicate_multiplayer_mode` | два режима с одним именем |
-| `mod_schema_unknown_object` | слот ссылается на неизвестный объект |
-| `mod_schema_duplicate_object_slot` | два слота с одним именем |
+| `mod_schema_unknown_object_type` | слот ссылается на неизвестный тип |
+| `mod_schema_duplicate_object_type_slot` | два слота с одним именем |
 | `mod_schema_unknown_slot` | `access` ссылается на неизвестный слот |
 | `mod_schema_bad_access` | неверное значение доступа |
 | `mod_schema_duplicate_access` | две записи для одного слота |
@@ -306,12 +316,12 @@ api = 2
 requires = ["content", "multiplayer_mode", "net.objects"]
 dependencies = []
 
-[[objects]]
+[[object_types]]
 name = "example:snake_checkpoint"
 version = 1
 visible_to = "everyone"
 
-[[objects.properties]]
+[[object_types.properties]]
 name = "index"
 type = "int"
 min = 0
@@ -323,9 +333,9 @@ name = "example:snake"
 version = 1
 default_access = "owner"
 
-[[multiplayer_modes.objects]]
+[[multiplayer_modes.object_types]]
 slot = "checkpoint"
-object = "example:snake_checkpoint"
+object_type = "example:snake_checkpoint"
 
 [[multiplayer_modes.access]]
 slot = "checkpoint"
@@ -342,7 +352,7 @@ max = 64
 
 Правила:
 
-- объекты сортируются по `name`;
+- типы объектов сортируются по `name`;
 - свойства сортируются по `name`;
 - режимы сортируются по `name`;
 - слоты, доступ и настройки сортируются по имени;
@@ -354,18 +364,19 @@ max = 64
 
 После `mod:init`:
 
-- `add_object` и `add_multiplayer_mode` поднимают `mod_schema_frozen`;
-- изменение объектов, свойств, режимов, слотов, доступа и настроек
+- `add_object_type` и `add_multiplayer_mode` поднимают `mod_schema_frozen`;
+- изменение типов объектов, свойств, режимов, слотов, доступа и настроек
   запрещено;
 - `mod:start` видит только скомпилированную схему;
 - dump остаётся доступным инструментам.
 
 ## 3.11. Почему таблицы, а не цепочка вызовов
 
-Схема — это данные. Таблица позволяет увидеть объект или режим целиком:
+Схема — это данные. Таблица позволяет увидеть тип объекта или режим
+целиком:
 
 ```lua
-local checkpoint = mod_schema:add_object("example:snake_checkpoint", {
+local checkpoint_type = mod_schema:add_object_type("example:snake_checkpoint", {
 	visible_to = "everyone",
 	properties = {
 		index = { type = "int", min = 0, max = 63, required = true },

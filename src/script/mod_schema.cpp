@@ -197,13 +197,13 @@ void NormalizeModSchema(CompiledModSchema *schema) {
 	std::sort(schema->requires.begin(), schema->requires.end());
 	std::sort(schema->dependencies.begin(), schema->dependencies.end());
 	std::sort(
-		schema->objects.begin(),
-		schema->objects.end(),
-		[](const ObjectSchema &left, const ObjectSchema &right) {
+		schema->object_types.begin(),
+		schema->object_types.end(),
+		[](const ObjectTypeSchema &left, const ObjectTypeSchema &right) {
 			return left.name < right.name;
 		}
 	);
-	for (ObjectSchema &object : schema->objects) {
+	for (ObjectTypeSchema &object : schema->object_types) {
 		std::sort(
 			object.properties.begin(),
 			object.properties.end(),
@@ -223,7 +223,7 @@ void NormalizeModSchema(CompiledModSchema *schema) {
 		std::sort(
 			mode.slots.begin(),
 			mode.slots.end(),
-			[](const ObjectSlot &left, const ObjectSlot &right) {
+			[](const ObjectTypeSlot &left, const ObjectTypeSlot &right) {
 				return left.slot < right.slot;
 			}
 		);
@@ -267,25 +267,25 @@ bool ValidateModSchema(
 			diagnostic
 		);
 	}
-	if (schema.objects.size() > kMaxObjects) {
+	if (schema.object_types.size() > kMaxObjects) {
 		return Fail("mod_schema_limit_exceeded", "too many objects", diagnostic);
 	}
 	if (schema.modes.size() > kMaxModes) {
 		return Fail("mod_schema_limit_exceeded", "too many multiplayer modes", diagnostic);
 	}
 
-	std::unordered_set<std::string> object_names;
-	for (const ObjectSchema &object : schema.objects) {
-		if (!object_names.insert(object.name).second) {
+	std::unordered_set<std::string> object_type_names;
+	for (const ObjectTypeSchema &object : schema.object_types) {
+		if (!object_type_names.insert(object.name).second) {
 			return Fail(
-				"mod_schema_duplicate_object",
+				"mod_schema_duplicate_object_type",
 				"duplicate object '" + object.name + "'",
 				diagnostic
 			);
 		}
 		if (!IsValidObjectName(object.name, schema.name)) {
 			return Fail(
-				"mod_schema_bad_object_name",
+				"mod_schema_bad_object_type_name",
 				"invalid object name '" + object.name + "'",
 				diagnostic
 			);
@@ -430,26 +430,26 @@ bool ValidateModSchema(
 		}
 
 		std::unordered_set<std::string> slots;
-		for (const ObjectSlot &slot : mode.slots) {
+		for (const ObjectTypeSlot &slot : mode.slots) {
 			if (!slots.insert(slot.slot).second) {
 				return Fail(
-					"mod_schema_duplicate_object_slot",
+					"mod_schema_duplicate_object_type_slot",
 					"multiplayer mode '" + mode.name + "' has duplicate slot '" + slot.slot + "'",
 					diagnostic
 				);
 			}
 			if (!IsValidSchemaIdentifier(slot.slot)) {
 				return Fail(
-					"mod_schema_bad_object_slot",
+					"mod_schema_bad_object_type_slot",
 					"multiplayer mode '" + mode.name + "' has invalid slot '" + slot.slot + "'",
 					diagnostic
 				);
 			}
-			if (object_names.find(slot.object_name) == object_names.end()) {
+			if (object_type_names.find(slot.object_type_name) == object_type_names.end()) {
 				return Fail(
-					"mod_schema_unknown_object",
+					"mod_schema_unknown_object_type",
 					"multiplayer mode '" + mode.name + "' slot '" + slot.slot +
-						"' references unknown object '" + slot.object_name + "'",
+						"' references unknown object '" + slot.object_type_name + "'",
 					diagnostic
 				);
 			}

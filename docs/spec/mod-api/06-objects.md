@@ -51,18 +51,19 @@ local marker_creation = ctx.net.objects.create("example:control_point_marker", {
 
 | Ключ | Тип | Обязателен | Default |
 | --- | --- | --- | --- |
-| `object_type` (аргумент) | string | да | — |
+| `object_type` (аргумент) | string или `ObjectType` | да | — |
 | `world_id` | integer | нет | текущий мир |
 | `x`, `y` | integer | нет | `0` |
 | `radius` | integer | нет | `0` |
-| `visible_to` | string | нет | из схемы объекта |
+| `visible_to` | string | нет | из схемы типа объекта |
 | `team` | integer | нет | из схемы или команда владельца |
 | `properties` | table | нет | `{}` |
-| `view` | table | нет | из поведения объекта |
+| `view` | table | нет | из поведения типа объекта |
 
 Правила:
 
-- `object_type` должен быть в скомпилированной схеме;
+- `object_type` — canonical name или `ObjectType` handle; тип должен быть
+  в скомпилированной схеме;
 - `world_id` — `0..65535`;
 - `x`, `y` — `-1000000..1000000`;
 - `radius` — `0..32767`;

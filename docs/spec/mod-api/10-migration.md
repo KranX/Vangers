@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `mod.toml` | старые поля | только `schema`, `name`, `version`, `api`, `requires`, `dependencies` |
 | Схема | `content/types.toml`, `content/modes.toml` | `mod:init(mod_schema)` |
-| Поведение | `mod.types`, `mod.modes`, `vangers.mode.register` | `mod:register_object`, `mod:register_multiplayer_mode` |
+| Поведение | `mod.types`, `mod.modes`, `vangers.mode.register` | `mod:register_object_type`, `mod:register_multiplayer_mode` |
 | `api` | `1` | `2` |
 | Статус | legacy | target |
 
@@ -74,7 +74,7 @@ dependencies = []
 
 ## 10.4. Схема: TOML → Lua
 
-### Объект
+### Тип объекта
 
 Было (`content/types.toml`):
 
@@ -99,7 +99,7 @@ required = true
 
 ```lua
 function mod:init(mod_schema)
-	local turret = mod_schema:add_object("turret:turret", {
+	local turret_type = mod_schema:add_object_type("turret:turret", {
 		visible_to = "everyone",
 		properties = {
 			angle = {
@@ -146,7 +146,7 @@ default = 30000
 
 ```lua
 function mod:init(mod_schema)
-	local marker = mod_schema:add_object("example:control_point_marker", {
+	local marker_type = mod_schema:add_object_type("example:control_point_marker", {
 		visible_to = "everyone",
 		properties = {
 			holder_station = { type = "int", min = 0, max = 255 },
@@ -155,8 +155,8 @@ function mod:init(mod_schema)
 
 	local mode = mod_schema:add_multiplayer_mode("example:control_point", {
 		default_access = "owner",
-		objects = {
-			control_point = marker,
+		object_types = {
+			control_point = marker_type,
 		},
 		access = {
 			control_point = {
@@ -185,11 +185,11 @@ end
 
 | Было | Стало |
 | --- | --- |
-| `mod.types["turret:turret"] = {...}` | `mod:register_object(...)` + сеттеры |
+| `mod.types["turret:turret"] = {...}` | `mod:register_object_type(...)` + сеттеры |
 | `mod.modes["example:snake"] = {...}` | `mod:register_multiplayer_mode(...)` + сеттеры |
 | `vangers.mode.register(name, handlers)` | `mod:register_multiplayer_mode(name)` + `on_*` |
-| `view = { model = "BtrEng" }` | `turret:set_model("BtrEng")` |
-| `view = { scale = 2.2 }` | `turret:set_scale(2.2)` |
+| `view = { model = "BtrEng" }` | `turret_type:set_model("BtrEng")` |
+| `view = { scale = 2.2 }` | `turret_type:set_scale(2.2)` |
 | `behavior = "..."` | `on_create` / `on_tick` / ... |
 | `config_defaults = {...}` | `multiplayer_mode:set_setting_default(...)` |
 | `driver = "checkpoint_race"` | `multiplayer_mode:use_checkpoint_race()` |
@@ -207,10 +207,10 @@ mod.types["turret:turret"] = {
 
 ```lua
 -- стало
-local turret = mod:register_object("turret:turret")
-turret:set_model("BtrEng")
-turret:set_scale(2.2)
-turret:on_tick(function(ctx, object, dt_ms) end)
+local turret_type = mod:register_object_type("turret:turret")
+turret_type:set_model("BtrEng")
+turret_type:set_scale(2.2)
+turret_type:on_tick(function(ctx, object, dt_ms) end)
 ```
 
 ## 10.6. API-имена
@@ -238,7 +238,9 @@ turret:on_tick(function(ctx, object, dt_ms) end)
 
 | Было | Стало |
 | --- | --- |
-| `entity` | `object` |
+| `entity` (запись) | `object` |
+| `type` (схема) | `object_type` |
+| `Object` (schema handle) | `ObjectType` |
 | `state` | `properties` |
 | `replication` / `network` | `visible_to` |
 | `permission` | `access` |
@@ -270,7 +272,7 @@ vangers.mode.register("example:hot_zone", {
 
 ```lua
 function mod:init(mod_schema)
-	local marker = mod_schema:add_object("example:control_point_marker", {
+	local marker_type = mod_schema:add_object_type("example:control_point_marker", {
 		visible_to = "everyone",
 		properties = {
 			holder_station = { type = "int", min = 0, max = 255 },
@@ -279,8 +281,8 @@ function mod:init(mod_schema)
 
 	local mode = mod_schema:add_multiplayer_mode("example:control_point", {
 		default_access = "owner",
-		objects = {
-			control_point = marker,
+		object_types = {
+			control_point = marker_type,
 		},
 		access = {
 			control_point = {
@@ -341,7 +343,7 @@ end
 
 ### P2 — протокол и схема
 
-- `VANGERS-OBJECTS/4`: `object`, `properties`, `visible_to`,
+- `VANGERS-OBJECTS/4`: `object_type`, `properties`, `visible_to`,
   `OBJECT_REJECTED`, creation/handle semantics;
 - `VANGERS-GAMECONFIG/4`: slots, access, settings schema,
   `mod_schema_hash` / `behavior_hash`;
@@ -390,7 +392,7 @@ end
 - [ ] `entry`, `content`, `capabilities`, `trusted` удалены.
 - [ ] `requires` содержит только реально используемые capability.
 - [ ] `content/types.toml` и `content/modes.toml` удалены.
-- [ ] Объекты объявлены через `add_object`.
+- [ ] Объекты объявлены через `add_object_type`.
 - [ ] Режимы объявлены через `add_multiplayer_mode`.
 - [ ] `mod.types` / `mod.modes` заменены на `register_*`.
 - [ ] `driver` заменён на `use_*` или убран.

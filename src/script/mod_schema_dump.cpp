@@ -60,7 +60,7 @@ void WriteStringArray(
 }
 
 void WriteProperty(std::ostringstream &output, const PropertySchema &property) {
-	output << "\n[[objects.properties]]\n";
+	output << "\n[[object_types.properties]]\n";
 	output << "name = " << Quote(property.name) << "\n";
 	output << "type = " << Quote(EntityStateFieldTypeName(property.type)) << "\n";
 	if (property.type == EntityStateFieldType::Int) {
@@ -103,8 +103,8 @@ std::string DumpModSchemaToml(const CompiledModSchema &schema) {
 	WriteStringArray(output, "requires", normalized.requires);
 	WriteStringArray(output, "dependencies", normalized.dependencies);
 
-	for (const ObjectSchema &object : normalized.objects) {
-		output << "\n[[objects]]\n";
+	for (const ObjectTypeSchema &object : normalized.object_types) {
+		output << "\n[[object_types]]\n";
 		output << "name = " << Quote(object.name) << "\n";
 		output << "version = " << object.version << "\n";
 		output << "visible_to = " << Quote(ObjectVisibilityName(object.visible_to)) << "\n";
@@ -121,10 +121,10 @@ std::string DumpModSchemaToml(const CompiledModSchema &schema) {
 		output << "name = " << Quote(mode.name) << "\n";
 		output << "version = " << mode.version << "\n";
 		output << "default_access = " << Quote(ModAccessName(mode.default_access)) << "\n";
-		for (const ObjectSlot &slot : mode.slots) {
-			output << "\n[[multiplayer_modes.objects]]\n";
+		for (const ObjectTypeSlot &slot : mode.slots) {
+			output << "\n[[multiplayer_modes.object_types]]\n";
 			output << "slot = " << Quote(slot.slot) << "\n";
-			output << "object = " << Quote(slot.object_name) << "\n";
+			output << "object_type = " << Quote(slot.object_type_name) << "\n";
 		}
 		for (const AccessEntry &entry : mode.access) {
 			output << "\n[[multiplayer_modes.access]]\n";

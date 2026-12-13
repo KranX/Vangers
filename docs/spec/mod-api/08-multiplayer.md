@@ -23,7 +23,7 @@
 | Артефакт | Содержимое |
 | --- | --- |
 | `VANGERS-MODS/2` | entries: `name`, `version`, `package_hash`, `flags`, `requires`, `dependencies`; aggregate `manifest_hash` |
-| `VANGERS-OBJECTS/4` | objects: `name`, `version`, `visible_to`, `team`, `properties`; `mod_schema_hash` |
+| `VANGERS-OBJECTS/4` | object types: `name`, `version`, `visible_to`, `team`, `properties`; `mod_schema_hash` |
 | `VANGERS-GAMECONFIG/4` | `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`, `access`, `settings_schema`, `settings_values`, `mod_schema_hash`, `behavior_hash` |
 
 Версии — целевые. Текущие `/1`, `/3`, `/3` заменяются в P2.
@@ -51,11 +51,11 @@ dependencies.
 
 ## 8.4. `VANGERS-OBJECTS/4`
 
-Один object record на объект:
+Один object type record на тип объекта:
 
 ```text
-ObjectRecord
-├─ name             canonical object name
+ObjectTypeRecord
+├─ name             canonical object type name
 ├─ version          u16
 ├─ visible_to       same_world | owner | team | everyone
 ├─ team             u8 | nil
@@ -77,10 +77,10 @@ Property
 ```
 
 Registry сортируется по `name`; symbol ids детерминированы на всех
-клиентах. Изменение схемы без смены версии объекта всё равно меняет
+клиентах. Изменение схемы без смены версии типа объекта всё равно меняет
 `mod_schema_hash` и отклоняется.
 
-`content_hash` объекта — FNV-1a по нормализованному `ObjectRecord` без
+`content_hash` типа объекта — FNV-1a по нормализованному `ObjectTypeRecord` без
 самого поля `content_hash`. Он нужен для диагностики и для сравнения
 объекта отдельно от aggregate `mod_schema_hash`.
 
@@ -134,7 +134,7 @@ GameConfig
 тексту Lua:
 
 1. `schema`, `api`;
-2. objects, sorted by `name`: name, version, visible_to, team,
+2. object types, sorted by `name`: name, version, visible_to, team,
    properties sorted by name (name, type tag, min/max/max_text, required,
    opaque);
 3. multiplayer modes, sorted by `name`: name, version, default_access,
@@ -156,7 +156,7 @@ GameConfig
 
 ### `view_hash`
 
-1. objects sorted by name: default view (model, height, scale, label);
+1. object types sorted by name: default view (model, height, scale, label);
 2. multiplayer modes sorted by name: title, driver cosmetic values, start message;
 3. hash обновляется нормализованными значениями.
 

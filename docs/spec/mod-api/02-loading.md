@@ -62,7 +62,7 @@ discover
 | `run_mod_schema` | вызывается `mod:init(mod_schema)` | mod_schema |
 | `validate_mod_schema` | имена, диапазоны, слоты, ссылки | mod_schema |
 | `compile_mod_schema` | registry + game config + `mod_schema_hash` | mod_schema |
-| `merge_registries` | объединение объектов и режимов всех модов | structural |
+| `merge_registries` | объединение типов объектов и режимов всех модов | structural |
 | `send_or_freeze` | отправка на сервер или локальная фиксация | network |
 | `seal_mod_schema` | `mod_schema` становится read-only | — |
 | `run_start` | вызывается `mod:start(ctx)` | behavior |
@@ -98,7 +98,7 @@ mod:on_stop(ctx)              -- при выгрузке, если функци�
 
 Chunk ДОЛЖЕН вернуть таблицу `mod`; каноническая форма — `return mod`.
 Если chunk вернул другую таблицу без методов загрузчика,
-`mod:register_object` / `mod:register_multiplayer_mode` в ней не работают.
+`mod:register_object_type` / `mod:register_multiplayer_mode` в ней не работают.
 
 Если `main.lua` вернул не таблицу — ошибка `manifest_bad_module`.
 Если `main.lua` вернул таблицу без `init` и без `start`, это
@@ -163,7 +163,7 @@ Chunk ДОЛЖЕН вернуть таблицу `mod`; каноническая
 function mod:init(mod_schema)
 	for wave = 1, 5 do
 		local name = string.format("example:wave_%d", wave)
-		local wave_object = mod_schema:add_object(name, {
+		local wave_object = mod_schema:add_object_type(name, {
 			visible_to = "everyone",
 			properties = {
 				index = {
@@ -178,7 +178,7 @@ function mod:init(mod_schema)
 end
 ```
 
-Результат детерминирован: порядок объектов нормализуется сортировкой,
+Результат детерминирован: порядок типов объектов нормализуется сортировкой,
 поэтому `mod_schema_hash` не зависит от порядка вызовов.
 
 ## 2.7. Фаза поведения

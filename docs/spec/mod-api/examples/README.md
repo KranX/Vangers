@@ -11,8 +11,8 @@ vangers mod schema mods/<name>
 
 | Пример | Что показывает |
 | --- | --- |
-| [turret.md](turret.md) | side-мод: объект, view, `on_tick`, публичный `deploy` |
-| [control-point.md](control-point.md) | Lua-режим: marker, result, settings, host |
+| [turret.md](turret.md) | side-мод: тип объекта, view, `on_tick`, публичный `deploy` |
+| [control-point.md](control-point.md) | Lua-режим: типы marker/result, settings, host |
 | [checkpoint-race.md](checkpoint-race.md) | встроенный драйвер и слоты |
 | [content-only.md](content-only.md) | мод без Lua |
 

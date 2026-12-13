@@ -23,7 +23,7 @@ dependencies = []
 local mod = ...
 
 function mod:init(mod_schema)
-	local turret = mod_schema:add_object("turret:turret", {
+	local turret_type = mod_schema:add_object_type("turret:turret", {
 		visible_to = "everyone",
 		properties = {
 			angle = {
@@ -53,18 +53,18 @@ end
 
 ```lua
 function mod:start(ctx)
-	local turret = mod:register_object("turret:turret")
+	local turret_type = mod:register_object_type("turret:turret")
 
-	turret:set_model("BtrEng")
-	turret:set_height(0)
-	turret:set_scale(2.2)
-	turret:set_label("Turret")
+	turret_type:set_model("BtrEng")
+	turret_type:set_height(0)
+	turret_type:set_scale(2.2)
+	turret_type:set_label("Turret")
 
-	turret:on_create(function(ctx, object)
+	turret_type:on_create(function(ctx, object)
 		ctx.log("turret created", object:id())
 	end)
 
-	turret:on_tick(function(ctx, object, dt_ms)
+	turret_type:on_tick(function(ctx, object, dt_ms)
 		local status = ctx.net.status()
 		if not status.connected then
 			return
@@ -81,7 +81,7 @@ function mod:start(ctx)
 		object:set("angle", (angle + speed) % 4096)
 	end)
 
-	turret:on_destroy(function(ctx, object, reason)
+	turret_type:on_destroy(function(ctx, object, reason)
 		ctx.log("turret removed", object:id(), reason)
 	end)
 
@@ -102,7 +102,7 @@ function mod:start(ctx)
 			}
 		end
 
-		local turret_creation, creation_error = ctx.net.objects.create("turret:turret", {
+		local turret_creation, creation_error = ctx.net.objects.create(turret_type, {
 			world_id = player:world_id(),
 			x = player:x(),
 			y = player:y(),
@@ -188,19 +188,19 @@ api = 2
 requires = ["content", "net.objects", "world.read"]
 dependencies = []
 
-[[objects]]
+[[object_types]]
 name = "turret:turret"
 version = 1
 visible_to = "everyone"
 
-[[objects.properties]]
+[[object_types.properties]]
 name = "angle"
 type = "int"
 min = 0
 max = 4095
 required = true
 
-[[objects.properties]]
+[[object_types.properties]]
 name = "speed"
 type = "int"
 min = 1

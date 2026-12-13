@@ -20,7 +20,7 @@ dependencies = []
 local mod = ...
 
 function mod:init(mod_schema)
-	local marker = mod_schema:add_object("example:control_point_marker", {
+	local marker_type = mod_schema:add_object_type("example:control_point_marker", {
 		visible_to = "everyone",
 		properties = {
 			holder_station = {
@@ -34,7 +34,7 @@ function mod:init(mod_schema)
 		},
 	})
 
-	local result = mod_schema:add_object("example:control_point_result", {
+	local result_type = mod_schema:add_object_type("example:control_point_result", {
 		visible_to = "everyone",
 		properties = {
 			finished = {
@@ -50,9 +50,9 @@ function mod:init(mod_schema)
 
 	local mode = mod_schema:add_multiplayer_mode("example:control_point", {
 		default_access = "owner",
-		objects = {
-			control_point = marker,
-			result = result,
+		object_types = {
+			control_point = marker_type,
+			result = result_type,
 		},
 		access = {
 			control_point = {

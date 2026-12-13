@@ -299,7 +299,7 @@ tasks P2-01..P2-09 and server tasks S-01..S-12 in
 > deferred.
 
 Target mod format: schema 2, `mod:init(mod_schema)` / `mod:start(ctx)`,
-`add_object` / `add_multiplayer_mode`; see
+`add_object_type` / `add_multiplayer_mode`; see
 [01-manifest.md](../../spec/mod-api/01-manifest.md) and
 [03-mod-schema.md](../../spec/mod-api/03-mod-schema.md). Engineering tasks:
 P0-02..P0-16, P1-07.
@@ -420,8 +420,9 @@ The `EXT-*` rows follow [`extensibility.md`](extensibility.md) and
 [ADR 0004](../../adr/0004-extensible-type-registry.md). They are separate from
 the UI migration and are not closed by `UI-14`.
 
-Target network objects: `object`, `properties`, `visible_to`, `access`,
-`settings`; see [06-objects.md](../../spec/mod-api/06-objects.md) and
+Target network object types: `object_type`; runtime instances: `object`;
+`properties`, `visible_to`, `access`, `settings`; see
+[06-objects.md](../../spec/mod-api/06-objects.md) and
 [03-mod-schema.md](../../spec/mod-api/03-mod-schema.md). Engineering tasks:
 P0-05..P0-15, P2-01.
 

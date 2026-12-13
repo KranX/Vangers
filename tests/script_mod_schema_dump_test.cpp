@@ -30,7 +30,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	schema.requires = {"net.objects", "content"};
 	schema.dependencies = {"base >= 1.0.0"};
 
-	ObjectSchema checkpoint;
+	ObjectTypeSchema checkpoint;
 	checkpoint.name = "example:snake_checkpoint";
 	checkpoint.visible_to = ObjectVisibility::Everyone;
 	PropertySchema index;
@@ -40,12 +40,12 @@ vangers::script::CompiledModSchema MakeSchema() {
 	index.max_value = 63;
 	index.required = true;
 	checkpoint.properties.push_back(index);
-	schema.objects.push_back(checkpoint);
+	schema.object_types.push_back(checkpoint);
 
 	MultiplayerModeSchema mode;
 	mode.name = "example:snake";
 	mode.default_access = ModAccess::Owner;
-	mode.slots.push_back(ObjectSlot{"checkpoint", "example:snake_checkpoint"});
+	mode.slots.push_back(ObjectTypeSlot{"checkpoint", "example:snake_checkpoint"});
 	AccessEntry access;
 	access.slot = "checkpoint";
 	access.access.create = ModAccess::Host;
@@ -87,10 +87,10 @@ int main() {
 	if (name != table.end() && name->second.is_string()) {
 		Check(name->second.as_string() == "example", "dump name value");
 	}
-	const auto objects = table.find("objects");
-	Check(objects != table.end() && objects->second.is_array(), "dump objects");
+	const auto objects = table.find("object_types");
+	Check(objects != table.end() && objects->second.is_array(), "dump object types");
 	if (objects != table.end() && objects->second.is_array()) {
-		Check(objects->second.as_array().size() == 1, "dump object count");
+		Check(objects->second.as_array().size() == 1, "dump object type count");
 	}
 	const auto modes = table.find("multiplayer_modes");
 	Check(modes != table.end() && modes->second.is_array(), "dump modes");

@@ -22,7 +22,7 @@ vangers mod list [--json]
 Ошибки печатаются в stderr. Успешный `validate` печатает одну строку:
 
 ```text
-turret 1.0.0: ok (3 objects, 1 multiplayer_mode)
+turret 1.0.0: ok (3 object types, 1 multiplayer_mode)
 ```
 
 ## 9.2. `vangers mod validate`
@@ -72,12 +72,12 @@ api = 2
 requires = ["content", "net.objects", "world.read"]
 dependencies = []
 
-[[objects]]
+[[object_types]]
 name = "turret:turret"
 version = 1
 visible_to = "everyone"
 
-[[objects.properties]]
+[[object_types.properties]]
 name = "angle"
 type = "int"
 min = 0
@@ -189,7 +189,7 @@ view        9a8b7c6d5e4f3021
 
 - парсер манифеста: неизвестный ключ, тип, имя, версия;
 - граф зависимостей: missing, cycle, version conflict;
-- mod_schema validation: duplicate object, missing visible_to, bad range,
+- mod_schema validation: duplicate object type, missing visible_to, bad range,
   reserved property, unknown slot;
 - нормализация: порядок вызовов не меняет `mod_schema_hash`;
 - dump: TOML парсится обратно и совпадает с compiled mod_schema;
@@ -214,7 +214,7 @@ view        9a8b7c6d5e4f3021
 - два запуска `vangers mod schema` дают одинаковый dump;
 - два запуска `vangers mod hash` дают одинаковые хеши;
 - `math.random` в `mod_schema` не компилируется;
-- порядок `mod_schema:add_object` не влияет на hash.
+- порядок `mod_schema:add_object_type` не влияет на hash.
 
 ### Acceptance
 
@@ -248,7 +248,7 @@ vangers mod hash mods/turret
 - удаление или несовместимое изменение поведения меняет `api`;
 - `schema = 2` — текущий формат манифеста;
 - `schema = 1` читается legacy-путём и не получает новые поля;
-- `object.version` / `multiplayer_mode.version` — версии контента, не API;
+- `object_type.version` / `multiplayer_mode.version` — версии контента, не API;
 - `version` мода — диагностика и зависимости.
 
 Deprecated-алиасы живут не меньше двух релизов после появления

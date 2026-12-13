@@ -26,10 +26,10 @@ MultiplayerMode
 -- mod:init
 local mode = mod_schema:add_multiplayer_mode("example:control_point", {
 	default_access = "owner",
-	objects = {
-		-- control_point_object и result_object объявлены выше
-		control_point = control_point_object,
-		result = result_object,
+	object_types = {
+		-- control_point_type и result_type объявлены выше
+		control_point = control_point_type,
+		result = result_type,
 	},
 	access = {
 		control_point = {
@@ -65,9 +65,9 @@ mode:set_setting_default("hold_ms", 30000)
 - режим, объявленный в `mod:init`, должен быть зарегистрирован в
   `mod:start`;
 - режим не может быть зарегистрирован, если он не объявлен;
-- `mod:start` не может добавить объект, слот, доступ или настройку;
+- `mod:start` не может добавить тип объекта, слот, доступ или настройку;
 - один мод может объявить несколько режимов;
-- режим без объектов допустим, если он не объявляет `access`.
+- режим без типов объектов допустим, если он не объявляет `access`.
 
 ## 7.3. Lifecycle
 
@@ -253,7 +253,7 @@ access = {
 Правила:
 
 - `default_access` применяется к слотам без явного правила;
-- `access` ссылается на слот из `objects`;
+- `access` ссылается на слот из `object_types`;
 - сервер проверяет текущий и новый слот при update;
 - side-мод использует `default_access` активного режима;
 - `everyone` на update — осознанный выбор для result-объектов.
@@ -391,7 +391,7 @@ end
 
 Side-мод не регистрирует режим:
 
-- он объявляет свои объекты в своём `mod_schema`;
+- он объявляет свои типы объектов в своём `mod_schema`;
 - использует `default_access` активного режима;
 - проверяет `ctx.net.status().connected`;
 - не вызывает `mod:register_multiplayer_mode`;
@@ -399,9 +399,9 @@ Side-мод не регистрирует режим:
 
 ```lua
 function mod:start(ctx)
-	local turret = mod:register_object("turret:turret")
+	local turret_type = mod:register_object_type("turret:turret")
 
-	turret:on_tick(function(ctx, object, dt_ms)
+	turret_type:on_tick(function(ctx, object, dt_ms)
 		local mode_ctx = ctx.multiplayer_mode.context()
 		if mode_ctx == nil then
 			return

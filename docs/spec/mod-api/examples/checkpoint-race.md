@@ -24,7 +24,7 @@ dependencies = []
 local mod = ...
 
 function mod:init(mod_schema)
-	local checkpoint = mod_schema:add_object("example:snake_checkpoint", {
+	local checkpoint_type = mod_schema:add_object_type("example:snake_checkpoint", {
 		visible_to = "everyone",
 		properties = {
 			index = {
@@ -36,7 +36,7 @@ function mod:init(mod_schema)
 		},
 	})
 
-	local progress = mod_schema:add_object("example:snake_progress", {
+	local progress_type = mod_schema:add_object_type("example:snake_progress", {
 		visible_to = "owner",
 		properties = {
 			expected = {
@@ -49,9 +49,9 @@ function mod:init(mod_schema)
 
 	local mode = mod_schema:add_multiplayer_mode("example:snake", {
 		default_access = "owner",
-		objects = {
-			checkpoint = checkpoint,
-			progress = progress,
+		object_types = {
+			checkpoint = checkpoint_type,
+			progress = progress_type,
 		},
 		access = {
 			checkpoint = {

@@ -491,7 +491,7 @@ ctx.fx.request("effect", "explosion", {
 | --- | --- | --- |
 | `ctx.events.on` | mod | `ctx, event` |
 | `ctx.timer.*` | mod | `ctx, timer` |
-| `Object:on_*` | mod | `ctx, object, ...` |
+| `ObjectType:on_*` | mod | `ctx, object, ...` |
 | `MultiplayerMode:on_*` | контекст режима | `ctx, ...` |
 | `Object:on` | без ctx | `object` / `reason` |
 | `net.objects.on` | без ctx | `object` / `reason` |
@@ -502,8 +502,8 @@ ctx.fx.request("effect", "explosion", {
 
 ```lua
 function mod:start(ctx)
-	local turret = mod:register_object("turret:turret")
-	turret:on_create(function(_, object)
+	local turret_type = mod:register_object_type("turret:turret")
+	turret_type:on_create(function(_, object)
 		object:on("removed", function(reason)
 			ctx.log("removed", reason)
 		end)

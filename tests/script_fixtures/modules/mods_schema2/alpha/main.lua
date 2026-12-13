@@ -1,7 +1,7 @@
 local mod = ...
 
 function mod:init(mod_schema)
-	mod_schema:add_object("alpha:marker", {
+	mod_schema:add_object_type("alpha:marker", {
 		visible_to = "everyone",
 		properties = {
 			value = { type = "int", min = 0, max = 10 },

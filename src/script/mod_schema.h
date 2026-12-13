@@ -40,7 +40,8 @@ struct PropertySchema {
 	bool opaque = false;
 };
 
-struct ObjectSchema {
+// Declares one object type. Runtime instances are separate Object records.
+struct ObjectTypeSchema {
 	std::string name;
 	std::uint16_t version = 1;
 	ObjectVisibility visible_to = ObjectVisibility::SameWorld;
@@ -54,9 +55,9 @@ struct AccessRule {
 	ModAccess remove = ModAccess::Owner;
 };
 
-struct ObjectSlot {
+struct ObjectTypeSlot {
 	std::string slot;
-	std::string object_name;
+	std::string object_type_name;
 };
 
 struct AccessEntry {
@@ -76,7 +77,7 @@ struct MultiplayerModeSchema {
 	std::string name;
 	std::uint16_t version = 1;
 	ModAccess default_access = ModAccess::Owner;
-	std::vector<ObjectSlot> slots;
+	std::vector<ObjectTypeSlot> slots;
 	std::vector<AccessEntry> access;
 	std::vector<SettingSchema> settings;
 };
@@ -91,7 +92,7 @@ struct CompiledModSchema {
 	int api = 2;
 	std::vector<std::string> requires;
 	std::vector<std::string> dependencies;
-	std::vector<ObjectSchema> objects;
+	std::vector<ObjectTypeSchema> object_types;
 	std::vector<MultiplayerModeSchema> modes;
 };
 

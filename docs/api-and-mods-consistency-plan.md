@@ -12,7 +12,7 @@
 > **Актуальность.** Это исходный продуктовый план (ревизия 4).
 > Действующая target-спецификация — [`spec/mod-api`](spec/mod-api/README.md)
 > (ревизия 6), где `contract` стал `mod_schema`, сетевой `type` —
-> `object`, `state` — `properties`, `permission` — `access`,
+> `object_type`, `state` — `properties`, `permission` — `access`,
 > `config` — `settings`.
 > Канонический feature-level статус — в
 > [`scripting/spec/checklist.md`](scripting/spec/checklist.md).

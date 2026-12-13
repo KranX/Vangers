@@ -29,40 +29,41 @@ end
 ## 4.2. Регистрация
 
 ```lua
-local turret = mod:register_object("turret:turret")
+local turret_type = mod:register_object_type("turret:turret")
 local multiplayer_mode = mod:register_multiplayer_mode("example:control_point")
 ```
 
 | Метод | Возвращает | Когда доступен |
 | --- | --- | --- |
-| `mod:register_object(name)` | `Object` | только внутри `mod:start` |
+| `mod:register_object_type(name)` | `ObjectType` | только внутри `mod:start` |
 | `mod:register_multiplayer_mode(name)` | `MultiplayerMode` | только внутри `mod:start` |
 
 Правила:
 
 - `name` ДОЛЖЕН быть объявлен в `mod_schema` этого мода;
-- неизвестное имя — `behavior_unknown_object` / `behavior_unknown_multiplayer_mode`;
+- неизвестное имя — `behavior_unknown_object_type` / `behavior_unknown_multiplayer_mode`;
 - повторная регистрация — `behavior_duplicate_registration`;
-- объект МОЖЕТ быть объявлен и не зарегистрирован: тогда у него view по
+- тип объекта МОЖЕТ быть объявлен и не зарегистрирован: тогда у него view по
   умолчанию и нет поведения;
 - режим, объявленный в `mod:init`, ДОЛЖЕН быть зарегистрирован в
   `mod:start`; иначе `behavior_unregistered_multiplayer_mode`;
-- `mod:register_object` / `mod:register_multiplayer_mode` вне `mod:start` —
+- `mod:register_object_type` / `mod:register_multiplayer_mode` вне `mod:start` —
   `behavior_outside_start`.
 
 Регистрация не создаёт объекты. Она только привязывает поведение к
-объекту или режиму.
+типу объекта или режиму.
 
-## 4.3. `Object`: view
+## 4.3. `ObjectType`: view
 
-`Object` настраивает вид по умолчанию для всех экземпляров объекта.
+`ObjectType` настраивает вид по умолчанию для всех экземпляров этого
+типа.
 
 ```lua
-local turret = mod:register_object("turret:turret")
-turret:set_model("BtrEng")
-turret:set_height(0)
-turret:set_scale(2.2)
-turret:set_label("Turret")
+local turret_type = mod:register_object_type("turret:turret")
+turret_type:set_model("BtrEng")
+turret_type:set_height(0)
+turret_type:set_scale(2.2)
+turret_type:set_label("Turret")
 ```
 
 | Метод | Значение | Диапазон |
@@ -82,7 +83,7 @@ turret:set_label("Turret")
 - значения попадают в `view_hash` как диагностика;
 - `view` не входит в `mod_schema_hash` и не влияет на join.
 
-View по умолчанию, если объект не зарегистрирован:
+View по умолчанию, если тип не зарегистрирован:
 
 ```text
 model = ""
@@ -94,13 +95,13 @@ label = ""
 Renderer может рисовать debug-маркер для пустой модели; это поведение
 хоста, а не части `mod_schema`.
 
-## 4.4. `Object`: callbacks
+## 4.4. `ObjectType`: callbacks
 
 ```lua
-turret:on_create(function(ctx, object) end)
-turret:on_tick(function(ctx, object, dt_ms) end)
-turret:on_damage(function(ctx, object, amount, source_actor_id) end)
-turret:on_destroy(function(ctx, object, reason) end)
+turret_type:on_create(function(ctx, object) end)
+turret_type:on_tick(function(ctx, object, dt_ms) end)
+turret_type:on_damage(function(ctx, object, amount, source_actor_id) end)
+turret_type:on_destroy(function(ctx, object, reason) end)
 ```
 
 | Callback | Когда | Аргументы |
@@ -132,7 +133,7 @@ turret:on_destroy(function(ctx, object, reason) end)
 После `on_destroy` handle становится invalid:
 
 ```lua
-turret:on_destroy(function(ctx, object, reason)
+turret_type:on_destroy(function(ctx, object, reason)
 	ctx.log("turret " .. object:id() .. " removed: " .. reason)
 	-- object:set(...) здесь уже нельзя
 end)
@@ -374,7 +375,7 @@ end
 
 | Код | Причина |
 | --- | --- |
-| `behavior_unknown_object` | `register_object` на необъявленный объект |
+| `behavior_unknown_object_type` | `register_object_type` на необъявленный тип объекта |
 | `behavior_unknown_multiplayer_mode` | `register_multiplayer_mode` на необъявленный режим |
 | `behavior_duplicate_registration` | повторная регистрация |
 | `behavior_unregistered_multiplayer_mode` | режим объявлен, но не зарегистрирован |
@@ -398,17 +399,17 @@ end
 
 ```lua
 function mod:start(ctx)
-	local turret = mod:register_object("turret:turret")
-	turret:set_model("BtrEng")
-	turret:set_height(0)
-	turret:set_scale(2.2)
-	turret:set_label("Turret")
+	local turret_type = mod:register_object_type("turret:turret")
+	turret_type:set_model("BtrEng")
+	turret_type:set_height(0)
+	turret_type:set_scale(2.2)
+	turret_type:set_label("Turret")
 
-	turret:on_create(function(ctx, object)
+	turret_type:on_create(function(ctx, object)
 		ctx.log("turret created: " .. object:id())
 	end)
 
-	turret:on_tick(function(ctx, object, dt_ms)
+	turret_type:on_tick(function(ctx, object, dt_ms)
 		local angle = object:get("angle")
 		object:set("angle", (angle + 8) % 4096)
 	end)

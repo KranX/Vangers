@@ -16,7 +16,7 @@ namespace vangers::script {
 namespace {
 
 constexpr const char *kSchemaMetatable = "vangers.mod_schema";
-constexpr const char *kObjectMetatable = "vangers.mod_schema.object";
+constexpr const char *kObjectTypeMetatable = "vangers.mod_schema.object_type";
 constexpr const char *kModeMetatable = "vangers.mod_schema.mode";
 
 struct SchemaState {
@@ -24,7 +24,7 @@ struct SchemaState {
 	bool frozen = false;
 };
 
-struct ObjectHandle {
+struct ObjectTypeHandle {
 	std::string name;
 };
 
@@ -147,11 +147,11 @@ void RejectField(lua_State *L, int index, const char *key, const char *type_name
 	lua_pop(L, 1);
 }
 
-std::string ReadHandleName(lua_State *L, int index) {
+std::string ReadObjectTypeName(lua_State *L, int index) {
 	if (lua_type(L, index) == LUA_TSTRING) {
 		return lua_tostring(L, index);
 	}
-	if (auto *handle = static_cast<ObjectHandle *>(luaL_testudata(L, index, kObjectMetatable))) {
+	if (auto *handle = static_cast<ObjectTypeHandle *>(luaL_testudata(L, index, kObjectTypeMetatable))) {
 		return handle->name;
 	}
 	luaL_error(L, "object slot value must be an object handle or name");
@@ -165,9 +165,9 @@ void PushHandle(lua_State *L, const char *metatable, const std::string &name) {
 	luaL_setmetatable(L, metatable);
 }
 
-int ObjectGc(lua_State *L) {
-	auto *handle = static_cast<ObjectHandle *>(luaL_checkudata(L, 1, kObjectMetatable));
-	handle->~ObjectHandle();
+int ObjectTypeGc(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	handle->~ObjectTypeHandle();
 	return 0;
 }
 
@@ -179,7 +179,7 @@ int ModeGc(lua_State *L) {
 
 int HandleIndex(lua_State *L) {
 	if (lua_type(L, 2) == LUA_TSTRING && std::strcmp(lua_tostring(L, 2), "name") == 0) {
-		if (auto *object = static_cast<ObjectHandle *>(luaL_testudata(L, 1, kObjectMetatable))) {
+		if (auto *object = static_cast<ObjectTypeHandle *>(luaL_testudata(L, 1, kObjectTypeMetatable))) {
 			lua_pushlstring(L, object->name.data(), object->name.size());
 			return 1;
 		}
@@ -249,13 +249,13 @@ void ReadSetting(lua_State *L, int index, SettingSchema *setting) {
 	}
 }
 
-int AddObject(lua_State *L) {
+int AddObjectType(lua_State *L) {
 	SchemaState *state = CheckSchema(L, 1);
 	const char *raw_name = luaL_checkstring(L, 2);
 	luaL_checktype(L, 3, LUA_TTABLE);
 	CheckAllowedKeys(L, 3, {"version", "visible_to", "team", "properties"}, "object");
 
-	ObjectSchema object;
+	ObjectTypeSchema object;
 	object.name = raw_name;
 	const std::int64_t version = GetInteger(L, 3, "version", false, 1);
 	if (version < 1 || version > 65535) {
@@ -309,8 +309,8 @@ int AddObject(lua_State *L) {
 	}
 	lua_pop(L, 1);
 
-	state->schema.objects.push_back(std::move(object));
-	PushHandle<ObjectHandle>(L, kObjectMetatable, raw_name);
+	state->schema.object_types.push_back(std::move(object));
+	PushHandle<ObjectTypeHandle>(L, kObjectTypeMetatable, raw_name);
 	return 1;
 }
 
@@ -321,7 +321,7 @@ int AddMultiplayerMode(lua_State *L) {
 	CheckAllowedKeys(
 		L,
 		3,
-		{"version", "default_access", "objects", "access", "settings"},
+		{"version", "default_access", "object_types", "access", "settings"},
 		"multiplayer_mode"
 	);
 
@@ -342,7 +342,7 @@ int AddMultiplayerMode(lua_State *L) {
 		);
 	}
 
-	lua_getfield(L, 3, "objects");
+	lua_getfield(L, 3, "object_types");
 	if (!lua_isnil(L, -1)) {
 		if (!lua_istable(L, -1)) {
 			lua_pop(L, 1);
@@ -355,9 +355,9 @@ int AddMultiplayerMode(lua_State *L) {
 				lua_pop(L, 2);
 				luaL_error(L, "multiplayer_mode '%s': slot names must be strings", mode.name.c_str());
 			}
-			ObjectSlot slot;
+			ObjectTypeSlot slot;
 			slot.slot = lua_tostring(L, -2);
-			slot.object_name = ReadHandleName(L, lua_gettop(L));
+			slot.object_type_name = ReadObjectTypeName(L, lua_gettop(L));
 			mode.slots.push_back(std::move(slot));
 			lua_pop(L, 1);
 		}
@@ -427,15 +427,15 @@ int AddMultiplayerMode(lua_State *L) {
 void CreateMetatables(lua_State *L) {
 	luaL_newmetatable(L, kSchemaMetatable);
 	lua_newtable(L);
-	lua_pushcfunction(L, AddObject);
-	lua_setfield(L, -2, "add_object");
+	lua_pushcfunction(L, AddObjectType);
+	lua_setfield(L, -2, "add_object_type");
 	lua_pushcfunction(L, AddMultiplayerMode);
 	lua_setfield(L, -2, "add_multiplayer_mode");
 	lua_setfield(L, -2, "__index");
 	lua_pop(L, 1);
 
-	luaL_newmetatable(L, kObjectMetatable);
-	lua_pushcfunction(L, ObjectGc);
+	luaL_newmetatable(L, kObjectTypeMetatable);
+	lua_pushcfunction(L, ObjectTypeGc);
 	lua_setfield(L, -2, "__gc");
 	lua_pushcfunction(L, HandleIndex);
 	lua_setfield(L, -2, "__index");

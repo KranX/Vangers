@@ -131,10 +131,15 @@ mod_schema/behavior error; для callback — ошибка callback'а.
 
 | Код | Причина |
 | --- | --- |
-| `mod_schema_duplicate_object` | два объекта с одним именем |
-| `mod_schema_bad_object_name` | имя объекта не по грамматике |
+| `mod_schema_bad_schema` | schema не равна 2 |
+| `mod_schema_bad_api` | api не равна 2 |
+| `mod_schema_bad_mod_name` | имя мода не по грамматике |
+| `mod_schema_bad_mod_version` | версия мода не semver |
+| `mod_schema_limit_exceeded` | превышен лимит объектов/свойств/режимов/слотов/access/settings |
+| `mod_schema_duplicate_object_type` | два типа объекта с одним именем |
+| `mod_schema_bad_object_type_name` | имя типа объекта не по грамматике |
 | `mod_schema_bad_version` | версия вне 1..65535 |
-| `mod_schema_missing_visible_to` | объект без `visible_to` |
+| `mod_schema_missing_visible_to` | тип объекта без `visible_to` |
 | `mod_schema_bad_visible_to` | неизвестное `visible_to` |
 | `mod_schema_bad_team` | `team` без `visible_to = "team"` |
 | `mod_schema_duplicate_property` | два свойства с одним именем |
@@ -142,8 +147,10 @@ mod_schema/behavior error; для callback — ошибка callback'а.
 | `mod_schema_bad_range` | min > max или нет границы у не-opaque int |
 | `mod_schema_reserved_property` | зарезервированное имя свойства |
 | `mod_schema_duplicate_multiplayer_mode` | два режима с одним именем |
-| `mod_schema_unknown_object` | слот ссылается на неизвестный объект |
-| `mod_schema_duplicate_object_slot` | два слота с одним именем |
+| `mod_schema_bad_multiplayer_mode_name` | имя режима не по грамматике |
+| `mod_schema_unknown_object_type` | слот ссылается на неизвестный тип |
+| `mod_schema_bad_object_type_slot` | имя слота не по грамматике |
+| `mod_schema_duplicate_object_type_slot` | два слота с одним именем |
 | `mod_schema_unknown_slot` | `access` на неизвестный слот |
 | `mod_schema_bad_access` | значение вне `owner/host/everyone` |
 | `mod_schema_duplicate_access` | две записи для одного слота |
@@ -157,7 +164,7 @@ mod_schema/behavior error; для callback — ошибка callback'а.
 
 | Код | Причина |
 | --- | --- |
-| `behavior_unknown_object` | регистрация необъявленного объекта |
+| `behavior_unknown_object_type` | регистрация необъявленного типа объекта |
 | `behavior_unknown_multiplayer_mode` | регистрация необъявленного режима |
 | `behavior_duplicate_registration` | повторная регистрация |
 | `behavior_unregistered_multiplayer_mode` | режим объявлен, но не зарегистрирован |

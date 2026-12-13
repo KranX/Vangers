@@ -5,7 +5,7 @@
 | Объект | Грамматика | Пример |
 | --- | --- | --- |
 | mod name | `[a-z][a-z0-9_]*`, 1..32 | `turret`, `extra_items` |
-| object / multiplayer mode name | `mod ":" segment ("/" segment)*` | `turret:turret`, `example:snake/checkpoint` |
+| object type / multiplayer mode name | `mod ":" segment ("/" segment)*` | `turret:turret`, `example:snake/checkpoint` |
 | segment | `[a-z][a-z0-9_]*`, 1..32 | `control_point` |
 | property | `[a-z][a-z0-9_]*`, 1..32 | `holder_station` |
 | slot | `[a-z][a-z0-9_]*`, 1..32 | `checkpoint` |
@@ -19,11 +19,11 @@
 Правила:
 
 - только ASCII;
-- верхний регистр запрещён в именах объектов;
+- верхний регистр запрещён в именах типов объектов;
 - `-`, `.`, `/`, `:` допустимы только там, где указаны;
 - ведущая цифра запрещена;
 - пустой segment запрещён;
-- имя объекта/режима всегда начинается с имени мода;
+- имя типа объекта/режима всегда начинается с имени мода;
 - mod name не может быть ключевым словом Lua: `vangers.mods.<name>`
   использует точечный доступ.
 
@@ -58,7 +58,7 @@ vangers.world.command.spawn.effect
 - метод handle вызывается через двоеточие:
   `object:set(...)`, `multiplayer_mode:finish(...)`;
 - `mod:init` / `mod:start` — методы таблицы `mod`, тоже двоеточие;
-- `mod:register_object` / `mod:register_multiplayer_mode` — методы загрузчика,
+- `mod:register_object_type` / `mod:register_multiplayer_mode` — методы загрузчика,
   двоеточие;
 - функция — глагол в `snake_case`: `create`, `set`, `find`;
 - свойство данных — существительное: `world_id`, `station_id`;
@@ -82,7 +82,7 @@ vangers.world.command.spawn.effect
 | удалить запись | `delete` | `object:delete()` |
 | установить скаляр | `set_*` | `multiplayer_mode:set_title(...)` |
 | поставить интент | `request` | `ctx.input.request(...)` |
-| зарегистрировать | `register_*` | `mod:register_object(...)` |
+| зарегистрировать | `register_*` | `mod:register_object_type(...)` |
 | подписаться | `on` | `ctx.events.on(...)` |
 | таймер | `after` / `every` | `ctx.timer.after(...)` |
 | отменить | `cancel` / `off` | `timer:cancel()` |
@@ -137,18 +137,19 @@ ctx.multiplayer_mode.setting
 
 | Слово | Значение | Не путать с |
 | --- | --- | --- |
-| `object` | сетевой объект | `object_type`, `object_id` |
+| `object` | экземпляр сетевого объекта | `object_type`, `object_id` |
+| `object_type` | схема/тип сетевого объекта | `object` (экземпляр) |
 | `id` | идентификатор | `object_id`, `station_id` |
 | `world` | мир | `world_id`, `world_name` |
 | `owner` | владелец в `access` | `station_id` |
-| `properties` | данные объекта | `save_state`, `ui_state` |
+| `properties` | данные экземпляра | `save_state`, `ui_state` |
 | `settings` | настройки режима | `game_config` |
 | `context` | контекст | `multiplayer_mode_context`, `behavior_context` |
 | `action` | действие | `ui_action`, `net_action` |
 | `multiplayer_mode` | режим | `weapon_mode` |
 | `view` | внешний вид | `object_view`, `multiplayer_mode_view` |
-| `visible_to` | кто видит объект | `net` (namespace) |
-| `access` | кто может менять объект | `owner`, `host`, `everyone` |
+| `visible_to` | кто видит объекты типа | `net` (namespace) |
+| `access` | кто может менять объекты типа | `owner`, `host`, `everyone` |
 | `team` | команда | `station_id` |
 | `host` | клиент-настройщик | `server` |
 | `server` | relay | `host` |
@@ -174,13 +175,14 @@ host, tick, time_ms, map_size, mod_schema_hash, behavior_hash
 | --- | --- |
 | **мод** | пакет с `mod.toml`, необязательным `main.lua` и `content/` |
 | **манифест** | `mod.toml`: идентичность и требования |
-| **схема мода** | `mod_schema`: объекты, режимы, доступ, настройки |
+| **схема мода** | `mod_schema`: типы объектов, режимы, доступ, настройки |
 | **поведение** | результат `mod:start`: view, callbacks, правила |
-| **сетевой объект** | запись с id, владельцем, миром, свойствами и view |
-| **свойства** | данные объекта, которые синхронизируются |
-| **visible_to** | кто видит объект |
+| **тип сетевого объекта** | схема `visible_to` / `properties`, объявленная в `mod:init` |
+| **сетевой объект** | экземпляр типа с id, владельцем, миром, свойствами и view |
+| **свойства** | данные экземпляра, которые синхронизируются |
+| **visible_to** | кто видит объекты типа |
 | **multiplayer-режим** | lifecycle + settings + access + драйвер |
-| **access** | кто может создавать, менять и удалять объект |
+| **access** | кто может создавать, менять и удалять объекты типа |
 | **settings** | типизированные настройки режима |
 | **view** | модель, высота, масштаб, подпись |
 | **станция** | `station_id`, владелец записи |
@@ -199,6 +201,8 @@ host, tick, time_ms, map_size, mod_schema_hash, behavior_hash
 | --- | --- | --- |
 | `vangers.getPlayer()` | глагол в корне | `ctx.world.local_player()` |
 | `vangers.net.new()` | `new` на домене | `ctx.net.objects.create()` |
+| `add_object` | не говорит, что это тип | `add_object_type` |
+| `marker` для типа | путает тип и экземпляр | `marker_type` |
 | `object.owner` | не говорит, что station | `object:station_id()` |
 | `object.world` | число или строка | `object:world_id()` |
 | `properties.role` | role больше нет | `object:visible_to()` |

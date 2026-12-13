@@ -2,7 +2,8 @@
 
 Статус: **target specification, ревизия 6**. Документ описывает итоговое
 состояние, а не текущую реализацию. Ревизия 6 переходит на игровые
-понятия: `object`, `properties`, `visible_to`, `access`, `settings`.
+понятия: `object_type` (тип), `object` (экземпляр), `properties`,
+`visible_to`, `access`, `settings`.
 
 Текущее поведение описано в
 [`scripting/network-mods.md`](../../scripting/network-mods.md),
@@ -24,12 +25,13 @@
 | --- | --- |
 | **мод** | пакет с `mod.toml`, необязательным `main.lua` и `content/` |
 | **манифест** | `mod.toml`: имя, версии, `requires`, `dependencies` |
-| **схема мода** | `mod_schema`: сетевые объекты, режимы, доступ, настройки |
-| **сетевой объект** | запись, которую видят другие игроки: id, владелец, мир, свойства, view |
-| **свойства** | данные объекта, которые синхронизируются |
-| **visible_to** | кто видит объект: `same_world`, `owner`, `team`, `everyone` |
-| **multiplayer-режим** | правила матча: объекты, доступ, настройки, lifecycle |
-| **access** | кто может создавать, менять и удалять объект |
+| **схема мода** | `mod_schema`: типы сетевых объектов, режимы, доступ, настройки |
+| **тип сетевого объекта** | схема `visible_to` / `properties`, объявленная в `mod:init` |
+| **сетевой объект** | экземпляр типа: id, владелец, мир, свойства, view |
+| **свойства** | данные экземпляра, которые синхронизируются |
+| **visible_to** | кто видит объекты типа: `same_world`, `owner`, `team`, `everyone` |
+| **multiplayer-режим** | правила матча: типы объектов, доступ, настройки, lifecycle |
+| **access** | кто может создавать, менять и удалять объекты типа |
 | **settings** | типизированные настройки режима |
 | **view** | модель, высота, масштаб, подпись |
 | **станция** | `station_id`, владелец объекта |
@@ -44,8 +46,8 @@
 
 - формат пакета и манифеста `mod.toml` (schema 2);
 - две фазы Lua: `mod:init(mod_schema)` и `mod:start(ctx)`;
-- схема: `add_object`, `add_multiplayer_mode`;
-- поведение: `register_object`, `register_multiplayer_mode`, view,
+- схема: `add_object_type`, `add_multiplayer_mode`;
+- поведение: `register_object_type`, `register_multiplayer_mode`, view,
   callbacks, драйверы;
 - `ctx` и пространства имён, доступные моду;
 - сетевые объекты: `ctx.net.objects`, свойства, `visible_to`, события;
@@ -73,8 +75,8 @@
 4. **Песочница.** Весь код `main.lua` работает в mod sandbox: чистый
    Lua stdlib плюс `mod`; `mod_schema` и `ctx` приходят аргументами.
 5. **Content-only мод.** `main.lua` не обязателен, если моду не нужны
-   объекты, режимы или поведение.
-6. **Регистрация.** `register_object` / `register_multiplayer_mode`
+   типы объектов, режимы или поведение.
+6. **Регистрация.** `register_object_type` / `register_multiplayer_mode`
    проверяются по `mod_schema`.
 7. **Ошибки.** Ошибка схемы исключает мод; ошибка поведения выгружает
    мод.
@@ -100,6 +102,8 @@
 19. **`config` → `settings`.** Настройки режима.
 20. **`request` → `creation`.** Переменная называется по объекту:
     `marker_creation`, `result_creation`.
+21. **Тип и экземпляр.** `add_object_type` / `object_types` /
+    `ObjectType` — схема и поведение типа; `Object` — экземпляр.
 
 ## 0.5. Карта документов
 
@@ -107,8 +111,8 @@
 | --- | --- |
 | [01-manifest.md](01-manifest.md) | `mod.toml`, `requires`, `dependencies`, пакет |
 | [02-loading.md](02-loading.md) | discovery, фазы, sandbox, ошибки |
-| [03-mod-schema.md](03-mod-schema.md) | `add_object`, `add_multiplayer_mode`, dump |
-| [04-behavior.md](04-behavior.md) | `mod:start`, Object/MultiplayerMode, драйверы |
+| [03-mod-schema.md](03-mod-schema.md) | `add_object_type`, `add_multiplayer_mode`, dump |
+| [04-behavior.md](04-behavior.md) | `mod:start`, ObjectType/MultiplayerMode, драйверы |
 | [05-context.md](05-context.md) | `ctx`, core-пространства, события |
 | [06-objects.md](06-objects.md) | сетевые объекты, свойства, `visible_to` |
 | [07-multiplayer-modes.md](07-multiplayer-modes.md) | lifecycle, access, settings |
@@ -119,7 +123,7 @@
 | [12-refactoring-checklist.md](12-refactoring-checklist.md) | порядок работ, P0–P3, server-задачи, критерии готовности |
 | [appendix-a-naming.md](appendix-a-naming.md) | грамматика имён и словарь |
 | [appendix-b-limits-errors.md](appendix-b-limits-errors.md) | лимиты и коды ошибок |
-| [examples/turret.md](examples/turret.md) | side-мод с объектом и `deploy` |
+| [examples/turret.md](examples/turret.md) | side-мод с типом объекта и `deploy` |
 | [examples/control-point.md](examples/control-point.md) | Lua-режим с результатом |
 | [examples/checkpoint-race.md](examples/checkpoint-race.md) | встроенный драйвер |
 | [examples/content-only.md](examples/content-only.md) | мод без Lua |
@@ -143,7 +147,7 @@ dependencies = []
 local mod = ...
 
 function mod:init(mod_schema)
-	local turret = mod_schema:add_object("turret:turret", {
+	local turret_type = mod_schema:add_object_type("turret:turret", {
 		visible_to = "everyone",
 		properties = {
 			angle = {
@@ -157,11 +161,11 @@ function mod:init(mod_schema)
 end
 
 function mod:start(ctx)
-	local turret = mod:register_object("turret:turret")
-	turret:set_model("BtrEng")
-	turret:set_scale(2.2)
+	local turret_type = mod:register_object_type("turret:turret")
+	turret_type:set_model("BtrEng")
+	turret_type:set_scale(2.2)
 
-	turret:on_tick(function(ctx, object, dt_ms)
+	turret_type:on_tick(function(ctx, object, dt_ms)
 		local angle = object:get("angle")
 		object:set("angle", (angle + 8) % 4096)
 	end)
@@ -176,21 +180,21 @@ return mod
 
 | Фаза | Что вызывает автор |
 | --- | --- |
-| Схема | `mod_schema:add_object`, `mod_schema:add_multiplayer_mode` |
-| Поведение | `mod:register_object`, `Object:set_*`, `Object:on_*`, `mod:register_multiplayer_mode`, `MultiplayerMode:set_*`, `MultiplayerMode:on_*`, `MultiplayerMode:use_*` |
+| Схема | `mod_schema:add_object_type`, `mod_schema:add_multiplayer_mode` |
+| Поведение | `mod:register_object_type`, `ObjectType:set_*`, `ObjectType:on_*`, `mod:register_multiplayer_mode`, `MultiplayerMode:set_*`, `MultiplayerMode:on_*`, `MultiplayerMode:use_*` |
 | Runtime | `ctx.log`, `ctx.events`, `ctx.timer`, `ctx.rng`, `ctx.save`, `ctx.content`, `ctx.world`, `ctx.net`, `ctx.multiplayer_mode`, `ctx.input`, `ctx.ui`, `ctx.audio`, `ctx.fx` |
 | Объекты | `ctx.net.objects.create/get/find/delete/on`, `Object:get/set/set_view/set_visible_to/delete/on` |
 | Режим | `ctx.multiplayer_mode.context/setting/is_host/object_type/show_message/set_compass/set_spawn/finish` |
-| Handles | `Object`, `ObjectCreation`, `Actor`, `CommandRequest`, `Subscription`, `Timer` |
+| Handles | `ObjectType`, `Object`, `ObjectCreation`, `Actor`, `CommandRequest`, `Subscription`, `Timer` |
 
 ## 0.8. Частые вопросы
 
 | Вопрос | Где ответ |
 | --- | --- |
 | Что такое `mod_schema`? | [03-mod-schema.md, 3.1](03-mod-schema.md#31-что-такое-mod_schema) |
-| Что такое сетевой объект? | [03-mod-schema.md, 3.2](03-mod-schema.md#32-сетевой-объект) |
+| Что такое тип сетевого объекта? | [03-mod-schema.md, 3.2](03-mod-schema.md#32-тип-сетевого-объекта-и-экземпляр) |
 | Что такое `visible_to`? | [03-mod-schema.md, visible_to](03-mod-schema.md#visible_to) |
-| Что такое `properties`? | [03-mod-schema.md, 3.4](03-mod-schema.md#34-свойства-объекта) |
+| Что такое `properties`? | [03-mod-schema.md, 3.4](03-mod-schema.md#34-свойства-типа-объекта) |
 | Что такое `access`? | [03-mod-schema.md, 3.6](03-mod-schema.md#36-доступ) |
 | Что такое `settings`? | [03-mod-schema.md, 3.7](03-mod-schema.md#37-настройки-режима) |
 | Где `multiplayer_mode` используется в single-player? | [07-multiplayer-modes.md, 7.4](07-multiplayer-modes.md#74-где-режим-активен) |

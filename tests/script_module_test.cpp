@@ -380,7 +380,7 @@ int main() {
 			Check(alpha_package->mod_schema.has_value(), "schema2 alpha compiled schema");
 			if (alpha_package->mod_schema.has_value()) {
 				Check(
-					alpha_package->mod_schema->objects.size() == 1,
+					alpha_package->mod_schema->object_types.size() == 1,
 					"schema2 alpha object count"
 				);
 			}

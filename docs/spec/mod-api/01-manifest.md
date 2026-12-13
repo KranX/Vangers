@@ -25,7 +25,7 @@ mods/turret/
 - `content/` — корень content-пака; файлы `content/**/*.toml`
   загружаются по относительному пути, отсортированные по нему;
 - `content/types.toml` и `content/modes.toml` в schema 2
-  **запрещены**: объекты и режимы живут в `mod:init`;
+  **запрещены**: типы объектов и режимы живут в `mod:init`;
 - content TOML не может содержать секции `[[objects]]` или
   `[[game_modes]]`: это legacy-`mod_schema`, ошибка
   `manifest_legacy_mod_schema_section`;
@@ -44,7 +44,7 @@ mods/extra_items/
    └─ items.toml
 ```
 
-`main.lua` не нужен, если мод не объявляет объекты, режимы и поведение.
+`main.lua` не нужен, если мод не объявляет типы объектов, режимы и поведение.
 
 ## 1.2. `mod.toml`
 
@@ -94,7 +94,7 @@ name = [a-z][a-z0-9_]*       1..32 символа
   `vangers.mods.<name>` не разбирается как поле; ошибка
   `manifest_reserved_name`;
 - имя уникально среди включённых модов;
-- имя совпадает с namespace объектов и режимов: мод `turret` объявляет
+- имя совпадает с namespace типов объектов и режимов: мод `turret` объявляет
   `turret:*`, а не `weapons:turret`.
 
 Следствие про namespace важно: `vangers.mods.turret` всегда доступен без
@@ -271,9 +271,9 @@ mods/extra_items/
    └─ items.toml
 ```
 
-Такой мод не объявляет объекты и режимы. Его `mod_schema` пуст, поведение
+Такой мод не объявляет типы объектов и режимы. Его `mod_schema` пуст, поведение
 отсутствует. Он участвует в manifest и package hash, но не добавляет
-записей в реестр объектов или game config.
+записей в реестр типов объектов или game config.
 
 Подробнее — в [examples/content-only.md](examples/content-only.md).
 

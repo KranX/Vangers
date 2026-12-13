@@ -27,7 +27,7 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	schema.version = "1.0.0";
 	schema.requires = {"net.objects", "content"};
 
-	ObjectSchema checkpoint;
+	ObjectTypeSchema checkpoint;
 	checkpoint.name = "example:snake_checkpoint";
 	checkpoint.visible_to = ObjectVisibility::Everyone;
 	PropertySchema index;
@@ -37,9 +37,9 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	index.max_value = 63;
 	index.required = true;
 	checkpoint.properties.push_back(index);
-	schema.objects.push_back(checkpoint);
+	schema.object_types.push_back(checkpoint);
 
-	ObjectSchema progress;
+	ObjectTypeSchema progress;
 	progress.name = "example:snake_progress";
 	progress.visible_to = ObjectVisibility::Owner;
 	PropertySchema expected;
@@ -48,13 +48,13 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	expected.min_value = -1;
 	expected.max_value = 63;
 	progress.properties.push_back(expected);
-	schema.objects.push_back(progress);
+	schema.object_types.push_back(progress);
 
 	MultiplayerModeSchema mode;
 	mode.name = "example:snake";
 	mode.default_access = ModAccess::Owner;
-	mode.slots.push_back(ObjectSlot{"progress", "example:snake_progress"});
-	mode.slots.push_back(ObjectSlot{"checkpoint", "example:snake_checkpoint"});
+	mode.slots.push_back(ObjectTypeSlot{"progress", "example:snake_progress"});
+	mode.slots.push_back(ObjectTypeSlot{"checkpoint", "example:snake_checkpoint"});
 	AccessEntry access;
 	access.slot = "checkpoint";
 	access.access.create = ModAccess::Host;
@@ -118,60 +118,60 @@ int main() {
 
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.push_back(schema.objects.front());
-		ExpectInvalid(schema, "mod_schema_duplicate_object", "duplicate object");
+		schema.object_types.push_back(schema.object_types.front());
+		ExpectInvalid(schema, "mod_schema_duplicate_object_type", "duplicate object type");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().name = "other:snake_checkpoint";
-		ExpectInvalid(schema, "mod_schema_bad_object_name", "bad object name");
+		schema.object_types.front().name = "other:snake_checkpoint";
+		ExpectInvalid(schema, "mod_schema_bad_object_type_name", "bad object type name");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().version = 0;
+		schema.object_types.front().version = 0;
 		ExpectInvalid(schema, "mod_schema_bad_version", "bad object version");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().visible_to = static_cast<ObjectVisibility>(99);
+		schema.object_types.front().visible_to = static_cast<ObjectVisibility>(99);
 		ExpectInvalid(schema, "mod_schema_bad_visible_to", "bad visibility");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().team = 3;
+		schema.object_types.front().team = 3;
 		ExpectInvalid(schema, "mod_schema_bad_team", "team without team visibility");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().visible_to = ObjectVisibility::Team;
-		schema.objects.front().team = 32;
+		schema.object_types.front().visible_to = ObjectVisibility::Team;
+		schema.object_types.front().team = 32;
 		ExpectInvalid(schema, "mod_schema_bad_team", "team out of range");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().properties.push_back(schema.objects.front().properties.front());
+		schema.object_types.front().properties.push_back(schema.object_types.front().properties.front());
 		ExpectInvalid(schema, "mod_schema_duplicate_property", "duplicate property");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().properties.front().name = "Bad";
+		schema.object_types.front().properties.front().name = "Bad";
 		ExpectInvalid(schema, "mod_schema_bad_property", "bad property name");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().properties.front().name = "visible_to";
+		schema.object_types.front().properties.front().name = "visible_to";
 		ExpectInvalid(schema, "mod_schema_reserved_property", "reserved property");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().properties.front().min_value = 64;
-		schema.objects.front().properties.front().max_value = 63;
+		schema.object_types.front().properties.front().min_value = 64;
+		schema.object_types.front().properties.front().max_value = 63;
 		ExpectInvalid(schema, "mod_schema_bad_range", "bad int range");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.objects.front().properties.front().type = EntityStateFieldType::Text;
-		schema.objects.front().properties.front().max_text_bytes = 0;
+		schema.object_types.front().properties.front().type = EntityStateFieldType::Text;
+		schema.object_types.front().properties.front().max_text_bytes = 0;
 		ExpectInvalid(schema, "mod_schema_bad_range", "bad text range");
 	}
 	{
@@ -186,13 +186,13 @@ int main() {
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.modes.front().slots.front().object_name = "example:missing";
-		ExpectInvalid(schema, "mod_schema_unknown_object", "unknown object slot");
+		schema.modes.front().slots.front().object_type_name = "example:missing";
+		ExpectInvalid(schema, "mod_schema_unknown_object_type", "unknown object type slot");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
 		schema.modes.front().slots.push_back(schema.modes.front().slots.front());
-		ExpectInvalid(schema, "mod_schema_duplicate_object_slot", "duplicate slot");
+		ExpectInvalid(schema, "mod_schema_duplicate_object_type_slot", "duplicate object type slot");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
@@ -231,8 +231,8 @@ int main() {
 		NormalizeModSchema(&schema);
 		Check(schema.requires.front() == "content", "requires sorted");
 		Check(
-			schema.objects.front().name == "example:snake_checkpoint",
-			"objects sorted"
+			schema.object_types.front().name == "example:snake_checkpoint",
+			"object types sorted"
 		);
 		Check(
 			schema.modes.front().slots.front().slot == "checkpoint",

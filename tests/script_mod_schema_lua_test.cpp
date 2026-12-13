@@ -65,13 +65,13 @@ int main() {
 			"valid.lua",
 			"local mod = ...\n"
 			"function mod:init(mod_schema)\n"
-			"  local checkpoint = mod_schema:add_object('example:snake_checkpoint', {\n"
+			"  local checkpoint_type = mod_schema:add_object_type('example:snake_checkpoint', {\n"
 			"    visible_to = 'everyone',\n"
 			"    properties = {\n"
 			"      index = { type = 'int', min = 0, max = 63, required = true },\n"
 			"    },\n"
 			"  })\n"
-			"  local progress = mod_schema:add_object('example:snake_progress', {\n"
+			"  local progress_type = mod_schema:add_object_type('example:snake_progress', {\n"
 			"    visible_to = 'owner',\n"
 			"    properties = {\n"
 			"      expected = { type = 'int', min = -1, max = 63 },\n"
@@ -79,7 +79,7 @@ int main() {
 			"  })\n"
 			"  mod_schema:add_multiplayer_mode('example:snake', {\n"
 			"    default_access = 'owner',\n"
-			"    objects = { checkpoint = checkpoint, progress = progress },\n"
+			"    object_types = { checkpoint = checkpoint_type, progress = progress_type },\n"
 			"    access = {\n"
 			"      checkpoint = { create = 'host', update = 'host', delete = 'host' },\n"
 			"    },\n"
@@ -93,7 +93,7 @@ int main() {
 		CompiledModSchema schema;
 		std::string error;
 		Check(Run(path, &schema, &error), "valid sandbox schema", error);
-		Check(schema.objects.size() == 2, "sandbox object count");
+		Check(schema.object_types.size() == 2, "sandbox object count");
 		Check(schema.modes.size() == 1, "sandbox mode count");
 		if (schema.modes.size() == 1) {
 			Check(schema.modes[0].slots.size() == 2, "sandbox slot count");
@@ -112,7 +112,7 @@ int main() {
 		CompiledModSchema schema;
 		std::string error;
 		Check(Run(path, &schema, &error), "sandbox without mod:init", error);
-		Check(schema.objects.empty(), "empty sandbox objects");
+		Check(schema.object_types.empty(), "empty sandbox objects");
 		Check(schema.modes.empty(), "empty sandbox modes");
 	}
 
@@ -123,7 +123,7 @@ int main() {
 			"local mod = ...\n"
 			"function mod:init(mod_schema)\n"
 			"  for wave = 1, 2 do\n"
-			"    mod_schema:add_object('example:wave_' .. wave, { visible_to = 'everyone' })\n"
+			"    mod_schema:add_object_type('example:wave_' .. wave, { visible_to = 'everyone' })\n"
 			"  end\n"
 			"end\n"
 			"return mod\n"
@@ -131,7 +131,7 @@ int main() {
 		CompiledModSchema schema;
 		std::string error;
 		Check(Run(path, &schema, &error), "computed sandbox schema", error);
-		Check(schema.objects.size() == 2, "computed object count");
+		Check(schema.object_types.size() == 2, "computed object count");
 	}
 
 	{
@@ -200,7 +200,7 @@ int main() {
 			"missing_visibility.lua",
 			"local mod = ...\n"
 			"function mod:init(mod_schema)\n"
-			"  mod_schema:add_object('example:thing', { properties = {} })\n"
+			"  mod_schema:add_object_type('example:thing', { properties = {} })\n"
 			"end\n"
 			"return mod\n"
 		);
@@ -216,7 +216,7 @@ int main() {
 			"bad_range.lua",
 			"local mod = ...\n"
 			"function mod:init(mod_schema)\n"
-			"  mod_schema:add_object('example:thing', {\n"
+			"  mod_schema:add_object_type('example:thing', {\n"
 			"    visible_to = 'everyone',\n"
 			"    properties = { index = { type = 'int', min = 10, max = 0 } },\n"
 			"  })\n"
