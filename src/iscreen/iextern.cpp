@@ -1796,10 +1796,8 @@ void iSortPlayers(int mode) {
 	PlayerData *p = players_list.first();
 	num = players_list.size();
 
-	if (iPlayers)
-		delete iPlayers;
-	if (iPlayerRatings)
-		delete iPlayerRatings;
+	delete[] iPlayers;
+	delete[] iPlayerRatings;
 
 	iPlayers = new PlayerData *[num];
 	iPlayerRatings = new double[num];

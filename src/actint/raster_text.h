@@ -6,9 +6,17 @@
 namespace xgr::text {
 class Image;
 }
+namespace vangers::actint {
+struct TextLayout;
+}
+struct sqFont;
 
 // UTF-8 entry points for actint, dispatched to bitmap or TTF by video.ttf_text.
 // The original bitmap APIs remain CP866 for legacy callers and glyph indices.
+// Startup has a system font but no actint bitmap tables yet. Returns the advance.
+int aOutSystemTextUtf8(int x, int y, sqFont &font, const char *text, int color);
+std::shared_ptr<const xgr::text::Image>
+aPaintScreenText(int x, int y, const vangers::actint::TextLayout &layout);
 void aOutText32(int x, int y, int color, void *text, int font, int hspace, int vspace);
 int aTextWidth32(void *text, int font, int hspace);
 int aTextHeight32(void *text, int font, int vspace);

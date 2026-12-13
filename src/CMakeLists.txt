@@ -250,64 +250,34 @@ if (NOT ANDROID)
 	CONFIGURE_VANGERS_TARGET(vangers_iscreen_compiler)
 
 	IF(BUILD_TESTING)
-		FOREACH(script_mode source binary)
-			ADD_EXECUTABLE(actint_script_${script_mode}_test
+		function(ADD_VANGERS_RUNTIME_TEST target script_mode)
+			ADD_EXECUTABLE(${target}
 				${vangers_SCRIPT_SRCS}
 				$<TARGET_OBJECTS:vangers_common>
-				../tests/actint_script_test.cpp
-				../tests/actint_render_test.cpp
+				${ARGN}
 				../lib/xtool/xerrhead.cpp
 			)
-			TARGET_COMPILE_DEFINITIONS(actint_script_${script_mode}_test PRIVATE
+			TARGET_COMPILE_DEFINITIONS(${target} PRIVATE
 				SDL_ShowSimpleMessageBox=VangersTest_ShowSimpleMessageBox
 			)
 			IF(script_mode STREQUAL "binary")
-				TARGET_COMPILE_DEFINITIONS(actint_script_${script_mode}_test PRIVATE _BINARY_SCRIPT_)
+				TARGET_COMPILE_DEFINITIONS(${target} PRIVATE _BINARY_SCRIPT_)
 			ENDIF()
-			CONFIGURE_VANGERS_TARGET(actint_script_${script_mode}_test)
-			ADD_EXECUTABLE(iscreen_${script_mode}_test
-				${vangers_SCRIPT_SRCS}
-				$<TARGET_OBJECTS:vangers_common>
-				../tests/iscreen_runtime_test.cpp
-				../lib/xtool/xerrhead.cpp
-			)
-			TARGET_COMPILE_DEFINITIONS(iscreen_${script_mode}_test PRIVATE SDL_ShowSimpleMessageBox=VangersTest_ShowSimpleMessageBox)
-			IF(script_mode STREQUAL "binary")
-				TARGET_COMPILE_DEFINITIONS(iscreen_${script_mode}_test PRIVATE _BINARY_SCRIPT_)
-			ENDIF()
-			CONFIGURE_VANGERS_TARGET(iscreen_${script_mode}_test)
-			ADD_EXECUTABLE(acs_${script_mode}_test
-				${vangers_SCRIPT_SRCS}
-				$<TARGET_OBJECTS:vangers_common>
-				../tests/acs_runtime_test.cpp
-				../lib/xtool/xerrhead.cpp)
-			TARGET_COMPILE_DEFINITIONS(acs_${script_mode}_test PRIVATE SDL_ShowSimpleMessageBox=VangersTest_ShowSimpleMessageBox)
-			IF(script_mode STREQUAL "binary")
-				TARGET_COMPILE_DEFINITIONS(acs_${script_mode}_test PRIVATE _BINARY_SCRIPT_)
-			ENDIF()
-			CONFIGURE_VANGERS_TARGET(acs_${script_mode}_test)
-		ENDFOREACH()
-        ADD_EXECUTABLE(compass_runtime_test
-            ${vangers_SCRIPT_SRCS}
-            $<TARGET_OBJECTS:vangers_common>
-            ../tests/compass_runtime_test.cpp
-            ../lib/xtool/xerrhead.cpp)
-        TARGET_COMPILE_DEFINITIONS(compass_runtime_test PRIVATE _BINARY_SCRIPT_ SDL_ShowSimpleMessageBox=VangersTest_ShowSimpleMessageBox)
-        CONFIGURE_VANGERS_TARGET(compass_runtime_test)
+			CONFIGURE_VANGERS_TARGET(${target})
+		endfunction()
 
-		FOREACH(mode runtime source)
-			ADD_EXECUTABLE(diagen_${mode}_test
-				${vangers_SCRIPT_SRCS}
-				$<TARGET_OBJECTS:vangers_common>
-				../tests/diagen_runtime_test.cpp
-				../lib/xtool/xerrhead.cpp)
-			TARGET_COMPILE_DEFINITIONS(diagen_${mode}_test PRIVATE _BINARY_SCRIPT_
-				SDL_ShowSimpleMessageBox=VangersTest_ShowSimpleMessageBox)
-			IF(mode STREQUAL "source")
-				TARGET_COMPILE_DEFINITIONS(diagen_${mode}_test PRIVATE DIAGEN_TEST)
-			ENDIF()
-			CONFIGURE_VANGERS_TARGET(diagen_${mode}_test)
+		FOREACH(mode source binary)
+			ADD_VANGERS_RUNTIME_TEST(actint_script_${mode}_test ${mode}
+				../tests/actint_script_test.cpp ../tests/actint_render_test.cpp)
+			ADD_VANGERS_RUNTIME_TEST(iscreen_${mode}_test ${mode} ../tests/iscreen_runtime_test.cpp)
+			ADD_VANGERS_RUNTIME_TEST(acs_${mode}_test ${mode} ../tests/acs_runtime_test.cpp)
 		ENDFOREACH()
+		ADD_VANGERS_RUNTIME_TEST(compass_runtime_test binary ../tests/compass_runtime_test.cpp)
+
+		# Both Diagen tests use binary UI scripts. DIAGEN_TEST selects the dialogue parser.
+		ADD_VANGERS_RUNTIME_TEST(diagen_runtime_test binary ../tests/diagen_runtime_test.cpp)
+		ADD_VANGERS_RUNTIME_TEST(diagen_source_test binary ../tests/diagen_runtime_test.cpp)
+		TARGET_COMPILE_DEFINITIONS(diagen_source_test PRIVATE DIAGEN_TEST)
 	ENDIF()
 
 	ADD_CUSTOM_TARGET(compile_iscreen_scripts

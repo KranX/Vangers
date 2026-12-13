@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <string_view>
 
 #include "../iscreen/iscreen.h"
 #include "../network.h"
@@ -94,7 +95,6 @@ int acsInputFlag = 0;
 
 int acsFirstRedraw = 0;
 
-char *acsBackupStr = NULL;
 aciScreenDispatcher *acsScrD;
 
 HFont **acsFntTable = NULL;
@@ -311,19 +311,6 @@ aciScreenDispatcher::~aciScreenDispatcher(void) {
 }
 
 aciScreenEventLine::aciScreenEventLine(void) {
-	int i;
-	table = new aciScreenEventCommand *[ACS_EVENT_LINE_SIZE];
-	mem_heap = new char[ACS_EVENT_LINE_SIZE * sizeof(aciScreenEventCommand)];
-	for (i = 0; i < ACS_EVENT_LINE_SIZE; i++) {
-		table[i] = (aciScreenEventCommand *)(mem_heap + i * sizeof(aciScreenEventCommand));
-		table[i]->init();
-	}
-	clear();
-}
-
-aciScreenEventLine::~aciScreenEventLine(void) {
-	delete[] mem_heap;
-	delete[] table;
 	clear();
 }
 
@@ -682,11 +669,12 @@ void aciScreenEventCommand::init(void) {
 
 void aciScreenEventLine::put(int cd, int dt0, int dt1, int dt2, int dt3) {
 	if (size < ACS_EVENT_LINE_SIZE) {
-		table[last_index]->code = cd;
-		table[last_index]->data[0] = dt0;
-		table[last_index]->data[1] = dt1;
-		table[last_index]->data[2] = dt2;
-		table[last_index]->data[3] = dt3;
+		auto &command = table[last_index];
+		command.code = cd;
+		command.data[0] = dt0;
+		command.data[1] = dt1;
+		command.data[2] = dt2;
+		command.data[3] = dt3;
 
 		last_index++;
 		if (last_index >= ACS_EVENT_LINE_SIZE)
@@ -699,7 +687,7 @@ void aciScreenEventLine::put(int cd, int dt0, int dt1, int dt2, int dt3) {
 aciScreenEventCommand *aciScreenEventLine::get(void) {
 	aciScreenEventCommand *p;
 	if (size) {
-		p = table[first_index];
+		p = &table[first_index];
 
 		first_index++;
 		if (first_index >= ACS_EVENT_LINE_SIZE)
@@ -781,6 +769,12 @@ aciScreen *aciScreenDispatcher::GetScreen(int id) {
 
 aciScreenObject *aciScreenDispatcher::GetObject(int id) {
 	return curScr->GetObject(id);
+}
+
+aciScreenInputField *aciScreenDispatcher::GetInputField(int id) {
+	auto *obj = GetObject(id);
+	return obj && obj->type == ACS_INPUT_FIELD_OBJ ? static_cast<aciScreenInputField *>(obj)
+												   : nullptr;
 }
 
 aciScreenObject *aciScreen::GetObject(int id) {
@@ -1548,21 +1542,16 @@ void aciScreenDispatcher::InputQuant(SDL_Event *event) {
 }
 
 void aciScreenDispatcher::PrepareInput(int obj_id) {
-	int sz;
-	aciScreenInputField *p = (aciScreenInputField *)GetObject(obj_id);
-	if (p) {
+	if (auto *p = GetInputField(obj_id)) {
 		if (activeInput) {
 			activeInput->StopEvents();
 			CancelInput();
 		}
-		sz = strlen(p->string) + 1;
-		if (!acsBackupStr) {
-			acsBackupStr = new char[sz];
-			strcpy(acsBackupStr, p->string);
-		}
-		p->string[sz - 1] = '_';
-		p->string[sz] = 0;
-		p->flags |= ACS_ACTIVE_STRING;
+		inputBackup = p->string;
+		const auto end = p->placeholder ? 0 : inputBackup.size();
+		p->string[end] = '_';
+		p->string[end + 1] = 0;
+		p->flags |= ACS_ACTIVE_STRING | ACS_REDRAW_OBJECT;
 		activeInput = p;
 		if (!SDL_StartTextInput(XGR_Obj.get_window()))
 			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
@@ -1635,23 +1624,8 @@ void acsFreeFonts(void) {
 
 std::shared_ptr<const xgr::text::Image>
 acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space) {
-	if (acsTtf) {
-		auto layout = acsLayout((const char *)str, fnt, col, space);
-		if (layout.image) {
-			auto *layer =
-				xgr::text::prepare(XGR_Obj.get_active_render_buffer(), XGR_MAXX, XGR_MAXY, false);
-			layout.ink_bounds.x += x;
-			layout.ink_bounds.y += y;
-			const SDL_Rect clip{XGR_Obj.clipLeft,
-				XGR_Obj.clipTop,
-				XGR_Obj.clipRight - XGR_Obj.clipLeft,
-				XGR_Obj.clipBottom - XGR_Obj.clipTop};
-			layer->paint(
-				layout.ink_bounds, layout.image, XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr
-			);
-		}
-		return layout.image;
-	}
+	if (acsTtf)
+		return aPaintScreenText(x, y, acsLayout((const char *)str, fnt, col, space));
 	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
 	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str), col_sz;
@@ -1723,25 +1697,32 @@ int acsStrLen(int fnt, unsigned char *str, int space) {
 	return len;
 }
 
+bool aciScreenInputField::is_blank() const {
+	return std::string_view(string).find_first_not_of(' ') == std::string_view::npos;
+}
+
 void aciScreenDispatcher::CancelInput(void) {
-	strcpy(activeInput->string, acsBackupStr);
+	activeInput->set_string(inputBackup.c_str());
 	activeInput->flags |= ACS_REDRAW_OBJECT;
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
-	delete[] acsBackupStr;
-	acsBackupStr = NULL;
+	inputBackup.clear();
 	SDL_StopTextInput(XGR_Obj.get_window());
 }
 
 void aciScreenDispatcher::DoneInput(void) {
-	int sz;
-	sz = strlen(activeInput->string);
-	activeInput->string[sz - 1] = 0;
+	// The cursor is a single trailing ASCII byte, even while blinking.
+	auto *value = activeInput->string;
+	value[std::strlen(value) - 1] = 0;
+	if (activeInput->placeholder && activeInput->is_blank()) {
+		CancelInput();
+		return;
+	}
+	activeInput->placeholder = false;
 	activeInput->flags |= ACS_REDRAW_OBJECT;
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
-	delete[] acsBackupStr;
-	acsBackupStr = NULL;
+	inputBackup.clear();
 	SDL_StopTextInput(XGR_Obj.get_window());
 }
 
@@ -1769,44 +1750,26 @@ void aciScreenInputField::init(void) {
 }
 
 void aciScreenInputField::change_state(void) {
-	if (!strcmp(string, aciSTR_OFF)) {
-		set_string(aciSTR_ON);
-	} else {
-		set_string(aciSTR_OFF);
-	}
-	flags |= ACS_REDRAW_OBJECT;
+	set_state(!toggleOn);
 }
 
 void aciScreenInputField::set_state(int v) {
-	if (v) {
-		set_string(aciSTR_ON);
-	} else {
-		set_string(aciSTR_OFF);
-	}
+	toggleOn = v != 0;
+	set_string(toggleOn ? aciSTR_ON : aciSTR_OFF);
 	flags |= ACS_REDRAW_OBJECT;
 }
 
-int aciScreenInputField::get_state(void) {
-	if (!strcmp(string, aciSTR_OFF))
-		return 0;
-	return 1;
-}
-
 void acsChangeStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
+	if (auto *p = acsScrD->GetInputField(id))
 		p->change_state();
 }
 
 void acsSetStrState(int id, int state) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
+	if (auto *p = acsScrD->GetInputField(id))
 		p->set_state(state);
 }
 
 int acsGetStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
-		return p->get_state();
-	return 0;
+	const auto *p = acsScrD->GetInputField(id);
+	return p && p->get_state();
 }

@@ -2630,18 +2630,17 @@ void LoadingMessage(int flush) {
 		char col0[3] = {0, 0, 0};
 		XGR_SetPal(col0, 0, 1);
 		XGR_Fill(0);
+	} else {
+		// gameQuant can repaint the two loading lines without a full screen clear.
+		xgr::text::erase(XGR_Obj.get_active_render_buffer(), {7, XGR_MAXY - 36, XGR_MAXX - 7, 36});
 	}
-	char *str = getRC();
-	sysfont.draw(8, XGR_MAXY - 35, (unsigned char *)str, 255, -1);
-	XBuffer buf;
-	buf < vangers::localization::legacy_text("service.loading");
-	int len = MAX(strlen(str), strlen(buf.GetBuf()));
-	sysfont.draw(8, XGR_MAXY - 20, (unsigned char *)(buf.GetBuf()), 255, -1);
-	XGR_LineTo(8, XGR_MAXY - 45, len * 8 + 5 + 16, 2, 255);
-	XGR_LineTo(8 + len * 8 + 11, XGR_MAXY - 45 - 7, 2 * 7, 3, 255);
-	// if(flush){
-	//	XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
-	// }
+	const int title = aOutSystemTextUtf8(8, XGR_MAXY - 35, sysfont, getRC(), 255);
+	const int message = aOutSystemTextUtf8(
+		8, XGR_MAXY - 20, sysfont, vangers::localization::text("service.loading"), 255
+	);
+	const int width = std::min(std::max(title, message), XGR_MAXX - 29);
+	XGR_LineTo(8, XGR_MAXY - 45, width + 21, XGR_RIGHT, 255);
+	XGR_LineTo(8 + width + 11, XGR_MAXY - 52, 14, XGR_BOTTOM, 255);
 }
 
 void theEND(void) {
