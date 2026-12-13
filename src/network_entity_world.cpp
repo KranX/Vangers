@@ -18,6 +18,7 @@ struct RenderedEntity {
 	int x = 0;
 	int y = 0;
 	int z = 0;
+	int scale_percent = 100;
 	std::string model;
 	std::string label;
 };
@@ -49,7 +50,8 @@ RenderedEntity Describe(const NetworkEntityRecord &record) {
 	description.revision = record.revision;
 	description.x = record.x;
 	description.y = record.y;
-	description.z = static_cast<int>(FieldInt(record, "z", 0));
+	description.z = static_cast<int>(FieldInt(record, "z", 128));
+	description.scale_percent = static_cast<int>(FieldInt(record, "scale_percent", 100));
 	description.model = FieldText(record, "model");
 	description.label = FieldText(record, "label");
 	if (description.label.empty()) {
@@ -60,7 +62,8 @@ RenderedEntity Describe(const NetworkEntityRecord &record) {
 
 bool Same(const RenderedEntity &left, const RenderedEntity &right) {
 	return left.revision == right.revision && left.x == right.x && left.y == right.y &&
-		   left.z == right.z && left.model == right.model && left.label == right.label;
+		   left.z == right.z && left.scale_percent == right.scale_percent &&
+		   left.model == right.model && left.label == right.label;
 }
 
 void Despawn(std::uint64_t id) {
@@ -108,6 +111,7 @@ void NetworkEntityWorldQuant(int world) {
 		request.x = description.x;
 		request.y = description.y;
 		request.z = description.z;
+		request.scale_percent = description.scale_percent;
 		request.label = description.label;
 		std::string error;
 		if (!vangers::uvs::ScriptedWorldSpawn(request, &error)) {

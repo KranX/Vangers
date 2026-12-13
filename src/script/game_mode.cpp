@@ -266,6 +266,12 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
+	if (mode.checkpoint_scale_percent < 10 || mode.checkpoint_scale_percent > 1000) {
+		if (error != nullptr) {
+			*error = "game mode checkpoint scale is out of range";
+		}
+		return false;
+	}
 	if (mode.spawn_radius < 0 || mode.spawn_radius > kMaxSpawnRadius) {
 		if (error != nullptr) {
 			*error = "game mode spawn radius is out of range";
@@ -331,6 +337,10 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	HashString(&hash, mode.checkpoint_model);
 	HashString(&hash, mode.checkpoint_type);
 	HashString(&hash, mode.label_prefix);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.checkpoint_scale_percent))
+	);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_radius)));
 	HashU64(
 		&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_ring_slots))

@@ -4817,8 +4817,10 @@ void VangerUnit::Quant(void) {
 		uvsPoint->update(R_curr.x, R_curr.y);
 
 	if (NetworkON && (Status & SOBJ_ACTIVE)) {
-		if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum >= GloryPlaceNum &&
-			ExternalMode == EXTERNAL_MODE_NORMAL) {
+		// Content modes finish the race directly from the relay chain; do not
+		// route the player through the legacy post-checkpoint passage.
+		if (my_server_data.GameType == PASSEMBLOSS && NetworkGameModeCheckpointCount() == 0 &&
+			UsedCheckNum >= GloryPlaceNum && ExternalMode == EXTERNAL_MODE_NORMAL) {
 			ExternalLock = 1;
 			ExternalObject = NULL;
 

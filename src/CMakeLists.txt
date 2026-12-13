@@ -195,6 +195,14 @@ CONFIGURE_VANGERS_TARGET(vangers)
 
 TARGET_LINK_LIBRARIES(vangers PRIVATE toml11::toml11)
 
+# Keep a PDB next to the executable so the in-game crash handler can resolve
+# its stack trace through dbghelp. GNU ld 2.4x supports emitting PDB directly.
+if (MINGW)
+	TARGET_LINK_OPTIONS(vangers PRIVATE
+		"-Wl,--pdb=${CMAKE_CURRENT_BINARY_DIR}/vangers.pdb"
+	)
+endif()
+
 # Development-only legacy content importer. It links the same sources as the
 # game plus the retained text parser and native graph loaders; the runtime
 # target never links this executable.

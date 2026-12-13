@@ -1,17 +1,18 @@
 [[objects]]
 name = "example:snake_checkpoint"
 version = 1
-model = "vxod10"
+model = "Teleport"
 
 [[game_modes]]
 name = "example:snake"
 title = "Snake"
 version = 1
 base = "passembloss"
-checkpoint_model = "vxod10"
+checkpoint_model = "Teleport"
 checkpoint_type = "example:snake_checkpoint"
-label_prefix = "#"
-spawn_radius = 250
+label_prefix = ""
+checkpoint_scale_percent = 250
+spawn_radius = 400
 spawn_ring_slots = 8
 
 [[game_modes.fields]]
@@ -47,48 +48,48 @@ next = 1
 
 [[game_modes.checkpoints]]
 index = 1
-x = 64
+x = 300
 y = 0
 next = 2
 
 [[game_modes.checkpoints]]
 index = 2
-x = 128
+x = 600
 y = 0
-next = 5
+next = 3
 
 [[game_modes.checkpoints]]
 index = 3
-x = 128
-y = 64
-next = 6
+x = 600
+y = 300
+next = 4
 
 [[game_modes.checkpoints]]
 index = 4
-x = 64
-y = 64
-next = 3
+x = 300
+y = 300
+next = 5
 
 [[game_modes.checkpoints]]
 index = 5
 x = 0
-y = 64
-next = 4
+y = 300
+next = 6
 
 [[game_modes.checkpoints]]
 index = 6
 x = 0
-y = 128
+y = 600
 next = 7
 
 [[game_modes.checkpoints]]
 index = 7
-x = 64
-y = 128
+x = 300
+y = 600
 next = 8
 
 [[game_modes.checkpoints]]
 index = 8
-x = 128
-y = 128
+x = 600
+y = 600
 next = -1

@@ -44,6 +44,10 @@
 extern listElem *EscaveTail;
 extern listElem *SpotTail;
 
+// In-world text uses the actint fonts loaded by the game itself; the UI
+// HFntTable is only initialized for the screen/menu layer and is null here.
+void aOutText32clip(int x, int y, int color, void *text, int font, int hspace, int vspace);
+
 namespace vangers::uvs {
 namespace {
 
@@ -80,70 +84,31 @@ int current_world = 0;
 
 constexpr std::size_t kMaxScriptedWorldObjects = 64;
 
-struct LabelGlyph {
-	char character;
-	unsigned char rows[5];
-};
-
-// Minimal 3x5 pixel font for checkpoint numbers. Keeping it in code avoids a
-// dependency on the actint UI font while the relay/entity path is validated.
-const LabelGlyph kLabelGlyphs[] = {
-	{'0', {0b111, 0b101, 0b101, 0b101, 0b111}},
-	{'1', {0b010, 0b110, 0b010, 0b010, 0b111}},
-	{'2', {0b111, 0b001, 0b111, 0b100, 0b111}},
-	{'3', {0b111, 0b001, 0b111, 0b001, 0b111}},
-	{'4', {0b101, 0b101, 0b111, 0b001, 0b001}},
-	{'5', {0b111, 0b100, 0b111, 0b001, 0b111}},
-	{'6', {0b111, 0b100, 0b111, 0b101, 0b111}},
-	{'7', {0b111, 0b001, 0b001, 0b001, 0b001}},
-	{'8', {0b111, 0b101, 0b111, 0b101, 0b111}},
-	{'9', {0b111, 0b101, 0b111, 0b001, 0b111}},
-	{'#', {0b101, 0b111, 0b101, 0b111, 0b101}},
-	{'-', {0b000, 0b000, 0b111, 0b000, 0b000}},
-	{':', {0b000, 0b010, 0b000, 0b010, 0b000}},
-};
-
-const LabelGlyph *FindLabelGlyph(char character) {
-	for (const LabelGlyph &glyph : kLabelGlyphs) {
-		if (glyph.character == character) {
-			return &glyph;
-		}
-	}
-	return nullptr;
-}
-
-void PutLabelPixel(int x, int y, unsigned char color) {
-	if (x < 0 || y < 0 || x >= XGR_MAXX || y >= XGR_MAXY) {
+void DrawLabelText(const std::string &text, int x, int y) {
+	if (text.empty()) {
 		return;
 	}
-	*(XGR_GetVideoLine(y) + x) = color;
-}
-
-void DrawLabelText(const std::string &text, int x, int y) {
-	constexpr int scale = 2;
-	constexpr int advance = 4 * scale;
-	for (char character : text) {
-		if (character == '\n') {
-			break;
-		}
-		const LabelGlyph *glyph = FindLabelGlyph(character);
-		if (glyph == nullptr) {
-			x += advance;
-			continue;
-		}
-		for (int row = 0; row < 5; ++row) {
-			for (int column = 0; column < 3; ++column) {
-				if ((glyph->rows[row] & (1 << (2 - column))) == 0) {
-					continue;
-				}
-				const int px = x + column * scale;
-				const int py = y + row * scale;
-				PutLabelPixel(px + 1, py + 1, 0);
-				PutLabelPixel(px, py, 255);
-			}
-		}
-		x += advance;
-	}
+	// The world renderer leaves XGR_CLIP_PUTSPR active, where XGR_SetPixel
+	// trusts its coordinates. A label that scrolls off screen would then write
+	// outside the framebuffer, so clip explicitly like the player-name labels.
+	const int clip_mode = XGR_Obj.ClipMode;
+	const int clip_left = XGR_Obj.clipLeft;
+	const int clip_top = XGR_Obj.clipTop;
+	const int clip_right = XGR_Obj.clipRight;
+	const int clip_bottom = XGR_Obj.clipBottom;
+	XGR_SetClipMode(XGR_CLIP_ALL);
+	XGR_SetClip(UcutLeft, VcutUp, UcutRight, VcutDown);
+	::aOutText32clip(
+		x,
+		y,
+		165 | (2 << 16),
+		const_cast<char *>(text.c_str()),
+		0,
+		0,
+		0
+	);
+	XGR_SetClip(clip_left, clip_top, clip_right, clip_bottom);
+	XGR_SetClipMode(clip_mode);
 }
 
 bool FindModel(const std::string &name, int *model_id, std::string *error) {
@@ -226,11 +191,25 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	object->script_id = spawn.request.id;
 	object->world = spawn.world;
 	object->label = spawn.request.label;
+	if (spawn.request.scale_percent > 0 && spawn.request.scale_percent != 100) {
+		const double scale = static_cast<double>(spawn.request.scale_percent) / 100.0;
+		object->scale_size *= scale;
+		object->original_scale_size *= scale;
+	}
 	object->R_curr = Vector(spawn.request.x, spawn.request.y, spawn.request.z);
 	cycleTor(object->R_curr.x, object->R_curr.y);
 	object->set_active(0);
+	// A fixed z is ambiguous: on uneven terrain the object may end up buried
+	// under the surface and thus invisible. Measure the ground at the spawn
+	// point and hover the requested z above it instead.
 	object->set_3D(
-		SET_3D_DIRECT_PLACE, object->R_curr.x, object->R_curr.y, object->R_curr.z, 0, 0, 0
+		SET_3D_TO_THE_LOWER_LEVEL,
+		object->R_curr.x,
+		object->R_curr.y,
+		0,
+		spawn.request.z,
+		0,
+		0
 	);
 	object->GetVisible();
 	object->update_coord();

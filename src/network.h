@@ -353,6 +353,22 @@ const char *network_get_game_mode();
 void NetworkGameModeQuant();
 int NetworkGameModeExpectedCheckpoint();
 bool NetworkGameModePassCheckpoint(int checkpoint_index);
+// Expected mod checkpoint for the legacy Passembloss compass. Returns 1 with
+// coordinates, 0 when the chain is complete, or -1 when no mode is active.
+int NetworkGameModeCompassTarget(
+	int *x,
+	int *y,
+	int *z,
+	int *order_index,
+	int *order_count
+);
+// Relays a checkpoint pass when the local vanger is inside the expected
+// checkpoint entity. Returns true when this call advanced the progress.
+bool NetworkGameModeCheckPass(int x, int y);
+// Number of checkpoints in the active mod mode, or 0 when no mod mode is
+// active. Legacy Passembloss arrays are sized from this so the compass and
+// ranking code see the same chain as the relay entities.
+int NetworkGameModeCheckpointCount();
 // Returns the legacy game type a mod mode reuses (VAN_WAR..MUSTODONT), or -1.
 int network_game_mode_base_game_type(const char *mode_name);
 const char *network_game_mode_title(const char *mode_name);

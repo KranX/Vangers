@@ -48,6 +48,9 @@
 
 #include "compas.h"
 
+extern uvsVanger *Gamer;
+extern int GameQuantReturnValue;
+
 #include "../palette.h"
 #include "../sound/hsound.h"
 #include "magnum.h"
@@ -1249,6 +1252,9 @@ void GameObjectDispatcher::Quant(void) {
 		GlobalTime = GLOBAL_CLOCK();
 		FirstQuant = 0;
 
+		if (NetworkON && NetworkGameModeCheckpointCount() > 0)
+			aiPromptWorldMessage("This is snake game. Grab checkpoints as zig-zag");
+
 		if (uvsKronActive) {
 			for (i = 0; i < MAX_ACTIVE_SLOT; i++)
 				if (ActD.Slot[i] && ActD.Slot[i]->StuffType == DEVICE_ID_GUN) {
@@ -1270,6 +1276,95 @@ void GameObjectDispatcher::Quant(void) {
 		p->MapQuant();
 		p = (VangerUnit *)(p->NextTypeList);
 	};
+
+	int target_x = 0;
+	int target_y = 0;
+	int target_z = 0;
+	int order_index = 0;
+	int order_count = 0;
+	int target = -1;
+	if (NetworkON && my_server_data.GameType == PASSEMBLOSS)
+	{
+		target = NetworkGameModeCompassTarget(
+			&target_x,
+			&target_y,
+			&target_z,
+			&order_index,
+			&order_count
+		);
+	}
+
+	if (NetworkON && Gamer != nullptr &&
+		NetworkGameModeCheckPass(Gamer->pos_x, Gamer->pos_y))
+	{
+		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
+		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
+		SOUND_SUCCESS();
+		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
+		MapD.CreateLight(
+			effect_x,
+			effect_y,
+			255,
+			GLORY_PLACE_RADIUS,
+			32,
+			LIGHT_TYPE::STATIONARY
+		);
+		for (int i = 0; i < 5; i++)
+		{
+			EffD.CreateDeform(
+				Vector(
+					XCYCL(effect_x + GLORY_PLACE_RADIUS - RND(2 * GLORY_PLACE_RADIUS)),
+					YCYCL(effect_y + GLORY_PLACE_RADIUS - RND(2 * GLORY_PLACE_RADIUS)),
+					255
+				),
+				DEFORM_ALL,
+				PASSING_WAVE_PROCESS
+			);
+		}
+	}
+
+	if (NetworkON && my_server_data.GameType == PASSEMBLOSS)
+	{
+		if (target >= 0 && GloryPlaceData != nullptr && order_count > 0 &&
+			order_count <= GloryPlaceNum)
+		{
+			if (target == 1 && order_index >= 0 && order_index < order_count)
+			{
+				GloryPlace &place = GloryPlaceData[order_index];
+				place.Index = order_index;
+				place.World = CurrentWorld;
+				// The relay entity owns progression; the legacy slot only
+				// feeds the compass target.
+				place.Enable = 0;
+				place.R_curr = Vector(target_x, target_y, target_z);
+				UsedCheckNum = order_index;
+			}
+			else
+			{
+				UsedCheckNum = order_count;
+			}
+		}
+
+		// The legacy Passembloss win condition waits for the player to enter a
+		// passage after the last checkpoint. Content modes finish immediately
+		// when the relay chain reports that no checkpoint is expected anymore.
+		static bool mode_race_armed = false;
+		static bool mode_finish_reported = false;
+		const int expected_now = NetworkGameModeExpectedCheckpoint();
+		if (expected_now >= 0)
+		{
+			mode_race_armed = true;
+			mode_finish_reported = false;
+		}
+		if (mode_race_armed && !mode_finish_reported && target == 0)
+		{
+			mode_finish_reported = true;
+			GameOverID = GAME_OVER_NETWORK;
+			GameQuantReturnValue = RTO_LOADING3_ID;
+			if (ActD.Active != nullptr)
+				ActD.Active->Status |= SOBJ_DISCONNECT;
+		}
+	}
 
 	if (NetworkON && my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum)
 		GloryPlaceData[UsedCheckNum].Quant();
@@ -4079,7 +4174,11 @@ void NetworkWorldOpen(void) {
 		if (!GloryPlaceData) {
 			GloryRnd.aiInit(my_server_data.InitialRND);
 			UsedCheckNum = 0;
-			GloryPlaceNum = my_server_data.Passembloss.CheckpointsNumber;
+			// Content modes author the exact checkpoint count; sizing the
+			// legacy compass/ranking array from it keeps both systems in sync.
+			const int mode_checkpoints = NetworkGameModeCheckpointCount();
+			GloryPlaceNum = mode_checkpoints > 0 ? mode_checkpoints
+												 : my_server_data.Passembloss.CheckpointsNumber;
 			GloryPlaceData = new GloryPlace[GloryPlaceNum];
 			for (i = 0; i < GloryPlaceNum; i++)
 				GloryPlaceData[i].Init(i);

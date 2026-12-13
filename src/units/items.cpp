@@ -4911,6 +4911,18 @@ void GloryPlace::Quant(void) {
 extern aciPromptData aiMessageBuffer;
 extern uvsTabuTaskType **TabuTable;
 
+void aiPromptWorldMessage(const char *text) {
+	if (text == nullptr || *text == '\0') {
+		return;
+	}
+	aiMessageBuffer.align_type = 0;
+	aiMessageBuffer.add_str(0, (unsigned char *)text);
+	aiMessageBuffer.TimeBuf[0] = 300;
+	aiMessageBuffer.ColBuf[0] = 143;
+	aiMessageBuffer.NumStr = 1;
+	aciSendPrompt(&aiMessageBuffer);
+}
+
 void aiPromptTaskMessage(int l) {
 	//	if(!uvsKronActive) return;
 	aiMessageBuffer.align_type = 0;

@@ -51,6 +51,9 @@ struct GameModeDefinition {
 	// "example:snake_checkpoint".
 	std::string checkpoint_type;
 	std::string label_prefix = "#";
+	// Visual size of the checkpoint object, in percent of the model's native
+	// scale from game.lst.
+	int checkpoint_scale_percent = 100;
 	int spawn_radius = 0;
 	int spawn_ring_slots = 8;
 	std::vector<GameModeField> fields;

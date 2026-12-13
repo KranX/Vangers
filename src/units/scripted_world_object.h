@@ -20,6 +20,8 @@ struct ScriptedWorldSpawnRequest {
 	int x = 0;
 	int y = 0;
 	int z = 0;
+	// Visual size in percent of the model's native game.lst scale.
+	int scale_percent = 100;
 	// Optional short screen-space label drawn next to the object. Digits and a
 	// few symbols are rendered by the built-in pixel font.
 	std::string label;

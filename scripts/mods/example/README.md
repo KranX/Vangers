@@ -4,11 +4,23 @@ Content-only example used by the modded multiplayer acceptance path.
 
 - `content/types.toml` declares the `example:snake` game mode and its
   `example:snake_checkpoint` object type.
-- The mode is Passembloss-like but uses a compact 3×3 layout:
-  `0 → 1 → 2 → 5 → 4 → 3 → 6 → 7 → 8`.
+- Checkpoints are numbered `1..9` and laid out as a zig-zag:
+
+  ```text
+  1 2 3
+  6 5 4
+  7 8 9
+  ```
+
+  They must be taken in numeric order `1 → 2 → … → 9`; the next link in
+  `types.toml` therefore follows the visible numbering.
 - `spawn_radius`/`spawn_ring_slots` describe the circular spawn ring around the
   checkpoint cluster. When the local player unit enters the checkpoint world,
   `addVanger` asks the mode for the slot position before normal track placement.
+- `checkpoint_scale_percent` enlarges the checkpoint model (`Teleport`) without
+  changing its collision radius or the relay records.
+- On world entry the client shows the prompt
+  `This is snake game. Grab checkpoints as zig-zag`.
 
 The mode appears automatically under **Select Game → Snake** on the server
 configuration screen; the list is built from every registered `[[game_modes]]`

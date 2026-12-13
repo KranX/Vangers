@@ -1272,6 +1272,12 @@ bool ParseGameModeDefinition(
 		mode->label_prefix = prefix_entry->second.as_string();
 	}
 	std::int64_t integer = 0;
+	if (fields.find("checkpoint_scale_percent") != fields.end()) {
+		if (!ReadPackInteger(fields, "checkpoint_scale_percent", 10, 1000, &integer, error)) {
+			return false;
+		}
+		mode->checkpoint_scale_percent = static_cast<int>(integer);
+	}
 	if (fields.find("spawn_radius") != fields.end()) {
 		if (!ReadPackInteger(fields, "spawn_radius", 0, 1000000, &integer, error)) {
 			return false;

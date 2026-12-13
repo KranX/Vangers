@@ -1,6 +1,7 @@
 #include "network_entity.h"
 
 #include <algorithm>
+#include <string_view>
 
 namespace vangers::network {
 
@@ -206,6 +207,26 @@ std::uint16_t NetworkEntityTypeSymbol(
 ) {
 	for (std::size_t i = 0; i < registry.types.size(); ++i) {
 		if (registry.types[i].name == name) {
+			return static_cast<std::uint16_t>(i);
+		}
+	}
+
+	// Content packs store the short form "mod:leaf", while the registry keeps
+	// the canonical "mod:category/leaf" name. Accept the short form here so a
+	// game-mode schema can name the type the same way the pack does.
+	const std::size_t colon = name.find(':');
+	if (colon == std::string::npos || name.find('/', colon + 1) != std::string::npos) {
+		return 0xffff;
+	}
+	const std::string_view short_leaf(name.data() + colon + 1, name.size() - colon - 1);
+	for (std::size_t i = 0; i < registry.types.size(); ++i) {
+		const std::string &canonical = registry.types[i].name;
+		if (canonical.compare(0, colon + 1, name, 0, colon + 1) != 0) {
+			continue;
+		}
+		const std::string_view rest(canonical.data() + colon + 1, canonical.size() - colon - 1);
+		const std::size_t slash = rest.find('/');
+		if (slash != std::string_view::npos && rest.substr(slash + 1) == short_leaf) {
 			return static_cast<std::uint16_t>(i);
 		}
 	}

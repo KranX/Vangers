@@ -77,16 +77,17 @@ int main() {
 	Check(snake->title == "Snake", "snake title");
 	Check(snake->version == 1, "snake version");
 	Check(snake->base == "passembloss", "snake base flow");
-	Check(snake->checkpoint_model == "vxod10", "snake checkpoint model");
+	Check(snake->checkpoint_model == "Teleport", "snake checkpoint model");
 	Check(snake->checkpoint_type == "example:snake_checkpoint", "snake checkpoint type");
-	Check(snake->label_prefix == "#", "snake label prefix");
-	Check(snake->spawn_radius == 250, "snake spawn radius");
+	Check(snake->label_prefix.empty(), "snake label prefix");
+	Check(snake->checkpoint_scale_percent == 250, "snake checkpoint scale");
+	Check(snake->spawn_radius == 400, "snake spawn radius");
 	Check(snake->checkpoints.size() == 9, "snake checkpoint count");
 	Check(snake->fields.size() == 5, "snake field count");
 	Check(snake->schema_hash != 0, "snake schema hash");
 
 	const std::vector<int> chain = CheckpointChain(*snake);
-	const std::vector<int> expected = {0, 1, 2, 5, 4, 3, 6, 7, 8};
+	const std::vector<int> expected = {0, 1, 2, 3, 4, 5, 6, 7, 8};
 	Check(chain == expected, "snake checkpoint order");
 
 	Check(snake->spawn_ring_slots == 8, "snake spawn ring slots");
@@ -95,7 +96,7 @@ int main() {
 		const GameModeSpawnPoint point = GameModeRingSpawn(*snake, slot);
 		const int distance = point.x * point.x + point.y * point.y;
 		Check(
-			distance > 240 * 240 && distance < 260 * 260,
+			distance > 390 * 390 && distance < 410 * 410,
 			"spawn ring radius"
 		);
 		Check(
