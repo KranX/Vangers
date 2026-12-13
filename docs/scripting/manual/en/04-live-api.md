@@ -875,6 +875,11 @@ Every mutation command is rejected when the game reports `NetworkON`. This
 prevents local-state desync. Read-only snapshots, events, timers, RNG and
 `vangers.save` remain available.
 
+This rule applies to the local `vangers.game.command` queue. Multiplayer mods
+use the separate replicated entity channel (`vangers.net`) and the mode hooks
+described in [chapter 10](10-multiplayer.md); those are the supported way to
+mutate network gameplay state.
+
 The check is at apply time. A command can be queued while the game is local and
 then rejected if a network session starts before the apply phase.
 

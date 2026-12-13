@@ -403,6 +403,11 @@ checks its own player against them and calls `vangers.game.command.damage`.
 Because the mod declares its own content types and roles, it loads next to the
 example modes instead of replacing one.
 
+For the full multiplayer mod contract — negotiation, hashes, state schemas,
+authority, visibility, host migration and worked examples — see
+[`network-mods.md`](network-mods.md) and chapter
+[10. Multiplayer mods](manual/en/10-multiplayer.md).
+
 ## State hash and replay
 
 `vangers.game.state_hash()` returns a stable 16-character hex hash of the live

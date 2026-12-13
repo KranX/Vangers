@@ -46,6 +46,7 @@ table is the practical capability matrix.
 | Persist small values across saves | yes | `vangers.save` |
 | Queue validated live mutations (items, trade, movement, devices, weapons, resources) | yes | `vangers.game.command` |
 | Spawn/despawn scripted objects, effects, sensors, engines, bullets, devices | yes, by default with a data root and sealed packs (`--ext-types=off` disables) | `vangers.game.command.spawn_*` |
+| Replicate mod state and run multiplayer modes or side mods | yes, with a compatible server and identical mods on every client | `vangers.net`, `vangers.mode` |
 | Add items/mechs/worlds/towns/passages/messages/sounds/music/tabutasks | yes, startup packs | `mods/<name>/content/*.toml` |
 | Add scripted behavior for new object types | yes | `behavior` module |
 | Drive doors, cyclic engines and elevators | yes | `[[engines]]` + behavior |
@@ -75,6 +76,8 @@ result appears on the next tick.
 - No arbitrary off-screen NPC waypoints (the legacy order model stores
   town/spot/world targets, not free points).
 - No mutation commands in network games; read-only scripts keep running.
+  Network gameplay uses the separate replicated entity channel
+  (`vangers.net`), not the local command queue.
 - No unbounded work: every protected call has a memory and instruction budget.
 
 ## 4. Architecture
@@ -310,6 +313,7 @@ local has_sim = vangers.sim ~= nil
 | [`07-libraries.md`](07-libraries.md) | shipped `scripts/` modules and the C++ decision bridge |
 | [`08-cookbook.md`](08-cookbook.md) | complete recipes and troubleshooting |
 | [`09-reference.md`](09-reference.md) | limits, formats, environment variables, event/command/type tables |
+| [`10-multiplayer.md`](10-multiplayer.md) | replicated entities, authority, visibility, scripted modes, side mods, host migration |
 
 Normative references:
 
@@ -321,6 +325,7 @@ Normative references:
 - [`../../spec/modding.md`](../../spec/modding.md)
 - [`../../spec/extensibility.md`](../../spec/extensibility.md)
 - [`../../spec/authoring.md`](../../spec/authoring.md)
+- [`../../network-mods.md`](../../network-mods.md)
 
 ## 9. Terms
 

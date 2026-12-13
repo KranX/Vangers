@@ -101,12 +101,24 @@
 | Добавлений миров на пак | 16 |
 | `x_power`/`y_power` мира | 1..16 |
 | Координаты города/прохода | 0..1 000 000 |
+| Типов реплицируемых сущностей на игру | 256 |
+| Живых реплицируемых сущностей на игру | 4 096 |
+| Полей состояния сущности | 64 |
+| Полей схемы сущности | 64 |
+| Имя типа/поля сущности | 96 байт |
+| Текстовое поле сущности | 256 байт |
+| Очередь create/update/delete сущностей | по 32 за тик |
+| Событий сущностей за тик | 256 |
+| Полей типизированной конфигурации | 64 |
 
 ## 4. Каталог событий
 
 | Событие | Payload | Когда |
 | --- | --- | --- |
-| `pre_tick` | `kind`, `tick` | до entity-событий |
+| `entity_created` | `id`, `type`, `version`, `owner`, `world`, `revision` | реплицированный create или снапшот мира |
+| `entity_updated` | `id`, `type`, `version`, `owner`, `world`, `revision` | реплицированный update |
+| `entity_removed` | `id`, `type`, `version`, `owner`, `world`, `revision` | реплицированный delete |
+| `pre_tick` | `kind`, `tick` | после сетевых entity-событий, до `entity.tick` |
 | `entity.tick` | `kind`, `tick`, `entity.index`, `entity.generation` | на актёра |
 | `world.tick` | `kind`, `tick` | после entity-событий |
 | `post_tick` | `kind`, `tick` | до применения команд |
@@ -356,6 +368,23 @@ vangers.worlds.main_town(world)
 
 vangers.game.command.*
 vangers.game.command.results()
+
+vangers.net.entities(filter)
+vangers.net.get(id)
+vangers.net.create(request)
+vangers.net.update(request)
+vangers.net.delete(id)
+vangers.net.station()
+vangers.net.world()
+vangers.net.map_size()
+
+vangers.mode.register(name, handlers)
+vangers.mode.finish(reason)
+vangers.mode.set_compass(x, y, world)
+vangers.mode.set_spawn(x, y)
+vangers.mode.message(text)
+vangers.mode.config(name)
+vangers.mode.context()
 ```
 
 ### Табутаски
@@ -483,7 +512,13 @@ api_version = 1
 [[objects]] [[effects]] [[bullets]] [[sensors]] [[engines]]
 [[worlds]] [[towns]] [[passages]] [[bunches]] [[mechs]] [[items]]
 [[devices]] [[tabutasks]] [[music]] [[sounds]] [[messages]]
+[[game_modes]]
 ```
+
+Реплицируемый объект дополнительно объявляет `[[objects.state]]`. Хеши
+манифеста/типов/конфигурации и authority описаны в
+[главе 10](10-multiplayer.md) и
+[справочнике по сетевым модам](../../network-mods.md).
 
 ## 11. Поля результата команды
 

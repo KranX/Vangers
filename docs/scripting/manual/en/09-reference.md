@@ -101,12 +101,24 @@ Command-line flags override environment variables.
 | World additions per pack | 16 |
 | World `x_power`/`y_power` | 1..16 |
 | Town/passage coordinates | 0..1,000,000 |
+| Replicated entity types per game | 256 |
+| Live replicated entities per game | 4,096 |
+| Entity state fields | 64 |
+| Entity schema fields | 64 |
+| Entity type/field name | 96 bytes |
+| Entity text field | 256 bytes |
+| Queued network creates/updates/deletes | 32 each per tick |
+| Network entity events per tick | 256 |
+| Typed game config fields | 64 |
 
 ## 4. Event catalog
 
 | Event | Payload | When |
 | --- | --- | --- |
-| `pre_tick` | `kind`, `tick` | before entity events |
+| `entity_created` | `id`, `type`, `version`, `owner`, `world`, `revision` | replicated create or world snapshot |
+| `entity_updated` | `id`, `type`, `version`, `owner`, `world`, `revision` | replicated update |
+| `entity_removed` | `id`, `type`, `version`, `owner`, `world`, `revision` | replicated delete |
+| `pre_tick` | `kind`, `tick` | after network entity events, before `entity.tick` |
 | `entity.tick` | `kind`, `tick`, `entity.index`, `entity.generation` | per actor |
 | `world.tick` | `kind`, `tick` | after entity events |
 | `post_tick` | `kind`, `tick` | before commands apply |
@@ -356,6 +368,23 @@ vangers.worlds.main_town(world)
 
 vangers.game.command.*
 vangers.game.command.results()
+
+vangers.net.entities(filter)
+vangers.net.get(id)
+vangers.net.create(request)
+vangers.net.update(request)
+vangers.net.delete(id)
+vangers.net.station()
+vangers.net.world()
+vangers.net.map_size()
+
+vangers.mode.register(name, handlers)
+vangers.mode.finish(reason)
+vangers.mode.set_compass(x, y, world)
+vangers.mode.set_spawn(x, y)
+vangers.mode.message(text)
+vangers.mode.config(name)
+vangers.mode.context()
 ```
 
 ### Tabutask
@@ -483,7 +512,13 @@ Sections:
 [[objects]] [[effects]] [[bullets]] [[sensors]] [[engines]]
 [[worlds]] [[towns]] [[passages]] [[bunches]] [[mechs]] [[items]]
 [[devices]] [[tabutasks]] [[music]] [[sounds]] [[messages]]
+[[game_modes]]
 ```
+
+A replicated object additionally declares `[[objects.state]]`. Multiplayer
+manifest/type/config hashes and authority are described in
+[chapter 10](10-multiplayer.md) and the
+[network mods reference](../../network-mods.md).
 
 ## 11. Command result fields
 

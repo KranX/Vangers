@@ -25,6 +25,7 @@ Status / Статус: current implementation reference for API version `1`
 | [07. Libraries](en/07-libraries.md) | shipped `scripts/` modules and the C++ decision bridge |
 | [08. Cookbook](en/08-cookbook.md) | complete recipes and troubleshooting |
 | [09. Reference](en/09-reference.md) | limits, formats, env vars, event/command/type tables, API index |
+| [10. Multiplayer mods](en/10-multiplayer.md) | replicated entities, authority, visibility, scripted modes, side mods, host migration |
 
 ## Русский
 
@@ -40,6 +41,7 @@ Status / Статус: current implementation reference for API version `1`
 | [07. Модули](ru/07-libraries.md) | поставляемые модули `scripts/` и C++-мост решений |
 | [08. Рецепты](ru/08-cookbook.md) | готовые рецепты и диагностика |
 | [09. Справочник](ru/09-reference.md) | лимиты, форматы, env-переменные, таблицы событий/команд/типов, индекс API |
+| [10. Моды для мультиплеера](ru/10-multiplayer.md) | реплицируемые сущности, authority, видимость, scripted-режимы, side-моды, смена хоста |
 
 ## Normative references / Нормативные ссылки
 
@@ -52,6 +54,7 @@ Status / Статус: current implementation reference for API version `1`
 - [Extensible types plan](../spec/extensibility.md)
 - [Authoring guide](../spec/authoring.md)
 - [Feature checklist](../spec/checklist.md)
+- [Multiplayer mods reference / Справочник по модам мультиплеера](../network-mods.md)
 
 ## Shortest path / Самый короткий путь
 
@@ -67,3 +70,5 @@ Status / Статус: current implementation reference for API version `1`
    делаете мод.
 6. Use chapter 08 for recipes and troubleshooting / глава 08 — рецепты и
    диагностика.
+7. Read chapter 10 before making a network mode or a side mod / перед созданием
+   сетевого режима или side-мода прочитайте главу 10.

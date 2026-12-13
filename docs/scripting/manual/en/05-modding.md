@@ -182,6 +182,11 @@ text or undeclared field is rejected. An empty schema keeps the previous generic
 limits. The schema is part of the type `content_hash`, so clients must load
 identical content.
 
+The schema only declares the shape. Multiplayer replication, authority,
+visibility and host migration are covered in
+[chapter 10](10-multiplayer.md) and the
+[network mods reference](../../network-mods.md).
+
 ### 4.2 `[[effects]]`
 
 | Field | Type | Required | Range/meaning |
