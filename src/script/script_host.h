@@ -4,6 +4,7 @@
 #include "script_engine.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -13,6 +14,10 @@ namespace vangers::script {
 
 struct ScriptModInfo {
 	std::string name;
+	// Manifest format: 1 is the legacy TOML shape, 2 is the target shape.
+	int schema = 1;
+	// Mod version from schema 2 manifests. Empty for legacy manifests.
+	std::string version;
 	std::string entry;
 	// Mod root used for content hashing and diagnostics. Empty for modules
 	// loaded through the explicit text manifest.
@@ -20,7 +25,30 @@ struct ScriptModInfo {
 	int api_version = 1;
 	bool enabled = true;
 	bool trusted = false;
+	// Sorted capability list from schema 2 manifests.
+	std::vector<std::string> requires;
+	// Dependency names. Version constraints are validated by the loader.
 	std::vector<std::string> dependencies;
+	// True when the package has a `content/` directory.
+	bool has_content = false;
+};
+
+enum class ModPackageStatus {
+	Discovered,
+	ManifestOk,
+	ModSchemaOk,
+	Loaded,
+	Failed,
+};
+
+// One discovered mod package. The loader reads `mod.toml` once and keeps the
+// package state together with its manifest diagnostics. Schema, behavior and
+// Lua values are attached to this object as the later loader phases land.
+struct ModPackage {
+	ScriptModInfo info;
+	std::filesystem::path manifest;
+	ModPackageStatus status = ModPackageStatus::Discovered;
+	std::vector<std::string> errors;
 };
 
 // Thin orchestration layer above ScriptEngine: resolves scripts inside a
@@ -76,6 +104,9 @@ class ScriptHost {
 	const std::vector<ScriptModInfo> &Mods() const noexcept {
 		return mods_;
 	}
+	const std::vector<ModPackage> &Packages() const noexcept {
+		return packages_;
+	}
 	// When enabled, only manifests with `trusted = true` are loaded. This is a
 	// transition policy; cryptographic signatures are a separate feature.
 	void SetRequireTrustedMods(bool require_trusted) noexcept {
@@ -115,6 +146,7 @@ class ScriptHost {
 	std::unordered_map<std::string, std::string> failed_modules_;
 	std::unordered_map<std::string, bool> disabled_modules_;
 	std::vector<ScriptModInfo> mods_;
+	std::vector<ModPackage> packages_;
 	bool require_trusted_mods_ = false;
 	bool require_installed_ = false;
 };

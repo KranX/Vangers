@@ -320,6 +320,187 @@ int main() {
 	Check(error.find("dependency cycle") != std::string::npos, "mod cycle message", error);
 	Check(!host.LoadMods("mods_absent", &error), "absent mod directory fails");
 
+	// Schema 2 manifests use the target format: no `entry`, `main.lua` and
+	// `content/` are discovered by convention, and dependencies carry version
+	// constraints.
+	{
+		ScriptEngine schema2_engine;
+		Check(schema2_engine.Initialize(&error), "initialize schema2 engine", error);
+		ScriptHost schema2_host(schema2_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(schema2_host.LoadMods("mods_schema2", &error), "load schema2 mods", error);
+		Check(schema2_host.Mods().size() == 3, "schema2 mod count");
+		Check(schema2_host.Packages().size() == 3, "schema2 package count");
+		for (const ModPackage &package : schema2_host.Packages()) {
+			Check(package.status == ModPackageStatus::Loaded, "schema2 package loaded");
+			Check(package.info.schema == 2, "schema2 package schema");
+			Check(!package.manifest.empty(), "schema2 package manifest path");
+		}
+		Check(HasModule(schema2_host, "alpha"), "schema2 main.lua loaded");
+		Check(HasModule(schema2_host, "beta"), "schema2 dependency loaded");
+		const auto alpha = std::find_if(
+			schema2_host.Mods().begin(),
+			schema2_host.Mods().end(),
+			[](const ScriptModInfo &mod) { return mod.name == "alpha"; }
+		);
+		Check(alpha != schema2_host.Mods().end(), "schema2 alpha registered");
+		if (alpha != schema2_host.Mods().end()) {
+			Check(alpha->schema == 2, "schema2 alpha schema");
+			Check(alpha->version == "1.0.0", "schema2 alpha version");
+			Check(alpha->api_version == 2, "schema2 alpha api");
+			Check(
+				alpha->entry == "mods_schema2/alpha/main.lua",
+				"schema2 alpha entry",
+				alpha->entry
+			);
+			Check(!alpha->has_content, "schema2 alpha has no content");
+			Check(
+				std::find(alpha->requires.begin(), alpha->requires.end(), "net.objects") !=
+					alpha->requires.end(),
+				"schema2 alpha capability"
+			);
+		}
+		const auto content_only = std::find_if(
+			schema2_host.Mods().begin(),
+			schema2_host.Mods().end(),
+			[](const ScriptModInfo &mod) { return mod.name == "content_only"; }
+		);
+		Check(content_only != schema2_host.Mods().end(), "content-only mod registered");
+		if (content_only != schema2_host.Mods().end()) {
+			Check(content_only->entry.empty(), "content-only mod has no entry");
+			Check(content_only->has_content, "content-only mod has content");
+		}
+		Check(
+			Run(schema2_engine,
+				"assert(vangers.mod_probe.beta == 1, 'beta probe'); "
+				"assert(vangers.mod_probe.alpha == 1, 'alpha probe')",
+				"schema2 probes",
+				&error),
+			"schema2 mods run",
+			error
+		);
+		error.clear();
+		Check(!schema2_host.LoadMods("mods_schema2", &error), "schema2 duplicate load fails");
+		Check(error.find("duplicate mod") != std::string::npos, "schema2 duplicate message", error);
+		schema2_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine conflict_engine;
+		Check(conflict_engine.Initialize(&error), "initialize conflict engine", error);
+		ScriptHost conflict_host(conflict_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!conflict_host.LoadMods("mods_schema2_conflict", &error),
+			"schema2 version conflict fails"
+		);
+		Check(
+			error.find("manifest_version_conflict") != std::string::npos,
+			"schema2 version conflict message",
+			error
+		);
+		conflict_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine missing_engine;
+		Check(missing_engine.Initialize(&error), "initialize missing dependency engine", error);
+		ScriptHost missing_host(missing_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!missing_host.LoadMods("mods_schema2_missing", &error),
+			"schema2 missing dependency fails"
+		);
+		Check(
+			error.find("manifest_dependency_missing") != std::string::npos,
+			"schema2 missing dependency message",
+			error
+		);
+		missing_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine cycle_engine;
+		Check(cycle_engine.Initialize(&error), "initialize schema2 cycle engine", error);
+		ScriptHost cycle_host(cycle_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!cycle_host.LoadMods("mods_schema2_cycle", &error),
+			"schema2 dependency cycle fails"
+		);
+		Check(
+			error.find("dependency cycle") != std::string::npos,
+			"schema2 dependency cycle message",
+			error
+		);
+		cycle_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine legacy_engine;
+		Check(legacy_engine.Initialize(&error), "initialize legacy file engine", error);
+		ScriptHost legacy_host(legacy_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!legacy_host.LoadMods("mods_schema2_legacy", &error),
+			"schema2 legacy TOML fails"
+		);
+		Check(
+			error.find("manifest_legacy_mod_schema_file") != std::string::npos,
+			"schema2 legacy TOML message",
+			error
+		);
+		legacy_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine empty_engine;
+		Check(empty_engine.Initialize(&error), "initialize empty mod engine", error);
+		ScriptHost empty_host(empty_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(!empty_host.LoadMods("mods_schema2_empty", &error), "schema2 empty mod fails");
+		Check(
+			error.find("manifest_empty_mod") != std::string::npos,
+			"schema2 empty mod message",
+			error
+		);
+		empty_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine module_engine;
+		Check(module_engine.Initialize(&error), "initialize bad module engine", error);
+		ScriptHost module_host(module_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!module_host.LoadMods("mods_schema2_bad_module", &error),
+			"schema2 non-table main.lua fails"
+		);
+		Check(
+			error.find("manifest_bad_module") != std::string::npos,
+			"schema2 non-table main.lua message",
+			error
+		);
+		module_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine capability_engine;
+		Check(capability_engine.Initialize(&error), "initialize capability engine", error);
+		ScriptHost capability_host(capability_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!capability_host.LoadMods("mods_schema2_no_content_cap", &error),
+			"schema2 content without capability fails"
+		);
+		Check(
+			error.find("manifest_content_capability") != std::string::npos,
+			"schema2 content capability message",
+			error
+		);
+		capability_engine.Shutdown();
+	}
+
 	// A runtime module error is cached but does not stop healthy mods.
 	{
 		ScriptEngine broken_engine;

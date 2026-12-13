@@ -1,0 +1,5 @@
+schema = 2
+name = "alpha"
+version = "1.0.0"
+api = 2
+dependencies = ["missing"]

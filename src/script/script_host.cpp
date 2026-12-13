@@ -1,5 +1,7 @@
 #include "script_host.h"
 
+#include "mod_manifest.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -468,12 +470,11 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		}
 	);
 
-	struct ParsedMod {
-		ScriptModInfo info;
-		std::filesystem::path manifest;
-	};
+	using ParsedMod = ModPackage;
 	std::vector<ParsedMod> parsed;
 	std::unordered_set<std::string> names;
+	std::unordered_map<std::string, ModManifest> schema2_manifests;
+	packages_.clear();
 	for (const auto &directory : directories) {
 		const std::filesystem::path manifest = directory / "mod.toml";
 		if (!std::filesystem::is_regular_file(manifest, ec)) {
@@ -496,6 +497,119 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			return false;
 		}
 		const toml::table &table = document.as_table();
+
+		const auto schema_entry = table.find("schema");
+		if (schema_entry != table.end()) {
+			if (!schema_entry->second.is_integer()) {
+				if (error != nullptr) {
+					*error = "mod manifest " + manifest.generic_string() +
+							 ": manifest_bad_schema: schema must be an integer";
+				}
+				return false;
+			}
+			const std::int64_t schema = schema_entry->second.as_integer();
+			if (schema != 1 && schema != 2) {
+				if (error != nullptr) {
+					*error = "mod manifest " + manifest.generic_string() +
+							 ": manifest_bad_schema: schema must be 1 or 2";
+				}
+				return false;
+			}
+			if (schema == 2) {
+				ModManifest parsed_manifest;
+				ModManifestDiagnostic diagnostic;
+				if (!ParseModManifest(
+						table,
+						manifest.generic_string(),
+						&parsed_manifest,
+						&diagnostic
+					)) {
+					if (error != nullptr) {
+						*error = diagnostic.path;
+						if (diagnostic.line > 0) {
+							*error += ":" + std::to_string(diagnostic.line);
+						}
+						*error += ": " + diagnostic.code + ": " + diagnostic.message;
+					}
+					return false;
+				}
+				if (!names.insert(parsed_manifest.name).second ||
+					std::any_of(mods_.begin(), mods_.end(), [&](const ScriptModInfo &mod) {
+						return mod.name == parsed_manifest.name;
+					})) {
+					if (error != nullptr) {
+						*error = "duplicate mod: " + parsed_manifest.name;
+					}
+					return false;
+				}
+
+				const std::filesystem::path main_lua = directory / "main.lua";
+				const std::filesystem::path content_dir = directory / "content";
+				const bool has_main = std::filesystem::is_regular_file(main_lua, ec);
+				const bool has_content = std::filesystem::is_directory(content_dir, ec);
+				if (!has_main && !has_content) {
+					if (error != nullptr) {
+						*error = "mod " + parsed_manifest.name +
+								 ": manifest_empty_mod: missing main.lua and content/";
+					}
+					return false;
+				}
+				if (has_content &&
+					std::find(
+						parsed_manifest.requires.begin(),
+						parsed_manifest.requires.end(),
+						"content"
+					) == parsed_manifest.requires.end()) {
+					if (error != nullptr) {
+						*error = "mod " + parsed_manifest.name +
+								 ": manifest_content_capability: content/ requires the " +
+								 "'content' capability";
+					}
+					return false;
+				}
+				if (std::filesystem::is_regular_file(content_dir / "types.toml", ec) ||
+					std::filesystem::is_regular_file(content_dir / "modes.toml", ec)) {
+					if (error != nullptr) {
+						*error = "mod " + parsed_manifest.name +
+								 ": manifest_legacy_mod_schema_file: " +
+								 "content/types.toml and content/modes.toml are legacy";
+					}
+					return false;
+				}
+
+				ScriptModInfo info;
+				info.schema = 2;
+				info.name = parsed_manifest.name;
+				info.version = parsed_manifest.version;
+				info.api_version = parsed_manifest.api;
+				info.requires = parsed_manifest.requires;
+				info.directory = directory.generic_string();
+				info.has_content = has_content;
+				info.enabled = true;
+				if (has_main) {
+					std::string relative_entry(relative_directory);
+					std::replace(relative_entry.begin(), relative_entry.end(), '\\', '/');
+					while (!relative_entry.empty() && relative_entry.back() == '/') {
+						relative_entry.pop_back();
+					}
+					if (!relative_entry.empty()) {
+						relative_entry += "/";
+					}
+					relative_entry += directory.filename().generic_string() + "/main.lua";
+					info.entry = std::move(relative_entry);
+					std::string resolved_entry;
+					if (!Resolve(info.entry, &resolved_entry, error)) {
+						return false;
+					}
+				}
+				for (const ModDependency &dependency : parsed_manifest.dependencies) {
+					info.dependencies.push_back(dependency.name);
+				}
+				schema2_manifests[parsed_manifest.name] = parsed_manifest;
+				parsed.push_back(ParsedMod{std::move(info), manifest});
+				continue;
+			}
+		}
 
 		const auto name_entry = table.find("name");
 		if (name_entry == table.end() || !name_entry->second.is_string() ||
@@ -609,6 +723,16 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		parsed.push_back(ParsedMod{std::move(info), manifest});
 	}
 
+	packages_ = parsed;
+	for (ModPackage &package : packages_) {
+		package.status = ModPackageStatus::ManifestOk;
+	}
+	const auto mark_packages_failed = [&]() {
+		for (ModPackage &package : packages_) {
+			package.status = ModPackageStatus::Failed;
+		}
+	};
+
 	std::unordered_map<std::string, const ScriptModInfo *> by_name;
 	for (const ParsedMod &mod : parsed) {
 		by_name[mod.info.name] = &mod.info;
@@ -617,9 +741,40 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		for (const std::string &dependency : mod.info.dependencies) {
 			if (by_name.find(dependency) == by_name.end()) {
 				if (error != nullptr) {
-					*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
+					if (mod.info.schema == 2) {
+						*error = "mod " + mod.info.name +
+								 ": manifest_dependency_missing: " + dependency;
+					} else {
+						*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
+					}
 				}
+				mark_packages_failed();
 				return false;
+			}
+		}
+		if (mod.info.schema == 2) {
+			const auto manifest = schema2_manifests.find(mod.info.name);
+			if (manifest != schema2_manifests.end()) {
+				for (const ModDependency &dependency : manifest->second.dependencies) {
+					if (dependency.op.empty()) {
+						continue;
+					}
+					const auto target = schema2_manifests.find(dependency.name);
+					if (target == schema2_manifests.end() ||
+						!ModVersionSatisfies(
+							target->second.version,
+							dependency.op,
+							dependency.version
+						)) {
+						if (error != nullptr) {
+							*error = "mod " + mod.info.name +
+									 ": manifest_version_conflict: " + dependency.name +
+									 " " + dependency.op + " " + dependency.version;
+						}
+						mark_packages_failed();
+						return false;
+					}
+				}
 			}
 		}
 	}
@@ -630,13 +785,14 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				if (error != nullptr) {
 					*error = "mod is not trusted: " + mod.info.name;
 				}
+				mark_packages_failed();
 				return false;
 			}
 		}
 	}
 
 	for (const ParsedMod &mod : parsed) {
-		if (mod.info.enabled) {
+		if (mod.info.enabled && !mod.info.entry.empty()) {
 			module_paths_[mod.info.name] = mod.info.entry;
 		}
 		mods_.push_back(mod.info);
@@ -674,10 +830,32 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		}
 		stack.pop_back();
 		current = 2;
+		if (info->second->entry.empty()) {
+			return;
+		}
 		std::string module_error;
-		if (!RequireModule(name, &module_error) && first_error.empty()) {
-			first_error = module_error;
-			failed = true;
+		if (!RequireModule(name, &module_error)) {
+			if (first_error.empty()) {
+				first_error = module_error;
+				failed = true;
+			}
+			return;
+		}
+		if (info->second->schema == 2) {
+			lua_State *L = engine_.LuaState();
+			const bool has_value = L != nullptr && PushModuleValue(name);
+			if (!has_value || !lua_istable(L, -1)) {
+				if (has_value) {
+					lua_pop(L, 1);
+				}
+				if (first_error.empty()) {
+					first_error = "mod " + name +
+								  ": manifest_bad_module: main.lua must return a table";
+					failed = true;
+				}
+				return;
+			}
+			lua_pop(L, 1);
 		}
 	};
 	for (const ParsedMod &mod : parsed) {
@@ -689,7 +867,11 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		if (error != nullptr) {
 			*error = first_error;
 		}
+		mark_packages_failed();
 		return false;
+	}
+	for (ModPackage &package : packages_) {
+		package.status = ModPackageStatus::Loaded;
 	}
 	return true;
 }

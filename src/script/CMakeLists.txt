@@ -8,6 +8,7 @@ ADD_LIBRARY(vangers_script STATIC
 	headless_world.cpp
 	live_save.cpp
 	live_session.cpp
+	mod_manifest.cpp
 	script_engine.cpp
 	script_host.cpp
 	scripted_object.cpp

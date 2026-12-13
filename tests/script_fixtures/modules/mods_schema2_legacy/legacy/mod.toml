@@ -1,0 +1,5 @@
+schema = 2
+name = "legacy"
+version = "1.0.0"
+api = 2
+requires = ["content"]

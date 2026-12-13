@@ -96,7 +96,7 @@
   - **Готово:** список полный; ни один legacy-элемент не остался без
     задачи.
 
-- [ ] **P0-02. `ModManifest` и строгий парсер schema 2.**
+- [~] **P0-02. `ModManifest` и строгий парсер schema 2.**
   - Новый `src/script/mod_manifest.{h,cpp}`: ключи `schema`, `name`,
     `version`, `api`, `requires`, `dependencies`.
   - Проверки: unknown key, semver, grammar имени, grammar зависимостей,
@@ -104,29 +104,45 @@
   - `ScriptHost::LoadMods` читает schema 2 новым парсером, schema 1 —
     старым.
   - **Файлы:** `src/script/script_host.{h,cpp}`,
-    `src/script/mod_manifest.{h,cpp}`, `tests/script_host_test.cpp`.
-  - **Готово:** все `manifest_*` коды из
-    [appendix-b](appendix-b-limits-errors.md#b6-ошибки-манифеста)
-    покрыты тестами; `content/types.toml` в schema 2 даёт
+    `src/script/mod_manifest.{h,cpp}`,
+    `tests/script_mod_manifest_test.cpp`.
+  - **Сделано:** парсер, semver/name/capability/dependency checks,
+    `ModVersionSatisfies`, интеграция в `ScriptHost`, version conflict и
+    missing dependency, тесты.
+  - **Осталось:** `manifest_missing` в strict-режиме; полный прогон
+    всех `manifest_*` кодов из
+    [appendix-b](appendix-b-limits-errors.md#b6-ошибки-манифеста).
+  - **Готово:** все `manifest_*` коды покрыты тестами;
+    `content/types.toml` в schema 2 даёт
     `manifest_legacy_mod_schema_file`.
 
-- [ ] **P0-03. `ModPackage` и один загрузчик.**
+- [~] **P0-03. `ModPackage` и один загрузчик.**
   - Один объект на мод: `root`, `manifest`, `chunk`, `mod`, `mod_schema`,
     `behavior`, `status`, `errors`.
   - `ScriptHost` и `GameData` не парсят `mod.toml` двумя разными
     парсерами; `NetworkMods()` отдаёт только `loaded`.
   - **Файлы:** `src/script/script_host.{h,cpp}`,
     `src/script/game_data.{h,cpp}`, `src/script/script_engine.{h,cpp}`.
+  - **Сделано:** `ModPackage` со статусами, `ScriptHost::Packages()`,
+    один `toml::parse` на манифест, schema 2 использует уже разобранную
+    таблицу.
+  - **Осталось:** `chunk` / `mod` / `mod_schema` / `behavior`, failed-мод
+    в `Packages()` и тест на отсутствие повторного parse.
   - **Готово:** один read/parse на мод; failed-мод не попадает в
     manifest; тест на повторный parse.
 
-- [ ] **P0-04. `main.lua` и `content/` по соглашению.**
+- [~] **P0-04. `main.lua` и `content/` по соглашению.**
   - В schema 2 нет `entry`; `main.lua` лежит в корне; `content/` — по
     соглашению.
   - `main.lua` без `return mod` — `manifest_bad_module`; мод без
     `main.lua` и `content/` — `manifest_empty_mod`.
   - **Файлы:** `src/script/script_host.cpp`,
     `tests/script_module_test.cpp`.
+  - **Сделано:** обнаружение `main.lua`/`content/`, `manifest_empty_mod`,
+    `manifest_content_capability`,
+    `manifest_legacy_mod_schema_file`, проверка «main.lua вернул таблицу».
+  - **Осталось:** `mod:init` / `mod:start` и `manifest_bad_module` для
+    таблицы без методов загрузчика.
   - **Готово:** schema 2 мод без `entry` загружается; content-only мод
     не требует `main.lua`.
 
