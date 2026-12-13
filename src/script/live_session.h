@@ -229,6 +229,8 @@ struct LiveGameModeContext {
 	std::string kind;
 	int world = 0;
 	std::string world_name;
+	int map_size_x = 0;
+	int map_size_y = 0;
 	int station = 0;
 	std::uint64_t tick = 0;
 	std::uint64_t now_ms = 0;

@@ -176,7 +176,7 @@ int main() {
 		Check(hot_zone->stages.empty(), "hot zone has no stages");
 		Check(hot_zone->checkpoint_type.empty(), "hot zone has no checkpoint type");
 		Check(hot_zone->authority_rules.size() == 3, "hot zone authority rule count");
-		Check(hot_zone->fields.size() == 4, "hot zone field count");
+		Check(hot_zone->fields.size() == 5, "hot zone field count");
 		Check(hot_zone->schema_hash != 0, "hot zone schema hash");
 		const auto zone_rule = std::find_if(
 			hot_zone->authority_rules.begin(),

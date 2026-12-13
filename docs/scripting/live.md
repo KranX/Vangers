@@ -361,8 +361,9 @@ host migration. `on_tick` runs after replicated entity events and before
 `pre_tick`. `on_finish` runs once after `vangers.mode.finish(reason)`.
 
 The context table contains `active`, `host`, `name`, `kind`, `world`,
-`world_name`, `station`, `tick`, `now_ms`, `role_field`, `finished`, `reason`
-and `config` (the typed game-config values from the mode schema).
+`world_name`, `map_size_x`, `map_size_y`, `station`, `tick`, `now_ms`,
+`role_field`, `finished`, `reason` and `config` (the typed game-config values
+from the mode schema).
 
 Rules mutate durable state only through replicated entities:
 

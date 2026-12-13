@@ -35,12 +35,27 @@ local function state_of(entity, name)
 	return nil
 end
 
+local function zone_position(ctx)
+	local x = config_int("zone_x", 0)
+	local y = config_int("zone_y", -1)
+	if y < 0 then
+		-- Keep the zone inside the world, 1000 units above the lower edge.
+		local margin = config_int("zone_margin", 1000)
+		y = (ctx.map_size_y or 0) - margin
+		if y < 0 then
+			y = 0
+		end
+	end
+	return x, y
+end
+
 local function create_zone(ctx)
+	local zone_x, zone_y = zone_position(ctx)
 	local ok, err = vangers.net.create({
 		type = ZONE_TYPE,
 		world = ctx.world,
-		x = config_int("zone_x", 0),
-		y = config_int("zone_y", 0),
+		x = zone_x,
+		y = zone_y,
 		radius = config_int("zone_radius", 200),
 		state = {
 			mode = MODE_NAME,

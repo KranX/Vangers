@@ -16,8 +16,10 @@ ship a driver for it: the host runs `on_start` / `on_host_start` / `on_tick` /
 
 The mode scores while the local player stays inside the zone, updates the
 replicated score at most twice per second, sets the compass from the zone entity
-and finishes when a score reaches `target_ms`. A new host resumes from the
-replicated zone/score/result records instead of replaying history.
+and finishes when a score reaches `target_ms`. `zone_y = -1` places the zone
+`zone_margin` (1000) units above the world's lower border; an explicit
+`zone_y` overrides it. A new host resumes from the replicated
+zone/score/result records instead of replaying history.
 
 ## Checkpoint example
 

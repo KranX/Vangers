@@ -2157,6 +2157,8 @@ void NetworkGameModeSyncLiveSession(
 		context.host = network_game_is_host;
 		context.world = CurrentWorld;
 		context.world_name = uvsLiveCurrentWorldName();
+		context.map_size_x = static_cast<int>(map_size_x);
+		context.map_size_y = static_cast<int>(map_size_y);
 		context.station = GlobalStationID;
 		context.tick = tick;
 		context.now_ms = SDL_GetTicks();

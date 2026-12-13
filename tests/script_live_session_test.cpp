@@ -1957,6 +1957,7 @@ vangers.mode.register("test:scripted", {
 	hot_zone_context.kind = "scripted";
 	hot_zone_context.world = 0;
 	hot_zone_context.world_name = "TestWorld";
+	hot_zone_context.map_size_y = 16384;
 	hot_zone_context.station = 7;
 	hot_zone_context.now_ms = 1000;
 	LiveNetworkField hot_zone_target;
@@ -1972,8 +1973,13 @@ vangers.mode.register("test:scripted", {
 	LiveNetworkField hot_zone_y;
 	hot_zone_y.name = "zone_y";
 	hot_zone_y.type = LiveNetworkFieldType::Int;
-	hot_zone_y.int_value = 0;
+	hot_zone_y.int_value = -1;
 	hot_zone_context.fields.push_back(hot_zone_y);
+	LiveNetworkField hot_zone_margin;
+	hot_zone_margin.name = "zone_margin";
+	hot_zone_margin.type = LiveNetworkFieldType::Int;
+	hot_zone_margin.int_value = 1000;
+	hot_zone_context.fields.push_back(hot_zone_margin);
 	LiveNetworkField hot_zone_radius;
 	hot_zone_radius.name = "zone_radius";
 	hot_zone_radius.type = LiveNetworkFieldType::Int;
@@ -1985,7 +1991,7 @@ vangers.mode.register("test:scripted", {
 	hot_zone_player.kind = "player";
 	hot_zone_player.world = "TestWorld";
 	hot_zone_player.x = 0;
-	hot_zone_player.y = 0;
+	hot_zone_player.y = 15384;
 	hot_zone_player.has_unit = true;
 	std::vector<core::ActorState> hot_zone_actors;
 	hot_zone_actors.push_back(hot_zone_player);
@@ -2010,7 +2016,7 @@ vangers.mode.register("test:scripted", {
 	Check(
 		scripted_sink.compass_calls.size() == 1 &&
 			scripted_sink.compass_calls[0].x == 0 &&
-			scripted_sink.compass_calls[0].y == 0 &&
+			scripted_sink.compass_calls[0].y == 15384 &&
 			scripted_sink.compass_calls[0].world == 0,
 		"hot zone compass follows the zone"
 	);

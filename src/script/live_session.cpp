@@ -4380,6 +4380,10 @@ void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
 		L, game_mode_context_.world_name.data(), game_mode_context_.world_name.size()
 	);
 	lua_setfield(L, -2, "world_name");
+	lua_pushinteger(L, game_mode_context_.map_size_x);
+	lua_setfield(L, -2, "map_size_x");
+	lua_pushinteger(L, game_mode_context_.map_size_y);
+	lua_setfield(L, -2, "map_size_y");
 	lua_pushinteger(L, game_mode_context_.station);
 	lua_setfield(L, -2, "station");
 	lua_pushinteger(L, static_cast<lua_Integer>(game_mode_context_.tick));
