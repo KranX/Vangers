@@ -15,6 +15,7 @@
 #include "network_entity.h"
 #include "network_entity_store.h"
 #include "network_game_config.h"
+#include "network_game_mode_runtime.h"
 #include "network_mod_manifest.h"
 #include "network_protocol.h"
 #include "script/game_mode.h"
@@ -1435,98 +1436,115 @@ static bool SendNetworkEntityTypes(int game_id) {
 namespace {
 
 bool network_game_is_host = false;
-int mode_origin_x = 0;
-int mode_origin_y = 0;
-int mode_last_world = -1;
-int mode_checkpoint_world = -1;
 std::uint32_t entity_client_seq = 0;
-int mode_quant_tick = 0;
-int mode_checkpoint_request_world = -1;
-Uint64 mode_checkpoint_request_ticks = 0;
-std::vector<std::uint32_t> mode_checkpoint_client_sequences;
-std::uint32_t mode_progress_client_seq = 0;
-int mode_progress_request_world = -1;
-Uint64 mode_progress_request_ticks = 0;
 
-struct PendingProgressUpdate {
-	bool active = false;
-	vangers::network::NetworkEntityId id;
-	int next = -1;
-	Uint64 last_sent_ticks = 0;
+bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request);
+bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &request);
+
+class NetworkGameModeBackend final : public vangers::network::GameModeEntityBackend {
+  public:
+	std::uint32_t NextClientSequence() override {
+		return ++entity_client_seq;
+	}
+
+	bool ResolveType(
+		const std::string &name,
+		std::uint16_t *symbol,
+		std::uint16_t *version
+	) override {
+		if (symbol == nullptr || version == nullptr) {
+			return false;
+		}
+		const vangers::network::NetworkEntityTypeRegistry registry =
+			BuildLocalNetworkEntityTypes();
+		const std::uint16_t found =
+			vangers::network::NetworkEntityTypeSymbol(registry, name);
+		if (found == 0xffff) {
+			return false;
+		}
+		*symbol = found;
+		*version = registry.types[found].version;
+		return true;
+	}
+
+	bool CreateEntity(const vangers::network::NetworkEntityCreateRequest &request) override {
+		return SendEntityCreate(request);
+	}
+
+	bool UpdateEntity(const vangers::network::NetworkEntityUpdateRequest &request) override {
+		const vangers::network::NetworkEntityRecord *record =
+			vangers::network::network_entity_store.Find(request.id.ToU64());
+		if (record == nullptr) {
+			return false;
+		}
+		const vangers::network::NetworkEntityTypeRegistry registry =
+			BuildLocalNetworkEntityTypes();
+		if (record->type_symbol >= registry.types.size()) {
+			return false;
+		}
+		const vangers::network::NetworkEntityType &type =
+			registry.types[record->type_symbol];
+		if (type.version != record->type_version) {
+			return false;
+		}
+		std::string state_error;
+		if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+			network_log_printf(
+				"ENTITY_UPDATE",
+				"result=state_invalid type=%s error=%s",
+				type.name.c_str(),
+				state_error.c_str()
+			);
+			return false;
+		}
+		return SendEntityUpdate(request);
+	}
+
+	const vangers::network::NetworkEntityRecord *FindEntity(std::uint64_t id) const override {
+		return vangers::network::network_entity_store.Find(id);
+	}
+
+	std::vector<vangers::network::NetworkEntityRecord> Snapshot(std::uint16_t world) const override {
+		return vangers::network::network_entity_store.Snapshot(world);
+	}
+
+	std::uint64_t Now() const override {
+		return SDL_GetTicks();
+	}
+
+	void Log(const char *event, const std::string &message) override {
+		network_log_printf(event, "%s", message.c_str());
+	}
 };
 
-PendingProgressUpdate pending_progress_update;
+NetworkGameModeBackend network_game_mode_backend;
+vangers::network::GameModeRuntime game_mode_runtime;
 
-const vangers::network::NetworkGameConfigField *EntityField(
-	const vangers::network::NetworkEntityRecord &record,
-	const char *name
+vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
+	const vangers::script::GameModeDefinition *mode
 ) {
-	for (const vangers::network::NetworkGameConfigField &field : record.state) {
-		if (field.name == name) {
-			return &field;
-		}
+	vangers::network::GameModeRuntimeContext context;
+	context.mode = mode;
+	context.network_active = NetworkON != 0;
+	context.is_host = network_game_is_host;
+	context.world = CurrentWorld;
+	context.local_station = GlobalStationID;
+	context.map_size_x = static_cast<int>(map_size_x);
+	context.map_size_y = static_cast<int>(map_size_y);
+	context.has_local_player = my_player_data != nullptr;
+	if (my_player_data != nullptr) {
+		context.local_x = my_player_data->x;
+		context.local_y = my_player_data->y;
 	}
-	return nullptr;
-}
-
-std::string EntityText(
-	const vangers::network::NetworkEntityRecord &record,
-	const char *name
-) {
-	const vangers::network::NetworkGameConfigField *field = EntityField(record, name);
-	return field != nullptr && field->type == 3 ? field->text_value : std::string();
-}
-
-std::int64_t EntityInt(
-	const vangers::network::NetworkEntityRecord &record,
-	const char *name,
-	std::int64_t fallback
-) {
-	const vangers::network::NetworkGameConfigField *field = EntityField(record, name);
-	return field != nullptr && (field->type == 1 || field->type == 2) ? field->int_value : fallback;
-}
-
-void AddEntityInt(
-	std::vector<vangers::network::NetworkGameConfigField> *state,
-	const char *name,
-	std::int64_t value
-) {
-	vangers::network::NetworkGameConfigField field;
-	field.name = name;
-	field.type = 1;
-	field.int_value = value;
-	state->push_back(std::move(field));
-}
-
-void AddEntityText(
-	std::vector<vangers::network::NetworkGameConfigField> *state,
-	const char *name,
-	const std::string &value
-) {
-	vangers::network::NetworkGameConfigField field;
-	field.name = name;
-	field.type = 3;
-	field.text_value = value;
-	state->push_back(std::move(field));
+	return context;
 }
 
 void ResetNetworkGameModeRuntime() {
 	active_game_config = vangers::network::NetworkGameConfig{};
 	active_game_config_valid = false;
 	network_game_is_host = false;
-	mode_origin_x = 0;
-	mode_origin_y = 0;
-	mode_last_world = -1;
-	mode_checkpoint_world = -1;
 	entity_client_seq = 0;
-	mode_quant_tick = 0;
-	mode_checkpoint_request_world = -1;
-	mode_checkpoint_request_ticks = 0;
-	mode_checkpoint_client_sequences.clear();
-	mode_progress_client_seq = 0;
-	mode_progress_request_world = -1;
-	mode_progress_request_ticks = 0;
-	pending_progress_update = PendingProgressUpdate{};
+	game_mode_runtime.Reset();
 }
 
 const vangers::script::GameModeDefinition *ModeForActiveConfig() {
@@ -1544,99 +1562,12 @@ const vangers::script::GameModeDefinition *ModeForActiveConfig() {
 #endif
 }
 
-void EnsureModeOrigin(const vangers::script::GameModeDefinition &mode) {
-	(void)mode;
-	if (mode_last_world == CurrentWorld) {
-		return;
-	}
-	mode_last_world = CurrentWorld;
-	// Content checkpoints are authored around (0, 0). Offset the pattern so
-	// its bounding box is centred on the world centre, keeping the checkpoint
-	// cluster and the spawn ring in the same well-visible area of the map.
-	int min_x = 0;
-	int max_x = 0;
-	int min_y = 0;
-	int max_y = 0;
-	if (!mode.checkpoints.empty()) {
-		min_x = max_x = static_cast<int>(mode.checkpoints.front().x);
-		min_y = max_y = static_cast<int>(mode.checkpoints.front().y);
-		for (const vangers::script::GameModeCheckpoint &checkpoint : mode.checkpoints) {
-			min_x = std::min(min_x, static_cast<int>(checkpoint.x));
-			max_x = std::max(max_x, static_cast<int>(checkpoint.x));
-			min_y = std::min(min_y, static_cast<int>(checkpoint.y));
-			max_y = std::max(max_y, static_cast<int>(checkpoint.y));
-		}
-	}
-	mode_origin_x = static_cast<int>(map_size_x / 2) - (min_x + max_x) / 2;
-	mode_origin_y = static_cast<int>(map_size_y / 2) - (min_y + max_y) / 2;
-}
-
-bool IsModeEntity(
-	const vangers::network::NetworkEntityRecord &record,
-	const vangers::script::GameModeDefinition &mode,
-	const char *role
-) {
-	return EntityText(record, "mode") == mode.name && EntityText(record, "role") == role;
-}
-
-const vangers::script::GameModeCheckpoint *FindModeCheckpoint(
-	const vangers::script::GameModeDefinition &mode,
-	int index
-) {
-	for (const vangers::script::GameModeCheckpoint &checkpoint : mode.checkpoints) {
-		if (checkpoint.index == index) {
-			return &checkpoint;
-		}
-	}
-	return nullptr;
-}
-
-void CollectModeCheckpointOrder(
-	const vangers::script::GameModeDefinition &mode,
-	std::vector<const vangers::script::GameModeCheckpoint *> *order
-) {
-	order->clear();
-	if (mode.checkpoints.empty()) {
-		return;
-	}
-	std::vector<bool> visited(mode.checkpoints.size(), false);
-	const vangers::script::GameModeCheckpoint *current = &mode.checkpoints.front();
-	while (current != nullptr && order->size() < mode.checkpoints.size()) {
-		const int index = static_cast<int>(current->index);
-		bool seen = false;
-		for (std::size_t i = 0; i < mode.checkpoints.size(); ++i) {
-			if (mode.checkpoints[i].index == index) {
-				if (visited[i]) {
-					seen = true;
-				} else {
-					visited[i] = true;
-				}
-				break;
-			}
-		}
-		if (seen) {
-			break;
-		}
-		order->push_back(current);
-		current = FindModeCheckpoint(mode, current->next);
-	}
-	// Keep malformed or disconnected chains visible instead of dropping rows.
-	for (std::size_t i = 0; i < mode.checkpoints.size(); ++i) {
-		if (!visited[i]) {
-			visited[i] = true;
-			order->push_back(&mode.checkpoints[i]);
-		}
-	}
-}
-
 } // namespace
 
 int NetworkGameModeCheckpointCount() {
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr) {
-		return 0;
-	}
-	return static_cast<int>(mode->checkpoints.size());
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.CheckpointCount(context);
 }
 
 // Returns 1 with the expected checkpoint target, 0 when the mode is finished,
@@ -1651,62 +1582,17 @@ int NetworkGameModeCompassTarget(
 	int *order_count
 ) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr || mode->checkpoints.empty() || x == nullptr || y == nullptr ||
-		z == nullptr || order_index == nullptr || order_count == nullptr) {
-		return -1;
-	}
-	EnsureModeOrigin(*mode);
-	std::vector<const vangers::script::GameModeCheckpoint *> order;
-	CollectModeCheckpointOrder(*mode, &order);
-	*order_count = static_cast<int>(order.size());
-	*order_index = static_cast<int>(order.size());
-	if (order.empty()) {
-		return -1;
-	}
-
-	int origin_x = mode_origin_x;
-	int origin_y = mode_origin_y;
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "checkpoint")) {
-			continue;
-		}
-		origin_x = static_cast<int>(EntityInt(record, "origin_x", origin_x));
-		origin_y = static_cast<int>(EntityInt(record, "origin_y", origin_y));
-	}
-
-	const int expected = NetworkGameModeExpectedCheckpoint();
-	if (expected < 0) {
-		return 0;
-	}
-	for (std::size_t i = 0; i < order.size(); ++i) {
-		const vangers::script::GameModeCheckpoint &checkpoint = *order[i];
-		if (checkpoint.index != expected) {
-			continue;
-		}
-		int target_x = origin_x + checkpoint.x;
-		int target_y = origin_y + checkpoint.y;
-		int target_z = 32;
-		for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-			if (!IsModeEntity(record, *mode, "checkpoint") ||
-				static_cast<int>(EntityInt(record, "checkpoint_index", -1)) != expected) {
-				continue;
-			}
-			target_x = record.x;
-			target_y = record.y;
-			target_z = static_cast<int>(EntityInt(record, "z", 0)) + 32;
-			break;
-		}
-		*x = target_x;
-		*y = target_y;
-		*z = target_z;
-		*order_index = static_cast<int>(i);
-		return 1;
-	}
-	return 0;
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(mode);
+	return game_mode_runtime.CompassTarget(
+		network_game_mode_backend,
+		context,
+		x,
+		y,
+		z,
+		order_index,
+		order_count
+	);
 }
 
 namespace {
@@ -1766,250 +1652,18 @@ bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &reques
 	return true;
 }
 
-bool SendProgressUpdate(
-	const vangers::network::NetworkEntityRecord &record,
-	int next_checkpoint
-) {
-	vangers::network::NetworkEntityUpdateRequest request;
-	request.id = record.id;
-	request.revision = record.revision;
-	request.x = record.x;
-	request.y = record.y;
-	request.radius = record.radius;
-	request.state = record.state;
-	for (vangers::network::NetworkGameConfigField &field : request.state) {
-		if (field.name == "expected") {
-			field.int_value = next_checkpoint;
-		}
-	}
-	const vangers::network::NetworkEntityTypeRegistry registry =
-		BuildLocalNetworkEntityTypes();
-	if (record.type_symbol >= registry.types.size()) {
-		return false;
-	}
-	const vangers::network::NetworkEntityType &type = registry.types[record.type_symbol];
-	if (type.version != record.type_version) {
-		return false;
-	}
-	std::string state_error;
-	if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
-		network_log_printf(
-			"ENTITY_UPDATE",
-			"result=state_invalid type=%s error=%s",
-			type.name.c_str(),
-			state_error.c_str()
-		);
-		return false;
-	}
-	return SendEntityUpdate(request);
-}
-
 } // namespace
 
 void NetworkGameModeQuant() {
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr || mode->checkpoints.empty()) {
-		return;
-	}
-	if (NetworkON == 0 || CurrentWorld < 0 || my_player_data == nullptr) {
-		return;
-	}
-	EnsureModeOrigin(*mode);
-
-	if (pending_progress_update.active) {
-		const int current_expected = NetworkGameModeExpectedCheckpoint();
-		const Uint64 now = SDL_GetTicks();
-		if (current_expected == pending_progress_update.next) {
-			pending_progress_update = PendingProgressUpdate{};
-		} else if (now - pending_progress_update.last_sent_ticks >= 1500) {
-			const vangers::network::NetworkEntityRecord *record =
-				vangers::network::network_entity_store.Find(
-					pending_progress_update.id.ToU64()
-				);
-			if (record != nullptr &&
-				SendProgressUpdate(*record, pending_progress_update.next)) {
-				pending_progress_update.last_sent_ticks = now;
-			}
-		}
-	}
-
-	if (++mode_quant_tick % 30 != 0) {
-		return;
-	}
-
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	bool has_progress = false;
-	std::set<int> found_checkpoints;
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "checkpoint") &&
-			!IsModeEntity(record, *mode, "progress")) {
-			continue;
-		}
-		if (IsModeEntity(record, *mode, "checkpoint")) {
-			found_checkpoints.insert(
-				static_cast<int>(EntityInt(record, "checkpoint_index", -1))
-			);
-		}
-		if (IsModeEntity(record, *mode, "progress") &&
-			record.owner == static_cast<std::uint8_t>(GlobalStationID)) {
-			has_progress = true;
-		}
-	}
-	bool has_checkpoints = true;
-	for (const vangers::script::GameModeCheckpoint &checkpoint : mode->checkpoints) {
-		if (found_checkpoints.find(checkpoint.index) == found_checkpoints.end()) {
-			has_checkpoints = false;
-			break;
-		}
-	}
-
-	if (has_checkpoints) {
-		mode_checkpoint_request_world = -1;
-		mode_checkpoint_request_ticks = 0;
-	}
-	if (has_progress) {
-		mode_progress_request_world = -1;
-		mode_progress_request_ticks = 0;
-	}
-
-	if (network_game_is_host && !has_checkpoints) {
-		const Uint64 now = SDL_GetTicks();
-		if (mode_checkpoint_request_world == CurrentWorld &&
-			mode_checkpoint_request_ticks != 0 &&
-			now - mode_checkpoint_request_ticks < 5000) {
-			return;
-		}
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
-		const std::uint16_t symbol = vangers::network::NetworkEntityTypeSymbol(
-			registry, mode->checkpoint_type
-		);
-		if (symbol == 0xffff) {
-			network_log_printf(
-				"GAME_MODE", "result=no_checkpoint_type type=%s", mode->checkpoint_type.c_str()
-			);
-			return;
-		}
-		const std::uint16_t version = registry.types[symbol].version;
-		// Keep one stable create sequence per checkpoint. A partial failure
-		// then retries idempotently instead of duplicating the checkpoints
-		// that already reached the relay.
-		if (mode_checkpoint_client_sequences.size() != mode->checkpoints.size()) {
-			mode_checkpoint_client_sequences.assign(mode->checkpoints.size(), 0);
-		}
-		mode_checkpoint_request_world = CurrentWorld;
-		mode_checkpoint_request_ticks = now;
-		for (std::size_t i = 0; i < mode->checkpoints.size(); ++i) {
-			const vangers::script::GameModeCheckpoint &checkpoint =
-				mode->checkpoints[i];
-			if (mode_checkpoint_client_sequences[i] == 0) {
-				mode_checkpoint_client_sequences[i] = ++entity_client_seq;
-			}
-			vangers::network::NetworkEntityCreateRequest request;
-			request.client_seq = mode_checkpoint_client_sequences[i];
-			request.type_symbol = symbol;
-			request.type_version = version;
-			request.world = static_cast<std::uint16_t>(CurrentWorld);
-			request.x = mode_origin_x + checkpoint.x;
-			request.y = mode_origin_y + checkpoint.y;
-			request.radius = 16;
-			AddEntityText(&request.state, "mode", mode->name);
-			AddEntityText(&request.state, "role", "checkpoint");
-			AddEntityInt(&request.state, "checkpoint_index", checkpoint.index);
-			AddEntityInt(&request.state, "next", checkpoint.next);
-			AddEntityInt(&request.state, "origin_x", mode_origin_x);
-			AddEntityInt(&request.state, "origin_y", mode_origin_y);
-			AddEntityInt(&request.state, "z", 128);
-			AddEntityInt(
-				&request.state,
-				"scale_percent",
-				mode->checkpoint_scale_percent
-			);
-			AddEntityText(
-				&request.state,
-				"label",
-				mode->label_prefix + std::to_string(checkpoint.index + 1)
-			);
-			AddEntityText(&request.state, "model", mode->checkpoint_model);
-			if (!SendEntityCreate(request)) {
-				network_log_printf(
-					"GAME_MODE",
-					"result=checkpoint_encode_failed index=%d",
-					checkpoint.index
-				);
-				return;
-			}
-		}
-		mode_checkpoint_world = CurrentWorld;
-		network_log_printf(
-			"GAME_MODE",
-			"result=checkpoints_created mode=%s count=%d origin=%d,%d",
-			mode->name.c_str(),
-			static_cast<int>(mode->checkpoints.size()),
-			mode_origin_x,
-			mode_origin_y
-		);
-		return;
-	}
-
-	if (!has_progress) {
-		const Uint64 now = SDL_GetTicks();
-		if (mode_progress_request_world == CurrentWorld &&
-			mode_progress_request_ticks != 0 &&
-			now - mode_progress_request_ticks < 1000) {
-			return;
-		}
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
-		const std::uint16_t symbol = vangers::network::NetworkEntityTypeSymbol(
-			registry, mode->checkpoint_type
-		);
-		if (symbol == 0xffff) {
-			return;
-		}
-		if (mode_progress_client_seq == 0) {
-			mode_progress_client_seq = ++entity_client_seq;
-		}
-		vangers::network::NetworkEntityCreateRequest request;
-		request.client_seq = mode_progress_client_seq;
-		request.type_symbol = symbol;
-		request.type_version = registry.types[symbol].version;
-		request.world = static_cast<std::uint16_t>(CurrentWorld);
-		request.x = my_player_data != nullptr ? my_player_data->x : mode_origin_x;
-		request.y = my_player_data != nullptr ? my_player_data->y : mode_origin_y;
-		request.radius = 1;
-		AddEntityText(&request.state, "mode", mode->name);
-		AddEntityText(&request.state, "role", "progress");
-		AddEntityInt(&request.state, "expected", 0);
-		mode_progress_request_world = CurrentWorld;
-		mode_progress_request_ticks = now;
-		if (SendEntityCreate(request)) {
-			network_log_printf(
-				"GAME_MODE", "result=progress_created mode=%s", mode->name.c_str()
-			);
-		}
-	}
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	game_mode_runtime.Tick(network_game_mode_backend, context);
 }
 
 int NetworkGameModeExpectedCheckpoint() {
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr) {
-		return -1;
-	}
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, *mode, "progress") &&
-			record.owner == static_cast<std::uint8_t>(GlobalStationID)) {
-			return static_cast<int>(EntityInt(record, "expected", 0));
-		}
-	}
-	return 0;
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.ExpectedCheckpoint(network_game_mode_backend, context);
 }
 
 int network_game_mode_base_game_type(const char *mode_name) {
@@ -2055,147 +1709,30 @@ const char *network_game_mode_title(const char *mode_name) {
 }
 
 bool NetworkGameModeSpawnPoint(int *x, int *y) {
-	if (x == nullptr || y == nullptr) {
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	if (!game_mode_runtime.SpawnPoint(network_game_mode_backend, context, x, y)) {
 		return false;
 	}
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr || mode->checkpoints.empty() || mode->spawn_radius <= 0) {
-		return false;
+	if (my_player_data != nullptr) {
+		my_player_data->x = *x;
+		my_player_data->y = *y;
 	}
-	if (NetworkON == 0 || CurrentWorld < 0 || my_player_data == nullptr) {
-		return false;
-	}
-	EnsureModeOrigin(*mode);
-
-	if (mode_checkpoint_world >= 0 && CurrentWorld != mode_checkpoint_world) {
-		return false;
-	}
-	int origin_x = mode_origin_x;
-	int origin_y = mode_origin_y;
-	bool found_checkpoint = false;
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, *mode, "checkpoint")) {
-			origin_x = static_cast<int>(EntityInt(record, "origin_x", origin_x));
-			origin_y = static_cast<int>(EntityInt(record, "origin_y", origin_y));
-			found_checkpoint = true;
-			break;
-		}
-	}
-	// The origin is deterministic (content cluster centred on the map), so a
-	// joiner can use the same ring even before the first checkpoint records
-	// arrive. Once records are available their origin fields take precedence.
-	(void)found_checkpoint;
-
-	const int slot =
-		(GlobalStationID > 0 ? GlobalStationID - 1 : 0) % mode->spawn_ring_slots;
-	const vangers::script::GameModeSpawnPoint point =
-		vangers::script::GameModeRingSpawn(*mode, slot);
-	*x = origin_x + point.x;
-	*y = origin_y + point.y;
-	my_player_data->x = *x;
-	my_player_data->y = *y;
-	network_log_printf(
-		"GAME_MODE",
-		"result=spawn mode=%s slot=%d x=%d y=%d origin=%d,%d",
-		mode->name.c_str(),
-		slot,
-		*x,
-		*y,
-		origin_x,
-		origin_y
-	);
 	return true;
 }
 
 bool NetworkGameModePassCheckpoint(int checkpoint_index) {
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr || NetworkON == 0) {
-		return false;
-	}
-	if (NetworkGameModeExpectedCheckpoint() != checkpoint_index) {
-		return false;
-	}
-	const auto definition = std::find_if(
-		mode->checkpoints.begin(),
-		mode->checkpoints.end(),
-		[checkpoint_index](const vangers::script::GameModeCheckpoint &checkpoint) {
-			return checkpoint.index == checkpoint_index;
-		}
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.PassCheckpoint(
+		network_game_mode_backend, context, checkpoint_index
 	);
-	if (definition == mode->checkpoints.end()) {
-		return false;
-	}
-
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "progress") ||
-			record.owner != static_cast<std::uint8_t>(GlobalStationID)) {
-			continue;
-		}
-		if (SendProgressUpdate(record, definition->next)) {
-			pending_progress_update.active = true;
-			pending_progress_update.id = record.id;
-			pending_progress_update.next = definition->next;
-			pending_progress_update.last_sent_ticks = SDL_GetTicks();
-			network_log_printf(
-				"GAME_MODE",
-				"result=checkpoint_passed mode=%s index=%d next=%d",
-				mode->name.c_str(),
-				checkpoint_index,
-				definition->next
-			);
-			return true;
-		}
-	}
-	return false;
 }
 
 bool NetworkGameModeCheckPass(int x, int y) {
-	if (NetworkON == 0 || CurrentWorld < 0) {
-		return false;
-	}
-	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (mode == nullptr || mode->checkpoints.empty()) {
-		return false;
-	}
-	const int expected = NetworkGameModeExpectedCheckpoint();
-	if (expected < 0) {
-		return false;
-	}
-	static int last_expected = -1;
-	static Uint64 last_pass_ticks = 0;
-	const Uint64 now = SDL_GetTicks();
-	if (expected == last_expected && now - last_pass_ticks < 1000) {
-		return false;
-	}
-	const std::vector<vangers::network::NetworkEntityRecord> snapshot =
-		vangers::network::network_entity_store.Snapshot(
-			static_cast<std::uint16_t>(CurrentWorld)
-		);
-	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "checkpoint")) {
-			continue;
-		}
-		if (static_cast<int>(EntityInt(record, "checkpoint_index", -1)) != expected) {
-			continue;
-		}
-		const int dx = getDistX(x, record.x);
-		const int dy = getDistY(y, record.y);
-		if (dx * dx + dy * dy <= 48 * 48 && NetworkGameModePassCheckpoint(expected)) {
-			last_expected = expected;
-			last_pass_ticks = now;
-			return true;
-		}
-		return false;
-	}
-	return false;
+	const vangers::network::GameModeRuntimeContext context =
+		BuildGameModeRuntimeContext(ModeForActiveConfig());
+	return game_mode_runtime.CheckPass(network_game_mode_backend, context, x, y);
 }
 
 int identification(XSocket &socket) {

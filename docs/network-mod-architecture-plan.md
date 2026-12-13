@@ -32,12 +32,18 @@ Implemented in the current change:
   flags). The relay validates create/update state before storing it and
   rejects missing required, wrong-type, out-of-range and undeclared fields.
   Types without a schema keep the legacy generic limits.
+- The checkpoint race state now lives in `network_game_mode_runtime.*`:
+  world-enter origin calculation, stable create sequences and retry throttles,
+  progress expectation, compass target, spawn ring and pass detection. The
+  network layer only supplies the entity backend; rendered effects and the
+  finish presentation remain in the legacy world layer.
 - Unit coverage covers type content hashes, schema parsing/validation,
-  idempotent creates, the live network mod manifest and a cross-language
-  aggregate hash fixture; the Rust relay suite remains green.
+  idempotent creates, the live network mod manifest, the mode runtime and a
+  cross-language aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: `GameModeRuntime`, declarative rules, authority policy, Lua network
-API, multi-world stages and the remaining P2 items.
+Still open: the remaining `GameModeRuntime` presentation hooks, declarative
+rules, authority policy, Lua network API, multi-world stages and the remaining
+P2 items.
 
 ## Current gaps
 
@@ -85,11 +91,15 @@ API, multi-world stages and the remaining P2 items.
 
 ## P1 - make mods own networked rules
 
-- [ ] Extract a `GameModeRuntime` boundary.
-  - Move checkpoint creation, progress, compass, effects, spawn and finish out of
-    `network.cpp`/`hobj.cpp`/`mechos.cpp` into a mode driver with lifecycle
-    hooks (`world_enter`, `tick`, `entity_event`, `pass`, `finish`).
-  - Keep transport and replication in `network.cpp`.
+- [~] Extract a `GameModeRuntime` boundary.
+  - [x] Move checkpoint creation, progress, compass, spawn, pass detection and
+    finished-state queries into `network_game_mode_runtime.*` with
+    `WorldEnter`, `Tick`, `PassCheckpoint`, `CheckPass` and `Finished` hooks.
+    `network.cpp` supplies the entity backend and keeps transport/replication.
+  - [ ] Move rendered effects and the race-finish presentation out of
+    `hobj.cpp` into a presentation descriptor.
+  - [ ] Add an explicit relay entity event hook instead of polling snapshots
+    for progress updates.
 - [ ] Add declarative rule blocks.
   - `kind = "checkpoint_race"` with progress field, transition table, pass
     radius, win condition and presentation.

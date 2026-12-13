@@ -1,0 +1,336 @@
+#include "network_game_mode_runtime.h"
+
+#include "script/game_mode.h"
+
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const char *name) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name << '\n';
+}
+
+const vangers::network::NetworkGameConfigField *Field(
+	const std::vector<vangers::network::NetworkGameConfigField> &state,
+	const char *name
+) {
+	for (const vangers::network::NetworkGameConfigField &field : state) {
+		if (field.name == name) {
+			return &field;
+		}
+	}
+	return nullptr;
+}
+
+std::string Text(
+	const std::vector<vangers::network::NetworkGameConfigField> &state,
+	const char *name
+) {
+	const vangers::network::NetworkGameConfigField *field = Field(state, name);
+	return field != nullptr && field->type == 3 ? field->text_value : std::string();
+}
+
+vangers::script::GameModeDefinition SnakeMode() {
+	using namespace vangers::script;
+	GameModeDefinition mode;
+	mode.name = "example:snake";
+	mode.title = "Snake";
+	mode.version = 1;
+	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.checkpoint_model = "Teleport";
+	mode.checkpoint_scale_percent = 250;
+	mode.spawn_radius = 50;
+	mode.spawn_ring_slots = 4;
+	mode.checkpoints = {
+		GameModeCheckpoint{0, 0, 0, 1},
+		GameModeCheckpoint{1, 100, 0, 2},
+		GameModeCheckpoint{2, 100, 100, -1},
+	};
+	return mode;
+}
+
+class FakeBackend final : public vangers::network::GameModeEntityBackend {
+  public:
+	std::uint32_t next_seq = 0;
+	std::uint64_t now_ms = 1000;
+	std::uint32_t next_id = 1;
+	std::uint16_t type_symbol = 0;
+	std::uint16_t type_version = 1;
+	bool resolve_type = true;
+	int fail_on_create_call = -1;
+	int create_calls = 0;
+	int update_calls = 0;
+	std::map<std::uint64_t, vangers::network::NetworkEntityRecord> records;
+	std::map<std::uint64_t, std::uint64_t> sequences;
+	std::vector<vangers::network::NetworkEntityCreateRequest> create_requests;
+	std::vector<vangers::network::NetworkEntityUpdateRequest> update_requests;
+	std::vector<std::string> logs;
+
+	std::uint32_t NextClientSequence() override {
+		return ++next_seq;
+	}
+
+	bool ResolveType(
+		const std::string &,
+		std::uint16_t *symbol,
+		std::uint16_t *version
+	) override {
+		if (!resolve_type) {
+			return false;
+		}
+		*symbol = type_symbol;
+		*version = type_version;
+		return true;
+	}
+
+	bool CreateEntity(const vangers::network::NetworkEntityCreateRequest &request) override {
+		++create_calls;
+		if (create_calls == fail_on_create_call) {
+			create_requests.push_back(request);
+			return false;
+		}
+		const bool progress = Text(request.state, "role") == "progress";
+		const std::uint8_t owner = progress ? 1 : 0;
+		const std::uint64_t key =
+			(static_cast<std::uint64_t>(owner) << 32) | request.client_seq;
+		const auto existing = sequences.find(key);
+		if (existing != sequences.end() &&
+			records.find(existing->second) != records.end()) {
+			create_requests.push_back(request);
+			return true;
+		}
+		vangers::network::NetworkEntityRecord record;
+		record.id = vangers::network::NetworkEntityId{next_id++, 1};
+		record.type_symbol = request.type_symbol;
+		record.type_version = request.type_version;
+		record.owner = owner;
+		record.world = request.world;
+		record.x = request.x;
+		record.y = request.y;
+		record.radius = request.radius;
+		record.revision = 1;
+		record.state = request.state;
+		records.emplace(record.id.ToU64(), record);
+		sequences.emplace(key, record.id.ToU64());
+		create_requests.push_back(request);
+		return true;
+	}
+
+	bool UpdateEntity(const vangers::network::NetworkEntityUpdateRequest &request) override {
+		++update_calls;
+		update_requests.push_back(request);
+		const auto found = records.find(request.id.ToU64());
+		if (found == records.end()) {
+			return false;
+		}
+		found->second.revision = request.revision + 1;
+		found->second.x = request.x;
+		found->second.y = request.y;
+		found->second.radius = request.radius;
+		found->second.state = request.state;
+		return true;
+	}
+
+	const vangers::network::NetworkEntityRecord *FindEntity(std::uint64_t id) const override {
+		const auto found = records.find(id);
+		return found != records.end() ? &found->second : nullptr;
+	}
+
+	std::vector<vangers::network::NetworkEntityRecord> Snapshot(std::uint16_t world) const override {
+		std::vector<vangers::network::NetworkEntityRecord> result;
+		for (const auto &entry : records) {
+			if (entry.second.world == world) {
+				result.push_back(entry.second);
+			}
+		}
+		return result;
+	}
+
+	std::uint64_t Now() const override {
+		return now_ms;
+	}
+
+	void Log(const char *event, const std::string &message) override {
+		logs.push_back(std::string(event) + ": " + message);
+	}
+};
+
+vangers::network::GameModeRuntimeContext Context(
+	const vangers::script::GameModeDefinition &mode
+) {
+	vangers::network::GameModeRuntimeContext context;
+	context.mode = &mode;
+	context.network_active = true;
+	context.is_host = true;
+	context.world = 3;
+	context.local_station = 1;
+	context.map_size_x = 1000;
+	context.map_size_y = 1000;
+	context.local_x = 500;
+	context.local_y = 500;
+	context.has_local_player = true;
+	return context;
+}
+
+void TickTimes(
+	vangers::network::GameModeRuntime &runtime,
+	FakeBackend &backend,
+	const vangers::network::GameModeRuntimeContext &context,
+	int times
+) {
+	for (int i = 0; i < times; ++i) {
+		runtime.Tick(backend, context);
+	}
+}
+
+const vangers::network::NetworkEntityRecord *FindRole(
+	FakeBackend &backend,
+	const char *role
+) {
+	for (const auto &entry : backend.records) {
+		if (Text(entry.second.state, "role") == role) {
+			return &entry.second;
+		}
+	}
+	return nullptr;
+}
+
+} // namespace
+
+int main() {
+	using namespace vangers::network;
+
+	const vangers::script::GameModeDefinition mode = SnakeMode();
+	vangers::network::GameModeRuntimeContext context = Context(mode);
+
+	GameModeRuntime runtime;
+	FakeBackend backend;
+	runtime.WorldEnter(context);
+	Check(runtime.OriginX() == 450, "origin x centres the cluster");
+	Check(runtime.OriginY() == 450, "origin y centres the cluster");
+
+	TickTimes(runtime, backend, context, 30);
+	Check(backend.create_requests.size() == 3, "host creates every checkpoint");
+	Check(backend.records.size() == 3, "checkpoint records stored");
+	if (backend.create_requests.size() == 3) {
+		Check(backend.create_requests[0].x == 450, "checkpoint 0 x");
+		Check(backend.create_requests[0].y == 450, "checkpoint 0 y");
+		Check(backend.create_requests[1].x == 550, "checkpoint 1 x");
+		Check(backend.create_requests[2].y == 550, "checkpoint 2 y");
+		const std::uint32_t first = backend.create_requests[0].client_seq;
+		Check(first != 0, "checkpoint sequence assigned");
+		Check(
+			backend.create_requests[1].client_seq != first &&
+				backend.create_requests[2].client_seq != first,
+			"checkpoint sequences are distinct"
+		);
+	}
+
+	Check(runtime.ExpectedCheckpoint(backend, context) == 0, "initial expected checkpoint");
+	TickTimes(runtime, backend, context, 30);
+	const NetworkEntityRecord *progress = FindRole(backend, "progress");
+	Check(progress != nullptr, "progress entity created");
+	Check(progress != nullptr && progress->owner == 1, "progress owner is the local station");
+	Check(
+		progress != nullptr &&
+			Field(progress->state, "expected") != nullptr &&
+			Field(progress->state, "expected")->int_value == 0,
+		"progress starts at checkpoint 0"
+	);
+
+	int target_x = 0;
+	int target_y = 0;
+	int target_z = 0;
+	int order_index = 0;
+	int order_count = 0;
+	Check(
+		runtime.CompassTarget(
+			backend,
+			context,
+			&target_x,
+			&target_y,
+			&target_z,
+			&order_index,
+			&order_count
+		) == 1,
+		"compass has a target"
+	);
+	Check(order_count == 3 && order_index == 0, "compass order position");
+	Check(target_x == 450 && target_y == 450 && target_z == 160, "compass target point");
+
+	vangers::network::GameModeRuntimeContext joiner = context;
+	joiner.local_station = 2;
+	int spawn_x = 0;
+	int spawn_y = 0;
+	Check(runtime.SpawnPoint(backend, joiner, &spawn_x, &spawn_y), "spawn point enabled");
+	Check(spawn_x == 450 && spawn_y == 500, "spawn ring slot follows the station");
+
+	GameModePassEvent event;
+	Check(
+		runtime.CheckPass(backend, context, 450, 450, &event),
+		"first checkpoint passes in range"
+	);
+	Check(
+		event.passed && event.checkpoint_index == 0 && event.next_checkpoint == 1,
+		"pass event advances the checkpoint"
+	);
+	Check(backend.update_calls == 1, "progress update sent");
+	Check(runtime.ExpectedCheckpoint(backend, context) == 1, "expected advanced to 1");
+
+	Check(
+		runtime.CheckPass(backend, context, 550, 450, &event),
+		"second checkpoint passes in range"
+	);
+	Check(runtime.ExpectedCheckpoint(backend, context) == 2, "expected advanced to 2");
+	Check(
+		runtime.CheckPass(backend, context, 550, 550, &event),
+		"last checkpoint passes in range"
+	);
+	Check(runtime.Finished(backend, context), "race finished after the last checkpoint");
+	Check(
+		runtime.CompassTarget(
+			backend,
+			context,
+			&target_x,
+			&target_y,
+			&target_z,
+			&order_index,
+			&order_count
+		) == 0,
+		"finished race has no compass target"
+	);
+	runtime.Tick(backend, context);
+	Check(backend.update_calls == 3, "no progress retry after the chain caught up");
+
+	// Partial creation: the first checkpoint reaches the relay, the second
+	// fails. The retry must reuse the first sequence, create only the missing
+	// checkpoints and recover after the 5 second throttle.
+	GameModeRuntime retry_runtime;
+	FakeBackend retry_backend;
+	retry_backend.fail_on_create_call = 2;
+	TickTimes(retry_runtime, retry_backend, context, 30);
+	Check(retry_backend.records.size() == 1, "partial creation stores one checkpoint");
+	const std::uint32_t first_sequence = retry_backend.create_requests.front().client_seq;
+	TickTimes(retry_runtime, retry_backend, context, 29);
+	Check(retry_backend.create_calls == 2, "retry is throttled before 5 seconds");
+	retry_backend.now_ms += 5000;
+	TickTimes(retry_runtime, retry_backend, context, 30);
+	Check(retry_backend.records.size() == 3, "retry completes the checkpoint set");
+	Check(retry_backend.create_calls == 5, "retry reuses the delivered checkpoint");
+	Check(
+		retry_backend.create_requests.size() >= 5 &&
+			retry_backend.create_requests[2].client_seq == first_sequence,
+		"retry keeps the original checkpoint sequence"
+	);
+
+	return failures == 0 ? 0 : 1;
+}

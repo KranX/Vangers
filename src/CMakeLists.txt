@@ -64,6 +64,7 @@ SET(vangers_SRCS
 	network_entity_store.cpp
 	network_entity_world.cpp
 	network_game_config.cpp
+	network_game_mode_runtime.cpp
 	network_mod_manifest.cpp
 	palette.cpp
 	particle/bmp2scr.cpp
