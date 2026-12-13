@@ -195,6 +195,7 @@ void NormalizeModSchema(CompiledModSchema *schema) {
 		return;
 	}
 	std::sort(schema->requires.begin(), schema->requires.end());
+	std::sort(schema->dependencies.begin(), schema->dependencies.end());
 	std::sort(
 		schema->objects.begin(),
 		schema->objects.end(),

@@ -613,6 +613,13 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				compiled.version = info.version;
 				compiled.api = info.api_version;
 				compiled.requires = info.requires;
+				for (const ModDependency &dependency : parsed_manifest.dependencies) {
+					std::string text = dependency.name;
+					if (!dependency.op.empty()) {
+						text += " " + dependency.op + " " + dependency.version;
+					}
+					compiled.dependencies.push_back(std::move(text));
+				}
 				if (has_main) {
 					std::string schema_error;
 					if (!RunModSchemaSandbox(

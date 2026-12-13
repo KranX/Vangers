@@ -90,6 +90,7 @@ struct CompiledModSchema {
 	std::string version;
 	int api = 2;
 	std::vector<std::string> requires;
+	std::vector<std::string> dependencies;
 	std::vector<ObjectSchema> objects;
 	std::vector<MultiplayerModeSchema> modes;
 };
