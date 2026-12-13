@@ -209,6 +209,8 @@ static inline int threall_lava_damage_tick(void) {
 
 // Mod modes resolve their compass target from the relayed checkpoint chain.
 // The legacy GloryPlaceData array is only used when no content mode is active.
+static int mod_compass_world = -1;
+
 static bool mod_mode_compass_point(Vector *target) {
 	if (!NetworkON || !NetworkGameModeActive() || NetworkGameModeCheckpointCount() <= 0) {
 		return false;
@@ -218,9 +220,13 @@ static bool mod_mode_compass_point(Vector *target) {
 	int z = 0;
 	int order_index = 0;
 	int order_count = 0;
-	if (NetworkGameModeCompassTarget(&x, &y, &z, &order_index, &order_count) != 1) {
+	int world = -1;
+	if (NetworkGameModeCompassTarget(
+			&x, &y, &z, &order_index, &order_count, &world
+		) != 1) {
 		return false;
 	}
+	mod_compass_world = world;
 	target->x = x;
 	target->y = y;
 	target->z = z;
@@ -3009,7 +3015,7 @@ void ActionDispatcher::Quant(void) {
 						mod_race ? has_mod_target : UsedCheckNum < GloryPlaceNum;
 					const int checkpoint_world =
 						mod_race
-							? CurrentWorld
+							? (has_mod_target ? mod_compass_world : CurrentWorld)
 							: (UsedCheckNum < GloryPlaceNum ? GloryPlaceData[UsedCheckNum].World
 															: -1);
 					const Vector checkpoint_position =
@@ -9787,6 +9793,14 @@ void CreatePhantomTarget(void) {
 		if (!mod_mode_compass_point(&target)) {
 			return;
 		}
+		if (mod_compass_world >= 0 && mod_compass_world != CurrentWorld) {
+			pass = GetPassage(CurrentWorld, mod_compass_world);
+			if (pass && pass->unitPtr.PassageT && pass->unitPtr.PassageT->ActionLink) {
+				target = pass->unitPtr.PassageT->ActionLink->R_curr;
+			} else {
+				return;
+			}
+		}
 		target_found = 1;
 	} else if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
 		if (GloryPlaceData[UsedCheckNum].World == CurrentWorld) {
@@ -9914,9 +9928,12 @@ void CompasObject::Quant(void) {
 		R_curr.y = (CurrentTarget->Data).vT.y;
 		R_curr.z = (CurrentTarget->Data).vT.z;
 		if (NetworkON && NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) {
-			// Mod checkpoints are resolved directly from the relayed chain and
-			// always live in the current world.
-			RaceTxtBuff < "C : ";
+			// Mod checkpoints can live in another stage world; the compass
+			// routes through a passage until the player arrives.
+			if (mod_compass_world == CurrentWorld)
+				RaceTxtBuff < "C : ";
+			else
+				RaceTxtBuff < "P : ";
 		} else if (NetworkON && my_server_data.GameType == PASSEMBLOSS &&
 				   UsedCheckNum < GloryPlaceNum) {
 			if (GloryPlaceData[UsedCheckNum].World == CurrentWorld)

@@ -65,10 +65,22 @@ Implemented in the current change:
   applies the same authority policy and drains the queue after the script tick.
   Entity lifecycle events also clear pending progress retries immediately
   instead of waiting for the polling tick.
-- Entity visibility is declarative state: `world` (default), `owner` or
-  `team` (optionally with an explicit `team`; otherwise the owner's color).
-  The relay filters world snapshots and entity create/update/remove packets per
+- Entity visibility is declarative state: `world` (default), `owner`, `team`
+  or `global`. `world` is scoped to the entity's world; `owner`, `team` and
+  `global` are cross-world so progress and shared timers survive stage
+  changes. The relay filters snapshots and create/update/remove packets per
   viewer, while authority checks remain separate.
+- Modes may declare `[[game_modes.stages]]` with explicit worlds, per-stage
+  checkpoint routes and `[[game_modes.stage_transitions]]`. The host creates
+  every stage's checkpoints, progress carries a `stage` field, and the runtime
+  advances the local progress record when a route completes. The compass
+  reports the target world so the legacy layer routes through a passage.
+- `kind = "timed_race"` is the second driver kind. The host owns a replicated
+  timer entity (`timer_type`, `timer_role`, `timer_field`), updates its
+  remaining time, and the mode finishes when the relayed value reaches zero.
+- Host-authority entities may be created in another stage world by the host;
+  owner/global entities can be updated across worlds. Self/shared roles remain
+  limited to the player's world.
 - The entity store keeps a deterministic mutation log: canonical create,
   update and delete events with a sequence and rolling hash. Replay rebuilds
   the live set and id generations; a divergent event stream changes the hash.
@@ -87,10 +99,12 @@ Implemented in the current change:
   only for legacy PASSEMBLOSS sessions.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
-  authority parsing/enforcement, the Lua entity API, transition routes and a
-  cross-language aggregate hash fixture; the Rust relay suite remains green.
+  authority parsing/enforcement, the Lua entity API, transition routes,
+  multi-stage/world progression, the timed-race timer and a cross-language
+  aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: broader rule kinds, multi-world stages and the remaining P2 items.
+Still open: broader rule kinds beyond checkpoint/timed races and the remaining
+P2 items (signed packs and wire-level replay).
 
 ## Current gaps
 
@@ -142,7 +156,7 @@ Still open: broader rule kinds, multi-world stages and the remaining P2 items.
 
 ## P1 - make mods own networked rules
 
-- [~] Extract a `GameModeRuntime` boundary.
+- [x] Extract a `GameModeRuntime` boundary.
   - [x] Move checkpoint creation, progress, compass, spawn, pass detection and
     finished-state queries into `network_game_mode_runtime.*` with
     `WorldEnter`, `Tick`, `PassCheckpoint`, `CheckPass` and `Finished` hooks.
@@ -165,6 +179,12 @@ Still open: broader rule kinds, multi-world stages and the remaining P2 items.
     has one outgoing edge, `to = -1` finishes the race, and off-route
     checkpoints stay world objects. The presentation descriptor covers pass
     effects and the finish message and action.
+  - [x] Add a second driver kind: `timed_race` with a host-authority timer
+    entity, a countdown relayed through the entity store and a time-expired
+    finish.
+  - [x] Add multi-stage/multi-world rules: `[[game_modes.stages]]` with
+    explicit worlds, per-stage routes, `[[game_modes.stage_transitions]]`,
+    a `stage` progress field and cross-world compass routing.
 - [x] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
@@ -196,12 +216,18 @@ Still open: broader rule kinds, multi-world stages and the remaining P2 items.
 
 ## P2 - platform hardening
 
-- [ ] Multi-world and multi-stage modes with explicit transitions.
-- [x] Per-entity visibility: world, owner or team.
-  - Entity state declares `visibility = "world" | "owner" | "team"` and an
-    optional `team` value. The relay filters world snapshots and
-    create/update/remove relays per viewer; a team entity without an explicit
-    team uses the owner's player color. `world` remains the default.
+- [x] Multi-world and multi-stage modes with explicit transitions.
+  - `[[game_modes.stages]]` declares per-stage worlds and routes;
+    `[[game_modes.stage_transitions]]` advances on `route_complete`. The host
+    creates every stage's checkpoints, progress carries `stage`, and the
+    compass returns the target world so the legacy layer routes through a
+    passage. Stage worlds are explicit (0..65535).
+- [x] Per-entity visibility: world, owner, team or global.
+  - Entity state declares `visibility = "world" | "owner" | "team" | "global"`
+    and an optional `team` value. `world` is scoped to the entity's world;
+    `owner`, `team` and `global` are cross-world. The relay filters snapshots
+    and create/update/remove packets per viewer; a team entity without an
+    explicit team uses the owner's player color. `world` remains the default.
 - [x] Host migration or deterministic host replacement.
   - On a full disconnect the relay promotes the first remaining player in a
     world, otherwise the first remaining player in join order, and broadcasts

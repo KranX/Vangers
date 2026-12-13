@@ -15,6 +15,7 @@ constexpr std::size_t kMaxFieldNameBytes = 64;
 constexpr std::size_t kMaxTextBytes = 256;
 constexpr std::size_t kMaxFields = 64;
 constexpr std::size_t kMaxCheckpoints = 256;
+constexpr std::size_t kMaxStages = 64;
 constexpr std::size_t kMaxAuthorityRules = 16;
 // Bounded so the reserved config field name
 // "authority.<role>.<operation>" stays under the 64-byte wire limit.
@@ -259,6 +260,97 @@ bool ValidateCheckpoints(
 	return true;
 }
 
+bool ValidateStages(const GameModeDefinition &mode, std::string *error) {
+	if (mode.stages.empty()) {
+		return true;
+	}
+	if (!mode.checkpoints.empty() || !mode.transitions.empty()) {
+		if (error != nullptr) {
+			*error = "game mode cannot mix top-level checkpoints with stages";
+		}
+		return false;
+	}
+	if (mode.stages.size() > kMaxStages) {
+		if (error != nullptr) {
+			*error = "game mode declares too many stages";
+		}
+		return false;
+	}
+	const GameModeStage *start_stage = GameModeStartStage(mode);
+	std::set<std::string> names;
+	for (const GameModeStage &stage : mode.stages) {
+		if (!IsSafeIdentifier(stage.name) || stage.name.size() > 32) {
+			if (error != nullptr) {
+				*error = "game mode stage name must be a safe identifier";
+			}
+			return false;
+		}
+		if (!names.insert(stage.name).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode stage name: " + stage.name;
+			}
+			return false;
+		}
+		if (stage.world < 0 || stage.world > 65535) {
+			if (error != nullptr) {
+				*error = "game mode stage world is out of range";
+			}
+			return false;
+		}
+		if (!ValidateCheckpoints(stage.checkpoints, stage.transitions, error)) {
+			return false;
+		}
+	}
+	if (!mode.start_stage.empty() && start_stage == nullptr) {
+		if (error != nullptr) {
+			*error = "game mode start_stage is not a declared stage";
+		}
+		return false;
+	}
+	std::set<std::string> transition_sources;
+	for (const GameModeStageTransition &transition : mode.stage_transitions) {
+		if (!IsSafeIdentifier(transition.from) || !IsSafeIdentifier(transition.to) ||
+			transition.on != "route_complete") {
+			if (error != nullptr) {
+				*error = "game mode stage transition is invalid";
+			}
+			return false;
+		}
+		if (FindGameModeStage(mode, transition.from) == nullptr ||
+			FindGameModeStage(mode, transition.to) == nullptr) {
+			if (error != nullptr) {
+				*error = "game mode stage transition references an unknown stage";
+			}
+			return false;
+		}
+		if (!transition_sources.insert(transition.from).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode stage transition source";
+			}
+			return false;
+		}
+	}
+	std::set<std::string> visited;
+	const GameModeStage *stage = start_stage;
+	while (stage != nullptr) {
+		if (!visited.insert(stage->name).second) {
+			if (error != nullptr) {
+				*error = "game mode stage transitions contain a cycle";
+			}
+			return false;
+		}
+		const GameModeStageTransition *transition = nullptr;
+		for (const GameModeStageTransition &candidate : mode.stage_transitions) {
+			if (candidate.from == stage->name) {
+				transition = &candidate;
+				break;
+			}
+		}
+		stage = transition != nullptr ? FindGameModeStage(mode, transition->to) : nullptr;
+	}
+	return true;
+}
+
 } // namespace
 
 const char *GameModeFieldTypeName(GameModeFieldType type) {
@@ -349,16 +441,19 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (mode.kind != "checkpoint_race") {
+	if (mode.kind != "checkpoint_race" && mode.kind != "timed_race") {
 		if (error != nullptr) {
 			*error = "unsupported game mode kind: " + mode.kind;
 		}
 		return false;
 	}
+	const bool timed_race = mode.kind == "timed_race";
 	if (!IsSafeIdentifier(mode.checkpoint_role) ||
 		!IsSafeIdentifier(mode.progress_role) ||
 		!IsSafeIdentifier(mode.progress_field) ||
-		!IsSafeIdentifier(mode.role_field)) {
+		!IsSafeIdentifier(mode.role_field) ||
+		!IsSafeIdentifier(mode.timer_role) ||
+		!IsSafeIdentifier(mode.timer_field)) {
 		if (error != nullptr) {
 			*error = "game mode entity roles, progress field and role field must be safe identifiers";
 		}
@@ -398,11 +493,46 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
-	if (mode.win_condition != "chain_complete") {
-		if (error != nullptr) {
-			*error = "unsupported game mode win condition: " + mode.win_condition;
+	if (timed_race) {
+		if (mode.win_condition != "time_expired") {
+			if (error != nullptr) {
+				*error = "timed_race win condition must be time_expired";
+			}
+			return false;
 		}
-		return false;
+		if (mode.time_limit_seconds < 1 || mode.time_limit_seconds > 86400) {
+			if (error != nullptr) {
+				*error = "timed_race time limit is out of range";
+			}
+			return false;
+		}
+		if (mode.timer_type.empty() || mode.timer_type.size() > 96 ||
+			mode.timer_type.find('\0') != std::string::npos ||
+			mode.timer_type.find(' ') != std::string::npos) {
+			if (error != nullptr) {
+				*error = "timed_race needs a safe timer type";
+			}
+			return false;
+		}
+		if (mode.checkpoint_type.empty()) {
+			if (error != nullptr) {
+				*error = "timed_race needs a progress entity type";
+			}
+			return false;
+		}
+	} else {
+		if (mode.win_condition != "chain_complete") {
+			if (error != nullptr) {
+				*error = "unsupported game mode win condition: " + mode.win_condition;
+			}
+			return false;
+		}
+		if (mode.time_limit_seconds != 0 || !mode.timer_type.empty()) {
+			if (error != nullptr) {
+				*error = "timer fields are only valid for timed_race";
+			}
+			return false;
+		}
 	}
 	if (mode.pass_radius < 1 || mode.pass_radius > 512) {
 		if (error != nullptr) {
@@ -425,7 +555,14 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (!mode.checkpoints.empty() && mode.checkpoint_type.empty()) {
+	bool has_checkpoints = !mode.checkpoints.empty();
+	for (const GameModeStage &stage : mode.stages) {
+		if (!stage.checkpoints.empty()) {
+			has_checkpoints = true;
+			break;
+		}
+	}
+	if (has_checkpoints && mode.checkpoint_type.empty()) {
 		if (error != nullptr) {
 			*error = "game mode with checkpoints needs a checkpoint type";
 		}
@@ -562,19 +699,28 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
-	return ValidateCheckpoints(mode.checkpoints, mode.transitions, error);
+	if (mode.stages.empty()) {
+		if (!mode.start_stage.empty() || !mode.stage_transitions.empty()) {
+			if (error != nullptr) {
+				*error = "stage fields require declared stages";
+			}
+			return false;
+		}
+		return ValidateCheckpoints(mode.checkpoints, mode.transitions, error);
+	}
+	return ValidateStages(mode, error);
 }
 
-int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index) {
-	if (!mode.transitions.empty()) {
-		for (const GameModeTransition &transition : mode.transitions) {
+int GameModeNextCheckpoint(const GameModeStage &stage, int checkpoint_index) {
+	if (!stage.transitions.empty()) {
+		for (const GameModeTransition &transition : stage.transitions) {
 			if (transition.from == checkpoint_index) {
 				return transition.to;
 			}
 		}
 		return -1;
 	}
-	for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {
+	for (const GameModeCheckpoint &checkpoint : stage.checkpoints) {
 		if (checkpoint.index == checkpoint_index) {
 			return checkpoint.next;
 		}
@@ -582,9 +728,9 @@ int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index)
 	return -1;
 }
 
-std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode) {
+std::vector<int> GameModeCheckpointOrder(const GameModeStage &stage) {
 	std::vector<int> order;
-	if (mode.checkpoints.empty()) {
+	if (stage.checkpoints.empty()) {
 		return order;
 	}
 	std::set<int> visited;
@@ -594,28 +740,66 @@ std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode) {
 			break;
 		}
 		const auto found = std::find_if(
-			mode.checkpoints.begin(),
-			mode.checkpoints.end(),
+			stage.checkpoints.begin(),
+			stage.checkpoints.end(),
 			[current](const GameModeCheckpoint &checkpoint) {
 				return checkpoint.index == current;
 			}
 		);
-		if (found == mode.checkpoints.end()) {
+		if (found == stage.checkpoints.end()) {
 			break;
 		}
 		order.push_back(current);
-		current = GameModeNextCheckpoint(mode, current);
+		current = GameModeNextCheckpoint(stage, current);
 	}
-	if (mode.transitions.empty()) {
+	if (stage.transitions.empty()) {
 		// Keep malformed or disconnected legacy chains visible instead of
 		// silently dropping their rows.
-		for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {
+		for (const GameModeCheckpoint &checkpoint : stage.checkpoints) {
 			if (visited.count(checkpoint.index) == 0) {
 				order.push_back(checkpoint.index);
 			}
 		}
 	}
 	return order;
+}
+
+int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index) {
+	return GameModeNextCheckpoint(GameModeFlatStage(mode, -1), checkpoint_index);
+}
+
+std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode) {
+	return GameModeCheckpointOrder(GameModeFlatStage(mode, -1));
+}
+
+GameModeStage GameModeFlatStage(const GameModeDefinition &mode, int context_world) {
+	GameModeStage stage;
+	stage.world = context_world;
+	stage.checkpoints = mode.checkpoints;
+	stage.transitions = mode.transitions;
+	return stage;
+}
+
+const GameModeStage *FindGameModeStage(
+	const GameModeDefinition &mode,
+	std::string_view name
+) {
+	for (const GameModeStage &stage : mode.stages) {
+		if (stage.name == name) {
+			return &stage;
+		}
+	}
+	return nullptr;
+}
+
+const GameModeStage *GameModeStartStage(const GameModeDefinition &mode) {
+	if (mode.stages.empty()) {
+		return nullptr;
+	}
+	if (!mode.start_stage.empty()) {
+		return FindGameModeStage(mode, mode.start_stage);
+	}
+	return &mode.stages.front();
 }
 
 std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
@@ -699,6 +883,49 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.from)));
 		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.to)));
 	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.stages.size()));
+	for (const GameModeStage &stage : mode.stages) {
+		HashString(&hash, stage.name);
+		HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(stage.world)));
+		HashU16(&hash, static_cast<std::uint16_t>(stage.checkpoints.size()));
+		for (const GameModeCheckpoint &checkpoint : stage.checkpoints) {
+			HashU64(
+				&hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.index))
+			);
+			HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.x)));
+			HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.y)));
+			HashU64(
+				&hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(checkpoint.next))
+			);
+		}
+		HashU16(&hash, static_cast<std::uint16_t>(stage.transitions.size()));
+		for (const GameModeTransition &transition : stage.transitions) {
+			HashU64(
+				&hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.from))
+			);
+			HashU64(
+				&hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(transition.to))
+			);
+		}
+	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.stage_transitions.size()));
+	for (const GameModeStageTransition &transition : mode.stage_transitions) {
+		HashString(&hash, transition.from);
+		HashString(&hash, transition.to);
+		HashString(&hash, transition.on);
+	}
+	HashString(&hash, mode.start_stage);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.time_limit_seconds))
+	);
+	HashString(&hash, mode.timer_type);
+	HashString(&hash, mode.timer_role);
+	HashString(&hash, mode.timer_field);
 	return hash == 0 ? 1 : hash;
 }
 

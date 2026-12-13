@@ -382,6 +382,75 @@ layer applies the descriptor without owning race state. All rule and
 presentation fields participate in `mode_schema_hash`, so clients with
 different content cannot join the same game.
 
+A multi-world mode declares stages instead of top-level checkpoints:
+
+```toml
+[[game_modes.stages]]
+name = "stage_1"
+world = 3
+
+[[game_modes.stages.checkpoints]]
+index = 0
+x = 0
+y = 0
+
+[[game_modes.stages.checkpoints]]
+index = 1
+x = 300
+y = 0
+
+[[game_modes.stages.transitions]]
+from = 0
+to = 1
+
+[[game_modes.stages.transitions]]
+from = 1
+to = -1
+
+[[game_modes.stages]]
+name = "stage_2"
+world = 4
+
+[[game_modes.stages.checkpoints]]
+index = 0
+x = 0
+y = 0
+
+[[game_modes.stages.transitions]]
+from = 0
+to = -1
+
+[[game_modes.stage_transitions]]
+from = "stage_1"
+to = "stage_2"
+on = "route_complete"
+```
+
+Every stage world is explicit. The host creates all stage checkpoints, the
+progress entity stores the current `stage`, and a completed route advances to
+the next stage. The compass returns the target world; the legacy layer routes
+the player through a passage until they arrive. Progress uses owner visibility,
+which is cross-world; shared timers use `visibility = "global"`.
+
+`kind = "timed_race"` is a second driver kind. It requires
+`time_limit_seconds`, a sealed `timer_type`, `timer_role` and `timer_field`:
+
+```toml
+[[game_modes]]
+name = "example:timed_race"
+kind = "timed_race"
+win_condition = "time_expired"
+time_limit_seconds = 180
+timer_type = "example:race_timer"
+timer_role = "timer"
+timer_field = "remaining_ms"
+checkpoint_type = "example:snake_checkpoint"
+```
+
+The host creates one timer entity with `visibility = "global"` and updates its
+remaining milliseconds; the mode finishes when the relayed value reaches zero.
+The relay stores and forwards the timer but never runs the clock.
+
 Data-only item definitions are appended to the live `uvsItemTable` after the
 base `.prm` load, so base indices never move. Data-only main/raffa mechs are
 inserted at the group boundary before shop distribution and reuse an existing

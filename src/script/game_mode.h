@@ -48,6 +48,24 @@ struct GameModeTransition {
 	int to = -1;
 };
 
+// One stage of a multi-world mode. A stage owns a checkpoint route and, when
+// `world >= 0`, the world those checkpoints live in. The first stage may use
+// `world = -1` to inherit the world the legacy base starts in.
+struct GameModeStage {
+	std::string name;
+	int world = -1;
+	std::vector<GameModeCheckpoint> checkpoints;
+	std::vector<GameModeTransition> transitions;
+};
+
+// A deterministic transition between stages. Only `route_complete` is shipped:
+// the stage's checkpoint route reached its terminal checkpoint.
+struct GameModeStageTransition {
+	std::string from;
+	std::string to;
+	std::string on = "route_complete";
+};
+
 // Who may create, update or delete a replicated entity of a declared role.
 // The relay enforces this policy; it never interprets the mode itself.
 // - Self: the entity owner is authoritative (create is always allowed and the
@@ -148,6 +166,18 @@ struct GameModeDefinition {
 	std::vector<GameModeField> fields;
 	std::vector<GameModeCheckpoint> checkpoints;
 	std::vector<GameModeTransition> transitions;
+	// Multi-world/multi-stage modes. Empty keeps the legacy single-stage
+	// top-level checkpoints/transitions above.
+	std::vector<GameModeStage> stages;
+	std::vector<GameModeStageTransition> stage_transitions;
+	// Empty selects the first stage.
+	std::string start_stage;
+	// Timed-race rules. The timer is a replicated host-authority entity; the
+	// relay stores and forwards it without running the clock.
+	int time_limit_seconds = 0;
+	std::string timer_type;
+	std::string timer_role = "timer";
+	std::string timer_field = "remaining_ms";
 	std::uint64_t schema_hash = 0;
 };
 
@@ -159,6 +189,14 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode);
 std::vector<int> GameModeCheckpointOrder(const GameModeDefinition &mode);
 // Successor of one checkpoint, or -1 to finish. Unknown indices also return -1.
 int GameModeNextCheckpoint(const GameModeDefinition &mode, int checkpoint_index);
+
+// Stage helpers. The flat single-stage mode is represented by a copy with an
+// empty name and `world = context_world`.
+const GameModeStage *FindGameModeStage(const GameModeDefinition &mode, std::string_view name);
+const GameModeStage *GameModeStartStage(const GameModeDefinition &mode);
+GameModeStage GameModeFlatStage(const GameModeDefinition &mode, int context_world);
+std::vector<int> GameModeCheckpointOrder(const GameModeStage &stage);
+int GameModeNextCheckpoint(const GameModeStage &stage, int checkpoint_index);
 
 struct GameModeSpawnPoint {
 	int x = 0;

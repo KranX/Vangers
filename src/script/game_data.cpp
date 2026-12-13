@@ -1398,7 +1398,11 @@ bool ParseGameModeDefinition(
 		!read_optional_string("role_field", &mode->role_field) ||
 		!read_optional_string("win_condition", &mode->win_condition) ||
 		!read_optional_string("checkpoint_model", &mode->presentation.checkpoint_model) ||
-		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
+		!read_optional_string("checkpoint_type", &mode->checkpoint_type) ||
+		!read_optional_string("start_stage", &mode->start_stage) ||
+		!read_optional_string("timer_type", &mode->timer_type) ||
+		!read_optional_string("timer_role", &mode->timer_role) ||
+		!read_optional_string("timer_field", &mode->timer_field)) {
 		return false;
 	}
 	const auto authority_entry = fields.find("authority");
@@ -1429,6 +1433,12 @@ bool ParseGameModeDefinition(
 			return false;
 		}
 		mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
+	}
+	if (fields.find("time_limit_seconds") != fields.end()) {
+		if (!ReadPackInteger(fields, "time_limit_seconds", 0, 86400, &integer, error)) {
+			return false;
+		}
+		mode->time_limit_seconds = static_cast<int>(integer);
 	}
 
 	// Nested presentation overrides the deprecated top-level aliases.
@@ -1701,19 +1711,24 @@ bool ParseGameModeDefinition(
 		}
 	}
 
-	const auto checkpoints_entry = fields.find("checkpoints");
-	if (checkpoints_entry != fields.end()) {
+	auto parse_checkpoints = [&](const toml::table &table,
+								 const char *section,
+								 std::vector<GameModeCheckpoint> *out) {
+		const auto checkpoints_entry = table.find("checkpoints");
+		if (checkpoints_entry == table.end()) {
+			return true;
+		}
 		if (!checkpoints_entry->second.is_array()) {
-			*error = "game mode checkpoints must be an array";
+			*error = std::string(section) + " checkpoints must be an array";
 			return false;
 		}
 		if (checkpoints_entry->second.as_array().size() > 256) {
-			*error = "game mode declares too many checkpoints";
+			*error = std::string(section) + " declares too many checkpoints";
 			return false;
 		}
 		for (const toml::value &checkpoint_value : checkpoints_entry->second.as_array()) {
 			if (!checkpoint_value.is_table()) {
-				*error = "game mode checkpoint entries must be tables";
+				*error = std::string(section) + " checkpoint entries must be tables";
 				return false;
 			}
 			const toml::table &checkpoint_table = checkpoint_value.as_table();
@@ -1735,23 +1750,28 @@ bool ParseGameModeDefinition(
 				!read_checkpoint_int("next", -1, 255, &checkpoint.next)) {
 				return false;
 			}
-			mode->checkpoints.push_back(checkpoint);
+			out->push_back(checkpoint);
 		}
-	}
-
-	const auto transitions_entry = fields.find("transitions");
-	if (transitions_entry != fields.end()) {
+		return true;
+	};
+	auto parse_transitions = [&](const toml::table &table,
+								 const char *section,
+								 std::vector<GameModeTransition> *out) {
+		const auto transitions_entry = table.find("transitions");
+		if (transitions_entry == table.end()) {
+			return true;
+		}
 		if (!transitions_entry->second.is_array()) {
-			*error = "game mode transitions must be an array";
+			*error = std::string(section) + " transitions must be an array";
 			return false;
 		}
 		if (transitions_entry->second.as_array().size() > 256) {
-			*error = "game mode declares too many transitions";
+			*error = std::string(section) + " declares too many transitions";
 			return false;
 		}
 		for (const toml::value &transition_value : transitions_entry->second.as_array()) {
 			if (!transition_value.is_table()) {
-				*error = "game mode transition entries must be tables";
+				*error = std::string(section) + " transition entries must be tables";
 				return false;
 			}
 			const toml::table &transition_table = transition_value.as_table();
@@ -1764,7 +1784,80 @@ bool ParseGameModeDefinition(
 			}
 			transition.from = static_cast<int>(from);
 			transition.to = static_cast<int>(to);
-			mode->transitions.push_back(transition);
+			out->push_back(transition);
+		}
+		return true;
+	};
+	if (!parse_checkpoints(fields, "game mode", &mode->checkpoints) ||
+		!parse_transitions(fields, "game mode", &mode->transitions)) {
+		return false;
+	}
+
+	const auto stages_entry = fields.find("stages");
+	if (stages_entry != fields.end()) {
+		if (!stages_entry->second.is_array()) {
+			*error = "game mode stages must be an array";
+			return false;
+		}
+		if (stages_entry->second.as_array().size() > 64) {
+			*error = "game mode declares too many stages";
+			return false;
+		}
+		for (const toml::value &stage_value : stages_entry->second.as_array()) {
+			if (!stage_value.is_table()) {
+				*error = "game mode stage entries must be tables";
+				return false;
+			}
+			const toml::table &stage_table = stage_value.as_table();
+			GameModeStage stage;
+			if (!ReadPackString(stage_table, "name", &stage.name, error)) {
+				return false;
+			}
+			if (stage_table.find("world") != stage_table.end()) {
+				if (!ReadPackInteger(stage_table, "world", -1, 65535, &integer, error)) {
+					return false;
+				}
+				stage.world = static_cast<int>(integer);
+			}
+			if (!parse_checkpoints(stage_table, "game mode stage", &stage.checkpoints) ||
+				!parse_transitions(stage_table, "game mode stage", &stage.transitions)) {
+				return false;
+			}
+			mode->stages.push_back(std::move(stage));
+		}
+	}
+
+	const auto stage_transitions_entry = fields.find("stage_transitions");
+	if (stage_transitions_entry != fields.end()) {
+		if (!stage_transitions_entry->second.is_array()) {
+			*error = "game mode stage_transitions must be an array";
+			return false;
+		}
+		if (stage_transitions_entry->second.as_array().size() > 64) {
+			*error = "game mode declares too many stage transitions";
+			return false;
+		}
+		for (const toml::value &transition_value :
+			 stage_transitions_entry->second.as_array()) {
+			if (!transition_value.is_table()) {
+				*error = "game mode stage transition entries must be tables";
+				return false;
+			}
+			const toml::table &transition_table = transition_value.as_table();
+			GameModeStageTransition transition;
+			if (!ReadPackString(transition_table, "from", &transition.from, error) ||
+				!ReadPackString(transition_table, "to", &transition.to, error)) {
+				return false;
+			}
+			const auto on_entry = transition_table.find("on");
+			if (on_entry != transition_table.end()) {
+				if (!on_entry->second.is_string()) {
+					*error = "game mode stage transition on must be a string";
+					return false;
+				}
+				transition.on = on_entry->second.as_string();
+			}
+			mode->stage_transitions.push_back(std::move(transition));
 		}
 	}
 

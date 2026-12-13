@@ -365,7 +365,8 @@ int NetworkGameModeCompassTarget(
 	int *y,
 	int *z,
 	int *order_index,
-	int *order_count
+	int *order_count,
+	int *world = nullptr
 );
 // Relays a checkpoint pass when the local vanger is inside the expected
 // checkpoint entity. Returns true when this call advanced the progress.

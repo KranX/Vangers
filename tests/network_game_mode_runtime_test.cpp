@@ -85,6 +85,60 @@ vangers::script::GameModeDefinition ShortcutMode() {
 	return mode;
 }
 
+vangers::script::GameModeDefinition TwoStageMode() {
+	using namespace vangers::script;
+	GameModeDefinition mode;
+	mode.name = "example:two_stage";
+	mode.title = "Two Stage";
+	mode.version = 1;
+	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.spawn_radius = 50;
+	mode.spawn_ring_slots = 4;
+	mode.start_stage = "stage_1";
+	mode.presentation.finish.message = "Campaign complete";
+	mode.presentation.finish.action = "network_end";
+	GameModeStage stage_one;
+	stage_one.name = "stage_1";
+	stage_one.world = 3;
+	stage_one.checkpoints = {
+		GameModeCheckpoint{0, 0, 0, 1},
+		GameModeCheckpoint{1, 100, 0, -1},
+	};
+	GameModeStage stage_two;
+	stage_two.name = "stage_2";
+	stage_two.world = 4;
+	stage_two.checkpoints = {
+		GameModeCheckpoint{0, 0, 0, 1},
+		GameModeCheckpoint{1, 100, 0, -1},
+	};
+	mode.stages = {stage_one, stage_two};
+	mode.stage_transitions = {
+		GameModeStageTransition{"stage_1", "stage_2", "route_complete"},
+	};
+	return mode;
+}
+
+vangers::script::GameModeDefinition TimedRaceMode() {
+	using namespace vangers::script;
+	GameModeDefinition mode;
+	mode.name = "example:timed_race";
+	mode.title = "Timed Race";
+	mode.version = 1;
+	mode.kind = "timed_race";
+	mode.win_condition = "time_expired";
+	mode.time_limit_seconds = 2;
+	mode.timer_type = "example:race_timer";
+	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.spawn_radius = 50;
+	mode.spawn_ring_slots = 4;
+	mode.checkpoints = {
+		GameModeCheckpoint{0, 0, 0, -1},
+	};
+	mode.presentation.finish.message = "Time is up";
+	mode.presentation.finish.action = "network_end";
+	return mode;
+}
+
 class FakeBackend final : public vangers::network::GameModeEntityBackend {
   public:
 	std::uint32_t next_seq = 0;
@@ -186,6 +240,14 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		return result;
 	}
 
+	std::vector<vangers::network::NetworkEntityRecord> SnapshotAll() const override {
+		std::vector<vangers::network::NetworkEntityRecord> result;
+		for (const auto &entry : records) {
+			result.push_back(entry.second);
+		}
+		return result;
+	}
+
 	std::uint64_t Now() const override {
 		return now_ms;
 	}
@@ -258,8 +320,8 @@ int main() {
 		Check(backend.create_requests[1].x == 550, "checkpoint 1 x");
 		Check(backend.create_requests[2].y == 550, "checkpoint 2 y");
 		Check(
-			Text(backend.create_requests[0].state, "visibility") == "world",
-			"checkpoints are world-visible"
+			Text(backend.create_requests[0].state, "visibility") == "global",
+			"checkpoints are globally replicated"
 		);
 		const std::uint32_t first = backend.create_requests[0].client_seq;
 		Check(first != 0, "checkpoint sequence assigned");
@@ -435,6 +497,177 @@ int main() {
 	Check(
 		shortcut_runtime.PassedCheckpointCount(shortcut_backend, shortcut_context) == 2,
 		"shortcut passed count follows the route"
+	);
+
+	// Two-stage campaign: the host creates checkpoints in both worlds, the
+	// progress record advances stages, and the compass reports the next world.
+	const vangers::script::GameModeDefinition campaign_mode = TwoStageMode();
+	vangers::network::GameModeRuntimeContext campaign_context = Context(campaign_mode);
+	campaign_context.world = 3;
+	GameModeRuntime campaign_runtime;
+	FakeBackend campaign_backend;
+	TickTimes(campaign_runtime, campaign_backend, campaign_context, 30);
+	Check(
+		campaign_backend.records.size() == 4,
+		"campaign creates checkpoints in both worlds"
+	);
+	int world3_checkpoints = 0;
+	int world4_checkpoints = 0;
+	for (const auto &entry : campaign_backend.records) {
+		if (Text(entry.second.state, "role") != "checkpoint") {
+			continue;
+		}
+		if (entry.second.world == 3) {
+			++world3_checkpoints;
+		}
+		if (entry.second.world == 4) {
+			++world4_checkpoints;
+		}
+	}
+	Check(
+		world3_checkpoints == 2 && world4_checkpoints == 2,
+		"campaign checkpoint worlds"
+	);
+	TickTimes(campaign_runtime, campaign_backend, campaign_context, 30);
+	const NetworkEntityRecord *campaign_progress = FindRole(campaign_backend, "progress");
+	Check(campaign_progress != nullptr, "campaign progress created");
+	Check(
+		campaign_progress != nullptr && Text(campaign_progress->state, "stage") == "stage_1",
+		"campaign starts in stage 1"
+	);
+	Check(
+		campaign_runtime.ExpectedCheckpoint(campaign_backend, campaign_context) == 0,
+		"campaign expected starts at 0"
+	);
+	GameModeFinishEvent campaign_finish;
+	Check(
+		!campaign_runtime.PollFinish(campaign_backend, campaign_context, &campaign_finish),
+		"campaign is not finished at the start"
+	);
+	GameModePassEvent campaign_event;
+	Check(
+		campaign_runtime.CheckPass(campaign_backend, campaign_context, 450, 500, &campaign_event),
+		"campaign stage 1 first pass"
+	);
+	Check(
+		campaign_runtime.CheckPass(campaign_backend, campaign_context, 550, 500, &campaign_event),
+		"campaign stage 1 second pass"
+	);
+	campaign_runtime.Tick(campaign_backend, campaign_context);
+	Check(
+		campaign_runtime.ExpectedCheckpoint(campaign_backend, campaign_context) == 0,
+		"campaign stage 2 expected 0"
+	);
+	const NetworkEntityRecord *campaign_progress2 = FindRole(campaign_backend, "progress");
+	Check(
+		campaign_progress2 != nullptr && Text(campaign_progress2->state, "stage") == "stage_2",
+		"campaign advanced to stage 2"
+	);
+	int compass_world = -1;
+	int campaign_x = 0;
+	int campaign_y = 0;
+	int campaign_z = 0;
+	int campaign_oi = 0;
+	int campaign_oc = 0;
+	Check(
+		campaign_runtime.CompassTarget(
+			campaign_backend,
+			campaign_context,
+			&campaign_x,
+			&campaign_y,
+			&campaign_z,
+			&campaign_oi,
+			&campaign_oc,
+			&compass_world
+		) == 1,
+		"campaign compass target"
+	);
+	Check(compass_world == 4, "campaign compass points to the stage 2 world");
+	Check(
+		campaign_x == 450 && campaign_y == 500,
+		"campaign compass points at the stage 2 checkpoint"
+	);
+	vangers::network::GameModeRuntimeContext campaign_world4 = campaign_context;
+	campaign_world4.world = 4;
+	Check(
+		!campaign_runtime.CheckPass(
+			campaign_backend, campaign_context, 450, 500, &campaign_event
+		),
+		"campaign stage 2 is not passable from the stage 1 world"
+	);
+	Check(
+		!campaign_runtime.PollFinish(campaign_backend, campaign_world4, &campaign_finish),
+		"campaign stage 2 is not finished before its checkpoints"
+	);
+	Check(
+		campaign_runtime.CheckPass(campaign_backend, campaign_world4, 450, 500, &campaign_event),
+		"campaign stage 2 first pass in world 4"
+	);
+	Check(
+		campaign_runtime.CheckPass(campaign_backend, campaign_world4, 550, 500, &campaign_event),
+		"campaign stage 2 second pass in world 4"
+	);
+	Check(
+		campaign_runtime.Finished(campaign_backend, campaign_world4),
+		"campaign finished after the last stage"
+	);
+	Check(
+		campaign_runtime.PollFinish(campaign_backend, campaign_world4, &campaign_finish),
+		"campaign finish reported"
+	);
+	Check(
+		campaign_finish.passed_checkpoints == 4,
+		"campaign counts checkpoints from every stage"
+	);
+
+	// Timed race: the host owns a replicated timer entity and the mode
+	// finishes when the relayed remaining time reaches zero.
+	const vangers::script::GameModeDefinition timed_mode = TimedRaceMode();
+	vangers::network::GameModeRuntimeContext timed_context = Context(timed_mode);
+	timed_context.world = 3;
+	GameModeRuntime timed_runtime;
+	FakeBackend timed_backend;
+	timed_backend.now_ms = 1000;
+	TickTimes(timed_runtime, timed_backend, timed_context, 30);
+	const NetworkEntityRecord *timer = FindRole(timed_backend, "timer");
+	Check(timer != nullptr, "timed race creates a timer entity");
+	Check(
+		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
+			Field(timer->state, "remaining_ms")->int_value == 2000,
+		"timed race starts with the full limit"
+	);
+	TickTimes(timed_runtime, timed_backend, timed_context, 30);
+	Check(FindRole(timed_backend, "progress") != nullptr, "timed race creates progress");
+	GameModeFinishEvent timed_finish;
+	Check(
+		!timed_runtime.PollFinish(timed_backend, timed_context, &timed_finish),
+		"timed race is not finished at the start"
+	);
+	timed_backend.now_ms += 1000;
+	TickTimes(timed_runtime, timed_backend, timed_context, 1);
+	timer = FindRole(timed_backend, "timer");
+	Check(
+		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
+			Field(timer->state, "remaining_ms")->int_value == 1000,
+		"timed race counts down"
+	);
+	Check(!timed_runtime.Finished(timed_backend, timed_context), "timed race runs at 1s");
+	timed_backend.now_ms += 2000;
+	TickTimes(timed_runtime, timed_backend, timed_context, 1);
+	timer = FindRole(timed_backend, "timer");
+	Check(
+		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
+			Field(timer->state, "remaining_ms")->int_value == 0,
+		"timed race reaches zero"
+	);
+	Check(timed_runtime.Finished(timed_backend, timed_context), "timed race finishes at zero");
+	Check(
+		timed_runtime.PollFinish(timed_backend, timed_context, &timed_finish),
+		"timed race finish is reported"
+	);
+	Check(
+		timed_finish.message == "Time is up",
+		"timed race carries its finish presentation"
 	);
 
 	// A relay event clears the pending progress immediately instead of waiting

@@ -46,8 +46,8 @@ int main() {
 		"load game modes",
 		error
 	);
-	Check(data.GameModes().Count() == 1, "one game mode registered");
-	if (data.GameModes().Count() != 1) {
+	Check(data.GameModes().Count() == 3, "three game modes registered");
+	if (data.GameModes().Count() != 3) {
 		for (const std::string &warning : warnings) {
 			std::cerr << "WARN: " << warning << '\n';
 		}
@@ -125,15 +125,69 @@ int main() {
 	Check(snake->fields.size() == 5, "snake field count");
 	Check(snake->schema_hash != 0, "snake schema hash");
 
+	const GameModeDefinition *timed = data.FindGameMode("example:timed_race");
+	Check(timed != nullptr, "timed race mode exists");
+	if (timed != nullptr) {
+		Check(timed->kind == "timed_race", "timed race kind");
+		Check(timed->win_condition == "time_expired", "timed race win condition");
+		Check(timed->time_limit_seconds == 180, "timed race limit");
+		Check(timed->timer_type == "example:race_timer", "timed race timer type");
+		Check(timed->timer_role == "timer", "timed race timer role");
+		Check(timed->timer_field == "remaining_ms", "timed race timer field");
+		Check(timed->authority_rules.size() == 3, "timed race authority rule count");
+		Check(timed->checkpoints.size() == 4, "timed race checkpoint count");
+		Check(timed->schema_hash != 0, "timed race schema hash");
+	}
+
+	const GameModeDefinition *campaign = data.FindGameMode("example:snake_campaign");
+	Check(campaign != nullptr, "campaign mode exists");
+	if (campaign != nullptr) {
+		Check(campaign->kind == "checkpoint_race", "campaign kind");
+		Check(campaign->start_stage == "stage_1", "campaign start stage");
+		Check(campaign->stages.size() == 2, "campaign stage count");
+		Check(campaign->stage_transitions.size() == 1, "campaign stage transition count");
+		Check(campaign->checkpoints.empty(), "campaign has no flat checkpoints");
+		Check(campaign->transitions.empty(), "campaign has no flat transitions");
+		if (campaign->stages.size() == 2) {
+			Check(campaign->stages[0].name == "stage_1", "campaign first stage name");
+			Check(campaign->stages[0].world == 3, "campaign first stage world");
+			Check(campaign->stages[0].checkpoints.size() == 3, "campaign first stage checkpoints");
+			Check(campaign->stages[1].name == "stage_2", "campaign second stage name");
+			Check(campaign->stages[1].world == 0, "campaign second stage world");
+			Check(campaign->stages[1].checkpoints.size() == 3, "campaign second stage checkpoints");
+		}
+		if (!campaign->stage_transitions.empty()) {
+			Check(
+				campaign->stage_transitions[0].from == "stage_1" &&
+					campaign->stage_transitions[0].to == "stage_2" &&
+					campaign->stage_transitions[0].on == "route_complete",
+				"campaign stage transition"
+			);
+		}
+		Check(campaign->schema_hash != 0, "campaign schema hash");
+	}
+
+	const TypeRecord *timer_type_record =
+		data.Types().Find(TypeCategory::Object, "example:race_timer");
+	Check(timer_type_record != nullptr, "timer type exists");
+	Check(
+		timer_type_record != nullptr && timer_type_record->version == 1,
+		"timer type version"
+	);
+	Check(
+		timer_type_record != nullptr && timer_type_record->state_schema.size() == 5,
+		"timer state schema size"
+	);
+
 	const TypeRecord *checkpoint_type =
 		data.Types().Find(TypeCategory::Object, "example:snake_checkpoint");
 	Check(checkpoint_type != nullptr, "snake checkpoint type exists");
 	Check(
-		checkpoint_type != nullptr && checkpoint_type->version == 2,
+		checkpoint_type != nullptr && checkpoint_type->version == 3,
 		"snake checkpoint type version"
 	);
 	Check(
-		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 13,
+		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 14,
 		"snake checkpoint state schema size",
 		checkpoint_type != nullptr ? std::to_string(checkpoint_type->state_schema.size()) : "null"
 	);
@@ -164,6 +218,13 @@ int main() {
 				return field.name == "visibility";
 			}
 		);
+		const auto stage_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) {
+				return field.name == "stage";
+			}
+		);
 		Check(
 			mode_field != checkpoint_type->state_schema.end() &&
 				mode_field->type == EntityStateFieldType::Text && mode_field->required &&
@@ -186,6 +247,11 @@ int main() {
 			visibility_field != checkpoint_type->state_schema.end() &&
 				visibility_field->type == EntityStateFieldType::Text,
 			"snake visibility schema"
+		);
+		Check(
+			stage_field != checkpoint_type->state_schema.end() &&
+				stage_field->type == EntityStateFieldType::Text,
+			"snake stage schema"
 		);
 	}
 

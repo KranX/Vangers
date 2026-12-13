@@ -4,6 +4,7 @@
 #include "network_entity.h"
 
 #include <cstdint>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,9 @@ class GameModeEntityBackend {
 	virtual bool UpdateEntity(const NetworkEntityUpdateRequest &request) = 0;
 	virtual const NetworkEntityRecord *FindEntity(std::uint64_t id) const = 0;
 	virtual std::vector<NetworkEntityRecord> Snapshot(std::uint16_t world) const = 0;
+	// Every replicated record, regardless of world. Stage progress and shared
+	// timers live outside the local player's current world.
+	virtual std::vector<NetworkEntityRecord> SnapshotAll() const = 0;
 	virtual std::uint64_t Now() const = 0;
 	virtual void Log(const char *event, const std::string &message) = 0;
 };
@@ -120,7 +124,8 @@ class GameModeRuntime {
 		int *y,
 		int *z,
 		int *order_index,
-		int *order_count
+		int *order_count,
+		int *world = nullptr
 	);
 	bool SpawnPoint(
 		GameModeEntityBackend &backend,
@@ -150,6 +155,15 @@ class GameModeRuntime {
 
   private:
 	void EnsureOrigin(const GameModeRuntimeContext &context);
+	void TickTimer(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context,
+		const std::vector<NetworkEntityRecord> &snapshot
+	);
+	bool TimedRaceFinished(
+		GameModeEntityBackend &backend,
+		const GameModeRuntimeContext &context
+	) const;
 
 	int origin_x_ = 0;
 	int origin_y_ = 0;
@@ -159,6 +173,7 @@ class GameModeRuntime {
 	bool checkpoint_request_armed_ = false;
 	std::uint64_t checkpoint_request_ticks_ = 0;
 	std::vector<std::uint32_t> checkpoint_client_sequences_;
+	std::set<std::pair<std::string, int>> created_checkpoints_;
 	std::uint32_t progress_client_seq_ = 0;
 	std::uint32_t progress_request_world_ = 0;
 	bool progress_request_armed_ = false;
@@ -167,11 +182,22 @@ class GameModeRuntime {
 	bool pending_progress_ = false;
 	NetworkEntityId pending_progress_id_;
 	int pending_progress_next_ = -1;
+	std::string pending_progress_stage_;
 	std::uint64_t pending_progress_sent_ticks_ = 0;
 	int last_pass_expected_ = -1;
 	std::uint64_t last_pass_ticks_ = 0;
 	bool finish_armed_ = false;
 	bool finish_reported_ = false;
+	std::uint64_t last_stage_advance_ticks_ = 0;
+	std::uint32_t timer_client_seq_ = 0;
+	std::uint32_t timer_request_world_ = 0;
+	bool timer_request_armed_ = false;
+	std::uint64_t timer_request_ticks_ = 0;
+	bool timer_started_ = false;
+	std::uint64_t timer_started_ticks_ = 0;
+	std::uint64_t timer_base_ms_ = 0;
+	std::uint64_t timer_last_update_ms_ = 0;
+	int timer_remaining_ms_ = -1;
 };
 
 } // namespace vangers::network

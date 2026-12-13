@@ -1,6 +1,6 @@
 [[objects]]
 name = "example:snake_checkpoint"
-version = 2
+version = 3
 model = "Teleport"
 
 [[objects.state]]
@@ -15,6 +15,12 @@ name = "role"
 type = "text"
 max_length = 16
 required = true
+opaque = true
+
+[[objects.state]]
+name = "stage"
+type = "text"
+max_length = 32
 opaque = true
 
 [[objects.state]]
@@ -83,6 +89,43 @@ name = "expected"
 type = "int"
 min = -1
 max = 63
+
+[[objects]]
+name = "example:race_timer"
+version = 1
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "visibility"
+type = "text"
+max_length = 16
+required = false
+opaque = true
+
+[[objects.state]]
+name = "remaining_ms"
+type = "int"
+min = 0
+max = 86400000
+
+[[objects.state]]
+name = "limit_ms"
+type = "int"
+min = 0
+max = 86400000
 
 [[game_modes]]
 name = "example:snake"
@@ -237,3 +280,213 @@ to = 8
 [[game_modes.transitions]]
 from = 8
 to = -1
+
+[[game_modes]]
+name = "example:timed_race"
+title = "Timed Race"
+version = 1
+kind = "timed_race"
+checkpoint_role = "checkpoint"
+progress_role = "progress"
+progress_field = "expected"
+role_field = "role"
+authority = "self"
+win_condition = "time_expired"
+time_limit_seconds = 180
+timer_type = "example:race_timer"
+timer_role = "timer"
+timer_field = "remaining_ms"
+pass_radius = 48
+checkpoint_type = "example:snake_checkpoint"
+spawn_radius = 400
+spawn_ring_slots = 8
+
+[game_modes.compat]
+legacy_base = "passembloss"
+
+[game_modes.presentation]
+checkpoint_model = "Teleport"
+label_prefix = ""
+checkpoint_scale_percent = 250
+start_message = "Collect checkpoints before the timer runs out"
+
+[game_modes.presentation.pass_effect]
+sound = "success"
+light_radius = 40
+light_intensity = 32
+deform_count = 5
+deform_radius = 40
+
+[game_modes.presentation.finish]
+message = "Time is up"
+action = "network_end"
+
+[[game_modes.authority_rules]]
+role = "checkpoint"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.authority_rules]]
+role = "progress"
+create = "self"
+update = "self"
+delete = "self"
+
+[[game_modes.authority_rules]]
+role = "timer"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.checkpoints]]
+index = 0
+x = 0
+y = 0
+
+[[game_modes.checkpoints]]
+index = 1
+x = 300
+y = 0
+
+[[game_modes.checkpoints]]
+index = 2
+x = 300
+y = 300
+
+[[game_modes.checkpoints]]
+index = 3
+x = 0
+y = 300
+
+[[game_modes.transitions]]
+from = 0
+to = 1
+
+[[game_modes.transitions]]
+from = 1
+to = 2
+
+[[game_modes.transitions]]
+from = 2
+to = 3
+
+[[game_modes.transitions]]
+from = 3
+to = -1
+
+[[game_modes]]
+name = "example:snake_campaign"
+title = "Snake Campaign"
+version = 1
+kind = "checkpoint_race"
+checkpoint_role = "checkpoint"
+progress_role = "progress"
+progress_field = "expected"
+role_field = "role"
+authority = "self"
+win_condition = "chain_complete"
+pass_radius = 48
+checkpoint_type = "example:snake_checkpoint"
+spawn_radius = 400
+spawn_ring_slots = 8
+start_stage = "stage_1"
+
+[game_modes.compat]
+legacy_base = "passembloss"
+
+[game_modes.presentation]
+checkpoint_model = "Teleport"
+label_prefix = ""
+checkpoint_scale_percent = 250
+start_message = "Stage 1: clear the checkpoints, then follow the compass to the next world"
+
+[game_modes.presentation.pass_effect]
+sound = "success"
+light_radius = 40
+light_intensity = 32
+deform_count = 5
+deform_radius = 40
+
+[game_modes.presentation.finish]
+message = "Campaign complete"
+action = "network_end"
+
+[[game_modes.authority_rules]]
+role = "checkpoint"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.authority_rules]]
+role = "progress"
+create = "self"
+update = "self"
+delete = "self"
+
+[[game_modes.stages]]
+name = "stage_1"
+world = 3
+
+[[game_modes.stages.checkpoints]]
+index = 0
+x = 0
+y = 0
+
+[[game_modes.stages.checkpoints]]
+index = 1
+x = 300
+y = 0
+
+[[game_modes.stages.checkpoints]]
+index = 2
+x = 600
+y = 0
+
+[[game_modes.stages.transitions]]
+from = 0
+to = 1
+
+[[game_modes.stages.transitions]]
+from = 1
+to = 2
+
+[[game_modes.stages.transitions]]
+from = 2
+to = -1
+
+[[game_modes.stages]]
+name = "stage_2"
+world = 0
+
+[[game_modes.stages.checkpoints]]
+index = 0
+x = 0
+y = 0
+
+[[game_modes.stages.checkpoints]]
+index = 1
+x = 300
+y = 0
+
+[[game_modes.stages.checkpoints]]
+index = 2
+x = 600
+y = 0
+
+[[game_modes.stages.transitions]]
+from = 0
+to = 1
+
+[[game_modes.stages.transitions]]
+from = 1
+to = 2
+
+[[game_modes.stages.transitions]]
+from = 2
+to = -1
+
+[[game_modes.stage_transitions]]
+from = "stage_1"
+to = "stage_2"
+on = "route_complete"

@@ -1513,6 +1513,10 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 		return vangers::network::network_entity_store.Snapshot(world);
 	}
 
+	std::vector<vangers::network::NetworkEntityRecord> SnapshotAll() const override {
+		return vangers::network::network_entity_store.All();
+	}
+
 	std::uint64_t Now() const override {
 		return SDL_GetTicks();
 	}
@@ -1615,7 +1619,8 @@ int NetworkGameModeCompassTarget(
 	int *y,
 	int *z,
 	int *order_index,
-	int *order_count
+	int *order_count,
+	int *world
 ) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	const vangers::network::GameModeRuntimeContext context =
@@ -1627,7 +1632,8 @@ int NetworkGameModeCompassTarget(
 		y,
 		z,
 		order_index,
-		order_count
+		order_count,
+		world
 	);
 }
 
