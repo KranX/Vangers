@@ -60,7 +60,8 @@ extern "C" bool SDLCALL VangersTest_ShowSimpleMessageBox(
 		const std::string contents{std::istreambuf_iterator<char>(input), {}};
 		require(contents == "before abort\n" + text, "Abort did not append the dialog text");
 	}
-	return true;
+	// Only a dialog that passed all assertions can make the test succeed.
+	std::exit(EXIT_SUCCESS);
 }
 
 int main(int argc, char **argv) {
@@ -97,6 +98,6 @@ int main(int argc, char **argv) {
 	}
 
 	ErrH.Log("before abort");
-	ErrH.Abort("log path regression test", 0);
-	return 1;
+	ErrH.Abort("log path regression test", EXIT_FAILURE);
+	return EXIT_FAILURE;
 }
