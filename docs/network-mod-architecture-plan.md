@@ -72,6 +72,8 @@ Implemented in the current change:
 - The entity store keeps a deterministic mutation log: canonical create,
   update and delete events with a sequence and rolling hash. Replay rebuilds
   the live set and id generations; a divergent event stream changes the hash.
+  The log is bounded: compaction folds the oldest events into a base snapshot
+  and `replay_retained` rebuilds from that base plus the retained window.
 - Modes may declare an explicit `[[game_modes.transitions]]` table instead of
   the per-checkpoint `next` chain. Every checkpoint has one outgoing edge,
   `to = -1` ends the race, and checkpoints outside the route from 0 remain
@@ -213,9 +215,11 @@ Still open: broader rule kinds, multi-world stages and the remaining P2 items.
 - [x] Deterministic entity event log and replay validation.
   - Every successful create/update/delete appends a canonical event with a
     monotonic sequence and a rolling FNV hash. `EntityStore::replay` rebuilds
-    the entity set and id generations from the log, and `hash_events` detects a
-    divergent stream. Bounded retention and a wire-level replay client remain
-    future work.
+    the entity set and id generations from a full log, `replay_retained`
+    rebuilds from the compact base plus the retained window, and `hash_events`
+    detects a divergent stream. The retained window is bounded; compaction
+    folds the oldest events into a base snapshot while the rolling hash still
+    covers the full stream. A wire-level replay client remains future work.
 - [ ] Automated two-client GUI or headless acceptance in CI.
 
 ## Non-goals
