@@ -81,6 +81,33 @@ int main() {
 	Check(snake->checkpoint_role == "checkpoint", "snake checkpoint role");
 	Check(snake->progress_role == "progress", "snake progress role");
 	Check(snake->progress_field == "expected", "snake progress field");
+	Check(snake->role_field == "role", "snake role field");
+	Check(snake->authority == GameModeAuthority::Self, "snake default authority");
+	Check(snake->authority_rules.size() == 2, "snake authority rule count");
+	const auto checkpoint_rule = std::find_if(
+		snake->authority_rules.begin(),
+		snake->authority_rules.end(),
+		[](const GameModeAuthorityRule &rule) { return rule.role == "checkpoint"; }
+	);
+	Check(
+		checkpoint_rule != snake->authority_rules.end() &&
+			checkpoint_rule->create == GameModeAuthority::Host &&
+			checkpoint_rule->update == GameModeAuthority::Host &&
+			checkpoint_rule->remove == GameModeAuthority::Host,
+		"snake checkpoint authority"
+	);
+	const auto progress_rule = std::find_if(
+		snake->authority_rules.begin(),
+		snake->authority_rules.end(),
+		[](const GameModeAuthorityRule &rule) { return rule.role == "progress"; }
+	);
+	Check(
+		progress_rule != snake->authority_rules.end() &&
+			progress_rule->create == GameModeAuthority::Self &&
+			progress_rule->update == GameModeAuthority::Self &&
+			progress_rule->remove == GameModeAuthority::Self,
+		"snake progress authority"
+	);
 	Check(snake->win_condition == "chain_complete", "snake win condition");
 	Check(snake->pass_radius == 48, "snake pass radius");
 	Check(snake->checkpoint_model == "Teleport", "snake checkpoint model");
@@ -198,6 +225,21 @@ int main() {
 	bad_radius.pass_radius = 0;
 	error.clear();
 	Check(!ValidateGameMode(bad_radius, &error), "pass radius rejected");
+	GameModeDefinition bad_authority = *snake;
+	bad_authority.authority = static_cast<GameModeAuthority>(99);
+	error.clear();
+	Check(!ValidateGameMode(bad_authority, &error), "unknown authority rejected");
+	GameModeDefinition bad_authority_role = *snake;
+	bad_authority_role.authority_rules[0].role = "bad role";
+	error.clear();
+	Check(!ValidateGameMode(bad_authority_role, &error), "unsafe authority role rejected");
+	GameModeDefinition duplicate_authority_role = *snake;
+	duplicate_authority_role.authority_rules[1].role = "checkpoint";
+	error.clear();
+	Check(
+		!ValidateGameMode(duplicate_authority_role, &error),
+		"duplicate authority role rejected"
+	);
 
 	GameModeDefinition wider_pass = *snake;
 	wider_pass.pass_radius = 64;
@@ -205,6 +247,13 @@ int main() {
 	Check(
 		wider_pass.schema_hash != snake->schema_hash,
 		"rule changes are part of the schema hash"
+	);
+	GameModeDefinition host_progress = *snake;
+	host_progress.authority_rules[1].create = GameModeAuthority::Host;
+	host_progress.schema_hash = ComputeGameModeSchemaHash(host_progress);
+	Check(
+		host_progress.schema_hash != snake->schema_hash,
+		"authority changes are part of the schema hash"
 	);
 
 	GameModeRegistry registry;
@@ -225,7 +274,7 @@ int main() {
 	Check(config.mode_name == "example:snake", "config mode name");
 	Check(config.mode_version == 1, "config mode version");
 	Check(config.rng_seed == 12345, "config seed");
-	Check(config.fields.size() == 6, "config field count");
+	Check(config.fields.size() == 14, "config field count");
 
 	const auto cash_field = std::find_if(
 		config.fields.begin(),
@@ -251,6 +300,42 @@ int main() {
 			schema_field->int_value == static_cast<std::int64_t>(snake->schema_hash),
 		"config schema hash value"
 	);
+	auto find_text_field = [&config](std::string_view name) {
+		return std::find_if(
+			config.fields.begin(),
+			config.fields.end(),
+			[name](const NetworkGameConfigField &field) {
+				return field.name == name;
+			}
+		);
+	};
+	const auto authority_field = find_text_field(kAuthorityField);
+	Check(
+		authority_field != config.fields.end() && authority_field->type == 3 &&
+			authority_field->text_value == "self",
+		"config default authority"
+	);
+	const auto role_field = find_text_field(kAuthorityRoleField);
+	Check(
+		role_field != config.fields.end() && role_field->type == 3 &&
+			role_field->text_value == "role",
+		"config role field"
+	);
+	const auto checkpoint_create = find_text_field("authority.checkpoint.create");
+	Check(
+		checkpoint_create != config.fields.end() && checkpoint_create->type == 3 &&
+			checkpoint_create->text_value == "host",
+		"config checkpoint create authority"
+	);
+	const auto progress_update = find_text_field("authority.progress.update");
+	Check(
+		progress_update != config.fields.end() && progress_update->type == 3 &&
+			progress_update->text_value == "self",
+		"config progress update authority"
+	);
+	Check(IsReservedNetworkGameConfigField("authority.checkpoint.create"), "authority field reserved");
+	Check(IsReservedNetworkGameConfigField(kGameModeSchemaHashField), "schema hash field reserved");
+	Check(!IsReservedNetworkGameConfigField("initial_cash"), "mode field not reserved");
 
 	const std::vector<std::uint8_t> bytes = SerializeNetworkGameConfig(config);
 	NetworkGameConfig parsed;

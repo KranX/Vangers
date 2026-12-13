@@ -42,13 +42,21 @@ Implemented in the current change:
   `win_condition = "chain_complete"` and `pass_radius`. The parser validates
   them, the schema hash covers them and the runtime consumes them instead of
   hard-coded role/field names and a fixed pass radius.
+- Modes declare an authority policy: `authority = "self" | "host" | "shared"`
+  plus per-role `create`/`update`/`delete` rules (`[[game_modes.authority_rules]]`).
+  The policy is hashed into the mode schema and carried by
+  `VANGERS-GAMECONFIG/2` as reserved typed-config fields. The relay records the
+  configuring client as the host and enforces create/update/delete rights per
+  role, including both the stored and the incoming role on update, without
+  simulating the mode.
 - Unit coverage covers type content hashes, schema parsing/validation,
-  idempotent creates, the live network mod manifest, the mode runtime and a
-  cross-language aggregate hash fixture; the Rust relay suite remains green.
+  idempotent creates, the live network mod manifest, the mode runtime,
+  authority parsing/enforcement and a cross-language aggregate hash fixture;
+  the Rust relay suite remains green.
 
 Still open: the remaining `GameModeRuntime` presentation hooks, broader rule
-kinds/transition tables, authority policy, Lua network API, multi-world stages
-and the remaining P2 items.
+kinds/transition tables, the Lua network API, multi-world stages and the
+remaining P2 items.
 
 ## Current gaps
 
@@ -89,10 +97,12 @@ and the remaining P2 items.
     rejected before it reaches a game.
   - Implemented as `[[objects.state]]` in content packs, carried by
     `VANGERS-ENTITIES/3`; an empty schema preserves the legacy generic limits.
-- [ ] Add integration coverage for the P0 paths.
+- [~] Add integration coverage for the P0 paths.
   - C++ unit tests for manifest content hashing and entity type hashes.
   - Rust tests for idempotent create and type content mismatch.
-  - Two-client headless acceptance for retry/duplicate scenarios.
+  - [x] Two-client headless acceptance for duplicate creates and authority
+    rejection; checkpoint partial-failure/retry still needs a fault-injection
+    hook.
 
 ## P1 - make mods own networked rules
 
@@ -111,9 +121,13 @@ and the remaining P2 items.
     parsed, validated, hashed and consumed by the runtime.
   - [ ] Add a transition-table and presentation descriptor beyond the
     per-checkpoint `next` chain and the existing model/scale/label fields.
-- [ ] Declare authority per mode.
+- [x] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
+  - Implemented as a mode schema block hashed into `mode_schema_hash`, carried
+    by `VANGERS-GAMECONFIG/2` and enforced by the relay against the configuring
+    host, the entity owner and the declared role. Update checks both the stored
+    and the incoming role so a role rewrite cannot escape the policy.
 - [ ] Expose the network entity layer to Lua.
   - Read-only `vangers.net.entities(filter)`.
   - `entity_created`/`entity_updated`/`entity_removed` hooks.

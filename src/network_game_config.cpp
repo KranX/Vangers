@@ -118,6 +118,14 @@ NetworkGameConfigField IntField(const char *name, std::int64_t value) {
 	return field;
 }
 
+NetworkGameConfigField TextField(std::string_view name, const std::string &value) {
+	NetworkGameConfigField field;
+	field.name.assign(name.data(), name.size());
+	field.type = 3;
+	field.text_value = value;
+	return field;
+}
+
 void AddModeFields(const NetworkGameConfigSource &source, NetworkGameConfig *config) {
 	switch (source.game_type) {
 	case 0: // VAN_WAR
@@ -288,8 +296,34 @@ NetworkGameConfig BuildNetworkGameConfig(
 	schema_hash.type = 1;
 	schema_hash.int_value = static_cast<std::int64_t>(mode.schema_hash);
 	config.fields.push_back(std::move(schema_hash));
+	config.fields.push_back(
+		TextField(kAuthorityField, script::GameModeAuthorityName(mode.authority))
+	);
+	config.fields.push_back(TextField(kAuthorityRoleField, mode.role_field));
+	for (const script::GameModeAuthorityRule &rule : mode.authority_rules) {
+		const std::string prefix = std::string(kAuthorityRolePrefix) + rule.role;
+		config.fields.push_back(TextField(
+			(prefix + kAuthorityCreateSuffix).c_str(),
+			script::GameModeAuthorityName(rule.create)
+		));
+		config.fields.push_back(TextField(
+			(prefix + kAuthorityUpdateSuffix).c_str(),
+			script::GameModeAuthorityName(rule.update)
+		));
+		config.fields.push_back(TextField(
+			(prefix + kAuthorityDeleteSuffix).c_str(),
+			script::GameModeAuthorityName(rule.remove)
+		));
+	}
 	FinalizeNetworkGameConfig(&config);
 	return config;
+}
+
+bool IsReservedNetworkGameConfigField(std::string_view name) {
+	if (name == kGameModeSchemaHashField || name == kAuthorityField) {
+		return true;
+	}
+	return name.compare(0, std::string_view(kAuthorityRolePrefix).size(), kAuthorityRolePrefix) == 0;
 }
 
 std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &config) {

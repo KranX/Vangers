@@ -149,6 +149,7 @@ ADD_TEST(NAME network_mod_manifest COMMAND network_mod_manifest_test)
 ADD_EXECUTABLE(network_game_config_test
 	network_game_config_test.cpp
 	../src/network_game_config.cpp
+	../src/script/game_mode.cpp
 )
 
 TARGET_INCLUDE_DIRECTORIES(network_game_config_test PRIVATE

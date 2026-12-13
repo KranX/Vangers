@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vangers::script {
@@ -66,6 +67,18 @@ NetworkGameConfig BuildNetworkGameConfig(const NetworkGameConfigSource &source);
 // configuration from their local schema and the server values; a missing,
 // extra or differently typed field changes the hash and rejects the join.
 inline constexpr const char kGameModeSchemaHashField[] = "mode_schema_hash";
+// Reserved fields that carry the declarative authority policy. Each role gets
+// create/update/delete values, so the relay can enforce the policy without
+// interpreting the mode. Role names cannot collide with mod fields because mod
+// field names are identifiers without dots.
+inline constexpr const char kAuthorityField[] = "authority";
+inline constexpr const char kAuthorityRoleField[] = "authority.role_field";
+inline constexpr const char kAuthorityRolePrefix[] = "authority.";
+inline constexpr const char kAuthorityCreateSuffix[] = ".create";
+inline constexpr const char kAuthorityUpdateSuffix[] = ".update";
+inline constexpr const char kAuthorityDeleteSuffix[] = ".delete";
+
+bool IsReservedNetworkGameConfigField(std::string_view name);
 
 // Builds a typed configuration for a mod-defined mode from its schema defaults
 // and optional caller overrides. Overrides must match a declared field name and

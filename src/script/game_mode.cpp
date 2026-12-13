@@ -15,6 +15,10 @@ constexpr std::size_t kMaxFieldNameBytes = 64;
 constexpr std::size_t kMaxTextBytes = 256;
 constexpr std::size_t kMaxFields = 64;
 constexpr std::size_t kMaxCheckpoints = 256;
+constexpr std::size_t kMaxAuthorityRules = 16;
+// Bounded so the reserved config field name
+// "authority.<role>.<operation>" stays under the 64-byte wire limit.
+constexpr std::size_t kMaxAuthorityRoleBytes = 32;
 constexpr int kMaxCoordinate = 1'000'000;
 constexpr int kMaxSpawnRadius = 1'000'000;
 constexpr std::uint16_t kMaxVersion = 0xffff;
@@ -99,6 +103,11 @@ bool IsSafeModel(std::string_view text) {
 		}
 	}
 	return true;
+}
+
+bool IsValidAuthority(GameModeAuthority authority) {
+	return authority == GameModeAuthority::Self || authority == GameModeAuthority::Host ||
+		   authority == GameModeAuthority::Shared;
 }
 
 bool ValidateCheckpoints(const std::vector<GameModeCheckpoint> &checkpoints, std::string *error) {
@@ -214,6 +223,37 @@ bool ParseGameModeFieldType(std::string_view text, GameModeFieldType *type) {
 	return false;
 }
 
+const char *GameModeAuthorityName(GameModeAuthority authority) {
+	switch (authority) {
+	case GameModeAuthority::Self:
+		return "self";
+	case GameModeAuthority::Host:
+		return "host";
+	case GameModeAuthority::Shared:
+		return "shared";
+	}
+	return "self";
+}
+
+bool ParseGameModeAuthority(std::string_view text, GameModeAuthority *authority) {
+	if (authority == nullptr) {
+		return false;
+	}
+	if (text == "self") {
+		*authority = GameModeAuthority::Self;
+		return true;
+	}
+	if (text == "host") {
+		*authority = GameModeAuthority::Host;
+		return true;
+	}
+	if (text == "shared") {
+		*authority = GameModeAuthority::Shared;
+		return true;
+	}
+	return false;
+}
+
 bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 	if (!IsSafeModeName(mode.name)) {
 		if (error != nullptr) {
@@ -247,11 +287,46 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 	}
 	if (!IsSafeIdentifier(mode.checkpoint_role) ||
 		!IsSafeIdentifier(mode.progress_role) ||
-		!IsSafeIdentifier(mode.progress_field)) {
+		!IsSafeIdentifier(mode.progress_field) ||
+		!IsSafeIdentifier(mode.role_field)) {
 		if (error != nullptr) {
-			*error = "game mode entity roles and progress field must be safe identifiers";
+			*error = "game mode entity roles, progress field and role field must be safe identifiers";
 		}
 		return false;
+	}
+	if (!IsValidAuthority(mode.authority)) {
+		if (error != nullptr) {
+			*error = "game mode authority is out of range";
+		}
+		return false;
+	}
+	if (mode.authority_rules.size() > kMaxAuthorityRules) {
+		if (error != nullptr) {
+			*error = "game mode declares too many authority rules";
+		}
+		return false;
+	}
+	std::set<std::string> authority_roles;
+	for (const GameModeAuthorityRule &rule : mode.authority_rules) {
+		if (!IsSafeIdentifier(rule.role) || rule.role.size() > kMaxAuthorityRoleBytes) {
+			if (error != nullptr) {
+				*error = "game mode authority rule role must be a safe identifier";
+			}
+			return false;
+		}
+		if (!authority_roles.insert(rule.role).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode authority rule role: " + rule.role;
+			}
+			return false;
+		}
+		if (!IsValidAuthority(rule.create) || !IsValidAuthority(rule.update) ||
+			!IsValidAuthority(rule.remove)) {
+			if (error != nullptr) {
+				*error = "game mode authority rule is out of range";
+			}
+			return false;
+		}
 	}
 	if (mode.win_condition != "chain_complete") {
 		if (error != nullptr) {
@@ -316,6 +391,14 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
+	// The typed game config caps all fields at 64. Reserve the schema hash, the
+	// two authority defaults and three fields per authority rule.
+	if (mode.fields.size() + 3 + mode.authority_rules.size() * 3 > kMaxFields) {
+		if (error != nullptr) {
+			*error = "game mode fields and authority rules exceed the game config limit";
+		}
+		return false;
+	}
 	std::set<std::string> names;
 	for (const GameModeField &field : mode.fields) {
 		if (!IsSafeIdentifier(field.name)) {
@@ -324,7 +407,7 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
-		if (field.name == "mode_schema_hash") {
+		if (field.name == "mode_schema_hash" || field.name == "authority") {
 			if (error != nullptr) {
 				*error = "game mode field name is reserved";
 			}
@@ -364,6 +447,15 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	HashString(&hash, mode.checkpoint_role);
 	HashString(&hash, mode.progress_role);
 	HashString(&hash, mode.progress_field);
+	HashString(&hash, mode.role_field);
+	HashU8(&hash, static_cast<std::uint8_t>(mode.authority));
+	HashU16(&hash, static_cast<std::uint16_t>(mode.authority_rules.size()));
+	for (const GameModeAuthorityRule &rule : mode.authority_rules) {
+		HashString(&hash, rule.role);
+		HashU8(&hash, static_cast<std::uint8_t>(rule.create));
+		HashU8(&hash, static_cast<std::uint8_t>(rule.update));
+		HashU8(&hash, static_cast<std::uint8_t>(rule.remove));
+	}
 	HashString(&hash, mode.win_condition);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.pass_radius)));
 	HashString(&hash, mode.checkpoint_model);

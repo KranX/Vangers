@@ -39,6 +39,28 @@ struct GameModeCheckpoint {
 	int next = -1;
 };
 
+// Who may create, update or delete a replicated entity of a declared role.
+// The relay enforces this policy; it never interprets the mode itself.
+// - Self: the entity owner is authoritative (create is always allowed and the
+//   creator becomes the owner).
+// - Host: only the client that configured the game may create or modify it.
+// - Shared: any client in the game may create or modify it.
+enum class GameModeAuthority {
+	Self = 1,
+	Host = 2,
+	Shared = 3,
+};
+
+const char *GameModeAuthorityName(GameModeAuthority authority);
+bool ParseGameModeAuthority(std::string_view text, GameModeAuthority *authority);
+
+struct GameModeAuthorityRule {
+	std::string role;
+	GameModeAuthority create = GameModeAuthority::Self;
+	GameModeAuthority update = GameModeAuthority::Self;
+	GameModeAuthority remove = GameModeAuthority::Self;
+};
+
 struct GameModeDefinition {
 	std::string name;
 	// Optional player-facing name for the mode menu. Empty falls back to name.
@@ -54,6 +76,13 @@ struct GameModeDefinition {
 	std::string progress_role = "progress";
 	// Progress state field that stores the expected checkpoint index.
 	std::string progress_field = "expected";
+	// Entity state field that stores the declared role of an entity.
+	std::string role_field = "role";
+	// Authority for roles without an explicit rule. Defaults to the historical
+	// owner-based behaviour.
+	GameModeAuthority authority = GameModeAuthority::Self;
+	// Per-role create/update/delete policy. Unknown roles use the default.
+	std::vector<GameModeAuthorityRule> authority_rules;
 	// Declarative win condition. The shipped driver supports "chain_complete":
 	// the race ends when progress_field becomes -1.
 	std::string win_condition = "chain_complete";

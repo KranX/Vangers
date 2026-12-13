@@ -80,6 +80,8 @@ kind = "checkpoint_race"
 checkpoint_role = "checkpoint"
 progress_role = "progress"
 progress_field = "expected"
+role_field = "role"
+authority = "self"
 win_condition = "chain_complete"
 pass_radius = 48
 checkpoint_model = "Teleport"
@@ -88,6 +90,18 @@ label_prefix = ""
 checkpoint_scale_percent = 250
 spawn_radius = 400
 spawn_ring_slots = 8
+
+[[game_modes.authority_rules]]
+role = "checkpoint"
+create = "host"
+update = "host"
+delete = "host"
+
+[[game_modes.authority_rules]]
+role = "progress"
+create = "self"
+update = "self"
+delete = "self"
 
 [[game_modes.fields]]
 name = "initial_cash"

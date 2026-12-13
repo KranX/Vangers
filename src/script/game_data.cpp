@@ -1395,10 +1395,19 @@ bool ParseGameModeDefinition(
 		!read_optional_string("checkpoint_role", &mode->checkpoint_role) ||
 		!read_optional_string("progress_role", &mode->progress_role) ||
 		!read_optional_string("progress_field", &mode->progress_field) ||
+		!read_optional_string("role_field", &mode->role_field) ||
 		!read_optional_string("win_condition", &mode->win_condition) ||
 		!read_optional_string("checkpoint_model", &mode->checkpoint_model) ||
 		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
 		return false;
+	}
+	const auto authority_entry = fields.find("authority");
+	if (authority_entry != fields.end()) {
+		if (!authority_entry->second.is_string() ||
+			!ParseGameModeAuthority(authority_entry->second.as_string(), &mode->authority)) {
+			*error = "game mode authority must be self, host or shared";
+			return false;
+		}
 	}
 	const auto prefix_entry = fields.find("label_prefix");
 	if (prefix_entry != fields.end()) {
@@ -1432,6 +1441,55 @@ bool ParseGameModeDefinition(
 			return false;
 		}
 		mode->spawn_ring_slots = static_cast<int>(integer);
+	}
+
+	const auto authority_rules_entry = fields.find("authority_rules");
+	if (authority_rules_entry != fields.end()) {
+		if (!authority_rules_entry->second.is_array()) {
+			*error = "game mode authority_rules must be an array";
+			return false;
+		}
+		if (authority_rules_entry->second.as_array().size() > 16) {
+			*error = "game mode declares too many authority rules";
+			return false;
+		}
+		for (const toml::value &rule_value : authority_rules_entry->second.as_array()) {
+			if (!rule_value.is_table()) {
+				*error = "game mode authority rule entries must be tables";
+				return false;
+			}
+			const toml::table &rule_table = rule_value.as_table();
+			GameModeAuthorityRule rule;
+			rule.create = mode->authority;
+			rule.update = mode->authority;
+			rule.remove = mode->authority;
+			const auto role_entry = rule_table.find("role");
+			if (role_entry == rule_table.end() || !role_entry->second.is_string() ||
+				role_entry->second.as_string().empty()) {
+				*error = "game mode authority rule role must be a non-empty string";
+				return false;
+			}
+			rule.role = role_entry->second.as_string();
+			auto read_authority = [&](const char *key, GameModeAuthority *target) {
+				const auto entry = rule_table.find(key);
+				if (entry == rule_table.end()) {
+					return true;
+				}
+				if (!entry->second.is_string() ||
+					!ParseGameModeAuthority(entry->second.as_string(), target)) {
+					*error = "game mode authority rule " + rule.role + "." + key +
+							 " must be self, host or shared";
+					return false;
+				}
+				return true;
+			};
+			if (!read_authority("create", &rule.create) ||
+				!read_authority("update", &rule.update) ||
+				!read_authority("delete", &rule.remove)) {
+				return false;
+			}
+			mode->authority_rules.push_back(std::move(rule));
+		}
 	}
 
 	const auto fields_entry = fields.find("fields");

@@ -70,7 +70,8 @@ bool IsModeEntity(
 	const vangers::script::GameModeDefinition &mode,
 	const std::string &role
 ) {
-	return EntityText(record, "mode") == mode.name && EntityText(record, "role") == role;
+	return EntityText(record, "mode") == mode.name &&
+		   EntityText(record, mode.role_field) == role;
 }
 
 const vangers::script::GameModeCheckpoint *FindCheckpoint(
@@ -334,7 +335,7 @@ void GameModeRuntime::Tick(
 			request.y = origin_y_ + checkpoint.y;
 			request.radius = 16;
 			AddEntityText(&request.state, "mode", mode->name);
-			AddEntityText(&request.state, "role", mode->checkpoint_role);
+			AddEntityText(&request.state, mode->role_field, mode->checkpoint_role);
 			AddEntityInt(&request.state, "checkpoint_index", checkpoint.index);
 			AddEntityInt(&request.state, "next", checkpoint.next);
 			AddEntityInt(&request.state, "origin_x", origin_x_);
@@ -395,7 +396,7 @@ void GameModeRuntime::Tick(
 		request.y = context.local_y;
 		request.radius = 1;
 		AddEntityText(&request.state, "mode", mode->name);
-		AddEntityText(&request.state, "role", mode->progress_role);
+		AddEntityText(&request.state, mode->role_field, mode->progress_role);
 		AddEntityInt(&request.state, mode->progress_field, 0);
 		progress_request_world_ = static_cast<std::uint32_t>(context.world);
 		progress_request_armed_ = true;

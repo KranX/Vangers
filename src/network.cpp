@@ -1181,7 +1181,7 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfigForServer(
 				session->Data().FindGameMode(server_config.mode_name)) {
 			std::vector<vangers::network::NetworkGameConfigField> overrides;
 			for (const vangers::network::NetworkGameConfigField &field : server_config.fields) {
-				if (field.name != vangers::network::kGameModeSchemaHashField) {
+				if (!vangers::network::IsReservedNetworkGameConfigField(field.name)) {
 					overrides.push_back(field);
 				}
 			}
