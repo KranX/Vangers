@@ -273,9 +273,10 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (!mode.base.empty() && !IsSafeIdentifier(mode.base)) {
+	if (!mode.compatibility.legacy_base.empty() &&
+		!IsSafeIdentifier(mode.compatibility.legacy_base)) {
 		if (error != nullptr) {
-			*error = "game mode base must be a safe identifier";
+			*error = "game mode legacy_base must be a safe identifier";
 		}
 		return false;
 	}
@@ -340,7 +341,8 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (!mode.checkpoint_model.empty() && !IsSafeModel(mode.checkpoint_model)) {
+	if (!mode.presentation.checkpoint_model.empty() &&
+		!IsSafeModel(mode.presentation.checkpoint_model)) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint model must be a safe model name";
 		}
@@ -360,14 +362,22 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (mode.label_prefix.size() > 32 ||
-		mode.label_prefix.find('\0') != std::string::npos) {
+	if (mode.presentation.label_prefix.size() > 32 ||
+		mode.presentation.label_prefix.find('\0') != std::string::npos) {
 		if (error != nullptr) {
 			*error = "game mode label prefix is too long";
 		}
 		return false;
 	}
-	if (mode.checkpoint_scale_percent < 10 || mode.checkpoint_scale_percent > 1000) {
+	if (mode.presentation.start_message.size() > 256 ||
+		mode.presentation.start_message.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "game mode start message is too long";
+		}
+		return false;
+	}
+	if (mode.presentation.checkpoint_scale_percent < 10 ||
+		mode.presentation.checkpoint_scale_percent > 1000) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint scale is out of range";
 		}
@@ -442,7 +452,7 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	HashString(&hash, mode.name);
 	HashString(&hash, mode.title);
 	HashU16(&hash, mode.version);
-	HashString(&hash, mode.base);
+	HashString(&hash, mode.compatibility.legacy_base);
 	HashString(&hash, mode.kind);
 	HashString(&hash, mode.checkpoint_role);
 	HashString(&hash, mode.progress_role);
@@ -458,13 +468,16 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	}
 	HashString(&hash, mode.win_condition);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.pass_radius)));
-	HashString(&hash, mode.checkpoint_model);
+	HashString(&hash, mode.presentation.checkpoint_model);
 	HashString(&hash, mode.checkpoint_type);
-	HashString(&hash, mode.label_prefix);
+	HashString(&hash, mode.presentation.label_prefix);
 	HashU64(
 		&hash,
-		static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.checkpoint_scale_percent))
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.presentation.checkpoint_scale_percent)
+		)
 	);
+	HashString(&hash, mode.presentation.start_message);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_radius)));
 	HashU64(
 		&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_ring_slots))

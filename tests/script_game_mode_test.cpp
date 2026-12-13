@@ -76,7 +76,7 @@ int main() {
 	}
 	Check(snake->title == "Snake", "snake title");
 	Check(snake->version == 1, "snake version");
-	Check(snake->base == "passembloss", "snake base flow");
+	Check(snake->compatibility.legacy_base == "passembloss", "snake legacy adapter");
 	Check(snake->kind == "checkpoint_race", "snake rule kind");
 	Check(snake->checkpoint_role == "checkpoint", "snake checkpoint role");
 	Check(snake->progress_role == "progress", "snake progress role");
@@ -110,10 +110,14 @@ int main() {
 	);
 	Check(snake->win_condition == "chain_complete", "snake win condition");
 	Check(snake->pass_radius == 48, "snake pass radius");
-	Check(snake->checkpoint_model == "Teleport", "snake checkpoint model");
+	Check(snake->presentation.checkpoint_model == "Teleport", "snake checkpoint model");
 	Check(snake->checkpoint_type == "example:snake_checkpoint", "snake checkpoint type");
-	Check(snake->label_prefix.empty(), "snake label prefix");
-	Check(snake->checkpoint_scale_percent == 250, "snake checkpoint scale");
+	Check(snake->presentation.label_prefix.empty(), "snake label prefix");
+	Check(snake->presentation.checkpoint_scale_percent == 250, "snake checkpoint scale");
+	Check(
+		snake->presentation.start_message == "This is snake game. Grab checkpoints as zig-zag",
+		"snake start message"
+	);
 	Check(snake->spawn_radius == 400, "snake spawn radius");
 	Check(snake->checkpoints.size() == 9, "snake checkpoint count");
 	Check(snake->fields.size() == 5, "snake field count");
@@ -255,6 +259,17 @@ int main() {
 		host_progress.schema_hash != snake->schema_hash,
 		"authority changes are part of the schema hash"
 	);
+	GameModeDefinition renamed_message = *snake;
+	renamed_message.presentation.start_message = "Go";
+	renamed_message.schema_hash = ComputeGameModeSchemaHash(renamed_message);
+	Check(
+		renamed_message.schema_hash != snake->schema_hash,
+		"presentation changes are part of the schema hash"
+	);
+	GameModeDefinition bad_model = *snake;
+	bad_model.presentation.checkpoint_model = "bad model";
+	error.clear();
+	Check(!ValidateGameMode(bad_model, &error), "unsafe presentation model rejected");
 
 	GameModeRegistry registry;
 	Check(registry.Add(*snake, &error), "registry add", error);

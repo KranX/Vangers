@@ -1389,7 +1389,7 @@ bool ParseGameModeDefinition(
 		}
 		return true;
 	};
-	if (!read_optional_string("base", &mode->base) ||
+	if (!read_optional_string("base", &mode->compatibility.legacy_base) ||
 		!read_optional_string("title", &mode->title) ||
 		!read_optional_string("kind", &mode->kind) ||
 		!read_optional_string("checkpoint_role", &mode->checkpoint_role) ||
@@ -1397,7 +1397,7 @@ bool ParseGameModeDefinition(
 		!read_optional_string("progress_field", &mode->progress_field) ||
 		!read_optional_string("role_field", &mode->role_field) ||
 		!read_optional_string("win_condition", &mode->win_condition) ||
-		!read_optional_string("checkpoint_model", &mode->checkpoint_model) ||
+		!read_optional_string("checkpoint_model", &mode->presentation.checkpoint_model) ||
 		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
 		return false;
 	}
@@ -1415,7 +1415,7 @@ bool ParseGameModeDefinition(
 			*error = "label_prefix must be a string";
 			return false;
 		}
-		mode->label_prefix = prefix_entry->second.as_string();
+		mode->presentation.label_prefix = prefix_entry->second.as_string();
 	}
 	std::int64_t integer = 0;
 	if (fields.find("pass_radius") != fields.end()) {
@@ -1428,7 +1428,71 @@ bool ParseGameModeDefinition(
 		if (!ReadPackInteger(fields, "checkpoint_scale_percent", 10, 1000, &integer, error)) {
 			return false;
 		}
-		mode->checkpoint_scale_percent = static_cast<int>(integer);
+		mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
+	}
+
+	// Nested presentation overrides the deprecated top-level aliases.
+	const auto presentation_entry = fields.find("presentation");
+	if (presentation_entry != fields.end()) {
+		if (!presentation_entry->second.is_table()) {
+			*error = "game mode presentation must be a table";
+			return false;
+		}
+		const toml::table &presentation = presentation_entry->second.as_table();
+		auto read_presentation_string = [&](const char *key, std::string *target) {
+			const auto entry = presentation.find(key);
+			if (entry == presentation.end()) {
+				return true;
+			}
+			if (!entry->second.is_string()) {
+				*error = std::string("presentation.") + key + " must be a string";
+				return false;
+			}
+			*target = entry->second.as_string();
+			if (target->size() > 256 || target->find('\0') != std::string::npos) {
+				*error = std::string("presentation.") + key + " is too long or contains NUL";
+				return false;
+			}
+			return true;
+		};
+		if (!read_presentation_string(
+				"checkpoint_model", &mode->presentation.checkpoint_model
+			) ||
+			!read_presentation_string("label_prefix", &mode->presentation.label_prefix) ||
+			!read_presentation_string("start_message", &mode->presentation.start_message)) {
+			return false;
+		}
+		if (presentation.find("checkpoint_scale_percent") != presentation.end()) {
+			if (!ReadPackInteger(
+					presentation, "checkpoint_scale_percent", 10, 1000, &integer, error
+				)) {
+				return false;
+			}
+			mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
+		}
+	}
+
+	// Explicit legacy adapter. `base` above is the compatibility alias.
+	const auto compat_entry = fields.find("compat");
+	if (compat_entry != fields.end()) {
+		if (!compat_entry->second.is_table()) {
+			*error = "game mode compat must be a table";
+			return false;
+		}
+		const toml::table &compat = compat_entry->second.as_table();
+		const auto legacy_base_entry = compat.find("legacy_base");
+		if (legacy_base_entry != compat.end()) {
+			if (!legacy_base_entry->second.is_string()) {
+				*error = "compat.legacy_base must be a string";
+				return false;
+			}
+			mode->compatibility.legacy_base = legacy_base_entry->second.as_string();
+			if (mode->compatibility.legacy_base.size() > 256 ||
+				mode->compatibility.legacy_base.find('\0') != std::string::npos) {
+				*error = "compat.legacy_base is too long or contains NUL";
+				return false;
+			}
+		}
 	}
 	if (fields.find("spawn_radius") != fields.end()) {
 		if (!ReadPackInteger(fields, "spawn_radius", 0, 1000000, &integer, error)) {

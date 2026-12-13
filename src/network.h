@@ -375,6 +375,10 @@ int NetworkGameModeCheckpointProgress(int station);
 // active. Legacy Passembloss arrays are sized from this so the compass and
 // ranking code see the same chain as the relay entities.
 int NetworkGameModeCheckpointCount();
+// True when a mod game mode is active, independent of the legacy adapter.
+bool NetworkGameModeActive();
+// Optional world-enter prompt from the active mode presentation.
+const char *NetworkGameModeStartMessage();
 // Returns the legacy game type a mod mode reuses (VAN_WAR..MUSTODONT), or -1.
 int network_game_mode_base_game_type(const char *mode_name);
 const char *network_game_mode_title(const char *mode_name);

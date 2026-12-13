@@ -889,11 +889,9 @@ void GeneralSystemFree(void) {
 	delete[] PassageImageData;
 
 	if (NetworkON) {
-		if (my_server_data.GameType == PASSEMBLOSS) {
-			if (GloryPlaceData) {
-				delete[] GloryPlaceData;
-				GloryPlaceData = NULL;
-			};
+		if (GloryPlaceData) {
+			delete[] GloryPlaceData;
+			GloryPlaceData = NULL;
 		};
 
 		(void)total_players_data_list_query();
@@ -917,7 +915,7 @@ void GeneralSystemClose(void) {
 
 		uvsKronActive = 0;
 
-		if (NetworkON && my_server_data.GameType == PASSEMBLOSS) {
+		if (NetworkON && GloryPlaceData != nullptr) {
 			for (i = 0; i < GloryPlaceNum; i++)
 				GloryPlaceData[i].CloseWorld();
 		};
@@ -1252,8 +1250,11 @@ void GameObjectDispatcher::Quant(void) {
 		GlobalTime = GLOBAL_CLOCK();
 		FirstQuant = 0;
 
-		if (NetworkON && NetworkGameModeCheckpointCount() > 0)
-			aiPromptWorldMessage("This is snake game. Grab checkpoints as zig-zag");
+		if (NetworkON && NetworkGameModeActive()) {
+			const char *mode_message = NetworkGameModeStartMessage();
+			if (mode_message != nullptr && *mode_message != '\0')
+				aiPromptWorldMessage(mode_message);
+		}
 
 		if (uvsKronActive) {
 			for (i = 0; i < MAX_ACTIVE_SLOT; i++)
@@ -1283,7 +1284,7 @@ void GameObjectDispatcher::Quant(void) {
 	int order_index = 0;
 	int order_count = 0;
 	int target = -1;
-	if (NetworkON && my_server_data.GameType == PASSEMBLOSS)
+	if (NetworkON && NetworkGameModeCheckpointCount() > 0)
 	{
 		target = NetworkGameModeCompassTarget(
 			&target_x,
@@ -1334,7 +1335,7 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && my_server_data.GameType == PASSEMBLOSS)
+	if (NetworkON && NetworkGameModeCheckpointCount() > 0)
 	{
 		if (target >= 0 && GloryPlaceData != nullptr && order_count > 0 &&
 			order_count <= GloryPlaceNum)
@@ -1380,7 +1381,7 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum)
+	if (NetworkON && GloryPlaceData != nullptr && UsedCheckNum < GloryPlaceNum)
 		GloryPlaceData[UsedCheckNum].Quant();
 
 	StaticQuant();

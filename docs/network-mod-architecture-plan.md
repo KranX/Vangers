@@ -41,7 +41,10 @@ Implemented in the current change:
   "checkpoint_race"`, checkpoint/progress roles, the progress state field,
   `win_condition = "chain_complete"` and `pass_radius`. The parser validates
   them, the schema hash covers them and the runtime consumes them instead of
-  hard-coded role/field names and a fixed pass radius.
+  hard-coded role/field names and a fixed pass radius. Presentation lives in
+  `[game_modes.presentation]` (model, label, scale, start message) and the
+  legacy engine entry point in `[game_modes.compat] legacy_base`; the old
+  top-level `base`/model/scale keys remain compatibility aliases.
 - Modes declare an authority policy: `authority = "self" | "host" | "shared"`
   plus per-role `create`/`update`/`delete` rules (`[[game_modes.authority_rules]]`).
   The policy is hashed into the mode schema and carried by
@@ -66,8 +69,9 @@ Implemented in the current change:
   authority parsing/enforcement, the Lua entity API and a cross-language
   aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: the `GameModeRuntime` presentation descriptor, broader rule
-kinds/transition tables, multi-world stages and the remaining P2 items.
+Still open: broader rule kinds/transition tables, the remaining legacy
+`GloryPlaceData` passage presentation, multi-world stages and the remaining P2
+items.
 
 ## Current gaps
 
@@ -76,8 +80,8 @@ kinds/transition tables, multi-world stages and the remaining P2 items.
    Lua rule hooks yet.
 2. Lua sees replicated entities through `vangers.net`, but movement, combat and
    the legacy world layer still consume them in C++.
-3. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
-   mod modes to one hard-coded legacy path.
+3. The legacy `GloryPlaceData` compass/passage layer is still driven by the
+   compatibility adapter; mode rules and presentation are already separate.
 
 ## P0 - correctness and trust
 
@@ -151,11 +155,16 @@ kinds/transition tables, multi-world stages and the remaining P2 items.
   - Queued `vangers.net.create/update/delete` intents with the declared
     authority checked again by the client bridge before they reach the wire.
     The intent queue is bounded to 32 entries per tick.
-- [ ] Split rules from presentation.
-  - Model, scale, label and effects become a presentation descriptor; rules do
-    not mention `Teleport` or `GloryPlaceData`.
-- [ ] Remove the legacy `base = "passembloss"` dependency for mod modes.
-  - Keep it only as an explicit compatibility adapter for legacy content.
+- [x] Split rules from presentation.
+  - Model, scale, label and the world-enter message now live in
+    `[game_modes.presentation]`; the old top-level keys remain deprecated
+    aliases. The checkpoint-race compass/pass/finish logic keys off the active
+    mode, not the legacy game type.
+- [x] Remove the legacy `base = "passembloss"` dependency for mod modes.
+  - The legacy entry point is now the explicit `[game_modes.compat]
+    legacy_base` adapter. `base` remains a content compatibility alias.
+    Mode rules, presentation and checkpoint logic no longer read the legacy
+    mode name; only the adapter selects the old engine flow.
 
 ## P2 - platform hardening
 

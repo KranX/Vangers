@@ -1074,7 +1074,8 @@ static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 	if (mode == nullptr) {
 		return nullptr;
 	}
-	if (!mode->base.empty() && GameTypeForModeBase(mode->base) != my_server_data.GameType) {
+	if (!mode->compatibility.legacy_base.empty() &&
+		GameTypeForModeBase(mode->compatibility.legacy_base) != my_server_data.GameType) {
 		return nullptr;
 	}
 	return mode;
@@ -1574,6 +1575,15 @@ int NetworkGameModeCheckpointCount() {
 	return game_mode_runtime.CheckpointCount(context);
 }
 
+bool NetworkGameModeActive() {
+	return ModeForActiveConfig() != nullptr;
+}
+
+const char *NetworkGameModeStartMessage() {
+	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+	return mode != nullptr ? mode->presentation.start_message.c_str() : "";
+}
+
 // Returns 1 with the expected checkpoint target, 0 when the mode is finished,
 // and -1 when the active mode has no checkpoint chain yet. The legacy
 // Passembloss compass reads the target from GloryPlaceData; keeping the lookup
@@ -2025,10 +2035,10 @@ int network_game_mode_base_game_type(const char *mode_name) {
 	}
 	const vangers::script::GameModeDefinition *mode =
 		session->Data().FindGameMode(mode_name);
-	if (mode == nullptr || mode->base.empty()) {
+	if (mode == nullptr || mode->compatibility.legacy_base.empty()) {
 		return -1;
 	}
-	return GameTypeForModeBase(mode->base);
+	return GameTypeForModeBase(mode->compatibility.legacy_base);
 #else
 	(void)mode_name;
 	return -1;

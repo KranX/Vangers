@@ -350,14 +350,14 @@ void GameModeRuntime::Tick(
 			AddEntityInt(
 				&request.state,
 				"scale_percent",
-				mode->checkpoint_scale_percent
+				mode->presentation.checkpoint_scale_percent
 			);
 			AddEntityText(
 				&request.state,
 				"label",
-				mode->label_prefix + std::to_string(checkpoint.index + 1)
+				mode->presentation.label_prefix + std::to_string(checkpoint.index + 1)
 			);
-			AddEntityText(&request.state, "model", mode->checkpoint_model);
+			AddEntityText(&request.state, "model", mode->presentation.checkpoint_model);
 			if (!backend.CreateEntity(request)) {
 				backend.Log(
 					"GAME_MODE",

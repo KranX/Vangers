@@ -21,10 +21,13 @@ Content-only example used by the modded multiplayer acceptance path.
 - `spawn_radius`/`spawn_ring_slots` describe the circular spawn ring around the
   checkpoint cluster. When the local player unit enters the checkpoint world,
   `addVanger` asks the mode for the slot position before normal track placement.
-- `checkpoint_scale_percent` enlarges the checkpoint model (`Teleport`) without
-  changing its collision radius or the relay records.
-- On world entry the client shows the prompt
+- `[game_modes.presentation]` owns the checkpoint model (`Teleport`), label
+  prefix, scale and the world-enter message. `checkpoint_scale_percent` enlarges
+  the model without changing its collision radius or the relay records.
+- On world entry the client shows the presentation `start_message`:
   `This is snake game. Grab checkpoints as zig-zag`.
+- `[game_modes.compat] legacy_base = "passembloss"` is an explicit adapter to
+  the legacy engine flow. Mode rules do not depend on the legacy mode name.
 
 The mode appears automatically under **Select Game → Snake** on the server
 configuration screen; the list is built from every registered `[[game_modes]]`

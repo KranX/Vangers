@@ -61,13 +61,32 @@ struct GameModeAuthorityRule {
 	GameModeAuthority remove = GameModeAuthority::Self;
 };
 
+// How the mode is presented to players. Kept separate from driver rules so a
+// rule change does not force a presentation change and vice versa.
+struct GameModePresentation {
+	std::string checkpoint_model;
+	std::string label_prefix = "#";
+	// Visual size of the checkpoint object, in percent of the model's native
+	// scale from game.lst.
+	int checkpoint_scale_percent = 100;
+	// Optional world-enter prompt. Empty shows no prompt.
+	std::string start_message;
+};
+
+// Explicit adapter to a legacy flow. A mod mode owns its rules; the adapter is
+// only the legacy engine entry point needed to load worlds, mechs and UI.
+struct GameModeCompatibility {
+	std::string legacy_base;
+};
+
 struct GameModeDefinition {
 	std::string name;
 	// Optional player-facing name for the mode menu. Empty falls back to name.
 	std::string title;
 	std::uint16_t version = 1;
-	// Optional legacy flow this mode reuses, for example "passembloss".
-	std::string base;
+	// Explicit legacy adapter. Empty means the mode does not reuse a legacy
+	// flow. The `base` content key remains a compatibility alias.
+	GameModeCompatibility compatibility;
 	// Declarative driver kind. The C++ runtime currently ships
 	// "checkpoint_race"; content may omit it for that default.
 	std::string kind = "checkpoint_race";
@@ -88,14 +107,10 @@ struct GameModeDefinition {
 	std::string win_condition = "chain_complete";
 	// Distance in world units at which a checkpoint counts as passed.
 	int pass_radius = 48;
-	std::string checkpoint_model;
 	// Sealed entity type used for checkpoint entities, e.g.
 	// "example:snake_checkpoint".
 	std::string checkpoint_type;
-	std::string label_prefix = "#";
-	// Visual size of the checkpoint object, in percent of the model's native
-	// scale from game.lst.
-	int checkpoint_scale_percent = 100;
+	GameModePresentation presentation;
 	int spawn_radius = 0;
 	int spawn_ring_slots = 8;
 	std::vector<GameModeField> fields;

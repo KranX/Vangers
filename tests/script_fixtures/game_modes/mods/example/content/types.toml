@@ -75,7 +75,6 @@ max = 63
 name = "example:snake"
 title = "Snake"
 version = 1
-base = "passembloss"
 kind = "checkpoint_race"
 checkpoint_role = "checkpoint"
 progress_role = "progress"
@@ -84,12 +83,18 @@ role_field = "role"
 authority = "self"
 win_condition = "chain_complete"
 pass_radius = 48
-checkpoint_model = "Teleport"
 checkpoint_type = "example:snake_checkpoint"
-label_prefix = ""
-checkpoint_scale_percent = 250
 spawn_radius = 400
 spawn_ring_slots = 8
+
+[game_modes.compat]
+legacy_base = "passembloss"
+
+[game_modes.presentation]
+checkpoint_model = "Teleport"
+label_prefix = ""
+checkpoint_scale_percent = 250
+start_message = "This is snake game. Grab checkpoints as zig-zag"
 
 [[game_modes.authority_rules]]
 role = "checkpoint"

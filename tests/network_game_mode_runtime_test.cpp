@@ -46,8 +46,8 @@ vangers::script::GameModeDefinition SnakeMode() {
 	mode.title = "Snake";
 	mode.version = 1;
 	mode.checkpoint_type = "example:snake_checkpoint";
-	mode.checkpoint_model = "Teleport";
-	mode.checkpoint_scale_percent = 250;
+	mode.presentation.checkpoint_model = "Teleport";
+	mode.presentation.checkpoint_scale_percent = 250;
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.checkpoints = {
