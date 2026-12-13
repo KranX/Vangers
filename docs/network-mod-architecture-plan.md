@@ -13,6 +13,13 @@ and authority policy.
 
 `example:snake` is the first content example, not a C++ special case.
 
+Rule-kind policy: C++ does not grow a separate driver for every user mode.
+`checkpoint_race` and `timed_race` remain built-in reference drivers; new
+gameplay kinds are Lua `scripted` modes built on replicated entities, generic
+primitives (timer, score, team, areas, player queries) and bounded host hooks.
+The relay still stores, validates and relays typed state without running the
+rules.
+
 ## Implementation progress
 
 Implemented in the current change:
@@ -103,8 +110,8 @@ Implemented in the current change:
   multi-stage/world progression, the timed-race timer and a cross-language
   aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: broader rule kinds beyond checkpoint/timed races and the remaining
-P2 items (signed packs and wire-level replay).
+Still open: the generic `scripted` Lua rule kind and the remaining P2 items
+(signed packs and wire-level replay).
 
 ## Current gaps
 
@@ -185,6 +192,15 @@ P2 items (signed packs and wire-level replay).
   - [x] Add multi-stage/multi-world rules: `[[game_modes.stages]]` with
     explicit worlds, per-stage routes, `[[game_modes.stage_transitions]]`,
     a `stage` progress field and cross-world compass routing.
+- [ ] Add a generic `scripted` rule kind.
+  - C++ keeps transport, entity identity, state validation, authority,
+    replication, presentation sinks and generic primitives. New rule kinds are
+    Lua mods registered with `vangers.mode.register`; they run on the host,
+    mutate replicated entities through the existing bounded `vangers.net`
+    queue and declare roles/authority in content.
+  - `checkpoint_race` and `timed_race` stay as built-in reference drivers.
+  - Acceptance: a non-checkpoint mode implemented as a Lua mod with no new C++
+    mode driver.
 - [x] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
