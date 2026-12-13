@@ -21,14 +21,14 @@ concurrency:
 env:
   BUILD_TYPE: RelWithDebInfo
   CLUNK_COMMIT: b52d1fda2237ef9ec81d09664ad2bb3aadd0de68
-  MACOSX_DEPLOYMENT_TARGET: "13"
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
   TOML11_VERSION: 4.4.0
   TOML11_SHA256: 815bfe6792aa11a13a133b86e7f0f45edc5d71eb78f5fb6686c49c7f792b9049
 
 jobs:
   build:
     if: ${{ github.repository == 'KranX/Vangers' }}
-    runs-on: macos-15-intel
+    runs-on: macos-15
 
     steps:
       - name: Checkout
@@ -57,6 +57,7 @@ jobs:
             pkgconf \
             sdl3 \
             sdl3_net
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
 
       - name: Install latest CMake 4
         run: |
@@ -85,7 +86,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: external/clunk/build
-          key: oss-macos-clunk-${{ runner.os }}-${{ steps.clunk-source.outputs.sha }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}
+          key: oss-macos-clunk-${{ runner.os }}-${{ runner.arch }}-${{ steps.clunk-source.outputs.sha }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}
 
       - name: Build Clunk
         if: steps.cache-clunk.outputs.cache-hit != 'true'
@@ -94,6 +95,7 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}"
           cmake --build external/clunk/build --parallel
 
@@ -121,6 +123,7 @@ jobs:
           cmake -S . -B build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}"
 
       - name: Build Vangers
@@ -129,13 +132,8 @@ jobs:
       - name: Test Vangers
         run: ctest --test-dir build --output-on-failure
 
-      - name: Show built binaries
-        run: |
-          file build/src/vangers
-          file build/surmap/surmap
-          otool -L build/src/vangers
-
       - name: Prepare runtime artifact
+        shell: bash
         run: |
           rm -rf artifacts
 
@@ -143,50 +141,63 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Libs" "$APP/Contents/Resources"
 
           cp Vangers.app/Contents/Info.plist "$APP/Contents/Info.plist"
+          plutil -replace LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$APP/Contents/Info.plist"
           cp Vangers.app/Contents/Resources/iconfile.icns "$APP/Contents/Resources/iconfile.icns"
           cp Vangers.app/Contents/MacOS/start "$APP/Contents/MacOS/start"
           cp build/src/vangers "$APP/Contents/MacOS/Vangers"
+          cp build/surmap/surmap artifacts/bin/
 
-          chmod +x "$APP/Contents/MacOS/start" "$APP/Contents/MacOS/Vangers"
+          chmod +x "$APP/Contents/MacOS/start" "$APP/Contents/MacOS/Vangers" artifacts/bin/surmap
 
+          # Libraries are shared by two executables in different directories.
           dylibbundler \
             -od \
             -b \
             -x "$APP/Contents/MacOS/Vangers" \
             -d "$APP/Contents/Libs" \
-            -p "@executable_path/../Libs/"
+            -p "@loader_path/../Libs/"
 
           fix_install_names() {
-            local target="$1"
+            local target="$1" libdir="$2"
             otool -L "$target" \
               | awk '$1 ~ /^\/usr\/local\// || $1 ~ /^\/opt\/homebrew\// { print $1 }' \
               | while read -r dep; do
-                local dep_name
-                dep_name="$(basename "$dep")"
-                if [ -f "$APP/Contents/Libs/$dep_name" ]; then
-                  install_name_tool -change "$dep" "@executable_path/../Libs/$dep_name" "$target"
-                fi
+                install_name_tool -change "$dep" "@loader_path/$libdir/${dep##*/}" "$target"
               done
           }
 
-          fix_install_names "$APP/Contents/MacOS/Vangers"
+          fix_install_names artifacts/bin/surmap Vangers.app/Contents/Libs
+          codesign --force --sign - artifacts/bin/surmap
+          fix_install_names "$APP/Contents/MacOS/Vangers" ../Libs
           for dylib in "$APP/Contents/Libs/"*.dylib; do
-            [ -f "$dylib" ] || continue
-            dylib_name="$(basename "$dylib")"
-            codesign --remove-signature "$dylib" 2>/dev/null || true
-            install_name_tool -id "@executable_path/../Libs/$dylib_name" "$dylib" || true
-            fix_install_names "$dylib"
+            fix_install_names "$dylib" .
+            codesign --force --sign - "$dylib"
           done
 
-          codesign --force --deep --sign - "$APP"
+          codesign --force --sign - "$APP/Contents/MacOS/Vangers"
+          codesign --force --sign - "$APP"
 
-          cp build/surmap/surmap artifacts/bin/
-          chmod +x artifacts/bin/surmap
-
-          otool -L "$APP/Contents/MacOS/Vangers"
+      - name: Verify packaged arm64 binaries and dependencies
+        shell: bash
+        run: |
+          APP="artifacts/bin/Vangers.app"
+          codesign --verify --deep "$APP"
+          for binary in artifacts/bin/surmap "$APP/Contents/MacOS/Vangers" "$APP/Contents/Libs/"*.dylib; do
+            file "$binary"
+            test "$(lipo -archs "$binary")" = arm64
+            codesign --verify "$binary"
+            otool -L "$binary" | awk 'NR > 1 { print $1 }' | while read -r dep; do
+              case "$dep" in
+                /usr/lib/*|/System/Library/*) continue ;;
+                @loader_path/*) [[ -f "${binary%/*}/${dep#@loader_path/}" ]] && continue ;;
+              esac
+              echo "::error::$binary: missing or external dependency: $dep"
+              exit 1
+            done
+          done
 
       - name: Upload runtime artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Vangers-OSS-macos-x86_64
+          name: Vangers-OSS-macos-arm64
           path: artifacts
