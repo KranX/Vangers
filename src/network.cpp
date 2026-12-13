@@ -306,6 +306,8 @@ static const char *network_event_name(int event_ID) {
 		return "ENTITY_REMOVED";
 	case ENTITY_SNAPSHOT:
 		return "ENTITY_SNAPSHOT";
+	case HOST_CHANGED:
+		return "HOST_CHANGED";
 	case zSERVER_VERSION_RESPONSE:
 		return "zSERVER_VERSION_RESPONSE";
 	case zGAME_DATA_RESPONSE:
@@ -2900,6 +2902,22 @@ int InputEventBuffer::next_event() {
 				ignore_event();
 			} else {
 				body_size = event_size - 2;
+			}
+			break;
+
+		case HOST_CHANGED:
+			body_size = event_size - 1;
+			if (event_size == 2) {
+				const int host_station = get_byte();
+				network_game_is_host = host_station == GlobalStationID;
+				network_log_printf(
+					"AUTHORITY",
+					"result=host_changed host=%d local=%d is_host=%d",
+					host_station,
+					GlobalStationID,
+					network_game_is_host ? 1 : 0
+				);
+				body_size = 0;
 			}
 			break;
 

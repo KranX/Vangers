@@ -336,17 +336,17 @@ int main() {
 	retry_backend.fail_on_create_call = 2;
 	TickTimes(retry_runtime, retry_backend, context, 30);
 	Check(retry_backend.records.size() == 1, "partial creation stores one checkpoint");
-	const std::uint32_t first_sequence = retry_backend.create_requests.front().client_seq;
 	TickTimes(retry_runtime, retry_backend, context, 29);
 	Check(retry_backend.create_calls == 2, "retry is throttled before 5 seconds");
 	retry_backend.now_ms += 5000;
 	TickTimes(retry_runtime, retry_backend, context, 30);
 	Check(retry_backend.records.size() == 3, "retry completes the checkpoint set");
-	Check(retry_backend.create_calls == 5, "retry reuses the delivered checkpoint");
+	Check(retry_backend.create_calls == 4, "retry creates only missing checkpoints");
 	Check(
-		retry_backend.create_requests.size() >= 5 &&
-			retry_backend.create_requests[2].client_seq == first_sequence,
-		"retry keeps the original checkpoint sequence"
+		retry_backend.create_requests.size() >= 3 &&
+			retry_backend.create_requests[2].client_seq ==
+				retry_backend.create_requests[1].client_seq,
+		"retry keeps the original sequence for the failed checkpoint"
 	);
 
 	// Declarative rules are consumed by the driver: a custom progress field

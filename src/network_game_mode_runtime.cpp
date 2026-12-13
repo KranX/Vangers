@@ -323,6 +323,12 @@ void GameModeRuntime::Tick(
 		for (std::size_t i = 0; i < mode->checkpoints.size(); ++i) {
 			const vangers::script::GameModeCheckpoint &checkpoint =
 				mode->checkpoints[i];
+			// A partial failure retries only the missing checkpoints, and a
+			// newly promoted host does not duplicate records created by the
+			// previous host.
+			if (found_checkpoints.find(checkpoint.index) != found_checkpoints.end()) {
+				continue;
+			}
 			if (checkpoint_client_sequences_[i] == 0) {
 				checkpoint_client_sequences_[i] = backend.NextClientSequence();
 			}

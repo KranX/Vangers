@@ -45,10 +45,15 @@ Implemented in the current change:
 - Modes declare an authority policy: `authority = "self" | "host" | "shared"`
   plus per-role `create`/`update`/`delete` rules (`[[game_modes.authority_rules]]`).
   The policy is hashed into the mode schema and carried by
-  `VANGERS-GAMECONFIG/2` as reserved typed-config fields. The relay records the
+  `VANGERS-GAMECONFIG/3` as reserved typed-config fields. The relay records the
   configuring client as the host and enforces create/update/delete rights per
   role, including both the stored and the incoming role on update, without
   simulating the mode.
+- When the host disconnects, the relay promotes a remaining player that is in
+  a world (falling back to join order), reattaches the host role on reconnect,
+  and broadcasts the new host station. Checkpoint creation now skips records
+  that already exist, so a promoted host completes only the missing set instead
+  of duplicating the previous host's entities.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
   authority parsing/enforcement and a cross-language aggregate hash fixture;
@@ -125,9 +130,12 @@ remaining P2 items.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.
   - Implemented as a mode schema block hashed into `mode_schema_hash`, carried
-    by `VANGERS-GAMECONFIG/2` and enforced by the relay against the configuring
+    by `VANGERS-GAMECONFIG/3` and enforced by the relay against the configuring
     host, the entity owner and the declared role. Update checks both the stored
     and the incoming role so a role rewrite cannot escape the policy.
+  - On host disconnect the relay promotes a remaining in-world player and
+    broadcasts `HOST_CHANGED`; a reconnect keeps the host role attached to the
+    player. Leaving only the world keeps the current host.
 - [ ] Expose the network entity layer to Lua.
   - Read-only `vangers.net.entities(filter)`.
   - `entity_created`/`entity_updated`/`entity_removed` hooks.
@@ -142,7 +150,12 @@ remaining P2 items.
 
 - [ ] Multi-world and multi-stage modes with explicit transitions.
 - [ ] Per-entity visibility: world, owner or team.
-- [ ] Host migration or deterministic host replacement.
+- [x] Host migration or deterministic host replacement.
+  - On a full disconnect the relay promotes the first remaining player in a
+    world, otherwise the first remaining player in join order, and broadcasts
+    `HOST_CHANGED`. Reconnects keep the role attached to the same player.
+    Leaving only the current world intentionally keeps the host, so world
+    switching does not churn authority.
 - [ ] Cleanup of owned entities when a player leaves.
 - [ ] Signed mod packs for adversarial clients.
 - [ ] Deterministic entity event log and replay validation.

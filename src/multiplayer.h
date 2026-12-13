@@ -50,10 +50,10 @@ const int ENTITY_UPDATE = 0x9B;
 const int ENTITY_DELETE = 0x9C;
 
 const char MOD_MANIFEST_CAPABILITY[] = "VANGERS-MODS/1";
-const char GAME_CONFIG_CAPABILITY[] = "VANGERS-GAMECONFIG/2";
+const char GAME_CONFIG_CAPABILITY[] = "VANGERS-GAMECONFIG/3";
 const char ENTITY_CAPABILITY[] = "VANGERS-ENTITIES/3";
 const char NETWORK_CAPABILITIES[] =
-	"VANGERS-MODS/1,VANGERS-GAMECONFIG/2,VANGERS-ENTITIES/3";
+	"VANGERS-MODS/1,VANGERS-GAMECONFIG/3,VANGERS-ENTITIES/3";
 
 // Служебные получаемые
 const int GAMES_LIST_RESPONSE = 0xC1; // Number(1),{ game_ID(1), game_Name(str) }
@@ -90,6 +90,7 @@ const int ENTITY_CREATED = 0xDD;	   // full entity record
 const int ENTITY_UPDATED = 0xDE;	   // full entity record
 const int ENTITY_REMOVED = 0xDF;	   // Entity ID(8)
 const int ENTITY_SNAPSHOT = 0xE0;	   // full entity record
+const int HOST_CHANGED = 0xE6;		   // new host station(1)
 
 const int ITEM_TRANSFER_PICKUP = 1;	   // STUFF -> DEVICE
 const int ITEM_TRANSFER_DROP = 2;	   // DEVICE -> STUFF
