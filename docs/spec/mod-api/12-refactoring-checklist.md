@@ -148,7 +148,7 @@
 
 ### P0-B. Схема
 
-- [ ] **P0-05. C++ модель `mod_schema`.**
+- [~] **P0-05. C++ модель `mod_schema`.**
   - Новые типы: `ObjectSchema`, `PropertySchema`,
     `MultiplayerModeSchema`, `ObjectSlot`, `AccessRule`,
     `SettingSchema`, `CompiledModSchema`.
@@ -157,6 +157,11 @@
   - **Файлы:** новый `src/script/mod_schema.{h,cpp}`,
     `src/script/type_registry.{h,cpp}`,
     `src/script/game_mode.{h,cpp}`.
+  - **Сделано:** модель, `ObjectVisibility` / `ModAccess`,
+    нормализация, валидация имён/диапазонов/слотов/access/settings,
+    тесты.
+  - **Осталось:** компилятор в `TypeRegistry` / `GameModeRegistry`
+    (P0-09).
   - **Готово:** модель выражает все примеры из `examples/`; в core нет
     Lua-типов.
 

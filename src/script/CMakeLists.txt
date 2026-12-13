@@ -9,6 +9,7 @@ ADD_LIBRARY(vangers_script STATIC
 	live_save.cpp
 	live_session.cpp
 	mod_manifest.cpp
+	mod_schema.cpp
 	script_engine.cpp
 	script_host.cpp
 	scripted_object.cpp
