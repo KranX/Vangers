@@ -1024,13 +1024,14 @@ bool DamageUnit(uvsVanger *vanger, int amount, std::string *error) {
 		}
 		return false;
 	}
-	// Mod damage is direct chip damage to armor. It intentionally bypasses the
-	// energy shield so a 10% hazard hit is visible on the armor bar instead of
-	// being absorbed and regenerated. Keep at least one armor point so the
-	// turret cannot take ownership of the kill.
+	// Mod damage is direct armor damage. It intentionally bypasses the energy
+	// shield so a 10% hazard hit is visible on the armor bar instead of being
+	// absorbed and regenerated. Let armor reach zero: the existing
+	// VangerUnit::ItemQuant path calls Destroy() and runs the normal death,
+	// explosion and respawn flow.
 	unit->Armor -= amount;
-	if (unit->Armor < 1) {
-		unit->Armor = 1;
+	if (unit->Armor < 0) {
+		unit->Armor = 0;
 	}
 	return true;
 }

@@ -682,8 +682,8 @@ damage primitive. Amount is `1..100,000,000` raw armor units; the actor needs a
 live unit. It subtracts directly from armor, bypassing the energy shield, so a
 hazard hit is visible on the armor bar. In a network game only the local player
 may be damaged: the affected client owns its armor and replicates the shell
-update. Damage is non-lethal and stops at one armor point, so mod projectiles
-cannot take over kill credit.
+update. Reaching zero armor enters the normal `VangerUnit::ItemQuant` ->
+`Destroy()` death/respawn path; the command does not assign kill credit.
 
 ### 7.17 `move`
 

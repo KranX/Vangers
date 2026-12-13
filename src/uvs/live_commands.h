@@ -98,9 +98,10 @@ inline int ClampResource(int value, int max) noexcept {
 bool SetUnitEnergy(uvsVanger *vanger, int value, std::string *error);
 bool SetUnitOxygen(uvsVanger *vanger, int value, std::string *error);
 
-// Applies non-lethal direct armor damage to the live unit. In a network game
-// only the local player may be damaged: the affected client owns its armor and
-// replicates the resulting shell state, while remote copies are read-only.
+// Applies direct armor damage to the live unit. Reaching zero armor enters the
+// normal VangerUnit death/respawn path. In a network game only the local player
+// may be damaged: the affected client owns its armor and replicates the
+// resulting shell state, while remote copies are read-only.
 bool DamageUnit(uvsVanger *vanger, int amount, std::string *error);
 
 } // namespace vangers::uvs

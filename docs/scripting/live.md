@@ -228,10 +228,10 @@ local fired, fire_err = vangers.game.command.fire_weapon(player.id, 0)
 local reloaded, reload_err = vangers.game.command.reload_weapon(player.id, 0)
 local mode_ok, mode_err = vangers.game.command.set_weapon_mode(player.id, 0, 1)
 
--- Direct chip damage to armor for mod projectiles. In a network game only the
--- local player may be damaged; the affected client owns its armor and the shell
--- update replicates the result. Damage is non-lethal (armor stops at 1).
--- 655360 is 10% of a 100-point armor pool in the legacy 16.16 scale.
+-- Direct armor damage for mod projectiles. In a network game only the local
+-- player may be damaged; the affected client owns its armor and the shell
+-- update replicates the result. Zero armor enters the normal death/respawn
+-- path. 655360 is 10% of a 100-point armor pool in the legacy 16.16 scale.
 local hurt, hurt_err = vangers.game.command.damage(player.id, 655360)
 
 -- Monotonic game time in milliseconds. Side mods use it for timers without an

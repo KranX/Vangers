@@ -4,9 +4,10 @@ Press `Y` while flying to deploy a turret in front of the local mech. The turret
 fires eight replicated fireballs in a radial pattern every two seconds. Each hit
 removes 10% of the target's maximum armor; the client whose player is hit
 applies the damage locally and the normal shell update replicates the resulting
-armor change. The turret sits on the ground and the eight fireballs are
-spread vertically from low to mech-body height, so the volley crosses the mech
-instead of flying above it.
+armor change. Armor can reach zero; the existing `VangerUnit` death/respawn path
+then handles the destruction. The turret sits on the ground and the eight
+fireballs are spread vertically from low to mech-body height, so the volley
+crosses the mech instead of flying above it.
 
 The mod is intentionally a side mod, not a game mode:
 
