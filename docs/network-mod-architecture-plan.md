@@ -68,6 +68,9 @@ Implemented in the current change:
   `team` (optionally with an explicit `team`; otherwise the owner's color).
   The relay filters world snapshots and entity create/update/remove packets per
   viewer, while authority checks remain separate.
+- The entity store keeps a deterministic mutation log: canonical create,
+  update and delete events with a sequence and rolling hash. Replay rebuilds
+  the live set and id generations; a divergent event stream changes the hash.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
   authority parsing/enforcement, the Lua entity API and a cross-language
@@ -190,7 +193,12 @@ items.
     survive. Remaining players receive `ENTITY_REMOVED` for the cleaned
     records.
 - [ ] Signed mod packs for adversarial clients.
-- [ ] Deterministic entity event log and replay validation.
+- [x] Deterministic entity event log and replay validation.
+  - Every successful create/update/delete appends a canonical event with a
+    monotonic sequence and a rolling FNV hash. `EntityStore::replay` rebuilds
+    the entity set and id generations from the log, and `hash_events` detects a
+    divergent stream. Bounded retention and a wire-level replay client remain
+    future work.
 - [ ] Automated two-client GUI or headless acceptance in CI.
 
 ## Non-goals
