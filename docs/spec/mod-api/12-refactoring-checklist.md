@@ -165,7 +165,7 @@
   - **Готово:** модель выражает все примеры из `examples/`; в core нет
     Lua-типов.
 
-- [ ] **P0-06. `mod_schema` userdata и `add_object` /
+- [~] **P0-06. `mod_schema` userdata и `add_object` /
   `add_multiplayer_mode`.**
   - Lua API: `mod_schema:add_object(name, spec)` возвращает handle
     объекта, `mod_schema:add_multiplayer_mode(name, spec)` — handle
@@ -175,15 +175,22 @@
     `objects` — слоты; `access`; `settings`.
   - **Файлы:** новый `src/script/mod_schema_lua.{h,cpp}`,
     `src/script/script_engine.cpp`.
+  - **Сделано:** userdata, object/mode handles, `add_object` /
+    `add_multiplayer_mode`, properties/access/settings, тесты.
+  - **Осталось:** гарантированные `path:line` в диагностике; прогон
+    примеров `turret` и `control-point` через sandbox.
   - **Готово:** turret и control-point примеры строят схему; ошибки
     содержат путь и строку.
 
-- [ ] **P0-07. Песочница `mod:init`.**
+- [x] **P0-07. Песочница `mod:init`.**
   - Отдельный `lua_State` или окружение: чистый stdlib, без `vangers`,
     `io`, `os`, `require`, `debug`, `math.random`.
   - `mod:init` вызывается один раз; ошибка исключает мод.
-  - **Файлы:** новый `src/script/mod_sandbox.{h,cpp}`,
+  - **Файлы:** новый `src/script/mod_schema_lua.{h,cpp}`,
     `src/script/script_engine.cpp`.
+  - **Сделано:** отдельный `lua_State`, safe libs, блокировка
+    `vangers`/`io`/`os`/`require`/`debug`/`math.random`, один вызов
+    `mod:init`, вычисляемые схемы, sandbox-тесты.
   - **Готово:** sandbox-тесты; вычисляемые схемы (цикл `for wave = 1, 5`)
     работают.
 

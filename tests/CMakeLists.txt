@@ -586,6 +586,20 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_mod_schema COMMAND script_mod_schema_test)
 
+	ADD_EXECUTABLE(script_mod_schema_lua_test
+		script_mod_schema_lua_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_mod_schema_lua_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_mod_schema_lua_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_mod_schema_lua COMMAND script_mod_schema_lua_test)
+
 	ADD_EXECUTABLE(script_command_test
 		script_command_test.cpp
 	)

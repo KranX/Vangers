@@ -1759,7 +1759,10 @@ bool ScriptEngine::ExecuteFileIsolated(
 
 	const std::string previous_owner = impl_->current_owner;
 	impl_->current_owner = std::string(module_name);
-	const bool executed = ProtectedCall(0, 1, error);
+	// Modules receive a table as `...`, matching `local mod = ...` in the
+	// target `main.lua` contract. Existing modules simply ignore the argument.
+	lua_newtable(L);
+	const bool executed = ProtectedCall(1, 1, error);
 	impl_->current_owner = previous_owner;
 	if (!executed) {
 		ClearModuleRuntime(module_name);

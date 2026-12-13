@@ -1,6 +1,7 @@
 #include "script_host.h"
 
 #include "mod_manifest.h"
+#include "mod_schema_lua.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -605,8 +606,47 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				for (const ModDependency &dependency : parsed_manifest.dependencies) {
 					info.dependencies.push_back(dependency.name);
 				}
+
+				CompiledModSchema compiled;
+				compiled.schema = 2;
+				compiled.name = info.name;
+				compiled.version = info.version;
+				compiled.api = info.api_version;
+				compiled.requires = info.requires;
+				if (has_main) {
+					std::string schema_error;
+					if (!RunModSchemaSandbox(
+							main_lua,
+							info.name,
+							info.version,
+							info.api_version,
+							info.requires,
+							&compiled,
+							&schema_error
+						)) {
+						if (error != nullptr) {
+							*error = "mod " + info.name + ": " + schema_error;
+						}
+						return false;
+					}
+				} else {
+					NormalizeModSchema(&compiled);
+					ModSchemaDiagnostic diagnostic;
+					if (!ValidateModSchema(compiled, &diagnostic)) {
+						if (error != nullptr) {
+							*error = "mod " + info.name + ": " + diagnostic.code + ": " +
+									 diagnostic.message;
+						}
+						return false;
+					}
+				}
+
 				schema2_manifests[parsed_manifest.name] = parsed_manifest;
-				parsed.push_back(ParsedMod{std::move(info), manifest});
+				ModPackage package;
+				package.info = std::move(info);
+				package.manifest = manifest;
+				package.mod_schema = std::move(compiled);
+				parsed.push_back(std::move(package));
 				continue;
 			}
 		}

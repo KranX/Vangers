@@ -1,10 +1,12 @@
 #ifndef VANGERS_SCRIPT_SCRIPT_HOST_H
 #define VANGERS_SCRIPT_SCRIPT_HOST_H
 
+#include "mod_schema.h"
 #include "script_engine.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -47,6 +49,7 @@ enum class ModPackageStatus {
 struct ModPackage {
 	ScriptModInfo info;
 	std::filesystem::path manifest;
+	std::optional<CompiledModSchema> mod_schema;
 	ModPackageStatus status = ModPackageStatus::Discovered;
 	std::vector<std::string> errors;
 };

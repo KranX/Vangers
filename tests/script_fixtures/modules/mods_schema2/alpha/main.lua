@@ -1,3 +1,12 @@
-vangers.mod_probe = vangers.mod_probe or {}
-vangers.mod_probe.alpha = (vangers.mod_probe.alpha or 0) + 1
-return { name = "alpha" }
+local mod = ...
+
+function mod:init(mod_schema)
+	mod_schema:add_object("alpha:marker", {
+		visible_to = "everyone",
+		properties = {
+			value = { type = "int", min = 0, max = 10 },
+		},
+	})
+end
+
+return mod

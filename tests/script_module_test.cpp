@@ -370,15 +370,21 @@ int main() {
 			Check(content_only->entry.empty(), "content-only mod has no entry");
 			Check(content_only->has_content, "content-only mod has content");
 		}
-		Check(
-			Run(schema2_engine,
-				"assert(vangers.mod_probe.beta == 1, 'beta probe'); "
-				"assert(vangers.mod_probe.alpha == 1, 'alpha probe')",
-				"schema2 probes",
-				&error),
-			"schema2 mods run",
-			error
+		const auto alpha_package = std::find_if(
+			schema2_host.Packages().begin(),
+			schema2_host.Packages().end(),
+			[](const ModPackage &package) { return package.info.name == "alpha"; }
 		);
+		Check(alpha_package != schema2_host.Packages().end(), "schema2 alpha package");
+		if (alpha_package != schema2_host.Packages().end()) {
+			Check(alpha_package->mod_schema.has_value(), "schema2 alpha compiled schema");
+			if (alpha_package->mod_schema.has_value()) {
+				Check(
+					alpha_package->mod_schema->objects.size() == 1,
+					"schema2 alpha object count"
+				);
+			}
+		}
 		error.clear();
 		Check(!schema2_host.LoadMods("mods_schema2", &error), "schema2 duplicate load fails");
 		Check(error.find("duplicate mod") != std::string::npos, "schema2 duplicate message", error);
