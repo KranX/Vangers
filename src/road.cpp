@@ -793,6 +793,12 @@ void TickNativeMapLayoutUI(NativeMapPage &page) {
 		page.renderer = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
 	if (page.renderer->EscaveActive()) {
+		if (std::string_view(page.screen) == "Select Game" ||
+			std::string_view(page.screen) == "Select Game2") {
+			// The live mod session can finish loading after the page renderer
+			// starts; refresh until the content mode rows are available.
+			page.renderer->SetGameModeRows(BuildModGameModeRows());
+		}
 		page.renderer->QuantEscave();
 		if (page.renderer->EscaveActive()) {
 			return;
@@ -1954,7 +1960,7 @@ int xtInitApplication(void) {
 		std::cout << "Gamepad not found" << std::endl;
 	}
 
-	// XSocketInit();
+	XSocketInit();
 #ifdef _LEGACY_VS_DEBUG
 	if (host_name && avaible_servers.talk_to_server(0, host_port, host_name))
 		NetInit(avaible_servers.first());

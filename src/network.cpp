@@ -1876,6 +1876,8 @@ int identification(XSocket &socket) {
 				identificated = 1;
 			break;
 		}
+		if (!socket.is_open())
+			break;
 	}
 	if (!identificated) {
 		char error_message[512];
@@ -1936,6 +1938,8 @@ int identification(XSocket &socket) {
 		}
 		if (socket.receive(zbuffer.GetBuf(), zbuffer.length(), 1000))
 			break;
+		if (!socket.is_open())
+			return 0;
 	}
 
 	unsigned char zevent_ID;
@@ -2013,6 +2017,8 @@ int ServersList::talk_to_server(int IP, int port, char *domain_name, int only_ne
 			return 0;
 		if (sock.receive(servers_buffer.GetBuf(), servers_buffer.length(), 1000))
 			break;
+		if (!sock.is_open())
+			return 0;
 	}
 
 	ServerFindChain *p;

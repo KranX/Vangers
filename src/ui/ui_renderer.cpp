@@ -547,9 +547,6 @@ void LayoutUiRenderer::SetGameModeRows(std::vector<LayoutGameModeRow> rows) {
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
 	RebuildGameModeWidgets();
-	if (!game_mode_rows_.empty()) {
-		game_mode_focus_ = "mod_mode_" + game_mode_rows_.front().name;
-	}
 }
 
 void LayoutUiRenderer::RebuildGameModeWidgets() {
@@ -604,7 +601,7 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 			break;
 		}
 	}
-	if (!focus_visible && !game_mode_rows_.empty()) {
+	if (!game_mode_focus_.empty() && !focus_visible && !game_mode_rows_.empty()) {
 		game_mode_focus_ =
 			"mod_mode_" + game_mode_rows_[static_cast<std::size_t>(start)].name;
 	}
@@ -1711,8 +1708,11 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 							game_mode_focus_.substr(std::strlen("mod_mode_")),
 						script::UiActionPayload{}
 					);
+					return true;
 				}
-				return true;
+				// No mod row is focused: let the native Select Game page
+				// handle Return for its own base rows.
+				return false;
 			}
 		}
 		// Movement must still reach the legacy prompt handler; keyboard
