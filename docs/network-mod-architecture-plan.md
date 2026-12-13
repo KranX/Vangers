@@ -74,6 +74,8 @@ Implemented in the current change:
   the live set and id generations; a divergent event stream changes the hash.
   The log is bounded: compaction folds the oldest events into a base snapshot
   and `replay_retained` rebuilds from that base plus the retained window.
+- CI runs formatting and the full Rust suite, including the two-client headless
+  snake acceptance test.
 - Modes may declare an explicit `[[game_modes.transitions]]` table instead of
   the per-checkpoint `next` chain. Every checkpoint has one outgoing edge,
   `to = -1` ends the race, and checkpoints outside the route from 0 remain
@@ -220,7 +222,10 @@ Still open: broader rule kinds, multi-world stages and the remaining P2 items.
     detects a divergent stream. The retained window is bounded; compaction
     folds the oldest events into a base snapshot while the rolling hash still
     covers the full stream. A wire-level replay client remains future work.
-- [ ] Automated two-client GUI or headless acceptance in CI.
+- [x] Automated two-client headless acceptance in CI.
+  - The Rust relay suite includes a two-client snake acceptance test and the
+    repository workflow runs formatting plus `cargo test --workspace` on every
+    push. GUI-level acceptance stays manual.
 
 ## Non-goals
 
