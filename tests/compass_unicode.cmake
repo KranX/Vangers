@@ -3,7 +3,7 @@ FILE(COPY "${LOCALES}/en" DESTINATION "${TEST_ROOT}")
 FILE(COPY "${LOCALES}/en/manifest.toml" DESTINATION "${TEST_ROOT}/qa-ja")
 FILE(READ "${LOCALES}/en/strings.toml" strings)
 # Deliberate collisions, also with OFF. No translation package is shipped.
-FOREACH(key compass.CmpIncubator compass.CmpPodish actint.aciSTR_OFF)
+FOREACH(key compass.CmpIncubator compass.CmpPodish actint.aciSTR_OFF world.Fostral)
  STRING(REGEX REPLACE "\"${key}\" = \"[^\"]*\"" "\"${key}\" = \"日本語\"" strings "${strings}")
 ENDFOREACH()
 STRING(REPLACE "\"hud.ESCAVE_NAME0\" = \"Podish\"" "\"hud.ESCAVE_NAME0\" = \"日本語の町\"" strings "${strings}")

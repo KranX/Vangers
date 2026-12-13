@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <memory>
+#include <string>
 
 namespace xgr::text {
 class Image;
@@ -213,15 +214,13 @@ struct aciScreenEventLine {
 	int last_index;
 	int flags;
 
-	aciScreenEventCommand **table;
-	char *mem_heap;
+	aciScreenEventCommand table[ACS_EVENT_LINE_SIZE];
 
 	void clear(void);
 	void put(int cd, int dt0 = 0, int dt1 = 0, int dt2 = 0, int dt3 = 0);
 	aciScreenEventCommand *get(void);
 
 	aciScreenEventLine(void);
-	~aciScreenEventLine(void);
 };
 
 // aciScreenObject:type values...
@@ -291,6 +290,8 @@ struct aciScreenInputField: aciScreenObject {
 	std::weak_ptr<const xgr::text::Image> nativeText;
 	char *string;
 	int MaxStrLen;
+	bool placeholder = false; // A slot label is not part of its editable title.
+	bool toggleOn = false;
 
 	int font;
 	int Color;
@@ -305,13 +306,16 @@ struct aciScreenInputField: aciScreenObject {
 	void alloc_str(void);
 
 	void change_state(void);
-	int get_state(void);
+	bool get_state() const {
+		return toggleOn;
+	}
 	void set_state(int v);
 
 	virtual void Quant(void);
 
 	// Canonical UTF-8; MaxStrLen counts Unicode scalars (cursor excluded).
 	void set_string(const char *p);
+	bool is_blank() const;
 
 	aciScreenInputField(void);
 	~aciScreenInputField(void);
@@ -402,6 +406,7 @@ struct aciScreenDispatcher {
 	XList *resources;
 
 	aciScreenInputField *activeInput;
+	std::string inputBackup;
 
 	aciScreenEventLine *eventLine;
 	aciScreenEventLine *flushLine;
@@ -411,6 +416,7 @@ struct aciScreenDispatcher {
 
 	aciScreen *GetScreen(int id);
 	aciScreenObject *GetObject(int id);
+	aciScreenInputField *GetInputField(int id);
 	aciScreenResource *GetResource(int id);
 
 	void KeyTrap(int code, SDL_Event *event);

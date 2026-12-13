@@ -2658,7 +2658,10 @@ void iPrepareSaveNames(void) {
 				obj1 = (iScreenObject *)el1->owner;
 			}
 			if (const auto text = vangers::saves::read_text(XBuf.address())) {
-				el->init_string(text->name.c_str());
+				el->init_string(
+					text->name.empty() ? vangers::localization::text("actint.aciSTR_UNNAMED_SAVE")
+									   : text->name.c_str()
+				);
 				if (el1) {
 					el1->init_string(text->description.c_str());
 					if (text->description.empty())

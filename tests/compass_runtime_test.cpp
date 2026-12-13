@@ -18,6 +18,9 @@
 #include <stdexcept>
 
 extern actIntDispatcher *aScrDisp;
+extern int iCurMultiGame;
+void aciShowFrags();
+void aciInitStrings();
 extern aciFont **aScrFonts;
 extern aciFont **aScrFonts32;
 void aciAddTeleportMenuItem(int, int);
@@ -67,6 +70,57 @@ void check_reused_player_slot() {
 	check(list.find_any(2) == finished, "Fixture must keep the old row first");
 	check(list.find_active(2) == active && list.size() == 2, "Chat attributed sender to old row");
 	list.delete_all();
+}
+
+void check_scoreboard(actIntDispatcher &dispatcher) {
+	aciInitStrings();
+	auto &prompt = *dispatcher.curPrompt;
+	auto *map = dispatcher.wMap = new aciWorldMap;
+	auto *world = new aciWorldInfo;
+	world->name = vangers::actint::copy_text("Fostral");
+	map->world_list->connect(world);
+	map->world_ids[0] = 0;
+	map->world_ptr[0] = world;
+	auto *peer = new PlayerData(2);
+	peer->name = "Ёж 日本";
+	peer->status = GAMING_STATUS;
+	peer->body.clear();
+	peer->body.kills = 12;
+	peer->body.deaths = 3;
+	players_list.append(peer);
+	NetworkON = 1;
+	const int previous = iCurMultiGame;
+	for (int mode : {VAN_WAR, MECHOSOMA, PASSEMBLOSS}) {
+		iCurMultiGame = mode;
+		aciShowFrags();
+		const int row = mode == VAN_WAR ? 4 : 0;
+		check(prompt.NumStr == row + 1, "Wrong scoreboard row count");
+		const std::string line(reinterpret_cast<const char *>(prompt.StrBuf[row]));
+		const auto prefix =
+			peer->name + " (" + vangers::localization::text("world.Fostral") + ") : ";
+		check(line.find(prefix) == 0, "Scoreboard corrupted the UTF-8 player or world name");
+		if (mode == VAN_WAR)
+			check(
+				line.find(" 12, ") != std::string::npos && line.substr(line.size() - 2) == " 3",
+				"Scoreboard did not format kill/death counters as numbers"
+			);
+		check(prompt.TimeBuf[row] == 300, "Scoreboard duration changed");
+		aciShowFrags();
+		check(!prompt.NumStr, "Scoreboard did not close");
+	}
+	peer->body.world = peer->body.color = 255;
+	aciShowFrags();
+	check(
+		std::string(reinterpret_cast<const char *>(prompt.StrBuf[0])).find(peer->name + " : ") == 0,
+		"Unknown world hid the player or picked an unrelated label"
+	);
+	aciShowFrags();
+	peer->status = FINISHED_STATUS;
+	aciShowFrags();
+	check(!prompt.StrBuf, "Scoreboard allocated an empty prompt for a finished player");
+	iCurMultiGame = previous;
+	NetworkON = 0;
+	players_list.delete_all();
 }
 
 void check_game_notifications(aciPromptData &prompt) {
@@ -123,6 +177,7 @@ void run() {
 	Fonts fonts;
 	actIntDispatcher dispatcher;
 	aScrDisp = &dispatcher;
+	check_scoreboard(dispatcher);
 	check_game_notifications(*dispatcher.curPrompt);
 	CompasObj.Init();
 	CompasObj.TargetData = nullptr;
