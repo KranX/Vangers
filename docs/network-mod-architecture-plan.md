@@ -77,13 +77,16 @@ Implemented in the current change:
   `to = -1` ends the race, and checkpoints outside the route from 0 remain
   world objects but never become expected. The route order, pass successor and
   finish count all come from the transition table.
+- Content modes no longer read or write the legacy `GloryPlaceData` array for
+  compass targets, checkpoint labels, ranking tie-breaks or death respawns.
+  The compass resolves the relayed chain directly; the array remains allocated
+  only for legacy PASSEMBLOSS sessions.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
   authority parsing/enforcement, the Lua entity API, transition routes and a
   cross-language aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: broader rule kinds, the remaining legacy `GloryPlaceData` passage
-presentation, multi-world stages and the remaining P2 items.
+Still open: broader rule kinds, multi-world stages and the remaining P2 items.
 
 ## Current gaps
 
@@ -92,8 +95,9 @@ presentation, multi-world stages and the remaining P2 items.
    Lua rule hooks yet.
 2. Lua sees replicated entities through `vangers.net`, but movement, combat and
    the legacy world layer still consume them in C++.
-3. The legacy `GloryPlaceData` compass/passage layer is still driven by the
-   compatibility adapter; mode rules and presentation are already separate.
+3. The legacy `GloryPlaceData` array is still allocated for the PASSEMBLOSS
+   compatibility flow, but content modes resolve compass, ranking and respawn
+   state from the relayed chain and never read it.
 
 ## P0 - correctness and trust
 

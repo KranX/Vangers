@@ -1350,25 +1350,10 @@ void GameObjectDispatcher::Quant(void) {
 
 	if (NetworkON && NetworkGameModeCheckpointCount() > 0)
 	{
-		if (target >= 0 && GloryPlaceData != nullptr && order_count > 0 &&
-			order_count <= GloryPlaceNum)
-		{
-			if (target == 1 && order_index >= 0 && order_index < order_count)
-			{
-				GloryPlace &place = GloryPlaceData[order_index];
-				place.Index = order_index;
-				place.World = CurrentWorld;
-				// The relay entity owns progression; the legacy slot only
-				// feeds the compass target.
-				place.Enable = 0;
-				place.R_curr = Vector(target_x, target_y, target_z);
-				UsedCheckNum = order_index;
-			}
-			else
-			{
-				UsedCheckNum = order_count;
-			}
-		}
+		// The relayed progress entity is the source of truth for the passed
+		// count. Content modes no longer write into the legacy GloryPlaceData
+		// array; compass targets are resolved directly from the runtime.
+		UsedCheckNum = NetworkGameModePassedCheckpointCount();
 
 		// The runtime arms the race once a checkpoint is expected and reports
 		// completion exactly once. The presentation descriptor decides which
@@ -1393,7 +1378,8 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && GloryPlaceData != nullptr && UsedCheckNum < GloryPlaceNum)
+	if (NetworkON && !(NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) &&
+		GloryPlaceData != nullptr && UsedCheckNum < GloryPlaceNum)
 		GloryPlaceData[UsedCheckNum].Quant();
 
 	StaticQuant();

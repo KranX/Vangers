@@ -207,6 +207,26 @@ static inline int threall_lava_damage_tick(void) {
 	return ticks <= 1 || !(frame % ticks);
 }
 
+// Mod modes resolve their compass target from the relayed checkpoint chain.
+// The legacy GloryPlaceData array is only used when no content mode is active.
+static bool mod_mode_compass_point(Vector *target) {
+	if (!NetworkON || !NetworkGameModeActive() || NetworkGameModeCheckpointCount() <= 0) {
+		return false;
+	}
+	int x = 0;
+	int y = 0;
+	int z = 0;
+	int order_index = 0;
+	int order_count = 0;
+	if (NetworkGameModeCompassTarget(&x, &y, &z, &order_index, &order_count) != 1) {
+		return false;
+	}
+	target->x = x;
+	target->y = y;
+	target->z = z;
+	return true;
+}
+
 static StuffObject *resolve_stuff_owner(uvsUnitType *owner, actintItemData *d);
 
 static int CheckLiveVangerPointer(VangerUnit *p) {
@@ -1319,7 +1339,10 @@ void VangerUnit::Destroy(void) {
 						ChangeWorldConstraction = my_server_data.Van_War.Nascency;
 					break;
 				case PASSEMBLOSS:
-					if (UsedCheckNum == 0)
+					if (NetworkON && NetworkGameModeActive() &&
+						NetworkGameModeCheckpointCount() > 0)
+						ChangeWorldConstraction = CurrentWorld;
+					else if (UsedCheckNum == 0)
 						ChangeWorldConstraction = GloryPlaceData[0].World;
 					else {
 						for (i = UsedCheckNum - 1; i >= 0; i--) {
@@ -2975,8 +2998,26 @@ void ActionDispatcher::Quant(void) {
 						GameQuantReturnValue = RTO_LOADING3_ID;
 					};
 					break;
-				case PASSEMBLOSS:
+				case PASSEMBLOSS: {
 					strcpy(aciCurRaceType, "PMB");
+					Vector mod_target;
+					const bool mod_race = NetworkON && NetworkGameModeActive() &&
+										  NetworkGameModeCheckpointCount() > 0;
+					const bool has_mod_target =
+						mod_race && mod_mode_compass_point(&mod_target);
+					const bool checkpoint_valid =
+						mod_race ? has_mod_target : UsedCheckNum < GloryPlaceNum;
+					const int checkpoint_world =
+						mod_race
+							? CurrentWorld
+							: (UsedCheckNum < GloryPlaceNum ? GloryPlaceData[UsedCheckNum].World
+															: -1);
+					const Vector checkpoint_position =
+						mod_race
+							? mod_target
+							: (UsedCheckNum < GloryPlaceNum
+								   ? GloryPlaceData[UsedCheckNum].R_curr
+								   : Vector());
 					pd = players_list.first();
 					n_position = 1;
 					n_total = 0;
@@ -2994,35 +3035,27 @@ void ActionDispatcher::Quant(void) {
 										else {
 											if (pd->body.PassemblossStat.MaxTime ==
 													my_player_body.PassemblossStat.MaxTime &&
-												UsedCheckNum < GloryPlaceNum) {
+												checkpoint_valid) {
 												if (pd->body.world == CurrentWorld) {
-													if (GloryPlaceData[UsedCheckNum].World ==
-														CurrentWorld) {
+													if (checkpoint_world == CurrentWorld) {
 														if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-															if (abs(pd->y -
-																	GloryPlaceData[UsedCheckNum]
-																		.R_curr.y) <
+															if (abs(pd->y - checkpoint_position.y) <
 																abs(ActD.Active->R_curr.y -
-																	GloryPlaceData[UsedCheckNum]
-																		.R_curr.y))
+																	checkpoint_position.y))
 																n_position++;
 														} else {
 															if (abs(getDistY(
-																	pd->y,
-																	GloryPlaceData[UsedCheckNum]
-																		.R_curr.y
+																	pd->y, checkpoint_position.y
 																)) <
 																abs(getDistY(
 																	ActD.Active->R_curr.y,
-																	GloryPlaceData[UsedCheckNum]
-																		.R_curr.y
+																	checkpoint_position.y
 																)))
 																n_position++;
 														};
 													} else {
 														pass = GetPassage(
-															CurrentWorld,
-															GloryPlaceData[UsedCheckNum].World
+															CurrentWorld, checkpoint_world
 														);
 														if (pass) {
 															if (CurrentWorld < MAIN_WORLD_MAX - 1) {
@@ -3044,12 +3077,10 @@ void ActionDispatcher::Quant(void) {
 													};
 												} else {
 													if (uvsWorldToCross(
-															pd->body.world,
-															GloryPlaceData[UsedCheckNum].World
+															pd->body.world, checkpoint_world
 														) <
 														uvsWorldToCross(
-															CurrentWorld,
-															GloryPlaceData[UsedCheckNum].World
+															CurrentWorld, checkpoint_world
 														))
 														n_position++;
 												};
@@ -3064,6 +3095,7 @@ void ActionDispatcher::Quant(void) {
 					};
 					RaceTxtBuff <= n_position < "|" <= n_total;
 					break;
+				}
 				case MECHOSOMA:
 					strcpy(aciCurRaceType, "MHS");
 					if (my_server_data.Mechosoma.TeamMode) {
@@ -6436,7 +6468,7 @@ void VangerUnit::SensorQuant(void) {
 			Go2Universe();
 
 			if (NetworkON && my_server_data.GameType == PASSEMBLOSS &&
-				UsedCheckNum >= GloryPlaceNum) {
+				NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum) {
 				GameOverID = GAME_OVER_NETWORK;
 				Status |= SOBJ_DISCONNECT;
 				GameQuantReturnValue = RTO_LOADING3_ID;
@@ -9751,7 +9783,12 @@ void CreatePhantomTarget(void) {
 	Vector target;
 	int target_found = 0;
 
-	if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
+	if (NetworkON && NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) {
+		if (!mod_mode_compass_point(&target)) {
+			return;
+		}
+		target_found = 1;
+	} else if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
 		if (GloryPlaceData[UsedCheckNum].World == CurrentWorld) {
 			target.x = GloryPlaceData[UsedCheckNum].R_curr.x;
 			target.y = GloryPlaceData[UsedCheckNum].R_curr.y;
@@ -9876,7 +9913,12 @@ void CompasObject::Quant(void) {
 		R_curr.x = (CurrentTarget->Data).vT.x;
 		R_curr.y = (CurrentTarget->Data).vT.y;
 		R_curr.z = (CurrentTarget->Data).vT.z;
-		if (NetworkON && my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
+		if (NetworkON && NetworkGameModeActive() && NetworkGameModeCheckpointCount() > 0) {
+			// Mod checkpoints are resolved directly from the relayed chain and
+			// always live in the current world.
+			RaceTxtBuff < "C : ";
+		} else if (NetworkON && my_server_data.GameType == PASSEMBLOSS &&
+				   UsedCheckNum < GloryPlaceNum) {
 			if (GloryPlaceData[UsedCheckNum].World == CurrentWorld)
 				RaceTxtBuff < "C : ";
 			else
