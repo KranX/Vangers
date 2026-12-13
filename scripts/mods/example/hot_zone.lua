@@ -17,6 +17,7 @@ local last_message_at = 0
 local host_attempts = 0
 local score_attempts = 0
 local local_hold = nil
+local entities_ready = false
 local finish_seen = false
 
 local function config_int(name, fallback)
@@ -179,6 +180,7 @@ function handlers.on_start(ctx)
 	host_attempts = 0
 	score_attempts = 0
 	local_hold = nil
+	entities_ready = false
 	finish_seen = false
 	if not own_score(ctx) then
 		create_score(ctx)
@@ -204,7 +206,13 @@ function handlers.on_tick(ctx)
 	end
 	last_now = now
 
-	if ctx.host then
+	local player = vangers.game.player()
+	if player ~= nil and not entities_ready then
+		entities_ready = true
+		host_attempts = 0
+		score_attempts = 0
+	end
+	if ctx.host and player ~= nil then
 		ensure_host_entities(ctx, false)
 	end
 
@@ -245,7 +253,6 @@ function handlers.on_tick(ctx)
 	vangers.mode.set_compass(zone_x, zone_y, zone_world)
 
 	local inside = false
-	local player = vangers.game.player()
 	if player and zone_world == ctx.world then
 		local dx = player.x - zone_x
 		local dy = player.y - zone_y
@@ -261,26 +268,19 @@ function handlers.on_tick(ctx)
 		return
 	end
 
-	local score = own_score(ctx)
-	if not score then
-		if score_attempts < 3 and now - last_score_ensure >= 1500 then
-			last_score_ensure = now
-			score_attempts = score_attempts + 1
-			create_score(ctx)
-		end
-		show_status(0, config_int("target_ms", 30000), inside, now)
-		return
-	end
-
-	local replicated_hold = state_of(score, "hold_ms") or 0
+	local target = config_int("target_ms", 30000)
 	if local_hold == nil then
-		local_hold = replicated_hold
-	else
-		local_hold = math.max(local_hold, replicated_hold)
+		local_hold = 0
 	end
-	local target = state_of(score, "target_ms") or config_int("target_ms", 30000)
 	if inside and delta > 0 and local_hold < target then
 		local_hold = math.min(target, local_hold + delta)
+	end
+
+	local score = own_score(ctx)
+	if score then
+		local replicated_hold = state_of(score, "hold_ms") or 0
+		local_hold = math.max(local_hold, replicated_hold)
+		target = state_of(score, "target_ms") or target
 		if now - last_sync >= 500 or local_hold >= target then
 			last_sync = now
 			local ok, err = vangers.net.update({
@@ -291,18 +291,20 @@ function handlers.on_tick(ctx)
 				vangers.log("hot_zone: score update failed: " .. tostring(err))
 			end
 		end
+	elseif player ~= nil and score_attempts < 3 and now - last_score_ensure >= 1500 then
+		last_score_ensure = now
+		score_attempts = score_attempts + 1
+		create_score(ctx)
 	end
+
 	show_status(local_hold, target, inside, now)
 
 	if ctx.host and local_hold >= target then
 		if result then
-			local ok = vangers.net.update({
+			vangers.net.update({
 				id = result.id,
 				state = { finished = 1, winner = ctx.station },
 			})
-			if not ok then
-				return
-			end
 		end
 		if not finish_seen then
 			finish_seen = true
