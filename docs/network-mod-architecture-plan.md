@@ -167,7 +167,11 @@ kinds/transition tables, multi-world stages and the remaining P2 items.
     `HOST_CHANGED`. Reconnects keep the role attached to the same player.
     Leaving only the current world intentionally keeps the host, so world
     switching does not churn authority.
-- [ ] Cleanup of owned entities when a player leaves.
+- [x] Cleanup of owned entities when a player leaves.
+  - On a full disconnect the relay removes only entities whose declared delete
+    authority is `self`; host-authority checkpoints and shared world entities
+    survive. Remaining players receive `ENTITY_REMOVED` for the cleaned
+    records.
 - [ ] Signed mod packs for adversarial clients.
 - [ ] Deterministic entity event log and replay validation.
 - [ ] Automated two-client GUI or headless acceptance in CI.
