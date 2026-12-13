@@ -51,4 +51,14 @@ std::vector<NetworkEntityRecord> NetworkEntityStore::Snapshot(std::uint16_t worl
 	return result;
 }
 
+std::vector<NetworkEntityRecord> NetworkEntityStore::All() const {
+	std::vector<NetworkEntityRecord> result;
+	result.reserve(entities_.size());
+	for (const auto &[id, entity] : entities_) {
+		(void)id;
+		result.push_back(entity);
+	}
+	return result;
+}
+
 } // namespace vangers::network

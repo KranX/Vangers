@@ -5,6 +5,7 @@
 #include "core/text_bridge.h"
 #include "core/universe.h"
 #include "game_data.h"
+#include "live_network.h"
 #include "script_engine.h"
 #include "tabutask_host.h"
 
@@ -262,6 +263,32 @@ class LiveScriptSession {
 	void SetPhysicalSink(LivePhysicalSink *sink) noexcept {
 		physical_sink_ = sink;
 	}
+	// Replicated mod entities exposed to Lua. Null keeps vangers.net available
+	// but empty and rejects create/update/delete intents.
+	void SetNetworkSink(LiveNetworkSink *sink) noexcept {
+		network_sink_ = sink;
+	}
+	LiveNetworkSink *NetworkSink() const noexcept {
+		return network_sink_;
+	}
+	// Queues an entity lifecycle event for the next Tick(). Network parsing
+	// must not re-enter Lua, so events are buffered and delivered before
+	// pre_tick in a deterministic order.
+	void QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity);
+	// Lua-facing queues. The requests are drained through the sink at the end
+	// of Tick(); each queue is bounded so a runaway script cannot grow memory.
+	bool QueueNetworkCreate(LiveNetworkCreateRequest request, std::string *error = nullptr);
+	bool QueueNetworkUpdate(LiveNetworkUpdateRequest request, std::string *error = nullptr);
+	bool QueueNetworkDelete(std::uint64_t id, std::string *error = nullptr);
+	std::uint64_t NetworkIntentsApplied() const noexcept {
+		return network_intents_applied_;
+	}
+	std::uint64_t NetworkEventsDropped() const noexcept {
+		return network_events_dropped_;
+	}
+	const std::string &LastNetworkError() const noexcept {
+		return last_network_error_;
+	}
 	std::uint64_t EffectRequestsApplied() const noexcept {
 		return effect_requests_applied_;
 	}
@@ -450,6 +477,7 @@ class LiveScriptSession {
 	void RecordTabutaskError(std::string message);
 	bool ApplyCommands(std::string *error = nullptr);
 	bool DrainIntents(std::string *error = nullptr);
+	void DrainNetworkIntents();
 	static const char *CommandDomain(LiveCommandType type);
 	bool CommandDomainAllowed(LiveCommandType type) const;
 
@@ -487,6 +515,18 @@ class LiveScriptSession {
 	LiveEffectSink *effect_sink_ = nullptr;
 	LiveAudioSink *audio_sink_ = nullptr;
 	LivePhysicalSink *physical_sink_ = nullptr;
+	LiveNetworkSink *network_sink_ = nullptr;
+	std::vector<LiveNetworkCreateRequest> network_creates_;
+	std::vector<LiveNetworkUpdateRequest> network_updates_;
+	std::vector<std::uint64_t> network_deletes_;
+	struct QueuedNetworkEvent {
+		LiveNetworkEventKind kind = LiveNetworkEventKind::Created;
+		LiveNetworkEntity entity;
+	};
+	std::vector<QueuedNetworkEvent> network_events_;
+	std::uint64_t network_intents_applied_ = 0;
+	std::uint64_t network_events_dropped_ = 0;
+	std::string last_network_error_;
 	std::uint64_t effect_requests_applied_ = 0;
 	std::uint64_t audio_requests_applied_ = 0;
 	std::uint64_t intent_requests_dropped_ = 0;

@@ -7,9 +7,11 @@
 #include "script_host.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -2611,6 +2613,64 @@ void LiveScriptSession::QueueInputKey(int scancode, std::string name, bool down,
 	input_events_.push_back(std::move(event));
 }
 
+void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity) {
+	constexpr std::size_t kMaxNetworkEvents = 256;
+	if (!initialized_) {
+		++network_events_dropped_;
+		return;
+	}
+	if (network_events_.size() >= kMaxNetworkEvents) {
+		network_events_.erase(network_events_.begin());
+		++network_events_dropped_;
+	}
+	QueuedNetworkEvent event;
+	event.kind = kind;
+	event.entity = std::move(entity);
+	network_events_.push_back(std::move(event));
+}
+
+bool LiveScriptSession::QueueNetworkCreate(
+	LiveNetworkCreateRequest request,
+	std::string *error
+) {
+	constexpr std::size_t kMaxNetworkIntents = 32;
+	if (network_creates_.size() >= kMaxNetworkIntents) {
+		if (error != nullptr) {
+			*error = "too many queued network creates";
+		}
+		return false;
+	}
+	network_creates_.push_back(std::move(request));
+	return true;
+}
+
+bool LiveScriptSession::QueueNetworkUpdate(
+	LiveNetworkUpdateRequest request,
+	std::string *error
+) {
+	constexpr std::size_t kMaxNetworkIntents = 32;
+	if (network_updates_.size() >= kMaxNetworkIntents) {
+		if (error != nullptr) {
+			*error = "too many queued network updates";
+		}
+		return false;
+	}
+	network_updates_.push_back(std::move(request));
+	return true;
+}
+
+bool LiveScriptSession::QueueNetworkDelete(std::uint64_t id, std::string *error) {
+	constexpr std::size_t kMaxNetworkIntents = 32;
+	if (network_deletes_.size() >= kMaxNetworkIntents) {
+		if (error != nullptr) {
+			*error = "too many queued network deletes";
+		}
+		return false;
+	}
+	network_deletes_.push_back(id);
+	return true;
+}
+
 bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!initialized_ || hooks_ == nullptr) {
 		if (error != nullptr) {
@@ -2631,6 +2691,32 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!hooks_->OnTickStart(tick, error)) {
 		return false;
 	}
+	for (const QueuedNetworkEvent &event : network_events_) {
+		std::vector<EventField> fields;
+		fields.push_back(
+			{"id", EventFieldType::Integer, {}, static_cast<std::int64_t>(event.entity.id)}
+		);
+		fields.push_back({"type", EventFieldType::String, event.entity.type});
+		fields.push_back(
+			{"version", EventFieldType::Integer, {}, event.entity.type_version}
+		);
+		fields.push_back({"owner", EventFieldType::Integer, {}, event.entity.owner});
+		fields.push_back({"world", EventFieldType::Integer, {}, event.entity.world});
+		fields.push_back(
+			{"revision", EventFieldType::Integer, {}, event.entity.revision}
+		);
+		const char *event_name = "entity_updated";
+		if (event.kind == LiveNetworkEventKind::Created) {
+			event_name = "entity_created";
+		} else if (event.kind == LiveNetworkEventKind::Removed) {
+			event_name = "entity_removed";
+		}
+		if (!engine_.Emit(event_name, tick_, fields, error)) {
+			network_events_.clear();
+			return false;
+		}
+	}
+	network_events_.clear();
 	for (const LiveInputEvent &input : input_events_) {
 		std::vector<EventField> fields;
 		fields.push_back({"scancode", EventFieldType::Integer, {}, input.scancode});
@@ -2690,6 +2776,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	tick_runtime(scripted_bullets_);
 	tick_runtime(scripted_devices_);
 	DrainIntents();
+	DrainNetworkIntents();
 	return ApplyCommands(error);
 }
 
@@ -2704,6 +2791,10 @@ bool LiveScriptSession::Reload(std::string *error) {
 		tabutask_->Clear();
 	}
 	completed_tabutasks_.clear();
+	network_events_.clear();
+	network_creates_.clear();
+	network_updates_.clear();
+	network_deletes_.clear();
 	return host_->ReloadAll(error);
 }
 
@@ -3533,6 +3624,43 @@ bool LiveScriptSession::DrainIntents(std::string *error) {
 	return true;
 }
 
+void LiveScriptSession::DrainNetworkIntents() {
+	if (!command_application_enabled_ || network_sink_ == nullptr) {
+		network_creates_.clear();
+		network_updates_.clear();
+		network_deletes_.clear();
+		return;
+	}
+	std::string error;
+	for (const LiveNetworkCreateRequest &request : network_creates_) {
+		error.clear();
+		if (network_sink_->SubmitCreate(request, &error)) {
+			++network_intents_applied_;
+		} else if (last_network_error_.empty()) {
+			last_network_error_ = error.empty() ? "network create rejected" : error;
+		}
+	}
+	for (const LiveNetworkUpdateRequest &request : network_updates_) {
+		error.clear();
+		if (network_sink_->SubmitUpdate(request, &error)) {
+			++network_intents_applied_;
+		} else if (last_network_error_.empty()) {
+			last_network_error_ = error.empty() ? "network update rejected" : error;
+		}
+	}
+	for (std::uint64_t id : network_deletes_) {
+		error.clear();
+		if (network_sink_->SubmitDelete(id, &error)) {
+			++network_intents_applied_;
+		} else if (last_network_error_.empty()) {
+			last_network_error_ = error.empty() ? "network delete rejected" : error;
+		}
+	}
+	network_creates_.clear();
+	network_updates_.clear();
+	network_deletes_.clear();
+}
+
 bool LiveScriptSession::ApplyCommands(std::string *error) {
 	command_results_.clear();
 	for (const LiveCommand &command : commands_) {
@@ -3704,6 +3832,489 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 		return false;
 	}
 	return true;
+}
+
+bool IsSafeLuaIdentifier(const std::string &name) {
+	if (name.empty() || name.size() > 64) {
+		return false;
+	}
+	for (unsigned char character : name) {
+		if (!std::isalnum(character) && character != '_') {
+			return false;
+		}
+	}
+	return true;
+}
+
+void PushNetworkEntityTable(lua_State *L, const LiveNetworkEntity &entity) {
+	lua_newtable(L);
+	lua_pushinteger(L, static_cast<lua_Integer>(entity.id));
+	lua_setfield(L, -2, "id");
+	lua_pushlstring(L, entity.type.data(), entity.type.size());
+	lua_setfield(L, -2, "type");
+	lua_pushinteger(L, entity.type_version);
+	lua_setfield(L, -2, "version");
+	lua_pushinteger(L, entity.owner);
+	lua_setfield(L, -2, "owner");
+	lua_pushinteger(L, entity.world);
+	lua_setfield(L, -2, "world");
+	lua_pushinteger(L, entity.x);
+	lua_setfield(L, -2, "x");
+	lua_pushinteger(L, entity.y);
+	lua_setfield(L, -2, "y");
+	lua_pushinteger(L, entity.radius);
+	lua_setfield(L, -2, "radius");
+	lua_pushinteger(L, entity.revision);
+	lua_setfield(L, -2, "revision");
+	lua_newtable(L);
+	for (const LiveNetworkField &field : entity.state) {
+		switch (field.type) {
+		case LiveNetworkFieldType::Int:
+			lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
+			break;
+		case LiveNetworkFieldType::Bool:
+			lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
+			break;
+		case LiveNetworkFieldType::Text:
+			lua_pushlstring(L, field.text_value.data(), field.text_value.size());
+			break;
+		}
+		lua_setfield(L, -2, field.name.c_str());
+	}
+	lua_setfield(L, -2, "state");
+}
+
+bool ReadNetworkFieldValue(lua_State *L, int index, LiveNetworkField *field, std::string *error) {
+	switch (lua_type(L, index)) {
+	case LUA_TBOOLEAN:
+		field->type = LiveNetworkFieldType::Bool;
+		field->int_value = lua_toboolean(L, index) ? 1 : 0;
+		return true;
+	case LUA_TNUMBER:
+		if (lua_isinteger(L, index)) {
+			field->type = LiveNetworkFieldType::Int;
+			field->int_value = lua_tointeger(L, index);
+			return true;
+		}
+		{
+			const lua_Number number = lua_tonumber(L, index);
+			if (number < static_cast<lua_Number>(std::numeric_limits<std::int64_t>::min()) ||
+				number > static_cast<lua_Number>(std::numeric_limits<std::int64_t>::max()) ||
+				number != static_cast<lua_Number>(static_cast<std::int64_t>(number))) {
+				if (error != nullptr) {
+					*error = "integer state values must fit in 64 bits";
+				}
+				return false;
+			}
+			field->type = LiveNetworkFieldType::Int;
+			field->int_value = static_cast<std::int64_t>(number);
+			return true;
+		}
+	case LUA_TSTRING: {
+		std::size_t length = 0;
+		const char *text = lua_tolstring(L, index, &length);
+		if (length > 256) {
+			if (error != nullptr) {
+				*error = "text state values must be at most 256 bytes";
+			}
+			return false;
+		}
+		field->type = LiveNetworkFieldType::Text;
+		field->text_value.assign(text, length);
+		return true;
+	}
+	default:
+		if (error != nullptr) {
+			*error = "state values must be int, bool or text";
+		}
+		return false;
+	}
+}
+
+bool ReadNetworkState(
+	lua_State *L,
+	int index,
+	const char *field,
+	std::vector<LiveNetworkField> *state,
+	std::string *error
+) {
+	lua_getfield(L, index, field);
+	if (lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		return true;
+	}
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		if (error != nullptr) {
+			*error = "`state` must be a table";
+		}
+		return false;
+	}
+	const int table_index = lua_gettop(L);
+	lua_pushnil(L);
+	while (lua_next(L, table_index) != 0) {
+		if (lua_type(L, -2) != LUA_TSTRING) {
+			lua_pop(L, 2);
+			lua_pop(L, 1);
+			if (error != nullptr) {
+				*error = "state keys must be strings";
+			}
+			return false;
+		}
+		LiveNetworkField value;
+		value.name = lua_tostring(L, -2);
+		if (!IsSafeLuaIdentifier(value.name)) {
+			lua_pop(L, 2);
+			lua_pop(L, 1);
+			if (error != nullptr) {
+				*error = "state field names must be identifiers";
+			}
+			return false;
+		}
+		if (!ReadNetworkFieldValue(L, -1, &value, error)) {
+			lua_pop(L, 2);
+			lua_pop(L, 1);
+			return false;
+		}
+		state->push_back(std::move(value));
+		if (state->size() > 64) {
+			lua_pop(L, 2);
+			lua_pop(L, 1);
+			if (error != nullptr) {
+				*error = "too many state fields";
+			}
+			return false;
+		}
+		lua_pop(L, 1);
+	}
+	lua_pop(L, 1);
+	return true;
+}
+
+bool NetworkFieldMatches(const LiveNetworkField &actual, const LiveNetworkField &expected) {
+	return actual.name == expected.name && actual.type == expected.type &&
+		   actual.int_value == expected.int_value && actual.text_value == expected.text_value;
+}
+
+const LiveNetworkField *FindNetworkField(
+	const std::vector<LiveNetworkField> &state,
+	const std::string &name
+) {
+	for (const LiveNetworkField &field : state) {
+		if (field.name == name) {
+			return &field;
+		}
+	}
+	return nullptr;
+}
+
+struct LiveNetworkFilter {
+	bool has_id = false;
+	std::uint64_t id = 0;
+	bool has_type = false;
+	std::string type;
+	bool has_owner = false;
+	int owner = 0;
+	bool has_world = false;
+	int world = 0;
+	bool has_role = false;
+	std::string role;
+	std::vector<LiveNetworkField> state;
+	int limit = -1;
+};
+
+int LuaNetEntities(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	LiveNetworkFilter filter;
+	if (!lua_isnoneornil(L, 1)) {
+		luaL_checktype(L, 1, LUA_TTABLE);
+		lua_pushnil(L);
+		while (lua_next(L, 1) != 0) {
+			if (lua_type(L, -2) != LUA_TSTRING) {
+				lua_pop(L, 2);
+				return luaL_error(L, "vangers.net.entities filter keys must be strings");
+			}
+			const std::string key = lua_tostring(L, -2);
+			if (key == "id") {
+				filter.has_id = true;
+				const lua_Integer value = luaL_checkinteger(L, -1);
+				if (value < 0) {
+					lua_pop(L, 2);
+					return luaL_error(L, "entity id must be non-negative");
+				}
+				filter.id = static_cast<std::uint64_t>(value);
+			} else if (key == "type") {
+				filter.has_type = true;
+				filter.type = luaL_checkstring(L, -1);
+			} else if (key == "owner") {
+				filter.has_owner = true;
+				filter.owner = static_cast<int>(luaL_checkinteger(L, -1));
+			} else if (key == "world") {
+				filter.has_world = true;
+				filter.world = static_cast<int>(luaL_checkinteger(L, -1));
+			} else if (key == "role") {
+				filter.has_role = true;
+				filter.role = luaL_checkstring(L, -1);
+			} else if (key == "limit") {
+				filter.limit = static_cast<int>(luaL_checkinteger(L, -1));
+			} else if (key == "state") {
+				luaL_checktype(L, -1, LUA_TTABLE);
+				lua_pushnil(L);
+				while (lua_next(L, -2) != 0) {
+					if (lua_type(L, -2) != LUA_TSTRING) {
+						lua_pop(L, 2);
+						lua_pop(L, 2);
+						return luaL_error(L, "state filter keys must be strings");
+					}
+					LiveNetworkField expected;
+					expected.name = lua_tostring(L, -2);
+					std::string error;
+					if (!ReadNetworkFieldValue(L, -1, &expected, &error)) {
+						lua_pop(L, 2);
+						lua_pop(L, 2);
+						return luaL_error(L, "%s", error.c_str());
+					}
+					filter.state.push_back(std::move(expected));
+					lua_pop(L, 1);
+				}
+			} else {
+				lua_pop(L, 2);
+				return luaL_error(L, "unknown vangers.net.entities filter key: %s", key.c_str());
+			}
+			lua_pop(L, 1);
+		}
+	}
+
+	lua_newtable(L);
+	LiveNetworkSink *sink = session->NetworkSink();
+	if (sink == nullptr) {
+		return 1;
+	}
+	const std::vector<LiveNetworkEntity> entities = sink->Entities();
+	lua_Integer position = 1;
+	for (const LiveNetworkEntity &entity : entities) {
+		if (filter.limit >= 0 && position > filter.limit) {
+			break;
+		}
+		if (filter.has_id && entity.id != filter.id) {
+			continue;
+		}
+		if (filter.has_type && entity.type != filter.type) {
+			continue;
+		}
+		if (filter.has_owner && entity.owner != filter.owner) {
+			continue;
+		}
+		if (filter.has_world && entity.world != filter.world) {
+			continue;
+		}
+		if (filter.has_role) {
+			const LiveNetworkField *role = FindNetworkField(entity.state, "role");
+			if (role == nullptr || role->type != LiveNetworkFieldType::Text ||
+				role->text_value != filter.role) {
+				continue;
+			}
+		}
+		bool matches = true;
+		for (const LiveNetworkField &expected : filter.state) {
+			const LiveNetworkField *actual = FindNetworkField(entity.state, expected.name);
+			if (actual == nullptr || !NetworkFieldMatches(*actual, expected)) {
+				matches = false;
+				break;
+			}
+		}
+		if (!matches) {
+			continue;
+		}
+		PushNetworkEntityTable(L, entity);
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaNetGet(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id < 0) {
+		lua_pushnil(L);
+		return 1;
+	}
+	LiveNetworkSink *sink = session->NetworkSink();
+	if (sink == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const std::vector<LiveNetworkEntity> entities = sink->Entities();
+	for (const LiveNetworkEntity &entity : entities) {
+		if (entity.id == static_cast<std::uint64_t>(id)) {
+			PushNetworkEntityTable(L, entity);
+			return 1;
+		}
+	}
+	lua_pushnil(L);
+	return 1;
+}
+
+int LuaNetCreate(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	luaL_checktype(L, 1, LUA_TTABLE);
+	LiveNetworkCreateRequest request;
+	lua_getfield(L, 1, "type");
+	if (lua_type(L, -1) != LUA_TSTRING) {
+		lua_pop(L, 1);
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "create requires a type string");
+		return 2;
+	}
+	request.type = lua_tostring(L, -1);
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "version");
+	if (!lua_isnil(L, -1)) {
+		request.type_version = static_cast<std::uint16_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "world");
+	if (!lua_isnil(L, -1)) {
+		request.world = static_cast<int>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "x");
+	if (!lua_isnil(L, -1)) {
+		request.x = static_cast<std::int32_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "y");
+	if (!lua_isnil(L, -1)) {
+		request.y = static_cast<std::int32_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "radius");
+	if (!lua_isnil(L, -1)) {
+		request.radius = static_cast<std::int16_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	std::string error;
+	if (!ReadNetworkState(L, 1, "state", &request.state, &error)) {
+		lua_pushboolean(L, 0);
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	lua_pushboolean(L, session->QueueNetworkCreate(request, &error) ? 1 : 0);
+	if (!error.empty()) {
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	return 1;
+}
+
+int LuaNetUpdate(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	luaL_checktype(L, 1, LUA_TTABLE);
+	LiveNetworkUpdateRequest request;
+	lua_getfield(L, 1, "id");
+	if (lua_type(L, -1) != LUA_TNUMBER) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "update requires an entity id");
+		return 2;
+	}
+	const lua_Integer id = lua_tointeger(L, -1);
+	lua_pop(L, 1);
+	if (id <= 0) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "entity id must be positive");
+		return 2;
+	}
+	request.id = static_cast<std::uint64_t>(id);
+	lua_getfield(L, 1, "revision");
+	if (!lua_isnil(L, -1)) {
+		request.revision = static_cast<std::uint32_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "x");
+	const bool has_x = !lua_isnil(L, -1);
+	if (has_x) {
+		request.x = static_cast<std::int32_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	lua_getfield(L, 1, "y");
+	const bool has_y = !lua_isnil(L, -1);
+	if (has_y) {
+		request.y = static_cast<std::int32_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	if (has_x != has_y) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "update must provide both x and y");
+		return 2;
+	}
+	request.has_position = has_x && has_y;
+	lua_getfield(L, 1, "radius");
+	if (!lua_isnil(L, -1)) {
+		request.has_radius = true;
+		request.radius = static_cast<std::int16_t>(luaL_checkinteger(L, -1));
+	}
+	lua_pop(L, 1);
+	std::string error;
+	if (!ReadNetworkState(L, 1, "state", &request.state, &error)) {
+		lua_pushboolean(L, 0);
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	lua_pushboolean(L, session->QueueNetworkUpdate(request, &error) ? 1 : 0);
+	if (!error.empty()) {
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	return 1;
+}
+
+int LuaNetDelete(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	const lua_Integer id = luaL_checkinteger(L, 1);
+	if (id <= 0) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "entity id must be positive");
+		return 2;
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	std::string error;
+	lua_pushboolean(
+		L, session->QueueNetworkDelete(static_cast<std::uint64_t>(id), &error) ? 1 : 0
+	);
+	if (!error.empty()) {
+		lua_pushlstring(L, error.data(), error.size());
+		return 2;
+	}
+	return 1;
 }
 
 bool LiveScriptSession::RegisterLua(std::string *error) {
@@ -3892,6 +4503,24 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "command");
 
 	lua_setfield(L, -2, "game");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetEntities, 1);
+	lua_setfield(L, -2, "entities");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetGet, 1);
+	lua_setfield(L, -2, "get");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetCreate, 1);
+	lua_setfield(L, -2, "create");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetUpdate, 1);
+	lua_setfield(L, -2, "update");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetDelete, 1);
+	lua_setfield(L, -2, "delete");
+	lua_setfield(L, -2, "net");
 
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);

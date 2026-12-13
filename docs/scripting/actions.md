@@ -61,6 +61,22 @@ High-level actions only: `chat` (1..128 bytes), `respawn` (checkpoint 0..64),
 `command`, `event` and `batch` helpers that reuse `core/commands` and
 `core/events`; the same module can run in a server validator.
 
+The live session also exposes replicated mod entities:
+
+- `vangers.net.entities(filter)` returns an array of entity tables. Filter keys
+  are `id`, `type`, `owner`, `world`, `role`, `limit` and `state` (a table of
+  exact field values). Each entity has `id`, `type`, `version`, `owner`,
+  `world`, `x`, `y`, `radius`, `revision` and a `state` table.
+- `vangers.net.get(id)` returns one entity table or `nil`.
+- `vangers.net.create`, `vangers.net.update` and `vangers.net.delete` validate
+  their arguments and queue at most 32 intents per tick. Updates accept a
+  partial `state` and default `revision`/position to the stored record. The
+  host bridge checks the mode authority policy and applies the queue after the
+  script tick.
+- `vangers.events.on("entity_created" | "entity_updated" | "entity_removed",
+  handler)` receives `id`, `type`, `version`, `owner`, `world` and `revision`.
+  Call `vangers.net.get(event.id)` for the full record.
+
 ## `vangers.player`
 
 `pkg = vangers.require("player/input")` installs `vangers.player`.

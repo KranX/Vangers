@@ -1371,6 +1371,25 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 
 	ADD_TEST(NAME script_live_session COMMAND script_live_session_test)
 
+	ADD_EXECUTABLE(script_live_network_test
+		script_live_network_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_live_network_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_live_network_test PRIVATE
+		TEST_SCRIPTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_live_network_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_live_network COMMAND script_live_network_test)
+
 	ADD_EXECUTABLE(script_live_bootstrap_test
 		script_live_bootstrap_test.cpp
 	)

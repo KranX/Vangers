@@ -10,6 +10,7 @@
 #include "../core/tabutask_names.h"
 #include "../script/live_save.h"
 #include "../script/live_session.h"
+#include "../network_live.h"
 #include "../script/scripted_runtime.h"
 #include "../script/ui_model.h"
 #include "../units/live_intents.h"
@@ -840,6 +841,7 @@ bool StartSession() {
 	session->SetEffectSink(&game_effect_sink);
 	session->SetAudioSink(&game_audio_sink);
 	session->SetPhysicalSink(&game_physical_sink);
+	NetworkAttachLiveSession(session.get());
 	xtSetKeyEventHandler(&LiveKeyEvent);
 	vangers::uvs::ScriptedWorldSetTouchCallback(&uvsLiveScriptedWorldTouch);
 	vangers::uvs::ScriptedWorldSetDeviceEventCallback(&uvsLiveScriptedDeviceEvent);

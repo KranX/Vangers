@@ -67,6 +67,7 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 	std::uint16_t type_version = 1;
 	bool resolve_type = true;
 	int fail_on_create_call = -1;
+	bool delay_updates = false;
 	int create_calls = 0;
 	int update_calls = 0;
 	std::map<std::uint64_t, vangers::network::NetworkEntityRecord> records;
@@ -131,6 +132,9 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		const auto found = records.find(request.id.ToU64());
 		if (found == records.end()) {
 			return false;
+		}
+		if (delay_updates) {
+			return true;
 		}
 		found->second.revision = request.revision + 1;
 		found->second.x = request.x;
@@ -327,6 +331,36 @@ int main() {
 	);
 	runtime.Tick(backend, context);
 	Check(backend.update_calls == 3, "no progress retry after the chain caught up");
+
+	// A relay event clears the pending progress immediately instead of waiting
+	// for the retry interval.
+	GameModeRuntime event_runtime;
+	FakeBackend event_backend;
+	event_backend.delay_updates = true;
+	TickTimes(event_runtime, event_backend, context, 30);
+	TickTimes(event_runtime, event_backend, context, 30);
+	Check(
+		event_runtime.CheckPass(event_backend, context, 450, 450, &event),
+		"event hook pass"
+	);
+	Check(event_backend.update_calls == 1, "event hook update sent");
+	const NetworkEntityRecord *event_progress = FindRole(event_backend, "progress");
+	Check(event_progress != nullptr, "event hook progress exists");
+	if (event_progress != nullptr) {
+		NetworkEntityRecord relayed = *event_progress;
+		for (NetworkGameConfigField &field : relayed.state) {
+			if (field.name == "expected") {
+				field.int_value = 1;
+			}
+		}
+		event_runtime.OnEntityChanged(context, relayed);
+		event_backend.now_ms += 2000;
+		TickTimes(event_runtime, event_backend, context, 30);
+		Check(
+			event_backend.update_calls == 1,
+			"relay event cleared the pending progress retry"
+		);
+	}
 
 	// Partial creation: the first checkpoint reaches the relay, the second
 	// fails. The retry must reuse the first sequence, create only the missing

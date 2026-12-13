@@ -68,6 +68,13 @@ class GameModeRuntime {
 	// Lifecycle tick: retries pending progress, creates missing entities and
 	// advances the expected checkpoint from the relayed progress record.
 	void Tick(GameModeEntityBackend &backend, const GameModeRuntimeContext &context);
+	// Consumes one replicated record as it arrives from the relay. Progress
+	// records update the local pending/retry state immediately instead of
+	// waiting for the next polling tick.
+	void OnEntityChanged(
+		const GameModeRuntimeContext &context,
+		const NetworkEntityRecord &record
+	);
 	int ExpectedCheckpoint(
 		GameModeEntityBackend &backend,
 		const GameModeRuntimeContext &context

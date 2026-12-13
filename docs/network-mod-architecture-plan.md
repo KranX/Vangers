@@ -54,20 +54,28 @@ Implemented in the current change:
   and broadcasts the new host station. Checkpoint creation now skips records
   that already exist, so a promoted host completes only the missing set instead
   of duplicating the previous host's entities.
+- The live script session exposes replicated mod entities: read-only
+  `vangers.net.entities(filter)`/`get`, `entity_created`/`entity_updated`/
+  `entity_removed` events delivered before `pre_tick`, and bounded queued
+  `create`/`update`/`delete` intents. The network bridge validates state,
+  applies the same authority policy and drains the queue after the script tick.
+  Entity lifecycle events also clear pending progress retries immediately
+  instead of waiting for the polling tick.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime,
-  authority parsing/enforcement and a cross-language aggregate hash fixture;
-  the Rust relay suite remains green.
+  authority parsing/enforcement, the Lua entity API and a cross-language
+  aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: the remaining `GameModeRuntime` presentation hooks, broader rule
-kinds/transition tables, the Lua network API, multi-world stages and the
-remaining P2 items.
+Still open: the `GameModeRuntime` presentation descriptor, broader rule
+kinds/transition tables, multi-world stages and the remaining P2 items.
 
 ## Current gaps
 
-1. The networked checkpoint race is implemented in `network.cpp`, `hobj.cpp`
-   and `mechos.cpp`; mods only parameterize it.
-2. Lua has no network entity API and no entity lifecycle hooks.
+1. The networked checkpoint race driver lives in C++; mods parameterize it and
+   can now observe and mutate entities from Lua, but the driver itself has no
+   Lua rule hooks yet.
+2. Lua sees replicated entities through `vangers.net`, but movement, combat and
+   the legacy world layer still consume them in C++.
 3. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
    mod modes to one hard-coded legacy path.
 
@@ -102,12 +110,11 @@ remaining P2 items.
     rejected before it reaches a game.
   - Implemented as `[[objects.state]]` in content packs, carried by
     `VANGERS-ENTITIES/3`; an empty schema preserves the legacy generic limits.
-- [~] Add integration coverage for the P0 paths.
+- [x] Add integration coverage for the P0 paths.
   - C++ unit tests for manifest content hashing and entity type hashes.
   - Rust tests for idempotent create and type content mismatch.
-  - [x] Two-client headless acceptance for duplicate creates and authority
-    rejection; checkpoint partial-failure/retry still needs a fault-injection
-    hook.
+  - [x] Two-client headless acceptance for duplicate creates, authority
+    rejection and a rejected-create retry with the same client sequence.
 
 ## P1 - make mods own networked rules
 
@@ -118,8 +125,9 @@ remaining P2 items.
     `network.cpp` supplies the entity backend and keeps transport/replication.
   - [ ] Move rendered effects and the race-finish presentation out of
     `hobj.cpp` into a presentation descriptor.
-  - [ ] Add an explicit relay entity event hook instead of polling snapshots
-    for progress updates.
+  - [x] Add an explicit relay entity event hook instead of polling snapshots
+    for progress updates. `GameModeRuntime::OnEntityChanged` consumes applied
+    records and clears the pending progress retry immediately.
 - [~] Add declarative rule blocks.
   - [x] `kind = "checkpoint_race"` with `checkpoint_role`, `progress_role`,
     `progress_field`, `pass_radius` and `win_condition = "chain_complete"`;
@@ -136,10 +144,13 @@ remaining P2 items.
   - On host disconnect the relay promotes a remaining in-world player and
     broadcasts `HOST_CHANGED`; a reconnect keeps the host role attached to the
     player. Leaving only the world keeps the current host.
-- [ ] Expose the network entity layer to Lua.
-  - Read-only `vangers.net.entities(filter)`.
-  - `entity_created`/`entity_updated`/`entity_removed` hooks.
-  - Queued `vangers.net.create/update/delete` intents with the declared policy.
+- [x] Expose the network entity layer to Lua.
+  - Read-only `vangers.net.entities(filter)` and `vangers.net.get(id)`.
+  - `entity_created`/`entity_updated`/`entity_removed` events delivered before
+    `pre_tick`.
+  - Queued `vangers.net.create/update/delete` intents with the declared
+    authority checked again by the client bridge before they reach the wire.
+    The intent queue is bounded to 32 entries per tick.
 - [ ] Split rules from presentation.
   - Model, scale, label and effects become a presentation descriptor; rules do
     not mention `Teleport` or `GloryPlaceData`.

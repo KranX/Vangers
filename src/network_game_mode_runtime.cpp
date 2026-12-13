@@ -415,6 +415,30 @@ void GameModeRuntime::Tick(
 	}
 }
 
+void GameModeRuntime::OnEntityChanged(
+	const GameModeRuntimeContext &context,
+	const NetworkEntityRecord &record
+) {
+	if (context.mode == nullptr) {
+		return;
+	}
+	if (!IsModeEntity(record, *context.mode, context.mode->progress_role) ||
+		record.world != static_cast<std::uint16_t>(context.world) ||
+		record.owner != static_cast<std::uint8_t>(context.local_station)) {
+		return;
+	}
+	progress_request_world_ = 0;
+	progress_request_armed_ = false;
+	if (!pending_progress_) {
+		return;
+	}
+	const int expected =
+		static_cast<int>(EntityInt(record, context.mode->progress_field, -1));
+	if (expected == pending_progress_next_) {
+		pending_progress_ = false;
+	}
+}
+
 int GameModeRuntime::ExpectedCheckpoint(
 	GameModeEntityBackend &backend,
 	const GameModeRuntimeContext &context

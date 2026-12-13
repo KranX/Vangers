@@ -1,0 +1,84 @@
+#ifndef VANGERS_SCRIPT_LIVE_NETWORK_H
+#define VANGERS_SCRIPT_LIVE_NETWORK_H
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace vangers::script {
+
+// Bridge between the script layer and the replicated mod-entity channel. The
+// script layer owns Lua parsing, queuing and limits; the network layer owns
+// wire encoding, local authority checks and transport. Keeping the structs
+// plain keeps the script library independent from the network implementation.
+enum class LiveNetworkFieldType : std::uint8_t {
+	Int = 1,
+	Bool = 2,
+	Text = 3,
+};
+
+struct LiveNetworkField {
+	std::string name;
+	LiveNetworkFieldType type = LiveNetworkFieldType::Int;
+	std::int64_t int_value = 0;
+	std::string text_value;
+};
+
+struct LiveNetworkEntity {
+	std::uint64_t id = 0;
+	std::string type;
+	std::uint16_t type_version = 1;
+	std::uint8_t owner = 0;
+	std::uint16_t world = 0;
+	std::int32_t x = 0;
+	std::int32_t y = 0;
+	std::int16_t radius = 0;
+	std::uint32_t revision = 0;
+	std::vector<LiveNetworkField> state;
+};
+
+struct LiveNetworkCreateRequest {
+	std::string type;
+	// 0 means "the sealed local version".
+	std::uint16_t type_version = 0;
+	// -1 means "the current world".
+	int world = -1;
+	std::int32_t x = 0;
+	std::int32_t y = 0;
+	std::int16_t radius = 0;
+	std::vector<LiveNetworkField> state;
+};
+
+struct LiveNetworkUpdateRequest {
+	std::uint64_t id = 0;
+	// 0 means "the stored revision".
+	std::uint32_t revision = 0;
+	bool has_position = false;
+	std::int32_t x = 0;
+	std::int32_t y = 0;
+	bool has_radius = false;
+	std::int16_t radius = 0;
+	// Partial state: fields present here override the stored record.
+	std::vector<LiveNetworkField> state;
+};
+
+enum class LiveNetworkEventKind {
+	Created,
+	Updated,
+	Removed,
+};
+
+class LiveNetworkSink {
+  public:
+	virtual ~LiveNetworkSink() = default;
+
+	// Full snapshot of the locally replicated entities. The caller filters.
+	virtual std::vector<LiveNetworkEntity> Entities() = 0;
+	virtual bool SubmitCreate(const LiveNetworkCreateRequest &request, std::string *error) = 0;
+	virtual bool SubmitUpdate(const LiveNetworkUpdateRequest &request, std::string *error) = 0;
+	virtual bool SubmitDelete(std::uint64_t id, std::string *error) = 0;
+};
+
+} // namespace vangers::script
+
+#endif // VANGERS_SCRIPT_LIVE_NETWORK_H
