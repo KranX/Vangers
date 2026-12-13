@@ -1163,6 +1163,30 @@ int main() {
 			"live pack object model is defined"
 		);
 		Check(
+			beacon_record != nullptr && beacon_record->state_schema.size() == 2 &&
+				beacon_record->state_schema[0].name == "state" &&
+				beacon_record->state_schema[0].type ==
+					vangers::script::EntityStateFieldType::Int &&
+				beacon_record->state_schema[0].min_value == 0 &&
+				beacon_record->state_schema[0].max_value == 2 &&
+				beacon_record->state_schema[1].type ==
+					vangers::script::EntityStateFieldType::Text &&
+				beacon_record->state_schema[1].max_text_bytes == 32,
+			"live pack object state schema is defined"
+		);
+		Check(
+			types_session.Engine().LoadString(
+				"local beacon = vangers.types.get('object', 'behaviorpack:beacon'); "
+				"assert(#beacon.state == 2); "
+				"assert(beacon.state[1].name == 'state' and beacon.state[1].type == 'int'); "
+				"assert(beacon.state[2].max_length == 32)",
+				"types state schema query",
+				&error
+			),
+			"vangers.types exposes the object state schema",
+			error
+		);
+		Check(
 			types_session.Engine().LoadString(
 				"assert(vangers.types.get('object', 'behaviorpack:beacon').model == 'Bug')",
 				"types model query",

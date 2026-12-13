@@ -147,6 +147,18 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_energy));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_cooldown));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_ammo));
+		if (!record.state_schema.empty()) {
+			hash = HashInteger(hash, static_cast<std::uint64_t>(record.state_schema.size()));
+			for (const EntityStateFieldSchema &field : record.state_schema) {
+				hash = HashBytes(hash, field.name);
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.type));
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.min_value));
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.max_value));
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.max_text_bytes));
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.required));
+				hash = HashInteger(hash, static_cast<std::uint64_t>(field.opaque));
+			}
+		}
 	}
 	return hash;
 }
@@ -250,6 +262,79 @@ bool IsScriptedTypeCategory(TypeCategory category) {
 	}
 }
 
+const char *EntityStateFieldTypeName(EntityStateFieldType type) {
+	switch (type) {
+	case EntityStateFieldType::Int:
+		return "int";
+	case EntityStateFieldType::Bool:
+		return "bool";
+	case EntityStateFieldType::Text:
+		return "text";
+	}
+	return "int";
+}
+
+bool ParseEntityStateFieldType(std::string_view text, EntityStateFieldType *type) {
+	if (type == nullptr) {
+		return false;
+	}
+	if (text == "int") {
+		*type = EntityStateFieldType::Int;
+		return true;
+	}
+	if (text == "bool") {
+		*type = EntityStateFieldType::Bool;
+		return true;
+	}
+	if (text == "text") {
+		*type = EntityStateFieldType::Text;
+		return true;
+	}
+	return false;
+}
+
+namespace {
+
+bool ValidateStateSchema(
+	const std::vector<EntityStateFieldSchema> &schema,
+	std::string *error
+) {
+	if (schema.size() > kMaxEntityStateSchemaFields) {
+		Fail(error, "entity state schema has too many fields");
+		return false;
+	}
+	std::set<std::string> names;
+	for (const EntityStateFieldSchema &field : schema) {
+		if (field.name.empty() || field.name.size() > kMaxEntityStateFieldNameBytes ||
+			field.name.find('\0') != std::string::npos) {
+			Fail(error, "entity state field name must be 1..96 bytes");
+			return false;
+		}
+		for (char character : field.name) {
+			if (!IsNameCharacter(character)) {
+				Fail(error, "entity state field name has invalid characters");
+				return false;
+			}
+		}
+		if (!names.insert(field.name).second) {
+			Fail(error, "duplicate entity state field: " + field.name);
+			return false;
+		}
+		if (field.max_text_bytes < 1 ||
+			field.max_text_bytes > static_cast<int>(kMaxEntityStateTextBytes)) {
+			Fail(error, "entity state text limit must be 1..256 bytes");
+			return false;
+		}
+		if (field.min_value > field.max_value) {
+			Fail(error, "entity state field range is inverted: " + field.name);
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
 bool TypeRegistry::ValidateName(
 	std::string_view canonical_name,
 	TypeCategory category,
@@ -334,6 +419,15 @@ bool TypeRegistry::Register(TypeRecord record, std::string *error) {
 	if (record.source_mod == "base" && record.legacy_id < 0) {
 		Fail(error, "base types require a non-negative legacy id");
 		return false;
+	}
+	if (!record.state_schema.empty()) {
+		if (!IsScriptedTypeCategory(record.category)) {
+			Fail(error, "entity state schema is only valid for entity type categories");
+			return false;
+		}
+		if (!ValidateStateSchema(record.state_schema, error)) {
+			return false;
+		}
 	}
 	return Insert(std::move(record), error);
 }

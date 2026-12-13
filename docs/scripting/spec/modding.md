@@ -124,6 +124,31 @@ model = "Bug"              # optional game.lst model; makes the object rendered
 driver = "scripted_static"
 behavior = "example/beacon"
 
+# Optional replicated state schema. A networked entity of this type declares
+# every field it may carry; the relay validates create/update state against the
+# sealed schema without interpreting the values as gameplay.
+[[objects.state]]
+name = "index"
+type = "int"
+min = 0
+max = 63
+required = true
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+# `type` is int, bool or text. `min`/`max` are inclusive limits for int fields
+# (the full 64-bit range by default); `max_length` is 1..256 for text fields.
+# A `required` field must be present in both create and update state. An
+# `opaque` field keeps its declared wire type but its value is not range or
+# length checked by the relay. A non-empty schema rejects undeclared state
+# fields; types without a schema keep the legacy generic field limits. The
+# schema is part of the type content hash and the `VANGERS-ENTITIES/3`
+# handshake, so clients must load identical content.
+
 # An object with `model` is rendered through the legacy game.lst object path.
 # Without `model` it remains a headless behavior store entry.
 
@@ -345,9 +370,10 @@ manifest trust gate used during the migration. The multiplayer mod manifest
 hashes the actual mod directory (relative file names, sizes and bytes) in
 addition to the declared metadata, so changing `init.lua`, a content pack or a
 Lua module changes the manifest hash even when the mod name/version stays the
-same. Entity type entries also carry their `content_hash`; see
-`docs/network-mod-architecture-plan.md` for the remaining trust and state
-schema work.
+same. Entity type entries also carry their `content_hash` and declared state
+schema; the relay validates networked entity state against it. See
+`docs/network-mod-architecture-plan.md` for the remaining trust, runtime and Lua
+API work.
 
 Until the content pipeline lands, modules are still addressed by dotted name
 or the explicit `entry` path from the manifest. Dotted module names map to

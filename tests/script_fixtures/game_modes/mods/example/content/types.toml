@@ -1,7 +1,75 @@
 [[objects]]
 name = "example:snake_checkpoint"
-version = 1
+version = 2
 model = "Teleport"
+
+[[objects.state]]
+name = "mode"
+type = "text"
+max_length = 96
+required = true
+opaque = true
+
+[[objects.state]]
+name = "role"
+type = "text"
+max_length = 16
+required = true
+opaque = true
+
+[[objects.state]]
+name = "checkpoint_index"
+type = "int"
+min = 0
+max = 63
+
+[[objects.state]]
+name = "next"
+type = "int"
+min = -1
+max = 63
+
+[[objects.state]]
+name = "origin_x"
+type = "int"
+min = -1000000
+max = 1000000
+
+[[objects.state]]
+name = "origin_y"
+type = "int"
+min = -1000000
+max = 1000000
+
+[[objects.state]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[objects.state]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+
+[[objects.state]]
+name = "model"
+type = "text"
+max_length = 64
+opaque = true
+
+[[objects.state]]
+name = "expected"
+type = "int"
+min = 0
+max = 63
 
 [[game_modes]]
 name = "example:snake"

@@ -6,16 +6,46 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vangers::network {
 
-inline constexpr const char *kEntityCapability = "VANGERS-ENTITIES/2";
+inline constexpr const char *kEntityCapability = "VANGERS-ENTITIES/3";
 inline constexpr std::size_t kMaxEntityTypes = 256;
 inline constexpr std::size_t kMaxEntityFields = 64;
 inline constexpr std::size_t kMaxEntityTypeNameBytes = 96;
 inline constexpr std::size_t kMaxEntityFieldNameBytes = 96;
 inline constexpr std::size_t kMaxEntityFieldTextBytes = 256;
+inline constexpr std::size_t kMaxEntitySchemaFields = 64;
+inline constexpr std::size_t kMaxEntitySchemaTextBytes = 256;
+// The protocol frame length is a signed 16-bit value on both sides.
+inline constexpr std::size_t kMaxEntityTypeRegistryBytes = 32767;
+
+enum class NetworkEntityFieldType : std::uint8_t {
+	Int = 1,
+	Bool = 2,
+	Text = 3,
+};
+
+const char *NetworkEntityFieldTypeName(NetworkEntityFieldType type);
+bool ParseNetworkEntityFieldType(std::string_view text, NetworkEntityFieldType *type);
+
+// Declarative state field of a sealed entity type. The server validates
+// create/update state against this schema; it does not interpret the values.
+struct NetworkEntityFieldSchema {
+	std::string name;
+	NetworkEntityFieldType type = NetworkEntityFieldType::Int;
+	// Inclusive range for Int fields.
+	std::int64_t min_value = 0;
+	std::int64_t max_value = 0;
+	// Maximum UTF-8 byte length for Text fields.
+	std::uint16_t max_text_bytes = static_cast<std::uint16_t>(kMaxEntitySchemaTextBytes);
+	bool required = false;
+	// Opaque fields keep their wire type but their value is not range or
+	// length checked by the relay.
+	bool opaque = false;
+};
 
 struct NetworkEntityId {
 	std::uint32_t index = 0;
@@ -40,6 +70,9 @@ struct NetworkEntityType {
 	// sensors, engine parameters, ...). Name/version alone cannot prove that
 	// two clients loaded the same content.
 	std::uint64_t content_hash = 0;
+	// Sealed state schema. Empty means the type keeps the legacy untyped state
+	// limits; a non-empty schema makes relay validation strict.
+	std::vector<NetworkEntityFieldSchema> state_schema;
 };
 
 struct NetworkEntityTypeRegistry {
@@ -55,6 +88,15 @@ bool SameNetworkEntityTypes(
 std::uint16_t NetworkEntityTypeSymbol(
 	const NetworkEntityTypeRegistry &registry,
 	const std::string &name
+);
+
+// Validates entity state against a sealed type schema. Mirrors the relay rules
+// so the owning client can catch malformed state before creating or updating a
+// record. Types without a schema accept any generically valid state.
+bool ValidateNetworkEntityState(
+	const NetworkEntityType &type,
+	const std::vector<NetworkGameConfigField> &state,
+	std::string *error = nullptr
 );
 
 struct NetworkEntityTypeAck {

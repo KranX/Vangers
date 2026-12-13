@@ -1,6 +1,7 @@
 #include "network_entity.h"
 
 #include <iostream>
+#include <string>
 
 namespace {
 
@@ -12,6 +13,18 @@ void Check(bool condition, const char *name) {
 	}
 	++failures;
 	std::cerr << "FAIL: " << name << '\n';
+}
+
+void Check(bool condition, const char *name, const std::string &detail) {
+	if (condition) {
+		return;
+	}
+	++failures;
+	std::cerr << "FAIL: " << name;
+	if (!detail.empty()) {
+		std::cerr << " (" << detail << ')';
+	}
+	std::cerr << '\n';
 }
 
 std::vector<vangers::network::NetworkGameConfigField> State() {
@@ -27,14 +40,60 @@ std::vector<vangers::network::NetworkGameConfigField> State() {
 	return {index, label};
 }
 
+vangers::network::NetworkEntityFieldSchema IntField(
+	const char *name,
+	std::int64_t minimum,
+	std::int64_t maximum,
+	bool required = false
+) {
+	vangers::network::NetworkEntityFieldSchema field;
+	field.name = name;
+	field.type = vangers::network::NetworkEntityFieldType::Int;
+	field.min_value = minimum;
+	field.max_value = maximum;
+	field.required = required;
+	return field;
+}
+
+vangers::network::NetworkEntityFieldSchema TextField(
+	const char *name,
+	std::uint16_t max_length,
+	bool required = false,
+	bool opaque = false
+) {
+	vangers::network::NetworkEntityFieldSchema field;
+	field.name = name;
+	field.type = vangers::network::NetworkEntityFieldType::Text;
+	field.max_text_bytes = max_length;
+	field.required = required;
+	field.opaque = opaque;
+	return field;
+}
+
+std::vector<std::uint8_t> FromHex(const std::string &hex) {
+	std::vector<std::uint8_t> bytes;
+	bytes.reserve(hex.size() / 2);
+	for (std::size_t i = 0; i + 1 < hex.size(); i += 2) {
+		bytes.push_back(static_cast<std::uint8_t>(
+			std::stoul(hex.substr(i, 2), nullptr, 16)
+		));
+	}
+	return bytes;
+}
+
 } // namespace
 
 int main() {
 	using namespace vangers::network;
 
 	NetworkEntityTypeRegistry registry;
+	NetworkEntityType snake{"example:snake", 1, 0, 0x1111};
+	snake.state_schema = {
+		IntField("index", 1, 9, true),
+		TextField("label", 16),
+	};
 	registry.types = {
-		NetworkEntityType{"example:snake", 1, 0, 0x1111},
+		std::move(snake),
 		NetworkEntityType{"example:beacon", 1, 1, 0x2222},
 	};
 	SealNetworkEntityTypes(&registry);
@@ -48,6 +107,13 @@ int main() {
 	Check(SameNetworkEntityTypes(registry, parsed_registry), "types roundtrip");
 	Check(parsed_registry.types[0].content_hash == 0x2222, "type content hash");
 	Check(
+		parsed_registry.types[1].state_schema.size() == 2 &&
+			parsed_registry.types[1].state_schema[0].name == "index" &&
+			parsed_registry.types[1].state_schema[0].required &&
+			parsed_registry.types[1].state_schema[1].max_text_bytes == 16,
+		"type state schema"
+	);
+	Check(
 		ComputeNetworkEntityTypesHash(registry) ==
 			ComputeNetworkEntityTypesHash(parsed_registry),
 		"types hash"
@@ -58,6 +124,84 @@ int main() {
 	Check(
 		ComputeNetworkEntityTypesHash(registry) != ComputeNetworkEntityTypesHash(changed),
 		"type content hash changes the aggregate"
+	);
+	NetworkEntityTypeRegistry changed_schema = registry;
+	changed_schema.types[1].state_schema[0].max_value = 10;
+	Check(!SameNetworkEntityTypes(registry, changed_schema), "type schema mismatch");
+	Check(
+		ComputeNetworkEntityTypesHash(registry) !=
+			ComputeNetworkEntityTypesHash(changed_schema),
+		"type schema changes the aggregate"
+	);
+
+	NetworkEntityTypeRegistry fixture;
+	NetworkEntityType snake_type{"example:snake_checkpoint", 2, 0, 0x0123456789abcdefull};
+	snake_type.state_schema = {
+		TextField("mode", 96, true, true),
+		IntField("checkpoint_index", 0, 63),
+	};
+	NetworkEntityType beacon_type{"example:beacon", 1, 1, 0x1111222233334444ull};
+	fixture.types.push_back(std::move(snake_type));
+	fixture.types.push_back(std::move(beacon_type));
+	SealNetworkEntityTypes(&fixture);
+	// Must match the Rust `cross_language_fixture_hash_is_stable` test. The
+	// relay parses the client registry and compares this aggregate hash.
+	Check(
+		ComputeNetworkEntityTypesHash(fixture) == 0x80988d32ff4910f9ull,
+		"cross-language type registry hash"
+	);
+	// Same fixture as the Rust `cross_language_fixture_hash_is_stable` test.
+	Check(
+		SerializeNetworkEntityTypes(fixture) ==
+			FromHex(
+				"02000e006578616d706c653a626561636f6e0100014444333322221111000018006578616d706c"
+				"653a736e616b655f636865636b706f696e74020000efcdab8967452301020004006d6f646503"
+				"000000000000000000000000000000006000031000636865636b706f696e745f696e64657801"
+				"00000000000000003f00000000000000000100"
+			),
+		"cross-language type registry bytes"
+	);
+
+	std::string state_error;
+	Check(
+		ValidateNetworkEntityState(registry.types[1], State(), &state_error),
+		"declared state accepted",
+		state_error
+	);
+	std::vector<NetworkGameConfigField> missing = State();
+	missing.erase(missing.begin());
+	Check(
+		!ValidateNetworkEntityState(registry.types[1], missing, &state_error),
+		"missing required state rejected"
+	);
+	std::vector<NetworkGameConfigField> wrong_type = State();
+	wrong_type[0].text_value = "four";
+	wrong_type[0].type = 3;
+	Check(
+		!ValidateNetworkEntityState(registry.types[1], wrong_type, &state_error),
+		"wrong state type rejected"
+	);
+	std::vector<NetworkGameConfigField> out_of_range = State();
+	out_of_range[0].int_value = 10;
+	Check(
+		!ValidateNetworkEntityState(registry.types[1], out_of_range, &state_error),
+		"out-of-range state rejected"
+	);
+	std::vector<NetworkGameConfigField> unknown = State();
+	unknown.push_back(NetworkGameConfigField{"extra", 1, 1, std::string()});
+	Check(
+		!ValidateNetworkEntityState(registry.types[1], unknown, &state_error),
+		"undeclared state field rejected"
+	);
+	std::vector<NetworkGameConfigField> long_label = State();
+	long_label[1].text_value = "0123456789abcdefg";
+	Check(
+		!ValidateNetworkEntityState(registry.types[1], long_label, &state_error),
+		"state text length rejected"
+	);
+	Check(
+		ValidateNetworkEntityState(registry.types[0], unknown, &state_error),
+		"type without schema keeps untyped state"
 	);
 
 	const NetworkEntityTypeAck ack{1, 2, ComputeNetworkEntityTypesHash(registry)};

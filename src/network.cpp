@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1310,6 +1311,30 @@ static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes(
 			type.version = static_cast<std::uint16_t>(record.version);
 			type.flags = 0;
 			type.content_hash = record.content_hash;
+			type.state_schema.reserve(record.state_schema.size());
+			for (const vangers::script::EntityStateFieldSchema &schema :
+				 record.state_schema) {
+				vangers::network::NetworkEntityFieldSchema field;
+				field.name = schema.name;
+				switch (schema.type) {
+				case vangers::script::EntityStateFieldType::Int:
+					field.type = vangers::network::NetworkEntityFieldType::Int;
+					break;
+				case vangers::script::EntityStateFieldType::Bool:
+					field.type = vangers::network::NetworkEntityFieldType::Bool;
+					break;
+				case vangers::script::EntityStateFieldType::Text:
+					field.type = vangers::network::NetworkEntityFieldType::Text;
+					break;
+				}
+				field.min_value = schema.min_value;
+				field.max_value = schema.max_value;
+				field.max_text_bytes =
+					static_cast<std::uint16_t>(schema.max_text_bytes);
+				field.required = schema.required;
+				field.opaque = schema.opaque;
+				type.state_schema.push_back(std::move(field));
+			}
 			registry.types.push_back(std::move(type));
 		}
 	}
@@ -1418,6 +1443,10 @@ std::uint32_t entity_client_seq = 0;
 int mode_quant_tick = 0;
 int mode_checkpoint_request_world = -1;
 Uint64 mode_checkpoint_request_ticks = 0;
+std::vector<std::uint32_t> mode_checkpoint_client_sequences;
+std::uint32_t mode_progress_client_seq = 0;
+int mode_progress_request_world = -1;
+Uint64 mode_progress_request_ticks = 0;
 
 struct PendingProgressUpdate {
 	bool active = false;
@@ -1493,6 +1522,10 @@ void ResetNetworkGameModeRuntime() {
 	mode_quant_tick = 0;
 	mode_checkpoint_request_world = -1;
 	mode_checkpoint_request_ticks = 0;
+	mode_checkpoint_client_sequences.clear();
+	mode_progress_client_seq = 0;
+	mode_progress_request_world = -1;
+	mode_progress_request_ticks = 0;
 	pending_progress_update = PendingProgressUpdate{};
 }
 
@@ -1679,6 +1712,35 @@ int NetworkGameModeCompassTarget(
 namespace {
 
 bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request) {
+	const vangers::network::NetworkEntityTypeRegistry registry =
+		BuildLocalNetworkEntityTypes();
+	if (request.type_symbol >= registry.types.size()) {
+		network_log_printf(
+			"ENTITY_CREATE", "result=unknown_type symbol=%d", static_cast<int>(request.type_symbol)
+		);
+		return false;
+	}
+	const vangers::network::NetworkEntityType &type = registry.types[request.type_symbol];
+	if (type.version != request.type_version) {
+		network_log_printf(
+			"ENTITY_CREATE",
+			"result=type_version type=%s expected=%d actual=%d",
+			type.name.c_str(),
+			static_cast<int>(type.version),
+			static_cast<int>(request.type_version)
+		);
+		return false;
+	}
+	std::string state_error;
+	if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+		network_log_printf(
+			"ENTITY_CREATE",
+			"result=state_invalid type=%s error=%s",
+			type.name.c_str(),
+			state_error.c_str()
+		);
+		return false;
+	}
 	const std::vector<std::uint8_t> payload =
 		vangers::network::SerializeNetworkEntityCreate(request);
 	if (payload.empty()) {
@@ -1720,6 +1782,25 @@ bool SendProgressUpdate(
 			field.int_value = next_checkpoint;
 		}
 	}
+	const vangers::network::NetworkEntityTypeRegistry registry =
+		BuildLocalNetworkEntityTypes();
+	if (record.type_symbol >= registry.types.size()) {
+		return false;
+	}
+	const vangers::network::NetworkEntityType &type = registry.types[record.type_symbol];
+	if (type.version != record.type_version) {
+		return false;
+	}
+	std::string state_error;
+	if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+		network_log_printf(
+			"ENTITY_UPDATE",
+			"result=state_invalid type=%s error=%s",
+			type.name.c_str(),
+			state_error.c_str()
+		);
+		return false;
+	}
 	return SendEntityUpdate(request);
 }
 
@@ -1760,25 +1841,38 @@ void NetworkGameModeQuant() {
 		vangers::network::network_entity_store.Snapshot(
 			static_cast<std::uint16_t>(CurrentWorld)
 		);
-	bool has_checkpoints = false;
 	bool has_progress = false;
+	std::set<int> found_checkpoints;
 	for (const vangers::network::NetworkEntityRecord &record : snapshot) {
 		if (!IsModeEntity(record, *mode, "checkpoint") &&
 			!IsModeEntity(record, *mode, "progress")) {
 			continue;
 		}
 		if (IsModeEntity(record, *mode, "checkpoint")) {
-			has_checkpoints = true;
+			found_checkpoints.insert(
+				static_cast<int>(EntityInt(record, "checkpoint_index", -1))
+			);
 		}
 		if (IsModeEntity(record, *mode, "progress") &&
 			record.owner == static_cast<std::uint8_t>(GlobalStationID)) {
 			has_progress = true;
 		}
 	}
+	bool has_checkpoints = true;
+	for (const vangers::script::GameModeCheckpoint &checkpoint : mode->checkpoints) {
+		if (found_checkpoints.find(checkpoint.index) == found_checkpoints.end()) {
+			has_checkpoints = false;
+			break;
+		}
+	}
 
 	if (has_checkpoints) {
 		mode_checkpoint_request_world = -1;
 		mode_checkpoint_request_ticks = 0;
+	}
+	if (has_progress) {
+		mode_progress_request_world = -1;
+		mode_progress_request_ticks = 0;
 	}
 
 	if (network_game_is_host && !has_checkpoints) {
@@ -1800,9 +1894,22 @@ void NetworkGameModeQuant() {
 			return;
 		}
 		const std::uint16_t version = registry.types[symbol].version;
-		for (const vangers::script::GameModeCheckpoint &checkpoint : mode->checkpoints) {
+		// Keep one stable create sequence per checkpoint. A partial failure
+		// then retries idempotently instead of duplicating the checkpoints
+		// that already reached the relay.
+		if (mode_checkpoint_client_sequences.size() != mode->checkpoints.size()) {
+			mode_checkpoint_client_sequences.assign(mode->checkpoints.size(), 0);
+		}
+		mode_checkpoint_request_world = CurrentWorld;
+		mode_checkpoint_request_ticks = now;
+		for (std::size_t i = 0; i < mode->checkpoints.size(); ++i) {
+			const vangers::script::GameModeCheckpoint &checkpoint =
+				mode->checkpoints[i];
+			if (mode_checkpoint_client_sequences[i] == 0) {
+				mode_checkpoint_client_sequences[i] = ++entity_client_seq;
+			}
 			vangers::network::NetworkEntityCreateRequest request;
-			request.client_seq = ++entity_client_seq;
+			request.client_seq = mode_checkpoint_client_sequences[i];
 			request.type_symbol = symbol;
 			request.type_version = version;
 			request.world = static_cast<std::uint16_t>(CurrentWorld);
@@ -1837,8 +1944,6 @@ void NetworkGameModeQuant() {
 			}
 		}
 		mode_checkpoint_world = CurrentWorld;
-		mode_checkpoint_request_world = CurrentWorld;
-		mode_checkpoint_request_ticks = now;
 		network_log_printf(
 			"GAME_MODE",
 			"result=checkpoints_created mode=%s count=%d origin=%d,%d",
@@ -1851,6 +1956,12 @@ void NetworkGameModeQuant() {
 	}
 
 	if (!has_progress) {
+		const Uint64 now = SDL_GetTicks();
+		if (mode_progress_request_world == CurrentWorld &&
+			mode_progress_request_ticks != 0 &&
+			now - mode_progress_request_ticks < 1000) {
+			return;
+		}
 		const vangers::network::NetworkEntityTypeRegistry registry =
 			BuildLocalNetworkEntityTypes();
 		const std::uint16_t symbol = vangers::network::NetworkEntityTypeSymbol(
@@ -1859,8 +1970,11 @@ void NetworkGameModeQuant() {
 		if (symbol == 0xffff) {
 			return;
 		}
+		if (mode_progress_client_seq == 0) {
+			mode_progress_client_seq = ++entity_client_seq;
+		}
 		vangers::network::NetworkEntityCreateRequest request;
-		request.client_seq = ++entity_client_seq;
+		request.client_seq = mode_progress_client_seq;
 		request.type_symbol = symbol;
 		request.type_version = registry.types[symbol].version;
 		request.world = static_cast<std::uint16_t>(CurrentWorld);
@@ -1870,6 +1984,8 @@ void NetworkGameModeQuant() {
 		AddEntityText(&request.state, "mode", mode->name);
 		AddEntityText(&request.state, "role", "progress");
 		AddEntityInt(&request.state, "expected", 0);
+		mode_progress_request_world = CurrentWorld;
+		mode_progress_request_ticks = now;
 		if (SendEntityCreate(request)) {
 			network_log_printf(
 				"GAME_MODE", "result=progress_created mode=%s", mode->name.c_str()

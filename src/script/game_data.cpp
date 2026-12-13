@@ -12,6 +12,8 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -442,6 +444,26 @@ void PushTypeRecord(lua_State *L, const TypeRecord &record) {
 	lua_setfield(L, -2, "sim_hash");
 	lua_pushinteger(L, static_cast<lua_Integer>(record.content_hash));
 	lua_setfield(L, -2, "content_hash");
+	if (!record.state_schema.empty()) {
+		lua_newtable(L);
+		for (std::size_t i = 0; i < record.state_schema.size(); ++i) {
+			const EntityStateFieldSchema &field = record.state_schema[i];
+			lua_newtable(L);
+			SetStringField(L, "name", field.name);
+			SetStringField(L, "type", EntityStateFieldTypeName(field.type));
+			lua_pushinteger(L, static_cast<lua_Integer>(field.min_value));
+			lua_setfield(L, -2, "min");
+			lua_pushinteger(L, static_cast<lua_Integer>(field.max_value));
+			lua_setfield(L, -2, "max");
+			SetIntField(L, "max_length", field.max_text_bytes);
+			lua_pushboolean(L, field.required ? 1 : 0);
+			lua_setfield(L, -2, "required");
+			lua_pushboolean(L, field.opaque ? 1 : 0);
+			lua_setfield(L, -2, "opaque");
+			lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
+		}
+		lua_setfield(L, -2, "state");
+	}
 }
 
 GameData *DataFromUpvalue(lua_State *L) {
@@ -1210,6 +1232,116 @@ bool ReadPackInteger(
 	return true;
 }
 
+// Parses the optional declarative state schema of one entity type. The schema
+// is content: it lets the relay validate entity state without understanding the
+// mode. `TypeRegistry::Register` repeats the semantic checks for Lua-defined
+// types.
+bool ParseEntityStateSchema(
+	const toml::table &fields,
+	TypeCategory category,
+	std::vector<EntityStateFieldSchema> *schema,
+	std::string *error
+) {
+	const auto state_entry = fields.find("state");
+	if (state_entry == fields.end()) {
+		return true;
+	}
+	if (!IsScriptedTypeCategory(category)) {
+		*error = "state schema is only valid for entity type categories";
+		return false;
+	}
+	if (!state_entry->second.is_array()) {
+		*error = "state must be an array of tables";
+		return false;
+	}
+	const toml::array &entries = state_entry->second.as_array();
+	if (entries.size() > kMaxEntityStateSchemaFields) {
+		*error = "state has too many fields";
+		return false;
+	}
+	std::set<std::string> names;
+	for (const toml::value &entry : entries) {
+		if (!entry.is_table()) {
+			*error = "state entries must be tables";
+			return false;
+		}
+		const toml::table &table = entry.as_table();
+		EntityStateFieldSchema field;
+		const auto name_entry = table.find("name");
+		if (name_entry == table.end() || !name_entry->second.is_string() ||
+			name_entry->second.as_string().empty() ||
+			name_entry->second.as_string().size() > kMaxEntityStateFieldNameBytes ||
+			name_entry->second.as_string().find('\0') != std::string::npos) {
+			*error = "state field name must be a 1..96 byte string";
+			return false;
+		}
+		field.name = name_entry->second.as_string();
+		if (!names.insert(field.name).second) {
+			*error = "duplicate state field: " + field.name;
+			return false;
+		}
+		const auto type_entry = table.find("type");
+		if (type_entry != table.end()) {
+			if (!type_entry->second.is_string() ||
+				!ParseEntityStateFieldType(type_entry->second.as_string(), &field.type)) {
+				*error = "state field type must be \"int\", \"bool\" or \"text\"";
+				return false;
+			}
+		}
+		field.min_value = std::numeric_limits<std::int64_t>::min();
+		field.max_value = std::numeric_limits<std::int64_t>::max();
+		const auto min_entry = table.find("min");
+		if (min_entry != table.end()) {
+			if (!min_entry->second.is_integer()) {
+				*error = "state field min must be an integer";
+				return false;
+			}
+			field.min_value = min_entry->second.as_integer();
+		}
+		const auto max_entry = table.find("max");
+		if (max_entry != table.end()) {
+			if (!max_entry->second.is_integer()) {
+				*error = "state field max must be an integer";
+				return false;
+			}
+			field.max_value = max_entry->second.as_integer();
+		}
+		if (field.min_value > field.max_value) {
+			*error = "state field min is greater than max";
+			return false;
+		}
+		const auto max_length_entry = table.find("max_length");
+		if (max_length_entry != table.end()) {
+			if (!max_length_entry->second.is_integer() ||
+				max_length_entry->second.as_integer() < 1 ||
+				max_length_entry->second.as_integer() >
+					static_cast<std::int64_t>(kMaxEntityStateTextBytes)) {
+				*error = "state field max_length must be an integer 1..256";
+				return false;
+			}
+			field.max_text_bytes = static_cast<int>(max_length_entry->second.as_integer());
+		}
+		const auto required_entry = table.find("required");
+		if (required_entry != table.end()) {
+			if (!required_entry->second.is_boolean()) {
+				*error = "state field required must be a boolean";
+				return false;
+			}
+			field.required = required_entry->second.as_boolean();
+		}
+		const auto opaque_entry = table.find("opaque");
+		if (opaque_entry != table.end()) {
+			if (!opaque_entry->second.is_boolean()) {
+				*error = "state field opaque must be a boolean";
+				return false;
+			}
+			field.opaque = opaque_entry->second.as_boolean();
+		}
+		schema->push_back(std::move(field));
+	}
+	return true;
+}
+
 // Parses one [[game_modes]] entry. The schema is content, so the parser only
 // enforces structural limits and a safe namespace; gameplay semantics stay in
 // the mode's Lua/client logic.
@@ -1862,6 +1994,17 @@ bool GameData::LoadContentPacks(
 						add_warning(
 							"type pack " + pack_path.generic_string() +
 							": mods cannot claim legacy_id"
+						);
+						return false;
+					}
+					std::string schema_error;
+					if (!ParseEntityStateSchema(
+							fields, category, &record.state_schema, &schema_error
+						)) {
+						add_warning(
+							"type pack " + pack_path.generic_string() + ": " +
+							std::string(TypeCategorySlug(category)) + " " + record.name + ": " +
+							schema_error
 						);
 						return false;
 					}

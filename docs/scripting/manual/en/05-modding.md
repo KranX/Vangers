@@ -146,6 +146,42 @@ contains `:` but no `/`, the loader expands it to
 A rendered object needs `model`. Without `model` it remains a headless behavior
 store entry. A behavior module is required to spawn either kind.
 
+#### Network state schema
+
+An object type may declare the state schema replicated through
+`VANGERS-ENTITIES/3`:
+
+```toml
+[[objects.state]]
+name = "index"
+type = "int"
+min = 0
+max = 63
+required = true
+
+[[objects.state]]
+name = "label"
+type = "text"
+max_length = 32
+opaque = true
+```
+
+| Field | Type | Required | Range/meaning |
+| --- | --- | --- | --- |
+| `name` | string | yes | field name, 1..96 bytes |
+| `type` | string | no | `int`, `bool` or `text`; default `int` |
+| `min` | integer | no | inclusive lower bound for `int` |
+| `max` | integer | no | inclusive upper bound for `int` |
+| `max_length` | integer | no | `1..256` for `text`, default 256 |
+| `required` | boolean | no | field must be present in create and update |
+| `opaque` | boolean | no | wire type is checked, value is not restricted |
+
+The relay validates create/update state against the schema before storing or
+relaying it: a missing required field, wrong type, out-of-range value, too long
+text or undeclared field is rejected. An empty schema keeps the previous generic
+limits. The schema is part of the type `content_hash`, so clients must load
+identical content.
+
 ### 4.2 `[[effects]]`
 
 | Field | Type | Required | Range/meaning |

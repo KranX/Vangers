@@ -20,33 +20,31 @@ Implemented in the current change:
 - The mod manifest hashes the actual mod directory: sorted relative paths,
   sizes and bytes, plus the declared metadata.
 - `VANGERS-ENTITIES/2` carries `content_hash` for every scripted entity type;
-  the C++ and Rust aggregate hashes and comparisons include it.
+  the C++ and Rust aggregate hashes and comparisons include it (`/3` also
+  carries the declared state schema).
 - `EntityStore` deduplicates `(owner, client_seq)` creates while the entity is
-  alive, and the client no longer reissues checkpoint creation every 30 ticks.
+  alive; the client keeps stable per-checkpoint create sequences, verifies that
+  every declared checkpoint exists and throttles partial retries to 5 seconds.
 - Checkpoint progress updates are retried until the relayed `expected` value
   catches up.
-- Unit coverage covers type content hashes, idempotent creates and the live
-  network mod manifest; the Rust relay suite remains green.
+- `VANGERS-ENTITIES/3` carries a declared state schema per scripted type
+  (`int`/`bool`/`text`, inclusive ranges, text length, required and opaque
+  flags). The relay validates create/update state before storing it and
+  rejects missing required, wrong-type, out-of-range and undeclared fields.
+  Types without a schema keep the legacy generic limits.
+- Unit coverage covers type content hashes, schema parsing/validation,
+  idempotent creates, the live network mod manifest and a cross-language
+  aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: entity state schema, `GameModeRuntime`, declarative rules, authority
-policy, Lua network API, multi-world stages and the remaining P2 items.
+Still open: `GameModeRuntime`, declarative rules, authority policy, Lua network
+API, multi-world stages and the remaining P2 items.
 
 ## Current gaps
 
 1. The networked checkpoint race is implemented in `network.cpp`, `hobj.cpp`
    and `mechos.cpp`; mods only parameterize it.
-2. The mod manifest hashes declared metadata, not the actual files. Two clients
-   can claim the same mod set with different Lua or TOML content.
-3. The entity type handshake carries name/version/flags but not the type content
-   hash, so a changed model or behaviour with the same version is not detected.
-4. Entity state is a bag of named fields; there is no declared state schema and
-   the server cannot validate field meaning.
-5. Entity creation is not idempotent: `client_seq` is on the wire but ignored,
-   so retries can duplicate checkpoints or progress entities.
-6. Checkpoint progress updates are fire-and-forget; a rejected revision can
-   stall the race.
-7. Lua has no network entity API and no entity lifecycle hooks.
-8. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
+2. Lua has no network entity API and no entity lifecycle hooks.
+3. The legacy `base = "passembloss"` flow and `GloryPlaceData` compass couple
    mod modes to one hard-coded legacy path.
 
 ## P0 - correctness and trust
@@ -59,7 +57,8 @@ policy, Lua network API, multi-world stages and the remaining P2 items.
     manifest content hash.
 - [x] Carry the entity type content hash in the type handshake.
   - Add `content_hash` to `NetworkEntityType` and the Rust `EntityType`.
-  - Bump `VANGERS-ENTITIES` to `/2`; include the hash in aggregate hashes.
+  - Extend `VANGERS-ENTITIES` (`/2`, then `/3` with the state schema) and
+    include the hash in aggregate hashes.
   - Acceptance: changing a type model/behaviour with the same version rejects
     the join with a type registry mismatch.
 - [x] Make entity creation idempotent.
@@ -72,11 +71,13 @@ policy, Lua network API, multi-world stages and the remaining P2 items.
     not advanced, then clear it when the relay record catches up.
   - Acceptance: a rejected or delayed update does not permanently stall the
     chain.
-- [ ] Declare an entity state schema.
+- [x] Declare an entity state schema.
   - Type records declare field names, types, ranges and required/opaque flags.
   - The server validates entity state against the sealed type schema.
   - Acceptance: a missing required field, wrong type or out-of-range value is
     rejected before it reaches a game.
+  - Implemented as `[[objects.state]]` in content packs, carried by
+    `VANGERS-ENTITIES/3`; an empty schema preserves the legacy generic limits.
 - [ ] Add integration coverage for the P0 paths.
   - C++ unit tests for manifest content hashing and entity type hashes.
   - Rust tests for idempotent create and type content mismatch.

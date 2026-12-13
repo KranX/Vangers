@@ -86,6 +86,44 @@ int main() {
 	Check(snake->fields.size() == 5, "snake field count");
 	Check(snake->schema_hash != 0, "snake schema hash");
 
+	const TypeRecord *checkpoint_type =
+		data.Types().Find(TypeCategory::Object, "example:snake_checkpoint");
+	Check(checkpoint_type != nullptr, "snake checkpoint type exists");
+	Check(
+		checkpoint_type != nullptr && checkpoint_type->version == 2,
+		"snake checkpoint type version"
+	);
+	Check(
+		checkpoint_type != nullptr && checkpoint_type->state_schema.size() == 11,
+		"snake checkpoint state schema size"
+	);
+	if (checkpoint_type != nullptr) {
+		const auto mode_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) { return field.name == "mode"; }
+		);
+		const auto index_field = std::find_if(
+			checkpoint_type->state_schema.begin(),
+			checkpoint_type->state_schema.end(),
+			[](const EntityStateFieldSchema &field) {
+				return field.name == "checkpoint_index";
+			}
+		);
+		Check(
+			mode_field != checkpoint_type->state_schema.end() &&
+				mode_field->type == EntityStateFieldType::Text && mode_field->required &&
+				mode_field->opaque,
+			"snake mode field schema"
+		);
+		Check(
+			index_field != checkpoint_type->state_schema.end() &&
+				index_field->type == EntityStateFieldType::Int &&
+				index_field->min_value == 0 && index_field->max_value == 63,
+			"snake checkpoint index schema"
+		);
+	}
+
 	const std::vector<int> chain = CheckpointChain(*snake);
 	const std::vector<int> expected = {0, 1, 2, 3, 4, 5, 6, 7, 8};
 	Check(chain == expected, "snake checkpoint order");

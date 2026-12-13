@@ -1,6 +1,7 @@
 #ifndef VANGERS_SCRIPT_TYPE_REGISTRY_H
 #define VANGERS_SCRIPT_TYPE_REGISTRY_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -39,6 +40,37 @@ bool ParseTypeCategory(std::string_view text, TypeCategory *category);
 // Categories whose records may carry a Lua behavior module and participate in
 // behavior-host registration.
 bool IsScriptedTypeCategory(TypeCategory category);
+
+// Declarative schema of the replicated state carried by entities of a scripted
+// type. The server validates state against this sealed schema and relays it;
+// it never interprets the field values as gameplay.
+enum class EntityStateFieldType {
+	Int = 1,
+	Bool = 2,
+	Text = 3,
+};
+
+inline constexpr std::size_t kMaxEntityStateSchemaFields = 64;
+inline constexpr std::size_t kMaxEntityStateFieldNameBytes = 96;
+inline constexpr std::size_t kMaxEntityStateTextBytes = 256;
+
+const char *EntityStateFieldTypeName(EntityStateFieldType type);
+bool ParseEntityStateFieldType(std::string_view text, EntityStateFieldType *type);
+
+struct EntityStateFieldSchema {
+	std::string name;
+	EntityStateFieldType type = EntityStateFieldType::Int;
+	// Inclusive range for Int fields. Ignored for Bool/Text.
+	std::int64_t min_value = 0;
+	std::int64_t max_value = 0;
+	// Maximum UTF-8 byte length for Text fields.
+	int max_text_bytes = 256;
+	// Required fields must be present in create and update state.
+	bool required = false;
+	// Opaque fields keep their declared wire type but their value is not
+	// range/length checked by the relay: only the owning client interprets it.
+	bool opaque = false;
+};
 
 struct TypeRecord {
 	TypeCategory category = TypeCategory::Object;
@@ -86,6 +118,10 @@ struct TypeRecord {
 	int device_energy = 0;
 	int device_cooldown = 0;
 	int device_ammo = 0;
+	// Declarative schema for the replicated entity state of this type. Empty
+	// keeps the legacy untyped behavior: the relay only enforces generic field
+	// limits. A non-empty schema makes state validation strict.
+	std::vector<EntityStateFieldSchema> state_schema;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };

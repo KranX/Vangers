@@ -1,6 +1,7 @@
 #include "network_entity.h"
 
 #include <algorithm>
+#include <set>
 #include <string_view>
 
 namespace vangers::network {
@@ -46,6 +47,77 @@ void HashString(std::uint64_t *hash, const std::string &value) {
 	);
 }
 
+std::uint8_t SchemaFlags(const NetworkEntityFieldSchema &field) {
+	return static_cast<std::uint8_t>(
+		(field.required ? 0x01 : 0x00) | (field.opaque ? 0x02 : 0x00)
+	);
+}
+
+void HashSchema(
+	std::uint64_t *hash,
+	const std::vector<NetworkEntityFieldSchema> &schema
+) {
+	HashU16(hash, static_cast<std::uint16_t>(schema.size()));
+	for (const NetworkEntityFieldSchema &field : schema) {
+		HashString(hash, field.name);
+		HashU8(hash, static_cast<std::uint8_t>(field.type));
+		HashU64(hash, static_cast<std::uint64_t>(field.min_value));
+		HashU64(hash, static_cast<std::uint64_t>(field.max_value));
+		HashU16(hash, field.max_text_bytes);
+		HashU8(hash, SchemaFlags(field));
+	}
+}
+
+bool ValidSchemaField(const NetworkEntityFieldSchema &field) {
+	if (field.name.empty() || field.name.size() > kMaxEntityFieldNameBytes ||
+		field.name.find('\0') != std::string::npos) {
+		return false;
+	}
+	if (field.type != NetworkEntityFieldType::Int &&
+		field.type != NetworkEntityFieldType::Bool &&
+		field.type != NetworkEntityFieldType::Text) {
+		return false;
+	}
+	if (field.max_text_bytes < 1 ||
+		field.max_text_bytes > static_cast<std::uint16_t>(kMaxEntitySchemaTextBytes)) {
+		return false;
+	}
+	return field.min_value <= field.max_value;
+}
+
+bool ValidSchema(const std::vector<NetworkEntityFieldSchema> &schema) {
+	if (schema.size() > kMaxEntitySchemaFields) {
+		return false;
+	}
+	std::set<std::string> names;
+	for (const NetworkEntityFieldSchema &field : schema) {
+		if (!ValidSchemaField(field) || !names.insert(field.name).second) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool SameSchema(
+	const std::vector<NetworkEntityFieldSchema> &a,
+	const std::vector<NetworkEntityFieldSchema> &b
+) {
+	if (a.size() != b.size()) {
+		return false;
+	}
+	for (std::size_t i = 0; i < a.size(); ++i) {
+		const NetworkEntityFieldSchema &left = a[i];
+		const NetworkEntityFieldSchema &right = b[i];
+		if (left.name != right.name || left.type != right.type ||
+			left.min_value != right.min_value || left.max_value != right.max_value ||
+			left.max_text_bytes != right.max_text_bytes ||
+			left.required != right.required || left.opaque != right.opaque) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void AppendU8(std::vector<std::uint8_t> *out, std::uint8_t value) {
 	out->push_back(value);
 }
@@ -82,6 +154,21 @@ void AppendFields(
 		AppendU8(out, field.type);
 		AppendU64(out, static_cast<std::uint64_t>(field.int_value));
 		AppendString(out, field.text_value);
+	}
+}
+
+void AppendSchema(
+	std::vector<std::uint8_t> *out,
+	const std::vector<NetworkEntityFieldSchema> &schema
+) {
+	AppendU16(out, static_cast<std::uint16_t>(schema.size()));
+	for (const NetworkEntityFieldSchema &field : schema) {
+		AppendString(out, field.name);
+		AppendU8(out, static_cast<std::uint8_t>(field.type));
+		AppendU64(out, static_cast<std::uint64_t>(field.min_value));
+		AppendU64(out, static_cast<std::uint64_t>(field.max_value));
+		AppendU16(out, field.max_text_bytes);
+		AppendU8(out, SchemaFlags(field));
 	}
 }
 
@@ -164,6 +251,36 @@ struct Cursor {
 		}
 		return true;
 	}
+
+	bool ReadSchema(std::vector<NetworkEntityFieldSchema> *schema) {
+		std::uint16_t count = 0;
+		if (!ReadU16(&count) || count > kMaxEntitySchemaFields) {
+			return false;
+		}
+		schema->reserve(count);
+		for (std::uint16_t i = 0; i < count; ++i) {
+			NetworkEntityFieldSchema field;
+			std::uint8_t type = 0;
+			std::uint64_t min_value = 0;
+			std::uint64_t max_value = 0;
+			std::uint8_t flags = 0;
+			if (!ReadString(kMaxEntityFieldNameBytes, &field.name) || !ReadU8(&type) ||
+				!ReadU64(&min_value) || !ReadU64(&max_value) ||
+				!ReadU16(&field.max_text_bytes) || !ReadU8(&flags)) {
+				return false;
+			}
+			field.type = static_cast<NetworkEntityFieldType>(type);
+			field.min_value = static_cast<std::int64_t>(min_value);
+			field.max_value = static_cast<std::int64_t>(max_value);
+			field.required = (flags & 0x01) != 0;
+			field.opaque = (flags & 0x02) != 0;
+			if (!ValidSchemaField(field)) {
+				return false;
+			}
+			schema->push_back(std::move(field));
+		}
+		return true;
+	}
 };
 
 } // namespace
@@ -189,6 +306,7 @@ std::uint64_t ComputeNetworkEntityTypesHash(const NetworkEntityTypeRegistry &reg
 		HashU16(&hash, type.version);
 		HashU8(&hash, type.flags);
 		HashU64(&hash, type.content_hash);
+		HashSchema(&hash, type.state_schema);
 	}
 	return hash;
 }
@@ -204,7 +322,8 @@ bool SameNetworkEntityTypes(
 		if (a.types[i].name != b.types[i].name ||
 			a.types[i].version != b.types[i].version ||
 			a.types[i].flags != b.types[i].flags ||
-			a.types[i].content_hash != b.types[i].content_hash) {
+			a.types[i].content_hash != b.types[i].content_hash ||
+			!SameSchema(a.types[i].state_schema, b.types[i].state_schema)) {
 			return false;
 		}
 	}
@@ -243,6 +362,104 @@ std::uint16_t NetworkEntityTypeSymbol(
 	return 0xffff;
 }
 
+const char *NetworkEntityFieldTypeName(NetworkEntityFieldType type) {
+	switch (type) {
+	case NetworkEntityFieldType::Int:
+		return "int";
+	case NetworkEntityFieldType::Bool:
+		return "bool";
+	case NetworkEntityFieldType::Text:
+		return "text";
+	}
+	return "int";
+}
+
+bool ParseNetworkEntityFieldType(std::string_view text, NetworkEntityFieldType *type) {
+	if (type == nullptr) {
+		return false;
+	}
+	if (text == "int") {
+		*type = NetworkEntityFieldType::Int;
+		return true;
+	}
+	if (text == "bool") {
+		*type = NetworkEntityFieldType::Bool;
+		return true;
+	}
+	if (text == "text") {
+		*type = NetworkEntityFieldType::Text;
+		return true;
+	}
+	return false;
+}
+
+bool ValidateNetworkEntityState(
+	const NetworkEntityType &type,
+	const std::vector<NetworkGameConfigField> &state,
+	std::string *error
+) {
+	auto fail = [error](std::string message) {
+		if (error != nullptr) {
+			*error = std::move(message);
+		}
+		return false;
+	};
+	if (state.size() > kMaxEntityFields) {
+		return fail("entity state has too many fields");
+	}
+	std::set<std::string> names;
+	for (const NetworkGameConfigField &field : state) {
+		if (field.name.empty() || field.name.size() > kMaxEntityFieldNameBytes ||
+			field.name.find('\0') != std::string::npos) {
+			return fail("entity state field name must be 1..96 bytes");
+		}
+		if (!names.insert(field.name).second) {
+			return fail("duplicate entity state field: " + field.name);
+		}
+		if (field.type < 1 || field.type > 3) {
+			return fail("unknown entity state field type: " + std::to_string(field.type));
+		}
+	}
+	if (type.state_schema.empty()) {
+		return true;
+	}
+	for (const NetworkGameConfigField &field : state) {
+		const NetworkEntityFieldSchema *schema = nullptr;
+		for (const NetworkEntityFieldSchema &candidate : type.state_schema) {
+			if (candidate.name == field.name) {
+				schema = &candidate;
+				break;
+			}
+		}
+		if (schema == nullptr) {
+			return fail("entity state field is not declared by type " + type.name + ": " + field.name);
+		}
+		if (static_cast<NetworkEntityFieldType>(field.type) != schema->type) {
+			return fail(
+				"entity state field type mismatch: " + field.name + " must be " +
+				NetworkEntityFieldTypeName(schema->type)
+			);
+		}
+		if (schema->opaque) {
+			continue;
+		}
+		if (schema->type == NetworkEntityFieldType::Int &&
+			(field.int_value < schema->min_value || field.int_value > schema->max_value)) {
+			return fail("entity state field is out of range: " + field.name);
+		}
+		if (schema->type == NetworkEntityFieldType::Text &&
+			field.text_value.size() > schema->max_text_bytes) {
+			return fail("entity state field text is too long: " + field.name);
+		}
+	}
+	for (const NetworkEntityFieldSchema &schema : type.state_schema) {
+		if (schema.required && names.find(schema.name) == names.end()) {
+			return fail("required entity state field is missing: " + schema.name);
+		}
+	}
+	return true;
+}
+
 std::vector<std::uint8_t> SerializeNetworkEntityTypes(
 	const NetworkEntityTypeRegistry &registry
 ) {
@@ -254,13 +471,18 @@ std::vector<std::uint8_t> SerializeNetworkEntityTypes(
 	std::vector<std::uint8_t> out;
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.types.size()));
 	for (const NetworkEntityType &type : sorted.types) {
-		if (type.name.size() > kMaxEntityTypeNameBytes) {
+		if (type.name.size() > kMaxEntityTypeNameBytes ||
+			!ValidSchema(type.state_schema)) {
 			return {};
 		}
 		AppendString(&out, type.name);
 		AppendU16(&out, type.version);
 		AppendU8(&out, type.flags);
 		AppendU64(&out, type.content_hash);
+		AppendSchema(&out, type.state_schema);
+	}
+	if (out.size() > kMaxEntityTypeRegistryBytes) {
+		return {};
 	}
 	return out;
 }
@@ -291,9 +513,15 @@ bool ParseNetworkEntityTypes(
 		NetworkEntityType type;
 		if (!cursor.ReadString(kMaxEntityTypeNameBytes, &type.name) ||
 			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&type.flags) ||
-			!cursor.ReadU64(&type.content_hash)) {
+			!cursor.ReadU64(&type.content_hash) || !cursor.ReadSchema(&type.state_schema)) {
 			if (error != nullptr) {
 				*error = "entity type entry is truncated";
+			}
+			return false;
+		}
+		if (!ValidSchema(type.state_schema)) {
+			if (error != nullptr) {
+				*error = "entity type state schema is invalid";
 			}
 			return false;
 		}
