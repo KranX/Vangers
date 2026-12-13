@@ -206,8 +206,49 @@ function handlers.on_tick(ctx)
 		ensure_host_entities(ctx, false)
 	end
 
+	local zone = find_first({ type = ZONE_TYPE, limit = 1 })
+	if zone and ctx.host and zone.world ~= ctx.world then
+		vangers.net.delete(zone.id)
+		zone = nil
+	end
 	local zone_x, zone_y = zone_position(ctx)
-	vangers.mode.set_compass(zone_x, zone_y, ctx.world)
+	local zone_world = ctx.world
+	local zone_radius = config_int("zone_radius", 200)
+	if zone then
+		zone_x = zone.x
+		zone_y = zone.y
+		zone_world = zone.world
+		if (zone.radius or 0) > 0 then
+			zone_radius = zone.radius
+		end
+		if ctx.host then
+			local want_x, want_y = zone_position(ctx)
+			local want_radius = config_int("zone_radius", 200)
+			if zone.x ~= want_x or zone.y ~= want_y or zone.radius ~= want_radius then
+				vangers.net.update({
+					id = zone.id,
+					x = want_x,
+					y = want_y,
+					radius = want_radius,
+				})
+				zone_x, zone_y = want_x, want_y
+				zone_radius = want_radius
+			end
+			local zones = vangers.net.entities({ type = ZONE_TYPE })
+			for index = 2, #zones do
+				vangers.net.delete(zones[index].id)
+			end
+		end
+	end
+	vangers.mode.set_compass(zone_x, zone_y, zone_world)
+
+	local inside = false
+	local player = vangers.game.player()
+	if player and zone_world == ctx.world then
+		local dx = player.x - zone_x
+		local dy = player.y - zone_y
+		inside = dx * dx + dy * dy <= zone_radius * zone_radius
+	end
 
 	local result = find_first({ type = RESULT_TYPE, limit = 1 })
 	if result and state_of(result, "finished") == 1 then
@@ -225,17 +266,8 @@ function handlers.on_tick(ctx)
 			score_attempts = score_attempts + 1
 			create_score(ctx)
 		end
-		show_status(0, config_int("target_ms", 30000), false, now)
+		show_status(0, config_int("target_ms", 30000), inside, now)
 		return
-	end
-
-	local inside = false
-	local player = vangers.game.player()
-	if player and player.world == ctx.world_name then
-		local dx = player.x - zone_x
-		local dy = player.y - zone_y
-		local radius = config_int("zone_radius", 200)
-		inside = dx * dx + dy * dy <= radius * radius
 	end
 
 	local hold = state_of(score, "hold_ms") or 0

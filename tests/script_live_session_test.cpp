@@ -2041,8 +2041,9 @@ vangers.mode.register("test:scripted", {
 	Check(result_finished, "hot zone replicates the result");
 	Check(
 		!scripted_sink.messages.empty() &&
-			scripted_sink.messages.back().find("Hot zone:") == 0,
-		"hot zone shows its HUD status"
+			scripted_sink.messages.back().find("Hot zone:") == 0 &&
+			scripted_sink.messages.back().find("reach") == std::string::npos,
+		"hot zone shows inside HUD status"
 	);
 	scripted_session.Shutdown();
 
