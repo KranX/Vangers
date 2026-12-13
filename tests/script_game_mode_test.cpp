@@ -202,6 +202,18 @@ int main() {
 				score_rule->remove == GameModeAuthority::Self,
 			"hot zone score authority"
 		);
+		const auto result_rule = std::find_if(
+			hot_zone->authority_rules.begin(),
+			hot_zone->authority_rules.end(),
+			[](const GameModeAuthorityRule &rule) { return rule.role == "result"; }
+		);
+		Check(
+			result_rule != hot_zone->authority_rules.end() &&
+				result_rule->create == GameModeAuthority::Host &&
+				result_rule->update == GameModeAuthority::Shared &&
+				result_rule->remove == GameModeAuthority::Host,
+			"hot zone result authority"
+		);
 	}
 
 	const TypeRecord *timer_type_record =

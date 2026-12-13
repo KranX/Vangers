@@ -1978,7 +1978,7 @@ vangers.mode.register("test:scripted", {
 	LiveNetworkField hot_zone_x;
 	hot_zone_x.name = "zone_x";
 	hot_zone_x.type = LiveNetworkFieldType::Int;
-	hot_zone_x.int_value = 0;
+	hot_zone_x.int_value = 1500;
 	hot_zone_context.fields.push_back(hot_zone_x);
 	LiveNetworkField hot_zone_y;
 	hot_zone_y.name = "zone_y";
@@ -2000,7 +2000,7 @@ vangers.mode.register("test:scripted", {
 	hot_zone_player.id = 1;
 	hot_zone_player.kind = "player";
 	hot_zone_player.world = "TestWorld";
-	hot_zone_player.x = 0;
+	hot_zone_player.x = 1500;
 	hot_zone_player.y = 15384;
 	hot_zone_player.has_unit = true;
 	std::vector<core::ActorState> hot_zone_actors;
@@ -2067,7 +2067,7 @@ vangers.mode.register("test:scripted", {
 	Check(remote_winner, "hot zone host picks the remote score winner");
 	Check(
 		!scripted_sink.compass_calls.empty() &&
-			scripted_sink.compass_calls.back().x == 0 &&
+			scripted_sink.compass_calls.back().x == 1500 &&
 			scripted_sink.compass_calls.back().y == 15384 &&
 			scripted_sink.compass_calls.back().world == 0,
 		"hot zone compass follows the zone"

@@ -18,11 +18,13 @@ The mode scores while the local player stays inside the 500-unit zone, keeps a
 local accumulator so a slow relay echo cannot reset the timer, mirrors it to the
 replicated score at most twice per second, keeps the compass on the visible zone
 entity and shows `Hot zone: elapsed / target s` through `vangers.mode.message`.
-The host scans every player's replicated score and finishes as soon as any score
-reaches `target_ms`; the result stores the winning station ID, and clients show
-`you won` or `station N won` for 2.5 seconds before the finish transition.
-Leaving the zone does not erase the accumulated hold time. `zone_y = -1` places
-the zone
+Every client scans the replicated scores and finalizes the shared result as soon
+as any score reaches `target_ms`; the result stores the winning station ID, and
+clients show `you won` or `station N won` for 2.5 seconds before the finish
+transition. Shared result updates let a surviving client finish the match when
+the host process has stopped ticking. The zone defaults to `(1500, map_size_y -
+1000)`, away from the map edge. Leaving the zone does not erase the accumulated
+hold time. `zone_y = -1` places the zone
 `zone_margin` (1000) units above the world's lower border; an explicit
 `zone_y` overrides it. A new host resumes from the replicated
 zone/score/result records instead of replaying history.

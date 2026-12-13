@@ -45,7 +45,7 @@ local function state_of(entity, name)
 end
 
 local function zone_position(ctx)
-	local x = config_int("zone_x", 0)
+	local x = config_int("zone_x", 1500)
 	local y = config_int("zone_y", -1)
 	if y < 0 then
 		-- Keep the zone inside the world, 1000 units above the lower edge.
@@ -314,45 +314,45 @@ function handlers.on_tick(ctx)
 
 	show_status(local_hold, target, inside, now)
 
-	if ctx.host then
-		local best_station = nil
-		local best_hold = -1
-		local scores = vangers.net.entities({ type = SCORE_TYPE })
-		for _, entry in ipairs(scores) do
-			local entry_target = state_of(entry, "target_ms") or target
-			local entry_hold = state_of(entry, "hold_ms") or 0
-			if entry_hold >= entry_target and entry_hold > best_hold then
-				best_hold = entry_hold
-				best_station = state_of(entry, "station") or 0
+	local best_station = nil
+	local best_hold = -1
+	local scores = vangers.net.entities({ type = SCORE_TYPE })
+	for _, entry in ipairs(scores) do
+		local entry_target = state_of(entry, "target_ms") or target
+		local entry_hold = state_of(entry, "hold_ms") or 0
+		if entry_hold >= entry_target and entry_hold > best_hold then
+			best_hold = entry_hold
+			best_station = state_of(entry, "station") or 0
+		end
+	end
+	if local_hold >= target and local_hold > best_hold then
+		best_hold = local_hold
+		best_station = ctx.station
+	end
+	if best_station ~= nil then
+		if result then
+			-- Shared result: any client can finalize it if the host stops
+			-- ticking. The winning station is derived from replicated scores.
+			vangers.net.update({
+				id = result.id,
+				state = { finished = 1, winner = best_station },
+			})
+		else
+			if not finish_seen then
+				finish_seen = true
+				finish_at = now + 2500
+				if best_station == ctx.station then
+					vangers.mode.message(
+						"Hot zone: you won! (station " .. tostring(ctx.station) .. ")"
+					)
+				else
+					vangers.mode.message(
+						"Hot zone: station " .. tostring(best_station) .. " won"
+					)
+				end
 			end
-		end
-		if local_hold >= target and local_hold > best_hold then
-			best_hold = local_hold
-			best_station = ctx.station
-		end
-		if best_station ~= nil then
-			if result then
-				vangers.net.update({
-					id = result.id,
-					state = { finished = 1, winner = best_station },
-				})
-			else
-				if not finish_seen then
-					finish_seen = true
-					finish_at = now + 2500
-					if best_station == ctx.station then
-						vangers.mode.message(
-							"Hot zone: you won! (station " .. tostring(ctx.station) .. ")"
-						)
-					else
-						vangers.mode.message(
-							"Hot zone: station " .. tostring(best_station) .. " won"
-						)
-					end
-				end
-				if finish_at ~= nil and now >= finish_at then
-					vangers.mode.finish("score_target")
-				end
+			if finish_at ~= nil and now >= finish_at then
+				vangers.mode.finish("score_target")
 			end
 		end
 	end

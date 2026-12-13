@@ -1025,7 +1025,7 @@ void regSet(int x0, int y0, int x1, int y1, int dry, int surf) {
 	uchar *uw = waterBuf[0], *w = waterBuf[1], *dw = waterBuf[2];
 	memset(dw, 0, sx);
 	pa0 = lt[YCYCL(y0 - 1)];
-	if (pa0) {
+	if (pa0 && lt[y0] != nullptr) {
 		pf = (pf0 = pa0 + H_SIZE) + x0l;
 		pfd = (pfd0 = lt[y0] + H_SIZE) + x0l;
 		for (i = 0, x = x0l; i < sx; i++, x = XCYCL(x + 1), pf++, pfd++) {

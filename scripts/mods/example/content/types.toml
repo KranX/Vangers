@@ -654,7 +654,7 @@ delete = "self"
 [[game_modes.authority_rules]]
 role = "result"
 create = "host"
-update = "host"
+update = "shared"
 delete = "host"
 
 [[game_modes.fields]]
@@ -665,7 +665,7 @@ default = 30000
 [[game_modes.fields]]
 name = "zone_x"
 type = "int"
-default = 0
+default = 1500
 
 [[game_modes.fields]]
 name = "zone_y"
