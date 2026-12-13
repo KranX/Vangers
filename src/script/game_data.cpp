@@ -1391,6 +1391,11 @@ bool ParseGameModeDefinition(
 	};
 	if (!read_optional_string("base", &mode->base) ||
 		!read_optional_string("title", &mode->title) ||
+		!read_optional_string("kind", &mode->kind) ||
+		!read_optional_string("checkpoint_role", &mode->checkpoint_role) ||
+		!read_optional_string("progress_role", &mode->progress_role) ||
+		!read_optional_string("progress_field", &mode->progress_field) ||
+		!read_optional_string("win_condition", &mode->win_condition) ||
 		!read_optional_string("checkpoint_model", &mode->checkpoint_model) ||
 		!read_optional_string("checkpoint_type", &mode->checkpoint_type)) {
 		return false;
@@ -1404,6 +1409,12 @@ bool ParseGameModeDefinition(
 		mode->label_prefix = prefix_entry->second.as_string();
 	}
 	std::int64_t integer = 0;
+	if (fields.find("pass_radius") != fields.end()) {
+		if (!ReadPackInteger(fields, "pass_radius", 1, 512, &integer, error)) {
+			return false;
+		}
+		mode->pass_radius = static_cast<int>(integer);
+	}
 	if (fields.find("checkpoint_scale_percent") != fields.end()) {
 		if (!ReadPackInteger(fields, "checkpoint_scale_percent", 10, 1000, &integer, error)) {
 			return false;

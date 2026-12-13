@@ -46,6 +46,19 @@ struct GameModeDefinition {
 	std::uint16_t version = 1;
 	// Optional legacy flow this mode reuses, for example "passembloss".
 	std::string base;
+	// Declarative driver kind. The C++ runtime currently ships
+	// "checkpoint_race"; content may omit it for that default.
+	std::string kind = "checkpoint_race";
+	// Role values stored in the replicated entity state.
+	std::string checkpoint_role = "checkpoint";
+	std::string progress_role = "progress";
+	// Progress state field that stores the expected checkpoint index.
+	std::string progress_field = "expected";
+	// Declarative win condition. The shipped driver supports "chain_complete":
+	// the race ends when progress_field becomes -1.
+	std::string win_condition = "chain_complete";
+	// Distance in world units at which a checkpoint counts as passed.
+	int pass_radius = 48;
 	std::string checkpoint_model;
 	// Sealed entity type used for checkpoint entities, e.g.
 	// "example:snake_checkpoint".

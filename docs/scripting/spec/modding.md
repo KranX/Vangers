@@ -295,7 +295,50 @@ work = "example:scan" # pack work: example:tabutask_work/scan
 cash = 50
 items = ["TEST_GUN"]
 counts = [1]
+
+[[game_modes]]
+name = "example:checkpoint_race"
+title = "Checkpoint Race"
+version = 1
+base = "passembloss"       # optional legacy UI/flow adapter
+kind = "checkpoint_race"   # declarative driver kind
+checkpoint_role = "checkpoint"
+progress_role = "progress"
+progress_field = "expected"
+win_condition = "chain_complete"
+pass_radius = 48
+checkpoint_type = "example:checkpoint"
+checkpoint_model = "Teleport"
+checkpoint_scale_percent = 250
+spawn_radius = 400
+spawn_ring_slots = 8
+
+[[game_modes.fields]]
+name = "checkpoints_number"
+type = "int"
+default = 9
+
+[[game_modes.checkpoints]]
+index = 0
+x = 0
+y = 0
+next = 1
+
+[[game_modes.checkpoints]]
+index = 1
+x = 300
+y = 0
+next = -1
 ```
+
+`[[game_modes]]` declares a networked checkpoint race. `kind` selects the C++
+driver (only `checkpoint_race` is shipped), `checkpoint_role` and
+`progress_role` become the replicated entity `role` values, `progress_field`
+is the state field that stores the expected checkpoint and must be declared in
+the checkpoint type's state schema, and `pass_radius` is the world-space pass
+distance. `win_condition = "chain_complete"` finishes when the last checkpoint
+writes `-1`. All rule fields participate in `mode_schema_hash`, so clients with
+different rules cannot join the same game.
 
 Data-only item definitions are appended to the live `uvsItemTable` after the
 base `.prm` load, so base indices never move. Data-only main/raffa mechs are

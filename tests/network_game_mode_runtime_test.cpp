@@ -332,5 +332,42 @@ int main() {
 		"retry keeps the original checkpoint sequence"
 	);
 
+	// Declarative rules are consumed by the driver: a custom progress field
+	// and a wider pass radius change creation and pass detection.
+	vangers::script::GameModeDefinition declarative = SnakeMode();
+	declarative.progress_field = "stage";
+	declarative.pass_radius = 60;
+	const vangers::network::GameModeRuntimeContext declarative_context =
+		Context(declarative);
+	GameModeRuntime declarative_runtime;
+	FakeBackend declarative_backend;
+	TickTimes(declarative_runtime, declarative_backend, declarative_context, 60);
+	const NetworkEntityRecord *declarative_progress =
+		FindRole(declarative_backend, "progress");
+	Check(
+		declarative_progress != nullptr &&
+			Field(declarative_progress->state, "stage") != nullptr &&
+			Field(declarative_progress->state, "expected") == nullptr,
+		"custom progress field is replicated"
+	);
+	Check(
+		declarative_runtime.ExpectedCheckpoint(
+			declarative_backend, declarative_context
+		) == 0,
+		"custom progress field drives the expected checkpoint"
+	);
+	Check(
+		declarative_runtime.CheckPass(
+			declarative_backend, declarative_context, 500, 450, &event
+		),
+		"custom pass radius reaches a farther checkpoint"
+	);
+	Check(
+		declarative_runtime.ExpectedCheckpoint(
+			declarative_backend, declarative_context
+		) == 1,
+		"custom field advanced after the pass"
+	);
+
 	return failures == 0 ? 0 : 1;
 }

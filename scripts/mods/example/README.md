@@ -3,9 +3,11 @@
 Content-only example used by the modded multiplayer acceptance path.
 
 - `content/types.toml` declares the `example:snake` game mode and its
-  `example:snake_checkpoint` object type. The type declares a replicated state
-  schema (`mode`, `role`, checkpoint index/next/origin/z/scale, label, model,
-  expected); the relay validates create/update state against it.
+  `example:snake_checkpoint` object type. The mode declares
+  `kind = "checkpoint_race"` rules (roles, progress field, pass radius and
+  chain-complete win). The type declares a replicated state schema (`mode`,
+  `role`, checkpoint index/next/origin/z/scale, label, model, expected); the
+  relay validates create/update state against it.
 - Checkpoints are numbered `1..9` and laid out as a zig-zag:
 
   ```text

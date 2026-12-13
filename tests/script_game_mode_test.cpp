@@ -77,6 +77,12 @@ int main() {
 	Check(snake->title == "Snake", "snake title");
 	Check(snake->version == 1, "snake version");
 	Check(snake->base == "passembloss", "snake base flow");
+	Check(snake->kind == "checkpoint_race", "snake rule kind");
+	Check(snake->checkpoint_role == "checkpoint", "snake checkpoint role");
+	Check(snake->progress_role == "progress", "snake progress role");
+	Check(snake->progress_field == "expected", "snake progress field");
+	Check(snake->win_condition == "chain_complete", "snake win condition");
+	Check(snake->pass_radius == 48, "snake pass radius");
 	Check(snake->checkpoint_model == "Teleport", "snake checkpoint model");
 	Check(snake->checkpoint_type == "example:snake_checkpoint", "snake checkpoint type");
 	Check(snake->label_prefix.empty(), "snake label prefix");
@@ -162,6 +168,31 @@ int main() {
 	missing.checkpoints.pop_back();
 	error.clear();
 	Check(!ValidateGameMode(missing, &error), "incomplete chain rejected");
+
+	GameModeDefinition bad_kind = *snake;
+	bad_kind.kind = "deathmatch";
+	error.clear();
+	Check(!ValidateGameMode(bad_kind, &error), "unknown rule kind rejected");
+	GameModeDefinition bad_win = *snake;
+	bad_win.win_condition = "timer";
+	error.clear();
+	Check(!ValidateGameMode(bad_win, &error), "unknown win condition rejected");
+	GameModeDefinition bad_role = *snake;
+	bad_role.progress_role = "bad role";
+	error.clear();
+	Check(!ValidateGameMode(bad_role, &error), "unsafe progress role rejected");
+	GameModeDefinition bad_radius = *snake;
+	bad_radius.pass_radius = 0;
+	error.clear();
+	Check(!ValidateGameMode(bad_radius, &error), "pass radius rejected");
+
+	GameModeDefinition wider_pass = *snake;
+	wider_pass.pass_radius = 64;
+	wider_pass.schema_hash = ComputeGameModeSchemaHash(wider_pass);
+	Check(
+		wider_pass.schema_hash != snake->schema_hash,
+		"rule changes are part of the schema hash"
+	);
 
 	GameModeRegistry registry;
 	Check(registry.Add(*snake, &error), "registry add", error);

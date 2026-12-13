@@ -239,6 +239,32 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
+	if (mode.kind != "checkpoint_race") {
+		if (error != nullptr) {
+			*error = "unsupported game mode kind: " + mode.kind;
+		}
+		return false;
+	}
+	if (!IsSafeIdentifier(mode.checkpoint_role) ||
+		!IsSafeIdentifier(mode.progress_role) ||
+		!IsSafeIdentifier(mode.progress_field)) {
+		if (error != nullptr) {
+			*error = "game mode entity roles and progress field must be safe identifiers";
+		}
+		return false;
+	}
+	if (mode.win_condition != "chain_complete") {
+		if (error != nullptr) {
+			*error = "unsupported game mode win condition: " + mode.win_condition;
+		}
+		return false;
+	}
+	if (mode.pass_radius < 1 || mode.pass_radius > 512) {
+		if (error != nullptr) {
+			*error = "game mode pass radius is out of range";
+		}
+		return false;
+	}
 	if (!mode.checkpoint_model.empty() && !IsSafeModel(mode.checkpoint_model)) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint model must be a safe model name";
@@ -334,6 +360,12 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	HashString(&hash, mode.title);
 	HashU16(&hash, mode.version);
 	HashString(&hash, mode.base);
+	HashString(&hash, mode.kind);
+	HashString(&hash, mode.checkpoint_role);
+	HashString(&hash, mode.progress_role);
+	HashString(&hash, mode.progress_field);
+	HashString(&hash, mode.win_condition);
+	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.pass_radius)));
 	HashString(&hash, mode.checkpoint_model);
 	HashString(&hash, mode.checkpoint_type);
 	HashString(&hash, mode.label_prefix);

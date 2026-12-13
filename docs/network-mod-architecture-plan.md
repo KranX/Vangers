@@ -37,13 +37,18 @@ Implemented in the current change:
   progress expectation, compass target, spawn ring and pass detection. The
   network layer only supplies the entity backend; rendered effects and the
   finish presentation remain in the legacy world layer.
+- `[[game_modes]]` now declares the driver rules: `kind =
+  "checkpoint_race"`, checkpoint/progress roles, the progress state field,
+  `win_condition = "chain_complete"` and `pass_radius`. The parser validates
+  them, the schema hash covers them and the runtime consumes them instead of
+  hard-coded role/field names and a fixed pass radius.
 - Unit coverage covers type content hashes, schema parsing/validation,
   idempotent creates, the live network mod manifest, the mode runtime and a
   cross-language aggregate hash fixture; the Rust relay suite remains green.
 
-Still open: the remaining `GameModeRuntime` presentation hooks, declarative
-rules, authority policy, Lua network API, multi-world stages and the remaining
-P2 items.
+Still open: the remaining `GameModeRuntime` presentation hooks, broader rule
+kinds/transition tables, authority policy, Lua network API, multi-world stages
+and the remaining P2 items.
 
 ## Current gaps
 
@@ -100,10 +105,12 @@ P2 items.
     `hobj.cpp` into a presentation descriptor.
   - [ ] Add an explicit relay entity event hook instead of polling snapshots
     for progress updates.
-- [ ] Add declarative rule blocks.
-  - `kind = "checkpoint_race"` with progress field, transition table, pass
-    radius, win condition and presentation.
-  - C++ ships the driver for this kind; future kinds get their own driver.
+- [~] Add declarative rule blocks.
+  - [x] `kind = "checkpoint_race"` with `checkpoint_role`, `progress_role`,
+    `progress_field`, `pass_radius` and `win_condition = "chain_complete"`;
+    parsed, validated, hashed and consumed by the runtime.
+  - [ ] Add a transition-table and presentation descriptor beyond the
+    per-checkpoint `next` chain and the existing model/scale/label fields.
 - [ ] Declare authority per mode.
   - `authority = "host" | "self" | "shared"` and per-role create/update policy.
   - The server enforces the declared policy without simulating the mode.

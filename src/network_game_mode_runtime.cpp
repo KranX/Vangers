@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <set>
+#include <string_view>
 
 namespace vangers::network {
 namespace {
@@ -13,11 +14,10 @@ constexpr std::uint64_t kCheckpointRetryMs = 5000;
 constexpr std::uint64_t kProgressCreateRetryMs = 1000;
 constexpr std::uint64_t kProgressUpdateRetryMs = 1500;
 constexpr std::uint32_t kQuantInterval = 30;
-constexpr int kPassRadius = 48;
 
 const NetworkGameConfigField *EntityField(
 	const NetworkEntityRecord &record,
-	const char *name
+	std::string_view name
 ) {
 	for (const NetworkGameConfigField &field : record.state) {
 		if (field.name == name) {
@@ -27,14 +27,14 @@ const NetworkGameConfigField *EntityField(
 	return nullptr;
 }
 
-std::string EntityText(const NetworkEntityRecord &record, const char *name) {
+std::string EntityText(const NetworkEntityRecord &record, std::string_view name) {
 	const NetworkGameConfigField *field = EntityField(record, name);
 	return field != nullptr && field->type == 3 ? field->text_value : std::string();
 }
 
 std::int64_t EntityInt(
 	const NetworkEntityRecord &record,
-	const char *name,
+	std::string_view name,
 	std::int64_t fallback
 ) {
 	const NetworkGameConfigField *field = EntityField(record, name);
@@ -43,11 +43,11 @@ std::int64_t EntityInt(
 
 void AddEntityInt(
 	std::vector<NetworkGameConfigField> *state,
-	const char *name,
+	std::string_view name,
 	std::int64_t value
 ) {
 	NetworkGameConfigField field;
-	field.name = name;
+	field.name = std::string(name);
 	field.type = 1;
 	field.int_value = value;
 	state->push_back(std::move(field));
@@ -55,11 +55,11 @@ void AddEntityInt(
 
 void AddEntityText(
 	std::vector<NetworkGameConfigField> *state,
-	const char *name,
+	std::string_view name,
 	const std::string &value
 ) {
 	NetworkGameConfigField field;
-	field.name = name;
+	field.name = std::string(name);
 	field.type = 3;
 	field.text_value = value;
 	state->push_back(std::move(field));
@@ -68,7 +68,7 @@ void AddEntityText(
 bool IsModeEntity(
 	const NetworkEntityRecord &record,
 	const vangers::script::GameModeDefinition &mode,
-	const char *role
+	const std::string &role
 ) {
 	return EntityText(record, "mode") == mode.name && EntityText(record, "role") == role;
 }
@@ -139,6 +139,7 @@ int CyclicDelta(int value, int reference, int size) {
 bool SendProgressUpdate(
 	GameModeEntityBackend &backend,
 	const NetworkEntityRecord &record,
+	const std::string &progress_field,
 	int next_checkpoint
 ) {
 	NetworkEntityUpdateRequest request;
@@ -149,7 +150,7 @@ bool SendProgressUpdate(
 	request.radius = record.radius;
 	request.state = record.state;
 	for (NetworkGameConfigField &field : request.state) {
-		if (field.name == "expected") {
+		if (field.name == progress_field) {
 			field.int_value = next_checkpoint;
 		}
 	}
@@ -223,7 +224,12 @@ void GameModeRuntime::Tick(
 			const NetworkEntityRecord *record =
 				backend.FindEntity(pending_progress_id_.ToU64());
 			if (record != nullptr &&
-				SendProgressUpdate(backend, *record, pending_progress_next_)) {
+				SendProgressUpdate(
+					backend,
+					*record,
+					mode->progress_field,
+					pending_progress_next_
+				)) {
 				pending_progress_sent_ticks_ = now;
 			}
 		}
@@ -238,16 +244,16 @@ void GameModeRuntime::Tick(
 	bool has_progress = false;
 	std::set<int> found_checkpoints;
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "checkpoint") &&
-			!IsModeEntity(record, *mode, "progress")) {
+		if (!IsModeEntity(record, *mode, mode->checkpoint_role) &&
+			!IsModeEntity(record, *mode, mode->progress_role)) {
 			continue;
 		}
-		if (IsModeEntity(record, *mode, "checkpoint")) {
+		if (IsModeEntity(record, *mode, mode->checkpoint_role)) {
 			found_checkpoints.insert(
 				static_cast<int>(EntityInt(record, "checkpoint_index", -1))
 			);
 		}
-		if (IsModeEntity(record, *mode, "progress") &&
+		if (IsModeEntity(record, *mode, mode->progress_role) &&
 			record.owner == static_cast<std::uint8_t>(context.local_station)) {
 			has_progress = true;
 		}
@@ -311,7 +317,7 @@ void GameModeRuntime::Tick(
 			request.y = origin_y_ + checkpoint.y;
 			request.radius = 16;
 			AddEntityText(&request.state, "mode", mode->name);
-			AddEntityText(&request.state, "role", "checkpoint");
+			AddEntityText(&request.state, "role", mode->checkpoint_role);
 			AddEntityInt(&request.state, "checkpoint_index", checkpoint.index);
 			AddEntityInt(&request.state, "next", checkpoint.next);
 			AddEntityInt(&request.state, "origin_x", origin_x_);
@@ -372,8 +378,8 @@ void GameModeRuntime::Tick(
 		request.y = context.local_y;
 		request.radius = 1;
 		AddEntityText(&request.state, "mode", mode->name);
-		AddEntityText(&request.state, "role", "progress");
-		AddEntityInt(&request.state, "expected", 0);
+		AddEntityText(&request.state, "role", mode->progress_role);
+		AddEntityInt(&request.state, mode->progress_field, 0);
 		progress_request_world_ = static_cast<std::uint32_t>(context.world);
 		progress_request_armed_ = true;
 		progress_request_ticks_ = now;
@@ -395,9 +401,9 @@ int GameModeRuntime::ExpectedCheckpoint(
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, *context.mode, "progress") &&
+		if (IsModeEntity(record, *context.mode, context.mode->progress_role) &&
 			record.owner == static_cast<std::uint8_t>(context.local_station)) {
-			return static_cast<int>(EntityInt(record, "expected", 0));
+			return static_cast<int>(EntityInt(record, context.mode->progress_field, 0));
 		}
 	}
 	return 0;
@@ -438,7 +444,7 @@ int GameModeRuntime::CompassTarget(
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "checkpoint")) {
+		if (!IsModeEntity(record, *mode, mode->checkpoint_role)) {
 			continue;
 		}
 		origin_x = static_cast<int>(EntityInt(record, "origin_x", origin_x));
@@ -458,7 +464,7 @@ int GameModeRuntime::CompassTarget(
 		int target_y = origin_y + checkpoint.y;
 		int target_z = 32;
 		for (const NetworkEntityRecord &record : snapshot) {
-			if (!IsModeEntity(record, *mode, "checkpoint") ||
+			if (!IsModeEntity(record, *mode, mode->checkpoint_role) ||
 				static_cast<int>(EntityInt(record, "checkpoint_index", -1)) != expected) {
 				continue;
 			}
@@ -499,7 +505,7 @@ bool GameModeRuntime::SpawnPoint(
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, *context.mode, "checkpoint")) {
+		if (IsModeEntity(record, *context.mode, context.mode->checkpoint_role)) {
 			origin_x = static_cast<int>(EntityInt(record, "origin_x", origin_x));
 			origin_y = static_cast<int>(EntityInt(record, "origin_y", origin_y));
 			break;
@@ -544,11 +550,11 @@ bool GameModeRuntime::PassCheckpoint(
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *mode, "progress") ||
+		if (!IsModeEntity(record, *mode, mode->progress_role) ||
 			record.owner != static_cast<std::uint8_t>(context.local_station)) {
 			continue;
 		}
-		if (SendProgressUpdate(backend, record, definition->next)) {
+		if (SendProgressUpdate(backend, record, mode->progress_field, definition->next)) {
 			pending_progress_ = true;
 			pending_progress_id_ = record.id;
 			pending_progress_next_ = definition->next;
@@ -590,7 +596,7 @@ bool GameModeRuntime::CheckPass(
 	const std::vector<NetworkEntityRecord> snapshot =
 		backend.Snapshot(static_cast<std::uint16_t>(context.world));
 	for (const NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, *context.mode, "checkpoint")) {
+		if (!IsModeEntity(record, *context.mode, context.mode->checkpoint_role)) {
 			continue;
 		}
 		if (static_cast<int>(EntityInt(record, "checkpoint_index", -1)) != expected) {
@@ -598,7 +604,7 @@ bool GameModeRuntime::CheckPass(
 		}
 		const int dx = CyclicDelta(x, record.x, context.map_size_x);
 		const int dy = CyclicDelta(y, record.y, context.map_size_y);
-		if (dx * dx + dy * dy <= kPassRadius * kPassRadius &&
+		if (dx * dx + dy * dy <= context.mode->pass_radius * context.mode->pass_radius &&
 			PassCheckpoint(backend, context, expected)) {
 			last_pass_expected_ = expected;
 			last_pass_ticks_ = now;
