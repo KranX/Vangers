@@ -2015,14 +2015,56 @@ vangers.mode.register("test:scripted", {
 	);
 	Check(network_sink.creates.size() == 3, "hot zone creates zone, result and score");
 
+	auto text_field = [](const char *name, const char *value) {
+		vangers::script::LiveNetworkField field;
+		field.name = name;
+		field.type = vangers::script::LiveNetworkFieldType::Text;
+		field.text_value = value;
+		return field;
+	};
+	auto int_field = [](const char *name, std::int64_t value) {
+		vangers::script::LiveNetworkField field;
+		field.name = name;
+		field.type = vangers::script::LiveNetworkFieldType::Int;
+		field.int_value = value;
+		return field;
+	};
+
+	vangers::script::LiveNetworkEntity remote_score;
+	remote_score.id = 900;
+	remote_score.type = "example:hot_zone_score";
+	remote_score.type_version = 1;
+	remote_score.owner = 9;
+	remote_score.world = 0;
+	remote_score.state.push_back(text_field("mode", "example:hot_zone"));
+	remote_score.state.push_back(text_field("role", "score"));
+	remote_score.state.push_back(text_field("visibility", "global"));
+	remote_score.state.push_back(int_field("station", 9));
+	remote_score.state.push_back(int_field("hold_ms", 250));
+	remote_score.state.push_back(int_field("target_ms", 250));
+	network_sink.entities.push_back(remote_score);
+
 	hot_zone_context.now_ms = 2000;
 	scripted_session.SetGameModeContext(hot_zone_context);
 	Check(scripted_session.Tick(2, &error), "hot zone scoring tick", error);
-	Check(
-		scripted_sink.finishes.size() == 1 &&
-			scripted_sink.finishes[0] == "score_target",
-		"hot zone finishes at target"
-	);
+	Check(scripted_sink.finishes.empty(), "hot zone does not finish before the result is seen");
+	bool remote_winner = false;
+	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
+		bool finished = false;
+		std::int64_t winner = 0;
+		for (const vangers::script::LiveNetworkField &field : update.state) {
+			if (field.name == "finished" && field.int_value == 1) {
+				finished = true;
+			}
+			if (field.name == "winner") {
+				winner = field.int_value;
+			}
+		}
+		if (finished && winner == 9) {
+			remote_winner = true;
+		}
+	}
+	Check(remote_winner, "hot zone host picks the remote score winner");
 	Check(
 		!scripted_sink.compass_calls.empty() &&
 			scripted_sink.compass_calls.back().x == 0 &&
@@ -2044,6 +2086,25 @@ vangers.mode.register("test:scripted", {
 			scripted_sink.messages.back().find("Hot zone:") == 0 &&
 			scripted_sink.messages.back().find("reach") == std::string::npos,
 		"hot zone shows inside HUD status"
+	);
+
+	hot_zone_context.now_ms = 5000;
+	scripted_session.SetGameModeContext(hot_zone_context);
+	Check(scripted_session.Tick(3, &error), "hot zone winner tick", error);
+	Check(scripted_sink.finishes.empty(), "hot zone shows the winner before finishing");
+	Check(
+		!scripted_sink.messages.empty() &&
+			scripted_sink.messages.back().find("station 9 won") != std::string::npos,
+		"hot zone reports the station winner"
+	);
+
+	hot_zone_context.now_ms = 8000;
+	scripted_session.SetGameModeContext(hot_zone_context);
+	Check(scripted_session.Tick(4, &error), "hot zone finish tick", error);
+	Check(
+		scripted_sink.finishes.size() == 1 &&
+			scripted_sink.finishes[0] == "score_target",
+		"hot zone finishes after the winner message"
 	);
 	scripted_session.Shutdown();
 

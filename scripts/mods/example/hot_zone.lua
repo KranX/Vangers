@@ -19,6 +19,7 @@ local score_attempts = 0
 local local_hold = nil
 local entities_ready = false
 local finish_seen = false
+local finish_at = nil
 
 local function config_int(name, fallback)
 	local value = vangers.mode.config(name)
@@ -182,6 +183,7 @@ function handlers.on_start(ctx)
 	local_hold = nil
 	entities_ready = false
 	finish_seen = false
+	finish_at = nil
 	if not own_score(ctx) then
 		create_score(ctx)
 	end
@@ -263,6 +265,19 @@ function handlers.on_tick(ctx)
 	if result and state_of(result, "finished") == 1 then
 		if not finish_seen then
 			finish_seen = true
+			finish_at = now + 2500
+			local winner = state_of(result, "winner") or 0
+			if winner == ctx.station then
+				vangers.mode.message(
+					"Hot zone: you won! (station " .. tostring(ctx.station) .. ")"
+				)
+			elseif winner ~= 0 then
+				vangers.mode.message("Hot zone: station " .. tostring(winner) .. " won")
+			else
+				vangers.mode.message("Hot zone complete")
+			end
+		end
+		if finish_at ~= nil and now >= finish_at then
 			vangers.mode.finish("score_target")
 		end
 		return
@@ -299,16 +314,46 @@ function handlers.on_tick(ctx)
 
 	show_status(local_hold, target, inside, now)
 
-	if ctx.host and local_hold >= target then
-		if result then
-			vangers.net.update({
-				id = result.id,
-				state = { finished = 1, winner = ctx.station },
-			})
+	if ctx.host then
+		local best_station = nil
+		local best_hold = -1
+		local scores = vangers.net.entities({ type = SCORE_TYPE })
+		for _, entry in ipairs(scores) do
+			local entry_target = state_of(entry, "target_ms") or target
+			local entry_hold = state_of(entry, "hold_ms") or 0
+			if entry_hold >= entry_target and entry_hold > best_hold then
+				best_hold = entry_hold
+				best_station = state_of(entry, "station") or 0
+			end
 		end
-		if not finish_seen then
-			finish_seen = true
-			vangers.mode.finish("score_target")
+		if local_hold >= target and local_hold > best_hold then
+			best_hold = local_hold
+			best_station = ctx.station
+		end
+		if best_station ~= nil then
+			if result then
+				vangers.net.update({
+					id = result.id,
+					state = { finished = 1, winner = best_station },
+				})
+			else
+				if not finish_seen then
+					finish_seen = true
+					finish_at = now + 2500
+					if best_station == ctx.station then
+						vangers.mode.message(
+							"Hot zone: you won! (station " .. tostring(ctx.station) .. ")"
+						)
+					else
+						vangers.mode.message(
+							"Hot zone: station " .. tostring(best_station) .. " won"
+						)
+					end
+				end
+				if finish_at ~= nil and now >= finish_at then
+					vangers.mode.finish("score_target")
+				end
+			end
 		end
 	end
 end
