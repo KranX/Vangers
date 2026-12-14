@@ -4,8 +4,8 @@ This stage covers iscreen's menu, settings/controls, history, credits, text page
 load-slot/server-list labels, static mouse prompts and editable fields. It builds
 on actint's shared SDL3_ttf implementation rather than replacing the game UI.
 [ACS pause/save editing](acs-ttf.md) now has its own UTF-8/TTF path.
-Chat, Diagen and service screens remain separate legacy subsystems. No new translation or complete additional-language font coverage is
-claimed.
+See [chat](chat-player-utf8.md), [Diagen](diagen-utf8.md) and the
+[Japanese pilot](japanese-localization-pilot.md) for their separate contracts.
 
 ## Enable
 
@@ -102,25 +102,22 @@ encoding flag, and the runtime decodes once when constructing its model.
 
 - SDL text-input events are consumed in full. Backspace/left remove one scalar;
   Enter removes only the cursor; Escape restores the UTF-8 backup.
-- Blank page lines, CRLF/LF and the final line without a newline are preserved.
+- Page and static text loaders share one decoder. Catalog resources use the
+  encoding of their owning package. `iTextData` owns decoded source and
+  [layout rows](text-flow.md); blank page lines, CRLF/LF and the last line
+  without a newline survive. Static element lists still skip blank lines.
 - `iGetOptionText` / `iSetOptionText` are canonical UTF-8 APIs, including the
   settings adapter. Unsupported glyphs must survive a settings round-trip.
 - `iGetOptionValueCHR` / `iSetOptionValueCHR` remain explicit CP866 compatibility
   boundaries for network and other legacy consumers. Cached legacy name views
   are refreshed when values or linked options are committed.
-- Legacy save headers and network result/server labels decode at entry. Save
-  formats and the network protocol are not migrated by this change.
-- Missing font glyphs use `?` for presentation only. German completeness,
-  shaping, fallback font stacks and new translations remain future work.
-
-The goal is additional languages, not a new CP866 renderer with UTF-8 wrappers.
-Legacy metrics are a compatibility adapter, not a Unicode repertoire limit. A regression uses U+E000 (present in TTF, absent from CP866) to verify
-independent TTF metrics and generic relief; Japanese/emoji fixtures verify lossless
-storage, **not** visual coverage. The bundled faces still cover Latin/Russian,
-and the current scalar layout does not implement shaping, bidirectional text or
-grapheme editing. Those must be addressed before claiming support for scripts
-that need them. Resource layout/translation and fallback font selection are also
-separate work; enabling TTF alone does not translate the game.
+- [Save headers](acs-ttf.md) and [player names](chat-player-utf8.md) have
+  explicit compatibility boundaries. Multiplayer result labels are already
+  UTF-8; only legacy fields such as the default password use CP866.
+- [Fallback](font-language-coverage.md) selects glyphs by coverage, not locale.
+  U+E000 (present in TTF, absent from CP866) exercises independent TTF metrics
+  and procedural relief. Glyph coverage alone does not provide shaping,
+  bidirectional text or grapheme editing.
 
 ## Verification
 
@@ -131,49 +128,9 @@ network views, procedural relief, signed bitmap relief, original scale/blur oper
 14-frame button command sequence. Tests generate their own assets outside the
 repository; private game data is not required.
 
-All **27/27** tests pass in RelWithDebInfo and Debug ASan+UBSan builds (leak
-detection enabled). Both original RU/EN source scripts also compile to SCB with
-the rebuilt production compiler.
-
-Initial-stage visual QA used isolated copies of game data. On 2026-11-03:
-
-- RU bitmap menu, settings, credits, credits detail and history were pixel-exact
-  against the pre-change binary (`682d5ef`).
-- Actual RU/EN TTF menu, settings, credits and history were inspected; flat-text
-  output was also captured after resize to 1200×900 and 1600×1200.
-- RU graphics, sound, controls/category and basic key-binding screens, plus
-  empty load slots, were also captured and inspected.
-- Press and return transitions were captured frame-by-frame against the original;
-  intermediate relief depth, blur, transition timing and background were checked.
-
-The procedural-height/cache update (`c045a2b`) was verified against the chosen
-external grain prototype: all 73 captures per language (RU/EN, including press
-and return frames) are pixel-identical after the cache/drawing optimizations.
-All 73 bitmap-mode captures also match the previous branch binary (`de4a43f`).
-The updated RU menu, settings, credits, credits detail and history were visually
-inspected in the actual game.
-Selected/restored captures match exactly in that scenario. This is not a claim
-of pixel-identical TTF versus original bitmap contours or universally reversible
-terrain lighting. The original seven-tick click/blur schedule remains tested.
-
-The subsequent 30% grain reduction was visually checked against that version
-and the original bitmap renderer. RU/EN press/return captures retain the same
-transition timing and return to the exact selected frame in this scenario;
-all 73 bitmap-mode captures remain unchanged. Both 27-test configurations pass.
-
-Additional regressions cover generation with legacy `HeightMap = nullptr`,
-non-CP866 outlines, empty masks, solid-glyph edge bevels, deterministic cache
-regeneration/reference stability, and shadow-copy spans at a wrapped map edge.
-No experimental CJK font additions, environment switches or diagnostic probes
-are part of the implementation.
-
-Captures/builds/logs are external, not vendored game assets:
-`/home/stalkerg/projects/vangers-font-baseline/2026-11-03-iscreen-ttf-NQ16Anv9`.
-Procedural/cache follow-up captures and logs:
-`/home/stalkerg/projects/vangers-font-baseline/2026-11-03-relief-publish-zZlz0VXD`.
-Grain-reduction comparison:
-`/home/stalkerg/projects/vangers-font-baseline/2026-11-03-relief-grain70-H8w1WxT5`.
-The SDL dummy/software event observer is not a physical mouse, GPU, IME or live
-multiplayer acceptance test. The legacy non-virtual tagged UI object ownership
-is not refactored here; fixtures delete their known element types explicitly so
-sanitizers stay enabled without hiding that pre-existing teardown limitation.
+Relief tests also cover missing legacy height maps, non-CP866 glyphs, empty
+masks, solid-glyph edges, cache reference stability and wrapped shadow spans.
+For visual QA, compare normal, focused, pressed and restored menu frames against
+the original bitmap renderer. Check the intermediate blur and lighting, not
+just the final frame. Recheck settings, credits, history and load slots in
+both modes after resizing. Software event injection is not physical-input QA.

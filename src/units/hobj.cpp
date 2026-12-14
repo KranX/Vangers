@@ -1,6 +1,7 @@
 #include "../global.h"
 #include "../runtime.h"
 #include "lang.h"
+#include <utility>
 
 #include "../3d/3d_math.h"
 #include "../3d/3dgraph.h"
@@ -138,8 +139,6 @@ extern int network_log;
 
 uvsDolly *actCurrentViewDolly = NULL;
 StuffObject *actCurrentViewStuff = NULL;
-
-aciPromptData aiMessageBuffer;
 
 int BulletUpdateFreq = 5;
 int JumpBallUpdateFreq = 10;
@@ -473,8 +472,6 @@ void GeneralSystemInit(void) {
 			};
 		};
 
-		aiMessageBuffer.alloc_mem(AI_MESSAGE_MAX_STRING);
-
 		in.search_name("NumMessage");
 		aiNumMessage = in.get_int();
 		aiMessageData = new aiMessageType[aiNumMessage];
@@ -698,7 +695,6 @@ void GeneralSystemFree(void) {
 
 		aiMessageQueue.Close();
 		delete[] aiMessageData;
-		aiMessageBuffer.free_mem();
 
 		for (i = 0; i < NumUnitMatrix; i++)
 			UnitMatrixData[i].Close();
@@ -4034,29 +4030,13 @@ void aiMessageType::Load(Parser &in) {
 };
 
 void aiMessageType::Send(int speed, int ind, int sf) {
-	int i, c;
-	/*	static int PrevSpeed = 0;
-		if(abs(speed) != 0) PrevSpeed = 10;
-		else PrevSpeed--;
-		if(sf && PrevSpeed > MAX_AI_MESSAGE_SPEED) return;
-
-		if(abs(LastFrame - frame) > AI_MESSAGE_DELTA){*/
-	aiMessageBuffer.align_type = Type;
-	c = 0;
-	for (i = 0; i < Num; i++) {
-		if (ind & 1) {
-			aiMessageBuffer.add_str(c, (unsigned char *)(Data[i]));
-			aiMessageBuffer.TimeBuf[c] = Time[i];
-			aiMessageBuffer.ColBuf[c] = Color[i];
-			c++;
-		};
-		ind >>= 1;
-	};
-	aiMessageBuffer.NumStr = c;
-	aciSendPrompt(&aiMessageBuffer);
-	/*	};
-		LastFrame = frame;*/
-};
+	aciPromptData prompt;
+	prompt.align_type = Type;
+	for (int i = 0; i < Num; ++i, ind >>= 1)
+		if (ind & 1)
+			prompt.add_str(Data[i], Time[i], Color[i]);
+	aciSendPrompt(std::move(prompt));
+}
 
 int aiMessageType::GetTime(int ind) {
 	int c, i;

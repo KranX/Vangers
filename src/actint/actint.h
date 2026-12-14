@@ -1515,8 +1515,6 @@ void aPutNum(
 	unsigned char *buf,
 	int space = I_STR_SPACE
 );
-int aStrLen(unsigned char *str, int font, int space = I_STR_SPACE);
-int aStrLen32(void *str, int font, int space = I_STR_SPACE);
 int aStrHeight(int font);
 int aStrHeight32(int font);
 

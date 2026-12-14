@@ -7,9 +7,8 @@
 
 namespace vangers::iscreen {
 
-// Resource declarations select the encoding; paths and object IDs are opaque.
-std::string resource_text(std::string_view bytes, bool utf8);
-std::vector<std::string> text_lines(std::string_view bytes, bool utf8);
+// Split decoded UTF-8 without losing blank or unterminated lines.
+std::vector<std::string> text_lines(std::string_view text);
 
 // Fixed UI buffers reserve four bytes per Unicode scalar, plus NUL/cursor.
 // Truncation is by complete scalars, never by bytes.

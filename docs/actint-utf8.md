@@ -2,18 +2,15 @@
 
 Actint stores display text in UTF-8: HUD and shop panels, inventory labels and
 comments, menu entries, dialogue lines and topics, world/location labels,
-mouse-prompt sources, animated messages and full-screen text pages. Existing
-bitmap output and shipped resources remain compatible. The initial actint stage
-did not migrate Diagen internals or the network protocol. The later
-[Diagen stage](diagen-utf8.md) makes dialogue UTF-8 end to end. Subsequent
-[iscreen](iscreen-ttf.md) and [ACS](acs-ttf.md) stages cover those interfaces;
-the ACS stage also adds explicit UTF-8 save metadata with old-save read support.
+mouse-prompt sources, animated messages and full-screen text pages. The bitmap
+renderer and old scripts remain supported. See also [iscreen](iscreen-ttf.md),
+[ACS and save metadata](acs-ttf.md) and [Diagen](diagen-utf8.md).
 
 ## Input and output boundaries
 
-- Existing actint source/binary scripts contain CP866 display strings. The
-  parser decodes them once, using the existing settings codec. Resource paths,
-  location lookup keys, screen/object IDs and animation names remain opaque.
+- Actint, ACS and iscreen use `settings::decode_text` for source and binary
+  display strings. The default is CP866. Resource paths, location lookup keys,
+  screen/object IDs and animation names remain opaque.
 - New scripts can put `utf8_text` before their display strings. The flag is
   serialized as a new trailing option without renumbering existing options;
   source and binary readers then validate and retain UTF-8 directly. The flag
@@ -35,8 +32,8 @@ the ACS stage also adds explicit UTF-8 save metadata with old-save read support.
 - Actint uses explicitly named `*Utf8` width/draw entry points. They create a
   temporary bitmap view through the existing UTF-8 to CP866 codec when the
   bitmap backend is selected. With `video.ttf_text = true`, the same entry points
-  lay out and draw Unicode directly; see [the TTF backend](actint-ttf.md). The original
-  `aPutStr`, `aStrLen`, `aPutStr32`, etc. still accept CP866 for other callers.
+  lay out and draw Unicode directly; see [the TTF backend](actint-ttf.md).
+  Low-level bitmap functions such as `aPutStr` still accept CP866.
   Width and drawing share the same glyph mapping, including the smaller
   numeric-only font: unrepresentable characters/out-of-range glyph indices use
   `?`, or a space when `?` is unavailable. Fonts with no space glyph (32 or fewer
@@ -55,22 +52,22 @@ the ACS stage also adds explicit UTF-8 save metadata with old-save read support.
   state. A list switch never dereferences the old list: it may already be freed.
 
 The `$` currency glyph, arrow/control glyphs, palettes and numeric highlighting
-are unchanged. Source-code labels in `aci_str.h` are now UTF-8; they are not
-resource files. Existing allocation/clone structures are retained rather than
-replaced with a new UI/text framework. The initial UTF-8 migration added no
-font dependency; the subsequent opt-in TTF backend uses SDL3_ttf.
+are unchanged. Look up interface labels in the active [catalog](localization-packages.md)
+at the point of use. Do not keep global pointers into a replaceable catalog.
 
 ## Text operations
 
-Dialogue wrapping, prompt clipping, animated reveal and full-screen column
-limits operate on complete Unicode scalars instead of UTF-8 bytes. Existing
-dialogue leading spaces are retained. Long words can split at scalar boundaries
-instead of disappearing, and animated prefixes no longer need a 256-byte buffer.
-Prompt clipping modifies only a temporary presentation string, not `StrBuf`;
-a wider redraw can display the full original text again.
-This is not grapheme-aware editing, shaping, IME support or new glyph coverage.
-ACS input is covered by its follow-up stage. Chat and player-name input, storage
-and protocol boundaries are covered in [stage 6b](chat-player-utf8.md).
+[Measured layout](text-flow.md) handles dialogue and full-screen pages.
+Prompt clipping changes only the presentation copy: a wider redraw can show the
+full original. Reveal counts Unicode scalars, not bytes.
+
+Each prompt owns its rows with their colour and duration. Scripted AI messages
+keep their original row mask and independent expiry times. Catalog notifications
+cache only the current message's wrapped rows and widths. New text, a different
+font/backend, available width or row count, fallback or reveal budget requires
+new layout. Position and reveal advance independently. Show the complete message
+within its original lifetime, try the English fallback if necessary, or log and
+skip it; do not add scrolling or change game timing.
 
 Scalar-boundary helpers live in the neutral `text/utf8` module. Bitmap adapter
 declarations live in `actint/raster_text.h`, separate from text utilities.
@@ -79,102 +76,21 @@ module; lighting no longer includes or calls the actint text APIs.
 
 ## Validation
 
-The `actint_text` CTest covers explicit encodings, applicable CP866 round-trips,
-Unicode preservation, limited font coverage, icons, empty/long strings, clipping,
-reveal boundaries and wrapping. Run the normal out-of-tree build and CTest suite;
-the standalone module test also supports AddressSanitizer and UBSan:
+After building out of tree with `BUILD_TESTING=ON`:
 
 ```sh
-c++ -std=c++17 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-  -Isrc tests/actint_text_test.cpp src/actint/text.cpp \
-  src/text/utf8.cpp src/settings/text_encoding.cpp -o /tmp/vangers-actint-text-test
-ASAN_OPTIONS=detect_leaks=1 /tmp/vangers-actint-text-test
+ctest --test-dir "$build" --output-on-failure -R '^(actint_.*|text_encoding|text_layout|compass_.*)$'
 ```
 
-The `actint_mouse_prompt` CTest runs the production UTF-8 adapter and XGR prompt
-lifecycle, with only font measurement stubbed. It checks post-return reads,
-short/long Russian labels, repeated updates, borrowed/owned transitions, both
-constructors and the displayed snapshot's lifetime. It can also run standalone:
-
-```sh
-c++ -std=c++17 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-  -Isrc -Ilib/xtool -Ilib/xgraph tests/actint_mouse_prompt_test.cpp \
-  lib/xgraph/xprompt.cpp lib/xgraph/text_layer.cpp src/settings/text_encoding.cpp \
-  $(pkg-config --cflags --libs sdl3) -o /tmp/vangers-actint-mouse-prompt-test
-ASAN_OPTIONS=detect_leaks=1:detect_stack_use_after_return=1 \
-  /tmp/vangers-actint-mouse-prompt-test
-```
-
-The original adapter's borrowed-pointer call was reproduced as an ASan
-heap-use-after-free by changing only `init_text` back to `set_text` in an external
-negative-control copy of the adapter. The fixed code passes ASan/UBSan and leak
-detection, including repeated updates. The initial nine-test suite did not
-exercise this lifetime boundary; that follow-up added the mouse-prompt test.
-A separate negative control retaining a borrowed active snapshot also reproduces
-an ASan heap-use-after-free after the prompt source is replaced.
-
-The follow-up regression tests additionally cover the production boundaries:
-
-The suite has 15 CTest entries after adding `actint_ttf`, including these two:
-
-- `actint_script_roundtrip` invokes the real actint source writer and binary
-  reader in separate processes. It checks `utf8_text` (option 157), included
-  files, CP866 compatibility, and non-CP866 characters in world/item/menu labels,
-  templates and prompts. Invalid source input in each decoder path, a corrupted
-  SCB payload, a mixed CP866 include, and invalid UTF-8 API inputs must produce
-  an error dialog/log diagnostic, not an uncaught exception.
-  Direct source fixtures without a trailing newline also round-trip; the final
-  unlinked source line and binary-output filename are released on normal cleanup.
-  Source buffers remain NUL-terminated after include expansion.
-- `actint_runtime_regressions` calls real `InitPrompt` / `PutPrompt`, checks
-  snapshot ownership, stationary updates, removed sources and list switches,
-  and calls real prompt redraw with a zero-height font fixture to check narrow
-  then wide layout without requiring video. It also constructs/destroys the
-  ML resource buffers and a loaded shutter. ASan can check their `new[]` /
-  `delete[]` pairing, including the adjacent event/flush/sequence arrays.
-  A deliberately unaligned `XBuffer` round-trip additionally checks the packed
-  scalar I/O used by SCB headers: byte copies replace typed references to
-  unaligned storage, without changing the serialized representation.
-
-Leak checking remains enabled for successful parsing and runtime-model cleanup.
-The negative-input subprocesses deliberately call the terminating error handler
-with live models; only those expected-abort cases disable leak-at-exit reporting.
-
-These tests do not use the standalone **iscreen** compiler as an actint parser.
-The common game objects are reused; only the script-mode-dependent translation
-units are rebuilt for the two parser modes. SDL's platform entry point is a thin
-separate file, allowing tests to link the runtime without starting the game.
-Desktop executables (`vangers`, `surmap`, and `vangers_iscreen_compiler`) compile
-that entry point directly rather than leaving it in the `xtool` static archive:
-MinGW's startup code otherwise leaves `WinMain` unresolved. The Android object
-library retains its entry point, and test executables retain their own `main`.
-Windows CI also explicitly builds the otherwise excluded iscreen compiler.
-
-The ownership follow-up was also checked in the game under GDB with isolated
-RU/EN data and SDL dummy/software: all 13 initialized mouse prompts in each
-language owned their CP866 storage. Actual `InitPrompt`/`PutPrompt` calls with
-the real fonts retained an independent displayed snapshot and identical raster
-buffers after replacing its source. These are targeted runtime checks, not a
-new manual playthrough.
-
-Local Linux validation on 24 October 2026 additionally checked:
-
-- Actual SCB-loaded models: 489 strings for RU high/low resolution and 493 for
-  EN high resolution, all valid UTF-8; RU has 468 non-ASCII strings.
-- A new UTF-8 source script compiled and reloaded through the binary parser,
-  retaining Cyrillic, extended Latin, Japanese and emoji. A real prompt clone
-  retained the same unsupported characters, not their bitmap replacements.
-- Widths and complete raster buffers matched the original CP866 API for all
-  eight standard and four range fonts, using real font resources.
-- RU/EN before/after captures covered initial dialogue, trade panels, inventory,
-  prompts, pause and save screens. Initial menu/history/escave frames matched
-  exactly; moving world/AVI frames are not deterministic pixel baselines.
-- Manual-save and autosave names retained identical CP866 bytes, including
-  Russian `Автозапись`; location metadata remained CP866. Cross-version loads
-  succeeded in both directions for RU and old-save into new binary for EN.
-
-These runtime checks used isolated data, SDL dummy/software, and synthetic input,
-not GPU/HiDPI/physical keyboard/IME or a live multiplayer session. In the available
-legacy assets, EN `aci_low.scb` fails decompression and the full RU source script
-fails on an unknown token in both baseline and changed binaries; these two paths
-are not counted as passing. Existing SCB files and original data were not changed.
+- `actint_script_roundtrip` runs the production writer and binary reader in
+  separate processes. It checks option 157, includes, CP866 compatibility and
+  Unicode labels, plus diagnostics for mixed encodings, damaged SCBs and
+  invalid API input. Only expected-abort subprocesses disable leak-at-exit
+  checks; successful parsing and cleanup must pass with leak checking on.
+- `actint_text`, `actint_mouse_prompt` and `actint_runtime_regressions` cover
+  glyph limits, ownership, stationary updates, list switches, independent
+  expiry, narrow/wide redraws, ML lifetimes and unaligned packed I/O.
+- The render and compass fixtures exercise both backends, notification
+  wrapping, fallback, timer changes, AI row masks and Unicode player names.
+  Test entry points link the runtime without starting the game. Desktop
+  executables compile the SDL entry point directly for MinGW startup.

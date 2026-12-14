@@ -153,9 +153,7 @@ without discarding a saved out-of-range progress index.
 - Source compilation for both shipped locales must reproduce the packaged
   archives byte for byte. No generated output is written into the source tree
   during testing.
-- Full release CTest suite and strict ASan/UBSan/leak run. The latter excludes
-  four previously documented ACS invalid-vptr tests at `aci_scr.cpp:319`, not
-  any Diagen or changed menu test.
+- Run the full CTest suite with ASan, UBSan and leak detection, including ACS.
 - Real game RU/EN 800x600 captures are personally inspected against an immutable
   pre-stage binary. Opening the question menu and asking questions must retain
   the accepted appearance; rendering/material/click animation is not retuned.
@@ -165,5 +163,3 @@ SDL dummy/software event injection verifies these UI paths, not physical
 keyboard/IME input or an entire campaign. Rare repaired stock choices and replies
 are additionally previewed through the production panels under debugger control;
 this is not a claim of completing their quest prerequisites or visiting every room.
-Fonts, third-locale packages, UVS/
-network named paths and AVI-based descriptions remain later roadmap stages.

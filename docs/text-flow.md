@@ -18,16 +18,17 @@ registry in this module and no new dependency.
   detector and not a heuristic applied to every historical resource.
 - U+2028 forces a line break; form feed (`\f`) forces a page break. A line ending
   immediately following form feed does not create an extra empty display row.
-- Words break at ASCII spaces/tabs. An overlong word is split at UTF-8 scalar
-  boundaries, with guaranteed progress. NBSP is not discarded as a break space.
-  A single glyph wider than the box is indivisible and may exceed that width.
+- Prefer spaces/tabs for word breaks; NBSP is not a break space. Long words
+  can split at scalar boundaries without detaching combining marks. Horizontal
+  Japanese uses [punctuation constraints](font-language-coverage.md). A box
+  too narrow for a CJK glyph or combining sequence fails explicitly. Only
+  callers requesting emergency breaks may relax punctuation constraints.
 - Metric queries use exponential/binary search bounded near a display line's
   length, rather than repeatedly measuring the entire remaining novel.
 - Display layout is cached by its owner; it is not regenerated every animation
   frame. Window scaling does not change an unchanged logical box.
 
-This is not a Unicode line-break/shaping engine: grapheme clusters, CJK punctuation
-rules, hyphenation and bidi need script-specific work in later roadmap stages.
+These rules do not implement full grapheme segmentation, shaping, hyphenation or bidi.
 
 ## Dialogue / InfoPanel
 
@@ -99,26 +100,11 @@ example credits) retain their authored layout; long paged prose belongs in a
 Automated coverage exercises UTF-8 boundaries, measured width, paragraphs, hard
 and page breaks, empty/final pages, long words, metric-query bounds, production
 bitmap/TTF consumers, full-screen page state/clipping restoration, whole dialogue
-continuations through `aciNextPhrase`, terminal-page speech locking, narrow rows exceeding the old input cap, cloning
-long Unicode display rows,
-next/back navigation and source/SCB policy round trips. Existing input, codecs,
-Diagen saves/events and renderer tests remain in the full suite.
+continuations through `aciNextPhrase`, terminal-page speech locking, long Unicode
+rows, next/back navigation and source/SCB policy round trips.
 
-Visual QA uses isolated copies of game assets and immutable pre-stage binary
-`6b6b4a6`, with SDL dummy/software captures at 800x600. No private game assets,
-saves or generated capture images are added to the repository. Standard RU/EN
-history and dialogue states are compared with the accepted pre-stage TTF version;
-flowing history and injected long dialogue are checked separately. Full-screen
-QA opens a shipped inventory story through GDB in an isolated running game;
-it does not claim that the corresponding quest/item was obtained in gameplay.
-
-The unrelated pre-existing ACS invalid-vptr sanitizer failure remains separate.
-On 2026-11-07 the release suite passed 48/48 tests in three consecutive runs.
-Strict ASan/UBSan passed 44/44 tests after excluding the four tests blocked by
-that unchanged ACS issue (`acs_script_roundtrip`, `acs_runtime`,
-`acs_render_bitmap`, `acs_render_ttf`). A full strict run reproduced the same
-`aciScreenEventLine` invalid-vptr at `aci_scr.cpp:319`; it is not a clean full
-sanitizer run. Visual QA also checked paragraph mode at 1200x900: logical line
-breaks stayed identical to 800x600. The original history/dialogue text regions
-were pixel-identical in the sampled RU/EN states. This is not a claim that every
-game screen or final quest outcome was manually played through.
+Use isolated game data to compare RU/EN history and dialogue before and after
+layout changes. Check paragraph mode, injected long replies and full-screen
+inventory stories separately. Switching between 800×600 and 1200×900 output
+must not change breaks within the same logical box. Debugger presets exercise
+the UI, not the quest prerequisites.

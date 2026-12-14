@@ -73,7 +73,8 @@ rejected, not truncated or passed to SDL's NUL-terminated scalar iterator.
 CTest discovers every committed `locales/*/manifest.toml` automatically. Separate
 regressions exercise Japanese, canonical pairs, unsupported U+10FFFF, malformed
 UTF-8, all three roles, ACS material/cache and procedural relief without legacy
-heights. No actual `ja` translation/package is shipped as a placeholder.
+heights. The [Japanese pilot](japanese-localization-pilot.md) ships with
+the game but requires an explicit `--locale ja`; it is not a full translation.
 
 ## Visual QA and invariants
 
@@ -93,13 +94,10 @@ Corpus audit found one intentionally restored character in shipped RU dialogue:
 Existing glyphs are unchanged; previously unsupported characters now use fallback.
 No relief/material parameters or click-animation commands were changed.
 
-Local verification: all 70 tests passed three times, including `settings`.
-The settings tests cover preservation of empty/nonempty directories and
-successful loading/migration on a new run after repairing the path.
-ASan/UBSan and leak checks passed 66 tests three times, excluding only four
-pre-existing ACS invalid-vptr cases. Those ACS cases remain covered by the
-normal suite; the new fallback/cache tests pass under sanitizers. This does not
-substitute for native Windows/macOS or physical IME testing.
+Run the full suite with ASan, UBSan and leak checks, including ACS. The
+settings tests cover empty and nonempty directories and successful migration
+on a new run after repairing the path. Check native Windows/macOS and physical
+IME input separately.
 
 The fallback adds about 5.7 MB of embedded font data, no new runtime library.
 Noto's OFL notice is embedded in its name metadata and copied beside the locale
