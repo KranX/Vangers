@@ -222,3 +222,22 @@ vangers.mods.turret.deploy(player)
 
 Разница между as-built и target намеренная: спецификация описывает,
 куда мы переезжаем, а не то, что уже лежит в `src/script`.
+
+## 11.12. As-built после P1-алиасов
+
+В live- и headless-сессиях уже доступны target-имена, сохраняющие
+старые вызовы:
+
+| Пространство | Что реализовано |
+| --- | --- |
+| `vangers.world` | `get/list/find/neighbors/local_player/list_players/list_actors/tick/time_ms/state_hash/reload`; `vangers.game` и `vangers.sim` — те же таблицы |
+| `vangers.world.command` | `inventory.*`, `trade.*`, `combat.damage`, `spawn.*`, `travel.*`, `get_results`; плоские `vangers.game.command.*` сохранены |
+| `vangers.net.objects` | `entities/get/create/update/delete`; старые `vangers.net.create/update/delete` сохранены |
+| `vangers.net.actions` | `chat/respawn/team/request/pending/clear` (локальная очередь до network sink) |
+| `vangers.multiplayer_mode` | `show_message/setting/context/finish/object_type`; `vangers.mode` — тот же таблица |
+| `vangers.input` | `pending/clear/request/actions`; `vangers.player` — тот же таблица |
+| `vangers.content` | `data/types/packs/text/toml`; `vangers.data` остаётся |
+
+`content.text` и `content.toml` пока безопасные заглушки; `net.actions`
+пока не отправляются в сеть. Headless `world` сохраняет handle-based
+`get`, а live — id-based; полная parity-форма остаётся в P1-01.
