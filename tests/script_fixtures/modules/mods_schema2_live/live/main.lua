@@ -69,6 +69,33 @@ function mod:start(ctx)
 			mode_ctx and mode_ctx.settings.hold_ms or "nil"
 		)
 		callback_ctx.log("mode host flag", callback_ctx.multiplayer_mode.is_host())
+		callback_ctx.log("net connected", callback_ctx.net.status().connected)
+
+		local created_object = nil
+		local creation = callback_ctx.net.objects.create(turret_type, {
+			x = 10,
+			y = 20,
+			properties = {
+				angle = 7,
+			},
+		})
+		callback_ctx.log("net creation state", creation:state())
+		creation:on_created(function(object)
+			created_object = object
+			callback_ctx.log("net created", object:id(), object:get("angle"))
+		end)
+
+		local found = callback_ctx.net.objects.find({
+			object_type = "live:object/turret",
+			limit = 1,
+		})
+		callback_ctx.log("net find", #found)
+		if created_object ~= nil then
+			callback_ctx.log("net get", created_object:get("angle"), created_object:revision())
+			created_object:set("angle", 11)
+			callback_ctx.log("net set", created_object:get("angle"))
+			callback_ctx.log("net delete", created_object:delete())
+		end
 	end)
 	mode:on_tick(function(callback_ctx, dt_ms)
 		callback_ctx.log("mode tick", dt_ms)

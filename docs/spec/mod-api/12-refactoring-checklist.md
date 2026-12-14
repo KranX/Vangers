@@ -330,13 +330,22 @@
     пустые до `vangers.mods`).
   - **Готово:** negative-тесты на каждую capability.
 
-- [ ] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
+- [~] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
   - `create` возвращает `ObjectCreation`; `get`, `find`, `delete`,
     `on`; `Object:get`, `set`, `set_view`, `set_visible_to`, `delete`,
     `on`.
   - Coalescing, revision, `created` / `rejected` в одном тике.
   - **Файлы:** `src/script/live_session.cpp`, новый
     `src/script/object_handle.{h,cpp}`, `src/network_entity*`.
+  - **Сделано:** live `ctx.net` с `status`, `objects.create/get/find/
+    delete`; `ObjectCreation` (`id`, `state`, `on_created`,
+    `on_rejected`, `cancel`); `Object` (`get`, `set`, `properties`,
+    `revision`, `set_view`, `set_visible_to`, `delete`); property
+    defaults/validation; in-memory object map в `LiveBehaviorHost`;
+    тест создаёт, читает, меняет и удаляет turret.
+  - **Осталось:** сетевой sink и `ObjectCreation` через очередь
+    тика, coalescing/revision semantics, `Object:on`, rejected
+    server responses, интеграция с `LiveScriptSession`.
   - **Готово:** turret и control-point создают объекты; `on_rejected`
     приходит; stale revision обрабатывается.
 

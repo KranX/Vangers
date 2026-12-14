@@ -181,6 +181,55 @@ int main() {
 	);
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net connected\tfalse";
+		}),
+		"live net status",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net creation state\tcreated";
+		}),
+		"live net creation state",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net created\t1\t7";
+		}),
+		"live net created",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net find\t1";
+		}),
+		"live net find",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net get\t7\t1";
+		}),
+		"live net get",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net set\t11";
+		}),
+		"live net set",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:net delete\ttrue";
+		}),
+		"live net delete",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
 			return line == "live:mode tick\t33";
 		}),
 		"live schema2 mode tick log"
