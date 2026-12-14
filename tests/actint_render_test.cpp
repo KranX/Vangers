@@ -4,6 +4,7 @@
 #include "actint/actint.h"
 #include "actint/mlconsts.h"
 #include "actint/mlstruct.h"
+#include "actint/mouse_prompt.h"
 #include "actint/raster_text.h"
 #include "iscreen/i_chat.h"
 #include "iscreen/iscreen.h"
@@ -61,11 +62,9 @@ struct RenderFixture {
 		("vangers-actint-render-" +
 			std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	std::array<unsigned char, 256> colours{};
-	std::array<SDL_Color, 256> palette{};
 	XBuffer conversion;
-	bool native;
 
-	explicit RenderFixture(bool native): native(native) {
+	explicit RenderFixture(bool native) {
 		// Parallel bitmap/TTF tests may observe the same clock tick. Only retry
 		// an existing name; filesystem errors still throw normally.
 		const auto prefix = root.string();
@@ -101,8 +100,6 @@ struct RenderFixture {
 		colours.fill(1);
 		aciCurColorScheme = colours.data();
 		aciXConv = &conversion;
-		for (auto &colour : palette)
-			colour = {255, 255, 255, 255};
 	}
 
 	~RenderFixture() {
@@ -117,13 +114,7 @@ struct RenderFixture {
 		std::filesystem::remove_all(root);
 	}
 
-	std::vector<uint32_t> pixels(const iBitmapElement &bitmap, int scale = 1) const {
-		if (native) {
-			if (auto *layer = xgr::text::find(bitmap.fdata))
-				return layer->render(bitmap.SizeX * scale, bitmap.SizeY * scale, palette.data());
-			return std::vector<uint32_t>(bitmap.SizeX * bitmap.SizeY * scale * scale);
-		}
-		check(scale == 1, "Bitmap fixture uses logical pixels");
+	std::vector<uint32_t> pixels(const iBitmapElement &bitmap) const {
 		return {bitmap.fdata, bitmap.fdata + bitmap.SizeX * bitmap.SizeY};
 	}
 };
@@ -140,7 +131,7 @@ bool has_ink(const std::vector<uint32_t> &pixels) {
 	return std::any_of(pixels.begin(), pixels.end(), [](uint32_t p) { return p != 0; });
 }
 
-void game_notification_test(const RenderFixture &fixture, int width, int height) {
+void game_notification_test(int width, int height) {
 	actIntDispatcher dispatcher;
 	auto *previous = aScrDisp;
 	aScrDisp = &dispatcher;
@@ -164,15 +155,8 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 	const auto render = [&](int viewport, int viewport_height) -> std::vector<uint32_t> {
 		auto *buffer = XGR_Obj.get_default_render_buffer();
 		std::fill_n(buffer, width * height, 0);
-		xgr::text::clear(buffer);
 		prompt->CurTimer = 200; // Complete reveal without the game's loaded fireball frames.
 		prompt->redraw((width - viewport) / 2, 0, viewport, viewport_height);
-		if (fixture.native) {
-			const auto *layer = xgr::text::find(buffer);
-			if (layer)
-				return layer->render(width, height, fixture.palette.data());
-			return {};
-		}
 		return {buffer, buffer + width * height};
 	};
 	// A small logical viewport forces wrapping while the framebuffer still
@@ -240,7 +224,6 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 	);
 	aiPromptLuckMessage(0);
 	check(prompt->lines()[0].text == "Luck -0", "Luck notice changed the stock zero sign");
-	xgr::text::clear(XGR_Obj.get_default_render_buffer());
 	GAME_TIME_COEFF = previous_time_coeff;
 	aScrDisp = previous;
 }
@@ -280,55 +263,41 @@ void actint_menu_render_test(bool native) {
 	set.build();
 
 	const auto check_copy = [&](int from_x, int to_x, int width) {
-		xgr::text::Layer composed(set.redraw_data->SizeX, set.redraw_data->SizeY);
-		if (native) {
-			// Compose independently rendered children. A topic's allocation is
-			// sized for its longest label and may overlap the preceding prefix.
-			auto *child = (fncMenu *)set.items->first;
-			for (int i = 0; i < set.items->Size; ++i) {
-				xgr::text::clear(set.redraw_data->fdata);
-				child->redraw();
-				composed.copy(
-					*xgr::text::find(set.redraw_data->fdata),
-					{0, 0, set.redraw_data->SizeX, set.redraw_data->SizeY},
-					0,
-					0
-				);
-				child = (fncMenu *)child->next;
-			}
+		// Render children independently into the shared logical canvas. Its
+		// longest topic allocation may overlap the preceding prefix.
+		auto &canvas = *set.redraw_data;
+		std::vector<uint32_t> composed(canvas.SizeX * canvas.SizeY);
+		auto *child = (fncMenu *)set.items->first;
+		for (int i = 0; i < set.items->Size; ++i) {
+			std::fill_n(canvas.fdata, composed.size(), 0);
+			child->redraw();
+			const auto ink = fixture.pixels(canvas);
+			for (size_t j = 0; j < ink.size(); ++j)
+				if (ink[j])
+					composed[j] = ink[j];
+			child = (fncMenu *)child->next;
 		}
 		set.redraw();
-		for (int scale : {1, native ? 2 : 1}) {
-			const auto source = fixture.pixels(*set.redraw_data, scale);
-			check(has_ink(source), "Question fixture did not render its child menus");
-			if (native)
-				check(
-					source == composed.render(
-								  set.redraw_data->SizeX * scale,
-								  set.redraw_data->SizeY * scale,
-								  fixture.palette.data()
-							  ),
-					"Question topic erased part of its neighbouring prefix/postfix"
-				);
-			std::vector<uint32_t> expected(output.SizeX * output.SizeY * scale * scale);
-			for (int y = 0; y < output.SizeY * scale; ++y)
-				std::copy_n(
-					source.begin() + y * set.redraw_data->SizeX * scale + from_x * scale,
-					width * scale,
-					expected.begin() + y * output.SizeX * scale + to_x * scale
-				);
-			check(
-				fixture.pixels(output, scale) == expected,
-				"Question compositor lost or misplaced child text"
+		const auto source = fixture.pixels(canvas);
+		check(has_ink(source), "Question fixture did not render its child menus");
+		check(source == composed, "Question topic erased part of its neighbouring prefix/postfix");
+		std::vector<uint32_t> expected(output.SizeX * output.SizeY);
+		for (int y = 0; y < output.SizeY; ++y)
+			std::copy_n(
+				source.begin() + y * canvas.SizeX + from_x,
+				width,
+				expected.begin() + y * output.SizeX + to_x
 			);
-		}
+		check(
+			fixture.pixels(output) == expected, "Question compositor lost or misplaced child text"
+		);
 	};
 	check_copy(0, (output.SizeX - set.redraw_data->SizeX) / 2, set.redraw_data->SizeX);
 	topic->curItem = topic->firstItem = topic->get_fnc_item(1);
 	set.build();
 	set.redraw();
 	const auto after_selection = fixture.pixels(*set.redraw_data);
-	xgr::text::clear(set.redraw_data->fdata);
+	std::fill_n(set.redraw_data->fdata, set.redraw_data->SizeX * set.redraw_data->SizeY, 0);
 	set.redraw();
 	check(
 		after_selection == fixture.pixels(*set.redraw_data),
@@ -342,7 +311,7 @@ void actint_menu_render_test(bool native) {
 	set.shift(-10000);
 	check_copy(set.redraw_data->SizeX - 60, 0, 60);
 	set.finit();
-	check(!set.redraw_data->fdata, "Freed menu bitmap retained a dangling companion-layer key");
+	check(!set.redraw_data->fdata, "Freed menu bitmap retained a dangling buffer");
 	set.redraw();
 	check(!has_ink(fixture.pixels(output)), "Cleared question menu retained output text");
 
@@ -414,11 +383,10 @@ void actint_counter_render_test(bool native) {
 			value = digit;
 			counter.redraw();
 			std::fill_n(expected.fdata, 38 * 38, 0);
-			xgr::text::prepare(expected.fdata, 38, 38);
 			char text[]{char('0' + digit), 0};
 			if (native) {
 				if (range)
-					aPutStr32Utf8(x, y, 0, 1, 1, text, 38, expected.fdata, 0);
+					aPutStr32Utf8(x, y, 0, 1, 1, text, 38, 38, expected.fdata, 0);
 				else
 					aPutStrUtf8(
 						x + aScrFonts[0]->LeftOffs[int(text[0])],
@@ -426,6 +394,7 @@ void actint_counter_render_test(bool native) {
 						0,
 						0x101,
 						text,
+						38,
 						38,
 						reinterpret_cast<unsigned char *>(expected.fdata),
 						0
@@ -443,14 +412,12 @@ void actint_counter_render_test(bool native) {
 					38,
 					reinterpret_cast<unsigned char *>(expected.fdata)
 				);
-			for (int scale : {1, native ? 2 : 1}) {
-				const auto reference = fixture.pixels(expected, scale);
-				check(has_ink(reference), "Counter reference did not render its digit");
-				check(
-					fixture.pixels(output, scale) == reference,
-					"Counter changed the character origin (trimmed range / untrimmed standard)"
-				);
-			}
+			const auto reference = fixture.pixels(expected);
+			check(has_ink(reference), "Counter reference did not render its digit");
+			check(
+				fixture.pixels(output) == reference,
+				"Counter changed the character origin (trimmed range / untrimmed standard)"
+			);
 		}
 	}
 }
@@ -485,7 +452,6 @@ void fixed_item_panel_test(RenderFixture &fixture) {
 				y >= 0 && y + (rows - 1) * step + height <= panel.SizeY,
 				"Fixed-row fixture exceeds the original panel"
 			);
-			xgr::text::prepare(expected.fdata, panel.SizeX, panel.SizeY);
 			std::fill_n(expected.fdata, panel.SizeX * panel.SizeY, 0);
 			auto *row = panel.items->first;
 			for (int i = 0; i < rows; ++i, row = row->next, y += step) {
@@ -497,7 +463,16 @@ void fixed_item_panel_test(RenderFixture &fixture) {
 				// field. Render each original row directly, without InfoPanel state.
 				if (range)
 					aPutStr32Utf8(
-						x, y, 0, 0x10001, 0x10001, text, panel.SizeX, expected.fdata, panel.hSpace
+						x,
+						y,
+						0,
+						0x10001,
+						0x10001,
+						text,
+						panel.SizeX,
+						panel.SizeY,
+						expected.fdata,
+						panel.hSpace
 					);
 				else
 					aPutStrUtf8(
@@ -507,6 +482,7 @@ void fixed_item_panel_test(RenderFixture &fixture) {
 						0x1010101,
 						text,
 						panel.SizeX,
+						panel.SizeY,
 						(unsigned char *)expected.fdata,
 						panel.hSpace
 					);
@@ -529,7 +505,42 @@ void fixed_item_panel_test(RenderFixture &fixture) {
 } // namespace
 
 namespace {
-void chat_button_bounds_test(RenderFixture &fixture) {
+void prompt_restore_test(int width, int height) {
+	XGR_MousePromptScreen screen;
+	auto *label = new XGR_MousePromptData(0, 0, width, height, 0);
+	screen.AddElement(label);
+	XGR_Mouse mouse;
+	mouse.SetSpot(0, 0);
+	mouse.PromptColor = 80 | (1 << 16);
+	mouse.SetPromptData(&screen);
+	auto *buffer = XGR_Obj.get_2d_render_buffer();
+	XGR_Obj.set_2d_render_buffer();
+	std::fill_n(buffer, width * height, 7);
+	for (const auto *name : {"Été", "Ёж", "猫", "j.", "価格： 5477", "ЙЩ", "Авторы"}) {
+		vangers::actint::set_mouse_prompt(label, name);
+		for (int pos : {0, 100, height - 1}) {
+			mouse.PosX = mouse.PosY = pos;
+			mouse.InitPrompt();
+			check(mouse.flags & XGM_PROMPT_ACTIVE, "Prompt did not fit");
+			mouse.GetPromptFon();
+			mouse.PutPrompt();
+			check(
+				std::any_of(buffer, buffer + width * height, [](auto c) { return c != 7; }),
+				"Prompt has no ink"
+			);
+			mouse.PutPromptFon();
+			check(
+				std::all_of(buffer, buffer + width * height, [](auto c) { return c == 7; }),
+				"Prompt left ink behind on the cursor layer"
+			);
+		}
+	}
+	delete[] mouse.PromptFon;
+	std::fill_n(buffer, width * height, 0);
+	XGR_Obj.set_default_render_buffer();
+}
+
+void chat_button_bounds_test() {
 	std::filesystem::create_directories("resource/actint/hd");
 	auto *background = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGB24);
 	check(
@@ -554,7 +565,9 @@ void chat_button_bounds_test(RenderFixture &fixture) {
 			aTextHeight32Utf8("e\u0301\r語\u2028語", 0, 3) == step,
 			"A non-LF character changed height"
 		);
-		game_notification_test(fixture, width, height);
+		game_notification_test(width, height);
+		if (aUsingTtf())
+			prompt_restore_test(width, height);
 		std::fill_n(buffer, width * height, 0);
 		iChatButton button(1);
 		button.init(width - 175, 100, 170, 20, 0, 0);
@@ -583,14 +596,7 @@ void chat_button_bounds_test(RenderFixture &fixture) {
 				XGR_Obj.clipRight == width && XGR_Obj.clipBottom == height,
 			"Button did not restore renderer clip"
 		);
-		std::vector<uint32_t> pixels;
-		if (fixture.native) {
-			const auto *layer = xgr::text::find(buffer);
-			check(layer, "Chat button did not populate native text layer");
-			pixels = layer->render(width, height, fixture.palette.data());
-		} else {
-			pixels.assign(buffer, buffer + width * height);
-		}
+		const std::vector<uint32_t> pixels(buffer, buffer + width * height);
 		check(has_ink(pixels), "Clipped button has no visible text");
 		for (int y = 0; y < height; ++y)
 			for (int x = 0; x < width; ++x)
@@ -834,7 +840,7 @@ void actint_flow_test(bool native) {
 	}
 	XGR_MAXX = oldX;
 	XGR_MAXY = oldY;
-	chat_button_bounds_test(fixture);
+	chat_button_bounds_test();
 }
 
 // Stock text mode must not even index the old text AVI slots. New resources may

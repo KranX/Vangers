@@ -58,11 +58,10 @@ See [font provenance](../data/resource/actint/fonts/README.md).
   seven-tick press/release and blur schedule in `buttons.inc`; it is not replaced
   with a new interpolation/easing function.
 
-**Resolution boundary:** flat iscreen text and prompts use the existing native
-output companion layer. Relief is rasterized into the original logical height
-map before terrain illumination. Enlarging the window therefore still enlarges
-that relief map. This is not a fully native-resolution relief renderer; that
-requires a separate height/lighting/compositing change, not a fake shadow overlay.
+**Resolution boundary:** flat text and prompts use the logical indexed
+buffers. Relief still goes through the original logical height map before
+terrain illumination. SDL scales the completed frame, including both kinds
+of text, when the window grows.
 Original `.fnh` assets are still needed for compatibility metrics, the bitmap
 fallback and non-text icons, but not as a source of TTF letter heights.
 

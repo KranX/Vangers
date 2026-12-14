@@ -1,6 +1,5 @@
 #include "actint/ttf_font.h"
 #include "text/glyph_surface.h"
-#include "text_layer.h"
 #include <SDL3_ttf/SDL_ttf.h>
 
 #include <algorithm>
@@ -19,185 +18,57 @@ void check(bool condition, const char *message) {
 	}
 }
 
-class Solid final: public xgr::text::Image {
-  public:
-	xgr::text::Raster rasterize(int width, int height) const override {
-		return {width, height, std::vector<xgr::text::Pixel>(size_t(width) * height, {7, 128})};
-	}
-};
+std::vector<uint8_t> ink(const vangers::actint::TextLayout &layout, int w, int h) {
+	std::vector<uint8_t> result(w * h);
+	layout.paint(result.data(), w, h, 0, 0);
+	return result;
+}
 
-// Apply the same updates as SDL, then compare every pixel with a fresh
-// full render. Use a wider source pitch than the logical viewport.
-void texture_updates() {
-	using namespace xgr::text;
-	constexpr int pitch = 41, rows = 23;
-	Layer layer(pitch, rows);
-	TextureCache cache;
-	SDL_Color palette[256]{};
-	palette[7] = {220, 160, 20, 255};
-	uint8_t indexed[rows * pitch]{}, mask[rows * pitch]{};
-	uint32_t rgba[rows * pitch]{};
-	int sx = 37, sy = 20;
-	const auto image = std::make_shared<Solid>();
-	for (const auto &size : {std::pair{37, 20}, {68, 33}, {113, 74}, {23, 13}, {1333, 801}}) {
-		const int w = size.first, h = size.second;
-		std::vector<uint32_t> texture(w * h, 0xDEADBEEF), expected;
-		const auto present = [&](bool overlay = true) {
-			const auto rect = layer.update(
-				cache,
-				w,
-				h,
-				sx,
-				sy,
-				palette,
-				overlay ? indexed : nullptr,
-				overlay ? rgba : nullptr,
-				pitch
-			);
-			if (!SDL_RectEmpty(&rect)) {
-				check(
-					rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= w && rect.y + rect.h <= h &&
-						cache.pixels.size() == size_t(w) * h,
-					"Invalid texture update"
-				);
-				for (int y = 0; y < rect.h; ++y)
-					std::copy_n(
-						cache.at(rect.x, rect.y + y),
-						rect.w,
-						texture.begin() + (rect.y + y) * w + rect.x
-					);
-			}
-			for (int i = 0; i < rows * pitch; ++i)
-				mask[i] = indexed[i] || (rgba[i] >> 24);
-			layer.render_into(expected, w, h, sx, sy, palette, overlay ? mask : nullptr, pitch);
-			check(texture == expected, "Regional texture update differs from full composition");
-			return rect.w * rect.h;
-		};
-		layer.clear();
-		layer.paint({-2, 1, 16, 8}, image);
-		layer.paint({6, 5, 15, 7}, image);
-		check(present() == w * h, "New texture not fully initialized");
-		check(!present(), "Unchanged text triggered an upload");
-		palette[127].r ^= 255;
-		check(!present(), "Unused palette entry triggered an upload");
-		layer.clear();
-		layer.paint({-2, 1, 16, 8}, std::make_shared<Solid>());
-		layer.paint({6, 5, 15, 7}, std::make_shared<Solid>());
-		check(!present(), "Recreated identical text triggered an upload");
-		const Layer background = layer;
-		layer.paint({6, 5, 15, 7}, image);
-		check(present() > 0, "Second translucent draw was incorrectly deduplicated");
-		layer = background; // Cursor and prompt save/restore in XGR_Screen::flip.
-		check(present() > 0, "Restoring an earlier layer version left stale ink");
-		indexed[17 * pitch + 26] ^= 1;
-		check(!present(), "Occlusion outside text triggered an upload");
-		const int pixel = 6 * pitch + 10;
-		indexed[pixel] = 7;
-		const auto area = present();
-		check((w < sx || area > 0) && area < w * h / 3, "Single covered cell dirtied the layer");
-		indexed[pixel] = 0;
-		rgba[pixel] = 0x01000000;
-		check(!present(), "Changing overlay type without uncovering text caused an upload");
-		rgba[pixel] = 0x00ffffff;
-		present();
-		layer.erase({9, 6, 2, 1});
-		present();
-		indexed[pixel] = 1;
-		check(!present(), "Occlusion in an erased hole dirtied text");
-		indexed[pixel] = 0;
-		palette[7].g ^= 255;
-		present();
-		layer.clear(); // XGR skips empty layers without clearing the SDL texture.
-		layer.paint({25, 12, 4, 3}, image);
-		check(present() < w * h, "Moving a label required a full upload");
-		check(cache.scratch.size() * sizeof(uint32_t) <= 1024 * 1024, "Unbounded scratch image");
-		sx = 29;
-		check(present() == w * h, "A changed logical viewport kept stale pixels");
-		sx = 37;
-		present(false);
-		layer.clear();
-		present(false);
+void indexed_paint() {
+	using namespace vangers::actint;
+	TtfFont font;
+	FontStyle style;
+	style.range = true;
+	style.colour = 48 | (80u << 16);
+	style.colour_size = 1 | (2u << 16);
+	const auto layout = font.layout("Я猫8", style);
+	const int w = layout.width, h = layout.height;
+	const auto pixels = ink(layout, w, h);
+	bool dim = false, bright = false, number = false;
+	for (auto p : pixels) {
+		check(!p || (p > 48 && p <= 63) || (p > 80 && p <= 87), "Ink left its palette bank");
+		dim |= p > 48 && p < 63;
+		bright |= p == 63;
+		number |= p > 80;
 	}
+	check(dim && bright && number, "Indexed text lost coverage or highlighted numbers");
+
+	// Verify both clipping stages, including negative origin, shifted rows,
+	// background in empty cells, parent clipping and guard bytes.
+	const int width = w - 2, height = h - 2;
+	std::vector<uint8_t> buffer(width * height + 2, 9);
+	const SDL_Rect clip{2, 1, width - 4, height - 3};
+	layout.paint(buffer.data() + 1, width, height, -1, -1, &clip);
+	check(buffer.front() == 9 && buffer.back() == 9, "Paint escaped destination");
+	for (int y = 0; y < height; ++y)
+		for (int x = 0; x < width; ++x) {
+			const SDL_Point point{x, y};
+			const auto p = pixels[(y + 1) * w + x + 1];
+			check(
+				buffer[1 + y * width + x] == (p && SDL_PointInRect(&point, &clip) ? p : 9),
+				"Clipped paint lost ink or overwrote the background"
+			);
+		}
+	const auto before = buffer;
+	layout.paint(buffer.data() + 1, width, height, -w, -h);
+	layout.paint(buffer.data() + 1, width, height, width, height);
+	font.layout("", style).paint(buffer.data() + 1, width, height, 0, 0);
+	check(buffer == before, "Offscreen or empty text changed the buffer");
 }
 } // namespace
 
 int main() {
-	texture_updates();
-	SDL_Color palette[256]{};
-	palette[7] = {200, 100, 50, 255};
-	palette[255] = {255, 255, 255, 255};
-	using xgr::text::Layer;
-	const auto solid = std::make_shared<Solid>();
-	Layer source(4, 3);
-	source.paint({-1, 0, 4, 2}, solid);
-	auto pixels = source.render(8, 6, palette);
-	check(pixels[0] == 0x80643219, "Palette colour must be premultiplied by coverage");
-	check(pixels[6] == 0 && pixels[32] == 0, "Layer bounds must clip a draw");
-	uint8_t mask[2] = {0, 1};
-	source.erase({0, 0, 2, 1}, mask, 2);
-	pixels = source.render(8, 6, palette);
-	check(pixels[0] != 0 && pixels[2] == 0, "Transparent bitmap writes must not erase text");
-	Layer destination(8, 6);
-	destination.copy(source, {0, 0, 4, 3}, 3, 2);
-	source.clear();
-	pixels = destination.render(8, 6, palette);
-	check(
-		pixels[2 * 8 + 3] != 0 && pixels[2 * 8 + 4] == 0,
-		"Buffer copies must own their text and preserve partial erasure"
-	);
-	destination.copy(destination, {3, 2, 3, 2}, 0, 0);
-	check(destination.render(8, 6, palette)[0] != 0, "Overlapping copies must snapshot first");
-	destination.erase({0, 0, 8, 6});
-	check(destination.empty(), "Overwritten text must release its retained image");
-
-	// Replacing one field must not erase neighbours whose ink bounds overlap.
-	const auto neighbour = std::make_shared<Solid>();
-	source.paint({0, 0, 4, 3}, neighbour);
-	const auto neighbour_pixels = source.render(8, 6, palette);
-	source.paint({0, 0, 4, 3}, solid);
-	destination.copy(source, {0, 0, 4, 3}, 0, 0);
-	const auto background_pixels = destination.render(8, 6, palette);
-	source.remove(solid.get());
-	check(
-		source.render(8, 6, palette) == neighbour_pixels,
-		"Removing one image damaged overlapping neighbour"
-	);
-	check(
-		destination.render(8, 6, palette) == background_pixels,
-		"Removing one image changed a captured background"
-	);
-	source.remove(neighbour.get());
-	source.remove(neighbour.get());
-	check(source.empty(), "Removed image retained draw entries");
-
-	// Palette lookup happens at presentation, not when text is queued.
-	Layer clipped(4, 3);
-	const SDL_Rect clip{1, 1, 2, 1};
-	clipped.paint({0, 0, 4, 3}, solid, &clip);
-	palette[7] = {20, 10, 0, 255};
-	uint8_t covered[12]{};
-	covered[5] = 1;
-	pixels = clipped.render(8, 6, palette, covered, 4);
-	check(
-		pixels[2 * 8 + 2] == 0 && pixels[2 * 8 + 4] == 0x800a0500 && pixels[0] == 0,
-		"Native clipping, top-layer occlusion and palette fades must compose"
-	);
-	Layer masked_copy(4, 3);
-	masked_copy.copy(clipped, {0, 0, 4, 3}, 0, 0, covered, 4);
-	pixels = masked_copy.render(4, 3, palette);
-	check(pixels[5] && !pixels[6], "Terrain-height copy masks must restrict native text");
-	int key = 0;
-	check(!xgr::text::prepare(&key, 4, 3), "Bitmap mode must not register companion layers");
-	xgr::text::enabled = true;
-	xgr::text::prepare(&key, 4, 3)->paint({0, 0, 4, 3}, solid);
-	check(
-		!xgr::text::prepare(&key, 4, 3, false)->empty(), "Preparing without reset must retain ink"
-	);
-	check(xgr::text::prepare(&key, 8, 6, false)->empty(), "Resize must discard stale coordinates");
-	xgr::text::forget(&key);
-	check(!xgr::text::find(&key), "Released buffers must not retain native text");
-	xgr::text::enabled = false;
-
+	indexed_paint();
 	vangers::actint::TtfFont font(TEST_FONT);
 	vangers::actint::TtfFont embedded;
 	vangers::actint::FontStyle style;
@@ -222,20 +93,12 @@ int main() {
 			bundled_run.width == original_run.width && bundled_run.height == 50,
 			"Relief face metrics differ from approved asset"
 		);
-		Layer a(700, 60), b(700, 60);
-		a.paint(bundled_run.ink_bounds, bundled_run.image);
-		b.paint(original_run.ink_bounds, original_run.image);
-		for (int scale : {1, 2}) {
-			const auto rendered = a.render(700 * scale, 60 * scale, palette);
-			check(
-				rendered == b.render(700 * scale, 60 * scale, palette),
-				"Menu/Display embedding changed outlines"
-			);
-			check(
-				std::any_of(rendered.begin(), rendered.end(), [](auto p) { return p; }),
-				"Relief face has no ink"
-			);
-		}
+		const auto rendered = ink(bundled_run, 700, 60);
+		check(rendered == ink(original_run, 700, 60), "Menu/Display embedding changed ink");
+		check(
+			std::any_of(rendered.begin(), rendered.end(), [](auto p) { return p; }),
+			"Relief face has no ink"
+		);
 	}
 
 	// Low-resolution strokes get light vertical grid fitting, but enlarged
@@ -341,13 +204,10 @@ int main() {
 	}
 	const auto disk_layout = font.layout("Привет 09", style);
 	const auto embedded_layout = embedded.layout("Привет 09", style);
-	Layer disk_layer(200, 30), embedded_layer(200, 30);
-	disk_layer.paint(disk_layout.ink_bounds, disk_layout.image);
-	embedded_layer.paint(embedded_layout.ink_bounds, embedded_layout.image);
 	check(
 		disk_layout.width == embedded_layout.width &&
 			disk_layout.height == embedded_layout.height &&
-			disk_layer.render(400, 60, palette) == embedded_layer.render(400, 60, palette),
+			ink(disk_layout, 200, 30) == ink(embedded_layout, 200, 30),
 		"Embedded and source font must have identical metrics and pixels"
 	);
 	for (const auto text : {"Welcome back, poor pilgarlic!", "Очнулся, жалкий?", "Ёж ёлка 09 $"}) {
@@ -355,23 +215,10 @@ int main() {
 		check(
 			layout.width > 0 && layout.height == 19, "Single-line metrics must use the source cell"
 		);
-		Layer layer(layout.width, layout.height);
-		layer.paint(layout.ink_bounds, layout.image);
-		const auto small = layer.render(layout.width, layout.height, palette);
-		const auto large = layer.render(layout.width * 2, layout.height * 2, palette);
+		const auto pixels = ink(layout, layout.width, layout.height);
 		check(
-			std::any_of(small.begin(), small.end(), [](uint32_t v) { return v; }),
+			std::any_of(pixels.begin(), pixels.end(), [](auto v) { return v; }),
 			"TTF must render real ink"
-		);
-		bool native_detail = false;
-		for (int y = 0; y < layout.height; ++y)
-			for (int x = 0; x < layout.width; ++x) {
-				const int offset = (2 * y) * (2 * layout.width) + 2 * x;
-				native_detail |= large[offset] != large[offset + 1] ||
-								 large[offset] != large[offset + 2 * layout.width];
-			}
-		check(
-			native_detail, "High resolution must rerasterize outlines, not enlarge logical pixels"
 		);
 	}
 	check(font.layout("A\nБ", style).height == 38, "Multiline height must match drawing");
@@ -445,13 +292,9 @@ int main() {
 	style = {};
 	const auto currency = font.layout("$", style),
 			   private_currency = font.layout("\xee\x80\x80", style);
-	Layer currency_layer(20, 22), private_currency_layer(20, 22);
-	currency_layer.paint(currency.ink_bounds, currency.image);
-	private_currency_layer.paint(private_currency.ink_bounds, private_currency.image);
 	check(
 		currency.width == private_currency.width &&
-			currency_layer.render(40, 44, palette) ==
-				private_currency_layer.render(40, 44, palette),
+			ink(currency, 20, 22) == ink(private_currency, 20, 22),
 		"Native Unicode currency alias must not become the CP866 fallback glyph"
 	);
 	// ACS FNC faces use fixed cells, even for narrow letters, spaces and new
@@ -485,11 +328,8 @@ int main() {
 			const auto a = display.layout(text, fixed);
 			fixed.fixed_pitch = true;
 			const auto b = display.layout(text, fixed);
-			Layer left(50, 50), right(50, 50);
-			left.paint(a.ink_bounds, a.image);
-			right.paint(b.ink_bounds, b.image);
 			check(
-				left.render(100, 100, palette) == right.render(100, 100, palette),
+				ink(a, 50, 50) == ink(b, 50, 50),
 				"Fixed pitch stretched or repositioned a glyph's outline"
 			);
 		}
@@ -604,18 +444,6 @@ int main() {
 					"Fractional ACS surface changes between frames"
 				);
 		}
-		SDL_Color first_palette[256], second_palette[256];
-		for (int i = 0; i < 256; ++i) {
-			first_palette[i] = {10, 20, 30, 255};
-			second_palette[i] = {50, 60, 70, 255};
-		}
-		Layer fading(400, 60);
-		fading.paint(shaded.ink_bounds, shaded.image);
-		const auto before = fading.render(400, 60, first_palette);
-		const auto after = fading.render(400, 60, second_palette);
-		check(before != after, "Cached surface froze the displayed palette");
-		for (size_t i = 0; i < before.size(); ++i)
-			check((before[i] >> 24) == (after[i] >> 24), "Palette fade changed cached coverage");
 		// Hover/selection palette changes must not change material or its coverage.
 		material.colour += 16;
 		const auto selected = surface_font.layout("AO Ёж $\xee\x80\x80", material);
@@ -643,55 +471,5 @@ int main() {
 	}
 	check(rejected, "Invalid UTF-8 must not be interpreted as legacy bytes");
 
-	// Layer version tracking, direct cropped render_into, and per-pixel fast path.
-	{
-		SDL_Color pal[256]{};
-		for (int i = 0; i < 256; ++i)
-			pal[i] = {uint8_t(i), uint8_t(255 - i), 128, 255};
-		auto solid = std::make_shared<Solid>();
-		Layer layer(100, 80);
-		const auto v0 = layer.version();
-		layer.erase({0, 0, 10, 10}); // Empty layer: no version bump.
-		check(layer.version() == v0, "No-op erase on empty layer bumped version");
-		layer.paint({10, 10, 40, 20}, solid);
-		const auto v1 = layer.version();
-		check(v1 != v0, "Paint did not bump layer version");
-		layer.erase({70, 50, 10, 10}); // Outside draw bounds: no version bump.
-		check(layer.version() == v1, "Disjoint erase bumped layer version");
-		layer.erase({15, 15, 5, 5}); // Overlaps visible pixels: bumps version.
-		const auto v2 = layer.version();
-		check(v2 != v1, "Overlapping erase did not bump layer version");
-		layer.erase({15, 15, 5, 5}); // Already erased: no version bump.
-		check(layer.version() == v2, "Repeated erase of cleared pixels bumped layer version");
-
-		// Cropped render_into must match explicit copy+render bit-for-bit.
-		Layer cropped(30, 25);
-		cropped.copy(layer, {0, 0, 30, 25}, 0, 0);
-		const auto expected = cropped.render(60, 50, pal);
-		std::vector<uint32_t> direct;
-		layer.render_into(direct, 60, 50, 30, 25, pal);
-		check(direct == expected, "Cropped render_into diverged from copy+render");
-
-		// Per-pixel fast path caches empty buffer and invalidates on prepare/paint.
-		xgr::text::enabled = true;
-		int dummy_buf = 0;
-		xgr::text::forget(&dummy_buf);
-		xgr::text::erase_pixel(&dummy_buf, 3, 4);
-		check(xgr::text::hot_empty_buffer == &dummy_buf, "Empty buffer was not cached as hot");
-		auto *prepared = xgr::text::prepare(&dummy_buf, 32, 32, false);
-		check(
-			prepared && xgr::text::hot_empty_buffer != &dummy_buf,
-			"prepare() did not invalidate hot_empty_buffer"
-		);
-		prepared->paint({2, 2, 10, 10}, solid);
-		const auto before_px = prepared->version();
-		xgr::text::erase_pixel(&dummy_buf, 5, 5);
-		check(
-			prepared->version() != before_px, "erase_pixel() missed painted pixel after prepare()"
-		);
-		xgr::text::forget(&dummy_buf);
-		xgr::text::enabled = false;
-	}
-
-	std::cout << "Native text layer and TTF metrics passed\n";
+	std::cout << "Indexed text and TTF metrics passed\n";
 }

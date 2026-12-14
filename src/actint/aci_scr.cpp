@@ -58,8 +58,15 @@ int acsGetMaxFrame(int res_id);
 
 void aOutStr(int x, int y, int font, int color, unsigned char *str, int space = 1);
 
-std::shared_ptr<const xgr::text::Image>
-acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space);
+void acsOutStr(
+	int x,
+	int y,
+	int fnt,
+	int col,
+	unsigned char *str,
+	int space,
+	vangers::text::Underlay *background
+);
 void aciPutSpr32(int x, int y, int sx, int sy, void *buf, int col, int col_sz);
 int acsStrLen(int fnt, unsigned char *str, int space);
 
@@ -548,7 +555,6 @@ void aciScreenResourceBMO::load(void) {
 }
 
 void aciScreenResourceBMO::free(void) {
-	xgr::text::forget(data);
 	if (flags & ACS_LOADED) {
 		if (data) {
 			delete[] data;
@@ -1456,12 +1462,7 @@ void aciScreenScroller::Change(int x) {
 }
 
 void aciScreenInputField::redraw(void) {
-	// BMO restoration does not cover padding/overhang outside the field. Retire
-	// only our previous draw, not its whole rectangle (which may overlap labels).
-	if (const auto previous = nativeText.lock())
-		if (auto *layer = xgr::text::find(XGR_Obj.get_active_render_buffer()))
-			layer->remove(previous.get());
-	nativeText.reset();
+	textBackground.restore(XGR_Obj.get_active_render_buffer(), XGR_MAXX, XGR_MAXY);
 	aciScreenObject::redraw();
 	int x = PosX;
 	if (flags & ACS_ALIGN_CENTER) {
@@ -1477,9 +1478,9 @@ void aciScreenInputField::redraw(void) {
 		x += (SizeX - width) / 2;
 	}
 	if (flags & ACS_ISCREEN_FONT)
-		nativeText = acsOutStr(x, PosY, font, Color, (unsigned char *)string, Space);
+		acsOutStr(x, PosY, font, Color, (unsigned char *)string, Space, &textBackground);
 	else
-		nativeText = aOutStrUtf8(x, PosY, font, Color, string, Space);
+		aOutStrUtf8(x, PosY, font, Color, string, Space, &textBackground);
 }
 
 void aciScreenDispatcher::ChangeScroller(int obj_id, int x) {
@@ -1619,10 +1620,17 @@ void acsFreeFonts(void) {
 	acsFntTable = NULL;
 }
 
-std::shared_ptr<const xgr::text::Image>
-acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space) {
+void acsOutStr(
+	int x,
+	int y,
+	int fnt,
+	int col,
+	unsigned char *str,
+	int space,
+	vangers::text::Underlay *background
+) {
 	if (acsTtf)
-		return aPaintScreenText(x, y, acsLayout((const char *)str, fnt, col, space));
+		return aPaintScreenText(x, y, acsLayout((const char *)str, fnt, col, space), background);
 	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
 	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str), col_sz;
@@ -1651,7 +1659,6 @@ acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space) {
 			_x += sx - ch->RightOffs - ch->LeftOffs + space;
 		}
 	}
-	return {};
 }
 
 int aciScreenDispatcher::GetObjectValue(int obj_id, int flag) {
@@ -1742,6 +1749,7 @@ void aciScreenInputField::Quant(void) {
 }
 
 void aciScreenInputField::init(void) {
+	textBackground.changes.clear();
 	Color = Color0;
 	flags &= ~ACS_ACTIVE_STRING;
 }

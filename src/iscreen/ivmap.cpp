@@ -141,7 +141,6 @@ void ivrtMap::init(void) {
 }
 
 void ivrtMap::finit(void) {
-	xgr::text::forget(this);
 #ifdef SAVE_ABILITY
 	int max = iYCYCL(downLine + 1);
 	int i = upLine;
@@ -825,11 +824,6 @@ static void render_region(int LowX, int LowY, int HiX, int HiY, bool copy_to_scr
 			std::min(int(H_SIZE), ((SizeX + 1) & ~1) + int(iXCYCL(shadow_start_x - x)));
 		const int start = iXCYCL(HiX - width + 1);
 		const int first = std::min(width, int(H_SIZE) - start);
-		if (auto *layer = xgr::text::find(ivMap)) {
-			layer->erase({start, y, first, 1});
-			if (first < width)
-				layer->erase({0, y, width - first, 1});
-		}
 		if (copy_to_screen && y < XGR_MAXY) {
 			put_map(start, y, first, 1);
 			if (first < width)

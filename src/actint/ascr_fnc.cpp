@@ -51,7 +51,6 @@ void init_ttf_font() {
 		return;
 	try {
 		ttf_font = std::make_unique<vangers::actint::TtfFont>();
-		xgr::text::enabled = true;
 	} catch (const std::exception &error) {
 		ErrH.Abort(error.what());
 	}
@@ -104,33 +103,6 @@ vangers::actint::TextLayout native_layout(
 	return native_layout(value.data(), style);
 }
 
-std::shared_ptr<const xgr::text::Image> native_paint(
-	void *buffer,
-	int x,
-	int y,
-	const vangers::actint::TextLayout &layout,
-	bool screen = false
-) {
-	if (!layout.image)
-		return {};
-	auto *layer =
-		screen ? xgr::text::prepare(buffer, XGR_MAXX, XGR_MAXY, false) : xgr::text::find(buffer);
-	if (!layer) {
-		ErrH.Abort("actint TTF: unregistered text buffer");
-		return {};
-	}
-	const SDL_Rect clip{XGR_Obj.clipLeft,
-		XGR_Obj.clipTop,
-		XGR_Obj.clipRight - XGR_Obj.clipLeft,
-		XGR_Obj.clipBottom - XGR_Obj.clipTop};
-	auto bounds = layout.ink_bounds;
-	bounds.x += x;
-	bounds.y += y;
-	layer->paint(
-		bounds, layout.image, screen && XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr
-	);
-	return layout.image;
-}
 } // namespace
 
 #include "credits.h"
@@ -1980,7 +1952,6 @@ void mem_putspr(
 	unsigned char *src,
 	unsigned char *dest
 ) {
-	xgr::text::erase(dest, {x, y, sx, sy}, src, sx);
 	int i, j, index = 0, b_index = 0;
 
 	index = x + y * bsx;
@@ -4731,8 +4702,6 @@ void ibsout(int x, int y, void *ptr, uint8_t *renderBuffer) {
 		pbuf += 4;
 		_y = *((int *)pbuf);
 		pbuf += 4;
-
-		xgr::text::erase(vbuf, {_x + x, _y + y, cnt, 1});
 		memcpy(vbuf + offs_table[_y + y] + _x + x, pbuf, cnt);
 		pbuf += cnt;
 
@@ -7382,9 +7351,29 @@ int sdlEventToCode(SDL_Event *event) {
 
 // The model stays UTF-8. Native width/draw share one layout; only the optional
 // bitmap view is lossy for glyphs outside CP866. Legacy APIs remain unchanged.
-std::shared_ptr<const xgr::text::Image>
-aPaintScreenText(int x, int y, const vangers::actint::TextLayout &layout) {
-	return native_paint(XGR_Obj.get_active_render_buffer(), x, y, layout, true);
+bool aUsingTtf() {
+	return bool(ttf_font);
+}
+
+void aPaintScreenText(
+	int x,
+	int y,
+	const vangers::actint::TextLayout &layout,
+	vangers::text::Underlay *background
+) {
+	const SDL_Rect clip{XGR_Obj.clipLeft,
+		XGR_Obj.clipTop,
+		XGR_Obj.clipRight - XGR_Obj.clipLeft,
+		XGR_Obj.clipBottom - XGR_Obj.clipTop};
+	layout.paint(
+		XGR_Obj.get_active_render_buffer(),
+		XGR_MAXX,
+		XGR_MAXY,
+		x,
+		y,
+		XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr,
+		background
+	);
 }
 
 int aOutSystemTextUtf8(int x, int y, sqFont &font, const char *text, int color) {
@@ -7431,11 +7420,12 @@ void aPutStrUtf8(
 	int color,
 	const void *text,
 	int bsx,
+	int bsy,
 	unsigned char *buf,
 	int space
 ) {
 	if (ttf_font) {
-		native_paint(buf, x, y, native_layout(text, aScrFonts[font], color, 0, space));
+		native_layout(text, aScrFonts[font], color, 0, space).paint(buf, bsx, bsy, x, y);
 		return;
 	}
 
@@ -7451,11 +7441,13 @@ void aPutStr32Utf8(
 	int color_size,
 	const void *text,
 	int bsx,
+	int bsy,
 	void *buf,
 	int space
 ) {
 	if (ttf_font) {
-		native_paint(buf, x, y, native_layout(text, aScrFonts32[font], color, color_size, space));
+		native_layout(text, aScrFonts32[font], color, color_size, space)
+			.paint(static_cast<uint8_t *>(buf), bsx, bsy, x, y);
 		return;
 	}
 
@@ -7463,16 +7455,22 @@ void aPutStr32Utf8(
 	aPutStr32(x, y, font, color, color_size, raster.data(), bsx, buf, space);
 }
 
-std::shared_ptr<const xgr::text::Image>
-aOutStrUtf8(int x, int y, int font, int color, const void *text, int space) {
+void aOutStrUtf8(
+	int x,
+	int y,
+	int font,
+	int color,
+	const void *text,
+	int space,
+	vangers::text::Underlay *background
+) {
 	if (ttf_font)
 		return aPaintScreenText(
-			x, y, native_layout(text, aScrFonts[font], color, 0, space, 1, false)
+			x, y, native_layout(text, aScrFonts[font], color, 0, space, 1, false), background
 		);
 
 	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts[font]->Size);
 	aOutStr(x, y, font, color, (unsigned char *)raster.data(), space);
-	return {};
 }
 
 void aOutText32Utf8(int x, int y, int color, const void *text, int font, int hspace, int vspace) {

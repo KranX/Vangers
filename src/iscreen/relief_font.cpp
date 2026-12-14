@@ -41,7 +41,7 @@ constexpr double relief_grain_amplitude = 2.1;
 // Optical weight, not a new outline or advance. A separable max filter
 // widens the mask within the same padded cell; keep the original raster for
 // the first pass so traversal order cannot stretch strokes on one side.
-void strengthen_strokes(xgr::text::Raster &mask, int radius) {
+void strengthen_strokes(vangers::text::Raster &mask, int radius) {
 	const int w = mask.width, h = mask.height;
 	std::vector<uint8_t> horizontal(size_t(w) * h);
 	for (int y = 0; y < h; ++y)

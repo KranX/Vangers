@@ -16,7 +16,7 @@ inline void set_mouse_prompt(XGR_MousePromptData *prompt, const char *text) {
 		},
 		[](void *text, int font, int space) { return aTextWidth32Utf8(text, font, space); },
 		[](void *text, int font, int space) { return aTextHeight32Utf8(text, font, space); }};
-	if (xgr::text::enabled) {
+	if (aUsingTtf()) {
 		prompt->textCallbacks = &callbacks;
 		prompt->init_text(text);
 		return;
