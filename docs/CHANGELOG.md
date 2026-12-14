@@ -29,6 +29,11 @@
   `Object:set_position`, `view` в create и фильтры/aliases в `find`.
 - `IsLuaMode` теперь распознаёт `kind = "lua"`, поэтому schema 2 режимы
   идут через Lua mode runtime, а не legacy C++ driver.
+- Schema 2 live replicated objects переведены на 64-битные ID
+  (`BehaviorContext::id`, `NetObject`, `ctx.net.objects.get/find/delete`,
+  `object:id()`); `SyncFromSink` больше не отбрасывает серверные
+  `EntityId > 0xffffffff` (R-03), поэтому змейка снова видит чекпоинты и
+  progress-объект.
 
 ### Removed
 

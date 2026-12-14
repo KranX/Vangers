@@ -25,7 +25,7 @@ class TypeRegistry;
 // Plain data passed to a behavior hook. It contains no pointers and no live
 // game objects; C++ remains the owner of simulation, collision and rendering.
 struct BehaviorContext {
-	std::uint32_t id = 0;
+	std::uint64_t id = 0;
 	std::uint32_t version = 1;
 	std::string type;
 	std::string name;

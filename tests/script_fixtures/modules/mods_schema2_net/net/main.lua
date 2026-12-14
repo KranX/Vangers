@@ -79,4 +79,17 @@ function mod:net_object()
 	return object
 end
 
+function mod:net_find_id()
+	local found = saved_ctx.net.objects.find({
+		object_type = "net:object/marker",
+		limit = 1,
+	})
+	return found[1] and found[1]:id() or -1
+end
+
+function mod:net_get_value(id)
+	local found = saved_ctx.net.objects.get(id)
+	return found and found:get("value") or -1
+end
+
 return mod

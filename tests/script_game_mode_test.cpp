@@ -152,6 +152,28 @@ class TestNetworkSink final: public vangers::script::LiveNetworkSink {
 	int map_size_y = 16384;
 };
 
+class TestModeSink final: public vangers::script::LiveModeSink {
+  public:
+	void Finish(const std::string &reason) override {
+		(void)reason;
+	}
+	void SetCompass(int x, int y, int world) override {
+		(void)x;
+		(void)y;
+		(void)world;
+		++compass_calls;
+	}
+	void SetSpawn(int x, int y) override {
+		(void)x;
+		(void)y;
+	}
+	void Message(const std::string &text) override {
+		(void)text;
+	}
+
+	int compass_calls = 0;
+};
+
 } // namespace
 
 int main() {
@@ -248,8 +270,11 @@ int main() {
 	{
 		LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
 		TestNetworkSink sink;
+		sink.next_id = 0x100000001ULL;
+		TestModeSink mode_sink;
 		session.SetExtTypesEnabled(true);
 		session.SetNetworkSink(&sink);
+		session.SetModeSink(&mode_sink);
 		error.clear();
 		Check(session.Initialize(&error), "initialize shipped mods live session", error);
 		core::ActorState player;
@@ -281,6 +306,7 @@ int main() {
 			mode_ctx.name = mode_name;
 			sink.entities.clear();
 			sink.creates.clear();
+			const int compass_before = mode_sink.compass_calls;
 			session.SetGameModeContext(mode_ctx);
 			session.SetNowMs(1000);
 			for (int tick = 1; tick <= 8; ++tick) {
@@ -313,13 +339,25 @@ int main() {
 			} else if (mode == "snake:snake") {
 				Check(sink.HasCreate("snake:object/checkpoint"), "snake checkpoints created");
 				Check(sink.HasCreate("snake:object/progress"), "snake progress created");
+				Check(
+					mode_sink.compass_calls > compass_before,
+					"snake sees 64-bit replicated objects and sets compass"
+				);
 			} else if (mode == "timed_race:timed_race") {
 				Check(sink.HasCreate("timed_race:object/timer"), "timed race timer created");
 				Check(sink.HasCreate("timed_race:object/checkpoint"), "timed race checkpoints created");
 				Check(sink.HasCreate("timed_race:object/progress"), "timed race progress created");
+				Check(
+					mode_sink.compass_calls > compass_before,
+					"timed race sees 64-bit replicated objects and sets compass"
+				);
 			} else if (mode == "snake_campaign:snake_campaign") {
 				Check(sink.HasCreate("snake_campaign:object/checkpoint"), "campaign checkpoints created");
 				Check(sink.HasCreate("snake_campaign:object/progress"), "campaign progress created");
+				Check(
+					mode_sink.compass_calls > compass_before,
+					"snake campaign sees 64-bit replicated objects and sets compass"
+				);
 			}
 		}
 

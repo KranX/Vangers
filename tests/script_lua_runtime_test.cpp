@@ -494,6 +494,8 @@ int main() {	using namespace vangers::script;
 	// on_rejected.
 	error.clear();
 	RecordingNetworkSink net_sink;
+	const std::uint64_t high_id = 0x100000001ULL;
+	net_sink.next_id = high_id;
 	Check(host.LoadMods("modules/mods_schema2_net", &error), "load net schema2 mod", error);
 	LuaObjectRuntime net_runtime(engine, host, data);
 	net_runtime.SetNetworkSink(&net_sink);
@@ -542,15 +544,26 @@ int main() {	using namespace vangers::script;
 	);
 	Check(
 		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
-			return line.find("net:created_cb\t1\t3") != std::string::npos;
+			return line.find("net:created_cb\t4294967297\t3") != std::string::npos;
 		}),
-		"net on_created callback"
+		"net on_created callback with 64-bit id"
 	);
 	Check(
 		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
-			return line.find("net:global_created\t1\t3") != std::string::npos;
+			return line.find("net:global_created\t4294967297\t3") != std::string::npos;
 		}),
-		"net global created event"
+		"net global created event with 64-bit id"
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_object():id() == 4294967297)\n"
+			"assert(vangers.mods.net.net_find_id() == 4294967297)\n"
+			"assert(vangers.mods.net:net_get_value(4294967297) == 3)\n",
+			"net 64-bit id lookup",
+			&error
+		),
+		"net find/get preserve 64-bit id",
+		error
 	);
 	Check(
 		engine.LoadString(
@@ -565,6 +578,7 @@ int main() {	using namespace vangers::script;
 	Check(net_sink.updates.size() == 1, "coalesced update submitted");
 	if (net_sink.updates.size() == 1) {
 		const auto &update = net_sink.updates[0];
+		Check(update.id == high_id, "net update 64-bit id");
 		Check(update.revision == 1, "net update revision");
 		const auto value = std::find_if(
 			update.properties.begin(),
@@ -628,10 +642,14 @@ int main() {	using namespace vangers::script;
 	Check(net_runtime.FlushNetwork(&error), "net delete flush", error);
 	Check(net_sink.deletes.size() == 1, "net delete submitted");
 	Check(
+		net_sink.deletes.size() == 1 && net_sink.deletes[0] == high_id,
+		"net delete 64-bit id"
+	);
+	Check(
 		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
-			return line.find("net:global_removed\t1\tdeleted") != std::string::npos;
+			return line.find("net:global_removed\t4294967297\tdeleted") != std::string::npos;
 		}),
-		"net removed event"
+		"net removed event with 64-bit id"
 	);
 
 	net_sink.reject = true;

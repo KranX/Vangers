@@ -162,7 +162,7 @@ struct LiveBehaviorHost::Impl {
 	};
 
 	struct NetObject {
-		std::uint32_t id = 0;
+		std::uint64_t id = 0;
 		std::string type;
 		std::uint16_t type_version = 1;
 		std::string name;
@@ -224,14 +224,14 @@ struct LiveBehaviorHost::Impl {
 	std::unordered_map<std::string, std::string> aliases;
 	std::map<std::string, Mode> modes;
 	std::vector<Mod> mods;
-	std::unordered_map<std::uint32_t, int> properties;
-	std::map<std::uint32_t, NetObject> net_objects;
+	std::unordered_map<std::uint64_t, int> properties;
+	std::map<std::uint64_t, NetObject> net_objects;
 	std::map<std::uint32_t, Creation> creations;
 	std::vector<std::uint32_t> pending_create_ids;
-	std::vector<std::uint32_t> pending_deletes;
+	std::vector<std::uint64_t> pending_deletes;
 	std::unordered_map<std::string, std::vector<int>> global_net_events;
 	std::vector<int> retired_properties;
-	std::uint32_t next_net_id = 1;
+	std::uint64_t next_net_id = 1;
 	std::uint32_t next_creation_id = 1;
 	LiveNetworkSink *network_sink = nullptr;
 	LiveBehaviorHost::CompassIntent compass_intent;
@@ -675,7 +675,7 @@ struct LiveBehaviorHost::Impl {
 		return luaL_ref(L, LUA_REGISTRYINDEX);
 	}
 
-	int PropertyRef(const ObjectType &type, std::uint32_t id) {
+	int PropertyRef(const ObjectType &type, std::uint64_t id) {
 		const auto found = properties.find(id);
 		if (found != properties.end()) {
 			return found->second;
@@ -685,7 +685,7 @@ struct LiveBehaviorHost::Impl {
 		return ref;
 	}
 
-	void ReleaseProperties(std::uint32_t id) {
+	void ReleaseProperties(std::uint64_t id) {
 		const auto found = properties.find(id);
 		if (found == properties.end()) {
 			return;
@@ -718,7 +718,7 @@ struct LiveBehaviorHost::Impl {
 		return found == creations.end() ? nullptr : &found->second;
 	}
 
-	Creation *FindCreationForObject(std::uint32_t object_id) {
+	Creation *FindCreationForObject(std::uint64_t object_id) {
 		for (auto &entry : creations) {
 			if (entry.second.state == CreationState::Created &&
 				entry.second.object.id == object_id) {
@@ -728,7 +728,7 @@ struct LiveBehaviorHost::Impl {
 		return nullptr;
 	}
 
-	bool EraseNetObject(std::uint32_t id) {
+	bool EraseNetObject(std::uint64_t id) {
 		const auto found = net_objects.find(id);
 		if (found == net_objects.end()) {
 			return false;
@@ -824,15 +824,15 @@ struct LiveBehaviorHost::Impl {
 		return id;
 	}
 
-	std::uint32_t AllocateNetId() {
-		const std::uint32_t id = next_net_id++;
+	std::uint64_t AllocateNetId() {
+		const std::uint64_t id = next_net_id++;
 		if (next_net_id == 0) {
 			next_net_id = 1;
 		}
 		return id;
 	}
 
-	NetObject *FindNetObject(std::uint32_t id) {
+	NetObject *FindNetObject(std::uint64_t id) {
 		const auto found = net_objects.find(id);
 		return found == net_objects.end() ? nullptr : &found->second;
 	}
@@ -864,7 +864,7 @@ struct LiveBehaviorHost::Impl {
 		return false;
 	}
 
-	bool QueueDeleteNetObject(std::uint32_t id, std::string *error) {
+	bool QueueDeleteNetObject(std::uint64_t id, std::string *error) {
 		NetObject *object = FindNetObject(id);
 		if (object == nullptr) {
 			if (error != nullptr) {
@@ -1988,7 +1988,7 @@ struct LiveBehaviorHost::Impl {
 		lua_State *L,
 		Impl *impl,
 		ObjectType *type,
-		std::uint32_t id,
+		std::uint64_t id,
 		int property_ref,
 		lua_CFunction function,
 		const char *name
@@ -2073,7 +2073,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaObjectIsValid(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(5)));
-		const auto id = static_cast<std::uint32_t>(lua_tointeger(L, lua_upvalueindex(3)));
+		const auto id = static_cast<std::uint64_t>(lua_tointeger(L, lua_upvalueindex(3)));
 		if (impl != nullptr && id != 0) {
 			lua_pushboolean(L, impl->FindNetObject(id) != nullptr ? 1 : 0);
 			return 1;
@@ -2344,7 +2344,7 @@ struct LiveBehaviorHost::Impl {
 		);
 		Creation *creation = impl != nullptr ? impl->FindCreation(id) : nullptr;
 		if (creation != nullptr && creation->state == CreationState::Created) {
-			lua_pushinteger(L, creation->object.id);
+			lua_pushinteger(L, static_cast<lua_Integer>(creation->object.id));
 		} else {
 			lua_pushnil(L);
 		}
@@ -2468,7 +2468,7 @@ struct LiveBehaviorHost::Impl {
 		std::size_t event_length = 0;
 		const char *event = lua_tolstring(L, lua_upvalueindex(2), &event_length);
 		const int ref = static_cast<int>(lua_tointeger(L, lua_upvalueindex(3)));
-		const auto object_id = static_cast<std::uint32_t>(
+		const auto object_id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(4))
 		);
 		if (impl != nullptr && event != nullptr) {
@@ -2498,20 +2498,20 @@ struct LiveBehaviorHost::Impl {
 		Impl *impl,
 		const std::string &event,
 		int ref,
-		std::uint32_t object_id
+		std::uint64_t object_id
 	) {
 		lua_newtable(L);
 		lua_pushlightuserdata(L, impl);
 		lua_pushlstring(L, event.data(), event.size());
 		lua_pushinteger(L, ref);
-		lua_pushinteger(L, object_id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object_id));
 		lua_pushcclosure(L, LuaSubscriptionCancel, 4);
 		lua_setfield(L, -2, "cancel");
 	}
 
 	static int LuaNetObjectIsValid(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		lua_pushboolean(L, impl != nullptr && impl->FindNetObject(id) != nullptr ? 1 : 0);
@@ -2520,7 +2520,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectDelete(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		std::string error;
@@ -2537,7 +2537,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectRevision(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
@@ -2564,7 +2564,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectField(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		const int field = static_cast<int>(lua_tointeger(L, lua_upvalueindex(3)));
@@ -2612,12 +2612,12 @@ struct LiveBehaviorHost::Impl {
 	static void PushNetObjectField(
 		lua_State *L,
 		Impl *impl,
-		std::uint32_t id,
+		std::uint64_t id,
 		int field,
 		const char *name
 	) {
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, id);
+		lua_pushinteger(L, static_cast<lua_Integer>(id));
 		lua_pushinteger(L, field);
 		lua_pushcclosure(L, LuaNetObjectField, 3);
 		lua_setfield(L, -2, name);
@@ -2625,7 +2625,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectView(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
@@ -2646,7 +2646,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectSetVisibleTo(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		const char *visible_to = luaL_checkstring(L, 2);
@@ -2674,7 +2674,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectSetView(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
@@ -2744,7 +2744,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectCanChange(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
@@ -2754,7 +2754,7 @@ struct LiveBehaviorHost::Impl {
 
 	static int LuaNetObjectOn(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		const char *event = luaL_checkstring(L, 2);
@@ -2814,34 +2814,34 @@ struct LiveBehaviorHost::Impl {
 		context.y = object.y;
 		PushObjectTable(L, impl, type, context, object.properties);
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectDelete, 2);
 		lua_setfield(L, -2, "delete");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectRevision, 2);
 		lua_setfield(L, -2, "revision");
 		lua_pushinteger(L, object.properties);
 		lua_pushcclosure(L, LuaNetObjectProperties, 1);
 		lua_setfield(L, -2, "properties");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectSetVisibleTo, 2);
 		lua_setfield(L, -2, "set_visible_to");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectIsValid, 2);
 		lua_setfield(L, -2, "is_valid");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectSetView, 2);
 		lua_setfield(L, -2, "set_view");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectView, 2);
 		lua_setfield(L, -2, "view");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectOn, 2);
 		lua_setfield(L, -2, "on");
 		PushNetObjectField(L, impl, object.id, 0, "type_version");
@@ -2853,22 +2853,22 @@ struct LiveBehaviorHost::Impl {
 		PushNetObjectField(L, impl, object.id, 6, "visible_to");
 		PushNetObjectField(L, impl, object.id, 7, "team");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectCanChange, 2);
 		lua_setfield(L, -2, "can_update");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectCanChange, 2);
 		lua_setfield(L, -2, "can_delete");
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
+		lua_pushinteger(L, static_cast<lua_Integer>(object.id));
 		lua_pushcclosure(L, LuaNetObjectSetPosition, 2);
 		lua_setfield(L, -2, "set_position");
 	}
 
 	static int LuaNetObjectSetPosition(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
-		const auto id = static_cast<std::uint32_t>(
+		const auto id = static_cast<std::uint64_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
@@ -2933,7 +2933,7 @@ struct LiveBehaviorHost::Impl {
 		return true;
 	}
 
-	void InvokeNetCreate(std::uint32_t id) {
+	void InvokeNetCreate(std::uint64_t id) {
 		NetObject *object = FindNetObject(id);
 		if (object == nullptr) {
 			return;
@@ -2956,7 +2956,7 @@ struct LiveBehaviorHost::Impl {
 		}
 	}
 
-	void InvokeNetDestroy(std::uint32_t id, const char *reason) {
+	void InvokeNetDestroy(std::uint64_t id, const char *reason) {
 		NetObject *object = FindNetObject(id);
 		if (object == nullptr) {
 			return;
@@ -2992,7 +2992,7 @@ struct LiveBehaviorHost::Impl {
 		}
 		has_last_net_tick_now = true;
 		last_net_tick_now_ms = context_now_ms;
-		std::vector<std::uint32_t> ids;
+		std::vector<std::uint64_t> ids;
 		ids.reserve(net_objects.size());
 		for (const auto &entry : net_objects) {
 			if (!entry.second.deleting) {
@@ -3001,7 +3001,7 @@ struct LiveBehaviorHost::Impl {
 		}
 		bool ok = true;
 		std::string first_error;
-		for (const std::uint32_t id : ids) {
+		for (const std::uint64_t id : ids) {
 			NetObject *object = FindNetObject(id);
 			if (object == nullptr) {
 				continue;
@@ -3185,7 +3185,7 @@ struct LiveBehaviorHost::Impl {
 			lua_pushnil(L);
 			return 1;
 		}
-		NetObject *object = impl->FindNetObject(static_cast<std::uint32_t>(id));
+		NetObject *object = impl->FindNetObject(static_cast<std::uint64_t>(id));
 		if (object == nullptr) {
 			lua_pushnil(L);
 			return 1;
@@ -3441,7 +3441,7 @@ struct LiveBehaviorHost::Impl {
 			return PushNilError(L, "object_not_found", "unknown object id");
 		}
 		std::string error;
-		if (!impl->QueueDeleteNetObject(static_cast<std::uint32_t>(id), &error)) {
+		if (!impl->QueueDeleteNetObject(static_cast<std::uint64_t>(id), &error)) {
 			const bool queue_full = error.rfind("queue_full", 0) == 0;
 			return PushNilError(
 				L,
@@ -3581,7 +3581,7 @@ struct LiveBehaviorHost::Impl {
 		lua_pop(L, 1);
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(5)));
 		if (impl != nullptr) {
-			const auto id = static_cast<std::uint32_t>(
+			const auto id = static_cast<std::uint64_t>(
 				lua_tointeger(L, lua_upvalueindex(3))
 			);
 			if (NetObject *object = impl->FindNetObject(id)) {
@@ -3656,14 +3656,14 @@ struct LiveBehaviorHost::Impl {
 	}
 
 	bool MakeNetObject(const LiveNetworkObject &entity, NetObject *object) {
-		if (object == nullptr || entity.id == 0 || entity.id > 0xffffffffu) {
+		if (object == nullptr || entity.id == 0) {
 			return false;
 		}
 		ObjectType *type = FindMutable(entity.object_type);
 		if (type == nullptr) {
 			return false;
 		}
-		object->id = static_cast<std::uint32_t>(entity.id);
+		object->id = entity.id;
 		object->type = type->canonical_name;
 		object->type_version = entity.type_version;
 		object->name = type->canonical_name;
@@ -3700,10 +3700,10 @@ struct LiveBehaviorHost::Impl {
 			return;
 		}
 		const std::vector<LiveNetworkObject> entities = network_sink->Objects();
-		std::map<std::uint32_t, const LiveNetworkObject *> remote;
+		std::map<std::uint64_t, const LiveNetworkObject *> remote;
 		for (const LiveNetworkObject &entity : entities) {
-			if (entity.id > 0 && entity.id <= 0xffffffffu) {
-				remote[static_cast<std::uint32_t>(entity.id)] = &entity;
+			if (entity.id > 0) {
+				remote[entity.id] = &entity;
 			}
 		}
 		for (const auto &entry : remote) {
@@ -3730,7 +3730,7 @@ struct LiveBehaviorHost::Impl {
 						}
 					}
 				}
-				const std::uint32_t id = object.id;
+				const std::uint64_t id = object.id;
 				net_objects[id] = std::move(object);
 				InvokeNetCreate(id);
 				const auto push_object = [this, id](lua_State *state) {
@@ -3759,7 +3759,7 @@ struct LiveBehaviorHost::Impl {
 				for (const LiveNetworkProperty &field : entity.properties) {
 					ApplyNetField(L, *existing, field);
 				}
-				const std::uint32_t id = existing->id;
+				const std::uint64_t id = existing->id;
 				const auto push_object = [this, id](lua_State *state) {
 					NetObject *current = FindNetObject(id);
 					if (current != nullptr) {
@@ -3772,13 +3772,13 @@ struct LiveBehaviorHost::Impl {
 				EmitGlobalNet("updated", push_object, 1);
 			}
 		}
-		std::vector<std::uint32_t> removed;
+		std::vector<std::uint64_t> removed;
 		for (const auto &entry : net_objects) {
 			if (remote.find(entry.first) == remote.end() && !entry.second.deleting) {
 				removed.push_back(entry.first);
 			}
 		}
-		for (const std::uint32_t id : removed) {
+		for (const std::uint64_t id : removed) {
 			NetObject *object = FindNetObject(id);
 			if (object == nullptr) {
 				continue;
@@ -3815,7 +3815,7 @@ struct LiveBehaviorHost::Impl {
 			Creation &creation = entry.second;
 			if (creation.state == CreationState::Created && !creation.created_delivered &&
 				creation.on_created != LUA_NOREF) {
-				const std::uint32_t object_id = creation.object.id;
+				const std::uint64_t object_id = creation.object.id;
 				const auto push_object = [this, object_id](lua_State *L) {
 					NetObject *object = FindNetObject(object_id);
 					if (object != nullptr) {
@@ -3919,7 +3919,7 @@ struct LiveBehaviorHost::Impl {
 				if (object.revision == 0) {
 					object.revision = 1;
 				}
-				const std::uint32_t id = object.id;
+				const std::uint64_t id = object.id;
 				const auto push_object = [this, id](lua_State *state) {
 					NetObject *current = FindNetObject(id);
 					if (current != nullptr) {
@@ -3988,7 +3988,7 @@ struct LiveBehaviorHost::Impl {
 		}
 		pending_create_ids.clear();
 
-		std::vector<std::uint32_t> updated_ids;
+		std::vector<std::uint64_t> updated_ids;
 		for (auto &entry : net_objects) {
 			NetObject &object = entry.second;
 			if (!object.dirty || object.deleting) {
@@ -4028,7 +4028,7 @@ struct LiveBehaviorHost::Impl {
 				note_error(submit_error.empty() ? "network update rejected" : submit_error);
 			}
 		}
-		for (const std::uint32_t object_id : updated_ids) {
+		for (const std::uint64_t object_id : updated_ids) {
 			NetObject *object = FindNetObject(object_id);
 			if (object == nullptr) {
 				continue;
@@ -4045,8 +4045,8 @@ struct LiveBehaviorHost::Impl {
 			EmitGlobalNet("updated", push_object, 1);
 		}
 
-		std::vector<std::pair<std::uint32_t, std::string>> removed;
-		for (const std::uint32_t object_id : pending_deletes) {
+		std::vector<std::pair<std::uint64_t, std::string>> removed;
+		for (const std::uint64_t object_id : pending_deletes) {
 			NetObject *object = FindNetObject(object_id);
 			if (object == nullptr) {
 				continue;

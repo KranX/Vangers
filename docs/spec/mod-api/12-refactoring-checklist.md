@@ -1221,6 +1221,17 @@ repo может отличаться.
     новые имена.
   - **Готово:** `mod_api_ci` и профильные ctest зелёные.
 
+- [x] **R-03. Schema 2 live replicated objects поддерживают 64-битные ID.**
+  - `BehaviorContext::id`, `NetObject::id`, `net_objects`, `remote`,
+    `pending_deletes`, callbacks/upvalues, `ctx.net.objects.get/find/delete`
+    и `object:id()` работают с `std::uint64_t`; `SyncFromSink` принимает
+    все ненулевые ID без фильтра `<= 0xffffffff`. Creation handles остались
+    32-битными.
+  - **Готово:** `script_lua_runtime_test` проверяет `id = 0x100000001`
+    (on_created, find/get, update/delete), `script_game_mode_test` прогоняет
+    встроенные режимы с high ID и проверяет compass у `snake`, `timed_race`
+    и `snake_campaign`; `mod_api_ci` и профильные ctest зелёные.
+
 ## 12.9. Что не входит
 
 - Серверная реализация: отдельный репозиторий. Это не значит, что сервер
