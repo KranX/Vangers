@@ -23,6 +23,15 @@ int main() {
 	}
 	check(scalars.empty() && last_scalar(scalars) == 0, "Empty UTF-8 suffix");
 	check(compose_pairs("e\u0301 か\u3099 A\u0308") == "é が Ä", "Canonical font pairs");
+	check(
+		compose_pairs("Е\u0308 C\u0327\u0301 は\u309a") == "Ё Ḉ ぱ",
+		"Composed glyph must remain available for the next mark"
+	);
+	check(
+		combining_mark(0x0301) && combining_mark(0x093e) && combining_mark(0x20dd) &&
+			!combining_mark(U'Ё') && !combining_mark(U'か'),
+		"Wrapping needs non-spacing, spacing and enclosing marks only"
+	);
 	check(compose_pairs("\u1100\u1161") == "가", "Non-mark canonical pair was dropped");
 	check(compose_pairs("РУССКИЙ English") == "РУССКИЙ English", "Unchanged stock text");
 	const auto measure = [](std::string_view s) { return int(text_length(s)); };

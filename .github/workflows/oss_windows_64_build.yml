@@ -47,6 +47,7 @@ jobs:
             mingw-w64-ucrt-x86_64-sdl3
             mingw-w64-ucrt-x86_64-sdl3-net
             mingw-w64-ucrt-x86_64-sdl3-ttf
+            mingw-w64-ucrt-x86_64-harfbuzz
           pacboy: |
             cmake:p
             ffmpeg:p

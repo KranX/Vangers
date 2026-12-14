@@ -52,6 +52,7 @@ jobs:
           install_if_missing \
             dylibbundler \
             ffmpeg \
+            harfbuzz \
             libogg \
             libvorbis \
             ninja \

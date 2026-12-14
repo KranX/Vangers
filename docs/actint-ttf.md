@@ -17,8 +17,8 @@ ttf_text = true
 Restart the game. The default is **false**, retaining the original bitmap
 renderer. This setting does not convert resources, saves, or network data.
 
-Builds require **SDL3_ttf 3.2+** in addition to SDL3/SDL3_net. The Linux, macOS,
-MSYS2 and vcpkg build configurations include the dependency. `INSTALL` describes
+Builds require **SDL3_ttf 3.2+** and **HarfBuzz** in addition to SDL3/SDL3_net. The
+Linux, macOS, MSYS2 and vcpkg build configurations include both. `INSTALL` describes
 the platform prerequisites. The TTF is embedded at build time: users do not need
 to copy a new font into an existing private game-data installation.
 

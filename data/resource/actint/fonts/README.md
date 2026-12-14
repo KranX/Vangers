@@ -70,9 +70,7 @@ Full terms: `NotoSansJP-OFL.txt`. Noto is distributed under those terms separate
 from the original game artwork. The build copies the notice with locale files
 for all existing distribution paths.
 
-`tools/fonts/unicode_tables.py` uses Python's Unicode16.0.0 database to regenerate
-`src/text/unicode_tables.h`; format the result with repository clang-format22.1.5.
-It supplies canonical adjacent-pair and combining-mark data, not a replacement
-Unicode shaping library. Terms: `tools/fonts/UNICODE-LICENSE.txt`, also delivered
+HarfBuzz supplies canonical adjacent-pair and combining-mark data at runtime.
+Unicode terms: `tools/fonts/UNICODE-LICENSE.txt`, also delivered
 with the locale files. Detailed renderer contract/limits and coverage checker:
 [font-language-coverage.md](../../../../docs/font-language-coverage.md).

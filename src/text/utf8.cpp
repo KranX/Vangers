@@ -1,8 +1,6 @@
 #include "utf8.h"
-#include "unicode_tables.h"
 
-#include <algorithm>
-#include <utility>
+#include <hb.h>
 
 namespace vangers::text {
 
@@ -22,11 +20,10 @@ char32_t first_scalar(std::string_view value) {
 bool combining_mark(char32_t cp) {
 	if (cp < 0x300)
 		return false;
-	const auto *end = std::end(unicode::marks);
-	const auto *range = std::lower_bound(
-		std::begin(unicode::marks), end, cp, [](const auto &r, char32_t c) { return r.last < c; }
-	);
-	return range != end && range->first <= cp;
+	const auto category = hb_unicode_general_category(hb_unicode_funcs_get_default(), cp);
+	return category == HB_UNICODE_GENERAL_CATEGORY_NON_SPACING_MARK ||
+		   category == HB_UNICODE_GENERAL_CATEGORY_SPACING_MARK ||
+		   category == HB_UNICODE_GENERAL_CATEGORY_ENCLOSING_MARK;
 }
 
 static std::size_t last_start(std::string_view value) {
@@ -43,27 +40,18 @@ char32_t last_scalar(std::string_view value) {
 }
 
 std::string compose_pairs(std::string_view value) {
+	auto *unicode = hb_unicode_funcs_get_default();
 	std::string out;
+	out.reserve(value.size());
 	std::size_t previous = 0;
 	char32_t starter = 0;
 	while (!value.empty()) {
 		const auto cp = first_scalar(value);
 		const auto bytes = prefix_bytes(value, 1);
-		const auto key = std::make_pair(starter, cp);
-		const auto *end = std::end(unicode::pairs);
-		const auto *found = !out.empty() && cp >= 0x300
-								? std::lower_bound(
-									  std::begin(unicode::pairs),
-									  end,
-									  key,
-									  [](const auto &p, const auto &k) {
-										  return std::make_pair(p.first, p.second) < k;
-									  }
-								  )
-								: end;
-		if (!out.empty() && found != end && found->first == starter && found->second == cp) {
+		hb_codepoint_t composed;
+		if (!out.empty() && cp >= 0x300 && hb_unicode_compose(unicode, starter, cp, &composed)) {
 			out.resize(previous);
-			starter = found->composed;
+			starter = composed;
 			append_utf8(out, starter);
 		} else {
 			previous = out.size();
