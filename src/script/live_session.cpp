@@ -2302,6 +2302,7 @@ void LiveScriptSession::Shutdown() {
 	last_mode_error_.clear();
 	live_mode_name_.clear();
 	live_mode_started_ = false;
+	live_mode_host_ = false;
 	live_mode_finished_reported_ = false;
 	live_mode_last_now_ms_ = 0;
 	mod_types_.Reset();
@@ -4726,12 +4727,14 @@ void LiveScriptSession::TickLiveMode() {
 			}
 		}
 		live_mode_started_ = false;
+		live_mode_host_ = false;
 		return;
 	}
 	std::string mode_error;
 	if (!live_mode_started_ || live_mode_name_ != name) {
 		live_mode_name_ = name;
 		live_mode_started_ = true;
+		live_mode_host_ = false;
 		live_mode_finished_reported_ = false;
 		live_mode_last_now_ms_ = game_mode_context_.now_ms;
 		if (!behaviors.StartMode(name, &mode_error)) {
@@ -4739,11 +4742,16 @@ void LiveScriptSession::TickLiveMode() {
 			RecordModeError(mode_error);
 			return;
 		}
-		if (game_mode_context_.host) {
-			if (!behaviors.HostStartMode(name, &mode_error)) {
-				RecordModeError(mode_error);
-			}
+	}
+	if (game_mode_context_.host && !live_mode_host_) {
+		// First host tick or host migration: the mode receives on_host_start
+		// exactly when this client becomes the authority.
+		live_mode_host_ = true;
+		if (!behaviors.HostStartMode(name, &mode_error)) {
+			RecordModeError(mode_error);
 		}
+	} else if (!game_mode_context_.host) {
+		live_mode_host_ = false;
 	}
 	int dt_ms = 16;
 	const std::int64_t now = game_mode_context_.now_ms;

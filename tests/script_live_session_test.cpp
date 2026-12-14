@@ -2752,6 +2752,7 @@ vangers.mode.register("test:scripted", {
 	schema2_mode.map_size_x = 100;
 	schema2_mode.map_size_y = 200;
 	schema2_mode.now_ms = 1000;
+	schema2_mode.host = false;
 	schema2_session.SetGameModeContext(schema2_mode);
 	Check(schema2_session.Tick(3, &error), "schema2 live mode start tick", error);
 	Check(
@@ -2766,16 +2767,17 @@ vangers.mode.register("test:scripted", {
 		}),
 		"schema2 live mode ticks"
 	);
+	Check(schema2_session.ModeFailures() == 0, "schema2 live mode has no duplicate handler error");
+	schema2_mode.now_ms = 1033;
+	schema2_mode.host = true;
+	schema2_session.SetGameModeContext(schema2_mode);
+	Check(schema2_session.Tick(4, &error), "schema2 live mode finish tick", error);
 	Check(
 		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
 			return line == "net:mode host";
 		}),
 		"schema2 live mode host migration hook"
 	);
-	Check(schema2_session.ModeFailures() == 0, "schema2 live mode has no duplicate handler error");
-	schema2_mode.now_ms = 1033;
-	schema2_session.SetGameModeContext(schema2_mode);
-	Check(schema2_session.Tick(4, &error), "schema2 live mode finish tick", error);
 	Check(
 		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
 			return line == "net:mode tick\t33\t2";

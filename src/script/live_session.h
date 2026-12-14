@@ -647,6 +647,7 @@ class LiveScriptSession {
 	bool game_mode_finish_requested_ = false;
 	std::string live_mode_name_;
 	bool live_mode_started_ = false;
+	bool live_mode_host_ = false;
 	bool live_mode_finished_reported_ = false;
 	std::int64_t live_mode_last_now_ms_ = 0;
 	std::uint64_t mode_failures_ = 0;

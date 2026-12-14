@@ -741,12 +741,20 @@
     `src/script/live_session.cpp`.
   - **Готово:** mismatch-тесты; сообщения.
 
-- [ ] **P2-07. Host migration.**
+- [~] **P2-07. Host migration.**
   - `on_host_start`; durable state в объектах;
     `RESTORE_CONNECTION`; `HOST_CHANGED`.
   - **Файлы:** `src/network_game_mode_runtime.*`,
     `src/script/live_session.cpp`.
-  - **Готово:** integration-тест.
+  - **Сделано:** `HOST_CHANGED` обновляет `network_game_is_host`;
+    schema 2 mode в `TickLiveMode` отслеживает `live_mode_host_` и
+    вызывает `HostStartMode`/`on_host_start` как на старте, так и при
+    смене хоста в середине матча; `script_live_session` проверяет
+    переход host=false → host=true.
+  - **Осталось:** durable state в объектах, `RESTORE_CONNECTION` и
+    integration-тест с сервером (S-задачи).
+  - **Готово:** клиентский hook и transition-тест; полный integration
+    ждёт сервер.
 
 - [x] **P2-08. Save и replay.**
   - Версия save/replay metadata (не путать с `vangers.api.version`),
