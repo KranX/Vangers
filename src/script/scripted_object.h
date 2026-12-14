@@ -71,6 +71,12 @@ class ScriptedObjectStore {
 
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
 	bool Touch(std::uint32_t id, const ScriptedObject &other, std::string *error = nullptr);
+	bool Damage(
+		std::uint32_t id,
+		int amount,
+		std::uint32_t source_actor_id,
+		std::string *error = nullptr
+	);
 	// Driver hook for device lifecycle events. `extra` carries the attachment
 	// fields (owner/slot/ammo/cooldown) merged into the object context.
 	bool DeviceEvent(

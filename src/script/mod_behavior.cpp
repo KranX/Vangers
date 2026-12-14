@@ -853,6 +853,17 @@ bool RunModBehaviorSandbox(
 	}
 	const int module = lua_gettop(L);
 
+	lua_getfield(L, module, "on_stop");
+	if (lua_isnil(L, -1)) {
+		behavior->has_stop = false;
+	} else if (!lua_isfunction(L, -1)) {
+		lua_close(L);
+		return Fail("mod_behavior: mod:on_stop must be a function", error);
+	} else {
+		behavior->has_stop = true;
+	}
+	lua_pop(L, 1);
+
 	lua_getfield(L, module, "start");
 	if (lua_isnil(L, -1)) {
 		lua_close(L);
@@ -862,6 +873,7 @@ bool RunModBehaviorSandbox(
 		lua_close(L);
 		return Fail("mod_behavior: mod:start must be a function", error);
 	}
+	behavior->has_start = true;
 	const int start = lua_gettop(L);
 
 	// `mod:start` refers to the module's own local `mod` table, not to `self`.

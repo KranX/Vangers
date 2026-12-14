@@ -77,7 +77,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 			}
 			return 0;
 		}
-		if (registry_->Find(category_, type) == nullptr) {
+		if (registry_->Find(category_, type) == nullptr && !behaviors_.Has(type)) {
 			if (error != nullptr) {
 				*error = "unknown scripted type: " + std::string(type);
 			}
@@ -169,6 +169,29 @@ bool ScriptedObjectStore::Touch(std::uint32_t id, const ScriptedObject &other, s
 	if (!behaviors_.Touch(MakeContext(*object, 0), MakeContext(other, 0), &hook_error)) {
 		if (error != nullptr) {
 			*error = "scripted object touch failed: " + hook_error;
+		}
+		return false;
+	}
+	return true;
+}
+
+bool ScriptedObjectStore::Damage(
+	std::uint32_t id,
+	int amount,
+	std::uint32_t source_actor_id,
+	std::string *error
+) {
+	const ScriptedObject *object = Find(id);
+	if (object == nullptr) {
+		if (error != nullptr) {
+			*error = "unknown scripted object id";
+		}
+		return false;
+	}
+	std::string hook_error;
+	if (!behaviors_.Damage(MakeContext(*object, 0), amount, source_actor_id, &hook_error)) {
+		if (error != nullptr) {
+			*error = "scripted object damage failed: " + hook_error;
 		}
 		return false;
 	}
@@ -438,6 +461,7 @@ const ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) const {
 BehaviorContext ScriptedObjectStore::MakeContext(const ScriptedObject &object, std::uint64_t tick) {
 	BehaviorContext context;
 	context.id = object.id;
+	context.version = object.version;
 	context.type = object.type;
 	context.name = object.name;
 	context.x = object.x;

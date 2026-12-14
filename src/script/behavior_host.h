@@ -1,10 +1,14 @@
 #ifndef VANGERS_SCRIPT_BEHAVIOR_HOST_H
 #define VANGERS_SCRIPT_BEHAVIOR_HOST_H
 
+#include "mod_behavior.h"
+#include "mod_schema.h"
 #include "type_registry.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -19,12 +23,15 @@ class TypeRegistry;
 // game objects; C++ remains the owner of simulation, collision and rendering.
 struct BehaviorContext {
 	std::uint32_t id = 0;
+	std::uint32_t version = 1;
 	std::string type;
 	std::string name;
 	std::int64_t x = 0;
 	std::int64_t y = 0;
 	std::int64_t z = 0;
 	std::uint64_t tick = 0;
+	// Milliseconds since the previous tick for on_tick callbacks.
+	int dt_ms = 16;
 	// Device attachment/use fields. They stay zero for other categories.
 	std::uint32_t owner_id = 0;
 	int slot = -1;
@@ -32,10 +39,70 @@ struct BehaviorContext {
 	int cooldown = 0;
 };
 
-// Headless behavior registry for scripted types. A module returns a table with
-// optional spawn/tick/touch/destroy functions. Each hook receives a fresh
-// context table; missing hooks are no-ops and Lua errors are reported to the
-// caller without unloading other behaviors.
+// Live schema 2 binding produced by `mod:start`. It owns Lua registry
+// references for object type callbacks and `mod:on_stop`; one instance belongs
+// to one script VM.
+class LiveBehaviorHost {
+  public:
+	using LogCallback = std::function<void(std::string_view module, std::string_view line)>;
+
+	LiveBehaviorHost(ScriptEngine &engine, ScriptHost &host);
+	~LiveBehaviorHost();
+	LiveBehaviorHost(const LiveBehaviorHost &) = delete;
+	LiveBehaviorHost &operator=(const LiveBehaviorHost &) = delete;
+
+	// Opaque implementation type; exposed only so the Lua binding functions in
+	// behavior_host.cpp can name it.
+	struct Impl;
+
+	// Runs `mod:start(ctx)` in the live VM and records the real callback
+	// references. The module must already be loaded through ScriptHost.
+	bool RegisterMod(
+		std::string_view module,
+		const CompiledModSchema &schema,
+		const CompiledModBehavior &behavior,
+		std::string *error = nullptr
+	);
+
+	// Calls `mod:on_stop(ctx)` in reverse registration order, releases every
+	// registry reference and clears the live binding. Stop errors are warnings
+	// and do not fail the call.
+	bool Stop(std::string *error = nullptr);
+
+	bool Spawn(const BehaviorContext &context, std::string *error = nullptr);
+	bool Tick(const BehaviorContext &context, std::string *error = nullptr);
+	bool Touch(
+		const BehaviorContext &context,
+		const BehaviorContext &other,
+		std::string *error = nullptr
+	);
+	bool Destroy(const BehaviorContext &context, std::string *error = nullptr);
+	bool Damage(
+		const BehaviorContext &context,
+		int amount,
+		std::uint32_t source_actor_id,
+		std::string *error = nullptr
+	);
+	bool CallHook(
+		std::string_view type,
+		std::string_view hook,
+		const BehaviorContext &context,
+		std::string *error = nullptr
+	);
+
+	bool Has(std::string_view type) const;
+	std::size_t TypeCount() const;
+
+	void SetLogCallback(LogCallback callback);
+	const std::vector<std::string> &Warnings() const noexcept;
+
+  private:
+	std::unique_ptr<Impl> impl_;
+};
+
+// Headless behavior registry for scripted types. It keeps the legacy module
+// hook contract (`spawn`/`tick`/`touch`/`destroy`) and delegates schema 2
+// object types to LiveBehaviorHost.
 class BehaviorHost {
   public:
 	BehaviorHost(ScriptEngine &engine, ScriptHost &host);
@@ -56,6 +123,17 @@ class BehaviorHost {
 	// number registered.
 	std::size_t RegisterFromRegistry(const TypeRegistry &registry, std::string *error = nullptr);
 
+	// Runs `mod:start` for one schema 2 package and binds its object types.
+	bool RegisterModBehavior(
+		std::string_view module,
+		const CompiledModSchema &schema,
+		const CompiledModBehavior &behavior,
+		std::string *error = nullptr
+	);
+
+	// Calls `mod:on_stop` for every live schema 2 mod, newest first.
+	bool StopMods(std::string *error = nullptr);
+
 	bool Spawn(const BehaviorContext &context, std::string *error = nullptr);
 	bool Tick(const BehaviorContext &context, std::string *error = nullptr);
 	bool Touch(
@@ -64,6 +142,12 @@ class BehaviorHost {
 		std::string *error = nullptr
 	);
 	bool Destroy(const BehaviorContext &context, std::string *error = nullptr);
+	bool Damage(
+		const BehaviorContext &context,
+		int amount,
+		std::uint32_t source_actor_id,
+		std::string *error = nullptr
+	);
 
 	// Generic hook entry point for driver events such as device_in/device_quant.
 	// Missing hooks are no-ops.
@@ -75,9 +159,11 @@ class BehaviorHost {
 	);
 
 	bool Has(std::string_view type) const;
-	std::size_t Count() const noexcept {
-		return modules_.size();
-	}
+	std::size_t Count() const noexcept;
+	std::size_t LiveTypeCount() const;
+
+	void SetLogCallback(LiveBehaviorHost::LogCallback callback);
+	const std::vector<std::string> &Warnings() const noexcept;
 
   private:
 	bool Call(
@@ -90,6 +176,7 @@ class BehaviorHost {
 
 	ScriptEngine &engine_;
 	ScriptHost &host_;
+	LiveBehaviorHost live_;
 	std::unordered_map<std::string, std::string> modules_;
 };
 

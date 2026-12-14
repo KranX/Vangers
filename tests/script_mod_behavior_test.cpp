@@ -99,11 +99,14 @@ int main() {
 			"  local write_ok, write_err = pcall(function() ctx.name = 'other' end)\n"
 			"  assert(not write_ok and tostring(write_err):find('ctx_read_only') ~= nil)\n"
 			"end\n"
+			"function mod:on_stop(ctx) end\n"
 			"return mod\n"
 		);
 		CompiledModBehavior behavior;
 		std::string error;
 		Check(RunModBehaviorSandbox(path, schema, &behavior, &error), "valid behavior", error);
+		Check(behavior.has_start, "behavior has start");
+		Check(behavior.has_stop, "behavior has stop");
 		Check(behavior.object_types.size() == 1, "registered object count");
 		if (!behavior.object_types.empty()) {
 			const BehaviorObjectType &type = behavior.object_types.front();
@@ -292,6 +295,25 @@ int main() {
 		std::string error;
 		Check(RunModBehaviorSandbox(path, schema, &behavior, &error), "missing start", error);
 		Check(behavior.object_types.empty(), "missing start has no behavior");
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"bad_stop.lua",
+			"local mod = ...\n"
+			"function mod:start() end\n"
+			"mod.on_stop = 42\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(!RunModBehaviorSandbox(path, schema, &behavior, &error), "bad on_stop fails");
+		Check(
+			error.find("mod:on_stop") != std::string::npos,
+			"bad on_stop message",
+			error
+		);
 	}
 
 	{

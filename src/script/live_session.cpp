@@ -2554,6 +2554,11 @@ bool LiveScriptSession::Initialize(std::string *error) {
 void LiveScriptSession::Shutdown() {
 	ClearTextBridge();
 	ClearDecisions();
+	if (scripted_runtime_ != nullptr) {
+		// mod:on_stop runs while the VM is still alive, before host lifetimes
+		// are torn down.
+		scripted_runtime_->Stop(nullptr);
+	}
 	if (host_) {
 		host_.reset();
 	}

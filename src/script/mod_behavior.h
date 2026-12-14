@@ -49,6 +49,9 @@ struct BehaviorMultiplayerMode {
 struct CompiledModBehavior {
 	std::vector<BehaviorObjectType> object_types;
 	std::vector<BehaviorMultiplayerMode> modes;
+	bool has_start = false;
+	// `mod:on_stop` is optional but must be a function when present.
+	bool has_stop = false;
 };
 
 // Runs `main.lua` in a separate behavior sandbox, calls `mod:start(ctx)` with a

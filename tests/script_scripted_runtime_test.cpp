@@ -4,8 +4,10 @@
 #include "script/scripted_runtime.h"
 #include "script/type_registry.h"
 
+#include <algorithm>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -80,6 +82,65 @@ int main() {
 	Check(sensors_restored.Initialize(&error), "initialize restored sensor runtime", error);
 	Check(sensors_restored.Load(sensor_snapshot, &error), "restore sensor snapshot", error);
 	Check(sensors_restored.Objects().Count() == 1, "sensor snapshot round-trip");
+
+	// Schema 2 mods bind real `mod:start` callbacks and run them in the live
+	// VM. The turret fixture is the single-player acceptance path for P0-11.
+	error.clear();
+	Check(host.LoadMods("modules/mods_schema2_live", &error), "load live schema2 mod", error);
+	ScriptedObjectRuntime live(engine, host, data);
+	Check(live.Initialize(&error), "initialize live schema2 runtime", error);
+	Check(
+		live.Behaviors().Has("live:object/turret"),
+		"live schema2 canonical type"
+	);
+	Check(live.Behaviors().Has("live:turret"), "live schema2 alias type");
+	std::vector<std::string> logs;
+	live.Behaviors().SetLogCallback(
+		[&](std::string_view module, std::string_view line) {
+			logs.push_back(std::string(module) + ":" + std::string(line));
+		}
+	);
+	const std::uint32_t turret_id =
+		live.Spawn("live:object/turret", "Turret", 10, 20, 30, &error);
+	Check(turret_id == 1, "live schema2 spawn", error);
+	Check(live.Tick(16, &error), "live schema2 tick", error);
+	Check(live.Damage(turret_id, 5, 2, &error), "live schema2 damage", error);
+	Check(live.Despawn(turret_id, &error), "live schema2 despawn", error);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:create\t1\t0") != std::string::npos;
+		}),
+		"live schema2 on_create log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:tick\t1\t16") != std::string::npos;
+		}),
+		"live schema2 on_tick log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:damage\t1\t5\t2") != std::string::npos;
+		}),
+		"live schema2 on_damage log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:destroy\t1\tdespawned") != std::string::npos;
+		}),
+		"live schema2 on_destroy log"
+	);
+	Check(live.Stop(&error), "live schema2 stop", error);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:stop";
+		}),
+		"live schema2 on_stop log"
+	);
+	Check(
+		!live.Spawn("live:object/turret", "Stopped", 0, 0, 0, &error),
+		"live schema2 spawn after stop fails"
+	);
 
 	// An unsealed catalog must not initialize the factory.
 	GameData unsealed;

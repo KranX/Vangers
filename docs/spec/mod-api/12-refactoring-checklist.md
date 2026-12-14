@@ -268,8 +268,17 @@
     `behavior_duplicate_callback` / `behavior_bad_setter`, CLI
     `validate` запускает behavior (кроме `--no-behavior`),
     `ScriptHost::LoadMods` сохраняет `CompiledModBehavior`, тесты.
-  - **Осталось:** live-интеграция с `BehaviorHost` и single-player
-    turret; `mod:on_stop`.
+  - **Сделано (live):** `LiveBehaviorHost` вызывает `mod:start` в
+    рабочей VM, хранит registry-refs на `on_create`/`on_tick`/
+    `on_damage`/`on_destroy`, `ctx.log` и `Object:id/object_type/get/
+    set/is_valid`; `BehaviorHost` делегирует schema 2 типы,
+    `ScriptedObjectRuntime` регистрирует их для `TypeCategory::Object`,
+    `mod:on_stop` вызывается в обратном порядке и ошибки идут в
+    warnings; `ScriptedObjectStore::Spawn` принимает schema 2 тип без
+    записи в sealed base registry.
+  - **Осталось:** реальный `ctx.net.objects.create` и view для turret
+    (P0-14/P0-16); `LiveScriptSession` не создаёт runtime без sealed
+    `data_.Types()`.
   - **Готово:** turret example работает в single-player.
 
 - [~] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**

@@ -12,8 +12,8 @@ ScriptedObjectRuntime::ScriptedObjectRuntime(
 	GameData &data,
 	TypeCategory category
 )
-	: engine_(engine), host_(host), data_(data), behaviors_(engine, host),
-	  objects_(behaviors_, 256, category) {}
+	: engine_(engine), host_(host), data_(data), category_(category),
+	  behaviors_(engine, host), objects_(behaviors_, 256, category) {}
 
 bool ScriptedObjectRuntime::Initialize(std::string *error) {
 	if (initialized_) {
@@ -33,9 +33,38 @@ bool ScriptedObjectRuntime::Initialize(std::string *error) {
 		}
 		return false;
 	}
+	if (category_ == TypeCategory::Object) {
+		for (const ModPackage &package : host_.Packages()) {
+			if (package.status != ModPackageStatus::Loaded ||
+				!package.mod_schema.has_value() || !package.behavior.has_value() ||
+				!package.behavior->has_start) {
+				continue;
+			}
+			std::string mod_error;
+			if (!behaviors_.RegisterModBehavior(
+					package.info.name,
+					*package.mod_schema,
+					*package.behavior,
+					&mod_error
+				)) {
+				behavior_warnings_.push_back(
+					"mod " + package.info.name + ": " + mod_error
+				);
+			}
+		}
+	}
 	objects_.SetRegistry(&data_.Types());
 	initialized_ = true;
 	return true;
+}
+
+bool ScriptedObjectRuntime::Stop(std::string *error) {
+	if (!initialized_) {
+		return true;
+	}
+	const bool stopped = behaviors_.StopMods(error);
+	initialized_ = false;
+	return stopped;
 }
 
 std::uint32_t ScriptedObjectRuntime::Spawn(
@@ -87,6 +116,21 @@ bool ScriptedObjectRuntime::Touch(
 		return false;
 	}
 	return objects_.Touch(id, other, error);
+}
+
+bool ScriptedObjectRuntime::Damage(
+	std::uint32_t id,
+	int amount,
+	std::uint32_t source_actor_id,
+	std::string *error
+) {
+	if (!initialized_) {
+		if (error != nullptr) {
+			*error = "scripted object runtime is not initialized";
+		}
+		return false;
+	}
+	return objects_.Damage(id, amount, source_actor_id, error);
 }
 
 std::string ScriptedObjectRuntime::Save() const {

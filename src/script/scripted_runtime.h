@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace vangers::script {
 
@@ -35,6 +36,14 @@ class ScriptedObjectRuntime {
 		return initialized_;
 	}
 
+	// Calls `mod:on_stop` for every live schema 2 mod, newest first, and clears
+	// the live callback binding. Safe to call more than once.
+	bool Stop(std::string *error = nullptr);
+
+	const std::vector<std::string> &BehaviorWarnings() const noexcept {
+		return behavior_warnings_;
+	}
+
 	std::uint32_t Spawn(
 		std::string_view type,
 		std::string_view name,
@@ -46,6 +55,12 @@ class ScriptedObjectRuntime {
 	bool Despawn(std::uint32_t id, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
 	bool Touch(std::uint32_t id, const ScriptedObject &other, std::string *error = nullptr);
+	bool Damage(
+		std::uint32_t id,
+		int amount,
+		std::uint32_t source_actor_id,
+		std::string *error = nullptr
+	);
 
 	BehaviorHost &Behaviors() noexcept {
 		return behaviors_;
@@ -69,8 +84,10 @@ class ScriptedObjectRuntime {
 	ScriptEngine &engine_;
 	ScriptHost &host_;
 	GameData &data_;
+	TypeCategory category_ = TypeCategory::Object;
 	BehaviorHost behaviors_;
 	ScriptedObjectStore objects_;
+	std::vector<std::string> behavior_warnings_;
 	bool initialized_ = false;
 };
 
