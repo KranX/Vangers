@@ -2474,11 +2474,9 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 	uvsActInt *pd = NULL;
 	uvsBunch *pm;
 	int cq, mq;
-	int priceQ;
 	int color = -1;
 	int raffa_on = 0;
 	int dead_world = (Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE);
-	int m_count = 0;
 
 #ifdef TOTAL_CASH
 	aciUpdateCurCredits(799999);
@@ -2499,15 +2497,12 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 
 		cq = pm->cycleTable[pm->currentStage].cirtQ;
 		mq = pm->cycleTable[pm->currentStage].cirtMAX;
-		priceQ = pm->cycleTable[pm->currentStage].priceQ;
 	} else {
 		pm = NULL;
 		cq = mq = 1;
-		priceQ = 100;
 	}
 
 	while (pe) {
-		m_count++;
 		if (uvsMechosTable[((uvsMechos *)pe)->type]->type == UVS_CAR_TYPE::RAFFA)
 			raffa_on = 1;
 #ifdef _DEMO_
@@ -2651,9 +2646,8 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 	delete[] lm;
 
 	pe = Pitem;
-	uvsItem *ps;
 
-	int _coef_ = RND(11);
+	const int goods_roll = RND(11);
 
 	while (pe) {
 		int item_on = 0;
@@ -2688,59 +2682,50 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		//== UVS_ITEM_STATUS::DEVICE && (((uvsItem*)pe) -> type - UVS_ITEM_TYPE::COPTE_RIG + 1) >
 		// ConTimer.day) || item_on) ){
 		if (!item_on) {
-			pn = new uvsActInt;
-			((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
-			((uvsActInt *)pn)->price = Price[(((uvsItem *)pe)->type)];
+			auto *row = new uvsActInt;
+			auto *item = static_cast<uvsItem *>(pe);
+			row->type = item->ActIntType();
+			row->price = Price[item->type];
+			row->sell_price = Price[item->type + MAX_ITEM_TYPE];
+			row->param1 = item->param1;
+			row->param2 = item->param2;
 
-			((uvsActInt *)pn)->param1 = ((uvsItem *)pe)->param1;
-			((uvsActInt *)pn)->param2 = ((uvsItem *)pe)->param2;
-
-			((uvsActInt *)pn)->sell_price = Price[(((uvsItem *)pe)->type) + MAX_ITEM_TYPE];
-
-			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
+			switch (uvsItemTable[item->type]->type) {
 			case UVS_ITEM_STATUS::DEVICE:
 			case UVS_ITEM_STATUS::WEAPON:
 				if (!dead_world) {
-					((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-					((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
+					row->param1 = uvsItemTable[item->type]->param1;
+					row->param2 = uvsItemTable[item->type]->param2;
 				}
 
-				if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
-					((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR2) {
-					((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-					((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
+				if (item->type == UVS_ITEM_TYPE::TERMINATOR ||
+					item->type == UVS_ITEM_TYPE::TERMINATOR2) {
+					row->price *= row->param2;
+					row->sell_price *= row->param2;
 				}
 
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
+				row->price = (row->price * 1.5 * cq + row->price * (mq - cq)) / mq;
+				row->sell_price = (row->sell_price * cq + row->sell_price * 0.5 * (mq - cq)) / mq;
 				break;
 			case UVS_ITEM_STATUS::AMMO:
-				((uvsActInt *)pn)->param1 = uvsItemTable[((uvsItem *)pe)->type]->param1;
-				((uvsActInt *)pn)->param2 = uvsItemTable[((uvsItem *)pe)->type]->param2;
+				row->param1 = uvsItemTable[item->type]->param1;
+				row->param2 = uvsItemTable[item->type]->param2;
 
-				((uvsActInt *)pn)->price *= ((uvsActInt *)pn)->param2;
-				((uvsActInt *)pn)->sell_price *= ((uvsActInt *)pn)->param2;
+				row->price *= row->param2;
+				row->sell_price *= row->param2;
 
-				((uvsActInt *)pn)->price =
-					(((uvsActInt *)pn)->price * 1.5 * cq + ((uvsActInt *)pn)->price * (mq - cq)) /
-					mq;
-				((uvsActInt *)pn)->sell_price =
-					(((uvsActInt *)pn)->sell_price * cq +
-						((uvsActInt *)pn)->sell_price * 0.5 * (mq - cq)) /
-					mq;
+				row->price = (row->price * 1.5 * cq + row->price * (mq - cq)) / mq;
+				row->sell_price = (row->sell_price * cq + row->sell_price * 0.5 * (mq - cq)) / mq;
 				break;
 			case UVS_ITEM_STATUS::ARTIFACT:
 				break;
-			case UVS_ITEM_STATUS::GOODS:
-				((uvsActInt *)pn)->price = ((uvsActInt *)pn)->price * (100 + _coef_ - 5) / 100;
-				((uvsActInt *)pn)->sell_price =
-					((uvsActInt *)pn)->sell_price * (100 + _coef_ - 5) / 100;
+			case UVS_ITEM_STATUS::GOODS: {
+				const auto price =
+					vangers::trade::shop_goods({row->price, row->sell_price}, goods_roll);
+				row->price = price.buy;
+				row->sell_price = price.sell;
 				break;
+			}
 			case UVS_ITEM_STATUS::THING:
 			case UVS_ITEM_STATUS::TREASURE:
 			case UVS_ITEM_STATUS::MECHOS_PART:
@@ -2748,49 +2733,29 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			};
 
 			if (!NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
+				const auto quote = vangers::trade::finalize_quote(
+					{row->price, row->sell_price},
+					GamerResult.dominance + GamerResult.add_dominance,
+					dead_world
+				);
+				row->price = quote.buy;
+				row->sell_price = quote.sell;
+			}
 
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
+			if (uvsItemTable[item->type]->type != UVS_ITEM_STATUS::WEAPON || !li[item->type] ||
+				dead_world) {
+				if (item->type != UVS_ITEM_TYPE::TERMINATOR2 &&
+					item->type != UVS_ITEM_TYPE::TERMINATOR)
+					li[item->type] = 1;
 
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
+				row->link(pb);
 
-				if (((uvsActInt *)pn)->sell_price == 0)
-					((uvsActInt *)pn)->sell_price = 1;
-				if (((uvsActInt *)pn)->price == 0)
-					((uvsActInt *)pn)->price = 1;
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-
-				if (dead_world)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
-			} //  end if
-
-			if (uvsItemTable[(((uvsItem *)pe)->type)]->type != UVS_ITEM_STATUS::WEAPON ||
-				!li[((uvsItem *)pe)->type] || dead_world) {
-				if ((((uvsItem *)pe)->type) != UVS_ITEM_TYPE::TERMINATOR2 &&
-					(((uvsItem *)pe)->type) != UVS_ITEM_TYPE::TERMINATOR)
-					li[((uvsItem *)pe)->type] = 1;
-
-				pn->link(pb);
-
-				ps = (uvsItem *)pe;
 				pe = pe->next;
-				ps->delink(Pitem);
-				delete ps;
+				item->delink(Pitem);
+				delete item;
 			} else {
 				pe = pe->next;
-				delete pn;
+				delete row;
 			}
 		} else {
 			pe = pe->next;
@@ -2861,7 +2826,6 @@ void uvsVanger::prepare_list_for_ActInt(
 	listElem *pg;
 	uvsBunch *pm;
 	int cq, mq;
-	int priceQ;
 	int _tabu_taskID_;
 	int _tabu_taskCOUNT_;
 	int dead_world;
@@ -2889,11 +2853,9 @@ void uvsVanger::prepare_list_for_ActInt(
 
 		cq = pm->cycleTable[pm->currentStage].cirtQ;
 		mq = pm->cycleTable[pm->currentStage].cirtMAX;
-		priceQ = pm->cycleTable[pm->currentStage].priceQ;
 	} else {
 		pm = NULL;
 		cq = mq = 1;
-		priceQ = 100;
 	}
 	pb = NULL;
 
@@ -3087,34 +3049,27 @@ void uvsVanger::prepare_list_for_ActInt(
 					}
 					break;
 				} else {
-					uvsTradeItem *pl = (uvsTradeItem *)pg;
-					while (pl) {
-						if (pl->type == ((uvsItem *)pe)->type) {
-							const unsigned age = ((uvsItem *)pe)->param1 & 0xffff;
-							auto *row = static_cast<uvsActInt *>(pn);
-							row->sell_price =
-								vangers::trade::destination_resale(row->sell_price, age);
-							break;
-						} //  end if
-						pl = (uvsTradeItem *)pl->next;
-					} //  end while
+					auto *item = static_cast<uvsItem *>(pe);
+					auto *row = static_cast<uvsActInt *>(pn);
+					auto *route = static_cast<uvsTradeItem *>(pg);
+					while (route && route->type != item->type)
+						route = static_cast<uvsTradeItem *>(route->next);
 
-					if (!pl) {
-						int coef = ((uvsItem *)pe)->GetCoef();
-
+					if (route) {
+						const unsigned age = item->param1 & 0xffff;
+						row->sell_price = vangers::trade::destination_resale(row->sell_price, age);
+					} else {
+						const int coef = item->GetCoef();
 						if (coef < 0)
 							ErrH.Abort("uvsItem :: dont have town");
-
-						((uvsActInt *)pn)->sell_price *= coef;
-						((uvsActInt *)pn)->sell_price /= 2;
-					} //  end  if
-
-					if (((uvsItem *)pe)->type == UVS_ITEM_TYPE::KERNOBOO ||
-						((uvsItem *)pe)->type == UVS_ITEM_TYPE::PIPETKA) {
-						((uvsActInt *)pn)->sell_price *= ((uvsItem *)pe)->param2;
-						((uvsActInt *)pn)->price *= ((uvsItem *)pe)->param2;
+						row->sell_price = vangers::trade::off_route_resale(row->sell_price, coef);
 					}
-					//					((uvsActInt*)pn) -> price = ((uvsActInt*)pn) -> sell_price;
+
+					if (item->type == UVS_ITEM_TYPE::KERNOBOO ||
+						item->type == UVS_ITEM_TYPE::PIPETKA) {
+						row->sell_price *= item->param2;
+						row->price *= item->param2;
+					}
 				} //  end if
 				break;
 			case UVS_ITEM_STATUS::THING:
@@ -3128,43 +3083,18 @@ void uvsVanger::prepare_list_for_ActInt(
 		}
 
 		if (pn) {
-			if (((uvsItem *)pe)->type != UVS_ITEM_TYPE::TABUTASK && !NetworkON) {
-				double t = ((double)(GamerResult.dominance + GamerResult.add_dominance)) / 100.0;
+			auto *row = static_cast<uvsActInt *>(pn);
+			std::optional<int> dominance;
+			if (static_cast<uvsItem *>(pe)->type != UVS_ITEM_TYPE::TABUTASK && !NetworkON)
+				dominance = GamerResult.dominance + GamerResult.add_dominance;
 
-				if (t > 1.0)
-					t = 1.0;
-				if (t < -1.0)
-					t = -1.0;
-
-				if (t > 0.0) {
-					double dt = (((uvsActInt *)pn)->price - ((uvsActInt *)pn)->sell_price) / 2;
-					((uvsActInt *)pn)->price -= t * dt;
-					((uvsActInt *)pn)->sell_price += t * dt;
-				} else {
-					((uvsActInt *)pn)->price *= (1.0 - t);
-					((uvsActInt *)pn)->sell_price *= (1.0 + t);
-				}
-
-				if (((uvsActInt *)pn)->sell_price > ((uvsActInt *)pn)->price)
-					((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price;
-			}
-
-			if (((uvsActInt *)pn)->sell_price == 0)
-				((uvsActInt *)pn)->sell_price = 1;
-			if (((uvsActInt *)pn)->price == 0)
-				((uvsActInt *)pn)->price = 1;
-
-			if (((uvsActInt *)pn)->type == ACI_DEAD_ELEECH ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_KERNOBOO ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_PIPETKA ||
-				((uvsActInt *)pn)->type == ACI_ROTTEN_WEEZYK) {
-				((uvsActInt *)pn)->sell_price = 0;
-				((uvsActInt *)pn)->price = 0;
-			}
-
-			if (dead_world)
-				((uvsActInt *)pn)->sell_price = ((uvsActInt *)pn)->price = 0;
-
+			const bool spoiled = row->type == ACI_DEAD_ELEECH || row->type == ACI_ROTTEN_KERNOBOO ||
+								 row->type == ACI_ROTTEN_PIPETKA || row->type == ACI_ROTTEN_WEEZYK;
+			const auto quote = vangers::trade::finalize_quote(
+				{row->price, row->sell_price}, dominance, dead_world || spoiled
+			);
+			row->price = quote.buy;
+			row->sell_price = quote.sell;
 			pn->link(pb);
 		}
 		pe = pe->next;
