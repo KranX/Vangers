@@ -154,30 +154,29 @@ struct TtfFont::Face {
 		return result;
 	}
 
-	class Run final: public xgr::text::Image {
+	class Run final: public text::Image {
 	  public:
 		std::shared_ptr<Face> face;
 		FontStyle style;
 		double em_x, em_y;
 		std::vector<Glyph> glyphs;
 		int width, height;
-		// Runs are immutable. Retain the last native-size raster for all roles;
-		// pixels store palette indices, not RGB, so fades still resolve at presentation.
-		mutable std::shared_ptr<const xgr::text::Raster> surface_cache;
+		// Relief and flat text can request the same immutable mask repeatedly.
+		mutable std::shared_ptr<const text::Raster> surface_cache;
 
-		xgr::text::Raster rasterize(int output_width, int output_height) const override {
+		text::Raster rasterize(int output_width, int output_height) const override {
 			return *rasterize_cached(output_width, output_height);
 		}
 
-		std::shared_ptr<const xgr::text::Raster>
+		std::shared_ptr<const text::Raster>
 		rasterize_cached(int output_width, int output_height) const override {
 			if (surface_cache && surface_cache->width == output_width &&
 				surface_cache->height == output_height)
 				return surface_cache;
 			const bool material = style.range && style.embossed;
-			auto result = std::make_shared<xgr::text::Raster>(xgr::text::Raster{output_width,
+			auto result = std::make_shared<text::Raster>(text::Raster{output_width,
 				output_height,
-				std::vector<xgr::text::Pixel>(size_t(output_width) * output_height)});
+				std::vector<text::Pixel>(size_t(output_width) * output_height)});
 			auto &raster = *result;
 			const double sx = double(output_width) / width, sy = double(output_height) / height;
 			const double cell_px = style.cell_height * sy;
@@ -320,6 +319,7 @@ struct TtfFont::Face {
 						if (style.range && style.zero_range_transparent && !ramp)
 							continue;
 						pixel.colour = uint8_t(glyph.colour + ramp);
+						pixel.ramp = uint8_t(ramp);
 						pixel.alpha =
 							material ? text::glyph::coverage(w, h, x, y, edge_contrast, alpha_at)
 									 : text::glyph::strengthen_ink(alpha, weight);
@@ -481,6 +481,58 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 		glyph.y += padding;
 	}
 	return {width, height, {-padding, -padding, run->width, run->height}, run};
+}
+
+void TextLayout::paint(
+	uint8_t *buffer,
+	int w,
+	int h,
+	int x,
+	int y,
+	const SDL_Rect *clip,
+	text::Underlay *background
+) const {
+	if (!image)
+		return;
+	SDL_Rect bounds = ink_bounds;
+	bounds.x += x;
+	bounds.y += y;
+	const SDL_Rect screen{0, 0, w, h};
+	SDL_Rect visible;
+	if (!SDL_GetRectIntersection(&screen, &bounds, &visible) ||
+		(clip && !SDL_GetRectIntersection(&visible, clip, &visible)))
+		return;
+
+	const auto raster = image->rasterize_cached(bounds.w, bounds.h);
+	if (!raster || raster->width != bounds.w || raster->height != bounds.h ||
+		raster->pixels.size() != size_t(bounds.w) * bounds.h)
+		throw std::runtime_error("Invalid text raster dimensions");
+	if (background) {
+		background->target = buffer;
+		background->width = w;
+		background->height = h;
+	}
+	for (int row = visible.y; row < visible.y + visible.h; ++row) {
+		for (int col = visible.x; col < visible.x + visible.w; ++col) {
+			const auto &pixel = raster->pixels[size_t(row - bounds.y) * bounds.w + col - bounds.x];
+			// Range fonts store coverage as intensity within their own bank,
+			// not as RGB. Single-colour fonts only have ink and background.
+			const int level = (pixel.ramp * pixel.alpha + 127) / 255;
+			uint8_t colour;
+			if (level)
+				colour = uint8_t(pixel.colour - pixel.ramp + level);
+			else if (!pixel.ramp && pixel.alpha >= 128)
+				colour = pixel.colour;
+			else if (pixel.border_alpha >= 128)
+				colour = pixel.border;
+			else
+				continue;
+			const size_t offset = size_t(row) * w + col;
+			if (background && colour != buffer[offset])
+				background->changes.push_back({offset, buffer[offset], colour});
+			buffer[offset] = colour;
+		}
+	}
 }
 
 } // namespace vangers::actint

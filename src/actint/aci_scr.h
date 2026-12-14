@@ -1,13 +1,9 @@
 #ifndef __ACI_SCR_H__
 #define __ACI_SCR_H__
 
+#include "text/raster.h"
 #include <SDL3/SDL.h>
-#include <memory>
 #include <string>
-
-namespace xgr::text {
-class Image;
-}
 
 // aciScreenResource::type values...
 #define ACS_NONE 0
@@ -286,8 +282,7 @@ struct aciScreenObject: XListElement {
 };
 
 struct aciScreenInputField: aciScreenObject {
-	// Weak ownership: clearing a screen must still release its font/run immediately.
-	std::weak_ptr<const xgr::text::Image> nativeText;
+	vangers::text::Underlay textBackground;
 	char *string;
 	int MaxStrLen;
 	bool placeholder = false; // A slot label is not part of its editable title.

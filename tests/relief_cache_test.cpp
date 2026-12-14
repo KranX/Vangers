@@ -14,18 +14,18 @@ namespace {
 bool count_allocations = false;
 size_t allocations = 0;
 
-struct Outline: xgr::text::Image {
+struct Outline: vangers::text::Image {
 	mutable int calls = 0;
-	xgr::text::Raster rasterize(int width, int height) const override {
+	vangers::text::Raster rasterize(int width, int height) const override {
 		++calls;
-		return {width, height, std::vector<xgr::text::Pixel>(size_t(width) * height, {0, 255})};
+		return {width, height, std::vector<vangers::text::Pixel>(size_t(width) * height, {0, 255})};
 	}
 };
 
-struct ThinOutline: xgr::text::Image {
-	xgr::text::Raster rasterize(int width, int height) const override {
-		xgr::text::Raster mask{
-			width, height, std::vector<xgr::text::Pixel>(size_t(width) * height)};
+struct ThinOutline: vangers::text::Image {
+	vangers::text::Raster rasterize(int width, int height) const override {
+		vangers::text::Raster mask{
+			width, height, std::vector<vangers::text::Pixel>(size_t(width) * height)};
 		for (int y = 2 * height / 14; y < 12 * height / 14; ++y)
 			for (int x = 0; x < width; ++x)
 				if (x * 15 / width == 4 || x * 15 / width == 10)
@@ -139,7 +139,7 @@ int main() {
 		}
 	}
 	// Non-embossed TTF runs also retain their last native-size raster with zero
-	// allocations on warm hits (used every frame by xgr::text::Layer).
+	// allocations on warm hits for repeated raster requests.
 	vangers::actint::TtfFont text_font;
 	vangers::actint::FontStyle flat_style;
 	const auto flat_run = text_font.layout("Подиш / Podish / ポディシュ", flat_style);

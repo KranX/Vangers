@@ -1,7 +1,7 @@
 #ifndef VANGERS_ACTINT_TTF_FONT_H
 #define VANGERS_ACTINT_TTF_FONT_H
 
-#include "text_layer.h"
+#include "text/raster.h"
 
 #include <memory>
 #include <string>
@@ -38,7 +38,16 @@ struct FontStyle {
 struct TextLayout {
 	int width = 0, height = 0;
 	SDL_Rect ink_bounds{};
-	std::shared_ptr<const xgr::text::Image> image;
+	std::shared_ptr<const text::Image> image;
+	void paint(
+		uint8_t *buffer,
+		int width,
+		int height,
+		int x,
+		int y,
+		const SDL_Rect *clip = nullptr,
+		text::Underlay *background = nullptr
+	) const;
 };
 
 // Historical role face plus a coverage-selected fallback. Old fixed vertical
