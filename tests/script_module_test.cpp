@@ -1,3 +1,4 @@
+#include "network_mod_manifest.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
@@ -411,6 +412,34 @@ int main() {
 		Check(aggregate.manifest_hash != 0, "schema2 aggregate manifest hash");
 		Check(aggregate.mod_schema_hash != 0, "schema2 aggregate schema hash");
 		Check(aggregate.behavior_hash != 0, "schema2 aggregate behavior hash");
+
+		vangers::network::NetworkModManifest wire_manifest;
+		for (const ModPackage &package : schema2_host.Packages()) {
+			if (package.status != ModPackageStatus::Loaded) {
+				continue;
+			}
+			vangers::network::NetworkModEntry entry;
+			entry.name = package.info.name;
+			entry.version = package.info.version;
+			entry.package_hash = package.package_hash;
+			entry.flags = package.info.trusted ? 1 : 0;
+			entry.requires = package.info.requires;
+			for (const ModDependency &dependency : package.info.dependency_specs) {
+				entry.dependencies.push_back(
+					vangers::network::NetworkModDependency{
+						dependency.name, dependency.op, dependency.version
+					}
+				);
+			}
+			wire_manifest.entries.push_back(std::move(entry));
+		}
+		vangers::network::FinalizeNetworkModManifest(&wire_manifest);
+		Check(
+			wire_manifest.hash == aggregate.manifest_hash,
+			"network manifest hash matches aggregate manifest hash",
+			std::to_string(wire_manifest.hash) + " != " +
+				std::to_string(aggregate.manifest_hash)
+		);
 		Check(
 			schema2_engine.LoadString(
 				"assert(vangers.api.version == 2); "

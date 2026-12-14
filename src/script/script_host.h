@@ -34,6 +34,9 @@ struct ScriptModInfo {
 	std::vector<std::string> requires;
 	// Dependency names. Version constraints are validated by the loader.
 	std::vector<std::string> dependencies;
+	// Structured schema 2 dependency declarations, including version
+	// constraints. Empty for legacy manifests.
+	std::vector<ModDependency> dependency_specs;
 	// True when the package has a `content/` directory.
 	bool has_content = false;
 };

@@ -644,12 +644,26 @@
     `src/network_game_mode_runtime.*`.
   - **Готово:** hash mismatch отклоняет join.
 
-- [ ] **P2-03. `VANGERS-MODS/2`.**
+- [x] **P2-03. `VANGERS-MODS/2`.**
   - `name`, `version`, `package_hash`, `flags`, `requires`,
     `dependencies`; aggregate `manifest_hash`.
   - **Файлы:** `src/network_mod_manifest.{h,cpp}`,
-    `src/script/script_host.cpp`.
-  - **Готово:** manifest-тесты; failed-моды исключены.
+    `src/script/script_host.cpp`, `src/script/live_session.cpp`,
+    `src/network.cpp`.
+  - **Сделано:** wire-формат поднят до version 2: entry содержит
+    `package_hash` (канонический хеш всех файлов мода), `flags`,
+    отсортированные `requires` и `dependencies` (`name/op/version`);
+    `ComputeNetworkModHash` нормализует и сортирует entry/requires/
+    dependencies и совпадает с `ModHashSet::manifest_hash`.
+    `ScriptHost` хранит структурированные schema 2 dependencies,
+    `AggregateHashes` нормализует их, `LiveScriptSession::NetworkMods`
+    берёт только `Loaded`-пакеты (failed исключены) и их канонический
+    `package_hash`; legacy-моды получают хеш файлов через
+    `ComputeModPackageHash`.
+  - **Готово:** `network_mod_manifest` (round-trip, независимость от
+    порядка, чувствительность к requires/dependencies/package_hash,
+    отклонение version 1), `script_module` (совпадение wire-хеша с
+    агрегатным `manifest_hash`), `script_live_session`.
 
 - [ ] **P2-04. Контракт для серверного репозитория (внешняя
   зависимость).**

@@ -906,8 +906,17 @@ static std::vector<vangers::network::NetworkModEntry> CollectNetworkModEntries()
 			vangers::network::NetworkModEntry entry;
 			entry.name = mod.name;
 			entry.version = mod.version;
-			entry.content_hash = mod.hash;
+			entry.package_hash = mod.hash;
 			entry.flags = mod.flags;
+			entry.requires = mod.requires;
+			entry.dependencies.reserve(mod.dependencies.size());
+			for (const vangers::script::LiveModDependency &dependency : mod.dependencies) {
+				entry.dependencies.push_back(
+					vangers::network::NetworkModDependency{
+						dependency.name, dependency.op, dependency.version
+					}
+				);
+			}
 			entries.push_back(std::move(entry));
 		}
 	}

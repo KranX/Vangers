@@ -138,11 +138,20 @@ struct LiveModuleInfo {
 // Stable metadata for the network mod manifest. The hash covers the mod
 // name/entry/API/dependencies and the actual files under the mod directory
 // (relative names, sizes and bytes).
+struct LiveModDependency {
+	std::string name;
+	std::string op;
+	std::string version;
+};
+
 struct LiveModManifestEntry {
 	std::string name;
 	std::string version;
+	// Canonical package hash: every regular file under the mod root.
 	std::uint64_t hash = 0;
 	std::uint8_t flags = 0;
+	std::vector<std::string> requires;
+	std::vector<LiveModDependency> dependencies;
 };
 
 struct LiveShop {

@@ -16,13 +16,22 @@ void Check(bool condition, const char *name) {
 }
 
 vangers::network::NetworkModManifest Sample() {
+	using vangers::network::NetworkModDependency;
 	using vangers::network::NetworkModEntry;
 	vangers::network::NetworkModManifest manifest;
 	manifest.game_id = 42;
-	manifest.entries = {
-		NetworkModEntry{"example:snake", "1", 0x1111, 1},
-		NetworkModEntry{"base", "6", 0x2222, 0},
-	};
+	NetworkModEntry snake;
+	snake.name = "example:snake";
+	snake.version = "1.0.0";
+	snake.package_hash = 0x1111;
+	snake.flags = 1;
+	snake.requires = {"world.read", "content"};
+	snake.dependencies = {NetworkModDependency{"shared", ">=", "1.2.0"}};
+	NetworkModEntry base;
+	base.name = "base";
+	base.version = "6";
+	base.package_hash = 0x2222;
+	manifest.entries = {snake, base};
 	vangers::network::FinalizeNetworkModManifest(&manifest);
 	return manifest;
 }
@@ -43,12 +52,37 @@ int main() {
 	Check(parsed.hash == manifest.hash, "hash roundtrip");
 	Check(parsed.entries.size() == 2, "entry count roundtrip");
 	Check(parsed.entries[0].name == "base", "entries sorted by name");
+	Check(parsed.entries[1].requires.size() == 2, "requires count roundtrip");
+	Check(parsed.entries[1].requires[0] == "content", "requires sorted");
+	Check(parsed.entries[1].requires[1] == "world.read", "requires second item");
+	Check(parsed.entries[1].dependencies.size() == 1, "dependency count roundtrip");
+	Check(
+		parsed.entries[1].dependencies[0].name == "shared" &&
+			parsed.entries[1].dependencies[0].op == ">=" &&
+			parsed.entries[1].dependencies[0].version == "1.2.0",
+		"dependency fields roundtrip"
+	);
 	Check(SameNetworkModContent(parsed, manifest), "same content");
 
 	NetworkModManifest reversed = manifest;
 	std::reverse(reversed.entries.begin(), reversed.entries.end());
 	FinalizeNetworkModManifest(&reversed);
 	Check(reversed.hash == manifest.hash, "hash is order independent");
+
+	NetworkModManifest changed_requires = manifest;
+	changed_requires.entries[1].requires.push_back("multiplayer_mode");
+	FinalizeNetworkModManifest(&changed_requires);
+	Check(changed_requires.hash != manifest.hash, "requires change manifest hash");
+
+	NetworkModManifest changed_dependency = manifest;
+	changed_dependency.entries[1].dependencies[0].version = "2.0.0";
+	FinalizeNetworkModManifest(&changed_dependency);
+	Check(changed_dependency.hash != manifest.hash, "dependency change manifest hash");
+
+	NetworkModManifest changed_package = manifest;
+	changed_package.entries[1].package_hash = 0x3333;
+	FinalizeNetworkModManifest(&changed_package);
+	Check(changed_package.hash != manifest.hash, "package hash change manifest hash");
 
 	NetworkModManifestAck ack;
 	const std::uint8_t ack_bytes[14] = {
@@ -85,6 +119,13 @@ int main() {
 	Check(
 		!ParseNetworkModManifest(trailing.data(), trailing.size(), &parsed, &error),
 		"reject trailing bytes"
+	);
+
+	std::vector<std::uint8_t> legacy_version = bytes;
+	legacy_version[0] = 1;
+	Check(
+		!ParseNetworkModManifest(legacy_version.data(), legacy_version.size(), &parsed, &error),
+		"reject legacy manifest version"
 	);
 
 	return failures == 0 ? 0 : 1;

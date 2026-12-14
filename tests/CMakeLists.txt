@@ -1026,6 +1026,7 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 
 	ADD_EXECUTABLE(script_module_test
 		script_module_test.cpp
+		../src/network_mod_manifest.cpp
 	)
 
 	TARGET_INCLUDE_DIRECTORIES(script_module_test PRIVATE

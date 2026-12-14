@@ -154,6 +154,7 @@ bool ComputeModHashes(
 	hashes->name = manifest.name;
 	hashes->version = manifest.version;
 	hashes->requires = manifest.requires;
+	std::sort(hashes->requires.begin(), hashes->requires.end());
 	for (const ModDependency &dependency : manifest.dependencies) {
 		hashes->dependencies.push_back(
 			dependency.op.empty()
@@ -161,6 +162,7 @@ bool ComputeModHashes(
 				: dependency.name + " " + dependency.op + " " + dependency.version
 		);
 	}
+	std::sort(hashes->dependencies.begin(), hashes->dependencies.end());
 	if (error != nullptr) {
 		error->clear();
 	}
@@ -175,18 +177,13 @@ bool ComputeModHashes(
 	HashString(&manifest_hash, manifest.version);
 	HashU64(&manifest_hash, hashes->package_hash);
 	HashU8(&manifest_hash, 0); // flags: no server/user policy bits in mod.toml
-	HashU16(&manifest_hash, static_cast<std::uint16_t>(manifest.requires.size()));
-	for (const std::string &capability : manifest.requires) {
+	HashU16(&manifest_hash, static_cast<std::uint16_t>(hashes->requires.size()));
+	for (const std::string &capability : hashes->requires) {
 		HashString(&manifest_hash, capability);
 	}
-	HashU16(
-		&manifest_hash,
-		static_cast<std::uint16_t>(manifest.dependencies.size())
-	);
-	for (const ModDependency &dependency : manifest.dependencies) {
-		HashString(&manifest_hash, dependency.name);
-		HashString(&manifest_hash, dependency.op);
-		HashString(&manifest_hash, dependency.version);
+	HashU16(&manifest_hash, static_cast<std::uint16_t>(hashes->dependencies.size()));
+	for (const std::string &dependency : hashes->dependencies) {
+		HashString(&manifest_hash, dependency);
 	}
 	hashes->manifest_hash = NormalizeHash(manifest_hash);
 	hashes->mod_schema_hash = NormalizeHash(ComputeModSchemaHash(schema));
@@ -292,19 +289,20 @@ ModHashSet AggregateModHashes(const std::vector<ModHashes> &entries) {
 	std::uint64_t behavior = kFnvOffset;
 	std::uint64_t view = kFnvOffset;
 	for (const ModHashes *entry : sorted) {
+		std::vector<std::string> requires = entry->requires;
+		std::vector<std::string> dependencies = entry->dependencies;
+		std::sort(requires.begin(), requires.end());
+		std::sort(dependencies.begin(), dependencies.end());
 		HashString(&manifest, entry->name);
 		HashString(&manifest, entry->version);
 		HashU64(&manifest, entry->package_hash);
 		HashU8(&manifest, 0); // flags: no server/user policy bits in mod.toml
-		HashU16(&manifest, static_cast<std::uint16_t>(entry->requires.size()));
-		for (const std::string &capability : entry->requires) {
+		HashU16(&manifest, static_cast<std::uint16_t>(requires.size()));
+		for (const std::string &capability : requires) {
 			HashString(&manifest, capability);
 		}
-		HashU16(
-			&manifest,
-			static_cast<std::uint16_t>(entry->dependencies.size())
-		);
-		for (const std::string &dependency : entry->dependencies) {
+		HashU16(&manifest, static_cast<std::uint16_t>(dependencies.size()));
+		for (const std::string &dependency : dependencies) {
 			HashString(&manifest, dependency);
 		}
 

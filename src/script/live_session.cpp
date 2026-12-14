@@ -2057,90 +2057,6 @@ bool LiveScriptSession::InstallDecisions() {
 	return true;
 }
 
-namespace {
-
-void HashModBytes(std::uint64_t *hash, const void *data, std::size_t size) {
-	const auto *bytes = static_cast<const unsigned char *>(data);
-	for (std::size_t index = 0; index < size; ++index) {
-		*hash ^= static_cast<std::uint64_t>(bytes[index]);
-		*hash *= 0x100000001b3ull;
-	}
-}
-
-void HashModU64(std::uint64_t *hash, std::uint64_t value) {
-	std::uint8_t bytes[8];
-	for (int index = 0; index < 8; ++index) {
-		bytes[index] = static_cast<std::uint8_t>((value >> (index * 8)) & 0xff);
-	}
-	HashModBytes(hash, bytes, sizeof(bytes));
-}
-
-void HashModText(std::uint64_t *hash, std::string_view text) {
-	HashModU64(hash, static_cast<std::uint64_t>(text.size()));
-	HashModBytes(hash, text.data(), text.size());
-}
-
-// Hashes the actual mod payload, not just its declaration. File names are
-// relative to the mod root and sorted, so the result is stable across machines
-// with different install paths.
-void HashModDirectory(std::uint64_t *hash, const std::string &directory) {
-	if (directory.empty()) {
-		return;
-	}
-	std::error_code error;
-	const std::filesystem::path root(directory);
-	if (!std::filesystem::is_directory(root, error)) {
-		HashModText(hash, "<missing-mod-directory>");
-		return;
-	}
-	std::vector<std::string> files;
-	for (std::filesystem::recursive_directory_iterator iterator(
-			 root,
-			 std::filesystem::directory_options::skip_permission_denied,
-			 error
-		 ),
-		 end;
-		 iterator != end;
-		 iterator.increment(error)) {
-		if (error) {
-			error.clear();
-			continue;
-		}
-		if (!iterator->is_regular_file(error)) {
-			error.clear();
-			continue;
-		}
-		const std::filesystem::path relative = iterator->path().lexically_relative(root);
-		files.push_back(relative.generic_string());
-	}
-	std::sort(files.begin(), files.end());
-	for (const std::string &file : files) {
-		HashModText(hash, file);
-		const std::filesystem::path path = root / file;
-		std::error_code size_error;
-		const std::uint64_t size = std::filesystem::file_size(path, size_error);
-		if (size_error) {
-			HashModText(hash, "<unreadable-file>");
-			continue;
-		}
-		HashModU64(hash, size);
-		std::ifstream stream(path, std::ios::binary);
-		if (!stream) {
-			HashModText(hash, "<unreadable-file>");
-			continue;
-		}
-		char buffer[8192];
-		while (stream) {
-			stream.read(buffer, sizeof(buffer));
-			const std::streamsize read = stream.gcount();
-			if (read > 0) {
-				HashModBytes(hash, buffer, static_cast<std::size_t>(read));
-			}
-		}
-	}
-}
-
-} // namespace
 
 std::vector<LiveModManifestEntry> LiveScriptSession::NetworkMods() const {
 	std::vector<LiveModManifestEntry> result;
@@ -2148,26 +2064,51 @@ std::vector<LiveModManifestEntry> LiveScriptSession::NetworkMods() const {
 		return result;
 	}
 
-	for (const ScriptModInfo &mod : host_->Mods()) {
+	for (const ModPackage &package : host_->Packages()) {
+		if (package.status != ModPackageStatus::Loaded) {
+			continue;
+		}
+		const ScriptModInfo &mod = package.info;
 		if (!mod.enabled) {
 			continue;
 		}
 		LiveModManifestEntry entry;
 		entry.name = mod.name;
-		entry.version = std::to_string(mod.api_version);
+		entry.version = mod.version.empty() ? std::to_string(mod.api_version) : mod.version;
 		entry.flags = mod.trusted ? 1u : 0u;
-
-		std::uint64_t hash = 0xcbf29ce484222325ull;
-		HashModText(&hash, entry.name);
-		HashModText(&hash, mod.entry);
-		HashModText(&hash, entry.version);
-		std::vector<std::string> dependencies = mod.dependencies;
-		std::sort(dependencies.begin(), dependencies.end());
-		for (const std::string &dependency : dependencies) {
-			HashModText(&hash, dependency);
+		entry.hash = package.package_hash;
+		if (entry.hash == 0 && !mod.directory.empty()) {
+			std::string hash_error;
+			entry.hash = ComputeModPackageHash(mod.directory, &hash_error);
 		}
-		HashModDirectory(&hash, mod.directory);
-		entry.hash = hash;
+		if (entry.hash == 0) {
+			continue;
+		}
+		entry.requires = mod.requires;
+		for (const ModDependency &dependency : mod.dependency_specs) {
+			entry.dependencies.push_back(
+				LiveModDependency{dependency.name, dependency.op, dependency.version}
+			);
+		}
+		if (entry.dependencies.empty()) {
+			for (const std::string &name : mod.dependencies) {
+				entry.dependencies.push_back(LiveModDependency{name, {}, {}});
+			}
+		}
+		std::sort(entry.requires.begin(), entry.requires.end());
+		std::sort(
+			entry.dependencies.begin(),
+			entry.dependencies.end(),
+			[](const LiveModDependency &left, const LiveModDependency &right) {
+				if (left.name != right.name) {
+					return left.name < right.name;
+				}
+				if (left.op != right.op) {
+					return left.op < right.op;
+				}
+				return left.version < right.version;
+			}
+		);
 		result.push_back(std::move(entry));
 	}
 

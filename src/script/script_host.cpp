@@ -633,6 +633,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				}
 				for (const ModDependency &dependency : parsed_manifest.dependencies) {
 					info.dependencies.push_back(dependency.name);
+					info.dependency_specs.push_back(dependency);
 				}
 
 				CompiledModSchema compiled;
@@ -1075,7 +1076,16 @@ ModHashSet ScriptHost::AggregateHashes() const {
 		entry.name = package.info.name;
 		entry.version = package.info.version;
 		entry.requires = package.info.requires;
-		entry.dependencies = package.info.dependencies;
+		for (const ModDependency &dependency : package.info.dependency_specs) {
+			entry.dependencies.push_back(
+				dependency.op.empty()
+					? dependency.name
+					: dependency.name + " " + dependency.op + " " + dependency.version
+			);
+		}
+		if (entry.dependencies.empty()) {
+			entry.dependencies = package.info.dependencies;
+		}
 		entry.package_hash = package.package_hash;
 		entry.manifest_hash = package.manifest_hash;
 		entry.mod_schema_hash = package.mod_schema_hash;
