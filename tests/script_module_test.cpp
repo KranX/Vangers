@@ -335,6 +335,9 @@ int main() {
 			Check(package.status == ModPackageStatus::Loaded, "schema2 package loaded");
 			Check(package.info.schema == 2, "schema2 package schema");
 			Check(!package.manifest.empty(), "schema2 package manifest path");
+			Check(package.package_hash != 0, "schema2 package hash");
+			Check(package.manifest_hash != 0, "schema2 manifest hash");
+			Check(package.behavior_hash != 0, "schema2 behavior hash");
 		}
 		Check(HasModule(schema2_host, "alpha"), "schema2 main.lua loaded");
 		Check(HasModule(schema2_host, "beta"), "schema2 dependency loaded");

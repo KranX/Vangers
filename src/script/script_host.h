@@ -51,6 +51,12 @@ struct ModPackage {
 	ScriptModInfo info;
 	std::filesystem::path manifest;
 	std::optional<CompiledModSchema> mod_schema;
+	// Per-mod hashes from 08-multiplayer.md, 8.6. Zero for legacy schema 1.
+	std::uint64_t package_hash = 0;
+	std::uint64_t manifest_hash = 0;
+	std::uint64_t mod_schema_hash = 0;
+	std::uint64_t behavior_hash = 0;
+	std::uint64_t view_hash = 0;
 	ModPackageStatus status = ModPackageStatus::Discovered;
 	std::vector<std::string> errors;
 };

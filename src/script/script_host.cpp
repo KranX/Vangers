@@ -1,6 +1,7 @@
 #include "script_host.h"
 
 #include "mod_manifest.h"
+#include "mod_hash.h"
 #include "mod_schema_lua.h"
 
 #include <algorithm>
@@ -651,10 +652,30 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 					}
 				}
 
+				ModHashes hashes;
+				std::string hash_error;
+				if (!ComputeModHashes(
+						directory,
+						parsed_manifest,
+						compiled,
+						&hashes,
+						&hash_error
+					)) {
+					if (error != nullptr) {
+						*error = "mod " + info.name + ": " + hash_error;
+					}
+					return false;
+				}
+
 				schema2_manifests[parsed_manifest.name] = parsed_manifest;
 				ModPackage package;
 				package.info = std::move(info);
 				package.manifest = manifest;
+				package.package_hash = hashes.package_hash;
+				package.manifest_hash = hashes.manifest_hash;
+				package.mod_schema_hash = hashes.mod_schema_hash;
+				package.behavior_hash = hashes.behavior_hash;
+				package.view_hash = hashes.view_hash;
 				package.mod_schema = std::move(compiled);
 				parsed.push_back(std::move(package));
 				continue;

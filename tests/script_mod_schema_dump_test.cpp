@@ -98,5 +98,14 @@ int main() {
 		Check(modes->second.as_array().size() == 1, "dump mode count");
 	}
 
+	const std::string json = DumpModSchemaJson(schema);
+	Check(!json.empty(), "json dump is not empty");
+	Check(json == DumpModSchemaJson(schema), "json dump is stable");
+	Check(json.find("\"name\": \"example\"") != std::string::npos, "json name");
+	Check(json.find("\"object_types\": [") != std::string::npos, "json object types");
+	Check(json.find("\"multiplayer_modes\": [") != std::string::npos, "json modes");
+	Check(json.find("\"visible_to\": \"everyone\"") != std::string::npos, "json visibility");
+	Check(json.find("\"default_access\": \"owner\"") != std::string::npos, "json access");
+
 	return failures == 0 ? 0 : 1;
 }

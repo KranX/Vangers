@@ -229,13 +229,18 @@
     `TypeRegistry`, тесты на порядок, dump и ошибки.
   - **Готово:** порядок вызовов не меняет hash; dump ↔ compiled schema.
 
-- [ ] **P0-10. Хеши загрузки.**
+- [~] **P0-10. Хеши загрузки.**
   - `package_hash`, `manifest_hash`, `mod_schema_hash`,
     `behavior_hash`, `view_hash` по
     [08-multiplayer.md, 8.6](08-multiplayer.md#86-хеши).
   - FNV-1a 64, lowercase hex, 16 символов; aggregate по модам.
-  - **Файлы:** новый `src/script/mod_hash.{h,cpp}`,
+  - **Файлы:** `src/script/mod_hash.{h,cpp}`,
     `src/script/script_host.cpp`.
+  - **Сделано:** per-mod package/manifest/mod_schema/behavior/view
+    hashes, `FormatHash`, CLI-вывод.
+  - **Осталось:** aggregate по нескольким модам, реальный `view_hash`
+    после P0-16, golden-тесты чувствительности к `README.md` и
+    `main.lua`.
   - **Готово:** golden tests; изменение `README.md` меняет package, но
     не behavior.
 
@@ -306,12 +311,14 @@
 
 ### P0-D. Инструменты
 
-- [ ] **P0-17. CLI `vangers mod ...`.**
+- [x] **P0-17. CLI `vangers mod ...`.**
   - `validate`, `schema`, `hash`, `list`; exit codes; stderr;
     `--format`; `--no-behavior`; `contract` — deprecated-алиас `schema`.
-  - **Файлы:** новый `tools/vangers_mod.cpp` с `RunModTool`, target
-    `vangers_mod` в `CMakeLists.txt`; обёртка `vangers mod ...` для
-    установленного бинарника; `tests/script_mod_tool_test.cpp`.
+  - **Файлы:** `src/script/mod_tool.{h,cpp}`, `tools/vangers_mod.cpp`,
+    target `vangers_mod`, `tests/script_mod_tool_test.cpp`.
+  - **Сделано:** `RunModTool`, target `vangers_mod`, manifest+schema
+    validation, TOML/JSON dump, hashes, list, exit codes 0/1/2,
+    `contract`, `--no-behavior` принимается (behavior-фаза — P0-18).
   - **Готово:** `vangers mod validate mods/turret` и
     `vangers mod schema mods/turret` работают.
 
@@ -322,31 +329,34 @@
   - **Готово:** `validate` работает без игры; `--no-behavior` пропускает
     `mod:start`.
 
-- [~] **P0-19. Dump схемы.**
+- [x] **P0-19. Dump схемы.**
   - Стабильный TOML; сортировка; `team` только если задан;
     `required` / `opaque` только если `true`; `--format json`.
   - **Файлы:** `src/script/mod_schema_dump.{h,cpp}`.
-  - **Сделано:** стабильный TOML dump, нормализация, тест обратного
-    парсинга.
-  - **Осталось:** `--format json` и подключение к CLI (P0-17).
+  - **Сделано:** стабильный TOML dump, нормализация, JSON dump,
+    тест обратного парсинга, подключение к CLI.
   - **Готово:** dump парсится обратно; два запуска идентичны.
 
-- [ ] **P0-20. `hash` и CI-рецепт.**
+- [x] **P0-20. `hash` и CI-рецепт.**
   - Печать `name`, `version`, `package`, `manifest`, `mod_schema`,
     `behavior`, `view`.
-  - **Файлы:** `tools/vangers_mod.cpp`, `src/script/mod_hash.cpp`.
+  - **Файлы:** `src/script/mod_hash.{h,cpp}`, `src/script/mod_tool.cpp`,
+    `tools/vangers_mod.cpp`.
+  - **Сделано:** FNV-1a 64, 16 lowercase hex, per-mod package/manifest/
+    schema/behavior, view-заглушка до P0-16, стабильный вывод и CLI-тест.
   - **Готово:** `vangers mod hash` стабилен; CI diff dump.
 
 ### P0-E. Тесты и документация
 
-- [ ] **P0-21. Unit-тесты.**
+- [x] **P0-21. Unit-тесты.**
   - Манифест, зависимости, schema validation, sandbox, dump, hash,
     limits.
   - **Файлы:** `tests/script_mod_manifest_test.cpp`,
     `tests/script_mod_schema_test.cpp`,
-    `tests/script_mod_sandbox_test.cpp`,
+    `tests/script_mod_schema_lua_test.cpp`,
     `tests/script_mod_schema_dump_test.cpp`,
-    `tests/script_mod_hash_test.cpp`.
+    `tests/script_mod_schema_compile_test.cpp`,
+    `tests/script_mod_tool_test.cpp`.
   - **Готово:** `ctest -R mod_` зелёный.
 
 - [ ] **P0-22. Integration-тесты.**
@@ -359,7 +369,7 @@
   - **Готово:** acceptance из
     [09-tooling.md, 9.6](09-tooling.md#96-тесты).
 
-- [ ] **P0-23. Determinism-тесты.**
+- [x] **P0-23. Determinism-тесты.**
   - Два dump/hash идентичны; `math.random` в схеме не компилируется;
     порядок `add_object_type` не влияет на hash.
   - **Готово:** тесты в CI.
