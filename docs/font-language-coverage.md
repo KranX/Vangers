@@ -31,9 +31,12 @@ it improves small kana/kanji without changing the material or RU/EN letters.
 
 ## Text boundaries
 
-- Layout composes adjacent canonical pairs, notably `e + acute` and
-  `kana + dakuten/handakuten`, in a temporary presentation view. Iscreen relief
-  measurement and drawing use the same view. Stored/input text is not rewritten.
+- The shared text layer uses HarfBuzz's default Unicode functions directly,
+  independently of SDL3_ttf's optional shaping backend. Its Unicode version
+  determines available pairs and mark categories (Mn, Mc, Me).
+- Layout composes adjacent canonical pairs such as `e + acute` and
+  `kana + dakuten/handakuten` for display only. Iscreen relief measurement and
+  drawing use the same rule. Stored/input text is not rewritten.
 - This is **not full Unicode normalization**, grapheme editing, OpenType shaping
   or bidi. The existing scalar-count/backspace editing contract remains.
 - Horizontal Japanese/CJK wrapping uses measured glyph widths. It keeps opening
@@ -99,7 +102,8 @@ settings tests cover empty and nonempty directories and successful migration
 on a new run after repairing the path. Check native Windows/macOS and physical
 IME input separately.
 
-The fallback adds about 5.7 MB of embedded font data, no new runtime library.
+The fallback adds about 5.7 MB of embedded font data. HarfBuzz is a direct
+dependency of the text library, including in bitmap mode.
 Noto's OFL notice is embedded in its name metadata and copied beside the locale
 catalogs by the existing delivery target. Unicode data terms accompany it there;
 all existing Linux/Windows/macOS/Flatpak locale-copy paths carry these notices.
