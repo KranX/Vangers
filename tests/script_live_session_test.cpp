@@ -2411,6 +2411,65 @@ vangers.mode.register("test:scripted", {
 		"schema2 live updated property",
 		error
 	);
+
+	std::vector<std::string> schema2_logs;
+	if (schema2_session.ScriptedObjects() != nullptr) {
+		schema2_session.ScriptedObjects()->Behaviors().SetLogCallback(
+			[&](std::string_view module, std::string_view line) {
+				schema2_logs.push_back(std::string(module) + ":" + std::string(line));
+			}
+		);
+	}
+	Check(
+		schema2_session.ModGameModes().Find("net:round") != nullptr,
+		"schema2 live mode compiled into the registry"
+	);
+	RecordingModeSink schema2_mode_sink;
+	schema2_session.SetModeSink(&schema2_mode_sink);
+	LiveGameModeContext schema2_mode;
+	schema2_mode.active = true;
+	schema2_mode.host = true;
+	schema2_mode.name = "net:round";
+	schema2_mode.world = 5;
+	schema2_mode.station = 9;
+	schema2_mode.map_size_x = 100;
+	schema2_mode.map_size_y = 200;
+	schema2_mode.now_ms = 1000;
+	schema2_session.SetGameModeContext(schema2_mode);
+	Check(schema2_session.Tick(3, &error), "schema2 live mode start tick", error);
+	Check(
+		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
+			return line == "net:mode start\t2";
+		}),
+		"schema2 live mode starts"
+	);
+	Check(
+		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
+			return line == "net:mode tick\t16\t1";
+		}),
+		"schema2 live mode ticks"
+	);
+	Check(schema2_session.ModeFailures() == 0, "schema2 live mode has no duplicate handler error");
+	schema2_mode.now_ms = 1033;
+	schema2_session.SetGameModeContext(schema2_mode);
+	Check(schema2_session.Tick(4, &error), "schema2 live mode finish tick", error);
+	Check(
+		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
+			return line == "net:mode tick\t33\t2";
+		}),
+		"schema2 live mode uses the live dt"
+	);
+	Check(
+		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
+			return line == "net:mode finish\tround_done";
+		}),
+		"schema2 live mode finishes from Lua"
+	);
+	Check(
+		schema2_mode_sink.finishes.size() == 1 &&
+			schema2_mode_sink.finishes[0] == "round_done",
+		"schema2 live mode finish reaches the mode sink"
+	);
 	schema2_session.Shutdown();
 
 	return failures == 0 ? 0 : 1;

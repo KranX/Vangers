@@ -2,15 +2,29 @@ local mod = ...
 local saved_ctx
 local creation
 local object
+local marker_type
+local round_ticks = 0
 
 function mod:init(mod_schema)
-	mod_schema:add_object_type("net:marker", {
+	marker_type = mod_schema:add_object_type("net:marker", {
 		visible_to = "everyone",
 		properties = {
 			value = {
 				type = "int",
 				min = 0,
 				max = 100,
+			},
+		},
+	})
+	mod_schema:add_multiplayer_mode("net:round", {
+		object_types = {
+			marker = marker_type,
+		},
+		settings = {
+			ticks = {
+				type = "int",
+				min = 1,
+				max = 1000,
 			},
 		},
 	})
@@ -24,6 +38,24 @@ function mod:start(ctx)
 	end)
 	ctx.net.objects.on("created", function(instance)
 		ctx.log("global_created", instance:id(), instance:get("value"))
+	end)
+
+	local mode = mod:register_multiplayer_mode("net:round")
+	mode:set_title("Round")
+	mode:set_setting_default("ticks", 2)
+	mode:on_start(function(callback_ctx)
+		round_ticks = 0
+		callback_ctx.log("mode start", callback_ctx.multiplayer_mode.setting("ticks"))
+	end)
+	mode:on_tick(function(callback_ctx, dt_ms)
+		round_ticks = round_ticks + 1
+		callback_ctx.log("mode tick", dt_ms, round_ticks)
+		if round_ticks >= callback_ctx.multiplayer_mode.setting("ticks") then
+			callback_ctx.multiplayer_mode.finish("round_done")
+		end
+	end)
+	mode:on_finish(function(callback_ctx, reason)
+		callback_ctx.log("mode finish", reason)
 	end)
 end
 

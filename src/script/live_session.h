@@ -462,6 +462,11 @@ class LiveScriptSession {
 	GameData &Data() noexcept {
 		return data_;
 	}
+	// Schema 2 modes compiled from loaded mods. Separate from GameData's
+	// legacy/content mode registry, which stays sealed after startup.
+	const GameModeRegistry &ModGameModes() const noexcept {
+		return mod_modes_;
+	}
 	// Null when the type registry is not sealed or behavior registration failed.
 	ScriptedObjectRuntime *ScriptedObjects() noexcept {
 		return scripted_runtime_.get();
@@ -537,6 +542,7 @@ class LiveScriptSession {
 	void RecordTabutaskError(std::string message);
 	void RecordModeError(std::string message);
 	bool DispatchGameModeHooks(std::string *error = nullptr);
+	void TickLiveMode();
 	bool CallGameModeHook(std::string_view hook, bool finished, std::string *error = nullptr);
 	void PushGameModeContext(lua_State *L, bool finished);
 	void ClearGameModeHandlers();
@@ -556,6 +562,8 @@ class LiveScriptSession {
 
 	ScriptEngine engine_;
 	GameData data_;
+	TypeRegistry mod_types_;
+	GameModeRegistry mod_modes_;
 	std::map<std::uint32_t, core::ActorState> actors_;
 	LiveShop shop_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
@@ -599,6 +607,10 @@ class LiveScriptSession {
 	bool game_mode_host_ = false;
 	bool game_mode_finished_ = false;
 	bool game_mode_finish_requested_ = false;
+	std::string live_mode_name_;
+	bool live_mode_started_ = false;
+	bool live_mode_finished_reported_ = false;
+	std::int64_t live_mode_last_now_ms_ = 0;
 	std::uint64_t mode_failures_ = 0;
 	std::string last_mode_error_;
 	std::vector<LiveNetworkCreateRequest> network_creates_;

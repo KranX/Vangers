@@ -286,7 +286,7 @@
     `ctx.net.objects.create` проходит через `LiveScriptSession` и
     network sink.
 
-- [~] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
+- [x] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
   - `set_title`, `set_setting_default`, `on_start`, `on_tick`,
     `on_finish`, `on_host_start`, `finish`,
     `use_checkpoint_race`, `use_timed_race`.
@@ -304,12 +304,14 @@
     обязательные слоты/настройки/сеттеры драйверов проверяются в
     sandbox (`behavior_missing_slot` / `behavior_missing_setting` /
     `behavior_missing_setter`), тесты.
-  - **Осталось:** подключить live режим к `GameModeRegistry` и
-    network mode runtime в `LiveScriptSession`; control-point /
-    checkpoint-race integration.
+  - **Сделано (live session):** `ScriptHost::CompileModSchemas` заполняет
+    `LiveScriptSession::ModGameModes()`, `Tick` запускает/tick'ает
+    schema 2 mode из `LiveGameModeContext`, вызывает `on_host_start`,
+    передаёт `finish` в `LiveModeSink` и не дублирует legacy-handler
+    ошибкой.
+  - **Осталось:** сетевой mode runtime для двух клиентов (S/P0-22).
   - **Готово:** control-point и checkpoint-race примеры;
-    `behavior_*` тесты; `ctx.multiplayer_mode.context()` получает
-    world/station/tick/time/map size из live-сессии.
+    `behavior_*` тесты; schema 2 mode живёт в live session.
 
 - [x] **P0-13. `ctx` и gating.**
   - Core: `log`, `diagnostics`, `events`, `timer`, `rng`, `save`,

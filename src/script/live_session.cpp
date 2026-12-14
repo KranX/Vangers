@@ -2496,6 +2496,16 @@ bool LiveScriptSession::Initialize(std::string *error) {
 			mod_error_ = std::move(mod_error);
 		}
 	}
+	mod_types_.Reset();
+	mod_modes_.Clear();
+	if (!host_->CompileModSchemas(&mod_types_, &mod_modes_, error)) {
+		mod_types_.Reset();
+		mod_modes_.Clear();
+		host_.reset();
+		tabutask_.reset();
+		engine_.Shutdown();
+		return false;
+	}
 	if (ext_types_enabled_ && !data_root_.empty()) {
 		const std::filesystem::path mods_root = std::filesystem::path(scripts_root_) / "mods";
 		std::vector<std::string> warnings;
@@ -2611,6 +2621,12 @@ void LiveScriptSession::Shutdown() {
 	game_mode_context_ = LiveGameModeContext{};
 	mode_failures_ = 0;
 	last_mode_error_.clear();
+	live_mode_name_.clear();
+	live_mode_started_ = false;
+	live_mode_finished_reported_ = false;
+	live_mode_last_now_ms_ = 0;
+	mod_types_.Reset();
+	mod_modes_.Clear();
 	scripted_runtime_.reset();
 	scripted_effects_.reset();
 	scripted_sensors_.reset();
@@ -2811,6 +2827,7 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		}
 	}
 	input_events_.clear();
+	TickLiveMode();
 	if (!DispatchGameModeHooks(error)) {
 		return false;
 	}
@@ -4783,8 +4800,68 @@ bool LiveScriptSession::CallGameModeHook(
 	return engine_.CallDecision("vangers.mode.__dispatch", arguments, nullptr, error);
 }
 
+void LiveScriptSession::TickLiveMode() {
+	if (scripted_runtime_ == nullptr) {
+		return;
+	}
+	BehaviorHost &behaviors = scripted_runtime_->Behaviors();
+	const std::string &name = game_mode_context_.name;
+	const bool context_mode =
+		game_mode_context_.active && !name.empty() && behaviors.HasMode(name);
+	if (!context_mode) {
+		if (live_mode_started_ && !live_mode_name_.empty() &&
+			behaviors.HasMode(live_mode_name_) && !behaviors.ModeFinished(live_mode_name_)) {
+			std::string finish_error;
+			if (!behaviors.FinishMode(live_mode_name_, "context_lost", &finish_error)) {
+				RecordModeError(finish_error);
+			}
+		}
+		live_mode_started_ = false;
+		return;
+	}
+	std::string mode_error;
+	if (!live_mode_started_ || live_mode_name_ != name) {
+		live_mode_name_ = name;
+		live_mode_started_ = true;
+		live_mode_finished_reported_ = false;
+		live_mode_last_now_ms_ = game_mode_context_.now_ms;
+		if (!behaviors.StartMode(name, &mode_error)) {
+			live_mode_started_ = false;
+			RecordModeError(mode_error);
+			return;
+		}
+		if (game_mode_context_.host) {
+			if (!behaviors.HostStartMode(name, &mode_error)) {
+				RecordModeError(mode_error);
+			}
+		}
+	}
+	int dt_ms = 16;
+	const std::int64_t now = game_mode_context_.now_ms;
+	if (now > live_mode_last_now_ms_ && now - live_mode_last_now_ms_ <= 1000) {
+		dt_ms = static_cast<int>(now - live_mode_last_now_ms_);
+	}
+	live_mode_last_now_ms_ = now;
+	if (!behaviors.TickMode(name, dt_ms, &mode_error)) {
+		RecordModeError(mode_error);
+		return;
+	}
+	if (behaviors.ModeFinished(name) && !live_mode_finished_reported_) {
+		live_mode_finished_reported_ = true;
+		if (mode_sink_ != nullptr) {
+			mode_sink_->Finish(behaviors.ModeFinishReason(name));
+		}
+	}
+}
+
 bool LiveScriptSession::DispatchGameModeHooks(std::string *error) {
 	(void)error;
+	if (game_mode_context_.active && scripted_runtime_ != nullptr &&
+		scripted_runtime_->Behaviors().HasMode(game_mode_context_.name)) {
+		// Schema 2 modes own their hooks in LiveBehaviorHost; do not also report
+		// a missing legacy vangers.mode handler.
+		return true;
+	}
 	if (game_mode_context_.active && game_mode_context_.kind != "scripted") {
 		// Built-in C++ drivers keep their own runtime; Lua mode hooks are only
 		// for the scripted kind.
