@@ -51,13 +51,13 @@ quit
         -UpdateGolden:$true | Out-Null
 
     $dump = Get-Content -LiteralPath (Join-Path $Out "page\$name.txt") -Raw
-    if ($dump -notmatch 'mod_mode_example:snake') {
+    if ($dump -notmatch 'mod_mode_example:control_point') {
         throw 'mod mode row is missing from the Select Game page'
     }
-    if ($dump -notmatch ',Snake,select_mode:example:snake,') {
+    if ($dump -notmatch ',Control Point,select_mode:example:control_point,') {
         throw 'mod mode row does not show the content title/action'
     }
-    Write-Output 'example:snake menu row is present'
+    Write-Output 'example:control_point menu row is present'
 } finally {
     Remove-Item -LiteralPath $goldenPng -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $goldenTxt -Force -ErrorAction SilentlyContinue

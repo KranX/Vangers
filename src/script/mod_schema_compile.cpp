@@ -205,6 +205,14 @@ bool CompileModSchema(
 		definition.kind = "lua";
 		definition.win_condition = "lua";
 		definition.default_access = ToGameModeAccess(mode.default_access);
+		if (behavior != nullptr) {
+			for (const BehaviorMultiplayerMode &behavior_mode : behavior->modes) {
+				if (behavior_mode.name == mode.name && !behavior_mode.title.empty()) {
+					definition.title = behavior_mode.title;
+					break;
+				}
+			}
+		}
 		for (const ObjectTypeSlot &slot : mode.slots) {
 			GameModeObjectSlot object_slot;
 			object_slot.slot = slot.slot;
