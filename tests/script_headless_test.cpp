@@ -49,6 +49,16 @@ int main() {
 	);
 	Check(value == 1.0, "vangers.core aliases vangers.sim");
 	Check(
+		engine.EvaluateNumber(
+			"vangers.world == vangers.sim and vangers.game == vangers.world and 1 or 0",
+			&value,
+			&error
+		),
+		"headless world aliases",
+		error
+	);
+	Check(value == 1.0, "vangers.world, game and sim alias in headless");
+	Check(
 		engine.LoadString(
 			"assert(type(vangers.sim.travel) == 'function', 'travel api')", "travel api", &error
 		),

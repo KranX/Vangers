@@ -477,7 +477,7 @@
 
 ## 12.5. P1 — пространства и миграция
 
-- [ ] **P1-01. `vangers.world`.**
+- [~] **P1-01. `vangers.world`.**
   - `get`, `list`, `find`, `neighbors`, `local_player`,
     `list_players`, `list_actors`, `tick`, `time_ms`, `state_hash`,
     `reload`.
@@ -485,6 +485,14 @@
     форму.
   - **Файлы:** `src/script/live_session.cpp`,
     `src/script/headless_world.cpp`, новый `world_api`.
+  - **Сделано (live):** `vangers.world`/`vangers.sim` — те же таблицы,
+    что `vangers.game`; добавлены `list`, `list_actors`,
+    `list_players`, `local_player`, `time_ms`; `find` принимает
+    `actor_id`/`id`, `actor_kind`, `world_id`, `near`.
+  - **Сделано (headless):** `vangers.world`/`vangers.game`/`vangers.sim`
+    — алиасы.
+  - **Осталось:** полная parity-форма live/headless (headless `get`
+    принимает handle, live — id) и общий `world_api`.
   - **Готово:** parity-тест live/headless.
 
 - [ ] **P1-02. `vangers.content`.**

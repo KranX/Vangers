@@ -526,6 +526,40 @@ int main() {
 	Check(NumberIs(engine, "vangers.save.get('live_actors')", 2), "live actor count");
 	Check(NumberIs(engine, "vangers.save.get('live_tick')", 10), "live tick");
 	Check(NumberIs(engine, "vangers.save.get('game_tick')", 10), "game tick");
+	Check(
+		Load(
+			engine,
+			"assert(vangers.world == vangers.game); "
+			"assert(vangers.sim == vangers.world)",
+			"world aliases"
+		),
+		"vangers.world and vangers.sim alias the game table"
+	);
+	Check(NumberIs(engine, "#vangers.world.list()", 2), "world list");
+	Check(NumberIs(engine, "#vangers.world.list_actors()", 2), "world list actors");
+	Check(NumberIs(engine, "#vangers.world.list_players()", 0), "world list players");
+	Check(
+		NumberIs(engine, "vangers.world.local_player() == nil and 1 or 0", 1),
+		"world local player is nil without a player actor"
+	);
+	Check(NumberIs(engine, "vangers.world.tick()", 10), "world tick alias");
+	Check(NumberIs(engine, "vangers.world.time_ms()", 0), "world time_ms alias");
+	Check(
+		NumberIs(engine, "#vangers.world.find({ actor_id = 2 })", 1),
+		"world find actor_id"
+	);
+	Check(
+		NumberIs(engine, "#vangers.world.find({ actor_kind = 'vanger' })", 2),
+		"world find actor_kind"
+	);
+	Check(
+		NumberIs(
+			engine,
+			"#vangers.world.find({ near = { x = 10, y = 20, radius = 1 } })",
+			1
+		),
+		"world find near"
+	);
 	Check(NumberIs(engine, "vangers.data.item_count()", 2), "live data items");
 	Check(NumberIs(engine, "vangers.data.items.TEST_GUN.param2", 50), "live data item params");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 1), "alpha tick count");

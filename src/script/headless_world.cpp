@@ -1246,7 +1246,12 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 
 	lua_pushvalue(L, -1);
 	lua_setfield(L, -3, "core");
-	lua_setfield(L, -2, "sim");
+	lua_pushvalue(L, -1);
+	lua_setfield(L, -3, "world");
+	lua_pushvalue(L, -1);
+	lua_setfield(L, -3, "sim");
+	lua_pushvalue(L, -1);
+	lua_setfield(L, -3, "game");
 	lua_pop(L, 1); // vangers
 	return true;
 }
