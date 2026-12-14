@@ -6,6 +6,7 @@ include_directories(
 
 ADD_LIBRARY(vangers_text STATIC text/utf8.cpp text/layout.cpp)
 TARGET_INCLUDE_DIRECTORIES(vangers_text PUBLIC "${PROJECT_SOURCE_DIR}/src")
+TARGET_LINK_LIBRARIES(vangers_text PRIVATE harfbuzz::harfbuzz)
 
 ADD_LIBRARY(vangers_settings STATIC
 	settings/gamepad_mapping.cpp
