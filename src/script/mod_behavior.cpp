@@ -619,46 +619,94 @@ int ModeFinish(lua_State *L) {
 	return 0;
 }
 
+DriverHandle *CheckDriver(lua_State *L) {
+	return static_cast<DriverHandle *>(luaL_checkudata(L, 1, kDriverMetatable));
+}
+
+BehaviorMultiplayerMode &DriverMode(DriverHandle *driver) {
+	return driver->run->behavior->modes[driver->behavior_index];
+}
+
 int DriverSetPassRadius(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	const lua_Integer value = luaL_checkinteger(L, 2);
 	if (value < 1 || value > 10000) {
 		return luaL_error(L, "behavior_bad_setter: pass radius must be in 1..10000");
 	}
-	return 0;
+	DriverMode(driver).pass_radius = static_cast<int>(value);
+	lua_settop(L, 1);
+	return 1;
 }
 
 int DriverSetSpawnRadius(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	const lua_Integer value = luaL_checkinteger(L, 2);
 	if (value < 0 || value > 10000) {
 		return luaL_error(L, "behavior_bad_setter: spawn radius must be in 0..10000");
 	}
-	return 0;
+	DriverMode(driver).spawn_radius = static_cast<int>(value);
+	lua_settop(L, 1);
+	return 1;
 }
 
 int DriverSetSpawnRingSlots(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	const lua_Integer value = luaL_checkinteger(L, 2);
 	if (value < 1 || value > 64) {
 		return luaL_error(L, "behavior_bad_setter: spawn ring slots must be in 1..64");
 	}
-	return 0;
+	DriverMode(driver).spawn_ring_slots = static_cast<int>(value);
+	lua_settop(L, 1);
+	return 1;
 }
 
-int DriverSetField(lua_State *L) {
+int DriverSetField(
+	lua_State *L,
+	bool BehaviorMultiplayerMode::*flag,
+	std::string BehaviorMultiplayerMode::*field,
+	const char *name
+) {
+	auto *driver = CheckDriver(L);
 	std::size_t length = 0;
-	luaL_checklstring(L, 2, &length);
+	const char *text = luaL_checklstring(L, 2, &length);
 	if (length < 1 || length > 64) {
-		return luaL_error(L, "behavior_bad_setter: field name must be 1..64 bytes");
+		return luaL_error(L, "behavior_bad_setter: %s must be 1..64 bytes", name);
 	}
-	return 0;
+	BehaviorMultiplayerMode &mode = DriverMode(driver);
+	mode.*flag = true;
+	mode.*field = std::string(text, length);
+	lua_settop(L, 1);
+	return 1;
+}
+
+int DriverSetProgressField(lua_State *L) {
+	return DriverSetField(
+		L,
+		&BehaviorMultiplayerMode::has_progress_field,
+		&BehaviorMultiplayerMode::progress_field,
+		"progress field name"
+	);
+}
+
+int DriverSetTimerField(lua_State *L) {
+	return DriverSetField(
+		L,
+		&BehaviorMultiplayerMode::has_timer_field,
+		&BehaviorMultiplayerMode::timer_field,
+		"timer field name"
+	);
 }
 
 int DriverSetModel(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	std::size_t length = 0;
-	luaL_checklstring(L, 2, &length);
+	const char *text = luaL_checklstring(L, 2, &length);
 	if (length < 1 || length > 64) {
 		return luaL_error(L, "behavior_bad_setter: model must be 1..64 bytes");
 	}
-	return 0;
+	DriverMode(driver).checkpoint_model.assign(text, length);
+	lua_settop(L, 1);
+	return 1;
 }
 
 int DriverSetScale(lua_State *L) {
@@ -666,22 +714,53 @@ int DriverSetScale(lua_State *L) {
 	if (!std::isfinite(static_cast<double>(value)) || value < 0.01 || value > 100.0) {
 		return luaL_error(L, "behavior_bad_setter: scale must be in 0.01..100.0");
 	}
-	return 0;
+	lua_settop(L, 1);
+	return 1;
 }
 
 int DriverSetMessage(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	std::size_t length = 0;
-	luaL_checklstring(L, 2, &length);
+	const char *text = luaL_checklstring(L, 2, &length);
 	if (length > 256) {
 		return luaL_error(L, "behavior_bad_setter: message must be 0..256 bytes");
 	}
-	return 0;
+	DriverMode(driver).start_message.assign(text, length);
+	lua_settop(L, 1);
+	return 1;
 }
 
-int DriverCallback(lua_State *L) {
+int DriverOnCheckpoint(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	if (!lua_isfunction(L, 2)) {
 		return luaL_error(L, "behavior_bad_setter: driver callback must be a function");
 	}
+	BehaviorMultiplayerMode &mode = DriverMode(driver);
+	if (mode.has_checkpoint_callback) {
+		return luaL_error(
+			L,
+			"behavior_duplicate_callback: multiplayer mode '%s' already has checkpoint callback",
+			mode.name.c_str()
+		);
+	}
+	mode.has_checkpoint_callback = true;
+	return 0;
+}
+
+int DriverOnFinish(lua_State *L) {
+	auto *driver = CheckDriver(L);
+	if (!lua_isfunction(L, 2)) {
+		return luaL_error(L, "behavior_bad_setter: driver callback must be a function");
+	}
+	BehaviorMultiplayerMode &mode = DriverMode(driver);
+	if (mode.has_finish_callback) {
+		return luaL_error(
+			L,
+			"behavior_duplicate_callback: multiplayer mode '%s' already has driver finish callback",
+			mode.name.c_str()
+		);
+	}
+	mode.has_finish_callback = true;
 	return 0;
 }
 
@@ -789,13 +868,13 @@ void CreateMetatables(lua_State *L) {
 	SetFunction(L, -1, "set_pass_radius", DriverSetPassRadius);
 	SetFunction(L, -1, "set_spawn_radius", DriverSetSpawnRadius);
 	SetFunction(L, -1, "set_spawn_ring_slots", DriverSetSpawnRingSlots);
-	SetFunction(L, -1, "set_progress_field", DriverSetField);
-	SetFunction(L, -1, "set_timer_field", DriverSetField);
+	SetFunction(L, -1, "set_progress_field", DriverSetProgressField);
+	SetFunction(L, -1, "set_timer_field", DriverSetTimerField);
 	SetFunction(L, -1, "set_checkpoint_model", DriverSetModel);
 	SetFunction(L, -1, "set_checkpoint_scale", DriverSetScale);
 	SetFunction(L, -1, "set_start_message", DriverSetMessage);
-	SetFunction(L, -1, "on_checkpoint", DriverCallback);
-	SetFunction(L, -1, "on_finish", DriverCallback);
+	SetFunction(L, -1, "on_checkpoint", DriverOnCheckpoint);
+	SetFunction(L, -1, "on_finish", DriverOnFinish);
 	lua_setfield(L, -2, "__index");
 	lua_pop(L, 1);
 }
@@ -805,6 +884,86 @@ bool Fail(const std::string &message, std::string *error) {
 		*error = message;
 	}
 	return false;
+}
+
+bool ModeHasSlot(const MultiplayerModeSchema &mode, std::string_view slot) {
+	return std::any_of(
+		mode.slots.begin(),
+		mode.slots.end(),
+		[&](const ObjectTypeSlot &candidate) { return candidate.slot == slot; }
+	);
+}
+
+bool ModeHasSetting(const MultiplayerModeSchema &mode, std::string_view setting) {
+	return std::any_of(
+		mode.settings.begin(),
+		mode.settings.end(),
+		[&](const SettingSchema &candidate) { return candidate.name == setting; }
+	);
+}
+
+bool ValidateDriverRequirements(
+	const MultiplayerModeSchema &schema_mode,
+	const BehaviorMultiplayerMode &behavior_mode,
+	std::string *error
+) {
+	if (behavior_mode.driver.empty()) {
+		return true;
+	}
+	const std::string prefix =
+		"behavior_missing";
+	if (behavior_mode.driver == "checkpoint_race") {
+		if (!ModeHasSlot(schema_mode, "checkpoint") || !ModeHasSlot(schema_mode, "progress")) {
+			return Fail(
+				prefix + "_slot: '" + schema_mode.name +
+					"' driver checkpoint_race requires checkpoint and progress slots",
+				error
+			);
+		}
+		if (!ModeHasSetting(schema_mode, "checkpoints_number")) {
+			return Fail(
+				prefix + "_setting: '" + schema_mode.name +
+					"' driver checkpoint_race requires checkpoints_number",
+				error
+			);
+		}
+		if (!behavior_mode.has_progress_field) {
+			return Fail(
+				prefix + "_setter: '" + schema_mode.name +
+					"' driver checkpoint_race requires set_progress_field",
+				error
+			);
+		}
+		return true;
+	}
+	if (behavior_mode.driver == "timed_race") {
+		if (!ModeHasSlot(schema_mode, "checkpoint") || !ModeHasSlot(schema_mode, "timer")) {
+			return Fail(
+				prefix + "_slot: '" + schema_mode.name +
+					"' driver timed_race requires checkpoint and timer slots",
+				error
+			);
+		}
+		if (!ModeHasSetting(schema_mode, "time_limit_seconds")) {
+			return Fail(
+				prefix + "_setting: '" + schema_mode.name +
+					"' driver timed_race requires time_limit_seconds",
+				error
+			);
+		}
+		if (!behavior_mode.has_timer_field) {
+			return Fail(
+				prefix + "_setter: '" + schema_mode.name +
+					"' driver timed_race requires set_timer_field",
+				error
+			);
+		}
+		return true;
+	}
+	return Fail(
+		"behavior_bad_setter: unknown driver '" + behavior_mode.driver + "'",
+		error
+	);
 }
 
 } // namespace
@@ -941,6 +1100,11 @@ bool RunModBehaviorSandbox(
 					error
 				);
 			}
+		}
+		std::string driver_error;
+		if (!ValidateDriverRequirements(schema_mode, *mode, &driver_error)) {
+			lua_close(L);
+			return Fail(driver_error, error);
 		}
 	}
 

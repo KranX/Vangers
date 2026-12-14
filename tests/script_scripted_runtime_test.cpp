@@ -124,6 +124,53 @@ int main() {
 		}),
 		"live schema2 on_damage log"
 	);
+	Check(live.Behaviors().HasMode("live:hold"), "live schema2 mode");
+	Check(live.Behaviors().ModeCount() == 1, "live schema2 mode count");
+	Check(live.Behaviors().StartMode("live:hold", &error), "live schema2 mode start", error);
+	Check(live.Behaviors().TickMode("live:hold", 33, &error), "live schema2 mode tick", error);
+	Check(
+		live.Behaviors().HostStartMode("live:hold", &error),
+		"live schema2 mode host start",
+		error
+	);
+	Check(
+		live.Behaviors().FinishMode("live:hold", "held", &error),
+		"live schema2 mode finish",
+		error
+	);
+	Check(live.Behaviors().ModeFinished("live:hold"), "live schema2 mode finished");
+	Check(
+		live.Behaviors().ModeFinishReason("live:hold") == "held",
+		"live schema2 mode finish reason"
+	);
+	Check(
+		!live.Behaviors().FinishMode("live:hold", "again", &error),
+		"live schema2 second finish fails"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode start\t30000";
+		}),
+		"live schema2 mode start log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode tick\t33";
+		}),
+		"live schema2 mode tick log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode host";
+		}),
+		"live schema2 mode host log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode finish\theld";
+		}),
+		"live schema2 mode finish log"
+	);
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
 			return line.find("live:destroy\t1\tdespawned") != std::string::npos;

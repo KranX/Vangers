@@ -41,6 +41,18 @@ struct BehaviorMultiplayerMode {
 	bool has_host_start = false;
 	// Empty, "checkpoint_race" or "timed_race".
 	std::string driver;
+	// Driver helpers recorded by `use_*` setters.
+	int pass_radius = 48;
+	int spawn_radius = 400;
+	int spawn_ring_slots = 8;
+	std::string checkpoint_model;
+	std::string start_message;
+	bool has_progress_field = false;
+	std::string progress_field;
+	bool has_timer_field = false;
+	std::string timer_field;
+	bool has_checkpoint_callback = false;
+	bool has_finish_callback = false;
 };
 
 // Validation-phase behavior produced by `mod:start`. Callbacks are recorded by

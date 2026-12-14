@@ -90,6 +90,19 @@ class LiveBehaviorHost {
 		std::string *error = nullptr
 	);
 
+	bool StartMode(std::string_view name, std::string *error = nullptr);
+	bool TickMode(std::string_view name, int dt_ms, std::string *error = nullptr);
+	bool FinishMode(
+		std::string_view name,
+		std::string_view reason,
+		std::string *error = nullptr
+	);
+	bool HostStartMode(std::string_view name, std::string *error = nullptr);
+	bool HasMode(std::string_view name) const;
+	bool ModeFinished(std::string_view name) const;
+	std::string ModeFinishReason(std::string_view name) const;
+	std::size_t ModeCount() const;
+
 	bool Has(std::string_view type) const;
 	std::size_t TypeCount() const;
 
@@ -157,6 +170,19 @@ class BehaviorHost {
 		const BehaviorContext &context,
 		std::string *error = nullptr
 	);
+
+	bool StartMode(std::string_view name, std::string *error = nullptr);
+	bool TickMode(std::string_view name, int dt_ms, std::string *error = nullptr);
+	bool FinishMode(
+		std::string_view name,
+		std::string_view reason,
+		std::string *error = nullptr
+	);
+	bool HostStartMode(std::string_view name, std::string *error = nullptr);
+	bool HasMode(std::string_view name) const;
+	bool ModeFinished(std::string_view name) const;
+	std::string ModeFinishReason(std::string_view name) const;
+	std::size_t ModeCount() const;
 
 	bool Has(std::string_view type) const;
 	std::size_t Count() const noexcept;

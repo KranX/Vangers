@@ -292,10 +292,17 @@
     setting defaults с проверкой типа/диапазона, callbacks, finish,
     driver choice и conflict, helper-сеттеры, проверки
     unregistered mode / missing default, тесты.
-  - **Осталось:** обязательные слоты/настройки драйверов
-    (`behavior_missing_slot` / `behavior_missing_setting` /
-    `behavior_missing_setter`), live `MultiplayerMode` и control-point /
-    checkpoint-race integration.
+  - **Сделано (live):** `LiveBehaviorHost` регистрирует режимы в
+    `mod:start`, хранит registry-refs на callbacks, `ctx.settings`,
+    `ctx.multiplayer_mode.setting/show_message/finish`, `StartMode` /
+    `TickMode` / `HostStartMode` / `FinishMode` с идемпотентным finish;
+    обязательные слоты/настройки/сеттеры драйверов проверяются в
+    sandbox (`behavior_missing_slot` / `behavior_missing_setting` /
+    `behavior_missing_setter`), тесты.
+  - **Осталось:** подключить live режим к `GameModeRegistry` и
+    network mode runtime в `LiveScriptSession`; control-point /
+    checkpoint-race integration; `ctx.multiplayer_mode.object_type` и
+    `context()`.
   - **Готово:** control-point и checkpoint-race примеры;
     `behavior_*` тесты.
 

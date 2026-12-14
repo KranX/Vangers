@@ -24,6 +24,8 @@ namespace {
 
 constexpr std::size_t kMaxBehaviors = 64;
 constexpr const char *kLiveObjectTypeMetatable = "vangers.mod_behavior.live_object_type";
+constexpr const char *kLiveModeMetatable = "vangers.mod_behavior.live_multiplayer_mode";
+constexpr const char *kLiveDriverMetatable = "vangers.mod_behavior.live_race";
 
 void PushContext(lua_State *L, const BehaviorContext &context) {
 	lua_newtable(L);
@@ -110,12 +112,40 @@ struct LiveBehaviorHost::Impl {
 		int stop = LUA_NOREF;
 	};
 
+	struct Mode {
+		std::string name;
+		std::string module;
+		const MultiplayerModeSchema *schema = nullptr;
+		std::string title;
+		int ctx = LUA_NOREF;
+		int settings = LUA_NOREF;
+		int on_start = LUA_NOREF;
+		int on_tick = LUA_NOREF;
+		int on_finish = LUA_NOREF;
+		int on_host_start = LUA_NOREF;
+		int driver_on_checkpoint = LUA_NOREF;
+		int driver_on_finish = LUA_NOREF;
+		std::string driver;
+		int pass_radius = 48;
+		int spawn_radius = 400;
+		int spawn_ring_slots = 8;
+		double checkpoint_scale = 1.0;
+		std::string checkpoint_model;
+		std::string start_message;
+		std::string progress_field;
+		std::string timer_field;
+		std::vector<BehaviorSettingDefault> setting_defaults;
+		bool finished = false;
+		std::string finish_reason;
+	};
+
 	struct Registration {
 		Impl *impl = nullptr;
 		const CompiledModSchema *schema = nullptr;
 		std::string module;
 		int ctx = LUA_NOREF;
 		std::unordered_set<std::string> declared;
+		std::unordered_set<std::string> declared_modes;
 		bool active = true;
 	};
 
@@ -126,6 +156,7 @@ struct LiveBehaviorHost::Impl {
 	ScriptHost &host;
 	std::map<std::string, ObjectType> types;
 	std::unordered_map<std::string, std::string> aliases;
+	std::map<std::string, Mode> modes;
 	std::vector<Mod> mods;
 	std::unordered_map<std::uint32_t, int> properties;
 	LiveBehaviorHost::LogCallback log_callback;
@@ -167,6 +198,186 @@ struct LiveBehaviorHost::Impl {
 			}
 		}
 		return nullptr;
+	}
+
+	Mode *FindModeMutable(std::string_view name) {
+		const auto found = modes.find(std::string(name));
+		return found == modes.end() ? nullptr : &found->second;
+	}
+
+	const Mode *FindMode(std::string_view name) const {
+		const auto found = modes.find(std::string(name));
+		return found == modes.end() ? nullptr : &found->second;
+	}
+
+	int CreateModeContext(Mode &mode, const std::string &module) {
+		lua_State *L = engine.LuaState();
+		lua_newtable(L);
+		const int ctx = lua_gettop(L);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_setfield(L, ctx, "name");
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, module.data(), module.size());
+		lua_pushcclosure(L, LuaLog, 2);
+		lua_setfield(L, ctx, "log");
+
+		lua_newtable(L);
+		lua_pushvalue(L, -1);
+		lua_setfield(L, ctx, "settings");
+		mode.settings = luaL_ref(L, LUA_REGISTRYINDEX);
+
+		lua_newtable(L);
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_pushcclosure(L, LuaCtxModeSetting, 2);
+		lua_setfield(L, -2, "setting");
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, module.data(), module.size());
+		lua_pushcclosure(L, LuaCtxModeShowMessage, 2);
+		lua_setfield(L, -2, "show_message");
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_pushcclosure(L, LuaCtxModeFinish, 2);
+		lua_setfield(L, -2, "finish");
+		lua_pushcfunction(L, LuaCtxModeObjectType);
+		lua_setfield(L, -2, "object_type");
+		lua_pushcfunction(L, LuaCtxModeContext);
+		lua_setfield(L, -2, "context");
+		lua_setfield(L, ctx, "multiplayer_mode");
+
+		return luaL_ref(L, LUA_REGISTRYINDEX);
+	}
+
+	bool CallMode(
+		Mode &mode,
+		int ref,
+		const std::function<void(lua_State *)> &push_extra,
+		int extra_count,
+		std::string *error
+	) {
+		if (ref == LUA_NOREF) {
+			return true;
+		}
+		lua_State *L = engine.LuaState();
+		if (L == nullptr) {
+			if (error != nullptr) {
+				*error = "script engine is not initialized";
+			}
+			return false;
+		}
+		const int base = lua_gettop(L);
+		lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+		if (!lua_isfunction(L, -1)) {
+			lua_settop(L, base);
+			return true;
+		}
+		lua_rawgeti(L, LUA_REGISTRYINDEX, mode.ctx);
+		if (push_extra) {
+			push_extra(L);
+		}
+		std::string call_error;
+		if (!engine.CallWithBudget(1 + extra_count, 0, &call_error)) {
+			lua_settop(L, base);
+			if (error != nullptr) {
+				*error = "multiplayer mode callback failed: " + call_error;
+			}
+			return false;
+		}
+		lua_settop(L, base);
+		return true;
+	}
+
+	bool StartMode(std::string_view name, std::string *error) {
+		Mode *mode = FindModeMutable(name);
+		if (mode == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown multiplayer mode: " + std::string(name);
+			}
+			return false;
+		}
+		if (mode->finished) {
+			if (error != nullptr) {
+				*error = "multiplayer mode is already finished: " + std::string(name);
+			}
+			return false;
+		}
+		return CallMode(*mode, mode->on_start, {}, 0, error);
+	}
+
+	bool TickMode(std::string_view name, int dt_ms, std::string *error) {
+		Mode *mode = FindModeMutable(name);
+		if (mode == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown multiplayer mode: " + std::string(name);
+			}
+			return false;
+		}
+		if (mode->finished) {
+			return true;
+		}
+		return CallMode(
+			*mode,
+			mode->on_tick,
+			[dt_ms](lua_State *L) { lua_pushinteger(L, dt_ms); },
+			1,
+			error
+		);
+	}
+
+	bool FinishMode(std::string_view name, std::string_view reason, std::string *error) {
+		Mode *mode = FindModeMutable(name);
+		if (mode == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown multiplayer mode: " + std::string(name);
+			}
+			return false;
+		}
+		if (mode->finished) {
+			if (error != nullptr) {
+				*error = "multiplayer mode is already finished: " + std::string(name);
+			}
+			return false;
+		}
+		mode->finished = true;
+		mode->finish_reason = std::string(reason);
+		std::string driver_error;
+		const bool driver_ok = CallMode(
+			*mode,
+			mode->driver_on_finish,
+			[&](lua_State *L) {
+				lua_pushlstring(L, reason.data(), reason.size());
+			},
+			1,
+			&driver_error
+		);
+		std::string finish_error;
+		const bool finish_ok = CallMode(
+			*mode,
+			mode->on_finish,
+			[&](lua_State *L) {
+				lua_pushlstring(L, reason.data(), reason.size());
+			},
+			1,
+			&finish_error
+		);
+		if (!driver_ok || !finish_ok) {
+			if (error != nullptr) {
+				*error = !driver_ok ? driver_error : finish_error;
+			}
+			return false;
+		}
+		return true;
+	}
+
+	bool HostStartMode(std::string_view name, std::string *error) {
+		Mode *mode = FindModeMutable(name);
+		if (mode == nullptr) {
+			if (error != nullptr) {
+				*error = "unknown multiplayer mode: " + std::string(name);
+			}
+			return false;
+		}
+		return CallMode(*mode, mode->on_host_start, {}, 0, error);
 	}
 
 	int CreateContext(const CompiledModSchema &schema, const std::string &module) {
@@ -396,6 +607,9 @@ struct LiveBehaviorHost::Impl {
 			for (const auto &entry : properties) {
 				luaL_unref(L, LUA_REGISTRYINDEX, entry.second);
 			}
+			for (auto &entry : modes) {
+				ReleaseMode(entry.second);
+			}
 			for (const Mod &mod : mods) {
 				if (mod.ctx != LUA_NOREF) {
 					luaL_unref(L, LUA_REGISTRYINDEX, mod.ctx);
@@ -408,6 +622,7 @@ struct LiveBehaviorHost::Impl {
 		types.clear();
 		aliases.clear();
 		properties.clear();
+		modes.clear();
 		mods.clear();
 		return true;
 	}
@@ -446,6 +661,35 @@ struct LiveBehaviorHost::Impl {
 		SetFunction(L, -1, "on_tick", LuaOnTick);
 		SetFunction(L, -1, "on_damage", LuaOnDamage);
 		SetFunction(L, -1, "on_destroy", LuaOnDestroy);
+		lua_setfield(L, -2, "__index");
+		lua_pop(L, 1);
+
+		luaL_newmetatable(L, kLiveModeMetatable);
+		lua_newtable(L);
+		SetFunction(L, -1, "set_title", LuaModeSetTitle);
+		SetFunction(L, -1, "set_setting_default", LuaModeSetSettingDefault);
+		SetFunction(L, -1, "on_start", LuaModeOnStart);
+		SetFunction(L, -1, "on_tick", LuaModeOnTick);
+		SetFunction(L, -1, "on_finish", LuaModeOnFinish);
+		SetFunction(L, -1, "on_host_start", LuaModeOnHostStart);
+		SetFunction(L, -1, "finish", LuaModeFinishMethod);
+		SetFunction(L, -1, "use_checkpoint_race", LuaUseCheckpointRace);
+		SetFunction(L, -1, "use_timed_race", LuaUseTimedRace);
+		lua_setfield(L, -2, "__index");
+		lua_pop(L, 1);
+
+		luaL_newmetatable(L, kLiveDriverMetatable);
+		lua_newtable(L);
+		SetFunction(L, -1, "set_pass_radius", LuaDriverSetPassRadius);
+		SetFunction(L, -1, "set_spawn_radius", LuaDriverSetSpawnRadius);
+		SetFunction(L, -1, "set_spawn_ring_slots", LuaDriverSetSpawnRingSlots);
+		SetFunction(L, -1, "set_progress_field", LuaDriverSetProgressField);
+		SetFunction(L, -1, "set_timer_field", LuaDriverSetTimerField);
+		SetFunction(L, -1, "set_checkpoint_model", LuaDriverSetModel);
+		SetFunction(L, -1, "set_checkpoint_scale", LuaDriverSetScale);
+		SetFunction(L, -1, "set_start_message", LuaDriverSetMessage);
+		SetFunction(L, -1, "on_checkpoint", LuaDriverOnCheckpoint);
+		SetFunction(L, -1, "on_finish", LuaDriverOnFinish);
 		lua_setfield(L, -2, "__index");
 		lua_pop(L, 1);
 	}
@@ -606,10 +850,436 @@ struct LiveBehaviorHost::Impl {
 	}
 
 	static int LuaRegisterMultiplayerMode(lua_State *L) {
-		return luaL_error(
-			L,
-			"behavior_not_available: live multiplayer mode registration is not integrated yet"
+		auto *registration =
+			static_cast<Registration *>(lua_touserdata(L, lua_upvalueindex(1)));
+		if (registration == nullptr || !registration->active) {
+			return luaL_error(
+				L,
+				"behavior_outside_start: register_multiplayer_mode is only available in mod:start"
+			);
+		}
+		std::size_t length = 0;
+		const char *raw_name = luaL_checklstring(L, 2, &length);
+		const std::string name(raw_name, length);
+		const auto schema_mode = std::find_if(
+			registration->schema->modes.begin(),
+			registration->schema->modes.end(),
+			[&](const MultiplayerModeSchema &candidate) { return candidate.name == name; }
 		);
+		if (schema_mode == registration->schema->modes.end()) {
+			return luaL_error(
+				L,
+				"behavior_unknown_multiplayer_mode: '%s' is not declared by mod:init",
+				name.c_str()
+			);
+		}
+		if (!registration->declared_modes.insert(name).second ||
+			registration->impl->FindModeMutable(name) != nullptr) {
+			return luaL_error(
+				L,
+				"behavior_duplicate_registration: multiplayer mode '%s' is already registered",
+				name.c_str()
+			);
+		}
+		Mode mode;
+		mode.name = name;
+		mode.module = registration->module;
+		mode.schema = &*schema_mode;
+		mode.ctx = registration->impl->CreateModeContext(mode, registration->module);
+		auto inserted = registration->impl->modes.emplace(name, std::move(mode));
+
+		void *memory = lua_newuserdatauv(L, sizeof(ModeHandle), 0);
+		auto *handle = new (memory) ModeHandle;
+		handle->impl = registration->impl;
+		handle->mode = &inserted.first->second;
+		luaL_setmetatable(L, kLiveModeMetatable);
+		return 1;
+	}
+
+	struct ModeHandle {
+		Impl *impl = nullptr;
+		Mode *mode = nullptr;
+	};
+
+	struct LiveDriverHandle {
+		Impl *impl = nullptr;
+		Mode *mode = nullptr;
+	};
+
+	static ModeHandle *CheckModeHandle(lua_State *L) {
+		return static_cast<ModeHandle *>(luaL_checkudata(L, 1, kLiveModeMetatable));
+	}
+
+	static LiveDriverHandle *CheckLiveDriver(lua_State *L) {
+		return static_cast<LiveDriverHandle *>(luaL_checkudata(L, 1, kLiveDriverMetatable));
+	}
+
+	static int LuaModeSetTitle(lua_State *L) {
+		ModeHandle *handle = CheckModeHandle(L);
+		std::size_t length = 0;
+		const char *title = luaL_checklstring(L, 2, &length);
+		if (length < 1 || length > 64) {
+			return luaL_error(L, "behavior_bad_setter: title must be 1..64 bytes");
+		}
+		handle->mode->title.assign(title, length);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaModeSetSettingDefault(lua_State *L) {
+		ModeHandle *handle = CheckModeHandle(L);
+		std::size_t name_length = 0;
+		const char *raw_name = luaL_checklstring(L, 2, &name_length);
+		const std::string name(raw_name, name_length);
+		const auto setting = std::find_if(
+			handle->mode->schema->settings.begin(),
+			handle->mode->schema->settings.end(),
+			[&](const SettingSchema &candidate) { return candidate.name == name; }
+		);
+		if (setting == handle->mode->schema->settings.end()) {
+			return luaL_error(
+				L,
+				"behavior_unknown_setting: '%s' is not declared by mod:init",
+				name.c_str()
+			);
+		}
+		const auto existing = std::find_if(
+			handle->mode->setting_defaults.begin(),
+			handle->mode->setting_defaults.end(),
+			[&](const BehaviorSettingDefault &candidate) { return candidate.name == name; }
+		);
+		if (existing != handle->mode->setting_defaults.end() && existing->is_set) {
+			return luaL_error(
+				L,
+				"behavior_duplicate_setting_default: '%s' already has a default",
+				name.c_str()
+			);
+		}
+		BehaviorSettingDefault value;
+		value.name = name;
+		value.is_set = true;
+		switch (setting->type) {
+		case EntityStateFieldType::Int: {
+			if (!lua_isinteger(L, 3)) {
+				return luaL_error(
+					L,
+					"behavior_bad_setting_default: '%s' must be an integer",
+					name.c_str()
+				);
+			}
+			const lua_Integer number = lua_tointeger(L, 3);
+			if (number < setting->min_value || number > setting->max_value) {
+				const std::string minimum = std::to_string(setting->min_value);
+				const std::string maximum = std::to_string(setting->max_value);
+				return luaL_error(
+					L,
+					"behavior_bad_setting_default: '%s' is outside %s..%s",
+					name.c_str(),
+					minimum.c_str(),
+					maximum.c_str()
+				);
+			}
+			value.int_value = static_cast<std::int64_t>(number);
+			break;
+		}
+		case EntityStateFieldType::Bool:
+			if (lua_type(L, 3) != LUA_TBOOLEAN) {
+				return luaL_error(
+					L,
+					"behavior_bad_setting_default: '%s' must be a boolean",
+					name.c_str()
+				);
+			}
+			value.int_value = lua_toboolean(L, 3) != 0 ? 1 : 0;
+			break;
+		case EntityStateFieldType::Text: {
+			std::size_t text_length = 0;
+			const char *text = luaL_checklstring(L, 3, &text_length);
+			if (static_cast<int>(text_length) > setting->max_text_bytes) {
+				return luaL_error(
+					L,
+					"behavior_bad_setting_default: '%s' exceeds max_text",
+					name.c_str()
+				);
+			}
+			value.text_value.assign(text, text_length);
+			break;
+		}
+		}
+		if (existing != handle->mode->setting_defaults.end()) {
+			*existing = value;
+		} else {
+			handle->mode->setting_defaults.push_back(value);
+		}
+		lua_rawgeti(L, LUA_REGISTRYINDEX, handle->mode->settings);
+		lua_pushvalue(L, 3);
+		lua_setfield(L, -2, name.c_str());
+		lua_pop(L, 1);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int SetModeCallback(
+		lua_State *L,
+		int Mode::*field,
+		const char *name
+	) {
+		ModeHandle *handle = CheckModeHandle(L);
+		if (!lua_isfunction(L, 2)) {
+			return luaL_error(L, "behavior_bad_setter: %s callback must be a function", name);
+		}
+		if (handle->mode->*field != LUA_NOREF) {
+			return luaL_error(
+				L,
+				"behavior_duplicate_callback: multiplayer mode '%s' already has %s",
+				handle->mode->name.c_str(),
+				name
+			);
+		}
+		lua_pushvalue(L, 2);
+		handle->mode->*field = luaL_ref(L, LUA_REGISTRYINDEX);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaModeOnStart(lua_State *L) {
+		return SetModeCallback(L, &Mode::on_start, "on_start");
+	}
+	static int LuaModeOnTick(lua_State *L) {
+		return SetModeCallback(L, &Mode::on_tick, "on_tick");
+	}
+	static int LuaModeOnFinish(lua_State *L) {
+		return SetModeCallback(L, &Mode::on_finish, "on_finish");
+	}
+	static int LuaModeOnHostStart(lua_State *L) {
+		return SetModeCallback(L, &Mode::on_host_start, "on_host_start");
+	}
+
+	static int LuaModeFinishMethod(lua_State *L) {
+		ModeHandle *handle = CheckModeHandle(L);
+		std::size_t length = 0;
+		const char *reason = luaL_checklstring(L, 2, &length);
+		if (length < 1 || length > 64) {
+			return luaL_error(L, "behavior_bad_setter: finish reason must be 1..64 bytes");
+		}
+		std::string error;
+		const bool finished = handle->impl->FinishMode(
+			handle->mode->name,
+			std::string_view(reason, length),
+			&error
+		);
+		lua_pushboolean(L, finished ? 1 : 0);
+		return 1;
+	}
+
+	static int LuaUseDriver(lua_State *L, const char *driver_name) {
+		ModeHandle *handle = CheckModeHandle(L);
+		if (!handle->mode->driver.empty() || handle->mode->on_tick != LUA_NOREF) {
+			return luaL_error(
+				L,
+				"behavior_driver_conflict: multiplayer mode '%s' already has a driver or on_tick",
+				handle->mode->name.c_str()
+			);
+		}
+		handle->mode->driver = driver_name;
+		void *memory = lua_newuserdatauv(L, sizeof(LiveDriverHandle), 0);
+		auto *driver = new (memory) LiveDriverHandle;
+		driver->impl = handle->impl;
+		driver->mode = handle->mode;
+		luaL_setmetatable(L, kLiveDriverMetatable);
+		return 1;
+	}
+
+	static int LuaUseCheckpointRace(lua_State *L) {
+		return LuaUseDriver(L, "checkpoint_race");
+	}
+
+	static int LuaUseTimedRace(lua_State *L) {
+		return LuaUseDriver(L, "timed_race");
+	}
+
+	static int LuaDriverSetPassRadius(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		const lua_Integer value = luaL_checkinteger(L, 2);
+		if (value < 1 || value > 10000) {
+			return luaL_error(L, "behavior_bad_setter: pass radius must be in 1..10000");
+		}
+		driver->mode->pass_radius = static_cast<int>(value);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetSpawnRadius(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		const lua_Integer value = luaL_checkinteger(L, 2);
+		if (value < 0 || value > 10000) {
+			return luaL_error(L, "behavior_bad_setter: spawn radius must be in 0..10000");
+		}
+		driver->mode->spawn_radius = static_cast<int>(value);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetSpawnRingSlots(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		const lua_Integer value = luaL_checkinteger(L, 2);
+		if (value < 1 || value > 64) {
+			return luaL_error(L, "behavior_bad_setter: spawn ring slots must be in 1..64");
+		}
+		driver->mode->spawn_ring_slots = static_cast<int>(value);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetField(
+		lua_State *L,
+		std::string Mode::*field,
+		const char *name
+	) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		std::size_t length = 0;
+		const char *text = luaL_checklstring(L, 2, &length);
+		if (length < 1 || length > 64) {
+			return luaL_error(L, "behavior_bad_setter: %s must be 1..64 bytes", name);
+		}
+		driver->mode->*field = std::string(text, length);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetProgressField(lua_State *L) {
+		return LuaDriverSetField(L, &Mode::progress_field, "progress field name");
+	}
+
+	static int LuaDriverSetTimerField(lua_State *L) {
+		return LuaDriverSetField(L, &Mode::timer_field, "timer field name");
+	}
+
+	static int LuaDriverSetModel(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		std::size_t length = 0;
+		const char *text = luaL_checklstring(L, 2, &length);
+		if (length < 1 || length > 64) {
+			return luaL_error(L, "behavior_bad_setter: model must be 1..64 bytes");
+		}
+		driver->mode->checkpoint_model.assign(text, length);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetScale(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		const lua_Number value = luaL_checknumber(L, 2);
+		if (!std::isfinite(static_cast<double>(value)) || value < 0.01 || value > 100.0) {
+			return luaL_error(L, "behavior_bad_setter: scale must be in 0.01..100.0");
+		}
+		driver->mode->checkpoint_scale = static_cast<double>(value);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverSetMessage(lua_State *L) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		std::size_t length = 0;
+		const char *text = luaL_checklstring(L, 2, &length);
+		if (length > 256) {
+			return luaL_error(L, "behavior_bad_setter: message must be 0..256 bytes");
+		}
+		driver->mode->start_message.assign(text, length);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int SetDriverCallback(lua_State *L, int Mode::*field, const char *name) {
+		LiveDriverHandle *driver = CheckLiveDriver(L);
+		if (!lua_isfunction(L, 2)) {
+			return luaL_error(L, "behavior_bad_setter: driver callback must be a function");
+		}
+		if (driver->mode->*field != LUA_NOREF) {
+			return luaL_error(
+				L,
+				"behavior_duplicate_callback: multiplayer mode '%s' already has %s",
+				driver->mode->name.c_str(),
+				name
+			);
+		}
+		lua_pushvalue(L, 2);
+		driver->mode->*field = luaL_ref(L, LUA_REGISTRYINDEX);
+		lua_settop(L, 1);
+		return 1;
+	}
+
+	static int LuaDriverOnCheckpoint(lua_State *L) {
+		return SetDriverCallback(L, &Mode::driver_on_checkpoint, "checkpoint callback");
+	}
+
+	static int LuaDriverOnFinish(lua_State *L) {
+		return SetDriverCallback(L, &Mode::driver_on_finish, "driver finish callback");
+	}
+
+	static int LuaCtxModeSetting(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *raw_name = lua_tolstring(L, lua_upvalueindex(2), &length);
+		if (impl == nullptr || raw_name == nullptr) {
+			lua_pushnil(L);
+			return 1;
+		}
+		const std::string mode_name(raw_name, length);
+		const std::string setting = luaL_checkstring(L, 1);
+		Mode *mode = impl->FindModeMutable(mode_name);
+		if (mode == nullptr || mode->settings == LUA_NOREF) {
+			lua_pushnil(L);
+			return 1;
+		}
+		lua_rawgeti(L, LUA_REGISTRYINDEX, mode->settings);
+		lua_getfield(L, -1, setting.c_str());
+		lua_remove(L, -2);
+		return 1;
+	}
+
+	static int LuaCtxModeShowMessage(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *text = luaL_checklstring(L, 1, &length);
+		std::size_t module_length = 0;
+		const char *module = lua_tolstring(L, lua_upvalueindex(2), &module_length);
+		if (impl != nullptr && module != nullptr) {
+			impl->Log(
+				std::string_view(module, module_length),
+				std::string_view(text, length)
+			);
+		}
+		return 0;
+	}
+
+	static int LuaCtxModeFinish(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *name = lua_tolstring(L, lua_upvalueindex(2), &length);
+		std::size_t reason_length = 0;
+		const char *reason = luaL_checklstring(L, 1, &reason_length);
+		if (impl == nullptr || name == nullptr) {
+			lua_pushboolean(L, 0);
+			return 1;
+		}
+		const bool finished = impl->FinishMode(
+			std::string_view(name, length),
+			std::string_view(reason, reason_length),
+			nullptr
+		);
+		lua_pushboolean(L, finished ? 1 : 0);
+		return 1;
+	}
+
+	static int LuaCtxModeObjectType(lua_State *L) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	static int LuaCtxModeContext(lua_State *L) {
+		lua_pushnil(L);
+		return 1;
 	}
 
 	static void PushObjectMethod(
@@ -801,6 +1471,65 @@ struct LiveBehaviorHost::Impl {
 		return 1;
 	}
 
+	void ReleaseMode(Mode &mode) {
+		lua_State *L = engine.LuaState();
+		if (L == nullptr) {
+			return;
+		}
+		const int refs[] = {
+			mode.ctx,
+			mode.settings,
+			mode.on_start,
+			mode.on_tick,
+			mode.on_finish,
+			mode.on_host_start,
+			mode.driver_on_checkpoint,
+			mode.driver_on_finish,
+		};
+		for (const int ref : refs) {
+			if (ref != LUA_NOREF) {
+				luaL_unref(L, LUA_REGISTRYINDEX, ref);
+			}
+		}
+	}
+
+	void RemoveModuleBindings(const std::string &module) {
+		lua_State *L = engine.LuaState();
+		for (auto type = types.begin(); type != types.end();) {
+			if (type->second.module != module) {
+				++type;
+				continue;
+			}
+			const int refs[] = {
+				type->second.on_create,
+				type->second.on_tick,
+				type->second.on_damage,
+				type->second.on_destroy,
+			};
+			for (const int ref : refs) {
+				if (L != nullptr && ref != LUA_NOREF) {
+					luaL_unref(L, LUA_REGISTRYINDEX, ref);
+				}
+			}
+			for (auto alias = aliases.begin(); alias != aliases.end();) {
+				if (alias->second == type->first) {
+					alias = aliases.erase(alias);
+				} else {
+					++alias;
+				}
+			}
+			type = types.erase(type);
+		}
+		for (auto mode = modes.begin(); mode != modes.end();) {
+			if (mode->second.module != module) {
+				++mode;
+				continue;
+			}
+			ReleaseMode(mode->second);
+			mode = modes.erase(mode);
+		}
+	}
+
 	bool RegisterMod(
 		std::string_view module,
 		const CompiledModSchema &schema,
@@ -905,31 +1634,7 @@ struct LiveBehaviorHost::Impl {
 		lua_rawset(L, module_index);
 
 		if (!started) {
-			for (auto type = types.begin(); type != types.end();) {
-				if (type->second.module != mod.module) {
-					++type;
-					continue;
-				}
-				const int refs[] = {
-					type->second.on_create,
-					type->second.on_tick,
-					type->second.on_damage,
-					type->second.on_destroy,
-				};
-				for (const int ref : refs) {
-					if (ref != LUA_NOREF) {
-						luaL_unref(L, LUA_REGISTRYINDEX, ref);
-					}
-				}
-				for (auto alias = aliases.begin(); alias != aliases.end();) {
-					if (alias->second == type->first) {
-						alias = aliases.erase(alias);
-					} else {
-						++alias;
-					}
-				}
-				type = types.erase(type);
-			}
+			RemoveModuleBindings(mod.module);
 			luaL_unref(L, LUA_REGISTRYINDEX, mod.ctx);
 			if (mod.stop != LUA_NOREF) {
 				luaL_unref(L, LUA_REGISTRYINDEX, mod.stop);
@@ -940,6 +1645,47 @@ struct LiveBehaviorHost::Impl {
 						 (call_error.empty() ? "unknown error" : call_error);
 			}
 			return false;
+		}
+		for (const MultiplayerModeSchema &schema_mode : schema.modes) {
+			const auto found = modes.find(schema_mode.name);
+			if (found == modes.end() || found->second.module != mod.module) {
+				RemoveModuleBindings(mod.module);
+				luaL_unref(L, LUA_REGISTRYINDEX, mod.ctx);
+				if (mod.stop != LUA_NOREF) {
+					luaL_unref(L, LUA_REGISTRYINDEX, mod.stop);
+				}
+				lua_settop(L, module_index - 1);
+				if (error != nullptr) {
+					*error = "mod '" + std::string(module) +
+							 "': behavior_unregistered_multiplayer_mode: '" +
+							 schema_mode.name + "' is not registered in mod:start";
+				}
+				return false;
+			}
+			for (const SettingSchema &setting : schema_mode.settings) {
+				const auto value = std::find_if(
+					found->second.setting_defaults.begin(),
+					found->second.setting_defaults.end(),
+					[&](const BehaviorSettingDefault &candidate) {
+						return candidate.name == setting.name && candidate.is_set;
+					}
+				);
+				if (value == found->second.setting_defaults.end()) {
+					RemoveModuleBindings(mod.module);
+					luaL_unref(L, LUA_REGISTRYINDEX, mod.ctx);
+					if (mod.stop != LUA_NOREF) {
+						luaL_unref(L, LUA_REGISTRYINDEX, mod.stop);
+					}
+					lua_settop(L, module_index - 1);
+					if (error != nullptr) {
+						*error = "mod '" + std::string(module) +
+								 "': behavior_missing_setting_default: '" +
+								 schema_mode.name + "' setting '" + setting.name +
+								 "' has no default";
+					}
+					return false;
+				}
+			}
 		}
 		lua_settop(L, module_index - 1);
 		mods.push_back(std::move(mod));
@@ -1023,6 +1769,44 @@ bool LiveBehaviorHost::CallHook(
 		return impl_->Destroy(context, error);
 	}
 	return true;
+}
+
+bool LiveBehaviorHost::StartMode(std::string_view name, std::string *error) {
+	return impl_->StartMode(name, error);
+}
+
+bool LiveBehaviorHost::TickMode(std::string_view name, int dt_ms, std::string *error) {
+	return impl_->TickMode(name, dt_ms, error);
+}
+
+bool LiveBehaviorHost::FinishMode(
+	std::string_view name,
+	std::string_view reason,
+	std::string *error
+) {
+	return impl_->FinishMode(name, reason, error);
+}
+
+bool LiveBehaviorHost::HostStartMode(std::string_view name, std::string *error) {
+	return impl_->HostStartMode(name, error);
+}
+
+bool LiveBehaviorHost::HasMode(std::string_view name) const {
+	return impl_->FindMode(name) != nullptr;
+}
+
+bool LiveBehaviorHost::ModeFinished(std::string_view name) const {
+	const Impl::Mode *mode = impl_->FindMode(name);
+	return mode != nullptr && mode->finished;
+}
+
+std::string LiveBehaviorHost::ModeFinishReason(std::string_view name) const {
+	const Impl::Mode *mode = impl_->FindMode(name);
+	return mode != nullptr ? mode->finish_reason : std::string();
+}
+
+std::size_t LiveBehaviorHost::ModeCount() const {
+	return impl_->modes.size();
 }
 
 bool LiveBehaviorHost::Has(std::string_view type) const {
@@ -1229,6 +2013,42 @@ bool BehaviorHost::CallHook(
 	}
 	const std::string hook_name(hook);
 	return Call(type, hook_name.c_str(), &context, nullptr, error);
+}
+
+bool BehaviorHost::StartMode(std::string_view name, std::string *error) {
+	return live_.StartMode(name, error);
+}
+
+bool BehaviorHost::TickMode(std::string_view name, int dt_ms, std::string *error) {
+	return live_.TickMode(name, dt_ms, error);
+}
+
+bool BehaviorHost::FinishMode(
+	std::string_view name,
+	std::string_view reason,
+	std::string *error
+) {
+	return live_.FinishMode(name, reason, error);
+}
+
+bool BehaviorHost::HostStartMode(std::string_view name, std::string *error) {
+	return live_.HostStartMode(name, error);
+}
+
+bool BehaviorHost::HasMode(std::string_view name) const {
+	return live_.HasMode(name);
+}
+
+bool BehaviorHost::ModeFinished(std::string_view name) const {
+	return live_.ModeFinished(name);
+}
+
+std::string BehaviorHost::ModeFinishReason(std::string_view name) const {
+	return live_.ModeFinishReason(name);
+}
+
+std::size_t BehaviorHost::ModeCount() const {
+	return live_.ModeCount();
 }
 
 bool BehaviorHost::Has(std::string_view type) const {

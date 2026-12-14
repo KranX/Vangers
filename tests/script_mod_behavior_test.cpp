@@ -62,6 +62,12 @@ vangers::script::CompiledModSchema MakeModeSchema() {
 	hold.min_value = 0;
 	hold.max_value = 60000;
 	mode.settings.push_back(hold);
+	SettingSchema checkpoints;
+	checkpoints.name = "checkpoints_number";
+	checkpoints.type = EntityStateFieldType::Int;
+	checkpoints.min_value = 1;
+	checkpoints.max_value = 64;
+	mode.settings.push_back(checkpoints);
 	schema.modes.push_back(mode);
 	return schema;
 }
@@ -128,6 +134,7 @@ int main() {
 			"  local mode = mod:register_multiplayer_mode('example:mode')\n"
 			"  mode:set_title('Control Point')\n"
 			"  mode:set_setting_default('hold_ms', 30000)\n"
+			"  mode:set_setting_default('checkpoints_number', 3)\n"
 			"  mode:on_start(function() end)\n"
 			"  mode:on_finish(function() end)\n"
 			"  mode:on_host_start(function() end)\n"
@@ -158,7 +165,15 @@ int main() {
 			Check(mode.title == "Control Point", "registered mode title");
 			Check(mode.driver == "checkpoint_race", "registered driver");
 			Check(mode.has_start && mode.has_finish && mode.has_host_start, "mode callbacks");
-			Check(mode.setting_defaults.size() == 1, "mode setting defaults");
+			Check(mode.pass_radius == 48, "driver pass radius");
+			Check(mode.spawn_radius == 400, "driver spawn radius");
+			Check(mode.spawn_ring_slots == 8, "driver spawn ring slots");
+			Check(mode.has_progress_field, "driver progress field");
+			Check(mode.progress_field == "expected", "driver progress field value");
+			Check(mode.checkpoint_model == "Teleport", "driver checkpoint model");
+			Check(mode.start_message == "Grab the checkpoints", "driver start message");
+			Check(mode.has_checkpoint_callback && mode.has_finish_callback, "driver callbacks");
+			Check(mode.setting_defaults.size() == 2, "mode setting defaults");
 			if (!mode.setting_defaults.empty()) {
 				Check(mode.setting_defaults.front().is_set, "setting default set");
 				Check(mode.setting_defaults.front().int_value == 30000, "setting default value");
@@ -280,6 +295,32 @@ int main() {
 		Check(
 			error.find("behavior_driver_conflict") != std::string::npos,
 			"driver conflict code",
+			error
+		);
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"missing_setter.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  local mode = mod:register_multiplayer_mode('example:mode')\n"
+			"  mode:set_setting_default('hold_ms', 30000)\n"
+			"  mode:set_setting_default('checkpoints_number', 3)\n"
+			"  mode:use_checkpoint_race()\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"driver missing setter fails"
+		);
+		Check(
+			error.find("behavior_missing_setter") != std::string::npos,
+			"driver missing setter code",
 			error
 		);
 	}

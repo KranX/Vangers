@@ -15,6 +15,16 @@ function mod:init(mod_schema)
 			},
 		},
 	})
+
+	mod_schema:add_multiplayer_mode("live:hold", {
+		settings = {
+			hold_ms = {
+				type = "int",
+				min = 1000,
+				max = 60000,
+			},
+		},
+	})
 end
 
 function mod:start(ctx)
@@ -40,6 +50,22 @@ function mod:start(ctx)
 
 	turret:on_destroy(function(callback_ctx, object, reason)
 		callback_ctx.log("destroy", object:id(), reason)
+	end)
+
+	local mode = mod:register_multiplayer_mode("live:hold")
+	mode:set_title("Hold")
+	mode:set_setting_default("hold_ms", 30000)
+	mode:on_start(function(callback_ctx)
+		callback_ctx.log("mode start", callback_ctx.multiplayer_mode.setting("hold_ms"))
+	end)
+	mode:on_tick(function(callback_ctx, dt_ms)
+		callback_ctx.log("mode tick", dt_ms)
+	end)
+	mode:on_finish(function(callback_ctx, reason)
+		callback_ctx.log("mode finish", reason)
+	end)
+	mode:on_host_start(function(callback_ctx)
+		callback_ctx.log("mode host")
 	end)
 end
 
