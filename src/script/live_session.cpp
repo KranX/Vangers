@@ -2797,6 +2797,14 @@ bool LiveScriptSession::QueueNetworkDelete(std::uint64_t id, std::string *error)
 	return true;
 }
 
+void LiveScriptSession::QueueNetworkAction(std::string action, std::string payload) {
+	constexpr std::size_t kMaxNetworkActions = 32;
+	if (net_actions_.size() >= kMaxNetworkActions) {
+		return;
+	}
+	net_actions_.push_back({std::move(action), std::move(payload)});
+}
+
 bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	if (!initialized_ || hooks_ == nullptr) {
 		if (error != nullptr) {
@@ -2947,6 +2955,7 @@ void LiveScriptSession::SetShop(LiveShop shop) {
 
 void LiveScriptSession::SetNetworkSink(LiveNetworkSink *sink) noexcept {
 	network_sink_ = sink;
+	net_actions_.clear();
 	auto propagate = [sink](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
 		if (runtime != nullptr) {
 			runtime->SetNetworkSink(sink);
@@ -4542,6 +4551,128 @@ int LuaNetDelete(lua_State *L) {
 	return 1;
 }
 
+int LuaNetActionChat(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	std::size_t length = 0;
+	const char *text = luaL_checklstring(L, 1, &length);
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	if (session->NetworkActions().size() >= 32 || length > 256) {
+		lua_pushboolean(L, 0);
+		lua_pushstring(L, length > 256 ? "chat is too long" : "queue_full");
+		return 2;
+	}
+	session->QueueNetworkAction("chat", std::string(text, length));
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaNetActionRespawn(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	if (session->NetworkActions().size() >= 32) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "queue_full");
+		return 2;
+	}
+	session->QueueNetworkAction("respawn");
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaNetActionTeam(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	const lua_Integer team = luaL_checkinteger(L, 1);
+	if (team < 0 || team > 255) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "team must be 0..255");
+		return 2;
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	if (session->NetworkActions().size() >= 32) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "queue_full");
+		return 2;
+	}
+	session->QueueNetworkAction("team", std::to_string(team));
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaNetActionRequest(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	const char *action = luaL_checkstring(L, 1);
+	std::string payload;
+	if (!lua_isnoneornil(L, 2)) {
+		std::size_t length = 0;
+		const char *text = luaL_checklstring(L, 2, &length);
+		payload.assign(text, length);
+	}
+	if (session->NetworkSink() == nullptr) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "network entity channel is unavailable");
+		return 2;
+	}
+	if (session->NetworkActions().size() >= 32) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "queue_full");
+		return 2;
+	}
+	session->QueueNetworkAction(action, std::move(payload));
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaNetActionsPending(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const auto &entry : session->NetworkActions()) {
+		lua_newtable(L);
+		lua_pushlstring(L, entry.first.data(), entry.first.size());
+		lua_setfield(L, -2, "action");
+		lua_pushlstring(L, entry.second.data(), entry.second.size());
+		lua_setfield(L, -2, "payload");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaNetActionsClear(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.net is unavailable");
+	}
+	session->ClearNetworkActions();
+	return 0;
+}
+
 int LuaNetStation(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr || session->NetworkSink() == nullptr) {
@@ -4673,6 +4804,13 @@ int LiveScriptSession::LuaModeConfig(lua_State *L) {
 	}
 	lua_pushnil(L);
 	return 1;
+}
+
+int LiveScriptSession::LuaModeObjectType(lua_State *L) {
+	(void)L;
+	lua_pushnil(L);
+	lua_pushliteral(L, "not_available");
+	return 2;
 }
 
 int LiveScriptSession::LuaModeFinish(lua_State *L) {
@@ -5255,6 +5393,45 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaNetMapSize, 1);
 	lua_setfield(L, -2, "map_size");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetEntities, 1);
+	lua_setfield(L, -2, "entities");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetGet, 1);
+	lua_setfield(L, -2, "get");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetCreate, 1);
+	lua_setfield(L, -2, "create");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetUpdate, 1);
+	lua_setfield(L, -2, "update");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetDelete, 1);
+	lua_setfield(L, -2, "delete");
+	lua_setfield(L, -2, "objects");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionChat, 1);
+	lua_setfield(L, -2, "chat");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionRespawn, 1);
+	lua_setfield(L, -2, "respawn");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionTeam, 1);
+	lua_setfield(L, -2, "team");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionRequest, 1);
+	lua_setfield(L, -2, "request");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionsPending, 1);
+	lua_setfield(L, -2, "pending");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaNetActionsClear, 1);
+	lua_setfield(L, -2, "clear");
+	lua_setfield(L, -2, "actions");
 	lua_setfield(L, -2, "net");
 
 	lua_newtable(L);
@@ -5297,6 +5474,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeConfig, 1);
 	lua_setfield(L, -2, "config");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeConfig, 1);
+	lua_setfield(L, -2, "setting");
+
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeObjectType, 1);
+	lua_setfield(L, -2, "object_type");
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeFinish, 1);
 	lua_setfield(L, -2, "finish");
@@ -5310,9 +5495,14 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushcclosure(L, LiveScriptSession::LuaModeMessage, 1);
 	lua_setfield(L, -2, "message");
 	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LiveScriptSession::LuaModeMessage, 1);
+	lua_setfield(L, -2, "show_message");
+	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeDispatch, 1);
 	lua_setfield(L, -2, "__dispatch");
-	lua_setfield(L, -2, "mode");
+	lua_pushvalue(L, -1);
+	lua_setfield(L, vangers_index, "multiplayer_mode");
+	lua_setfield(L, vangers_index, "mode");
 
 	lua_pop(L, 1); // vangers
 	return true;

@@ -502,9 +502,14 @@
     `src/script/script_engine.cpp`.
   - **Готово:** content-only мод; gating по `content`.
 
-- [ ] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
+- [~] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
   - `net.create/update/delete` → `net.objects.*`; очередь actions.
   - **Файлы:** `src/script/live_session.cpp`, `src/network_entity*`.
+  - **Сделано:** `vangers.net.objects` содержит `entities/get/
+    create/update/delete`; `vangers.net.actions` содержит `chat/
+    respawn/team/request/pending/clear` с локальной очередью на 32
+    записи; старые `net.create/update/delete` остаются.
+  - **Осталось:** отправка actions в network sink (S-задачи).
   - **Готово:** старые имена — алиасы; новые тесты.
 
 - [ ] **P1-04. `vangers.input`.**
@@ -514,11 +519,15 @@
     `src/script/live_session.cpp`.
   - **Готово:** input-тесты.
 
-- [ ] **P1-05. `vangers.multiplayer_mode`.**
+- [x] **P1-05. `vangers.multiplayer_mode`.**
   - `vangers.mode` — алиас; `show_message`;
     `context`, `setting`, `object_type`, `finish`.
   - **Файлы:** `src/script/live_session.cpp` (`LuaMode*`).
-  - **Готово:** control-point без `vangers.mode`.
+  - **Сделано:** `vangers.multiplayer_mode` и `vangers.mode` — одна
+    таблица; `show_message`, `setting` (по ключу), `context`, `finish`,
+    `object_type` (legacy-заглушка `nil, not_available`), `register`,
+    `config`, compass/spawn.
+  - **Готово:** control-point без `vangers.mode`; mode aliases test.
 
 - [ ] **P1-06. `vangers.world.command.*`.**
   - `inventory.add`, `trade.buy`, `combat.damage`, `spawn.object`,

@@ -2068,6 +2068,13 @@ vangers.mode.register("test:scripted", {
 		mode_host_ok = ctx.host and 1 or 0
 		mode_station_ok = (ctx.station == 7) and 1 or 0
 		mode_target_ok = (vangers.mode.config("target_ms") == 45000) and 1 or 0
+		mode_alias_ok = (vangers.multiplayer_mode == vangers.mode) and 1 or 0
+		mode_setting_ok =
+			(vangers.multiplayer_mode.setting("target_ms") == 45000) and 1 or 0
+		mode_show_message_ok =
+			(type(vangers.multiplayer_mode.show_message) == "function") and 1 or 0
+		local type_handle, type_error = vangers.multiplayer_mode.object_type("slot")
+		mode_object_type_ok = (type_handle == nil and type_error == "not_available") and 1 or 0
 	end,
 	on_host_start = function(ctx)
 		host_starts = host_starts + 1
@@ -2119,6 +2126,16 @@ vangers.mode.register("test:scripted", {
 	Check(NumberIs(mode_session.Engine(), "mode_host_ok", 1), "scripted mode context host");
 	Check(NumberIs(mode_session.Engine(), "mode_station_ok", 1), "scripted mode context station");
 	Check(NumberIs(mode_session.Engine(), "mode_target_ok", 1), "scripted mode config field");
+	Check(NumberIs(mode_session.Engine(), "mode_alias_ok", 1), "multiplayer_mode alias");
+	Check(NumberIs(mode_session.Engine(), "mode_setting_ok", 1), "multiplayer_mode setting");
+	Check(
+		NumberIs(mode_session.Engine(), "mode_show_message_ok", 1),
+		"multiplayer_mode show_message"
+	);
+	Check(
+		NumberIs(mode_session.Engine(), "mode_object_type_ok", 1),
+		"multiplayer_mode object_type stub"
+	);
 	Check(NumberIs(mode_session.Engine(), "mode_context_host", 1), "scripted mode context lookup");
 	Check(
 		NumberIs(mode_session.Engine(), "mode_context_finished", 0),

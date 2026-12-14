@@ -119,6 +119,27 @@ int main() {
 		"read api",
 		error
 	);
+	Check(
+		session.Engine().LoadString(
+			"assert(type(vangers.net.objects.create) == 'function')\n"
+			"assert(type(vangers.net.objects.update) == 'function')\n"
+			"assert(type(vangers.net.objects.delete) == 'function')\n"
+			"assert(type(vangers.net.actions.chat) == 'function')\n"
+			"assert(vangers.net.actions.chat('hello'))\n"
+			"assert(vangers.net.actions.team(3))\n"
+			"assert(vangers.net.actions.request('ping', 'pong'))\n"
+			"local pending = vangers.net.actions.pending()\n"
+			"assert(#pending == 3)\n"
+			"assert(pending[1].action == 'chat' and pending[1].payload == 'hello')\n"
+			"assert(pending[3].action == 'ping' and pending[3].payload == 'pong')\n"
+			"vangers.net.actions.clear()\n"
+			"assert(#vangers.net.actions.pending() == 0)\n",
+			"net objects and actions",
+			&error
+		),
+		"net objects/actions aliases",
+		error
+	);
 
 	Check(
 		session.Engine().LoadString(
