@@ -352,6 +352,9 @@ class LiveScriptSession {
 	// must not re-enter Lua, so events are buffered and delivered before
 	// pre_tick in a deterministic order.
 	void QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity);
+	// Asynchronous OBJECT_REJECTED for a pending ObjectCreation. Delivered
+	// before the scripted runtime's next network flush.
+	void QueueNetworkRejection(LiveNetworkRejection rejection);
 	// Lua-facing queues. The requests are drained through the sink at the end
 	// of Tick(); each queue is bounded so a runaway script cannot grow memory.
 	bool QueueNetworkCreate(LiveNetworkCreateRequest request, std::string *error = nullptr);
@@ -657,6 +660,7 @@ class LiveScriptSession {
 		LiveNetworkEntity entity;
 	};
 	std::vector<QueuedNetworkEvent> network_events_;
+	std::vector<LiveNetworkRejection> network_rejections_;
 	std::uint64_t network_intents_applied_ = 0;
 	std::uint64_t network_events_dropped_ = 0;
 	std::string last_network_error_;

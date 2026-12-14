@@ -48,6 +48,11 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 			}
 			return false;
 		}
+		if (defer_accept) {
+			// Simulates a request accepted into the transport queue whose
+			// OBJECT_REJECTED arrives asynchronously.
+			return true;
+		}
 		vangers::script::LiveNetworkEntity entity;
 		entity.id = next_id++;
 		entity.type = request.type;
@@ -57,6 +62,7 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		entity.y = request.y;
 		entity.radius = request.radius;
 		entity.revision = 1;
+		entity.client_seq = request.client_seq;
 		entity.visible_to = request.visible_to;
 		entity.team = request.team;
 		entity.properties = request.properties;
@@ -140,6 +146,7 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 	std::vector<std::uint64_t> deletes;
 	std::uint64_t next_id = 1;
 	bool reject = false;
+	bool defer_accept = false;
 };
 
 } // namespace
@@ -503,6 +510,16 @@ int main() {	using namespace vangers::script;
 	);
 	Check(
 		engine.LoadString(
+			"assert(vangers.mods.net.net_state() == 'pending')",
+			"net create still pending before server record",
+			&error
+		),
+		"net create waits for server acknowledgement",
+		error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net create settle flush", error);
+	Check(
+		engine.LoadString(
 			"assert(vangers.mods.net.net_state() == 'created')",
 			"net create state",
 			&error
@@ -632,6 +649,51 @@ int main() {	using namespace vangers::script;
 		"net on_rejected callback"
 	);
 	net_sink.reject = false;
+	net_sink.defer_accept = true;
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"net async create pending",
+			&error
+		),
+		"net async create starts pending",
+		error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net async create flush", error);
+	Check(
+		!net_sink.creates.empty() && net_sink.creates.back().client_seq != 0,
+		"net async create has a client sequence"
+	);
+	const std::uint32_t async_seq = net_sink.creates.back().client_seq;
+	std::string reject_error;
+	Check(
+		net_runtime.Behaviors().RejectCreation(
+			async_seq,
+			"not_authorized",
+			"slot denied",
+			&reject_error
+		),
+		"net async rejection reaches the pending creation",
+		reject_error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net async reject flush", error);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_state() == 'rejected')",
+			"net async rejected state",
+			&error
+		),
+		"net async create resolves rejected",
+		error
+	);
+	Check(
+		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
+			return line.find("net:rejected_cb\tnot_authorized\tslot denied") !=
+				   std::string::npos;
+		}),
+		"net async on_rejected callback"
+	);
+	net_sink.defer_accept = false;
 	Check(net_runtime.Stop(&error), "stop net schema2 runtime", error);
 
 	// An unsealed catalog must not initialize the factory.

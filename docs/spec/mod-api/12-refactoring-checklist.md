@@ -646,14 +646,18 @@
     visibility/team из `mod_schema`. Локальная проверка
     `ctx.net.objects` использует `slots`/`access`/`default_access`
     активного `VANGERS-GAMECONFIG/4` (side-моды без слота получают
-    default). `OBJECT_REJECTED` (`0xE7`) парсится и логируется.
-  - **Осталось:** довести creation/handle semantics (создание ждёт
-    серверный результат и correlate по `client_seq`; `on_created`
-    только после принятия, `on_rejected` по `OBJECT_REJECTED` во всех
-    случаях) и client/server interop после S-01/S-08..S-10.
-  - **Готово (частично):** protocol-тесты и `script_|network_` ctest
-    зелёные; golden bytes/hash v4 обновлены; interop ждёт серверный
-    репозиторий.
+    default). `OBJECT_REJECTED` (`0xE7`) парсится и через
+    `LiveScriptSession::QueueNetworkRejection` доходит до
+    `ObjectCreation:on_rejected`; `ENTITY_CREATED` (`0xDD`) несёт
+    `u32 client_seq` + `ObjectRecord`, создание остаётся `pending` до
+    этого события, затем привязывает серверный id и вызывает
+    `on_created` (production `LiveNetworkBridge` выдаёт `client_seq`).
+  - **Осталось:** client/server interop после S-01/S-08..S-10;
+    `--strict-view`/per-mod mismatch diagnostics относятся к P2-06.
+  - **Готово (частично):** protocol-тесты, async create/reject
+    сценарии (`script_scripted_runtime`, `script_live_session`),
+    golden bytes/hash v4; `script_|network_` ctest зелёные; interop
+    ждёт серверный репозиторий.
 
 - [x] **P2-02. `VANGERS-GAMECONFIG/4`.**
   - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
@@ -714,13 +718,20 @@
     [08-multiplayer.md, 8.2–8.13](08-multiplayer.md#82-артефакты).
   - **Готово:** interop acceptance с сервером.
 
-- [ ] **P2-05. Runtime cutover.**
+- [~] **P2-05. Runtime cutover.**
   - `ctx.net.objects` на новом проводе; `vangers.net.*` — алиасы;
     save/replay version bump.
   - **Файлы:** `src/script/live_session.cpp`,
     `src/script/headless_world.cpp`, `src/script/headless_save.cpp`,
     `src/script/live_save.cpp`.
-  - **Готово:** multiplayer acceptance; старые сейвы мигрируют.
+  - **Сделано:** `ctx.net.objects` и legacy Lua-алиасы `vangers.net.*`
+    работают через `VANGERS-OBJECTS/4` (Lua-поля legacy-алиаса `state`
+    сохранены для совместимости); schema 2 object types входят в
+    локальный registry; save/replay metadata и контейнеры подняты до v2
+    с загрузкой v1 (P2-08).
+  - **Осталось:** multiplayer acceptance с сервером; старые live-save
+    сценарии дополнительно проверить после cutover.
+  - **Готово:** `script_|network_` ctest зелёные; interop ждёт сервер.
 
 - [ ] **P2-06. Хеши и mismatch UX.**
   - `manifest_hash` и `mod_schema_hash` на сервере; `behavior_hash` на

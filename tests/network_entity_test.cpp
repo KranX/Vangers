@@ -364,6 +364,37 @@ int main() {
 	);
 	Check(parsed_record.properties.size() == 2, "record properties");
 
+	const std::vector<std::uint8_t> created_bytes =
+		SerializeNetworkObjectCreated(42, record);
+	std::uint32_t created_seq = 0;
+	NetworkObjectRecord created_record;
+	Check(
+		ParseNetworkObjectCreated(
+			created_bytes.data(),
+			created_bytes.size(),
+			&created_seq,
+			&created_record,
+			&error
+		),
+		"created parse",
+		error
+	);
+	Check(
+		created_seq == 42 && created_record.client_seq == 42 &&
+			created_record.id.index == 11 && created_record.team == 12,
+		"created client sequence and record"
+	);
+	Check(
+		!ParseNetworkObjectCreated(
+			created_bytes.data(),
+			created_bytes.size() - 1,
+			&created_seq,
+			&created_record,
+			&error
+		),
+		"created payload rejects truncation"
+	);
+
 	NetworkObjectRejected rejection;
 	rejection.operation = 1;
 	rejection.client_seq = 7;

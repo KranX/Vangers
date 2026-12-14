@@ -1035,6 +1035,63 @@ bool ParseNetworkObjectRecord(
 	return true;
 }
 
+std::vector<std::uint8_t> SerializeNetworkObjectCreated(
+	std::uint32_t client_seq,
+	const NetworkObjectRecord &record
+) {
+	const std::vector<std::uint8_t> payload = SerializeNetworkObjectRecord(record);
+	if (payload.empty()) {
+		return {};
+	}
+	std::vector<std::uint8_t> out;
+	out.reserve(4 + payload.size());
+	AppendU32(&out, client_seq);
+	out.insert(out.end(), payload.begin(), payload.end());
+	return out;
+}
+
+bool ParseNetworkObjectCreated(
+	const std::uint8_t *data,
+	std::size_t size,
+	std::uint32_t *client_seq,
+	NetworkObjectRecord *record,
+	std::string *error
+) {
+	if (client_seq == nullptr || record == nullptr) {
+		if (error != nullptr) {
+			*error = "object created destination is null";
+		}
+		return false;
+	}
+	if (data == nullptr || size < 4) {
+		if (error != nullptr) {
+			*error = "object created payload is truncated";
+		}
+		return false;
+	}
+	Cursor cursor{data, size, 0};
+	std::uint32_t sequence = 0;
+	if (!cursor.ReadU32(&sequence)) {
+		if (error != nullptr) {
+			*error = "object created payload is truncated";
+		}
+		return false;
+	}
+	NetworkObjectRecord parsed;
+	if (!ParseNetworkObjectRecord(
+			data + cursor.offset,
+			size - cursor.offset,
+			&parsed,
+			error
+		)) {
+		return false;
+	}
+	parsed.client_seq = sequence;
+	*client_seq = sequence;
+	*record = std::move(parsed);
+	return true;
+}
+
 std::vector<std::uint8_t> SerializeNetworkObjectRejected(
 	const NetworkObjectRejected &rejection
 ) {

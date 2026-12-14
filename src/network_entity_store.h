@@ -27,8 +27,10 @@ class NetworkEntityStore {
 		std::size_t size,
 		std::string *error = nullptr
 	);
-	const NetworkEntityRecord *Find(std::uint64_t id) const;
-	std::vector<NetworkEntityRecord> Snapshot(std::uint16_t world) const;
+	// Stores an already parsed record (ENTITY_CREATED carries client_seq
+	// transport metadata that is not part of the record payload).
+	bool ApplyParsedRecord(NetworkEntityRecord record);
+	const NetworkEntityRecord *Find(std::uint64_t id) const;	std::vector<NetworkEntityRecord> Snapshot(std::uint16_t world) const;
 	// Every replicated record, regardless of world. Used by the script bridge,
 	// which filters in Lua.
 	std::vector<NetworkEntityRecord> All() const;

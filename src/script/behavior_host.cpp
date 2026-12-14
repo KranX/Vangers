@@ -193,6 +193,7 @@ struct LiveBehaviorHost::Impl {
 		std::uint32_t id = 0;
 		CreationState state = CreationState::Pending;
 		NetObject object;
+		std::uint32_t client_seq = 0;
 		int on_created = LUA_NOREF;
 		int on_rejected = LUA_NOREF;
 		bool created_delivered = false;
@@ -3076,6 +3077,18 @@ struct LiveBehaviorHost::Impl {
 				if (!MakeNetObject(entity, &object)) {
 					continue;
 				}
+				if (entity.client_seq != 0) {
+					for (auto &creation_entry : creations) {
+						Creation &creation = creation_entry.second;
+						if (creation.state == CreationState::Pending &&
+							creation.client_seq == entity.client_seq) {
+							creation.object = object;
+							creation.state = CreationState::Created;
+							creation.created_delivered = false;
+							break;
+						}
+					}
+				}
 				const std::uint32_t id = object.id;
 				net_objects[id] = std::move(object);
 				const auto push_object = [this, id](lua_State *state) {
@@ -3192,6 +3205,56 @@ struct LiveBehaviorHost::Impl {
 		}
 	}
 
+	bool RejectCreation(
+		std::uint32_t client_seq,
+		const std::string &code,
+		const std::string &message,
+		std::string *error
+	) {
+		if (client_seq == 0) {
+			return false;
+		}
+		for (auto &entry : creations) {
+			Creation &creation = entry.second;
+			if (creation.client_seq != client_seq) {
+				continue;
+			}
+			if (creation.state == CreationState::Rejected) {
+				return true;
+			}
+			if (creation.state == CreationState::Created) {
+				// The server already accepted this creation; keep the terminal
+				// created event and ignore the stale rejection.
+				return true;
+			}
+			if (creation.state != CreationState::Pending) {
+				return true;
+			}
+			creation.state = CreationState::Rejected;
+			creation.error_code = code.empty() ? "server_rejected" : code;
+			creation.error_message =
+				message.empty() ? "network create rejected" : message;
+			creation.rejected_delivered = false;
+			const std::uint32_t rejected_id = creation.id;
+			const auto push_creation = [this, rejected_id](lua_State *state) {
+				PushNetCreation(state, this, rejected_id);
+				Creation *rejected = FindCreation(rejected_id);
+				PushCreationError(
+					state,
+					rejected != nullptr ? rejected->error_code : "server_rejected",
+					rejected != nullptr ? rejected->error_message
+										: "network create rejected"
+				);
+			};
+			EmitGlobalNet("rejected", push_creation, 2);
+			if (error != nullptr) {
+				error->clear();
+			}
+			return true;
+		}
+		return false;
+	}
+
 	bool FlushNetwork(std::string *error) {
 		bool ok = true;
 		lua_State *L = engine.LuaState();
@@ -3245,24 +3308,17 @@ struct LiveBehaviorHost::Impl {
 			request.radius = static_cast<std::int16_t>(creation->object.radius);
 			request.visible_to = creation->object.visible_to;
 			request.team = creation->object.team;
+			request.client_seq = network_sink->NextClientSequence();
+			if (request.client_seq == 0) {
+				request.client_seq = creation->id;
+			}
+			creation->client_seq = request.client_seq;
 			AppendNetProperties(L, creation->object, &request.properties);
 			std::string submit_error;
 			if (network_sink->SubmitCreate(request, &submit_error)) {
-				NetObject object = creation->object;
-				object.id = AllocateNetId();
-				net_objects[object.id] = object;
-				creation->object.id = object.id;
-				creation->state = CreationState::Created;
-				const std::uint32_t object_id = object.id;
-				const auto push_object = [this, object_id](lua_State *state) {
-					NetObject *current = FindNetObject(object_id);
-					if (current != nullptr) {
-						PushNetObject(state, this, *current);
-					} else {
-						lua_pushnil(state);
-					}
-				};
-				EmitGlobalNet("created", push_object, 1);
+				// Stay pending until ENTITY_CREATED arrives through SyncFromSink.
+				// The terminal created callback is delivered after the server
+				// assigns the object id.
 			} else {
 				creation->state = CreationState::Rejected;
 				creation->error_code =
@@ -3764,6 +3820,15 @@ bool LiveBehaviorHost::FlushNetwork(std::string *error) {
 	return impl_->FlushNetwork(error);
 }
 
+bool LiveBehaviorHost::RejectCreation(
+	std::uint32_t client_seq,
+	std::string code,
+	std::string message,
+	std::string *error
+) {
+	return impl_->RejectCreation(client_seq, code, message, error);
+}
+
 void LiveBehaviorHost::SetModeIntentCallbacks(CompassIntent compass, SpawnIntent spawn) {
 	impl_->compass_intent = std::move(compass);
 	impl_->spawn_intent = std::move(spawn);
@@ -4045,6 +4110,15 @@ LiveNetworkSink *BehaviorHost::NetworkSink() const noexcept {
 
 bool BehaviorHost::FlushNetwork(std::string *error) {
 	return live_.FlushNetwork(error);
+}
+
+bool BehaviorHost::RejectCreation(
+	std::uint32_t client_seq,
+	std::string code,
+	std::string message,
+	std::string *error
+) {
+	return live_.RejectCreation(client_seq, std::move(code), std::move(message), error);
 }
 
 void BehaviorHost::SetModeIntentCallbacks(

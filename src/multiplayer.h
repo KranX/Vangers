@@ -86,10 +86,10 @@ const int ITEM_REMOVED = 0xD9;		   // ItemID(4), PairedID(4), Reason(1)
 const int MOD_MANIFEST_ACK = 0xDA;	   // Status(1), Game(4), ExpectedHash(8), Reason(1)
 const int GAME_CONFIG_RESPONSE = 0xDB; // typed game_config payload
 const int ENTITY_TYPES_ACK = 0xDC;	   // Status(1), Count(2), Hash(8)
-const int ENTITY_CREATED = 0xDD;	   // full entity record
-const int ENTITY_UPDATED = 0xDE;	   // full entity record
+const int ENTITY_CREATED = 0xDD;	   // ClientSeq(4), full object record
+const int ENTITY_UPDATED = 0xDE;	   // full object record
 const int ENTITY_REMOVED = 0xDF;	   // Entity ID(8)
-const int ENTITY_SNAPSHOT = 0xE0;	   // full entity record
+const int ENTITY_SNAPSHOT = 0xE0;	   // full object record
 const int HOST_CHANGED = 0xE6;		   // new host station(1)
 const int OBJECT_REJECTED = 0xE7;	   // Operation(1), ClientSeq(4), ObjectID(8), Code(str), Message(str)
 

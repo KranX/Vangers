@@ -2449,6 +2449,19 @@ void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetwork
 	network_events_.push_back(std::move(event));
 }
 
+void LiveScriptSession::QueueNetworkRejection(LiveNetworkRejection rejection) {
+	constexpr std::size_t kMaxNetworkEvents = 256;
+	if (!initialized_) {
+		++network_events_dropped_;
+		return;
+	}
+	if (network_rejections_.size() >= kMaxNetworkEvents) {
+		network_rejections_.erase(network_rejections_.begin());
+		++network_events_dropped_;
+	}
+	network_rejections_.push_back(std::move(rejection));
+}
+
 bool LiveScriptSession::QueueNetworkCreate(
 	LiveNetworkCreateRequest request,
 	std::string *error
@@ -2522,6 +2535,19 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	SetGameModeContext(game_mode_context_);
 	completed_tabutasks_.clear();
 	if (scripted_runtime_ != nullptr) {
+		for (const LiveNetworkRejection &rejection : network_rejections_) {
+			std::string rejection_error;
+			if (!scripted_runtime_->Behaviors().RejectCreation(
+					rejection.client_seq,
+					rejection.code,
+					rejection.message,
+					&rejection_error
+				) &&
+				!rejection_error.empty()) {
+				last_scripted_error_ = std::move(rejection_error);
+			}
+		}
+		network_rejections_.clear();
 		std::string scripted_error;
 		if (!scripted_runtime_->FlushNetwork(&scripted_error) && !scripted_error.empty()) {
 			last_scripted_error_ = std::move(scripted_error);
@@ -2635,6 +2661,7 @@ bool LiveScriptSession::Reload(std::string *error) {
 	}
 	completed_tabutasks_.clear();
 	network_events_.clear();
+	network_rejections_.clear();
 	network_creates_.clear();
 	network_updates_.clear();
 	network_deletes_.clear();

@@ -34,6 +34,9 @@ struct LiveNetworkEntity {
 	std::int32_t y = 0;
 	std::int16_t radius = 0;
 	std::uint32_t revision = 0;
+	// Set on ENTITY_CREATED so a pending ObjectCreation can bind the
+	// server-assigned id. Zero for snapshots and updates.
+	std::uint32_t client_seq = 0;
 	std::string visible_to = "same_world";
 	// Team id 0..255, or -1 for nil.
 	int team = -1;
@@ -42,6 +45,8 @@ struct LiveNetworkEntity {
 
 struct LiveNetworkCreateRequest {
 	std::string type;
+	// 0 means "allocate one from the sink".
+	std::uint32_t client_seq = 0;
 	// 0 means "the sealed local version".
 	std::uint16_t type_version = 0;
 	// -1 means "the current world".
@@ -71,6 +76,14 @@ struct LiveNetworkUpdateRequest {
 	std::vector<LiveNetworkField> properties;
 };
 
+// Asynchronous server rejection delivered to a pending ObjectCreation. The
+// network layer maps OBJECT_REJECTED onto this plain immutable payload.
+struct LiveNetworkRejection {
+	std::uint32_t client_seq = 0;
+	std::string code;
+	std::string message;
+};
+
 enum class LiveNetworkEventKind {
 	Created,
 	Updated,
@@ -94,6 +107,11 @@ class LiveNetworkSink {
 	virtual bool SubmitCreate(const LiveNetworkCreateRequest &request, std::string *error) = 0;
 	virtual bool SubmitUpdate(const LiveNetworkUpdateRequest &request, std::string *error) = 0;
 	virtual bool SubmitDelete(std::uint64_t id, std::string *error) = 0;
+	// Allocates the next create client sequence for ObjectCreation. Hosts that
+	// do not implement async acknowledgements can keep the zero default.
+	virtual std::uint32_t NextClientSequence() {
+		return 0;
+	}
 	// Drains one queued action. Hosts that only implement entity replication
 	// can keep the default: the script queue is still cleared and the action is
 	// reported as unsupported.

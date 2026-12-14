@@ -118,6 +118,13 @@ class LiveBehaviorHost {
 	// Submits queued create/update/delete intents and delivers terminal
 	// ObjectCreation callbacks. Called once per tick before script callbacks.
 	bool FlushNetwork(std::string *error = nullptr);
+	// Applies an asynchronous OBJECT_REJECTED to a pending ObjectCreation.
+	bool RejectCreation(
+		std::uint32_t client_seq,
+		std::string code,
+		std::string message,
+		std::string *error = nullptr
+	);
 	// Local presentation intents from schema 2 `ctx.multiplayer_mode`.
 	using CompassIntent = std::function<void(int x, int y, int world)>;
 	using SpawnIntent = std::function<void(int x, int y)>;
@@ -219,6 +226,12 @@ class BehaviorHost {
 	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
 	LiveNetworkSink *NetworkSink() const noexcept;
 	bool FlushNetwork(std::string *error = nullptr);
+	bool RejectCreation(
+		std::uint32_t client_seq,
+		std::string code,
+		std::string message,
+		std::string *error = nullptr
+	);
 	void SetModeIntentCallbacks(
 		LiveBehaviorHost::CompassIntent compass,
 		LiveBehaviorHost::SpawnIntent spawn

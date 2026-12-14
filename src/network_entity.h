@@ -223,6 +223,9 @@ struct NetworkObjectRecord {
 	NetworkObjectVisibility visible_to = NetworkObjectVisibility::SameWorld;
 	int team = -1;
 	std::vector<NetworkObjectProperty> properties;
+	// Transport metadata for ENTITY_CREATED. Not serialized inside ObjectRecord;
+	// zero for snapshots and updates.
+	std::uint32_t client_seq = 0;
 };
 
 using NetworkEntityRecord = NetworkObjectRecord;
@@ -356,6 +359,21 @@ std::vector<std::uint8_t> SerializeNetworkObjectRecord(const NetworkObjectRecord
 bool ParseNetworkObjectRecord(
 	const std::uint8_t *data,
 	std::size_t size,
+	NetworkObjectRecord *record,
+	std::string *error = nullptr
+);
+
+// ENTITY_CREATED payload in VANGERS-OBJECTS/4: u32 client_seq followed by the
+// full ObjectRecord. The client correlates the server-assigned object id with
+// the pending ObjectCreation.
+std::vector<std::uint8_t> SerializeNetworkObjectCreated(
+	std::uint32_t client_seq,
+	const NetworkObjectRecord &record
+);
+bool ParseNetworkObjectCreated(
+	const std::uint8_t *data,
+	std::size_t size,
+	std::uint32_t *client_seq,
 	NetworkObjectRecord *record,
 	std::string *error = nullptr
 );

@@ -122,7 +122,10 @@ u16    property_count
 ```
 
 `visible_to` и `team` проверяются сервером и не входят в `properties`.
-`OBJECT_REJECTED` (event `0xE7`) сообщает об отказе create/update/delete:
+`ENTITY_CREATED` (`0xDD`) в `/4` несёт `u32 client_seq` перед `ObjectRecord`;
+клиент оставляет `ObjectCreation` в `pending` до этого события и привязывает
+серверный object id. `OBJECT_REJECTED` (event `0xE7`) сообщает об отказе
+create/update/delete:
 
 ```text
 u8     operation               1 create, 2 update, 3 delete

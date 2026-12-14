@@ -181,6 +181,10 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		std::string *error
 	) override {
 		(void)error;
+		if (defer_accept) {
+			creates.push_back(request);
+			return true;
+		}
 		vangers::script::LiveNetworkEntity entity;
 		entity.id = next_id++;
 		entity.type = request.type;
@@ -191,6 +195,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		entity.x = request.x;
 		entity.y = request.y;
 		entity.radius = request.radius;
+		entity.client_seq = request.client_seq;
 		entity.visible_to = request.visible_to;
 		entity.team = request.team;
 		entity.properties = request.properties;
@@ -261,6 +266,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 	int world = 0;
 	int map_size_x = 16384;
 	int map_size_y = 16384;
+	bool defer_accept = false;
 };
 
 struct SharedRelay {
@@ -303,6 +309,7 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 		entity.y = request.y;
 		entity.radius = request.radius;
 		entity.revision = 1;
+		entity.client_seq = request.client_seq;
 		entity.visible_to = request.visible_to;
 		entity.team = request.team;
 		entity.properties = request.properties;
@@ -2618,7 +2625,26 @@ vangers.mode.register("test:scripted", {
 			schema2_network.creates[0].type == "net:object/marker",
 			"schema2 live create type"
 		);
+		Check(
+			schema2_network.creates[0].client_seq != 0,
+			"schema2 live create client sequence"
+		);
 	}
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_state() == 'pending')",
+			"schema2 live create still pending",
+			&error
+		),
+		"schema2 live create waits for server record",
+		error
+	);
+	Check(
+		schema2_session.ScriptedObjects() != nullptr &&
+			schema2_session.ScriptedObjects()->FlushNetwork(&error),
+		"schema2 live create settle",
+		error
+	);
 	Check(
 		schema2_session.Engine().LoadString(
 			"assert(vangers.mods.net.net_state() == 'created')",
@@ -2667,6 +2693,41 @@ vangers.mode.register("test:scripted", {
 		"schema2 live updated property",
 		error
 	);
+
+	// Asynchronous OBJECT_REJECTED: the pending creation stays pending until
+	// the session drains the rejection into the behavior host.
+	schema2_network.defer_accept = true;
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"schema2 live async create",
+			&error
+		),
+		"schema2 live async create starts pending",
+		error
+	);
+	Check(schema2_session.Tick(2, &error), "schema2 live async create tick", error);
+	Check(
+		schema2_network.creates.size() == 2 &&
+			schema2_network.creates.back().client_seq != 0,
+		"schema2 live async create sequence"
+	);
+	vangers::script::LiveNetworkRejection schema2_rejection;
+	schema2_rejection.client_seq = schema2_network.creates.back().client_seq;
+	schema2_rejection.code = "not_authorized";
+	schema2_rejection.message = "slot denied";
+	schema2_session.QueueNetworkRejection(schema2_rejection);
+	Check(schema2_session.Tick(2, &error), "schema2 live rejection tick", error);
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_state() == 'rejected')",
+			"schema2 live async rejected",
+			&error
+		),
+		"schema2 live rejection reaches the creation",
+		error
+	);
+	schema2_network.defer_accept = false;
 
 	std::vector<std::string> schema2_logs;
 	if (schema2_session.ScriptedObjects() != nullptr) {
@@ -2769,6 +2830,12 @@ vangers.mode.register("test:scripted", {
 	);
 	Check(client_a.Tick(1, &error), "relay client A create tick", error);
 	Check(relay.entities.size() == 1, "relay stores the created entity");
+	Check(
+		client_a.ScriptedObjects() != nullptr &&
+			client_a.ScriptedObjects()->FlushNetwork(&error),
+		"relay client A create settle",
+		error
+	);
 	Check(
 		client_b.Tick(1, &error),
 		"relay client B replication tick",

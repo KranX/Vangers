@@ -22,6 +22,12 @@ bool NetworkEntityStore::ApplyRecord(
 	return true;
 }
 
+bool NetworkEntityStore::ApplyParsedRecord(NetworkEntityRecord record) {
+	const std::uint64_t id = record.id.ToU64();
+	entities_[id] = std::move(record);
+	return true;
+}
+
 bool NetworkEntityStore::ApplyRemoved(
 	const std::uint8_t *data,
 	std::size_t size,

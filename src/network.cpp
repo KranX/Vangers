@@ -1954,6 +1954,7 @@ bool MakeLiveEntity(
 	entity->y = record.y;
 	entity->radius = record.radius;
 	entity->revision = record.revision;
+	entity->client_seq = record.client_seq;
 	entity->visible_to = vangers::network::NetworkObjectVisibilityName(record.visible_to);
 	entity->team = record.team;
 	entity->properties.clear();
@@ -2080,6 +2081,10 @@ bool AuthorizeLiveObjectAccess(
 
 class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
   public:
+	std::uint32_t NextClientSequence() override {
+		return network_game_mode_backend.NextClientSequence();
+	}
+
 	int LocalStation() const override {
 		return GlobalStationID;
 	}
@@ -2132,7 +2137,9 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			return false;
 		}
 		vangers::network::NetworkEntityCreateRequest wire;
-		wire.client_seq = network_game_mode_backend.NextClientSequence();
+		wire.client_seq = request.client_seq != 0
+							  ? request.client_seq
+							  : network_game_mode_backend.NextClientSequence();
 		wire.type_symbol = symbol;
 		wire.type_version = type.version;
 		wire.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
@@ -3646,23 +3653,32 @@ int InputEventBuffer::next_event() {
 				read(payload.data(), body);
 			}
 			std::string error;
-#ifdef VANGERS_SCRIPTING
-			vangers::network::NetworkEntityRecord live_record;
-			const bool live_parsed = vangers::network::ParseNetworkEntityRecord(
-				payload.data(),
-				payload.size(),
-				&live_record,
-				&error
-			);
-			const bool live_existed =
-				live_parsed &&
-				vangers::network::network_entity_store.Find(live_record.id.ToU64()) != nullptr;
-#endif
-			if (!vangers::network::network_entity_store.ApplyRecord(
+			vangers::network::NetworkEntityRecord record;
+			bool parsed = false;
+			if (event_ID == ENTITY_CREATED) {
+				std::uint32_t client_seq = 0;
+				parsed = vangers::network::ParseNetworkObjectCreated(
 					payload.data(),
 					payload.size(),
+					&client_seq,
+					&record,
 					&error
-				)) {
+				);
+				if (parsed) {
+					record.client_seq = client_seq;
+				}
+			} else {
+				parsed = vangers::network::ParseNetworkObjectRecord(
+					payload.data(),
+					payload.size(),
+					&record,
+					&error
+				);
+			}
+			const bool existed =
+				parsed &&
+				vangers::network::network_entity_store.Find(record.id.ToU64()) != nullptr;
+			if (!parsed) {
 				network_log_printf(
 					"IN",
 					"ENTITY event=%s result=invalid error=%s",
@@ -3670,22 +3686,23 @@ int InputEventBuffer::next_event() {
 					error.c_str()
 				);
 			} else {
+				vangers::network::network_entity_store.ApplyParsedRecord(record);
 				if (event_ID == ENTITY_SNAPSHOT) {
 					vangers::network::network_entity_store.SetSnapshotReceived(true);
 				}
 #ifdef VANGERS_SCRIPTING
-				if (live_parsed) {
-					game_mode_runtime.OnEntityChanged(
-						BuildGameModeRuntimeContext(ModeForActiveConfig()), live_record
-					);
-					vangers::script::LiveNetworkEventKind kind =
-						vangers::script::LiveNetworkEventKind::Updated;
-					if (event_ID == ENTITY_SNAPSHOT ||
-						(event_ID == ENTITY_CREATED && !live_existed)) {
-						kind = vangers::script::LiveNetworkEventKind::Created;
-					}
-					QueueLiveEntityEvent(kind, live_record);
+				game_mode_runtime.OnEntityChanged(
+					BuildGameModeRuntimeContext(ModeForActiveConfig()), record
+				);
+				vangers::script::LiveNetworkEventKind kind =
+					vangers::script::LiveNetworkEventKind::Updated;
+				if (event_ID == ENTITY_SNAPSHOT ||
+					(event_ID == ENTITY_CREATED && !existed)) {
+					kind = vangers::script::LiveNetworkEventKind::Created;
 				}
+				QueueLiveEntityEvent(kind, record);
+#else
+				(void)existed;
 #endif
 			}
 			body_size = 0;
@@ -3769,6 +3786,18 @@ int InputEventBuffer::next_event() {
 					rejection.code.c_str(),
 					rejection.message.c_str()
 				);
+#ifdef VANGERS_SCRIPTING
+				if (rejection.operation == 1 && rejection.client_seq != 0) {
+					if (vangers::script::LiveScriptSession *session =
+							uvsLiveScriptingSession()) {
+						vangers::script::LiveNetworkRejection live_rejection;
+						live_rejection.client_seq = rejection.client_seq;
+						live_rejection.code = rejection.code;
+						live_rejection.message = rejection.message;
+						session->QueueNetworkRejection(std::move(live_rejection));
+					}
+				}
+#endif
 			}
 			body_size = 0;
 			break;
