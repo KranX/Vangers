@@ -1,6 +1,6 @@
 # Following the player across subsystem boundaries
 
-Verified at: `84eb5dd779ff4d9d49c330f4ef40b65f30cc2c2a`
+Verified at: `84eb5dd779ff4d9d49c330f4ef40b65f30cc2c2a` · [Open with matching source lines](https://github.com/KranX/Vangers/blob/956b2b1b178bb2fd976a0310ce6e81431dcaf32f/docs/architecture/current/flows.md)
 
 These are source traces of the ordinary single-player paths. “Town” means
 an escave or a spot; a spot need not have a shop. Actint is both the in-world

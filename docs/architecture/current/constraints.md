@@ -1,6 +1,6 @@
 # What limits an extension today?
 
-Verified at: `84eb5dd779ff4d9d49c330f4ef40b65f30cc2c2a`
+Verified at: `84eb5dd779ff4d9d49c330f4ef40b65f30cc2c2a` · [Open with matching source lines](https://github.com/KranX/Vangers/blob/956b2b1b178bb2fd976a0310ce6e81431dcaf32f/docs/architecture/current/constraints.md)
 
 This is a list of constraints on the [player paths](flows.md), not a list
 of every numeric literal. A count read from a file does not make the rest
