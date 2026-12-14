@@ -1,0 +1,5 @@
+VANGERS_HEADLESS 2
+1
+5 1 "Courier" "courier" "" 10 20 30 40 0
+
+0

@@ -1,6 +1,9 @@
 #include "script/live_save.h"
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -127,6 +130,36 @@ int main() {
 
 	std::vector<std::string> reordered{"beta", "alpha"};
 	Check(PackListHash(reordered) != PackListHash(packs), "pack hash is order sensitive");
+
+	// Golden VLS1 v1 blob: decoded state is the legacy pre-shop layout.
+	{
+		const std::filesystem::path path =
+			std::filesystem::path(TEST_DATA_DIR) / "compat" / "vls1_v1.bin";
+		std::ifstream input(path, std::ios::binary);
+		std::ostringstream buffer;
+		buffer << input.rdbuf();
+		const std::string fixture = buffer.str();
+		Check(fixture.size() > 12, "read vls1 v1 golden");
+		Check(
+			fixture[4] == 1 && fixture[5] == 0 && fixture[6] == 0 && fixture[7] == 0,
+			"vls1 v1 golden version"
+		);
+		std::string golden_state;
+		error.clear();
+		Check(
+			DecodeLiveSaveBlob(fixture, &golden_state, &error),
+			"decode vls1 v1 golden",
+			error
+		);
+		Check(
+			golden_state.find("VSS1") != std::string::npos,
+			"vls1 v1 golden carries script state"
+		);
+		Check(
+			golden_state.find("VRM1") != std::string::npos,
+			"vls1 v1 golden carries replay metadata"
+		);
+	}
 
 	return failures == 0 ? 0 : 1;
 }

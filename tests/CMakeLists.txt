@@ -1796,6 +1796,10 @@ ADD_TEST(NAME script_lua_runtime COMMAND script_lua_runtime_test)
 		${PROJECT_SOURCE_DIR}/src
 	)
 
+	TARGET_COMPILE_DEFINITIONS(script_live_save_test PRIVATE
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
 	TARGET_LINK_LIBRARIES(script_live_save_test PRIVATE
 		vangers_script
 	)

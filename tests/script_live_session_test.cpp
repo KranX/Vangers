@@ -1,11 +1,15 @@
 #include "core/tabutask_names.h"
 #include "core/universe.h"
+#include "script/live_save.h"
 #include "script/live_session.h"
 #include "script/script_engine.h"
 #include "script/lua_runtime.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1166,6 +1170,39 @@ int main() {
 		"pre-shop live state has no shop snapshot"
 	);
 	legacy_shape.Shutdown();
+
+	// Golden VLS1 v1 blob loads through the live save container and session.
+	{
+		const std::filesystem::path path =
+			std::filesystem::path(TEST_SCRIPTS_DIR) / "compat" / "vls1_v1.bin";
+		std::ifstream input(path, std::ios::binary);
+		std::ostringstream buffer;
+		buffer << input.rdbuf();
+		const std::string blob = buffer.str();
+		std::string golden_state;
+		error.clear();
+		Check(
+			DecodeLiveSaveBlob(blob, &golden_state, &error),
+			"decode golden vls1 v1",
+			error
+		);
+		LiveScriptSession golden(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
+		Check(golden.Initialize(&error), "initialize golden live session", error);
+		Check(
+			golden.LoadScriptState(golden_state, &error),
+			"load golden vls1 v1 state",
+			error
+		);
+		Check(
+			NumberIs(golden.Engine(), "vangers.save.get('legacy_value')", 7),
+			"golden vls1 v1 script value"
+		);
+		Check(
+			NumberIs(golden.Engine(), "vangers.world.shop().open and 1 or 0", 0),
+			"golden vls1 v1 has no shop snapshot"
+		);
+		golden.Shutdown();
+	}
 
 	error.clear();
 	Check(!restored.LoadScriptState("not a live state", &error), "bad live state fails");

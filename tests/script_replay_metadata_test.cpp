@@ -1,6 +1,9 @@
 #include "script/script_engine.h"
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 namespace {
@@ -87,6 +90,32 @@ int main() {
 	Check(engine_d.LoadReplayMetadata(legacy, &parsed, &error), "legacy metadata loads", error);
 	Check(parsed.format_version == 1, "legacy format version");
 	Check(parsed.engine_version.empty(), "legacy engine version is empty");
+
+	// Golden VRM1 v1 fixture (28 bytes, no engine version).
+	{
+		const std::filesystem::path path =
+			std::filesystem::path(TEST_SCRIPT_DIR) / "compat" / "vrm1_v1.bin";
+		std::ifstream input(path, std::ios::binary);
+		std::ostringstream buffer;
+		buffer << input.rdbuf();
+		const std::string golden = buffer.str();
+		Check(golden.size() == 28, "vrm1 v1 golden size");
+		error.clear();
+		ReplayMetadata golden_metadata;
+		Check(
+			engine_d.LoadReplayMetadata(golden, &golden_metadata, &error),
+			"load vrm1 v1 golden",
+			error
+		);
+		Check(golden_metadata.format_version == 1, "vrm1 v1 golden format version");
+		Check(golden_metadata.api_version == 2, "vrm1 v1 golden api version");
+		Check(
+			golden_metadata.source_hash == 0x0123456789abcdefull,
+			"vrm1 v1 golden source hash"
+		);
+		Check(golden_metadata.tick == 4242, "vrm1 v1 golden tick");
+		Check(golden_metadata.engine_version.empty(), "vrm1 v1 golden engine version");
+	}
 
 	error.clear();
 	Check(!engine_d.LoadReplayMetadata("bad", &parsed, &error), "short metadata fails");

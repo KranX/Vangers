@@ -9,9 +9,12 @@ namespace vangers::script {
 class HeadlessWorld;
 class ScriptEngine;
 
-// Bundles the headless world (VANGERS_HEADLESS), the script registry (VSS1)
-// and the modern/legacy RNG streams (VRS1) into one VHLS1 container. This is
-// the replay/save helper for harnesses; the live game has its own VLS1 blob.
+// Bundles the headless world (VANGERS_HEADLESS 1..5), the script registry
+// (VSS1), the modern/legacy RNG streams (VRS1), and optional runtime/replay
+// metadata (VTS1/VRM1) into a VHLS container. Writes version 2; loads legacy
+// version 1 bundles (including those without the optional sections). This is
+// the replay/save helper for harnesses; the live game has its own VLS1 blob
+// (v1 without shop/lua sections, v2 with them).
 bool SaveHeadlessState(
 	HeadlessWorld &world,
 	ScriptEngine &engine,

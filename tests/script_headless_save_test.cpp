@@ -4,7 +4,10 @@
 #include "script/script_engine.h"
 #include "script/script_host.h"
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 namespace {
@@ -74,6 +77,15 @@ void RunTicks(
 	}
 }
 
+std::string ReadFixture(const std::string &name) {
+	const std::filesystem::path path =
+		std::filesystem::path(TEST_DATA_DIR) / "compat" / name;
+	std::ifstream input(path, std::ios::binary);
+	std::ostringstream buffer;
+	buffer << input.rdbuf();
+	return buffer.str();
+}
+
 bool MakeSession(
 	vangers::script::GameData &data,
 	vangers::script::ScriptEngine &engine,
@@ -101,6 +113,57 @@ int main() {
 	std::string error;
 	const std::string data_directory = std::string(TEST_DATA_DIR) + "/game_data";
 	Check(data.LoadDirectory(data_directory, &error), "load data", error);
+
+	// Golden headless world versions 1..4 remain loadable.
+	for (int version = 1; version <= 4; ++version) {
+		const std::string name = "headless_world_v" + std::to_string(version) + ".txt";
+		const std::string fixture = ReadFixture(name);
+		Check(!fixture.empty(), "read " + name);
+		HeadlessWorld golden_world(data);
+		std::string golden_error;
+		Check(
+			golden_world.Load(fixture, &golden_error),
+			"load golden " + name,
+			golden_error
+		);
+		const HeadlessEntity *actor = golden_world.Get(ObjectHandle{5, 1});
+		Check(actor != nullptr, "golden " + name + " actor exists");
+		if (actor != nullptr) {
+			Check(actor->name == "Courier", "golden " + name + " actor name");
+			Check(actor->x == 10 && actor->y == 20, "golden " + name + " actor position");
+			Check(!actor->world.empty(), "golden " + name + " actor world");
+			if (version == 4) {
+				Check(actor->world == "TestWorld", "golden v4 keeps world");
+			}
+		}
+	}
+
+	// Golden VHLS v1 bundle without the optional runtime/metadata sections.
+	{
+		const std::string fixture = ReadFixture("vhls_v1.bin");
+		Check(fixture.compare(0, 4, "VHLS") == 0, "vhls v1 golden magic");
+		ScriptEngine golden_engine;
+		HeadlessWorld golden_world(data);
+		std::string golden_error;
+		Check(golden_engine.Initialize(&golden_error), "initialize vhls golden engine", golden_error);
+		Check(
+			LoadHeadlessState(golden_world, golden_engine, fixture, &golden_error),
+			"load vhls v1 golden",
+			golden_error
+		);
+		const HeadlessEntity *actor = golden_world.Get(ObjectHandle{5, 1});
+		Check(actor != nullptr && actor->name == "Courier", "vhls v1 golden actor");
+		double legacy_value = 0;
+		Check(
+			golden_engine.EvaluateNumber(
+				"vangers.save.get('legacy_value')", &legacy_value, &golden_error
+			),
+			"vhls v1 golden script value",
+			golden_error
+		);
+		Check(legacy_value == 7.0, "vhls v1 golden script value is 7");
+		golden_engine.Shutdown();
+	}
 
 	ScriptEngine engine_a;
 	HeadlessWorld world_a(data);

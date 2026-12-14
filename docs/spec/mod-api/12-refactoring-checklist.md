@@ -1091,10 +1091,20 @@ repo может отличаться.
 
 ## 12.8. Сквозные задачи
 
-- [ ] **C-01. Save/replay compatibility на каждом этапе.**
+- [x] **C-01. Save/replay compatibility на каждом этапе.**
   - После P0, P1 и P2 проверить, что старый save/replay читается или
     имеет явную миграцию.
   - **Файлы:** `src/script/headless_save.*`, `src/script/live_save.*`.
+  - **Сделано:** добавлены golden/backward fixtures
+    `tests/script_fixtures/compat/`: `vhls_v1.bin`, `vrm1_v1.bin`,
+    `vls1_v1.bin`, `headless_world_v1..v4.txt`; тесты
+    `script_headless_save`, `script_replay_metadata`, `script_live_save`,
+    `script_live_session` читают `VHLS` v1, `VRM1` v1, `VLS1` v1
+    (включая загрузку pre-shop состояния в сессию) и
+    `VANGERS_HEADLESS` 1..4; stale-комментарий в `headless_save.h`
+    исправлен.
+  - **Готово:** golden fixtures и тесты загрузки зелёные; текущие форматы
+    дают детерминированные байты.
 
 - [ ] **C-02. Docs и changelog.**
   - `docs/spec/mod-api/*` — target; `docs/scripting/spec/*` — as-built;
