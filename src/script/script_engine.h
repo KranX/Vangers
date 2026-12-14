@@ -98,9 +98,13 @@ struct AudioRequest {
 // libraries (base, table, string, math, utf8, coroutine); io, os, package,
 // debug and the file-loading base functions are not exposed.
 struct ReplayMetadata {
+	// Wire metadata version, independent from `kApiVersion`.
+	std::uint32_t format_version = 1;
 	int api_version = 0;
 	std::uint64_t source_hash = 0;
 	std::uint64_t tick = 0;
+	// Empty for version 1 metadata.
+	std::string engine_version;
 };
 
 class ScriptEngine {

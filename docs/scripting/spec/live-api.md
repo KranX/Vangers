@@ -1022,8 +1022,9 @@ reports the network rejection.
 - The game save appends an optional `VLS1` version-1 blob at the end of the save
   stream. It contains the serialized `vangers.save` table (`VSS1`), modern and
   legacy RNG stream states (`VRS1`), named runtime schedules/subscriptions
-  (`VTS1`) and replay metadata (`VRM1`: API version, source hash, tick). Old
-  saves without the optional runtime/metadata sections load normally.
+  (`VTS1`) and replay metadata (`VRM1`: format version, API version, source
+  hash, tick and engine version in v2). Old saves without the optional
+  runtime/metadata sections load normally; v1 replay metadata still loads.
 - On load, the bridge drops the current VM, pointer/id maps and pending orders;
   the next live tick creates a fresh session, reloads `live/init.lua` and the
   enabled `live/modules.toml` plan, then applies the saved registry, RNG and

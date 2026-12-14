@@ -73,16 +73,30 @@ int main() {
 	Check(engine_d.Initialize(&error), "initialize engine d", error);
 	ReplayMetadata parsed;
 	Check(engine_d.LoadReplayMetadata(metadata, &parsed, &error), "load replay metadata", error);
+	Check(parsed.format_version == 2, "parsed format version");
 	Check(parsed.api_version == metadata_a.api_version, "parsed api version");
 	Check(parsed.source_hash == metadata_a.source_hash, "parsed source hash");
 	Check(parsed.tick == 5, "parsed tick");
+	Check(parsed.engine_version == "0.2.0", "parsed engine version");
+
+	std::string legacy = metadata.substr(0, 28);
+	legacy[4] = 1;
+	legacy[5] = 0;
+	legacy[6] = 0;
+	legacy[7] = 0;
+	Check(engine_d.LoadReplayMetadata(legacy, &parsed, &error), "legacy metadata loads", error);
+	Check(parsed.format_version == 1, "legacy format version");
+	Check(parsed.engine_version.empty(), "legacy engine version is empty");
 
 	error.clear();
 	Check(!engine_d.LoadReplayMetadata("bad", &parsed, &error), "short metadata fails");
 	Check(!error.empty(), "short metadata error", error);
 
 	std::string future = metadata;
-	future[4] = 2;
+	future[4] = 3;
+	future[5] = 0;
+	future[6] = 0;
+	future[7] = 0;
 	error.clear();
 	Check(!engine_d.LoadReplayMetadata(future, &parsed, &error), "future metadata fails");
 	Check(!error.empty(), "future metadata error", error);

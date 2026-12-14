@@ -2508,7 +2508,9 @@ bool ScriptEngine::LoadRuntimeState(std::string_view data, std::string *error) {
 
 ReplayMetadata ScriptEngine::CurrentReplayMetadata() const noexcept {
 	ReplayMetadata metadata;
+	metadata.format_version = 2;
 	metadata.api_version = kApiVersion;
+	metadata.engine_version = "0.2.0";
 	metadata.tick = impl_->tick;
 	std::uint64_t hash = kFnvOffset;
 	for (const auto &entry : impl_->source_files) {
@@ -2538,10 +2540,12 @@ bool ScriptEngine::SaveReplayMetadata(std::string *data, std::string *error) con
 	const ReplayMetadata metadata = CurrentReplayMetadata();
 	data->clear();
 	data->append("VRM1", 4);
-	AppendU32(*data, 1);
+	AppendU32(*data, metadata.format_version);
 	AppendU32(*data, static_cast<std::uint32_t>(metadata.api_version));
 	AppendU64(*data, metadata.source_hash);
 	AppendU64(*data, metadata.tick);
+	AppendU32(*data, static_cast<std::uint32_t>(metadata.engine_version.size()));
+	data->append(metadata.engine_version);
 	return true;
 }
 
@@ -2569,8 +2573,24 @@ bool ScriptEngine::LoadReplayMetadata(
 	std::uint32_t api_version = 0;
 	std::uint64_t source_hash = 0;
 	std::uint64_t tick = 0;
-	if (!reader.ReadU32(&version) || version != 1 || !reader.ReadU32(&api_version) ||
-		!reader.ReadU64(&source_hash) || !reader.ReadU64(&tick) || reader.offset != data.size()) {
+	if (!reader.ReadU32(&version) || (version != 1 && version != 2) ||
+		!reader.ReadU32(&api_version) || !reader.ReadU64(&source_hash) ||
+		!reader.ReadU64(&tick)) {
+		if (error != nullptr) {
+			*error = "replay metadata is malformed";
+		}
+		return false;
+	}
+	std::string engine_version;
+	if (version >= 2) {
+		if (!reader.ReadString(&engine_version) || engine_version.size() > 32) {
+			if (error != nullptr) {
+				*error = "replay metadata engine version is malformed";
+			}
+			return false;
+		}
+	}
+	if (reader.offset != data.size()) {
 		if (error != nullptr) {
 			*error = "replay metadata is malformed";
 		}
@@ -2578,9 +2598,11 @@ bool ScriptEngine::LoadReplayMetadata(
 	}
 
 	if (metadata != nullptr) {
+		metadata->format_version = version;
 		metadata->api_version = static_cast<int>(api_version);
 		metadata->source_hash = source_hash;
 		metadata->tick = tick;
+		metadata->engine_version = std::move(engine_version);
 	}
 	return true;
 }

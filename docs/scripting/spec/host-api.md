@@ -669,11 +669,18 @@ uint32 subscription_count
 
 ```text
 "VRM1"                 4-byte magic
-uint32 version         currently 1
+uint32 version         currently 2
 uint32 api_version     ScriptEngine::kApiVersion at save time
 uint64 source_hash     hash of loaded file paths and contents
 uint64 tick            engine tick at save time
+uint32 engine_len      version 2 only
+bytes  engine_version  version 2 only, UTF-8
 ```
+
+Version 2 is the replay-format version, not `vangers.api.version`: it adds the
+engine version string so a replay can report which runtime produced it.
+Version 1 payloads (28 bytes, no engine string) still load and report
+`format_version = 1` with an empty `engine_version`.
 
 `source_hash` covers files loaded through `ScriptEngine::LoadFile` and module
 files executed through `vangers.require`; ad-hoc `LoadString`/diagnostics chunks

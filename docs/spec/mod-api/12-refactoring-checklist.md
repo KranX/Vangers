@@ -699,12 +699,20 @@
     `src/script/live_session.cpp`.
   - **Готово:** integration-тест.
 
-- [ ] **P2-08. Save и replay.**
+- [x] **P2-08. Save и replay.**
   - Версия save/replay metadata (не путать с `vangers.api.version`),
     миграция с v1; replay metadata.
   - **Файлы:** `src/script/headless_save.*`,
-    `src/script/live_save.*`, `tests/script_replay*`.
-  - **Готово:** старый save загружается; новый save round-trip.
+    `src/script/live_save.*`, `src/script/script_engine.*`,
+    `tests/script_replay*`.
+  - **Сделано:** `ReplayMetadata` получил независимый
+    `format_version` и `engine_version`; `VRM1` пишется версией 2,
+    версия 1 (28 байт, без engine-строки) загружается с
+    `format_version = 1`. Контейнер `VHLS` поднят до версии 2;
+    загрузчик принимает v1 и v2, неизвестная версия отклоняется.
+  - **Готово:** `script_headless_save` проверяет v2-байты, v1
+    replay-metadata, v1/v2 bundle и отказ для v3; старые round-trip
+    тесты replay проходят.
 
 - [ ] **P2-09. P2 acceptance.**
   - Два клиента с одинаковым пакетом; behavior mismatch; schema

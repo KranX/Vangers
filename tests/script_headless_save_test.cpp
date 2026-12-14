@@ -113,6 +113,35 @@ int main() {
 	std::string bundle_a;
 	Check(SaveHeadlessState(world_a, engine_a, &bundle_a, &error), "save bundle a", error);
 	Check(bundle_a.find("VRM1") != std::string::npos, "bundle includes replay metadata");
+	std::size_t bundle_offset = 4;
+	Check(ReadU32(bundle_a, &bundle_offset) == 2, "bundle uses version 2");
+
+	std::string metadata_blob;
+	Check(engine_a.SaveReplayMetadata(&metadata_blob, &error), "save replay metadata", error);
+	std::size_t metadata_offset = 4;
+	Check(ReadU32(metadata_blob, &metadata_offset) == 2, "replay metadata uses version 2");
+	ReplayMetadata metadata;
+	Check(
+		engine_a.LoadReplayMetadata(metadata_blob, &metadata, &error),
+		"load replay metadata",
+		error
+	);
+	Check(metadata.format_version == 2, "replay metadata format version");
+	Check(metadata.engine_version == "0.2.0", "replay metadata engine version");
+
+	std::string legacy_metadata = metadata_blob.substr(0, 28);
+	std::size_t legacy_version_offset = 4;
+	for (int i = 0; i < 4; ++i) {
+		legacy_metadata[legacy_version_offset + static_cast<std::size_t>(i)] =
+			static_cast<char>((i == 0 ? 1 : 0) & 0xFF);
+	}
+	Check(
+		engine_a.LoadReplayMetadata(legacy_metadata, &metadata, &error),
+		"legacy replay metadata loads",
+		error
+	);
+	Check(metadata.format_version == 1, "legacy metadata format version");
+	Check(metadata.engine_version.empty(), "legacy metadata has no engine version");
 
 	ScriptEngine engine_b;
 	HeadlessWorld world_b(data);
@@ -185,10 +214,15 @@ int main() {
 	Check(
 		LoadHeadlessState(world_c, engine_c, legacy_bundle, &error), "legacy v1 bundle loads", error
 	);
+	Check(
+		LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 1), &error),
+		"version 1 bundle layout loads",
+		error
+	);
 
 	error.clear();
 	Check(
-		!LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 2), &error),
+		!LoadHeadlessState(world_c, engine_c, WithVersion(bundle_a, 3), &error),
 		"future bundle version fails"
 	);
 	Check(error.find("unsupported version") != std::string::npos, "future version error", error);

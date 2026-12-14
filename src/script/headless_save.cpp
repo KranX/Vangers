@@ -9,6 +9,8 @@
 namespace vangers::script {
 namespace {
 
+constexpr std::uint32_t kHeadlessBundleVersion = 2;
+
 void AppendU32(std::string &data, std::uint32_t value) {
 	for (int i = 0; i < 4; ++i) {
 		data.push_back(static_cast<char>((value >> (8 * i)) & 0xFFu));
@@ -81,7 +83,7 @@ bool SaveHeadlessState(
 
 	data->clear();
 	data->append("VHLS", 4);
-	AppendU32(*data, 1);
+	AppendU32(*data, kHeadlessBundleVersion);
 	AppendSection(*data, world_state);
 	AppendSection(*data, script_state);
 	AppendSection(*data, rng_state);
@@ -104,7 +106,8 @@ bool LoadHeadlessState(
 	}
 	std::size_t offset = 4;
 	std::uint32_t version = 0;
-	if (!ReadU32(data, &offset, &version) || version != 1) {
+	if (!ReadU32(data, &offset, &version) ||
+		(version != 1 && version != kHeadlessBundleVersion)) {
 		if (error != nullptr) {
 			*error = "headless state has an unsupported version";
 		}
