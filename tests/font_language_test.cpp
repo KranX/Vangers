@@ -15,12 +15,12 @@ auto raster(const vangers::actint::TextLayout &run) {
 	check(bool(run.image), "No font image");
 	return run.image->rasterize(run.ink_bounds.w, run.ink_bounds.h);
 }
-bool equal(const xgr::text::Raster &a, const xgr::text::Raster &b) {
+bool equal(const vangers::text::Raster &a, const vangers::text::Raster &b) {
 	if (a.width != b.width || a.height != b.height)
 		return false;
 	for (std::size_t i = 0; i < a.pixels.size(); ++i)
 		if (a.pixels[i].alpha != b.pixels[i].alpha || a.pixels[i].colour != b.pixels[i].colour ||
-			a.pixels[i].border != b.pixels[i].border ||
+			a.pixels[i].ramp != b.pixels[i].ramp || a.pixels[i].border != b.pixels[i].border ||
 			a.pixels[i].border_alpha != b.pixels[i].border_alpha)
 			return false;
 	return true;
@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
 			check(equal(raster(embossed), raster(embossed)), "Fallback ACS cache is unstable");
 			++index;
 		}
-		std::shared_ptr<const xgr::text::Image> retained;
+		std::shared_ptr<const vangers::text::Image> retained;
 		SDL_Rect bounds{};
 		{
 			TtfFont temporary;

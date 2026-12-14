@@ -752,7 +752,6 @@ aciWorldMap::~aciWorldMap(void) {
 	delete[] ShapeOffsY;
 
 	if (redraw_buf) {
-		xgr::text::forget(redraw_buf);
 		delete[] redraw_buf;
 	}
 
@@ -1716,7 +1715,6 @@ void CounterPanel::redraw(void) {
 		buf = (unsigned char *)iScreenOwner->fdata;
 	}
 	p = new unsigned char[dx * dx];
-	xgr::text::prepare(buf, SizeX, SizeY);
 
 	memset(buf, 0, SizeX * SizeY);
 	memcpy(p, frm, dx * dx);
@@ -1737,14 +1735,14 @@ void CounterPanel::redraw(void) {
 
 	x = (MaxLen - digits) * dx;
 	for (i = 0; i < digits; i++) {
-		if (xgr::text::enabled) {
+		if (aUsingTtf()) {
 			char digit[]{ptr[i], 0};
 			if (flags & CP_RANGE_FONT)
-				aPutStr32Utf8(x + ox, y, font, col, col_sz, digit, SizeX, buf, 0);
+				aPutStr32Utf8(x + ox, y, font, col, col_sz, digit, SizeX, SizeY, buf, 0);
 			else {
 				// Only aPutChar uses the full cell; aPutChar32 already trims bearings.
 				const int left = aScrFonts[font]->LeftOffs[(unsigned char)ptr[i]];
-				aPutStrUtf8(x + ox + left, y, font, col, digit, SizeX, buf, 0);
+				aPutStrUtf8(x + ox + left, y, font, col, digit, SizeX, SizeY, buf, 0);
 			}
 		} else if (flags & CP_RANGE_FONT)
 			aPutChar32(x + ox, y, font, col, col_sz, ptr[i], SizeX, buf);
@@ -1760,7 +1758,6 @@ void CounterPanel::redraw(void) {
 
 	flags &= ~CP_REDRAW;
 	if (!iScreenOwner) {
-		xgr::text::forget(buf);
 		delete[] buf;
 	}
 	delete[] p;
@@ -1811,9 +1808,8 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 			dx += (aCellSize >> 1);
 
 		buf = new unsigned char[aCellSize * aCellSize];
-		xgr::text::prepare(buf, aCellSize, aCellSize);
 		memset(buf, 0, aCellSize * aCellSize);
-		if (xgr::text::enabled) {
+		if (aUsingTtf()) {
 			const auto value = std::to_string(dropCount);
 			aPutStrUtf8(
 				aCellSize / 2 - aScrFonts[INV_FONT]->SizeX / 2,
@@ -1821,6 +1817,7 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 				INV_FONT,
 				col,
 				value.c_str(),
+				aCellSize,
 				aCellSize,
 				buf,
 				1
@@ -1846,8 +1843,6 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 			if (flush_mode)
 				XGR_Flush(x + dx, y + dy, aCellSize, aCellSize);
 		}
-
-		xgr::text::forget(buf);
 		delete[] buf;
 	}
 	if (aciBufRedrawFlag && flush_mode) {
@@ -4530,9 +4525,9 @@ void fncMenuItem::redraw(int bsx, int bsy, unsigned char *buf, int x, int y) {
 								: aciCurColorScheme[FM_UNSELECT_COL];
 #endif
 	if (flags & FM_RANGE_FONT)
-		aPutStr32Utf8(x, y, font, col, col_sz, name, bsx, buf, space);
+		aPutStr32Utf8(x, y, font, col, col_sz, name, bsx, bsy, buf, space);
 	else
-		aPutStrUtf8(x, y, font, col, (unsigned char *)name, bsx, buf, space);
+		aPutStrUtf8(x, y, font, col, name, bsx, bsy, buf, space);
 }
 
 void fncMenuItem::redraw_str(
@@ -4549,7 +4544,7 @@ void fncMenuItem::redraw_str(
 #else
 	col = aciCurColorScheme[FM_SELECT_COL];
 #endif
-	aPutStrUtf8(x, y, font, col, str, bsx, buf, space);
+	aPutStrUtf8(x, y, font, col, str, bsx, bsy, buf, space);
 }
 
 void fncMenu::redraw(void) {
@@ -4582,12 +4577,6 @@ void fncMenu::redraw(void) {
 			sy = iScreenOwner->SizeY;
 		}
 
-		xgr::text::prepare(
-			buf,
-			iScreenOwner ? iScreenOwner->SizeX : SizeX,
-			iScreenOwner ? iScreenOwner->SizeY : SizeY,
-			!(flags & FM_NO_ALIGN)
-		);
 		// The menu set clears its shared canvas once. A child's allocation can
 		// overlap its neighbours when its selected label is shorter than SizeX.
 
@@ -4655,7 +4644,6 @@ void fncMenu::redraw(void) {
 			}
 			if (!iScreenOwner) {
 				XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-				xgr::text::forget(buf);
 				delete[] buf;
 			}
 		}
@@ -4685,8 +4673,6 @@ void InfoPanel::redraw(void) {
 			obj->flags |= OBJ_CLEAR_FON;
 		buf = (unsigned char *)iScreenOwner->fdata;
 	}
-
-	xgr::text::prepare(buf, SizeX, SizeY);
 	int b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
 	memset(buf, b_col, SizeX * SizeY);
 
@@ -4753,9 +4739,9 @@ void InfoPanel::redraw(void) {
 		if (y < 0)
 			ErrH.Abort("InfoPanel overflow...");
 		if (!(flags & IP_RANGE_FONT)) {
-			aPutStrUtf8(x, y, fnt, col, (unsigned char *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
+			aPutStrUtf8(x, y, fnt, col, p->ID_ptr.c_str(), SizeX, SizeY, buf, hSpace);
 		} else {
-			aPutStr32Utf8(x, y, fnt, col, col_sz, (void *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
+			aPutStr32Utf8(x, y, fnt, col, col_sz, p->ID_ptr.c_str(), SizeX, SizeY, buf, hSpace);
 		}
 
 		if (!(flags & IP_RANGE_FONT))
@@ -4767,7 +4753,6 @@ void InfoPanel::redraw(void) {
 	}
 	if (!iScreenOwner) {
 		XGR_PutSpr(PosX, PosY, SizeX, SizeY, buf, XGR_BLACK_FON);
-		xgr::text::forget(buf);
 		delete[] buf;
 	}
 
@@ -6777,7 +6762,6 @@ void aciWorldMap::redraw(int x, int y) {
 }
 
 void aciWorldMap::build_map(void) {
-	xgr::text::prepare(redraw_buf, SizeX, SizeY);
 	int i;
 	aciWorldInfo *p;
 
@@ -8300,7 +8284,7 @@ void aciWorldInfo::redraw(int bsx, int bsy, unsigned char *buf) {
 	x = PosX - (aScrFonts[font]->SizeX >> 1) + ox;
 	y = PosY - (aScrFonts[font]->SizeY >> 1) + oy;
 
-	if (xgr::text::enabled) {
+	if (aUsingTtf()) {
 		const char legacy[]{static_cast<char>(letter), 0};
 		const auto text = vangers::settings::cp866_to_utf8(legacy);
 		aPutStrUtf8(
@@ -8310,6 +8294,7 @@ void aciWorldInfo::redraw(int bsx, int bsy, unsigned char *buf) {
 			border_col,
 			text.c_str(),
 			bsx,
+			bsy,
 			buf,
 			0
 		);
@@ -8939,7 +8924,6 @@ void fncMenuSet::redraw(void) {
 
 	obj = (iScreenObject *)data->owner;
 	obj->flags |= (OBJ_MUST_REDRAW | OBJ_CLEAR_FON);
-	auto *text = xgr::text::prepare(data->fdata, data->SizeX, data->SizeY);
 
 	if (!redraw_data || !(redraw_data->flags & EL_DATA_LOADED)) {
 		memset(data->fdata, 0, data->SizeX * data->SizeY);
@@ -8948,8 +8932,6 @@ void fncMenuSet::redraw(void) {
 
 	//	  memset(redraw_data -> fdata,4,redraw_data -> SizeX * redraw_data -> SizeY);
 	memset(redraw_data->fdata, 0, redraw_data->SizeX * redraw_data->SizeY);
-	// build() can move the children; clearing only their new rectangles leaves ghosts.
-	xgr::text::clear(redraw_data->fdata);
 	m = (fncMenu *)items->first;
 	for (i = 0; i < items->Size; i++) {
 		m->redraw();
@@ -8973,9 +8955,6 @@ void fncMenuSet::redraw(void) {
 		index += data->SizeX;
 		r_index += redraw_data->SizeX;
 	}
-	if (text)
-		if (auto *source = xgr::text::find(redraw_data->fdata))
-			text->copy(*source, {rdx, 0, sx, data->SizeY}, dx, 0);
 
 	flags &= ~FMC_REDRAW;
 }

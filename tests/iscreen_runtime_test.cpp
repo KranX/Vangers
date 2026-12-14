@@ -637,14 +637,14 @@ void relief(bool ttf, bool procedural = false) {
 			}
 	}
 	if (procedural) {
-		struct MaskImage: xgr::text::Image {
+		struct MaskImage: vangers::text::Image {
 			bool filled;
 			mutable int calls = 0;
 			explicit MaskImage(bool value): filled(value) {}
-			xgr::text::Raster rasterize(int width, int height) const override {
+			vangers::text::Raster rasterize(int width, int height) const override {
 				++calls;
-				xgr::text::Raster r{
-					width, height, std::vector<xgr::text::Pixel>(size_t(width) * height)};
+				vangers::text::Raster r{
+					width, height, std::vector<vangers::text::Pixel>(size_t(width) * height)};
 				for (auto &pixel : r.pixels)
 					pixel.alpha = filled ? 255 : 0;
 				return r;

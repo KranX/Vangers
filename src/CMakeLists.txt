@@ -59,7 +59,7 @@ FOREACH(face Text Menu Display Fallback)
 	LIST(APPEND EMBEDDED_FONT_SOURCES "${FONT_SOURCE}")
 ENDFOREACH()
 ADD_LIBRARY(vangers_ttf STATIC actint/ttf_font.cpp ${EMBEDDED_FONT_SOURCES})
-TARGET_LINK_LIBRARIES(vangers_ttf PUBLIC xgraph_text PRIVATE vangers_text vangers_settings SDL3_ttf::SDL3_ttf)
+TARGET_LINK_LIBRARIES(vangers_ttf PUBLIC SDL3::SDL3 PRIVATE vangers_text vangers_settings SDL3_ttf::SDL3_ttf)
 TARGET_INCLUDE_DIRECTORIES(vangers_ttf PUBLIC "${PROJECT_SOURCE_DIR}/src")
 
 ADD_LIBRARY(vangers_iscreen_text STATIC iscreen/text.cpp iscreen/relief_font.cpp)

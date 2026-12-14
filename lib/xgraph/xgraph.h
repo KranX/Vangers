@@ -11,9 +11,9 @@
 #ifndef __XGRAPH_H__
 #define __XGRAPH_H__
 
-#include "text_layer.h"
 #include "xglobal.h"
 
+#include <memory>
 #include <string>
 
 // Some defines for 64K modes...
@@ -214,9 +214,6 @@ struct XGR_Screen {
 	XGR_Screen(void);
 
   private:
-	void present_native_text();
-	SDL_Texture *textTextures[2]{};
-	xgr::text::TextureCache textCache[2];
 	void create_surfaces(int width, int height);
 	void destroy_surfaces();
 	bool is_scaled_renderer;
@@ -684,8 +681,6 @@ inline uint8_t *XGR_GetVideoLine(int y) {
 }
 
 inline void XGR_SetPixelFast(int x, int y, int col) {
-	if (xgr::text::enabled && xgr::text::hot_empty_buffer != XGR_Obj.ScreenBuf)
-		xgr::text::erase_pixel(XGR_Obj.ScreenBuf, x, y);
 	XGR_Obj.ScreenBuf[XGR_Obj.yOffsTable[y] + x] = col;
 }
 inline void XGR_SetPixel16Fast(int x, int y, int col) {

@@ -169,7 +169,7 @@ TARGET_INCLUDE_DIRECTORIES(actint_mouse_prompt_test PRIVATE
 	${PROJECT_SOURCE_DIR}/lib/xgraph
 )
 
-TARGET_LINK_LIBRARIES(actint_mouse_prompt_test PRIVATE vangers_settings SDL3::SDL3 xgraph_text)
+TARGET_LINK_LIBRARIES(actint_mouse_prompt_test PRIVATE vangers_settings SDL3::SDL3)
 
 ADD_TEST(NAME actint_mouse_prompt COMMAND actint_mouse_prompt_test)
 

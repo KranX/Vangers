@@ -1,7 +1,7 @@
 # ACS: UTF-8, TTF and save titles
 
 The pause and save screens use the existing `video.ttf_text` setting (default
-false, restart required), embedded fonts and XGR native text layer. See
+false, restart required), embedded fonts and indexed screen buffers. See
 [font coverage and fallback](font-language-coverage.md) for supported scripts.
 
 ## Text and presentation
@@ -28,12 +28,11 @@ false, restart required), embedded fonts and XGR native text layer. See
   `font` fields reuse the existing actint UTF-8/TTF entry points.
 - Bitmap mode encodes at presentation only and retains the existing drawing
   algorithm. Missing TTF glyphs affect presentation, never stored text.
-- Background capture/restoration uses the existing XGR/native layer transport.
-  Rectangle erasure also clears native text coverage, preventing stale overlays.
-  Each field retires its own previous native draw before repainting. This removes
-  layout padding/overhang outside the restored background without clipping glyphs
-  or erasing neighbouring text. Weak handles do not extend font/run lifetimes.
-  This change does not replace decorative images or text baked into images.
+- A field records only pixels changed by its TTF ink. Before drawing a new
+  label it restores those pixels if they still have the written colour and
+  the target buffer and dimensions match. This covers overhang outside the
+  original background sprite without clearing the whole enclosing rectangle.
+  The backup is discarded on field initialization.
 
 Editing operates on Unicode scalars, not grapheme clusters. It does not
 implement shaping, bidirectional layout or IME composition.
@@ -77,7 +76,7 @@ across locale changes without guessing whether a name was generated.
 Production-linked tests cover source/SCB parsing of old and explicit UTF-8
 resources, includes and contextual invalid-resource errors; both field editing
 and full four-byte input at limits 0/1/20/511; toggle strings; aliased copies;
-bitmap width/centered pixel parity; native-layer output and palette range;
+bitmap width/centered pixel parity; indexed output and palette range;
 Unicode metadata round trips and real compression/decompression cycles with
 unchanged gameplay bytes. Header tests include legacy/explicit encoding,
 255-byte boundaries, missing/truncated files, embedded NUL and malformed UTF-8.
@@ -148,9 +147,9 @@ iscreen terrain/relief renderer retain their existing presentation.
   oblique extrusion, **not** a physically traced cast shadow towards the light.
   An exact early rejection skips rays entirely outside bilinear field support;
   full occlusion also exits early. No extra cache or language-specific rule is used.
-- For small native glyphs, only the **front coverage** gets the existing S-curve:
+- For small glyphs, only the **front coverage** gets the existing S-curve:
   `a' = a + strength*a*(1-a)*(2*a-1)`, where `a=alpha/255` and
-  `strength=clamp((64-native_cell_height)/24,0,1)`. A second curve uses strength
+  `strength=clamp((64-cell_height)/24,0,1)`. A second curve uses strength
   `strength*clamp((local_peak-128)/127,0,1)`, where the peak is read from the
   original 3x3 alpha neighbourhood. Thus extra edge contrast fades out where
   fine strokes have no opaque core; blindly repeating the curve weakened thin
@@ -160,7 +159,7 @@ iscreen terrain/relief renderer retain their existing presentation.
   use the mask before these coverage adjustments. Large text retains ordinary
   antialiasing; other TTF roles are unaffected.
 - Five logical pixels of layout padding retain the short body without changing
-  advances or hit boxes. Per-field image replacement removes it on redraw without
+  advances or hit boxes. Per-field background restoration removes it on redraw without
   clipping overhanging letters or neighbouring fields.
 
 The small noise and distance helpers are shared with iscreen in `text/grain.h`
@@ -170,7 +169,7 @@ No original letter pixels or per-alphabet height maps are used.
 
 ### Cost and lifetime
 
-Each immutable text run caches its most recent native-size raster. The XGR
-layer reads it through `rasterize_cached` without copying the pixel vector.
-Palette indices resolve at presentation, so fades do not require regenerating
-the material. A new run or a size change still pays the rasterization cost.
+The TTF run provides its mask without a vector copy via `rasterize_cached`.
+The front coverage scales the palette intensity. The dark body uses a
+half-coverage cutoff. XGR presents the indexed result as part of the frame;
+resizing the window does not regenerate the material.

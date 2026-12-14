@@ -1,10 +1,8 @@
 #ifndef VANGERS_ACTINT_RASTER_TEXT_H
 #define VANGERS_ACTINT_RASTER_TEXT_H
 
-#include <memory>
-
-namespace xgr::text {
-class Image;
+namespace vangers::text {
+struct Underlay;
 }
 namespace vangers::actint {
 struct TextLayout;
@@ -15,8 +13,13 @@ struct sqFont;
 // The original bitmap APIs remain CP866 for legacy callers and glyph indices.
 // Startup has a system font but no actint bitmap tables yet. Returns the advance.
 int aOutSystemTextUtf8(int x, int y, sqFont &font, const char *text, int color);
-std::shared_ptr<const xgr::text::Image>
-aPaintScreenText(int x, int y, const vangers::actint::TextLayout &layout);
+bool aUsingTtf();
+void aPaintScreenText(
+	int x,
+	int y,
+	const vangers::actint::TextLayout &layout,
+	vangers::text::Underlay *background = nullptr
+);
 void aOutText32(int x, int y, int color, void *text, int font, int hspace, int vspace);
 int aTextWidth32(void *text, int font, int hspace);
 int aTextHeight32(void *text, int font, int vspace);
@@ -29,6 +32,7 @@ void aPutStrUtf8(
 	int color,
 	const void *text,
 	int bsx,
+	int bsy,
 	unsigned char *buf,
 	int space
 );
@@ -40,12 +44,19 @@ void aPutStr32Utf8(
 	int color_size,
 	const void *text,
 	int bsx,
+	int bsy,
 	void *buf,
 	int space
 );
-// Returned handle identifies the native draw; empty in bitmap mode.
-std::shared_ptr<const xgr::text::Image>
-aOutStrUtf8(int x, int y, int font, int color, const void *text, int space);
+void aOutStrUtf8(
+	int x,
+	int y,
+	int font,
+	int color,
+	const void *text,
+	int space,
+	vangers::text::Underlay *background = nullptr
+);
 void aOutText32Utf8(int x, int y, int color, const void *text, int font, int hspace, int vspace);
 void aOutText32ClipUtf8(
 	int x,

@@ -8,7 +8,6 @@
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
 #include "text/utf8.h"
-#include "text_layer.h"
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -108,7 +107,6 @@ void rendering(bool ttf) {
 	init_video();
 	fonts();
 	vangers::settings::settings_manager().get_mutable().video.ttf_text = ttf;
-	xgr::text::enabled = ttf;
 	acsLoadFonts();
 	acsScrD = new aciScreenDispatcher;
 	aciScreenInputField field;
@@ -134,18 +132,12 @@ void rendering(bool ttf) {
 						8 * (acsFntTable[f]->SizeX + field.Space),
 					"ACS native layout lost fixed cell pitch"
 				);
-			auto *layer = xgr::text::find(buffer);
-			check(layer && !layer->empty(), "TTF path produced no native layer");
-			std::array<SDL_Color, 256> palette{};
-			for (int c = 0; c < 256; ++c)
-				palette[c] = {uint8_t(c), uint8_t(c), uint8_t(c), 255};
-			const auto pixels = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+			const auto capture = [&] {
+				return std::vector<uint8_t>(buffer, buffer + XGR_MAXX * XGR_MAXY);
+			};
+			const auto pixels = capture();
 			check(
-				std::any_of(
-					pixels.begin(),
-					pixels.end(),
-					[](auto p) { return (p >> 24) && (p & 255) == 63; }
-				),
+				std::find(pixels.begin(), pixels.end(), 63) != pixels.end(),
 				"ACS palette ramp changed"
 			);
 
@@ -154,11 +146,11 @@ void rendering(bool ttf) {
 			field.set_string("Ёж_");
 			XGR_Rectangle(0, 0, XGR_MAXX, XGR_MAXY, 0, 0, XGR_FILLED);
 			field.redraw();
-			const auto visible = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+			const auto visible = capture();
 			field.string[std::strlen(field.string) - 1] = ' ';
 			XGR_Rectangle(0, 0, XGR_MAXX, XGR_MAXY, 0, 0, XGR_FILLED);
 			field.redraw();
-			const auto hidden = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+			const auto hidden = capture();
 			for (size_t i = 0; i < hidden.size(); ++i)
 				if (hidden[i])
 					check(visible[i] == hidden[i], "Cursor blink moved centered text");
@@ -167,12 +159,10 @@ void rendering(bool ttf) {
 			field.set_string("\1");
 			XGR_Rectangle(0, 0, XGR_MAXX, XGR_MAXY, 0, 0, XGR_FILLED);
 			field.redraw();
-			const auto icon_pixels = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+			const auto icon_pixels = capture();
 			check(
 				std::none_of(
-					icon_pixels.begin(),
-					icon_pixels.end(),
-					[](auto p) { return (p >> 24) && (p & 255) == 48; }
+					icon_pixels.begin(), icon_pixels.end(), [](auto p) { return p == 48; }
 				),
 				"ACS icon zero palette level must stay transparent"
 			);
@@ -207,7 +197,7 @@ void rendering(bool ttf) {
 	}
 	if (ttf) {
 		// A real ACS field restores only its BMO rectangle, not the whole screen.
-		// Native layout padding must not retain a draw after that restore.
+		// Restore overhanging ink even outside the field.
 		// Palette zero is transparent in ACS object restoration.
 		XGR_Rectangle(0, 0, XGR_MAXX, XGR_MAXY, 7, 7, XGR_FILLED);
 		field.PosX = 200;
@@ -221,7 +211,7 @@ void rendering(bool ttf) {
 		background.SizeY = field.SizeY;
 		background.load();
 		field.resPtr = &background;
-		auto *layer = xgr::text::find(XGR_Obj.get_active_render_buffer());
+		auto *buffer = XGR_Obj.get_active_render_buffer();
 		for (int frame = 0; frame < 128; ++frame) {
 			acsScrD->flushLine->clear();
 			field.font = frame % 2;
@@ -233,7 +223,7 @@ void rendering(bool ttf) {
 			XGR_SetClip(parent.x, parent.y, parent.x + parent.w, parent.y + parent.h);
 			XGR_SetClipMode(mode);
 			field.redraw();
-			check(layer && !layer->empty(), "BMO field produced no native text");
+			check(!field.textBackground.changes.empty(), "BMO field produced no TTF text");
 			check(
 				XGR_Obj.ClipMode == mode && XGR_Obj.clipLeft == parent.x &&
 					XGR_Obj.clipTop == parent.y && XGR_Obj.clipRight == parent.x + parent.w &&
@@ -241,24 +231,19 @@ void rendering(bool ttf) {
 				"Field changed caller's clipping state"
 			);
 			if (frame < 4) {
-				std::array<SDL_Color, 256> palette{};
-				const int scale = frame < 2 ? 1 : 2;
-				const auto pixels =
-					layer->render(XGR_MAXX * scale, XGR_MAXY * scale, palette.data());
 				const SDL_Rect clip =
 					mode == XGR_CLIP_ALL ? parent : SDL_Rect{0, 0, XGR_MAXX, XGR_MAXY};
 				bool visible = false, overhang = false;
-				for (int y = 0; y < XGR_MAXY * scale; ++y)
-					for (int x = 0; x < XGR_MAXX * scale; ++x) {
-						if (!(pixels[size_t(y) * XGR_MAXX * scale + x] >> 24))
+				for (int y = 0; y < XGR_MAXY; ++y)
+					for (int x = 0; x < XGR_MAXX; ++x) {
+						if (buffer[size_t(y) * XGR_MAXX + x] == 7)
 							continue;
 						visible = true;
-						overhang |=
-							x < field.PosX * scale || x >= (field.PosX + field.SizeX) * scale;
+						overhang |= x < field.PosX || x >= (field.PosX + field.SizeX);
 						check(
-							x >= clip.x * scale && y >= clip.y * scale &&
-								x < (clip.x + clip.w) * scale && y < (clip.y + clip.h) * scale,
-							"Native text escaped the parent clip"
+							x >= clip.x && y >= clip.y && x < (clip.x + clip.w) &&
+								y < (clip.y + clip.h),
+							"TTF text escaped the parent clip"
 						);
 					}
 				check(visible, "Parent clip removed all text");
@@ -267,21 +252,27 @@ void rendering(bool ttf) {
 			}
 			field.set_string("");
 			field.redraw();
-			check(layer->empty(), "BMO restore retained stale native draws outside field");
+			check(
+				std::all_of(buffer, buffer + XGR_MAXX * XGR_MAXY, [](uint8_t p) { return p == 7; }),
+				"BMO restore retained stale ink outside field"
+			);
 		}
 		field.set_string("Ёж");
 		field.redraw();
-		check(!field.nativeText.expired(), "Field lost its native draw handle");
-		layer->clear();
-		check(field.nativeText.expired(), "Field keeps a cleared native draw alive");
+		// A sprite written after this field must survive its next refresh.
+		check(!field.textBackground.changes.empty(), "Missing ACS field ink");
+		const auto index = field.textBackground.changes.front().offset;
+		buffer[index] = 0;
 		field.resPtr = nullptr;
+		field.set_string("");
+		field.redraw();
+		check(!buffer[index], "Field erased newer foreground art");
 		background.free();
 	}
 	delete acsScrD;
 	acsScrD = nullptr;
 	acsFreeFonts();
 	XGR_Finit();
-	xgr::text::enabled = false;
 	SDL_Quit();
 }
 void save_format() {
@@ -329,39 +320,32 @@ void loading(bool ttf) {
 	sysfont = {256, 0, 255, 8, 16, glyphs.data()};
 	LoadingMessage(1);
 	auto *buffer = XGR_Obj.get_active_render_buffer();
-	auto *layer = xgr::text::find(buffer);
 	if (ttf) {
-		check(layer && !layer->empty(), "Startup sent Japanese text to the bitmap font");
-		std::array<SDL_Color, 256> palette{};
-		palette[255] = {255, 255, 255, 255};
-		const auto pixels = layer->render(XGR_MAXX, XGR_MAXY, palette.data());
+		const auto capture = [&] {
+			return std::vector<uint8_t>(buffer, buffer + XGR_MAXX * XGR_MAXY);
+		};
+		const auto pixels = capture();
 		const auto same_message = [&](const auto &other) {
 			return std::equal(
 				pixels.end() - 18 * XGR_MAXX, pixels.end(), other.end() - 18 * XGR_MAXX
 			);
 		};
 		LoadingMessage(0);
-		check(
-			same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
-			"Repeated loading draws accumulated coverage"
-		);
+		check(same_message(capture()), "Repeated loading draws accumulated coverage");
 		XGR_Fill(0);
-		check(layer->empty(), "Loading text survived a screen clear");
+		check(
+			std::none_of(buffer, buffer + XGR_MAXX * XGR_MAXY, [](auto p) { return p; }),
+			"Loading text survived a screen clear"
+		);
 		const char *label = vangers::localization::text("service.loading");
 		aOutSystemTextUtf8(8, XGR_MAXY - 20, sysfont, label, 255);
-		check(
-			same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
-			"Loading message did not use the original UTF-8"
-		);
+		check(same_message(capture()), "Loading message did not use the original UTF-8");
 		XGR_Fill(0);
 		const auto lost = vangers::settings::cp866_to_utf8(vangers::settings::utf8_to_cp866(label));
 		aOutSystemTextUtf8(8, XGR_MAXY - 20, sysfont, lost.c_str(), 255);
-		check(
-			!same_message(layer->render(XGR_MAXX, XGR_MAXY, palette.data())),
-			"Japanese loading rendered as question marks"
-		);
+		check(!same_message(capture()), "Japanese loading rendered as question marks");
 	} else {
-		check(!layer && buffer[(XGR_MAXY - 20) * XGR_MAXX + 9] == 255, "Lost bitmap loading line");
+		check(buffer[(XGR_MAXY - 20) * XGR_MAXX + 9] == 255, "Lost bitmap loading line");
 	}
 	sysfont = {};
 	XGR_Finit();

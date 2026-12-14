@@ -13,7 +13,7 @@ namespace vangers::iscreen {
 struct ReliefGlyph {
 	int advance = 0;
 	SDL_Rect bounds{};
-	std::shared_ptr<const xgr::text::Image> outline;
+	std::shared_ptr<const vangers::text::Image> outline;
 	int source_width = 0, source_height = 0;
 	std::vector<uint8_t> source;
 	bool bitmap = false;

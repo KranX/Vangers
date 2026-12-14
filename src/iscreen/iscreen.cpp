@@ -1404,7 +1404,6 @@ void iBitmapElement::free_mem(void) {
 }
 
 void iBitmapElement::free(void) {
-	xgr::text::forget(fdata);
 	if ((flags & EL_DATA_LOADED)) {
 		flags ^= EL_DATA_LOADED;
 		delete[] fdata;
@@ -1547,8 +1546,6 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 			//				  iPutS_Str(dx1,dy1,((iS_StringElement*)this) ->
 			// font,col,data,bsx,bsy,p,((iStringElement*)this) -> space);
 			//				  s_smooth_buf(bsx,bsy,p,0,iS_STR_SEG_START_COL);
-
-			xgr::text::prepare(p, bsx, bsy);
 			aPutStr32Utf8(
 				dx1,
 				dy1,
@@ -1557,11 +1554,11 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 				col_sz,
 				data,
 				bsx,
+				bsy,
 				p,
 				((iStringElement *)this)->space
 			);
 			put_buf2col(x + lX - dx1, y + lY - dy1, bsx, bsy, p, lev);
-			xgr::text::forget(p);
 
 			_iFREE_A_(unsigned char, p, bsx *bsy);
 			break;
