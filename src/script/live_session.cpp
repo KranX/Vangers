@@ -1169,6 +1169,11 @@ int LuaGameCommandTravel(lua_State *L) {
 	return LuaGameCommandDestination(L, LiveCommandType::Travel);
 }
 
+int LuaGameCommandTravelCall(lua_State *L) {
+	lua_remove(L, 1);
+	return LuaGameCommandTravel(L);
+}
+
 int LuaGameCommandTeleport(lua_State *L) {
 	return LuaGameCommandDestination(L, LiveCommandType::Teleport);
 }
@@ -2737,6 +2742,60 @@ void LiveScriptSession::QueueInputKey(int scancode, std::string name, bool down,
 	event.down = down;
 	event.repeat = repeat;
 	input_events_.push_back(std::move(event));
+}
+
+int LuaInputPending(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.input is unavailable");
+	}
+	lua_newtable(L);
+	lua_Integer position = 1;
+	for (const LiveInputEvent &event : session->PendingInput()) {
+		lua_newtable(L);
+		lua_pushinteger(L, event.scancode);
+		lua_setfield(L, -2, "scancode");
+		lua_pushlstring(L, event.name.data(), event.name.size());
+		lua_setfield(L, -2, "name");
+		lua_pushboolean(L, event.down ? 1 : 0);
+		lua_setfield(L, -2, "down");
+		lua_pushboolean(L, event.repeat ? 1 : 0);
+		lua_setfield(L, -2, "is_repeat");
+		lua_seti(L, -2, position++);
+	}
+	return 1;
+}
+
+int LuaInputClear(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.input is unavailable");
+	}
+	session->ClearPendingInput();
+	return 0;
+}
+
+int LuaInputRequest(lua_State *L) {
+	LiveScriptSession *session = SessionFromUpvalue(L);
+	if (session == nullptr) {
+		return luaL_error(L, "vangers.input is unavailable");
+	}
+	const lua_Integer scancode = luaL_checkinteger(L, 1);
+	if (scancode < 0 || scancode > 1024) {
+		lua_pushboolean(L, 0);
+		lua_pushliteral(L, "invalid scancode");
+		return 2;
+	}
+	const char *name = luaL_checkstring(L, 2);
+	const bool down = lua_toboolean(L, 3) != 0;
+	session->QueueInputKey(
+		static_cast<int>(scancode),
+		std::string(name),
+		down,
+		false
+	);
+	lua_pushboolean(L, 1);
+	return 1;
 }
 
 void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity) {
@@ -5229,6 +5288,11 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "shop");
 
 	lua_newtable(L);
+	auto set_world_command = [&](const char *name, lua_CFunction function) {
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, function, 1);
+		lua_setfield(L, -2, name);
+	};
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandAddItem, 1);
 	lua_setfield(L, -2, "add_item");
@@ -5360,6 +5424,49 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandResults, 1);
 	lua_setfield(L, -2, "results");
+
+	lua_newtable(L);
+	set_world_command("add", LuaGameCommandAddItem);
+	set_world_command("remove", LuaGameCommandRemoveItem);
+	set_world_command("drop", LuaGameCommandDropItem);
+	set_world_command("attach", LuaGameCommandAttachDevice);
+	set_world_command("detach", LuaGameCommandDetachDevice);
+	set_world_command("use", LuaGameCommandUseItem);
+	lua_setfield(L, -2, "inventory");
+
+	lua_newtable(L);
+	set_world_command("buy", LuaGameCommandBuy);
+	set_world_command("sell", LuaGameCommandSell);
+	set_world_command("restock_item", LuaGameCommandRestockItem);
+	set_world_command("assort_item", LuaGameCommandAssortItem);
+	set_world_command("restock_mech", LuaGameCommandRestockMech);
+	set_world_command("buy_mech", LuaGameCommandBuyMech);
+	set_world_command("sell_mech", LuaGameCommandSellMech);
+	set_world_command("get_results", LuaGameCommandResults);
+	lua_setfield(L, -2, "trade");
+
+	lua_newtable(L);
+	set_world_command("damage", LuaGameCommandDamage);
+	lua_setfield(L, -2, "combat");
+
+	lua_newtable(L);
+	set_world_command("object", LuaGameCommandSpawn);
+	set_world_command("effect", LuaGameCommandSpawnEffect);
+	set_world_command("scripted", LuaGameCommandSpawnScripted);
+	lua_setfield(L, -2, "spawn");
+
+	lua_newtable(L);
+	set_world_command("enter_town", LuaGameCommandEnterTown);
+	set_world_command("travel", LuaGameCommandTravel);
+	set_world_command("teleport", LuaGameCommandTeleport);
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaGameCommandTravelCall, 1);
+	lua_setfield(L, -2, "__call");
+	lua_setmetatable(L, -2);
+	lua_setfield(L, -2, "travel");
+
+	set_world_command("get_results", LuaGameCommandResults);
 	lua_setfield(L, -2, "command");
 
 	lua_pushvalue(L, -1);
@@ -5463,6 +5570,22 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushcclosure(L, LuaTabutaskActive, 1);
 	lua_setfield(L, -2, "active");
 	lua_setfield(L, -2, "tabutask");
+
+	lua_newtable(L);
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaInputPending, 1);
+	lua_setfield(L, -2, "pending");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaInputClear, 1);
+	lua_setfield(L, -2, "clear");
+	lua_pushlightuserdata(L, this);
+	lua_pushcclosure(L, LuaInputRequest, 1);
+	lua_setfield(L, -2, "request");
+	lua_newtable(L);
+	lua_setfield(L, -2, "actions");
+	lua_pushvalue(L, -1);
+	lua_setfield(L, vangers_index, "player");
+	lua_setfield(L, vangers_index, "input");
 
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);

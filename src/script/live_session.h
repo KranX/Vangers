@@ -276,6 +276,12 @@ class LiveScriptSession {
 	// Buffers a key transition for the next Tick(). Repeats are allowed; the
 	// queue is bounded and drops the oldest event when full.
 	void QueueInputKey(int scancode, std::string name, bool down, bool repeat);
+	const std::vector<LiveInputEvent> &PendingInput() const noexcept {
+		return input_events_;
+	}
+	void ClearPendingInput() noexcept {
+		input_events_.clear();
+	}
 	void SetShop(LiveShop shop);
 
 	// Hot reload: Re-executes loaded live scripts and clears callbacks/timers.

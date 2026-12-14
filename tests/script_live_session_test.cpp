@@ -519,6 +519,23 @@ int main() {
 	actors.push_back(alpha);
 	actors.push_back(beta);
 	Check(session.SetActors(actors, &error), "set live actors", error);
+	session.QueueInputKey(28, "Y", true, false);
+	Check(NumberIs(session.Engine(), "#vangers.input.pending()", 1), "input pending count");
+	Check(
+		Load(
+			session.Engine(),
+			"assert(vangers.player == vangers.input); "
+			"assert(vangers.input.pending()[1].name == 'Y'); "
+			"assert(vangers.input.pending()[1].down == true); "
+			"vangers.input.clear(); "
+			"assert(#vangers.input.pending() == 0); "
+			"assert(vangers.input.request(29, 'U', true)); "
+			"assert(#vangers.input.pending() == 1)",
+			"input api"
+		),
+		"input pending/clear/request"
+	);
+	session.ClearPendingInput();
 	Check(session.Tick(10, &error), "tick 10", error);
 	Check(session.Actors().size() == 2, "two live actors");
 
@@ -559,6 +576,23 @@ int main() {
 			1
 		),
 		"world find near"
+	);
+	Check(
+		Load(
+			engine,
+			"assert(type(vangers.world.command.inventory.add) == 'function'); "
+			"assert(type(vangers.world.command.inventory.use) == 'function'); "
+			"assert(type(vangers.world.command.trade.buy) == 'function'); "
+			"assert(type(vangers.world.command.trade.get_results) == 'function'); "
+			"assert(type(vangers.world.command.combat.damage) == 'function'); "
+			"assert(type(vangers.world.command.spawn.object) == 'function'); "
+			"assert(type(vangers.world.command.spawn.effect) == 'function'); "
+			"assert(type(vangers.world.command.travel.enter_town) == 'function'); "
+			"assert(type(vangers.world.command.get_results) == 'function'); "
+			"assert(type(vangers.game.command.add_item) == 'function')",
+			"world command aliases"
+		),
+		"world.command structured aliases"
 	);
 	Check(NumberIs(engine, "vangers.data.item_count()", 2), "live data items");
 	Check(NumberIs(engine, "vangers.data.items.TEST_GUN.param2", 50), "live data item params");

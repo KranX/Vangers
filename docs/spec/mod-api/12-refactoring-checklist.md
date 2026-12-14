@@ -512,11 +512,15 @@
   - **Осталось:** отправка actions в network sink (S-задачи).
   - **Готово:** старые имена — алиасы; новые тесты.
 
-- [ ] **P1-04. `vangers.input`.**
+- [x] **P1-04. `vangers.input`.**
   - `new_queue`, `request`, `pending`, `clear`, `actions`;
     `vangers.player` — алиас.
   - **Файлы:** `src/script/script_engine.cpp`,
     `src/script/live_session.cpp`.
+  - **Сделано:** `vangers.input.pending/clear/request/actions`,
+    `vangers.player` — тот же таблица; pending читает
+    `LiveScriptSession::PendingInput()`, request ставит ключ в обычную
+    очередь.
   - **Готово:** input-тесты.
 
 - [x] **P1-05. `vangers.multiplayer_mode`.**
@@ -529,11 +533,15 @@
     `config`, compass/spawn.
   - **Готово:** control-point без `vangers.mode`; mode aliases test.
 
-- [ ] **P1-06. `vangers.world.command.*`.**
+- [x] **P1-06. `vangers.world.command.*`.**
   - `inventory.add`, `trade.buy`, `combat.damage`, `spawn.object`,
     `travel.enter_town`, `get_results`.
   - `vangers.game.command.*` — алиасы.
   - **Файлы:** `src/script/live_session.cpp`, `src/uvs/live_*`.
+  - **Сделано:** `vangers.world.command` содержит `inventory`,
+    `trade`, `combat`, `spawn`, `travel`, `get_results`; плоские
+    `vangers.game.command.*` сохранены, `command.travel` — callable
+    table с `__call` для старого вызова.
   - **Готово:** command-тесты; capability `inventory`, `trade`,
     `combat`, `spawn`, `travel`.
 
