@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -267,6 +268,10 @@ class ScriptEngine {
 
 	ScriptStats Stats() const noexcept;
 	const ScriptLimits &Limits() const noexcept;
+
+	// Optional sink for `vangers.log` lines. When unset, lines go to stderr.
+	using LogCallback = std::function<void(std::string_view line)>;
+	void SetLogCallback(LogCallback callback);
 
 	// Host-binding escape hatch. Returns null before Initialize()/after
 	// Shutdown(). Gameplay scripts must use the vangers.* modules, not this.

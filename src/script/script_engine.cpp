@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -77,6 +78,7 @@ struct EngineState {
 	std::unordered_map<std::string, int> module_values;
 	std::vector<EffectRequest> effect_requests;
 	std::vector<AudioRequest> audio_requests;
+	std::function<void(std::string_view)> log_callback;
 };
 
 constexpr std::uint64_t kFnvOffset = 1469598103934665603ULL;
@@ -210,7 +212,12 @@ int HostLog(lua_State *L) {
 		}
 		lua_pop(L, 1);
 	}
-	std::fprintf(stderr, "[lua] %s\n", message.c_str());
+	auto *state = StateFromLua(L);
+	if (state != nullptr && state->log_callback) {
+		state->log_callback(message);
+	} else {
+		std::fprintf(stderr, "[lua] %s\n", message.c_str());
+	}
 	return 0;
 }
 
@@ -1678,6 +1685,7 @@ void ScriptEngine::Shutdown() {
 	impl_->audio_requests.clear();
 	impl_->current_owner.clear();
 	impl_->stats.memory_used = 0;
+	impl_->log_callback = nullptr;
 }
 
 bool ScriptEngine::IsInitialized() const noexcept {
@@ -2718,6 +2726,10 @@ bool ScriptEngine::LoadState(std::string_view data, std::string *error) {
 	lua_setfield(L, LUA_REGISTRYINDEX, SAVE_REGISTRY_KEY);
 	lua_settop(L, top);
 	return true;
+}
+
+void ScriptEngine::SetLogCallback(LogCallback callback) {
+	impl_->log_callback = std::move(callback);
 }
 
 void ScriptEngine::ClearState() {

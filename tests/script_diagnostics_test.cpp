@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -175,12 +176,17 @@ int main() {
 		error
 	);
 
+	std::vector<std::string> warning_lines;
+	engine.SetLogCallback(
+		[&](std::string_view line) { warning_lines.emplace_back(line); }
+	);
 	Check(
 		Run(engine,
 			"assert(vangers.deprecated('old_shop', 'vangers.world.shop')) "
 			"assert(not vangers.deprecated('old_shop', 'vangers.world.shop')) "
 			"assert(vangers.diagnostics.deprecations.old_shop == 'vangers.world.shop') "
 			"assert(vangers.deprecated('old_fx')) "
+			"assert(not vangers.deprecated('old_fx')) "
 			"assert(vangers.diagnostics.deprecations.old_fx == true) "
 			"vangers.diagnostics.reset() "
 			"assert(next(vangers.diagnostics.deprecations) == nil)",
@@ -189,6 +195,24 @@ int main() {
 		"deprecation policy",
 		error
 	);
+	Check(
+		warning_lines.size() == 2,
+		"deprecation logs once per name",
+		std::to_string(warning_lines.size())
+	);
+	if (warning_lines.size() == 2) {
+		Check(
+			warning_lines[0] == "[deprecated]\told_shop\tuse\tvangers.world.shop",
+			"deprecation warning includes replacement",
+			warning_lines[0]
+		);
+		Check(
+			warning_lines[1] == "[deprecated]\told_fx",
+			"deprecation warning without replacement",
+			warning_lines[1]
+		);
+	}
+	engine.SetLogCallback({});
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;

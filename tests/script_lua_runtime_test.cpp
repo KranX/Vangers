@@ -261,11 +261,24 @@ int main() {	using namespace vangers::script;
 		}),
 		"live schema2 on_create log"
 	);
+	bool long_log_truncated = false;
+	for (const std::string &line : logs) {
+		if (line.rfind("live:long\t", 0) == 0) {
+			long_log_truncated = line.size() == 5 + 1024;
+		}
+	}
+	Check(long_log_truncated, "live ctx.log is truncated to 1024 bytes");
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
 			return line.find("live:tick\t1\t16") != std::string::npos;
 		}),
 		"live schema2 on_tick log"
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:diag\t1\t16\t0\t0") != std::string::npos;
+		}),
+		"live schema2 diagnostics report"
 	);
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {

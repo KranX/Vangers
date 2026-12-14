@@ -1,6 +1,7 @@
 #include "behavior_host.h"
 
 #include "live_network.h"
+#include "mod_diagnostics.h"
 #include "script_engine.h"
 #include "script_host.h"
 #include "type_registry.h"
@@ -218,6 +219,7 @@ struct LiveBehaviorHost::Impl {
 	ScriptEngine &engine;
 	ScriptHost &host;
 	std::map<std::string, ObjectType> types;
+	std::map<std::string, ModDiagnostics> diagnostics;
 	std::unordered_map<std::string, std::string> aliases;
 	std::map<std::string, Mode> modes;
 	std::vector<Mod> mods;
@@ -249,7 +251,7 @@ struct LiveBehaviorHost::Impl {
 			log_callback(module, line);
 			return;
 		}
-		std::cerr << "[" << module << "] " << line << '\n';
+		std::cerr << "[mod:" << module << "] " << line << '\n';
 	}
 
 	static int LiveReadOnlyNewIndex(lua_State *L) {
@@ -339,6 +341,8 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, module.data(), module.size());
 		lua_pushcclosure(L, LuaLog, 2);
 		lua_setfield(L, ctx, "log");
+		PushDiagnosticsTable(L, &diagnostics[module]);
+		lua_setfield(L, ctx, "diagnostics");
 		if (schema != nullptr) {
 			PushModsTable(L, *schema);
 			lua_setfield(L, ctx, "mods");
@@ -559,6 +563,8 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, module.data(), module.size());
 		lua_pushcclosure(L, LuaLog, 2);
 		lua_setfield(L, -2, "log");
+		PushDiagnosticsTable(L, &diagnostics[module]);
+		lua_setfield(L, -2, "diagnostics");
 		PushModsTable(L, schema);
 		lua_setfield(L, -2, "mods");
 		if (RequiresCapability(schema.requires, "net")) {
@@ -825,6 +831,7 @@ struct LiveBehaviorHost::Impl {
 		if (!engine.CallWithBudget(2 + extra_count, 0, &call_error)) {
 			lua_settop(L, base);
 			disabled = true;
+			++diagnostics[type.module].callbacks_disabled;
 			if (error != nullptr) {
 				*error = call_error.empty() ? "behavior callback failed" : call_error;
 			}
@@ -1002,6 +1009,7 @@ struct LiveBehaviorHost::Impl {
 			}
 		}
 		types.clear();
+		diagnostics.clear();
 		aliases.clear();
 		properties.clear();
 		net_objects.clear();
@@ -1031,6 +1039,10 @@ struct LiveBehaviorHost::Impl {
 				line.append(text, length);
 			}
 			lua_pop(L, 1);
+		}
+		constexpr std::size_t kMaxLogLineBytes = 1024;
+		if (line.size() > kMaxLogLineBytes) {
+			line.resize(kMaxLogLineBytes);
 		}
 		if (impl != nullptr && module != nullptr) {
 			impl->Log(std::string_view(module, module_length), line);

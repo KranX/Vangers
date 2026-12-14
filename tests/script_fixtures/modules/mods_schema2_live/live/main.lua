@@ -40,11 +40,22 @@ function mod:start(ctx)
 
 	turret:on_create(function(callback_ctx, object)
 		callback_ctx.log("create", object:id(), object:get("angle"))
+		callback_ctx.log("long", string.rep("x", 2000))
 	end)
 
 	turret:on_tick(function(callback_ctx, object, dt_ms)
 		local angle = object:get("angle")
 		object:set("angle", (angle + dt_ms) % 4096)
+		callback_ctx.diagnostics.counter("ticks", 1)
+		callback_ctx.diagnostics.metric("last_angle", object:get("angle"))
+		local report = callback_ctx.diagnostics.report()
+		callback_ctx.log(
+			"diag",
+			report.counters.ticks,
+			report.metrics.last_angle,
+			report.events_dropped,
+			report.callbacks_disabled
+		)
 		callback_ctx.log("tick", object:id(), object:get("angle"))
 	end)
 

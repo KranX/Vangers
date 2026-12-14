@@ -1,5 +1,7 @@
 #include "mod_behavior.h"
 
+#include "mod_diagnostics.h"
+
 extern "C" {
 #include <lauxlib.h>
 #include <lua.h>
@@ -26,6 +28,7 @@ struct RunState {
 	CompiledModBehavior *behavior = nullptr;
 	std::unordered_set<std::string> registered;
 	std::unordered_set<std::string> registered_modes;
+	ModDiagnostics diagnostics;
 	bool in_start = false;
 };
 
@@ -46,6 +49,28 @@ struct DriverHandle {
 };
 
 int StubNoop(lua_State *) {
+	return 0;
+}
+
+int ValidationLog(lua_State *L) {
+	// Validation has no output sink, but it must still apply the same argument
+	// conversion/truncation contract and raise `__tostring` errors.
+	std::size_t total = 0;
+	const int top = lua_gettop(L);
+	for (int index = 1; index <= top; ++index) {
+		std::size_t length = 0;
+		const char *text = luaL_tolstring(L, index, &length);
+		if (index > 1) {
+			++total;
+		}
+		if (text != nullptr) {
+			total += length;
+		}
+		lua_pop(L, 1);
+		if (total > 1024) {
+			break;
+		}
+	}
 	return 0;
 }
 
@@ -244,13 +269,9 @@ void PushValidationContext(lua_State *L, RunState *run) {
 	lua_pushinteger(L, run->schema->api);
 	lua_setfield(L, ctx, "api");
 
-	SetFunction(L, ctx, "log", StubNoop);
-	SetSubtable(L, ctx, "diagnostics");
-	lua_getfield(L, ctx, "diagnostics");
-	SetFunction(L, -1, "stats", StubEmptyTable);
-	SetFunction(L, -1, "eval", StubNil);
-	SetFunction(L, -1, "report", StubEmptyTable);
-	lua_pop(L, 1);
+	SetFunction(L, ctx, "log", ValidationLog);
+	PushDiagnosticsTable(L, &run->diagnostics);
+	lua_setfield(L, ctx, "diagnostics");
 
 	SetSubtable(L, ctx, "events");
 	lua_getfield(L, ctx, "events");
@@ -1089,6 +1110,17 @@ bool RunModBehaviorSandbox(
 	}
 	behavior->has_start = true;
 	const int start = lua_gettop(L);
+	int start_line = 1;
+	{
+		lua_Debug frame;
+		lua_pushvalue(L, start);
+		if (lua_getinfo(L, ">S", &frame) != 0 && frame.linedefined > 0) {
+			start_line = frame.linedefined;
+		}
+	}
+	const auto at_start = [&](const std::string &message) {
+		return main_lua.generic_string() + ":" + std::to_string(start_line) + ": " + message;
+	};
 
 	// `mod:start` refers to the module's own local `mod` table, not to `self`.
 	// Install registration functions on that table only for the duration of the
@@ -1134,8 +1166,10 @@ bool RunModBehaviorSandbox(
 		if (mode == behavior->modes.end()) {
 			lua_close(L);
 			return Fail(
-				"behavior_unregistered_multiplayer_mode: '" + schema_mode.name +
-					"' is not registered in mod:start",
+				at_start(
+					"behavior_unregistered_multiplayer_mode: '" + schema_mode.name +
+					"' is not registered in mod:start"
+				),
 				error
 			);
 		}
@@ -1150,8 +1184,10 @@ bool RunModBehaviorSandbox(
 			if (value == mode->setting_defaults.end()) {
 				lua_close(L);
 				return Fail(
-					"behavior_missing_setting_default: '" + schema_mode.name +
-						"' setting '" + setting.name + "' has no default",
+					at_start(
+						"behavior_missing_setting_default: '" + schema_mode.name +
+						"' setting '" + setting.name + "' has no default"
+					),
 					error
 				);
 			}
@@ -1159,7 +1195,7 @@ bool RunModBehaviorSandbox(
 		std::string driver_error;
 		if (!ValidateDriverRequirements(schema_mode, *mode, &driver_error)) {
 			lua_close(L);
-			return Fail(driver_error, error);
+			return Fail(at_start(driver_error), error);
 		}
 	}
 

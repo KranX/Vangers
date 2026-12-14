@@ -1127,10 +1127,20 @@ repo может отличаться.
   - Sandbox, пути, лимиты пакета, VM budget, `limit_exceeded`.
   - **Готово:** тесты на лимиты и бюджет из appendix B.
 
-- [ ] **C-05. Diagnostics.**
+- [x] **C-05. Diagnostics.**
   - `ctx.diagnostics.report()`, deprecation warning один раз на имя,
     `path:line` в ошибках.
-  - **Готово:** тесты на warning и report.
+  - **Сделано:** добавлен общий `ModDiagnostics` (`ctx.diagnostics`:
+    `counter`, `metric`, `report`, `snapshot`, `reset`; имена
+    `[a-z][a-z0-9_.]*` до 64 байт) для validation и live; `callbacks_disabled`
+    учитывает отключённые callback'и; `ctx.log` обрезает строку до 1024 байт
+    и печатается с префиксом `[mod:<name>]`, validation проверяет
+    аргументы/`__tostring` без вывода; semantic-ошибки `mod:start`
+    (`behavior_unregistered_multiplayer_mode`, `behavior_missing_setting_default`,
+    driver-ошибки) получают `path:line`; `ScriptEngine::SetLogCallback`
+    позволяет проверить, что deprecation warning логируется один раз на имя;
+    тесты `script_mod_behavior`, `script_lua_runtime`, `script_diagnostics`.
+  - **Готово:** тесты на warning и report зелёные.
 
 - [x] **C-06. Performance.**
   - Бюджет `mod:init` / `mod:start` / callbacks; отсутствие регрессии

@@ -114,6 +114,25 @@ int main() {
 			"  assert(vangers == nil, 'vangers must be hidden from mod behavior')\n"
 			"  local mods_ok, mods_err = pcall(function() ctx.mods.dep = 1 end)\n"
 			"  assert(not mods_ok and tostring(mods_err):find('ctx_read_only') ~= nil)\n"
+			"  ctx.diagnostics.counter('shots')\n"
+			"  ctx.diagnostics.counter('shots', 2)\n"
+			"  ctx.diagnostics.metric('hold_ms', 12.5)\n"
+			"  local report = ctx.diagnostics.report()\n"
+			"  assert(report.counters.shots == 3, 'counter value')\n"
+			"  assert(report.metrics.hold_ms == 12.5, 'metric value')\n"
+			"  assert(report.events_dropped == 0 and report.callbacks_disabled == 0)\n"
+			"  local snapshot = ctx.diagnostics.snapshot()\n"
+			"  assert(snapshot.counters.shots == 3 and snapshot.metrics.hold_ms == 12.5)\n"
+			"  local bad_ok = pcall(function() ctx.diagnostics.counter('Bad', 1) end)\n"
+			"  assert(not bad_ok, 'invalid diagnostics name must fail')\n"
+			"  ctx.diagnostics.reset()\n"
+			"  local cleared = ctx.diagnostics.report()\n"
+			"  assert(next(cleared.counters) == nil and next(cleared.metrics) == nil)\n"
+			"  ctx.log('validation', 1, string.rep('x', 2048))\n"
+			"  local log_ok, log_err = pcall(function()\n"
+			"    ctx.log(setmetatable({}, { __tostring = function() error('bad_tostring') end }))\n"
+			"  end)\n"
+			"  assert(not log_ok and tostring(log_err):find('bad_tostring') ~= nil)\n"
 			"end\n"
 			"function mod:on_stop(ctx) end\n"
 			"return mod\n"
@@ -234,6 +253,7 @@ int main() {
 			"unregistered mode code",
 			error
 		);
+		Check(error.find(".lua:") != std::string::npos, "unregistered mode path:line", error);
 	}
 
 	{
@@ -255,6 +275,11 @@ int main() {
 		Check(
 			error.find("behavior_missing_setting_default") != std::string::npos,
 			"missing setting default code",
+			error
+		);
+		Check(
+			error.find(".lua:") != std::string::npos,
+			"missing setting default path:line",
 			error
 		);
 	}
@@ -333,6 +358,7 @@ int main() {
 			"driver missing setter code",
 			error
 		);
+		Check(error.find(".lua:") != std::string::npos, "driver missing setter path:line", error);
 	}
 
 	{
