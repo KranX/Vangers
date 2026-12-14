@@ -114,9 +114,13 @@ iscreen terrain/relief renderer retain their existing presentation.
   individual outlines. Both ACS sizes (20x39 and 16x31), measuring and centering
   share this layout. Other TTF roles remain proportional; bitmap icons keep their
   existing bearing/advance rules.
-- At rasterization, a 0.2-logical-pixel optical dilation strengthens thin strokes
-  within their TTF ink box. It samples the unmodified mask before updating the
-  returned SDL glyph surface, never the font asset or SDL_ttf's glyph cache.
+- Optical dilation within the TTF ink box reaches 0.2 logical pixels at 30
+  output pixels per em and tapers to zero at 20. The actual em matters: a
+  fallback glyph in a 20×39 fixed cell is only 20 pixels high at 1×. Expanding
+  it into adjacent pixels would close narrow gaps. Before generating heights,
+  apply the [same coverage lift as flat text](actint-ttf.md) at half the ACS
+  edge contrast strength. This updates the returned glyph surface, never the
+  font asset or SDL_ttf's glyph cache.
 - The shared two-pass chamfer transform has an opt-in fractional-coverage seed.
   Partial pixels start at `alpha/255`; opaque pixels start at their distance to
   the image boundary. The existing two sweeps propagate fractional edge distances

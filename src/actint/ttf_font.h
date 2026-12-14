@@ -20,6 +20,7 @@ struct FontStyle {
 	int cell_width = 10;
 	int cell_height = 18;
 	int spacing = 1;
+	int space_width = 0; // Zero uses the proportional face's advance.
 	// ACS uses fixed cells; other roles keep proportional TTF advances.
 	bool fixed_pitch = false;
 	int line_spacing = 1;

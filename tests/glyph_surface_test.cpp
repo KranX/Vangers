@@ -17,6 +17,22 @@ int main() {
 	constexpr int w = 17, h = 19;
 	const auto empty = [](int, int) { return 0; };
 	const auto solid = [](int, int) { return 255; };
+	for (double weight : {0.0, 0.25, 0.5, 1.0}) {
+		int last = 0;
+		for (int a = 0; a <= 255; ++a) {
+			const int ink = surface::strengthen_ink(a, weight);
+			check(ink >= last && ink >= a, "Optical weight inverted coverage");
+			check((ink == 0) == (a == 0) && (ink == 255) == (a == 255), "Ink support changed");
+			if (!weight)
+				check(ink == a, "Large text must retain the original mask");
+			last = ink;
+		}
+	}
+	check(
+		surface::strengthen_ink(128, 1) > surface::strengthen_ink(128, 0.5) &&
+			surface::strengthen_ink(128, 0.5) > 128 && surface::strengthen_ink(16, 1) < 21,
+		"Strengthen split strokes without amplifying faint fringes"
+	);
 	for (double scale : {1.0, 1.25, 1.5, 2.0, 3.0}) {
 		const auto zero = surface::heights(w, h, scale, scale, empty);
 		const auto full = surface::heights(w, h, scale, scale, solid);
