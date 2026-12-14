@@ -702,6 +702,8 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				ModPackage package;
 				package.info = std::move(info);
 				package.manifest = manifest;
+				package.chunk = main_lua;
+				package.module = package.info.name;
 				package.package_hash = hashes.package_hash;
 				package.manifest_hash = hashes.manifest_hash;
 				package.mod_schema_hash = hashes.mod_schema_hash;
@@ -824,15 +826,20 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			}
 		}
 		parsed.push_back(ParsedMod{std::move(info), manifest});
+		parsed.back().chunk = entry_resolved;
+		parsed.back().module = name;
 	}
 
 	packages_ = parsed;
 	for (ModPackage &package : packages_) {
 		package.status = ModPackageStatus::ManifestOk;
 	}
-	const auto mark_packages_failed = [&]() {
+	const auto mark_packages_failed = [&](const std::string &message) {
 		for (ModPackage &package : packages_) {
 			package.status = ModPackageStatus::Failed;
+			if (!message.empty()) {
+				package.errors.push_back(message);
+			}
 		}
 	};
 
@@ -843,15 +850,15 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	for (const ParsedMod &mod : parsed) {
 		for (const std::string &dependency : mod.info.dependencies) {
 			if (by_name.find(dependency) == by_name.end()) {
+				const std::string message =
+					mod.info.schema == 2
+						? "mod " + mod.info.name + ": manifest_dependency_missing: " +
+							  dependency
+						: "mod " + mod.info.name + ": unknown dependency " + dependency;
 				if (error != nullptr) {
-					if (mod.info.schema == 2) {
-						*error = "mod " + mod.info.name +
-								 ": manifest_dependency_missing: " + dependency;
-					} else {
-						*error = "mod " + mod.info.name + ": unknown dependency " + dependency;
-					}
+					*error = message;
 				}
-				mark_packages_failed();
+				mark_packages_failed(message);
 				return false;
 			}
 		}
@@ -869,12 +876,13 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 							dependency.op,
 							dependency.version
 						)) {
+						const std::string message =
+							"mod " + mod.info.name + ": manifest_version_conflict: " +
+							dependency.name + " " + dependency.op + " " + dependency.version;
 						if (error != nullptr) {
-							*error = "mod " + mod.info.name +
-									 ": manifest_version_conflict: " + dependency.name +
-									 " " + dependency.op + " " + dependency.version;
+							*error = message;
 						}
-						mark_packages_failed();
+						mark_packages_failed(message);
 						return false;
 					}
 				}
@@ -885,10 +893,11 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	if (require_trusted_mods_) {
 		for (const ParsedMod &mod : parsed) {
 			if (mod.info.enabled && !mod.info.trusted) {
+				const std::string message = "mod is not trusted: " + mod.info.name;
 				if (error != nullptr) {
-					*error = "mod is not trusted: " + mod.info.name;
+					*error = message;
 				}
-				mark_packages_failed();
+				mark_packages_failed(message);
 				return false;
 			}
 		}
@@ -915,7 +924,10 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			return;
 		}
 		if (current == 1) {
-			std::string message = "mod dependency cycle: ";
+			std::string message =
+				info->second->schema == 2
+					? "mod " + name + ": manifest_dependency_cycle: "
+					: "mod dependency cycle: ";
 			const auto start = std::find(stack.begin(), stack.end(), name);
 			for (auto it = start; it != stack.end(); ++it) {
 				message += *it;
@@ -970,7 +982,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 		if (error != nullptr) {
 			*error = first_error;
 		}
-		mark_packages_failed();
+		mark_packages_failed(first_error);
 		return false;
 	}
 	for (ModPackage &package : packages_) {

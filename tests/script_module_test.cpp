@@ -382,6 +382,8 @@ int main() {
 		if (alpha_package != schema2_host.Packages().end()) {
 			Check(alpha_package->mod_schema.has_value(), "schema2 alpha compiled schema");
 			Check(alpha_package->behavior.has_value(), "schema2 alpha behavior");
+			Check(!alpha_package->chunk.empty(), "schema2 alpha chunk");
+			Check(alpha_package->module == "alpha", "schema2 alpha module");
 			if (alpha_package->mod_schema.has_value()) {
 				Check(
 					alpha_package->mod_schema->object_types.size() == 1,
@@ -490,6 +492,11 @@ int main() {
 			"schema2 missing dependency message",
 			error
 		);
+		Check(!missing_host.Packages().empty(), "missing dependency keeps packages");
+		for (const ModPackage &package : missing_host.Packages()) {
+			Check(package.status == ModPackageStatus::Failed, "missing dependency package failed");
+			Check(!package.errors.empty(), "missing dependency package error");
+		}
 		missing_engine.Shutdown();
 	}
 
@@ -503,7 +510,7 @@ int main() {
 			"schema2 dependency cycle fails"
 		);
 		Check(
-			error.find("dependency cycle") != std::string::npos,
+			error.find("manifest_dependency_cycle") != std::string::npos,
 			"schema2 dependency cycle message",
 			error
 		);

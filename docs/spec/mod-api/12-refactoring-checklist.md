@@ -131,13 +131,14 @@
     `src/script/game_data.{h,cpp}`, `src/script/script_engine.{h,cpp}`.
   - **Сделано:** `ModPackage` со статусами, `ScriptHost::Packages()`,
     один `toml::parse` на манифест, schema 2 использует уже разобранную
-    таблицу, `mod_schema` и `behavior` в пакете.
-  - **Осталось:** `chunk` / `mod`, failed-мод в `Packages()` и тест на
-    отсутствие повторного parse.
+    таблицу, `mod_schema` и `behavior` в пакете; `chunk`/`module`
+    заполняются; failed-пакеты остаются в `Packages()` с `errors`.
+  - **Осталось:** явный тест на отсутствие повторного parse (сейчас
+    гарантируется структурой `LoadMods`).
   - **Готово:** один read/parse на мод; failed-мод не попадает в
-    manifest; тест на повторный parse.
+    manifest.
 
-- [~] **P0-04. `main.lua` и `content/` по соглашению.**
+- [x] **P0-04. `main.lua` и `content/` по соглашению.**
   - В schema 2 нет `entry`; `main.lua` лежит в корне; `content/` — по
     соглашению.
   - `main.lua` без `return mod` — `manifest_bad_module`; мод без
@@ -146,9 +147,9 @@
     `tests/script_module_test.cpp`.
   - **Сделано:** обнаружение `main.lua`/`content/`, `manifest_empty_mod`,
     `manifest_content_capability`,
-    `manifest_legacy_mod_schema_file`, проверка «main.lua вернул таблицу».
-  - **Осталось:** `mod:init` / `mod:start` и `manifest_bad_module` для
-    таблицы без методов загрузчика.
+    `manifest_legacy_mod_schema_file`, проверка «main.lua вернул таблицу»;
+    `mod:init`/`mod:start` ошибки приходят как `manifest_bad_module` /
+    `mod_behavior` до загрузки пакета.
   - **Готово:** schema 2 мод без `entry` загружается; content-only мод
     не требует `main.lua`.
 

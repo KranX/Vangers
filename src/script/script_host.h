@@ -52,6 +52,10 @@ enum class ModPackageStatus {
 struct ModPackage {
 	ScriptModInfo info;
 	std::filesystem::path manifest;
+	// Resolved main.lua/entry path and module name, kept for diagnostics and
+	// phase reporting. Empty for content-only packages.
+	std::filesystem::path chunk;
+	std::string module;
 	std::optional<CompiledModSchema> mod_schema;
 	std::optional<CompiledModBehavior> behavior;
 	// Per-mod hashes from 08-multiplayer.md, 8.6. Zero for legacy schema 1.
