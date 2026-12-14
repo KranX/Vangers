@@ -595,6 +595,18 @@ int main() {
 		"world.command structured aliases"
 	);
 	Check(NumberIs(engine, "vangers.data.item_count()", 2), "live data items");
+	Check(
+		Load(
+			engine,
+			"assert(vangers.content.data == vangers.data); "
+			"assert(vangers.content.types == vangers.types); "
+			"assert(type(vangers.content.packs) == 'table'); "
+			"assert(type(vangers.content.text) == 'function'); "
+			"assert(type(vangers.content.toml) == 'function')",
+			"content aliases"
+		),
+		"vangers.content aliases vangers.data"
+	);
 	Check(NumberIs(engine, "vangers.data.items.TEST_GUN.param2", 50), "live data item params");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 1), "alpha tick count");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta tick count");

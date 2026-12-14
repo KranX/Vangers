@@ -495,11 +495,16 @@
     принимает handle, live — id) и общий `world_api`.
   - **Готово:** parity-тест live/headless.
 
-- [ ] **P1-02. `vangers.content`.**
+- [~] **P1-02. `vangers.content`.**
   - `data`, `types`, `packs`, `text`, `toml`; `vangers.data.*` —
     алиасы.
   - **Файлы:** `src/script/game_data.cpp`,
     `src/script/script_engine.cpp`.
+  - **Сделано:** `vangers.content.data/types/packs/text/toml`;
+    `content.data` и `types` — те же таблицы, `packs` — список
+    загруженных content-паков; `vangers.data` остаётся.
+  - **Осталось:** реальные `content.text`/`content.toml` (сейчас
+    безопасные заглушки).
   - **Готово:** content-only мод; gating по `content`.
 
 - [~] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
@@ -552,11 +557,15 @@
   - **Файлы:** `scripts/mods/**`, `tests/script_fixtures/**`.
   - **Готово:** игра запускается; `types.toml` / `modes.toml` не нужны.
 
-- [ ] **P1-08. `requires` enforcement.**
+- [x] **P1-08. `requires` enforcement.**
   - `ctx` не содержит неразрешённых пространств;
     `manifest_content_capability`; `vangers` недоступен моду.
   - **Файлы:** `src/script/mod_context.cpp`,
     `src/script/script_host.cpp`.
+  - **Сделано:** validation `ctx` возвращает `requires_missing`-ошибку
+    для необъявленного host-поля; live `ctx.net` скрыт, если `net.*`
+    нет в `requires`; `manifest_content_capability` проверяется;
+    schema 2 module environment скрывает глобальный `vangers`.
   - **Готово:** negative-тесты по каждой capability.
 
 - [ ] **P1-09. Content TOML без legacy-секций.**

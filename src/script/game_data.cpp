@@ -708,6 +708,19 @@ int LuaTypesSealed(lua_State *L) {
 	return 1;
 }
 
+int LuaContentText(lua_State *L) {
+	(void)L;
+	lua_pushnil(L);
+	return 1;
+}
+
+int LuaContentToml(lua_State *L) {
+	(void)L;
+	lua_pushnil(L);
+	lua_pushliteral(L, "not_available");
+	return 2;
+}
+
 int LuaTypesCategories(lua_State *L) {
 	lua_newtable(L);
 	static const TypeCategory categories[] = {
@@ -5384,6 +5397,25 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 		lua_pushnil(L);
 		lua_setfield(L, vangers_index, "types");
 	}
+
+	lua_newtable(L);
+	lua_getfield(L, vangers_index, "data");
+	lua_setfield(L, -2, "data");
+	lua_getfield(L, vangers_index, "types");
+	lua_setfield(L, -2, "types");
+	lua_newtable(L);
+	for (const std::string &pack : loaded_content_packs_) {
+		lua_pushlstring(L, pack.data(), pack.size());
+		lua_rawseti(L, -2, static_cast<lua_Integer>(lua_rawlen(L, -2) + 1));
+	}
+	WrapReadOnly(L, lua_gettop(L));
+	lua_setfield(L, -2, "packs");
+	lua_pushcfunction(L, LuaContentText);
+	lua_setfield(L, -2, "text");
+	lua_pushcfunction(L, LuaContentToml);
+	lua_setfield(L, -2, "toml");
+	WrapReadOnly(L, lua_gettop(L));
+	lua_setfield(L, vangers_index, "content");
 
 	lua_pop(L, 1); // vangers
 	return true;
