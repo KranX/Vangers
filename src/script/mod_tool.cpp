@@ -25,7 +25,6 @@ constexpr const char *kUsage =
 	"usage:\n"
 	"  vangers mod validate <path> [--no-behavior] [--format text|json]\n"
 	"  vangers mod schema <path> [--format toml|json]\n"
-	"  vangers mod contract <path> [--format toml|json]\n"
 	"  vangers mod hash <path>\n"
 	"  vangers mod list [--json]\n";
 
@@ -456,8 +455,7 @@ int RunModTool(
 		}
 		return ListCommand(root, json, out, err);
 	}
-	if (command != "validate" && command != "schema" && command != "contract" &&
-		command != "hash") {
+	if (command != "validate" && command != "schema" && command != "hash") {
 		return Usage(err, "unknown command: " + command);
 	}
 	if (index >= args.size() || args[index].empty() || args[index][0] == '-') {
@@ -465,7 +463,7 @@ int RunModTool(
 	}
 	const std::filesystem::path root = args[index++];
 	bool no_behavior = false;
-	std::string format = command == "schema" || command == "contract" ? "toml" : "text";
+	std::string format = command == "schema" ? "toml" : "text";
 	for (; index < args.size(); ++index) {
 		const std::string &argument = args[index];
 		if (argument == "--no-behavior" && command == "validate") {

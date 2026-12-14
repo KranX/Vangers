@@ -147,7 +147,7 @@ int main() {
 
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.schema = 1;
+		schema.schema = 3;
 		ExpectInvalid(schema, "mod_schema_bad_schema", "bad schema version");
 	}
 	{

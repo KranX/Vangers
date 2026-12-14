@@ -1063,10 +1063,18 @@ repo может отличаться.
   - **Готово:** negative-тесты `script_engine`, `script_mod_behavior`,
     `script_module`.
 
-- [ ] **P3-05. Удалить старые тесты и fixtures.**
+- [x] **P3-05. Удалить старые тесты и fixtures.**
   - `tests/script_fixtures/**` schema 1; тесты `vangers.mode`; старые
     имена.
-  - **Готово:** `ctest` зелёный; мёртвых fixtures нет.
+  - **Сделано:** удалены оставшиеся schema 1 fixtures
+    (`type_packs`, `game_modes`, `mods_schema2_legacy`); проверка
+    `manifest_legacy_mod_schema_file` перенесена в
+    `script_module_test` с временным модом; убраны schema 1/`net.entities`
+    упоминания из `script_mod_manifest_test` и `script_mod_schema_test`;
+    удалён deprecated CLI-алиас `vangers mod contract` и тест проверяет
+    его отказ; negative-тесты отсутствия старых Lua-алиасов сохранены.
+  - **Готово:** `ctest -R "script_|network_"` — 87/87 passed (после
+    повторного прогона `script_perf_gate`); мёртвых fixtures нет.
 
 - [ ] **P3-06. Release gate.**
   - Не раньше двух релизов после P1; changelog; migration guide;

@@ -121,8 +121,12 @@ int main() {
 
 	{
 		const ToolResult result = Run({"mod", "contract", good.string()});
-		Check(result.exit_code == 0, "contract alias exit", result.err);
-		Check(result.out.find("[[object_types]]") != std::string::npos, "contract alias dump");
+		Check(result.exit_code == 2, "removed contract alias exit", result.err);
+		Check(
+			result.err.find("unknown command: contract") != std::string::npos,
+			"removed contract alias error",
+			result.err
+		);
 	}
 
 	{

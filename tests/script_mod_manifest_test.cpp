@@ -75,7 +75,7 @@ int main() {
 	Check(ModVersionSatisfies("1.2.3", "", "9.9.9"), "any version");
 	Check(!ModVersionSatisfies("1.2.3", "~", "1.2.3"), "unknown operator");
 	Check(IsKnownModCapability("net.objects"), "known capability");
-	Check(!IsKnownModCapability("net.entities"), "unknown capability");
+	Check(!IsKnownModCapability("net.gadgets"), "unknown capability");
 	Check(IsCoreModCapability("events"), "core capability");
 	Check(!IsCoreModCapability("net.objects"), "host capability is not core");
 
@@ -181,12 +181,12 @@ int main() {
 		"future api"
 	);
 	ExpectError(
-		"schema = 1\n"
+		"schema = 3\n"
 		"name = \"turret\"\n"
 		"version = \"1.0.0\"\n"
-		"api = 1\n",
+		"api = 2\n",
 		"manifest_bad_schema",
-		"legacy schema in schema 2 parser"
+		"future schema in schema 2 parser"
 	);
 	ExpectError(
 		"schema = 2\n"
@@ -202,7 +202,7 @@ int main() {
 		"name = \"turret\"\n"
 		"version = \"1.0.0\"\n"
 		"api = 2\n"
-		"requires = [\"net.entities\"]\n",
+		"requires = [\"net.gadgets\"]\n",
 		"manifest_unknown_capability",
 		"unknown capability"
 	);

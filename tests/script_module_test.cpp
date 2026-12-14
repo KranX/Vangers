@@ -3,6 +3,8 @@
 #include "script/script_host.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -567,12 +569,35 @@ int main() {
 	}
 
 	{
+		std::error_code ec;
+		const std::filesystem::path legacy_root =
+			std::filesystem::temp_directory_path() / "vangers_module_legacy_test";
+		std::filesystem::remove_all(legacy_root, ec);
+		const std::filesystem::path legacy_mod = legacy_root / "mods" / "legacy";
+		std::filesystem::create_directories(legacy_mod / "content", ec);
+		{
+			std::ofstream manifest(legacy_mod / "mod.toml");
+			manifest << "schema = 2\n"
+						"name = \"legacy\"\n"
+						"version = \"1.0.0\"\n"
+						"api = 2\n"
+						"requires = [\"content\"]\n"
+						"dependencies = []\n";
+		}
+		{
+			std::ofstream types(legacy_mod / "content" / "types.toml");
+			types << "";
+		}
+		{
+			std::ofstream main(legacy_mod / "main.lua");
+			main << "return {}\n";
+		}
 		ScriptEngine legacy_engine;
 		Check(legacy_engine.Initialize(&error), "initialize legacy file engine", error);
-		ScriptHost legacy_host(legacy_engine, TEST_MODULE_DIR);
+		ScriptHost legacy_host(legacy_engine, legacy_root.string());
 		error.clear();
 		Check(
-			!legacy_host.LoadMods("mods_schema2_legacy", &error),
+			!legacy_host.LoadMods("mods", &error),
 			"schema2 legacy TOML fails"
 		);
 		Check(
@@ -581,6 +606,7 @@ int main() {
 			error
 		);
 		legacy_engine.Shutdown();
+		std::filesystem::remove_all(legacy_root, ec);
 	}
 
 	{
