@@ -75,13 +75,8 @@ Empty legacy `DG` / native UTF-8 `DU` question entries and empty UTF-8 source
 round trips are covered too; negative payload lengths remain invalid. All fixtures
 and output are written in the build tree, not the source data.
 
-Historical verification of the preceding UTF-8 stage (PR #697): 43/43 release tests; 10/10 codec/Diagen tests
-with ASan, UBSan halt-on-error and normal leak checking. A strict whole-suite
-sanitizer run reports a pre-existing invalid-vptr issue in
-`aciScreenEventLine::aciScreenEventLine` (`aci_scr.cpp:319`), affecting four ACS
-tests. That unchanged ACS allocation path is not part of this migration.
-At that stage, recompiling the legacy sources reproduced all 29 entry payloads
-after decoding. Current explicit-ID sources must reproduce the new archives
+Recompiling the legacy sources reproduced all 29 entry payloads after decoding.
+Current explicit-ID sources must reproduce the new archives
 byte for byte, and their full parsed models are compared with the immutable
 old corpus in `tests/fixtures/diagen-legacy.zip`.
 

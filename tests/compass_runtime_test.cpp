@@ -20,7 +20,6 @@
 extern actIntDispatcher *aScrDisp;
 extern int iCurMultiGame;
 void aciShowFrags();
-void aciInitStrings();
 extern aciFont **aScrFonts;
 extern aciFont **aScrFonts32;
 void aciAddTeleportMenuItem(int, int);
@@ -73,7 +72,6 @@ void check_reused_player_slot() {
 }
 
 void check_scoreboard(actIntDispatcher &dispatcher) {
-	aciInitStrings();
 	auto &prompt = *dispatcher.curPrompt;
 	auto *map = dispatcher.wMap = new aciWorldMap;
 	auto *world = new aciWorldInfo;
@@ -93,9 +91,9 @@ void check_scoreboard(actIntDispatcher &dispatcher) {
 	for (int mode : {VAN_WAR, MECHOSOMA, PASSEMBLOSS}) {
 		iCurMultiGame = mode;
 		aciShowFrags();
-		const int row = mode == VAN_WAR ? 4 : 0;
-		check(prompt.NumStr == row + 1, "Wrong scoreboard row count");
-		const std::string line(reinterpret_cast<const char *>(prompt.StrBuf[row]));
+		const std::size_t row = mode == VAN_WAR ? 4 : 0;
+		check(prompt.lines().size() == row + 1, "Wrong scoreboard row count");
+		const auto &line = prompt.lines()[row].text;
 		const auto prefix =
 			peer->name + " (" + vangers::localization::text("world.Fostral") + ") : ";
 		check(line.find(prefix) == 0, "Scoreboard corrupted the UTF-8 player or world name");
@@ -104,20 +102,20 @@ void check_scoreboard(actIntDispatcher &dispatcher) {
 				line.find(" 12, ") != std::string::npos && line.substr(line.size() - 2) == " 3",
 				"Scoreboard did not format kill/death counters as numbers"
 			);
-		check(prompt.TimeBuf[row] == 300, "Scoreboard duration changed");
+		check(prompt.lines()[row].duration == 300, "Scoreboard duration changed");
 		aciShowFrags();
-		check(!prompt.NumStr, "Scoreboard did not close");
+		check(prompt.lines().empty(), "Scoreboard did not close");
 	}
 	peer->body.world = peer->body.color = 255;
 	aciShowFrags();
 	check(
-		std::string(reinterpret_cast<const char *>(prompt.StrBuf[0])).find(peer->name + " : ") == 0,
+		prompt.lines()[0].text.find(peer->name + " : ") == 0,
 		"Unknown world hid the player or picked an unrelated label"
 	);
 	aciShowFrags();
 	peer->status = FINISHED_STATUS;
 	aciShowFrags();
-	check(!prompt.StrBuf, "Scoreboard allocated an empty prompt for a finished player");
+	check(prompt.lines().empty(), "Scoreboard allocated an empty prompt for a finished player");
 	iCurMultiGame = previous;
 	NetworkON = 0;
 	players_list.delete_all();
@@ -135,31 +133,30 @@ void check_game_notifications(aciPromptData &prompt) {
 	peer.name = "日本語の参加者";
 	peer.body.clear();
 	const auto line_with_name = [&](int n) {
-		return std::string_view(reinterpret_cast<const char *>(prompt.StrBuf[n])).find(peer.name) !=
-			   std::string_view::npos;
+		return prompt.lines()[n].text.find(peer.name) != std::string_view::npos;
 	};
 	my_server_data.GameType = MECHOSOMA;
 	my_server_data.Mechosoma.ProductQuantity1 = 1;
 	my_server_data.Mechosoma.ProductQuantity2 = 1;
 	peer.body.MechosomaStat.ItemCount1 = 1;
 	NetCheckRemovePlayer(&peer);
-	check(prompt.NumStr == 2 && line_with_name(0), "Mechosoma counted only one delivery");
+	check(prompt.lines().size() == 2 && line_with_name(0), "Mechosoma counted only one delivery");
 	peer.body.MechosomaStat.ItemCount2 = 1;
 	NetCheckRemovePlayer(&peer);
-	check(prompt.NumStr == 3 && line_with_name(1), "Mechosoma finish notice missing");
+	check(prompt.lines().size() == 3 && line_with_name(1), "Mechosoma finish notice missing");
 
 	my_server_data.GameType = PASSEMBLOSS;
 	my_server_data.Passembloss.CheckpointsNumber = 1;
 	peer.body.PassemblossStat.CheckpointLighting = 1;
 	NetCheckRemovePlayer(&peer);
-	check(prompt.NumStr == 3 && line_with_name(1), "Passembloss finish notice missing");
+	check(prompt.lines().size() == 3 && line_with_name(1), "Passembloss finish notice missing");
 	peer.body.PassemblossStat.CheckpointLighting = 0;
 	NetCheckRemovePlayer(&peer);
-	check(prompt.NumStr == 2 && line_with_name(0), "Passembloss departure notice missing");
+	check(prompt.lines().size() == 2 && line_with_name(0), "Passembloss departure notice missing");
 
 	my_server_data.GameType = VAN_WAR;
 	NetCheckRemovePlayer(&peer);
-	check(prompt.NumStr == 2 && line_with_name(0), "Van War departure notice missing");
+	check(prompt.lines().size() == 2 && line_with_name(0), "Van War departure notice missing");
 	prompt.CurTimer = 50;
 	uvsKronActive = 0;
 	NetCheckRemovePlayer(&peer);
@@ -168,6 +165,32 @@ void check_game_notifications(aciPromptData &prompt) {
 	my_server_data = before;
 	ActD.Active = prev_active;
 	uvsKronActive = prev_kron;
+}
+
+void check_legacy_prompts(aciPromptData &prompt) {
+	aiMessageType message{};
+	message.Num = 3;
+	message.Type = ACI_PROMPT_CENTER;
+	for (int i = 0; i < message.Num; ++i) {
+		message.Data[i][0] = 'A' + i;
+		message.Time[i] = 10 + i;
+		message.Color[i] = 20 + i;
+	}
+	message.Send(0, 5);
+	check(
+		prompt.lines().size() == 2 && prompt.lines()[0].text == "A" &&
+			prompt.lines()[1].text == "C" && prompt.lines()[1].duration == 12 &&
+			prompt.lines()[1].color == 22 && prompt.align_type == ACI_PROMPT_CENTER,
+		"AI prompt mask changed row order, duration, colour or alignment"
+	);
+	prompt.CurTimer = 10;
+	message.Send(0, 2);
+	check(
+		prompt.lines().size() == 1 && prompt.lines()[0].text == "B" && !prompt.CurTimer,
+		"Shorter AI message kept stale rows or the old timer"
+	);
+	message.Send(0, 0);
+	check(prompt.lines().empty(), "Empty AI prompt retained a previous message");
 }
 
 void run() {
@@ -179,6 +202,7 @@ void run() {
 	aScrDisp = &dispatcher;
 	check_scoreboard(dispatcher);
 	check_game_notifications(*dispatcher.curPrompt);
+	check_legacy_prompts(*dispatcher.curPrompt);
 	CompasObj.Init();
 	CompasObj.TargetData = nullptr;
 	auto *menu = new fncMenu;

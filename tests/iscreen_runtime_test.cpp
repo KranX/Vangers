@@ -31,7 +31,6 @@ extern HFont **HFntTable;
 extern iScreenFont **iScrFontTable;
 extern uint iclip_mask_y;
 extern iStringElement **iControlsStr;
-void iInitStrings();
 void iDeleteControl(int, int);
 void iYSetup();
 void iRenderPrepare();
@@ -164,16 +163,14 @@ void parse(const char *in, const char *out, bool unicode, bool flow = false, boo
 	check(page && page->objName == expected, "Text title lost Unicode");
 	check(page->flow_width == (flow ? 240 : 0), "text_flow policy lost in source/SCB");
 	page->load();
-	check(page->numLines == 3, "Page must preserve empty and unterminated lines");
-	char line[iS_STR_BYTES];
-	page->read_str(line, iS_STR_LEN - 1);
-	check(line == expected, "Page line did not decode exactly once");
-	page->read_str(line, iS_STR_LEN - 1);
-	check(!*line, "Blank line was lost");
-	page->read_str(line, iS_STR_LEN - 1);
-	check(line == expected, "Last line was lost");
+	const vangers::text::Lines expected_lines{expected, "", expected};
+	check(
+		page->lines == expected_lines, "Page dropped a blank or unterminated line or decoded twice"
+	);
 	page->free();
-	page->load(); // Reload must not leak old arrays.
+	check(page->lines.empty() && page->source_text.empty(), "Freed page retained text");
+	page->load();
+	check(page->lines == expected_lines, "Reload appended to the previous page");
 	init_hfonts();
 	std::array<iScreenOption *, iMAX_OPTION_ID> options{};
 	iScrOpt = options.data();
@@ -251,12 +248,12 @@ void flow(bool ttf) {
 						   "More words to ensure multiple pages.\n\nLast paragraph.\fEND";
 		text.layout_for(&object);
 		check(
-			text.numLines > 3 && text.source_text.find("\f") != std::string::npos,
+			text.lines.size() > 3 && text.source_text.find("\f") != std::string::npos,
 			"Layout discarded source/page breaks"
 		);
-		const auto *stable = text.mem_heap;
+		const auto *stable = text.lines.data();
 		text.layout_for(&object);
-		check(text.mem_heap == stable, "Unchanged history was laid out again");
+		check(text.lines.data() == stable, "Unchanged history was laid out again");
 		text.reset();
 		std::vector<std::string> shown;
 		while (!text.eof()) {
@@ -267,7 +264,7 @@ void flow(bool ttf) {
 				const char *value =
 					small_font ? ((iS_StringElement *)el)->string : ((iStringElement *)el)->string;
 				check(
-					std::string(value) == text.data[i],
+					std::string(value) == text.lines[i],
 					"Flow page was clipped by old scalar input limit"
 				);
 				check(el->SizeX <= object.SizeX, "History row exceeds its box");
@@ -275,8 +272,7 @@ void flow(bool ttf) {
 			}
 		}
 		check(
-			shown.size() == size_t(text.numLines) && shown.back() == "END",
-			"History lost its last page"
+			shown.size() == text.lines.size() && shown.back() == "END", "History lost its last page"
 		);
 		while (object.ElementList->last) {
 			auto *el = (iScreenElement *)object.ElementList->last;
@@ -338,7 +334,7 @@ void flow(bool ttf) {
 		std::vector<std::string> lines;
 		for (int i = 0; i < count; ++i)
 			lines.push_back(std::to_string(i));
-		text.store_lines(lines);
+		text.lines = lines;
 		text.layout_ready = true;
 		text.layout_rows = 2;
 		text.curLine = count;
@@ -378,7 +374,7 @@ void flow(bool ttf) {
 		std::vector<std::string> lines;
 		for (int i = 0; i < count; ++i)
 			lines.push_back(std::to_string(i));
-		text.store_lines(lines);
+		text.lines = lines;
 		text.reset();
 		following.curLine = 1;
 		iScrDisp->curText = &following;
@@ -432,7 +428,6 @@ void input() {
 	init_renderer_fixture();
 	// Catalog labels are already UTF-8, including the control-removal fallback.
 	setLang(RUSSIAN);
-	iInitStrings();
 	check(std::string(iGetKeyNameText(0)) == "НЕТ", "Empty control lost the selected locale");
 	{
 		iScreenObject object;

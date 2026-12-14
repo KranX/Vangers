@@ -17,21 +17,23 @@ void check(bool condition, const char *message) {
 
 int main() {
 	using namespace vangers::iscreen;
+	using namespace vangers::settings;
 	const std::string sample = "Есть Ёж";
 	check(
-		resource_text(vangers::settings::utf8_to_cp866(sample), false) == sample,
+		decode_text(utf8_to_cp866(sample), TextEncoding::Cp866) == sample,
 		"Legacy input must decode once"
 	);
 	check(
-		resource_text("Ё日😀", true) == "Ё日😀", "UTF-8 resource must not round-trip through CP866"
+		decode_text("Ё日😀", TextEncoding::Utf8) == "Ё日😀",
+		"UTF-8 resource must not round-trip through CP866"
 	);
 	check(
-		text_lines("a\r\n\r\nб\nв", true) == std::vector<std::string>({"a", "", "б", "в"}),
+		text_lines("a\r\n\r\nб\nв") == std::vector<std::string>({"a", "", "б", "в"}),
 		"Preserve blank lines and final unterminated line"
 	);
-	check(text_lines("", true).empty(), "Empty text must have no invalid first line");
+	check(text_lines("").empty(), "Empty text must have no invalid first line");
 	check(
-		text_lines("a\n", true) == std::vector<std::string>({"a"}),
+		text_lines("a\n") == std::vector<std::string>({"a"}),
 		"A terminator must not add a page line"
 	);
 	char buffer[4 * 4 + 2]{};
@@ -53,12 +55,17 @@ int main() {
 	check(!append_input(input, "\xff", 49, false), "Invalid input must not corrupt storage");
 	input.clear();
 	check(
+		append_input(input, std::string_view("A\0B", 3), 2, false) && input == "AB",
+		"An embedded control must not stall text input"
+	);
+	input.clear();
+	check(
 		append_input(input, "12я3\n45", 4, true) && input == "1234",
 		"Numeric fields must process all digits and enforce their limit"
 	);
 	bool rejected = false;
 	try {
-		resource_text("\xff", true);
+		decode_text("\xff", TextEncoding::Utf8);
 	} catch (const std::invalid_argument &) {
 		rejected = true;
 	}

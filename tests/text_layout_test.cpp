@@ -11,6 +11,17 @@ void check(bool value, const char *message) {
 		throw std::runtime_error(message);
 }
 int main() {
+	std::string scalars;
+	for (char32_t cp : {U'\0', U'A', U'Ё', U'語', U'😀'}) {
+		append_utf8(scalars, cp);
+		check(last_scalar(scalars) == cp, "Scalar append/read mismatch");
+	}
+	check(scalars == std::string("\0AЁ語😀", 11), "UTF-8 encoded bytes changed");
+	for (char32_t cp : {U'😀', U'語', U'Ё', U'A', U'\0'}) {
+		check(last_scalar(scalars) == cp, "Last scalar boundary changed");
+		pop_back(scalars);
+	}
+	check(scalars.empty() && last_scalar(scalars) == 0, "Empty UTF-8 suffix");
 	check(compose_pairs("e\u0301 か\u3099 A\u0308") == "é が Ä", "Canonical font pairs");
 	check(compose_pairs("\u1100\u1161") == "가", "Non-mark canonical pair was dropped");
 	check(compose_pairs("РУССКИЙ English") == "РУССКИЙ English", "Unchanged stock text");

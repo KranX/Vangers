@@ -57,11 +57,9 @@ void init_command(int code);
 void build_links(bool initialize_objects);
 void init_objects(void);
 
-void load_text(char *fname);
-void load_s_text(char *fname);
+using vangers::settings::TextEncoding;
+template<typename Element> static void load_text_elements(const char *fname, TextEncoding encoding);
 
-int aStrLen32(void *p, int f, int space);
-int aStrHeight32(void *p, int f);
 void init_hfonts(void);
 void free_hfonts(void);
 
@@ -378,10 +376,6 @@ iScreen *iScr;
 iListElement **ObjTable;
 int ObjIDSize = 0;
 
-iTextData *text_obj;
-static bool utf8_text = false;
-static int text_flow_width = 0;
-
 iList *curID_List;
 
 int DefFont = 0;
@@ -423,30 +417,28 @@ iStackElement *iStack::get(void) {
 	return heap[curSize];
 }
 
-static std::filesystem::path text_resource_path(std::string_view filename, bool &native) {
+static std::filesystem::path text_resource_path(std::string_view filename, TextEncoding &encoding) {
 	constexpr std::string_view prefix = "@resource:";
 	if (filename.substr(0, prefix.size()) != prefix)
 		return std::filesystem::path(filename);
 	const std::string key(filename.substr(prefix.size()));
 	const auto &catalog = vangers::localization::catalog();
 	const auto &path = catalog.resource(key);
-	native = catalog.resource_is_utf8(key);
+	encoding = catalog.resource_is_utf8(key) ? TextEncoding::Utf8 : TextEncoding::Cp866;
 	return path;
 }
 
 void ParseScript(const char *fname, const char *bname, bool initialize_objects) {
 	int id, t_id = 0, st = 0;
-	utf8_text = false;
-	text_flow_width = 0;
+	auto encoding = TextEncoding::Cp866;
+	int text_flow_width = 0;
 	const auto text_error = [&](const char *prefix, const std::exception &error) {
 		const auto context = std::string(fname) + ": option " + OptIDs[id] + ": " + error.what();
 		handle_error(prefix, context.c_str());
 	};
 	const auto decode_text = [&](const char *value) {
 		try {
-			return vangers::localization::resolve(
-				vangers::iscreen::resource_text(value, utf8_text)
-			);
+			return vangers::localization::resolve(vangers::settings::decode_text(value, encoding));
 		} catch (const std::exception &error) {
 			text_error("Invalid iscreen display text", error);
 			return std::string{};
@@ -506,7 +498,7 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 					handle_error("Invalid text_flow width");
 				break;
 			case SD_UTF8_TEXT:
-				utf8_text = true;
+				encoding = TextEncoding::Utf8;
 				break;
 			case EL_SET_SCALE_NULL:
 				if (iCurObjType == I_ELEMENT) {
@@ -539,16 +531,16 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
 			case SD_NEW_TEXT: {
-				text_obj = new iTextData;
+				auto *text_obj = new iTextData;
 				text_obj->ID = script->read_idata();
 				read_text(text_obj->objName);
-				text_obj->utf8_resource = utf8_text;
+				text_obj->encoding = encoding;
 				text_obj->flow_width = text_flow_width;
 				char *data = nullptr;
 				script->read_pdata(&data, 1);
 				const std::unique_ptr<char[]> filename(data);
 				try {
-					text_obj->fname = text_resource_path(filename.get(), text_obj->utf8_resource);
+					text_obj->fname = text_resource_path(filename.get(), text_obj->encoding);
 				} catch (const std::exception &error) {
 					text_error("Invalid iscreen text resource", error);
 				}
@@ -897,21 +889,14 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
 			case EL_INIT_TEXT:
-				if (iCurObjType == I_OBJECT) {
-					script->prepare_pdata();
-					try {
-						load_text(script->get_conv_ptr());
-					} catch (const std::exception &error) {
-						text_error("Invalid iscreen text resource", error);
-					}
-				} else
-					handle_error("Misplaced option", OptIDs[id]);
-				break;
 			case EL_INIT_S_TEXT:
 				if (iCurObjType == I_OBJECT) {
 					script->prepare_pdata();
 					try {
-						load_s_text(script->get_conv_ptr());
+						if (id == EL_INIT_TEXT)
+							load_text_elements<iStringElement>(script->get_conv_ptr(), encoding);
+						else
+							load_text_elements<iS_StringElement>(script->get_conv_ptr(), encoding);
 					} catch (const std::exception &error) {
 						text_error("Invalid iscreen text resource", error);
 					}
@@ -1520,17 +1505,11 @@ void init_objects(void) {
 	}
 }
 
-template<typename Element> static void load_text_elements(char *fname, bool small_font) {
-	if (iCurObjType != I_OBJECT)
-		return;
-	bool native = utf8_text;
-	XStream fh(text_resource_path(fname, native), XS_IN);
-	std::string bytes(fh.size(), '\0');
-	if (!bytes.empty())
-		fh.read(bytes.data(), bytes.size());
-	fh.close();
+template<typename Element>
+static void load_text_elements(const char *fname, TextEncoding encoding) {
+	const auto path = text_resource_path(fname, encoding);
 	int y = 0;
-	for (const auto &line : vangers::iscreen::text_lines(bytes, native)) {
+	for (const auto &line : vangers::iscreen::text_lines(iTextData::read(path, encoding))) {
 		if (line.empty())
 			continue;
 		auto *p = new Element;
@@ -1540,16 +1519,11 @@ template<typename Element> static void load_text_elements(char *fname, bool smal
 		p->null_level = DefLevel;
 		p->space = DefSpace;
 		p->lY = y;
-		y += (small_font ? iScrFontTable[p->font]->SizeY : HFntTable[p->font]->SizeY) + p->space;
+		const int height =
+			p->type == I_S_STRING_ELEM ? iScrFontTable[p->font]->SizeY : HFntTable[p->font]->SizeY;
+		y += height + p->space;
 		iScrObj->add_element(p);
 	}
-}
-
-void load_text(char *fname) {
-	load_text_elements<iStringElement>(fname, false);
-}
-void load_s_text(char *fname) {
-	load_text_elements<iS_StringElement>(fname, true);
 }
 
 int GetOptionID(char *p) {

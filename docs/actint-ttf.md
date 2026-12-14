@@ -24,16 +24,12 @@ to copy a new font into an existing private game-data installation.
 
 ## Font and text contract
 
-Actint uses `data/resource/actint/fonts/VangersText-Regular.ttf` from the approved
-v0.10 font experiment. That directory records its source/provenance. The shared
-backend also supplies Menu/Display to [iscreen](iscreen-ttf.md); their relief
-output is intentionally different from this native-resolution flat-text path.
+Actint uses the embedded Vangers Text face. [Iscreen](iscreen-ttf.md) also uses
+Menu and Display for procedural relief. The same [font fallback](font-language-coverage.md)
+applies to all three: select by glyph coverage, then try Noto Sans JP Medium,
+then a presentation-only `?`. Neither fallback changes the stored UTF-8.
 
-- Canonical UTF-8 reaches SDL3_ttf without a CP866 encode/decode round-trip.
-- The current face covers ASCII Latin, Russian including Ёё, digits,
-  punctuation, NBSP and the game currency sign (`$`, also U+E000).
-- Missing characters use `?` for presentation only; stored text is not changed.
-  This is **not** complete German coverage, a new translation, shaping or IME.
+- Canonical UTF-8 reaches SDL3_ttf without a CP866 round trip.
 - Layout and drawing share font-unit advances. The face's included one-pixel
   tracking is removed before applying each caller's spacing. Historical cell
   sizes, line spacing and fixed per-letter vertical placement remain explicit.
@@ -68,13 +64,13 @@ At presentation the two XGR layers are composited at the actual SDL output size,
 using the current palette and existing scene aspect/letterbox rectangle. The
 cursor/prompt background is restored after presentation, including its text
 snapshot. Resizing and buffer destruction discard stale companion state.
-This follows the existing rendering path rather than adding another UI tree.
+XGR reuses the uploaded texture while the layer, output geometry, palette
+and occlusion mask stay unchanged. Invalidation currently uploads the whole
+affected text layer, even if only a single mask cell changed.
 
-[Iscreen's UTF-8/TTF stage](iscreen-ttf.md) now uses this backend for its flat
-text and static tooltips. Its relief uses Menu/Display outlines with the original
-height-map renderer. [ACS pause/save UI](acs-ttf.md) also uses the shared TTF
-backend; chat and service screens remain bitmap/legacy. Original `aPutStr`, `aOutStr`, `aOutText32`, etc. retain CP866
-contracts; only explicitly migrated `*Utf8` calls and prompts select this backend.
+[Iscreen](iscreen-ttf.md) uses native output for flat text and tooltips, but
+draws relief on the logical height map. [ACS](acs-ttf.md) and [chat](chat-player-utf8.md)
+also share the backend. Original bitmap entry points retain their CP866 contracts.
 
 ## Validation
 
@@ -96,46 +92,16 @@ script and runtime regressions remain in the suite.
 The `actint_menu_{bitmap,ttf}` and `actint_counter_{bitmap,ttf}` integration
 tests use real production widgets and generated BML fixtures (no private assets).
 They check question-menu centering, selection changes, scrolling and clearing,
-plus range/standard counter origins at 1×/2× output. Both TTF cases failed on
-the original PR revision and pass after the compositor/bearing fixes. The same
-tests also exercise menu and bitmap-font destruction under ASan.
-
-The 3 November follow-up also checks the composed question against independently
-rendered children: a short topic must not erase the end of its prefix (the `ь`
-in `А что иль кто есть`). Only the menu set clears that shared canvas; a child's
-allocation may overlap its neighbour because it accommodates longer topics.
+plus range/standard counter origins at 1×/2× output. The composed question
+must keep the end of its prefix (the `ь` in `А что иль кто есть`): only the menu
+set clears the shared canvas. A child's allocation may overlap its neighbour
+to accommodate longer topics.
 The glyph test checks complete soft-sign coverage, light hinting at 1×, unhinted
 outlines at 2×, and a return to 1× without changing layout metrics.
 
-Local Linux validation on 1 November 2026 used SDL3 3.4.18 / SDL3_ttf 3.2.2:
-
-- Full binary-script build, including the standalone iscreen compiler; **15/15
-  CTests passed** initially; **19/19 passed after the self-review fixes**. The
-  source-script (`BINARY_SCRIPT=OFF`) executables also build.
-- **19/19 CTests passed with ASan + UBSan**, including leak detection, after
-  fixing the old menu base-pointer deletion and bitmap-font array deletion
-  exposed by the new integration fixtures.
-- Rechecked populated RU/EN escave question selectors in isolated game runs at
-  800×600 and 1600×1200 after advancing the opening speech and clicking the
-  question button. The text reaches the final screen in both languages.
-- Isolated RU/EN game-data copies and SDL dummy/software captures exercised
-  dialogue, shop descriptions/prices, hover prompts, world/inventory overlays
-  and the existing pause/save/load UI. The embedded font was also used from a
-  data directory with no TTF file. Original game data and saves were not edited.
-  The inventory covering part of the ACS pause panel reproduces on the same
-  route in the pre-TTF integration binary; this PR does not change that old UI issue.
-- Bitmap mode exactly matched the pre-TTF binary for the initial EN menu,
-  history, escave and first dialogue-skip captures (full 800×600 pixel buffers).
-- Window-output captures at 800×600, 1200×900 and 1600×1200, plus a 1600×900
-  letterboxed window, checked native contours and alignment against scene art.
-- The strict whole-game sanitizer run encounters an existing unaligned scalar
-  read in `aciCHTree::load` (`chtree.cpp`, unchanged here) while loading assets.
-  A recovery-mode run reached the RU escave/resize captures without an ASan
-  memory-access report, but logged other legacy UBSan findings and had runtime
-  leak-at-exit checking disabled. Passing isolated tests is not a claim that the entire legacy game is UBSan-clean.
-
-These are software-renderer/synthetic-input checks, not physical-input,
-GPU/HiDPI, multiplayer, every late-game screen, or full gameplay acceptance.
-Automated screenshot names are not proof that a purchase/save command succeeded;
-manual acceptance remains important. Platform CI and a real-window playthrough
-are additional checks, not implied by the local results.
+For visual checks, use separate game-data copies. Compare RU/EN dialogue,
+question selectors, shop prices, hover prompts and inventory at 800×600 and
+1600×1200, plus a letterboxed window. Distinguish software-renderer checks
+from physical input and GPU/HiDPI tests. The full game also loads legacy
+assets outside these fixtures: a previous strict UBSan game run reported an
+unaligned read in `aciCHTree::load` (`chtree.cpp`).

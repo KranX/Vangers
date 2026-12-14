@@ -30,7 +30,6 @@ extern int aciSpeechEndLocked, aciSpeechBegLocked, aciSpeechStarted, dgMood;
 void aLoadFonts();
 void aLoadFonts32();
 void aFreeFonts();
-void iInitStrings();
 void iChatInit();
 void iChatFinit();
 void iInitChatScreen();
@@ -153,12 +152,13 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 	const std::string second = name + " has just finished the game!";
 	aciSendGameNotification("notification.player_finished", name);
 	check(
-		prompt->NumStr == 3 && prompt->CurTimer == 0 && !prompt->notification_key.empty(),
+		prompt->lines().size() == 3 && prompt->CurTimer == 0 && !prompt->notification_key.empty(),
 		"Not a HUD prompt"
 	);
 	for (int i = 0; i < 3; ++i)
 		check(
-			prompt->TimeBuf[i] == 200 && prompt->ColBuf[i] == 143, "Prompt timing/colour changed"
+			prompt->lines()[i].duration == 200 && prompt->lines()[i].color == 143,
+			"Prompt timing/colour changed"
 		);
 
 	const auto render = [&](int viewport, int viewport_height) -> std::vector<uint32_t> {
@@ -179,6 +179,7 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 	// has room for every row. Check that no ink escapes the viewport.
 	for (const int viewport : {width, 220}) {
 		const auto pixels = render(viewport, height);
+		check(render(viewport, height) == pixels, "Repeated HUD draw changed the message");
 		const int left = (width - viewport) / 2;
 		check(has_ink(pixels), "Empty rendered HUD notice");
 		int last_y = 0;
@@ -196,8 +197,7 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 			"HUD message did not preserve short lines or wrap the long ones"
 		);
 		check(
-			std::string_view(reinterpret_cast<const char *>(prompt->StrBuf[1])) == second,
-			"Prompt discarded or changed the Unicode model text"
+			prompt->lines()[1].text == second, "Prompt discarded or changed the Unicode model text"
 		);
 	}
 
@@ -211,6 +211,19 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 		),
 		"English fallback escaped the prompt height"
 	);
+	prompt->notification_fallback.clear();
+	check(!has_ink(render(width, 72)), "Stale fallback after a translation change");
+	const auto full = render(width, height);
+	check(has_ink(full), "Viewport resize did not recover the original notice");
+	prompt->add_utf8_str("X", 0, 143);
+	check(render(width, height) != full, "Changed HUD line retained the old layout");
+	prompt->CurTimer = 0;
+	prompt->quant();
+	check(render(width, height) == full, "Restored HUD line kept stale positions");
+	GAME_TIME_COEFF = 0.001; // The message expires before its first reveal tick.
+	check(!has_ink(render(width, height)), "Changed reveal budget reused an oversized layout");
+	GAME_TIME_COEFF = 1;
+	check(render(width, height) == full, "Restored reveal budget left the HUD empty");
 	aciSendGameNotification("notification.player_left", std::string(401, 'a'));
 	check(!has_ink(render(width, height)), "Notice exceeded the legacy reveal budget");
 
@@ -222,15 +235,11 @@ void game_notification_test(const RenderFixture &fixture, int width, int height)
 
 	aiPromptDominanceMessage(5);
 	check(
-		prompt->NumStr == 1 &&
-			std::string_view(reinterpret_cast<const char *>(prompt->StrBuf[0])) == "Dominance  +5",
+		prompt->lines().size() == 1 && prompt->lines()[0].text == "Dominance  +5",
 		"Dominance notice changed the stock English wording or sign"
 	);
 	aiPromptLuckMessage(0);
-	check(
-		std::string_view(reinterpret_cast<const char *>(prompt->StrBuf[0])) == "Luck -0",
-		"Luck notice changed the stock zero sign"
-	);
+	check(prompt->lines()[0].text == "Luck -0", "Luck notice changed the stock zero sign");
 	xgr::text::clear(XGR_Obj.get_default_render_buffer());
 	GAME_TIME_COEFF = previous_time_coeff;
 	aScrDisp = previous;
@@ -535,6 +544,16 @@ void chat_button_bounds_test(RenderFixture &fixture) {
 		XGR_Obj.set_resolution(width, height);
 		auto *buffer = XGR_Obj.get_default_render_buffer();
 		XGR_Obj.set_default_render_buffer();
+		const int step = aScrFonts32[0]->SizeY + 3;
+		check(aTextHeight32Utf8("", 0, 3) == step, "Empty label lost its cell");
+		check(
+			aTextHeight32Utf8("Ё\r\n日😀\r\n", 0, 3) == 3 * step,
+			"CRLF or final blank line changed height"
+		);
+		check(
+			aTextHeight32Utf8("e\u0301\r語\u2028語", 0, 3) == step,
+			"A non-LF character changed height"
+		);
 		game_notification_test(fixture, width, height);
 		std::fill_n(buffer, width * height, 0);
 		iChatButton button(1);
@@ -587,7 +606,6 @@ void chat_button_bounds_test(RenderFixture &fixture) {
 	GlobalStationID = 1;
 	auto *old = players_list.find(2);
 	old->register_chat_name("Éloïse");
-	iInitStrings();
 	iChatInit();
 	const auto visible_recipient = []() -> iChatButton * {
 		for (auto *node = iChatButtons->fPtr; node; node = node->next) {

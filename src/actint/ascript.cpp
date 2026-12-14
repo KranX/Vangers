@@ -599,10 +599,10 @@ aciBitmapMenu *aciBM;
 
 void aParseScript(const char *fname, const char *bname) {
 	int i, id = -1, t_id = 0, sz = 0, num;
-	auto text_encoding = vangers::actint::TextEncoding::Cp866;
+	auto text_encoding = vangers::settings::TextEncoding::Cp866;
 	const auto decode_text = [&](std::string_view text, bool localize = true) {
 		try {
-			const auto decoded = vangers::actint::decode_text(text, text_encoding);
+			const auto decoded = vangers::settings::decode_text(text, text_encoding);
 			return localize ? vangers::localization::resolve(decoded) : decoded;
 		} catch (const std::exception &error) {
 			const std::string context =
@@ -655,7 +655,7 @@ void aParseScript(const char *fname, const char *bname) {
 
 			switch (id) {
 			case SET_UTF8_TEXT:
-				text_encoding = vangers::actint::TextEncoding::Utf8;
+				text_encoding = vangers::settings::TextEncoding::Utf8;
 				break;
 			case INIT_MECHOS_PRM:
 				t_id = script->read_idata();

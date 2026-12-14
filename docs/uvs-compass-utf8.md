@@ -28,9 +28,8 @@ is hovered. UI labels never enter route/quest lookup.
 Keys retain the original semantic deduplication groups: static and artifact
 caption-role IDs, task role plus numeric task index, and a checkpoint role. Thus
 this does not add a new target for every physical artefact or change target order.
-Network phantom captions are decoded once from their existing CP866 input;
-the legacy name-based grouping is preserved. Migrating player identity/name
-storage and the protocol is a separate stage, not hidden in this change.
+Network phantom targets retain name-based grouping. Their captions already
+contain UTF-8; [the connection](chat-player-utf8.md) handles legacy CP866.
 
 ## UTF-8 display boundaries
 
@@ -39,8 +38,8 @@ storage and the protocol is a separate stage, not hidden in this change.
   and one whole `uvs.task_complete` message. English/Russian phrases,
   punctuation, spacing (including double spaces), case and line breaks are copied
   verbatim in the default rendered messages; no new translation is supplied.
-  Remaining legacy notification macros keep their existing encoding and are
-  outside this name-focused stage.
+  See [the roadmap](text-localization-roadmap.md) for catalog notifications
+  and the separate legacy AI message resources.
 - Static world target creation uses one language-independent switch after
   verifying that both original switches had the same world cases, targets,
   conditions and order. Sensor names and passage tags such as `ArmorUpdate1` and
@@ -79,7 +78,7 @@ cloning, UVS numeric/name lookup, unchanged compass destination resolution, item
 escave and teleport captions, and the explicit legacy/mod fallback. Its tiny font
 fixture tests model/selection behavior, not native font appearance. A separate
 synthetic Japanese catalog deliberately gives multiple destinations and OFF the
-same caption; no placeholder Japanese locale is shipped.
+same caption. It is independent of the [Japanese pilot](japanese-localization-pilot.md).
 
 The clone regression also exposed a pre-existing leak of a fresh destination's
 key object. `fncMenuItem::clone` now releases its destination-owned resources before
@@ -99,27 +98,5 @@ as an engine/UI preset, not evidence of physical driving, arrival, teleport use,
 network interoperability or IME input. Original private assets/saves must not be
 changed. No rendering parameters are modified for captures.
 
-### Verification on 2026-11-15
-
-- RelWithDebInfo, binary scripts: **73/73 tests, three consecutive runs**.
-- ASan + UBSan + leak detection + pattern-initialized automatic variables:
-  **69/69 tests, three consecutive runs**. Only the four previously documented
-  legacy ACS invalid-vptr tests are excluded
-  (`acs_script_roundtrip`, `acs_runtime`, `acs_render_bitmap`,
-  `acs_render_ttf`); settings and all three new compass tests are included.
-- An independent provenance audit against `9110c9b` verified all 35 caption
-  defaults in each language, both original notification fragments' literal text
-  and order in the whole template, unchanged remaining legacy macros, and
-  identical static-world target cases, tags, conditions and ordering.
-- Personally inspected actual RU/EN compass frames against that base in bitmap
-  and TTF modes, plus Japanese TTF captions with duplicate labels. Captions,
-  centering and fixed panel geometry match; the world background is time/RNG
-  dependent, so whole-frame byte identity is not asserted. These are the
-  engine/UI preset captures described above, not physical gameplay/IME tests.
-
-## Still separate
-
-Player names, chat storage/input, network compatibility, remaining fixed UVS/
-multiplayer notification text, complete third-locale translation and physical IME
-acceptance remain work for subsequent functional stages. This PR does not claim
-that every UVS string or the entire game has been localized.
+World backgrounds vary with time and random state. Compare captions, centering
+and panel geometry rather than requiring byte-identical gameplay frames.

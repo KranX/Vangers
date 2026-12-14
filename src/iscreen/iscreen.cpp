@@ -4411,55 +4411,21 @@ void iS_StringElement::init_size(void) {
 	SizeY = aStrHeight32(font);
 }
 
-iTextData::iTextData(void) {
-	ID = 0;
-	flags = 0;
-
-	numLines = curLine = 0;
-
-	data = NULL;
-	mem_heap = NULL;
-	objName = NULL;
-}
-
-iTextData::~iTextData(void) {
-	if (mem_heap)
-		delete[] mem_heap;
-	if (data)
-		delete[] data;
-	if (objName)
-		delete[] objName;
+std::string
+iTextData::read(const std::filesystem::path &path, vangers::settings::TextEncoding encoding) {
+	XStream fh(path, XS_IN);
+	std::string bytes(fh.size(), '\0');
+	if (!bytes.empty())
+		fh.read(bytes.data(), bytes.size());
+	return vangers::settings::decode_text(bytes, encoding);
 }
 
 void iTextData::load(void) {
 	free();
-	XStream fh(fname, XS_IN);
-	std::string bytes(fh.size(), '\0');
-	if (!bytes.empty())
-		fh.read(bytes.data(), bytes.size());
-	fh.close();
-	source_text = vangers::iscreen::resource_text(bytes, utf8_resource);
-	store_lines(vangers::iscreen::text_lines(source_text, true));
-	layout_ready = false;
+	source_text = read(fname, encoding);
+	lines = vangers::iscreen::text_lines(source_text);
 	reset();
 	flags |= iTEXT_DATA_LOADED;
-}
-
-void iTextData::store_lines(const std::vector<std::string> &lines) {
-	delete[] mem_heap;
-	delete[] data;
-	numLines = int(lines.size());
-	heap_size = 0;
-	for (const auto &line : lines)
-		heap_size += int(line.size()) + 1;
-	mem_heap = new char[heap_size];
-	data = new char *[numLines];
-	char *cursor = mem_heap;
-	for (int i = 0; i < numLines; ++i) {
-		data[i] = cursor;
-		std::memcpy(cursor, lines[i].c_str(), lines[i].size() + 1);
-		cursor += lines[i].size() + 1;
-	}
 }
 
 void iTextData::layout_for(iScreenObject *object) {
@@ -4503,14 +4469,13 @@ void iTextData::layout_for(iScreenObject *object) {
 		),
 		layout_rows
 	);
-	std::vector<std::string> lines;
+	lines.clear();
 	for (size_t i = 0; i < pages.size(); ++i) {
 		lines.insert(lines.end(), pages[i].begin(), pages[i].end());
 		if (i + 1 < pages.size())
 			while (lines.size() % layout_rows)
 				lines.emplace_back();
 	}
-	store_lines(lines);
 	layout_ready = true;
 	reset();
 }
@@ -4523,78 +4488,38 @@ int iTextData::page_size(iScreenObject *object) {
 void iTextData::free(void) {
 	layout_ready = false;
 	source_text.clear();
-	numLines = curLine = 0;
-
-	if (mem_heap) {
-		delete[] mem_heap;
-	}
-	if (data) {
-		delete[] data;
-	}
-
-	data = NULL;
-	mem_heap = NULL;
-
+	lines.clear();
+	curLine = 0;
 	flags &= ~iTEXT_DATA_LOADED;
 }
 
 void iTextData::copy(iScreenObject *p) {
 	layout_for(p);
-	int i;
-	iScreenElement *el;
-
-	char *ptr;
-
-	el = (iScreenElement *)p->ElementList->first;
-	for (i = 0; i < p->ElementList->Size; i++) {
-		ptr = NULL;
-		switch (el->type) {
-		case I_STRING_ELEM:
-			ptr = ((iStringElement *)el)->string;
-			break;
-		case I_S_STRING_ELEM:
-			ptr = ((iS_StringElement *)el)->string;
-			break;
+	auto *el = static_cast<iScreenElement *>(p->ElementList->first);
+	const std::string blank = " ";
+	for (int i = 0; i < p->ElementList->Size; ++i, el = static_cast<iScreenElement *>(el->next)) {
+		if (el->type != I_STRING_ELEM && el->type != I_S_STRING_ELEM)
+			continue;
+		const auto &value =
+			i < layout_rows && !eof() && curLine < int(lines.size()) ? lines[curLine++] : blank;
+		if (el->type == I_STRING_ELEM) {
+			auto *row = static_cast<iStringElement *>(el);
+			row->init_text_line(value);
+			row->init_size();
+		} else {
+			auto *row = static_cast<iS_StringElement *>(el);
+			row->init_text_line(value);
+			row->init_size();
 		}
-		if (ptr) {
-			const std::string value = (i >= layout_rows || flags & iTEXT_EOF || curLine >= numLines)
-										  ? " "
-										  : data[curLine++];
-			if (el->type == I_STRING_ELEM)
-				((iStringElement *)el)->init_text_line(value);
-			else
-				((iS_StringElement *)el)->init_text_line(value);
-			if (curLine >= numLines)
-				flags |= iTEXT_EOF;
-
-			switch (el->type) {
-			case I_STRING_ELEM:
-				((iStringElement *)el)->init_size();
-				break;
-			case I_S_STRING_ELEM:
-				((iS_StringElement *)el)->init_size();
-				break;
-			}
-			el->init_align();
-		}
-		el = (iScreenElement *)el->next;
+		if (curLine >= int(lines.size()))
+			flags |= iTEXT_EOF;
+		el->init_align();
 	}
-}
-
-void iTextData::read_str(char *p, std::size_t maximum) {
-	if (flags & iTEXT_EOF || curLine >= numLines) {
-		p[0] = 0;
-		return;
-	}
-	vangers::iscreen::copy_text(p, data[curLine], maximum);
-	curLine++;
-	if (curLine >= numLines)
-		flags |= iTEXT_EOF;
 }
 
 void iTextData::reset(void) {
 	curLine = 0;
-	if (numLines)
+	if (!lines.empty())
 		flags &= ~iTEXT_EOF;
 	else
 		flags |= iTEXT_EOF;
@@ -4645,16 +4570,6 @@ void iScreenDispatcher::prev_text(void) {
 		curText = previous;
 		curText->reset();
 	}
-}
-
-iTextData *iScreenDispatcher::get_text(int id) {
-	iTextData *p = (iTextData *)texts->last;
-	while (p) {
-		if (p->ID == id)
-			return p;
-		p = (iTextData *)p->prev;
-	}
-	return NULL;
 }
 
 int iScreenDispatcher::copy_text_next(iScreen *scr, int mode) {
@@ -4722,7 +4637,7 @@ int iScreenDispatcher::copy_text_prev(iScreen *scr, int mode) {
 					}
 					const int previous_capacity = curText->page_size(obj);
 					curText->curLine =
-						((std::max(1, curText->numLines) - 1) / previous_capacity + 2) *
+						((std::max(1, int(curText->lines.size())) - 1) / previous_capacity + 2) *
 						previous_capacity;
 					key_trap(prev_code);
 				}

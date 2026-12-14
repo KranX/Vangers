@@ -28,8 +28,6 @@ extern sqFont sysfont;
 void aciPutSpr32(int, int, int, int, void *, int, int);
 int acsStrLen(int, unsigned char *, int);
 extern HFont **acsFntTable;
-extern const char *aciSTR_ON, *aciSTR_OFF;
-extern const char *aciSTR_EMPTY_SLOT, *aciSTR_UNNAMED_SAVE;
 
 namespace {
 void check(bool ok, const char *message) {
@@ -428,15 +426,17 @@ void runtime() {
 	check(std::string(field->string) == "Ёж 日本 😀", "Complete SDL event/validation failed");
 	field->set_string(field->string + 2);
 	check(std::string(field->string) == "ж 日本 😀", "Aliased set_string failed");
-	aciSTR_ON = "ВКЛ";
-	aciSTR_OFF = "ВЫКЛ";
+	vangers::localization::request_locale("ru");
 	field->set_state(1);
-	check(field->get_state() == 1 && std::string(field->string) == "ВКЛ", "Toggle is not UTF-8");
+	check(field->get_state() == 1 && std::string(field->string) == "Вкл.", "Toggle is not UTF-8");
 	field->change_state();
-	check(field->get_state() == 0 && std::string(field->string) == "ВЫКЛ", "Toggle failed");
-	aciSTR_ON = aciSTR_OFF = "同じ";
+	check(field->get_state() == 0 && std::string(field->string) == "Выкл.", "Toggle failed");
+	vangers::localization::request_locale("collision");
 	field->set_state(1);
-	check(field->get_state() == 1, "A translation collision disabled the switch");
+	check(
+		field->get_state() && std::string(field->string) == "同じ",
+		"A translation collision disabled the switch"
+	);
 	field->change_state();
 	check(!field->get_state(), "A translation collision prevented toggling");
 	field->MaxStrLen = 1;
@@ -444,8 +444,8 @@ void runtime() {
 	check(!field->get_state() && std::string(field->string) == "同", "Truncated OFF changed state");
 	field->MaxStrLen = 20;
 
-	aciSTR_EMPTY_SLOT = "空き枠";
-	aciSTR_UNNAMED_SAVE = "無題";
+	constexpr auto empty = "空き枠";
+	constexpr auto unnamed = "無題";
 	std::filesystem::create_directories("savegame");
 	const auto edit = [&](int slot) {
 		acsPrepareSlotName(2, slot);
@@ -455,8 +455,7 @@ void runtime() {
 	acsPrepareSlotName(2, 9000);
 	acsPrepareSlotNameInput(2, 9000);
 	check(
-		std::string(field->string) == aciSTR_EMPTY_SLOT,
-		"Selecting a slot cleared it before the input event"
+		std::string(field->string) == empty, "Selecting a slot cleared it before the input event"
 	);
 	// Selection and ACS_INPUT_STRING are separate events. Another slot may win the race.
 	auto *other = new aciScreenInputField;
@@ -474,12 +473,12 @@ void runtime() {
 	check(std::string(field->string) == "_", "Empty slot label became user input");
 	text("編集");
 	key(SDLK_ESCAPE);
-	check(std::string(field->string) == aciSTR_EMPTY_SLOT, "Cancel lost empty slot label");
+	check(std::string(field->string) == empty, "Cancel lost empty slot label");
 	for (const char *blank : {"", "   "}) {
 		acsScrD->PrepareInput(2);
 		text(blank);
 		key(SDLK_RETURN);
-		check(std::string(field->string) == aciSTR_EMPTY_SLOT, "Blank edit lost slot label");
+		check(std::string(field->string) == empty, "Blank edit lost slot label");
 	}
 	acsScrD->PrepareInput(2);
 	text("編集");
@@ -487,7 +486,7 @@ void runtime() {
 	acsScrD->PrepareInput(2);
 	check(std::string(field->string) == "編集_", "Reopening cleared an edited slot");
 	key(SDLK_ESCAPE);
-	for (const std::string name : {aciSTR_EMPTY_SLOT, aciSTR_UNNAMED_SAVE, ""}) {
+	for (const std::string name : {empty, unnamed, ""}) {
 		XStream file("savegame/save9001.dat", XS_OUT);
 		file < vangers::saves::text_header(name, "");
 		file.write(name.data(), name.size());
@@ -496,7 +495,7 @@ void runtime() {
 		check(std::string(field->string) == name + "_", "Save title mistaken for a placeholder");
 		key(SDLK_ESCAPE);
 		check(
-			std::string(field->string) == (name.empty() ? aciSTR_UNNAMED_SAVE : name),
+			std::string(field->string) == (name.empty() ? unnamed : name),
 			"Cancel restored the wrong save title"
 		);
 	}

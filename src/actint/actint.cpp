@@ -1,7 +1,7 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
-#include <stdexcept>
+#include "localization/catalog.h"
 
 #include "../runtime.h"
 
@@ -126,40 +126,6 @@ extern int ExclusiveLog;
 extern int aciWorldIndex;
 
 extern int Pause;
-
-extern const char *aciSTR_OFF;
-extern const char *aciSTR_DAY;
-extern const char *aciSTR_UNDEFINED_PRICE;
-extern const char *aciSTR_PRICE;
-extern const char *aciSTR_EMPTY_SLOT;
-extern const char *aciSTR_UNNAMED_SAVE;
-extern const char *aciSTR_AUTOSAVE;
-extern const char *aciSTR_WINS;
-extern const char *aciSTR_LOSSES;
-extern const char *aciSTR_LUCK;
-extern const char *aciSTR_DOMINANCE;
-extern const char *aciSTR_BROKEN;
-extern const char *aciSTR_ENERGY_SHIELD;
-extern const char *aciSTR_RESTORING_SPEED;
-extern const char *aciSTR_MECHANIC_ARMOR;
-extern const char *aciSTR_VELOCITY;
-extern const char *aciSTR_SPIRAL_CAPACITY;
-extern const char *aciSTR_AIR_RESERVE;
-extern const char *aciSTR_DAMAGE;
-extern const char *aciSTR_LOAD;
-extern const char *aciSTR_SHOTS;
-extern const char *aciSTR_BURST;
-extern const char *aciSTR_WORKING_TIME;
-extern const char *aciSTR_SECONDS;
-extern const char *aciSTR_IN_PACK;
-extern const char *aciSTR_NO_CASH;
-extern const char *aciSTR_PICKUP_ITEMS_OFF;
-extern const char *aciSTR_PICKUP_WEAPONS_OFF;
-extern const char *aciSTR_PutThis;
-
-extern const char *aciSTR_RESTRICTIONS;
-extern const char *aciSTR_STATISTICS;
-extern const char *aciSTR_MINUTES;
 
 extern int aciItmTextQueueSize;
 
@@ -3501,7 +3467,7 @@ void actIntDispatcher::text_redraw() {
 		ScrTextData->redraw();
 		ScrTextData->Quant();
 	}
-	if (curPrompt->NumStr) {
+	if (!curPrompt->lines().empty()) {
 		if (flags & AS_FULLSCR || !curIbs) {
 			curPrompt->redraw(0, 0, XGR_MAXX, XGR_MAXY);
 		} else {
@@ -7428,7 +7394,9 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			bt_pr1 = XGR_MouseObj.promptData->getData(ACI_PICKUP_WPN_OFF);
 			if (!bt_pr1) {
 				bt_pr1 = new XGR_MousePromptData;
-				set_mouse_prompt(bt_pr1, aciSTR_PICKUP_WEAPONS_OFF);
+				set_mouse_prompt(
+					bt_pr1, vangers::localization::text("actint.aciSTR_PICKUP_WEAPONS_OFF")
+				);
 				bt_pr1->ID = ACI_PICKUP_WPN_OFF;
 				XGR_MouseObj.promptData->AddElement((XListElement *)bt_pr1);
 			}
@@ -7460,7 +7428,9 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			bt_pr1 = XGR_MouseObj.promptData->getData(ACI_PICKUP_ITM_OFF);
 			if (!bt_pr1) {
 				bt_pr1 = new XGR_MousePromptData;
-				set_mouse_prompt(bt_pr1, aciSTR_PICKUP_ITEMS_OFF);
+				set_mouse_prompt(
+					bt_pr1, vangers::localization::text("actint.aciSTR_PICKUP_ITEMS_OFF")
+				);
 				bt_pr1->ID = ACI_PICKUP_ITM_OFF;
 				XGR_MouseObj.promptData->AddElement((XListElement *)bt_pr1);
 			}
@@ -7647,7 +7617,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 				avi_pr2 = new XGR_MousePromptData;
 				avi_pr2->ID = ACI_AVI_PROMPT2;
 				XGR_MouseObj.promptData->AddElement((XListElement *)avi_pr2);
-				set_mouse_prompt(avi_pr2, aciSTR_PutThis);
+				set_mouse_prompt(avi_pr2, vangers::localization::text("actint.aciSTR_PutThis"));
 			}
 			obj = (iScreenObject *)curLocData->objList[ACI_AVI_OBJ_ID];
 			if (flags & AS_INV_MOVE_ITEM) {
@@ -7678,7 +7648,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 		pr0 = new XGR_MousePromptData;
 		pr0->ID = ACI_NO_CASH_PROMPT2;
 		XGR_MouseObj.promptData->AddElement((XListElement *)pr0);
-		set_mouse_prompt(pr0, aciSTR_NO_CASH);
+		set_mouse_prompt(pr0, vangers::localization::text("actint.aciSTR_NO_CASH"));
 	}
 
 	if (secondMatrix) {
@@ -7735,7 +7705,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 				pr = new XGR_MousePromptData;
 				pr->ID = ACI_NO_CASH_PROMPT;
 				XGR_MouseObj.promptData->AddElement((XListElement *)pr);
-				set_mouse_prompt(pr, aciSTR_NO_CASH);
+				set_mouse_prompt(pr, vangers::localization::text("actint.aciSTR_NO_CASH"));
 			}
 			pr->StartX = curMatrix->ScreenX + iScreenOffs;
 			pr->StartY = curMatrix->ScreenY;
@@ -9705,15 +9675,14 @@ void aciScreenText::alloc(char *ptr, int sz) {
 }
 
 void aciScreenText::alloc_utf8(std::string_view text, vangers::text::LineMode mode) {
-	std::string valid;
-	try {
-		valid = vangers::actint::decode_text(text, vangers::actint::TextEncoding::Utf8);
-	} catch (const std::invalid_argument &error) {
-		ErrH.Abort(error.what(), XERR_USER, -1, "aciScreenText::alloc_utf8");
+	if (!vangers::settings::is_valid_utf8(text)) {
+		ErrH.Abort("Invalid actint UTF-8 text", XERR_USER, -1, "aciScreenText::alloc_utf8");
 		return;
 	}
+	// The caller may be passing a view into the previous page.
+	std::string source(text);
 	free();
-	source_text = std::move(valid);
+	source_text = std::move(source);
 	flow_mode = mode;
 	// Canonical storage is immediately available even before fonts/video initialize.
 	data = vangers::actint::copy_text(source_text);

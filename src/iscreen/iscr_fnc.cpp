@@ -21,7 +21,6 @@
 #include "relief_font.h"
 #include "settings/text_encoding.h"
 #include "settings_adapter.h"
-#include "text.h"
 
 #include "controls.h"
 
@@ -130,7 +129,6 @@ void shotFlush(void);
 
 void iGetIP(void);
 
-void iInitStrings(void);
 void iInitKeepOptions(void);
 void iKeepCleanUp(void);
 int GetKeepSpace(void);
@@ -399,69 +397,6 @@ XBuffer *iResBuf;
 const char *iVideoPath = "resource/video/";
 const char *iVideoPathDefault = "resource/video/";
 
-const char *iSTR_WORLD_NONE_CHAR = "";
-const char *iSTR_WORLD_FOSTRAL_CHAR = "";
-const char *iSTR_WORLD_GLORX_CHAR = "";
-const char *iSTR_WORLD_NECROSS_CHAR = "";
-const char *iSTR_WORLD_XPLO_CHAR = "";
-const char *iSTR_WORLD_KHOX_CHAR = "";
-const char *iSTR_WORLD_BOOZEENA_CHAR = "";
-const char *iSTR_WORLD_WEEXOW_CHAR = "";
-const char *iSTR_WORLD_HMOK_CHAR = "";
-const char *iSTR_WORLD_THREALL_CHAR = "";
-const char *iSTR_WORLD_ARK_A_ZNOY_CHAR = "";
-const char *iSTR_COLOR_GREEN_CHAR = "";
-const char *iSTR_COLOR_ORANGE_CHAR = "";
-const char *iSTR_COLOR_BLUE_CHAR = "";
-const char *iSTR_COLOR_YELLOW_CHAR = "";
-const char *iSTR_COLOR_RED_CHAR = "";
-const char *iSTR_COLOR_WHITE_CHAR = "";
-const char *iSTR_COLOR_GRAY_CHAR = "";
-const char *iSTR_COLOR_BLACK_CHAR = "";
-const char *iSTR_COLOR_CAMOUFLAGE_CHAR = "";
-const char *iSTR_COLOR_PATROL_CHAR = "";
-const char *iSTR_MUTE_ALL = "";
-const char *iSTR_CLEAR_LOG = "";
-const char *iSTR_BACKGROUND = "";
-const char *iSTR_LEAVE_CHAT = "";
-const char *iSTR_All = "";
-const char *iSTR_Yellow = "";
-const char *iSTR_Orange = "";
-const char *iSTR_Blue = "";
-const char *iSTR_Green = "";
-const char *iSTR_Red = "";
-const char *iSTR_White = "";
-const char *iSTR_Gray = "";
-const char *iSTR_Black = "";
-const char *iSTR_Camouflage = "";
-const char *iSTR_Patrol = "";
-const char *iSTR_CleanUp = "";
-const char *iSTR_SpaceInUse = "";
-const char *iSTR_MBytes = "";
-const char *iSTR_MP_Kills = "";
-const char *iSTR_MP_Deaths = "";
-const char *iSTR_MP_DeathTimeMin = "";
-const char *iSTR_MP_DeathTimeMax = "";
-const char *iSTR_MP_Kills_rate = "";
-const char *iSTR_MP_Deaths_rate = "";
-const char *iSTR_MP_Ware01_Delivery = "";
-const char *iSTR_MP_Ware02_Delivery = "";
-const char *iSTR_MP_Min_delivery_time = "";
-const char *iSTR_MP_Max_delivery_time = "";
-const char *iSTR_MP_StolenWares = "";
-const char *iSTR_MP_Wares_lost = "";
-const char *iSTR_MP_Total_time = "";
-const char *iSTR_MP_Min_checkpoint_time = "";
-const char *iSTR_MP_Max_checkpoint_time = "";
-const char *iSTR_MP_1st_part_delivery = "";
-const char *iSTR_MP_2nd_part_delivery = "";
-const char *iSTR_MP_Mechos_frame = "";
-const char *iSTR_MP_Mechos_assembled_in = "";
-const char *iSTR_NONE = "";
-const char *iSTR_EMPTY_SLOT = "";
-const char *iSTR_Checkpoints_Number = "";
-const char *iSTR_DefaultPassword = "";
-
 #ifdef iMOVE_MOUSE_OBJECTS
 iScreenObject *iMovedObj = NULL;
 #endif
@@ -512,10 +447,6 @@ void iInit(void) {
 		iResBuf = new XBuffer(2048);
 		aLoadFonts32();
 
-		iInitStrings();
-	}
-
-	if (!iFirstInit) {
 #ifdef _BINARY_SCRIPT_
 		ParseScript(vangers::localization::resource("iscreen.binary"));
 #else
@@ -636,9 +567,11 @@ void iQuantFirst(void) {
 
 #ifndef _ACI_SKIP_MAINMENU_
 		iSetOptionText(iPLAYER_NAME2, vangers::localization::text("service.player_default"));
-		iSetOptionValueCHR(iPLAYER_PASSWORD, iSTR_DefaultPassword);
+		iSetOptionValueCHR(
+			iPLAYER_PASSWORD, vangers::localization::legacy_text("iscreen.iSTR_DefaultPassword")
+		);
 		iSetOptionValueCHR(iHOST_NAME, "v5.vangers.net");
-		iSetOptionText(iSERVER_NAME, iSTR_NONE);
+		iSetOptionText(iSERVER_NAME, vangers::localization::text("iscreen.iSTR_NONE"));
 		iSetOptionValueCHR(iPROXY_SERVER, "192.1.1.1");
 		iSetOptionValueCHR(iPROXY_PORT, "1080");
 		iSetOptionValueCHR(iSERVER_PORT, "2197");
@@ -1256,47 +1189,6 @@ iScreenEventCommand *iCreateEventCommand(iScreenEventCommand *tpl) {
 	if (tpl)
 		tpl->copy(p);
 	return p;
-}
-
-template<typename Element>
-static void init_legacy_text(
-	iScreenObject *obj,
-	char *text,
-	int text_len,
-	int font,
-	int space,
-	int null_level,
-	bool small_font
-) {
-	int y = 0;
-	for (const auto &line : vangers::iscreen::text_lines(std::string_view(text, text_len), false)) {
-		if (line.empty())
-			continue;
-		auto *p = new Element;
-		p->init_string(line.c_str());
-		p->flags |= EL_TEXT_STRING;
-		p->font = font;
-		p->null_level = null_level;
-		p->space = space;
-		p->lY = y;
-		y += (small_font ? iScrFontTable[font]->SizeY : HFntTable[font]->SizeY) + space;
-		obj->add_element(p);
-	}
-}
-
-void iInitText(iScreenObject *obj, char *text, int text_len, int font, int space, int null_level) {
-	init_legacy_text<iStringElement>(obj, text, text_len, font, space, null_level, false);
-}
-
-void iInitS_Text(
-	iScreenObject *obj,
-	char *text,
-	int text_len,
-	int font,
-	int space,
-	int null_level
-) {
-	init_legacy_text<iS_StringElement>(obj, text, text_len, font, space, null_level, true);
 }
 
 void i_change_res(void) {
@@ -2672,7 +2564,7 @@ void iPrepareSaveNames(void) {
 				}
 				obj->flags &= ~OBJ_LOCKED;
 			} else {
-				el->init_string(iSTR_EMPTY_SLOT);
+				el->init_string(vangers::localization::text("iscreen.iSTR_EMPTY_SLOT"));
 				obj->flags |= OBJ_LOCKED;
 				if (el1) {
 					el1->string[0] = 0;
@@ -2915,7 +2807,7 @@ void iDeleteControlKey(int id, int num) {
 	index = id * iKEY_OBJECT_SIZE + num;
 
 	if (iControlsStr && iControlsStr[index]) {
-		iControlsStr[index]->init_string(iSTR_NONE);
+		iControlsStr[index]->init_string(vangers::localization::text("iscreen.iSTR_NONE"));
 		obj = (iScreenObject *)iControlsStr[index]->owner;
 		obj->flags |= OBJ_REINIT;
 		obj->flags |= OBJ_MUST_REDRAW;
@@ -2931,10 +2823,11 @@ void iInitKeepOptions(void) {
 	iScreenObject *p;
 	if (iGetOptionValue(iKEEP_MODE)) {
 		sz = GetKeepSpace();
-		const auto label =
-			std::string(iSTR_SpaceInUse) + " " + std::to_string(sz) + " " + iSTR_MBytes;
+		const auto label = std::string(vangers::localization::text("iscreen.iSTR_SpaceInUse")) +
+						   " " + std::to_string(sz) + " " +
+						   vangers::localization::text("iscreen.iSTR_MBytes");
 		iSetOptionText(iKEEP_IN_USE, label.c_str());
-		iSetOptionText(iKEEP_CLEAN_UP, iSTR_CleanUp);
+		iSetOptionText(iKEEP_CLEAN_UP, vangers::localization::text("iscreen.iSTR_CleanUp"));
 		p = (iScreenObject *)iGetObject("Graphics screen", "CleanUpObj");
 		if (p)
 			p->flags &= ~OBJ_LOCKED;
@@ -2962,74 +2855,6 @@ void iCreateServer(void) {
 	} else {
 		iEvLineID = 1;
 	}
-}
-
-void iInitStrings(void) {
-	iSTR_WORLD_NONE_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_NONE_CHAR");
-	iSTR_WORLD_FOSTRAL_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_FOSTRAL_CHAR");
-	iSTR_WORLD_GLORX_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_GLORX_CHAR");
-	iSTR_WORLD_NECROSS_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_NECROSS_CHAR");
-	iSTR_WORLD_XPLO_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_XPLO_CHAR");
-	iSTR_WORLD_KHOX_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_KHOX_CHAR");
-	iSTR_WORLD_BOOZEENA_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_BOOZEENA_CHAR");
-	iSTR_WORLD_WEEXOW_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_WEEXOW_CHAR");
-	iSTR_WORLD_HMOK_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_HMOK_CHAR");
-	iSTR_WORLD_THREALL_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_THREALL_CHAR");
-	iSTR_WORLD_ARK_A_ZNOY_CHAR = vangers::localization::text("iscreen.iSTR_WORLD_ARK_A_ZNOY_CHAR");
-	iSTR_COLOR_GREEN_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_GREEN_CHAR");
-	iSTR_COLOR_ORANGE_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_ORANGE_CHAR");
-	iSTR_COLOR_BLUE_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_BLUE_CHAR");
-	iSTR_COLOR_YELLOW_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_YELLOW_CHAR");
-	iSTR_COLOR_RED_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_RED_CHAR");
-	iSTR_COLOR_WHITE_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_WHITE_CHAR");
-	iSTR_COLOR_GRAY_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_GRAY_CHAR");
-	iSTR_COLOR_BLACK_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_BLACK_CHAR");
-	iSTR_COLOR_CAMOUFLAGE_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_CAMOUFLAGE_CHAR");
-	iSTR_COLOR_PATROL_CHAR = vangers::localization::text("iscreen.iSTR_COLOR_PATROL_CHAR");
-	iSTR_MUTE_ALL = vangers::localization::text("iscreen.iSTR_MUTE_ALL");
-	iSTR_CLEAR_LOG = vangers::localization::text("iscreen.iSTR_CLEAR_LOG");
-	iSTR_BACKGROUND = vangers::localization::text("iscreen.iSTR_BACKGROUND");
-	iSTR_LEAVE_CHAT = vangers::localization::text("iscreen.iSTR_LEAVE_CHAT");
-	iSTR_All = vangers::localization::text("iscreen.iSTR_All");
-	iSTR_Yellow = vangers::localization::text("iscreen.iSTR_Yellow");
-	iSTR_Orange = vangers::localization::text("iscreen.iSTR_Orange");
-	iSTR_Blue = vangers::localization::text("iscreen.iSTR_Blue");
-	iSTR_Green = vangers::localization::text("iscreen.iSTR_Green");
-	iSTR_Red = vangers::localization::text("iscreen.iSTR_Red");
-	iSTR_White = vangers::localization::text("iscreen.iSTR_White");
-	iSTR_Gray = vangers::localization::text("iscreen.iSTR_Gray");
-	iSTR_Black = vangers::localization::text("iscreen.iSTR_Black");
-	iSTR_Camouflage = vangers::localization::text("iscreen.iSTR_Camouflage");
-	iSTR_Patrol = vangers::localization::text("iscreen.iSTR_Patrol");
-	iSTR_CleanUp = vangers::localization::text("iscreen.iSTR_CleanUp");
-	iSTR_SpaceInUse = vangers::localization::text("iscreen.iSTR_SpaceInUse");
-	iSTR_MBytes = vangers::localization::text("iscreen.iSTR_MBytes");
-	iSTR_MP_Kills = vangers::localization::text("iscreen.iSTR_MP_Kills");
-	iSTR_MP_Deaths = vangers::localization::text("iscreen.iSTR_MP_Deaths");
-	iSTR_MP_DeathTimeMin = vangers::localization::text("iscreen.iSTR_MP_DeathTimeMin");
-	iSTR_MP_DeathTimeMax = vangers::localization::text("iscreen.iSTR_MP_DeathTimeMax");
-	iSTR_MP_Kills_rate = vangers::localization::text("iscreen.iSTR_MP_Kills_rate");
-	iSTR_MP_Deaths_rate = vangers::localization::text("iscreen.iSTR_MP_Deaths_rate");
-	iSTR_MP_Ware01_Delivery = vangers::localization::text("iscreen.iSTR_MP_Ware01_Delivery");
-	iSTR_MP_Ware02_Delivery = vangers::localization::text("iscreen.iSTR_MP_Ware02_Delivery");
-	iSTR_MP_Min_delivery_time = vangers::localization::text("iscreen.iSTR_MP_Min_delivery_time");
-	iSTR_MP_Max_delivery_time = vangers::localization::text("iscreen.iSTR_MP_Max_delivery_time");
-	iSTR_MP_StolenWares = vangers::localization::text("iscreen.iSTR_MP_StolenWares");
-	iSTR_MP_Wares_lost = vangers::localization::text("iscreen.iSTR_MP_Wares_lost");
-	iSTR_MP_Total_time = vangers::localization::text("iscreen.iSTR_MP_Total_time");
-	iSTR_MP_Min_checkpoint_time =
-		vangers::localization::text("iscreen.iSTR_MP_Min_checkpoint_time");
-	iSTR_MP_Max_checkpoint_time =
-		vangers::localization::text("iscreen.iSTR_MP_Max_checkpoint_time");
-	iSTR_MP_1st_part_delivery = vangers::localization::text("iscreen.iSTR_MP_1st_part_delivery");
-	iSTR_MP_2nd_part_delivery = vangers::localization::text("iscreen.iSTR_MP_2nd_part_delivery");
-	iSTR_MP_Mechos_frame = vangers::localization::text("iscreen.iSTR_MP_Mechos_frame");
-	iSTR_MP_Mechos_assembled_in =
-		vangers::localization::text("iscreen.iSTR_MP_Mechos_assembled_in");
-	iSTR_NONE = vangers::localization::text("iscreen.iSTR_NONE");
-	iSTR_EMPTY_SLOT = vangers::localization::text("iscreen.iSTR_EMPTY_SLOT");
-	iSTR_Checkpoints_Number = vangers::localization::text("iscreen.iSTR_Checkpoints_Number");
-	iSTR_DefaultPassword = vangers::localization::legacy_text("iscreen.iSTR_DefaultPassword");
 }
 
 #ifdef iMOVE_MOUSE_OBJECTS
