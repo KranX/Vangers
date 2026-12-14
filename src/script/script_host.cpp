@@ -675,6 +675,22 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 					return false;
 				}
 
+				CompiledModBehavior behavior;
+				if (has_main) {
+					std::string behavior_error;
+					if (!RunModBehaviorSandbox(
+							main_lua,
+							compiled,
+							&behavior,
+							&behavior_error
+						)) {
+						if (error != nullptr) {
+							*error = "mod " + info.name + ": " + behavior_error;
+						}
+						return false;
+					}
+				}
+
 				schema2_manifests[parsed_manifest.name] = parsed_manifest;
 				ModPackage package;
 				package.info = std::move(info);
@@ -685,6 +701,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				package.behavior_hash = hashes.behavior_hash;
 				package.view_hash = hashes.view_hash;
 				package.mod_schema = std::move(compiled);
+				package.behavior = std::move(behavior);
 				parsed.push_back(std::move(package));
 				continue;
 			}

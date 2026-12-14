@@ -278,6 +278,12 @@ int main() {
 		);
 		Check(diagnostic.code == "manifest_parse", "broken manifest code", diagnostic.code);
 		Check(!diagnostic.path.empty(), "broken manifest path");
+
+		Check(
+			!ParseModManifestFile(root / "missing.toml", &manifest, &diagnostic),
+			"missing manifest file fails"
+		);
+		Check(diagnostic.code == "manifest_missing", "missing manifest code", diagnostic.code);
 		std::filesystem::remove_all(root, ec);
 	}
 

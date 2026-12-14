@@ -131,9 +131,9 @@
     `src/script/game_data.{h,cpp}`, `src/script/script_engine.{h,cpp}`.
   - **Сделано:** `ModPackage` со статусами, `ScriptHost::Packages()`,
     один `toml::parse` на манифест, schema 2 использует уже разобранную
-    таблицу.
-  - **Осталось:** `chunk` / `mod` / `mod_schema` / `behavior`, failed-мод
-    в `Packages()` и тест на отсутствие повторного parse.
+    таблицу, `mod_schema` и `behavior` в пакете.
+  - **Осталось:** `chunk` / `mod`, failed-мод в `Packages()` и тест на
+    отсутствие повторного parse.
   - **Готово:** один read/parse на мод; failed-мод не попадает в
     manifest; тест на повторный parse.
 
@@ -262,11 +262,12 @@
     `src/script/behavior_host.{h,cpp}`,
     `src/script/scripted_object.{h,cpp}`,
     `src/script/live_session.cpp`.
-  - **Сделано:** behavior sandbox с `mod:start`, registration proxy,
+  - **Сделано:** `RunModBehaviorSandbox`, registration proxy,
     `ObjectType` handle и сеттерами/callbacks, коды
     `behavior_unknown_object_type` / `behavior_duplicate_registration` /
     `behavior_duplicate_callback` / `behavior_bad_setter`, CLI
-    `validate` запускает behavior (кроме `--no-behavior`), тесты.
+    `validate` запускает behavior (кроме `--no-behavior`),
+    `ScriptHost::LoadMods` сохраняет `CompiledModBehavior`, тесты.
   - **Осталось:** live-интеграция с `BehaviorHost` и single-player
     turret; `mod:on_stop`.
   - **Готово:** turret example работает в single-player.

@@ -1,6 +1,7 @@
 #ifndef VANGERS_SCRIPT_SCRIPT_HOST_H
 #define VANGERS_SCRIPT_SCRIPT_HOST_H
 
+#include "mod_behavior.h"
 #include "mod_schema.h"
 #include "mod_schema_compile.h"
 #include "script_engine.h"
@@ -51,6 +52,7 @@ struct ModPackage {
 	ScriptModInfo info;
 	std::filesystem::path manifest;
 	std::optional<CompiledModSchema> mod_schema;
+	std::optional<CompiledModBehavior> behavior;
 	// Per-mod hashes from 08-multiplayer.md, 8.6. Zero for legacy schema 1.
 	std::uint64_t package_hash = 0;
 	std::uint64_t manifest_hash = 0;

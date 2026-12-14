@@ -564,6 +564,16 @@ bool ParseModManifestFile(
 	if (diagnostic != nullptr) {
 		*diagnostic = ModManifestDiagnostic{};
 	}
+	std::error_code ec;
+	if (!std::filesystem::is_regular_file(path, ec)) {
+		return Fail(
+			path.generic_string(),
+			"manifest_missing",
+			"missing mod.toml",
+			0,
+			diagnostic
+		);
+	}
 	toml::value document;
 	try {
 		document = toml::parse(path.string());

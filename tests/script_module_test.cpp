@@ -381,6 +381,7 @@ int main() {
 		Check(alpha_package != schema2_host.Packages().end(), "schema2 alpha package");
 		if (alpha_package != schema2_host.Packages().end()) {
 			Check(alpha_package->mod_schema.has_value(), "schema2 alpha compiled schema");
+			Check(alpha_package->behavior.has_value(), "schema2 alpha behavior");
 			if (alpha_package->mod_schema.has_value()) {
 				Check(
 					alpha_package->mod_schema->object_types.size() == 1,
