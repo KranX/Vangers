@@ -171,7 +171,7 @@
   - **Готово:** модель выражает все примеры из `examples/`; в core нет
     Lua-типов.
 
-- [~] **P0-06. `mod_schema` userdata и `add_object_type` /
+- [x] **P0-06. `mod_schema` userdata и `add_object_type` /
   `add_multiplayer_mode`.**
   - Lua API: `mod_schema:add_object_type(name, spec)` возвращает handle
     типа объекта, `mod_schema:add_multiplayer_mode(name, spec)` — handle
@@ -184,9 +184,8 @@
   - **Сделано:** userdata, object type/mode handles,
     `add_object_type` / `add_multiplayer_mode`,
     properties/access/settings, гарантированные `path:line` в
-    диагностике, тесты.
-  - **Осталось:** прогон примеров `turret` и `control-point` через
-    sandbox.
+    диагностике, тесты; `examples/mods/turret` и
+    `examples/mods/control_point` проходят `validate`.
   - **Готово:** turret и control-point примеры строят схему; ошибки
     содержат путь и строку.
 
