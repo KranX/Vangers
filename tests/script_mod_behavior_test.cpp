@@ -44,6 +44,27 @@ vangers::script::CompiledModSchema MakeSchema() {
 	return schema;
 }
 
+vangers::script::CompiledModSchema MakeModeSchema() {
+	using namespace vangers::script;
+	CompiledModSchema schema = MakeSchema();
+	ObjectTypeSchema progress;
+	progress.name = "example:progress";
+	progress.visible_to = ObjectVisibility::Owner;
+	schema.object_types.push_back(progress);
+	MultiplayerModeSchema mode;
+	mode.name = "example:mode";
+	mode.slots.push_back(ObjectTypeSlot{"checkpoint", "example:thing"});
+	mode.slots.push_back(ObjectTypeSlot{"progress", "example:progress"});
+	SettingSchema hold;
+	hold.name = "hold_ms";
+	hold.type = EntityStateFieldType::Int;
+	hold.min_value = 0;
+	hold.max_value = 60000;
+	mode.settings.push_back(hold);
+	schema.modes.push_back(mode);
+	return schema;
+}
+
 } // namespace
 
 int main() {
@@ -88,6 +109,171 @@ int main() {
 			Check(type.label == "Turret", "registered label");
 			Check(type.has_create && type.has_tick && type.has_damage && type.has_destroy, "callbacks");
 		}
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"valid_mode.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  local mode = mod:register_multiplayer_mode('example:mode')\n"
+			"  mode:set_title('Control Point')\n"
+			"  mode:set_setting_default('hold_ms', 30000)\n"
+			"  mode:on_start(function() end)\n"
+			"  mode:on_finish(function() end)\n"
+			"  mode:on_host_start(function() end)\n"
+			"  local race = mode:use_checkpoint_race()\n"
+			"  race:set_pass_radius(48)\n"
+			"  race:set_spawn_radius(400)\n"
+			"  race:set_spawn_ring_slots(8)\n"
+			"  race:set_progress_field('expected')\n"
+			"  race:set_checkpoint_model('Teleport')\n"
+			"  race:set_checkpoint_scale(2.5)\n"
+			"  race:set_start_message('Grab the checkpoints')\n"
+			"  race:on_checkpoint(function() end)\n"
+			"  race:on_finish(function() end)\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"valid mode behavior",
+			error
+		);
+		Check(behavior.modes.size() == 1, "registered mode count");
+		if (!behavior.modes.empty()) {
+			const BehaviorMultiplayerMode &mode = behavior.modes.front();
+			Check(mode.name == "example:mode", "registered mode name");
+			Check(mode.title == "Control Point", "registered mode title");
+			Check(mode.driver == "checkpoint_race", "registered driver");
+			Check(mode.has_start && mode.has_finish && mode.has_host_start, "mode callbacks");
+			Check(mode.setting_defaults.size() == 1, "mode setting defaults");
+			if (!mode.setting_defaults.empty()) {
+				Check(mode.setting_defaults.front().is_set, "setting default set");
+				Check(mode.setting_defaults.front().int_value == 30000, "setting default value");
+			}
+		}
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"unknown_mode.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  mod:register_multiplayer_mode('example:missing')\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"unknown mode fails"
+		);
+		Check(
+			error.find("behavior_unknown_multiplayer_mode") != std::string::npos,
+			"unknown mode code",
+			error
+		);
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"unregistered_mode.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"unregistered mode fails"
+		);
+		Check(
+			error.find("behavior_unregistered_multiplayer_mode") != std::string::npos,
+			"unregistered mode code",
+			error
+		);
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"missing_default.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  mod:register_multiplayer_mode('example:mode')\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"missing setting default fails"
+		);
+		Check(
+			error.find("behavior_missing_setting_default") != std::string::npos,
+			"missing setting default code",
+			error
+		);
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"bad_default.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  local mode = mod:register_multiplayer_mode('example:mode')\n"
+			"  mode:set_setting_default('hold_ms', 70000)\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"bad setting default fails"
+		);
+		Check(
+			error.find("behavior_bad_setting_default") != std::string::npos,
+			"bad setting default code",
+			error
+		);
+	}
+
+	{
+		const auto path = WriteScript(
+			root,
+			"driver_conflict.lua",
+			"local mod = ...\n"
+			"function mod:start()\n"
+			"  local mode = mod:register_multiplayer_mode('example:mode')\n"
+			"  mode:set_setting_default('hold_ms', 30000)\n"
+			"  mode:use_checkpoint_race()\n"
+			"  mode:use_timed_race()\n"
+			"end\n"
+			"return mod\n"
+		);
+		CompiledModBehavior behavior;
+		std::string error;
+		Check(
+			!RunModBehaviorSandbox(path, MakeModeSchema(), &behavior, &error),
+			"driver conflict fails"
+		);
+		Check(
+			error.find("behavior_driver_conflict") != std::string::npos,
+			"driver conflict code",
+			error
+		);
 	}
 
 	{

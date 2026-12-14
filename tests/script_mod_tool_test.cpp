@@ -72,6 +72,7 @@ const char *kMain =
 	"  local thing = mod:register_object_type('example:thing')\n"
 	"  thing:set_model('BtrEng'):set_height(0):set_scale(2.2):set_label('Thing')\n"
 	"  thing:on_tick(function() end)\n"
+	"  mod:register_multiplayer_mode('example:mode')\n"
 	"  assert(ctx.world.status().connected == false)\n"
 	"end\n"
 	"return mod\n";

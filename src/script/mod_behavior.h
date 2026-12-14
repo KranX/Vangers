@@ -3,6 +3,7 @@
 
 #include "mod_schema.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -22,11 +23,32 @@ struct BehaviorObjectType {
 	bool has_destroy = false;
 };
 
+struct BehaviorSettingDefault {
+	std::string name;
+	std::int64_t int_value = 0;
+	std::string text_value;
+	bool is_set = false;
+};
+
+// Behavior registered by `MultiplayerMode:*` in `mod:start`.
+struct BehaviorMultiplayerMode {
+	std::string name;
+	std::string title;
+	std::vector<BehaviorSettingDefault> setting_defaults;
+	bool has_start = false;
+	bool has_tick = false;
+	bool has_finish = false;
+	bool has_host_start = false;
+	// Empty, "checkpoint_race" or "timed_race".
+	std::string driver;
+};
+
 // Validation-phase behavior produced by `mod:start`. Callbacks are recorded by
 // presence only: the sandbox state is closed after validation, and the live
 // runtime rebuilds the actual references in its own VM.
 struct CompiledModBehavior {
 	std::vector<BehaviorObjectType> object_types;
+	std::vector<BehaviorMultiplayerMode> modes;
 };
 
 // Runs `main.lua` in a separate behavior sandbox, calls `mod:start(ctx)` with a

@@ -267,14 +267,21 @@
     turret; `mod:on_stop`.
   - **Готово:** turret example работает в single-player.
 
-- [ ] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
+- [~] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
   - `set_title`, `set_setting_default`, `on_start`, `on_tick`,
     `on_finish`, `on_host_start`, `finish`,
     `use_checkpoint_race`, `use_timed_race`.
   - Драйверы, конфликты, обязательные default'ы.
-  - **Файлы:** `src/script/game_mode.{h,cpp}`,
-    `src/script/live_session.{h,cpp}`, новый
-    `src/script/multiplayer_mode_handle.{h,cpp}`.
+  - **Файлы:** `src/script/mod_behavior.{h,cpp}`,
+    `src/script/game_mode.{h,cpp}`, `src/script/live_session.{h,cpp}`.
+  - **Сделано:** `register_multiplayer_mode`, mode handle, title,
+    setting defaults с проверкой типа/диапазона, callbacks, finish,
+    driver choice и conflict, helper-сеттеры, проверки
+    unregistered mode / missing default, тесты.
+  - **Осталось:** обязательные слоты/настройки драйверов
+    (`behavior_missing_slot` / `behavior_missing_setting` /
+    `behavior_missing_setter`), live `MultiplayerMode` и control-point /
+    checkpoint-race integration.
   - **Готово:** control-point и checkpoint-race примеры;
     `behavior_*` тесты.
 
