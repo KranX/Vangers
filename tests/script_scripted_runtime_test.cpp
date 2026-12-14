@@ -196,17 +196,43 @@ int main() {	using namespace vangers::script;
 	error.clear();
 	Check(host.LoadMods("modules/mods_schema2_live", &error), "load live schema2 mod", error);
 	ScriptedObjectRuntime live(engine, host, data);
+	std::vector<std::string> logs;
+	live.Behaviors().SetLogCallback(
+		[&](std::string_view module, std::string_view line) {
+			logs.push_back(std::string(module) + ":" + std::string(line));
+		}
+	);
 	Check(live.Initialize(&error), "initialize live schema2 runtime", error);
 	Check(
 		live.Behaviors().Has("live:object/turret"),
 		"live schema2 canonical type"
 	);
 	Check(live.Behaviors().Has("live:turret"), "live schema2 alias type");
-	std::vector<std::string> logs;
-	live.Behaviors().SetLogCallback(
-		[&](std::string_view module, std::string_view line) {
-			logs.push_back(std::string(module) + ":" + std::string(line));
-		}
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:ctx mods\thelper";
+		}),
+		"live ctx.mods exposes dependency public values"
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.helper.has_net() == false)",
+			"live ctx gating",
+			&error
+		),
+		"live ctx gating hides undeclared net capability",
+		error
+	);
+	Check(
+		engine.LoadString(
+			"local ok, message = vangers.mods.helper.try_write(); "
+			"assert(ok == false); "
+			"assert(type(message) == 'string' and message:find('ctx_read_only'))",
+			"live ctx read-only",
+			&error
+		),
+		"live ctx is read-only",
+		error
 	);
 	const std::uint32_t turret_id =
 		live.Spawn("live:object/turret", "Turret", 10, 20, 30, &error);

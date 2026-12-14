@@ -2,5 +2,5 @@ schema = 2
 name = "live"
 version = "1.0.0"
 api = 2
-requires = []
-dependencies = []
+requires = ["net.objects"]
+dependencies = ["helper >= 1.0.0"]

@@ -31,6 +31,7 @@ function mod:init(mod_schema)
 end
 
 function mod:start(ctx)
+	ctx.log("ctx mods", ctx.mods.helper and ctx.mods.helper.tag or "nil")
 	local turret = mod:register_object_type("live:turret")
 	turret:set_model("BtrEng")
 	turret:set_height(0)

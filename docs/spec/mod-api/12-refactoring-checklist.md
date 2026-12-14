@@ -311,7 +311,7 @@
     `behavior_*` тесты; `ctx.multiplayer_mode.context()` получает
     world/station/tick/time/map size из live-сессии.
 
-- [~] **P0-13. `ctx` и gating.**
+- [x] **P0-13. `ctx` и gating.**
   - Core: `log`, `diagnostics`, `events`, `timer`, `rng`, `save`,
     `mods`.
   - Host: `content`, `world`, `net`, `multiplayer_mode`, `input`, `ui`,
@@ -326,9 +326,10 @@
     вложенные таблицы (`ctx.net.objects`, `ctx.content.types`) завёрнуты
     в read-only proxy; `ctx.mods` содержит read-only таблицы для
     declared dependencies.
-  - **Осталось:** live gating host-пространств в `LiveBehaviorHost` и
-    реальные public values в `ctx.mods` (сейчас dependency-таблицы
-    пустые до `vangers.mods`).
+  - **Сделано (live):** `LiveBehaviorHost` выдаёт `ctx.net` только при
+    `net.*` в `requires`, `ctx.mods` содержит реальные public values
+    загруженных зависимостей, а live `ctx` и вложенные таблицы — read-only
+    proxy; тесты `has_net() == false` и `ctx_read_only`.
   - **Готово:** negative-тесты на каждую capability.
 
 - [x] **P0-14. `ctx.net.objects` и `ObjectCreation`.**

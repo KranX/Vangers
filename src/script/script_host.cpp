@@ -678,6 +678,16 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 						return false;
 					}
 				}
+				// The schema sandbox owns the declaration body and resets the
+				// compiled value, so re-attach manifest metadata afterwards.
+				compiled.dependencies.clear();
+				for (const ModDependency &dependency : parsed_manifest.dependencies) {
+					std::string text = dependency.name;
+					if (!dependency.op.empty()) {
+						text += " " + dependency.op + " " + dependency.version;
+					}
+					compiled.dependencies.push_back(std::move(text));
+				}
 
 				CompiledModBehavior behavior;
 				if (has_main) {

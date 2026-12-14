@@ -83,6 +83,20 @@ std::string CanonicalObjectName(const std::string &mod, const std::string &name)
 	return name;
 }
 
+	bool RequiresCapability(const std::vector<std::string> &requires, std::string_view prefix) {
+		for (const std::string &capability : requires) {
+			if (capability == prefix) {
+				return true;
+			}
+			if (capability.size() > prefix.size() &&
+				capability.compare(0, prefix.size(), prefix) == 0 &&
+				capability[prefix.size()] == '.') {
+				return true;
+			}
+		}
+		return false;
+	}
+
 } // namespace
 
 struct LiveBehaviorHost::Impl {
@@ -237,6 +251,39 @@ struct LiveBehaviorHost::Impl {
 		std::cerr << "[" << module << "] " << line << '\n';
 	}
 
+	static int LiveReadOnlyNewIndex(lua_State *L) {
+		return luaL_error(L, "ctx_read_only: ctx is read-only");
+	}
+
+	static int LiveReadOnlyIndex(lua_State *L) {
+		if (lua_type(L, 2) != LUA_TSTRING) {
+			lua_pushnil(L);
+			return 1;
+		}
+		const char *key = lua_tostring(L, 2);
+		lua_getfield(L, lua_upvalueindex(1), key);
+		if (lua_istable(L, -1)) {
+			PushLiveReadOnlyTable(L, lua_gettop(L));
+		}
+		return 1;
+	}
+
+	static void PushLiveReadOnlyTable(lua_State *L, int index) {
+		index = lua_absindex(L, index);
+		lua_newtable(L);
+		const int proxy = lua_gettop(L);
+		lua_newtable(L);
+		lua_pushvalue(L, index);
+		lua_pushcclosure(L, LiveReadOnlyIndex, 1);
+		lua_setfield(L, -2, "__index");
+		lua_pushcfunction(L, LiveReadOnlyNewIndex);
+		lua_setfield(L, -2, "__newindex");
+		lua_pushliteral(L, "ctx");
+		lua_setfield(L, -2, "__metatable");
+		lua_setmetatable(L, proxy);
+		lua_remove(L, index);
+	}
+
 	ObjectType *FindMutable(std::string_view type) {
 		const auto direct = types.find(std::string(type));
 		if (direct != types.end()) {
@@ -277,7 +324,11 @@ struct LiveBehaviorHost::Impl {
 		return found == modes.end() ? nullptr : &found->second;
 	}
 
-	int CreateModeContext(Mode &mode, const std::string &module) {
+	int CreateModeContext(
+		Mode &mode,
+		const std::string &module,
+		const CompiledModSchema *schema
+	) {
 		lua_State *L = engine.LuaState();
 		lua_newtable(L);
 		const int ctx = lua_gettop(L);
@@ -287,6 +338,10 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, module.data(), module.size());
 		lua_pushcclosure(L, LuaLog, 2);
 		lua_setfield(L, ctx, "log");
+		if (schema != nullptr) {
+			PushModsTable(L, *schema);
+			lua_setfield(L, ctx, "mods");
+		}
 
 		lua_newtable(L);
 		lua_pushvalue(L, -1);
@@ -326,9 +381,11 @@ struct LiveBehaviorHost::Impl {
 		lua_setfield(L, -2, "set_spawn");
 		lua_setfield(L, ctx, "multiplayer_mode");
 
-		PushNetNamespace(L, this);
-		lua_setfield(L, ctx, "net");
-
+		if (schema != nullptr && RequiresCapability(schema->requires, "net")) {
+			PushNetNamespace(L, this);
+			lua_setfield(L, ctx, "net");
+		}
+		PushLiveReadOnlyTable(L, ctx);
 		return luaL_ref(L, LUA_REGISTRYINDEX);
 	}
 
@@ -473,6 +530,21 @@ struct LiveBehaviorHost::Impl {
 		return CallMode(*mode, mode->on_host_start, {}, 0, error);
 	}
 
+	void PushModsTable(lua_State *L, const CompiledModSchema &schema) {
+		lua_newtable(L);
+		for (const std::string &dependency : schema.dependencies) {
+			const std::size_t space = dependency.find(' ');
+			const std::string name =
+				space == std::string::npos ? dependency : dependency.substr(0, space);
+			if (name.empty()) {
+				continue;
+			}
+			if (host.PushModuleValue(name)) {
+				lua_setfield(L, -2, name.c_str());
+			}
+		}
+	}
+
 	int CreateContext(const CompiledModSchema &schema, const std::string &module) {
 		lua_State *L = engine.LuaState();
 		lua_newtable(L);
@@ -486,8 +558,13 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, module.data(), module.size());
 		lua_pushcclosure(L, LuaLog, 2);
 		lua_setfield(L, -2, "log");
-		PushNetNamespace(L, this);
-		lua_setfield(L, -2, "net");
+		PushModsTable(L, schema);
+		lua_setfield(L, -2, "mods");
+		if (RequiresCapability(schema.requires, "net")) {
+			PushNetNamespace(L, this);
+			lua_setfield(L, -2, "net");
+		}
+		PushLiveReadOnlyTable(L, lua_gettop(L));
 		return luaL_ref(L, LUA_REGISTRYINDEX);
 	}
 
@@ -1225,7 +1302,11 @@ struct LiveBehaviorHost::Impl {
 		mode.name = name;
 		mode.module = registration->module;
 		mode.schema = &*schema_mode;
-		mode.ctx = registration->impl->CreateModeContext(mode, registration->module);
+		mode.ctx = registration->impl->CreateModeContext(
+			mode,
+			registration->module,
+			registration->schema
+		);
 		auto inserted = registration->impl->modes.emplace(name, std::move(mode));
 
 		void *memory = lua_newuserdatauv(L, sizeof(ModeHandle), 0);
