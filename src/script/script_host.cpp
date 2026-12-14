@@ -1,5 +1,6 @@
 #include "script_host.h"
 
+#include "mod_limits.h"
 #include "mod_manifest.h"
 #include "mod_hash.h"
 #include "mod_schema_lua.h"
@@ -495,6 +496,21 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	std::unordered_map<std::string, ModManifest> manifests_by_name;
 	packages_.clear();
 	manifest_parse_count_ = 0;
+	std::size_t enabled_mod_count = 0;
+	for (const auto &directory : directories) {
+		const std::filesystem::path manifest = directory / "mod.toml";
+		std::error_code manifest_ec;
+		if (std::filesystem::is_regular_file(manifest, manifest_ec)) {
+			++enabled_mod_count;
+			if (enabled_mod_count > kMaxEnabledMods) {
+				if (error != nullptr) {
+					*error = "limit_exceeded: too many enabled mods (max " +
+							 std::to_string(kMaxEnabledMods) + ")";
+				}
+				return false;
+			}
+		}
+	}
 	for (const auto &directory : directories) {
 		const std::filesystem::path manifest = directory / "mod.toml";
 		if (!std::filesystem::is_regular_file(manifest, ec)) {
@@ -510,6 +526,14 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				}
 			}
 			continue;
+		}
+
+		std::string tree_error;
+		if (!ValidateModPackageTree(directory, &tree_error)) {
+			if (error != nullptr) {
+				*error = "mod directory " + directory.generic_string() + ": " + tree_error;
+			}
+			return false;
 		}
 
 		toml::value document;
@@ -1014,6 +1038,20 @@ bool ScriptHost::Resolve(
 		}
 		return false;
 	}
+	if (relative.size() > kMaxModRelativePathBytes) {
+		if (error != nullptr) {
+			*error = "limit_exceeded: script path is longer than " +
+					 std::to_string(kMaxModRelativePathBytes) + " bytes";
+		}
+		return false;
+	}
+	if (relative.find(':') != std::string::npos ||
+		relative.find('\0') != std::string::npos) {
+		if (error != nullptr) {
+			*error = "script path contains an unsafe character";
+		}
+		return false;
+	}
 
 	std::size_t start = 0;
 	while (start <= relative.size()) {
@@ -1026,6 +1064,12 @@ bool ScriptHost::Resolve(
 			}
 			return false;
 		}
+		if (part == ".") {
+			if (error != nullptr) {
+				*error = "script path contains an unsafe segment";
+			}
+			return false;
+		}
 		if (end == std::string::npos) {
 			break;
 		}
@@ -1035,6 +1079,30 @@ bool ScriptHost::Resolve(
 	if (root_.empty()) {
 		*resolved = relative;
 	} else {
+		std::filesystem::path current(root_);
+		std::size_t component_start = 0;
+		while (component_start < relative.size()) {
+			const std::size_t slash = relative.find('/', component_start);
+			const std::string component = relative.substr(
+				component_start,
+				slash == std::string::npos ? relative.size() - component_start
+										   : slash - component_start
+			);
+			if (!component.empty()) {
+				current /= component;
+				std::error_code link_error;
+				if (IsSymlinkOrReparse(current, &link_error)) {
+					if (error != nullptr) {
+						*error = "script path must not traverse a symbolic link: " + relative;
+					}
+					return false;
+				}
+			}
+			if (slash == std::string::npos) {
+				break;
+			}
+			component_start = slash + 1;
+		}
 		*resolved = root_ + "/" + relative;
 	}
 	return true;

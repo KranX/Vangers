@@ -1,5 +1,8 @@
 #include "mod_schema_lua.h"
 
+#include "mod_limits.h"
+#include "mod_sandbox.h"
+
 extern "C" {
 #include <lauxlib.h>
 #include <lua.h>
@@ -778,7 +781,8 @@ bool RunModSchemaSandbox(
 		error->clear();
 	}
 
-	lua_State *L = luaL_newstate();
+	ModSandboxState sandbox;
+	lua_State *L = NewModSandboxState(&sandbox);
 	if (L == nullptr) {
 		return Fail("mod_schema: cannot create Lua state", error);
 	}
@@ -801,6 +805,7 @@ bool RunModSchemaSandbox(
 		return Fail("mod_schema: " + message, error);
 	}
 	lua_pushvalue(L, mod_index);
+	BeginModSandboxPhase(L, &sandbox, kModChunkInstructionBudget);
 	if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
 		const std::string message = lua_tostring(L, -1);
 		lua_close(L);
@@ -820,6 +825,7 @@ bool RunModSchemaSandbox(
 		}
 		lua_pushvalue(L, returned_mod);
 		PushSchema(L, &state);
+		BeginModSandboxPhase(L, &sandbox, kModInitInstructionBudget);
 		if (lua_pcall(L, 2, 0, 0) != LUA_OK) {
 			const std::string message = lua_tostring(L, -1);
 			lua_close(L);
@@ -829,6 +835,7 @@ bool RunModSchemaSandbox(
 	state.frozen = true;
 	// Finalizers created by mod:init must not mutate a frozen schema. Run them
 	// deterministically before normalization and before the state is copied out.
+	BeginModSandboxPhase(L, &sandbox, kModInitInstructionBudget);
 	lua_gc(L, LUA_GCCOLLECT, 0);
 
 	NormalizeModSchema(&state.schema);

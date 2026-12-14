@@ -3,6 +3,7 @@
 #include "core/bullet_names.h"
 #include "core/effect_names.h"
 #include "core/tabutask_names.h"
+#include "mod_limits.h"
 #include "mod_manifest.h"
 #include "script_engine.h"
 
@@ -246,11 +247,11 @@ bool SafeRelativeContentPath(const std::string &text) {
 		return false;
 	}
 	for (const std::filesystem::path &part : path) {
-		if (part == "..") {
+		if (part == ".." || part == ".") {
 			return false;
 		}
 	}
-	return true;
+	return ValidateModPackageRelativePath(text, nullptr);
 }
 
 // Reduces "mod:sound/name" and "mod:name" to the stable short key used by
@@ -1323,6 +1324,18 @@ bool GameData::LoadContentPacks(
 			continue;
 		}
 		const std::string directory_name = directory.filename().generic_string();
+		if (manifests.size() >= kMaxEnabledMods) {
+			if (error != nullptr) {
+				*error = "limit_exceeded: too many enabled mods (max " +
+						 std::to_string(kMaxEnabledMods) + ")";
+			}
+			return false;
+		}
+		std::string tree_error;
+		if (!ValidateModPackageTree(directory, &tree_error)) {
+			add_warning("type pack " + directory_name + ": " + tree_error);
+			continue;
+		}
 
 		std::error_code size_ec;
 		const std::uintmax_t manifest_size = std::filesystem::file_size(manifest_path, size_ec);

@@ -1,6 +1,7 @@
 #include "script_engine.h"
 
 #include "core/rng.h"
+#include "mod_limits.h"
 
 #include <algorithm>
 #include <chrono>
@@ -35,6 +36,7 @@ struct EngineState {
 	bool wall_clock_active = false;
 	std::chrono::steady_clock::time_point call_deadline;
 	std::uint64_t current_instructions = 0;
+	std::uint64_t active_instruction_budget = 0;
 	std::uint64_t tick = 0;
 
 	struct Subscription {
@@ -69,6 +71,8 @@ struct EngineState {
 
 	std::unordered_map<std::string, std::uint32_t> rng_streams;
 	std::unordered_map<std::string, std::uint32_t> legacy_rng_streams;
+	std::unordered_map<std::string, std::string> rng_stream_owners;
+	std::unordered_map<std::string, std::string> legacy_rng_stream_owners;
 	std::map<std::string, std::uint64_t> source_files;
 
 	// Current module owner while a module chunk or callback runs. Empty for
@@ -167,9 +171,12 @@ void InstructionHook(lua_State *L, lua_Debug *debug) {
 		return;
 	}
 	if (state->wall_clock_active && std::chrono::steady_clock::now() > state->call_deadline) {
-		luaL_error(L, "script wall-clock budget exceeded");
+		luaL_error(L, "script_budget: script wall-clock budget exceeded");
 	}
-	if (state->limits.instruction_budget == 0) {
+	const std::uint64_t budget = state->active_instruction_budget > 0
+									 ? state->active_instruction_budget
+									 : state->limits.instruction_budget;
+	if (budget == 0) {
 		return;
 	}
 
@@ -178,8 +185,8 @@ void InstructionHook(lua_State *L, lua_Debug *debug) {
 	state->current_instructions += interval;
 	state->stats.instructions += interval;
 
-	if (state->current_instructions > state->limits.instruction_budget) {
-		luaL_error(L, "script instruction budget exceeded");
+	if (state->current_instructions > budget) {
+		luaL_error(L, "script_budget: script instruction budget exceeded");
 	}
 }
 
@@ -305,6 +312,24 @@ int EventOn(lua_State *L) {
 		}
 	}
 
+	if (!state->current_owner.empty()) {
+		std::size_t owned = 0;
+		for (const auto &entry : state->subscriptions) {
+			for (const EngineState::Subscription &subscription : entry.second) {
+				if (subscription.owner == state->current_owner) {
+					++owned;
+				}
+			}
+		}
+		if (owned >= kMaxRuntimeSubscriptionsPerMod) {
+			return luaL_error(
+				L,
+				"limit_exceeded: too many event subscriptions for mod (max %d)",
+				static_cast<int>(kMaxRuntimeSubscriptionsPerMod)
+			);
+		}
+	}
+
 	lua_pushvalue(L, 2);
 	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
 
@@ -376,6 +401,22 @@ int AddTimer(lua_State *L, bool repeating) {
 		}
 		if (duplicate) {
 			return luaL_error(L, "timer name already exists");
+		}
+	}
+
+	if (!state->current_owner.empty()) {
+		std::size_t owned = 0;
+		for (const auto &entry : state->timer_owners) {
+			if (entry.second == state->current_owner) {
+				++owned;
+			}
+		}
+		if (owned >= kMaxRuntimeTimersPerMod) {
+			return luaL_error(
+				L,
+				"limit_exceeded: too many timers for mod (max %d)",
+				static_cast<int>(kMaxRuntimeTimersPerMod)
+			);
 		}
 	}
 
@@ -698,13 +739,39 @@ int LuaAudioClear(lua_State *L) {
 	return 0;
 }
 
-std::uint32_t &RandomStream(EngineState *state, const char *name, std::size_t length) {
+std::uint32_t &RandomStream(
+	lua_State *L,
+	EngineState *state,
+	const char *name,
+	std::size_t length
+) {
 	const std::string key(name, length);
 	auto found = state->rng_streams.find(key);
 	if (found == state->rng_streams.end()) {
+		if (!state->current_owner.empty()) {
+			std::size_t owned = 0;
+			for (const auto &entry : state->rng_stream_owners) {
+				if (entry.second == state->current_owner) {
+					++owned;
+				}
+			}
+			for (const auto &entry : state->legacy_rng_stream_owners) {
+				if (entry.second == state->current_owner) {
+					++owned;
+				}
+			}
+			if (owned >= kMaxRuntimeRngStreamsPerMod) {
+				luaL_error(
+					L,
+					"limit_exceeded: too many rng streams for mod (max %d)",
+					static_cast<int>(kMaxRuntimeRngStreamsPerMod)
+				);
+			}
+		}
 		const auto inserted =
 			state->rng_streams.emplace(key, vangers::core::RandomSeedForName(key));
 		found = inserted.first;
+		state->rng_stream_owners[key] = state->current_owner;
 	}
 	return found->second;
 }
@@ -722,7 +789,7 @@ int RngInt(lua_State *L) {
 		return luaL_error(L, "rng.int limit must be positive");
 	}
 
-	std::uint32_t &stream = RandomStream(state, name, length);
+	std::uint32_t &stream = RandomStream(L, state, name, length);
 	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushinteger(L, static_cast<lua_Integer>(value) % limit);
 	return 1;
@@ -736,7 +803,7 @@ int RngFloat(lua_State *L) {
 
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
-	std::uint32_t &stream = RandomStream(state, name, length);
+	std::uint32_t &stream = RandomStream(L, state, name, length);
 	const std::uint32_t value = vangers::core::NextRandom(stream);
 	lua_pushnumber(L, static_cast<lua_Number>(value) / 4294967296.0);
 	return 1;
@@ -751,7 +818,7 @@ int RngSeed(lua_State *L) {
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
 	const lua_Integer seed = luaL_checkinteger(L, 2);
-	std::uint32_t &stream = RandomStream(state, name, length);
+	std::uint32_t &stream = RandomStream(L, state, name, length);
 	stream = static_cast<std::uint32_t>(seed);
 	if (stream == 0) {
 		stream = 0x9E3779B9u;
@@ -767,7 +834,7 @@ int RngGetState(lua_State *L) {
 
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
-	std::uint32_t &stream = RandomStream(state, name, length);
+	std::uint32_t &stream = RandomStream(L, state, name, length);
 	lua_pushinteger(L, static_cast<lua_Integer>(stream));
 	return 1;
 }
@@ -781,7 +848,7 @@ int RngSetState(lua_State *L) {
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
 	const lua_Integer value = luaL_checkinteger(L, 2);
-	std::uint32_t &stream = RandomStream(state, name, length);
+	std::uint32_t &stream = RandomStream(L, state, name, length);
 	stream = static_cast<std::uint32_t>(value);
 	if (stream == 0) {
 		stream = 0x9E3779B9u;
@@ -795,7 +862,7 @@ std::uint32_t &StreamFromUpvalue(lua_State *L, EngineState *state) {
 	if (name == nullptr) {
 		luaL_error(L, "rng stream name is unavailable");
 	}
-	return RandomStream(state, name, length);
+	return RandomStream(L, state, name, length);
 }
 
 int RngStreamInt(lua_State *L) {
@@ -891,13 +958,39 @@ int RngStream(lua_State *L) {
 	return 1;
 }
 
-std::uint32_t &LegacyRandomStream(EngineState *state, const char *name, std::size_t length) {
+std::uint32_t &LegacyRandomStream(
+	lua_State *L,
+	EngineState *state,
+	const char *name,
+	std::size_t length
+) {
 	const std::string key(name, length);
 	auto found = state->legacy_rng_streams.find(key);
 	if (found == state->legacy_rng_streams.end()) {
+		if (!state->current_owner.empty()) {
+			std::size_t owned = 0;
+			for (const auto &entry : state->rng_stream_owners) {
+				if (entry.second == state->current_owner) {
+					++owned;
+				}
+			}
+			for (const auto &entry : state->legacy_rng_stream_owners) {
+				if (entry.second == state->current_owner) {
+					++owned;
+				}
+			}
+			if (owned >= kMaxRuntimeRngStreamsPerMod) {
+				luaL_error(
+					L,
+					"limit_exceeded: too many rng streams for mod (max %d)",
+					static_cast<int>(kMaxRuntimeRngStreamsPerMod)
+				);
+			}
+		}
 		const auto inserted =
 			state->legacy_rng_streams.emplace(key, vangers::core::LegacySeedForName(key));
 		found = inserted.first;
+		state->legacy_rng_stream_owners[key] = state->current_owner;
 	}
 	return found->second;
 }
@@ -908,7 +1001,7 @@ std::uint32_t &LegacyStreamFromUpvalue(lua_State *L, EngineState *state) {
 	if (name == nullptr) {
 		luaL_error(L, "legacy rng stream name is unavailable");
 	}
-	return LegacyRandomStream(state, name, length);
+	return LegacyRandomStream(L, state, name, length);
 }
 
 int RngLegacyInt(lua_State *L) {
@@ -922,7 +1015,7 @@ int RngLegacyInt(lua_State *L) {
 	if (raw_limit < 0 || raw_limit > 0xffffffffLL) {
 		return luaL_error(L, "legacy rng limit must be 0..2^32-1");
 	}
-	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	std::uint32_t &stream = LegacyRandomStream(L, state, name, length);
 	lua_pushinteger(
 		L,
 		static_cast<lua_Integer>(
@@ -939,7 +1032,7 @@ int RngLegacyFloat(lua_State *L) {
 	}
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
-	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	std::uint32_t &stream = LegacyRandomStream(L, state, name, length);
 	const std::uint32_t value = vangers::core::LegacyNextRandom(stream);
 	lua_pushnumber(L, static_cast<lua_Number>(value) / 2147483648.0);
 	return 1;
@@ -952,7 +1045,7 @@ int RngLegacyGetState(lua_State *L) {
 	}
 	std::size_t length = 0;
 	const char *name = luaL_checklstring(L, 1, &length);
-	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	std::uint32_t &stream = LegacyRandomStream(L, state, name, length);
 	lua_pushinteger(L, static_cast<lua_Integer>(stream));
 	return 1;
 }
@@ -968,7 +1061,7 @@ int RngLegacySetState(lua_State *L) {
 	if (value < 0 || value > 0xffffffffLL) {
 		return luaL_error(L, "legacy rng state must be 0..2^32-1");
 	}
-	std::uint32_t &stream = LegacyRandomStream(state, name, length);
+	std::uint32_t &stream = LegacyRandomStream(L, state, name, length);
 	stream = static_cast<std::uint32_t>(value);
 	return 0;
 }
@@ -1058,6 +1151,26 @@ int LuaSaveSet(lua_State *L) {
 	luaL_checkany(L, 2);
 
 	PushSaveTable(L);
+	lua_pushlstring(L, key, length);
+	lua_rawget(L, -2);
+	const bool exists = !lua_isnil(L, -1);
+	lua_pop(L, 1);
+	if (!exists) {
+		std::size_t count = 0;
+		lua_pushnil(L);
+		while (lua_next(L, -2) != 0) {
+			lua_pop(L, 1);
+			++count;
+			if (count >= kMaxRuntimeSaveKeys) {
+				lua_pop(L, 2);
+				return luaL_error(
+					L,
+					"limit_exceeded: too many save keys (max %d)",
+					static_cast<int>(kMaxRuntimeSaveKeys)
+				);
+			}
+		}
+	}
 	lua_pushlstring(L, key, length);
 	lua_pushvalue(L, 2);
 	lua_settable(L, -3);
@@ -1474,6 +1587,19 @@ struct ScriptEngine::Impl: EngineState {
 	Impl() = default;
 };
 
+bool ScriptEngine::CallWithBudget(int nargs, int nresults, std::string *error) {
+	return ProtectedCall(nargs, nresults, error);
+}
+
+bool ScriptEngine::CallWithBudget(
+	int nargs,
+	int nresults,
+	std::uint64_t instruction_budget,
+	std::string *error
+) {
+	return ProtectedCall(nargs, nresults, error, instruction_budget);
+}
+
 ScriptEngine::ScriptEngine(ScriptLimits limits): impl_(std::make_unique<Impl>()) {
 	impl_->limits = limits;
 	impl_->limits.instruction_check_interval =
@@ -1678,6 +1804,8 @@ void ScriptEngine::Shutdown() {
 	impl_->source_files.clear();
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
+	impl_->rng_stream_owners.clear();
+	impl_->legacy_rng_stream_owners.clear();
 	impl_->timer_owners.clear();
 	impl_->module_envs.clear();
 	impl_->module_values.clear();
@@ -2199,6 +2327,8 @@ void ScriptEngine::ClearTimers() {
 void ScriptEngine::ResetRandomStreams() {
 	impl_->rng_streams.clear();
 	impl_->legacy_rng_streams.clear();
+	impl_->rng_stream_owners.clear();
+	impl_->legacy_rng_stream_owners.clear();
 }
 
 const std::vector<EffectRequest> &ScriptEngine::EffectRequests() const noexcept {
@@ -2345,6 +2475,8 @@ bool ScriptEngine::LoadRandomStreams(std::string_view data, std::string *error) 
 
 	impl_->rng_streams = std::move(modern);
 	impl_->legacy_rng_streams = std::move(legacy);
+	impl_->rng_stream_owners.clear();
+	impl_->legacy_rng_stream_owners.clear();
 	return true;
 }
 
@@ -2950,17 +3082,18 @@ lua_State *ScriptEngine::LuaState() noexcept {
 	return impl_->L;
 }
 
-bool ScriptEngine::CallWithBudget(int nargs, int nresults, std::string *error) {
+bool ScriptEngine::ProtectedCall(
+	int nargs,
+	int nresults,
+	std::string *error,
+	std::uint64_t instruction_budget
+) {
 	if (impl_->L == nullptr) {
 		if (error != nullptr) {
 			*error = "script engine is not initialized";
 		}
 		return false;
 	}
-	return ProtectedCall(nargs, nresults, error);
-}
-
-bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	lua_State *L = impl_->L;
 	const int function_index = lua_gettop(L) - nargs;
 	lua_pushcfunction(L, Traceback);
@@ -2972,6 +3105,7 @@ bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	if (!nested) {
 		impl_->current_instructions = 0;
 		impl_->executing = true;
+		impl_->active_instruction_budget = instruction_budget;
 		impl_->wall_clock_active = impl_->limits.wall_clock_budget_ms > 0;
 		if (impl_->wall_clock_active) {
 			impl_->call_deadline = std::chrono::steady_clock::now() +
@@ -2987,6 +3121,7 @@ bool ScriptEngine::ProtectedCall(int nargs, int nresults, std::string *error) {
 	if (!nested) {
 		lua_sethook(L, nullptr, 0, 0);
 		impl_->executing = false;
+		impl_->active_instruction_budget = 0;
 		impl_->wall_clock_active = false;
 	}
 	impl_->stats.calls++;

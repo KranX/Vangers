@@ -176,6 +176,14 @@ class ScriptEngine {
 	// Nested calls keep the outer budget and hook. On failure the stack is
 	// restored to the function's table while `error` receives the message.
 	bool CallWithBudget(int nargs, int nresults, std::string *error = nullptr);
+	// Same protected call with an explicit phase instruction budget (appendix
+	// B.4). A nested call keeps the outer budget.
+	bool CallWithBudget(
+		int nargs,
+		int nresults,
+		std::uint64_t instruction_budget,
+		std::string *error = nullptr
+	);
 
 	// Dispatches a named event to Lua subscribers registered through
 	// `vangers.events.on`. The event table contains `kind` and `tick`.
@@ -281,7 +289,12 @@ class ScriptEngine {
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
 
-	bool ProtectedCall(int nargs, int nresults, std::string *error);
+	bool ProtectedCall(
+		int nargs,
+		int nresults,
+		std::string *error,
+		std::uint64_t instruction_budget = 0
+	);
 	bool DispatchEvent(std::string_view event_name, std::string *error);
 	bool EmitImpl(
 		std::string_view event_name,

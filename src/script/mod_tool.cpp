@@ -1,6 +1,7 @@
 #include "mod_tool.h"
 
 #include "mod_hash.h"
+#include "mod_limits.h"
 #include "mod_manifest.h"
 #include "mod_behavior.h"
 #include "mod_schema.h"
@@ -109,6 +110,9 @@ bool LoadMod(const std::filesystem::path &root, LoadedMod *loaded, std::string *
 		if (error != nullptr) {
 			*error = "mod directory does not exist: " + root.generic_string();
 		}
+		return false;
+	}
+	if (!ValidateModPackageTree(root, error)) {
 		return false;
 	}
 	const std::filesystem::path manifest_path = root / "mod.toml";

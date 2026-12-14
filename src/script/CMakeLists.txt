@@ -12,8 +12,10 @@ ADD_LIBRARY(vangers_script STATIC
 	mod_behavior.cpp
 	mod_diagnostics.cpp
 	mod_hash.cpp
+	mod_limits.cpp
 	mod_schema.cpp
 	mod_schema_compile.cpp
+	mod_sandbox.cpp
 	mod_schema_dump.cpp
 	mod_schema_lua.cpp
 	mod_tool.cpp

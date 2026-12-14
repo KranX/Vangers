@@ -4,6 +4,7 @@
 
 #include "core/state_hash.h"
 #include "gameplay_hooks.h"
+#include "mod_limits.h"
 #include "script_host.h"
 #include "world_api.h"
 
@@ -2481,10 +2482,9 @@ bool LiveScriptSession::QueueNetworkCreate(
 	LiveNetworkCreateRequest request,
 	std::string *error
 ) {
-	constexpr std::size_t kMaxNetworkIntents = 32;
-	if (network_creates_.size() >= kMaxNetworkIntents) {
+	if (network_creates_.size() >= kMaxRuntimeCreateQueue) {
 		if (error != nullptr) {
-			*error = "too many queued network creates";
+			*error = "limit_exceeded: queue_full: too many queued network creates";
 		}
 		return false;
 	}
@@ -2496,10 +2496,9 @@ bool LiveScriptSession::QueueNetworkUpdate(
 	LiveNetworkUpdateRequest request,
 	std::string *error
 ) {
-	constexpr std::size_t kMaxNetworkIntents = 32;
-	if (network_updates_.size() >= kMaxNetworkIntents) {
+	if (network_updates_.size() >= kMaxRuntimeUpdateQueue) {
 		if (error != nullptr) {
-			*error = "too many queued network updates";
+			*error = "limit_exceeded: queue_full: too many queued network updates";
 		}
 		return false;
 	}
@@ -2508,10 +2507,9 @@ bool LiveScriptSession::QueueNetworkUpdate(
 }
 
 bool LiveScriptSession::QueueNetworkDelete(std::uint64_t id, std::string *error) {
-	constexpr std::size_t kMaxNetworkIntents = 32;
-	if (network_deletes_.size() >= kMaxNetworkIntents) {
+	if (network_deletes_.size() >= kMaxRuntimeDeleteQueue) {
 		if (error != nullptr) {
-			*error = "too many queued network deletes";
+			*error = "limit_exceeded: queue_full: too many queued network deletes";
 		}
 		return false;
 	}
@@ -4063,6 +4061,12 @@ int LuaNetEntities(lua_State *L) {
 			}
 			lua_pop(L, 1);
 		}
+	}
+
+	if (filter.limit < 0) {
+		filter.limit = static_cast<int>(kMaxRuntimeFindResults);
+	} else if (filter.limit > static_cast<int>(kMaxRuntimeFindResults)) {
+		filter.limit = static_cast<int>(kMaxRuntimeFindResults);
 	}
 
 	lua_newtable(L);

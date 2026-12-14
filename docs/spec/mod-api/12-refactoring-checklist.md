@@ -1123,9 +1123,23 @@ repo может отличаться.
   - **Готово:** `mod_api_ci` падает при изменении схемы или hash;
     CI запускает гейт и `ctest`.
 
-- [ ] **C-04. Security и limits.**
+- [x] **C-04. Security и limits.**
   - Sandbox, пути, лимиты пакета, VM budget, `limit_exceeded`.
-  - **Готово:** тесты на лимиты и бюджет из appendix B.
+  - **Сделано:** `mod_limits` проверяет package limits B.1 (128 модов,
+    1024 файла, 16 MiB файл, 64 MiB мод, 240 байт путь, ASCII, symlink/
+    junction/reparse), подключён в `ScriptHost::LoadMods`/`Resolve`,
+    `mod_tool`, `ComputeModPackageHash` и `GameData`; schema/behavior
+    sandboxes получили отдельный allocator (64 MiB) и VM budget 2M
+    инструкций с ошибкой `script_budget`; `ScriptEngine` получил явный
+    phase budget и per-mod лимиты timers 128, subscriptions 256, RNG
+    streams 64, save keys 1024 (`limit_exceeded`); behavior host применяет
+    бюджеты B.4 (object callback 200k, mode on_tick 1M, on_start/finish
+    500k, mod:start 2M), ограничивает team 0..31, find до 1024, активные
+    объекты мода 1024 и delete-очередь 32; live-очереди create/update/
+    delete возвращают `limit_exceeded`/`queue_full`; добавлен
+    `script_mod_limits` с тестами лимитов, symlink, sandbox budget,
+    module limits и phase budgets.
+  - **Готово:** тесты на лимиты и бюджет из appendix B зелёные.
 
 - [x] **C-05. Diagnostics.**
   - `ctx.diagnostics.report()`, deprecation warning один раз на имя,

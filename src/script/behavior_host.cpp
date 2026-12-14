@@ -2,6 +2,7 @@
 
 #include "live_network.h"
 #include "mod_diagnostics.h"
+#include "mod_limits.h"
 #include "script_engine.h"
 #include "script_host.h"
 #include "type_registry.h"
@@ -399,6 +400,7 @@ struct LiveBehaviorHost::Impl {
 		int ref,
 		const std::function<void(lua_State *)> &push_extra,
 		int extra_count,
+		std::uint64_t instruction_budget,
 		std::string *error
 	) {
 		if (ref == LUA_NOREF) {
@@ -422,7 +424,7 @@ struct LiveBehaviorHost::Impl {
 			push_extra(L);
 		}
 		std::string call_error;
-		if (!engine.CallWithBudget(1 + extra_count, 0, &call_error)) {
+		if (!engine.CallWithBudget(1 + extra_count, 0, instruction_budget, &call_error)) {
 			lua_settop(L, base);
 			if (error != nullptr) {
 				*error = "multiplayer mode callback failed: " + call_error;
@@ -448,7 +450,14 @@ struct LiveBehaviorHost::Impl {
 			return false;
 		}
 		mode->active = true;
-		return CallMode(*mode, mode->on_start, {}, 0, error);
+		return CallMode(
+			*mode,
+			mode->on_start,
+			{},
+			0,
+			kModeLifecycleInstructionBudget,
+			error
+		);
 	}
 
 	bool TickMode(std::string_view name, int dt_ms, std::string *error) {
@@ -473,6 +482,7 @@ struct LiveBehaviorHost::Impl {
 			mode->on_tick,
 			[dt_ms](lua_State *L) { lua_pushinteger(L, dt_ms); },
 			1,
+			kModeTickInstructionBudget,
 			error
 		);
 	}
@@ -501,6 +511,7 @@ struct LiveBehaviorHost::Impl {
 				lua_pushlstring(L, reason.data(), reason.size());
 			},
 			1,
+			kModeLifecycleInstructionBudget,
 			&driver_error
 		);
 		std::string finish_error;
@@ -511,6 +522,7 @@ struct LiveBehaviorHost::Impl {
 				lua_pushlstring(L, reason.data(), reason.size());
 			},
 			1,
+			kModeLifecycleInstructionBudget,
 			&finish_error
 		);
 		if (!driver_ok || !finish_ok) {
@@ -532,7 +544,14 @@ struct LiveBehaviorHost::Impl {
 			}
 			return false;
 		}
-		return CallMode(*mode, mode->on_host_start, {}, 0, error);
+		return CallMode(
+			*mode,
+			mode->on_host_start,
+			{},
+			0,
+			kModeLifecycleInstructionBudget,
+			error
+		);
 	}
 
 	void PushModsTable(lua_State *L, const CompiledModSchema &schema) {
@@ -675,7 +694,12 @@ struct LiveBehaviorHost::Impl {
 		lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
 		push_args(L);
 		std::string call_error;
-		if (!engine.CallWithBudget(argument_count, 0, &call_error)) {
+		if (!engine.CallWithBudget(
+				argument_count,
+				0,
+				kModObjectCallbackInstructionBudget,
+				&call_error
+			)) {
 			lua_settop(L, base);
 			if (error != nullptr) {
 				*error = call_error.empty() ? "net event callback failed" : call_error;
@@ -752,6 +776,33 @@ struct LiveBehaviorHost::Impl {
 		return found == net_objects.end() ? nullptr : &found->second;
 	}
 
+	bool ModuleAtObjectLimit(const std::string &module) const {
+		std::size_t count = 0;
+		for (const auto &entry : net_objects) {
+			if (entry.second.deleting) {
+				continue;
+			}
+			const ObjectType *type = Find(entry.second.type);
+			if (type != nullptr && type->module == module) {
+				if (++count >= kMaxRuntimeObjectsPerMod) {
+					return true;
+				}
+			}
+		}
+		for (const auto &entry : creations) {
+			if (entry.second.state != CreationState::Pending) {
+				continue;
+			}
+			const ObjectType *type = Find(entry.second.object.type);
+			if (type != nullptr && type->module == module) {
+				if (++count >= kMaxRuntimeObjectsPerMod) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	bool QueueDeleteNetObject(std::uint32_t id, std::string *error) {
 		NetObject *object = FindNetObject(id);
 		if (object == nullptr) {
@@ -788,6 +839,14 @@ struct LiveBehaviorHost::Impl {
 			);
 			EraseNetObject(id);
 			return true;
+		}
+		if (std::find(pending_deletes.begin(), pending_deletes.end(), id) ==
+			pending_deletes.end() &&
+			pending_deletes.size() >= kMaxRuntimeDeleteQueue) {
+			if (error != nullptr) {
+				*error = "queue_full: too many queued network deletes";
+			}
+			return false;
 		}
 		object->deleting = true;
 		if (std::find(pending_deletes.begin(), pending_deletes.end(), id) ==
@@ -828,7 +887,12 @@ struct LiveBehaviorHost::Impl {
 			push_extra(L);
 		}
 		std::string call_error;
-		if (!engine.CallWithBudget(2 + extra_count, 0, &call_error)) {
+		if (!engine.CallWithBudget(
+				2 + extra_count,
+				0,
+				kModObjectCallbackInstructionBudget,
+				&call_error
+			)) {
 			lua_settop(L, base);
 			disabled = true;
 			++diagnostics[type.module].callbacks_disabled;
@@ -941,7 +1005,7 @@ struct LiveBehaviorHost::Impl {
 			lua_pushvalue(L, -2); // module table as `self`
 			lua_rawgeti(L, LUA_REGISTRYINDEX, mod->ctx);
 			std::string call_error;
-			if (!engine.CallWithBudget(2, 0, &call_error)) {
+			if (!engine.CallWithBudget(2, 0, kModeLifecycleInstructionBudget, &call_error)) {
 				warnings.push_back(
 					"mod " + mod->name + ": mod:on_stop: " +
 					(call_error.empty() ? "unknown error" : call_error)
@@ -1040,9 +1104,8 @@ struct LiveBehaviorHost::Impl {
 			}
 			lua_pop(L, 1);
 		}
-		constexpr std::size_t kMaxLogLineBytes = 1024;
-		if (line.size() > kMaxLogLineBytes) {
-			line.resize(kMaxLogLineBytes);
+		if (line.size() > kMaxRuntimeLogBytes) {
+			line.resize(kMaxRuntimeLogBytes);
 		}
 		if (impl != nullptr && module != nullptr) {
 			impl->Log(std::string_view(module, module_length), line);
@@ -2439,8 +2502,8 @@ struct LiveBehaviorHost::Impl {
 		object->visible_to = visible_to;
 		if (!lua_isnoneornil(L, 3)) {
 			object->team = static_cast<int>(luaL_checkinteger(L, 3));
-			if (object->team < 0 || object->team > 255) {
-				return PushErrorTable(L, "invalid_argument", "team must be 0..255");
+			if (object->team < 0 || object->team > 31) {
+				return PushErrorTable(L, "invalid_argument", "team must be 0..31");
 			}
 		} else if (visibility != ObjectVisibility::Team) {
 			object->team = -1;
@@ -2653,6 +2716,13 @@ struct LiveBehaviorHost::Impl {
 		if (type == nullptr) {
 			return PushNilError(L, "unknown_object_type", "object type is not declared");
 		}
+		if (impl->ModuleAtObjectLimit(type->module)) {
+			return PushNilError(
+				L,
+				"limit_exceeded",
+				"too many active objects for mod"
+			);
+		}
 		int options = 0;
 		if (!lua_isnoneornil(L, 2)) {
 			luaL_checktype(L, 2, LUA_TTABLE);
@@ -2708,9 +2778,9 @@ struct LiveBehaviorHost::Impl {
 					return PushNilError(L, "invalid_argument", "team must be an integer");
 				}
 				team = lua_tointeger(L, -1);
-				if (team < 0 || team > 255) {
+				if (team < 0 || team > 31) {
 					lua_pop(L, 1);
-					return PushNilError(L, "invalid_argument", "team must be 0..255");
+					return PushNilError(L, "invalid_argument", "team must be 0..31");
 				}
 				object.team = static_cast<int>(team);
 			}
@@ -2751,8 +2821,7 @@ struct LiveBehaviorHost::Impl {
 			PushNetCreation(L, impl, creation_id);
 			return 1;
 		}
-		constexpr std::size_t kMaxPendingCreates = 32;
-		if (impl->pending_create_ids.size() >= kMaxPendingCreates) {
+		if (impl->pending_create_ids.size() >= kMaxRuntimeCreateQueue) {
 			luaL_unref(L, LUA_REGISTRYINDEX, object.properties);
 			return PushNilError(L, "queue_full", "too many queued network creates");
 		}
@@ -2796,6 +2865,7 @@ struct LiveBehaviorHost::Impl {
 			}
 			lua_pop(L, 1);
 		}
+		limit = std::max(0, std::min(limit, static_cast<int>(kMaxRuntimeFindResults)));
 		lua_newtable(L);
 		if (impl == nullptr) {
 			return 1;
@@ -2822,9 +2892,10 @@ struct LiveBehaviorHost::Impl {
 		}
 		std::string error;
 		if (!impl->QueueDeleteNetObject(static_cast<std::uint32_t>(id), &error)) {
+			const bool queue_full = error.rfind("queue_full", 0) == 0;
 			return PushNilError(
 				L,
-				"object_not_found",
+				queue_full ? "queue_full" : "object_not_found",
 				error.empty() ? "unknown object id" : error
 			);
 		}
@@ -3618,7 +3689,12 @@ struct LiveBehaviorHost::Impl {
 		lua_pushvalue(L, module_index);
 		lua_rawgeti(L, LUA_REGISTRYINDEX, mod.ctx);
 		std::string call_error;
-		const bool started = engine.CallWithBudget(2, 0, &call_error);
+		const bool started = engine.CallWithBudget(
+			2,
+			0,
+			kModStartInstructionBudget,
+			&call_error
+		);
 
 		registration.active = false;
 		lua_pushliteral(L, "register_object_type");
@@ -4209,7 +4285,12 @@ bool BehaviorHost::Call(
 		arguments = 2;
 	}
 	std::string call_error;
-	if (!engine_.CallWithBudget(arguments, 0, &call_error)) {
+	if (!engine_.CallWithBudget(
+			arguments,
+			0,
+			kModObjectCallbackInstructionBudget,
+			&call_error
+		)) {
 		if (error != nullptr) {
 			*error = call_error.empty() ? "behavior hook failed" : call_error;
 		}

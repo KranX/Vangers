@@ -1,6 +1,8 @@
 #include "mod_behavior.h"
 
 #include "mod_diagnostics.h"
+#include "mod_limits.h"
+#include "mod_sandbox.h"
 
 extern "C" {
 #include <lauxlib.h>
@@ -1058,7 +1060,8 @@ bool RunModBehaviorSandbox(
 		error->clear();
 	}
 
-	lua_State *L = luaL_newstate();
+	ModSandboxState sandbox;
+	lua_State *L = NewModSandboxState(&sandbox);
 	if (L == nullptr) {
 		return Fail("mod_behavior: cannot create Lua state", error);
 	}
@@ -1077,6 +1080,7 @@ bool RunModBehaviorSandbox(
 		return Fail("mod_behavior: " + message, error);
 	}
 	lua_pushvalue(L, mod_arg);
+	BeginModSandboxPhase(L, &sandbox, kModChunkInstructionBudget);
 	if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
 		const std::string message = lua_tostring(L, -1);
 		lua_close(L);
@@ -1141,6 +1145,7 @@ bool RunModBehaviorSandbox(
 	lua_pushvalue(L, start);
 	lua_pushvalue(L, module);
 	lua_pushvalue(L, ctx);
+	BeginModSandboxPhase(L, &sandbox, kModStartInstructionBudget);
 	if (lua_pcall(L, 2, 0, 0) != LUA_OK) {
 		const std::string message = lua_tostring(L, -1);
 		lua_close(L);

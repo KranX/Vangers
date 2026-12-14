@@ -1,6 +1,7 @@
 #include "mod_hash.h"
 
 #include "mod_behavior.h"
+#include "mod_limits.h"
 #include "mod_manifest.h"
 #include "mod_schema_compile.h"
 
@@ -88,6 +89,9 @@ std::uint64_t ComputeModPackageHash(
 	const std::filesystem::path &mod_root,
 	std::string *error
 ) {
+	if (!ValidateModPackageTree(mod_root, error)) {
+		return 0;
+	}
 	std::error_code ec;
 	if (!std::filesystem::is_directory(mod_root, ec)) {
 		if (error != nullptr) {
