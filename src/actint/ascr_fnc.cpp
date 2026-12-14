@@ -84,6 +84,8 @@ vangers::actint::TextLayout native_layout(
 	style.colour = colour;
 	style.colour_size = colour_size;
 	style.range = font->flags & ACI_RANGE_FONT;
+	if (style.range && font->Size > ' ' && font->LeftOffs && font->RightOffs)
+		style.space_width = font->SizeX - font->LeftOffs[' '] - font->RightOffs[' '];
 	style.highlight_numbers = highlight;
 	const std::string_view value(static_cast<const char *>(text));
 	if (std::any_of(value.begin(), value.end(), [](unsigned char c) {

@@ -39,18 +39,21 @@ double glyph_alpha(const SDL_Surface &image, double x, double y) {
 
 // Small optical weight compensation, confined to the TTF ink box. Work from
 // the unmodified mask so traversal order cannot enlarge later pixels again.
-void strengthen_strokes(SDL_Surface &image, double sx, double sy) {
+void strengthen_strokes(SDL_Surface &image, double dx, double dy, double weight) {
 	std::vector<uint8_t> alpha(size_t(image.w) * image.h);
 	for (int y = 0; y < image.h; ++y)
 		for (int x = 0; x < image.w; ++x) {
-			const double coverage = std::max(
-				{glyph_alpha(image, x, y),
-					glyph_alpha(image, x - 0.2 * sx, y),
-					glyph_alpha(image, x + 0.2 * sx, y),
-					glyph_alpha(image, x, y - 0.2 * sy),
-					glyph_alpha(image, x, y + 0.2 * sy)}
-			);
-			alpha[size_t(y) * image.w + x] = uint8_t(std::lround(255 * coverage));
+			double coverage = glyph_alpha(image, x, y);
+			if (dx > 0)
+				coverage = std::max(
+					{coverage,
+						glyph_alpha(image, x - dx, y),
+						glyph_alpha(image, x + dx, y),
+						glyph_alpha(image, x, y - dy),
+						glyph_alpha(image, x, y + dy)}
+				);
+			alpha[size_t(y) * image.w + x] =
+				text::glyph::strengthen_ink(uint8_t(std::lround(255 * coverage)), weight);
 		}
 	for (int y = 0; y < image.h; ++y) {
 		auto *row =
@@ -65,6 +68,7 @@ struct Glyph {
 	double x, y;
 	uint8_t colour, border, range_size;
 	bool fallback = false;
+	bool compact_figure = false;
 };
 } // namespace
 
@@ -154,6 +158,7 @@ struct TtfFont::Face {
 	  public:
 		std::shared_ptr<Face> face;
 		FontStyle style;
+		double em_x, em_y;
 		std::vector<Glyph> glyphs;
 		int width, height;
 		// Runs are immutable. Retain the last native-size raster for all roles;
@@ -175,28 +180,23 @@ struct TtfFont::Face {
 				std::vector<xgr::text::Pixel>(size_t(output_width) * output_height)});
 			auto &raster = *result;
 			const double sx = double(output_width) / width, sy = double(output_height) / height;
+			const double cell_px = style.cell_height * sy;
 			// Restrict edge contrast to small native glyphs; fade it smoothly
 			// between 40 and 64 pixel cells rather than sharpening large text.
-			const double edge_contrast =
-				std::clamp((64.0 - style.cell_height * sy) / 24.0, 0.0, 1.0);
+			const double edge_contrast = std::clamp((64.0 - cell_px) / 24.0, 0.0, 1.0);
 			// At the source face's 18-pixel size (or below), use light vertical
 			// grid fitting. Keep enlarged outlines and layout metrics
 			// unhinted; never resample a low-resolution glyph to sharpen it.
 			TTF_SetFontHinting(
-				face->drawing, style.cell_height * sy <= 18.0 ? TTF_HINTING_LIGHT : TTF_HINTING_NONE
+				face->drawing, cell_px <= 18.0 ? TTF_HINTING_LIGHT : TTF_HINTING_NONE
 			);
 			// One point at N*72 DPI is N pixels. Give FreeType both scales so
 			// legacy narrow/wide cells still rasterize outlines, not stretched bitmaps.
 			require(TTF_SetFontSizeDPI(
 				face->drawing,
 				1,
-				std::max(
-					1,
-					int(std::lround(
-						style.cell_width * double(face->cell_height) / face->cell_width * sx * 72
-					))
-				),
-				std::max(1, int(std::lround(style.cell_height * sy * 72)))
+				std::max(1, int(std::lround(em_x * sx * 72))),
+				std::max(1, int(std::lround(em_y * sy * 72)))
 			));
 			const double em =
 				style.fixed_pitch
@@ -258,8 +258,17 @@ struct TtfFont::Face {
 				const int top = int(std::lround((glyph.y + baseline) * sy)) - maxy;
 				const int w = image->w;
 				const int h = image->h;
-				if (material)
-					strengthen_strokes(*image, sx, sy);
+				// Compact figures already have a strong core. Reinforce them
+				// only below 1x, not at the expense of the holes in 6, 8 and 9.
+				const double cutoff = glyph.compact_figure ? 14.0 : 18.0;
+				const double weight = std::clamp((cutoff - cell_px) / 4.0, 0.0, 1.0);
+				if (material) {
+					// A fixed-pitch fallback can be much smaller than its cell.
+					// Fade out spatial dilation before it bridges one-pixel gaps.
+					const double em_px = glyph.fallback ? em * sy : cell_px;
+					const double radius = 0.2 * std::clamp((em_px - 20.0) / 10.0, 0.0, 1.0);
+					strengthen_strokes(*image, radius * sx, radius * sy, 0.5 * edge_contrast);
+				}
 				const auto alpha_at = [&](int x, int y) {
 					const auto *row = reinterpret_cast<const uint32_t *>(
 						static_cast<const uint8_t *>(image->pixels) + y * image->pitch
@@ -313,7 +322,7 @@ struct TtfFont::Face {
 						pixel.colour = uint8_t(glyph.colour + ramp);
 						pixel.alpha =
 							material ? text::glyph::coverage(w, h, x, y, edge_contrast, alpha_at)
-									 : alpha;
+									 : text::glyph::strengthen_ink(alpha, weight);
 						if (!style.range && glyph.border) {
 							const int radius_x = std::max(1, int(std::lround(sx)));
 							const int radius_y = std::max(1, int(std::lround(sy)));
@@ -385,6 +394,17 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 	auto run = std::make_shared<Face::Run>();
 	run->face = face_;
 	run->style = style;
+	run->em_x = style.cell_width * double(face_->cell_height) / face_->cell_width;
+	run->em_y = style.cell_height;
+	// Narrow range cells have extra vertical padding, not taller letters.
+	// Below design size, split the fit between both axes: fitting to width
+	// alone crowds the shop labels. Keep the original baseline and line box.
+	const bool narrow = style.range && !style.fixed_pitch && run->em_x < run->em_y;
+	const bool compact = narrow && style.cell_height < face_->cell_height;
+	if (compact)
+		run->em_x = (run->em_x + run->em_y) / 2;
+	if (narrow)
+		run->em_y = run->em_x;
 	double x = 0, y = 0, maximum = 0;
 	const char *cursor = text.data();
 	size_t left = text.size();
@@ -398,8 +418,8 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 			y += style.cell_height + style.line_spacing;
 			continue;
 		}
-		const bool number =
-			style.highlight_numbers && ((cp >= '0' && cp <= '9') || cp == '$' || cp == 0xE000);
+		const bool figure = (cp >= '0' && cp <= '9') || cp == '$' || cp == 0xE000;
+		const bool number = style.highlight_numbers && figure;
 		const auto colour = (number && (style.colour >> 16)) ? style.colour >> 16 : style.colour;
 		const auto colour_size =
 			(number && (style.colour >> 16)) ? style.colour_size >> 16 : style.colour_size;
@@ -421,7 +441,14 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 			backup = false;
 		}
 		run->glyphs.push_back(
-			{cp, x, y, uint8_t(colour), uint8_t(colour >> 8), uint8_t(colour_size), backup}
+			{cp,
+				x,
+				y,
+				uint8_t(colour),
+				uint8_t(colour >> 8),
+				uint8_t(colour_size),
+				backup,
+				compact && figure}
 		);
 		// ACS retains its fixed cells. Proportional roles remove the face's
 		// baked-in tracking before applying the caller's spacing.
@@ -431,9 +458,11 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 				const double em = style.cell_height * fallback_em_ratio;
 				advance =
 					face_->fallback->advance(cp) / (100.0 * face_->fallback->cell_height) * em;
+			} else if (style.space_width > 0 && (cp == ' ' || cp == 0xA0)) {
+				advance = style.space_width;
 			} else {
-				advance = (face_->advance(cp) / 100.0 - face_->tracking) * style.cell_width /
-						  face_->cell_width;
+				const double units = face_->advance(cp) / 100.0 - face_->tracking;
+				advance = units * run->em_x / face_->cell_height;
 			}
 		}
 		x += advance + style.spacing;

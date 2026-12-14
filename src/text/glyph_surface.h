@@ -11,6 +11,17 @@ constexpr double depth = 4.0;
 constexpr double grain_amplitude = 0.4 / depth;
 constexpr int padding = 5;
 
+// At small sizes a thin stroke can straddle two pixels with no solid core.
+// Lift mid-coverage most; leave transparent gaps and opaque ink untouched.
+// The curve stays monotone for strength in [0, 1].
+inline uint8_t strengthen_ink(uint8_t alpha, double strength) {
+	if (!alpha || alpha == 255 || strength == 0)
+		return alpha;
+	const double a = alpha / 255.0;
+	const double edge = a * (1 - a);
+	return uint8_t(std::lround(255 * (a + strength * 4 * edge * edge)));
+}
+
 // Bilinear samples with transparent/zero height outside the glyph's ink box.
 template<class Sample> double sample(int w, int h, double x, double y, Sample value) {
 	const int ix = int(std::floor(x)), iy = int(std::floor(y));
