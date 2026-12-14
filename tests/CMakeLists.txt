@@ -1851,6 +1851,24 @@ ADD_TEST(NAME script_lua_runtime COMMAND script_lua_runtime_test)
 
 	ADD_TEST(NAME script_perf_gate COMMAND script_perf_gate_test)
 
+	ADD_EXECUTABLE(mod_perf_gate_test
+		script_mod_perf_gate_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(mod_perf_gate_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(mod_perf_gate_test PRIVATE
+		TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+	)
+
+	TARGET_LINK_LIBRARIES(mod_perf_gate_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME mod_perf_gate COMMAND mod_perf_gate_test)
+
 	ADD_EXECUTABLE(script_mod_content_test
 		script_mod_content_test.cpp
 	)

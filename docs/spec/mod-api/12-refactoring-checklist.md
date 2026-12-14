@@ -1132,10 +1132,15 @@ repo может отличаться.
     `path:line` в ошибках.
   - **Готово:** тесты на warning и report.
 
-- [ ] **C-06. Performance.**
+- [x] **C-06. Performance.**
   - Бюджет `mod:init` / `mod:start` / callbacks; отсутствие регрессии
     на загрузке.
-  - **Готово:** perf gate в CI.
+  - **Сделано:** добавлен `mod_perf_gate` (`script_mod_perf_gate_test`):
+    меряет p99 `mod:init` (≤50ms), `mod:start` (≤50ms), загрузку
+    schema-2 модов (≤500ms) и schema-2 callbacks (≤10ms), печатает
+    p50/p99; тест зарегистрирован в CTest и попадает во все CI `ctest`.
+  - **Готово:** perf gate проходит в CI; локально p99: init 0.77ms,
+    start 0.95ms, load 4.5ms, callbacks 0.02ms.
 
 ## 12.9. Что не входит
 
