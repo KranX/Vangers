@@ -49,6 +49,8 @@
 - [10-migration.md](10-migration.md) — старые имена, TOML → Lua и
   [чек-лист миграции мода](10-migration.md#1010-чек-лист-миграции-мода);
 - [09-tooling.md](09-tooling.md) — CLI, dump, диагностика и тесты;
+- [13-release-checklist.md](13-release-checklist.md) — gate выпуска после
+  P3;
 - [appendix-b-limits-errors.md](appendix-b-limits-errors.md) — лимиты и
   коды ошибок;
 - [appendix-c-legacy-inventory.md](appendix-c-legacy-inventory.md) —
@@ -1076,10 +1078,16 @@ repo может отличаться.
   - **Готово:** `ctest -R "script_|network_"` — 87/87 passed (после
     повторного прогона `script_perf_gate`); мёртвых fixtures нет.
 
-- [ ] **P3-06. Release gate.**
+- [x] **P3-06. Release gate.**
   - Не раньше двух релизов после P1; changelog; migration guide;
     предупреждение за релиз до удаления.
-  - **Готово:** release checklist.
+  - **Сделано:** добавлены [`docs/CHANGELOG.md`](../../CHANGELOG.md) и
+    [13-release-checklist.md](13-release-checklist.md) с gate на два
+    релиза после P1, предупреждения `deprecated` в предыдущем релизе,
+    зелёные сборки/тесты, CLI-гейты, save/replay и interop-проверки;
+    [10-migration.md](10-migration.md) ссылается на release checklist и
+    фиксирует требование предупреждения за релиз до удаления.
+  - **Готово:** release checklist; перед тегом заполняются его пункты.
 
 ## 12.8. Сквозные задачи
 

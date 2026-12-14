@@ -10,7 +10,6 @@ vangers mod list [--json]
 ```
 
 `<path>` — каталог мода с `mod.toml`. Для `list` — корень `mods/`.
-`vangers mod contract` — deprecated-алиас для `vangers mod schema`.
 
 | Команда | Что делает | Код возврата |
 | --- | --- | --- |
