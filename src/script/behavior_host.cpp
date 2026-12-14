@@ -175,6 +175,7 @@ struct LiveBehaviorHost::Impl {
 	std::unordered_map<std::uint32_t, int> properties;
 	std::map<std::uint32_t, NetObject> net_objects;
 	std::vector<int> retired_properties;
+	std::unordered_set<std::uint32_t> creation_created;
 	std::uint32_t next_net_id = 1;
 	LiveBehaviorHost::LogCallback log_callback;
 	std::vector<std::string> warnings;
@@ -683,6 +684,7 @@ struct LiveBehaviorHost::Impl {
 		properties.clear();
 		net_objects.clear();
 		retired_properties.clear();
+		creation_created.clear();
 		modes.clear();
 		mods.clear();
 		return true;
@@ -1700,7 +1702,7 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		if (impl != nullptr && impl->FindNetObject(id) != nullptr) {
+		if (impl != nullptr && impl->creation_created.find(id) != impl->creation_created.end()) {
 			lua_pushinteger(L, id);
 		} else {
 			lua_pushnil(L);
@@ -1713,7 +1715,7 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		if (impl != nullptr && impl->FindNetObject(id) != nullptr) {
+		if (impl != nullptr && impl->creation_created.find(id) != impl->creation_created.end()) {
 			lua_pushliteral(L, "created");
 		} else {
 			lua_pushliteral(L, "cancelled");
@@ -1726,8 +1728,11 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		const bool cancelled = impl != nullptr && impl->DeleteNetObject(id);
-		lua_pushboolean(L, cancelled ? 1 : 0);
+		(void)impl;
+		(void)id;
+		// Local create is terminal immediately; there is no pending state to
+		// cancel in the headless sink.
+		lua_pushboolean(L, 0);
 		return 1;
 	}
 
@@ -1981,6 +1986,7 @@ struct LiveBehaviorHost::Impl {
 		}
 		object.properties = luaL_ref(L, LUA_REGISTRYINDEX);
 		impl->net_objects[object.id] = object;
+		impl->creation_created.insert(object.id);
 		PushNetCreation(L, impl, object.id);
 		return 1;
 	}
