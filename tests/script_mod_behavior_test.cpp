@@ -38,6 +38,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	schema.name = "example";
 	schema.version = "1.0.0";
 	schema.requires = {"net.objects", "world.read"};
+	schema.dependencies = {"dep >= 1.0.0"};
 	ObjectTypeSchema object;
 	object.name = "example:thing";
 	object.visible_to = ObjectVisibility::Everyone;
@@ -98,6 +99,12 @@ int main() {
 			"  thing:on_destroy(function() end)\n"
 			"  assert(type(ctx.world.find()) == 'table')\n"
 			"  assert(ctx.world.status().connected == false)\n"
+			"  assert(type(ctx.mods) == 'table')\n"
+			"  assert(type(ctx.mods.dep) == 'table')\n"
+			"  local nested_ok, nested_err = pcall(function() ctx.net.objects.x = 1 end)\n"
+			"  assert(not nested_ok and tostring(nested_err):find('ctx_read_only') ~= nil, tostring(nested_ok) .. ' ' .. tostring(nested_err))\n"
+			"  local objects_ok, objects_err = pcall(function() ctx.net.objects.create = 1 end)\n"
+			"  assert(not objects_ok and tostring(objects_err):find('ctx_read_only') ~= nil)\n"
 			"  local created, reason = ctx.net.objects.create('example:thing', {})\n"
 			"  assert(created == nil and reason == 'not_available')\n"
 			"  local ok, err = pcall(function() return ctx.ui end)\n"

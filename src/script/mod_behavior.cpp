@@ -117,6 +117,41 @@ const char *HostCapabilityName(std::string_view key, const char *hint) {
 	return nullptr;
 }
 
+int ReadOnlyNewIndex(lua_State *L) {
+	return luaL_error(L, "ctx_read_only: ctx is read-only");
+}
+
+int ReadOnlyIndex(lua_State *L);
+
+void PushReadOnlyTable(lua_State *L, int index) {
+	index = lua_absindex(L, index);
+	lua_newtable(L);
+	const int proxy = lua_gettop(L);
+	lua_newtable(L);
+	lua_pushvalue(L, index);
+	lua_pushcclosure(L, ReadOnlyIndex, 1);
+	lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, ReadOnlyNewIndex);
+	lua_setfield(L, -2, "__newindex");
+	lua_pushliteral(L, "ctx");
+	lua_setfield(L, -2, "__metatable");
+	lua_setmetatable(L, proxy);
+	lua_remove(L, index);
+}
+
+int ReadOnlyIndex(lua_State *L) {
+	if (lua_type(L, 2) != LUA_TSTRING) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const char *key = lua_tostring(L, 2);
+	lua_getfield(L, lua_upvalueindex(1), key);
+	if (lua_istable(L, -1)) {
+		PushReadOnlyTable(L, lua_gettop(L));
+	}
+	return 1;
+}
+
 int CtxIndex(lua_State *L) {
 	const std::string key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
 	lua_getfield(L, lua_upvalueindex(1), key.c_str());
@@ -148,6 +183,9 @@ int CtxIndex(lua_State *L) {
 				run->schema->name.c_str(),
 				HostCapabilityName(key, hint)
 			);
+		}
+		if (lua_istable(L, -1)) {
+			PushReadOnlyTable(L, lua_gettop(L));
 		}
 		return 1;
 	}
@@ -273,6 +311,20 @@ void PushValidationContext(lua_State *L, RunState *run) {
 	SetFunction(L, -1, "set_compass", StubNoop);
 	SetFunction(L, -1, "set_spawn", StubNoop);
 	SetFunction(L, -1, "finish", StubNoop);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "mods");
+	lua_getfield(L, ctx, "mods");
+	for (const std::string &dependency : run->schema->dependencies) {
+		const std::size_t space = dependency.find(' ');
+		const std::string name =
+			space == std::string::npos ? dependency : dependency.substr(0, space);
+		if (name.empty()) {
+			continue;
+		}
+		lua_newtable(L);
+		lua_setfield(L, -2, name.c_str());
+	}
 	lua_pop(L, 1);
 
 	SetSubtable(L, ctx, "content");

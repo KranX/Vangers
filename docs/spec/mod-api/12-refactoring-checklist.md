@@ -317,9 +317,13 @@
     `src/script/live_session.cpp`.
   - **Сделано:** validation `ctx` с `name`/`version`/`api`, core-поля,
     host-поля по `requires`, ошибка `mod '<name>' requires '<cap>'`,
-    `ctx_read_only` на запись, negative-тесты для `ui` и записи.
-  - **Осталось:** глубокая read-only защита вложенных таблиц,
-    `ctx.mods` по declared dependencies, live gating.
+    `ctx_read_only` на запись, negative-тесты для `ui` и записи;
+    вложенные таблицы (`ctx.net.objects`, `ctx.content.types`) завёрнуты
+    в read-only proxy; `ctx.mods` содержит read-only таблицы для
+    declared dependencies.
+  - **Осталось:** live gating host-пространств в `LiveBehaviorHost` и
+    реальные public values в `ctx.mods` (сейчас dependency-таблицы
+    пустые до `vangers.mods`).
   - **Готово:** negative-тесты на каждую capability.
 
 - [ ] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
