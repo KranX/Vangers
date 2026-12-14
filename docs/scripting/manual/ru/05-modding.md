@@ -210,8 +210,11 @@ schema 2 replicated-объектов в локальном сетевом view. 
 проверять скрипты до запуска. Целевой контракт всех пространств — в
 [`05-context.md`](../../../spec/mod-api/05-context.md).
 
-Встроенные schema 2 тестовые моды: `scripts/mods/example` (Control Point /
-Hot Zone, Snake, Timed Race, Snake Campaign) и `scripts/mods/turret`
+Встроенные schema 2 тестовые моды — отдельные пакеты:
+`scripts/mods/control_point` (`control_point:control_point`, Control Point /
+Hot Zone), `scripts/mods/snake` (`snake:snake`), `scripts/mods/timed_race`
+(`timed_race:timed_race`), `scripts/mods/snake_campaign`
+(`snake_campaign:snake_campaign`) и `scripts/mods/turret`
 (турель с развёртыванием и стрельбой).
 
 ## 6. Data-only content-паки

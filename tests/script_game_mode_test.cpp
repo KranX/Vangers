@@ -171,7 +171,7 @@ int main() {
 		error
 	);
 	Check(
-		data.FindGameMode("example:snake") == nullptr,
+		data.FindGameMode("snake:snake") == nullptr,
 		"schema 2 built-in mods add no content-pack game modes"
 	);
 	Check(
@@ -190,8 +190,8 @@ int main() {
 		error.clear();
 		Check(live.Initialize(&error), "initialize live session", error);
 		const GameModeDefinition *control_point =
-			live.ModGameModes().Find("example:control_point");
-		Check(control_point != nullptr, "schema 2 example control point mode is compiled");
+			live.ModGameModes().Find("control_point:control_point");
+		Check(control_point != nullptr, "schema 2 control_point mode is compiled");
 		Check(
 			control_point != nullptr && control_point->settings.size() == 1 &&
 				control_point->settings[0].name == "hold_ms" &&
@@ -209,14 +209,14 @@ int main() {
 		);
 		Check(
 			live.LuaObjects() != nullptr &&
-				live.LuaObjects()->Behaviors().Has("example:object/snake_checkpoint"),
+				live.LuaObjects()->Behaviors().Has("snake:object/checkpoint"),
 			"schema 2 snake checkpoint type is registered"
 		);
 		for (const char *mode_name : {
-				 "example:control_point",
-				 "example:snake",
-				 "example:timed_race",
-				 "example:snake_campaign",
+				 "control_point:control_point",
+				 "snake:snake",
+				 "timed_race:timed_race",
+				 "snake_campaign:snake_campaign",
 			 }) {
 			const GameModeDefinition *mode = live.ModGameModes().Find(mode_name);
 			Check(mode != nullptr, std::string("schema 2 mode compiled: ") + mode_name);
@@ -225,14 +225,14 @@ int main() {
 				std::string("schema 2 mode is a Lua mode: ") + mode_name
 			);
 		}
-		const GameModeDefinition *snake = live.ModGameModes().Find("example:snake");
+		const GameModeDefinition *snake = live.ModGameModes().Find("snake:snake");
 		Check(
 			snake != nullptr && !snake->settings.empty() &&
 				snake->settings[0].name == "checkpoints_number" &&
 				snake->settings[0].int_value == 9,
 			"snake checkpoints_number default"
 		);
-		const GameModeDefinition *timed = live.ModGameModes().Find("example:timed_race");
+		const GameModeDefinition *timed = live.ModGameModes().Find("timed_race:timed_race");
 		Check(
 			timed != nullptr && !timed->settings.empty() &&
 				timed->settings[0].name == "time_limit_seconds" &&
@@ -241,7 +241,7 @@ int main() {
 		);
 	}
 
-	// The shipped example mods execute in the live VM with a network sink:
+	// The shipped test mods execute in the live VM with a network sink:
 	// control point creates marker/result/score, snake creates checkpoints and
 	// progress, and the turret side mod deploys from the Y key and fires a
 	// replicated volley.
@@ -272,7 +272,12 @@ int main() {
 		mode_ctx.map_size_y = 16384;
 		mode_ctx.tick = 1;
 		mode_ctx.now_ms = 1000;
-		for (const char *mode_name : {"example:control_point", "example:snake", "example:timed_race"}) {
+		for (const char *mode_name : {
+				 "control_point:control_point",
+				 "snake:snake",
+				 "timed_race:timed_race",
+				 "snake_campaign:snake_campaign",
+			 }) {
 			mode_ctx.name = mode_name;
 			sink.entities.clear();
 			sink.creates.clear();
@@ -300,16 +305,21 @@ int main() {
 				std::string("mod callbacks run without Lua errors: ") + mode_name,
 				session.LastLuaError()
 			);
-			if (std::string(mode_name) == "example:control_point") {
-				Check(sink.HasCreate("example:object/control_point_marker"), "control point marker created");
-				Check(sink.HasCreate("example:object/control_point_result"), "control point result created");
-				Check(sink.HasCreate("example:object/control_point_score"), "control point score created");
-			} else if (std::string(mode_name) == "example:snake") {
-				Check(sink.HasCreate("example:object/snake_checkpoint"), "snake checkpoints created");
-				Check(sink.HasCreate("example:object/snake_progress"), "snake progress created");
-			} else {
-				Check(sink.HasCreate("example:object/race_timer"), "timed race timer created");
-				Check(sink.HasCreate("example:object/snake_checkpoint"), "timed race checkpoints created");
+			const std::string mode(mode_name);
+			if (mode == "control_point:control_point") {
+				Check(sink.HasCreate("control_point:object/marker"), "control point marker created");
+				Check(sink.HasCreate("control_point:object/result"), "control point result created");
+				Check(sink.HasCreate("control_point:object/score"), "control point score created");
+			} else if (mode == "snake:snake") {
+				Check(sink.HasCreate("snake:object/checkpoint"), "snake checkpoints created");
+				Check(sink.HasCreate("snake:object/progress"), "snake progress created");
+			} else if (mode == "timed_race:timed_race") {
+				Check(sink.HasCreate("timed_race:object/timer"), "timed race timer created");
+				Check(sink.HasCreate("timed_race:object/checkpoint"), "timed race checkpoints created");
+				Check(sink.HasCreate("timed_race:object/progress"), "timed race progress created");
+			} else if (mode == "snake_campaign:snake_campaign") {
+				Check(sink.HasCreate("snake_campaign:object/checkpoint"), "campaign checkpoints created");
+				Check(sink.HasCreate("snake_campaign:object/progress"), "campaign progress created");
 			}
 		}
 

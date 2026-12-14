@@ -1,0 +1,7 @@
+name        snake_campaign
+version     1.0.0
+package     4be4a37873570786
+manifest    5eedcf28da5693d5
+mod_schema  81a8abf21e0defc2
+behavior    eca947ffd3360102
+view        69fa0ce224e86587

@@ -29,8 +29,8 @@
 
 ## 13.3. Mod tooling и примеры
 
-- [ ] `vangers mod validate` проходит для `scripts/mods/turret`,
-  `scripts/mods/example` и `docs/spec/mod-api/examples/*`.
+- [ ] `vangers mod validate` проходит для все встроенные моды `scripts/mods/*`
+  и `docs/spec/mod-api/examples/*`.
 - [ ] `vangers mod schema` стабилен (два запуска совпадают; diff схема
   ревьюится в PR).
 - [ ] `vangers mod hash` совпадает с ожидаемыми package/manifest/

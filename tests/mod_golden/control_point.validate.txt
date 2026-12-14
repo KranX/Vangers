@@ -1,0 +1,1 @@
+control_point 1.0.0: ok (3 object types, 1 multiplayer_mode)

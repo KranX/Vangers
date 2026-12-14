@@ -594,7 +594,9 @@
     `tests/script_fixtures/legacy_mods/**`, а в P3 legacy-фикстуры удалены;
     в пост-рефакторинге сценарии восстановлены уже как schema 2:
     `example:snake`, `example:timed_race`, `example:snake_campaign`,
-    full `example:control_point` (hot zone) и стреляющая `turret`.
+    full `example:control_point` (hot zone) и стреляющая `turret`;
+    в R-02 режимы разнесены на отдельные моды `control_point`, `snake`,
+    `timed_race` и `snake_campaign`.
   - **Готово:** `script_game_mode_test` проверяет, что legacy-загрузчик
     не видит schema 2 типы/режимы, а live-сессия компилирует
     `example:control_point` и регистрирует `turret:turret`;
@@ -1130,7 +1132,7 @@ repo может отличаться.
   - `vangers mod validate`, `vangers mod schema` diff, `vangers mod hash`,
     `ctest`.
   - **Сделано:** добавлены golden-выводы `tests/mod_golden/*` для
-    `scripts/mods/turret` и `scripts/mods/example` и CMake-гейт
+    всех встроенных модов `scripts/mods/*` и CMake-гейт
     `tests/mod_api_ci.cmake` (тест `mod_api_ci`), проверяющий
     `validate`, `schema` и `hash`; шаг `Mod API gates` добавлен в
     Linux и Windows MSVC workflows перед `ctest`.
@@ -1183,10 +1185,12 @@ repo может отличаться.
 ### Пост-рефакторинг: восстановление тестовых модов
 
 - [x] **R-01. Тестовые моды снова работают в live.**
-  - `scripts/mods/example` (schema 2): `example:control_point` (hot zone:
-    marker/score/result, `hold_ms`), `example:snake` (9 checkpoints,
-    owner progress, spawn ring, compass), `example:timed_race` (4
-    checkpoints + shared timer), `example:snake_campaign` (3 checkpoints).
+  - Изначально восстановлены в `scripts/mods/example` (schema 2):
+    `example:control_point` (hot zone: marker/score/result, `hold_ms`),
+    `example:snake` (9 checkpoints, owner progress, spawn ring, compass),
+    `example:timed_race` (4 checkpoints + shared timer),
+    `example:snake_campaign` (3 checkpoints); в R-02 разделены на отдельные
+    моды.
   - `scripts/mods/turret` (schema 2): `Y` разворачивает турель, владелец
     стреляет залпом из 8 replicated fireball-объектов, каждый клиент
     применяет 10% chip damage своему игроку через
@@ -1199,6 +1203,23 @@ repo может отличаться.
   - **Готово:** `vangers_mod validate`/goldens обновлены;
     `script_game_mode_test` прогоняет все режимы и турель через live
     сессию с network sink; `mod_api_ci` и профильные ctest зелёные.
+
+- [x] **R-02. Режимы разделены на отдельные моды.**
+  - `scripts/mods/control_point` (mod `control_point`, mode
+    `control_point:control_point`, типы `control_point:{marker,score,result}`);
+  - `scripts/mods/snake` (mod `snake`, mode `snake:snake`, типы
+    `snake:{checkpoint,progress}`);
+  - `scripts/mods/timed_race` (mod `timed_race`, mode
+    `timed_race:timed_race`, типы `timed_race:{checkpoint,progress,timer}`);
+  - `scripts/mods/snake_campaign` (mod `snake_campaign`, mode
+    `snake_campaign:snake_campaign`, типы
+    `snake_campaign:{checkpoint,progress}`);
+  - `scripts/mods/example` удалён; `scripts/mods/turret` остался отдельным
+    side-модом. У каждого мода свой набор golden-файлов `tests/mod_golden/<mod>.*`;
+    `tests/mod_api_ci.cmake` проверяет все пять модов;
+    `script_game_mode_test` и `tests/ui/run_mod_mode_menu.ps1` используют
+    новые имена.
+  - **Готово:** `mod_api_ci` и профильные ctest зелёные.
 
 ## 12.9. Что не входит
 

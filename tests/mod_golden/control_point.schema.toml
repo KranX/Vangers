@@ -1,0 +1,143 @@
+schema = 2
+name = "control_point"
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = []
+
+[[object_types]]
+name = "control_point:marker"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "active"
+type = "bool"
+
+[[object_types.properties]]
+name = "game_mode"
+type = "text"
+max_text = 32
+
+[[object_types.properties]]
+name = "held_ms"
+type = "int"
+min = 0
+max = 600000
+
+[[object_types.properties]]
+name = "holder_station"
+type = "int"
+min = 0
+max = 255
+
+[[object_types.properties]]
+name = "label"
+type = "text"
+max_text = 64
+
+[[object_types.properties]]
+name = "model"
+type = "text"
+max_text = 64
+
+[[object_types.properties]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[object_types.properties]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[object_types]]
+name = "control_point:result"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "finished"
+type = "bool"
+
+[[object_types.properties]]
+name = "game_mode"
+type = "text"
+max_text = 32
+
+[[object_types.properties]]
+name = "winner_station"
+type = "int"
+min = 0
+max = 255
+
+[[object_types]]
+name = "control_point:score"
+version = 1
+visible_to = "owner"
+
+[[object_types.properties]]
+name = "game_mode"
+type = "text"
+max_text = 32
+
+[[object_types.properties]]
+name = "hold_ms"
+type = "int"
+min = 0
+max = 86400000
+
+[[object_types.properties]]
+name = "station"
+type = "int"
+min = 0
+max = 255
+
+[[object_types.properties]]
+name = "target_ms"
+type = "int"
+min = 0
+max = 86400000
+
+[[multiplayer_modes]]
+name = "control_point:control_point"
+version = 1
+default_access = "owner"
+
+[[multiplayer_modes.object_types]]
+slot = "control_point"
+object_type = "control_point:marker"
+
+[[multiplayer_modes.object_types]]
+slot = "result"
+object_type = "control_point:result"
+
+[[multiplayer_modes.object_types]]
+slot = "score"
+object_type = "control_point:score"
+
+[[multiplayer_modes.access]]
+slot = "control_point"
+create = "host"
+update = "host"
+delete = "host"
+
+[[multiplayer_modes.access]]
+slot = "result"
+create = "host"
+update = "everyone"
+delete = "host"
+
+[[multiplayer_modes.access]]
+slot = "score"
+create = "owner"
+update = "owner"
+delete = "owner"
+
+[[multiplayer_modes.settings]]
+name = "hold_ms"
+type = "int"
+min = 1000
+max = 600000

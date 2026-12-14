@@ -6,12 +6,20 @@
 
 ## Unreleased — P3 cleanup
 
-### Restored test mods (R-01)
+### Restored test mods (R-01, R-02)
 
-- `scripts/mods/example` снова содержит полноценные schema 2 режимы:
-  `example:control_point` (hot zone с marker/score/result), `example:snake`
-  (9 checkpoint'ов, progress, spawn ring, compass), `example:timed_race`
-  (4 checkpoint'а + общий timer) и `example:snake_campaign`.
+- Schema 2 тестовые режимы разнесены на отдельные моды (R-02; изначально
+  восстановлены вместе в `scripts/mods/example`):
+  `scripts/mods/control_point` (`control_point:control_point`, hot zone),
+  `scripts/mods/snake` (`snake:snake`, 9 checkpoint'ов, progress, spawn
+  ring, compass), `scripts/mods/timed_race` (`timed_race:timed_race`,
+  4 checkpoint'а + общий timer) и `scripts/mods/snake_campaign`
+  (`snake_campaign:snake_campaign`, 3 checkpoint'а).
+- У каждого мода свои типы объектов в его namespace:
+  `control_point:{marker,score,result}`, `snake:{checkpoint,progress}`,
+  `timed_race:{checkpoint,progress,timer}`,
+  `snake_campaign:{checkpoint,progress}`; golden-файлы теперь по одному
+  набору на мод в `tests/mod_golden/*`.
 - `scripts/mods/turret` снова полноценная стреляющая турель: `Y`
   разворачивает объект, владелец стреляет 8 fireball'ами, клиенты применяют
   10% chip damage своему игроку; `vangers.mods.turret.deploy` сохранён.

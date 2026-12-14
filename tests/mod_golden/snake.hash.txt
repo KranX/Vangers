@@ -1,0 +1,7 @@
+name        snake
+version     1.0.0
+package     027d1c0fde72ec5f
+manifest    ae62f0f342be8227
+mod_schema  a58e5b855a8da9c8
+behavior    56bb6f4034ab4da3
+view        c575dafe7eecac9c

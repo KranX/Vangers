@@ -45,7 +45,7 @@ function(run_mod_gate mod command output_file)
 	endif()
 endfunction()
 
-foreach(mod turret example)
+foreach(mod turret control_point snake timed_race snake_campaign)
 	run_mod_gate("${mod}" validate "${mod}.validate.txt")
 	run_mod_gate("${mod}" schema "${mod}.schema.toml")
 	run_mod_gate("${mod}" hash "${mod}.hash.txt")

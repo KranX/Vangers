@@ -21,15 +21,15 @@ properties, access and visibility; it never runs Lua.
 ## 2. Mod declaration
 
 Types and modes are data in `mod:init(mod_schema)`; `mod:start(ctx)` registers
-behavior. `scripts/mods/example` ships the reference control-point (hot
-zone), checkpoint-race (`example:snake`, `example:timed_race`,
-`example:snake_campaign`) modes; `scripts/mods/turret` is the side-mod
-reference.
+behavior. `scripts/mods/control_point` ships the reference control-point
+(hot zone) mod, `scripts/mods/snake`, `scripts/mods/timed_race` and
+`scripts/mods/snake_campaign` ship the checkpoint-race modes;
+`scripts/mods/turret` is the side-mod reference.
 
 ```toml
 schema = 2
-name = "example"
-version = "2.0.0"
+name = "control_point"
+version = "1.0.0"
 api = 2
 requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
 ```
@@ -38,7 +38,7 @@ requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
 local mod = ...
 
 function mod:init(mod_schema)
-	local marker_type = mod_schema:add_object_type("example:control_point_marker", {
+	local marker_type = mod_schema:add_object_type("control_point:marker", {
 		visible_to = "everyone",
 		properties = {
 			holder_station = { type = "int", min = 0, max = 255 },
@@ -46,7 +46,7 @@ function mod:init(mod_schema)
 		},
 	})
 
-	local result_type = mod_schema:add_object_type("example:control_point_result", {
+	local result_type = mod_schema:add_object_type("control_point:result", {
 		visible_to = "everyone",
 		properties = {
 			finished = { type = "bool" },
@@ -54,7 +54,7 @@ function mod:init(mod_schema)
 		},
 	})
 
-	mod_schema:add_multiplayer_mode("example:control_point", {
+	mod_schema:add_multiplayer_mode("control_point:control_point", {
 		default_access = "owner",
 		object_types = {
 			control_point = marker_type,
@@ -71,7 +71,7 @@ function mod:init(mod_schema)
 end
 
 function mod:start(ctx)
-	local mode = mod:register_multiplayer_mode("example:control_point")
+	local mode = mod:register_multiplayer_mode("control_point:control_point")
 	mode:set_title("Control Point")
 	mode:set_setting_default("hold_ms", 30000)
 	mode:on_start(function(mode_ctx) end)
@@ -175,11 +175,14 @@ recovery mode; strict loads reject catalog mismatches. Engine state lives in
 
 ## 7. Built-in examples
 
-- `scripts/mods/example` — restored schema 2 test modes:
-  `example:control_point` (hot zone with marker/score/result and `hold_ms`),
-  `example:snake` (nine zig-zag checkpoints, owner progress),
-  `example:timed_race` (four checkpoints plus shared countdown timer) and
-  `example:snake_campaign` (three-checkpoint route).
+- `scripts/mods/control_point` — `control_point:control_point` hot zone
+  with `control_point:{marker,score,result}` and `hold_ms`.
+- `scripts/mods/snake` — `snake:snake` nine zig-zag checkpoints with
+  `snake:{checkpoint,progress}` and owner progress.
+- `scripts/mods/timed_race` — `timed_race:timed_race` four checkpoints
+  plus a shared countdown timer (`timed_race:{checkpoint,progress,timer}`).
+- `scripts/mods/snake_campaign` — `snake_campaign:snake_campaign`
+  three-checkpoint route (`snake_campaign:{checkpoint,progress}`).
 - `scripts/mods/turret` — side mod with replicated `turret:turret` and
   `turret:fireball` objects; `Y` deploys, the owner fires eight-fireball
   volleys, and every client applies 10% max-armor chip damage to its own

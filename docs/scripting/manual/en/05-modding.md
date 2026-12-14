@@ -209,8 +209,11 @@ non-functional stubs for the remaining target namespaces (`timer`, `rng`,
 before runtime. The target contract for all namespaces is in
 [`05-context.md`](../../../spec/mod-api/05-context.md).
 
-The shipped schema 2 test mods live in `scripts/mods/example` (Control Point /
-Hot Zone, Snake, Timed Race, Snake Campaign) and `scripts/mods/turret`
+The shipped schema 2 test mods are separate packages:
+`scripts/mods/control_point` (`control_point:control_point`, Control Point /
+Hot Zone), `scripts/mods/snake` (`snake:snake`), `scripts/mods/timed_race`
+(`timed_race:timed_race`), `scripts/mods/snake_campaign`
+(`snake_campaign:snake_campaign`) and `scripts/mods/turret`
 (deployable firing turret).
 
 ## 6. Data-only content packs

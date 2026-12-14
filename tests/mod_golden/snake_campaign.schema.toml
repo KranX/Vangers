@@ -1,0 +1,92 @@
+schema = 2
+name = "snake_campaign"
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = []
+
+[[object_types]]
+name = "snake_campaign:checkpoint"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "game_mode"
+type = "text"
+max_text = 32
+
+[[object_types.properties]]
+name = "index"
+type = "int"
+min = 0
+max = 63
+required = true
+
+[[object_types.properties]]
+name = "label"
+type = "text"
+max_text = 64
+
+[[object_types.properties]]
+name = "model"
+type = "text"
+max_text = 64
+
+[[object_types.properties]]
+name = "scale_percent"
+type = "int"
+min = 1
+max = 1000
+
+[[object_types.properties]]
+name = "z"
+type = "int"
+min = 0
+max = 4096
+
+[[object_types]]
+name = "snake_campaign:progress"
+version = 1
+visible_to = "owner"
+
+[[object_types.properties]]
+name = "expected"
+type = "int"
+min = -1
+max = 63
+
+[[object_types.properties]]
+name = "game_mode"
+type = "text"
+max_text = 32
+
+[[multiplayer_modes]]
+name = "snake_campaign:snake_campaign"
+version = 1
+default_access = "owner"
+
+[[multiplayer_modes.object_types]]
+slot = "checkpoint"
+object_type = "snake_campaign:checkpoint"
+
+[[multiplayer_modes.object_types]]
+slot = "progress"
+object_type = "snake_campaign:progress"
+
+[[multiplayer_modes.access]]
+slot = "checkpoint"
+create = "host"
+update = "host"
+delete = "host"
+
+[[multiplayer_modes.access]]
+slot = "progress"
+create = "owner"
+update = "owner"
+delete = "owner"
+
+[[multiplayer_modes.settings]]
+name = "checkpoints_number"
+type = "int"
+min = 1
+max = 64
