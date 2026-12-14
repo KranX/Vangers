@@ -1,0 +1,56 @@
+# Extension scenarios to test the architecture
+
+Baseline: `84eb5dd779ff4d9d49c330f4ef40b65f30cc2c2a`
+
+These are **probes, not supported features or an approved implementation plan**.
+They distinguish adding content, changing a rule, and changing the engine.
+Each has an observable success condition. Start with the first one: it crosses
+the real inventory boundary without requiring a new physical type or a script
+runtime. Run against copies of slots: [loading rewrites files](current/saves.md).
+
+## First probe: one more ordinary trade good
+
+Give one test good an existing cargo behavior and appearance, one source town,
+one buyer and a price. No special dialogue, quest, bonus, network mode or new
+physics. Reuse the artwork, **not the numeric identity**: the good must
+remain distinguishable from its model on [both sides of the UI](current/constraints.md#a-good-is-not-just-a-row-in-a-table).
+
+| Checkpoint | What would count as success |
+| --- | --- |
+| Compare the original game with the extended one on copies of the same old slot | Existing types, stored quotes, credits, task progress and positions resolve as before, even in shops that never sell the new good. |
+| Compare the source and buyer on a new game and a migrated slot | The new route works on a fresh start. Specify whether to retain or migrate [saved routes](current/saves.md#which-version-of-the-town-is-loaded); changing town data alone does not update them. |
+| Offer, drag, cancel, retry with insufficient funds | The unpaid row follows the cursor, including on insufficient funds. Cancel restores stock without a debit, income or delivery. |
+| Pay, exit, travel, enter the buyer's shop | One debit, one carried instance, same type and origin, valid position. Check the quote both before and after an [origin cycle](current/constraints.md#a-good-is-not-just-a-row-in-a-table): age can legitimately change. |
+| Save in town, reload, sell and leave | Exactly one item after reconciliation, one payment, no duplicate income on re-entry. Existing commodity counters remain independent. |
+| Existing pool at capacity | [Pool exhaustion](current/constraints.md#identity-and-capacity) is distinguishable from a missing type. The player does not silently lose paid cargo; any reclaimed item is accounted for. |
+| Missing live definition, missing UI template or duplicate ID | The conflicting definition can be identified before applying a wrong price, instantiating another item or mutating the only copy of a save. |
+
+Record which edits would be data alone and which would require native changes.
+In particular, separate **adding a definition** from **adding a new persistent
+counter**. If the first obstruction is the numeric identity or slot layout,
+that is the problem to isolate; a callback cannot repair it. No requirement
+to introduce a general registry, a new file format or Lua follows from this probe.
+
+Repeat with a fresh game in the **same process** after returning to the menu.
+Compare with a cold start to expose [state that survives teardown](current/state.md#returning-to-the-menu-is-not-a-full-reset).
+Compare [frame modes](current/overview.md#control-and-time) at transaction
+boundaries. Record cycle, dominance and the [random draw](current/overview.md#what-a-replay-would-have-to-control)
+for a fresh quote; two visits need not produce the same number.
+
+## Follow-up questions
+
+| Scenario | Existing boundary to examine | Success criterion |
+| --- | --- | --- |
+| Different passenger fare on one route | [Offers, dialogue statistics and settlement](current/flows.md#delivering-a-passenger) use different representations. | Only qualifying arrivals change the payout. Wrong town, aborted session, ordinary resale and reload after delivery do not repeat it. |
+| Additional delivery task using existing goods | [Town index ranges, token and progress](current/flows.md#completing-a-task) | An old task and passenger still resolve to the same town. Partial progress survives reload. A new task is independent of unrelated mechos stages; success changes luck once and cash is redeemed separately. |
+| A conditional price rule for one town | [Quote branches](current/constraints.md#rules-hidden-in-other-operations) vs [placement](current/flows.md#buying-an-item) | Display and debit agree both for a loaded offer and on a fresh visit; cancelling never charges. With the rule absent, odd spreads, disabled worlds and constructor previews stay unchanged. |
+| Another way to present the same shop | [Actint bindings](current/state.md#one-player-three-representations) and [save blocks](current/saves.md) | Reordering or redrawing offers cannot trigger another arrival, consume cargo or change credits. Closing with a held item has a specified outcome. |
+| A new passage between existing worlds | [Route table, live reload and UI links](current/flows.md#crossing-worlds) | Each direction has one unambiguous return. Check camera and unit position, intact cargo and one active player. After reload, compare saved passages with UI links. |
+| Enable one extension in a network session | [World and ID limits](current/constraints.md#identity-and-capacity) and [network notes](../../multiplayer-netid-architecture-notes.md) | Peers agree on identity and outcome, including re-entry, or incompatible content is rejected before play. Single-player success is not network evidence. |
+
+**When to evaluate a scripting language:** identify a concrete behavior that
+existing data cannot express. Describe its input, result, permitted mutations,
+failure behavior and persistence needs using the traces above. If evaluating a
+price requires exposing a mutable matrix, a live pointer or an entire UVS
+object, the internal boundary is still unclear. No language choice is needed
+to establish that.
