@@ -36,9 +36,22 @@ then a presentation-only `?`. Neither fallback changes the stored UTF-8.
 - FreeType receives both native-output scales through SDL3_ttf, including narrow
   and wide legacy cell variants. Window resizing does not change wrapping or
   hit boxes. Neither axis of a rendered letter is stretched from an 800×600 image.
-- Drawing at 18 pixels per em or below uses light vertical hinting for small-text
+- Narrow proportional range cells keep their baseline and line height but fit
+  the primary outlines uniformly. Counters fit to the cell width. Below design
+  size, use the midpoint of the width and height fits (13.3 px for 7×14
+  `cfont01`), so letters are not cramped and figures do not stretch upwards.
+  Drawing and advances use the same scale. Spaces and NBSP take the range
+  font's space advance (5 px for `cfont01`) before caller spacing. Colour
+  highlighting does not affect metrics. Fallback glyphs keep their own scale.
+- Drawing at 18 pixels per cell or below uses light vertical hinting for small-text
   clarity. Larger output and all layout metrics remain unhinted. This does not
   change the font asset, advances, wrapping, or the legacy bitmap control icons.
+- Thin strokes split between pixels get a coverage lift, not a wider outline:
+  for coverage `a` in [0,1], add `4 * weight * (a * (1-a))²`. The weight fades
+  from 1 at 14 output pixels per cell (shop prices) to 0 at 18. The fixed
+  16-pixel description panel gets half strength. Empty gaps and solid pixels
+  stay unchanged, including on the fallback face. Compact figures only need
+  this lift below 14 output pixels; it reaches full strength at 10.
 - Standard-font borders are an output effect, not baked into the outlines.
   Packed numeric/price colours and the currency sign remain supported.
   Range fonts select the existing palette bank/intensity; antialiasing coverage
@@ -107,8 +120,9 @@ plus range/standard counter origins at 1×/2× output. The composed question
 must keep the end of its prefix (the `ь` in `А что иль кто есть`): only the menu
 set clears the shared canvas. A child's allocation may overlap its neighbour
 to accommodate longer topics.
-The glyph test checks complete soft-sign coverage, light hinting at 1×, unhinted
-outlines at 2×, and a return to 1× without changing layout metrics.
+The glyph test checks complete soft-sign and digit coverage, light hinting at
+1×, unhinted outlines at 2×, a return to 1× without changing layout metrics
+and compact RU/EN shop rows against bitmap reference advances.
 
 For visual checks, use separate game-data copies. Compare RU/EN dialogue,
 question selectors, shop prices, hover prompts and inventory at 800×600 and

@@ -1,8 +1,10 @@
 #include "actint/ttf_font.h"
+#include "text/glyph_surface.h"
 #include "text_layer.h"
 #include <SDL3_ttf/SDL_ttf.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -238,34 +240,58 @@ int main() {
 
 	// Low-resolution strokes get light vertical grid fitting, but enlarged
 	// output retains the unhinted outlines. Exercise both transitions on one face.
-	const auto soft_sign = font.layout("ь", style);
-	const auto word_width = font.layout("есть", style).width;
 	std::unique_ptr<TTF_Font, decltype(&TTF_CloseFont)> reference_font(
 		TTF_OpenFont(TEST_FONT, 18), TTF_CloseFont
 	);
 	check(bool(reference_font), "Cannot open hinting reference font");
-	for (int scale : {1, 2, 1}) {
-		TTF_SetFontHinting(reference_font.get(), scale == 1 ? TTF_HINTING_LIGHT : TTF_HINTING_NONE);
+	struct Sample {
+		int width, height, scale;
+		double weight;
+		char32_t cp = U'ь';
+	};
+	constexpr Sample samples[] = {{10, 18, 1, 0},
+		{10, 18, 2, 0},
+		{7, 14, 1, 1},
+		{7, 14, 2, 0},
+		{7, 14, 1, 0, U'8'},
+		{7, 14, 2, 0, U'8'},
+		{12, 24, 1, 0, U'5'},
+		{15, 29, 1, 0, U'0'},
+		{10, 16, 1, 0.5},
+		{10, 18, 1, 0}};
+	for (auto [width, height, scale, weight, cp] : samples) {
+		auto cell = style;
+		cell.cell_width = width;
+		cell.cell_height = height;
+		cell.range = width != 10;
+		char encoded[5]{};
+		SDL_UCS4ToUTF8(cp, encoded);
+		const auto run = font.layout(encoded, cell);
+		const auto word_width = font.layout("есть", cell).width;
+		TTF_SetFontHinting(
+			reference_font.get(), height * scale <= 18 ? TTF_HINTING_LIGHT : TTF_HINTING_NONE
+		);
+		// cfont01 fits halfway between a 12.6px and a 14px em.
+		const int xdpi = int(std::lround((width == 7 ? 13.3 : width * 1.8) * 72 * scale));
+		const int ydpi = cell.range ? xdpi : height * scale * 72;
 		check(
-			TTF_SetFontSizeDPI(reference_font.get(), 1, 18 * scale * 72, 18 * scale * 72),
+			TTF_SetFontSizeDPI(reference_font.get(), 1, xdpi, ydpi),
 			"Cannot size hinting reference font"
 		);
 		int minx = 0, maxy = 0;
 		check(
-			TTF_GetGlyphMetrics(
-				reference_font.get(), 0x44c, &minx, nullptr, nullptr, &maxy, nullptr
-			),
-			"Cannot measure soft sign"
+			TTF_GetGlyphMetrics(reference_font.get(), cp, &minx, nullptr, nullptr, &maxy, nullptr),
+			"Cannot measure reference glyph"
 		);
 		std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> glyph(
-			TTF_GetGlyphImage(reference_font.get(), 0x44c, nullptr), SDL_DestroySurface
+			TTF_GetGlyphImage(reference_font.get(), cp, nullptr), SDL_DestroySurface
 		);
-		check(bool(glyph), "Cannot render reference soft sign");
-		const auto raster = soft_sign.image->rasterize(
-			soft_sign.ink_bounds.w * scale, soft_sign.ink_bounds.h * scale
-		);
+		check(bool(glyph), "Cannot render reference glyph");
+		const auto raster =
+			run.image->rasterize(run.ink_bounds.w * scale, run.ink_bounds.h * scale);
 		std::vector<uint8_t> expected(raster.pixels.size());
-		const int left = scale + minx, top = 16 * scale - maxy;
+		const int left = scale + minx,
+				  top = int(std::lround((1 + height * 15.0 / 18) * scale)) - maxy;
 		for (int y = 0; y < glyph->h; ++y) {
 			const auto *row = reinterpret_cast<const uint32_t *>(
 				static_cast<const uint8_t *>(glyph->pixels) + y * glyph->pitch
@@ -277,16 +303,41 @@ int main() {
 				check(
 					left + x >= 0 && left + x < raster.width && top + y >= 0 &&
 						top + y < raster.height,
-					"Soft-sign ink extends beyond its run allocation"
+					"Reference ink extends beyond its run allocation"
 				);
-				expected[(top + y) * raster.width + left + x] = alpha;
+				expected[(top + y) * raster.width + left + x] =
+					vangers::text::glyph::strengthen_ink(alpha, weight);
 			}
 		}
 		for (size_t i = 0; i < expected.size(); ++i)
-			check(raster.pixels[i].alpha == expected[i], "Unexpected soft-sign raster/hinting");
+			check(raster.pixels[i].alpha == expected[i], "Unexpected glyph raster/hinting");
 		check(
-			font.layout("есть", style).width == word_width, "Drawing hinting changed layout metrics"
+			font.layout("есть", cell).width == word_width, "Drawing hinting changed layout metrics"
 		);
+	}
+	// Original 7x14 shop advances, including one pixel of caller spacing.
+	// Keep a small tolerance for proportional outlines; no private BML required.
+	{
+		auto shop = style;
+		shop.cell_width = 7;
+		shop.cell_height = 14;
+		shop.range = true;
+		shop.space_width = 5;
+		shop.colour = 48 | (64u << 16);
+		check(font.layout(" \u00a0", shop).width == 12, "Compact spaces lost their bearings");
+		check(
+			std::abs(font.layout("Броня: 90 Скорость: 8", shop).width - 136) <= 3 &&
+				std::abs(font.layout("Armor: 90 Velocity: 8", shop).width - 132) <= 3,
+			"Compact shop rows drifted from the bitmap panel"
+		);
+		const auto price = font.layout("価格： 5477 $", shop);
+		shop.highlight_numbers = false;
+		const auto plain = font.layout("価格： 5477 \uE000", shop);
+		check(price.width == plain.width, "Price highlighting changed compact advances");
+		const auto a = price.image->rasterize(price.ink_bounds.w, price.ink_bounds.h);
+		const auto b = plain.image->rasterize(plain.ink_bounds.w, plain.ink_bounds.h);
+		for (size_t i = 0; i < a.pixels.size(); ++i)
+			check(a.pixels[i].alpha == b.pixels[i].alpha, "Price colour changed compact ink");
 	}
 	const auto disk_layout = font.layout("Привет 09", style);
 	const auto embedded_layout = embedded.layout("Привет 09", style);
@@ -442,6 +493,21 @@ int main() {
 				"Fixed pitch stretched or repositioned a glyph's outline"
 			);
 		}
+		// The 16/20px fallback must keep even one-pixel gaps in the raised face.
+		// Its projected body is separate from the front mask.
+		const auto plain = display.layout("記録", fixed);
+		fixed.range = fixed.embossed = true;
+		const auto raised = display.layout("記録", fixed);
+		const auto a = plain.image->rasterize(plain.ink_bounds.w, plain.ink_bounds.h);
+		const auto b = raised.image->rasterize(raised.ink_bounds.w, raised.ink_bounds.h);
+		const int pad = plain.ink_bounds.x - raised.ink_bounds.x;
+		for (int y = 0; y < a.height; ++y)
+			for (int x = 0; x < a.width; ++x)
+				check(
+					bool(a.pixels[y * a.width + x].alpha) ==
+						bool(b.pixels[(y + pad) * b.width + x + pad].alpha),
+					"ACS fallback filled a gap or lost a stroke"
+				);
 	}
 	// ACS material uses only TTF ink, with small optical compensation and an
 	// unchanged advance. Exercise Latin, Cyrillic and non-CP866 ink.

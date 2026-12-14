@@ -668,6 +668,12 @@ void chat_button_bounds_test(RenderFixture &fixture) {
 void actint_flow_test(bool native) {
 	RenderFixture fixture(native);
 	fixed_item_panel_test(fixture);
+	// A range font can have a wider space than the TTF design. Use the
+	// loaded bearings in both renderers, not a scaled four-pixel space.
+	auto &left = aScrFonts32[0]->LeftOffs[' '];
+	--left;
+	check(aStrLen32Utf8(" ", 0, 1) == 6, "Lost range font space advance");
+	++left;
 	{
 		InfoPanel comments;
 		comments.flags |= IP_RANGE_FONT;
