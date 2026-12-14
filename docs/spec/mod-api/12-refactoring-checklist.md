@@ -568,10 +568,13 @@
     schema 2 module environment скрывает глобальный `vangers`.
   - **Готово:** negative-тесты по каждой capability.
 
-- [ ] **P1-09. Content TOML без legacy-секций.**
+- [x] **P1-09. Content TOML без legacy-секций.**
   - Запретить `[[objects]]` и `[[game_modes]]` в `content/**/*.toml`;
     ошибка `manifest_legacy_mod_schema_section`.
   - **Файлы:** `src/script/game_data.cpp`.
+  - **Сделано:** `ContentPackManifest` хранит `schema`; для `schema = 2`
+    секции `objects`/`game_modes` отклоняются с
+    `manifest_legacy_mod_schema_section`.
   - **Готово:** тест на каждый legacy-раздел.
 
 - [ ] **P1-10. P1 docs и тесты.**

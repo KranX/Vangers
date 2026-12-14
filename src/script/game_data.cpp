@@ -1060,6 +1060,7 @@ struct ContentPackManifest {
 	std::vector<std::string> dependencies;
 	std::vector<std::string> capabilities;
 	std::vector<std::string> content_paths;
+	int schema = 1;
 	bool enabled = true;
 	bool valid = true;
 };
@@ -2014,6 +2015,19 @@ bool GameData::LoadContentPacks(
 		}
 
 		bool manifest_ok = true;
+		const auto schema_entry = table.find("schema");
+		if (schema_entry != table.end()) {
+			if (!schema_entry->second.is_integer() ||
+				schema_entry->second.as_integer() < 1 ||
+				schema_entry->second.as_integer() > 2) {
+				add_warning(
+					"type pack " + manifest.name + ": schema must be 1 or 2"
+				);
+				manifest_ok = false;
+			} else {
+				manifest.schema = static_cast<int>(schema_entry->second.as_integer());
+			}
+		}
 		const auto enabled_entry = table.find("enabled");
 		if (enabled_entry != table.end()) {
 			if (!enabled_entry->second.is_boolean()) {
@@ -2242,6 +2256,14 @@ bool GameData::LoadContentPacks(
 						return false;
 					}
 					continue;
+				}
+				if (manifest.schema == 2 &&
+					(section_name == "objects" || section_name == "game_modes")) {
+					add_warning(
+						"type pack " + pack_path.generic_string() +
+						": manifest_legacy_mod_schema_section: " + section_name
+					);
+					return false;
 				}
 				if (section_name == "game_modes") {
 					if (!section_value.is_array() ||
@@ -5414,7 +5436,6 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_setfield(L, -2, "text");
 	lua_pushcfunction(L, LuaContentToml);
 	lua_setfield(L, -2, "toml");
-	WrapReadOnly(L, lua_gettop(L));
 	lua_setfield(L, vangers_index, "content");
 
 	lua_pop(L, 1); // vangers

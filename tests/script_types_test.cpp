@@ -224,6 +224,50 @@ int main() {
 	}
 	Check(bad_pack_warning, "duplicate pack is rejected");
 	Check(traversal_warning, "path traversal is rejected");
+
+	GameData legacy_sections;
+	Check(legacy_sections.LoadDirectory(directory, &error), "load legacy sections base", error);
+	std::vector<std::string> legacy_warnings;
+	Check(
+		legacy_sections.LoadContentPacks(
+			std::string(TEST_DATA_DIR) + "/type_packs/legacy_sections/mods",
+			&legacy_warnings,
+			&error
+		),
+		"legacy section pack does not abort",
+		error
+	);
+	bool legacy_section_warning = false;
+	for (const std::string &warning : legacy_warnings) {
+		if (warning.find("manifest_legacy_mod_schema_section") != std::string::npos) {
+			legacy_section_warning = true;
+		}
+	}
+	Check(legacy_section_warning, "schema 2 content rejects legacy sections");
+
+	GameData legacy_mode_sections;
+	Check(
+		legacy_mode_sections.LoadDirectory(directory, &error),
+		"load legacy mode sections base",
+		error
+	);
+	std::vector<std::string> legacy_mode_warnings;
+	Check(
+		legacy_mode_sections.LoadContentPacks(
+			std::string(TEST_DATA_DIR) + "/type_packs/legacy_sections_modes/mods",
+			&legacy_mode_warnings,
+			&error
+		),
+		"legacy game_modes pack does not abort",
+		error
+	);
+	bool legacy_mode_warning = false;
+	for (const std::string &warning : legacy_mode_warnings) {
+		if (warning.find("manifest_legacy_mod_schema_section") != std::string::npos) {
+			legacy_mode_warning = true;
+		}
+	}
+	Check(legacy_mode_warning, "schema 2 content rejects legacy game_modes");
 	Check(packed.Types().Count(TypeCategory::Object) == 1, "pack object count");
 	Check(packed.Types().Count(TypeCategory::Effect) == 10, "pack effect count");
 	Check(packed.Types().Count(TypeCategory::Item) == 3, "pack item count");

@@ -1,0 +1,4 @@
+schema = 2
+name = "legacy_sections_modes"
+capabilities = ["content"]
+content = ["content/game_modes.toml"]
