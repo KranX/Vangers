@@ -94,6 +94,72 @@ void SetSubtable(lua_State *L, int index, const char *name) {
 	lua_setfield(L, index, name);
 }
 
+bool HasCapability(const std::vector<std::string> &requires, std::string_view prefix) {
+	for (const std::string &capability : requires) {
+		if (capability == prefix) {
+			return true;
+		}
+		if (capability.size() > prefix.size() &&
+			capability.compare(0, prefix.size(), prefix) == 0 &&
+			capability[prefix.size()] == '.') {
+			return true;
+		}
+	}
+	return false;
+}
+
+const char *HostCapabilityName(std::string_view key, const char *hint) {
+	if (key == "content" || key == "world" || key == "net" ||
+		key == "multiplayer_mode" || key == "input" || key == "ui" || key == "audio" ||
+		key == "fx") {
+		return hint;
+	}
+	return nullptr;
+}
+
+int CtxIndex(lua_State *L) {
+	const std::string key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
+	lua_getfield(L, lua_upvalueindex(1), key.c_str());
+	if (!lua_isnil(L, -1)) {
+		auto *run = static_cast<RunState *>(lua_touserdata(L, lua_upvalueindex(2)));
+		const char *hint = nullptr;
+		std::string_view prefix;
+		if (key == "content") {
+			hint = "content";
+			prefix = "content";
+		} else if (key == "world") {
+			hint = "world.read";
+			prefix = "world";
+		} else if (key == "net") {
+			hint = "net.objects";
+			prefix = "net";
+		} else if (key == "multiplayer_mode") {
+			hint = "multiplayer_mode";
+			prefix = "multiplayer_mode";
+		} else if (key == "input" || key == "ui" || key == "audio" || key == "fx") {
+			hint = key.c_str();
+			prefix = key;
+		}
+		if (hint != nullptr && run != nullptr &&
+			!HasCapability(run->schema->requires, prefix)) {
+			return luaL_error(
+				L,
+				"mod '%s' requires '%s'",
+				run->schema->name.c_str(),
+				HostCapabilityName(key, hint)
+			);
+		}
+		return 1;
+	}
+	lua_pop(L, 1);
+	lua_pushnil(L);
+	return 1;
+}
+
+int CtxNewIndex(lua_State *L) {
+	return luaL_error(L, "ctx_read_only: ctx is read-only");
+}
+
 void OpenSandbox(lua_State *L) {
 	static const luaL_Reg safe_libraries[] = {
 		{"_G", luaopen_base},
@@ -130,9 +196,15 @@ void OpenSandbox(lua_State *L) {
 	lua_pop(L, 1);
 }
 
-void PushValidationContext(lua_State *L) {
+void PushValidationContext(lua_State *L, RunState *run) {
 	lua_newtable(L);
 	const int ctx = lua_gettop(L);
+	lua_pushlstring(L, run->schema->name.data(), run->schema->name.size());
+	lua_setfield(L, ctx, "name");
+	lua_pushlstring(L, run->schema->version.data(), run->schema->version.size());
+	lua_setfield(L, ctx, "version");
+	lua_pushinteger(L, run->schema->api);
+	lua_setfield(L, ctx, "api");
 
 	SetFunction(L, ctx, "log", StubNoop);
 	SetSubtable(L, ctx, "diagnostics");
@@ -231,6 +303,20 @@ void PushValidationContext(lua_State *L) {
 	lua_getfield(L, ctx, "fx");
 	SetFunction(L, -1, "request", StubNotAvailable);
 	lua_pop(L, 1);
+
+	lua_newtable(L);
+	const int proxy = lua_gettop(L);
+	lua_newtable(L);
+	lua_pushvalue(L, ctx);
+	lua_pushlightuserdata(L, run);
+	lua_pushcclosure(L, CtxIndex, 2);
+	lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, CtxNewIndex);
+	lua_setfield(L, -2, "__newindex");
+	lua_pushliteral(L, "ctx");
+	lua_setfield(L, -2, "__metatable");
+	lua_setmetatable(L, proxy);
+	lua_remove(L, ctx);
 }
 
 void PushObjectTypeHandle(lua_State *L, RunState *run, std::size_t index) {
@@ -790,7 +876,7 @@ bool RunModBehaviorSandbox(
 	lua_pushcclosure(L, RegisterMultiplayerMode, 1);
 	lua_rawset(L, module);
 
-	PushValidationContext(L);
+	PushValidationContext(L, &run);
 	const int ctx = lua_gettop(L);
 
 	run.in_start = true;

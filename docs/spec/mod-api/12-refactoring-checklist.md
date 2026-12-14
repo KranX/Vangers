@@ -285,15 +285,20 @@
   - **Готово:** control-point и checkpoint-race примеры;
     `behavior_*` тесты.
 
-- [ ] **P0-13. `ctx` и gating.**
+- [~] **P0-13. `ctx` и gating.**
   - Core: `log`, `diagnostics`, `events`, `timer`, `rng`, `save`,
     `mods`.
   - Host: `content`, `world`, `net`, `multiplayer_mode`, `input`, `ui`,
     `audio`, `fx` — только по `requires`.
   - `ctx` read-only; `requires_missing` с подсказкой, какую capability
     добавить.
-  - **Файлы:** новый `src/script/mod_context.{h,cpp}`,
+  - **Файлы:** `src/script/mod_behavior.cpp`,
     `src/script/live_session.cpp`.
+  - **Сделано:** validation `ctx` с `name`/`version`/`api`, core-поля,
+    host-поля по `requires`, ошибка `mod '<name>' requires '<cap>'`,
+    `ctx_read_only` на запись, negative-тесты для `ui` и записи.
+  - **Осталось:** глубокая read-only защита вложенных таблиц,
+    `ctx.mods` по declared dependencies, live gating.
   - **Готово:** negative-тесты на каждую capability.
 
 - [ ] **P0-14. `ctx.net.objects` и `ObjectCreation`.**

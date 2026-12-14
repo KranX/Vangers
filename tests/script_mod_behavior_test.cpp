@@ -37,6 +37,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	CompiledModSchema schema;
 	schema.name = "example";
 	schema.version = "1.0.0";
+	schema.requires = {"net.objects", "world.read"};
 	ObjectTypeSchema object;
 	object.name = "example:thing";
 	object.visible_to = ObjectVisibility::Everyone;
@@ -93,6 +94,10 @@ int main() {
 			"  assert(ctx.world.status().connected == false)\n"
 			"  local created, reason = ctx.net.objects.create('example:thing', {})\n"
 			"  assert(created == nil and reason == 'not_available')\n"
+			"  local ok, err = pcall(function() return ctx.ui end)\n"
+			"  assert(not ok and tostring(err):find(\"requires 'ui'\") ~= nil, tostring(err))\n"
+			"  local write_ok, write_err = pcall(function() ctx.name = 'other' end)\n"
+			"  assert(not write_ok and tostring(write_err):find('ctx_read_only') ~= nil)\n"
 			"end\n"
 			"return mod\n"
 		);

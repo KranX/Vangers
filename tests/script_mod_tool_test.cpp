@@ -54,7 +54,7 @@ const char *kManifest =
 	"name = \"example\"\n"
 	"version = \"1.0.0\"\n"
 	"api = 2\n"
-	"requires = [\"net.objects\"]\n"
+	"requires = [\"net.objects\", \"world.read\"]\n"
 	"dependencies = []\n";
 
 const char *kMain =
