@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -18,6 +19,20 @@ SDL_Rect intersection(SDL_Rect a, SDL_Rect b) {
 	SDL_Rect result{};
 	SDL_GetRectIntersection(&a, &b, &result);
 	return result;
+}
+
+SDL_Rect unite(SDL_Rect a, SDL_Rect b) {
+	SDL_Rect result{};
+	SDL_GetRectUnion(&a, &b, &result);
+	return result;
+}
+
+SDL_Rect scaled(SDL_Rect rect, double sx, double sy) {
+	const int x = int(std::lround(rect.x * sx)), y = int(std::lround(rect.y * sy));
+	return {x,
+		y,
+		int(std::lround((rect.x + rect.w) * sx)) - x,
+		int(std::lround((rect.y + rect.h) * sy)) - y};
 }
 
 uint32_t over(uint32_t dst, Pixel src, const SDL_Color *palette) {
@@ -223,6 +238,131 @@ void Layer::copy(const Layer &source, SDL_Rect from, int x, int y, const uint8_t
 	}
 }
 
+SDL_Rect Layer::update_occlusion(
+	TextureCache &cache,
+	const uint8_t *indexed,
+	const uint32_t *rgba,
+	int pitch
+) const {
+	const SDL_Rect viewport{0, 0, cache.source_width, cache.source_height};
+	SDL_Rect dirty{};
+	// Only visible cells matter. Newly painted cells are sampled before
+	// composing, even if they were outside the previous frame's text.
+	for (const auto &draw : draws_) {
+		const auto clip = intersection(draw.bounds, viewport);
+		if (SDL_RectEmpty(&clip))
+			continue;
+		for (int y = clip.y; y < clip.y + clip.h; ++y) {
+			const auto *visible = draw.visible.data() + size_t(y - draw.bounds.y) * draw.bounds.w;
+			auto *row = cache.occlusion.data() + size_t(y) * cache.source_width;
+			int first = clip.x + clip.w, last = -1;
+			for (int x = clip.x; x < clip.x + clip.w; ++x) {
+				if (!visible[x - draw.bounds.x])
+					continue;
+				const auto i = size_t(y) * pitch + x;
+				const bool covered = (indexed && indexed[i]) || (rgba && (rgba[i] >> 24));
+				if (row[x] != covered) {
+					row[x] = covered;
+					first = std::min(first, x);
+					last = x;
+				}
+			}
+			if (first <= last)
+				dirty = unite(dirty, {first, y, last - first + 1, 1});
+		}
+	}
+	return dirty;
+}
+
+SDL_Rect Layer::update(
+	TextureCache &cache,
+	int width,
+	int height,
+	int source_width,
+	int source_height,
+	const SDL_Color *palette,
+	const uint8_t *indexed,
+	const uint32_t *rgba,
+	int pitch
+) const {
+	const bool masked = indexed || rgba;
+	if (!palette || width <= 0 || height <= 0 || source_width <= 0 || source_height <= 0 ||
+		(masked && pitch < std::min(width_, source_width)))
+		throw std::invalid_argument("Invalid text texture geometry or palette");
+	const size_t mask_size = masked ? size_t(source_width) * source_height : 0;
+	const bool reset = cache.width != width || cache.height != height ||
+					   cache.source_width != source_width || cache.source_height != source_height ||
+					   cache.occlusion.size() != mask_size;
+	if (reset) {
+		cache.width = width;
+		cache.height = height;
+		cache.source_width = source_width;
+		cache.source_height = source_height;
+		cache.occlusion.resize(mask_size);
+	}
+	SDL_Rect dirty = masked ? update_occlusion(cache, indexed, rgba, pitch) : SDL_Rect{};
+	const bool repaint = reset || cache.version != version_ ||
+						 std::memcmp(cache.palette.data(), palette, sizeof(cache.palette)) != 0;
+	if (repaint) {
+		// The last texture survives empty frames. Include its old bounds so
+		// moving or shortening a label also removes the previous ink.
+		SDL_Rect bounds{};
+		for (const auto &draw : draws_)
+			bounds = unite(bounds, intersection(draw.bounds, {0, 0, source_width, source_height}));
+		dirty = unite(cache.bounds, bounds);
+		cache.bounds = bounds;
+		cache.version = version_;
+		std::memcpy(cache.palette.data(), palette, sizeof(cache.palette));
+	}
+
+	const auto *mask = masked ? cache.occlusion.data() : nullptr;
+	const SDL_Rect output{0, 0, width, height};
+	if (reset) {
+		render_into(
+			cache.pixels, width, height, source_width, source_height, palette, mask, source_width
+		);
+		return output;
+	}
+	if (SDL_RectEmpty(&dirty))
+		return {};
+	dirty = scaled(dirty, double(width) / source_width, double(height) / source_height);
+	// Each draw rounds its own edges. For a partial mask change its samples can
+	// extend one output pixel beyond the globally rounded edge on each side.
+	if (!repaint)
+		dirty = intersection({dirty.x - 1, dirty.y - 1, dirty.w + 2, dirty.h + 2}, output);
+	if (SDL_RectEmpty(&dirty))
+		return {};
+
+	// Bound the comparison scratch space to 1 MiB instead of a second 4K frame.
+	// A new run or a palette change can still give identical output.
+	constexpr int max_pixels = 1024 * 1024 / sizeof(uint32_t);
+	const int rows = std::max(1, max_pixels / dirty.w);
+	SDL_Rect upload{};
+	for (int y = dirty.y; y < dirty.y + dirty.h; y += rows) {
+		const SDL_Rect band{dirty.x, y, dirty.w, std::min(rows, dirty.y + dirty.h - y)};
+		render_into(
+			cache.scratch,
+			width,
+			height,
+			source_width,
+			source_height,
+			palette,
+			mask,
+			source_width,
+			&band
+		);
+		for (int i = 0; i < band.h; ++i) {
+			auto *dst = cache.pixels.data() + size_t(y + i) * width + band.x;
+			const auto *src = cache.scratch.data() + size_t(i) * band.w;
+			if (std::memcmp(dst, src, sizeof(uint32_t) * band.w) != 0) {
+				std::copy_n(src, band.w, dst);
+				upload = unite(upload, {band.x, y + i, band.w, 1});
+			}
+		}
+	}
+	return upload;
+}
+
 void Layer::render_into(
 	std::vector<uint32_t> &output,
 	int width,
@@ -231,31 +371,32 @@ void Layer::render_into(
 	int source_height,
 	const SDL_Color *palette,
 	const uint8_t *occlusion,
-	int pitch
+	int pitch,
+	const SDL_Rect *region
 ) const {
 	if (width <= 0 || height <= 0 || source_width <= 0 || source_height <= 0 || !palette) {
 		output.clear();
 		return;
 	}
-	output.assign(size_t(width) * height, 0);
+	const SDL_Rect target =
+		region ? intersection(*region, {0, 0, width, height}) : SDL_Rect{0, 0, width, height};
+	output.assign(size_t(target.w) * target.h, 0);
 	const double scale_x = double(width) / source_width, scale_y = double(height) / source_height;
 	for (const auto &draw : draws_) {
 		if (draw.bounds.x + draw.bounds.w <= 0 || draw.bounds.y + draw.bounds.h <= 0 ||
 			draw.bounds.x >= source_width || draw.bounds.y >= source_height)
 			continue;
-		const int left = int(std::lround(draw.bounds.x * scale_x));
-		const int top = int(std::lround(draw.bounds.y * scale_y));
-		const int right = int(std::lround((draw.bounds.x + draw.bounds.w) * scale_x));
-		const int bottom = int(std::lround((draw.bounds.y + draw.bounds.h) * scale_y));
-		if (right <= left || bottom <= top)
+		const auto native = scaled(draw.bounds, scale_x, scale_y);
+		const auto clip = intersection(native, target);
+		if (SDL_RectEmpty(&clip))
 			continue;
-		const auto raster_ptr = draw.image->rasterize_cached(right - left, bottom - top);
-		if (!raster_ptr || raster_ptr->width != right - left ||
-			raster_ptr->height != bottom - top ||
-			raster_ptr->pixels.size() != size_t(raster_ptr->width) * raster_ptr->height)
+		const int left = native.x, top = native.y;
+		const auto raster_ptr = draw.image->rasterize_cached(native.w, native.h);
+		if (!raster_ptr || raster_ptr->width != native.w || raster_ptr->height != native.h ||
+			raster_ptr->pixels.size() != size_t(native.w) * native.h)
 			throw std::runtime_error("Invalid native text raster dimensions");
 		const auto &raster = *raster_ptr;
-		for (int y = std::max(0, top); y < std::min(height, bottom); ++y) {
+		for (int y = clip.y; y < clip.y + clip.h; ++y) {
 			const int local_y =
 				std::min(draw.bounds.h - 1, int((y - top + 0.5) * draw.bounds.h / raster.height));
 			const int logical_y = local_y + draw.bounds.y;
@@ -264,8 +405,8 @@ void Layer::render_into(
 			const auto *vis_row = draw.visible.data() + size_t(local_y) * draw.bounds.w;
 			const auto *occ_row = occlusion ? occlusion + size_t(logical_y) * pitch : nullptr;
 			const auto *src_row = raster.pixels.data() + size_t(y - top) * raster.width;
-			auto *dst_row = output.data() + size_t(y) * width;
-			for (int x = std::max(0, left); x < std::min(width, right); ++x) {
+			auto *dst_row = output.data() + size_t(y - target.y) * target.w;
+			for (int x = clip.x; x < clip.x + clip.w; ++x) {
 				const int local_x = std::min(
 					draw.bounds.w - 1, int((x - left + 0.5) * draw.bounds.w / raster.width)
 				);
@@ -277,10 +418,11 @@ void Layer::render_into(
 				if (occ_row && occ_row[logical_x])
 					continue;
 				const auto pixel = src_row[x - left];
+				auto &dst = dst_row[x - target.x];
 				if (pixel.border_alpha)
-					dst_row[x] = over(dst_row[x], {pixel.border, pixel.border_alpha}, palette);
+					dst = over(dst, {pixel.border, pixel.border_alpha}, palette);
 				if (pixel.alpha)
-					dst_row[x] = over(dst_row[x], pixel, palette);
+					dst = over(dst, pixel, palette);
 			}
 		}
 	}

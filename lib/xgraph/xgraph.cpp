@@ -328,12 +328,8 @@ void XGR_Screen::destroy_surfaces() {
 		SDL_DestroyTexture(texture);
 		texture = nullptr;
 	}
-	for (auto &cache : textCache) {
-		cache.valid = false;
-		cache.layer_ptr = nullptr;
-		cache.occlusion.clear();
-		cache.pixels.clear();
-	}
+	for (auto &cache : textCache)
+		cache = {};
 	SDL_DestroyTexture(sdlTexture);
 	SDL_DestroyTexture(HDBackgroundTexture);
 
@@ -992,38 +988,11 @@ void XGR_Screen::present_native_text() {
 	const void *buffers[]{get_default_render_buffer(), get_2d_render_buffer()};
 	for (int index = 0; index < 2; ++index) {
 		auto *layer = xgr::text::find(buffers[index]);
-		auto &cache = textCache[index];
-		if (!layer || layer->empty()) {
-			cache.valid = false;
+		if (!layer || layer->empty())
 			continue;
-		}
-		bool occlusion_changed = false;
-		if (index == 0) {
-			const size_t required = size_t(sx) * sy;
-			if (cache.occlusion.size() != required) {
-				cache.occlusion.resize(required);
-				occlusion_changed = true;
-			}
-			const auto *buf2d = get_2d_render_buffer();
-			const auto *rgba2d = get_2d_rgba_render_buffer();
-			for (int y = 0; y < sy; ++y) {
-				const size_t src_row = size_t(y) * ScreenX;
-				const size_t dst_row = size_t(y) * sx;
-				for (int x = 0; x < sx; ++x) {
-					const uint8_t occ = (buf2d[src_row + x] || (rgba2d[src_row + x] >> 24)) ? 1 : 0;
-					if (cache.occlusion[dst_row + x] != occ) {
-						cache.occlusion[dst_row + x] = occ;
-						occlusion_changed = true;
-					}
-				}
-			}
-		}
+		auto &cache = textCache[index];
 		auto &texture = textTextures[index];
-		float old_width = 0, old_height = 0;
-		if (texture)
-			SDL_GetTextureSize(texture, &old_width, &old_height);
-		bool recreated = false;
-		if (!texture || old_width != width || old_height != height) {
+		if (!texture || cache.width != width || cache.height != height) {
 			SDL_DestroyTexture(texture);
 			texture = SDL_CreateTexture(
 				sdlRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height
@@ -1031,37 +1000,23 @@ void XGR_Screen::present_native_text() {
 			if (!texture || !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
 				!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST))
 				ErrH.Abort(SDL_GetError());
-			recreated = true;
 		}
-		const bool palette_changed =
-			!cache.valid ||
-			std::memcmp(cache.palette.data(), XGR_Palette, sizeof(cache.palette)) != 0;
-		const bool needs_upload = recreated || !cache.valid || cache.layer_ptr != layer ||
-								  cache.layer_version != layer->version() || cache.width != width ||
-								  cache.height != height || cache.sx != sx || cache.sy != sy ||
-								  palette_changed || occlusion_changed;
-		if (needs_upload) {
-			layer->render_into(
-				cache.pixels,
-				width,
-				height,
-				sx,
-				sy,
-				XGR_Palette,
-				index == 0 ? cache.occlusion.data() : nullptr,
-				sx
-			);
-			if (!SDL_UpdateTexture(texture, nullptr, cache.pixels.data(), width * sizeof(uint32_t)))
-				ErrH.Abort(SDL_GetError());
-			cache.valid = true;
-			cache.layer_ptr = layer;
-			cache.layer_version = layer->version();
-			cache.width = width;
-			cache.height = height;
-			cache.sx = sx;
-			cache.sy = sy;
-			std::memcpy(cache.palette.data(), XGR_Palette, sizeof(cache.palette));
-		}
+		const auto dirty = layer->update(
+			cache,
+			width,
+			height,
+			sx,
+			sy,
+			XGR_Palette,
+			index == 0 ? get_2d_render_buffer() : nullptr,
+			index == 0 ? get_2d_rgba_render_buffer() : nullptr,
+			ScreenX
+		);
+		if (!SDL_RectEmpty(&dirty) &&
+			!SDL_UpdateTexture(
+				texture, &dirty, cache.at(dirty.x, dirty.y), width * sizeof(uint32_t)
+			))
+			ErrH.Abort(SDL_GetError());
 		if (!SDL_RenderTexture(sdlRenderer, texture, nullptr, &destination))
 			ErrH.Abort(SDL_GetError());
 	}
