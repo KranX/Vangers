@@ -22,16 +22,15 @@
 | Схема | `content/types.toml`, `content/modes.toml` | `mod:init(mod_schema)` |
 | Поведение | `mod.types`, `mod.modes`, `vangers.mode.register` | `mod:register_object_type`, `mod:register_multiplayer_mode` |
 | `api` | `1` | `2` |
-| Статус | legacy | target |
+| Статус | удалён в P3 | единственный формат |
 
 Правила:
 
-- `schema = 1` читается старым путём;
+- `schema = 1` отклоняется (`manifest_bad_schema`) после P3;
 - `schema = 2` требует `api = 2`;
-- `schema = 1` + `api = 2` — ошибка `manifest_schema_api_mismatch`;
 - `schema = 2` + `content/types.toml` — ошибка
   `manifest_legacy_mod_schema_file`;
-- новые моды должны использовать schema 2.
+- все моды должны использовать schema 2.
 
 ## 10.3. Манифест
 
@@ -377,16 +376,17 @@ end
 
 ## 10.9. Совместимость
 
-- schema 1 мод не получает новые поля и новые ошибки;
+- после P3 поддерживается только `schema = 2`; schema 1 и legacy-поля
+  отклоняются;
 - schema 2 мод не читает `types.toml` / `modes.toml`;
-- алиасы логируют `deprecated` один раз на имя;
-- `entity` / `state` / `network` / `permission` / `config` — алиасы
-  новых имён до P3;
-- `vangers.mode` / `ctx.mode` — алиасы `multiplayer_mode` до P3;
-- `contract` / `contract_*` — алиасы `mod_schema` / `mod_schema_*` до P3;
-- CLI `vangers mod contract` — алиас `vangers mod schema`;
-- `create`-alias возвращает `ObjectCreation`, даже если старый код
-  ожидал `true`: это осознанный breaking change в P2;
+- старые алиасы (`entity`, `state`, `network`, `permission`, `config`,
+  `vangers.mode`, `contract`, CLI `vangers mod contract`) удалены в P3;
+- `vangers.api_version`, `vangers.version`, `vangers.require`,
+  `vangers.game`, `vangers.sim`, `vangers.core`, `vangers.player`,
+  `vangers.mode` и старые `vangers.data.*` удалены;
+- `deprecated`-механизм сохранён для будущих замен: каждое имя логируется
+  один раз на имя и сбрасывается `reset()`;
+- `create` возвращает `ObjectCreation`, а не `true` (breaking change P2);
 - сервер не читает TOML и Lua ни в одной фазе.
 
 ## 10.10. Чек-лист миграции мода

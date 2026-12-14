@@ -10,7 +10,7 @@ In scope:
 - TOML content packs (`mods/<name>/mod.toml`, `content/*.toml`).
 - Lua behavior modules and `vangers.*` host APIs.
 - Live commands queued by scripts and applied by the C++ bridge.
-- Type-aware save headers/footers and scripted-entity snapshots.
+- Type-aware save headers/footers and lua-entity snapshots.
 - Resource limits, error isolation and deterministic hashing.
 
 Out of scope:
@@ -52,7 +52,7 @@ Out of scope:
 - An optional wall-clock budget stops expensive C-level work.
 - Behavior hooks are isolated: one failing handler does not stop later handlers
   or the game.
-- `vangers.types` and `vangers.worlds` are read-only tables; scripts cannot
+- `vangers.content.types` and `vangers.worlds` are read-only tables; scripts cannot
   mutate the registry or the world graph.
 - Mods still run arbitrary Lua by design; do not enable untrusted packs.
 
@@ -69,7 +69,7 @@ Out of scope:
 - Ext saves append `VSH1` (sim/content hashes and pack list) and a fixed `VSP1`
   footer. The footer is validated before `uniVangLoad` mutates legacy tables.
 - Strict loads reject a catalog/pack mismatch. Full-game recovery mode drops
-  unknown scripted entities and accepts type-version migrations with warnings;
+  unknown lua objects and accepts type-version migrations with warnings;
   it never trusts the saved numeric ids.
 - `VSO2` rows carry the type version; `VSO1` rows load as version 0.
 - Malformed rows, duplicate ids, out-of-range coordinates and oversized
@@ -98,7 +98,7 @@ Out of scope:
 | --- | --- |
 | Pack validation/limits | `script_types`, `script_pack_fuzz` |
 | Lua budgets/errors | `script_behavior`, `script_perf_gate` |
-| Live commands | `script_live_session`, `script_scripted_runtime` |
-| Saves/migrations | `script_live_session`, `script_live_save`, `script_scripted_object` |
+| Live commands | `script_live_session`, `script_lua_runtime` |
+| Saves/migrations | `script_live_session`, `script_live_save`, `script_lua_object` |
 | Base catalog golden | `script_full_game_catalog` |
 | Migration seams | `migration_gates` |

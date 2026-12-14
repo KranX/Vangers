@@ -15,15 +15,16 @@ The directory contains two layers:
   plan for adding new entity types without moving rendering or physics out of
   C++; its phase 1 registry is enabled by default and can be turned off with
   `--ext-types=off`.
-- the target mod format and Lua mod API are specified in
+- the schema 2 mod format and Lua mod API (revision 6) are specified in
   [`../../spec/mod-api/README.md`](../../spec/mod-api/README.md); the
-  engineering breakdown for that target is in
+  implemented stages and checks are tracked in
   [`../../spec/mod-api/12-refactoring-checklist.md`](../../spec/mod-api/12-refactoring-checklist.md).
 
-The target documents are not a contract for current scripts. They exist so a
-reader can see the difference between the current API and the full migration
-scope. The canonical feature-level status is
-[`checklist.md`](checklist.md).
+The mod API revision 6 is implemented: schema 2 `mod.toml`, `mod:init` /
+`mod:start`, `mod_schema`, `ctx` gating, `lua` modes, `ObjectType` / `Object`
+handles, `properties`, `access`, `settings`, `slot` and `view`. The target
+documents in this directory remain broader plans for domains that are still
+partial; the canonical feature-level status is [`checklist.md`](checklist.md).
 
 For a task-oriented, example-driven guide in English and Russian, see the
 [bilingual manual](../manual/README.md). The manual explains the implemented
@@ -39,10 +40,10 @@ This specification covers:
 - the embedded Lua runtime, sandbox, resource limits and execution model;
 - the global `vangers` host table and its core modules
   (`events`, `timer`, `rng`, `save`, `log`);
-- the read-only gameplay data API (`vangers.data`);
-- the deterministic headless simulation API (`vangers.sim`, alias
-  `vangers.core`);
-- the live game API (`vangers.game`) and its validated command queue;
+- the read-only gameplay data API (`vangers.content.data`, `vangers.content.types`);
+- the deterministic headless simulation API (`vangers.world`);
+- the live game API (`vangers.world`) and its validated command queue;
+- the schema 2 mod lifecycle (`mod:init`, `mod:start`, `ctx` and `mod_schema`);
 - the C++ embedding interfaces that connect those pieces;
 - persistence formats owned by the scripting layer;
 - the target migration scope, domain coverage, phases and acceptance criteria;
@@ -59,8 +60,8 @@ code; those remain C++ and are not scriptable through this API.
 | --- | --- |
 | Language | Lua 5.4 |
 | Vendored runtime | Lua 5.4.8 in `lib/lua/` |
-| Host API version | `vangers.api_version == 1` |
-| Informational version | `vangers.version == "0.1.0"` |
+| Host API version | `vangers.api.version == 2` |
+| Informational version | `vangers.api.engine_version == "0.2.0"` |
 | Script state format | `VSS1`, version 1 |
 | Headless world format | `VANGERS_HEADLESS 5` (loads versions 1-5) |
 | Build option | `-DVANGERS_SCRIPTING=ON` (default) |
@@ -79,8 +80,8 @@ Lua script
   |  submits commands
   v
 vangers.events / vangers.timer / vangers.rng / vangers.save / vangers.log
-vangers.data                     (read-only .prm bridge)
-vangers.sim  or  vangers.game    (host-specific read/command API)
+vangers.content.data                     (read-only .prm bridge)
+vangers.world                      (host-specific read/command API)
   |
   v
 ScriptEngine (Lua 5.4.8, sandbox, limits)
@@ -102,28 +103,30 @@ container index that it can dereference. It receives:
 
 A command return value means **the command was accepted for validation**, not
 that the game state already changed. The result of application is visible in a
-later snapshot, through `vangers.game.command.results()` in the live bridge, or
+later snapshot, through `vangers.world.command.results()` in the live bridge, or
 through the host's tick error in the headless harness.
 
 ## Hosting modes
 
 | Mode | Bootstrap | Read API | Write API | Persistence |
 | --- | --- | --- | --- | --- |
-| Headless | Host creates `ScriptEngine`, loads `GameData`, creates `HeadlessWorld`, registers Lua, loads scenario files | `vangers.data`, `vangers.sim` / `vangers.core` | `vangers.sim` command queue | `HeadlessWorld::Save()` plus `ScriptEngine::SaveState()` |
-| Live | on by default (`--scripting=on`); `--scripting=off` or `VANGERS_SCRIPTING_MODE=off` restores the legacy runtime. The bridge loads `scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml` | `vangers.game`, optional `vangers.data` | `vangers.game.command.*` | `VLS1` live state appended to game saves |
+| Headless | Host creates `ScriptEngine`, loads `GameData`, creates `HeadlessWorld`, registers Lua, loads scenario files | `vangers.content.data`, `vangers.world` | `vangers.world` command queue | `HeadlessWorld::Save()` plus `ScriptEngine::SaveState()` |
+| Live | on by default (`--scripting=on`); `--scripting=off` or `VANGERS_SCRIPTING_MODE=off` restores the legacy runtime. The bridge loads `scripts/live/init.lua` and the enabled modules from `scripts/live/modules.toml` | `vangers.world`, optional `vangers.content.data` | `vangers.world.command.*` | `VLS1` live state appended to game saves |
 | Embedding | Host creates `ScriptEngine` directly and registers only the modules it needs | whatever the host registers | whatever the host exposes | caller-owned |
 
-`vangers.sim` and `vangers.game` are mutually exclusive in normal use. A host
-MUST NOT expose both as if they described the same world; they are different
-adapters over different state models.
+`vangers.world` is provided by exactly one host adapter at a time (headless or
+live). A host MUST NOT expose both as if they described the same world; they are
+different adapters over different state models.
 
 ## Namespace summary
 
 | Name | Availability | Purpose |
 | --- | --- | --- |
-| `vangers.api_version` | always | integer API generation, currently `1` |
-| `vangers.version` | always | informational runtime version string |
+| `vangers.api.version` | always | integer API generation, currently `2` |
+| `vangers.api.engine_version` | always | informational runtime version string |
+| `vangers.api.require(name)` | after `ScriptHost` installs it | deterministic module loader |
 | `vangers.log(...)` | always | write a line to stderr |
+| `vangers.diagnostics.*` | always | stats, profile, counters, metrics, deprecated |
 | `vangers.events.on(name, fn)` | always | subscribe to a named event |
 | `vangers.events.clear([name])` | always | remove one or all subscriptions |
 | `vangers.timer.after(delay, fn)` | always | one-shot tick timer |
@@ -131,10 +134,10 @@ adapters over different state models.
 | `vangers.timer.cancel(id)` | always | cancel a timer |
 | `vangers.rng.*` | always | deterministic named random streams |
 | `vangers.save.*` | always | persistent key/value state |
-| `vangers.data.*` | when gameplay data is registered | read-only `.prm` data |
-| `vangers.sim.*` | headless only | snapshots and commands |
-| `vangers.core` | headless only | alias of `vangers.sim` |
-| `vangers.game.*` | live only | snapshots and commands |
+| `vangers.mods.<name>` | when schema 2 mods are loaded | read-only published mod tables |
+| `vangers.content.*` | when gameplay data is loaded | read-only data/types/packs/text/toml |
+| `vangers.world.*` | headless or live | host-specific snapshots and commands |
+| `ctx.*` | mod `mod:start` / callbacks | capability-gated schema 2 mod context |
 
 Scripts MAY add their own tables and functions under `vangers` (for example
 `vangers.rules.trade`). They MUST NOT replace host-provided functions or rely
@@ -168,21 +171,23 @@ timers MUST drive `ScriptEngine::UpdateTimers` or use `ScriptHost::Tick`.
 
 ## Stability and compatibility
 
-The scripting layer is experimental until it reaches 1.0. Within that status:
+The scripting layer is experimental until it reaches 1.0. Within that status
+the host API is `vangers.api.version == 2` (`vangers.api.engine_version ==
+"0.2.0"`):
 
-- `vangers.api_version` changes when an existing script can stop working.
+- `vangers.api.version` changes when an existing script can stop working.
 - Adding new functions, fields or event types does not require a version bump.
 - Removing or renaming a function, changing argument meaning, or changing a
   command from accepted-but-async to synchronous requires a version bump.
 - Scripts SHOULD feature-detect optional modules and fields:
 
 ```lua
-if vangers.api_version < 1 then
+if vangers.api.version < 2 then
 	error("unsupported scripting API")
 end
 
-if vangers.data and vangers.data.item then
-	local gun = vangers.data.item("MACHOTINE_GUN_LIGHT")
+if vangers.content.data and vangers.content.data.item then
+	local gun = vangers.content.data.item("MACHOTINE_GUN_LIGHT")
 end
 ```
 
@@ -198,13 +203,13 @@ end
 
 ## Common pitfalls
 
-- `vangers.game.get(1)` is not guaranteed to be the player. Iterate
-  `vangers.game.actors()` or use `ev.entity.index` from `entity.tick`.
-- `vangers.data` proxies are not enumerable with `pairs` or `#`. Use count
+- `vangers.world.get(1)` is not guaranteed to be the player. Iterate
+  `vangers.world.actors()` or use `ev.entity.index` from `entity.tick`.
+- `vangers.content.data` proxies are not enumerable with `pairs` or `#`. Use count
   functions and numeric indexes for worlds/towns/passages, and explicit names
   for items/mechs.
 - A `true` command result means "queued", not "applied". Observe the next
-  snapshot or `vangers.game.command.results()`.
+  snapshot or `vangers.world.command.results()`.
 - Live actor ids are process-local and not stable across sessions.
 - Live `buy`/`sell` require the player and an open shop screen; `set_stage`
   requires the shop to be closed.
@@ -220,9 +225,11 @@ end
 | --- | --- |
 | [`runtime.md`](runtime.md) | Lua VM, sandbox, limits, loading, events, errors, determinism, C++ embedding |
 | [`host-api.md`](host-api.md) | `vangers.log`, `events`, `timer`, `rng`, `save`, versioning |
-| [`data-api.md`](data-api.md) | complete `vangers.data` schema and read-only semantics |
-| [`sim-api.md`](sim-api.md) | `vangers.sim` snapshots, commands, headless save format |
-| [`live-api.md`](live-api.md) | `vangers.game` snapshots, unit state, shop item/mech trade, movement orders, command queue, live limitations |
+| [`data-api.md`](data-api.md) | complete `vangers.content.data` schema and read-only semantics |
+| [`sim-api.md`](sim-api.md) | `vangers.world` snapshots, commands, headless save format |
+| [`live-api.md`](live-api.md) | `vangers.world` snapshots, unit state, shop item/mech trade, movement orders, command queue, live limitations |
+| [`modding.md`](modding.md) | schema 2 mods, content packs, behavior, Lua types |
+| [`../../spec/mod-api/README.md`](../../spec/mod-api/README.md) | revision 6 target mod API (`mod.toml`, `mod:init`/`mod:start`, `ctx`, objects, modes) |
 | [`checklist.md`](checklist.md) | canonical feature-level done/partial/planned/out checklist |
 | [`scope.md`](scope.md) | target domains, module map, current-vs-target coverage and out-of-scope boundaries |
 | [`migration.md`](migration.md) | phases, prerequisites, shadow testing, save/RNG/replay rules, acceptance criteria |
@@ -247,7 +254,7 @@ flag is required (use `--scripting=off` to disable it):
 
 ```lua
 vangers.events.on("world.tick", function(ev)
-	for _, actor in ipairs(vangers.game.actors()) do
+	for _, actor in ipairs(vangers.world.actors()) do
 		if actor.kind == "player" then
 			vangers.log("tick", ev.tick, actor.world, actor.credits)
 		end
@@ -261,9 +268,9 @@ See [`live-api.md`](live-api.md) for the full live contract.
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	local entity = vangers.world.get(ev.entity.index, ev.entity.generation)
 	if entity and entity.kind == "npc" then
-		vangers.sim.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
+		vangers.world.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
 	end
 end)
 ```

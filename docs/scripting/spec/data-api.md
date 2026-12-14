@@ -1,12 +1,12 @@
-# Gameplay data API: `vangers.data`
+# Gameplay data API: `vangers.content.data`
 
-`vangers.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
+`vangers.content.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
 data. It is registered by the host when `GameData` has been loaded:
 
 - the live bridge registers it when `VANGERS_LIVE_DATA_ROOT` names a non-empty
   directory, or when it auto-detects the game data directory;
 - the headless tools register it after `GameData::LoadDirectory()`;
-- a bare `ScriptEngine` has no `vangers.data` until a host adds it.
+- a bare `ScriptEngine` has no `vangers.content.data` until a host adds it.
 
 The C++ `GameData` object remains the source of truth. Lua receives copied
 values and Lua-side read-only proxies, never `uvs*` pointers or mutable C++
@@ -32,12 +32,12 @@ passages, prices. Missing optional files simply produce empty town, cycle or
 passage tables. Invalid records fail the whole load with an error.
 
 `price.prm` may mention a town that is not present in `escaves.prm` or
-`spots.prm`. Such a name appears under `vangers.data.prices` but not under
-`vangers.data.towns`. The headless universe creates placeholder towns for
+`spots.prm`. Such a name appears under `vangers.content.data.prices` but not under
+`vangers.content.data.towns`. The headless universe creates placeholder towns for
 price-only names; the data bridge does not invent town records.
 
 Data is copied at load time. Changing files on disk does not update an existing
-`vangers.data` table; reload the data and create a fresh VM or re-register the
+`vangers.content.data` table; reload the data and create a fresh VM or re-register the
 module under host control.
 
 ## 2. Registration and lifetime
@@ -63,8 +63,8 @@ if (!data.RegisterLua(engine, &error)) {
 - `GameData::Clear()` and `LoadDirectory()` do not update tables already
   registered in a Lua VM and invalidate the data seen by the registered lookup
   functions. Do not clear or reload while scripts can still call
-  `vangers.data`. Use a fresh VM when the data set changes.
-- Registering `vangers.data` is an overwrite of the `vangers.data` field. A
+  `vangers.content.data`. Use a fresh VM when the data set changes.
+- Registering `vangers.content.data` is an overwrite of the `vangers.content.data` field. A
   host that wants two data sets must use two VMs, not two registrations in one
   VM.
 - The live bridge treats a specified but unreadable data root as an
@@ -77,20 +77,20 @@ There are two kinds of Lua tables in the API:
 
 ### 3.1 Proxy tables
 
-The top-level `vangers.data`, the collections (`items`, `mechs`, `worlds`,
+The top-level `vangers.content.data`, the collections (`items`, `mechs`, `worlds`,
 `towns`, `passages`, `prices`) and the named records inside them are Lua
 proxies with:
 
 - `__index` pointing at the real values;
-- `__newindex` raising `vangers.data is read-only`.
+- `__newindex` raising `vangers.content.data is read-only`.
 
 Normal assignment to a proxy or adding a new key raises an error:
 
 ```lua
 local ok, err = pcall(function()
-	vangers.data.items.RUBBOX.size = 99
+	vangers.content.data.items.RUBBOX.size = 99
 end)
--- ok == false, err mentions "vangers.data is read-only"
+-- ok == false, err mentions "vangers.content.data is read-only"
 ```
 
 ### 3.2 Plain copy tables
@@ -99,9 +99,9 @@ The lookup functions (`item`, `mech`, `world`, `town`, `passage`, `price`)
 build a fresh plain Lua table for each call. These copies are **not** proxies:
 
 ```lua
-local item = vangers.data.item("RUBBOX")
+local item = vangers.content.data.item("RUBBOX")
 item.size = 99          -- allowed; only the local copy changes
-assert(vangers.data.item("RUBBOX").size ~= 99)
+assert(vangers.content.data.item("RUBBOX").size ~= 99)
 ```
 
 Nested arrays inside collection records (`mech.box`, `town.cycle_names`,
@@ -121,14 +121,14 @@ table itself. Consequently:
   the 1-based `worlds`, `towns` and `passages` collections, but not for
   `items`/`mechs`, which have no numeric keys.
 
-This applies to `vangers.data`, every collection and every named record in a
+This applies to `vangers.content.data`, every collection and every named record in a
 collection. Scripts MUST use the documented lookup functions, count functions
 and numeric indexes instead of generic `pairs` iteration. Prefer explicit
 counts and indexes even where `ipairs` happens to work:
 
 ```lua
-for i = 1, vangers.data.town_count() do
-	local town = vangers.data.towns[i]
+for i = 1, vangers.content.data.town_count() do
+	local town = vangers.content.data.towns[i]
 	-- town.name, town.world, ...
 end
 ```
@@ -139,7 +139,7 @@ own configuration or use the count functions with an explicit name list.
 
 ### 3.4 Practical rule
 
-Scripts MUST treat every table returned by `vangers.data` as immutable,
+Scripts MUST treat every table returned by `vangers.content.data` as immutable,
 regardless of whether it is technically a proxy or a copy. Do not use
 `rawset`, `setmetatable` or table mutation to change data records. Such tricks
 can corrupt only the Lua-side proxy and confuse other scripts; they cannot
@@ -148,18 +148,18 @@ change C++ `.prm` data.
 ## 4. Counts
 
 ```lua
-vangers.data.item_count()
-vangers.data.mech_count()
-vangers.data.world_count()
-vangers.data.town_count()
-vangers.data.passage_count()
+vangers.content.data.item_count()
+vangers.content.data.mech_count()
+vangers.content.data.world_count()
+vangers.content.data.town_count()
+vangers.content.data.passage_count()
 ```
 
 Each returns an integer count of loaded records.
 
 ## 5. Lookup functions
 
-### 5.1 `vangers.data.item(key)`
+### 5.1 `vangers.content.data.item(key)`
 
 - `key` string: exact item name.
 - `key` integer: first item whose legacy `type` equals the value.
@@ -170,7 +170,7 @@ Numeric lookup is best-effort only. Item `type` is a legacy class shared by
 several item names, so a numeric lookup can return an arbitrary first match.
 Use names for all gameplay and persistence.
 
-### 5.2 `vangers.data.mech(key)`
+### 5.2 `vangers.content.data.mech(key)`
 
 - `key` string: exact mech name.
 - `key` integer: first mech whose legacy `type` equals the value.
@@ -179,27 +179,27 @@ Use names for all gameplay and persistence.
 Mech `type` is also a legacy class and is not unique across categories. Use
 names.
 
-### 5.3 `vangers.data.world(name)`
+### 5.3 `vangers.content.data.world(name)`
 
 - `name` string: exact world name.
 - Missing: returns `nil`.
-- Numeric input is not a class lookup; use `vangers.data.worlds[index]` for the
+- Numeric input is not a class lookup; use `vangers.content.data.worlds[index]` for the
   1-based table.
 
-### 5.4 `vangers.data.town(name)`
+### 5.4 `vangers.content.data.town(name)`
 
 - `name` string: exact escave or spot name.
 - Missing: returns `nil`.
-- Use `vangers.data.towns[index]` for the 1-based table.
+- Use `vangers.content.data.towns[index]` for the 1-based table.
 
-### 5.5 `vangers.data.passage(from_world, to_world)`
+### 5.5 `vangers.content.data.passage(from_world, to_world)`
 
 - Both arguments are world names.
 - Returns the first directed passage from `from_world` to `to_world`.
 - Missing: returns `nil`.
 - The reverse passage is not implied.
 
-### 5.6 `vangers.data.price(town, item)`
+### 5.6 `vangers.content.data.price(town, item)`
 
 - Returns `{ buy = ..., sell = ... }` or `nil`.
 - These are base prices from `price.prm`, not the live shop's final prices.
@@ -209,55 +209,55 @@ names.
 
 ## 6. Collection tables
 
-### 6.1 `vangers.data.items`
+### 6.1 `vangers.content.data.items`
 
 Keyed by item name. No numeric index is provided. Each value has the item
 record shape below. The collection and its records are proxies; use direct
 field access, not generic iteration.
 
 ```lua
-local gun = vangers.data.items.MACHOTINE_GUN_LIGHT
+local gun = vangers.content.data.items.MACHOTINE_GUN_LIGHT
 ```
 
-### 6.2 `vangers.data.mechs`
+### 6.2 `vangers.content.data.mechs`
 
 Keyed by mech name. No numeric index is provided. The collection and its
 records are proxies.
 
 ```lua
-local mech = vangers.data.mechs.OxidizeMonk
+local mech = vangers.content.data.mechs.OxidizeMonk
 ```
 
-### 6.3 `vangers.data.worlds`
+### 6.3 `vangers.content.data.worlds`
 
 Has both name keys and 1-based numeric keys. Use `world_count()` with numeric
 indexes for ordered iteration.
 
 ```lua
-local fostral = vangers.data.worlds.Fostral
-local first = vangers.data.worlds[1]
+local fostral = vangers.content.data.worlds.Fostral
+local first = vangers.content.data.worlds[1]
 ```
 
-### 6.4 `vangers.data.towns`
+### 6.4 `vangers.content.data.towns`
 
 Has both name keys and 1-based numeric keys. Use `town_count()` with numeric
 indexes for ordered iteration. The numeric order is the load order: escaves
 first, then spots, as present in the `.prm` files.
 
-### 6.5 `vangers.data.passages`
+### 6.5 `vangers.content.data.passages`
 
 Has both `passage.name` keys and 1-based numeric keys. Use
 `passage_count()` with numeric indexes for ordered iteration. Name keys come
 from the passage record; use `passage(from, to)` when the record name is
 unknown.
 
-### 6.6 `vangers.data.prices`
+### 6.6 `vangers.content.data.prices`
 
 Nested by town and item name. The town and item levels are proxies, so use
 known names and lookups rather than `pairs`.
 
 ```lua
-local price = vangers.data.prices.Podish.MACHOTINE_GUN_LIGHT
+local price = vangers.content.data.prices.Podish.MACHOTINE_GUN_LIGHT
 -- price.buy, price.sell
 ```
 
@@ -358,7 +358,7 @@ to this town. These lists drive trade coefficients and demand pricing.
 | `x` | integer | entry X in the destination world |
 | `y` | integer | entry Y in the destination world |
 
-Passages are directed. `vangers.data.passage("Fostral", "Glorx")` does not
+Passages are directed. `vangers.content.data.passage("Fostral", "Glorx")` does not
 imply that `("Glorx", "Fostral")` exists.
 
 ### 7.6 Price record
@@ -369,8 +369,8 @@ imply that `("Glorx", "Fostral")` exists.
 | `sell` | integer | base sale price |
 
 Price records do not contain stock, stage or final shop price. For live final
-prices use `vangers.game.shop()`; for headless transactions use
-`vangers.sim.buy/sell`.
+prices use `vangers.world.shop()`; for headless transactions use
+`vangers.world.buy/sell`.
 
 ## 8. Examples
 
@@ -378,7 +378,7 @@ prices use `vangers.game.shop()`; for headless transactions use
 
 ```lua
 local function item_size(name, fallback)
-	local item = vangers.data.item(name)
+	local item = vangers.content.data.item(name)
 	if not item then
 		return fallback
 	end
@@ -391,19 +391,19 @@ local size = item_size("RUBBOX", 0)
 ### Iterate towns in stable order
 
 ```lua
-for i = 1, vangers.data.town_count() do
-	local town = vangers.data.towns[i]
+for i = 1, vangers.content.data.town_count() do
+	local town = vangers.content.data.towns[i]
 	vangers.log(i, town.name, town.world, town.kind_name)
 end
 ```
 
-Do not use `pairs(vangers.data.towns)`: a proxy has no enumerable keys, so
+Do not use `pairs(vangers.content.data.towns)`: a proxy has no enumerable keys, so
 `pairs` sees an empty table. Numeric indexes are the supported iteration path.
 
 ### Read trade lists
 
 ```lua
-local town = vangers.data.town("Podish")
+local town = vangers.content.data.town("Podish")
 if town then
 	for i = 1, #town.trades do
 		local trade = town.trades[i]
@@ -429,7 +429,7 @@ local names = {
 
 local by_size = {}
 for _, name in ipairs(names) do
-	local item = vangers.data.item(name)
+	local item = vangers.content.data.item(name)
 	if item then
 		by_size[name] = item.size
 	end
@@ -441,9 +441,9 @@ end
 - Missing records return `nil`.
 - A non-string/non-number argument to `item` or `mech`, or a non-coercible
   argument to another lookup, raises a Lua error.
-- Accessing `vangers.data` when the module is not registered raises
-  `attempt to index a nil value`; feature-detect with `if vangers.data then`.
-- Writing through a proxy raises `vangers.data is read-only`.
+- Accessing `vangers.content.data` when the module is not registered raises
+  `attempt to index a nil value`; feature-detect with `if vangers.content.data then`.
+- Writing through a proxy raises `vangers.content.data is read-only`.
 - A data load failure is a host initialization failure, not a Lua `nil` result.
 
 ## 10. Not exposed
@@ -454,4 +454,4 @@ end
 - mutable C++ records or pointers;
 - save-game data or script state.
 
-Use `vangers.sim` for the headless world and `vangers.game` for the live world.
+Use `vangers.world` for both the headless and live world adapters.

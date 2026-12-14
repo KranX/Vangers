@@ -21,8 +21,8 @@ target:
 | Events/timers/RNG | done | tick-based; named streams; no wall clock |
 | `vangers.save` | done | `VSS1` v1, deterministic binary state |
 | Handles and command buffer | done | generation-checked handles; generic validated `vangers.commands` over host queues |
-| `ScriptHost` | done | trusted root, deterministic `vangers.require` and manifests, reload clears callbacks/timers |
-| Module loader | done | `vangers.require`, cache, cycle detection, per-module environments, module return values and text manifests |
+| `ScriptHost` | done | trusted root, deterministic `vangers.api.require` and manifests, reload clears callbacks/timers |
+| Module loader | done | `vangers.api.require`, cache, cycle detection, per-module environments, module return values and text manifests |
 | Read-only `.prm` data | done | items, mechs, worlds, towns, passages, prices |
 | Headless harness | done | actors, shops, movement, town/travel, async universe orders, save/load, replay |
 | Live Lua integration | decision batch done | bootstrap, scalar decision bridge (movement, trade, AI events, bunch/quests, combat, dialogs), main-menu session decision, text bridge, startup mods, save contract and FX/audio sinks; UI renderer and network transport remain (`INT-09`, `INT-13`) |
@@ -151,7 +151,7 @@ The following must land before the target domain modules can be written
 cleanly. Without them, domains will either depend on host-specific APIs or
 recreate them:
 
-1. **Module loader.** `vangers.require`, text manifests, TOML `mod.toml`
+1. **Module loader.** `vangers.api.require`, text manifests, TOML `mod.toml`
    discovery and per-module environments provide deterministic dependency
    order, API checks and isolation; content definitions remain.
 2. **Phase scheduler.** `pre_tick`, `entity.tick`, `world.tick`, `post_tick` with
@@ -225,7 +225,7 @@ reproduce the original 31-bit `RND()` update and zero/limit behavior. A ported
 domain sets the captured `RNDVAL` with `legacy_set_state` and consumes its named
 stream in the original call order. Shop price (`RND(3)`, `RND(2)`) and stock
 (`RND(5)`) are mapped and covered by `core_rng` and `script_engine`; the live
-bridge exposes `vangers.game.state_hash()` and `script_live_replay` compares
+bridge exposes `vangers.world.state_hash()` and `script_live_replay` compares
 per-tick hashes, script state, RNG state and world snapshots.
 
 UI/dialog streams may be separate if they cannot affect world state. Any
@@ -369,7 +369,7 @@ When a slice lands, update:
 - [ ] phase/domain status in this document and the master plan;
 - [ ] as-built API docs (`runtime`, `host`, `data`, `sim`, `live`);
 - [ ] tests and replay coverage;
-- [ ] `vangers.api_version` if an existing script can break;
+- [ ] `vangers.api.version` if an existing script can break;
 - [ ] save/migration version if persisted state changes;
 - [ ] fallback/shadow status and accepted behavior changes;
 - [ ] performance numbers if the slice touches a budget.
@@ -398,7 +398,7 @@ and `MIG-08` waits on `INT-13`.
    results decisions to Lua; C++ keeps rendering, input, focus and animation.
 3. Route `road.cpp` session decisions (new game/load/continue/death/results)
    through `scripts/session/state.lua`.
-4. Wire `vangers.text` into the renderer/dialog text path; keep legacy
+4. Wire `vangers.content.text` into the renderer/dialog text path; keep legacy
    `diagen*.text` as fallback only.
 5. Acceptance: the game runs all screens with the Lua/TOML path; `iscreen`/
    `actint` runtime is no longer required for normal play. The replacement
@@ -448,16 +448,16 @@ A separate follow-up changes the content boundary without moving rendering or
 physics into Lua: add a sealed type registry, C++ driver classes and bounded
 Lua behavior hooks so mods can add new object/effect/sensor/engine types,
 worlds, towns, mechs, items, music, sounds and tabutasks. Phase 1 (registry,
-base catalog and read-only `vangers.types`, on by default with
+base catalog and read-only `vangers.content.types`, on by default with
 `--ext-types=off` as the legacy opt-out) is
 implemented; C++ TOML content packs and Lua type registration are implemented,
-while scripted drivers and the remaining data-only live-loader wiring
+while lua drivers and the remaining data-only live-loader wiring
 (mech/world/town/sound) remain planned. Data-only items and music are wired
 into the live game.
 
 The plan deliberately narrows `OUT-06`: C++ keeps object pools, lifetime,
 serialization containers and network transport; Lua only defines type metadata
-and lifecycle hooks for registered scripted types. `OUT-01` (renderer),
+and lifecycle hooks for registered lua types. `OUT-01` (renderer),
 `OUT-03` (physics), `OUT-04` (audio playback) and `OUT-05` (resource IO) stay
 C++.
 

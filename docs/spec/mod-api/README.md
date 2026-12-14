@@ -40,7 +40,7 @@
 | **relay** | сервер, который хранит и пересылает состояние |
 
 В тексте «режим» означает `multiplayer_mode`; старое API-имя `mode`
-остаётся deprecated-алиасом до P3.
+удалено в P3.
 
 ## 0.2. Что входит в спецификацию
 
@@ -221,5 +221,5 @@ return mod
   `VANGERS-GAMECONFIG/4` и не читает Lua;
 - примеры из `examples/` проходят `vangers mod validate` и
   multiplayer acceptance;
-- старые имена из [10-migration.md](10-migration.md) работают только
-  как deprecated-алиасы до P3.
+- старые имена из [10-migration.md](10-migration.md) удалены в P3;
+  таблица переименований остаётся для миграции существующих модов.

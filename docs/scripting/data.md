@@ -1,4 +1,4 @@
-# Gameplay data API (`vangers.data`)
+# Gameplay data API (`vangers.content.data`)
 
 Status: first read-only data bridge for the scripting migration. The legacy
 C++ structures remain the source of truth; Lua receives immutable proxies.
@@ -41,64 +41,64 @@ engine.Initialize();
 data.RegisterLua(engine, &error);
 ```
 
-`RegisterLua()` installs `vangers.data` into an initialized engine. The
+`RegisterLua()` installs `vangers.content.data` into an initialized engine. The
 `GameData` object must outlive the Lua state.
 
 ## Lua API
 
 ```lua
 -- Counts
-vangers.data.item_count()
-vangers.data.mech_count()
-vangers.data.world_count()
-vangers.data.town_count()
-vangers.data.passage_count()
+vangers.content.data.item_count()
+vangers.content.data.mech_count()
+vangers.content.data.world_count()
+vangers.content.data.town_count()
+vangers.content.data.passage_count()
 
 -- Lookup by stable name (recommended)
-local gun = vangers.data.item("MACHOTINE_GUN_LIGHT")
-local mech = vangers.data.mech("OxidizeMonk")
-local world = vangers.data.world("Fostral")
+local gun = vangers.content.data.item("MACHOTINE_GUN_LIGHT")
+local mech = vangers.content.data.mech("OxidizeMonk")
+local world = vangers.content.data.world("Fostral")
 
 -- Mods may add items after registration:
-vangers.data.define_item({
+vangers.content.data.define_item({
 	name = "MOD_CORN", type = 120, size = 1, count = 1,
 	steeler_full = 4, steeler_empty = 2, param1 = 7, param2 = 9,
 })
-assert(vangers.data.item("MOD_CORN").param2 == 9)
+assert(vangers.content.data.item("MOD_CORN").param2 == 9)
 
 -- Legacy `#define` data can be converted once:
 --   legacy_script_import data/actint/items.inc scripts/data/items.lua
-local town = vangers.data.town("Podish")
-local passage = vangers.data.passage("Fostral", "Glorx")
+local town = vangers.content.data.town("Podish")
+local passage = vangers.content.data.passage("Fostral", "Glorx")
 
 -- Read-only tables, keyed by name
-vangers.data.items.MACHOTINE_GUN_LIGHT.size
-vangers.data.mechs.OxidizeMonk.max_armor
-vangers.data.worlds.Fostral.x_size
-vangers.data.towns.Podish.bios
-vangers.data.passages.F2G.to_world
-vangers.data.prices.Podish.MACHOTINE_GUN_LIGHT.buy
+vangers.content.data.items.MACHOTINE_GUN_LIGHT.size
+vangers.content.data.mechs.OxidizeMonk.max_armor
+vangers.content.data.worlds.Fostral.x_size
+vangers.content.data.towns.Podish.bios
+vangers.content.data.passages.F2G.to_world
+vangers.content.data.prices.Podish.MACHOTINE_GUN_LIGHT.buy
 
 -- Price helpers
-local price = vangers.data.price("Podish", "MACHOTINE_GUN_LIGHT")
+local price = vangers.content.data.price("Podish", "MACHOTINE_GUN_LIGHT")
 -- price.buy, price.sell, or nil when the pair is not priced
 ```
 
 ## Script content packs
 
 Runtime note: `GameData` still owns the read-only `.prm` tables, while startup
-mods can add items through `vangers.data.define_item`. `data/text` feeds the
+mods can add items through `vangers.content.data.define_item`. `data/text` feeds the
 live `.text` bridge, so legacy dialog files can be overridden from a catalog;
 mech/world/quest/screen pack application remains future work.
 
 `vangers.content.data/types/packs/text/toml` is the migration namespace:
-`data`/`types` are the same tables as `vangers.data`/`vangers.types`,
+`data`/`types` are the same tables as `vangers.content.data`/`vangers.content.types`,
 `packs` lists loaded content packs, and `text`/`toml` are the same tables
-as `vangers.text`/`vangers.toml` (also `vangers.data.text/toml`). The
-tables exist from `GameData::RegisterLua`; `vangers.require("data/text")`
-and `vangers.require("data/toml")` install their methods.
+as `vangers.content.text`/`vangers.content.toml` (also `vangers.content.data.text/toml`). The
+tables exist from `GameData::RegisterLua`; `vangers.api.require("data/text")`
+and `vangers.api.require("data/toml")` install their methods.
 
-`vangers.require("data/content")` installs `vangers.content`, the migration
+`vangers.api.require("data/content")` installs `vangers.content`, the migration
 replacement for hand-editing `.prm`/`.inc` content. Packs are Lua tables or
 TOML (`content.from_toml`) with `items`, `mechs`, `worlds`, `towns`, `quests`
 and `screens` arrays.
@@ -121,22 +121,22 @@ assert(vangers.content.find("item", "MOD_CORN").size == 1)
 
 Validation rejects duplicate names, bad ranges, malformed mech boxes, unknown
 sections and broken town/world or quest/town references. Registered item entries
-also go through `vangers.data.define_item`; returned entries are copies, so a
+also go through `vangers.content.data.define_item`; returned entries are copies, so a
 script cannot mutate the registry. `vangers.content.clear()` resets the Lua
 registry (it does not remove already-defined C++ items).
 
 ## Text and localization
 
-`vangers.require("data/text")` installs `vangers.text`:
+`vangers.api.require("data/text")` installs `vangers.content.text`:
 
 ```lua
-local catalog = vangers.text.from_toml([=[
+local catalog = vangers.content.text.from_toml([=[
 language = "en"
 [strings]
 title = "Vangers"
 greeting = "Hello, $(name)!"
 ]=])
-assert(vangers.text.get(catalog, "greeting", { name = "Pilot" }) == "Hello, Pilot!")
+assert(vangers.content.text.get(catalog, "greeting", { name = "Pilot" }) == "Hello, Pilot!")
 ```
 
 `get` returns `nil` for a missing key, `format` returns `nil, error`, and
@@ -147,7 +147,7 @@ fallback. Dialog/UI text keys use the same catalog; the legacy binary
 
 ## TOML
 
-`vangers.require("data/toml")` installs `vangers.toml.parse`. The deterministic
+`vangers.api.require("data/toml")` installs `vangers.content.toml.parse`. The deterministic
 subset supports comments, bare keys, quoted strings with `\n\r\t\"\\`,
 integers, booleans, arrays, `[sections]` and `[[array-of-tables]]`. Duplicate
 keys, unterminated strings/arrays and unsupported values raise an error. It is
@@ -190,11 +190,11 @@ are the lists the legacy shop used for trade coefficients and demand pricing.
 ### Passage fields
 
 `name`, `from_world`, `to_world`, `x`, `y`. Passages are directed; use
-`vangers.data.passage(from_world, to_world)` for a direct lookup.
+`vangers.content.data.passage(from_world, to_world)` for a direct lookup.
 
 ### Read-only semantics
 
-The top-level `vangers.data` table, its collections and the named records
+The top-level `vangers.content.data` table, its collections and the named records
 inside collections are read-only proxies: normal writes and new keys raise a
 Lua error. The lookup functions (`item`, `mech`, `world`, `town`, `passage`,
 `price`) return fresh plain tables, so changing those copies does not affect

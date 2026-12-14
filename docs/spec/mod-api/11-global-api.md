@@ -199,53 +199,57 @@ vangers.mods.turret.deploy(player)
 
 ## 11.11. Где описан текущий `vangers`
 
-Этот документ — **target-state**. Текущий, as-built API описан в
+Этот документ — **target-state** для глобальных core-скриптов и границы с
+модами. As-built API после P3 описан в
 [`scripting/spec`](../../scripting/spec/README.md):
 
 | Документ | Что описывает |
 | --- | --- |
-| [`host-api.md`](../../scripting/spec/host-api.md) | `vangers.log`, `diagnostics`, `events`, `timer`, `rng`, `save`, `fx`, `audio` |
-| [`live-api.md`](../../scripting/spec/live-api.md) | `vangers.game` и live-команды |
-| [`sim-api.md`](../../scripting/spec/sim-api.md) | `vangers.sim` и headless-мир |
-| [`data-api.md`](../../scripting/spec/data-api.md) | `vangers.data` и content-паки |
+| [`host-api.md`](../../scripting/spec/host-api.md) | `vangers.api`, `log`, `diagnostics`, `events`, `timer`, `rng`, `save`, `fx`, `audio` |
+| [`live-api.md`](../../scripting/spec/live-api.md) | `vangers.world` live-адаптер и команды |
+| [`sim-api.md`](../../scripting/spec/sim-api.md) | `vangers.world` headless-адаптер |
+| [`data-api.md`](../../scripting/spec/data-api.md) | `vangers.content` и content-паки |
+| [`modding.md`](../../scripting/spec/modding.md) | schema 2 моды и `ctx` |
 | [`live.md`](../../scripting/live.md) | live bridge и текущие модули |
-| [`network-mods.md`](../../scripting/network-mods.md) | текущий multiplayer mod API |
+| [`network-mods.md`](../../scripting/network-mods.md) | as-built multiplayer mod API |
 
 Коротко:
 
-- текущий `vangers` — это v1 API, где `vangers.game` и `vangers.sim`
-  существуют раздельно, а `vangers.data` — отдельное пространство;
-- target заменяет их на `vangers.world` и `vangers.content`;
-- target-мод не видит глобальный `vangers` вообще: он получает `ctx`;
-- если вы пишете core-скрипт, используйте as-built документацию; если
-  пишете мод по этой спецификации — `ctx` и разделы 1–10.
+- `vangers.api.version == 2`, `vangers.api.engine_version == "0.2.0"`;
+- headless и live используют единый `vangers.world` (разные адаптеры с
+  разными snapshot-полями и командами);
+- `vangers.content` заменяет старые `vangers.data`/`vangers.types`/`vangers.text`/`vangers.toml`;
+- `vangers.require` заменён на `vangers.api.require`;
+- schema 2 мод не видит глобальный `vangers` вообще: в `mod:start` и
+  callbacks он получает capability-gated `ctx`;
+- `vangers.mods.<name>` — read-only registry публичных таблиц загруженных
+  schema 2 модов для core-скриптов и зависимостей.
 
-Разница между as-built и target намеренная: спецификация описывает,
-куда мы переезжаем, а не то, что уже лежит в `src/script`.
+## 11.12. As-built после P3
 
-## 11.12. As-built после P1-алиасов
-
-В live- и headless-сессиях уже доступны target-имена, сохраняющие
-старые вызовы:
+Старые P1-алиасы удалены. В текущем движке доступны:
 
 | Пространство | Что реализовано |
 | --- | --- |
-| `vangers.world` | `get/list/find/neighbors/local_player/list_players/list_actors/tick/time_ms/state_hash/reload/actors/entities`; `vangers.game` и `vangers.sim` — те же таблицы |
-| `vangers.world.command` | `inventory.*`, `trade.*`, `combat.damage`, `spawn.*`, `travel.*`, `get_results`; плоские `vangers.game.command.*` сохранены |
-| `vangers.net.objects` | `entities/get/create/update/delete`; старые `vangers.net.create/update/delete` сохранены |
-| `vangers.net.actions` | `chat/respawn/team/request/pending/clear`; `Tick()` дренирует очередь через `LiveNetworkSink::SubmitAction`; `chat` уходит в `MessageDispatcher`, остальные действия ждут серверного протокола (S) |
-| `vangers.multiplayer_mode` | `show_message/setting/context/finish/object_type`; `vangers.mode` — тот же таблица |
-| `vangers.input` | `pending/clear/request/actions`; `vangers.player` — тот же таблица |
-| `vangers.content` | `data/types/packs/text/toml`; `data/types` — те же таблицы, что `vangers.data/types`; `text/toml` — те же таблицы, что `vangers.text/toml` и `vangers.data.text/toml` |
+| `vangers.api` | `version = 2`, `engine_version = "0.2.0"`, `features`, `require` (устанавливается `ScriptHost`) |
+| `vangers.log/diagnostics/events/timer/rng/save/fx/audio` | core-сервисы `ScriptEngine`; `diagnostics` включает stats/profile/report/counter/metric/trace/snapshot/reset/deprecated |
+| `vangers.content` | `data/types/packs/text/toml`; `content.text`/`content.toml` — таблицы модулей `data/text` и `data/toml`, методы появляются после `vangers.api.require(...)` |
+| `vangers.world` | live и headless адаптеры: `get/actors/entities/list/list_actors/list_players/find/neighbors/player/local_player/tick/time_ms/state_hash/reload`; headless также принимает `get(index, generation)`/`neighbors(index, generation, radius)` и отдаёт `index`/`generation` |
+| `vangers.world.command` | `inventory.*`, `trade.*`, `combat.damage`, `spawn.*` (`spawn_lua`/`despawn_lua`, `spawn_object`/`despawn_object`), `travel.*`, `get_results` и плоские алиасы команд (`add_item`, `buy`, `move`, `results`, ...) |
+| `vangers.worlds` | `list/passages/route/main_town` (live) |
+| `vangers.net` | live: `station/world/map_size/entities/get`; `net.objects.entities/get/create/update/delete`; `net.actions.chat/respawn/team/request/pending/clear` |
+| `vangers.multiplayer_mode` | `context/setting/object_type/show_message/finish/is_host/set_compass/set_spawn` |
+| `vangers.input` | `pending/clear/request/actions` |
+| `vangers.mods` | read-only публичные таблицы загруженных schema 2 модов |
+| `vangers.tabutask` | `on/condition/active` (live, ext types включены) |
 
-`content.text` и `content.toml` — реальные таблицы модулей
-`vangers.text`/`vangers.toml`; их методы появляются после
-`vangers.require("data/text")` и `vangers.require("data/toml")`.
+Удалены: `vangers.api_version`, `vangers.version`, `vangers.require`,
+`vangers.game`, `vangers.sim`, `vangers.core`, `vangers.player`,
+`vangers.mode`, `vangers.data`, `vangers.types`, `vangers.text`,
+`vangers.toml`, top-level `vangers.net.create/update/delete` и CLI
+`vangers mod contract`.
+
 `net.actions` дренируются в network sink на тике; `chat` реализован в
-live-мосте, `respawn`/`team`/`request` ждут серверного протокола.
-
-Live и headless используют общий `world_api` и одинаковую id-based форму
-`get/list/find/neighbors`. Headless дополнительно принимает legacy
-`get(index, generation)` и `neighbors(index, generation, radius)` и
-добавляет в snapshot поля `index`/`generation`; live их не содержит.
-Parity покрыт тестом `script_world_api`.
+live-мосте, остальные действия ждут серверного протокола. Live и headless
+используют общий `world_api` и единую id-based форму `get/list/find/neighbors`;
+parity покрыт тестом `script_world_api`.

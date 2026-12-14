@@ -46,7 +46,7 @@ Load order:
 
 1. create and initialize `ScriptEngine`;
 2. `LoadState()`;
-3. register `vangers.data` and `vangers.sim`;
+3. register `vangers.content.data` and `vangers.world`;
 4. load scripts;
 5. start ticking.
 

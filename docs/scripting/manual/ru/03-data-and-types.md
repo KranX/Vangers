@@ -1,17 +1,17 @@
 # 03. Игровые данные, типы и Lua-контент
 
-Эта глава описывает read-only мост к `.prm` (`vangers.data`), закрытый каталог
-типов (`vangers.types`) и Lua-реестр контента, используемый модами.
+Эта глава описывает read-only мост к `.prm` (`vangers.content.data`), закрытый каталог
+типов (`vangers.content.types`) и Lua-реестр контента, используемый модами.
 
-## 1. `vangers.data`
+## 1. `vangers.content.data`
 
-`vangers.data` — read-only представление legacy `.prm` данных с доступом по
+`vangers.content.data` — read-only представление legacy `.prm` данных с доступом по
 именам. Хост регистрирует его после загрузки `GameData`:
 
 - live-мост — если `VANGERS_LIVE_DATA_ROOT` указывает на непустой каталог или
   если каталог данных обнаружен автоматически;
 - headless-инструменты — после `GameData::LoadDirectory()`;
-- «голый» `ScriptEngine` не имеет `vangers.data`, пока хост его не добавит.
+- «голый» `ScriptEngine` не имеет `vangers.content.data`, пока хост его не добавит.
 
 C++ `GameData` остаётся источником истины. Lua получает копии значений и
 read-only прокси, но не указатели `uvs*` и не изменяемые C++ контейнеры.
@@ -36,30 +36,30 @@ read-only прокси, но не указатели `uvs*` и не изменя
 городов/циклов/проходов. Неверная запись проваливает всю загрузку.
 
 `price.prm` может упоминать город, которого нет в `escaves.prm`/`spots.prm`.
-Такое имя появляется в `vangers.data.prices`, но не в `vangers.data.towns`.
+Такое имя появляется в `vangers.content.data.prices`, но не в `vangers.content.data.towns`.
 Headless-вселенная создаёт заглушки для таких городов; мост данных не
 выдумывает записи.
 
 Данные копируются при загрузке. Изменение файлов на диске не обновляет уже
-созданную таблицу `vangers.data`; перезагрузите данные и создайте свежую VM
+созданную таблицу `vangers.content.data`; перезагрузите данные и создайте свежую VM
 или перерегистрируйте модуль под контролем хоста.
 
 ### 1.2 Семантика read-only
 
 Есть два вида таблиц Lua:
 
-**Прокси.** Верхний `vangers.data`, коллекции (`items`, `mechs`, `worlds`,
+**Прокси.** Верхний `vangers.content.data`, коллекции (`items`, `mechs`, `worlds`,
 `towns`, `passages`, `prices`) и именованные записи внутри них — Lua-прокси с:
 
 - `__index`, указывающим на реальные значения;
-- `__newindex`, вызывающим `vangers.data is read-only`;
+- `__newindex`, вызывающим `vangers.content.data is read-only`;
 - `__len`, сохраняющим `#records` и `ipairs`.
 
 ```lua
 local ok, err = pcall(function()
-	vangers.data.items.RUBBOX.size = 99
+	vangers.content.data.items.RUBBOX.size = 99
 end)
--- ok == false, err содержит "vangers.data is read-only"
+-- ok == false, err содержит "vangers.content.data is read-only"
 ```
 
 **Обычные копии.** Функции поиска (`item`, `mech`, `world`, `town`,
@@ -67,9 +67,9 @@ end)
 прокси:
 
 ```lua
-local item = vangers.data.item("RUBBOX")
+local item = vangers.content.data.item("RUBBOX")
 item.size = 99          -- разрешено; меняется только локальная копия
-assert(vangers.data.item("RUBBOX").size ~= 99)
+assert(vangers.content.data.item("RUBBOX").size ~= 99)
 ```
 
 Вложенные массивы внутри записей коллекций (`mech.box`, `town.cycle_names`,
@@ -88,13 +88,13 @@ assert(vangers.data.item("RUBBOX").size ~= 99)
   1-based коллекций `worlds`, `towns`, `passages`, но не для `items`/`mechs`,
   у которых нет числовых ключей.
 
-Это относится к `vangers.data`, каждой коллекции и каждой именованной записи.
+Это относится к `vangers.content.data`, каждой коллекции и каждой именованной записи.
 Скрипты должны использовать документированные функции поиска, счётчики и
 числовые индексы вместо общего перебора `pairs`.
 
 ```lua
-for i = 1, vangers.data.town_count() do
-	local town = vangers.data.towns[i]
+for i = 1, vangers.content.data.town_count() do
+	local town = vangers.content.data.towns[i]
 	vangers.log(town.name, town.world)
 end
 ```
@@ -106,18 +106,18 @@ end
 ### 1.4 Счётчики
 
 ```lua
-vangers.data.item_count()
-vangers.data.mech_count()
-vangers.data.world_count()
-vangers.data.town_count()
-vangers.data.passage_count()
+vangers.content.data.item_count()
+vangers.content.data.mech_count()
+vangers.content.data.world_count()
+vangers.content.data.town_count()
+vangers.content.data.passage_count()
 ```
 
 Каждая возвращает целое число загруженных записей.
 
 ### 1.5 Функции поиска
 
-#### `vangers.data.item(key)`
+#### `vangers.content.data.item(key)`
 
 - строка: точное имя предмета;
 - целое: первый предмет, у которого legacy `type` равен значению;
@@ -128,7 +128,7 @@ vangers.data.passage_count()
 нескольких имён, поэтому числовой поиск может вернуть произвольное первое
 совпадение. Используйте имена для геймплея и сохранений.
 
-#### `vangers.data.mech(key)`
+#### `vangers.content.data.mech(key)`
 
 - строка: точное имя меха;
 - целое: первый мех с legacy `type`, равным значению;
@@ -137,25 +137,25 @@ vangers.data.passage_count()
 `type` меха тоже legacy-класс и не уникален между категориями. Используйте
 имена.
 
-#### `vangers.data.world(name)`
+#### `vangers.content.data.world(name)`
 
 - точное имя мира; нет записи — `nil`;
 - числовой ввод не является поиском класса; используйте
-  `vangers.data.worlds[index]` для 1-based таблицы.
+  `vangers.content.data.worlds[index]` для 1-based таблицы.
 
-#### `vangers.data.town(name)`
+#### `vangers.content.data.town(name)`
 
 - точное имя эскейва или спота; нет записи — `nil`;
-- используйте `vangers.data.towns[index]` для 1-based таблицы.
+- используйте `vangers.content.data.towns[index]` для 1-based таблицы.
 
-#### `vangers.data.passage(from_world, to_world)`
+#### `vangers.content.data.passage(from_world, to_world)`
 
 - оба аргумента — имена миров;
 - возвращает первый направленный проход из `from_world` в `to_world`;
 - нет записи — `nil`;
 - обратный проход не подразумевается.
 
-#### `vangers.data.price(town, item)`
+#### `vangers.content.data.price(town, item)`
 
 - возвращает `{ buy = ..., sell = ... }` или `nil`;
 - это базовые цены из `price.prm`, а не финальные цены live-магазина;
@@ -279,17 +279,17 @@ vangers.data.passage_count()
 | `sell` | integer | базовая цена продажи |
 
 Записи цен не содержат запас, стадию или финальную цену магазина. Для live-
-финальных цен используйте `vangers.game.shop()`; для headless-сделок —
-`vangers.sim.buy/sell`.
+финальных цен используйте `vangers.world.shop()`; для headless-сделок —
+`vangers.world.buy/sell`.
 
 ### 1.8 Поведение ошибок
 
 - Отсутствующие записи возвращают `nil`.
 - Не строка/не число в `item` или `mech`, либо не приводимый аргумент другого
   поиска вызывает ошибку Lua.
-- Обращение к `vangers.data`, если модуль не зарегистрирован, даёт
-  `attempt to index a nil value`; проверяйте `if vangers.data then`.
-- Запись через прокси вызывает `vangers.data is read-only`.
+- Обращение к `vangers.content.data`, если модуль не зарегистрирован, даёт
+  `attempt to index a nil value`; проверяйте `if vangers.content.data then`.
+- Запись через прокси вызывает `vangers.content.data is read-only`.
 - Ошибка загрузки данных — ошибка инициализации хоста, а не `nil` в Lua.
 
 ### 1.9 Что не доступно
@@ -300,27 +300,27 @@ vangers.data.passage_count()
 - изменяемые C++ записи и указатели;
 - данные сохранений и состояние скриптов.
 
-Для headless-мира используйте `vangers.sim`, для live-мира —
-`vangers.game`.
+Для headless-мира используйте `vangers.world`, для live-мира —
+`vangers.world`.
 
-## 2. `vangers.types`
+## 2. `vangers.content.types`
 
-`vangers.types` — read-only закрытый каталог типов. Он существует при
+`vangers.content.types` — read-only закрытый каталог типов. Он существует при
 включённых ext types (по умолчанию) и загруженном data root; `--ext-types=off`
 (или `VANGERS_EXT_TYPES=off`) отключает его.
 
 ```lua
-assert(vangers.types.sealed() == true)
-assert(vangers.types.exists("item", "TEST_GUN"))
+assert(vangers.content.types.sealed() == true)
+assert(vangers.content.types.exists("item", "TEST_GUN"))
 
-local record = vangers.types.get("item", "TEST_GUN")
+local record = vangers.content.types.get("item", "TEST_GUN")
 print(record.name, record.legacy_id, record.runtime_id)
 
-for _, item in ipairs(vangers.types.list("item")) do
+for _, item in ipairs(vangers.content.types.list("item")) do
 	print(item.name, item.source)
 end
 
-print(vangers.types.sim_hash(), vangers.types.content_hash())
+print(vangers.content.types.sim_hash(), vangers.content.types.content_hash())
 ```
 
 ### 2.1 Категории
@@ -328,7 +328,7 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 | Slug | Значение |
 | --- | --- |
 | `object` | отрисовываемый или headless объект мира |
-| `effect` | алиас частиц/эффекта или scripted-эффект |
+| `effect` | алиас частиц/эффекта или lua-эффект |
 | `bullet` | семейство снарядов |
 | `sensor` | объём касания |
 | `engine` | драйвер двери/циклического движка/лифта |
@@ -345,7 +345,7 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 | `message` | сообщение мира/AI |
 | `model` | метаданные базовой модели (read-only) |
 
-`vangers.types.categories()` возвращает список имён. Поиск категории принимает
+`vangers.content.types.categories()` возвращает список имён. Поиск категории принимает
 единственное и множественное число (`item` и `items`).
 
 ### 2.2 Функции
@@ -396,10 +396,10 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 
 ### 2.5 Ограничения регистрации
 
-`vangers.types.register` принимает таблицу:
+`vangers.content.types.register` принимает таблицу:
 
 ```lua
-local ok, err = vangers.types.register({
+local ok, err = vangers.content.types.register({
 	category = "item",
 	name = "example:corn",
 	version = 1,
@@ -425,7 +425,7 @@ local ok, err = vangers.types.register({
 
 ## 3. `vangers.content` (Lua-реестр контента)
 
-`vangers.require("data/content")` устанавливает `vangers.content`. Это
+`vangers.api.require("data/content")` устанавливает `vangers.content`. Это
 замена редактированию `.prm`/`.inc` на стороне миграции: паки — обычные
 таблицы Lua, проверка детерминирована, а реестр read-only для геймплейных
 скриптов.
@@ -459,7 +459,7 @@ vangers.content.kind = {
 
 | Функция | Описание |
 | --- | --- |
-| `from_toml(source)` | разобрать строку TOML-пака через `vangers.toml` |
+| `from_toml(source)` | разобрать строку TOML-пака через `vangers.content.toml` |
 | `validate(pack)` | вернуть `true` или `nil, error` |
 | `register(pack)` | проверить, зарегистрировать секции типов и определить предметы |
 | `find(kind, name)` | копия одной записи или `nil` |
@@ -491,9 +491,9 @@ vangers.content.kind = {
 
 - Секции типов (`objects`, `effects`, `bullets`, `sensors`, `engines`,
   `passages`, `bunches`, `devices`, `tabutasks`, `music`, `sounds`, `messages`)
-  вызывают `vangers.types.register`; требуются ext types (включены по
+  вызывают `vangers.content.types.register`; требуются ext types (включены по
   умолчанию, `--ext-types=off` отключает их).
-- `items` дополнительно вызывают `vangers.data.define_item`.
+- `items` дополнительно вызывают `vangers.content.data.define_item`.
 - `mechs`, `worlds`, `towns`, `quests`, `screens` хранятся в Lua-реестре;
   live C++ загрузчик отдельно обрабатывает TOML-секции
   `[[mechs]]`/`[[worlds]]`/…
@@ -503,7 +503,7 @@ vangers.content.kind = {
 ### 3.5 Пример
 
 ```lua
-vangers.require("data/content")
+vangers.api.require("data/content")
 
 local ok, err = vangers.content.register({
 	items = {
@@ -531,16 +531,16 @@ local item = vangers.content.find("item", "example:corn")
 Для стартовых модов предпочитайте TOML content-паки: они транзакционны,
 поддерживают миры/города/проходы/магазины и загружаются C++ валидатором.
 
-## 4. `vangers.text` (каталоги локализации)
+## 4. `vangers.content.text` (каталоги локализации)
 
-`vangers.require("data/text")` устанавливает `vangers.text`. Каталоги —
+`vangers.api.require("data/text")` устанавливает `vangers.content.text`. Каталоги —
 обычные таблицы Lua с ключами по стабильным именам; каталог владеет языковым
 fallback и проверкой подстановок. Пиксельный рендер остаётся в C++.
 
 ### 4.1 Форма каталога
 
 ```lua
-local catalog = vangers.text.new("en", {
+local catalog = vangers.content.text.new("en", {
 	greeting = "Hello, $(name)!",
 	shop = { title = "Shop" },
 }, {
@@ -588,11 +588,11 @@ greeting = "Hello, $(name)!"
 greeting = "Hello!"
 ```
 
-`from_toml` требует `vangers.toml` (сначала загрузите `data/toml`).
+`from_toml` требует `vangers.content.toml` (сначала загрузите `data/toml`).
 
-## 5. `vangers.toml` (Lua-подмножество TOML)
+## 5. `vangers.content.toml` (Lua-подмножество TOML)
 
-`vangers.require("data/toml")` устанавливает `vangers.toml`. Это небольшой
+`vangers.api.require("data/toml")` устанавливает `vangers.content.toml`. Это небольшой
 детерминированный парсер для статического контента и UI-layout-ов, **не**
 полный C++ парсер TOML для стартовых content-паков.
 
@@ -609,12 +609,12 @@ greeting = "Hello!"
 - точечные ключи сверх шаблона bare-key;
 - полное экранирование TOML.
 
-`vangers.toml.parse(text)` возвращает таблицу или вызывает понятную ошибку.
+`vangers.content.toml.parse(text)` возвращает таблицу или вызывает понятную ошибку.
 
 ## 6. Практические правила
 
 - Используйте имена, а не числовые `type`, для постоянной идентичности.
-- Считайте `vangers.data` неизменяемым, даже если таблица технически является
+- Считайте `vangers.content.data` неизменяемым, даже если таблица технически является
   копией.
 - `ipairs` — только для числовых коллекций (`worlds`, `towns`, `passages`);
   для предметов/мехов/цен используйте функции поиска.
@@ -623,4 +623,4 @@ greeting = "Hello!"
 - Предпочитайте TOML content-паки для всего, что должно переживать
   сохранение/загрузку и участвовать в магазинах/мирах/городах.
 - При диагностике сохранения, созданного с другим набором паков, сверяйте
-  `vangers.types.content_hash()`/`sim_hash()`.
+  `vangers.content.types.content_hash()`/`sim_hash()`.

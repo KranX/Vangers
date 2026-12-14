@@ -9,11 +9,11 @@ provides. They are installed before any script chunk runs.
 
 | Field | Type | Value |
 | --- | --- | --- |
-| `vangers.api_version` | integer | `1` |
-| `vangers.version` | string | `"0.1.0"` |
+| `vangers.api.version` | always | integer API generation, currently `2` |
+| `vangers.api.engine_version` | string | `"0.2.0"` |
 | `vangers.log` | function | host logger |
 | `vangers.diagnostics` | table | VM stats, profiler and console helpers |
-| `vangers.require` | function | deterministic module loader (installed by `ScriptHost`) |
+| `vangers.api.require` | function | deterministic module loader (installed by `ScriptHost`) |
 | `vangers.events` | table | event subscriptions |
 | `vangers.timer` | table | tick timers |
 | `vangers.rng` | table | deterministic random streams |
@@ -23,9 +23,13 @@ provides. They are installed before any script chunk runs.
 
 Data and world modules are added later by their hosts:
 
-- `vangers.data` by `GameData::RegisterLua()`;
-- `vangers.sim` and `vangers.core` by `HeadlessWorld::RegisterLua()`;
-- `vangers.game` by `LiveScriptSession::RegisterLua()`.
+- `vangers.content.data`, `vangers.content.types`, `vangers.content.packs`,
+  `vangers.content.text`, `vangers.content.toml` by `GameData::RegisterLua()`;
+- `vangers.world` by `HeadlessWorld::RegisterLua()` or
+  `LiveScriptSession::RegisterLua()`;
+- `vangers.worlds`, `vangers.tabutask`, `vangers.net`, `vangers.input`,
+  `vangers.multiplayer_mode` by `LiveScriptSession`;
+- `vangers.mods` by `ScriptHost` after schema 2 mods load.
 
 ### String arguments and coercion
 
@@ -103,10 +107,10 @@ development diagnostics and are cleared by `reset()`.
 Profiles, counters and metrics are development diagnostics. They are not saved
 and do not affect replay hashes.
 
-## `vangers.require`
+## `vangers.api.require`
 
 ```lua
-vangers.require(name) -- returns true after loading once
+local value = vangers.api.require(name) -- cached module return value (or true)
 ```
 
 Installed lazily by `ScriptHost::Load()` or explicitly by
@@ -114,7 +118,9 @@ Installed lazily by `ScriptHost::Load()` or explicitly by
 
 - Dotted names map to rooted `.lua` paths: `rules.trade` -> `rules/trade.lua`.
 - A manifest may register an explicit path for a name.
-- Modules execute once and are cached by name; repeated requires return `true`.
+- Modules execute once in an isolated environment; the chunk's return value is
+  cached by name and returned on repeated requires (`true` when the chunk
+  returns nothing).
 - Dependencies load depth-first in call order.
 - Cycles raise `module cycle: a -> b -> a`.
 - Paths still go through the trusted-root checks; `..` and absolute paths are
@@ -140,9 +146,9 @@ batch in order to the backend, and the host still performs the authoritative
 state checks when its command phase runs.
 
 ```lua
-vangers.require("core/commands")
+vangers.api.require("core/commands")
 
-local queue = vangers.commands.new(vangers.game.command)
+local queue = vangers.commands.new(vangers.world.command)
 assert(queue:add_item(actor_id, "RUBBOX", 1))
 assert(queue:move(actor_id, 1024, 1024))
 
@@ -198,13 +204,13 @@ Supported types and arguments:
   result; a backend error does not stop following commands.
 - With no backend, `flush()` returns `nil, error` and keeps the pending commands.
 - The backend must expose functions with the canonical type names. Live scripts
-  can pass `vangers.game.command` directly. Headless or custom hosts can pass an
-  adapter table and translate arguments to `vangers.sim` functions.
+  can pass `vangers.world.command` directly. Headless or custom hosts can pass an
+  adapter table and translate arguments to `vangers.world` functions.
 
 This queue performs only cheap shape/range checks. The live bridge additionally
 checks actor existence and game state at submission, then the command sink checks
 slots, stock, network mode and other runtime rules at application. Those
-rejections appear in `vangers.game.command.results()`, not in the flush result.
+rejections appear in `vangers.world.command.results()`, not in the flush result.
 
 ## `vangers.events`
 
@@ -280,7 +286,7 @@ the host learns that the emission failed; see
 payload schema for host events:
 
 ```lua
-vangers.require("core/events")
+vangers.api.require("core/events")
 local ok, err = vangers.events.validate("trade.bought", {
 	type = "buy",
 	actor_id = 1,
@@ -325,11 +331,11 @@ per tick); older events are dropped when it overflows.
 ### Live actor handles
 
 Live `entity.tick` payloads always carry `generation = 1`. The `index` is the
-stable live actor id accepted by `vangers.game.get()` and the command functions:
+stable live actor id accepted by `vangers.world.get()` and the command functions:
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local actor = vangers.game.get(ev.entity.index)
+	local actor = vangers.world.get(ev.entity.index)
 	if actor and actor.kind == "player" then
 		vangers.log("player at", actor.x, actor.y)
 	end
@@ -340,11 +346,11 @@ Do not persist live ids across sessions; they are process-local.
 
 ### Headless entity handles
 
-Headless `entity.tick` payloads carry the real `EntityHandle` pair:
+Headless `entity.tick` payloads carry the real `ObjectHandle` pair:
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	local entity = vangers.world.get(ev.entity.index, ev.entity.generation)
 	if not entity then
 		return -- stale or destroyed
 	end
@@ -391,7 +397,7 @@ Example:
 
 ```lua
 local poll = vangers.timer.every(10, function()
-	local shop = vangers.game.shop()
+	local shop = vangers.world.shop()
 	if shop.open then
 		vangers.log("shop", shop.town, #shop.items)
 	end
@@ -683,7 +689,7 @@ Version 1 payloads (28 bytes, no engine string) still load and report
 `format_version = 1` with an empty `engine_version`.
 
 `source_hash` covers files loaded through `ScriptEngine::LoadFile` and module
-files executed through `vangers.require`; ad-hoc `LoadString`/diagnostics chunks
+files executed through `vangers.api.require`; ad-hoc `LoadString`/diagnostics chunks
 are not included. Files are identified by path and hashed content, so reloading
 the same file keeps the hash stable and changing any script changes it. The
 hash is deterministic across runs for the same path set and contents.
@@ -724,7 +730,7 @@ automatically; game initialization decides when to read versioned keys. Values
 are ordinary nested tables, so `VSS1` needs no format change.
 
 Keep saved data small: flags, counters, quest steps, short lists. Do not store
-copies of `vangers.data`, large caches, per-frame snapshots or references to
+copies of `vangers.content.data`, large caches, per-frame snapshots or references to
 live actors.
 
 ### Load order
@@ -789,25 +795,25 @@ vangers.audio.clear()
 ## Versioning and feature detection
 
 ```lua
-if vangers.api_version < 1 then
+if vangers.api.version < 2 then
 	error("Vangers scripting API is too old")
 end
 
-local has_data = vangers.data ~= nil
-local has_game = vangers.game ~= nil
-local has_sim = vangers.sim ~= nil
+local has_data = vangers.content.data ~= nil
+local has_game = vangers.world ~= nil
+local has_sim = vangers.world ~= nil
 ```
 
-- `vangers.api_version` is the contract version.
-- `vangers.version` is informational; do not parse it for feature decisions.
+- `vangers.api.version` is the contract version.
+- `vangers.api.engine_version` is informational; do not parse it for feature decisions.
 - Additive API changes keep the version; removals or incompatible behavior
   changes bump it.
 - Deprecated APIs log once through `vangers.deprecated(name, replacement)` and
   stay available for at least one release cycle after the replacement is
   documented. New code must use the replacement.
-- Optional modules are absent rather than stubbed. For example, `vangers.data`
+- Optional modules are absent rather than stubbed. For example, `vangers.content.data`
   is not registered in a live session when no game data directory can be found
-  or configured through `VANGERS_LIVE_DATA_ROOT`, and `vangers.sim` is not
+  or configured through `VANGERS_LIVE_DATA_ROOT`, and `vangers.world` is not
   registered in a live session.
 - New optional fields may appear without a version bump. Read them with
   `field ~= nil` checks.

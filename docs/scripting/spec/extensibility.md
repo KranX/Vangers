@@ -2,11 +2,11 @@
 
 Status: **Phase 1-2 implemented; Phase 3-4 partial**. `TypeRegistry`, the base
 catalog (items, mechs, worlds, towns, passages, bunches, music, effects, sounds, bullets, tabutask work handlers, `game.lst` models) and read-only
-`vangers.types` are enabled by default and can be disabled with
+`vangers.content.types` are enabled by default and can be disabled with
 `--ext-types=off`. C++ TOML content packs
 under `mods/<name>/mod.toml` register startup types with dependency ordering,
 `capabilities` validation, per-pack rollback and warnings; Lua
-`vangers.content.register` can add type sections through `vangers.types.register`
+`vangers.content.register` can add type sections through `vangers.content.types.register`
 before sealing. A deterministic mutation smoke test covers malformed packs;
 full hardening fuzzing belongs to `EXT-11`.
 
@@ -20,13 +20,13 @@ compass generation beyond the 13-world map cap remains.
 Phase 4 has started headless: `BehaviorHost` registers behavior modules for
 canonical object types from sealed `TypeRecord.behavior` metadata and invokes
 bounded `spawn`/`tick`/`touch`/`destroy` hooks with isolated Lua errors.
-`ScriptedObjectStore` owns scripted instances, assigns monotonic ids, enforces
+`LuaObjectStore` owns lua instances, assigns monotonic ids, enforces
 limits, validates types against the sealed registry, rolls back failed
-spawns and saves/loads a transactional `VSO1` snapshot. `ScriptedObjectRuntime`
+spawns and saves/loads a transactional `VSO1` snapshot. `LuaObjectRuntime`
 is the startup factory binding a sealed catalog to behaviors and the store;
-live sessions create one runtime per scripted category (object/effect/sensor/
+live sessions create one runtime per lua category (object/effect/sensor/
 engine/bullet/device) after sealing, tick them, apply
-`spawn_object`/`despawn_object`/`spawn_scripted`/`despawn_scripted` commands and
+`spawn_object`/`despawn_object`/`spawn_lua`/`despawn_lua` commands and
 append the object `VSO1` plus a `VSM1` multi-category snapshot to the live
 script save state (effects remain transient). An object type with a `model`
 also creates a rendered legacy `Object` through the bounded physical bridge;
@@ -51,7 +51,7 @@ hooks. C++ owns the actual simulation and drawing.
 
 The base game keeps its specialized C++ classes. Existing types are wrapped
 by the registry; they are not rewritten. Only new types use the generic
-scripted drivers.
+lua drivers.
 
 Hard rules:
 
@@ -61,7 +61,7 @@ Hard rules:
 - Type registration happens during startup and the registry is sealed before
   the first world is opened.
 - With no mods, the base game must remain 1:1; no base type may be routed
-  through a new scripted driver.
+  through a new lua driver.
 - Save files and network messages use stable type names, not runtime numeric
   IDs.
 - Unknown or missing types fail safely: log, drop the entity or reject the
@@ -77,7 +77,7 @@ This plan changes `OUT-06` only in a narrow way:
 
 - C++ still owns object pools, object lifetime, the save-file container and
   the network transport.
-- Lua may define type metadata and lifecycle *hooks* for registered scripted
+- Lua may define type metadata and lifecycle *hooks* for registered lua
   types.
 - C++ still owns the actual create/destroy/serialize operations.
 - Multiplayer remains blocked on `INT-13`; this plan defines the compatibility
@@ -116,7 +116,7 @@ mods/<name>/mod.toml ──> ContentLoader ──> TypeRegistry (sealed)
                                               v
                                      C++ driver factory
                                     /          |          \
-                         ScriptedObject   ScriptedWorld   ScriptedMech
+                         LuaObject   ScriptedWorld   ScriptedMech
                                     \          |          /
                                      BehaviorHost (Lua)
                                               |
@@ -190,15 +190,17 @@ mods/<name>/mod.toml
   -> cross-reference validation
   -> TypeRegistry::Seal()
   -> asset preload
-  -> publish vangers.types
+  -> publish vangers.content.types
 ```
 
 Pack rules:
 
-- `mod.toml` already provides `name`, `entry`, `api`, `depends`, `enabled`,
-  `trusted`. Add optional `capabilities` and `content = ["content/types.toml"]`.
-- Type definitions may be Lua tables or TOML. TOML is preferred for static
-  data; Lua is allowed for computed values during registration.
+- `mod.toml` schema 2 provides `schema`, `name`, `version`, `api`, `requires`
+  and `dependencies`; object types and modes are declared in `main.lua`
+  (`mod:init(mod_schema)`), while data-only content files live under
+  `content/**/*.toml`.
+- Type definitions are Lua tables built through `mod_schema` in `mod:init`;
+  content TOML is reserved for data-only definitions.
 - Registration is allowed only during startup. `vangers.content.register`
   after `Seal()` returns an error.
 - A pack that fails validation disables only its own types. A pack whose
@@ -207,19 +209,34 @@ Pack rules:
   generated `scripts/data/base_types.lua` is a read-only snapshot used by
   tests and Lua queries, not a second source of data.
 
-Suggested schema shape:
+Schema 2 object declaration and behavior shape:
 
-```toml
-# mods/example/content/types.toml
-[[objects]]
-name = "example:beacon"
-driver = "scripted_static"
-model = "Bug" # existing game.lst NameID; omit for a headless object
-behavior = "example/beacon"
-collision = "sphere"
-radius = 24
-physics = "static"
-render = { animation = "idle", scale = 1.0 }
+```lua
+-- mods/example/main.lua
+local mod = ...
+
+function mod:init(mod_schema)
+	mod_schema:add_object_type("example:beacon", {
+		visible_to = "everyone",
+		properties = {
+			active = { type = "bool" },
+		},
+	})
+end
+
+function mod:start(ctx)
+	local beacon = mod:register_object_type("example:beacon")
+	beacon:set_model("Bug") -- existing game.lst NameID; omit for a headless object
+	beacon:set_height(0)
+	beacon:set_scale(1.0)
+	beacon:set_label("Beacon")
+	beacon:on_create(function(callback_ctx, object) end)
+	beacon:on_tick(function(callback_ctx, object, dt_ms) end)
+	beacon:on_damage(function(callback_ctx, object, amount, source_id) end)
+	beacon:on_destroy(function(callback_ctx, object, reason) end)
+end
+
+return mod
 ```
 
 New model assets (`[[models]]`) remain future work; the current object slice
@@ -251,7 +268,7 @@ Implemented driver seams:
 - `ScriptedEngine` (`src/units/scripted_world_object.cpp`) subclasses
   `LocationEngine`, owns a `MobileLocation` clone and reuses `TickDoor`/
   `TickCyclic`; it does not add a parallel animation system.
-- Scripted devices reuse `StuffObject`/`GunDevice`/`ChangerDevice` and add
+- Lua devices reuse `StuffObject`/`GunDevice`/`ChangerDevice` and add
   bounded `ScriptedType` rule fields. The legacy `DeviceIn`/`DeviceOut`/
   `DeviceQuant`/`Active`/`Deactive` methods remain the only attachment/use
   path; the script layer receives hook events, not raw pointers.
@@ -390,14 +407,14 @@ spawn/despawn rules, sound/effect refs
 `EffectDefinition`:
 
 ```text
-name, driver (explosion|particle|deform|fireball|scripted),
+name, driver (explosion|particle|deform|fireball|lua),
 frames, palette, sound, lifetime, scale, behavior
 ```
 
 `BulletDefinition`:
 
 ```text
-name, driver (ballistic|laser|homing|scripted),
+name, driver (ballistic|laser|homing|lua),
 show_id/show_type, power, speed, lifetime, radius,
 crater, target mode, behavior
 ```
@@ -415,10 +432,10 @@ Base adapters:
   engines/sensors; legacy IDs are preserved.
 - `EffectDispatcher`/`ItemsDispatcher` keep existing cases. Add a `default`
   path that resolves a dynamic type and creates `ScriptedEffect`/
-  `ScriptedObject`/`ScriptedBullet`.
+  `LuaObject`/`ScriptedBullet`.
 - `SensorTypeList`/`EngineTypeList` keep base values. New values resolve
   through the registry and the generic driver.
-- A scripted object type with a `model` is instantiated as a legacy `Object`
+- A lua object type with a `model` is instantiated as a legacy `Object`
   in the current world; the model name resolves through `game.lst`/`ModelD`.
   A model-less object keeps the headless behavior store only. Save/load
   respawns physical objects in the current world.
@@ -439,8 +456,8 @@ Base adapters:
   bullet family.
 - Device types with `template` spawn a dropped legacy `StuffObject` from that
   base device. A device with `item` (a data-only `[[items]]` name) also gets a
-  scripted item prototype: `uvsDeviceType` is the appended item index, so the
-  inventory save keeps the scripted identity. `energy`/`cooldown`/`ammo` are
+  lua item prototype: `uvsDeviceType` is the appended item index, so the
+  inventory save keeps the lua identity. `energy`/`cooldown`/`ammo` are
   enforced per active tick before the `device_quant` hook. Attach/detach
   (`device_in`/`device_out`), slot active/deactive
   (`device_active`/`device_deactive`) and `device_empty` are routed to the
@@ -461,7 +478,7 @@ terrain_generator (base|cpp-plugin-id), terrain_params,
 palette, sky, music, ambient_music,
 main_town, compass targets,
 passages, side_world flag,
-world_rules (base|scripted),
+world_rules (base|lua),
 spawn rules, hazard flags
 ```
 
@@ -535,7 +552,7 @@ Base adapters:
 `ItemDefinition` extension:
 
 ```text
-name, legacy_type, class (gun|changer|other|scripted),
+name, legacy_type, class (gun|changer|other|lua),
 model, size, count, steeler_full, steeler_empty,
 param1/param2, bullet, behavior, shop weight
 ```
@@ -551,7 +568,7 @@ Base adapters:
 - `item.prm` and `device.lst` populate base records; `UVS_ITEM_TYPE` values
   become `legacy_type` aliases.
 - `ItemsDispatcher::Init` keeps the three base classes. Dynamic items resolve
-  to `ScriptedDevice`/`ScriptedObject`.
+  to `ScriptedDevice`/`LuaObject`.
 - `GetItem_as_name` resolves the registry, so mod item names work without
   recompiling.
 - `BULLET_TYPE_ID`/`MAX_BULLET_ID` become a `BulletDefinition` registry. Base
@@ -622,13 +639,13 @@ name, file, channel, priority, flags, base_alias
 ### 6.1 Read-only type queries
 
 ```lua
-local beacon = vangers.types.get("object", "example:beacon")
-local objects = vangers.types.list("object")
-local ok = vangers.types.exists("music", "example:theme")
-local hash = vangers.types.sim_hash()
+local beacon = vangers.content.types.get("object", "example:beacon")
+local objects = vangers.content.types.list("object")
+local ok = vangers.content.types.exists("music", "example:theme")
+local hash = vangers.content.types.sim_hash()
 ```
 
-`vangers.types` is read-only. Records are copies, not live C++ structures.
+`vangers.content.types` is read-only. Records are copies, not live C++ structures.
 
 ### 6.2 Registration
 
@@ -651,7 +668,7 @@ assert(vangers.content.register(pack))
 ```
 
 `vangers.content.register` validates, checks references, and registers into
-the pending registry. It fails after `Seal()`. `vangers.data.define_item`
+the pending registry. It fails after `Seal()`. `vangers.content.data.define_item`
 remains as a compatibility alias for item-only mods.
 
 ### 6.3 Behavior callbacks
@@ -683,25 +700,26 @@ return beacon
 New commands are validated against the sealed registry:
 
 ```lua
-local handle, err = vangers.game.command.spawn("example:beacon", {
+local handle, err = vangers.world.command.spawn("example:beacon", {
     x = 1024, y = 2048, z = 0,
     owner = actor_id,
     params = { mode = "patrol" },
 })
 
-vangers.game.command.despawn(handle)
-vangers.game.command.play_music("example:theme")
-vangers.game.command.play_sound("example:beep", x, y)
+vangers.world.command.despawn(handle)
+vangers.world.command.play_music("example:theme")
+vangers.world.command.play_sound("example:beep", x, y)
 ```
 
-`mod.toml` capabilities:
+Schema 2 `mod.toml` capabilities (`requires`):
 
 ```toml
-capabilities = ["content", "object.spawn", "audio"]
+requires = ["content", "spawn", "audio"]
 ```
 
-- `content` allows startup type registration.
-- `object.spawn` allows spawn/despawn commands.
+- `content` allows content/type loading.
+- `spawn` allows spawn/despawn commands (schema 2 `ctx` uses `net.*`,
+  `world.*` and other host namespaces gated by `requires`).
 - `audio` allows music/sound intents.
 - Default is read-only: inspect types, do not register or spawn.
 - A server may grant fewer capabilities than a local game.
@@ -716,7 +734,7 @@ capabilities = ["content", "object.spawn", "audio"]
 4. Resolve cross-references and asset keys.
 5. Seal the registry and compute hashes.
 6. Preload models, palettes, music and sounds.
-7. Publish `vangers.types`.
+7. Publish `vangers.content.types`.
 8. Load behavior modules.
 9. Open the base or selected world.
 10. Start gameplay scripts; no more type registration.
@@ -725,7 +743,7 @@ capabilities = ["content", "object.spawn", "audio"]
 
 `LiveScriptSession` owns the registry and passes it to the live adapters.
 `src/uvs/live_bridge.cpp` resolves spawn/despawn/music/sound commands and
-maps scripted handles to `GeneralObject` instances.
+maps lua handles to `GeneralObject` instances.
 
 `src/uvs/live_commands.cpp` gains only validated high-level commands. It must
 not expose raw object pointers or arbitrary memory writes.
@@ -733,7 +751,7 @@ not expose raw object pointers or arbitrary memory writes.
 ### 7.3 Headless
 
 `HeadlessWorld` uses the same registry and definitions. It creates
-`ScriptedObject`/`ScriptedWorld` equivalents and runs the same behavior host
+`LuaObject`/`ScriptedWorld` equivalents and runs the same behavior host
 with the same deterministic RNG. This is the primary test bed before live
 integration.
 
@@ -797,13 +815,13 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 
 - Add a save header with `registry_version`, `sim_hash` and mod list.
 - Keep old saves loadable with the base registry.
-- A save with a missing mod drops scripted entities with warnings, not the
+- A save with a missing mod drops lua objects with warnings, not the
   whole save.
 - A save with a changed `sim_hash` attempts type-version migrations; if that
   fails, refuse to load in strict mode.
-- Implementation: `VSO2` scripted rows carry the type version; `VSO1` rows
+- Implementation: `VSO2` lua rows carry the type version; `VSO1` rows
   load as version 0. Full-game loads enable recovery mode: a catalog or
-  pack-list mismatch is reported, unknown scripted entities are dropped, and a
+  pack-list mismatch is reported, unknown lua objects are dropped, and a
   type-version change is accepted with a warning. `LoadScriptState` stays
   strict by default for tests and explicit callers. The network handshake is
   still deferred with the transport work.
@@ -823,20 +841,20 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 ### 9.1 Performance
 
 - Base types never run Lua callbacks.
-- Scripted types are enabled by default and capped (start with 128 scripted
+- Lua types are enabled by default and capped (start with 128 lua
   entities per world; tune after profiling).
 - Per-callback instruction budget and a per-tick global budget (for example
   2% of frame time). Over-budget behavior is disabled with a log.
 - `on_tick` may be throttled by definition (`tick_every = N`), but the tick
   sequence must be deterministic.
 - Avoid per-tick table allocations in the behavior host; cache snapshots.
-- Benchmark scenes: 1000 objects, 100 scripted; compare p99 and memory before
+- Benchmark scenes: 1000 objects, 100 lua; compare p99 and memory before
   enabling by default.
 - Existing `script_perf_gate` remains mandatory.
 
 ### 9.2 Security
 
-- Mods are trusted initially (`mod.toml trusted = true`); signing remains
+- Mods do not carry a `trusted` manifest field (trust is host/server policy); signing remains
   `MOD-06`.
 - Registration only at startup; no runtime type injection.
 - Asset paths are resolved by C++ and restricted to resource roots.
@@ -864,7 +882,7 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
   deterministic IDs, hashes.
 - `script_content_schema`: every category, missing/extra fields, bad refs,
   cyclic dependencies, path traversal, oversized packs.
-- `script_scripted_object`: spawn/tick/touch/damage/destroy, save/load,
+- `script_lua_object`: spawn/tick/touch/damage/destroy, save/load,
   behavior error isolation, instruction budget.
 - `script_scripted_world`: new world, main town, passages, compass, music,
   palette, travel.
@@ -876,7 +894,7 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 - `script_music_sound_registry`: new track, new sound, volume, world music.
 - `script_type_save`: missing mod, changed version, hash mismatch.
 - `script_type_network`: local handshake validation, unknown type rejection.
-- `script_perf_types`: 1000 objects/100 scripted p99 budget.
+- `script_perf_types`: 1000 objects/100 lua p99 budget.
 
 ### 10.2 Base parity gates
 
@@ -884,7 +902,7 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 - Base type snapshot matches legacy arrays.
 - Base screenshots/goldens and live UI comparisons unchanged.
 - Base replay/state hashes unchanged with `--ext-types=off`.
-- No base type is routed through a scripted driver.
+- No base type is routed through a lua driver.
 - `migration_gates` allowlist remains valid.
 
 ### 10.3 Mod fixture
@@ -892,7 +910,7 @@ Default is `off` until Phase 9 acceptance; then `on` for single-player.
 Add `tests/mods/types_example/` or `mods_types/example` with:
 
 - one model reference;
-- one scripted static object with behavior;
+- one lua static object with behavior;
 - one world with palette/music/main town/passage;
 - one mech using an existing `UVS_CAR_TYPE`;
 - one gun/item with an existing bullet;
@@ -913,8 +931,8 @@ where dependencies allow.
 | 1 | Type registry + base catalog | 0 | 2 weeks | base snapshot and IDs stable |
 | 2 | Content packs, validation, hashing | 1 | 3 weeks | invalid packs fail safely |
 | 3 | Data-only types: music/sound/messages, item/mech/world/town/bunch/passage | 2 | 4 weeks | new data works without rebuild; base 1:1 |
-| 4 | Scripted object core: behavior host, static/ground drivers, spawn/despawn, save | 2 | 5 weeks | mod object spawns/ticks/saves; render/physics C++ |
-| 5 | Scripted effects, sensors, engines, items, bullets | 4 | 4 weeks | new trigger/door/projectile/device works |
+| 4 | Lua object core: behavior host, static/ground drivers, spawn/despawn, save | 2 | 5 weeks | mod object spawns/ticks/saves; render/physics C++ |
+| 5 | Lua effects, sensors, engines, items, bullets | 4 | 4 weeks | new trigger/door/projectile/device works |
 | 6 | Dynamic worlds/topology/compass/main town | 2, 3 | 6 weeks | 11th/new world playable; base parity |
 | 7 | Tabutask work/condition registry | 3, 6 | 3 weeks | custom tabutask completes |
 | 8 | Save/network type compatibility | 3, 4 | 3 weeks | missing mod/hash mismatch handled |
@@ -938,7 +956,7 @@ parallel work). The estimates are for planning, not a commitment.
 - Add `src/script/type_registry.*`.
 - Add base adapters for items, mechs, worlds, towns, passages, bunches,
   tabutasks, bullets, effects, models, music, sounds.
-- Add read-only `vangers.types`.
+- Add read-only `vangers.content.types`.
 - Generate `scripts/data/base_types.lua`.
 - Tests: base snapshot, lookup, duplicate, seal, hash.
 - Gate: `--ext-types=off` behavior identical.
@@ -972,20 +990,20 @@ parallel work). The estimates are for planning, not a commitment.
 - Gate: a mod adds a track, a mech and an item, and replaces a world inside the
   existing slot limit, without a rebuild. Adding an 11th world is Phase 6.
 
-**Phase 4 - scripted object core**
+**Phase 4 - lua object core**
 
 - Add `BehaviorHost`. Headless hook registry implemented.
-- Add `ScriptedObject` (static/ground) and factory registration.
+- Add `LuaObject` (static/ground) and factory registration.
 - Add spawn/despawn commands and `object.spawn` capability.
 - Add save/load and behavior error isolation.
 - Headless first, then live.
 - Gate: vertical slice with model, tick, touch, destroy, save, sound.
 
-**Phase 5 - scripted effects/sensors/engines/items/bullets**
+**Phase 5 - lua effects/sensors/engines/items/bullets**
 
 - Add generic drivers and dispatcher `default` branches. Data-only `[[effects]]`
   aliases map sealed names to existing particle ids in the live sink, and a
-  category-aware scripted store runs effect spawn/tick/destroy hooks under
+  category-aware lua store runs effect spawn/tick/destroy hooks under
   `effect.spawn`. Object types with a `model` create a rendered legacy `Object`
   in the current world, project it through the normal sort/draw path, restore it
   on load and remove it on despawn/world close. Sensor/engine types create a
@@ -1054,7 +1072,7 @@ parallel work). The estimates are for planning, not a commitment.
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | World refactor is invasive (`escT[0]`, fixed arrays, save format) | high | do it after registry/data-only phases; base rules in C++; parity tests per switch |
-| Lua behavior hurts frame time | high | bounded scripted types, caps, budgets, shadow profiling, C++ fast paths |
+| Lua behavior hurts frame time | high | bounded lua types, caps, budgets, shadow profiling, C++ fast paths |
 | Base behavior drift during switch removal | high | keep base cases and legacy fallback; replay/golden gates; feature flag |
 | Save/network compatibility | high | names in persistence, hashes, unknown-type policy, mod list |
 | Type name collisions/load order | medium | namespaced names, sorted IDs, seal, duplicate rejection |
@@ -1068,12 +1086,12 @@ parallel work). The estimates are for planning, not a commitment.
 
 A mod can add, without rebuilding:
 
-- a new 3D object type with scripted behavior, rendered by existing model
+- a new 3D object type with lua behavior, rendered by existing model
   loaders and simulated by C++ physics/collision;
 - a new effect, bullet, sensor or engine driver;
 - a new world with palette, music, main town, passages and compass;
 - a new mech with stats, model, color and motor sound;
-- a new item/device/weapon using an existing or scripted driver;
+- a new item/device/weapon using an existing or lua driver;
 - a new music track and sound effect;
 - a new tabutask with a custom work handler.
 
@@ -1083,7 +1101,7 @@ And:
 - `--ext-types=off` is byte-identical to current behavior;
 - save/load handles missing mods and type version changes;
 - a server without a simulation mod rejects the client;
-- scripted types stay within the performance budget;
+- lua types stay within the performance budget;
 - docs (`modding.md`, `host-api.md`, `live-api.md`, `checklist.md`) describe
   the final API.
 
@@ -1098,7 +1116,7 @@ Recommended defaults:
 5. **Worlds:** side worlds first; new main-chain worlds after base parity.
 6. **Mech behavior:** data-only mechs; abilities via devices/behavior hooks,
    no custom physics.
-7. **Missing mod on load:** drop scripted records with warnings; strict mode
+7. **Missing mod on load:** drop lua records with warnings; strict mode
    for network/server.
 8. **Default flag:** `off` until Phase 9; then `on` for single-player.
 
@@ -1111,11 +1129,11 @@ New code:
 | `src/script/type_registry.h/.cpp` | sealed registry, names, IDs, hashes |
 | `src/script/content_loader.h/.cpp` | pack/manifest validation and registration |
 | `src/script/behavior_host.h/.cpp` | Lua behavior instances, budgets, intents |
-| `src/units/scripted_object.h/.cpp` | static/ground object driver |
+| `src/units/scripted_world_object.h/.cpp` | shared Lua object driver |
 | `src/units/scripted_effect.h/.cpp` | generic effect driver |
 | `src/units/scripted_sensor.h/.cpp` | generic sensor/engine driver |
 | `src/units/scripted_item.h/.cpp` | generic item/device/projectile driver |
-| `src/uvs/world_rules.h/.cpp` | base and scripted world rules |
+| `src/uvs/world_rules.h/.cpp` | base and lua world rules |
 | `src/uvs/type_runtime.h/.cpp` | live `uvs` adapters for dynamic types |
 
 Modified code:
@@ -1143,10 +1161,10 @@ through the current base catalog; `EXT-02` covers the C++ TOML pack loader;
 | --- | --- | --- |
 | EXT-01 | Type registry, stable names/IDs, base catalog | 1 |
 | EXT-02 | Content pack schema, validation, hashing | 2 |
-| EXT-03 | Read-only `vangers.types` in live/headless | 1 |
+| EXT-03 | Read-only `vangers.content.types` in live/headless | 1 |
 | EXT-04 | Data-only music/sound/message/item/mech/world/town definitions | 3 |
-| EXT-05 | Scripted object core and behavior host | 4 |
-| EXT-06 | Scripted effect/sensor/engine/bullet/device drivers | 5 |
+| EXT-05 | Lua object core and behavior host | 4 |
+| EXT-06 | Lua effect/sensor/engine/bullet/device drivers | 5 |
 | EXT-07 | Dynamic world/town/passage/bunch runtime | 6 |
 | EXT-08 | Tabutask work/condition registry | 7 |
 | EXT-09 | Spawn/despawn commands and mod capabilities | 4 |

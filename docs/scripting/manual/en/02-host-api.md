@@ -7,11 +7,11 @@ script chunk runs.
 
 | Field | Type | Value |
 | --- | --- | --- |
-| `vangers.api_version` | integer | `1` |
-| `vangers.version` | string | `"0.1.0"` |
+| `vangers.api.version` | always | integer API generation, currently `2` |
+| `vangers.api.engine_version` | string | `"0.2.0"` |
 | `vangers.log` | function | host logger |
 | `vangers.diagnostics` | table | VM stats, profiler and console helpers |
-| `vangers.require` | function | deterministic module loader (installed by `ScriptHost`) |
+| `vangers.api.require` | function | deterministic module loader (installed by `ScriptHost`) |
 | `vangers.events` | table | event subscriptions |
 | `vangers.timer` | table | tick timers |
 | `vangers.rng` | table | deterministic random streams |
@@ -21,10 +21,9 @@ script chunk runs.
 
 Hosts add more tables later:
 
-- `vangers.data` by `GameData::RegisterLua`;
-- `vangers.types` when ext types are enabled (default) and data is loaded;
-- `vangers.sim` and `vangers.core` by `HeadlessWorld::RegisterLua`;
-- `vangers.game`, `vangers.worlds`, `vangers.tabutask` by `LiveScriptSession`.
+- `vangers.content.data`, `vangers.content.types`, `vangers.content.packs`, `vangers.content.text`, `vangers.content.toml` by `GameData::RegisterLua`;
+- `vangers.world` by `HeadlessWorld::RegisterLua` or `LiveScriptSession::RegisterLua`;
+- `vangers.worlds`, `vangers.tabutask`, `vangers.net`, `vangers.input`, `vangers.multiplayer_mode`, `vangers.fx`, `vangers.audio` by `LiveScriptSession`.
 
 Scripts may add their own tables under `vangers` (for example
 `vangers.mods.example`). They must not replace host-provided fields such as
@@ -312,7 +311,7 @@ uint32 subscription_count
 
 ### 7.5 Versioned records and migrations
 
-`vangers.require("core/save_schema")` adds:
+`vangers.api.require("core/save_schema")` adds:
 
 | Function | Returns | Description |
 | --- | --- | --- |
@@ -340,7 +339,7 @@ game initialization decides when to read versioned keys. Values are ordinary
 nested tables, so `VSS1` needs no format change.
 
 Keep saved data small: flags, counters, quest steps, short lists. Do not store
-copies of `vangers.data`, large caches, per-frame snapshots or references to
+copies of `vangers.content.data`, large caches, per-frame snapshots or references to
 live actors.
 
 ### 7.6 Load order
@@ -414,10 +413,10 @@ vangers.audio.clear()
 - Pack `[[sounds]]` entries are resolved by name and played from their `.wav`
   file. Pack `[[music]]` entries are resolved by `play_music`.
 
-## 10. `vangers.require`
+## 10. `vangers.api.require`
 
 ```lua
-local pkg = vangers.require("rules.trade")
+local pkg = vangers.api.require("rules.trade")
 ```
 
 See chapter 01 for the full loader semantics. A module can return any value;
@@ -430,9 +429,9 @@ host command table. It does not apply commands itself: `flush()` forwards each
 command to the backend, and the host still performs authoritative state checks.
 
 ```lua
-vangers.require("core/commands")
+vangers.api.require("core/commands")
 
-local queue = vangers.commands.new(vangers.game.command)
+local queue = vangers.commands.new(vangers.world.command)
 assert(queue:add_item(actor_id, "RUBBOX", 1))
 assert(queue:move(actor_id, 1024, 1024))
 
@@ -488,29 +487,29 @@ end
   result; a backend error does not stop following commands.
 - With no backend, `flush()` returns `nil, error` and keeps pending commands.
 - The backend must expose functions with the canonical type names. Live scripts
-  can pass `vangers.game.command` directly.
+  can pass `vangers.world.command` directly.
 
 This queue performs only cheap shape/range checks. The live bridge additionally
 checks actor existence and game state at submission, then the command sink
 checks slots, stock, network mode and other runtime rules at application. Those
-rejections appear in `vangers.game.command.results()`, not in the flush result.
+rejections appear in `vangers.world.command.results()`, not in the flush result.
 
 ## 12. `vangers.domains`
 
-`vangers.require("core/domains")` installs a weighted domain registry used by
+`vangers.api.require("core/domains")` installs a weighted domain registry used by
 migration coverage tests.
 
 | Function | Description |
 | --- | --- |
 | `domains.new()` | create `{ entries = {} }` |
 | `domains.register(registry, name, module, weight)` | add an entry; weight is a positive integer |
-| `domains.coverage(registry)` | `vangers.require` every module; return `total`, `covered`, `percent`, `missing` |
+| `domains.coverage(registry)` | `vangers.api.require` every module; return `total`, `covered`, `percent`, `missing` |
 
 `vangers.domains.default` covers 24 rule, universe, dialog and AI modules.
 
 ## 13. `vangers.net` (high-level intents)
 
-`vangers.require("net/actions")` installs `vangers.net`. It validates high-level
+`vangers.api.require("net/actions")` installs `vangers.net`. It validates high-level
 network actions but does not open sockets or speak the protocol.
 
 ```lua
@@ -537,16 +536,16 @@ The queue holds 16 entries. `net.request(queue, action, ...)`,
 `net.pending(queue)` and `net.clear(queue)` are the functional forms.
 Transport, framing and server authority stay in C++.
 
-`vangers.require("net/validate")` adds `vangers.net.validate` with `command`,
+`vangers.api.require("net/validate")` adds `vangers.net.validate` with `command`,
 `event` and `batch` helpers that reuse `core/commands` and `core/events`; the
 same module can run in a server validator.
 
-## 14. `vangers.player` (local input intents)
+## 14. `vangers.input` (local input intents)
 
-`vangers.require("player/input")` installs `vangers.player`.
+`vangers.api.require("player/input")` installs `vangers.input`.
 
 ```lua
-local player = vangers.player
+local player = vangers.input
 local queue = player.new_input()
 assert(queue:move(100, 200))
 assert(queue:turn(45))
@@ -565,7 +564,7 @@ Input backend and unit physics stay in C++.
 
 ## 15. `vangers.session`
 
-`vangers.require("session/state")` installs `vangers.session`.
+`vangers.api.require("session/state")` installs `vangers.session`.
 
 States: `boot`, `main_menu`, `new_game`, `load_menu`, `game`, `escave`,
 `death`, `results`, `quit`.
@@ -584,7 +583,7 @@ Actions: `boot_done`, `new_game`, `continue_game`, `open_load`, `load`,
 
 ## 16. `vangers.ui` (headless screen state)
 
-`vangers.require("ui/state")` installs `vangers.ui`.
+`vangers.api.require("ui/state")` installs `vangers.ui`.
 
 | Function | Description |
 | --- | --- |
@@ -600,8 +599,8 @@ The C++ layout renderer and input remain authoritative; see chapter 06.
 
 - Namespace your tables: `vangers.mods.example`.
 - Namespace saved keys: `mod.example.enabled`.
-- Do not replace host modules or write into `vangers.data`.
-- Treat all `vangers.data` records as immutable copies.
-- Check `vangers.api_version` before using newer helpers.
+- Do not replace host modules or write into `vangers.content.data`.
+- Treat all `vangers.content.data` records as immutable copies.
+- Check `vangers.api.version` before using newer helpers.
 - Keep callbacks small and deterministic.
 - Never assume a command applied until you see its result or the next snapshot.

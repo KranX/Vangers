@@ -7,11 +7,11 @@
 
 | Поле | Тип | Значение |
 | --- | --- | --- |
-| `vangers.api_version` | integer | `1` |
-| `vangers.version` | string | `"0.1.0"` |
+| `vangers.api.version` | always | integer API generation, currently `2` |
+| `vangers.api.engine_version` | string | `"0.2.0"` |
 | `vangers.log` | function | host-логгер |
 | `vangers.diagnostics` | table | статистика VM, профайлер и консоль |
-| `vangers.require` | function | детерминированный загрузчик модулей (ставит `ScriptHost`) |
+| `vangers.api.require` | function | детерминированный загрузчик модулей (ставит `ScriptHost`) |
 | `vangers.events` | table | подписки на события |
 | `vangers.timer` | table | тиковые таймеры |
 | `vangers.rng` | table | детерминированные потоки случайных чисел |
@@ -21,10 +21,10 @@
 
 Позже хосты добавляют:
 
-- `vangers.data` — `GameData::RegisterLua`;
-- `vangers.types` — при включённых ext types (по умолчанию) и загруженных данных;
-- `vangers.sim` и `vangers.core` — `HeadlessWorld::RegisterLua`;
-- `vangers.game`, `vangers.worlds`, `vangers.tabutask` — `LiveScriptSession`.
+- `vangers.content.data`, `vangers.content.types`, `vangers.content.packs`, `vangers.content.text`, `vangers.content.toml` — `GameData::RegisterLua`;
+- `vangers.world` — `HeadlessWorld::RegisterLua` или `LiveScriptSession::RegisterLua`;
+- `vangers.worlds`, `vangers.tabutask`, `vangers.net`, `vangers.input`, `vangers.multiplayer_mode` — `LiveScriptSession`;
+- `vangers.mods` — `ScriptHost` после загрузки schema 2 модов.
 
 Скрипты могут добавлять свои таблицы под `vangers` (например,
 `vangers.mods.example`). Нельзя заменять host-поля вроде `vangers.events` или
@@ -318,7 +318,7 @@ uint32 subscription_count
 
 ### 7.5 Версионированные записи и миграции
 
-`vangers.require("core/save_schema")` добавляет:
+`vangers.api.require("core/save_schema")` добавляет:
 
 | Функция | Возвращает | Описание |
 | --- | --- | --- |
@@ -347,7 +347,7 @@ vangers.save.set_versioned("quest", 2, quest)
 `VSS1` менять не нужно.
 
 Храните мало данных: флаги, счётчики, шаги квестов, короткие списки. Не
-храните копии `vangers.data`, большие кэши, снапшоты каждого кадра и ссылки на
+храните копии `vangers.content.data`, большие кэши, снапшоты каждого кадра и ссылки на
 живых актёров.
 
 ### 7.6 Порядок загрузки
@@ -426,10 +426,10 @@ vangers.audio.clear()
 - `[[sounds]]` паков разрешаются по имени и проигрываются из `.wav`.
   `[[music]]` паков разрешаются через `play_music`.
 
-## 10. `vangers.require`
+## 10. `vangers.api.require`
 
 ```lua
-local pkg = vangers.require("rules.trade")
+local pkg = vangers.api.require("rules.trade")
 ```
 
 Полная семантика загрузчика — в главе 01. Модуль может вернуть любое
@@ -442,9 +442,9 @@ local pkg = vangers.require("rules.trade")
 каждую команду бэкенду, а окончательные проверки состояния выполняет хост.
 
 ```lua
-vangers.require("core/commands")
+vangers.api.require("core/commands")
 
-local queue = vangers.commands.new(vangers.game.command)
+local queue = vangers.commands.new(vangers.world.command)
 assert(queue:add_item(actor_id, "RUBBOX", 1))
 assert(queue:move(actor_id, 1024, 1024))
 
@@ -500,30 +500,30 @@ end
   ошибка бэкенда не останавливает следующие команды.
 - Без бэкенда `flush()` возвращает `nil, error` и сохраняет команды.
 - Бэкенд должен иметь функции с каноническими именами типов. Live-скрипты
-  могут передать `vangers.game.command` напрямую.
+  могут передать `vangers.world.command` напрямую.
 
 Очередь делает только дешёвые проверки формы/диапазонов. Live-мост
 дополнительно проверяет существование актёра и состояние игры при отправке, а
 приёмник команд проверяет слоты, запас, сетевой режим и другие правила при
-применении. Такие отказы появляются в `vangers.game.command.results()`, а не в
+применении. Такие отказы появляются в `vangers.world.command.results()`, а не в
 результате `flush`.
 
 ## 12. `vangers.domains`
 
-`vangers.require("core/domains")` устанавливает реестр доменов с весами,
+`vangers.api.require("core/domains")` устанавливает реестр доменов с весами,
 используемый тестами покрытия миграции.
 
 | Функция | Описание |
 | --- | --- |
 | `domains.new()` | создать `{ entries = {} }` |
 | `domains.register(registry, name, module, weight)` | добавить запись; вес — положительное целое |
-| `domains.coverage(registry)` | вызвать `vangers.require` для каждого модуля; вернуть `total`, `covered`, `percent`, `missing` |
+| `domains.coverage(registry)` | вызвать `vangers.api.require` для каждого модуля; вернуть `total`, `covered`, `percent`, `missing` |
 
 `vangers.domains.default` покрывает 24 модуля правил, вселенной, диалогов и AI.
 
 ## 13. `vangers.net` (высокоуровневые интенты)
 
-`vangers.require("net/actions")` устанавливает `vangers.net`. Он проверяет
+`vangers.api.require("net/actions")` устанавливает `vangers.net`. Он проверяет
 высокоуровневые сетевые действия, но не открывает сокеты и не реализует
 протокол.
 
@@ -551,16 +551,16 @@ queue:clear()
 `net.request(queue, action, ...)`, `net.pending(queue)`, `net.clear(queue)`.
 Транспорт, кадрирование и серверная авторитетность остаются в C++.
 
-`vangers.require("net/validate")` добавляет `vangers.net.validate` с
+`vangers.api.require("net/validate")` добавляет `vangers.net.validate` с
 хелперами `command`, `event` и `batch`, переиспользующими `core/commands` и
 `core/events`; тот же модуль может работать в серверном валидаторе.
 
-## 14. `vangers.player` (локальные интенты ввода)
+## 14. `vangers.input` (локальные интенты ввода)
 
-`vangers.require("player/input")` устанавливает `vangers.player`.
+`vangers.api.require("player/input")` устанавливает `vangers.input`.
 
 ```lua
-local player = vangers.player
+local player = vangers.input
 local queue = player.new_input()
 assert(queue:move(100, 200))
 assert(queue:turn(45))
@@ -579,7 +579,7 @@ assert(queue:target(actor_id))
 
 ## 15. `vangers.session`
 
-`vangers.require("session/state")` устанавливает `vangers.session`.
+`vangers.api.require("session/state")` устанавливает `vangers.session`.
 
 Состояния: `boot`, `main_menu`, `new_game`, `load_menu`, `game`, `escave`,
 `death`, `results`, `quit`.
@@ -598,7 +598,7 @@ assert(queue:target(actor_id))
 
 ## 16. `vangers.ui` (headless-состояние экранов)
 
-`vangers.require("ui/state")` устанавливает `vangers.ui`.
+`vangers.api.require("ui/state")` устанавливает `vangers.ui`.
 
 | Функция | Описание |
 | --- | --- |
@@ -615,9 +615,9 @@ assert(queue:target(actor_id))
 - Используйте пространства имён: `vangers.mods.example`.
 - Используйте пространства имён для сохраняемых ключей:
   `mod.example.enabled`.
-- Не заменяйте host-модули и не пишите в `vangers.data`.
-- Считайте все записи `vangers.data` неизменяемыми копиями.
-- Проверяйте `vangers.api_version` перед использованием новых хелперов.
+- Не заменяйте host-модули и не пишите в `vangers.content.data`.
+- Считайте все записи `vangers.content.data` неизменяемыми копиями.
+- Проверяйте `vangers.api.version` перед использованием новых хелперов.
 - Держите callback-и маленькими и детерминированными.
 - Никогда не считайте команду применённой, пока не увидели результат или
   следующий снапшот.

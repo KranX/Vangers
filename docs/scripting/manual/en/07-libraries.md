@@ -68,17 +68,17 @@ Installs `profile`, `report`, `counter`, `metric`, `trace`, `deprecated`,
 ### 3.1 `data/content`
 
 Installs `vangers.content`. Validates and registers Lua content packs, delegates
-type sections to `vangers.types.register` and items to
-`vangers.data.define_item`. See chapter 03.
+type sections to `vangers.content.types.register` and items to
+`vangers.content.data.define_item`. See chapter 03.
 
 ### 3.2 `data/text`
 
-Installs `vangers.text`. Catalogs, placeholders, language selection and merging.
+Installs `vangers.content.text`. Catalogs, placeholders, language selection and merging.
 See chapter 03.
 
 ### 3.3 `data/toml`
 
-Installs `vangers.toml`. A small deterministic TOML subset for layouts and Lua
+Installs `vangers.content.toml`. A small deterministic TOML subset for layouts and Lua
 content. See chapter 03.
 
 ### 3.4 `data/world_messages`
@@ -344,7 +344,7 @@ chapter 02.
 ### 8.2 `player/commands`
 
 Validates live `move`, `enter_town`, `travel`, `universe_*`, device, weapon and
-item commands, then dispatches to `vangers.game.command` or a test host. Host
+item commands, then dispatches to `vangers.world.command` or a test host. Host
 methods that are not implemented return `nil, "host command is not implemented"`.
 
 ### 8.3 `player/input`
@@ -448,7 +448,7 @@ Each returns primitives; C++ falls back on missing/error/unknown values.
 - Treat rule functions as pure unless documented otherwise.
 - Do not replace `vangers.rules.*` tables that C++ calls; extend them with new
   names.
-- Check `vangers.api_version` and feature-detect optional modules.
+- Check `vangers.api.version` and feature-detect optional modules.
 - Keep inputs integer where the module asserts `math.type(value) == "integer"`.
 - Do not assume `pairs()` order in rule tables.
 - When overriding a decision, return the exact scalar shape the bridge expects;

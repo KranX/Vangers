@@ -34,7 +34,7 @@ non-standard root can be set explicitly:
 VANGERS_LIVE_SCRIPT_ROOT=/path/to/scripts ./vangers --scripting=shadow
 ```
 
-The gameplay data root for `vangers.data` (`.prm` files) is auto-detected from
+The gameplay data root for `vangers.content.data` (`.prm` files) is auto-detected from
 the current directory, `data`, `vangers/bin` and the executable directory.
 Override it for a non-standard layout:
 
@@ -46,20 +46,19 @@ VANGERS_LIVE_DATA_ROOT=/path/to/game/data ./vangers
 categories and the gameplay modules declared in `live/modules.toml`; see
 `spec/live-api.md` for the command domain table.
 
-If no data root is found, `vangers.data` is not registered and script
+If no data root is found, `vangers.content.data` is not registered and script
 listeners still receive snapshots. The data bridge is read-only and keyed by
 name; it never exposes `uvs*` pointers.
 
 `--ext-types=off` (or `VANGERS_EXT_TYPES=off`) disables the sealed base type
-catalog and startup content packs. By default the bridge publishes the sealed
-base type catalog as read-only `vangers.types`. It currently covers
-items, mechs, worlds, towns, passages and bunches; startup TOML packs under
-`mods/<name>/mod.toml` `content` entries and Lua `vangers.content.register`
-type sections are loaded before `SealTypes`. Packs load in `depends` order and
-must declare the `content` capability; a bad pack is skipped with warnings while
-unrelated packs continue. The remaining EXT categories and scripted
-drivers are planned. The registry is metadata only and never changes the legacy
-loaders or simulation.
+catalog and schema 2 object/mode loading. By default the bridge publishes the
+sealed base type catalog as read-only `vangers.content.types`. It covers items,
+mechs, worlds, towns, passages, bunches and the other content categories;
+schema 2 mods are loaded through `ScriptHost::LoadMods` (`mods/<name>/mod.toml`
+with `mod:init` / `mod:start`), and data-only content files load from
+`mods/<name>/content/**/*.toml` in dependency order (`dependencies`). A bad mod
+or pack is skipped/reported with warnings while unrelated entries continue. The
+registry is metadata only and never changes the legacy loaders or simulation.
 
 The bridge loads `scripts/live/init.lua` and then `scripts/live/modules.toml`.
 If initialization fails or the module plan has a structural error, it logs the
@@ -87,7 +86,7 @@ domains = ["ai"]
 name = "core/events"          # no domains: always load
 ```
 
-- `name` is passed to `vangers.require`; dotted names and rooted slash paths
+- `name` is passed to `vangers.api.require`; dotted names and rooted slash paths
   are both accepted (`rules.energy` resolves to `rules/energy.lua`).
 - `domains` is optional. An empty/missing list always loads. Otherwise the
   module loads when at least one listed domain is enabled by
@@ -131,7 +130,7 @@ mutation, object, pointer, sensor, path and render call.
 ## Text bridge
 
 `dgFile::load` asks `core::CurrentTextBridge()` for `.text` blobs. The live
-bridge serves them from `vangers.text` catalogs registered through
+bridge serves them from `vangers.content.text` catalogs registered through
 `vangers.live.text.add(catalog)`; a missing key or a broken catalog falls back
 to the original `data/*.text` file. This keeps the legacy CP866 files valid
 while content packs can supply UTF-8/room-level text.
@@ -152,7 +151,7 @@ stay C++.
 At startup the live session loads `<script-root>/mods` through
 `ScriptHost::LoadMods`. A structural mod error is exposed as `ModError()` and
 does not abort the game; a mod-defined item is applied through
-`vangers.data.define_item` and becomes visible to the live snapshots.
+`vangers.content.data.define_item` and becomes visible to the live snapshots.
 
 Wired module state belongs in `vangers.save` and named timers/subscriptions.
 `SaveScriptState`/`LoadScriptState` round-trip that registry, RNG streams,
@@ -171,7 +170,7 @@ GameQuantRTO::Quant
         inventory counts)
   -> LiveScriptSession::SetActors / Tick
   -> GameplayHooks entity.tick / world.tick
-  -> Lua listeners queue vangers.game.command calls
+  -> Lua listeners queue vangers.world.command calls
   -> LiveScriptSession applies the queue through LiveCommandSink
   -> uvs item add/remove, shop item/mech trade, bunch stage change or unit order
   -> LiveOrderController::Advance continues multi-world travel after the tick
@@ -182,68 +181,68 @@ the C++ side and drops ids for objects that disappear. Commands are applied on
 the game thread after all script events for the tick, so a script sees a stable
 snapshot and cannot mutate state in the middle of its own event dispatch.
 
-## Lua API (`vangers.game`)
+## Lua API (`vangers.world`)
 
 ```lua
-local player = vangers.game.get(1)
-local actors = vangers.game.actors()
-local nearby = vangers.game.find({ world = "Podish", x = 100, y = 200, radius = 512 })
-local current_player = vangers.game.player()
-local tick = vangers.game.tick()
-local shop = vangers.game.shop()
+local player = vangers.world.get(1)
+local actors = vangers.world.actors()
+local nearby = vangers.world.find({ world = "Podish", x = 100, y = 200, radius = 512 })
+local current_player = vangers.world.player()
+local tick = vangers.world.tick()
+local shop = vangers.world.shop()
 -- shop.open, shop.town
 -- shop.items = { { name, price, sell_price, param1, param2 }, ... }
 -- shop.mechs = { { name, type, price, sell_price, variant, current=false }, ... }
 -- shop.owned_mechs = { { name, type, price, sell_price, variant, current }, ... }
 
-local ok, err = vangers.game.command.add_item(player.id, "RUBBOX", 1)
-local removed, remove_err = vangers.game.command.remove_item(player.id, "RUBBOX", 1)
+local ok, err = vangers.world.command.add_item(player.id, "RUBBOX", 1)
+local removed, remove_err = vangers.world.command.remove_item(player.id, "RUBBOX", 1)
 
 -- Valid while the shop screen is open; the legacy shop has already computed
 -- final buy/sell prices and stock in its ActInt lists.
-local bought, buy_err = vangers.game.command.buy(player.id, "RUBBOX", 1)
-local sold, sell_err = vangers.game.command.sell(player.id, "RUBBOX", 1)
-local mech_bought, mech_buy_err = vangers.game.command.buy_mech(player.id, "Sandoll")
-local mech_sold, mech_sell_err = vangers.game.command.sell_mech(player.id, "Sandoll")
+local bought, buy_err = vangers.world.command.buy(player.id, "RUBBOX", 1)
+local sold, sell_err = vangers.world.command.sell(player.id, "RUBBOX", 1)
+local mech_bought, mech_buy_err = vangers.world.command.buy_mech(player.id, "Sandoll")
+local mech_sold, mech_sell_err = vangers.world.command.sell_mech(player.id, "Sandoll")
 
 -- Valid while the shop screen is closed; changes the current bunch period.
-local staged, stage_err = vangers.game.command.set_stage(player.id, 2)
+local staged, stage_err = vangers.world.command.set_stage(player.id, 2)
 
 -- Movement orders use the live VangerUnit and the normal AI/sensor layer.
 -- They do not write pos_x/pos_y. The player must be flying, not in a town.
-local moved, move_err = vangers.game.command.move(player.id, 1024, 1024)
-local entered, enter_err = vangers.game.command.enter_town(player.id, "Podish")
-local travelled, travel_err = vangers.game.command.travel(player.id, "Necross")
+local moved, move_err = vangers.world.command.move(player.id, 1024, 1024)
+local entered, enter_err = vangers.world.command.enter_town(player.id, "Podish")
+local travelled, travel_err = vangers.world.command.travel(player.id, "Necross")
 
 -- Lifecycle commands: drop creates a world device, attach links one to the
 -- unit, detach returns it, use consumes a supported consumable.
-local dropped, drop_err = vangers.game.command.drop_item(player.id, "RUBBOX", 1)
-local attached, attach_err = vangers.game.command.attach_device(player.id, "RUBBOX", 0)
-local detached, detach_err = vangers.game.command.detach_device(player.id, "RUBBOX")
-local used, use_err = vangers.game.command.use_item(player.id, "GLUEK")
+local dropped, drop_err = vangers.world.command.drop_item(player.id, "RUBBOX", 1)
+local attached, attach_err = vangers.world.command.attach_device(player.id, "RUBBOX", 0)
+local detached, detach_err = vangers.world.command.detach_device(player.id, "RUBBOX")
+local used, use_err = vangers.world.command.use_item(player.id, "GLUEK")
 
 -- Weapon commands address the legacy GunSlot index. Reload is accepted only
 -- when the magazine is empty; mode 0/1 toggles the target/control flag.
-local fired, fire_err = vangers.game.command.fire_weapon(player.id, 0)
-local reloaded, reload_err = vangers.game.command.reload_weapon(player.id, 0)
-local mode_ok, mode_err = vangers.game.command.set_weapon_mode(player.id, 0, 1)
+local fired, fire_err = vangers.world.command.fire_weapon(player.id, 0)
+local reloaded, reload_err = vangers.world.command.reload_weapon(player.id, 0)
+local mode_ok, mode_err = vangers.world.command.set_weapon_mode(player.id, 0, 1)
 
 -- Direct armor damage for mod projectiles. In a network game only the local
 -- player may be damaged; the affected client owns its armor and the shell
 -- update replicates the result. Zero armor enters the normal death/respawn
 -- path. 655360 is 10% of a 100-point armor pool in the legacy 16.16 scale.
-local hurt, hurt_err = vangers.game.command.damage(player.id, 655360)
+local hurt, hurt_err = vangers.world.command.damage(player.id, 655360)
 
 -- Monotonic game time in milliseconds. Side mods use it for timers without an
 -- active game-mode context.
-local now = vangers.game.now_ms()
+local now = vangers.world.now_ms()
 
 -- Off-screen NPC fallback: legacy universe orders, no live VangerUnit needed.
-local npc_entered = vangers.game.command.universe_enter_town(npc_id, "Podish")
-local npc_travelled = vangers.game.command.universe_travel(npc_id, "Necross")
+local npc_entered = vangers.world.command.universe_enter_town(npc_id, "Podish")
+local npc_travelled = vangers.world.command.universe_travel(npc_id, "Necross")
 
 -- Results of the commands applied on the previous tick.
-for _, result in ipairs(vangers.game.command.results()) do
+for _, result in ipairs(vangers.world.command.results()) do
 	if not result.applied then
 		print(result.type, result.actor_id, result.error)
 	end
@@ -252,7 +251,7 @@ end
 -- Headless/test wrapper: validates arguments and dispatches to a host table.
 -- Device/weapon/item methods are reported as not implemented until the live
 -- sink gains those handlers.
-local commands = vangers.require("player/commands")
+local commands = vangers.api.require("player/commands")
 local ok, err = commands.move(player.id, 1024, 1024)
 local ok2, err2 = commands.attach_device(player.id, "RUBBOX", 0)
 ```
@@ -264,10 +263,10 @@ Snapshot fields: `id`, `name`, `kind` (`"player"` or `"vanger"`), `world`,
 `{ name, param1, param2 }` for live instances).
 
 When a data root is configured or auto-detected, the usual read-only
-`vangers.data` items/mechs/worlds/prices/towns/passages API is available in the
+`vangers.content.data` items/mechs/worlds/prices/towns/passages API is available in the
 same VM.
 
-Data-only items defined by Lua (`vangers.data.define_item`) or by a startup pack
+Data-only items defined by Lua (`vangers.content.data.define_item`) or by a startup pack
 (`[[items]]` with an explicit `status`) are appended to the live `uvsItemTable`
 after the base `item.prm` load, so live inventory/shop commands can resolve
 them without moving base indices. Data-only main/raffa mechs are inserted into
@@ -276,7 +275,7 @@ reuses an existing 3D model. Pack/base music tracks are selectable through
 `vangers.audio.play_music(name)`; the live sink starts the Ogg file, while
 headless sessions only queue the intent.
 
-`vangers.game.shop()` returns `{ open, town, items, mechs, owned_mechs }`.
+`vangers.world.shop()` returns `{ open, town, items, mechs, owned_mechs }`.
 While the shop screen is open, `items` mirrors the prepared shop `ActInt` list
 with final `price`, `sell_price`, `param1` and `param2` per instance, `mechs`
 lists the prepared shop mechs, and `owned_mechs` lists the player's current mech
@@ -336,7 +335,7 @@ Command queue rules:
 - the queue holds at most 64 commands per tick;
 - an unknown actor, empty item name, oversized name or bad count is rejected
   immediately (`false, error`);
-- `vangers.game.command.results()` returns the previous tick's applied/rejected
+- `vangers.world.command.results()` returns the previous tick's applied/rejected
   commands (`type`, `actor_id`, `item`, `mech`, `count`, `x`, `y`, `target`,
   `applied`, `error`);
 - live state checks run when the command is applied: unknown item, missing mech,
@@ -351,66 +350,74 @@ goods units; ammo and similar stacks carry their batch size in `param2`.
 `set_stage` reuses `count` for the stage and `set_energy`/`set_oxygen` for the
 absolute resource value.
 
-## Scripted game modes (`vangers.mode`)
+## Lua multiplayer modes (`mod:register_multiplayer_mode`)
 
-A content mode with `kind = "scripted"` and `win_condition = "scripted"` does
-not use a C++ driver. Its rules are a Lua module registered by name:
+Schema 2 modes are declared in `mod:init` and registered in `mod:start`; a
+built-in driver (`checkpoint_race` / `timed_race`) or Lua callbacks drive them:
 
 ```lua
-vangers.mode.register("example:control_point", {
-	on_start = function(ctx) end,
-	on_host_start = function(ctx) end,
-	on_tick = function(ctx) end,
-	on_finish = function(ctx) end,
-})
+local mod = ...
+
+function mod:init(mod_schema)
+	mod_schema:add_multiplayer_mode("example:control_point", {
+		default_access = "owner",
+		object_types = {},
+		settings = {
+			hold_ms = { type = "int", min = 1000, max = 600000 },
+		},
+	})
+end
+
+function mod:start(ctx)
+	local mode = mod:register_multiplayer_mode("example:control_point")
+	mode:set_title("Control Point")
+	mode:set_setting_default("hold_ms", 30000)
+	mode:on_start(function(mode_ctx) end)
+	mode:on_tick(function(mode_ctx, dt_ms) end)
+	mode:on_finish(function(mode_ctx, reason) end)
+	mode:on_host_start(function(mode_ctx) end)
+end
+
+return mod
 ```
 
 `on_start` runs once when the mode becomes active on this client.
-`on_host_start` runs when the client is (or becomes) the host, including after
-host migration. `on_tick` runs after replicated entity events and before
-`pre_tick`. `on_finish` runs once after `vangers.mode.finish(reason)`.
+`on_host_start` runs when the client is or becomes the host, including after
+host migration. `on_tick` runs after replicated object events and before
+`pre_tick`. `on_finish` runs once after a local finish, including
+`mode_ctx.multiplayer_mode.finish(reason)`.
 
-The context table contains `active`, `host`, `name`, `kind`, `world`,
-`world_name`, `map_size_x`, `map_size_y`, `station`, `tick`, `now_ms`,
-`role_field`, `finished`, `reason` and `config` (the typed game-config values
-from the mode schema).
+The mode context exposes `mode_ctx.settings` and `mode_ctx.multiplayer_mode`:
 
-Rules mutate durable state only through replicated entities:
+- `setting(name)` — resolved typed setting;
+- `show_message(text)` — transient HUD message;
+- `finish(reason)` — local finish presentation;
+- `object_type(slot)` — `ObjectType` handle for a declared slot, or `nil, error`;
+- `context()` — `{ multiplayer_mode_name, multiplayer_mode_version, world_id,
+  station_id, host_station_id, tick, time_ms, map_size = {x, y}, settings }`;
+- `is_host()`, `set_compass(x, y, world?)`, `set_spawn(x, y)` — local intents.
 
-- `vangers.net.entities(filter)`, `vangers.net.get(id)`, `create`, `update`,
-  `delete` keep their existing bounded-queue semantics;
-- `vangers.net.station()`, `vangers.net.world()` and `vangers.net.map_size()`
-  expose the local network identity, so a side mod can own, filter and clean up
-  its entities without an active mode context;
-- type filters accept both the canonical `mod:category/leaf` name returned by
-  the relay and the short `mod:leaf` name used by content packs;
-- `vangers.mode.finish(reason)` queues the local finish presentation and calls
-  `on_finish`;
-- `vangers.mode.set_compass(x, y, world)` feeds the legacy compass;
-- `vangers.mode.set_spawn(x, y)` feeds the spawn override;
-- `vangers.mode.message(text)` shows a transient legacy world/HUD message;
-- `vangers.mode.config(name)` reads one typed mode field (`nil` if absent);
-- `vangers.mode.context()` returns the current context table.
+Rules mutate durable state through replicated objects (`ctx.net.objects` in
+mod code; the legacy `vangers.net.entities`/`objects` bridge exposes the same
+store to core scripts). Type filters accept canonical `mod:category/leaf` and
+short `mod:leaf` names; object tables use `object_type`, `properties` and
+`slot`. The relay never runs rules. Host migration is state-driven: keep every
+durable value in replicated objects (zone, score, timer, result), not in Lua
+locals.
 
-The relay still does not run the rules. Host migration is state-driven: keep
-every durable value in replicated entities (zone, score, timer, result), not in
-Lua locals. A new host reads the entity store and resumes from it.
+Side mods register types but no mode and use the same object channel. The
+`turret` mod is the reference; it loads next to example modes because it owns
+its own namespaced types and slots.
 
-Side mods can use the same entity channel without registering a mode. The
-`turret` mod is the reference: `world.tick` and `input.key` handlers create a
-replicated turret, the owner updates replicated fireballs, and every client
-checks its own player against them and calls `vangers.game.command.damage`.
-Because the mod declares its own content types and roles, it loads next to the
-example modes instead of replacing one.
-
-For the full multiplayer mod contract — negotiation, hashes, state schemas,
-authority, visibility, host migration and worked examples — see
-[`network-mods.md`](network-mods.md) and chapter
-[10. Multiplayer mods](manual/en/10-multiplayer.md).
+For the full multiplayer mod contract — negotiation, hashes, properties,
+access, visibility, host migration and worked examples — see
+[`network-mods.md`](network-mods.md), chapter
+[10. Multiplayer mods](manual/en/10-multiplayer.md) and
+[`spec/mod-api/08-multiplayer.md`](../spec/mod-api/08-multiplayer.md).
 
 ## State hash and replay
 
-`vangers.game.state_hash()` returns a stable 16-character hex hash of the live
+`vangers.world.state_hash()` returns a stable 16-character hex hash of the live
 snapshot: tick, actors in ascending id order, shop lists, the last command
 results, `vangers.save` data and named RNG stream states (including legacy
 streams, prefixed with `legacy:`). It is intended for replay and differential
@@ -479,7 +486,7 @@ stock, credits, capacity, per-instance params and mech trade.
   live `VangerUnit`, while sleeping/docked NPCs use the universe order fallback;
 - universe NPC orders support travel and town entry only; legacy off-screen
   actors have no waypoint/position state to drive a free `move`, so arbitrary
-  off-screen movement exists only in the headless `vangers.sim.order_move`
+  off-screen movement exists only in the headless `vangers.world.order_move`
   harness, not in the live game bridge;
 - a travel command reports `applied` when the first passage leg is accepted;
   the route continues on later ticks and is not a synchronous arrival;

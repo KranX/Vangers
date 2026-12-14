@@ -1,12 +1,12 @@
-# 04. Live game API: `vangers.game`
+# 04. Live game API: `vangers.world`
 
-`vangers.game` is the Lua face of the live bridge. It exposes snapshots of the
+`vangers.world` is the Lua face of the live bridge. It exposes snapshots of the
 running `uvsVanger` world and a bounded command queue that applies validated
 mutations after the script phase.
 
 The bridge is experimental. It is designed for observation, item/mech trade
 automation, bunch-stage control, movement orders, device/weapon automation and
-scripted content; it is not a full gameplay replacement.
+lua content; it is not a full gameplay replacement.
 
 ## 1. Enabling and lifecycle
 
@@ -22,7 +22,7 @@ Scripting is on by default. Use the flags to select a different mode:
 
 | Mode | Scripts run | Commands applied |
 | --- | --- | --- |
-| `off` | no | no; no `vangers.game` table |
+| `off` | no | no; no `vangers.world` table |
 | `shadow` | yes | commands validated, reported as rejected with a shadow-mode error, never applied |
 | `on` | yes | yes |
 
@@ -57,7 +57,7 @@ gameplay modules. An empty list enables every domain.
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
 | `combat` | `damage` |
-| `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
+| `objects` | `spawn_object`, `despawn_object`, `spawn_lua`, `despawn_lua` |
 | `effects` | `spawn_effect`, `despawn_effect` |
 
 A command outside the enabled domains fails at submission with
@@ -82,12 +82,12 @@ The plan is validated before any module executes. A missing plan keeps the
 `live/init.lua`-only behaviour; a malformed plan disables the bridge; a module
 that raises is cached as failed and does not stop the remaining modules.
 
-`vangers.game` is registered before `live/init.lua` executes, but the first
+`vangers.world` is registered before `live/init.lua` executes, but the first
 actor/shop snapshots are not published until the first live tick. Initialization
 code should register events and timers; it should not assume actors already
 exist.
 
-`vangers.game.reload()` requests a reload at the next tick boundary; see chapter
+`vangers.world.reload()` requests a reload at the next tick boundary; see chapter
 01.
 
 ### 1.4 Tick source and failure policy
@@ -132,10 +132,10 @@ Consequences:
 - every callback sees the same snapshot for the tick;
 - commands from any event are applied only after `post_tick`;
 - commands cannot mutate state halfway through event dispatch;
-- `vangers.game.tick()` returns the current tick during events;
-- `vangers.game.now_ms()` returns the monotonic host time in milliseconds, so
+- `vangers.world.tick()` returns the current tick during events;
+- `vangers.world.now_ms()` returns the monotonic host time in milliseconds, so
   side mods can run timers without an active game-mode context;
-- `vangers.game.command.results()` during a tick returns the previous tick's
+- `vangers.world.command.results()` during a tick returns the previous tick's
   results;
 - a travel command is applied once, but its route may continue for several
   ticks;
@@ -143,7 +143,7 @@ Consequences:
   `ETail` order.
 
 Live `entity.tick` payloads always have `generation = 1` and
-`entity.index == actor id`. Use `vangers.game.get(id)`.
+`entity.index == actor id`. Use `vangers.world.get(id)`.
 
 ## 3. Actor snapshots
 
@@ -162,15 +162,15 @@ Functions:
 
 | Function | Returns | Description |
 | --- | --- | --- |
-| `vangers.game.get(id)` | table or `nil` | fresh actor snapshot |
-| `vangers.game.actors()` | array | all actors in ascending id order |
-| `vangers.game.find(filter)` | array | filtered actors, ascending id |
-| `vangers.game.player()` | table or `nil` | first actor with `kind == "player"` |
-| `vangers.game.neighbors(id, radius)` | array or `nil` | same-world actors within Euclidean distance |
-| `vangers.game.tick()` | integer | current tick |
-| `vangers.game.now_ms()` | integer | monotonic host time in milliseconds |
-| `vangers.game.state_hash()` | 16-char hex string | replay diagnostic hash |
-| `vangers.game.reload()` | `true` | request reload at the next tick boundary |
+| `vangers.world.get(id)` | table or `nil` | fresh actor snapshot |
+| `vangers.world.actors()` | array | all actors in ascending id order |
+| `vangers.world.find(filter)` | array | filtered actors, ascending id |
+| `vangers.world.player()` | table or `nil` | first actor with `kind == "player"` |
+| `vangers.world.neighbors(id, radius)` | array or `nil` | same-world actors within Euclidean distance |
+| `vangers.world.tick()` | integer | current tick |
+| `vangers.world.now_ms()` | integer | monotonic host time in milliseconds |
+| `vangers.world.state_hash()` | 16-char hex string | replay diagnostic hash |
+| `vangers.world.reload()` | `true` | request reload at the next tick boundary |
 
 `find` filter fields:
 
@@ -192,7 +192,7 @@ gameplay input. Call it at checkpoints.
 ### 3.2 Actor fields
 
 ```lua
-local actor = vangers.game.actors()[1] -- or vangers.game.get(id)
+local actor = vangers.world.actors()[1] -- or vangers.world.get(id)
 -- {
 --   id, name, kind, world, town, x, y, angle,
 --   armor, max_armor, has_unit,
@@ -270,7 +270,7 @@ the save format.
 ## 5. Shop snapshot
 
 ```lua
-local shop = vangers.game.shop()
+local shop = vangers.world.shop()
 -- {
 --   open = true,
 --   town = "Podish",
@@ -333,36 +333,36 @@ rejected command as authoritative.
 ### 6.1 Functions
 
 ```lua
-local ok, err = vangers.game.command.add_item(actor_id, item, count)
-local ok, err = vangers.game.command.remove_item(actor_id, item, count)
-local ok, err = vangers.game.command.drop_item(actor_id, item, count)
-local ok, err = vangers.game.command.attach_device(actor_id, item, slot)
-local ok, err = vangers.game.command.detach_device(actor_id, item)
-local ok, err = vangers.game.command.use_item(actor_id, item)
-local ok, err = vangers.game.command.fire_weapon(actor_id, slot)
-local ok, err = vangers.game.command.reload_weapon(actor_id, slot)
-local ok, err = vangers.game.command.set_weapon_mode(actor_id, slot, mode)
-local ok, err = vangers.game.command.buy(actor_id, item, count)
-local ok, err = vangers.game.command.sell(actor_id, item, count)
-local ok, err = vangers.game.command.restock_item(actor_id, item, count)
-local ok, err = vangers.game.command.assort_item(actor_id, item, count)
-local ok, err = vangers.game.command.buy_mech(actor_id, mech)
-local ok, err = vangers.game.command.sell_mech(actor_id, mech)
-local ok, err = vangers.game.command.restock_mech(actor_id, mech, count)
-local ok, err = vangers.game.command.set_stage(actor_id, stage)
-local ok, err = vangers.game.command.set_energy(actor_id, value)
-local ok, err = vangers.game.command.set_oxygen(actor_id, value)
-local ok, err = vangers.game.command.move(actor_id, x, y)
-local ok, err = vangers.game.command.enter_town(actor_id, town)
-local ok, err = vangers.game.command.travel(actor_id, world)
-local ok, err = vangers.game.command.universe_enter_town(actor_id, town)
-local ok, err = vangers.game.command.universe_travel(actor_id, world)
-local ok, err = vangers.game.command.spawn_object(type, x, y, z)
-local ok, err = vangers.game.command.despawn_object(id)
-local ok, err = vangers.game.command.spawn_effect(type, x, y, z)
-local ok, err = vangers.game.command.despawn_effect(id)
-local ok, err = vangers.game.command.spawn_scripted(category, type, x, y, z)
-local ok, err = vangers.game.command.despawn_scripted(category, id)
+local ok, err = vangers.world.command.add_item(actor_id, item, count)
+local ok, err = vangers.world.command.remove_item(actor_id, item, count)
+local ok, err = vangers.world.command.drop_item(actor_id, item, count)
+local ok, err = vangers.world.command.attach_device(actor_id, item, slot)
+local ok, err = vangers.world.command.detach_device(actor_id, item)
+local ok, err = vangers.world.command.use_item(actor_id, item)
+local ok, err = vangers.world.command.fire_weapon(actor_id, slot)
+local ok, err = vangers.world.command.reload_weapon(actor_id, slot)
+local ok, err = vangers.world.command.set_weapon_mode(actor_id, slot, mode)
+local ok, err = vangers.world.command.buy(actor_id, item, count)
+local ok, err = vangers.world.command.sell(actor_id, item, count)
+local ok, err = vangers.world.command.restock_item(actor_id, item, count)
+local ok, err = vangers.world.command.assort_item(actor_id, item, count)
+local ok, err = vangers.world.command.buy_mech(actor_id, mech)
+local ok, err = vangers.world.command.sell_mech(actor_id, mech)
+local ok, err = vangers.world.command.restock_mech(actor_id, mech, count)
+local ok, err = vangers.world.command.set_stage(actor_id, stage)
+local ok, err = vangers.world.command.set_energy(actor_id, value)
+local ok, err = vangers.world.command.set_oxygen(actor_id, value)
+local ok, err = vangers.world.command.move(actor_id, x, y)
+local ok, err = vangers.world.command.enter_town(actor_id, town)
+local ok, err = vangers.world.command.travel(actor_id, world)
+local ok, err = vangers.world.command.universe_enter_town(actor_id, town)
+local ok, err = vangers.world.command.universe_travel(actor_id, world)
+local ok, err = vangers.world.command.spawn_object(type, x, y, z)
+local ok, err = vangers.world.command.despawn_object(id)
+local ok, err = vangers.world.command.spawn_effect(type, x, y, z)
+local ok, err = vangers.world.command.despawn_effect(id)
+local ok, err = vangers.world.command.spawn_lua(category, type, x, y, z)
+local ok, err = vangers.world.command.despawn_lua(category, id)
 ```
 
 All return either:
@@ -371,7 +371,7 @@ All return either:
 - `false, error` — rejected immediately and not queued.
 
 A queued command is not yet applied. Its result appears in the next tick's
-`vangers.game.command.results()`.
+`vangers.world.command.results()`.
 
 ### 6.2 Queue-time validation
 
@@ -388,8 +388,8 @@ At most **64 pending commands per tick**.
 | destination | non-empty town/world name, at most 64 bytes |
 | queue size | fewer than 64 pending commands |
 | script domain | command category enabled |
-| scripted type | non-empty, at most 96 bytes |
-| scripted coordinates | `-1,000,000..1,000,000` |
+| lua type | non-empty, at most 96 bytes |
+| lua coordinates | `-1,000,000..1,000,000` |
 
 Queue-time validation does not know whether the item, mech, town or world
 exists, whether the actor has a unit, whether stock/credits suffice, or whether
@@ -403,7 +403,7 @@ earlier commands and does not stop later commands.
 
 ### 6.4 Results
 
-`vangers.game.command.results()` returns a fresh 1-based array of the previous
+`vangers.world.command.results()` returns a fresh 1-based array of the previous
 tick's results:
 
 ```lua
@@ -434,14 +434,14 @@ tick's results:
 | `count` | integer | item count, stage or resource value |
 | `x`, `y` | integer | coordinates for move/spawn |
 | `slot` | integer | device/weapon slot |
-| `category` | string | scripted category |
+| `category` | string | lua category |
 | `target` | string | town/world/type target |
 | `applied` | boolean | whether the sink accepted the command |
 | `error` | string | empty on success, diagnostic text on failure |
 
 `results()` does **not** include `z` or the spawned object `id`. The
 `command.result` event carries the full payload, including `z` and `id` for a
-successful scripted spawn. Subscribe to `command.result` if you need the id.
+successful lua spawn. Subscribe to `command.result` if you need the id.
 
 The result array is replaced at the start of every apply phase. It is empty
 before the first tick.
@@ -451,7 +451,7 @@ before the first tick.
 ### 7.1 `add_item`
 
 ```lua
-vangers.game.command.add_item(actor_id, item, count)
+vangers.world.command.add_item(actor_id, item, count)
 ```
 
 Apply checks:
@@ -473,7 +473,7 @@ and added.
 ### 7.2 `remove_item`
 
 ```lua
-vangers.game.command.remove_item(actor_id, item, count)
+vangers.world.command.remove_item(actor_id, item, count)
 ```
 
 Same queue checks as `add_item`. Apply checks: mutations allowed, actor exists,
@@ -484,7 +484,7 @@ Per-instance parameters are not selectable.
 ### 7.3 `drop_item`
 
 ```lua
-vangers.game.command.drop_item(actor_id, item, count)
+vangers.world.command.drop_item(actor_id, item, count)
 ```
 
 Apply checks: mutations allowed, player shop closed, item known, actor owns
@@ -495,7 +495,7 @@ item's `param1`/`param2`, and the inventory instances are removed.
 ### 7.4 `attach_device`
 
 ```lua
-vangers.game.command.attach_device(actor_id, item, slot)
+vangers.world.command.attach_device(actor_id, item, slot)
 ```
 
 Queue checks: actor exists, item name `1..64`, slot `0..15`.
@@ -503,13 +503,13 @@ Queue checks: actor exists, item name `1..64`, slot `0..15`.
 Apply checks: mutations allowed, player shop closed, item known, live unit
 exists, actor owns the item, `addDevice` accepts it as a device. On success, the
 item is attached to the unit and removed from the inventory. The physical
-scripted device clears its store id; the inventory item becomes the save
+lua device clears its store id; the inventory item becomes the save
 authority.
 
 ### 7.5 `detach_device`
 
 ```lua
-vangers.game.command.detach_device(actor_id, item)
+vangers.world.command.detach_device(actor_id, item)
 ```
 
 Apply checks: mutations allowed, player shop closed, live unit exists, the unit
@@ -519,7 +519,7 @@ device returns to the world at the unit position.
 ### 7.6 `use_item`
 
 ```lua
-vangers.game.command.use_item(actor_id, item)
+vangers.world.command.use_item(actor_id, item)
 ```
 
 Currently only `GLUEK` is usable from the inventory. Apply checks: mutations
@@ -529,9 +529,9 @@ success, `RestoreGluekArmor()` runs and one instance is consumed.
 ### 7.7 `fire_weapon` / `reload_weapon` / `set_weapon_mode`
 
 ```lua
-vangers.game.command.fire_weapon(actor_id, slot)
-vangers.game.command.reload_weapon(actor_id, slot)
-vangers.game.command.set_weapon_mode(actor_id, slot, mode)
+vangers.world.command.fire_weapon(actor_id, slot)
+vangers.world.command.reload_weapon(actor_id, slot)
+vangers.world.command.set_weapon_mode(actor_id, slot, mode)
 ```
 
 Queue checks: actor exists, slot `0..15`, mode `0` or `1`.
@@ -544,7 +544,7 @@ trigger the reload path. `set_weapon_mode` sets `ControlFlag` to `0`/`1`.
 ### 7.8 `buy`
 
 ```lua
-vangers.game.command.buy(actor_id, item, count)
+vangers.world.command.buy(actor_id, item, count)
 ```
 
 Apply checks: mutations allowed; actor is the player; shop open; item known;
@@ -558,7 +558,7 @@ and final price/params are preserved.
 ### 7.9 `sell`
 
 ```lua
-vangers.game.command.sell(actor_id, item, count)
+vangers.world.command.sell(actor_id, item, count)
 ```
 
 Apply checks: mutations allowed; player; shop open; item known; prepared
@@ -572,7 +572,7 @@ capacity check for a sale.
 ### 7.10 `restock_item`
 
 ```lua
-vangers.game.command.restock_item(actor_id, item, count)
+vangers.world.command.restock_item(actor_id, item, count)
 ```
 
 Apply checks: mutations allowed; player; shop open; item known; prepared `GItem`
@@ -585,7 +585,7 @@ price, sell price and `param1`/`param2`.
 ### 7.11 `assort_item`
 
 ```lua
-vangers.game.command.assort_item(actor_id, item, count)
+vangers.world.command.assort_item(actor_id, item, count)
 ```
 
 Apply checks: mutations allowed; player; shop open; item known and the shop
@@ -605,7 +605,7 @@ the shop's persistent `Pitem` list when the shop closes.
 ### 7.12 `restock_mech`
 
 ```lua
-vangers.game.command.restock_mech(actor_id, mech, count)
+vangers.world.command.restock_mech(actor_id, mech, count)
 ```
 
 Apply checks: mutations allowed; player; shop open; a prepared `GMechos` entry
@@ -618,7 +618,7 @@ price and parameters.
 ### 7.13 `buy_mech`
 
 ```lua
-vangers.game.command.buy_mech(actor_id, mech)
+vangers.world.command.buy_mech(actor_id, mech)
 ```
 
 Apply checks: mutations allowed; player; shop open; `GMechos` has an entry whose
@@ -633,7 +633,7 @@ closes.
 ### 7.14 `sell_mech`
 
 ```lua
-vangers.game.command.sell_mech(actor_id, mech)
+vangers.world.command.sell_mech(actor_id, mech)
 ```
 
 Apply checks: mutations allowed; player; shop open; `GGamerMechos` has exactly
@@ -647,7 +647,7 @@ entry's `param1`/`param2`.
 ### 7.15 `set_stage`
 
 ```lua
-vangers.game.command.set_stage(actor_id, stage)
+vangers.world.command.set_stage(actor_id, stage)
 ```
 
 Queue checks: actor exists, stage `0..15`.
@@ -664,8 +664,8 @@ stale.
 ### 7.16 `set_energy` / `set_oxygen`
 
 ```lua
-vangers.game.command.set_energy(actor_id, value)
-vangers.game.command.set_oxygen(actor_id, value)
+vangers.world.command.set_energy(actor_id, value)
+vangers.world.command.set_oxygen(actor_id, value)
 ```
 
 Queue checks: actor exists, value `0..1,000,000`.
@@ -677,7 +677,7 @@ clamped to the unit maximum. Sending a value above the maximum is not an error.
 The next snapshot and normal HUD update publish the clamped value. Actors parked
 in a town or off-screen are rejected.
 
-`vangers.game.command.damage(actor_id, amount)` is the `combat`-domain chip
+`vangers.world.command.damage(actor_id, amount)` is the `combat`-domain chip
 damage primitive. Amount is `1..100,000,000` raw armor units; the actor needs a
 live unit. It subtracts directly from armor, bypassing the energy shield, so a
 hazard hit is visible on the armor bar. In a network game only the local player
@@ -688,7 +688,7 @@ update. Reaching zero armor enters the normal `VangerUnit::ItemQuant` ->
 ### 7.17 `move`
 
 ```lua
-vangers.game.command.move(actor_id, x, y)
+vangers.world.command.move(actor_id, x, y)
 ```
 
 Queue checks: actor exists, coordinates in `-1,000,000..1,000,000`.
@@ -705,7 +705,7 @@ flag is enabled for the order and restored when the vector resolve completes.
 ### 7.18 `enter_town`
 
 ```lua
-vangers.game.command.enter_town(actor_id, town)
+vangers.world.command.enter_town(actor_id, town)
 ```
 
 Apply checks: mutations allowed; actor exists; player shop closed; town known; if
@@ -721,7 +721,7 @@ docked, then restored.
 ### 7.19 `travel`
 
 ```lua
-vangers.game.command.travel(actor_id, world)
+vangers.world.command.travel(actor_id, world)
 ```
 
 Apply checks: mutations allowed; actor exists; player shop closed; world known;
@@ -736,7 +736,7 @@ first leg was accepted, not that the actor arrived.
 ### 7.20 `universe_enter_town`
 
 ```lua
-vangers.game.command.universe_enter_town(actor_id, town)
+vangers.world.command.universe_enter_town(actor_id, town)
 ```
 
 Off-screen NPC fallback. Apply checks: mutations allowed; actor is not the
@@ -751,7 +751,7 @@ is already current, it is a no-op.
 ### 7.21 `universe_travel`
 
 ```lua
-vangers.game.command.universe_travel(actor_id, world)
+vangers.world.command.universe_travel(actor_id, world)
 ```
 
 Apply checks: mutations allowed; actor is not the player; no live unit; actor has
@@ -766,11 +766,11 @@ at the target world's first escave. The script does not write `Pworld`,
 ### 7.22 `spawn_object` / `despawn_object`
 
 ```lua
-vangers.game.command.spawn_object(type, x, y, z)
-vangers.game.command.despawn_object(id)
+vangers.world.command.spawn_object(type, x, y, z)
+vangers.world.command.despawn_object(id)
 ```
 
-- Requires the sealed type registry and the object scripted runtime.
+- Requires the sealed type registry and the object lua runtime.
 - The type must exist in the `object` category and have a registered behavior.
 - `x`/`y`/`z` are Lua integers in `-1,000,000..1,000,000`; `z` defaults to 0.
   Use `math.floor` for computed positions.
@@ -783,26 +783,26 @@ vangers.game.command.despawn_object(id)
 ### 7.23 `spawn_effect` / `despawn_effect`
 
 ```lua
-vangers.game.command.spawn_effect(type, x, y, z)
-vangers.game.command.despawn_effect(id)
+vangers.world.command.spawn_effect(type, x, y, z)
+vangers.world.command.despawn_effect(id)
 ```
 
-- Requires the effect scripted runtime and a registered behavior.
+- Requires the effect lua runtime and a registered behavior.
 - The type must exist in the `effect` category.
 - If the `[[effects]]` record has `effect_id`, the live effect sink plays the
   particle at the spawn position.
-- Scripted effects are transient and are not saved in the live state.
+- Lua effects are transient and are not saved in the live state.
 - Despawn removes the store entry; the particle is not retroactively stopped.
 
-### 7.24 `spawn_scripted` / `despawn_scripted`
+### 7.24 `spawn_lua` / `despawn_lua`
 
 ```lua
-vangers.game.command.spawn_scripted(category, type, x, y, z)
-vangers.game.command.despawn_scripted(category, id)
+vangers.world.command.spawn_lua(category, type, x, y, z)
+vangers.world.command.despawn_lua(category, id)
 ```
 
 - `category` must be `sensor`, `engine`, `bullet` or `device`.
-- Requires the corresponding scripted runtime and `object.spawn` capability for
+- Requires the corresponding lua runtime and `object.spawn` capability for
   mod-defined types.
 - Coordinates are Lua integers in `-1,000,000..1,000,000`; use `math.floor`
   for computed positions.
@@ -813,7 +813,7 @@ vangers.game.command.despawn_scripted(category, id)
 ### 7.25 `teleport`
 
 ```lua
-vangers.game.command.teleport(actor_id, town)
+vangers.world.command.teleport(actor_id, town)
 ```
 
 - Player-only. The actor must have a live `VangerUnit` in normal external mode.
@@ -875,7 +875,7 @@ Every mutation command is rejected when the game reports `NetworkON`. This
 prevents local-state desync. Read-only snapshots, events, timers, RNG and
 `vangers.save` remain available.
 
-This rule applies to the local `vangers.game.command` queue. Multiplayer mods
+This rule applies to the local `vangers.world.command` queue. Multiplayer mods
 use the separate replicated entity channel (`vangers.net`) and the mode hooks
 described in [chapter 10](10-multiplayer.md); those are the supported way to
 mutate network gameplay state.
@@ -893,7 +893,7 @@ stream. It contains:
 - named runtime schedules/subscriptions (`VTS1`);
 - replay metadata (`VRM1`: API version, source hash, tick);
 - shop snapshot (`VSHP`-style internal section);
-- scripted object stores (`VSO1`/`VSO2` plus `VSM1` for all categories);
+- lua object stores (`VSO1`/`VSO2` plus `VSM1` for all categories);
 - optional physical driver state (`VPH1` wrapping `VSE1` for engines);
 - optional type-aware header (`VSH1`) with catalog hashes and content-pack list.
 
@@ -907,8 +907,8 @@ stale Lua closures while restoring named timer schedules.
 
 Pending commands, results, actor ids, shop lists and route records are transient
 and not persisted. Event subscriptions and timers are recreated by modules.
-`vangers.data` is registered only when a data root is detected or configured.
-`vangers.sim` is never registered in a live session.
+`vangers.content.data` is registered only when a data root is detected or configured.
+`vangers.world` is never registered in a live session.
 
 ## 11. Tabutask hooks
 
@@ -943,7 +943,7 @@ disables them).
 ## 12. Text bridge
 
 `dgFile::load` asks `core::CurrentTextBridge()` for `.text` blobs. The live
-bridge serves them from `vangers.text` catalogs registered through
+bridge serves them from `vangers.content.text` catalogs registered through
 `vangers.live.text.add(catalog)`; a missing key or a broken catalog falls back to
 the original `data/*.text` file. This keeps legacy CP866 files valid while
 content packs can supply UTF-8/room-level text.
@@ -977,7 +977,7 @@ content packs can supply UTF-8/room-level text.
 
 ```lua
 vangers.events.on("world.tick", function(ev)
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if player then
 		vangers.log("tick", ev.tick, player.world, player.town,
 			player.credits, player.armor, player.energy)
@@ -989,15 +989,15 @@ end)
 
 ```lua
 vangers.events.on("world.tick", function()
-	local shop = vangers.game.shop()
+	local shop = vangers.world.shop()
 	if not shop.open then
 		return
 	end
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player then
 		return
 	end
-	local ok, err = vangers.game.command.buy(player.id, "RUBBOX", 1)
+	local ok, err = vangers.world.command.buy(player.id, "RUBBOX", 1)
 	if not ok then
 		vangers.log("buy queue failed", err)
 	end
@@ -1008,7 +1008,7 @@ end)
 
 ```lua
 vangers.events.on("world.tick", function()
-	for _, result in ipairs(vangers.game.command.results()) do
+	for _, result in ipairs(vangers.world.command.results()) do
 		if not result.applied then
 			vangers.log("rejected", result.type, result.actor_id, result.error)
 		end
@@ -1016,12 +1016,12 @@ vangers.events.on("world.tick", function()
 end)
 ```
 
-### Spawn a scripted object
+### Spawn a lua object
 
 ```lua
-local player = vangers.game.player()
+local player = vangers.world.player()
 if player then
-	local ok, err = vangers.game.command.spawn_object(
+	local ok, err = vangers.world.command.spawn_object(
 		"example:beacon", player.x + 100, player.y, 0)
 	vangers.log("spawn", ok, err)
 end

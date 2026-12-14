@@ -1,12 +1,12 @@
-# 04. Live API: `vangers.game`
+# 04. Live API: `vangers.world`
 
-`vangers.game` — Lua-лицо live-моста. Он публикует снапшоты запущенного мира
+`vangers.world` — Lua-лицо live-моста. Он публикует снапшоты запущенного мира
 `uvsVanger` и ограниченную очередь команд, применяющую проверенные изменения
 после фазы скриптов.
 
 Мост экспериментальный. Он предназначен для наблюдения, автоматизации
 торговли предметами/мехами, управления стадией банча, приказов движения,
-автоматизации устройств/оружия и scripted-контента; это не полная замена
+автоматизации устройств/оружия и lua-контента; это не полная замена
 геймплею.
 
 ## 1. Включение и жизненный цикл
@@ -23,7 +23,7 @@
 
 | Режим | Скрипты | Команды |
 | --- | --- | --- |
-| `off` | нет | нет; таблицы `vangers.game` нет |
+| `off` | нет | нет; таблицы `vangers.world` нет |
 | `shadow` | да | проверяются, отклоняются с ошибкой shadow-режима, не применяются |
 | `on` | да | да |
 
@@ -57,7 +57,7 @@
 | `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
-| `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
+| `objects` | `spawn_object`, `despawn_object`, `spawn_lua`, `despawn_lua` |
 | `effects` | `spawn_effect`, `despawn_effect` |
 
 Команда вне включённых доменов отклоняется при отправке с
@@ -82,12 +82,12 @@
 только с `live/init.lua`; кривой план отключает мост; упавший модуль
 кэшируется и не останавливает остальные.
 
-`vangers.game` регистрируется до выполнения `live/init.lua`, но первые
+`vangers.world` регистрируется до выполнения `live/init.lua`, но первые
 снапшоты актёров/магазина появляются только на первом live-тике. Код
 инициализации должен регистрировать события и таймеры; он не должен считать,
 что актёры уже есть.
 
-`vangers.game.reload()` запрашивает перезагрузку на границе следующего тика;
+`vangers.world.reload()` запрашивает перезагрузку на границе следующего тика;
 см. главу 01.
 
 ### 1.4 Источник тиков и политика ошибок
@@ -131,8 +131,8 @@ read-only скрипты работали, но мутирующие коман�
 - все callback-и видят один снапшот тика;
 - команды из любого события применяются только после `post_tick`;
 - команда не может изменить состояние посреди рассылки;
-- `vangers.game.tick()` возвращает текущий тик во время событий;
-- `vangers.game.command.results()` во время тика возвращает результаты
+- `vangers.world.tick()` возвращает текущий тик во время событий;
+- `vangers.world.command.results()` во время тика возвращает результаты
   предыдущего тика;
 - команда `travel` применяется один раз, но маршрут может продолжаться
   несколько тиков;
@@ -140,7 +140,7 @@ read-only скрипты работали, но мутирующие коман�
   не в порядке `ETail`.
 
 Live `entity.tick` всегда имеет `generation = 1` и `entity.index == actor id`.
-Используйте `vangers.game.get(id)`.
+Используйте `vangers.world.get(id)`.
 
 ## 3. Снапшоты актёров
 
@@ -159,14 +159,14 @@ Live `entity.tick` всегда имеет `generation = 1` и `entity.index == 
 
 | Функция | Возвращает | Описание |
 | --- | --- | --- |
-| `vangers.game.get(id)` | table или `nil` | свежий снапшот актёра |
-| `vangers.game.actors()` | array | все актёры по возрастанию id |
-| `vangers.game.find(filter)` | array | отфильтрованные актёры по возрастанию id |
-| `vangers.game.player()` | table или `nil` | первый актёр с `kind == "player"` |
-| `vangers.game.neighbors(id, radius)` | array или `nil` | актёры того же мира в радиусе |
-| `vangers.game.tick()` | integer | текущий тик |
-| `vangers.game.state_hash()` | 16-символьный hex | диагностический хеш replay |
-| `vangers.game.reload()` | `true` | запросить reload на границе тика |
+| `vangers.world.get(id)` | table или `nil` | свежий снапшот актёра |
+| `vangers.world.actors()` | array | все актёры по возрастанию id |
+| `vangers.world.find(filter)` | array | отфильтрованные актёры по возрастанию id |
+| `vangers.world.player()` | table или `nil` | первый актёр с `kind == "player"` |
+| `vangers.world.neighbors(id, radius)` | array или `nil` | актёры того же мира в радиусе |
+| `vangers.world.tick()` | integer | текущий тик |
+| `vangers.world.state_hash()` | 16-символьный hex | диагностический хеш replay |
+| `vangers.world.reload()` | `true` | запросить reload на границе тика |
 
 Поля фильтра `find`:
 
@@ -188,7 +188,7 @@ id, и добавляет поле `distance` (`floor(sqrt(dx*dx + dy*dy))`). Н
 ### 3.2 Поля актёра
 
 ```lua
-local actor = vangers.game.actors()[1] -- или vangers.game.get(id)
+local actor = vangers.world.actors()[1] -- или vangers.world.get(id)
 -- {
 --   id, name, kind, world, town, x, y, angle,
 --   armor, max_armor, has_unit,
@@ -264,7 +264,7 @@ local actor = vangers.game.actors()[1] -- или vangers.game.get(id)
 ## 5. Снапшот магазина
 
 ```lua
-local shop = vangers.game.shop()
+local shop = vangers.world.shop()
 -- {
 --   open = true,
 --   town = "Podish",
@@ -327,36 +327,36 @@ local shop = vangers.game.shop()
 ### 6.1 Функции
 
 ```lua
-local ok, err = vangers.game.command.add_item(actor_id, item, count)
-local ok, err = vangers.game.command.remove_item(actor_id, item, count)
-local ok, err = vangers.game.command.drop_item(actor_id, item, count)
-local ok, err = vangers.game.command.attach_device(actor_id, item, slot)
-local ok, err = vangers.game.command.detach_device(actor_id, item)
-local ok, err = vangers.game.command.use_item(actor_id, item)
-local ok, err = vangers.game.command.fire_weapon(actor_id, slot)
-local ok, err = vangers.game.command.reload_weapon(actor_id, slot)
-local ok, err = vangers.game.command.set_weapon_mode(actor_id, slot, mode)
-local ok, err = vangers.game.command.buy(actor_id, item, count)
-local ok, err = vangers.game.command.sell(actor_id, item, count)
-local ok, err = vangers.game.command.restock_item(actor_id, item, count)
-local ok, err = vangers.game.command.assort_item(actor_id, item, count)
-local ok, err = vangers.game.command.buy_mech(actor_id, mech)
-local ok, err = vangers.game.command.sell_mech(actor_id, mech)
-local ok, err = vangers.game.command.restock_mech(actor_id, mech, count)
-local ok, err = vangers.game.command.set_stage(actor_id, stage)
-local ok, err = vangers.game.command.set_energy(actor_id, value)
-local ok, err = vangers.game.command.set_oxygen(actor_id, value)
-local ok, err = vangers.game.command.move(actor_id, x, y)
-local ok, err = vangers.game.command.enter_town(actor_id, town)
-local ok, err = vangers.game.command.travel(actor_id, world)
-local ok, err = vangers.game.command.universe_enter_town(actor_id, town)
-local ok, err = vangers.game.command.universe_travel(actor_id, world)
-local ok, err = vangers.game.command.spawn_object(type, x, y, z)
-local ok, err = vangers.game.command.despawn_object(id)
-local ok, err = vangers.game.command.spawn_effect(type, x, y, z)
-local ok, err = vangers.game.command.despawn_effect(id)
-local ok, err = vangers.game.command.spawn_scripted(category, type, x, y, z)
-local ok, err = vangers.game.command.despawn_scripted(category, id)
+local ok, err = vangers.world.command.add_item(actor_id, item, count)
+local ok, err = vangers.world.command.remove_item(actor_id, item, count)
+local ok, err = vangers.world.command.drop_item(actor_id, item, count)
+local ok, err = vangers.world.command.attach_device(actor_id, item, slot)
+local ok, err = vangers.world.command.detach_device(actor_id, item)
+local ok, err = vangers.world.command.use_item(actor_id, item)
+local ok, err = vangers.world.command.fire_weapon(actor_id, slot)
+local ok, err = vangers.world.command.reload_weapon(actor_id, slot)
+local ok, err = vangers.world.command.set_weapon_mode(actor_id, slot, mode)
+local ok, err = vangers.world.command.buy(actor_id, item, count)
+local ok, err = vangers.world.command.sell(actor_id, item, count)
+local ok, err = vangers.world.command.restock_item(actor_id, item, count)
+local ok, err = vangers.world.command.assort_item(actor_id, item, count)
+local ok, err = vangers.world.command.buy_mech(actor_id, mech)
+local ok, err = vangers.world.command.sell_mech(actor_id, mech)
+local ok, err = vangers.world.command.restock_mech(actor_id, mech, count)
+local ok, err = vangers.world.command.set_stage(actor_id, stage)
+local ok, err = vangers.world.command.set_energy(actor_id, value)
+local ok, err = vangers.world.command.set_oxygen(actor_id, value)
+local ok, err = vangers.world.command.move(actor_id, x, y)
+local ok, err = vangers.world.command.enter_town(actor_id, town)
+local ok, err = vangers.world.command.travel(actor_id, world)
+local ok, err = vangers.world.command.universe_enter_town(actor_id, town)
+local ok, err = vangers.world.command.universe_travel(actor_id, world)
+local ok, err = vangers.world.command.spawn_object(type, x, y, z)
+local ok, err = vangers.world.command.despawn_object(id)
+local ok, err = vangers.world.command.spawn_effect(type, x, y, z)
+local ok, err = vangers.world.command.despawn_effect(id)
+local ok, err = vangers.world.command.spawn_lua(category, type, x, y, z)
+local ok, err = vangers.world.command.despawn_lua(category, id)
 ```
 
 Все возвращают:
@@ -365,7 +365,7 @@ local ok, err = vangers.game.command.despawn_scripted(category, id)
 - `false, error` — отклонено сразу и не поставлено.
 
 Поставленная команда ещё не применена. Результат появится в
-`vangers.game.command.results()` на следующем тике.
+`vangers.world.command.results()` на следующем тике.
 
 ### 6.2 Проверки при постановке
 
@@ -382,8 +382,8 @@ local ok, err = vangers.game.command.despawn_scripted(category, id)
 | цель | непустое имя города/мира, до 64 байт |
 | размер очереди | меньше 64 |
 | домен | категория команды включена |
-| scripted-тип | непустой, до 96 байт |
-| scripted-координаты | `-1 000 000..1 000 000` |
+| Lua-тип | непустой, до 96 байт |
+| lua-координаты | `-1 000 000..1 000 000` |
 
 Проверка при постановке не знает, существует ли предмет/мех/город/мир, есть
 ли у актёра юнит, хватает ли запаса/кредитов и открыт ли магазин. Это
@@ -397,7 +397,7 @@ local ok, err = vangers.game.command.despawn_scripted(category, id)
 
 ### 6.4 Результаты
 
-`vangers.game.command.results()` возвращает свежий 1-based массив результатов
+`vangers.world.command.results()` возвращает свежий 1-based массив результатов
 предыдущего тика:
 
 ```lua
@@ -428,14 +428,14 @@ local ok, err = vangers.game.command.despawn_scripted(category, id)
 | `count` | integer | количество, стадия или ресурс |
 | `x`, `y` | integer | координаты move/spawn |
 | `slot` | integer | слот устройства/оружия |
-| `category` | string | scripted-категория |
+| `category` | string | lua-категория |
 | `target` | string | цель/тип |
 | `applied` | boolean | приняла ли команда |
 | `error` | string | пусто при успехе, диагностика при ошибке |
 
 `results()` **не** содержит `z` и `id` созданного объекта. Событие
 `command.result` несёт полный payload, включая `z` и `id` для успешного
-scripted-спавна. Если нужен id, подпишитесь на `command.result`.
+lua-спавна. Если нужен id, подпишитесь на `command.result`.
 
 Массив заменяется в начале каждой фазы применения. До первого тика он пуст.
 
@@ -444,7 +444,7 @@ scripted-спавна. Если нужен id, подпишитесь на `comm
 ### 7.1 `add_item`
 
 ```lua
-vangers.game.command.add_item(actor_id, item, count)
+vangers.world.command.add_item(actor_id, item, count)
 ```
 
 Проверки применения:
@@ -464,7 +464,7 @@ vangers.game.command.add_item(actor_id, item, count)
 ### 7.2 `remove_item`
 
 ```lua
-vangers.game.command.remove_item(actor_id, item, count)
+vangers.world.command.remove_item(actor_id, item, count)
 ```
 
 Те же проверки при постановке. При применении: мутации разрешены, актёр есть,
@@ -475,7 +475,7 @@ vangers.game.command.remove_item(actor_id, item, count)
 ### 7.3 `drop_item`
 
 ```lua
-vangers.game.command.drop_item(actor_id, item, count)
+vangers.world.command.drop_item(actor_id, item, count)
 ```
 
 При применении: мутации разрешены, магазин игрока закрыт, предмет известен,
@@ -486,7 +486,7 @@ vangers.game.command.drop_item(actor_id, item, count)
 ### 7.4 `attach_device`
 
 ```lua
-vangers.game.command.attach_device(actor_id, item, slot)
+vangers.world.command.attach_device(actor_id, item, slot)
 ```
 
 Проверки при постановке: актёр есть, имя предмета `1..64`, слот `0..15`.
@@ -494,13 +494,13 @@ vangers.game.command.attach_device(actor_id, item, slot)
 При применении: мутации разрешены, магазин игрока закрыт, предмет известен,
 живой юнит есть, актёр владеет предметом, `addDevice` принимает его как
 устройство. При успехе предмет прикрепляется к юниту и удаляется из инвентаря.
-Физическое scripted-устройство очищает id в store; предмет инвентаря становится
+Физическое lua-устройство очищает id в store; предмет инвентаря становится
 источником сохранения.
 
 ### 7.5 `detach_device`
 
 ```lua
-vangers.game.command.detach_device(actor_id, item)
+vangers.world.command.detach_device(actor_id, item)
 ```
 
 При применении: мутации разрешены, магазин игрока закрыт, живой юнит есть, у
@@ -510,7 +510,7 @@ vangers.game.command.detach_device(actor_id, item)
 ### 7.6 `use_item`
 
 ```lua
-vangers.game.command.use_item(actor_id, item)
+vangers.world.command.use_item(actor_id, item)
 ```
 
 Сейчас из инвентаря используется только `GLUEK`. При применении: мутации
@@ -521,9 +521,9 @@ vangers.game.command.use_item(actor_id, item)
 ### 7.7 `fire_weapon` / `reload_weapon` / `set_weapon_mode`
 
 ```lua
-vangers.game.command.fire_weapon(actor_id, slot)
-vangers.game.command.reload_weapon(actor_id, slot)
-vangers.game.command.set_weapon_mode(actor_id, slot, mode)
+vangers.world.command.fire_weapon(actor_id, slot)
+vangers.world.command.reload_weapon(actor_id, slot)
+vangers.world.command.set_weapon_mode(actor_id, slot, mode)
 ```
 
 Проверки при постановке: актёр есть, слот `0..15`, режим `0` или `1`.
@@ -536,7 +536,7 @@ vangers.game.command.set_weapon_mode(actor_id, slot, mode)
 ### 7.8 `buy`
 
 ```lua
-vangers.game.command.buy(actor_id, item, count)
+vangers.world.command.buy(actor_id, item, count)
 ```
 
 При применении: мутации разрешены; актёр — игрок; магазин открыт; предмет
@@ -550,7 +550,7 @@ vangers.game.command.buy(actor_id, item, count)
 ### 7.9 `sell`
 
 ```lua
-vangers.game.command.sell(actor_id, item, count)
+vangers.world.command.sell(actor_id, item, count)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; предмет известен; в
@@ -563,7 +563,7 @@ vangers.game.command.sell(actor_id, item, count)
 ### 7.10 `restock_item`
 
 ```lua
-vangers.game.command.restock_item(actor_id, item, count)
+vangers.world.command.restock_item(actor_id, item, count)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; предмет известен; в
@@ -576,7 +576,7 @@ vangers.game.command.restock_item(actor_id, item, count)
 ### 7.11 `assort_item`
 
 ```lua
-vangers.game.command.assort_item(actor_id, item, count)
+vangers.world.command.assort_item(actor_id, item, count)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; предмет известен и в
@@ -596,7 +596,7 @@ GOODS-записи живут только в сессии: legacy close-path п
 ### 7.12 `restock_mech`
 
 ```lua
-vangers.game.command.restock_mech(actor_id, mech, count)
+vangers.world.command.restock_mech(actor_id, mech, count)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; в `GMechos` есть
@@ -609,7 +609,7 @@ vangers.game.command.restock_mech(actor_id, mech, count)
 ### 7.13 `buy_mech`
 
 ```lua
-vangers.game.command.buy_mech(actor_id, mech)
+vangers.world.command.buy_mech(actor_id, mech)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; в `GMechos` есть
@@ -624,7 +624,7 @@ legacy `aciBuyItem`. Реальная замена `Pmechos` происходи�
 ### 7.14 `sell_mech`
 
 ```lua
-vangers.game.command.sell_mech(actor_id, mech)
+vangers.world.command.sell_mech(actor_id, mech)
 ```
 
 При применении: мутации разрешены; игрок; магазин открыт; в `GGamerMechos`
@@ -638,7 +638,7 @@ vangers.game.command.sell_mech(actor_id, mech)
 ### 7.15 `set_stage`
 
 ```lua
-vangers.game.command.set_stage(actor_id, stage)
+vangers.world.command.set_stage(actor_id, stage)
 ```
 
 При постановке: актёр есть, стадия `0..15`.
@@ -655,8 +655,8 @@ vangers.game.command.set_stage(actor_id, stage)
 ### 7.16 `set_energy` / `set_oxygen`
 
 ```lua
-vangers.game.command.set_energy(actor_id, value)
-vangers.game.command.set_oxygen(actor_id, value)
+vangers.world.command.set_energy(actor_id, value)
+vangers.world.command.set_oxygen(actor_id, value)
 ```
 
 При постановке: актёр есть, значение `0..1 000 000`.
@@ -672,7 +672,7 @@ vangers.game.command.set_oxygen(actor_id, value)
 ### 7.17 `move`
 
 ```lua
-vangers.game.command.move(actor_id, x, y)
+vangers.world.command.move(actor_id, x, y)
 ```
 
 При постановке: актёр есть, координаты `-1 000 000..1 000 000`.
@@ -689,7 +689,7 @@ AI find resolves целью `UNIT_ORDER_VECTOR`. Юнит летит туда; `
 ### 7.18 `enter_town`
 
 ```lua
-vangers.game.command.enter_town(actor_id, town)
+vangers.world.command.enter_town(actor_id, town)
 ```
 
 При применении: мутации разрешены; актёр есть; магазин игрока закрыт; город
@@ -705,7 +705,7 @@ vangers.game.command.enter_town(actor_id, town)
 ### 7.19 `travel`
 
 ```lua
-vangers.game.command.travel(actor_id, world)
+vangers.world.command.travel(actor_id, world)
 ```
 
 При применении: мутации разрешены; актёр есть; магазин игрока закрыт; мир
@@ -720,7 +720,7 @@ vangers.game.command.travel(actor_id, world)
 ### 7.20 `universe_enter_town`
 
 ```lua
-vangers.game.command.universe_enter_town(actor_id, town)
+vangers.world.command.universe_enter_town(actor_id, town)
 ```
 
 Fallback для off-screen NPC. При применении: мутации разрешены; актёр не игрок;
@@ -734,7 +734,7 @@ Fallback для off-screen NPC. При применении: мутации ра
 ### 7.21 `universe_travel`
 
 ```lua
-vangers.game.command.universe_travel(actor_id, world)
+vangers.world.command.universe_travel(actor_id, world)
 ```
 
 При применении: мутации разрешены; актёр не игрок; нет живого юнита; есть мир,
@@ -748,11 +748,11 @@ vangers.game.command.universe_travel(actor_id, world)
 ### 7.22 `spawn_object` / `despawn_object`
 
 ```lua
-vangers.game.command.spawn_object(type, x, y, z)
-vangers.game.command.despawn_object(id)
+vangers.world.command.spawn_object(type, x, y, z)
+vangers.world.command.despawn_object(id)
 ```
 
-- Требуется закрытый реестр типов и scripted-runtime объектов.
+- Требуется закрытый реестр типов и lua-runtime объектов.
 - Тип должен существовать в категории `object` и иметь
   зарегистрированный behavior.
 - `x`/`y`/`z` — целые Lua-числа в `-1 000 000..1 000 000`; `z` по умолчанию 0.
@@ -766,26 +766,26 @@ vangers.game.command.despawn_object(id)
 ### 7.23 `spawn_effect` / `despawn_effect`
 
 ```lua
-vangers.game.command.spawn_effect(type, x, y, z)
-vangers.game.command.despawn_effect(id)
+vangers.world.command.spawn_effect(type, x, y, z)
+vangers.world.command.despawn_effect(id)
 ```
 
-- Требуется scripted-runtime эффектов и зарегистрированный behavior.
+- Требуется lua-runtime эффектов и зарегистрированный behavior.
 - Тип должен существовать в категории `effect`.
 - Если у записи `[[effects]]` есть `effect_id`, live effect sink проигрывает
   частицы в позиции спавна.
-- Scripted-эффекты транзиентны и не сохраняются в live-состоянии.
+- Lua-эффекты транзиентны и не сохраняются в live-состоянии.
 - Despawn удаляет запись store; частицы задним числом не останавливаются.
 
-### 7.24 `spawn_scripted` / `despawn_scripted`
+### 7.24 `spawn_lua` / `despawn_lua`
 
 ```lua
-vangers.game.command.spawn_scripted(category, type, x, y, z)
-vangers.game.command.despawn_scripted(category, id)
+vangers.world.command.spawn_lua(category, type, x, y, z)
+vangers.world.command.despawn_lua(category, id)
 ```
 
 - `category` — `sensor`, `engine`, `bullet` или `device`.
-- Требуется соответствующий scripted-runtime и capability `object.spawn` для
+- Требуется соответствующий lua-runtime и capability `object.spawn` для
   типов модов.
 - Координаты — целые Lua-числа в `-1 000 000..1 000 000`; для вычисляемых
   позиций используйте `math.floor`.
@@ -795,7 +795,7 @@ vangers.game.command.despawn_scripted(category, id)
 ### 7.25 `teleport`
 
 ```lua
-vangers.game.command.teleport(actor_id, town)
+vangers.world.command.teleport(actor_id, town)
 ```
 
 - Только игрок. У актёра должен быть живой `VangerUnit` в обычном external-
@@ -857,7 +857,7 @@ vangers.game.command.teleport(actor_id, town)
 предотвращает рассинхронизацию локального состояния. Read-only снапшоты,
 события, таймеры, RNG и `vangers.save` остаются доступными.
 
-Это правило относится к локальной очереди `vangers.game.command`. Моды для
+Это правило относится к локальной очереди `vangers.world.command`. Моды для
 мультиплеера используют отдельный канал реплицируемых сущностей
 (`vangers.net`) и хуки режима, описанные в
 [главе 10](10-multiplayer.md); это поддерживаемый способ менять сетевое
@@ -876,7 +876,7 @@ vangers.game.command.teleport(actor_id, town)
 - именованные расписания/подписки (`VTS1`);
 - метаданные replay (`VRM1`: версия API, хеш исходников, тик);
 - снапшот магазина (внутренняя секция);
-- store scripted-объектов (`VSO1`/`VSO2` плюс `VSM1` для всех категорий);
+- store Lua-объектов (`VSO1`/`VSO2` плюс `VSM1` для всех категорий);
 - необязательное физическое состояние драйверов (`VPH1` с `VSE1` для
   движков);
 - необязательный type-aware заголовок (`VSH1`) с хешами каталога и списком
@@ -893,8 +893,8 @@ runtime-состояния. Это избегает устаревших Lua-з�
 
 Ожидающие команды, результаты, actor id, списки магазина и записи маршрутов
 транзиентны и не сохраняются. Подписки и таймеры пересоздаются модулями.
-`vangers.data` регистрируется только при обнаруженном или заданном data root.
-`vangers.sim` в live-сессии не регистрируется.
+`vangers.content.data` регистрируется только при обнаруженном или заданном data root.
+`vangers.world` в live-сессии не регистрируется.
 
 ## 11. Хуки табутасков
 
@@ -930,7 +930,7 @@ live-тик, не более 32 Lua-вызовов за тик и 64 зарег�
 ## 12. Мост текста
 
 `dgFile::load` спрашивает `core::CurrentTextBridge()` для `.text`-блобов.
-Live-мост отдаёт их из каталогов `vangers.text`, зарегистрированных через
+Live-мост отдаёт их из каталогов `vangers.content.text`, зарегистрированных через
 `vangers.live.text.add(catalog)`; отсутствующий ключ или сломанный каталог
 приводит к fallback на исходный файл `data/*.text`. Это сохраняет legacy CP866
 файлы валидными, а контент-паки могут поставлять UTF-8/room-level текст.
@@ -963,7 +963,7 @@ Live-мост отдаёт их из каталогов `vangers.text`, заре
 
 ```lua
 vangers.events.on("world.tick", function(ev)
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if player then
 		vangers.log("tick", ev.tick, player.world, player.town,
 			player.credits, player.armor, player.energy)
@@ -975,15 +975,15 @@ end)
 
 ```lua
 vangers.events.on("world.tick", function()
-	local shop = vangers.game.shop()
+	local shop = vangers.world.shop()
 	if not shop.open then
 		return
 	end
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player then
 		return
 	end
-	local ok, err = vangers.game.command.buy(player.id, "RUBBOX", 1)
+	local ok, err = vangers.world.command.buy(player.id, "RUBBOX", 1)
 	if not ok then
 		vangers.log("buy queue failed", err)
 	end
@@ -994,7 +994,7 @@ end)
 
 ```lua
 vangers.events.on("world.tick", function()
-	for _, result in ipairs(vangers.game.command.results()) do
+	for _, result in ipairs(vangers.world.command.results()) do
 		if not result.applied then
 			vangers.log("rejected", result.type, result.actor_id, result.error)
 		end
@@ -1002,12 +1002,12 @@ vangers.events.on("world.tick", function()
 end)
 ```
 
-### Спавн scripted-объекта
+### Спавн Lua-объекта
 
 ```lua
-local player = vangers.game.player()
+local player = vangers.world.player()
 if player then
-	local ok, err = vangers.game.command.spawn_object(
+	local ok, err = vangers.world.command.spawn_object(
 		"example:beacon", player.x + 100, player.y, 0)
 	vangers.log("spawn", ok, err)
 end

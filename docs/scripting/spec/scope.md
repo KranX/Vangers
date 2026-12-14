@@ -31,7 +31,7 @@ The current API spec is intentionally narrower than the target. In particular,
 the current runtime has no general `vangers.world`, `vangers.entity`,
 `vangers.ai`, `vangers.quests`, `vangers.ui`, `vangers.audio`, `vangers.fx` or
 `vangers.net` modules. Those are target work, not hidden current features. The
-deterministic `vangers.require` loader and text manifests exist, and each module
+deterministic `vangers.api.require` loader and text manifests exist, and each module
 runs in its own environment, but versioned manifests do not.
 
 Implemented coverage is split across the as-built documents:
@@ -140,16 +140,16 @@ listed only to show the gap.
 
 | Proposed module | Purpose | Current equivalent | Status |
 | --- | --- | --- | --- |
-| `vangers.api` | version, config, utilities | `vangers.api_version`, `vangers.version` | partial |
-| `vangers.world` | worlds, escaves, spots, passages, spatial queries | `vangers.data` + live/headless snapshots | partial |
-| `vangers.entity` | handles, components, lifecycle | `EntityHandle`, `get`, `actors`, live ids | partial |
-| `vangers.player` | local player, inventory, mech, input intents | player fields in `vangers.game` | partial |
-| `vangers.items` | item types, params, transfer, use | `vangers.data` + live item commands | partial |
-| `vangers.shop` | assortment, prices, buy/sell | `vangers.game.shop`, `vangers.sim.buy/sell/buy_mech/sell_mech` | partial |
+| `vangers.api` | version, config, utilities | `vangers.api.version`, `vangers.api.engine_version` | partial |
+| `vangers.world` | worlds, escaves, spots, passages, spatial queries | `vangers.content.data` + live/headless snapshots | partial |
+| `vangers.entity` | handles, components, lifecycle | `ObjectHandle`, `get`, `actors`, live ids | partial |
+| `vangers.input` | local player, inventory, mech, input intents | player fields in `vangers.world` | partial |
+| `vangers.items` | item types, params, transfer, use | `vangers.content.data` + live item commands | partial |
+| `vangers.shop` | assortment, prices, buy/sell | `vangers.world.shop`, `vangers.world.buy/sell/buy_mech/sell_mech` | partial |
 | `vangers.quests` | tabutasks, cult games, rewards | `vangers.tabutask` hooks/snapshots + pure helpers in `scripts/universe/quests.lua`; task offers and rewards remain | partial |
 | `vangers.ai` | perception, goals, navigation requests | none | planned |
 | `vangers.events` | event bus + typed catalog | implemented; `core/events.lua` validates `command.*`/`trade.*`/`mech.*` payloads | implemented |
-| `vangers.commands` | generic validated command queue | `core/commands.lua` over `vangers.game.command`/`vangers.sim` adapters | implemented for existing types |
+| `vangers.commands` | generic validated command queue | `core/commands.lua` over `vangers.world.command`/`vangers.world` adapters | implemented for existing types |
 | `vangers.rng` | named deterministic streams | implemented | implemented |
 | `vangers.timer` | tick timers | implemented | implemented |
 | `vangers.save` | registered persistent state | implemented (`VSS1`) | implemented |
@@ -159,12 +159,12 @@ listed only to show the gap.
 | `vangers.net` | high-level network actions | none; `NetworkON` only gates mutations | planned |
 | `vangers.settings` | settings screens/actions | none | planned |
 | `vangers.log` | logging and metrics | `vangers.log` (logging only) | partial |
-| `vangers.data` | read-only content parameters | implemented for `.prm` | implemented |
+| `vangers.content.data` | read-only content parameters | implemented for `.prm` | implemented |
 
 ### 4.1 Module loading
 
 The plan examples use `require("vangers.world")` and per-domain module files.
-The runtime now provides `vangers.require(name)` through `ScriptHost`:
+The runtime now provides `vangers.api.require(name)` through `ScriptHost`:
 dotted names map to rooted `.lua` files, modules are cached, dependencies load
 depth-first in call order, cycles are reported, and text manifests add explicit
 paths plus dependency ordering. `package`, directory scanning and implicit
@@ -176,7 +176,7 @@ What is still missing for the target layout:
 - mod signing/trust policy.
 
 Each module runs in its own environment and may return a value through
-`vangers.require`; `ScriptHost::DisableModule` removes the module's event
+`vangers.api.require`; `ScriptHost::DisableModule` removes the module's event
 subscriptions and timers and leaves other modules running.
 
 ### 4.2 Capability gaps behind the module names
@@ -189,7 +189,7 @@ Even where a current API has a similar name, the target module implies more:
   just snapshots.
 - `vangers.commands` covers the existing item/trade/stage/resource/movement
   types; new domains (devices, combat, UI, session) still add their own types.
-- `vangers.player` needs input intents and mech/device state, not just credits
+- `vangers.input` needs input intents and mech/device state, not just credits
   and armor.
 - `vangers.ui` needs screen flow and action validation; C++ keeps widgets and
   drawing.
@@ -201,7 +201,7 @@ The plan's target `src/script/` layout is:
 ```text
 engine.cpp/.h        Lua state, loading, sandbox, errors
 host.cpp/.h          tick phases, scheduler, event bus
-handles.cpp/.h       EntityHandle, generation, validation
+handles.cpp/.h       ObjectHandle, generation, validation
 snapshot.cpp/.h      read-only snapshots/queries
 commands.cpp/.h      command queue and application
 bindings_world.cpp   vangers.world
@@ -241,7 +241,7 @@ scripts/
   tests/      *.lua
 ```
 
-This layout assumes the `vangers.require` loader and optional text manifest.
+This layout assumes the `vangers.api.require` loader and optional text manifest.
 Today the live entry point is `scripts/live/init.lua`, the enabled gameplay
 modules are listed in `scripts/live/modules.toml`, the rules are in
 `scripts/rules/`, and the headless scenario is `scripts/headless/`. The old
@@ -252,7 +252,7 @@ modules are listed in `scripts/live/modules.toml`, the rules are in
 | Area | Target | Current | Gap | Phase |
 | --- | --- | --- | --- | --- |
 | Lua runtime | Lua 5.4.8, sandbox, limits | implemented | none for current API | 0/1 |
-| File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.require` cache/cycles, per-module environments, text manifests and TOML `mod.toml` discovery | versioned manifests | 1/2 |
+| File loading | trusted root, deterministic load order | `ScriptHost` explicit loads plus `vangers.api.require` cache/cycles, per-module environments, text manifests and TOML `mod.toml` discovery | versioned manifests | 1/2 |
 | Tick phases | `pre_tick`/`tick`/`post_tick` | `pre_tick` + entity/world events + `post_tick`; live typed command/trade events | post-tick side-effect intents and UI/quest event domains | 2 |
 | Migration controls | off/shadow/on and domain gates | `core::ScriptingConfig` parses CLI/env; the live bridge applies shadow mode and command-domain gates | config file and per-module gating | 2 |
 | Handles | generation-checked entity handles | headless handles; live numeric ids | general entity/component API | 2 |
@@ -382,7 +382,7 @@ branch, not the desired end state.
   bonus, harvest place, game placement rating/prizes, ranger promotion, home
   arrival outcomes/plans, tabutask luck changes, Mechosoma sneak/lost counters),
   and price-word generation use shared core rules;
-- town trade/demand data in `vangers.data`.
+- town trade/demand data in `vangers.content.data`.
 
 **Missing:**
 
@@ -490,8 +490,8 @@ generation layer. **Phase:** 4-5.
 - live/headless actor snapshots and tick events;
 - a direct headless `move` command for harness tests;
 - a 1000-NPC replay/p99 harness driven by the shared RNG and universe orders;
-- headless and live same-world neighbor queries (`vangers.sim.neighbors`,
-  `vangers.game.neighbors`) with deterministic distance order;
+- headless and live same-world neighbor queries (`vangers.world.neighbors`,
+  `vangers.world.neighbors`) with deterministic distance order;
 - a Lua AI destination policy and headless driver (`scripts/ai/universe.lua`,
   `scripts/headless/ai.lua`) that issues enter-town/travel orders, plus killer
   eligibility and caravan cargo rules;
@@ -818,12 +818,12 @@ changed by this project.
 - no TOML/Lua content pipeline;
 - text module manifests exist and `mods/<name>/mod.toml` mod discovery works;
   per-module isolation, API checks, trusted-mod policy and safe disable work;
-- mods can add validated item records through `vangers.data.define_item`
+- mods can add validated item records through `vangers.content.data.define_item`
   without rebuilding;
 - `core::ImportLegacyDefines`/`tools/legacy_script_import` convert literal
   legacy `#define` data into Lua tables;
 - `vangers.content` validates/registers Lua or TOML packs for items, mechs,
-  worlds, towns, quests and screens; `vangers.text` provides UTF-8
+  worlds, towns, quests and screens; `vangers.content.text` provides UTF-8
   localization catalogs.
 - data-only item definitions and music tracks are applied to the live game:
   items append to `uvsItemTable` after the base load, and
@@ -844,7 +844,7 @@ installer; the validated TOML/Lua pipeline, mods and trust policy are done.
 **Status:** `implemented` for the content pipeline, `partial` for signing/install.
 **Phase:** 4-7.
 
-Runtime entity *types* (new scripted objects, worlds, mechs, items, music and
+Runtime entity *types* (new lua objects, worlds, mechs, items, music and
 tabutasks) are a separate proposed scope. They are not part of `MOD-05`; see
 [`extensibility.md`](extensibility.md). Rendering, physics, collision, asset
 loading and audio playback remain C++.
@@ -923,7 +923,7 @@ socket API.
   world/town replacement and full-save reapply), base type catalog (`EXT-01`;
   items, mechs, worlds, towns, passages, bunches, music, effects, sounds,
   bullets, tabutask works and `game.lst` models) |
-| `partial` | cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`), headless behavior/scripted-object runtime with live spawn/save for object/sensor/engine/bullet/device categories (`EXT-05`; rendered scripted objects, touch volumes, projectiles and dropped device proxies; richer engine/attachment semantics remain), `object.spawn` capability-gated spawn/despawn (`EXT-09`; server grants remain), type-aware save headers and recoverable type migrations (`EXT-10`; network handshake remains), comprehensive example pack and full-game base catalog hash goldens (`EXT-12`; gameplay replay parity remains), behavior-host instruction/wall-clock budgets and an internal security review (`EXT-11`; external audit remains), effect aliases and scripted effect lifecycle (`EXT-06`; touch-volume/projectile/device proxies; richer engine/attachment semantics remain), pack passages, template-based new towns with cloned bunches and appended pack worlds with versioned saves (`EXT-07`; ActInt compass generation beyond the 13-world map cap remains), tabutask work names, mid-list concrete offers and pack work ids with bounded Lua notification/condition hooks (`EXT-08`) |
+| `partial` | cross-platform smoke (`TEST-09`), CI matrix (`GATE-09`), headless behavior/lua-object runtime with live spawn/save for object/sensor/engine/bullet/device categories (`EXT-05`; rendered lua objects, touch volumes, projectiles and dropped device proxies; richer engine/attachment semantics remain), `object.spawn` capability-gated spawn/despawn (`EXT-09`; server grants remain), type-aware save headers and recoverable type migrations (`EXT-10`; network handshake remains), comprehensive example pack and full-game base catalog hash goldens (`EXT-12`; gameplay replay parity remains), behavior-host instruction/wall-clock budgets and an internal security review (`EXT-11`; external audit remains), effect aliases and lua effect lifecycle (`EXT-06`; touch-volume/projectile/device proxies; richer engine/attachment semantics remain), pack passages, template-based new towns with cloned bunches and appended pack worlds with versioned saves (`EXT-07`; ActInt compass generation beyond the 13-world map cap remains), tabutask work names, mid-list concrete offers and pack work ids with bounded Lua notification/condition hooks (`EXT-08`) |
 | `planned` | UI renderer (`INT-09`), network transport/server validation (`INT-13`), full game-core headless (`RT-22`), legacy DSL/interpreter removal (`UI-14`, `LEG-07`, `LEG-08`), remaining EXT phases (`EXT-05`..`EXT-12`) |
 | `out of scope` | renderer, physics, terrain, input, audio/video playback, resource/IO, object lifecycle, network transport/protocol |
 
@@ -948,7 +948,7 @@ validation waits for a canonical server source. See
 | 3 | Live world/bunch/quests | shadow rules and state machines | `uvsWorld`/`uvsBunch`/`uvsVanger` call Lua decisions; C++ mutates | `INT-05`, `MIG-03` |
 | 4 | Live AI | profile/reaction/guard/destination plans | live AI tick calls Lua; C++ keeps sensors, A*, raycast | `INT-04`, `MIG-02` |
 | 5 | Combat/items/devices | formulas, plans, narrow live command slice | live combat/device gates call Lua; C++ executes | `INT-06`, `MIG-04` |
-| 6 | Dialogs and text | mirror logic and text catalogs | diagen runtime uses Lua; renderer uses `vangers.text` | `INT-07`, `INT-10`, `MIG-05` |
+| 6 | Dialogs and text | mirror logic and text catalogs | diagen runtime uses Lua; renderer uses `vangers.content.text` | `INT-07`, `INT-10`, `MIG-05` |
 | 7 | Content/mods | validated TOML/Lua packs and mod loader | game startup loads packs/mods and applies them | `INT-11`, `MIG-07` |
 | 8 | FX/audio | bounded intent queues | live bridge drains queues; playback remains C++ | `INT-12` |
 | 9 | Network | action and shared validator modules | transport drain and server `mlua` binding | `INT-13`, `MIG-08` |

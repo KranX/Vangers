@@ -14,7 +14,7 @@ future tools, while keeping the same seam the real game will use:
 game tick
   -> GameplayHooks::OnEntityTick / OnGameEvent
   -> Lua listeners (vangers.events)
-  -> vangers.sim commands
+  -> vangers.world commands
   -> CommandBuffer
   -> validation + state changes in C++ (vangers_core for trade)
 ```
@@ -30,46 +30,46 @@ game tick
 | `vangers::core::Shop` | extracted shop prices, stock, buy/sell validation |
 | `vangers::core::Inventory` | named item stacks shared by entities and shop |
 | `CommandBuffer<T>` | queued commands applied after the hook phase |
-| `vangers.sim` | Lua read API and command submission (`vangers.core` alias) |
+| `vangers.world` | Lua read API and command submission |
 
 See [`core.md`](core.md) for the extracted trade rules shared with the live
 game.
 
-## Lua API (`vangers.sim`)
+## Lua API (`vangers.world`)
 
 Entity events carry `ev.entity.index` and `ev.entity.generation`:
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-    local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+    local entity = vangers.world.get(ev.entity.index, ev.entity.generation)
     if not entity then
         return
     end
     if entity.kind == "npc" then
-        vangers.sim.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
+        vangers.world.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
     end
 end)
 ```
 
 Available functions:
 
-- `vangers.sim.get(index, generation)` — entity snapshot or `nil`;
-- `vangers.sim.entities()` — array of snapshots;
-- `vangers.sim.move(index, generation, x, y)`;
-- `vangers.sim.damage(index, generation, amount)`;
-- `vangers.sim.add_item(index, generation, item_name, count)`;
-- `vangers.sim.enter_town(index, generation, town)`;
-- `vangers.sim.travel(index, generation, world)`;
-- `vangers.sim.buy(index, generation, town, item_name, count)`;
-- `vangers.sim.sell(index, generation, item_name, count)`;
-- `vangers.sim.buy_mech(index, generation, town, mech_name)`;
-- `vangers.sim.sell_mech(index, generation, mech_name)`;
-- `vangers.sim.order_move(index, generation, x, y)`;
-- `vangers.sim.order_enter_town(index, generation, town)`;
-- `vangers.sim.order_travel(index, generation, world)`;
-- `vangers.sim.stock(town, item_name)` — shop stock or `-1` if unknown;
-- `vangers.sim.mech_stock(town, mech_name)` — mech stock or `-1` if unknown;
-- `vangers.sim.set_stage(town, stage)` — bunch stage `0..2` for trade pricing.
+- `vangers.world.get(index, generation)` — entity snapshot or `nil`;
+- `vangers.world.entities()` — array of snapshots;
+- `vangers.world.move(index, generation, x, y)`;
+- `vangers.world.damage(index, generation, amount)`;
+- `vangers.world.add_item(index, generation, item_name, count)`;
+- `vangers.world.enter_town(index, generation, town)`;
+- `vangers.world.travel(index, generation, world)`;
+- `vangers.world.buy(index, generation, town, item_name, count)`;
+- `vangers.world.sell(index, generation, item_name, count)`;
+- `vangers.world.buy_mech(index, generation, town, mech_name)`;
+- `vangers.world.sell_mech(index, generation, mech_name)`;
+- `vangers.world.order_move(index, generation, x, y)`;
+- `vangers.world.order_enter_town(index, generation, town)`;
+- `vangers.world.order_travel(index, generation, world)`;
+- `vangers.world.stock(town, item_name)` — shop stock or `-1` if unknown;
+- `vangers.world.mech_stock(town, mech_name)` — mech stock or `-1` if unknown;
+- `vangers.world.set_stage(town, stage)` — bunch stage `0..2` for trade pricing.
 
 Snapshots contain `index`, `generation`, `name`, `kind`, `world`, `town`, `x`,
 `y`, `armor`, `credits`, `mech` and an `inventory` table. Commands are validated
@@ -165,7 +165,7 @@ The test covers:
 - purchase with sufficient/insufficient credits and shop stock updates;
 - headless mech buy/sell, current-mech state and save/load;
 - trade/demand flags parsed from `escaves.prm`/`spots.prm`;
-- bunch stage changes through `vangers.sim.set_stage`;
+- bunch stage changes through `vangers.world.set_stage`;
 - world travel through `passages.prm` and the town/world gate;
 - multi-leg universe orders for off-screen NPCs, advanced once per tick;
 - a Lua destination policy/AI driver that issues those universe orders;

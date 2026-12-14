@@ -8,8 +8,8 @@ and command tables, type categories and the host API index.
 | Item | Value |
 | --- | --- |
 | Lua | 5.4.8 (PUC-Rio) |
-| Host API | `vangers.api_version == 1` |
-| Informational version | `vangers.version == "0.1.0"` |
+| Host API | `vangers.api.version == 2` |
+| Informational version | `vangers.api.engine_version == "0.2.0"` |
 | Script values | `VSS1` v1 |
 | Runtime state | `VTS1` v1 |
 | RNG state | `VRS1` v1 |
@@ -19,8 +19,8 @@ and command tables, type categories and the host API index.
 | Live save blob | `VLS1` v1/v2 |
 | Live save footer | `VSP1` v1 |
 | Type-aware header | `VSH1` v1 |
-| Scripted objects | `VSO2` (accepts `VSO1`) |
-| Scripted multi-category | `VSM1` |
+| Lua objects | `VSO2` (accepts `VSO1`) |
+| Lua multi-category | `VSM1` |
 | Physical engine state | `VPH1` wrapping `VSE1` v2 (accepts v1) |
 
 ## 2. Environment variables and flags
@@ -92,8 +92,8 @@ Command-line flags override environment variables.
 | Type version | 32-bit, at least 1 |
 | Behavior module name | 96 bytes |
 | Behavior registry | 64 types |
-| Scripted store per category | 256 objects |
-| Scripted volumes (sensor+engine) | 64 |
+| Lua store per category | 256 objects |
+| Lua volumes (sensor+engine) | 64 |
 | Model/template name | 64 bytes |
 | Item/mech name | 64 bytes |
 | Message lines | 8 |
@@ -141,14 +141,14 @@ Command-line flags override environment variables.
 | `movement` | `move`, `enter_town`, `travel`, `teleport` |
 | `universe` | `universe_enter_town`, `universe_travel` |
 | `resources` | `set_energy`, `set_oxygen` |
-| `objects` | `spawn_object`, `despawn_object`, `spawn_scripted`, `despawn_scripted` |
+| `objects` | `spawn_object`, `despawn_object`, `spawn_lua`, `despawn_lua` |
 | `effects` | `spawn_effect`, `despawn_effect` |
 
 ## 6. Type categories
 
-| Slug | Section | Scripted behavior | Physical driver |
+| Slug | Section | Lua behavior | Physical driver |
 | --- | --- | --- | --- |
-| `object` | `[[objects]]` | yes | `game.lst` model optional |
+| object types | `mod:init` `add_object_type` | yes | schema 2 `properties`/`visible_to` |
 | `effect` | `[[effects]]` | yes | particle `effect_id` optional |
 | `bullet` | `[[bullets]]` | yes | base bullet `template` optional |
 | `sensor` | `[[sensors]]` | yes | touch volume |
@@ -200,7 +200,7 @@ Sorted modern/legacy stream names with 32-bit states.
 "VLS1" + u32 version (1 or 2) + u32 size + payload
 ```
 
-Payload contains `VSS1`, `VRS1`, `VTS1`, `VRM1`, shop snapshot, scripted stores,
+Payload contains `VSS1`, `VRS1`, `VTS1`, `VRM1`, shop snapshot, lua stores,
 optional `VSM1`, optional `VPH1`, optional `VSH1`.
 
 ### 7.6 `VSP1`
@@ -214,7 +214,7 @@ Fixed footer appended after the live blob when the type registry is sealed.
 
 ### 7.7 `VSO2`
 
-Line-based scripted object snapshot:
+Line-based lua object snapshot:
 
 ```text
 VSO2
@@ -261,12 +261,12 @@ Sections: `VANGERS_HEADLESS`, `VSS1`, `VRS1`, `VTS1`, `VRM1`.
 ### Core
 
 ```text
-vangers.api_version
-vangers.version
+vangers.api.version
+vangers.api.engine_version
 vangers.log(...)
 vangers.diagnostics.stats()
 vangers.diagnostics.eval(chunk)
-vangers.require(name)
+vangers.api.require(name)
 ```
 
 ### Events/timers
@@ -323,68 +323,70 @@ vangers.audio.clear()
 ### Data/types
 
 ```text
-vangers.data.item(key)
-vangers.data.mech(key)
-vangers.data.world(name)
-vangers.data.town(name)
-vangers.data.passage(from, to)
-vangers.data.price(town, item)
-vangers.data.item_count()
-vangers.data.mech_count()
-vangers.data.world_count()
-vangers.data.town_count()
-vangers.data.passage_count()
-vangers.data.define_item(table)
+vangers.content.data.item(key)
+vangers.content.data.mech(key)
+vangers.content.data.world(name)
+vangers.content.data.town(name)
+vangers.content.data.passage(from, to)
+vangers.content.data.price(town, item)
+vangers.content.data.item_count()
+vangers.content.data.mech_count()
+vangers.content.data.world_count()
+vangers.content.data.town_count()
+vangers.content.data.passage_count()
+vangers.content.data.define_item(table)
 
-vangers.types.get(category, name)
-vangers.types.list(category)
-vangers.types.exists(category, name)
-vangers.types.count(category)
-vangers.types.legacy_id(category, name)
-vangers.types.sim_hash()
-vangers.types.content_hash()
-vangers.types.sealed()
-vangers.types.categories()
-vangers.types.register(table)
+vangers.content.types.get(category, name)
+vangers.content.types.list(category)
+vangers.content.types.exists(category, name)
+vangers.content.types.count(category)
+vangers.content.types.legacy_id(category, name)
+vangers.content.types.sim_hash()
+vangers.content.types.content_hash()
+vangers.content.types.sealed()
+vangers.content.types.categories()
+vangers.content.types.register(table)
 ```
 
 ### Live
 
 ```text
-vangers.game.get(id)
-vangers.game.actors()
-vangers.game.find(filter)
-vangers.game.player()
-vangers.game.neighbors(id, radius)
-vangers.game.tick()
-vangers.game.reload()
-vangers.game.state_hash()
-vangers.game.shop()
+vangers.world.get(id)
+vangers.world.actors()
+vangers.world.find(filter)
+vangers.world.player()
+vangers.world.neighbors(id, radius)
+vangers.world.tick()
+vangers.world.reload()
+vangers.world.state_hash()
+vangers.world.shop()
 
 vangers.worlds.list()
 vangers.worlds.passages([from])
 vangers.worlds.route(from, to)
 vangers.worlds.main_town(world)
 
-vangers.game.command.*
-vangers.game.command.results()
+vangers.world.command.*
+vangers.world.command.results()
 
 vangers.net.entities(filter)
 vangers.net.get(id)
-vangers.net.create(request)
-vangers.net.update(request)
-vangers.net.delete(id)
+vangers.net.objects.create(request)
+vangers.net.objects.update(request)
+vangers.net.objects.delete(id)
 vangers.net.station()
 vangers.net.world()
 vangers.net.map_size()
+vangers.net.actions.chat/respawn/team/request/pending/clear
 
-vangers.mode.register(name, handlers)
-vangers.mode.finish(reason)
-vangers.mode.set_compass(x, y, world)
-vangers.mode.set_spawn(x, y)
-vangers.mode.message(text)
-vangers.mode.config(name)
-vangers.mode.context()
+vangers.multiplayer_mode.context()
+vangers.multiplayer_mode.setting(name)
+vangers.multiplayer_mode.object_type(slot)
+vangers.multiplayer_mode.show_message(text)
+vangers.multiplayer_mode.finish(reason)
+vangers.multiplayer_mode.is_host()
+vangers.multiplayer_mode.set_compass(x, y, world)
+vangers.multiplayer_mode.set_spawn(x, y)
 ```
 
 ### Tabutask
@@ -398,24 +400,24 @@ vangers.tabutask.active()
 ### Headless
 
 ```text
-vangers.sim.get(index, generation)
-vangers.sim.entities()
-vangers.sim.neighbors(index, generation, radius)
-vangers.sim.move(index, generation, x, y)
-vangers.sim.damage(index, generation, amount)
-vangers.sim.add_item(index, generation, item, count)
-vangers.sim.enter_town(index, generation, town)
-vangers.sim.travel(index, generation, world)
-vangers.sim.buy(index, generation, town, item, count)
-vangers.sim.sell(index, generation, item, count)
-vangers.sim.buy_mech(index, generation, town, mech)
-vangers.sim.sell_mech(index, generation, mech)
-vangers.sim.order_move(index, generation, x, y)
-vangers.sim.order_enter_town(index, generation, town)
-vangers.sim.order_travel(index, generation, world)
-vangers.sim.set_stage(town, stage)
-vangers.sim.stock(town, item)
-vangers.sim.mech_stock(town, mech)
+vangers.world.get(index, generation)
+vangers.world.entities()
+vangers.world.neighbors(index, generation, radius)
+vangers.world.move(index, generation, x, y)
+vangers.world.damage(index, generation, amount)
+vangers.world.add_item(index, generation, item, count)
+vangers.world.enter_town(index, generation, town)
+vangers.world.travel(index, generation, world)
+vangers.world.buy(index, generation, town, item, count)
+vangers.world.sell(index, generation, item, count)
+vangers.world.buy_mech(index, generation, town, mech)
+vangers.world.sell_mech(index, generation, mech)
+vangers.world.order_move(index, generation, x, y)
+vangers.world.order_enter_town(index, generation, town)
+vangers.world.order_travel(index, generation, world)
+vangers.world.set_stage(town, stage)
+vangers.world.stock(town, item)
+vangers.world.mech_stock(town, mech)
 ```
 
 ### Content/text/toml
@@ -429,18 +431,18 @@ vangers.content.list(kind)
 vangers.content.count(kind)
 vangers.content.clear()
 
-vangers.text.validate(strings)
-vangers.text.new(language, strings, fallback)
-vangers.text.from_toml(source, default_language)
-vangers.text.has(catalog, key)
-vangers.text.get(catalog, key, variables)
-vangers.text.format(catalog, key, variables)
-vangers.text.require(catalog, key, variables)
-vangers.text.merge(base, overlay)
-vangers.text.select(catalog, language, catalogs)
-vangers.text.phrase(catalog, key, variables, allow_key)
+vangers.content.text.validate(strings)
+vangers.content.text.new(language, strings, fallback)
+vangers.content.text.from_toml(source, default_language)
+vangers.content.text.has(catalog, key)
+vangers.content.text.get(catalog, key, variables)
+vangers.content.text.format(catalog, key, variables)
+vangers.content.text.require(catalog, key, variables)
+vangers.content.text.merge(base, overlay)
+vangers.content.text.select(catalog, language, catalogs)
+vangers.content.text.phrase(catalog, key, variables, allow_key)
 
-vangers.toml.parse(text)
+vangers.content.toml.parse(text)
 ```
 
 ### UI
@@ -467,7 +469,7 @@ vangers.ui.renderer.hit_test(name, x, y)
 
 ```text
 vangers.session.plan/apply/new/run
-vangers.player.new_input/request/pending/clear
+vangers.input.new_input/request/pending/clear
 vangers.net.new/request/pending/clear
 vangers.net.validate.command/event/batch
 vangers.commands.new/validate/names
@@ -489,36 +491,33 @@ queue:push/add_item/.../flush/results/clear/clear_results/set_backend/size
 
 ## 10. Mod manifest index
 
+Schema 2 `mod.toml`:
+
 ```toml
+schema = 2
 name = "example"
-entry = "mods/example/init.lua"
-api = 1
-enabled = true
-trusted = false
-depends = ["shared"]
-capabilities = ["content", "rules", "events", "timers", "audio", "object.spawn", "effect.spawn"]
-content = ["content/types.toml"]
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = ["shared >= 1.0.0"]
 ```
 
-Content pack root:
+Additional keys (`entry`, `enabled`, `trusted`, `depends`, `capabilities`,
+`content`) are rejected with `manifest_unknown_key`. Object types and
+multiplayer modes are declared by `main.lua` (`mod:init(mod_schema)`); data-only
+content files live under `content/**/*.toml`.
 
-```toml
-api_version = 1
-```
-
-Sections:
+Content pack root may contain `api_version = 2`. Sections:
 
 ```text
-[[objects]] [[effects]] [[bullets]] [[sensors]] [[engines]]
+[[effects]] [[bullets]] [[sensors]] [[engines]]
 [[worlds]] [[towns]] [[passages]] [[bunches]] [[mechs]] [[items]]
 [[devices]] [[tabutasks]] [[music]] [[sounds]] [[messages]]
-[[game_modes]]
 ```
 
-A replicated object additionally declares `[[objects.state]]`. Multiplayer
-manifest/type/config hashes and authority are described in
-[chapter 10](10-multiplayer.md) and the
-[network mods reference](../../network-mods.md).
+`[[objects]]` and `[[game_modes]]` are rejected. Multiplayer manifest/type/
+config hashes and access rules are described in [chapter 10](10-multiplayer.md)
+and the [network mods reference](../../network-mods.md).
 
 ## 11. Command result fields
 
@@ -531,7 +530,7 @@ manifest/type/config hashes and authority are described in
 ```
 
 The `command.result` event additionally carries `z` and, for a successful
-scripted spawn, `id`; `vangers.game.command.results()` does not include them.
+lua spawn, `id`; `vangers.world.command.results()` does not include them.
 
 ## 12. Glossary
 
@@ -544,8 +543,8 @@ scripted spawn, `id`; `vangers.game.command.results()` does not include them.
 | **command** | validated mutation queued for after the script phase |
 | **type** | canonical record in the sealed registry |
 | **content pack** | startup TOML definitions under `mods/<name>/content` |
-| **behavior** | Lua module returning lifecycle hooks for a scripted type |
-| **scripted driver** | C++ physical object driven by a behavior |
+| **behavior** | Lua module returning lifecycle hooks for a lua type |
+| **lua driver** | C++ physical object driven by a behavior |
 | **elevator** | engine mode attached to a town `EnterCenter` |
 | **device** | attachable item/device with energy/cooldown/ammo |
 | **tabutask** | legacy quest/task record and hooks |
@@ -555,14 +554,14 @@ scripted spawn, `id`; `vangers.game.command.results()` does not include them.
 
 ## 13. Versioning policy
 
-- `vangers.api_version` changes on breaking API changes.
+- `vangers.api.version` changes on breaking API changes.
 - Additive functions/fields/events do not bump it.
 - Removals, renamed functions, changed argument meaning or sync/async changes
   bump it.
-- `vangers.version` is informational.
+- `vangers.api.engine_version` is informational.
 - Error strings are diagnostic, not a contract.
 - Optional modules are absent, not stubbed.
 - Saves carry catalog/pack hashes; changing the pack set changes the save
   contract.
-- Scripted type versions are saved in `VSO2`; a changed version is accepted in
+- Lua type versions are saved in `VSO2`; a changed version is accepted in
   recovery mode with a warning.

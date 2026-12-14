@@ -2,7 +2,7 @@
 
 Эта глава содержит готовые рецепты. Все фрагменты предполагают включённый
 live-мост (это режим по умолчанию). Рецепты, добавляющие типы или использующие
-`vangers.types`, также предполагают включённые ext types (по умолчанию) и
+`vangers.content.types`, также предполагают включённые ext types (по умолчанию) и
 обнаруженный или заданный data root.
 
 ## 1. Наблюдать за игроком каждый тик
@@ -10,7 +10,7 @@ live-мост (это режим по умолчанию). Рецепты, до�
 ```lua
 -- scripts/live/init.lua
 vangers.events.on("world.tick", function(ev)
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player then
 		return
 	end
@@ -27,7 +27,7 @@ end)
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local actor = vangers.game.get(ev.entity.index)
+	local actor = vangers.world.get(ev.entity.index)
 	if actor then
 		vangers.log(actor.id, actor.kind, actor.world, actor.town,
 			actor.x, actor.y, actor.credits)
@@ -35,24 +35,24 @@ vangers.events.on("entity.tick", function(ev)
 end)
 ```
 
-Не считайте `vangers.game.get(1)` «игроком»; id локальны для процесса и не
-стабильны. Используйте `vangers.game.player()` или `kind == "player"`.
+Не считайте `vangers.world.get(1)` «игроком»; id локальны для процесса и не
+стабильны. Используйте `vangers.world.player()` или `kind == "player"`.
 
 ## 3. Купить предмет при открытом магазине
 
 ```lua
 vangers.events.on("world.tick", function()
-	local shop = vangers.game.shop()
+	local shop = vangers.world.shop()
 	if not shop.open then
 		return
 	end
 
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player then
 		return
 	end
 
-	local ok, err = vangers.game.command.buy(player.id, "RUBBOX", 1)
+	local ok, err = vangers.world.command.buy(player.id, "RUBBOX", 1)
 	if not ok then
 		vangers.log("buy queue failed", err)
 	end
@@ -61,22 +61,22 @@ end)
 
 Экран магазина должен быть открыт, потому что legacy-магазин вычисляет
 финальные цены и готовит списки ActInt именно там. Поставленная покупка
-применяется после `post_tick`; проверьте `vangers.game.command.results()` на
+применяется после `post_tick`; проверьте `vangers.world.command.results()` на
 следующем тике.
 
 ## 4. Продать предмет при открытом магазине
 
 ```lua
 vangers.events.on("world.tick", function()
-	local shop = vangers.game.shop()
+	local shop = vangers.world.shop()
 	if not shop.open then
 		return
 	end
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player then
 		return
 	end
-	local ok, err = vangers.game.command.sell(player.id, "RUBBOX", 1)
+	local ok, err = vangers.world.command.sell(player.id, "RUBBOX", 1)
 	if not ok then
 		vangers.log("sell queue failed", err)
 	end
@@ -86,10 +86,10 @@ end)
 ## 5. Добавить и удалить предметы вне магазина
 
 ```lua
-local player = vangers.game.player()
+local player = vangers.world.player()
 if player then
-	vangers.game.command.add_item(player.id, "RUBBOX", 2)
-	vangers.game.command.remove_item(player.id, "RUBBOX", 1)
+	vangers.world.command.add_item(player.id, "RUBBOX", 2)
+	vangers.world.command.remove_item(player.id, "RUBBOX", 1)
 end
 ```
 
@@ -128,8 +128,8 @@ sell_price = 40
 Проверка:
 
 ```lua
-vangers.log(vangers.types.exists("item", "example:corn"))
-local shop = vangers.game.shop()
+vangers.log(vangers.content.types.exists("item", "example:corn"))
+local shop = vangers.world.shop()
 if shop.open then
 	for _, item in ipairs(shop.items) do
 		if item.name == "example:corn" then
@@ -227,8 +227,8 @@ return {
 Спавн:
 
 ```lua
-local player = vangers.game.player()
-vangers.game.command.spawn_scripted("engine", "example:door",
+local player = vangers.world.player()
+vangers.world.command.spawn_lua("engine", "example:door",
 	player.x + 100, player.y, 0)
 ```
 
@@ -305,7 +305,7 @@ return {
 Спавн:
 
 ```lua
-vangers.game.command.spawn_scripted("sensor", "example:tripwire",
+vangers.world.command.spawn_lua("sensor", "example:tripwire",
 	player.x + 150, player.y, 0)
 ```
 
@@ -328,7 +328,7 @@ return {
 ```
 
 ```lua
-vangers.game.command.spawn_scripted("bullet", "example:rocket",
+vangers.world.command.spawn_lua("bullet", "example:rocket",
 	player.x, player.y, player.z or 0)
 ```
 
@@ -376,9 +376,9 @@ return {
 Жизненный цикл:
 
 ```lua
-vangers.game.command.add_item(player.id, "example:tool_item", 1)
-vangers.game.command.attach_device(player.id, "example:tool_item", 0)
-vangers.game.command.detach_device(player.id, "example:tool_item")
+vangers.world.command.add_item(player.id, "example:tool_item", 1)
+vangers.world.command.attach_device(player.id, "example:tool_item", 0)
+vangers.world.command.detach_device(player.id, "example:tool_item")
 ```
 
 C++ проверяет `energy`/`cooldown`/`ammo` до `device_quant`. `device_in` очищает
@@ -497,7 +497,7 @@ action = "confirm"
 ## 18. Версионировать и мигрировать сохранённые данные
 
 ```lua
-vangers.require("core/save_schema")
+vangers.api.require("core/save_schema")
 
 vangers.save.schema("example.progress", 2)
 
@@ -522,7 +522,7 @@ vangers.save.set_versioned("example.progress", 2, progress)
 
 ```lua
 local id = vangers.timer.every(300, function()
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if player then
 		vangers.log("periodic", player.world)
 	end
@@ -534,7 +534,7 @@ end, "example.periodic")
 ## 20. Диагностика подозрительного callback-а
 
 ```lua
-vangers.require("core/diagnostics")
+vangers.api.require("core/diagnostics")
 
 local profile = vangers.diagnostics.profile
 profile("example.tick", function()
@@ -554,14 +554,14 @@ vangers.log(vangers.diagnostics.report())
 ```lua
 -- scripts/headless/example.lua
 vangers.events.on("world.tick", function(ev)
-	local entities = vangers.sim.entities()
+	local entities = vangers.world.entities()
 	if #entities == 0 then
 		return
 	end
 	local actor = entities[1]
 	if ev.tick == 1 then
-		vangers.sim.move(actor.index, actor.generation, 10, 20)
-		vangers.sim.add_item(actor.index, actor.generation, "RUBBOX", 1)
+		vangers.world.move(actor.index, actor.generation, 10, 20)
+		vangers.world.add_item(actor.index, actor.generation, "RUBBOX", 1)
 	end
 end)
 ```
@@ -582,7 +582,7 @@ vangers.events.on("world.tick", function(ev)
 end, "example.tick")
 ```
 
-`vangers.game.reload()` очищает подписки/таймеры и повторно выполняет модули.
+`vangers.world.reload()` очищает подписки/таймеры и повторно выполняет модули.
 Именованные таймеры/подписки принимают сохранённые расписания/метаданные. Не
 держите ссылки на старые замыкания.
 
@@ -590,27 +590,27 @@ end, "example.tick")
 
 | Симптом | Вероятная причина | Решение |
 | --- | --- | --- |
-| `vangers.game` равен `nil` | скриптинг выключен (`--scripting=off`), shadow-инициализация упала или entry point не загрузился | уберите `--scripting=off`; смотрите stderr на `live scripting init failed` |
-| `vangers.data` равен `nil` | data root не обнаружен/не задан или загрузка упала | задайте валидный `VANGERS_LIVE_DATA_ROOT`; проверьте `.prm` |
-| `vangers.types` равен `nil` | ext types выключены (`--ext-types=off`) или нет data root | включите ext types (по умолчанию) и задайте data root |
+| `vangers.world` равен `nil` | скриптинг выключен (`--scripting=off`), shadow-инициализация упала или entry point не загрузился | уберите `--scripting=off`; смотрите stderr на `live scripting init failed` |
+| `vangers.content.data` равен `nil` | data root не обнаружен/не задан или загрузка упала | задайте валидный `VANGERS_LIVE_DATA_ROOT`; проверьте `.prm` |
+| `vangers.content.types` равен `nil` | ext types выключены (`--ext-types=off`) или нет data root | включите ext types (по умолчанию) и задайте data root |
 | мод не загрузился | нет `entry`, имя не совпадает с каталогом, упала зависимость | проверьте `mod.toml`, имя каталога, `depends`, лог |
 | content-пак пропущен | кривой TOML, неизвестная секция, дубль типа, отсутствующая зависимость | прочитайте предупреждение; исправьте пак; частичных типов не остаётся |
-| `unknown scripted type` | тип не зарегистрирован, нет behavior, реестр закрыт слишком рано | проверьте, что ext types включены, порядок паков, behavior-модуль |
-| `scripted runtime is unavailable` | behavior-модуль категории упал | исправьте все behavior-модули категории; одна ошибка отключает runtime |
+| `unknown lua type` | тип не зарегистрирован, нет behavior, реестр закрыт слишком рано | проверьте, что ext types включены, порядок паков, behavior-модуль |
+| `lua runtime is unavailable` | behavior-модуль категории упал | исправьте все behavior-модули категории; одна ошибка отключает runtime |
 | `mod lacks the object.spawn capability` | у content-пака нет capability | добавьте `"object.spawn"`/`"effect.spawn"` в `capabilities` |
 | `unknown base bullet template` | `template` не базовая пуля | используйте существующее семейство |
 | `unknown base device template` | `template` не базовое устройство | используйте существующее имя `device.lst` |
-| `scripted elevator town has no enter center` | у города нет загруженного `EnterCenter` (не тот мир/не live) | используйте город текущего мира; спавните после загрузки мира |
-| `scripted elevator town is not in the current world` | цель лифта в другом мире | перенесите определение в текущий мир |
+| `lua elevator town has no enter center` | у города нет загруженного `EnterCenter` (не тот мир/не live) | используйте город текущего мира; спавните после загрузки мира |
+| `lua elevator town is not in the current world` | цель лифта в другом мире | перенесите определение в текущий мир |
 | `live inventory is full` | превышена ёмкость коробки меха | освободите место или возьмите мех больше |
 | `unknown item` | имени нет в `uvsItemTable` | проверьте написание/status/загрузку пака |
 | `close the live shop before editing items` | add/remove/drop/use при открытом магазине | закройте магазин или используйте `buy`/`sell` |
-| `shop is not open` / сделка отклонена | экран магазина не подготовлен | откройте магазин; проверьте `vangers.game.shop().open` |
+| `shop is not open` / сделка отклонена | экран магазина не подготовлен | откройте магазин; проверьте `vangers.world.shop().open` |
 | `script domain is disabled` | `--script-domain` исключает команду | включите домен или уберите фильтр |
 | `live commands are disabled in shadow mode` | запущен `--scripting=shadow` | используйте `--scripting=on` |
 | `type registry is sealed` | регистрация после старта | регистрируйте из `live/init.lua`, модуля плана или entry-мода |
-| `table is read-only` | запись в `vangers.data` | скопируйте таблицу; данные неизменяемы |
-| `module cycle` | циклический `vangers.require` | разорвите цикл |
+| `table is read-only` | запись в `vangers.content.data` | скопируйте таблицу; данные неизменяемы |
+| `module cycle` | циклический `vangers.api.require` | разорвите цикл |
 | `script instruction budget exceeded` | callback слишком тяжёлый | разбейте работу по тикам; уменьшите циклы |
 | метка UI пропала | ключа нет в `en`/`ru` | добавьте оба ключа; `renderer.text` вызывает ошибку |
 | кнопка UI ничего не делает | действие не зарегистрировано в модуле экрана | добавьте действие в `scripts/ui/screens/<name>.lua` |
@@ -619,12 +619,12 @@ end, "example.tick")
 | сохранение отклонено без футера | item-моды загружены со старым сохранением | создайте новое сохранение с теми же паками |
 | `live module failed` | модуль упал при загрузке | прочитайте лог; исправьте модуль; остальные продолжают |
 | `mod dependency cycle` | цикл в `depends` | уберите цикл |
-| `mod is not trusted` | хост требует trusted-моды | поставьте `trusted = true` или отключите политику |
+| `manifest_unknown_key` | старый ключ манифеста `trusted`, `entry`, `capabilities` | используйте ключи schema 2 `mod.toml`; trust — политика хоста, а не поле манифеста |
 | `engine model must be a safe name` | model содержит `/`, `\`, `..`, `:` | используйте простое имя `.vot`/`game.lst` |
 | `engine mode is out of range` | неверный mode | используйте `door`, `cyclic` или `elevator` |
 | `device rules are out of range` | energy/cooldown/ammo вне лимитов | проверьте диапазоны в главе 05 |
 | `type version mismatch` | версия типа в паке изменилась | recovery принимает с предупреждением; держите версии стабильными |
-| `unknown scripted type` при загрузке | тип удалён из набора паков | верните тип или примите отбрасывание сущности |
+| `unknown lua type` при загрузке | тип удалён из набора паков | верните тип или примите отбрасывание сущности |
 | `duplicate actor id` / ошибка тика | проблема снапшота моста | проверьте дубли live id; после ошибки скриптинг отключается |
 
 ## 24. Чек-лист отладки
@@ -633,9 +633,9 @@ end, "example.tick")
    обнаружен или задан.
 2. Проверьте stderr на `live scripting init failed`, `live module failed`,
    `live command rejected`, предупреждения паков и ошибки behavior.
-3. Залогируйте `vangers.api_version`, `vangers.types.sealed()`,
+3. Залогируйте `vangers.api.version`, `vangers.content.types.sealed()`,
    `content_hash()`.
-4. Проверьте `vangers.types.exists(category, name)` перед спавном.
+4. Проверьте `vangers.content.types.exists(category, name)` перед спавном.
 5. Логируйте полную запись следующего `command.results()`, а не только `ok`.
 6. Убедитесь, что у актёра есть живой юнит, перед движением/устройствами.
 7. Убедитесь, что магазин открыт, перед торговлей.
@@ -656,14 +656,14 @@ vangers.events.on("input.key", function(ev)
 	if not ev.down or ev.is_repeat or ev.name ~= "X" then
 		return
 	end
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if not player or not player.has_unit then
 		return
 	end
 	local radians = player.angle * (2 * math.pi / 4096)
 	local x = math.floor(player.x + math.cos(radians) * 100)
 	local y = math.floor(player.y + math.sin(radians) * 100)
-	vangers.game.command.spawn_scripted(
+	vangers.world.command.spawn_lua(
 		"device",
 		"example:bzone_beacon",
 		x,
@@ -673,7 +673,7 @@ vangers.events.on("input.key", function(ev)
 end)
 ```
 
-`spawn_scripted` принимает целые Lua-числа. `math.cos`/`math.sin` возвращают
+`spawn_lua` принимает целые Lua-числа. `math.cos`/`math.sin` возвращают
 float, поэтому нужен `math.floor`; дробная координата вызывает Lua-ошибку внутри
 обёртки команды, а не возвращает `false`.
 
@@ -684,9 +684,9 @@ float, поэтому нужен `math.floor`; дробная координат
 local behavior = {}
 
 function behavior.device_in(ctx)
-	local player = vangers.game.player()
+	local player = vangers.world.player()
 	if player and player.has_unit then
-		vangers.game.command.teleport(player.id, "B-Zone")
+		vangers.world.command.teleport(player.id, "B-Zone")
 	end
 end
 

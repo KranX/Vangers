@@ -25,7 +25,7 @@ scripts/
 
 Rules:
 
-- The host loads files explicitly or through `vangers.require`. Use the loader
+- The host loads files explicitly or through `vangers.api.require`. Use the loader
   for modules with dependencies; a manifest is optional.
 - The live entry point is `scripts/live/init.lua`; the ordered gameplay module
   list is `scripts/live/modules.toml`.
@@ -43,7 +43,7 @@ vangers.rules.trade = vangers.rules.trade or {}
 - Do not rely on a particular file order for shared state. If one module needs
   another, the host MUST load the dependency first or the module MUST guard
   itself.
-- Do not write into `vangers.data` or replace host modules.
+- Do not write into `vangers.content.data` or replace host modules.
 
 ## 2. Data and identifiers
 
@@ -55,10 +55,10 @@ share a type. Therefore:
 - use item and mech names as the primary key;
 - use names in saved data, logs and cross-references;
 - use numeric `type` only when a legacy API explicitly expects a class;
-- never assume `vangers.data.item(3)` identifies one specific item.
+- never assume `vangers.content.data.item(3)` identifies one specific item.
 
 ```lua
-local item = vangers.data.item("MACHOTINE_GUN_LIGHT")
+local item = vangers.content.data.item("MACHOTINE_GUN_LIGHT")
 if item then
 	local size = item.size
 end
@@ -66,14 +66,14 @@ end
 
 ### 2.2 Treat data as immutable
 
-`vangers.data` collection records are read-only proxies; lookup functions
+`vangers.content.data` collection records are read-only proxies; lookup functions
 return copies. Either way, scripts MUST NOT mutate returned tables. Build your
 own derived tables instead:
 
 ```lua
 local cache = {}
 local name = "RUBBOX"
-local item = vangers.data.item(name)
+local item = vangers.content.data.item(name)
 if item then
 	cache[name] = { size = item.size, param1 = item.param1 }
 end
@@ -93,7 +93,7 @@ counts and indexes. Use:
 - `passage_count()` + `passages[i]`;
 - explicit name lists for items and mechs.
 
-Do not write generic `for name, record in pairs(vangers.data.items)` loops; they
+Do not write generic `for name, record in pairs(vangers.content.data.items)` loops; they
 will see an empty proxy.
 
 ## 3. Events
@@ -105,8 +105,8 @@ tick. Do expensive work at load time, not per tick:
 
 ```lua
 local town_names = {}
-for i = 1, vangers.data.town_count() do
-	town_names[i] = vangers.data.towns[i].name
+for i = 1, vangers.content.data.town_count() do
+	town_names[i] = vangers.content.data.towns[i].name
 end
 ```
 
@@ -123,7 +123,7 @@ Headless handles can become stale; live actors can disappear between ticks.
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	local entity = vangers.world.get(ev.entity.index, ev.entity.generation)
 	if not entity then
 		return
 	end
@@ -133,7 +133,7 @@ end)
 
 ```lua
 vangers.events.on("entity.tick", function(ev)
-	local actor = vangers.game.get(ev.entity.index)
+	local actor = vangers.world.get(ev.entity.index)
 	if not actor then
 		return
 	end
@@ -156,14 +156,14 @@ happens later.
 Headless:
 
 ```lua
-vangers.sim.move(index, generation, x, y)
+vangers.world.move(index, generation, x, y)
 -- Read the next snapshot to see the result.
 ```
 
 Live:
 
 ```lua
-local ok = vangers.game.command.buy(actor_id, "RUBBOX", 1)
+local ok = vangers.world.command.buy(actor_id, "RUBBOX", 1)
 -- ok only means "queued".
 ```
 
@@ -171,7 +171,7 @@ For live commands, inspect the next tick's results:
 
 ```lua
 vangers.events.on("world.tick", function()
-	for _, result in ipairs(vangers.game.command.results()) do
+	for _, result in ipairs(vangers.world.command.results()) do
 		if not result.applied then
 			vangers.log("command rejected", result.type, result.error)
 		end
@@ -185,9 +185,9 @@ The host validates authoritatively, but a script should avoid obvious invalid
 commands:
 
 ```lua
-local shop = vangers.game.shop()
+local shop = vangers.world.shop()
 if shop.open then
-	local ok, err = vangers.game.command.buy(actor_id, "RUBBOX", 1)
+	local ok, err = vangers.world.command.buy(actor_id, "RUBBOX", 1)
 	if not ok then
 		vangers.log("not queued", err)
 	end
@@ -255,7 +255,7 @@ end
 `vangers.save` is for gameplay flags, counters, quest steps and short lists. Do
 not save:
 
-- copies of `vangers.data` records;
+- copies of `vangers.content.data` records;
 - per-tick snapshots;
 - live actor ids or headless handles as long-term identity;
 - functions, closures or metatables;
@@ -403,7 +403,7 @@ references.
 `script_live_shadow` feeds the prepared live shop/ActorState snapshot through
 the Lua trade rules and compares them with the C++ reference values.
 `script_live_replay` runs a live session twice with RNG-driven commands and
-compares per-tick `vangers.game.state_hash()` values, script state and world
+compares per-tick `vangers.world.state_hash()` values, script state and world
 snapshots.
 
 ### 10.2 Focused test commands
@@ -454,7 +454,7 @@ For headless changes, verify:
 - legacy `RND()` call orders use `vangers.rng.legacy` streams and match
   `core::LegacyRandom` from the same state (`script_engine`, `core_rng`);
 - live sessions fed the same snapshots and scripts produce the same
-  `vangers.game.state_hash()` sequence, script state and world state
+  `vangers.world.state_hash()` sequence, script state and world state
   (`script_live_replay`);
 - the live `vangers.save` registry and RNG streams round-trip through a fresh VM
   (`script_live_session`), and old game saves without a `VLS1` blob still load;

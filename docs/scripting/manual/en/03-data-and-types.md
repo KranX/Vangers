@@ -1,17 +1,17 @@
 # 03. Gameplay data, types and Lua content
 
-This chapter covers the read-only `.prm` bridge (`vangers.data`), the sealed
-type catalog (`vangers.types`) and the Lua content registry used by mods.
+This chapter covers the read-only `.prm` bridge (`vangers.content.data`), the sealed
+type catalog (`vangers.content.types`) and the Lua content registry used by mods.
 
-## 1. `vangers.data`
+## 1. `vangers.content.data`
 
-`vangers.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
+`vangers.content.data` is a read-only, name-keyed view of the legacy `.prm` gameplay
 data. It is registered by the host when `GameData` has been loaded:
 
 - the live bridge registers it when `VANGERS_LIVE_DATA_ROOT` names a non-empty
   directory, or when it auto-detects the game data directory;
 - the headless tools register it after `GameData::LoadDirectory()`;
-- a bare `ScriptEngine` has no `vangers.data` until a host adds it.
+- a bare `ScriptEngine` has no `vangers.content.data` until a host adds it.
 
 The C++ `GameData` object remains the source of truth. Lua receives copied
 values and read-only proxies, never `uvs*` pointers or mutable C++ containers.
@@ -36,31 +36,31 @@ passages, prices. Missing optional files produce empty town/cycle/passage tables
 Invalid records fail the whole load.
 
 `price.prm` may mention a town that is not present in `escaves.prm` or
-`spots.prm`. Such a name appears under `vangers.data.prices` but not under
-`vangers.data.towns`. The headless universe creates placeholder towns for
+`spots.prm`. Such a name appears under `vangers.content.data.prices` but not under
+`vangers.content.data.towns`. The headless universe creates placeholder towns for
 price-only names; the data bridge does not invent town records.
 
 Data is copied at load time. Changing files on disk does not update an existing
-`vangers.data` table; reload the data and create a fresh VM or re-register the
+`vangers.content.data` table; reload the data and create a fresh VM or re-register the
 module under host control.
 
 ### 1.2 Read-only semantics
 
 There are two kinds of Lua tables:
 
-**Proxy tables.** The top-level `vangers.data`, the collections (`items`,
+**Proxy tables.** The top-level `vangers.content.data`, the collections (`items`,
 `mechs`, `worlds`, `towns`, `passages`, `prices`) and the named records inside
 them are Lua proxies with:
 
 - `__index` pointing at the real values;
-- `__newindex` raising `vangers.data is read-only`;
+- `__newindex` raising `vangers.content.data is read-only`;
 - `__len` preserving `#records` and `ipairs`.
 
 ```lua
 local ok, err = pcall(function()
-	vangers.data.items.RUBBOX.size = 99
+	vangers.content.data.items.RUBBOX.size = 99
 end)
--- ok == false, err mentions "vangers.data is read-only"
+-- ok == false, err mentions "vangers.content.data is read-only"
 ```
 
 **Plain copy tables.** The lookup functions (`item`, `mech`, `world`, `town`,
@@ -68,9 +68,9 @@ end)
 are not proxies:
 
 ```lua
-local item = vangers.data.item("RUBBOX")
+local item = vangers.content.data.item("RUBBOX")
 item.size = 99          -- allowed; only the local copy changes
-assert(vangers.data.item("RUBBOX").size ~= 99)
+assert(vangers.content.data.item("RUBBOX").size ~= 99)
 ```
 
 Nested arrays inside collection records (`mech.box`, `town.cycle_names`,
@@ -89,13 +89,13 @@ itself. Consequently:
   the 1-based `worlds`, `towns` and `passages` collections, but not for
   `items`/`mechs`, which have no numeric keys.
 
-This applies to `vangers.data`, every collection and every named record.
+This applies to `vangers.content.data`, every collection and every named record.
 Scripts must use the documented lookup functions, count functions and numeric
 indexes instead of generic `pairs` iteration.
 
 ```lua
-for i = 1, vangers.data.town_count() do
-	local town = vangers.data.towns[i]
+for i = 1, vangers.content.data.town_count() do
+	local town = vangers.content.data.towns[i]
 	vangers.log(town.name, town.world)
 end
 ```
@@ -107,18 +107,18 @@ configuration or use explicit name lists.
 ### 1.4 Counts
 
 ```lua
-vangers.data.item_count()
-vangers.data.mech_count()
-vangers.data.world_count()
-vangers.data.town_count()
-vangers.data.passage_count()
+vangers.content.data.item_count()
+vangers.content.data.mech_count()
+vangers.content.data.world_count()
+vangers.content.data.town_count()
+vangers.content.data.passage_count()
 ```
 
 Each returns an integer count of loaded records.
 
 ### 1.5 Lookup functions
 
-#### `vangers.data.item(key)`
+#### `vangers.content.data.item(key)`
 
 - string: exact item name;
 - integer: first item whose legacy `type` equals the value;
@@ -129,7 +129,7 @@ Numeric lookup is best-effort only. Item `type` is a legacy class shared by
 several item names, so a numeric lookup can return an arbitrary first match. Use
 names for gameplay and persistence.
 
-#### `vangers.data.mech(key)`
+#### `vangers.content.data.mech(key)`
 
 - string: exact mech name;
 - integer: first mech whose legacy `type` equals the value;
@@ -138,25 +138,25 @@ names for gameplay and persistence.
 Mech `type` is also a legacy class and is not unique across categories. Use
 names.
 
-#### `vangers.data.world(name)`
+#### `vangers.content.data.world(name)`
 
 - exact world name; missing returns `nil`;
-- numeric input is not a class lookup; use `vangers.data.worlds[index]` for the
+- numeric input is not a class lookup; use `vangers.content.data.worlds[index]` for the
   1-based table.
 
-#### `vangers.data.town(name)`
+#### `vangers.content.data.town(name)`
 
 - exact escave or spot name; missing returns `nil`;
-- use `vangers.data.towns[index]` for the 1-based table.
+- use `vangers.content.data.towns[index]` for the 1-based table.
 
-#### `vangers.data.passage(from_world, to_world)`
+#### `vangers.content.data.passage(from_world, to_world)`
 
 - both arguments are world names;
 - returns the first directed passage from `from_world` to `to_world`;
 - missing returns `nil`;
 - the reverse passage is not implied.
 
-#### `vangers.data.price(town, item)`
+#### `vangers.content.data.price(town, item)`
 
 - returns `{ buy = ..., sell = ... }` or `nil`;
 - these are base prices from `price.prm`, not final live shop prices;
@@ -278,17 +278,17 @@ Passages are directed. `passage("Fostral", "Glorx")` does not imply that
 | `sell` | integer | base sale price |
 
 Price records do not contain stock, stage or final shop price. For live final
-prices use `vangers.game.shop()`; for headless transactions use
-`vangers.sim.buy/sell`.
+prices use `vangers.world.shop()`; for headless transactions use
+`vangers.world.buy/sell`.
 
 ### 1.8 Error behavior
 
 - Missing records return `nil`.
 - A non-string/non-number argument to `item` or `mech`, or a non-coercible
   argument to another lookup, raises a Lua error.
-- Accessing `vangers.data` when the module is not registered raises
-  `attempt to index a nil value`; feature-detect with `if vangers.data then`.
-- Writing through a proxy raises `vangers.data is read-only`.
+- Accessing `vangers.content.data` when the module is not registered raises
+  `attempt to index a nil value`; feature-detect with `if vangers.content.data then`.
+- Writing through a proxy raises `vangers.content.data is read-only`.
 - A data load failure is a host initialization failure, not a Lua `nil` result.
 
 ### 1.9 Not exposed
@@ -299,26 +299,26 @@ prices use `vangers.game.shop()`; for headless transactions use
 - mutable C++ records or pointers;
 - save-game data or script state.
 
-Use `vangers.sim` for the headless world and `vangers.game` for the live world.
+Use `vangers.world` for both the headless and live world adapters.
 
-## 2. `vangers.types`
+## 2. `vangers.content.types`
 
-`vangers.types` is the read-only sealed type catalog. It exists when ext types
+`vangers.content.types` is the read-only sealed type catalog. It exists when ext types
 are enabled (the default) and a data root was loaded; `--ext-types=off` (or
 `VANGERS_EXT_TYPES=off`) disables it.
 
 ```lua
-assert(vangers.types.sealed() == true)
-assert(vangers.types.exists("item", "TEST_GUN"))
+assert(vangers.content.types.sealed() == true)
+assert(vangers.content.types.exists("item", "TEST_GUN"))
 
-local record = vangers.types.get("item", "TEST_GUN")
+local record = vangers.content.types.get("item", "TEST_GUN")
 print(record.name, record.legacy_id, record.runtime_id)
 
-for _, item in ipairs(vangers.types.list("item")) do
+for _, item in ipairs(vangers.content.types.list("item")) do
 	print(item.name, item.source)
 end
 
-print(vangers.types.sim_hash(), vangers.types.content_hash())
+print(vangers.content.types.sim_hash(), vangers.content.types.content_hash())
 ```
 
 ### 2.1 Categories
@@ -326,7 +326,7 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 | Slug | Meaning |
 | --- | --- |
 | `object` | rendered or headless world object |
-| `effect` | particle/effect alias or scripted effect |
+| `effect` | particle/effect alias or lua effect |
 | `bullet` | projectile family |
 | `sensor` | touch volume |
 | `engine` | door/cyclic/elevator driver |
@@ -343,7 +343,7 @@ print(vangers.types.sim_hash(), vangers.types.content_hash())
 | `message` | world/AI message |
 | `model` | base model metadata (read-only) |
 
-`vangers.types.categories()` returns the list of names. Category lookup accepts
+`vangers.content.types.categories()` returns the list of names. Category lookup accepts
 singular and plural forms (`item` and `items`).
 
 ### 2.2 Functions
@@ -395,10 +395,10 @@ singular and plural forms (`item` and `items`).
 
 ### 2.5 Registration constraints
 
-`vangers.types.register` accepts a table:
+`vangers.content.types.register` accepts a table:
 
 ```lua
-local ok, err = vangers.types.register({
+local ok, err = vangers.content.types.register({
 	category = "item",
 	name = "example:corn",
 	version = 1,
@@ -424,7 +424,7 @@ pack and registers type sections plus data-only items.
 
 ## 3. `vangers.content` (Lua content registry)
 
-`vangers.require("data/content")` installs `vangers.content`. It is a
+`vangers.api.require("data/content")` installs `vangers.content`. It is a
 migration-side replacement for editing `.prm`/`.inc` files: packs are plain Lua
 tables, validation is deterministic, and the registry is read-only from
 gameplay scripts.
@@ -458,7 +458,7 @@ vangers.content.kind = {
 
 | Function | Description |
 | --- | --- |
-| `from_toml(source)` | parse a TOML pack string with `vangers.toml` |
+| `from_toml(source)` | parse a TOML pack string with `vangers.content.toml` |
 | `validate(pack)` | return `true` or `nil, error` |
 | `register(pack)` | validate, register type sections and define items; return `true` or `nil, error` |
 | `find(kind, name)` | copy of one registered entry or `nil` |
@@ -490,9 +490,9 @@ vangers.content.kind = {
 
 - Type sections (`objects`, `effects`, `bullets`, `sensors`, `engines`,
   `passages`, `bunches`, `devices`, `tabutasks`, `music`, `sounds`, `messages`)
-  call `vangers.types.register`; this requires ext types (on by default,
+  call `vangers.content.types.register`; this requires ext types (on by default,
   `--ext-types=off` disables them).
-- `items` call `vangers.data.define_item` in addition to type registration.
+- `items` call `vangers.content.data.define_item` in addition to type registration.
 - `mechs`, `worlds`, `towns`, `quests`, `screens` are kept in the Lua registry;
   the live C++ content loader handles the TOML `[[mechs]]`/`[[worlds]]`/…
   sections separately.
@@ -502,7 +502,7 @@ vangers.content.kind = {
 ### 3.5 Example
 
 ```lua
-vangers.require("data/content")
+vangers.api.require("data/content")
 
 local ok, err = vangers.content.register({
 	items = {
@@ -530,16 +530,16 @@ local item = vangers.content.find("item", "example:corn")
 For startup mods, prefer TOML content packs: they are transactional, support
 worlds/towns/passages/shops and are loaded by the C++ validator.
 
-## 4. `vangers.text` (localization catalogs)
+## 4. `vangers.content.text` (localization catalogs)
 
-`vangers.require("data/text")` installs `vangers.text`. Catalogs are plain Lua
+`vangers.api.require("data/text")` installs `vangers.content.text`. Catalogs are plain Lua
 tables keyed by stable names; the catalog owns language fallback and placeholder
 validation. Pixel rendering stays in C++.
 
 ### 4.1 Catalog shape
 
 ```lua
-local catalog = vangers.text.new("en", {
+local catalog = vangers.content.text.new("en", {
 	greeting = "Hello, $(name)!",
 	shop = { title = "Shop" },
 }, {
@@ -586,11 +586,11 @@ greeting = "Hello, $(name)!"
 greeting = "Hello!"
 ```
 
-`from_toml` requires `vangers.toml` (load `data/toml` first).
+`from_toml` requires `vangers.content.toml` (load `data/toml` first).
 
-## 5. `vangers.toml` (Lua TOML subset)
+## 5. `vangers.content.toml` (Lua TOML subset)
 
-`vangers.require("data/toml")` installs `vangers.toml`. This is a small,
+`vangers.api.require("data/toml")` installs `vangers.content.toml`. This is a small,
 deterministic parser for static content and UI layouts, **not** the full C++
 TOML parser used for startup content packs.
 
@@ -607,12 +607,12 @@ Not supported:
 - dotted keys beyond the bare-key pattern;
 - full TOML escaping.
 
-`vangers.toml.parse(text)` returns a table or raises a descriptive error.
+`vangers.content.toml.parse(text)` returns a table or raises a descriptive error.
 
 ## 6. Practical rules
 
 - Use names, not numeric `type` values, for persistent identity.
-- Treat `vangers.data` as immutable even when a table is technically a copy.
+- Treat `vangers.content.data` as immutable even when a table is technically a copy.
 - Use `ipairs` only for the numeric collections (`worlds`, `towns`,
   `passages`); use lookup functions for items/mechs/prices.
 - Register new types before the registry is sealed. In the live bridge this
@@ -620,5 +620,5 @@ Not supported:
   `world.tick` callback.
 - Prefer TOML content packs for anything that must survive save/load and
   participate in shops/worlds/towns.
-- Check `vangers.types.content_hash()`/`sim_hash()` when diagnosing a save that
+- Check `vangers.content.types.content_hash()`/`sim_hash()` when diagnosing a save that
   was created with a different pack set.

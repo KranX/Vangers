@@ -142,20 +142,20 @@ the same graph the legacy `uvsWorld`/`uvsPassage` data describes, without
 ## Harness integration
 
 `HeadlessWorld` is now a thin scripting adapter around `core::Universe`: it maps
-`EntityHandle` generations to `ActorState` ids, queues commands and calls the
-core world/shop operations. The Lua command face is `vangers.sim` (aliased as
-`vangers.core`):
+`ObjectHandle` generations to `ActorState` ids, queues commands and calls the
+core world/shop operations. The Lua command face is `vangers.world` (aliased as
+`vangers.world`):
 
 ```lua
-vangers.sim.enter_town(index, generation, "Podish")
-vangers.sim.buy(index, generation, "Podish", "MACHOTINE_GUN_LIGHT", 1)
-vangers.sim.sell(index, generation, "MACHOTINE_GUN_LIGHT", 1)
-vangers.sim.travel(index, generation, "Glorx")
-vangers.sim.order_travel(index, generation, "Glorx") -- one passage leg per tick
-vangers.sim.buy_mech(index, generation, "Podish", "Sandoll")
-vangers.sim.sell_mech(index, generation, "Sandoll")
-local stock = vangers.sim.stock("Podish", "MACHOTINE_GUN_LIGHT")
-vangers.sim.set_stage("Podish", 2) -- bunch stage 0..2
+vangers.world.enter_town(index, generation, "Podish")
+vangers.world.buy(index, generation, "Podish", "MACHOTINE_GUN_LIGHT", 1)
+vangers.world.sell(index, generation, "MACHOTINE_GUN_LIGHT", 1)
+vangers.world.travel(index, generation, "Glorx")
+vangers.world.order_travel(index, generation, "Glorx") -- one passage leg per tick
+vangers.world.buy_mech(index, generation, "Podish", "Sandoll")
+vangers.world.sell_mech(index, generation, "Sandoll")
+local stock = vangers.world.stock("Podish", "MACHOTINE_GUN_LIGHT")
+vangers.world.set_stage("Podish", 2) -- bunch stage 0..2
 ```
 
 `enter_town` is required before `buy`/`sell`: the core rejects a purchase for

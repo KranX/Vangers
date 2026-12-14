@@ -32,6 +32,51 @@
   `slot` и `object_type`; legacy Lua-команды спавна — `spawn_lua` /
   `despawn_lua`.
 
+### Diagnostics (C-05)
+
+- Добавлен `ModDiagnostics` для validation и live: `ctx.diagnostics`
+  (`counter`, `metric`, `report`, `snapshot`, `reset`) с полями
+  `events_dropped` и `callbacks_disabled`; имена ограничены
+  `[a-z][a-z0-9_.]*` до 64 байт.
+- `ctx.log` обрезает строку до 1024 байт и печатает её с префиксом
+  `[mod:<name>]`; validation проверяет аргументы и `__tostring` без вывода.
+- Semantic-ошибки `mod:start` получают `path:line`.
+- `ScriptEngine::SetLogCallback` позволяет проверить, что deprecation
+  warning логируется один раз на имя.
+
+### Security and limits (C-04)
+
+- Лимиты пакета B.1 (128 модов, 1024 файла, 16 MiB файл, 64 MiB мод,
+  240-байтный путь, ASCII, запрет symlink/junction/reparse) проверяются в
+  `ScriptHost`, CLI, `ComputeModPackageHash` и `GameData`.
+- Schema/behavior sandboxes используют отдельный allocator (64 MiB) и
+  VM budget 2M с ошибкой `script_budget`.
+- Добавлены phase budgets B.4 для `mod:start`, object callbacks,
+  mode `on_tick`/lifecycle и `mod:init`/`mod:start`.
+- Runtime-лимиты B.3: per-mod timers (128), subscriptions (256), RNG streams
+  (64), save keys (1024), active objects (1024), find (1024), team `0..31`,
+  очереди 32; ошибки `limit_exceeded`/`queue_full`/`script_budget`.
+
+### Compatibility, CI and performance
+
+- C-01: golden/backward fixtures `tests/script_fixtures/compat/` для
+  `VHLS`, `VRM1`, `VLS1` и `VANGERS_HEADLESS` 1..4.
+- C-03: golden `tests/mod_golden/*`, CMake-гейт `mod_api_ci` и шаги
+  `Mod API gates` в Linux/MSVC workflows.
+- C-06: `mod_perf_gate` с p99-порогами init/start/load/callback.
+- Исправлена передача `mode:set_title()` в скомпилированный режим (UI-строка
+  Select Game).
+
+### Documentation (C-02)
+
+- `docs/scripting/spec/*`, as-built guides и bilingual manual синхронизированы
+  с ревизией 6: schema 2 `mod.toml`, `mod:init`/`mod:start`, `ctx`,
+  `vangers.api.version == 2`, `vangers.content.*`, `vangers.world`,
+  `spawn_lua`/`despawn_lua`, `ObjectHandle`, `LuaObjectRuntime`,
+  `NetworkObject*`, `Lua`-режимы и `slot`/`access`/`settings`/`view`.
+- `docs/spec/mod-api/*` обновлён под фактическое удаление P3-алиасов,
+  schema 1 и CLI `contract`; все относительные ссылки и якоря проверены.
+
 ## P2 — protocol and server
 
 - `VANGERS-MODS/2`, `VANGERS-OBJECTS/4`, `VANGERS-GAMECONFIG/4`.

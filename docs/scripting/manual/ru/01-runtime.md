@@ -9,8 +9,8 @@ live-игре, headless-harness и любому хосту, встраивающ
 | --- | --- |
 | Язык | Lua 5.4.8 (PUC-Rio, не LuaJIT) |
 | Исходники | `lib/lua/` |
-| Версия host API | `vangers.api_version == 1` |
-| Информационная версия | `vangers.version == "0.1.0"` |
+| Версия host API | `vangers.api.version == 2` |
+| Информационная версия | `vangers.api.engine_version == "0.2.0"` |
 | Формат состояния скриптов | `VSS1`, версия 1 |
 | Формат runtime-состояния | `VTS1`, версия 1 |
 | Формат состояния RNG | `VRS1`, версия 1 |
@@ -191,11 +191,11 @@ struct ScriptLimits {
 записывает его в `Loaded()`. Повторная загрузка того же пути выполняет его
 снова; запись нужна только для reload.
 
-### 5.3 `vangers.require`
+### 5.3 `vangers.api.require`
 
 ```lua
-local mod = vangers.require("rules.trade")
-local same = vangers.require("rules/trade") -- нормализуется в тот же модуль
+local mod = vangers.api.require("rules.trade")
+local same = vangers.api.require("rules/trade") -- нормализуется в тот же модуль
 ```
 
 Правила:
@@ -205,7 +205,7 @@ local same = vangers.require("rules/trade") -- нормализуется в т�
 - manifest или `mod.toml` может зарегистрировать явный путь для имени;
 - каждый файл выполняется один раз и кэшируется по имени модуля;
 - повторный require возвращает закэшированное значение;
-- модуль может сам вызывать `vangers.require`; зависимости загружаются в
+- модуль может сам вызывать `vangers.api.require`; зависимости загружаются в
   глубину в порядке вызовов;
 - цикл вызывает `module cycle: a -> b -> a`;
 - пути проходят проверку доверенного корня;
@@ -217,7 +217,7 @@ local same = vangers.require("rules/trade") -- нормализуется в т�
 
 ### 5.4 Окружения модулей
 
-Каждый модуль, загруженный через `vangers.require`, выполняется в свежей
+Каждый модуль, загруженный через `vangers.api.require`, выполняется в свежей
 таблице окружения, у которой `__index` указывает на глобальную таблицу:
 
 ```text
@@ -279,7 +279,7 @@ name = "optional/module"
 enabled = false
 ```
 
-- `name` передаётся в `vangers.require`.
+- `name` передаётся в `vangers.api.require`.
 - `domains` необязателен. Отсутствие/пустой список — загружать всегда; иначе
   хотя бы один домен должен быть включён через `--script-domain`.
 - `enabled = false` оставляет запись видимой, но пропускает её.
@@ -293,7 +293,7 @@ enabled = false
 
 ### 5.7 Reload
 
-`vangers.game.reload()` возвращает `true` и запрашивает перезагрузку на
+`vangers.world.reload()` возвращает `true` и запрашивает перезагрузку на
 границе следующего тика. Live-сессия:
 
 1. очищает подписки на события и таймеры;
@@ -323,17 +323,17 @@ ScriptEngine::Initialize
   -> ScriptHost::LoadMods("mods")
   -> GameData::LoadContentPacks("mods")
   -> GameData::SealTypes
-  -> создать scripted-runtime для каждой категории
+  -> создать lua-runtime для каждой категории
   -> установить C++ decision hooks и text bridge
 ```
 
 Порядок важен:
 
 - `live/init.lua` и модули плана могут вызывать `vangers.content.register` или
-  `vangers.types.register`, пока реестр ещё открыт;
+  `vangers.content.types.register`, пока реестр ещё открыт;
 - TOML content-паки загружаются после Lua-модов и до закрытия реестра;
 - behavior-модули регистрируются после закрытия;
-- один сломанный behavior-модуль категории отключает scripted-runtime этой
+- один сломанный behavior-модуль категории отключает lua-runtime этой
   категории на сессию (см. главу 05).
 
 ## 6. Выполнение и события
@@ -383,14 +383,14 @@ Live-события актёров:
 
 - `entity.index` — стабильный live actor id;
 - `entity.generation` всегда `1`;
-- снапшот получается через `vangers.game.get(ev.entity.index)`.
+- снапшот получается через `vangers.world.get(ev.entity.index)`.
 
 Headless-события:
 
 - `entity.index` и `entity.generation` образуют проверяемый поколением
-  `EntityHandle`;
+  `ObjectHandle`;
 - снапшот получается через
-  `vangers.sim.get(ev.entity.index, ev.entity.generation)`;
+  `vangers.world.get(ev.entity.index, ev.entity.generation)`;
 - устаревший хэндл возвращает `nil`.
 
 ### 6.3 Имена событий
@@ -487,7 +487,7 @@ vangers.timer.cancel(id)
 - не полагайтесь на actor id между сессиями; они локальны для процесса;
 - не полагайтесь на точные тексты ошибок.
 
-Live-мост даёт `vangers.game.state_hash()` для регрессионных и replay-
+Live-мост даёт `vangers.world.state_hash()` для регрессионных и replay-
 harness-ов. Он покрывает опубликованные снапшоты, магазин, результаты
 последних команд, `vangers.save` и потоки RNG — но не физику, ландшафт,
 AI-юниты и сетевое состояние. Вызывайте его в контрольных точках, а не в
@@ -501,7 +501,7 @@ AI-юниты и сетевое состояние. Вызывайте его в
   подписчиков/таймеры, но emission/update сообщает о сбое.
 - В live-мосте ошибка инициализации логируется один раз и отключает скриптинг;
   ошибка тика уничтожает сессию и отключает скриптинг до конца процесса.
-- Отклонённая live-команда записывается в `vangers.game.command.results()` и
+- Отклонённая live-команда записывается в `vangers.world.command.results()` и
   логируется не более 20 раз за процесс; сессия не останавливается.
 - Кривой план модулей, отсутствующий entry point или неподдерживаемая версия
   API отключают live-мост, а не запускают частичный план.
@@ -520,7 +520,7 @@ vangers.diagnostics.stats()
 vangers.diagnostics.eval("return 1 + 1")
 ```
 
-`vangers.require("core/diagnostics")` добавляет:
+`vangers.api.require("core/diagnostics")` добавляет:
 
 | Функция | Назначение |
 | --- | --- |
@@ -543,9 +543,9 @@ vangers.diagnostics.eval("return 1 + 1")
 | --- | --- | --- |
 | `attempt to call a nil value (global 'print')` | `print` удалён | используйте `vangers.log` |
 | `attempt to call a nil value (field 'random')` | `math.random` удалён | используйте `vangers.rng` |
-| `module cycle: a -> b -> a` | циклический `vangers.require` | разорвите цикл или вынесите общий код |
+| `module cycle: a -> b -> a` | циклический `vangers.api.require` | разорвите цикл или вынесите общий код |
 | `script instruction budget exceeded` | обработчик делает слишком много | разбейте работу по тикам или уменьшите циклы |
-| `table is read-only` | запись в `vangers.data` | сначала скопируйте значение; данные неизменяемы |
-| `unknown scripted type` | тип не зарегистрирован или нет behavior | проверьте, что ext types включены (по умолчанию), data root, пак и behavior-модуль |
+| `table is read-only` | запись в `vangers.content.data` | сначала скопируйте значение; данные неизменяемы |
+| `unknown lua type` | тип не зарегистрирован или нет behavior | проверьте, что ext types включены (по умолчанию), data root, пак и behavior-модуль |
 | событие срабатывает дважды после reload | осталась старая подписка | reload очищает подписки; не храните внешние callback-и |
 | сохранённое значение пропало | анонимный таймер/подписка или ключ не задан | используйте именованные таймеры/подписки и явные ключи |

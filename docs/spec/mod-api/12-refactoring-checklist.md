@@ -620,7 +620,7 @@
 
 - [x] **P1-10. P1 docs и тесты.**
   - Обновить `docs/scripting/*`, `docs/spec/mod-api/*`, changelog.
-  - **Сделано:** в [11-global-api.md](11-global-api.md#1112-as-built-после-p1-алиасов)
+  - **Сделано:** в [11-global-api.md](11-global-api.md#1112-as-built-после-p3)
     добавлен as-built раздел с реализованными P1-алиасами; статусы
     P1-01/P1-02/P1-03/P1-07 отмечены в чеклисте.
   - **Готово:** `ctest`; примеры; нет новых предупреждений.
@@ -998,7 +998,7 @@ repo может отличаться.
     `vangers.content.*`, `vangers.world`, `vangers.input`,
     `vangers.multiplayer_mode`, `net.objects.*`; legacy runtime
     `vangers.mode` и legacy-фикстуры удалены; negative-тесты проверяют
-    отсутствие старых имён. As-built docs синхронизируются в C-02.
+    отсутствие старых имён. As-built docs синхронизированы в C-02.
   - **Готово:** grep по старым именам пуст в коде/скриптах/тестах,
     кроме migration-документации и negative-проверок.
 
@@ -1052,7 +1052,7 @@ repo может отличаться.
     используют новые термины; тесты `network_object*`,
     `network_game_settings`, `script_lua_object`, `script_lua_runtime`
     обновлены; `build-msvc` и `ctest -R "script_|network_"` — 87/87
-    passed. As-built docs синхронизируются в C-02.
+    passed. As-built docs синхронизированы в C-02.
 
 - [x] **P3-04. Запретить запись в `vangers.*`.**
   - Read-only metatable; sandbox; ошибка `ctx_read_only`.
@@ -1106,11 +1106,22 @@ repo может отличаться.
   - **Готово:** golden fixtures и тесты загрузки зелёные; текущие форматы
     дают детерминированные байты.
 
-- [ ] **C-02. Docs и changelog.**
+- [x] **C-02. Docs и changelog.**
   - `docs/spec/mod-api/*` — target; `docs/scripting/spec/*` — as-built;
     changelog на каждый этап.
-  - **Готово:** ссылки резолвятся; нет противоречий между target и
-    as-built.
+  - **Сделано:** `docs/scripting/spec/*` и as-built guides (`live.md`,
+    `network-mods.md`, `actions.md`, `modding.md`, `live-api.md` и др.)
+    синхронизированы с ревизией 6 (`schema = 2`, `mod:init`/`mod:start`,
+    `ctx.diagnostics`, `vangers.api.version == 2`, `vangers.content.*`,
+    `vangers.world`, `spawn_lua`/`despawn_lua`, `ObjectHandle`,
+    `LuaObjectRuntime`, `NetworkObject*`, `lua`-режимы, `slot`/`access`/
+    `settings`/`view`); bilingual manual `05-modding` и `10-multiplayer`
+    переписаны под schema 2; `docs/spec/mod-api/*` обновлены после снятия
+    P3-алиасов (`README`, `09-tooling`, `10-migration`, `11-global-api`,
+    `07-multiplayer-modes`, `appendix-a`/`appendix-c`); в
+    `docs/CHANGELOG.md` добавлены этапы C-01, C-03, C-04, C-05, C-06, C-02;
+    все относительные markdown-ссылки и якоря в `docs/` проверены.
+  - **Готово:** ссылки резолвятся; противоречия target/as-built устранены.
 
 - [x] **C-03. CI.**
   - `vangers mod validate`, `vangers mod schema` diff, `vangers mod hash`,

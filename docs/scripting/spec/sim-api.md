@@ -1,9 +1,9 @@
-# Headless simulation API: `vangers.sim`
+# Headless simulation API: `vangers.world`
 
-`vangers.sim` is the Lua face of `HeadlessWorld`, the deterministic harness
+`vangers.world` is the Lua face of `HeadlessWorld`, the deterministic harness
 used by tests and developer tools. It is registered by
-`HeadlessWorld::RegisterLua()` and is also available as `vangers.core` (the
-same Lua table). It is **not** registered in the live game bridge.
+`HeadlessWorld::RegisterLua()`. The live bridge registers its own
+`vangers.world` adapter through `LiveScriptSession::RegisterLua()`.
 
 The headless harness is intentionally smaller than the real game. It has
 actors, inventories, credits, world/town transitions, passages and shops, but
@@ -28,19 +28,17 @@ host.Load("headless/scenario.lua");
 
 After registration:
 
-- `vangers.sim` exists and is the command/read API;
-- `vangers.core` refers to the same table;
-- `vangers.data` may also exist if the host registered `GameData`;
-- `vangers.game` is absent.
-
-A live session never has `vangers.sim`. Feature-detect before use.
+- `vangers.world` exists and is the command/read API;
+- `vangers.content.data` may also exist if the host registered `GameData`;
+- the live session exposes a different `vangers.world` adapter with id-based
+  snapshots and live commands; feature-detect host-specific fields before use.
 
 ## 2. Handles
 
 Headless actors are addressed by a generation-checked handle:
 
 ```lua
-local entity = vangers.sim.get(index, generation)
+local entity = vangers.world.get(index, generation)
 ```
 
 - `index` and `generation` are non-negative integers.
@@ -54,7 +52,7 @@ local entity = vangers.sim.get(index, generation)
 
 ## 3. Snapshots
 
-### 3.1 `vangers.sim.get(index, generation)`
+### 3.1 `vangers.world.get(index, generation)`
 
 Returns a fresh plain table or `nil`:
 
@@ -98,12 +96,12 @@ Fields:
 The snapshot does not include `max_armor`, `mech_type`, item instances,
 per-instance parameters or shop data. It is a copy; mutating it has no effect.
 
-### 3.2 `vangers.sim.entities()`
+### 3.2 `vangers.world.entities()`
 Returns a 1-based array of snapshots in spawn order, skipping destroyed
 entities. This is the stable iteration order for the headless harness.
 
 ```lua
-for i, entity in ipairs(vangers.sim.entities()) do
+for i, entity in ipairs(vangers.world.entities()) do
 	vangers.log(i, entity.name, entity.x, entity.y)
 end
 ```
@@ -111,7 +109,7 @@ end
 The order is deterministic and is preserved by save/load. Do not sort by
 `index` unless you explicitly want index order; spawn order is the contract.
 
-### 3.3 `vangers.sim.neighbors(index, generation, radius)`
+### 3.3 `vangers.world.neighbors(index, generation, radius)`
 
 Returns a 1-based array of same-world entities within `radius`, excluding the
 source. Each entry is the normal entity snapshot plus `distance` (integer
@@ -120,8 +118,8 @@ generation. An invalid source handle returns `nil`; a negative radius raises an
 error. Dead entities are skipped.
 
 ```lua
-local a = vangers.sim.entities()[1]
-local near = vangers.sim.neighbors(a.index, a.generation, 10)
+local a = vangers.world.entities()[1]
+local near = vangers.world.neighbors(a.index, a.generation, 10)
 for _, entity in ipairs(near or {}) do
 	vangers.log(entity.name, entity.distance)
 end
@@ -139,21 +137,21 @@ was queued.
 
 | Function | Arguments | Queue result |
 | --- | --- | --- |
-| `vangers.sim.move(index, generation, x, y)` | integers | queued |
-| `vangers.sim.damage(index, generation, amount)` | integer | queued |
-| `vangers.sim.add_item(index, generation, item, count)` | string, integer | queued |
-| `vangers.sim.enter_town(index, generation, town)` | string | queued |
-| `vangers.sim.travel(index, generation, world)` | string | queued |
-| `vangers.sim.buy(index, generation, town, item, count)` | strings, integer | queued |
-| `vangers.sim.sell(index, generation, item, count)` | string, integer | queued |
-| `vangers.sim.buy_mech(index, generation, town, mech)` | strings | queued |
-| `vangers.sim.sell_mech(index, generation, mech)` | string | queued |
-| `vangers.sim.order_move(index, generation, x, y)` | integers | queued as universe order |
-| `vangers.sim.order_enter_town(index, generation, town)` | string | queued as universe order |
-| `vangers.sim.order_travel(index, generation, world)` | string | queued as universe order |
-| `vangers.sim.set_stage(town, stage)` | string, integer `0..2` | queued |
-| `vangers.sim.stock(town, item)` | strings | read-only integer |
-| `vangers.sim.mech_stock(town, mech)` | strings | read-only integer |
+| `vangers.world.move(index, generation, x, y)` | integers | queued |
+| `vangers.world.damage(index, generation, amount)` | integer | queued |
+| `vangers.world.add_item(index, generation, item, count)` | string, integer | queued |
+| `vangers.world.enter_town(index, generation, town)` | string | queued |
+| `vangers.world.travel(index, generation, world)` | string | queued |
+| `vangers.world.buy(index, generation, town, item, count)` | strings, integer | queued |
+| `vangers.world.sell(index, generation, item, count)` | string, integer | queued |
+| `vangers.world.buy_mech(index, generation, town, mech)` | strings | queued |
+| `vangers.world.sell_mech(index, generation, mech)` | string | queued |
+| `vangers.world.order_move(index, generation, x, y)` | integers | queued as universe order |
+| `vangers.world.order_enter_town(index, generation, town)` | string | queued as universe order |
+| `vangers.world.order_travel(index, generation, world)` | string | queued as universe order |
+| `vangers.world.set_stage(town, stage)` | string, integer `0..2` | queued |
+| `vangers.world.stock(town, item)` | strings | read-only integer |
+| `vangers.world.mech_stock(town, mech)` | strings | read-only integer |
 
 There is no per-command result table in the headless API. The host sees an
 error when applying the queue; scripts inspect the next snapshot or the host's
@@ -173,7 +171,7 @@ death, destruction, damage type or attacker attribution.
 
 Requires a non-empty item name and `count > 0`. It adds `count` instances to
 the named inventory count. The item does **not** have to exist in
-`vangers.data`; the headless harness does not validate item names or mech box
+`vangers.content.data`; the headless harness does not validate item names or mech box
 capacity. This is deliberate: the harness tests script flow, not the live
 inventory rules.
 
@@ -198,7 +196,7 @@ There is no multi-hop routing and no fuel/time cost.
 ### 4.6 `buy`
 
 ```lua
-vangers.sim.buy(index, generation, town, item, count)
+vangers.world.buy(index, generation, town, item, count)
 ```
 
 Rules:
@@ -217,7 +215,7 @@ The price is the shop's base `price.prm` buy price in the headless harness.
 ### 4.7 `sell`
 
 ```lua
-vangers.sim.sell(index, generation, item, count)
+vangers.world.sell(index, generation, item, count)
 ```
 
 Rules:
@@ -234,7 +232,7 @@ Rules:
 ### 4.8 `buy_mech`
 
 ```lua
-vangers.sim.buy_mech(index, generation, town, mech)
+vangers.world.buy_mech(index, generation, town, mech)
 ```
 
 Rules:
@@ -253,7 +251,7 @@ owned mech for sale; this differs from the live trade-in list.
 ### 4.9 `sell_mech`
 
 ```lua
-vangers.sim.sell_mech(index, generation, mech)
+vangers.world.sell_mech(index, generation, mech)
 ```
 
 Rules:
@@ -271,7 +269,7 @@ mech after a sale.
 ### 4.10 `set_stage`
 
 ```lua
-vangers.sim.set_stage(town, stage)
+vangers.world.set_stage(town, stage)
 ```
 
 - `stage` MUST be `0..2`; the headless harness rejects anything else when
@@ -285,18 +283,18 @@ vangers.sim.set_stage(town, stage)
 ### 4.11 `stock`
 
 ```lua
-local stock = vangers.sim.stock(town, item)
+local stock = vangers.world.stock(town, item)
 ```
 
 Returns the current finite stock, or `-1` if the town/item pair is unknown.
 `-1` is also the shop's sentinel for unlimited stock, so the two cases cannot
-be distinguished through this function. Inspect `vangers.data.price` and the
+be distinguished through this function. Inspect `vangers.content.data.price` and the
 host setup if the distinction matters.
 
 ### 4.12 `mech_stock`
 
 ```lua
-local stock = vangers.sim.mech_stock(town, mech)
+local stock = vangers.world.mech_stock(town, mech)
 ```
 
 Returns the current finite mech stock, or `-1` for unlimited/unknown. The same
@@ -305,7 +303,7 @@ Returns the current finite mech stock, or `-1` for unlimited/unknown. The same
 ### 4.13 `order_move`
 
 ```lua
-vangers.sim.order_move(index, generation, x, y)
+vangers.world.order_move(index, generation, x, y)
 ```
 
 Queues a universe-level move order. On the next tick the actor's `x`/`y` are
@@ -316,7 +314,7 @@ the same tick.
 ### 4.14 `order_enter_town`
 
 ```lua
-vangers.sim.order_enter_town(index, generation, town)
+vangers.world.order_enter_town(index, generation, town)
 ```
 
 Queues a multi-world route to the town. Each tick advances one directed
@@ -327,7 +325,7 @@ for sleeping/off-screen NPCs. A town that is already current is a no-op.
 ### 4.15 `order_travel`
 
 ```lua
-vangers.sim.order_travel(index, generation, world)
+vangers.world.order_travel(index, generation, world)
 ```
 
 Queues a multi-world route to the world. Each tick advances one directed
@@ -383,7 +381,7 @@ snapshot before mutation.
 ## 6. Shop model
 
 The headless shop is built by `HeadlessWorld::BuildUniverse()` from the loaded
-`vangers.data`:
+`vangers.content.data`:
 
 - one shop per town that appears in `price.prm`;
 - `price.prm` gives base buy/sell prices;
@@ -513,7 +511,7 @@ class HeadlessWorld {
   public:
     explicit HeadlessWorld(GameData &data);
 
-    EntityHandle Spawn(
+    ObjectHandle Spawn(
         std::string name,
         std::string kind,
         int x,
@@ -523,15 +521,15 @@ class HeadlessWorld {
         std::string world = {}
     );
 
-    bool Alive(EntityHandle handle) const;
-    const HeadlessEntity *Get(EntityHandle handle) const;
-    const std::vector<EntityHandle> &Handles() const noexcept;
+    bool Alive(ObjectHandle handle) const;
+    const HeadlessEntity *Get(ObjectHandle handle) const;
+    const std::vector<ObjectHandle> &Handles() const noexcept;
     const core::Universe &UniverseState() const noexcept;
 
     const core::Shop *FindShop(std::string_view town) const;
-    bool EnterTown(EntityHandle handle, const std::string &town,
+    bool EnterTown(ObjectHandle handle, const std::string &town,
                    std::string *error = nullptr);
-    bool Travel(EntityHandle handle, const std::string &world,
+    bool Travel(ObjectHandle handle, const std::string &world,
                 std::string *error = nullptr);
 
     bool Submit(const HeadlessCommand &command, std::string *error = nullptr);

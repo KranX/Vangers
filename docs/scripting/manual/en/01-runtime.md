@@ -9,8 +9,8 @@ game, the headless harness and any host that embeds `ScriptEngine`.
 | --- | --- |
 | Language | Lua 5.4.8 (PUC-Rio, not LuaJIT) |
 | Vendored source | `lib/lua/` |
-| Host API version | `vangers.api_version == 1` |
-| Informational version | `vangers.version == "0.1.0"` |
+| Host API version | `vangers.api.version == 2` |
+| Informational version | `vangers.api.engine_version == "0.2.0"` |
 | Script state format | `VSS1`, version 1 |
 | Runtime state format | `VTS1`, version 1 |
 | RNG state format | `VRS1`, version 1 |
@@ -190,11 +190,11 @@ Statistics are diagnostic; they are not saved.
 `Loaded()` once. Loading the same path twice executes it twice; the record is
 only for reload bookkeeping.
 
-### 5.3 `vangers.require`
+### 5.3 `vangers.api.require`
 
 ```lua
-local mod = vangers.require("rules.trade")
-local same = vangers.require("rules/trade") -- normalized to the same module
+local mod = vangers.api.require("rules.trade")
+local same = vangers.api.require("rules/trade") -- normalized to the same module
 ```
 
 Rules:
@@ -203,7 +203,7 @@ Rules:
 - a manifest or `mod.toml` may register an explicit path for a name;
 - each resolved file executes once and is cached by module name;
 - repeated requires return the cached return value;
-- a module may call `vangers.require` itself; dependencies load depth-first in
+- a module may call `vangers.api.require` itself; dependencies load depth-first in
   call order;
 - a cycle raises `module cycle: a -> b -> a`;
 - paths still go through the trusted-root traversal checks;
@@ -214,7 +214,7 @@ Rules:
 
 ### 5.4 Module environments
 
-Every module loaded through `vangers.require` runs in a fresh environment table
+Every module loaded through `vangers.api.require` runs in a fresh environment table
 whose `__index` is the global table:
 
 ```text
@@ -276,7 +276,7 @@ name = "optional/module"
 enabled = false
 ```
 
-- `name` is passed to `vangers.require`.
+- `name` is passed to `vangers.api.require`.
 - `domains` is optional. Missing/empty always loads; otherwise at least one
   listed domain must be enabled by `--script-domain`.
 - `enabled = false` keeps the entry visible but skips it.
@@ -290,7 +290,7 @@ enabled = false
 
 ### 5.7 Reload
 
-`vangers.game.reload()` returns `true` and requests a reload at the next tick
+`vangers.world.reload()` returns `true` and requests a reload at the next tick
 boundary. The live session then:
 
 1. clears event subscriptions and timers;
@@ -320,17 +320,17 @@ ScriptEngine::Initialize
   -> ScriptHost::LoadMods("mods")
   -> GameData::LoadContentPacks("mods")
   -> GameData::SealTypes
-  -> create scripted runtimes per category
+  -> create lua runtimes per category
   -> install C++ decision hooks and text bridge
 ```
 
 This order matters:
 
 - `live/init.lua` and plan modules may call `vangers.content.register` or
-  `vangers.types.register` while the registry is still open;
+  `vangers.content.types.register` while the registry is still open;
 - TOML content packs are loaded after Lua mods and before sealing;
-- scripted behavior modules are registered after sealing;
-- one broken behavior module in a category disables that category's scripted
+- lua behavior modules are registered after sealing;
+- one broken behavior module in a category disables that category's lua
   runtime for the session (see chapter 05).
 
 ## 6. Execution and events
@@ -380,14 +380,14 @@ Live actor events:
 
 - `entity.index` is the stable live actor id;
 - `entity.generation` is always `1`;
-- the snapshot is obtained with `vangers.game.get(ev.entity.index)`.
+- the snapshot is obtained with `vangers.world.get(ev.entity.index)`.
 
 Headless events:
 
 - `entity.index` and `entity.generation` form a generation-checked
-  `EntityHandle`;
+  `ObjectHandle`;
 - the snapshot is obtained with
-  `vangers.sim.get(ev.entity.index, ev.entity.generation)`;
+  `vangers.world.get(ev.entity.index, ev.entity.generation)`;
 - a stale handle returns `nil`.
 
 ### 6.3 Event names
@@ -480,7 +480,7 @@ Rules:
 - do not depend on actor ids across sessions; they are process-local;
 - do not depend on exact error strings.
 
-The live bridge provides `vangers.game.state_hash()` for regression and replay
+The live bridge provides `vangers.world.state_hash()` for regression and replay
 harnesses. It covers the published snapshots, shop, last command results,
 `vangers.save` and RNG streams — not physics, terrain, AI units or network
 state. Call it at checkpoints, not every entity tick.
@@ -494,7 +494,7 @@ state. Call it at checkpoints, not every entity tick.
 - In the live bridge, an initialization failure logs once and disables
   scripting; a tick failure destroys the session and disables scripting for the
   process.
-- A rejected live command is recorded in `vangers.game.command.results()` and
+- A rejected live command is recorded in `vangers.world.command.results()` and
   logged at most 20 times per process; it never stops the session.
 - A malformed module plan, missing entry point or unsupported API version
   disables the live bridge rather than running a partial plan.
@@ -512,7 +512,7 @@ vangers.diagnostics.stats()
 vangers.diagnostics.eval("return 1 + 1")
 ```
 
-`vangers.require("core/diagnostics")` adds:
+`vangers.api.require("core/diagnostics")` adds:
 
 | Function | Purpose |
 | --- | --- |
@@ -535,9 +535,9 @@ and do not affect replay hashes.
 | --- | --- | --- |
 | `attempt to call a nil value (global 'print')` | `print` is removed | use `vangers.log` |
 | `attempt to call a nil value (field 'random')` | `math.random` is removed | use `vangers.rng` |
-| `module cycle: a -> b -> a` | circular `vangers.require` | break the cycle or move shared code |
+| `module cycle: a -> b -> a` | circular `vangers.api.require` | break the cycle or move shared code |
 | `script instruction budget exceeded` | callback does too much work | split work across ticks or reduce loops |
-| `table is read-only` | writing to `vangers.data` | copy the value first; data is immutable |
-| `unknown scripted type` | type not registered or behavior missing | check that ext types are enabled (default), data root, pack and behavior module |
+| `table is read-only` | writing to `vangers.content.data` | copy the value first; data is immutable |
+| `unknown lua type` | type not registered or behavior missing | check that ext types are enabled (default), data root, pack and behavior module |
 | event fires twice after reload | old subscription survived | reload clears subscriptions; do not keep external callbacks |
 | saved value missing | anonymous timer/subscription or key not set | use named timers/subscriptions and explicit save keys |

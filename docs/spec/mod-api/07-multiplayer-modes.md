@@ -142,10 +142,11 @@ inactive
   `ctx.multiplayer_mode.context() ~= nil`;
 - side-мод не должен предполагать, что режим вообще есть.
 
-Текущая as-built реализация активирует `vangers.mode` через network
-game config; `VANGERS_GAME_MODE` — fallback выбора режима, а не
-включение режима в обычной кампании. Headless-активация режима —
-target-требование.
+Текущая as-built реализация активирует schema 2 `multiplayer_mode` через
+network game config (`StartMode`/`TickMode`/`FinishMode` в `LiveBehaviorHost`);
+`VANGERS_GAME_MODE` — fallback выбора режима, а не включение режима в обычной
+кампании. Live subset `ctx` описан в
+[`scripting/spec/modding.md`](../../scripting/spec/modding.md).
 
 ## 7.5. Контекст режима
 
@@ -191,7 +192,8 @@ ctx = {
 - `ctx.settings` — read-only копия разрешённых значений;
 - `ctx.multiplayer_mode.context()` возвращает сам контекст;
 - `ctx.multiplayer_mode.setting(name)` возвращает одно значение;
-- `ctx.multiplayer_mode.object_type(slot)` возвращает canonical name;
+- `ctx.multiplayer_mode.object_type(slot)` возвращает `ObjectType` handle
+  (или `nil, error`);
 - `ctx.multiplayer_mode.is_host()` — локальный клиент является хостом;
 - `ctx.multiplayer_mode.finish(reason)` — локальное завершение;
 - `ctx.host_station_id` — текущий хост.

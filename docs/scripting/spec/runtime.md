@@ -105,7 +105,7 @@ Consequences:
 
 - there is no package search path, filesystem access, environment access,
   process control, wall clock or locale control; the host provides a
-  deterministic `vangers.require(name)` loader instead of `package`;
+  deterministic `vangers.api.require(name)` loader instead of `package`;
 - there is no `os.time`, `os.date`, `os.clock` or `os.getenv`;
 - there is no `debug.traceback`; the host adds tracebacks to errors it reports;
 - `print` is replaced by `vangers.log`; writing to stdout is not part of the
@@ -230,13 +230,13 @@ the record is only for reload bookkeeping.
 
 ### 5.3 Deterministic module loader
 
-`vangers.require(name)` loads a module through `ScriptHost`:
+`vangers.api.require(name)` loads a module through `ScriptHost`:
 
 - a dotted name maps to a rooted `.lua` path (`rules.trade` ->
   `rules/trade.lua`); a loaded manifest may register an explicit path;
 - each resolved file executes once and is cached by module name; repeated
   requires return `true` without re-executing;
-- a module may call `vangers.require` itself; dependencies load depth-first in
+- a module may call `vangers.api.require` itself; dependencies load depth-first in
   call order;
 - a require cycle is reported as `module cycle: a -> b -> a` instead of
   recursing;
@@ -306,8 +306,8 @@ For a stateful session:
 1. create `ScriptEngine`;
 2. initialize it;
 3. load `vangers.save` state with `LoadState()`;
-4. load gameplay data and register `vangers.data`;
-5. create and register the world adapter (`vangers.sim` or `vangers.game`);
+4. load gameplay data and register `vangers.content.data`;
+5. create and register the world adapter (`vangers.world`);
 6. load script files;
 7. start ticking.
 
@@ -361,14 +361,14 @@ For live actor events:
 
 - `entity.index` is the stable live actor id;
 - `entity.generation` is always `1`;
-- the actor snapshot is obtained with `vangers.game.get(ev.entity.index)`.
+- the actor snapshot is obtained with `vangers.world.get(ev.entity.index)`.
 
 For headless events:
 
 - `entity.index` and `entity.generation` form a generation-checked
-  `EntityHandle`;
+  `ObjectHandle`;
 - the snapshot is obtained with
-  `vangers.sim.get(ev.entity.index, ev.entity.generation)`;
+  `vangers.world.get(ev.entity.index, ev.entity.generation)`;
 - a stale handle returns `nil`.
 
 ### 6.3 Event names
@@ -488,7 +488,7 @@ Command errors are host-specific:
 
 - live commands are validated twice: cheap checks at queue time and full state
   checks at apply time. A rejected apply does not stop the Lua session; it is
-  recorded in `vangers.game.command.results()` and logged a bounded number of
+  recorded in `vangers.world.command.results()` and logged a bounded number of
   times.
 - headless commands are accepted with a boolean at submission and validated at
   apply time. An apply error makes `HeadlessWorld::Tick` return `false`; the
@@ -566,7 +566,7 @@ class ScriptEngine {
     bool Emit(std::string_view event_name, std::uint64_t tick,
               std::string *error = nullptr);
     bool Emit(std::string_view event_name, std::uint64_t tick,
-              EntityHandle entity, std::string *error = nullptr);
+              ObjectHandle entity, std::string *error = nullptr);
     void ClearEventSubscriptions();
 
     bool UpdateTimers(std::uint64_t tick, std::string *error = nullptr);
@@ -620,7 +620,7 @@ It does not emit entity events; the world adapter does that.
 class GameplayHooks {
   public:
     virtual ~GameplayHooks() = default;
-    virtual bool OnEntityTick(EntityHandle entity, std::uint64_t tick,
+    virtual bool OnEntityTick(ObjectHandle entity, std::uint64_t tick,
                               std::string *error) = 0;
     virtual bool OnGameEvent(std::string_view event, std::uint64_t tick,
                              std::string *error) = 0;
@@ -634,7 +634,7 @@ alternative runtimes.
 ### 9.4 Handles
 
 ```cpp
-struct EntityHandle {
+struct ObjectHandle {
     static constexpr std::uint32_t INVALID_INDEX = 0xFFFFFFFFu;
     std::uint32_t index = INVALID_INDEX;
     std::uint32_t generation = 0;
@@ -654,7 +654,7 @@ struct EntityHandle {
 
 - `GameData` MUST outlive any Lua state into which it is registered; the data
   lookup functions retain a C++ pointer to it.
-- `HeadlessWorld` MUST outlive its registered `vangers.sim` table and any
+- `HeadlessWorld` MUST outlive its registered `vangers.world` table and any
   scripts that use it.
 - `LiveScriptSession` owns its engine, `GameData`, hooks and command queue.
 - The command sink registered with `LiveScriptSession::SetCommandSink` MUST
@@ -686,7 +686,7 @@ The scripting layer persists only what is explicitly registered:
 | Named timers | yes, schedule via `VTS1`; callbacks must re-register |
 | Anonymous subscriptions and timers | no |
 | RNG stream state | yes, via `VRS1` in live/headless bundles |
-| `vangers.data` | no, reloaded from `.prm` |
+| `vangers.content.data` | no, reloaded from `.prm` |
 | headless actors/shops | yes, via `HeadlessWorld::Save()` |
 | live `uvs` world | no live integration yet |
 
@@ -695,9 +695,9 @@ See [`host-api.md`](host-api.md#vangerssave) for the save schema and
 
 ## 12. Versioning
 
-- `vangers.api_version` is an integer and is the compatibility gate for
+- `vangers.api.version` is an integer and is the compatibility gate for
   scripts.
-- `vangers.version` is an informational string and MUST NOT be parsed for
+- `vangers.api.engine_version` is an informational string and MUST NOT be parsed for
   compatibility decisions.
 - The script state format is `VSS1` version 1. A future incompatible format
   MUST use a new version and either migrate or reject old data explicitly.
