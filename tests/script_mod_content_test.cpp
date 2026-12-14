@@ -40,6 +40,19 @@ int main() {
 	Check(host.LoadMods("mods_data", &error), "load data mod", error);
 	Check(host.Mods().size() == 1 && host.Mods()[0].name == "example", "data mod registered");
 
+	Check(
+		engine.LoadString(
+			"assert(vangers.content.text == vangers.text, 'text alias') "
+			"assert(vangers.content.toml == vangers.toml, 'toml alias') "
+			"assert(vangers.content.text == vangers.data.text, 'data text alias') "
+			"assert(vangers.content.toml == vangers.data.toml, 'data toml alias')",
+			"content module aliases",
+			&error
+		),
+		"content text and toml alias the module tables",
+		error
+	);
+
 	const ItemDefinition *item = data.FindItem("MOD_CORN");
 	Check(item != nullptr, "mod item exists");
 	Check(item != nullptr && item->type == 120, "mod item type");

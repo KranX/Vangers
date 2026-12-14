@@ -1,4 +1,4 @@
-﻿-- Lua content pack, text catalog and TOML parser tests.
+-- Lua content pack, text catalog and TOML parser tests.
 
 vangers.require("data/toml")
 vangers.require("data/content")
@@ -64,6 +64,17 @@ local function sample_pack(suffix)
 		},
 	}
 end
+
+test("content text and toml expose the loaded modules", function()
+	expect_true(content.text == vangers.text)
+	expect_true(content.toml == vangers.toml)
+	expect_true(content.text == vangers.data.text)
+	expect_true(content.toml == vangers.data.toml)
+	local parsed = content.toml.parse("[section]\nvalue = 3\n")
+	expect_equal(parsed.section.value, 3)
+	local catalog = content.text.from_toml('[strings]\nturret.label = "Turret"\n')
+	expect_equal(content.text.get(catalog, "turret.label"), "Turret")
+end)
 
 test("content pack validates and registers every domain", function()
 	content.clear()

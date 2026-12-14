@@ -91,6 +91,13 @@ mods can add items through `vangers.data.define_item`. `data/text` feeds the
 live `.text` bridge, so legacy dialog files can be overridden from a catalog;
 mech/world/quest/screen pack application remains future work.
 
+`vangers.content.data/types/packs/text/toml` is the migration namespace:
+`data`/`types` are the same tables as `vangers.data`/`vangers.types`,
+`packs` lists loaded content packs, and `text`/`toml` are the same tables
+as `vangers.text`/`vangers.toml` (also `vangers.data.text/toml`). The
+tables exist from `GameData::RegisterLua`; `vangers.require("data/text")`
+and `vangers.require("data/toml")` install their methods.
+
 `vangers.require("data/content")` installs `vangers.content`, the migration
 replacement for hand-editing `.prm`/`.inc` content. Packs are Lua tables or
 TOML (`content.from_toml`) with `items`, `mechs`, `worlds`, `towns`, `quests`

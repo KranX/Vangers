@@ -601,8 +601,12 @@ int main() {
 			"assert(vangers.content.data == vangers.data); "
 			"assert(vangers.content.types == vangers.types); "
 			"assert(type(vangers.content.packs) == 'table'); "
-			"assert(type(vangers.content.text) == 'function'); "
-			"assert(type(vangers.content.toml) == 'function')",
+			"assert(type(vangers.content.text) == 'table'); "
+			"assert(vangers.content.text == vangers.text); "
+			"assert(vangers.content.text == vangers.data.text); "
+			"assert(type(vangers.content.toml) == 'table'); "
+			"assert(vangers.content.toml == vangers.toml); "
+			"assert(vangers.content.toml == vangers.data.toml)",
 			"content aliases"
 		),
 		"vangers.content aliases vangers.data"

@@ -504,7 +504,7 @@
     live/headless, включая поля акторов, `find`, `neighbors`, тик,
     время, форму `state_hash` и `reload`.
 
-- [~] **P1-02. `vangers.content`.**
+- [x] **P1-02. `vangers.content`.**
   - `data`, `types`, `packs`, `text`, `toml`; `vangers.data.*` —
     алиасы.
   - **Файлы:** `src/script/game_data.cpp`,
@@ -512,9 +512,16 @@
   - **Сделано:** `vangers.content.data/types/packs/text/toml`;
     `content.data` и `types` — те же таблицы, `packs` — список
     загруженных content-паков; `vangers.data` остаётся.
-  - **Осталось:** реальные `content.text`/`content.toml` (сейчас
-    безопасные заглушки).
-  - **Готово:** content-only мод; gating по `content`.
+  - **Сделано (text/toml):** `vangers.content.text` указывает на ту же
+    таблицу, что `vangers.text` и `vangers.data.text`;
+    `vangers.content.toml` — на ту же таблицу, что `vangers.toml` и
+    `vangers.data.toml`. `data/text` и `data/toml` заполняют эти
+    таблицы (`get/format/...`, `parse`), поэтому placeholder-функции
+    удалены. `content.from_toml`/`text.from_toml` сохраняют явную
+    ошибку, если `data/toml` ещё не загружен.
+  - **Готово:** `script_mod_content` (алиасы), `script_lua_rules`
+    (`content.text.get`, `content.toml.parse`), live-сессия
+    (`content.text == vangers.text`); gating по `content`.
 
 - [~] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
   - `net.create/update/delete` → `net.objects.*`; очередь actions.

@@ -251,7 +251,7 @@ end
 -- `[[quests]]`, `[[screens]]`) into the same table accepted by validate/register.
 function content.from_toml(source)
 	assert(type(source) == "string", "content TOML must be a string")
-	if vangers.toml == nil then
+	if type(vangers.toml) ~= "table" or type(vangers.toml.parse) ~= "function" then
 		fail("vangers.toml is not loaded; require data/toml first")
 	end
 	return vangers.toml.parse(source)

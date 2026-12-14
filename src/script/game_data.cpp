@@ -708,19 +708,6 @@ int LuaTypesSealed(lua_State *L) {
 	return 1;
 }
 
-int LuaContentText(lua_State *L) {
-	(void)L;
-	lua_pushnil(L);
-	return 1;
-}
-
-int LuaContentToml(lua_State *L) {
-	(void)L;
-	lua_pushnil(L);
-	lua_pushliteral(L, "not_available");
-	return 2;
-}
-
 int LuaTypesCategories(lua_State *L) {
 	lua_newtable(L);
 	static const TypeCategory categories[] = {
@@ -5365,9 +5352,26 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	// content and localization into these namespaces.
 	lua_newtable(L);
 	lua_setfield(L, data_index, "content");
-	lua_newtable(L);
+
+	// `vangers.text` and `vangers.toml` are the real module tables. Creating
+	// them before the Lua modules load lets `vangers.content.text/toml` alias
+	// the same tables instead of exposing placeholder functions.
+	lua_getfield(L, vangers_index, "text");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		lua_newtable(L);
+		lua_pushvalue(L, -1);
+		lua_setfield(L, vangers_index, "text");
+	}
 	lua_setfield(L, data_index, "text");
-	lua_newtable(L);
+
+	lua_getfield(L, vangers_index, "toml");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		lua_newtable(L);
+		lua_pushvalue(L, -1);
+		lua_setfield(L, vangers_index, "toml");
+	}
 	lua_setfield(L, data_index, "toml");
 
 	WrapReadOnly(L, data_index);
@@ -5432,9 +5436,9 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	}
 	WrapReadOnly(L, lua_gettop(L));
 	lua_setfield(L, -2, "packs");
-	lua_pushcfunction(L, LuaContentText);
+	lua_getfield(L, vangers_index, "text");
 	lua_setfield(L, -2, "text");
-	lua_pushcfunction(L, LuaContentToml);
+	lua_getfield(L, vangers_index, "toml");
 	lua_setfield(L, -2, "toml");
 	lua_setfield(L, vangers_index, "content");
 

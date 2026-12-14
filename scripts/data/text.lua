@@ -48,7 +48,7 @@ end
 -- key. This is the file-friendly localization format used by dialog/UI packs.
 function text.from_toml(source, default_language)
 	assert(type(source) == "string", "text TOML must be a string")
-	if vangers.toml == nil then
+	if type(vangers.toml) ~= "table" or type(vangers.toml.parse) ~= "function" then
 		fail("vangers.toml is not loaded; require data/toml first")
 	end
 	local parsed = vangers.toml.parse(source)

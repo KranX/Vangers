@@ -236,10 +236,12 @@ vangers.mods.turret.deploy(player)
 | `vangers.net.actions` | `chat/respawn/team/request/pending/clear` (локальная очередь до network sink) |
 | `vangers.multiplayer_mode` | `show_message/setting/context/finish/object_type`; `vangers.mode` — тот же таблица |
 | `vangers.input` | `pending/clear/request/actions`; `vangers.player` — тот же таблица |
-| `vangers.content` | `data/types/packs/text/toml`; `vangers.data` остаётся |
+| `vangers.content` | `data/types/packs/text/toml`; `data/types` — те же таблицы, что `vangers.data/types`; `text/toml` — те же таблицы, что `vangers.text/toml` и `vangers.data.text/toml` |
 
-`content.text` и `content.toml` пока безопасные заглушки; `net.actions`
-пока не отправляются в сеть.
+`content.text` и `content.toml` — реальные таблицы модулей
+`vangers.text`/`vangers.toml`; их методы появляются после
+`vangers.require("data/text")` и `vangers.require("data/toml")`.
+`net.actions` пока не отправляются в сеть.
 
 Live и headless используют общий `world_api` и одинаковую id-based форму
 `get/list/find/neighbors`. Headless дополнительно принимает legacy
