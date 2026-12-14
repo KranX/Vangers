@@ -222,7 +222,7 @@ int main() {
 		"action payloads"
 	);
 	Check(
-		NumberIs(session.Engine(), "#vangers.net.actions.pending()", 0, "pending cleared"), 
+		NumberIs(session.Engine(), "#vangers.net.actions.pending()", 0, "pending cleared"),
 		"actions leave the pending queue after tick"
 	);
 	Check(
