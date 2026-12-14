@@ -15,6 +15,8 @@
 
 namespace vangers::script {
 
+class LiveModeSink;
+class LiveNetworkSink;
 class ScriptEngine;
 class ScriptHost;
 class TypeRegistry;
@@ -109,6 +111,29 @@ class LiveBehaviorHost {
 	void SetLogCallback(LogCallback callback);
 	const std::vector<std::string> &Warnings() const noexcept;
 
+	// Live replicated-entity channel for schema 2 `ctx.net.objects`. Null keeps
+	// the local headless object store and resolves creations immediately.
+	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
+	LiveNetworkSink *NetworkSink() const noexcept;
+	// Submits queued create/update/delete intents and delivers terminal
+	// ObjectCreation callbacks. Called once per tick before script callbacks.
+	bool FlushNetwork(std::string *error = nullptr);
+	// Local presentation intents from schema 2 `ctx.multiplayer_mode`.
+	using CompassIntent = std::function<void(int x, int y, int world)>;
+	using SpawnIntent = std::function<void(int x, int y)>;
+	void SetModeIntentCallbacks(CompassIntent compass, SpawnIntent spawn);
+	// Live world/tick values exposed by `ctx.multiplayer_mode.context()`.
+	void SetModeContext(
+		bool active,
+		bool host,
+		int world,
+		int station,
+		std::uint64_t tick,
+		std::int64_t now_ms,
+		int map_size_x,
+		int map_size_y
+	) noexcept;
+
   private:
 	std::unique_ptr<Impl> impl_;
 };
@@ -190,6 +215,24 @@ class BehaviorHost {
 
 	void SetLogCallback(LiveBehaviorHost::LogCallback callback);
 	const std::vector<std::string> &Warnings() const noexcept;
+
+	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
+	LiveNetworkSink *NetworkSink() const noexcept;
+	bool FlushNetwork(std::string *error = nullptr);
+	void SetModeIntentCallbacks(
+		LiveBehaviorHost::CompassIntent compass,
+		LiveBehaviorHost::SpawnIntent spawn
+	);
+	void SetModeContext(
+		bool active,
+		bool host,
+		int world,
+		int station,
+		std::uint64_t tick,
+		std::int64_t now_ms,
+		int map_size_x,
+		int map_size_y
+	) noexcept;
 
   private:
 	bool Call(

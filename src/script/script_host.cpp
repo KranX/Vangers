@@ -491,14 +491,27 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	std::unordered_set<std::string> names;
 	std::unordered_map<std::string, ModManifest> schema2_manifests;
 	packages_.clear();
+	manifest_parse_count_ = 0;
 	for (const auto &directory : directories) {
 		const std::filesystem::path manifest = directory / "mod.toml";
 		if (!std::filesystem::is_regular_file(manifest, ec)) {
+			if (strict_manifests_) {
+				const bool has_main = std::filesystem::is_regular_file(directory / "main.lua", ec);
+				const bool has_content = std::filesystem::is_directory(directory / "content", ec);
+				if (has_main || has_content) {
+					if (error != nullptr) {
+						*error = "mod directory " + directory.generic_string() +
+								 ": manifest_missing: mod.toml is required";
+					}
+					return false;
+				}
+			}
 			continue;
 		}
 
 		toml::value document;
 		try {
+			++manifest_parse_count_;
 			document = toml::parse(manifest.string());
 		} catch (const std::exception &exception) {
 			if (error != nullptr) {

@@ -124,6 +124,12 @@ class ScriptHost {
 	const std::vector<ModPackage> &Packages() const noexcept {
 		return packages_;
 	}
+	// Number of `mod.toml` documents parsed by the last LoadMods call. The
+	// loader parses each manifest exactly once; tests use this to guard against
+	// accidental re-parsing.
+	std::size_t ManifestParseCount() const noexcept {
+		return manifest_parse_count_;
+	}
 
 	// Compiles the schemas of all loaded packages into open runtime registries.
 	// Callers use fresh registries and discard them when this returns false.
@@ -139,6 +145,14 @@ class ScriptHost {
 	// transition policy; cryptographic signatures are a separate feature.
 	void SetRequireTrustedMods(bool require_trusted) noexcept {
 		require_trusted_mods_ = require_trusted;
+	}
+	// Strict manifest mode rejects a mod directory that contains main.lua or
+	// content/ but no mod.toml, instead of silently skipping it.
+	void SetStrictManifests(bool strict) noexcept {
+		strict_manifests_ = strict;
+	}
+	bool StrictManifests() const noexcept {
+		return strict_manifests_;
 	}
 	bool RequireTrustedMods() const noexcept {
 		return require_trusted_mods_;
@@ -184,7 +198,9 @@ class ScriptHost {
 	std::unordered_map<std::string, bool> disabled_modules_;
 	std::vector<ScriptModInfo> mods_;
 	std::vector<ModPackage> packages_;
+	std::size_t manifest_parse_count_ = 0;
 	bool require_trusted_mods_ = false;
+	bool strict_manifests_ = false;
 	bool ext_types_enabled_ = true;
 	bool require_installed_ = false;
 };

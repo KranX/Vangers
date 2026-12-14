@@ -2524,6 +2524,29 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		auto create_runtime = [&](TypeCategory category,
 								  std::unique_ptr<ScriptedObjectRuntime> *target) {
 			*target = std::make_unique<ScriptedObjectRuntime>(engine_, *host_, data_, category);
+			(*target)->SetNetworkSink(network_sink_);
+			(*target)->SetModeIntentCallbacks(
+				[this](int x, int y, int world) {
+					if (mode_sink_ != nullptr) {
+						mode_sink_->SetCompass(x, y, world);
+					}
+				},
+				[this](int x, int y) {
+					if (mode_sink_ != nullptr) {
+						mode_sink_->SetSpawn(x, y);
+					}
+				}
+			);
+			(*target)->SetModeContext(
+				game_mode_context_.active,
+				game_mode_context_.host,
+				game_mode_context_.world,
+				game_mode_context_.station,
+				game_mode_context_.tick,
+				game_mode_context_.now_ms,
+				game_mode_context_.map_size_x,
+				game_mode_context_.map_size_y
+			);
 			std::string runtime_error;
 			if (!(*target)->Initialize(&runtime_error)) {
 				// A missing or broken behavior module must not stop the game.
@@ -2735,7 +2758,18 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 
 	tick_ = tick;
+	game_mode_context_.tick = tick;
+	if (game_mode_context_.now_ms == 0) {
+		game_mode_context_.now_ms = now_ms_;
+	}
+	SetGameModeContext(game_mode_context_);
 	completed_tabutasks_.clear();
+	if (scripted_runtime_ != nullptr) {
+		std::string scripted_error;
+		if (!scripted_runtime_->FlushNetwork(&scripted_error) && !scripted_error.empty()) {
+			last_scripted_error_ = std::move(scripted_error);
+		}
+	}
 	if (!hooks_->OnTickStart(tick, error)) {
 		return false;
 	}
@@ -2853,6 +2887,48 @@ bool LiveScriptSession::Reload(std::string *error) {
 void LiveScriptSession::SetShop(LiveShop shop) {
 	shop.revision = ShopRevision(shop);
 	shop_ = std::move(shop);
+}
+
+void LiveScriptSession::SetNetworkSink(LiveNetworkSink *sink) noexcept {
+	network_sink_ = sink;
+	auto propagate = [sink](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+		if (runtime != nullptr) {
+			runtime->SetNetworkSink(sink);
+		}
+	};
+	propagate(scripted_runtime_);
+	propagate(scripted_effects_);
+	propagate(scripted_sensors_);
+	propagate(scripted_engines_);
+	propagate(scripted_bullets_);
+	propagate(scripted_devices_);
+}
+
+void LiveScriptSession::SetModeSink(LiveModeSink *sink) noexcept {
+	mode_sink_ = sink;
+	auto propagate = [this](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+		if (runtime == nullptr) {
+			return;
+		}
+		runtime->SetModeIntentCallbacks(
+			[this](int x, int y, int world) {
+				if (mode_sink_ != nullptr) {
+					mode_sink_->SetCompass(x, y, world);
+				}
+			},
+			[this](int x, int y) {
+				if (mode_sink_ != nullptr) {
+					mode_sink_->SetSpawn(x, y);
+				}
+			}
+		);
+	};
+	propagate(scripted_runtime_);
+	propagate(scripted_effects_);
+	propagate(scripted_sensors_);
+	propagate(scripted_engines_);
+	propagate(scripted_bullets_);
+	propagate(scripted_devices_);
 }
 
 bool LiveScriptSession::RegisterTabutaskHook(
@@ -4795,6 +4871,27 @@ void LiveScriptSession::ClearGameModeHandlers() {
 
 void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
 	game_mode_context_ = std::move(context);
+	auto propagate = [this](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+		if (runtime == nullptr) {
+			return;
+		}
+		runtime->SetModeContext(
+			game_mode_context_.active,
+			game_mode_context_.host,
+			game_mode_context_.world,
+			game_mode_context_.station,
+			game_mode_context_.tick,
+			game_mode_context_.now_ms,
+			game_mode_context_.map_size_x,
+			game_mode_context_.map_size_y
+		);
+	};
+	propagate(scripted_runtime_);
+	propagate(scripted_effects_);
+	propagate(scripted_sensors_);
+	propagate(scripted_engines_);
+	propagate(scripted_bullets_);
+	propagate(scripted_devices_);
 }
 
 bool LiveScriptSession::RegisterLua(std::string *error) {

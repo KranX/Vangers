@@ -1,5 +1,6 @@
 #include "behavior_host.h"
 
+#include "live_network.h"
 #include "script_engine.h"
 #include "script_host.h"
 #include "type_registry.h"
@@ -94,6 +95,8 @@ struct LiveBehaviorHost::Impl {
 		int height = 0;
 		double scale = 1.0;
 		std::string label;
+		std::string visible_to = "same_world";
+		int default_team = -1;
 		int ctx = LUA_NOREF;
 		int on_create = LUA_NOREF;
 		int on_tick = LUA_NOREF;
@@ -145,13 +148,43 @@ struct LiveBehaviorHost::Impl {
 	struct NetObject {
 		std::uint32_t id = 0;
 		std::string type;
+		std::uint16_t type_version = 1;
 		std::string name;
 		std::int64_t x = 0;
 		std::int64_t y = 0;
 		int radius = 0;
+		std::uint16_t world = 0;
+		std::uint32_t station_id = 0;
+		int team = -1;
 		std::string visible_to = "same_world";
 		std::uint32_t revision = 1;
 		int properties = LUA_NOREF;
+		std::string view_model;
+		int view_height = 0;
+		double view_scale = 1.0;
+		std::string view_label;
+		bool dirty = false;
+		bool deleting = false;
+		std::unordered_map<std::string, std::vector<int>> subscriptions;
+	};
+
+	enum class CreationState {
+		Pending,
+		Created,
+		Rejected,
+		Cancelled,
+	};
+
+	struct Creation {
+		std::uint32_t id = 0;
+		CreationState state = CreationState::Pending;
+		NetObject object;
+		int on_created = LUA_NOREF;
+		int on_rejected = LUA_NOREF;
+		bool created_delivered = false;
+		bool rejected_delivered = false;
+		std::string error_code;
+		std::string error_message;
 	};
 
 	struct Registration {
@@ -175,9 +208,24 @@ struct LiveBehaviorHost::Impl {
 	std::vector<Mod> mods;
 	std::unordered_map<std::uint32_t, int> properties;
 	std::map<std::uint32_t, NetObject> net_objects;
+	std::map<std::uint32_t, Creation> creations;
+	std::vector<std::uint32_t> pending_create_ids;
+	std::vector<std::uint32_t> pending_deletes;
+	std::unordered_map<std::string, std::vector<int>> global_net_events;
 	std::vector<int> retired_properties;
-	std::unordered_set<std::uint32_t> creation_created;
 	std::uint32_t next_net_id = 1;
+	std::uint32_t next_creation_id = 1;
+	LiveNetworkSink *network_sink = nullptr;
+	LiveBehaviorHost::CompassIntent compass_intent;
+	LiveBehaviorHost::SpawnIntent spawn_intent;
+	bool context_active = false;
+	bool context_host = false;
+	int context_world = 0;
+	int context_station = 0;
+	std::uint64_t context_tick = 0;
+	std::int64_t context_now_ms = 0;
+	int context_map_x = 0;
+	int context_map_y = 0;
 	LiveBehaviorHost::LogCallback log_callback;
 	std::vector<std::string> warnings;
 
@@ -270,9 +318,11 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, mode.name.data(), mode.name.size());
 		lua_pushcclosure(L, LuaCtxModeIsHost, 2);
 		lua_setfield(L, -2, "is_host");
-		lua_pushcfunction(L, LuaCtxModeSetCompass);
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaCtxModeSetCompass, 1);
 		lua_setfield(L, -2, "set_compass");
-		lua_pushcfunction(L, LuaCtxModeSetSpawn);
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, LuaCtxModeSetSpawn, 1);
 		lua_setfield(L, -2, "set_spawn");
 		lua_setfield(L, ctx, "multiplayer_mode");
 
@@ -483,20 +533,183 @@ struct LiveBehaviorHost::Impl {
 		properties.erase(found);
 	}
 
+	void ReleaseRef(int ref) {
+		lua_State *L = engine.LuaState();
+		if (L != nullptr && ref != LUA_NOREF) {
+			luaL_unref(L, LUA_REGISTRYINDEX, ref);
+		}
+	}
+
+	void ReleaseSubscriptions(std::unordered_map<std::string, std::vector<int>> &subscriptions) {
+		for (auto &entry : subscriptions) {
+			for (const int ref : entry.second) {
+				ReleaseRef(ref);
+			}
+		}
+		subscriptions.clear();
+	}
+
+	Creation *FindCreation(std::uint32_t id) {
+		const auto found = creations.find(id);
+		return found == creations.end() ? nullptr : &found->second;
+	}
+
+	Creation *FindCreationForObject(std::uint32_t object_id) {
+		for (auto &entry : creations) {
+			if (entry.second.state == CreationState::Created &&
+				entry.second.object.id == object_id) {
+				return &entry.second;
+			}
+		}
+		return nullptr;
+	}
+
+	bool EraseNetObject(std::uint32_t id) {
+		const auto found = net_objects.find(id);
+		if (found == net_objects.end()) {
+			return false;
+		}
+		ReleaseSubscriptions(found->second.subscriptions);
+		if (found->second.properties != LUA_NOREF) {
+			retired_properties.push_back(found->second.properties);
+		}
+		net_objects.erase(found);
+		return true;
+	}
+
+	bool CallEventRef(
+		int ref,
+		const std::function<void(lua_State *)> &push_args,
+		int argument_count,
+		std::string *error
+	) {
+		lua_State *L = engine.LuaState();
+		if (L == nullptr || ref == LUA_NOREF) {
+			return true;
+		}
+		const int base = lua_gettop(L);
+		lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+		push_args(L);
+		std::string call_error;
+		if (!engine.CallWithBudget(argument_count, 0, &call_error)) {
+			lua_settop(L, base);
+			if (error != nullptr) {
+				*error = call_error.empty() ? "net event callback failed" : call_error;
+			}
+			return false;
+		}
+		lua_settop(L, base);
+		return true;
+	}
+
+	bool EmitGlobalNet(
+		const char *event,
+		const std::function<void(lua_State *)> &push_args,
+		int argument_count
+	) {
+		const auto found = global_net_events.find(event);
+		if (found == global_net_events.end()) {
+			return true;
+		}
+		std::string first_error;
+		for (const int ref : found->second) {
+			std::string error;
+			if (!CallEventRef(ref, push_args, argument_count, &error) && first_error.empty()) {
+				first_error = std::move(error);
+			}
+		}
+		if (!first_error.empty()) {
+			warnings.push_back(first_error);
+		}
+		return first_error.empty();
+	}
+
+	bool EmitObjectNet(
+		NetObject &object,
+		const char *event,
+		const std::function<void(lua_State *)> &push_args,
+		int argument_count
+	) {
+		const auto found = object.subscriptions.find(event);
+		if (found == object.subscriptions.end()) {
+			return true;
+		}
+		std::string first_error;
+		for (const int ref : found->second) {
+			std::string error;
+			if (!CallEventRef(ref, push_args, argument_count, &error) && first_error.empty()) {
+				first_error = std::move(error);
+			}
+		}
+		if (!first_error.empty()) {
+			warnings.push_back(first_error);
+		}
+		return first_error.empty();
+	}
+
+	std::uint32_t AllocateCreationId() {
+		const std::uint32_t id = next_creation_id++;
+		if (next_creation_id == 0) {
+			next_creation_id = 1;
+		}
+		return id;
+	}
+
+	std::uint32_t AllocateNetId() {
+		const std::uint32_t id = next_net_id++;
+		if (next_net_id == 0) {
+			next_net_id = 1;
+		}
+		return id;
+	}
+
 	NetObject *FindNetObject(std::uint32_t id) {
 		const auto found = net_objects.find(id);
 		return found == net_objects.end() ? nullptr : &found->second;
 	}
 
-	bool DeleteNetObject(std::uint32_t id) {
-		const auto found = net_objects.find(id);
-		if (found == net_objects.end()) {
+	bool QueueDeleteNetObject(std::uint32_t id, std::string *error) {
+		NetObject *object = FindNetObject(id);
+		if (object == nullptr) {
+			if (error != nullptr) {
+				*error = "object_not_found";
+			}
 			return false;
 		}
-		if (found->second.properties != LUA_NOREF) {
-			retired_properties.push_back(found->second.properties);
+		if (object->deleting) {
+			return true;
 		}
-		net_objects.erase(found);
+		if (network_sink == nullptr) {
+			const auto push_object = [this, id](lua_State *L) {
+				NetObject *current = FindNetObject(id);
+				if (current != nullptr) {
+					PushNetObject(L, this, *current);
+				} else {
+					lua_pushnil(L);
+				}
+			};
+			EmitObjectNet(
+				*object,
+				"removed",
+				[](lua_State *L) { lua_pushliteral(L, "deleted"); },
+				1
+			);
+			EmitGlobalNet(
+				"removed",
+				[&](lua_State *L) {
+					push_object(L);
+					lua_pushliteral(L, "deleted");
+				},
+				2
+			);
+			EraseNetObject(id);
+			return true;
+		}
+		object->deleting = true;
+		if (std::find(pending_deletes.begin(), pending_deletes.end(), id) ==
+			pending_deletes.end()) {
+			pending_deletes.push_back(id);
+		}
 		return true;
 	}
 
@@ -526,7 +739,7 @@ struct LiveBehaviorHost::Impl {
 			return true;
 		}
 		lua_rawgeti(L, LUA_REGISTRYINDEX, type.ctx);
-		PushObjectTable(L, &type, context, PropertyRef(type, context.id));
+		PushObjectTable(L, this, &type, context, PropertyRef(type, context.id));
 		if (push_extra) {
 			push_extra(L);
 		}
@@ -673,6 +886,27 @@ struct LiveBehaviorHost::Impl {
 				if (entry.second.properties != LUA_NOREF) {
 					luaL_unref(L, LUA_REGISTRYINDEX, entry.second.properties);
 				}
+				for (const auto &subscription : entry.second.subscriptions) {
+					for (const int ref : subscription.second) {
+						luaL_unref(L, LUA_REGISTRYINDEX, ref);
+					}
+				}
+			}
+			for (const auto &entry : creations) {
+				if (entry.second.object.properties != LUA_NOREF) {
+					luaL_unref(L, LUA_REGISTRYINDEX, entry.second.object.properties);
+				}
+				if (entry.second.on_created != LUA_NOREF) {
+					luaL_unref(L, LUA_REGISTRYINDEX, entry.second.on_created);
+				}
+				if (entry.second.on_rejected != LUA_NOREF) {
+					luaL_unref(L, LUA_REGISTRYINDEX, entry.second.on_rejected);
+				}
+			}
+			for (const auto &subscription : global_net_events) {
+				for (const int ref : subscription.second) {
+					luaL_unref(L, LUA_REGISTRYINDEX, ref);
+				}
 			}
 			for (const int ref : retired_properties) {
 				luaL_unref(L, LUA_REGISTRYINDEX, ref);
@@ -693,8 +927,11 @@ struct LiveBehaviorHost::Impl {
 		aliases.clear();
 		properties.clear();
 		net_objects.clear();
+		creations.clear();
+		pending_create_ids.clear();
+		pending_deletes.clear();
+		global_net_events.clear();
 		retired_properties.clear();
-		creation_created.clear();
 		modes.clear();
 		mods.clear();
 		return true;
@@ -938,6 +1175,9 @@ struct LiveBehaviorHost::Impl {
 		type.version = schema_type->version;
 		type.ctx = registration->ctx;
 		type.properties = schema_type->properties;
+		type.visible_to = ObjectVisibilityName(schema_type->visible_to);
+		type.default_team =
+			schema_type->team.has_value() ? static_cast<int>(*schema_type->team) : -1;
 		auto inserted = registration->impl->types.emplace(canonical, std::move(type));
 		registration->impl->aliases[name] = canonical;
 
@@ -1433,20 +1673,20 @@ struct LiveBehaviorHost::Impl {
 		lua_setfield(L, -2, "multiplayer_mode_name");
 		lua_pushinteger(L, mode->schema != nullptr ? mode->schema->version : 1);
 		lua_setfield(L, -2, "multiplayer_mode_version");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, impl->context_world);
 		lua_setfield(L, -2, "world_id");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, impl->context_station);
 		lua_setfield(L, -2, "station_id");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, impl->context_host ? impl->context_station : 0);
 		lua_setfield(L, -2, "host_station_id");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, static_cast<lua_Integer>(impl->context_tick));
 		lua_setfield(L, -2, "tick");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, static_cast<lua_Integer>(impl->context_now_ms));
 		lua_setfield(L, -2, "time_ms");
 		lua_newtable(L);
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, impl->context_map_x);
 		lua_setfield(L, -2, "x");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, impl->context_map_y);
 		lua_setfield(L, -2, "y");
 		lua_setfield(L, -2, "map_size");
 		lua_newtable(L);
@@ -1473,24 +1713,50 @@ struct LiveBehaviorHost::Impl {
 			return 1;
 		}
 		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
-		lua_pushboolean(L, mode != nullptr && mode->active && mode->is_host ? 1 : 0);
+		lua_pushboolean(
+			L,
+			mode != nullptr && mode->active && (mode->is_host || impl->context_host) ? 1 : 0
+		);
 		return 1;
 	}
 
 	static int LuaCtxModeSetCompass(lua_State *L) {
-		lua_pushnil(L);
-		lua_pushliteral(L, "not_available");
-		return 2;
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const lua_Integer x = luaL_checkinteger(L, 1);
+		const lua_Integer y = luaL_checkinteger(L, 2);
+		const lua_Integer world =
+			lua_gettop(L) >= 3 ? luaL_checkinteger(L, 3) : impl != nullptr ? impl->context_world : 0;
+		if (impl == nullptr || !impl->compass_intent) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "not_available");
+			return 2;
+		}
+		impl->compass_intent(
+			static_cast<int>(x),
+			static_cast<int>(y),
+			static_cast<int>(world)
+		);
+		lua_pushboolean(L, 1);
+		return 1;
 	}
 
 	static int LuaCtxModeSetSpawn(lua_State *L) {
-		lua_pushnil(L);
-		lua_pushliteral(L, "not_available");
-		return 2;
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const lua_Integer x = luaL_checkinteger(L, 1);
+		const lua_Integer y = luaL_checkinteger(L, 2);
+		if (impl == nullptr || !impl->spawn_intent) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "not_available");
+			return 2;
+		}
+		impl->spawn_intent(static_cast<int>(x), static_cast<int>(y));
+		lua_pushboolean(L, 1);
+		return 1;
 	}
 
 	static void PushObjectMethod(
 		lua_State *L,
+		Impl *impl,
 		ObjectType *type,
 		std::uint32_t id,
 		int property_ref,
@@ -1501,12 +1767,14 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, type->canonical_name.data(), type->canonical_name.size());
 		lua_pushinteger(L, static_cast<lua_Integer>(id));
 		lua_pushinteger(L, property_ref);
-		lua_pushcclosure(L, function, 4);
+		lua_pushlightuserdata(L, impl);
+		lua_pushcclosure(L, function, 5);
 		lua_setfield(L, -2, name);
 	}
 
 	static void PushObjectTable(
 		lua_State *L,
+		Impl *impl,
 		ObjectType *type,
 		const BehaviorContext &context,
 		int property_ref
@@ -1524,9 +1792,10 @@ struct LiveBehaviorHost::Impl {
 		lua_setfield(L, -2, "z");
 		lua_pushinteger(L, static_cast<lua_Integer>(context.tick));
 		lua_setfield(L, -2, "tick");
-		PushObjectMethod(L, type, context.id, property_ref, LuaObjectId, "id");
+		PushObjectMethod(L, impl, type, context.id, property_ref, LuaObjectId, "id");
 		PushObjectMethod(
 			L,
+			impl,
 			type,
 			context.id,
 			property_ref,
@@ -1535,16 +1804,18 @@ struct LiveBehaviorHost::Impl {
 		);
 		PushObjectMethod(
 			L,
+			impl,
 			type,
 			context.id,
 			property_ref,
 			LuaObjectTypeVersion,
 			"type_version"
 		);
-		PushObjectMethod(L, type, context.id, property_ref, LuaObjectGet, "get");
-		PushObjectMethod(L, type, context.id, property_ref, LuaObjectSet, "set");
+		PushObjectMethod(L, impl, type, context.id, property_ref, LuaObjectGet, "get");
+		PushObjectMethod(L, impl, type, context.id, property_ref, LuaObjectSet, "set");
 		PushObjectMethod(
 			L,
+			impl,
 			type,
 			context.id,
 			property_ref,
@@ -1571,18 +1842,47 @@ struct LiveBehaviorHost::Impl {
 	}
 
 	static int LuaObjectIsValid(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(5)));
+		const auto id = static_cast<std::uint32_t>(lua_tointeger(L, lua_upvalueindex(3)));
+		if (impl != nullptr && id != 0) {
+			lua_pushboolean(L, impl->FindNetObject(id) != nullptr ? 1 : 0);
+			return 1;
+		}
 		lua_pushboolean(L, 1);
 		return 1;
 	}
 
 	static int LuaNetStatus(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		LiveNetworkSink *sink = impl != nullptr ? impl->network_sink : nullptr;
+		const int station = sink != nullptr ? sink->LocalStation() : -1;
+		const int world = sink != nullptr ? sink->LocalWorld() : 0;
+		bool is_host = impl != nullptr && impl->context_host;
+		if (impl != nullptr) {
+			for (const auto &entry : impl->modes) {
+				if (entry.second.active && entry.second.is_host) {
+					is_host = true;
+					break;
+				}
+			}
+		}
 		lua_newtable(L);
-		lua_pushboolean(L, 0);
+		lua_pushboolean(L, sink != nullptr ? 1 : 0);
 		lua_setfield(L, -2, "connected");
-		lua_pushinteger(L, 0);
+		lua_pushboolean(L, is_host ? 1 : 0);
+		lua_setfield(L, -2, "is_host");
+		lua_pushinteger(L, station);
 		lua_setfield(L, -2, "station_id");
-		lua_pushinteger(L, 0);
+		lua_pushinteger(L, world);
 		lua_setfield(L, -2, "world_id");
+		lua_pushinteger(L, is_host ? station : 0);
+		lua_setfield(L, -2, "host_station_id");
+		lua_newtable(L);
+		lua_pushinteger(L, sink != nullptr ? sink->MapSizeX() : 0);
+		lua_setfield(L, -2, "x");
+		lua_pushinteger(L, sink != nullptr ? sink->MapSizeY() : 0);
+		lua_setfield(L, -2, "y");
+		lua_setfield(L, -2, "map_size");
 		return 1;
 	}
 
@@ -1707,13 +2007,28 @@ struct LiveBehaviorHost::Impl {
 		return true;
 	}
 
+	static const char *CreationStateName(CreationState state) {
+		switch (state) {
+		case CreationState::Pending:
+			return "pending";
+		case CreationState::Created:
+			return "created";
+		case CreationState::Rejected:
+			return "rejected";
+		case CreationState::Cancelled:
+			return "cancelled";
+		}
+		return "cancelled";
+	}
+
 	static int LuaCreationId(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		if (impl != nullptr && impl->creation_created.find(id) != impl->creation_created.end()) {
-			lua_pushinteger(L, id);
+		Creation *creation = impl != nullptr ? impl->FindCreation(id) : nullptr;
+		if (creation != nullptr && creation->state == CreationState::Created) {
+			lua_pushinteger(L, creation->object.id);
 		} else {
 			lua_pushnil(L);
 		}
@@ -1725,11 +2040,11 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		if (impl != nullptr && impl->creation_created.find(id) != impl->creation_created.end()) {
-			lua_pushliteral(L, "created");
-		} else {
-			lua_pushliteral(L, "cancelled");
-		}
+		Creation *creation = impl != nullptr ? impl->FindCreation(id) : nullptr;
+		lua_pushstring(
+			L,
+			creation != nullptr ? CreationStateName(creation->state) : "cancelled"
+		);
 		return 1;
 	}
 
@@ -1738,11 +2053,15 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		(void)impl;
-		(void)id;
-		// Local create is terminal immediately; there is no pending state to
-		// cancel in the headless sink.
-		lua_pushboolean(L, 0);
+		Creation *creation = impl != nullptr ? impl->FindCreation(id) : nullptr;
+		if (creation == nullptr || creation->state != CreationState::Pending) {
+			lua_pushboolean(L, 0);
+			return 1;
+		}
+		creation->state = CreationState::Cancelled;
+		auto &pending = impl->pending_create_ids;
+		pending.erase(std::remove(pending.begin(), pending.end(), id), pending.end());
+		lua_pushboolean(L, 1);
 		return 1;
 	}
 
@@ -1757,27 +2076,51 @@ struct LiveBehaviorHost::Impl {
 		if (!lua_isfunction(L, 2)) {
 			return luaL_error(L, "on_created expects a function");
 		}
-		NetObject *object = impl->FindNetObject(id);
-		if (object == nullptr) {
+		Creation *creation = impl->FindCreation(id);
+		if (creation == nullptr) {
 			lua_settop(L, 1);
 			return 1;
 		}
 		lua_pushvalue(L, 2);
-		PushNetObject(L, impl, *object);
-		std::string error;
-		if (!impl->engine.CallWithBudget(1, 0, &error)) {
-			return luaL_error(L, "on_created callback failed: %s", error.c_str());
-		}
+		creation->on_created = luaL_ref(L, LUA_REGISTRYINDEX);
+		// A callback registered after the terminal event runs on the next
+		// FlushNetwork pass, not re-entrantly from the registration call.
 		lua_settop(L, 1);
 		return 1;
 	}
 
 	static int LuaCreationOnRejected(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		if (impl == nullptr) {
+			return luaL_error(L, "net.objects is unavailable");
+		}
 		if (!lua_isfunction(L, 2)) {
 			return luaL_error(L, "on_rejected expects a function");
 		}
+		Creation *creation = impl->FindCreation(id);
+		if (creation == nullptr) {
+			lua_settop(L, 1);
+			return 1;
+		}
+		lua_pushvalue(L, 2);
+		creation->on_rejected = luaL_ref(L, LUA_REGISTRYINDEX);
 		lua_settop(L, 1);
 		return 1;
+	}
+
+	static void PushCreationError(
+		lua_State *L,
+		const std::string &code,
+		const std::string &message
+	) {
+		lua_newtable(L);
+		lua_pushlstring(L, code.data(), code.size());
+		lua_setfield(L, -2, "code");
+		lua_pushlstring(L, message.data(), message.size());
+		lua_setfield(L, -2, "message");
 	}
 
 	static void PushNetCreation(lua_State *L, Impl *impl, std::uint32_t id) {
@@ -1798,44 +2141,56 @@ struct LiveBehaviorHost::Impl {
 		lua_pushinteger(L, id);
 		lua_pushcclosure(L, LuaCreationOnCreated, 2);
 		lua_setfield(L, -2, "on_created");
-		lua_pushcfunction(L, LuaCreationOnRejected);
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, id);
+		lua_pushcclosure(L, LuaCreationOnRejected, 2);
 		lua_setfield(L, -2, "on_rejected");
 	}
 
-	static void PushNetObject(lua_State *L, Impl *impl, NetObject &object) {
-		ObjectType *type = impl->FindMutable(object.type);
-		if (type == nullptr) {
-			lua_pushnil(L);
-			return;
+	static int LuaSubscriptionCancel(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t event_length = 0;
+		const char *event = lua_tolstring(L, lua_upvalueindex(2), &event_length);
+		const int ref = static_cast<int>(lua_tointeger(L, lua_upvalueindex(3)));
+		const auto object_id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(4))
+		);
+		if (impl != nullptr && event != nullptr) {
+			std::vector<int> *subscriptions = nullptr;
+			if (object_id == 0) {
+				subscriptions = &impl->global_net_events[std::string(event, event_length)];
+			} else if (NetObject *object = impl->FindNetObject(object_id)) {
+				subscriptions = &object->subscriptions[std::string(event, event_length)];
+			}
+			if (subscriptions != nullptr) {
+				const auto found =
+					std::find(subscriptions->begin(), subscriptions->end(), ref);
+				if (found != subscriptions->end()) {
+					subscriptions->erase(found);
+					impl->ReleaseRef(ref);
+					lua_pushboolean(L, 1);
+					return 1;
+				}
+			}
 		}
-		BehaviorContext context;
-		context.id = object.id;
-		context.type = object.type;
-		context.name = object.name;
-		context.x = object.x;
-		context.y = object.y;
-		PushObjectTable(L, type, context, object.properties);
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+
+	static void PushSubscription(
+		lua_State *L,
+		Impl *impl,
+		const std::string &event,
+		int ref,
+		std::uint32_t object_id
+	) {
+		lua_newtable(L);
 		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
-		lua_pushcclosure(L, LuaNetObjectDelete, 2);
-		lua_setfield(L, -2, "delete");
-		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
-		lua_pushcclosure(L, LuaNetObjectRevision, 2);
-		lua_setfield(L, -2, "revision");
-		lua_pushinteger(L, object.properties);
-		lua_pushcclosure(L, LuaNetObjectProperties, 1);
-		lua_setfield(L, -2, "properties");
-		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
-		lua_pushcclosure(L, LuaNetObjectSetVisibleTo, 2);
-		lua_setfield(L, -2, "set_visible_to");
-		lua_pushlightuserdata(L, impl);
-		lua_pushinteger(L, object.id);
-		lua_pushcclosure(L, LuaNetObjectIsValid, 2);
-		lua_setfield(L, -2, "is_valid");
-		lua_pushcfunction(L, LuaNetObjectSetView);
-		lua_setfield(L, -2, "set_view");
+		lua_pushlstring(L, event.data(), event.size());
+		lua_pushinteger(L, ref);
+		lua_pushinteger(L, object_id);
+		lua_pushcclosure(L, LuaSubscriptionCancel, 4);
+		lua_setfield(L, -2, "cancel");
 	}
 
 	static int LuaNetObjectIsValid(lua_State *L) {
@@ -1852,7 +2207,15 @@ struct LiveBehaviorHost::Impl {
 		const auto id = static_cast<std::uint32_t>(
 			lua_tointeger(L, lua_upvalueindex(2))
 		);
-		lua_pushboolean(L, impl != nullptr && impl->DeleteNetObject(id) ? 1 : 0);
+		std::string error;
+		if (impl == nullptr || !impl->QueueDeleteNetObject(id, &error)) {
+			return PushErrorTable(
+				L,
+				"object_not_found",
+				error.empty() ? "unknown object id" : error
+			);
+		}
+		lua_pushboolean(L, 1);
 		return 1;
 	}
 
@@ -1883,6 +2246,88 @@ struct LiveBehaviorHost::Impl {
 		return 1;
 	}
 
+	static int LuaNetObjectField(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		const int field = static_cast<int>(lua_tointeger(L, lua_upvalueindex(3)));
+		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
+		switch (field) {
+		case 0:
+			lua_pushinteger(L, object != nullptr ? object->type_version : 0);
+			break;
+		case 1:
+			lua_pushinteger(L, object != nullptr ? object->world : 0);
+			break;
+		case 2:
+			lua_pushinteger(L, object != nullptr ? object->station_id : 0);
+			break;
+		case 3:
+			lua_pushinteger(L, object != nullptr ? object->x : 0);
+			break;
+		case 4:
+			lua_pushinteger(L, object != nullptr ? object->y : 0);
+			break;
+		case 5:
+			lua_pushinteger(L, object != nullptr ? object->radius : 0);
+			break;
+		case 6:
+			lua_pushlstring(
+				L,
+				object != nullptr ? object->visible_to.data() : "same_world",
+				object != nullptr ? object->visible_to.size() : 10
+			);
+			break;
+		case 7:
+			if (object != nullptr && object->team >= 0) {
+				lua_pushinteger(L, object->team);
+			} else {
+				lua_pushnil(L);
+			}
+			break;
+		default:
+			lua_pushnil(L);
+			break;
+		}
+		return 1;
+	}
+
+	static void PushNetObjectField(
+		lua_State *L,
+		Impl *impl,
+		std::uint32_t id,
+		int field,
+		const char *name
+	) {
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, id);
+		lua_pushinteger(L, field);
+		lua_pushcclosure(L, LuaNetObjectField, 3);
+		lua_setfield(L, -2, name);
+	}
+
+	static int LuaNetObjectView(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
+		lua_newtable(L);
+		if (object == nullptr) {
+			return 1;
+		}
+		lua_pushlstring(L, object->view_model.data(), object->view_model.size());
+		lua_setfield(L, -2, "model");
+		lua_pushinteger(L, object->view_height);
+		lua_setfield(L, -2, "height");
+		lua_pushnumber(L, object->view_scale);
+		lua_setfield(L, -2, "scale");
+		lua_pushlstring(L, object->view_label.data(), object->view_label.size());
+		lua_setfield(L, -2, "label");
+		return 1;
+	}
+
 	static int LuaNetObjectSetVisibleTo(lua_State *L) {
 		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
 		const auto id = static_cast<std::uint32_t>(
@@ -1891,22 +2336,209 @@ struct LiveBehaviorHost::Impl {
 		const char *visible_to = luaL_checkstring(L, 2);
 		ObjectVisibility visibility = ObjectVisibility::SameWorld;
 		if (!ParseObjectVisibility(visible_to, &visibility)) {
-			return luaL_error(L, "invalid_argument: unknown visible_to '%s'", visible_to);
+			return PushErrorTable(L, "invalid_argument", "unknown visible_to value");
 		}
 		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
 		if (object == nullptr) {
-			lua_pushboolean(L, 0);
-			return 1;
+			return PushErrorTable(L, "object_not_found", "unknown object id");
 		}
 		object->visible_to = visible_to;
+		if (!lua_isnoneornil(L, 3)) {
+			object->team = static_cast<int>(luaL_checkinteger(L, 3));
+			if (object->team < 0 || object->team > 255) {
+				return PushErrorTable(L, "invalid_argument", "team must be 0..255");
+			}
+		} else if (visibility != ObjectVisibility::Team) {
+			object->team = -1;
+		}
+		object->dirty = true;
 		lua_pushboolean(L, 1);
 		return 1;
 	}
 
 	static int LuaNetObjectSetView(lua_State *L) {
-		luaL_checktype(L, 2, LUA_TTABLE);
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
+		if (object == nullptr) {
+			return PushErrorTable(L, "object_not_found", "unknown object id");
+		}
+		if (!lua_istable(L, 2)) {
+			return PushErrorTable(L, "invalid_argument", "view must be a table");
+		}
+		lua_getfield(L, 2, "model");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TSTRING) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.model must be a string");
+			}
+			std::size_t length = 0;
+			const char *model = lua_tolstring(L, -1, &length);
+			if (length > 64) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.model is too long");
+			}
+			object->view_model.assign(model, length);
+		}
+		lua_pop(L, 1);
+		lua_getfield(L, 2, "height");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isinteger(L, -1)) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.height must be an integer");
+			}
+			object->view_height = static_cast<int>(lua_tointeger(L, -1));
+		}
+		lua_pop(L, 1);
+		lua_getfield(L, 2, "scale");
+		if (!lua_isnil(L, -1)) {
+			if (!lua_isnumber(L, -1)) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.scale must be a number");
+			}
+			object->view_scale = static_cast<double>(lua_tonumber(L, -1));
+		}
+		lua_pop(L, 1);
+		lua_getfield(L, 2, "label");
+		if (!lua_isnil(L, -1)) {
+			if (lua_type(L, -1) != LUA_TSTRING) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.label must be a string");
+			}
+			std::size_t length = 0;
+			const char *label = lua_tolstring(L, -1, &length);
+			if (length > 64) {
+				lua_pop(L, 1);
+				return PushErrorTable(L, "invalid_argument", "view.label is too long");
+			}
+			object->view_label.assign(label, length);
+		}
+		lua_pop(L, 1);
+		object->dirty = true;
 		lua_pushboolean(L, 1);
 		return 1;
+	}
+
+	static int LuaNetObjectCanChange(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
+		lua_pushboolean(L, object != nullptr && !object->deleting ? 1 : 0);
+		return 1;
+	}
+
+	static int LuaNetObjectOn(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const auto id = static_cast<std::uint32_t>(
+			lua_tointeger(L, lua_upvalueindex(2))
+		);
+		const char *event = luaL_checkstring(L, 2);
+		if (strcmp(event, "updated") != 0 && strcmp(event, "removed") != 0 &&
+			strcmp(event, "rejected") != 0) {
+			return luaL_error(
+				L,
+				"invalid_argument: unknown object event '%s'",
+				event
+			);
+		}
+		luaL_checktype(L, 3, LUA_TFUNCTION);
+		NetObject *object = impl != nullptr ? impl->FindNetObject(id) : nullptr;
+		if (object == nullptr) {
+			return luaL_error(L, "object_not_found: unknown object id");
+		}
+		lua_pushvalue(L, 3);
+		const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+		object->subscriptions[event].push_back(ref);
+		PushSubscription(L, impl, event, ref, id);
+		return 1;
+	}
+
+	static int LuaNetObjectsOn(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		const char *event = luaL_checkstring(L, 1);
+		if (strcmp(event, "created") != 0 && strcmp(event, "updated") != 0 &&
+			strcmp(event, "removed") != 0 && strcmp(event, "rejected") != 0) {
+			return luaL_error(
+				L,
+				"invalid_argument: unknown object event '%s'",
+				event
+			);
+		}
+		luaL_checktype(L, 2, LUA_TFUNCTION);
+		if (impl == nullptr) {
+			return luaL_error(L, "net.objects is unavailable");
+		}
+		lua_pushvalue(L, 2);
+		const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
+		impl->global_net_events[event].push_back(ref);
+		PushSubscription(L, impl, event, ref, 0);
+		return 1;
+	}
+
+	static void PushNetObject(lua_State *L, Impl *impl, NetObject &object) {
+		ObjectType *type = impl->FindMutable(object.type);
+		if (type == nullptr) {
+			lua_pushnil(L);
+			return;
+		}
+		BehaviorContext context;
+		context.id = object.id;
+		context.type = object.type;
+		context.name = object.name;
+		context.x = object.x;
+		context.y = object.y;
+		PushObjectTable(L, impl, type, context, object.properties);
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectDelete, 2);
+		lua_setfield(L, -2, "delete");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectRevision, 2);
+		lua_setfield(L, -2, "revision");
+		lua_pushinteger(L, object.properties);
+		lua_pushcclosure(L, LuaNetObjectProperties, 1);
+		lua_setfield(L, -2, "properties");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectSetVisibleTo, 2);
+		lua_setfield(L, -2, "set_visible_to");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectIsValid, 2);
+		lua_setfield(L, -2, "is_valid");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectSetView, 2);
+		lua_setfield(L, -2, "set_view");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectView, 2);
+		lua_setfield(L, -2, "view");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectOn, 2);
+		lua_setfield(L, -2, "on");
+		PushNetObjectField(L, impl, object.id, 0, "type_version");
+		PushNetObjectField(L, impl, object.id, 1, "world_id");
+		PushNetObjectField(L, impl, object.id, 2, "station_id");
+		PushNetObjectField(L, impl, object.id, 3, "x");
+		PushNetObjectField(L, impl, object.id, 4, "y");
+		PushNetObjectField(L, impl, object.id, 5, "radius");
+		PushNetObjectField(L, impl, object.id, 6, "visible_to");
+		PushNetObjectField(L, impl, object.id, 7, "team");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectCanChange, 2);
+		lua_setfield(L, -2, "can_update");
+		lua_pushlightuserdata(L, impl);
+		lua_pushinteger(L, object.id);
+		lua_pushcclosure(L, LuaNetObjectCanChange, 2);
+		lua_setfield(L, -2, "can_delete");
 	}
 
 	static int LuaNetCreate(lua_State *L) {
@@ -1934,11 +2566,10 @@ struct LiveBehaviorHost::Impl {
 		}
 		NetObject object;
 		object.type = type->canonical_name;
-		object.id = impl->next_net_id++;
-		if (object.id == 0) {
-			object.id = impl->next_net_id++;
-		}
+		object.type_version = type->version;
 		object.name = type->canonical_name;
+		object.visible_to = type->visible_to;
+		object.team = type->default_team;
 		std::string error;
 		if (options != 0) {
 			lua_getfield(L, options, "name");
@@ -1951,12 +2582,16 @@ struct LiveBehaviorHost::Impl {
 			}
 			lua_pop(L, 1);
 			std::int64_t radius = 0;
+			std::int64_t world = 0;
+			std::int64_t team = 0;
 			if (!ReadNetInteger(L, options, "x", -1000000, 1000000, &object.x, &error) ||
 				!ReadNetInteger(L, options, "y", -1000000, 1000000, &object.y, &error) ||
-				!ReadNetInteger(L, options, "radius", 0, 32767, &radius, &error)) {
+				!ReadNetInteger(L, options, "radius", 0, 32767, &radius, &error) ||
+				!ReadNetInteger(L, options, "world_id", 0, 65535, &world, &error)) {
 				return PushNilError(L, "invalid_argument", error);
 			}
 			object.radius = static_cast<int>(radius);
+			object.world = static_cast<std::uint16_t>(world);
 			lua_getfield(L, options, "visible_to");
 			if (!lua_isnil(L, -1)) {
 				const char *visible_to = luaL_checkstring(L, -1);
@@ -1970,6 +2605,20 @@ struct LiveBehaviorHost::Impl {
 					);
 				}
 				object.visible_to = visible_to;
+			}
+			lua_pop(L, 1);
+			lua_getfield(L, options, "team");
+			if (!lua_isnil(L, -1)) {
+				if (!lua_isinteger(L, -1)) {
+					lua_pop(L, 1);
+					return PushNilError(L, "invalid_argument", "team must be an integer");
+				}
+				team = lua_tointeger(L, -1);
+				if (team < 0 || team > 255) {
+					lua_pop(L, 1);
+					return PushNilError(L, "invalid_argument", "team must be 0..255");
+				}
+				object.team = static_cast<int>(team);
 			}
 			lua_pop(L, 1);
 		}
@@ -1995,9 +2644,28 @@ struct LiveBehaviorHost::Impl {
 			return PushNilError(L, "invalid_argument", error);
 		}
 		object.properties = luaL_ref(L, LUA_REGISTRYINDEX);
-		impl->net_objects[object.id] = object;
-		impl->creation_created.insert(object.id);
-		PushNetCreation(L, impl, object.id);
+		const std::uint32_t creation_id = impl->AllocateCreationId();
+		Creation creation;
+		creation.id = creation_id;
+		creation.object = object;
+		if (impl->network_sink == nullptr) {
+			object.id = impl->AllocateNetId();
+			creation.state = CreationState::Created;
+			creation.object = object;
+			impl->net_objects[object.id] = object;
+			impl->creations[creation_id] = creation;
+			PushNetCreation(L, impl, creation_id);
+			return 1;
+		}
+		constexpr std::size_t kMaxPendingCreates = 32;
+		if (impl->pending_create_ids.size() >= kMaxPendingCreates) {
+			luaL_unref(L, LUA_REGISTRYINDEX, object.properties);
+			return PushNilError(L, "queue_full", "too many queued network creates");
+		}
+		creation.state = CreationState::Pending;
+		impl->creations[creation_id] = creation;
+		impl->pending_create_ids.push_back(creation_id);
+		PushNetCreation(L, impl, creation_id);
 		return 1;
 	}
 
@@ -2058,8 +2726,13 @@ struct LiveBehaviorHost::Impl {
 		if (impl == nullptr || id <= 0) {
 			return PushNilError(L, "object_not_found", "unknown object id");
 		}
-		if (!impl->DeleteNetObject(static_cast<std::uint32_t>(id))) {
-			return PushNilError(L, "object_not_found", "unknown object id");
+		std::string error;
+		if (!impl->QueueDeleteNetObject(static_cast<std::uint32_t>(id), &error)) {
+			return PushNilError(
+				L,
+				"object_not_found",
+				error.empty() ? "unknown object id" : error
+			);
 		}
 		lua_pushboolean(L, 1);
 		return 1;
@@ -2067,7 +2740,8 @@ struct LiveBehaviorHost::Impl {
 
 	static void PushNetNamespace(lua_State *L, Impl *impl) {
 		lua_newtable(L);
-		lua_pushcfunction(L, LuaNetStatus);
+		lua_pushlightuserdata(L, impl);
+		lua_pushcclosure(L, LuaNetStatus, 1);
 		lua_setfield(L, -2, "status");
 		lua_newtable(L);
 		lua_pushlightuserdata(L, impl);
@@ -2082,8 +2756,12 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlightuserdata(L, impl);
 		lua_pushcclosure(L, LuaNetDelete, 1);
 		lua_setfield(L, -2, "delete");
+		lua_pushlightuserdata(L, impl);
+		lua_pushcclosure(L, LuaNetObjectsOn, 1);
+		lua_setfield(L, -2, "on");
 		lua_setfield(L, -2, "objects");
-		lua_pushcfunction(L, LuaNetStatus);
+		lua_pushlightuserdata(L, impl);
+		lua_pushcclosure(L, LuaNetStatus, 1);
 		lua_setfield(L, -2, "info");
 	}
 
@@ -2186,8 +2864,302 @@ struct LiveBehaviorHost::Impl {
 		lua_pushvalue(L, 3);
 		lua_setfield(L, -2, name.c_str());
 		lua_pop(L, 1);
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(5)));
+		if (impl != nullptr) {
+			const auto id = static_cast<std::uint32_t>(
+				lua_tointeger(L, lua_upvalueindex(3))
+			);
+			if (NetObject *object = impl->FindNetObject(id)) {
+				object->dirty = true;
+			}
+		}
 		lua_pushboolean(L, 1);
 		return 1;
+	}
+
+	void AppendNetStateFields(
+		lua_State *L,
+		const NetObject &object,
+		std::vector<LiveNetworkField> *state
+	) {
+		LiveNetworkField visibility;
+		visibility.name = "visible_to";
+		visibility.type = LiveNetworkFieldType::Text;
+		visibility.text_value = object.visible_to;
+		state->push_back(std::move(visibility));
+		if (object.team >= 0) {
+			LiveNetworkField team;
+			team.name = "team";
+			team.type = LiveNetworkFieldType::Int;
+			team.int_value = object.team;
+			state->push_back(std::move(team));
+		}
+		const ObjectType *type = Find(object.type);
+		if (type == nullptr) {
+			return;
+		}
+		lua_rawgeti(L, LUA_REGISTRYINDEX, object.properties);
+		for (const PropertySchema &property : type->properties) {
+			lua_getfield(L, -1, property.name.c_str());
+			LiveNetworkField field;
+			field.name = property.name;
+			switch (property.type) {
+			case EntityStateFieldType::Int:
+				field.type = LiveNetworkFieldType::Int;
+				field.int_value = lua_isinteger(L, -1) ? lua_tointeger(L, -1) : 0;
+				break;
+			case EntityStateFieldType::Bool:
+				field.type = LiveNetworkFieldType::Bool;
+				field.int_value = lua_toboolean(L, -1) ? 1 : 0;
+				break;
+			case EntityStateFieldType::Text: {
+				field.type = LiveNetworkFieldType::Text;
+				std::size_t length = 0;
+				const char *text =
+					lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : "";
+				field.text_value.assign(text, length);
+				break;
+			}
+			}
+			state->push_back(std::move(field));
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+	}
+
+	void DeliverTerminalCallbacks() {
+		for (auto &entry : creations) {
+			Creation &creation = entry.second;
+			if (creation.state == CreationState::Created && !creation.created_delivered &&
+				creation.on_created != LUA_NOREF) {
+				const std::uint32_t object_id = creation.object.id;
+				const auto push_object = [this, object_id](lua_State *L) {
+					NetObject *object = FindNetObject(object_id);
+					if (object != nullptr) {
+						PushNetObject(L, this, *object);
+					} else {
+						lua_pushnil(L);
+					}
+				};
+				std::string callback_error;
+				CallEventRef(creation.on_created, push_object, 1, &callback_error);
+				creation.created_delivered = true;
+				if (!callback_error.empty()) {
+					warnings.push_back(callback_error);
+				}
+			} else if (creation.state == CreationState::Rejected &&
+					   !creation.rejected_delivered &&
+					   creation.on_rejected != LUA_NOREF) {
+				const std::string code = creation.error_code;
+				const std::string message = creation.error_message;
+				const auto push_error = [code, message](lua_State *L) {
+					PushCreationError(L, code, message);
+				};
+				std::string callback_error;
+				CallEventRef(creation.on_rejected, push_error, 1, &callback_error);
+				creation.rejected_delivered = true;
+				if (!callback_error.empty()) {
+					warnings.push_back(callback_error);
+				}
+			}
+		}
+	}
+
+	bool FlushNetwork(std::string *error) {
+		bool ok = true;
+		lua_State *L = engine.LuaState();
+		auto note_error = [&](const std::string &message) {
+			if (ok && error != nullptr) {
+				*error = message.empty() ? "network request rejected" : message;
+			}
+			ok = false;
+		};
+
+		if (network_sink == nullptr) {
+			for (auto &entry : net_objects) {
+				NetObject &object = entry.second;
+				if (!object.dirty) {
+					continue;
+				}
+				object.dirty = false;
+				++object.revision;
+				if (object.revision == 0) {
+					object.revision = 1;
+				}
+				const std::uint32_t id = object.id;
+				const auto push_object = [this, id](lua_State *state) {
+					NetObject *current = FindNetObject(id);
+					if (current != nullptr) {
+						PushNetObject(state, this, *current);
+					} else {
+						lua_pushnil(state);
+					}
+				};
+				EmitObjectNet(object, "updated", push_object, 1);
+				EmitGlobalNet("updated", push_object, 1);
+			}
+			pending_create_ids.clear();
+			pending_deletes.clear();
+			DeliverTerminalCallbacks();
+			return true;
+		}
+
+		for (const std::uint32_t creation_id : pending_create_ids) {
+			Creation *creation = FindCreation(creation_id);
+			if (creation == nullptr || creation->state != CreationState::Pending) {
+				continue;
+			}
+			LiveNetworkCreateRequest request;
+			request.type = creation->object.type;
+			request.type_version = creation->object.type_version;
+			request.world = creation->object.world;
+			request.x = static_cast<std::int32_t>(creation->object.x);
+			request.y = static_cast<std::int32_t>(creation->object.y);
+			request.radius = static_cast<std::int16_t>(creation->object.radius);
+			AppendNetStateFields(L, creation->object, &request.state);
+			std::string submit_error;
+			if (network_sink->SubmitCreate(request, &submit_error)) {
+				NetObject object = creation->object;
+				object.id = AllocateNetId();
+				net_objects[object.id] = object;
+				creation->object.id = object.id;
+				creation->state = CreationState::Created;
+				const std::uint32_t object_id = object.id;
+				const auto push_object = [this, object_id](lua_State *state) {
+					NetObject *current = FindNetObject(object_id);
+					if (current != nullptr) {
+						PushNetObject(state, this, *current);
+					} else {
+						lua_pushnil(state);
+					}
+				};
+				EmitGlobalNet("created", push_object, 1);
+			} else {
+				creation->state = CreationState::Rejected;
+				creation->error_code = "server_rejected";
+				creation->error_message = submit_error.empty()
+					? "network create rejected"
+					: std::move(submit_error);
+				const std::uint32_t rejected_id = creation->id;
+				const auto push_creation = [this, rejected_id](lua_State *state) {
+					PushNetCreation(state, this, rejected_id);
+					Creation *rejected = FindCreation(rejected_id);
+					PushCreationError(
+						state,
+						rejected != nullptr ? rejected->error_code : "server_rejected",
+						rejected != nullptr ? rejected->error_message
+											: "network create rejected"
+					);
+				};
+				EmitGlobalNet("rejected", push_creation, 2);
+				note_error(creation->error_message);
+			}
+		}
+		pending_create_ids.clear();
+
+		std::vector<std::uint32_t> updated_ids;
+		for (auto &entry : net_objects) {
+			NetObject &object = entry.second;
+			if (!object.dirty || object.deleting) {
+				continue;
+			}
+			if (updated_ids.size() >= 32) {
+				break;
+			}
+			LiveNetworkUpdateRequest request;
+			request.id = object.id;
+			request.revision = object.revision;
+			request.has_position = true;
+			request.x = static_cast<std::int32_t>(object.x);
+			request.y = static_cast<std::int32_t>(object.y);
+			request.has_radius = true;
+			request.radius = static_cast<std::int16_t>(object.radius);
+			AppendNetStateFields(L, object, &request.state);
+			std::string submit_error;
+			if (network_sink->SubmitUpdate(request, &submit_error)) {
+				object.dirty = false;
+				++object.revision;
+				if (object.revision == 0) {
+					object.revision = 1;
+				}
+				updated_ids.push_back(object.id);
+			} else if (submit_error.find("stale_revision") != std::string::npos) {
+				++object.revision;
+				if (object.revision == 0) {
+					object.revision = 1;
+				}
+			} else {
+				object.dirty = false;
+				note_error(submit_error.empty() ? "network update rejected" : submit_error);
+			}
+		}
+		for (const std::uint32_t object_id : updated_ids) {
+			NetObject *object = FindNetObject(object_id);
+			if (object == nullptr) {
+				continue;
+			}
+			const auto push_object = [this, object_id](lua_State *state) {
+				NetObject *current = FindNetObject(object_id);
+				if (current != nullptr) {
+					PushNetObject(state, this, *current);
+				} else {
+					lua_pushnil(state);
+				}
+			};
+			EmitObjectNet(*object, "updated", push_object, 1);
+			EmitGlobalNet("updated", push_object, 1);
+		}
+
+		std::vector<std::pair<std::uint32_t, std::string>> removed;
+		for (const std::uint32_t object_id : pending_deletes) {
+			NetObject *object = FindNetObject(object_id);
+			if (object == nullptr) {
+				continue;
+			}
+			std::string submit_error;
+			if (network_sink->SubmitDelete(object_id, &submit_error)) {
+				removed.push_back({object_id, "deleted"});
+			} else {
+				object->deleting = false;
+				note_error(submit_error.empty() ? "network delete rejected" : submit_error);
+			}
+		}
+		pending_deletes.clear();
+		for (const auto &entry : removed) {
+			NetObject *object = FindNetObject(entry.first);
+			if (object == nullptr) {
+				continue;
+			}
+			const auto push_object = [this, object_id = entry.first](lua_State *state) {
+				NetObject *current = FindNetObject(object_id);
+				if (current != nullptr) {
+					PushNetObject(state, this, *current);
+				} else {
+					lua_pushnil(state);
+				}
+			};
+			const std::string reason = entry.second;
+			EmitObjectNet(
+				*object,
+				"removed",
+				[reason](lua_State *state) {
+					lua_pushlstring(state, reason.data(), reason.size());
+				},
+				1
+			);
+			EmitGlobalNet(
+				"removed",
+				[&](lua_State *state) {
+					push_object(state);
+					lua_pushlstring(state, reason.data(), reason.size());
+				},
+				2
+			);
+			EraseNetObject(entry.first);
+		}
+
+		DeliverTerminalCallbacks();
+		return ok;
 	}
 
 	void ReleaseMode(Mode &mode) {
@@ -2544,6 +3516,43 @@ const std::vector<std::string> &LiveBehaviorHost::Warnings() const noexcept {
 	return impl_->warnings;
 }
 
+void LiveBehaviorHost::SetNetworkSink(LiveNetworkSink *sink) noexcept {
+	impl_->network_sink = sink;
+}
+
+LiveNetworkSink *LiveBehaviorHost::NetworkSink() const noexcept {
+	return impl_->network_sink;
+}
+
+bool LiveBehaviorHost::FlushNetwork(std::string *error) {
+	return impl_->FlushNetwork(error);
+}
+
+void LiveBehaviorHost::SetModeIntentCallbacks(CompassIntent compass, SpawnIntent spawn) {
+	impl_->compass_intent = std::move(compass);
+	impl_->spawn_intent = std::move(spawn);
+}
+
+void LiveBehaviorHost::SetModeContext(
+	bool active,
+	bool host,
+	int world,
+	int station,
+	std::uint64_t tick,
+	std::int64_t now_ms,
+	int map_size_x,
+	int map_size_y
+) noexcept {
+	impl_->context_active = active;
+	impl_->context_host = host;
+	impl_->context_world = world;
+	impl_->context_station = station;
+	impl_->context_tick = tick;
+	impl_->context_now_ms = now_ms;
+	impl_->context_map_x = map_size_x;
+	impl_->context_map_y = map_size_y;
+}
+
 BehaviorHost::BehaviorHost(ScriptEngine &engine, ScriptHost &host)
 	: engine_(engine), host_(host), live_(engine, host) {}
 
@@ -2788,6 +3797,47 @@ void BehaviorHost::SetLogCallback(LiveBehaviorHost::LogCallback callback) {
 
 const std::vector<std::string> &BehaviorHost::Warnings() const noexcept {
 	return live_.Warnings();
+}
+
+void BehaviorHost::SetNetworkSink(LiveNetworkSink *sink) noexcept {
+	live_.SetNetworkSink(sink);
+}
+
+LiveNetworkSink *BehaviorHost::NetworkSink() const noexcept {
+	return live_.NetworkSink();
+}
+
+bool BehaviorHost::FlushNetwork(std::string *error) {
+	return live_.FlushNetwork(error);
+}
+
+void BehaviorHost::SetModeIntentCallbacks(
+	LiveBehaviorHost::CompassIntent compass,
+	LiveBehaviorHost::SpawnIntent spawn
+) {
+	live_.SetModeIntentCallbacks(std::move(compass), std::move(spawn));
+}
+
+void BehaviorHost::SetModeContext(
+	bool active,
+	bool host,
+	int world,
+	int station,
+	std::uint64_t tick,
+	std::int64_t now_ms,
+	int map_size_x,
+	int map_size_y
+) noexcept {
+	live_.SetModeContext(
+		active,
+		host,
+		world,
+		station,
+		tick,
+		now_ms,
+		map_size_x,
+		map_size_y
+	);
 }
 
 bool BehaviorHost::Call(

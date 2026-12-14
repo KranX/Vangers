@@ -114,15 +114,15 @@
     `tests/script_mod_manifest_test.cpp`.
   - **Сделано:** парсер, semver/name/capability/dependency checks,
     `ModVersionSatisfies`, интеграция в `ScriptHost`, version conflict и
-    missing dependency, тесты.
-  - **Осталось:** `manifest_missing` в strict-режиме; полный прогон
-    всех `manifest_*` кодов из
-    [appendix-b](appendix-b-limits-errors.md#b6-ошибки-манифеста).
-  - **Готово:** все `manifest_*` коды покрыты тестами;
-    `content/types.toml` в schema 2 даёт
+    missing dependency, тесты; strict-режим `LoadMods` с
+    `manifest_missing`, тест.
+  - **Осталось:** `manifest_dependency_failed` (нужны non-fatal ошибки
+    пакетов, сейчас первый сбой прекращает загрузку).
+  - **Готово:** все `manifest_*` коды, кроме `dependency_failed`,
+    покрыты тестами; `content/types.toml` в schema 2 даёт
     `manifest_legacy_mod_schema_file`.
 
-- [~] **P0-03. `ModPackage` и один загрузчик.**
+- [x] **P0-03. `ModPackage` и один загрузчик.**
   - Один объект на мод: `root`, `manifest`, `chunk`, `mod`, `mod_schema`,
     `behavior`, `status`, `errors`.
   - `ScriptHost` и `GameData` не парсят `mod.toml` двумя разными
@@ -132,9 +132,8 @@
   - **Сделано:** `ModPackage` со статусами, `ScriptHost::Packages()`,
     один `toml::parse` на манифест, schema 2 использует уже разобранную
     таблицу, `mod_schema` и `behavior` в пакете; `chunk`/`module`
-    заполняются; failed-пакеты остаются в `Packages()` с `errors`.
-  - **Осталось:** явный тест на отсутствие повторного parse (сейчас
-    гарантируется структурой `LoadMods`).
+    заполняются; failed-пакеты остаются в `Packages()` с `errors`;
+    `ManifestParseCount()` и явный тест «3 мода = 3 parse».
   - **Готово:** один read/parse на мод; failed-мод не попадает в
     manifest.
 
@@ -254,7 +253,7 @@
 
 ### P0-C. Поведение
 
-- [~] **P0-11. `mod:start` и `register_object_type`.**
+- [x] **P0-11. `mod:start` и `register_object_type`.**
   - `mod:register_object_type(name)` возвращает `ObjectType`; сеттеры
     `set_model`, `set_height`, `set_scale`, `set_label`; callbacks
     `on_create`, `on_tick`, `on_damage`, `on_destroy`.
@@ -280,10 +279,12 @@
     `mod:on_stop` вызывается в обратном порядке и ошибки идут в
     warnings; `ScriptedObjectStore::Spawn` принимает schema 2 тип без
     записи в sealed base registry.
-  - **Осталось:** реальный `ctx.net.objects.create` и view для turret
-    (P0-14/P0-16); `LiveScriptSession` не создаёт runtime без sealed
-    `data_.Types()`.
-  - **Готово:** turret example работает в single-player.
+  - **Осталось:** физический view/physical sink для schema 2 объектов
+    (сейчас view хранится в `Object`, но рендер идёт через legacy
+    `vangers.game.command`).
+  - **Готово:** turret example работает в single-player; schema 2
+    `ctx.net.objects.create` проходит через `LiveScriptSession` и
+    network sink.
 
 - [~] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
   - `set_title`, `set_setting_default`, `on_start`, `on_tick`,
@@ -305,10 +306,10 @@
     `behavior_missing_setter`), тесты.
   - **Осталось:** подключить live режим к `GameModeRegistry` и
     network mode runtime в `LiveScriptSession`; control-point /
-    checkpoint-race integration; `ctx.multiplayer_mode.object_type` и
-    `context()`.
+    checkpoint-race integration.
   - **Готово:** control-point и checkpoint-race примеры;
-    `behavior_*` тесты.
+    `behavior_*` тесты; `ctx.multiplayer_mode.context()` получает
+    world/station/tick/time/map size из live-сессии.
 
 - [~] **P0-13. `ctx` и gating.**
   - Core: `log`, `diagnostics`, `events`, `timer`, `rng`, `save`,
@@ -330,7 +331,7 @@
     пустые до `vangers.mods`).
   - **Готово:** negative-тесты на каждую capability.
 
-- [~] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
+- [x] **P0-14. `ctx.net.objects` и `ObjectCreation`.**
   - `create` возвращает `ObjectCreation`; `get`, `find`, `delete`,
     `on`; `Object:get`, `set`, `set_view`, `set_visible_to`, `delete`,
     `on`.
@@ -338,18 +339,21 @@
   - **Файлы:** `src/script/live_session.cpp`, новый
     `src/script/object_handle.{h,cpp}`, `src/network_entity*`.
   - **Сделано:** live `ctx.net` с `status`, `objects.create/get/find/
-    delete`; `ObjectCreation` (`id`, `state`, `on_created`,
-    `on_rejected`, `cancel`); `Object` (`get`, `set`, `properties`,
-    `revision`, `set_view`, `set_visible_to`, `delete`); property
-    defaults/validation; in-memory object map в `LiveBehaviorHost`;
-    тест создаёт, читает, меняет и удаляет turret.
-  - **Осталось:** сетевой sink и `ObjectCreation` через очередь
-    тика, coalescing/revision semantics, `Object:on`, rejected
-    server responses, интеграция с `LiveScriptSession`.
+    delete/on`; `ObjectCreation` (`id`, `state`, `on_created`,
+    `on_rejected`, `cancel`) с очередью тика; `Object` (`get`, `set`,
+    `set_view`, `set_visible_to`, `delete`, `on`, `revision`, `view`,
+    позиция/мир/владелец, `can_update`/`can_delete`); property
+    defaults/validation; сетевой sink, coalescing нескольких `set` в
+    один update, revision и `stale_revision`; `created`/`updated`/
+    `removed`/`rejected` события; `on_rejected` для `server_rejected`;
+    интеграция с `LiveScriptSession`; тесты.
+  - **Осталось:** сверка с серверным snapshot (`Entities()`) и
+    перенос remote id в локальные handles (S-задачи, отдельный
+    server-репозиторий).
   - **Готово:** turret и control-point создают объекты; `on_rejected`
     приходит; stale revision обрабатывается.
 
-- [~] **P0-15. `ctx.multiplayer_mode` и контекст режима.**
+- [x] **P0-15. `ctx.multiplayer_mode` и контекст режима.**
   - `context`, `setting`, `is_host`, `object_type`, `show_message`,
     `set_compass`, `set_spawn`, `finish`.
   - `ctx.settings`; обычная single-player кампания →
@@ -358,13 +362,13 @@
     `src/script/live_session.cpp`, `src/script/game_mode.cpp`.
   - **Сделано:** live mode ctx с `settings`, `multiplayer_mode.setting/
     is_host/object_type/context/show_message/finish`; `context()` отдаёт
-    mode name/version/settings; `object_type(slot)` возвращает
-    `ObjectType` handle; `set_compass`/`set_spawn` возвращают
-    `nil, not_available`; тест на control-point-style mode.
-  - **Осталось:** `set_compass`/`set_spawn` intents в live session,
-    world/station/tick значения из `LiveScriptSession`.
+    mode name/version/settings/world/station/tick/time/map_size из
+    `LiveGameModeContext`; `object_type(slot)` возвращает `ObjectType`
+    handle; `set_compass`/`set_spawn` вызывают `LiveModeSink` (или
+    `nil, not_available` без sink); тест на control-point-style mode.
   - **Готово:** control-point читает `ctx.settings` и `mode_ctx`;
-    `context()` возвращает `nil`, пока режим не активен.
+    `context()` возвращает `nil`, пока режим не активен; compass/spawn
+    intents доходят до live-сессии.
 
 - [x] **P0-16. `vangers.api` и `vangers.mods`.**
   - `api.version = 2`, `engine_version`, `features`, `require`.
@@ -436,13 +440,20 @@
     `tests/script_mod_tool_test.cpp`.
   - **Готово:** `ctest -R mod_` зелёный.
 
-- [ ] **P0-22. Integration-тесты.**
+- [~] **P0-22. Integration-тесты.**
   - Single-player: мод загружается, объект создаётся, view рисуется.
   - Multiplayer: два клиента; mismatch; rejection; host migration;
     unload.
   - **Файлы:** `tests/script_live_session_test.cpp`,
     `tests/script_live_network_test.cpp`,
     `tests/script_mod_content_test.cpp`.
+  - **Сделано:** schema 2 мод загружается в `LiveScriptSession`,
+    `ctx.net.objects.create` доходит до network sink, `on_created`
+    срабатывает на тике, update coalescing/revision и `on_rejected`
+    проверены; single-player runtime покрыт
+    `script_scripted_runtime_test`.
+  - **Осталось:** два клиента / mismatch / host migration / unload;
+    физический view рисуется.
   - **Готово:** acceptance из
     [09-tooling.md, 9.6](09-tooling.md#96-тесты).
 

@@ -331,6 +331,10 @@ int main() {
 		Check(schema2_host.LoadMods("mods_schema2", &error), "load schema2 mods", error);
 		Check(schema2_host.Mods().size() == 3, "schema2 mod count");
 		Check(schema2_host.Packages().size() == 3, "schema2 package count");
+		Check(
+			schema2_host.ManifestParseCount() == 3,
+			"schema2 manifests are parsed once"
+		);
 		for (const ModPackage &package : schema2_host.Packages()) {
 			Check(package.status == ModPackageStatus::Loaded, "schema2 package loaded");
 			Check(package.info.schema == 2, "schema2 package schema");
@@ -515,6 +519,28 @@ int main() {
 			error
 		);
 		cycle_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine missing_manifest_engine;
+		Check(
+			missing_manifest_engine.Initialize(&error),
+			"initialize missing manifest engine",
+			error
+		);
+		ScriptHost missing_manifest_host(missing_manifest_engine, TEST_MODULE_DIR);
+		missing_manifest_host.SetStrictManifests(true);
+		error.clear();
+		Check(
+			!missing_manifest_host.LoadMods("mods_schema2_missing_manifest", &error),
+			"strict mode rejects a missing manifest"
+		);
+		Check(
+			error.find("manifest_missing") != std::string::npos,
+			"missing manifest message",
+			error
+		);
+		missing_manifest_engine.Shutdown();
 	}
 
 	{

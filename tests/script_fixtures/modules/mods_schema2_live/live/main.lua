@@ -70,8 +70,19 @@ function mod:start(ctx)
 		)
 		callback_ctx.log("mode host flag", callback_ctx.multiplayer_mode.is_host())
 		callback_ctx.log("net connected", callback_ctx.net.status().connected)
+		local compass_ok, compass_error =
+			callback_ctx.multiplayer_mode.set_compass(11, 22)
+		local spawn_ok, spawn_error =
+			callback_ctx.multiplayer_mode.set_spawn(33, 44)
+		callback_ctx.log("mode compass", compass_ok and "ok" or compass_error)
+		callback_ctx.log("mode spawn", spawn_ok and "ok" or spawn_error)
+		if mode_ctx ~= nil then
+			callback_ctx.log("mode world", mode_ctx.world_id)
+			callback_ctx.log("mode tick", mode_ctx.tick)
+			callback_ctx.log("mode time", mode_ctx.time_ms)
+			callback_ctx.log("mode map", mode_ctx.map_size.x, mode_ctx.map_size.y)
+		end
 
-		local created_object = nil
 		local creation = callback_ctx.net.objects.create(turret_type, {
 			x = 10,
 			y = 20,
@@ -83,19 +94,16 @@ function mod:start(ctx)
 		creation:on_created(function(object)
 			created_object = object
 			callback_ctx.log("net created", object:id(), object:get("angle"))
+			local found = callback_ctx.net.objects.find({
+				object_type = "live:object/turret",
+				limit = 1,
+			})
+			callback_ctx.log("net find", #found)
+			callback_ctx.log("net get", object:get("angle"), object:revision())
+			object:set("angle", 11)
+			callback_ctx.log("net set", object:get("angle"))
+			callback_ctx.log("net delete", object:delete())
 		end)
-
-		local found = callback_ctx.net.objects.find({
-			object_type = "live:object/turret",
-			limit = 1,
-		})
-		callback_ctx.log("net find", #found)
-		if created_object ~= nil then
-			callback_ctx.log("net get", created_object:get("angle"), created_object:revision())
-			created_object:set("angle", 11)
-			callback_ctx.log("net set", created_object:get("angle"))
-			callback_ctx.log("net delete", created_object:delete())
-		end
 	end)
 	mode:on_tick(function(callback_ctx, dt_ms)
 		callback_ctx.log("mode tick", dt_ms)

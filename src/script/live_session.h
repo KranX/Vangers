@@ -301,9 +301,7 @@ class LiveScriptSession {
 	}
 	// Replicated mod entities exposed to Lua. Null keeps vangers.net available
 	// but empty and rejects create/update/delete intents.
-	void SetNetworkSink(LiveNetworkSink *sink) noexcept {
-		network_sink_ = sink;
-	}
+	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
 	LiveNetworkSink *NetworkSink() const noexcept {
 		return network_sink_;
 	}
@@ -323,9 +321,7 @@ class LiveScriptSession {
 	}
 	// Local presentation intents from vangers.mode.finish/set_compass/set_spawn.
 	// Null keeps the Lua API available but drops the intents.
-	void SetModeSink(LiveModeSink *sink) noexcept {
-		mode_sink_ = sink;
-	}
+	void SetModeSink(LiveModeSink *sink) noexcept;
 	LiveModeSink *ModeSink() const noexcept {
 		return mode_sink_;
 	}

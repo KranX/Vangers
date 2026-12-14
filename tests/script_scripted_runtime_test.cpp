@@ -1,4 +1,5 @@
 #include "script/game_data.h"
+#include "script/live_network.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
 #include "script/scripted_runtime.h"
@@ -6,6 +7,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -25,10 +27,116 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	std::cerr << '\n';
 }
 
+class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
+  public:
+	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+		std::vector<vangers::script::LiveNetworkEntity> result;
+		for (const auto &entry : stored) {
+			result.push_back(entry.second);
+		}
+		return result;
+	}
+
+	bool SubmitCreate(
+		const vangers::script::LiveNetworkCreateRequest &request,
+		std::string *error
+	) override {
+		creates.push_back(request);
+		if (reject) {
+			if (error != nullptr) {
+				*error = "server rejected create";
+			}
+			return false;
+		}
+		vangers::script::LiveNetworkEntity entity;
+		entity.id = next_id++;
+		entity.type = request.type;
+		entity.type_version = request.type_version;
+		entity.world = static_cast<std::uint16_t>(request.world < 0 ? 0 : request.world);
+		entity.x = request.x;
+		entity.y = request.y;
+		entity.radius = request.radius;
+		entity.revision = 1;
+		entity.state = request.state;
+		stored[entity.id] = entity;
+		return true;
+	}
+
+	bool SubmitUpdate(
+		const vangers::script::LiveNetworkUpdateRequest &request,
+		std::string *error
+	) override {
+		updates.push_back(request);
+		if (reject) {
+			if (error != nullptr) {
+				*error = "server rejected update";
+			}
+			return false;
+		}
+		auto found = stored.find(request.id);
+		if (found == stored.end()) {
+			return true;
+		}
+		if (request.has_position) {
+			found->second.x = request.x;
+			found->second.y = request.y;
+		}
+		if (request.has_radius) {
+			found->second.radius = request.radius;
+		}
+		for (const vangers::script::LiveNetworkField &field : request.state) {
+			bool replaced = false;
+			for (vangers::script::LiveNetworkField &existing : found->second.state) {
+				if (existing.name == field.name) {
+					existing = field;
+					replaced = true;
+					break;
+				}
+			}
+			if (!replaced) {
+				found->second.state.push_back(field);
+			}
+		}
+		++found->second.revision;
+		return true;
+	}
+
+	bool SubmitDelete(std::uint64_t id, std::string *error) override {
+		deletes.push_back(id);
+		if (reject) {
+			if (error != nullptr) {
+				*error = "server rejected delete";
+			}
+			return false;
+		}
+		stored.erase(id);
+		return true;
+	}
+
+	int LocalStation() const override {
+		return 2;
+	}
+	int LocalWorld() const override {
+		return 7;
+	}
+	int MapSizeX() const override {
+		return 100;
+	}
+	int MapSizeY() const override {
+		return 200;
+	}
+
+	std::map<std::uint64_t, vangers::script::LiveNetworkEntity> stored;
+	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
+	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
+	std::vector<std::uint64_t> deletes;
+	std::uint64_t next_id = 1;
+	bool reject = false;
+};
+
 } // namespace
 
-int main() {
-	using namespace vangers::script;
+int main() {	using namespace vangers::script;
 
 	std::string error;
 	ScriptEngine engine;
@@ -126,7 +234,23 @@ int main() {
 	);
 	Check(live.Behaviors().HasMode("live:hold"), "live schema2 mode");
 	Check(live.Behaviors().ModeCount() == 1, "live schema2 mode count");
+	int compass_calls = 0;
+	int spawn_calls = 0;
+	int compass_world = -1;
+	live.SetModeContext(true, true, 3, 7, 42, 5000, 100, 200);
+	live.SetModeIntentCallbacks(
+		[&](int x, int y, int world) {
+			++compass_calls;
+			compass_world = world;
+			Check(x == 11 && y == 22, "schema2 compass intent values");
+		},
+		[&](int x, int y) {
+			++spawn_calls;
+			Check(x == 33 && y == 44, "schema2 spawn intent values");
+		}
+	);
 	Check(live.Behaviors().StartMode("live:hold", &error), "live schema2 mode start", error);
+	Check(live.FlushNetwork(&error), "live schema2 net flush", error);
 	Check(live.Behaviors().TickMode("live:hold", 33, &error), "live schema2 mode tick", error);
 	Check(
 		live.Behaviors().HostStartMode("live:hold", &error),
@@ -174,11 +298,58 @@ int main() {
 	);
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
-			return line.find("live:mode host flag\tfalse") != std::string::npos;
+			return line.find("live:mode host flag\ttrue") != std::string::npos;
 		}),
 		"live schema2 mode is_host",
 		log_dump
 	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode compass\tok";
+		}),
+		"live schema2 mode compass",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode spawn\tok";
+		}),
+		"live schema2 mode spawn",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode world\t3";
+		}),
+		"live schema2 mode world",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode tick\t42";
+		}),
+		"live schema2 mode tick",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode time\t5000";
+		}),
+		"live schema2 mode time",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line == "live:mode map\t100\t200";
+		}),
+		"live schema2 mode map size",
+		log_dump
+	);
+	Check(
+		compass_calls == 1 && compass_world == 3,
+		"live schema2 compass intent"
+	);
+	Check(spawn_calls == 1, "live schema2 spawn intent");
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
 			return line == "live:net connected\tfalse";
@@ -263,6 +434,185 @@ int main() {
 		!live.Spawn("live:object/turret", "Stopped", 0, 0, 0, &error),
 		"live schema2 spawn after stop fails"
 	);
+
+	// Network-backed ctx.net.objects: create is pending until the tick flush,
+	// updates coalesce, revisions advance, and server rejections reach
+	// on_rejected.
+	error.clear();
+	RecordingNetworkSink net_sink;
+	Check(host.LoadMods("modules/mods_schema2_net", &error), "load net schema2 mod", error);
+	ScriptedObjectRuntime net_runtime(engine, host, data);
+	net_runtime.SetNetworkSink(&net_sink);
+	Check(net_runtime.Initialize(&error), "initialize net schema2 runtime", error);
+	Check(net_runtime.Behaviors().Has("net:object/marker"), "net schema2 type");
+	std::vector<std::string> net_logs;
+	net_runtime.Behaviors().SetLogCallback(
+		[&](std::string_view module, std::string_view line) {
+			net_logs.push_back(std::string(module) + ":" + std::string(line));
+		}
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"net create pending",
+			&error
+		),
+		"net create starts pending",
+		error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net create flush", error);
+	Check(net_sink.creates.size() == 1, "net create submitted");
+	Check(
+		net_sink.creates.size() == 1 && net_sink.creates[0].type == "net:object/marker" &&
+			net_sink.creates[0].x == 5 && net_sink.creates[0].y == 6,
+		"net create request payload"
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_state() == 'created')",
+			"net create state",
+			&error
+		),
+		"net create resolves created",
+		error
+	);
+	Check(
+		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
+			return line.find("net:created_cb\t1\t3") != std::string::npos;
+		}),
+		"net on_created callback"
+	);
+	Check(
+		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
+			return line.find("net:global_created\t1\t3") != std::string::npos;
+		}),
+		"net global created event"
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_set() == 1)",
+			"net set revision",
+			&error
+		),
+		"net set queues at revision 1",
+		error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net update flush", error);
+	Check(net_sink.updates.size() == 1, "coalesced update submitted");
+	if (net_sink.updates.size() == 1) {
+		const auto &update = net_sink.updates[0];
+		Check(update.revision == 1, "net update revision");
+		const auto value = std::find_if(
+			update.state.begin(),
+			update.state.end(),
+			[](const vangers::script::LiveNetworkField &field) {
+				return field.name == "value";
+			}
+		);
+		const auto active = std::find_if(
+			update.state.begin(),
+			update.state.end(),
+			[](const vangers::script::LiveNetworkField &field) {
+				return field.name == "active";
+			}
+		);
+		const auto visible = std::find_if(
+			update.state.begin(),
+			update.state.end(),
+			[](const vangers::script::LiveNetworkField &field) {
+				return field.name == "visible_to";
+			}
+		);
+		const auto team = std::find_if(
+			update.state.begin(),
+			update.state.end(),
+			[](const vangers::script::LiveNetworkField &field) {
+				return field.name == "team";
+			}
+		);
+		Check(
+			value != update.state.end() && value->int_value == 20,
+			"net coalesced property value"
+		);
+		Check(
+			active != update.state.end() && active->int_value == 1,
+			"net coalesced boolean"
+		);
+		Check(
+			visible != update.state.end() && visible->text_value == "team",
+			"net visible_to update"
+		);
+		Check(
+			team != update.state.end() && team->int_value == 4,
+			"net team update"
+		);
+	}
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_object():revision() == 2)",
+			"net update revision",
+			&error
+		),
+		"net revision advances after update",
+		error
+	);
+	Check(
+		engine.LoadString(
+			"local view = vangers.mods.net.net_object():view(); "
+			"assert(view.model == 'Bug' and view.label == 'Marker')",
+			"net view",
+			&error
+		),
+		"net view set",
+		error
+	);
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_delete())",
+			"net delete",
+			&error
+		),
+		"net delete queues",
+		error
+	);
+	Check(net_runtime.FlushNetwork(&error), "net delete flush", error);
+	Check(net_sink.deletes.size() == 1, "net delete submitted");
+	Check(
+		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
+			return line.find("net:global_removed\t1\tdeleted") != std::string::npos;
+		}),
+		"net removed event"
+	);
+
+	net_sink.reject = true;
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"net rejected create pending",
+			&error
+		),
+		"net rejected create starts pending",
+		error
+	);
+	error.clear();
+	Check(!net_runtime.FlushNetwork(&error), "net rejected create flush");
+	Check(
+		engine.LoadString(
+			"assert(vangers.mods.net.net_state() == 'rejected')",
+			"net rejected state",
+			&error
+		),
+		"net create resolves rejected",
+		error
+	);
+	Check(
+		std::any_of(net_logs.begin(), net_logs.end(), [](const std::string &line) {
+			return line.find("net:rejected_cb\tserver_rejected") != std::string::npos;
+		}),
+		"net on_rejected callback"
+	);
+	net_sink.reject = false;
+	Check(net_runtime.Stop(&error), "stop net schema2 runtime", error);
 
 	// An unsealed catalog must not initialize the factory.
 	GameData unsealed;

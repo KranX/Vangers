@@ -2050,7 +2050,11 @@ vangers.mode.register("test:scripted", {
 		"hot zone hooks do not fail",
 		scripted_session.LastModeError()
 	);
-	Check(network_sink.creates.size() == 3, "hot zone creates zone, result and score");
+	Check(
+		network_sink.creates.size() == 3,
+		"hot zone creates zone, result and score",
+		std::to_string(network_sink.creates.size())
+	);
 
 	auto text_field = [](const char *name, const char *value) {
 		vangers::script::LiveNetworkField field;
@@ -2323,6 +2327,91 @@ vangers.mode.register("test:scripted", {
 	}
 	Check(turret_creates == 2, "turret redeploy creates a replacement");
 	turret_session.Shutdown();
+
+	// Schema 2 integration: LiveScriptSession loads a schema 2 mod, creates a
+	// network object through ctx.net.objects and flushes it through the sink.
+	RecordingNetworkSink schema2_network;
+	LiveScriptSession schema2_session(
+		std::string(TEST_SCRIPTS_DIR) + "/schema2_live",
+		TEST_DATA_DIR
+	);
+	schema2_session.SetExtTypesEnabled(true);
+	schema2_session.SetNetworkSink(&schema2_network);
+	error.clear();
+	Check(schema2_session.Initialize(&error), "initialize schema2 live session", error);
+	Check(schema2_session.ScriptedObjects() != nullptr, "schema2 live runtime exists");
+	if (schema2_session.ScriptedObjects() != nullptr) {
+		Check(
+			schema2_session.ScriptedObjects()->Behaviors().Has("net:object/marker"),
+			"schema2 live mod type is registered"
+		);
+	}
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"schema2 live create",
+			&error
+		),
+		"schema2 live create starts pending",
+		error
+	);
+	Check(schema2_session.Tick(1, &error), "schema2 live create tick", error);
+	Check(schema2_network.creates.size() == 1, "schema2 live create reaches the sink");
+	if (schema2_network.creates.size() == 1) {
+		Check(
+			schema2_network.creates[0].type == "net:object/marker",
+			"schema2 live create type"
+		);
+	}
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_state() == 'created')",
+			"schema2 live created state",
+			&error
+		),
+		"schema2 live create resolves",
+		error
+	);
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_value() == 4)",
+			"schema2 live property",
+			&error
+		),
+		"schema2 live property value",
+		error
+	);
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_set() == 1)",
+			"schema2 live set",
+			&error
+		),
+		"schema2 live update queues at revision 1",
+		error
+	);
+	Check(schema2_session.Tick(2, &error), "schema2 live update tick", error);
+	Check(schema2_network.updates.size() == 1, "schema2 live update reaches the sink");
+	if (schema2_network.updates.size() == 1) {
+		bool value_ok = false;
+		for (const vangers::script::LiveNetworkField &field :
+			 schema2_network.updates[0].state) {
+			if (field.name == "value" && field.int_value == 42) {
+				value_ok = true;
+			}
+		}
+		Check(value_ok, "schema2 live update value");
+	}
+	Check(
+		schema2_session.Engine().LoadString(
+			"assert(vangers.mods.net.net_value() == 42)",
+			"schema2 live updated value",
+			&error
+		),
+		"schema2 live updated property",
+		error
+	);
+	schema2_session.Shutdown();
 
 	return failures == 0 ? 0 : 1;
 }

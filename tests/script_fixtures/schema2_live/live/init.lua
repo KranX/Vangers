@@ -1,0 +1,1 @@
+-- Minimal live bootstrap for the schema 2 integration fixture.

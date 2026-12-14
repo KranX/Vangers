@@ -40,6 +40,44 @@ class ScriptedObjectRuntime {
 	// the live callback binding. Safe to call more than once.
 	bool Stop(std::string *error = nullptr);
 
+	// Live replicated-entity channel for schema 2 `ctx.net.objects`.
+	void SetNetworkSink(LiveNetworkSink *sink) noexcept {
+		behaviors_.SetNetworkSink(sink);
+	}
+	LiveNetworkSink *NetworkSink() const noexcept {
+		return behaviors_.NetworkSink();
+	}
+	bool FlushNetwork(std::string *error = nullptr) {
+		return behaviors_.FlushNetwork(error);
+	}
+	void SetModeIntentCallbacks(
+		LiveBehaviorHost::CompassIntent compass,
+		LiveBehaviorHost::SpawnIntent spawn
+	) {
+		behaviors_.SetModeIntentCallbacks(std::move(compass), std::move(spawn));
+	}
+	void SetModeContext(
+		bool active,
+		bool host,
+		int world,
+		int station,
+		std::uint64_t tick,
+		std::int64_t now_ms,
+		int map_size_x,
+		int map_size_y
+	) noexcept {
+		behaviors_.SetModeContext(
+			active,
+			host,
+			world,
+			station,
+			tick,
+			now_ms,
+			map_size_x,
+			map_size_y
+		);
+	}
+
 	const std::vector<std::string> &BehaviorWarnings() const noexcept {
 		return behavior_warnings_;
 	}

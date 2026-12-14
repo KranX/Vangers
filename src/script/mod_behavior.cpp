@@ -300,6 +300,7 @@ void PushValidationContext(lua_State *L, RunState *run) {
 	SetFunction(L, -1, "get", StubNil);
 	SetFunction(L, -1, "find", StubEmptyTable);
 	SetFunction(L, -1, "delete", StubNotAvailable);
+	SetFunction(L, -1, "on", StubNoop);
 	lua_pop(L, 2);
 
 	SetSubtable(L, ctx, "multiplayer_mode");
