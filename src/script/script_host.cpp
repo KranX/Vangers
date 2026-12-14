@@ -935,11 +935,15 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 
 	std::unordered_map<std::string, int> state;
 	std::vector<std::string> stack;
+	std::unordered_set<std::string> failed_names;
 	std::string first_error;
 	bool failed = false;
 	auto visit = [&](auto &&self, const std::string &name) -> void {
 		const auto info = by_name.find(name);
 		if (info == by_name.end() || !info->second->enabled) {
+			return;
+		}
+		if (failed_names.find(name) != failed_names.end()) {
 			return;
 		}
 		int &current = state[name];
@@ -959,12 +963,27 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 			message += name;
 			first_error = message;
 			failed = true;
+			failed_names.insert(name);
 			return;
 		}
 		current = 1;
 		stack.push_back(name);
 		for (const std::string &dependency : info->second->dependencies) {
 			self(self, dependency);
+			if (failed_names.find(dependency) != failed_names.end()) {
+				std::string message = "mod " + name +
+									  ": manifest_dependency_failed: " + dependency;
+				if (!first_error.empty()) {
+					message += " (" + first_error + ")";
+				}
+				if (first_error.find("manifest_dependency_cycle") == std::string::npos) {
+					first_error = std::move(message);
+				}
+				failed = true;
+				failed_names.insert(name);
+				stack.pop_back();
+				return;
+			}
 		}
 		stack.pop_back();
 		current = 2;
@@ -977,6 +996,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				first_error = module_error;
 				failed = true;
 			}
+			failed_names.insert(name);
 			return;
 		}
 		if (info->second->schema == 2) {
@@ -991,6 +1011,7 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 								  ": manifest_bad_module: main.lua must return a table";
 					failed = true;
 				}
+				failed_names.insert(name);
 				return;
 			}
 			lua_pop(L, 1);

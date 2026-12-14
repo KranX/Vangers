@@ -102,7 +102,7 @@
   - **Готово:** список полный; ни один legacy-элемент не остался без
     задачи.
 
-- [~] **P0-02. `ModManifest` и строгий парсер schema 2.**
+- [x] **P0-02. `ModManifest` и строгий парсер schema 2.**
   - Новый `src/script/mod_manifest.{h,cpp}`: ключи `schema`, `name`,
     `version`, `api`, `requires`, `dependencies`.
   - Проверки: unknown key, semver, grammar имени, grammar зависимостей,
@@ -115,11 +115,10 @@
   - **Сделано:** парсер, semver/name/capability/dependency checks,
     `ModVersionSatisfies`, интеграция в `ScriptHost`, version conflict и
     missing dependency, тесты; strict-режим `LoadMods` с
-    `manifest_missing`, тест.
-  - **Осталось:** `manifest_dependency_failed` (нужны non-fatal ошибки
-    пакетов, сейчас первый сбой прекращает загрузку).
-  - **Готово:** все `manifest_*` коды, кроме `dependency_failed`,
-    покрыты тестами; `content/types.toml` в schema 2 даёт
+    `manifest_missing`, тест; `manifest_dependency_failed` для
+    зависимого мода, чья зависимость не загрузилась.
+  - **Готово:** все `manifest_*` коды покрыты тестами;
+    `content/types.toml` в schema 2 даёт
     `manifest_legacy_mod_schema_file`.
 
 - [x] **P0-03. `ModPackage` и один загрузчик.**

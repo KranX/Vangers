@@ -544,6 +544,32 @@ int main() {
 	}
 
 	{
+		ScriptEngine dependency_failed_engine;
+		Check(
+			dependency_failed_engine.Initialize(&error),
+			"initialize dependency failed engine",
+			error
+		);
+		ScriptHost dependency_failed_host(dependency_failed_engine, TEST_MODULE_DIR);
+		error.clear();
+		Check(
+			!dependency_failed_host.LoadMods("mods_schema2_dependency_failed", &error),
+			"dependency load failure fails the load"
+		);
+		Check(
+			error.find("manifest_dependency_failed") != std::string::npos,
+			"dependency failed message",
+			error
+		);
+		Check(
+			error.find("alpha") != std::string::npos,
+			"dependency failed names the failed dependency",
+			error
+		);
+		dependency_failed_engine.Shutdown();
+	}
+
+	{
 		ScriptEngine legacy_engine;
 		Check(legacy_engine.Initialize(&error), "initialize legacy file engine", error);
 		ScriptHost legacy_host(legacy_engine, TEST_MODULE_DIR);

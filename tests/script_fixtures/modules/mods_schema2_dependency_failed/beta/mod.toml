@@ -1,0 +1,6 @@
+schema = 2
+name = "beta"
+version = "1.0.0"
+api = 2
+requires = []
+dependencies = ["alpha >= 1.0.0"]
