@@ -2,6 +2,7 @@
 
 #include "mod_hash.h"
 #include "mod_manifest.h"
+#include "mod_behavior.h"
 #include "mod_schema.h"
 #include "mod_schema_compile.h"
 #include "mod_schema_dump.h"
@@ -255,12 +256,22 @@ int ValidateCommand(
 	std::ostream &out,
 	std::ostream &err
 ) {
-	(void)no_behavior; // Behavior validation ctx lands with P0-18.
 	LoadedMod loaded;
 	std::string error;
 	if (!LoadMod(root, &loaded, &error)) {
 		err << error << '\n';
 		return 1;
+	}
+	if (!no_behavior) {
+		const std::filesystem::path main_lua = root / "main.lua";
+		std::error_code ec;
+		if (std::filesystem::is_regular_file(main_lua, ec)) {
+			CompiledModBehavior behavior;
+			if (!RunModBehaviorSandbox(main_lua, loaded.schema, &behavior, &error)) {
+				err << error << '\n';
+				return 1;
+			}
+		}
 	}
 	if (format == "json") {
 		out << "{\"name\": " << JsonQuote(loaded.manifest.name)

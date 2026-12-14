@@ -1,0 +1,477 @@
+#include "mod_behavior.h"
+
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+#include <lualib.h>
+}
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <new>
+#include <string>
+#include <unordered_set>
+#include <utility>
+
+namespace vangers::script {
+namespace {
+
+constexpr const char *kObjectTypeMetatable = "vangers.mod_behavior.object_type";
+
+struct RunState {
+	const CompiledModSchema *schema = nullptr;
+	CompiledModBehavior *behavior = nullptr;
+	std::unordered_set<std::string> registered;
+	bool in_start = false;
+};
+
+struct ObjectTypeHandle {
+	RunState *run = nullptr;
+	std::size_t index = 0;
+};
+
+int StubNoop(lua_State *) {
+	return 0;
+}
+
+int StubNil(lua_State *L) {
+	lua_pushnil(L);
+	return 1;
+}
+
+int StubEmptyTable(lua_State *L) {
+	lua_newtable(L);
+	return 1;
+}
+
+int StubZero(lua_State *L) {
+	lua_pushinteger(L, 0);
+	return 1;
+}
+
+int StubZeroFloat(lua_State *L) {
+	lua_pushnumber(L, 0.0);
+	return 1;
+}
+
+int StubNotAvailable(lua_State *L) {
+	lua_pushnil(L);
+	lua_pushliteral(L, "not_available");
+	return 2;
+}
+
+int StubStatus(lua_State *L) {
+	lua_newtable(L);
+	lua_pushboolean(L, 0);
+	lua_setfield(L, -2, "connected");
+	return 1;
+}
+
+void SetFunction(lua_State *L, int index, const char *name, lua_CFunction function) {
+	index = lua_absindex(L, index);
+	lua_pushcfunction(L, function);
+	lua_setfield(L, index, name);
+}
+
+void SetSubtable(lua_State *L, int index, const char *name) {
+	index = lua_absindex(L, index);
+	lua_newtable(L);
+	lua_setfield(L, index, name);
+}
+
+void OpenSandbox(lua_State *L) {
+	static const luaL_Reg safe_libraries[] = {
+		{"_G", luaopen_base},
+		{LUA_TABLIBNAME, luaopen_table},
+		{LUA_STRLIBNAME, luaopen_string},
+		{LUA_MATHLIBNAME, luaopen_math},
+		{LUA_UTF8LIBNAME, luaopen_utf8},
+		{nullptr, nullptr},
+	};
+	for (const luaL_Reg *library = safe_libraries; library->name != nullptr; ++library) {
+		luaL_requiref(L, library->name, library->func, 1);
+		lua_pop(L, 1);
+	}
+	static const char *const blocked_globals[] = {
+		"dofile",
+		"loadfile",
+		"load",
+		"collectgarbage",
+		"print",
+		"warn",
+		"require",
+	};
+	for (const char *name : blocked_globals) {
+		lua_pushnil(L);
+		lua_setglobal(L, name);
+	}
+	lua_getglobal(L, "math");
+	if (lua_istable(L, -1)) {
+		lua_pushnil(L);
+		lua_setfield(L, -2, "random");
+		lua_pushnil(L);
+		lua_setfield(L, -2, "randomseed");
+	}
+	lua_pop(L, 1);
+}
+
+void PushValidationContext(lua_State *L) {
+	lua_newtable(L);
+	const int ctx = lua_gettop(L);
+
+	SetFunction(L, ctx, "log", StubNoop);
+	SetSubtable(L, ctx, "diagnostics");
+	lua_getfield(L, ctx, "diagnostics");
+	SetFunction(L, -1, "stats", StubEmptyTable);
+	SetFunction(L, -1, "eval", StubNil);
+	SetFunction(L, -1, "report", StubEmptyTable);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "events");
+	lua_getfield(L, ctx, "events");
+	SetFunction(L, -1, "on", StubNoop);
+	SetFunction(L, -1, "once", StubNoop);
+	SetFunction(L, -1, "off", StubNoop);
+	SetFunction(L, -1, "clear", StubNoop);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "timer");
+	lua_getfield(L, ctx, "timer");
+	SetFunction(L, -1, "after", StubNoop);
+	SetFunction(L, -1, "every", StubNoop);
+	SetFunction(L, -1, "cancel", StubNoop);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "rng");
+	lua_getfield(L, ctx, "rng");
+	SetFunction(L, -1, "int", StubZero);
+	SetFunction(L, -1, "float", StubZeroFloat);
+	SetFunction(L, -1, "seed", StubNoop);
+	SetFunction(L, -1, "stream", StubEmptyTable);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "save");
+	lua_getfield(L, ctx, "save");
+	SetFunction(L, -1, "get", StubNil);
+	SetFunction(L, -1, "set", StubNoop);
+	SetFunction(L, -1, "clear", StubNoop);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "world");
+	lua_getfield(L, ctx, "world");
+	SetFunction(L, -1, "status", StubStatus);
+	SetFunction(L, -1, "get", StubNil);
+	SetFunction(L, -1, "list", StubEmptyTable);
+	SetFunction(L, -1, "find", StubEmptyTable);
+	SetFunction(L, -1, "local_player", StubNil);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "net");
+	lua_getfield(L, ctx, "net");
+	SetFunction(L, -1, "status", StubStatus);
+	SetSubtable(L, -1, "objects");
+	lua_getfield(L, -1, "objects");
+	SetFunction(L, -1, "create", StubNotAvailable);
+	SetFunction(L, -1, "get", StubNil);
+	SetFunction(L, -1, "find", StubEmptyTable);
+	SetFunction(L, -1, "delete", StubNotAvailable);
+	lua_pop(L, 2);
+
+	SetSubtable(L, ctx, "multiplayer_mode");
+	lua_getfield(L, ctx, "multiplayer_mode");
+	SetFunction(L, -1, "context", StubNil);
+	SetFunction(L, -1, "setting", StubNil);
+	SetFunction(L, -1, "object_type", StubNil);
+	SetFunction(L, -1, "show_message", StubNoop);
+	SetFunction(L, -1, "set_compass", StubNoop);
+	SetFunction(L, -1, "set_spawn", StubNoop);
+	SetFunction(L, -1, "finish", StubNoop);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "content");
+	lua_getfield(L, ctx, "content");
+	SetSubtable(L, -1, "types");
+	lua_getfield(L, -1, "types");
+	SetFunction(L, -1, "get", StubNil);
+	SetFunction(L, -1, "list", StubEmptyTable);
+	lua_pop(L, 2);
+
+	SetSubtable(L, ctx, "input");
+	lua_getfield(L, ctx, "input");
+	SetFunction(L, -1, "pending", StubEmptyTable);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "ui");
+	lua_getfield(L, ctx, "ui");
+	SetFunction(L, -1, "current", StubNil);
+	SetFunction(L, -1, "can_transition", StubNil);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "audio");
+	lua_getfield(L, ctx, "audio");
+	SetFunction(L, -1, "request", StubNotAvailable);
+	lua_pop(L, 1);
+
+	SetSubtable(L, ctx, "fx");
+	lua_getfield(L, ctx, "fx");
+	SetFunction(L, -1, "request", StubNotAvailable);
+	lua_pop(L, 1);
+}
+
+void PushObjectTypeHandle(lua_State *L, RunState *run, std::size_t index) {
+	void *memory = lua_newuserdatauv(L, sizeof(ObjectTypeHandle), 0);
+	auto *handle = new (memory) ObjectTypeHandle;
+	handle->run = run;
+	handle->index = index;
+	luaL_setmetatable(L, kObjectTypeMetatable);
+}
+
+int HandleIndex(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(
+		luaL_testudata(L, 1, kObjectTypeMetatable)
+	);
+	if (handle == nullptr || handle->run == nullptr) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const std::string key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
+	const BehaviorObjectType &type =
+		handle->run->behavior->object_types[handle->index];
+	if (key == "name") {
+		lua_pushlstring(L, type.name.data(), type.name.size());
+		return 1;
+	}
+	lua_pushnil(L);
+	return 1;
+}
+
+int SetModel(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	std::size_t length = 0;
+	const char *text = luaL_checklstring(L, 2, &length);
+	if (length > 64) {
+		return luaL_error(L, "behavior_bad_setter: model must be 0..64 bytes");
+	}
+	handle->run->behavior->object_types[handle->index].model.assign(text, length);
+	lua_settop(L, 1);
+	return 1;
+}
+
+int SetHeight(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	const lua_Integer height = luaL_checkinteger(L, 2);
+	if (height < -32768 || height > 32767) {
+		return luaL_error(L, "behavior_bad_setter: height must be in -32768..32767");
+	}
+	handle->run->behavior->object_types[handle->index].height =
+		static_cast<int>(height);
+	lua_settop(L, 1);
+	return 1;
+}
+
+int SetScale(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	const lua_Number scale = luaL_checknumber(L, 2);
+	if (!std::isfinite(static_cast<double>(scale)) || scale < 0.01 || scale > 100.0) {
+		return luaL_error(L, "behavior_bad_setter: scale must be in 0.01..100.0");
+	}
+	handle->run->behavior->object_types[handle->index].scale =
+		static_cast<double>(scale);
+	lua_settop(L, 1);
+	return 1;
+}
+
+int SetLabel(lua_State *L) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	std::size_t length = 0;
+	const char *text = luaL_checklstring(L, 2, &length);
+	if (length > 64) {
+		return luaL_error(L, "behavior_bad_setter: label must be 0..64 bytes");
+	}
+	handle->run->behavior->object_types[handle->index].label.assign(text, length);
+	lua_settop(L, 1);
+	return 1;
+}
+
+int SetCallback(lua_State *L, bool BehaviorObjectType::*flag, const char *name) {
+	auto *handle = static_cast<ObjectTypeHandle *>(luaL_checkudata(L, 1, kObjectTypeMetatable));
+	if (!lua_isfunction(L, 2)) {
+		return luaL_error(L, "behavior_bad_setter: %s callback must be a function", name);
+	}
+	BehaviorObjectType &type = handle->run->behavior->object_types[handle->index];
+	if (type.*flag) {
+		return luaL_error(
+			L,
+			"behavior_duplicate_callback: object type '%s' already has %s",
+			type.name.c_str(),
+			name
+		);
+	}
+	type.*flag = true;
+	return 0;
+}
+
+int OnCreate(lua_State *L) {
+	return SetCallback(L, &BehaviorObjectType::has_create, "on_create");
+}
+
+int OnTick(lua_State *L) {
+	return SetCallback(L, &BehaviorObjectType::has_tick, "on_tick");
+}
+
+int OnDamage(lua_State *L) {
+	return SetCallback(L, &BehaviorObjectType::has_damage, "on_damage");
+}
+
+int OnDestroy(lua_State *L) {
+	return SetCallback(L, &BehaviorObjectType::has_destroy, "on_destroy");
+}
+
+int RegisterObjectType(lua_State *L) {
+	auto *run = static_cast<RunState *>(lua_touserdata(L, lua_upvalueindex(1)));
+	if (run == nullptr || !run->in_start) {
+		return luaL_error(
+			L,
+			"behavior_outside_start: register_object_type is only available in mod:start"
+		);
+	}
+	std::size_t length = 0;
+	const char *raw_name = luaL_checklstring(L, 2, &length);
+	const std::string name(raw_name, length);
+	const auto object = std::find_if(
+		run->schema->object_types.begin(),
+		run->schema->object_types.end(),
+		[&](const ObjectTypeSchema &candidate) { return candidate.name == name; }
+	);
+	if (object == run->schema->object_types.end()) {
+		return luaL_error(
+			L,
+			"behavior_unknown_object_type: '%s' is not declared by mod:init",
+			name.c_str()
+		);
+	}
+	if (!run->registered.insert(name).second) {
+		return luaL_error(
+			L,
+			"behavior_duplicate_registration: object type '%s' is already registered",
+			name.c_str()
+		);
+	}
+	BehaviorObjectType type;
+	type.name = name;
+	run->behavior->object_types.push_back(std::move(type));
+	PushObjectTypeHandle(L, run, run->behavior->object_types.size() - 1);
+	return 1;
+}
+
+void CreateMetatables(lua_State *L) {
+	luaL_newmetatable(L, kObjectTypeMetatable);
+	lua_newtable(L);
+	SetFunction(L, -1, "set_model", SetModel);
+	SetFunction(L, -1, "set_height", SetHeight);
+	SetFunction(L, -1, "set_scale", SetScale);
+	SetFunction(L, -1, "set_label", SetLabel);
+	SetFunction(L, -1, "on_create", OnCreate);
+	SetFunction(L, -1, "on_tick", OnTick);
+	SetFunction(L, -1, "on_damage", OnDamage);
+	SetFunction(L, -1, "on_destroy", OnDestroy);
+	lua_setfield(L, -2, "__index");
+	lua_pop(L, 1);
+}
+
+bool Fail(const std::string &message, std::string *error) {
+	if (error != nullptr) {
+		*error = message;
+	}
+	return false;
+}
+
+} // namespace
+
+bool RunModBehaviorSandbox(
+	const std::filesystem::path &main_lua,
+	const CompiledModSchema &schema,
+	CompiledModBehavior *behavior,
+	std::string *error
+) {
+	if (behavior == nullptr) {
+		return Fail("mod_behavior: behavior output is null", error);
+	}
+	*behavior = CompiledModBehavior{};
+	if (error != nullptr) {
+		error->clear();
+	}
+
+	lua_State *L = luaL_newstate();
+	if (L == nullptr) {
+		return Fail("mod_behavior: cannot create Lua state", error);
+	}
+	OpenSandbox(L);
+	CreateMetatables(L);
+
+	RunState run;
+	run.schema = &schema;
+	run.behavior = behavior;
+
+	lua_newtable(L);
+	const int mod_arg = lua_gettop(L);
+	if (luaL_loadfile(L, main_lua.string().c_str()) != LUA_OK) {
+		const std::string message = lua_tostring(L, -1);
+		lua_close(L);
+		return Fail("mod_behavior: " + message, error);
+	}
+	lua_pushvalue(L, mod_arg);
+	if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
+		const std::string message = lua_tostring(L, -1);
+		lua_close(L);
+		return Fail("mod_behavior: " + message, error);
+	}
+	if (!lua_istable(L, -1)) {
+		lua_close(L);
+		return Fail("manifest_bad_module: main.lua must return a table", error);
+	}
+	const int module = lua_gettop(L);
+
+	lua_getfield(L, module, "start");
+	if (lua_isnil(L, -1)) {
+		lua_close(L);
+		return true;
+	}
+	if (!lua_isfunction(L, -1)) {
+		lua_close(L);
+		return Fail("mod_behavior: mod:start must be a function", error);
+	}
+	const int start = lua_gettop(L);
+
+	// `mod:start` refers to the module's own local `mod` table, not to `self`.
+	// Install registration functions on that table only for the duration of the
+	// call, using rawset so a module metatable cannot intercept them.
+	lua_pushliteral(L, "register_object_type");
+	lua_pushlightuserdata(L, &run);
+	lua_pushcclosure(L, RegisterObjectType, 1);
+	lua_rawset(L, module);
+
+	PushValidationContext(L);
+	const int ctx = lua_gettop(L);
+
+	run.in_start = true;
+	lua_pushvalue(L, start);
+	lua_pushvalue(L, module);
+	lua_pushvalue(L, ctx);
+	if (lua_pcall(L, 2, 0, 0) != LUA_OK) {
+		const std::string message = lua_tostring(L, -1);
+		lua_close(L);
+		return Fail("mod_behavior: " + message, error);
+	}
+	run.in_start = false;
+
+	lua_pushliteral(L, "register_object_type");
+	lua_pushnil(L);
+	lua_rawset(L, module);
+
+	lua_close(L);
+	return true;
+}
+
+} // namespace vangers::script

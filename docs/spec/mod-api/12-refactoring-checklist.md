@@ -246,7 +246,7 @@
 
 ### P0-C. Поведение
 
-- [ ] **P0-11. `mod:start` и `register_object_type`.**
+- [~] **P0-11. `mod:start` и `register_object_type`.**
   - `mod:register_object_type(name)` возвращает `ObjectType`; сеттеры
     `set_model`, `set_height`, `set_scale`, `set_label`; callbacks
     `on_create`, `on_tick`, `on_damage`, `on_destroy`.
@@ -254,9 +254,17 @@
     ошибки.
   - `mod:on_stop(ctx)` вызывается в обратном порядке после остановки
     новых callbacks/таймеров и до отмены подписок; ошибка — warning.
-  - **Файлы:** `src/script/behavior_host.{h,cpp}`,
+  - **Файлы:** `src/script/mod_behavior.{h,cpp}`,
+    `src/script/behavior_host.{h,cpp}`,
     `src/script/scripted_object.{h,cpp}`,
     `src/script/live_session.cpp`.
+  - **Сделано:** behavior sandbox с `mod:start`, registration proxy,
+    `ObjectType` handle и сеттерами/callbacks, коды
+    `behavior_unknown_object_type` / `behavior_duplicate_registration` /
+    `behavior_duplicate_callback` / `behavior_bad_setter`, CLI
+    `validate` запускает behavior (кроме `--no-behavior`), тесты.
+  - **Осталось:** live-интеграция с `BehaviorHost` и single-player
+    turret; `mod:on_stop`.
   - **Готово:** turret example работает в single-player.
 
 - [ ] **P0-12. `register_multiplayer_mode` и `MultiplayerMode`.**
@@ -322,15 +330,19 @@
   - **Файлы:** `src/script/mod_tool.{h,cpp}`, `tools/vangers_mod.cpp`,
     target `vangers_mod`, `tests/script_mod_tool_test.cpp`.
   - **Сделано:** `RunModTool`, target `vangers_mod`, manifest+schema
-    validation, TOML/JSON dump, hashes, list, exit codes 0/1/2,
-    `contract`, `--no-behavior` принимается (behavior-фаза — P0-18).
+    validation, behavior validation через validation ctx, TOML/JSON dump,
+    hashes, list, exit codes 0/1/2, `contract`, `--no-behavior`.
   - **Готово:** `vangers mod validate mods/turret` и
     `vangers mod schema mods/turret` работают.
 
-- [ ] **P0-18. Validation ctx.**
+- [x] **P0-18. Validation ctx.**
   - Заглушки host-пространств; мутации возвращают
     `nil, not_available`; таймеры не тикают; регистрация записывается.
-  - **Файлы:** `src/script/mod_context.cpp`, `tools/vangers_mod.cpp`.
+  - **Файлы:** `src/script/mod_behavior.cpp`, `tools/vangers_mod.cpp`.
+  - **Сделано:** `ctx` со core- и host-заглушками, `status().connected =
+    false`, пустые `find`/`list`, `local_player = nil`, mutations
+    `nil, not_available`, no-op timer/events, регистрация object types
+    записывается.
   - **Готово:** `validate` работает без игры; `--no-behavior` пропускает
     `mod:start`.
 
@@ -361,6 +373,7 @@
     `tests/script_mod_schema_lua_test.cpp`,
     `tests/script_mod_schema_dump_test.cpp`,
     `tests/script_mod_schema_compile_test.cpp`,
+    `tests/script_mod_behavior_test.cpp`,
     `tests/script_mod_tool_test.cpp`.
   - **Готово:** `ctest -R mod_` зелёный.
 

@@ -68,6 +68,12 @@ const char *kMain =
 	"    object_types = { checkpoint = thing },\n"
 	"  })\n"
 	"end\n"
+	"function mod:start(ctx)\n"
+	"  local thing = mod:register_object_type('example:thing')\n"
+	"  thing:set_model('BtrEng'):set_height(0):set_scale(2.2):set_label('Thing')\n"
+	"  thing:on_tick(function() end)\n"
+	"  assert(ctx.world.status().connected == false)\n"
+	"end\n"
 	"return mod\n";
 
 } // namespace
@@ -213,6 +219,40 @@ int main() {
 		Check(result.exit_code == 1, "bad schema exit", result.out);
 		Check(result.err.find("mod_schema_bad_range") != std::string::npos, "bad schema code", result.err);
 		Check(result.err.find(".lua:") != std::string::npos, "bad schema path", result.err);
+	}
+
+	const std::filesystem::path behavior_bad = root / "mods" / "behavior_bad";
+	WriteFile(
+		behavior_bad / "mod.toml",
+		"schema = 2\n"
+		"name = \"behavior_bad\"\n"
+		"version = \"1.0.0\"\n"
+		"api = 2\n"
+		"requires = []\n"
+		"dependencies = []\n"
+	);
+	WriteFile(
+		behavior_bad / "main.lua",
+		"local mod = ...\n"
+		"function mod:init(mod_schema)\n"
+		"  mod_schema:add_object_type('behavior_bad:thing', { visible_to = 'everyone' })\n"
+		"end\n"
+		"function mod:start()\n"
+		"  mod:register_object_type('behavior_bad:missing')\n"
+		"end\n"
+		"return mod\n"
+	);
+	{
+		const ToolResult result = Run({"mod", "validate", behavior_bad.string()});
+		Check(result.exit_code == 1, "bad behavior exit", result.out);
+		Check(
+			result.err.find("behavior_unknown_object_type") != std::string::npos,
+			"bad behavior code",
+			result.err
+		);
+		const ToolResult schema_only =
+			Run({"mod", "validate", behavior_bad.string(), "--no-behavior"});
+		Check(schema_only.exit_code == 0, "bad behavior skipped with --no-behavior", schema_only.err);
 	}
 
 	const std::filesystem::path content_only = root / "mods" / "content_only";

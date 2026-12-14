@@ -628,6 +628,20 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_mod_schema_compile COMMAND script_mod_schema_compile_test)
 
+	ADD_EXECUTABLE(script_mod_behavior_test
+		script_mod_behavior_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_mod_behavior_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_LINK_LIBRARIES(script_mod_behavior_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_mod_behavior COMMAND script_mod_behavior_test)
+
 	ADD_EXECUTABLE(script_mod_tool_test
 		script_mod_tool_test.cpp
 	)

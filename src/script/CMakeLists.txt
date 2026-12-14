@@ -9,6 +9,7 @@ ADD_LIBRARY(vangers_script STATIC
 	live_save.cpp
 	live_session.cpp
 	mod_manifest.cpp
+	mod_behavior.cpp
 	mod_hash.cpp
 	mod_schema.cpp
 	mod_schema_compile.cpp
