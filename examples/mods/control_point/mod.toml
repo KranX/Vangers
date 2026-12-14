@@ -1,0 +1,6 @@
+schema = 2
+name = "control_point"
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = []

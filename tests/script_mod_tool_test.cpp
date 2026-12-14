@@ -332,6 +332,16 @@ int main() {
 		Check(result.exit_code == 1, "missing mod is an error", result.out);
 	}
 
+#ifdef TEST_EXAMPLES_DIR
+	for (const char *name : {"turret", "control_point", "checkpoint_race", "content_only"}) {
+		const std::filesystem::path example = std::filesystem::path(TEST_EXAMPLES_DIR) / name;
+		const ToolResult result = Run({"mod", "validate", example.string()});
+		Check(result.exit_code == 0, std::string("example validate: ") + name, result.err);
+		const ToolResult schema = Run({"mod", "schema", example.string()});
+		Check(schema.exit_code == 0, std::string("example schema: ") + name, schema.err);
+	}
+#endif
+
 	std::filesystem::remove_all(root, ec);
 	return failures == 0 ? 0 : 1;
 }

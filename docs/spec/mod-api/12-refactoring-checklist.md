@@ -451,7 +451,7 @@
     порядок `add_object_type` не влияет на hash.
   - **Готово:** тесты в CI.
 
-- [ ] **P0-24. Примеры и as-built docs.**
+- [x] **P0-24. Примеры и as-built docs.**
   - `examples/turret`, `control-point`, `checkpoint-race`,
     `content-only` проходят `validate`.
   - Обновить `docs/scripting/spec` и `docs/scripting/network-mods.md`

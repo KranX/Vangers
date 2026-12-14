@@ -650,6 +650,10 @@ IF(VANGERS_SCRIPTING)
 		${PROJECT_SOURCE_DIR}/src
 	)
 
+	TARGET_COMPILE_DEFINITIONS(script_mod_tool_test PRIVATE
+		TEST_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples/mods"
+	)
+
 	TARGET_LINK_LIBRARIES(script_mod_tool_test PRIVATE
 		vangers_script
 	)

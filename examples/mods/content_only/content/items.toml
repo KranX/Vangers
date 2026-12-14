@@ -1,0 +1,4 @@
+[[items]]
+name = "content_only_token"
+title = "Token"
+description = "Content-only example item."

@@ -5,6 +5,14 @@ Status: current implementation reference for the `VANGERS-ENTITIES/3`,
 how a Lua mod runs a multiplayer mode or a side mod without adding a new C++
 game-mode driver.
 
+> **Target API note (revision 6).** The manifest/schema/behavior target is
+> specified in [`docs/spec/mod-api/README.md`](../spec/mod-api/README.md).
+> Schema 2 uses `mod.toml` with `schema = 2`, `main.lua`, `mod:init` and
+> `mod:start`; the older `contract`, `presentation`, `scripted`,
+> `replication` and `zone` names are migration aliases, not target terms.
+> The feature-level status is tracked in
+> [`docs/spec/mod-api/12-refactoring-checklist.md`](../spec/mod-api/12-refactoring-checklist.md).
+
 The short version:
 
 - the server is a relay; it stores, validates and forwards shared state;
