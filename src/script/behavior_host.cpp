@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <map>
 #include <new>
@@ -135,6 +136,7 @@ struct LiveBehaviorHost::Impl {
 		std::string progress_field;
 		std::string timer_field;
 		std::vector<BehaviorSettingDefault> setting_defaults;
+		bool is_host = false;
 		bool finished = false;
 		std::string finish_reason;
 	};
@@ -239,10 +241,22 @@ struct LiveBehaviorHost::Impl {
 		lua_pushlstring(L, mode.name.data(), mode.name.size());
 		lua_pushcclosure(L, LuaCtxModeFinish, 2);
 		lua_setfield(L, -2, "finish");
-		lua_pushcfunction(L, LuaCtxModeObjectType);
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_pushcclosure(L, LuaCtxModeObjectType, 2);
 		lua_setfield(L, -2, "object_type");
-		lua_pushcfunction(L, LuaCtxModeContext);
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_pushcclosure(L, LuaCtxModeContext, 2);
 		lua_setfield(L, -2, "context");
+		lua_pushlightuserdata(L, this);
+		lua_pushlstring(L, mode.name.data(), mode.name.size());
+		lua_pushcclosure(L, LuaCtxModeIsHost, 2);
+		lua_setfield(L, -2, "is_host");
+		lua_pushcfunction(L, LuaCtxModeSetCompass);
+		lua_setfield(L, -2, "set_compass");
+		lua_pushcfunction(L, LuaCtxModeSetSpawn);
+		lua_setfield(L, -2, "set_spawn");
 		lua_setfield(L, ctx, "multiplayer_mode");
 
 		return luaL_ref(L, LUA_REGISTRYINDEX);
@@ -661,6 +675,7 @@ struct LiveBehaviorHost::Impl {
 		SetFunction(L, -1, "on_tick", LuaOnTick);
 		SetFunction(L, -1, "on_damage", LuaOnDamage);
 		SetFunction(L, -1, "on_destroy", LuaOnDestroy);
+		lua_pushcclosure(L, LuaObjectTypeIndex, 1);
 		lua_setfield(L, -2, "__index");
 		lua_pop(L, 1);
 
@@ -709,6 +724,32 @@ struct LiveBehaviorHost::Impl {
 		return static_cast<ObjectTypeHandle *>(
 			luaL_checkudata(L, 1, kLiveObjectTypeMetatable)
 		);
+	}
+
+	static int LuaObjectTypeIndex(lua_State *L) {
+		if (lua_type(L, 2) == LUA_TSTRING) {
+			const char *key = lua_tostring(L, 2);
+			if (key != nullptr && std::strcmp(key, "name") == 0) {
+				auto *handle = static_cast<ObjectTypeHandle *>(
+					luaL_testudata(L, 1, kLiveObjectTypeMetatable)
+				);
+				if (handle == nullptr || handle->type == nullptr) {
+					lua_pushnil(L);
+				} else {
+					lua_pushlstring(
+						L,
+						handle->type->name.data(),
+						handle->type->name.size()
+					);
+				}
+				return 1;
+			}
+		}
+		lua_pushvalue(L, lua_upvalueindex(1));
+		lua_pushvalue(L, 2);
+		lua_gettable(L, -2);
+		lua_remove(L, -2);
+		return 1;
 	}
 
 	static int LuaSetModel(lua_State *L) {
@@ -1273,13 +1314,120 @@ struct LiveBehaviorHost::Impl {
 	}
 
 	static int LuaCtxModeObjectType(lua_State *L) {
-		lua_pushnil(L);
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *raw_name = lua_tolstring(L, lua_upvalueindex(2), &length);
+		std::size_t slot_length = 0;
+		const char *slot = luaL_checklstring(L, 1, &slot_length);
+		if (impl == nullptr || raw_name == nullptr) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "not_available");
+			return 2;
+		}
+		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
+		if (mode == nullptr || mode->schema == nullptr) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "unknown_mode");
+			return 2;
+		}
+		const std::string slot_name(slot, slot_length);
+		const auto binding = std::find_if(
+			mode->schema->slots.begin(),
+			mode->schema->slots.end(),
+			[&](const ObjectTypeSlot &candidate) { return candidate.slot == slot_name; }
+		);
+		if (binding == mode->schema->slots.end()) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "unknown_slot");
+			return 2;
+		}
+		ObjectType *type =
+			impl->FindMutable(CanonicalObjectName(mode->module, binding->object_type_name));
+		if (type == nullptr) {
+			lua_pushnil(L);
+			lua_pushliteral(L, "unregistered_object_type");
+			return 2;
+		}
+		void *memory = lua_newuserdatauv(L, sizeof(ObjectTypeHandle), 0);
+		auto *handle = new (memory) ObjectTypeHandle;
+		handle->impl = impl;
+		handle->type = type;
+		luaL_setmetatable(L, kLiveObjectTypeMetatable);
 		return 1;
 	}
 
 	static int LuaCtxModeContext(lua_State *L) {
-		lua_pushnil(L);
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *raw_name = lua_tolstring(L, lua_upvalueindex(2), &length);
+		if (impl == nullptr || raw_name == nullptr) {
+			lua_pushnil(L);
+			return 1;
+		}
+		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
+		if (mode == nullptr) {
+			lua_pushnil(L);
+			return 1;
+		}
+		lua_newtable(L);
+		lua_pushlstring(L, mode->name.data(), mode->name.size());
+		lua_setfield(L, -2, "multiplayer_mode_name");
+		lua_pushinteger(L, mode->schema != nullptr ? mode->schema->version : 1);
+		lua_setfield(L, -2, "multiplayer_mode_version");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "world_id");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "station_id");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "host_station_id");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "tick");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "time_ms");
+		lua_newtable(L);
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "x");
+		lua_pushinteger(L, 0);
+		lua_setfield(L, -2, "y");
+		lua_setfield(L, -2, "map_size");
+		lua_newtable(L);
+		if (mode->settings != LUA_NOREF) {
+			lua_rawgeti(L, LUA_REGISTRYINDEX, mode->settings);
+			lua_pushnil(L);
+			while (lua_next(L, -2) != 0) {
+				lua_pushvalue(L, -2);
+				lua_insert(L, -2);
+				lua_settable(L, -5);
+			}
+			lua_pop(L, 1);
+		}
+		lua_setfield(L, -2, "settings");
 		return 1;
+	}
+
+	static int LuaCtxModeIsHost(lua_State *L) {
+		auto *impl = static_cast<Impl *>(lua_touserdata(L, lua_upvalueindex(1)));
+		std::size_t length = 0;
+		const char *raw_name = lua_tolstring(L, lua_upvalueindex(2), &length);
+		if (impl == nullptr || raw_name == nullptr) {
+			lua_pushboolean(L, 0);
+			return 1;
+		}
+		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
+		lua_pushboolean(L, mode != nullptr && mode->is_host ? 1 : 0);
+		return 1;
+	}
+
+	static int LuaCtxModeSetCompass(lua_State *L) {
+		lua_pushnil(L);
+		lua_pushliteral(L, "not_available");
+		return 2;
+	}
+
+	static int LuaCtxModeSetSpawn(lua_State *L) {
+		lua_pushnil(L);
+		lua_pushliteral(L, "not_available");
+		return 2;
 	}
 
 	static void PushObjectMethod(

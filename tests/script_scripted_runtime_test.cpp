@@ -153,6 +153,32 @@ int main() {
 		}),
 		"live schema2 mode start log"
 	);
+	std::string log_dump;
+	for (const std::string &line : logs) {
+		log_dump += line;
+		log_dump += '\n';
+	}
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:mode type\tlive:turret") != std::string::npos;
+		}),
+		"live schema2 mode object type",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:mode context\tlive:hold\t30000") != std::string::npos;
+		}),
+		"live schema2 mode context",
+		log_dump
+	);
+	Check(
+		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
+			return line.find("live:mode host flag\tfalse") != std::string::npos;
+		}),
+		"live schema2 mode is_host",
+		log_dump
+	);
 	Check(
 		std::any_of(logs.begin(), logs.end(), [](const std::string &line) {
 			return line == "live:mode tick\t33";

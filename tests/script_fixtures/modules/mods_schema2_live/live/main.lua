@@ -1,7 +1,7 @@
 local mod = ...
 
 function mod:init(mod_schema)
-	mod_schema:add_object_type("live:turret", {
+	local turret_type = mod_schema:add_object_type("live:turret", {
 		visible_to = "everyone",
 		properties = {
 			angle = {
@@ -17,6 +17,9 @@ function mod:init(mod_schema)
 	})
 
 	mod_schema:add_multiplayer_mode("live:hold", {
+		object_types = {
+			turret = turret_type,
+		},
 		settings = {
 			hold_ms = {
 				type = "int",
@@ -56,7 +59,16 @@ function mod:start(ctx)
 	mode:set_title("Hold")
 	mode:set_setting_default("hold_ms", 30000)
 	mode:on_start(function(callback_ctx)
+		local turret_type, type_error = callback_ctx.multiplayer_mode.object_type("turret")
+		local mode_ctx = callback_ctx.multiplayer_mode.context()
 		callback_ctx.log("mode start", callback_ctx.multiplayer_mode.setting("hold_ms"))
+		callback_ctx.log("mode type", turret_type and turret_type.name or "nil", type_error or "")
+		callback_ctx.log(
+			"mode context",
+			mode_ctx and mode_ctx.multiplayer_mode_name or "nil",
+			mode_ctx and mode_ctx.settings.hold_ms or "nil"
+		)
+		callback_ctx.log("mode host flag", callback_ctx.multiplayer_mode.is_host())
 	end)
 	mode:on_tick(function(callback_ctx, dt_ms)
 		callback_ctx.log("mode tick", dt_ms)

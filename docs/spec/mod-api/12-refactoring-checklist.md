@@ -340,15 +340,22 @@
   - **Готово:** turret и control-point создают объекты; `on_rejected`
     приходит; stale revision обрабатывается.
 
-- [ ] **P0-15. `ctx.multiplayer_mode` и контекст режима.**
+- [~] **P0-15. `ctx.multiplayer_mode` и контекст режима.**
   - `context`, `setting`, `is_host`, `object_type`, `show_message`,
     `set_compass`, `set_spawn`, `finish`.
   - `ctx.settings`; обычная single-player кампания →
     `context() == nil`.
-  - **Файлы:** `src/script/live_session.cpp`,
-    `src/script/game_mode.cpp`.
-  - **Готово:** control-point проходит; single-player не активирует
-    режим.
+  - **Файлы:** `src/script/behavior_host.cpp`,
+    `src/script/live_session.cpp`, `src/script/game_mode.cpp`.
+  - **Сделано:** live mode ctx с `settings`, `multiplayer_mode.setting/
+    is_host/object_type/context/show_message/finish`; `context()` отдаёт
+    mode name/version/settings; `object_type(slot)` возвращает
+    `ObjectType` handle; `set_compass`/`set_spawn` возвращают
+    `nil, not_available`; тест на control-point-style mode.
+  - **Осталось:** `set_compass`/`set_spawn` intents в live session,
+    world/station/tick значения из `LiveScriptSession`, различие
+    single-player `context() == nil`.
+  - **Готово:** control-point читает `ctx.settings` и `mode_ctx`.
 
 - [x] **P0-16. `vangers.api` и `vangers.mods`.**
   - `api.version = 2`, `engine_version`, `features`, `require`.
