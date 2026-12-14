@@ -663,9 +663,12 @@ Side-mod roles use the active mode's default authority. Under
 host-only default rejects the turret unless it declares a rule for the turret
 roles.
 
-## 11. Worked example: hot zone
+## 11. Worked example: hot zone (legacy schema 1)
 
-The example mode `example:hot_zone` demonstrates a complete scripted mode:
+The legacy reference mode `example:hot_zone` now lives in
+`tests/script_fixtures/legacy_mods/example/hot_zone.lua`; the shipped
+`scripts/mods/example` is schema 2 and uses `example:control_point` instead.
+The legacy mode demonstrates a complete scripted schema 1 mode:
 
 - the host creates one `example:hot_zone_zone` record (`global`, host-only
   create/update/delete);

@@ -1484,7 +1484,6 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 	TARGET_COMPILE_DEFINITIONS(script_live_session_test PRIVATE
 		TEST_SCRIPTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
 		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
-		TEST_SOURCE_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
 	)
 
 	TARGET_LINK_LIBRARIES(script_live_session_test PRIVATE

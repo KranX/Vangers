@@ -357,7 +357,7 @@ A content mode with `kind = "scripted"` and `win_condition = "scripted"` does
 not use a C++ driver. Its rules are a Lua module registered by name:
 
 ```lua
-vangers.mode.register("example:hot_zone", {
+vangers.mode.register("example:control_point", {
 	on_start = function(ctx) end,
 	on_host_start = function(ctx) end,
 	on_tick = function(ctx) end,

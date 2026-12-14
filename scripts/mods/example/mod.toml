@@ -1,5 +1,6 @@
+schema = 2
 name = "example"
-entry = "mods/example/init.lua"
-api = 1
-capabilities = ["content"]
-content = ["content/types.toml"]
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = []

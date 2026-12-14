@@ -575,12 +575,26 @@
   - **Готово:** command-тесты; capability `inventory`, `trade`,
     `combat`, `spawn`, `travel`.
 
-- [ ] **P1-07. Встроенные моды на schema 2.**
+- [x] **P1-07. Встроенные моды на schema 2.**
   - `scripts/mods/turret` и `scripts/mods/example`: `mod:init` /
     `mod:start`, `requires`, `add_object_type`, `add_multiplayer_mode`.
   - `hot_zone` → `control_point`.
   - **Файлы:** `scripts/mods/**`, `tests/script_fixtures/**`.
-  - **Готово:** игра запускается; `types.toml` / `modes.toml` не нужны.
+  - **Сделано:** оба встроенных мода переписаны на `mod.toml` schema 2
+    с `main.lua`, `requires` и `mod:init`/`mod:start`;
+    `scripts/mods/example` объявляет
+    `example:control_point_marker`, `example:control_point_result` и
+    режим `example:control_point` (вместо `example:hot_zone`);
+    `scripts/mods/turret` объявляет `turret:turret` и не регистрирует
+    режим. `types.toml`/`modes.toml` и legacy `init.lua` из
+    `scripts/mods` удалены. Полные schema 1 сценарии (`example:snake`,
+    timed race, campaign, `hot_zone`, key-туррель) перенесены в
+    `tests/script_fixtures/legacy_mods/**`, чтобы сохранить покрытие.
+  - **Готово:** `script_game_mode_test` проверяет, что legacy-загрузчик
+    не видит schema 2 типы/режимы, а live-сессия компилирует
+    `example:control_point` и регистрирует `turret:turret`;
+    `script_live_session_test` гоняет legacy-поведение из фикстур;
+    `vangers_mod validate`/`schema` проходят для обоих встроенных модов.
 
 - [x] **P1-08. `requires` enforcement.**
   - `ctx` не содержит неразрешённых пространств;

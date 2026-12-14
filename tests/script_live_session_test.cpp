@@ -2231,7 +2231,7 @@ vangers.mode.register("test:scripted", {
 	Check(scripted_session.Initialize(&error), "initialize hot zone session", error);
 	Check(
 		scripted_session.Engine().LoadFile(
-			std::string(TEST_SOURCE_SCRIPTS_DIR) + "/mods/example/hot_zone.lua", &error
+			std::string(TEST_SCRIPTS_DIR) + "/legacy_mods/example/hot_zone.lua", &error
 		),
 		"load hot zone script",
 		error
@@ -2397,7 +2397,7 @@ vangers.mode.register("test:scripted", {
 	Check(turret_session.Initialize(&error), "initialize turret session", error);
 	Check(
 		turret_session.Engine().LoadFile(
-			std::string(TEST_SOURCE_SCRIPTS_DIR) + "/mods/turret/turret.lua", &error
+			std::string(TEST_SCRIPTS_DIR) + "/legacy_mods/turret/turret.lua", &error
 		),
 		"load turret script",
 		error

@@ -1,7 +1,9 @@
 #include "network_game_config.h"
+#include "script/behavior_host.h"
 #include "script/game_data.h"
 #include "script/game_mode.h"
 #include "script/live_session.h"
+#include "script/scripted_runtime.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -611,20 +613,20 @@ int main() {
 	);
 	Check(
 		shipped.LoadContentPacks(std::string(TEST_SCRIPTS_DIR) + "/mods", &warnings, &error),
-		"load shipped example mod",
+		"load shipped schema 2 mods",
 		error
 	);
-	const GameModeDefinition *shipped_snake = shipped.FindGameMode("example:snake");
-	Check(shipped_snake != nullptr, "shipped snake mode exists");
-	Check(shipped_snake != nullptr && shipped_snake->title == "Snake", "shipped snake title");
 	Check(
-		shipped_snake != nullptr && shipped_snake->checkpoints.size() == 9,
-		"shipped snake checkpoint count"
+		shipped.FindGameMode("example:snake") == nullptr,
+		"schema 2 built-in mods add no legacy game modes"
+	);
+	Check(
+		shipped.Types().Find(TypeCategory::Object, "turret:turret") == nullptr,
+		"schema 2 built-in mods add no legacy types"
 	);
 
-	// Full live-session startup validates that the shipped mod is accepted by
-	// the same loader the game uses (manifest, entry module, content pack and
-	// type sealing), not just by the content parser.
+	// Full live-session startup validates that the shipped mods compile through
+	// the schema 2 path and register their behavior types and modes.
 	std::error_code ec;
 	if (std::filesystem::is_regular_file(
 			std::filesystem::path(TEST_BIN_DIR) / "worlds.prm", ec
@@ -633,11 +635,15 @@ int main() {
 		live.SetExtTypesEnabled(true);
 		error.clear();
 		Check(live.Initialize(&error), "initialize live session", error);
-		const GameModeDefinition *live_snake = live.Data().FindGameMode("example:snake");
-		Check(live_snake != nullptr, "live snake mode exists");
 		Check(
-			live_snake != nullptr && live_snake->checkpoints.size() == 9,
-			"live snake checkpoint count"
+			live.ModGameModes().Find("example:control_point") != nullptr,
+			"schema 2 example control point mode is compiled"
+		);
+		Check(live.ScriptedObjects() != nullptr, "schema 2 object runtime is available");
+		Check(
+			live.ScriptedObjects() != nullptr &&
+				live.ScriptedObjects()->Behaviors().Has("turret:turret"),
+			"schema 2 turret type is registered"
 		);
 	}
 
