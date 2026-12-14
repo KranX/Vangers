@@ -5,11 +5,13 @@ on:
     branches:
       - master
       - alpha
+      - feature/architecture
       - msvc
   pull_request:
     branches:
       - master
       - alpha
+      - feature/architecture
   workflow_dispatch:
 
 permissions:
