@@ -27,47 +27,54 @@ void Check(bool condition, const char *name, const std::string &detail) {
 	std::cerr << '\n';
 }
 
-std::vector<vangers::network::NetworkGameConfigField> State() {
-	using vangers::network::NetworkGameConfigField;
-	NetworkGameConfigField index;
+std::vector<vangers::network::NetworkObjectProperty> Properties() {
+	using vangers::network::NetworkObjectProperty;
+	NetworkObjectProperty index;
 	index.name = "index";
 	index.type = 1;
 	index.int_value = 4;
-	NetworkGameConfigField label;
+	NetworkObjectProperty label;
 	label.name = "label";
 	label.type = 3;
 	label.text_value = "snake";
 	return {index, label};
 }
 
-vangers::network::NetworkEntityFieldSchema IntField(
+vangers::network::NetworkObjectPropertySchema IntProperty(
 	const char *name,
 	std::int64_t minimum,
 	std::int64_t maximum,
 	bool required = false
 ) {
-	vangers::network::NetworkEntityFieldSchema field;
-	field.name = name;
-	field.type = vangers::network::NetworkEntityFieldType::Int;
-	field.min_value = minimum;
-	field.max_value = maximum;
-	field.required = required;
-	return field;
+	vangers::network::NetworkObjectPropertySchema property;
+	property.name = name;
+	property.type = vangers::network::NetworkObjectPropertyType::Int;
+	property.min_value = minimum;
+	property.max_value = maximum;
+	property.required = required;
+	return property;
 }
 
-vangers::network::NetworkEntityFieldSchema TextField(
+vangers::network::NetworkObjectPropertySchema TextProperty(
 	const char *name,
 	std::uint16_t max_length,
 	bool required = false,
 	bool opaque = false
 ) {
-	vangers::network::NetworkEntityFieldSchema field;
-	field.name = name;
-	field.type = vangers::network::NetworkEntityFieldType::Text;
-	field.max_text_bytes = max_length;
-	field.required = required;
-	field.opaque = opaque;
-	return field;
+	vangers::network::NetworkObjectPropertySchema property;
+	property.name = name;
+	property.type = vangers::network::NetworkObjectPropertyType::Text;
+	property.max_text_bytes = max_length;
+	property.required = required;
+	property.opaque = opaque;
+	return property;
+}
+
+vangers::network::NetworkObjectPropertySchema BoolProperty(const char *name) {
+	vangers::network::NetworkObjectPropertySchema property;
+	property.name = name;
+	property.type = vangers::network::NetworkObjectPropertyType::Bool;
+	return property;
 }
 
 std::vector<std::uint8_t> FromHex(const std::string &hex) {
@@ -86,162 +93,313 @@ std::vector<std::uint8_t> FromHex(const std::string &hex) {
 int main() {
 	using namespace vangers::network;
 
-	NetworkEntityTypeRegistry registry;
-	NetworkEntityType snake{"example:snake", 1, 0, 0x1111};
-	snake.state_schema = {
-		IntField("index", 1, 9, true),
-		TextField("label", 16),
+	NetworkObjectTypeRegistry registry;
+	NetworkObjectType snake;
+	snake.name = "example:snake";
+	snake.version = 1;
+	snake.visible_to = NetworkObjectVisibility::Everyone;
+	snake.team = 3;
+	snake.properties = {
+		IntProperty("index", 1, 9, true),
+		TextProperty("label", 16),
+		BoolProperty("active"),
 	};
-	registry.types = {
-		std::move(snake),
-		NetworkEntityType{"example:beacon", 1, 1, 0x2222},
-	};
-	SealNetworkEntityTypes(&registry);
+	snake.content_hash = ComputeNetworkObjectTypeContentHash(snake);
+	NetworkObjectType beacon;
+	beacon.name = "example:beacon";
+	beacon.version = 1;
+	beacon.visible_to = NetworkObjectVisibility::Owner;
+	beacon.content_hash = ComputeNetworkObjectTypeContentHash(beacon);
+	registry.types = {std::move(snake), std::move(beacon)};
+	SealNetworkObjectTypes(&registry);
 	Check(registry.types[0].name == "example:beacon", "registry sorted");
-	Check(NetworkEntityTypeSymbol(registry, "example:snake") == 1, "symbol lookup");
-
-	const std::vector<std::uint8_t> type_bytes = SerializeNetworkEntityTypes(registry);
-	NetworkEntityTypeRegistry parsed_registry;
-	std::string error;
-	Check(ParseNetworkEntityTypes(type_bytes.data(), type_bytes.size(), &parsed_registry, &error), "types parse");
-	Check(SameNetworkEntityTypes(registry, parsed_registry), "types roundtrip");
-	Check(parsed_registry.types[0].content_hash == 0x2222, "type content hash");
+	Check(NetworkObjectTypeSymbol(registry, "example:snake") == 1, "symbol lookup");
 	Check(
-		parsed_registry.types[1].state_schema.size() == 2 &&
-			parsed_registry.types[1].state_schema[0].name == "index" &&
-			parsed_registry.types[1].state_schema[0].required &&
-			parsed_registry.types[1].state_schema[1].max_text_bytes == 16,
-		"type state schema"
+		ComputeNetworkObjectTypeContentHash(registry.types[1]) ==
+			registry.types[1].content_hash,
+		"type content hash is stable"
+	);
+
+	const std::vector<std::uint8_t> type_bytes = SerializeNetworkObjectTypes(registry);
+	NetworkObjectTypeRegistry parsed_registry;
+	std::string error;
+	Check(
+		ParseNetworkObjectTypes(type_bytes.data(), type_bytes.size(), &parsed_registry, &error),
+		"types parse",
+		error
+	);
+	Check(SameNetworkObjectTypes(registry, parsed_registry), "types roundtrip");
+	Check(
+		parsed_registry.types[1].visible_to == NetworkObjectVisibility::Everyone &&
+			parsed_registry.types[1].team == 3,
+		"type visibility and team"
 	);
 	Check(
-		ComputeNetworkEntityTypesHash(registry) ==
-			ComputeNetworkEntityTypesHash(parsed_registry),
+		parsed_registry.types[1].content_hash == registry.types[1].content_hash,
+		"type content hash roundtrip"
+	);
+	Check(
+		parsed_registry.types[1].properties.size() == 3 &&
+			parsed_registry.types[1].properties[0].name == "active" &&
+			parsed_registry.types[1].properties[1].name == "index" &&
+			parsed_registry.types[1].properties[1].required &&
+			parsed_registry.types[1].properties[2].name == "label" &&
+			parsed_registry.types[1].properties[2].max_text_bytes == 16,
+		"type property schema"
+	);
+	Check(
+		ComputeNetworkObjectTypesHash(registry) ==
+			ComputeNetworkObjectTypesHash(parsed_registry),
 		"types hash"
 	);
-	NetworkEntityTypeRegistry changed = registry;
-	changed.types[0].content_hash = 0x3333;
-	Check(!SameNetworkEntityTypes(registry, changed), "type content hash mismatch");
+	NetworkObjectTypeRegistry changed = registry;
+	changed.types[0].content_hash ^= 1;
+	Check(!SameNetworkObjectTypes(registry, changed), "type content hash mismatch");
 	Check(
-		ComputeNetworkEntityTypesHash(registry) != ComputeNetworkEntityTypesHash(changed),
+		ComputeNetworkObjectTypesHash(registry) != ComputeNetworkObjectTypesHash(changed),
 		"type content hash changes the aggregate"
 	);
-	NetworkEntityTypeRegistry changed_schema = registry;
-	changed_schema.types[1].state_schema[0].max_value = 10;
-	Check(!SameNetworkEntityTypes(registry, changed_schema), "type schema mismatch");
+	NetworkObjectTypeRegistry changed_schema = registry;
+	changed_schema.types[1].properties[1].max_value = 10;
+	Check(!SameNetworkObjectTypes(registry, changed_schema), "type schema mismatch");
 	Check(
-		ComputeNetworkEntityTypesHash(registry) !=
-			ComputeNetworkEntityTypesHash(changed_schema),
+		ComputeNetworkObjectTypesHash(registry) !=
+			ComputeNetworkObjectTypesHash(changed_schema),
 		"type schema changes the aggregate"
 	);
+	NetworkObjectTypeRegistry changed_visibility = registry;
+	changed_visibility.types[1].visible_to = NetworkObjectVisibility::Team;
+	changed_visibility.types[1].team = 7;
+	Check(
+		!SameNetworkObjectTypes(registry, changed_visibility),
+		"type visibility mismatch"
+	);
+	Check(
+		ComputeNetworkObjectTypeContentHash(registry.types[1]) !=
+			ComputeNetworkObjectTypeContentHash(changed_visibility.types[1]),
+		"visibility changes content hash"
+	);
 
-	NetworkEntityTypeRegistry fixture;
-	NetworkEntityType snake_type{"example:snake_checkpoint", 2, 0, 0x0123456789abcdefull};
-	snake_type.state_schema = {
-		TextField("mode", 96, true, true),
-		IntField("checkpoint_index", 0, 63),
+	// Symbol ids are deterministic from sorted names, regardless of input order.
+	NetworkObjectTypeRegistry reversed;
+	reversed.types = {registry.types[1], registry.types[0]};
+	SealNetworkObjectTypes(&reversed);
+	Check(
+		NetworkObjectTypeSymbol(reversed, "example:snake") ==
+			NetworkObjectTypeSymbol(registry, "example:snake"),
+		"symbol ids are deterministic"
+	);
+
+	NetworkObjectTypeRegistry fixture;
+	NetworkObjectType snake_type;
+	snake_type.name = "example:snake_checkpoint";
+	snake_type.version = 2;
+	snake_type.visible_to = NetworkObjectVisibility::Everyone;
+	snake_type.team = 4;
+	snake_type.properties = {
+		TextProperty("mode", 96, true, true),
+		IntProperty("checkpoint_index", 0, 63),
 	};
-	NetworkEntityType beacon_type{"example:beacon", 1, 1, 0x1111222233334444ull};
+	snake_type.content_hash = ComputeNetworkObjectTypeContentHash(snake_type);
+	NetworkObjectType beacon_type;
+	beacon_type.name = "example:beacon";
+	beacon_type.version = 1;
+	beacon_type.visible_to = NetworkObjectVisibility::Owner;
+	beacon_type.content_hash = ComputeNetworkObjectTypeContentHash(beacon_type);
 	fixture.types.push_back(std::move(snake_type));
 	fixture.types.push_back(std::move(beacon_type));
-	SealNetworkEntityTypes(&fixture);
-	// Must match the Rust `cross_language_fixture_hash_is_stable` test. The
-	// relay parses the client registry and compares this aggregate hash.
+	SealNetworkObjectTypes(&fixture);
 	Check(
-		ComputeNetworkEntityTypesHash(fixture) == 0x80988d32ff4910f9ull,
-		"cross-language type registry hash"
+		ComputeNetworkObjectTypesHash(fixture) == 3715789010551523884ull,
+		"v4 type registry golden hash"
 	);
-	// Same fixture as the Rust `cross_language_fixture_hash_is_stable` test.
 	Check(
-		SerializeNetworkEntityTypes(fixture) ==
+		SerializeNetworkObjectTypes(fixture) ==
 			FromHex(
-				"02000e006578616d706c653a626561636f6e0100014444333322221111000018006578616d706c"
-				"653a736e616b655f636865636b706f696e74020000efcdab8967452301020004006d6f646503"
-				"000000000000000000000000000000006000031000636865636b706f696e745f696e64657801"
-				"00000000000000003f00000000000000000100"
+				"02000e006578616d706c653a626561636f6e0100020000000cda309e0c5962dd18"
+				"006578616d706c653a736e616b655f636865636b706f696e74020004010402001000"
+				"636865636b706f696e745f696e64657801010000000000000000013f0000000000"
+				"000000000004006d6f64650300000160000101d3023a342ff76a99"
 			),
-		"cross-language type registry bytes"
+		"v4 type registry golden bytes"
 	);
 
 	std::string state_error;
 	Check(
-		ValidateNetworkEntityState(registry.types[1], State(), &state_error),
-		"declared state accepted",
+		ValidateNetworkObjectProperties(registry.types[1], Properties(), &state_error),
+		"declared properties accepted",
 		state_error
 	);
-	std::vector<NetworkGameConfigField> missing = State();
+	std::vector<NetworkObjectProperty> missing = Properties();
 	missing.erase(missing.begin());
 	Check(
-		!ValidateNetworkEntityState(registry.types[1], missing, &state_error),
-		"missing required state rejected"
+		!ValidateNetworkObjectProperties(registry.types[1], missing, &state_error),
+		"missing required property rejected"
 	);
-	std::vector<NetworkGameConfigField> wrong_type = State();
+	std::vector<NetworkObjectProperty> wrong_type = Properties();
 	wrong_type[0].text_value = "four";
 	wrong_type[0].type = 3;
 	Check(
-		!ValidateNetworkEntityState(registry.types[1], wrong_type, &state_error),
-		"wrong state type rejected"
+		!ValidateNetworkObjectProperties(registry.types[1], wrong_type, &state_error),
+		"wrong property type rejected"
 	);
-	std::vector<NetworkGameConfigField> out_of_range = State();
+	std::vector<NetworkObjectProperty> out_of_range = Properties();
 	out_of_range[0].int_value = 10;
 	Check(
-		!ValidateNetworkEntityState(registry.types[1], out_of_range, &state_error),
-		"out-of-range state rejected"
+		!ValidateNetworkObjectProperties(registry.types[1], out_of_range, &state_error),
+		"out-of-range property rejected"
 	);
-	std::vector<NetworkGameConfigField> unknown = State();
-	unknown.push_back(NetworkGameConfigField{"extra", 1, 1, std::string()});
+	std::vector<NetworkObjectProperty> unknown = Properties();
+	unknown.push_back(NetworkObjectProperty{"extra", 1, 1, std::string()});
 	Check(
-		!ValidateNetworkEntityState(registry.types[1], unknown, &state_error),
-		"undeclared state field rejected"
+		!ValidateNetworkObjectProperties(registry.types[1], unknown, &state_error),
+		"undeclared property rejected"
 	);
-	std::vector<NetworkGameConfigField> long_label = State();
+	std::vector<NetworkObjectProperty> long_label = Properties();
 	long_label[1].text_value = "0123456789abcdefg";
 	Check(
-		!ValidateNetworkEntityState(registry.types[1], long_label, &state_error),
-		"state text length rejected"
+		!ValidateNetworkObjectProperties(registry.types[1], long_label, &state_error),
+		"property text length rejected"
 	);
 	Check(
-		ValidateNetworkEntityState(registry.types[0], unknown, &state_error),
-		"type without schema keeps untyped state"
+		ValidateNetworkObjectProperties(registry.types[0], unknown, &state_error),
+		"type without schema keeps untyped properties"
 	);
 
-	const NetworkEntityTypeAck ack{1, 2, ComputeNetworkEntityTypesHash(registry)};
-	NetworkEntityTypeAck parsed_ack;
-	const std::vector<std::uint8_t> ack_bytes = SerializeNetworkEntityTypeAck(ack);
-	Check(ParseNetworkEntityTypeAck(ack_bytes.data(), ack_bytes.size(), &parsed_ack, &error), "ack parse");
+	const NetworkObjectTypeAck ack{1, 2, ComputeNetworkObjectTypesHash(registry)};
+	NetworkObjectTypeAck parsed_ack;
+	const std::vector<std::uint8_t> ack_bytes = SerializeNetworkObjectTypeAck(ack);
+	Check(
+		ParseNetworkObjectTypeAck(ack_bytes.data(), ack_bytes.size(), &parsed_ack, &error),
+		"ack parse"
+	);
 	Check(parsed_ack.hash == ack.hash && parsed_ack.count == 2, "ack roundtrip");
 
-	const NetworkEntityCreateRequest create{
-		7, 1, 1, 3, 100, 200, 4, State()
-	};
-	NetworkEntityCreateRequest parsed_create;
-	const std::vector<std::uint8_t> create_bytes = SerializeNetworkEntityCreate(create);
-	Check(ParseNetworkEntityCreate(create_bytes.data(), create_bytes.size(), &parsed_create, &error), "create parse");
+	NetworkObjectCreateRequest create;
+	create.client_seq = 7;
+	create.type_symbol = 1;
+	create.type_version = 1;
+	create.world = 3;
+	create.x = 100;
+	create.y = 200;
+	create.radius = 4;
+	create.visible_to = NetworkObjectVisibility::Team;
+	create.team = 9;
+	create.properties = Properties();
+	NetworkObjectCreateRequest parsed_create;
+	const std::vector<std::uint8_t> create_bytes = SerializeNetworkObjectCreate(create);
+	Check(
+		ParseNetworkObjectCreate(create_bytes.data(), create_bytes.size(), &parsed_create, &error),
+		"create parse",
+		error
+	);
 	Check(parsed_create.client_seq == 7 && parsed_create.world == 3, "create header");
-	Check(parsed_create.state.size() == 2 && parsed_create.state[0].name == "index", "create state");
+	Check(
+		parsed_create.visible_to == NetworkObjectVisibility::Team &&
+			parsed_create.team == 9,
+		"create visibility and team"
+	);
+	Check(
+		parsed_create.properties.size() == 2 &&
+			parsed_create.properties[0].name == "index",
+		"create properties"
+	);
 
-	const NetworkEntityUpdateRequest update{
-		NetworkEntityId{5, 2}, 9, 101, 201, 4, State()
-	};
-	NetworkEntityUpdateRequest parsed_update;
-	const std::vector<std::uint8_t> update_bytes = SerializeNetworkEntityUpdate(update);
-	Check(ParseNetworkEntityUpdate(update_bytes.data(), update_bytes.size(), &parsed_update, &error), "update parse");
-	Check(parsed_update.id.index == 5 && parsed_update.id.generation == 2, "update id");
+	NetworkObjectUpdateRequest update;
+	update.id = NetworkObjectId{5, 2};
+	update.revision = 9;
+	update.x = 101;
+	update.y = 201;
+	update.radius = 4;
+	update.visible_to = NetworkObjectVisibility::Owner;
+	update.properties = Properties();
+	NetworkObjectUpdateRequest parsed_update;
+	const std::vector<std::uint8_t> update_bytes = SerializeNetworkObjectUpdate(update);
+	Check(
+		ParseNetworkObjectUpdate(update_bytes.data(), update_bytes.size(), &parsed_update, &error),
+		"update parse",
+		error
+	);
+	Check(
+		parsed_update.id.index == 5 && parsed_update.id.generation == 2,
+		"update id"
+	);
 	Check(parsed_update.revision == 9, "update revision");
+	Check(parsed_update.team == -1, "update empty team");
 
-	const NetworkEntityDeleteRequest del{NetworkEntityId{5, 2}};
-	NetworkEntityDeleteRequest parsed_del;
-	const std::vector<std::uint8_t> del_bytes = SerializeNetworkEntityDelete(del);
-	Check(ParseNetworkEntityDelete(del_bytes.data(), del_bytes.size(), &parsed_del, &error), "delete parse");
+	const NetworkObjectDeleteRequest del{NetworkObjectId{5, 2}};
+	NetworkObjectDeleteRequest parsed_del;
+	const std::vector<std::uint8_t> del_bytes = SerializeNetworkObjectDelete(del);
+	Check(
+		ParseNetworkObjectDelete(del_bytes.data(), del_bytes.size(), &parsed_del, &error),
+		"delete parse"
+	);
 	Check(parsed_del.id.index == 5 && parsed_del.id.generation == 2, "delete id");
 
-	const NetworkEntityRecord record{
-		NetworkEntityId{11, 3}, 1, 1, 8, 3, 10, 20, 5, 2, State()
-	};
-	NetworkEntityRecord parsed_record;
-	const std::vector<std::uint8_t> record_bytes = SerializeNetworkEntityRecord(record);
-	Check(ParseNetworkEntityRecord(record_bytes.data(), record_bytes.size(), &parsed_record, &error), "record parse");
+	NetworkObjectRecord record;
+	record.id = NetworkObjectId{11, 3};
+	record.type_symbol = 1;
+	record.type_version = 1;
+	record.owner = 8;
+	record.world = 3;
+	record.x = 10;
+	record.y = 20;
+	record.radius = 5;
+	record.revision = 2;
+	record.visible_to = NetworkObjectVisibility::Everyone;
+	record.team = 12;
+	record.properties = Properties();
+	NetworkObjectRecord parsed_record;
+	const std::vector<std::uint8_t> record_bytes = SerializeNetworkObjectRecord(record);
+	Check(
+		ParseNetworkObjectRecord(record_bytes.data(), record_bytes.size(), &parsed_record, &error),
+		"record parse",
+		error
+	);
 	Check(parsed_record.id.index == 11 && parsed_record.owner == 8, "record header");
-	Check(parsed_record.state.size() == 2, "record state");
+	Check(
+		parsed_record.visible_to == NetworkObjectVisibility::Everyone &&
+			parsed_record.team == 12,
+		"record visibility and team"
+	);
+	Check(parsed_record.properties.size() == 2, "record properties");
+
+	NetworkObjectRejected rejection;
+	rejection.operation = 1;
+	rejection.client_seq = 7;
+	rejection.object_id = 0;
+	rejection.code = "not_authorized";
+	rejection.message = "role denied";
+	NetworkObjectRejected parsed_rejection;
+	const std::vector<std::uint8_t> rejection_bytes =
+		SerializeNetworkObjectRejected(rejection);
+	Check(
+		ParseNetworkObjectRejected(
+			rejection_bytes.data(),
+			rejection_bytes.size(),
+			&parsed_rejection,
+			&error
+		),
+		"rejection parse",
+		error
+	);
+	Check(
+		parsed_rejection.operation == 1 && parsed_rejection.client_seq == 7 &&
+			parsed_rejection.code == "not_authorized" &&
+			parsed_rejection.message == "role denied",
+		"rejection roundtrip"
+	);
+	std::vector<std::uint8_t> bad_rejection = rejection_bytes;
+	bad_rejection.push_back(0);
+	Check(
+		!ParseNetworkObjectRejected(
+			bad_rejection.data(),
+			bad_rejection.size(),
+			&parsed_rejection,
+			&error
+		),
+		"rejection trailing bytes rejected"
+	);
 
 	return failures == 0 ? 0 : 1;
 }

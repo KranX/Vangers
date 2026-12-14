@@ -261,6 +261,105 @@ int main() {
 	Check(SerializeNetworkGameConfig(missing_value).empty(), "missing value not serializable");
 
 	Check(
+		NetworkGameConfigAllows(
+			mod_config,
+			"example:control_point_marker",
+			NetworkGameOperation::Create,
+			true,
+			true
+		),
+		"host may create a host slot object"
+	);
+	Check(
+		!NetworkGameConfigAllows(
+			mod_config,
+			"example:object/control_point_marker",
+			NetworkGameOperation::Create,
+			false,
+			true
+		),
+		"non-host cannot create a host slot object"
+	);
+	Check(
+		!NetworkGameConfigAllows(
+			mod_config,
+			"example:object/control_point_marker",
+			NetworkGameOperation::Update,
+			false,
+			true
+		),
+		"non-host cannot update a host slot object"
+	);
+	Check(
+		NetworkGameConfigAllows(
+			mod_config,
+			"example:control_point_result",
+			NetworkGameOperation::Update,
+			false,
+			false
+		),
+		"everyone may update the result slot"
+	);
+	Check(
+		!NetworkGameConfigAllows(
+			mod_config,
+			"example:control_point_result",
+			NetworkGameOperation::Delete,
+			false,
+			true
+		),
+		"non-host cannot delete the result slot"
+	);
+	Check(
+		!NetworkGameConfigAllows(
+			mod_config,
+			"turret:turret",
+			NetworkGameOperation::Create,
+			false,
+			true
+		),
+		"side mod uses the mode default access"
+	);
+
+	vangers::script::GameModeDefinition owner_mode = mode;
+	owner_mode.authority = vangers::script::GameModeAuthority::Self;
+	owner_mode.access_rules.clear();
+	owner_mode.object_slots.clear();
+	const NetworkGameConfig owner_config =
+		BuildNetworkGameConfig(owner_mode, {}, hashes, &error);
+	Check(!owner_config.mode_name.empty(), "owner config built", error);
+	Check(
+		NetworkGameConfigAllows(
+			owner_config,
+			"turret:turret",
+			NetworkGameOperation::Create,
+			false,
+			false
+		),
+		"owner access allows create"
+	);
+	Check(
+		NetworkGameConfigAllows(
+			owner_config,
+			"turret:turret",
+			NetworkGameOperation::Update,
+			false,
+			true
+		),
+		"owner access allows owner update"
+	);
+	Check(
+		!NetworkGameConfigAllows(
+			owner_config,
+			"turret:turret",
+			NetworkGameOperation::Update,
+			false,
+			false
+		),
+		"owner access denies non-owner update"
+	);
+
+	Check(
 		config.rules_hash == 5646197383085127034ull,
 		"legacy golden config hash"
 	);

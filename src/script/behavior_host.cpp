@@ -2958,23 +2958,11 @@ struct LiveBehaviorHost::Impl {
 		return 1;
 	}
 
-	void AppendNetStateFields(
+	void AppendNetProperties(
 		lua_State *L,
 		const NetObject &object,
-		std::vector<LiveNetworkField> *state
+		std::vector<LiveNetworkField> *properties
 	) {
-		LiveNetworkField visibility;
-		visibility.name = "visible_to";
-		visibility.type = LiveNetworkFieldType::Text;
-		visibility.text_value = object.visible_to;
-		state->push_back(std::move(visibility));
-		if (object.team >= 0) {
-			LiveNetworkField team;
-			team.name = "team";
-			team.type = LiveNetworkFieldType::Int;
-			team.int_value = object.team;
-			state->push_back(std::move(team));
-		}
 		const ObjectType *type = Find(object.type);
 		if (type == nullptr) {
 			return;
@@ -3002,21 +2990,13 @@ struct LiveBehaviorHost::Impl {
 				break;
 			}
 			}
-			state->push_back(std::move(field));
+			properties->push_back(std::move(field));
 			lua_pop(L, 1);
 		}
 		lua_pop(L, 1);
 	}
 
 	void ApplyNetField(lua_State *L, NetObject &object, const LiveNetworkField &field) {
-		if (field.name == "visible_to" && field.type == LiveNetworkFieldType::Text) {
-			object.visible_to = field.text_value;
-			return;
-		}
-		if (field.name == "team" && field.type == LiveNetworkFieldType::Int) {
-			object.team = static_cast<int>(field.int_value);
-			return;
-		}
 		const ObjectType *type = Find(object.type);
 		if (type == nullptr) {
 			return;
@@ -3059,14 +3039,15 @@ struct LiveBehaviorHost::Impl {
 		object->y = entity.y;
 		object->radius = entity.radius;
 		object->revision = entity.revision == 0 ? 1 : entity.revision;
-		object->visible_to = type->visible_to;
-		object->team = type->default_team;
+		object->visible_to =
+			entity.visible_to.empty() ? type->visible_to : entity.visible_to;
+		object->team = entity.team < 0 ? type->default_team : entity.team;
 		object->properties = CreatePropertyTable(*type);
 		lua_State *L = engine.LuaState();
 		if (L == nullptr) {
 			return false;
 		}
-		for (const LiveNetworkField &field : entity.state) {
+		for (const LiveNetworkField &field : entity.properties) {
 			ApplyNetField(L, *object, field);
 		}
 		return true;
@@ -3114,8 +3095,13 @@ struct LiveBehaviorHost::Impl {
 				existing->station_id = entity.owner;
 				existing->type_version = entity.type_version;
 				existing->revision = entity.revision;
+				existing->visible_to =
+					entity.visible_to.empty() ? existing->visible_to : entity.visible_to;
+				if (entity.team >= 0) {
+					existing->team = entity.team;
+				}
 				existing->dirty = false;
-				for (const LiveNetworkField &field : entity.state) {
+				for (const LiveNetworkField &field : entity.properties) {
 					ApplyNetField(L, *existing, field);
 				}
 				const std::uint32_t id = existing->id;
@@ -3257,7 +3243,9 @@ struct LiveBehaviorHost::Impl {
 			request.x = static_cast<std::int32_t>(creation->object.x);
 			request.y = static_cast<std::int32_t>(creation->object.y);
 			request.radius = static_cast<std::int16_t>(creation->object.radius);
-			AppendNetStateFields(L, creation->object, &request.state);
+			request.visible_to = creation->object.visible_to;
+			request.team = creation->object.team;
+			AppendNetProperties(L, creation->object, &request.properties);
 			std::string submit_error;
 			if (network_sink->SubmitCreate(request, &submit_error)) {
 				NetObject object = creation->object;
@@ -3318,7 +3306,11 @@ struct LiveBehaviorHost::Impl {
 			request.y = static_cast<std::int32_t>(object.y);
 			request.has_radius = true;
 			request.radius = static_cast<std::int16_t>(object.radius);
-			AppendNetStateFields(L, object, &request.state);
+			request.has_visible_to = true;
+			request.visible_to = object.visible_to;
+			request.has_team = true;
+			request.team = object.team;
+			AppendNetProperties(L, object, &request.properties);
 			std::string submit_error;
 			if (network_sink->SubmitUpdate(request, &submit_error)) {
 				object.dirty = false;

@@ -3787,7 +3787,7 @@ void PushNetworkEntityTable(lua_State *L, const LiveNetworkEntity &entity) {
 	lua_pushinteger(L, entity.revision);
 	lua_setfield(L, -2, "revision");
 	lua_newtable(L);
-	for (const LiveNetworkField &field : entity.state) {
+	for (const LiveNetworkField &field : entity.properties) {
 		switch (field.type) {
 		case LiveNetworkFieldType::Int:
 			lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
@@ -4051,7 +4051,7 @@ int LuaNetEntities(lua_State *L) {
 			continue;
 		}
 		if (filter.has_role) {
-			const LiveNetworkField *role = FindNetworkField(entity.state, "role");
+			const LiveNetworkField *role = FindNetworkField(entity.properties, "role");
 			if (role == nullptr || role->type != LiveNetworkFieldType::Text ||
 				role->text_value != filter.role) {
 				continue;
@@ -4059,7 +4059,7 @@ int LuaNetEntities(lua_State *L) {
 		}
 		bool matches = true;
 		for (const LiveNetworkField &expected : filter.state) {
-			const LiveNetworkField *actual = FindNetworkField(entity.state, expected.name);
+			const LiveNetworkField *actual = FindNetworkField(entity.properties, expected.name);
 			if (actual == nullptr || !NetworkFieldMatches(*actual, expected)) {
 				matches = false;
 				break;
@@ -4142,7 +4142,7 @@ int LuaNetCreate(lua_State *L) {
 	}
 	lua_pop(L, 1);
 	std::string error;
-	if (!ReadNetworkState(L, 1, "state", &request.state, &error)) {
+	if (!ReadNetworkState(L, 1, "state", &request.properties, &error)) {
 		lua_pushboolean(L, 0);
 		lua_pushlstring(L, error.data(), error.size());
 		return 2;
@@ -4211,7 +4211,7 @@ int LuaNetUpdate(lua_State *L) {
 	}
 	lua_pop(L, 1);
 	std::string error;
-	if (!ReadNetworkState(L, 1, "state", &request.state, &error)) {
+	if (!ReadNetworkState(L, 1, "state", &request.properties, &error)) {
 		lua_pushboolean(L, 0);
 		lua_pushlstring(L, error.data(), error.size());
 		return 2;

@@ -191,7 +191,9 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		entity.x = request.x;
 		entity.y = request.y;
 		entity.radius = request.radius;
-		entity.state = request.state;
+		entity.visible_to = request.visible_to;
+		entity.team = request.team;
+		entity.properties = request.properties;
 		entities.push_back(entity);
 		creates.push_back(request);
 		return true;
@@ -213,9 +215,15 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 			if (request.has_radius) {
 				entity.radius = request.radius;
 			}
-			for (const vangers::script::LiveNetworkField &field : request.state) {
+			if (request.has_visible_to) {
+				entity.visible_to = request.visible_to;
+			}
+			if (request.has_team) {
+				entity.team = request.team;
+			}
+			for (const vangers::script::LiveNetworkField &field : request.properties) {
 				bool replaced = false;
-				for (vangers::script::LiveNetworkField &existing : entity.state) {
+				for (vangers::script::LiveNetworkField &existing : entity.properties) {
 					if (existing.name == field.name) {
 						existing = field;
 						replaced = true;
@@ -223,7 +231,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 					}
 				}
 				if (!replaced) {
-					entity.state.push_back(field);
+					entity.properties.push_back(field);
 				}
 			}
 			updates.push_back(request);
@@ -295,7 +303,9 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 		entity.y = request.y;
 		entity.radius = request.radius;
 		entity.revision = 1;
-		entity.state = request.state;
+		entity.visible_to = request.visible_to;
+		entity.team = request.team;
+		entity.properties = request.properties;
 		relay.entities.push_back(entity);
 		return true;
 	}
@@ -335,9 +345,15 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 			if (request.has_radius) {
 				entity.radius = request.radius;
 			}
-			for (const vangers::script::LiveNetworkField &field : request.state) {
+			if (request.has_visible_to) {
+				entity.visible_to = request.visible_to;
+			}
+			if (request.has_team) {
+				entity.team = request.team;
+			}
+			for (const vangers::script::LiveNetworkField &field : request.properties) {
 				bool replaced = false;
-				for (vangers::script::LiveNetworkField &existing : entity.state) {
+				for (vangers::script::LiveNetworkField &existing : entity.properties) {
 					if (existing.name == field.name) {
 						existing = field;
 						replaced = true;
@@ -345,7 +361,7 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 					}
 				}
 				if (!replaced) {
-					entity.state.push_back(field);
+					entity.properties.push_back(field);
 				}
 			}
 			++entity.revision;
@@ -2317,12 +2333,12 @@ vangers.mode.register("test:scripted", {
 	remote_score.type_version = 1;
 	remote_score.owner = 9;
 	remote_score.world = 0;
-	remote_score.state.push_back(text_field("mode", "example:hot_zone"));
-	remote_score.state.push_back(text_field("role", "score"));
-	remote_score.state.push_back(text_field("visibility", "global"));
-	remote_score.state.push_back(int_field("station", 9));
-	remote_score.state.push_back(int_field("hold_ms", 250));
-	remote_score.state.push_back(int_field("target_ms", 250));
+	remote_score.properties.push_back(text_field("mode", "example:hot_zone"));
+	remote_score.properties.push_back(text_field("role", "score"));
+	remote_score.properties.push_back(text_field("visibility", "global"));
+	remote_score.properties.push_back(int_field("station", 9));
+	remote_score.properties.push_back(int_field("hold_ms", 250));
+	remote_score.properties.push_back(int_field("target_ms", 250));
 	network_sink.entities.push_back(remote_score);
 
 	hot_zone_context.now_ms = 2000;
@@ -2333,7 +2349,7 @@ vangers.mode.register("test:scripted", {
 	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
 		bool finished = false;
 		std::int64_t winner = 0;
-		for (const vangers::script::LiveNetworkField &field : update.state) {
+		for (const vangers::script::LiveNetworkField &field : update.properties) {
 			if (field.name == "finished" && field.int_value == 1) {
 				finished = true;
 			}
@@ -2355,7 +2371,7 @@ vangers.mode.register("test:scripted", {
 	);
 	bool result_finished = false;
 	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
-		for (const vangers::script::LiveNetworkField &field : update.state) {
+		for (const vangers::script::LiveNetworkField &field : update.properties) {
 			if (field.name == "finished" && field.int_value == 1) {
 				result_finished = true;
 			}
@@ -2453,7 +2469,7 @@ vangers.mode.register("test:scripted", {
 	Check(fireball_creates == 8, "turret fires eight fireballs");
 	auto create_field = [](const vangers::script::LiveNetworkCreateRequest &create,
 						   const char *name) -> const vangers::script::LiveNetworkField * {
-		for (const vangers::script::LiveNetworkField &field : create.state) {
+		for (const vangers::script::LiveNetworkField &field : create.properties) {
 			if (field.name == name) {
 				return &field;
 			}
@@ -2507,16 +2523,16 @@ vangers.mode.register("test:scripted", {
 	incoming_fireball.x = 1000;
 	incoming_fireball.y = 2000;
 	incoming_fireball.radius = 64;
-	incoming_fireball.state.push_back(text_field("role", "turret_fireball"));
-	incoming_fireball.state.push_back(text_field("visibility", "global"));
-	incoming_fireball.state.push_back(text_field("model", "Elec"));
-	incoming_fireball.state.push_back(text_field("label", " "));
-	incoming_fireball.state.push_back(int_field("z", 128));
-	incoming_fireball.state.push_back(int_field("scale_percent", 140));
-	incoming_fireball.state.push_back(int_field("angle", 0));
-	incoming_fireball.state.push_back(int_field("speed", 220));
-	incoming_fireball.state.push_back(int_field("damage", 9000));
-	incoming_fireball.state.push_back(int_field("damage_percent", 10));
+	incoming_fireball.properties.push_back(text_field("role", "turret_fireball"));
+	incoming_fireball.properties.push_back(text_field("visibility", "global"));
+	incoming_fireball.properties.push_back(text_field("model", "Elec"));
+	incoming_fireball.properties.push_back(text_field("label", " "));
+	incoming_fireball.properties.push_back(int_field("z", 128));
+	incoming_fireball.properties.push_back(int_field("scale_percent", 140));
+	incoming_fireball.properties.push_back(int_field("angle", 0));
+	incoming_fireball.properties.push_back(int_field("speed", 220));
+	incoming_fireball.properties.push_back(int_field("damage", 9000));
+	incoming_fireball.properties.push_back(int_field("damage_percent", 10));
 	turret_network.entities.push_back(incoming_fireball);
 
 	turret_session.SetNowMs(3300);
@@ -2635,7 +2651,7 @@ vangers.mode.register("test:scripted", {
 	if (schema2_network.updates.size() == 1) {
 		bool value_ok = false;
 		for (const vangers::script::LiveNetworkField &field :
-			 schema2_network.updates[0].state) {
+			 schema2_network.updates[0].properties) {
 			if (field.name == "value" && field.int_value == 42) {
 				value_ok = true;
 			}

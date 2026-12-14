@@ -91,6 +91,7 @@ const int ENTITY_UPDATED = 0xDE;	   // full entity record
 const int ENTITY_REMOVED = 0xDF;	   // Entity ID(8)
 const int ENTITY_SNAPSHOT = 0xE0;	   // full entity record
 const int HOST_CHANGED = 0xE6;		   // new host station(1)
+const int OBJECT_REJECTED = 0xE7;	   // Operation(1), ClientSeq(4), ObjectID(8), Code(str), Message(str)
 
 const int ITEM_TRANSFER_PICKUP = 1;	   // STUFF -> DEVICE
 const int ITEM_TRANSFER_DROP = 2;	   // DEVICE -> STUFF

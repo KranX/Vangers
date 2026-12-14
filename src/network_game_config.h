@@ -109,6 +109,23 @@ bool ParseNetworkGameConfig(
 
 bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &b);
 
+enum class NetworkGameOperation : std::uint8_t {
+	Create = 1,
+	Update = 2,
+	Delete = 3,
+};
+
+// Resolves the active mode's `slots`/`access`/`default_access` policy for an
+// object type and caller. A type not declared in any slot uses default_access
+// (side mods). `is_owner` is only consulted for owner access on update/delete.
+bool NetworkGameConfigAllows(
+	const NetworkGameConfig &config,
+	std::string_view object_name,
+	NetworkGameOperation operation,
+	bool is_host,
+	bool is_owner
+);
+
 // Legacy protocol-6 adapter for base game types. It turns the fixed ServerData
 // values into the same typed settings payload as a mod mode. `mode_values` is
 // interpreted by game_type: VanWar [nascency, team_mode, world_access,

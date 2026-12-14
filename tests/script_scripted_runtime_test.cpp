@@ -57,7 +57,9 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		entity.y = request.y;
 		entity.radius = request.radius;
 		entity.revision = 1;
-		entity.state = request.state;
+		entity.visible_to = request.visible_to;
+		entity.team = request.team;
+		entity.properties = request.properties;
 		stored[entity.id] = entity;
 		return true;
 	}
@@ -84,9 +86,15 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		if (request.has_radius) {
 			found->second.radius = request.radius;
 		}
-		for (const vangers::script::LiveNetworkField &field : request.state) {
+		if (request.has_visible_to) {
+			found->second.visible_to = request.visible_to;
+		}
+		if (request.has_team) {
+			found->second.team = request.team;
+		}
+		for (const vangers::script::LiveNetworkField &field : request.properties) {
 			bool replaced = false;
-			for (vangers::script::LiveNetworkField &existing : found->second.state) {
+			for (vangers::script::LiveNetworkField &existing : found->second.properties) {
 				if (existing.name == field.name) {
 					existing = field;
 					replaced = true;
@@ -94,7 +102,7 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 				}
 			}
 			if (!replaced) {
-				found->second.state.push_back(field);
+				found->second.properties.push_back(field);
 			}
 		}
 		++found->second.revision;
@@ -529,47 +537,33 @@ int main() {	using namespace vangers::script;
 		const auto &update = net_sink.updates[0];
 		Check(update.revision == 1, "net update revision");
 		const auto value = std::find_if(
-			update.state.begin(),
-			update.state.end(),
+			update.properties.begin(),
+			update.properties.end(),
 			[](const vangers::script::LiveNetworkField &field) {
 				return field.name == "value";
 			}
 		);
 		const auto active = std::find_if(
-			update.state.begin(),
-			update.state.end(),
+			update.properties.begin(),
+			update.properties.end(),
 			[](const vangers::script::LiveNetworkField &field) {
 				return field.name == "active";
 			}
 		);
-		const auto visible = std::find_if(
-			update.state.begin(),
-			update.state.end(),
-			[](const vangers::script::LiveNetworkField &field) {
-				return field.name == "visible_to";
-			}
-		);
-		const auto team = std::find_if(
-			update.state.begin(),
-			update.state.end(),
-			[](const vangers::script::LiveNetworkField &field) {
-				return field.name == "team";
-			}
-		);
 		Check(
-			value != update.state.end() && value->int_value == 20,
+			value != update.properties.end() && value->int_value == 20,
 			"net coalesced property value"
 		);
 		Check(
-			active != update.state.end() && active->int_value == 1,
+			active != update.properties.end() && active->int_value == 1,
 			"net coalesced boolean"
 		);
 		Check(
-			visible != update.state.end() && visible->text_value == "team",
+			update.has_visible_to && update.visible_to == "team",
 			"net visible_to update"
 		);
 		Check(
-			team != update.state.end() && team->int_value == 4,
+			update.has_team && update.team == 4,
 			"net team update"
 		);
 	}

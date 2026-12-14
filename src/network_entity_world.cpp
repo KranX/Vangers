@@ -27,7 +27,7 @@ std::map<std::uint64_t, RenderedEntity> rendered;
 int rendered_world = -1;
 
 const NetworkGameConfigField *FindField(const NetworkEntityRecord &record, const char *name) {
-	for (const NetworkGameConfigField &field : record.state) {
+	for (const NetworkGameConfigField &field : record.properties) {
 		if (field.name == name) {
 			return &field;
 		}

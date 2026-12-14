@@ -308,6 +308,8 @@ static const char *network_event_name(int event_ID) {
 		return "ENTITY_REMOVED";
 	case ENTITY_SNAPSHOT:
 		return "ENTITY_SNAPSHOT";
+	case OBJECT_REJECTED:
+		return "OBJECT_REJECTED";
 	case HOST_CHANGED:
 		return "HOST_CHANGED";
 	case zSERVER_VERSION_RESPONSE:
@@ -1356,47 +1358,54 @@ static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes(
 	vangers::network::NetworkEntityTypeRegistry registry;
 #ifdef VANGERS_SCRIPTING
 	if (auto *session = uvsLiveScriptingSession()) {
-		for (const vangers::script::TypeRecord &record :
-			 session->Data().Types().Records()) {
-			if (record.source_mod == "base" ||
-				!vangers::script::IsScriptedTypeCategory(record.category) ||
-				record.version > 0xffffu) {
-				continue;
-			}
-			vangers::network::NetworkEntityType type;
-			type.name = record.name;
-			type.version = static_cast<std::uint16_t>(record.version);
-			type.flags = 0;
-			type.content_hash = record.content_hash;
-			type.state_schema.reserve(record.state_schema.size());
-			for (const vangers::script::EntityStateFieldSchema &schema :
-				 record.state_schema) {
-				vangers::network::NetworkEntityFieldSchema field;
-				field.name = schema.name;
-				switch (schema.type) {
-				case vangers::script::EntityStateFieldType::Int:
-					field.type = vangers::network::NetworkEntityFieldType::Int;
-					break;
-				case vangers::script::EntityStateFieldType::Bool:
-					field.type = vangers::network::NetworkEntityFieldType::Bool;
-					break;
-				case vangers::script::EntityStateFieldType::Text:
-					field.type = vangers::network::NetworkEntityFieldType::Text;
-					break;
+		std::set<std::string> added;
+		auto add_records = [&](const vangers::script::TypeRegistry &source) {
+			for (const vangers::script::TypeRecord &record : source.Records()) {
+				if (record.source_mod == "base" ||
+					!vangers::script::IsScriptedTypeCategory(record.category) ||
+					record.version > 0xffffu || !added.insert(record.name).second) {
+					continue;
 				}
-				field.min_value = schema.min_value;
-				field.max_value = schema.max_value;
-				field.max_text_bytes =
-					static_cast<std::uint16_t>(schema.max_text_bytes);
-				field.required = schema.required;
-				field.opaque = schema.opaque;
-				type.state_schema.push_back(std::move(field));
+				vangers::network::NetworkObjectType type;
+				type.name = record.name;
+				type.version = static_cast<std::uint16_t>(record.version);
+				type.visible_to =
+					static_cast<vangers::network::NetworkObjectVisibility>(record.visible_to);
+				type.team = record.team;
+				type.properties.reserve(record.state_schema.size());
+				for (const vangers::script::EntityStateFieldSchema &schema :
+					 record.state_schema) {
+					vangers::network::NetworkObjectPropertySchema property;
+					property.name = schema.name;
+					switch (schema.type) {
+					case vangers::script::EntityStateFieldType::Int:
+						property.type = vangers::network::NetworkObjectPropertyType::Int;
+						break;
+					case vangers::script::EntityStateFieldType::Bool:
+						property.type = vangers::network::NetworkObjectPropertyType::Bool;
+						break;
+					case vangers::script::EntityStateFieldType::Text:
+						property.type = vangers::network::NetworkObjectPropertyType::Text;
+						break;
+					}
+					property.min_value = schema.min_value;
+					property.max_value = schema.max_value;
+					property.max_text_bytes =
+						static_cast<std::uint16_t>(schema.max_text_bytes);
+					property.required = schema.required;
+					property.opaque = schema.opaque;
+					type.properties.push_back(std::move(property));
+				}
+				type.content_hash =
+					vangers::network::ComputeNetworkObjectTypeContentHash(type);
+				registry.types.push_back(std::move(type));
 			}
-			registry.types.push_back(std::move(type));
-		}
+		};
+		add_records(session->Data().Types());
+		add_records(session->ModTypes());
 	}
 #endif
-	vangers::network::SealNetworkEntityTypes(&registry);
+	vangers::network::SealNetworkObjectTypes(&registry);
 	return registry;
 }
 
@@ -1545,7 +1554,7 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 			return false;
 		}
 		std::string state_error;
-		if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+		if (!vangers::network::ValidateNetworkEntityState(type, request.properties, &state_error)) {
 			network_log_printf(
 				"ENTITY_UPDATE",
 				"result=state_invalid type=%s error=%s",
@@ -1815,7 +1824,7 @@ bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &reques
 		return false;
 	}
 	std::string state_error;
-	if (!vangers::network::ValidateNetworkEntityState(type, request.state, &state_error)) {
+	if (!vangers::network::ValidateNetworkEntityState(type, request.properties, &state_error)) {
 		network_log_printf(
 			"ENTITY_CREATE",
 			"result=state_invalid type=%s error=%s",
@@ -1945,9 +1954,11 @@ bool MakeLiveEntity(
 	entity->y = record.y;
 	entity->radius = record.radius;
 	entity->revision = record.revision;
-	entity->state.clear();
-	for (const vangers::network::NetworkGameConfigField &field : record.state) {
-		entity->state.push_back(ToLiveField(field));
+	entity->visible_to = vangers::network::NetworkObjectVisibilityName(record.visible_to);
+	entity->team = record.team;
+	entity->properties.clear();
+	for (const vangers::network::NetworkGameConfigField &field : record.properties) {
+		entity->properties.push_back(ToLiveField(field));
 	}
 	return true;
 }
@@ -2034,6 +2045,39 @@ bool AuthorizeLiveEntity(
 	return true;
 }
 
+bool AuthorizeLiveObjectAccess(
+	const vangers::script::GameModeDefinition &mode,
+	const std::string &type_name,
+	LiveEntityOperation operation,
+	std::uint8_t owner,
+	std::string *error
+) {
+	if (mode.object_slots.empty()) {
+		return true;
+	}
+	vangers::network::NetworkGameOperation game_operation =
+		vangers::network::NetworkGameOperation::Delete;
+	if (operation == LiveEntityOperation::Create) {
+		game_operation = vangers::network::NetworkGameOperation::Create;
+	} else if (operation == LiveEntityOperation::Update) {
+		game_operation = vangers::network::NetworkGameOperation::Update;
+	}
+	const bool owner_match = owner == static_cast<std::uint8_t>(GlobalStationID);
+	if (vangers::network::NetworkGameConfigAllows(
+			active_game_config,
+			type_name,
+			game_operation,
+			network_game_is_host,
+			owner_match
+		)) {
+		return true;
+	}
+	if (error != nullptr) {
+		*error = "not_authorized: access denied for `" + type_name + "`";
+	}
+	return false;
+}
+
 class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
   public:
 	int LocalStation() const override {
@@ -2096,17 +2140,45 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		wire.x = request.x;
 		wire.y = request.y;
 		wire.radius = request.radius;
-		for (const vangers::script::LiveNetworkField &field : request.state) {
-			wire.state.push_back(ToWireField(field));
-		}
-		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-		const std::string role = NetworkStateText(
-			wire.state, mode != nullptr ? mode->role_field : std::string("role")
-		);
-		if (!AuthorizeLiveEntity("", role, LiveEntityOperation::Create, 0, error)) {
+		if (!vangers::network::ParseNetworkObjectVisibility(
+				request.visible_to, &wire.visible_to
+			)) {
+			if (error != nullptr) {
+				*error = "visible_to must be same_world, owner, team or everyone";
+			}
 			return false;
 		}
-		if (!vangers::network::ValidateNetworkEntityState(type, wire.state, error)) {
+		wire.team = request.team;
+		if (wire.team < -1 || wire.team > 255) {
+			if (error != nullptr) {
+				*error = "team must be 0..255";
+			}
+			return false;
+		}
+		for (const vangers::script::LiveNetworkField &field : request.properties) {
+			wire.properties.push_back(ToWireField(field));
+		}
+		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
+		if (mode != nullptr && !mode->object_slots.empty()) {
+			if (!AuthorizeLiveObjectAccess(
+					*mode,
+					type.name,
+					LiveEntityOperation::Create,
+					static_cast<std::uint8_t>(GlobalStationID),
+					error
+				)) {
+				return false;
+			}
+		} else {
+			const std::string role = NetworkStateText(
+				wire.properties,
+				mode != nullptr ? mode->role_field : std::string("role")
+			);
+			if (!AuthorizeLiveEntity("", role, LiveEntityOperation::Create, 0, error)) {
+				return false;
+			}
+		}
+		if (!vangers::network::ValidateNetworkEntityState(type, wire.properties, error)) {
 			return false;
 		}
 		return SendEntityCreate(wire);
@@ -2133,15 +2205,31 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			return false;
 		}
 		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-		const std::string role_field = mode != nullptr ? mode->role_field : "role";
-		const std::string stored_role = NetworkStateText(record->state, role_field);
 		const std::vector<vangers::network::NetworkGameConfigField> merged =
-			MergeLiveState(record->state, request.state);
-		const std::string incoming_role = NetworkStateText(merged, role_field);
-		if (!AuthorizeLiveEntity(
-				stored_role, incoming_role, LiveEntityOperation::Update, record->owner, error
-			)) {
-			return false;
+			MergeLiveState(record->properties, request.properties);
+		if (mode != nullptr && !mode->object_slots.empty()) {
+			if (!AuthorizeLiveObjectAccess(
+					*mode,
+					registry.types[record->type_symbol].name,
+					LiveEntityOperation::Update,
+					record->owner,
+					error
+				)) {
+				return false;
+			}
+		} else {
+			const std::string role_field = mode != nullptr ? mode->role_field : "role";
+			const std::string stored_role = NetworkStateText(record->properties, role_field);
+			const std::string incoming_role = NetworkStateText(merged, role_field);
+			if (!AuthorizeLiveEntity(
+					stored_role,
+					incoming_role,
+					LiveEntityOperation::Update,
+					record->owner,
+					error
+				)) {
+				return false;
+			}
 		}
 		vangers::network::NetworkEntityUpdateRequest wire;
 		wire.id = record->id;
@@ -2149,9 +2237,26 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		wire.x = request.has_position ? request.x : record->x;
 		wire.y = request.has_position ? request.y : record->y;
 		wire.radius = request.has_radius ? request.radius : record->radius;
-		wire.state = merged;
+		wire.visible_to = record->visible_to;
+		if (request.has_visible_to &&
+			!vangers::network::ParseNetworkObjectVisibility(
+				request.visible_to, &wire.visible_to
+			)) {
+			if (error != nullptr) {
+				*error = "visible_to must be same_world, owner, team or everyone";
+			}
+			return false;
+		}
+		wire.team = request.has_team ? request.team : record->team;
+		if (wire.team < -1 || wire.team > 255) {
+			if (error != nullptr) {
+				*error = "team must be 0..255";
+			}
+			return false;
+		}
+		wire.properties = merged;
 		if (!vangers::network::ValidateNetworkEntityState(
-				registry.types[record->type_symbol], wire.state, error
+				registry.types[record->type_symbol], wire.properties, error
 			)) {
 			return false;
 		}
@@ -2168,11 +2273,31 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			return false;
 		}
 		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-		const std::string role = NetworkStateText(
-			record->state, mode != nullptr ? mode->role_field : std::string("role")
-		);
-		if (!AuthorizeLiveEntity(role, role, LiveEntityOperation::Delete, record->owner, error)) {
-			return false;
+		if (mode != nullptr && !mode->object_slots.empty()) {
+			const vangers::network::NetworkEntityTypeRegistry registry =
+				BuildLocalNetworkEntityTypes();
+			if (record->type_symbol >= registry.types.size() ||
+				!AuthorizeLiveObjectAccess(
+					*mode,
+					registry.types[record->type_symbol].name,
+					LiveEntityOperation::Delete,
+					record->owner,
+					error
+				)) {
+				if (record->type_symbol >= registry.types.size() && error != nullptr) {
+					*error = "entity type is not installed";
+				}
+				return false;
+			}
+		} else {
+			const std::string role = NetworkStateText(
+				record->properties, mode != nullptr ? mode->role_field : std::string("role")
+			);
+			if (!AuthorizeLiveEntity(
+					role, role, LiveEntityOperation::Delete, record->owner, error
+				)) {
+				return false;
+			}
 		}
 		return SendEntityDelete(record->id);
 	}
@@ -3613,6 +3738,38 @@ int InputEventBuffer::next_event() {
 				}
 			}
 #endif
+			body_size = 0;
+			break;
+		}
+
+		case OBJECT_REJECTED: {
+			const unsigned int body = event_size - 1;
+			std::vector<std::uint8_t> payload(body);
+			if (body != 0) {
+				read(payload.data(), body);
+			}
+			vangers::network::NetworkObjectRejected rejection;
+			std::string error;
+			if (!vangers::network::ParseNetworkObjectRejected(
+					payload.data(),
+					payload.size(),
+					&rejection,
+					&error
+				)) {
+				network_log_printf(
+					"IN", "OBJECT_REJECTED result=invalid error=%s", error.c_str()
+				);
+			} else {
+				network_log_printf(
+					"OBJECT_REJECTED",
+					"result=rejected op=%d client_seq=%u object_id=%llu code=%s message=%s",
+					static_cast<int>(rejection.operation),
+					static_cast<unsigned int>(rejection.client_seq),
+					static_cast<unsigned long long>(rejection.object_id),
+					rejection.code.c_str(),
+					rejection.message.c_str()
+				);
+			}
 			body_size = 0;
 			break;
 		}

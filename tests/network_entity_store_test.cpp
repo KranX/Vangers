@@ -29,7 +29,7 @@ vangers::network::NetworkEntityRecord Record(
 	record.y = 20;
 	record.radius = 4;
 	record.revision = 1;
-	record.state = {NetworkGameConfigField{"index", 1, 1, ""}};
+	record.properties = {NetworkGameConfigField{"index", 1, 1, ""}};
 	return record;
 }
 

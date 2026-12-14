@@ -218,8 +218,7 @@ void AddModeFields(const NetworkGameConfigSource &source, NetworkGameConfig *con
 	}
 }
 
-const char *ModeName(int game_type) {
-	switch (game_type) {
+const char *ModeName(int game_type) {	switch (game_type) {
 	case VAN_WAR:
 		return "van_war";
 	case MECHOSOMA:
@@ -233,6 +232,18 @@ const char *ModeName(int game_type) {
 	default:
 		return "unconfigured";
 	}
+}
+
+std::string CanonicalObjectName(std::string_view name) {
+	const std::size_t colon = name.find(':');
+	if (colon == std::string_view::npos ||
+		name.find('/', colon + 1) != std::string_view::npos) {
+		return std::string(name);
+	}
+	std::string canonical(name.substr(0, colon + 1));
+	canonical += "object/";
+	canonical += name.substr(colon + 1);
+	return canonical;
 }
 
 } // namespace
@@ -489,6 +500,48 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 						  left.text_value == right.text_value;
 			   }
 		   );
+}
+
+bool NetworkGameConfigAllows(
+	const NetworkGameConfig &config,
+	std::string_view object_name,
+	NetworkGameOperation operation,
+	bool is_host,
+	bool is_owner
+) {
+	const std::string canonical = CanonicalObjectName(object_name);
+	std::string slot;
+	for (const NetworkGameConfigSlot &entry : config.slots) {
+		if (CanonicalObjectName(entry.object_name) == canonical) {
+			slot = entry.slot;
+			break;
+		}
+	}
+	NetworkGameAccess access = config.default_access;
+	if (!slot.empty()) {
+		for (const NetworkGameConfigAccess &rule : config.access) {
+			if (rule.slot != slot) {
+				continue;
+			}
+			if (operation == NetworkGameOperation::Create) {
+				access = rule.create;
+			} else if (operation == NetworkGameOperation::Update) {
+				access = rule.update;
+			} else {
+				access = rule.remove;
+			}
+			break;
+		}
+	}
+	switch (access) {
+	case NetworkGameAccess::Owner:
+		return operation == NetworkGameOperation::Create || is_owner;
+	case NetworkGameAccess::Host:
+		return is_host;
+	case NetworkGameAccess::Everyone:
+		return true;
+	}
+	return false;
 }
 
 NetworkGameConfig BuildNetworkGameConfig(

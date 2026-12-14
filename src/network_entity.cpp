@@ -47,67 +47,118 @@ void HashString(std::uint64_t *hash, const std::string &value) {
 	);
 }
 
-std::uint8_t SchemaFlags(const NetworkEntityFieldSchema &field) {
+std::uint8_t SchemaFlags(const NetworkObjectPropertySchema &property) {
 	return static_cast<std::uint8_t>(
-		(field.required ? 0x01 : 0x00) | (field.opaque ? 0x02 : 0x00)
+		(property.required ? 0x01 : 0x00) | (property.opaque ? 0x02 : 0x00)
 	);
 }
 
-void HashSchema(
+bool ValidVisibility(NetworkObjectVisibility visibility) {
+	return visibility == NetworkObjectVisibility::SameWorld ||
+		   visibility == NetworkObjectVisibility::Owner ||
+		   visibility == NetworkObjectVisibility::Team ||
+		   visibility == NetworkObjectVisibility::Everyone;
+}
+
+bool ValidTeam(int team) {
+	return team == -1 || (team >= 0 && team <= 255);
+}
+
+bool IsText(std::string_view text, std::size_t max) {
+	return text.size() <= max && text.find('\0') == std::string_view::npos;
+}
+
+void HashProperty(
 	std::uint64_t *hash,
-	const std::vector<NetworkEntityFieldSchema> &schema
+	const NetworkObjectPropertySchema &property
 ) {
-	HashU16(hash, static_cast<std::uint16_t>(schema.size()));
-	for (const NetworkEntityFieldSchema &field : schema) {
-		HashString(hash, field.name);
-		HashU8(hash, static_cast<std::uint8_t>(field.type));
-		HashU64(hash, static_cast<std::uint64_t>(field.min_value));
-		HashU64(hash, static_cast<std::uint64_t>(field.max_value));
-		HashU16(hash, field.max_text_bytes);
-		HashU8(hash, SchemaFlags(field));
+	HashString(hash, property.name);
+	HashU8(hash, static_cast<std::uint8_t>(property.type));
+	switch (property.type) {
+	case NetworkObjectPropertyType::Int:
+		HashU64(hash, static_cast<std::uint64_t>(property.min_value));
+		HashU64(hash, static_cast<std::uint64_t>(property.max_value));
+		break;
+	case NetworkObjectPropertyType::Text:
+		HashU16(hash, property.max_text_bytes);
+		break;
+	case NetworkObjectPropertyType::Bool:
+		break;
 	}
+	HashU8(hash, SchemaFlags(property));
 }
 
-bool ValidSchemaField(const NetworkEntityFieldSchema &field) {
-	if (field.name.empty() || field.name.size() > kMaxEntityFieldNameBytes ||
-		field.name.find('\0') != std::string::npos) {
-		return false;
-	}
-	if (field.type != NetworkEntityFieldType::Int &&
-		field.type != NetworkEntityFieldType::Bool &&
-		field.type != NetworkEntityFieldType::Text) {
-		return false;
-	}
-	if (field.max_text_bytes < 1 ||
-		field.max_text_bytes > static_cast<std::uint16_t>(kMaxEntitySchemaTextBytes)) {
-		return false;
-	}
-	return field.min_value <= field.max_value;
+void SortProperties(std::vector<NetworkObjectPropertySchema> *properties) {
+	std::sort(
+		properties->begin(),
+		properties->end(),
+		[](const NetworkObjectPropertySchema &a, const NetworkObjectPropertySchema &b) {
+			return a.name < b.name;
+		}
+	);
 }
 
-bool ValidSchema(const std::vector<NetworkEntityFieldSchema> &schema) {
+void SortProperties(std::vector<NetworkObjectProperty> *properties) {
+	std::sort(
+		properties->begin(),
+		properties->end(),
+		[](const NetworkObjectProperty &a, const NetworkObjectProperty &b) {
+			return a.name < b.name;
+		}
+	);
+}
+
+bool ValidSchemaField(const NetworkObjectPropertySchema &property) {
+	if (property.name.empty() || property.name.size() > kMaxEntityFieldNameBytes ||
+		property.name.find('\0') != std::string::npos) {
+		return false;
+	}
+	if (property.type != NetworkObjectPropertyType::Int &&
+		property.type != NetworkObjectPropertyType::Bool &&
+		property.type != NetworkObjectPropertyType::Text) {
+		return false;
+	}
+	if (property.max_text_bytes < 1 ||
+		property.max_text_bytes >
+			static_cast<std::uint16_t>(kMaxEntitySchemaTextBytes)) {
+		return false;
+	}
+	if (property.type == NetworkObjectPropertyType::Int &&
+		property.min_value > property.max_value) {
+		return false;
+	}
+	return true;
+}
+
+bool ValidSchema(const std::vector<NetworkObjectPropertySchema> &schema) {
 	if (schema.size() > kMaxEntitySchemaFields) {
 		return false;
 	}
 	std::set<std::string> names;
-	for (const NetworkEntityFieldSchema &field : schema) {
-		if (!ValidSchemaField(field) || !names.insert(field.name).second) {
+	for (const NetworkObjectPropertySchema &property : schema) {
+		if (!ValidSchemaField(property) || !names.insert(property.name).second) {
 			return false;
 		}
 	}
 	return true;
 }
 
+bool ValidObjectType(const NetworkObjectType &type) {
+	return !type.name.empty() && type.name.size() <= kMaxEntityTypeNameBytes &&
+		   type.name.find('\0') == std::string::npos && ValidVisibility(type.visible_to) &&
+		   ValidTeam(type.team) && ValidSchema(type.properties);
+}
+
 bool SameSchema(
-	const std::vector<NetworkEntityFieldSchema> &a,
-	const std::vector<NetworkEntityFieldSchema> &b
+	const std::vector<NetworkObjectPropertySchema> &a,
+	const std::vector<NetworkObjectPropertySchema> &b
 ) {
 	if (a.size() != b.size()) {
 		return false;
 	}
 	for (std::size_t i = 0; i < a.size(); ++i) {
-		const NetworkEntityFieldSchema &left = a[i];
-		const NetworkEntityFieldSchema &right = b[i];
+		const NetworkObjectPropertySchema &left = a[i];
+		const NetworkObjectPropertySchema &right = b[i];
 		if (left.name != right.name || left.type != right.type ||
 			left.min_value != right.min_value || left.max_value != right.max_value ||
 			left.max_text_bytes != right.max_text_bytes ||
@@ -139,36 +190,68 @@ void AppendU64(std::vector<std::uint8_t> *out, std::uint64_t value) {
 	}
 }
 
+void AppendI64(std::vector<std::uint8_t> *out, std::int64_t value) {
+	AppendU64(out, static_cast<std::uint64_t>(value));
+}
+
 void AppendString(std::vector<std::uint8_t> *out, const std::string &value) {
 	AppendU16(out, static_cast<std::uint16_t>(value.size()));
 	out->insert(out->end(), value.begin(), value.end());
 }
 
-void AppendFields(
+void AppendProperties(
 	std::vector<std::uint8_t> *out,
-	const std::vector<NetworkGameConfigField> &fields
+	const std::vector<NetworkObjectProperty> &properties
 ) {
-	AppendU16(out, static_cast<std::uint16_t>(fields.size()));
-	for (const NetworkGameConfigField &field : fields) {
-		AppendString(out, field.name);
-		AppendU8(out, field.type);
-		AppendU64(out, static_cast<std::uint64_t>(field.int_value));
-		AppendString(out, field.text_value);
+	std::vector<NetworkObjectProperty> sorted = properties;
+	SortProperties(&sorted);
+	AppendU16(out, static_cast<std::uint16_t>(sorted.size()));
+	for (const NetworkObjectProperty &property : sorted) {
+		AppendString(out, property.name);
+		AppendU8(out, property.type);
+		AppendI64(out, property.int_value);
+		AppendString(out, property.text_value);
 	}
 }
 
 void AppendSchema(
 	std::vector<std::uint8_t> *out,
-	const std::vector<NetworkEntityFieldSchema> &schema
+	const std::vector<NetworkObjectPropertySchema> &schema
 ) {
-	AppendU16(out, static_cast<std::uint16_t>(schema.size()));
-	for (const NetworkEntityFieldSchema &field : schema) {
-		AppendString(out, field.name);
-		AppendU8(out, static_cast<std::uint8_t>(field.type));
-		AppendU64(out, static_cast<std::uint64_t>(field.min_value));
-		AppendU64(out, static_cast<std::uint64_t>(field.max_value));
-		AppendU16(out, field.max_text_bytes);
-		AppendU8(out, SchemaFlags(field));
+	std::vector<NetworkObjectPropertySchema> sorted = schema;
+	SortProperties(&sorted);
+	AppendU16(out, static_cast<std::uint16_t>(sorted.size()));
+	for (const NetworkObjectPropertySchema &property : sorted) {
+		AppendString(out, property.name);
+		AppendU8(out, static_cast<std::uint8_t>(property.type));
+		const bool has_min_max = property.type == NetworkObjectPropertyType::Int;
+		const bool has_max_text = property.type == NetworkObjectPropertyType::Text;
+		AppendU8(out, has_min_max ? 1 : 0);
+		if (has_min_max) {
+			AppendI64(out, property.min_value);
+		}
+		AppendU8(out, has_min_max ? 1 : 0);
+		if (has_min_max) {
+			AppendI64(out, property.max_value);
+		}
+		AppendU8(out, has_max_text ? 1 : 0);
+		if (has_max_text) {
+			AppendU16(out, property.max_text_bytes);
+		}
+		AppendU8(out, property.required ? 1 : 0);
+		AppendU8(out, property.opaque ? 1 : 0);
+	}
+}
+
+void AppendObjectMeta(
+	std::vector<std::uint8_t> *out,
+	NetworkObjectVisibility visible_to,
+	int team
+) {
+	AppendU8(out, static_cast<std::uint8_t>(visible_to));
+	AppendU8(out, team >= 0 ? 1 : 0);
+	if (team >= 0) {
+		AppendU8(out, static_cast<std::uint8_t>(team));
 	}
 }
 
@@ -219,6 +302,15 @@ struct Cursor {
 		return true;
 	}
 
+	bool ReadI64(std::int64_t *value) {
+		std::uint64_t raw = 0;
+		if (!ReadU64(&raw)) {
+			return false;
+		}
+		*value = static_cast<std::int64_t>(raw);
+		return true;
+	}
+
 	bool ReadString(std::size_t max, std::string *value) {
 		std::uint16_t length = 0;
 		if (!ReadU16(&length) || length > max || offset + length > size) {
@@ -232,52 +324,102 @@ struct Cursor {
 		return true;
 	}
 
-	bool ReadFields(std::vector<NetworkGameConfigField> *fields) {
+	bool ReadProperties(std::vector<NetworkObjectProperty> *properties) {
 		std::uint16_t count = 0;
 		if (!ReadU16(&count) || count > kMaxEntityFields) {
 			return false;
 		}
-		fields->reserve(count);
+		properties->reserve(count);
 		for (std::uint16_t i = 0; i < count; ++i) {
-			NetworkGameConfigField field;
+			NetworkObjectProperty property;
 			std::uint64_t int_value = 0;
-			if (!ReadString(kMaxEntityFieldNameBytes, &field.name) ||
-				!ReadU8(&field.type) || !ReadU64(&int_value) ||
-				!ReadString(kMaxEntityFieldTextBytes, &field.text_value)) {
+			if (!ReadString(kMaxEntityFieldNameBytes, &property.name) ||
+				!ReadU8(&property.type) || !ReadU64(&int_value) ||
+				!ReadString(kMaxEntityFieldTextBytes, &property.text_value)) {
 				return false;
 			}
-			field.int_value = static_cast<std::int64_t>(int_value);
-			fields->push_back(std::move(field));
+			property.int_value = static_cast<std::int64_t>(int_value);
+			properties->push_back(std::move(property));
 		}
+		SortProperties(properties);
 		return true;
 	}
 
-	bool ReadSchema(std::vector<NetworkEntityFieldSchema> *schema) {
+	bool ReadSchema(std::vector<NetworkObjectPropertySchema> *schema) {
 		std::uint16_t count = 0;
 		if (!ReadU16(&count) || count > kMaxEntitySchemaFields) {
 			return false;
 		}
 		schema->reserve(count);
 		for (std::uint16_t i = 0; i < count; ++i) {
-			NetworkEntityFieldSchema field;
+			NetworkObjectPropertySchema property;
 			std::uint8_t type = 0;
-			std::uint64_t min_value = 0;
-			std::uint64_t max_value = 0;
-			std::uint8_t flags = 0;
-			if (!ReadString(kMaxEntityFieldNameBytes, &field.name) || !ReadU8(&type) ||
-				!ReadU64(&min_value) || !ReadU64(&max_value) ||
-				!ReadU16(&field.max_text_bytes) || !ReadU8(&flags)) {
+			std::uint8_t has_min = 0;
+			std::uint8_t has_max = 0;
+			std::uint8_t has_max_text = 0;
+			std::uint8_t required = 0;
+			std::uint8_t opaque = 0;
+			if (!ReadString(kMaxEntityFieldNameBytes, &property.name) ||
+				!ReadU8(&type) || !ReadU8(&has_min)) {
 				return false;
 			}
-			field.type = static_cast<NetworkEntityFieldType>(type);
-			field.min_value = static_cast<std::int64_t>(min_value);
-			field.max_value = static_cast<std::int64_t>(max_value);
-			field.required = (flags & 0x01) != 0;
-			field.opaque = (flags & 0x02) != 0;
-			if (!ValidSchemaField(field)) {
+			property.type = static_cast<NetworkObjectPropertyType>(type);
+			if (has_min != 0 && !ReadI64(&property.min_value)) {
 				return false;
 			}
-			schema->push_back(std::move(field));
+			if (!ReadU8(&has_max)) {
+				return false;
+			}
+			if (has_max != 0 && !ReadI64(&property.max_value)) {
+				return false;
+			}
+			if (!ReadU8(&has_max_text)) {
+				return false;
+			}
+			if (has_max_text != 0 && !ReadU16(&property.max_text_bytes)) {
+				return false;
+			}
+			if (!ReadU8(&required) || !ReadU8(&opaque)) {
+				return false;
+			}
+			property.required = required != 0;
+			property.opaque = opaque != 0;
+			const bool expects_range = property.type == NetworkObjectPropertyType::Int;
+			const bool expects_text = property.type == NetworkObjectPropertyType::Text;
+			if (has_min != (expects_range ? 1 : 0) ||
+				has_max != (expects_range ? 1 : 0) ||
+				has_max_text != (expects_text ? 1 : 0)) {
+				return false;
+			}
+			if (!ValidSchemaField(property)) {
+				return false;
+			}
+			schema->push_back(std::move(property));
+		}
+		SortProperties(schema);
+		return true;
+	}
+
+	bool ReadObjectMeta(
+		NetworkObjectVisibility *visible_to,
+		int *team
+	) {
+		std::uint8_t raw_visibility = 0;
+		std::uint8_t has_team = 0;
+		if (!ReadU8(&raw_visibility) || !ReadU8(&has_team)) {
+			return false;
+		}
+		*visible_to = static_cast<NetworkObjectVisibility>(raw_visibility);
+		if (!ValidVisibility(*visible_to)) {
+			return false;
+		}
+		*team = -1;
+		if (has_team != 0) {
+			std::uint8_t raw_team = 0;
+			if (!ReadU8(&raw_team)) {
+				return false;
+			}
+			*team = static_cast<int>(raw_team);
 		}
 		return true;
 	}
@@ -285,35 +427,142 @@ struct Cursor {
 
 } // namespace
 
-void SealNetworkEntityTypes(NetworkEntityTypeRegistry *registry) {
+const char *NetworkObjectPropertyTypeName(NetworkObjectPropertyType type) {
+	switch (type) {
+	case NetworkObjectPropertyType::Int:
+		return "int";
+	case NetworkObjectPropertyType::Bool:
+		return "bool";
+	case NetworkObjectPropertyType::Text:
+		return "text";
+	}
+	return "int";
+}
+
+bool ParseNetworkObjectPropertyType(
+	std::string_view text,
+	NetworkObjectPropertyType *type
+) {
+	if (type == nullptr) {
+		return false;
+	}
+	if (text == "int") {
+		*type = NetworkObjectPropertyType::Int;
+		return true;
+	}
+	if (text == "bool") {
+		*type = NetworkObjectPropertyType::Bool;
+		return true;
+	}
+	if (text == "text") {
+		*type = NetworkObjectPropertyType::Text;
+		return true;
+	}
+	return false;
+}
+
+const char *NetworkObjectVisibilityName(NetworkObjectVisibility visibility) {
+	switch (visibility) {
+	case NetworkObjectVisibility::SameWorld:
+		return "same_world";
+	case NetworkObjectVisibility::Owner:
+		return "owner";
+	case NetworkObjectVisibility::Team:
+		return "team";
+	case NetworkObjectVisibility::Everyone:
+		return "everyone";
+	}
+	return "same_world";
+}
+
+bool ParseNetworkObjectVisibility(
+	std::string_view text,
+	NetworkObjectVisibility *visibility
+) {
+	if (visibility == nullptr) {
+		return false;
+	}
+	if (text == "same_world") {
+		*visibility = NetworkObjectVisibility::SameWorld;
+		return true;
+	}
+	if (text == "owner") {
+		*visibility = NetworkObjectVisibility::Owner;
+		return true;
+	}
+	if (text == "team") {
+		*visibility = NetworkObjectVisibility::Team;
+		return true;
+	}
+	if (text == "everyone") {
+		*visibility = NetworkObjectVisibility::Everyone;
+		return true;
+	}
+	return false;
+}
+
+void SealNetworkObjectTypes(NetworkObjectTypeRegistry *registry) {
 	if (registry == nullptr) {
 		return;
 	}
 	std::sort(
 		registry->types.begin(),
 		registry->types.end(),
-		[](const NetworkEntityType &a, const NetworkEntityType &b) {
+		[](const NetworkObjectType &a, const NetworkObjectType &b) {
 			return a.name < b.name;
 		}
 	);
+	for (NetworkObjectType &type : registry->types) {
+		SortProperties(&type.properties);
+	}
 }
 
-std::uint64_t ComputeNetworkEntityTypesHash(const NetworkEntityTypeRegistry &registry) {
+std::uint64_t ComputeNetworkObjectTypeContentHash(const NetworkObjectType &type) {
+	std::vector<NetworkObjectPropertySchema> properties = type.properties;
+	SortProperties(&properties);
+	std::uint64_t hash = kFnvOffset;
+	HashString(&hash, type.name);
+	HashU16(&hash, type.version);
+	HashU8(&hash, static_cast<std::uint8_t>(type.visible_to));
+	HashU8(&hash, type.team >= 0 ? 1 : 0);
+	if (type.team >= 0) {
+		HashU8(&hash, static_cast<std::uint8_t>(type.team));
+	}
+	HashU16(&hash, static_cast<std::uint16_t>(properties.size()));
+	for (const NetworkObjectPropertySchema &property : properties) {
+		HashProperty(&hash, property);
+	}
+	return hash == 0 ? 1 : hash;
+}
+
+std::uint64_t ComputeNetworkObjectTypesHash(const NetworkObjectTypeRegistry &registry) {
 	std::uint64_t hash = kFnvOffset;
 	HashU16(&hash, static_cast<std::uint16_t>(registry.types.size()));
-	for (const NetworkEntityType &type : registry.types) {
+	for (const NetworkObjectType &type : registry.types) {
 		HashString(&hash, type.name);
 		HashU16(&hash, type.version);
-		HashU8(&hash, type.flags);
+		HashU8(&hash, static_cast<std::uint8_t>(type.visible_to));
+		HashU8(&hash, type.team >= 0 ? 1 : 0);
+		if (type.team >= 0) {
+			HashU8(&hash, static_cast<std::uint8_t>(type.team));
+		}
 		HashU64(&hash, type.content_hash);
-		HashSchema(&hash, type.state_schema);
+		const std::vector<NetworkObjectPropertySchema> properties = [&] {
+			std::vector<NetworkObjectPropertySchema> sorted = type.properties;
+			SortProperties(&sorted);
+			return sorted;
+		}();
+		HashU16(&hash, static_cast<std::uint16_t>(properties.size()));
+		for (const NetworkObjectPropertySchema &property : properties) {
+			HashProperty(&hash, property);
+		}
 	}
 	return hash;
 }
 
-bool SameNetworkEntityTypes(
-	const NetworkEntityTypeRegistry &a,
-	const NetworkEntityTypeRegistry &b
+bool SameNetworkObjectTypes(
+	const NetworkObjectTypeRegistry &a,
+	const NetworkObjectTypeRegistry &b
 ) {
 	if (a.types.size() != b.types.size()) {
 		return false;
@@ -321,17 +570,18 @@ bool SameNetworkEntityTypes(
 	for (std::size_t i = 0; i < a.types.size(); ++i) {
 		if (a.types[i].name != b.types[i].name ||
 			a.types[i].version != b.types[i].version ||
-			a.types[i].flags != b.types[i].flags ||
+			a.types[i].visible_to != b.types[i].visible_to ||
+			a.types[i].team != b.types[i].team ||
 			a.types[i].content_hash != b.types[i].content_hash ||
-			!SameSchema(a.types[i].state_schema, b.types[i].state_schema)) {
+			!SameSchema(a.types[i].properties, b.types[i].properties)) {
 			return false;
 		}
 	}
 	return true;
 }
 
-std::uint16_t NetworkEntityTypeSymbol(
-	const NetworkEntityTypeRegistry &registry,
+std::uint16_t NetworkObjectTypeSymbol(
+	const NetworkObjectTypeRegistry &registry,
 	const std::string &name
 ) {
 	for (std::size_t i = 0; i < registry.types.size(); ++i) {
@@ -362,40 +612,9 @@ std::uint16_t NetworkEntityTypeSymbol(
 	return 0xffff;
 }
 
-const char *NetworkEntityFieldTypeName(NetworkEntityFieldType type) {
-	switch (type) {
-	case NetworkEntityFieldType::Int:
-		return "int";
-	case NetworkEntityFieldType::Bool:
-		return "bool";
-	case NetworkEntityFieldType::Text:
-		return "text";
-	}
-	return "int";
-}
-
-bool ParseNetworkEntityFieldType(std::string_view text, NetworkEntityFieldType *type) {
-	if (type == nullptr) {
-		return false;
-	}
-	if (text == "int") {
-		*type = NetworkEntityFieldType::Int;
-		return true;
-	}
-	if (text == "bool") {
-		*type = NetworkEntityFieldType::Bool;
-		return true;
-	}
-	if (text == "text") {
-		*type = NetworkEntityFieldType::Text;
-		return true;
-	}
-	return false;
-}
-
-bool ValidateNetworkEntityState(
-	const NetworkEntityType &type,
-	const std::vector<NetworkGameConfigField> &state,
+bool ValidateNetworkObjectProperties(
+	const NetworkObjectType &type,
+	const std::vector<NetworkObjectProperty> &properties,
 	std::string *error
 ) {
 	auto fail = [error](std::string message) {
@@ -404,82 +623,93 @@ bool ValidateNetworkEntityState(
 		}
 		return false;
 	};
-	if (state.size() > kMaxEntityFields) {
-		return fail("entity state has too many fields");
+	if (properties.size() > kMaxEntityFields) {
+		return fail("object has too many properties");
 	}
 	std::set<std::string> names;
-	for (const NetworkGameConfigField &field : state) {
-		if (field.name.empty() || field.name.size() > kMaxEntityFieldNameBytes ||
-			field.name.find('\0') != std::string::npos) {
-			return fail("entity state field name must be 1..96 bytes");
+	for (const NetworkObjectProperty &property : properties) {
+		if (property.name.empty() || property.name.size() > kMaxEntityFieldNameBytes ||
+			property.name.find('\0') != std::string::npos) {
+			return fail("object property name must be 1..96 bytes");
 		}
-		if (!names.insert(field.name).second) {
-			return fail("duplicate entity state field: " + field.name);
+		if (!names.insert(property.name).second) {
+			return fail("duplicate object property: " + property.name);
 		}
-		if (field.type < 1 || field.type > 3) {
-			return fail("unknown entity state field type: " + std::to_string(field.type));
+		if (property.type < 1 || property.type > 3) {
+			return fail("unknown object property type: " + std::to_string(property.type));
 		}
 	}
-	if (type.state_schema.empty()) {
+	if (type.properties.empty()) {
 		return true;
 	}
-	for (const NetworkGameConfigField &field : state) {
-		const NetworkEntityFieldSchema *schema = nullptr;
-		for (const NetworkEntityFieldSchema &candidate : type.state_schema) {
-			if (candidate.name == field.name) {
+	for (const NetworkObjectProperty &property : properties) {
+		const NetworkObjectPropertySchema *schema = nullptr;
+		for (const NetworkObjectPropertySchema &candidate : type.properties) {
+			if (candidate.name == property.name) {
 				schema = &candidate;
 				break;
 			}
 		}
 		if (schema == nullptr) {
-			return fail("entity state field is not declared by type " + type.name + ": " + field.name);
-		}
-		if (static_cast<NetworkEntityFieldType>(field.type) != schema->type) {
 			return fail(
-				"entity state field type mismatch: " + field.name + " must be " +
-				NetworkEntityFieldTypeName(schema->type)
+				"object property is not declared by type " + type.name + ": " +
+				property.name
+			);
+		}
+		if (static_cast<NetworkObjectPropertyType>(property.type) != schema->type) {
+			return fail(
+				"object property type mismatch: " + property.name + " must be " +
+				NetworkObjectPropertyTypeName(schema->type)
 			);
 		}
 		if (schema->opaque) {
 			continue;
 		}
-		if (schema->type == NetworkEntityFieldType::Int &&
-			(field.int_value < schema->min_value || field.int_value > schema->max_value)) {
-			return fail("entity state field is out of range: " + field.name);
+		if (schema->type == NetworkObjectPropertyType::Bool &&
+			property.int_value != 0 && property.int_value != 1) {
+			return fail("object bool property must be 0 or 1: " + property.name);
 		}
-		if (schema->type == NetworkEntityFieldType::Text &&
-			field.text_value.size() > schema->max_text_bytes) {
-			return fail("entity state field text is too long: " + field.name);
+		if (schema->type == NetworkObjectPropertyType::Int &&
+			(property.int_value < schema->min_value ||
+			 property.int_value > schema->max_value)) {
+			return fail("object property is out of range: " + property.name);
+		}
+		if (schema->type == NetworkObjectPropertyType::Text &&
+			property.text_value.size() > schema->max_text_bytes) {
+			return fail("object property text is too long: " + property.name);
 		}
 	}
-	for (const NetworkEntityFieldSchema &schema : type.state_schema) {
+	for (const NetworkObjectPropertySchema &schema : type.properties) {
 		if (schema.required && names.find(schema.name) == names.end()) {
-			return fail("required entity state field is missing: " + schema.name);
+			return fail("required object property is missing: " + schema.name);
 		}
 	}
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityTypes(
-	const NetworkEntityTypeRegistry &registry
+std::vector<std::uint8_t> SerializeNetworkObjectTypes(
+	const NetworkObjectTypeRegistry &registry
 ) {
 	if (registry.types.size() > kMaxEntityTypes) {
 		return {};
 	}
-	NetworkEntityTypeRegistry sorted = registry;
-	SealNetworkEntityTypes(&sorted);
+	NetworkObjectTypeRegistry sorted = registry;
+	SealNetworkObjectTypes(&sorted);
 	std::vector<std::uint8_t> out;
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.types.size()));
-	for (const NetworkEntityType &type : sorted.types) {
-		if (type.name.size() > kMaxEntityTypeNameBytes ||
-			!ValidSchema(type.state_schema)) {
+	for (const NetworkObjectType &type : sorted.types) {
+		if (!ValidObjectType(type)) {
 			return {};
 		}
 		AppendString(&out, type.name);
 		AppendU16(&out, type.version);
-		AppendU8(&out, type.flags);
+		AppendU8(&out, static_cast<std::uint8_t>(type.visible_to));
+		AppendU8(&out, type.team >= 0 ? 1 : 0);
+		if (type.team >= 0) {
+			AppendU8(&out, static_cast<std::uint8_t>(type.team));
+		}
+		AppendSchema(&out, type.properties);
 		AppendU64(&out, type.content_hash);
-		AppendSchema(&out, type.state_schema);
 	}
 	if (out.size() > kMaxEntityTypeRegistryBytes) {
 		return {};
@@ -487,15 +717,15 @@ std::vector<std::uint8_t> SerializeNetworkEntityTypes(
 	return out;
 }
 
-bool ParseNetworkEntityTypes(
+bool ParseNetworkObjectTypes(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityTypeRegistry *registry,
+	NetworkObjectTypeRegistry *registry,
 	std::string *error
 ) {
 	if (registry == nullptr) {
 		if (error != nullptr) {
-			*error = "entity type destination is null";
+			*error = "object type destination is null";
 		}
 		return false;
 	}
@@ -503,25 +733,45 @@ bool ParseNetworkEntityTypes(
 	std::uint16_t count = 0;
 	if (!cursor.ReadU16(&count) || count > kMaxEntityTypes) {
 		if (error != nullptr) {
-			*error = "entity type registry header is malformed";
+			*error = "object type registry header is malformed";
 		}
 		return false;
 	}
-	NetworkEntityTypeRegistry parsed;
+	NetworkObjectTypeRegistry parsed;
 	parsed.types.reserve(count);
 	for (std::uint16_t i = 0; i < count; ++i) {
-		NetworkEntityType type;
+		NetworkObjectType type;
+		std::uint8_t raw_visibility = 0;
+		std::uint8_t has_team = 0;
 		if (!cursor.ReadString(kMaxEntityTypeNameBytes, &type.name) ||
-			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&type.flags) ||
-			!cursor.ReadU64(&type.content_hash) || !cursor.ReadSchema(&type.state_schema)) {
+			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&raw_visibility) ||
+			!cursor.ReadU8(&has_team)) {
 			if (error != nullptr) {
-				*error = "entity type entry is truncated";
+				*error = "object type entry is truncated";
 			}
 			return false;
 		}
-		if (!ValidSchema(type.state_schema)) {
+		type.visible_to = static_cast<NetworkObjectVisibility>(raw_visibility);
+		if (has_team != 0) {
+			std::uint8_t raw_team = 0;
+			if (!cursor.ReadU8(&raw_team)) {
+				if (error != nullptr) {
+					*error = "object type entry is truncated";
+				}
+				return false;
+			}
+			type.team = static_cast<int>(raw_team);
+		}
+		if (!cursor.ReadSchema(&type.properties) ||
+			!cursor.ReadU64(&type.content_hash)) {
 			if (error != nullptr) {
-				*error = "entity type state schema is invalid";
+				*error = "object type entry is truncated";
+			}
+			return false;
+		}
+		if (!ValidObjectType(type)) {
+			if (error != nullptr) {
+				*error = "object type entry is invalid";
 			}
 			return false;
 		}
@@ -529,16 +779,18 @@ bool ParseNetworkEntityTypes(
 	}
 	if (cursor.offset != size) {
 		if (error != nullptr) {
-			*error = "entity type registry has trailing bytes";
+			*error = "object type registry has trailing bytes";
 		}
 		return false;
 	}
-	SealNetworkEntityTypes(&parsed);
+	SealNetworkObjectTypes(&parsed);
 	*registry = std::move(parsed);
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityTypeAck(const NetworkEntityTypeAck &ack) {
+std::vector<std::uint8_t> SerializeNetworkObjectTypeAck(
+	const NetworkObjectTypeAck &ack
+) {
 	std::vector<std::uint8_t> out;
 	out.push_back(ack.status);
 	AppendU16(&out, ack.count);
@@ -546,24 +798,24 @@ std::vector<std::uint8_t> SerializeNetworkEntityTypeAck(const NetworkEntityTypeA
 	return out;
 }
 
-bool ParseNetworkEntityTypeAck(
+bool ParseNetworkObjectTypeAck(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityTypeAck *ack,
+	NetworkObjectTypeAck *ack,
 	std::string *error
 ) {
 	if (ack == nullptr || data == nullptr || size != 11) {
 		if (error != nullptr) {
-			*error = "entity type ack has invalid size";
+			*error = "object type ack has invalid size";
 		}
 		return false;
 	}
 	Cursor cursor{data, size, 0};
-	NetworkEntityTypeAck parsed;
+	NetworkObjectTypeAck parsed;
 	if (!cursor.ReadU8(&parsed.status) || !cursor.ReadU16(&parsed.count) ||
 		!cursor.ReadU64(&parsed.hash)) {
 		if (error != nullptr) {
-			*error = "entity type ack is truncated";
+			*error = "object type ack is truncated";
 		}
 		return false;
 	}
@@ -571,9 +823,12 @@ bool ParseNetworkEntityTypeAck(
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityCreate(
-	const NetworkEntityCreateRequest &request
+std::vector<std::uint8_t> SerializeNetworkObjectCreate(
+	const NetworkObjectCreateRequest &request
 ) {
+	if (!ValidVisibility(request.visible_to) || !ValidTeam(request.team)) {
+		return {};
+	}
 	std::vector<std::uint8_t> out;
 	AppendU32(&out, request.client_seq);
 	AppendU16(&out, request.type_symbol);
@@ -582,33 +837,35 @@ std::vector<std::uint8_t> SerializeNetworkEntityCreate(
 	AppendU32(&out, static_cast<std::uint32_t>(request.x));
 	AppendU32(&out, static_cast<std::uint32_t>(request.y));
 	AppendU16(&out, static_cast<std::uint16_t>(request.radius));
-	AppendFields(&out, request.state);
+	AppendObjectMeta(&out, request.visible_to, request.team);
+	AppendProperties(&out, request.properties);
 	return out;
 }
 
-bool ParseNetworkEntityCreate(
+bool ParseNetworkObjectCreate(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityCreateRequest *request,
+	NetworkObjectCreateRequest *request,
 	std::string *error
 ) {
 	if (request == nullptr) {
 		if (error != nullptr) {
-			*error = "entity create destination is null";
+			*error = "object create destination is null";
 		}
 		return false;
 	}
 	Cursor cursor{data, size, 0};
-	NetworkEntityCreateRequest parsed;
+	NetworkObjectCreateRequest parsed;
 	std::uint32_t x = 0;
 	std::uint32_t y = 0;
 	std::uint16_t radius = 0;
 	if (!cursor.ReadU32(&parsed.client_seq) || !cursor.ReadU16(&parsed.type_symbol) ||
 		!cursor.ReadU16(&parsed.type_version) || !cursor.ReadU16(&parsed.world) ||
 		!cursor.ReadU32(&x) || !cursor.ReadU32(&y) || !cursor.ReadU16(&radius) ||
-		!cursor.ReadFields(&parsed.state)) {
+		!cursor.ReadObjectMeta(&parsed.visible_to, &parsed.team) ||
+		!cursor.ReadProperties(&parsed.properties)) {
 		if (error != nullptr) {
-			*error = "entity create payload is truncated";
+			*error = "object create payload is truncated";
 		}
 		return false;
 	}
@@ -617,7 +874,7 @@ bool ParseNetworkEntityCreate(
 	parsed.radius = static_cast<std::int16_t>(radius);
 	if (cursor.offset != size) {
 		if (error != nullptr) {
-			*error = "entity create payload has trailing bytes";
+			*error = "object create payload has trailing bytes";
 		}
 		return false;
 	}
@@ -625,52 +882,57 @@ bool ParseNetworkEntityCreate(
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityUpdate(
-	const NetworkEntityUpdateRequest &request
+std::vector<std::uint8_t> SerializeNetworkObjectUpdate(
+	const NetworkObjectUpdateRequest &request
 ) {
+	if (!ValidVisibility(request.visible_to) || !ValidTeam(request.team)) {
+		return {};
+	}
 	std::vector<std::uint8_t> out;
 	AppendU64(&out, request.id.ToU64());
 	AppendU32(&out, request.revision);
 	AppendU32(&out, static_cast<std::uint32_t>(request.x));
 	AppendU32(&out, static_cast<std::uint32_t>(request.y));
 	AppendU16(&out, static_cast<std::uint16_t>(request.radius));
-	AppendFields(&out, request.state);
+	AppendObjectMeta(&out, request.visible_to, request.team);
+	AppendProperties(&out, request.properties);
 	return out;
 }
 
-bool ParseNetworkEntityUpdate(
+bool ParseNetworkObjectUpdate(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityUpdateRequest *request,
+	NetworkObjectUpdateRequest *request,
 	std::string *error
 ) {
 	if (request == nullptr) {
 		if (error != nullptr) {
-			*error = "entity update destination is null";
+			*error = "object update destination is null";
 		}
 		return false;
 	}
 	Cursor cursor{data, size, 0};
-	NetworkEntityUpdateRequest parsed;
+	NetworkObjectUpdateRequest parsed;
 	std::uint64_t id = 0;
 	std::uint32_t x = 0;
 	std::uint32_t y = 0;
 	std::uint16_t radius = 0;
 	if (!cursor.ReadU64(&id) || !cursor.ReadU32(&parsed.revision) ||
 		!cursor.ReadU32(&x) || !cursor.ReadU32(&y) || !cursor.ReadU16(&radius) ||
-		!cursor.ReadFields(&parsed.state)) {
+		!cursor.ReadObjectMeta(&parsed.visible_to, &parsed.team) ||
+		!cursor.ReadProperties(&parsed.properties)) {
 		if (error != nullptr) {
-			*error = "entity update payload is truncated";
+			*error = "object update payload is truncated";
 		}
 		return false;
 	}
-	parsed.id = NetworkEntityId::FromU64(id);
+	parsed.id = NetworkObjectId::FromU64(id);
 	parsed.x = static_cast<std::int32_t>(x);
 	parsed.y = static_cast<std::int32_t>(y);
 	parsed.radius = static_cast<std::int16_t>(radius);
 	if (cursor.offset != size) {
 		if (error != nullptr) {
-			*error = "entity update payload has trailing bytes";
+			*error = "object update payload has trailing bytes";
 		}
 		return false;
 	}
@@ -678,23 +940,23 @@ bool ParseNetworkEntityUpdate(
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityDelete(
-	const NetworkEntityDeleteRequest &request
+std::vector<std::uint8_t> SerializeNetworkObjectDelete(
+	const NetworkObjectDeleteRequest &request
 ) {
 	std::vector<std::uint8_t> out;
 	AppendU64(&out, request.id.ToU64());
 	return out;
 }
 
-bool ParseNetworkEntityDelete(
+bool ParseNetworkObjectDelete(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityDeleteRequest *request,
+	NetworkObjectDeleteRequest *request,
 	std::string *error
 ) {
 	if (request == nullptr || data == nullptr || size != 8) {
 		if (error != nullptr) {
-			*error = "entity delete payload has invalid size";
+			*error = "object delete payload has invalid size";
 		}
 		return false;
 	}
@@ -702,15 +964,18 @@ bool ParseNetworkEntityDelete(
 	std::uint64_t id = 0;
 	if (!cursor.ReadU64(&id)) {
 		if (error != nullptr) {
-			*error = "entity delete payload is truncated";
+			*error = "object delete payload is truncated";
 		}
 		return false;
 	}
-	request->id = NetworkEntityId::FromU64(id);
+	request->id = NetworkObjectId::FromU64(id);
 	return true;
 }
 
-std::vector<std::uint8_t> SerializeNetworkEntityRecord(const NetworkEntityRecord &record) {
+std::vector<std::uint8_t> SerializeNetworkObjectRecord(const NetworkObjectRecord &record) {
+	if (!ValidVisibility(record.visible_to) || !ValidTeam(record.team)) {
+		return {};
+	}
 	std::vector<std::uint8_t> out;
 	AppendU64(&out, record.id.ToU64());
 	AppendU16(&out, record.type_symbol);
@@ -721,24 +986,25 @@ std::vector<std::uint8_t> SerializeNetworkEntityRecord(const NetworkEntityRecord
 	AppendU32(&out, static_cast<std::uint32_t>(record.y));
 	AppendU16(&out, static_cast<std::uint16_t>(record.radius));
 	AppendU32(&out, record.revision);
-	AppendFields(&out, record.state);
+	AppendObjectMeta(&out, record.visible_to, record.team);
+	AppendProperties(&out, record.properties);
 	return out;
 }
 
-bool ParseNetworkEntityRecord(
+bool ParseNetworkObjectRecord(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkEntityRecord *record,
+	NetworkObjectRecord *record,
 	std::string *error
 ) {
 	if (record == nullptr) {
 		if (error != nullptr) {
-			*error = "entity record destination is null";
+			*error = "object record destination is null";
 		}
 		return false;
 	}
 	Cursor cursor{data, size, 0};
-	NetworkEntityRecord parsed;
+	NetworkObjectRecord parsed;
 	std::uint64_t id = 0;
 	std::uint32_t x = 0;
 	std::uint32_t y = 0;
@@ -747,23 +1013,81 @@ bool ParseNetworkEntityRecord(
 		!cursor.ReadU16(&parsed.type_version) || !cursor.ReadU8(&parsed.owner) ||
 		!cursor.ReadU16(&parsed.world) || !cursor.ReadU32(&x) ||
 		!cursor.ReadU32(&y) || !cursor.ReadU16(&radius) ||
-		!cursor.ReadU32(&parsed.revision) || !cursor.ReadFields(&parsed.state)) {
+		!cursor.ReadU32(&parsed.revision) ||
+		!cursor.ReadObjectMeta(&parsed.visible_to, &parsed.team) ||
+		!cursor.ReadProperties(&parsed.properties)) {
 		if (error != nullptr) {
-			*error = "entity record payload is truncated";
+			*error = "object record payload is truncated";
 		}
 		return false;
 	}
-	parsed.id = NetworkEntityId::FromU64(id);
+	parsed.id = NetworkObjectId::FromU64(id);
 	parsed.x = static_cast<std::int32_t>(x);
 	parsed.y = static_cast<std::int32_t>(y);
 	parsed.radius = static_cast<std::int16_t>(radius);
 	if (cursor.offset != size) {
 		if (error != nullptr) {
-			*error = "entity record payload has trailing bytes";
+			*error = "object record payload has trailing bytes";
 		}
 		return false;
 	}
 	*record = std::move(parsed);
+	return true;
+}
+
+std::vector<std::uint8_t> SerializeNetworkObjectRejected(
+	const NetworkObjectRejected &rejection
+) {
+	if (rejection.operation < 1 || rejection.operation > 3 ||
+		rejection.code.size() > 64 || rejection.message.size() > 256 ||
+		!IsText(rejection.code, 64) || !IsText(rejection.message, 256)) {
+		return {};
+	}
+	std::vector<std::uint8_t> out;
+	AppendU8(&out, rejection.operation);
+	AppendU32(&out, rejection.client_seq);
+	AppendU64(&out, rejection.object_id);
+	AppendString(&out, rejection.code);
+	AppendString(&out, rejection.message);
+	return out;
+}
+
+bool ParseNetworkObjectRejected(
+	const std::uint8_t *data,
+	std::size_t size,
+	NetworkObjectRejected *rejection,
+	std::string *error
+) {
+	if (rejection == nullptr) {
+		if (error != nullptr) {
+			*error = "object rejection destination is null";
+		}
+		return false;
+	}
+	Cursor cursor{data, size, 0};
+	NetworkObjectRejected parsed;
+	if (!cursor.ReadU8(&parsed.operation) || !cursor.ReadU32(&parsed.client_seq) ||
+		!cursor.ReadU64(&parsed.object_id) ||
+		!cursor.ReadString(64, &parsed.code) ||
+		!cursor.ReadString(256, &parsed.message)) {
+		if (error != nullptr) {
+			*error = "object rejection payload is truncated";
+		}
+		return false;
+	}
+	if (cursor.offset != size) {
+		if (error != nullptr) {
+			*error = "object rejection payload has trailing bytes";
+		}
+		return false;
+	}
+	if (parsed.operation < 1 || parsed.operation > 3 || parsed.code.empty()) {
+		if (error != nullptr) {
+			*error = "object rejection payload is invalid";
+		}
+		return false;
+	}
+	*rejection = std::move(parsed);
 	return true;
 }
 

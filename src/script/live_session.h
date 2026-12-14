@@ -493,6 +493,11 @@ class LiveScriptSession {
 	const GameModeRegistry &ModGameModes() const noexcept {
 		return mod_modes_;
 	}
+	// Schema 2 object types compiled from loaded mods. Empty until
+	// initialization; the network object registry merges them with GameData.
+	const TypeRegistry &ModTypes() const noexcept {
+		return mod_types_;
+	}
 	// Aggregate VANGERS-MODS/2 hashes of the loaded mod set. The game config
 	// sends them as join gates; an uninitialized session returns zeros.
 	ModHashSet AggregateModHashes() const;

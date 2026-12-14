@@ -180,7 +180,7 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 			create_requests.push_back(request);
 			return false;
 		}
-		const bool progress = Text(request.state, "role") == "progress";
+		const bool progress = Text(request.properties, "role") == "progress";
 		const std::uint8_t owner = progress ? 1 : 0;
 		const std::uint64_t key =
 			(static_cast<std::uint64_t>(owner) << 32) | request.client_seq;
@@ -200,7 +200,9 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		record.y = request.y;
 		record.radius = request.radius;
 		record.revision = 1;
-		record.state = request.state;
+		record.visible_to = request.visible_to;
+		record.team = request.team;
+		record.properties = request.properties;
 		records.emplace(record.id.ToU64(), record);
 		sequences.emplace(key, record.id.ToU64());
 		create_requests.push_back(request);
@@ -221,7 +223,9 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		found->second.x = request.x;
 		found->second.y = request.y;
 		found->second.radius = request.radius;
-		found->second.state = request.state;
+		found->second.visible_to = request.visible_to;
+		found->second.team = request.team;
+		found->second.properties = request.properties;
 		return true;
 	}
 
@@ -290,7 +294,7 @@ const vangers::network::NetworkEntityRecord *FindRole(
 	const char *role
 ) {
 	for (const auto &entry : backend.records) {
-		if (Text(entry.second.state, "role") == role) {
+		if (Text(entry.second.properties, "role") == role) {
 			return &entry.second;
 		}
 	}
@@ -320,7 +324,7 @@ int main() {
 		Check(backend.create_requests[1].x == 550, "checkpoint 1 x");
 		Check(backend.create_requests[2].y == 550, "checkpoint 2 y");
 		Check(
-			Text(backend.create_requests[0].state, "visibility") == "global",
+			Text(backend.create_requests[0].properties, "visibility") == "global",
 			"checkpoints are globally replicated"
 		);
 		const std::uint32_t first = backend.create_requests[0].client_seq;
@@ -338,13 +342,13 @@ int main() {
 	Check(progress != nullptr, "progress entity created");
 	Check(progress != nullptr && progress->owner == 1, "progress owner is the local station");
 	Check(
-		progress != nullptr && Text(progress->state, "visibility") == "owner",
+		progress != nullptr && Text(progress->properties, "visibility") == "owner",
 		"progress is owner-visible"
 	);
 	Check(
 		progress != nullptr &&
-			Field(progress->state, "expected") != nullptr &&
-			Field(progress->state, "expected")->int_value == 0,
+			Field(progress->properties, "expected") != nullptr &&
+			Field(progress->properties, "expected")->int_value == 0,
 		"progress starts at checkpoint 0"
 	);
 
@@ -514,7 +518,7 @@ int main() {
 	int world3_checkpoints = 0;
 	int world4_checkpoints = 0;
 	for (const auto &entry : campaign_backend.records) {
-		if (Text(entry.second.state, "role") != "checkpoint") {
+		if (Text(entry.second.properties, "role") != "checkpoint") {
 			continue;
 		}
 		if (entry.second.world == 3) {
@@ -532,7 +536,7 @@ int main() {
 	const NetworkEntityRecord *campaign_progress = FindRole(campaign_backend, "progress");
 	Check(campaign_progress != nullptr, "campaign progress created");
 	Check(
-		campaign_progress != nullptr && Text(campaign_progress->state, "stage") == "stage_1",
+		campaign_progress != nullptr && Text(campaign_progress->properties, "stage") == "stage_1",
 		"campaign starts in stage 1"
 	);
 	Check(
@@ -560,7 +564,7 @@ int main() {
 	);
 	const NetworkEntityRecord *campaign_progress2 = FindRole(campaign_backend, "progress");
 	Check(
-		campaign_progress2 != nullptr && Text(campaign_progress2->state, "stage") == "stage_2",
+		campaign_progress2 != nullptr && Text(campaign_progress2->properties, "stage") == "stage_2",
 		"campaign advanced to stage 2"
 	);
 	int compass_world = -1;
@@ -632,8 +636,8 @@ int main() {
 	const NetworkEntityRecord *timer = FindRole(timed_backend, "timer");
 	Check(timer != nullptr, "timed race creates a timer entity");
 	Check(
-		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
-			Field(timer->state, "remaining_ms")->int_value == 2000,
+		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
+			Field(timer->properties, "remaining_ms")->int_value == 2000,
 		"timed race starts with the full limit"
 	);
 	TickTimes(timed_runtime, timed_backend, timed_context, 30);
@@ -647,8 +651,8 @@ int main() {
 	TickTimes(timed_runtime, timed_backend, timed_context, 1);
 	timer = FindRole(timed_backend, "timer");
 	Check(
-		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
-			Field(timer->state, "remaining_ms")->int_value == 1000,
+		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
+			Field(timer->properties, "remaining_ms")->int_value == 1000,
 		"timed race counts down"
 	);
 	Check(!timed_runtime.Finished(timed_backend, timed_context), "timed race runs at 1s");
@@ -656,8 +660,8 @@ int main() {
 	TickTimes(timed_runtime, timed_backend, timed_context, 1);
 	timer = FindRole(timed_backend, "timer");
 	Check(
-		timer != nullptr && Field(timer->state, "remaining_ms") != nullptr &&
-			Field(timer->state, "remaining_ms")->int_value == 0,
+		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
+			Field(timer->properties, "remaining_ms")->int_value == 0,
 		"timed race reaches zero"
 	);
 	Check(timed_runtime.Finished(timed_backend, timed_context), "timed race finishes at zero");
@@ -686,7 +690,7 @@ int main() {
 	Check(event_progress != nullptr, "event hook progress exists");
 	if (event_progress != nullptr) {
 		NetworkEntityRecord relayed = *event_progress;
-		for (NetworkGameConfigField &field : relayed.state) {
+		for (NetworkGameConfigField &field : relayed.properties) {
 			if (field.name == "expected") {
 				field.int_value = 1;
 			}
@@ -735,8 +739,8 @@ int main() {
 		FindRole(declarative_backend, "progress");
 	Check(
 		declarative_progress != nullptr &&
-			Field(declarative_progress->state, "stage") != nullptr &&
-			Field(declarative_progress->state, "expected") == nullptr,
+			Field(declarative_progress->properties, "stage") != nullptr &&
+			Field(declarative_progress->properties, "expected") == nullptr,
 		"custom progress field is replicated"
 	);
 	Check(

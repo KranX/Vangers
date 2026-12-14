@@ -19,7 +19,7 @@ const NetworkGameConfigField *EntityField(
 	const NetworkEntityRecord &record,
 	std::string_view name
 ) {
-	for (const NetworkGameConfigField &field : record.state) {
+	for (const NetworkGameConfigField &field : record.properties) {
 		if (field.name == name) {
 			return &field;
 		}
@@ -322,8 +322,10 @@ bool SendProgressUpdate(
 	request.x = record.x;
 	request.y = record.y;
 	request.radius = record.radius;
-	request.state = record.state;
-	for (NetworkGameConfigField &field : request.state) {
+	request.visible_to = record.visible_to;
+	request.team = record.team;
+	request.properties = record.properties;
+	for (NetworkGameConfigField &field : request.properties) {
 		if (field.name == progress_field) {
 			field.int_value = next_checkpoint;
 		}
@@ -449,11 +451,12 @@ void GameModeRuntime::TickTimer(
 		request.x = context.map_size_x / 2;
 		request.y = context.map_size_y / 2;
 		request.radius = 1;
-		AddEntityText(&request.state, "mode", mode->name);
-		AddEntityText(&request.state, mode->role_field, mode->timer_role);
-		AddEntityText(&request.state, "visibility", "global");
-		AddEntityInt(&request.state, mode->timer_field, limit_ms);
-		AddEntityInt(&request.state, "limit_ms", limit_ms);
+		request.visible_to = NetworkObjectVisibility::Everyone;
+		AddEntityText(&request.properties, "mode", mode->name);
+		AddEntityText(&request.properties, mode->role_field, mode->timer_role);
+		AddEntityText(&request.properties, "visibility", "global");
+		AddEntityInt(&request.properties, mode->timer_field, limit_ms);
+		AddEntityInt(&request.properties, "limit_ms", limit_ms);
 		timer_request_world_ = static_cast<std::uint32_t>(context.world);
 		timer_request_armed_ = true;
 		timer_request_ticks_ = now;
@@ -497,8 +500,10 @@ void GameModeRuntime::TickTimer(
 		request.x = timer->x;
 		request.y = timer->y;
 		request.radius = timer->radius;
-		request.state = timer->state;
-		for (NetworkGameConfigField &field : request.state) {
+		request.visible_to = timer->visible_to;
+		request.team = timer->team;
+		request.properties = timer->properties;
+		for (NetworkGameConfigField &field : request.properties) {
 			if (field.name == mode->timer_field) {
 				field.int_value = next;
 			}
@@ -704,36 +709,37 @@ void GameModeRuntime::Tick(
 			request.x = ref.origin_x + ref.checkpoint->x;
 			request.y = ref.origin_y + ref.checkpoint->y;
 			request.radius = 16;
-			AddEntityText(&request.state, "mode", mode->name);
-			AddEntityText(&request.state, mode->role_field, mode->checkpoint_role);
-			AddEntityText(&request.state, "visibility", "global");
+			request.visible_to = NetworkObjectVisibility::Everyone;
+			AddEntityText(&request.properties, "mode", mode->name);
+			AddEntityText(&request.properties, mode->role_field, mode->checkpoint_role);
+			AddEntityText(&request.properties, "visibility", "global");
 			if (!ref.stage.empty()) {
-				AddEntityText(&request.state, "stage", ref.stage);
+				AddEntityText(&request.properties, "stage", ref.stage);
 			}
-			AddEntityInt(&request.state, "checkpoint_index", ref.checkpoint->index);
+			AddEntityInt(&request.properties, "checkpoint_index", ref.checkpoint->index);
 			AddEntityInt(
-				&request.state,
+				&request.properties,
 				"next",
 				vangers::script::GameModeNextCheckpoint(
 					StageForProgress(*mode, ref.stage, context.world),
 					ref.checkpoint->index
 				)
 			);
-			AddEntityInt(&request.state, "origin_x", ref.origin_x);
-			AddEntityInt(&request.state, "origin_y", ref.origin_y);
-			AddEntityInt(&request.state, "z", 128);
+			AddEntityInt(&request.properties, "origin_x", ref.origin_x);
+			AddEntityInt(&request.properties, "origin_y", ref.origin_y);
+			AddEntityInt(&request.properties, "z", 128);
 			AddEntityInt(
-				&request.state,
+				&request.properties,
 				"scale_percent",
 				mode->presentation.checkpoint_scale_percent
 			);
 			AddEntityText(
-				&request.state,
+				&request.properties,
 				"label",
 				mode->presentation.label_prefix +
 					std::to_string(ref.checkpoint->index + 1)
 			);
-			AddEntityText(&request.state, "model", mode->presentation.checkpoint_model);
+			AddEntityText(&request.properties, "model", mode->presentation.checkpoint_model);
 			if (!backend.CreateEntity(request)) {
 				backend.Log(
 					"GAME_MODE",
@@ -778,13 +784,14 @@ void GameModeRuntime::Tick(
 		request.x = context.local_x;
 		request.y = context.local_y;
 		request.radius = 1;
-		AddEntityText(&request.state, "mode", mode->name);
-		AddEntityText(&request.state, mode->role_field, mode->progress_role);
-		AddEntityText(&request.state, "visibility", "owner");
+		request.visible_to = NetworkObjectVisibility::Owner;
+		AddEntityText(&request.properties, "mode", mode->name);
+		AddEntityText(&request.properties, mode->role_field, mode->progress_role);
+		AddEntityText(&request.properties, "visibility", "owner");
 		if (!mode->stages.empty()) {
-			AddEntityText(&request.state, "stage", stage.name);
+			AddEntityText(&request.properties, "stage", stage.name);
 		}
-		AddEntityInt(&request.state, mode->progress_field, StageStartExpected(stage));
+		AddEntityInt(&request.properties, mode->progress_field, StageStartExpected(stage));
 		progress_request_world_ = static_cast<std::uint32_t>(context.world);
 		progress_request_armed_ = true;
 		progress_request_ticks_ = now;

@@ -34,7 +34,8 @@ vangers::script::CompiledModSchema MakeSchema() {
 
 	ObjectTypeSchema checkpoint;
 	checkpoint.name = "example:snake_checkpoint";
-	checkpoint.visible_to = ObjectVisibility::Everyone;
+	checkpoint.visible_to = ObjectVisibility::Team;
+	checkpoint.team = 3;
 	PropertySchema index;
 	index.name = "index";
 	index.type = EntityStateFieldType::Int;
@@ -103,6 +104,12 @@ int main() {
 		if (checkpoint != nullptr) {
 			Check(checkpoint->version == 1, "compiled type version");
 			Check(checkpoint->source_mod == "example", "compiled type source");
+			Check(
+				checkpoint->visible_to ==
+						static_cast<std::uint8_t>(ObjectVisibility::Team) &&
+					checkpoint->team == 3,
+				"compiled type visibility and team"
+			);
 			Check(checkpoint->state_schema.size() == 2, "compiled property count");
 			Check(checkpoint->state_schema[0].name == "index", "compiled int property");
 			Check(

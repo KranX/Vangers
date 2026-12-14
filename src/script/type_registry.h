@@ -122,6 +122,10 @@ struct TypeRecord {
 	// keeps the legacy untyped behavior: the relay only enforces generic field
 	// limits. A non-empty schema makes state validation strict.
 	std::vector<EntityStateFieldSchema> state_schema;
+	// Object wire visibility (`ObjectVisibility` values 1..4) and optional
+	// team. Content packs keep the same-world default with no team.
+	std::uint8_t visible_to = 1;
+	int team = -1;
 	std::uint64_t sim_hash = 0;
 	std::uint64_t content_hash = 0;
 };

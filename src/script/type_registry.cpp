@@ -161,6 +161,10 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_energy));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_cooldown));
 		hash = HashInteger(hash, static_cast<std::uint64_t>(record.device_ammo));
+		if (record.visible_to != 1 || record.team != -1) {
+			hash = HashInteger(hash, static_cast<std::uint64_t>(record.visible_to));
+			hash = HashInteger(hash, static_cast<std::uint64_t>(record.team));
+		}
 		if (!record.state_schema.empty()) {
 			hash = HashInteger(hash, static_cast<std::uint64_t>(record.state_schema.size()));
 			for (const EntityStateFieldSchema &field : record.state_schema) {

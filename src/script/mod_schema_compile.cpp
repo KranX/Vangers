@@ -164,6 +164,8 @@ bool CompileModSchema(
 		record.name = schema.name + ":object/" + object.name.substr(prefix.size());
 		record.source_mod = schema.name;
 		record.version = object.version;
+		record.visible_to = static_cast<std::uint8_t>(object.visible_to);
+		record.team = object.team.has_value() ? static_cast<int>(*object.team) : -1;
 		record.state_schema.reserve(object.properties.size());
 		for (const PropertySchema &property : object.properties) {
 			EntityStateFieldSchema field;

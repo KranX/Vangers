@@ -625,7 +625,7 @@
 
 ## 12.6. P2 — протокол и сервер
 
-- [ ] **P2-01. `VANGERS-OBJECTS/4`.**
+- [~] **P2-01. `VANGERS-OBJECTS/4`.**
   - `NetworkEntity*` → `NetworkObject*` (или alias),
     `state` → `properties`, `visible_to`, `team`, `content_hash`.
   - `OBJECT_REJECTED`; creation/handle semantics; symbol ids.
@@ -633,7 +633,27 @@
     `src/network_entity_store.*`, `src/network_entity_world.*`,
     `src/network_game_mode_runtime.*`, `src/network.{h,cpp}`,
     `src/zmod_client.*`.
-  - **Готово:** protocol-тесты; client/server interop.
+  - **Сделано:** канонические `NetworkObject*` типы и функции с
+    `NetworkEntity*` aliases; registry v4 несёт `visible_to`, `team`,
+    `properties` (nullable `min`/`max`/`max_text` по типу) и
+    `content_hash` (FNV-1a по нормализованному ObjectTypeRecord);
+    `content_hash` вычисляется `ComputeNetworkObjectTypeContentHash`,
+    symbol ids детерминированы сортировкой по `name`. Create/update/record
+    wire несут `properties`, top-level `visible_to`/`team`; `LiveNetworkEntity`
+    и live behavior host используют `properties`/`visible_to`/`team`.
+    Schema 2 object types из `LiveScriptSession::ModTypes()` входят в
+    локальный object registry вместе с content types и сохраняют
+    visibility/team из `mod_schema`. Локальная проверка
+    `ctx.net.objects` использует `slots`/`access`/`default_access`
+    активного `VANGERS-GAMECONFIG/4` (side-моды без слота получают
+    default). `OBJECT_REJECTED` (`0xE7`) парсится и логируется.
+  - **Осталось:** довести creation/handle semantics (создание ждёт
+    серверный результат и correlate по `client_seq`; `on_created`
+    только после принятия, `on_rejected` по `OBJECT_REJECTED` во всех
+    случаях) и client/server interop после S-01/S-08..S-10.
+  - **Готово (частично):** protocol-тесты и `script_|network_` ctest
+    зелёные; golden bytes/hash v4 обновлены; interop ждёт серверный
+    репозиторий.
 
 - [x] **P2-02. `VANGERS-GAMECONFIG/4`.**
   - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,

@@ -34,7 +34,10 @@ struct LiveNetworkEntity {
 	std::int32_t y = 0;
 	std::int16_t radius = 0;
 	std::uint32_t revision = 0;
-	std::vector<LiveNetworkField> state;
+	std::string visible_to = "same_world";
+	// Team id 0..255, or -1 for nil.
+	int team = -1;
+	std::vector<LiveNetworkField> properties;
 };
 
 struct LiveNetworkCreateRequest {
@@ -46,7 +49,9 @@ struct LiveNetworkCreateRequest {
 	std::int32_t x = 0;
 	std::int32_t y = 0;
 	std::int16_t radius = 0;
-	std::vector<LiveNetworkField> state;
+	std::string visible_to = "same_world";
+	int team = -1;
+	std::vector<LiveNetworkField> properties;
 };
 
 struct LiveNetworkUpdateRequest {
@@ -58,8 +63,12 @@ struct LiveNetworkUpdateRequest {
 	std::int32_t y = 0;
 	bool has_radius = false;
 	std::int16_t radius = 0;
-	// Partial state: fields present here override the stored record.
-	std::vector<LiveNetworkField> state;
+	bool has_visible_to = false;
+	std::string visible_to;
+	bool has_team = false;
+	int team = -1;
+	// Partial properties: fields present here override the stored record.
+	std::vector<LiveNetworkField> properties;
 };
 
 enum class LiveNetworkEventKind {

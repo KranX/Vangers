@@ -84,6 +84,54 @@ Registry сортируется по `name`; symbol ids детерминиров
 самого поля `content_hash`. Он нужен для диагностики и для сравнения
 объекта отдельно от aggregate `mod_schema_hash`.
 
+Байтовый layout реестра (little-endian; `string` — `u16` длина + UTF-8):
+
+```text
+u16    type_count
+  string name
+  u16    version
+  u8     visible_to              1 same_world, 2 owner, 3 team, 4 everyone
+  u8     has_team
+  u8     team                    only when has_team = 1
+  u16    property_count
+    string name
+    u8     type                  1 int, 2 bool, 3 text
+    u8     has_min; i64 min      int only
+    u8     has_max; i64 max      int only
+    u8     has_max_text; u16 max_text   text only
+    u8     required
+    u8     opaque
+  u64    content_hash
+```
+
+Свойства (`properties`) в `ObjectTypeRecord` сортируются по `name` при
+нормализации. Для `int` присутствуют `min`/`max`, для `text` — `max_text`,
+для `bool` все три поля `nil`. Symbol id — индекс в отсортированном по `name`
+реестре.
+
+Object wire (`create`, `update`, `record` и `snapshot`) использует
+`properties` вместо `state` и top-level `visible_to`/`team`:
+
+```text
+... existing position/header fields ...
+u8     visible_to
+u8     has_team
+u8     team                    only when has_team = 1
+u16    property_count
+  string name; u8 type; i64 int_value; string text_value
+```
+
+`visible_to` и `team` проверяются сервером и не входят в `properties`.
+`OBJECT_REJECTED` (event `0xE7`) сообщает об отказе create/update/delete:
+
+```text
+u8     operation               1 create, 2 update, 3 delete
+u32    client_seq              create client sequence
+u64    object_id               update/delete object id
+string code                    e.g. not_authorized, stale_revision
+string message
+```
+
 ## 8.5. `VANGERS-GAMECONFIG/4`
 
 ```text

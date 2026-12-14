@@ -113,8 +113,8 @@ int main() {
 	entity.y = 20;
 	entity.radius = 16;
 	entity.revision = 4;
-	entity.state.push_back({"role", LiveNetworkFieldType::Text, 0, "checkpoint"});
-	entity.state.push_back({"checkpoint_index", LiveNetworkFieldType::Int, 7, {}});
+	entity.properties.push_back({"role", LiveNetworkFieldType::Text, 0, "checkpoint"});
+	entity.properties.push_back({"checkpoint_index", LiveNetworkFieldType::Int, 7, {}});
 	sink.entities.push_back(entity);
 	session.SetNetworkSink(&sink);
 
@@ -202,14 +202,14 @@ int main() {
 	Check(sink.creates.size() == 1, "one create queued");
 	Check(
 		sink.creates.size() == 1 && sink.creates[0].type == "example:snake_checkpoint" &&
-			sink.creates[0].state.size() == 2,
+			sink.creates[0].properties.size() == 2,
 		"create request payload"
 	);
 	Check(sink.updates.size() == 1 && sink.updates[0].id == 42, "one update queued");
 	Check(
-		sink.updates.size() == 1 && sink.updates[0].state.size() == 1 &&
-			sink.updates[0].state[0].name == "expected" &&
-			sink.updates[0].state[0].int_value == 1,
+		sink.updates.size() == 1 && sink.updates[0].properties.size() == 1 &&
+			sink.updates[0].properties[0].name == "expected" &&
+			sink.updates[0].properties[0].int_value == 1,
 		"update request payload"
 	);
 	Check(sink.deletes.size() == 1 && sink.deletes[0] == 42, "one delete queued");
