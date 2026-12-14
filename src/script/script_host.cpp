@@ -629,7 +629,8 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 							info.api_version,
 							info.requires,
 							&compiled,
-							&schema_error
+							&schema_error,
+							ext_types_enabled_
 						)) {
 						if (error != nullptr) {
 							*error = "mod " + info.name + ": " + schema_error;
@@ -639,7 +640,9 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 				} else {
 					NormalizeModSchema(&compiled);
 					ModSchemaDiagnostic diagnostic;
-					if (!ValidateModSchema(compiled, &diagnostic)) {
+					ModSchemaValidationPolicy policy;
+					policy.ext_types_enabled = ext_types_enabled_;
+					if (!ValidateModSchema(compiled, &diagnostic, policy)) {
 						if (error != nullptr) {
 							*error = "mod " + info.name + ": " + diagnostic.code + ": " +
 									 diagnostic.message;
@@ -919,6 +922,26 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	}
 	for (ModPackage &package : packages_) {
 		package.status = ModPackageStatus::Loaded;
+	}
+	return true;
+}
+
+bool ScriptHost::CompileModSchemas(
+	TypeRegistry *types,
+	GameModeRegistry *modes,
+	std::string *error
+) const {
+	for (const ModPackage &package : packages_) {
+		if (package.status != ModPackageStatus::Loaded || !package.mod_schema.has_value()) {
+			continue;
+		}
+		std::string compile_error;
+		if (!CompileModSchema(*package.mod_schema, types, modes, nullptr, &compile_error)) {
+			if (error != nullptr) {
+				*error = "mod " + package.info.name + ": " + compile_error;
+			}
+			return false;
+		}
 	}
 	return true;
 }

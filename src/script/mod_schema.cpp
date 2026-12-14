@@ -11,16 +11,6 @@
 namespace vangers::script {
 namespace {
 
-constexpr std::size_t kMaxSchemaIdentifierBytes = 32;
-constexpr std::size_t kMaxObjectNameBytes = 96;
-constexpr std::size_t kMaxObjects = 64;
-constexpr std::size_t kMaxProperties = 32;
-constexpr std::size_t kMaxModes = 16;
-constexpr std::size_t kMaxSlots = 32;
-constexpr std::size_t kMaxAccess = 32;
-constexpr std::size_t kMaxSettings = 32;
-constexpr int kMaxTextBytes = 256;
-
 bool Fail(
 	const char *code,
 	const std::string &message,
@@ -61,6 +51,12 @@ std::vector<std::string> SplitObjectName(std::string_view name) {
 		start = end + 1;
 	}
 	return segments;
+}
+
+void SetSubject(ModSchemaDiagnostic *diagnostic, const std::string &subject) {
+	if (diagnostic != nullptr) {
+		diagnostic->subject = subject;
+	}
 }
 
 } // namespace
@@ -190,6 +186,18 @@ bool IsReservedSettingName(std::string_view name) {
 	return reserved.find(std::string(name)) != reserved.end();
 }
 
+char SchemaFieldTypeTag(EntityStateFieldType type) {
+	switch (type) {
+	case EntityStateFieldType::Int:
+		return 'i';
+	case EntityStateFieldType::Bool:
+		return 'b';
+	case EntityStateFieldType::Text:
+		return 't';
+	}
+	return 'i';
+}
+
 void NormalizeModSchema(CompiledModSchema *schema) {
 	if (schema == nullptr) {
 		return;
@@ -246,7 +254,8 @@ void NormalizeModSchema(CompiledModSchema *schema) {
 
 bool ValidateModSchema(
 	const CompiledModSchema &schema,
-	ModSchemaDiagnostic *diagnostic
+	ModSchemaDiagnostic *diagnostic,
+	const ModSchemaValidationPolicy &policy
 ) {
 	if (diagnostic != nullptr) {
 		*diagnostic = ModSchemaDiagnostic{};
@@ -267,118 +276,51 @@ bool ValidateModSchema(
 			diagnostic
 		);
 	}
-	if (schema.object_types.size() > kMaxObjects) {
-		return Fail("mod_schema_limit_exceeded", "too many objects", diagnostic);
+	if (schema.object_types.size() > kMaxModObjectTypes) {
+		return Fail("mod_schema_limit_exceeded", "too many object types", diagnostic);
 	}
-	if (schema.modes.size() > kMaxModes) {
+	if (schema.modes.size() > kMaxModModes) {
 		return Fail("mod_schema_limit_exceeded", "too many multiplayer modes", diagnostic);
 	}
+	if (!policy.ext_types_enabled &&
+		(!schema.object_types.empty() || !schema.modes.empty())) {
+		return Fail(
+			"mod_schema_ext_objects_disabled",
+			"schema declares object types or multiplayer modes while ext-types is off",
+			diagnostic
+		);
+	}
 
+	// 3.8 step 1: names of all object types and modes.
 	std::unordered_set<std::string> object_type_names;
 	for (const ObjectTypeSchema &object : schema.object_types) {
+		SetSubject(diagnostic, object.name);
 		if (!object_type_names.insert(object.name).second) {
 			return Fail(
 				"mod_schema_duplicate_object_type",
-				"duplicate object '" + object.name + "'",
+				"duplicate object type '" + object.name + "'",
 				diagnostic
 			);
 		}
 		if (!IsValidObjectName(object.name, schema.name)) {
 			return Fail(
 				"mod_schema_bad_object_type_name",
-				"invalid object name '" + object.name + "'",
+				"invalid object type name '" + object.name + "'",
 				diagnostic
 			);
 		}
 		if (object.version == 0) {
 			return Fail(
 				"mod_schema_bad_version",
-				"object '" + object.name + "' has version 0",
+				"object type '" + object.name + "' has version 0",
 				diagnostic
 			);
-		}
-		if (!IsVisibility(object.visible_to)) {
-			return Fail(
-				"mod_schema_bad_visible_to",
-				"object '" + object.name + "' has invalid visible_to",
-				diagnostic
-			);
-		}
-		if (object.team.has_value() && object.visible_to != ObjectVisibility::Team) {
-			return Fail(
-				"mod_schema_bad_team",
-				"object '" + object.name + "' has team without visible_to = team",
-				diagnostic
-			);
-		}
-		if (object.team.has_value() && object.team.value() > 31) {
-			return Fail(
-				"mod_schema_bad_team",
-				"object '" + object.name + "' has team outside 0..31",
-				diagnostic
-			);
-		}
-		if (object.properties.size() > kMaxProperties) {
-			return Fail(
-				"mod_schema_limit_exceeded",
-				"object '" + object.name + "' has too many properties",
-				diagnostic
-			);
-		}
-		std::unordered_set<std::string> property_names;
-		for (const PropertySchema &property : object.properties) {
-			if (!property_names.insert(property.name).second) {
-				return Fail(
-					"mod_schema_duplicate_property",
-					"object '" + object.name + "' has duplicate property '" + property.name + "'",
-					diagnostic
-				);
-			}
-			if (!IsValidSchemaIdentifier(property.name)) {
-				return Fail(
-					"mod_schema_bad_property",
-					"object '" + object.name + "' has invalid property name '" + property.name + "'",
-					diagnostic
-				);
-			}
-			if (IsReservedPropertyName(property.name)) {
-				return Fail(
-					"mod_schema_reserved_property",
-					"object '" + object.name + "' uses reserved property '" + property.name + "'",
-					diagnostic
-				);
-			}
-			if (!IsValueType(property.type)) {
-				return Fail(
-					"mod_schema_bad_property",
-					"object '" + object.name + "' property '" + property.name +
-						"' has invalid type",
-					diagnostic
-				);
-			}
-			if (property.type == EntityStateFieldType::Int &&
-				property.min_value > property.max_value) {
-				return Fail(
-					"mod_schema_bad_range",
-					"object '" + object.name + "' property '" + property.name +
-						"' has min > max",
-					diagnostic
-				);
-			}
-			if (property.type == EntityStateFieldType::Text &&
-				(property.max_text_bytes < 1 || property.max_text_bytes > kMaxTextBytes)) {
-				return Fail(
-					"mod_schema_bad_range",
-					"object '" + object.name + "' property '" + property.name +
-						"' has max_text outside 1..256",
-					diagnostic
-				);
-			}
 		}
 	}
 
 	std::unordered_set<std::string> mode_names;
 	for (const MultiplayerModeSchema &mode : schema.modes) {
+		SetSubject(diagnostic, mode.name);
 		if (!mode_names.insert(mode.name).second) {
 			return Fail(
 				"mod_schema_duplicate_multiplayer_mode",
@@ -400,48 +342,125 @@ bool ValidateModSchema(
 				diagnostic
 			);
 		}
-		if (!IsAccess(mode.default_access)) {
+	}
+
+	// 3.8 step 2: visible_to and team.
+	for (const ObjectTypeSchema &object : schema.object_types) {
+		SetSubject(diagnostic, object.name);
+		if (!IsVisibility(object.visible_to)) {
 			return Fail(
-				"mod_schema_bad_access",
-				"multiplayer mode '" + mode.name + "' has invalid default_access",
+				"mod_schema_bad_visible_to",
+				"object type '" + object.name + "' has invalid visible_to",
 				diagnostic
 			);
 		}
-		if (mode.slots.size() > kMaxSlots) {
+		if (object.team.has_value() && object.visible_to != ObjectVisibility::Team) {
+			return Fail(
+				"mod_schema_bad_team",
+				"object type '" + object.name + "' has team without visible_to = team",
+				diagnostic
+			);
+		}
+		if (object.team.has_value() && object.team.value() > 31) {
+			return Fail(
+				"mod_schema_bad_team",
+				"object type '" + object.name + "' has team outside 0..31",
+				diagnostic
+			);
+		}
+	}
+
+	// 3.8 step 3: properties.
+	for (const ObjectTypeSchema &object : schema.object_types) {
+		SetSubject(diagnostic, object.name);
+		if (object.properties.size() > kMaxModProperties) {
+			return Fail(
+				"mod_schema_limit_exceeded",
+				"object type '" + object.name + "' has too many properties",
+				diagnostic
+			);
+		}
+		std::unordered_set<std::string> property_names;
+		for (const PropertySchema &property : object.properties) {
+			if (!property_names.insert(property.name).second) {
+				return Fail(
+					"mod_schema_duplicate_property",
+					"object type '" + object.name + "' has duplicate property '" +
+						property.name + "'",
+					diagnostic
+				);
+			}
+			if (!IsValidSchemaIdentifier(property.name)) {
+				return Fail(
+					"mod_schema_bad_property",
+					"object type '" + object.name + "' has invalid property name '" +
+						property.name + "'",
+					diagnostic
+				);
+			}
+			if (IsReservedPropertyName(property.name)) {
+				return Fail(
+					"mod_schema_reserved_property",
+					"object type '" + object.name + "' uses reserved property '" +
+						property.name + "'",
+					diagnostic
+				);
+			}
+			if (!IsValueType(property.type)) {
+				return Fail(
+					"mod_schema_bad_property",
+					"object type '" + object.name + "' property '" + property.name +
+						"' has invalid type",
+					diagnostic
+				);
+			}
+			if (property.type == EntityStateFieldType::Int &&
+				property.min_value > property.max_value) {
+				return Fail(
+					"mod_schema_bad_range",
+					"object type '" + object.name + "' property '" + property.name +
+						"' has min > max",
+					diagnostic
+				);
+			}
+			if (property.type == EntityStateFieldType::Text &&
+				(property.max_text_bytes < 1 ||
+				 property.max_text_bytes > kMaxSchemaTextBytes)) {
+				return Fail(
+					"mod_schema_bad_range",
+					"object type '" + object.name + "' property '" + property.name +
+						"' has max_text outside 1..256",
+					diagnostic
+				);
+			}
+		}
+	}
+
+	// 3.8 step 4: mode slots and object type references.
+	for (const MultiplayerModeSchema &mode : schema.modes) {
+		SetSubject(diagnostic, mode.name);
+		if (mode.slots.size() > kMaxModeSlots) {
 			return Fail(
 				"mod_schema_limit_exceeded",
 				"multiplayer mode '" + mode.name + "' has too many slots",
 				diagnostic
 			);
 		}
-		if (mode.access.size() > kMaxAccess) {
-			return Fail(
-				"mod_schema_limit_exceeded",
-				"multiplayer mode '" + mode.name + "' has too many access rules",
-				diagnostic
-			);
-		}
-		if (mode.settings.size() > kMaxSettings) {
-			return Fail(
-				"mod_schema_limit_exceeded",
-				"multiplayer mode '" + mode.name + "' has too many settings",
-				diagnostic
-			);
-		}
-
 		std::unordered_set<std::string> slots;
 		for (const ObjectTypeSlot &slot : mode.slots) {
 			if (!slots.insert(slot.slot).second) {
 				return Fail(
 					"mod_schema_duplicate_object_type_slot",
-					"multiplayer mode '" + mode.name + "' has duplicate slot '" + slot.slot + "'",
+					"multiplayer mode '" + mode.name + "' has duplicate slot '" +
+						slot.slot + "'",
 					diagnostic
 				);
 			}
 			if (!IsValidSchemaIdentifier(slot.slot)) {
 				return Fail(
 					"mod_schema_bad_object_type_slot",
-					"multiplayer mode '" + mode.name + "' has invalid slot '" + slot.slot + "'",
+					"multiplayer mode '" + mode.name + "' has invalid slot '" +
+						slot.slot + "'",
 					diagnostic
 				);
 			}
@@ -449,12 +468,27 @@ bool ValidateModSchema(
 				return Fail(
 					"mod_schema_unknown_object_type",
 					"multiplayer mode '" + mode.name + "' slot '" + slot.slot +
-						"' references unknown object '" + slot.object_type_name + "'",
+						"' references unknown object type '" + slot.object_type_name + "'",
 					diagnostic
 				);
 			}
 		}
+	}
 
+	// 3.8 step 5: access slots and values.
+	for (const MultiplayerModeSchema &mode : schema.modes) {
+		SetSubject(diagnostic, mode.name);
+		if (mode.access.size() > kMaxModeAccessRules) {
+			return Fail(
+				"mod_schema_limit_exceeded",
+				"multiplayer mode '" + mode.name + "' has too many access rules",
+				diagnostic
+			);
+		}
+		std::unordered_set<std::string> slots;
+		for (const ObjectTypeSlot &slot : mode.slots) {
+			slots.insert(slot.slot);
+		}
 		std::unordered_set<std::string> access_slots;
 		for (const AccessEntry &entry : mode.access) {
 			if (!access_slots.insert(entry.slot).second) {
@@ -483,30 +517,41 @@ bool ValidateModSchema(
 				);
 			}
 		}
+	}
 
+	// 3.8 step 6: settings.
+	for (const MultiplayerModeSchema &mode : schema.modes) {
+		SetSubject(diagnostic, mode.name);
+		if (mode.settings.size() > kMaxModeSettings) {
+			return Fail(
+				"mod_schema_limit_exceeded",
+				"multiplayer mode '" + mode.name + "' has too many settings",
+				diagnostic
+			);
+		}
 		std::unordered_set<std::string> setting_names;
 		for (const SettingSchema &setting : mode.settings) {
 			if (!setting_names.insert(setting.name).second) {
 				return Fail(
 					"mod_schema_duplicate_setting",
-					"multiplayer mode '" + mode.name + "' has duplicate setting '" + setting.name +
-						"'",
+					"multiplayer mode '" + mode.name + "' has duplicate setting '" +
+						setting.name + "'",
 					diagnostic
 				);
 			}
 			if (!IsValidSchemaIdentifier(setting.name)) {
 				return Fail(
 					"mod_schema_bad_setting",
-					"multiplayer mode '" + mode.name + "' has invalid setting '" + setting.name +
-						"'",
+					"multiplayer mode '" + mode.name + "' has invalid setting '" +
+						setting.name + "'",
 					diagnostic
 				);
 			}
 			if (IsReservedSettingName(setting.name)) {
 				return Fail(
 					"mod_schema_reserved_setting",
-					"multiplayer mode '" + mode.name + "' uses reserved setting '" + setting.name +
-						"'",
+					"multiplayer mode '" + mode.name + "' uses reserved setting '" +
+						setting.name + "'",
 					diagnostic
 				);
 			}
@@ -518,7 +563,8 @@ bool ValidateModSchema(
 					diagnostic
 				);
 			}
-			if (setting.type == EntityStateFieldType::Int && setting.min_value > setting.max_value) {
+			if (setting.type == EntityStateFieldType::Int &&
+				setting.min_value > setting.max_value) {
 				return Fail(
 					"mod_schema_bad_range",
 					"multiplayer mode '" + mode.name + "' setting '" + setting.name +
@@ -527,7 +573,8 @@ bool ValidateModSchema(
 				);
 			}
 			if (setting.type == EntityStateFieldType::Text &&
-				(setting.max_text_bytes < 1 || setting.max_text_bytes > kMaxTextBytes)) {
+				(setting.max_text_bytes < 1 ||
+				 setting.max_text_bytes > kMaxSchemaTextBytes)) {
 				return Fail(
 					"mod_schema_bad_range",
 					"multiplayer mode '" + mode.name + "' setting '" + setting.name +

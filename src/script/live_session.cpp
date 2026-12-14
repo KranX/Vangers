@@ -2474,6 +2474,7 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	}
 
 	host_ = std::make_unique<ScriptHost>(engine_, scripts_root_);
+	host_->SetExtTypesEnabled(ext_types_enabled_);
 	if (!host_->Load("live/init.lua", error)) {
 		host_.reset();
 		tabutask_.reset();

@@ -17,6 +17,9 @@ constexpr std::size_t kMaxFields = 64;
 constexpr std::size_t kMaxCheckpoints = 256;
 constexpr std::size_t kMaxStages = 64;
 constexpr std::size_t kMaxAuthorityRules = 16;
+// Schema 2 mode limits from appendix B.2.
+constexpr std::size_t kMaxSchemaSlots = 32;
+constexpr std::size_t kMaxSchemaAccessRules = 32;
 // Bounded so the reserved config field name
 // "authority.<role>.<operation>" stays under the 64-byte wire limit.
 constexpr std::size_t kMaxAuthorityRoleBytes = 32;
@@ -495,6 +498,63 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
+	if (mode.object_slots.size() > kMaxSchemaSlots) {
+		if (error != nullptr) {
+			*error = "game mode declares too many object slots";
+		}
+		return false;
+	}
+	if (mode.access_rules.size() > kMaxSchemaAccessRules) {
+		if (error != nullptr) {
+			*error = "game mode declares too many access rules";
+		}
+		return false;
+	}
+	std::set<std::string> slot_names;
+	for (const GameModeObjectSlot &slot : mode.object_slots) {
+		if (!IsSafeIdentifier(slot.slot)) {
+			if (error != nullptr) {
+				*error = "game mode object slot name must be a safe identifier";
+			}
+			return false;
+		}
+		if (!slot_names.insert(slot.slot).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode object slot: " + slot.slot;
+			}
+			return false;
+		}
+		if (slot.object_type.empty() || slot.object_type.size() > 96 ||
+			slot.object_type.find('\0') != std::string::npos ||
+			slot.object_type.find(' ') != std::string::npos) {
+			if (error != nullptr) {
+				*error = "game mode object slot type must be a safe type name";
+			}
+			return false;
+		}
+	}
+	std::set<std::string> access_slots;
+	for (const GameModeAccessRule &rule : mode.access_rules) {
+		if (!access_slots.insert(rule.slot).second) {
+			if (error != nullptr) {
+				*error = "duplicate game mode access rule: " + rule.slot;
+			}
+			return false;
+		}
+		if (slot_names.find(rule.slot) == slot_names.end()) {
+			if (error != nullptr) {
+				*error = "game mode access rule references an unknown slot";
+			}
+			return false;
+		}
+		if (!IsValidAuthority(rule.create) || !IsValidAuthority(rule.update) ||
+			!IsValidAuthority(rule.remove)) {
+			if (error != nullptr) {
+				*error = "game mode access rule is out of range";
+			}
+			return false;
+		}
+	}
 	if (timed_race) {
 		if (mode.win_condition != "time_expired") {
 			if (error != nullptr) {
@@ -706,6 +766,19 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
+		if (field.type == GameModeFieldType::Int && field.min_value > field.max_value) {
+			if (error != nullptr) {
+				*error = "game mode integer field range is inverted";
+			}
+			return false;
+		}
+		if (field.type == GameModeFieldType::Text &&
+			(field.max_text_bytes < 1 || field.max_text_bytes > kMaxTextBytes)) {
+			if (error != nullptr) {
+				*error = "game mode text field limit is out of range";
+			}
+			return false;
+		}
 		if (field.text_value.size() > kMaxTextBytes ||
 			field.text_value.find('\0') != std::string::npos) {
 			if (error != nullptr) {
@@ -842,6 +915,18 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		HashU8(&hash, static_cast<std::uint8_t>(rule.update));
 		HashU8(&hash, static_cast<std::uint8_t>(rule.remove));
 	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.object_slots.size()));
+	for (const GameModeObjectSlot &slot : mode.object_slots) {
+		HashString(&hash, slot.slot);
+		HashString(&hash, slot.object_type);
+	}
+	HashU16(&hash, static_cast<std::uint16_t>(mode.access_rules.size()));
+	for (const GameModeAccessRule &rule : mode.access_rules) {
+		HashString(&hash, rule.slot);
+		HashU8(&hash, static_cast<std::uint8_t>(rule.create));
+		HashU8(&hash, static_cast<std::uint8_t>(rule.update));
+		HashU8(&hash, static_cast<std::uint8_t>(rule.remove));
+	}
 	HashString(&hash, mode.win_condition);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.pass_radius)));
 	HashString(&hash, mode.presentation.checkpoint_model);
@@ -891,6 +976,9 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		HashU8(&hash, static_cast<std::uint8_t>(field.type));
 		HashU64(&hash, static_cast<std::uint64_t>(field.int_value));
 		HashString(&hash, field.text_value);
+		HashU64(&hash, static_cast<std::uint64_t>(field.min_value));
+		HashU64(&hash, static_cast<std::uint64_t>(field.max_value));
+		HashU64(&hash, static_cast<std::uint64_t>(field.max_text_bytes));
 	}
 	HashU16(&hash, static_cast<std::uint16_t>(mode.checkpoints.size()));
 	for (const GameModeCheckpoint &checkpoint : mode.checkpoints) {

@@ -150,7 +150,7 @@
 
 ### P0-B. Схема
 
-- [~] **P0-05. C++ модель `mod_schema`.**
+- [x] **P0-05. C++ модель `mod_schema`.**
   - Новые типы: `ObjectTypeSchema`, `PropertySchema`,
     `MultiplayerModeSchema`, `ObjectTypeSlot`, `AccessRule`,
     `SettingSchema`, `CompiledModSchema`.
@@ -161,9 +161,8 @@
     `src/script/game_mode.{h,cpp}`.
   - **Сделано:** модель, `ObjectVisibility` / `ModAccess`,
     `ObjectTypeSchema` отделён от runtime `Object`, нормализация,
-    валидация имён/диапазонов/слотов/access/settings, тесты.
-  - **Осталось:** компилятор в `TypeRegistry` / `GameModeRegistry`
-    (P0-09).
+    валидация имён/диапазонов/слотов/access/settings, компилятор в
+    `TypeRegistry` / `GameModeRegistry`, тесты.
   - **Готово:** модель выражает все примеры из `examples/`; в core нет
     Lua-типов.
 
@@ -179,9 +178,10 @@
     `src/script/script_engine.cpp`.
   - **Сделано:** userdata, object type/mode handles,
     `add_object_type` / `add_multiplayer_mode`,
-    properties/access/settings, тесты.
-  - **Осталось:** гарантированные `path:line` в диагностике; прогон
-    примеров `turret` и `control-point` через sandbox.
+    properties/access/settings, гарантированные `path:line` в
+    диагностике, тесты.
+  - **Осталось:** прогон примеров `turret` и `control-point` через
+    sandbox.
   - **Готово:** turret и control-point примеры строят схему; ошибки
     содержат путь и строку.
 
@@ -197,24 +197,36 @@
   - **Готово:** sandbox-тесты; вычисляемые схемы (цикл `for wave = 1, 5`)
     работают.
 
-- [ ] **P0-08. Валидация схемы.**
+- [x] **P0-08. Валидация схемы.**
   - Все `mod_schema_*` коды; порядок проверок из
     [03-mod-schema.md, 3.8](03-mod-schema.md#38-валидация); лимиты из
     [appendix-b](appendix-b-limits-errors.md#b2-лимиты-mod_schema).
   - `mod_schema_frozen` после `mod:init`;
     `mod_schema_ext_objects_disabled` при `--ext-types=off`.
-  - **Файлы:** `src/script/mod_schema_validate.{h,cpp}` или методы
-    `CompiledModSchema`.
+  - **Файлы:** `src/script/mod_schema.{h,cpp}`,
+    `src/script/mod_schema_lua.{h,cpp}`, `src/script/script_host.{h,cpp}`.
+  - **Сделано:** порядок 3.8 (имена → visible_to/team → свойства →
+    слоты → access → settings), общие лимиты в `mod_schema.h`, коды для
+    каждого шага, `mod_schema_ext_objects_disabled` в sandbox и
+    `ScriptHost::SetExtTypesEnabled`, заморозка после `mod:init` с
+    прогоном финализаторов, `path:line` для ошибок валидации,
+    table-driven тесты на коды и лимиты.
   - **Готово:** table-driven тест на каждый код; ошибка содержит
     `path:line`.
 
-- [ ] **P0-09. Компилятор и нормализация.**
+- [x] **P0-09. Компилятор и нормализация.**
   - Сортировка объектов, свойств, режимов, слотов, access и settings;
     type tags `i` / `b` / `t`.
   - Заполнение `TypeRegistry` и `GameModeRegistry`;
     `mod_schema_hash`.
   - **Файлы:** `src/script/mod_schema_compile.{h,cpp}`,
-    `src/script/type_registry.cpp`, `src/script/game_mode.cpp`.
+    `src/script/type_registry.cpp`, `src/script/game_mode.cpp`,
+    `src/script/script_host.{h,cpp}`.
+  - **Сделано:** `CompileModSchema`, `ComputeModSchemaHash`,
+    `ScriptHost::CompileModSchemas`, object type records со
+    `state_schema`, scripted `GameModeDefinition` со слотами, access,
+    settings и диапазонами, multi-segment имена object type в
+    `TypeRegistry`, тесты на порядок, dump и ошибки.
   - **Готово:** порядок вызовов не меняет hash; dump ↔ compiled schema.
 
 - [ ] **P0-10. Хеши загрузки.**

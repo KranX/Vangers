@@ -26,6 +26,11 @@ struct GameModeField {
 	GameModeFieldType type = GameModeFieldType::Int;
 	std::int64_t int_value = 0;
 	std::string text_value;
+	// Declared range for Int fields. Legacy content packs leave 0/0.
+	std::int64_t min_value = 0;
+	std::int64_t max_value = 0;
+	// Maximum UTF-8 byte length for Text fields.
+	int max_text_bytes = 256;
 };
 
 // One checkpoint declared by a mode. `next` is the index of the following
@@ -83,6 +88,21 @@ bool ParseGameModeAuthority(std::string_view text, GameModeAuthority *authority)
 
 struct GameModeAuthorityRule {
 	std::string role;
+	GameModeAuthority create = GameModeAuthority::Self;
+	GameModeAuthority update = GameModeAuthority::Self;
+	GameModeAuthority remove = GameModeAuthority::Self;
+};
+
+// Schema 2 slot bindings. Unlike the legacy role-based authority rules above,
+// these carry canonical object type names and are not expanded into game
+// config fields.
+struct GameModeObjectSlot {
+	std::string slot;
+	std::string object_type;
+};
+
+struct GameModeAccessRule {
+	std::string slot;
 	GameModeAuthority create = GameModeAuthority::Self;
 	GameModeAuthority update = GameModeAuthority::Self;
 	GameModeAuthority remove = GameModeAuthority::Self;
@@ -154,6 +174,9 @@ struct GameModeDefinition {
 	GameModeAuthority authority = GameModeAuthority::Self;
 	// Per-role create/update/delete policy. Unknown roles use the default.
 	std::vector<GameModeAuthorityRule> authority_rules;
+	// Schema 2 slots and access rules, sorted by slot. Empty for legacy modes.
+	std::vector<GameModeObjectSlot> object_slots;
+	std::vector<GameModeAccessRule> access_rules;
 	// Declarative win condition. The C++ drivers support "chain_complete" and
 	// "time_expired"; "scripted" means the host-side Lua mode decides when to
 	// call vangers.mode.finish.

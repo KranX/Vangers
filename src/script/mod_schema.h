@@ -11,6 +11,19 @@
 
 namespace vangers::script {
 
+// Limits from appendix B.2. The Lua builder and ValidateModSchema use the same
+// constants so a rejected schema reports the same code before and after
+// normalization.
+inline constexpr std::size_t kMaxSchemaIdentifierBytes = 32;
+inline constexpr std::size_t kMaxObjectNameBytes = 96;
+inline constexpr std::size_t kMaxModObjectTypes = 64;
+inline constexpr std::size_t kMaxModProperties = 32;
+inline constexpr std::size_t kMaxModModes = 16;
+inline constexpr std::size_t kMaxModeSlots = 32;
+inline constexpr std::size_t kMaxModeAccessRules = 32;
+inline constexpr std::size_t kMaxModeSettings = 32;
+inline constexpr int kMaxSchemaTextBytes = 256;
+
 enum class ObjectVisibility : std::uint8_t {
 	SameWorld = 1,
 	Owner = 2,
@@ -99,8 +112,17 @@ struct CompiledModSchema {
 struct ModSchemaDiagnostic {
 	std::string code;
 	std::string message;
+	// Object type or multiplayer mode the error refers to, when known. The
+	// sandbox uses it to attach the declaration's path:line.
+	std::string subject;
 	std::string path;
 	int line = 0;
+};
+
+struct ModSchemaValidationPolicy {
+	// `--ext-types=off` rejects a non-empty schema. Content-only mods with no
+	// object types or modes still load.
+	bool ext_types_enabled = true;
 };
 
 bool IsValidSchemaIdentifier(std::string_view name);
@@ -108,15 +130,19 @@ bool IsValidObjectName(std::string_view name, std::string_view mod_name);
 bool IsReservedPropertyName(std::string_view name);
 bool IsReservedSettingName(std::string_view name);
 
+// Short stable tag used by mod_schema_hash and diagnostics: i / b / t.
+char SchemaFieldTypeTag(EntityStateFieldType type);
+
 // Sorts objects, properties, modes, slots, access entries, settings and
 // requires. The result is deterministic and suitable for hashing.
 void NormalizeModSchema(CompiledModSchema *schema);
 
-// Validates names, ranges, slots, access and settings. The input does not have
-// to be normalized.
+// Validates names, ranges, slots, access and settings in the order documented
+// in 03-mod-schema.md, 3.8. The input does not have to be normalized.
 bool ValidateModSchema(
 	const CompiledModSchema &schema,
-	ModSchemaDiagnostic *diagnostic = nullptr
+	ModSchemaDiagnostic *diagnostic = nullptr,
+	const ModSchemaValidationPolicy &policy = {}
 );
 
 } // namespace vangers::script

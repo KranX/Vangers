@@ -385,10 +385,43 @@ int main() {
 				);
 			}
 		}
+		TypeRegistry schema_types;
+		GameModeRegistry schema_modes;
+		error.clear();
+		Check(
+			schema2_host.CompileModSchemas(&schema_types, &schema_modes, &error),
+			"schema2 compiles into registries",
+			error
+		);
+		Check(
+			schema_types.Find(TypeCategory::Object, "alpha:object/marker") != nullptr,
+			"schema2 object type registered"
+		);
 		error.clear();
 		Check(!schema2_host.LoadMods("mods_schema2", &error), "schema2 duplicate load fails");
 		Check(error.find("duplicate mod") != std::string::npos, "schema2 duplicate message", error);
 		schema2_engine.Shutdown();
+	}
+
+	{
+		ScriptEngine ext_engine;
+		Check(ext_engine.Initialize(&error), "initialize ext types engine", error);
+		ScriptHost ext_host(ext_engine, TEST_MODULE_DIR);
+		ext_host.SetExtTypesEnabled(false);
+		error.clear();
+		Check(!ext_host.LoadMods("mods_schema2", &error), "ext types disabled schema fails");
+		Check(
+			error.find("mod_schema_ext_objects_disabled") != std::string::npos,
+			"ext types disabled message",
+			error
+		);
+		error.clear();
+		Check(
+			ext_host.LoadMods("mods_schema2_content_only", &error),
+			"content-only mod loads with ext types disabled",
+			error
+		);
+		ext_engine.Shutdown();
 	}
 
 	{

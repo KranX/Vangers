@@ -44,9 +44,6 @@ bool ParseCanonicalName(std::string_view name, ParsedName *parsed) {
 	if (slash == std::string_view::npos || slash == 0 || slash + 1 >= rest.size()) {
 		return false;
 	}
-	if (rest.find('/', slash + 1) != std::string_view::npos) {
-		return false;
-	}
 	if (parsed != nullptr) {
 		parsed->namespace_name = name.substr(0, colon);
 		parsed->category = rest.substr(0, slash);
@@ -55,9 +52,26 @@ bool ParseCanonicalName(std::string_view name, ParsedName *parsed) {
 	return true;
 }
 
-bool ValidSegment(std::string_view segment, bool allow_dot) {
-	if (segment.empty() || segment.size() > 64) {
+bool ValidSegment(std::string_view segment, bool allow_dot, bool allow_slash = false) {
+	const std::size_t max_bytes = allow_slash ? 96u : 64u;
+	if (segment.empty() || segment.size() > max_bytes) {
 		return false;
+	}
+	if (allow_slash && segment.find('/') != std::string_view::npos) {
+		std::size_t start = 0;
+		while (start <= segment.size()) {
+			const std::size_t slash = segment.find('/', start);
+			const std::size_t length =
+				slash == std::string_view::npos ? segment.size() - start : slash - start;
+			if (!ValidSegment(segment.substr(start, length), allow_dot, false)) {
+				return false;
+			}
+			if (slash == std::string_view::npos) {
+				break;
+			}
+			start = slash + 1;
+		}
+		return true;
 	}
 	if (segment.front() == '.' || segment.back() == '.') {
 		return false;
@@ -357,7 +371,8 @@ bool TypeRegistry::ValidateName(
 		Fail(error, "type category does not match its name");
 		return false;
 	}
-	if (!ValidSegment(parsed.leaf, true)) {
+	const bool object_category = category == TypeCategory::Object;
+	if (!ValidSegment(parsed.leaf, true, object_category)) {
 		Fail(error, "invalid type name");
 		return false;
 	}

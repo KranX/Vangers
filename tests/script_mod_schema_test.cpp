@@ -83,6 +83,32 @@ void ExpectInvalid(
 	Check(diagnostic.code == code, name + " code", diagnostic.code);
 }
 
+void ExpectInvalidPolicy(
+	const vangers::script::CompiledModSchema &schema,
+	const vangers::script::ModSchemaValidationPolicy &policy,
+	const std::string &code,
+	const std::string &name
+) {
+	using namespace vangers::script;
+	ModSchemaDiagnostic diagnostic;
+	const bool valid = ValidateModSchema(schema, &diagnostic, policy);
+	Check(!valid, name);
+	Check(diagnostic.code == code, name + " code", diagnostic.code);
+}
+
+void AddUniqueObjectTypes(
+	vangers::script::CompiledModSchema &schema,
+	std::size_t count
+) {
+	using namespace vangers::script;
+	while (schema.object_types.size() < count) {
+		ObjectTypeSchema object;
+		object.name = "example:extra_" + std::to_string(schema.object_types.size());
+		object.visible_to = ObjectVisibility::Everyone;
+		schema.object_types.push_back(object);
+	}
+}
+
 } // namespace
 
 int main() {
@@ -100,6 +126,9 @@ int main() {
 	Check(!IsReservedPropertyName("index"), "normal property");
 	Check(IsReservedSettingName("time_ms"), "reserved setting");
 	Check(!IsReservedSettingName("hold_ms"), "normal setting");
+	Check(SchemaFieldTypeTag(EntityStateFieldType::Int) == 'i', "int type tag");
+	Check(SchemaFieldTypeTag(EntityStateFieldType::Bool) == 'b', "bool type tag");
+	Check(SchemaFieldTypeTag(EntityStateFieldType::Text) == 't', "text type tag");
 
 	ObjectVisibility visibility = ObjectVisibility::SameWorld;
 	Check(ParseObjectVisibility("everyone", &visibility), "parse everyone");
@@ -114,6 +143,64 @@ int main() {
 		const CompiledModSchema schema = MakeValidSchema();
 		ModSchemaDiagnostic diagnostic;
 		Check(ValidateModSchema(schema, &diagnostic), "valid schema", diagnostic.message);
+	}
+
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.schema = 1;
+		ExpectInvalid(schema, "mod_schema_bad_schema", "bad schema version");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.api = 1;
+		ExpectInvalid(schema, "mod_schema_bad_api", "bad api version");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.name = "Bad";
+		ExpectInvalid(schema, "mod_schema_bad_mod_name", "bad mod name");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.version = "1.0";
+		ExpectInvalid(schema, "mod_schema_bad_mod_version", "bad mod version");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		AddUniqueObjectTypes(schema, kMaxModObjectTypes + 1);
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "object type limit");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		while (schema.modes.size() <= kMaxModModes) {
+			MultiplayerModeSchema mode = schema.modes.front();
+			mode.name = "example:mode_" + std::to_string(schema.modes.size());
+			schema.modes.push_back(std::move(mode));
+		}
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "mode limit");
+	}
+	{
+		ModSchemaValidationPolicy policy;
+		policy.ext_types_enabled = false;
+		ExpectInvalidPolicy(
+			MakeValidSchema(),
+			policy,
+			"mod_schema_ext_objects_disabled",
+			"ext types disabled"
+		);
+	}
+	{
+		ModSchemaValidationPolicy policy;
+		policy.ext_types_enabled = false;
+		CompiledModSchema schema = MakeValidSchema();
+		schema.object_types.clear();
+		schema.modes.clear();
+		ModSchemaDiagnostic diagnostic;
+		Check(
+			ValidateModSchema(schema, &diagnostic, policy),
+			"content-only schema with ext types disabled",
+			diagnostic.message
+		);
 	}
 
 	{
@@ -154,6 +241,24 @@ int main() {
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
+		for (std::size_t index = schema.object_types.front().properties.size();
+			 index <= kMaxModProperties;
+			 ++index) {
+			PropertySchema property;
+			property.name = "extra_" + std::to_string(index);
+			property.type = EntityStateFieldType::Bool;
+			schema.object_types.front().properties.push_back(std::move(property));
+		}
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "property limit");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.object_types.front().properties.front().type =
+			static_cast<EntityStateFieldType>(99);
+		ExpectInvalid(schema, "mod_schema_bad_property", "bad property type");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
 		schema.object_types.front().properties.front().name = "Bad";
 		ExpectInvalid(schema, "mod_schema_bad_property", "bad property name");
 	}
@@ -186,6 +291,26 @@ int main() {
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
+		schema.modes.front().version = 0;
+		ExpectInvalid(schema, "mod_schema_bad_version", "bad mode version");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		while (schema.modes.front().slots.size() <= kMaxModeSlots) {
+			ObjectTypeSlot slot;
+			slot.slot = "extra_" + std::to_string(schema.modes.front().slots.size());
+			slot.object_type_name = "example:snake_checkpoint";
+			schema.modes.front().slots.push_back(std::move(slot));
+		}
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "slot limit");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.modes.front().slots.front().slot = "Bad";
+		ExpectInvalid(schema, "mod_schema_bad_object_type_slot", "bad slot name");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
 		schema.modes.front().slots.front().object_type_name = "example:missing";
 		ExpectInvalid(schema, "mod_schema_unknown_object_type", "unknown object type slot");
 	}
@@ -206,6 +331,13 @@ int main() {
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
+		while (schema.modes.front().access.size() <= kMaxModeAccessRules) {
+			schema.modes.front().access.push_back(schema.modes.front().access.front());
+		}
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "access limit");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
 		schema.modes.front().access.front().access.create = static_cast<ModAccess>(99);
 		ExpectInvalid(schema, "mod_schema_bad_access", "bad access");
 	}
@@ -213,6 +345,27 @@ int main() {
 		CompiledModSchema schema = MakeValidSchema();
 		schema.modes.front().settings.push_back(schema.modes.front().settings.front());
 		ExpectInvalid(schema, "mod_schema_duplicate_setting", "duplicate setting");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		while (schema.modes.front().settings.size() <= kMaxModeSettings) {
+			SettingSchema setting;
+			setting.name = "extra_" + std::to_string(schema.modes.front().settings.size());
+			setting.type = EntityStateFieldType::Bool;
+			schema.modes.front().settings.push_back(std::move(setting));
+		}
+		ExpectInvalid(schema, "mod_schema_limit_exceeded", "setting limit");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.modes.front().settings.front().name = "Bad";
+		ExpectInvalid(schema, "mod_schema_bad_setting", "bad setting name");
+	}
+	{
+		CompiledModSchema schema = MakeValidSchema();
+		schema.modes.front().settings.front().type =
+			static_cast<EntityStateFieldType>(99);
+		ExpectInvalid(schema, "mod_schema_bad_setting", "bad setting type");
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
@@ -224,6 +377,21 @@ int main() {
 		schema.modes.front().settings.front().min_value = 65;
 		schema.modes.front().settings.front().max_value = 64;
 		ExpectInvalid(schema, "mod_schema_bad_range", "bad setting range");
+	}
+
+	{
+		// 3.8 order: names of all object types and modes are checked before
+		// visibility, properties, slots, access and settings.
+		CompiledModSchema schema = MakeValidSchema();
+		schema.object_types.front().visible_to = static_cast<ObjectVisibility>(99);
+		schema.modes.front().name = "other:snake";
+		ModSchemaDiagnostic diagnostic;
+		Check(!ValidateModSchema(schema, &diagnostic), "order failure");
+		Check(
+			diagnostic.code == "mod_schema_bad_multiplayer_mode_name",
+			"mode name is validated before visibility",
+			diagnostic.code
+		);
 	}
 
 	{

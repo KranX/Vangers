@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_SCRIPT_HOST_H
 
 #include "mod_schema.h"
+#include "mod_schema_compile.h"
 #include "script_engine.h"
 
 #include <cstdint>
@@ -110,6 +111,14 @@ class ScriptHost {
 	const std::vector<ModPackage> &Packages() const noexcept {
 		return packages_;
 	}
+
+	// Compiles the schemas of all loaded packages into open runtime registries.
+	// Callers use fresh registries and discard them when this returns false.
+	bool CompileModSchemas(
+		TypeRegistry *types,
+		GameModeRegistry *modes,
+		std::string *error = nullptr
+	) const;
 	// When enabled, only manifests with `trusted = true` are loaded. This is a
 	// transition policy; cryptographic signatures are a separate feature.
 	void SetRequireTrustedMods(bool require_trusted) noexcept {
@@ -117,6 +126,15 @@ class ScriptHost {
 	}
 	bool RequireTrustedMods() const noexcept {
 		return require_trusted_mods_;
+	}
+
+	// `--ext-types=off` rejects schema 2 mods that declare object types or
+	// multiplayer modes. Content-only mods without a schema still load.
+	void SetExtTypesEnabled(bool enabled) noexcept {
+		ext_types_enabled_ = enabled;
+	}
+	bool ExtTypesEnabled() const noexcept {
+		return ext_types_enabled_;
 	}
 
 	const std::string &Root() const noexcept;
@@ -151,6 +169,7 @@ class ScriptHost {
 	std::vector<ScriptModInfo> mods_;
 	std::vector<ModPackage> packages_;
 	bool require_trusted_mods_ = false;
+	bool ext_types_enabled_ = true;
 	bool require_installed_ = false;
 };
 

@@ -19,7 +19,8 @@ bool RunModSchemaSandbox(
 	int api,
 	const std::vector<std::string> &requires,
 	CompiledModSchema *schema,
-	std::string *error = nullptr
+	std::string *error = nullptr,
+	bool ext_types_enabled = true
 );
 
 } // namespace vangers::script
