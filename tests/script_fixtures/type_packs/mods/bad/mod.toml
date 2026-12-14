@@ -1,4 +1,0 @@
-name = "bad"
-entry = "mods/bad/init.lua"
-capabilities = ["content"]
-content = ["content/types.toml"]

@@ -178,6 +178,16 @@ bool CompileModSchema(
 			field.opaque = property.opaque;
 			record.state_schema.push_back(std::move(field));
 		}
+		if (behavior != nullptr) {
+			for (const BehaviorObjectType &behavior_type : behavior->object_types) {
+				if (behavior_type.name != object.name) {
+					continue;
+				}
+				record.model = behavior_type.model;
+				record.height = behavior_type.height;
+				break;
+			}
+		}
 		std::string register_error;
 		if (!types->Register(std::move(record), &register_error)) {
 			return Fail(

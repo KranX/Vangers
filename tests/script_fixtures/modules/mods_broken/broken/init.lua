@@ -1,1 +1,0 @@
-error("broken mod fixture")

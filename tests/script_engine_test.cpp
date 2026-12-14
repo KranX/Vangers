@@ -60,6 +60,19 @@ int main() {
 
 	Check(
 		engine.LoadString(
+			"local ok, err = pcall(function() vangers.write_probe = 1 end); "
+			"assert(not ok, 'vangers must be read-only'); "
+			"assert(tostring(err):find('ctx_read_only') ~= nil, tostring(err)); "
+			"assert(vangers.write_probe == nil)",
+			"vangers read-only",
+			&error
+		),
+		"vangers global rejects writes with ctx_read_only",
+		error
+	);
+
+	Check(
+		engine.LoadString(
 			"assert(os == nil); "
 			"assert(io == nil); "
 			"assert(package == nil); "

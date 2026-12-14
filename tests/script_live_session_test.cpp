@@ -500,13 +500,6 @@ int main() {
 	std::string error;
 	Check(session.Initialize(&error), "initialize live session", error);
 
-	const std::vector<vangers::script::LiveModManifestEntry> network_mods =
-		session.NetworkMods();
-	Check(!network_mods.empty(), "network mod manifest is populated");
-	for (const auto &mod : network_mods) {
-		Check(mod.hash != 0, "network mod content hash is set");
-	}
-
 	core::ActorState alpha;
 	alpha.id = 1;
 	alpha.name = "Alpha";
@@ -1534,6 +1527,12 @@ int main() {
 	types_session.SetExtTypesEnabled(true);
 	types_session.SetPhysicalSink(&types_physical);
 	Check(types_session.Initialize(&error), "initialize ext-types session", error);
+	const std::vector<vangers::script::LiveModManifestEntry> network_mods =
+		types_session.NetworkMods();
+	Check(!network_mods.empty(), "network mod manifest is populated");
+	for (const auto &mod : network_mods) {
+		Check(mod.hash != 0, "network mod content hash is set");
+	}
 	Check(
 		types_session.ScriptedObjects() != nullptr,
 		"ext-types session creates the scripted runtime",
@@ -1554,24 +1553,38 @@ int main() {
 			beacon_record != nullptr && beacon_record->model == "Bug",
 			"live pack object model is defined"
 		);
+		const auto find_beacon_field = [&](const char *name)
+			-> const vangers::script::EntityStateFieldSchema * {
+			if (beacon_record == nullptr) {
+				return nullptr;
+			}
+			for (const auto &field : beacon_record->state_schema) {
+				if (field.name == name) {
+					return &field;
+				}
+			}
+			return nullptr;
+		};
+		const auto beacon_state = find_beacon_field("state");
+		const auto beacon_label = find_beacon_field("label");
 		Check(
 			beacon_record != nullptr && beacon_record->state_schema.size() == 2 &&
-				beacon_record->state_schema[0].name == "state" &&
-				beacon_record->state_schema[0].type ==
-					vangers::script::EntityStateFieldType::Int &&
-				beacon_record->state_schema[0].min_value == 0 &&
-				beacon_record->state_schema[0].max_value == 2 &&
-				beacon_record->state_schema[1].type ==
-					vangers::script::EntityStateFieldType::Text &&
-				beacon_record->state_schema[1].max_text_bytes == 32,
+				beacon_state != nullptr &&
+				beacon_state->type == vangers::script::EntityStateFieldType::Int &&
+				beacon_state->min_value == 0 && beacon_state->max_value == 2 &&
+				beacon_label != nullptr &&
+				beacon_label->type == vangers::script::EntityStateFieldType::Text &&
+				beacon_label->max_text_bytes == 32,
 			"live pack object state schema is defined"
 		);
 		Check(
 			types_session.Engine().LoadString(
 				"local beacon = vangers.content.types.get('object', 'behaviorpack:beacon'); "
 				"assert(#beacon.state == 2); "
-				"assert(beacon.state[1].name == 'state' and beacon.state[1].type == 'int'); "
-				"assert(beacon.state[2].max_length == 32)",
+				"local fields = {}; for _, field in ipairs(beacon.state) do "
+				"  fields[field.name] = field end; "
+				"assert(fields.state and fields.state.type == 'int'); "
+				"assert(fields.label and fields.label.max_length == 32)",
 				"types state schema query",
 				&error
 			),

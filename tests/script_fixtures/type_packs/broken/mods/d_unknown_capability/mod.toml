@@ -1,4 +1,0 @@
-name = "d_unknown_capability"
-entry = "mods/d_unknown_capability/init.lua"
-capabilities = ["content", "telepathy"]
-content = ["content/types.toml"]

@@ -1,9 +1,9 @@
 #include "script/game_data.h"
 #include "script/script_engine.h"
-#include "script/script_host.h"
 
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -36,51 +36,34 @@ int main() {
 	Check(engine.Initialize(&error), "initialize engine", error);
 	Check(data.RegisterLua(engine, &error), "register data", error);
 
-	ScriptHost host(engine, TEST_MODULE_DIR);
-	Check(host.LoadMods("mods_data", &error), "load data mod", error);
-	Check(host.Mods().size() == 1 && host.Mods()[0].name == "example", "data mod registered");
-
 	Check(
 		engine.LoadString(
+			"assert(type(vangers.content) == 'table') "
+			"assert(type(vangers.content.data) == 'table') "
 			"assert(type(vangers.content.text) == 'table', 'text module') "
 			"assert(type(vangers.content.toml) == 'table', 'toml module') "
-			"assert(vangers.data == nil and vangers.text == nil and vangers.toml == nil)",
+			"assert(type(vangers.content.packs) == 'table') "
+			"assert(vangers.data == nil and vangers.text == nil and vangers.toml == nil) "
+			"assert(vangers.require == nil)",
 			"content module aliases",
 			&error
 		),
-		"content text and toml alias the module tables",
+		"content namespace owns data/text/toml without old aliases",
 		error
 	);
-
-	const ItemDefinition *item = data.FindItem("MOD_CORN");
-	Check(item != nullptr, "mod item exists");
-	Check(item != nullptr && item->type == 120, "mod item type");
-	Check(item != nullptr && item->param2 == 9, "mod item params");
-	Check(data.ItemCount() == data.Items().size() + 1, "mod item count");
-
-	double lua_item = 0;
-	Check(
-		engine.EvaluateNumber("vangers.content.data.item('MOD_CORN') and 1 or 0", &lua_item, &error),
-		"lua mod item lookup",
-		error
-	);
-	Check(lua_item == 1.0, "lua mod item exists");
-	double lua_probe = 0;
-	Check(
-		engine.EvaluateNumber("vangers.mod_probe and 1 or 0", &lua_probe, &error),
-		"lua mod probe lookup",
-		error
-	);
-	Check(lua_probe == 1.0, "lua mod probe exists");
 
 	Check(
 		engine.LoadString(
-			"local item = vangers.content.data.item('MOD_CORN') "
-			"assert(type(item) == 'table', 'mod item table') "
-			"assert(item.param1 == 7, 'mod item look') "
-			"assert(vangers.content.data.item(120).name == 'MOD_CORN', 'mod item by type') "
-			"assert(vangers.mod_probe.mod_data == true, 'mod ran') "
+			"local item = vangers.content.data.item('TEST_GUN') "
+			"assert(type(item) == 'table', 'base item table') "
+			"assert(item.param2 == 50, 'base item lookup') "
 			"local ok, err = vangers.content.data.define_item({ "
+			"  name = 'MOD_CORN', type = 120, size = 1, count = 1, "
+			"  steeler_full = 4, steeler_empty = 2, param1 = 7, param2 = 9 }) "
+			"assert(ok, err) "
+			"assert(vangers.content.data.item('MOD_CORN').param2 == 9, 'mod item table') "
+			"assert(vangers.content.data.item(120).name == 'MOD_CORN', 'mod item by type') "
+			"ok, err = vangers.content.data.define_item({ "
 			"  name = 'MOD_CORN', type = 121, size = 1, count = 1 }) "
 			"assert(not ok and type(err) == 'string', 'duplicate name') "
 			"ok, err = vangers.content.data.define_item({ "
@@ -92,9 +75,16 @@ int main() {
 			"mod data lua",
 			&error
 		),
-		"mod item is visible and validated",
+		"content data validates Lua item definitions",
 		error
 	);
+
+	const ItemDefinition *item = data.FindItem("MOD_CORN");
+	Check(item != nullptr, "mod item exists");
+	Check(item != nullptr && item->type == 120, "mod item type");
+	Check(item != nullptr && item->param2 == 9, "mod item params");
+	Check(data.ItemCount() == data.Items().size() + 1, "mod item count");
+	Check(data.ModItems().size() == 1, "mod item listing");
 
 	engine.Shutdown();
 	return failures == 0 ? 0 : 1;

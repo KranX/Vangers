@@ -1,7 +1,3 @@
-[[objects]]
-name = "deniedpack:beacon"
-behavior = "behaviors/test_behavior"
-
 [[effects]]
 name = "deniedpack:spark"
 effect_id = 7

@@ -79,8 +79,6 @@ int main() {
 		return 1;
 	}
 	Check(session.ModError().empty(), "live mods load", session.ModError());
-	Check(session.Data().FindItem("MOD_ITEM") != nullptr, "live mod item applied");
-	Check(NumberIs(session, "vangers.save.get('live_mod_loaded')", 1), "live mod ran");
 
 	Check(session.Modules().size() == 5, "module plan entry count");
 	CheckStatus(session, "bootstrap/good", LiveModuleStatus::Loaded);

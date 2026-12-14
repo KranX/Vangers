@@ -2201,7 +2201,22 @@ bool LiveScriptSession::Initialize(std::string *error) {
 		for (const std::string &warning : warnings) {
 			std::cerr << warning << '\n';
 		}
-		if (!data_.SealTypes(error)) {
+		// Schema 2 object types compiled from mod:init join the data type
+		// registry before sealing, so content types and mod types share one
+		// catalog hash and Lua lookup.
+		for (const TypeRecord &record : mod_types_.Records()) {
+			std::string register_error;
+			if (!data_.RegisterType(record, &register_error)) {
+				if (error != nullptr) {
+					*error = "mod type " + record.name + ": " + register_error;
+				}
+				modules_.clear();
+				host_.reset();
+				tabutask_.reset();
+				engine_.Shutdown();
+				return false;
+			}
+		}		if (!data_.SealTypes(error)) {
 			modules_.clear();
 			host_.reset();
 			tabutask_.reset();

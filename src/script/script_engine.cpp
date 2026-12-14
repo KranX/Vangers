@@ -215,7 +215,11 @@ int HostLog(lua_State *L) {
 }
 
 int ReadOnlyTableNewIndex(lua_State *L) {
-	return luaL_error(L, "vangers.mods is read-only");
+	return luaL_error(L, "ctx_read_only: vangers.mods is read-only");
+}
+
+int VangersNewIndex(lua_State *L) {
+	return luaL_error(L, "ctx_read_only: vangers is read-only");
 }
 
 int HostDiagnostics(lua_State *L) {
@@ -1627,6 +1631,24 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_pushcfunction(impl_->L, LuaAudioClear);
 	lua_setfield(impl_->L, -2, "clear");
 	lua_setfield(impl_->L, -2, "audio");
+
+	// Host and core-script namespaces are created by the host. The `vangers`
+	// table itself rejects new fields from Lua (`ctx_read_only`), and each
+	// namespace table is populated by the host or trusted core modules.
+	for (const char *name :
+		 {"world", "worlds", "net", "input", "multiplayer_mode", "tabutask", "content",
+		  "ui", "rules", "universe", "ai", "dialogs", "session", "legacy", "live",
+		  "domains", "commands", "deprecated", "mods", "mod_probe", "module_probe",
+		  "module_trace", "behavior_log"}) {
+		lua_newtable(impl_->L);
+		lua_setfield(impl_->L, -2, name);
+	}
+	lua_newtable(impl_->L);
+	lua_pushcfunction(impl_->L, VangersNewIndex);
+	lua_setfield(impl_->L, -2, "__newindex");
+	lua_pushliteral(impl_->L, "vangers");
+	lua_setfield(impl_->L, -2, "__metatable");
+	lua_setmetatable(impl_->L, -2);
 
 	lua_setglobal(impl_->L, "vangers");
 

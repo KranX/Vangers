@@ -983,7 +983,7 @@ repo может отличаться.
 
 ## 12.7. P3 — удаление старого
 
-- [ ] **P3-01. Удалить алиасы API.**
+- [x] **P3-01. Удалить алиасы API.**
   - `vangers.api_version`, `vangers.version`, `vangers.require`;
     `vangers.game`, `vangers.sim`; `vangers.player`;
     `vangers.data.*`; `net.create/update/delete`; `mode.message`;
@@ -991,15 +991,32 @@ repo может отличаться.
     `vangers.mode.register`.
   - **Файлы:** `src/script/script_engine.cpp`,
     `src/script/live_session.cpp`, `src/script/game_data.cpp`.
-  - **Готово:** grep по старым именам пуст, кроме migration-документации.
+  - **Сделано:** старые алиасы удалены из C++, core-скриптов и тестов;
+    core переведён на `vangers.api.require`/`vangers.api.*`,
+    `vangers.content.*`, `vangers.world`, `vangers.input`,
+    `vangers.multiplayer_mode`, `net.objects.*`; legacy runtime
+    `vangers.mode` и legacy-фикстуры удалены; negative-тесты проверяют
+    отсутствие старых имён. As-built docs синхронизируются в C-02.
+  - **Готово:** grep по старым именам пуст в коде/скриптах/тестах,
+    кроме migration-документации и negative-проверок.
 
-- [ ] **P3-02. Удалить legacy TOML.**
+- [x] **P3-02. Удалить legacy TOML.**
   - `content/types.toml`, `content/modes.toml`, schema 1 parser,
     legacy-поля `TypeRegistry`.
   - **Файлы:** `src/script/game_data.cpp`,
     `src/script/script_host.cpp`, `src/script/type_registry.*`,
     `src/script/game_mode.*`.
-  - **Готово:** loader не содержит TOML-схему; старые тесты удалены.
+  - **Сделано:** `ScriptHost::LoadMods` принимает только schema 2 через
+    `ParseModManifest`; legacy manifest-поля (`entry`, `capabilities`,
+    `content`, `trusted`, `depends`, `enabled`) удалены; content-паки
+    читаются по соглашению `content/**/*.toml` из schema 2 манифеста;
+    TOML-парсеры `[[objects]]`/`[[game_modes]]`
+    (`ParseEntityStateSchema`, `ParseGameModeDefinition`) удалены, секции
+    отклоняются `manifest_legacy_mod_schema_section`; legacy schema 1
+    фикстуры и тесты удалены, fixture-моды переведены на schema 2;
+    schema 2 типы компилируются в общий каталог `GameData`.
+  - **Готово:** loader не содержит schema 1 TOML-схему; старые тесты и
+    фикстуры удалены; `script_|network_` ctest зелёный.
 
 - [ ] **P3-03. Переименовать C++ термины.**
   - `entity` → `object` (экземпляр), `type` → `object_type` (схема),
@@ -1011,11 +1028,16 @@ repo может отличаться.
   - **Готово:** в public headers нет старых терминов; base type names
     не тронуты.
 
-- [ ] **P3-04. Запретить запись в `vangers.*`.**
+- [x] **P3-04. Запретить запись в `vangers.*`.**
   - Read-only metatable; sandbox; ошибка `ctx_read_only`.
   - **Файлы:** `src/script/script_engine.cpp`,
     `src/script/mod_context.cpp`.
-  - **Готово:** тест на запись в `vangers`, `ctx`, `vangers.mods`.
+  - **Сделано:** `vangers` получил read-only metatable (`__newindex`
+    возвращает `ctx_read_only`), `vangers.mods` и `ctx` (validation/live)
+    read-only; host-пространства создаются хостом; schema 2 модули не
+    видят `vangers`; тесты на запись в `vangers`, `ctx`, `vangers.mods`.
+  - **Готово:** negative-тесты `script_engine`, `script_mod_behavior`,
+    `script_module`.
 
 - [ ] **P3-05. Удалить старые тесты и fixtures.**
   - `tests/script_fixtures/**` schema 1; тесты `vangers.mode`; старые

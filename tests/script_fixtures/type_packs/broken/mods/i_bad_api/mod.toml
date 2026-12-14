@@ -1,5 +1,0 @@
-name = "i_bad_api"
-entry = "mods/i_bad_api/init.lua"
-capabilities = ["content"]
-api = 999
-content = ["content/types.toml"]

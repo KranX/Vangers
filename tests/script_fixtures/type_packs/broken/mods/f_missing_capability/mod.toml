@@ -1,3 +1,0 @@
-name = "f_missing_capability"
-entry = "mods/f_missing_capability/init.lua"
-content = ["content/types.toml"]

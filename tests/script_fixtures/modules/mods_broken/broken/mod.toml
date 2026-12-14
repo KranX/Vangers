@@ -1,3 +1,0 @@
-name = "broken"
-entry = "mods_broken/broken/init.lua"
-api = 1

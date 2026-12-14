@@ -1,3 +1,0 @@
-name = "future"
-entry = "mods_future/future/init.lua"
-api = 99

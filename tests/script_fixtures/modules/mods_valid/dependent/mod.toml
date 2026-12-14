@@ -1,4 +1,0 @@
-name = "dependent"
-entry = "mods_valid/dependent/init.lua"
-api = 1
-depends = ["good"]

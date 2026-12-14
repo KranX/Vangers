@@ -1,4 +1,0 @@
-schema = 2
-name = "legacy_sections"
-capabilities = ["content"]
-content = ["content/types.toml"]

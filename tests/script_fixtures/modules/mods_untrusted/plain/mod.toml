@@ -1,3 +1,0 @@
-name = "plain"
-entry = "mods_untrusted/plain/init.lua"
-api = 1

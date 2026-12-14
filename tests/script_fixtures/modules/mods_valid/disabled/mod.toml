@@ -1,4 +1,0 @@
-name = "disabled"
-entry = "mods_valid/disabled/init.lua"
-api = 1
-enabled = false

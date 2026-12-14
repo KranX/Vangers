@@ -1,4 +1,6 @@
+schema = 2
 name = "behaviorpack"
-entry = "mods/behaviorpack/init.lua"
-capabilities = ["content", "object.spawn", "effect.spawn"]
-content = ["content/types.toml"]
+version = "1.0.0"
+api = 2
+requires = ["content", "spawn"]
+dependencies = []

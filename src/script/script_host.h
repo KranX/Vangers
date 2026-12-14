@@ -20,23 +20,19 @@ namespace vangers::script {
 
 struct ScriptModInfo {
 	std::string name;
-	// Manifest format: 1 is the legacy TOML shape, 2 is the target shape.
-	int schema = 1;
-	// Mod version from schema 2 manifests. Empty for legacy manifests.
+	int schema = 2;
 	std::string version;
 	std::string entry;
-	// Mod root used for content hashing and diagnostics. Empty for modules
-	// loaded through the explicit text manifest.
+	// Mod root used for content hashing and diagnostics.
 	std::string directory;
-	int api_version = 1;
+	int api_version = 2;
 	bool enabled = true;
 	bool trusted = false;
-	// Sorted capability list from schema 2 manifests.
+	// Sorted capability list from the manifest.
 	std::vector<std::string> requires;
 	// Dependency names. Version constraints are validated by the loader.
 	std::vector<std::string> dependencies;
-	// Structured schema 2 dependency declarations, including version
-	// constraints. Empty for legacy manifests.
+	// Structured dependency declarations, including version constraints.
 	std::vector<ModDependency> dependency_specs;
 	// True when the package has a `content/` directory.
 	bool has_content = false;
@@ -62,7 +58,7 @@ struct ModPackage {
 	std::string module;
 	std::optional<CompiledModSchema> mod_schema;
 	std::optional<CompiledModBehavior> behavior;
-	// Per-mod hashes from 08-multiplayer.md, 8.6. Zero for legacy schema 1.
+	// Per-mod hashes from 08-multiplayer.md, 8.6.
 	std::uint64_t package_hash = 0;
 	std::uint64_t manifest_hash = 0;
 	std::uint64_t mod_schema_hash = 0;
@@ -116,11 +112,11 @@ class ScriptHost {
 	// `#` comments are ignored.
 	bool LoadManifest(std::string_view relative_path, std::string *error = nullptr);
 
-	// Discovers `<directory>/<mod>/mod.toml` manifests, validates name, entry,
-	// API version and optional dependencies/enabled flag, then loads enabled
-	// mods in deterministic dependency order through RequireModule. Structural
-	// errors reject the whole directory before anything executes; a module that
-	// fails at runtime is cached and does not stop the remaining mods.
+	// Discovers `<directory>/<mod>/mod.toml` schema 2 manifests, validates the
+	// strict manifest, compiles contract and behavior, then loads mods in
+	// deterministic dependency order through RequireModule. Structural errors
+	// reject the whole directory before anything executes; a module that fails
+	// at runtime is cached and does not stop the remaining mods.
 	bool LoadMods(std::string_view relative_directory, std::string *error = nullptr);
 	const std::vector<ScriptModInfo> &Mods() const noexcept {
 		return mods_;
@@ -143,13 +139,8 @@ class ScriptHost {
 		std::string *error = nullptr
 	) const;
 
-	// Aggregate schema 2 hashes over loaded packages, sorted by mod name.
+	// Aggregate hashes over loaded packages, sorted by mod name.
 	ModHashSet AggregateHashes() const;
-	// When enabled, only manifests with `trusted = true` are loaded. This is a
-	// transition policy; cryptographic signatures are a separate feature.
-	void SetRequireTrustedMods(bool require_trusted) noexcept {
-		require_trusted_mods_ = require_trusted;
-	}
 	// Strict manifest mode rejects a mod directory that contains main.lua or
 	// content/ but no mod.toml, instead of silently skipping it.
 	void SetStrictManifests(bool strict) noexcept {
@@ -157,9 +148,6 @@ class ScriptHost {
 	}
 	bool StrictManifests() const noexcept {
 		return strict_manifests_;
-	}
-	bool RequireTrustedMods() const noexcept {
-		return require_trusted_mods_;
 	}
 
 	// `--ext-types=off` rejects schema 2 mods that declare object types or
@@ -203,7 +191,6 @@ class ScriptHost {
 	std::vector<ScriptModInfo> mods_;
 	std::vector<ModPackage> packages_;
 	std::size_t manifest_parse_count_ = 0;
-	bool require_trusted_mods_ = false;
 	bool strict_manifests_ = false;
 	bool ext_types_enabled_ = true;
 	bool require_installed_ = false;

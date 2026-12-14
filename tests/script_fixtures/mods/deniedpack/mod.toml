@@ -1,4 +1,6 @@
+schema = 2
 name = "deniedpack"
-entry = "mods/deniedpack/init.lua"
-capabilities = ["content"]
-content = ["content/types.toml"]
+version = "1.0.0"
+api = 2
+requires = ["content"]
+dependencies = []

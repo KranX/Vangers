@@ -3,6 +3,7 @@
 #include "core/bullet_names.h"
 #include "core/effect_names.h"
 #include "core/tabutask_names.h"
+#include "mod_manifest.h"
 #include "script_engine.h"
 
 #include <algorithm>
@@ -195,7 +196,6 @@ bool PackSectionCategory(std::string_view section, TypeCategory *category) {
 		TypeCategory category;
 	};
 	static const Section sections[] = {
-		{"objects", TypeCategory::Object},
 		{"effects", TypeCategory::Effect},
 		{"bullets", TypeCategory::Bullet},
 		{"sensors", TypeCategory::Sensor},
@@ -1047,21 +1047,15 @@ struct ContentPackManifest {
 	std::vector<std::string> dependencies;
 	std::vector<std::string> capabilities;
 	std::vector<std::string> content_paths;
-	int schema = 1;
-	bool enabled = true;
 	bool valid = true;
 };
 
 bool KnownContentCapability(std::string_view capability) {
-	return capability == "content" || capability == "rules" || capability == "events" ||
-		   capability == "timers" || capability == "object.spawn" || capability == "effect.spawn" ||
-		   capability == "audio";
+	return capability == "spawn" || IsKnownModCapability(capability);
 }
 
 bool SupportedContentCapability(std::string_view capability) {
-	return capability == "content" || capability == "rules" || capability == "events" ||
-		   capability == "timers" || capability == "audio" || capability == "object.spawn" ||
-		   capability == "effect.spawn";
+	return capability == "spawn" || IsKnownModCapability(capability);
 }
 
 bool ReadContentStringList(
@@ -1233,644 +1227,6 @@ bool ReadPackInteger(
 	return true;
 }
 
-// Parses the optional declarative state schema of one entity type. The schema
-// is content: it lets the relay validate entity state without understanding the
-// mode. `TypeRegistry::Register` repeats the semantic checks for Lua-defined
-// types.
-bool ParseEntityStateSchema(
-	const toml::table &fields,
-	TypeCategory category,
-	std::vector<EntityStateFieldSchema> *schema,
-	std::string *error
-) {
-	const auto state_entry = fields.find("state");
-	if (state_entry == fields.end()) {
-		return true;
-	}
-	if (!IsScriptedTypeCategory(category)) {
-		*error = "state schema is only valid for entity type categories";
-		return false;
-	}
-	if (!state_entry->second.is_array()) {
-		*error = "state must be an array of tables";
-		return false;
-	}
-	const toml::array &entries = state_entry->second.as_array();
-	if (entries.size() > kMaxEntityStateSchemaFields) {
-		*error = "state has too many fields";
-		return false;
-	}
-	std::set<std::string> names;
-	for (const toml::value &entry : entries) {
-		if (!entry.is_table()) {
-			*error = "state entries must be tables";
-			return false;
-		}
-		const toml::table &table = entry.as_table();
-		EntityStateFieldSchema field;
-		const auto name_entry = table.find("name");
-		if (name_entry == table.end() || !name_entry->second.is_string() ||
-			name_entry->second.as_string().empty() ||
-			name_entry->second.as_string().size() > kMaxEntityStateFieldNameBytes ||
-			name_entry->second.as_string().find('\0') != std::string::npos) {
-			*error = "state field name must be a 1..96 byte string";
-			return false;
-		}
-		field.name = name_entry->second.as_string();
-		if (!names.insert(field.name).second) {
-			*error = "duplicate state field: " + field.name;
-			return false;
-		}
-		const auto type_entry = table.find("type");
-		if (type_entry != table.end()) {
-			if (!type_entry->second.is_string() ||
-				!ParseEntityStateFieldType(type_entry->second.as_string(), &field.type)) {
-				*error = "state field type must be \"int\", \"bool\" or \"text\"";
-				return false;
-			}
-		}
-		field.min_value = std::numeric_limits<std::int64_t>::min();
-		field.max_value = std::numeric_limits<std::int64_t>::max();
-		const auto min_entry = table.find("min");
-		if (min_entry != table.end()) {
-			if (!min_entry->second.is_integer()) {
-				*error = "state field min must be an integer";
-				return false;
-			}
-			field.min_value = min_entry->second.as_integer();
-		}
-		const auto max_entry = table.find("max");
-		if (max_entry != table.end()) {
-			if (!max_entry->second.is_integer()) {
-				*error = "state field max must be an integer";
-				return false;
-			}
-			field.max_value = max_entry->second.as_integer();
-		}
-		if (field.min_value > field.max_value) {
-			*error = "state field min is greater than max";
-			return false;
-		}
-		const auto max_length_entry = table.find("max_length");
-		if (max_length_entry != table.end()) {
-			if (!max_length_entry->second.is_integer() ||
-				max_length_entry->second.as_integer() < 1 ||
-				max_length_entry->second.as_integer() >
-					static_cast<std::int64_t>(kMaxEntityStateTextBytes)) {
-				*error = "state field max_length must be an integer 1..256";
-				return false;
-			}
-			field.max_text_bytes = static_cast<int>(max_length_entry->second.as_integer());
-		}
-		const auto required_entry = table.find("required");
-		if (required_entry != table.end()) {
-			if (!required_entry->second.is_boolean()) {
-				*error = "state field required must be a boolean";
-				return false;
-			}
-			field.required = required_entry->second.as_boolean();
-		}
-		const auto opaque_entry = table.find("opaque");
-		if (opaque_entry != table.end()) {
-			if (!opaque_entry->second.is_boolean()) {
-				*error = "state field opaque must be a boolean";
-				return false;
-			}
-			field.opaque = opaque_entry->second.as_boolean();
-		}
-		schema->push_back(std::move(field));
-	}
-	return true;
-}
-
-// Parses one [[game_modes]] entry. The schema is content, so the parser only
-// enforces structural limits and a safe namespace; gameplay semantics stay in
-// the mode's Lua/client logic.
-bool ParseGameModeDefinition(
-	const toml::table &fields,
-	std::string_view mod_name,
-	std::string *error,
-	GameModeDefinition *mode
-) {
-	const auto name_entry = fields.find("name");
-	if (name_entry == fields.end() || !name_entry->second.is_string()) {
-		*error = "game mode name must be a string";
-		return false;
-	}
-	mode->name = name_entry->second.as_string();
-	const std::string prefix = std::string(mod_name) + ":";
-	if (mode->name.size() <= prefix.size() || mode->name.compare(0, prefix.size(), prefix) != 0) {
-		*error = "game mode name must start with " + prefix;
-		return false;
-	}
-
-	const auto version_entry = fields.find("version");
-	if (version_entry != fields.end()) {
-		if (!version_entry->second.is_integer() || version_entry->second.as_integer() < 1 ||
-			version_entry->second.as_integer() > 0xffff) {
-			*error = "game mode version must be an integer 1..65535";
-			return false;
-		}
-		mode->version = static_cast<std::uint16_t>(version_entry->second.as_integer());
-	}
-
-	auto read_optional_string = [&](const char *field, std::string *target) {
-		const auto entry = fields.find(field);
-		if (entry == fields.end()) {
-			return true;
-		}
-		if (!entry->second.is_string()) {
-			*error = std::string(field) + " must be a string";
-			return false;
-		}
-		*target = entry->second.as_string();
-		if (target->size() > 256 || target->find('\0') != std::string::npos) {
-			*error = std::string(field) + " is too long or contains NUL";
-			return false;
-		}
-		return true;
-	};
-	if (!read_optional_string("base", &mode->compatibility.legacy_base) ||
-		!read_optional_string("title", &mode->title) ||
-		!read_optional_string("kind", &mode->kind) ||
-		!read_optional_string("checkpoint_role", &mode->checkpoint_role) ||
-		!read_optional_string("progress_role", &mode->progress_role) ||
-		!read_optional_string("progress_field", &mode->progress_field) ||
-		!read_optional_string("role_field", &mode->role_field) ||
-		!read_optional_string("win_condition", &mode->win_condition) ||
-		!read_optional_string("checkpoint_model", &mode->presentation.checkpoint_model) ||
-		!read_optional_string("checkpoint_type", &mode->checkpoint_type) ||
-		!read_optional_string("start_stage", &mode->start_stage) ||
-		!read_optional_string("timer_type", &mode->timer_type) ||
-		!read_optional_string("timer_role", &mode->timer_role) ||
-		!read_optional_string("timer_field", &mode->timer_field)) {
-		return false;
-	}
-	const auto authority_entry = fields.find("authority");
-	if (authority_entry != fields.end()) {
-		if (!authority_entry->second.is_string() ||
-			!ParseGameModeAuthority(authority_entry->second.as_string(), &mode->authority)) {
-			*error = "game mode authority must be self, host or shared";
-			return false;
-		}
-	}
-	const auto prefix_entry = fields.find("label_prefix");
-	if (prefix_entry != fields.end()) {
-		if (!prefix_entry->second.is_string()) {
-			*error = "label_prefix must be a string";
-			return false;
-		}
-		mode->presentation.label_prefix = prefix_entry->second.as_string();
-	}
-	std::int64_t integer = 0;
-	if (fields.find("pass_radius") != fields.end()) {
-		if (!ReadPackInteger(fields, "pass_radius", 1, 512, &integer, error)) {
-			return false;
-		}
-		mode->pass_radius = static_cast<int>(integer);
-	}
-	if (fields.find("checkpoint_scale_percent") != fields.end()) {
-		if (!ReadPackInteger(fields, "checkpoint_scale_percent", 10, 1000, &integer, error)) {
-			return false;
-		}
-		mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
-	}
-	if (fields.find("time_limit_seconds") != fields.end()) {
-		if (!ReadPackInteger(fields, "time_limit_seconds", 0, 86400, &integer, error)) {
-			return false;
-		}
-		mode->time_limit_seconds = static_cast<int>(integer);
-	}
-
-	// Nested presentation overrides the deprecated top-level aliases.
-	const auto presentation_entry = fields.find("presentation");
-	if (presentation_entry != fields.end()) {
-		if (!presentation_entry->second.is_table()) {
-			*error = "game mode presentation must be a table";
-			return false;
-		}
-		const toml::table &presentation = presentation_entry->second.as_table();
-		auto read_presentation_string = [&](const char *key, std::string *target) {
-			const auto entry = presentation.find(key);
-			if (entry == presentation.end()) {
-				return true;
-			}
-			if (!entry->second.is_string()) {
-				*error = std::string("presentation.") + key + " must be a string";
-				return false;
-			}
-			*target = entry->second.as_string();
-			if (target->size() > 256 || target->find('\0') != std::string::npos) {
-				*error = std::string("presentation.") + key + " is too long or contains NUL";
-				return false;
-			}
-			return true;
-		};
-		if (!read_presentation_string(
-				"checkpoint_model", &mode->presentation.checkpoint_model
-			) ||
-			!read_presentation_string("label_prefix", &mode->presentation.label_prefix) ||
-			!read_presentation_string("start_message", &mode->presentation.start_message)) {
-			return false;
-		}
-		if (presentation.find("checkpoint_scale_percent") != presentation.end()) {
-			if (!ReadPackInteger(
-					presentation, "checkpoint_scale_percent", 10, 1000, &integer, error
-				)) {
-				return false;
-			}
-			mode->presentation.checkpoint_scale_percent = static_cast<int>(integer);
-		}
-
-		auto read_presentation_table_string = [&](const toml::table &table,
-												  const char *table_name,
-												  const char *key,
-												  std::size_t max_length,
-												  std::string *target) {
-			const auto entry = table.find(key);
-			if (entry == table.end()) {
-				return true;
-			}
-			if (!entry->second.is_string()) {
-				*error = std::string(table_name) + "." + key + " must be a string";
-				return false;
-			}
-			*target = entry->second.as_string();
-			if (target->size() > max_length || target->find('\0') != std::string::npos) {
-				*error = std::string(table_name) + "." + key + " is too long or contains NUL";
-				return false;
-			}
-			return true;
-		};
-
-		const auto pass_effect_entry = presentation.find("pass_effect");
-		if (pass_effect_entry != presentation.end()) {
-			if (!pass_effect_entry->second.is_table()) {
-				*error = "presentation.pass_effect must be a table";
-				return false;
-			}
-			const toml::table &effect = pass_effect_entry->second.as_table();
-			if (!read_presentation_table_string(
-					effect, "presentation.pass_effect", "sound", 16,
-					&mode->presentation.pass_effect.sound
-				)) {
-				return false;
-			}
-			if (effect.find("light_radius") != effect.end()) {
-				if (!ReadPackInteger(effect, "light_radius", 0, 2048, &integer, error)) {
-					return false;
-				}
-				mode->presentation.pass_effect.light_radius = static_cast<int>(integer);
-			}
-			if (effect.find("light_intensity") != effect.end()) {
-				if (!ReadPackInteger(effect, "light_intensity", 0, 255, &integer, error)) {
-					return false;
-				}
-				mode->presentation.pass_effect.light_intensity = static_cast<int>(integer);
-			}
-			if (effect.find("deform_count") != effect.end()) {
-				if (!ReadPackInteger(effect, "deform_count", 0, 64, &integer, error)) {
-					return false;
-				}
-				mode->presentation.pass_effect.deform_count = static_cast<int>(integer);
-			}
-			if (effect.find("deform_radius") != effect.end()) {
-				if (!ReadPackInteger(effect, "deform_radius", 0, 2048, &integer, error)) {
-					return false;
-				}
-				mode->presentation.pass_effect.deform_radius = static_cast<int>(integer);
-			}
-		}
-
-		const auto finish_entry = presentation.find("finish");
-		if (finish_entry != presentation.end()) {
-			if (!finish_entry->second.is_table()) {
-				*error = "presentation.finish must be a table";
-				return false;
-			}
-			const toml::table &finish = finish_entry->second.as_table();
-			if (!read_presentation_table_string(
-					finish, "presentation.finish", "message", 256,
-					&mode->presentation.finish.message
-				) ||
-				!read_presentation_table_string(
-					finish, "presentation.finish", "action", 16,
-					&mode->presentation.finish.action
-				)) {
-				return false;
-			}
-		}
-	}
-
-	// Explicit legacy adapter. `base` above is the compatibility alias.
-	const auto compat_entry = fields.find("compat");
-	if (compat_entry != fields.end()) {
-		if (!compat_entry->second.is_table()) {
-			*error = "game mode compat must be a table";
-			return false;
-		}
-		const toml::table &compat = compat_entry->second.as_table();
-		const auto legacy_base_entry = compat.find("legacy_base");
-		if (legacy_base_entry != compat.end()) {
-			if (!legacy_base_entry->second.is_string()) {
-				*error = "compat.legacy_base must be a string";
-				return false;
-			}
-			mode->compatibility.legacy_base = legacy_base_entry->second.as_string();
-			if (mode->compatibility.legacy_base.size() > 256 ||
-				mode->compatibility.legacy_base.find('\0') != std::string::npos) {
-				*error = "compat.legacy_base is too long or contains NUL";
-				return false;
-			}
-		}
-	}
-	if (fields.find("spawn_radius") != fields.end()) {
-		if (!ReadPackInteger(fields, "spawn_radius", 0, 1000000, &integer, error)) {
-			return false;
-		}
-		mode->spawn_radius = static_cast<int>(integer);
-	}
-	if (fields.find("spawn_ring_slots") != fields.end()) {
-		if (!ReadPackInteger(fields, "spawn_ring_slots", 1, 64, &integer, error)) {
-			return false;
-		}
-		mode->spawn_ring_slots = static_cast<int>(integer);
-	}
-
-	const auto authority_rules_entry = fields.find("authority_rules");
-	if (authority_rules_entry != fields.end()) {
-		if (!authority_rules_entry->second.is_array()) {
-			*error = "game mode authority_rules must be an array";
-			return false;
-		}
-		if (authority_rules_entry->second.as_array().size() > 16) {
-			*error = "game mode declares too many authority rules";
-			return false;
-		}
-		for (const toml::value &rule_value : authority_rules_entry->second.as_array()) {
-			if (!rule_value.is_table()) {
-				*error = "game mode authority rule entries must be tables";
-				return false;
-			}
-			const toml::table &rule_table = rule_value.as_table();
-			GameModeAuthorityRule rule;
-			rule.create = mode->authority;
-			rule.update = mode->authority;
-			rule.remove = mode->authority;
-			const auto role_entry = rule_table.find("role");
-			if (role_entry == rule_table.end() || !role_entry->second.is_string() ||
-				role_entry->second.as_string().empty()) {
-				*error = "game mode authority rule role must be a non-empty string";
-				return false;
-			}
-			rule.role = role_entry->second.as_string();
-			auto read_authority = [&](const char *key, GameModeAuthority *target) {
-				const auto entry = rule_table.find(key);
-				if (entry == rule_table.end()) {
-					return true;
-				}
-				if (!entry->second.is_string() ||
-					!ParseGameModeAuthority(entry->second.as_string(), target)) {
-					*error = "game mode authority rule " + rule.role + "." + key +
-							 " must be self, host or shared";
-					return false;
-				}
-				return true;
-			};
-			if (!read_authority("create", &rule.create) ||
-				!read_authority("update", &rule.update) ||
-				!read_authority("delete", &rule.remove)) {
-				return false;
-			}
-			mode->authority_rules.push_back(std::move(rule));
-		}
-	}
-
-	const auto fields_entry = fields.find("fields");
-	if (fields_entry != fields.end()) {
-		if (!fields_entry->second.is_array()) {
-			*error = "game mode fields must be an array";
-			return false;
-		}
-		if (fields_entry->second.as_array().size() > 64) {
-			*error = "game mode declares too many fields";
-			return false;
-		}
-		for (const toml::value &field_value : fields_entry->second.as_array()) {
-			if (!field_value.is_table()) {
-				*error = "game mode field entries must be tables";
-				return false;
-			}
-			const toml::table &field_table = field_value.as_table();
-			GameModeField field;
-			const auto field_name = field_table.find("name");
-			if (field_name == field_table.end() || !field_name->second.is_string() ||
-				field_name->second.as_string().empty()) {
-				*error = "game mode field name must be a non-empty string";
-				return false;
-			}
-			field.name = field_name->second.as_string();
-			const auto type_entry = field_table.find("type");
-			if (type_entry == field_table.end() || !type_entry->second.is_string() ||
-				!ParseGameModeFieldType(type_entry->second.as_string(), &field.type)) {
-				*error = "game mode field " + field.name +
-						 ": type must be int, bool or text";
-				return false;
-			}
-			const auto default_entry = field_table.find("default");
-			if (default_entry != field_table.end()) {
-				switch (field.type) {
-				case GameModeFieldType::Int:
-					if (!default_entry->second.is_integer()) {
-						*error = "game mode field " + field.name + ": default must be an integer";
-						return false;
-					}
-					field.int_value = default_entry->second.as_integer();
-					break;
-				case GameModeFieldType::Bool:
-					if (default_entry->second.is_boolean()) {
-						field.int_value = default_entry->second.as_boolean() ? 1 : 0;
-					} else if (default_entry->second.is_integer() &&
-							   (default_entry->second.as_integer() == 0 ||
-								default_entry->second.as_integer() == 1)) {
-						field.int_value = default_entry->second.as_integer();
-					} else {
-						*error = "game mode field " + field.name + ": default must be a boolean";
-						return false;
-					}
-					break;
-				case GameModeFieldType::Text:
-					if (!default_entry->second.is_string()) {
-						*error = "game mode field " + field.name + ": default must be a string";
-						return false;
-					}
-					field.text_value = default_entry->second.as_string();
-					break;
-				}
-			}
-			mode->fields.push_back(std::move(field));
-		}
-	}
-
-	auto parse_checkpoints = [&](const toml::table &table,
-								 const char *section,
-								 std::vector<GameModeCheckpoint> *out) {
-		const auto checkpoints_entry = table.find("checkpoints");
-		if (checkpoints_entry == table.end()) {
-			return true;
-		}
-		if (!checkpoints_entry->second.is_array()) {
-			*error = std::string(section) + " checkpoints must be an array";
-			return false;
-		}
-		if (checkpoints_entry->second.as_array().size() > 256) {
-			*error = std::string(section) + " declares too many checkpoints";
-			return false;
-		}
-		for (const toml::value &checkpoint_value : checkpoints_entry->second.as_array()) {
-			if (!checkpoint_value.is_table()) {
-				*error = std::string(section) + " checkpoint entries must be tables";
-				return false;
-			}
-			const toml::table &checkpoint_table = checkpoint_value.as_table();
-			GameModeCheckpoint checkpoint;
-			auto read_checkpoint_int = [&](const char *field, std::int64_t minimum,
-										   std::int64_t maximum, int *target) {
-				if (!ReadPackInteger(checkpoint_table, field, minimum, maximum, &integer, error)) {
-					return false;
-				}
-				*target = static_cast<int>(integer);
-				return true;
-			};
-			if (!read_checkpoint_int("index", 0, 255, &checkpoint.index) ||
-				!read_checkpoint_int("x", -1000000, 1000000, &checkpoint.x) ||
-				!read_checkpoint_int("y", -1000000, 1000000, &checkpoint.y)) {
-				return false;
-			}
-			if (checkpoint_table.find("next") != checkpoint_table.end() &&
-				!read_checkpoint_int("next", -1, 255, &checkpoint.next)) {
-				return false;
-			}
-			out->push_back(checkpoint);
-		}
-		return true;
-	};
-	auto parse_transitions = [&](const toml::table &table,
-								 const char *section,
-								 std::vector<GameModeTransition> *out) {
-		const auto transitions_entry = table.find("transitions");
-		if (transitions_entry == table.end()) {
-			return true;
-		}
-		if (!transitions_entry->second.is_array()) {
-			*error = std::string(section) + " transitions must be an array";
-			return false;
-		}
-		if (transitions_entry->second.as_array().size() > 256) {
-			*error = std::string(section) + " declares too many transitions";
-			return false;
-		}
-		for (const toml::value &transition_value : transitions_entry->second.as_array()) {
-			if (!transition_value.is_table()) {
-				*error = std::string(section) + " transition entries must be tables";
-				return false;
-			}
-			const toml::table &transition_table = transition_value.as_table();
-			GameModeTransition transition;
-			std::int64_t from = 0;
-			std::int64_t to = -1;
-			if (!ReadPackInteger(transition_table, "from", 0, 255, &from, error) ||
-				!ReadPackInteger(transition_table, "to", -1, 255, &to, error)) {
-				return false;
-			}
-			transition.from = static_cast<int>(from);
-			transition.to = static_cast<int>(to);
-			out->push_back(transition);
-		}
-		return true;
-	};
-	if (!parse_checkpoints(fields, "game mode", &mode->checkpoints) ||
-		!parse_transitions(fields, "game mode", &mode->transitions)) {
-		return false;
-	}
-
-	const auto stages_entry = fields.find("stages");
-	if (stages_entry != fields.end()) {
-		if (!stages_entry->second.is_array()) {
-			*error = "game mode stages must be an array";
-			return false;
-		}
-		if (stages_entry->second.as_array().size() > 64) {
-			*error = "game mode declares too many stages";
-			return false;
-		}
-		for (const toml::value &stage_value : stages_entry->second.as_array()) {
-			if (!stage_value.is_table()) {
-				*error = "game mode stage entries must be tables";
-				return false;
-			}
-			const toml::table &stage_table = stage_value.as_table();
-			GameModeStage stage;
-			if (!ReadPackString(stage_table, "name", &stage.name, error)) {
-				return false;
-			}
-			if (stage_table.find("world") != stage_table.end()) {
-				if (!ReadPackInteger(stage_table, "world", -1, 65535, &integer, error)) {
-					return false;
-				}
-				stage.world = static_cast<int>(integer);
-			}
-			if (!parse_checkpoints(stage_table, "game mode stage", &stage.checkpoints) ||
-				!parse_transitions(stage_table, "game mode stage", &stage.transitions)) {
-				return false;
-			}
-			mode->stages.push_back(std::move(stage));
-		}
-	}
-
-	const auto stage_transitions_entry = fields.find("stage_transitions");
-	if (stage_transitions_entry != fields.end()) {
-		if (!stage_transitions_entry->second.is_array()) {
-			*error = "game mode stage_transitions must be an array";
-			return false;
-		}
-		if (stage_transitions_entry->second.as_array().size() > 64) {
-			*error = "game mode declares too many stage transitions";
-			return false;
-		}
-		for (const toml::value &transition_value :
-			 stage_transitions_entry->second.as_array()) {
-			if (!transition_value.is_table()) {
-				*error = "game mode stage transition entries must be tables";
-				return false;
-			}
-			const toml::table &transition_table = transition_value.as_table();
-			GameModeStageTransition transition;
-			if (!ReadPackString(transition_table, "from", &transition.from, error) ||
-				!ReadPackString(transition_table, "to", &transition.to, error)) {
-				return false;
-			}
-			const auto on_entry = transition_table.find("on");
-			if (on_entry != transition_table.end()) {
-				if (!on_entry->second.is_string()) {
-					*error = "game mode stage transition on must be a string";
-					return false;
-				}
-				transition.on = on_entry->second.as_string();
-			}
-			mode->stage_transitions.push_back(std::move(transition));
-		}
-	}
-
-	std::string validation_error;
-	if (!ValidateGameMode(*mode, &validation_error)) {
-		*error = validation_error;
-		return false;
-	}
-	mode->schema_hash = ComputeGameModeSchemaHash(*mode);
-	return true;
-}
-
 } // namespace
 
 bool GameData::LoadContentPacks(
@@ -1956,9 +1312,10 @@ bool GameData::LoadContentPacks(
 		directories.resize(kMaxContentPackDirectories);
 	}
 
-	// First pass: parse and validate every manifest. Failed manifests stay in
-	// the list so dependents can report that their dependency failed instead of
-	// silently ignoring it.
+	// First pass: parse and validate every schema 2 manifest. Failed manifests
+	// stay in the list so dependents can report that their dependency failed
+	// instead of silently ignoring it. Content files are discovered under
+	// `content/**/*.toml` by convention.
 	std::vector<ContentPackManifest> manifests;
 	for (const std::filesystem::path &directory : directories) {
 		const std::filesystem::path manifest_path = directory / "mod.toml";
@@ -1991,145 +1348,110 @@ bool GameData::LoadContentPacks(
 		manifest.name = directory_name;
 		manifest.directory = directory;
 
-		const auto name_entry = table.find("name");
-		if (name_entry == table.end() || !name_entry->second.is_string() ||
-			name_entry->second.as_string() != directory_name) {
+		ModManifest parsed_manifest;
+		ModManifestDiagnostic diagnostic;
+		if (!ParseModManifest(
+				table,
+				manifest_path.generic_string(),
+				&parsed_manifest,
+				&diagnostic
+			)) {
+			add_warning(
+				"type pack " + manifest_path.generic_string() + ": " + diagnostic.code + ": " +
+				diagnostic.message
+			);
+			continue;
+		}
+		if (parsed_manifest.name != directory_name) {
 			add_warning(
 				"type pack " + manifest_path.generic_string() + ": name must match " +
 				directory_name
 			);
 			continue;
 		}
+		manifest.name = parsed_manifest.name;
 
+		for (const ModDependency &dependency : parsed_manifest.dependencies) {
+			manifest.dependencies.push_back(dependency.name);
+		}
 		bool manifest_ok = true;
-		const auto schema_entry = table.find("schema");
-		if (schema_entry != table.end()) {
-			if (!schema_entry->second.is_integer() ||
-				schema_entry->second.as_integer() < 1 ||
-				schema_entry->second.as_integer() > 2) {
+		for (const std::string &capability : parsed_manifest.requires) {
+			if (!KnownContentCapability(capability) &&
+				!SupportedContentCapability(capability) &&
+				capability != "content" && capability != "spawn") {
 				add_warning(
-					"type pack " + manifest.name + ": schema must be 1 or 2"
+					"type pack " + manifest.name + ": unknown capability " + capability
 				);
 				manifest_ok = false;
-			} else {
-				manifest.schema = static_cast<int>(schema_entry->second.as_integer());
 			}
+			manifest.capabilities.push_back(capability);
 		}
-		const auto enabled_entry = table.find("enabled");
-		if (enabled_entry != table.end()) {
-			if (!enabled_entry->second.is_boolean()) {
-				add_warning("type pack " + manifest.name + ": enabled must be a boolean");
-				manifest_ok = false;
-			} else {
-				manifest.enabled = enabled_entry->second.as_boolean();
-			}
+		if (std::find(
+				parsed_manifest.requires.begin(), parsed_manifest.requires.end(), "spawn"
+			) != parsed_manifest.requires.end()) {
+			manifest.capabilities.push_back("object.spawn");
+			manifest.capabilities.push_back("effect.spawn");
 		}
 
-		std::string field_error;
-		if (!ReadContentStringList(table, "depends", &manifest.dependencies, &field_error)) {
-			add_warning("type pack " + manifest.name + ": " + field_error);
-			manifest_ok = false;
-		}
-		if (!ReadContentStringList(table, "capabilities", &manifest.capabilities, &field_error)) {
-			add_warning("type pack " + manifest.name + ": " + field_error);
-			manifest_ok = false;
-		}
-
-		const auto api_entry = table.find("api");
-		if (api_entry != table.end()) {
-			if (!api_entry->second.is_integer()) {
-				add_warning("type pack " + manifest.name + ": api must be an integer");
-				manifest_ok = false;
-			} else {
-				const std::int64_t api_value = api_entry->second.as_integer();
-				if (api_value < 1 || api_value > ScriptEngine::kApiVersion) {
+		const std::filesystem::path content_dir = directory / "content";
+		if (std::filesystem::is_directory(content_dir, ec)) {
+			std::vector<std::string> files;
+			for (const auto &entry :
+				 std::filesystem::recursive_directory_iterator(content_dir, ec)) {
+				if (ec) {
+					break;
+				}
+				if (!entry.is_regular_file()) {
+					continue;
+				}
+				if (entry.path().extension() != ".toml") {
+					continue;
+				}
+				const std::filesystem::path relative_path =
+					entry.path().lexically_relative(directory);
+				const std::string relative = relative_path.generic_string();
+				if (!SafeRelativeContentPath(relative)) {
 					add_warning(
-						"type pack " + manifest.name + " requires API " +
-						std::to_string(api_value) + ", host has " +
-						std::to_string(ScriptEngine::kApiVersion)
-					);
-					manifest_ok = false;
-				}
-			}
-		}
-
-		const auto content_entry = table.find("content");
-		if (content_entry != table.end()) {
-			if (!content_entry->second.is_array()) {
-				add_warning("type pack " + manifest.name + ": content must be an array");
-				manifest_ok = false;
-			} else {
-				for (const toml::value &value : content_entry->second.as_array()) {
-					if (!value.is_string() || value.as_string().empty()) {
-						add_warning(
-							"type pack " + manifest.name + ": content paths must be strings"
-						);
-						manifest_ok = false;
-						break;
-					}
-					if (manifest.content_paths.size() >= kMaxManifestListEntries) {
-						add_warning("type pack " + manifest.name + ": content list is too long");
-						manifest_ok = false;
-						break;
-					}
-					if (value.as_string().size() > kMaxManifestStringBytes) {
-						add_warning("type pack " + manifest.name + ": content path is too long");
-						manifest_ok = false;
-						break;
-					}
-					if (!SafeRelativeContentPath(value.as_string())) {
-						add_warning(
-							"type pack " + manifest.name + ": unsafe content path " +
-							value.as_string()
-						);
-						manifest_ok = false;
-						break;
-					}
-					if (std::find(
-							manifest.content_paths.begin(),
-							manifest.content_paths.end(),
-							value.as_string()
-						) != manifest.content_paths.end()) {
-						add_warning(
-							"type pack " + manifest.name + ": duplicate content path " +
-							value.as_string()
-						);
-						manifest_ok = false;
-						break;
-					}
-					manifest.content_paths.push_back(value.as_string());
-				}
-			}
-		}
-
-		if (manifest_ok && manifest.enabled) {
-			bool has_content_capability = false;
-			for (const std::string &capability : manifest.capabilities) {
-				if (capability == "content") {
-					has_content_capability = true;
-				}
-				if (!KnownContentCapability(capability)) {
-					add_warning(
-						"type pack " + manifest.name + ": unknown capability " + capability
+						"type pack " + manifest.name + ": unsafe content path " + relative
 					);
 					manifest_ok = false;
 					break;
 				}
-				if (!SupportedContentCapability(capability)) {
+				if (std::filesystem::path(relative).filename() == "types.toml" ||
+					std::filesystem::path(relative).filename() == "modes.toml") {
 					add_warning(
-						"type pack " + manifest.name + ": capability " + capability +
-						" is not available in this host"
+						"type pack " + manifest.name +
+						": manifest_legacy_mod_schema_file: content/types.toml and "
+						"content/modes.toml are legacy"
 					);
 					manifest_ok = false;
 					break;
 				}
+				if (files.size() >= kMaxManifestListEntries) {
+					add_warning("type pack " + manifest.name + ": content list is too long");
+					manifest_ok = false;
+					break;
+				}
+				files.push_back(relative);
 			}
-			if (manifest_ok && !manifest.content_paths.empty() && !has_content_capability) {
+			if (ec) {
 				add_warning(
-					"type pack " + manifest.name + ": content packs require the content capability"
+					"type pack " + manifest.name + ": cannot read content directory: " +
+					ec.message()
 				);
 				manifest_ok = false;
 			}
+			std::sort(files.begin(), files.end());
+			manifest.content_paths = std::move(files);
+		}
+		if (manifest_ok && !manifest.content_paths.empty() &&
+			std::find(
+				parsed_manifest.requires.begin(), parsed_manifest.requires.end(), "content"
+			) == parsed_manifest.requires.end()) {
+			add_warning(
+				"type pack " + manifest.name + ": content packs require the content capability"
+			);
+			manifest_ok = false;
 		}
 
 		manifest.valid = manifest_ok;
@@ -2244,50 +1566,12 @@ bool GameData::LoadContentPacks(
 					}
 					continue;
 				}
-				if (manifest.schema == 2 &&
-					(section_name == "objects" || section_name == "game_modes")) {
+				if (section_name == "objects" || section_name == "game_modes") {
 					add_warning(
 						"type pack " + pack_path.generic_string() +
 						": manifest_legacy_mod_schema_section: " + section_name
 					);
 					return false;
-				}
-				if (section_name == "game_modes") {
-					if (!section_value.is_array() ||
-						section_value.as_array().size() > 64) {
-						add_warning(
-							"type pack " + pack_path.generic_string() +
-							": section game_modes must be an array"
-						);
-						return false;
-					}
-					for (const toml::value &entry : section_value.as_array()) {
-						if (!entry.is_table()) {
-							add_warning(
-								"type pack " + pack_path.generic_string() +
-								": game mode entries must be tables"
-							);
-							return false;
-						}
-						GameModeDefinition mode;
-						std::string mode_error;
-						if (!ParseGameModeDefinition(
-								entry.as_table(), manifest.name, &mode_error, &mode
-							)) {
-							add_warning(
-								"type pack " + pack_path.generic_string() +
-								": game mode " + mode.name + ": " + mode_error
-							);
-							return false;
-						}
-						if (!candidate_modes.Add(mode, &mode_error)) {
-							add_warning(
-								"type pack " + pack_path.generic_string() + ": " + mode_error
-							);
-							return false;
-						}
-					}
-					continue;
 				}
 				TypeCategory category;
 				if (!PackSectionCategory(section_name, &category)) {
@@ -2356,17 +1640,7 @@ bool GameData::LoadContentPacks(
 						);
 						return false;
 					}
-					std::string schema_error;
-					if (!ParseEntityStateSchema(
-							fields, category, &record.state_schema, &schema_error
-						)) {
-						add_warning(
-							"type pack " + pack_path.generic_string() + ": " +
-							std::string(TypeCategorySlug(category)) + " " + record.name + ": " +
-							schema_error
-						);
-						return false;
-					}
+
 					if (IsScriptedTypeCategory(category)) {
 						const auto behavior_entry = fields.find("behavior");
 						if (behavior_entry != fields.end()) {
@@ -3805,7 +3079,7 @@ bool GameData::LoadContentPacks(
 		}
 
 		const ContentPackManifest &manifest = manifests[index];
-		if (!manifest.enabled || !manifest.valid) {
+		if (!manifest.valid) {
 			visit_state[index] = 2;
 			return;
 		}
@@ -3820,13 +3094,6 @@ bool GameData::LoadContentPacks(
 				continue;
 			}
 			const std::size_t dependency_index = found->second;
-			if (!manifests[dependency_index].enabled) {
-				add_warning(
-					"type pack " + manifest.name + ": dependency " + dependency + " is disabled"
-				);
-				dependencies_ok = false;
-				continue;
-			}
 			self(self, dependency_index);
 			if (!pack_ok[dependency_index]) {
 				add_warning(
@@ -3843,9 +3110,7 @@ bool GameData::LoadContentPacks(
 		pack_ok[index] = load_pack(manifest);
 	};
 	for (std::size_t i = 0; i < manifests.size(); ++i) {
-		if (manifests[i].enabled) {
-			visit(visit, i);
-		}
+		visit(visit, i);
 	}
 	return true;
 }

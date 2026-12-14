@@ -1,5 +1,4 @@
 #include "script/game_data.h"
-#include "script/type_registry.h"
 
 #include <chrono>
 #include <cstdint>
@@ -56,7 +55,7 @@ int main() {
 	const std::filesystem::path fuzz_root =
 		std::filesystem::temp_directory_path() /
 		("vangers_pack_fuzz_" +
-			std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+		 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	const std::filesystem::path mods = fuzz_root / "mods";
 	const std::filesystem::path pack = mods / "fuzz";
 	std::error_code ec;
@@ -66,19 +65,25 @@ int main() {
 		return 1;
 	}
 
-	const std::string valid_manifest = "name = \"fuzz\"\n"
-									   "capabilities = [\"content\"]\n"
-									   "content = [\"content/types.toml\"]\n";
-	const std::string valid_content = "[[objects]]\n"
-									  "name = \"fuzz:beacon\"\n"
-									  "model = \"Bug\"\n"
-									  "[[messages]]\n"
+	const std::string valid_manifest = "schema = 2\n"
+									   "name = \"fuzz\"\n"
+									   "version = \"1.0.0\"\n"
+									   "api = 2\n"
+									   "requires = [\"content\"]\n"
+									   "dependencies = []\n";
+	const std::string valid_content = "[[messages]]\n"
 									  "name = \"fuzz:warning\"\n"
 									  "type = 7\n"
 									  "lines = [{ time = 60, color = 175, en = \"Warning\" }]\n"
 									  "[[music]]\n"
 									  "name = \"fuzz:theme\"\n"
-									  "file = \"resource/music/fuzz.ogg\"\n";
+									  "file = \"resource/music/fuzz.ogg\"\n"
+									  "[[items]]\n"
+									  "name = \"fuzz:item\"\n"
+									  "type = 700\n"
+									  "status = 5\n"
+									  "size = 1\n"
+									  "count = 2\n";
 
 	std::uint32_t state = 0x7E57F00Du;
 	int applied = 0;
@@ -95,7 +100,7 @@ int main() {
 			}
 		}
 		WriteFile(pack / "mod.toml", manifest);
-		WriteFile(pack / "content" / "types.toml", content);
+		WriteFile(pack / "content" / "data.toml", content);
 
 		GameData data;
 		std::string error;
@@ -113,18 +118,14 @@ int main() {
 		if (warnings.empty()) {
 			++applied;
 			if (iteration == 0) {
-				const vangers::script::TypeRecord *beacon =
-					data.Types().Find(TypeCategory::Object, "fuzz:beacon");
-				Check(
-					beacon != nullptr && beacon->model == "Bug", "valid fuzz object model is parsed"
-				);
+				Check(data.ModMessages().size() == 1, "valid fuzz message is parsed");
+				Check(data.ModItems().size() == 1, "valid fuzz item is parsed");
+				Check(data.FindMusic("fuzz:theme") != nullptr, "valid fuzz music is parsed");
 			}
-			// A valid mutated pack may drop sections, but it can never leak
-			// more records than the template contains.
-			Check(
-				data.Types().Count(TypeCategory::Object) <= 1, "applied fuzz objects are bounded"
-			);
 			Check(data.ModMessages().size() <= 1, "applied fuzz messages are bounded");
+			Check(data.ModItems().size() <= 1, "applied fuzz items are bounded");
+			Check(data.ModMechs().empty(), "applied fuzz has no mechs");
+			Check(data.ModWorlds().empty(), "applied fuzz has no worlds");
 		} else {
 			++rejected;
 			Check(
@@ -133,9 +134,6 @@ int main() {
 					data.ModSounds().empty() && data.ModEffects().empty() &&
 					data.ModMessages().empty() && data.ModTabutaskOffers().empty(),
 				"rejected fuzz pack leaves no definitions"
-			);
-			Check(
-				data.Types().Count(TypeCategory::Object) == 0, "rejected fuzz pack leaves no types"
 			);
 			Check(data.FindMusic("fuzz:theme") == nullptr, "rejected fuzz pack leaves no music");
 		}

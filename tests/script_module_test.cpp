@@ -289,38 +289,6 @@ int main() {
 		error
 	);
 
-	// TOML mod directory: manifests are validated before anything executes,
-	// enabled mods load in dependency order and disabled mods are skipped.
-	Check(host.LoadMods("mods_valid", &error), "load mod directory", error);
-	Check(host.Mods().size() == 3, "mod manifest count");
-	Check(HasModule(host, "good"), "enabled mod loaded");
-	Check(HasModule(host, "dependent"), "dependent mod loaded");
-	Check(!HasModule(host, "disabled"), "disabled mod skipped");
-	Check(
-		Run(engine,
-			"assert(vangers.mod_probe.good == 1, 'good mod probe'); "
-			"assert(vangers.mod_probe.dependent == 1, 'dependent mod probe'); "
-			"local mod = vangers.api.require('good'); "
-			"assert(type(mod) == 'table' and mod.name == 'good', 'mod value')",
-			"mod probes",
-			&error),
-		"mods load once with dependency values",
-		error
-	);
-	error.clear();
-	Check(!host.LoadMods("mods_valid", &error), "duplicate mod directory fails");
-	Check(error.find("duplicate mod") != std::string::npos, "duplicate mod message", error);
-
-	Check(!host.LoadMods("mods_future", &error), "future API mod fails");
-	Check(error.find("requires API 99") != std::string::npos, "future API mod message", error);
-	Check(!host.LoadMods("mods_missing", &error), "missing entry mod fails");
-	Check(error.find("missing entry") != std::string::npos, "missing entry message", error);
-	Check(!host.LoadMods("mods_traversal", &error), "traversal mod fails");
-	Check(error.find("escape") != std::string::npos, "traversal mod message", error);
-	Check(!host.LoadMods("mods_cycle", &error), "mod dependency cycle fails");
-	Check(error.find("dependency cycle") != std::string::npos, "mod cycle message", error);
-	Check(!host.LoadMods("mods_absent", &error), "absent mod directory fails");
-
 	// Schema 2 manifests use the target format: no `entry`, `main.lua` and
 	// `content/` are discovered by convention, and dependencies carry version
 	// constraints.
@@ -661,43 +629,6 @@ int main() {
 			error
 		);
 		capability_engine.Shutdown();
-	}
-
-	// A runtime module error is cached but does not stop healthy mods.
-	{
-		ScriptEngine broken_engine;
-		Check(broken_engine.Initialize(&error), "initialize broken mod engine", error);
-		ScriptHost broken_host(broken_engine, TEST_MODULE_DIR);
-		error.clear();
-		Check(!broken_host.LoadMods("mods_broken", &error), "broken mod directory fails");
-		Check(broken_host.FailedModules().count("broken") == 1, "broken mod is cached");
-		Check(HasModule(broken_host, "good"), "broken mod does not block healthy mod");
-		Check(
-			broken_engine.LoadString(
-				"assert(vangers.mod_probe.broken_dir_good == 1, 'healthy mod probe')",
-				"broken dir probe",
-				&error
-			),
-			"healthy mod ran",
-			error
-		);
-		broken_engine.Shutdown();
-	}
-
-	// Optional trust policy: enabled mods must opt in with `trusted = true`.
-	{
-		ScriptEngine trust_engine;
-		Check(trust_engine.Initialize(&error), "initialize trust engine", error);
-		ScriptHost trust_host(trust_engine, TEST_MODULE_DIR);
-		trust_host.SetRequireTrustedMods(true);
-		Check(trust_host.RequireTrustedMods(), "trust policy enabled");
-		error.clear();
-		Check(!trust_host.LoadMods("mods_untrusted", &error), "untrusted mod rejected");
-		Check(error.find("not trusted") != std::string::npos, "untrusted mod message", error);
-		Check(trust_host.LoadMods("mods_trusted", &error), "trusted mod loads", error);
-		Check(trust_host.Mods().size() == 1, "trusted mod registered");
-		Check(trust_host.Mods()[0].trusted, "trusted flag recorded");
-		trust_engine.Shutdown();
 	}
 
 	engine.Shutdown();
