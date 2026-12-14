@@ -3008,6 +3008,166 @@ struct LiveBehaviorHost::Impl {
 		lua_pop(L, 1);
 	}
 
+	void ApplyNetField(lua_State *L, NetObject &object, const LiveNetworkField &field) {
+		if (field.name == "visible_to" && field.type == LiveNetworkFieldType::Text) {
+			object.visible_to = field.text_value;
+			return;
+		}
+		if (field.name == "team" && field.type == LiveNetworkFieldType::Int) {
+			object.team = static_cast<int>(field.int_value);
+			return;
+		}
+		const ObjectType *type = Find(object.type);
+		if (type == nullptr) {
+			return;
+		}
+		const PropertySchema *property = FindProperty(*type, field.name);
+		if (property == nullptr || object.properties == LUA_NOREF) {
+			return;
+		}
+		lua_rawgeti(L, LUA_REGISTRYINDEX, object.properties);
+		switch (property->type) {
+		case EntityStateFieldType::Int:
+			lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
+			break;
+		case EntityStateFieldType::Bool:
+			lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
+			break;
+		case EntityStateFieldType::Text:
+			lua_pushlstring(L, field.text_value.data(), field.text_value.size());
+			break;
+		}
+		lua_setfield(L, -2, field.name.c_str());
+		lua_pop(L, 1);
+	}
+
+	bool MakeNetObject(const LiveNetworkEntity &entity, NetObject *object) {
+		if (object == nullptr || entity.id == 0 || entity.id > 0xffffffffu) {
+			return false;
+		}
+		ObjectType *type = FindMutable(entity.type);
+		if (type == nullptr) {
+			return false;
+		}
+		object->id = static_cast<std::uint32_t>(entity.id);
+		object->type = type->canonical_name;
+		object->type_version = entity.type_version;
+		object->name = type->canonical_name;
+		object->world = entity.world;
+		object->station_id = entity.owner;
+		object->x = entity.x;
+		object->y = entity.y;
+		object->radius = entity.radius;
+		object->revision = entity.revision == 0 ? 1 : entity.revision;
+		object->visible_to = type->visible_to;
+		object->team = type->default_team;
+		object->properties = CreatePropertyTable(*type);
+		lua_State *L = engine.LuaState();
+		if (L == nullptr) {
+			return false;
+		}
+		for (const LiveNetworkField &field : entity.state) {
+			ApplyNetField(L, *object, field);
+		}
+		return true;
+	}
+
+	void SyncFromSink() {
+		if (network_sink == nullptr) {
+			return;
+		}
+		lua_State *L = engine.LuaState();
+		if (L == nullptr) {
+			return;
+		}
+		const std::vector<LiveNetworkEntity> entities = network_sink->Entities();
+		std::map<std::uint32_t, const LiveNetworkEntity *> remote;
+		for (const LiveNetworkEntity &entity : entities) {
+			if (entity.id > 0 && entity.id <= 0xffffffffu) {
+				remote[static_cast<std::uint32_t>(entity.id)] = &entity;
+			}
+		}
+		for (const auto &entry : remote) {
+			const LiveNetworkEntity &entity = *entry.second;
+			NetObject *existing = FindNetObject(entry.first);
+			if (existing == nullptr) {
+				NetObject object;
+				if (!MakeNetObject(entity, &object)) {
+					continue;
+				}
+				const std::uint32_t id = object.id;
+				net_objects[id] = std::move(object);
+				const auto push_object = [this, id](lua_State *state) {
+					NetObject *current = FindNetObject(id);
+					if (current != nullptr) {
+						PushNetObject(state, this, *current);
+					} else {
+						lua_pushnil(state);
+					}
+				};
+				EmitGlobalNet("created", push_object, 1);
+			} else if (entity.revision > existing->revision) {
+				existing->x = entity.x;
+				existing->y = entity.y;
+				existing->radius = entity.radius;
+				existing->world = entity.world;
+				existing->station_id = entity.owner;
+				existing->type_version = entity.type_version;
+				existing->revision = entity.revision;
+				existing->dirty = false;
+				for (const LiveNetworkField &field : entity.state) {
+					ApplyNetField(L, *existing, field);
+				}
+				const std::uint32_t id = existing->id;
+				const auto push_object = [this, id](lua_State *state) {
+					NetObject *current = FindNetObject(id);
+					if (current != nullptr) {
+						PushNetObject(state, this, *current);
+					} else {
+						lua_pushnil(state);
+					}
+				};
+				EmitObjectNet(*existing, "updated", push_object, 1);
+				EmitGlobalNet("updated", push_object, 1);
+			}
+		}
+		std::vector<std::uint32_t> removed;
+		for (const auto &entry : net_objects) {
+			if (remote.find(entry.first) == remote.end() && !entry.second.deleting) {
+				removed.push_back(entry.first);
+			}
+		}
+		for (const std::uint32_t id : removed) {
+			NetObject *object = FindNetObject(id);
+			if (object == nullptr) {
+				continue;
+			}
+			const auto push_object = [this, id](lua_State *state) {
+				NetObject *current = FindNetObject(id);
+				if (current != nullptr) {
+					PushNetObject(state, this, *current);
+				} else {
+					lua_pushnil(state);
+				}
+			};
+			EmitObjectNet(
+				*object,
+				"removed",
+				[](lua_State *state) { lua_pushliteral(state, "replicated"); },
+				1
+			);
+			EmitGlobalNet(
+				"removed",
+				[&](lua_State *state) {
+					push_object(state);
+					lua_pushliteral(state, "replicated");
+				},
+				2
+			);
+			EraseNetObject(id);
+		}
+	}
+
 	void DeliverTerminalCallbacks() {
 		for (auto &entry : creations) {
 			Creation &creation = entry.second;
@@ -3085,9 +3245,9 @@ struct LiveBehaviorHost::Impl {
 			return true;
 		}
 
+		SyncFromSink();
 		for (const std::uint32_t creation_id : pending_create_ids) {
-			Creation *creation = FindCreation(creation_id);
-			if (creation == nullptr || creation->state != CreationState::Pending) {
+			Creation *creation = FindCreation(creation_id);			if (creation == nullptr || creation->state != CreationState::Pending) {
 				continue;
 			}
 			LiveNetworkCreateRequest request;
@@ -3117,7 +3277,10 @@ struct LiveBehaviorHost::Impl {
 				EmitGlobalNet("created", push_object, 1);
 			} else {
 				creation->state = CreationState::Rejected;
-				creation->error_code = "server_rejected";
+				creation->error_code =
+					submit_error.find("not_authorized") != std::string::npos
+						? "not_authorized"
+						: "server_rejected";
 				creation->error_message = submit_error.empty()
 					? "network create rejected"
 					: std::move(submit_error);

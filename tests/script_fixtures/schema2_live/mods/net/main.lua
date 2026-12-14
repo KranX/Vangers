@@ -57,6 +57,9 @@ function mod:start(ctx)
 	mode:on_finish(function(callback_ctx, reason)
 		callback_ctx.log("mode finish", reason)
 	end)
+	mode:on_host_start(function(callback_ctx)
+		callback_ctx.log("mode host")
+	end)
 end
 
 function mod:net_create()
@@ -70,6 +73,9 @@ function mod:net_create()
 	creation:on_created(function(instance)
 		object = instance
 		saved_ctx.log("created_cb", instance:id(), instance:get("value"))
+	end)
+	creation:on_rejected(function(error)
+		saved_ctx.log("rejected_cb", error.code, error.message)
 	end)
 	return creation:state()
 end
@@ -85,6 +91,22 @@ end
 
 function mod:net_value()
 	return object and object:get("value") or -1
+end
+
+function mod:net_find_value()
+	local found = saved_ctx.net.objects.find({
+		object_type = "net:object/marker",
+		limit = 1,
+	})
+	return found[1] and found[1]:get("value") or -1
+end
+
+function mod:net_revision()
+	return object and object:revision() or -1
+end
+
+function mod:on_stop(ctx)
+	ctx.log("stop")
 end
 
 return mod

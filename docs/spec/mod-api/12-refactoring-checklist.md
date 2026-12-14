@@ -454,9 +454,12 @@
     `ctx.net.objects.create` доходит до network sink, `on_created`
     срабатывает на тике, update coalescing/revision и `on_rejected`
     проверены; single-player runtime покрыт
-    `script_scripted_runtime_test`.
-  - **Осталось:** два клиента / mismatch / host migration / unload;
-    физический view рисуется.
+    `script_scripted_runtime_test`; два клиента через общий relay видят
+    `created`/`updated`; `not_authorized` приходит в `on_rejected`;
+    `stale_revision` повторяется; `on_host_start` вызывается; `on_stop`
+    и очистка подписок проверены.
+  - **Осталось:** mismatch join по behavior/schema hash (S-задачи),
+    физический view рендер.
   - **Готово:** acceptance из
     [09-tooling.md, 9.6](09-tooling.md#96-тесты).
 

@@ -255,6 +255,145 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 	int map_size_y = 16384;
 };
 
+struct SharedRelay {
+	std::vector<vangers::script::LiveNetworkEntity> entities;
+	std::uint64_t next_id = 1;
+	bool reject = false;
+	bool force_stale_once = false;
+	std::string reject_error = "not_authorized";
+};
+
+// Test relay shared by two LiveScriptSession clients. It enforces revisions
+// like the real entity channel: an update with a stale revision is rejected.
+class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
+  public:
+	RelayNetworkSink(SharedRelay &relay_value, int station_value, int world_value)
+		: relay(relay_value), station(station_value), world(world_value) {}
+
+	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+		return relay.entities;
+	}
+
+	bool SubmitCreate(
+		const vangers::script::LiveNetworkCreateRequest &request,
+		std::string *error
+	) override {
+		if (relay.reject) {
+			if (error != nullptr) {
+				*error = relay.reject_error;
+			}
+			return false;
+		}
+		vangers::script::LiveNetworkEntity entity;
+		entity.id = relay.next_id++;
+		entity.type = request.type;
+		entity.type_version = request.type_version;
+		entity.owner = static_cast<std::uint8_t>(station);
+		entity.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
+										 : static_cast<std::uint16_t>(world);
+		entity.x = request.x;
+		entity.y = request.y;
+		entity.radius = request.radius;
+		entity.revision = 1;
+		entity.state = request.state;
+		relay.entities.push_back(entity);
+		return true;
+	}
+
+	bool SubmitUpdate(
+		const vangers::script::LiveNetworkUpdateRequest &request,
+		std::string *error
+	) override {
+		if (relay.reject) {
+			if (error != nullptr) {
+				*error = relay.reject_error;
+			}
+			return false;
+		}
+		for (vangers::script::LiveNetworkEntity &entity : relay.entities) {
+			if (entity.id != request.id) {
+				continue;
+			}
+			if (relay.force_stale_once) {
+				relay.force_stale_once = false;
+				++entity.revision;
+				if (error != nullptr) {
+					*error = "stale_revision";
+				}
+				return false;
+			}
+			if (request.revision != 0 && request.revision != entity.revision) {
+				if (error != nullptr) {
+					*error = "stale_revision";
+				}
+				return false;
+			}
+			if (request.has_position) {
+				entity.x = request.x;
+				entity.y = request.y;
+			}
+			if (request.has_radius) {
+				entity.radius = request.radius;
+			}
+			for (const vangers::script::LiveNetworkField &field : request.state) {
+				bool replaced = false;
+				for (vangers::script::LiveNetworkField &existing : entity.state) {
+					if (existing.name == field.name) {
+						existing = field;
+						replaced = true;
+						break;
+					}
+				}
+				if (!replaced) {
+					entity.state.push_back(field);
+				}
+			}
+			++entity.revision;
+			return true;
+		}
+		if (error != nullptr) {
+			*error = "object_not_found";
+		}
+		return false;
+	}
+
+	bool SubmitDelete(std::uint64_t id, std::string *error) override {
+		if (relay.reject) {
+			if (error != nullptr) {
+				*error = relay.reject_error;
+			}
+			return false;
+		}
+		for (auto it = relay.entities.begin(); it != relay.entities.end(); ++it) {
+			if (it->id == id) {
+				relay.entities.erase(it);
+				return true;
+			}
+		}
+		if (error != nullptr) {
+			*error = "object_not_found";
+		}
+		return false;
+	}
+
+	int LocalStation() const override {
+		return station;
+	}
+	int LocalWorld() const override {
+		return world;
+	}
+	int MapSizeX() const override {
+		return 16384;
+	}
+	int MapSizeY() const override {
+		return 16384;
+	}
+
+	SharedRelay &relay;
+	int station = 0;
+	int world = 0;
+};
+
 bool Load(
 	vangers::script::ScriptEngine &engine,
 	const std::string &chunk,
@@ -2449,6 +2588,12 @@ vangers.mode.register("test:scripted", {
 		}),
 		"schema2 live mode ticks"
 	);
+	Check(
+		std::any_of(schema2_logs.begin(), schema2_logs.end(), [](const std::string &line) {
+			return line == "net:mode host";
+		}),
+		"schema2 live mode host migration hook"
+	);
 	Check(schema2_session.ModeFailures() == 0, "schema2 live mode has no duplicate handler error");
 	schema2_mode.now_ms = 1033;
 	schema2_session.SetGameModeContext(schema2_mode);
@@ -2471,6 +2616,156 @@ vangers.mode.register("test:scripted", {
 		"schema2 live mode finish reaches the mode sink"
 	);
 	schema2_session.Shutdown();
+
+	// Two clients share a relay: A creates and updates, B sees the replicated
+	// object through ctx.net.objects. A server rejection surfaces as
+	// not_authorized in on_rejected.
+	SharedRelay relay;
+	RelayNetworkSink relay_a(relay, 1, 7);
+	RelayNetworkSink relay_b(relay, 2, 7);
+	const std::string schema2_root = std::string(TEST_SCRIPTS_DIR) + "/schema2_live";
+	LiveScriptSession client_a(schema2_root, TEST_DATA_DIR);
+	LiveScriptSession client_b(schema2_root, TEST_DATA_DIR);
+	client_a.SetExtTypesEnabled(true);
+	client_b.SetExtTypesEnabled(true);
+	client_a.SetNetworkSink(&relay_a);
+	client_b.SetNetworkSink(&relay_b);
+	error.clear();
+	Check(client_a.Initialize(&error), "initialize relay client A", error);
+	Check(client_b.Initialize(&error), "initialize relay client B", error);
+	std::vector<std::string> logs_a;
+	if (client_a.ScriptedObjects() != nullptr) {
+		client_a.ScriptedObjects()->Behaviors().SetLogCallback(
+			[&](std::string_view module, std::string_view line) {
+				logs_a.push_back(std::string(module) + ":" + std::string(line));
+			}
+		);
+	}
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"relay create A",
+			&error
+		),
+		"relay client A queues a create",
+		error
+	);
+	Check(client_a.Tick(1, &error), "relay client A create tick", error);
+	Check(relay.entities.size() == 1, "relay stores the created entity");
+	Check(
+		client_b.Tick(1, &error),
+		"relay client B replication tick",
+		error
+	);
+	Check(
+		client_b.Engine().LoadString(
+			"assert(vangers.mods.net.net_find_value() == 4)",
+			"relay B replicated value",
+			&error
+		),
+		"relay client B sees the created object",
+		error
+	);
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_set() == 1)",
+			"relay update A",
+			&error
+		),
+		"relay client A updates the object",
+		error
+	);
+	Check(client_a.Tick(2, &error), "relay client A update tick", error);
+	Check(client_b.Tick(2, &error), "relay client B update tick", error);
+	Check(
+		client_b.Engine().LoadString(
+			"assert(vangers.mods.net.net_find_value() == 42)",
+			"relay B updated value",
+			&error
+		),
+		"relay client B sees the replicated update",
+		error
+	);
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_set() == 2)",
+			"relay stale set",
+			&error
+		),
+		"relay client A queues a stale update",
+		error
+	);
+	relay.force_stale_once = true;
+	Check(client_a.Tick(3, &error), "relay stale first tick", error);
+	Check(client_a.Tick(4, &error), "relay stale retry tick", error);
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_revision() == 4)",
+			"relay stale revision",
+			&error
+		),
+		"relay stale revision is refreshed and retried",
+		error
+	);
+	Check(client_b.Tick(4, &error), "relay B stale retry tick", error);
+	Check(
+		client_b.Engine().LoadString(
+			"assert(vangers.mods.net.net_find_value() == 42)",
+			"relay B stale value",
+			&error
+		),
+		"relay client B sees the retried update",
+		error
+	);
+	relay.reject = true;
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_create() == 'pending')",
+			"relay rejected create A",
+			&error
+		),
+		"relay client A queues a rejected create",
+		error
+	);
+	Check(client_a.Tick(5, &error), "relay rejected tick", error);
+	Check(
+		client_a.Engine().LoadString(
+			"assert(vangers.mods.net.net_state() == 'rejected')",
+			"relay rejected state",
+			&error
+		),
+		"relay create resolves rejected",
+		error
+	);
+	std::string relay_log_dump;
+	for (const std::string &line : logs_a) {
+		relay_log_dump += line;
+		relay_log_dump += '\n';
+	}
+	if (client_a.ScriptedObjects() != nullptr) {
+		for (const std::string &warning :
+			 client_a.ScriptedObjects()->Behaviors().Warnings()) {
+			relay_log_dump += "warning: ";
+			relay_log_dump += warning;
+			relay_log_dump += '\n';
+		}
+	}
+	Check(
+		std::any_of(logs_a.begin(), logs_a.end(), [](const std::string &line) {
+			return line.find("net:rejected_cb\tnot_authorized") != std::string::npos;
+		}),
+		"relay not_authorized reaches on_rejected",
+		relay_log_dump
+	);
+	relay.reject = false;
+	client_a.Shutdown();
+	client_b.Shutdown();
+	Check(
+		std::any_of(logs_a.begin(), logs_a.end(), [](const std::string &line) {
+			return line == "net:stop";
+		}),
+		"relay unload calls mod:on_stop"
+	);
 
 	return failures == 0 ? 0 : 1;
 }
