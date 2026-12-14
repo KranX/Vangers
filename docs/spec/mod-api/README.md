@@ -123,6 +123,7 @@
 | [12-refactoring-checklist.md](12-refactoring-checklist.md) | порядок работ, P0–P3, server-задачи, критерии готовности |
 | [appendix-a-naming.md](appendix-a-naming.md) | грамматика имён и словарь |
 | [appendix-b-limits-errors.md](appendix-b-limits-errors.md) | лимиты и коды ошибок |
+| [appendix-c-legacy-inventory.md](appendix-c-legacy-inventory.md) | legacy-имена и задачи на удаление |
 | [examples/turret.md](examples/turret.md) | side-мод с типом объекта и `deploy` |
 | [examples/control-point.md](examples/control-point.md) | Lua-режим с результатом |
 | [examples/checkpoint-race.md](examples/checkpoint-race.md) | встроенный драйвер |

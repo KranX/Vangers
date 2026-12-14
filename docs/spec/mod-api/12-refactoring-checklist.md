@@ -50,7 +50,9 @@
   [чек-лист миграции мода](10-migration.md#1010-чек-лист-миграции-мода);
 - [09-tooling.md](09-tooling.md) — CLI, dump, диагностика и тесты;
 - [appendix-b-limits-errors.md](appendix-b-limits-errors.md) — лимиты и
-  коды ошибок.
+  коды ошибок;
+- [appendix-c-legacy-inventory.md](appendix-c-legacy-inventory.md) —
+  legacy-имена и задачи, которые их убирают.
 
 ## 12.1. Как пользоваться
 
@@ -89,12 +91,14 @@
 
 ### P0-A. Манифест и загрузчик
 
-- [ ] **P0-01. Инвентаризация legacy-поверхности.**
+- [x] **P0-01. Инвентаризация legacy-поверхности.**
   - Собрать список: `entry`, `capabilities`, `content`, `trusted`,
     `mod.types`, `mod.modes`, `vangers.mode`, `vangers.net.*`,
     `content/types.toml`, `content/modes.toml`, `entity`, `state`,
     `permission`, `config`, `role`, `presentation`, `scripted`.
   - Для каждого пункта указать задачу P1/P2/P3, которая его убирает.
+  - **Сделано:** таблица в
+    [appendix-c-legacy-inventory.md](appendix-c-legacy-inventory.md).
   - **Готово:** список полный; ни один legacy-элемент не остался без
     задачи.
 
