@@ -199,6 +199,10 @@ int HostLog(lua_State *L) {
 	return 0;
 }
 
+int ReadOnlyTableNewIndex(lua_State *L) {
+	return luaL_error(L, "vangers.mods is read-only");
+}
+
 int HostDiagnostics(lua_State *L) {
 	auto *state = StateFromLua(L);
 	if (state == nullptr) {
@@ -1516,8 +1520,23 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_newtable(impl_->L);
 	lua_pushinteger(impl_->L, ScriptEngine::kApiVersion);
 	lua_setfield(impl_->L, -2, "api_version");
-	lua_pushstring(impl_->L, "0.1.0");
+	lua_pushstring(impl_->L, "0.2.0");
 	lua_setfield(impl_->L, -2, "version");
+
+	lua_newtable(impl_->L);
+	lua_pushinteger(impl_->L, ScriptEngine::kApiVersion);
+	lua_setfield(impl_->L, -2, "version");
+	lua_pushstring(impl_->L, "0.2.0");
+	lua_setfield(impl_->L, -2, "engine_version");
+	lua_newtable(impl_->L);
+	for (const char *feature :
+		 {"content", "world", "net", "multiplayer_mode", "input", "ui", "audio", "fx"}) {
+		lua_pushboolean(impl_->L, 0);
+		lua_setfield(impl_->L, -2, feature);
+	}
+	lua_setfield(impl_->L, -2, "features");
+	lua_setfield(impl_->L, -2, "api");
+
 	lua_pushcfunction(impl_->L, HostLog);
 	lua_setfield(impl_->L, -2, "log");
 
@@ -1783,6 +1802,49 @@ bool ScriptEngine::PushModuleValue(std::string_view module_name) {
 		return false;
 	}
 	lua_rawgeti(impl_->L, LUA_REGISTRYINDEX, found->second);
+	return true;
+}
+
+bool ScriptEngine::PublishMods(
+	const std::vector<std::string> &module_names,
+	std::string *error
+) {
+	lua_State *L = impl_->L;
+	if (L == nullptr) {
+		if (error != nullptr) {
+			*error = "script engine is not initialized";
+		}
+		return false;
+	}
+	lua_getglobal(L, "vangers");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 1);
+		if (error != nullptr) {
+			*error = "vangers host table is missing";
+		}
+		return false;
+	}
+	const int vangers_index = lua_gettop(L);
+	lua_newtable(L);
+	const int values_index = lua_gettop(L);
+	for (const std::string &name : module_names) {
+		if (name.empty() || !PushModuleValue(name)) {
+			continue;
+		}
+		lua_setfield(L, values_index, name.c_str());
+	}
+	lua_newtable(L);
+	const int mods_index = lua_gettop(L);
+	lua_newtable(L);
+	lua_pushvalue(L, values_index);
+	lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, ReadOnlyTableNewIndex);
+	lua_setfield(L, -2, "__newindex");
+	lua_pushliteral(L, "vangers.mods");
+	lua_setfield(L, -2, "__metatable");
+	lua_setmetatable(L, mods_index);
+	lua_setfield(L, vangers_index, "mods");
+	lua_pop(L, 2);
 	return true;
 }
 

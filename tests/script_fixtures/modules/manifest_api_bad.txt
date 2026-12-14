@@ -1,1 +1,1 @@
-manifest_dep manifest_dep.lua api=2
+manifest_dep manifest_dep.lua api=3

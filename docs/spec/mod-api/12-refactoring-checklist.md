@@ -301,11 +301,16 @@
   - **Готово:** control-point проходит; single-player не активирует
     режим.
 
-- [ ] **P0-16. `vangers.api` и `vangers.mods`.**
+- [~] **P0-16. `vangers.api` и `vangers.mods`.**
   - `api.version = 2`, `engine_version`, `features`, `require`.
   - `vangers.mods.<name>` read-only; публичные функции мода.
   - **Файлы:** `src/script/script_engine.cpp`,
     `src/script/script_host.cpp`.
+  - **Сделано:** `kApiVersion = 2`, `vangers.api` с version/
+    engine_version/features/require, `vangers.mods` как read-only proxy,
+    публикация загруженных модов и тест на запись.
+  - **Осталось:** заполнять `features` по фактически установленным
+    host-пространствам и скрывать `vangers` от модов (P0-11 sandbox).
   - **Готово:** core-скрипт вызывает `vangers.mods.turret.deploy`; мод
     не видит глобальный `vangers`.
 

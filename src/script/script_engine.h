@@ -105,7 +105,7 @@ struct ReplayMetadata {
 
 class ScriptEngine {
   public:
-	static constexpr int kApiVersion = 1;
+	static constexpr int kApiVersion = 2;
 
 	explicit ScriptEngine(ScriptLimits limits = {});
 	~ScriptEngine();
@@ -144,6 +144,13 @@ class ScriptEngine {
 	// Pushes the cached module value onto the Lua stack. Returns false and
 	// pushes nothing when the module has no cached value.
 	bool PushModuleValue(std::string_view module_name);
+
+	// Publishes loaded mod tables as a read-only `vangers.mods` table for core
+	// scripts. Missing module values are skipped.
+	bool PublishMods(
+		const std::vector<std::string> &module_names,
+		std::string *error = nullptr
+	);
 
 	// Removes event subscriptions and timers owned by `module_name`, then
 	// releases its environment and cached value. Other modules are unaffected.

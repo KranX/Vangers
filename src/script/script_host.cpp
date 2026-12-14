@@ -133,6 +133,14 @@ bool ScriptHost::InstallRequire(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, HostRequire, 1);
 	lua_setfield(L, -2, "require");
+
+	lua_getfield(L, -1, "api");
+	if (lua_istable(L, -1)) {
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, HostRequire, 1);
+		lua_setfield(L, -2, "require");
+	}
+	lua_pop(L, 1);
 	lua_pop(L, 1);
 
 	require_installed_ = true;
@@ -943,6 +951,16 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 	}
 	for (ModPackage &package : packages_) {
 		package.status = ModPackageStatus::Loaded;
+	}
+	std::vector<std::string> published;
+	published.reserve(packages_.size());
+	for (const ModPackage &package : packages_) {
+		if (package.status == ModPackageStatus::Loaded) {
+			published.push_back(package.info.name);
+		}
+	}
+	if (!engine_.PublishMods(published, error)) {
+		return false;
 	}
 	return true;
 }

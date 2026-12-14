@@ -170,7 +170,7 @@ int main() {
 
 	Check(host.LoadManifest("manifest_api.txt", &error), "compatible API manifest", error);
 	Check(!host.LoadManifest("manifest_api_bad.txt", &error), "newer API manifest fails");
-	Check(error.find("requires API 2") != std::string::npos, "newer API manifest message", error);
+	Check(error.find("requires API 3") != std::string::npos, "newer API manifest message", error);
 
 	error.clear();
 	Check(!host.RequireModule("broken", &error), "broken module fails");
@@ -399,6 +399,31 @@ int main() {
 		Check(
 			schema_types.Find(TypeCategory::Object, "alpha:object/marker") != nullptr,
 			"schema2 object type registered"
+		);
+		Check(
+			schema2_engine.LoadString(
+				"assert(vangers.api.version == 2); "
+				"assert(vangers.api.engine_version == '0.2.0'); "
+				"assert(type(vangers.api.features) == 'table'); "
+				"assert(type(vangers.mods.alpha) == 'table'); "
+				"assert(type(vangers.mods.alpha.init) == 'function'); "
+				"local ok = pcall(function() vangers.mods.alpha = {} end); "
+				"assert(not ok, 'vangers.mods must be read-only')",
+				"schema2 api and mods",
+				&error
+			),
+			"schema2 publishes api and mods",
+			error
+		);
+		Check(schema2_host.InstallRequire(&error), "schema2 install require", error);
+		Check(
+			schema2_engine.LoadString(
+				"assert(type(vangers.api.require) == 'function')",
+				"schema2 api require",
+				&error
+			),
+			"schema2 api.require is installed",
+			error
 		);
 		error.clear();
 		Check(!schema2_host.LoadMods("mods_schema2", &error), "schema2 duplicate load fails");
