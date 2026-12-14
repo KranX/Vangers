@@ -6,6 +6,7 @@
 #include "../runtime.h"
 #include "../settings/text_encoding.h"
 #include "lang.h"
+#include "localization/catalog.h"
 
 #include "aci_evnt.h"
 #include "aci_scr.h"
@@ -38,9 +39,6 @@ extern int iMouseY;
 
 extern int NetworkON;
 
-extern const char *aciSTR_ON;
-extern const char *aciSTR_OFF;
-
 extern iScreenOption **iScrOpt;
 int acs_is_legacy_caller(void);
 
@@ -59,7 +57,6 @@ void acsGetResourceSize(aciScreenResource *p, int &x, int &y, int &sx, int &sy);
 int acsGetMaxFrame(int res_id);
 
 void aOutStr(int x, int y, int font, int color, unsigned char *str, int space = 1);
-int aStrLen(unsigned char *str, int font, int space = 1);
 
 std::shared_ptr<const xgr::text::Image>
 acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space);
@@ -1755,7 +1752,7 @@ void aciScreenInputField::change_state(void) {
 
 void aciScreenInputField::set_state(int v) {
 	toggleOn = v != 0;
-	set_string(toggleOn ? aciSTR_ON : aciSTR_OFF);
+	set_string(vangers::localization::text(toggleOn ? "actint.aciSTR_ON" : "actint.aciSTR_OFF"));
 	flags |= ACS_REDRAW_OBJECT;
 }
 

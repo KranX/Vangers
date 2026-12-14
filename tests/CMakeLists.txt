@@ -422,6 +422,22 @@ FOREACH(test IN LISTS locale_tests)
  SET_PROPERTY(TEST "${test}" APPEND PROPERTY ENVIRONMENT "VANGERS_LOCALES=${PROJECT_SOURCE_DIR}/data/locales")
 ENDFOREACH()
 
+# Exercise identical ON/OFF translations through the real catalog, not mutable globals.
+SET(acs_locales "${CMAKE_CURRENT_BINARY_DIR}/acs-runtime/locales")
+FOREACH(locale en ru)
+ FOREACH(file manifest.toml strings.toml)
+  CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/locales/${locale}/${file}" "${acs_locales}/${locale}/${file}" COPYONLY)
+ ENDFOREACH()
+ENDFOREACH()
+FILE(WRITE "${acs_locales}/collision/manifest.toml" "[resources]\n")
+FILE(WRITE "${acs_locales}/collision/strings.toml" [=[[strings]
+"actint.aciSTR_ON" = "同じ"
+"actint.aciSTR_OFF" = "同じ"
+"actint.aciSTR_EMPTY_SLOT" = "空き枠"
+"actint.aciSTR_UNNAMED_SAVE" = "無題"
+]=])
+SET_TESTS_PROPERTIES(acs_runtime PROPERTIES ENVIRONMENT "VANGERS_LOCALES=locales")
+
 TARGET_LINK_LIBRARIES(actint_text_test PRIVATE vangers_localization)
 TARGET_LINK_LIBRARIES(actint_mouse_prompt_test PRIVATE vangers_localization)
 

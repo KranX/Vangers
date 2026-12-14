@@ -1,6 +1,9 @@
 #include "text_encoding.h"
 
+#include "../text/utf8.h"
+
 #include <array>
+#include <stdexcept>
 
 namespace vangers::settings {
 namespace {
@@ -35,24 +38,6 @@ constexpr std::array<char32_t, 128> CP1251_HIGH_CHARACTERS = {
 	0x0448, 0x0449, 0x044a, 0x044b, 0x044c, 0x044d, 0x044e, 0x044f,
 };
 // clang-format on
-
-void append_utf8(std::string &output, char32_t codepoint) {
-	if (codepoint <= 0x7f) {
-		output.push_back(static_cast<char>(codepoint));
-	} else if (codepoint <= 0x7ff) {
-		output.push_back(static_cast<char>(0xc0 | (codepoint >> 6)));
-		output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-	} else if (codepoint <= 0xffff) {
-		output.push_back(static_cast<char>(0xe0 | (codepoint >> 12)));
-		output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
-		output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-	} else {
-		output.push_back(static_cast<char>(0xf0 | (codepoint >> 18)));
-		output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3f)));
-		output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f)));
-		output.push_back(static_cast<char>(0x80 | (codepoint & 0x3f)));
-	}
-}
 
 bool is_continuation(std::uint8_t value) {
 	return (value & 0xc0) == 0x80;
@@ -125,11 +110,19 @@ std::uint8_t unicode_to_cp866(char32_t value, std::uint8_t replacement) {
 	return replacement;
 }
 
+std::string decode_text(std::string_view text, TextEncoding encoding) {
+	if (encoding == TextEncoding::Cp866)
+		return cp866_to_utf8(text);
+	if (encoding != TextEncoding::Utf8 || !is_valid_utf8(text))
+		throw std::invalid_argument("Invalid UTF-8 resource text");
+	return std::string(text);
+}
+
 std::string cp866_to_utf8(std::string_view text) {
 	std::string output;
 	output.reserve(text.size() * 2);
 	for (const unsigned char value : text)
-		append_utf8(output, cp866_to_unicode(value));
+		text::append_utf8(output, cp866_to_unicode(value));
 	return output;
 }
 
@@ -151,7 +144,7 @@ std::string cp1251_to_utf8(std::string_view text) {
 	std::string output;
 	output.reserve(text.size() * 2);
 	for (const unsigned char value : text)
-		append_utf8(output, value < 128 ? value : CP1251_HIGH_CHARACTERS[value - 128]);
+		text::append_utf8(output, value < 128 ? value : CP1251_HIGH_CHARACTERS[value - 128]);
 	return output;
 }
 

@@ -1,6 +1,7 @@
 #ifndef __ISCREEN_H__
 #define __ISCREEN_H__
 
+#include "../settings/text_encoding.h"
 #include "../text/layout.h"
 #include "hfont.h"
 #include "iscreen_options.h"
@@ -733,36 +734,31 @@ struct iTextData: public iListElement {
 	int layout_rows = 0;
 	bool layout_ready = false;
 	std::string source_text;
-	void store_lines(const std::vector<std::string> &lines);
+	vangers::text::Lines lines;
+	vangers::settings::TextEncoding encoding = vangers::settings::TextEncoding::Cp866;
+	int ID = 0;
+	std::filesystem::path fname;
+	char *objName = nullptr;
+	int flags = 0;
+	int curLine = 0;
+
+	static std::string
+	read(const std::filesystem::path &path, vangers::settings::TextEncoding encoding);
 	void layout_for(iScreenObject *object);
 	int page_size(iScreenObject *object);
-	bool utf8_resource = false;
-	int ID;
-	std::filesystem::path fname;
-	char *objName;
-
-	int flags;
-
-	int curLine;
-	int numLines;
-	char **data;
-
-	int heap_size;
-	char *mem_heap;
-
 	void load(void);
 	void free(void);
 
 	void copy(iScreenObject *p);
-	void read_str(char *p, std::size_t maximum);
 	void reset(void);
 
 	int eof(void) {
 		return (flags & iTEXT_EOF);
 	}
 
-	iTextData(void);
-	~iTextData(void);
+	~iTextData() {
+		delete[] objName;
+	}
 };
 
 const int SD_PAL_DELTA = 10;
@@ -807,8 +803,6 @@ struct iScreenDispatcher: public iList {
 	void prev_text(void);
 	int copy_text_next(iScreen *p, int mode);
 	int copy_text_prev(iScreen *p, int mode);
-
-	iTextData *get_text(int id);
 
 	void key_trap(int sc);
 	void CheckScanCode(int sc);
@@ -925,22 +919,6 @@ iTriggerObject *iCreateTriggerObject(const char *id, iScreenObject *tpl = NULL);
 iScreenElement *iCreateScreenElement(int tp, const char *id = NULL, iScreenElement *tpl = NULL);
 iScreenEvent *iCreateScreenEvent(iScreenEvent *tpl = NULL);
 iScreenEventCommand *iCreateEventCommand(iScreenEventCommand *tpl = NULL);
-void iInitText(
-	iScreenObject *obj,
-	char *text,
-	int text_len,
-	int font,
-	int space,
-	int null_level = I_LEVEL
-);
-void iInitS_Text(
-	iScreenObject *obj,
-	char *text,
-	int text_len,
-	int font,
-	int space,
-	int null_level = I_LEVEL
-);
 
 extern int iScreenOffs;
 extern int iScreenOffsDelta;

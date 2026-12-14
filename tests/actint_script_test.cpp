@@ -243,24 +243,28 @@ void prompt_clipping() {
 		}
 	} fixture;
 	GAME_TIME_COEFF = 1;
-	aciPromptData prompt(3);
-	prompt.add_utf8_str(0, unicode_text.c_str());
-	prompt.add_utf8_str(2, "Ёж"); // A fitting line and a null slot share the clipped presentation.
+	aciPromptData prompt;
+	prompt.add_utf8_str(unicode_text, 10000, 17);
+	prompt.add_utf8_str("expires first", 0, 33);
+	prompt.add_str("\xf0\xa6", 10000, 42); // Ёж in CP866.
+	prompt.quant();
+	check(
+		prompt.lines().size() == 2 && prompt.lines()[1].text == "Ёж" &&
+			prompt.lines()[1].color == 42,
+		"Expiry changed the surviving prompt rows"
+	);
 	prompt.CurTimer = 10000;
 	prompt.redraw(0, 0, 24, 100);
-	check(
-		std::string((char *)prompt.StrBuf[0]) == unicode_text, "Narrow redraw destroyed model text"
-	);
-	check(
-		!prompt.StrBuf[1] && std::string((char *)prompt.StrBuf[2]) == "Ёж",
-		"Other prompt lines changed"
-	);
-	check(prompt.PosX[0] >= 0, "Clipped text did not fit the narrow viewport");
+	check(prompt.lines()[0].text == unicode_text, "Narrow redraw destroyed model text");
+	check(prompt.lines()[1].text == "Ёж", "Other prompt lines changed");
+	check(prompt.lines()[0].x >= 0, "Clipped text did not fit the narrow viewport");
 	prompt.redraw(0, 0, 1000, 100);
 	check(
-		prompt.PosX[0] == (1000 - aStrLenUtf8(unicode_text.c_str(), 7, 1)) / 2,
+		prompt.lines()[0].x == (1000 - aStrLenUtf8(unicode_text.c_str(), 7, 1)) / 2,
 		"Wider redraw did not restore the full text"
 	);
+	prompt.quant();
+	check(prompt.lines().empty(), "Expired prompt remained active");
 	aScrDisp = nullptr;
 }
 
@@ -373,8 +377,8 @@ int main(int argc, char **argv) {
 				aciScreenText text;
 				text.alloc_utf8("\xff");
 			} else {
-				aciPromptData prompt(1);
-				prompt.add_utf8_str(0, "\xff");
+				aciPromptData prompt;
+				prompt.add_utf8_str("\xff", 1, 0);
 			}
 			throw std::runtime_error("Invalid API input was accepted");
 		} else {

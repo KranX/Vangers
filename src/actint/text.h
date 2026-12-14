@@ -8,10 +8,6 @@
 
 namespace vangers::actint {
 
-enum class TextEncoding { Cp866, Utf8 };
-
-// Encoding is chosen by the producer, never guessed from the bytes.
-std::string decode_text(std::string_view text, TextEncoding encoding);
 char *copy_text(std::string_view text);
 std::string raster_text(std::string_view text, std::size_t glyph_count);
 

@@ -29,43 +29,6 @@ extern int aciKeyboardLocked;
 
 extern int iScreenOffs;
 
-extern const char *iSTR_WORLD_NONE_CHAR;
-extern const char *iSTR_WORLD_FOSTRAL_CHAR;
-extern const char *iSTR_WORLD_GLORX_CHAR;
-extern const char *iSTR_WORLD_NECROSS_CHAR;
-extern const char *iSTR_WORLD_XPLO_CHAR;
-extern const char *iSTR_WORLD_KHOX_CHAR;
-extern const char *iSTR_WORLD_BOOZEENA_CHAR;
-extern const char *iSTR_WORLD_WEEXOW_CHAR;
-extern const char *iSTR_WORLD_HMOK_CHAR;
-extern const char *iSTR_WORLD_THREALL_CHAR;
-extern const char *iSTR_WORLD_ARK_A_ZNOY_CHAR;
-extern const char *iSTR_COLOR_GREEN_CHAR;
-extern const char *iSTR_COLOR_ORANGE_CHAR;
-extern const char *iSTR_COLOR_BLUE_CHAR;
-extern const char *iSTR_COLOR_YELLOW_CHAR;
-extern const char *iSTR_COLOR_RED_CHAR;
-extern const char *iSTR_COLOR_WHITE_CHAR;
-extern const char *iSTR_COLOR_GRAY_CHAR;
-extern const char *iSTR_COLOR_BLACK_CHAR;
-extern const char *iSTR_COLOR_CAMOUFLAGE_CHAR;
-extern const char *iSTR_COLOR_PATROL_CHAR;
-extern const char *iSTR_MUTE_ALL;
-extern const char *iSTR_CLEAR_LOG;
-extern const char *iSTR_BACKGROUND;
-extern const char *iSTR_LEAVE_CHAT;
-extern const char *iSTR_All;
-extern const char *iSTR_Yellow;
-extern const char *iSTR_Orange;
-extern const char *iSTR_Blue;
-extern const char *iSTR_Green;
-extern const char *iSTR_Red;
-extern const char *iSTR_White;
-extern const char *iSTR_Gray;
-extern const char *iSTR_Black;
-extern const char *iSTR_Camouflage;
-extern const char *iSTR_Patrol;
-
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
 int iGetKeyName(int vkey, int shift, int lng_flag);
@@ -283,28 +246,28 @@ int scrollColorI = (6 | (2 << 16));	 // aciChatColors0[5] white color for scroll
 int scrollColor = (230 | (2 << 16)); // aciChatColors1[5]
 int scrollSizeX = 5;
 
-static const char **iChatWorlds[] = {&iSTR_WORLD_NONE_CHAR,
-	&iSTR_WORLD_FOSTRAL_CHAR,
-	&iSTR_WORLD_GLORX_CHAR,
-	&iSTR_WORLD_NECROSS_CHAR,
-	&iSTR_WORLD_XPLO_CHAR,
-	&iSTR_WORLD_KHOX_CHAR,
-	&iSTR_WORLD_BOOZEENA_CHAR,
-	&iSTR_WORLD_WEEXOW_CHAR,
-	&iSTR_WORLD_HMOK_CHAR,
-	&iSTR_WORLD_THREALL_CHAR,
-	&iSTR_WORLD_ARK_A_ZNOY_CHAR};
+static constexpr const char *iChatWorlds[] = {"iscreen.iSTR_WORLD_NONE_CHAR",
+	"iscreen.iSTR_WORLD_FOSTRAL_CHAR",
+	"iscreen.iSTR_WORLD_GLORX_CHAR",
+	"iscreen.iSTR_WORLD_NECROSS_CHAR",
+	"iscreen.iSTR_WORLD_XPLO_CHAR",
+	"iscreen.iSTR_WORLD_KHOX_CHAR",
+	"iscreen.iSTR_WORLD_BOOZEENA_CHAR",
+	"iscreen.iSTR_WORLD_WEEXOW_CHAR",
+	"iscreen.iSTR_WORLD_HMOK_CHAR",
+	"iscreen.iSTR_WORLD_THREALL_CHAR",
+	"iscreen.iSTR_WORLD_ARK_A_ZNOY_CHAR"};
 
-static const char **iChatColors[] = {&iSTR_COLOR_GREEN_CHAR,
-	&iSTR_COLOR_ORANGE_CHAR,
-	&iSTR_COLOR_BLUE_CHAR,
-	&iSTR_COLOR_YELLOW_CHAR,
-	&iSTR_COLOR_RED_CHAR,
-	&iSTR_COLOR_WHITE_CHAR,
-	&iSTR_COLOR_GRAY_CHAR,
-	&iSTR_COLOR_BLACK_CHAR,
-	&iSTR_COLOR_CAMOUFLAGE_CHAR,
-	&iSTR_COLOR_PATROL_CHAR};
+static constexpr const char *iChatColors[] = {"iscreen.iSTR_COLOR_GREEN_CHAR",
+	"iscreen.iSTR_COLOR_ORANGE_CHAR",
+	"iscreen.iSTR_COLOR_BLUE_CHAR",
+	"iscreen.iSTR_COLOR_YELLOW_CHAR",
+	"iscreen.iSTR_COLOR_RED_CHAR",
+	"iscreen.iSTR_COLOR_WHITE_CHAR",
+	"iscreen.iSTR_COLOR_GRAY_CHAR",
+	"iscreen.iSTR_COLOR_BLACK_CHAR",
+	"iscreen.iSTR_COLOR_CAMOUFLAGE_CHAR",
+	"iscreen.iSTR_COLOR_PATROL_CHAR"};
 
 iChatScreenObject::iChatScreenObject(void) {
 	ID = 0;
@@ -594,7 +557,7 @@ void iChatInit(void) {
 	p = new iChatButton(2);
 	p->init(x, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_MUTE_BUTTON;
-	p->set_string(iSTR_MUTE_ALL);
+	p->set_string(vangers::localization::text("iscreen.iSTR_MUTE_ALL"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -611,7 +574,7 @@ void iChatInit(void) {
 	p = new iChatButton(1);
 	p->init(x + bsx + ICS_DELTA, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_CLEAR_BUTTON;
-	p->set_string(iSTR_CLEAR_LOG);
+	p->set_string(vangers::localization::text("iscreen.iSTR_CLEAR_LOG"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -627,7 +590,7 @@ void iChatInit(void) {
 		p = new iChatButton(2);
 		p->init(x + (bsx + ICS_DELTA) * 3, y, ICS_BUTTON_SIZE_X, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_BACK_BUTTON;
-		p->set_string(iSTR_BACKGROUND);
+		p->set_string(vangers::localization::text("iscreen.iSTR_BACKGROUND"));
 		if (!iScreenChat) {
 			col0 = ICS_STRING_COL0;
 			col1 = ICS_STRING_COL1;
@@ -648,7 +611,7 @@ void iChatInit(void) {
 		p = new iChatButton(1);
 		p->init(x + bsx * 2 + ICS_DELTA * 2, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_EXIT_BUTTON;
-		p->set_string(iSTR_LEAVE_CHAT);
+		p->set_string(vangers::localization::text("iscreen.iSTR_LEAVE_CHAT"));
 		col0 = ICS_STRING_COL0;
 		p->set_color(0, col0);
 		iChatButtons->AddElement((XListElement *)p);
@@ -664,7 +627,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_ALL_BUTTON;
-	p->set_string(iSTR_All);
+	p->set_string(vangers::localization::text("iscreen.iSTR_All"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -686,7 +649,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_YELLOW_BUTTON;
-	p->set_string(iSTR_Yellow);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Yellow"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -708,7 +671,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_ORANGE_BUTTON;
-	p->set_string(iSTR_Orange);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Orange"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -730,7 +693,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_BLUE_BUTTON;
-	p->set_string(iSTR_Blue);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Blue"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -752,7 +715,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_GREEN_BUTTON;
-	p->set_string(iSTR_Green);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Green"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -774,7 +737,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_RED_BUTTON;
-	p->set_string(iSTR_Red);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Red"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -796,7 +759,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_WHITE_BUTTON;
-	p->set_string(iSTR_White);
+	p->set_string(vangers::localization::text("iscreen.iSTR_White"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -818,7 +781,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_GRAY_BUTTON;
-	p->set_string(iSTR_Gray);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Gray"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -840,7 +803,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_BLACK_BUTTON;
-	p->set_string(iSTR_Black);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Black"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -862,7 +825,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_CAMOUFLAGE_BUTTON;
-	p->set_string(iSTR_Camouflage);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Camouflage"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -884,7 +847,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_PATROL_BUTTON;
-	p->set_string(iSTR_Patrol);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Patrol"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -1756,7 +1719,10 @@ void iInitChatButtons(void) {
 		const auto color = std::clamp(
 			static_cast<int>(p->body.color), 0, static_cast<int>(std::size(iChatColors)) - 1
 		);
-		bt->set_player_label(p->name, std::string(*iChatWorlds[world]) + "/" + *iChatColors[color]);
+		const auto &locale = vangers::localization::catalog();
+		bt->set_player_label(
+			p->name, locale.text(iChatWorlds[world]) + "/" + locale.text(iChatColors[color])
+		);
 		bt->flags &= ~ICS_HIDDEN_OBJECT;
 		bt->player_slot = p->client_ID;
 		bt->player_identity = p->chat_identity;

@@ -140,28 +140,6 @@ extern int EffectInUsePriory, EffectInUse;
 
 extern XBuffer *iResBuf;
 
-extern const char *iSTR_MP_Kills;
-extern const char *iSTR_MP_Deaths;
-extern const char *iSTR_MP_DeathTimeMin;
-extern const char *iSTR_MP_DeathTimeMax;
-extern const char *iSTR_MP_Kills_rate;
-extern const char *iSTR_MP_Deaths_rate;
-extern const char *iSTR_MP_Ware01_Delivery;
-extern const char *iSTR_MP_Ware02_Delivery;
-extern const char *iSTR_MP_Min_delivery_time;
-extern const char *iSTR_MP_Max_delivery_time;
-extern const char *iSTR_MP_StolenWares;
-extern const char *iSTR_MP_Wares_lost;
-extern const char *iSTR_MP_Total_time;
-extern const char *iSTR_MP_Min_checkpoint_time;
-extern const char *iSTR_MP_Max_checkpoint_time;
-extern const char *iSTR_MP_1st_part_delivery;
-extern const char *iSTR_MP_2nd_part_delivery;
-extern const char *iSTR_MP_Mechos_frame;
-extern const char *iSTR_MP_Mechos_assembled_in;
-extern const char *iSTR_NONE;
-extern const char *iSTR_Checkpoints_Number;
-
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
 iScreen *create_screen(void); // Test function...
@@ -989,8 +967,13 @@ void iInitControlObjects(void) {
 						obj->flags |= OBJ_MUST_REDRAW;
 					}
 				} else {
-					if (strcasecmp(iControlsStr[index]->string, iSTR_NONE)) {
-						iControlsStr[index]->init_string(iSTR_NONE);
+					if (strcasecmp(
+							iControlsStr[index]->string,
+							vangers::localization::text("iscreen.iSTR_NONE")
+						)) {
+						iControlsStr[index]->init_string(
+							vangers::localization::text("iscreen.iSTR_NONE")
+						);
 						obj = (iScreenObject *)iControlsStr[index]->owner;
 						obj->flags |= OBJ_REINIT;
 						obj->flags |= OBJ_MUST_REDRAW;
@@ -1012,7 +995,9 @@ void iDeleteControl(int vkey, int id) {
 				key = iGetControlCode(i, j);
 				if (key == vkey) {
 					iSetControlCode(i, 0, j);
-					iControlsStr[index]->init_string(iSTR_NONE);
+					iControlsStr[index]->init_string(
+						vangers::localization::text("iscreen.iSTR_NONE")
+					);
 					obj = (iScreenObject *)iControlsStr[index]->owner;
 					obj->flags |= OBJ_REINIT;
 					obj->flags |= OBJ_MUST_REDRAW;
@@ -1964,29 +1949,32 @@ void iPreparePlayerResults(int id) {
 	int i, num, num0, num1, num2;
 	XBuffer XBuf;
 	PlayerData *p = iPlayers[id];
+	const auto result = [&](int row, const char *key) {
+		iResults[row]->set_data("", vangers::localization::text(key), XBuf.address(), true);
+	};
 
 	if (iCurMultiGame == iMP_VAN_WAR) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
+		result(1, "iscreen.iSTR_MP_Deaths");
 		/*
 				XBuf.init();
 				if(p -> body.VanVarStat.MinLiveTime)
 					XBuf <= p -> body.VanVarStat.MinLiveTime;
 				else
 					XBuf < "-";
-				iResults[2] -> set_data("",iSTR_MP_DeathTimeMin,XBuf.address(), true);
+				result(2, "iscreen.iSTR_MP_DeathTimeMin");
 
 				XBuf.init();
 				if(p -> body.VanVarStat.MaxLiveTime)
 					XBuf <= p -> body.VanVarStat.MaxLiveTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_DeathTimeMax,XBuf.address(), true);
+				result(3, "iscreen.iSTR_MP_DeathTimeMax");
 		*/
 		num = p->body.VanVarStat.KillFreq;
 		num0 = num / 3600;
@@ -1998,7 +1986,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_Kills_rate, XBuf.address(), true);
+		result(2, "iscreen.iSTR_MP_Kills_rate");
 
 		num = p->body.VanVarStat.DeathFreq;
 		num0 = num / 3600;
@@ -2010,7 +1998,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Deaths_rate, XBuf.address(), true);
+		result(3, "iscreen.iSTR_MP_Deaths_rate");
 
 		for (i = 0; i < 4; i++)
 			iResults[i]->redraw();
@@ -2023,19 +2011,19 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MECHOSOMA) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount1;
-		iResults[2]->set_data("", iSTR_MP_Ware01_Delivery, XBuf.address(), true);
+		result(2, "iscreen.iSTR_MP_Ware01_Delivery");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount2;
-		iResults[3]->set_data("", iSTR_MP_Ware02_Delivery, XBuf.address(), true);
+		result(3, "iscreen.iSTR_MP_Ware02_Delivery");
 
 		/*
 				XBuf.init();
@@ -2043,7 +2031,7 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.MechosomaStat.MinTransitTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Min_delivery_time,XBuf.address(), true);
+				result(4, "iscreen.iSTR_MP_Min_delivery_time");
 		*/
 
 		num = p->body.MechosomaStat.MaxTransitTime;
@@ -2056,15 +2044,15 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Max_delivery_time, XBuf.address(), true);
+		result(4, "iscreen.iSTR_MP_Max_delivery_time");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.SneakCount;
-		iResults[5]->set_data("", iSTR_MP_StolenWares, XBuf.address(), true);
+		result(5, "iscreen.iSTR_MP_StolenWares");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.LostCount;
-		iResults[6]->set_data("", iSTR_MP_Wares_lost, XBuf.address(), true);
+		result(6, "iscreen.iSTR_MP_Wares_lost");
 
 		for (i = 0; i < 7; i++)
 			iResults[i]->redraw();
@@ -2077,15 +2065,15 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_PASSEMBLOSS) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		XBuf <= p->body.PassemblossStat.CheckpointLighting;
-		iResults[2]->set_data("", iSTR_Checkpoints_Number, XBuf.address(), true);
+		result(2, "iscreen.iSTR_Checkpoints_Number");
 
 		num = p->body.PassemblossStat.TotalTime;
 		num0 = num / 3600;
@@ -2097,7 +2085,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Total_time, XBuf.address(), true);
+		result(3, "iscreen.iSTR_MP_Total_time");
 
 		/*
 				XBuf.init();
@@ -2105,14 +2093,14 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.PassemblossStat.MinTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_Min_checkpoint_time,XBuf.address(), true);
+				result(3, "iscreen.iSTR_MP_Min_checkpoint_time");
 
 				XBuf.init();
 				if(p -> body.PassemblossStat.MaxTime)
 					XBuf <= p -> body.PassemblossStat.MaxTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Max_checkpoint_time,XBuf.address(), true);
+				result(4, "iscreen.iSTR_MP_Max_checkpoint_time");
 		*/
 
 		for (i = 0; i < 4; i++)
@@ -2126,11 +2114,11 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_HUNTAGE) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		for (i = 0; i < 2; i++)
 			iResults[i]->redraw();
@@ -2143,39 +2131,39 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MUSTODONT) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address(), true);
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address(), true);
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime1)
 			XBuf <= p->body.MustodontStat.PartTime1;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_1st_part_delivery, XBuf.address(), true);
+		result(2, "iscreen.iSTR_MP_1st_part_delivery");
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime2)
 			XBuf <= p->body.MustodontStat.PartTime2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_2nd_part_delivery, XBuf.address(), true);
+		result(3, "iscreen.iSTR_MP_2nd_part_delivery");
 
 		XBuf.init();
 		if (p->body.MustodontStat.BodyTime)
 			XBuf <= p->body.MustodontStat.BodyTime;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Mechos_frame, XBuf.address(), true);
+		result(4, "iscreen.iSTR_MP_Mechos_frame");
 
 		XBuf.init();
 		if (p->body.MustodontStat.MakeTime)
 			XBuf <= p->body.MustodontStat.MakeTime;
 		else
 			XBuf < "-";
-		iResults[5]->set_data("", iSTR_MP_Mechos_assembled_in, XBuf.address(), true);
+		result(5, "iscreen.iSTR_MP_Mechos_assembled_in");
 
 		for (i = 0; i < 6; i++)
 			iResults[i]->redraw();

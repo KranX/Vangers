@@ -9,7 +9,7 @@
 
 #include "aci_evnt.h"
 #include "aci_scr.h"
-#include "text.h"
+#include "settings/text_encoding.h"
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
@@ -173,7 +173,7 @@ aciScreen *acsScr;
 
 void acsParseScript(const char *fname, const char *bname) {
 	int id, num = 0;
-	bool utf8 = false;
+	auto encoding = vangers::settings::TextEncoding::Cp866;
 	acsScriptMode = acsEndBlockMode = ACS_NONE;
 
 	acsScrD = new aciScreenDispatcher;
@@ -210,7 +210,7 @@ void acsParseScript(const char *fname, const char *bname) {
 			case ACS_END_STRING:
 				break;
 			case ACS_UTF8_TEXT:
-				utf8 = true;
+				encoding = vangers::settings::TextEncoding::Utf8;
 				break;
 			case ACS_NEW_RESOURCE:
 				if (acsScriptMode != ACS_NONE && acsScriptMode != ACS_INIT_SCREEN)
@@ -466,11 +466,8 @@ void acsParseScript(const char *fname, const char *bname) {
 				if (acsScriptMode == ACS_INIT_OBJECT && acsObj->type == ACS_INPUT_FIELD_OBJ) {
 					script->prepare_pdata();
 					try {
-						const auto text = vangers::actint::decode_text(
-							script->get_conv_ptr(),
-							utf8 ? vangers::actint::TextEncoding::Utf8
-								 : vangers::actint::TextEncoding::Cp866
-						);
+						const auto text =
+							vangers::settings::decode_text(script->get_conv_ptr(), encoding);
 						((aciScreenInputField *)acsObj)
 							->set_string(vangers::localization::resolve(text).c_str());
 					} catch (const std::exception &error) {
