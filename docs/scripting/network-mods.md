@@ -1,7 +1,7 @@
 # Multiplayer mods: replicated entities and the relay
 
-Status: current implementation reference for the `VANGERS-ENTITIES/3`,
-`VANGERS-MODS/1` and `VANGERS-GAMECONFIG/3` extensions. This document describes
+Status: current implementation reference for the `VANGERS-OBJECTS/4`,
+`VANGERS-MODS/2` and `VANGERS-GAMECONFIG/4` extensions. This document describes
 how a Lua mod runs a multiplayer mode or a side mod without adding a new C++
 game-mode driver.
 
@@ -79,7 +79,7 @@ Important properties:
 The client capability string is:
 
 ```text
-VANGERS-MODS/1,VANGERS-GAMECONFIG/3,VANGERS-ENTITIES/3
+VANGERS-MODS/2,VANGERS-GAMECONFIG/4,VANGERS-OBJECTS/4
 ```
 
 The server echoes only the tokens it understands. If a mod is loaded and the
@@ -753,7 +753,7 @@ migration, cleanup, event-log replay and a two-client snake acceptance test.
 
 | Symptom | Likely cause |
 | --- | --- |
-| `server does not support mod entities` | server lacks `VANGERS-ENTITIES/3` |
+| `server does not support mod entities` | server lacks `VANGERS-OBJECTS/4` |
 | `different mod manifest` | mod files differ, not just names/versions |
 | `different entity type registry` | type schema, model, behavior or content hash differs |
 | `game mode is not installed` | client lacks the mode content pack |

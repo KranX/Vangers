@@ -367,5 +367,51 @@ int main() {
 		mod_config.rules_hash == 7551871703231486499ull,
 		"mod golden config hash"
 	);
+
+	// Diagnostic mismatch text names the slot, object, setting or hash.
+	{
+		NetworkGameConfig changed_slot = mod_config;
+		changed_slot.slots[0].object_name = "example:other_marker";
+		const std::string detail =
+			DescribeNetworkGameConfigDifference(mod_config, changed_slot);
+		Check(
+			detail.find("slot `control_point`") != std::string::npos &&
+				detail.find("example:control_point_marker") != std::string::npos,
+			"config diff names slot and object",
+			detail
+		);
+	}
+	{
+		NetworkGameConfig changed_setting = mod_config;
+		for (NetworkGameConfigSettingValue &value : changed_setting.settings_values) {
+			if (value.name == "hold_ms") {
+				value.int_value = 5000;
+			}
+		}
+		FinalizeNetworkGameConfig(&changed_setting);
+		const std::string detail =
+			DescribeNetworkGameConfigDifference(mod_config, changed_setting);
+		Check(
+			detail.find("setting `hold_ms`") != std::string::npos,
+			"config diff names setting",
+			detail
+		);
+	}
+	{
+		NetworkGameConfig changed_hash = mod_config;
+		changed_hash.behavior_hash ^= 1;
+		FinalizeNetworkGameConfig(&changed_hash);
+		const std::string detail =
+			DescribeNetworkGameConfigDifference(mod_config, changed_hash);
+		Check(
+			detail.find("behavior_hash") != std::string::npos,
+			"config diff names behavior hash",
+			detail
+		);
+		Check(
+			DescribeNetworkGameConfigDifference(mod_config, mod_config).empty(),
+			"equal configs have no diff"
+		);
+	}
 	return failures == 0 ? 0 : 1;
 }

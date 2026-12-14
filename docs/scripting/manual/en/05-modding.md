@@ -149,7 +149,7 @@ store entry. A behavior module is required to spawn either kind.
 #### Network state schema
 
 An object type may declare the state schema replicated through
-`VANGERS-ENTITIES/3`:
+`VANGERS-OBJECTS/4`:
 
 ```toml
 [[objects.state]]

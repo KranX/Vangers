@@ -4,7 +4,9 @@
 #include "script/game_mode.h"
 
 #include <algorithm>
+#include <iomanip>
 #include <set>
+#include <sstream>
 #include <unordered_map>
 
 namespace vangers::network {
@@ -13,6 +15,12 @@ namespace {
 
 constexpr std::uint64_t kFnvOffset = 0xcbf29ce484222325ull;
 constexpr std::uint64_t kFnvPrime = 0x100000001b3ull;
+
+std::string FormatHashForDiagnostic(std::uint64_t hash) {
+	std::ostringstream output;
+	output << std::hex << std::setw(16) << std::setfill('0') << hash;
+	return output.str();
+}
 
 void HashBytes(std::uint64_t *hash, const std::uint8_t *data, std::size_t size) {
 	for (std::size_t i = 0; i < size; ++i) {
@@ -500,6 +508,104 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 						  left.text_value == right.text_value;
 			   }
 		   );
+}
+
+std::string DescribeNetworkGameConfigDifference(
+	const NetworkGameConfig &expected,
+	const NetworkGameConfig &actual
+) {
+	if (expected.mode_name != actual.mode_name) {
+		return "mode expected `" + expected.mode_name + "`, got `" + actual.mode_name + "`";
+	}
+	if (expected.mode_version != actual.mode_version) {
+		return "mode `" + expected.mode_name + "` version expected " +
+			   std::to_string(expected.mode_version) + ", got " +
+			   std::to_string(actual.mode_version);
+	}
+	for (const NetworkGameConfigSlot &left : expected.slots) {
+		const auto found = std::find_if(
+			actual.slots.begin(),
+			actual.slots.end(),
+			[&](const NetworkGameConfigSlot &right) { return right.slot == left.slot; }
+		);
+		if (found == actual.slots.end()) {
+			return "slot `" + left.slot + "` (`" + left.object_name + "`) is missing";
+		}
+		if (found->object_name != left.object_name) {
+			return "slot `" + left.slot + "` expected object `" + left.object_name +
+				   "`, got `" + found->object_name + "`";
+		}
+	}
+	for (const NetworkGameConfigSlot &right : actual.slots) {
+		const auto found = std::find_if(
+			expected.slots.begin(),
+			expected.slots.end(),
+			[&](const NetworkGameConfigSlot &left) { return left.slot == right.slot; }
+		);
+		if (found == expected.slots.end()) {
+			return "unexpected slot `" + right.slot + "` (`" + right.object_name + "`)";
+		}
+	}
+	for (const NetworkGameConfigAccess &left : expected.access) {
+		const auto found = std::find_if(
+			actual.access.begin(),
+			actual.access.end(),
+			[&](const NetworkGameConfigAccess &right) { return right.slot == left.slot; }
+		);
+		if (found == actual.access.end()) {
+			return "access rule for slot `" + left.slot + "` is missing";
+		}
+		if (found->create != left.create || found->update != left.update ||
+			found->remove != left.remove) {
+			return "access rule for slot `" + left.slot + "` differs";
+		}
+	}
+	if (expected.default_access != actual.default_access) {
+		return std::string("default_access expected ") +
+			   NetworkGameAccessName(expected.default_access) + ", got " +
+			   NetworkGameAccessName(actual.default_access);
+	}
+	for (const NetworkGameConfigSettingSchema &left : expected.settings_schema) {
+		const auto found = std::find_if(
+			actual.settings_schema.begin(),
+			actual.settings_schema.end(),
+			[&](const NetworkGameConfigSettingSchema &right) { return right.name == left.name; }
+		);
+		if (found == actual.settings_schema.end()) {
+			return "setting `" + left.name + "` schema is missing";
+		}
+		if (found->type != left.type || found->min_value != left.min_value ||
+			found->max_value != left.max_value || found->max_text_bytes != left.max_text_bytes) {
+			return "setting `" + left.name + "` schema differs";
+		}
+	}
+	for (const NetworkGameConfigSettingValue &left : expected.settings_values) {
+		const auto found = std::find_if(
+			actual.settings_values.begin(),
+			actual.settings_values.end(),
+			[&](const NetworkGameConfigSettingValue &right) { return right.name == left.name; }
+		);
+		if (found == actual.settings_values.end()) {
+			return "setting `" + left.name + "` value is missing";
+		}
+		if (found->type != left.type || found->int_value != left.int_value ||
+			found->text_value != left.text_value) {
+			return "setting `" + left.name + "` value differs";
+		}
+	}
+	if (expected.mod_schema_hash != actual.mod_schema_hash) {
+		return "mod_schema_hash expected " + FormatHashForDiagnostic(expected.mod_schema_hash) +
+			   ", got " + FormatHashForDiagnostic(actual.mod_schema_hash);
+	}
+	if (expected.behavior_hash != actual.behavior_hash) {
+		return "behavior_hash expected " + FormatHashForDiagnostic(expected.behavior_hash) +
+			   ", got " + FormatHashForDiagnostic(actual.behavior_hash);
+	}
+	if (expected.rules_hash != actual.rules_hash) {
+		return "rules_hash expected " + FormatHashForDiagnostic(expected.rules_hash) +
+			   ", got " + FormatHashForDiagnostic(actual.rules_hash);
+	}
+	return {};
 }
 
 bool NetworkGameConfigAllows(

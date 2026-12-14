@@ -146,7 +146,7 @@ opaque = true
 # `opaque` field keeps its declared wire type but its value is not range or
 # length checked by the relay. A non-empty schema rejects undeclared state
 # fields; types without a schema keep the legacy generic field limits. The
-# schema is part of the type content hash and the `VANGERS-ENTITIES/3`
+# schema is part of the type content hash and the `VANGERS-OBJECTS/4`
 # handshake, so clients must load identical content.
 
 # An object with `model` is rendered through the legacy game.lst object path.

@@ -109,6 +109,13 @@ bool ParseNetworkGameConfig(
 
 bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &b);
 
+// Human-readable first difference between two normalized configs, naming the
+// mode, slot, object type or setting that differs. Empty when both are equal.
+std::string DescribeNetworkGameConfigDifference(
+	const NetworkGameConfig &expected,
+	const NetworkGameConfig &actual
+);
+
 enum class NetworkGameOperation : std::uint8_t {
 	Create = 1,
 	Update = 2,

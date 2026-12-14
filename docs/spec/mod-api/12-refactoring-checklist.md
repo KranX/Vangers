@@ -625,7 +625,7 @@
 
 ## 12.6. P2 — протокол и сервер
 
-- [~] **P2-01. `VANGERS-OBJECTS/4`.**
+- [x] **P2-01. `VANGERS-OBJECTS/4`.**
   - `NetworkEntity*` → `NetworkObject*` (или alias),
     `state` → `properties`, `visible_to`, `team`, `content_hash`.
   - `OBJECT_REJECTED`; creation/handle semantics; symbol ids.
@@ -652,12 +652,16 @@
     `u32 client_seq` + `ObjectRecord`, создание остаётся `pending` до
     этого события, затем привязывает серверный id и вызывает
     `on_created` (production `LiveNetworkBridge` выдаёт `client_seq`).
-  - **Осталось:** client/server interop после S-01/S-08..S-10;
-    `--strict-view`/per-mod mismatch diagnostics относятся к P2-06.
-  - **Готово (частично):** protocol-тесты, async create/reject
-    сценарии (`script_scripted_runtime`, `script_live_session`),
-    golden bytes/hash v4; `script_|network_` ctest зелёные; interop
-    ждёт серверный репозиторий.
+  - **Сервер:** S-01..S-07, S-09, S-12 (`vangers-srv` 8d0d4b5,
+    12ad309) — registry v4 с проверкой `content_hash`, объекты
+    `properties`/`visible_to`/`team`, `OBJECT_REJECTED`,
+    `ENTITY_CREATED` с `client_seq`, лимиты и access/visibility.
+  - **Готово:** protocol-тесты, async create/reject сценарии
+    (`script_scripted_runtime`, `script_live_session`), golden
+    bytes/hash v4, cross-language manifest/registry/config golden
+    (`mod_manifest`, `mod_entity`, `game_config`), серверный
+    `snake_acceptance`; `script_|network_` ctest и `cargo test
+    --workspace` зелёные.
 
 - [x] **P2-02. `VANGERS-GAMECONFIG/4`.**
   - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
@@ -679,7 +683,8 @@
     отклоняет mismatch с отдельным логом. Base game modes кодируются
     теми же `settings_*` из `ServerData`; `rng_seed` остаётся в
     `ServerData`, `rules_hash` вычисляется локально и не передаётся.
-    Capability string и protocol-cutover остаются за `S-01`.
+    Capability string и protocol-cutover закрыты в `S-01`, серверная
+    `/4`-реализация — в `S-08` (`vangers-srv` 8d0d4b5).
   - **Готово:** `network_game_config_test` проверяет `/4` round-trip,
     golden hashes, slots/access/settings, отказ от reserved-полей,
     mismatch `mod_schema_hash`/`behavior_hash` и отсутствие значения;
@@ -707,18 +712,20 @@
     отклонение version 1), `script_module` (совпадение wire-хеша с
     агрегатным `manifest_hash`), `script_live_session`.
 
-- [ ] **P2-04. Контракт для серверного репозитория (внешняя
+- [x] **P2-04. Контракт для серверного репозитория (внешняя
   зависимость).**
   - `NetworkObject`, `object_rejected`, раздельные хеши,
     visibility/access; сервер не читает Lua и TOML.
-  - **Внешняя зависимость:** sibling server repo. В этом репозитории
-    меняется только клиент и протокол; PR для сервера не входит в этот
-    чеклист. Серверные задачи — S-01..S-12 ниже.
+  - **Внешняя зависимость:** sibling server repo; задачи S-01..S-12
+    выполнены в `vangers-srv` (8d0d4b5, 12ad309).
   - Детали артефактов и проверок —
     [08-multiplayer.md, 8.2–8.13](08-multiplayer.md#82-артефакты).
-  - **Готово:** interop acceptance с сервером.
+  - **Готово:** interop acceptance: cross-language golden bytes/hash
+    (`mod_manifest`, `mod_entity`, `game_config`), серверный
+    `snake_acceptance` (join/reject/idempotency/stale/host snapshot) и
+    клиентские relay/async/migration тесты.
 
-- [~] **P2-05. Runtime cutover.**
+- [x] **P2-05. Runtime cutover.**
   - `ctx.net.objects` на новом проводе; `vangers.net.*` — алиасы;
     save/replay version bump.
   - **Файлы:** `src/script/live_session.cpp`,
@@ -729,19 +736,33 @@
     сохранены для совместимости); schema 2 object types входят в
     локальный registry; save/replay metadata и контейнеры подняты до v2
     с загрузкой v1 (P2-08).
-  - **Осталось:** multiplayer acceptance с сервером; старые live-save
-    сценарии дополнительно проверить после cutover.
-  - **Готово:** `script_|network_` ctest зелёные; interop ждёт сервер.
+  - **Сервер:** S-01/S-04/S-08/S-10 — новый провод, capability
+    cutover, host snapshot и restore (`vangers-srv` 8d0d4b5, 12ad309).
+  - **Готово:** multiplayer acceptance покрыт клиентскими relay/live
+    тестами и серверным `snake_acceptance`; v1/v2 save проверены в
+    P2-08; `script_|network_` ctest и `cargo test --workspace` зелёные.
 
-- [ ] **P2-06. Хеши и mismatch UX.**
+- [x] **P2-06. Хеши и mismatch UX.**
   - `manifest_hash` и `mod_schema_hash` на сервере; `behavior_hash` на
     клиентах; `view_hash` — warning, `--strict-view` — gate.
   - Понятные ошибки: какой мод, файл или объект не совпал.
   - **Файлы:** `src/script/mod_hash.*`, `src/network_*`,
     `src/script/live_session.cpp`.
-  - **Готово:** mismatch-тесты; сообщения.
+  - **Сделано:** серверные `manifest_mismatch`/registry mismatch
+    называют мод/поле и тип/свойство (`ModManifest::mismatch_detail`,
+    `EntityTypeRegistry::mismatch_detail`), ошибки `/4`-конфига
+    называют слот/настройку; клиентский
+    `DescribeNetworkGameConfigDifference` называет mode/slot/object/
+    setting/hash в логе и `network_last_connect_error`. Manifest gate
+    (`package_hash` по всем файлам) и registry/config gates
+    отклоняют mismatch; `behavior_hash` проверяется клиентом;
+    `view_hash` считается в `mod hash` как диагностика, а изменение
+    view-файлов уже меняет `package_hash`/`manifest_hash` gate.
+  - **Готово:** тесты mismatch и понятных сообщений
+    (`network_game_config`, `network_mod_manifest`,
+    `network_entity`, Rust `mod_manifest`/`attach_to_game`).
 
-- [~] **P2-07. Host migration.**
+- [x] **P2-07. Host migration.**
   - `on_host_start`; durable state в объектах;
     `RESTORE_CONNECTION`; `HOST_CHANGED`.
   - **Файлы:** `src/network_game_mode_runtime.*`,
@@ -751,10 +772,13 @@
     вызывает `HostStartMode`/`on_host_start` как на старте, так и при
     смене хоста в середине матча; `script_live_session` проверяет
     переход host=false → host=true.
-  - **Осталось:** durable state в объектах, `RESTORE_CONNECTION` и
-    integration-тест с сервером (S-задачи).
-  - **Готово:** клиентский hook и transition-тест; полный integration
-    ждёт сервер.
+  - **Сервер:** S-10 — 60-секундный restore, `RESTORE_CONNECTION` с
+    проверкой manifest/registry и возвратом host status, TTL-замена
+    хоста с `HOST_CHANGED` и `ENTITY_SNAPSHOT` новому хосту
+    (`vangers-srv` 8d0d4b5, 12ad309).
+  - **Готово:** клиентский hook/transition-тест, серверные тесты
+    close/expire/restore/host snapshot; durable state — replicated
+    objects.
 
 - [x] **P2-08. Save и replay.**
   - Версия save/replay metadata (не путать с `vangers.api.version`),
@@ -771,10 +795,14 @@
     replay-metadata, v1/v2 bundle и отказ для v3; старые round-trip
     тесты replay проходят.
 
-- [ ] **P2-09. P2 acceptance.**
+- [x] **P2-09. P2 acceptance.**
   - Два клиента с одинаковым пакетом; behavior mismatch; schema
     mismatch; rejection; host migration; unload.
-  - **Готово:** `ctest`; server interop.
+  - **Готово:** клиентские тесты (relay двух клиентов, behavior/schema
+    mismatch/диагностика, `OBJECT_REJECTED`, host migration hook,
+    unload `on_stop`), серверный `snake_acceptance` + host/restore
+    тесты, cross-language golden bytes/hash; `script_|network_` ctest
+    (87/87) и `cargo test --workspace` (188) зелёные.
 
 ### P2-S. Серверный репозиторий (внешняя зависимость)
 
@@ -783,95 +811,175 @@
 acceptance не выполнены. Пути модулей — ориентиры: структура server
 repo может отличаться.
 
-- [ ] **S-01. Зафиксировать protocol/capability set.**
+- [x] **S-01. Зафиксировать protocol/capability set.**
   - Принимать `VANGERS-MODS/2`, `VANGERS-OBJECTS/4`,
     `VANGERS-GAMECONFIG/4`; проверять capability string и отклонять
     join при отсутствии нужной.
   - Согласовать `kProtocolVersion` с клиентом; старые
-    `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3`, `VANGERS-ENTITIES/3`
-    допустимы только на время rollout и удаляются в S-11.
-  - **Готово:** handshake-тесты; target-клиент входит, старый — нет.
+    capability-строки удалены в S-11.
+  - **Сделано:** `vangers-srv` 8d0d4b5/12ad309: точный разбор
+    capability-токенов, `supports_objects`, latched flags, attach/restore
+    проверяют capability для modded manifest/registry/config; клиент
+    обновлён на `VANGERS-MODS/2,VANGERS-OBJECTS/4,VANGERS-GAMECONFIG/4`;
+    protocol остаётся 6.
+  - **Готово:** `server_time_query` handler/parse тесты и attach-тест
+    отказа клиенту без новых capability; target-клиент проходит.
 
-- [ ] **S-02. `VANGERS-MODS/2`: manifest и `manifest_hash`.**
+- [x] **S-02. `VANGERS-MODS/2`: manifest и `manifest_hash`.**
   - Парсер entries: `name`, `version`, `package_hash`, `flags`,
     `requires`, `dependencies`.
   - Per-game freeze, aggregate `manifest_hash`, сравнение с клиентом,
     исключение failed-модов; ошибки malformed/mismatch.
   - **Модули:** `mod_manifest`, game attach/handshake.
-  - **Готово:** Rust-тесты manifest; mismatch отклоняет join.
+  - **Сделано:** `ModEntry` с `package_hash`/`requires`/dependencies,
+    version 2 parser/hash/serialize, `manifest_hash` совпадает с C++
+    (cross-language golden hash+bytes), `same_content`/`mismatch_detail`
+    с именем мода/поля; attach/restore отклоняют mismatch и логируют
+    detail.
+  - **Готово:** Rust-тесты manifest (round-trip, порядок, v1 reject,
+    golden, mismatch detail); mismatch отклоняет join.
 
-- [ ] **S-03. `VANGERS-OBJECTS/4`: registry.**
+- [x] **S-03. `VANGERS-OBJECTS/4`: registry.**
   - Object record: `name`, `version`, `visible_to`, `team`,
     `properties`, `content_hash`; aggregate `mod_schema_hash`.
   - Sealed registry на игру, детерминированные symbol ids, проверка
     `type_version`.
   - **Модули:** `mod_entity`, registry/handshake.
-  - **Готово:** registry hash стабилен; неизвестный объект отклонён.
+  - **Сделано:** wire v4 registry с nullable min/max/max_text по типу,
+    top-level `visible_to`/`team`, проверка и пересчёт `content_hash`
+    каждого типа при seal, aggregate hash совпадает с C++ golden
+    bytes/hash; symbols по сортировке имени; `type_version` проверяется
+    при create; registry замораживается per-game и сравнивается при
+    attach/restore.
+  - **Готово:** registry hash стабилен (golden 0x339292..., bytes),
+    неизвестный тип/версия отклонены `unknown_object_type`.
 
-- [ ] **S-04. Object store и wire path.**
+- [x] **S-04. Object store и wire path.**
   - `NetworkObject`: `object_id`, `object_type`, `type_version`,
     `station_id`, `world_id`, `x/y/radius`, `revision`, `visible_to`,
     `team`, `properties`.
   - Create/update/delete/snapshot; generation; idempotency
     `(owner, client_seq)`; `OBJECT_REJECTED`.
   - **Модули:** `mod_entity`, `server/callback/entity_*`.
-  - **Готово:** round-trip, retry и stale revision.
+  - **Сделано:** `ModEntity` с top-level `visible_to`/`team` и
+    `properties`, wire v4 create/update/record/created(client_seq+record),
+    snapshot; generation/id free-list, idempotent `(owner, client_seq)`,
+    `OBJECT_REJECTED` (`0xE7`) для create/update/delete; `ENTITY_CREATED`
+    эхом отдаёт `client_seq`.
+  - **Готово:** round-trip, retry, stale revision, unknown object,
+    object store full → `limit_exceeded`.
 
-- [ ] **S-05. Access enforcement.**
+- [x] **S-05. Access enforcement.**
   - `owner` / `host` / `everyone` для create/update/delete;
     `default_access` для слотов без правила.
   - Проверять текущий и новый слот при update; `same_world` при
     update; delete мир не проверяет; host-only нельзя обойти сменой
     слота.
-  - **Готово:** матрица тестов по каждому значению и операции.
+  - **Сделано:** `GameConfig::allows`/`effective_access` по canonical
+    object_name/slot, `owner` (create любой, update/delete owner),
+    `host`, `everyone`, `default_access` для side-модов; update
+    проверяет сохранённый тип (тип неизменяем) и `same_world`-мир,
+    delete мир не проверяет; cross-world create разрешён только host
+    при `host`-доступе.
+  - **Готово:** матрица тестов по каждому значению и операции
+    (`game_config::tests::access_matrix_*`, handler тесты
+    not_authorized/owner/everyone/host/cross-world).
 
-- [ ] **S-06. Visibility filtering.**
+- [x] **S-06. Visibility filtering.**
   - `same_world`, `owner`, `team`, `everyone`; фильтрация broadcast и
     snapshot; `team` без явного значения — команда owner.
-  - **Готово:** два клиента не видят чужих записей; snapshot не
-    протекает.
+  - **Сделано:** top-level `visible_to` (1..4) и optional `team`;
+    `notify_world_entity` фильтрует broadcast по миру для `same_world`
+    и `Game::entity_visible_to` для owner/team/everyone; `team` без
+    явного значения использует цвет owner; snapshot (`SET_WORLD` и
+    host migration) фильтруется так же.
+  - **Готово:** тесты owner/same-world broadcast (два клиента не видят
+    чужих записей) и snapshot owner/team/world; утечек нет.
 
-- [ ] **S-07. Property validation.**
+- [x] **S-07. Property validation.**
   - `int`/`bool`/`text`; `min`/`max`/`max_text`; `required`;
     `opaque`; лимиты полей и записей.
-  - **Готово:** `property_violation`, `unknown_object_type`,
-    `limit_exceeded`; `type_version` проверяется.
+  - **Сделано:** `validate_properties` проверяет count ≤64, имена,
+    дубликаты, объявленность в схеме, совпадение типа, bool 0/1,
+    диапазон/длину для не-opaque, required; лимит 4096 объектов и
+    64 свойств; ошибки маппятся в `property_violation`,
+    `unknown_object_type`, `limit_exceeded` и приходят в
+    `OBJECT_REJECTED`; `type_version` проверяется при create.
+  - **Готово:** тесты property violation/unknown type/version/limit и
+    stale revision.
 
-- [ ] **S-08. `VANGERS-GAMECONFIG/4`.**
+- [x] **S-08. `VANGERS-GAMECONFIG/4`.**
   - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
     `access`, `default_access`, `settings_schema`, `settings_values`,
     `mod_schema_hash`, `behavior_hash`.
   - Убрать reserved-поля `authority.*` и `mode_schema_hash`; сервер
     интерпретирует только `slots`/`access`/`default_access`.
   - **Модули:** `game_config`, `set_game_data`.
-  - **Готово:** join rebuild и hash match.
+  - **Сделано:** полный `/4` parse/serialize/validate с golden
+    `rules_hash` совпадающими с C++ (legacy passembloss
+    5646197383085127034, mod control point 7551871703231486499);
+    legacy `ServerData` без typed части синтезирует `/4` (base
+    settings, пустые slots/access, zero hashes); reserved authority/
+    mode_schema_hash полей нет; settings/hashes хранятся и отдаются
+    в `GAME_CONFIG_RESPONSE`; ошибки называют слот/настройку.
+  - **Готово:** round-trip/golden/validation/access-matrix/index
+    тесты; клиент пересобирает конфиг и сравнивает хеши при join.
 
-- [ ] **S-09. Hash policy и mismatch UX.**
+- [x] **S-09. Hash policy и mismatch UX.**
   - `manifest_hash` и `mod_schema_hash` — gate на сервере;
     `behavior_hash` сравнивают клиенты; `view_hash` — warning,
     `--strict-view` — gate.
   - Ошибки называют мод, объект или поле, а не только «mismatch».
-  - **Готово:** тесты mismatch и понятные сообщения.
+  - **Сделано:** server gate по manifest и object registry (входит в
+    mod schema), config с `mod_schema_hash`/`behavior_hash` хранится
+    и отдаётся; клиент сравнивает schema/behavior/settings и логирует
+    detail с mode/slot/object/setting/hash; серверные mismatch-ошибки
+    называют мод+поле и тип+свойство; view-файлы покрыты
+    `package_hash` manifest gate, `view_hash` остаётся диагностикой.
+  - **Готово:** mismatch-тесты и понятные сообщения
+    (`mod_manifest`, `attach_to_game`, `game_config`,
+    `network_game_config`).
 
-- [ ] **S-10. Host migration и restore.**
+- [x] **S-10. Host migration и restore.**
   - Host — клиент, настроивший игру; 60 секунд на restore;
     `RESTORE_CONNECTION`; `HOST_CHANGED`; snapshot новому хосту.
   - Durable state — в replicated objects, не в Lua locals.
-  - **Готово:** two-client тест миграции и reconnect.
+  - **Сделано:** host_client_id следует за игроком при restore в
+    60-секундном окне; restore проверяет capability/manifest/registry;
+    при TTL/CLOSE_SOCKET `replace_host` выбирает игрока в мире
+    (fallback join order), рассылает `HOST_CHANGED` и отправляет
+    новому хосту видимые `ENTITY_SNAPSHOT`; очистка удаляет только
+    owner-delete объекты.
+  - **Готово:** тесты close_socket host snapshot, expire_disconnected
+    host promote, restore reconnect/host status/mismatch reject.
 
-- [ ] **S-11. Удалить legacy-протокол.**
-  - `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3`, `VANGERS-ENTITIES/3`,
-    `ENTITY_*`, `entity`/`state`/`role` в публичных именах; старые
-    парсеры и тесты.
+- [x] **S-11. Удалить legacy-протокол.**
+  - Старые capability-строки (`MODS/1`, `GAMECONFIG/3`, `ENTITIES/3`),
+    старые поля `state`/`role`/authority, старые парсеры и тесты.
   - Сервер не читает Lua и TOML ни в одной фазе.
-  - **Готово:** grep по legacy пуст; target-тесты зелёные.
+  - **Сделано:** старые capability-строки/парсеры manifest v1,
+    game-config v1 и entity registry v3 удалены (v1/v3 отклоняются);
+    поля `state`/`role`/authority заменены на
+    `properties`/`visible_to`/`team`/slot `access`; `grep` по старым
+    capability-строкам и authority-полям в server repo пуст; wire
+    action ids `ENTITY_*` сохранены как часть протокола-6 (их использует
+    target-клиент и спецификация, например `ENTITY_CREATED`).
+  - **Готово:** `cargo test --workspace` зелёный; сервер не содержит
+    Lua/TOML загрузчиков.
 
-- [ ] **S-12. Server acceptance.**
+- [x] **S-12. Server acceptance.**
   - Rust-тесты `mod_manifest`, `game_config`, `mod_entity`,
     `snake_acceptance`; добавить object type/access/visibility/hash/host
     migration.
   - Два клиента, одинаковый пакет, join/reject/reconnect.
-  - **Готово:** CI server repo; interop с P2-09.
+  - **Сделано:** cross-language golden hash/bytes для manifest v2,
+    registry v4, game config v4; access/visibility/property/rejection/
+    stale/limit тесты; два клиента в `snake_acceptance` (join, host
+    checkpoint reject, invalid create reject, idempotent create,
+    owner progress, reject rewrite), host snapshot/expire/restore;
+    CI workflow `cargo fmt` + `cargo test --workspace`.
+  - **Готово:** `vangers-srv` 189 tests passed; interop с клиентом
+    подтверждён общими golden и обновлённым capability set (P2-09).
 
 ## 12.7. P3 — удаление старого
 

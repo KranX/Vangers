@@ -1291,19 +1291,26 @@ static bool VerifyNetworkGameConfig() {
 	if (local_config.mode_name.empty() || !vangers::network::SameNetworkGameConfig(
 											server_config, local_config
 										)) {
+		const std::string difference =
+			vangers::network::DescribeNetworkGameConfigDifference(
+				local_config, server_config
+			);
 		if (local_config.mode_name.empty()) {
 			network_log_printf(
 				"GAME_CONFIG",
-				"result=incompatible_config mode=%s",
-				server_config.mode_name.c_str()
+				"result=incompatible_config mode=%s detail=%s",
+				server_config.mode_name.c_str(),
+				difference.c_str()
 			);
 			network_last_connect_error =
 				"The server uses an incompatible game configuration. Check the mod versions.";
 		} else if (local_config.mode_name != server_config.mode_name) {
 			network_log_printf(
 				"GAME_CONFIG",
-				"result=missing_mode mode=%s",
-				server_config.mode_name.c_str()
+				"result=missing_mode mode=%s local_mode=%s detail=%s",
+				server_config.mode_name.c_str(),
+				local_config.mode_name.c_str(),
+				difference.c_str()
 			);
 			network_last_connect_error =
 				"The server uses a game mode that is not installed. Install the same mods.";
@@ -1312,25 +1319,29 @@ static bool VerifyNetworkGameConfig() {
 			network_log_printf(
 				"GAME_CONFIG",
 				"result=mismatch server_schema=%llu local_schema=%llu "
-				"server_behavior=%llu local_behavior=%llu mode=%s",
+				"server_behavior=%llu local_behavior=%llu mode=%s detail=%s",
 				static_cast<unsigned long long>(server_config.mod_schema_hash),
 				static_cast<unsigned long long>(local_config.mod_schema_hash),
 				static_cast<unsigned long long>(server_config.behavior_hash),
 				static_cast<unsigned long long>(local_config.behavior_hash),
-				server_config.mode_name.c_str()
+				server_config.mode_name.c_str(),
+				difference.c_str()
 			);
 			network_last_connect_error =
-				"The server uses different mod versions. Install the same mods.";
+				"The server uses different mod versions: " + difference +
+				". Install the same mods.";
 		} else {
 			network_log_printf(
 				"GAME_CONFIG",
-				"result=mismatch server_hash=%llu local_hash=%llu mode=%s",
+				"result=mismatch server_hash=%llu local_hash=%llu mode=%s detail=%s",
 				static_cast<unsigned long long>(server_config.rules_hash),
 				static_cast<unsigned long long>(local_config.rules_hash),
-				server_config.mode_name.c_str()
+				server_config.mode_name.c_str(),
+				difference.c_str()
 			);
 			network_last_connect_error =
-				"The server uses a different game configuration. Check the mod versions.";
+				"The server uses a different game configuration: " + difference +
+				". Check the mod versions.";
 		}
 		active_game_config_valid = false;
 		return false;

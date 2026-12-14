@@ -36,8 +36,8 @@ content-паками. Меняется только место хранения 
 
 ## 2. Что должно совпадать
 
-- Сервер должен поддерживать `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3` и
-  `VANGERS-ENTITIES/3`.
+- Сервер должен поддерживать `VANGERS-MODS/2`, `VANGERS-GAMECONFIG/4` и
+  `VANGERS-OBJECTS/4`.
 - На каждом клиенте должны стоять **одни и те же файлы модов**. Манифест
   хеширует весь каталог мода, включая Lua-файлы, TOML-паки и README.
 - Типы мода должны быть объявлены в content-паке со схемой состояния.
@@ -392,7 +392,7 @@ ctest --test-dir build -R "script_live_session|script_game_mode|network_" \
 
 | Симптом | Вероятная причина |
 | --- | --- |
-| `server does not support mod entities` | на сервере нет `VANGERS-ENTITIES/3` |
+| `server does not support mod entities` | на сервере нет `VANGERS-OBJECTS/4` |
 | `different mod manifest` | файлы модов отличаются |
 | `different entity type registry` | отличаются схема/модель/behavior/content hash типа |
 | `game mode is not installed` | у клиента нет пака режима |

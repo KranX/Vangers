@@ -35,8 +35,8 @@ Both use the same `vangers.net` entity channel.
 
 ## 2. Prerequisites
 
-- The server must advertise `VANGERS-MODS/1`, `VANGERS-GAMECONFIG/3` and
-  `VANGERS-ENTITIES/3`.
+- The server must advertise `VANGERS-MODS/2`, `VANGERS-GAMECONFIG/4` and
+  `VANGERS-OBJECTS/4`.
 - Every client must install exactly the same mod files. The manifest hashes the
   whole mod directory, including Lua files, TOML packs and README files.
 - The mod types must be declared in a content pack with a state schema.
@@ -387,7 +387,7 @@ Manual two-client checklist:
 
 | Symptom | Likely cause |
 | --- | --- |
-| `server does not support mod entities` | server lacks `VANGERS-ENTITIES/3` |
+| `server does not support mod entities` | server lacks `VANGERS-OBJECTS/4` |
 | `different mod manifest` | mod files differ |
 | `different entity type registry` | type schema/model/behavior/content hash differs |
 | `game mode is not installed` | client lacks the mode pack |
