@@ -5,12 +5,12 @@
 -- pin the static InfoPanel fields; text rows, the BML/IBS objects and the
 -- iScreen owner stay runtime state. Hidden panels keep runtime geometry, so the
 -- parameters panel intentionally has no x/y fields.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/info_panels/" .. name)
+	local source = vangers.api.require("data/actint/info_panels/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.panels, 7, name .. " panel count")
 
 	local by_key = {}

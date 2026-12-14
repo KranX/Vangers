@@ -1,7 +1,7 @@
 -- Server info action validation. The native iScreen keeps the server/game
 -- values and runs the game list, Hall of Fame, chat, start, player setup,
 -- results and disconnect events.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 return screen.new("server_info", {
 	back = function()

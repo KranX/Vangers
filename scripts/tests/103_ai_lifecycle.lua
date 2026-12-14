@@ -1,15 +1,14 @@
 -- AI reactions, guard behavior, item lifecycle and live command builder tests.
 
-vangers.require("ai/reaction")
-vangers.require("ai/guard")
-vangers.require("rules/lifecycle")
-vangers.require("player/commands")
-vangers.require("legacy/actint")
+vangers.api.require("ai/reaction")
+vangers.api.require("ai/guard")
+vangers.api.require("rules/lifecycle")
+local commands = vangers.api.require("player/commands")
+vangers.api.require("legacy/actint")
 
 local reaction = vangers.ai.reaction
 local guard = vangers.ai.guard
 local lifecycle = vangers.rules.lifecycle
-local commands = vangers.player.commands
 local actint = vangers.legacy.actint
 
 test("ai reaction prioritizes flee, attack, pursuit and trade", function()

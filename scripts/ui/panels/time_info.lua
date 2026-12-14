@@ -2,8 +2,8 @@
 -- day label and the fixed-width day/time text.
 vangers.ui = vangers.ui or {}
 
-local catalog = vangers.require("ui/text")
-local text = vangers.text
+local catalog = vangers.api.require("ui/text")
+local text = vangers.content.text
 
 local time_info = {}
 

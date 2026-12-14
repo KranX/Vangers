@@ -1,6 +1,6 @@
 -- Shop and quest UI flow validation.
 
-vangers.require("ui/flow")
+vangers.api.require("ui/flow")
 
 local flow = vangers.ui.flow
 

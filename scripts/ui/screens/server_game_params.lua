@@ -1,7 +1,7 @@
 -- Game parameters action validation. The native iScreen keeps the trigger,
 -- number and OK/Cancel objects and their events; the layout names the row the
 -- click landed on so the native hit test runs at the same position.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local actions = {
 	ok = function()

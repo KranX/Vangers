@@ -1,10 +1,10 @@
 -- Identification screen: the native iscreen draws the title/name/color/
 -- password rows and handles the input/connect events; the layout maps the
 -- original CFG rows (110 + 40*n) to named actions and forwards clicks.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
-local definition = vangers.require("ui/screens/identification")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
+local definition = vangers.api.require("ui/screens/identification")
 
 local function allowed_actions()
 	local set = {}

@@ -100,7 +100,7 @@ class HeadlessWorldAdapter : public WorldReadAdapter {
 int LuaSimMove(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -119,7 +119,7 @@ int LuaSimMove(lua_State *L) {
 int LuaSimDamage(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -137,7 +137,7 @@ int LuaSimDamage(lua_State *L) {
 int LuaSimAddItem(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -156,7 +156,7 @@ int LuaSimAddItem(lua_State *L) {
 int LuaSimBuy(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -176,7 +176,7 @@ int LuaSimBuy(lua_State *L) {
 int LuaSimSell(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -195,7 +195,7 @@ int LuaSimSell(lua_State *L) {
 int LuaSimBuyMech(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -214,7 +214,7 @@ int LuaSimBuyMech(lua_State *L) {
 int LuaSimSellMech(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -232,7 +232,7 @@ int LuaSimSellMech(lua_State *L) {
 int LuaSimMechStock(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	const std::string town = luaL_checkstring(L, 1);
@@ -246,7 +246,7 @@ int LuaSimMechStock(lua_State *L) {
 int LuaSimEnterTown(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -264,7 +264,7 @@ int LuaSimEnterTown(lua_State *L) {
 int LuaSimTravel(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -282,7 +282,7 @@ int LuaSimTravel(lua_State *L) {
 int LuaSimOrderMove(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -301,7 +301,7 @@ int LuaSimOrderMove(lua_State *L) {
 int LuaSimOrderEnterTown(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -319,7 +319,7 @@ int LuaSimOrderEnterTown(lua_State *L) {
 int LuaSimOrderTravel(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -337,7 +337,7 @@ int LuaSimOrderTravel(lua_State *L) {
 int LuaSimSetStage(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	HeadlessCommand command;
@@ -352,7 +352,7 @@ int LuaSimSetStage(lua_State *L) {
 int LuaSimStock(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
 	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	const std::string town = luaL_checkstring(L, 1);
@@ -1192,14 +1192,7 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushcclosure(L, LuaSimStock, 1);
 	lua_setfield(L, -2, "stock");
 
-	lua_pushvalue(L, -1);
-	lua_setfield(L, -3, "core");
-	lua_pushvalue(L, -1);
-	lua_setfield(L, -3, "world");
-	lua_pushvalue(L, -1);
-	lua_setfield(L, -3, "sim");
-	lua_pushvalue(L, -1);
-	lua_setfield(L, -3, "game");
+	lua_setfield(L, -2, "world");
 	lua_pop(L, 1); // vangers
 	return true;
 }

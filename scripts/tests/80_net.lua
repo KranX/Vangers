@@ -1,6 +1,6 @@
 -- High-level network action intents.
 
-vangers.require("net/actions")
+vangers.api.require("net/actions")
 
 local net = vangers.net
 

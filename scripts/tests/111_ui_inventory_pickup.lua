@@ -1,7 +1,7 @@
 -- Inventory pickup actions from ui/panels/inventory_pickup. The legacy
 -- INV_BUTTON art and hit testing stay in ActInt; this pins the toggle decision.
-vangers.require("ui/text")
-local inventory_pickup = vangers.require("ui/panels/inventory_pickup")
+vangers.api.require("ui/text")
+local inventory_pickup = vangers.api.require("ui/panels/inventory_pickup")
 
 test("inventory pickup toggles items and weapons", function()
 	expect_true(inventory_pickup.toggle("items", false))

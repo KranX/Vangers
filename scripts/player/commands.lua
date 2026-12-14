@@ -1,11 +1,8 @@
 -- Validated high-level command builders for live actors. The host owns the
--- actual command queue (vangers.game.command in the game, a test double in
+-- actual command queue (vangers.world.command in the game, a test double in
 -- headless runs); this module keeps actor/argument checks in one place and
 -- rejects device/weapon commands when the host has not implemented them yet.
-vangers.player = vangers.player
-	or {}
-local commands = vangers.player.commands or {}
-vangers.player.commands = commands
+local commands = {}
 
 local function fail(message)
 	error(message, 3)
@@ -37,7 +34,7 @@ end
 
 local function resolve(host)
 	if host == nil then
-		host = vangers.game and vangers.game.command
+		host = vangers.world and vangers.world.command
 	end
 	if type(host) ~= "table" then
 		return nil, "live command host is unavailable"
@@ -131,3 +128,5 @@ function commands.drop_item(actor_id, item, count, host)
 	end
 	return call(host, "drop_item", actor_id, item, count)
 end
+
+return commands

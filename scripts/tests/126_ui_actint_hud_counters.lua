@@ -5,12 +5,12 @@
 -- pin the static CounterPanel fields of the game inventory credits counter and
 -- the iScreen shop credits counter; values, value pointers and the IBS object
 -- stay runtime state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/hud_counters/" .. name)
+	local source = vangers.api.require("data/actint/hud_counters/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.counters, 2, name .. " counter count")
 
 	local by_list = {}

@@ -4,9 +4,9 @@ vangers.events.on("world.tick", function(ev)
 	local roll = vangers.rng.int("auto", 1000)
 	local legacy = vangers.rng.legacy_int("auto.legacy", 100)
 
-	for _, entity in ipairs(vangers.sim.entities()) do
+	for _, entity in ipairs(vangers.world.entities()) do
 		if entity.kind == "courier" then
-			vangers.sim.order_move(
+			vangers.world.order_move(
 				entity.index,
 				entity.generation,
 				entity.x + (roll % 3),

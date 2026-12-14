@@ -1,6 +1,6 @@
 -- Internet host action validation. The native iScreen keeps the host name
 -- input, proxy trigger and the OK/back/resolve events.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 return screen.new("server_host", {
 	back = function()

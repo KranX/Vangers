@@ -1,8 +1,8 @@
 -- Native ActInt tutorial prompts. The C++ prompt bridge asks this module for
 -- the catalog key by the original button/indicator id; the text lives in the
 -- shared EN/RU catalog.
-vangers.require("ui/text")
-local prompts = vangers.require("ui/panels/tutorial_prompts")
+vangers.api.require("ui/text")
+local prompts = vangers.api.require("ui/panels/tutorial_prompts")
 local text = vangers.ui.text
 
 local expected = {
@@ -27,7 +27,7 @@ test("tutorial prompt keys exist in both catalogs", function()
 	for _, language in ipairs({ "en", "ru" }) do
 		text.select(language)
 		for id, key in pairs(expected) do
-			local value = vangers.text.get(text, key)
+			local value = vangers.content.text.get(text, key)
 			expect_true(type(value) == "string" and #value > 0, tostring(id) .. ": " .. key)
 		end
 	end

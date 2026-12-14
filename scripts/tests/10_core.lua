@@ -1,9 +1,9 @@
 -- Runtime, save and diagnostics rule domains.
 
-vangers.require("core/events")
-vangers.require("core/diagnostics")
-vangers.require("core/save_schema")
-vangers.require("core/commands")
+vangers.api.require("core/events")
+vangers.api.require("core/diagnostics")
+vangers.api.require("core/save_schema")
+vangers.api.require("core/commands")
 
 local events = vangers.events
 local diagnostics = vangers.diagnostics

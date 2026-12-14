@@ -1,6 +1,6 @@
 -- Headless UI state machine and action validation.
 
-vangers.require("ui/state")
+vangers.api.require("ui/state")
 
 local ui = vangers.ui
 

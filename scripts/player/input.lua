@@ -1,9 +1,9 @@
 -- Local player input intents. The input backend, physics and unit control stay
 -- in C++; scripts only enqueue validated local actions.
-vangers.player = vangers.player or {}
-local player = vangers.player
+local input = vangers.input or {}
+vangers.input = input
 
-player.actions = {
+input.actions = {
 	move = "move",
 	turn = "turn",
 	fire = "fire",
@@ -58,15 +58,15 @@ local validators = {
 	end,
 }
 
-function player.new_input()
+function input.new_queue()
 	return { pending = {}, next_id = 1 }
 end
 
-function player.request(queue, name, payload)
+local function queue_request(queue, name, payload)
 	if type(queue) ~= "table" or type(queue.pending) ~= "table" then
 		return nil, "input queue is invalid"
 	end
-	if type(name) ~= "string" or player.actions[name] == nil then
+	if type(name) ~= "string" or input.actions[name] == nil then
 		return nil, "unknown player action: " .. tostring(name)
 	end
 	payload = payload or {}
@@ -87,7 +87,7 @@ function player.request(queue, name, payload)
 	return fields.id
 end
 
-function player.pending(queue)
+local function queue_pending(queue)
 	if type(queue) ~= "table" or type(queue.pending) ~= "table" then
 		return {}
 	end
@@ -107,8 +107,23 @@ function player.pending(queue)
 	return result
 end
 
-function player.clear(queue)
+local function queue_clear(queue)
 	if type(queue) == "table" and type(queue.pending) == "table" then
 		queue.pending = {}
 	end
 end
+
+if input.request == nil then
+	input.request = queue_request
+end
+if input.pending == nil then
+	input.pending = queue_pending
+end
+if input.clear == nil then
+	input.clear = queue_clear
+end
+input.queue_request = queue_request
+input.queue_pending = queue_pending
+input.queue_clear = queue_clear
+
+return input

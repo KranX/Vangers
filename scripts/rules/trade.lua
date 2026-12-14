@@ -3,7 +3,7 @@ vangers.rules = vangers.rules or {}
 vangers.rules.trade = vangers.rules.trade or {}
 
 function vangers.rules.trade.buy_price(town, item_name)
-	local price = vangers.data.price(town, item_name)
+	local price = vangers.content.data.price(town, item_name)
 	if not price then
 		return nil
 	end
@@ -11,7 +11,7 @@ function vangers.rules.trade.buy_price(town, item_name)
 end
 
 function vangers.rules.trade.sell_price(town, item_name)
-	local price = vangers.data.price(town, item_name)
+	local price = vangers.content.data.price(town, item_name)
 	if not price then
 		return nil
 	end
@@ -19,7 +19,7 @@ function vangers.rules.trade.sell_price(town, item_name)
 end
 
 function vangers.rules.trade.total(town, item_name, count)
-	local price = vangers.data.price(town, item_name)
+	local price = vangers.content.data.price(town, item_name)
 	if not price then
 		return nil
 	end
@@ -35,7 +35,7 @@ function vangers.rules.trade.can_buy(balance, town, item_name, count)
 end
 
 -- Live shadow helpers: the same affordability check over the prepared shop
--- snapshot returned by vangers.game.shop(). They are intentionally small so
+-- snapshot returned by vangers.world.shop(). They are intentionally small so
 -- the live differential test can compare them with C++ prepared-list values.
 function vangers.rules.trade.live_item_stock(shop, name)
 	if not shop or not shop.items then

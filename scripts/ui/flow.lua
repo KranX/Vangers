@@ -4,12 +4,12 @@ vangers.ui = vangers.ui or {}
 local flow = vangers.ui.flow or {}
 vangers.ui.flow = flow
 
-vangers.require("ui/screens/shop")
-vangers.require("ui/screens/quests")
+vangers.api.require("ui/screens/shop")
+vangers.api.require("ui/screens/quests")
 
 local screen = vangers.ui.screen
-local shop_screen = vangers.require("ui/screens/shop")
-local quest_screen = vangers.require("ui/screens/quests")
+local shop_screen = vangers.api.require("ui/screens/shop")
+local quest_screen = vangers.api.require("ui/screens/quests")
 
 local function price_for(context, item)
 	if type(context.prices) == "table" then

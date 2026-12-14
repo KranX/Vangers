@@ -1,13 +1,13 @@
 -- Headless UI scenario and textual reference snapshots.
 
-vangers.require("ui/state")
-vangers.require("ui/snapshot")
-vangers.require("ui/screens/main_menu")
-vangers.require("ui/screens/settings")
-vangers.require("ui/screens/shop")
-vangers.require("ui/screens/inventory")
-vangers.require("ui/screens/dialog")
-vangers.require("ui/screens/results")
+vangers.api.require("ui/state")
+vangers.api.require("ui/snapshot")
+vangers.api.require("ui/screens/main_menu")
+vangers.api.require("ui/screens/settings")
+vangers.api.require("ui/screens/shop")
+vangers.api.require("ui/screens/inventory")
+vangers.api.require("ui/screens/dialog")
+vangers.api.require("ui/screens/results")
 
 local ui = vangers.ui
 local snapshot = vangers.ui.snapshot
@@ -39,7 +39,7 @@ end)
 
 test("ui scenario validates screen actions at each stage", function()
 	local state = ui.new("main_menu")
-	local menu = vangers.require("ui/screens/main_menu")
+	local menu = vangers.api.require("ui/screens/main_menu")
 	local action = assert(screen.apply(menu, "new_game"))
 	expect_equal(
 		assert(snapshot.screen_result(action)),
@@ -48,13 +48,13 @@ test("ui scenario validates screen actions at each stage", function()
 	state = assert(ui.apply(state, "open", { screen = "new_game" }))
 	state = assert(ui.apply(state, "open", { screen = "game" }))
 	state = assert(ui.apply(state, "open", { screen = "shop" }))
-	local shop = vangers.require("ui/screens/shop")
+	local shop = vangers.api.require("ui/screens/shop")
 	action = assert(screen.apply(shop, "buy", { item = "RUBBOX", count = 2 }))
 	expect_equal(
 		assert(snapshot.screen_result(action)),
 		"shop.buy(count=2,item=RUBBOX)"
 	)
-	local inventory = vangers.require("ui/screens/inventory")
+	local inventory = vangers.api.require("ui/screens/inventory")
 	action = assert(screen.apply(inventory, "use", { item = "RUBBOX" }))
 	expect_equal(
 		assert(snapshot.screen_result(action)),
@@ -67,7 +67,7 @@ test("ui scenario rejects invalid screen transitions and actions", function()
 	local next_state, error_message = ui.apply(state, "open", { screen = "shop" })
 	expect_nil(next_state)
 	expect_true(type(error_message) == "string")
-	local dialog = vangers.require("ui/screens/dialog")
+	local dialog = vangers.api.require("ui/screens/dialog")
 	local result, action_error = screen.apply(dialog, "answer", { index = "x" })
 	expect_nil(result)
 	expect_true(type(action_error) == "string")

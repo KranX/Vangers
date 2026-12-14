@@ -1,7 +1,7 @@
 -- Dialog condition and diagen rule domains.
 
-vangers.require("dialogs/condition")
-vangers.require("dialogs/diagen")
+vangers.api.require("dialogs/condition")
+vangers.api.require("dialogs/diagen")
 
 local condition = vangers.dialogs.condition
 local diagen = vangers.dialogs.diagen

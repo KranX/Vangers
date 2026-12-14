@@ -18,7 +18,7 @@ end
 function bridge.load(path)
 	assert(type(path) == "string" and path ~= "", "text bridge path must be a string")
 	for i = #bridge.catalogs, 1, -1 do
-		local value = vangers.text.get(bridge.catalogs[i], path)
+		local value = vangers.content.text.get(bridge.catalogs[i], path)
 		if value ~= nil then
 			return value
 		end

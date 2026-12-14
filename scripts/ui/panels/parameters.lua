@@ -4,11 +4,11 @@
 -- Rendering stays in C++ (actint InfoPanel), including the CP866 conversion.
 vangers.ui = vangers.ui or {}
 
-vangers.require("data/toml")
-vangers.require("ui/layout")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
 local layout = vangers.ui.layout
-local catalog = vangers.require("ui/text")
-local text = vangers.text
+local catalog = vangers.api.require("ui/text")
+local text = vangers.content.text
 
 local parameters = {}
 

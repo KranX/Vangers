@@ -3,9 +3,9 @@
 -- events. Dynamic pages map their source rows as hit boxes; the static
 -- searching/failed/config-failed pages carry their text and bind to the native
 -- object state in `native_object`.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
 
 local screens = {
 	server_create = "server_create",
@@ -31,7 +31,7 @@ local screens = {
 
 local definitions = {}
 for id, module in pairs(screens) do
-	definitions[id] = vangers.require("ui/screens/" .. module)
+	definitions[id] = vangers.api.require("ui/screens/" .. module)
 end
 
 local function allowed_actions(id)

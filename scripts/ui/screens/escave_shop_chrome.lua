@@ -1,7 +1,7 @@
 -- Live escave shop chrome. The item/matrix/AVI contents still belong to
 -- ActInt; this definition owns the ten shop-page bitmap buttons and their
 -- named actions.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 return screen.new("escave_shop_chrome", {
 	weapons = function()

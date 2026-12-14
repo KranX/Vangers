@@ -4,12 +4,12 @@
 -- aci_hi2 sources with the dev-only vangers_ui_content_ir tool. These checks
 -- pin the static aIndData fields; values, colors and value pointers stay
 -- runtime state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/hud_indicators/" .. name)
+	local source = vangers.api.require("data/actint/hud_indicators/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.indicators, 4, name .. " indicator count")
 
 	local indicators = {}

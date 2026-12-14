@@ -5,12 +5,12 @@
 -- pin the game menuList menus (the three surface menus and the four item
 -- submenus), the two iScreen i_menuList menus and the four menus attached to
 -- iScreen item prototypes, including their raw pre-layout state and events.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/menus/" .. name)
+	local source = vangers.api.require("data/actint/menus/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.game_menus, 7, name .. " game menu count")
 	expect_equal(#data.iscreen_menus, 2, name .. " iScreen menu count")
 	expect_equal(#data.iscreen_item_menus, 4, name .. " iScreen item menu count")

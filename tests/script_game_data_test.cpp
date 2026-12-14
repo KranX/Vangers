@@ -114,40 +114,40 @@ int main() {
 
 	Check(
 		engine.LoadString(
-			"assert(vangers.data.item_count() == 2, 'item_count'); "
-			"assert(vangers.data.mech_count() == 3, 'mech_count'); "
-			"assert(vangers.data.world_count() == 2, 'world_count'); "
-			"assert(vangers.data.town_count() == 2, 'town_count'); "
-			"assert(vangers.data.passage_count() == 2, 'passage_count'); "
-			"assert(vangers.data.items.TEST_GUN.size == 2, 'items.TEST_GUN.size'); "
-			"assert(vangers.data.items.TEST_GUN.param2 == 50, 'items.TEST_GUN.param2'); "
-			"assert(vangers.data.mechs.TestMech.max_armor == 100, 'mechs.TestMech.max_armor'); "
-			"assert(vangers.data.mechs.TestMech.box[1] == 2, 'mechs.TestMech.box[1]'); "
-			"assert(vangers.data.worlds.TestWorld.x_size == 8, 'worlds.TestWorld.x_size'); "
-			"assert(vangers.data.towns.TestTown.bios == 'Eleepods', 'town bios'); "
-			"assert(vangers.data.towns.TestTown.cycle_count == 1, 'town cycles'); "
-			"assert(vangers.data.towns.TestTown.cycle_names[1] == 'Test Cycle', 'cycle name'); "
-			"assert(vangers.data.towns.TestTown.trades[1].item == 'TEST_AMMO', 'trade item'); "
-			"assert(vangers.data.towns.TestTown.trades[1].target_town == 'OtherTown', "
+			"assert(vangers.content.data.item_count() == 2, 'item_count'); "
+			"assert(vangers.content.data.mech_count() == 3, 'mech_count'); "
+			"assert(vangers.content.data.world_count() == 2, 'world_count'); "
+			"assert(vangers.content.data.town_count() == 2, 'town_count'); "
+			"assert(vangers.content.data.passage_count() == 2, 'passage_count'); "
+			"assert(vangers.content.data.items.TEST_GUN.size == 2, 'items.TEST_GUN.size'); "
+			"assert(vangers.content.data.items.TEST_GUN.param2 == 50, 'items.TEST_GUN.param2'); "
+			"assert(vangers.content.data.mechs.TestMech.max_armor == 100, 'mechs.TestMech.max_armor'); "
+			"assert(vangers.content.data.mechs.TestMech.box[1] == 2, 'mechs.TestMech.box[1]'); "
+			"assert(vangers.content.data.worlds.TestWorld.x_size == 8, 'worlds.TestWorld.x_size'); "
+			"assert(vangers.content.data.towns.TestTown.bios == 'Eleepods', 'town bios'); "
+			"assert(vangers.content.data.towns.TestTown.cycle_count == 1, 'town cycles'); "
+			"assert(vangers.content.data.towns.TestTown.cycle_names[1] == 'Test Cycle', 'cycle name'); "
+			"assert(vangers.content.data.towns.TestTown.trades[1].item == 'TEST_AMMO', 'trade item'); "
+			"assert(vangers.content.data.towns.TestTown.trades[1].target_town == 'OtherTown', "
 			"'trade target'); "
-			"assert(vangers.data.towns.OtherTown.demands[1] == 'TEST_AMMO', 'demand item'); "
-			"assert(vangers.data.town('OtherTown').kind_name == 'spot', 'town kind'); "
-			"assert(vangers.data.passages.T2S.to_world == 'Second', 'passage table'); "
-			"assert(vangers.data.passage('Second', 'TestWorld').name == 'S2T', 'passage()'); "
-			"assert(vangers.data.prices.TestTown.TEST_GUN.buy == 100, "
+			"assert(vangers.content.data.towns.OtherTown.demands[1] == 'TEST_AMMO', 'demand item'); "
+			"assert(vangers.content.data.town('OtherTown').kind_name == 'spot', 'town kind'); "
+			"assert(vangers.content.data.passages.T2S.to_world == 'Second', 'passage table'); "
+			"assert(vangers.content.data.passage('Second', 'TestWorld').name == 'S2T', 'passage()'); "
+			"assert(vangers.content.data.prices.TestTown.TEST_GUN.buy == 100, "
 			"'prices.TestTown.TEST_GUN.buy'); "
-			"assert(vangers.data.price('TestTown', 'TEST_GUN').sell == 50, 'price()'); "
-			"assert(vangers.data.item('TEST_AMMO').count == 5, 'item()'); "
-			"assert(vangers.data.mech('Ruffa').category == 1, 'mech()'); "
-			"local ok = pcall(function() vangers.data.items.TEST_GUN.size = 99 end); "
+			"assert(vangers.content.data.price('TestTown', 'TEST_GUN').sell == 50, 'price()'); "
+			"assert(vangers.content.data.item('TEST_AMMO').count == 5, 'item()'); "
+			"assert(vangers.content.data.mech('Ruffa').category == 1, 'mech()'); "
+			"local ok = pcall(function() vangers.content.data.items.TEST_GUN.size = 99 end); "
 			"assert(not ok, 'nested read-only'); "
-			"local ok2 = pcall(function() vangers.data.custom = 1 end); "
+			"local ok2 = pcall(function() vangers.content.data.custom = 1 end); "
 			"assert(not ok2, 'data read-only'); "
-			"assert(type(vangers.data.content) == 'table', 'content namespace'); "
-			"assert(type(vangers.data.text) == 'table', 'text namespace'); "
-			"assert(type(vangers.data.toml) == 'table', 'toml namespace'); "
-			"vangers.data.content.probe = 1; "
-			"assert(vangers.data.content.probe == 1, 'content namespace writable')",
+			"assert(type(vangers.content) == 'table', 'content namespace'); "
+			"assert(type(vangers.content.text) == 'table', 'text namespace'); "
+			"assert(type(vangers.content.toml) == 'table', 'toml namespace'); "
+			"vangers.content.probe = 1; "
+			"assert(vangers.content.probe == 1, 'content namespace writable')",
 			"game data lua",
 			&error
 		),
@@ -157,7 +157,7 @@ int main() {
 
 	double value = 0;
 	Check(
-		engine.EvaluateNumber("vangers.data.price('OtherTown', 'TEST_GUN').buy", &value, &error),
+		engine.EvaluateNumber("vangers.content.data.price('OtherTown', 'TEST_GUN').buy", &value, &error),
 		"lua price lookup",
 		error
 	);

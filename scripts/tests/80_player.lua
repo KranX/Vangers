@@ -1,11 +1,11 @@
 -- Local player input intents.
 
-vangers.require("player/input")
+vangers.api.require("player/input")
 
-local player = vangers.player
+local player = vangers.input
 
 test("player input queue validates actions", function()
-	local queue = player.new_input()
+	local queue = player.new_queue()
 	local id = assert(player.request(queue, "move", { x = 10, y = -20 }))
 	expect_equal(id, 1)
 	id = assert(player.request(queue, "turn", { angle = 90 }))
@@ -28,7 +28,7 @@ test("player input queue validates actions", function()
 end)
 
 test("player input rejects invalid payloads", function()
-	local queue = player.new_input()
+	local queue = player.new_queue()
 	local id, error_message = player.request(queue, "move", { x = 1 })
 	expect_nil(id)
 	expect_true(type(error_message) == "string")
@@ -48,7 +48,7 @@ test("player input rejects invalid payloads", function()
 end)
 
 test("player input queue is bounded and copies", function()
-	local queue = player.new_input()
+	local queue = player.new_queue()
 	for i = 1, 16 do
 		assert(player.request(queue, "interact"))
 	end

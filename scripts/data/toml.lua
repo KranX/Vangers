@@ -3,9 +3,13 @@
 -- arrays, [sections] and [[array-of-tables]] entries. It intentionally does
 -- not support dates, floats, multiline strings or inline tables; invalid input
 -- raises a descriptive error so content authors get a hard failure.
-vangers.data = vangers.data or {}
-local toml = vangers.toml or {}
-vangers.toml = toml
+local content = vangers.content
+if content == nil then
+	content = {}
+	vangers.content = content
+end
+local toml = content.toml or {}
+content.toml = toml
 
 local function trim(value)
 	return value:match("^%s*(.-)%s*$")

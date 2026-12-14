@@ -4,7 +4,7 @@ vangers.rules = vangers.rules or {}
 vangers.rules.items = vangers.rules.items or {}
 
 function vangers.rules.items.stowage(item_id)
-	local item = vangers.data.item(item_id)
+	local item = vangers.content.data.item(item_id)
 	if not item then
 		return 0
 	end

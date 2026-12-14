@@ -4,12 +4,12 @@
 -- aci_hi2 sources with the dev-only vangers_ui_content_ir tool. These checks
 -- pin the static world map and world node fields; runtime world ids, UVS ids,
 -- loaded shapes and the redraw buffer stay runtime state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/world/" .. name)
+	local source = vangers.api.require("data/actint/world/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.world_maps, 1, name .. " world map count")
 	expect_equal(#data.world_data, 10, name .. " world node count")
 	return data.world_maps[1], data.world_data

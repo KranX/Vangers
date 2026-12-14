@@ -136,7 +136,7 @@ class ScriptEngine {
 	// Executes a module file in a fresh environment whose reads fall back to
 	// the global table, so one module's globals do not leak into another.
 	// The chunk's return value (or `true` when it returns nothing) becomes the
-	// value returned by `vangers.require`. Event subscriptions and timers
+	// value returned by `vangers.api.require`. Event subscriptions and timers
 	// created while the chunk runs, or from its later callbacks, are tagged
 	// with `module_name` for ClearModuleRuntime.
 	bool ExecuteFileIsolated(

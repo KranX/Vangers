@@ -1,7 +1,7 @@
 -- Shop PricePanel rows from ui/panels/shop_price. ActInt keeps the InfoPanel
 -- pixels; this test pins the row order, labels and stat conditions.
-vangers.require("ui/text")
-local shop_price = vangers.require("ui/panels/shop_price")
+vangers.api.require("ui/text")
+local shop_price = vangers.api.require("ui/panels/shop_price")
 
 local function lines(...)
 	return shop_price.lines(...)
@@ -112,7 +112,7 @@ test("shop price decision flattens text and highlight pairs", function()
 end)
 
 test("shop price labels follow the active language", function()
-	local text = vangers.require("ui/text")
+	local text = vangers.api.require("ui/text")
 	text.select("ru")
 	local rows = lines(
 		"item", "ammo", true, true, false, false, false, "Ammo",

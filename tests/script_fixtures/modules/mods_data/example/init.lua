@@ -1,4 +1,4 @@
-local ok, err = vangers.data.define_item({
+local ok, err = vangers.content.data.define_item({
 	name = "MOD_CORN",
 	type = 120,
 	size = 1,

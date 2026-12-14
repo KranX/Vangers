@@ -1,1 +1,1 @@
-vangers.require("cycle_b")
+vangers.api.require("cycle_b")

@@ -1,11 +1,13 @@
 -- UTF-8 text/localization bridge for dialogs and UI. Catalogs are plain Lua
 -- tables keyed by stable names; the catalog, not the renderer, owns language
 -- fallback and placeholder validation. Pixel text rendering remains C++.
-vangers.data = vangers.data or {}
-local text = vangers.text
-	or (vangers.data ~= nil and vangers.data.text)
-	or {}
-vangers.text = text
+local content = vangers.content
+if content == nil then
+	content = {}
+	vangers.content = content
+end
+local text = content.text or {}
+content.text = text
 
 local function fail(message)
 	error(message, 3)
@@ -48,10 +50,10 @@ end
 -- key. This is the file-friendly localization format used by dialog/UI packs.
 function text.from_toml(source, default_language)
 	assert(type(source) == "string", "text TOML must be a string")
-	if type(vangers.toml) ~= "table" or type(vangers.toml.parse) ~= "function" then
-		fail("vangers.toml is not loaded; require data/toml first")
+	if type(content.toml) ~= "table" or type(content.toml.parse) ~= "function" then
+		fail("vangers.content.toml is not loaded; require data/toml first")
 	end
-	local parsed = vangers.toml.parse(source)
+	local parsed = content.toml.parse(source)
 	local strings = parsed.strings or parsed
 	local fallback = parsed.fallback
 	return text.new(parsed.language or default_language or "en", strings, fallback)

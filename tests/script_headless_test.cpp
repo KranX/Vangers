@@ -43,30 +43,25 @@ int main() {
 
 	double value = 0;
 	Check(
-		engine.EvaluateNumber("vangers.core == vangers.sim and 1 or 0", &value, &error),
-		"core alias",
-		error
-	);
-	Check(value == 1.0, "vangers.core aliases vangers.sim");
-	Check(
 		engine.EvaluateNumber(
-			"vangers.world == vangers.sim and vangers.game == vangers.world and 1 or 0",
+			"type(vangers.world) == 'table' and vangers.game == nil and "
+			"vangers.sim == nil and vangers.core == nil and 1 or 0",
 			&value,
 			&error
 		),
-		"headless world aliases",
+		"headless world namespace",
 		error
 	);
-	Check(value == 1.0, "vangers.world, game and sim alias in headless");
+	Check(value == 1.0, "headless exposes only vangers.world");
 	Check(
 		engine.LoadString(
-			"assert(type(vangers.sim.travel) == 'function', 'travel api')", "travel api", &error
+			"assert(type(vangers.world.travel) == 'function', 'travel api')", "travel api", &error
 		),
 		"travel api exists",
 		error
 	);
 	Check(
-		engine.EvaluateNumber("vangers.sim.stock('TestTown', 'TEST_GUN')", &value, &error),
+		engine.EvaluateNumber("vangers.world.stock('TestTown', 'TEST_GUN')", &value, &error),
 		"lua shop stock",
 		error
 	);
@@ -86,7 +81,7 @@ int main() {
 	Check(demand_ammo != nullptr && demand_ammo->demanded, "demand from spots.prm");
 
 	Check(
-		engine.LoadString("vangers.sim.set_stage('TestTown', 2)", "set bunch stage", &error),
+		engine.LoadString("vangers.world.set_stage('TestTown', 2)", "set bunch stage", &error),
 		"lua set stage",
 		error
 	);
@@ -159,7 +154,7 @@ int main() {
 	Check(replay_world.RegisterLua(replay_engine, &error), "register replay simulation", error);
 	Check(
 		replay_engine.LoadString(
-			"vangers.sim.set_stage('TestTown', 2)", "replay bunch stage", &error
+			"vangers.world.set_stage('TestTown', 2)", "replay bunch stage", &error
 		),
 		"replay set stage",
 		error
@@ -265,13 +260,13 @@ int main() {
 	Check(restored.EnterTown(pilot, "TestTown", &error), "pilot enters town", error);
 	const std::string pilot_id = std::to_string(pilot.index);
 	const std::string pilot_generation = std::to_string(pilot.generation);
-	const std::string buy_mech_lua = "assert(vangers.sim.buy_mech(" + pilot_id + ", " +
+	const std::string buy_mech_lua = "assert(vangers.world.buy_mech(" + pilot_id + ", " +
 									 pilot_generation + ", 'TestTown', 'TestMech'))";
 	Check(restored_engine.LoadString(buy_mech_lua, "lua buy mech", &error), "lua buy mech", error);
 	Check(restored.Apply(&error), "apply lua buy mech", error);
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation +
+			"vangers.world.get(" + pilot_id + ", " + pilot_generation +
 				").mech == 'TestMech' "
 				"and 1 or 0",
 			&value,
@@ -283,7 +278,7 @@ int main() {
 	Check(value == 1.0, "lua pilot mech is TestMech");
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
+			"vangers.world.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
 		),
 		"lua pilot credits",
 		error
@@ -296,7 +291,7 @@ int main() {
 	);
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.mech_stock('TestTown', 'TestMech')", &value, &error
+			"vangers.world.mech_stock('TestTown', 'TestMech')", &value, &error
 		),
 		"lua mech stock",
 		error
@@ -321,14 +316,14 @@ int main() {
 
 	// Selling a mech credits its sell price and clears the current mech.
 	const std::string sell_mech_lua =
-		"assert(vangers.sim.sell_mech(" + pilot_id + ", " + pilot_generation + ", 'TestMech'))";
+		"assert(vangers.world.sell_mech(" + pilot_id + ", " + pilot_generation + ", 'TestMech'))";
 	Check(
 		restored_engine.LoadString(sell_mech_lua, "lua sell mech", &error), "lua sell mech", error
 	);
 	Check(restored.Apply(&error), "apply lua sell mech", error);
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").mech == '' and 1 or 0",
+			"vangers.world.get(" + pilot_id + ", " + pilot_generation + ").mech == '' and 1 or 0",
 			&value,
 			&error
 		),
@@ -338,7 +333,7 @@ int main() {
 	Check(value == 1.0, "lua sold mech is empty");
 	Check(
 		restored_engine.EvaluateNumber(
-			"vangers.sim.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
+			"vangers.world.get(" + pilot_id + ", " + pilot_generation + ").credits", &value, &error
 		),
 		"lua sold credits",
 		error
@@ -353,7 +348,7 @@ int main() {
 	const std::string courier_generation = std::to_string(courier.generation);
 	Check(
 		restored_engine.LoadString(
-			"assert(vangers.sim.order_travel(" + courier_id + ", " + courier_generation +
+			"assert(vangers.world.order_travel(" + courier_id + ", " + courier_generation +
 				", 'Second'))",
 			"lua order travel",
 			&error
@@ -370,7 +365,7 @@ int main() {
 	);
 	Check(
 		restored_engine.LoadString(
-			"assert(vangers.sim.order_enter_town(" + courier_id + ", " + courier_generation +
+			"assert(vangers.world.order_enter_town(" + courier_id + ", " + courier_generation +
 				", 'TestTown'))",
 			"lua order enter town",
 			&error
@@ -387,7 +382,7 @@ int main() {
 	);
 	Check(
 		restored_engine.LoadString(
-			"assert(vangers.sim.order_move(" + courier_id + ", " + courier_generation +
+			"assert(vangers.world.order_move(" + courier_id + ", " + courier_generation +
 				", 77, 88))",
 			"lua order move",
 			&error

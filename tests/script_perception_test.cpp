@@ -76,7 +76,7 @@ int main() {
 
 	Check(
 		Eval(
-			engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 10)", &value, &error
+			engine, "#" + std::string("vangers.world.neighbors(") + args_a + ", 10)", &value, &error
 		),
 		"neighbors radius",
 		error
@@ -85,7 +85,7 @@ int main() {
 
 	Check(
 		Run(engine,
-			"local n = vangers.sim.neighbors(" + args_a +
+			"local n = vangers.world.neighbors(" + args_a +
 				", 10); "
 				"assert(n[1].name == 'b', n[1].name); "
 				"assert(n[1].distance == 5, n[1].distance); "
@@ -98,7 +98,7 @@ int main() {
 	);
 
 	Check(
-		Eval(engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 0)", &value, &error),
+		Eval(engine, "#" + std::string("vangers.world.neighbors(") + args_a + ", 0)", &value, &error),
 		"zero radius",
 		error
 	);
@@ -106,7 +106,7 @@ int main() {
 
 	Check(
 		Eval(
-			engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 200)", &value, &error
+			engine, "#" + std::string("vangers.world.neighbors(") + args_a + ", 200)", &value, &error
 		),
 		"wide radius",
 		error
@@ -114,7 +114,7 @@ int main() {
 	Check(value == 2.0, "wide radius includes b and d", std::to_string(value));
 	Check(
 		Run(engine,
-			"local n = vangers.sim.neighbors(" + args_a +
+			"local n = vangers.world.neighbors(" + args_a +
 				", 200); "
 				"assert(n[1].name == 'b' and n[2].name == 'd', n[1].name .. ',' .. n[2].name)",
 			"neighbor order",
@@ -125,7 +125,7 @@ int main() {
 
 	Check(
 		Run(engine,
-			"local n = vangers.sim.neighbors(999999, 0, 10); "
+			"local n = vangers.world.neighbors(999999, 0, 10); "
 			"assert(n == nil, 'invalid handle must return nil')",
 			"invalid neighbor source",
 			&error),
@@ -135,7 +135,7 @@ int main() {
 
 	// Same position, different world: still not a neighbor.
 	Check(
-		Eval(engine, "#" + std::string("vangers.sim.neighbors(") + args_a + ", 1)", &value, &error),
+		Eval(engine, "#" + std::string("vangers.world.neighbors(") + args_a + ", 1)", &value, &error),
 		"world filter",
 		error
 	);

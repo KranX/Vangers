@@ -9,19 +9,19 @@ local config = vangers.headless or {
 local bought = vangers.save.get("bought") or false
 
 vangers.events.on("entity.tick", function(ev)
-	local entity = vangers.sim.get(ev.entity.index, ev.entity.generation)
+	local entity = vangers.world.get(ev.entity.index, ev.entity.generation)
 	if not entity then
 		return
 	end
 
 	if entity.kind == "npc" then
-		vangers.sim.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
+		vangers.world.move(ev.entity.index, ev.entity.generation, entity.x + 1, entity.y)
 	elseif entity.kind == "buyer" and not bought then
 		-- Escave -> shop -> purchase: the core validates that the entity is
 		-- inside the town before it accepts the buy command.
-		vangers.sim.enter_town(ev.entity.index, ev.entity.generation, config.town)
+		vangers.world.enter_town(ev.entity.index, ev.entity.generation, config.town)
 		if
-			vangers.sim.buy(
+			vangers.world.buy(
 				ev.entity.index,
 				ev.entity.generation,
 				config.town,

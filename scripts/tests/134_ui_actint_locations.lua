@@ -7,12 +7,12 @@
 -- index bytes, object-id maps and the gate/matrix shutter definitions.
 -- Resolved object pointers, loaded shutter pixels and map data stay runtime
 -- state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/locations/" .. name)
+	local source = vangers.api.require("data/actint/locations/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.locations, 8, name .. " location count")
 
 	local locations = {}

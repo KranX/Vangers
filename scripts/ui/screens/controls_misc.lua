@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 -- Multiplayer and miscellaneous bindings.
 return screen.new("controls_misc", {

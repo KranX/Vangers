@@ -1,11 +1,11 @@
 -- Lua content pack, text catalog and TOML parser tests.
 
-vangers.require("data/toml")
-vangers.require("data/content")
-vangers.require("data/text")
+vangers.api.require("data/toml")
+vangers.api.require("data/content")
+vangers.api.require("data/text")
 
 local content = vangers.content
-local text = vangers.text
+local text = vangers.content.text
 
 local function sample_pack(suffix)
 	suffix = suffix or ""
@@ -66,10 +66,10 @@ local function sample_pack(suffix)
 end
 
 test("content text and toml expose the loaded modules", function()
-	expect_true(content.text == vangers.text)
-	expect_true(content.toml == vangers.toml)
-	expect_true(content.text == vangers.data.text)
-	expect_true(content.toml == vangers.data.toml)
+	expect_true(content.text == vangers.content.text)
+	expect_true(content.toml == vangers.content.toml)
+	expect_true(content.text == vangers.content.text)
+	expect_true(content.toml == vangers.content.toml)
 	local parsed = content.toml.parse("[section]\nvalue = 3\n")
 	expect_equal(parsed.section.value, 3)
 	local catalog = content.text.from_toml('[strings]\nturret.label = "Turret"\n')
@@ -179,7 +179,7 @@ layout = "ui/layouts/main_menu"
 end)
 
 test("toml parser reads sections, arrays and comments", function()
-	local parsed = vangers.toml.parse([=[
+	local parsed = vangers.content.toml.parse([=[
 # comment
 name = "screen"
 width = 640
@@ -203,16 +203,16 @@ end)
 
 test("toml parser rejects malformed input", function()
 	expect_error(function()
-		vangers.toml.parse("name = 1\nname = 2\n")
+		vangers.content.toml.parse("name = 1\nname = 2\n")
 	end, "duplicate key")
 	expect_error(function()
-		vangers.toml.parse("name = [1, 2\n")
+		vangers.content.toml.parse("name = [1, 2\n")
 	end, "unterminated array")
 	expect_error(function()
-		vangers.toml.parse("name without equals\n")
+		vangers.content.toml.parse("name without equals\n")
 	end, "missing equals")
 	expect_error(function()
-		vangers.toml.parse("name = \"unterminated\n")
+		vangers.content.toml.parse("name = \"unterminated\n")
 	end, "unterminated string")
 end)
 
@@ -241,15 +241,15 @@ test("text catalog falls back and formats placeholders", function()
 end)
 
 test("text catalog loads from TOML", function()
-	local catalog = vangers.text.from_toml([=[
+	local catalog = vangers.content.text.from_toml([=[
 language = "ru"
 [strings]
 title = "Вангеры"
 greeting = "Привет, $(name)!"
 ]=])
 	expect_equal(catalog.language, "ru")
-	expect_equal(vangers.text.get(catalog, "title"), "Вангеры")
-	expect_equal(vangers.text.get(catalog, "greeting", { name = "Тест" }), "Привет, Тест!")
+	expect_equal(vangers.content.text.get(catalog, "title"), "Вангеры")
+	expect_equal(vangers.content.text.get(catalog, "greeting", { name = "Тест" }), "Привет, Тест!")
 end)
 
 test("text catalog merges languages and keeps missing keys visible", function()

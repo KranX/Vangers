@@ -42,10 +42,9 @@ int main() {
 
 	Check(
 		engine.LoadString(
-			"assert(vangers.content.text == vangers.text, 'text alias') "
-			"assert(vangers.content.toml == vangers.toml, 'toml alias') "
-			"assert(vangers.content.text == vangers.data.text, 'data text alias') "
-			"assert(vangers.content.toml == vangers.data.toml, 'data toml alias')",
+			"assert(type(vangers.content.text) == 'table', 'text module') "
+			"assert(type(vangers.content.toml) == 'table', 'toml module') "
+			"assert(vangers.data == nil and vangers.text == nil and vangers.toml == nil)",
 			"content module aliases",
 			&error
 		),
@@ -61,7 +60,7 @@ int main() {
 
 	double lua_item = 0;
 	Check(
-		engine.EvaluateNumber("vangers.data.item('MOD_CORN') and 1 or 0", &lua_item, &error),
+		engine.EvaluateNumber("vangers.content.data.item('MOD_CORN') and 1 or 0", &lua_item, &error),
 		"lua mod item lookup",
 		error
 	);
@@ -76,18 +75,18 @@ int main() {
 
 	Check(
 		engine.LoadString(
-			"local item = vangers.data.item('MOD_CORN') "
+			"local item = vangers.content.data.item('MOD_CORN') "
 			"assert(type(item) == 'table', 'mod item table') "
 			"assert(item.param1 == 7, 'mod item look') "
-			"assert(vangers.data.item(120).name == 'MOD_CORN', 'mod item by type') "
+			"assert(vangers.content.data.item(120).name == 'MOD_CORN', 'mod item by type') "
 			"assert(vangers.mod_probe.mod_data == true, 'mod ran') "
-			"local ok, err = vangers.data.define_item({ "
+			"local ok, err = vangers.content.data.define_item({ "
 			"  name = 'MOD_CORN', type = 121, size = 1, count = 1 }) "
 			"assert(not ok and type(err) == 'string', 'duplicate name') "
-			"ok, err = vangers.data.define_item({ "
+			"ok, err = vangers.content.data.define_item({ "
 			"  name = 'MOD_OTHER', type = 120, size = 1, count = 1 }) "
 			"assert(not ok and type(err) == 'string', 'duplicate type') "
-			"ok, err = vangers.data.define_item({ "
+			"ok, err = vangers.content.data.define_item({ "
 			"  name = 'MOD_BAD', type = 122, size = 9, count = 1 }) "
 			"assert(not ok and type(err) == 'string', 'bad size')",
 			"mod data lua",

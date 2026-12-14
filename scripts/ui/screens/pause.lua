@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local function volume(payload)
 	local value, error_message = screen.int(payload.value or 0, 0, 256, "value")

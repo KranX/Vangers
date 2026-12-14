@@ -53,7 +53,7 @@ int main() {
 	Check(host.InstallRequire(&error), "install require", error);
 	Check(
 		Run(engine,
-			"assert(type(vangers.require) == 'function', 'require api')",
+			"assert(type(vangers.api.require) == 'function', 'require api')",
 			"require api",
 			&error),
 		"require is installed",
@@ -66,7 +66,7 @@ int main() {
 	Check(
 		Run(engine,
 			"vangers.module_trace = ''; "
-			"local root = vangers.require('root'); "
+			"local root = vangers.api.require('root'); "
 			"assert(vangers.module_trace == 'root;dep;', vangers.module_trace); "
 			"assert(type(root) == 'table' and root.name == 'root', 'module value'); "
 			"assert(root.local_value == 'root-local', 'module state'); "
@@ -80,8 +80,8 @@ int main() {
 
 	Check(
 		Run(engine,
-			"local first = vangers.require('root'); "
-			"local second = vangers.require('root'); "
+			"local first = vangers.api.require('root'); "
+			"local second = vangers.api.require('root'); "
 			"assert(first == second, 'module value must be cached'); "
 			"assert(vangers.module_trace == 'root;dep;', 'require must be cached')",
 			"require cache",
@@ -92,7 +92,7 @@ int main() {
 
 	Check(
 		Run(engine,
-			"local ok, err = pcall(vangers.require, 'missing_module'); "
+			"local ok, err = pcall(vangers.api.require, 'missing_module'); "
 			"assert(not ok, 'missing module must fail'); "
 			"assert(tostring(err):find('missing_module') ~= nil, tostring(err))",
 			"require missing",
@@ -104,7 +104,7 @@ int main() {
 	Check(
 		Run(engine,
 			"vangers.module_trace = ''; "
-			"local ok, err = pcall(vangers.require, 'cycle_a'); "
+			"local ok, err = pcall(vangers.api.require, 'cycle_a'); "
 			"assert(not ok, 'cycle must fail'); "
 			"assert(tostring(err):find('module cycle') ~= nil, tostring(err))",
 			"require cycle",
@@ -189,7 +189,7 @@ int main() {
 	Check(host.RequireModule("disable_me", &error), "load disable_me", error);
 	Check(
 		Run(engine,
-			"local module = vangers.require('disable_me'); "
+			"local module = vangers.api.require('disable_me'); "
 			"assert(module.count == 1, 'fresh module state')",
 			"disable_me value",
 			&error),
@@ -205,7 +205,7 @@ int main() {
 	Check(host.RequireModule("disable_me", &error), "module loads after enable", error);
 	Check(
 		Run(engine,
-			"local module = vangers.require('disable_me'); "
+			"local module = vangers.api.require('disable_me'); "
 			"assert(module.count == 1, 'module must start from a fresh environment')",
 			"disable_me reload value",
 			&error),
@@ -300,7 +300,7 @@ int main() {
 		Run(engine,
 			"assert(vangers.mod_probe.good == 1, 'good mod probe'); "
 			"assert(vangers.mod_probe.dependent == 1, 'dependent mod probe'); "
-			"local mod = vangers.require('good'); "
+			"local mod = vangers.api.require('good'); "
 			"assert(type(mod) == 'table' and mod.name == 'good', 'mod value')",
 			"mod probes",
 			&error),

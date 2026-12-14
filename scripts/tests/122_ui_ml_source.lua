@@ -4,11 +4,11 @@
 -- sources with the dev-only vangers_ui_content_ir tool. These checks pin the
 -- schema and the canonical B-Zone speech-unlock fix (upstream a58af3ac) so the
 -- runtime repair can be retired together with the compiled ML block.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
-local source = vangers.require("data/ml/escaves")
+local source = vangers.api.require("data/ml/escaves")
 expect_true(type(source) == "string", "ML data module must return TOML text")
-local data = vangers.toml.parse(source)
+local data = vangers.content.toml.parse(source)
 
 expect_equal(data.startup_time, 30)
 expect_equal(data.shutdown_time, 50)

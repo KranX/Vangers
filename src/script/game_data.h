@@ -242,7 +242,7 @@ class GameData {
 		return loaded_content_packs_;
 	}
 
-	// Opt-in publication of the sealed base type catalog as vangers.types.
+	// Opt-in publication of the sealed base type catalog as vangers.content.types.
 	// The default is off until the extensible-type phases are accepted.
 	void SetExtTypesEnabled(bool enabled) noexcept {
 		ext_types_enabled_ = enabled;

@@ -265,9 +265,9 @@ class LiveModeSink {
 };
 
 // Bridge from a running game's uvsVanger list into the scripting layer. It
-// owns the Lua VM, publishes vangers.game snapshots and emits the normal
+// owns the Lua VM, publishes vangers.world snapshots and emits the normal
 // entity/world tick events. Scripts may queue a bounded set of commands through
-// vangers.game.command; commands are applied after the events through the
+// vangers.world.command; commands are applied after the events through the
 // registered sink.
 class LiveScriptSession {
   public:
@@ -578,12 +578,8 @@ class LiveScriptSession {
 	void RecordDecisionError(std::string message);
 	void RecordTabutaskError(std::string message);
 	void RecordModeError(std::string message);
-	bool DispatchGameModeHooks(std::string *error = nullptr);
 	void TickLiveMode();
-	bool CallGameModeHook(std::string_view hook, bool finished, std::string *error = nullptr);
 	void PushGameModeContext(lua_State *L, bool finished);
-	void ClearGameModeHandlers();
-	static int LuaModeRegister(lua_State *L);
 	static int LuaModeContext(lua_State *L);
 	static int LuaModeConfig(lua_State *L);
 	static int LuaModeObjectType(lua_State *L);
@@ -591,7 +587,6 @@ class LiveScriptSession {
 	static int LuaModeSetCompass(lua_State *L);
 	static int LuaModeSetSpawn(lua_State *L);
 	static int LuaModeMessage(lua_State *L);
-	static int LuaModeDispatch(lua_State *L);
 	bool ApplyCommands(std::string *error = nullptr);
 	bool DrainIntents(std::string *error = nullptr);
 	void DrainNetworkIntents();
@@ -638,11 +633,7 @@ class LiveScriptSession {
 	LiveModeSink *mode_sink_ = nullptr;
 	LiveGameModeContext game_mode_context_;
 	std::int64_t now_ms_ = 0;
-	std::map<std::string, int> game_mode_handlers_;
-	std::string active_game_mode_name_;
 	std::string game_mode_finish_reason_;
-	bool game_mode_started_ = false;
-	bool game_mode_host_ = false;
 	bool game_mode_finished_ = false;
 	bool game_mode_finish_requested_ = false;
 	std::string live_mode_name_;

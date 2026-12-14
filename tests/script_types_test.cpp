@@ -771,37 +771,37 @@ int main() {
 	Check(data.RegisterLua(engine, &error), "register game data with types", error);
 	Check(
 		engine.LoadString(
-			"assert(type(vangers.types) == 'table', 'types table'); "
-			"assert(vangers.types.sealed() == true, 'sealed'); "
-			"assert(vangers.types.count('item') == 2, 'item count'); "
-			"local gun = vangers.types.get('item', 'TEST_GUN'); "
+			"assert(type(vangers.content.types) == 'table', 'types table'); "
+			"assert(vangers.content.types.sealed() == true, 'sealed'); "
+			"assert(vangers.content.types.count('item') == 2, 'item count'); "
+			"local gun = vangers.content.types.get('item', 'TEST_GUN'); "
 			"assert(gun ~= nil, 'get short name'); "
 			"assert(gun.name == 'base:item/TEST_GUN', 'canonical name'); "
 			"assert(gun.category == 'item', 'category'); "
 			"assert(gun.source == 'base', 'source'); "
 			"assert(gun.legacy_id == 1, 'legacy id'); "
 			"assert(gun.runtime_id == 1, 'runtime id'); "
-			"assert(vangers.types.get('item', 'base:item/TEST_GUN').name == gun.name, "
+			"assert(vangers.content.types.get('item', 'base:item/TEST_GUN').name == gun.name, "
 			"'canonical get'); "
-			"assert(vangers.types.get('item', 'base:TEST_GUN').name == gun.name, "
+			"assert(vangers.content.types.get('item', 'base:TEST_GUN').name == gun.name, "
 			"'base alias get'); "
-			"assert(vangers.types.exists('item', 'TEST_GUN'), 'exists'); "
-			"assert(vangers.types.legacy_id('item', 'TEST_GUN') == 1, 'legacy_id'); "
-			"assert(vangers.types.count('world') == 2, 'world count'); "
-			"assert(vangers.types.get('world', 'TestWorld').legacy_id == 1, 'world id'); "
-			"assert(vangers.types.count('bunch') == 1, 'bunch count'); "
-			"assert(vangers.types.get('bunch', 'Eleepods') ~= nil, 'bunch lookup'); "
-			"assert(vangers.types.count('music') == 10, 'music count'); "
-			"assert(vangers.types.get('music', 'ST_INTRO') ~= nil, 'music lookup'); "
-			"local list = vangers.types.list('item'); "
+			"assert(vangers.content.types.exists('item', 'TEST_GUN'), 'exists'); "
+			"assert(vangers.content.types.legacy_id('item', 'TEST_GUN') == 1, 'legacy_id'); "
+			"assert(vangers.content.types.count('world') == 2, 'world count'); "
+			"assert(vangers.content.types.get('world', 'TestWorld').legacy_id == 1, 'world id'); "
+			"assert(vangers.content.types.count('bunch') == 1, 'bunch count'); "
+			"assert(vangers.content.types.get('bunch', 'Eleepods') ~= nil, 'bunch lookup'); "
+			"assert(vangers.content.types.count('music') == 10, 'music count'); "
+			"assert(vangers.content.types.get('music', 'ST_INTRO') ~= nil, 'music lookup'); "
+			"local list = vangers.content.types.list('item'); "
 			"assert(#list == 2, 'list length'); "
 			"assert(list[1].name < list[2].name, 'list order'); "
-			"assert(vangers.types.sim_hash() ~= 0, 'sim hash'); "
-			"assert(vangers.types.content_hash() ~= 0, 'content hash'); "
-			"assert(#vangers.types.categories() == 17, 'categories'); "
-			"assert(vangers.types.count('model') == 4, 'model count'); "
-			"assert(vangers.types.get('model', 'Ctor').legacy_id == 2, 'model id'); "
-			"local ok = pcall(function() vangers.types.extra = 1 end); "
+			"assert(vangers.content.types.sim_hash() ~= 0, 'sim hash'); "
+			"assert(vangers.content.types.content_hash() ~= 0, 'content hash'); "
+			"assert(#vangers.content.types.categories() == 17, 'categories'); "
+			"assert(vangers.content.types.count('model') == 4, 'model count'); "
+			"assert(vangers.content.types.get('model', 'Ctor').legacy_id == 2, 'model id'); "
+			"local ok = pcall(function() vangers.content.types.extra = 1 end); "
 			"assert(not ok, 'types are read-only'); "
 			"local ok2 = pcall(function() gun.name = 'x' end); "
 			"assert(not ok2, 'records are read-only')",
@@ -851,7 +851,7 @@ int main() {
 	Check(off.RegisterLua(off_engine, &error), "register opt-out data", error);
 	Check(
 		off_engine.LoadString(
-			"assert(vangers.types == nil, 'types are off by default')", "types opt-out", &error
+			"assert(vangers.content.types == nil, 'types are off by default')", "types opt-out", &error
 		),
 		"types are opt-in",
 		error

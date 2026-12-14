@@ -541,7 +541,7 @@ int main() {
 	// Live text catalogs feed the same provider used by the legacy .text loader.
 	Check(
 		Run(session.Engine(),
-			"vangers.live.text.add(vangers.text.new('en', "
+			"vangers.live.text.add(vangers.content.text.new('en', "
 			"{ ['data/test.text'] = 'hello\\0world' }))",
 			"register text catalog"),
 		"register text catalog"

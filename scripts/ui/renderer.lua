@@ -5,16 +5,16 @@ vangers.ui = vangers.ui or {}
 local renderer = vangers.ui.renderer or {}
 vangers.ui.renderer = renderer
 
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
-vangers.require("ui/state")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
+vangers.api.require("ui/state")
 
 local layout = vangers.ui.layout
 local screen = vangers.ui.screen
 local state = vangers.ui
-local text = vangers.require("ui/text")
-local text_api = vangers.text
+local text = vangers.api.require("ui/text")
+local text_api = vangers.content.text
 
 renderer.state = nil
 
@@ -142,7 +142,7 @@ local function get_screen(name)
 		error("screen name must be a non-empty string", 3)
 	end
 	if screen_cache[name] == nil then
-		screen_cache[name] = vangers.require("ui/screens/" .. name)
+		screen_cache[name] = vangers.api.require("ui/screens/" .. name)
 	end
 	return screen_cache[name]
 end

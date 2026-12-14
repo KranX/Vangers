@@ -1,6 +1,6 @@
 -- Domain registry and migration coverage.
 
-vangers.require("core/domains")
+vangers.api.require("core/domains")
 
 local domains = vangers.domains
 

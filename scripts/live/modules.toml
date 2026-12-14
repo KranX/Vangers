@@ -1,6 +1,6 @@
 # Live gameplay module plan, loaded by the running game after live/init.lua.
 #
-# `name` is passed to vangers.require() and resolved inside the script root.
+# `name` is passed to vangers.api.require() and resolved inside the script root.
 # Optional `domains` gates the module with --script-domain=<a,b>: an empty or
 # missing list always loads; otherwise at least one listed domain must be
 # enabled. Empty --script-domain enables every module.

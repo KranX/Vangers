@@ -81,7 +81,7 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"vangers.require('core/commands')\n"
+			"vangers.api.require('core/commands')\n"
 			"assert(type(vangers.commands) == 'table')\n"
 			"assert(vangers.commands.DEFAULT_LIMIT == 64)\n"
 			"local names = vangers.commands.names()\n"
@@ -239,7 +239,7 @@ int main() {
 		"commands backend results"
 	);
 
-	// Live integration: the same module targets vangers.game.command and the
+	// Live integration: the same module targets vangers.world.command and the
 	// host still performs its full actor/state validation at queue time.
 	LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
 	Check(session.Initialize(&error), "initialize live session", error);
@@ -266,8 +266,8 @@ int main() {
 	Check(
 		Load(
 			session.Engine(),
-			"vangers.require('core/commands')\n"
-			"local queue = vangers.commands.new(vangers.game.command)\n"
+			"vangers.api.require('core/commands')\n"
+			"local queue = vangers.commands.new(vangers.world.command)\n"
 			"assert(queue:add_item(1, 'TEST_GUN', 2))\n"
 			"assert(queue:move(1, 10, 20))\n"
 			"assert(queue:size() == 2)\n"
@@ -300,7 +300,7 @@ int main() {
 	}
 	Check(
 		NumberIs(
-			session.Engine(), "vangers.game.command.results()[1].type == 'add_item' and 1 or 0", 1
+			session.Engine(), "vangers.world.command.results()[1].type == 'add_item' and 1 or 0", 1
 		),
 		"live command results exposed"
 	);

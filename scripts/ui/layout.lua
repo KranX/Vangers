@@ -74,10 +74,10 @@ end
 
 function layout.parse(source)
 	assert(type(source) == "string", "layout source must be a TOML string")
-	if type(vangers.toml) ~= "table" or type(vangers.toml.parse) ~= "function" then
-		fail("vangers.toml is not loaded; require data/toml first")
+	if type(vangers.content.toml) ~= "table" or type(vangers.content.toml.parse) ~= "function" then
+		fail("vangers.content.toml is not loaded; require data/toml first")
 	end
-	return vangers.toml.parse(source)
+	return vangers.content.toml.parse(source)
 end
 
 function layout.validate(screen, allowed_actions)
@@ -489,7 +489,7 @@ end
 
 function layout.load(module_name, allowed_actions)
 	assert(type(module_name) == "string", "layout module name must be a string")
-	local source = vangers.require(module_name)
+	local source = vangers.api.require(module_name)
 	if type(source) ~= "string" then
 		return nil, "layout module did not return TOML text: " .. module_name
 	end

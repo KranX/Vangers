@@ -1,6 +1,6 @@
 -- LAN server list action validation. The native iScreen keeps the server rows,
 -- Up/Update/Down and Back events; the layout only names the source intents.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local actions = {
 	back = function()

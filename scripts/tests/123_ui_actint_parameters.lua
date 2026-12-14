@@ -4,11 +4,11 @@
 -- actint/mech_prm.inc sources with the dev-only vangers_ui_content_ir tool.
 -- These checks pin the item ids, mech types and the fixed parameter slots that
 -- the ActInt shop/inventory panels read through pData.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
-local source = vangers.require("data/actint/parameters")
+local source = vangers.api.require("data/actint/parameters")
 expect_true(type(source) == "string", "ActInt parameters must return TOML text")
-local data = vangers.toml.parse(source)
+local data = vangers.content.toml.parse(source)
 
 expect_equal(#data.items, 16)
 expect_equal(#data.mechs, 24)

@@ -410,7 +410,7 @@ int PushCommandResult(lua_State *L, bool ok, const std::string &error) {
 int QueueItemCommand(lua_State *L, LiveCommandType type) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -448,7 +448,7 @@ int LuaGameCommandDropItem(lua_State *L) {
 int LuaGameCommandUseItem(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::UseItem;
@@ -470,7 +470,7 @@ int LuaGameCommandUseItem(lua_State *L) {
 int LuaGameCommandAttachDevice(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::AttachDevice;
@@ -497,7 +497,7 @@ int LuaGameCommandAttachDevice(lua_State *L) {
 int LuaGameCommandDetachDevice(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::DetachDevice;
@@ -519,7 +519,7 @@ int LuaGameCommandDetachDevice(lua_State *L) {
 int LuaGameCommandWeapon(lua_State *L, LiveCommandType type) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	LiveCommand command;
 	command.type = type;
@@ -578,7 +578,7 @@ int LuaGameCommandAssortItem(lua_State *L) {
 int LuaGameCommandRestockMech(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -604,7 +604,7 @@ int LuaGameCommandRestockMech(lua_State *L) {
 int LuaGameCommandBuyMech(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -629,7 +629,7 @@ int LuaGameCommandBuyMech(lua_State *L) {
 int LuaGameCommandSellMech(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -654,7 +654,7 @@ int LuaGameCommandSellMech(lua_State *L) {
 int LuaGameCommandMove(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -682,7 +682,7 @@ int LuaGameCommandMove(lua_State *L) {
 int LuaGameCommandSpawn(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	if (lua_type(L, 1) != LUA_TSTRING) {
 		return PushCommandResult(L, false, "scripted object type must be a string");
@@ -711,7 +711,7 @@ int LuaGameCommandSpawn(lua_State *L) {
 int LuaGameCommandDespawn(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	const lua_Integer id = luaL_checkinteger(L, 1);
 	if (id <= 0 || id > 0x7fffffffLL) {
@@ -730,7 +730,7 @@ int LuaGameCommandDespawn(lua_State *L) {
 int LuaGameCommandSpawnEffect(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	if (lua_type(L, 1) != LUA_TSTRING) {
 		return PushCommandResult(L, false, "scripted effect type must be a string");
@@ -759,7 +759,7 @@ int LuaGameCommandSpawnEffect(lua_State *L) {
 int LuaGameCommandDespawnEffect(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	const lua_Integer id = luaL_checkinteger(L, 1);
 	if (id <= 0 || id > 0x7fffffffLL) {
@@ -778,7 +778,7 @@ int LuaGameCommandDespawnEffect(lua_State *L) {
 int LuaGameCommandSpawnScripted(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	std::size_t category_length = 0;
 	const char *category = luaL_checklstring(L, 1, &category_length);
@@ -804,7 +804,7 @@ int LuaGameCommandSpawnScripted(lua_State *L) {
 int LuaGameCommandDespawnScripted(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	std::size_t category_length = 0;
 	const char *category = luaL_checklstring(L, 1, &category_length);
@@ -826,7 +826,7 @@ int LuaGameCommandDespawnScripted(lua_State *L) {
 int LuaGameCommandDestination(lua_State *L, LiveCommandType type) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -876,7 +876,7 @@ int LuaGameCommandUniverseTravel(lua_State *L) {
 int LuaGameCommandSetStage(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -898,7 +898,7 @@ int LuaGameCommandSetStage(lua_State *L) {
 int LuaGameCommandResource(lua_State *L, LiveCommandType type) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	LiveCommand command;
@@ -932,7 +932,7 @@ int LuaGameCommandSetOxygen(lua_State *L) {
 int LuaGameCommandDamage(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::Damage;
@@ -1026,7 +1026,7 @@ const char *CommandTypeName(LiveCommandType type) {
 int LuaGameCommandResults(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	lua_newtable(L);
@@ -1094,7 +1094,7 @@ void PushMechList(lua_State *L, const std::vector<LiveShopMech> &mechs) {
 int LuaGameShop(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
+		return luaL_error(L, "vangers.world is unavailable");
 	}
 
 	const LiveShop &shop = session->Shop();
@@ -2280,7 +2280,6 @@ void LiveScriptSession::Shutdown() {
 	if (tabutask_ != nullptr) {
 		tabutask_.reset();
 	}
-	ClearGameModeHandlers();
 	if (engine_.IsInitialized()) {
 		engine_.Shutdown();
 	}
@@ -2596,9 +2595,6 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 	input_events_.clear();
 	TickLiveMode();
-	if (!DispatchGameModeHooks(error)) {
-		return false;
-	}
 	if (!hooks_->OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
@@ -2666,7 +2662,6 @@ bool LiveScriptSession::Reload(std::string *error) {
 	network_creates_.clear();
 	network_updates_.clear();
 	network_deletes_.clear();
-	ClearGameModeHandlers();
 	return host_->ReloadAll(error);
 }
 
@@ -4438,30 +4433,6 @@ int LuaNetMapSize(lua_State *L) {
 	return 2;
 }
 
-int LiveScriptSession::LuaModeRegister(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
-	}
-	const char *name = luaL_checkstring(L, 1);
-	luaL_checktype(L, 2, LUA_TTABLE);
-	const std::string mode_name(name);
-	if (mode_name.empty() || mode_name.size() > 96) {
-		return luaL_error(L, "mode name must be 1..96 bytes");
-	}
-	lua_pushvalue(L, 2);
-	const int reference = luaL_ref(L, LUA_REGISTRYINDEX);
-	const auto existing = session->game_mode_handlers_.find(mode_name);
-	if (existing != session->game_mode_handlers_.end()) {
-		luaL_unref(L, LUA_REGISTRYINDEX, existing->second);
-		session->game_mode_handlers_[mode_name] = reference;
-	} else {
-		session->game_mode_handlers_.emplace(mode_name, reference);
-	}
-	lua_pushboolean(L, 1);
-	return 1;
-}
-
 void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
 	lua_newtable(L);
 	lua_pushboolean(L, game_mode_context_.active ? 1 : 0);
@@ -4509,7 +4480,7 @@ void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
 int LiveScriptSession::LuaModeContext(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	session->PushGameModeContext(L, session->game_mode_finished_);
 	return 1;
@@ -4518,7 +4489,7 @@ int LiveScriptSession::LuaModeContext(lua_State *L) {
 int LiveScriptSession::LuaModeConfig(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (lua_isnoneornil(L, 1)) {
 		lua_newtable(L);
@@ -4549,7 +4520,7 @@ int LiveScriptSession::LuaModeObjectType(lua_State *L) {
 int LiveScriptSession::LuaModeFinish(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
 		session->game_mode_context_.kind != "scripted") {
@@ -4584,7 +4555,7 @@ int LiveScriptSession::LuaModeFinish(lua_State *L) {
 int LiveScriptSession::LuaModeSetCompass(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
 		session->game_mode_context_.kind != "scripted") {
@@ -4618,7 +4589,7 @@ int LiveScriptSession::LuaModeSetCompass(lua_State *L) {
 int LiveScriptSession::LuaModeSetSpawn(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
 		session->game_mode_context_.kind != "scripted") {
@@ -4646,7 +4617,7 @@ int LiveScriptSession::LuaModeSetSpawn(lua_State *L) {
 int LiveScriptSession::LuaModeMessage(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
-		return luaL_error(L, "vangers.mode is unavailable");
+		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
 		session->game_mode_context_.kind != "scripted") {
@@ -4668,46 +4639,9 @@ int LiveScriptSession::LuaModeMessage(lua_State *L) {
 	return 1;
 }
 
-int LiveScriptSession::LuaModeDispatch(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return 0;
-	}
-	const char *hook = luaL_checkstring(L, 1);
-	const bool finished = lua_toboolean(L, 2) != 0;
-	const auto handler = session->game_mode_handlers_.find(session->active_game_mode_name_);
-	if (handler == session->game_mode_handlers_.end()) {
-		return 0;
-	}
-	lua_rawgeti(L, LUA_REGISTRYINDEX, handler->second);
-	lua_getfield(L, -1, hook);
-	if (!lua_isfunction(L, -1)) {
-		lua_pop(L, 2);
-		return 0;
-	}
-	session->PushGameModeContext(L, finished);
-	lua_call(L, 1, 0);
-	lua_pop(L, 1);
-	return 0;
-}
-
 void LiveScriptSession::RecordModeError(std::string message) {
 	++mode_failures_;
 	last_mode_error_ = std::move(message);
-}
-
-bool LiveScriptSession::CallGameModeHook(
-	std::string_view hook,
-	bool finished,
-	std::string *error
-) {
-	if (game_mode_handlers_.find(active_game_mode_name_) == game_mode_handlers_.end()) {
-		return true;
-	}
-	std::vector<DecisionValue> arguments;
-	arguments.push_back(DecisionValue::String(std::string(hook)));
-	arguments.push_back(DecisionValue::Boolean(finished));
-	return engine_.CallDecision("vangers.mode.__dispatch", arguments, nullptr, error);
 }
 
 void LiveScriptSession::TickLiveMode() {
@@ -4769,98 +4703,6 @@ void LiveScriptSession::TickLiveMode() {
 			mode_sink_->Finish(behaviors.ModeFinishReason(name));
 		}
 	}
-}
-
-bool LiveScriptSession::DispatchGameModeHooks(std::string *error) {
-	(void)error;
-	if (game_mode_context_.active && scripted_runtime_ != nullptr &&
-		scripted_runtime_->Behaviors().HasMode(game_mode_context_.name)) {
-		// Schema 2 modes own their hooks in LiveBehaviorHost; do not also report
-		// a missing legacy vangers.mode handler.
-		return true;
-	}
-	if (game_mode_context_.active && game_mode_context_.kind != "scripted") {
-		// Built-in C++ drivers keep their own runtime; Lua mode hooks are only
-		// for the scripted kind.
-		active_game_mode_name_.clear();
-		game_mode_started_ = false;
-		game_mode_host_ = false;
-		game_mode_finished_ = false;
-		game_mode_finish_requested_ = false;
-		game_mode_finish_reason_.clear();
-		return true;
-	}
-	if (!game_mode_context_.active) {
-		active_game_mode_name_.clear();
-		game_mode_started_ = false;
-		game_mode_host_ = false;
-		game_mode_finished_ = false;
-		game_mode_finish_requested_ = false;
-		game_mode_finish_reason_.clear();
-		return true;
-	}
-	if (game_mode_context_.name != active_game_mode_name_) {
-		active_game_mode_name_ = game_mode_context_.name;
-		game_mode_started_ = false;
-		game_mode_host_ = false;
-		game_mode_finished_ = false;
-		game_mode_finish_requested_ = false;
-		game_mode_finish_reason_.clear();
-	}
-	if (game_mode_handlers_.find(active_game_mode_name_) == game_mode_handlers_.end()) {
-		if (!game_mode_started_) {
-			game_mode_started_ = true;
-			RecordModeError(
-				"scripted mode has no Lua handler: " + active_game_mode_name_
-			);
-		}
-		return true;
-	}
-
-	auto invoke = [&](const char *hook, bool finished) {
-		std::string hook_error;
-		if (!CallGameModeHook(hook, finished, &hook_error)) {
-			RecordModeError(std::string(hook) + ": " + hook_error);
-		}
-	};
-	if (!game_mode_started_) {
-		game_mode_started_ = true;
-		invoke("on_start", false);
-	}
-	if (game_mode_context_.host && !game_mode_host_) {
-		game_mode_host_ = true;
-		invoke("on_host_start", false);
-	} else if (!game_mode_context_.host) {
-		game_mode_host_ = false;
-	}
-	if (!game_mode_finished_ && game_mode_finish_requested_) {
-		game_mode_finished_ = true;
-		invoke("on_finish", true);
-	}
-	if (!game_mode_finished_) {
-		invoke("on_tick", false);
-	}
-	if (!game_mode_finished_ && game_mode_finish_requested_) {
-		game_mode_finished_ = true;
-		invoke("on_finish", true);
-	}
-	return true;
-}
-
-void LiveScriptSession::ClearGameModeHandlers() {
-	lua_State *L = engine_.LuaState();
-	if (L != nullptr) {
-		for (const auto &entry : game_mode_handlers_) {
-			luaL_unref(L, LUA_REGISTRYINDEX, entry.second);
-		}
-	}
-	game_mode_handlers_.clear();
-	active_game_mode_name_.clear();
-	game_mode_started_ = false;
-	game_mode_host_ = false;
-	game_mode_finished_ = false;
-	game_mode_finish_requested_ = false;
-	game_mode_finish_reason_.clear();
 }
 
 void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
@@ -5098,11 +4940,7 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	set_world_command("get_results", LuaGameCommandResults);
 	lua_setfield(L, -2, "command");
 
-	lua_pushvalue(L, -1);
 	lua_setfield(L, vangers_index, "world");
-	lua_pushvalue(L, -1);
-	lua_setfield(L, vangers_index, "sim");
-	lua_setfield(L, vangers_index, "game");
 
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);
@@ -5111,15 +4949,6 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaNetGet, 1);
 	lua_setfield(L, -2, "get");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaNetCreate, 1);
-	lua_setfield(L, -2, "create");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaNetUpdate, 1);
-	lua_setfield(L, -2, "update");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaNetDelete, 1);
-	lua_setfield(L, -2, "delete");
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaNetStation, 1);
 	lua_setfield(L, -2, "station");
@@ -5212,21 +5041,12 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "request");
 	lua_newtable(L);
 	lua_setfield(L, -2, "actions");
-	lua_pushvalue(L, -1);
-	lua_setfield(L, vangers_index, "player");
 	lua_setfield(L, vangers_index, "input");
 
 	lua_newtable(L);
 	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LiveScriptSession::LuaModeRegister, 1);
-	lua_setfield(L, -2, "register");
-	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeContext, 1);
 	lua_setfield(L, -2, "context");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LiveScriptSession::LuaModeConfig, 1);
-	lua_setfield(L, -2, "config");
-
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeConfig, 1);
 	lua_setfield(L, -2, "setting");
@@ -5245,16 +5065,8 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "set_spawn");
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LiveScriptSession::LuaModeMessage, 1);
-	lua_setfield(L, -2, "message");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LiveScriptSession::LuaModeMessage, 1);
 	lua_setfield(L, -2, "show_message");
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LiveScriptSession::LuaModeDispatch, 1);
-	lua_setfield(L, -2, "__dispatch");
-	lua_pushvalue(L, -1);
 	lua_setfield(L, vangers_index, "multiplayer_mode");
-	lua_setfield(L, vangers_index, "mode");
 
 	lua_pop(L, 1); // vangers
 	return true;

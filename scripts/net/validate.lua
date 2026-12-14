@@ -1,6 +1,6 @@
 -- Shared server-ready validation for command and event payloads.
-vangers.require("core/commands")
-vangers.require("core/events")
+vangers.api.require("core/commands")
+vangers.api.require("core/events")
 
 vangers.net = vangers.net or {}
 local validate = vangers.net.validate or {}

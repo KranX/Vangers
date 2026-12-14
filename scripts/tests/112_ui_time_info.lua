@@ -1,7 +1,7 @@
 -- Time InfoPanel rows from ui/panels/time_info. ActInt keeps the panel pixels
 -- and the special time color; this pins the day label and spacing.
-vangers.require("ui/text")
-local time_info = vangers.require("ui/panels/time_info")
+vangers.api.require("ui/text")
+local time_info = vangers.api.require("ui/panels/time_info")
 
 test("time info pads the day and formats hh:mm:ss", function()
 	local rows = time_info.lines(5, 3, 4, 9)
@@ -37,7 +37,7 @@ test("time info rejects out-of-range fields", function()
 end)
 
 test("time info label follows the active language", function()
-	local text = vangers.require("ui/text")
+	local text = vangers.api.require("ui/text")
 	text.select("ru")
 	local rows = time_info.lines(1, 0, 0, 0)
 	expect_equal(rows[1].text, "День")

@@ -1,17 +1,17 @@
 -- Behavioral unit tests for the Lua rule modules.
 
-vangers.require("rules/armor")
-vangers.require("rules/bullets")
-vangers.require("rules/clock")
-vangers.require("rules/devices")
-vangers.require("rules/economy")
-vangers.require("rules/effects")
-vangers.require("rules/energy")
-vangers.require("rules/items")
-vangers.require("rules/legacy")
-vangers.require("rules/mechs")
-vangers.require("rules/trade")
-vangers.require("rules/weapons")
+vangers.api.require("rules/armor")
+vangers.api.require("rules/bullets")
+vangers.api.require("rules/clock")
+vangers.api.require("rules/devices")
+vangers.api.require("rules/economy")
+vangers.api.require("rules/effects")
+vangers.api.require("rules/energy")
+vangers.api.require("rules/items")
+vangers.api.require("rules/legacy")
+vangers.api.require("rules/mechs")
+vangers.api.require("rules/trade")
+vangers.api.require("rules/weapons")
 
 local rules = vangers.rules
 

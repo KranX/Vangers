@@ -1,6 +1,6 @@
 -- Right-side shop InfoPanel: owned mech name + sell price.
-vangers.require("ui/text")
-local shop_info = vangers.require("ui/panels/shop_info")
+vangers.api.require("ui/text")
+local shop_info = vangers.api.require("ui/panels/shop_info")
 
 test("shop info panel formats a mech and sell price", function()
 	local rows = shop_info.lines("Mech", true, 42, true, false)
@@ -32,7 +32,7 @@ test("shop info decision flattens text and highlight pairs", function()
 end)
 
 test("shop info labels follow the active language", function()
-	local text = vangers.require("ui/text")
+	local text = vangers.api.require("ui/text")
 	text.select("ru")
 	local rows = shop_info.lines("Мех", true, 42, true, false)
 	expect_equal(rows[2].text, "Цена: 42 $")

@@ -3,11 +3,11 @@
 -- `.prm`/`.inc` files: packs are plain Lua tables, validation is deterministic,
 -- and the registry is read-only from gameplay scripts. Rendering, physics and
 -- the actual legacy data structures remain in C++.
-vangers.data = vangers.data or {}
 local content = vangers.content
-	or (vangers.data ~= nil and vangers.data.content)
-	or {}
-vangers.content = content
+if content == nil then
+	content = {}
+	vangers.content = content
+end
 
 content.kind = {
 	item = "items",
@@ -52,7 +52,7 @@ local arrays = {
 }
 
 -- These sections are startup-only runtime types. They are validated here and
--- delegated to the sealed C++ registry through vangers.types.register.
+-- delegated to the sealed C++ registry through vangers.content.types.register.
 local type_sections = {
 	objects = "object",
 	effects = "effect",
@@ -251,10 +251,10 @@ end
 -- `[[quests]]`, `[[screens]]`) into the same table accepted by validate/register.
 function content.from_toml(source)
 	assert(type(source) == "string", "content TOML must be a string")
-	if type(vangers.toml) ~= "table" or type(vangers.toml.parse) ~= "function" then
-		fail("vangers.toml is not loaded; require data/toml first")
+	if type(content.toml) ~= "table" or type(content.toml.parse) ~= "function" then
+		fail("vangers.content.toml is not loaded; require data/toml first")
 	end
-	return vangers.toml.parse(source)
+	return content.toml.parse(source)
 end
 
 function content.validate(pack)
@@ -368,10 +368,11 @@ function content.register(pack)
 				if registry[kind][entry.name] ~= nil then
 					return nil, "duplicate " .. kind .. " name in registry: " .. entry.name
 				end
-				if kind == "items" and vangers.data.define_item ~= nil and
-					vangers.data.item ~= nil then
-					if vangers.data.item(entry.name) ~= nil or
-						vangers.data.item(tostring(entry.type)) ~= nil then
+				if kind == "items" and content.data ~= nil and
+					content.data.define_item ~= nil and
+					content.data.item ~= nil then
+					if content.data.item(entry.name) ~= nil or
+						content.data.item(tostring(entry.type)) ~= nil then
 						return nil, "item already exists in game data: " .. entry.name
 					end
 				end
@@ -379,10 +380,10 @@ function content.register(pack)
 			for _, entry in ipairs(entries) do
 				local type_category = type_sections[array_name]
 				if type_category ~= nil then
-					if vangers.types == nil or vangers.types.register == nil then
-						return nil, "vangers.types is unavailable; run with --ext-types=on"
+					if content.types == nil or content.types.register == nil then
+						return nil, "vangers.content.types is unavailable; run with --ext-types=on"
 					end
-					local ok, type_err = pcall(vangers.types.register, {
+					local ok, type_err = pcall(content.types.register, {
 						category = type_category,
 						name = entry.name,
 						version = entry.version,
@@ -393,8 +394,9 @@ function content.register(pack)
 					end
 				end
 				registry[kind][entry.name] = freeze(copy(entry))
-				if kind == "items" and vangers.data.define_item ~= nil then
-					local ok, define_err = pcall(vangers.data.define_item, entry)
+				if kind == "items" and content.data ~= nil and
+					content.data.define_item ~= nil then
+					local ok, define_err = pcall(content.data.define_item, entry)
 					if not ok then
 						return nil, "define_item failed for " .. entry.name .. ": "
 							.. tostring(define_err)

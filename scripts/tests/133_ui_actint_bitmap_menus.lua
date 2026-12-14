@@ -5,12 +5,12 @@
 -- bitmap menu per resolution: the static menu fields and the three BML item
 -- entries. Loaded pixels, BML size/state data and the current camera option
 -- states stay runtime state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/bitmaps/" .. name)
+	local source = vangers.api.require("data/actint/bitmaps/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.bitmap_menus, 1, name .. " bitmap menu count")
 	return data.bitmap_menus[1]
 end

@@ -1,7 +1,7 @@
 -- Inventory item info panel from ui/panels/inventory_info. ActInt keeps the
 -- InfoPanel pixels; this test pins the row order, labels and price rules.
-vangers.require("ui/text")
-local inventory_info = vangers.require("ui/panels/inventory_info")
+vangers.api.require("ui/text")
+local inventory_info = vangers.api.require("ui/panels/inventory_info")
 
 local function texts(rows)
 	local result = {}
@@ -67,7 +67,7 @@ test("inventory info rejects malformed decisions", function()
 end)
 
 test("inventory info labels follow the active language", function()
-	local text = vangers.require("ui/text")
+	local text = vangers.api.require("ui/text")
 	text.select("ru")
 	local rows = inventory_info.lines("РУБОКС", {}, false, "", true, true, 42)
 	expect_equal(rows[2].text, "Цена: 42 $")

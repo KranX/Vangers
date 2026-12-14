@@ -1,7 +1,7 @@
 -- Live escave location chrome. The headless `escave` screen stays a 640x480
 -- shop/mech model; this screen validates the six live bitmap buttons that sit
 -- on the 800x600 location page.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 return screen.new("escave_chrome", {
 	save = function()

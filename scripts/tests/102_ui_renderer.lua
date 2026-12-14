@@ -1,7 +1,7 @@
 -- Layout renderer bridge tests: model loading, text resolution, named-action
 -- validation and navigation. Pixels/input stay in the C++ renderer.
 
-vangers.require("ui/renderer")
+vangers.api.require("ui/renderer")
 
 local renderer = vangers.ui.renderer
 
@@ -235,7 +235,7 @@ test("renderer switches the shared text catalog language", function()
 end)
 
 test("ui text catalogs keep matching keys", function()
-	local catalog = vangers.require("ui/text")
+	local catalog = vangers.api.require("ui/text")
 	for key in pairs(catalog.catalogs.en) do
 		expect_true(catalog.catalogs.ru[key] ~= nil, "missing Russian text: " .. key)
 	end

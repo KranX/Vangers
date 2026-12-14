@@ -1,7 +1,7 @@
 -- World state machine and generation/resource rule tests.
 
-vangers.require("universe/state")
-vangers.require("universe/generation")
+vangers.api.require("universe/state")
+vangers.api.require("universe/generation")
 
 local state = vangers.universe.state
 local generation = vangers.universe.generation

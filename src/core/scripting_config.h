@@ -27,7 +27,7 @@ struct ScriptingConfig {
 	// scripting is on. It falls back to the legacy menu if the model cannot
 	// load. `--ui-renderer=off` forces the legacy menu.
 	bool ui_renderer = true;
-	// Publish the sealed extensible-type registry as `vangers.types` and load
+	// Publish the sealed extensible-type registry as `vangers.content.types` and load
 	// startup content packs. On by default; `--ext-types=off` keeps the legacy
 	// save byte shape and skips pack loading.
 	bool ext_types = true;

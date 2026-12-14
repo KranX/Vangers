@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 return screen.new("parameters", {
 	select_mech = function(payload)

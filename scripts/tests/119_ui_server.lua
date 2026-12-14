@@ -1,10 +1,10 @@
 -- Join-server page: the native offset-0 iscreen draws the title and options;
 -- the layout maps Back (language-specific position) and the LAN/Internet rows
 -- to named actions.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
-local definition = vangers.require("ui/screens/server")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
+local definition = vangers.api.require("ui/screens/server")
 
 local function allowed_actions()
 	local set = {}

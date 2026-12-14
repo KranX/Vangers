@@ -1,9 +1,9 @@
 -- Live escave shop chrome: ten source-first bitmap buttons with l0..l6
 -- variants on the 800-offset shop page. Item/matrix/AVI contents remain ActInt.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
-local definition = vangers.require("ui/screens/escave_shop_chrome")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
+local definition = vangers.api.require("ui/screens/escave_shop_chrome")
 
 local function allowed_actions()
 	local set = {}

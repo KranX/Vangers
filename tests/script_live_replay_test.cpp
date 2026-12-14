@@ -186,23 +186,23 @@ vangers.events.on("world.tick", function(ev)
 	vangers.save.set("replay_roll", roll)
 	vangers.save.set("replay_tick", ev.tick)
 	if ev.tick % 2 == 0 then
-		local ok, err = vangers.game.command.add_item(1, "TEST_GUN", roll)
+		local ok, err = vangers.world.command.add_item(1, "TEST_GUN", roll)
 		assert(ok, err)
 	else
-		local ok, err = vangers.game.command.remove_item(1, "TEST_GUN", 1)
+		local ok, err = vangers.world.command.remove_item(1, "TEST_GUN", 1)
 		assert(ok, err)
 	end
 	if ev.tick % 5 == 0 then
-		local ok, err = vangers.game.command.move(2, ev.tick * 11, ev.tick * 13)
+		local ok, err = vangers.world.command.move(2, ev.tick * 11, ev.tick * 13)
 		assert(ok, err)
 	end
 	if ev.tick % 4 == 0 then
-		local ok, err = vangers.game.command.set_energy(2, 100 + ev.tick)
+		local ok, err = vangers.world.command.set_energy(2, 100 + ev.tick)
 		assert(ok, err)
-		local ok2, err2 = vangers.game.command.set_oxygen(2, ev.tick)
+		local ok2, err2 = vangers.world.command.set_oxygen(2, ev.tick)
 		assert(ok2, err2)
 	end
-	vangers.save.set("replay_hash_in_event", vangers.game.state_hash())
+	vangers.save.set("replay_hash_in_event", vangers.world.state_hash())
 end)
 )lua",
 			"live replay script",
@@ -236,7 +236,7 @@ end)
 		if (tick == 10 || tick == 40) {
 			const std::string expected = HashToHex(session.StateHash());
 			if (!session.Engine().LoadString(
-					"assert(vangers.game.state_hash() == '" + expected +
+					"assert(vangers.world.state_hash() == '" + expected +
 						"', 'state hash mismatch')",
 					"live state hash",
 					&error

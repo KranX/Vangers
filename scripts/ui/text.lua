@@ -6,8 +6,8 @@
 -- legacy CP866 single-byte encoding before measuring and drawing them.
 vangers.ui = vangers.ui or {}
 
-vangers.require("data/text")
-local text = vangers.text
+vangers.api.require("data/text")
+local text = vangers.content.text
 
 local en = {
 	["menu.title"] = "VANGERS",

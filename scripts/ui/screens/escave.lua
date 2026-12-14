@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local function trade(payload)
 	local item = screen.name(payload.item, "item")

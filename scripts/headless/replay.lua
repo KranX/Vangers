@@ -18,9 +18,9 @@ vangers.events.on("world.tick", function(ev)
 	local loot = vangers.rng.int("loot", 1000)
 	local world = vangers.rng.int("world", 1000)
 
-	for _, entity in ipairs(vangers.sim.entities()) do
+	for _, entity in ipairs(vangers.world.entities()) do
 		if entity.kind == "courier" then
-			vangers.sim.order_move(
+			vangers.world.order_move(
 				entity.index,
 				entity.generation,
 				entity.x + (ai % 3),

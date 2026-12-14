@@ -1,7 +1,7 @@
 -- AI profile and destination domains.
 
-vangers.require("ai/profile")
-vangers.require("ai/universe")
+vangers.api.require("ai/profile")
+vangers.api.require("ai/universe")
 
 local profile = vangers.ai.profile
 local universe = vangers.ai.universe

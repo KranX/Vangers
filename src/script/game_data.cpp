@@ -487,7 +487,7 @@ TypeCategory CategoryFromLua(lua_State *L, int index) {
 int LuaTypesGet(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	const TypeCategory category = CategoryFromLua(L, 1);
 	const char *name = luaL_checkstring(L, 2);
@@ -504,7 +504,7 @@ int LuaTypesGet(lua_State *L) {
 int LuaTypesRegister(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	if (lua_type(L, 1) != LUA_TTABLE) {
 		return luaL_error(L, "type registration expects a table");
@@ -631,7 +631,7 @@ int LuaTypesRegister(lua_State *L) {
 int LuaTypesList(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	const TypeCategory category = CategoryFromLua(L, 1);
 	const std::vector<TypeRecord> records = types->List(category);
@@ -648,7 +648,7 @@ int LuaTypesList(lua_State *L) {
 int LuaTypesExists(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	const TypeCategory category = CategoryFromLua(L, 1);
 	const char *name = luaL_checkstring(L, 2);
@@ -659,7 +659,7 @@ int LuaTypesExists(lua_State *L) {
 int LuaTypesCount(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(types->Count(CategoryFromLua(L, 1))));
 	return 1;
@@ -668,7 +668,7 @@ int LuaTypesCount(lua_State *L) {
 int LuaTypesLegacyId(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	const TypeCategory category = CategoryFromLua(L, 1);
 	const char *name = luaL_checkstring(L, 2);
@@ -684,7 +684,7 @@ int LuaTypesLegacyId(lua_State *L) {
 int LuaTypesSimHash(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(types->SimHash()));
 	return 1;
@@ -693,7 +693,7 @@ int LuaTypesSimHash(lua_State *L) {
 int LuaTypesContentHash(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(types->ContentHash()));
 	return 1;
@@ -702,7 +702,7 @@ int LuaTypesContentHash(lua_State *L) {
 int LuaTypesSealed(lua_State *L) {
 	const TypeRegistry *types = TypesFromUpvalue(L);
 	if (types == nullptr) {
-		return luaL_error(L, "vangers.types is unavailable");
+		return luaL_error(L, "vangers.content.types is unavailable");
 	}
 	lua_pushboolean(L, types->IsSealed());
 	return 1;
@@ -765,7 +765,7 @@ const MechDefinition *FindMechByLuaValue(lua_State *L, GameData *data) {
 int LuaDataItem(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const ItemDefinition *item = FindItemByLuaValue(L, data);
 	if (item == nullptr) {
@@ -779,7 +779,7 @@ int LuaDataItem(lua_State *L) {
 int LuaDataMech(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const MechDefinition *mech = FindMechByLuaValue(L, data);
 	if (mech == nullptr) {
@@ -793,7 +793,7 @@ int LuaDataMech(lua_State *L) {
 int LuaDataWorld(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const char *key = luaL_checkstring(L, 1);
 	const WorldDefinition *world = data->FindWorld(key);
@@ -808,7 +808,7 @@ int LuaDataWorld(lua_State *L) {
 int LuaDataPrice(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const char *town = luaL_checkstring(L, 1);
 	const char *item = luaL_checkstring(L, 2);
@@ -824,7 +824,7 @@ int LuaDataPrice(lua_State *L) {
 int LuaDataTown(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const char *key = luaL_checkstring(L, 1);
 	const TownDefinition *town = data->FindTown(key);
@@ -839,7 +839,7 @@ int LuaDataTown(lua_State *L) {
 int LuaDataPassage(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const char *from = luaL_checkstring(L, 1);
 	const char *to = luaL_checkstring(L, 2);
@@ -855,7 +855,7 @@ int LuaDataPassage(lua_State *L) {
 int LuaDataItemCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(data->ItemCount()));
 	return 1;
@@ -864,7 +864,7 @@ int LuaDataItemCount(lua_State *L) {
 int LuaDataDefineItem(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	luaL_checktype(L, 1, LUA_TTABLE);
 
@@ -906,7 +906,7 @@ int LuaDataDefineItem(lua_State *L) {
 int LuaDataMechCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(data->Mechs().size()));
 	return 1;
@@ -915,7 +915,7 @@ int LuaDataMechCount(lua_State *L) {
 int LuaDataWorldCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(data->Worlds().size()));
 	return 1;
@@ -924,7 +924,7 @@ int LuaDataWorldCount(lua_State *L) {
 int LuaDataTownCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(data->Towns().size()));
 	return 1;
@@ -933,7 +933,7 @@ int LuaDataTownCount(lua_State *L) {
 int LuaDataPassageCount(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	lua_pushinteger(L, static_cast<lua_Integer>(data->Passages().size()));
 	return 1;
@@ -942,7 +942,7 @@ int LuaDataPassageCount(lua_State *L) {
 int LuaDataModMessages(lua_State *L) {
 	GameData *data = DataFromUpvalue(L);
 	if (data == nullptr) {
-		return luaL_error(L, "vangers.data is unavailable");
+		return luaL_error(L, "vangers.content.data is unavailable");
 	}
 	const std::vector<MessageDefinition> messages = data->ModMessages();
 	lua_newtable(L);
@@ -5347,39 +5347,16 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 	lua_pushcclosure(L, LuaDataModMessages, 1);
 	lua_setfield(L, data_index, "mod_messages");
 
-	// Writable sub-tables for migration-side content/text/toml registries. The
-	// outer data table stays read-only, but scripts may register validated
-	// content and localization into these namespaces.
-	lua_newtable(L);
-	lua_setfield(L, data_index, "content");
-
-	// `vangers.text` and `vangers.toml` are the real module tables. Creating
-	// them before the Lua modules load lets `vangers.content.text/toml` alias
-	// the same tables instead of exposing placeholder functions.
-	lua_getfield(L, vangers_index, "text");
-	if (!lua_istable(L, -1)) {
-		lua_pop(L, 1);
-		lua_newtable(L);
-		lua_pushvalue(L, -1);
-		lua_setfield(L, vangers_index, "text");
-	}
-	lua_setfield(L, data_index, "text");
-
-	lua_getfield(L, vangers_index, "toml");
-	if (!lua_istable(L, -1)) {
-		lua_pop(L, 1);
-		lua_newtable(L);
-		lua_pushvalue(L, -1);
-		lua_setfield(L, vangers_index, "toml");
-	}
-	lua_setfield(L, data_index, "toml");
-
 	WrapReadOnly(L, data_index);
-	lua_setfield(L, vangers_index, "data");
+
+	lua_newtable(L);
+	const int content_index = lua_gettop(L);
+	lua_pushvalue(L, data_index);
+	lua_setfield(L, content_index, "data");
 
 	if (ext_types_enabled_) {
 		if (!type_catalog_error_.empty()) {
-			lua_pop(L, 1); // vangers
+			lua_pop(L, 3); // content, data, vangers
 			if (error != nullptr) {
 				*error = type_catalog_error_;
 			}
@@ -5418,31 +5395,27 @@ bool GameData::RegisterLua(ScriptEngine &engine, std::string *error) {
 		lua_pushcclosure(L, LuaTypesCategories, 1);
 		lua_setfield(L, types_index, "categories");
 		WrapReadOnly(L, types_index);
-		lua_setfield(L, vangers_index, "types");
+		lua_setfield(L, content_index, "types");
 	} else {
 		lua_pushnil(L);
-		lua_setfield(L, vangers_index, "types");
+		lua_setfield(L, content_index, "types");
 	}
 
-	lua_newtable(L);
-	lua_getfield(L, vangers_index, "data");
-	lua_setfield(L, -2, "data");
-	lua_getfield(L, vangers_index, "types");
-	lua_setfield(L, -2, "types");
 	lua_newtable(L);
 	for (const std::string &pack : loaded_content_packs_) {
 		lua_pushlstring(L, pack.data(), pack.size());
 		lua_rawseti(L, -2, static_cast<lua_Integer>(lua_rawlen(L, -2) + 1));
 	}
 	WrapReadOnly(L, lua_gettop(L));
-	lua_setfield(L, -2, "packs");
-	lua_getfield(L, vangers_index, "text");
-	lua_setfield(L, -2, "text");
-	lua_getfield(L, vangers_index, "toml");
-	lua_setfield(L, -2, "toml");
-	lua_setfield(L, vangers_index, "content");
+	lua_setfield(L, content_index, "packs");
 
-	lua_pop(L, 1); // vangers
+	lua_newtable(L);
+	lua_setfield(L, content_index, "text");
+	lua_newtable(L);
+	lua_setfield(L, content_index, "toml");
+
+	lua_setfield(L, vangers_index, "content");
+	lua_pop(L, 2); // data, vangers
 	return true;
 }
 

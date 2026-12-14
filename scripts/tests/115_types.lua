@@ -2,7 +2,7 @@
 -- these tests cover the bridge, not the C++ registry internals (script_types).
 
 test("types expose the sealed base catalog", function()
-	local types = vangers.types
+	local types = vangers.content.types
 	expect_true(types ~= nil)
 	expect_true(types.sealed())
 	expect_equal(types.count("item"), 2)
@@ -33,7 +33,7 @@ test("types expose the sealed base catalog", function()
 end)
 
 test("types expose stable hashes and read-only records", function()
-	local types = vangers.types
+	local types = vangers.content.types
 	expect_number(types.sim_hash())
 	expect_number(types.content_hash())
 	expect_true(types.sim_hash() ~= 0)
@@ -56,7 +56,7 @@ end)
 
 test("types reject unknown categories", function()
 	local ok = pcall(function()
-		vangers.types.get("unknown", "x")
+		vangers.content.types.get("unknown", "x")
 	end)
 	expect_false(ok)
 end)

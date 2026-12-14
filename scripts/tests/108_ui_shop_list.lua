@@ -1,7 +1,7 @@
 -- Shop list menu content from ui/panels/shop_list. ActInt keeps the fncMenu
 -- pixels; this test pins which bought entries appear and in what order.
-vangers.require("ui/text")
-local shop_list = vangers.require("ui/panels/shop_list")
+vangers.api.require("ui/text")
+local shop_list = vangers.api.require("ui/panels/shop_list")
 
 local function entry(has_data, has_name, class_id, name, code)
 	return {

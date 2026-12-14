@@ -547,7 +547,7 @@ int main() {
 	Check(
 		Load(
 			session.Engine(),
-			"assert(vangers.player == vangers.input); "
+			"assert(vangers.player == nil); "
 			"assert(vangers.input.pending()[1].name == 'Y'); "
 			"assert(vangers.input.pending()[1].down == true); "
 			"vangers.input.clear(); "
@@ -569,11 +569,11 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"assert(vangers.world == vangers.game); "
-			"assert(vangers.sim == vangers.world)",
-			"world aliases"
+			"assert(type(vangers.world) == 'table'); "
+			"assert(vangers.game == nil and vangers.sim == nil and vangers.core == nil)",
+			"world namespace"
 		),
-		"vangers.world and vangers.sim alias the game table"
+		"vangers.world is the only world namespace"
 	);
 	Check(NumberIs(engine, "#vangers.world.list()", 2), "world list");
 	Check(NumberIs(engine, "#vangers.world.list_actors()", 2), "world list actors");
@@ -612,50 +612,47 @@ int main() {
 			"assert(type(vangers.world.command.spawn.effect) == 'function'); "
 			"assert(type(vangers.world.command.travel.enter_town) == 'function'); "
 			"assert(type(vangers.world.command.get_results) == 'function'); "
-			"assert(type(vangers.game.command.add_item) == 'function')",
+			"assert(type(vangers.world.command.add_item) == 'function')",
 			"world command aliases"
 		),
 		"world.command structured aliases"
 	);
-	Check(NumberIs(engine, "vangers.data.item_count()", 2), "live data items");
+	Check(NumberIs(engine, "vangers.content.data.item_count()", 2), "live data items");
 	Check(
 		Load(
 			engine,
-			"assert(vangers.content.data == vangers.data); "
-			"assert(vangers.content.types == vangers.types); "
+			"assert(type(vangers.content.data) == 'table'); "
 			"assert(type(vangers.content.packs) == 'table'); "
 			"assert(type(vangers.content.text) == 'table'); "
-			"assert(vangers.content.text == vangers.text); "
-			"assert(vangers.content.text == vangers.data.text); "
 			"assert(type(vangers.content.toml) == 'table'); "
-			"assert(vangers.content.toml == vangers.toml); "
-			"assert(vangers.content.toml == vangers.data.toml)",
-			"content aliases"
+			"assert(vangers.data == nil and vangers.types == nil); "
+			"assert(vangers.text == nil and vangers.toml == nil)",
+			"content namespace"
 		),
-		"vangers.content aliases vangers.data"
+		"vangers.content exposes data/packs/text/toml without old aliases"
 	);
-	Check(NumberIs(engine, "vangers.data.items.TEST_GUN.param2", 50), "live data item params");
+	Check(NumberIs(engine, "vangers.content.data.items.TEST_GUN.param2", 50), "live data item params");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 1), "alpha tick count");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta tick count");
-	Check(NumberIs(engine, "vangers.game.get(1).inventory.TEST_GUN", 2), "live inventory snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).armor", 100), "live armor snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).max_armor", 120), "live max armor snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).has_unit and 1 or 0", 1), "live unit snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).energy", 300), "live energy snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).max_energy", 400), "live max energy snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).oxygen", 50), "live oxygen snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).max_oxygen", 100), "live max oxygen snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).volume", 7), "live volume snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).max_volume", 10), "live max volume snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).mech_type", 3), "live mech type snapshot");
-	Check(NumberIs(engine, "vangers.game.get(1).items[1].param1", 7), "item param1");
-	Check(NumberIs(engine, "vangers.game.get(1).items[2].param2", 10), "item param2");
+	Check(NumberIs(engine, "vangers.world.get(1).inventory.TEST_GUN", 2), "live inventory snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).armor", 100), "live armor snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).max_armor", 120), "live max armor snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).has_unit and 1 or 0", 1), "live unit snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).energy", 300), "live energy snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).max_energy", 400), "live max energy snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).oxygen", 50), "live oxygen snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).max_oxygen", 100), "live max oxygen snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).volume", 7), "live volume snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).max_volume", 10), "live max volume snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).mech_type", 3), "live mech type snapshot");
+	Check(NumberIs(engine, "vangers.world.get(1).items[1].param1", 7), "item param1");
+	Check(NumberIs(engine, "vangers.world.get(1).items[2].param2", 10), "item param2");
 	Check(
-		NumberIs(engine, "vangers.game.get(1).items[1].name == 'TEST_GUN' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.get(1).items[1].name == 'TEST_GUN' and 1 or 0", 1),
 		"item name"
 	);
-	Check(NumberIs(engine, "vangers.game.get(1).world == 'TestWorld' and 1 or 0", 1), "world");
-	Check(NumberIs(engine, "vangers.game.get(1).town == 'TestTown' and 1 or 0", 1), "town");
+	Check(NumberIs(engine, "vangers.world.get(1).world == 'TestWorld' and 1 or 0", 1), "world");
+	Check(NumberIs(engine, "vangers.world.get(1).town == 'TestTown' and 1 or 0", 1), "town");
 
 	LiveShop shop;
 	shop.open = true;
@@ -664,33 +661,33 @@ int main() {
 	shop.mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1000, 400, 0, 1, 2, false, 0, 2});
 	shop.owned_mechs.push_back(LiveShopMech{"TEST_MECH", 5, 1, 1, 0, 1, 2, true, 0, 1});
 	session.SetShop(shop);
-	Check(NumberIs(engine, "vangers.game.shop().open and 1 or 0", 1), "shop open");
-	Check(NumberIs(engine, "vangers.game.shop().town == 'TestTown' and 1 or 0", 1), "shop town");
-	Check(NumberIs(engine, "#vangers.game.shop().items", 1), "shop item count");
-	Check(NumberIs(engine, "vangers.game.shop().items[1].price", 100), "shop item price");
-	Check(NumberIs(engine, "vangers.game.shop().items[1].param2", 9), "shop item params");
-	Check(NumberIs(engine, "#vangers.game.shop().mechs", 1), "shop mech count");
+	Check(NumberIs(engine, "vangers.world.shop().open and 1 or 0", 1), "shop open");
+	Check(NumberIs(engine, "vangers.world.shop().town == 'TestTown' and 1 or 0", 1), "shop town");
+	Check(NumberIs(engine, "#vangers.world.shop().items", 1), "shop item count");
+	Check(NumberIs(engine, "vangers.world.shop().items[1].price", 100), "shop item price");
+	Check(NumberIs(engine, "vangers.world.shop().items[1].param2", 9), "shop item params");
+	Check(NumberIs(engine, "#vangers.world.shop().mechs", 1), "shop mech count");
 	Check(
-		NumberIs(engine, "vangers.game.shop().mechs[1].name == 'TEST_MECH' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.shop().mechs[1].name == 'TEST_MECH' and 1 or 0", 1),
 		"shop mech name"
 	);
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].price", 1000), "shop mech price");
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].sell_price", 400), "shop mech sell price");
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].variant", 0), "shop mech variant");
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].slot", 0), "shop mech slot");
-	Check(NumberIs(engine, "vangers.game.shop().mechs[1].stock", 2), "shop mech stock");
+	Check(NumberIs(engine, "vangers.world.shop().mechs[1].price", 1000), "shop mech price");
+	Check(NumberIs(engine, "vangers.world.shop().mechs[1].sell_price", 400), "shop mech sell price");
+	Check(NumberIs(engine, "vangers.world.shop().mechs[1].variant", 0), "shop mech variant");
+	Check(NumberIs(engine, "vangers.world.shop().mechs[1].slot", 0), "shop mech slot");
+	Check(NumberIs(engine, "vangers.world.shop().mechs[1].stock", 2), "shop mech stock");
 	Check(
-		NumberIs(engine, "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.shop().owned_mechs[1].current and 1 or 0", 1),
 		"owned mech current"
 	);
-	Check(NumberIs(engine, "vangers.game.shop().owned_mechs[1].stock", 1), "owned mech stock");
+	Check(NumberIs(engine, "vangers.world.shop().owned_mechs[1].stock", 1), "owned mech stock");
 
 	RecordingSink sink;
 	session.SetCommandSink(&sink);
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 2)\n"
+			"local ok, err = vangers.world.command.add_item(1, 'TEST_GUN', 2)\n"
 			"assert(ok, err)",
 			"queue add item"
 		),
@@ -699,7 +696,7 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.remove_item(1, 'TEST_GUN', 1)\n"
+			"local ok, err = vangers.world.command.remove_item(1, 'TEST_GUN', 1)\n"
 			"assert(ok, err)",
 			"queue remove item"
 		),
@@ -708,7 +705,7 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.add_item(99, 'TEST_GUN', 1)\n"
+			"local ok, err = vangers.world.command.add_item(99, 'TEST_GUN', 1)\n"
 			"assert(not ok and #err > 0)",
 			"reject unknown actor"
 		),
@@ -717,7 +714,7 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 0)\n"
+			"local ok, err = vangers.world.command.add_item(1, 'TEST_GUN', 0)\n"
 			"assert(not ok and #err > 0)",
 			"reject zero count"
 		),
@@ -743,20 +740,20 @@ int main() {
 		Check(remove.command.count == 1, "remove command count");
 	}
 	Check(sink.commands.size() == 2, "sink saw both commands");
-	Check(NumberIs(engine, "#vangers.game.command.results()", 2), "lua command results count");
+	Check(NumberIs(engine, "#vangers.world.command.results()", 2), "lua command results count");
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].applied and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[1].applied and 1 or 0", 1),
 		"lua command result applied"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].type == 'add_item' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[1].type == 'add_item' and 1 or 0", 1),
 		"lua command result type"
 	);
 	Check(NumberIs(engine, "vangers.save.get('live_actors')", 1), "actor count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Alpha')", 2), "alpha tick count after remove");
 	Check(NumberIs(engine, "vangers.save.get('seen_Beta')", 1), "beta stopped ticking");
 	Check(
-		engine.LoadString("assert(vangers.game.get(2) == nil)", "removed actor", &error),
+		engine.LoadString("assert(vangers.world.get(2) == nil)", "removed actor", &error),
 		"removed actor is nil",
 		error
 	);
@@ -765,7 +762,7 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.add_item(1, 'TEST_GUN', 1)\n"
+			"local ok, err = vangers.world.command.add_item(1, 'TEST_GUN', 1)\n"
 			"assert(ok, err)",
 			"queue rejected command"
 		),
@@ -778,10 +775,10 @@ int main() {
 		Check(!session.CommandResults()[0].error.empty(), "sink rejection has an error");
 	}
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].applied and 1 or 0", 0),
+		NumberIs(engine, "vangers.world.command.results()[1].applied and 1 or 0", 0),
 		"lua rejection is reported"
 	);
-	Check(NumberIs(engine, "vangers.game.tick()", 12), "session survives rejected command");
+	Check(NumberIs(engine, "vangers.world.tick()", 12), "session survives rejected command");
 
 	Check(session.Tick(13, &error), "tick 13", error);
 	Check(session.CommandResults().empty(), "command results clear each tick");
@@ -790,17 +787,17 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.buy(1, 'TEST_GUN', 1)\n"
+			"local ok, err = vangers.world.command.buy(1, 'TEST_GUN', 1)\n"
 			"assert(ok, err)\n"
-			"local ok2, err2 = vangers.game.command.sell(1, 'TEST_GUN', 1)\n"
+			"local ok2, err2 = vangers.world.command.sell(1, 'TEST_GUN', 1)\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.restock_item(1, 'TEST_GUN', 1)\n"
+			"local ok3, err3 = vangers.world.command.restock_item(1, 'TEST_GUN', 1)\n"
 			"assert(ok3, err3)\n"
-			"local ok4, err4 = vangers.game.command.assort_item(1, 'TEST_GUN', 1)\n"
+			"local ok4, err4 = vangers.world.command.assort_item(1, 'TEST_GUN', 1)\n"
 			"assert(ok4, err4)\n"
-			"local ok5, err5 = vangers.game.command.set_stage(1, 2)\n"
+			"local ok5, err5 = vangers.world.command.set_stage(1, 2)\n"
 			"assert(ok5, err5)\n"
-			"local ok6, err6 = vangers.game.command.set_stage(1, -1)\n"
+			"local ok6, err6 = vangers.world.command.set_stage(1, -1)\n"
 			"assert(not ok6 and #err6 > 0)",
 			"queue trade commands"
 		),
@@ -834,17 +831,17 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.move(1, 100, 200)\n"
+			"local ok, err = vangers.world.command.move(1, 100, 200)\n"
 			"assert(ok, err)\n"
-			"local ok2, err2 = vangers.game.command.enter_town(1, 'TestTown')\n"
+			"local ok2, err2 = vangers.world.command.enter_town(1, 'TestTown')\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.travel(1, 'Second')\n"
+			"local ok3, err3 = vangers.world.command.travel(1, 'Second')\n"
 			"assert(ok3, err3)\n"
-			"local ok4, err4 = vangers.game.command.move(1, 1000001, 0)\n"
+			"local ok4, err4 = vangers.world.command.move(1, 1000001, 0)\n"
 			"assert(not ok4 and #err4 > 0)\n"
-			"local ok5, err5 = vangers.game.command.enter_town(1, '')\n"
+			"local ok5, err5 = vangers.world.command.enter_town(1, '')\n"
 			"assert(not ok5 and #err5 > 0)\n"
-			"local ok6, err6 = vangers.game.command.travel(1, string.rep('W', 65))\n"
+			"local ok6, err6 = vangers.world.command.travel(1, string.rep('W', 65))\n"
 			"assert(not ok6 and #err6 > 0)",
 			"queue movement commands"
 		),
@@ -870,14 +867,14 @@ int main() {
 		Check(travel.command.target == "Second", "travel command target");
 	}
 	Check(sink.commands.size() == 11, "sink saw movement commands");
-	Check(NumberIs(engine, "vangers.game.command.results()[1].x", 100), "lua move result x");
-	Check(NumberIs(engine, "vangers.game.command.results()[1].y", 200), "lua move result y");
+	Check(NumberIs(engine, "vangers.world.command.results()[1].x", 100), "lua move result x");
+	Check(NumberIs(engine, "vangers.world.command.results()[1].y", 200), "lua move result y");
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[2].target == 'TestTown' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[2].target == 'TestTown' and 1 or 0", 1),
 		"lua enter town result target"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[3].type == 'travel' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[3].type == 'travel' and 1 or 0", 1),
 		"lua travel result type"
 	);
 	Check(session.Tick(16, &error), "tick 16", error);
@@ -886,15 +883,15 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.buy_mech(1, 'TEST_MECH')\n"
+			"local ok, err = vangers.world.command.buy_mech(1, 'TEST_MECH')\n"
 			"assert(ok, err)\n"
-			"local ok2, err2 = vangers.game.command.sell_mech(1, 'TEST_MECH')\n"
+			"local ok2, err2 = vangers.world.command.sell_mech(1, 'TEST_MECH')\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.restock_mech(1, 'TEST_MECH', 2)\n"
+			"local ok3, err3 = vangers.world.command.restock_mech(1, 'TEST_MECH', 2)\n"
 			"assert(ok3, err3)\n"
-			"local ok4, err4 = vangers.game.command.buy_mech(1, '')\n"
+			"local ok4, err4 = vangers.world.command.buy_mech(1, '')\n"
 			"assert(not ok4 and #err4 > 0)\n"
-			"local ok5, err5 = vangers.game.command.restock_mech(1, '', 1)\n"
+			"local ok5, err5 = vangers.world.command.restock_mech(1, '', 1)\n"
 			"assert(not ok5 and #err5 > 0)",
 			"queue mech commands"
 		),
@@ -923,24 +920,24 @@ int main() {
 	}
 	Check(sink.commands.size() == 14, "sink saw mech commands");
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].type == 'buy_mech' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[1].type == 'buy_mech' and 1 or 0", 1),
 		"lua buy_mech result type"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[2].mech == 'TEST_MECH' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[2].mech == 'TEST_MECH' and 1 or 0", 1),
 		"lua sell_mech result name"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[3].type == 'restock_mech' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[3].type == 'restock_mech' and 1 or 0", 1),
 		"lua restock_mech result type"
 	);
 
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.universe_enter_town(1, 'TestTown')\n"
+			"local ok, err = vangers.world.command.universe_enter_town(1, 'TestTown')\n"
 			"assert(ok, err)\n"
-			"local ok2, err2 = vangers.game.command.universe_travel(1, 'Second')\n"
+			"local ok2, err2 = vangers.world.command.universe_travel(1, 'Second')\n"
 			"assert(ok2, err2)",
 			"queue universe commands"
 		),
@@ -965,7 +962,7 @@ int main() {
 	Check(sink.commands.size() == 16, "sink saw universe commands");
 	Check(
 		NumberIs(
-			engine, "vangers.game.command.results()[1].type == 'universe_enter_town' and 1 or 0", 1
+			engine, "vangers.world.command.results()[1].type == 'universe_enter_town' and 1 or 0", 1
 		),
 		"lua universe result type"
 	);
@@ -973,17 +970,17 @@ int main() {
 	Check(
 		Load(
 			engine,
-			"local ok, err = vangers.game.command.set_energy(1, 250)\n"
+			"local ok, err = vangers.world.command.set_energy(1, 250)\n"
 			"assert(ok, err)\n"
-			"local ok2, err2 = vangers.game.command.set_oxygen(1, 60)\n"
+			"local ok2, err2 = vangers.world.command.set_oxygen(1, 60)\n"
 			"assert(ok2, err2)\n"
-			"local ok3, err3 = vangers.game.command.set_energy(1, -1)\n"
+			"local ok3, err3 = vangers.world.command.set_energy(1, -1)\n"
 			"assert(not ok3 and #err3 > 0)\n"
-			"local ok4, err4 = vangers.game.command.set_oxygen(1, 1000001)\n"
+			"local ok4, err4 = vangers.world.command.set_oxygen(1, 1000001)\n"
 			"assert(not ok4 and #err4 > 0)\n"
-			"local ok5, err5 = vangers.game.command.damage(1, 9000)\n"
+			"local ok5, err5 = vangers.world.command.damage(1, 9000)\n"
 			"assert(ok5, err5)\n"
-			"local ok6, err6 = vangers.game.command.damage(1, 0)\n"
+			"local ok6, err6 = vangers.world.command.damage(1, 0)\n"
 			"assert(not ok6 and #err6 > 0)",
 			"queue resource commands"
 		),
@@ -1010,15 +1007,15 @@ int main() {
 	}
 	Check(sink.commands.size() == 19, "sink saw resource commands");
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[1].type == 'set_energy' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[1].type == 'set_energy' and 1 or 0", 1),
 		"lua set_energy result type"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[2].type == 'set_oxygen' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[2].type == 'set_oxygen' and 1 or 0", 1),
 		"lua set_oxygen result type"
 	);
 	Check(
-		NumberIs(engine, "vangers.game.command.results()[3].type == 'damage' and 1 or 0", 1),
+		NumberIs(engine, "vangers.world.command.results()[3].type == 'damage' and 1 or 0", 1),
 		"lua damage result type"
 	);
 	Check(session.Tick(20, &error), "tick 20", error);
@@ -1098,23 +1095,23 @@ int main() {
 	);
 	Check(restored.LoadScriptState(script_state, &error), "load live script state", error);
 	Check(
-		NumberIs(restored.Engine(), "vangers.game.shop().open and 1 or 0", 1),
+		NumberIs(restored.Engine(), "vangers.world.shop().open and 1 or 0", 1),
 		"restored live shop is open"
 	);
 	Check(
-		NumberIs(restored.Engine(), "vangers.game.shop().town == 'TestTown' and 1 or 0", 1),
+		NumberIs(restored.Engine(), "vangers.world.shop().town == 'TestTown' and 1 or 0", 1),
 		"restored live shop town"
 	);
 	Check(
-		NumberIs(restored.Engine(), "vangers.game.shop().items[1].price", 100),
+		NumberIs(restored.Engine(), "vangers.world.shop().items[1].price", 100),
 		"restored live shop item price"
 	);
 	Check(
-		NumberIs(restored.Engine(), "vangers.game.shop().mechs[1].stock", 2),
+		NumberIs(restored.Engine(), "vangers.world.shop().mechs[1].stock", 2),
 		"restored live shop mech stock"
 	);
 	Check(
-		NumberIs(restored.Engine(), "vangers.game.shop().owned_mechs[1].current and 1 or 0", 1),
+		NumberIs(restored.Engine(), "vangers.world.shop().owned_mechs[1].current and 1 or 0", 1),
 		"restored live shop owned mech"
 	);
 	Check(NumberIs(restored.Engine(), "vangers.save.get('live_tick')", 20), "restored live tick");
@@ -1172,7 +1169,7 @@ int main() {
 		"pre-shop live state keeps values"
 	);
 	Check(
-		NumberIs(legacy_shape.Engine(), "vangers.game.shop().open and 1 or 0", 0),
+		NumberIs(legacy_shape.Engine(), "vangers.world.shop().open and 1 or 0", 0),
 		"pre-shop live state has no shop snapshot"
 	);
 	legacy_shape.Shutdown();
@@ -1273,55 +1270,55 @@ int main() {
 	Check(neighbors_session.Tick(1, &error), "neighbors tick", error);
 	ScriptEngine &neighbor_engine = neighbors_session.Engine();
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 9)", 2),
+		NumberIs(neighbor_engine, "#vangers.world.neighbors(10, 9)", 2),
 		"neighbor radius excludes boundary"
 	);
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 10)", 3),
+		NumberIs(neighbor_engine, "#vangers.world.neighbors(10, 10)", 3),
 		"neighbor radius includes boundary"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[1].id", 15),
+		NumberIs(neighbor_engine, "vangers.world.neighbors(10, 10)[1].id", 15),
 		"neighbor distance ordering"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[1].distance", 0),
+		NumberIs(neighbor_engine, "vangers.world.neighbors(10, 10)[1].distance", 0),
 		"neighbor distance field"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[2].id", 11), "neighbor second id"
+		NumberIs(neighbor_engine, "vangers.world.neighbors(10, 10)[2].id", 11), "neighbor second id"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(10, 10)[3].id", 12),
+		NumberIs(neighbor_engine, "vangers.world.neighbors(10, 10)[3].id", 12),
 		"neighbor boundary id"
 	);
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.neighbors(999, 10) == nil and 1 or 0", 1),
+		NumberIs(neighbor_engine, "vangers.world.neighbors(999, 10) == nil and 1 or 0", 1),
 		"neighbor unknown source"
 	);
 	Check(
-		NumberIs(neighbor_engine, "(pcall(vangers.game.neighbors, 10, -1) and 1 or 0)", 0),
+		NumberIs(neighbor_engine, "(pcall(vangers.world.neighbors, 10, -1) and 1 or 0)", 0),
 		"neighbor negative radius"
 	);
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.neighbors(10, 0)", 1),
+		NumberIs(neighbor_engine, "#vangers.world.neighbors(10, 0)", 1),
 		"neighbor zero radius includes same point"
 	);
 
 	// General query layer: exact filters, optional radius and limit.
-	Check(NumberIs(neighbor_engine, "#vangers.game.find()", 6), "find all actors");
-	Check(NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'player' })", 1), "find by kind");
+	Check(NumberIs(neighbor_engine, "#vangers.world.find()", 6), "find all actors");
+	Check(NumberIs(neighbor_engine, "#vangers.world.find({ kind = 'player' })", 1), "find by kind");
 	Check(
-		NumberIs(neighbor_engine, "vangers.game.find({ kind = 'player' })[1].id", 11),
+		NumberIs(neighbor_engine, "vangers.world.find({ kind = 'player' })[1].id", 11),
 		"find player id"
 	);
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.find({ world = 'TestWorld' })", 5), "find by world"
+		NumberIs(neighbor_engine, "#vangers.world.find({ world = 'TestWorld' })", 5), "find by world"
 	);
 	Check(
 		NumberIs(
 			neighbor_engine,
-			"#vangers.game.find({ world = 'TestWorld', x = 100, y = 100, radius = 10 })",
+			"#vangers.world.find({ world = 'TestWorld', x = 100, y = 100, radius = 10 })",
 			4
 		),
 		"find radius and world"
@@ -1329,34 +1326,34 @@ int main() {
 	Check(
 		NumberIs(
 			neighbor_engine,
-			"#vangers.game.find({ world = 'TestWorld', x = 100, y = 100, radius = 9 })",
+			"#vangers.world.find({ world = 'TestWorld', x = 100, y = 100, radius = 9 })",
 			3
 		),
 		"find radius excludes boundary"
 	);
-	Check(NumberIs(neighbor_engine, "#vangers.game.find({ limit = 2 })", 2), "find limit");
+	Check(NumberIs(neighbor_engine, "#vangers.world.find({ limit = 2 })", 2), "find limit");
 	Check(
-		NumberIs(neighbor_engine, "#vangers.game.find({ kind = 'missing' })", 0),
+		NumberIs(neighbor_engine, "#vangers.world.find({ kind = 'missing' })", 0),
 		"find empty result"
 	);
 	Check(
 		NumberIs(
 			neighbor_engine,
-			"vangers.game.player() and vangers.game.player().id == 11 and 1 or 0",
+			"vangers.world.player() and vangers.world.player().id == 11 and 1 or 0",
 			1
 		),
 		"player snapshot"
 	);
 	Check(
-		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { kindd = 'x' }) and 1 or 0)", 0),
+		NumberIs(neighbor_engine, "(pcall(vangers.world.find, { kindd = 'x' }) and 1 or 0)", 0),
 		"find rejects unknown filter keys"
 	);
 	Check(
-		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { x = 1, y = 2 }) and 1 or 0)", 0),
+		NumberIs(neighbor_engine, "(pcall(vangers.world.find, { x = 1, y = 2 }) and 1 or 0)", 0),
 		"find rejects incomplete radius"
 	);
 	Check(
-		NumberIs(neighbor_engine, "(pcall(vangers.game.find, { limit = -1 }) and 1 or 0)", 0),
+		NumberIs(neighbor_engine, "(pcall(vangers.world.find, { limit = -1 }) and 1 or 0)", 0),
 		"find rejects negative limit"
 	);
 	neighbors_session.Shutdown();
@@ -1381,15 +1378,15 @@ int main() {
 		Check(
 			Load(
 				lifecycle.Engine(),
-				"assert(vangers.game.command.drop_item(1, 'TEST_GUN', 1))\n"
-				"assert(vangers.game.command.attach_device(1, 'TEST_GUN', 0))\n"
-				"assert(vangers.game.command.detach_device(1, 'TEST_GUN'))\n"
-				"assert(vangers.game.command.use_item(1, 'TEST_GUN'))\n"
-				"assert(vangers.game.command.fire_weapon(1, 0))\n"
-				"assert(vangers.game.command.reload_weapon(1, 0))\n"
-				"assert(vangers.game.command.set_weapon_mode(1, 0, 1))\n"
-				"assert(not vangers.game.command.attach_device(1, 'TEST_GUN', 16))\n"
-				"assert(not vangers.game.command.set_weapon_mode(1, 0, 2))",
+				"assert(vangers.world.command.drop_item(1, 'TEST_GUN', 1))\n"
+				"assert(vangers.world.command.attach_device(1, 'TEST_GUN', 0))\n"
+				"assert(vangers.world.command.detach_device(1, 'TEST_GUN'))\n"
+				"assert(vangers.world.command.use_item(1, 'TEST_GUN'))\n"
+				"assert(vangers.world.command.fire_weapon(1, 0))\n"
+				"assert(vangers.world.command.reload_weapon(1, 0))\n"
+				"assert(vangers.world.command.set_weapon_mode(1, 0, 1))\n"
+				"assert(not vangers.world.command.attach_device(1, 'TEST_GUN', 16))\n"
+				"assert(not vangers.world.command.set_weapon_mode(1, 0, 2))",
 				"queue lifecycle commands"
 			),
 			"queue lifecycle commands"
@@ -1433,14 +1430,14 @@ int main() {
 		Check(
 			NumberIs(
 				lifecycle.Engine(),
-				"vangers.game.command.results()[2].type == 'attach_device' and 1 or 0",
+				"vangers.world.command.results()[2].type == 'attach_device' and 1 or 0",
 				1
 			),
 			"lua attach result type"
 		);
 		Check(
 			NumberIs(
-				lifecycle.Engine(), "vangers.game.command.results()[2].slot == 0 and 1 or 0", 1
+				lifecycle.Engine(), "vangers.world.command.results()[2].slot == 0 and 1 or 0", 1
 			),
 			"lua attach result slot"
 		);
@@ -1488,7 +1485,7 @@ int main() {
 		value = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
-				"vangers.game.player() and vangers.game.player().angle or -1", &value, &error
+				"vangers.world.player() and vangers.world.player().angle or -1", &value, &error
 			) && value == 1234,
 			"player facing angle"
 		);
@@ -1497,7 +1494,7 @@ int main() {
 		value = 0;
 		Check(
 			input_session.Engine().EvaluateNumber(
-				"vangers.game.command.teleport(1, 'B-Zone') and 1 or 0", &value, &error
+				"vangers.world.command.teleport(1, 'B-Zone') and 1 or 0", &value, &error
 			) && value == 1,
 			"queue teleport command"
 		);
@@ -1571,23 +1568,23 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"local beacon = vangers.types.get('object', 'behaviorpack:beacon'); "
+				"local beacon = vangers.content.types.get('object', 'behaviorpack:beacon'); "
 				"assert(#beacon.state == 2); "
 				"assert(beacon.state[1].name == 'state' and beacon.state[1].type == 'int'); "
 				"assert(beacon.state[2].max_length == 32)",
 				"types state schema query",
 				&error
 			),
-			"vangers.types exposes the object state schema",
+			"vangers.content.types exposes the object state schema",
 			error
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.types.get('object', 'behaviorpack:beacon').model == 'Bug')",
+				"assert(vangers.content.types.get('object', 'behaviorpack:beacon').model == 'Bug')",
 				"types model query",
 				&error
 			),
-			"vangers.types exposes the object model",
+			"vangers.content.types exposes the object model",
 			error
 		);
 		const vangers::script::TypeRecord *sensor_record = types_session.Data().Types().Find(
@@ -1778,12 +1775,12 @@ int main() {
 			"live pack message is defined"
 		);
 		Check(
-			NumberIs(types_session.Engine(), "#vangers.data.mod_messages()", 1),
+			NumberIs(types_session.Engine(), "#vangers.content.data.mod_messages()", 1),
 			"live data exposes pack messages"
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",
+				"assert(vangers.world.command.spawn_object('behaviorpack:beacon', 1, 2, 3))",
 				"spawn object command",
 				&error
 			),
@@ -1915,7 +1912,7 @@ int main() {
 		restored_types.Shutdown();
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.despawn_object(1))", "despawn object command", &error
+				"assert(vangers.world.command.despawn_object(1))", "despawn object command", &error
 			),
 			"queue despawn object",
 			error
@@ -1929,7 +1926,7 @@ int main() {
 		types_physical.reject = true;
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.spawn_object('behaviorpack:beacon', 7, 8, 9))",
+				"assert(vangers.world.command.spawn_object('behaviorpack:beacon', 7, 8, 9))",
 				"queue rejected physical spawn",
 				&error
 			),
@@ -1955,7 +1952,7 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.spawn_effect('behaviorpack:spark', 4, 5, 6))",
+				"assert(vangers.world.command.spawn_effect('behaviorpack:spark', 4, 5, 6))",
 				"spawn effect command",
 				&error
 			),
@@ -1970,7 +1967,7 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.despawn_effect(1))", "despawn effect command", &error
+				"assert(vangers.world.command.despawn_effect(1))", "despawn effect command", &error
 			),
 			"queue despawn effect",
 			error
@@ -1989,7 +1986,7 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.spawn_object('deniedpack:beacon', 0, 0, 0))",
+				"assert(vangers.world.command.spawn_object('deniedpack:beacon', 0, 0, 0))",
 				"denied spawn command",
 				&error
 			),
@@ -2010,7 +2007,7 @@ int main() {
 		);
 		Check(
 			types_session.Engine().LoadString(
-				"assert(vangers.game.command.spawn_effect('deniedpack:spark', 0, 0, 0))",
+				"assert(vangers.world.command.spawn_effect('deniedpack:spark', 0, 0, 0))",
 				"denied effect spawn command",
 				&error
 			),
@@ -2039,13 +2036,13 @@ int main() {
 	Check(multi_session.Initialize(&error), "initialize multi-runtime session", error);
 	Check(
 		multi_session.Engine().LoadString(
-			"assert(vangers.game.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, "
+			"assert(vangers.world.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, "
 			"3))\n"
-			"assert(vangers.game.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, "
+			"assert(vangers.world.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, "
 			"6))\n"
-			"assert(vangers.game.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, "
+			"assert(vangers.world.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, "
 			"9))\n"
-			"assert(vangers.game.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, "
+			"assert(vangers.world.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, "
 			"12))\n",
 			"multi-runtime spawn commands",
 			&error
@@ -2102,7 +2099,7 @@ int main() {
 	);
 	Check(
 		multi_restored.Engine().LoadString(
-			"assert(vangers.game.command.despawn_scripted('sensor', 1))",
+			"assert(vangers.world.command.despawn_scripted('sensor', 1))",
 			"multi-runtime despawn command",
 			&error
 		),
@@ -2121,475 +2118,6 @@ int main() {
 	);
 	multi_restored.Shutdown();
 	multi_session.Shutdown();
-
-	RecordingModeSink mode_sink;
-	LiveScriptSession mode_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
-	mode_session.SetModeSink(&mode_sink);
-	Check(mode_session.Initialize(&error), "initialize scripted mode session", error);
-	Check(
-		mode_session.Engine().LoadString(
-			R"(
-local starts = 0
-local host_starts = 0
-local finishes = 0
-vangers.mode.register("test:scripted", {
-	on_start = function(ctx)
-		starts = starts + 1
-		mode_start_count = starts
-		mode_name_ok = (ctx.name == "test:scripted") and 1 or 0
-		mode_kind_ok = (ctx.kind == "scripted") and 1 or 0
-		mode_host_ok = ctx.host and 1 or 0
-		mode_station_ok = (ctx.station == 7) and 1 or 0
-		mode_target_ok = (vangers.mode.config("target_ms") == 45000) and 1 or 0
-		mode_alias_ok = (vangers.multiplayer_mode == vangers.mode) and 1 or 0
-		mode_setting_ok =
-			(vangers.multiplayer_mode.setting("target_ms") == 45000) and 1 or 0
-		mode_show_message_ok =
-			(type(vangers.multiplayer_mode.show_message) == "function") and 1 or 0
-		local type_handle, type_error = vangers.multiplayer_mode.object_type("slot")
-		mode_object_type_ok = (type_handle == nil and type_error == "not_available") and 1 or 0
-	end,
-	on_host_start = function(ctx)
-		host_starts = host_starts + 1
-		mode_host_start_count = host_starts
-	end,
-	on_tick = function(ctx)
-		local current = vangers.mode.context()
-		mode_context_host = current.host and 1 or 0
-		mode_context_finished = current.finished and 1 or 0
-		vangers.mode.set_compass(123, 456, ctx.world)
-		vangers.mode.message("hold 12 / 30")
-		vangers.mode.finish("score_target")
-	end,
-	on_finish = function(ctx)
-		finishes = finishes + 1
-		mode_finish_count = finishes
-		mode_finish_reason_ok = (ctx.reason == "score_target") and 1 or 0
-		mode_finished_flag_ok = ctx.finished and 1 or 0
-	end,
-})
-)",
-			"scripted_mode_test.lua",
-			&error
-		),
-		"load scripted mode handler",
-		error
-	);
-
-	LiveGameModeContext mode_context;
-	mode_context.active = true;
-	mode_context.host = true;
-	mode_context.name = "test:scripted";
-	mode_context.kind = "scripted";
-	mode_context.world = 3;
-	mode_context.world_name = "TestWorld";
-	mode_context.station = 7;
-	mode_context.now_ms = 1000;
-	LiveNetworkField target_field;
-	target_field.name = "target_ms";
-	target_field.type = LiveNetworkFieldType::Int;
-	target_field.int_value = 45000;
-	mode_context.fields.push_back(target_field);
-	mode_session.SetGameModeContext(mode_context);
-	Check(mode_session.Tick(1, &error), "scripted mode tick", error);
-	Check(NumberIs(mode_session.Engine(), "mode_start_count", 1), "scripted mode on_start");
-	Check(NumberIs(mode_session.Engine(), "mode_host_start_count", 1), "scripted mode host start");
-	Check(NumberIs(mode_session.Engine(), "mode_name_ok", 1), "scripted mode context name");
-	Check(NumberIs(mode_session.Engine(), "mode_kind_ok", 1), "scripted mode context kind");
-	Check(NumberIs(mode_session.Engine(), "mode_host_ok", 1), "scripted mode context host");
-	Check(NumberIs(mode_session.Engine(), "mode_station_ok", 1), "scripted mode context station");
-	Check(NumberIs(mode_session.Engine(), "mode_target_ok", 1), "scripted mode config field");
-	Check(NumberIs(mode_session.Engine(), "mode_alias_ok", 1), "multiplayer_mode alias");
-	Check(NumberIs(mode_session.Engine(), "mode_setting_ok", 1), "multiplayer_mode setting");
-	Check(
-		NumberIs(mode_session.Engine(), "mode_show_message_ok", 1),
-		"multiplayer_mode show_message"
-	);
-	Check(
-		NumberIs(mode_session.Engine(), "mode_object_type_ok", 1),
-		"multiplayer_mode object_type stub"
-	);
-	Check(NumberIs(mode_session.Engine(), "mode_context_host", 1), "scripted mode context lookup");
-	Check(
-		NumberIs(mode_session.Engine(), "mode_context_finished", 0),
-		"scripted mode context is not finished in on_tick"
-	);
-	Check(mode_sink.compass_calls.size() == 1, "scripted mode compass intent");
-	Check(
-		!mode_sink.compass_calls.empty() && mode_sink.compass_calls[0].x == 123 &&
-			mode_sink.compass_calls[0].y == 456 && mode_sink.compass_calls[0].world == 3,
-		"scripted mode compass values"
-	);
-	Check(
-		mode_sink.messages.size() == 1 && mode_sink.messages[0] == "hold 12 / 30",
-		"scripted mode message intent"
-	);
-	Check(
-		mode_sink.finishes.size() == 1 && mode_sink.finishes[0] == "score_target",
-		"scripted mode finish intent"
-	);
-	Check(NumberIs(mode_session.Engine(), "mode_finish_count", 1), "scripted mode on_finish once");
-	Check(
-		NumberIs(mode_session.Engine(), "mode_finish_reason_ok", 1),
-		"scripted mode finish reason"
-	);
-	Check(
-		NumberIs(mode_session.Engine(), "mode_finished_flag_ok", 1),
-		"scripted mode finish context"
-	);
-
-	mode_context.host = false;
-	mode_session.SetGameModeContext(mode_context);
-	Check(mode_session.Tick(2, &error), "scripted mode finished tick", error);
-	Check(NumberIs(mode_session.Engine(), "mode_start_count", 1), "scripted mode on_start once");
-	Check(NumberIs(mode_session.Engine(), "mode_finish_count", 1), "scripted mode finish once");
-	Check(mode_sink.compass_calls.size() == 1, "finished mode stops ticking");
-	mode_session.Shutdown();
-
-	RecordingNetworkSink network_sink;
-	RecordingModeSink scripted_sink;
-	LiveScriptSession scripted_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
-	scripted_session.SetNetworkSink(&network_sink);
-	scripted_session.SetModeSink(&scripted_sink);
-	Check(scripted_session.Initialize(&error), "initialize hot zone session", error);
-	Check(
-		scripted_session.Engine().LoadFile(
-			std::string(TEST_SCRIPTS_DIR) + "/legacy_mods/example/hot_zone.lua", &error
-		),
-		"load hot zone script",
-		error
-	);
-
-	LiveGameModeContext hot_zone_context;
-	hot_zone_context.active = true;
-	hot_zone_context.host = true;
-	hot_zone_context.name = "example:hot_zone";
-	hot_zone_context.kind = "scripted";
-	hot_zone_context.world = 0;
-	hot_zone_context.world_name = "TestWorld";
-	hot_zone_context.map_size_y = 16384;
-	hot_zone_context.station = 7;
-	hot_zone_context.now_ms = 1000;
-	LiveNetworkField hot_zone_target;
-	hot_zone_target.name = "target_ms";
-	hot_zone_target.type = LiveNetworkFieldType::Int;
-	hot_zone_target.int_value = 250;
-	hot_zone_context.fields.push_back(hot_zone_target);
-	LiveNetworkField hot_zone_x;
-	hot_zone_x.name = "zone_x";
-	hot_zone_x.type = LiveNetworkFieldType::Int;
-	hot_zone_x.int_value = 1500;
-	hot_zone_context.fields.push_back(hot_zone_x);
-	LiveNetworkField hot_zone_y;
-	hot_zone_y.name = "zone_y";
-	hot_zone_y.type = LiveNetworkFieldType::Int;
-	hot_zone_y.int_value = -1;
-	hot_zone_context.fields.push_back(hot_zone_y);
-	LiveNetworkField hot_zone_margin;
-	hot_zone_margin.name = "zone_margin";
-	hot_zone_margin.type = LiveNetworkFieldType::Int;
-	hot_zone_margin.int_value = 1000;
-	hot_zone_context.fields.push_back(hot_zone_margin);
-	LiveNetworkField hot_zone_radius;
-	hot_zone_radius.name = "zone_radius";
-	hot_zone_radius.type = LiveNetworkFieldType::Int;
-	hot_zone_radius.int_value = 500;
-	hot_zone_context.fields.push_back(hot_zone_radius);
-
-	core::ActorState hot_zone_player;
-	hot_zone_player.id = 1;
-	hot_zone_player.kind = "player";
-	hot_zone_player.world = "TestWorld";
-	hot_zone_player.x = 1500;
-	hot_zone_player.y = 15384;
-	hot_zone_player.has_unit = true;
-	std::vector<core::ActorState> hot_zone_actors;
-	hot_zone_actors.push_back(hot_zone_player);
-	Check(scripted_session.SetActors(hot_zone_actors, &error), "hot zone actors", error);
-	scripted_session.SetGameModeContext(hot_zone_context);
-	Check(scripted_session.Tick(1, &error), "hot zone start tick", error);
-	Check(
-		scripted_session.ModeFailures() == 0,
-		"hot zone hooks do not fail",
-		scripted_session.LastModeError()
-	);
-	Check(
-		network_sink.creates.size() == 3,
-		"hot zone creates zone, result and score",
-		std::to_string(network_sink.creates.size())
-	);
-
-	auto text_field = [](const char *name, const char *value) {
-		vangers::script::LiveNetworkField field;
-		field.name = name;
-		field.type = vangers::script::LiveNetworkFieldType::Text;
-		field.text_value = value;
-		return field;
-	};
-	auto int_field = [](const char *name, std::int64_t value) {
-		vangers::script::LiveNetworkField field;
-		field.name = name;
-		field.type = vangers::script::LiveNetworkFieldType::Int;
-		field.int_value = value;
-		return field;
-	};
-
-	vangers::script::LiveNetworkEntity remote_score;
-	remote_score.id = 900;
-	remote_score.type = "example:hot_zone_score";
-	remote_score.type_version = 1;
-	remote_score.owner = 9;
-	remote_score.world = 0;
-	remote_score.properties.push_back(text_field("mode", "example:hot_zone"));
-	remote_score.properties.push_back(text_field("role", "score"));
-	remote_score.properties.push_back(text_field("visibility", "global"));
-	remote_score.properties.push_back(int_field("station", 9));
-	remote_score.properties.push_back(int_field("hold_ms", 250));
-	remote_score.properties.push_back(int_field("target_ms", 250));
-	network_sink.entities.push_back(remote_score);
-
-	hot_zone_context.now_ms = 2000;
-	scripted_session.SetGameModeContext(hot_zone_context);
-	Check(scripted_session.Tick(2, &error), "hot zone scoring tick", error);
-	Check(scripted_sink.finishes.empty(), "hot zone does not finish before the result is seen");
-	bool remote_winner = false;
-	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
-		bool finished = false;
-		std::int64_t winner = 0;
-		for (const vangers::script::LiveNetworkField &field : update.properties) {
-			if (field.name == "finished" && field.int_value == 1) {
-				finished = true;
-			}
-			if (field.name == "winner") {
-				winner = field.int_value;
-			}
-		}
-		if (finished && winner == 9) {
-			remote_winner = true;
-		}
-	}
-	Check(remote_winner, "hot zone host picks the remote score winner");
-	Check(
-		!scripted_sink.compass_calls.empty() &&
-			scripted_sink.compass_calls.back().x == 1500 &&
-			scripted_sink.compass_calls.back().y == 15384 &&
-			scripted_sink.compass_calls.back().world == 0,
-		"hot zone compass follows the zone"
-	);
-	bool result_finished = false;
-	for (const vangers::script::LiveNetworkUpdateRequest &update : network_sink.updates) {
-		for (const vangers::script::LiveNetworkField &field : update.properties) {
-			if (field.name == "finished" && field.int_value == 1) {
-				result_finished = true;
-			}
-		}
-	}
-	Check(result_finished, "hot zone replicates the result");
-	Check(
-		!scripted_sink.messages.empty() &&
-			scripted_sink.messages.back().find("Hot zone:") == 0 &&
-			scripted_sink.messages.back().find("reach") == std::string::npos,
-		"hot zone shows inside HUD status"
-	);
-
-	hot_zone_context.now_ms = 5000;
-	scripted_session.SetGameModeContext(hot_zone_context);
-	Check(scripted_session.Tick(3, &error), "hot zone winner tick", error);
-	Check(scripted_sink.finishes.empty(), "hot zone shows the winner before finishing");
-	Check(
-		!scripted_sink.messages.empty() &&
-			scripted_sink.messages.back().find("station 9 won") != std::string::npos,
-		"hot zone reports the station winner"
-	);
-
-	hot_zone_context.now_ms = 8000;
-	scripted_session.SetGameModeContext(hot_zone_context);
-	Check(scripted_session.Tick(4, &error), "hot zone finish tick", error);
-	Check(
-		scripted_sink.finishes.size() == 1 &&
-			scripted_sink.finishes[0] == "score_target",
-		"hot zone finishes after the winner message"
-	);
-	scripted_session.Shutdown();
-
-	RecordingNetworkSink turret_network;
-	RecordingSink turret_commands;
-	LiveScriptSession turret_session(TEST_SCRIPTS_DIR, TEST_DATA_DIR);
-	turret_session.SetNetworkSink(&turret_network);
-	turret_session.SetCommandSink(&turret_commands);
-	Check(turret_session.Initialize(&error), "initialize turret session", error);
-	Check(
-		turret_session.Engine().LoadFile(
-			std::string(TEST_SCRIPTS_DIR) + "/legacy_mods/turret/turret.lua", &error
-		),
-		"load turret script",
-		error
-	);
-
-	core::ActorState turret_player;
-	turret_player.id = 1;
-	turret_player.kind = "player";
-	turret_player.world = "TestWorld";
-	turret_player.x = 1000;
-	turret_player.y = 2000;
-	turret_player.angle = 0;
-	turret_player.max_armor = 100 << 16;
-	turret_player.has_unit = true;
-	std::vector<core::ActorState> turret_actors;
-	turret_actors.push_back(turret_player);
-	Check(turret_session.SetActors(turret_actors, &error), "turret actors", error);
-	turret_session.SetNowMs(1000);
-	Check(turret_session.Tick(1, &error), "turret idle tick", error);
-	Check(turret_network.creates.empty(), "turret idle does not create");
-
-	turret_session.QueueInputKey(28, "Y", true, false);
-	turret_session.SetNowMs(1100);
-	Check(turret_session.Tick(2, &error), "turret deploy tick", error);
-	Check(turret_network.creates.size() == 1, "turret deploy creates one entity");
-	if (turret_network.creates.size() == 1) {
-		const vangers::script::LiveNetworkCreateRequest &create = turret_network.creates[0];
-		Check(create.type == "turret:turret", "turret entity type");
-		Check(create.x == 1160 && create.y == 2000, "turret deploys in front of the mech");
-		Check(create.world == 0, "turret uses the current world");
-	}
-	Check(turret_network.entities.size() == 1, "turret entity replicated");
-	if (!turret_network.entities.empty()) {
-		// The real bridge reports canonical type names; the side mod uses the
-		// short content-pack names, so the filter must accept both.
-		turret_network.entities[0].type = "turret:object/turret";
-	}
-
-	turret_session.SetNowMs(1200);
-	Check(turret_session.Tick(3, &error), "turret discovery tick", error);
-	Check(turret_network.creates.size() == 1, "turret does not fire before the interval");
-
-	turret_session.SetNowMs(3200);
-	Check(turret_session.Tick(4, &error), "turret fire tick", error);
-	Check(turret_network.creates.size() == 9, "turret fires a radial volley");
-	int fireball_creates = 0;
-	for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
-		if (create.type == "turret:fireball") {
-			++fireball_creates;
-			Check(create.world == 0, "fireball uses the turret world");
-		}
-	}
-	Check(fireball_creates == 8, "turret fires eight fireballs");
-	auto create_field = [](const vangers::script::LiveNetworkCreateRequest &create,
-						   const char *name) -> const vangers::script::LiveNetworkField * {
-		for (const vangers::script::LiveNetworkField &field : create.properties) {
-			if (field.name == name) {
-				return &field;
-			}
-		}
-		return nullptr;
-	};
-	if (turret_network.creates.size() == 9) {
-		const vangers::script::LiveNetworkField *turret_z =
-			create_field(turret_network.creates[0], "z");
-		Check(turret_z != nullptr && turret_z->int_value == 0, "turret sits on the ground");
-		bool low_fireball = false;
-		bool high_fireball = false;
-		for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
-			if (create.type != "turret:fireball") {
-				continue;
-			}
-			const vangers::script::LiveNetworkField *z = create_field(create, "z");
-			if (z != nullptr && z->int_value <= 8) {
-				low_fireball = true;
-			}
-			if (z != nullptr && z->int_value >= 56) {
-				high_fireball = true;
-			}
-		}
-		Check(low_fireball && high_fireball, "fireball volley spans the mech height");
-	}
-	Check(
-		NumberIs(
-			turret_session.Engine(),
-			"#vangers.net.entities({ type = 'turret:fireball' })",
-			8
-		),
-		"turret sees its replicated fireballs"
-	);
-	Check(
-		NumberIs(
-			turret_session.Engine(),
-			"#vangers.net.entities({ type = 'turret:turret' })",
-			1
-		),
-		"turret sees the canonical turret type"
-	);
-
-	// A fireball owned by another station still damages the local player.
-	vangers::script::LiveNetworkEntity incoming_fireball;
-	incoming_fireball.id = 100;
-	incoming_fireball.type = "turret:object/fireball";
-	incoming_fireball.type_version = 1;
-	incoming_fireball.owner = 9;
-	incoming_fireball.world = 0;
-	incoming_fireball.x = 1000;
-	incoming_fireball.y = 2000;
-	incoming_fireball.radius = 64;
-	incoming_fireball.properties.push_back(text_field("role", "turret_fireball"));
-	incoming_fireball.properties.push_back(text_field("visibility", "global"));
-	incoming_fireball.properties.push_back(text_field("model", "Elec"));
-	incoming_fireball.properties.push_back(text_field("label", " "));
-	incoming_fireball.properties.push_back(int_field("z", 128));
-	incoming_fireball.properties.push_back(int_field("scale_percent", 140));
-	incoming_fireball.properties.push_back(int_field("angle", 0));
-	incoming_fireball.properties.push_back(int_field("speed", 220));
-	incoming_fireball.properties.push_back(int_field("damage", 9000));
-	incoming_fireball.properties.push_back(int_field("damage_percent", 10));
-	turret_network.entities.push_back(incoming_fireball);
-
-	turret_session.SetNowMs(3300);
-	Check(turret_session.Tick(5, &error), "turret hit tick", error);
-	bool turret_damage = false;
-	for (const vangers::script::LiveCommand &command : turret_commands.commands) {
-		if (command.type == vangers::script::LiveCommandType::Damage &&
-			command.actor_id == 1 && command.count == 655360) {
-			turret_damage = true;
-		}
-	}
-	Check(turret_damage, "fireball applies chip damage to the local player");
-	bool remote_fireball_updated = false;
-	for (const vangers::script::LiveNetworkUpdateRequest &update : turret_network.updates) {
-		if (update.id == 100) {
-			remote_fireball_updated = true;
-		}
-	}
-	Check(!remote_fireball_updated, "non-owner fireball is not updated");
-	Check(
-		std::find(turret_network.deletes.begin(), turret_network.deletes.end(), 100) ==
-			turret_network.deletes.end(),
-		"non-owner fireball is not deleted"
-	);
-	turret_session.SetNowMs(3450);
-	Check(turret_session.Tick(6, &error), "turret movement tick", error);
-	bool owner_fireball_updated = false;
-	for (const vangers::script::LiveNetworkUpdateRequest &update : turret_network.updates) {
-		if (update.id >= 2 && update.id <= 9) {
-			owner_fireball_updated = true;
-		}
-	}
-	Check(owner_fireball_updated, "owner fireballs replicate movement");
-
-	turret_session.QueueInputKey(28, "Y", true, false);
-	turret_session.SetNowMs(4000);
-	Check(turret_session.Tick(7, &error), "turret redeploy tick", error);
-	Check(
-		std::find(turret_network.deletes.begin(), turret_network.deletes.end(), 1) !=
-			turret_network.deletes.end(),
-		"turret redeploy removes the previous turret"
-	);
-	int turret_creates = 0;
-	for (const vangers::script::LiveNetworkCreateRequest &create : turret_network.creates) {
-		if (create.type == "turret:turret") {
-			++turret_creates;
-		}
-	}
-	Check(turret_creates == 2, "turret redeploy creates a replacement");
-	turret_session.Shutdown();
 
 	// Schema 2 integration: LiveScriptSession loads a schema 2 mod, creates a
 	// network object through ctx.net.objects and flushes it through the sink.

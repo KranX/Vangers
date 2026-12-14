@@ -4,8 +4,8 @@
 -- the row geometry, native bindings and named actions against the original
 -- iscreen objects.
 
-vangers.require("data/toml")
-vangers.require("ui/layout")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
 
 local layout = vangers.ui.layout
 

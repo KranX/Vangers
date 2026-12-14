@@ -10,7 +10,7 @@
 -- structure is checked textually with plain string searches.
 
 local function load_source(name)
-	local source = vangers.require("data/actint/matrices/" .. name)
+	local source = vangers.api.require("data/actint/matrices/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
 	return source
 end
@@ -31,7 +31,7 @@ end
 local function parse_first_block(source)
 	local block = string.match(source, "%[%[matrices%]%]\n(.-)%[%[matrices%]%]")
 	expect_true(type(block) == "string", "first matrix block is present")
-	local data = vangers.toml.parse("[[matrices]]\n" .. block)
+	local data = vangers.content.toml.parse("[[matrices]]\n" .. block)
 	expect_equal(#data.matrices, 1, "first matrix block count")
 	return data.matrices[1]
 end

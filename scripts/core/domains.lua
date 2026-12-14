@@ -44,7 +44,7 @@ function domains.coverage(registry)
 	for i = 1, #registry.entries do
 		local entry = registry.entries[i]
 		total = total + entry.weight
-		local ok = pcall(vangers.require, entry.module)
+		local ok = pcall(vangers.api.require, entry.module)
 		if ok then
 			covered = covered + entry.weight
 		else

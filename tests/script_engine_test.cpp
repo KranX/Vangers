@@ -46,10 +46,10 @@ int main() {
 	Check(
 		engine.LoadString(
 			"assert(vangers ~= nil); "
-			"assert(vangers.api_version == 2); "
 			"assert(vangers.api.version == 2); "
-			"assert(vangers.api.engine_version == vangers.version); "
+			"assert(vangers.api.engine_version == '0.2.0'); "
 			"assert(type(vangers.api.features) == 'table'); "
+			"assert(vangers.api_version == nil and vangers.version == nil); "
 			"assert(type(vangers.log) == 'function')",
 			"host api",
 			&error

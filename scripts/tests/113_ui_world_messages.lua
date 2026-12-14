@@ -1,7 +1,7 @@
 -- World AI message catalog from data/world_messages + ui/panels/world_messages.
 -- ActInt keeps the prompt rendering; this pins the message order and language.
-vangers.require("data/world_messages")
-local world_messages = vangers.require("ui/panels/world_messages")
+vangers.api.require("data/world_messages")
+local world_messages = vangers.api.require("ui/panels/world_messages")
 
 test("world messages keep the legacy message count and first entry", function()
 	local flat = { world_messages.list("en") }
@@ -33,7 +33,7 @@ test("world messages fall back to English for unknown languages", function()
 end)
 
 test("world messages stay one line per legacy line", function()
-	local data = vangers.require("data/world_messages")
+	local data = vangers.api.require("data/world_messages")
 	expect_equal(#data, 52)
 	for _, message in ipairs(data) do
 		expect_true(#message.lines > 0)

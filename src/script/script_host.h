@@ -84,7 +84,7 @@ class ScriptHost {
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
 	bool Emit(std::string_view event, std::uint64_t tick, std::string *error = nullptr);
 
-	// Installs `vangers.require(name)` into the current VM. Load() does this
+	// Installs `vangers.api.require(name)` into the current VM. Load() does this
 	// lazily, so explicit calls are only needed when a script is executed
 	// directly through ScriptEngine.
 	bool InstallRequire(std::string *error = nullptr);

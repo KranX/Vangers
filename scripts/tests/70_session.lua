@@ -1,6 +1,6 @@
 -- Session decision state machine.
 
-vangers.require("session/state")
+vangers.api.require("session/state")
 
 local session = vangers.session
 

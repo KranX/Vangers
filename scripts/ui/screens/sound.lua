@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 -- The legacy scroller uses 26 discrete steps; the renderer converts the click
 -- position on the segmented bar into this raw value.

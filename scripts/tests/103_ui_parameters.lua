@@ -1,9 +1,9 @@
 -- Escave PARAMETERS overlay: TOML line structure, live values and the flat
 -- decision values consumed by the C++ InfoPanel bridge.
-vangers.require("data/toml")
-vangers.require("ui/text")
-vangers.require("ui/layout")
-local parameters = vangers.require("ui/panels/parameters")
+vangers.api.require("data/toml")
+vangers.api.require("ui/text")
+vangers.api.require("ui/layout")
+local parameters = vangers.api.require("ui/panels/parameters")
 
 test("parameters panel layout expands live rows", function()
 	local screen = assert(vangers.ui.layout.load("ui/layouts/parameters_panel"))
@@ -47,7 +47,7 @@ test("parameters panel decision is a flat text/highlight list", function()
 end)
 
 test("parameters panel localizes labels", function()
-	local catalog = vangers.require("ui/text")
+	local catalog = vangers.api.require("ui/text")
 	catalog.select("ru")
 	local ok, err = pcall(function()
 		local lines = parameters.lines(5, 6)

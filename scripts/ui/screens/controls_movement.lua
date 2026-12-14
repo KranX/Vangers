@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 -- Basic movement bindings, including the Auto acceleration trigger.
 return screen.new("controls_movement", {

@@ -1,6 +1,6 @@
 -- Dialog session/event flow.
 
-vangers.require("dialogs/session")
+vangers.api.require("dialogs/session")
 
 local session = vangers.dialogs.session
 

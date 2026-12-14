@@ -1,4 +1,4 @@
-vangers.data.define_item({
+vangers.content.data.define_item({
 	name = "MOD_ITEM",
 	type = 60000,
 	size = 1,

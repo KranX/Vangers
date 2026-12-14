@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local function volume(payload)
 	local channel = screen.name(payload.channel, "channel")

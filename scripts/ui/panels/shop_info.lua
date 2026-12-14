@@ -2,8 +2,8 @@
 -- ActInt still draws the InfoPanel; this module owns the row order and labels.
 vangers.ui = vangers.ui or {}
 
-local catalog = vangers.require("ui/text")
-local text = vangers.text
+local catalog = vangers.api.require("ui/text")
+local text = vangers.content.text
 
 local shop_info = {}
 

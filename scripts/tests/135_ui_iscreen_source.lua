@@ -22,7 +22,7 @@ local function count(text, needle)
 end
 
 for language, spec in pairs(expected) do
-	local source = vangers.require("data/iscreen/oftr_" .. language)
+	local source = vangers.api.require("data/iscreen/oftr_" .. language)
 	expect_true(type(source) == "string", language .. " iScreen module must return TOML")
 	expect_true(
 		string.find(source, "num_fonts = 5", 1, true) ~= nil,

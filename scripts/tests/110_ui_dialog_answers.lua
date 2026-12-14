@@ -1,8 +1,8 @@
 -- Dialog answer menu content from ui/panels/dialog_answers. The dialog engine
 -- still supplies the phrases; this test pins the three legacy menu groups and
 -- the zero-based answer codes.
-vangers.require("ui/text")
-local dialog_answers = vangers.require("ui/panels/dialog_answers")
+vangers.api.require("ui/text")
+local dialog_answers = vangers.api.require("ui/panels/dialog_answers")
 
 test("dialog answers build prefix, questions and postfix groups", function()
 	local groups = dialog_answers.groups(

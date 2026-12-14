@@ -1,13 +1,13 @@
 -- Universe state and shop rule domains.
 
-vangers.require("universe/bunch")
-vangers.require("universe/dolly")
-vangers.require("universe/fly_farmer")
-vangers.require("universe/quests")
-vangers.require("universe/shop")
-vangers.require("universe/vanger")
-vangers.require("universe/world")
-vangers.require("universe/world_items")
+vangers.api.require("universe/bunch")
+vangers.api.require("universe/dolly")
+vangers.api.require("universe/fly_farmer")
+vangers.api.require("universe/quests")
+vangers.api.require("universe/shop")
+vangers.api.require("universe/vanger")
+vangers.api.require("universe/world")
+vangers.api.require("universe/world_items")
 
 local bunch = vangers.universe.bunch
 local dolly = vangers.universe.dolly

@@ -80,10 +80,14 @@ ScriptHost::~ScriptHost() {
 		lua_pop(L, 1);
 		return;
 	}
-	lua_getfield(L, -1, "require");
-	if (lua_iscfunction(L, -1) && lua_touserdata(L, lua_upvalueindex(1)) == this) {
-		lua_pushnil(L);
-		lua_setfield(L, -3, "require");
+	lua_getfield(L, -1, "api");
+	if (lua_istable(L, -1)) {
+		lua_getfield(L, -1, "require");
+		if (lua_iscfunction(L, -1) && lua_touserdata(L, lua_upvalueindex(1)) == this) {
+			lua_pushnil(L);
+			lua_setfield(L, -3, "require");
+		}
+		lua_pop(L, 1);
 	}
 	lua_pop(L, 2);
 }
@@ -130,18 +134,18 @@ bool ScriptHost::InstallRequire(std::string *error) {
 		return false;
 	}
 
+	lua_getfield(L, -1, "api");
+	if (!lua_istable(L, -1)) {
+		lua_pop(L, 2);
+		if (error != nullptr) {
+			*error = "vangers.api table is missing";
+		}
+		return false;
+	}
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, HostRequire, 1);
 	lua_setfield(L, -2, "require");
-
-	lua_getfield(L, -1, "api");
-	if (lua_istable(L, -1)) {
-		lua_pushlightuserdata(L, this);
-		lua_pushcclosure(L, HostRequire, 1);
-		lua_setfield(L, -2, "require");
-	}
-	lua_pop(L, 1);
-	lua_pop(L, 1);
+	lua_pop(L, 2);
 
 	require_installed_ = true;
 	return true;

@@ -4,12 +4,12 @@
 -- aci_hi2 sources with the dev-only vangers_ui_content_ir tool. These checks
 -- pin the static surface fields and the color-scheme bytes; loaded frames, XBM
 -- images, resolved background pointers and runtime geometry stay runtime state.
-vangers.require("data/toml")
+vangers.api.require("data/toml")
 
 local function load_variant(name)
-	local source = vangers.require("data/actint/surfaces/" .. name)
+	local source = vangers.api.require("data/actint/surfaces/" .. name)
 	expect_true(type(source) == "string", name .. " must return TOML text")
-	local data = vangers.toml.parse(source)
+	local data = vangers.content.toml.parse(source)
 	expect_equal(#data.color_scheme_meta, 1, name .. " color meta count")
 	expect_equal(#data.color_schemes, 2, name .. " color scheme count")
 	return data
@@ -78,5 +78,5 @@ local function normalized(source)
 	source = string.gsub(source, "%-%- Generated[^\n]*\n", "")
 	return string.gsub(source, "# Generated[^\n]*\n", "")
 end
-expect_equal(normalized(vangers.require("data/actint/surfaces/low_en")), normalized(vangers.require("data/actint/surfaces/low_ru")))
-expect_equal(normalized(vangers.require("data/actint/surfaces/high_en")), normalized(vangers.require("data/actint/surfaces/high_ru")))
+expect_equal(normalized(vangers.api.require("data/actint/surfaces/low_en")), normalized(vangers.api.require("data/actint/surfaces/low_ru")))
+expect_equal(normalized(vangers.api.require("data/actint/surfaces/high_en")), normalized(vangers.api.require("data/actint/surfaces/high_ru")))

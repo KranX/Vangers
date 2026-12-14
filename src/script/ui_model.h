@@ -210,7 +210,7 @@ struct UiActionResult {
 };
 
 // Calls `vangers.ui.renderer.start(name)` and reads the returned model. The
-// renderer must be loaded through `vangers.require("ui/renderer")` first.
+// renderer must be loaded through `vangers.api.require("ui/renderer")` first.
 bool StartUiScreen(
 	ScriptEngine &engine,
 	std::string_view name,

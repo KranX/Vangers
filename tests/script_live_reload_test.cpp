@@ -45,7 +45,7 @@ int main() {
 
 	Check(
 		session.Engine().LoadString(
-			"assert(vangers.game.reload() == true, 'reload request')", "request reload", &error
+			"assert(vangers.world.reload() == true, 'reload request')", "request reload", &error
 		),
 		"request reload",
 		error

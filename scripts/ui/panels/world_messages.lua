@@ -4,7 +4,7 @@
 -- messages are appended lazily after the registry is sealed.
 vangers.ui = vangers.ui or {}
 
-local data = vangers.require("data/world_messages")
+local data = vangers.api.require("data/world_messages")
 
 local world_messages = {}
 local cached_messages
@@ -12,8 +12,8 @@ local cached_mod_count = -1
 
 local function all()
 	local mods = {}
-	if vangers.data and vangers.data.mod_messages then
-		mods = vangers.data.mod_messages()
+	if vangers.content.data and vangers.content.data.mod_messages then
+		mods = vangers.content.data.mod_messages()
 	end
 	if cached_messages and cached_mod_count == #mods then
 		return cached_messages

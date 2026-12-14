@@ -187,11 +187,11 @@ int main() {
 
 	Check(
 		session.Engine().LoadString(
-			"ok_create = vangers.net.create({ type = 'example:snake_checkpoint', "
+			"ok_create = vangers.net.objects.create({ type = 'example:snake_checkpoint', "
 			"world = 3, x = 1, y = 2, state = { role = 'checkpoint', "
 			"checkpoint_index = 1 } })\n"
-			"ok_update = vangers.net.update({ id = 42, state = { expected = 1 } })\n"
-			"ok_delete = vangers.net.delete(42)\n",
+			"ok_update = vangers.net.objects.update({ id = 42, state = { expected = 1 } })\n"
+			"ok_delete = vangers.net.objects.delete(42)\n",
 			"net intents",
 			&error
 		),
@@ -254,7 +254,7 @@ int main() {
 	Check(
 		session.Engine().LoadString(
 			"assert(#vangers.net.entities() == 0)\n"
-			"local ok, err = vangers.net.create({ type = 'example:snake_checkpoint' })\n"
+			"local ok, err = vangers.net.objects.create({ type = 'example:snake_checkpoint' })\n"
 			"assert(ok == false and type(err) == 'string')\n",
 			"net unavailable",
 			&error

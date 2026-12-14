@@ -1,5 +1,5 @@
 -- Pure destination policy for sleeping NPCs. The caller supplies the world and
--- town lists (usually read from vangers.data) and a legacy stream so the draw
+-- town lists (usually read from vangers.content.data) and a legacy stream so the draw
 -- order stays explicit and replayable.
 vangers.ai = vangers.ai or {}
 vangers.ai.universe = vangers.ai.universe or {}

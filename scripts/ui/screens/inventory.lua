@@ -2,7 +2,7 @@
 -- inventory background, item matrix, counters and InfoPanel; this screen
 -- declares the interactive structure and validates the named actions that the
 -- layout forwards to the original buttons.
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local function item(payload)
 	local name = screen.name(payload.item, "item")

@@ -1,6 +1,6 @@
 -- Server-ready command/event validation.
 
-vangers.require("net/validate")
+vangers.api.require("net/validate")
 
 local validate = vangers.net.validate
 

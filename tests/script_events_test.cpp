@@ -79,7 +79,7 @@ int main() {
 	Check(
 		Load(
 			catalog_engine,
-			"vangers.require('core/events')\n"
+			"vangers.api.require('core/events')\n"
 			"assert(vangers.events.is_known('trade.bought'))\n"
 			"assert(not vangers.events.is_known('nope'))\n"
 			"local ok, err = vangers.events.validate('trade.bought', {\n"
@@ -125,7 +125,7 @@ int main() {
 	Check(
 		Load(
 			session.Engine(),
-			"vangers.require('core/events')\n"
+			"vangers.api.require('core/events')\n"
 			"event_log = {}\n"
 			"generic_count = 0\n"
 			"trade_count = 0\n"

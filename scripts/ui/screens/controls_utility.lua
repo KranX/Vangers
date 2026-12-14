@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 -- Extended movement and RIG utility bindings.
 return screen.new("controls_utility", {

@@ -177,9 +177,9 @@ int main() {
 
 	Check(
 		Run(engine,
-			"assert(vangers.deprecated('old_shop', 'vangers.game.shop')) "
-			"assert(not vangers.deprecated('old_shop', 'vangers.game.shop')) "
-			"assert(vangers.diagnostics.deprecations.old_shop == 'vangers.game.shop') "
+			"assert(vangers.deprecated('old_shop', 'vangers.world.shop')) "
+			"assert(not vangers.deprecated('old_shop', 'vangers.world.shop')) "
+			"assert(vangers.diagnostics.deprecations.old_shop == 'vangers.world.shop') "
 			"assert(vangers.deprecated('old_fx')) "
 			"assert(vangers.diagnostics.deprecations.old_fx == true) "
 			"vangers.diagnostics.reset() "

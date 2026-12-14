@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 local function item(payload)
 	local name = screen.name(payload.item, "item")

@@ -2,10 +2,10 @@
 -- options; the layout maps the original rows (150/230/310/430) to named
 -- actions. Hit boxes keep the absolute canvas coordinates, exactly like the
 -- renderer does for the escave shop page.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
-local definition = vangers.require("ui/screens/lan")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
+local definition = vangers.api.require("ui/screens/lan")
 
 local function allowed_actions()
 	local set = {}

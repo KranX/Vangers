@@ -1,11 +1,11 @@
 -- Generic validated command queue for gameplay scripts.
 --
--- Hosts still own the authoritative command buffers (live: vangers.game.command,
--- headless: vangers.sim). This module adds one predictable batch API on top of
+-- Hosts still own the authoritative command buffers (live: vangers.world.command,
+-- headless: vangers.world). This module adds one predictable batch API on top of
 -- any host command table:
 --
---   vangers.require("core/commands")
---   local queue = vangers.commands.new(vangers.game.command)
+--   vangers.api.require("core/commands")
+--   local queue = vangers.commands.new(vangers.world.command)
 --   assert(queue:add_item(actor_id, "RUBBOX", 1))
 --   local results = queue:flush()
 --

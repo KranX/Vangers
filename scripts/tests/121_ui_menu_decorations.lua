@@ -1,9 +1,9 @@
 -- Menu decorations: the eleven global Bug* objects are a shared panel merged
 -- into every menu page as image widgets. The layout owns their geometry and
 -- click animation; the native copies are no longer drawn on menu pages.
-vangers.require("data/toml")
-vangers.require("ui/layout")
-vangers.require("ui/screen")
+vangers.api.require("data/toml")
+vangers.api.require("ui/layout")
+vangers.api.require("ui/screen")
 
 local model = assert(vangers.ui.layout.load("ui/layouts/menu_decorations", {}))
 

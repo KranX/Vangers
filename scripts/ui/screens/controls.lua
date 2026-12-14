@@ -1,4 +1,4 @@
-local screen = vangers.require("ui/screen")
+local screen = vangers.api.require("ui/screen")
 
 -- Category menu of the original "Controls screen2": movement, utility,
 -- combat, camera and multiplayer/misc pages.

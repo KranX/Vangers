@@ -103,11 +103,11 @@ vangers.events.on("world.tick", function(ev)
 	local roll = vangers.rng.int("net_desync", 3)
 	vangers.save.set("net_roll", roll)
 	if ev.tick % 2 == 0 then
-		local ok, err = vangers.game.command.add_item(1, "TEST_GUN", 1)
+		local ok, err = vangers.world.command.add_item(1, "TEST_GUN", 1)
 		assert(ok, err)
 	end
 	if ev.tick % 3 == 0 then
-		local ok, err = vangers.game.command.move(2, ev.tick * 7, ev.tick * 5)
+		local ok, err = vangers.world.command.move(2, ev.tick * 7, ev.tick * 5)
 		assert(ok, err)
 	end
 end)

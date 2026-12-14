@@ -5,13 +5,13 @@ vangers.live = vangers.live or {}
 local decisions = vangers.live.decisions or {}
 vangers.live.decisions = decisions
 
-local session = vangers.require("session/state")
-local vanger = vangers.require("universe/vanger")
-local bunch = vangers.require("universe/bunch")
-local quests = vangers.require("universe/quests")
-local weapons = vangers.require("rules/weapons")
-local economy = vangers.require("rules/economy")
-local diagen = vangers.require("dialogs/diagen")
+local session = vangers.api.require("session/state")
+local vanger = vangers.api.require("universe/vanger")
+local bunch = vangers.api.require("universe/bunch")
+local quests = vangers.api.require("universe/quests")
+local weapons = vangers.api.require("rules/weapons")
+local economy = vangers.api.require("rules/economy")
+local diagen = vangers.api.require("dialogs/diagen")
 
 -- C++ DialogSpecialRequest order: prefix, postfix, empty, end, block, out, dead.
 local special_requests = {
