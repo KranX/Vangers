@@ -362,9 +362,9 @@
     `ObjectType` handle; `set_compass`/`set_spawn` возвращают
     `nil, not_available`; тест на control-point-style mode.
   - **Осталось:** `set_compass`/`set_spawn` intents в live session,
-    world/station/tick значения из `LiveScriptSession`, различие
-    single-player `context() == nil`.
-  - **Готово:** control-point читает `ctx.settings` и `mode_ctx`.
+    world/station/tick значения из `LiveScriptSession`.
+  - **Готово:** control-point читает `ctx.settings` и `mode_ctx`;
+    `context()` возвращает `nil`, пока режим не активен.
 
 - [x] **P0-16. `vangers.api` и `vangers.mods`.**
   - `api.version = 2`, `engine_version`, `features`, `require`.

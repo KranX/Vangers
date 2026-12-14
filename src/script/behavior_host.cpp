@@ -137,6 +137,7 @@ struct LiveBehaviorHost::Impl {
 		std::string timer_field;
 		std::vector<BehaviorSettingDefault> setting_defaults;
 		bool is_host = false;
+		bool active = false;
 		bool finished = false;
 		std::string finish_reason;
 	};
@@ -334,6 +335,7 @@ struct LiveBehaviorHost::Impl {
 			}
 			return false;
 		}
+		mode->active = true;
 		return CallMode(*mode, mode->on_start, {}, 0, error);
 	}
 
@@ -347,6 +349,12 @@ struct LiveBehaviorHost::Impl {
 		}
 		if (mode->finished) {
 			return true;
+		}
+		if (!mode->active) {
+			if (error != nullptr) {
+				*error = "multiplayer mode is not active: " + std::string(name);
+			}
+			return false;
 		}
 		return CallMode(
 			*mode,
@@ -397,8 +405,10 @@ struct LiveBehaviorHost::Impl {
 			if (error != nullptr) {
 				*error = !driver_ok ? driver_error : finish_error;
 			}
+			mode->active = false;
 			return false;
 		}
+		mode->active = false;
 		return true;
 	}
 
@@ -1414,7 +1424,7 @@ struct LiveBehaviorHost::Impl {
 			return 1;
 		}
 		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
-		if (mode == nullptr) {
+		if (mode == nullptr || !mode->active) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -1463,7 +1473,7 @@ struct LiveBehaviorHost::Impl {
 			return 1;
 		}
 		Mode *mode = impl->FindModeMutable(std::string_view(raw_name, length));
-		lua_pushboolean(L, mode != nullptr && mode->is_host ? 1 : 0);
+		lua_pushboolean(L, mode != nullptr && mode->active && mode->is_host ? 1 : 0);
 		return 1;
 	}
 
