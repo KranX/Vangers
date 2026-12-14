@@ -590,8 +590,11 @@
     `scripts/mods/turret` объявляет `turret:turret` и не регистрирует
     режим. `types.toml`/`modes.toml` и legacy `init.lua` из
     `scripts/mods` удалены. Полные schema 1 сценарии (`example:snake`,
-    timed race, campaign, `hot_zone`, key-туррель) перенесены в
-    `tests/script_fixtures/legacy_mods/**`, чтобы сохранить покрытие.
+    timed race, campaign, `hot_zone`, key-туррель) были перенесены в
+    `tests/script_fixtures/legacy_mods/**`, а в P3 legacy-фикстуры удалены;
+    в пост-рефакторинге сценарии восстановлены уже как schema 2:
+    `example:snake`, `example:timed_race`, `example:snake_campaign`,
+    full `example:control_point` (hot zone) и стреляющая `turret`.
   - **Готово:** `script_game_mode_test` проверяет, что legacy-загрузчик
     не видит schema 2 типы/режимы, а live-сессия компилирует
     `example:control_point` и регистрирует `turret:turret`;
@@ -1176,6 +1179,26 @@ repo может отличаться.
     p50/p99; тест зарегистрирован в CTest и попадает во все CI `ctest`.
   - **Готово:** perf gate проходит в CI; локально p99: init 0.77ms,
     start 0.95ms, load 4.5ms, callbacks 0.02ms.
+
+### Пост-рефакторинг: восстановление тестовых модов
+
+- [x] **R-01. Тестовые моды снова работают в live.**
+  - `scripts/mods/example` (schema 2): `example:control_point` (hot zone:
+    marker/score/result, `hold_ms`), `example:snake` (9 checkpoints,
+    owner progress, spawn ring, compass), `example:timed_race` (4
+    checkpoints + shared timer), `example:snake_campaign` (3 checkpoints).
+  - `scripts/mods/turret` (schema 2): `Y` разворачивает турель, владелец
+    стреляет залпом из 8 replicated fireball-объектов, каждый клиент
+    применяет 10% chip damage своему игроку через
+    `ctx.world.command.combat.damage`; сохранён `mod.deploy(player)`.
+  - Live-рантайм: `ctx.events` и `ctx.world` доступны schema 2 модам,
+    `show_message` доходит до mode sink/HUD, `ctx.settings` обновляются
+    из game config, object callbacks работают для replicated-объектов,
+    `Object:set_position`, `find` принимает short/canonical type names и
+    фильтры, `IsLuaMode` корректно распознаёт `kind = "lua"`.
+  - **Готово:** `vangers_mod validate`/goldens обновлены;
+    `script_game_mode_test` прогоняет все режимы и турель через live
+    сессию с network sink; `mod_api_ci` и профильные ctest зелёные.
 
 ## 12.9. Что не входит
 

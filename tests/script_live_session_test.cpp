@@ -2346,6 +2346,14 @@ int main() {
 		"schema2 live mode ticks"
 	);
 	Check(schema2_session.ModeFailures() == 0, "schema2 live mode has no duplicate handler error");
+	Check(
+		std::find(
+			schema2_mode_sink.messages.begin(),
+			schema2_mode_sink.messages.end(),
+			"round start"
+		) != schema2_mode_sink.messages.end(),
+		"schema2 live mode show_message reaches mode sink"
+	);
 	schema2_mode.now_ms = 1033;
 	schema2_mode.host = true;
 	schema2_session.SetGameModeContext(schema2_mode);

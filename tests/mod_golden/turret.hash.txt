@@ -1,7 +1,7 @@
 name        turret
-version     1.0.0
-package     f8c45cbf6050b8c2
-manifest    7970f2a5bbdc985d
-mod_schema  edaf38d45b2748c9
-behavior    3d5ed09fdfb38230
-view        52be84e34a9f2f93
+version     1.1.0
+package     aa880fc6e5eced0d
+manifest    2d49a18947f6d66c
+mod_schema  7bc55fd3a1573da6
+behavior    deaa2097b3249efa
+view        27c15206a35de519

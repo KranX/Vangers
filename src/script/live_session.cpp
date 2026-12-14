@@ -2242,6 +2242,13 @@ bool LiveScriptSession::Initialize(std::string *error) {
 					}
 				}
 			);
+			(*target)->SetModeMessageCallback(
+				[this](const std::string &text) {
+					if (mode_sink_ != nullptr) {
+						mode_sink_->Message(text);
+					}
+				}
+			);
 			(*target)->SetModeContext(
 				game_mode_context_.active,
 				game_mode_context_.host,
@@ -2634,6 +2641,10 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		if (!lua_runtime_->Tick(tick, &lua_error)) {
 			last_lua_error_ = std::move(lua_error);
 		}
+		lua_error.clear();
+		if (!lua_runtime_->TickNetwork(&lua_error)) {
+			last_lua_error_ = std::move(lua_error);
+		}
 	}
 	if (lua_effects_ != nullptr) {
 		std::string lua_error;
@@ -2714,6 +2725,13 @@ void LiveScriptSession::SetModeSink(LiveModeSink *sink) noexcept {
 			[this](int x, int y) {
 				if (mode_sink_ != nullptr) {
 					mode_sink_->SetSpawn(x, y);
+				}
+			}
+		);
+		runtime->SetModeMessageCallback(
+			[this](const std::string &text) {
+				if (mode_sink_ != nullptr) {
+					mode_sink_->Message(text);
 				}
 			}
 		);
@@ -4740,6 +4758,9 @@ void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
 			game_mode_context_.map_size_x,
 			game_mode_context_.map_size_y
 		);
+		if (!game_mode_context_.settings.empty() && !game_mode_context_.name.empty()) {
+			runtime->SetModeSettings(game_mode_context_.name, game_mode_context_.settings);
+		}
 	};
 	propagate(lua_runtime_);
 	propagate(lua_effects_);

@@ -193,15 +193,25 @@ In the current live VM, `ctx` in `mod:start` and object callbacks exposes:
   `[mod:<name>]`;
 - `ctx.diagnostics.counter/metric/report/snapshot/reset`;
 - `ctx.mods` — read-only tables of declared dependencies;
+- `ctx.events` — core event bus; callbacks receive the event table;
+- `ctx.world` — only when `requires` includes a `world.*` capability; shared
+  read/command API with field-style actor snapshots;
 - `ctx.net` — only when `requires` includes a `net.*` capability;
 - mode contexts additionally expose `ctx.settings` and
   `ctx.multiplayer_mode` (`setting`, `show_message`, `finish`,
-  `object_type`, `context`, `is_host`, `set_compass`, `set_spawn`).
+  `object_type`, `context`, `is_host`, `set_compass`, `set_spawn`);
+  `show_message` is delivered to the world HUD.
 
-Validation also provides non-functional stubs for the remaining target
-namespaces (`events`, `timer`, `rng`, `save`, `content`, `world`, `input`, `ui`,
-`audio`, `fx`) so scripts can be checked before runtime. The target contract
-for all namespaces is in [`05-context.md`](../../../spec/mod-api/05-context.md).
+Object callbacks (`on_create`, `on_tick`, `on_destroy`) run for schema 2
+replicated objects in the local network view. Validation also provides
+non-functional stubs for the remaining target namespaces (`timer`, `rng`,
+`save`, `content`, `input`, `ui`, `audio`, `fx`) so scripts can be checked
+before runtime. The target contract for all namespaces is in
+[`05-context.md`](../../../spec/mod-api/05-context.md).
+
+The shipped schema 2 test mods live in `scripts/mods/example` (Control Point /
+Hot Zone, Snake, Timed Race, Snake Campaign) and `scripts/mods/turret`
+(deployable firing turret).
 
 ## 6. Data-only content packs
 

@@ -1,6 +1,7 @@
 #ifndef VANGERS_SCRIPT_BEHAVIOR_HOST_H
 #define VANGERS_SCRIPT_BEHAVIOR_HOST_H
 
+#include "live_network.h"
 #include "mod_behavior.h"
 #include "mod_schema.h"
 #include "type_registry.h"
@@ -111,6 +112,9 @@ class LiveBehaviorHost {
 	void SetLogCallback(LogCallback callback);
 	const std::vector<std::string> &Warnings() const noexcept;
 
+	// Runs `on_tick` for replicated objects currently in the local view.
+	bool TickNetwork(std::string *error = nullptr);
+
 	// Live replicated-object channel for schema 2 `ctx.net.objects`. Null keeps
 	// the local headless object store and resolves creations immediately.
 	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
@@ -128,7 +132,10 @@ class LiveBehaviorHost {
 	// Local view intents from schema 2 `ctx.multiplayer_mode`.
 	using CompassIntent = std::function<void(int x, int y, int world)>;
 	using SpawnIntent = std::function<void(int x, int y)>;
+	using MessageIntent = std::function<void(const std::string &text)>;
 	void SetModeIntentCallbacks(CompassIntent compass, SpawnIntent spawn);
+	void SetModeMessageCallback(MessageIntent message);
+	void SetModeSettings(std::string_view name, const std::vector<LiveNetworkProperty> &settings);
 	// Live world/tick values exposed by `ctx.multiplayer_mode.context()`.
 	void SetModeContext(
 		bool active,
@@ -232,10 +239,13 @@ class BehaviorHost {
 		std::string message,
 		std::string *error = nullptr
 	);
+	bool TickNetwork(std::string *error = nullptr);
 	void SetModeIntentCallbacks(
 		LiveBehaviorHost::CompassIntent compass,
 		LiveBehaviorHost::SpawnIntent spawn
 	);
+	void SetModeMessageCallback(LiveBehaviorHost::MessageIntent message);
+	void SetModeSettings(std::string_view name, const std::vector<LiveNetworkProperty> &settings);
 	void SetModeContext(
 		bool active,
 		bool host,

@@ -1,7 +1,7 @@
 name        example
-version     1.0.0
-package     2483bdc9d561dc23
-manifest    ffbfcf64bcd17806
-mod_schema  b8c2aae679516972
-behavior    6a337093268882e1
-view        b77873e2f1ea6353
+version     1.1.0
+package     b2e00d9522039ee3
+manifest    33346be0fe346dd3
+mod_schema  8a1c8f55c09ecb92
+behavior    7e6419097ad7c8f4
+view        b6a0e9339aba63af

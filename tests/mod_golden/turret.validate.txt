@@ -1,1 +1,1 @@
-turret 1.0.0: ok (1 object type, 0 multiplayer_modes)
+turret 1.1.0: ok (2 object types, 0 multiplayer_modes)

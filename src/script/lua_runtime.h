@@ -47,6 +47,9 @@ class LuaObjectRuntime {
 	LiveNetworkSink *NetworkSink() const noexcept {
 		return behaviors_.NetworkSink();
 	}
+	bool TickNetwork(std::string *error = nullptr) {
+		return behaviors_.TickNetwork(error);
+	}
 	bool FlushNetwork(std::string *error = nullptr) {
 		return behaviors_.FlushNetwork(error);
 	}
@@ -55,6 +58,12 @@ class LuaObjectRuntime {
 		LiveBehaviorHost::SpawnIntent spawn
 	) {
 		behaviors_.SetModeIntentCallbacks(std::move(compass), std::move(spawn));
+	}
+	void SetModeMessageCallback(LiveBehaviorHost::MessageIntent message) {
+		behaviors_.SetModeMessageCallback(std::move(message));
+	}
+	void SetModeSettings(std::string_view name, const std::vector<LiveNetworkProperty> &settings) {
+		behaviors_.SetModeSettings(name, settings);
 	}
 	void SetModeContext(
 		bool active,

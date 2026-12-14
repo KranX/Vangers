@@ -153,16 +153,30 @@ In the current live VM, `ctx` in `mod:start` and object callbacks exposes:
   counters, metrics, `events_dropped`, `callbacks_disabled`; names match
   `[a-z][a-z0-9_.]*` up to 64 bytes;
 - `mods` — read-only tables of declared dependencies;
+- `events` — the core event bus (`events.on(name, fn)`); callbacks receive
+  the event table (the same payload as `vangers.events`);
+- `world` — only when `requires` includes a `world.*` capability; it is the
+  shared read/command world API (actor tables expose fields such as `id`,
+  `x`, `y`, `world`, `kind`, `has_unit`, `max_armor`; commands are under
+  `ctx.world.command.*`);
 - `net` — only when `requires` includes a matching `net.*` capability.
 
-Mode callbacks additionally get `settings` and `multiplayer_mode`:
-`setting`, `show_message`, `finish`, `object_type`, `context`, `is_host`,
-`set_compass`, `set_spawn`. `ctx` and nested tables are read-only; writes raise
-`ctx_read_only`.
+Mode callbacks additionally get `settings` (resolved from the active game
+config) and `multiplayer_mode`: `setting`, `show_message`, `finish`,
+`object_type`, `context`, `is_host`, `set_compass`, `set_spawn`.
+`show_message` feeds the live mode sink (world HUD message). `ctx` and nested
+tables are read-only; writes raise `ctx_read_only`.
+
+Object type callbacks (`on_create`, `on_tick`, `on_destroy`) now run for
+schema 2 replicated objects in the local network view; `on_tick` runs only for
+objects in the current world. `ctx.net.objects` also parses `view` at create
+time, supports canonical or short type names/filters in `find`, and
+`Object:set_position(x, y)` updates a replicated position.
 
 The validation sandbox provides stubs for the target namespaces `events`,
 `timer`, `rng`, `save`, `content`, `world`, `input`, `ui`, `audio`, `fx`.
-Their full target contract is in
+Live currently wires `events` and `world`; the remaining namespaces are
+validation-only stubs. Their full target contract is in
 [`../../spec/mod-api/05-context.md`](../../spec/mod-api/05-context.md).
 
 ## 6. Replicated objects
@@ -178,7 +192,12 @@ With `net.objects`, `ctx.net.objects` provides:
 `ObjectCreation` exposes `state()`, `on_created(fn)`, `on_rejected(fn)`,
 `cancel()`. `Object` exposes `id/object_type/type_version/world_id/station_id/
 x/y/radius/revision/visible_to/team/properties/view/get/set/set_view/
-set_visible_to/delete/can_update/can_delete/is_valid/on`.
+set_position/set_visible_to/delete/can_update/can_delete/is_valid/on`.
+
+The network object renderer still reads replicated presentation properties
+`model`, `label`, `z` and `scale_percent`; the shipped example mods declare
+them in their object schemas and set them together with `view` so every client
+draws the same objects.
 
 Runtime limits: 32 create/update/delete queue entries, 1024 active objects per
 mod, 256 object events per tick, 128 timers per mod, 256 subscriptions, 64 RNG

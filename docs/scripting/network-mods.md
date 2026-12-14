@@ -21,7 +21,9 @@ properties, access and visibility; it never runs Lua.
 ## 2. Mod declaration
 
 Types and modes are data in `mod:init(mod_schema)`; `mod:start(ctx)` registers
-behavior. The example control-point mode in `scripts/mods/example` is the
+behavior. `scripts/mods/example` ships the reference control-point (hot
+zone), checkpoint-race (`example:snake`, `example:timed_race`,
+`example:snake_campaign`) modes; `scripts/mods/turret` is the side-mod
 reference.
 
 ```toml
@@ -173,9 +175,14 @@ recovery mode; strict loads reject catalog mismatches. Engine state lives in
 
 ## 7. Built-in examples
 
-- `scripts/mods/example` — `example:control_point` mode with replicated marker
-  and result objects and `hold_ms` setting.
-- `scripts/mods/turret` — side mod with replicated turret/fireball objects and
-  player interaction.
+- `scripts/mods/example` — restored schema 2 test modes:
+  `example:control_point` (hot zone with marker/score/result and `hold_ms`),
+  `example:snake` (nine zig-zag checkpoints, owner progress),
+  `example:timed_race` (four checkpoints plus shared countdown timer) and
+  `example:snake_campaign` (three-checkpoint route).
+- `scripts/mods/turret` — side mod with replicated `turret:turret` and
+  `turret:fireball` objects; `Y` deploys, the owner fires eight-fireball
+  volleys, and every client applies 10% max-armor chip damage to its own
+  player. `vangers.mods.turret.deploy(player)` is the script entry point.
 - `docs/spec/mod-api/examples/` — full target examples for turret,
   control-point, checkpoint-race and content-only mods.

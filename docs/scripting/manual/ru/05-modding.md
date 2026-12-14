@@ -194,15 +194,25 @@ return mod
   `[mod:<name>]`;
 - `ctx.diagnostics.counter/metric/report/snapshot/reset`;
 - `ctx.mods` — read-only таблицы объявленных зависимостей;
+- `ctx.events` — core-шина событий; callback получает таблицу события;
+- `ctx.world` — только если `requires` содержит capability `world.*`;
+  общий read/command API с field-style snapshot-ами акторов;
 - `ctx.net` — только если `requires` содержит capability `net.*`;
 - контекст режима дополнительно содержит `ctx.settings` и
   `ctx.multiplayer_mode` (`setting`, `show_message`, `finish`,
-  `object_type`, `context`, `is_host`, `set_compass`, `set_spawn`).
+  `object_type`, `context`, `is_host`, `set_compass`, `set_spawn`);
+  `show_message` выводится в HUD мира.
 
-Validation также содержит нефункциональные заглушки для остальных целевых
-пространств (`events`, `timer`, `rng`, `save`, `content`, `world`, `input`, `ui`,
-`audio`, `fx`), чтобы проверять скрипты до запуска. Целевой контракт всех
-пространств — в [`05-context.md`](../../../spec/mod-api/05-context.md).
+Object-callbacks (`on_create`, `on_tick`, `on_destroy`) выполняются для
+schema 2 replicated-объектов в локальном сетевом view. Validation также
+содержит нефункциональные заглушки для остальных целевых пространств
+(`timer`, `rng`, `save`, `content`, `input`, `ui`, `audio`, `fx`), чтобы
+проверять скрипты до запуска. Целевой контракт всех пространств — в
+[`05-context.md`](../../../spec/mod-api/05-context.md).
+
+Встроенные schema 2 тестовые моды: `scripts/mods/example` (Control Point /
+Hot Zone, Snake, Timed Race, Snake Campaign) и `scripts/mods/turret`
+(турель с развёртыванием и стрельбой).
 
 ## 6. Data-only content-паки
 

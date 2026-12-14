@@ -1,1 +1,1 @@
-example 1.0.0: ok (2 object types, 1 multiplayer_mode)
+example 1.1.0: ok (6 object types, 4 multiplayer_modes)

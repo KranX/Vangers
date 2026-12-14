@@ -6,6 +6,22 @@
 
 ## Unreleased — P3 cleanup
 
+### Restored test mods (R-01)
+
+- `scripts/mods/example` снова содержит полноценные schema 2 режимы:
+  `example:control_point` (hot zone с marker/score/result), `example:snake`
+  (9 checkpoint'ов, progress, spawn ring, compass), `example:timed_race`
+  (4 checkpoint'а + общий timer) и `example:snake_campaign`.
+- `scripts/mods/turret` снова полноценная стреляющая турель: `Y`
+  разворачивает объект, владелец стреляет 8 fireball'ами, клиенты применяют
+  10% chip damage своему игроку; `vangers.mods.turret.deploy` сохранён.
+- Live schema 2 `ctx` получил `events`, `world` (при `world.*`),
+  доставку `show_message` в mode sink/HUD, обновление `ctx.settings` из
+  game config; replicated object callbacks (`on_create/on_tick/on_destroy`),
+  `Object:set_position`, `view` в create и фильтры/aliases в `find`.
+- `IsLuaMode` теперь распознаёт `kind = "lua"`, поэтому schema 2 режимы
+  идут через Lua mode runtime, а не legacy C++ driver.
+
 ### Removed
 
 - Lua-алиасы v1: `vangers.api_version`, `vangers.version`, `vangers.require`,

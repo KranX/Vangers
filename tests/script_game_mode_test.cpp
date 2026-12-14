@@ -1,10 +1,13 @@
 #include "network_game_settings.h"
+#include "core/universe.h"
 #include "script/behavior_host.h"
 #include "script/game_data.h"
 #include "script/game_mode.h"
+#include "script/live_network.h"
 #include "script/live_session.h"
 #include "script/lua_runtime.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -25,6 +28,129 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 	}
 	std::cerr << '\n';
 }
+
+class TestNetworkSink final: public vangers::script::LiveNetworkSink {
+  public:
+	int LocalStation() const override {
+		return station;
+	}
+	int LocalWorld() const override {
+		return world;
+	}
+	int MapSizeX() const override {
+		return map_size_x;
+	}
+	int MapSizeY() const override {
+		return map_size_y;
+	}
+	std::uint32_t NextClientSequence() override {
+		return next_seq++;
+	}
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
+		return entities;
+	}
+	bool SubmitCreate(
+		const vangers::script::LiveNetworkCreateRequest &request,
+		std::string *error
+	) override {
+		(void)error;
+		vangers::script::LiveNetworkObject entity;
+		entity.id = next_id++;
+		entity.object_type = request.object_type;
+		entity.type_version = request.type_version;
+		entity.owner = static_cast<std::uint8_t>(station);
+		entity.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
+										 : static_cast<std::uint16_t>(world);
+		entity.x = request.x;
+		entity.y = request.y;
+		entity.radius = request.radius;
+		entity.revision = 1;
+		entity.client_seq = request.client_seq;
+		entity.visible_to = request.visible_to;
+		entity.team = request.team;
+		entity.properties = request.properties;
+		entities.push_back(entity);
+		creates.push_back(request);
+		return true;
+	}
+	bool SubmitUpdate(
+		const vangers::script::LiveNetworkUpdateRequest &request,
+		std::string *error
+	) override {
+		for (vangers::script::LiveNetworkObject &entity : entities) {
+			if (entity.id != request.id) {
+				continue;
+			}
+			if (request.has_position) {
+				entity.x = request.x;
+				entity.y = request.y;
+			}
+			if (request.has_radius) {
+				entity.radius = request.radius;
+			}
+			if (request.has_visible_to) {
+				entity.visible_to = request.visible_to;
+			}
+			if (request.has_team) {
+				entity.team = request.team;
+			}
+			for (const vangers::script::LiveNetworkProperty &field : request.properties) {
+				bool replaced = false;
+				for (vangers::script::LiveNetworkProperty &existing : entity.properties) {
+					if (existing.name == field.name) {
+						existing = field;
+						replaced = true;
+						break;
+					}
+				}
+				if (!replaced) {
+					entity.properties.push_back(field);
+				}
+			}
+			++entity.revision;
+			updates.push_back(request);
+			return true;
+		}
+		if (error != nullptr) {
+			*error = "object_not_found";
+		}
+		return false;
+	}
+	bool SubmitDelete(std::uint64_t id, std::string *error) override {
+		for (auto it = entities.begin(); it != entities.end(); ++it) {
+			if (it->id == id) {
+				entities.erase(it);
+				deletes.push_back(id);
+				return true;
+			}
+		}
+		if (error != nullptr) {
+			*error = "object_not_found";
+		}
+		return false;
+	}
+
+	bool HasCreate(const std::string &type) const {
+		return std::any_of(
+			creates.begin(),
+			creates.end(),
+			[&](const vangers::script::LiveNetworkCreateRequest &request) {
+				return request.object_type == type;
+			}
+		);
+	}
+
+	std::vector<vangers::script::LiveNetworkObject> entities;
+	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
+	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
+	std::vector<std::uint64_t> deletes;
+	std::uint64_t next_id = 1;
+	std::uint32_t next_seq = 1;
+	int station = 1;
+	int world = 3;
+	int map_size_x = 16384;
+	int map_size_y = 16384;
+};
 
 } // namespace
 
@@ -81,6 +207,132 @@ int main() {
 				live.LuaObjects()->Behaviors().Has("turret:turret"),
 			"schema 2 turret type is registered"
 		);
+		Check(
+			live.LuaObjects() != nullptr &&
+				live.LuaObjects()->Behaviors().Has("example:object/snake_checkpoint"),
+			"schema 2 snake checkpoint type is registered"
+		);
+		for (const char *mode_name : {
+				 "example:control_point",
+				 "example:snake",
+				 "example:timed_race",
+				 "example:snake_campaign",
+			 }) {
+			const GameModeDefinition *mode = live.ModGameModes().Find(mode_name);
+			Check(mode != nullptr, std::string("schema 2 mode compiled: ") + mode_name);
+			Check(
+				mode != nullptr && mode->kind == "lua",
+				std::string("schema 2 mode is a Lua mode: ") + mode_name
+			);
+		}
+		const GameModeDefinition *snake = live.ModGameModes().Find("example:snake");
+		Check(
+			snake != nullptr && !snake->settings.empty() &&
+				snake->settings[0].name == "checkpoints_number" &&
+				snake->settings[0].int_value == 9,
+			"snake checkpoints_number default"
+		);
+		const GameModeDefinition *timed = live.ModGameModes().Find("example:timed_race");
+		Check(
+			timed != nullptr && !timed->settings.empty() &&
+				timed->settings[0].name == "time_limit_seconds" &&
+				timed->settings[0].int_value == 180,
+			"timed_race time_limit_seconds default"
+		);
+	}
+
+	// The shipped example mods execute in the live VM with a network sink:
+	// control point creates marker/result/score, snake creates checkpoints and
+	// progress, and the turret side mod deploys from the Y key and fires a
+	// replicated volley.
+	{
+		LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		TestNetworkSink sink;
+		session.SetExtTypesEnabled(true);
+		session.SetNetworkSink(&sink);
+		error.clear();
+		Check(session.Initialize(&error), "initialize shipped mods live session", error);
+		core::ActorState player;
+		player.id = 1;
+		player.kind = "player";
+		player.has_unit = true;
+		player.world = "Fostral";
+		player.x = 8000;
+		player.y = 8000;
+		player.max_armor = 1000;
+		player.armor = 1000;
+		Check(session.SetActors({player}, &error), "set shipped mods live actor", error);
+
+		LiveGameModeContext mode_ctx;
+		mode_ctx.active = true;
+		mode_ctx.host = true;
+		mode_ctx.world = 3;
+		mode_ctx.station = 1;
+		mode_ctx.map_size_x = 16384;
+		mode_ctx.map_size_y = 16384;
+		mode_ctx.tick = 1;
+		mode_ctx.now_ms = 1000;
+		for (const char *mode_name : {"example:control_point", "example:snake", "example:timed_race"}) {
+			mode_ctx.name = mode_name;
+			sink.entities.clear();
+			sink.creates.clear();
+			session.SetGameModeContext(mode_ctx);
+			session.SetNowMs(1000);
+			for (int tick = 1; tick <= 8; ++tick) {
+				mode_ctx.tick = static_cast<std::uint64_t>(tick);
+				mode_ctx.now_ms = 1000 + tick * 16;
+				session.SetNowMs(static_cast<std::int64_t>(mode_ctx.now_ms));
+				session.SetGameModeContext(mode_ctx);
+				error.clear();
+				Check(
+					session.Tick(static_cast<std::uint64_t>(tick), &error),
+					std::string("tick mode ") + mode_name,
+					error
+				);
+			}
+			Check(
+				session.ModeFailures() == 0 && session.LastModeError().empty(),
+				std::string("mode runs without Lua errors: ") + mode_name,
+				session.LastModeError()
+			);
+			Check(
+				session.LastLuaError().empty(),
+				std::string("mod callbacks run without Lua errors: ") + mode_name,
+				session.LastLuaError()
+			);
+			if (std::string(mode_name) == "example:control_point") {
+				Check(sink.HasCreate("example:object/control_point_marker"), "control point marker created");
+				Check(sink.HasCreate("example:object/control_point_result"), "control point result created");
+				Check(sink.HasCreate("example:object/control_point_score"), "control point score created");
+			} else if (std::string(mode_name) == "example:snake") {
+				Check(sink.HasCreate("example:object/snake_checkpoint"), "snake checkpoints created");
+				Check(sink.HasCreate("example:object/snake_progress"), "snake progress created");
+			} else {
+				Check(sink.HasCreate("example:object/race_timer"), "timed race timer created");
+				Check(sink.HasCreate("example:object/snake_checkpoint"), "timed race checkpoints created");
+			}
+		}
+
+		session.QueueInputKey(28, "Y", true, false);
+		mode_ctx.active = false;
+		session.SetGameModeContext(mode_ctx);
+		session.SetNowMs(1000);
+		error.clear();
+		Check(session.Tick(9, &error), "tick turret deploy", error);
+		Check(session.Tick(10, &error), "tick turret create flush", error);
+		Check(session.Tick(11, &error), "tick turret created", error);
+		Check(sink.HasCreate("turret:object/turret"), "turret deploys from Y key");
+		mode_ctx.active = false;
+		session.SetNowMs(3500);
+		session.Tick(12, &error);
+		session.Tick(13, &error);
+		Check(sink.HasCreate("turret:object/fireball"), "turret fires a replicated volley");
+		Check(
+			session.LastLuaError().empty(),
+			"turret callbacks run without Lua errors",
+			session.LastLuaError()
+		);
+		session.Shutdown();
 	}
 
 	return failures == 0 ? 0 : 1;

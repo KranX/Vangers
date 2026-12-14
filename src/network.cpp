@@ -1695,7 +1695,7 @@ const vangers::script::GameModeDefinition *ModeForActiveConfig() {
 }
 
 bool IsLuaMode(const vangers::script::GameModeDefinition *mode) {
-	return mode != nullptr && mode->kind == "scripted";
+	return mode != nullptr && (mode->kind == "lua" || mode->kind == "scripted");
 }
 
 } // namespace

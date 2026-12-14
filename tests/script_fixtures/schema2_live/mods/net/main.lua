@@ -46,6 +46,7 @@ function mod:start(ctx)
 	mode:on_start(function(callback_ctx)
 		round_ticks = 0
 		callback_ctx.log("mode start", callback_ctx.multiplayer_mode.setting("ticks"))
+		callback_ctx.multiplayer_mode.show_message("round start")
 	end)
 	mode:on_tick(function(callback_ctx, dt_ms)
 		round_ticks = round_ticks + 1
